@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 public import OAI.NumberTheory.Beal.SectorTap.Basic
@@ -51,8 +51,8 @@ theorem typed (hx : L.Feeds W c s t x) : W.Typed c.I x := by
   | smul _ a ih => exact ih.map fun _ z => a * z
   | @mul a s _ _ x y _ hx hy =>
     rw [← smul_inv_smul s.σ x, ← smul_inv_smul s.σ y]
-    exact ((hx.typed.map fun _ z => s.σ • z).mono a.left_le).mul
-          ((hy.typed.map fun _ z => s.σ • z).mono a.right_le)
+    exact (World.Typed.mono (hx.typed.map fun _ z => s.σ • z) a.left_le).mul
+          (World.Typed.mono (hy.typed.map fun _ z => s.σ • z) a.right_le)
 
 theorem floor (hx : L.Feeds W c s t x) : W.At 0 x := by
   induction hx with

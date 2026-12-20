@@ -1,7 +1,6 @@
-module
-
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Formula
-public import OAI.NumberTheory.Beal.Sensor.Port
+public import OAI.NumberTheory.Beal.Sensor.Curve
 
 /-!
 # Bracket estimate (internal interface)

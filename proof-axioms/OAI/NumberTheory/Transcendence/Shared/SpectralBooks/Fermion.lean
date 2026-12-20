@@ -1,6 +1,7 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import Mathlib.LinearAlgebra.Matrix.Block
+import Mathlib.Data.Prod.Lex
 public import Mathlib.Data.Nat.Choose.Vandermonde
 public import Mathlib.Data.Finset.Sort
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
@@ -261,35 +262,12 @@ namespace Fermion
 open Finset Matrix
 
 
--- Reconstitute the principal-minor form of Cauchy–Binet.
-private theorem principal {k : ℕ} {m : Type} [Fintype m] [DecidableEq m]
-    (A : Matrix (Fin k) m ℤ) (B : Matrix m (Fin k) ℤ) :
-    Matrix.det (A * B) =
-      ∑ s ∈ (Finset.univ : Finset m).powersetCard k,
-        Matrix.det ((B * A).submatrix (Subtype.val : s → m) (Subtype.val : s → m)) := by
-  rw [Matrix.cauchyBinet]
-  refine Finset.sum_bij (fun I _ => I.val) (by simp)
-    (fun _ _ _ _ => Subtype.ext) ?_ ?_
-  · intro s hs
-    exact ⟨⟨s, (Finset.mem_powersetCard.mp hs).2⟩, Finset.mem_univ _, rfl⟩
-  · intro I _
-    rw [mul_comm, ← det_mul,
-      ← det_submatrix_equiv_self (enumSubEquiv I) ((B * A).submatrix _ _)]
-    rfl
-
 private theorem stateMinor_of_card (f : ℕ → ℕ → ℤ) {I J : Finset ℕ} {k : ℕ}
     (hI : I.card = k) (hJ : J.card = k) :
     stateMinor f I J =
       (Matrix.of fun i j : Fin k ↦ f (I.orderEmbOfFin hI i) (J.orderEmbOfFin hJ j)).det := by
   subst k
   rw [stateMinor, dite_eq_left hJ]
-
-private theorem sum_powersetCard_fin_val {M : Type*} [AddCommMonoid M] (N k : ℕ)
-    (F : Finset ℕ → M) :
-    ∑ S ∈ (univ : Finset (Fin N)).powersetCard k, F (S.map Fin.valEmbedding) =
-      ∑ S ∈ (range N).powersetCard k, F S := by
-  rw [← Nat.Iio_eq_range, ← Fin.map_valEmbedding_univ, powersetCard_map, sum_map]
-  rfl
 
 /-- Sorted column indices of a subset of `Fin N` agree with the sorted natural indices. -/
 private theorem orderEmb_map_val {N k : ℕ} (S : Finset (Fin N)) (hS : S.card = k)
@@ -320,7 +298,7 @@ theorem pascal_gram_minor {N : ℕ} {I J : Finset ℕ} (hI : I ⊆ range N) :
       exact ((Fin.sum_univ_eq_sum_range _ _).trans <|
         pascal_gram_entry (j := J.orderEmbOfFin hJ j)
             (mem_range.mp (hI (I.orderEmbOfFin_mem rfl i)))).symm
-    rw [hgram, principal]
+    rw [hgram, CauchyBinet.det_mul_eq_sum_principal_minors, Fintype.card_fin]
     let F := fun S ↦ pascalMinor I S * pascalMinor J S
     calc
       _ = ∑ S ∈ (univ : Finset (Fin N)).powersetCard I.card, F (S.map Fin.valEmbedding) := by
@@ -329,22 +307,19 @@ theorem pascal_gram_minor {N : ℕ} {I J : Finset ℕ} (hI : I ⊆ range N) :
         have hc := (mem_powersetCard.mp hS).2
         let e := (S.orderIsoOfFin hc).toEquiv
         let col := fun i : Fin I.card ↦ S.orderEmbOfFin hc i
-        have hA : (A.submatrix id col).det = pascalMinor I (S.map Fin.valEmbedding) := by
-          rw [pascalMinor, stateMinor_of_card _ rfl ((card_map _).trans hc)]
-          congr 1
-          ext i j
-          simp only [Matrix.submatrix_apply, Matrix.of_apply, id_eq, A, col, orderEmb_map_val]
-        have hB : (B.submatrix id col).det = pascalMinor J (S.map Fin.valEmbedding) := by
-          rw [pascalMinor, stateMinor_of_card _ hJ ((card_map _).trans hc)]
-          congr 1
-          ext i j
-          simp only [Matrix.submatrix_apply, Matrix.of_apply, id_eq, B, col, orderEmb_map_val]
         rw [← Matrix.det_submatrix_equiv_self e]
         change ((B.transpose * A).submatrix col col).det = _
         rw [← Matrix.submatrix_mul_equiv B.transpose A col (Equiv.refl _) col, Matrix.det_mul]
         change ((B.submatrix id col).transpose).det * (A.submatrix id col).det = _
-        rw [Matrix.det_transpose, hA, hB, mul_comm]
-      _ = ∑ S ∈ (range N).powersetCard I.card, F S := sum_powersetCard_fin_val ..
+        rw [Matrix.det_transpose, mul_comm]
+        unfold F pascalMinor
+        rw [stateMinor_of_card _ rfl ((card_map _).trans hc),
+          stateMinor_of_card _ hJ ((card_map _).trans hc)]
+        congr 2 <;> ext i j <;>
+          simp only [Matrix.submatrix_apply, Matrix.of_apply, id_eq, A, B, col, orderEmb_map_val]
+      _ = ∑ S ∈ (range N).powersetCard I.card, F S := by
+        rw [← Nat.Iio_eq_range, ← Fin.map_valEmbedding_univ, powersetCard_map, sum_map]
+        rfl
       _ = _ := by
         apply sum_subset (by simp [powersetCard_eq_filter])
         intro S hS hout
@@ -445,28 +420,18 @@ private noncomputable def pascalMatrix (H : ℕ) : Matrix (Label H) (Label H) �
 
 private theorem det_pascalMatrix (H : ℕ) : (pascalMatrix H).det = 1 := by
   classical
-  let w (i : Label H) := weight i.val
-  have ht : (pascalMatrix H).transpose.BlockTriangular w := by
-    intro i j hj
-    change pascalMinor j.val i.val = 0
+  let rank (i : Label H) := toLex (weight i.val, Fintype.equivFin (Label H) i)
+  let := LinearOrder.lift' rank (fun _ _ e =>
+    (Fintype.equivFin _).injective (Prod.mk.inj (toLex.injective e)).2)
+  rw [Matrix.det_of_isLowerTriangular]
+  · simp [pascalMatrix]
+  · intro i j hij
+    change rank i < rank j at hij
+    change pascalMinor i.val j.val = 0
     by_contra hn
-    rcases eq_or_weight_lt_of_pascalMinor_ne_zero hn with he | he
-    · simp only [w, he, lt_self_iff_false] at hj
-    · exact he.not_gt hj
-  have hblock (a : ℕ) : ((pascalMatrix H).transpose.toSquareBlock w a) = 1 := by
-    ext i j
-    by_cases he : i = j
-    · subst j
-      rw [Matrix.one_apply_eq]
-      exact pascalMinor_self i.val.val
-    · rw [Matrix.one_apply_ne he]
-      change pascalMinor j.val.val i.val.val = 0
-      by_contra hn
-      rcases eq_or_weight_lt_of_pascalMinor_ne_zero hn with hval | hlt
-      · exact he (Subtype.ext (Subtype.ext hval.symm))
-      · exact hlt.ne (i.property.trans j.property.symm)
-  rw [← Matrix.det_transpose, ht.det]
-  simp [hblock]
+    exact (eq_or_weight_lt_of_pascalMinor_ne_zero hn).elim
+      (fun e => hij.ne (congrArg rank (Subtype.ext e)))
+      (not_lt_of_ge (Prod.Lex.monotone_fst (rank i) (rank j) hij.le))
 
 private theorem gram_pairing (H : ℕ) :
     (Matrix.of (fun i j : Label H ↦ pairing i.val j.val)) =

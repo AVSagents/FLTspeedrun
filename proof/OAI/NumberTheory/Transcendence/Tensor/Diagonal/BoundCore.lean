@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 
@@ -180,21 +180,9 @@ theorem L_T : s.T ≤ 2^(v s ⟨0,0,1,1⟩) := by
   rw [← v_T]
   exact Nat.le_of_lt Nat.lt_two_pow_self
 
-theorem L_T_lo : 2^(v s ⟨0,0,0,0⟩) ≤ s.T := by
-  rw [← v_lit, Nat.pow_zero]
-  exact s.T_pos
+theorem L_two : 2 = 2^(v s ⟨0,0,0,1⟩) := by rw [← v_lit, Nat.pow_one]
 
-theorem L_lit_lo (x z : ℕ)
-    (h : decide (2^z ≤ x) = true) : 2^(v s ⟨0,0,0,z⟩) ≤ x := by
-  rw [← v_lit]
-  exact of_decide_eq_true h
-
-theorem L_lit_hi (x z : ℕ)
-    (h : decide (x ≤ 2^z) = true) : x ≤ 2^(v s ⟨0,0,0,z⟩) := by
-  rw [← v_lit]
-  exact of_decide_eq_true h
-
-theorem L_lit_hi' (x : ℕ) : x ≤ 2^(v s ⟨0,0,0,x⟩) := by
+theorem L_lit (x : ℕ) : x ≤ 2^(v s ⟨0,0,0,x⟩) := by
   rw [← v_lit]
   exact Nat.lt_two_pow_self.le
 

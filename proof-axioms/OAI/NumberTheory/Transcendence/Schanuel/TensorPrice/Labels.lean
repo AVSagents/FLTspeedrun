@@ -1,8 +1,8 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.LogPrice
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Menu
-public import OAI.NumberTheory.Transcendence.Tensor.Price.Basic
+public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
 @[expose] public section
 noncomputable section
@@ -109,7 +109,7 @@ lemma d_width (g : I → S) (i j : I) : p.d (g i) (g j) ≤ p.width g := by
 lemma d_symm (a b) : p.d a b = p.d b a := by
   rw [d,d,Raw.edge_symm]
 
-/-- Width is price per bit (adapt Profile.sh_eq). -/
+/-- Width is the price per bit for an arbitrary shared label. -/
 lemma label [Nonempty X] (g : I → S) :
     p (Raw.label K g X).obj = p.width g * bits X := by
   by_contra hx
@@ -224,6 +224,15 @@ lemma AsymptoticOrder.of_prices (U V : Set (Obj K S)) (hu : U.Finite) (hu' : Liv
     AsymptoticOrder U V :=
   Menu.compare_of_unit coin_ne coin_unit (m := ⟨U,hu,hu'⟩) (n := ⟨V,hv,hv'⟩)
     (fun p => p.pay_le_pay.mpr (h p))
+
+/-- Tropical comparison for a single purchase. -/
+lemma buy_of_prices [Nonempty S] (x : Obj K S) (V : Set (Obj K S))
+    (hV : V.Finite) (hl : Live V) (h : ∀ p : Price K S, ∃ y ∈ V, p x ≤ p y) :
+    AsymptoticSpan x V := by
+  by_cases hx : x = 0
+  · exact hx.symm ▸ AsymptoticSpan.zero _
+  exact (AsymptoticOrder.of_prices {x} V (Set.finite_singleton _) (.singleton hx) hV hl
+    (by rintro p _ rfl; exact h p)).buy rfl
 
 end Compare
 
@@ -364,6 +373,12 @@ lemma ultralimit {A : Type*} (D : S → S → ℝ) (f : A → Price K S) (l : Ul
 
 end Price
 
+lemma obj_motion [Fintype S] (x : Obj K S) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ {T} (p : Price K T) (f g : S → T),
+      p (Obj.map f x) ≤ p (Obj.map g x) + (∑ i, p.d (f i) (g i)) * C := by
+  obtain ⟨r,rfl⟩ := x.exists_rep
+  exact ⟨bits r.X, bits_nonneg _, fun p => Price.move _ r _ (by simp)⟩
+
 /-! ### Sharp shared-label summation -/
 
 section Sum
@@ -444,6 +459,15 @@ lemma summation (L : Layout S X) (t : J → X → K)
   obtain ⟨_,_,b⟩ := p.sum_hit L t g h z
   exact ⟨_,b⟩
 
+lemma add_le (L : Layout S X) (t u : X → K) (g : I → S) (h : L.supp ⊆ Set.range g) :
+    p (Raw.of L (t + u)).obj ≤ max (p (Raw.of L t).obj) (p (Raw.of L u).obj) + p.width g := by
+  obtain ⟨j,b⟩ := p.summation L (fun b : Bool => if b then t else u) g h
+  simp only [bits_bool,mul_one,Fintype.sum_bool,↓reduceIte,Bool.false_eq_true] at b
+  apply b.trans
+  split
+  · gcongr; exact le_max_left _ _
+  · gcongr; exact le_max_right _ _
+
 lemma ρ_sum (L : Layout S X) (t : J → X → K)
     (g : I → S) (h : L.supp ⊆ Set.range g) :
     ∃ j, p.ρ (Raw.of L (∑ j, t j)).obj ≤
@@ -477,13 +501,19 @@ lemma profile (p : Price ℂ Plane) :
       intro J _ X _ _ L t
       simp only [eq, ← p.ρ_prod]
       exact congrArg p.ρ (Raw.pi_obj (fun i => Raw.of (L i) (t i)))
-    weak := by
-      intro s
-      let g (i : s) := (i : Plane)
-      refine ⟨_,p.width_nonneg g,?_⟩
-      intro X _ _ L h J _ _ t
+    mul := by
+      intro X Y _ _ _ _ L M T U
+      simp only [eq, ← p.ρ_mul]
+      exact congrArg p.ρ (Raw.prod_obj (Raw.of L T) (Raw.of M U))
+    overhead := fun s => p.width (fun i : s => i.val)
+    overhead_nn := fun _ => p.width_nonneg _
+    sh_eq_exp := by
+      intro s I _ _
+      rw [eq, p.ρ_of (Raw.label_ne ℂ (fun i : s => i.val) I), p.label]
+    sum := by
+      intro X I _ _ _ _ L s h t
       simp only [eq]
-      exact p.ρ_sum L t g (fun _ hx => ⟨⟨_,h hx⟩,rfl⟩)
+      exact p.ρ_sum L t (fun i : s => i.val) (fun _ hx => ⟨⟨_,h hx⟩,rfl⟩)
   }
   exact ⟨v,fun _ _ => eq ..⟩
 
@@ -502,13 +532,7 @@ def Price.logPrice [Finite S] (p : Price ℂ S) : LogPrice S where
     change p ((Raw.of L T).power n).obj = _
     rw [Raw.power_obj,p.pow]
   wire _ _ _ _ _ := p.edge _ _
-  add {X} _ L {T U} _ _ _ := by
-    obtain ⟨j,b⟩ := p.summation L (fun b : Bool => if b then T else U) id (by simp)
-    simp only [bits_bool,mul_one,Fintype.sum_bool,↓reduceIte,Bool.false_eq_true] at b
-    apply b.trans
-    split
-    · gcongr; exact le_max_left _ _
-    · gcongr; exact le_max_right _ _
+  add L T U _ _ _ := p.add_le L T U id (by simp)
 
 lemma Price.complex_laws [PriceGeometry] (p : Price ℂ S) : WireLaws p.d := by
   have h {J : Type} [Finite J] [Nonempty J] (f : J → S) : WireLaws (Distance.pull p.d f) := by

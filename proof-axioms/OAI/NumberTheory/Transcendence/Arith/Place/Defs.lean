@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import Mathlib.Topology.Algebra.Group.Units
 public import Mathlib.NumberTheory.NumberField.Completion.FinitePlace
@@ -20,8 +20,6 @@ Common API for all six papers.
 * `Place.abv`, normalized so as to extend the usual absolute values on ℚ;
   `Place.weight` the corresponding weight in the absolute height (local
   degree over global degree).
-* `Place.Completion` wraps the completion at `abv`. Use `algebraMap` for the
-  embedding (`norm_algebraMap`).
 -/
 
 @[expose] public section
@@ -154,9 +152,6 @@ namespace PPlace
 
 def place (v : PPlace K p) : Place K := .fin v.val
 
-def comap (g : K →+* L) (w : PPlace L p) : PPlace K p :=
-  ⟨w.val.comap g, by simpa using w.property⟩
-
 end PPlace
 
 namespace Place
@@ -209,11 +204,6 @@ lemma weight_pos : 0 < v.weight := by
   have : 0 < Module.finrank ℚ K := Module.finrank_pos
   positivity
 
-lemma isNonarchimedean (h : ¬v.IsInf) : IsNonarchimedean v.abv := by
-  cases v with
-  | inf _ => simp at h
-  | fin w => exact w.isNonarchimedean
-
 /-- Restrict along a field embedding. -/
 def comap (f : K →+* L) (w : Place L) : Place K := match w with
   | .inf z => .inf (z.comap f)
@@ -230,134 +220,6 @@ lemma FinPlace.abv_lt_one_iff (v : FinPlace K) (x : 𝓞 K) :
   rw [←pow_lt_one_iff_of_nonneg (v.abv.nonneg _) v.deg_pos.ne', v.abv_pow_deg, mathlib,
     FinitePlace.equivHeightOneSpectrum_symm_apply]
   exact FinitePlace.norm_lt_one_iff_mem K v x
-
-namespace Place
-
-variable (v : Place K)
-
-lemma exists_one_lt_abv : ∃ x, 1 < v.abv x := by
-  cases v with
-  | inf w =>
-    refine ⟨((2:ℕ):K), ?_⟩
-    change 1 < w _
-    rw [InfinitePlace.map_natCast]
-    norm_num
-  | fin w =>
-    refine ⟨(w.resPrime.val : K)⁻¹, ?_⟩
-    have h := (w.abv_lt_one_iff _).mpr w.resPrime_mem
-    have h0 := w.resPrime.property.ne_zero
-    rw [map_inv₀, one_lt_inv₀]
-    · simpa using h
-    · exact w.abv.pos (by exact_mod_cast h0)
-
-/-- Wrapped completion of K. -/
-structure Completion where
-  toRaw : AbsoluteValue.Completion v.abv
-
-def completionEquivRaw : v.Completion ≃ v.abv.Completion where
-  toFun := Completion.toRaw
-  invFun := Completion.mk
-  left_inv _ := rfl
-  right_inv _ := rfl
-
-/-- The cast of a rational in place completions is defined by composing
-with the map from K. This avoids a diamond for the ℚ-algebra instance in
-the special case K = ℚ. -/
-instance : NormedField v.Completion :=
-  letI : NormedField v.Completion := fast_instance% v.completionEquivRaw.normedField
-  let e : v.Completion ≃+* v.abv.Completion :=
-    { toEquiv := v.completionEquivRaw
-      map_mul' := fun _ _ => rfl
-      map_add' := fun _ _ => rfl }
-  let f := e.symm.toRingHom.comp (algebraMap K v.abv.Completion)
-  { (inferInstance : NormedField v.Completion) with
-    ratCast := fun q => ⟨algebraMap K v.abv.Completion q⟩
-    ratCast_def := fun q => (map_ratCast f q).trans (Rat.cast_def q)
-    qsmul := fun q y => (⟨algebraMap K v.abv.Completion q⟩ : v.Completion) * y
-    qsmul_def := fun _ _ => rfl }
-
-def completionEquiv : v.Completion ≃+* v.abv.Completion :=
-  { toEquiv := v.completionEquivRaw
-    map_mul' := fun _ _ => rfl
-    map_add' := fun _ _ => rfl }
-
-instance : Algebra K v.Completion :=
-  { (v.completionEquiv.symm.toRingHom.comp (algebraMap K v.abv.Completion)).toAlgebra with
-    smul := fun x y => (⟨algebraMap K v.abv.Completion x⟩ : v.Completion) * y }
-
-instance : CharZero v.Completion :=
-  charZero_of_injective_algebraMap (algebraMap K v.Completion).injective
-
-lemma completionEquiv_isometry : Isometry v.completionEquiv :=
-  Isometry.of_dist_eq fun _ _ => rfl
-
-instance : CompleteSpace v.Completion :=
-  (v.completionEquiv_isometry.isUniformInducing.completeSpace_congr
-    v.completionEquiv.surjective).mpr inferInstance
-
-@[simp] lemma norm_algebraMap (x : K) :
-    ‖algebraMap K v.Completion x‖ = v.abv x :=
-  UniformSpace.Completion.norm_coe (WithAbs.toAbs v.abv x)
-
-lemma denseRange_algebraMap : DenseRange (algebraMap K v.Completion) := by
-  let e : v.abv.Completion ≃ᵢ v.Completion :=
-    ⟨v.completionEquiv.symm.toEquiv, Isometry.of_dist_eq fun _ _ => rfl⟩
-  have h := e.surjective.denseRange.comp UniformSpace.Completion.denseRange_coe e.continuous
-  intro x
-  apply closure_mono _ (h x)
-  rintro _ ⟨y, rfl⟩
-  exact ⟨y.ofAbs, rfl⟩
-
-instance : NontriviallyNormedField v.Completion :=
-  ⟨by
-    obtain ⟨x, hx⟩ := v.exists_one_lt_abv
-    exact ⟨algebraMap K v.Completion x, by simpa⟩⟩
-
-lemma isUltrametricDist (h : ¬v.IsInf) : IsUltrametricDist v.Completion := by
-  apply IsUltrametricDist.isUltrametricDist_of_isNonarchimedean_norm
-  change ∀ x y : v.Completion, ‖x+y‖ ≤ _
-  intro x y
-  refine v.denseRange_algebraMap.induction_on₂ ?_ ?_ x y
-  · apply isClosed_le <;> fun_prop
-  · intro a b
-    simpa only [← map_add, norm_algebraMap] using v.isNonarchimedean h a b
-
-instance (z : FinPlace K) : IsUltrametricDist (fin z).Completion :=
-  (fin z).isUltrametricDist (by simp)
-instance (z : PPlace K p) : IsUltrametricDist z.place.Completion :=
-  inferInstanceAs (IsUltrametricDist (fin z.val).Completion)
-
-section
-variable {F : Type*} [NormedField F] [CompleteSpace F] (f : K →+* F)
-    (hf : ∀ x, ‖f x‖ = v.abv x)
-
-include hf
-
-omit [CompleteSpace F] in
-lemma isometry_comp_withAbs :
-    Isometry (f.comp (WithAbs.equiv v.abv).toRingHom) :=
-  AddMonoidHomClass.isometry_of_norm _ (fun x => hf x.ofAbs)
-
-/-- Extend a norm-preserving embedding to completion. -/
-def extend : v.Completion →+* F :=
-  (UniformSpace.Completion.extensionHom (f.comp (WithAbs.equiv v.abv).toRingHom)
-    (v.isometry_comp_withAbs f hf).continuous).comp v.completionEquiv.toRingHom
-
-lemma extend_isometry : Isometry (v.extend f hf) :=
-  (v.isometry_comp_withAbs f hf).completion_extension.comp v.completionEquiv_isometry
-
-@[simp] lemma extend_apply (x : K) :
-    v.extend f hf (algebraMap K v.Completion x) = f x :=
-  UniformSpace.Completion.extensionHom_coe (f.comp (WithAbs.equiv v.abv).toRingHom)
-    (v.isometry_comp_withAbs f hf).continuous (WithAbs.toAbs v.abv x)
-
-@[simp] lemma norm_extend (x : v.Completion) :
-    ‖v.extend f hf x‖ = ‖x‖ := by
-  simpa using (v.extend_isometry f hf).dist_eq x 0
-
-end
-
-end Place
 
 namespace PPlace
 variable (v : PPlace K p)

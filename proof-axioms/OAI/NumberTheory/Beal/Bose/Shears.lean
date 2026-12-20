@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.WeightedPowers
 public import OAI.NumberTheory.Beal.Degree.PowerBody
@@ -48,7 +48,7 @@ private theorem cheap_of_zero [Costs] (hu : L.av u ≤ 1)
   let := Fintype.ofFinite S.D
   have hs : 0 < -log (L.threshold i) :=
     neg_pos.mpr (log_neg (L.threshold_pos i) (L.threshold_lt i))
-  rw [weighted_eq, atSite_sum, fee, Nat.card_eq_fintype_card,
+  rw [weighted_eq, Leg.place_sum, fee, Nat.card_eq_fintype_card,
     ← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
   refine Body.frameLE_pay_sum _ _ (fun d _ =>
     Body.wire_power (fun e e' he => by rw [hx e e' he]) hs (fun e => ?_) _ _)

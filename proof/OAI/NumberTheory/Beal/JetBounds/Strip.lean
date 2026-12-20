@@ -1,4 +1,4 @@
--- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 /-
 Compare Mathlib.Dynamics.Circle.RotationNumber.TranslationNumber.
 Boilerplate for sup_apply and inf_apply.
@@ -7,7 +7,6 @@ Copyright (c) 2020 Yury Kudryashov. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yury Kudryashov
 -/
-module
 
 public import OAI.NumberTheory.Beal.JetBounds.Frame
 
@@ -356,7 +355,7 @@ theorem area_sup (h : Disjoint f g) : (f ⊔ g).area = f.area + g.area := by
 
 /-- Blend to a tiny rectangle. -/
 theorem reflect (h : g.On D) {E : ℝ} (hE : 0 < E) :
-    ∃ (f k : Strip b) (t u : ℝ), f.On D ∧ 0 < t ∧ Chord t f g k ∧
+    ∃ (f k : Strip b) (t u : ℝ), 0 < t ∧ Chord t f g k ∧
       k.Flat D u ∧ k.Low E := by
   let v := min E b.energy / D.hi
   have hv : 0 < v := div_pos (lt_min hE b.pos) D.hi_pos
@@ -380,30 +379,21 @@ theorem reflect (h : g.On D) {E : ℝ} (hE : 0 < E) :
     (fun x hx => ⟨sub_nonneg.mpr (ag x hx),
       sub_le_self _ (mul_nonneg ha.le (g.nonneg _))⟩)
     (fun _ hx => by rw [r.off hx, g.off hx, mul_zero, sub_zero])
-  have hf : f.On D :=
-    hr.onBand.of_le (fun _ => sub_le_self _ (mul_nonneg ha.le (g.nonneg _)))
-  let k := r.lower (fun x => r x / (1+a))
-    (r.measurable.div_const _)
-    (fun x _ => ⟨div_nonneg (r.nonneg _) ha1.le,
-      div_le_self (r.nonneg _) (le_add_of_nonneg_right ha.le)⟩)
-    (fun _ hx => by rw [r.off hx, zero_div])
-  let t := a / (1+a)
-  have ht : 0 < t := div_pos ha ha1
-  refine ⟨f, k, t, v / (1+a), hf, ht, ⟨⟨ht.le, (div_le_one ha1).mpr
-    (le_add_of_nonneg_left zero_le_one)⟩, ?_⟩, ⟨(div_pos hv ha1).le, ?_⟩, ?_⟩
-  · intro x _
-    change r x / _ = (_ - a / _) * (r x - a * g x) + a / _ * g x
+  let u := v / (1+a)
+  have hu : D.hi * u ≤ D.hi * v :=
+    mul_le_mul_of_nonneg_left (div_le_self hv.le (le_add_of_nonneg_right ha.le)) D.hi_pos.le
+  have hk : (rect b D u).Flat D u := rect_flat (div_pos hv ha1).le (hu.trans hvb)
+  have ht := div_pos ha ha1
+  refine ⟨f, _, _, u, ht, ⟨⟨ht.le, (div_le_one ha1).mpr
+    (le_add_of_nonneg_left zero_le_one)⟩, ?_⟩, hk, (hk.onBand.low hk.ceil).mono (hu.trans hvE)⟩
+  intro x _
+  change rect b D u x = (_ - a / _) * (r x - a * g x) + a / _ * g x
+  by_cases hd : x ∈ D
+  · rw [hk.of_mem hd, hr.of_mem hd]
+    unfold u
     field_simp
     ring
-  · intro x _
-    change r x / _ = _
-    by_cases hd : x ∈ D
-    · rw [D.up_of_mem _ _ hd, hr.of_mem hd, max_eq_right (div_pos hv ha1).le]
-    · rw [D.up_of_notMem _ _ hd, hr.onBand hd, zero_div]
-  · intro x hx
-    refine le_trans ?_ ((hr.onBand.low hr.ceil).mono hvE x hx)
-    exact mul_le_mul_of_nonneg_left
-      (div_le_self (r.nonneg x) (le_add_of_nonneg_right ha.le)) hx.le
+  · simp [hk.onBand hd, hr.onBand hd, h hd]
 
 end Strip
 end OAI.NumberTheory.Beal.Jets

@@ -1,4 +1,4 @@
--- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 /-
 Compare Mathlib.MeasureTheory.Integral.Bochner.Basic.
 Integral monotonicity via almost-everywhere inequalities.
@@ -7,7 +7,6 @@ Copyright (c) 2019 Zhouhang Zhou. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zhouhang Zhou, Yury Kudryashov, Sébastien Gouëzel, Rémy Degenne
 -/
-module
 public import OAI.NumberTheory.Beal.Profile.Raster
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 
@@ -132,21 +131,13 @@ lemma cost_triangle (hf : Radial a f) (hg : Radial a g) (hj : Radial a j) :
     cost μ f j ≤ cost μ f g + cost μ g j := by
   rw [cost, cost, cost, ← integral_add (cost_int μ hf hg) (cost_int μ hg hj)]
   apply integral_le μ (cost_int μ hf hj) ((cost_int μ hf hg).add (cost_int μ hg hj))
-  exact fun _ _ => max_le
-    (le_trans (sub_add_sub_cancel _ _ _).symm.le (add_le_add (le_max_left ..) (le_max_left ..)))
-    (add_nonneg (le_max_right ..) (le_max_right ..))
+  exact fun _ _ => by simp only [Pi.add_apply]; grind
 
 lemma cost_bend_le (hf : Radial a f) (hg : Radial a g) (hh : a ≤ h) (hk : 0 ≤ k) :
     cost μ (bend h k f) (bend h k g) ≤ cost μ f g := by
   apply integral_le μ (cost_int μ (radial_bend hf hh hk) (radial_bend hg hh hk)) (cost_int μ hf hg)
-  intro r _
-  apply max_le _ (le_max_right ..)
   unfold bend
-  rw [← max_sub_sub_right]
-  exact max_le
-    ((sub_nonpos.mpr (le_max_left ..)).trans (le_max_right ..))
-    ((sub_le_sub_left (le_max_right ..) _).trans
-        (by rw [sub_sub_sub_cancel_right]; exact le_max_left ..))
+  exact fun _ _ => by grind
 
 lemma cost_mono_measure (hf : Radial a f) (hg : Radial a g) {ν : Measure ℝ} (h : ν ≤ μ) :
     cost ν f g ≤ cost μ f g :=
@@ -160,18 +151,14 @@ lemma cost_sup_add_inf (hf : Radial a f) (hg : Radial a g) :
   rw [cost_base μ hs, cost_base μ hi, cost_base μ hf, cost_base μ hg,
     ← integral_add (integrable_base μ hs) (integrable_base μ hi),
     ← integral_add (integrable_base μ hf) (integrable_base μ hg)]
-  apply integral_congr
-  intro r _
-  rw [Pi.sup_apply, Pi.inf_apply, sub_add_sub_comm, max_add_min, ← sub_add_sub_comm]
+  exact integral_congr μ fun r _ => by simp only [Pi.sup_apply, Pi.inf_apply]; grind
 
 lemma cost_eq_sub (hf : Radial a f) (hg : Radial a g) :
     cost μ f g = cost μ (f ⊔ g) (fun _ => a) - cost μ g (fun _ => a) := by
   have hs : Radial a (f ⊔ g) := hf.sup hg
   rw [cost_base μ hs, cost_base μ hg,
     ← integral_sub (integrable_base μ hs) (integrable_base μ hg)]
-  apply integral_congr
-  intro r _
-  rw [Pi.sup_apply, sub_sub_sub_cancel_right, ← max_sub_sub_right, sub_self]
+  exact integral_congr μ fun r _ => by simp only [Pi.sup_apply]; grind
 
 end
 

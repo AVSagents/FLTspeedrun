@@ -1,12 +1,10 @@
-module
-
-public import OAI.NumberTheory.Beal.NeutralSubstitution.Minkowski
-public import OAI.NumberTheory.Beal.NeutralSubstitution.Denominators
+module -- Revised for ShortFLT6, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.NeutralSubstitution.Periods
 public import OAI.NumberTheory.Beal.Spectral
+public import OAI.NumberTheory.Beal.NeutralSubstitution.Minkowski
 
 @[expose] public section
 noncomputable section
-set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
 
@@ -14,6 +12,8 @@ open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
 
 variable {K : Type} [Field K] [NumberField K]
+
+/-! ### Local conditions on rows -/
 
 open OAI.NumberTheory.Transcendence.Arith.Gauge Spectral
 

@@ -1,11 +1,9 @@
-module
-
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Bracket
 
 import OAI.NumberTheory.Beal.ProbeCalculus.Partition
-import OAI.NumberTheory.Beal.Sensor.Depth
-import OAI.NumberTheory.Beal.Sensor.Measure
-import OAI.NumberTheory.Beal.Sensor.Reduction
+import OAI.NumberTheory.Beal.Sensor.Trajectory
+import OAI.NumberTheory.Beal.Sensor.Toll
 
 /-!
 # Taking the large-spacing limit

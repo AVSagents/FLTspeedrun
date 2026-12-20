@@ -1,18 +1,17 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.AtSite
 
 public section
 namespace OAI.NumberTheory.Beal.Cone.Leg
 
-variable {L : PriceModel} {X Y : Type} {ι : Type*}
+variable {L : PriceModel} {X : Type} {ι : Type*}
 
 theorem space_sum (s : Finset ι) (M : ι → Leg L X) :
     (∑ i ∈ s, M i).space = ∏ i ∈ s, (M i).space := by
   classical
   induction s using Finset.induction_on <;> simp [*]
 
--- See also `BoseSlice.atSite_sum`.
 theorem place_sum (s : Finset ι) (M : ι → Leg L X) (a : Plane) :
     (∑ i ∈ s, M i).atSite a = ∑ i ∈ s, (M i).atSite a :=
   map_sum (⟨⟨fun m : Leg L X => m.atSite a, atSite_zero _⟩,

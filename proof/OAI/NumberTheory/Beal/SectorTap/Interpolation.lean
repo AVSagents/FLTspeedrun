@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
@@ -28,7 +28,7 @@ theorem read_shift_focus (P : Probe L J Y) (a b : Plane)
   refine Read.ext fun W x hx => ?_
   rw [World.sees_read hf, World.sees_read hf]
   have h0 := hx.zero.map f
-  have h1 := h0.cool_on (hx.typed hf) (b := b+a) (by simpa using h)
+  have h1 := World.At.cool_on h0 (hx.typed hf) (b := b+a) (by simpa using h)
   exact ⟨fun ⟨_,h⟩ => ⟨hx,h.change_focus hle h0⟩,
     fun ⟨_,h⟩ => ⟨hx,h.change_focus hle h1⟩⟩
 

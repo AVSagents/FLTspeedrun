@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.Base
 
@@ -133,27 +133,6 @@ lemma base_at (hD : Period v.resPrime D) {g : Strip b} (hg : g.Flat D t)
   exact (h.map (fun _ m => (m : ZMod (p^b.n)))).congr (Eventually.of_forall fun _ =>
     funext fun _ => by rw [Nat.mod_eq_of_lt (ZMod.val_lt _), ZMod.natCast_zmod_val])
 
-omit hκ in
-private lemma cap_le_of_input {ι : Type} {u : Ultrafilter ι} {L : Series u}
-    {A B : ι → Type}
-    [∀ i, Finite (A i)] [∀ i, AddCommGroup (A i)]
-    [∀ i, Finite (B i)] [∀ i, AddCommGroup (B i)]
-    {P : BProbe L I A} {F : BProbe L I B} (f : ∀ i, A i → B i)
-    (h : ∀ (W : World L) (x : W.Val A), W.Typed I x → W.At 0 x →
-      W.Has F.raw (fun i ω => f i (x i ω)) → W.Has P.raw x) :
-    P.cap ≤ F.cap := by
-  have ht : ∀ᶠ i in u, (Env.atom I (A i)).Typed I (f i) :=
-    Eventually.of_forall fun _ => Env.typed_atom
-  have hm : (P.raw.read (fun _ => id) : Read L (fun i => Env.atom I (A i))) ≤
-      F.raw.read f := by
-    refine Read.le_iff.mpr fun W x => ?_
-    rw [World.sees_read ht, World.sees_read (Eventually.of_forall fun _ => Env.typed_atom)]
-    exact fun ⟨hx,hf⟩ => ⟨hx,h W x (World.assigns_atom.mp hx).1 (World.assigns_atom.mp hx).2 hf⟩
-  have hc := (Read.cost_mono hm).trans (F.raw.read_ub_bot ht).cost
-  rw [Probe.cost_read_id, Probe.defect_of_ge P.floor, Probe.defect_of_ge F.floor,
-    Probe.len_tap_zero, sub_zero, Probe.len_tap_zero, sub_zero, Read.cost_bot, zero_add] at hc
-  rwa [← BProbe.scale_le u I, BProbe.scale_cap, BProbe.scale_cap]
-
 /-- Ghost reading costs at least the normalized area, by comparison on
 input of a literal digit. -/
 lemma le_cap_high (hs : s ≤ b.shifts) (I : Sector)
@@ -162,8 +141,14 @@ lemma le_cap_high (hs : s ≤ b.shifts) (I : Sector)
     g.area ≤ (((high Z hκ b hs).heights I g).pull (fun j => (f j).toAddMonoidHom)).cap := by
   have he : (BProbe.tap t : BProbe Z.series I (fun _ => ZMod p)).cap = g.area := by
     rw [BProbe.cap_tap hg.1, hg.area, hD.len, Nat.card_eq_fintype_card, ZMod.card, mul_comm]
-  rw [← he]
-  refine cap_le_of_input (fun j z => (z.val : X Z b j)) (fun W x ht ha hx => ?_)
+  rw [← he, ← BProbe.scale_le Z.U I, ← BProbe.cost_read_id]
+  refine (Read.cost_mono ?_).trans
+    (BProbe.cost_read_le (fun j (z : ZMod p) => (z.val : X Z b j)) _)
+  refine Read.le_iff.mpr fun W x => ?_
+  rw [BProbe.sees_read, BProbe.sees_read]
+  rintro ⟨hw, hx⟩
+  obtain ⟨ht, ha⟩ := World.assigns_atom.mp hw
+  refine ⟨hw, ?_⟩
   let H := high Z hκ b hs
   rw [BProbe.raw_tap hg.1, World.has_tap]
   refine ⟨ht, digit Z b hD hg H.pos (I := I) x ?_⟩

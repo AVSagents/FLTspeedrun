@@ -1,10 +1,10 @@
-module -- Explicit GL import for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
 public import OAI.Combinatorics.WeakComposition
-public import OAI.NumberTheory.Transcendence.Shared.PolyAction.Basic
+public import Mathlib.RingTheory.MvPolynomial.Homogeneous
 public import Mathlib.Data.Nat.Choose.Multinomial
-public import OAI.NumberTheory.Transcendence.MatrixApprox.PiKronecker
+public import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.MvPolynomial.Coeff
 
 @[expose] public section
@@ -13,7 +13,7 @@ namespace OAI.NumberTheory.Beal.Degree
 
 open OAI.Combinatorics
 
-open OAI.NumberTheory.Transcendence.PolyAction Matrix
+open Matrix
 
 variable {n : ℕ}
 variable {R S : Type} [CommSemiring R] [CommSemiring S]
@@ -32,45 +32,72 @@ theorem idx_inj : Function.Injective (idx (n := n) (d := d)) :=
 
 variable (d) (A B : Matrix (Fin n) (Fin n) R)
 
-def mat : Matrix (WeakComposition n d) (WeakComposition n d) R :=
-  subMat idx idx (affine A 0)
+open MvPolynomial
 
-theorem closed : ClosedOn (idx (d := d)) (idx (d := d)) (affine A 0) := by
-  intro m k hk
-  have e : k.degree = (idx m).degree := by
-    rw [Finsupp.degree_eq_weight_one]
-    exact weight_eq_of_mem_support_monoEval_affine _ _ (by simp) (by simp) hk
-  simp only [Finsupp.degree_eq_sum, idx_apply, m.property] at e
-  exact ⟨⟨k,e⟩, by ext; rfl⟩
-
-@[simp] theorem mat_one : mat d (1 : Matrix (Fin n) (Fin n) R) = 1 := by
-  rw [mat, affine_one, subMat_X _ idx_inj]
-
-theorem mat_mul : mat d (A*B) = mat d A * mat d B := by
-  unfold mat
-  rw [subMat_mul_of_closed idx_inj (closed d A)]
-  simp_rw [bind₁_affine_affine, mulVec_zero, add_zero]
-
-theorem mat_map (φ : R →+* S) : (mat d A).map φ = mat d (A.map φ) := by
-  simp [mat, map_subMat, map_affine, Function.comp_def]
-  rfl
-
+/-- Evaluation on all monomials of exactly the chosen degree. -/
 def mon (x : Fin n → R) (m : WeakComposition n d) : R :=
   ∏ j, x j ^ m.val j
 
-theorem monoEval_idx (x : Fin n → R) (m : WeakComposition n d) :
-    monoEval (idx m) x = mon d x m := monoEval_prod _ _
+def lin := A.map C *ᵥ (X : Fin n → MvPolynomial (Fin n) R)
 
-theorem action (x : Fin n → R) : mat d A *ᵥ mon d x = mon d (A *ᵥ x) := by
-  have e := subMat_mulVec_monoEval idx_inj (closed d A) x
-  simp_rw [monoEval_idx, eval_affine, add_zero] at e
-  exact e
+/-- The homogeneous substitution matrix, with rows indexed by output monomials.
+Use ordinary monomials throughout, including in positive characteristic. -/
+def mat : Matrix (WeakComposition n d) (WeakComposition n d) R :=
+  .of fun m l => (mon d (lin A) m).coeff (idx l)
+
+private theorem expansion (m : WeakComposition n d) :
+    mon d (lin A) m = ∑ l, monomial (idx l) (mat d A m l) := by
+  have hom : (mon d (lin A) m).IsHomogeneous d := by
+    refine Eq.mp (congrArg (mon d (lin A) m).IsHomogeneous m.property) ?_
+    refine IsHomogeneous.prod _ _ m.val (fun i _ => ?_)
+    have hi : (lin A i).IsHomogeneous 1 :=
+      IsHomogeneous.sum _ _ _ (fun _ _ => isHomogeneous_C_mul_X ..)
+    simpa only [one_mul] using hi.pow (m.val i)
+  ext k
+  by_cases e : k.degree = d
+  · rw [Finsupp.degree_eq_sum] at e
+    let l : WeakComposition n d := ⟨k,e⟩
+    rw [show k = idx l by ext; rfl]
+    simp [coeff_monomial, idx_inj.eq_iff, mat]
+  · have ne l : idx (d := d) (n := n) l ≠ k := by
+      rintro rfl
+      exact e (by rw [Finsupp.degree_eq_sum]; exact l.property)
+    simp [ne, coeff_monomial, hom.coeff_eq_zero e]
+
+private theorem eval_mat (φ : R →+* S) (x : Fin n → S) (m : WeakComposition n d) :
+    mon d (A.map φ *ᵥ x) m = ∑ l, φ (mat d A m l) * mon d x l := by
+  have h := congrArg (eval₂Hom φ x) (expansion d A m)
+  rw [map_sum] at h
+  simp only [eval₂Hom_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _), idx_apply] at h
+  simpa [mon, lin, Matrix.mulVec, dotProduct] using h
+
+theorem mat_mul : mat d (A*B) = mat d A * mat d B := by
+  ext m l
+  have e : lin (A * B) = A.map C *ᵥ lin B := by simp [lin, Matrix.map_mul]
+  rw [mat, Matrix.of_apply, e, eval_mat, coeff_sum, Matrix.mul_apply]
+  simp only [coeff_C_mul]
+  rfl
+
+theorem mat_map (φ : R →+* S) : (mat d A).map φ = mat d (A.map φ) := by
+  ext m l
+  simp [mat, ← coeff_map, mon, lin, Matrix.mulVec, dotProduct]
+
+theorem action (x : Fin n → R) : mat d A *ᵥ mon d x = mon d (A *ᵥ x) :=
+  funext fun m => (eval_mat d A (RingHom.id R) x m).symm
 
 theorem mat_diagonal (x : Fin n → R) :
     mat d (diagonal x) = diagonal (mon d x) := by
+  have h (m : WeakComposition n d) :
+      mon d (lin (diagonal x)) m = monomial (idx m) (mon d x m) := by
+    rw [monomial_eq, Finsupp.prod_fintype _ _ (fun _ => pow_zero _)]
+    simp [lin, mon, diagonal_apply, Matrix.mulVec, dotProduct, apply_ite C, mul_pow,
+      Finset.prod_mul_distrib]
   ext a b
-  simp [mat, subMat_apply, monoEval_affine_diagonal, monoEval_idx,
-    MvPolynomial.coeff_monomial, idx_inj.eq_iff, diagonal_apply]
+  simp [mat, h, coeff_monomial, idx_inj.eq_iff, diagonal_apply]
+
+@[simp] theorem mat_one : mat d (1 : Matrix (Fin n) (Fin n) R) = 1 := by
+  rw [← diagonal_one, mat_diagonal]
+  ext; simp [mon, diagonal_apply, Matrix.one_apply]
 
 variable [NeZero n]
 
@@ -103,9 +130,8 @@ theorem toHub (h : ∀ i, A i 0 = 1) (m : WeakComposition n d) :
 open MvPolynomial in
 theorem fromHub (h : ∀ i, A 0 i = 1) (m : WeakComposition n d) :
     mat d A (hub d) m = (Nat.multinomial Finset.univ m.val : R) := by
-  have ha : affine A 0 0 = ∑ i, X i := by simp [affine, h]
-  rw [mat, subMat_apply, monoEval_idx, mon_zero, ha]
-  unfold MvPolynomial.coeff
+  have ha : lin A 0 = ∑ i, X i := by simp [lin, Matrix.mulVec, dotProduct, h]
+  rw [mat, Matrix.of_apply, mon_zero, ha]
   rw [coeff_sum_X_pow_of_fintype,
     Finsupp.sum_fintype _ _ (fun _ => rfl)]
   simp only [idx_apply, m.property, ↓reduceIte]
@@ -113,8 +139,6 @@ theorem fromHub (h : ∀ i, A 0 i = 1) (m : WeakComposition n d) :
   rfl
 
 end Homog
-
-open OAI.NumberTheory.Transcendence.MatrixApprox
 
 /-- Matrix indices in a block. -/
 abbrev Keys {I : Type} (n : ℕ) (d : I → ℕ) := ∀ i, WeakComposition n (d i)
@@ -127,29 +151,34 @@ def blockMon (x : I → Fin n → R) (m : Keys n d) : R :=
 
 variable [DecidableEq I]
 
+/-- Finite Kronecker product of the substitution matrices. -/
 def rep : (I → GL (Fin n) R) →* GL (Keys n d) R :=
   MonoidHom.toHomUnits {
-    toFun := fun G => piKronecker (fun i => Homog.mat (d i) (G i).val)
-    map_one' := by simp
+    toFun := fun G => Matrix.of fun m l => ∏ i, Homog.mat (d i) (G i).val (m i) (l i)
+    map_one' := by
+      ext
+      simp [Matrix.one_apply, Fintype.prod_ite_zero, ← funext_iff]
     map_mul' := by
       intro G H
-      simp only [Pi.mul_apply, Units.val_mul, Homog.mat_mul]
-      exact piKronecker_mul .. }
+      ext m l
+      simp only [Pi.mul_apply, Units.val_mul, Matrix.of_apply, Homog.mat_mul,
+        Matrix.mul_apply, Fintype.prod_sum, Finset.prod_mul_distrib] }
 
 theorem rep_apply (m l : Keys n d) :
     rep d G m l = ∏ i, Homog.mat (d i) (G i).val (m i) (l i) := rfl
 
 theorem rep_action (x : I → Fin n → R) :
     (rep d G).val *ᵥ blockMon d x = blockMon d (fun i => (G i).val *ᵥ x i) := by
-  have e := piKronecker_mulVec (fun i => Homog.mat (d i) (G i).val)
-    (fun i => Homog.mon (d i) (x i))
-  simp_rw [Homog.action] at e
-  exact e
+  funext m
+  change _ = ∏ i, Homog.mon (d i) ((G i).val *ᵥ x i) (m i)
+  simp_rw [← Homog.action]
+  simp only [Matrix.mulVec, dotProduct, rep_apply, Fintype.prod_sum,
+    Finset.prod_mul_distrib, Homog.mon, blockMon]
 
 theorem rep_diagonal (x : I → Fin n → R) (hg : ∀ i, (G i).val = diagonal (x i)) :
     (rep d G).val = diagonal (blockMon d x) := by
-  change piKronecker (fun i => Homog.mat (d i) (G i).val) = _
-  simp_rw [hg, Homog.mat_diagonal]
-  exact piKronecker_diagonal _
+  ext m l
+  simp only [rep_apply, hg, Homog.mat_diagonal, diagonal_apply, Fintype.prod_ite_zero,
+    ← funext_iff, blockMon, Homog.mon]
 
 end OAI.NumberTheory.Beal.Degree

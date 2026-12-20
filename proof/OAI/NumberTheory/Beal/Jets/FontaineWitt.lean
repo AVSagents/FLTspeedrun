@@ -1,12 +1,12 @@
+module -- Revised for ShortFLT6, adapted from OpenAI.
+
 /-
 This construction uses Jiedong Jiang's implementation of Fontaine's theta map in Mathlib.
 -/
-module
 
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 import Mathlib.RingTheory.Perfectoid.FontaineTheta
 import Mathlib.RingTheory.WittVector.DiscreteValuationRing
-import OAI.NumberTheory.Transcendence.Arith.Local.Adic
 
 noncomputable section
 set_option autoImplicit false

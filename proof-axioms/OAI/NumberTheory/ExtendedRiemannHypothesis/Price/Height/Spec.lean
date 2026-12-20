@@ -1,6 +1,7 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.ProductFormula
+public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
 /-!
 # Arithmetic obstruction: height inequality for finite places
@@ -32,11 +33,11 @@ def ColdPrice.height
         ∀ x, v.val.abv ((tpow T n - Z) x) ≤ Real.exp (n * a v)) →
     0 ≤ (∑ v : s, v.val.place.weight * a v) + Price.arch T
 
-/-- This cold price admits the usual TP upper bound (convenient for
-access to results phrased for TP). TP uses log base 2. -/
+/-- Transfer price bounds valid for every tight complex profile to the
+cold price over the subfield, converting from bits to natural logs. -/
 def ColdPrice.tpUpper {K : Subfield ℂ} (H : ColdPrice K) : Prop :=
-  ∀ {X : Type} [Finite X] {L : Layout Plane X} {T : X → K} {p : ℝ},
-    TP L (K.subtype ∘ T) p → H.val L T ≤ ↑(p * Real.log 2)
+  ∀ {X : Type} [Finite X] [Nonempty X] {L : Layout Plane X} {T : X → K} {p : ℝ},
+    Flat.ProfileBound L (K.subtype ∘ T) p → H.val L T ≤ ↑(p * Real.log 2)
 
 /-- Input to the thermalization argument. -/
 def Price.HeightInput : Prop :=

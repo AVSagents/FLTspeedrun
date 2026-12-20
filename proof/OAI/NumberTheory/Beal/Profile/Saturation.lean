@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.ProductFrobenius
 
 public section
@@ -155,31 +155,17 @@ lemma line_cost (μ : Measure ℝ) [Spectrum μ]
     (hab : a < b) (hA : 0 < A) (hD : 0 < D) :
     cost μ (line a b ((b - a) * A)) (rise a b (Icc A D)) ≤ μ.real (Ici D) * (b - a) := by
   have hs := mul_pos (sub_pos.mpr hab) hA
-  let u := (Ici D).indicator (fun _ => b - a)
-  have hu : (∫ r, u r ∂μ) = μ.real (Ici D) * (b - a) := by
-    dsimp [u]
-    rw [integral_indicator measurableSet_Ici, setIntegral_const, smul_eq_mul]
-  have hint : Integrable u μ :=
-    (integrable_indicator_iff measurableSet_Ici).mpr
-      (integrableOn_const (Spectrum.tail _ hD).ne)
   have hf : Radial a (rise a b (Icc A D)) := radial (isBand_Icc hA _)
-  rw [← hu]
-  refine integral_le μ (cost_int μ (radial_line hs) hf) hint fun r hr => ?_
-  have hle : line a b ((b - a) * A) r ≤ b :=
-    max_le hab.le (sub_le_self _ (div_nonneg hs.le hr.le))
-  unfold u
-  by_cases h : r ∈ Ici D
-  · rw [indicator_of_mem h]
-    exact max_le (sub_le_sub hle (hf.le hr)) (sub_nonneg.mpr hab.le)
-  rw [indicator_of_notMem h]
-  apply max_le _ le_rfl
-  rw [sub_nonpos]
-  rcases le_total A r with hr' | hr'
-  · rw [rise_of_mem _ _ (show r ∈ Icc A D from ⟨hr', (not_le.mp h).le⟩)]
-    exact hle.trans (le_max_right ..)
-  · apply le_trans _ (hf.le hr)
-    exact max_le le_rfl (sub_le_comm.mpr ((le_div_iff₀ hr).mpr
-      (mul_le_mul_of_nonneg_left hr' (sub_nonneg.mpr hab.le))))
+  have hg : Radial a (rise a b (Ici D)) :=
+    radial_rise _ _ measurableSet_Ici
+      (((gt_mem_nhds hD).filter_mono nhdsWithin_le_nhds).mono fun _ h => not_le.mpr h)
+  rw [← max_eq_right hab.le, ← integral_rise measurableSet_Ici, max_eq_right hab.le]
+  refine integral_le μ (cost_int μ (radial_line hs) hf) (integrable_base μ hg) fun r hr => ?_
+  have h₁ := div_nonneg hs.le hr.le
+  have h₂ (h : r ≤ A) : b - a ≤ (b - a) * A / r :=
+    (le_div_iff₀ hr).mpr (mul_le_mul_of_nonneg_left h (sub_nonneg.mpr hab.le))
+  simp only [line, bend, rise, mem_Icc, mem_Ici]
+  grind
 
 variable [Nonempty F]
 local notation "R" => Read L.series (fun _ => Env.atom I F)
@@ -203,9 +189,7 @@ lemma read_propagate
     rw [raster_raise hf ha]
     refine raster_mono (radial hs) (hf.raise ha) fun r hr => ?_
     unfold rise
-    split
-    · exact max_le_max_left _ (hb.trans (le_max_right ..))
-    · exact le_max_left ..
+    grind
   exact ⟨hy, propagate hq hk hs hA h hab hd
     ((World.has_sup.mpr ⟨hx, World.has_tap.mpr ⟨hx.typed, ht.map X⟩⟩).mono hle)⟩
 

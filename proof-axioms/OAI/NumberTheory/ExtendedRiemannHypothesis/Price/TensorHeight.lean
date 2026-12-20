@@ -1,4 +1,4 @@
-module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Obstruction
 import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Square
@@ -42,6 +42,6 @@ private theorem noCrossing : NoCrossing := by
 public theorem heightObstruction : TensorHeight.HeightObstruction := by
   have laws := @TensorPrice.of_estimates
     noCrossing PriceGeometry.assemblyStep
-  exact TensorHeight.HeightObstruction.of_estimates laws (@Cube.of_estimates laws)
+  exact TensorHeight.HeightObstruction.of_estimates (@Cube.of_estimates laws)
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height

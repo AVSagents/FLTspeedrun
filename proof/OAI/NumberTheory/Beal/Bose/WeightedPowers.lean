@@ -1,6 +1,7 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Query
+public import OAI.NumberTheory.Beal.Degree.LegSum
 
 public section
 noncomputable section
@@ -72,12 +73,6 @@ theorem le_tap (u : B) (x : E → S.X (L.S i)) :
   let := Fintype.ofFinite S.D
   rw [weighted_eq]
   exact (Leg.closed_tap _).sum_le (fun _ _ => Leg.power_le_tap (by simp))
-
-omit [Finite E] in
-theorem atSite_sum {D : Type*} (s : Finset D) (f : D → Leg L.lab E) (c : Plane) :
-    (∑ d ∈ s, f d).atSite c = ∑ d ∈ s, (f d).atSite c :=
-  map_sum (AddMonoidHom.mk ⟨(Leg.atSite · c), Leg.atSite_zero c⟩
-    (fun _ _ => Leg.atSite_add ..)) f s
 
 theorem comap_weighted [Finite F] (hu : L.av u ≤ 1) (x : E → S.X (L.S i)) (f : F → E) :
     (weighted S u x).comap f = weighted S u (x ∘ f) := by

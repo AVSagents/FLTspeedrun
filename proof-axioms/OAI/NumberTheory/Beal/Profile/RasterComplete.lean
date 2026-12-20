@@ -1,4 +1,4 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterDensity
 
 @[expose] public section
@@ -58,10 +58,6 @@ lemma defect (hf : Completion a f P) (hg : Completion a g R) :
   have he : d + d + d + d = ε := by dsimp [d]; ring
   obtain ⟨f', P', cf, ff, ff', pf, pf'⟩ := hf.step d hd
   obtain ⟨g', R', cg, gg, gg', pg, pg'⟩ := hg.step d hd
-  have pc {p r p' r' : L.Screen I S} (h₁ : p.defect p' ≤ C d) (h₂ : r'.defect r ≤ C d) :
-      p.defect r ≤ C d + (p'.defect r' + C d) :=
-    (Probe.defect_triangle _ _ _).trans (add_le_add h₁
-      ((Probe.defect_triangle _ _ _).trans (add_le_add le_rfl h₂)))
   have cc {x y x' y' : ℝ → ℝ} (hx : Radial a x) (hy : Radial a y)
       (hx' : Radial a x') (hy' : Radial a y')
       (h₁ : cost ν x x' ≤ d) (h₂ : cost ν y' y ≤ d) :
@@ -71,16 +67,13 @@ lemma defect (hf : Completion a f P) (hg : Completion a g R) :
       ((cost_triangle ν hx' hy' hy).trans (add_le_add le_rfl h₂)))
   rw [← he, map_add, map_add, map_add, abs_le]
   have hm := cf.defect cg
-  constructor
-  · rw [neg_le, neg_sub, sub_le_iff_le_add]
-    apply (cc hf.radial hg.radial cf.radial cg.radial ff gg').trans
-    rw [← hm]
-    exact (add_le_add le_rfl (add_le_add (pc pf pg') le_rfl)).trans_eq (by abel)
-  · rw [sub_le_iff_le_add]
-    apply (pc pf' pg).trans
-    rw [hm]
-    exact (add_le_add le_rfl (add_le_add
-      (cc cf.radial cg.radial hf.radial hg.radial ff' gg) le_rfl)).trans_eq (by abel)
+  have lo := cc hf.radial hg.radial cf.radial cg.radial ff gg'
+  have hi := cc cf.radial cg.radial hf.radial hg.radial ff' gg
+  have pc (x y z w : L.Screen I S) := (Probe.defect_triangle x y w).trans
+    (add_le_add le_rfl (Probe.defect_triangle y z w))
+  have := pc P P' R' R
+  have := pc P' P R R'
+  grind
 
 lemma uniq (hf : Completion a f P) (hg : Completion a f R) : P = R :=
   le_antisymm (by simpa using hf.defect hg) (by simpa using hg.defect hf)

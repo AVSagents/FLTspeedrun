@@ -1,9 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Tensor
-public import OAI.NumberTheory.Transcendence.Tensor.Price
+public import OAI.NumberTheory.Transcendence.Tensor.Price.Basic
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
-public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 public import Mathlib.NumberTheory.NumberField.Basic
 public import Mathlib.Algebra.Group.Pointwise.Set.BigOperators
 
@@ -318,157 +317,21 @@ lemma compact_of (E : Set (Price K S)) (he : IsClosed E)
   rintro _ ⟨p,hp,rfl⟩ x _
   exact ⟨p.nonneg _, h x _ hp⟩
 
+lemma d_nonneg (a b) : 0 ≤ p.d a b := p.nonneg _
+
+lemma width_nonneg [Finite I] (g : I → S) : 0 ≤ p.width g := p.nonneg _
+
 end Price
 
-/-! ### Main interface -/
-
-/--
-Auxiliary law package for the Schanuel proof. Absolute,
-including existence crucial to the argument (wire metric is the
-Euclidean plane on some dual price).
--/
+/-- The only inputs to amplification that require the geometric
+estimates. All quantitative price bounds hold for every field. -/
 class Laws : Prop where
-
-  /-- General purchase introduction. To prove a purchase:
-  at each accuracy it suffices to ticket at sufficiently large
-  multiples of some fixed block size. Even packets known to be
-  purchasable suffice. -/
-  splice {K S : Type} [Field K] (x : Obj K S) (V : Set (Obj K S)) (hl : Live V)
-    (h : ∀ c : ℝ, 0 < c → ∀ ε : ℝ, 0 < ε →
-      ∃ (J : ℕ), 0 < J ∧
-        ∃ (A : Alpha K S), A.Finite ∧
-        (∀ m y, (m,y) ∈ A → 0 < m → AsymptoticSpan y (V^m)) ∧
-        ∀ᶠ n in atTop,
-          DualBound (Words A (J*n)) (c * (J*n : ℕ)) (ε * (J*n : ℕ)) (x^(J*n))) :
-    AsymptoticSpan x V
-
-  /-- Tropical separation implies transactions, including all spectators. -/
-  compare {K S : Type} [Field K] [Finite S] [Nonempty S]
-    (U V : Set (Obj K S)) (hu : U.Finite) (hu' : Live U)
-    (hv : V.Finite) (hv' : Live V)
-    (h : ∀ (p : Price K S) x, x ∈ U → ∃ y ∈ V, p x ≤ p y) :
-    AsymptoticOrder U V
-
   /-- Wire geometry, also on infinite site sets. -/
   wirelaws {K S : Type} [Field K] (σ : K →+* ℂ) (p : Price K S) :
     WireGeometry.WireLaws p.d
 
-  /-- Add fresh sites; impose convexity constraints along a pair of
-  retractions. This is simultaneous, with no loss in accuracy.
-  In particular one can insert metric segments. -/
-  stretch {K S T : Type} [Field K]
-    [Finite S] [Nonempty S] [Finite T] [Nonempty T]
-    (p : Price K S) (i : S → T) (f g : T → S)
-    (hf : Function.LeftInverse f i) (hg : Function.LeftInverse g i)
-    (t : ℝ) (ht : t ∈ Set.Icc (0:ℝ) 1) :
-    ∃ q : Price K T, q.pull i = p ∧
-      ∀ x, q x ≤ (1-t) * p (Obj.map f x) + t * p (Obj.map g x)
-
   /-- Planar prices exist despite dual obstruction tests only asking about
   small functionals. -/
   plane (K : Type) [Field K] [NumberField K] : ∃ p : Price K Plane, p.d = dist
-
-  compact {K S : Type} [Field K] (D : S → S → ℝ) :
-    IsCompact {p : Price K S | ∀ a b, p.d a b ≤ D a b}
-
-  /-- Extend exactly on complex tensors. Fit to ordinary profile
-  formalism (for Plane) below. -/
-  lift {K S : Type} [Field K] (σ : K →+* ℂ) (p : Price K S) :
-    ∃ q : Price ℂ S, ∀ x, q (Obj.base σ x) = p x
-  profile (p : Price ℂ Plane) :
-    ∃ v : Flat.Profile, ∀ {X} [Finite X] [Nonempty X] (L : Layout Plane X) t,
-      v.ρ L t = p.ρ (Raw.of L t).obj
-
-  /-- Sharp sum cost at the actual site set. -/
-  summation {K S : Type} [Field K] (p : Price K S)
-    {X I J : Type} [Finite X] [Finite I] [Fintype J] [Nonempty J]
-    (L : Layout S X) (t : J → X → K)
-    (g : I → S) (h : L.supp ⊆ Set.range g) :
-    ∃ j, p (Raw.of L (∑ j, t j)).obj ≤ p (Raw.of L (t j)).obj + p.width g * bits J
-
-  wire {K S : Type} [Field K] (p : Price K S)
-    (a b : S) (X : Type) [Finite X] [Nonempty X] :
-    p (Raw.edge K a b X).obj = p.d a b * bits X
-
-  label {K S : Type} [Field K] (p : Price K S)
-    {I : Type} [Finite I] (g : I → S)
-    (X : Type) [Finite X] [Nonempty X] :
-    p (Raw.label K g X).obj = p.width g * bits X
-
-  width_mono {K S : Type} [Field K] (p : Price K S)
-    {I J : Type} [Finite I] [Finite J] (f : I → S) (g : J → S)
-    (h : Set.range f ⊆ Set.range g) :
-    p.width f ≤ p.width g
-
-  d_width {K S : Type} [Field K] (p : Price K S)
-    {I : Type} [Finite I] (g : I → S) (i j : I) :
-    p.d (g i) (g j) ≤ p.width g
-
-  width_star {K S : Type} [Field K] (p : Price K S)
-    {I : Type} [Fintype I] (g : I → S) (a : S) :
-    p.width g ≤ ∑ i, p.d a (g i)
-
-  /-- Format bound via width. -/
-  cost {K S : Type} [Field K] (p : Price K S)
-    (r : Raw K S) {I : Type} [Finite I] (g : I → S) (h : r.lay.supp ⊆ Set.range g) :
-    p r.obj ≤ p.width g * bits r.X
-
-  colocate {K S T : Type} [Field K] (p : Price K T)
-    (x : Obj K S) (a : T) : p (Obj.map (fun _ => a) x) = 0
-
-  move {K S T : Type} [Field K] (p : Price K T)
-    (r : Raw K S) (s : Finset S) (hs : r.lay.supp ⊆ s) (f g : S → T) :
-    p (Obj.map f r.obj) ≤ p (Obj.map g r.obj) + (∑ i ∈ s, p.d (f i) (g i)) * bits r.X
-
-/-! ### High-level API -/
-
-variable [Laws]
-
-lemma buy_of_prices [Finite S] [Nonempty S] (x : Obj K S)
-    (V : Set (Obj K S)) (hV : V.Finite) (hl : Live V)
-    (h : ∀ p : Price K S, ∃ y ∈ V, p x ≤ p y) :
-    AsymptoticSpan x V := by
-  have t := Laws.compare ({x,1} : Set (Obj K S)) V
-    ((Set.finite_singleton _).insert _) ⟨1,by simp,one_ne_zero⟩ hV hl
-    (by
-      rintro p _ (rfl | rfl)
-      · exact h p
-      · obtain ⟨y,hy,_⟩ := hl
-        exact ⟨y,hy,p.one.le.trans (p.nonneg y)⟩)
-  have e : ⇑(Obj.map id) = id (α := Obj K S) := funext Obj.map_id
-  specialize t S id 1 x
-  rw [e, Set.image_id, pow_one] at t
-  specialize t (by simp) 1 x (by rw [one_mul])
-  simpa using t
-
-namespace Price
-
-variable (p : Price K S)
-
-omit [Laws] in
-lemma d_nonneg (a b) : 0 ≤ p.d a b := p.nonneg _
-
-omit [Laws] in
-lemma width_nonneg [Finite I] (g : I → S) : 0 ≤ p.width g := p.nonneg _
-
-lemma add_le [Finite X] (L : Layout S X) (t u : X → K)
-    {I} [Finite I] (g : I → S) (h : L.supp ⊆ Set.range g) :
-    p (Raw.of L (t + u)).obj ≤ max (p (Raw.of L t).obj) (p (Raw.of L u).obj) + p.width g := by
-  obtain ⟨j,b⟩ := Laws.summation p L (fun b : Bool => if b then t else u) g h
-  have e : bits Bool = 1 := by norm_num [bits]
-  rw [e,mul_one] at b
-  simp only [Fintype.sum_bool, ↓reduceIte, Bool.false_eq_true] at b
-  apply b.trans
-  split
-  · gcongr; exact le_max_left _ _
-  · gcongr; exact le_max_right _ _
-
-end Price
-
-lemma obj_motion [Fintype S] (x : Obj K S) :
-    ∃ C : ℝ, 0 ≤ C ∧ ∀ {T} (p : Price K T) (f g : S → T),
-      p (Obj.map f x) ≤ p (Obj.map g x) + (∑ i, p.d (f i) (g i)) * C := by
-  obtain ⟨r,rfl⟩ := x.exists_rep
-  exact ⟨bits r.X, bits_nonneg _, fun p => Laws.move _ r _ (by simp)⟩
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

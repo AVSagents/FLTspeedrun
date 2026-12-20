@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Laws
 public import OAI.NumberTheory.Beal.WindowPrice.System
 public import OAI.NumberTheory.Beal.Segre.Laws
@@ -93,14 +93,14 @@ theorem pricing [Profiles] (C : WindowPrice.System K)
     (sat : ∀ L : ScaledModel C.v₀ 0, L.testPrice.SameTaps C.C → Segre.Saturated L.series) :
     Pricing C.C.cost where
   launch P t ht := by
-    transfer_price C.C_transfer'
+    refine C.C_transfer'.le (.const _) (.cost _) ?_
     rintro ⟨L, hL⟩
-    reduce_test_cost L
+    rw [← Asymptotic.const_le (u := L.U), L.const_testPrice]
     exact P.launch L (sat L hL) t ht
   step r := by
-    transfer_price C.C_transfer'
+    refine C.C_transfer'.le (.add (.cost r.base) (.const _)) (.cost _) ?_
     rintro ⟨L, hL⟩
-    reduce_test_cost L
+    rw [← Asymptotic.const_le (u := L.U), map_add, L.const_testPrice, L.const_testPrice]
     exact r.step L (sat L hL)
   reserve := reserve C
 

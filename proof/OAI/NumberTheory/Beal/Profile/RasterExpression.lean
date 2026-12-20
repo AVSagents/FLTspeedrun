@@ -1,4 +1,4 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterBasic
 
 @[expose] public section
@@ -294,18 +294,9 @@ lemma through {x r : ℝ}
       (clip h (fun u => b - (s + k) * u) r - h) - (clip h (fun u => f u - k * u) r - h) := by
   simp only [clip]
   rw [add_mul, ← sub_sub, sub_sub_sub_cancel_right]
-  rcases le_total r⁻¹ x with hl | hl
-  · have h₁ : h ≤ f r⁻¹ - k * r⁻¹ := hx.ge.trans (ha hl)
-    have h₂ : f r⁻¹ ≤ b - s * r⁻¹ := le_sub_iff_add_le.mpr ((hs hl).trans_eq hb.symm)
-    have h₃ : a ≤ f r⁻¹ :=
-      hh.trans (h₁.trans (sub_le_self _ (mul_nonneg hk (inv_nonneg.mpr hr.le))))
-    rw [max_eq_right h₃, max_eq_right (h₃.trans h₂), max_eq_right h₁,
-      max_eq_right (h₁.trans (sub_le_sub_right h₂ _)),
-      sub_sub_sub_cancel_right, max_eq_left (sub_nonneg.mpr h₂)]
-  · have h₁ : f r⁻¹ - k * r⁻¹ ≤ h := (ha hl).trans_eq hx
-    have h₂ : b - s * r⁻¹ ≤ f r⁻¹ := sub_le_iff_le_add.mpr (hb.le.trans (hs hl))
-    rw [max_eq_left h₁, max_eq_left ((sub_le_sub_right h₂ _).trans h₁), sub_self,
-      max_eq_right (sub_nonpos.mpr (max_le_max_left _ h₂))]
+  have h₀ := mul_nonneg hk (inv_nonneg.mpr hr.le)
+  rcases le_total r⁻¹ x with hl | hl <;>
+    have h₁ := ha hl <;> have h₂ := hs hl <;> dsimp only at h₁ h₂ <;> grind
 
 lemma pull (hf : Span a f P) (hh : a ≤ h) (hc : Score L c k) :
     Span h (fun u => f u - k * u) (P.pull (up h) (sc L S c)) := by

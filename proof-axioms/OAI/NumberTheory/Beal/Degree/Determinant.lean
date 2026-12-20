@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Degree.SingularValues
 import Mathlib.Algebra.BigOperators.Field
 
@@ -24,17 +24,12 @@ change the entries have column bounds giving the right-hand side.
 private theorem hinge_max (hv : IsNonarchimedean v)
     (hs : Sing v A d) (he : TDiag v A e) (u : Kˣ) :
     ∑ i, max (sp v (e i)) (sp v u) ≤ ∑ i, max (sp v (d i)) (sp v u) := by
-  obtain ⟨R,ρ,ir,t,td⟩ := he
+  obtain ⟨R,ir,t,td⟩ := he
   let M : Matrix n n K := .of fun i j =>
     if sp v u ≤ sp v (e i) then (A*R) i j else if i=j then (u : K) else 0
-  have mt : Tri ρ M := by
-    intro i j
-    unfold M; rw [of_apply]
-    split
-    · exact t i j
-    · split
-      · exact fun _ => Or.inl ‹_›
-      · exact fun h => (h rfl).elim
+  have mt : Tri M := by
+    intro σ hn
+    exact t σ fun j h he => hn j h (by simp only [M, of_apply, he, ite_eq_right h, ite_self])
   have md : v M.det = exp (∑ i, max (sp v (e i)) (sp v u)) := by
     rw [mt.det, map_prod, exp_sum]
     refine Finset.prod_congr rfl fun i _ => ?_
@@ -145,37 +140,36 @@ variable {J K : Type} [Fintype J] [Field K]
 variable {D : J → Type} [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
 
 /--
-Basic laws required of the function of leg matrices.
-`left` is a price upper bound for applying local maps.
-`mid` is joint midpoint quasiconvexity for row scalings.
+Sublevel sets of a matrix price. Left multiplication adds the sum
+of entry bounds to the threshold. Row scalings preserve the sublevel
+at the midpoint whenever both endpoints belong.
 -/
-structure MatrixPrice (v : AbsoluteValue K ℝ) (f : (∀ j, GL (D j) K) → ℝ) : Prop where
-  left (A B : ∀ j, GL (D j) K) (b : J → ℝ) (hb : ∀ j, Size v (A j) (exp (b j))) :
-    f (A*B) ≤ f B + ∑ j, b j
-  mid (A : ∀ j, GL (D j) K) (r m : ∀ j, D j → Kˣ)
+structure MatrixPrice (v : AbsoluteValue K ℝ) (f : (∀ j, GL (D j) K) → ℝ → Prop) : Prop where
+  left (A B : ∀ j, GL (D j) K) {t : ℝ} (b : J → ℝ) (hb : ∀ j, Size v (A j) (exp (b j))) :
+    f B t → f (A*B) (t + ∑ j, b j)
+  mid (A : ∀ j, GL (D j) K) {t : ℝ} (r m : ∀ j, D j → Kˣ)
       (hm : ∀ j i, sp v (m j i) = sp v (r j i) / 2) :
-    f (fun j => dia (m j) * A j) ≤
-      max (f A) (f (fun j => dia (r j) * A j))
+    f A t → f (fun j => dia (r j) * A j) t → f (fun j => dia (m j) * A j) t
 
-variable {v : AbsoluteValue K ℝ} {f : (∀ j, GL (D j) K) → ℝ}
+variable {v : AbsoluteValue K ℝ} {f : (∀ j, GL (D j) K) → ℝ → Prop} {t : ℝ}
 
 theorem MatrixPrice.iso (hf : MatrixPrice v f) (A B : ∀ j, GL (D j) K) (ha : ∀ j, Iso v (A j)) :
-    f (A * B) ≤ f B := by
-  simpa using hf.left A B (fun _ => 0) (fun j => exp_zero ▸ (ha j).1)
+    f B t → f (A * B) t := by
+  simpa using hf.left A B (t := t) (fun _ => 0) (fun j => exp_zero ▸ (ha j).1)
 
 private def total (v : AbsoluteValue K ℝ) (d : ∀ j, D j → Kˣ) : ℝ := ∑ j, energy v (d j)
 
-private theorem min_energy (hv : IsNonarchimedean v) (f : (∀ j, GL (D j) K) → ℝ)
-    (A : ∀ j, GL (D j) K) {δ : ℝ} (hδ : 0 < δ) :
-    ∃ B d, f B ≤ f A ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
+private theorem min_energy (hv : IsNonarchimedean v)
+    (A : ∀ j, GL (D j) K) (hA : f A t) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ B d, f B t ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
       (∀ j, Sing v (B j) (d j)) ∧
-      ∀ C e, f C ≤ f B → (∀ j, lcd v (C j) = lcd v (B j)) →
+      ∀ C e, f C t → (∀ j, lcd v (C j) = lcd v (B j)) →
         (∀ j, Sing v (C j) (e j)) → total v d ≤ total v e + δ := by
-  let S : Set ℝ := {x | ∃ B d, f B ≤ f A ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
+  let S : Set ℝ := {x | ∃ B d, f B t ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
     (∀ j, Sing v (B j) (d j)) ∧ x = total v d}
   have hn : S.Nonempty := by
     choose d hd using fun j => exists_sing hv (A j)
-    exact ⟨total v d,A,d,le_rfl,fun _ => rfl,hd,rfl⟩
+    exact ⟨total v d,A,d,hA,fun _ => rfl,hd,rfl⟩
   have hb : BddBelow S := by
     refine ⟨0, ?_⟩
     rintro _ ⟨_, d, _, _, _, rfl⟩
@@ -185,18 +179,18 @@ private theorem min_energy (hv : IsNonarchimedean v) (f : (∀ j, GL (D j) K) �
   obtain ⟨_,⟨B,d,hf,hl,hd,rfl⟩,h⟩ := exists_lt_of_csInf_lt hn (lt_add_of_pos_right _ hδ)
   refine ⟨B,d,hf,hl,hd,fun C e hc hl' he => ?_⟩
   have heS : total v e ∈ S :=
-    ⟨C,e,hc.trans hf,fun j => (hl' j).trans (hl j),he,rfl⟩
+    ⟨C,e,hc,fun j => (hl' j).trans (hl j),he,rfl⟩
   exact h.le.trans (add_le_add_left (csInf_le hb heS) _)
 
 /-- There is a tuple B in the given price sublevel and with fixed determinant prices that
 conjugates every allowed symmetry into the exp(2δ)-ball.
 -/
 private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective (sp v))
-    (hf : MatrixPrice v f) (A : ∀ j, GL (D j) K) {δ : ℝ} (hδ : 0 < δ) :
-    ∃ B, f B ≤ f A ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
-      ∀ U, (∀ j, Iso v (U j)) → f (B * U) ≤ f B →
+    (hf : MatrixPrice v f) (A : ∀ j, GL (D j) K) (hA : f A t) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ B, f B t ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
+      ∀ U, (∀ j, Iso v (U j)) → f (B * U) t →
       ∀ j, Size v (B j * U j * (B j)⁻¹) (exp (2 * δ)) := by
-  obtain ⟨B,d,hBA,hBl,hBd,hmin⟩ := min_energy hv f A hδ
+  obtain ⟨B,d,hBA,hBl,hBd,hmin⟩ := min_energy hv A hA hδ
   refine ⟨B,hBA,hBl,?_⟩
   intro U hu hu'
   choose r hr using fun j => exists_sing hv (B j * U j * (B j)⁻¹)
@@ -206,11 +200,10 @@ private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective 
   have hr j : Sing v (B j * U j * (B j)⁻¹) (r j) := ⟨_,_,hp j,hq j,heq j⟩
   have endpoint j : dia (r j) * (Q j * B j) = (P j)⁻¹ * (B j * U j) := by
     rw [eq_inv_mul_iff_mul_eq, ← mul_assoc, ← mul_assoc, ← heq, inv_mul_cancel_right]
-  have hc : f C ≤ f B := by
-    apply (hf.mid (Q*B) r m hm).trans
-    refine max_le (hf.iso Q B hq) ?_
+  have hc : f C t := by
+    refine hf.mid (Q*B) r m hm (hf.iso Q B hq hBA) ?_
     rw [show (fun j => dia (r j) * (Q*B) j) = P⁻¹ * (B*U) from funext endpoint]
-    exact (hf.iso P⁻¹ (B*U) (fun j => (hp j).inv)).trans hu'
+    exact hf.iso P⁻¹ (B*U) (fun j => (hp j).inv) hu'
   have hcl j : lcd v (C j) = lcd v (B j) := by
     have m0 : lcd v (dia (m j)) = 0 := by
       rw [lcd_dia]
@@ -280,27 +273,28 @@ open Filter Topology
 theorem det_bound [∀ j, Nonempty (D j)]
     (hv : IsNonarchimedean v) (ho : Function.Surjective (sp v)) (hf : MatrixPrice v f)
     {Γ : Type} (U : Γ → ∀ j, GL (D j) K)
-    (hu : ∀ g j, Iso v (U g j)) (hi : ∀ B g, f (B * U g) ≤ f B)
+    (hu : ∀ g j, Iso v (U g j)) (hi : ∀ B g, f B t → f (B * U g) t)
     (loss : J → ℝ) (hs : ∀ j, SpanTest v (fun g => U g j) (loss j))
-    (A : ∀ j, GL (D j) K) :
-    f 1 + ∑ j, (lcd v (A j) / Fintype.card (D j) - loss j) ≤ f A := by
+    (A : ∀ j, GL (D j) K) (hA : f A t) {r : ℝ} (hr : ∀ x, f 1 x → r ≤ x) :
+    r + ∑ j, (lcd v (A j) / Fintype.card (D j) - loss j) ≤ t := by
   let fees δ j := 2*δ + loss j - lcd v (A j) / Fintype.card (D j)
-  let bound δ := f A + ∑ j, fees δ j
+  let bound δ := t + ∑ j, fees δ j
   have ct : Continuous bound :=
     continuous_const.add (continuous_finsetSum _ fun _ _ =>
       ((continuous_const.mul continuous_id').add continuous_const).sub continuous_const)
-  have pos (δ : ℝ) (hδ : 0 < δ) : f 1 ≤ bound δ := by
-    obtain ⟨B,hBA,hBl,hconj⟩ := near_center hv ho hf A hδ
+  have pos (δ : ℝ) (hδ : 0 < δ) : r ≤ bound δ := by
+    obtain ⟨B,hBA,hBl,hconj⟩ := near_center hv ho hf A hA hδ
+    apply hr
     rw [← inv_mul_cancel B]
-    refine (hf.left _ _ (fees δ) ?_).trans (add_le_add_left hBA _)
+    refine hf.left _ _ (fees δ) ?_ hBA
     intro j
     unfold fees
     rw [← hBl]
     apply inv_of_span hv (hs j)
-    exact fun g => hconj _ (hu g) (hi B g) j
+    exact fun g => hconj _ (hu g) (hi B g hBA) j
   have clim : Tendsto bound (𝓝[>] 0) (𝓝 (bound 0)) :=
     (ct.tendsto 0).mono_left nhdsWithin_le_nhds
-  have atZero : f 1 ≤ bound 0 := ge_of_tendsto clim (eventually_nhdsWithin_of_forall pos)
+  have atZero : r ≤ bound 0 := ge_of_tendsto clim (eventually_nhdsWithin_of_forall pos)
   rw [← le_sub_iff_add_le, sub_eq_add_neg, ← Finset.sum_neg_distrib]
   simpa only [bound, fees, mul_zero, zero_add, neg_sub] using atZero
 

@@ -1,8 +1,10 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepProtocol
 public import OAI.NumberTheory.Beal.Calibration.SweepPrime
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
+
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 @[expose] public section
 noncomputable section
@@ -81,12 +83,7 @@ theorem Valid.slot_injective (hs : s.Valid g) :
   exact hd (Band.lo_mem _) (Band.lo_mem _)
 
 theorem Valid.spacious (hs : s.Valid g) : 4 * g.r 12000 ≤ s.top := by
-  rw [hs.top]
-  calc
-    _ ≤ g.r 1 * g.r 12000 := by
-      gcongr
-      exact (by norm_num : (4 : ℝ) ≤ 10^30).trans g.big.le
-    _ ≤ g.r 200000 := by rw [← g.r_add]; exact g.r_strictMono.monotone (by decide)
+  rates [hs.top]
 
 theorem Valid.base_le_top (hs : s.Valid g) : s.base ≤ s.top := by
   rw [hs.top]

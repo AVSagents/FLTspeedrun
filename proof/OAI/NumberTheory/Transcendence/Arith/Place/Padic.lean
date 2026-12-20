@@ -1,4 +1,4 @@
-module -- Specialized for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Value
 public import Mathlib.NumberTheory.Padics.Complex
@@ -6,11 +6,10 @@ import Mathlib.NumberTheory.Padics.ProperSpace
 import Mathlib.NumberTheory.ClassNumber.Finite
 import Mathlib.NumberTheory.ClassNumber.AdmissibleAbs
 
-/-! # Finite places, embeddings and completions
+/-! # Finite places and embeddings
 
 * `PPlace.ofHom` for an embedding into any ultrametric field over ℚ_p.
-* Normed ℚ_p-algebra and finite dimensionality.
-* A chosen embedding of the completion into an algebraic closure.
+* A chosen embedding of the field into an algebraic closure of ℚ_p.
 * `PPlace.card_fiber` giving the degree `e f`,
   proved by applying the norm to a generator of a principal power of a
   prime ideal.
@@ -62,98 +61,6 @@ lemma ofHom_eq_iff (σ : K →+* F) (v : PPlace K p) :
 abbrev ofEmb (σ : K →+* PadicAlgCl p) := ofHom p σ
 
 instance : Nonempty (PPlace K p) := ⟨ofEmb (Classical.arbitrary _)⟩
-
-variable (v : PPlace K p)
-
-lemma abv_ratCast (x : ℚ) : v.val.abv x = ‖(x : ℚ_[p])‖ := by
-  have h : v.comap (Rat.castHom K) = ofHom p (Rat.castHom ℚ_[p]) := Subsingleton.elim ..
-  simpa using ((ofHom_eq_iff _ _).mp h.symm x).symm
-
-lemma exists_padicMap :
-    ∃ f : ℚ_[p] →+* v.place.Completion, ∀ x, ‖f x‖ = ‖x‖ := by
-  let w := v.comap (Rat.castHom K)
-  let f := Rat.castHom ℚ_[p]
-  let g := (algebraMap K v.place.Completion).comp (Rat.castHom K)
-  have hf (x : ℚ) : ‖f x‖ = w.place.abv x := (v.abv_ratCast x).symm.trans
-    (v.abv_comap (Rat.castHom K) x).symm
-  have hg (x : ℚ) : ‖g x‖ = w.place.abv x := by
-    simp only [w, g, RingHom.comp_apply,
-    Place.norm_algebraMap]
-    exact (v.abv_comap (Rat.castHom K) x).symm
-  have surj : Function.Surjective (w.place.extend f hf) := by
-    intro x
-    apply (w.place.extend_isometry f hf).isClosedEmbedding.isClosed_range.closure_subset
-    apply closure_mono _ (Padic.denseRange_ratCast p x)
-    rintro _ ⟨q, rfl⟩
-    exact ⟨_, w.place.extend_apply f hf q⟩
-  let e := RingEquiv.ofBijective _ ⟨(w.place.extend f hf).injective, surj⟩
-  refine ⟨(w.place.extend g hg).comp e.symm.toRingHom, ?_⟩
-  intro x
-  obtain ⟨y, rfl⟩ := e.surjective x
-  change ‖w.place.extend g hg (e.symm (e y))‖ = _
-  rw [RingEquiv.symm_apply_apply, Place.norm_extend]
-  exact (w.place.norm_extend f hf y).symm
-
-instance : NormedAlgebra ℚ_[p] v.place.Completion where
-  toAlgebra := v.exists_padicMap.choose.toAlgebra
-  norm_smul_le x y := by
-    change ‖v.exists_padicMap.choose x * y‖ ≤ _
-    rw [norm_mul, v.exists_padicMap.choose_spec]
-
-variable (p) in
-open IntermediateField in
-omit [IsUltrametricDist F] in
-lemma exists_intermediate (σ : K →+* F) :
-    ∃ E : IntermediateField ℚ_[p] F, FiniteDimensional ℚ_[p] E ∧ ∀ x, σ x ∈ E := by
-  have : CharZero F := (RingHom.charZero_iff σ.injective).mp inferInstance
-  obtain ⟨α, hα⟩ := Field.exists_primitive_element ℚ K
-  have h : IsIntegral ℚ_[p] (σ α) :=
-    ((Algebra.IsIntegral.isIntegral (R := ℚ) α).map σ.toRatAlgHom).tower_top
-  let E := ℚ_[p]⟮σ α⟯
-  refine ⟨E, adjoin.finiteDimensional h, fun x => ?_⟩
-  have he : ⊤ ≤ (E.restrictScalars ℚ).comap σ.toRatAlgHom := by
-    rw [← hα, adjoin_le_iff, Set.singleton_subset_iff]
-    exact mem_adjoin_simple_self _ _
-  exact he (show x ∈ (⊤ : IntermediateField ℚ K) from mem_top)
-
-instance : FiniteDimensional ℚ_[p] v.place.Completion := by
-  obtain ⟨E, fd, h⟩ := exists_intermediate p (algebraMap K v.place.Completion)
-  let ι := E.val.toLinearMap
-  apply FiniteDimensional.of_surjective ι
-  intro x
-  refine v.place.denseRange_algebraMap.induction_on (p := fun x => x ∈ ι.range) x ?_ ?_
-  · exact ι.range.closed_of_finiteDimensional
-  · intro y
-    exact ⟨⟨_, h y⟩, rfl⟩
-
-lemma continuous_algHom (τ : v.place.Completion →ₐ[ℚ_[p]] F) : Continuous τ :=
-  τ.toLinearMap.continuous_of_finiteDimensional
-
-lemma ofHom_restrict (τ : v.place.Completion →ₐ[ℚ_[p]] F) :
-    ofHom p (τ.toRingHom.comp (algebraMap K _)) = v := by
-  symm
-  apply Subtype.ext
-  apply FinPlace.eq_of_equiv
-  apply AbsoluteValue.isEquiv_of_lt_one_imp v.val.isNontrivial
-  intro x hx
-  have hy : ‖algebraMap K v.place.Completion x‖ < 1 := by simpa
-  rw [← tendsto_pow_atTop_nhds_zero_iff_norm_lt_one] at hy
-  rw [abv_ofHom, ← tendsto_pow_atTop_nhds_zero_iff_norm_lt_one]
-  simpa [Function.comp_def] using ((v.continuous_algHom τ).tendsto 0).comp hy
-
-/-- A chosen embedding of the completion into an algebraic closure of ℚ_p. -/
-def lift : v.place.Completion →ₐ[ℚ_[p]] PadicAlgCl p := IsAlgClosed.lift
-
-/-- Restrict the chosen embedding to the number field. -/
-def embedding : K →+* PadicAlgCl p := v.lift.toRingHom.comp (algebraMap K _)
-
-@[simp] lemma ofHom_embedding : ofHom p v.embedding = v :=
-  v.ofHom_restrict v.lift
-
-@[simp] lemma ofEmb_embedding : ofEmb v.embedding = v := v.ofHom_embedding
-
-@[simp] lemma norm_embedding (x : K) : ‖v.embedding x‖ = v.val.abv x :=
-  (ofHom_eq_iff _ _).mp v.ofHom_embedding x
 
 end PPlace
 
@@ -241,6 +148,19 @@ lemma card_fiber (F : Type*) [NormedField F] [NormedAlgebra ℚ_[p] F]
       rw [← Algebra.coe_norm_int, map_intCast, hz, ← Ideal.absNorm_span_singleton, hx, map_pow,
         Nat.cast_pow, norm_pow, hq, v.val.abv_of_span_eq_pow hx, inv_pow, inv_pow,
         ← v.val.step_pow_deg, ← pow_mul, ← pow_mul, mul_comm]
+
+
+/-- The norm calculation gives a nonempty fibre without passing through a completion. -/
+theorem has_embedding : ∃ σ : K →+* PadicAlgCl p, ofHom p σ = v :=
+  nonempty_subtype.mp (Nat.card_pos_iff.mp ((v.card_fiber (PadicAlgCl p)).symm ▸ v.val.deg_pos)).1
+
+/-- A chosen embedding of the number field inducing this place. -/
+def embedding : K →+* PadicAlgCl p := v.has_embedding.choose
+
+@[simp] lemma ofEmb_embedding : ofEmb v.embedding = v := v.has_embedding.choose_spec
+
+@[simp] lemma norm_embedding (x : K) : ‖v.embedding x‖ = v.val.abv x :=
+  (ofHom_eq_iff _ _).mp v.ofEmb_embedding x
 
 end PPlace
 

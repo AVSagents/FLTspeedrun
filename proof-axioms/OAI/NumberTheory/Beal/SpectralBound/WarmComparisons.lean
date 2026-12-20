@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SpectralBound.Comparison
 public import OAI.NumberTheory.Beal.Profile.Rules
@@ -85,15 +85,17 @@ private theorem record [Nonempty A] (P : System K)
       (P.recession_add v S.κ_pos hs ht.pure S.marks) hr.denom_pos.le
   near v hv := by
     unfold State.cost
-    transfer_price (P.W_transfer v S.κ_pos)
+    refine (P.W_transfer v S.κ_pos).le (.div_const (.cost _) _) (.const _) ?_
     exact fun L => near_lab L hz hv hr
   far v hv := by
     unfold State.cost
-    transfer_price (P.W_transfer v S.κ_pos)
+    refine (P.W_transfer v S.κ_pos).le (.div_const (.cost _) _) (.const _) ?_
     exact fun L => far_lab L hv hr
   exchange v hv := by
     unfold State.cost
-    transfer_price (P.W_transfer v S.κ_pos)
+    refine (P.W_transfer v S.κ_pos).le
+      (.add (.sub (.add (.div_const (.cost _) _) (.div_const (.cost _) _)) (.const _)) (.const _))
+      (.add (.div_const (.cost _) _) (.div_const (.cost _) _)) ?_
     exact fun L => exchange_lab L hz hv hr
 
 public theorem source (P : System K) (s : Input K) (rule : NeutralSubstitution.Rule P s) :

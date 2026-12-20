@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Degree.Determinant
 public import OAI.NumberTheory.Beal.Cone.Batch
@@ -251,41 +251,9 @@ theorem val_mid (f : Lines L X D)
 
 variable {W : Type} (f : W → Lines L X D)
 
-private theorem compare (A B : ∀ j, GL (D j) L.K) : ∃ t : ℝ, ∀ w,
-    S.val ((f w).act A) ≤ S.val ((f w).act B) + ↑t := by
-  have size (j) : ∃ t : ℝ, Size L.av ((A * B⁻¹) j) (exp t) := by
-    obtain ⟨t,ht⟩ := (Set.finite_range (fun p : D j × D j =>
-      L.av ((A * B⁻¹) j p.1 p.2))).bddAbove
-    exact ⟨t, fun k i => (ht ⟨(k,i),rfl⟩).trans (add_one_le_exp t |>.trans' (by linarith))⟩
-  choose b hb using size
-  refine ⟨∑ j, b j, fun w => ?_⟩
-  rw [← inv_mul_cancel_right A B, Lines.act_mul]
-  exact S.val_act_le _ _ b hb
-
-private theorem sup_real {w₀ : W} {A : ∀ j, GL (D j) L.K} {m : ℝ}
-    (hn : S.val (f w₀) ≠ ⊥) (hm : ∀ w, S.val ((f w).act A) ≤ ↑m)
-    (B : ∀ j, GL (D j) L.K) :
-    ∃ t : ℝ, (∀ w, S.val ((f w).act B) ≤ ↑t) ∧
-      ∀ x : ℝ, (∀ w, S.val ((f w).act B) ≤ ↑x) → t ≤ x := by
-  have : Nonempty W := ⟨w₀⟩
-  have hb : BddAbove (Set.range (fun w => S.val ((f w).act B))) := by
-    obtain ⟨t, ht⟩ := S.compare f B A
-    exact ⟨↑m + ↑t, Set.forall_mem_range.mpr (fun w =>
-      (ht w).trans (add_le_add (hm w) le_rfl))⟩
-  have h := isLUB_ciSup hb
-  have hn' : (⨆ w, S.val ((f w).act B)) ≠ ⊥ := by
-    obtain ⟨t,ht⟩ := S.compare f 1 B
-    intro he
-    have h0 := (ht w₀).trans (add_le_add (h.1 (Set.mem_range_self w₀)) le_rfl)
-    exact hn (by simpa [he] using h0)
-  obtain ⟨t,e⟩ := WithBot.ne_bot_iff_exists.mp hn'
-  rw [← e] at h
-  exact ⟨t, fun w => h.1 ⟨w,rfl⟩, fun x hx =>
-    WithBot.coe_le_coe.mp (h.2 (Set.forall_mem_range.mpr hx))⟩
-
 /--
 Determinant price inequality with exact equivariance of a *set*
-of tensors, using the envelope matrix price.
+of tensors. Use their common sublevel sets directly.
 -/
 theorem det [∀ j, Nonempty (D j)]
     {Γ : Type} (U : Γ → ∀ j, GL (D j) L.K)
@@ -298,32 +266,25 @@ theorem det [∀ j, Nonempty (D j)]
     (lo : ↑r ≤ S.val (f w₀))
     (hi : ∀ w, S.val ((f w).act A) ≤ ↑t) :
     r + ∑ j, (lcd L.av (A j) / Fintype.card (D j) - loss j) ≤ t := by
-  choose P leP Ple using S.sup_real f ((WithBot.bot_lt_coe r).trans_le lo).ne' hi
+  let P (A : ∀ j, GL (D j) L.K) (x : ℝ) := ∀ w, S.val ((f w).act A) ≤ ↑x
   have hP : MatrixPrice L.av P := by
     constructor
-    · intro A B b hb
-      refine Ple _ _ (fun w => ?_)
+    · intro A B x b hb hx w
       rw [Lines.act_mul, WithBot.coe_add]
-      exact (S.val_act_le _ A b hb).trans (add_le_add (leP B w) le_rfl)
-    · intro B r m hm
-      refine Ple _ _ (fun w => ?_)
+      exact (S.val_act_le _ A b hb).trans (add_le_add (hx w) le_rfl)
+    · intro B x r m hm hx hy w
       change S.val ((f w).act ((fun j => dia (m j)) * B)) ≤ _
-      rw [Lines.act_mul, WithBot.coe_max]
-      refine (S.val_mid _ r m hm).trans (max_le_max (leP B w) ?_)
+      rw [Lines.act_mul]
+      refine (S.val_mid _ r m hm).trans (max_le (hx w) ?_)
       rw [← Lines.act_mul]
-      exact leP _ w
-  have rP : r ≤ P 1 :=
-    WithBot.coe_le_coe.mp (lo.trans (by simpa using leP 1 w₀))
-  have symm B g : P (B * U g) ≤ P B := by
-    refine Ple _ _ (fun w => ?_)
-    obtain ⟨w', e, he, hf⟩ := hsymm w g
-    rw [Lines.act_mul]
-    refine le_trans (S.val_le_reindex e he ?_) (leP B w')
-    intro j x
-    exact congrArg ((B j).val.mulVec ·) (hf j x)
-  have ho := sp_surjective L.av L.onto
-  exact (add_le_add rP le_rfl).trans ((det_bound L.ultra ho hP U hu symm loss hs A).trans
-    (Ple A t hi))
+      exact hy w
+  refine det_bound L.ultra (sp_surjective L.av L.onto) hP U hu ?_ loss hs A hi
+    (fun x hx => WithBot.coe_le_coe.mp (lo.trans (by simpa using hx w₀)))
+  intro B g hx w
+  obtain ⟨w', e, he, hf⟩ := hsymm w g
+  rw [Lines.act_mul]
+  exact (S.val_le_reindex e he (fun j x => congrArg ((B j).val.mulVec ·) (hf j x))).trans
+    (hx w')
 
 end Stage
 end OAI.NumberTheory.Beal.Degree

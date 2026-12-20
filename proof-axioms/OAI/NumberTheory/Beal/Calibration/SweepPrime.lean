@@ -1,10 +1,12 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepSetup
 public import OAI.NumberTheory.Beal.Residue
 import OAI.NumberTheory.Beal.Residue.Norm
 import Mathlib.NumberTheory.Bertrand
 import OAI.NumberTheory.Transcendence.Arith.Place.Padic
+
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 public section
 noncomputable section
@@ -55,12 +57,6 @@ private theorem place_exists (K : Type) [Field K] [NumberField K]
   · gcongr
     exact Nat.floor_le h0
 
-private theorem scale_gap (g : Rate) : 6 * g.r 70000 ≤ g.r 490000 := by
-  calc
-    _ ≤ g.r 1 * g.r 70000 := by gcongr; exact (by norm_num : (6 : ℝ) ≤ 10^30).trans g.big.le
-    _ = g.r (1 + 70000) := (g.r_add ..).symm
-    _ ≤ _ := g.r_strictMono.monotone (by decide)
-
 theorem prime_exists (K : Type) [Field K] [NumberField K] (N : ℕ) :
     ∀ᶠ g : Rate in atTop, ∃ v : FinPlace K, N < v.resPrime.val ∧ PrimeOK g v := by
   let C := ModO.repConstant (RingOfIntegers.basis K)
@@ -82,7 +78,7 @@ theorem prime_exists (K : Type) [Field K] [NumberField K] (N : ℕ) :
     _ ≤ exp (2 * g.r 70000) * exp (2 * g.r 70000) ^ 2 :=
       mul_le_mul_of_nonneg_right hc (by positivity)
     _ = exp (6 * g.r 70000) := by rw [sq, ← exp_add, ← exp_add]; congr 1; ring
-    _ ≤ exp (g.r 490000) := exp_le_exp.mpr (scale_gap g)
+    _ ≤ exp (g.r 490000) := by rates
 
 end Sweep
 end OAI.NumberTheory.Beal.Calibration

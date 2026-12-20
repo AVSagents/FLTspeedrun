@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Composition
 public import OAI.NumberTheory.Transcendence.Tensor.Tropical.Separation
@@ -329,18 +329,5 @@ lemma Menu.mem_sup' {J : Type*} {s : Finset J} (hs : s.Nonempty)
     · exact fun i hi hx => ⟨i,hi,hx⟩
   · rintro ⟨i,hi,hx⟩
     exact (Menu.le_iff.mp (Finset.le_sup' f hi)) hx
-
-/-- Site motion for a menu. Absolute value / reverse bounds may require
-distance symmetry. -/
-lemma Menu.motion [Laws] [Fintype S] (m : Menu K S) :
-    ∃ C : ℝ, 0 ≤ C ∧ ∀ {T} (p : Price K T) (f g : S → T),
-      p.pay (Menu.map f m) ≤ p.pay (Menu.map g m) + (∑ i, p.d (f i) (g i)) * C := by
-  choose C nn h using fun x : m => obj_motion (x : Obj K S)
-  obtain ⟨x,hx⟩ := Finite.exists_max C
-  refine ⟨_,nn x,fun p f g => p.pay_le.mpr ?_⟩
-  rintro _ ⟨y,hy,rfl⟩
-  exact (h ⟨y,hy⟩ p f g).trans (add_le_add
-    (p.le_pay (mem_map.mpr ⟨_,hy,rfl⟩))
-    (mul_le_mul_of_nonneg_left (hx _) (Finset.sum_nonneg (fun _ _ => p.d_nonneg ..))))
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

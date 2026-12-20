@@ -1,4 +1,4 @@
-module -- Specialized for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Transcendence.Arith.Place.FixedEmbedding
@@ -23,26 +23,47 @@ include he
 
 lemma algCl :
     ∃ f : PadicAlgCl p →+* F, (∀ x, ‖f x‖ = ‖x‖) ∧ ∀ x, f (w.embedding x) = e x := by
-  let i := w.lift
-  let := i.toRingHom.toAlgebra
-  let g := w.place.extend e he
+  -- The closure of K inside the algebraic closure contains ℚp, by density of ℚ.
+  let S := w.embedding.fieldRange
+  have mem (x : ℚ_[p]) : algebraMap ℚ_[p] (PadicAlgCl p) x ∈ S.topologicalClosure := by
+    refine (Padic.denseRange_ratCast p).induction_on x
+      (S.isClosed_topologicalClosure.preimage (continuous_algebraMap ..)) ?_
+    intro q
+    rw [map_ratCast]
+    exact S.le_topologicalClosure (RingHom.mem_fieldRange.mpr ⟨q, map_ratCast w.embedding q⟩)
+  let E := S.topologicalClosure.toIntermediateField mem
+  let i := (w.embedding.codRestrict E (fun x =>
+    S.le_topologicalClosure (w.embedding.mem_fieldRange_self x))).comp
+      (WithAbs.equiv w.place.abv).toRingHom
+  let j := e.comp (WithAbs.equiv w.place.abv).toRingHom
+  have hi : Isometry i :=
+    AddMonoidHomClass.isometry_of_norm _ fun x => w.norm_embedding x.ofAbs
+  have hj : Isometry j :=
+    AddMonoidHomClass.isometry_of_norm _ fun x => he x.ofAbs
+  have hd : DenseRange i := by
+    intro x
+    rw [Topology.IsInducing.subtypeVal.closure_eq_preimage_closure_image]
+    change x.val ∈ closure _
+    apply closure_mono _ (show x.val ∈ closure (Set.range w.embedding) from x.prop)
+    rintro _ ⟨a, rfl⟩
+    exact ⟨i (WithAbs.toAbs _ a), Set.mem_range_self _, rfl⟩
+  let g := IsDenseInducing.extendRingHom hi.isUniformInducing hd hj.uniformContinuous
+  have hgi (x) : g (i x) = j x :=
+    (hi.isUniformInducing.isDenseInducing hd).extend_eq hj.continuous x
+  have hg (x) : ‖g x‖ = ‖x‖ := by
+    have hc : Continuous g :=
+      (uniformContinuous_uniformly_extend hi.isUniformInducing hd hj.uniformContinuous).continuous
+    refine hd.induction_on x (isClosed_eq hc.norm continuous_norm) fun a => ?_
+    rw [hgi, hj.norm_map_of_map_zero (map_zero _), hi.norm_map_of_map_zero (map_zero _)]
   let := g.toAlgebra
-  have : IsScalarTower ℚ_[p] w.place.Completion (PadicAlgCl p) :=
-    IsScalarTower.of_algebraMap_eq fun x => (i.commutes x).symm
-  have : Algebra.IsAlgebraic w.place.Completion (PadicAlgCl p) :=
-    Algebra.IsAlgebraic.tower_top (K := ℚ_[p]) _
-  let f : PadicAlgCl p →ₐ[w.place.Completion] F := IsAlgClosed.lift
-  have heq (x) : f (i x) = g x := f.commutes x
+  let f : PadicAlgCl p →ₐ[E] F := IsAlgClosed.lift
   refine ⟨f.toRingHom, fun x => ?_, fun x => ?_⟩
   · change NumberField.place f.toRingHom x = spectralNorm ℚ_[p] _ x
     refine spectralNorm_unique_field_norm_ext (fun y => ?_) x
-    change ‖f _‖ = _
-    rw [← i.commutes, heq]
-    exact (w.place.norm_extend ..).trans (norm_algebraMap' ..)
-  · change f _ = _
-    have h : i (algebraMap _ _ x) = w.embedding x := rfl
-    rw [← h, heq]
-    exact w.place.extend_apply ..
+    change ‖f (algebraMap E _ (algebraMap ℚ_[p] E y))‖ = ‖y‖
+    rw [f.commutes]
+    exact (hg _).trans (norm_algebraMap' ..)
+  · exact (f.commutes (i (WithAbs.toAbs _ x))).trans (hgi _)
 
 open UniformSpace.Completion in
 lemma complex :
@@ -51,13 +72,8 @@ lemma complex :
   have hi : Isometry g := .of_dist_eq fun x y => by
     rw [dist_eq_norm, dist_eq_norm, ← map_sub, hg]
   let f := extensionHom g hi.continuous
-  refine ⟨f, fun x => ?_, fun x => (extensionHom_coe ..).trans (h _)⟩
-  have cf : Continuous f := continuous_extension
-  refine induction_on x ?_ ?_
-  · exact isClosed_eq cf.norm continuous_norm
-  · intro y
-    rw [show f _ = g y from extensionHom_coe .., hg]
-    exact (PadicComplex.norm_extends p _).symm
+  have hf : Isometry f := hi.completion_extension
+  exact ⟨f, hf.norm_map_of_map_zero (map_zero f), fun x => (extensionHom_coe ..).trans (h _)⟩
 end
 
 section
@@ -246,53 +262,61 @@ end
 @[expose] public section
 
 /-- p-adic shadows in the stage rings. Used within the closed unit ball.
-Eventually compatible with ring operations there. -/
-def sec (x : ℂ_[v.resPrime]) (j : L.ι) : L.R j :=
-  L.red j (L.cp j.1 (LocalModel.prec j.2) x)
+At fixed precision n, ring operations are respected modulo p^n. -/
+def sec (n : ℕ) (x : ℂ_[v.resPrime]) (j : L.ι) : L.R j :=
+  L.red j (L.cp j.1 n x)
 
-variable {x y : ℂ_[v.resPrime]}
+variable {x y : ℂ_[v.resPrime]} (n : ℕ)
 
-theorem eventually_cp_mem (hx : ‖x‖ ≤ 1) :
-    ∀ᶠ j in L.U.toFilter, L.cp j.1 (LocalModel.prec j.2) x ∈ (L.lab j.1).S j.2 := by
-  apply L.eventually_iff.mpr
-  refine Eventually.of_forall fun i => ?_
-  exact (L.lab i).eventually_mem_S_seq (L.cp i · x) (fun n => L.cp_mem_O i n hx)
-
-@[simp] theorem sec_zero (j : L.ι) : L.sec 0 j = 0 := by simp [sec]
-@[simp] theorem sec_one (j : L.ι) : L.sec 1 j = 1 := by simp [sec]
+@[simp] theorem sec_zero (j : L.ι) : L.sec n 0 j = 0 := by simp [sec]
+@[simp] theorem sec_one (j : L.ι) : L.sec n 1 j = 1 := by simp [sec]
 
 @[simp] theorem sec_embedding (x : 𝓞 K) (j : L.ι) :
-    L.sec (v.embedding x) j = L.glob j x := by simp [sec]
+    L.sec n (v.embedding x) j = L.glob j x := by simp [sec]
 
-@[simp] theorem sec_natCast (n : ℕ) (j : L.ι) : L.sec n j = n := by
-  simpa [PadicComplex.coe_eq] using L.sec_embedding n j
+theorem dvd_red (i : L.I) {a b : L.B} (ha : a ∈ (L.lab i).O) (hn : a ≠ 0)
+    (alg : IsAlgebraic ℚ (b / a)) (h : (L.lab i).av b ≤ (L.lab i).av a) :
+    ∀ᶠ j in LocalModel.U L.B, (L.lab i).red j a ∣ (L.lab i).red j b := by
+  have hc : b / a ∈ (L.lab i).O := (L.lab i).mem_O_of_alg (by
+    rw [map_div₀]
+    exact div_le_one_of_le₀ h ((L.lab i).av.nonneg _)) alg
+  filter_upwards [(L.lab i).eventually_mem_S ha, (L.lab i).eventually_mem_S hc] with j hx hy
+  exact ⟨_, by rw [← LocalModel.red_mul _ hx hy, mul_div_cancel₀ _ hn]⟩
+
+local notation "p" => v.resPrime.val
+
+private theorem dvd_error (i : L.I) {b : L.B} (hb : IsAlgebraic ℚ b)
+    (h : (L.lab i).av b ≤ (L.lab i).av p ^ n) :
+    ∀ᶠ j in LocalModel.U L.B, (p : (L.lab i).R j)^n ∣ (L.lab i).red j b := by
+  have hm : (p : L.B)^n ∈ (L.lab i).O := pow_mem (natCast_mem ..) _
+  have hn := pow_ne_zero n (Nat.cast_ne_zero.mpr v.resPrime.prop.ne_zero : (p : L.B) ≠ 0)
+  have ht := L.dvd_red i hm hn (b := b)
+    (by rw [div_eq_mul_inv]; exact hb.mul ((isAlgebraic_natCast ..).pow n).inv)
+    (by rwa [map_pow])
+  filter_upwards [ht] with j hj
+  rwa [LocalModel.red_pow _ (natCast_mem ..), LocalModel.red_natCast] at hj
 
 theorem sec_add (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) :
-    ∀ᶠ j in L.U.toFilter, L.sec (x+y) j = L.sec x j + L.sec y j := by
+    ∀ᶠ j in L.U.toFilter, (p : L.R j)^n ∣ L.sec n (x+y) j - (L.sec n x j + L.sec n y j) := by
+  refine L.eventually_iff.mpr (Eventually.of_forall fun i => ?_)
+  have hg := (L.cp_alg i n (x+y)).sub ((L.cp_alg i n x).add (L.cp_alg i n y))
   have hz := (IsUltrametricDist.norm_add_le_max x y).trans (max_le hx hy)
-  filter_upwards [L.eventually_cp_mem hx, L.eventually_cp_mem hy,
-    L.eventually_cp_mem hz] with j hx hy hz
-  unfold sec red
-  rw [← LocalModel.red_add _ hx hy, LocalModel.red_eq_iff _ hz (Subring.add_mem _ hx hy)]
-  exact (L.cp_spec ..).add x y
+  filter_upwards [L.dvd_error n i hg ((L.cp_spec ..).add x y),
+    (L.lab i).eventually_mem_S (L.cp_mem_O i n hx), (L.lab i).eventually_mem_S (L.cp_mem_O i n hy),
+    (L.lab i).eventually_mem_S (L.cp_mem_O i n hz)] with j hd h1 h2 h3
+  rw [LocalModel.red_sub _ h3 (add_mem h1 h2), LocalModel.red_add _ h1 h2] at hd
+  exact hd
 
 theorem sec_mul (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) :
-    ∀ᶠ j in L.U.toFilter, L.sec (x*y) j = L.sec x j * L.sec y j := by
+    ∀ᶠ j in L.U.toFilter, (p : L.R j)^n ∣ L.sec n (x*y) j - L.sec n x j * L.sec n y j := by
+  refine L.eventually_iff.mpr (Eventually.of_forall fun i => ?_)
+  have hg := (L.cp_alg i n (x*y)).sub ((L.cp_alg i n x).mul (L.cp_alg i n y))
   have hz : ‖x*y‖ ≤ 1 := by rw [norm_mul]; exact (mul_le_of_le_one_left (norm_nonneg _) hx).trans hy
-  filter_upwards [L.eventually_cp_mem hx, L.eventually_cp_mem hy,
-    L.eventually_cp_mem hz] with j hx' hy' hz'
-  unfold sec red
-  rw [← LocalModel.red_mul _ hx' hy', LocalModel.red_eq_iff _ hz' (Subring.mul_mem _ hx' hy')]
-  exact (L.cp_spec ..).mul hx hy
-
-theorem sec_pow (hx : ‖x‖ ≤ 1) (n : ℕ) :
-    ∀ᶠ j in L.U.toFilter, L.sec (x^n) j = L.sec x j ^ n := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    have : ‖x^n‖ ≤ 1 := by rw [norm_pow]; exact pow_le_one₀ (norm_nonneg _) hx
-    filter_upwards [L.sec_mul this hx, ih] with j hm ih
-    rw [pow_succ, hm, ih, pow_succ]
+  filter_upwards [L.dvd_error n i hg ((L.cp_spec ..).mul hx hy),
+    (L.lab i).eventually_mem_S (L.cp_mem_O i n hx), (L.lab i).eventually_mem_S (L.cp_mem_O i n hy),
+    (L.lab i).eventually_mem_S (L.cp_mem_O i n hz)] with j hd h1 h2 h3
+  rw [LocalModel.red_sub _ h3 (mul_mem h1 h2), LocalModel.red_mul _ h1 h2] at hd
+  exact hd
 
 end
 end OAI.NumberTheory.Beal.ScaledModel

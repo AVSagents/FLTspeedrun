@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Strip
 public import OAI.NumberTheory.Beal.JetBounds.Coefficients
@@ -46,6 +46,19 @@ theorem read_pull (P : BProbe L I Y) (f : ∀ i, X i →+ Y i) (g : ∀ i, Z i �
   rw [sees_read, sees_read, has_pull, World.has_tap, and_iff_right (ht.map g),
     and_iff_right (ha.map g)]
 
+variable (g : ∀ i, Z i → X i)
+
+theorem read_bot : (⊥ : BProbe L I X).read g = ⊥ := by
+  rw [read, raw_bot, Probe.read_tap atom_typed, Read.tap_zero]
+
+theorem cost_read_sub (P Q : BProbe L I X) :
+    (P.read g).cost - (Q.read g).cost ≤ scale u I (P.defect Q) := by
+  rw [sub_le_iff_le_add', scale_defect]
+  exact (Probe.read_ub atom_typed ..).cost
+
+theorem cost_read_le (P : BProbe L I X) : (P.read g).cost ≤ scale u I P.cap := by
+  simpa only [read_bot, Read.cost_bot, sub_zero, defect_bot] using cost_read_sub g P ⊥
+
 end ProbeCalculus.BProbe
 
 namespace Jets
@@ -68,11 +81,29 @@ theorem pull (h : Curved P) (e : ∀ i, Y i →+ X i) : Curved (fun g => (P g).p
   rw [read_pull, read_pull, read_pull]
   exact h hc _
 
-theorem cap_convex (h : Curved P) (hc : Strip.Chord t f g k) :
-    (P k).cap ≤ (1-t) * (P f).cap + t * (P g).cap := by
-  rw [← scale_le u I, map_add, ← smul_eq_mul, map_smul, ← smul_eq_mul, map_smul,
-    ← cost_read_id, ← cost_read_id, ← cost_read_id]
-  exact (h hc _).cost hc.1
+/-- Read cost saturation extends from tiny rectangles. -/
+theorem cost_sat {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)]
+    (h : Curved P) (c : ℝ) (y : ∀ i, Z i → X i) (hE : 0 < E)
+    (upper : ∀ g, ((P g).read y).cost ≤ scale u I (c * g.area))
+    (lower : ∀ (g : Strip b) {D t}, Period p D → g.Flat D t → g.Low E →
+      scale u I (c * g.area) ≤ ((P g).read y).cost)
+    (hs : g.Simple) : ((P g).read y).cost = scale u I (c * g.area) := by
+  obtain ⟨D, hd, ho⟩ := hs
+  obtain ⟨f, k, t, _, ht, hc, hf, hl⟩ := Strip.reflect ho hE
+  apply (upper g).antisymm
+  by_contra! lt
+  exact lt_irrefl _ <| calc
+    scale u I (c * k.area) ≤ ((P k).read y).cost := lower k hd hf hl
+    _ ≤ (1-t) • ((P f).read y).cost + t • ((P g).read y).cost :=
+      (h hc y).cost hc.1
+    _ < (1-t) • scale u I (c * f.area) + t • scale u I (c * g.area) :=
+      add_lt_add_of_le_of_lt
+        (smul_le_smul_of_nonneg_left (upper f) (sub_nonneg.mpr hc.1.2))
+        (smul_lt_smul_of_pos_left lt ht)
+    _ = _ := by
+      rw [← map_smul, ← map_smul, ← map_add, hc.area, smul_eq_mul, smul_eq_mul]
+      congr 1
+      ring
 
 /-- If capacity is bounded by a multiple of area and saturates on
 tiny rectangles covering a period, then it saturates on any profile
@@ -82,18 +113,15 @@ theorem saturation (h : Curved P) (c : ℝ) (hE : 0 < E)
     (lower : ∀ (g : Strip b) {D t}, Period p D → g.Flat D t → g.Low E →
       c * g.area ≤ (P g).cap)
     (hs : g.Simple) : (P g).cap = c * g.area := by
-  obtain ⟨D, hd, ho⟩ := hs
-  obtain ⟨f, k, t, _, _, ht, hc, hf, hl⟩ := Strip.reflect ho hE
-  apply (upper g).antisymm
-  by_contra! hlt
-  refine lt_irrefl (c * k.area) <| calc
-    _ ≤ (P k).cap := lower _ hd hf hl
-    _ ≤ _ := h.cap_convex hc
-    _ < (1-t) * (c * f.area) + t * (c * g.area) :=
-      add_lt_add_of_le_of_lt
-        (mul_le_mul_of_nonneg_left (upper _) (sub_nonneg.mpr hc.1.2))
-        (mul_lt_mul_of_pos_left hlt ht)
-    _ = _ := by rw [hc.area]; ring
+  apply scale_inj u I
+  rw [← cost_read_id]
+  apply h.cost_sat c _ hE _ _ hs
+  · intro g
+    rw [cost_read_id, scale_le]
+    exact upper _
+  · intro g D t hd hf hl
+    rw [cost_read_id, scale_le]
+    exact lower g hd hf hl
 
 end Curved
 

@@ -1,346 +1,181 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Tensor.Dual.Symmetric
+public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
 /-!
-# Sharing at half the perimeter
+# Sharing a label at half the perimeter of a triangle
 
-A common variable on the vertices of a polygon can be supplied at cost
-(half the perimeter) times its size in bits. Our proof goes through
-a simple wire *degeneration*.
+Write a label as a pair of digits. Compare the first digit on edge AB,
+the second on BC, and their sum on CA. A single use of these wires
+allows spurious solutions. On a block of copies we ask the three words
+to have equal histograms. This costs asymptotically nothing because
+there are only polynomially many histograms and each test is local once
+the histogram is specified.
 
-Amplify and break the variable into (intercept, slope). Choose one closing
-edge and send slope across that edge. On the remaining path, on edge j send
-"intercept + j * slope". This by itself would admit inconsistent choices of
-the variable; to repair it, penalize the square of the deviation of the slope
-read at each vertex from the closing-edge slope. The *total* penalty can be
-priced into local factors by telescoping (thus no need to communicate the
-closing-edge slope to everyone). In the limit only the diagonal survives.
-
-We expose here the resulting `Width` API, including the important case of
-a triangle. We also provide the `Band` API for simple network upper
-bounds via delivering information to a site.
+The wires and the histograms now force the words to coincide. Indeed, the
+sum of squares of the discrepancies of the second digits is a difference
+of two pairs of totals, each pair equal by the histogram condition.
+This gives a direct bound for tight profiles without taking a limit of
+Laurent weightings of the tensor.
 -/
 
 @[expose] public section
 noncomputable section
 
-namespace OAI.NumberTheory.Transcendence.Tensor
+namespace OAI.NumberTheory.Transcendence.Tensor.Flat
 
-variable {S X Y I J : Type}
-variable [PseudoMetricSpace S]
 open scoped Classical
 
-/-! ### Sharing restrictions -/
+namespace Triangle
 
-/-- Use sharing on a bigger set of sites (carried as the image of `f`). -/
-theorem TP.shared_of_subset [Finite I] [Finite J] [Nonempty J] [Finite X]
-    {f : I → S} {g : J → S} {p : ℝ}
-    (h : TP (Layout.shared f X) (shared I X ℂ) p) (hs : Set.range g ⊆ Set.range f) :
-    TP (Layout.shared g X) (shared J X ℂ) p := by
-  let := Fintype.ofFinite X
-  let := Fintype.ofFinite I
-  choose j hj using fun k => hs (Set.mem_range_self (f := g) k)
-  let := Fintype.ofFinite J
-  have : Nonempty I := Nonempty.map j inferInstance
-  have hf : ((Layout.shared f X).prod (Layout.shared g X)).Local (Layout.shared g X)
-      (fun a k => a.1 (j k)) :=
-    fun _ _ _ e k t => e.1 (j k) (t.trans (hj k).symm)
-  apply h.res
-  rw [Layout.res_iff]
-  refine ⟨_, Layout.pure_eq hf (Layout.local_snd _ _), ?_⟩
-  intro y
-  rw [Layout.sum_shared_mul]
-  simpa using Layout.sum_shared_mul
-    (fun z : J → X => if z = y then (1 : ℂ) else 0)
-
-/-- Relabel injection. -/
-theorem TP.shared_of_injective [Finite I] [Finite Y] {f : I → S} {p : ℝ}
-    (h : TP (Layout.shared f Y) (shared I Y ℂ) p) (e : X ↪ Y) :
-    TP (Layout.shared f X) (shared I X ℂ) p := by
-  have hf : (Layout.shared f X).Local (Layout.shared f Y) (fun a i => e (a i)) :=
-    fun _ _ _ g i t => congrArg _ (g i t)
-  exact (h.pull hf).congr (by intro; simp [shared])
-
-theorem TP.shared_of_block [Finite I] [Finite X] {f : I → S} {p : ℝ} {m : ℕ} (hm : 0 < m)
-    (h : TP (Layout.shared f (Fin m → X)) (shared I (Fin m → X) ℂ) (m*p)) :
-    TP (Layout.shared f X) (shared I X ℂ) p := by
-  have hf : ((Layout.shared f X).pow m).Local (Layout.shared f (Fin m → X))
-      (fun a i j => a j i) :=
-    fun _ _ _ g i t => funext fun j => g j i t
-  refine TP.of_tpow hm ((h.pull hf).congr (fun x => ?_))
-  simp only [shared, tpow_apply, funext_iff]
-  rw [Finset.prod_boole]
-  congr 1
-  simp only [Finset.mem_univ, forall_const]
-  grind
-
-theorem width_range [Finite I] {f : I → S} {p : ℝ} (hp : 0 ≤ p)
-    (h : ∀ X : Type, [Finite X] →
-      TP (Layout.shared f X) (shared I X ℂ) (p * bits X)) :
-    Width (Set.range f) p where
-  nonneg := hp
-  tp {J} _ g hg X _ := by
-    rcases isEmpty_or_nonempty J with e|e
-    · exact ((TP.const _ 1).congr (by simp [shared])).mono
-        (mul_nonneg hp (bits_nonneg X))
-    · exact (h X).shared_of_subset (by rintro _ ⟨j,rfl⟩; exact hg j)
-
-/-! ### Specializing a Laurent weighting -/
-
-theorem TP.initial [Finite X] {L : Layout S X} (T : X → ℂ) (e : X → ℤ)
-    (he : ∀ x, T x ≠ 0 → 0 ≤ e x) {p : ℝ}
-    (h : ∀ z : ℂ, z ≠ 0 → TP L (fun x => T x * z ^ e x) p) :
-    TP L (fun x => if e x = 0 then T x else 0) p := by
-  let A := {u | TP L u p}
-  let c (x : X) := Polynomial.C (T x) * Polynomial.X ^ (e x).toNat
-  have H : TP L (fun x => (c x).eval 0) p := by
-    apply TP.of_mem_zcl (A:=A) (fun _ a => a) (polynomialCurve_zero_mem_zcl c _)
-    intro z hz
-    apply (h z hz).congr
-    intro x
-    simp only [c, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
-    by_cases hx : T x = 0
-    · simp [hx]
-    rw [← zpow_natCast, Int.toNat_of_nonneg (he x hx)]
-  refine H.congr (fun x => ?_)
-  simp only [c, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
-  by_cases hx : T x = 0
-  · simp [hx]
-  split
-  · rename_i h0; simp [h0]
-  · have := he x hx
-    rw [zero_pow (by omega), mul_zero]
-
-/-! ### Intercept-slope construction -/
-
-namespace SharingCycle
-
-variable {n q : ℕ}
+variable {q n : ℕ}
 
 abbrev Label (q : ℕ) := Fin q × Fin q
 
-/-- A position on a line determined by a label. -/
-def atTime (x : Label q) (i : ℕ) : ℕ := x.1.val + i*x.2.val
+def packet (x : Label q) : Fin (2*q) := ⟨x.1 + x.2, by omega⟩
 
-abbrev Track (n q : ℕ) := Fin ((n+2)*q)
+private lemma tally {x y : Fin n → Label q} (h : wordType x = wordType y)
+    (f : Label q → ℤ) : ∑ i, f (x i) = ∑ i, f (y i) := by
+  obtain ⟨e, he⟩ := perm_of_wordType_eq h
+  exact Fintype.sum_equiv e _ _ (fun i => congrArg f (he i).symm)
 
-def packet (i : Fin n) (x : Label q) : Track n q :=
-  ⟨atTime x (i.val+1), by
-    unfold atTime
-    calc
-      _ < q + (n+1)*q := Nat.add_lt_add_of_lt_of_le x.1.isLt
-        (Nat.mul_le_mul (by omega) x.2.isLt.le)
-      _ = _ := by ring⟩
-
-abbrev Scene (n q : ℕ) := Fin (n+1) → Label q
-
-/-- Nonzero entry of the wire restriction. -/
-def valid (x : Scene n q) : Prop :=
-  (x (Fin.last n)).2 = (x 0).2 ∧
-  ∀ i : Fin n, packet i (x i.castSucc) = packet i (x i.succ)
-
-/-- Total slope equals final minus initial position. -/
-theorem valid.sum {x : Scene n q} (h : valid x) :
-    ∑ i, ((x i).2.val : ℤ) =
-      atTime (x (Fin.last n)) (n+1) - (atTime (x 0) 0 : ℤ) := by
-  let u (i : Fin (n+1)) : ℤ := atTime (x i) i.val
-  let v (i : Fin (n+1)) : ℤ := atTime (x i) (i.val+1)
-  have link (i : Fin n) : v i.castSucc = u i.succ :=
-    congrArg (fun a : Track n q => (a.val : ℤ)) (h.2 i)
-  have vel (i : Fin (n+1)) : ((x i).2.val : ℤ) = v i - u i := by
-    unfold v u atTime
-    push_cast
+private lemma forced {x y z : Fin n → Label q}
+    (hy : wordType y = wordType x) (hz : wordType z = wordType x)
+    (ab : ∀ i, (x i).1 = (y i).1) (bc : ∀ i, (y i).2 = (z i).2)
+    (ca : ∀ i, packet (z i) = packet (x i)) :
+    ∀ i, x i = y i ∧ x i = z i := by
+  let sq (w : Label q) : ℤ := (w.1.val : ℤ)^2
+  let cross (w : Label q) : ℤ := 2 * w.1.val * w.2.val
+  have e (i) : ((x i).2.val - ((y i).2.val : ℤ))^2 =
+      sq (z i) - sq (x i) + (cross (y i) - cross (x i)) := by
+    have h := congrArg Fin.val (ca i)
+    simp only [packet] at h
+    have d : ((z i).1.val : ℤ) = (x i).1.val + ((x i).2.val : ℤ) - (y i).2.val := by
+      rw [← bc i] at h
+      omega
+    unfold sq cross
+    rw [← ab i, d]
     ring
-  change _ = v (Fin.last n) - u 0
-  simp_rw [vel]
-  rw [Finset.sum_sub_distrib, Fin.sum_univ_castSucc v, Fin.sum_univ_succ u]
-  simp_rw [link]
-  ring
+  have total : ∑ i, ((x i).2.val - ((y i).2.val : ℤ))^2 = 0 := by
+    simp_rw [e]
+    rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_sub_distrib,
+      tally hz sq, tally hy cross, sub_self, sub_self, zero_add]
+  rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)] at total
+  intro i
+  have d := total i (Finset.mem_univ _)
+  rw [sq_eq_zero_iff, sub_eq_zero] at d
+  have eq : (x i).2 = (y i).2 := Fin.ext (by exact_mod_cast d)
+  have h := congrArg Fin.val (ca i)
+  simp only [packet, ← bc i, ← eq] at h
+  exact ⟨Prod.ext (ab i) eq, Prod.ext (Fin.ext (Nat.add_right_cancel h).symm) (eq.trans (bc i))⟩
 
-/-- Penalty via local terms. Last two terms are boundary terms. -/
-def energy (x : Scene n q) : ℤ :=
-  (∑ i, ((x i).2.val : ℤ)^2) +
-    (2 * (x 0).2.val * (atTime (x 0) 0 : ℤ) + (n+1 : ℤ) * ((x 0).2.val : ℤ)^2) +
-    (-2 * (x (Fin.last n)).2.val * (atTime (x (Fin.last n)) (n+1) : ℤ))
 
-theorem valid.energy_eq {x : Scene n q} (h : valid x) :
-    energy x = ∑ i, (((x i).2.val : ℤ) - (x 0).2.val)^2 := by
-  simp_rw [sub_sq]
-  rw [Finset.sum_add_distrib, Finset.sum_sub_distrib,
-    ← Finset.sum_mul, ← Finset.mul_sum, h.sum, Finset.sum_const,
-    Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-  unfold energy
-  rw [h.1]
-  push_cast
-  ring
+variable {s : Finset Plane} (a b c : s) [NeZero q]
 
-theorem valid.nonneg {x : Scene n q} (h : valid x) : 0 ≤ energy x := by
-  rw [h.energy_eq]
-  exact Finset.sum_nonneg fun _ _ => sq_nonneg _
+private def mask (x : s → Label q) : ℂ :=
+  if (x a).1 = (x b).1 ∧ (x b).2 = (x c).2 ∧ packet (x c) = packet (x a) then 1 else 0
 
-theorem zero_iff (x : Scene n q) : energy x = 0 ∧ valid x ↔ ∀ i j, x i = x j := by
-  constructor
-  · rintro ⟨e,h⟩
-    have vel (i) : (x i).2 = (x 0).2 := by
-      rw [h.energy_eq, Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)] at e
-      have := e i (Finset.mem_univ _)
-      rw [sq_eq_zero_iff, sub_eq_zero] at this
-      exact Fin.ext (by exact_mod_cast this)
-    have eq (i : Fin n) : x i.castSucc = x i.succ := by
-      have hs := congrArg Fin.val (h.2 i)
-      simp only [packet, atTime] at hs
-      rw [vel i.castSucc, vel i.succ] at hs
-      exact Prod.ext (Fin.ext (Nat.add_right_cancel hs))
-        ((vel _).trans (vel _).symm)
-    have eq0 (i) : x 0 = x i :=
-      Fin.induction rfl (fun i e => e.trans (eq i)) i
-    exact fun i j => (eq0 _).symm.trans (eq0 _)
-  · intro g
-    have h : valid x :=
-      ⟨congrArg _ (g ..), fun i => congrArg _ (g ..)⟩
-    refine ⟨?_,h⟩
-    rw [h.energy_eq]
-    exact Finset.sum_eq_zero fun i _ => by rw [g i 0]; simp
+private lemma power_shared {I X : Type} (x : Fin n → I → X) :
+    tpow (shared _ _ ℂ) n x = if ∀ i j k, x i j = x i k then 1 else 0 := by
+  simp [shared, Fintype.prod_boole]
 
-variable (f : Fin (n+1) → S)
+private lemma sharpen (cover : ∀ i, i = a ∨ i = b ∨ i = c) (v : Profile) :
+    v.ρ (sh s (Label q)) (shared _ _ ℂ) ≤ v.ρ (sh s (Label q)) (mask a b c) := by
+  let L := sh s (Label q)
+  let t := L.finite_supp.toFinset
+  refine Profile.le_of_slow (Label q) (v.nonneg ..) (v.overhead_nn t) ?_
+  intro n
+  let word (x : Fin n → ↥s → Label q) (j : s) (i : Fin n) := x i j
+  let F (u : Label q → Fin (n+1)) (j : s) (x : Fin n → ↥s → Label q) :=
+    if wordType (word x j) = u then (1 : ℂ) else 0
+  let block (u : Label q → Fin (n+1)) x :=
+    tpow (mask a b c) n x * (F u a x * F u b x * F u c x)
+  have split : tpow (shared s (Label q) ℂ) n = ∑ u, block u := by
+    funext x
+    rw [Finset.sum_apply, Finset.sum_eq_single (wordType (word x a))]
+    · rw [power_shared]
+      simp only [tpow_apply, block, mask, F, Finset.prod_boole, Finset.mem_univ,
+        forall_const, ite_mul, one_mul, zero_mul, ← ite_and, true_and]
+      congr 1
+      apply propext
+      constructor
+      · intro h
+        have eq (j : s) : word x j = word x a := funext (fun i => h i j a)
+        refine ⟨fun i => ?_, congrArg wordType (eq b), congrArg wordType (eq c)⟩
+        simp [h i b a, h i c a]
+      · rintro ⟨g, hy, hz⟩ i j k
+        have d := forced hy hz (fun i => (g i).1) (fun i => (g i).2.1) (fun i => (g i).2.2) i
+        have e (l) : x i a = x i l := by
+          rcases cover l with rfl|rfl|rfl
+          · rfl
+          · exact d.1
+          · exact d.2
+        exact (e j).symm.trans (e k)
+    · intro u _ hu
+      simp [block, F, Ne.symm hu]
+    · simp
+  rw [← v.pow, ← v.pow, split]
+  have hL : (L.pow n).supp ⊆ t := (L.supp_pow n).trans (by simp [t])
+  obtain ⟨u, hu⟩ := v.sum hL block
+  have localF (j : s) : (L.pow n).At j.val (F u j) := by
+    intro x y h
+    have e : word x j = word y j := funext fun i => h i j rfl
+    simp [F, e]
+  exact hu.trans (mul_le_mul_of_nonneg_right (v.mono (Layout.res_mul _
+    (((localF a).pure.mul (localF b).pure).mul (localF c).pure))) (by positivity))
 
-theorem site (a : Label q → ℂ) (i : Fin (n+1)) :
-    TP (Layout.shared f (Label q)) (fun x => a (x i)) 0 := by
-  apply Layout.At.tp (s := f i)
-  exact fun _ _ h => congrArg _ (h i rfl)
+private lemma charge {v : Profile} (hv : v.Tight) (cover : ∀ i, i = a ∨ i = b ∨ i = c)
+    (q : ℕ) [NeZero q] :
+    v.overhead s * bits (Label q) ≤ dist a.val b.val * bits (Fin q) +
+      (dist b.val c.val * bits (Fin q) + dist c.val a.val * bits (Fin (2*q))) := by
+  have hf : (sh s (Label q)).Local ((Layout.wire a.val b.val (Fin q)).prod
+      ((Layout.wire b.val c.val (Fin q)).prod (Layout.wire c.val a.val (Fin (2*q)))))
+      (fun x => (((x a).1, (x b).1), ((x b).2, (x c).2), packet (x c), packet (x a))) :=
+    fun _ _ _ h => by
+      refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+      all_goals intro e; dsimp only
+      · exact congrArg Prod.fst (h a e)
+      · exact congrArg Prod.fst (h b e)
+      · exact congrArg Prod.snd (h b e)
+      · exact congrArg Prod.snd (h c e)
+      · exact congrArg packet (h c e)
+      · exact congrArg packet (h a e)
+  have h := (sharpen (q := q) a b c cover v).trans (v.pull
+    (T := tmul (wire _ ℂ) (tmul (wire _ ℂ) (wire _ ℂ))) hf (fun x => by
+      simp only [tmul_apply, mask, wire, ite_mul, one_mul, zero_mul, ite_and]
+      congr! 3))
+  rw [v.sh_eq_exp, v.mul, v.mul, v.wire_eq, v.wire_eq, v.wire_eq, hv, hv, hv,
+    ← Real.rpow_add (by norm_num : (0:ℝ) < 2),
+    ← Real.rpow_add (by norm_num : (0:ℝ) < 2),
+    Real.rpow_le_rpow_left_iff (by norm_num : (1:ℝ)<2)] at h
+  exact h
 
-theorem edge {A : Type} [Finite A] [DecidableEq A] (a : Label q → A) (i j : Fin (n+1)) :
-    TP (Layout.shared f (Label q)) (fun x => if a (x i) = a (x j) then 1 else 0)
-      (dist (f i) (f j) * bits A) := by
-  have hf : (Layout.shared f (Label q)).Local (Layout.wire (f i) (f j) A)
-      (fun x => (a (x i), a (x j))) :=
-    fun _ _ _ h => ⟨fun t => congrArg a (h i t), fun t => congrArg a (h j t)⟩
-  refine ((tp_wire _ _ _).pull hf).congr (fun x => ?_)
-  by_cases g : a (x i) = a (x j) <;> simp [wire,g]
+end Triangle
 
-def path : ℝ := ∑ i : Fin n, dist (f i.castSucc) (f i.succ)
+/-- Comparing two k-bit digits and their sum costs one extra bit
+on the final edge. That bit disappears as k tends to infinity. -/
+theorem Profile.Tight.triangle {v : Profile} (hv : v.Tight) (a b c : Plane) :
+    v.overhead {a,b,c} ≤ perim3 a b c := by
+  let s : Finset Plane := {a,b,c}
+  let i : s := ⟨a, by simp [s]⟩
+  let j : s := ⟨b, by simp [s]⟩
+  let l : s := ⟨c, by simp [s]⟩
+  have cover (u : s) : u = i ∨ u = j ∨ u = l := by
+    simp only [Subtype.ext_iff, i, j, l]
+    simpa only [s, Finset.mem_insert, Finset.mem_singleton] using u.property
+  change v.overhead s ≤ _
+  by_contra! h
+  obtain ⟨k, hk⟩ := exists_nat_gt (dist c a / (v.overhead s - perim3 a b c))
+  have bq : bits (Fin (2^k)) = k := by
+    simp [bits, Real.logb_pow]
+  have b2 : bits (Fin (2*2^k)) = 1 + k := by
+    rw [bits_congr finProdFinEquiv.symm, bits_prod, bq]
+    norm_num [bits]
+  have g := Triangle.charge i j l hv cover (2^k)
+  rw [Triangle.Label, bits_prod, bq, b2] at g
+  have d := (div_lt_iff₀ (sub_pos.mpr h)).mp hk
+  dsimp [i,j,l] at g
+  unfold perim3 at d
+  linarith only [g, d, dist_nonneg (x:=c) (y:=a)]
 
-theorem price_mask :
-    TP (Layout.shared f (Label q)) (fun x => if valid x then 1 else 0)
-      (dist (f (Fin.last n)) (f 0) * bits (Fin q) + path f * bits (Track n q)) := by
-  rw [path, Finset.sum_mul]
-  refine ((edge f Prod.snd (Fin.last n) 0).mul
-    (TP.prod (fun i _ => edge f (packet i) i.castSucc i.succ))).congr ?_
-  intro x
-  rw [Finset.prod_boole]
-  by_cases e : (x (Fin.last n)).2 = (x 0).2 <;> simp [valid,e]
-
-theorem price_weight {z : ℂ} (hz : z ≠ 0) :
-    TP (Layout.shared f (Label q)) (fun x => z ^ energy x) 0 := by
-  have core (s : Finset (Fin (n+1))) : TP (Layout.shared f (Label q))
-      (fun x => z ^ ∑ i ∈ s, ((x i).2.val : ℤ)^2) 0 := by
-    induction s using Finset.induction_on with
-    | empty =>
-      simp only [Finset.sum_empty, zpow_zero]
-      exact TP.const _ _
-    | @insert i s hi ih =>
-      simp only [Finset.sum_insert hi, zpow_add₀ hz]
-      simpa using (site f (fun a => z ^ (a.2.val : ℤ)^2) i).mul ih
-  have first := site f (q:=q)
-    (fun a => z ^ (2 * a.2.val * (atTime a 0 : ℤ) + (n+1 : ℤ) * (a.2.val : ℤ)^2)) 0
-  have last := site f (q:=q)
-    (fun a => z ^ (-2 * a.2.val * (atTime a (n+1) : ℤ))) (Fin.last n)
-  simpa only [energy, zpow_add₀ hz, add_zero] using ((core Finset.univ).mul first).mul last
-
-theorem price :
-    TP (Layout.shared f (Label q)) (shared _ _ _)
-      (dist (f (Fin.last n)) (f 0) * bits (Fin q) + path f * bits (Track n q)) := by
-  refine (TP.initial (L:=Layout.shared f (Label q))
-    (fun x => if valid x then 1 else 0) energy ?_ ?_).congr ?_
-  · simpa using (fun x h => valid.nonneg (x:=x) h)
-  · intro z hz
-    simpa only [add_zero] using (price_mask f (q:=q)).mul (price_weight f hz)
-  · intro x
-    simp [shared, ← zero_iff, ite_and]
-
-end SharingCycle
-
-/-! ### Amplification -/
-
-variable {n : ℕ}
-
-/-- Semiperimeter of a polygon. -/
-def semiPerim (f : Fin (n+1) → S) : ℝ :=
-  ((∑ i : Fin n, dist (f i.castSucc) (f i.succ)) + dist (f (Fin.last n)) (f 0)) / 2
-
-theorem semiPerim_nonneg (f : Fin (n+1) → S) : 0 ≤ semiPerim f :=
-  div_nonneg (add_nonneg (Finset.sum_nonneg fun _ _ => dist_nonneg) dist_nonneg) (by norm_num)
-
-open SharingCycle in
-theorem width_polygon (f : Fin (n+1) → S) : Width (Set.range f) (semiPerim f) := by
-  refine width_range (semiPerim_nonneg f) ?_
-  intro X _
-  rcases isEmpty_or_nonempty X with he|hne
-  · exact (TP.zero _ _).congr (fun x => isEmptyElim (x 0))
-  refine TP.of_forall_lt ?_
-  intro p hp
-  let d := path f * bits (Fin (n+2))
-  let e := p - semiPerim f * bits X
-  have he : 0 < e := sub_pos.mpr hp
-  obtain ⟨k,hk⟩ := exists_nat_gt (max (d/(2*e)) 0)
-  have hk0 : 0 < k := Nat.cast_pos.mp (lt_of_le_of_lt (le_max_right _ _) hk)
-  have hd : d ≤ k*(2*e) := (div_le_iff₀ (by positivity : 0 < 2*e)).mp
-    ((le_max_left (d/(2*e)) _).trans hk.le)
-
-  let q := Nat.card (Fin k → X)
-  have hbits : bits (Fin q) = k * bits X := by
-    rw [← bits_congr (Finite.equivFin (Fin k → X)), bits_fun, Nat.card_fin]
-  have htrack : bits (Track n q) = bits (Fin (n+2)) + k * bits X := by
-    have hq : 0 < q := Nat.card_pos
-    have : NeZero q := ⟨hq.ne'⟩
-    exact (bits_congr (finProdFinEquiv.symm)).trans
-      ((bits_prod _ _).trans (by rw [hbits]))
-
-  refine TP.shared_of_block (m:=k+k) (by omega) ?_
-  have eq : Nat.card (Fin (k+k) → X) = Nat.card (Label q) := by
-    simp [Label, q, Nat.card_fun, pow_add]
-  obtain ⟨g⟩ := Finite.card_eq.mp eq
-  refine ((price f).shared_of_injective g.toEmbedding).mono ?_
-  rw [hbits,htrack]
-  push_cast
-  unfold d e semiPerim path at hd
-  unfold path
-  linarith only [hd]
-
-/-! ### Short polygons -/
-
-theorem width_singleton (a : S) : Width ({a} : Set S) 0 := by
-  simpa [semiPerim] using width_polygon (n:=0) (fun _ => a)
-
-theorem width_triangle (a b c : S) :
-    Width ({a,b,c} : Set S) (perim3 a b c) := by
-  refine ((width_polygon (n:=2) ![a,b,c]).subset ?_).mono ?_
-  · simp [Set.insert_subset_iff]
-  · simp [semiPerim,perim3,Fin.sum_univ_succ]
-
-theorem width_quad (a b c d : S) :
-    Width ({a,b,c,d} : Set S) ((dist a b + dist b c + dist c d + dist d a)/2) := by
-  refine ((width_polygon (n:=3) ![a,b,c,d]).subset ?_).mono ?_
-  · simp [Set.insert_subset_iff]
-  · simp [semiPerim,Fin.sum_univ_succ,add_assoc]
-
-variable {L : Layout S X} {p q : ℝ}
-
-theorem ShortSupply.tp [Finite X] {T : X → ℂ}
-    (h : ShortSupply L T p q) {w : ℝ} (hw : Width L.supp w) :
-    TP L T (p + w*q) := by
-  obtain ⟨I,inst,U,hc,hu,he⟩ := h
-  rcases isEmpty_or_nonempty I with e | e
-  · rw [he, Fintype.sum_empty]
-    exact TP.zero _ _
-  have hi := (bits_le_iff I q).mpr hc
-  refine ((TP.sum hw (fun i => (hu i).tp)).mono
-    (add_le_add le_rfl (mul_le_mul_of_nonneg_left hi hw.nonneg))).congr ?_
-  intro x; rw [he, Finset.sum_apply]
-
-theorem tp_format [Finite X] {w : ℝ} (hw : Width L.supp w) (T : X → ℂ) :
-    TP L T (w * bits X) := by
-  simpa using (ShortSupply.format L T).tp hw
-
-end OAI.NumberTheory.Transcendence.Tensor
+end OAI.NumberTheory.Transcendence.Tensor.Flat

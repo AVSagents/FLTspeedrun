@@ -1,3 +1,4 @@
+-- Revised for ShortFLT6, adapted from OpenAI.
 -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 /-
 Compare Mathlib.GroupTheory.SpecificGroups.Alternating.Centralizer.
@@ -58,10 +59,8 @@ theorem sp_inv (x : Kˣ) : sp v x⁻¹ = -sp v x :=
   eq_neg_of_add_eq_zero_left (by rw [← sp_mul, inv_mul_cancel, sp_one])
 
 theorem sp_prod (s : Finset n) (d : n → Kˣ) : sp v (∏ i ∈ s, d i) = ∑ i ∈ s, sp v (d i) := by
-  classical
-  induction s using Finset.induction with
-  | empty => rw [Finset.prod_empty, Finset.sum_empty, sp_one]
-  | @insert i s h ih => rw [Finset.prod_insert h, Finset.sum_insert h, sp_mul, ih]
+  simp only [sp, Units.coe_prod, map_prod]
+  exact log_prod fun i _ => (v.pos (d i).ne_zero).ne'
 
 theorem sp_surjective (h : ∀ x : ℝ, 0 < x → ∃ a, v a = x) :
     Function.Surjective (sp v) := by
@@ -193,26 +192,19 @@ theorem Iso.mk (hv : IsNonarchimedean v) (hA : Size v A 1) (h : v A.val.det = 1)
     exact size_one k j
   · exact hA k l
 
-/-- Triangular support with strict rank increase on nonzero off-diagonal entries. -/
-def Tri (ρ : n → ℕ) (M : Matrix n n K) : Prop :=
-  ∀ i j, M i j ≠ 0 → i = j ∨ ρ i < ρ j
+/-- Triangular support, expressed without choosing an order. A permutation
+which uses only supported off-diagonal entries has to be the identity.
+Allowing arbitrary diagonal entries keeps this stable under row replacement. -/
+def Tri (M : Matrix n n K) : Prop :=
+  ∀ σ : Equiv.Perm n, (∀ i, σ i ≠ i → M (σ i) i ≠ 0) → σ = 1
 
-theorem Tri.det {ρ : n → ℕ} {M : Matrix n n K} (h : Tri ρ M) :
-    M.det = ∏ i, M i i := by
+theorem Tri.det {M : Matrix n n K} (h : Tri M) : M.det = ∏ i, M i i := by
   rw [det_apply', Finset.sum_eq_single_of_mem (1 : Equiv.Perm n) (Finset.mem_univ _) ?_]
   · simp
   intro σ _ hσ
   apply mul_eq_zero_of_right
-  by_contra! hn
-  apply hσ
-  have hm (i) := h (σ i) i (Finset.prod_ne_zero_iff.mp hn i (Finset.mem_univ _))
-  ext i
-  change σ i = i
-  by_contra hi
-  apply (Equiv.sum_comp σ ρ).not_lt
-  exact Finset.sum_lt_sum
-    (fun i _ => (hm i).elim (fun e => le_of_eq (congrArg ρ e)) le_of_lt)
-    ⟨i, Finset.mem_univ _, (hm i).resolve_left hi⟩
+  by_contra hn
+  exact hσ (h σ fun i _ => Finset.prod_ne_zero_iff.mp hn i (Finset.mem_univ _))
 
 section echelon
 
@@ -232,30 +224,21 @@ private theorem shear (hv : IsNonarchimedean v) (i : n) (x : n → K)
     (h : ∀ j, v (x j) ≤ 1) (h0 : x i = 0) :
     ∃ Q : GL n K, Iso v Q ∧ ∀ (A : GL n K) k l, (A*Q) k l = A k l + A k i * x l := by
   let Y : Matrix n n K := .of fun k l => if k = i then x l else 0
-  let M : Matrix n n K := 1 + Y
-  have hd : M.det = 1 := by
-    have ht : Tri (fun j => if j = i then 0 else 1) M := by
-      intro k l hn
-      refine or_iff_not_imp_left.mpr fun hkl => ?_
-      by_cases hk : k = i
-      · subst k; simp [Ne.symm hkl]
-      · exact (hn (by simp [M, Y, hkl, hk])).elim
-    rw [ht.det]
-    exact Finset.prod_eq_one fun k _ => by
-      by_cases hk : k = i
-      · subst k; simp [M, Y, h0]
-      · simp [M, Y, hk]
-  let Q := GeneralLinearGroup.mkOfDetNeZero M (hd ▸ one_ne_zero)
-  refine ⟨Q, Iso.mk hv ?_ ?_, ?_⟩
+  have sq : Y * Y = 0 := by
+    ext k l
+    simp [Matrix.mul_apply, Y, mul_ite, h0]
+  let Q : GL n K := ⟨1+Y, 1-Y, by rw [mul_sub, mul_one, add_mul, one_mul, sq]; abel,
+    by rw [sub_mul, one_mul, mul_add, mul_one, sq]; abel⟩
+  have hY k l : v (Y k l) ≤ 1 := by
+    simp only [Y, of_apply]
+    split
+    · exact h _
+    · simp
+  refine ⟨Q, ⟨fun k l => (hv _ _).trans (max_le (size_one k l) (hY k l)), ?_⟩, ?_⟩
   · intro k l
-    have hY : v (Y k l) ≤ 1 := by
-      dsimp [Y]
-      split
-      · exact h _
-      · simp
-    exact (hv _ _).trans (max_le (@size_one _ _ _ v _ _ k l) hY)
-  · change v M.det = 1
-    rw [hd, map_one]
+    change v ((1 : Matrix n n K) k l - Y k l) ≤ 1
+    rw [sub_eq_add_neg]
+    exact (hv _ _).trans (max_le (size_one k l) (by rw [v.map_neg]; exact hY ..))
   · intro A k l
     change (A.val * (1 + Y)) k l = _
     rw [mul_add, mul_one, Matrix.add_apply, Matrix.mul_apply]
@@ -274,11 +257,8 @@ private theorem pivot (hv : IsNonarchimedean v) (A : GL n K)
     Finset.exists_max_image _ (fun r : n × n => v (A r.1 r.2)) (hs.product hs)
   obtain ⟨hi,hj⟩ := Finset.mem_product.mp hij
   have perm {l} (hl : l ∈ s) : Equiv.swap i j l ∈ s := by
-    by_cases hil : l = i
-    · rw [hil, Equiv.swap_apply_left]; exact hj
-    by_cases hjl : l = j
-    · rw [hjl, Equiv.swap_apply_right]; exact hi
-    rwa [Equiv.swap_apply_of_ne_of_ne hil hjl]
+    rw [Equiv.swap_apply_def]
+    split_ifs <;> assumption
   let W := GeneralLinearGroup.swap K i j
   let B := A * W
   have b k l : B k l = A k (Equiv.swap i j l) := mul_swap_col ..
@@ -324,42 +304,37 @@ private theorem pivot (hv : IsNonarchimedean v) (A : GL n K)
 
 private theorem echelon (hv : IsNonarchimedean v) (A : GL n K)
     (s : Finset n) (hzero : ∀ k l, k ∉ s → l ∈ s → A k l = 0) :
-    ∃ (Q : GL n K) (ρ : n → ℕ), Iso v Q ∧ (∀ k, ρ k ≤ s.card) ∧
+    ∃ Q : GL n K, Iso v Q ∧
       (∀ k l, l ∉ s → (A*Q) k l = A k l) ∧
       (∀ k l, l ∈ s → v ((A*Q) k l) ≤ v ((A*Q) l l)) ∧
-      (∀ k l, l ∈ s → (A*Q) k l ≠ 0 → k ∈ s ∧ (k = l ∨ ρ k < ρ l)) := by
+      ∀ σ : Equiv.Perm n, (∀ l ∈ s, σ l ≠ l → (A*Q) (σ l) l ≠ 0) → ∀ l ∈ s, σ l = l := by
   induction s using Finset.strongInductionOn generalizing A with | _ s ih =>
   rcases s.eq_empty_or_nonempty with rfl | hs
-  · refine ⟨1, fun _ => 0, iso_one, ?_⟩; simp
+  · refine ⟨1, iso_one, ?_⟩; simp
   obtain ⟨i,hi,Y,iy,yoff,yz,yz',yi⟩ := pivot hv A s hs hzero
   have hz k l (hk : k ∉ s.erase i) (hl : l ∈ s.erase i) : (A*Y) k l = 0 := by
     obtain ⟨hli,hls⟩ := Finset.mem_erase.mp hl
     by_cases e : k = i
     · subst k; exact yz' _ hls hli.symm
     · exact yz _ _ (fun h => hk (Finset.mem_erase.mpr ⟨e,h⟩)) hls
-  obtain ⟨Z,ρ,iz,hρ,zoff,zb,zt⟩ := ih _ (Finset.erase_ssubset hi) (A*Y) hz
-  have ρlt k : ρ k < s.card := (hρ k).trans_lt (Finset.card_erase_lt_of_mem hi)
+  obtain ⟨Z,iz,zoff,zb,zt⟩ := ih _ (Finset.erase_ssubset hi) (A*Y) hz
   have ci k := zoff k i (Finset.notMem_erase _ _)
-  refine ⟨Y*Z, fun k => if k=i then s.card else ρ k, iy.mul hv iz, ?_⟩
+  refine ⟨Y*Z, iy.mul hv iz, ?_⟩
   rw [← mul_assoc]
-  refine ⟨fun k => ?_, fun k l hl => ?_, fun k l hl => ?_, fun k l hl hn => ?_⟩
-  · beta_reduce
-    split
-    · exact le_rfl
-    · exact (ρlt k).le
+  refine ⟨fun k l hl => ?_, fun k l hl => ?_, fun σ hn l hl => ?_⟩
   · exact (zoff k l (fun h => hl (Finset.mem_erase.mp h).2)).trans (yoff k l hl)
   · by_cases h : l = i
     · subst l; rw [ci, ci]; exact yi k
     · exact zb _ _ (Finset.mem_erase.mpr ⟨h,hl⟩)
-  · by_cases h : l = i
+  · have fixed := zt σ fun k hk => hn k (Finset.mem_of_mem_erase hk)
+    by_cases h : l = i
     · subst l
-      rw [ci] at hn
-      have hk : k ∈ s := not_not.mp fun h => hn (yz _ _ h hi)
-      refine ⟨hk, or_iff_not_imp_left.mpr fun h => ?_⟩
-      simpa only [ite_eq_right h, ite_eq_left] using ρlt k
-    · obtain ⟨hk,r⟩ := zt _ _ (Finset.mem_erase.mpr ⟨h,hl⟩) hn
-      obtain ⟨hki,hks⟩ := Finset.mem_erase.mp hk
-      exact ⟨hks, by simpa only [ite_eq_right hki, ite_eq_right h] using r⟩
+      by_contra ne
+      have hm : σ i ∈ s := by
+        by_contra ho
+        exact hn i hi ne ((ci _).trans (yz _ _ ho hi))
+      exact ne (σ.injective (fixed _ (Finset.mem_erase.mpr ⟨ne, hm⟩)))
+    · exact fixed _ (Finset.mem_erase.mpr ⟨h,hl⟩)
 
 end echelon
 
@@ -369,18 +344,19 @@ def Sing (v : AbsoluteValue K ℝ) (A : GL n K) (d : n → Kˣ) : Prop :=
 
 /-- Specified triangular diagonal after isometry on the right only. -/
 def TDiag (v : AbsoluteValue K ℝ) (A : GL n K) (e : n → Kˣ) : Prop :=
-  ∃ Q ρ, Iso v Q ∧ Tri ρ (A*Q).val ∧ ∀ i, (A*Q) i i = (e i : K)
+  ∃ Q, Iso v Q ∧ Tri (A*Q).val ∧ ∀ i, (A*Q) i i = (e i : K)
 
 theorem exists_sing_tri (hv : IsNonarchimedean v) (A : GL n K) :
     ∃ d, Sing v A d ∧ TDiag v A d := by
-  obtain ⟨Q,ρ,iq,_,_,hb,ht⟩ := echelon hv A Finset.univ (by simp)
+  obtain ⟨Q,iq,_,hb,ht⟩ := echelon hv A Finset.univ (by simp)
   let B := A*Q
-  have t : Tri ρ B.val := fun i j h => (ht i j (Finset.mem_univ _) h).2
+  have t : Tri B.val := fun σ h => Equiv.ext fun i =>
+    ht σ (fun j _ => h j) i (Finset.mem_univ _)
   have hb' i j : v (B i j) ≤ v (B j j) := hb i j (Finset.mem_univ _)
   have nd : B.val.det ≠ 0 := (GeneralLinearGroup.det B).ne_zero
   rw [t.det, Finset.prod_ne_zero_iff] at nd
   let d i := Units.mk0 (B i i) (nd i (Finset.mem_univ _))
-  refine ⟨d, ?_, Q, ρ, iq, t, fun _ => rfl⟩
+  refine ⟨d, ?_, Q, iq, t, fun _ => rfl⟩
   let P := B * dia (d⁻¹)
   have bp : P * dia d = B := by dsimp only [P]; rw [map_inv, inv_mul_cancel_right]
   have pd : P.val.det = 1 := by
@@ -421,18 +397,21 @@ theorem Sing.right (h : Sing v A d) (hv : IsNonarchimedean v) (hB : Iso v B) :
   exact ⟨P, _, hp, hq.mul hv hB, mul_assoc ..⟩
 
 theorem TDiag.left (h : TDiag v A d) (e : n → Kˣ) : TDiag v (dia e * A) (e*d) := by
-  obtain ⟨Q,ρ,hq,t,hd⟩ := h
-  refine ⟨Q,ρ,hq,?_,?_⟩
-  · intro i j hn
-    rw [mul_assoc, dia_mul] at hn
-    exact t _ _ (right_ne_zero_of_mul hn)
+  obtain ⟨Q,hq,t,hd⟩ := h
+  refine ⟨Q,hq,?_,?_⟩
+  · intro σ hn
+    apply t σ
+    intro i hi
+    have ne := hn i hi
+    rw [mul_assoc, dia_mul] at ne
+    exact right_ne_zero_of_mul ne
   · intro i
     rw [mul_assoc, dia_mul, hd]
     rfl
 
 theorem TDiag.sum (h : TDiag v A d) (hv : IsNonarchimedean v) :
     ∑ i, sp v (d i) = lcd v A := by
-  obtain ⟨Q,ρ,hq,t,hd⟩ := h
+  obtain ⟨Q,hq,t,hd⟩ := h
   have : lcd v (A*Q) = lcd v A := by rw [lcd_mul, hq.lcd_zero hv, add_zero]
   apply exp_injective
   rw [← this, exp_sum, exp_lcd, t.det, map_prod]

@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Wick
 public import Mathlib.RingTheory.PowerSeries.WellKnown
@@ -290,121 +290,61 @@ theorem poleApprox_contractionPolynomial (rev : Bool) (i j : ℕ) :
 
 end Fermion
 
-section -- Fermion/WickPoles
+section -- Fermion/WickMatchingApprox
 
-/-! # Pole orders of partial Wick contractions
+/-! # Laurent approximations for individual Wick matchings
 
-A matched pair of derivative orders `i,j` contributes `i+j+1` poles.
-Each unmatched field has strictly positive doubled energy, so a partial
-matching of equal-size lists loses at least one pole.
+Each matched pair contributes a pole of order `i+j+1`, with the same
+numerator in both orientations once the reversed contraction acquires
+its sign. We count these poles while constructing the approximations.
+Unmatched fields retain their positive doubled energy.
 -/
 
 namespace Fermion
 
-variable {α : Type*}
+/-- Doubled energy of a word of differentiated fields. -/
+def wordWeight (l : List FieldLabel) : ℕ := (l.map (fun x ↦ 2 * x.2 + 1)).sum
 
-/-- Doubled energy of a list of possibly labeled differentiated fields. -/
-def wordWeight (mode : α → ℕ) (l : List α) : ℕ := (l.map (fun x ↦ 2 * mode x + 1)).sum
+private theorem wordWeight_erase (r : List FieldLabel) (j : Fin r.length) :
+    wordWeight (r.eraseIdx j.val) + (2 * r[j.val].2 + 1) = wordWeight r := by
+  rw [add_comm]
+  simpa only [wordWeight, List.map_cons, List.sum_cons] using
+    ((List.getElem_cons_eraseIdx_perm j.isLt).map (fun x ↦ 2 * x.2 + 1)).sum_eq
 
-theorem wordWeight_eq (mode : α → ℕ) (l : List α) :
-    wordWeight mode l = 2 * (l.map mode).sum + l.length := by
-  induction l with
-  | nil => rfl
-  | cons x l ih =>
-    simp only [wordWeight, List.map_cons, List.sum_cons, List.length_cons] at *
-    omega
-
-private theorem wordWeight_erase (mode : α → ℕ) (l : List α) (j : Fin l.length) :
-    wordWeight mode (l.eraseIdx j.val) + (2 * mode l[j.val] + 1) = wordWeight mode l := by
-
-  simpa only [wordWeight, List.map_cons, List.sum_cons, add_comm] using
-    ((List.getElem_cons_eraseIdx_perm j.isLt).map (fun x ↦ 2 * mode x + 1)).sum_eq
 namespace Matching
 
-/-- Total Laurent pole order for the pairs in a Wick matching. -/
-def poleOrder (mode : α → ℕ) : {l r : List α} → Matching l r → ℕ
-  | [], _, _ => 0
-  | _ :: _, _, .inl p => poleOrder mode p
-  | x :: _, r, .inr ⟨j, p⟩ => mode x + mode r[j.val] + 1 + poleOrder mode p
-
-/-- Matched and unmatched fields partition the doubled energy exactly. -/
-theorem twice_poleOrder_add_residual (mode : α → ℕ) (l r : List α) (p : Matching l r) :
-    2 * p.poleOrder mode + wordWeight mode p.residual = wordWeight mode l + wordWeight mode r := by
-  induction l generalizing r with
-  | nil => simp [poleOrder, residual, wordWeight]
-  | cons x l ih =>
-    rcases p with p | ⟨j, p⟩
-    · have h := ih r p
-      simp only [poleOrder, residual, wordWeight, List.map_cons, List.sum_cons] at *
-      omega
-    · have h := ih _ p
-      have h' := wordWeight_erase mode r j
-      simp only [poleOrder, residual, wordWeight, List.map_cons, List.sum_cons] at *
-      omega
-
-/-- The cleared order kills an incomplete contraction of two equally large blocks. -/
-theorem poleOrder_le_of_residual_ne_nil (mode : α → ℕ) {l r : List α}
-    (p : Matching l r) (hlr : l.length = r.length) (hp : p.residual ≠ []) :
-    p.poleOrder mode ≤ order (wordWeight mode l) (wordWeight mode r) := by
-  have h := p.twice_poleOrder_add_residual mode ..
-  rw [wordWeight_eq, wordWeight_eq mode l, wordWeight_eq mode r] at h
-  have hn : 0 < p.residual.length := List.length_pos_iff.mpr hp
-  simp only [order, wordWeight_eq]
-  omega
-
-/-- A full contraction of two nonempty equal-size blocks leaves one pole. -/
-theorem poleOrder_eq_of_residual_nil (mode : α → ℕ) {l r : List α}
-    (p : Matching l r) (hlr : l.length = r.length) (hl : l ≠ []) (hp : p.residual = []) :
-    p.poleOrder mode = order (wordWeight mode l) (wordWeight mode r) + 1 := by
-  have h := p.twice_poleOrder_add_residual mode ..
-  rw [hp] at h
-  have hn : 0 < l.length := List.length_pos_iff.mpr hl
-  simp only [show wordWeight mode [] = 0 from rfl, add_zero, wordWeight_eq] at h
-  simp only [order, wordWeight_eq]
-  omega
-
-end Matching
-end Fermion
-
-end
-
-section -- Fermion/WickMatchingApprox
-
-/-!
-# Laurent approximations for individual Wick matchings
-
-Reversing the block order changes the sign of every scalar contraction.
-After accounting for those signs, the forward and reverse kernels have the
-same pole order and numerator. The estimate holds at every fixed coefficient
-once the mode cutoff is sufficiently large.
--/
-
-namespace Fermion.Matching
-
-theorem weightPoleApprox (rev : Bool) (l r : List FieldLabel) (p : Matching l r)
+theorem weightPoleApprox (l r : List FieldLabel) (p : Matching l r)
     (hl : ∀ f ∈ l, f.1 = false) (hr : ∀ g ∈ r, g.1 = true) :
-    PoleApprox rev (p.poleOrder Prod.snd) (p.weight (fun x y ↦ kernelNumerator x.2 y.2))
-      (fun N ↦ p.weight (fun x y ↦ if rev then -contractionPolynomial N y x
-        else contractionPolynomial N x y)) := by
-
+    ∃ k, 2 * k + wordWeight p.residual = wordWeight l + wordWeight r ∧
+      ∀ rev : Bool, PoleApprox rev k (p.weight (fun x y ↦ kernelNumerator x.2 y.2))
+        (fun N ↦ p.weight (fun x y ↦ if rev then -contractionPolynomial N y x
+          else contractionPolynomial N x y)) := by
   induction l generalizing r with
-  | nil => simpa [poleOrder, weight] using PoleApprox.constant rev 1
+  | nil =>
+    refine ⟨0, by simp [residual, wordWeight], fun rev => ?_⟩
+    simpa [weight] using PoleApprox.constant rev 1
   | cons x l ih =>
     have ht := fun y (hy : y ∈ l) ↦ hl y (List.mem_cons_of_mem _ hy)
     rcases p with p | ⟨j,p⟩
-    · exact ih r p ht hr
-    · have htail := ih _ p ht (fun y hy ↦ hr y (List.mem_of_mem_eraseIdx hy))
+    · obtain ⟨k, hk, h⟩ := ih r p ht hr
+      refine ⟨k, ?_, h⟩
+      simp only [residual, wordWeight, List.map_cons, List.sum_cons] at *
+      omega
+    · obtain ⟨k, hk, h⟩ := ih _ p ht (fun y hy ↦ hr y (List.mem_of_mem_eraseIdx hy))
+      refine ⟨x.2 + r[j.val].2 + 1 + k, ?_, fun rev => ?_⟩
+      · have h' := wordWeight_erase r j
+        simp only [residual, wordWeight, List.map_cons, List.sum_cons] at *
+        omega
       have hpair := poleApprox_contractionPolynomial rev x.2 r[j.val].2
       rw [show (false, x.2) = x by rw [← hl _ List.mem_cons_self],
           show (true, r[j.val].2) = r[j.val] by rw [← hr _ (List.getElem_mem j.isLt)]] at hpair
       have hs := PoleApprox.constant rev (((-1:ℤ)^l.length) * ((-1:ℤ)^j.val))
-      simpa only [poleOrder, weight, Nat.zero_add, map_mul, map_pow, map_neg, map_one,
-        mul_assoc] using (hs.mul hpair).mul htail
+      simpa only [weight, Nat.zero_add, map_mul, map_pow, map_neg, map_one, mul_assoc]
+        using (hs.mul hpair).mul (h rev)
 
-end Fermion.Matching
-
+end Matching
+end Fermion
 end
-
 
 noncomputable section
 namespace Fermion
@@ -423,30 +363,32 @@ private theorem residual_zero (f : ℕ → LaurentPolynomial ℤ)
 /-- After coefficientwise stabilization and clearing, exactly the full matchings
 remain. Their integral numerators multiply the identity on the input state. -/
 theorem Matching.eventually_clear_term {l r : List FieldLabel} (p : Matching l r)
-    (hlen : l.length = r.length) (hne : l ≠ [])
+    {L : ℕ} (hL : 2*L+2 = wordWeight l + wordWeight r)
     (hl : ∀ f ∈ l, f.1 = false) (hr : ∀ g ∈ r, g.1 = true) (α β : State) (s : ℤ) :
-    let L := order (wordWeight Prod.snd l) (wordWeight Prod.snd r)
     let P := mixedNormal p.residual α β
     ∀ᶠ N in atTop, ((1-T 1)^L * (p.weight (contractionPolynomial N) * P)).coeff s -
       ((1-T 1)^L * (p.weight (fun x y => -contractionPolynomial N y x) * P)).coeff s =
-      if p.residual = [] then p.weight (fun x y => kernelNumerator x.2 y.2) *
-        (if α = β then 1 else 0) else 0 := by
+      ((if p.residual.isEmpty then p.weight (fun x y => kernelNumerator x.2 y.2) else 0) *
+        (if α = β then 1 else 0)) := by
 
   dsimp only
-  have hf := Matching.weightPoleApprox false l r p hl hr
-  have hg := Matching.weightPoleApprox true l r p hl hr
+  obtain ⟨k, hk, h⟩ := p.weightPoleApprox l r hl hr
+  have hf := h false
+  have hg := h true
   simp only [Bool.false_eq_true, ↓reduceIte] at hf hg
   by_cases hp : p.residual = []
-  · rw [p.poleOrder_eq_of_residual_nil Prod.snd hlen hne hp, add_comm _ 1] at hf hg
+  · rw [hp, show wordWeight [] = 0 from rfl] at hk
+    rw [show k = 1+L by omega] at hf hg
     filter_upwards [(hf.clear 1 _).coeff s, (hg.clear 1 _).coeff s] with N h₁ h₂
     by_cases h : α = β
-    · simp only [hp, ite_true, mixedNormal, ite_eq_left h, mul_one, h₁, h₂, Bool.false_eq_true,
-        ite_false, ← mul_sub, kernel_unit]
+    · simp [hp, mixedNormal, h, h₁, h₂, ← mul_sub, kernel_unit]
     · simp [hp, h, mixedNormal]
-  · obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le
-      (p.poleOrder_le_of_residual_ne_nil Prod.snd hlen hp)
-    rw [hn, add_comm, pow_add, ite_eq_right hp]
-    let k := p.poleOrder Prod.snd
+  · have hpos : 0 < wordWeight p.residual := by
+      cases he : p.residual
+      · exact (hp he).elim
+      · simp [wordWeight]
+    obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le (show k ≤ L by omega)
+    simp only [List.isEmpty_iff, hp, ↓reduceIte, zero_mul, hn, add_comm k n, pow_add]
     have hc (t : ℤ) : ∀ᶠ N in atTop, ((1-T 1)^k * (p.weight (contractionPolynomial N) -
         p.weight (fun x y ↦ -contractionPolynomial N y x))).coeff t = 0 := by
       filter_upwards [((PoleApprox.clear 0 k (by rw [Nat.zero_add]; exact hf))).coeff t,

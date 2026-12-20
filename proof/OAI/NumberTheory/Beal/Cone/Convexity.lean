@@ -1,11 +1,42 @@
-module
-public import OAI.NumberTheory.Beal.Cone.Costs
+module -- Revised for ShortFLT6, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Cone.Price
 
 public section
 noncomputable section
 namespace OAI.NumberTheory.Beal.Cone
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis Filter
 open scoped Classical Topology
+
+/-- Ordinary laws needed for cone pricing. The limit, copying, drift and
+concentration statements are proved directly from the price model and these laws. -/
+class Costs : Prop where
+  /-- Evaluate ordinary price using any generating family. -/
+  ord_eq {L : PriceModel} {X : Type} [Finite X] {b : Body L X} {t : Fam L.K X}
+    (h : b.Gen t) : b.ord = L.price.real t.lay t.total
+
+  ord_mono {L : PriceModel} {X : Type} [Finite X] [Nonempty X]
+    {b c : Body L X} (hb : b.Sep) (h : b ≤ c) : b.ord ≤ c.ord
+
+  /-- Ordinary stage convexity. -/
+  ord_slide {L : PriceModel} {X : Type} [Finite X] [Nonempty X] {t : ℝ} {b₀ b₁ bm : Body L X}
+    (h : Slide t b₀ b₁ bm) (ht : t ∈ Set.Icc 0 1)
+    (h₀ : b₀.Sep) (h₁ : b₁.Sep) (hm : bm.Sep) :
+    bm.ord ≤ (1-t) * b₀.ord + t * b₁.ord
+
+  /-- Send a leg from its controlling tap; weighted wire cost. -/
+  wire {L : PriceModel} {X Y I : Type} [Finite X] [Fintype I]
+    {M : Leg L X} {f : I → X → L.K} (hg : M.Gen f) (v : X → Y)
+    (hv : ∀ x x', v x = v x' → ∀ i, f i x = f i x')
+    (s : I → ℝ) (hs : ∀ i x, L.av (f i x) ≤ Real.exp (-s i))
+    {a p : Plane} (hne : a ≠ p) :
+    (tap L a v + M.atSite p).FrameLE (tap L a v)
+      (dist a p * Real.log (∑ i, Real.exp (-s i / dist a p)))
+
+  /-- Discounted inclusion of legs. -/
+  leg_discount {L : PriceModel} {X : Type} {M N : Leg L X}
+    (a : Plane) (u : L.K) (hu : u ≠ 0)
+    (h : ∀ f ∈ M.space, u • f ∈ N.space) :
+    (M.atSite a).FrameLE (N.atSite a) (-Real.log (L.av u))
 
 /-- Convex function bounded above far right. -/
 theorem antitone_of_convex_bdd {f : ℝ → ℝ} (hf : ConvexOn ℝ Set.univ f)
@@ -64,9 +95,10 @@ theorem Body.stage_convex_of_slide (b : Body L X) (R : Rows X)
     (sep_backed ..) (sep_backed ..) (sep_backed ..)) _).trans ?_
   exact le_of_eq (by ring)
 
-theorem Costs.stage_antitone [Costs] [Nonempty X] {b : Body L X} (R : Rows X) (hb : b.Sep) :
-    Antitone (fun r => (b.backed R r).ord - r * R.base) :=
-  antitone_of_convex_bdd (b.stage_convex_of_slide R Costs.ord_slide)
-    (Costs.tendsto_cost R hb).isBoundedUnder_le
+variable [Nonempty X] {b c : Body L X}
+theorem Body.FrameLE.stage {d : ℝ} (h : b.FrameLE c d) (R : Rows X) (r : ℝ) :
+    (b.backed R r).ord ≤ (c.backed R r).ord + d := by
+  simpa only [comap_id, backed, add_comm (view L _)] using
+    h id _ (sep_view (R.backs_separates r))
 
 end OAI.NumberTheory.Beal.Cone

@@ -1,7 +1,9 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepInstantiate
 public import OAI.NumberTheory.Beal.SectorTap.SweepDefinitions
+
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 public section
 noncomputable section
@@ -82,58 +84,13 @@ private theorem testPrice (hs : s.Valid g) (hp : PrimeOK g v)
     · exact fun σ a x => (hs.mix_norm hp σ i x a).trans
         (exp_le_exp.mpr (add_le_add le_rfl hd))
 
-private theorem hundred (g : Rate) : 100 ≤ g.r 1 :=
-  (by norm_num : (100 : ℝ) ≤ 10^30).trans g.big.le
-
-private theorem twice (g : Rate) (k : ℤ) : 2 * g.r k ≤ g.r (1 + k) := by
-  rw [g.r_add]
-  gcongr
-  exact (by norm_num : (2 : ℝ) ≤ 100).trans (hundred g)
-
-private theorem slack (g : Rate) : g.r 10 + 1 ≤ g.r 11 := by
-  refine le_trans ?_ (twice g 10)
-  rw [two_mul, add_le_add_iff_left, ← g.r_zero]
-  exact g.r_strictMono.monotone (by decide)
-
-/-- Exponential slack fee is minute. -/
-private theorem tiny (g : Rate) : exp (-g.r 11 / 4) ≤ g.r (-3_000_000_000) := by
-  rw [← le_log_iff_exp_le (g.r_pos _), g.log_r]
-  norm_num
-  have h : 12_000_000_000 * log (g.r 1) ≤ g.r 10 * g.r 1 := by
-    grw [log_le_self (g.r_pos _).le]
-    gcongr
-    exact (by norm_num : (12_000_000_000 : ℝ) ≤ 10^30).trans
-      (g.big.le.trans (g.r_strictMono.monotone (by decide)))
-  rw [← g.r_add, show (10 : ℤ) + 1 = 11 from rfl] at h
-  linarith only [h]
-
 private theorem budget (hs : s.Valid g) (hK : (finrank ℚ K : ℝ) ≤ g.r 1) :
     s.error g ((g.r 11)^2)
         (g.r 11 * g.r 12000 * g.r 510001 * exp (-g.r 11 / 4)) ≤
       g.r 7500 := by
-  have h : g.r 7000 + g.r 7000 + g.r 7000 + g.r 7000 ≤ g.r 7500 := by
-    rw [show ∀ x : ℝ, x + x + x + x = 2 * (2 * x) from fun _ => by ring]
-    grw [twice, twice]
-    exact g.r_strictMono.monotone (by decide)
-  refine le_trans (add_le_add (add_le_add (add_le_add ?_ ?_) ?_) ?_) h
-  · grw [hK]
-    simp only [← g.r_add]
-    exact g.r_strictMono.monotone (by decide)
-  · grw [show g.r (-9_000_000) ≤ g.r 6000 from g.r_strictMono.monotone (by decide)]
-    rw [← two_mul]
-    grw [twice]
-    rw [g.r_pow, ← g.r_add]
-    exact g.r_strictMono.monotone (by decide)
-  · rw [hs.angle, hs.top]
-    have h8 : 8 ≤ g.r 1 := (by norm_num : (8 : ℝ) ≤ 100).trans (hundred g)
-    grw [sub_le_self _ hs.base_nonneg, h8, Nat.cast_le.mpr hs.count]
-    simp only [Rate.cast_n, ← g.r_add]
-    exact g.r_strictMono.monotone (by decide)
-  · rw [s.P.angle.omega_eq, hs.angle, div_div_eq_mul_div]
-    grw [tiny, hundred g]
-    rw [Rate.r_pow]
-    simp only [← g.r_add, ← g.r_sub]
-    exact g.r_strictMono.monotone (by decide)
+  unfold error
+  rw [s.P.angle.omega_eq]
+  rates [hs.angle, hs.top, hs.count, hs.base]
 
 /-- Eventual noise estimate from sweep entropy inequality. -/
 theorem noiseEstimate (K : Type) [Field K] [NumberField K]
@@ -143,7 +100,7 @@ theorem noiseEstimate (K : Type) [Field K] [NumberField K]
     (Rate.tendsto_atTop (by decide : (0 : ℤ) < 11)).eventually hEnt] with g hK hent
   intro q A J _ _ _ s hs v hp ι u _ L
   exact ⟨_, _, sq_nonneg _, budget hs hK,
-    testPrice L hs hp _ _ (slack g) (g.r_strictMono.monotone (by decide)) (twice g 510000) hent⟩
+    testPrice L hs hp _ _ (by rates) (by rates) (by rates) hent⟩
 
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

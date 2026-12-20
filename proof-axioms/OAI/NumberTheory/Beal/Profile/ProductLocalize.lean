@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.ProductTransfer
 
 @[expose] public section
@@ -13,19 +13,6 @@ variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {a : ℝ} {f : ℝ → ℝ}
 variable {D : Type} [Finite D]
 
-private lemma common {α : Type*} (R : α → α → Prop) [IsTrans α R]
-    (p : α → Prop) (hp : ∃ x, p x)
-    (hdir : ∀ x y, p x → p y → ∃ z, p z ∧ R x z ∧ R y z)
-    (x : D → α) (hx : ∀ i, p (x i)) :
-    ∃ z, p z ∧ ∀ i, R (x i) z := by
-  have : Nonempty {x // p x} := ⟨hp.choose, hp.choose_spec⟩
-  have hd : Directed R (fun x : {x // p x} => x.val) := by
-    rintro ⟨x, hx⟩ ⟨y, hy⟩
-    obtain ⟨z, hz, h⟩ := hdir x y hx hy
-    exact ⟨⟨z, hz⟩, h⟩
-  obtain ⟨z, hz⟩ := hd.finite_le (fun i => ⟨x i, hx i⟩)
-  exact ⟨_, z.property, hz⟩
-
 /-- A finite menu lattice rule. If at each radius satisfying
 all demands under the target at that radius forces `good`,
 the target itself is good.
@@ -39,27 +26,34 @@ lemma lattice_rule (hf : Radial a f) (good : (ℝ → ℝ) → Prop)
     (h : ∀ r, 0 < r → ∀ j, Radial a j → (∀ i, g i r ≤ f r → g i ≤ j) → good j) :
     good f := by
   let sig (r : ℝ) := {i | g i r ≤ f r}
-  have cover (d : Set D) (hd : d ∈ sig '' Ioi 0) :
-      ∃ j, Radial a j ∧ good j ∧ ∀ r, 0 < r → sig r = d → j r ≤ f r := by
-    let p j := Radial a j ∧ ∀ r, 0 < r → sig r = d → j r ≤ f r
-    have hp : ∃ x, p x := ⟨_, .const _, fun _ hr _ => hf.le hr⟩
-    have hdir : ∀ x y, p x → p y → ∃ z, p z ∧ x ≤ z ∧ y ≤ z := by
-      rintro x y ⟨hx, hx'⟩ ⟨hy, hy'⟩
-      exact ⟨x ⊔ y, ⟨hx.sup hy, fun r hr e => max_le (hx' r hr e) (hy' r hr e)⟩,
-          le_sup_left, le_sup_right⟩
-    obtain ⟨j, ⟨hj, hj'⟩, hij⟩ := common (· ≤ ·) p hp hdir (fun i : d => g i)
-      (fun i => ⟨hg _, fun r _ e => show i.val ∈ sig r from e.symm ▸ i.property⟩)
-    obtain ⟨r, hr, rfl⟩ := hd
-    exact ⟨j, hj, h r hr j hj (fun i hi => hij ⟨i, hi⟩), hj'⟩
-  choose j hj hc hle using fun d : sig '' Ioi 0 => cover d d.property
-  let p v := Radial a v ∧ good v
-  have hp : ∃ x, p x :=
-    ⟨_, hj ⟨_, 1, mem_Ioi.mpr one_pos, rfl⟩, hc _⟩
-  have hdir : ∀ x y, p x → p y → ∃ z, p z ∧ x ≥ z ∧ y ≥ z := by
-    rintro x y ⟨hx, hx'⟩ ⟨hy, hy'⟩
-    exact ⟨x ⊓ y, ⟨hx.inf hy, inf x y hx hy hx' hy'⟩, inf_le_left, inf_le_right⟩
-  obtain ⟨z, ⟨hz, hz'⟩, hzj⟩ := common (· ≥ ·) p hp hdir j (fun d => ⟨hj d, hc d⟩)
-  exact mono z hz hz' fun r hr => (hzj ⟨_, r, hr, rfl⟩ r).trans (hle _ r hr rfl)
+  classical
+  let A := ↥(sig '' Ioi 0)
+  let : Nonempty A := ⟨⟨_, 1, one_pos, rfl⟩⟩
+  let := Fintype.ofFinite D
+  let := Fintype.ofFinite A
+  let v (d : A) (i : Option ↥d.val) := i.elim (fun _ => a) (fun i => g i)
+  let j (d : A) := Finset.univ.sup' Finset.univ_nonempty (v d)
+  have hj (d : A) : Radial a (j d) := by
+    refine Finset.sup'_induction (p := Radial a) Finset.univ_nonempty (v d)
+        (fun _ h₁ _ h₂ => h₁.sup h₂) ?_
+    rintro (_|i) _
+    · exact .const _
+    · exact hg _
+  have hc (d : A) : good (j d) := by
+    obtain ⟨d, r, hr, rfl⟩ := d
+    exact h r hr _ (hj _) (fun i hi => Finset.le_sup' (v ⟨_, r, hr, rfl⟩)
+      (Finset.mem_univ (some (⟨i, hi⟩ : ↥(sig r)))))
+  have key := Finset.inf'_induction (p := fun x => Radial a x ∧ good x)
+    Finset.univ_nonempty j (fun x hx y hy => ⟨hx.1.inf hy.1, inf _ _ hx.1 hy.1 hx.2 hy.2⟩)
+    (fun d _ => And.intro (hj d) (hc d))
+  refine mono _ key.1 key.2 fun r hr => ?_
+  apply (Finset.inf'_le j (Finset.mem_univ ⟨_, r, hr, rfl⟩) r).trans
+  unfold j
+  rw [Finset.sup'_apply]
+  refine Finset.sup'_le _ _ ?_
+  rintro (_|i) _
+  · exact hf.le hr
+  · exact i.property
 
 /-- Additive localization for binary products. -/
 structure Demand where

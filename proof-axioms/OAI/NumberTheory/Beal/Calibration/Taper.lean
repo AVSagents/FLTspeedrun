@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.TaperDefinitions
 public import OAI.NumberTheory.Beal.WindowPrice.System
@@ -47,7 +47,7 @@ private theorem cold (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (hv : Aux s v y
     simp only [R, map_add, (S.taps_taps a).fee, (S.reserve_taps a N H).fee, add_zero]
   have hw : W.cost R ≤ W.cost M + S.denom * (S.resCost a N H - gain S H t) := by
     unfold W
-    transfer_price (O.W_transfer v hk)
+    refine (O.W_transfer v hk).le (.cost R) (.add (.cost M) (.const _)) ?_
     intro L
     exact thermal S L h hq hm hv hδ hN hd
   have hp := O.pf_single v hk hR

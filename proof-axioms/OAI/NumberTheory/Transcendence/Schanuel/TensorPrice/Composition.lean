@@ -1,11 +1,11 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
 
 /-!
 # TensorPrice: amortized splicing and transactions
 
-This file proves the part of the interface called `Laws.splice`,
+This file proves the general purchase rule `splice`,
 and develops properties of transactions preparing for separation.
 -/
 
@@ -291,6 +291,9 @@ lemma AsymptoticSpan.substitute (h : AsymptoticSpan x U) (hl : Live V)
   buy_iff.mpr ((buy_iff.mp h).substitute hl.complete one_pos
     fun _ _ hy hm => (g _ _ hy hm).padded hm)
 
+/-- General purchase introduction. At each accuracy it suffices to
+ticket at sufficiently large multiples of a fixed block size.
+Packets that are themselves purchasable suffice. -/
 lemma splice (x : Obj K S) (V : Set (Obj K S)) (hl : Live V)
     (h : ∀ c : ℝ, 0 < c → ∀ ε : ℝ, 0 < ε →
       ∃ (J : ℕ), 0 < J ∧

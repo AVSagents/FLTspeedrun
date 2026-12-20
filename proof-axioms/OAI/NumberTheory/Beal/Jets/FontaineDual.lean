@@ -1,8 +1,8 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 public import Mathlib.Algebra.DualNumber
-import OAI.NumberTheory.Transcendence.Shared.Smooth
+import Mathlib.RingTheory.Smooth.Field
 
 @[expose] public section
 noncomputable section
@@ -22,7 +22,10 @@ private lemma dual_sq_zero (f : S →+* K) (u : S)
     (surj : Function.Surjective f)
     (ker : ∀ x, f x = 0 ↔ u ∣ x) (hu : u ≠ 0) (hsq : u^2 = 0) :
     ∃ g : S →+* K[ε], (∀ x, fst (g x) = f x) ∧ snd (g u) = -1 := by
-  have := OAI.NumberTheory.Transcendence.formallySmooth_charZero ℚ K
+  obtain ⟨s, hs⟩ := exists_isTranscendenceBasis ℚ K
+  have := hs.isAlgebraic_field
+  have : Algebra.FormallySmooth ℚ K :=
+    .of_algebraicIndependent_of_isSeparable hs.1
   have : Algebra.FormallySmooth ℤ ℚ := .of_isLocalization (nonZeroDivisors ℤ)
   have : Algebra.FormallySmooth ℤ K := .comp ℤ ℚ K
   have nil : IsNilpotent (RingHom.ker f.toIntAlgHom) := by

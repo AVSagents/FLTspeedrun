@@ -1,4 +1,4 @@
-module -- Aligned the Costs instance for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Conservation
 public import OAI.NumberTheory.Beal.Bose.Recovery
@@ -107,7 +107,6 @@ theorem bitFee_nonneg (m : ℕ) (hm : 1 ≤ m) : 0 ≤ bitFee m := by
   have hl : 0 ≤ log m := log_nonneg (by exact_mod_cast hm)
   unfold bitFee
   positivity
-end
 private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
     (Read.tap (up h) (fun _ => bit) : Test L.series I (fun _ => Fin m)).Bound ⊥
       (Asymptotic.const (U B) (h * bitFee m)) := by
@@ -119,6 +118,7 @@ private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
   exact ha.weaken (Asymptotic.const_le.mpr (mul_le_mul_of_nonneg_right
     (mul_le_of_le_one_left hh I.mass_le_one) (bitFee_nonneg m hm.le)))
 
+end
 end Bit
 
 private theorem recovers_teich (hs : 0 ≤ s) :

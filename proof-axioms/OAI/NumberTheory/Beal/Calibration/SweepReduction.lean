@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepInstantiate
 public import OAI.NumberTheory.Beal.WindowPrice.System
@@ -88,7 +88,7 @@ private theorem cold_bound (S : WindowPrice.System K)
   filter_upwards [self_mem_nhdsWithin] with κ hk
   have hb : (S.W v κ).cost s.test / (q * s.P.angle.ω * Fintype.card A) ≤
       s.pred + g.r 7500 := by
-    transfer_price S.W_transfer v hk
+    refine (S.W_transfer v hk).le (.div_const (.cost s.test) _) (.const _) ?_
     exact warm_bound hn ht hs hp hu hk
   exact (sub_le_sub_left ((div_le_iff₀ hd).mp hb) _).trans (S.pf_single v hk s.pure)
 

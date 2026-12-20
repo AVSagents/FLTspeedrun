@@ -1,4 +1,4 @@
-module -- Share the geodesic hull for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
@@ -23,7 +23,7 @@ structure Ready (c : Challenge K ι) (A : ℝ) (r : Batch) : Prop where
   core :
     c.price c.T - 3/4 ≤ (1 - r.h) ^ Fintype.card ι * (c.price c.T - 1/2)
 
-lemma prep [Laws] (c : Challenge K ι) : ∃ A r, Ready c A r := by
+lemma prep (c : Challenge K ι) : ∃ A r, Ready c A r := by
   choose m nn move using fun W : Obj K ι => obj_motion W
   let A := max (∑ W ∈ c.L, m W) (c.price c.T / c.η^2)
   let fee h := Frame.billBound c.v (tol c.v c.allowance h) * A
@@ -45,7 +45,7 @@ lemma prep [Laws] (c : Challenge K ι) : ∃ A r, Ready c A r := by
   · rw [← div_le_iff₀' (pow_pos c.pos _)]
     exact le_max_right ..
 
-variable [Laws] [Geometry K] {c : Challenge K ι} {A : ℝ} {r b : Batch}
+variable [Geometry K] {c : Challenge K ι} {A : ℝ} {r b : Batch}
 
 /-- Microscopic prices on a regularized stencil, with small mean error. -/
 lemma Ready.frame (ok : Ready c A r)
@@ -70,7 +70,7 @@ lemma Ready.frame (ok : Ready c A r)
   -- Price upper bounds for the chord positions.
   have up W (hW : W ∈ c.L) : q.pull g W ≤ c.price W + c.η := by
     have t := Geodesic.chord p e (fun _ => D.g x) D.F (Frame.time r b) W
-    rw [show p.pull (fun _ => D.g x) W = 0 from Laws.colocate .., mul_zero, zero_add] at t
+    rw [show p.pull (fun _ => D.g x) W = 0 from Price.colocate .., mul_zero, zero_add] at t
     refine (mul_le_mul_of_nonneg_left t (show (0:ℝ) ≤ N r b by positivity)).trans ?_
     rw [← mul_assoc, Frame.n_mul_time, hF, Price.pull_comp]
     exact near.remote _ hW
@@ -99,20 +99,18 @@ lemma Ready.frame (ok : Ready c A r)
 
 variable [Nonempty ι]
 
-omit [Laws] in
 lemma tiles_real (r b : Batch) :
     (#(grid ι (N r b)):ℝ) = N r b * (J ι r b:ℝ) := by
   rw [← Fintype.card_coe]
   exact_mod_cast tiles (ι := ι) r b
 
-omit [Laws] in
 lemma core_real (r b : Batch) :
     (#(grid ι (Cube.core r b)):ℝ) =
       N r b * (J ι r b:ℝ) * (1-r.h)^Fintype.card ι := by
   rw [← tiles_real, card_grid, card_grid, Nat.cast_pow, Nat.cast_pow,
     ← mul_pow, ← core_div_N r b, mul_div_cancel₀ _ (by exact_mod_cast (N_pos ..).ne')]
 
-omit [Nonempty ι] [Laws] in
+omit [Nonempty ι] in
 lemma hull (q : Price K (Sites ι r b)) :
     ∃ (X : Type) (_ : MetricSpace X) (_ : Space X) (p : Price K X)
       (a : Boundary ι r → X) (f : Mesh ι X),

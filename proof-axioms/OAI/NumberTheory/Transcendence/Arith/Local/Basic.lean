@@ -1,11 +1,8 @@
-module -- Specialized for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.NumberTheory.Padics.RingHoms
-public import Mathlib.NumberTheory.Padics.ProperSpace
-public import Mathlib.Analysis.Normed.Module.FiniteDimension
-public import Mathlib.RingTheory.DiscreteValuationRing.Basic
-
+public import Mathlib.RingTheory.AdicCompletion.Topology
 import Mathlib.Topology.Algebra.Valued.LocallyCompact
 
 /-! # Valuation ring of p-adic integers for the Fontaine argument -/
@@ -14,35 +11,15 @@ import Mathlib.Topology.Algebra.Valued.LocallyCompact
 noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Arith.Local
-
 open IsLocalRing
 
 /-- Ring of integers, determined just by the norm (no choice of valuation). -/
 def integers (K : Type*) [NormedField K] [IsUltrametricDist K] : ValuationSubring K :=
   NormedField.valuation.valuationSubring
 
-variable (p : ℕ) [Fact p.Prime]
-
-section Padic
-
-variable (K : Type*) [NormedField K] [NormedAlgebra ℚ_[p] K]
-
-theorem norm_p : ‖(p : K)‖ = (p : ℝ)⁻¹ := by
-  rw [← map_natCast (algebraMap ℚ_[p] K), norm_algebraMap', Padic.norm_p]
-
-theorem norm_p_lt_one : ‖(p : K)‖ < 1 := by
-  rw [← map_natCast (algebraMap ℚ_[p] K), norm_algebraMap']
-  exact Padic.norm_p_lt_one
-
-end Padic
-
-variable {K : Type*} [NormedField K] [IsUltrametricDist K]
+variable (p : ℕ) [Fact p.Prime] {K : Type*} [NormedField K] [IsUltrametricDist K]
 
 /-! ### The valuation ring and its topology -/
-
-@[simp] theorem mem_integers {x : K} : x ∈ integers K ↔ ‖x‖ ≤ 1 := Iff.rfl
-
-theorem norm_le_one (x : integers K) : ‖x‖ ≤ 1 := x.prop
 
 theorem valuation_integers : Valuation.Integers (R := K) NormedField.valuation (integers K) :=
   Valuation.integer.integers _
@@ -50,43 +27,57 @@ theorem valuation_integers : Valuation.Integers (R := K) NormedField.valuation (
 theorem dvd_iff_norm_le {x y : integers K} : x ∣ y ↔ ‖y‖ ≤ ‖x‖ :=
   valuation_integers.dvd_iff_le
 
-theorem mem_span_iff_norm_le {x y : integers K} : x ∈ Ideal.span {y} ↔ ‖x‖ ≤ ‖y‖ := by
-  rw [Ideal.mem_span_singleton, dvd_iff_norm_le]
-
 theorem isUnit_iff_norm {x : integers K} : IsUnit x ↔ ‖x‖ = 1 :=
   valuation_integers.isUnit_iff_valuation_eq_one.trans NNReal.coe_inj.symm
 
 theorem mem_maximalIdeal_iff_norm {x : integers K} :
     x ∈ maximalIdeal (integers K) ↔ ‖x‖ < 1 :=
-  (not_congr isUnit_iff_norm).trans ⟨lt_of_le_of_ne (norm_le_one x), ne_of_lt⟩
+  (not_congr isUnit_iff_norm).trans ⟨lt_of_le_of_ne x.prop, ne_of_lt⟩
 
-variable (K) in
-theorem coe_integers : (integers K : Set K) = Metric.closedBall 0 1 := by
-  ext; simp
+variable (K) [NormedAlgebra ℚ_[p] K]
 
-variable (K) in
-theorem isClosed_integers : IsClosed (integers K : Set K) := by
-  rw [coe_integers]
-  exact Metric.isClosed_closedBall
+omit [IsUltrametricDist K] in
+theorem norm_p : ‖(p : K)‖ = (p : ℝ)⁻¹ := by
+  rw [← map_natCast (algebraMap ℚ_[p] K), norm_algebraMap', Padic.norm_p]
 
-instance [CompleteSpace K] : CompleteSpace (integers K) :=
-  letI := isClosed_integers K
-  IsClosed.completeSpace_coe
+omit [IsUltrametricDist K] in
+theorem norm_p_lt_one : ‖(p : K)‖ < 1 := by
+  rw [← map_natCast (algebraMap ℚ_[p] K), norm_algebraMap']
+  exact Padic.norm_p_lt_one
 
-section Padic
-
-variable [NormedAlgebra ℚ_[p] K]
-
-variable (K) in
-theorem norm_p_integers : ‖(p : integers K)‖ = (p : ℝ)⁻¹ := norm_p p K
-
-variable (K) in
-theorem norm_p_integers_lt_one : ‖(p : integers K)‖ < 1 := norm_p_lt_one p K
-
-variable (K) in
 theorem p_mem_maximalIdeal : (p : integers K) ∈ maximalIdeal (integers K) :=
-  mem_maximalIdeal_iff_norm.mpr (norm_p_integers_lt_one p K)
+  mem_maximalIdeal_iff_norm.mpr (norm_p_lt_one p K)
 
-end Padic
+/-! # Adic completeness of the integer ring for the Fontaine map -/
+
+/-! ### Adic topology -/
+
+instance [CompleteSpace K] : IsAdicComplete (Ideal.span {(p : integers K)}) (integers K) := by
+  have hc : IsClosed (integers K : Set K) := by
+    rw [show (integers K : Set K) = Metric.closedBall 0 1 by
+      ext; rw [Metric.mem_closedBall, dist_zero_right]; rfl]
+    exact Metric.isClosed_closedBall
+  have : CompleteSpace (integers K) := hc.completeSpace_coe
+  let I := Ideal.span {(p : integers K)}
+  have ball (n : ℕ) : (↑(I ^ n) : Set (integers K)) =
+      Metric.closedBall 0 (‖(p : K)‖ ^ n) := by
+    unfold I
+    rw [Ideal.span_singleton_pow]
+    ext x
+    rw [SetLike.mem_coe, Ideal.mem_span_singleton, dvd_iff_norm_le, norm_pow,
+      Metric.mem_closedBall, dist_zero_right]
+    rfl
+  have ha : IsAdic I := by
+    refine isAdic_iff.mpr ⟨fun n => ?_, fun s hs => ?_⟩
+    · apply (I ^ n).toAddSubgroup.isOpen_of_mem_nhds (g := 0)
+      change ↑(I ^ n) ∈ nhds (0 : integers K)
+      rw [ball]
+      rw [norm_p]
+      exact Metric.closedBall_mem_nhds 0 (pow_pos (inv_pos.mpr
+        (by exact_mod_cast (Fact.out (p := p.Prime)).pos)) _)
+    · obtain ⟨r, hr, hs⟩ := Metric.nhds_basis_closedBall.mem_iff.mp hs
+      obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one hr (norm_p_lt_one p K)
+      exact ⟨n, by rw [ball]; exact (Metric.closedBall_subset_closedBall hn.le).trans hs⟩
+  exact ha.isAdicComplete_iff.mpr ⟨inferInstance, inferInstance⟩
 
 end OAI.NumberTheory.Transcendence.Arith.Local

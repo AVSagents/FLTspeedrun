@@ -1,14 +1,12 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
 public import Mathlib.NumberTheory.Height.NumberField
 
 /-! # Height budgets and denominators in number fields
 
-* `Place.logHeight_eq`: rewrite Mathlib's logarithmic height per degree as
-  a sum with the absolute weights.
-* `Place.exists_denominator'`: simultaneous archimedean and denominator
-  bounds for a tuple.
+For a finite-range tuple, the local sup norm is attained. At all but
+finitely many places it is at most one, with equality for nonzero tuples.
 -/
 
 @[expose] public section
@@ -60,25 +58,5 @@ lemma eventually_abvMax (hx : (Set.range x).Finite) (hx0 : x ≠ 0) :
   exact hv.antisymm (hv'.symm.le.trans (v.le_abvMax hx i))
 
 end Place
-
-namespace FinPlace
-
-variable (w : FinPlace K)
-
-end FinPlace
-
-namespace Place
-
-variable (v : Place K) {x : ι → K}
-
-end Place
-
-variable {x : ι → K}
-
-namespace Emb
-
-variable {E : Type*} [Field E]
-
-end Emb
 
 end OAI.NumberTheory.Transcendence.Arith

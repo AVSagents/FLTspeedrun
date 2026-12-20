@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Folding
 public import OAI.NumberTheory.Beal.JetBounds.Aligned
@@ -114,26 +114,8 @@ private theorem optimum {a w c d z : ℝ} (hw : 0 ≤ w) (ha : w/2 ≤ a)
     let u := max l (h-c)
     let v := u + z + min w (min (2*c-w) d)
     0 ≤ v ∧ v ≤ h + z ∧ v ≤ l + (z+c) ∧ v ≤ u + (z+d) := by
-  intro l h u v
-  have : l = a-w/2 := rfl
-  have : h = a+w/2 := rfl
-  have hw' := min_le_left w (min (2*c-w) d)
-  have hd' := (min_le_right w _).trans (min_le_right (2*c-w) d)
-  have hc' := (min_le_right w _).trans (min_le_left (2*c-w) d)
-  refine ⟨?_, ?_, ?_, by unfold v; linarith only [hd']⟩
-  · have hl : l ≤ u := le_max_left ..
-    have hh : h-c ≤ u := le_max_right ..
-    unfold v
-    rw [← sub_le_iff_le_add', le_min_iff, le_min_iff]
-    constructor
-    · linarith
-    constructor <;> linarith
-  · unfold v u
-    rw [← le_sub_iff_add_le, ← le_sub_iff_add_le, max_le_iff]
-    constructor <;> linarith
-  · unfold v u
-    rw [← le_sub_iff_add_le, ← le_sub_iff_add_le, max_le_iff]
-    constructor <;> linarith
+  -- With each linear bound exposed this is linear arithmetic.
+  grind
 
 private theorem integrate {b : Budget p} {g h k u w : Strip b}
     (og : g.On D) (oh : h.On D) (ok : k.On D) (ou : u.On D) (ow : w.On D)

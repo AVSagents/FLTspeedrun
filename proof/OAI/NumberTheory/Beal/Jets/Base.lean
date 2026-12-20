@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.StageRings
 public import OAI.NumberTheory.Beal.Jets.Project
@@ -103,21 +103,21 @@ lemma has_late (hs : s ≤ b.shifts) (g : Strip b)
 lemma base_teich (I : Sector) {z : ℂ_[p]} (hz : ‖z‖ ≤ 1) (hne : z ≠ 0)
     {f g : Strip b}
     (hg : ∀ r, 0 < r → g r = max 0 (f r - p^(2*b.n) * (-Real.log ‖z‖) / r)) :
-    (base Z hκ b I f).pull (fun j => .mulLeft (W.teich (Red.mk p (Z.sec z j)))) =
+    (base Z hκ b I f).pull (fun j => .mulLeft (W.teich (Red.mk p (Z.sec b.n z j)))) =
       base Z hκ b I g := by
   let M := deep Z hκ b le_rfl
   apply (BProbe.pull_inj _ (Eventually.of_forall M.surj)).mp
   rw [BProbe.pull_pull]
   have e := BProbe.pull_pull (base Z hκ b I f)
     (fun _ => (W.map (Red.mk p)).toAddMonoidHom)
-    (fun j => .mulLeft (W.teich (Z.sec z j)))
+    (fun j => .mulLeft (W.teich (Z.sec b.n z j)))
   refine ((BProbe.pull_congr _ ?_).trans e.symm).trans ?_
   · exact Eventually.of_forall fun j x => by simp
   apply BProbe.raw_injective
   rw [BProbe.raw_pull, M.pull, M.pull, ← Z.view_full]
   have hf := radial_strip M.pos f
   rw [← up_zero]
-  refine (Z.view_pull_witt_sec hf hz hne).trans ?_
+  refine (ScaledModel.view_pull_scale hf (Z.val_sec b.n hz hne)).trans ?_
   rw [Z.view_full]
   apply Z.win_congr
     (hf.tilt (mul_nonneg hκ.le (neg_nonneg.mpr (Real.log_nonpos (norm_nonneg _) hz))))

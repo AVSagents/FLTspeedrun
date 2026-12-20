@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterInverse
 
 @[expose] public section
@@ -27,16 +27,12 @@ lemma approx_of_countable (hf : Radial a f) (p : (ℝ → ℝ) → Prop)
     (h : ∀ r, 0 < r → ∀ t, a < t → t < f r → ∃ i, t ≤ g i r)
     (hε : 0 < ε) :
     ∃ j, Radial a j ∧ p j ∧ cost μ f j ≤ ε := by
-  obtain ⟨e, he⟩ := exists_surjective_nat α
-  let j := Nat.rec (motive := fun _ => ℝ → ℝ) (g (e 0)) (fun n j => j ⊔ g (e (n + 1)))
-  have hj (n : ℕ) : Radial a (j n) ∧ p (j n) := by
-    induction n with
-    | zero => exact hg _
-    | succ n ih =>
-      obtain ⟨g₁, g₂⟩ := hg (e (n + 1))
-      exact ⟨ih.1.sup g₁, hsup ih.1 g₁ ih.2 g₂⟩
-  have hm : Monotone j := monotone_nat_of_le_succ fun _ => le_sup_left
-  have he' (n) : g (e n) ≤ j n := by cases n; exact le_rfl; exact le_sup_right
+  classical
+  let i₀ := Classical.arbitrary α
+  let j (s : Finset α) := (insert i₀ s).sup' (Finset.insert_nonempty ..) g
+  have hj (s) : Radial a (j s) ∧ p (j s) :=
+    Finset.sup'_induction (p := fun x => Radial a x ∧ p x) _ g
+      (fun _ hx _ hy => ⟨hx.1.sup hy.1, hsup hx.1 hy.1 hx.2 hy.2⟩) (fun i _ => hg i)
   have ht : Tendsto (fun n => cost μ f (j n)) atTop (𝓝 0) := by
     rw [← cost_self μ f]
     refine tendsto_cost μ hf
@@ -50,8 +46,9 @@ lemma approx_of_countable (hf : Radial a f) (p : (ℝ → ℝ) → Prop)
       rcases le_or_gt t a with h | ha
       · exact Eventually.of_forall fun n => h.trans ((hj n).1.le hr)
       · obtain ⟨i, hi⟩ := h r hr t ha ht'
-        obtain ⟨m, rfl⟩ := he i
-        exact (eventually_ge_atTop m).mono fun n hn => hi.trans (((he' m).trans (hm hn)) r)
+        filter_upwards [eventually_ge_atTop ({i} : Finset α)] with s hs
+        exact hi.trans
+            (Finset.le_sup' g (Finset.mem_insert_of_mem (hs (Finset.mem_singleton_self _))) r)
     exact hx.mono fun _ hn => max_lt (sub_lt_comm.mpr (ht.trans_le hn)) hδ
   obtain ⟨n, hn⟩ := (ht.eventually (ge_mem_nhds hε)).exists
   exact ⟨_, (hj n).1, (hj n).2, hn⟩

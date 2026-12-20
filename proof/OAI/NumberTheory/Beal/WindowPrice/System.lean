@@ -1,7 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Read
-public import OAI.NumberTheory.Beal.WindowPrice.Transfer
+public import OAI.NumberTheory.Beal.WindowPrice.TestPrice
 
 @[expose] public section
 noncomputable section

@@ -1,7 +1,6 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Back
-import OAI.NumberTheory.Beal.Cone.Convexity
-import OAI.NumberTheory.Beal.Cone.Slide
+public import OAI.NumberTheory.Beal.Cone.Convexity
 
 public section
 noncomputable section
@@ -11,6 +10,7 @@ open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcende
 open scoped Classical
 
 open Filter Topology
+variable [Costs]
 variable {L : PriceModel} {X Y : Type} [Finite X] [Nonempty X]
 variable {b c : Body L X}
 
@@ -18,7 +18,7 @@ variable {b c : Body L X}
 so it is antitone. -/
 private theorem stage_anti (R : Rows X) (b : Body L X) : Antitone (stage b R) := by
   have hc : ConvexOn ℝ Set.univ (stage b R) :=
-    b.stage_convex_of_slide R (fun h ht _ _ _ => slide_ord h ht)
+    b.stage_convex_of_slide R Costs.ord_slide
   obtain ⟨d,hd⟩ := exists_frame (sep_tap 0) b
   refine antitone_of_convex_bdd hc ⟨d, ?_⟩
   change ∀ᶠ r in atTop, stage b R r ≤ d
@@ -74,7 +74,8 @@ theorem cost_slide {t : ℝ} {b₀ b₁ bm : Body L X}
   refine le_of_tendsto_of_tendsto' (tendsto_cost R hm)
     (((tendsto_cost R h₀).const_mul _).add ((tendsto_cost R h₁).const_mul _)) (fun r => ?_)
   simp only [stage, backed]
-  linear_combination slide_ord (h.add (.refl (view L (R.backs r)))) ht
+  linear_combination Costs.ord_slide (h.add (.refl (view L (R.backs r)))) ht
+    (h₀.add_right _) (h₁.add_right _) (hm.add_right _)
 
 theorem cost_taps (L : PriceModel) (R : Rows X) {S : Finset Plane} (hs : S.Nonempty) :
     (taps L S id).cost R.env = ∑ i, (R.tag i).w S * Real.log (Nat.card (R.α i)) := by
@@ -109,7 +110,7 @@ theorem drift (L : PriceModel) (R : Rows X) (a : Plane) :
     R.env.drift a = R.drift a := by
   rw [Env.drift, ← cost_tap L, Env.rows_env, cost_tap]
 
-omit [Finite X] [Nonempty X] in
+omit [Costs] [Finite X] [Nonempty X] in
 theorem drift_mix (A : Env X) (s t : ℝ) (a p : Plane) :
     A.drift (s • a + t • p) = s * A.drift a + t * A.drift p := by
   simp only [Env.drift,Rows.drift,Sector.dot_add,Sector.dot_smul,add_mul,mul_assoc,
@@ -178,6 +179,7 @@ theorem cost_prod [Finite Y] [Nonempty Y] {c : Body L Y}
   rw [stage,stage,stage,he,ord_prod (sep_backed ..) (sep_backed ..),
     hbase,mul_add,add_sub_add_comm]
 
+omit [Costs] in
 theorem backed_pi {ι : Type} [Fintype ι] {X : ι → Type} [∀ i, Finite (X i)]
     (R : ∀ i, Rows (X i)) (b : ∀ i, Body L (X i)) (r : ℝ) :
     (∑ i, (b i).comap (fun x : ∀ i, X i => x i)).backed (Rows.pi R) r =

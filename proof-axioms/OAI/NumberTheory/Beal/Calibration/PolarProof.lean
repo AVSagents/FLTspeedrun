@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.Polar
 public import OAI.NumberTheory.Beal.WindowPrice.System
@@ -77,7 +77,9 @@ lemma polar_lab (s : Input K) (L : ScaledModel v κ) [L.WindowLaws] :
 public theorem polar [Profiles] (s : Input K) (P : System K) :
     Polar s P.C := by
   intro q hq A _ _ S U t T m M H ht hU hH hM hm
-  transfer_price P.C_transfer
+  refine P.C_transfer.le
+    (.add (.const_mul 2 (.sub (.div_const (.cost _) _) (.const _))) (.const _))
+    (.add (.sub (.div_const (.cost _) _) (.const _)) (.div_const (.cost _) _)) ?_
   intro L
   exact polar_lab s L S U t T m M H ht hU hH hM hm
 

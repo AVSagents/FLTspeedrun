@@ -1,9 +1,8 @@
-module
-
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.SectorTap.Basic
-public import OAI.NumberTheory.Beal.SectorTap.Extension
+public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 public import OAI.NumberTheory.Beal.SectorTap.Box
-public import OAI.NumberTheory.Beal.SectorTap.Site
+public import OAI.NumberTheory.Beal.Cone.Geometry
 
 public section
 noncomputable section
@@ -11,6 +10,202 @@ noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
 
 open Cone Filter NumberField Real
+
+section
+open MeasureTheory
+variable {I J : Sector} {H s D : ℝ}
+
+private theorem width_le_add
+    {p : Plane} (hH : 0 ≤ H) (Q : Sector)
+    (h : ∀ r ∈ I, r ∉ J → 0 < temp r p → r ∈ Q ∧ temp r p ≤ H) :
+    I.width (fun r => max (temp r p) 0)
+      ≤ J.width (fun r => max (temp r p) 0) + Q.mass * H := by
+  let f (r : ℝ) := max (temp r p) 0
+  have hf (r) : 0 ≤ f r := le_max_right ..
+  have hi : Integrable f slopeVol := (integrable_temp p).sup (integrable_const _)
+  change I.width f ≤ J.width f + _
+  rw [← Q.width_const]
+  unfold Sector.width
+  rw [← integral_indicator I.measurableSet, ← integral_indicator J.measurableSet,
+    ← integral_indicator Q.measurableSet]
+  rw [← integral_add (hi.indicator J.measurableSet)
+    ((integrable_const _).indicator Q.measurableSet)]
+  refine integral_mono (hi.indicator I.measurableSet)
+    ((hi.indicator J.measurableSet).add ((integrable_const _).indicator Q.measurableSet)) ?_
+  intro r
+  have hj : 0 ≤ (J : Set ℝ).indicator f r := Set.indicator_nonneg (fun _ _ => hf _) _
+  have hq : 0 ≤ (Q : Set ℝ).indicator (fun _ => H) r := Set.indicator_nonneg (fun _ _ => hH) _
+  dsimp only
+  by_cases hr : r ∈ (I : Set ℝ)
+  · rw [Set.indicator_of_mem hr]
+    by_cases hrj : r ∈ (J : Set ℝ)
+    · rw [Set.indicator_of_mem hrj]
+      exact le_add_of_nonneg_right hq
+    · rcases le_or_gt (temp r p) 0 with hn | hp
+      · exact (max_le hn le_rfl).trans (add_nonneg hj hq)
+      · obtain ⟨hrq, ht⟩ := h r hr hrj hp
+        rw [Set.indicator_of_mem (SetLike.mem_coe.mpr hrq)]
+        exact (max_le ht hH).trans (le_add_of_nonneg_left hj)
+  · rw [Set.indicator_of_notMem hr]
+    exact add_nonneg hj hq
+
+private theorem base_line (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
+    (hD : I.hi - I.lo ≤ D) {w : ℝ} (hw : 0 < w) :
+    ∃ (a : Plane) (Q : Sector), Q.hi - Q.lo = w ∧
+      (∀ r ∈ J, 0 ≤ temp r a) ∧ (∀ r ∈ I, temp r a ≤ D) ∧
+      (∀ r ∈ I, r ∉ J → -w < temp r a → r ∈ Q ∧ temp r a ≤ 0) := by
+  obtain ⟨hl, hh⟩ := Sector.le_iff.mp hle
+  rcases hside with h | h
+  · refine ⟨!₂[-1, J.hi], ⟨J.hi, J.hi + w, by linarith⟩, by dsimp; ring, ?_, ?_, ?_⟩
+    all_goals simp [Sector.mem_iff, temp]
+    all_goals grind
+  · refine ⟨!₂[1, -J.lo], ⟨J.lo - w, J.lo, by linarith⟩, by dsimp; ring, ?_, ?_, ?_⟩
+    all_goals simp [Sector.mem_iff, temp]
+    all_goals grind
+
+theorem exists_site (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
+    (hD : I.hi - I.lo ≤ D) (hH : 0 ≤ H) (hs : 0 < s) :
+    ∃ p : Plane, (∀ r ∈ J, H ≤ temp r p) ∧
+      I.width (fun r => max (temp r p) 0) ≤ H * (1 + s*D) ∧
+      I.width (fun r => max (temp r p) 0) ≤
+        J.width (fun r => max (temp r p) 0) + H * s⁻¹ := by
+  obtain ⟨a, Q, hw, hj, hi, hq⟩ := base_line hle hside hD (inv_pos.mpr hs)
+  have : 0 < D := lt_of_lt_of_le (sub_pos.mpr I.lt) hD
+  let p := H • (up 1 + s • a)
+  have hp (r) : temp r p = H * (1 + s * temp r a) := by simp only [p, temp_smul, temp_add, temp_up]
+  refine ⟨p, ?_, ?_, ?_⟩
+  · intro r hr
+    rw [hp]
+    exact le_mul_of_one_le_right hH
+      (le_add_of_nonneg_right (mul_nonneg hs.le (hj r hr)))
+  · calc
+      _ ≤ I.width (fun _ => H * (1 + s*D)) := by
+        refine I.width_mono (fun r hr => max_le ?_ (by positivity))
+        rw [hp]
+        gcongr
+        exact hi r hr
+      _ ≤ _ := by
+        rw [I.width_const]
+        exact mul_le_of_le_one_left (by positivity) I.mass_le_one
+  · refine (width_le_add hH Q ?_).trans (add_le_add le_rfl ?_)
+    · intro r hr hn
+      rw [hp]
+      intro h
+      have ht := pos_of_mul_pos_right h hH
+      have : -s⁻¹ < temp r a := by
+        apply lt_of_mul_lt_mul_left _ hs.le
+        rw [mul_neg, mul_inv_cancel₀ hs.ne']
+        linarith
+      obtain ⟨hrq, hre⟩ := hq r hr hn this
+      exact ⟨hrq, mul_le_of_le_one_right hH (by simpa using
+        (mul_nonpos_of_nonneg_of_nonpos hs.le hre))⟩
+    · rw [mul_comm Q.mass]
+      exact mul_le_mul_of_nonneg_left (Q.mass_le_sub.trans hw.le) hH
+
+end
+
+variable {ι : Type} {u : Ultrafilter ι} {X : Type} [Finite X] [Nonempty X]
+
+section
+variable {L : Series u} {Y Z : Type} [Finite Y] [Nonempty Y]
+variable {A : Env X} {B : Env Y}
+
+/-- Extend an environment, with auxiliary readings `e` in the extension.
+A comparison of original readings may be carried out upstairs given `e`,
+paying error `δ`. -/
+structure Extension (A : Env X) (f : Y → X)
+    (e : Read L (fun _ => B)) (δ : ℝ) : Prop where
+  loc : B.Local A f
+  ub {r s : Read L (fun _ => A)} {d : Asymptotic u} :
+    (r.comap (fun _ => f)).UB (s.comap (fun _ => f) ⊔ e) d →
+    r.UB s (d + Asymptotic.const u δ)
+  bound {r s : Read L (fun _ => A)} {d : Asymptotic u} :
+    (r.comap (fun _ => f)).Bound (s.comap (fun _ => f) ⊔ e) d →
+    r.Bound s (d + Asymptotic.const u δ)
+
+namespace Extension
+
+variable {f : Y → X} {e : Read L (fun _ => B)} {δ : ℝ}
+variable {W : World L} {y : W.Val (fun _ => Y)}
+
+theorem loc_ev (h : Extension A f e δ) : ∀ᶠ _ in (u : Filter ι), B.Local A f :=
+  .of_forall fun _ => h.loc
+
+theorem sees (h : Extension A f e δ)
+    {r : Read L (fun _ => A)} :
+    W.Sees (r.comap (B := fun _ => B) (fun _ => f)) y ↔
+      W.Assigns (fun _ => B) y ∧ W.Sees r (fun i w => f (y i w)) :=
+  World.sees_comap (.of_forall fun _ => h.loc)
+
+theorem sees_sup (h : Extension A f e δ)
+    {r : Read L (fun _ => A)} :
+    W.Sees (r.comap (fun _ => f) ⊔ e) y ↔
+      W.Sees r (fun i w => f (y i w)) ∧ W.Sees e y := by
+  rw [World.sees_sup, h.sees]
+  exact ⟨fun ⟨⟨_,a⟩,b⟩ => ⟨a,b⟩, fun ⟨a,b⟩ => ⟨⟨b.assigns,a⟩,b⟩⟩
+
+theorem ub_of_le (h : Extension A f e δ)
+    {r s : Read L (fun _ => A)}
+    (hle : ∀ (W : World L) (y : W.Val (fun _ => Y)), W.Sees e y →
+      W.Sees s (fun i w => f (y i w)) → W.Sees r (fun i w => f (y i w))) :
+    r.UB s (Asymptotic.const u δ) := by
+  rw [← zero_add (Asymptotic.const _ _)]
+  refine h.ub <| Read.ub_zero <| Read.le_iff.mpr fun W y => ?_
+  rw [h.sees_sup, h.sees]
+  exact fun ⟨hs,he⟩ => ⟨he.assigns, hle W y he hs⟩
+
+theorem comp [Finite Z] [Nonempty Z] {C : Env Z} {g : Z → Y}
+    {e' : Read L (fun _ => C)} {δ' : ℝ}
+    (h : Extension A f e δ) (k : Extension B g e' δ') :
+    Extension A (fun z => f (g z)) (e.comap (fun _ => g) ⊔ e') (δ' + δ) where
+  loc := h.loc.comp k.loc
+  ub {r s d} hyp := by
+    rw [map_add, ← add_assoc]
+    refine h.ub <| k.ub ?_
+    rwa [Read.comap_sup k.loc_ev, Read.comap_comap h.loc_ev k.loc_ev,
+      Read.comap_comap h.loc_ev k.loc_ev, sup_assoc]
+  bound {r s d} hyp := by
+    rw [map_add, ← add_assoc]
+    refine h.bound <| k.bound ?_
+    rwa [Read.comap_sup k.loc_ev, Read.comap_comap h.loc_ev k.loc_ev,
+      Read.comap_comap h.loc_ev k.loc_ev, sup_assoc]
+
+/-- Fresh-variable trick for the shadow lemma. Attach a tap of a difference
+(or any function allowing recovery of the fresh variable given old ones). -/
+theorem fresh_tap (L : Series u) (J : Sector) (p : Plane) {I : Sector}
+    (g : X × Y → Z) (hg : (A.prod (Env.atom J Y)).Typed I g)
+    (hr : ∀ x, Function.Injective (fun y => g (x,y)))
+    (hδ : I.width (fun r => max (temp r p) 0) * Real.log (Set.range g).ncard
+          - J.width (fun r => max (temp r p) 0) * Real.log (Nat.card Y) ≤ δ) :
+    Extension A Prod.fst (Read.tap p (fun _ => g) :
+      Read L (fun _ => A.prod (Env.atom J Y))) δ := by
+  let E := Read.tap p (fun _ => g) (L := L) (A := fun _ => A.prod (Env.atom J Y))
+  let D := Read.tap p (fun _ => id) (L := L) (A := fun _ => A)
+  let T := Read.tap p (fun _ => id) (L := L) (A := fun _ => Env.atom J Y)
+  let price := I.width (fun r => max (temp r p) 0) * Real.log (Set.range g).ncard
+  have he : E.UB ⊥ (Asymptotic.const u price) := by
+    simpa [Asymptotic.mk_const] using Read.tap_ub (L := L) p 0 (.of_forall fun _ => hg)
+  have hc : Asymptotic.const u price - T.cost ≤ Asymptotic.const u δ := by
+    unfold T
+    rw [Read.cost_tap_atom, Asymptotic.mk_const, ← map_sub]
+    exact Asymptotic.const_le.mpr hδ
+  have ht : T.right (fun _ => A) ≤ E ⊔ D.left _ := by
+    unfold Read.right Read.left T D
+    unfold E
+    rw [Read.comap_tap (.of_forall fun _ => Env.local_snd),
+      Read.comap_tap (.of_forall fun _ => Env.local_fst)]
+    refine Read.le_iff.mpr fun W z => ?_
+    simp only [World.sees_sup, World.sees_tap, id_eq]
+    rintro ⟨⟨ha, he⟩, -, hd⟩
+    refine ⟨ha, (he.pair hd).of_factors <| .of_forall fun i w v h => hr (z i w).1 ?_⟩
+    obtain ⟨h₁,h₂⟩ := Prod.mk.inj h
+    exact h₁.trans (by rw [h₂])
+  exact ⟨Env.local_fst,
+    fun h => (Read.ub_fresh he ht h).weaken (add_le_add le_rfl hc),
+    fun h => (Read.bound_fresh he.bound ht h).weaken (add_le_add le_rfl hc)⟩
+
+end Extension
+end
 
 /-- Single-cut fee. `n` counts integer coordinates, `H` is depth,
 `D` bounds sector length, `R` bounds initial log-radius, `ℓ` is slack. -/
@@ -62,8 +257,7 @@ private theorem fee_bound {n H D R ℓ w v x y : ℝ}
       mul_le_mul_of_nonneg_left (absorb hD hR hℓ) (by positivity)
     _ = _ := by rw [fee, mul_assoc (H*n)]
 
-variable {ι : Type} {u : Ultrafilter ι}
-variable {K X J S : Type} [Field K] [Finite X] [Nonempty X] [Finite J] [Finite S]
+variable {K J S : Type} [Field K] [Finite J] [Finite S]
 variable {A : Env X} {c : Cut} {H D R ℓ : ℝ} {r : J → ℝ}
 variable {f : X → J → 𝓞 K}
 

@@ -1,7 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 import Mathlib.RingTheory.Valuation.Integral
+import Mathlib.RingTheory.Valuation.ValuationSubring
 
 /-! # Place absolute values
 
@@ -142,19 +143,24 @@ lemma isNontrivial : v.abv.IsNontrivial :=
 
 end FinPlace
 
-lemma abv_le_one_of_isIntegral {R : Type*} [CommRing R] [Nontrivial R]
-    {w : AbsoluteValue R ℝ} (hw : IsNonarchimedean w)
-    {x : R} (hx : IsIntegral ℤ x) : w x ≤ 1 := by
-  let u : Valuation R ℝ≥0 :=
-    { toFun := fun x => ⟨w x, w.nonneg x⟩
-      map_zero' := Subtype.ext (map_zero w)
-      map_one' := Subtype.ext (map_one w)
-      map_mul' := fun x y => Subtype.ext (map_mul w x y)
-      map_add_le_max' := fun x y => by
-        rcases le_max_iff.mp (hw x y) with h | h
-        · exact le_max_iff.mpr (Or.inl (NNReal.coe_le_coe.mp h))
-        · exact le_max_iff.mpr (Or.inr (NNReal.coe_le_coe.mp h)) }
-  exact (Valuation.integer.integers u).isIntegral_iff_v_le_one.mp hx.tower_top
+section
+variable {R : Type*} [CommRing R] [Nontrivial R]
+
+private def valuationOf {w : AbsoluteValue R ℝ} (hw : IsNonarchimedean w) : Valuation R ℝ≥0 where
+  toFun x := ⟨w x, w.nonneg x⟩
+  map_zero' := Subtype.ext (map_zero w)
+  map_one' := Subtype.ext (map_one w)
+  map_mul' x y := Subtype.ext (map_mul w x y)
+  map_add_le_max' x y := by
+    apply NNReal.coe_le_coe.mp
+    erw [NNReal.coe_max]
+    exact hw x y
+
+lemma abv_le_one_of_isIntegral {w : AbsoluteValue R ℝ} (hw : IsNonarchimedean w)
+    {x : R} (hx : IsIntegral ℤ x) : w x ≤ 1 :=
+  (Valuation.integer.integers (valuationOf hw)).isIntegral_iff_v_le_one.mp hx.tower_top
+
+end
 
 namespace FinPlace
 
@@ -186,45 +192,6 @@ lemma eq_of_equiv {v v' : FinPlace K} (h : v.abv.IsEquiv v'.abv) : v = v' := by
 
 lemma abv_injective : Function.Injective (abv (K := K)) := fun _ _ h =>
   eq_of_equiv (h ▸ AbsoluteValue.IsEquiv.rfl)
-
-lemma exists_equiv {w : AbsoluteValue K ℝ} (hw : IsNonarchimedean w) (hn : w.IsNontrivial) :
-    ∃ v : FinPlace K, v.abv.IsEquiv w := by
-  have hle (x : 𝓞 K) := abv_le_one_of_isIntegral hw x.property
-  let I : Ideal (𝓞 K) :=
-    { carrier := {x | w x < 1}
-      zero_mem' := by simp
-      add_mem' := by
-        intro x y hx hy
-        change w _ < 1
-        exact (hw x y).trans_lt (max_lt hx hy)
-      smul_mem' := by
-        intro a x hx
-        change w (↑a * ↑x) < 1
-        rw [map_mul]
-        exact (mul_le_of_le_one_left (w.nonneg _) (hle a)).trans_lt hx }
-  have prime : I.IsPrime := by
-    constructor
-    · exact ((Ideal.eq_top_iff_one I).not).mpr (show ¬w ((1:𝓞 K) : K) < 1 by simp)
-    · intro x y h
-      change w (↑x * ↑y) < 1 at h
-      rw [map_mul] at h
-      by_contra! e
-      exact h.not_ge (one_le_mul_of_one_le_of_one_le (not_lt.mp e.1) (not_lt.mp e.2))
-  have bot : I ≠ ⊥ := by
-    intro he
-    have aux (x : 𝓞 K) (hx : x ≠ 0) : w x = 1 := by
-      refine (hle x).antisymm (not_lt.mp ?_)
-      change x ∉ I
-      rwa [he, Ideal.mem_bot]
-    obtain ⟨z, hz, wz⟩ := hn
-    obtain ⟨x, y, hy, rfl⟩ := IsFractionRing.div_surjective (𝓞 K) z
-    rw [map_div₀, ← RingOfIntegers.coe_eq_algebraMap, ← RingOfIntegers.coe_eq_algebraMap,
-      aux, aux, div_one] at wz
-    · exact wz rfl
-    · rintro rfl; simp at hz
-    · rintro rfl; simp at hz
-  let v : FinPlace K := ⟨I, prime, bot⟩
-  exact ⟨v, (v.isEquiv_iff hw).mpr fun _ => Iff.rfl⟩
 
 lemma abv_eq_of_equiv {w : AbsoluteValue K ℝ} (h : v.abv.IsEquiv w)
     (hp : w v.resPrime.val = (v.resPrime.val : ℝ)⁻¹) : v.abv = w := by
@@ -262,37 +229,30 @@ end FinPlace
 
 namespace PPlace
 
-@[simp] lemma abv_comap (f : K →+* L) (w : PPlace L p) (x : K) :
-    (w.comap f).val.abv x = w.val.abv (f x) :=
-  FinPlace.abv_comap ..
-
 lemma exists_abv_eq {w : AbsoluteValue K ℝ} (hw : IsNonarchimedean w)
     (h : p.Prime) (hp : w p = (p : ℝ)⁻¹) :
     ∃ v : PPlace K p, v.val.abv = w := by
   have hl : w p < 1 := by rw [hp]; exact inv_lt_one_of_one_lt₀ (by exact_mod_cast h.one_lt)
-  obtain ⟨v, hv⟩ := FinPlace.exists_equiv hw ⟨p, by exact_mod_cast h.ne_zero, hl.ne⟩
-  have e : v.resPrime.val = p := by
-    rw [← v.prime_mem_iff p h, ← FinPlace.abv_lt_one_iff, hv.lt_one_iff]
-    simpa
-  exact ⟨⟨v, e⟩, v.abv_eq_of_equiv hv (by rwa [e])⟩
+  -- Pull the maximal ideal of the valuation ring back to the integers.
+  let u := valuationOf hw
+  let j := (algebraMap (𝓞 K) K).codRestrict u.valuationSubring
+    (fun x => show w (x : K) ≤ 1 from abv_le_one_of_isIntegral hw x.property)
+  let I := Ideal.comap j (IsLocalRing.maximalIdeal u.valuationSubring)
+  have hj (x : 𝓞 K) : x ∈ I ↔ w (x : K) < 1 := u.mem_maximalIdeal_iff (a := j x)
+  have hI : (p : 𝓞 K) ∈ I := (hj _).mpr (by simpa using hl)
+  have h0 : I ≠ ⊥ := by
+    intro e
+    rw [e, Ideal.mem_bot] at hI
+    exact (Nat.cast_ne_zero.mpr h.ne_zero) hI
+  let v : FinPlace K := ⟨I, inferInstance, h0⟩
+  have e := (v.prime_mem_iff p h).mp hI
+  exact ⟨⟨v, e⟩, v.abv_eq_of_equiv ((v.isEquiv_iff hw).mpr hj) (by rwa [e])⟩
 
 lemma abv_injective :
     Function.Injective (fun v : PPlace K p => v.val.abv) :=
   FinPlace.abv_injective.comp Subtype.val_injective
 
 end PPlace
-
-lemma FinPlace.rat_resPrime_injective : Function.Injective (resPrime (K := ℚ)) := by
-  intro v w h
-  apply HeightOneSpectrum.ext
-  refine Ideal.ext fun x => ?_
-  let n := Rat.ringOfIntegersEquiv x
-  have e : x = (n : 𝓞 ℚ) := Rat.ringOfIntegersEquiv.injective (by rw [map_intCast]; rfl)
-  rw [e, intCast_mem, intCast_mem, h]
-
-instance : Subsingleton (PPlace ℚ p) :=
-  ⟨fun v w => Subtype.ext (FinPlace.rat_resPrime_injective
-    (Subtype.ext (v.property.trans w.property.symm)))⟩
 
 namespace Place
 
@@ -305,36 +265,9 @@ variable (v : Place K)
   | fin _ => exact FinPlace.abv_comap ..
 
 lemma isNontrivial : v.abv.IsNontrivial := by
-  obtain ⟨x, hx⟩ := v.exists_one_lt_abv
-  exact ⟨x, v.abv.pos_iff.mp (zero_lt_one.trans hx), hx.ne'⟩
-
-lemma not_isEquiv_fin_inf (w : FinPlace K) (z : InfinitePlace K) :
-    ¬w.abv.IsEquiv z.val := by
-  intro h
-  have hp : z w.resPrime.val < 1 := h.lt_one_iff.mp w.abv_resPrime_lt_one
-  rw [InfinitePlace.map_natCast] at hp
-  exact hp.not_ge (by exact_mod_cast w.resPrime.property.one_lt.le)
-
-lemma isEquiv_iff_eq (w : Place K) : v.abv.IsEquiv w.abv ↔ v = w := by
-  refine ⟨fun h => ?_, by rintro rfl; exact AbsoluteValue.IsEquiv.rfl⟩
-  cases v <;> cases w
-  · exact congrArg inf (InfinitePlace.eq_iff_isEquiv.mpr h)
-  · exact False.elim (not_isEquiv_fin_inf _ _ h.symm)
-  · exact False.elim (not_isEquiv_fin_inf _ _ h)
-  · exact congrArg fin (FinPlace.eq_of_equiv h)
-
-lemma abv_injective : Function.Injective (abv (K := K)) :=
-  fun v w h => (v.isEquiv_iff_eq w).mp (h ▸ AbsoluteValue.IsEquiv.rfl)
-
-lemma ext {v w : Place K} (h : ∀ x, v.abv x = w.abv x) : v = w :=
-  abv_injective (AbsoluteValue.ext h)
-
-@[simp] lemma comap_id : v.comap (RingHom.id K) = v :=
-  ext (by simp)
-
-lemma comap_comp {M : Type*} [Field M] [NumberField M]
-    (f : L →+* K) (g : M →+* L) : v.comap (f.comp g) = (v.comap f).comap g :=
-  ext (by simp)
+  cases v with
+  | inf w => exact w.isNontrivial
+  | fin w => exact w.isNontrivial
 
 lemma finite_isInf : {v : Place K | v.IsInf}.Finite := by
   apply (Set.finite_range (inf (K := K))).subset

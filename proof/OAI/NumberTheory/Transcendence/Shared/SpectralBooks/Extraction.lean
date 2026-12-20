@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Kernel
 public import Mathlib.Data.List.InsertIdx
@@ -91,29 +91,7 @@ of their scalar kernel products.
 noncomputable section
 namespace Fermion
 
-/-- An entry of the supercommutator is the sum of its signed matching contributions. -/
-theorem supercommutator_apply_eq_sum (N : ℕ) (l r : List FieldLabel) (α β : FockState N) :
-    let n := normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N)
-    (n l * n r - (-1 : LaurentPolynomial ℤ) ^ (l.length * r.length) • (n r * n l)) α β =
-      ∑ p : Matching l r,
-        (p.weight (contractionPolynomial N) - p.weight (fun x y ↦ -contractionPolynomial N y x)) *
-          mixedNormal p.residual α.val β.val := by
-  let n := normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N)
-  have h lr rr : n lr * n rr = wickSum (contractionPolynomial N) n lr rr :=
-    finite_normal_mul_normal N lr rr
-  have hrev := wickSum_reverse _ _ (contractionPolynomial N)
-    (annihilationField_creationField N) (creationField_anticommute N) l r
-  change (n l * n r - _ • (n r * n l)) α β = _
-  rw [h l r, ← hrev]
-  simp only [wickSum, Matrix.sub_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul,
-    ← Finset.sum_sub_distrib]
-  apply Finset.sum_congr rfl
-  intro p _
-  change _ * n p.residual α β - _ * n p.residual α β = _
-  rw [← sub_mul,
-      show n p.residual α β = mixedNormal p.residual α.val β.val from normal_matrix_apply ..]
-
-/-- The entrywise matching expansion for the forward block at one and the second
+/-- Entrywise supercommutator of the forward block at one and the second
 block at the Laurent indeterminate. -/
 theorem fieldMatrix_commutator_apply (N : ℕ) (i j : State) (α β : FockState N) :
     (fieldMatrix N false i * fieldMatrix N true j) α β -
@@ -122,10 +100,19 @@ theorem fieldMatrix_commutator_apply (N : ℕ) (i j : State) (α β : FockState 
       ∑ p : Matching (fieldWord false i) (fieldWord true j),
         (p.weight (contractionPolynomial N) - p.weight (fun x y ↦ -contractionPolynomial N y x)) *
           mixedNormal p.residual α.val β.val := by
-  have word_length (s : Bool) (I : State) : (fieldWord s I).length = I.card := by
-    simp [fieldWord]
-  simpa only [fieldMatrix, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul, word_length] using
-    supercommutator_apply_eq_sum N (fieldWord false i) (fieldWord true j) α β
+  let l := fieldWord false i
+  let r := fieldWord true j
+  let n := normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N)
+  have hrev := wickSum_reverse _ _ (contractionPolynomial N)
+    (annihilationField_creationField N) (creationField_anticommute N) l r
+  have h := congrArg (fun A => A α β) hrev
+  simp only [Matrix.smul_apply, smul_eq_mul, show l.length = i.card by simp [l, fieldWord],
+    show r.length = j.card by simp [r, fieldWord]] at h
+  change (n l * n r) α β - _ * (n r * n l) α β = _
+  rw [← h, show n l * n r = wickSum (contractionPolynomial N) n l r from
+    finite_normal_mul_normal N l r]
+  simp only [wickSum, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul,
+    ← Finset.sum_sub_distrib, normal_matrix_apply, sub_mul, n, l, r]
 
 end Fermion
 
@@ -222,8 +209,10 @@ private theorem sorted_ofFn (S : Finset ℕ) {n : ℕ} (h : S.card = n) :
 /-- For two equal-cardinality occupation states, the scalar from the full
 contractions is the manuscript's signed integral Pascal minor. -/
 theorem fullContractions_kernelNumerator (I J : Finset ℕ) (h : J.card = I.card) :
-    fullContractions kernelNumerator (I.sort (· ≤ ·)) (J.sort (· ≤ ·)) = pairing I J := by
-  rw [sorted_ofFn I rfl, sorted_ofFn J h, fullContractions_eq_det]
+    fullContractions (fun f g : FieldLabel ↦ kernelNumerator f.2 g.2)
+      (fieldWord false I) (fieldWord true J) = pairing I J := by
+  rw [fieldWord, fieldWord, sorted_ofFn I rfl, sorted_ofFn J h,
+    List.map_ofFn, List.map_ofFn, fullContractions_eq_det]
   let A : Matrix (Fin I.card) (Fin I.card) ℤ :=
     Matrix.of (fun i j ↦ ((I.orderEmbOfFin rfl i + J.orderEmbOfFin h j).choose
       (I.orderEmbOfFin rfl i) : ℤ))
@@ -240,44 +229,6 @@ end Fermion
 
 end
 
-section -- Fermion/WickPairing
-
-/-! # Full contractions of the two tagged field blocks -/
-
-namespace Fermion
-
-/-- Independently relabeling the two words pulls the scalar kernel back
-along the two relabelings. -/
-theorem fullContractions_map {α β R : Type*} [CommRing R] (κ : β → β → R)
-    (f g : α → β) (l r : List α) :
-    fullContractions κ (l.map f) (r.map g) =
-      fullContractions (fun x y ↦ κ (f x) (g y)) l r := by
-  induction l generalizing r with
-  | nil =>
-    change (∑ _ : Unit, if (r.map g).isEmpty then (1 : R) else 0) =
-      ∑ _ : Unit, if r.isEmpty then (1 : R) else 0
-    simp
-  | cons x l ih =>
-    simp only [List.map_cons, fullContractions_cons]
-    apply Fintype.sum_equiv (finCongr (List.length_map (f := g)))
-    intro j
-    simp only [List.length_map, List.getElem_map, List.eraseIdx_map, ih]
-    rfl
-
-/-- The field's Boolean tag selects its formal variable. The numerator of
-a contracted pair depends only on the two derivative orders. -/
-theorem fullContractions_tagged_kernelNumerator (I J : Finset ℕ) (h : J.card = I.card)
-    (first second : Bool) :
-    fullContractions (fun f g : Bool × ℕ ↦ kernelNumerator f.2 g.2)
-      ((I.sort (· ≤ ·)).map (fun i ↦ (first, i)))
-      ((J.sort (· ≤ ·)).map (fun j ↦ (second, j))) = pairing I J := by
-  rw [fullContractions_map]
-  exact fullContractions_kernelNumerator I J h
-
-end Fermion
-
-end
-
 section -- Fermion/WickSum
 
 /-! # Summation of the cleared matching coefficients -/
@@ -285,49 +236,14 @@ section -- Fermion/WickSum
 namespace Fermion
 
 open Filter LaurentPolynomial
-open scoped BigOperators
 
 /-- The energy of the tagged, sorted list agrees with the state's energy. -/
 theorem wordWeight_fieldWord (i : State) (b : Bool) :
-    wordWeight Prod.snd (fieldWord b i) = weight i := by
+    wordWeight (fieldWord b i) = weight i := by
   simp only [wordWeight, fieldWord, List.map_map]
   change (Multiset.map (fun t : ℕ ↦ 2*t+1) (i.sort (· ≤ ·) : Multiset ℕ)).sum = _
   rw [Finset.sort_eq]
   rfl
-
-/-- Sum the stabilized matching coefficients. There are finitely many matchings,
-and the completely contracted ones sum to the Pascal determinant. -/
-theorem eventually_cleared_wick_sum (i j α β : State) (hij : i.card = j.card)
-    (s : ℤ) (L : ℕ)
-    (hterm : ∀ p : Matching (fieldWord false i) (fieldWord true j),
-      ∀ᶠ N : ℕ in atTop,
-        ((1 - T 1)^L * (p.weight (contractionPolynomial N) * mixedNormal p.residual α β)).coeff s -
-        ((1 - T 1)^L * (p.weight (fun f g ↦ -(contractionPolynomial N g f)) *
-          mixedNormal p.residual α β)).coeff s =
-        (if p.residual.isEmpty then p.weight (fun f g ↦ kernelNumerator f.2 g.2) else 0) *
-          (if α = β then 1 else 0)) :
-    ∀ᶠ N : ℕ in atTop,
-      ((1 - T 1)^L * (∑ p : Matching (fieldWord false i) (fieldWord true j),
-        (p.weight (contractionPolynomial N) - p.weight (fun f g ↦ -(contractionPolynomial N g f))) *
-          mixedNormal p.residual α β)).coeff s = pairing i j * (if α = β then 1 else 0) := by
-  filter_upwards [eventually_all.mpr hterm] with N hN
-  rw [← fullContractions_tagged_kernelNumerator i j hij.symm false true]
-  simp only [fullContractions, Finset.sum_mul, Finset.mul_sum, sub_mul, mul_sub,
-    AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_sub,
-        Finsupp.finsetSum_apply, Finsupp.sub_apply]
-  exact Finset.sum_congr rfl (fun p _ ↦ hN p)
-
-end Fermion
-
-end
-
-section -- Fermion/FermionLaurent
-
-/-! # The equal-energy Laurent coefficient of the finite fermionic supercommutator -/
-
-namespace Fermion
-
-open Filter LaurentPolynomial
 
 /-- The two truncated product expansions at a fixed equal-energy pair of
 states. The states are held fixed while the occupied-mode cutoff goes to infinity. -/
@@ -340,43 +256,28 @@ def LaurentCrossingIdentity : Prop :=
             ((fieldMatrix N true j * fieldMatrix N false i) α β))).coeff s =
         pairing i j * (if a = b then 1 else 0)
 
-end Fermion
-
-end
-
-section -- Fermion/WickIdentity
-
-/-! # The integral shifted coefficient identity
-
-At a fixed Laurent coefficient, all non-full matchings have their poles
-cleared. The surviving full matchings contribute the signed Pascal determinant
-times the identity in the input and output states.
--/
-
-namespace Fermion
-
-open Filter LaurentPolynomial
-
+/-- At each Laurent coefficient, clearing the poles kills all partial
+matchings. The surviving full matchings contribute their signed Pascal
+determinant times the identity in the input and output states. -/
 theorem laurentCrossingIdentity : LaurentCrossingIdentity := by
   intro i j a b hi hij _ s
-  have hl {x : State} (c : Bool) : (fieldWord c x).length = x.card := by simp [fieldWord]
+  have hL : 2 * order (weight i) (weight j) + 2 =
+      wordWeight (fieldWord false i) + wordWeight (fieldWord true j) := by
+    rw [wordWeight_fieldWord, wordWeight_fieldWord]
+    exact_mod_cast two_mul_order_add hi hij
   have htag (x : State) (c : Bool) : ∀ f ∈ fieldWord c x, f.1 = c := by
     intro f hf
     obtain ⟨t, _, rfl⟩ := List.mem_map.mp hf
     rfl
-  have hne : fieldWord false i ≠ [] := by
-    intro h
-    have h' := hl (x := i) false
-    rw [h, List.length_nil] at h'
-    exact hi.card_pos.ne h'
-  have het := eventually_cleared_wick_sum i j a b hij s (order (weight i) (weight j)) fun p ↦ by
-    have h := p.eventually_clear_term (by simpa only [hl] using hij) hne (htag i false)
-      (htag j true) a b s
-    by_cases hp : p.residual = [] <;> simpa [hp, wordWeight_fieldWord] using h
-  filter_upwards [het] with N hN
+  filter_upwards [eventually_all.mpr
+    (fun p : Matching (fieldWord false i) (fieldWord true j) =>
+      p.eventually_clear_term hL (htag i false) (htag j true) a b s)] with N hN
   intro α β ha hb
-  rw [fieldMatrix_commutator_apply N i j α β]
-  simpa only [ha, hb] using hN
+  rw [fieldMatrix_commutator_apply N i j α β, ← fullContractions_kernelNumerator i j hij.symm]
+  simp only [ha, hb, fullContractions, Finset.sum_mul, Finset.mul_sum, sub_mul, mul_sub,
+    AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_sub,
+        Finsupp.finsetSum_apply, Finsupp.sub_apply]
+  exact Finset.sum_congr rfl (fun p _ ↦ hN p)
 
 end Fermion
 
@@ -407,19 +308,11 @@ private lemma coeff_pair (f g : ℤ → ℤ) (d e B w : ℤ)
     · simp [hg0]
     by_cases hd : d = B-e
     · rw [hd]
-    have hfd : f d = 0 := by
-      by_contra hn
-      have := hs hn hg0
-      omega
-    have hfb : f (B-e) = 0 := by
-      by_contra hn
-      exact hd (hf _ hn)
+    have hfd : f d = 0 := Classical.byContradiction fun h => hd (eq_sub_of_add_eq (hs h hg0))
+    have hfb : f (B-e) = 0 := Classical.byContradiction fun h => hd (hf _ h)
     simp [hfd, hfb]
-  · rw [ite_eq_right he]
-    have hgw : g w = 0 := by
-      by_contra hn
-      exact he (hg _ hn)
-    simp [hgw]
+  · have hgw : g w = 0 := Classical.byContradiction fun h => he (hg _ h)
+    simp [he, hgw]
 
 /-- One block uses the constant field, the other uses the Laurent variable.
 In either multiplication order, equal total energy shift fixes the other

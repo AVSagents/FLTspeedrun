@@ -1,4 +1,4 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Floor
 
@@ -56,7 +56,7 @@ theorem read_coord [Fintype S.D] (hs : 0 ≤ s)
       (x := fun i z => S.coord (select S (f i z)) d) ?_)) ?_
   · exact hf.mono fun _ hi => hi.post (fun x => S.coord x d)
   · exact .of_forall fun _ _ => by rw [← S.coord_map, π_select]
-  · exact .of_forall fun _ => by rw [weighted_eq, atSite_sum]; rfl
+  · exact .of_forall fun _ => by rw [weighted_eq, Leg.place_sum]; rfl
 
 end
 

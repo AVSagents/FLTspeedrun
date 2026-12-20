@@ -1,7 +1,9 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Costs
 public import OAI.NumberTheory.Beal.Degree.Power
 public import OAI.NumberTheory.Beal.Bose.Slice
+
+import OAI.NumberTheory.Beal.Degree.LegSum
 
 public section
 noncomputable section
@@ -100,14 +102,6 @@ theorem rescue_label [Finite X] {Y : Type} [Finite Y] (c : Plane) (f : X → Y)
       Leg.comap_power (f := u • x) (fun i => int_mul hs hu (hx i)), Body.comap_tap] at h
   exact h
 
-omit [Costs] in
-theorem atSite_sum {α : Type*} (t : Finset α) (f : α → Leg L X) (c : Plane) :
-    (∑ i ∈ t, f i).atSite c = ∑ i ∈ t, (f i).atSite c := by
-  classical
-  induction t using Finset.induction_on with
-  | empty => simp
-  | insert i t hi ih => simp [hi, ih]
-
 variable {m n : ℕ}
 
 /-- Multivariate rescue at the slice's total degree. -/
@@ -120,7 +114,7 @@ theorem rescue_slice (c : Plane)
       (k.val * s) := by
   let y (i) (v : Slice m n k) := x (v.val i)
   let M := ∑ i, Leg.power L (u • y i)
-  rw [← atSite_sum]
+  rw [← Leg.place_sum]
   apply rescue_of_spikes (M := M)
   intro w
   have mem (i) : u • y i ∈ M.space := by

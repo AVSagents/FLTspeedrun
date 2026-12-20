@@ -1,12 +1,12 @@
-module -- Specialized for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import Mathlib.RingTheory.FractionalIdeal.Norm
 public import Mathlib.RingTheory.DedekindDomain.Factorization
 
-/-! # Approximation, fractional ideals and completions
+/-! # Approximation and fractional ideals
 
-* Weak and strong (all finite places) approximation.
+* Strong approximation at finite places after clearing denominators.
 * Fractional ideals via their box radii: membership, factorization,
   absolute norm.
 -/
@@ -21,48 +21,7 @@ open scoped Classical nonZeroDivisors
 
 namespace OAI.NumberTheory.Transcendence.Arith
 
-variable {K : Type*} [Field K] [NumberField K] {ι : Type*}
-
-namespace Place
-
-private lemma denseRange_finite [Finite ι] {v : ι → Place K} (hv : Injective v) :
-    DenseRange (algebraMap K ((i : ι) → (v i).Completion)) := by
-  have h := AbsoluteValue.denseRange_algebraMap_pi (fun i => (v i).isNontrivial)
-    (fun _ _ hij he => hij (hv ((isEquiv_iff_eq _ _).mp he)))
-  let f (i) := (algebraMap K (v i).Completion).comp (WithAbs.equiv (v i).abv).toRingHom
-  have hc i : Continuous (f i) :=
-    ((v i).isometry_comp_withAbs _ (v i).norm_algebraMap).continuous
-  have hd i : DenseRange (f i) := by
-    apply (v i).denseRange_algebraMap.mono
-    rintro _ ⟨x,rfl⟩
-    exact ⟨WithAbs.toAbs _ x, rfl⟩
-  exact (DenseRange.piMap hd).comp h (.piMap hc)
-
-lemma denseRange_algebraMap_pi {v : ι → Place K} (hv : Injective v) :
-    DenseRange (algebraMap K ((i : ι) → (v i).Completion)) := by
-  intro y
-  rw [mem_closure_iff]
-  intro s hs hy
-  obtain ⟨I,u,h,hle⟩ := isOpen_pi_iff.mp hs y hy
-  have ho : IsOpen (Set.univ.pi fun i : I => u i) :=
-    isOpen_set_pi Set.finite_univ (fun i _ => (h i i.property).1)
-  obtain ⟨x,hx⟩ := (denseRange_finite (v := fun i : I => v i)
-    (hv.comp Subtype.val_injective)).exists_mem_open ho
-    ⟨fun i => y i, fun i _ => (h i i.property).2⟩
-  exact ⟨_, hle (fun i hi => hx (i := ⟨i,hi⟩) trivial), x, rfl⟩
-
-lemma weak_approx {v : ι → Place K} (hv : Injective v) {s : Set ι} (hs : s.Finite)
-    (a : (i : ι) → (v i).Completion) {ε : ι → ℝ} (hε : ∀ i ∈ s, 0 < ε i) :
-    ∃ x : K, ∀ i ∈ s, ‖algebraMap K _ x - a i‖ < ε i := by
-  have ho : IsOpen (s.pi fun i => Metric.ball (a i) (ε i)) :=
-    isOpen_set_pi hs (fun _ _ => Metric.isOpen_ball)
-  obtain ⟨x,hx⟩ := (denseRange_algebraMap_pi hv).exists_mem_open ho
-    ⟨a, fun i hi => Metric.mem_ball_self (hε i hi)⟩
-  refine ⟨x, fun i hi => ?_⟩
-  rw [← dist_eq_norm]
-  exact hx i hi
-
-end Place
+variable {K : Type*} [Field K] [NumberField K]
 
 namespace FinPlace
 
@@ -96,36 +55,32 @@ lemma integral_cutoff {s : Set (FinPlace K)} (hs : s.Finite)
     · exact (v.abv_le_one b).trans h
     simpa [e, hv] using (hb v (Or.inr h)).le
 
-/-- Approximate at every finite place. The targets are integral and the radii
-are at least one at all but finitely many places. -/
-lemma strong_approx (a : (v : FinPlace K) → v.place.Completion)
-    (ha : ∀ᶠ v in cofinite, ‖a v‖ ≤ 1)
+/-- Approximate a finitely supported family at every finite place. Clear a
+common denominator and apply the Chinese remainder theorem once. -/
+lemma strong_approx (a : FinPlace K → K) (ha : ∀ᶠ v in cofinite, a v = 0)
     {R : FinPlace K → ℝ} (hR : ∀ v, 0 < R v) (hR' : ∀ᶠ v in cofinite, 1 ≤ R v) :
-    ∃ x : K, ∀ v, ‖algebraMap K _ x - a v‖ ≤ R v := by
-  let s := {v | ¬(‖a v‖ ≤ 1 ∧ 1 ≤ R v)}
-  have hs : s.Finite := eventually_cofinite.mp (ha.and hR')
-  obtain ⟨x,hx⟩ := Place.weak_approx (v := fun v => v.place)
-    (fun _ _ => Place.fin.inj) hs a (ε := R) (fun v _ => hR v)
-  let d v := R v / max 1 (v.abv x)
-  have hd (v) : 0 < d v := div_pos (hR v) (zero_lt_one.trans_le (le_max_left _ _))
-  have hd' : ∀ᶠ v in cofinite, 1 ≤ d v := by
-    filter_upwards [Place.eventually_iff_fin.mp (Place.eventually_le_one x), hR'] with v hv hv'
-    simpa [d, max_eq_left (show v.abv x ≤ 1 from hv)]
-  obtain ⟨b,hb,hb'⟩ := integral_cutoff hs (ε := d) (fun v _ => hd v) hd hd'
-  refine ⟨b * x, fun v => ?_⟩
-  have h {y} (hy : v.abv y ≤ d v) :
-      ‖algebraMap K v.place.Completion (y*x)‖ ≤ R v := by
-    rw [Place.norm_algebraMap, map_mul]
-    exact (mul_le_mul_of_nonneg_left (le_max_right 1 _) (v.abv.nonneg _)).trans
-      ((le_div_iff₀ (zero_lt_one.trans_le (le_max_left _ _))).mp hy)
-  by_cases hv : v ∈ s
-  · rw [show (b:K)*x = ((b:K)-1)*x+x by ring, map_add, add_sub_assoc]
-    exact (IsUltrametricDist.norm_add_le_max ..).trans (max_le (h (hb v hv).le) (hx v hv).le)
-  · rw [sub_eq_add_neg]
-    refine (IsUltrametricDist.norm_add_le_max ..).trans (max_le (h (hb' v hv)) ?_)
-    simp only [s, Set.mem_ofPred_eq, not_not] at hv
-    rw [norm_neg]
-    exact hv.1.trans hv.2
+    ∃ x : K, ∀ v : FinPlace K, v.abv (x - a v) ≤ R v := by
+  have hs := eventually_cofinite.mp ha
+  obtain ⟨d, hd⟩ := IsLocalization.exist_integer_multiples (𝓞 K)⁰ hs.toFinset a
+  have hd0 : (d.val : K) ≠ 0 := by simp
+  have den (v : FinPlace K) : ∃ z : 𝓞 K, (z : K) = (d.val : K) * a v := by
+    by_cases h : a v = 0
+    · exact ⟨0, by simp [h]⟩
+    rw [RingOfIntegers.coe_eq_algebraMap, ← Algebra.smul_def]
+    exact hd v (hs.mem_toFinset.mpr h)
+  choose z hz using den
+  have he : ∀ᶠ v : FinPlace K in cofinite, 1 ≤ R v * v.abv (d.val : K) := by
+    filter_upwards [hR', Place.eventually_iff_fin.mp (Place.eventually_one hd0)] with v hr hv
+    rwa [show v.abv (d.val : K) = 1 from hv, mul_one]
+  obtain ⟨b,hb⟩ := crt (eventually_cofinite.mp he) z
+    (fun v _ => mul_pos (hR v) (v.abv.pos hd0))
+  refine ⟨(b : K) / d.val, fun v => ?_⟩
+  rw [show (b : K) / d.val - a v = (b - (z v : K)) / (d.val : K) by
+        rw [hz, sub_div, mul_div_cancel_left₀ _ hd0],
+      map_div₀, div_le_iff₀ (v.abv.pos hd0)]
+  by_cases h : 1 ≤ R v * v.abv (d.val : K)
+  · exact (v.abv_le_one (b - z v)).trans h
+  · exact (hb v h).le
 
 end FinPlace
 
@@ -136,170 +91,66 @@ open FractionalIdeal
 -- Name with no local notation involving section variables.
 abbrev FracIdeal (K : Type*) [Field K] [NumberField K] := FractionalIdeal (𝓞 K)⁰ K
 
-variable {I J : FracIdeal K}
-
 namespace FinPlace
 
-variable (v : FinPlace K)
+open Real
 
-/-- Local radius of a fractional ideal: the maximum absolute value it attains. -/
-def radius : FracIdeal K →*₀ ℝ where
-  toFun I := if I = 0 then 0 else v.step ^ (- count K v I)
-  map_zero' := ite_eq_left rfl
-  map_one' := by rw [ite_eq_right one_ne_zero, count_one, neg_zero, zpow_zero]
-  map_mul' I J := by
-    rcases eq_or_ne I 0 with rfl | hI
-    · simp
-    rcases eq_or_ne J 0 with rfl | hJ
-    · simp
-    rw [ite_eq_right (mul_ne_zero hI hJ), ite_eq_right hI, ite_eq_right hJ, count_mul K v hI hJ,
-      neg_add, zpow_add₀ v.step_pos.ne']
-
-lemma radius_eq (hI : I ≠ 0) : v.radius I = v.step ^ (- count K v I) :=
-  ite_eq_right hI
-
-lemma radius_pos (hI : I ≠ 0) : 0 < v.radius I := by
-  rw [radius_eq v hI]
-  exact zpow_pos v.step_pos _
-
-lemma radius_nonneg (I : FracIdeal K) : 0 ≤ v.radius I := by
-  rcases eq_or_ne I 0 with rfl | h
-  · simp
-  exact (v.radius_pos h).le
-
-lemma radius_mono : Monotone v.radius := by
-  intro I J h
-  rcases eq_or_ne I 0 with rfl | hI
-  · rw [map_zero]
-    exact v.radius_nonneg J
-  have hJ : J ≠ 0 := by
-    rintro rfl
-    exact hI (h.antisymm I.zero_le)
-  rw [radius_eq v hI, radius_eq v hJ, zpow_le_zpow_iff_right₀ v.one_lt_step, neg_le_neg_iff]
-  exact count_mono K v hI h
-
-lemma radius_span_algebraMap (z : 𝓞 K) :
-    v.radius (spanSingleton (𝓞 K)⁰ (algebraMap (𝓞 K) K z)) = v.abv (algebraMap (𝓞 K) K z) := by
-  rcases eq_or_ne z 0 with rfl | hz
-  · simp
-  have hz' : algebraMap (𝓞 K) K z ≠ 0 := by simpa
-  rw [radius_eq v (spanSingleton_ne_zero_iff.mpr hz'), ← coeIdeal_span_singleton,
-    count_coe K v (by simpa), abv_eq_val, HeightOneSpectrum.valuation_of_algebraMap,
-    v.intValuation_if_neg hz, valToReal_exp]
-
-@[simp] lemma radius_span (x : K) :
-    v.radius (spanSingleton (𝓞 K)⁰ x) = v.abv x := by
+/-- The principal fractional ideal records the absolute value through its local exponent. -/
+private lemma abv_principal (v : FinPlace K) {x : K} (hx : x ≠ 0) :
+    v.abv x = v.step ^ (-count K v (spanSingleton (𝓞 K)⁰ x)) := by
+  have aux (a : 𝓞 K) (ha : a ≠ 0) :
+      v.abv (algebraMap (𝓞 K) K a) =
+        v.step ^ (-count K v (spanSingleton (𝓞 K)⁰ (algebraMap (𝓞 K) K a))) := by
+    rw [← coeIdeal_span_singleton, count_coe K v (by simpa), abv_eq_val,
+      HeightOneSpectrum.valuation_of_algebraMap, v.intValuation_if_neg ha, valToReal_exp]
   obtain ⟨a,b,hb,e⟩ := IsFractionRing.div_surjective (𝓞 K) x
   have hb' : algebraMap (𝓞 K) K b ≠ 0 := by simpa using hb
   rw [div_eq_iff hb'] at e
+  have ha : a ≠ 0 := by rintro rfl; exact mul_ne_zero hx hb' (e.symm.trans (map_zero _))
   apply mul_right_cancel₀ (v.abv.pos hb').ne'
-  rw [← map_mul v.abv, ← radius_span_algebraMap v b, ← map_mul,
-    spanSingleton_mul_spanSingleton, ← e, radius_span_algebraMap]
+  rw [← map_mul, ← e, aux a ha, aux b (by simpa using hb), e, ← spanSingleton_mul_spanSingleton,
+    count_mul K v (spanSingleton_ne_zero_iff.mpr hx) (spanSingleton_ne_zero_iff.mpr hb'),
+    neg_add, zpow_add₀ v.step_pos.ne']
 
-lemma abv_le_radius {x : K} (hx : x ∈ I) : v.abv x ≤ v.radius I := by
-  rw [← radius_span]
-  exact v.radius_mono (spanSingleton_le_iff_mem.mpr hx)
-
-lemma le_iff_radius_le : I ≤ J ↔ ∀ v : FinPlace K, v.radius I ≤ v.radius J := by
-  refine ⟨fun h v => v.radius_mono h, fun h => ?_⟩
-  rcases eq_or_ne I 0 with rfl | hI
-  · exact J.zero_le
-  have hJ : J ≠ 0 := by
-    rintro rfl
-    let w : FinPlace K := (Classical.ofNonempty : PPlace K 2).val
-    exact (w.radius_pos hI).not_ge (by simpa using h w)
-  suffices hle : I * J⁻¹ ≤ 1 by
-    simpa [mul_assoc, inv_mul_cancel₀ hJ] using mul_le_mul_of_nonneg_right hle J.zero_le
-  intro x hx
-  have hi : IsIntegral ℤ x := (isIntegral_iff x).mpr (fun v => (v.abv_le_radius hx).trans (by
-    rw [map_mul, map_inv₀, ← div_eq_mul_inv, div_le_one (v.radius_pos hJ)]
-    exact h v))
-  exact (mem_one_iff _).mpr ⟨⟨x,hi⟩,rfl⟩
-
-lemma mem_iff_le_radius {x : K} : x ∈ I ↔ ∀ v : FinPlace K, v.abv x ≤ v.radius I := by
-  rw [← spanSingleton_le_iff_mem, le_iff_radius_le]
-  simp
-
-lemma absNorm_eq_finprod (hI : I ≠ 0) :
-    (absNorm I : ℝ) = ∏ᶠ w : FinPlace K, (w.radius I)⁻¹ ^ w.deg := by
-  let f (w : FinPlace K) := (w.asIdeal : FracIdeal K) ^ count K w I
-  have hf : HasFiniteMulSupport f := by
-    apply (eventually_cofinite (p := fun w => f w = 1)).mp
-    filter_upwards [finite_factors I] with w hw
-    simp [f,hw]
-  have h : ∏ᶠ w, f w = I := finprod_heightOneSpectrum_factorization' K hI
-  let g : FracIdeal K →*₀ ℝ := (Rat.castHom ℝ).toMonoidWithZeroHom.comp absNorm
-  change g I = _
-  conv => lhs; rw [← h, map_finprod g hf]
-  refine finprod_congr fun w => ?_
-  change (absNorm ((w.asIdeal : FracIdeal K) ^ count K w I) : ℝ) = _
-  rw [map_zpow₀, coeIdeal_absNorm, Rat.cast_zpow, Rat.cast_natCast, ← w.step_pow_deg,
-    radius_eq w hI, zpow_neg, inv_inv, ← zpow_natCast, ← zpow_mul, mul_comm _ (count ..),
-    zpow_mul, zpow_natCast]
-
-lemma log_absNorm (hI : I ≠ 0) :
-    Real.log (absNorm I) = ∑ᶠ w : FinPlace K, -(w.deg * Real.log (w.radius I)) := by
-  rw [absNorm_eq_finprod hI,
-    Real.log_finprod (fun w => pow_pos (inv_pos.mpr (w.radius_pos hI)) _)]
-  exact finsum_congr (fun _ => by rw [Real.log_pow, Real.log_inv, mul_neg])
-
-/-- Round down a log-radius, in steps. -/
-def floorLog (r : ℝ) : ℤ := ⌊r / Real.log v.step⌋
-
-@[simp] lemma floorLog_zero : v.floorLog 0 = 0 := by simp [floorLog]
-
-lemma le_floorLog_iff (r : ℝ) (n : ℤ) :
-    n ≤ v.floorLog r ↔ v.step ^ n ≤ Real.exp r := by
-  rw [floorLog, Int.le_floor, le_div_iff₀ (Real.log_pos v.one_lt_step),
-    ← Real.log_le_iff_le_exp (zpow_pos v.step_pos _), Real.log_zpow]
-
-lemma step_floorLog_le (r : ℝ) : v.step ^ (v.floorLog r) ≤ Real.exp r :=
-  (v.le_floorLog_iff ..).mp le_rfl
-
-lemma le_step_floorLog_iff (r : ℝ) (x : K) :
-    v.abv x ≤ v.step ^ (v.floorLog r) ↔ v.abv x ≤ Real.exp r := by
-  rcases eq_or_ne x 0 with rfl | hx
-  · simp [Real.exp_nonneg, (zpow_pos v.step_pos (v.floorLog r)).le]
-  rw [v.abv_eq_step hx, zpow_le_zpow_iff_right₀ v.one_lt_step, le_floorLog_iff]
-
-lemma step_floorLog_eq {r : ℝ} (h : ∃ x, v.abv x = Real.exp r) :
-    v.step ^ (v.floorLog r) = Real.exp r := by
-  obtain ⟨x,hx⟩ := h
-  exact (v.step_floorLog_le r).antisymm (hx.ge.trans ((v.le_step_floorLog_iff r x).mpr hx.le))
-
-/-- Fractional ideal of a box. The input should have finite support. -/
-def idealOfBox (R : FinPlace K → ℝ) : FracIdeal K :=
-  ∏ᶠ w : FinPlace K, (w.asIdeal : FracIdeal K) ^ (- w.floorLog (R w))
-
-lemma idealOfBox_ne_zero (R : FinPlace K → ℝ) : idealOfBox R ≠ 0 :=
-  finprod_ne_zero (fun w => zpow_ne_zero _ (coeIdeal_ne_zero.mpr w.ne_bot))
-
-variable {R : FinPlace K → ℝ}
-
-lemma count_idealOfBox (hR : HasFiniteSupport R) :
-    count K v (idealOfBox R) = - v.floorLog (R v) := by
-  refine count_finprod K v (fun w : FinPlace K => - w.floorLog (R w)) ?_
-  have h : ∀ᶠ w in cofinite, R w = 0 := eventually_cofinite.mpr hR
-  filter_upwards [h] with w hw using (by rw [hw, floorLog_zero, neg_zero])
-
-lemma radius_idealOfBox (hR : HasFiniteSupport R) :
-    v.radius (idealOfBox R) = v.step ^ v.floorLog (R v) := by
-  rw [radius_eq v (idealOfBox_ne_zero R), count_idealOfBox v hR, neg_neg]
-
-lemma mem_idealOfBox (hR : HasFiniteSupport R) (x : K) :
-    x ∈ idealOfBox R ↔ ∀ v : FinPlace K, v.abv x ≤ Real.exp (R v) := by
-  simp_rw [mem_iff_le_radius, radius_idealOfBox _ hR, le_step_floorLog_iff]
-
-lemma exists_fracIdeal (hR : HasFiniteSupport R)
-    (hex : ∀ w : FinPlace K, ∃ x, w.abv x = Real.exp (R w)) :
+/-- At exact radii, take the product of the prime powers with the prescribed
+exponents. Membership and norm follow directly from factorization. -/
+lemma exists_fracIdeal {R : FinPlace K → ℝ} (hR : HasFiniteSupport R)
+    (hex : ∀ w : FinPlace K, ∃ x, w.abv x = exp (R w)) :
     ∃ I : (FracIdeal K)ˣ,
-      (∀ x ∈ I.val, ∀ w : FinPlace K, w.abv x ≤ Real.exp (R w)) ∧
-      Real.log (absNorm I.val) = ∑ᶠ w : FinPlace K, -(w.deg * R w) := by
-  refine ⟨Units.mk0 (idealOfBox R) (idealOfBox_ne_zero R), fun x => (mem_idealOfBox hR x).mp, ?_⟩
-  change Real.log (absNorm (idealOfBox R)) = _
-  rw [log_absNorm (idealOfBox_ne_zero R)]
-  refine finsum_congr fun w => ?_
-  rw [radius_idealOfBox w hR, w.step_floorLog_eq (hex w), Real.log_exp]
+      (∀ x ∈ I.val, ∀ w : FinPlace K, w.abv x ≤ exp (R w)) ∧
+      log (absNorm I.val) = ∑ᶠ w : FinPlace K, -(w.deg * R w) := by
+  have choose_power (v : FinPlace K) : ∃ n : ℤ, v.step ^ (-n) = exp (R v) := by
+    obtain ⟨x,hx⟩ := hex v
+    have h := v.abv_eq_step (v.abv.pos_iff.mp ((exp_pos _).trans_eq hx.symm))
+    exact ⟨-WithZero.log (v.valuation K x), by rw [neg_neg, ← h, hx]⟩
+  choose n hn using choose_power
+  have hf : ∀ᶠ v in cofinite, n v = 0 := by
+    filter_upwards [show ∀ᶠ v in cofinite, R v = 0 from hR] with v hv
+    have h := hn v
+    rw [hv, exp_zero, ← zpow_zero v.step,
+      (zpow_right_strictMono₀ v.one_lt_step).injective.eq_iff, neg_eq_zero] at h
+    exact h
+  let f (v : FinPlace K) := (v.asIdeal : FracIdeal K) ^ n v
+  let I := ∏ᶠ v, f v
+  have hI : I ≠ 0 := finprod_ne_zero (fun w => zpow_ne_zero _ (coeIdeal_ne_zero.mpr w.ne_bot))
+  refine ⟨Units.mk0 I hI, fun x hx v => ?_, ?_⟩
+  · rcases eq_or_ne x 0 with rfl|hx'
+    · simpa using (exp_pos (R v)).le
+    have h := count_mono K v (J := I) (spanSingleton_ne_zero_iff.mpr hx')
+      (spanSingleton_le_iff_mem.mpr hx)
+    rw [show count K v I = n v from count_finprod K v n hf] at h
+    rw [v.abv_principal hx', ← hn]
+    exact zpow_right_mono₀ v.one_lt_step.le (neg_le_neg h)
+  · let g : FracIdeal K →*₀ ℝ := (Rat.castHom ℝ).toMonoidWithZeroHom.comp absNorm
+    have hg (v : FinPlace K) : g (f v) = (exp (R v))⁻¹ ^ v.deg := by
+      change (absNorm ((v.asIdeal : FracIdeal K) ^ n v) : ℝ) = _
+      rw [map_zpow₀, coeIdeal_absNorm, Rat.cast_zpow, Rat.cast_natCast, ← v.step_pow_deg,
+        ← hn, zpow_neg, inv_inv, ← zpow_natCast, ← zpow_mul, mul_comm _ (n v),
+        zpow_mul, zpow_natCast]
+    have hfin : HasFiniteMulSupport f := hf.mono fun v hv => by simp [f,hv]
+    change log (g (∏ᶠ v, f v)) = _
+    rw [map_finprod g hfin, finprod_congr hg, log_finprod (fun v => by positivity)]
+    exact finsum_congr (fun _ => by rw [log_pow, log_inv, log_exp, mul_neg])
 
 end FinPlace
 

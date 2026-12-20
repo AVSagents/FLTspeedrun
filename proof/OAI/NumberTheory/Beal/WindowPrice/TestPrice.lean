@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Test
 
@@ -34,23 +34,19 @@ inductive Aff : (TestPrice K → ℝ) → Prop where
   | const_mul (c : ℝ) {f} : Aff f → Aff (fun b => c * f b)
 
 /-- The oracle can be simulated (for affine inequalities) by the specified
-family of oracles. -/
+family of oracles. Transfer an inequality by supplying its two
+affine derivations, for example `h.le (.cost t) (.add (.cost t') (.const c))`
+for an estimate with additive slack `c`. -/
 structure Transfer (b : TestPrice K) {ι : Sort*} (c : ι → TestPrice K) : Prop where
   le {f g} : Aff f → Aff g → (∀ i, f (c i) ≤ g (c i)) → f b ≤ g b
 
 variable {f g : TestPrice K → ℝ}
 
-theorem Aff.neg (hf : Aff f) : Aff (fun b => -f b) := by
-  simpa only [neg_one_mul] using hf.const_mul (-1)
-
 theorem Aff.sub (hf : Aff f) (hg : Aff g) : Aff (fun b => f b - g b) := by
-  simpa only [sub_eq_add_neg] using hf.add hg.neg
-
-theorem Aff.mul_const (hf : Aff f) (c : ℝ) : Aff (fun b => f b * c) := by
-  simpa only [mul_comm c] using hf.const_mul c
+  simpa only [neg_one_mul, sub_eq_add_neg] using hf.add (hg.const_mul (-1))
 
 theorem Aff.div_const (hf : Aff f) (c : ℝ) : Aff (fun b => f b / c) := by
-  simpa only [div_eq_mul_inv] using hf.mul_const c⁻¹
+  simpa only [div_eq_inv_mul] using hf.const_mul c⁻¹
 
 theorem Aff.sum {ι : Type*} (s : Finset ι) {f : TestPrice K → ι → ℝ}
     (hf : ∀ i ∈ s, Aff (fun b => f b i)) :

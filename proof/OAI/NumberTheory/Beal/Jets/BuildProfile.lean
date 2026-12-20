@@ -1,6 +1,6 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.JetBounds.Strip
+public import OAI.NumberTheory.Beal.JetBounds.Curved
 
 public section
 noncomputable section
@@ -22,35 +22,22 @@ structure Tracks (P : Strip b → BProbe L I X) : Prop where
   cool {f g t} : 0 ≤ t → (∀ r, 0 < r → g r = max 0 (f r - t)) → (P f).cool t = P g
   curved : Curved P
 
-lemma read_atom_pull (P : BProbe L I Y) (f : ∀ i, X i →+ Y i) (x : ∀ i, A i → X i) :
-    ((P.pull f).raw.read x : Read L (fun i => Env.atom I (A i))) =
-      P.raw.read (fun i a => f i (x i a)) := by
-  refine Read.ext fun W v hv => ?_
-  have ⟨ht,ha⟩ := World.assigns_atom.mp hv
-  rw [World.sees_read (Eventually.of_forall fun _ => Env.typed_atom),
-      World.sees_read (Eventually.of_forall fun _ => Env.typed_atom),
-      BProbe.has_pull, and_iff_right (World.has_tap.mpr ⟨ht.map x,ha.map x⟩)]
-
 variable {P : Strip b → BProbe L I Y}
-
-lemma curved_pull (hp : Curved P) (f : ∀ i, X i →+ Y i) :
-    Curved (fun g => (P g).pull f) := by
-  intro _ _ _ _ hc _ _ _ x
-  simp only [read_atom_pull]
-  exact hp hc _
 
 lemma Tracks.pull (hp : Tracks P) (f : ∀ i, X i →+ Y i) :
     Tracks (fun g => (P g).pull f) where
   ceil hc := (hp.ceil hc).pull hc.nonneg f
   sup hs := by rw [hp.sup hs, BProbe.pull_sup]
   cool ht hc := by rw [BProbe.cool_pull, hp.cool ht hc]
-  curved := curved_pull hp.curved f
+  curved := Curved.pull hp.curved f
 
 lemma curved_of_pull {f : ∀ i, X i →+ Y i} (hf : ∀ i, Function.Surjective (f i))
     (hp : Curved (fun g => (P g).pull f)) : Curved P := by
-  intro _ _ _ _ hc _ _ _ x
-  simpa only [read_atom_pull, Function.surjInv_eq]
-    using hp hc (fun i a => Function.surjInv (hf i) (x i a))
+  intro t g h k hc A _ _ x
+  let z := fun i (a : A i) => Function.surjInv (hf i) (x i a)
+  have r : Read.Interp t (((P g).pull f).read z) (((P h).pull f).read z)
+      (((P k).pull f).read z) := hp hc z
+  simpa only [BProbe.read_pull, z, Function.surjInv_eq] using! r
 
 lemma tracks_of_pull {f : ∀ i, X i →+ Y i} (hf : ∀ i, Function.Surjective (f i))
     (hp : Tracks (fun g => (P g).pull f)) : Tracks P where

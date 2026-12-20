@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchCrossing
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Extension
@@ -274,29 +274,14 @@ end Square
 lemma plane [NoCrossing] [PriceGeometry] (K : Type) [Field K] [CharZero K] :
     ∃ q : Price K Plane, q.d = dist := by
   obtain ⟨p,h⟩ := Square.nonTree
-  have : Cube.Geodesic.Geometry ℚ := ⟨wirelaws (Rat.castHom ℂ), Price.compact, stretch⟩
+  have : Cube.Geodesic.Geometry ℚ := ⟨wirelaws (Rat.castHom ℂ)⟩
   obtain ⟨u,e⟩ := Cube.Geodesic.plane p h
   obtain ⟨q,g⟩ := extend_field (Rat.castHom K) u
   exact ⟨q, (extended_d _ u q g).trans e⟩
 
 public theorem of_estimates [NoCrossing] [PriceGeometry] :
     Laws where
-  splice := splice
-  compare := AsymptoticOrder.of_prices
   wirelaws := wirelaws
-  stretch := stretch
   plane K := plane K
-  compact := Price.compact
-  lift := extend_field
-  profile := profile
-  summation p := p.summation
-  wire p a b _ := p.edge a b
-  label p := fun g _ => p.label g
-  width_mono p := fun _ _ => p.width_mono
-  d_width p := p.d_width
-  width_star p := p.width_star
-  cost p r := p.cost r
-  colocate := Price.colocate
-  move := Price.move
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

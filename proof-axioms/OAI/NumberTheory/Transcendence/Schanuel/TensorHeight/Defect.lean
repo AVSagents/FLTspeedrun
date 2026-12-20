@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Expansion
 
@@ -32,7 +32,7 @@ structure PriceDefect (p : Price K S) where
     PowerBound P (Obj.map f tile) (-1)
       (fun i => scale i * (p tile - 20) + 2 * err i)
 
-variable [Laws] [Finite S] {p : Price K S} {L : Layout S X} {v : X → K}
+variable [Finite S] {p : Price K S} {L : Layout S X} {v : X → K}
 
 private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
     (hv : IntegralEntries v) {u : LocalIndex K → ℝ} (hu : tax u ≤ -1)
@@ -93,14 +93,12 @@ def FiniteObstruction (K S : Type) [Field K] [NumberField K] (p : Price K S) : P
         AtMost p (Raw.of (L.pow n) (tpow v n - e)).obj
           (n * (p (Raw.of L v).obj - δ))
 
-omit [Laws] in
 lemma eventually_large {c : ℝ} (hc : 0 < c) (a : ℝ) :
     ∀ᶠ n : ℕ in atTop, a ≤ n * c := by
   filter_upwards [tendsto_natCast_atTop_atTop.eventually
     (eventually_ge_atTop (a / c))] with _ hn
   exact (div_le_iff₀ hc).mp hn
 
-omit [Laws] in
 private theorem fits_shift (hv : IntegralEntries v) (a : LocalIndex K → ℝ) :
     ∃ C : ℕ, (0:ℝ) < C ∧ ∀ t, LocalBound t v (a t + C) := by
   obtain ⟨b, hb⟩ := hv.fits

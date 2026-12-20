@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Width
 import Mathlib.Analysis.Fourier.FiniteAbelian.PontryaginDuality
@@ -32,10 +32,11 @@ open scoped Classical
 
 namespace Cap
 
-lemma tp_zero_sum {X G : Type} [AddCommGroup G] [Fintype G]
+lemma bound_zero_sum {X G : Type} [Finite X] [Nonempty X] [AddCommGroup G] [Fintype G]
     {L : Layout Plane X} {a b c : Plane} {f g h : X → G}
     (ha : L.At a f) (hb : L.At b g) (hc : L.At c h) :
-    TP L (fun x => if f x + g x + h x = 0 then 1 else 0) (perim3 a b c * bits G) := by
+    ProfileBound L (fun x => if f x + g x + h x = 0 then 1 else 0) (perim3 a b c * bits G) := by
+  intro v hv
   let M := Layout.triple a b c G
   have sub : M.supp ⊆ ({a, b, c} : Set Plane) :=
     (Layout.supp_prod _ _).trans (Set.union_subset
@@ -44,29 +45,34 @@ lemma tp_zero_sum {X G : Type} [AddCommGroup G] [Fintype G]
         ((Layout.supp_atom _ _).trans (by simp))
         ((Layout.supp_atom _ _).trans (by simp)))))
   let t (ψ : AddChar G ℂ) (x : G × G × G) := ψ (x.1 + x.2.1 + x.2.2)
-  have ht (ψ) : TP M (t ψ) 0 := by
+  have ht (ψ) : v.ρ M (t ψ) ≤ 2 ^ (0 : ℝ) := by
     have h₁ : M.At a (fun x => ψ x.1) := fun _ _ r => congrArg ψ (r.1 rfl)
     have h₂ : M.At b (fun x => ψ x.2.1) := fun _ _ r => congrArg ψ (r.2.1 rfl)
     have h₃ : M.At c (fun x => ψ x.2.2) := fun _ _ r => congrArg ψ (r.2.2 rfl)
-    exact (((h₁.pure.mul h₂.pure).mul h₃.pure).congr (fun x => by
-      simp only [t, AddChar.map_add_eq_mul])).tp
+    rw [Real.rpow_zero]
+    exact v.le_one (((h₁.pure.mul h₂.pure).mul h₃.pure).congr (fun x => by
+      simp only [t, AddChar.map_add_eq_mul]))
 
-  have wt := (TP.sum ((Tensor.width_triangle a b c).subset sub) ht).smul (Fintype.card G : ℂ)⁻¹
+  have sub' : M.supp ⊆ ({a,b,c} : Finset Plane) := by simpa using sub
+  have wt := v.bound_sum sub' (T := t) ht
   rw [zero_add, show bits (AddChar G ℂ) = bits G by rw [bits_eq, bits_eq, AddChar.card_eq]] at wt
   have hl : L.Local M (fun x => (f x, g x, h x)) :=
     ha.local_atom.prod (hb.local_atom.prod hc.local_atom)
-  refine (wt.pull hl).congr (fun x => ?_)
-  simp [t, AddChar.sum_apply_eq_ite]
+  refine (v.pull hl ?_).trans ((v.smul_le _ _ (Fintype.card G : ℂ)⁻¹).trans (wt.trans ?_))
+  · intro x
+    simp [t, AddChar.sum_apply_eq_ite]
+  · exact Real.rpow_le_rpow_of_exponent_le (by norm_num)
+      (mul_le_mul_of_nonneg_right (hv.triangle _ _ _) (bits_nonneg _))
 
 /-- A Boolean mask priced at `p` when applied in any ambient format. -/
 structure Mask (a b c : Plane) (I : Type) (p : ℝ) where
   test : I → I → I → I → I → Prop
   diag (h u v g) : test h u h v g ↔ g = h ∧ u = v
-  tp {X : Type} {L : Layout Plane X} {h₁ u h₂ v g : X → I}
+  bound {X : Type} [Finite X] [Nonempty X] {L : Layout Plane X} {h₁ u h₂ v g : X → I}
       (hh₁ : L.At a h₁) (hu : L.At a u)
       (hh₂ : L.At b h₂) (hv : L.At b v)
       (hg : L.At c g) :
-    TP L (fun x => if test (h₁ x) (u x) (h₂ x) (v x) (g x) then 1 else 0) p
+    ProfileBound L (fun x => if test (h₁ x) (u x) (h₂ x) (v x) (g x) then 1 else 0) p
 
 namespace Code
 
@@ -146,13 +152,14 @@ lemma exists_mask (a b c : Plane) [NeZero m] {I : Type} (e : I ↪ Vec k m)
     Nonempty (Mask a b c I p) := by
   refine ⟨{ test := fun h u h' v g => left (e h) (e u) + right (e h') (e v) + top (e g) = 0
             diag := fun h u v g => by simp [diag]
-            tp := ?_ }⟩
-  intro X L h u h' v g hh hu hh' hv hg
+            bound := ?_ }⟩
+  intro X _ _ L h u h' v g hh hu hh' hv hg w hw
   have hl : L.At a (fun x => left (e (h x)) (e (u x))) :=
     fun x y r => by dsimp; rw [hh x y r, hu x y r]
   have hr : L.At b (fun x => right (e (h' x)) (e (v x))) :=
     fun x y r => by dsimp; rw [hh' x y r, hv x y r]
-  exact (tp_zero_sum hl hr (hg.then_apply (fun z => top (e z)))).mono hp
+  exact (bound_zero_sum hl hr (hg.then_apply (fun z => top (e z))) w hw).trans
+    (Real.rpow_le_rpow_of_exponent_le (by norm_num) hp)
 
 lemma bits_group [NeZero m] : bits (Group' k m) ≤
     Real.logb 2 (4 ^ k * (k + 1 : ℝ)) + ((k:ℝ) + 2) * Real.logb 2 m := by

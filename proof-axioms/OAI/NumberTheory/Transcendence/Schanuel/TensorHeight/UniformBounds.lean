@@ -1,7 +1,7 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Weights
-import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Composition
+import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
 
 /-!
 # Uniform bounds for powers of a family of tensors
@@ -79,7 +79,7 @@ add hidden sites and choose extensions and slopes.
 
 We ask that all powers of the requested menu be finite; this is
 automatic if the menu is finite. -/
-theorem engine [Laws] [Finite S] [Nonempty S]
+theorem engine [Finite S] [Nonempty S]
     (x : Obj K S) (V : Set (Obj K S)) (b : Price K S → ℝ)
     (live : Live V) (finite : ∀ n : ℕ, (V^n).Finite)
     (budget : ∀ i, ∃ y ∈ V, b i ≤ i y)
@@ -91,7 +91,7 @@ theorem engine [Laws] [Finite S] [Nonempty S]
         AsymptoticSpan ((Obj.map f x)^J) U) :
     AsymptoticSpan x V := by
   obtain ⟨r, rfl⟩ := x.exists_rep
-  apply Laws.splice _ _ live
+  apply splice _ _ live
   intro c hc ε he
   let a := -(ε/2 + c + 2 * bits r.X)
   obtain ⟨J, hj, T, _, f, hf, P, ext, U, fund, buy⟩ := finance a

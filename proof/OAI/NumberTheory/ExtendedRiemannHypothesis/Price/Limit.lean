@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
 
@@ -96,31 +96,66 @@ lemma tracks_triv (m : Model l φ) :
   classical
   exact if_congr h rfl rfl
 
+/-- Pointwise convergence of the absolute values suffices to pass all
+absolute value laws to the limit. Nonvanishing uses the inverse in the model. -/
+lemma av_of_tendsto [l.NeBot] (m : Model l φ) {f : A → ℝ}
+    (hf : ∀ x, Tendsto (fun i => w i (φ i x)) l (𝓝 (f x))) :
+    ∃ v : AbsoluteValue A ℝ, ∀ x, v x = f x := by
+  have fm (x y) : f (x*y) = f x * f y :=
+    tendsto_nhds_unique_of_eventuallyEq (hf _) ((hf x).mul (hf y))
+      ((m.mul x y).mono fun i hi => by simp only [hi,map_mul])
+  have f1 : f 1 = 1 :=
+    tendsto_nhds_unique_of_eventuallyEq (hf _) tendsto_const_nhds
+      (m.one.mono fun i hi => by simp only [hi,map_one])
+  refine ⟨⟨⟨f,fm⟩,fun x => ge_of_tendsto' (hf x) (fun i => (w i).nonneg _),?_,?_⟩,fun _ => rfl⟩
+  · intro x
+    change f x = 0 ↔ _
+    constructor
+    · intro hz
+      by_contra h
+      rw [← mul_inv_cancel₀ h, fm, hz, zero_mul] at f1
+      exact zero_ne_one f1
+    · rintro rfl
+      exact tendsto_nhds_unique_of_eventuallyEq (hf _) tendsto_const_nhds
+        (m.zero.mono fun i hi => by simp only [hi,map_zero])
+  · intro x y
+    apply le_of_tendsto_of_tendsto (hf _) ((hf x).add (hf y))
+    filter_upwards [m.add x y] with i hi
+    rw [hi]
+    exact (w i).add_le _ _
+
 lemma track_of_stable [l.NeBot] (m : Model l φ)
     (h : ∀ x, ∃ a, ∀ᶠ i in l, w i (φ i x) = a) :
     ∃ v, Tracks l φ w v := by
   choose f hf using h
-  refine ⟨⟨⟨f, ?_⟩, ?_, ?_, ?_⟩, hf⟩
-  · intro x y
-    obtain ⟨i, hx, hy, hxy, e⟩ := ((hf x).and ((hf y).and ((hf (x*y)).and (m.mul x y)))).exists
-    rw [← hxy, ← hx, ← hy, e, map_mul]
-  · intro x
-    obtain ⟨i, hi⟩ := (hf x).exists
-    change 0 ≤ f x
-    rw [← hi]
-    exact (w i).nonneg _
-  · intro x
-    obtain ⟨i, hi, e⟩ := ((hf x).and (m.eq_zero x)).exists
-    change f x = 0 ↔ _
-    rw [← hi, (w i).eq_zero, e]
-  · intro x y
-    obtain ⟨i, hx, hy, hxy, e⟩ := ((hf x).and ((hf y).and ((hf (x+y)).and (m.add x y)))).exists
-    change f (x + y) ≤ f x + f y
-    rw [← hxy, ← hx, ← hy, e]
-    exact (w i).add_le _ _
+  obtain ⟨v, hv⟩ := m.av_of_tendsto (w := w) (f := f)
+    (fun x => tendsto_const_nhds.congr' (EventuallyEq.symm (hf x)))
+  exact ⟨v, fun x => by rw [hv]; exact hf x⟩
+
+/-- The pure-kernel bound allows passage to a limit even when the absolute
+values of the kernel entries only approach the unit ball. -/
+lemma kernel [Fintype X] [Fintype Y] (P : FlexPrice S v)
+    {L : Layout S X} {M : Layout S Y} {T : X → A} {U : Y → A}
+    {f : X × Y → A} (hf : (L.prod M).Pure f)
+    (h : ∀ y, U y = ∑ x, T x * f (x,y)) :
+    P.val M U ≤ P.val L T + soft 0 (fun z => logBot (v (f z))) := by
+  have hf' : P.val (L.prod M) f ≤ soft 0 (fun z => logBot (v (f z))) := by
+    cases isEmpty_or_nonempty (X × Y) with
+    | inl _ =>
+      rw [P.val_eq_bot.mpr (Subsingleton.elim f 0)]
+      exact bot_le
+    | inr _ =>
+      obtain ⟨z,hz⟩ := Finite.exists_max (fun z => v (f z))
+      rw [P.val_pure hf z hz]
+      exact le_soft le_rfl (fun z => logBot (v (f z))) z
+  refine le_trans ?_ (add_le_add le_rfl hf')
+  rw [← P.val_tmul, funext h]
+  exact (P.val_contract_le M L (fun z => T z.2 * f (z.2,z.1))).trans <|
+    P.val_le_of_pull ((M.local_snd L).prod ((M.local_snd L).prod (M.local_fst L))) (fun _ => rfl)
 
 /-- Flex prices are closed under pointwise limits along a model. -/
-def flexPrice [l.NeBot] (m : Model l φ) (tr : Tracks l φ w v)
+def flexPriceOfTendsto [l.NeBot] (m : Model l φ)
+    (tr : ∀ x, Tendsto (fun i => w i (φ i x)) l (𝓝 (v x)))
     (P : ∀ i, FlexPrice S (w i))
     (p : ∀ {X : Type} [Finite X], Layout S X → (X → A) → WithBot ℝ)
     (hp : ∀ {X : Type} [Finite X] (L : Layout S X) (T : X → A),
@@ -128,8 +163,9 @@ def flexPrice [l.NeBot] (m : Model l φ) (tr : Tracks l φ w v)
     FlexPrice S v where
   val := p
   ultra x y := by
-    obtain ⟨i, hx, hy, hxy, e⟩ := ((tr x).and ((tr y).and ((tr (x+y)).and (m.add x y)))).exists
-    rw [← hxy, ← hx, ← hy, e]
+    apply le_of_tendsto_of_tendsto (tr (x+y)) ((tr x).max (tr y))
+    filter_upwards [m.add x y] with i hi
+    rw [hi]
     exact (P i).ultra _ _
   val_eq_bot := by
     intro X _ L T
@@ -137,9 +173,8 @@ def flexPrice [l.NeBot] (m : Model l φ) (tr : Tracks l φ w v)
     · intro hb
       funext x
       have h : logBot (v (T x)) ≤ p L T := by
-        refine ge_of_tendsto (hp L T) ?_
-        filter_upwards [tr (T x)] with i hi
-        rw [← hi]
+        apply le_of_tendsto_of_tendsto' ((continuous_logBot.tendsto _).comp (tr (T x))) (hp L T)
+        intro i
         exact (P i).entry_le_val L (φ i ∘ T) x
       simpa [hb, logBot] using h
     · rintro rfl
@@ -152,15 +187,33 @@ def flexPrice [l.NeBot] (m : Model l φ) (tr : Tracks l φ w v)
     have he : φ i ∘ tmul T U = tmul (φ i ∘ T) (φ i ∘ U) := funext hi
     rw [he, (P i).val_tmul]
   val_smul L c T := by
-    refine tendsto_nhds_unique_of_eventuallyEq (hp _ _) ((hp L T).const_add _) ?_
-    filter_upwards [tr c, eventually_all.mpr fun x => m.mul c (T x)] with i hi h
+    refine tendsto_nhds_unique_of_eventuallyEq (hp _ _)
+      (((continuous_logBot.tendsto _).comp (tr c)).add (hp L T)) ?_
+    filter_upwards [eventually_all.mpr fun x => m.mul c (T x)] with i h
     have he : φ i ∘ (c • T) = φ i c • (φ i ∘ T) := funext h
-    rw [he, (P i).val_smul, hi]
+    rw [he, (P i).val_smul, Function.comp_apply]
   mono_kernel := by
     intro X Y _ _ L M T U f hf hv h
-    refine le_of_tendsto_of_tendsto (hp M U) (hp L T) ?_
-    filter_upwards [m.pure hf, tr.all f, m.transfer h] with i hi htr h'
-    exact (P i).mono_kernel hi (fun z => (htr z).le.trans (hv z)) h'
+    let := Fintype.ofFinite Y
+    have h0 : soft 0 (fun z => logBot (v (f z))) ≤ 0 := by
+      rw [soft_zero]
+      apply Finset.sup_le
+      intro z _
+      exact (logBot_mono (v.nonneg _) (hv z)).trans logBot_one.le
+    refine le_trans ?_ (add_le_of_nonpos_right h0)
+    refine le_of_tendsto_of_tendsto (hp M U) ((hp L T).add
+      (((continuous_soft le_rfl).tendsto _).comp (tendsto_pi_nhds.mpr
+        (fun z => (continuous_logBot.tendsto _).comp (tr (f z)))))) ?_
+    filter_upwards [m.pure hf, m.transfer h] with i hi h'
+    exact kernel (P i) hi h'
+
+def flexPrice [l.NeBot] (m : Model l φ) (tr : Tracks l φ w v)
+    (P : ∀ i, FlexPrice S (w i))
+    (p : ∀ {X : Type} [Finite X], Layout S X → (X → A) → WithBot ℝ)
+    (hp : ∀ {X : Type} [Finite X] (L : Layout S X) (T : X → A),
+      Tendsto (fun i => (P i).val L (φ i ∘ T)) l (𝓝 (p L T))) :
+    FlexPrice S v :=
+  m.flexPriceOfTendsto (fun x => tendsto_const_nhds.congr' (EventuallyEq.symm (tr x))) P p hp
 
 end Model
 
@@ -184,11 +237,13 @@ lemma Converges.real {P : ∀ i, FlexPrice S (w i)} {Q : FlexPrice S v}
 
 namespace Model
 
-/-- Pointwise compactness (for nonempty site space). -/
-theorem price_limit [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
-    (tr : Tracks u φ w v) (P : ∀ i, Price W (w i)) :
+/-- Pointwise compactness (for nonempty site space) when absolute values converge. -/
+theorem price_limit_of_tendsto [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
+    (tr : ∀ x, Tendsto (fun i => w i (φ i x)) u (𝓝 (v x))) (P : ∀ i, Price W (w i)) :
     ∃ Q : Price W v, Converges u φ (fun i => (P i).toFlexPrice) Q.toFlexPrice := by
   classical
+  have hd (x : A) : ∀ᶠ i in u, w i (φ i x) ≤ v x + 1 :=
+    (tr x).eventually (ge_mem_nhds (lt_add_one _))
   let p {X : Type} [Finite X] (L : Layout S X) (T : X → A) :=
     limUnder u fun i => (P i).val L (φ i ∘ T)
   have hp {X : Type} [Finite X] (L : Layout S X) (T : X → A) :
@@ -197,19 +252,19 @@ theorem price_limit [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
     let s := insert (Classical.arbitrary S) L.finite_supp.toFinset
     have hs : s.Nonempty := Finset.insert_nonempty ..
     have hL : L.supp ⊆ s := by simp [s]
-    obtain ⟨b, hb⟩ := (Set.finite_range (fun x => logBot (v (T x)))).bddAbove
+    obtain ⟨b, hb⟩ := (Set.finite_range (fun x => logBot (v (T x) + 1))).bddAbove
     let B := b + ↑(W s * Real.log (Nat.card X))
     let g i := (P i).val L (φ i ∘ T)
     have he : ∀ᶠ i in u, g i ∈ Set.Icc ⊥ B := by
-      filter_upwards [tr.all T] with i hi
+      filter_upwards [eventually_all.mpr fun x => hd (T x)] with i hi
       exact ⟨bot_le, (P i).val_le_of_entry_le hs hL (fun x =>
-        hb ⟨x, congrArg logBot (hi x).symm⟩)⟩
+        (logBot_mono ((w i).nonneg _) (hi x)).trans (hb ⟨x,rfl⟩))⟩
     obtain ⟨a, _, ha⟩ := isCompact_Icc.ultrafilter_le_nhds (u.map g)
       (le_principal_iff.mpr he)
     exact ⟨a, ha⟩
   obtain ⟨i₀, _⟩ := (u : Filter I).eventually_true.exists
   refine ⟨{
-    toFlexPrice := m.flexPrice tr (fun i => (P i).toFlexPrice) p hp
+    toFlexPrice := m.flexPriceOfTendsto tr (fun i => (P i).toFlexPrice) p hp
     width_nonneg := (P i₀).width_nonneg
     width_singleton := (P i₀).width_singleton
     direct := ?_
@@ -224,6 +279,12 @@ theorem price_limit [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
   rw [he]
   exact (P i).direct hs hL (fun a ha j k x y h hx hy =>
     hT a ha j k x y h (fun e => hx (by simp [e, hi])) (fun e => hy (by simp [e, hi])))
+
+/-- Pointwise compactness (for nonempty site space). -/
+theorem price_limit [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
+    (tr : Tracks u φ w v) (P : ∀ i, Price W (w i)) :
+    ∃ Q : Price W v, Converges u φ (fun i => (P i).toFlexPrice) Q.toFlexPrice := by
+  exact m.price_limit_of_tendsto (fun x => tendsto_const_nhds.congr' (EventuallyEq.symm (tr x))) P
 
 theorem cold_limit {u : Ultrafilter I} (m : Model u φ) (P : ∀ i, ColdPrice (F i)) :
     ∃ Q : ColdPrice A, Converges u φ (fun i => (P i).toFlexPrice) Q.toFlexPrice := by

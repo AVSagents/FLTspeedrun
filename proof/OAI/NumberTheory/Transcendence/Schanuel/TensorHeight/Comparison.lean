@@ -1,7 +1,7 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.UniformBounds
-public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Menu
+public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
 
 /-!
 # Asymptotic order from price comparisons after arbitrary site maps
@@ -78,8 +78,6 @@ lemma spectator (h : Finance D Y) (s : Menu K S) :
     Finance (s*D) (s*Y) := by
   apply credit s
   simpa only [Finance, Price.pay_mul, add_sub_cancel_left] using h
-
-variable [Laws]
 
 lemma buy [Finite S] [Nonempty S] (h : Finance D Y)
     {x z : Obj K S} (hx : x ∈ D) (rel : x.Res z) :

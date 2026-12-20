@@ -1,7 +1,9 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.TreeDefinitions
 public import OAI.NumberTheory.Beal.Calibration.TaperDefinitions
+
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 public section
 noncomputable section
@@ -142,15 +144,6 @@ private theorem mixed (h : Sharp S C D g ε base)
 
 end Algebra
 
-private theorem absorb {i j : ℤ} (x : ℝ) (hi : 1 ≤ i) (hij : i < j) :
-    ∀ᶠ g : Rate in atTop, g.r i + x ≤ g.r j := by
-  filter_upwards [Rate.big_r x, Rate.big_r 2] with g hx h2
-  calc g.r i + x
-    _ ≤ g.r i + g.r i := add_le_add le_rfl (hx.trans (g.r_strictMono.monotone hi))
-    _ = g.r i * 2 := (mul_two _).symm
-    _ ≤ g.r i * g.r 1 := mul_le_mul_of_nonneg_left h2 (g.r_pos _).le
-    _ ≤ g.r j := by rw [← g.r_add]; exact g.r_strictMono.monotone (by omega)
-
 private theorem multiple {P : ℕ → Prop} {m : ℕ} (hm : 0 < m) (h : ∀ᶠ d in atTop, P d) :
     ∃ D : ℕ, m ∣ D ∧ 1 < D ∧ 1 ≤ log D ∧ P D := by
   have hl : Tendsto (fun d : ℕ => log d) atTop atTop :=
@@ -183,14 +176,13 @@ theorem calibration_of_selection (sel : Selection s C) (mv : MovesAPI s) (pol : 
   obtain ⟨B,hB⟩ := mv.pure U _ (sub_nonneg.mpr hwt.le) hw (-2 * log D)
   -- All required moves are fixed before g.
   filter_upwards [sel D hD1 hDl ε hε, htap, Rate.small he, Rate.big_r U,
-    absorb U (by decide : (1:ℤ) ≤ 12000) (by decide : (12000:ℤ) < 500000),
     (Move.idle s D).small_eventually, (Move.neg N).small_eventually,
     (Move.pure htu.le P).small_eventually, (Move.pure hw B).small_eventually,
-    absorb (i := 30000) (j := 40000) (5 * (ε / 7)) (by decide) (by decide),
+    Rate.big_r (5 * (ε / 7)),
     eventually_all.mpr (fun v : ↥small =>
       ((Move.mix (h₁ v) (h₂ v) (V v)).small_eventually).and
-       (absorb (i := 30000) (j := 40000) (gap s t v + 6 * (ε / 7)) (by decide) (by decide)))]
-    with g hs htap' he' hU hU' i n p' b hb m
+       (Rate.big_r (gap s t v + 6 * (ε / 7))))]
+    with g hs htap' he' hU i n p' b hb m
   have herr : g.r (-1500) ≤ ε / 7 := (g.r_strictMono.monotone (by decide)).trans he'
   have hpos : 0 < D^2 := pow_pos (Nat.zero_lt_one.trans hD1) _
   have hdvd : p^2 * T.N ∣ D := (dvd_mul_left ..).trans hD
@@ -201,13 +193,13 @@ theorem calibration_of_selection (sel : Selection s C) (mv : MovesAPI s) (pol : 
   have hδ : ∃ n : ℕ, (p : 𝓞 K) ∣ S.P.stage.δ ^ n := by
     obtain ⟨k,hk⟩ := h.dvd_pow
     exact ⟨k,(Nat.cast_dvd_cast hdvdp).trans hk⟩
-  have hl := lower h pol T (p^2) hpos.ne' (dvd_pow hdvd (by decide)) ht htu.le hU'
+  have hl := lower h pol T (p^2) hpos.ne' (dvd_pow hdvd (by decide)) ht htu.le (by rates)
     (htap' p hp dvd_rfl S hε' h.toRegular hδ ht htu.le
       (hU.trans (g.r_strictMono.monotone (by decide))))
     N hN n herr
   have hm := fun v : ↥small =>
-    mixed h hl herr v (h₁ v) (h₂ v) (V v) (hV v) (m v).1 (m v).2
+    mixed h hl herr v (h₁ v) (h₂ v) (V v) (hV v) (m v).1 (by rates [(m v).2])
   exact ⟨h.toRegular, minus h hl herr _ hw B hB b, fun v hv => (hm ⟨v,hv⟩).1,
-    pureBare h hl htu.le P hP p' hb, fun v hv => (hm ⟨v,hv⟩).2, idle h herr i⟩
+    pureBare h hl htu.le P hP p' (by rates), fun v hv => (hm ⟨v,hv⟩).2, idle h herr i⟩
 
 end OAI.NumberTheory.Beal.Calibration.Tree

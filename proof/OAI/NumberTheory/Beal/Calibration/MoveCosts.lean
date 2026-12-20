@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.MoveBounds
 import OAI.NumberTheory.Beal.Calibration.LatticeApproximation
@@ -63,42 +63,42 @@ lemma vol_zero [DecidableEq i] {A : Matrix i i ℂ} (h : A.det = 1) :
   simp [vol, gram, h]
 
 /-- Eliminate below the diagonal, using rows in order of increasing rank. -/
-structure Orth (r : i → ℕ) (A : Matrix i j ℂ) where
-  inj : Function.Injective r
+structure Orth (r : i ↪ ℕ) (A : Matrix i j ℂ) where
   pos : (gram A).PosDef
   L : Matrix i i ℂ
   diag (x : i) : L x x = 1
   tri {x y} : r x < r y → L x y = 0
   off {x y} : x ≠ y → gram (L * A) x y = 0
 
-lemma orth_exists {r : i → ℕ} {A : Matrix i j ℂ} (hr : Function.Injective r)
+lemma orth_exists {r : i ↪ ℕ} {A : Matrix i j ℂ}
     (ha : (gram A).PosDef) : Nonempty (Orth r A) := by
-  let := LinearOrder.lift' r hr
+  let := LinearOrder.lift' r r.injective
   let : LocallyFiniteOrderBot i :=
     ⟨fun x => {y | y < x}, fun x => {y | y ≤ x}, by simp, by simp⟩
-  let M := LDL.lowerInv ha
-  have hd : (∏ x, M x x) ≠ 0 := by
-    rw [← M.det_of_isLowerTriangular (fun _ _ h => LDL.isLowerTriangular_lowerInv ha h)]
-    exact (isUnit_iff_isUnit_det M |>.mp (isUnit_of_invertible M)).ne_zero
-  let D := diagonal fun x => (M x x)⁻¹
-  refine ⟨hr, ha, D * M, ?_, ?_, ?_⟩
+  refine ⟨ha, LDL.lowerInv ha, ?_, fun h => LDL.isLowerTriangular_lowerInv ha h, ?_⟩
   · intro x
-    rw [diagonal_mul, inv_mul_cancel₀ (Finset.prod_ne_zero_iff.mp hd x (Finset.mem_univ _))]
+    let S := (gram A)ᵀ
+    let := S.toNormedAddCommGroup ha.transpose
+    let := S.toInnerProductSpace ha.transpose.posSemidef
+    have h := congrFun (InnerProductSpace.gramSchmidt_def'' ℂ (Pi.basisFun ℂ i) x) x
+    rw [Pi.add_apply, Finset.sum_apply, Finset.sum_eq_zero, add_zero] at h
+    · simpa [LDL.lowerInv] using h.symm
+    · intro y hy
+      exact mul_eq_zero_of_right _
+          (LDL.isLowerTriangular_lowerInv ha (show y < x from Finset.mem_Iio.mp hy))
   · intro x y h
-    rw [diagonal_mul, show M x y = 0 from LDL.isLowerTriangular_lowerInv ha h, mul_zero]
-  · intro x y h
-    rw [Matrix.mul_assoc, gram_mul, gram_mul, ← LDL.diag_eq_lowerInv_conj]
-    simp [D, LDL.diag, h]
+    rw [gram_mul, ← LDL.diag_eq_lowerInv_conj]
+    simp [LDL.diag, h]
 
 namespace Orth
-variable {r : i → ℕ} {A : Matrix i j ℂ} (O : Orth r A)
+variable {r : i ↪ ℕ} {A : Matrix i j ℂ} (O : Orth r A)
 
 /-- Log lengths after elimination. -/
 def len (x : i) : ℝ :=
   log ‖gram (O.L * A) x x‖ / 2
 
 lemma det [DecidableEq i] : O.L.det = 1 := by
-  let := LinearOrder.lift' r O.inj
+  let := LinearOrder.lift' r r.injective
   rw [det_of_isLowerTriangular _ (fun _ _ h => O.tri h)]
   simp [O.diag]
 
@@ -119,7 +119,7 @@ lemma total [DecidableEq i] :
     ∑ x, O.len x = vol A := by
   simp_rw [len]
   rw [← Finset.sum_div, vol, ← det_gram_mul O.det]
-  let := LinearOrder.lift' r O.inj
+  let := LinearOrder.lift' r r.injective
   rw [det_of_isLowerTriangular (gram (O.L * A)) (fun _ _ h => O.off (ne_of_lt h)), norm_prod,
     log_prod (fun x _ => (O.nz x).ne')]
 
@@ -134,8 +134,7 @@ lemma initial {k : Type*} [Fintype k] [DecidableEq k] (f : k → i)
     refine Fintype.sum_of_injective _ hf _ _ ?_ (fun _ => rfl)
     intro y hy
     rw [O.tri (h x y hy), zero_mul]
-  let W : Orth (r ∘ f) (A.submatrix f id) := {
-    inj := O.inj.comp hf
+  let W : Orth (⟨r ∘ f, r.injective.comp hf⟩) (A.submatrix f id) := {
     pos := O.pos.submatrix hf
     L := O.L.submatrix f f
     diag _ := O.diag _
@@ -159,7 +158,7 @@ as the Z column log-scale w goes to −∞ and zero if `c=0`.
 -/
 section MoveLift
 
-variable {r : Coord m → ℕ} {A : Matrix (Coord m) (Coord m) ℂ}
+variable {r : Coord m ↪ ℕ} {A : Matrix (Coord m) (Coord m) ℂ}
 
 section
 variable (w c : ℝ)
@@ -221,7 +220,7 @@ lemma total_lifted (ha : A.det = 1) :
   simp [Act.logScale, lengths, -Fintype.sum_sum_type, Finset.sum_add_distrib, O.total,
     vol_zero ha]
 
-def liftedRank (r : Coord m → ℕ) : Letter m → ℕ :=
+def liftedRank (r : Coord m ↪ ℕ) : Letter m → ℕ :=
   Sum.elim r (fun _ => Finset.univ.sup r + 1)
 
 lemma tri_lifted {h : Coord m → ℝ}
@@ -233,7 +232,7 @@ lemma tri_lifted {h : Coord m → ℝ}
   rcases i with i | i <;> rcases j with j | j
   · rcases lt_trichotomy (r j) (r i) with e | e | e
     · exact Or.inr ⟨e, hr i j e⟩
-    · rw [O.inj e]; exact Or.inl rfl
+    · rw [r.injective e]; exact Or.inl rfl
     · exact (hne (O.tri e)).elim
   · exact (hne rfl).elim
   · right
@@ -245,19 +244,18 @@ lemma tri_lifted {h : Coord m → ℝ}
 
 end
 
-lemma exists_lift (a : Act K m) (w c : ℝ) (h : Coord m → ℝ) (r : Coord m → ℕ)
+lemma exists_lift (a : Act K m) (w c : ℝ) (h : Coord m → ℝ) (r : Coord m ↪ ℕ)
     (M : (K →+* ℂ) → Matrix (Coord m) (Coord m) ℂ) (P : (K →+* ℂ) → ℝ)
     (hmat : ∀ σ : K →+* ℂ, a.mat.map (fun x => σ x) =
       fromBlocks (M σ) (c • M σ) 0 1)
     (hdet : ∀ σ, (M σ).det = 1)
     (hh : a.h = Sum.elim h (fun _ => 0))
     (hc : c ≠ 0 → ∀ j, 0 ≤ h j)
-    (hi : Function.Injective r)
     (hr : ∀ i j, r j < r i → h i ≤ h j)
     (hpred : ∀ σ (O : Orth r (M σ)), ∑ i, h i * O.len i = P σ) :
     ∃ V : a.Vol w, V.pred = (∑ σ, P σ) + Module.finrank ℚ K * (∑ i, h i) * toll w c := by
   let O (σ) : Orth r (M σ) :=
-    (orth_exists hi (gram_pos (by rw [isUnit_iff_isUnit_det, hdet]; exact isUnit_one))).some
+    (orth_exists (gram_pos (by rw [isUnit_iff_isUnit_det, hdet]; exact isUnit_one))).some
   let V : a.Vol w := {
     len σ := lengths w c (O σ)
     lo σ := liftedL w c (O σ)
@@ -276,33 +274,20 @@ lemma exists_lift (a : Act K m) (w c : ℝ) (h : Coord m → ℝ) (r : Coord m �
   rw [Finset.sum_const, Finset.card_univ, Embeddings.card, nsmul_eq_mul, ← Finset.mul_sum]
 
 /-- A rank function with the first block up front. -/
-def front : Coord m → ℕ :=
-  Sum.elim (fun i => (Fintype.equivFin _ i).val)
-    (fun i => Fintype.card (XCoord m) + i.val)
+def front : Coord m ↪ ℕ :=
+  ((Equiv.sumCongr (Fintype.equivFin _) (Equiv.refl _)).trans finSumFinEquiv).toEmbedding.trans
+    Fin.valEmbedding
 
 lemma front_lt (i : XCoord m) (j : Fin 2) : front (.inl i) < front (m := m) (.inr j) :=
   lt_of_lt_of_le (Fintype.equivFin _ i).isLt (Nat.le_add_right _ _)
 
-lemma front_injective : Function.Injective (front (m := m)) := by
-  rintro (i | i) (j | j) h
-  · exact congrArg _ ((Fintype.equivFin _).injective (Fin.ext h))
-  · exact (front_lt i j).ne h |>.elim
-  · exact (front_lt j i).ne' h |>.elim
-  · exact congrArg _ (Fin.ext (Nat.add_left_cancel h))
-
 /-- With second block up front. -/
-def back : Coord m → ℕ :=
-  Sum.elim (fun i => 2 + (Fintype.equivFin _ i).val) (fun i => i.val)
+def back : Coord m ↪ ℕ :=
+  ((Equiv.sumComm _ _).trans ((Equiv.sumCongr (Equiv.refl _) (Fintype.equivFin _)).trans
+    finSumFinEquiv)).toEmbedding.trans Fin.valEmbedding
 
 lemma back_lt (i : XCoord m) (j : Fin 2) : back (m := m) (.inr j) < back (.inl i) :=
   lt_of_lt_of_le j.isLt (Nat.le_add_right _ _)
-
-lemma back_injective : Function.Injective (back (m := m)) := by
-  rintro (i | i) (j | j) h
-  · exact congrArg _ ((Fintype.equivFin _).injective (Fin.ext (Nat.add_left_cancel h)))
-  · exact (back_lt i j).ne' h |>.elim
-  · exact (back_lt j i).ne h |>.elim
-  · exact congrArg _ (Fin.ext h)
 
 def emb (σ : K →+* ℂ) : 𝓞 K →+* ℂ :=
   σ.comp (algebraMap (𝓞 K) K)
@@ -313,8 +298,8 @@ lemma det_map (M : Matrix (Coord m) (Coord m) (𝓞 K)) (hd : M.det = 1) (σ : K
   ((emb σ).map_det M).symm.trans (hd ▸ _root_.map_one (emb σ))
 
 lemma lift_xOnly (M : Matrix (Coord m) (Coord m) (𝓞 K))
-    (h : Coord m → ℝ) (w : ℝ) (r : Coord m → ℕ) (P : (K →+* ℂ) → ℝ)
-    (hdet : M.det = 1) (hi : Function.Injective r)
+    (h : Coord m → ℝ) (w : ℝ) (r : Coord m ↪ ℕ) (P : (K →+* ℂ) → ℝ)
+    (hdet : M.det = 1)
     (hr : ∀ i j, r j < r i → h i ≤ h j)
     (hpred : ∀ σ (O : Orth r (M.map (emb σ))), ∑ i, h i * O.len i = P σ) :
     ∃ V : (Act.xOnly M h).Vol w, V.pred = ∑ σ, P σ := by
@@ -322,7 +307,7 @@ lemma lift_xOnly (M : Matrix (Coord m) (Coord m) (𝓞 K))
       fromBlocks (M.map (emb σ)) ((0 : ℝ) • M.map (emb σ)) 0 1 := by
     ext (i | i) (j | j) <;> simp [Act.xOnly, one_apply, apply_ite (emb σ)]
   simpa using exists_lift (Act.xOnly M h) w 0 h r (fun σ => M.map (emb σ)) P
-    hmat (det_map M hdet) rfl (by simp) hi hr hpred
+    hmat (det_map M hdet) rfl (by simp) hr hpred
 
 end MoveLift
 
@@ -428,7 +413,7 @@ lemma head_len (σ : K →+* ℂ) {A : Matrix (Coord s.m) (Coord s.m) ℂ}
 lemma exists_pure (U t : ℝ) (htu : t ≤ U) (w : ℝ) :
     ∃ V : (Act.pure s U t).Vol w, V.pred = (U - t) * finrank ℚ K * s.j := by
   rw [mul_assoc, ← sum_localJ, Finset.mul_sum]
-  refine lift_xOnly _ _ w front _ (cipher_det s) front_injective ?_ ?_
+  refine lift_xOnly _ _ w front _ (cipher_det s) ?_ ?_
   · rintro (i | i) (j | j) h
     · exact le_rfl
     · exact (front_lt i j).not_gt h |>.elim
@@ -513,19 +498,14 @@ lemma pred_flag (U t : ℝ) (O : Orth front (basisA s v σ)) :
 lemma flagH_front {U t : ℝ} (h : t + (s.flag v).w / 2 ≤ U)
     (i j : Coord s.m) (hij : front j < front i) :
     flagH s U t v i ≤ flagH s U t v j := by
-  have hh : t - (s.flag v).w / 2 ≤ t + (s.flag v).w / 2 := by
-    linarith only [(s.flag v).w_nonneg]
   rcases i with i | i <;> rcases j with j | j
   · exact le_rfl
   · exact (front_lt i j).not_gt hij |>.elim
-  · fin_cases i
-    · exact h
-    · exact hh.trans h
-  · have : j < i := Nat.lt_of_add_lt_add_left hij
-    have hi : i = 1 := by omega
-    have hj : j = 0 := by omega
-    rw [hi, hj]
-    exact hh
+  · fin_cases i <;> simp [flagH] <;> linarith [(s.flag v).w_nonneg]
+  · have hji : j < i := Nat.lt_of_add_lt_add_left hij
+    rw [show i = 1 by omega, show j = 0 by omega]
+    simp [flagH]
+    linarith [(s.flag v).w_nonneg]
 
 lemma exists_mix (U t : ℝ) (ht : 0 ≤ t - (s.flag v).w / 2)
     (hu : t + (s.flag v).w / 2 ≤ U) (w : ℝ) :
@@ -537,7 +517,7 @@ lemma exists_mix (U t : ℝ) (ht : 0 ≤ t - (s.flag v).w / 2)
   rw [mul_assoc (U - t), mul_comm _ (s.flag v).w, mul_assoc (s.flag v).w, ← hS,
     ← sum_localJ, Finset.mul_sum, Finset.mul_sum (a := (s.flag v).w),
     ← Finset.sum_add_distrib]
-  refine exists_lift _ w 1 _ front (basisA s v) _ ?_ (basisA_det s v) rfl ?_ front_injective
+  refine exists_lift _ w 1 _ front (basisA s v) _ ?_ (basisA_det s v) rfl ?_
     (flagH_front s v hu) (fun σ => pred_flag s v σ U t)
   · intro σ
     change (Act.mix s U t v).mat.map (emb σ) = _
@@ -725,7 +705,7 @@ lemma exists_neg (U t ε : ℝ) (htu : t ≤ U) (he : 0 < ε) :
     · exact neg_le_neg htu
     · exact (back_lt j i).not_gt h |>.elim
     · exact le_rfl
-  obtain ⟨V, hV⟩ := lift_xOnly _ _ w _ _ (backward_det s n B) back_injective hr
+  obtain ⟨V, hV⟩ := lift_xOnly _ _ w back _ (backward_det s n B) hr
     (fun σ => pred_negative s n B σ U t)
   exact ⟨V, hV.trans_le hB⟩
 

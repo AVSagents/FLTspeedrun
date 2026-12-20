@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
@@ -10,7 +10,7 @@ import Mathlib.NumberTheory.NumberField.ProductFormula
 * `Place.product_formula` in additive form with weights (for absolute heights).
 * `Emb.place` and counting embeddings.
 * Invariance of weighted sums under extension of the field.
-* Identifying weighted sums with the adelic mean.
+* Computing each rational-place contribution as a finite average.
 -/
 
 @[expose] public section
@@ -93,30 +93,6 @@ lemma finsum_fiber (hf : HasFiniteSupport f) :
   change (if p a = b then f a else 0) ≠ 0 at h
   exact (Set.Finite.mem_toFinset hf).mpr (fun h0 => h (by simp [h0]))
 
-lemma hasFiniteSupport_fiber (hf : HasFiniteSupport f) :
-    HasFiniteSupport fun b => ∑ᶠ a, if p a = b then f a else 0 := by
-  refine (hf.image p).subset ?_
-  intro b h
-  by_contra! hb
-  apply h
-  refine finsum_eq_zero_of_forall_eq_zero ?_
-  intro a
-  split
-  · exact not_not.mp fun h0 => hb ⟨a,h0,by assumption⟩
-  · rfl
-
-lemma hasSum_finsum [TopologicalSpace M] (hf : HasFiniteSupport f) :
-    HasSum f (∑ᶠ a, f a) := by
-  rw [finsum_eq_sum f hf]
-  apply hasSum_sum_of_ne_finset_zero
-  intro b h
-  exact notMem_support.mp (fun hb => h ((Set.Finite.mem_toFinset hf).mpr hb))
-
-lemma hasSum_fiber [TopologicalSpace M] (hf : HasFiniteSupport f) :
-    HasSum (fun b => ∑ᶠ a, if p a = b then f a else 0) (∑ᶠ a, f a) := by
-  rw [← finsum_fiber p hf]
-  exact hasSum_finsum (hasFiniteSupport_fiber p hf)
-
 end
 
 namespace Emb
@@ -124,26 +100,29 @@ namespace Emb
 attribute [local instance] primes_fact
 
 /-- Place induced by an embedding. -/
-def place : Emb K → Place K
-  | ⟨none, σ⟩ => .inf (.mk σ)
-  | ⟨some _, σ⟩ => (PPlace.ofEmb σ).place
+def place : (b : Option Nat.Primes) → (K →+* closureAt b) → Place K
+  | none, σ => .inf (.mk σ)
+  | some _, σ => (PPlace.ofEmb σ).place
 
-@[simp] lemma base_place (σ : Emb K) : σ.place.base = σ.base := by
-  rcases σ with ⟨(_ | p), σ⟩
+@[simp] lemma base_place {b : Option Nat.Primes} (σ : K →+* closureAt b) :
+    (place b σ).base = b := by
+  cases b
   · rfl
   · exact congrArg some (Subtype.ext (PPlace.ofEmb σ).property)
 
-@[simp] lemma place_abv (σ : Emb K) : σ.place.abv = σ.abv := by
-  rcases σ with ⟨(_ | p), σ⟩
-  · rfl
-  · exact AbsoluteValue.ext (PPlace.abv_ofHom p.val σ)
-
-lemma place_comap (f : K →+* L) (σ : Emb L) :
-    (σ.comap f).place = σ.place.comap f :=
-  Place.ext (by simp)
+lemma place_comap (f : K →+* L) {b : Option Nat.Primes} (σ : L →+* closureAt b) :
+    place b (σ.comp f) = (place b σ).comap f := by
+  cases b with
+  | none => rfl
+  | some p =>
+    refine congrArg Place.fin (FinPlace.abv_injective (AbsoluteValue.ext fun x => ?_))
+    change (PPlace.ofHom p.val (σ.comp f)).val.abv x =
+      ((PPlace.ofEmb σ).val.comap f).abv x
+    rw [FinPlace.abv_comap, PPlace.abv_ofHom, PPlace.ofEmb, PPlace.abv_ofHom]
+    rfl
 
 lemma card_place_fiber (v : Place K) :
-    Nat.card {σ : K →+* closureAt v.base // place ⟨v.base,σ⟩ = v} = v.deg := by
+    Nat.card {σ : K →+* closureAt v.base // place v.base σ = v} = v.deg := by
   cases v with
   | inf w =>
     have h : Nat.card {σ : K →+* ℂ // InfinitePlace.mk σ = w} = w.mult := by
@@ -158,10 +137,10 @@ lemma card_place_fiber (v : Place K) :
     exact (Place.fin.injEq _ _).to_iff
 
 lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
-    (𝔼 σ : K →+* closureAt b, f (place ⟨b,σ⟩)) =
+    (𝔼 σ : K →+* closureAt b, f (place b σ)) =
       ∑ᶠ v : Place K, if v.base = b then v.weight * f v else 0 := by
   rw [Finset.expect_eq_sum_div_card, Finset.card_univ, NumberField.Embeddings.card,
-    div_eq_mul_inv, ← finsum_sum_filter (fun σ => place ⟨b,σ⟩), finsum_mul]
+    div_eq_mul_inv, ← finsum_sum_filter (fun σ => place b σ), finsum_mul]
   refine finsum_congr fun v => ?_
   split
   · rename_i h
@@ -179,26 +158,6 @@ lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
     exact (h ((congrArg Place.base (Finset.mem_filter.mp hσ).2.symm).trans
       (base_place _))).elim
 
-variable {E : Type*} [Field E]
-
-variable [CharZero E] [Algebra.IsAlgebraic ℚ E]
-
-lemma contribution_comp_place (i : K →+* E) (f : Place K → ℝ) (b) :
-    contribution b (fun σ => f (σ.comap i).place) =
-      ∑ᶠ v : Place K, if v.base = b then v.weight * f v else 0 :=
-  (localMean_comp i (fun σ => f (place ⟨b,σ⟩))).trans (expect_place b f)
-
-lemma mean_comp_place (i : K →+* E) (f : Place K → ℝ) (hf : HasFiniteSupport f) :
-    mean E (fun σ => f (σ.comap i).place) =
-      ∑ᶠ v : Place K, v.weight * f v := by
-  apply mean_eq_of_hasSum
-  simp_rw [contribution_comp_place]
-  exact hasSum_fiber Place.base (hf.mul_right Place.weight)
-
-lemma mean_place (f : Place K → ℝ) (hf : HasFiniteSupport f) :
-    mean K (fun σ => f σ.place) = ∑ᶠ v, v.weight * f v :=
-  mean_comp_place (RingHom.id K) f hf
-
 end Emb
 
 namespace Place
@@ -209,9 +168,15 @@ lemma hasFiniteSupport_comap (i : K →+* L) {M : Type*} [Zero M] {f : Place K �
 
 lemma weighted_comap (i : K →+* L) {f : Place K → ℝ} (hf : HasFiniteSupport f) :
     (∑ᶠ w : Place L, w.weight * f (w.comap i)) = ∑ᶠ v, v.weight * f v := by
-  rw [← Emb.mean_comp_place i f hf]
-  simp_rw [Emb.place_comap]
-  exact (Emb.mean_place _ (hasFiniteSupport_comap i hf)).symm
+  -- Group by rational place. Each sum is a finite average, unchanged
+  -- because every embedding of K has the same number of extensions to L.
+  rw [← finsum_fiber (f := fun w => w.weight * f (w.comap i)) base
+      ((hasFiniteSupport_comap i hf).mul_right weight),
+    ← finsum_fiber (f := fun v => v.weight * f v) base (hf.mul_right weight)]
+  refine finsum_congr fun b => ?_
+  rw [← Emb.expect_place b (fun w => f (w.comap i)), ← Emb.expect_place b f,
+    ← Emb.expect_comp i]
+  exact Finset.expect_congr rfl (fun σ _ => congrArg f (Emb.place_comap i σ).symm)
 
 lemma sum_weight_comap [DecidableEq (Place K)] (i : K →+* L) (v : Place K) :
     (∑ᶠ w : Place L, if w.comap i = v then w.weight else 0) = v.weight := by

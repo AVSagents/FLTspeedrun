@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height.Spec
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Relay
@@ -6,7 +6,7 @@ import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Relay
 /-!
 # Thermalization of the height bound
 
-The height obstruction plus TP upper bound yield the desired
+The height obstruction plus transfer of profile bounds yield the desired
 product formula at each field of interest (for the very same cold
 price).
 -/
@@ -40,7 +40,7 @@ private def Setting.samples (C : Setting K) (htp : C.H.tpUpper)
   av_map := C.av_apply v
   upper L _ h := upper (p v).property.1 L h
 
-/-- Product formula from height and TP upper bound. -/
+/-- Product formula from height and transfer of profile bounds. -/
 public theorem thermalize (H : ColdPrice K) (height : H.height) (htp : H.tpUpper) :
     H.ProductFormulaAt (RingHom.id K) := by
   intro X _ L T hT h s t ht

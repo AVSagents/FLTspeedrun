@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Comparison
@@ -219,7 +219,7 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
     exact lower h sale.live (q'.pull F) (off _)
 
 /-- The fence on all finite arrangements from a square price. -/
-theorem fence_square [Laws] (H : Price K Plane) (metric : H.d = dist)
+theorem fence_square (H : Price K Plane) (metric : H.d = dist)
     (sq : Square H) [Finite S] [Nonempty S] (s : S → Plane) :
     FiniteObstruction K S (H.pull s) := by
   apply fence_of_no_discount

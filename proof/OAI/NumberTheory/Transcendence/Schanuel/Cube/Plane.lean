@@ -1,7 +1,8 @@
-module -- Specialize price convexity for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
+import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 @[expose] public section
 noncomputable section
@@ -40,10 +41,10 @@ private lemma minimal {D : Set (Price K S)} (h : IsCompact D) (hne : D.Nonempty)
       hp'
     ((eventually_ge_atTop (⟨z, hz⟩ : c)).mono fun _ g => g x)
 
-lemma compact_plane [Geometry K] : IsCompact {p : Price K Plane | p.d = dist} :=
+lemma compact_plane : IsCompact {p : Price K Plane | p.d = dist} :=
   Geodesic.proper.isCompact_preimage (isCompact_singleton (x := dist))
 
-lemma base [Laws] [NumberField K] [Geometry K] : ∃ H : Price K Plane, Base H :=
+lemma base [Laws] [NumberField K] : ∃ H : Price K Plane, Base H :=
   let ⟨H, h, m⟩ := minimal compact_plane (Laws.plane K)
   ⟨H, h, m⟩
 
@@ -62,9 +63,8 @@ private lemma zoom_d {p : Price K Plane} (h : p.d = dist) {t : ℝ} (ht : 0 < t)
     inv_mul_cancel_left₀ ht.ne']
 
 section
-variable [Laws] [Geometry K] {p : Price K Plane}
+variable [Geometry K] {p : Price K Plane}
 
-omit [Laws] in
 private lemma convex (h : p.d = dist) (f g : S → Plane)
     {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) (x) :
     p.pull (fun i => (1-t) • f i + t • g i) x ≤
@@ -79,7 +79,7 @@ private lemma zoom_le (h : p.d = dist) {t : ℝ} (ht : 0 < t) (hle : t ≤ 1)
     (x) : zoom p ht x ≤ p x := by
   rw [zoom, Price.scale_apply, inv_mul_le_iff₀ ht]
   have g := convex h (fun _ => 0) id ⟨ht.le, hle⟩ x
-  rw [Geodesic.pull_id, show p.pull (fun _ => 0) x = 0 from Laws.colocate ..] at g
+  rw [Geodesic.pull_id, show p.pull (fun _ => 0) x = 0 from Price.colocate ..] at g
   simpa only [mul_zero, smul_zero, zero_add, id_eq] using g
 
 omit [Geometry K] in
@@ -90,7 +90,7 @@ private lemma homogeneous (h : ∀ {t : ℝ} (ht : 0 < t), t ≤ 1 → zoom p ht
     exact congrArg (fun q : Price K Plane => q x) (h ht hle)
   intro t ht x
   rcases ht.eq_or_lt with rfl|ht
-  · simp only [zero_smul, zero_mul]; exact Laws.colocate ..
+  · simp only [zero_smul, zero_mul]; exact Price.colocate ..
   rcases le_total t 1 with le|le
   · exact small t ht le x
   have g := small t⁻¹ (by positivity) (inv_le_one_of_one_le₀ le) (Obj.map (t • ·) x)
@@ -101,7 +101,6 @@ private lemma homogeneous (h : ∀ {t : ℝ} (ht : 0 < t), t ≤ 1 → zoom p ht
 lemma Base.homog (h : Base p) : Homog p :=
   homogeneous fun ht hle => h.minimal _ (zoom_d h.dist ht) (zoom_le h.dist ht hle)
 
-omit [Laws] in
 lemma Homog.add (h : Homog p) (hd : p.d = dist)
     (f g : S → Plane) (x) :
     p.pull (fun i => f i + g i) x ≤ p.pull f x + p.pull g x := by
@@ -115,27 +114,18 @@ end
 
 /-! ### Conic profile -/
 
-private lemma base_edge (e : K →+* ℂ) (a b : S) :
-    Obj.base e (Raw.edge K a b (Fin 2)).obj = (Raw.edge ℂ a b (Fin 2)).obj := by
-  apply congrArg (fun t => (Raw.of (Layout.wire a b (Fin 2)) t).obj)
-  show (fun i => e (wire _ K i)) = _
-  ext; simp [wire]
-
 private lemma extends_homog [Laws] (p : Price K Plane) (hd : p.d = dist)
     (h : Homog p) (e : K →+* ℂ) :
     ∃ q : Price ℂ Plane, q.d = dist ∧ Homog q ∧ ∀ x, q (Obj.base e x) = p x := by
   have := Geodesic.geometry (RingHom.id ℂ)
   let D := {q : Price ℂ Plane | ∀ x, q (Obj.base e x) = p x}
-  have dist' (q) (hq : q ∈ D) : q.d = dist := by
-    rw [← hd]
-    funext a b
-    rw [Price.d, ← base_edge e]; exact hq _
+  have dist' (q) (hq : q ∈ D) : q.d = dist := (extended_d e p q hq).trans hd
   have cmp : IsCompact D := compact_plane.of_isClosed_subset
     (by
       unfold D; rw [ofPred_forall]
       exact isClosed_iInter fun x => isClosed_eq (Price.continuous_eval _) continuous_const)
     (fun q hq => dist' q hq)
-  obtain ⟨q, hq, m⟩ := minimal cmp (Laws.lift e p)
+  obtain ⟨q, hq, m⟩ := minimal cmp (extend_field e p)
   have dq := dist' q hq
   refine ⟨q, dq, homogeneous ?_, hq⟩
   intro t ht le
@@ -152,7 +142,7 @@ lemma Base.profile [Laws] {p : Price K Plane} (h : Base p) (e : K →+* ℂ) :
   have := Geodesic.geometry e
   obtain ⟨q, hd, hom, ext⟩ := extends_homog p h.dist h.homog e
   have cx := Geodesic.geometry (RingHom.id ℂ)
-  obtain ⟨v, hv⟩ := Laws.profile q
+  obtain ⟨v, hv⟩ := TensorPrice.profile q
   have log {X} [Finite X] [Nonempty X] (L : Layout Plane X) T :
       v.log L T = q (Raw.of L T).obj := by
     rw [Flat.Profile.log, hv]

@@ -1,8 +1,10 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.TreeValidity
 public import OAI.NumberTheory.Beal.Calibration.TreeClose
 import OAI.NumberTheory.Beal.Packet.Laws
+
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 public section
 noncomputable section
@@ -20,44 +22,21 @@ namespace Run
 
 section Estimates
 
-variable {i j k : ℤ} {x y : ℝ}
-
-private lemma r_mul (hx : x ≤ g.r i) (hy : y ≤ g.r j)
-    (h : 0 ≤ y := by positivity) : x * y ≤ g.r (i+j) :=
-  (mul_le_mul hx hy h (g.r_pos _).le).trans_eq (g.r_add ..).symm
-
-private lemma r_two : 2 ≤ g.r 1 :=
-  (show (2:ℝ) ≤ 10^30 by norm_num).trans g.big.le
-
-private lemma grow (hx : x ≤ g.r i) (h : i ≤ k := by decide) : x ≤ g.r k :=
-  hx.trans (g.r_strictMono.monotone h)
-
-private lemma r_add (hx : x ≤ g.r i) (hy : y ≤ g.r j)
-    (hi : i < k := by decide) (hj : j < k := by decide) : x + y ≤ g.r k :=
-  (add_le_add hx hy).trans (step_sum hi hj).le
+variable {x y : ℝ}
 
 private lemma level_r (hl : l ≤ g.n 10000) : (l:ℝ) ≤ g.r 10000 :=
   (Nat.cast_le.mpr hl).trans_eq (g.cast_n _)
 
 private lemma depth (hl : l ≤ g.n 10000) (h : |x - g.r 11000| ≤ l * g.r 1) :
     x ∈ Set.Icc (g.r 6000) (g.r 12000) := by
-  have he := r_mul (level_r hl) (le_refl (g.r 1))
-  obtain ⟨hx,hy⟩ := abs_sub_le_iff.mp (h.trans he)
-  constructor
-  · exact le_of_add_le_add_right
-      ((step_sum (by decide) (by decide)).le.trans (sub_le_iff_le_add'.mp hy))
-  · exact (sub_le_iff_le_add.mp hx).trans (step_sum (by decide) (by decide)).le
+  rw [show x = x - g.r 11000 + g.r 11000 by ring]
+  constructor <;> rates
 
 private lemma length (hl : l ≤ g.n 10000) (h : |x - 2*y| ≤ l * g.r 1)
     (hy : y ∈ Set.Icc (g.r 490000) (g.r 510000)) :
     x ∈ Set.Icc 0 (g.r 600000) := by
-  have he := r_mul (level_r hl) (le_refl (g.r 1))
-  obtain ⟨hx,hx'⟩ := abs_sub_le_iff.mp (h.trans he)
-  have hp := (g.r_pos _).le.trans hy.1
-  constructor
-  · have hlow : g.r (10000+1) ≤ y := (g.r_strictMono.monotone (by decide)).trans hy.1
-    linear_combination hx' + hlow + hp
-  · exact (sub_le_iff_le_add.mp hx).trans (r_add le_rfl (r_mul r_two hy.2))
+  rw [show x = x - 2*y + 2*y by ring]
+  constructor <;> rates
 
 variable (r : Run s C D g ε)
 
@@ -65,16 +44,10 @@ private lemma width_bounds {n : ℕ} (hl : l ≤ g.n 10000)
     (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l)) :
     (r.fam.leaf n).width ∈ Set.Icc (g.r 490000) (g.r 510000) := by
   rw [r.good.width_eq]
-  constructor
-  · have hn' : g.r 500000 ≤ n := (g.cast_n 500000).symm.trans_le (Nat.cast_le.mpr hn.1)
-    apply le_add_of_nonneg_of_le (Leaf.width_nonneg _)
-    exact ((g.r_strictMono.monotone (by decide)).trans hn').trans
-      (le_mul_of_one_le_right (by positivity) r.log_one)
-  · have hn' : (n:ℝ) ≤ g.r 501000 := by
-      refine (Nat.cast_le.mpr hn.2).trans ?_
-      rw [Nat.cast_add, g.cast_n, Nat.cast_mul, Nat.cast_ofNat]
-      exact r_add le_rfl (r_mul r_two (level_r hl))
-    exact r_add r.good.width_zero (r_mul hn' r.bounds.step (zero_le_one.trans r.log_one))
+  have hn' := Nat.cast_le (α := ℝ) |>.mpr hn.2
+  rw [Nat.cast_add, g.cast_n, Nat.cast_mul, Nat.cast_ofNat] at hn'
+  constructor <;> rates [Leaf.width_nonneg (r.fam.leaf 0), r.good.width_zero,
+    r.bounds.step, r.log_one]
 
 private lemma log_lo :
     log (band s g l).lo = (g.r 10000 - l) * g.r 50000 + log s.band.lo := by
@@ -91,13 +64,11 @@ include r
 private lemma band_lo (hl : l ≤ g.n 10000) :
     exp (-g.r 70000) ≤ (band s g l).lo := by
   rw [← le_log_iff_exp_le (band s g l).pos, log_lo]
-  apply le_add_of_nonneg_of_le
-  · exact mul_nonneg (sub_nonneg.mpr (level_r hl)) (g.r_pos _).le
-  · exact (abs_le.mp (grow r.bounds.band_lo)).1
+  rates [r.bounds.band_lo]
 
 private lemma band_hi : (band s g l).hi ≤ exp (g.r 70000) := by
   rw [← log_le_iff_le_exp (band s g l).hi_pos, log_hi]
-  exact r_add (r_mul (sub_le_self _ (by positivity)) le_rfl) (abs_le.mp r.bounds.band_hi).2
+  rates [r.bounds.band_hi]
 
 omit r in
 private lemma separation {t : ℕ} (ht : t < l) :
@@ -108,7 +79,7 @@ private lemma separation {t : ℕ} (ht : t < l) :
 private lemma band_apart {t : ℕ} (ht : t < l) :
     (band s g l).hi ≤ (band s g t).lo := by
   rw [← log_le_log_iff (band s g l).hi_pos (band s g t).pos, log_hi, log_lo]
-  have h : s.band.len ≤ g.r 50000 := grow r.bounds.band_len
+  have h : s.band.len ≤ g.r 50000 := by rates [r.bounds.band_len]
   rw [s.band.len_eq] at h
   linear_combination h + separation (g := g) ht
 
@@ -117,8 +88,8 @@ private lemma freq_bounds {t : ℕ} (ht : t < l) (hl : l ≤ g.n 10000) :
   constructor
   · rw [freq, le_div_iff₀ (exp_pos _), ← exp_add,
       ← le_log_iff_exp_le (band s g t).pos, log_lo]
-    have h := step_sum (g := g) (by decide : (49000:ℤ) < 50000) (by decide : (1:ℤ) < 50000)
-    linear_combination separation (g := g) ht + h.le + (abs_le.mp r.bounds.band_lo).1
+    have h : g.r 49000 + g.r 1 ≤ g.r 50000 := by rates
+    linear_combination separation (g := g) ht + h + (abs_le.mp r.bounds.band_lo).1
   · have hp : 1 ≤ freq g l :=
       one_le_exp (mul_nonneg (sub_nonneg.mpr (level_r hl)) (g.r_pos _).le)
     exact (div_le_self (band s g t).pos.le hp).trans ((band s g t).lt.le.trans (r.band_hi))
@@ -136,7 +107,8 @@ private lemma Valid.count (hx : r.Valid l x) : Fintype.card J ≤ g.n 12000 := b
   apply (Fintype.card_le_of_injective f hf).trans
   rw [Fintype.card_prod, Fintype.card_fin, ← Nat.card_eq_fintype_card,
     IsGalois.card_aut_eq_finrank, ← Nat.cast_le (α := ℝ), Nat.cast_mul, g.cast_n]
-  exact grow (r_mul (level_r hx.level) r.bounds.degree)
+  exact (mul_le_mul (level_r hx.level) r.bounds.degree (by positivity) (by positivity)).trans
+    (by rates)
 
 variable [Nonempty A]
 
@@ -217,11 +189,11 @@ private theorem Chosen.sharp (hx : r.Chosen l x) :
   toRegular := hx.regular
   dvd_pow := r.good.dvd_pow
   lower := by
-    refine le_trans ?_ (r.idle_lower x l hx.sound (fun i => grow (depth hx.level (hx.h i)).2))
-    exact sub_le_sub_left (grow (r_mul r.bounds.letters (r_mul r_two le_rfl))) _
+    refine le_trans ?_ (r.idle_lower x l hx.sound (fun i => by rates [(depth hx.level (hx.h i)).2]))
+    exact sub_le_sub_left (by rates [r.bounds.letters]) _
   upper a ha := by
     refine (upper_exact a hx (hx.toValid.child hx.room ha)).trans ?_
-    exact add_le_add le_rfl (grow (r_mul r.bounds.letters le_rfl))
+    exact add_le_add le_rfl (by rates [r.bounds.letters])
   bare a ha hm := by
     have hy := hx.toValid.child hx.room ha
     refine (bare_exact a hx hm hy hy.erase
@@ -229,10 +201,8 @@ private theorem Chosen.sharp (hx : r.Chosen l x) :
     have hh : (r.snap l x).h ≤ g.r 12000 :=
       Finset.expect_le Finset.univ_nonempty
         (fun i _ => (Nat.cast_le.mpr (hx.regular.count i)).trans_eq (g.cast_n _))
-    have hh0 : 0 ≤ (r.snap l x).h := Finset.expect_nonneg (fun _ _ => Nat.cast_nonneg _)
-    exact add_le_add le_rfl (r_add (r_mul r.bounds.letters le_rfl)
-      (r_mul (r_mul (r_mul r_two r.bounds.band_len s.band.len_pos.le) le_rfl)
-        (r_add (k := 13000) (r_mul r.bounds.letters hh) r.bounds.degree)))
+    exact add_le_add le_rfl (by
+      rates [r.bounds.letters, r.bounds.band_len, s.band.len_pos, r.bounds.degree])
 
 private theorem bottleneck (s : ℕ → Set ℝ) (b τ : ℝ) (n : ℕ)
     (h₀ : ∃ x ∈ s 0, b ≤ x)
@@ -262,7 +232,7 @@ private theorem exists_sharp (r : Run s C D g ε) :
     rintro _ ⟨A,J,f,d,ne,fj,x,hx,rfl⟩
     refine hx.gap_le.trans_lt ?_
     rw [g.cast_n, ← g.r_add, neg_add_eq_sub, lt_sub_iff_add_lt]
-    exact step_sum (by decide) (by decide)
+    rates
   obtain ⟨l,hl,_,⟨A,J,f,d,ne,fj,x,hx,rfl⟩,h⟩ := bottleneck _ _ _ _ h₀ hn
   have hc : r.Chosen l x := ⟨hx,hl,h⟩
   exact ⟨_,A,f,ne,_,_,hc.sharp⟩

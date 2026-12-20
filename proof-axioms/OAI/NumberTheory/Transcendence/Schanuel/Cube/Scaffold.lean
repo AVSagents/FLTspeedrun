@@ -1,4 +1,4 @@
-module -- Specialize price convexity for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Displacement
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Plane
@@ -117,20 +117,20 @@ lemma expense_le (q : Price K (Sites ι r b))
   gcongr with c
   exact h c
 
-lemma pins_le [Laws] (q : Price K (Sites ι r b)) (c) :
+lemma pins_le (q : Price K (Sites ι r b)) (c) :
     (q.pull Sum.inl).width (pins c) ≤ q.width (span b c) := by
   rw [Price.width_pull]
-  apply Laws.width_mono
+  apply Price.width_mono
   rintro _ ⟨z, rfl⟩
   exact ⟨.inl z, rfl⟩
 
-lemma expense_ge [Laws] (q : Price K (Sites ι r b)) :
+lemma expense_ge (q : Price K (Sites ι r b)) :
     J ι r b * baseline (q.pull Sum.inl) ≤ q (scaffold K ι r b).obj := by
   rw [expense, baseline]
   gcongr with c
   exact pins_le q c
 
-lemma width_gap [Laws] (q : Price K (Sites ι r b)) {g : ℝ}
+lemma width_gap (q : Price K (Sites ι r b)) {g : ℝ}
     (h : q (scaffold K ι r b).obj ≤ J ι r b * (baseline (q.pull Sum.inl) + g)) (c) :
     q.width (span b c) - (q.pull Sum.inl).width (pins c) ≤ r.h ^ 2 * g := by
   rw [expense, mul_le_mul_iff_right₀ (Nat.cast_pos.mpr (J_pos ..)), ← sub_le_iff_le_add',
@@ -139,7 +139,7 @@ lemma width_gap [Laws] (q : Price K (Sites ι r b)) {g : ℝ}
   refine le_trans (mul_le_mul_of_nonneg_left ?_ (by positivity)) h
   exact single_le_sum (fun i _ => sub_nonneg.mpr (pins_le q i)) (mem_univ c)
 
-lemma rough [Laws] [Nonempty ι] {B' : Type}
+lemma rough [Nonempty ι] {B' : Type}
     (f : Boundary ι r → B') (p : Price K B') :
     ∃ q' : Price K (B' ⊕ Hidden ι r b), q'.pull Sum.inl = p ∧
       let q := q'.pull (Sum.map f id)
@@ -154,7 +154,7 @@ lemma rough [Laws] [Nonempty ι] {B' : Type}
   have hw (c : Cell ι r) : q.width (span b c) ≤ p.width f := by
     unfold q
     rw [Price.width_pull]
-    apply Laws.width_mono
+    apply Price.width_mono
     rintro _ ⟨z|x, rfl⟩
     · exact ⟨pins c z, rfl⟩
     · exact ⟨a, rfl⟩
@@ -166,7 +166,7 @@ lemma rough [Laws] [Nonempty ι] {B' : Type}
       _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul, budget, Nat.cast_mul]; ring
   · intro i W
     rw [Price.pull_apply, Device.place, Obj.map_map]
-    exact Laws.colocate p W (f a)
+    exact Price.colocate p W (f a)
 
 namespace Challenge
 
@@ -182,7 +182,7 @@ structure Near (p : Price K (Boundary ι r)) : Prop where
   estimate : |baseline p - baseline (c.ref r)| ≤ 1/8
   remote (W) : W ∈ c.L → r.h * p.pull (far r) W ≤ c.price W + c.η
 
-lemma ref_remote [Laws] [Geometry K] (r) (W) :
+lemma ref_remote [Geometry K] (r) (W) :
     r.h * (c.ref r).pull (far r) W = c.price W := by
   rw [ref, ← Price.pull_comp]
   have e : refPos r c.v ∘ far r = fun i => (r.n:ℝ) • c.v i := rfl
@@ -194,7 +194,7 @@ private lemma eventually_abs {A : Type*} [TopologicalSpace A] (x : A) {f : A →
     ∀ᶠ y in 𝓝 x, |f y - f x| ≤ ε :=
   (hf.tendsto x).eventually (Metric.closedBall_mem_nhds _ hε)
 
-lemma nhds [Laws] [Geometry K] (r) : ∀ᶠ p in 𝓝 (c.ref r), c.Near p := by
+lemma nhds [Geometry K] (r) : ∀ᶠ p in 𝓝 (c.ref r), c.Near p := by
   have hp : ∀ᶠ p in 𝓝 (c.ref r), ∀ i j,
       |p.d i j - dist (refPos r c.v i) (refPos r c.v j)| ≤ r.h ^ 3 := by
     refine eventually_all.mpr fun i => eventually_all.mpr fun j => ?_
@@ -210,7 +210,7 @@ lemma nhds [Laws] [Geometry K] (r) : ∀ᶠ p in 𝓝 (c.ref r), c.Near p := by
     with p hp' hb h'
   exact ⟨hp', hb, h'⟩
 
-abbrev outline [Laws] [Geometry K] (r : Batch) : Outline c.H where
+abbrev outline [Geometry K] (r : Batch) : Outline c.H where
   B := Boundary ι r
   b := refPos r c.v
   unit := ⟨_, _, ref_unit ..⟩
@@ -231,9 +231,9 @@ lemma allowance_nonneg : 0 ≤ c.allowance := by
 
 variable {c}
 
-lemma Near.pins_bound [Laws] {p : Price K (Boundary ι r)} (h : c.Near p) (i) :
+lemma Near.pins_bound {p : Price K (Boundary ι r)} (h : c.Near p) (i) :
     p.width (pins i) ≤ r.h^2 * (Fintype.card (Corner ι) * (extent c.v + 1)) := by
-  refine (Laws.width_star p _ (anchor r i.val)).trans ?_
+  refine (Price.width_star p _ (anchor r i.val)).trans ?_
   calc
     _ ≤ ∑ _ : Corner ι, (r.h^2 * extent c.v + r.h^2) := by
       apply sum_le_sum
@@ -243,7 +243,7 @@ lemma Near.pins_bound [Laws] {p : Price K (Boundary ι r)} (h : c.Near p) (i) :
         (pow_le_pow_of_le_one r.hpos.le r.h_le (by decide : 2 ≤ 3))
     _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; ring
 
-lemma Near.close [Laws] {q : Price K (Sites ι r b)} (h : c.Near (q.pull Sum.inl))
+lemma Near.close {q : Price K (Sites ι r b)} (h : c.Near (q.pull Sum.inl))
     (low : q (scaffold K ι r b).obj ≤
       J ι r b * (baseline (q.pull Sum.inl) + c.price c.T)) (x : Hidden ι r b) :
     q.d (.inr x) (.inl (mark r b x.val)) ≤ r.h^2 * c.allowance := by
@@ -253,7 +253,7 @@ lemma Near.close [Laws] {q : Price K (Sites ι r b)} (h : c.Near (q.pull Sum.inl
     exact (sub_le_iff_le_add'.mp (width_gap q low i)).trans (add_le_add (h.pins_bound _) le_rfl)
   change q.d _ (.inl (anchor r i.val)) ≤ _
   rw [← pins_zero]
-  exact (Laws.d_width q (span b i) (.inr ⟨x, rfl⟩) (.inl boxZero)).trans w
+  exact (Price.d_width q (span b i) (.inr ⟨x, rfl⟩) (.inl boxZero)).trans w
 
 lemma Near.net {X : Type} [MetricSpace X] {p : Price K X} (e : p.d = dist)
     {A : Boundary ι r → X} (h : c.Near (p.pull A)) : Net c.v A := by
@@ -283,9 +283,8 @@ lemma tile_fill [Nonempty ι] (p : Price K X)
 
 open CAT
 
-variable [Laws] [Geometry K] [MetricSpace X] [Space X] {p : Price K X}
+variable [Geometry K] [MetricSpace X] [Space X] {p : Price K X}
 
-omit [Laws] in
 lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     (h : Smooth l f g) (hm : m+l ≤ n) (T) :
     ∑ x ∈ grid ι m, p.pull (stencil g x) T ≤
@@ -311,7 +310,7 @@ lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     rw [sum_add_distrib, ← mul_sum, ← mul_sum, coe_halfTime]
     linarith only [hu, hv]
 
-omit [Laws] [Geometry K] [MetricSpace X] [Space X] in
+omit [Geometry K] [MetricSpace X] [Space X] in
 lemma boundary_fill (b) (A : Boundary ι r → X) (g : Mesh ι X) :
     (p.pull (fill b A g)).pull Sum.inl = p.pull A :=
   (Price.pull_comp ..).symm
@@ -326,7 +325,7 @@ lemma Smooth.expense (e : p.d = dist) {A : Boundary ι r → X} {g}
     apply expense_le
     intro c
     rw [boundary_fill, Price.width_pull, Price.width_pull]
-    apply Laws.width_mono
+    apply Price.width_mono
     rintro _ ⟨z|x, rfl⟩
     · exact ⟨z, rfl⟩
     · obtain ⟨z, hz, eq⟩ := cell_add b.pos x.val.val hy

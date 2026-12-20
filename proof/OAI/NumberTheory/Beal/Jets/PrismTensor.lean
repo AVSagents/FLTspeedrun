@@ -1,7 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
-public import OAI.NumberTheory.Transcendence.Curves.Cover.Splitting
+public import Mathlib.RingTheory.Discriminant
+public import Mathlib.LinearAlgebra.Matrix.Nondegenerate
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 
 @[expose] public section
@@ -41,34 +42,47 @@ variable (p K) in
 def arithBasis : Basis (Branch p K) ℤ (𝓞 K) :=
   (Module.finBasis ℤ (𝓞 K)).reindex (Fintype.equivFinOfCardEq (branch_card p K)).symm
 
+variable (p K) in
+def evaluation := Matrix.of fun σ τ : Branch p K => σ (arithBasis p K τ)
+
 lemma branch_det [DecidableEq (Branch p K)] :
-    (Matrix.of fun σ τ : Branch p K => σ (arithBasis p K τ)).det ^ 2 =
-      (discr K : ℂ_[p]) := by
-  let s (σ : Branch p K) : Sol (Int.castRingHom ℂ_[p]) (𝓞 K) :=
-    ⟨restriction σ, fun x => by rw [eq_intCast (algebraMap ℤ (𝓞 K)) x, map_intCast]; rfl⟩
-  have hs : Sol.IsSplitting s := .of_injective
-    (fun _ _ h => branch_ext (fun x => congrArg (fun t => t x) h)) (branch_card ..)
-  exact (hs.discr (arithBasis p K)).symm.trans (by rw [discr_eq_discr]; rfl)
+    (evaluation p K).det ^ 2 = (discr K : ℂ_[p]) := by
+  have h := Algebra.discr_eq_det_embeddingsMatrixReindex_pow_two ℚ ℂ_[p]
+    ((arithBasis p K).localizationLocalization ℚ (nonZeroDivisors ℤ) K)
+    (RingHom.equivRatAlgHom K ℂ_[p])
+  rw [Algebra.discr_localizationLocalization, discr_eq_discr,
+      eq_intCast (algebraMap ℤ ℚ), map_intCast] at h
+  rw [← Matrix.det_transpose, h]
+  congr 2
+  ext i j
+  simp only [Algebra.embeddingsMatrixReindex, Matrix.reindex_apply, Matrix.submatrix_apply,
+    Algebra.embeddingsMatrix_apply, Basis.localizationLocalization_apply]
+  rfl
+
+lemma branch_det_ne [DecidableEq (Branch p K)] : (evaluation p K).det ≠ 0 := by
+  intro h
+  have : (evaluation p K).det ^ 2 = 0 := by rw [h]; simp
+  rw [branch_det] at this
+  exact (discr_ne_zero K) (by exact_mod_cast this)
 
 open IsLocalRing in
 lemma unram_ext (hd : ‖(discr K : ℂ_[p])‖ = 1)
     {σ τ : Branch p K} (h : ∀ x : 𝓞 K, ‖σ x - τ x‖ < 1) : σ = τ := by
   classical
-  let s (σ : Branch p K) : Sol (Int.castRingHom (OC p)) (𝓞 K) :=
-    ⟨(restriction σ).codRestrict _ (branch_norm σ),
-      fun x => by rw [eq_intCast (algebraMap ℤ (𝓞 K)) x, map_intCast]; rfl⟩
-  have hs : Sol.IsSplitting s := by
-    rw [Sol.IsSplitting.iff_isUnit_det (arithBasis p K), Local.isUnit_iff_norm]
-    apply (sq_eq_sq₀ (norm_nonneg _) zero_le_one).mp
-    rw [one_pow]
-    change ‖algebraMap (OC p) ℂ_[p] _‖ ^ 2 = 1
+  let A : Matrix (Branch p K) (Branch p K) (OC p) :=
+    Matrix.of fun i j => ⟨_, branch_norm i (arithBasis p K j)⟩
+  have hu : IsUnit A.det := by
+    rw [Local.isUnit_iff_norm, ← sq_eq_sq₀ (norm_nonneg _) zero_le_one, one_pow]
+    change ‖algebraMap (OC p) ℂ_[p] A.det‖ ^ 2 = 1
     rw [RingHom.map_det, ← norm_pow]
     exact (congrArg norm branch_det).trans hd
-  apply (hs.map (residue (OC p))).injective
-  refine Sol.ext (fun x => ?_)
-  rw [Sol.map_apply, Sol.map_apply, ← sub_eq_zero, ← map_sub, residue_eq_zero_iff,
-    Local.mem_maximalIdeal_iff_norm]
-  exact h x
+  by_contra hn
+  apply (hu.map (residue (OC p))).ne_zero
+  rw [RingHom.map_det]
+  refine Matrix.det_zero_of_row_eq hn (funext fun j => ?_)
+  change residue (OC p) (A σ j) = residue (OC p) (A τ j)
+  rw [← sub_eq_zero, ← map_sub, residue_eq_zero_iff, Local.mem_maximalIdeal_iff_norm]
+  exact h _
 
 /-! ## Tensor extension -/
 
@@ -144,23 +158,38 @@ lemma basis_apply (τ : Branch p K) :
     F.basis K τ = F.const K (arithBasis p K τ) :=
   Basis.baseChange_apply ..
 
-omit [NumberField K] in
-def point (s) (σ : Branch p K) : Sol (F.atShift s) (F.R K) :=
-  ⟨F.ev s σ, F.ev_incl s σ⟩
+open scoped Matrix
 
-variable (K) in
-lemma split (s) : Sol.IsSplitting (F.point (K := K) s) := by
-  refine .of_injective ?_ (finrank_eq_card_basis (F.basis K)).symm
-  intro σ τ h
-  apply branch_ext
-  intro x
-  rw [← F.ev_const s σ, ← F.ev_const s τ]
-  exact congrArg (fun t => t (F.const K x)) h
+lemma ev_repr (s) (x : F.R K) :
+    evaluation p K *ᵥ (fun j => F.atShift s ((F.basis K).repr x j)) =
+      fun σ => F.ev s σ x := by
+  funext σ
+  conv_rhs => rw [← (F.basis K).sum_repr x, map_sum]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [Algebra.smul_def _ (F.basis K j)]
+  change _ = F.ev _ _ (F.incl K _ * _)
+  rw [map_mul, ev_incl, basis_apply, ev_const, mul_comm]
+  rfl
+
+lemma shift_norm (s) (x : F.R K) :
+    F.atShift s (Algebra.norm F.A x) = ∏ σ, F.ev s σ x := by
+  classical
+  let M := Algebra.leftMulMatrix (F.basis K) x
+  have h : evaluation p K * (F.atShift s).mapMatrix M =
+      Matrix.diagonal (fun σ => F.ev s σ x) * evaluation p K := by
+    ext σ τ
+    rw [Matrix.diagonal_mul]
+    simpa only [Matrix.mul_apply, M, RingHom.mapMatrix_apply, Matrix.map_apply,
+      Algebra.leftMulMatrix_eq_repr_mul, Matrix.mulVec, dotProduct, map_mul,
+      basis_apply, ev_const, evaluation, Matrix.of_apply] using
+      congrFun (F.ev_repr s (x * F.basis K τ)) σ
+  rw [Algebra.norm_eq_matrix_det (F.basis K), RingHom.map_det]
+  apply mul_left_cancel₀ (branch_det_ne (p := p) (K := K))
+  rw [← Matrix.det_mul, h, Matrix.det_mul, Matrix.det_diagonal, mul_comm]
 
 lemma norm_prod_ev (s) (x : F.R K) :
     ∏ σ, ‖F.ev s σ x‖ = ‖F.atShift s (Algebra.norm F.A x)‖ := by
-  rw [(F.split K s).norm, norm_prod]
-  rfl
+  rw [F.shift_norm, norm_prod]
 
 variable (K) in
 def xi (s : ℕ) := F.incl K (F.ξ s)
@@ -171,15 +200,17 @@ lemma norm_ev_xi_succ (s) (σ : Branch p K) :
   rw [xi, ev_incl, F.norm_succ_ξ]
 
 lemma xi_dvd (s) (x : F.R K) (h : ∀ σ, F.ev s σ x = 0) : F.xi K s ∣ x := by
+  classical
+  have hz : (fun j => F.atShift s ((F.basis K).repr x j)) = 0 :=
+    Matrix.mulVec_injective_of_det_ne_zero branch_det_ne
+      (by rw [F.ev_repr, Matrix.mulVec_zero]; exact funext h)
   rw [← (F.basis K).sum_repr x]
   refine Finset.dvd_sum fun τ _ => ?_
   rw [Algebra.smul_def _ ((F.basis K) τ)]
   apply dvd_mul_of_dvd_left
   apply map_dvd (F.incl K)
   apply F.dvd_of_atShift
-  rw [← (F.split K s).isChange.basis_repr,
-    show Sol.evalMap (F.point s) x = 0 from funext h, map_zero]
-  rfl
+  exact congrFun hz τ
 
 variable (K) in
 lemma xi_regular (s) : F.xi K s ∈ nonZeroDivisors _ := by
@@ -199,7 +230,7 @@ lemma kernel_prod_bound {s} {σ : Branch p K} {x}
     (h : F.ev s σ x = 0) : ∏ τ, ‖F.ev (s+1) τ x‖ ≤ ‖(p.val : ℂ_[p])‖ := by
   obtain ⟨z,hz⟩ : F.ξ s ∣ Algebra.norm F.A x := by
     apply F.dvd_of_atShift
-    rw [(F.split K s).norm]
+    rw [F.shift_norm]
     exact Finset.prod_eq_zero (Finset.mem_univ σ) h
   rw [norm_prod_ev, hz, map_mul, norm_mul, norm_succ_ξ]
   exact mul_le_of_le_one_right (norm_nonneg _) (F.norm_atShift_le ..)
@@ -207,16 +238,11 @@ lemma kernel_prod_bound {s} {σ : Branch p K} {x}
 /-- The specialization determinant is no larger than that of the integral basis. -/
 lemma ev_det_bound [DecidableEq (Branch p K)] (s) (x : Branch p K → F.R K) :
     ‖(Matrix.of fun σ τ => F.ev s σ (x τ)).det‖ ^ 2 ≤ ‖(discr K : ℂ_[p])‖ := by
-  let E := Matrix.of fun σ τ : Branch p K => σ (arithBasis p K τ)
+  let E := evaluation p K
   let M := Matrix.of fun σ τ => (F.basis K).repr (x τ) σ
   have h : (Matrix.of fun σ τ => F.ev s σ (x τ)) = E * (F.atShift s).mapMatrix M := by
     ext σ τ
-    rw [Matrix.of_apply, Matrix.mul_apply, ← (F.basis K).sum_repr (x τ), map_sum]
-    refine Finset.sum_congr rfl (fun j _ => ?_)
-    rw [Algebra.smul_def _ (F.basis K j)]
-    change F.ev _ _ (F.incl K _ * _) = _
-    rw [map_mul, ev_incl, basis_apply, ev_const, mul_comm]
-    rfl
+    exact (congrFun (F.ev_repr s (x τ)) σ).symm
   have he : E.det ^ 2 = discr K := branch_det
   rw [h, Matrix.det_mul, ← RingHom.map_det, norm_mul, mul_pow, ← norm_pow E.det, he]
   exact mul_le_of_le_one_right (norm_nonneg _) (pow_le_one₀ (norm_nonneg _)

@@ -1,13 +1,10 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadPack
-public import OAI.NumberTheory.Beal.ProbeCalculus.ProbePack
 
 @[expose] public section
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
-set_option autoImplicit false
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type}
@@ -46,8 +43,6 @@ theorem Probe.read_mk (p : Raw L Y) {f : ∀ i, X i → Y i}
     rw [World.sees_read hf, World.has_mk, World.sees_mk, and_iff_right (hx.typed hf)]
 
 end
-
-variable [Costs]
 
 namespace Probe
 open World
@@ -90,15 +85,10 @@ theorem read_sup (P Q : Probe L I Y) :
     ((P ⊔ Q).read f : Read L A) = P.read f ⊔ Q.read f :=
   Read.ext fun _ _ hx => by simp [sees_read hf, hx]
 
-theorem read_tapSeq (s : ι → Plane) :
-    ((tapSeq s : Probe L I Y).read f : Read L A) = Read.tapSeq s f :=
-  Read.ext fun _ _ hx => by simp [sees_read hf, sees_tapSeq, has_tapSeq, hx.typed hf]
-
 theorem read_tap (a : Plane) :
     ((tap a : Probe L I Y).read f : Read L A) = Read.tap a f :=
-  read_tapSeq hf _
+  Read.ext fun _ _ hx => by simp [sees_read hf, sees_tap, has_tap, hx.typed hf]
 
-omit [Costs] in
 theorem read_congr {g : ∀ i, X i → Y i} (h : ∀ᶠ i in u, f i = g i)
     (P : Probe L I Y) :
     (P.read f : Read L A) = P.read g := by

@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height.ArchOnly
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height.Spec
@@ -6,6 +6,7 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Obstruction
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Upgrade
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Restrict
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Direct
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 
 /-!
@@ -13,9 +14,9 @@ import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 
 Take as input `TensorHeight.HeightObstruction` from the OAI.NumberTheory.Transcendence library:
 on number fields within `ℂ` containing `i`, it supplies a
-`Flat.Profile` with a height obstruction for archimedean + dyadic
-measurements. Convert it to our price conventions and extract
-an archimedean-only obstruction.
+`Flat.Profile` matching an arithmetic tensor price with an
+archimedean and dyadic obstruction. Test that obstruction directly at
+the required one-nat saving, with no dyadic loss on integral powers.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height
@@ -85,37 +86,37 @@ private def flex : FlexPrice Plane (trivAV ℂ) where
     rw [← expBot_le_expBot, exp_fee, exp_fee]
     exact v.mono ((L.res_iff M ..).mpr ⟨f, hf, h⟩)
 
-private lemma exp_scaleBot {a : ℝ} (ha : 0 < a) (x : WithBot ℝ) :
-    expBot (scaleBot a x) = expBot x ^ a := by
-  induction x with
-  | bot => simp [ha.ne']
-  | coe x =>
-    rw [scaleBot_coe, expBot_coe, expBot_coe, ← Real.exp_mul, mul_comm]
+private lemma cap_exp (s : Finset Plane) (J : Type) [Fintype J] [Nonempty J] :
+    2 ^ (v.overhead s * bits J) = Real.exp (v.overhead s * Real.log (Fintype.card J)) := by
+  rw [mul_comm (v.overhead s), Real.rpow_mul (by norm_num : (0:ℝ) ≤ 2),
+    rpow_bits, Real.rpow_def_of_pos (by positivity), mul_comm]
 
-private lemma direct_fee {s : Finset Plane} {L : Layout Plane X} {T : I → X → ℂ}
-    (hs : s.Nonempty) (hL : L.supp ⊆ s) (h : Profile.Block s L T) :
-    fee v L (∑ i, T i) = soft (v.overhead s) (fun i => fee v L (T i)) := by
-  rcases isEmpty_or_nonempty X with hX | hX
+private lemma crude_fee (s : Finset Plane) : (flex v).Crude s := by
+  refine ⟨v.overhead s, v.overhead_nn s, ?_⟩
+  intro Y J _ _ L hL t b h
+  change fee v L (∑ j, t j) ≤ _
+  rcases isEmpty_or_nonempty Y with he|hne
   · simp [fee_empty]
-  rcases (v.overhead_nn s).lt_or_eq with hw | hw
-  · apply scaleBot_injective (inv_ne_zero hw.ne')
-    apply expBot_injective
-    rw [expBot_soft hw.ne']
-    simpa only [exp_scaleBot (inv_pos.mpr hw), exp_fee] using v.direct h hs hL hw
-  rw [← hw, soft_zero]
-  apply le_antisymm
-  · rcases isEmpty_or_nonempty I with hI | hI
-    · simp [fee_zero]
-    obtain ⟨i, hi⟩ := v.sum hL T
-    refine le_trans ?_ (Finset.le_sup (f := fun i => fee v L (T i)) (Finset.mem_univ i))
-    rw [← expBot_le_expBot, exp_fee, exp_fee]
-    simpa [← hw] using hi
-  · -- Restrict to a single summand.
-    refine Finset.sup_le fun i _ => ?_
-    rw [← expBot_le_expBot, exp_fee, exp_fee]
-    have hm := v.mono (h.extract hs hL hL (fun _ : Unit => i)
-      (Function.injective_of_subsingleton _) (fun _ => L.res_refl _))
-    simpa only [v.mul, v.sh_eq_exp, ← hw, zero_mul, Real.rpow_zero, mul_one] using hm
+  rcases isEmpty_or_nonempty J with he|hne
+  · simp [fee_zero]
+  obtain ⟨j,hj⟩ := v.sum hL t
+  rw [cap_exp] at hj
+  rw [← expBot_le_expBot, exp_fee, expBot_add, expBot_coe]
+  exact hj.trans (mul_le_mul_of_nonneg_right
+    ((exp_fee _ _ _).symm.trans_le (expBot_strictMono.monotone (h j))) (by positivity))
+
+/-- Use the general direct-sum argument for flex prices, including
+the zero-width case. -/
+private lemma direct_fee {s : Finset Plane} {L : Layout Plane X} {T : I → X → ℂ}
+    (hs : s.Nonempty) (hL : L.supp ⊆ s) (h : IsBlock s L T) :
+    (flex v).val L (∑ i, T i) = soft (v.overhead s) (fun i => (flex v).val L (T i)) := by
+  have shval (J : Type) [Fintype J] [Nonempty J] :
+      (flex v).val (sh s J) (shared s J ℂ) = ↑(v.overhead s * Real.log (Fintype.card J)) := by
+    change fee v _ _ = _
+    rw [← expBot_eq_expBot, exp_fee, v.sh_eq_exp, cap_exp, expBot_coe]
+  exact le_antisymm
+    ((crude_fee v s).fold_of_shared hs (v.overhead_nn _) (fun J _ _ => (shval J).le) hL T)
+    ((flex v).le_block_of_shared hs (v.overhead_nn _) (fun J _ _ => (shval J).ge) hL h)
 
 private def cold (ht : v.Tight) (hv : Score.Conic v) : ColdPrice ℂ where
   toFlexPrice := flex v
@@ -137,53 +138,67 @@ private def cold (ht : v.Tight) (hv : Score.Conic v) : ColdPrice ℂ where
 variable (ht : v.Tight) (hv : Score.Conic v) {K : Subfield ℂ}
 
 private lemma tpUpper : ((cold v ht hv).restrict K.subtype).tpUpper := by
-  intro X _ L T p hp
+  intro X _ _ L T p hp
   rw [ColdPrice.restrict_val]
   change fee v _ _ ≤ _
-  rcases isEmpty_or_nonempty X with h | h
-  · simp [fee_empty]
   rw [← expBot_le_expBot, exp_fee, expBot_coe, mul_comm,
     ← Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
-  exact ht.good.tp hp
+  exact hp v ht
 
-private lemma archOnly [NumberField K] (hf : ThermalPrice.Height K v) :
+open TensorHeight TensorPrice
+
+private lemma archOnly [NumberField K] (P : TensorPrice.Price K Plane)
+    (fence : FiniteObstruction K Plane P)
+    (match_price : ∀ {Y} [Finite Y] [Nonempty Y] (L : Layout Plane Y) (T : Y → K),
+      v.ρ L (K.subtype ∘ T) = P.ρ (Raw.of L T).obj) :
     ArchOnly ((cold v ht hv).restrict K.subtype) := by
   intro X _ L T hT hi hall
   let := Fintype.ofFinite X
   have : Nonempty X := (Function.ne_iff.mp hT).nonempty
   let H := (cold v ht hv).restrict K.subtype
-  have hice : ThermalPrice.ice v L (K.subtype ∘ T) = H.real L T := by
-    have h : K.subtype ∘ T ≠ 0 := by simpa [funext_iff] using hT
-    apply WithBot.coe_eq_coe.mp
-    rw [← H.val_eq_real L hT]
-    exact (fee_eq_log _ _ h).symm
-  have hmean : ∑ _σ : K →+* ℂ, (-1 + 0 : ℝ) < 0 :=
-    Finset.sum_neg (by simp) Finset.univ_nonempty
-  apply hf L T hT hi (fun _ => -1) 0 1 zero_lt_one hmean
-  refine Filter.Eventually.of_forall fun n => ?_
-  obtain ⟨E, Z, heq, he, hz⟩ := hall n
-  dsimp only
-  constructor
-  · -- cheap perturbation at infinity
-    intro σ
+  have price {Y} [Finite Y] [Nonempty Y] (M : Layout Plane Y) (U : Y → K)
+      (nz : (Raw.of M U).obj ≠ 0) : H.val M U = ↑(P (Raw.of M U).obj * Real.log 2) := by
+    have h : K.subtype ∘ U ≠ 0 := by simpa [funext_iff] using Raw.obj_ne.mp nz
+    change fee v M (K.subtype ∘ U) = _
+    rw [fee_eq_log _ _ h, match_price, P.ρ_of nz, Real.log_rpow (by norm_num)]
+  have ht' : H.real L T = P (Raw.of L T).obj * Real.log 2 :=
+    WithBot.coe_eq_coe.mp ((H.val_eq_real L hT).symm.trans (price L T (Raw.obj_ne.mpr hT)))
+  have hp : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let u : LocalIndex K → ℝ := fun i => i.elim 0 (fun _ => -(Real.log 2)⁻¹)
+  have neg : tax u < 0 := by
+    rw [tax_neg_iff]
+    exact Finset.sum_neg (by simp [u, hp]) Finset.univ_nonempty
+  apply fence L T hT hi u neg (Real.log 2)⁻¹ (by positivity)
+  refine Filter.Eventually.of_forall fun n t => ?_
+  cases t with
+  | none =>
+    refine ⟨tpow T n, fun i => ?_, ?_⟩
+    · simpa [u] using DyadicBound.of_int (IntegralEntries.pow hi n i)
+    · rw [sub_self]
+      exact fun nz => (nz (Raw.obj_zero.mpr rfl)).elim
+  | some σ =>
+    obtain ⟨E, Z, heq, he, hz⟩ := hall n
     refine ⟨E, ?_, ?_⟩
-    · rw [heq, add_sub_cancel_left, hice, ← exp_fee]
-      exact expBot_strictMono.monotone hz
-    · simpa only [ThermalPrice.eu, archEu_mk, mul_neg_one] using he (.mk σ)
-  · -- trivial dyadic bound using integrality
-    refine ⟨tpow T n, ?_, 0, 1, odd_one, by simp, fun x => ?_⟩
-    · rw [sub_self, show K.subtype ∘ (0 : (Fin n → X) → K) = 0 from funext (by simp), v.zero]
-      positivity
-    · simp only [neg_zero, zpow_zero, mul_one, Nat.cast_one]
-      exact IsIntegral.prod _ (fun i _ => hi (x i))
+    · have g := he (.mk σ)
+      rw [archEu_mk] at g
+      rw [LocalBound, Real.rpow_def_of_pos (by norm_num)]
+      simp only [u, Option.elim, mul_neg, mul_left_comm (Real.log 2), mul_inv_cancel₀ hp.ne',
+        mul_one]
+      exact (EuclideanSpace.norm_sq_eq (WithLp.toLp 2 (σ ∘ E))).symm.trans_le
+        (pow_le_pow_left₀ (norm_nonneg _) g 2)
+    · rw [heq, add_sub_cancel_left]
+      intro nz
+      rw [price _ _ nz, WithBot.coe_le_coe, ht'] at hz
+      apply le_of_mul_le_mul_right _ hp
+      rwa [mul_assoc (n:ℝ), sub_mul, inv_mul_cancel₀ hp.ne']
 
 /-- Supply cold prices with the purely archimedean obstruction,
 from the tensor height obstruction. -/
 public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
     (K : Subfield ℂ) [NumberField K] (h : Complex.I ∈ K) :
     ∃ H : ColdPrice K, ArchOnly H ∧ H.tpUpper := by
-  obtain ⟨v', ht', hv', hf⟩ := hp K h
-  exact ⟨_, archOnly v' ht' hv' hf, tpUpper v' ht' hv'⟩
+  obtain ⟨v', ht', hv', P, hf, eq⟩ := hp K h
+  exact ⟨_, archOnly v' ht' hv' P hf eq, tpUpper v' ht' hv'⟩
 
 end
 

@@ -1,7 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
-import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
+public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
 
 /-!
 # Tile expansion
@@ -99,8 +99,6 @@ lemma AtMost.pi {n : ℕ} {v : Fin n → X → K} {b : Fin n → ℝ}
   rw [Raw.pi_obj]
   exact prod h
 
-variable [Laws]
-
 lemma AtMost.sum (hg : L.supp ⊆ Set.range g)
     {v : Y → X → K} (h : ∀ i, AtMost p (Raw.of L (v i)).obj b) :
     AtMost p (Raw.of L (∑ i, v i)).obj (b + p.width g * bits Y) := by
@@ -109,14 +107,13 @@ lemma AtMost.sum (hg : L.supp ⊆ Set.range g)
     by_contra! he
     exact hn (Raw.obj_zero.mpr (Finset.sum_eq_zero fun i _ => Raw.obj_zero.mp (he i)))
   have : Nonempty Y := ⟨i⟩
-  obtain ⟨j, hj⟩ := Laws.summation p L v g hg
+  obtain ⟨j, hj⟩ := Price.summation p L v g hg
   refine hj.trans (add_le_add_left ?_ _)
   by_cases e : (Raw.of L (v j)).obj = 0
   · rw [e, p.zero]
     exact (p.nonneg _).trans (h i hi)
   · exact h j e
 
-omit [Laws] in
 private lemma tally [DecidableEq Y] {n : ℕ} (f : Fin n → Y) (j : Y → ℤ) :
     ∑ i, j (f i) = ∑ y, ((wordType f y).val : ℤ) * j y := by
   rw [← Fintype.sum_fiberwise f]
@@ -126,13 +123,13 @@ private lemma tally [DecidableEq Y] {n : ℕ} (f : Fin n → Y) (j : Y → ℤ) 
     ← Finset.sum_const]
   exact Finset.sum_congr rfl fun i _ => congrArg j i.property
 
-omit [Laws] in
 private lemma fiber_le {n : ℕ} (a : Bool → Fin (n+1)) :
     bits {f // wordType f = a} ≤ n := by
-  rcases isEmpty_or_nonempty {f // wordType f = a} with he | ⟨⟨f, rfl⟩⟩
+  rcases isEmpty_or_nonempty {f // wordType f = a} with he | h
   · simp [bits]
-  · simpa using bits_wordType_fiber f (fun _ => 1)
-      (by rw [Fintype.sum_bool, Real.rpow_neg_one]; norm_num)
+  rw [bits_le_iff, Real.rpow_natCast]
+  simpa [Fintype.card_fun] using
+    (Nat.cast_le (α := ℝ)).mpr (Fintype.card_subtype_le (fun f => wordType f = a))
 
 /-- Criterion for getting a bond from binary splittings. The hypothesis
 budgets for one bit of summation (width on the pricing side, one on the

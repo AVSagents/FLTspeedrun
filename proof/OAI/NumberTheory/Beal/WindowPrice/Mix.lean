@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Price
 import Mathlib.Analysis.Convex.Continuous
@@ -130,11 +130,9 @@ variable [Profiles] (P : System K)
 theorem C_scale_nonneg (ha : 0 ≤ a) (x : Test K A) :
     P.C.cost (x.scale a) = a * P.C.cost x := by
   rcases ha.eq_or_lt with rfl | h
-  · transfer_price P.C_transfer
-    intro L
-    rw [zero_mul]
-    reduce_test_cost L
-    rw [x.read_scale_zero, Read.cost_bot]
+  · rw [zero_mul]
+    refine Eq.trans ?_ (P.C_transfer.cost_zero (A := A))
+    exact P.C_transfer.cost_congr fun L => by rw [x.read_scale_zero, Test.read_zero]
   · exact P.C_scale h x
 
 /-- Positive sublinearity on tops. -/

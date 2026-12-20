@@ -1,9 +1,12 @@
+-- Revised for ShortFLT6, adapted from OpenAI.
 /-
 The one-letter increment uses Mathlib's quadratic estimate for the exponential.
 -/
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.TreePrice
+
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 public section
 noncomputable section
@@ -29,28 +32,12 @@ private theorem mgf_product (f : A → ℝ) (h : A' → ℝ) :
   simp only [add_sub_add_comm (𝔼 i, f i), mul_add, exp_add]
   simp only [← Finset.mul_expect, ← Finset.expect_mul]
 
-lemma step_sum {i j k : ℤ} (hi : i < k) (hj : j < k) :
-    g.r i + g.r j < g.r k := by
-  calc g.r i + g.r j
-    _ ≤ g.r (k-1) + g.r (k-1) :=
-      add_le_add (g.r_strictMono.monotone (by omega)) (g.r_strictMono.monotone (by omega))
-    _ < g.r k := by
-      rw [← mul_two, show g.r k = g.r (k-1) * g.r 1 by rw [← g.r_add, sub_add_cancel]]
-      exact (mul_lt_mul_of_pos_left (lt_trans (by norm_num) g.big) (g.r_pos _))
-
 private theorem mgf_point {x y : ℝ} (hx : |x| ≤ g.r 1) (hy : |y| ≤ g.r 1) :
     exp (g.r (-5200) * (x-y)) ≤ g.r (-10100) + 1 + g.r (-5200) * (x-y) := by
-  have h : |g.r (-5200) * (x-y)| ≤ g.r (-5200 + 2) := by
-    rw [abs_mul, abs_of_pos (g.r_pos _), g.r_add (-5200) 2]
-    apply mul_le_mul_of_nonneg_left _ (g.r_pos _).le
-    exact (abs_sub x y).trans ((add_le_add hx hy).trans (step_sum (by decide) (by decide)).le)
-  have hh := (abs_le.mp (abs_exp_sub_one_sub_id_le
-    (h.trans (g.r_zero ▸ g.r_strictMono.monotone (by decide))))).2
-  rw [← sq_abs] at hh
-  have h2 := hh.trans (pow_le_pow_left₀ (abs_nonneg _) h 2)
-  rw [g.r_pow] at h2
+  have h := (abs_le.mp (abs_exp_sub_one_sub_id_le
+    (x := g.r (-5200) * (x-y)) (by rates))).2
   rw [add_right_comm, ← sub_le_iff_le_add, ← sub_le_iff_le_add]
-  exact h2.trans (g.r_strictMono.monotone (by decide))
+  exact h.trans (by rates)
 
 private theorem mgf_small (f : A → ℝ) (h : ∀ i, |f i| ≤ g.r 1) :
     mgf g f ≤ exp (g.r (-10100)) := by
@@ -76,14 +63,8 @@ theorem mgf_tail {f : A → ℝ} (hl : (l:ℝ) ≤ g.r 10000)
   refine le_trans (Finset.expect_le_expect (fun i _ => hpt _ _)) ?_
   rw [← Finset.mul_expect]
   refine le_trans (mul_le_mul_of_nonneg_left h (exp_pos _).le) ?_
-  rw [← exp_add, ← g.r_add, ← le_log_iff_exp_le (g.r_pos _), g.log_r, neg_add_eq_sub]
-  rw [sub_le_iff_le_add', ← sub_le_iff_le_add, sub_eq_add_neg, ← neg_mul]
-  have hlog := (log_le_sub_one_of_pos (g.r_pos 1)).trans (sub_le_self _ zero_le_one)
-  refine le_trans (add_le_add (mul_le_mul_of_nonneg_right hl (g.r_pos _).le)
-     ((mul_le_mul_of_nonneg_left hlog (by norm_num)).trans (mul_le_mul_of_nonneg_right
-      ((by norm_num : _ ≤ (10:ℝ)^30).trans g.big.le) (g.r_pos 1).le))) ?_
-  rw [← g.r_add, ← g.r_add]
-  exact (step_sum (by decide) (by decide)).le
+  rw [← exp_add]
+  rates
 
 end Moment
 

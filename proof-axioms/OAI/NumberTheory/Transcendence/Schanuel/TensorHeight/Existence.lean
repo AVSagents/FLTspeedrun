@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Obstruction
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
@@ -16,11 +16,10 @@ profile satisfying the height condition used in the Schanuel proof.
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
 
-theorem HeightObstruction.of_estimates :
-    TensorPrice.Laws → Cube.Amplification → HeightObstruction := by
-  intro laws cube K _ _
+theorem HeightObstruction.of_estimates : Cube.Amplification → HeightObstruction := by
+  intro cube K _ _
   obtain ⟨H, metric, square, v, tight, conic, eq⟩ := cube K K.subtype
-  exact ⟨v, tight, conic, height_of_fence K H v eq (fence_plane H
-    (fun f => fence_square H metric square f))⟩
+  exact ⟨v, tight, conic, H, fence_plane H
+    (fun f => fence_square H metric square f), eq⟩
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT6, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Gradient
 import OAI.NumberTheory.Beal.Angle.Small
 
@@ -84,15 +84,13 @@ private theorem N_lo (i) : g.r 10000000 ≤ 2 * P.N i := by
     (Nat.le_mul_of_pos_left _ (P.L.pos i)).trans (Nat.le_mul_of_pos_left _ two_pos))
 
 private theorem N_hi (i) : 2 * P.N i ≤ g.r 200000000 := by
-  rw [Setup.N, Low.len, Nat.cast_mul]
-  have h2 : 2 ≤ g.r 1 := le_trans (by norm_num) g.big.le
-  have hm : (P.L.m i : ℝ) ≤ g.r 1 := (Nat.cast_le.mpr (hs.m_le i)).trans_eq (g.cast_n 1)
-  have hq := q_hi P hs
-  calc
-    _ ≤ g.r 1 * (g.r 1 * g.r 100000000) := by gcongr
-    _ ≤ _ := by
-      rw [← g.r_add, ← g.r_add]
-      exact g.r_strictMono.monotone (by decide)
+  have hm : 2 * (P.L.m i : ℝ) ≤ g.r 1 := by
+    rw [← show g.r (1 : ℕ) = g.r 1 by rfl, ← g.cast_n]
+    exact_mod_cast hs.m_le i
+  rw [Setup.N, Low.len, Nat.cast_mul, ← mul_assoc]
+  refine (mul_le_mul hm (q_hi P hs) (by positivity) (g.r_pos _).le).trans ?_
+  rw [← g.r_add]
+  exact g.r_strictMono.monotone (by decide)
 
 omit hs in
 private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
@@ -103,30 +101,18 @@ private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
     rw [← g.r_add]
     exact g.r_strictMono.monotone (by decide))
 
-private theorem step_absorb : 2 * eK * log D ≤ g.r 2 := by
-  have h2 : 2 ≤ g.r 1 := le_trans (by norm_num) g.big.le
-  rw [mul_assoc]
-  exact (mul_le_mul_of_nonneg_left hs.step_log two_pos.le).trans <|
-    (mul_le_mul_of_nonneg_right h2 (g.r_pos _).le).trans_eq (g.r_add 1 1).symm
-
 private theorem launch_absorb (n) (hn : n ≤ g.n 510000) :
     2 * eK * (P.leaf n).width ≤ g.r 600000 := by
-  have h2 : 2 ≤ g.r 1 := le_trans (by norm_num) g.big.le
+  have hlog : 0 ≤ log (Nat.card (Res P.aux)) := log_nonneg (by exact_mod_cast Nat.card_pos)
+  have hD := log_nonneg (one_le_two.trans P.D_two)
   have hn' : (n : ℝ) ≤ g.r 510000 := (Nat.cast_le.mpr hn).trans_eq (g.cast_n _)
+  have hg : 1 ≤ g.r 510000 := by rw [← g.r_zero]; exact g.r_strictMono.monotone (by decide)
   rw [P.width, ← P.S.width P.pos, ← P.leaf_zero, mul_add, start_eq, mul_left_comm _ (n : ℝ)]
-  calc
-    _ ≤ g.r 1 + n * g.r 2 := add_le_add hs.launch_log
-      (mul_le_mul_of_nonneg_left (step_absorb P hs) (Nat.cast_nonneg _))
-    _ ≤ g.r 510002 + g.r 510000 * g.r 2 :=
-      add_le_add (g.r_strictMono.monotone (by decide))
-        (mul_le_mul_of_nonneg_right hn' (g.r_pos _).le)
-    _ ≤ _ := by
-      rw [← g.r_add]
-      change g.r 510002 + g.r 510002 ≤ _
-      rw [← two_mul]
-      refine (mul_le_mul_of_nonneg_right h2 (g.r_pos _).le).trans ?_
-      rw [← g.r_add]
-      exact g.r_strictMono.monotone (by decide)
+  refine le_trans ?_ ((mul_le_mul_of_nonneg_left hs.log_le (g.r_pos 510000).le).trans ?_)
+  · rw [mul_add]
+    exact add_le_add (le_mul_of_one_le_left hlog hg) (by gcongr)
+  · rw [← g.r_add]
+    exact g.r_strictMono.monotone (by decide)
 
 variable (ha : P.angle.η = g.r (-1000000000))
 include ha
@@ -206,8 +192,10 @@ private theorem good : P.family.Good c g D ε := by
       refine (add_le_add le_rfl ?_).trans (hp.step r)
       rw [mul_comm _ (Fintype.card A : ℝ), mul_assoc]
       refine mul_le_mul_of_nonneg_left ?_ (Nat.cast_nonneg _)
-      exact (mul_le_mul_of_nonneg_left (absorb H _ ((step_absorb P hs).trans
-            (g.r_strictMono.monotone (by decide)))) hω).trans (total P hs ha r.nonneg le_rfl)
+      exact (mul_le_mul_of_nonneg_left (absorb H _ (by
+        have hlog : 0 ≤ log (Nat.card (Res P.aux)) := log_nonneg (by exact_mod_cast Nat.card_pos)
+        exact (le_add_of_nonneg_left hlog).trans (hs.log_le.trans
+            (g.r_strictMono.monotone (by decide))))) hω).trans (total P hs ha r.nonneg le_rfl)
   }
 
 end
