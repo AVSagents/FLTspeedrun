@@ -1,4 +1,4 @@
-module
+module -- Share the geodesic hull for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
@@ -112,7 +112,7 @@ lemma core_real (r b : Batch) :
   rw [← tiles_real, card_grid, card_grid, Nat.cast_pow, Nat.cast_pow,
     ← mul_pow, ← core_div_N r b, mul_div_cancel₀ _ (by exact_mod_cast (N_pos ..).ne')]
 
-omit [Nonempty ι] in
+omit [Nonempty ι] [Laws] in
 lemma hull (q : Price K (Sites ι r b)) :
     ∃ (X : Type) (_ : MetricSpace X) (_ : Space X) (p : Price K X)
       (a : Boundary ι r → X) (f : Mesh ι X),

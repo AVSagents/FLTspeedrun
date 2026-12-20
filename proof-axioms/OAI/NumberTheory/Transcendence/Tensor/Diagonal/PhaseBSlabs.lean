@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBProfile
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
@@ -114,25 +114,13 @@ those from all rows minus those from all packets.
 
 private theorem emissions_row :
     A.publicCodec.Emits (width s) A.data.row.src (s.B (10^260)) A.publicRow := by
-  have hextra : Codec.bool.option.Emits (width s) A.data.row.src (s.B (10^250))
-      (fun r => extra 1 (A.exp r) (-A.exp r)) := by
-    refine .dense ?_ ?_ ?_
-    · rintro (_ | (_ | _))
-      · exact .const _
-      · exact (A.data.exp_easy.neg _ A.data.exp_small).mono (by diag_bound s)
-      · exact A.data.exp_easy.mono (by diag_bound s)
-    · rintro r (_ | (_ | _))
-      · exact Nat.one_le_pow _ _ (by decide)
-      · rw [extra, Int.natAbs_neg]; diag_bound s [A.data.exp_small r]
-      · rw [extra]; diag_bound s [A.data.exp_small r]
-    · rw [Fintype.card_option, Fintype.card_bool]
-      diag_bound s
-  exact (A.data.charge_emits.sumElim hextra).mono (by diag_bound s)
+  have e := emits_extra 1 Nat.one_le_two_pow A.data.exp_easy A.data.exp_small
+  exact (A.data.charge_emits.sumElim e).mono (by diag_bound s)
 
 private theorem emissions_guessed :
     A.publicCodec.Emits (width s) (A.codec n).src (s.B (10^980))
       (fun g => A.publicSum (contents g.2)) := by
-  simp_rw [publicSum, total_contents]
+  simp_rw [Soup.publicSum, total_contents]
   refine (Codec.Emits.sum fun i => A.emissions_row.optionElim.comp (A.guess_row n i)).mono ?_
   rw [Fintype.card_fin, Nat.mul_zero]
   diag_bound s

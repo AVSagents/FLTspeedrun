@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Adapted from OpenAI for ShortFLT5.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarZipper
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
@@ -40,7 +40,7 @@ noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar
 
-open Function Window
+open Function Window Classical
 
 /-- Deck decorated with a good partition. -/
 structure CutDeck (b : ℕ) (D : Type) (rate cap : ℕ) extends Deck b D where
@@ -222,16 +222,9 @@ theorem cover [HasOpenLift] (c : L.Cfg x) :
   let pid (v : V) := L.part (f v)
   let I := Set.range pid
   choose d hd using fun i : I => realize hv i i.2
-  let e : ((i : I) × {v // pid v = i}) ≃ V := {
-    toFun p := p.2.1
-    invFun v := ⟨⟨pid v, v,rfl⟩,⟨v,rfl⟩⟩
-    left_inv := by
-      rintro ⟨⟨i,_⟩,⟨v,h⟩⟩
-      change pid v = i at h
-      subst i
-      rfl
-    right_inv _ := rfl
-  }
+  let e : ((i : I) × {v // pid v = i}) ≃ V :=
+    (Equiv.sigmaCongrRight fun i => Equiv.subtypeEquivRight fun _ => Subtype.ext_iff.symm).trans
+      (Equiv.sigmaFiberEquiv (Set.rangeFactorization pid))
   have : Finite I := Set.finite_range pid
   refine ⟨Multiset.tab d, ?_⟩
   change _ = Multiset.tab f
@@ -430,7 +423,7 @@ theorem bound [SparseGenus] : rate * ∑ i, (P.d i).k ≤ c.rows.card := by
 abbrev Data (l : ℕ) := Boundary P.φ l
 
 theorem data_card (l : ℕ) :
-    Fintype.card (P.Data l) ≤ 2^(2*l * ∑ i, (P.d i).k) :=
+    Fintype.card (P.Data l) = 2^(l * ∑ i, (P.d i).k) :=
   Boundary.card ..
 
 end Exhibit
@@ -460,7 +453,9 @@ structure Alt (d : L.Desc) where
   W : Window b d.k
   subs : d.W.Subs W
   bit : W.V → Bool
-  obs : observations W.terminal bit (Multiset.tab id) = L.obs d.rows
+  roots : (Multiset.tab W.terminal).count (some ⟨0,L.pos⟩) = L.roots d.rows
+  exposes (x : Fin b → Bool) :
+    (∀ v i, W.terminal v = some i → bit v = x i) ↔ L.Exposes x d.rows
   heat : W.V → ℕ
   rule : W.V → LocalRule
   cheap (v : W.V) (s : (rule v).state) : |(rule v).wt s| ≤ 1
@@ -518,14 +513,14 @@ theorem bal_after (p : Multiset C.Tag) :
   obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
   rw [after, sock, Zipper.balanced, before, Multiset.map_tab, bal_flat]
 
-theorem obs_after (p : Multiset C.Tag) :
-    observations C.terminal C.bit (C.after p) = L.obs (C.before p) := by
-  rw [after, observations_bind, before, flat, Knit.obs, observations_bind,
-      Multiset.bind_map]
-  congr 1
+theorem roots_after (p : Multiset C.Tag) :
+    ((C.after p).map C.terminal).count (some ⟨0,L.pos⟩) = L.roots (C.before p) := by
+  rw [after, Knit.roots, before, flat, Multiset.bind_map, Multiset.map_bind,
+    Multiset.map_bind, Multiset.count_bind, Multiset.count_bind]
+  congr 2
   funext t
-  rw [Zipper.rows, observations_tab]
-  exact (C.alt _ _).obs
+  rw [Zipper.rows, Multiset.map_tab]
+  exact (C.alt _ _).roots
 
 theorem pack_after (p : Multiset C.Tag) : C.pack (C.after p) = p :=
   Zipper.pack_flat ..
@@ -564,7 +559,7 @@ theorem sound {V : Type} [Finite V] (hne : Nonempty V) (G : Map V) (g : V → C.
   obtain ⟨p,hp⟩ : ∃ p, C.after p = Multiset.tab g := ⟨_,C.after_pack hb⟩
   have hb' := (C.bal_after p).mp (hp.symm ▸ hb)
   have hr' : L.roots (C.before p) ≤ 1 := by
-    rw [Knit.roots_obs, ← C.obs_after p, hp, count_observations]
+    rw [← C.roots_after p, hp]
     exact hr
   have hn : C.before p ≠ 0 := by
     obtain ⟨v⟩ := hne
@@ -597,12 +592,13 @@ def output : Deck b E where
 
 theorem valid_after (p : Multiset C.Tag) :
     C.output.Valid x (C.after p) ↔ L.Valid x (C.before p) := by
-  have he : C.output.obs (C.after p) = L.obs (C.before p) := C.obs_after p
-  change C.output.toKnit.Valid x (C.after p) ↔ L.toDeck.toKnit.Valid x (C.before p)
-  have hout := C.output.toKnit.valid_obs (x := x) (C.after p)
-  have hin := L.toDeck.toKnit.valid_obs (x := x) (C.before p)
-  refine hout.trans (Iff.trans ?_ hin.symm)
-  exact and_congr (C.bal_after p) (he ▸ Iff.rfl)
+  have he : C.output.Exposes x (C.after p) ↔ L.Exposes x (C.before p) := by
+    erw [after, before, flat, Multiset.bind_map, Knit.exposes_bind, Knit.exposes_bind]
+    refine forall_congr' fun t => forall_congr' fun _ => ?_
+    erw [Zipper.rows, Knit.exposes_tab]
+    exact (C.alt _ _).exposes _
+  exact ⟨fun h => ⟨(C.bal_after p).mp h.1, (C.roots_after p).symm.trans h.2, he.mp h.3⟩,
+    fun h => ⟨(C.bal_after p).mpr h.1, (C.roots_after p).trans h.2, he.mpr h.3⟩⟩
 
 /-- Send a new configuration to the old. -/
 def back (u : C.output.Cfg x) : L.Cfg x :=
@@ -633,18 +629,11 @@ theorem back_expand (j : C.Choices P) : C.back (C.expand P j) = c := by
   change C.before (C.pack (C.after (C.tags P j))) = _
   rw [C.pack_after, C.before_tags]
 
-private theorem lift_multiset {I X : Type} [Finite I] {Y : X → Type}
-    {m : Multiset (Sigma Y)} {f : I → X}
-    (h : m.map Sigma.fst = Multiset.tab f) :
-    ∃ j : (i : I) → Y (f i), Multiset.tab (fun i => (⟨_,j i⟩ : Sigma Y)) = m := by
-  obtain ⟨g,rfl,hg⟩ := Multiset.exists_tab_of_map_eq h
-  rw [← funext hg]
-  exact ⟨fun i => (g i).2, rfl⟩
-
 theorem surj (u : C.output.Cfg x) (h : C.back u = c) : ∃ j, C.expand P j = u := by
   have e : (C.pack u.rows).map Sigma.fst = Multiset.tab P.d :=
     P.tab_unique (congrArg Knit.Cfg.rows h)
-  obtain ⟨j,hj⟩ := lift_multiset e
+  obtain ⟨g,hj,hg⟩ := Multiset.exists_tab_of_map_eq e
+  obtain ⟨j,rfl⟩ := Deck.sigma_decompose g hg
   exact ⟨j,Knit.Cfg.ext ((congrArg C.after hj).trans (C.after_pack u.valid.bal))⟩
 
 theorem injective : Injective (C.expand P) := by

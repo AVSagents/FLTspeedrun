@@ -1,7 +1,8 @@
-module -- Arbitrary finite patch types for ShortFLT4, adapted from OpenAI.
+module -- Adapted from OpenAI for ShortFLT5.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReset
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Clip
+public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -55,7 +56,7 @@ variable (p : Params)
 def rate := 12*p.a
 
 /-- Volume contribution of a record will be `q` to the power of its temperature. -/
-def q := 4*p.a*(p.K+1)
+def q := 4*p.a*p.K
 
 /-- Damage allowance for a high or low alternative. -/
 def damage := 48*p.a*p.K * p.q^p.K
@@ -68,7 +69,7 @@ def F := 1000*(p.K+1)
 
 /-- Factor cost multiplier including slack for unions over configurations
 and boundary data. -/
-def C := p.F*(12*p.K) + 2*p.F + 4
+def C := p.F*(12*p.K) + p.F + 4
 
 /-- Low patch window. -/
 def L := max (8*p.B*(p.C+2)) (2*p.M+1)
@@ -80,7 +81,7 @@ def H := 2*p.B*p.L
 def bits (w : ℕ) := p.F * patchBits w
 
 theorem qpos : 0 < p.q :=
-  Nat.mul_pos (Nat.mul_pos (by decide) p.apos) (Nat.succ_pos _)
+  Nat.mul_pos (Nat.mul_pos (by decide) p.apos) p.kpos
 
 theorem bpos : 0 < p.B :=
   Nat.mul_pos (by decide) (Nat.mul_pos
@@ -121,32 +122,20 @@ theorem GateOK.nonpos {G : CostGate D} {S : ℕ} (h : GateOK G S) {j : ℤ} {q :
   rw [CostGate.exponent, add_comm]
   simpa [h.top, h.zero] using ha G.τ
 
-inductive Field4
-  | vol | neg | low | exponent
-  deriving DecidableEq
-
-instance : Fintype Field4 :=
-  ⟨{.vol, .neg, .low, .exponent}, fun x => by cases x <;> simp⟩
-
-abbrev Extended (D : Type) := D ⊕ Field4
+/-- New coordinates in order are volume, negated old exponent,
+low-tail charge and current exponent. -/
+abbrev Extended (D : Type) := D ⊕ Fin 4
 
 theorem extended_card [Finite D] : Nat.card (Extended D) = Nat.card D + 4 := by
-  rw [Nat.card_sum, Nat.card_eq_fintype_card (α := Field4),
-    show Fintype.card Field4 = 4 from by decide]
+  rw [Nat.card_sum, Nat.card_fin]
 
-def four (old : D → ℤ) (v n l e : ℤ) : Extended D → ℤ
-  | .inl d => old d
-  | .inr .vol => v
-  | .inr .neg => n
-  | .inr .low => l
-  | .inr .exponent => e
+def four (old : D → ℤ) (v n l e : ℤ) : Extended D → ℤ :=
+  Sum.elim old (![v,n,l,e])
 
 theorem four_bound {A : ℤ} {old : D → ℤ} {v n l e : ℤ}
     (h : ∀ d, |old d| ≤ A) (hv : |v| ≤ A) (hn : |n| ≤ A) (hl : |l| ≤ A) (he : |e| ≤ A) :
     ∀ d, |four old v n l e d| ≤ A := by
-  rintro (d|f)
-  · exact h d
-  · cases f <;> assumption
+  simp [four, Sum.forall, Fin.forall_fin_succ, h, hv, hn, hl, he]
 
 namespace Params
 
@@ -155,7 +144,7 @@ variable (p : Params)
 def gate (w N : ℕ) (G : CostGate D) : CostGate (Extended D) where
   slope := four G.slope 0 (-1) 0 1
   limit := four G.limit N (p.L * patchBits w * N) N 0
-  τ := .inr .exponent
+  τ := .inr 3
 
 def tariff (w : ℕ) (G : CostGate D) (old : D → ℤ) (m : ℕ) (e : ℤ) :=
   four old m (-old G.τ) (p.B * p.low w e) (old G.τ + e)
@@ -191,21 +180,14 @@ theorem sum_low : ∑ i, p.low w (e i) =
 theorem sum_high : ∑ i, p.high w (e i) =
     Finset.card {i | 2*(p.B:ℤ)*p.L*patchBits w ≤ e i} := by simp [high]
 
-private theorem forall_fields (P : Extended D → Prop) :
-    (∀ d, P d) ↔
-      (∀ d, P (.inl d)) ∧ P (.inr .vol) ∧ P (.inr .neg) ∧
-      P (.inr .low) ∧ P (.inr .exponent) := by
-  refine ⟨fun h => ⟨fun d => h _,h _,h _,h _,h _⟩, ?_⟩
-  rintro ⟨h,_,_,_,_⟩ (d|f)
-  · exact h d
-  · cases f <;> assumption
-
 theorem accept_sum :
     (p.gate w N G).Accept j (∑ i, p.tariff w G (old i) (m i) (e i)) ↔
     G.Accept j (∑ i, old i) ∧ (∑ i, m i) ≤ N ∧
       Clip p.B p.L (patchBits w) N (G.exponent j (∑ i, old i)) e := by
-  rw [CostGate.Accept, forall_fields]
-  simp only [Finset.sum_apply, gate, tariff, four, zero_mul, add_zero, one_mul,
+  rw [CostGate.Accept, Sum.forall]
+  simp only [Fin.forall_fin_succ, Fin.forall_fin_zero, and_true]
+  simp only [Finset.sum_apply, gate, tariff, four, Sum.elim_inl, Sum.elim_inr,
+    Matrix.cons_val_zero, Matrix.cons_val_succ, zero_mul, add_zero, one_mul,
     Finset.sum_neg_distrib, Finset.sum_add_distrib, ← Finset.mul_sum,
     CostGate.Accept, Clip, CostGate.exponent, ← sum_low]
   simp only [neg_mul, one_mul, ← Nat.cast_sum, ← Nat.cast_mul, Int.ofNat_le]
@@ -242,51 +224,43 @@ private def cooled (d : U.Desc) : Alt d where
   W := d.W
   subs := .refl
   bit v := U.bit (d.row v)
-  obs := by
-    rw [funext d.layout.term]
-    symm
-    rw [Knit.obs, ← d.tab_row, observations_tab]
-    rfl
+  roots := by rw [Knit.roots, ← d.tab_row, Multiset.map_tab, funext d.layout.term]
+  exposes x := by rw [← d.tab_row, Knit.exposes_tab, funext d.layout.term]
   heat v := U.heat (d.row v) - 1
   rule := d.rule
   cheap v := U.cheap (d.row v)
   e := 0
 
+private theorem mass_le (d : U.Desc) (g : d.W.V → ℕ) {k : ℕ} (h : ∀ v, g v ≤ k) :
+    (Multiset.tab fun v => p.q ^ g v).sum ≤ p.K * p.q^k := by
+  let := Fintype.ofFinite d.W.V
+  rw [Multiset.sum_tab]
+  refine (Finset.sum_le_sum (fun v _ => Nat.pow_le_pow_right p.qpos (h v))).trans ?_
+  rw [Finset.sum_const, Finset.card_univ, smul_eq_mul, Fintype.card_eq_nat_card, d.card]
+  exact Nat.mul_le_mul_right _ d.small
+
+/-- The hottest old vertex alone pays for the entire cooled part.
+When all vertices are cold there must be a terminal to pay for it. -/
 private theorem cooled_shrink (d : U.Desc)
     (hf : 0 < d.terms ∨ ∃ v, 0 < U.heat (d.row v)) :
     4*p.a * (cooled p d).mass p.q ≤ d.mass p.q + 4*p.a*p.K*d.terms := by
   let := Fintype.ofFinite d.W.V
   let g (v : d.W.V) := U.heat (d.row v)
-  have old : d.mass p.q = ∑ v, p.q ^ g v := by
+  obtain ⟨v,hv,hmax⟩ := Finset.univ.exists_max_image g Finset.univ_nonempty
+  refine (Nat.mul_le_mul_left _ (mass_le p d (fun u => g u - 1)
+    (fun u => Nat.sub_le_sub_right (hmax u (Finset.mem_univ _)) 1))).trans ?_
+  rw [← mul_assoc]
+  by_cases h : g v = 0
+  · have ht := hf.resolve_right (by
+      rintro ⟨u,hu⟩
+      exact (hu.trans_le (hmax u (Finset.mem_univ _))).ne h.symm)
+    rw [h, Nat.zero_sub, pow_zero, mul_one]
+    exact (Nat.le_mul_of_pos_right _ ht).trans (Nat.le_add_left ..)
+  · change p.q * _ ≤ _
+    rw [← pow_succ', Nat.sub_add_cancel (Nat.pos_of_ne_zero h)]
+    refine le_trans ?_ (Nat.le_add_right ..)
     rw [Desc.mass, Knit.mass, ← d.tab_row, Multiset.map_tab, Multiset.sum_tab]
-  have key : p.q * (cooled p d).mass p.q ≤ d.mass p.q + p.q * p.K := by
-    change p.q * (Multiset.tab fun v => p.q ^ (g v - 1)).sum ≤ _
-    rw [Multiset.sum_tab, Finset.mul_sum, old]
-    calc
-      _ ≤ ∑ v, (p.q ^ g v + p.q) := Finset.sum_le_sum fun v _ => by
-        cases g v with
-        | zero => simp
-        | succ i => simp [pow_succ']
-      _ ≤ _ := by
-        rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Finset.card_univ,
-          Fintype.card_eq_nat_card, d.card, mul_comm d.size]
-        exact Nat.add_le_add_left (Nat.mul_le_mul_left _ d.small) _
-  apply Nat.le_of_mul_le_mul_right _ (Nat.succ_pos p.K)
-  rw [mul_right_comm (4*p.a)]
-  refine key.trans ?_
-  rcases hf with hf | ⟨v,hv⟩
-  · rw [add_mul]
-    refine Nat.add_le_add (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) ?_
-    rw [q, mul_right_comm _ (p.K+1)]
-    exact Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ hf)
-  · have hp : p.q ≤ d.mass p.q := by
-      rw [old]
-      exact (Nat.le_self_pow (show g v ≠ 0 from hv.ne') _).trans
-        (Finset.single_le_sum (f := fun i => p.q ^ g i)
-          (fun _ _ => Nat.zero_le _) (Finset.mem_univ v))
-    refine le_trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ hp) _) ?_
-    rw [add_mul, Nat.mul_succ]
-    omega
+    exact Finset.single_le_sum (f := fun u => p.q ^ g u) (fun _ _ => Nat.zero_le _) hv
 
 private theorem cooled_bounds (h : Ready U w Z n) (d : U.Desc)
     (hf : 0 < d.terms ∨ ∃ v, 0 < U.heat (d.row v)) :
@@ -326,9 +300,13 @@ private def fresh : Alt d where
   }
   subs := .replace _ (d.terms_zero.mp hd) (fun _ => rfl) d.layout.lift t.disk
   bit _ := false
-  obs := by
-    refine Eq.trans ((observations_eq_zero ..).mpr (fun _ _ => rfl)) ?_
-    exact (Multiset.card_eq_zero.mp hd).symm
+  roots := by
+    rw [Knit.roots, ← d.tab_row, Multiset.map_tab, ← funext d.layout.term,
+      funext (d.terms_zero.mp hd)]
+    simp
+  exposes x := by
+    rw [← d.tab_row, Knit.exposes_tab]
+    simp [← d.layout.term, d.terms_zero.mp hd]
   heat _ := if p.low w t.e + p.high w t.e = 0 then 0 else p.K
   rule := t.rule
   cheap v := (ht.wide v).wt
@@ -489,15 +467,8 @@ theorem records (hw : 12*p.K ≤ w) (t : ℕ) :
   exact Nat.pow_le_pow_right (by decide) (by unfold patchBits; ring_nf; omega)
 
 theorem desc_mass (d : U.Desc) : d.mass p.q ≤ p.K * p.q^p.K := by
-  let := Fintype.ofFinite d.W.V
-  rw [Desc.mass, Knit.mass, ← d.tab_row, Multiset.map_tab, Multiset.sum_tab]
-  calc
-    _ ≤ ∑ _v : d.W.V, p.q^p.K :=
-      Finset.sum_le_sum fun _ _ => Nat.pow_le_pow_right p.qpos (h.ready.heat _)
-    _ ≤ _ := by
-      rw [Finset.sum_const, Finset.card_univ, smul_eq_mul,
-        Fintype.card_eq_nat_card, d.card]
-      exact Nat.mul_le_mul_right _ d.small
+  rw [Desc.mass, Knit.mass, ← d.tab_row, Multiset.map_tab]
+  exact mass_le p d (fun v => U.heat (d.row v)) (fun _ => h.ready.heat _)
 
 theorem desc_cost (d : U.Desc) (f : D) : |d.cost f| ≤ (p.K:ℤ)*Z := by
   let := Fintype.ofFinite d.W.V
@@ -594,7 +565,7 @@ theorem joint_value [DecidableEq I] {Y : Type} [Fintype Y]
     (ha : G.Accept j (∑ i, q i))
     (hm : ∑ i, m i ≤ N)
     (hc : Fintype.card I ≤ N)
-    (hy : Fintype.card Y ≤ 2^(2 * p.bits w * N))
+    (hy : Fintype.card Y ≤ 2^(p.bits w * N))
     (hj : ∀ i, Fintype.card (J i) ≤ 2^(p.C * patchBits w))
     (hx : ∀ y i, |x y i| ≤ 2^(p.C * patchBits w))
     (hv : ∀ y i z, |v y i z| ≤ 2^(p.C * patchBits w))
@@ -608,7 +579,7 @@ theorem joint_value [DecidableEq I] {Y : Type} [Fintype Y]
   simp_rw [Int.cast_sum, Finset.mul_sum]
   rw [Finset.sum_comm]
   refine Near.sum_budget (n := p.C * patchBits w * N)
-    (k := 2 * p.bits w * N) ?_ (by simpa using hy) ?_
+    (k := p.bits w * N) ?_ (by simpa using hy) ?_
   · intro y _
     have h := clip_prod p.B p.C p.L (patchBits w) N _ e (v y)
       (fun i => (x y i : ℝ)) p.bpos (Nat.mul_pos (by decide) hw) (le_max_left ..)

@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT4, adapted from OpenAI.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostCargo
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLift
@@ -13,12 +13,12 @@ We define a universal signed count for the diagonalizing host.
 
 * A packet will, in a simulation, stand for a row of the simulated soup,
   or blank, or an exterior contribution (the use of an input bit in the soup).
-  Accordingly it can carry a label, a weight, three special amounts and an
+  Accordingly it can carry a label, a weight and an
   array of contributions to the charges.
 * A plan is one site's block of ordinary packets, with one additional exterior
   packet. In the count we sum over assignments of plans to sites. We ask
   that the distributed array of ordinary packets be sorted (thus summing
-  effectively over multisets) and that the special and charge totals satisfy
+  effectively over multisets) and that the charge totals satisfy
   the constraints at their addresses.
 * Additionally we require that each packet be **permitted**, according
   to the input bits (which will describe the soup). By the pair lifting
@@ -53,25 +53,24 @@ theorem wt_abs (u : Weight) : |u.val| ≤ 1 := by
 
 /-- Fixed arity of charge contributions per packet. -/
 abbrev arity := s.B (10^600)
-abbrev Notes := Fin (arity s) → Box s × Amt s
+abbrev noteSlots := s.B (10^605)
+abbrev Notes := Fin (noteSlots s) → Box s × Amt s
 abbrev notesCodec : Codec (Notes s) :=
   pi fun _ => (boxCodec s).prod (amtCodec s)
 
 structure Payload where
   label : Label s
   wt : Weight
-  special : Fin 3 → Amt s
   notes : Notes s
 
-def payloadEquiv : Payload s ≃ Label s × Weight × (Fin 3 → Amt s) × Notes s where
-  toFun a := (a.label, a.wt, a.special, a.notes)
-  invFun t := ⟨t.1, t.2.1, t.2.2.1, t.2.2.2⟩
+def payloadEquiv : Payload s ≃ Label s × Weight × Notes s where
+  toFun a := (a.label, a.wt, a.notes)
+  invFun t := ⟨t.1, t.2.1, t.2.2⟩
   left_inv _ := rfl
   right_inv _ := rfl
 
 abbrev payloadCodec : Codec (Payload s) :=
-  ((labelCodec s).prod ((signed 0).prod
-    ((pi fun _ => amtCodec s).prod (notesCodec s)))).equiv (payloadEquiv s)
+  ((labelCodec s).prod ((signed 0).prod (notesCodec s))).equiv (payloadEquiv s)
 
 /-- Data to be tested by permissions. -/
 abbrev Data := Option s.Header × Payload s
@@ -105,8 +104,8 @@ instance : Finite (Packet s) := (packetCodec s).finite_dom
 instance : LinearOrder (Packet s) := (packetCodec s).order
 
 theorem fast_payload (w : ℕ) : (payloadCodec s).Fast w (s.B (10^615)) :=
-  let hn := fast_pi_fin (arity s) ((fast_box s w).prod (fast_amt s w))
-  let hh := (fast_label s w).prod ((fast_signed 0).prod ((fast_pi_fin 3 (fast_amt s w)).prod hn))
+  let hn := fast_pi_fin (noteSlots s) ((fast_box s w).prod (fast_amt s w))
+  let hh := (fast_label s w).prod ((fast_signed 0).prod hn)
   (hh.equiv (payloadEquiv s)).mono (by diag_bound s)
 
 theorem fast_packet (w : ℕ) : (packetCodec s).Fast w (s.B (10^710)) :=
@@ -189,7 +188,6 @@ structure Admissible (x : s.Input) (i : s.Pin) (v : Plans s) : Prop where
   permitted : Permitted x i v
   sorted : Monotone (queue v)
   box (b) : ∑ p, ∑ a, notesAmt (v p a).body.notes b ≤ b.1.toNat
-  special (j) : ∑ p, ∑ a, ((v p a).body.special j).val ≤ 0
 
 /-- Our universal signed count. -/
 def score (x : s.Input) (i : s.Pin) : ℤ :=
@@ -206,17 +204,16 @@ def oneAmt : Amt s := ⟨1, Nat.one_le_two_pow⟩
 def credit : Amt s := ⟨-((2 ^ span s : ℕ) : ℤ), by rw [Int.natAbs_neg, Int.natAbs_natCast]⟩
 
 abbrev Posts (s : Scale) :=
-  Fin (arity s) ⊕ Fin 3 ⊕ Fin (requests s)
+  Fin (noteSlots s) ⊕ Fin (requests s)
 
-/-- Notes, specials, requests. -/
+/-- Notes and requests. -/
 def post (t : Option s.Header) (u : Packet s) : Posts s → Letter s
   | .inl j => ⟨.inl (u.body.notes j).1, (u.body.notes j).2⟩
-  | .inr (.inl j) => ⟨.inr (.inl j), u.body.special j⟩
-  | .inr (.inr j) => ⟨.inr (.inr (request t u j)), oneAmt⟩
+  | .inr j => ⟨.inr (request t u j), oneAmt⟩
 
 /-- If our input bit is true, credit it enough to pay for any requests. -/
 def give (h : s.Header) : Letter s :=
-  ⟨.inr (.inr h.1), if h.2.1 then credit else zeroAmt⟩
+  ⟨.inr h.1, if h.2.1 then credit else zeroAmt⟩
 
 abbrev AllPosts (s : Scale) := Option (Seat s × Posts s)
 
@@ -227,13 +224,13 @@ def raw (h : s.Header) (u : Plan s) : AllPosts s → Letter s
 def allot (s : Scale) : AllPosts s ↪ Pos (ch s) :=
   Classical.choice (Function.Embedding.nonempty_of_card_le (by
     rw [Fintype.card_option, Fintype.card_prod, seat_card,
-      Fintype.card_sum, Fintype.card_sum]
+      Fintype.card_sum]
     simp only [Pos, Fintype.card_fin, pow_ch]
     diag_bound s [requests_le s]))
 
 /-- The letters at one site. -/
 def letters (h : s.Header) (u : Plan s) : Cargo.CargoBlock s :=
-  Function.extend (allot s) (raw h u) (fun _ => ⟨.inr (.inl 0), zeroAmt⟩)
+  Function.extend (allot s) (raw h u) (fun _ => ⟨.inr (fun _ => false), zeroAmt⟩)
 
 def cargo (x : s.Input) (i : s.Pin) (v : Plans s) (p : s.pid) :=
   letters (header x i p) (v p)
@@ -267,11 +264,6 @@ theorem balance_box (b) :
       Finset.sum_congr rfl fun _ _ => ?_
   split_ifs <;> rfl
 
-theorem balance_special (j) :
-    balance x i v (.inr (.inl j)) = ∑ p, ∑ a, ((v p a).body.special j).val := by
-  simp only [balance, cargo, sum_letters, Fintype.sum_sum_type]
-  simp [give, post, charge, postAt_apply]
-
 abbrev Reqs (s : Scale) := s.pid × Seat s × Fin (requests s)
 
 def req (r : Reqs s) : s.pid :=
@@ -281,7 +273,7 @@ def hits (q : s.pid) : Finset (Reqs s) :=
   Finset.univ.filter (fun r => q = req x i v r)
 
 theorem balance_pid (q : s.pid) :
-    balance x i v (.inr (.inr q)) =
+    balance x i v (.inr q) =
       (if x q then -((2 ^ span s : ℕ) : ℤ) else 0) + (hits x i v q).card := by
   simp only [balance, cargo, sum_letters, Fintype.sum_sum_type]
   rw [Finset.sum_add_distrib]
@@ -301,8 +293,8 @@ theorem reqs_card_le (s : Scale) : Fintype.card (Reqs s) ≤ 2 ^ span s := by
   diag_bound s [requests_le s]
 
 theorem permitted_iff :
-    Permitted x i v ↔ ∀ q, balance x i v (.inr (.inr q)) ≤ 0 := by
-  have eq (q : s.pid) : balance x i v (.inr (.inr q)) ≤ 0 ↔
+    Permitted x i v ↔ ∀ q, balance x i v (.inr q) ≤ 0 := by
+  have eq (q : s.pid) : balance x i v (.inr q) ≤ 0 ↔
       ∀ r, q = req x i v r → x q = true := by
     rw [balance_pid]
     by_cases hx : x q = true
@@ -316,9 +308,9 @@ theorem permitted_iff :
 theorem admissible_iff :
     Admissible x i v ↔ Monotone (queue v) ∧ Fits (cargo x i v) := by
   change _ ↔ _ ∧ ∀ d, balance x i v d ≤ limit d
-  simp only [Sum.forall, balance_box, balance_special]
-  exact ⟨fun h => ⟨h.sorted, h.box, h.special, (permitted_iff ..).mp h.permitted⟩,
-    fun ⟨hs, hb, hj, hq⟩ => ⟨(permitted_iff ..).mpr hq, hs, hb, hj⟩⟩
+  simp only [Sum.forall, balance_box]
+  exact ⟨fun h => ⟨h.sorted, h.box, (permitted_iff ..).mp h.permitted⟩,
+    fun ⟨hs, hb, hq⟩ => ⟨(permitted_iff ..).mpr hq, hs, hb⟩⟩
 
 end
 
@@ -330,10 +322,8 @@ theorem easy_payload_iff {u : σ → Payload s} :
     (payloadCodec s).Easy w S k u ↔
       (labelCodec s).Easy w S k (fun a => (u a).label) ∧
       (signed 0).Easy w S k (fun a => (u a).wt) ∧
-      (∀ j, (amtCodec s).Easy w S k (fun a => (u a).special j)) ∧
       (notesCodec s).Easy w S k (fun a => (u a).notes) := by
-  rw [payloadCodec, easy_equiv_iff, easy_prod_iff, easy_prod_iff, easy_prod_iff,
-    easy_pi_iff]
+  rw [payloadCodec, easy_equiv_iff, easy_prod_iff, easy_prod_iff]
   rfl
 
 theorem easy_packet_iff {u : σ → Packet s} :
@@ -347,12 +337,11 @@ theorem easy_post {t : σ → Option s.Header} {u : σ → Packet s}
     (hu : (packetCodec s).Easy w S k u) (j) :
     (letterCodec s).Easy w S k (fun a => post (t a) (u a) j) := by
   obtain ⟨hb, hs⟩ := easy_packet_iff.mp hu
-  obtain ⟨_, _, hm, hn⟩ := easy_payload_iff.mp hb
+  obtain ⟨_, _, hn⟩ := easy_payload_iff.mp hb
   rw [easy_letter_iff]
-  rcases j with (j|j|j)
+  rcases j with (j|j)
   · exact ⟨(hn.apply j).fst.inl, (hn.apply j).snd⟩
-  · exact ⟨.const _, hm j⟩
-  · exact ⟨(JointPairs.easy_request (width_le s) (ht.prod hb) hs j).inr.inr, .const _⟩
+  · exact ⟨(JointPairs.easy_request (width_le s) (ht.prod hb) hs j).inr, .const _⟩
 
 variable {h : σ → s.Header} {u : σ → Plan s}
 
@@ -361,7 +350,7 @@ theorem easy_raw (hh : s.headerCodec.Easy w S k h)
     (letterCodec s).Easy w S (k+1) (fun a => raw (h a) (u a) j) := by
   rcases j with (_ | ⟨a, j⟩)
   · exact easy_letter_iff.mpr
-      ⟨(hh.fst.mono (Nat.le_succ _)).inr.inr, Easy.ite (hh.snd.fst ()).test
+      ⟨(hh.fst.mono (Nat.le_succ _)).inr, Easy.ite (hh.snd.fst ()).test
         (.const (k := 0) credit) (.const (k := 0) zeroAmt)⟩
   · have ht : s.headerCodec.option.Easy w S k (fun x => tag (h x) a) := by
       cases a

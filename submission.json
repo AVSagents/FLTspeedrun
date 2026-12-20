@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Carries exact integer tests through uncrossing and rounds once per patch; one pairwise grid consistency test now serves both row and column records."
+  "summary": "Shares geometry between the two price arguments, counts records directly, and simplifies the zipper and patch constructions."
 }

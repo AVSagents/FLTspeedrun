@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
@@ -48,13 +48,6 @@ theorem comp {d : Codec τ} {q : τ → C → ℤ} {f : σ → τ}
   apply (h.pull f).after
   rw [pull_src]
   exact hf.make
-
-/-- Pad emissions to any larger arity, keeping per-slot budgets. -/
-private theorem padLE [Nonempty C] (h : c.Emits w S k q) {n : ℕ} (hn : k ≤ n) :
-    Nonempty (c.Emissions w S k q (Fin n)) := by
-  obtain ⟨r⟩ := h.pad
-  let e : Fin n ≃ Fin k ⊕ Fin (n-k) := Fintype.equivOfCardEq (by simp [Nat.add_sub_of_le hn])
-  simpa using Nonempty.intro ((r.add (Emissions.idle Classical.ofNonempty)).reindex e)
 
 /--
 Conditional emissions: each branch may use a promise for the

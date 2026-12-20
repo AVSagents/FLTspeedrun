@@ -1,7 +1,7 @@
-module
+module -- Shared geodesic hull for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
-import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Realize
+public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Realize
 import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Rigidity
 
 /-!
@@ -261,7 +261,7 @@ theorem glue {t L c dx dy : ℝ} {D E : ℝ → ℝ} (ht : t ∈ Icc (0 : ℝ) 1
     linarith only [he, hxa]
   · linarith only [he, mul_le_mul_of_nonneg_left hxa.le h1, mul_lt_mul_of_pos_left hya h]
 
-theorem comparisons (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
+theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
     (ho : Between d x y o t) (z : I) :
     d o z^2 ≤ (1-t)*d x z^2 + t*d y z^2 - t*(1-t)*d x y^2 ∧
       (¬HasPlane F → d o x + d o z ≤ d x z ∨ d o y + d o z ≤ d y z) := by
@@ -296,14 +296,15 @@ theorem comparisons (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
 /-! ## Results -/
 
 /-- CAT(0) comparison for members of the family. -/
-public theorem Family.cat (F : Family) (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
+public theorem Family.cat (F : Family) [Realizable F] (hd : F.good d) {t : ℝ}
+    (ht : t ∈ Icc (0 : ℝ) 1)
     (ho : Between d x y o t) (z : I) :
     d o z^2 ≤ (1-t)*d x z^2 + t*d y z^2 - t*(1-t)*d x y^2 :=
   (comparisons hd ht ho z).1
 
 /-- Any violation of the four-point condition yields the Euclidean plane.
 Indeed if not, comparisons give tripods. -/
-public theorem Family.plane (F : Family) (hd : F.good d) (hnt : NonTree d)
+public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : NonTree d)
     {J : Type} [Fintype J] [Nonempty J] (p : J → EuclideanSpace ℝ (Fin 2)) :
     F.good (fun x y => dist (p x) (p y)) := by
   suffices h : HasPlane F from h p

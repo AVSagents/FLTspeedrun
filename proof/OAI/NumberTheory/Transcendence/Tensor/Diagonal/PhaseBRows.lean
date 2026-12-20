@@ -1,4 +1,4 @@
-module -- Adapted from OpenAI for ShortFLT4.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBSlabs
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SocketCharge
@@ -215,24 +215,21 @@ private theorem token_jobs (j : A.Job)
     ∑ i : Slots j.index, if k = addressEmb _ i then
       vote z (x (terminal _ (i, b))) -
       vote z (A.bits j (terminal _ (i, b))) else 0 := by
-  obtain ⟨V, _, f, rfl⟩ := Multiset.exists_tab m
   have ho := E.position_sum h b fun i z' => if k = addressEmb _ i then vote z z' else 0
   have he := E.position_sum h (first s) fun i _ =>
     if k = addressEmb _ i then vote z (A.bits j (terminal _ (i, b))) else 0
-  simp only [Multiset.map_tab, Multiset.sum_tab] at ho he
   refine Eq.trans ?_ ((congrArg₂ (· - ·) ho he).trans ?_)
-  · rw [← Finset.sum_sub_distrib]
-    simp only [Jobs.total, AddMonoidHom.coe_mk, ZeroHom.coe_mk,
-      Multiset.map_tab, Multiset.sum_tab]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    simp only [token, ballot, decorate, packet, tile, key, tileBit, Anchor, A.bits_terminal]
+  · simp only [Jobs.total, AddMonoidHom.coe_mk, ZeroHom.coe_mk, Multiset.map_map,
+      ← Multiset.sum_map_sub]
+    refine congrArg Multiset.sum (Multiset.map_congr rfl fun a _ => ?_)
+    simp only [Function.comp_apply, token, ballot, decorate, packet, tile, key,
+      tileBit, Anchor, A.bits_terminal]
     simp only [address]
-    by_cases ha : k = addressEmb j.index (E.slot ⟨j.index, f a⟩)
-    · by_cases hh : E.position ⟨j.index, f a⟩ = some (first s) <;> simp [ha, hh]; rfl
+    by_cases ha : k = addressEmb j.index (E.slot ⟨j.index, a⟩)
+    · by_cases hh : E.position ⟨j.index, a⟩ = some (first s) <;> simp [ha, hh]; rfl
     · simp [ha]
   · rw [← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    split <;> simp
+    exact Finset.sum_congr rfl fun _ _ => by split <;> simp
 
 def TokensPass (m : Multiset E.Row) :=
   ∀ q, Jobs.total (fun r => E.token r q) m ≤ 0
@@ -306,17 +303,13 @@ theorem roots_eq (g : V → E.Row) (f : V → (E.kit n).R)
   simp only [root, ← Finset.sum_filter]
   simp
 
-theorem balanced_emit (j : A.Job) (v : E.State j) : E.Balanced (E.emit j v) := by
+theorem structural (j : A.Job) (v : E.State j) :
+    E.Balanced (E.emit j v) ∧ E.roots (E.emit j v) = 1 := by
   rcases v with ⟨m, h⟩
   obtain ⟨V, _, f, rfl⟩ := Multiset.exists_tab m
   simp only [emit, Multiset.map_tab]
-  exact (E.bal_iff _ f (fun _ => rfl)).mpr h.bal
-
-theorem roots_emit (j : A.Job) (v : E.State j) : E.roots (E.emit j v) = 1 := by
-  rcases v with ⟨m, h⟩
-  obtain ⟨V, _, f, rfl⟩ := Multiset.exists_tab m
-  simp only [emit, Multiset.map_tab]
-  rw [E.roots_eq _ f (fun _ => rfl), h.roots, Int.ofNat_one]
+  rw [E.bal_iff _ f (fun _ => rfl), E.roots_eq _ f (fun _ => rfl), h.roots]
+  exact ⟨h.bal, rfl⟩
 
 /-! ## Combining local checks -/
 
@@ -330,13 +323,11 @@ def Good (m : Multiset E.Row) :=
 
 theorem good_iff (m : Multiset E.Row) : E.Good m ↔ E.Balanced m ∧ E.TokensPass m := by
   rw [Balanced, ← socketCharge_le_iff]
-  obtain ⟨V, _, g, rfl⟩ := Multiset.exists_tab m
-  simp only [Good, Sum.forall, check, Sum.elim_inl, Sum.elim_inr, TokensPass, Jobs.total,
-    AddMonoidHom.coe_mk, ZeroHom.coe_mk, Multiset.map_tab, Multiset.sum_tab,
-    Finset.sum_apply]
+  simp [Good, Sum.forall, check, TokensPass, Jobs.total,
+    Pi.multiset_sum_apply, Function.comp_def]
 
 theorem good_emit (j : A.Job) (v : E.State j) : E.Good (E.emit j v) :=
-  (E.good_iff _).mpr ⟨E.balanced_emit _ _, (E.tokens_iff j v.valid).mpr rfl⟩
+  (E.good_iff _).mpr ⟨(E.structural _ _).1, (E.tokens_iff j v.valid).mpr rfl⟩
 
 /-- Decoding from the decorated rows.
 

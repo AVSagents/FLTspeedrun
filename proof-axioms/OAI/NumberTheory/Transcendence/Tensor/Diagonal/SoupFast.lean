@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Soup
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
@@ -151,43 +151,18 @@ def mono (r : c.Emissions w S k q I) {k'} (h : k ≤ k') :
   small i x := (r.small i x).trans (Nat.pow_le_pow_right (by decide) h)
   spec := r.spec
 
-/-- Empty activity on arbitrary index set (if there is a destination). -/
-def idle (a : C) : c.Emissions w S k (fun _ => 0) I where
-  dst _ _ := a
-  amount _ _ := 0
-  dst_easy _ := .const _
-  amount_easy _ := .const _
-  small _ _ := Nat.zero_le _
-  spec _ := by simp
-
 /-- Concatenate emissions without changing the per-slot cost. -/
 def add (r : c.Emissions w S k q I)
     {J : Type} [Fintype J] {q'} (r' : c.Emissions w S k q' J) :
     c.Emissions w S k (fun x => q x + q' x) (I ⊕ J) where
   dst := Sum.elim r.dst r'.dst
   amount := Sum.elim r.amount r'.amount
-  dst_easy
-    | .inl i => r.dst_easy i
-    | .inr j => r'.dst_easy j
-  amount_easy
-    | .inl i => r.amount_easy i
-    | .inr j => r'.amount_easy j
-  small
-    | .inl i => r.small i
-    | .inr j => r'.small j
+  dst_easy := Sum.rec r.dst_easy r'.dst_easy
+  amount_easy := Sum.rec r.amount_easy r'.amount_easy
+  small := Sum.rec r.small r'.small
   spec x := by
     rw [Fintype.sum_sum_type]
     exact congrArg₂ (· + ·) (r.spec x) (r'.spec x)
-
-def reindex (r : c.Emissions w S k q I) {J : Type} [Fintype J] (e : J ≃ I) :
-    c.Emissions w S k q J where
-  dst j := r.dst (e j)
-  amount j := r.amount (e j)
-  dst_easy j := r.dst_easy (e j)
-  amount_easy j := r.amount_easy (e j)
-  small j := r.small (e j)
-  spec x := (r.spec x).trans
-    (e.sum_comp (fun i => postAt (r.dst i x) (r.amount i x))).symm
 
 end Emissions
 
@@ -215,23 +190,35 @@ theorem after (h : c.Emits w S k q) {S' t} (hs : Makes w S' t S) :
     c.Emits w S' (t+k) q := by
   obtain ⟨I,_,hI,⟨r⟩⟩ := h
   have hk := Nat.le_add_left k t
-  exact ⟨I,_,hI.trans hk,⟨{
-    dst := r.dst
-    amount := r.amount
+  exact ⟨I,_,hI.trans hk,⟨{ r.mono hk with
     dst_easy i := (r.dst_easy i).after hs
     amount_easy i := (r.amount_easy i).after hs
-    small := (r.mono hk).small
-    spec := r.spec
   }⟩⟩
 
 /-- Uniform arity (add amount-zero slots if necessary). -/
-theorem pad [Nonempty C] (h : c.Emits w S k q) :
-    Nonempty (c.Emissions w S k q (Fin k)) := by
+theorem padLE [Nonempty C] (h : c.Emits w S k q) {n : ℕ} (hn : k ≤ n) :
+    Nonempty (c.Emissions w S k q (Fin n)) := by
   obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  let e : Fin k ≃ I ⊕ Fin (k - Fintype.card I) :=
-    Fintype.equivOfCardEq (by simp [Nat.add_sub_of_le hI])
-  let r' := (r.add (Emissions.idle (Classical.ofNonempty (α := C)))).reindex e
-  simpa using Nonempty.intro r'
+  let J := Fin (n - Fintype.card I)
+  let e : Fin n ≃ I ⊕ J := Fintype.equivOfCardEq (by simp [J, Nat.add_sub_of_le (hI.trans hn)])
+  let d := Sum.elim r.dst (fun _ : J => fun _ => Classical.ofNonempty)
+  let a := Sum.elim r.amount (fun _ : J => fun _ => 0)
+  refine ⟨⟨d ∘ e, a ∘ e, ?_, ?_, ?_, ?_⟩⟩
+  · intro i; dsimp; cases e i
+    · exact r.dst_easy _
+    · exact .const _
+  · intro i; dsimp; cases e i
+    · exact r.amount_easy _
+    · exact .const _
+  · intro i; dsimp; cases e i
+    · exact r.small _
+    · exact fun _ => Nat.zero_le _
+  · intro x
+    refine Eq.trans ?_ (e.sum_comp (fun j => postAt (d j x) (a j x))).symm
+    simpa [Fintype.sum_sum_type, d, a] using r.spec x
+
+theorem pad [Nonempty C] (h : c.Emits w S k q) :
+    Nonempty (c.Emissions w S k q (Fin k)) := h.padLE le_rfl
 
 theorem zero : c.Emits w S k (fun _ => 0) :=
   ⟨Empty,_,by simp,⟨{
@@ -424,11 +411,7 @@ theorem load_add_le (q q' : C → ℤ) : load (q+q') ≤ load q + load q' := by
 
 theorem load_finset_sum_le (s : Finset D) (q : D → C → ℤ) :
     load (∑ i ∈ s, q i) ≤ ∑ i ∈ s, load (q i) := by
-  induction s using Finset.induction_on with
-  | empty => simp [load_zero]
-  | @insert _ _ hi ih =>
-    rw [Finset.sum_insert hi, Finset.sum_insert hi]
-    exact (load_add_le _ _).trans (Nat.add_le_add_left ih _)
+  exact Finset.le_sum_of_subadditive _ load_zero.le load_add_le s q
 
 theorem load_postAt_le (a : C) (z : ℤ) : load (postAt a z) ≤ 1 := by
   let := Fintype.ofFinite C
@@ -439,11 +422,8 @@ theorem load_postAt_le (a : C) (z : ℤ) : load (postAt a z) ≤ 1 := by
 
 theorem load_multiset_sum_le (m : Multiset D) (q : D → C → ℤ) :
     load (m.map q).sum ≤ (m.map (load <| q ·)).sum := by
-  induction m using Multiset.induction_on with
-  | empty => simp [load_zero]
-  | cons a m ih =>
-    rw [Multiset.map_cons, Multiset.sum_cons, Multiset.map_cons, Multiset.sum_cons]
-    exact (load_add_le _ _).trans (Nat.add_le_add_left ih _)
+  simpa only [Multiset.map_map, Function.comp_def]
+      using Multiset.le_sum_of_subadditive _ load_zero.le load_add_le (m.map q)
 
 theorem load_sum_elim [Finite D] (q : C → ℤ) (q' : D → ℤ) :
     load (Sum.elim q q') = load q + load q' := by
@@ -460,30 +440,25 @@ variable {s : Scale} {A : Soup s} {w k : ℕ}
 
 theorem load_charges (d : A.FastData w k) (m : Multiset A.Row) :
     load (A.charges m) ≤ m.card * k := by
-  induction m using Multiset.induction_on with
-  | empty => simp [Soup.charges, load_zero]
-  | cons r m ih =>
-    rw [Soup.charges, Multiset.map_cons, Multiset.sum_cons,
-        Multiset.card_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm _ k]
-    exact (load_add_le _ _).trans (Nat.add_le_add (d.charge_emits.support_bound r) ih)
+  refine (load_multiset_sum_le m A.charge).trans ?_
+  simpa using (Multiset.sum_map_le_sum_map (s := m) (g := fun _ => k)
+    (f := load ∘ A.charge) (fun r _ => d.charge_emits.support_bound r))
+
+private theorem sum_bound (m : Multiset A.Row) (f : A.Row → ℤ) {t : ℕ}
+    (h : ∀ r, (f r).natAbs ≤ t) : (m.map f).sum.natAbs ≤ m.card * t := by
+  refine (Multiset.le_sum_of_subadditive _ le_rfl Int.natAbs_add_le (m.map f)).trans ?_
+  rw [Multiset.map_map]
+  simpa using (Multiset.sum_map_le_sum_map (s := m) (g := fun _ => t)
+    (f := Int.natAbs ∘ f) (fun r _ => h r))
 
 theorem charges_bound (d : A.FastData w k) (m : Multiset A.Row) (a : A.Coord) :
     (A.charges m a).natAbs ≤ m.card * (k * 2^k) := by
-  induction m using Multiset.induction_on with
-  | empty => simp [Soup.charges]
-  | cons r m ih =>
-    rw [Soup.charges, Multiset.map_cons, Multiset.sum_cons, Pi.add_apply,
-        Multiset.card_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm _ (k * 2^k)]
-    exact (Int.natAbs_add_le ..).trans (Nat.add_le_add (d.charge_emits.bound r a) ih)
+  rw [Soup.charges, Pi.multiset_sum_apply, Multiset.map_map]
+  exact sum_bound m _ fun r => d.charge_emits.bound r a
 
 theorem exponent_bound (d : A.FastData w k) (m : Multiset A.Row) :
-    (A.exponent m).natAbs ≤ m.card * 2^k := by
-  induction m using Multiset.induction_on with
-  | empty => simp [Soup.exponent]
-  | cons r m ih =>
-    rw [Soup.exponent, Multiset.map_cons, Multiset.sum_cons,
-        Multiset.card_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm _ (2^k)]
-    exact (Int.natAbs_add_le ..).trans (Nat.add_le_add (d.exp_small r) ih)
+    (A.exponent m).natAbs ≤ m.card * 2^k :=
+  sum_bound m A.exp d.exp_small
 
 end Soup.FastData
 

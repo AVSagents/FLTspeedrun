@@ -1,4 +1,4 @@
-module -- Adapted from OpenAI for ShortFLT4.
+module -- Adapted from OpenAI for ShortFLT5.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarExpand
 import Mathlib.Order.Filter.AtTopBot.Basic
@@ -86,9 +86,9 @@ theorem arity [SparseGenus] : p.rate * ∑ s, (desc P s).k ≤ volume p.q c := b
   exact (Finset.sum_le_sum fun i _ => (P i).bound).trans (size_le_volume p.qpos c)
 
 theorem data_count [SparseGenus] (hv : volume p.q c ≤ N) :
-    Fintype.card (Data P w) ≤ 2^(2 * p.bits w * N) := by
+    Fintype.card (Data P w) ≤ 2^(p.bits w * N) := by
   rw [Fintype.card_pi]
-  refine (Finset.prod_le_prod (fun i _ => (P i).data_card (p.bits w))).trans ?_
+  simp_rw [Exhibit.data_card]
   rw [Finset.prod_pow_eq_pow_sum, ← Finset.mul_sum]
   apply Nat.pow_le_pow_right (by decide)
   apply Nat.mul_le_mul_left

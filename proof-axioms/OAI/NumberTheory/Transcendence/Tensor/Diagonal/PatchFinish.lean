@@ -1,4 +1,4 @@
-module -- Direct boundary support for ShortFLT4, adapted from OpenAI.
+module -- Bounded modular coefficients for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchInitial
@@ -77,13 +77,13 @@ private lemma ker_expand (T : ℕ) (t u : ℝ) :
 
 /-- Nonnegative correlations on a finite frequency box force simultaneous
 approximation to the origin. Each extra Fejér factor increases the total
-mass by at least T. A bad coordinate costs at most 4 Q⁴ times the mass
+mass by at least T. A bad coordinate costs at most 4 Q² times the mass
 with that factor omitted, so even the union of all bad sets misses a point. -/
 private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
-    (hq : 0 < Q) (ht : 4 * (Fintype.card X : ℝ) * (Q:ℝ)^4 < T)
+    (hq : 0 < Q) (ht : 4 * (Fintype.card X : ℝ) * (Q:ℝ)^2 < T)
     (corr : ∀ f : X → ℤ, (∀ x, |f x| ≤ (T:ℤ)) →
       0 ≤ ∑ c, (phase (∑ x, (f x:ℝ) * L c x)).re) :
-    ∃ c, ∀ x, ‖phase (L c x) - 1‖ ≤ ((Q:ℝ)^2)⁻¹ := by
+    ∃ c, ∀ x, ‖phase (L c x) - 1‖ ≤ (Q:ℝ)⁻¹ := by
   let p (s : Finset X) (c : G) := ∏ x ∈ s, ker T (L c x)
   let m (s : Finset X) (f : X → ℤ) := ∑ c, p s c * (phase (∑ x, (f x:ℝ) * L c x)).re
   let ok (s : Finset X) := ∀ f : X → ℤ, (∀ x, |f x| ≤ (T:ℤ)) → (∀ x ∈ s, f x = 0) → 0 ≤ m s f
@@ -131,13 +131,13 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
     | empty => simp [p, Fintype.card_pos]
     | @insert x s hx ih => exact (mul_pos tp ih).trans_le (growth s x hx)
   by_contra! bad
-  have h (c : G) : p univ c ≤ 4 * (Q:ℝ)^4 * ∑ x, p (univ.erase x) c := by
+  have h (c : G) : p univ c ≤ 4 * (Q:ℝ)^2 * ∑ x, p (univ.erase x) c := by
     obtain ⟨x,hx⟩ := bad c
     have pw (x : X) : 0 ≤ p (univ.erase x) c := prod_nonneg fun _ _ => sq_nonneg _
-    have kw : ker T (L c x) ≤ 4 * (Q:ℝ)^4 := by
+    have kw : ker T (L c x) ≤ 4 * (Q:ℝ)^2 := by
       have z := (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) hx.le 2)
         (show 0 ≤ ker T (L c x) from sq_nonneg _)).trans (ker_le ..)
-      rw [inv_pow,← pow_mul, mul_inv_le_iff₀ (by positivity)] at z
+      rw [inv_pow, mul_inv_le_iff₀ (by positivity)] at z
       exact z
     apply le_trans _ (mul_le_mul_of_nonneg_left
       (single_le_sum (fun y _ => pw y) (mem_univ x)) (by positivity))
@@ -150,8 +150,9 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
   have a : ∑ x : X, (T:ℝ) * ∑ c, p (univ.erase x) c ≤
       ∑ _ : X, ∑ c, p univ c := sum_le_sum fun x _ => by
     simpa using growth (univ.erase x) x (by simp)
-  exact (mul_le_mul_of_nonneg_left a (show (0:ℝ) ≤ 4 * (Q:ℝ)^4 by positivity)).trans_eq
+  exact (mul_le_mul_of_nonneg_left a (show (0:ℝ) ≤ 4 * (Q:ℝ)^2 by positivity)).trans_eq
       (by simp; ring)
+
 private lemma phase_sum {S : Type} [Fintype S] (f : S → ℝ) :
     phase (∑ x, f x) = ∏ x, phase (f x) := by
   simp [phase,Complex.exp_sum,Finset.sum_mul]
@@ -177,120 +178,93 @@ private lemma ortho (N : ℕ) (hp : 0 < N) (a : ℤ) (ha : |(a:ℝ)| < N) (hz : 
   rw [geom_sum_mul, ← pha_nat, show (N:ℝ) * x = -(a:ℝ) by unfold x; field_simp, sub_eq_zero]
   simpa [phase] using Complex.exp_int_mul_two_pi_mul_I (-a)
 
-/-- The coefficient box is a complete period for every phase. Orthogonality
-therefore kills each nontrivial correlation. The size bound and the test
-hypothesis make all remaining phases trivial. -/
-private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {R Q T : ℕ}
-    {M : ℝ} (hp : 0 < R) (hq : 0 < Q)
-    (size : ∀ i x, |(w i x : ℝ)| ≤ M)
-    (gap : Fintype.card X * ((T:ℝ) * M) < R*Q)
-    (weight : 4 * (Fintype.card X : ℝ) * (Q:ℝ)^4 < T)
-    (tests : ∀ f : X → ℤ, (∀ x, |(f x:ℝ)| ≤ T) →
+/-- Choose a grid finer than every pairing in the finite test box.
+Orthogonality kills all nonzero frequencies. The test hypothesis
+handles the zero frequency. The carry and rounding error are then
+bounded by the same row sum estimate, independently of the modulus. -/
+private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : ℕ)
+    {M : ℝ} (hr : r ≤ Q) (hq : 0 < Q) (hm : 1 ≤ M)
+    (size : ∀ x, ∑ i, |(w i x:ℝ)| ≤ M) (target : ∀ x, |(Y x:ℝ)| ≤ M)
+    (weight : 4 * (Fintype.card X : ℝ) * (Q:ℝ)^2 < T)
+    (tests : ∀ f : X → ℤ, (∀ x, |f x| ≤ (T:ℤ)) →
       (∀ i, ∑ x, f x * w i x = 0) → ∑ x, f x * Y x = 0) :
     ∃ b : I → ℤ, (∀ i, |b i| ≤ (Q:ℤ)) ∧
-    ∀ x, ∃ z : ℤ, |(Y x:ℝ) - ∑ i, (b i:ℝ) * w i x - Q * z| ≤
-      1 + Fintype.card I * M := by
-  let N := R * Q
-  have hn : 0 < N := by unfold N; positivity
+    ∀ x, ∃ z : ℤ, |(z:ℝ)| ≤ 4*M ∧
+      |r * (Y x:ℝ) - ∑ i, (b i:ℝ) * w i x - Q * z| ≤ 4*M := by
+  let F := X → Set.Icc (-(T:ℤ)) (T:ℤ)
+  let freq (p : I × F) := (∑ x, (p.2 x).1 * w p.1 x).natAbs
+  let N := univ.sup freq + 1
+  have hn : 0 < N := Nat.succ_pos _
   let _ : NeZero N := ⟨hn.ne'⟩
   let L (c : I → Fin N) (x : X) :=
-    ((Y x:ℝ) - (∑ i, ((c i).val:ℝ) * w i x) / R) / Q
+    r * (Y x:ℝ) / Q - ∑ i, ((c i).val:ℝ) / N * w i x
   obtain ⟨c,hc⟩ := simultaneous L hq weight (by
     intro f hf
-    have hf' (x : X) : |(f x:ℝ)| ≤ T := by exact_mod_cast hf x
     let a i := ∑ x, f x * w i x
     let b := ∑ x, f x * Y x
     have expand (c : I → Fin N) : (∑ x, (f x:ℝ) * L c x) =
-        (b:ℝ)/Q + ∑ i, ((c i).val:ℝ) * (-(a i:ℝ) / N) := by
+        r * (b:ℝ)/Q + ∑ i, ((c i).val:ℝ) * (-(a i:ℝ) / N) := by
       simp only [L,a,b,Int.cast_sum,Int.cast_mul,Finset.sum_div,mul_sum,
-        neg_div,← Finset.sum_neg_distrib]
-      rw [Finset.sum_comm (s := (univ : Finset I)) (t := (univ : Finset X)),
-        ← sum_add_distrib]
-      refine sum_congr rfl fun x _ => ?_
-      rw [sub_div,mul_sub,sub_eq_add_neg, ← mul_div_assoc, Finset.sum_div, mul_sum,
-          ← sum_neg_distrib]
+        neg_div,← Finset.sum_neg_distrib,mul_sub,sum_sub_distrib,← mul_div_assoc]
+      rw [Finset.sum_comm (s := (univ : Finset I)) (t := (univ : Finset X))]
+      simp only [sub_eq_add_neg, mul_neg, ← sum_neg_distrib]
       congr 1
-      refine sum_congr rfl fun i _ => ?_
-      unfold N
-      push_cast
-      ring
+      · exact sum_congr rfl fun x _ => by ring
+      · exact sum_congr rfl fun x _ => sum_congr rfl fun i _ => by ring
     simp only [← Complex.re_sum,expand, pha_add,phase_sum (S:=I),pha_nat,
       ← mul_sum, ← Fintype.prod_sum (fun (i : I) (j : Fin N) =>
         phase (-(a i:ℝ) / N) ^ j.val)]
     by_cases h : ∀ i, a i = 0
-    · have hb : b = 0 := tests f hf' h
+    · have hb : b = 0 := tests f hf h
       simp [hb,h,phase,← Nat.cast_pow]
     · push Not at h
       obtain ⟨i,hi⟩ := h
-      have bound : |(a i : ℝ)| < N := by
-        simp only [a,Int.cast_sum,Int.cast_mul,N,Nat.cast_mul]
-        refine (Finset.abs_sum_le_sum_abs ..).trans_lt (lt_of_le_of_lt ?_ gap)
-        simpa using sum_le_sum (s := univ) (fun x _ => show
-          |(f x:ℝ) * w i x| ≤ T * M by
-            rw [abs_mul]; exact mul_le_mul (hf' _) (size ..) (abs_nonneg _) (Nat.cast_nonneg _))
+      let p : F := fun x => ⟨f x,abs_le.mp (hf x)⟩
+      have small : (a i).natAbs < N := Nat.lt_succ_of_le (le_sup (f:=freq) (mem_univ (i,p)))
+      have bound : |(a i:ℝ)| < N := by simpa using (Nat.cast_lt (α:=ℝ)).mpr small
       rw [prod_eq_zero (mem_univ i) (ortho N hn (a i) bound hi)]
       simp)
-  let d (i) : ℝ := ((c i).val:ℝ) / R
-  refine ⟨fun i => ⌊d i⌋, fun i => ?_, fun x => ⟨round (L c x), ?_⟩⟩
-  · rw [abs_of_nonneg (Int.floor_nonneg.mpr (by unfold d; positivity))]
-    refine (Int.cast_le (R := ℝ)).mp ((Int.floor_le _).trans ?_)
-    unfold d
-    rw [Int.cast_natCast,div_le_iff₀ (by positivity),mul_comm]
-    exact_mod_cast (c i).isLt.le
-  have h := mul_le_mul_of_nonneg_left ((pha_near _).trans (hc x))
-    (show 0 ≤ (Q:ℝ) by positivity)
-  rw [← abs_of_pos (show 0 < (Q:ℝ) by positivity), ← abs_mul, mul_sub,
-    abs_of_pos (show 0 < (Q:ℝ) by positivity)] at h
-  unfold L at h
-  rw [mul_div_cancel₀ _ (show (Q:ℝ) ≠ 0 by positivity),
-    show (Q:ℝ) * ((Q:ℝ)^2)⁻¹ = (Q:ℝ)⁻¹ by field_simp] at h
-  have err : |∑ i, (d i - ⌊d i⌋) * w i x| ≤ Fintype.card I * M := by
-    refine (Finset.abs_sum_le_sum_abs ..).trans ?_
-    simpa using sum_le_sum (s := univ) (fun i _ => show
-      |(d i - ⌊d i⌋) * w i x| ≤ M by
-        rw [abs_mul, abs_of_nonneg (sub_nonneg.mpr (Int.floor_le _))]
-        exact (mul_le_of_le_one_left (abs_nonneg _)
-          (sub_le_iff_le_add'.mpr (Int.lt_floor_add_one _).le)).trans (size ..))
-  have hi : (Q:ℝ)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (by exact_mod_cast hq)
-  refine le_trans ?_ (add_le_add (h.trans hi) err)
-  refine le_trans (le_of_eq ?_) (abs_add_le ..)
-  congr 1
-  simp only [sub_mul,sum_sub_distrib,d,div_mul_eq_mul_div,← sum_div]
-  ring
+  let d (i) : ℝ := ((c i).val:ℝ) / N
+  have hd (i) : 0 ≤ d i := by unfold d; positivity
+  have hu (i) : d i ≤ 1 := (div_le_one (by positivity)).mpr (by exact_mod_cast (c i).isLt.le)
+  refine ⟨fun i => ⌊Q * d i⌋, fun i => ?_, fun x => ⟨round (L c x), ?_, ?_⟩⟩
+  · rw [abs_of_nonneg (Int.floor_nonneg.mpr (by positivity))]
+    exact (Int.cast_le (R := ℝ)).mp ((Int.floor_le _).trans (by
+      simpa using mul_le_of_le_one_right (show (0:ℝ) ≤ Q by positivity) (hu i)))
+  · have hs : |∑ i, d i * w i x| ≤ M := by
+      refine (abs_sum_le_sum_abs ..).trans ((sum_le_sum (fun i _ => ?_)).trans (size x))
+      rw [abs_mul,abs_of_nonneg (hd i)]
+      exact mul_le_of_le_one_left (abs_nonneg _) (hu i)
+    have ht : |r * (Y x:ℝ)/Q| ≤ M := by
+      rw [abs_div,abs_of_pos (by positivity : 0 < (Q:ℝ)),div_le_iff₀ (by positivity),
+        mul_comm M, abs_mul, abs_of_nonneg (Nat.cast_nonneg r)]
+      exact mul_le_mul (by exact_mod_cast hr) (target x) (abs_nonneg _) (Nat.cast_nonneg _)
+    have hL : |L c x| ≤ M + M := (abs_sub ..).trans (add_le_add ht hs)
+    have hr := abs_sub_round (L c x)
+    rw [abs_le] at hL hr ⊢
+    constructor <;> linarith
+  · have h := (mul_le_mul_of_nonneg_left ((pha_near _).trans (hc x))
+      (show 0 ≤ (Q:ℝ) by positivity))
+    rw [mul_inv_cancel₀ (by positivity : (Q:ℝ) ≠ 0)] at h
+    have err : |∑ i, (Q*d i - ⌊Q*d i⌋) * w i x| ≤ M := by
+      refine (abs_sum_le_sum_abs ..).trans ((sum_le_sum (fun i _ => ?_)).trans (size x))
+      rw [abs_mul,abs_of_nonneg (sub_nonneg.mpr (Int.floor_le _))]
+      exact mul_le_of_le_one_left (abs_nonneg _) (Int.fract_lt_one _).le
+    refine le_trans ?_ ((add_le_add h err).trans (show 1+M ≤ 4*M by linarith))
+    rw [← abs_of_pos (show 0 < (Q:ℝ) by positivity), ← abs_mul]
+    refine le_trans (le_of_eq ?_) (abs_add_le ..)
+    congr 1
+    simp only [L,d,sub_mul,sum_sub_distrib,mul_assoc,← mul_sum,mul_sub,
+      mul_div_cancel₀ _ (show (Q:ℝ) ≠ 0 by positivity),abs_of_pos (show 0 < (Q:ℝ) by positivity)]
+    ring
 
 end
 
 variable {K M L H w s B : ℕ}
 
-/-- The modular carry has height controlled by the number and
-height of the tables, independently of both precision parameters. -/
-private theorem carry {I : Type} [Fintype I] {q h m : ℕ}
-    (t b : I → ℤ) (x y z : ℤ)
-    (ht : ∀ i, |t i| ≤ 2^h) (hb : ∀ i, |b i| ≤ 2^q)
-    (hx : |x| ≤ 2^q * 2^m) (hy : |y| ≤ 2^m)
-    (hc : (Fintype.card I:ℤ) * 2^h ≤ 2^m)
-    (he : x - ∑ i, b i * t i - 2^q * z = y) :
-    |z| ≤ 2^(m+2) := by
-  have hs : |∑ i, b i * t i| ≤ 2^q * 2^m := by
-    refine (Finset.abs_sum_le_sum_abs ..).trans ?_
-    refine (Finset.sum_le_sum (g := fun _ => (2:ℤ)^q * 2^h) (fun i _ => ?_)).trans ?_
-    · rw [abs_mul]
-      exact mul_le_mul (hb _) (ht _) (abs_nonneg _) (by positivity)
-    rw [Finset.sum_const, nsmul_eq_mul, Finset.card_univ, mul_left_comm]
-    exact mul_le_mul_of_nonneg_left hc (by positivity)
-  have hy' := hy.trans (le_mul_of_one_le_left (by positivity) (one_le_pow₀
-    (show 1 ≤ (2:ℤ) by decide) (n := q)))
-  have bound : |2^q * z| ≤ 2^q * 2^m + 2^q * 2^m + 2^q * 2^m := by
-    rw [show 2^q * z = x - ∑ i, b i * t i - y by omega]
-    exact (abs_sub ..).trans (add_le_add ((abs_sub ..).trans (add_le_add hx hs)) hy')
-  rw [abs_mul, abs_of_pos (by positivity : (0:ℤ)<2^q)] at bound
-  apply le_of_mul_le_mul_left _ (show (0:ℤ) < 2^q by positivity)
-  rw [pow_add,← mul_assoc]
-  linarith [show (0:ℤ) ≤ 2^q * 2^m by positivity]
-
 private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
-    (ha : P.Spans (8*K+4*(L+H)+3) (w/2) B) (hp : P.Small K)
-    (hs : s ≤ 4*K) (hw : 0 < w) (hm : (B+2*K+1)*w+3 ≤ M*w) :
+    (ha : P.Spans (8*K+2*(L+H)+3) (w/2) B) (hp : P.Small K)
+    (hs : s ≤ 4*K) (hw : 0 < w) (hm : (B+2*K+1)*w+2 ≤ M*w) :
     ∃ (I : Type) (_ : Fintype I) (v : I → Bdy w s → ℤ) (y z : Bdy w s → ℤ),
       Fintype.card I ≤ 2^(w/2) ∧
       (∀ i, Thin (v i) (100*w) (List.ofFn id)) ∧
@@ -298,60 +272,45 @@ private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
       (∀ x, |y x| ≤ 2^(M*w)) ∧ (∀ x, |z x| ≤ 2^(M*w)) ∧
       ∀ x, 2^(L*w) * P.eval x = ∑ i, v i x + y x + 2^((L+H)*w) * z x := by
   obtain ⟨I,_,t,hc,ht,hb,test⟩ := ha
-  let A := 8*K+4*(L+H)+3
+  let A := 8*K+2*(L+H)+3
   let q := (L+H)*w
-  let m := (B+2*K+1)*w+1
-  let R := 2^((8*K+A+B+1)*w)
+  let m := (B+2*K+1)*w
   let Q := 2^q
   let T := 2^(A*w)
-  let X := Bdy w s
-  have cx : (Fintype.card X:ℝ) ≤ 2^(8*K*w) := by
-    unfold X
-    rw [card_bdy]
-    push_cast
-    apply pow_le_pow_right₀ (by norm_num)
-    exact (Nat.mul_le_mul_left (2*w) hs).trans (le_of_eq (by ring))
-  have gap : (Fintype.card X:ℝ)*((T:ℝ)*2^(B*w)) < (R:ℝ)*Q := by
-    refine (mul_le_mul_of_nonneg_right cx (by positivity)).trans_lt ?_
-    unfold T R Q
-    push_cast
-    rw [← pow_add, ← pow_add, ← pow_add]
-    apply pow_lt_pow_right₀ (by norm_num)
-    simp only [add_mul]
-    omega
-  have weight : 4 * (Fintype.card X:ℝ) * (Q:ℝ)^4 < T := by
-    refine (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left cx (by norm_num))
-      (by positivity)).trans_lt ?_
+  have weight : 4 * (Fintype.card (Bdy w s):ℝ) * (Q:ℝ)^2 < T := by
     unfold T A Q q
+    rw [card_bdy]
     push_cast
     rw [show (4:ℝ) = 2^2 by norm_num, ← pow_mul, ← pow_add, ← pow_add]
     apply pow_lt_pow_right₀ (by norm_num)
-    rw [mul_comm ((L+H)*w) 4,add_mul (8*K+_) 3,add_mul (8*K),mul_assoc 4]
+    rw [mul_comm ((L+H)*w) 2,add_mul (8*K+_) 3,add_mul (8*K),mul_assoc 2 (L+H)]
+    have h : 2*w*s ≤ 8*K*w := (Nat.mul_le_mul_left (2*w) hs).trans (le_of_eq (by ring))
     omega
-  let Y x := 2^(L*w) * P.eval x
-  obtain ⟨b,hb',close⟩ := quantize t Y (Q:=Q) (by unfold R; positivity)
-    (by unfold Q; positivity) (fun i x => by exact_mod_cast hb i x) gap weight (by
-      intro f hf hz
-      have h := test f (fun x => by exact_mod_cast hf x) hz
-      simp only [Y,mul_left_comm (f _) ((2:ℤ)^_),← Finset.mul_sum,h,mul_zero])
-  choose z hz using close
-  let y (x) := Y x - ∑ i, b i * t i x - 2^q * z x
-  have hm' : m+2 ≤ M*w := hm
-  have hc' : (Fintype.card I:ℤ) * 2^(B*w) ≤ 2^((B+2*K+1)*w) := by
+  have size (x) : ∑ i, |(t i x:ℝ)| ≤ 2^m := by
+    suffices h : ∑ i, |t i x| ≤ (2:ℤ)^m by exact_mod_cast h
+    refine (Finset.sum_le_sum (fun i _ => hb i x)).trans ?_
+    rw [Finset.sum_const,nsmul_eq_mul,Finset.card_univ]
     exact_mod_cast (Nat.mul_le_mul_right (2^(B*w)) hc).trans (by
       rw [← pow_add]
       apply Nat.pow_le_pow_right (by decide)
-      rw [add_mul,add_mul]
-      omega : 2^(w/2)*2^(B*w) ≤ 2^((B+2*K+1)*w))
-  have hy (x) : |y x| ≤ 2^m := by
-    have e : |y x| ≤ 1 + (Fintype.card I:ℤ) * 2^(B*w) := by
-      unfold y
-      exact_mod_cast hz x
-    rw [show m = _ + 1 from rfl,pow_succ,mul_two]
-    exact e.trans (add_le_add (one_le_pow₀ (by decide)) hc')
+      unfold m; simp only [add_mul]; omega : 2^(w/2)*2^(B*w) ≤ 2^m)
+  have target (x) : |(P.eval x:ℝ)| ≤ 2^m := by
+    exact_mod_cast (hp.eval_bound x).trans (pow_le_pow_right₀ (by decide)
+      (show 2*K*w ≤ m by unfold m; simp only [add_mul]; omega))
+  have hr : 2^(L*w) ≤ Q := Nat.pow_le_pow_right (by decide) (by unfold q; rw [add_mul]; omega)
+  obtain ⟨b,hb',close⟩ := quantize t P.eval _ hr (by unfold Q; positivity)
+    (one_le_pow₀ (by norm_num)) size target weight
+        (fun f hf => test f (fun x => by exact_mod_cast hf x))
+  choose z hz hy using close
+  let y (x) := 2^(L*w) * P.eval x - ∑ i, b i * t i x - 2^q * z x
+  have bound : 4 * (2:ℝ)^m ≤ 2^(M*w) := by
+    rw [show (4:ℝ) = 2^2 by norm_num,←pow_add]
+    apply pow_le_pow_right₀ (by norm_num)
+    unfold m; omega
   have hbi (i) : |b i| ≤ 2^q := by exact_mod_cast hb' i
   refine ⟨I, inferInstance, fun i x => b i * t i x, y, z, hc, ?_, ?_,
-    fun x => (hy x).trans (pow_le_pow_right₀ (by decide) (by omega)), ?_, ?_⟩
+    fun x => by unfold y; exact_mod_cast (hy x).trans bound,
+    fun x => by exact_mod_cast (hz x).trans bound, ?_⟩
   · intro i
     obtain ⟨a,D,hD,e⟩ := ht i
     refine ⟨a,D,hD,fun x u => ?_⟩
@@ -365,18 +324,6 @@ private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
     simp only [add_mul] at hm
     omega
   · intro x
-    refine (carry (fun i => t i x) b (Y x) (y x) (z x) (fun i => hb i x) hbi ?_ (hy x)
-      (hc'.trans (pow_le_pow_right₀ (by decide) (Nat.le_succ _))) rfl).trans
-      (pow_le_pow_right₀ (by decide) hm')
-    unfold Y
-    rw [abs_mul,abs_of_pos (by positivity : (0:ℤ)<2^(L*w))]
-    refine mul_le_mul (pow_le_pow_right₀ (by decide) ?_) ((hp.eval_bound x).trans ?_)
-      (abs_nonneg _) (by positivity)
-    · unfold q; rw [add_mul]; omega
-    · apply pow_le_pow_right₀ (by decide)
-      unfold m; simp only [add_mul]; omega
-  · intro x
-    change Y x = _
     dsimp only [y,q]
     omega
 
@@ -415,14 +362,14 @@ public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
   classical
   intro cross K
   obtain ⟨B,span⟩ := Polygon.straighten cross (4*K) K
-  let M := B+2*K+1+3
+  let M := B+2*K+1+2
   refine ⟨M, by omega, fun L H _ _ => ?_⟩
-  filter_upwards [span (8*K+4*(L+H)+3), eventually_ge_atTop 1,
+  filter_upwards [span (8*K+2*(L+H)+3), eventually_ge_atTop 1,
     eventually_exp (L+H+M) 1 2 (by decide), eventually_exp (2*M) 2 1 (by decide)]
     with w straighten hw hsize grow
   intro V _ hK G r hr s hs leg hinj _
   have hsK := leg_bound hK hinj
-  have hm : (B+2*K+1)*w+3 ≤ M*w := by
+  have hm : (B+2*K+1)*w+2 ≤ M*w := by
     unfold M
     rw [add_mul (B+2*K+1)]
     omega

@@ -1,4 +1,4 @@
-module -- ShortFLT4 simplifies cut costs and web updates, adapted from OpenAI.
+module -- Revised for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchCut
 
@@ -47,10 +47,7 @@ def Space.family {V : Type} (pos : V → ℕ) (α : V → Type) [Fintype (∀ v,
   mix S x y v := if S (pos v) then x v else y v
   mix_mix _ _ _ := by funext; beta_reduce; split <;> rfl
 
-variable {X Y : Space} {α β : Type}
-
-def Preserves (p : X.el → Y.el) : Prop :=
-  ∀ S x y, p (X.mix S x y) = Y.mix S (p x) (p y)
+variable {X : Space} {α β : Type}
 
 def Local (i : ℕ) (f : X.el → α) : Prop :=
   ∀ S x y, f (X.mix S x y) = if S i then f x else f y
@@ -63,10 +60,6 @@ def Separable (g : X.el → ℤ) : Prop := ∀ S, SeparableAt S g
 lemma Local.post {i : ℕ} {f : X.el → α} (hf : Local i f) (p : α → β) :
     Local i (fun x => p (f x)) := fun S x y => by beta_reduce; rw [hf]; split <;> rfl
 
-lemma Local.pull {i : ℕ} {f : Y.el → α} (hf : Local i f)
-    {p : X.el → Y.el} (hp : Preserves p) :
-    Local i (fun x => f (p x)) := fun S x y => by beta_reduce; rw [hp, hf]
-
 lemma Local.pair {i : ℕ} {f : X.el → α} {g : X.el → β}
     (hf : Local i f) (hg : Local i g) :
     Local i (fun x => (f x, g x)) := fun S x y => by beta_reduce; rw [hf,hg]; split <;> rfl
@@ -77,10 +70,6 @@ lemma Local.separable {i : ℕ} {g : X.el → ℤ} (h : Local i g) : Separable g
 lemma Separable.mul {g t : X.el → ℤ} (h : Separable g) (k : Separable t) :
     Separable (fun x => g x * t x) :=
   fun S x y => by rw [mul_mul_mul_comm,h,k,mul_mul_mul_comm]
-
-lemma Separable.pull {g : Y.el → ℤ} (hg : Separable g)
-    {p : X.el → Y.el} (hp : Preserves p) :
-    Separable (fun x => g (p x)) := fun S x y => by beta_reduce; rw [hp,hp,hg]
 
 /-- Sorted edge. -/
 @[ext] structure Edge (N : ℕ) where
@@ -119,11 +108,6 @@ def Strand.Ok (s : Strand X e) (x : X.el) : Prop := s.a x = s.b x
 def pack (a b : ℕ) : Label a × Label b ≃ Label (a+b) :=
   Fintype.equivOfCardEq (by simp [Label,pow_add])
 
-lemma Strand.combine (s t : Strand X e) :
-    ∃ u : Strand X e, u.d = s.d + t.d ∧ ∀ x, u.Ok x ↔ s.Ok x ∧ t.Ok x :=
-  ⟨⟨_, _, _, (s.la.pair t.la).post (pack ..), (s.lb.pair t.lb).post (pack ..)⟩,
-   rfl, fun x => by simp [Ok]⟩
-
 lemma Strand.split (s : Strand X e) {k : ℕ} (hk : k ≤ s.d) :
     ∃ (a b : X.el → Label k) (t : Strand X e),
       Local e.src a ∧ Local e.tgt b ∧ s.d = t.d + k ∧
@@ -147,15 +131,6 @@ def d (e : Edge N) := (W.strand e).d
 def Ok (x : X.el) : Prop := ∀ e, (W.strand e).Ok x
 
 def cost (f : Edge N → ℕ) : ℕ := ∑ e, W.d e * f e
-
-def pull {p : Y.el → X.el} (hp : Preserves p) : Web N Y :=
-  ⟨fun e => ⟨_, _, _, (W.strand e).la.pull hp, (W.strand e).lb.pull hp⟩⟩
-
-theorem ok_pull {p : Y.el → X.el} (hp : Preserves p) (y) :
-    (W.pull hp).Ok y ↔ W.Ok (p y) := Iff.rfl
-
-theorem cost_pull {p : Y.el → X.el} (hp : Preserves p) (f) :
-    (W.pull hp).cost f = W.cost f := rfl
 
 theorem zero : ∃ W : Web N X, (∀ x, W.Ok x) ∧ ∀ f, W.cost f = 0 := by
   let W : Web N X := ⟨fun _ =>
@@ -194,9 +169,10 @@ private theorem change_effect {V : Web N X}
 theorem add (t : Strand X e) :
     ∃ V : Web N X, (∀ x, V.Ok x ↔ W.Ok x ∧ t.Ok x) ∧
       (∀ f, V.cost f = W.cost f + t.d * f e) := by
-  obtain ⟨u,hd,hok⟩ := (W.strand e).combine t
-  obtain ⟨V,rfl,rest⟩ := W.change_strand u
-  exact ⟨V, W.change_effect rest hd hok⟩
+  let s := W.strand e
+  obtain ⟨V,h,rest⟩ := W.change_strand
+    ⟨_, _, _, (s.la.pair t.la).post (pack ..), (s.lb.pair t.lb).post (pack ..)⟩
+  exact ⟨V, W.change_effect rest (by rw [h]) (by rw [h]; simp [Strand.Ok, s])⟩
 
 theorem split {k : ℕ} (hd : k ≤ W.d e) :
     ∃ (a b : X.el → Label k) (V : Web N X),
@@ -321,40 +297,37 @@ structure Polygon (N w s : ℕ) where
   g : (Joint w s Ω).el → ℤ
   sep : Separable g
 
-/-- Summing out a space preserves rectangle identity. -/
-lemma SeparableAt.trace {S : Slice} {g : (X.prod Y).el → ℤ} (hg : SeparableAt S g) :
-    SeparableAt S (fun x : X.el => ∑ y : Y.el, g (x,y)) := by
-  intro x x'
-  let σ (p : Y.el × Y.el) := (Y.mix S p.1 p.2, Y.mix S p.2 p.1)
-  have hs : Function.Involutive σ := fun ⟨_,_⟩ => by simp [σ, Space.mix_mix]
-  beta_reduce
-  symm
-  rw [Finset.sum_mul_sum, Finset.sum_mul_sum,
-    ← Fintype.sum_prod_type', ← Fintype.sum_prod_type']
-  exact Fintype.sum_equiv (hs.toPerm σ) _ _ (fun p => (hg (x,p.1) (x',p.2)).symm)
-
-open Classical in
-lemma SeparableAt.mask {S : Slice} {g : X.el → ℤ} (hg : SeparableAt S g)
-    (P : X.el → Prop) [DecidablePred P] (h : ∀ x y, P x → P y → P (X.mix S x y)) :
-    SeparableAt S (fun x => if P x then g x else 0) := by
-  intro x y
-  have iff : P (X.mix S x y) ∧ P (X.mix S y x) ↔ P x ∧ P y := by
-    constructor
-    · rintro ⟨a,b⟩
-      simpa [Space.mix_mix] using And.intro (h _ _ a b) (h _ _ b a)
-    · rintro ⟨a,b⟩
-      exact ⟨h _ _ a b, h _ _ b a⟩
-  beta_reduce
-  simp only [ite_mul, zero_mul]
-  simp only [mul_ite, mul_zero, ← ite_and, hg x y, iff]
-
 namespace Polygon
 
 variable {w s : ℕ} (P : Polygon N w s)
 
+abbrev All := Joint w s P.Ω
+
 open Classical in
-def eval (x : Bdy w s) : ℤ :=
-  ∑ y : P.Ω.el, if P.web.Ok (x,y) then P.g (x,y) else 0
+def part (q : P.All.el → Prop) (x : Bdy w s) : ℤ :=
+  ∑ y : P.Ω.el, if q (x,y) then P.g (x,y) else 0
+
+def eval := P.part P.web.Ok
+
+/-- Restricting a separable product to a rectangle and summing internal states
+still gives a separable product. -/
+lemma part_rect {S : Slice} (q : P.All.el → Prop)
+    (h : ∀ x y, q x → q y → q (P.All.mix S x y)) :
+    SeparableAt (X := terminal w s) S (P.part q) := by
+  classical
+  let mix := P.All.mix S
+  have rect (x y) : q (mix x y) ∧ q (mix y x) ↔ q x ∧ q y :=
+    ⟨fun ⟨a,b⟩ => by simpa [mix, Space.mix_mix] using And.intro (h _ _ a b) (h _ _ b a),
+      fun ⟨a,b⟩ => ⟨h _ _ a b, h _ _ b a⟩⟩
+  intro x x'
+  let σ (p : P.Ω.el × P.Ω.el) := (P.Ω.mix S p.1 p.2, P.Ω.mix S p.2 p.1)
+  have hs : Function.Involutive σ := fun ⟨_,_⟩ => by simp [σ, Space.mix_mix]
+  unfold part
+  symm
+  rw [Finset.sum_mul_sum, Finset.sum_mul_sum, ← Fintype.sum_prod_type', ← Fintype.sum_prod_type']
+  refine Fintype.sum_equiv (hs.toPerm σ) _ _ (fun p => ?_)
+  simp only [ite_mul, zero_mul, mul_ite, mul_zero, ← ite_and]
+  exact if_congr (rect (x',p.2) (x,p.1)).symm (P.sep S (x,p.1) (x',p.2)).symm rfl
 
 structure Small (C : ℕ) : Prop where
   card : Fintype.card P.Ω.el ≤ 2^(C*w)
@@ -366,8 +339,8 @@ def energy := P.web.cost potential
 variable {P} {C : ℕ}
 
 theorem Small.sum_bound (h : P.Small C)
-    (q : P.Ω.el → Prop) [DecidablePred q] (x : Bdy w s) :
-    |∑ y, if q y then P.g (x,y) else 0| ≤ 2^((2*C)*w) := by
+    (q : P.All.el → Prop) (x : Bdy w s) :
+    |P.part q x| ≤ 2^((2*C)*w) := by
   refine (Finset.abs_sum_le_sum_abs ..).trans <|
     (Finset.sum_le_sum (g := fun _ => (2:ℤ)^(C*w)) (fun _ _ => ?_)).trans ?_
   · split
@@ -378,9 +351,7 @@ theorem Small.sum_bound (h : P.Small C)
     exact mul_le_mul_of_nonneg_right (by exact_mod_cast h.card) (pow_nonneg (by decide) _)
 
 theorem Small.eval_bound (h : P.Small C) (x : Bdy w s) :
-    |P.eval x| ≤ 2^((2*C)*w) := by
-  classical
-  exact h.sum_bound (fun y => P.web.Ok (x,y)) x
+    |P.eval x| ≤ 2^((2*C)*w) := h.sum_bound _ x
 
 theorem Small.interval_span (h : P.Small C)
     {a b k : ℕ} (hk : (N*N)*k ≤ w) (hall : Allowed (P.web.Fat k) a b)
@@ -389,25 +360,21 @@ theorem Small.interval_span (h : P.Small C)
   classical
   let S := band a b
   let good (t : P.web.Tag S) z := P.web.Ok z ∧ P.web.tag S z = t
-  let kernel t z := if good t z then P.g z else 0
-  let part t (x : Bdy w s) := ∑ y : P.Ω.el, kernel t (x,y)
-  have sep t : SeparableAt S (kernel t) :=
-    (P.sep S).mask (good t) (fun _ _ => P.web.rect)
   have sp (x y : Bdy w s) :
       splice (interval s a b) x y = (terminal w s).mix S x y := by
     funext i
     change (if _ then _ else _) = if S i.val then x i else y i
     simp [mem_interval, S, band]
-  refine spanned_of_decomp part ?_ (fun t x => h.sum_bound (fun y => good t (x,y)) x) ?_ ?_
+  refine spanned_of_decomp (fun t => P.part (good t)) ?_ (fun t => h.sum_bound _) ?_ ?_
   · intro x
     unfold eval part
     rw [Finset.sum_comm]
     apply Finset.sum_congr rfl
     intro y _
-    by_cases hy : P.web.Ok (x,y) <;> simp [kernel,good,hy]
+    by_cases hy : P.web.Ok (x,y) <;> simp [good,hy]
   · intro t x y
     rw [sp,sp]
-    exact (sep t).trace x y
+    exact P.part_rect (S := S) (good t) (fun _ _ => P.web.rect) x y
   · have ht : Fintype.card (P.web.Tag S) ≤ 2^(65*w) := by
       rw [Web.card_tag]
       refine Nat.pow_le_pow_right (by decide) ((thin_cut_bound _ hall).trans ?_)

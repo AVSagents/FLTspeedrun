@@ -1,6 +1,7 @@
-module
+module -- Shared geodesic hull for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
+import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Comparison
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
 
@@ -116,38 +117,10 @@ def family (K : Type) [Field K] [Geometry K] : Family where
   laws := by
     rintro _ _ _ _ ⟨p, rfl⟩; exact Geometry.wirelaws p
 
-theorem plane [Finite S] [Nonempty S] (p : Price K S) (h : NonTree p.d) :
-    ∃ q : Price K Plane, q.d = dist := by
-  let := Fintype.ofFinite S
-  let A := Finset Plane
-  let site (s : A) : Option s → Plane := fun x => x.elim 0 Subtype.val
-  let f (s : A) (x : Plane) : Option s := if hx : x ∈ s then some ⟨x, hx⟩ else none
-  let d (s : A) (x y : Plane) := dist (site s (f s x)) (site s (f s y))
-  have lim : Tendsto d atTop (𝓝 dist) := by
-    refine tendsto_pi_nhds.mpr fun x => tendsto_pi_nhds.mpr fun y =>
-      tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_finset_mem_atTop x, eventually_finset_mem_atTop y]
-      with s (hx : x ∈ s) (hy : y ∈ s)
-    simp [d, f, site, hx, hy]
-  apply proper.isClosed_range.mem_of_tendsto lim
-  refine Eventually.of_forall fun s => ?_
-  obtain ⟨q, e⟩ := (family K).plane ⟨p, rfl⟩ h (site s)
-  exact ⟨q.pull (f s), by rw [dist_pull, e]; rfl⟩
-
-lemma space_of_segments [MetricSpace S] (p : Price K S) (e : p.d = dist)
-    (h : ∀ (a b : S) (t : I), ∃ c, Between dist a b c t) : CAT.Space S where
-  segment a b t := by
-    obtain ⟨c, hc⟩ := h a b t
-    refine ⟨c, fun z => ?_⟩
-    let f : Fin 4 → S := ![a, b, c, z]
-    have g : (family K).good (fun i j => dist (f i) (f j)) :=
-      ⟨p.pull f, by rw [dist_pull, e]; rfl⟩
-    rw [dist_comm z c, dist_comm z a, dist_comm z b,
-      mul_comm (1 - (t : ℝ)) (t : ℝ)]
-    exact (family K).cat (x := 0) (y := 1) (o := 2) g t.2 hc 3
-
 /-! ### Compactness construction of geodesic hulls
-Variation of the construction in WireGeometry.Realize, keeping prices.
+
+The price on the term space will supply both the metric realizations used
+in sector comparison and the price-preserving CAT hull for amplification.
 -/
 
 inductive Term (S : Type)
@@ -245,23 +218,20 @@ private lemma terms [Finite S] [Nonempty S] (p : Price K S) :
     exact ⟨_, ⟨fun x y => (q.d_pull f x y).le.trans (hq ..), he⟩, mem_iInter₂.mpr req⟩
   exact ⟨r, hr, mem_iInter.mp h⟩
 
-variable [Laws]
-
 omit [Geometry K] in
 private lemma pull_le (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0)
     (x : Obj K S) : p.pull f x ≤ p.pull g x := by
   obtain ⟨r, rfl⟩ := x.exists_rep
-  simpa [h] using Laws.move p r (r.lay.finite_supp.toFinset) (by simp) f g
+  simpa [h] using p.move r (r.lay.finite_supp.toFinset) (by simp) f g
 
 lemma pull_eq (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0) :
     p.pull f = p.pull g :=
   Price.ext fun x => (pull_le p f g h x).antisymm (pull_le _ _ _
     (fun i => ((Geometry.wirelaws p).comm ..).trans (h i)) _)
 
-/-- Geodesic hull for a finite price. No completeness asserted. -/
-theorem realize [Finite S] [Nonempty S] (p : Price K S) :
-    ∃ (X : Type) (_ : MetricSpace X) (_ : CAT.Space X)
-      (p' : Price K X) (f : S → X), p'.d = dist ∧ p'.pull f = p := by
+private lemma segments [Finite S] [Nonempty S] (p : Price K S) :
+    ∃ (X : Type) (_ : MetricSpace X) (q : Price K X) (f : S → X),
+      q.d = dist ∧ q.pull f = p ∧ ∀ (a b : X) (t : I), ∃ z, Between dist a b z t := by
   obtain ⟨q, he, req⟩ := terms p
   let := (Geometry.wirelaws q).space
   let X := SeparationQuotient (Term S)
@@ -271,13 +241,57 @@ theorem realize [Finite S] [Nonempty S] (p : Price K S) :
   have e : (q.pull g).d = dist := by
     funext x y
     rw [Price.d_pull, iso, hg, hg]
-  have sp : CAT.Space X := space_of_segments _ e fun x y t => by
-    rw [← hg x, ← hg y]
-    refine ⟨π (join (g x) (g y) t), req (join (g x) (g y) t)⟩
-  refine ⟨X, inferInstance, sp, q.pull g, π ∘ leaf, e, ?_⟩
-  rw [← Price.pull_comp, ← he]
-  apply pull_eq
-  intro i; rw [iso, Function.comp_apply, hg]; exact dist_self _
+  refine ⟨X, inferInstance, q.pull g, π ∘ leaf, e, ?_, fun x y t => ?_⟩
+  · rw [← Price.pull_comp, ← he]
+    apply pull_eq
+    intro i; rw [iso, Function.comp_apply, hg]; exact dist_self _
+  · rw [← hg x, ← hg y]
+    exact ⟨π (join (g x) (g y) t), req (join (g x) (g y) t)⟩
+
+private instance : Realizable (family K) where
+  embed := by
+    rintro _ _ _ _ ⟨p, rfl⟩
+    obtain ⟨X, _, q, f, e, rfl, seg⟩ := segments p
+    exact ⟨X, inferInstance, f, fun g => ⟨q.pull g, by rw [dist_pull, e]⟩,
+      fun x y => by rw [Price.d_pull, e], fun x y t ht => seg x y ⟨t, ht⟩⟩
+
+theorem plane [Finite S] [Nonempty S] (p : Price K S) (h : NonTree p.d) :
+    ∃ q : Price K Plane, q.d = dist := by
+  let := Fintype.ofFinite S
+  let A := Finset Plane
+  let site (s : A) : Option s → Plane := fun x => x.elim 0 Subtype.val
+  let f (s : A) (x : Plane) : Option s := if hx : x ∈ s then some ⟨x, hx⟩ else none
+  let d (s : A) (x y : Plane) := dist (site s (f s x)) (site s (f s y))
+  have lim : Tendsto d atTop (𝓝 dist) := by
+    refine tendsto_pi_nhds.mpr fun x => tendsto_pi_nhds.mpr fun y =>
+      tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_finset_mem_atTop x, eventually_finset_mem_atTop y]
+      with s (hx : x ∈ s) (hy : y ∈ s)
+    simp [d, f, site, hx, hy]
+  apply proper.isClosed_range.mem_of_tendsto lim
+  refine Eventually.of_forall fun s => ?_
+  obtain ⟨q, e⟩ := (family K).plane ⟨p, rfl⟩ h (site s)
+  exact ⟨q.pull (f s), by rw [dist_pull, e]; rfl⟩
+
+lemma space_of_segments [MetricSpace S] (p : Price K S) (e : p.d = dist)
+    (h : ∀ (a b : S) (t : I), ∃ c, Between dist a b c t) : CAT.Space S where
+  wires := e ▸ Geometry.wirelaws p
+  segment a b t := by
+    obtain ⟨c, hc⟩ := h a b t
+    refine ⟨c, hc, fun z => ?_⟩
+    let f : Fin 4 → S := ![a, b, c, z]
+    have g : (family K).good (fun i j => dist (f i) (f j)) :=
+      ⟨p.pull f, by rw [dist_pull, e]; rfl⟩
+    rw [dist_comm z c, dist_comm z a, dist_comm z b,
+      mul_comm (1 - (t : ℝ)) (t : ℝ)]
+    exact (family K).cat (x := 0) (y := 1) (o := 2) g t.2 hc 3
+
+/-- Geodesic hull for a finite price. No completeness asserted. -/
+theorem realize [Finite S] [Nonempty S] (p : Price K S) :
+    ∃ (X : Type) (_ : MetricSpace X) (_ : CAT.Space X)
+      (p' : Price K X) (f : S → X), p'.d = dist ∧ p'.pull f = p := by
+  obtain ⟨X, _, q, f, e, h, seg⟩ := segments p
+  exact ⟨X, inferInstance, space_of_segments q e seg, q, f, e, h⟩
 
 /-! ### Joint convexity of price -/
 
@@ -321,6 +335,6 @@ theorem chord [MetricSpace T] [CAT.Space T] (p : Price K T) (e : p.d = dist)
       (1-(t:ℝ))*p.pull a x + t*p.pull b x := by
   refine joint p a b _ t.2 (fun i => ?_) x
   rw [e]
-  exact ⟨(dist_comm ..).trans (CAT.dist_chord_left ..), CAT.dist_chord_right ..⟩
+  exact CAT.between _ _ _
 
 end OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic

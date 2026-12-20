@@ -1,4 +1,4 @@
-module
+module -- Midpoint smoothing for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Grid
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
@@ -506,7 +506,7 @@ private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ}
       exact mul_le_mul_of_nonneg_right r.sq_le hw
     have hg0 : dist (g x) (A (mark r b x)) ≤ r.h * (C+1+3*extent v) := by
       refine hs (fun g => dist (g x) (A (mark r b x)) ≤ _) (fun y hy => ?_)
-        (fun u v hu hv => Geoconvex.closedBall _ _ hu hv halfTime)
+        (fun u v hu hv => midpoint_mem hu hv)
       have hz := box_add hx hy
       apply (dist_triangle _ (A (mark r b (x+y))) _).trans
       rw [dist_comm _ (A (mark r b x))]

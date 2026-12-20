@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Jobs
@@ -150,25 +150,66 @@ def extra (c e ne : ℤ) : Extra → ℤ
   | some true => e
   | some false => ne
 
+/-- Expose a constant and a signed pair in three public coordinates. -/
+theorem emits_extra {σ : Type} {w k : ℕ} {D : Signals σ} {f : σ → ℤ}
+    (u : ℤ) (hu : u.natAbs ≤ 2^k) (hf : Digits w D k f) (hb : ∀ a, (f a).natAbs ≤ 2^k) :
+    Codec.bool.option.Emits w D ((k+2)*(k+3)) (fun a => extra u (f a) (-f a)) := by
+  have h : k ≤ (k+2)*(k+3) := (Nat.le_add_right k 2).trans (Nat.le_mul_of_pos_right _ (by omega))
+  refine .dense ?_ ?_ ?_
+  · rintro (_|(_|_))
+    · exact .const _
+    · exact hf.neg _ hb
+    · exact hf.mono h
+  · rintro a (_|(_|_)) <;> apply le_trans _ (Nat.pow_le_pow_right (by decide : 0 < 2) h)
+    · exact hu
+    · rw [extra, Int.natAbs_neg]; exact hb a
+    · exact hb a
+  · rw [Fintype.card_option, Fintype.card_bool]
+    exact (Nat.le_add_left _ k).trans (Nat.le_mul_of_pos_left _ (by omega))
+
 /-- Supply a fixed charge from one pid. -/
 def once {C : Type} (v : C → ℤ) (p : s.pid) : C → ℤ :=
   if p = (fun _ => false) then v else 0
 
 theorem sum_once {C : Type} (v : C → ℤ) (c : C) :
     ∑ p, once s v p c = v c := by
-  rw [Finset.sum_eq_single_of_mem (fun _ => false) (Finset.mem_univ _)]
-  · simp [once]
-  · intro p _ hp
-    simp [once, hp]
+  simp [once, ite_apply]
 
-namespace Starter
+end Recut
 
-variable {s} (A : Starter s)
+namespace Soup
+open Recut
+variable {s : Scale} (A : Soup s)
 
 abbrev Public := A.Coord ⊕ Extra
 
 def publicRow (r : A.Row) : A.Public → ℤ :=
   Sum.elim (A.charge r) (extra 1 (A.exp r) (- A.exp r))
+
+def publicThreshold : A.Public → Bool :=
+  Sum.elim A.threshold (fun _ => false)
+
+abbrev publicSum := Jobs.total A.publicRow
+
+theorem publicSum_eq (m : Multiset A.Row) :
+    A.publicSum m =
+    Sum.elim (A.charges m) (extra m.card (A.exponent m) (- A.exponent m)) := by
+  funext a
+  rcases a with (_ | (_ | (_ | _))) <;>
+    simp [publicSum, Jobs.total, Pi.multiset_sum_apply, Function.comp_def, publicRow,
+      Soup.charges, extra, Soup.exponent, Multiset.sum_map_neg]
+
+end Soup
+
+namespace Recut
+open Classical
+set_option exponentiation.threshold 6000
+
+namespace Starter
+
+variable {s : Scale} (A : Starter s)
+
+open Soup
 
 def offsets : Extra → ℤ :=
   extra (- A.cap) 0 (- s.D)
@@ -176,32 +217,11 @@ def offsets : Extra → ℤ :=
 def publicExt (p : s.pid) (b : Bool) : A.Public → ℤ :=
   Sum.elim (A.extCharge p b) (once s A.offsets p)
 
-def publicThreshold : A.Public → Bool :=
-  Sum.elim A.threshold (fun _ => false)
-
 def hot : A.Public := .inr (some true)
 
 /-- Test a public summary against the exterior data. -/
 def Admits (x : s.Input) (q : A.Public → ℤ) : Prop :=
   ∀ a, q a + ∑ p, A.publicExt p (x p) a ≤ (A.publicThreshold a).toNat
-
-abbrev publicSum := Jobs.total A.publicRow
-
-theorem publicSum_eq (m : Multiset A.Row) :
-    A.publicSum m =
-    Sum.elim (A.charges m) (extra m.card (A.exponent m) (- A.exponent m)) := by
-  induction m using Multiset.induction_on with
-  | empty =>
-    rw [map_zero]
-    funext a
-    rcases a with (_ | (_ | (_ | _))) <;> simp [Soup.charges, extra, Soup.exponent]
-  | cons r m ih =>
-    have : A.publicSum (r ::ₘ m) = A.publicRow r + A.publicSum m := by
-      simp [publicSum, Jobs.total]
-    rw [this, ih]
-    funext a
-    rcases a with (_ | (_ | (_ | _))) <;>
-      simp [publicRow, Soup.charges, extra, Soup.exponent, add_comm]
 
 theorem admits_iff (x : s.Input) (q : A.Public → ℤ) :
     A.Admits x q ↔
@@ -400,33 +420,32 @@ theorem exponent_aggregate (p : A.Profile) (v : Jobs.Choices A.State p) :
 
 theorem weights_sum (S : Soup s) {I : Type} [Fintype I] (f : I → Multiset S.Row) :
     S.weights (∑ i, f i) = ∏ i, S.weights (f i) := by
-  let g : Multiset S.Row →+ Multiset ℤ :=
-    { toFun := Multiset.map S.weight
-      map_add' := by simp
-      map_zero' := by simp }
-  change (g _).prod = _
-  rw [map_sum, Multiset.prod_sum]
-  rfl
+  unfold Soup.weights
+  rw [show (∑ i, f i).map S.weight = ∑ i, (f i).map S.weight from
+    map_sum (Multiset.mapAddMonoidHom S.weight) _ _, Multiset.prod_sum]
 
 theorem val_eq (x : s.Input) :
     A.val x =
       ∑ᶠ p : {p // A.Allowed x p},
         (2:ℝ) ^ A.temperature p.val * ((∏ j : p.val, A.factor j.val : ℤ) : ℝ) := by
-  refine (A.faithful.tally_prod A.term (A.Valid x) (A.Allowed x)
-    (fun p => (2:ℝ) ^ A.temperature p)
-    (fun j v => (A.weights (A.emit j v) : ℝ))
-    (A.localize x) (fun _ h => h.distinct) (A.aggregate_valid x) ?_).trans ?_
-  · intro p v
-    rw [Soup.term, exponent_aggregate, Jobs.aggregate, weights_sum, Int.cast_prod]
-  · refine finsum_congr fun p => ?_
-    rw [Int.cast_prod]
-    refine congrArg (_ * ·) (Finset.prod_congr rfl fun j _ => ?_)
-    let := Fintype.ofFinite (A.State j.val)
-    simp [factor, finsum_eq_sum_of_fintype]
+  unfold Soup.val
+  rw [A.faithful.tally A.term (A.Valid x) (A.Allowed x) (fun _ _ => True)
+    (A.localize x) (fun _ h => h.distinct) (by simpa using A.aggregate_valid x)]
+  refine finsum_congr fun p => ?_
+  let (j : A.Job) := Fintype.ofFinite (A.State j)
+  simp only [factor, finsum_eq_sum_of_fintype, Fintype.prod_sum, Int.cast_sum, Finset.mul_sum]
+  refine (Equiv.subtypeUnivEquiv (fun _ => trivial)).sum_comp
+    (fun v : Jobs.Choices A.State p.val => (2 : ℝ) ^ A.temperature p.val *
+      ((∏ j : p.val, A.weights (A.emit j.val (v j)) : ℤ) : ℝ)) |>.symm ▸ ?_
+  exact Finset.sum_congr rfl fun _ _ => by
+    rw [Soup.term, exponent_aggregate, Jobs.aggregate, weights_sum]
+    rfl
 
 end Starter
 
 /-! ## Encoding budget and profile entropy -/
+
+variable (s : Scale)
 
 /-- Bits per packet slot. -/
 abbrev tape := s.B (10^230)

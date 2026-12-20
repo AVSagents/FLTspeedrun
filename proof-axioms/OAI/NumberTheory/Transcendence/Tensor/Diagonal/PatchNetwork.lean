@@ -1,4 +1,4 @@
-module -- Direct boundary support for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
@@ -34,7 +34,7 @@ abbrev msg (A : Network V) : A.States → Dart V → Signal := LocalRule.message
 
 def weight (A : Network V) (s : A.States) : ℤ := ∏ᶠ v, (A.rule v).wt (s v)
 
-structure Legal (A : Network V) (l : List (Dart V)) (s : A.States)
+@[mk_iff legal] structure Legal (A : Network V) (l : List (Dart V)) (s : A.States)
     (x : List Signal) : Prop where
   flip (d) (hd : d ∉ l) : A.msg s (A.graph.flip d) = (A.msg s d).swap
   boundary : l.map (A.msg s) = x
@@ -54,13 +54,11 @@ structure Good (A : Network V) (l : List (Dart V)) : Prop where
 abbrev left : Dart V → Dart (V ⊕ W) := onDart Sum.inl
 abbrev right : Dart W → Dart (V ⊕ W) := onDart Sum.inr
 
-theorem left_inj : Function.Injective (left (V := V) (W := W)) := by
-  rintro ⟨_, _⟩ ⟨_, _⟩
-  simp [left, onDart]
+theorem left_inj : Function.Injective (left (V := V) (W := W)) :=
+  Sum.inl_injective.prodMap Function.injective_id
 
-theorem right_inj : Function.Injective (right (V := V) (W := W)) := by
-  rintro ⟨_, _⟩ ⟨_, _⟩
-  simp [right, onDart]
+theorem right_inj : Function.Injective (right (V := V) (W := W)) :=
+  Sum.inr_injective.prodMap Function.injective_id
 
 structure Joint (A : Network V) (B : Network W) (l : List (Dart V))
     (p : Dart V) (r : List (Dart V)) (q : Dart W) (t : List (Dart W)) : Prop where
@@ -81,12 +79,6 @@ def swap (_ : Joint A B l p r q t) : Dart (V ⊕ W) → Dart (V ⊕ W)
   | (.inl v, i) => if (v,i) = p then right q else left (A.graph.flip (v,i))
   | (.inr w, i) => if (w,i) = q then left p else right (B.graph.flip (w,i))
 
-theorem swap_left (d : Dart V) :
-    J.swap (left d) = if d = p then right q else left (A.graph.flip d) := rfl
-
-theorem swap_right (d : Dart W) :
-    J.swap (right d) = if d = q then left p else right (B.graph.flip d) := rfl
-
 theorem darts {P : Dart (V ⊕ W) → Prop} :
     (∀ d, P d) ↔ (∀ d, P (left d)) ∧ (∀ d, P (right d)) :=
   ⟨fun h => ⟨fun _ => h _, fun _ => h _⟩, fun h =>
@@ -98,10 +90,10 @@ def graft : Network (V ⊕ W) where
     rw [Function.Involutive, darts]
     constructor
     · intro d
-      by_cases h : d = p <;> simp [h, swap_left, swap_right,
+      by_cases h : d = p <;> simp [h, swap, left, right, onDart,
         A.graph.involutive.eq_iff, J.first.stub p (by simp)]
     · intro d
-      by_cases h : d = q <;> simp [h, swap_right, swap_left,
+      by_cases h : d = q <;> simp [h, swap, left, right, onDart,
         B.graph.involutive.eq_iff, J.second.stub q (by simp)]⟩
 
 theorem flip_left (d : Dart V) :
@@ -112,9 +104,8 @@ theorem flip_right (d : Dart W) :
 theorem left_mem (d : Dart V) :
     left d ∈ J.legs ↔ d ∈ l ++ p::r ∧ d ≠ p := by
   have ne (e : Dart W) : right e ≠ left d := by simp [right,left,onDart]
-  obtain ⟨-, hr, hlr⟩ := List.nodup_append.mp J.first.nodup
-  have hl : p ∉ l := fun he => hlr p he p List.mem_cons_self rfl
-  have hp := (List.nodup_cons.mp hr).1
+  have hp := (List.nodup_cons.mp (List.nodup_middle.mp J.first.nodup)).1
+  simp at hp
   simp [legs, left_inj.eq_iff, ne]
   grind
 
@@ -191,14 +182,10 @@ theorem good [Finite V] [Finite W] : J.graft.Good J.legs where
   disk := J.disk
   preconn := J.preconn
   nodup := by
-    obtain ⟨hl,hr,hd⟩ := List.nodup_append.mp J.first.nodup
-    simp only [legs, List.nodup_append, List.mem_append, List.mem_map]
-    refine ⟨⟨hl.map left_inj, (List.nodup_cons.mp J.second.nodup).2.map right_inj, ?_⟩,
-      (List.nodup_cons.mp hr).2.map left_inj, ?_⟩
-    · rintro _ ⟨_,_,rfl⟩ _ ⟨_,_,rfl⟩; simp [left,right,onDart]
-    · rintro _ (⟨a,ha,rfl⟩ | ⟨a,ha,rfl⟩) _ ⟨b,hb,rfl⟩
-      · exact fun e => hd a ha b (by simp [hb]) (left_inj e)
-      · simp [left,right,onDart]
+    have h := (List.nodup_cons.mp (List.nodup_middle.mp J.first.nodup)).2
+    rw [legs, List.append_assoc, (List.perm_append_comm_assoc ..).nodup_iff, ← List.map_append]
+    refine ((List.nodup_cons.mp J.second.nodup).2.map right_inj).append (h.map left_inj) ?_
+    simp [List.Disjoint, left, right, onDart]
 
 theorem small {w : ℕ} (ha : ∀ v, (A.rule v).Small w) (hb : ∀ v, (B.rule v).Small w) :
     ∀ v, (J.graft.rule v).Small w
@@ -225,22 +212,13 @@ theorem legal_iff (s) {x y : List Signal} (hx : x.length = l.length)
       A.Legal (l ++ p::r) (J.split s).1
         (x ++ (B.msg (J.split s).2 q).swap :: z) ∧
       B.Legal (q::t) (J.split s).2 (B.msg (J.split s).2 q :: y) := by
-  have m := J.matches_iff (J.graft.msg s) Prod.swap_swap
-  constructor
-  · rintro ⟨hf,hb⟩
-    obtain ⟨hL,hR,h⟩ := m.mp hf
-    simp only [legs, List.map_append, List.map_map, msg_left, msg_right] at hb
-    obtain ⟨hxy,rfl⟩ := List.append_inj hb (by simp [hx,hy])
-    obtain ⟨rfl,rfl⟩ := List.append_inj hxy (by simp [hx])
-    refine ⟨⟨hL, ?_⟩, ⟨hR, rfl⟩⟩
-    rw [List.map_append, List.map_cons,
-      show A.msg (J.split s).1 p = (B.msg (J.split s).2 q).swap from h]
-  · rintro ⟨⟨hL,hb⟩,⟨hR,hb'⟩⟩
-    rw [List.map_append, List.map_cons] at hb
-    obtain ⟨rfl,hpz⟩ := List.append_inj hb (by simp [hx])
-    obtain ⟨h,rfl⟩ := List.cons.inj hpz
-    obtain ⟨_,rfl⟩ := List.cons.inj hb'
-    exact ⟨m.mpr ⟨hL,hR,h⟩, by simp [legs, msg_left, msg_right]⟩
+  simp only [legal, J.matches_iff (J.graft.msg s) Prod.swap_swap]
+  simp only [legs, List.map_append, List.map_cons, List.map_map, msg_left, msg_right]
+  rw [List.append_eq_append_iff_of_size_eq_left (by simp [hx,hy]),
+    List.append_eq_append_iff_of_size_eq_left (by simp [hx]),
+    List.append_eq_append_iff_of_size_eq_left (by simp [hx])]
+  simp only [List.cons.injEq, true_and]
+  tauto
 
 theorem eval_graft [Finite V] [Finite W] {I : Type} [Fintype I]
     (label : I → Signal) (inj : Function.Injective label)

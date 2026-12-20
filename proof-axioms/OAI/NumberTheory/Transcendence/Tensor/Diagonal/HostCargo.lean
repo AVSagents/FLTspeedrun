@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT4, adapted from OpenAI.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostNetwork
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
@@ -51,10 +51,9 @@ abbrev labelCodec : Codec (Label s) := word _
 abbrev Box := Bool × Label s
 abbrev boxCodec : Codec (Box s) := bool.prod (labelCodec s)
 
-/-- Address space; besides boxes, three specials (cardinality
-and two directions of exponent) and a space for permission requests. -/
-abbrev Addr := Box s ⊕ (Fin 3 ⊕ s.pid)
-abbrev addrCodec : Codec (Addr s) := (boxCodec s).sum ((fin 3).sum s.pidCodec)
+/-- Boxes carry all soup constraints. The remaining addresses count requests. -/
+abbrev Addr := Box s ⊕ s.pid
+abbrev addrCodec : Codec (Addr s) := (boxCodec s).sum s.pidCodec
 
 abbrev Amt := Signed (span s)
 abbrev amtCodec : Codec (Amt s) := signed _
@@ -342,9 +341,7 @@ theorem fast_box : (boxCodec s).Fast w (s.B (10^611)) :=
   (fast_bool.prod (fast_label s w)).mono (by diag_bound s)
 
 theorem fast_addr : (addrCodec s).Fast w (s.B (10^612)) :=
-  ((fast_box s w).sum ((fast_fin 3).sum (fast_word_fin w s.L))).mono (by
-    rw [show Nat.clog 2 3 = 2 by decide]
-    diag_bound s)
+  ((fast_box s w).sum (fast_word_fin w s.L)).mono (by diag_bound s)
 
 theorem fast_amt : (amtCodec s).Fast w (s.B (10^612)) :=
   (fast_signed (span s)).mono (by diag_bound s)

@@ -1,4 +1,4 @@
-module -- ShortFLT4 simplifies uncrossing potentials and contraction, adapted from OpenAI.
+module -- Revised for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
 import Mathlib.Tactic.Linarith
@@ -100,8 +100,6 @@ end Quad
 namespace Polygon
 
 variable {P : Polygon N w s}
-
-abbrev All (P : Polygon N w s) := Joint w s P.Ω
 
 structure Spot (P : Polygon N w s) (k : ℕ) where
   q : Quad N
@@ -206,7 +204,9 @@ abbrev New := Joint w s (spt.AuxΩ t)
 def fst (z : (spt.New t).el) : P.All.el := (z.1,z.2.1)
 def snd (z : (spt.New t).el) : Tuple t := z.2.2
 
-theorem proj : Preserves (spt.fst t) := fun _ _ _ => rfl
+lemma lift {i : ℕ} {α : Type} {f : P.All.el → α} (h : Local i f) :
+    Local i (fun z => f (spt.fst t z)) :=
+  fun S x y => h S (spt.fst t x) (spt.fst t y)
 
 theorem aux_local :
     Local spt.q.a (fun z => (spt.snd t z).1) ∧
@@ -220,12 +220,13 @@ def newKernel (z : (spt.New t).el) : ℤ :=
 
 theorem sep : Separable (spt.newKernel t) := by
   obtain ⟨ha,hb,hc,hd⟩ := spt.aux_local t
-  have p := spt.proj t
-  have a := (((spt.la.pull p).pair ha).post (fun r => t.t₁ r.1 r.2.1 r.2.2)).separable
-  have b := (((spt.lb.pull p).pair hb).post (fun r => t.t₂ r.1 r.2.1 r.2.2)).separable
-  have c := (((spt.lc.pull p).pair hc).post (fun r => t.t₃ r.1 r.2.1 r.2.2)).separable
-  have d := (((spt.ld.pull p).pair hd).post (fun r => t.t₄ r.1 r.2.1 r.2.2)).separable
-  exact (P.sep.pull p).mul (((a.mul b).mul c).mul d)
+  have a := (((spt.lift t spt.la).pair ha).post (fun r => t.t₁ r.1 r.2.1 r.2.2)).separable
+  have b := (((spt.lift t spt.lb).pair hb).post (fun r => t.t₂ r.1 r.2.1 r.2.2)).separable
+  have c := (((spt.lift t spt.lc).pair hc).post (fun r => t.t₃ r.1 r.2.1 r.2.2)).separable
+  have d := (((spt.lift t spt.ld).pair hd).post (fun r => t.t₄ r.1 r.2.1 r.2.2)).separable
+  have hg : Separable (fun z => P.g (spt.fst t z)) :=
+    fun S x y => P.sep S (spt.fst t x) (spt.fst t y)
+  exact hg.mul (((a.mul b).mul c).mul d)
 
 theorem new_web :
     ∃ W : Web N (spt.New t),
@@ -233,7 +234,10 @@ theorem new_web :
       (∀ f, W.cost f =
         spt.core.cost f + (t.u * spt.q.horiz f + t.v * spt.q.vert f)) := by
   obtain ⟨ha,hb,hc,hd⟩ := spt.aux_local t
-  obtain ⟨W₁,ok₁,c₁⟩ := (spt.core.pull (spt.proj t)).add (e := spt.q.e12)
+  let W : Web N (spt.New t) := ⟨fun e =>
+    let d := spt.core.strand e
+    ⟨d.d, _, _, spt.lift t d.la, spt.lift t d.lb⟩⟩
+  obtain ⟨W₁,ok₁,c₁⟩ := W.add (e := spt.q.e12)
     ⟨t.u, _, _, ha.post Prod.fst, hb.post Prod.fst⟩
   obtain ⟨W₂,ok₂,c₂⟩ := W₁.add (e := spt.q.e34)
     ⟨t.u, _, _, hc.post Prod.fst, hd.post Prod.fst⟩
@@ -242,9 +246,10 @@ theorem new_web :
   obtain ⟨W₄,ok₄,c₄⟩ := W₃.add (e := spt.q.e14)
     ⟨t.v, _, _, ha.post Prod.snd, hd.post Prod.snd⟩
   refine ⟨W₄, fun z => ?_, fun f => ?_⟩
-  · simp only [ok₄,ok₃,ok₂,ok₁,Web.ok_pull,and_assoc]
+  · simp only [ok₄,ok₃,ok₂,ok₁,and_assoc]
     rfl
-  · simp only [c₄,c₃,c₂,c₁,Web.cost_pull,Quad.horiz,Quad.vert,mul_add,add_assoc]
+  · simp only [c₄,c₃,c₂,c₁,Quad.horiz,Quad.vert,mul_add,add_assoc]
+    rfl
 
 /-- Polygon after installing one term of the crossing resolution. -/
 theorem child {C : ℕ} (hk : k ≤ w) (hP : P.Small C) :

@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
 
@@ -26,18 +26,13 @@ theorem Web.link (W : Web N X)
       (∀ z, V.Ok z ↔ W.Ok z ∧ send (a z) = send (b z)) ∧
       (∀ p, V.cost (inc p) = W.cost (inc p) + (w+w) * (hit p i + hit p j)) := by
   simp only [send_inj.eq_iff]
-  rcases le_total i j with h|h
-  · obtain ⟨V,ok,cost⟩ := W.add (e := ⟨i,j,h,hj⟩)
-      ⟨_,_,_,ha.post (pack ..),hb.post (pack ..)⟩
-    refine ⟨V,?_,fun _ => cost _⟩
-    simpa [Strand.Ok] using ok
-  · obtain ⟨V,ok,cost⟩ := W.add (e := ⟨j,i,h,hi⟩)
-      ⟨_,_,_,hb.post (pack ..),ha.post (pack ..)⟩
-    refine ⟨V,fun z => ?_,fun p => ?_⟩
-    · rw [eq_comm]
-      simpa [Strand.Ok] using ok z
-    · rw [add_comm (hit p i)]
-      exact cost _
+  wlog h : i ≤ j generalizing i j a b
+  · obtain ⟨V,ok,cost⟩ := this hj hi hb ha (by omega)
+    exact ⟨V,fun z => by rw [eq_comm]; simpa [send_inj.eq_iff] using ok z,
+      fun p => by rw [add_comm (hit p i)]; exact cost p⟩
+  obtain ⟨V,ok,cost⟩ := W.add (e := ⟨i,j,h,hj⟩)
+    ⟨_,_,_,ha.post (pack ..),hb.post (pack ..)⟩
+  exact ⟨V,by simpa [Strand.Ok] using ok, fun _ => cost _⟩
 
 variable {I : Type}
 
@@ -48,8 +43,8 @@ theorem few_hits {f : I → Dart ℕ} (hf : Function.Injective f)
   have inj : Function.Injective (fun i : t => (f i).2) := fun i j e =>
     Subtype.ext <| hf <| Prod.ext
       (((Finset.mem_filter.mp i.property).2).symm.trans (Finset.mem_filter.mp j.property).2) e
-  rw [show ∑ i ∈ s, hit p (f i).1 = ∑ _i ∈ t, (1:ℕ) from
-    (Finset.sum_filter (fun i => p = (f i).1) (fun _ => (1:ℕ))).symm]
+  unfold hit
+  rw [← Finset.sum_filter]
   simpa [Port] using Fintype.card_le_of_injective _ inj
 
 theorem Web.links (W : Web N X) (s : Finset I)
@@ -102,28 +97,23 @@ theorem initial (hK : Nat.card V ≤ K)
     ((Fintype.equivFin V v).isLt).trans_le (by rw [Fintype.card_eq_nat_card]; omega)
   let place := onDart pos
   have place_inj : Function.Injective place :=
-    fun _ _ e => Prod.ext
-      ((Fintype.equivFin V).injective (Fin.ext (congrArg Prod.fst e)))
-          (congrArg (fun d : Dart ℕ => d.2) e)
+    (Fin.val_injective.comp (Fintype.equivFin V).injective).prodMap Function.injective_id
   let Ω := Space.family pos (fun v => (r v).state)
   let Y := Joint w s Ω
   have local_state (v) : Local (pos v) (fun z : Y.el => z.2 v) := fun _ _ _ => rfl
-  let msg (d : Dart V) (z : Y.el) : Msg w :=
-    (⟨_, (hr d.1).fst (z.2 d.1) d.2⟩, ⟨_, (hr d.1).snd (z.2 d.1) d.2⟩)
-  have hm (d) : Local (pos d.1) (msg d) :=
-    (local_state d.1).post (fun u =>
-      ((⟨_, (hr d.1).fst u d.2⟩, ⟨_, (hr d.1).snd u d.2⟩) : Msg w))
+  let msg (d : Dart V) (a : (r d.1).state) : Msg w :=
+    (⟨_, (hr d.1).fst a d.2⟩, ⟨_, (hr d.1).snd a d.2⟩)
+  have hm (d : Dart V) := (local_state d.1).post (msg d)
   have ht (i : Fin s) : Local i.val (fun z : Y.el => z.1 i) := fun _ _ _ => rfl
   obtain ⟨W₀,ok₀,cost₀⟩ := Web.zero (N := 4*K) (X := Y)
   obtain ⟨W₁,ok₁,cost₁⟩ := W₀.links (Finset.univ.filter (fun d => d ∉ Set.range leg))
     (place ∘ G.flip) place (place_inj.comp G.involutive.injective) place_inj
     (fun _ => posN _) (fun _ => posN _)
-    (a := fun d => msg (G.flip d)) (b := fun d z => (msg d z).swap)
-    (fun _ => hm _) (fun _ => (hm _).post Prod.swap)
+    (fun d => hm (G.flip d)) (fun d => (hm d).post Prod.swap)
   obtain ⟨W,ok,cost⟩ := W₁.links Finset.univ (place ∘ leg) (fun i => (i.val,0))
     (place_inj.comp hinj) (fun _ _ e => Fin.ext (congrArg Prod.fst e))
     (fun _ => posN _) (fun i => i.isLt.trans_le (leg_bound hK hinj))
-    (a := fun i => msg (leg i)) (fun _ => hm _) ht
+    (fun i => hm (leg i)) ht
   have matched (x : Bdy w s) (y : Ω.el) :
       W.Ok (x,y) ↔ G.Matched leg (encode x) (LocalRule.messages r y) := by
     let z : Y.el := (x,y)

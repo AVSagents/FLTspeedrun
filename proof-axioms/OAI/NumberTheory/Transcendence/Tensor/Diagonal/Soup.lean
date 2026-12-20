@@ -1,10 +1,11 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.SetTheory.Cardinal.Finite
 public import Mathlib.Algebra.BigOperators.Finprod
 import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # The two description formats for scalar expressions in the diagonal
@@ -30,23 +31,28 @@ cardinality ≤ n. -/
 
 variable {α : Type*}
 
+/-- Multiset of the non-padding symbols. -/
+def contents {I : Type*} [Fintype I] (v : I → Option α) :
+    Multiset α := ∑ i, (v i).elim 0 (fun a => {a})
+
+theorem exists_contents (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
+    ∃ v : Fin n → Option α, contents v = m := by
+  induction m using Multiset.induction_on generalizing n with
+  | empty => exact ⟨fun _ => none, by simp [contents]⟩
+  | cons a m ih =>
+    rw [Multiset.card_cons] at h
+    cases n with
+    | zero => omega
+    | succ n =>
+      obtain ⟨v,hv⟩ := ih n (by omega)
+      refine ⟨Fin.cons (some a) v, ?_⟩
+      rw [← hv]
+      simp [contents, Fin.sum_univ_succ]
+
 def encoderOfCardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
-    {m // P m} ↪ (Fin n → Option α) where
-  toFun m i := m.val.toList[i.val]?
-  inj' := by
-    rintro ⟨m,hm⟩ ⟨m',hm'⟩ he
-    apply Subtype.ext
-    change m = m'
-    suffices hl : m.toList = m'.toList by
-      rw [← m.coe_toList, ← m'.coe_toList, hl]
-    apply List.ext_getElem?
-    intro i
-    by_cases hi : i < n
-    · exact congrFun he ⟨i, hi⟩
-    · have := h m hm
-      have := h m' hm'
-      rw [List.getElem?_eq_none (by rw [length_toList]; omega),
-          List.getElem?_eq_none (by rw [length_toList]; omega)]
+    {m // P m} ↪ (Fin n → Option α) := by
+  choose v hv using fun m : {m // P m} => exists_contents m.val n (h _ m.property)
+  exact ⟨v, fun a b e => Subtype.ext (by rw [← hv a, e, hv])⟩
 
 variable [Finite α]
 

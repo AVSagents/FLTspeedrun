@@ -1,4 +1,4 @@
-module
+module -- Specialize price convexity for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
@@ -64,6 +64,7 @@ private lemma zoom_d {p : Price K Plane} (h : p.d = dist) {t : ℝ} (ht : 0 < t)
 section
 variable [Laws] [Geometry K] {p : Price K Plane}
 
+omit [Laws] in
 private lemma convex (h : p.d = dist) (f g : S → Plane)
     {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) (x) :
     p.pull (fun i => (1-t) • f i + t • g i) x ≤
@@ -100,6 +101,7 @@ private lemma homogeneous (h : ∀ {t : ℝ} (ht : 0 < t), t ≤ 1 → zoom p ht
 lemma Base.homog (h : Base p) : Homog p :=
   homogeneous fun ht hle => h.minimal _ (zoom_d h.dist ht) (zoom_le h.dist ht hle)
 
+omit [Laws] in
 lemma Homog.add (h : Homog p) (hd : p.d = dist)
     (f g : S → Plane) (x) :
     p.pull (fun i => f i + g i) x ≤ p.pull f x + p.pull g x := by

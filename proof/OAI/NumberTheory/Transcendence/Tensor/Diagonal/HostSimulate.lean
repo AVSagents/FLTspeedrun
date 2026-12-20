@@ -1,7 +1,8 @@
-module -- Simplified for ShortFLT4, adapted from OpenAI.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostVerify
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Jobs
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBProfile
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupCalculus
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 
 /-!
@@ -32,7 +33,7 @@ namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 
 set_option exponentiation.threshold 6000
 
-open Codec
+open Codec Recut
 
 variable {s : Scale}
 
@@ -46,24 +47,27 @@ variable {A : Soup s} (S : Sim A)
 
 /-! ## Soup charges in notes -/
 
-def box (c : A.Coord) : Box s :=
-  (A.threshold c,
-   S.data.coord.patch (S.data.coord.intoFin
-    (S.data.coord_fast.len_le.trans (by diag_bound s))) c)
+abbrev publicCodec := S.data.coord.sum Codec.bool.option
+
+theorem public_len : S.publicCodec.len ≤ span s :=
+  (S.data.coord_fast.sum fast_bool.option).len_le.trans (by diag_bound s)
+
+def box (c : A.Public) : Box s :=
+  (A.publicThreshold c, S.publicCodec.patch (S.publicCodec.intoFin S.public_len) c)
 
 theorem box_injective : Function.Injective S.box :=
   fun _ _ h => patch_injective _ (congrArg Prod.snd h)
 
 section
 
-variable {σ : Type} {D : Signals σ} {q : σ → A.Coord → ℤ}
-  (r : S.data.coord.Emissions (arityGate s) D (arity s) q (Fin (arity s)))
+variable {σ : Type} {D : Signals σ} {q : σ → A.Public → ℤ}
+  (r : S.publicCodec.Emissions (arityGate s) D (noteSlots s) q (Fin (noteSlots s)))
 
 def notes (a : σ) : Notes s :=
   fun j => (S.box (r.dst j a), ⟨r.amount j a, (r.small j a).trans
     (Nat.pow_le_pow_right (by decide) (by diag_bound s))⟩)
 
-theorem notes_box (a : σ) (c : A.Coord) :
+theorem notes_box (a : σ) (c : A.Public) :
     notesAmt (S.notes r a) (S.box c) = q a c := by
   rw [r.apply]
   refine Finset.sum_congr rfl fun _ _ => ?_
@@ -75,18 +79,38 @@ theorem notes_outside (a : σ) {b} (hb : b ∉ Set.range S.box) :
   Finset.sum_eq_zero fun _ _ => ite_eq_right (fun h => hb ⟨_, h.symm⟩)
 
 theorem easy_notes :
-    (notesCodec s).Easy (arityGate s) D (s.B (10^610)) (S.notes r) := by
+    (notesCodec s).Easy (arityGate s) D (s.B (10^615)) (S.notes r) := by
   refine easy_pi_iff.mpr fun j => easy_prod_iff.mpr ⟨?_, easy_signed_iff.mpr ?_⟩
   · refine easy_prod_iff.mpr ⟨easy_bool_iff.mpr ?_, ?_⟩
-    · exact (S.data.threshold_easy.comp (r.dst_easy j)).mono (by
-        diag_bound s [S.data.coord_fast.len_le])
+    · have ht : Bit (arityGate s) S.publicCodec.src (arity s + 0 + 1) A.publicThreshold :=
+        S.data.threshold_easy.sumElim (b := Codec.bool.option) (.const (k := 0) false)
+      exact (ht.comp (r.dst_easy j)).mono (by diag_bound s [S.public_len])
     · exact ((r.dst_easy j).patch _).mono (by diag_bound s)
   · exact (r.amount_easy j).mono (by diag_bound s)
 
 end
 
-def rowEm := Classical.choice S.data.charge_emits.pad
-def extEm := Classical.choice S.data.ext_emits.pad
+def fromHeader (h : s.Header) : A.Public → ℤ :=
+  let i : ℤ := h.2.2.1.val
+  Sum.elim (A.extCharge h.1 h.2.1) (once s (extra (-A.cap) i (-i)) h.1)
+
+def rowEm : S.publicCodec.Emissions (arityGate s) S.data.row.src (noteSlots s)
+    A.publicRow (Fin (noteSlots s)) := by
+  have e := emits_extra 1 Nat.one_le_two_pow S.data.exp_easy S.data.exp_small
+  exact Classical.choice ((S.data.charge_emits.sumElim e).mono (by diag_bound s)).pad
+
+def extEm : S.publicCodec.Emissions (arityGate s) s.headerCodec.src (noteSlots s)
+    (fromHeader (A := A)) (Fin (noteSlots s)) := by
+  have h := Easy.id s.headerCodec (w := arityGate s) (k := 0)
+  have u : (-(A.cap : ℤ)).natAbs ≤ 2^arity s := by
+    rw [Int.natAbs_neg, Int.natAbs_natCast]
+    exact S.small.trans (by diag_bound s)
+  have e := emits_extra _ u (h.snd.snd.fst.fin_val.cast.mono (Nat.zero_le _)) (by
+    intro a; rw [Int.natAbs_natCast]; exact a.2.2.1.isLt.le.trans (by diag_bound s))
+  have ext := Emits.comp (d := Soup.inputCodec s) S.data.ext_emits (h.fst.prod h.snd.fst)
+  have bonus := Emits.ite (h.fst.eq_const (fun _ => false)) e (.zero (k := 0))
+  exact Classical.choice
+      ((ext.sumElim bonus).mono (by rw [Nat.mul_zero]; diag_bound s [s.pid_len.le])).pad
 
 /-! ## Legal payloads -/
 
@@ -95,26 +119,15 @@ def unit : Weight := ⟨1, le_rfl⟩
 def blank (s : Scale) : Payload s where
   label _ := false
   wt := unit
-  special _ := zeroAmt
   notes _ := ((false, fun _ => false), zeroAmt)
 
 theorem blank_notes (b : Box s) : notesAmt (blank s).notes b = 0 := by
   simp [notesAmt, blank, zeroAmt]
 
-def opposite (u : Amt s) : Amt s :=
-  ⟨-u.val, by rw [Int.natAbs_neg]; exact u.property⟩
-
-def three (u v : Amt s) (j : Fin 3) : Amt s :=
-  if j = 0 then u else if j = 1 then v else opposite v
-
-def exponent (r : A.Row) : Amt s :=
-  ⟨A.exp r, (S.data.exp_small r).trans (Nat.pow_le_pow_right (by decide) (by diag_bound s))⟩
-
 def row (r : A.Row) : Payload s where
   label := S.data.row.patch (S.data.row.intoFin
     (S.data.row_fast.len_le.trans (by diag_bound s))) r
   wt := ⟨A.weight r, by have := abs_le.mp (A.weight_bound r); omega⟩
-  special := three oneAmt (S.exponent r)
   notes := S.notes S.rowEm r
 
 def padded (a : Option A.Row) : Payload s :=
@@ -122,7 +135,9 @@ def padded (a : Option A.Row) : Payload s :=
 
 theorem row_ne (r) : S.row r ≠ blank s := by
   intro h
-  have e : (1 : ℤ) = 0 := congrArg (fun a => (a.special 0).val) h
+  have e := congrArg (fun a => notesAmt a.notes (S.box (.inr none))) h
+  change notesAmt (S.notes S.rowEm r) _ = _ at e
+  rw [notes_box, blank_notes] at e
   exact one_ne_zero e
 
 theorem padded_injective : Function.Injective S.padded := by
@@ -133,21 +148,10 @@ theorem padded_injective : Function.Injective S.padded := by
   · have e : (S.row r).label = (S.row r').label := congrArg Payload.label h
     exact congrArg some (patch_injective _ e)
 
-def base (s : Scale) : s.pid := fun _ => false
-
-def cap : Amt s := ⟨-(A.cap : ℤ), by
-  rw [Int.natAbs_neg, Int.natAbs_natCast]
-  exact le_trans S.small (by diag_bound s)⟩
-
-def pin (i : s.Pin) : Amt s := ⟨i.1.val, by
-  rw [Int.natAbs_natCast]
-  exact i.1.isLt.le.trans (by diag_bound s)⟩
-
 def exterior (h : s.Header) : Payload s where
   label _ := false
   wt := unit
-  special j := if h.1 = base s then three S.cap (pin h.2.2) j else zeroAmt
-  notes := S.notes S.extEm (h.1, h.2.1)
+  notes := S.notes S.extEm h
 
 def Legal : Data s → Prop
   | (none, b) => b ∈ Set.range S.padded
@@ -155,32 +159,14 @@ def Legal : Data s → Prop
 
 /-! ## Complexity -/
 
-private theorem easy_three {σ : Type} {D : Signals σ} (u : Amt s) {v : σ → Amt s}
-    (hv : Digits (arityGate s) D (arity s) (fun a => (v a).val)) (j) :
-    (amtCodec s).Easy (arityGate s) D (s.B (10^620)) (fun a => three u (v a) j) := by
-  unfold three
-  split
-  · exact .const _
-  split
-  · exact easy_signed_iff.mpr (hv.mono (by diag_bound s))
-  · exact easy_signed_iff.mpr ((hv.neg (span s) (fun a => (v a).property)).mono (by diag_bound s))
-
 theorem easy_row : (payloadCodec s).Easy (arityGate s) S.data.row.src (s.B (10^620)) S.row :=
   easy_payload_iff.mpr ⟨(Easy.id S.data.row).patch _,
     easy_signed_iff.mpr (S.data.weight_easy.mono (by diag_bound s)),
-    easy_three oneAmt (v := S.exponent) S.data.exp_easy,
     (S.easy_notes S.rowEm).mono (by diag_bound s)⟩
 
 theorem easy_exterior :
     (payloadCodec s).Easy (arityGate s) s.headerCodec.src (s.B (10^630)) S.exterior := by
-  have hh := Easy.id s.headerCodec (w := arityGate s) (k := 0)
-  refine easy_payload_iff.mpr ⟨.const _, .const _, fun j => ?_, ?_⟩
-  · have hv := easy_three S.cap (v := fun h : s.Header => pin h.2.2)
-      (hh.snd.snd.fst.fin_val.cast.mono (Nat.zero_le _)) j
-    exact (Easy.ite (hh.fst.eq_const (base s)) hv (.const (k := 0) zeroAmt)).mono (by
-      diag_bound s [s.pid_len.le])
-  · exact ((S.easy_notes S.extEm).comp (c := Soup.inputCodec s)
-      (hh.fst.prod hh.snd.fst)).mono (by rw [Nat.mul_zero]; diag_bound s)
+  exact easy_payload_iff.mpr ⟨.const _, .const _, (S.easy_notes S.extEm).mono (by diag_bound s)⟩
 
 theorem test_legal : Test (arityGate s) (dataCodec s).src (testBudget s) S.Legal := by
   let f (r : A.Row) : Data s := (none, S.row r)
@@ -308,13 +294,13 @@ theorem weights_plans :
   change weights _ = A.weights _ * ∏ _ : s.pid, (1 : ℤ) at he
   rwa [Finset.prod_const_one, mul_one] at he
 
-theorem box_plans (c : A.Coord) :
+theorem box_plans (c : A.Public) :
     (∑ p, ∑ k, notesAmt (J.plans i a p k).body.notes (S.box c)) =
-      A.charges (contents a) c + ∑ p, A.extCharge p (J.input p) c := by
+      A.publicSum (contents a) c + ∑ p, fromHeader (A := A) (header J.input i p) c := by
   refine (J.sum_plans i a (fun y => notesAmt y.notes (S.box c)) (blank_notes _)).trans ?_
   congr 1
-  · let ev := Pi.evalAddMonoidHom (fun _ : A.Coord => ℤ) c
-    refine Eq.trans ?_ (map_multiset_sum ev ((contents a).map A.charge)).symm
+  · let ev := Pi.evalAddMonoidHom (fun _ : A.Public => ℤ) c
+    refine Eq.trans ?_ (map_multiset_sum ev ((contents a).map A.publicRow)).symm
     rw [Multiset.map_map]
     exact congrArg (fun f => ((contents a).map f).sum) (funext fun r => S.notes_box S.rowEm r c)
   · exact Finset.sum_congr rfl fun p _ => S.notes_box S.extEm _ c
@@ -330,32 +316,6 @@ theorem box_outside {b} (hb : b ∉ Set.range S.box) :
     · exact blank_notes b
     · exact S.notes_outside S.rowEm _ hb
 
-def tally (j : Fin 3) : ℤ := ∑ p, ∑ k, ((J.plans i a p k).body.special j).val
-
-theorem tally_eq (j : Fin 3) :
-    J.tally i a j =
-      ((contents a).map (fun r => (three oneAmt (S.exponent r) j).val)).sum +
-        (three S.cap (pin i) j).val := by
-  refine (J.sum_plans i a (fun y => (y.special j).val) rfl).trans (congrArg₂ (· + ·) rfl ?_)
-  rw [Finset.sum_eq_single_of_mem (base s) (Finset.mem_univ _)]
-  · simp [exterior, header]
-  · intro p _ h
-    simp [exterior, header, h, zeroAmt]
-
-theorem tally_spec :
-    (∀ j, J.tally i a j ≤ 0) ↔
-      (contents a).card ≤ A.cap ∧ A.exponent (contents a) = -(i.1.val : ℤ) := by
-  have h0 : J.tally i a 0 = (contents a).card + -(A.cap : ℤ) := by
-    rw [tally_eq]
-    change ((contents a).map (fun _ => (1 : ℤ))).sum + -(A.cap : ℤ) = _
-    simp
-  have h1 : J.tally i a 1 = A.exponent (contents a) + i.1.val := J.tally_eq i a 1
-  have h2 : J.tally i a 2 = -A.exponent (contents a) + -(i.1.val : ℤ) :=
-    (J.tally_eq i a 2).trans (congrArg₂ (· + ·) (Multiset.sum_map_neg (f := A.exp)) rfl)
-  simp only [Fin.forall_fin_succ, Fin.forall_fin_zero, and_true]
-  change J.tally i a 0 ≤ 0 ∧ J.tally i a 1 ≤ 0 ∧ J.tally i a 2 ≤ 0 ↔ _
-  omega
-
 def Pinned (m : Multiset A.Row) : Prop :=
   A.Valid J.input m ∧ A.exponent m = -(i.1.val : ℤ)
 
@@ -363,20 +323,24 @@ theorem admissible_plans :
     Admissible J.input i (J.plans i a) ↔
       Monotone (J.ord ∘ a) ∧ J.Pinned i (contents a) := by
   rw [← J.queue_plans i]
-  constructor
-  · intro h
-    obtain ⟨hc, he⟩ := (J.tally_spec i a).mp h.special
-    refine ⟨h.sorted, ⟨hc, by omega, by omega, fun c => ?_⟩, he⟩
-    rw [← J.box_plans i]
-    exact h.box _
-  · rintro ⟨hs, h, he⟩
-    refine ⟨J.permitted_plans i a, hs, fun b => ?_, (J.tally_spec i a).mpr ⟨h.size, he⟩⟩
-    by_cases hb : b ∈ Set.range S.box
-    · obtain ⟨c, rfl⟩ := hb
-      rw [box_plans]
-      exact h.charges _
-    · rw [box_outside _ _ _ hb]
-      exact Int.natCast_nonneg _
+  have ok : (∀ c, (∑ p, ∑ k, notesAmt (J.plans i a p k).body.notes (S.box c)) ≤
+      (S.box c).1.toNat) ↔ J.Pinned i (contents a) := by
+    simp only [box_plans]
+    simp only [Soup.publicSum_eq, box, Soup.publicThreshold, Sum.forall,
+      Sum.elim_inl, Sum.elim_inr, fromHeader, header, sum_once, Option.forall,
+      Bool.forall_bool, extra, Bool.toNat_false, Nat.cast_zero]
+    constructor
+    · rintro ⟨hc, hs, hl, hu⟩
+      exact ⟨⟨by omega, by omega, by omega, hc⟩, by omega⟩
+    · rintro ⟨⟨hs, _, _, hc⟩, he⟩
+      exact ⟨hc, by omega, by omega, by omega⟩
+  rw [← ok]
+  refine ⟨fun h => ⟨h.sorted, fun _ => h.box _⟩, fun ⟨hs, h⟩ =>
+    ⟨J.permitted_plans i a, hs, fun b => ?_⟩⟩
+  by_cases hb : b ∈ Set.range S.box
+  · obtain ⟨c, rfl⟩ := hb; exact h c
+  · rw [box_outside _ _ _ hb]
+    exact Int.natCast_nonneg _
 
 /-! ## Matching counts -/
 

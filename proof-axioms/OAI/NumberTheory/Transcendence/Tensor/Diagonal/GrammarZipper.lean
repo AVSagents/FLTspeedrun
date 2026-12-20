@@ -1,4 +1,4 @@
-module
+module -- Adapted from OpenAI for ShortFLT5.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskWindow
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarProject
@@ -233,18 +233,10 @@ open Classical
 
 private theorem count_pack (m : Multiset (Vert w)) (t : T) :
     (pack w m).count t = m.count (leader w t) := by
-  induction m using Multiset.induction_on with
-  | empty => simp [pack]
-  | cons r m ih =>
-    rw [pack, Multiset.filter_cons]
-    split
-    · rename_i h
-      have he : leader w t = r ↔ t = r.1 :=
-        ⟨fun e => congrArg Sigma.fst e, fun e => by rw [e, h]⟩
-      simp only [Multiset.singleton_add, Multiset.map_cons, Multiset.count_cons, he, ← ih]
-      rfl
-    · have he : leader w t ≠ r := by rintro rfl; contradiction
-      rwa [zero_add, Multiset.count_cons_of_ne he]
+  rw [pack, Multiset.count_map, Multiset.filter_filter, Multiset.count_eq_card_filter_eq]
+  apply congrArg Multiset.card
+  refine Multiset.filter_congr fun r _ => ?_
+  exact ⟨fun h => by rw [← h.2, h.1], fun h => by subst r; exact ⟨rfl,rfl⟩⟩
 
 private theorem count_flat (m : Multiset T) (r : Vert w) :
     (m.bind (rows w)).count r = m.count r.1 := by
@@ -359,67 +351,43 @@ namespace Window
 
 variable {k : I → ℕ} (w : ∀ i, Window b (k i))
 
-/-- Boundary messages of width `l`, compatible with the wiring. -/
-@[ext] structure Boundary (φ : Stubs k → Stubs k) (l : ℕ) where
-  msg : Stubs k → Socket ℕ
-  fits : Fits φ msg
-  small : ∀ s, (msg s).1 < 2^l ∧ (msg s).2 < 2^l
-
-namespace Boundary
-
-variable {φ : Stubs k → Stubs k} {l : ℕ}
-
-def get (y : Boundary φ l) (i : I) (s : Fin (k i)) := y.msg ⟨i,s⟩
-
-def code (φ : Stubs k → Stubs k) (l : ℕ) :
-    Boundary φ l ↪ (Stubs k → Socket (Fin (2^l))) where
-  toFun y s := (⟨_,(y.small s).1⟩,⟨_,(y.small s).2⟩)
-  inj' := by
-    intro y z h
-    exact Boundary.ext <| funext fun s => congrArg
-      (fun p : Socket (Fin (2^l)) => (p.1.val,p.2.val)) (congrFun h s)
-
-instance [Finite I] : Fintype (Boundary φ l) := by
-  letI : Finite (Boundary φ l) := Finite.of_injective _ (code φ l).injective
-  exact Fintype.ofFinite _
-
-theorem card [Fintype I] (φ : Stubs k → Stubs k) (l : ℕ) :
-    Fintype.card (Boundary φ l) ≤ 2^(2*l * ∑ i, k i) := by
-  rw [Fintype.card_eq_nat_card]
-  refine (Nat.card_le_card_of_injective _ (code φ l).injective).trans ?_
-  rw [Nat.card_fun, Nat.card_prod, Nat.card_sigma, two_mul,
-    pow_mul, pow_add]
-  simp only [Nat.card_fin]
-  exact le_rfl
-
-end Boundary
-
 open Classical
 
-private theorem match_filter [Finite I] {φ : Stubs k → Stubs k} (hinv : Involutive φ)
+/-- One outgoing symbol per stub suffices. The incoming symbol is read
+from the other end of the wire, even when the wire is a loop. -/
+abbrev Boundary (_φ : Stubs k → Stubs k) (l : ℕ) := Stubs k → Fin (2^l)
+
+def Boundary.get {φ : Stubs k → Stubs k} {l : ℕ} (y : Boundary φ l)
+    (i : I) (s : Fin (k i)) : Socket ℕ := (y ⟨i,s⟩, y (φ ⟨i,s⟩))
+
+theorem Boundary.card [Fintype I] (φ : Stubs k → Stubs k) (l : ℕ) :
+    Fintype.card (Boundary φ l) = 2^(l * ∑ i, k i) := by
+  simp [Boundary, Stubs, Fintype.card_sigma, pow_mul]
+
+private theorem match_filter [Fintype I] {φ : Stubs k → Stubs k} (hinv : Involutive φ)
     {l : ℕ} (s : Dart (Vert w) → Socket ℕ)
-    (hsmall : ∀ d, (s d).1 < 2^l ∧ (s d).2 < 2^l) (r : ℤ) :
+    (hsmall : ∀ d, (s d).1 < 2^l) (r : ℤ) :
     (if (glue w φ hinv).Match s then r else 0) =
       ∑ y : Boundary φ l,
         if ∀ i, (w i).G.Matched (w i).stub (y.get i) (s ∘ inc w i)
         then r else 0 := by
-  have leg (y : Boundary φ l)
-      (h : ∀ i, (w i).G.Matched (w i).stub (y.get i) (s ∘ inc w i)) :
-      y.msg = s ∘ embedStub w :=
-    funext fun d => ((h d.1).leg d.2).symm
   split
   · rename_i hm
     obtain ⟨hi,hf⟩ := (match_glue_iff ..).mp hm
-    let y : Boundary φ l := ⟨_,hf,fun _ => hsmall _⟩
+    let y : Boundary φ l := fun d => ⟨_,hsmall (embedStub w d)⟩
     rw [Fintype.sum_eq_single y]
-    · exact (ite_eq_left fun i => ⟨hi i, fun _ => rfl⟩).symm
-    · exact fun z hz => ite_eq_right fun h => hz (Boundary.ext (leg z h))
+    · exact (ite_eq_left fun i => ⟨hi i, fun j =>
+        Prod.ext rfl (congrArg Prod.fst (hf ⟨i,j⟩)).symm⟩).symm
+    · exact fun z hz => ite_eq_right fun h =>
+        hz (funext fun d => Fin.ext (congrArg Prod.fst ((h d.1).leg d.2)).symm)
   · rename_i hm
     symm
     refine Finset.sum_eq_zero fun y _ => ite_eq_right fun h => hm ?_
-    refine (match_glue_iff ..).mpr ⟨fun i => (h i).flip, ?_⟩
-    rw [← leg y h]
-    exact y.fits
+    refine (match_glue_iff ..).mpr ⟨fun i => (h i).flip, fun d => ?_⟩
+    have leg (e : Stubs k) : (s ∘ embedStub w) e = (↑(y e), ↑(y (φ e))) :=
+      (h e.1).leg e.2
+    rw [leg, leg, hinv]
+    rfl
 
 /-- Open partition function on one window. -/
 def part {n : ℕ} (W : Window b n) (r : W.V → LocalRule) : (Fin n → Socket ℕ) → ℤ :=
@@ -439,7 +407,7 @@ theorem factor {φ : Stubs k → Stubs k} (hinv : Involutive φ)
   let (v : Vert w) := Fintype.ofFinite (r v).state
   rw [finsum_eq_sum_of_fintype]
   simp_rw [fun s => match_filter w hinv (l := l) (LocalRule.messages r s)
-    (fun d => ⟨(h d.1).fst (s d.1) d.2, (h d.1).snd (s d.1) d.2⟩)]
+    (fun d => (h d.1).fst (s d.1) d.2)]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun y _ => ?_
   simp_rw [part, Map.partition_eq]
@@ -465,107 +433,44 @@ end Window
 
 variable {Y D : Type}
 
-/-- Multiset of observations at terminals. -/
-def observations (terminal : X → Option (Fin b)) (bit : X → Bool) (m : Multiset X) :
-    Multiset (Fin b × Bool) :=
-  m.bind fun r => (terminal r).elim 0 fun i => {(i,bit r)}
-
-section
-variable (t : X → Option (Fin b)) (β : X → Bool)
-
-theorem mem_observations (m : Multiset X) (i : Fin b) (y : Bool) :
-    (i,y) ∈ observations t β m ↔ ∃ r ∈ m, t r = some i ∧ β r = y := by
-  rw [observations, Multiset.mem_bind]
-  refine exists_congr fun r => and_congr_right fun _ => ?_
-  cases (t r) <;> simp [@eq_comm _ i, @eq_comm _ y]
-
-theorem observations_eq_zero (m : Multiset X) :
-    observations t β m = 0 ↔ ∀ r ∈ m, t r = none := by
-  rw [Multiset.eq_zero_iff_forall_notMem]
-  constructor
-  · intro h r hr
-    cases he : t r with
-    | none => rfl
-    | some i => exact (h _ ((mem_observations ..).mpr ⟨r,hr,he,rfl⟩)).elim
-  · rintro h ⟨i,y⟩ hi
-    obtain ⟨r,hr,he,_⟩ := (mem_observations ..).mp hi
-    rw [h r hr] at he
-    cases he
-
-theorem count_observations (m : Multiset X) (i : Fin b) :
-    ((observations t β m).map Prod.fst).count i = (m.map t).count (some i) := by
-  induction m using Multiset.induction_on with
-  | empty => simp [observations]
-  | cons r m ih =>
-    unfold observations at ih ⊢
-    rw [Multiset.cons_bind, Multiset.map_add, Multiset.count_add, ih]
-    cases he : t r <;> simp [he, Multiset.count_cons, Multiset.count_singleton, add_comm]
-
-theorem observations_map (m : Multiset Y) (f : Y → X) :
-    observations t β (m.map f) = observations (t ∘ f) (β ∘ f) m := by
-  rw [observations, Multiset.bind_map]
-  rfl
-
-theorem observations_tab [Finite V] (f : V → X) :
-    observations t β (Multiset.tab f) =
-      observations (t ∘ f) (β ∘ f) (Multiset.tab id) := by
-  rw [← observations_map, Multiset.map_tab]
-  rfl
-
-theorem observations_bind (m : Multiset Y) (f : Y → Multiset X) :
-    observations t β (m.bind f) = m.bind (fun y => observations t β (f y)) :=
-  Multiset.bind_assoc ..
-
-end
-
 namespace Knit
 
 variable (L : Knit b D) {x : Fin b → Bool}
 
-def obs (m : Multiset L.R) := observations L.terminal L.bit m
-
-def terms (m : Multiset L.R) := (L.obs m).card
-
-theorem roots_obs (m : Multiset L.R) :
-    L.roots m = ((L.obs m).map Prod.fst).count ⟨0,L.pos⟩ :=
-  (count_observations ..).symm
-
-theorem exposes_obs (m : Multiset L.R) :
-    L.Exposes x m ↔ ∀ i y, (i,y) ∈ L.obs m → y = x i := by
-  simp only [obs, mem_observations]
-  constructor
-  · rintro h i y ⟨r,hr,he,rfl⟩
-    exact h r hr i he
-  · exact fun h r hr i he => h i _ ⟨r,hr,he,rfl⟩
-
-theorem valid_obs (m : Multiset L.R) :
-    L.Valid x m ↔ Bal L.sock m ∧
-      ((L.obs m).map Prod.fst).count ⟨0,L.pos⟩ = 1 ∧
-      ∀ i y, (i,y) ∈ L.obs m → y = x i := by
-  rw [← roots_obs, ← exposes_obs]
-  exact ⟨fun h => ⟨h.1,h.2,h.3⟩, fun h => ⟨h.1,h.2.1,h.2.2⟩⟩
+/-- Count terminal occurrences, regardless of their input bits. -/
+def terms (m : Multiset L.R) := ∑ i : Fin b, (m.map L.terminal).count (some i)
 
 theorem terms_zero (m : Multiset L.R) :
     L.terms m = 0 ↔ ∀ r ∈ m, L.terminal r = none := by
-  rw [terms, obs, Multiset.card_eq_zero, observations_eq_zero]
+  simp [terms, Finset.sum_eq_zero_iff, Multiset.mem_map]
+  constructor
+  · intro h r hr
+    cases he : L.terminal r with
+    | none => rfl
+    | some i => exact (h i r hr he).elim
+  · exact fun h i r hr => by simp [h r hr]
 
 theorem Valid.terms {L} {m : Multiset (L : Knit b D).R} (h : L.Valid x m) :
     L.terms m = b := by
-  suffices (L.obs m).map Prod.fst = Finset.univ.val by
-    simpa [Knit.terms] using congrArg Multiset.card this
   obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
   obtain ⟨G,hm⟩ := h.exists_match rfl
-  rw [Multiset.ext]
-  intro i
-  rw [obs, count_observations, Multiset.map_tab, Multiset.count_tab]
+  suffices L.terms (Multiset.tab f) = ∑ _i : Fin b, 1 by simpa using this
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [Multiset.map_tab, Multiset.count_tab, Nat.card_eq_one_iff_unique]
   obtain ⟨v,hv,hu⟩ := (h.sound rfl hm).2.each i
-  simp
-  exact Fintype.card_eq_one_iff.mpr ⟨⟨v,hv⟩, fun y => Subtype.ext (hu y y.2)⟩
+  exact ⟨⟨fun a c => Subtype.ext ((hu a a.2).trans (hu c c.2).symm)⟩, ⟨⟨v,hv⟩⟩⟩
 
 theorem terms_bind (m : Multiset X) (f : X → Multiset L.R) :
     L.terms (m.bind f) = (m.map (fun x => L.terms (f x))).sum := by
-  rw [terms, obs, observations_bind, Multiset.card_bind]
-  rfl
+  obtain ⟨I,_,g,rfl⟩ := Multiset.exists_tab m
+  simp only [terms, Multiset.map_bind, Multiset.count_bind, Multiset.map_tab,
+    Multiset.sum_tab]
+  rw [Finset.sum_comm]
+
+theorem exposes_bind (m : Multiset X) (f : X → Multiset L.R) :
+    L.Exposes x (m.bind f) ↔ ∀ i ∈ m, L.Exposes x (f i) := by
+  simp only [Exposes, Multiset.mem_bind]
+  grind
 
 theorem mass_bind (q : ℕ) (m : Multiset X) (f : X → Multiset L.R) :
     L.mass q (m.bind f) = (m.map (fun x => L.mass q (f x))).sum := by

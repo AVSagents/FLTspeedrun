@@ -1,4 +1,4 @@
-module -- Adapted from OpenAI for ShortFLT4.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 import Mathlib.Data.Set.Finite.Range
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBRows
@@ -38,14 +38,7 @@ set_option exponentiation.threshold 6000
 
 private theorem total_at {X C : Type} (q : X → C → ℤ) (m : Multiset X) (c : C) :
     Jobs.total q m c = Jobs.total (fun r => q r c) m := by
-  obtain ⟨V, _, f, rfl⟩ := Multiset.exists_tab m
-  simp only [Jobs.total, AddMonoidHom.coe_mk, ZeroHom.coe_mk,
-    Multiset.map_tab, Multiset.sum_tab, Finset.sum_apply]
-
-private theorem total_mix {X : Type} (p q : X → ℤ) (a : ℤ) (m : Multiset X) :
-    Jobs.total (fun r => p r + a * q r) m = Jobs.total p m + a * Jobs.total q m := by
-  obtain ⟨V, _, f, rfl⟩ := Multiset.exists_tab m
-  simp [Jobs.total, Multiset.sum_tab, Finset.mul_sum]
+  simp [Jobs.total, Pi.multiset_sum_apply]
 
 namespace Stage
 
@@ -92,8 +85,8 @@ theorem total_blend (d : E.C.D) (a : ℤ) :
     Jobs.total (fun r => E.mix r d a) (E.aggregate p v) =
       E.cost p v d + a * A.temperature p := by
   unfold mix
-  rw [total_mix, total_post, ← total_at, total_fee]
-  rfl
+  rw [Starter.temperature, ← E.total_post p v, ← E.total_fee p v, total_at]
+  simp [Jobs.total, Multiset.sum_map_add, Multiset.sum_map_mul_left]
 
 /-! ### The soup -/
 
@@ -170,9 +163,8 @@ theorem total_worker (m : Multiset E.Row) (w : A.Worker) (c : E.Local) :
 private theorem roots_fiber (m : Multiset E.Row) (w : A.Worker) :
     E.roots (Jobs.fiber E.tag m w) ≤ Jobs.total (fun r => E.perKey r w.1) m := by
   simp only [roots, Jobs.total, Jobs.fiber, AddMonoidHom.coe_mk, ZeroHom.coe_mk, sum_filter_post]
-  obtain ⟨V, _, f, rfl⟩ := Multiset.exists_tab m
-  simp only [Multiset.map_tab, Multiset.sum_tab, perKey, postAt_apply]
-  refine Finset.sum_le_sum fun a _ => ?_
+  simp only [perKey, postAt_apply]
+  refine Multiset.sum_map_le_sum_map _ _ fun r _ => ?_
   split
   · rename_i h; subst w; simp [tag]
   · split
@@ -202,13 +194,10 @@ theorem worker_checks (hd : Jobs.Distinct A.worker p) (u : A.Worker × E.Local) 
 private theorem key_job (k : A.Key) (j : A.Job) (t : E.State j) :
     Jobs.total (fun r => E.perKey r k) (E.emit j t) =
       if k = j.key then 1 else 0 := by
-  obtain ⟨V, _, f, hf⟩ := Multiset.exists_tab (E.emit j t)
-  have hk (a : V) : E.key (f a) = j.key :=
-    congrArg Prod.fst (E.emit_tagged j t _ (hf ▸ Multiset.mem_tab.mpr ⟨a, rfl⟩))
-  rw [← E.roots_emit j t, ← hf]
-  simp only [roots, Jobs.total, AddMonoidHom.coe_mk, ZeroHom.coe_mk, perKey,
-    Multiset.map_tab, Multiset.sum_tab, postAt_apply, hk]
-  split <;> simp_all
+  rw [← (E.structural j t).2]
+  have key_eq (a) : E.key (E.decorate j a) = j.key := rfl
+  by_cases hk : k = j.key <;>
+    simp [roots, Jobs.total, perKey, postAt_apply, emit, key_eq, hk]
 
 theorem key_checks :
     (∀ k, Jobs.total (fun r => E.perKey r k) (E.aggregate p v) ≤ 1) ↔

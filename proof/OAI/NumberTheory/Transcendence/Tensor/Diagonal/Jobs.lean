@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT5, adapted from OpenAI.
 
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
@@ -61,31 +61,6 @@ theorem fiber_injective : Function.Injective (fiber tag) := by
   have := congrArg (Multiset.count r) (congrFun h (tag r))
   simpa [fiber, Multiset.count_filter] using this
 
-theorem fiber_pure {s : Multiset Row} {k : Key} (hs : ∀ r ∈ s, tag r = k) (k' : Key) :
-    fiber tag s k' = if k = k' then s else 0 := by
-  split
-  · subst k'; exact Multiset.filter_eq_self.mpr hs
-  · apply Multiset.eq_zero_of_forall_notMem
-    intro r hr
-    obtain ⟨hr, hr'⟩ := (mem_fiber tag).mp hr
-    exact absurd ((hs r hr).symm.trans hr') ‹_›
-
-/-- Recover a grouped fiber from a sum. -/
-theorem fiber_sum {I : Type*} [Fintype I] (f : I → Multiset Row) (key : I → Key)
-    (hk : ∀ i r, r ∈ f i → tag r = key i) (k : Key) :
-    fiber tag (∑ i, f i) k = ∑ i, if key i = k then f i else 0 := by
-  simp only [map_sum, Finset.sum_apply, fiber_pure tag (hk _)]
-
-theorem fiber_sum_hit {I : Type*} [Fintype I] (f : I → Multiset Row) (key : I → Key)
-    (hk : ∀ i r, r ∈ f i → tag r = key i) (hinj : Function.Injective key) (i : I) :
-    fiber tag (∑ i, f i) (key i) = f i := by
-  simp [fiber_sum tag f key hk, hinj.eq_iff]
-
-theorem fiber_sum_miss {I : Type*} [Fintype I] (f : I → Multiset Row) (key : I → Key)
-    (hk : ∀ i r, r ∈ f i → tag r = key i) (k : Key) (h : ∀ i, key i ≠ k) :
-    fiber tag (∑ i, f i) k = 0 := by
-  simp [fiber_sum tag f key hk, h]
-
 end grouping
 
 /-!
@@ -120,14 +95,23 @@ variable {key : Job → Key} {tag : Row → Key}
 variable (h : Faithful key tag emit)
 include h
 
+/-- A fiber of the aggregate contains exactly the jobs of its key. -/
+private theorem grouped (p : Finset Job) (c : Choices State p) (k : Key) :
+    fiber tag (aggregate emit p c) k = ∑ j : p, if key j.val = k then emit _ (c j) else 0 := by
+  rw [aggregate, map_sum, Finset.sum_apply]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  split
+  · next e => exact Multiset.filter_eq_self.mpr fun r hr => (h.tagged _ _ _ hr).trans e
+  · next e => exact Multiset.filter_eq_nil.mpr fun r hr => (h.tagged _ _ _ hr) ▸ e
+
 theorem read {p : Finset Job} (hp : Distinct key p) (c : Choices State p) (j : p) :
-    fiber tag (aggregate emit p c) (key j.val) = emit j.val (c j) :=
-  fiber_sum_hit tag (fun i : p => emit _ (c i)) _ (fun _ => h.tagged _ _) hp j
+    fiber tag (aggregate emit p c) (key j.val) = emit j.val (c j) := by
+  rw [h.grouped, Finset.sum_eq_single_of_mem j (Finset.mem_univ _), ite_eq_left rfl]
+  exact fun _ _ hi => ite_eq_right (hi ∘ @hp _ _)
 
 theorem read_miss (p : Finset Job) (c : Choices State p) (k : Key)
     (hk : ∀ j : p, key j.val ≠ k) :
-    fiber tag (aggregate emit p c) k = 0 :=
-  fiber_sum_miss tag (fun i : p => emit _ (c i)) _ (fun _ => h.tagged _ _) k hk
+    fiber tag (aggregate emit p c) k = 0 := by simp [h.grouped, hk]
 
 theorem detects {p : Finset Job} (hp : Distinct key p) (c : Choices State p) (j : Job) :
     j ∈ p ↔ ∃ s, fiber tag (aggregate emit p c) (key j) = emit j s := by
@@ -229,34 +213,6 @@ theorem tally [Finite Job] [∀ j, Finite (State j)] {R : Type*} [AddCommMonoid 
   rw [Fintype.sum_sigma]
   rfl
 
-/--
-Product variant when validity just uses the profile, with row
-weights in a commutative semiring.
--/
-theorem tally_prod [Finite Job] [∀ j, Finite (State j)] {R : Type*} [CommSemiring R]
-    (wt : Multiset Row → R)
-    (valid : Multiset Row → Prop)
-    (outer : Finset Job → Prop)
-    (factor : Finset Job → R)
-    (weight : (j : Job) → State j → R)
-    (localize : ∀ m, valid m → ∀ k, fiber tag m k ≠ 0 →
-      ∃ j, key j = k ∧ ∃ s, emit j s = fiber tag m k)
-    (distinct : ∀ p, outer p → Distinct key p)
-    (test : ∀ p, Distinct key p → ∀ c, valid (aggregate emit p c) ↔ outer p)
-    (wt_agg : ∀ p c, wt (aggregate emit p c) = factor p * ∏ j : p, weight j.val (c j)) :
-    ∑ᶠ m : {m // valid m}, wt m.val =
-      ∑ᶠ p : {p // outer p}, factor p.val * ∏ j : p.val, ∑ᶠ s, weight j.val s := by
-  rw [h.tally wt valid outer (fun _ _ => True) localize distinct (by simpa)]
-  apply finsum_congr
-  intro p
-  simp only [wt_agg]
-
-  let (j : Job) := Fintype.ofFinite (State j)
-  simp only [finsum_eq_sum_of_fintype]
-  rw [Fintype.prod_sum, Finset.mul_sum]
-  exact (Equiv.subtypeUnivEquiv (fun _ => trivial)).sum_comp
-    (fun c : Choices State p.val => factor p.val * ∏ j : p.val, weight j.val (c j))
-
 end Faithful
 
 end Jobs
@@ -290,71 +246,49 @@ instance [Finite Key] [Finite Packet] : Finite (Capsule Key Packet b) :=
     (fun C => (C.key,⟨C.index,C.packets⟩))
     (by rintro ⟨_,_,_⟩ ⟨_,_,_⟩ h; cases h; rfl)
 
-/--
-Encoding into a sparse multiset of rows, as an auxiliary for the
-profile cardinality.
--/
-def serialize (C : Capsule Key Packet b) : Multiset (Key × Fin b × Packet) :=
-  ∑ i : C.Slots, {(C.key,i.castLE C.index.isLt,C.packets i)}
-
-theorem mem_serialize (C : Capsule Key Packet b) (r : Key × Fin b × Packet) :
-    r ∈ C.serialize ↔ ∃ i : C.Slots, r = (C.key,i.castLE C.index.isLt,C.packets i) := by
-  simp [serialize, Multiset.mem_sum]
-
-theorem serialize_card (C : Capsule Key Packet b) : C.serialize.card = C.length := by
-  simp [serialize, Multiset.card_sum, Slots, length]
-
-theorem serialize_inj : Function.Injective (serialize : Capsule Key Packet b → _) := by
-  rintro ⟨k,i,v⟩ ⟨l,j,w⟩ he
-  have : i = j := by
-    have h := congrArg Multiset.card he
-    rw [serialize_card, serialize_card] at h
-    exact Fin.ext (Nat.succ.inj h)
-  subst j
-  have step (r : Fin (i.val+1)) : k = l ∧ v r = w r := by
-    have h : (k,r.castLE i.isLt,v r) ∈ serialize ⟨k,i,v⟩ :=
-      (mem_serialize _ _).mpr ⟨r,rfl⟩
-    rw [he, mem_serialize] at h
-    obtain ⟨s, hs⟩ := h
-    have hr : r = s := Fin.ext (congrArg (fun a => a.2.1.val) hs)
-    subst s
-    exact ⟨congrArg Prod.fst hs, congrArg (fun a => a.2.2) hs⟩
-  have := (step 0).1
-  have : v = w := funext fun r => (step r).2
-  subst l w; rfl
-
-/-- Count profiles by total volume, not the maximum capsule length times number of jobs. -/
+/-- A profile is determined by the occupied (key, length, slot, packet) tuples.
+The number of entries is its total volume. -/
 theorem profile_bound [Finite Key] [Finite Packet]
     (P : Finset (Capsule Key Packet b) → Prop) (t : ℕ)
     (hd : ∀ p, P p → Jobs.Distinct key p)
     (hv : ∀ p, P p → volume p ≤ t) :
-    Nat.card {p // P p} ≤ (Nat.card Key * (b * Nat.card Packet) + 1)^t := by
-  let emit := fun (C : Capsule Key Packet b) (_ : Unit) => C.serialize
-  have hf : Jobs.Faithful key Prod.fst emit := by
-    constructor
-    · intro C _ r hr; obtain ⟨_,rfl⟩ := (mem_serialize C r).mp hr; rfl
-    · intro C _ hc
-      have := serialize_card C
-      rw [show C.serialize = 0 from hc, Multiset.card_zero] at this
-      exact Nat.succ_ne_zero _ this.symm
-    · exact fun _ _ _ _ he => serialize_inj he
-    · intro; exact fun _ _ _ => Subsingleton.elim ..
-  let target := {m : Multiset (Key × Fin b × Packet) // m.card ≤ t}
+    Nat.card {p // P p} ≤ (Nat.card Key * (b * (b * Nat.card Packet)) + 1)^t := by
+  let R := Key × Fin b × Fin b × Packet
+  let code (p : Finset (Capsule Key Packet b)) : Multiset R :=
+    ∑ j : p, ∑ i : j.val.Slots,
+        {(j.val.key, j.val.index, i.castLE j.val.index.isLt, j.val.packets i)}
+  have sub (p q : {p // P p}) (he : code p = code q) : p.val ⊆ q.val := by
+    rintro ⟨k, n, v⟩ hp
+    have mem (i : Fin (n.val + 1)) :
+        (k, n, i.castLE n.isLt, v i) ∈ code q := by
+      rw [← he]
+      simp only [code, Multiset.mem_sum, Finset.mem_univ, true_and, Multiset.mem_singleton]
+      exact ⟨⟨_,hp⟩, i, rfl⟩
+    simp only [code, Multiset.mem_sum, Finset.mem_univ, true_and,
+        Multiset.mem_singleton, Prod.mk.injEq] at mem
+    obtain ⟨⟨⟨l, m, w⟩, hq⟩, _, e⟩ := mem 0
+    have ek : k = l := e.1
+    cases ek
+    have en : n = m := e.2.1
+    cases en
+    have eq (i : Fin (n.val + 1)) : v i = w i := by
+      obtain ⟨j, a, e⟩ := mem i
+      have : j = ⟨⟨k, n, w⟩, hq⟩ := hd _ q.property e.1.symm
+      subst j
+      have : i = a := Fin.ext (congrArg (Fin.val (n := b)) e.2.2.1)
+      subst a
+      exact e.2.2.2
+    rwa [funext eq]
+  let target := {m : Multiset R // m.card ≤ t}
   let : Finite target := Multiset.finite_of_cardBound t (fun _ h => h)
   let enc (p : {p // P p}) : target :=
-    ⟨Jobs.aggregate emit p.val (fun _ => ()), by
-      simpa only [Jobs.aggregate, emit, Multiset.card_sum, serialize_card]
-          using hv p.val p.property⟩
-  have hi : Function.Injective enc := by
-    intro p q he
-    exact Subtype.ext (hf.profile_eq (hd _ p.property) (hd _ q.property)
-      (c := fun _ => ()) (d := fun _ => ())
-      (congrArg (fun x : target => x.val) he))
-
+    ⟨code p.val, by simpa [code, Multiset.card_sum, Slots, volume, length] using hv _ p.property⟩
+  have hi : Function.Injective enc := fun p q e => Subtype.ext
+    (Finset.Subset.antisymm (sub p q (congrArg Subtype.val e))
+        (sub q p (congrArg Subtype.val e.symm)))
   refine (Nat.card_le_card_of_injective enc hi).trans ?_
-  have h : Nat.card target ≤ (Nat.card (Key × Fin b × Packet) + 1)^t :=
-    Multiset.card_of_cardBound t (fun _ h => h)
-  simpa only [Nat.card_prod, Nat.card_fin] using h
+  simpa only [R, Nat.card_prod, Nat.card_fin] using
+    (Multiset.card_of_cardBound (α := R) t (P := fun m => m.card ≤ t) (fun _ h => h))
 
 end Capsule
 
@@ -367,8 +301,7 @@ including padding so, e.g., client code can compare encoded symbols.
 
 variable {I α : Type*} [Fintype I]
 
-/-- Multiset of the non-padding symbols. -/
-def contents (v : I → Option α) : Multiset α := ∑ i, (v i).elim 0 (fun a => {a})
+export Multiset (contents)
 
 theorem mem_contents (v : I → Option α) (a : α) :
     a ∈ contents v ↔ ∃ i, v i = some a := by
@@ -411,39 +344,19 @@ theorem contents_inj_aux {v w : I → Option α} (hv : Monotone v) (hw : Monoton
   suffices ∑ j, f (v j) < ∑ j, f (w j) by
     rw [sum_eq_of_contents_eq he] at this
     exact lt_irrefl _ this
-  apply Finset.sum_lt_sum
-  · intro j _
-    cases le_total j i with
-    | inl h =>
-      simp only [f, ite_eq_right (not_lt_of_ge (hv h))]
-      split <;> decide
-    | inr h =>
-      simp only [f, ite_eq_left (hi.trans_le (hw h))]
-      split <;> decide
-  · exact ⟨i, Finset.mem_univ _, by simp [f, hi]⟩
+  refine Finset.sum_lt_sum (fun j _ => ?_) ⟨i, Finset.mem_univ _, by simp [f, hi]⟩
+  simp only [f]
+  split_ifs <;> try decide
+  exact False.elim ((le_total j i).elim (fun h => (not_lt_of_ge (hv h)) ‹_›)
+    (fun h => ‹¬v i < w j› (hi.trans_le (hw h))))
 
 theorem contents_inj {v w : I → Option α} (hv : Monotone v) (hw : Monotone w)
     (he : contents v = contents w) : v = w :=
   funext fun i => le_antisymm (contents_inj_aux hw hv he.symm i) (contents_inj_aux hv hw he i)
 
-omit [LinearOrder (Option α)] in
-private theorem exists_contents_eq_aux (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
-    ∃ v : Fin n → Option α, contents v = m := by
-  induction m using Multiset.induction_on generalizing n with
-  | empty => exact ⟨fun _ => none, by simp [contents]⟩
-  | cons a m ih =>
-    rw [Multiset.card_cons] at h
-    cases n with
-    | zero => omega
-    | succ n =>
-      obtain ⟨v,hv⟩ := ih n (by omega)
-      refine ⟨Fin.cons (some a) v, ?_⟩
-      rw [← hv]
-      simp [contents, Fin.sum_univ_succ]
-
 theorem exists_contents_eq (m : Multiset α) (h : m.card ≤ Fintype.card I) :
     ∃ v : I → Option α, Monotone v ∧ contents v = m := by
-  obtain ⟨v,hv⟩ := exists_contents_eq_aux m _ h
+  obtain ⟨v,hv⟩ := Multiset.exists_contents m _ h
   let e := (Fintype.orderIsoFinOfCardEq I rfl).symm
   let t := Tuple.sort v
   refine ⟨(v ∘ t) ∘ e.toEquiv, (Tuple.monotone_sort v).comp e.monotone, ?_⟩

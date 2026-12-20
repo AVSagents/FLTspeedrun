@@ -1,4 +1,4 @@
-module
+module -- Specialize price convexity for ShortFLT5, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Displacement
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Plane
@@ -285,6 +285,7 @@ open CAT
 
 variable [Laws] [Geometry K] [MetricSpace X] [Space X] {p : Price K X}
 
+omit [Laws] in
 lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     (h : Smooth l f g) (hm : m+l ≤ n) (T) :
     ∑ x ∈ grid ι m, p.pull (stencil g x) T ≤
