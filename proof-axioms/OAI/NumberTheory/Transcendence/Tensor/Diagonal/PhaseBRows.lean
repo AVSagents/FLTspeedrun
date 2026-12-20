@@ -1,4 +1,4 @@
-module
+module -- Adapted from OpenAI for ShortFLT4.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBSlabs
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SocketCharge
@@ -52,7 +52,7 @@ namespace Stage
 variable {A : Starter s} (E : Stage A)
 
 abbrev Tile := Σ n, (E.kit n).R
-abbrev Color := Σ n, (E.kit n).K
+abbrev ColorSpace := Σ n, (E.kit n).K
 
 def tileBit (t : E.Tile) := (E.kit t.1).bit t.2
 
@@ -257,11 +257,18 @@ theorem tokens_iff (j : A.Job)
 
 /-! ## Checking the knitting, on padded colors -/
 
-def tint (n : Index s) (o : Socket (E.kit n).K) : Socket E.Color :=
+def tint (n : Index s) (o : Socket (E.kit n).K) : Socket E.ColorSpace :=
   (⟨n, o.1⟩, ⟨n, o.2⟩)
 
-def socket (t : E.Tile) (p : Port) :=
-  E.tint _ ((E.kit t.1).sock t.2 p)
+/-- Only colors on actual tiles need a code. -/
+def paint (d : E.Tile × Port × Bool) : E.ColorSpace :=
+  let c := E.tint _ ((E.kit d.1.1).sock d.1.2 d.2.1)
+  if d.2.2 then c.1 else c.2
+
+abbrev Color := Set.range E.paint
+
+def socket (t : E.Tile) (p : Port) : Socket E.Color :=
+  (Set.rangeFactorization E.paint (t,p,true), Set.rangeFactorization E.paint (t,p,false))
 
 def root (t : E.Tile) : ℤ :=
   if (E.kit t.1).terminal t.2 = some ⟨0, (E.kit t.1).pos⟩ then 1 else 0
@@ -280,7 +287,9 @@ theorem bal_iff (g : V → E.Row) (f : V → (E.kit n).R)
     E.Balanced (Multiset.tab g) ↔ Bal (E.kit n).sock (Multiset.tab f) := by
   rw [Balanced, Bal, Bal, sockets_tab, sockets_tab,
       ← inBal_map (s := Multiset.tab (onPorts (E.kit n).sock f)) (E.tint n) (fun _ => rfl) ?_,
-      Multiset.map_tab]
+      ← inBal_map (Prod.map (Subtype.val : E.Color → _) Subtype.val)
+        (fun _ => rfl) (Subtype.val_injective.prodMap Subtype.val_injective),
+      Multiset.map_tab, Multiset.map_tab]
   · unfold onPorts
     simp only [Function.comp_apply, he]
     rfl

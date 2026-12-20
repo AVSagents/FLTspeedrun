@@ -1,4 +1,4 @@
-module
+module -- Direct boundary support for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Disk
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchLocal
@@ -29,16 +29,19 @@ namespace Patch
 
 /-- Replacement summand with `s` legs. -/
 structure Piece (s : ℕ) where
-  n : ℕ
-  size : n ≤ 3*s
-  G : Map (Fin n)
-  rule : Fin n → LocalRule
-  leg : Fin s → Dart (Fin n)
+  V : Type
+  [finite : Finite V]
+  size : Nat.card V ≤ 3*s
+  G : Map V
+  rule : V → LocalRule
+  leg : Fin s → Dart V
   inj : Function.Injective leg
   fixed (i : Fin s) : G.flip (leg i) = leg i
   preconn : G.Preconn
   disk : G.Disk (List.ofFn leg)
   e : ℤ
+
+attribute [instance] Piece.finite
 
 namespace Piece
 
@@ -51,7 +54,7 @@ def eval (t : Piece s) : (Fin s → ℕ × ℕ) → ℤ :=
 structure Bounds (t : Piece s) (K M L H w : ℕ) : Prop where
   lower : -(L:ℤ)*w ≤ t.e
   upper : t.e ≤ ((H:ℤ)+M)*w
-  wide (v : Fin t.n) : (t.rule v).Small (1000*(K+1)*w)
+  wide (v : t.V) : (t.rule v).Small (1000*(K+1)*w)
   narrow : (-(L:ℤ)+M)*w < t.e → t.e < H*w → ∀ v, (t.rule v).Small (1000*w)
 
 end Piece

@@ -1,4 +1,4 @@
-module
+module -- ShortFLT4 simplifies interval splitting, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchDecoder
 import Mathlib.Combinatorics.Additive.Dissociation
@@ -160,24 +160,17 @@ theorem Allowed.split (h : Allowed chord a b) (hplan : Noncrossing chord) (hab :
 def interval (s a b : ℕ) : List (Fin s) := ((List.ofFn id).take b).drop a
 
 theorem mem_interval (i : Fin s) : i ∈ interval s a b ↔ a ≤ i.val ∧ i.val < b := by
-  rw [interval, List.mem_drop_iff_getElem]
+  simp only [interval, List.mem_drop_iff_getElem, List.getElem_take, List.getElem_ofFn,
+    id_eq, Fin.ext_iff, List.length_take, List.length_ofFn]
   constructor
-  · rintro ⟨j,h,rfl⟩
-    simp only [List.getElem_take, List.getElem_ofFn, id_eq]
-    simp only [List.length_take,List.length_ofFn] at h
-    omega
-  · rintro ⟨h₁,h₂⟩
-    refine ⟨i.val-a, by rw [List.length_take,List.length_ofFn]; omega, ?_⟩
-    simp only [List.getElem_take, List.getElem_ofFn, id_eq]
-    exact Fin.ext (by dsimp; omega)
+  · rintro ⟨j,h,e⟩; omega
+  · exact fun h => ⟨i.val-a, by omega, by omega⟩
 
 theorem interval_append {m : ℕ} (ham : a ≤ m) (hmb : m ≤ b) :
     interval s a b = interval s a m ++ interval s m b := by
-  have t : (interval s a b).take (m-a) = interval s a m := by
-    simp only [interval, List.drop_take, List.take_take, min_eq_left (show m-a ≤ b-a by omega)]
-  have d : (interval s a b).drop (m-a) = interval s m b := by
-    simp only [interval, List.drop_drop, Nat.add_sub_of_le ham]
-  rw [← t, ← d, List.take_append_drop]
+  have h := List.drop_take_append_drop ((List.ofFn (@id (Fin s))).take b) a (m-a)
+  rw [List.take_drop, Nat.add_sub_of_le ham, List.take_take, min_eq_left hmb] at h
+  exact h.symm
 
 theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
     (hplan : Noncrossing chord) (hs : 0 < s) (hsN : s ≤ N)
@@ -196,17 +189,16 @@ theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
   | zero => intros; omega
   | succ n ih =>
     intro a b ha hab hlen h
+    have span := hspan a b h
     by_cases hspl : a+1 < b
     · obtain ⟨m,ham,hmb,hL,hR⟩ := h.split hplan hspl
       have h₁ := ih a m ha ham (by omega) hL
-      rw [interval_append ham.le hmb.le]
+      rw [interval_append ham.le hmb.le] at span ⊢
       by_cases hm : m < s
-      · refine h₁.fork (ih m b hm hmb (by omega) hR) ?_ ?_
+      · refine h₁.fork (ih m b hm hmb (by omega) hR) ?_ span
         · intro i h₁ h₂
           rw [mem_interval] at h₁ h₂
           omega
-        · rw [← interval_append ham.le hmb.le]
-          exact hspan a b h
       · have : interval s m b = [] := by
           apply List.length_eq_zero_iff.mp
           rw [interval, List.length_drop, List.length_take, List.length_ofFn]
@@ -216,9 +208,17 @@ theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
         rw [interval, List.length_drop, List.length_take, List.length_ofFn]
         omega
       obtain ⟨k,hk⟩ := List.length_eq_one_iff.mp hone
-      rw [hk]
-      apply Thin.leaf
-      rw [← hk]
-      exact hspan a b h
+      rw [hk] at span ⊢
+      exact Thin.leaf _ span
+
+/-- With the full boundary alphabet as representatives, every cut is allowed. -/
+theorem thin_wide (τ : Bdy w s → ℤ) (hs : 0 < s) :
+    Thin τ (2*w*s) (List.ofFn id) := by
+  classical
+  refine thin_noncrossing (chord := fun _ _ => False) (by simp [Noncrossing]) hs
+    le_rfl (by simp) (fun _ _ _ => ?_)
+  exact spanned_of_small_family id card_bdy.le fun x =>
+    ⟨fun y => if y = x then 1 else 0, fun y => by by_cases h : y=x <;> simp [h],
+     fun z => by simp⟩
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch

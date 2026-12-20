@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT4, adapted from OpenAI.
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Data.Finset.Max
@@ -63,52 +63,76 @@ inductive Path (G : Map V) (root : V → Bool) : V → ℕ → Prop
 theorem Valid.root_iff (h : Valid G root p) (v : V) : root v = true ↔ depth (p v) = 0 := by
   refine ⟨fun e => ((h v).2.1 e).1, fun e => ?_⟩
   cases hr : root v
-  · have he := ((h v).2.2 hr).1
-    simp [e] at he
+  · simpa [e] using ((h v).2.2 hr).1
   · rfl
 
-theorem Valid.path (h : Valid G root p) (v : V) : Path G root v (depth (p v)) := by
+/-- Uphill along port `i`. -/
+abbrev sends (p : Label M) (i : Port) := depth p ≠ 0 ∧ i = p.2
+
+def child (G : Map V) (p : V → Label M) (v : V) (i : Port) :=
+  sends (p (G.flip (v, i)).1) (G.flip (v, i)).2
+
+instance {v : V} {i : Port} : Decidable (child G p v i) := by unfold child; infer_instance
+
+theorem child_flip (G : Map V) (p : V → Label M) (d : Dart V) :
+    child G p (G.flip d).1 (G.flip d).2 ↔ sends (p d.1) d.2 := by simp [child]
+
+theorem Valid.send_eq (h : Valid G root p) (d : Dart V) (hs : sends (p d.1) d.2) :
+    depth (p (G.flip d).1) + 1 = depth (p d.1) := by
+  rcases d with ⟨v, i⟩
+  change sends (p v) i at hs
+  obtain ⟨hn, rfl : i = _⟩ := hs
+  exact ((h v).2.2 (Bool.eq_false_iff.mpr (mt (h.root_iff v).mp hn))).1.symm
+
+theorem Valid.child_eq (h : Valid G root p) (v : V) (i : Port) (hc : child G p v i) :
+    depth (p v) + 1 = depth (p (G.flip (v, i)).1) := by
+  simpa using h.send_eq (G.flip (v, i)) hc
+
+/-- Induct from root(s) toward leaves. -/
+theorem Valid.topDown (h : Valid G root p) {P : V → Prop}
+    (base : ∀ v, root v = true → P v)
+    (step : ∀ v i, child G p v i → P v → P (G.flip (v, i)).1) (v : V) :
+    P v := by
   induction v using (measure (fun v => depth (p v))).wf.induction with
   | h v ih =>
-    cases e : root v
-    · have step : depth (p v) = depth (p (G.flip (v, (p v).2)).1) + 1 := ((h v).2.2 e).1
-      rw [step]
-      exact .step (G.adj_flip (v, (p v).2)) (ih _ (Nat.lt_of_succ_le step.symm.le))
-    · rw [(h.root_iff v).mp e]
-      exact .nil _ e
+    by_cases hr : root v = true
+    · exact base v hr
+    let d := (v, (p v).2)
+    have hs : sends (p d.1) d.2 := ⟨mt (h.root_iff v).mpr hr, rfl⟩
+    simpa using step (G.flip d).1 (G.flip d).2 ((child_flip ..).mpr hs)
+      (ih _ (Nat.lt_of_succ_le (h.send_eq d hs).le))
 
-theorem Path.reached {v : V} {n : ℕ} (hp : Path G root v n) :
-    ∃ x, root x = true ∧ G.Reach v x := by
-  induction hp with
-  | nil x e => exact ⟨x, e, .refl _⟩
-  | step a _ ih =>
-    obtain ⟨x, e, hx⟩ := ih
-    exact ⟨x, e, a.reach.trans hx⟩
+theorem Valid.reached (h : Valid G root p) (v : V) :
+    ∃ x, root x = true ∧ G.Reach v x :=
+  h.topDown (P := fun v => ∃ x, root x = true ∧ G.Reach v x)
+    (fun x e => ⟨x, e, .refl _⟩)
+    (fun v i _ ⟨x, e, h⟩ => ⟨x, e, (G.reach_flip (v, i)).symm.trans h⟩) v
 
 theorem Valid.preconn (h : Valid G root p) (hr : ∃! x, root x = true) : G.Preconn := by
   intro x y
-  obtain ⟨_, e, hx⟩ := (h.path x).reached
-  obtain ⟨_, e', hy⟩ := (h.path y).reached
+  obtain ⟨_, e, hx⟩ := h.reached x
+  obtain ⟨_, e', hy⟩ := h.reached y
   obtain rfl := hr.unique e e'
   exact hx.trans hy.symm
 
-theorem Valid.depth_le (h : Valid G root p) {v : V} {n : ℕ} (hp : Path G root v n) :
-    depth (p v) ≤ n := by
-  induction hp with
-  | nil x e => exact ((h.root_iff x).mp e).le
-  | step a _ ih =>
-    obtain ⟨i, rfl⟩ := a
-    exact le_trans ((h _).1 i) (Nat.succ_le_succ ih)
+theorem Valid.depth_le (h : Valid G root p) {q : V → Label M} (hq : Valid G root q) (v : V) :
+    depth (p v) ≤ depth (q v) := by
+  refine hq.topDown (P := fun x => depth (p x) ≤ depth (q x))
+    (fun x e => by rw [(h.root_iff x).mp e]; exact Nat.zero_le _) ?_ v
+  intro x i hc ih
+  rw [← hq.child_eq x i hc]
+  exact ((h _).1 _).trans (by simpa using Nat.succ_le_succ ih :
+    depth (p (G.flip (G.flip (x,i))).1) + 1 ≤ _)
 
 theorem Valid.le (h : Valid G root p) {q : V → Label M} (hq : Valid G root q) :
     p ≤ q := by
-  have d (x) := h.depth_le (hq.path x)
+  have d (x) := h.depth_le hq x
   intro v
   refine ⟨d v, ?_⟩
   cases e : root v
   · apply ((h v).2.2 e).2
     simp only [Map.env_self, Map.env_nbr]
-    rw [le_antisymm (d _) (hq.depth_le (h.path _)), le_antisymm (d _) (hq.depth_le (h.path _))]
+    rw [le_antisymm (d _) (hq.depth_le h _), le_antisymm (d _) (hq.depth_le h _)]
     exact ((hq v).2.2 e).1
   · exact le_of_eq (((h v).2.1 e).2.trans ((hq v).2.1 e).2.symm)
 
@@ -164,42 +188,6 @@ theorem exists_valid [Finite V] (hm : Nat.card V ≤ M) (hg : G.Preconn)
   exact ⟨fun v => (⟨d v, bound v⟩, slot v), fun v =>
     ⟨lip v, fun e => ⟨zero v e, (hs v).1 e⟩, (hs v).2⟩⟩
 
-/-- Uphill along port `i`. -/
-abbrev sends (p : Label M) (i : Port) := depth p ≠ 0 ∧ i = p.2
-
-def child (G : Map V) (p : V → Label M) (v : V) (i : Port) :=
-  sends (p (G.flip (v, i)).1) (G.flip (v, i)).2
-
-instance {v : V} {i : Port} : Decidable (child G p v i) := by unfold child; infer_instance
-
-theorem child_flip (G : Map V) (p : V → Label M) (d : Dart V) :
-    child G p (G.flip d).1 (G.flip d).2 ↔ sends (p d.1) d.2 := by simp [child]
-
-theorem Valid.send_lt (h : Valid G root p) (d : Dart V) (hs : sends (p d.1) d.2) :
-    depth (p (G.flip d).1) < depth (p d.1) := by
-  rcases d with ⟨v, i⟩
-  change sends (p v) i at hs
-  obtain ⟨hn, rfl : i = _⟩ := hs
-  exact Nat.lt_of_succ_le (((h v).2.2 (Bool.eq_false_iff.mpr (mt (h.root_iff v).mp hn))).1.symm.le)
-
-theorem Valid.child_lt (h : Valid G root p) (v : V) (i : Port) (hc : child G p v i) :
-    depth (p v) < depth (p (G.flip (v, i)).1) := by
-  simpa using h.send_lt (G.flip (v, i)) hc
-
-/-- Induct from root(s) toward leaves. -/
-theorem Valid.topDown (h : Valid G root p) {P : V → Prop}
-    (base : ∀ v, root v = true → P v)
-    (step : ∀ v i, child G p v i → P v → P (G.flip (v, i)).1) (v : V) :
-    P v := by
-
-  induction v using (measure (fun v => depth (p v))).wf.induction with
-  | h v ih =>
-    by_cases hr : root v = true
-    · exact base v hr
-    let d := (v, (p v).2)
-    have hs : sends (p d.1) d.2 := ⟨mt (h.root_iff v).mpr hr, rfl⟩
-    simpa using step (G.flip d).1 (G.flip d).2 ((child_flip ..).mpr hs) (ih _ (h.send_lt d hs))
-
 def subpay (G : Map V) (p : V → Label M) (s : V → ℕ) (v : V) (i : Port) : ℕ :=
   if child G p v i then s (G.flip (v, i)).1 else 0
 
@@ -218,7 +206,7 @@ theorem totals (h : Valid G root p) (wt : V → ℕ) :
   unfold subpay
   split
   · next hc =>
-      have lt := h.child_lt v i hc
+      have eq := h.child_eq v i hc
       have bound : depth (p (G.flip (v, i)).1) < M := (p _).1.isLt
       apply hab
       change M - depth _ < M - depth _
@@ -249,19 +237,16 @@ theorem Totals.root_val [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
   rw [←Finset.sum_add_distrib]
   exact Finset.sum_congr rfl (fun v _ => by split <;> simp)
 
-theorem Totals.child_le (ht : Totals G p wt s) (v : V) (i : Port) (hc : child G p v i) :
-    s (G.flip (v, i)).1 ≤ s v := by
+theorem Totals.bound [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
+    (hr : ∃! x, root x = true) (v : V) : s v ≤ ∑ u, wt u := by
+  refine hp.topDown (P := fun v => s v ≤ ∑ u, wt u)
+    (fun v e => (ht.root_val hp hr v e).le) ?_ v
+  intro v i hc ih
+  rw [ht v] at ih
   have single : subpay G p s v i ≤ ∑ j, subpay G p s v j :=
     Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
-  rw [ht v]
   rw [subpay, ite_eq_left hc] at single
-  exact single.trans (Nat.le_add_left ..)
-
-theorem Totals.bound [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
-    (hr : ∃! x, root x = true) (v : V) : s v ≤ ∑ u, wt u :=
-  hp.topDown (P := fun v => s v ≤ ∑ u, wt u)
-    (fun v e => (ht.root_val hp hr v e).le)
-    (fun v i hc ih => (ht.child_le v i hc).trans ih) v
+  exact single.trans ((Nat.le_add_left ..).trans ih)
 
 /-! ## Names by intervals -/
 
@@ -281,7 +266,8 @@ theorem prefix_exists (hp : Valid G root p) (s : V → ℕ) :
     dsimp only [Φ]
     split
     · rfl
-    · next hr => rw [hab _ (hp.send_lt (v, (p v).2) ⟨mt (hp.root_iff v).mpr hr, rfl⟩)]
+    · next hr =>
+        rw [hab _ (Nat.lt_of_succ_le (hp.send_eq (v, (p v).2) ⟨mt (hp.root_iff v).mpr hr, rfl⟩).le)]
   )
   refine ⟨n, fun v => ⟨fun e => (hn v).trans (ite_eq_left e), fun i hc => ?_⟩⟩
   have hr : ¬root (G.flip (v, i)).1 = true := mt (hp.root_iff _).mp hc.1
@@ -321,22 +307,20 @@ theorem Prefix.window (hn : Prefix G root p s n) (ht : Totals G p (fun _ => 1) s
     rcases lo.eq_or_lt with e | h
     · exact ⟨v, e⟩
     rw [ht v] at hi
-    have enough : x - n v - 1 < ∑ i, subpay G p s v i := by dsimp only at hi; omega
-    obtain ⟨i, hlo, hhi⟩ := Parent.window (subpay G p s v) (x - n v - 1) enough
-    change (∑ j : Port, if j < i then subpay G p s v j else 0) ≤ _ at hlo
-    change _ < (∑ j : Port, if j < i then subpay G p s v j else 0) + _ at hhi
-    have lo' : n v + start G p s v i ≤ x := by unfold start; omega
-    have hi' : x < n v + start G p s v i + subpay G p s v i := by unfold start; omega
+    obtain ⟨i, hlo, hhi⟩ := Parent.window (subpay G p s v) (x - n v - 1)
+      (show x - n v - 1 < ∑ i, subpay G p s v i by dsimp only at hi; omega)
     have hc : child G p v i := by
       by_contra hc
-      rw [subpay, ite_eq_right hc] at hi'
+      rw [subpay, ite_eq_right hc] at hhi
       omega
-    rw [←(hn v).2 i hc] at lo' hi'
-    rw [subpay, ite_eq_left hc] at hi'
-    refine ih _ ?_ lo' hi'
-    change x - n _ < x - n v
-    rw [(hn v).2 i hc, start]
-    omega
+    rw [subpay, ite_eq_left hc] at hhi
+    change (∑ j : Port, if j < i then subpay G p s v j else 0) ≤ _ at hlo
+    change _ < (∑ j : Port, if j < i then subpay G p s v j else 0) + _ at hhi
+    apply ih (G.flip (v, i)).1
+    · change x - n _ < x - n v
+      rw [(hn v).2 i hc, start]
+      omega
+    all_goals rw [(hn v).2 i hc, start]; omega
 
 theorem Prefix.numbering [Fintype V] (hn : Prefix G root p s n)
     (hp : Valid G root p) (ht : Totals G p (fun _ => 1) s)
@@ -350,19 +334,14 @@ theorem Prefix.numbering [Fintype V] (hn : Prefix G root p s n)
     hn.window ht i.val r (by simp [lower]) (by simpa [lower, upper] using i.isLt)
   have inj : Injective f :=
     fun i j e => Fin.ext ((hf i).symm.trans ((congrArg n e).trans (hf j)))
-  have sur : Surjective f :=
-    ((Fintype.bijective_iff_injective_and_card f).mpr
-      ⟨inj, by simp [Nat.card_eq_fintype_card]⟩).2
-  constructor
-  · intro v w e
-    obtain ⟨i, rfl⟩ := sur v
-    obtain ⟨j, rfl⟩ := sur w
-    rw [hf, hf] at e
-    rw [Fin.ext e]
-  · intro v
-    obtain ⟨i, rfl⟩ := sur v
-    rw [hf]
-    exact i.isLt
+  let e := Equiv.ofBijective f ((Fintype.bijective_iff_injective_and_card f).mpr
+      ⟨inj, by simp [Nat.card_eq_fintype_card]⟩)
+  have eq : n = Fin.val ∘ e.symm := by
+    funext v
+    obtain ⟨i, rfl⟩ := e.surjective v
+    simpa using (show n (e i) = i.val from hf i)
+  rw [eq]
+  exact ⟨Fin.val_injective.comp e.symm.injective, fun v => (e.symm v).isLt⟩
 
 /-! ## Packaging the local certificates -/
 
@@ -464,10 +443,8 @@ def nameScheme (M : ℕ) : NameScheme M where
     obtain ⟨p, hp⟩ := exists_valid hm hg hr
     obtain ⟨s, ht, uniq⟩ := totals hp (fun _ => 1)
     obtain ⟨n, hn⟩ := prefix_exists hp s
-    have rangeS (v) : s v < M+1 := by
-      have hs := ht.bound hp hr v
-      simpa [Nat.card_eq_fintype_card] using Nat.lt_succ_of_le
-        ((show s v ≤ Nat.card V by simpa [Nat.card_eq_fintype_card] using hs).trans hm)
+    have rangeS (v) : s v < M+1 := Nat.lt_succ_of_le (le_trans
+      (show s v ≤ Nat.card V by simpa [Nat.card_eq_fintype_card] using ht.bound hp hr v) hm)
     let c (v) : Row M M M := (p v, ⟨s v, rangeS v⟩,
       ⟨n v, lt_of_lt_of_le ((hn.numbering hp ht hr).2 v) hm⟩)
     refine ⟨c, fun v => ⟨⟨hp v, ht v⟩, hn v⟩, ?_⟩
@@ -489,8 +466,7 @@ def nameScheme (M : ℕ) : NameScheme M where
       fun _ _ e => (hn.numbering hp ht hr).1 (congrArg Fin.val e)
     exact ⟨hp.preconn hr, inj, by simpa using Nat.card_le_card_of_injective _ inj⟩
   rooted G root c hc v := by
-    obtain ⟨hp, ht⟩ := checked (wt := fun _ => 1) c fun v => (hc v).1
-    obtain ⟨r, er, _⟩ := (hp.path v).reached
+    obtain ⟨r, er, _⟩ := ((checked (wt := fun _ => 1) c fun v => (hc v).1).1.reached v)
     exact ⟨r, er⟩
 
 end Parent

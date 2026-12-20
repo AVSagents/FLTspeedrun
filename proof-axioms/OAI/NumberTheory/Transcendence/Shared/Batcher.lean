@@ -1,8 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Direct layer proof for ShortFLT4, adapted from OpenAI.
 
 public import Mathlib.Data.Fin.Tuple.Basic
 public import Mathlib.Order.MinMax
 public import Mathlib.Data.List.OfFn
+public import Mathlib.Data.List.FinRange
 public import Mathlib.Data.Nat.Basic
 public import Mathlib.Order.BooleanAlgebra.Basic
 public import Mathlib.Algebra.BigOperators.Intervals
@@ -14,7 +15,7 @@ public import Mathlib.Data.Nat.Bitwise
 Modified port of parts of OAI/Computability/VPVNP/RAMSort*.lean from
 OpenAI's November release under Apache License 2.0 (see LICENSE).
 Corresponding files identified by section names
-(e.g. section Network is from RAMSortNetwork.lean).
+(e.g.  is from RAMSortNetwork.lean).
 Changes include module mode, namespace, and combining files.
 We also include an explicit layer API at the end.
 -/
@@ -32,327 +33,11 @@ A phase on a block of size `2^(b+1)` compares its two halves at stride
 begins with an ascending left half and a descending right half.
 -/
 
-section Network
+
 
 /-- A contiguous block of records in the network. -/
 abbrev Wires (b : ℕ) (α : Type*) := Fin (2 ^ b) → α
 
-private theorem double_width (b : ℕ) : 2 ^ (b + 1) = 2 ^ b + 2 ^ b := by
-  rw [Nat.pow_succ, Nat.mul_two]
-
-/-- Read the first half of a block. -/
-def lo {b : ℕ} {α : Type*} (x : Wires (b + 1) α) (i : Fin (2 ^ b)) : α :=
-  x ⟨i, by rw [double_width]; omega⟩
-
-/-- Read the second half of a block. -/
-def hi {b : ℕ} {α : Type*} (x : Wires (b + 1) α) (i : Fin (2 ^ b)) : α :=
-  x ⟨i + 2 ^ b, by rw [double_width]; omega⟩
-
-/-- Write the two halves of a block. -/
-def join {b : ℕ} {α : Type*} (x y : Wires b α) (i : Fin (2 ^ (b + 1))) : α :=
-  if h : (i : ℕ) < 2 ^ b then x ⟨i, h⟩
-  else y ⟨i - 2 ^ b, by have := double_width b; have := i.isLt; omega⟩
-
-@[simp] theorem lo_join {b : ℕ} {α : Type*} (x y : Wires b α) :
-    lo (join x y) = x := by funext i; simp [lo, join, i.isLt]
-
-@[simp] theorem hi_join {b : ℕ} {α : Type*} (x y : Wires b α) :
-    hi (join x y) = y := by funext i; simp [hi, join]
-
-@[simp] theorem join_lo_hi {b : ℕ} {α : Type*} (x : Wires (b + 1) α) :
-    join (lo x) (hi x) = x := by
-  funext i
-  simp only [join, lo, hi]
-  split <;> congr 1
-  apply Fin.ext
-  change i.val - 2 ^ b + 2 ^ b = i.val
-  omega
-
-/-- Equality of blocks can be checked separately on each half. -/
-theorem eq_of_halves {b : ℕ} {α : Type*} {x y : Wires (b + 1) α}
-    (h₀ : lo x = lo y) (h₁ : hi x = hi y) : x = y := by
-  rw [← join_lo_hi x, ← join_lo_hi y, h₀, h₁]
-
-variable {α : Type*} [LinearOrder α]
-
-/-- Value written at the smaller index of a comparator. -/
-def lower (up : Bool) (x y : α) : α := if up then min x y else max x y
-
-/-- Value written at the larger index of a comparator. -/
-def upper (up : Bool) (x y : α) : α := if up then max x y else min x y
-
-/-- One merge phase. The two recursive calls are parallel disjoint blocks. -/
-def merge : (b : ℕ) → Bool → Wires b α → Wires b α
-  | 0, _, x => x
-  | b + 1, up, x =>
-    join (merge b up (fun i ↦ lower up (lo x i) (hi x i)))
-      (merge b up (fun i ↦ upper up (lo x i) (hi x i)))
-
-/-- Sort a block, with ascending order requested by `true`. -/
-def sort : (b : ℕ) → Bool → Wires b α → Wires b α
-  | 0, _, x => x
-  | b + 1, up, x => merge (b + 1) up (join (sort b true (lo x)) (sort b false (hi x)))
-
-section Map
-
-variable {β : Type*} [LinearOrder β]
-
-omit [LinearOrder α] [LinearOrder β] in
-private theorem map_join {b : ℕ} (f : α → β) (x y : Wires b α) :
-    f ∘ join x y = join (f ∘ x) (f ∘ y) := by
-  funext i
-  simp only [Function.comp_apply, join]
-  split <;> rfl
-
-/-- Thresholding commutes with every comparator, and hence with a full merge. -/
-theorem merge_map (f : α → β) (hf : Monotone f) (b : ℕ) (up : Bool) (x : Wires b α) :
-    f ∘ merge b up x = merge b up (f ∘ x) := by
-  induction b generalizing up with
-  | zero => rfl
-  | succ b ih =>
-    simp only [merge, map_join, ih]
-    congr 1 <;> congr 1 <;> funext i <;>
-      cases up <;> simp [lower, upper, lo, hi, hf.map_min, hf.map_max]
-
-/-- A monotone map can be pushed from the output to the input of the network. -/
-theorem sort_map (f : α → β) (hf : Monotone f) (b : ℕ) (up : Bool) (x : Wires b α) :
-    f ∘ sort b up x = sort b up (f ∘ x) := by
-  induction b generalizing up with
-  | zero => rfl
-  | succ b ih =>
-    simp only [sort, merge_map f hf, map_join, ih]
-    rfl
-
-end Map
-
-end Network
-
-/-!
-# Record multiplicities in the bitonic network
-
-Each comparator outputs its two inputs in one of the two orders. Consequently the
-list of records in a whole block is permuted by the network, including repeated records.
--/
-
-section Perm
-
-variable {α : Type*}
-
-/-- In wire order, joining two contiguous blocks concatenates their record lists. -/
-theorem ofFn_join {b : ℕ} (x y : Wires b α) :
-    List.ofFn (join x y) = List.ofFn x ++ List.ofFn y := by
-  apply List.ext_getElem
-  · rw [List.length_append, List.length_ofFn, List.length_ofFn, List.length_ofFn,
-      Nat.pow_succ, Nat.mul_two]
-  intro i hi hj
-  rw [List.getElem_append]
-  simp [List.getElem_ofFn, join]
-
-private theorem ofFn_halves {b : ℕ} (x : Wires (b + 1) α) :
-    List.ofFn (lo x) ++ List.ofFn (hi x) = List.ofFn x := by
-  rw [← ofFn_join, join_lo_hi]
-
-variable [LinearOrder α]
-
-/-- A single parallel comparison layer preserves all input records. -/
-theorem compare_perm {n : ℕ} (up : Bool) (x y : Fin n → α) :
-    (List.ofFn (fun i ↦ lower up (x i) (y i)) ++ List.ofFn (fun i ↦ upper up (x i) (y i))).Perm
-      (List.ofFn x ++ List.ofFn y) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    specialize ih (fun i ↦ x i.succ) (fun i ↦ y i.succ)
-    simp only [List.ofFn_succ, List.cons_append]
-    refine ((List.perm_cons_append_cons _ (List.Perm.refl _)).symm.cons _).trans ?_
-    refine List.Perm.trans ?_ ((List.perm_cons_append_cons _ (List.Perm.refl _)).cons _)
-    refine ((ih.cons _).cons _).trans ?_
-    cases up <;>
-      simp only [lower, upper, min_def, max_def, Bool.false_eq_true,
-          ite_false, ite_true] <;> split <;>
-      first | exact List.Perm.refl _ | exact List.Perm.swap _ _ _
-
-/-- A merge phase preserves the multiset of records of the input block. -/
-theorem merge_perm (b : ℕ) (up : Bool) (x : Wires b α) :
-    (List.ofFn (merge b up x)).Perm (List.ofFn x) := by
-  induction b with
-  | zero => exact List.Perm.refl _
-  | succ b ih =>
-    rw [merge, ofFn_join, ← ofFn_halves x]
-    exact ((ih _).append (ih _)).trans (compare_perm up (lo x) (hi x))
-
-/-- The full network preserves every record and its multiplicity. -/
-theorem sort_perm (b : ℕ) (up : Bool) (x : Wires b α) :
-    (List.ofFn (sort b up x)).Perm (List.ofFn x) := by
-  induction b generalizing up with
-  | zero => exact List.Perm.refl _
-  | succ b ih =>
-    rw [sort]
-    refine (merge_perm _ _ _).trans ?_
-    rw [ofFn_join, ← ofFn_halves x]
-    exact (ih true _).append (ih false _)
-
-end Perm
-
-/-!
-# Boolean bitonic sequences
-
-A cyclic block of consecutive ones describes the thresholded input to a
-bitonic merge. Comparing opposite positions splits the block into two
-shorter blocks, independently of its starting position.
--/
-
-section Pulse
-
-/-- A periodic sequence whose first `ones` positions after shifting are true. -/
-def pulse (width shift ones i : ℕ) : Bool := decide ((i + shift) % width < ones)
-
-private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
-    (x % (2 * n) = x % n ∧ (x + n) % (2 * n) = x % n + n) ∨
-    (x % (2 * n) = x % n + n ∧ (x + n) % (2 * n) = x % n) := by
-  let r := x % (2 * n)
-  have hr : r < 2 * n := Nat.mod_lt _ (by omega)
-  have hsmall : r % n = x % n := Nat.mod_mod_of_dvd _ ⟨2, Nat.mul_comm ..⟩
-  have hopp : (r + n) % (2 * n) = (x + n) % (2 * n) := Nat.mod_add_mod ..
-  change (r = _ ∧ _) ∨ (r = _ ∧ _)
-  rw [← hsmall, ← hopp]
-  by_cases h : r < n
-  · left
-    rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (show r + n < 2 * n by omega)]
-    exact ⟨rfl, rfl⟩
-  · right
-    have h₁ : r % n = r - n := by
-      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-    have h₂ : (r + n) % (2 * n) = r - n := by
-      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-      omega
-    rw [h₁, h₂]
-    omega
-
-end Pulse
-
-/-!
-# Correctness of the bitonic record sort
-
-At any threshold a bitonic block has one cyclic interval of ones. Opposite
-comparisons produce a smaller and a larger pulse. Recursing sorts these into
-the two halves of the correct output, whose one counts are determined by
-truncating the old one count at half the block size. Thresholding then lifts
-the Boolean result to any linearly ordered record type.
--/
-
-section Correct
-
-private theorem width_succ (b : ℕ) : 2 ^ (b + 1) = 2 * 2 ^ b := by
-  rw [Nat.pow_succ, Nat.mul_comm]
-
-private def pulseBlock (b s k : ℕ) : Wires b Bool := fun i ↦ pulse (2 ^ b) s k i
-
-/-- The Boolean block with `k` ones in the specified order. -/
-def orderedBits (b : ℕ) (up : Bool) (k : ℕ) : Wires b Bool :=
-  fun i ↦ if up then decide (2 ^ b - k ≤ i.val) else decide (i.val < k)
-
-private theorem min_bool (x y : Bool) : min x y = (x && y) := by cases x <;> cases y <;> rfl
-private theorem max_bool (x y : Bool) : max x y = (x || y) := by cases x <;> cases y <;> rfl
-
-/-- Comparing opposite positions splits a pulse into the excess and the capped pulse. -/
-private theorem split_pulse (b s k : ℕ) :
-    (fun i ↦ min (lo (pulseBlock (b+1) s k) i) (hi (pulseBlock (b+1) s k) i)) =
-      pulseBlock b s (k - 2 ^ b) ∧
-    (fun i ↦ max (lo (pulseBlock (b+1) s k) i) (hi (pulseBlock (b+1) s k) i)) =
-      pulseBlock b s (min k (2 ^ b)) := by
-  constructor <;> funext i
-  all_goals
-    simp only [min_bool, max_bool, pulseBlock, pulse, lo, hi, width_succ, ← Bool.decide_and,
-      ← Bool.decide_or, decide_eq_decide, show i.val + 2^b + s = i.val + s + 2^b by omega]
-    have hlt := Nat.mod_lt (i.val + s) (Nat.two_pow_pos b)
-    rcases opposite_residues (i.val + s) (Nat.two_pow_pos b) with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩ <;>
-      rw [h₁, h₂] <;> omega
-
-private theorem merge_pulse (b : ℕ) (up : Bool) (s k : ℕ) (hk : k ≤ 2 ^ b) :
-    merge b up (pulseBlock b s k) = orderedBits b up k := by
-  induction b generalizing k up with
-  | zero =>
-    funext i
-    have hi : i.val = 0 := by have := i.isLt; simp at this; omega
-    cases up <;> simp [merge, orderedBits, pulseBlock, pulse] <;> omega
-  | succ b ih =>
-    have hwidth := width_succ b
-    have hsmall : k - 2 ^ b ≤ 2 ^ b := by omega
-    have hlarge : min k (2 ^ b) ≤ 2 ^ b := min_le_right ..
-    cases up <;> simp only [merge, lower, upper, Bool.false_eq_true, ite_false, ite_true,
-      (split_pulse b s k).1, (split_pulse b s k).2, ih _ _ hsmall, ih _ _ hlarge]
-    all_goals
-      apply eq_of_halves <;> simp only [lo_join, hi_join]
-      all_goals
-        funext i
-        have := i.isLt
-        simp only [orderedBits, lo, hi, Bool.false_eq_true, ite_false, ite_true, decide_eq_decide]
-        omega
-
-private theorem bits_join_pulse (b k t : ℕ) (hk : k ≤ 2 ^ b) (ht : t ≤ 2 ^ b) :
-    join (orderedBits b true k) (orderedBits b false t) =
-      pulseBlock (b+1) (2 * 2 ^ b - (2 ^ b - k)) (k + t) := by
-  funext i
-  have hi := i.isLt
-  have hw := width_succ b
-  simp only [pulseBlock, pulse, hw, join, orderedBits, ite_true, Bool.false_eq_true, ite_false]
-  by_cases h : i.val < 2^b - k
-  · rw [dite_eq_left (by omega), Nat.mod_eq_of_lt (by omega), decide_eq_decide]
-    omega
-  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-    split <;> rw [decide_eq_decide] <;> omega
-
-/-- The network sorts every Boolean block into a single run of zeros and a
-single run of ones in the requested order. -/
-theorem sort_bits (b : ℕ) (up : Bool) (x : Wires b Bool) :
-    ∃ k ≤ 2 ^ b, sort b up x = orderedBits b up k := by
-  induction b generalizing up with
-  | zero =>
-    refine ⟨if x 0 then 1 else 0, ?_, ?_⟩
-    · split <;> decide
-    · funext i
-      have hi : i = 0 := Fin.ext (by have := i.isLt; simp at this; omega)
-      rw [hi]
-      cases h : x 0 <;> cases up <;> simp [sort, orderedBits, h]
-  | succ b ih =>
-    obtain ⟨k, hk, h₀⟩ := ih true (lo x)
-    obtain ⟨t, ht, h₁⟩ := ih false (hi x)
-    have hkt : k + t ≤ 2 ^ (b + 1) := by have := width_succ b; omega
-    refine ⟨k + t, hkt, ?_⟩
-    rw [sort, h₀, h₁, bits_join_pulse b k t hk ht, merge_pulse _ _ _ _ hkt]
-
-private theorem cut_mono {α : Type*} [LinearOrder α] (a : α) :
-    Monotone (fun x ↦ decide (a ≤ x)) := by
-  intro x y h
-  exact Bool.le_iff_imp.mpr (by simpa using fun hax : a ≤ x ↦ hax.trans h)
-
-/-- Batcher's ascending network sorts the entire block. -/
-theorem sort_monotone {α : Type*} [LinearOrder α] (b : ℕ) (x : Wires b α) :
-    Monotone (sort b true x) := by
-  intro i j hij
-  let cut := fun a : α ↦ decide (sort b true x i ≤ a)
-  have hmap := sort_map cut (cut_mono _) b true x
-  obtain ⟨k, _, hbits⟩ := sort_bits b true (cut ∘ x)
-  rw [hbits] at hmap
-  have hi := congrFun hmap i
-  have hj := congrFun hmap j
-  simp [cut, orderedBits] at hi hj
-  exact hj.mpr (hi.trans (Nat.add_le_add_right hij k))
-
-end Correct
-
-/-!
-# Routing comparator layers between sites
-
-In Lemma 10.1 of *VP and VNP differ over every field*, every site holds a block of
-`2^h = 4H` consecutive positions. A comparator at stride `2^j` pairs positions whose
-indices differ in bit `j`. When `j < h` this changes only the offset inside the block.
-Otherwise every record in the block goes to the same other site with its offset preserved.
--/
-
-section Routing
-
-/-- The comparator partner of an array index in a layer with stride `2^j`. -/
 def partner (j x : ℕ) : ℕ := x ^^^ 2 ^ j
 
 @[simp] theorem partner_partner (j x : ℕ) : partner j (partner j x) = x :=
@@ -393,53 +78,12 @@ theorem partner_lo {j i : ℕ} (hi : i < 2 ^ j) : partner j i = i + 2 ^ j := by
 theorem partner_hi {j i : ℕ} (hi : i < 2 ^ j) : partner j (i + 2 ^ j) = i := by
   rw [← partner_lo hi, partner_partner]
 
-end Routing
-
-/-!
-# Addressed layers of the bitonic sorting network
-
-Lemma 10.1 uses one XOR mask at every site of a layer. The layer definitions
-below act on records indexed by natural numbers. Their restrictions to aligned
-finite blocks agree with the recursive bitonic network. In particular the
-result at each index of a finite array is independent of all records outside it.
--/
-
-section Layers
-
-variable {α : Type*}
-
-/-- Read an aligned block of `2^k` records from the global array. -/
-def block (k site : ℕ) (x : ℕ → α) : Wires k α := fun i ↦ x (site * 2 ^ k + i)
-
-private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by
-  rw [Nat.pow_succ]
-  ac_rfl
-
-private theorem rightBase (k site : ℕ) :
-    (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
-  rw [Nat.add_mul, Nat.one_mul, leftBase]
-
-@[simp] theorem lo_block (k site : ℕ) (x : ℕ → α) :
-    lo (block (k + 1) site x) = block k (2 * site) x := by
-  funext i
-  simp [lo, block, leftBase]
-
-@[simp] theorem hi_block (k site : ℕ) (x : ℕ → α) :
-    hi (block (k + 1) site x) = block k (2 * site + 1) x := by
-  funext i
-  simp only [hi, block, rightBase]
-  congr 1
-  omega
-
-variable [LinearOrder α]
-
-end Layers
-
 variable {α : Type*} [LinearOrder α]
 
 structure Layer (b : ℕ) where
   j : Fin b
   a : ℕ
+  lt : j.val < a
 
 variable {b : ℕ}
 
@@ -455,17 +99,17 @@ def advance (x : Wires b α) (l : Layer b) : Wires b α :=
     let b := x (xorBit l.j i)
     if l.minSel i then min a b else max a b
 
-def strides (b a : ℕ) : (k : ℕ) → k ≤ b → List (Layer b)
-  | 0, _ => []
-  | k+1, h => ⟨⟨k,h⟩,a⟩ :: strides b a k (by omega)
+def strides (b a : ℕ) : (k : ℕ) → k ≤ b → k ≤ a → List (Layer b)
+  | 0, _, _ => []
+  | k+1, h, ha => ⟨⟨k,h⟩,a,ha⟩ :: strides b a k (by omega) (by omega)
 
-@[simp] theorem length_strides (a k : ℕ) (h : k ≤ b) :
-    (strides b a k h).length = k := by
+@[simp] theorem length_strides (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) :
+    (strides b a k h ha).length = k := by
   induction k <;> simp [strides, *]
 
 def phases (b : ℕ) : (a : ℕ) → a ≤ b → List (Layer b)
   | 0, _ => []
-  | a+1, h => phases b a (by omega) ++ strides b (a+1) (a+1) h
+  | a+1, h => phases b a (by omega) ++ strides b (a+1) (a+1) h le_rfl
 
 theorem length_phases (a : ℕ) (h : a ≤ b) :
     (phases b a h).length ≤ a ^ 2 := by
@@ -480,72 +124,223 @@ theorem length_phases (a : ℕ) (h : a ≤ b) :
 def act (x : ℕ → α) (l : Layer b) (i : ℕ) : α :=
   if l.minSel i then min (x i) (x (partner l.j i)) else max (x i) (x (partner l.j i))
 
-/-- A phase merges every aligned block on which the direction bit is constant. -/
-theorem strides_fold (a k : ℕ) (h : k ≤ b) (site : ℕ) (x : ℕ → α) (up : Bool)
-    (hd : ∀ i < 2^k, (site * 2^k + i).testBit a = !up) :
-    block k site ((strides b a k h).foldl act x) = merge k up (block k site x) := by
-  induction k generalizing site x with
-  | zero => rfl
-  | succ k ih =>
-    have hpow := double_width k
-    have bit (i : ℕ) (hi : i < 2^(k+1)) :
-        (site * 2^(k+1) + i).testBit k = i.testBit k := by
-      rw [Nat.mul_comm site, Nat.testBit_two_pow_mul_add _ hi, ite_eq_left (Nat.lt_succ_self _)]
-    rw [strides, List.foldl_cons, merge]
-    apply eq_of_halves
-    · rw [lo_join, lo_block, ih _ _ _ (by intro i hi; rw [leftBase]; apply hd; omega)]
-      congr 1
-      funext i
-      have hp : i.val < 2^(k+1) := by omega
-      simp only [block, act, lo, hi, Layer.minSel, leftBase]
-      rw [partner_local site hp (Nat.lt_succ_self k), partner_lo i.isLt, hd i hp, bit i hp,
-        Nat.testBit_lt_two_pow i.isLt]
-      cases up <;> simp [lower]
-    · rw [hi_join, hi_block,
-        ih _ _ _ (by intro i hi; rw [rightBase, Nat.add_assoc]; apply hd; omega)]
-      congr 1
-      funext i
-      have hp : i.val + 2^k < 2^(k+1) := by omega
-      simp only [block, act, lo, hi, Layer.minSel, rightBase]
-      rw [show site * 2^(k+1) + 2^k + i.val = site * 2^(k+1) + (i.val + 2^k) by omega,
-        partner_local site hp (Nat.lt_succ_self k), partner_hi i.isLt, hd _ hp, bit _ hp,
-        Nat.add_comm i.val, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow i.isLt]
-      cases up <;> simp [upper, min_comm, max_comm]
-
-/-- Even-numbered blocks are ascending after each successive phase. -/
-theorem phases_fold (a : ℕ) (h : a ≤ b) (site : ℕ) (x : ℕ → α) :
-    block a site ((phases b a h).foldl act x) =
-        sort a (decide (site % 2 = 0)) (block a site x) := by
-  induction a generalizing site with
-  | zero => rfl
-  | succ a ih =>
-    have hd (i : ℕ) (hi : i < 2^(a+1)) :
-        (site * 2^(a+1) + i).testBit (a+1) = !decide (site % 2 = 0) := by
-      simp [Nat.testBit_eq_decide_div_mod_eq, Nat.mul_comm site,
-          Nat.mul_add_div (Nat.two_pow_pos _),
-        Nat.div_eq_of_lt hi, ← decide_not]
-    rw [phases, List.foldl_append, strides_fold _ _ _ _ _ _ hd, sort]
-    congr 1
-    apply eq_of_halves <;> simp [ih]
-
 def layers (b : ℕ) : List (Layer b) := phases b b le_rfl
 
 theorem length_layers (b : ℕ) : (layers b).length ≤ b ^ 2 := length_phases _ _
 
-theorem layers_fold (x : Wires b α) :
-    (layers b).foldl advance x = sort b true x := by
-  have aux (l : List (Layer b)) (y : ℕ → α) :
-      l.foldl advance (block b 0 y) = block b 0 (l.foldl act y) := by
-    induction l generalizing y with
-    | nil => rfl
-    | cons l ls ih =>
-      rw [List.foldl_cons, List.foldl_cons, ← ih]
-      exact congrArg (fun z => ls.foldl advance z)
-          (funext fun i => by simp [block, advance, act, xorBit])
-  let y (i : ℕ) := if h : i < 2 ^ b then x ⟨i,h⟩ else x 0
-  have hx : x = block b 0 y := by funext i; simp [block,y,i.isLt]
-  rw [hx, layers, aux, phases_fold]
-  rfl
+
+/-- The product of comparators acts as a permutation on each input. -/
+private theorem permute (l : Layer b) (x : Wires b α) :
+    (List.ofFn (advance x l)).Perm (List.ofFn x) := by
+  let p := xorBit l.j
+  have pinv (i) : p (p i) = i := Fin.ext (partner_partner _ _)
+  have flip (i) : l.minSel (p i) = ! l.minSel i := by
+    have h := l.lt.ne
+    simp [p, Layer.minSel, xorBit, partner, h]
+    cases i.val.testBit l.j <;> cases i.val.testBit l.a <;> rfl
+  let f i := if advance x l i = x i then i else p i
+  have pair (i) (hi : advance x l i ≠ x i) :
+      advance x l i = x (p i) ∧ advance x l (p i) ≠ x (p i) := by
+    change (if l.minSel i then min (x i) (x (p i)) else max (x i) (x (p i))) ≠ _ at hi
+    simp only [advance, show xorBit l.j = p by rfl, pinv, flip]
+    rcases le_total (x i) (x (p i)) with h|h <;> cases he : l.minSel i <;>
+      simp_all <;> exact Ne.symm hi
+  have hf : Function.Involutive f := by
+    intro i
+    by_cases hi : advance x l i = x i
+    · simp [f, hi]
+    · simp [f, hi, (pair i hi).2, pinv]
+  have he : advance x l = x ∘ hf.toPerm := by
+    funext i
+    change _ = x (f i)
+    unfold f; split
+    · assumption
+    · exact (pair _ ‹_›).1
+  rw [he]
+  exact hf.toPerm.ofFn_comp_perm x
+
+def sort (x : Wires b α) := (layers b).foldl advance x
+
+theorem sort_perm (x : Wires b α) : (List.ofFn (sort x)).Perm (List.ofFn x) := by
+  unfold sort
+  generalize layers b = l
+  induction l generalizing x with
+  | nil => exact .refl _
+  | cons l ls ih => exact (ih _).trans (permute l x)
+
+/-!
+# Boolean bitonic sequences
+
+A cyclic block of consecutive ones describes the thresholded input to a
+bitonic merge. Comparing opposite positions splits the block into two
+shorter blocks, independently of its starting position.
+-/
+
+section Pulse
+
+/-- A periodic sequence whose first `ones` positions after shifting are true. -/
+def pulse (width shift ones i : ℕ) : Bool := decide ((i + shift) % width < ones)
+
+private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
+    (x % (2 * n) = x % n ∧ (x + n) % (2 * n) = x % n + n) ∨
+    (x % (2 * n) = x % n + n ∧ (x + n) % (2 * n) = x % n) := by
+  let r := x % (2 * n)
+  have hr : r < 2 * n := Nat.mod_lt _ (by omega)
+  have hsmall : r % n = x % n := Nat.mod_mod_of_dvd _ ⟨2, Nat.mul_comm ..⟩
+  have hopp : (r + n) % (2 * n) = (x + n) % (2 * n) := Nat.mod_add_mod ..
+  change (r = _ ∧ _) ∨ (r = _ ∧ _)
+  rw [← hsmall, ← hopp]
+  by_cases h : r < n
+  · left
+    rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (show r + n < 2 * n by omega)]
+    exact ⟨rfl, rfl⟩
+  · right
+    have h₁ : r % n = r - n := by
+      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+    have h₂ : (r + n) % (2 * n) = r - n := by
+      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+      omega
+    rw [h₁, h₂]
+    omega
+
+end Pulse
+
+private theorem width_succ (b : ℕ) : 2 ^ (b + 1) = 2 * 2 ^ b := by
+  rw [Nat.pow_succ, Nat.mul_comm]
+
+
+private def ordered (b : ℕ) (up : Bool) (k i : ℕ) : Bool :=
+  if up then decide (2 ^ b - k ≤ i) else decide (i < k)
+
+private theorem min_bool (x y : Bool) : min x y = (x && y) := by cases x <;> cases y <;> rfl
+private theorem max_bool (x y : Bool) : max x y = (x || y) := by cases x <;> cases y <;> rfl
+
+
+private theorem split_pulse (b s k i : ℕ) :
+    let x := pulse (2 ^ (b+1)) s k i
+    let y := pulse (2 ^ (b+1)) s k (i+2^b)
+    min x y = pulse (2^b) s (k-2^b) i ∧ max x y = pulse (2^b) s (min k (2^b)) i := by
+  simp only [min_bool, max_bool, pulse, width_succ, ← Bool.decide_and,
+    ← Bool.decide_or, decide_eq_decide, show i + 2^b + s = i + s + 2^b by omega]
+  have hlt := Nat.mod_lt (i + s) (Nat.two_pow_pos b)
+  rcases opposite_residues (i + s) (Nat.two_pow_pos b) with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩ <;>
+    rw [h₁, h₂] <;> omega
+
+private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by
+  rw [Nat.pow_succ]
+  ac_rfl
+
+private theorem rightBase (k site : ℕ) :
+    (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
+  rw [Nat.add_mul, Nat.one_mul, leftBase]
+
+/-- Sort a cyclic run of ones directly with the descending XOR strides. -/
+private theorem strides_fold (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) (site : ℕ) (x : ℕ → Bool)
+    (up : Bool) (s t : ℕ) (ht : t ≤ 2^k)
+    (hd : ∀ i < 2^k, (site * 2^k + i).testBit a = !up)
+    (hx : ∀ i < 2^k, x (site * 2^k + i) = pulse (2^k) s t i) :
+    ∀ i < 2^k, (strides b a k h ha).foldl act x (site * 2^k + i) = ordered k up t i := by
+  induction k generalizing site x t with
+  | zero =>
+    intro i hi
+    have : i = 0 := by simpa using hi
+    rw [strides, List.foldl_nil, hx i hi]
+    cases up <;> simp [ordered, pulse] <;> omega
+  | succ k ih =>
+    have hw := width_succ k
+    let l : Layer b := ⟨⟨k,h⟩,a,ha⟩
+    let small := t - 2^k
+    let large := min t (2^k)
+    have bit (i : ℕ) (hi : i < 2^(k+1)) :
+        (site * 2^(k+1) + i).testBit k = i.testBit k := by
+      rw [Nat.mul_comm site, Nat.testBit_two_pow_mul_add _ hi, ite_eq_left (Nat.lt_succ_self _)]
+    have hL := ih (by omega) (by omega) (2*site) (act x l) (if up then small else large)
+      (by unfold small large; split <;> omega) (by intro i hi; rw [leftBase]; apply hd; omega) (by
+        intro i hi
+        have hp : i < 2^(k+1) := by omega
+        simp only [act, l, Layer.minSel, leftBase]
+        rw [partner_local site hp (Nat.lt_succ_self k), partner_lo hi, hd i hp, bit i hp,
+          Nat.testBit_lt_two_pow hi, hx i hp, hx _ (by omega)]
+        cases up <;> simp [small, large, (split_pulse k s t i).1, (split_pulse k s t i).2])
+    have hR := ih (by omega) (by omega) (2*site+1) (act x l) (if up then large else small)
+      (by unfold small large; split <;> omega)
+      (by intro i hi; rw [rightBase, Nat.add_assoc]; apply hd; omega) (by
+        intro i hi
+        have hp : i + 2^k < 2^(k+1) := by omega
+        simp only [act, l, Layer.minSel, rightBase]
+        rw [show site * 2^(k+1) + 2^k + i = site * 2^(k+1) + (i + 2^k) by omega,
+          partner_local site hp (Nat.lt_succ_self k), partner_hi hi, hd _ hp, bit _ hp, hx _ hp,
+          hx i (by omega), Nat.add_comm i, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hi]
+        cases up <;> simp [small, large, min_comm _ (pulse _ _ _ i), max_comm _ (pulse _ _ _ i),
+          Nat.add_comm (2^k) i, (split_pulse k s t i).1, (split_pulse k s t i).2])
+    intro i hi
+    rw [strides, List.foldl_cons]
+    by_cases h : i < 2^k
+    case' pos => rw [← leftBase, hL i h]
+    case' neg => rw [show site * 2^(k+1) + i = (2*site+1)*2^k + (i-2^k) by rw [rightBase]; omega,
+        hR (i-2^k) (by omega)]
+    all_goals cases up <;> simp only [ordered, small, large, Bool.false_eq_true, ite_false,
+      ite_true, decide_eq_decide] <;> omega
+
+/-- Alternating ascending and descending halves join into one cyclic run. -/
+private theorem phases_fold (a : ℕ) (h : a ≤ b) (site : ℕ) (x : ℕ → Bool) :
+    ∃ k ≤ 2^a, ∀ i < 2^a, (phases b a h).foldl act x (site * 2^a + i) =
+      ordered a (decide (site % 2 = 0)) k i := by
+  induction a generalizing site with
+  | zero =>
+    refine ⟨if x site then 1 else 0, by split <;> decide, fun i hi => ?_⟩
+    have : i = 0 := by simpa using hi
+    cases u : x site <;> simp [this, phases, ordered, u]
+  | succ a ih =>
+    obtain ⟨k,hk,hL⟩ := ih (by omega) (2*site)
+    obtain ⟨t,ht,hR⟩ := ih (by omega) (2*site+1)
+    have hw := width_succ a
+    have hkt : k + t ≤ 2^(a+1) := by omega
+    rw [phases, List.foldl_append]
+    refine ⟨k+t,hkt,strides_fold _ _ _ _ _ _ _ (2^a+k) _ hkt ?_ ?_⟩
+    · intro i hi
+      simp [Nat.testBit_eq_decide_div_mod_eq, Nat.mul_comm site,
+          Nat.mul_add_div (Nat.two_pow_pos _),
+        Nat.div_eq_of_lt hi, ← decide_not]
+    · intro i hi
+      conv => rhs; unfold pulse; rw [hw]
+      by_cases h : i < 2^a
+      · rw [← leftBase, hL i h]
+        simp [ordered]
+        by_cases e : i + (2^a+k) < 2*2^a
+        · rw [Nat.mod_eq_of_lt e]; omega
+        · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
+      · rw [show site * 2^(a+1) + i = (2*site+1)*2^a + (i-2^a) by rw [rightBase]; omega,
+            hR (i-2^a) (by omega)]
+        simp [ordered]
+        rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+        omega
+
+/-- Thresholding commutes with the same addressed comparator at every layer. -/
+private theorem map_layers (cut : α → Bool) (hc : Monotone cut) (ls : List (Layer b))
+    (x : Wires b α) (y : ℕ → Bool) (h : ∀ i : Fin (2^b), cut (x i) = y i) :
+    ∀ i : Fin (2^b), cut (ls.foldl advance x i) = ls.foldl act y i := by
+  induction ls generalizing x y with
+  | nil => exact h
+  | cons l ls ih =>
+    apply ih
+    intro i
+    simp only [advance, act, apply_ite cut, hc.map_min, hc.map_max, h]
+    rfl
+
+theorem sort_monotone (x : Wires b α) : Monotone (sort x) := by
+  intro i j hij
+  let cut := fun a : α ↦ decide (sort x i ≤ a)
+  have hc : Monotone cut := fun _ _ h => Bool.le_iff_imp.mpr (by
+    unfold cut; simp only [decide_eq_true_eq]; exact (·.trans h))
+  let y (n : ℕ) := if hn : n < 2 ^ b then cut (x ⟨n,hn⟩) else false
+  have hmap := map_layers cut hc (layers b) x y (by intro k; simp [y, k.isLt])
+  obtain ⟨k, _, hbits⟩ := phases_fold b (le_refl _) 0 y
+  have hm (t : Fin (2^b)) : cut (sort x t) = decide (2 ^ b - k ≤ t.val) := by
+    refine (hmap t).trans ?_
+    simpa [layers, ordered] using hbits _ t.isLt
+  exact of_decide_eq_true ((hm j).trans (decide_eq_true ((of_decide_eq_true
+    ((hm i).symm.trans (decide_eq_true le_rfl))).trans hij)))
 
 def logbook (x : Wires b α) (i : Fin ((layers b).length + 1)) : Wires b α :=
   ((layers b).take i).foldl advance x
@@ -553,7 +348,7 @@ def logbook (x : Wires b α) (i : Fin ((layers b).length + 1)) : Wires b α :=
 @[simp] theorem logbook_first (x : Wires b α) : logbook x 0 = x := by simp [logbook]
 
 @[simp] theorem logbook_last (x : Wires b α) :
-    logbook x (Fin.last _) = sort b true x := by simp [logbook, layers_fold]
+    logbook x (Fin.last _) = sort x := by simp [logbook, sort]
 
 theorem logbook_succ (x : Wires b α) (i : Fin (layers b).length) :
     logbook x i.succ = advance (logbook x i.castSucc) ((layers b).get i) := by

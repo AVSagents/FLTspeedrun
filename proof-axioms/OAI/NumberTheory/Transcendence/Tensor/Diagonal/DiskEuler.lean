@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Simplified for ShortFLT4, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.Algebra.BigOperators.Fin
@@ -36,20 +36,28 @@ theorem cycle_induction [NeZero n] {P : Fin n → Prop} (base : P 0)
   · exact Fin.elim0 i
   exact Fin.induction base (fun j => by simpa [Fin.coeSucc_eq_succ] using step j.castSucc) i
 
-theorem potential_exists [NeZero n] (x : Fin n → ℚ) (h : ∑ i, x i = 0) :
-    ∃ c : Fin n → ℚ, ∀ i, c (i+1) - c i = x i := by
+/-- A single linear choice of potential works for all balanced inputs. -/
+theorem linear_potential [NeZero n] {X : Type} [AddCommMonoid X] [Module ℚ X]
+    (z : Fin n → X →ₗ[ℚ] ℚ) :
+    ∃ c : Fin n → X →ₗ[ℚ] ℚ, ∀ x, ∑ i, z i x = 0 → ∀ i, c (i+1) x - c i x = z i x := by
   obtain _|n := n
   · exact (NeZero.ne 0 rfl).elim
-  let c : Fin (n+1) → ℚ := Fin.induction 0 fun i r => r + x i.castSucc
-  have aux (i : Fin n) : c (i.castSucc + 1) - c i.castSucc = x i.castSucc := by
+  let c : Fin (n+1) → X →ₗ[ℚ] ℚ := Fin.induction 0 fun i r => r + z i.castSucc
+  refine ⟨c,fun x h => ?_⟩
+  have aux (i : Fin n) : c (i.castSucc+1) x - c i.castSucc x = z i.castSucc x := by
     simp [c, Fin.coeSucc_eq_succ]
-  refine ⟨c, Fin.lastCases ?_ aux⟩
-  have : ∑ i, (c (i+1) - c i) = ∑ i, x i := by
+  refine Fin.lastCases ?_ aux
+  have : ∑ i, (c (i+1) x - c i x) = ∑ i, z i x := by
     rw [Finset.sum_sub_distrib, h]
-    exact sub_eq_zero.mpr (Equiv.sum_comp (Equiv.addRight 1) c)
-  rw [Fin.sum_univ_castSucc, Fin.sum_univ_castSucc x] at this
+    exact sub_eq_zero.mpr (Equiv.sum_comp (Equiv.addRight 1) fun i => c i x)
+  rw [Fin.sum_univ_castSucc, Fin.sum_univ_castSucc (fun i => z i x)] at this
   simp only [aux] at this
   exact add_left_cancel this
+
+theorem potential_exists [NeZero n] (x : Fin n → ℚ) (h : ∑ i, x i = 0) :
+    ∃ c : Fin n → ℚ, ∀ i, c (i+1) - c i = x i := by
+  obtain ⟨c,hc⟩ := linear_potential (LinearMap.proj : Fin n → (Fin n → ℚ) →ₗ[ℚ] ℚ)
+  exact ⟨fun i => c i x, hc x h⟩
 
 private theorem area_aux (x y c : Fin (n+1) → ℚ)
     (hc : ∀ i : Fin n, c i.succ - c i.castSucc = x i.castSucc) :
@@ -240,9 +248,9 @@ section Area
 
 variable [Fintype V]
 
-theorem totalFormula (x y c : Dart V → ℚ) (hc : deriv c = x)
-    (hy : n.g.Flow n.boundary y) :
-    totalArea (fun d => (x d,y d)) = ∑ d, (2*c d + x d)*y d := by
+theorem totalFormula {G : Map V} {l : List (Dart V)}
+    (x y c : Dart V → ℚ) (hc : deriv c = x) (hy : G.Flow l y) :
+    totalArea (pair x y) = ∑ d, (2*c d + x d)*y d := by
   rw [totalArea_eq, Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun v _ => ?_
   have := area_formula (fun p => x (v,p)) _ (fun p => c (v,p))
@@ -308,14 +316,8 @@ theorem integrate (h : n.g.Disk n.boundary) (x : Dart V → ℚ)
   let w (i : Fin b) := 2*z i + x (n.t i)
   have hd (y : n.A) (hy' : n.B y = 0) : n.discrepancy a w y = 0 := by
     have hy := (n.flow_iff y).mpr hy'
-    let u (d : Dart V) := (x d, y.val d)
-    have hu : n.g.Flow n.boundary u := by
-      constructor
-      · intro v
-        ext <;> simp [u,Prod.fst_sum,Prod.snd_sum,hx.sum,hy.sum]
-      · intro d dmem; exact Prod.ext (hx.neg d dmem) (hy.neg d dmem)
-    exact sub_eq_zero.mpr <| (n.totalFormula _ _ _ hc hy).symm.trans <|
-      (h u hu).trans (n.outerFormula _ _ _ hz hy)
+    exact sub_eq_zero.mpr <| (totalFormula _ _ _ hc hy).symm.trans <|
+      (h _ (hx.pair hy)).trans (n.outerFormula _ _ _ hz hy)
   obtain ⟨s, hs, he⟩ := n.exact_discrepancy a w hd
   dsimp [a,w] at hs he
   let c' (d : Dart V) := c d - s d.1/2 + (r-z 0)
@@ -344,7 +346,7 @@ theorem integrated_area (c : n.C) (hf : n.Follows c.val)
   let z (i : Fin b) := c.val (n.t i)
   have hz (i : Fin b) : z (i+1) - z i = deriv c.val (n.t i) := by
     simp [z, ← hf i, face_apply, n.fixed, deriv]
-  rw [n.totalFormula _ _ _ rfl hy, n.outerFormula _ _ _ hz hy]
+  rw [totalFormula _ _ _ rfl hy, n.outerFormula _ _ _ hz hy]
   let f d := (2*c.val d + deriv c.val d)*y d
   have hn (d : Dart V) (hd : d ∉ n.boundary) : f (n.g.flip d) = - f d := by
     have h : c.val (rot (n.g.flip d)) = c.val d := c.property d hd

@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- ShortFLT4 simplifies uncrossing potentials and contraction, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
 import Mathlib.Tactic.Linarith
@@ -57,14 +57,12 @@ def horiz (f : Edge N → ℕ) := f q.e12 + f q.e34
 def vert (f : Edge N → ℕ) := f q.e23 + f q.e14
 
 lemma horiz_inc (i : ℕ) : q.horiz (inc i) = q.cross (inc i) := by
-  let f (p) : ℕ := if i = p then 1 else 0
-  change f q.a + f q.b + (f q.c + f q.d) = f q.a + f q.c + (f q.b + f q.d)
-  exact add_add_add_comm ..
+  simp only [horiz, cross, inc, e12, e34, e13, e24]
+  ac_rfl
 
 lemma vert_inc (i : ℕ) : q.vert (inc i) = q.cross (inc i) := by
-  let f (p) : ℕ := if i = p then 1 else 0
-  change f q.b + f q.c + (f q.a + f q.d) = f q.a + f q.c + (f q.b + f q.d)
-  omega
+  simp only [vert, cross, inc, e23, e14, e13, e24]
+  ac_rfl
 
 private lemma potential_cast (e : Edge N) :
     (potential e : ℤ) = (e.tgt - (e.src:ℤ)) * (N - (e.tgt - (e.src:ℤ))) := by
@@ -88,18 +86,14 @@ lemma vert_potential : q.vert potential < q.cross potential := by
 
 lemma drop {u v : ℕ} (h : u+v ≤ k) :
     (u*q.horiz potential + v*q.vert potential) + k ≤ k*q.cross potential := by
-  have hh := q.horiz_potential
-  have hv := q.vert_potential
-  obtain ⟨r, rfl⟩ := Nat.exists_eq_add_of_le h
-  rw [add_mul, add_mul]
-  have hm (n x : ℕ) (hx : x < q.cross potential) :
-      n*x + n ≤ n*q.cross potential := by
-    rw [← Nat.mul_succ]
-    exact Nat.mul_le_mul_left _ hx
-  have := hm u _ hh
-  have := hm v _ hv
-  have := hm r 0 (by omega)
-  omega
+  let d := q.cross potential - 1
+  have hl : q.horiz potential ≤ d := Nat.le_pred_of_lt q.horiz_potential
+  have hr : q.vert potential ≤ d := Nat.le_pred_of_lt q.vert_potential
+  have hs := Nat.add_le_add (Nat.mul_le_mul_left u hl) (Nat.mul_le_mul_left v hr)
+  refine (Nat.add_le_add_right hs k).trans ?_
+  rw [← add_mul]
+  exact (Nat.add_le_add_right (Nat.mul_le_mul_right d h) k).trans
+    (by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left k (by have := q.horiz_potential; omega))
 
 end Quad
 
@@ -173,7 +167,7 @@ def aux : Space :=
       ((Space.atom (Color t) spt.q.c).prod (Space.atom (Color t) spt.q.d)))
 
 /-- Constraints on new strands. -/
-def linked (r : Tuple t) : Prop :=
+abbrev linked (r : Tuple t) : Prop :=
   r.1.1 = r.2.1.1 ∧ r.2.2.1.1 = r.2.2.2.1 ∧
   r.2.1.2 = r.2.2.1.2 ∧ r.1.2 = r.2.2.2.2
 
@@ -186,35 +180,23 @@ def weight (z : P.All.el) (r : Tuple t) : ℤ :=
 open Classical in
 theorem contract (z : P.All.el) :
     spt.resolved t z = ∑ r, if linked t r then spt.weight t z r else 0 := by
-  let f : Label t.u × Label t.u × Label t.v × Label t.v → Tuple t
-    | (i,j,a,b) => ((i,b),(i,a),(j,a),(j,b))
-  let g (r : Tuple t) := (r.1.1, r.2.2.1.1, r.2.1.2, r.1.2)
-  have hf : Function.LeftInverse g f := fun ⟨_,_,_,_⟩ => rfl
-  calc
-    _ = ∑ x, spt.weight t z (f x) := by
-      rw [resolved,Term.contract]
-      simp only [Fintype.sum_prod_type, f, weight]
-    _ = _ := by
-      refine Fintype.sum_of_injective f hf.injective _ _ (fun r hr => ite_eq_right ?_) ?_
-      · rintro ⟨e₁,e₂,e₃,e₄⟩
-        exact hr ⟨g r, Prod.ext rfl (Prod.ext (Prod.ext e₁ rfl)
-          (Prod.ext (Prod.ext rfl e₃) (Prod.ext e₂ e₄)))⟩
-      · rintro ⟨_,_,_,_⟩
-        exact (ite_eq_left ⟨rfl,rfl,rfl,rfl⟩).symm
+  simp only [resolved, Term.contract, Tuple, Color, Fintype.sum_prod_type,
+    linked, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero, Fintype.sum_ite_eq, weight]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  conv_lhs => enter [2, j]; rw [Finset.sum_comm]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun _ _ => Finset.sum_comm
 
 theorem aux_card : Fintype.card (spt.aux t).el ≤ 2^(4*k) := by
   change Fintype.card (Tuple t) ≤ _
   simp only [Tuple, Color, Label, Fintype.card_prod, Fintype.card_fin, ← pow_add]
   exact Nat.pow_le_pow_right (by decide) (by have := t.width; omega)
 
-theorem weight_bound {B : ℕ} (ht : t.Small B) (z : P.All.el) (r : Tuple t) :
-    |spt.weight t z r| ≤ 2^(4*(B*k)) := by
-  rcases ht with ⟨-,h₁,h₂,h₃,h₄⟩
-  unfold weight
-  rw [abs_mul,abs_mul,abs_mul]
-  rw [show 4*(B*k) = (B*k)+(B*k)+(B*k)+(B*k) by omega, pow_add,pow_add,pow_add]
-  exact mul_le_mul (mul_le_mul (mul_le_mul (h₁ ..) (h₂ ..) (abs_nonneg _) (by positivity))
-    (h₃ ..) (abs_nonneg _) (by positivity)) (h₄ ..) (abs_nonneg _) (by positivity)
+theorem weight_bound (z : P.All.el) (r : Tuple t) : |spt.weight t z r| ≤ 1 := by
+  have mul {a b : ℤ} (h : |a| ≤ 1) (g : |b| ≤ 1) : |a*b| ≤ 1 := by
+    rw [abs_mul]
+    exact (mul_le_of_le_one_right (abs_nonneg _) g).trans h
+  exact mul (mul (mul (t.bound₁ ..) (t.bound₂ ..)) (t.bound₃ ..)) (t.bound₄ ..)
 
 /-! ## The new polygon -/
 
@@ -265,9 +247,9 @@ theorem new_web :
   · simp only [c₄,c₃,c₂,c₁,Web.cost_pull,Quad.horiz,Quad.vert,mul_add,add_assoc]
 
 /-- Polygon after installing one term of the crossing resolution. -/
-theorem child {C B : ℕ} (hk : k ≤ w) (hP : P.Small C) (ht : t.Small B) :
+theorem child {C : ℕ} (hk : k ≤ w) (hP : P.Small C) :
     ∃ Q : Polygon N w s,
-      Q.Small (C + 4*B + 4) ∧ Q.energy + k ≤ P.energy ∧
+      Q.Small (C + 4) ∧ Q.energy + k ≤ P.energy ∧
       ∀ x, Q.eval x =
         ∑ y : P.Ω.el, spt.kernel (x,y) * spt.resolved t (x,y) := by
   classical
@@ -277,16 +259,13 @@ theorem child {C B : ℕ} (hk : k ≤ w) (hP : P.Small C) (ht : t.Small B) :
   · change Fintype.card (P.Ω.el × (spt.aux t).el) ≤ _
     rw [Fintype.card_prod]
     refine (Nat.mul_le_mul hP.card (spt.aux_card t)).trans ?_
-    rw [← pow_add, add_mul, add_mul]
+    rw [← pow_add, add_mul]
     exact Nat.pow_le_pow_right (by decide) (by omega)
   · intro z
     change |spt.newKernel t z| ≤ _
     rw [newKernel, abs_mul]
-    refine (mul_le_mul (hP.weight _) (spt.weight_bound t ht ..)
-      (abs_nonneg _) (by positivity)).trans ?_
-    rw [← pow_add, add_mul, add_mul, mul_assoc]
-    have := Nat.mul_le_mul_left B hk
-    exact pow_le_pow_right₀ (by decide) (by omega)
+    refine (mul_le_of_le_one_right (abs_nonneg _) (spt.weight_bound t _ _)).trans
+      ((hP.weight _).trans (pow_le_pow_right₀ (by decide) (Nat.mul_le_mul_right _ (by omega))))
   · intro i
     change W.cost _ ≤ _
     refine le_trans ?_ (hP.load i)

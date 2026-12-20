@@ -1,5 +1,7 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Simplified for ShortFLT4, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
+import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskEuler
+import Mathlib.GroupTheory.Perm.Cycle.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.Linarith
@@ -14,8 +16,9 @@ Every connected port map, irrespective of genus, allows routing arbitrary
 zero-sum flows on its exposed stubs in *some* boundary order, achieving the
 corresponding area exactly. The routing can be taken linear.
 
-We simply merge the cyclic words at vertices along a spanning tree, using
-the rotation given by port order, and setting non-tree edges to zero.
+We maximize the orbit of a dart under local switches. Connectivity forces
+the resulting tour to visit every dart. Integrating along that tour gives
+the routing and its area formula.
 -/
 
 @[expose] public section
@@ -23,17 +26,6 @@ noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 
 variable {V : Type} {G : Map V}
-
-/-- Bundle two scalar flows. -/
-abbrev pair {α : Type} (x y : α → ℚ) (a : α) : Plane := (x a,y a)
-
-theorem Flow.pair {l : List (Dart V)} {x y : Dart V → ℚ}
-    (hx : G.Flow l x) (hy : G.Flow l y) : G.Flow l (Map.pair x y) := by
-  constructor
-  · intro v
-    ext <;> simp [Map.pair, Prod.fst_sum, Prod.snd_sum, hx.sum, hy.sum]
-  · intro d hd
-    simp [Map.pair, hx.neg d hd, hy.neg d hd]
 
 theorem list_sum_pair {α : Type} (l : List α) (x y : α → ℚ) :
     (l.map (pair x y)).sum = ((l.map x).sum, (l.map y).sum) := by
@@ -72,229 +64,84 @@ theorem Routing.openLift {l : List (Dart V)} (r : G.Routing l) (hl : l.Nodup) :
     List.map_congr_left fun d hd => Prod.ext (r.agree x d hd) (r.agree y d hd),
     r.area_eq _ _ hx hy⟩
 
+open Equiv Equiv.Perm Euler
 
-namespace Route
-
-abbrev Endo (V : Type) := (Dart V → ℚ) →ₗ[ℚ] (Dart V → ℚ)
-
-/-- A partial merger of vertices on `s`. The boundary list `l` still
-includes both darts of any internal edges not used for merging. -/
-structure Partial (G : Map V) (s : Finset V) (l : List (Dart V)) (R : Endo V) : Prop where
-  nodup : l.Nodup
-  inside (d) : d ∈ l → d.1 ∈ s
-  used (d : Dart V) : d.1 ∈ s → d ∉ l → (G.flip d).1 ∈ s ∧ G.flip d ≠ d
-  agree (x) (d : Dart V) : d.1 ∉ s ∨ d ∈ l → R x d = x d
-  neg (x) (d) : x (G.flip d) = - x d → R x (G.flip d) = - R x d
-  sum (x) : (l.map x).sum = 0 → ∀ v ∈ s, ∑ p, R x (v,p) = 0
-  areas (x y) (hx : (l.map x).sum = 0) (hy : (l.map y).sum = 0) :
-    ∑ v ∈ s, vertexArea (pair (R x) (R y)) v = area (l.map (pair x y))
-
-private theorem partial_empty (G : Map V) : Partial G ∅ [] .id where
-  nodup := by simp
-  inside := by simp
-  used := by simp
-  agree _ _ _ := rfl
-  neg _ _ h := h
-  sum := by simp
-  areas := by simp
-
-
-private theorem partial_singleton (G : Map V) (v : V) :
-    Partial G {v} (List.ofFn fun p => (v,p)) .id where
-  nodup := List.nodup_ofFn.mpr fun _ _ => congrArg Prod.snd
-  inside := by
-    intro d hd
-    obtain ⟨p,rfl⟩ := List.mem_ofFn.mp hd
-    exact Finset.mem_singleton_self _
-  used := by
-    rintro ⟨u,p⟩ h hp
-    have : u = v := Finset.mem_singleton.mp h
-    subst u
-    exact (hp (List.mem_ofFn.mpr ⟨p,rfl⟩)).elim
-  agree _ _ _ := rfl
-  neg _ _ h := h
-  sum x hx := by
-    rw [List.map_ofFn, List.sum_ofFn] at hx
-    simpa using hx
-  areas x y _ _ := by rw [Finset.sum_singleton]; rfl
-
-variable {s : Finset V} {R : Endo V}
-
-/-- Rotate the boundary to start at the edge used to merge. -/
-private theorem Partial.rotate {l k : List (Dart V)}
-    (h : Partial G s (l ++ k) R) : Partial G s (k ++ l) R := by
-  have p : (k ++ l).Perm (l ++ k) := List.perm_append_comm
-  refine ⟨p.symm.nodup h.nodup, fun d hd => h.inside d (p.mem_iff.mp hd),
-    fun d i o => h.used d i (mt p.mem_iff.mpr o),
-    fun x d hd => h.agree x d (hd.imp_right p.mem_iff.mp),
-    h.neg, fun x hx => h.sum x ((p.map x).sum_eq.symm.trans hx), ?_⟩
-
-  intro x y hx hy
-  replace hx := (p.map x).sum_eq.symm.trans hx
-  replace hy := (p.map y).sum_eq.symm.trans hy
-  rw [h.areas x y hx hy, List.map_append, List.map_append]
-  apply area_cycle
-  rw [← List.sum_append, ← List.map_append, list_sum_pair, hx, hy]
-  rfl
-
-private theorem Partial.front {l : List (Dart V)} (h : Partial G s l R)
-    (d : Dart V) (hs : d.1 ∈ s) (hcross : (G.flip d).1 ∉ s) :
-    ∃ k, Partial G s (d::k) R := by
-  have hd : d ∈ l := by
-    by_contra hnot
-    exact hcross (h.used d hs hnot).1
-  obtain ⟨a,b,rfl⟩ := List.append_of_mem hd
-  exact ⟨_, h.rotate⟩
-
-section Merge
-
-variable [DecidableEq V]
-
-private def setEdge (d e : Dart V) (l : List (Dart V)) : Endo V where
-  toFun x a :=
-    if a = d then -(l.map x).sum else if a = e then (l.map x).sum else x a
-  map_add' x y := by
-    funext a
-    have h : (l.map (x+y)).sum = (l.map x).sum + (l.map y).sum := List.sum_map_add
-    simp only [Pi.add_apply, h]
-    split_ifs <;> simp [add_comm]
-  map_smul' c x := by
-    funext a
-    have h : (l.map (c • x)).sum = c • (l.map x).sum := List.sum_map_mul_left ..
-    simp only [Pi.smul_apply, h, RingHom.id_apply]
-    split_ifs <;> simp
-
-private theorem Partial.insert (d e : Dart V) (hflip : G.flip d = e)
-    (hout : e.1 ∉ s)
-    (l k : List (Dart V))
-    (hs : Partial G s (d::l) R)
-    (he : Partial G {e.1} (e::k) .id) :
-    Partial G (insert e.1 s) (l ++ k) (R.comp (setEdge d e l)) := by
-  have hd : d.1 ∈ s := hs.inside d (by simp)
-  have hne : e ≠ d := by rintro rfl; contradiction
-  have hflip' : G.flip e = d := by rw [← hflip, flip_flip]
-  obtain ⟨hdl,hnl⟩ := List.nodup_cons.mp hs.nodup
-  obtain ⟨hek,hnk⟩ := List.nodup_cons.mp he.nodup
-  have lin (a) (ha : a ∈ l) := hs.inside a (List.mem_cons_of_mem _ ha)
-  have kin (a) (ha : a ∈ k) : a.1 = e.1 :=
-    Finset.mem_singleton.mp (he.inside a (List.mem_cons_of_mem _ ha))
-  have kout (a) (ha : a ∈ k) : a.1 ∉ s := by rwa [kin a ha]
-  let z := setEdge d e l
-  have ze x a : z x a =
-      if a = d then -(l.map x).sum else if a = e then (l.map x).sum else x a := rfl
-  have zl x a (ha : a ∈ l) : z x a = x a := by
-    rw [ze, ite_eq_right (by rintro rfl; contradiction), ite_eq_right]
-    rintro rfl
-    exact hout (lin _ ha)
-  have zk x a (ha : a ∈ k) : z x a = x a := by
-    rw [ze, ite_eq_right (by rintro rfl; exact kout _ ha hd),
-        ite_eq_right (by rintro rfl; contradiction)]
-
-  let u := R.comp z
-  have zld x : ((d::l).map (z x)).sum = 0 := by
-    rw [List.map_cons, List.sum_cons, List.map_congr_left (zl x), ze,
-      ite_eq_left rfl, neg_add_cancel]
-  have uk x a (ha : a ∈ k) : u x a = x a :=
-    (hs.agree _ _ (.inl (kout _ ha))).trans (zk _ _ ha)
-  have uke x (hb : ((l++k).map x).sum = 0) : ((e::k).map (u x)).sum = 0 := by
-    have ue : u x e = (l.map x).sum :=
-      (hs.agree (z x) e (.inl hout)).trans (by rw [ze, ite_eq_right hne, ite_eq_left rfl])
-    simpa [List.map_congr_left (uk x), ue] using hb
-  constructor
-  · exact List.nodup_append.mpr ⟨hnl,hnk,fun a ha b hb eq => kout a (eq ▸ hb) (lin a ha)⟩
-  · intro a ha
-    rcases List.mem_append.mp ha with hl|hk
-    · exact Finset.mem_insert_of_mem (lin _ hl)
-    · simp [kin _ hk]
-  · intro a ha hm
-    by_cases had : a = d
-    · subst a
-      simpa [hflip] using hne
-    by_cases hae : a = e
-    · subst a
-      exact ⟨by rw [hflip']; exact Finset.mem_insert_of_mem hd, hflip'.symm ▸ hne.symm⟩
-    simp only [List.mem_append, not_or] at hm
-    rcases Finset.mem_insert.mp ha with ha|ha
-    · obtain ⟨i,j⟩ := he.used a (Finset.mem_singleton.mpr ha) (by simp [hae, hm.2])
-      exact ⟨by simp [Finset.mem_singleton.mp i], j⟩
-
-    · obtain ⟨i,j⟩ := hs.used a ha (by simp [had, hm.1])
-      exact ⟨Finset.mem_insert_of_mem i, j⟩
-  · rintro x a (ha|ha)
-    · simp only [Finset.mem_insert, not_or] at ha
-      exact (hs.agree (z x) a (.inl ha.2)).trans
-        (by rw [ze, ite_eq_right (by rintro rfl; exact ha.2 hd),
-              ite_eq_right (by rintro rfl; exact ha.1 rfl)])
-    · rcases List.mem_append.mp ha with hl|hk
-      · exact (hs.agree _ _ (.inr (by simp [hl]))).trans (zl _ _ hl)
-      · exact uk _ _ hk
-  · intro x a hx
-    refine hs.neg (z x) a ?_
-    rw [ze, ze]
-    have hd : G.flip a = d ↔ a = e := G.involutive.eq_iff.trans (by rw [hflip])
-    have he : G.flip a = e ↔ a = d := G.involutive.eq_iff.trans (by rw [hflip'])
-    simp only [hd, he, hx]
-    split_ifs <;> simp_all only [neg_neg]
-  · intro x hx v hv
-    rcases Finset.mem_insert.mp hv with rfl|h
-    · exact he.sum _ (uke _ hx) _ (Finset.mem_singleton_self _)
-    · exact hs.sum _ (zld _) _ h
-
-  · intro x y hx hy
-    rw [Finset.sum_insert hout, add_comm]
-    have al := hs.areas _ _ (zld x) (zld y)
-    have ak := he.areas _ _ (uke x hx) (uke y hy)
-    have drop {p : Dart V} {L : List (Dart V)} {X Y : Dart V → ℚ}
-        (hX : ((p::L).map X).sum = 0) (hY : ((p::L).map Y).sum = 0)
-        (eX : ∀ a ∈ L, X a = x a) (eY : ∀ a ∈ L, Y a = y a) :
-        area ((p::L).map (pair X Y)) = area (L.map (pair x y)) := by
-      have h : ((p::L).map (pair X Y)).sum = 0 := by rw [list_sum_pair,hX,hY]; rfl
-      rw [List.map_cons,List.sum_cons] at h
-      rw [List.map_cons, area_cons_closed _ _ h,
-        List.map_congr_left (g := pair x y) (fun a ha => Prod.ext (eX a ha) (eY a ha))]
-    rw [drop (zld x) (zld y) (zl x) (zl y)] at al
-    rw [drop (uke x hx) (uke y hy) (uk x) (uk y), Finset.sum_singleton] at ak
-    rw [List.map_append, area_append_closed]
-    · exact congrArg₂ _ al ak
-    · rw [← List.sum_append, ← List.map_append, list_sum_pair, hx, hy]
-      rfl
-
-
-end Merge
-
-private theorem partial_univ [Fintype V] (conn : G.Preconn) :
-    ∃ l R, Partial G Finset.univ l R := by
+private theorem tour [Fintype V] (conn : G.Preconn) (a : Dart V) :
+    ∃ (n : ℕ) (e : Fin (n+1) ≃ Dart V) (σ : Perm (Dart V)),
+      (∀ i, e (i+1) = σ (e i)) ∧ ∀ d,
+        (σ d = rot d ∧ σ (G.flip d) = rot (G.flip d)) ∨
+        (σ d = rot (G.flip d) ∧ σ (G.flip d) = rot d) := by
   classical
-  cases isEmpty_or_nonempty V
-  · rw [Finset.univ_eq_empty]
-    exact ⟨_,_,partial_empty G⟩
-  let v : V := Classical.ofNonempty
-  let T := Finset.univ.filter fun s => v ∈ s ∧ ∃ l R, Partial G s l R
-  have ne : T.Nonempty := ⟨{v}, Finset.mem_filter.mpr
-    ⟨Finset.mem_univ _, Finset.mem_singleton_self _, _,_,partial_singleton G v⟩⟩
-  obtain ⟨s,hs,hmax⟩ := T.exists_max_image Finset.card ne
-  obtain ⟨hv,l,R,hp⟩ := (Finset.mem_filter.mp hs).2
-  have all : s = Finset.univ := by
-    apply Finset.eq_univ_of_forall
-    intro w
-    refine (conn v w).induct (P := (· ∈ s)) hv ?_
-    intro u i hu
-    by_contra hout
-    let d := (u,i)
-    let e := G.flip d
-    obtain ⟨l, hl⟩ := hp.front d hu hout
-    have hx : (G.flip e).1 ∉ ({e.1} : Finset V) := by
-      rw [show G.flip e = d from G.flip_flip d, Finset.mem_singleton]
-      exact fun h => hout (h ▸ hu)
-    obtain ⟨k,hk⟩ := (partial_singleton G e.1).front e (Finset.mem_singleton_self _) hx
-    have h := hmax _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-      Finset.mem_insert_of_mem hv, _,_, Partial.insert d e rfl hout l k hl hk⟩)
-    rw [Finset.card_insert_of_notMem hout] at h
-    omega
-  exact ⟨l,R,all ▸ hp⟩
-
-
-end Route
+  let legal (σ : Perm (Dart V)) := ∀ d, σ d = rot d ∨ σ d = rot (G.flip d)
+  let orbit (σ : Perm (Dart V)) := Finset.univ.filter (σ.SameCycle a)
+  have mem (σ : Perm (Dart V)) x : x ∈ orbit σ ↔ σ.SameCycle a x := by simp [orbit]
+  obtain ⟨σ,hσ,hmax⟩ := (Finset.univ.filter legal).exists_max_image
+    (fun σ => (orbit σ).card) ⟨rot, Finset.mem_filter.mpr ⟨Finset.mem_univ _,fun _ => .inl rfl⟩⟩
+  replace hσ := (Finset.mem_filter.mp hσ).2
+  have choices d : (σ d = rot d ∧ σ (G.flip d) = rot (G.flip d)) ∨
+      (σ d = rot (G.flip d) ∧ σ (G.flip d) = rot d) := by
+    have hd := hσ d
+    have hf := hσ (G.flip d)
+    rw [G.flip_flip] at hf
+    have := σ.injective.ne (a₁ := d) (a₂ := G.flip d)
+    grind
+  have closed d (hd : σ.SameCycle a d) : σ.SameCycle a (G.flip d) := by
+    by_contra he
+    let τ := σ * swap d (G.flip d)
+    have good : legal τ := by
+      intro x
+      by_cases h : x = d
+      · subst x; simpa [τ] using (choices d).elim (fun h => Or.inr h.2) (fun h => Or.inl h.2)
+      by_cases h' : x = G.flip d
+      · subst x; simpa [τ] using (hσ d).symm
+      simpa [τ, swap_apply_of_ne_of_ne h h'] using hσ x
+    have wide (x) (hx : σ.SameCycle a x) : τ.SameCycle (G.flip d) x := by
+      obtain ⟨n,rfl⟩ := (hd.symm.apply_left.trans hx).exists_nat_pow_eq
+      clear hx
+      have base : τ.SameCycle (G.flip d) (σ d) := by
+        simpa [τ] using (SameCycle.refl τ (G.flip d)).apply_right
+      induction n with
+      | zero => simpa using base
+      | succ n ih =>
+        rw [pow_succ', mul_apply]
+        by_cases h : (σ ^ n) (σ d) = d
+        · rwa [h]
+        have h' : (σ ^ n) (σ d) ≠ G.flip d := fun e => he (e ▸ by simpa using hd)
+        simpa [τ, swap_apply_of_ne_of_ne h h'] using ih.apply_right
+    have inc (x) (hx : σ.SameCycle a x) := (wide a (.refl _ _)).symm.trans (wide x hx)
+    apply (hmax τ (Finset.mem_filter.mpr ⟨Finset.mem_univ _,good⟩)).not_gt
+    exact Finset.card_lt_card ⟨fun x hx => (mem _ _).mpr (inc x ((mem _ _).mp hx)),
+      fun h => he ((mem _ _).mp (h ((mem _ _).mpr (wide a (.refl _ _)).symm)))⟩
+  have vertex (d) (hd : σ.SameCycle a d) (r : Port) : σ.SameCycle a (d.1,r) := by
+    have all := cycle_induction (P := fun i : Port => σ.SameCycle a (d.1,d.2+i))
+      (by simpa using hd) (fun i hi => by
+        rw [← add_assoc]
+        change σ.SameCycle a (rot (d.1,d.2+i))
+        rcases choices (d.1,d.2+i) with h|h
+        · exact h.1 ▸ hi.apply_right
+        · exact h.2 ▸ (closed _ hi).apply_right)
+    simpa using all (r - d.2)
+  have full (d : Dart V) : σ.SameCycle a d :=
+    (conn a.1 d.1).induct (P := fun v => ∀ r, σ.SameCycle a (v,r))
+      (vertex a (.refl _ _)) (fun u i hu => vertex _ (closed _ (hu i))) d.2
+  have cyc : σ.IsCycleOn (↑(Finset.univ : Finset (Dart V))) :=
+    ⟨σ.bijOn (by simp), fun x _ y _ => (full x).symm.trans (full y)⟩
+  obtain ⟨n,hn⟩ := Nat.exists_eq_succ_of_ne_zero
+    (Finset.Nonempty.card_pos (Finset.univ_nonempty_iff.mpr ⟨a⟩)).ne'
+  rw [Nat.succ_eq_add_one] at hn
+  let f (i : Fin (n+1)) := (σ ^ i.val) a
+  have surj : Function.Surjective f := by
+    intro b
+    obtain ⟨m, hm, h⟩ := cyc.exists_pow_eq (Finset.mem_univ a) (Finset.mem_univ b)
+    exact ⟨⟨m,hn ▸ hm⟩, h⟩
+  refine ⟨n, ofBijective f ((Fintype.bijective_iff_surjective_and_card f).mpr
+    ⟨surj, by rw [Fintype.card_fin, ← hn, Finset.card_univ]⟩), σ, ?_, choices⟩
+  intro i
+  change (σ ^ (i+1).val) a = σ ((σ ^ i.val) a)
+  rw [Fin.val_add_one, ← mul_apply, ← pow_succ']
+  split
+  · subst i; simpa [hn] using (cyc.pow_card_apply (Finset.mem_univ a)).symm
+  · rfl
 
 theorem sum_map_ite_filter {α M : Type} [AddMonoid M]
     (p : α → Prop) [DecidablePred p] (l : List α) (f : α → M) :
@@ -314,55 +161,80 @@ theorem area_map_ite_filter {α : Type}
     rw [List.map_cons, area_cons, ih, sum_map_ite_filter]
     by_cases h : p a <;> simp [h,area_cons]
 
-namespace Route
-
-private def wipe (p : Dart V → Prop) [DecidablePred p] : Endo V where
-  toFun x d := if p d then x d else 0
-  map_add' x y := by funext d; by_cases h : p d <;> simp [h]
-  map_smul' c x := by funext d; by_cases h : p d <;> simp [h]
-
-end Route
-
-
 theorem exists_routing [Finite V] (conn : G.Preconn)
     (p : Dart V → Prop) (fixed : ∀ d, p d → G.flip d = d) :
     ∃ l, l.Nodup ∧ (∀ d, d ∈ l ↔ p d) ∧ Nonempty (G.Routing l) := by
   classical
   let := Fintype.ofFinite V
-  obtain ⟨l,R,h⟩ := Route.partial_univ conn
-  let l' := l.filter (p ·)
-  have mem d : d ∈ l' ↔ p d := by
-    simp only [l', List.mem_filter, decide_eq_true_eq]
-    refine ⟨And.right, fun pd => ⟨?_, pd⟩⟩
-    by_contra hd
-    exact (h.used d (Finset.mem_univ _) hd).2 (fixed d pd)
-  let Z := Route.wipe p
-  have Z_def x d : Z x d = if p d then x d else 0 := rfl
-  have sumZ x : (l.map (Z x)).sum = (l'.map x).sum := sum_map_ite_filter p l x
-  refine ⟨l', h.nodup.filter _, mem, ⟨R.comp Z, ?_, ?_, ?_⟩⟩
-  · intro x d hd
-    exact (h.agree _ _ (.inr (List.mem_filter.mp hd).1)).trans (ite_eq_left ((mem d).mp hd))
-  · intro x hb
+  rcases isEmpty_or_nonempty V with h|h
+  ·
+    exact ⟨[], by simp, fun d => isEmptyElim d,
+      ⟨0, by simp, fun _ _ => ⟨fun v => isEmptyElim v,fun d => isEmptyElim d⟩,
+        by simp [totalArea_eq]⟩⟩
+  obtain ⟨n,e,σ,next_eq,choice⟩ := tour conn (Classical.arbitrary V,0)
+  let l := (List.ofFn e).filter (p ·)
+  have hl : l.Nodup := (List.nodup_ofFn.mpr e.injective).filter _
+  have mem d : d ∈ l ↔ p d := by
+    simp only [l,List.mem_filter,decide_eq_true_eq,List.mem_ofFn,e.surjective d,true_and]
+  let Z (d : Dart V) : (Dart V → ℚ) →ₗ[ℚ] ℚ := if p d then LinearMap.proj d else 0
+  have z d x : Z d x = if p d then x d else 0 := by unfold Z; split <;> rfl
+  have sumZ x (hx : (l.map x).sum = 0) : ∑ i, Z (e i) x = 0 := by
+    simpa only [z,List.map_ofFn,List.sum_ofFn,Function.comp_apply] using
+      (sum_map_ite_filter p (List.ofFn e) x).trans hx
+  obtain ⟨C,hC⟩ := linear_potential fun i => Z (e i)
+  let c (d : Dart V) := C (e.symm d)
+  have arc x (hx : (l.map x).sum = 0) (i) : c (e (i+1)) x - c (e i) x = Z (e i) x := by
+    simpa only [c, Equiv.symm_apply_apply] using hC x (sumZ x hx) i
+  have delta x (hx : (l.map x).sum = 0) d : c (σ d) x - c d x = Z d x := by
+    simpa only [next_eq,Equiv.apply_symm_apply] using arc x hx (e.symm d)
+  let R : (Dart V → ℚ) →ₗ[ℚ] (Dart V → ℚ) :=
+    LinearMap.pi fun d => if p d then LinearMap.proj d else c (rot d) - c d
+  have agree x d (hd : p d) : R x d = x d := by simp [R,hd]
+  have grad x (hx : (l.map x).sum = 0) d : c (rot d) x - c d x = R x d := by
+    by_cases hd : p d
+    · have hσ : σ d = rot d := by simpa [fixed d hd] using (choice d).imp And.left And.left
+      simpa [hσ, z, hd, agree x d hd] using delta x hx d
+    · simp [R,hd]
+  have edge d (hd : d ∉ l) :
+      (∀ x, (l.map x).sum = 0 → R x d = 0 ∧ R x (G.flip d) = 0) ∨
+      (∀ x, (l.map x).sum = 0 → R x d = c (G.flip d) x - c d x ∧
+        R x (G.flip d) = c d x - c (G.flip d) x) := by
+    have h := mt (mem d).mpr hd
+    have h' : ¬p (G.flip d) := fun ht => h (by rwa [← G.flip_flip d, fixed _ ht])
+    rcases choice d with hσ|hσ
+    · left; intro x hx
+      simpa only [hσ.1,hσ.2,grad x hx,z,ite_eq_right h,ite_eq_right h'] using
+        And.intro (delta x hx d) (delta x hx (G.flip d))
+    · right; intro x hx
+      have aux := And.intro (delta x hx d) (delta x hx (G.flip d))
+      simp only [hσ.1,hσ.2,z,ite_eq_right h,ite_eq_right h',sub_eq_zero] at aux
+      rw [← grad x hx,← grad x hx,aux.1,aux.2]
+      exact ⟨rfl,rfl⟩
+  have flow x (hx : (l.map x).sum = 0) : G.Flow l (R x) := by
     constructor
     · intro v
-      exact h.sum (Z x) ((sumZ x).trans hb) _ (Finset.mem_univ _)
+      simp only [← grad x hx, Finset.sum_sub_distrib]
+      exact sub_eq_zero.mpr (Equiv.sum_comp (Equiv.addRight 1) fun p => c (v,p) x)
     · intro d hd
-      have ne := mt (mem d).mpr hd
-      have nf : ¬p (G.flip d) := by
-        intro hf
-        have : d = G.flip d := (G.flip_flip d).symm.trans (fixed _ hf)
-        exact ne (by rwa [this])
-      exact h.neg _ _ (by rw [Z_def, Z_def, ite_eq_right ne, ite_eq_right nf, neg_zero])
-
-  · intro x y hx hy
-    rw [totalArea_eq]
-    refine (h.areas _ _ ((sumZ x).trans hx) ((sumZ y).trans hy)).trans ?_
-    rw [show pair (Z x) (Z y) = (fun d => if p d then pair x y d else 0) by
-      funext d
-      unfold pair
-      rw [Z_def,Z_def]
-      split <;> rfl]
-    exact area_map_ite_filter p l _
+      rcases edge d hd with h|h <;> simp [(h x hx).1,(h x hx).2]
+  refine ⟨l,hl,mem,⟨R,fun x d hd => agree x d ((mem d).mp hd),flow,?_⟩⟩
+  intro x y hx hy
+  let g d := (2*c d x + R x d)*R y d
+  have neg d (hd : d ∉ l) : g (G.flip d) = -g d := by
+    rcases edge d hd with h|h <;>
+      simp only [g,(h x hx).1,(h x hx).2,(h y hy).1,(h y hy).2] <;> ring
+  rw [Net.totalFormula _ _ (fun d => c d x) (funext (grad x hx)) (flow y hy), Fintype.sum_prod_type]
+  refine (sum_boundary_eq hl (fun d hd => fixed d ((mem d).mp hd)) neg).symm.trans ?_
+  have xy : (fun d => if p d then pair x y d else 0) = fun d => (Z d x, Z d y) := by
+    funext d; rw [z,z]; split <;> rfl
+  rw [← sum_map_ite_filter p, ← area_map_ite_filter p, xy, List.map_ofFn, List.map_ofFn,
+      List.sum_ofFn]
+  refine Eq.trans ?_ (area_formula (fun i => Z (e i) x) _ (fun i => c (e i) x)
+        (arc x hx) (sumZ y hy)).symm
+  refine Finset.sum_congr rfl fun i _ => ?_
+  by_cases h : p (e i)
+  · simp [g, z, h, agree x _ h, agree y _ h]
+  · simp [z,h]
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 

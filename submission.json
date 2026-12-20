@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Replaces lattice transference by finite Fejér averaging and the interpolation-and-limit step by an exact eight-row construction; drops the last interval-arithmetic dependencies."
+  "summary": "Carries exact integer tests through uncrossing and rounds once per patch; one pairwise grid consistency test now serves both row and column records."
 }

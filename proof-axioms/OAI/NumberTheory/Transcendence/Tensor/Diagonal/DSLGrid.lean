@@ -1,4 +1,4 @@
-module
+module -- Pairwise grid for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
@@ -201,7 +201,7 @@ variable {α : Type} {lab : α → Fin b → Bool} {wt : α → ℤ}
   (L : RealizationLoom lab wt n m)
 
 abbrev State (v : V n m) :=
-  {q : Bool × L.Word // L.ok v.1 v.2 q.1 q.2}
+  {q : L.Word × L.Word // L.ok v.1 v.2 q.1 q.2}
 
 def name {X : Type} [Finite X] (x : X) : ℕ := Finite.equivFin X x
 
@@ -211,7 +211,7 @@ theorem name_lt {X : Type} [Finite X] (x : X) : name x < Nat.card X :=
 theorem name_inj {X : Type} [Finite X] : Function.Injective (name (X:=X)) :=
   Fin.val_injective.comp (Finite.equivFin X).injective
 
-/-- Carry column word on vertical edges, row bit on horizontal edges. -/
+/-- Carry column word on vertical edges, row word on horizontal edges. -/
 def label {v : V n m} (s : State L v) (p : Port) : ℕ :=
   if p = 0 ∨ p = 2 then name s.val.2 else name s.val.1
 
@@ -314,24 +314,19 @@ theorem value (x : Fin b → Bool) :
       true_and]
 
 theorem small {w : ℕ} (h : Nat.card L.Word ≤ 2^w) :
-    (slab L).Small ((n+1)*(m+1)) (w+1) where
+    (slab L).Small ((n+1)*(m+1)) (w+w) where
   size := by
     change Nat.card (V n m) ≤ _
     simp [V]
   small (v : V n m) := by
-    have hl (s : State L v) (p : Port) : label L s p < 2^(w+1) := by
+    have hl (s : State L v) (p : Port) : label L s p < 2^(w+w) := by
       unfold label
-      split
-      · exact (name_lt _).trans_le (h.trans (Nat.pow_le_pow_right (by decide) (by omega)))
-      · exact (name_lt _).trans_le (by
-          have := Nat.pow_le_pow_right (by decide : 0 < 2) (show 1 ≤ w+1 by omega)
-          simpa [Nat.card_eq_fintype_card] using this)
+      split <;> exact (name_lt _).trans_le (h.trans (Nat.pow_le_pow_right (by decide) (by omega)))
     refine ⟨?_, hl, hl, ?_⟩
-    · calc
-        Nat.card (State L v) ≤ Nat.card (Bool × L.Word) :=
-          Nat.card_le_card_of_injective _ Subtype.val_injective
-        _ = 2 * Nat.card L.Word := by rw [Nat.card_prod]; simp [Nat.card_eq_fintype_card]
-        _ ≤ _ := by rw [pow_succ']; exact Nat.mul_le_mul_left _ h
+    · have bd : Nat.card (State L v) ≤ Nat.card (L.Word × L.Word) :=
+        Nat.card_le_card_of_injective _ Subtype.val_injective
+      rw [Nat.card_prod] at bd
+      exact bd.trans (by rw [pow_add]; exact Nat.mul_le_mul h h)
     · intro (s : State L v)
       change |if v = (0,0) then L.score s.val.2 else 1| ≤ 1
       split
@@ -348,7 +343,7 @@ not total derivation size. -/
 public theorem Codec.Fast.slab {α : Type} {c : Codec α} {w k b : ℕ} (h : c.Fast w k)
     {lab : α → Fin b → Bool} (hl : (Codec.word (Fin b)).Easy w c.src k lab)
     {wt : α → ℤ} (hw : Digits w c.src k wt) (hs : ∀ a, |wt a| ≤ 1) :
-    ∃ s : Slab b, s.Small ((b+k+6)^4) (w+10) ∧
+    ∃ s : Slab b, s.Small ((b+k+6)^4) (2*w+16) ∧
       ∀ x, s.value x = ∑ᶠ a, if lab a = x then wt a else 0 := by
   have hs' (a) : (wt a).natAbs ≤ 1 := by
     have := abs_le.mp (hs a)
@@ -358,15 +353,14 @@ public theorem Codec.Fast.slab {α : Type} {c : Codec α} {w k b : ℕ} (h : c.F
   have hm : k + (2+b)*k ≤ m+1 := by unfold m; rw [Nat.mul_succ, Nat.succ_mul (2+b)]; omega
   obtain ⟨L,hL⟩ := h.loom hl hw hs' hb hm
   refine ⟨_, (small L hL).mono ?_ (by omega), value L⟩
-  have hn : 2+c.len+m+1 ≤ (b+k+6)^2 :=
+  have hn : m+1 ≤ (b+k+6)^2 :=
     calc
       _ ≤ (2+b+2)*(k+2) := by
-        have := h.len_le
         unfold m
         rw [Nat.mul_succ _ (k+1), Nat.succ_mul (2+b+1)]
         omega
       _ ≤ _ := by rw [pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
   rw [show 4 = 2+2 from rfl, pow_add]
-  exact Nat.mul_le_mul hn (by omega)
+  exact Nat.mul_le_mul hn hn
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

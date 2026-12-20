@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Shared.Batcher
@@ -248,7 +248,7 @@ section
 variable [LinearOrder α]
 
 private theorem sorter_output (x : Block b α) :
-    (sorter b α).output x = sort b true x :=
+    (sorter b α).output x = sort x :=
   logbook_last x
 
 theorem sorter_depth (b : ℕ) (α : Type) [LinearOrder α] :
@@ -262,14 +262,13 @@ theorem sorter_monotone (x : Block b α) : Monotone ((sorter b α).output x) := 
 theorem sorter_sum {A : Type*} [AddCommMonoid A] (x : Block b α) (f : α → A) :
     ∑ i, f ((sorter b α).output x i) = ∑ i, f (x i) := by
   rw [sorter_output]
-  simpa only [List.map_ofFn, List.sum_ofFn, Function.comp_apply]
-      using ((sort_perm b true x).map f).sum_eq
+  simpa only [List.map_ofFn, List.sum_ofFn, Function.comp_apply] using ((sort_perm x).map f).sum_eq
 
 theorem sorter_eq_iff (x : Block b α) : (sorter b α).output x = x ↔ Monotone x := by
   refine ⟨fun h => h ▸ sorter_monotone x, fun hx => ?_⟩
   rw [sorter_output]
-  exact List.ofFn_injective ((sort_perm b true x).eq_of_pairwise' (r := (· ≤ ·))
-    (List.pairwise_ofFn.mpr (fun _ _ h => sort_monotone _ _ h.le))
+  exact List.ofFn_injective ((sort_perm x).eq_of_pairwise' (r := (· ≤ ·))
+    (List.pairwise_ofFn.mpr (fun _ _ h => sort_monotone _ h.le))
     (List.pairwise_ofFn.mpr (fun _ _ h => hx h.le)))
 
 theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ}

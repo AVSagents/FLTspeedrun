@@ -1,4 +1,4 @@
-module
+module -- Shared consistency argument for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 
@@ -154,7 +154,7 @@ variable {S D : Signals σ} {q : ℕ}
 
 abbrev Script (k q : ℕ) := Fin k → Fin q → Bool
 
-private theorem helpers (hq : max 4 w ≤ q) (h : Makes w S k D)
+theorem helpers (hq : max 4 w ≤ q) (h : Makes w S k D)
     (I : Type) :
     ∃ H : σ → Script k q,
       ∀ (E : I → Set σ), (∀ i j, (E i ∩ E j).Nonempty) →

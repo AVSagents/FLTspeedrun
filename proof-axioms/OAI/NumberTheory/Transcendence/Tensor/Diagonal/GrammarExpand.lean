@@ -1,4 +1,4 @@
-module
+module -- Arbitrary finite patch types for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReset
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Clip
@@ -312,7 +312,7 @@ variable (d : U.Desc) (hd : d.terms = 0)
 
 private def fresh : Alt d where
   W := {
-    V := Fin t.n
+    V := t.V
     finite := inferInstance
     nonempty := ⟨(t.leg ⟨0,d.k_pos hd⟩).1⟩
     G := t.G
@@ -351,8 +351,7 @@ private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
   lower := ht.lower
   upper := ht.upper
   size := by
-    change Nat.card (Fin t.n) ≤ _
-    rw [Nat.card_fin]
+    change Nat.card t.V ≤ _
     have := t.size
     have := d.k_le
     omega
@@ -368,14 +367,15 @@ private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
   shrink := by
     unfold allowance Alt.mass
     dsimp only [fresh]
-    rw [Multiset.sum_tab, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+    let := Fintype.ofFinite t.V
+    rw [Multiset.sum_tab, Finset.sum_const, Finset.card_univ, Fintype.card_eq_nat_card, smul_eq_mul]
     split
     · rw [pow_zero, mul_one]
       refine le_trans (Nat.mul_le_mul_left _ t.size) ?_
       have : 4*p.a*(3*d.k) = p.rate*d.k := by unfold rate; ring
       omega
     · rename_i he
-      have : t.n ≤ 12*p.K := by
+      have : Nat.card t.V ≤ 12*p.K := by
         have := t.size
         have := d.k_le
         have := d.small

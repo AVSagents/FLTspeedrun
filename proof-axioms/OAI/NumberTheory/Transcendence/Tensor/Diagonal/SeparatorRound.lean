@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT4, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorDecision
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorBlock
 
@@ -45,7 +45,10 @@ def counts (Q : ℕ) (i : Fin M) (a : Header M) (j : Fin M) (b : Header M) :
   | some (.inr (.inr k)) => j = targetsOf a k ∧
       Before j i (loadOf Q b) (loadOf Q a) ∧ b.1 = j
 
-open Classical in
+instance (Q : ℕ) (i j : Fin M) (a b : Header M) (s : DartStat) :
+    Decidable (counts Q i a j b s) := by
+  rcases s with _ | (k | (k | k)) <;> unfold counts <;> infer_instance
+
 def weight (Q : ℕ) (e : Env (Fin M × Header M)) : Stat → ℕ
   | none => 1
   | some s => ∑ t : Port, if e.self.1 ≠ (e.nbr t).1.1 ∧
@@ -74,7 +77,6 @@ abbrev total := Block.tot (system M Q) G p (h ∘ p)
 
 theorem totalVol (i) : total G p Q h i none = vol p i := rfl
 
-open Classical in
 theorem census (i) (s : DartStat) :
     total G p Q h i (some s) =
       ∑ j, if counts Q i (h i) j (h j) s then wt G p i j else 0 := by
@@ -86,35 +88,6 @@ theorem census (i) (s : DartStat) :
       rfl
   · rfl
 
-theorem totalDeg (i) : total G p Q h i (some none) = degree G p i := by
-  simp [census, counts, degree]
-
-theorem totalLess (i k) :
-    total G p Q h i (some (less k)) = below (wt G p i) (targetsOf (h i) k) := by
-  classical
-  rw [census, below]
-  exact sum_congr rfl fun _ _ => by apply if_congr <;> rfl
-
-theorem totalMass (i k) :
-    total G p Q h i (some (mass k)) = wt G p i (targetsOf (h i) k) := by
-  rw [census, sum_eq_single_of_mem (targetsOf (h i) k) (mem_univ _)]
-  · rw [ite_eq_left]; rfl
-  · exact fun _ _ e => by rw [ite_eq_right]; exact e
-
-theorem totalElig (i k) :
-    let j := targetsOf (h i) k
-    total G p Q h i (some (eligible k)) =
-      if Before j i (loadOf Q (h j)) (loadOf Q (h i)) ∧ (h j).1 = j then wt G p i j else 0 := by
-  classical
-  intro j
-  rw [census, sum_eq_single_of_mem j (mem_univ _)]
-  · apply if_congr
-    · exact and_iff_right rfl
-    · rfl
-    · rfl
-  · intro _ _ hj
-    rw [ite_eq_right]; exact fun e => hj e.1
-
 theorem solution_iff :
     Block.Solution (system M Q) G p h ↔
     (∀ i, volOf (h i) = vol p i) ∧
@@ -122,18 +95,21 @@ theorem solution_iff :
     (∀ i, targetsOf (h i) = targets G p i) ∧
     Rule G p Q (fun i => (h i).1) := by
   change (∀ i, Check Q i (h i) (total G p Q h i)) ↔ _
-  simp only [Check, totalVol, totalDeg, totalLess, totalMass, forall_and]
+  simp only [Check, totalVol, census, counts, less, mass, eligible, ite_and, sum_ite_eq',
+    mem_univ, ↓reduceIte, forall_and]
   refine and_congr_right fun hv => and_congr_right fun hd => ?_
-  simp only [hd, degree, hit_iff, ←funext_iff]
+  simp only [hd, ← below.eq_def, hit_iff, ←funext_iff]
   refine and_congr_right fun ht => ?_
   have ht (i) : targetsOf (h i) = targets G p i := congrFun ht i
   have hl (i) : loadOf Q (h i) = load G p Q i := by rw [loadOf, hv, hd]; rfl
-  have ok (i k) : loadOf Q (h i) < 1024 * Q * total G p Q h i (some (eligible k)) ↔
-      Ok G p Q (fun j => (h j).1) i (targets G p i k) := by
-    rw [totalElig, ht, hl, hl, Ok, ← and_assoc]
+  have ok (i j : Fin M) : loadOf Q (h i) < 1024 * Q *
+      (if Before j i (loadOf Q (h j)) (loadOf Q (h i)) then
+        if (h j).1 = j then wt G p i j else 0 else 0) ↔
+      Ok G p Q (fun j => (h j).1) i j := by
+    rw [←ite_and, hl, hl, Ok, ← and_assoc]
     split
-    · next h => exact (and_iff_right h).symm
-    · next h => simp [h]
+    · next e => exact (and_iff_right e).symm
+    · next e => simp [e]
   simp only [ok, ht]
   rfl
 

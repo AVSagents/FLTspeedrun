@@ -1,4 +1,4 @@
-module
+module -- Adapted from OpenAI for ShortFLT4.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarKnit
@@ -68,11 +68,9 @@ end Slab
 
 namespace Grammar
 
-/-- Record and socket encodability. -/
+/-- Record and charge encodability. -/
 structure Tiny {b : ℕ} {D : Type} (L : Kit b D) (width height : ℕ) : Prop where
   records : Nat.card L.R ≤ 2^width
-  finiteKey : Finite L.K
-  alphabet : Nat.card L.K ≤ 2^width
   charge (r : L.R) (d : D) : |L.charge r d| ≤ 2^height
 
 /-- Result of compressing a library of slabs. -/

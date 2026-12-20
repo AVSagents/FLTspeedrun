@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT3, adapted from OpenAI.
+module -- Simplified for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostVerify
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Jobs
@@ -187,17 +187,7 @@ theorem test_legal : Test (arityGate s) (dataCodec s).src (testBudget s) S.Legal
   let g (h : s.Header) : Data s := (some h, S.exterior h)
   have he (a : Data s) :
       (a = (none, blank s) ∨ a ∈ Set.range f ∨ a ∈ Set.range g) ↔ S.Legal a := by
-    constructor
-    · rintro (rfl|⟨r, rfl⟩|⟨h, rfl⟩)
-      · exact ⟨none, rfl⟩
-      · exact ⟨some r, rfl⟩
-      · rfl
-    · rcases a with ⟨_|h, b⟩
-      · rintro ⟨_|r, rfl⟩
-        · exact Or.inl rfl
-        · exact Or.inr (Or.inl ⟨r, rfl⟩)
-      · intro e
-        exact Or.inr (Or.inr ⟨h, Prod.ext rfl e⟩)
+    rcases a with ⟨_|h, b⟩ <;> simp [Legal, Set.mem_range, f, g, Option.exists, padded, eq_comm]
   have hb := (Easy.id (dataCodec s) (w := arityGate s) (k := 0)).eq_const (none, blank s)
   have hf : S.data.row.Easy (arityGate s) ((dataCodec s).ofFn f) 0 id :=
     Easy.of_patch (easy_payload_iff.mp (Easy.from_input (dataCodec s) f).snd).1
@@ -237,26 +227,15 @@ def ext (h : s.Header) : Packet s :=
 
 theorem allowed_none (u) :
     Allowed J.input none u ↔ ∃ a, J.ord a = u := by
-  rw [J.ok]
-  constructor
-  · rcases u with ⟨b, y⟩
-    dsimp only
-    rintro ⟨⟨a, e⟩, rfl⟩
-    change S.padded a = b at e
-    subst b
-    exact ⟨a, rfl⟩
-  · rintro ⟨a, rfl⟩
-    exact ⟨⟨a, rfl⟩, rfl⟩
+  rcases u with ⟨b, y⟩
+  simp only [J.ok, Legal, Set.mem_range, ord, Packet.mk.injEq, ← exists_and_right]
+  exact exists_congr fun a => and_congr_right fun e => by rw [e]
 
 theorem allowed_some (h u) :
     Allowed J.input (some h) u ↔ J.ext h = u := by
-  rw [J.ok]
-  constructor
-  · rcases u with ⟨b, y⟩
-    dsimp only [Legal]
-    rintro ⟨rfl, rfl⟩
-    rfl
-  · rintro rfl; exact ⟨rfl, rfl⟩
+  rcases u with ⟨b, y⟩
+  simp only [J.ok, Legal, ext, Packet.mk.injEq]
+  exact and_congr_right fun e => by rw [e]
 
 theorem ord_injective : Function.Injective J.ord :=
   fun _ _ e => S.padded_injective (congrArg Packet.body e)
@@ -334,14 +313,10 @@ theorem box_plans (c : A.Coord) :
       A.charges (contents a) c + ∑ p, A.extCharge p (J.input p) c := by
   refine (J.sum_plans i a (fun y => notesAmt y.notes (S.box c)) (blank_notes _)).trans ?_
   congr 1
-  · rw [Soup.charges]
-    generalize contents a = m
-    induction m using Multiset.induction_on with
-    | empty => simp
-    | cons r m ih =>
-      rw [Multiset.map_cons, Multiset.map_cons, Multiset.sum_cons, Multiset.sum_cons,
-        ih, Pi.add_apply]
-      exact congrArg (· + _) (S.notes_box S.rowEm r c)
+  · let ev := Pi.evalAddMonoidHom (fun _ : A.Coord => ℤ) c
+    refine Eq.trans ?_ (map_multiset_sum ev ((contents a).map A.charge)).symm
+    rw [Multiset.map_map]
+    exact congrArg (fun f => ((contents a).map f).sum) (funext fun r => S.notes_box S.rowEm r c)
   · exact Finset.sum_congr rfl fun p _ => S.notes_box S.extEm _ c
 
 theorem box_outside {b} (hb : b ∉ Set.range S.box) :
@@ -377,14 +352,9 @@ theorem tally_spec :
   have h1 : J.tally i a 1 = A.exponent (contents a) + i.1.val := J.tally_eq i a 1
   have h2 : J.tally i a 2 = -A.exponent (contents a) + -(i.1.val : ℤ) :=
     (J.tally_eq i a 2).trans (congrArg₂ (· + ·) (Multiset.sum_map_neg (f := A.exp)) rfl)
-  constructor
-  · intro h
-    have := h 0
-    have := h 1
-    have := h 2
-    omega
-  · intro h j
-    rcases show j = 0 ∨ j = 1 ∨ j = 2 by omega with rfl|rfl|rfl <;> omega
+  simp only [Fin.forall_fin_succ, Fin.forall_fin_zero, and_true]
+  change J.tally i a 0 ≤ 0 ∧ J.tally i a 1 ≤ 0 ∧ J.tally i a 2 ≤ 0 ↔ _
+  omega
 
 def Pinned (m : Multiset A.Row) : Prop :=
   A.Valid J.input m ∧ A.exponent m = -(i.1.val : ℤ)

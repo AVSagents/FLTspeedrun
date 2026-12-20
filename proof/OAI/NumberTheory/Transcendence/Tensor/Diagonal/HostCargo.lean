@@ -1,9 +1,10 @@
-module
+module -- Simplified for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostNetwork
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
 public import Mathlib.Data.Prod.Lex
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
+import Mathlib.Order.Interval.Finset.Fin
 
 /-!
 # Distributed cargo check
@@ -151,77 +152,49 @@ variable (a : Block (b s) (Letter s))
 
 /-- Correct accumulator value on a sorted array. -/
 def running (i : Pos (b s)) : Acc s :=
-  ⟨∑ j, if j ≤ i then charge (a j) (a i).addr else 0, by
+  ⟨∑ j ∈ Finset.Iic i, charge (a j) (a i).addr, by
     apply (Int.natAbs_sum_le ..).trans
     apply (Finset.sum_le_sum (g := fun _ => 2 ^ span s) _).trans
-    · simp [Pos, accBits, pow_add]
+    · simpa [Pos, accBits, b, pow_add] using i.isLt
     · intro j _
       rw [charge, postAt_apply]
       split_ifs
       · exact (a j).amt.property
       all_goals exact Nat.zero_le _⟩
 
-private theorem reset_left (ha : Monotone a) {i}
-    (hc : Cut i (a i) (a (prev i))) {j} (hj : j < i) :
-    (a i).addr ≠ (a j).addr := by
-  change j.val < i.val at hj
-  have hi : i.val ≠ 0 := by omega
-  have hp : (prev i).val = i.val - 1 := ite_eq_right hi
-  intro e
-  exact hc.resolve_left hi <| e.trans <|
-      Letter.addr_middle (ha (show j.val ≤ (prev i).val by omega))
-    (ha (show (prev i).val ≤ i.val by omega)) e.symm
-
 private theorem recurrence (ha : Monotone a) (i) :
     (running a i).val = (a i).amt.val +
       (if Cut i (a i) (a (prev i)) then 0 else (running a (prev i)).val) := by
-  calc
-    _ = (a i).amt.val + ∑ j, if j < i then charge (a j) (a i).addr else 0 := by
-      dsimp only [running]
-      have h := Fintype.sum_ite_eq' i (fun _ => (a i).amt.val)
-      rw [← h, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rcases lt_trichotomy j i with e|rfl|e
-      · simp [e, e.le, e.ne]
-      · simp [charge_self]
-      · simp [not_lt_of_ge e.le, not_le_of_gt e, e.ne']
-    _ = _ := by
-      congr 1
-      split
-      next hc =>
-        refine Finset.sum_eq_zero fun j _ => ?_
-        split
-        next hj => exact charge_eq_zero _ (reset_left a ha hc hj)
-        next => rfl
-      next hn =>
-        unfold Cut at hn
-        push Not at hn
-        have hp : (prev i).val = i.val - 1 := ite_eq_right hn.1
-        dsimp only [running]
-        refine Finset.sum_congr rfl fun j _ => ?_
-        have he : j < i ↔ j ≤ prev i := show j.val < i.val ↔ j.val ≤ (prev i).val by omega
-        simp only [he, hn.2]
-
-private theorem reset_right (ha : Monotone a) {i}
-    (hc : Cut i (a i) (a (prev i))) {j} (hj : prev i < j) :
-    (a (prev i)).addr ≠ (a j).addr := by
-  change (prev i).val < j.val at hj
+  dsimp only [running]
+  rw [Finset.Iic_eq_cons_Iio, Finset.sum_cons, charge_self]
+  congr 1
   by_cases hi : i.val = 0
-  · have hp : (prev i).val = 2^(b s) - 1 := ite_eq_left hi
-    omega
+  · rw [ite_eq_left (show Cut i (a i) (a (prev i)) from .inl hi)]
+    exact Finset.sum_eq_zero fun j hj => by simp only [Finset.mem_Iio, Fin.lt_def] at hj; omega
   have hp : (prev i).val = i.val - 1 := ite_eq_right hi
-  intro e
-  exact hc.resolve_left hi <| (Letter.addr_middle (ha (show (prev i).val ≤ i.val by omega))
-    (ha (show i.val ≤ j.val by omega)) e).symm
+  have ep : Finset.Iio i = Finset.Iic (prev i) := by
+    ext j
+    simp only [Finset.mem_Iio, Finset.mem_Iic, Fin.lt_def, Fin.le_def]
+    omega
+  rw [ep]
+  split
+  next hc =>
+    refine Finset.sum_eq_zero fun j hj => charge_eq_zero _ fun e => hc.resolve_left hi ?_
+    exact e.trans (Letter.addr_middle (ha (Finset.mem_Iic.mp hj))
+      (ha (show (prev i).val ≤ i.val by omega)) e.symm)
+  next hn => simp only [not_or, not_not, Cut] at hn; rw [hn.2]
 
 private theorem total_at_cut (ha : Monotone a) {i}
     (hc : Cut i (a i) (a (prev i))) :
     (running a (prev i)).val = ∑ j, charge (a j) (a (prev i)).addr := by
-  dsimp only [running]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  split
-  · rfl
-  · exact (charge_eq_zero _ (reset_right a ha hc (not_le.mp ‹_›))).symm
+  refine Finset.sum_subset (Finset.subset_univ _) fun j _ hj => charge_eq_zero _ fun e => ?_
+  simp only [Finset.mem_Iic, Fin.le_def, prev] at hj
+  split at hj
+  · omega
+  next hi =>
+    have hp : (prev i).val = i.val - 1 := ite_eq_right hi
+    exact hc.resolve_left hi (Letter.addr_middle (ha (show (prev i).val ≤ i.val by omega))
+      (ha (show i.val ≤ j.val by omega)) e).symm
 
 private theorem exists_cut {d} (hd : ∃ j, d = (a j).addr) :
     ∃ i, Cut i (a i) (a (prev i)) ∧ d = (a (prev i)).addr := by

@@ -1,5 +1,6 @@
-module
+module -- Adapted from OpenAI for ShortFLT4.
 
+import Mathlib.Data.Set.Finite.Range
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBRows
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Final
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupCalculus
@@ -96,9 +97,7 @@ theorem total_blend (d : E.C.D) (a : ℤ) :
 
 /-! ### The soup -/
 
-local instance colorFinite : Finite E.Color := by
-  let aux (n) : Finite (E.kit n).K := (E.C.tiny n).finiteKey
-  exact inferInstance
+local instance colorFinite : Finite E.Color := Set.finite_range _
 
 abbrev Small := Option E.C.D
 abbrev Coord := A.Public ⊕ E.Small ⊕ A.Key ⊕ (A.Worker × E.Local)
@@ -308,14 +307,17 @@ private theorem short {X : Type} [Finite X]
 
 private theorem short_sigma {F : Index s → Type} [∀ n, Finite (F n)]
     (h : ∀ n, Nat.card (F n) ≤ 2 ^ s.B 10100) :
-    Nat.card (Sigma F) ≤ 2 ^ s.B 20000 := by
+    Nat.card (Sigma F) ≤ 2 ^ s.B 19999 := by
   rw [Nat.card_sigma]
   refine (Finset.sum_le_sum (fun n _ => h n)).trans ?_
   rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
   diag_bound s
 
+private theorem tile_card : Nat.card E.Tile ≤ 2 ^ s.B 19999 :=
+  short_sigma (fun n => (E.C.tiny n).records)
+
 private theorem tile_fast : (tiny E.Tile).Fast (w s) (s.B 21000) :=
-  short (short_sigma (fun n => (E.C.tiny n).records))
+  short (by diag_bound s [E.tile_card])
 
 private theorem tile_len : (tiny E.Tile).len ≤ max 4 (w s) := by
   diag_bound s [E.tile_fast.len_le]
@@ -333,8 +335,9 @@ private theorem widen : width s ≤ w s := by diag_bound s
 
 private theorem coord_fast : E.coordCodec.Fast (w s) (budget s) := by
   have C : (tiny E.Color).Fast (w s) (s.B 21000) := by
-    let aux (n) : Finite (E.kit n).K := (E.C.tiny n).finiteKey
-    exact short (short_sigma (fun n => (E.C.tiny n).alphabet))
+    refine short ((Nat.card_le_card_of_surjective _ Set.rangeFactorization_surjective).trans ?_)
+    rw [Nat.card_prod, Nat.card_prod, Nat.card_fin, show Nat.card Bool = 2 by simp]
+    diag_bound s [E.tile_card]
   have I : (tiny (Index s)).Fast (w s) (s.B 21000) :=
     short (by rw [Nat.card_fin]; diag_bound s)
   have D : (tiny E.Small).Fast (w s) (s.B 21000) :=

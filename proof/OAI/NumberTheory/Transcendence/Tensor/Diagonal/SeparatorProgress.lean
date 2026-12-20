@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT4, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorSpec
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -104,34 +104,27 @@ theorem Step.dart (h : Step G p Q f) {i} (hi : f i ≠ i) :
 
 theorem Step.led (h : Step G p Q f) (hp : Led G n p) :
     Led G n (fun v => f (p v)) := by
+  have toCenter (i) (x : {v // f (p v) = i}) : ∃ y : {v // f (p v) = i},
+      (G.induce (fun v => f (p v) = i)).Reach x y ∧ p y = i := by
+    by_cases hx : f (p x) = p x
+    · exact ⟨x, .refl _, hx.symm.trans x.property⟩
+    obtain ⟨d, hd, _, hd'⟩ := h.dart hx
+    let z : {v // f (p v) = i} := ⟨d.1, (congrArg f hd).trans x.property⟩
+    have rz := (G.induce (fun v => f (p v) = i)).reach_flip (z, d.2)
+    rw [G.induce_flip_of_pos _ (z, d.2)
+      (((congrArg f hd').trans (h.idem _)).trans x.property)] at rz
+    exact ⟨_, (flood (hp.part (p x)) (fun _ e => (congrArg f e).trans x.property)
+      (x := x) (y := z) rfl hd).trans rz, hd'.trans x.property⟩
   constructor
-  · intro i
-    let t (v) := f (p v) = i
-    have toCenter (x : Subtype t) : ∃ y : Subtype t,
-        (G.induce t).Reach x y ∧ p y = i := by
-      by_cases hx : f (p x) = p x
-      · exact ⟨x, .refl _, hx.symm.trans x.property⟩
-      obtain ⟨d, hd, _, hd'⟩ := h.dart hx
-      let z : Subtype t := ⟨d.1, (congrArg f hd).trans x.property⟩
-      have rz : (G.induce t).Reach x z :=
-        flood (hp.part (p x)) (fun _ e => (congrArg f e).trans x.property) rfl hd
-      have rz' := (G.induce t).reach_flip (z, d.2)
-      rw [G.induce_flip_of_pos t (z, d.2)
-        (((congrArg f hd').trans (h.idem _)).trans x.property)] at rz'
-      exact ⟨_, rz.trans rz', hd'.trans x.property⟩
-    intro x y
-    obtain ⟨x', r, he⟩ := toCenter x
-    obtain ⟨y', r', he'⟩ := toCenter y
+  · intro i x y
+    obtain ⟨x', r, he⟩ := toCenter i x
+    obtain ⟨y', r', he'⟩ := toCenter i y
 
-    have hsub : ∀ v, p v = i → t v := fun _ e =>
+    have hsub : ∀ v, p v = i → f (p v) = i := fun _ e =>
       (congrArg f (e.trans he.symm)).trans x'.property
     exact r.trans ((flood (hp.part i) hsub he he').trans r'.symm)
   · intro v
-    obtain ⟨x, hx⟩ : ∃ x, p x = f (p v) := by
-      by_cases he : f (p v) = p v
-      · exact ⟨_, he.symm⟩
-      · obtain ⟨d, _, _, e⟩ := h.dart he
-        exact ⟨_, e⟩
+    obtain ⟨x, _, hx⟩ := toCenter (f (p v)) ⟨v, rfl⟩
     obtain ⟨w, hw, hw'⟩ := hp.leader x
     exact ⟨w, (congrArg f (hw.trans hx)).trans (h.idem _), hw'.trans hx⟩
 
@@ -145,14 +138,9 @@ theorem hist (G : Map V) (p : V → I) (i) (P : I → Prop) [DecidablePred P] :
   refine sum_congr rfl fun v _ => ?_
   rw [sum_comm]
   by_cases hv : p v = i
-  · rw [ite_eq_left hv]
+  · simp only [hv, true_and, ↓reduceIte]
     refine sum_congr rfl fun t _ => ?_
-    rw [sum_filter, sum_eq_single_of_mem (p (G.flip (v, t)).1) (mem_univ _)]
-    · by_cases h : P (p (G.flip (v, t)).1)
-      · simp only [↓reduceIte, hv, true_and, and_true, h]
-      · simp [h]
-    · intro j _ hj
-      simp [Ne.symm hj]
+    simp only [@and_comm (i ≠ _) _, ite_and, sum_ite_eq, mem_filter, mem_univ, true_and]
   · simp [hv]
 
 theorem degree_eq (G : Map V) (p : V → I) (i) :
@@ -166,8 +154,8 @@ theorem degree_le (G : Map V) (p : V → I) (i) :
   rw [degree_eq, vol, mul_sum]
   refine sum_le_sum fun v _ => ?_
   split
-  · conv_rhs => rw [mul_one, show (4:ℕ) = ∑ _ : Port, (1 : ℕ) by simp [Port]]
-    exact sum_le_sum (fun t _ => by split <;> omega)
+  · simpa [Port] using sum_le_sum (s := univ) fun t (_ : t ∈ (univ : Finset Port)) =>
+      (show (if p v ≠ p (G.flip (v, t)).1 then 1 else 0) ≤ 1 by split <;> decide)
   · simp
 
 theorem sum_degree (G : Map V) (p : V → I) :
@@ -180,21 +168,15 @@ theorem sum_degree (G : Map V) (p : V → I) :
 
 theorem sum_load (G : Map V) (p : V → I) (Q : ℕ) :
     ∑ i, load G p Q i = Q * G.cross p + Nat.card V := by
-  simp only [load]
-  rw [sum_add_distrib, ←mul_sum, sum_degree]
-  congr 1
-  simp only [vol]
+  simp only [load, sum_add_distrib, ←mul_sum, sum_degree, vol]
   rw [sum_comm]
   simp [Nat.card_eq_fintype_card]
 
 theorem load_singleton (G : Map V) (n : V → I) (hn : Function.Injective n) (Q : ℕ) (i) :
     load G n Q i ≤ Q * 4 + 1 := by
   have vol1 : vol n i ≤ 1 := by
-    rw [vol_card]
-    have : Subsingleton {v // n v = i} :=
-      ⟨fun x y => Subtype.ext (hn (x.2.trans y.2.symm))⟩
-    exact (Nat.card_eq_fintype_card (α := {v // n v = i})).le.trans
-        (Fintype.card_le_one_iff_subsingleton.mpr inferInstance)
+    rw [vol_card, Nat.card_eq_fintype_card, Fintype.card_le_one_iff_subsingleton]
+    exact ⟨fun x y => Subtype.ext (hn (x.2.trans y.2.symm))⟩
   have deg := degree_le G n i
   exact Nat.add_le_add (Nat.mul_le_mul_left Q (by omega)) vol1
 
@@ -202,18 +184,16 @@ theorem degree_coarsen (G : Map V) (p : V → I) (f : I → I) (i) :
     degree G (fun v => f (p v)) i =
       ∑ j, if f j = i then ∑ l, if f l ≠ i then wt G p j l else 0 else 0 := by
   simp_rw [hist]
-  rw [degree_eq]
-  symm
-  rw [← sum_filter, sum_comm]
+  rw [degree_eq, eq_comm, ←sum_filter, sum_comm]
   refine sum_congr rfl fun v _ => ?_
   rw [sum_ite_eq]
   simp only [mem_filter, mem_univ, true_and]
   split
   · next e =>
-      refine sum_congr rfl fun t _ => ?_
-      by_cases h : p v = p (G.flip (v, t)).1
-      · simp [h]
-      · simp [h, e, ne_comm]
+    refine sum_congr rfl fun t _ => ?_
+    apply if_congr _ rfl rfl
+    rw [e, @ne_comm _ i _]
+    apply and_iff_right_of_imp; intro h g; exact h ((congrArg f g.symm).trans e)
   · rfl
 
 theorem load_coarsen_le (G : Map V) (p : V → I) (f : I → I) (Q : ℕ) (i) :
@@ -234,14 +214,13 @@ theorem Step.load_le (h : Step G p Q f) (i) :
   _ ≤ _ := load_coarsen_le ..
   _ ≤ ∑ j, ((if j = i then load G p Q j else 0) + 1024 * Q * wt G p i j) := by
     refine sum_le_sum fun j _ => ?_
-    by_cases ej : f j = i
-    · rw [ite_eq_left ej]
+    split
+    · next e =>
+      subst i
       split
       · exact Nat.le_add_right ..
-      · rw [wt_symm, zero_add, ←ej]
-        exact (h.heavy j (by rwa [ej, ne_comm])).le
-    · rw [ite_eq_right ej]
-      exact Nat.zero_le _
+      · next he => rw [wt_symm, zero_add]; exact (h.heavy j (Ne.symm he)).le
+    · exact Nat.zero_le _
   _ ≤ _ := by
     rw [sum_add_distrib, ←mul_sum, sum_ite_eq' univ]
     simp only [mem_univ, ↓reduceIte]
@@ -255,12 +234,9 @@ private theorem layer (m : ℕ) (a : I → ℕ) (ha : ∀ i, a i ≤ m) :
   simp_rw [card_filter]
   rw [sum_comm]
   refine sum_congr rfl fun i _ => ?_
-  rw [←card_filter]
-  have : (range m).filter (· < a i) = range (a i) := by
-    ext
-    simp only [mem_filter, mem_range]
-    exact and_iff_right_of_imp (fun e => lt_of_lt_of_le e (ha i))
-  rw [this, card_range]
+  rw [←card_filter, show (range m).filter (· < a i) = range (a i) by
+    ext; simp only [mem_filter, mem_range]; exact and_iff_right_of_imp (fun e => e.trans_le (ha i)),
+    card_range]
 
 theorem Step.centers (h : Step G p Q f) (hp : G.Part p) {m}
     (hm : ∀ i, load G p Q i ≤ m) {k} (hs : G.Sparse k) :
@@ -270,13 +246,11 @@ theorem Step.centers (h : Step G p Q f) (hp : G.Part p) {m}
     1024 * Q * wt G p ij.1 ij.2 else 0
   let b := load G p Q
   have ha (ij) : a ij ≤ m := by
-    dsimp [a]
+    unfold a
     split
     · next e => exact (h.light ij.1 ij.2 e.1 e.2).trans (hm ij.1)
-    · omega
-  rw [show (∑ i, ∑ j, if f i = i ∧ f j = j then 1024 * Q * wt G p i j else 0) =
-      ∑ ij, a ij from (Fintype.sum_prod_type a).symm, layer m _ ha]
-
+    · exact Nat.zero_le _
+  rw [← Fintype.sum_prod_type a, layer m _ ha]
   have hb (t) : (univ.filter fun ij => t < a ij).card ≤
       200 * ((univ.filter fun i => t < b i).card + k) := by
     refine (card_le_card ?_).trans (hs p hp _)
@@ -287,28 +261,20 @@ theorem Step.centers (h : Step G p Q f) (hp : G.Part p) {m}
     · next e =>
         obtain ⟨d, hi, ne, hj⟩ := dart_of_pos (Nat.pos_of_ne_zero (fun hx => by
           simp [hx] at hij) : 0 < wt G p i j)
-        have hi' := lt_of_lt_of_le hij (h.light i j e.1 e.2)
+        simp only [Map.mem_arcs, mem_filter, mem_univ, true_and]
+        refine ⟨hij.trans_le (h.light i j e.1 e.2), ?_, ne, d, hi, hj⟩
         rw [wt_symm] at hij
-        have hj' := lt_of_lt_of_le hij (h.light j i e.2 e.1)
-        exact (G.mem_arcs ..).mpr
-          ⟨mem_filter.mpr ⟨mem_univ _, hi'⟩,
-            mem_filter.mpr ⟨mem_univ _, hj'⟩, ne, d, hi, hj⟩
+        exact hij.trans_le (h.light j i e.2 e.1)
     · omega
   rw [←sum_load, layer m b hm]
   simpa only [←mul_sum, sum_add_distrib, sum_const, card_range, nsmul_eq_mul, Nat.cast_id] using
     sum_le_sum (s := range m) (fun t _ => hb t)
 
-theorem cross_coarsen (G : Map V) (p : V → I) (f : I → I) :
-    G.cross (fun v => f (p v)) =
-      ∑ i, ∑ j, if f j ≠ f i then wt G p i j else 0 := by
-  rw [←sum_degree]
-  simp_rw [degree_coarsen]
-  rw [sum_comm]
-  simp
-
 theorem Step.cross_le (h : Step G p Q f) :
     G.cross (fun v => f (p v)) + (∑ i, wt G p i (f i)) ≤ G.cross p := by
-  rw [cross_coarsen, ←sum_add_distrib, ←sum_degree G p]
+  simp_rw [←sum_degree, degree_coarsen]
+  rw [sum_comm]
+  simp only [sum_ite_eq, mem_univ, ↓reduceIte, ←sum_add_distrib]
   refine sum_le_sum fun i _ => ?_
   rw [show wt G p i (f i) = ∑ j, if j = f i then wt G p i j else 0 by simp,
     ← sum_add_distrib]
@@ -329,10 +295,7 @@ theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
   have pt (i j) : Q * wt G p i j ≤ c i j + s i j + s j i := by
     dsimp [c, s]
     rw [wt_symm G p j]
-    by_cases hi : f i = i
-    · by_cases hj : f j = j <;> simp [hi, hj]
-    · rw [ite_eq_right hi]
-      omega
+    by_cases hi : f i = i <;> by_cases hj : f j = j <;> simp [hi, hj]
   have full : Q * G.cross p ≤
       (∑ i, ∑ j, c i j) + (∑ i, ∑ j, s i j) + ∑ i, ∑ j, s i j := by
     conv_rhs => rhs; rw [sum_comm]

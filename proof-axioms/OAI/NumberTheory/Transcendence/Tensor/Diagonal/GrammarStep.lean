@@ -1,7 +1,8 @@
-module
+module -- Adapted from OpenAI for ShortFLT4.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarExpand
 import Mathlib.Order.Filter.AtTopBot.Basic
+import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 
 /-!
 # A round on a bundle
@@ -292,7 +293,7 @@ structure Plan (m z t : ℕ) (s : Scale) (e : ℕ) : Prop where
     overhead p.K e (area m s s.T) (p.cap t s s.T) (dim s.T) ≤ 2^(s.B (t+1))
   patch (w : ℕ) : s.B (t+1) ≤ w → p.CanPatch w
   dimensions : dim s.T ≤ s.B 1
-  final_width : (p.K+1) * width t s s.T + 3 ≤ s.B (t+100)
+  final_width : (p.K+1) * width t s s.T ≤ s.B (t+100)
   final_cap : p.cap t s s.T ≤ 2^(s.B 1)
 
 variable (m z t : ℕ) (s : Scale)
@@ -490,20 +491,20 @@ theorem finish (u : p.Stage m z t s S s.T) :
     costGate := u.G
     slope := u.ok.slope
     limit := u.ok.limit
-    kit := fun x => (u.U x).trim
-    tiny := fun x => (u.well x).tiny_trim π.final_width π.final_cap
+    kit := u.U
+    tiny := fun x => (u.well x).tiny π.final_width π.final_cap
     near := ?_
     bounds := ?_
   }⟩
   · intro I _ a ha x j hj
-    rw [Kit.Refines.value (fun i => (u.U (a i)).trimRefines), ← p.quota_end]
+    rw [← p.quota_end]
     exact (u.invariant a ha x j hj).1
   · intro I _ a ha x j hj c
     change u.G.Accept j (bill c) → _
     intro h
     have hb := (u.invariant a ha x j hj).2
     rw [ite_eq_right s.T_pos.ne', quota_end] at hb
-    obtain ⟨hv,hd⟩ := hb.of_proj (fun i => (u.U (a i)).trimRefines.toProj) c h
+    obtain ⟨hv,hd⟩ := hb c h
     exact ⟨(size_le_volume p.qpos c).trans hv, hd, u.ok.nonpos h⟩
 
 theorem compress [HasPanelCert] [HasOpenLift] [SparseGenus]
@@ -541,82 +542,6 @@ theorem large_B (i : ℕ) : ∀ᶠ s in large, i ≤ s.B 1 := by
   rw [s.B_one]
   exact h.trans Nat.lt_two_pow_self.le
 
-/-- Large-scale cost bound, exponentially many in a power of T. -/
-def Cost (d : ℕ) (x : Scale → ℕ) : Prop :=
-  ∀ᶠ s in large, x s ≤ 2^(s.T^d)
-
-namespace Cost
-
-variable {d e : ℕ} {x y : Scale → ℕ}
-
-theorem const (x : ℕ) : Cost 1 (fun _ => x) := by
-  simpa [Cost, Scale.B_one] using large_B x
-
-theorem B (i : ℕ) : Cost 2 (fun s => s.B i) := by
-  filter_upwards [large_T i] with s h
-  rw [s.B_eq, pow_two]
-  exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_right _ h)
-
-private theorem budget (hx : Cost d x) (hy : Cost e y) :
-    Cost (d+e+1) (fun s => max (x s + y s) (x s * y s)) := by
-  filter_upwards [hx,hy,large_T 2] with s h₁ h₂ hs
-  let m := s.T^(d+e)
-  have hm : 2 ≤ 2^m := by
-    simpa using Nat.pow_le_pow_right (show 0 < 2 by decide)
-      (show 1 ≤ m from Nat.pow_pos s.T_pos)
-  have hx' : x s ≤ 2^m := h₁.trans (Nat.pow_le_pow_right (by decide)
-    (Nat.pow_le_pow_right s.T_pos (by omega)))
-  have hy' : y s ≤ 2^m := h₂.trans (Nat.pow_le_pow_right (by decide)
-    (Nat.pow_le_pow_right s.T_pos (by omega)))
-  calc
-    _ ≤ 2^m * 2^m := by
-      refine max_le ?_ (Nat.mul_le_mul hx' hy')
-      refine (Nat.add_le_add hx' hy').trans ?_
-      rw [← two_mul]
-      exact Nat.mul_le_mul_right _ hm
-    _ ≤ _ := by
-      rw [← pow_add, ← mul_two, pow_succ]
-      exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left _ hs)
-
-theorem add (hx : Cost d x) (hy : Cost e y) :
-    Cost (d+e+1) (fun s => x s + y s) :=
-  (budget hx hy).mono fun _ h => (le_max_left ..).trans h
-
-theorem mul (hx : Cost d x) (hy : Cost e y) :
-    Cost (d+e+1) (fun s => x s * y s) :=
-  (budget hx hy).mono fun _ h => (le_max_right ..).trans h
-
-theorem pow_aux (hx : Cost d x) (hy : ∀ᶠ s in large, y s ≤ s.T^e) :
-    Cost (d+e) (fun s => x s ^ y s) := by
-  filter_upwards [hx,hy] with s h₁ h₂
-  rw [pow_add, pow_mul]
-  exact (Nat.pow_le_pow_left h₁ _).trans (Nat.pow_le_pow_right (Nat.pow_pos (by decide)) h₂)
-
-theorem pow (hx : Cost d x) (n : ℕ) : Cost (d+1) (fun s => x s ^ n) :=
-  hx.pow_aux (by simpa using large_T n)
-
-theorem powT (hx : Cost d x) : Cost (d+1) (fun s => x s ^ s.T) :=
-  hx.pow_aux (by simp)
-
-set_option exponentiation.threshold 5000 in
-theorem below (h : d ≤ 1000) : s.T^d < s.B 1 :=
-  lt_of_le_of_lt
-    (Nat.pow_le_pow_right s.T_pos (h.trans
-      ((show 10^3 ≤ horizon by
-        unfold horizon
-        exact Nat.pow_le_pow_right (by decide) (by decide)).trans s.far_large)))
-    s.T_small
-
-theorem close (hx : Cost d x) (h : d ≤ 1000) :
-    ∀ᶠ s in large, x s ≤ 2^(s.B 1) :=
-  hx.mono fun s h' => h'.trans (Nat.pow_le_pow_right (by decide) (below s h).le)
-
-end Cost
-theorem dim_bound : ∀ᶠ s in large, dim s.T ≤ s.T^2 := by
-  filter_upwards [large_T 5] with s h
-  rw [pow_two]
-  exact le_trans (show dim s.T ≤ 5*s.T by unfold dim; omega) (Nat.mul_le_mul_right _ h)
-
 theorem width_end : width t s s.T = s.B (t+13) := by
   unfold width
   rw [show t+13 = 12+(t+1) by omega, s.B_add 12, s.B_eq 12, pow_mul]
@@ -634,44 +559,32 @@ theorem initial_slack :
     ∀ᶠ s in large, s.B m * 2^(s.B t) ≤ 2^(s.B (t+1)) := by
   filter_upwards [large_T m] with s h
   rw [s.B_eq m, ← pow_add, s.B_add]
-  have h' : m*s.T+1 ≤ s.B 1 :=
-    lt_of_le_of_lt (show m*s.T ≤ s.T^2 by rw [pow_two]; gcongr)
-      (Cost.below s (by decide))
+  have h' : m*s.T+1 ≤ s.B 1 := by diag_bound s [h]
   apply Nat.pow_le_pow_right (by decide)
   refine le_trans ?_ (Nat.mul_le_mul_left _ h')
   rw [mul_add, mul_one]
   exact Nat.add_le_add_right (Nat.le_mul_of_pos_left _ (s.B_pos _)) _
-theorem area_cost : Cost 5 (fun s => area m s s.T) :=
-  (Cost.const 12).powT.mul (Cost.B m)
 
-theorem cap_cost : Cost 5 (fun s => p.cap t s s.T) :=
-  (Cost.const (p.K+2)).powT.mul (Cost.B (t+50))
-
+/-- The variable exponents and the indices in B are eventually bounded by T.
+Opening those B terms leaves a polynomial in T in the logarithm. -/
 theorem label_slack (e : ℕ) :
     ∀ᶠ s in large,
       overhead p.K e (area m s s.T) (p.cap t s s.T) (dim s.T) ≤ 2^(s.B 1) := by
-  have area := area_cost m
-  have cap := cap_cost p t
-  have one := Cost.const 1
-  have two := Cost.const 2
-  have profile :=
-    (area.add one).mul (two.mul
-      ((Cost.const (p.K+1)).mul (((two.mul cap).add one).pow_aux dim_bound)))
-  have cert :=
-    (((area.add area).add two).pow 1000).mul ((area.add two).pow e)
-  have label := profile.mul cert
-  exact (((label.mul ((label.mul (Cost.const 4)).pow 4)).add two).pow p.K).close (by decide)
+  filter_upwards [large_T m, large_T (t+50), large_T e, large_T p.K] with s hm ht he hK
+  unfold overhead cap area dim
+  rw [s.B_eq m, s.B_eq (t+50)]
+  diag_bound s [hm,ht,he,hK]
 
 theorem depth_slack :
     ∀ᶠ s in large,
       p.depth (width t s s.T) (p.quota z s 0) ≤ s.D := by
-  have x := (Cost.const (2*p.L)).mul ((Cost.const 2).mul (Cost.B (t+13)))
-  have y := (Cost.const p.a).powT.mul ((Cost.B z).mul (Cost.B 1))
-  filter_upwards [(x.mul y).close (by decide)] with s h
-  have h' : 2^(s.B 1) ≤ s.N :=
-    Nat.pow_le_pow_right (by decide) (s.B_mono (by decide))
+  filter_upwards [large_T p.L, large_T (t+13), large_T p.a, large_T z] with s hL ht ha hz
+  have h : (2*p.L * (2*s.B (t+13))) * (p.a^s.T * (s.B z * s.B 1)) ≤ s.N := by
+    rw [s.B_eq (t+13), s.B_eq z]
+    diag_bound s [hL,ht,ha,hz]
   rw [width_end, depth, patchBits, quota, terminals, Nat.sub_zero, Scale.D, pow_two]
-  exact le_of_eq_of_le (by ac_rfl) (Nat.mul_le_mul_left s.N (h.trans h'))
+  exact le_of_eq_of_le (by ac_rfl) (Nat.mul_le_mul_left s.N h)
+
 theorem plan (e : ℕ) (ha : p.a = 2^(m+1))
     (patch : ∀ᶠ w in atTop, Patch.CanExpand p.K p.M p.L p.H w) :
     ∃ T, ∀ s : Scale, T ≤ s.T → p.Plan m z t s e := by
@@ -681,19 +594,22 @@ theorem plan (e : ℕ) (ha : p.a = 2^(m+1))
     exact ⟨T, fun s hs => hT s.T hs s rfl⟩
   filter_upwards [large_B (4*p.a*p.K), initial_slack m t, large_B (12*p.K),
     width_slack t ((p.H+p.M)*2) (p.K*p.q^p.K + p.B), depth_slack p z t,
-    label_slack p m t e, large_B w, dim_bound, width_slack t (p.K+1) 3,
-    (cap_cost p t).close (by decide)]
-    with s hres hini hbasic hbuf hdep hl hw' hdim hwidth hcap
+    label_slack p m t e, large_B w, width_slack t (p.K+1) 0,
+    large_T p.K, large_T (t+50)]
+    with s hres hini hbasic hbuf hdep hl hw' hwidth hK ht
   have hb : s.B 1 ≤ s.B (t+1) := s.B_mono (by omega)
   refine ⟨ha,hres,hini,hbasic.trans hb,?_,hdep,
     hl.trans (Nat.pow_le_pow_right (by decide) hb),?_,
-    hdim.trans (Cost.below s (by decide)).le,?_,hcap⟩
+    by unfold dim; diag_bound s,?_,?_⟩
   · rw [buffer, patchBits, ← mul_assoc]
     exact hbuf.trans (s.B_mono (by omega))
   · intro u hu
     exact hw _ (((hw'.trans hb).trans hu).trans (by unfold patchBits; omega))
-  · rw [add_comm]
+  · rw [zero_add] at hwidth
     exact hwidth.trans (s.B_mono (by omega))
+  · unfold cap
+    rw [s.B_eq (t+50)]
+    diag_bound s [hK,ht]
 
 end Params
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar

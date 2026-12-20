@@ -1,4 +1,4 @@
-module
+module -- Adapted from OpenAI for ShortFLT4.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReplace
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
@@ -463,16 +463,6 @@ theorem good_iff (x : Fin b → Bool) (a : Assignment S) :
     obtain rfl := pm.unique (socket_match S) (socket_inj S)
     exact ⟨fun d => (Socket.pair_swap.mp (hm d)).2, Knit.exposes_tab.mp hv.exposes⟩
 
-private theorem tile_exists {m : Multiset (R S)}
-    (he : m.map Sigma.fst = Multiset.tab id) :
-    ∃ a, Multiset.tab (tile S a) = m := by
-  obtain ⟨g,rfl,hg⟩ := Multiset.exists_tab_of_map_eq he
-  have h (v : S.V) : ∃ s, (⟨v,s⟩ : R S) = g v :=
-    (show ∀ (r : R S), r.1 = v → ∃ s, (⟨v,s⟩ : R S) = r from
-      by rintro ⟨_,s⟩ rfl; exact ⟨s,rfl⟩) _ (hg v)
-  choose a ha using h
-  exact ⟨a,congrArg _ (funext ha)⟩
-
 theorem value (x : Fin b → Bool) :
     S.value x = ∑ c : (kit S hb hs).Cfg x, (kit S hb hs).weight c.rows := by
   classical
@@ -493,7 +483,9 @@ theorem value (x : Fin b → Bool) :
           (fun _ => rfl) (fun _ => rfl) (congrArg Knit.Cfg.rows h)
       exact Subtype.ext (funext fun v => eq_of_heq (Sigma.mk.inj (congrFun he v)).2)
     · intro c
-      obtain ⟨a,ha⟩ := tile_exists S (rows_map S hb hs c)
+      obtain ⟨g,hg,h⟩ := Multiset.exists_tab_of_map_eq (rows_map S hb hs c)
+      obtain ⟨a,rfl⟩ := Deck.sigma_decompose g h
+      have ha : Multiset.tab (tile S a) = c.rows := hg
       exact ⟨⟨a,(good_iff S hb hs ..).mpr (ha.symm ▸ c.valid)⟩, Knit.Cfg.ext ha⟩
   refine Fintype.sum_equiv (Equiv.ofBijective f hf) _ _ fun a => ?_
   change _ = (kit S hb hs).weight (Multiset.tab _)
@@ -636,17 +628,10 @@ theorem Ready.count {L : ∀ i, CutDeck (b i) D rate K}
   rw [mul_comm 2 w, mul_assoc, two_mul]
   gcongr
 
-/-- The final trim to sockets that are actually used. -/
-theorem Well.tiny_trim {b : ℕ} {U : Kit b D} (h : Well U K w Z n)
-    {width height : ℕ} (hr : (K+1)*w + 3 ≤ width) (hz : Z ≤ 2^height) :
-    Tiny U.trim width height where
-  records := h.card.trans (Nat.pow_le_pow_right (by decide) (by omega))
-  finiteKey := inferInstance
-  alphabet := by
-    calc
-      _ ≤ Nat.card U.R * 8 := U.card_trim_key
-      _ ≤ 2^((K+1)*w + 3) := by rw [pow_add]; exact Nat.mul_le_mul_right _ h.card
-      _ ≤ _ := Nat.pow_le_pow_right (by decide) hr
+theorem Well.tiny {b : ℕ} {U : Kit b D} (h : Well U K w Z n)
+    {width height : ℕ} (hr : (K+1)*w ≤ width) (hz : Z ≤ 2^height) :
+    Tiny U width height where
+  records := h.card.trans (Nat.pow_le_pow_right (by decide) hr)
   charge r d := (h.charge r d).trans (by exact_mod_cast hz)
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar

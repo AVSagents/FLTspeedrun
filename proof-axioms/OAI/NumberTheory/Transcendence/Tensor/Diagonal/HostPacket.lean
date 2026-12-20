@@ -1,9 +1,10 @@
-module
+module -- Simplified for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostCargo
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLift
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostCodec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
+import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 
 /-!
 # Packets and plans
@@ -195,13 +196,8 @@ def score (x : s.Input) (i : s.Pin) : ℤ :=
   ∑ᶠ v : {v // Admissible x i v}, weights v.val
 
 theorem weight_abs (u : Plan s) : |weight u| ≤ 1 := by
-  unfold weight
-  generalize (Finset.univ : Finset (Seat s)) = t
-  induction t using Finset.induction_on with
-  | empty => simp
-  | insert _ _ hi ih =>
-    rw [Finset.prod_insert hi, abs_mul]
-    exact (mul_le_of_le_one_left (abs_nonneg _) (wt_abs _)).trans ih
+  refine (map_prod absHom (fun a => (u a).body.wt.val) Finset.univ).le.trans ?_
+  exact Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) fun _ _ => wt_abs _
 
 /-! ## Casting admissibility (except sorting) as cargo -/
 
@@ -306,43 +302,23 @@ theorem reqs_card_le (s : Scale) : Fintype.card (Reqs s) ≤ 2 ^ span s := by
 
 theorem permitted_iff :
     Permitted x i v ↔ ∀ q, balance x i v (.inr (.inr q)) ≤ 0 := by
-  constructor
-  · intro h q
+  have eq (q : s.pid) : balance x i v (.inr (.inr q)) ≤ 0 ↔
+      ∀ r, q = req x i v r → x q = true := by
     rw [balance_pid]
-    split
-    · have := (hits x i v q).card_le_univ.trans (reqs_card_le s)
+    by_cases hx : x q = true
+    · simp only [hx, ite_true, implies_true, iff_true]
+      have := (hits x i v q).card_le_univ.trans (reqs_card_le s)
       omega
-    · rename_i hx
-      have : hits x i v q = ∅ := by
-        apply Finset.eq_empty_iff_forall_notMem.mpr
-        rintro ⟨p, a, j⟩ he
-        apply hx
-        rw [(Finset.mem_filter.mp he).2]
-        exact h p a j
-      simp [this]
-  · intro h p a j
-    change x (req x i v (p, a, j)) = true
-    specialize h (req x i v (p, a, j))
-    by_contra hx
-    rw [balance_pid, ite_eq_right hx] at h
-    have : 0 < (hits x i v (req x i v (p, a, j))).card :=
-      Finset.card_pos.mpr ⟨(p, a, j), Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩
-    omega
+    · simp [hx, hits, Finset.filter_eq_empty_iff]
+  simp_rw [eq]
+  exact ⟨fun h q r e => e.symm ▸ h r.1 r.2.1 r.2.2, fun h p a j => h _ (p, a, j) rfl⟩
 
 theorem admissible_iff :
     Admissible x i v ↔ Monotone (queue v) ∧ Fits (cargo x i v) := by
   change _ ↔ _ ∧ ∀ d, balance x i v d ≤ limit d
-  constructor
-  · intro h
-    refine ⟨h.sorted, ?_⟩
-    rintro (b|j|q)
-    · rw [balance_box]; exact h.box _
-    · rw [balance_special]; exact h.special _
-    · exact (permitted_iff ..).mp h.permitted q
-  · rintro ⟨hs, hf⟩
-    refine ⟨(permitted_iff ..).mpr fun q => hf _, hs, fun b => ?_, fun j => ?_⟩
-    · rw [← balance_box x i]; exact hf _
-    · rw [← balance_special x i]; exact hf _
+  simp only [Sum.forall, balance_box, balance_special]
+  exact ⟨fun h => ⟨h.sorted, h.box, h.special, (permitted_iff ..).mp h.permitted⟩,
+    fun ⟨hs, hb, hj, hq⟩ => ⟨(permitted_iff ..).mpr hq, hs, hb, hj⟩⟩
 
 end
 

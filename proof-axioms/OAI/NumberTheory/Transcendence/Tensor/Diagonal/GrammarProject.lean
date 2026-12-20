@@ -1,6 +1,7 @@
-module
+module -- Adapted from OpenAI for ShortFLT4.
 
 public import Mathlib.Data.Set.Finite.Range
+import Mathlib.Logic.Equiv.Fin.Basic
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarKnit
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchLocal
@@ -167,49 +168,27 @@ end Kit
 
 /-! ## Economical coding of sockets -/
 
-private theorem code_one {X K : Type} [Finite X] (f : X → K) :
-    ∃ enc : K → ℕ, Set.InjOn enc (Set.range f) ∧ (∀ x, enc (f x) < Nat.card X) := by
-  classical
-  refine ⟨fun k => if h : ∃ x, f x = k then Finite.equivFin X h.choose else 0,
-    ?_, ?_⟩
-  · intro k hk k' hk'
-    change ∃ x, f x = _ at hk hk'
-    simp only [dite_eq_left hk, dite_eq_left hk']
-    intro he
-    have : hk.choose = hk'.choose := (Finite.equivFin X).injective (Fin.ext he)
-    exact hk.choose_spec.symm.trans ((congrArg f this).trans hk'.choose_spec)
-  · intro x
-    dsimp only
-    rw [dite_eq_left (show ∃ x', f x' = f x from ⟨_,rfl⟩)]
-    exact Fin.isLt _
-
+/-- Enumerate priority occurrences first. A key is named by its earliest occurrence. -/
 private theorem code_two {X Y K : Type} [Finite X] [Finite Y] (f : X → K) (g : Y → K) :
     ∃ enc : K → ℕ, Set.InjOn enc (Set.range f) ∧
-      (∀ x, enc (f x) < Nat.card X + Nat.card Y) ∧
+      (∀ x, enc (f x) < Nat.card Y + Nat.card X) ∧
       (∀ y, enc (g y) < Nat.card Y) := by
   classical
-  obtain ⟨a, ha, hA⟩ := code_one f
-  obtain ⟨e, he, hE⟩ := code_one g
-  have hE' (k) (hk : k ∈ Set.range g) : e k < Nat.card Y := by
-    obtain ⟨_, rfl⟩ := hk
-    exact hE _
-  refine ⟨fun k => if k ∈ Set.range g then e k else a k + Nat.card Y, ?_, ?_, ?_⟩
-  · intro k hk k' hk'
-    dsimp only
-    split_ifs with h h' h'
-    · exact he h h'
-    · have := hE' _ h
-      omega
-    · have := hE' _ h'
-      omega
-    · exact fun hy => ha hk hk' (Nat.add_right_cancel hy)
-  · intro x
-    dsimp only
-    split_ifs with h
-    · exact (hE' _ h).trans_le (Nat.le_add_left ..)
-    · gcongr
-      exact hA _
-  · simp [hE]
+  let e := (Equiv.sumCongr (Finite.equivFin Y) (Finite.equivFin X)).trans finSumFinEquiv
+  let P (k : K) (n : ℕ) := ∃ i, Sum.elim g f i = k ∧ (e i).val = n
+  let enc (k : K) := if h : ∃ n, P k n then Nat.find h else 0
+  have first (i) : P (Sum.elim g f i) (enc (Sum.elim g f i)) ∧
+      enc (Sum.elim g f i) ≤ (e i).val := by
+    have h : P (Sum.elim g f i) (e i).val := ⟨i,rfl,rfl⟩
+    simp only [enc, dite_eq_left (show ∃ n, P _ n from ⟨_, h⟩)]
+    exact ⟨Nat.find_spec _,Nat.find_min' _ h⟩
+  refine ⟨enc, ?_, fun x => (first (.inr x)).2.trans_lt (e _).isLt,
+    fun y => (first (.inl y)).2.trans_lt (Finite.equivFin Y y).isLt⟩
+  rintro _ ⟨x,rfl⟩ _ ⟨y,rfl⟩ he
+  obtain ⟨i,hi,ei⟩ := (first (.inr x)).1
+  obtain ⟨j,hj,ej⟩ := (first (.inr y)).1
+  obtain rfl := e.injective (Fin.ext (ei.trans (he.trans ej.symm)))
+  exact hi.symm.trans hj
 
 /-- Equivalence of socket markings. -/
 def SameMatches {X K K' : Type} (s : X → Port → Socket K)
@@ -250,49 +229,6 @@ theorem SameMatches.match_iff {X K K' V : Type} {s : X → Port → Socket K}
     G.Match (onPorts s f) ↔ G.Match (onPorts t f) :=
   ⟨fun hf d => h.mp (hf d), fun hf d => h.mpr (hf d)⟩
 
-namespace Kit
-
-/-- Trim the alphabet to keys used on some record. -/
-def trim (U : Kit b D) : Kit b D := by
-  let key (z : U.R × Port × Bool) :=
-    if z.2.2 then (U.sock z.1 z.2.1).1 else (U.sock z.1 z.2.1).2
-  let snd (p : Socket (Set.range key)) : Socket U.K := (p.1,p.2)
-  refine { U with
-    K := Set.range key
-    sock := fun r i => (⟨_,⟨(r,i,true), rfl⟩⟩, ⟨_,⟨(r,i,false), rfl⟩⟩)
-    sound := ?_
-  }
-  intro V _ hne G f hm hr
-  have hm' : G.Match (onPorts U.sock f) := fun d => congrArg snd (hm d)
-  obtain ⟨hi,hp⟩ := U.sound hne G f hm' hr
-  exact ⟨fun _ _ h => hi (congrArg snd h), hp⟩
-
-instance (U : Kit b D) : Finite U.trim.K := Set.finite_range _
-
-theorem card_trim_key (U : Kit b D) : Nat.card U.trim.K ≤ Nat.card U.R * 8 := by
-  change Nat.card (Set.range _) ≤ _
-  exact (Nat.card_le_card_of_surjective _ Set.rangeFactorization_surjective).trans
-    (by simp [Nat.card_prod, Port])
-
-theorem same_trim (U : Kit b D) : SameMatches U.sock U.trim.sock := by
-  intro _ _ _ _
-  simp [trim, Prod.ext_iff, Subtype.ext_iff]
-
-def trimRefines (U : Kit b D) : U.trim.Refines U where
-  forget := id
-  terminal _ := rfl
-  bit _ := rfl
-  charge _ := rfl
-  heat _ := rfl
-  compatible := fun h => U.same_trim.mpr h
-  wt _ := rfl
-  bijective _ := by
-    apply Knit.Proj.bijective_cfg
-    intro W _ G f _ hm
-    refine ⟨f, ⟨(fun _ => rfl), (SameMatches.match_iff U.same_trim).mp hm⟩, fun g hg => ?_⟩
-    exact funext hg.1
-
-end Kit
 /-! ## Numerical layers -/
 
 def Socket.pair {K L : Type} (s : Socket K) (t : Socket L) : Socket (K × L) :=
@@ -365,7 +301,7 @@ theorem lift_weight {c : L.Cfg x} (h : L.weight c ≠ 0) :
     ⟨fun u => hnone u.1 u.2⟩
   exact h (by simp [weight, finsum_eq_sum_of_fintype])
 
-private theorem sigma_decompose {X : Type} {Y : X → Type}
+theorem sigma_decompose {X : Type} {Y : X → Type}
     (g : V → Sigma Y) {f : V → X} (hf : ∀ v, (g v).1 = f v) :
     ∃ s : ∀ v, Y (f v), g = fun v => ⟨_, s v⟩ := by
   rw [← funext hf]

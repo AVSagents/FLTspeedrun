@@ -1,4 +1,4 @@
-module
+module -- ShortFLT4 simplifies cut costs and web updates, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchCut
 
@@ -178,17 +178,11 @@ private theorem change_effect {V : Web N X}
   classical
   constructor
   · intro x
-    constructor
-    · intro h
-      have z := (hok x).mp (h e)
-      refine ⟨fun p => ?_, z.2⟩
+    have eq (p) : (V.strand p).Ok x ↔ (W.strand p).Ok x ∧ (p = e → P x) := by
       by_cases hp : p = e
-      · subst p; exact z.1
-      · rw [← rest p hp]; exact h p
-    · rintro ⟨h,hx⟩ p
-      by_cases hp : p = e
-      · subst p; exact (hok x).mpr ⟨h e,hx⟩
-      · rw [rest p hp]; exact h p
+      · subst p; simpa using hok x
+      · simp [rest p hp,hp]
+    simp only [Ok, eq, forall_and, forall_eq]
   · intro f
     have eq (p) : V.d p = W.d p + if p = e then k else 0 := by
       unfold d
@@ -228,8 +222,8 @@ theorem card_tag :
   rw [Fintype.card_pi]
   simp only [Label, Fintype.card_fin, Finset.prod_pow_eq_pow_sum]
   congr 1
-  exact Fintype.sum_of_injective Subtype.val Subtype.val_injective _ _
-    (fun e he => ite_eq_right (fun h => he ⟨⟨_,h⟩,rfl⟩)) (fun e => (ite_eq_left e.property).symm)
+  rw [← Finset.sum_filter]
+  exact (Finset.sum_subtype _ (by simp) W.d).symm
 
 def tag (x : X.el) : W.Tag S :=
   fun p => (W.strand p).a x
@@ -282,22 +276,20 @@ lemma thin_cut_bound (W : Web N X) {k a b : ℕ} (h : Allowed (W.Fat k) a b) :
       smul_eq_mul, Finset.card_univ]
     exact Nat.add_le_add_left (Nat.mul_le_mul_right _ card_edge) _
   intro e
+  rw [← mul_add]
   split
-  next hcut =>
+  · rename_i hcut
     by_cases hd : k ≤ W.d e
-    · have hall := h _ _ ⟨e,rfl,rfl,hd⟩
+    · refine (Nat.le_mul_of_pos_right _ ?_).trans (Nat.le_add_right ..)
+      have hall := h _ _ ⟨e,rfl,rfl,hd⟩
       have he := e.le
-      have touch : a = e.src ∨ a = e.tgt ∨ b = e.src ∨ b = e.tgt := by
-        have : ¬((a ≤ e.src ∧ e.src < b) ↔ (a ≤ e.tgt ∧ e.tgt < b)) := by
-          intro eq
-          simp [Edge.cuts, band, eq] at hcut
-        omega
-      have hi : 1 ≤ inc a e + inc b e := by
-        rcases touch with t|t|t|t <;> unfold inc <;> rw [ite_eq_left t] <;> omega
-      rw [← mul_add]
-      exact (Nat.le_mul_of_pos_right _ hi).trans (Nat.le_add_right ..)
+      have : ¬((a ≤ e.src ∧ e.src < b) ↔ (a ≤ e.tgt ∧ e.tgt < b)) := by
+        intro eq
+        simp [Edge.cuts, band, eq] at hcut
+      unfold inc
+      split_ifs <;> omega
     · omega
-  next => exact Nat.zero_le _
+  · exact Nat.zero_le _
 
 lemma potential_le (e : Edge N) : potential e ≤ N*N :=
   Nat.mul_le_mul ((Nat.sub_le ..).trans e.lt.le) (Nat.sub_le ..)

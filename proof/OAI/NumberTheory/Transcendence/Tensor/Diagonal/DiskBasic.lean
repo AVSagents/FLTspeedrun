@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT4, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Disk
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Ring
@@ -48,10 +48,6 @@ theorem area_append_closed (h : a.sum + b.sum = 0) :
   rw [area_append]
   simp [eq_neg_of_add_eq_zero_left h]
 
-theorem area_cycle (h : a.sum + b.sum = 0) : area (a ++ b) = area (b ++ a) := by
-  rw [area_append_closed _ _ h, area_append_closed, add_comm]
-  rwa [add_comm]
-
 theorem area_cons_closed (h : x + a.sum = 0) : area (x::a) = area a := by
   simp [area_cons, eq_neg_of_add_eq_zero_left h]
 
@@ -75,8 +71,6 @@ theorem sum_map_neg : (a.map (-·)).sum = -a.sum := by
     rw [List.map_cons, area_cons, ih, area_cons, sum_map_neg]
     simp
 
-@[simp] theorem area_concat_zero : area (a ++ [0]) = area a := by simp [area_append]
-
 @[simp] theorem area_replicate_zero (n : ℕ) : area (List.replicate n 0) = 0 := by
   induction n with
   | zero => rfl
@@ -89,6 +83,17 @@ end Area
 section Flow
 
 variable {V A : Type} [AddCommGroup A] {G : Map V} {b : List (Dart V)} {u : Dart V → A}
+
+/-- Bundle two scalar flows. -/
+abbrev pair {α : Type} (x y : α → ℚ) (a : α) : Plane := (x a,y a)
+
+theorem Flow.pair {l : List (Dart V)} {x y : Dart V → ℚ}
+    (hx : G.Flow l x) (hy : G.Flow l y) : G.Flow l (Map.pair x y) := by
+  constructor
+  · intro v
+    ext <;> simp [Map.pair, Prod.fst_sum, Prod.snd_sum, hx.sum, hy.sum]
+  · intro d hd
+    simp [Map.pair, hx.neg d hd, hy.neg d hd]
 
 theorem Flow.mono (h : G.Flow b u) {b' : List (Dart V)} (hsub : b ⊆ b') :
     G.Flow b' u := ⟨h.sum, fun d hd => h.neg d (mt (@hsub d) hd)⟩
@@ -159,35 +164,16 @@ theorem totalArea_eq [Fintype V] (u : Dart V → Plane) :
     totalArea u = ∑ v, vertexArea u v :=
   finsum_eq_sum_of_fintype _
 
-theorem totalArea_comp (u : Dart W → Plane) :
-    totalArea (u ∘ onDart e) = totalArea u :=
-  finsum_comp_equiv e (f := vertexArea u)
-
-theorem flow_rename_iff {A : Type} [AddCommGroup A] (u : Dart W → A) :
-    (G.rename e).Flow (b.map (onDart e)) u ↔ G.Flow b (u ∘ onDart e) := by
-  have hinj : Function.Injective (onDart e) :=
-    fun _ _ h => by simpa [onDart] using congrArg (onDart e.symm) h
-  constructor
-  · intro h
-    refine ⟨fun v => h.sum (e v), ?_⟩
-    rintro ⟨v,p⟩ hd
-    simp only [Function.comp_apply]
-    rw [← rename_flip_apply]
-    exact h.neg _ (mt (List.mem_map_of_injective hinj).mp hd)
-  · intro h
-    constructor
-    · intro w
-      obtain ⟨v,rfl⟩ := e.surjective w
-      exact h.sum v
-    · rintro ⟨w,p⟩ hd
-      obtain ⟨v,rfl⟩ := e.surjective w
-      rw [G.rename_flip_apply e (v,p)]
-      exact h.neg (v,p) (fun hm => hd (List.mem_map_of_mem hm))
-
 theorem Disk.rename (h : G.Disk b) : (G.rename e).Disk (b.map (onDart e)) := by
   intro u hu
-  rw [← totalArea_comp e, List.map_map]
-  exact h _ ((flow_rename_iff e u).mp hu)
+  have eq : totalArea (u ∘ onDart e) = totalArea u := finsum_comp_equiv e (f := vertexArea u)
+  rw [← eq, List.map_map]
+  refine h _ ⟨fun v => hu.sum (e v), ?_⟩
+  intro d hd
+  have hinj : Function.Injective (onDart e) :=
+    fun _ _ h => by simpa [onDart] using congrArg (onDart e.symm) h
+  rw [Function.comp_apply, ← rename_flip_apply]
+  exact hu.neg _ (mt (List.mem_map_of_injective hinj).mp hd)
 
 theorem Panel.rename {n : ℕ} {terminal : V → Option (Fin n)}
     (h : G.Panel terminal) : (G.rename e).Panel (terminal ∘ e.symm) := by

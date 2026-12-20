@@ -1,4 +1,4 @@
-module
+module -- Direct boundary support for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
@@ -87,29 +87,22 @@ theorem swap_left (d : Dart V) :
 theorem swap_right (d : Dart W) :
     J.swap (right d) = if d = q then left p else right (B.graph.flip d) := rfl
 
-theorem darts {P : Dart (V ⊕ W) → Prop}
-    (h₁ : ∀ d, P (left d)) (h₂ : ∀ d, P (right d)) : ∀ d, P d
-  | (.inl v,i) => h₁ (v,i)
-  | (.inr w,i) => h₂ (w,i)
+theorem darts {P : Dart (V ⊕ W) → Prop} :
+    (∀ d, P d) ↔ (∀ d, P (left d)) ∧ (∀ d, P (right d)) :=
+  ⟨fun h => ⟨fun _ => h _, fun _ => h _⟩, fun h =>
+    fun | (.inl v,i) => h.1 (v,i) | (.inr w,i) => h.2 (w,i)⟩
 
 def graft : Network (V ⊕ W) where
   rule := Sum.elim A.rule B.rule
   graph := ⟨J.swap, by
-    apply darts
+    rw [Function.Involutive, darts]
+    constructor
     · intro d
-      by_cases h : d = p
-      · simp [h, swap_left, swap_right]
-      have h' : A.graph.flip d ≠ p := by
-        rw [← J.first.stub p (by simp)]
-        exact fun e => h (A.graph.involutive.injective e)
-      simp [swap_left, h, h']
+      by_cases h : d = p <;> simp [h, swap_left, swap_right,
+        A.graph.involutive.eq_iff, J.first.stub p (by simp)]
     · intro d
-      by_cases h : d = q
-      · simp [h, swap_right, swap_left]
-      have h' : B.graph.flip d ≠ q := by
-        rw [← J.second.stub q (by simp)]
-        exact fun e => h (B.graph.involutive.injective e)
-      simp [swap_right, h, h']⟩
+      by_cases h : d = q <;> simp [h, swap_right, swap_left,
+        B.graph.involutive.eq_iff, J.second.stub q (by simp)]⟩
 
 theorem flip_left (d : Dart V) :
     J.graft.graph.flip (left d) = if d = p then right q else left (A.graph.flip d) := rfl
@@ -119,49 +112,33 @@ theorem flip_right (d : Dart W) :
 theorem left_mem (d : Dart V) :
     left d ∈ J.legs ↔ d ∈ l ++ p::r ∧ d ≠ p := by
   have ne (e : Dart W) : right e ≠ left d := by simp [right,left,onDart]
-  by_cases h : d = p
-  · subst d
-    obtain ⟨-, hr, hlr⟩ := List.nodup_append.mp J.first.nodup
-    have hl : p ∉ l := fun he => hlr p he p List.mem_cons_self rfl
-    simp [legs, left_inj.eq_iff, ne, hl, (List.nodup_cons.mp hr).1]
-  simp [legs, left_inj.eq_iff, ne, h]
+  obtain ⟨-, hr, hlr⟩ := List.nodup_append.mp J.first.nodup
+  have hl : p ∉ l := fun he => hlr p he p List.mem_cons_self rfl
+  have hp := (List.nodup_cons.mp hr).1
+  simp [legs, left_inj.eq_iff, ne]
+  grind
 
 theorem right_mem (d : Dart W) :
     right d ∈ J.legs ↔ d ∈ q::t ∧ d ≠ q := by
   have ne (e : Dart V) : left e ≠ right d := by simp [right,left,onDart]
-  by_cases h : d = q
-  · subst d
-    simp [legs, right_inj.eq_iff, ne, (List.nodup_cons.mp J.second.nodup).1]
-  simp [legs, right_inj.eq_iff, ne, h]
+  have hq := (List.nodup_cons.mp J.second.nodup).1
+  simp [legs, right_inj.eq_iff, ne]
+  grind
 
+/-- Only the two grafted darts acquire a new matching condition.
+The conditions in opposite directions coincide since `op` is involutive. -/
 theorem matches_iff {α : Type} (m : Dart (V ⊕ W) → α) {op : α → α}
     (hi : Function.Involutive op) :
     (∀ d, d ∉ J.legs → m (J.graft.graph.flip d) = op (m d)) ↔
       (∀ d, d ∉ l ++ p::r → m (left (A.graph.flip d)) = op (m (left d))) ∧
       (∀ d, d ∉ q::t → m (right (B.graph.flip d)) = op (m (right d))) ∧
       m (left p) = op (m (right q)) := by
-  constructor
-  · intro h
-    refine ⟨fun d hd => ?_, fun d hd => ?_, ?_⟩
-    · have ne : d ≠ p := by rintro rfl; simp at hd
-      simpa [J.flip_left, ne] using h (left d) (fun he => hd ((J.left_mem _).mp he).1)
-    · have ne : d ≠ q := by rintro rfl; simp at hd
-      simpa [J.flip_right, ne] using h (right d) (fun he => hd ((J.right_mem _).mp he).1)
-    · simpa [J.flip_right] using h (right q) (by simp [J.right_mem])
-  · rintro ⟨hL,hR,h⟩
-    apply darts
-    · intro d hd
-      rw [J.flip_left]
-      split
-      · subst d; rw [h, hi]
-      · rename_i ne
-        exact hL d (fun he => hd ((J.left_mem _).mpr ⟨he,ne⟩))
-    · intro d hd
-      rw [J.flip_right]
-      split
-      · subst d; exact h
-      · rename_i ne
-        exact hR d (fun he => hd ((J.right_mem _).mpr ⟨he,ne⟩))
+  rw [darts]
+  simp only [J.left_mem, J.right_mem, J.flip_left, J.flip_right]
+  have hp : p ∈ l ++ p::r := by simp
+  have hq : q ∈ q::t := by simp
+  have hop := hi (m (right q))
+  grind
 
 theorem preconn : J.graft.graph.Preconn := by
   have h (x : V ⊕ W) : J.graft.graph.Reach (.inl p.1) x := by
@@ -206,13 +183,11 @@ theorem disk [Finite V] [Finite W] : J.graft.graph.Disk J.legs := by
 
 theorem good [Finite V] [Finite W] : J.graft.Good J.legs where
   stub := by
-    apply darts
-    · intro d hd
-      obtain ⟨h,ne⟩ := (J.left_mem d).mp hd
-      rw [J.flip_left, ite_eq_right ne, J.first.stub d h]
-    · intro d hd
-      obtain ⟨h,ne⟩ := (J.right_mem d).mp hd
-      rw [J.flip_right, ite_eq_right ne, J.second.stub d h]
+    rw [darts]
+    simp only [J.left_mem, J.right_mem, J.flip_left, J.flip_right]
+    have hl := J.first.stub
+    have hr := J.second.stub
+    grind
   disk := J.disk
   preconn := J.preconn
   nodup := by
@@ -300,53 +275,6 @@ end Joint
 
 variable (A : Network V)
 
-def rename (e : V ≃ W) : Network W :=
-  ⟨A.graph.rename e, A.rule ∘ e.symm⟩
-
-theorem good_rename (e : V ≃ W) {l} (h : A.Good l) :
-    (A.rename e).Good (l.map (onDart e)) where
-  nodup := h.nodup.map (e.prodCongr (Equiv.refl Port)).injective
-  stub d hd := by
-    obtain ⟨d,hmem,rfl⟩ := List.mem_map.mp hd
-    exact (A.graph.rename_flip_apply e d).trans (congrArg _ (h.stub d hmem))
-  disk := h.disk.rename e
-  preconn := h.preconn.rename e
-
-theorem eval_rename [Finite V] [Finite W] (e : V ≃ W) (l) (x) :
-    (A.rename e).eval (l.map (onDart e)) x = A.eval l x := by
-  classical
-  let B := A.rename e
-  let f : Dart V ≃ Dart W := e.prodCongr (Equiv.refl Port)
-  let σ : A.States ≃ B.States := Equiv.piCongrLeft' _ e
-  let := Fintype.ofFinite V
-  let := Fintype.ofFinite W
-  let := Fintype.ofFinite A.States
-  let := Fintype.ofFinite B.States
-  change B.eval (l.map f) x = _
-  simp only [eval, finsum_eq_sum_of_fintype]
-  symm
-  apply Fintype.sum_equiv σ
-  intro s
-  have eq (d : Dart V) : B.msg (σ s) (f d) = A.msg s d := by
-    change A.msg s (f.symm (f d)) = _
-    rw [f.symm_apply_apply]
-  have boundary : (l.map f).map (B.msg (σ s)) = l.map (A.msg s) := by
-    rw [List.map_map, show B.msg (σ s) ∘ f = A.msg s from funext eq]
-  have flip (d) : B.graph.flip (f d) = f (A.graph.flip d) := A.graph.rename_flip_apply e d
-  apply if_congr
-  · constructor
-    · intro h
-      refine ⟨fun d hd => ?_, boundary.trans h.boundary⟩
-      obtain ⟨d,rfl⟩ := f.surjective d
-      rw [flip, eq, eq]
-      exact h.flip d fun h' => hd (List.mem_map_of_mem h')
-    · intro h
-      refine ⟨fun d hd => ?_, boundary.symm.trans h.boundary⟩
-      simpa only [flip, eq] using h.flip (f d) (by simp [hd])
-  · simp only [weight, finprod_eq_prod_of_fintype]
-    exact (e.symm.prod_comp _).symm
-  · rfl
-
 theorem eval_ofFn {s : ℕ} (legs : Fin s → Dart V) (x) :
     A.eval (List.ofFn legs) (List.ofFn x) = A.graph.partition A.rule legs x := by
   classical
@@ -363,15 +291,12 @@ theorem to_piece [Finite V] {s w : ℕ} {l} (h : A.Good l) (hl : l.length = s)
     (hw : ∀ v, (A.rule v).Small w) (hn : Nat.card V ≤ 3*s) (z : ℤ) :
     ∃ t : Piece s, t.e = z ∧ (∀ v, (t.rule v).Small w) ∧
       ∀ x, t.eval x = A.eval l (List.ofFn x) := by
-  let e := Finite.equivFin V
-  have h' := A.good_rename e h
-  have hs : (l.map (onDart e)).length = s := by simpa using hl
-  cases hs
-  rw [← List.ofFn_get (l.map (onDart e))] at h'
-  refine ⟨⟨_, hn, _, (A.rename e).rule, _, List.nodup_ofFn.mp h'.nodup,
-    fun i => h'.stub _ (List.mem_ofFn.mpr ⟨i,rfl⟩), h'.preconn, h'.disk, z⟩,
-    rfl, fun v => hw _, fun x => ?_⟩
-  exact ((A.rename e).eval_ofFn _ _).symm.trans <| by rw [List.ofFn_get, A.eval_rename]
+  cases hl
+  rw [← List.ofFn_get l] at h
+  refine ⟨⟨V, hn, A.graph, A.rule, _, List.nodup_ofFn.mp h.nodup,
+    fun i => h.stub _ (List.mem_ofFn.mpr ⟨i,rfl⟩), h.preconn, h.disk, z⟩,
+    rfl, hw, fun x => ?_⟩
+  exact (A.eval_ofFn _ _).symm.trans <| by rw [List.ofFn_get]
 
 end Network
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch

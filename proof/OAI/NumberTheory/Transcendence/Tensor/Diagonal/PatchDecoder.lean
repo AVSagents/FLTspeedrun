@@ -1,4 +1,4 @@
-module
+module -- Direct boundary support for ShortFLT4, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchNetwork
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
@@ -56,18 +56,11 @@ def port (p : Port) : Dart Unit := ((),p)
 def legs (k : ℕ) : List (Dart Unit) := (List.ofFn port).take k
 
 @[simp] theorem mem_legs {k : ℕ} (p : Port) : port p ∈ legs k ↔ p.val < k := by
+  simp only [legs, List.mem_take_iff_getElem, List.getElem_ofFn, port, Prod.mk.injEq,
+    true_and, Fin.ext_iff, List.length_ofFn]
   constructor
-  · rintro h
-    obtain ⟨i,hi,e⟩ := List.getElem_of_mem h
-    simp only [legs, List.getElem_take, List.getElem_ofFn, port, Prod.mk.injEq,
-      true_and] at e
-    subst p
-    simp [legs] at hi
-    exact hi.1
-  · intro h
-    have hl : p.val < (legs k).length := by simp [legs, h, p.isLt]
-    exact List.mem_iff_getElem.mpr
-        ⟨p.val,hl,by simp only [legs, List.getElem_take, List.getElem_ofFn, Fin.eta]⟩
+  · rintro ⟨i,hi,e⟩; omega
+  · exact fun h => ⟨p.val, by omega, rfl⟩
 
 variable {α : Type} [Finite α] (f : α → List Signal) (g : α → ℤ)
 
@@ -80,7 +73,7 @@ def box : Network Unit where
     wt := g
   }
 
-theorem good {k : ℕ} (hk : k ≤ 4) : (box f g).Good (legs k) where
+theorem good (k : ℕ) : (box f g).Good (legs k) where
   preconn := by rintro ⟨⟩ ⟨⟩; exact Map.reach_refl _ _
   stub _ _ := rfl
   nodup := (List.nodup_ofFn.mpr (fun _ _ e => congrArg Prod.snd e :
@@ -88,22 +81,16 @@ theorem good {k : ℕ} (hk : k ≤ 4) : (box f g).Good (legs k) where
   disk := by
     intro u hu
     rw [Map.totalArea, finsum_unique]
-    suffices ∀ i, k ≤ i → i ≤ 4 →
-        Map.area ((legs i).map u) = Map.area ((legs k).map u) from this 4 hk le_rfl
-    intro i hi
-    induction i, hi using Nat.le_induction with
-    | base => exact fun _ => rfl
-    | succ i hi ih =>
-      intro hi'
-      let p : Port := ⟨i,hi'⟩
-      have hz := hu.zero (port p) (by simpa [p] using hi) rfl
-      have e : legs (i+1) = legs i ++ [port p] := by
-        rw [legs, List.take_add_one,
-          List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hi'),
-          List.getElem_ofFn]
-        rfl
-      rw [e, List.map_append, List.map_singleton, hz, Map.area_concat_zero]
-      exact ih (by omega)
+    have hz : ((List.ofFn port).drop k).map u = List.replicate (4-k) 0 := by
+      refine List.eq_replicate_iff.mpr ⟨by simp, ?_⟩
+      intro _ hx
+      obtain ⟨_,h,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨j,hj,rfl⟩ := List.mem_drop_iff_getElem.mp h
+      rw [List.getElem_ofFn]
+      exact hu.zero _ (by simp) rfl
+    change Map.area ((List.ofFn port).map u) = _
+    rw [← List.take_append_drop k (List.ofFn port), List.map_append, hz, Map.area_append]
+    simp [legs]
 
 theorem small {b : ℕ} (hc : Nat.card α ≤ 2^b) (hf : ∀ a, ∀ x ∈ f a, Fits b x)
     (hg : ∀ a, |g a| ≤ 1) (v) : ((box f g).rule v).Small b := by
@@ -130,9 +117,7 @@ theorem eval {k : ℕ} (hk : k ≤ 4) (hl : ∀ a, (f a).length = k)
   have legally : A.Legal (legs k) s (f a) := by
     refine ⟨?_, eq s⟩
     rintro ⟨⟨⟩,p⟩ hp
-    have h : (f a).length ≤ p.val := by
-      rw [hl]
-      exact not_lt.mp (fun e => hp ((mem_legs p).mpr e))
+    have h : (f a).length ≤ p.val := by simpa [hl] using (show port p ∉ legs k from hp)
     change (f a)[p.val]?.getD (0,0) = ((f a)[p.val]?.getD (0,0)).swap
     rw [List.getElem?_eq_none h]
     rfl
@@ -153,6 +138,7 @@ def Decoder (l : List (Fin s)) (M : Bdy w s → Label d → ℤ) : Prop :=
     A.Good (p::t) ∧
     (∀ v, (A.rule v).Small (3*d + 2*w)) ∧
     (∀ a, A.msg a p ∈ Set.range (@diag d)) ∧
+    (∀ a, ∀ d ∈ t, Fits w (A.msg a d)) ∧
     t.length = l.length ∧
     Nat.card V + 1 ≤ 2*l.length ∧
     ∀ x i, A.eval (p::t) (diag i :: l.map (encode x)) = M x i
@@ -169,8 +155,8 @@ theorem leaf (k : Fin s) (g : Msg w → Label d → ℤ) (hg : ∀ a i, |g a i| 
     simp [f,diag_inj.eq_iff,send_inj.eq_iff]
     exact fun h h' => ⟨h',h⟩
   refine ⟨Unit, inferInstance, box f (Function.uncurry g), port 0, [port 1],
-    good _ _ (by decide : 2 ≤ 4), small _ _ ?_ ?_ (fun _ => hg _ _),
-    (fun a => ⟨(a ()).2,rfl⟩), rfl, by simp, fun x i => ?_⟩
+    good _ _ 2, small _ _ ?_ ?_ (fun _ => hg _ _),
+    (fun a => ⟨(a ()).2,rfl⟩), ?_, rfl, by simp, fun x i => ?_⟩
   · rw [Nat.card_prod, Nat.card_prod, Nat.card_fin, Nat.card_fin, ← pow_add, ← pow_add]
     exact Nat.pow_le_pow_right (by decide) (by omega)
   · intro a b hb
@@ -178,6 +164,7 @@ theorem leaf (k : Fin s) (g : Msg w → Label d → ℤ) (hg : ∀ a i, |g a i| 
     rcases hb with rfl|rfl
     · exact (fits_diag _).mono (by omega)
     · exact (fits_send _).mono (by omega)
+  · intro a d hd; rw [List.mem_singleton.mp hd]; exact fits_send (a ()).1
   · exact eval _ _ (by decide : 2 ≤ 4) (fun _ => rfl) inj (x k,i)
 
 variable {l r : List (Fin s)} {L R : Bdy w s → Label d → ℤ}
@@ -186,15 +173,15 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R)
     (g : Label d → Label d → Label d → ℤ)
     (hg : ∀ i j k, |g i j k| ≤ 1) :
     Decoder (l ++ r) (fun x k => ∑ i, (∑ j, g i j k * R x j) * L x i) := by
-  obtain ⟨V, _, A, p, t, ha, sa, ma, ht, hn, hL⟩ := hL
-  obtain ⟨W, _, B, q, u, hb, sb, mb, hu, hn', hR⟩ := hR
+  obtain ⟨V, _, A, p, t, ha, sa, ma, ba, ht, hn, hL⟩ := hL
+  obtain ⟨W, _, B, q, u, hb, sb, mb, bb, hu, hn', hR⟩ := hR
   let f (a : Label d × Label d × Label d) := [diag a.1, diag a.2.1, diag a.2.2]
   have inj : Function.Injective f := by
     rintro ⟨_,_,_⟩ ⟨_,_,_⟩
     simp [f,diag_inj.eq_iff]
   let C := box f (fun a => g a.2.1 a.2.2 a.1)
   let J : C.Joint B [port 0, port 1] (port 2) [] q u :=
-    ⟨good _ _ (by decide : 3 ≤ 4), hb⟩
+    ⟨good _ _ 3, hb⟩
   let r' := u.map (right (V := Unit)) ++ []
   let I : J.graft.Joint A [left (port 0)] (left (port 1)) r' p t := ⟨J.good,ha⟩
   have sc : ∀ v, (C.rule v).Small (3*d + 2*w) := by
@@ -207,9 +194,14 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R)
   have legsEq : I.legs = left (left (port 0)) :: (t.map right ++ r'.map left) := by
     simp [Network.Joint.legs]
   refine ⟨_, inferInstance, I.graft, left (left (port 0)), t.map right ++ r'.map left,
-    legsEq ▸ I.good, I.small (J.small sc sb) sa, ?_, by simp [r',ht,hu], ?_, ?_⟩
+    legsEq ▸ I.good, I.small (J.small sc sb) sa, ?_, ?_, by simp [r',ht,hu], ?_, ?_⟩
   · intro a
     exact ⟨(a (.inl (.inl ()))).1,rfl⟩
+  · intro a d hd
+    simp only [r', List.append_nil, List.mem_append, List.mem_map] at hd
+    rcases hd with ⟨i, hi, rfl⟩ | ⟨_, ⟨i, hi, rfl⟩, rfl⟩
+    · exact ba (I.split a).2 i hi
+    · exact bb (J.split (I.split a).1).2 i hi
   · simp [Nat.card_sum]
     omega
   intro x k
@@ -228,15 +220,31 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R)
   congr 1
   exact eval _ _ (by decide : 3 ≤ 4) (fun _ => rfl) inj (k,i,j)
 
+end Decoder
+
+/-- All boundary values of a decoder are bounded, even when its internal width is larger. -/
+def Piece.supported (t : Piece s) (w : ℕ) : Prop :=
+  ∀ x, (¬ ∀ i, Fits w (x i)) → t.eval x = 0
+
+def Piece.small (t : Piece s) (w b : ℕ) : Prop :=
+  (∀ v, (t.rule v).Small b) ∧ t.supported w
+
+theorem Piece.small.mono {t : Piece s} {b c : ℕ} (h : t.small w b) (hle : b ≤ c) :
+    t.small w c := ⟨fun v => (h.1 v).mono hle,h.2⟩
+
+namespace Decoder
+open Node
+variable {L : Bdy w s → Label d → ℤ}
+
 theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ)
     (hg : ∀ i, |g i| ≤ 1) (z : ℤ) :
-    ∃ t : Piece s, t.e = z ∧ (∀ v, (t.rule v).Small (3*d + 2*w)) ∧
+    ∃ t : Piece s, t.e = z ∧ t.small w (3*d + 2*w) ∧
       ∀ x : Bdy w s, t.eval (encode x) = ∑ i, g i * L x i := by
-  obtain ⟨V, _, A, p, t, ha, sa, ma, ht, hn, hL⟩ := h
+  obtain ⟨V, _, A, p, t, ha, sa, ma, ba, ht, hn, hL⟩ := h
   simp only [List.length_ofFn, List.map_ofFn, Function.comp_id] at ht hn hL
   let f (i : Label d) := [diag i]
   let C := box f g
-  let J : C.Joint A [] (port 0) [] p t := ⟨good _ _ (by decide : 1 ≤ 4), ha⟩
+  let J : C.Joint A [] (port 0) [] p t := ⟨good _ _ 1, ha⟩
   have sc : ∀ v, (C.rule v).Small (3*d + 2*w) := by
     refine small _ _ ?_ ?_ hg
     · rw [Nat.card_fin]
@@ -247,7 +255,18 @@ theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ)
   have len : J.legs.length = s := by simp [Network.Joint.legs, ht]
   have size : Nat.card (Unit ⊕ V) ≤ 3*s := by simp [Nat.card_sum]; omega
   obtain ⟨u, hu, su, he⟩ := J.graft.to_piece J.good len (J.small sc sa) size z
-  refine ⟨u,hu,su,fun x => ?_⟩
+  refine ⟨u,hu,⟨su, ?_⟩,fun x => ?_⟩
+  · intro x hx
+    rw [he, Network.eval]
+    refine finsum_eq_zero_of_forall_eq_zero fun a => ite_eq_right fun h => hx ?_
+    intro i
+    have hm : x i ∈ List.ofFn x := List.mem_ofFn.mpr ⟨i,rfl⟩
+    rw [← h.boundary] at hm
+    simp only [Network.Joint.legs,List.map_nil,List.nil_append,List.append_nil,
+      List.mem_map] at hm
+    obtain ⟨_,⟨p,hp,rfl⟩,rfl'⟩ := hm
+    rw [← rfl']
+    exact ba (J.split a).2 p hp
   rw [he, ← List.nil_append (List.ofFn _), ← List.append_nil ([] ++ _),
     J.eval_graft diag diag_inj ma rfl (by simp [ht])]
   apply Finset.sum_congr rfl
@@ -335,17 +354,12 @@ theorem exists_digits (n : ℕ) (x : ℤ) (hx : |x| ≤ 2^n) :
         Fin.cons_succ, pow_succ', mul_assoc, ← Finset.mul_sum, ← eq]
       omega
 
-def Piece.small (t : Piece s) (b : ℕ) : Prop := ∀ v, (t.rule v).Small b
-
-theorem Piece.small.mono {t : Piece s} {b c : ℕ} (h : t.small b) (hle : b ≤ c) : t.small c :=
-  fun v => (h v).mono hle
-
 def Piece.term (t : Piece s) (x : Bdy w s) : ℝ := (2:ℝ)^t.e * (t.eval (encode x) : ℝ)
 
 /-- A thin table of bit height n expands in n+1 small-width pieces. -/
 theorem Thin.expand (h : Thin τ d (List.ofFn id)) (e : ℤ)
     (n : ℕ) (hb : ∀ x, |τ x| ≤ 2^n) :
-    ∃ t : Fin (n+1) → Piece s, (∀ k, (t k).small (3*d + 2*w)) ∧
+    ∃ t : Fin (n+1) → Piece s, (∀ k, (t k).small w (3*d + 2*w)) ∧
       (∀ k, (t k).e = e + k.val) ∧
       ∀ x, (2:ℝ)^e * τ x = ∑ k, (t k).term x := by
   obtain ⟨a,M,hM,eq⟩ := h
@@ -389,26 +403,5 @@ theorem spanned_of_small_family {l} {I : Type} [Fintype I] (a : I → Bdy w s)
 theorem card_bdy : Fintype.card (Bdy w s) = 2^(2*w*s) := by
   simp only [Bdy, Msg, Label, Fintype.card_fun, Fintype.card_prod, Fintype.card_fin,
     two_mul, pow_mul, pow_add]
-
-theorem thin_wide (τ : Bdy w s → ℤ) (hs : 0 < s) :
-    Thin τ (2*w*s) (List.ofFn id) := by
-  classical
-  have span (l) : Spanned τ (2*w*s) l :=
-    spanned_of_small_family id card_bdy.le fun x =>
-      ⟨fun y => if y = x then 1 else 0, fun y => by by_cases h : y=x <;> simp [h],
-       fun z => by simp⟩
-  suffices ∀ l : List (Fin s), l.Nodup → 0 < l.length → Thin τ (2*w*s) l from
-    this _ (List.nodup_ofFn.mpr Function.injective_id) (by simpa)
-  intro l
-  induction l with
-  | nil => simp
-  | cons k l ih =>
-    intro h _
-    have hk := Thin.leaf k (span [k])
-    by_cases hl : l = []
-    · subst l; exact hk
-    obtain ⟨hn,hd⟩ := List.nodup_cons.mp h
-    exact hk.fork (ih hd (List.length_pos_iff.mpr hl))
-      (fun _ hx => (List.mem_singleton.mp hx).symm ▸ hn) (span _)
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch
