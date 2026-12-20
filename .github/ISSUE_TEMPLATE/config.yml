@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question about the rules, the score or how to submit
+    url: https://github.com/AndrewVSutherland2/FLTspeedrun/discussions
+    about: Ask in Discussions. Open an issue only for a defect in the judge, the rules or the site.
+  - name: A way to get an invalid proof accepted, or to attack the judge
+    url: https://github.com/AndrewVSutherland2/FLTspeedrun/security/advisories/new
+    about: Report it privately, so that it can be fixed before it is used.
+  - name: A new record
+    url: https://github.com/AndrewVSutherland2/FLTspeedrun/blob/main/README.md#how-to-submit
+    about: Records are submitted as pull requests, not as issues.

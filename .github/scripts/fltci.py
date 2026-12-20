@@ -1,0 +1,1285 @@
+#!/usr/bin/env python3
+"""GitHub-side glue for the FLTspeedrun workflows.
+
+The judge proper lives in judge/ and knows nothing about GitHub.  This file is the
+other half: it finds the pull request behind a build, fetches build artifacts as data,
+reads the record stores (the main-NNNN and axioms-NNNN releases), and reports results.  It runs only
+from a trusted checkout (the default branch, or the pushed commit of main).
+
+Whatever a pull request or a build job supplies is treated as data: titles, branch
+names, file names, artifact contents and JSON fields never become part of a command
+line that a shell parses, a path that is written to, or code.  Every subprocess is
+started with an argument list.
+
+  gate            judge.yml: which pull request is this, what does it change, which boards are judged
+  pr-objects      fetch commits and trees (no file contents) of a pull request; say what to build
+  commit-objects  fetch one commit with its files, without checking anything out
+  fetch-artifact  download and unpack a build artifact under hard size limits
+  base-table      download and verify the base table pinned in judge/config.json
+  records         read the record store; optionally write every record.json to a directory
+  plan-record     record.yml: decide, for each board, what this run has to do
+  decide          record.yml: turn a verdict into publish / nothing to do / failure
+  stage-record    record.yml: lay out all records, with the new one, for the site's check
+  publish         record.yml: create the release of a new record
+  report          judge.yml: post the comment and the commit status
+
+There are two leaderboards ("boards").  Each has its own directory, its own record store
+and its own numbering:  main   proof/          releases main-0000, main-0001, ...
+                        axioms proof-axioms/   releases axioms-0000, axioms-0001, ...
+
+Needs Python 3.10+, git, zstd and the gh command (token in GH_TOKEN).  Standard library only.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+import urllib.parse
+import zipfile
+
+STATUS_CONTEXT = "FLTspeedrun judge"
+COMMENT_MARKER = "<!-- fltspeedrun-judge -->"
+BOT_LOGIN = "github-actions[bot]"
+RECORD_ASSETS = ("record.json", "export.ndjson.zst", "verdict.json")
+# board -> the directory that holds its record proof.  The order is the order of display.
+# (The same table is in judge/config.json under "boards"; a test compares the two.)
+BOARDS = {"main": "proof", "axioms": "proof-axioms"}
+BOARD_NAMES = {"main": "Main leaderboard", "axioms": "From the axioms"}
+SUBMISSION_ARTIFACT = "submission-export"      # submission.yml uploads NAME-BOARD
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
+BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
+RECORD_TAG_RE = re.compile(r"^(main|axioms)-(\d{4})$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Commit-message instructions that make GitHub skip push and pull_request workflows.
+SKIP_RE = re.compile(r"\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks:\s*true", re.I)
+
+MIB = 1 << 20
+GIB = 1 << 30
+# Limits on what a build job may hand over.  The export limit comes from judge/config.json.
+MAX_ARTIFACT_ZIP = 1 * GIB           # the whole artifact as downloaded
+MAX_ZIP_DIRECTORY = 64 * 1024        # its central directory (a few entries need far less)
+MAX_JSON_MEMBER = 1 * MIB            # build.json, source.json, meta.json
+MAX_ZSTD_WINDOW_MB = 256             # refuse frames that need a larger window to decompress
+MAX_RECORD_JSON = 64 * 1024          # same limit as site/build.py
+MAX_VERDICT_ZIP = 256 * MIB          # the judge's output directory (verdict, score, kernel logs)
+ARTIFACT_MEMBERS = {                 # name -> (required, limit or None for the zip limit)
+    "export.ndjson.zst": (True, None),
+    "build.json": (True, MAX_JSON_MEMBER),
+    "source.json": (False, MAX_JSON_MEMBER),
+    "meta.json": (False, MAX_JSON_MEMBER),
+}
+
+
+class Fail(Exception):
+    """A condition that stops the step.  The message is shown in the log."""
+
+
+class Superseded(Fail):
+    """The pull request is no longer at the commit that was built."""
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def log_untrusted(text, limit=200):
+    """Print text that may contain attacker-chosen strings: no line can start a workflow
+    command (those begin with '::' at the start of a line), and the amount is bounded."""
+    lines = text.splitlines()
+    for line in lines[:limit]:
+        print("  | " + "".join(ch if ch.isprintable() else "?" for ch in line)[:300])
+    if len(lines) > limit:
+        print("  | ...")
+    sys.stdout.flush()
+
+
+def need(cond, msg):
+    if not cond:
+        raise Fail(msg)
+
+
+def env(name, default=None):
+    v = os.environ.get(name, default)
+    need(v is not None, "environment variable %s is not set" % name)
+    return v
+
+
+def repo_name():
+    r = env("GITHUB_REPOSITORY")
+    need(REPO_RE.match(r), "unexpected repository name")
+    return r
+
+
+def set_outputs(**kv):
+    """Step outputs.  Only single-line values that this script computed or validated."""
+    lines = []
+    for k, v in kv.items():
+        v = "" if v is None else str(v).lower() if isinstance(v, bool) else str(v)
+        need("\n" not in v and "\r" not in v, "refusing to write a multi-line output")
+        lines.append("%s=%s" % (k, v))
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    for line in lines:
+        log("  output " + line)
+
+
+def write_json(path, obj):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=1, sort_keys=True)
+        f.write("\n")
+
+
+def read_json(path, limit=16 * MIB):
+    need(os.path.getsize(path) <= limit, "%s is too large" % os.path.basename(path))
+    with open(path, "rb") as f:
+        return json.loads(f.read().decode("utf-8"))
+
+
+# ---------------------------------------------------------------------------------------
+# GitHub API, through the gh command
+
+GH = os.environ.get("FLTCI_GH", "gh")
+GIT_HOST = "https://github.com/"        # the tests point this at local repositories
+RETRY_DELAYS = (5, 20, 60)
+_PERMANENT = re.compile(r"HTTP (400|401|404|405|409|410|415|422)\b")
+
+
+def gh(args, stdin=None, retries=len(RETRY_DELAYS)):
+    """Run gh with the given arguments and return its standard output (bytes).
+    Transient failures (network, 5xx, rate limits) are retried."""
+    for attempt in range(retries + 1):
+        p = subprocess.run([GH] + list(args), input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if p.returncode == 0:
+            return p.stdout
+        err = p.stderr.decode("utf-8", "replace").strip()
+        if attempt == retries or _PERMANENT.search(err):
+            raise Fail("gh %s failed: %s" % (" ".join(args[:3]), err[-400:]))
+        time.sleep(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
+
+
+def api(path, method="GET", body=None, retries=len(RETRY_DELAYS)):
+    args = ["api", "--method", method, path]
+    data = None
+    if body is not None:
+        args += ["--input", "-"]
+        data = json.dumps(body).encode("utf-8")
+    out = gh(args, stdin=data, retries=retries)
+    return json.loads(out.decode("utf-8")) if out.strip() else None
+
+
+def api_pages(path, key=None, max_pages=30):
+    """Every item of a paginated list endpoint."""
+    items = []
+    sep = "&" if "?" in path else "?"
+    for page in range(1, max_pages + 1):
+        got = api("%s%sper_page=100&page=%d" % (path, sep, page))
+        chunk = got[key] if key else got
+        items.extend(chunk)
+        if len(chunk) < 100:
+            return items
+    raise Fail("too many pages from %s" % path)
+
+
+def download(path_args, dest, limit):
+    """Stream the body of a gh api call into dest, stopping (and failing) above limit bytes.
+    Returns (size, sha256)."""
+    with subprocess.Popen([GH, "api"] + list(path_args), stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+        try:
+            size, digest = copy_limited(p.stdout, dest, limit, "download")
+        except BaseException:
+            p.kill()
+            raise
+        err = p.stderr.read().decode("utf-8", "replace").strip()
+        rc = p.wait()
+    need(rc == 0, "download failed: %s" % err[-300:])
+    return size, digest
+
+
+def download_retry(path_args, dest, limit, tries=4):
+    for attempt in range(tries):
+        try:
+            return download(path_args, dest, limit)
+        except Fail as e:
+            if attempt == tries - 1 or "is larger than" in str(e):
+                raise
+            log("download failed (%s); retrying" % e)
+            time.sleep(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
+
+
+# ---------------------------------------------------------------------------------------
+# Pull requests
+
+def find_pull_request(repo, head_sha, default_branch, head_repo="", head_branch=""):
+    """The open pull request into the default branch whose head is exactly head_sha.
+
+    workflow_run.pull_requests is empty for pull requests from forks, so the pull request
+    is found through the API from the head commit of the build run.  head_repo and
+    head_branch (attacker-chosen strings) are used only to choose between candidates and
+    to form one URL-encoded query; the head SHA decides."""
+    need(SHA_RE.match(head_sha), "head SHA is not a full commit id")
+
+    def ok(p):
+        return (p.get("state") == "open" and p["head"]["sha"] == head_sha
+                and p["base"]["ref"] == default_branch
+                and p["base"]["repo"]["full_name"].lower() == repo.lower())
+
+    try:
+        listed = api("repos/%s/commits/%s/pulls?per_page=100" % (repo, head_sha))
+    except Fail as e:                      # 422: GitHub does not know the commit (any more)
+        if "HTTP 422" not in str(e) and "HTTP 404" not in str(e):
+            raise
+        listed = []
+    cands = [p for p in listed if ok(p)]
+    if not cands and head_repo and head_branch:
+        owner = head_repo.split("/")[0]
+        q = urllib.parse.urlencode({"state": "open", "base": default_branch, "per_page": "100",
+                                    "head": "%s:%s" % (owner, head_branch)})
+        cands = [p for p in api("repos/%s/pulls?%s" % (repo, q)) if ok(p)]
+    if not cands:
+        return None
+
+    def rank(p):
+        hr = (p["head"].get("repo") or {}).get("full_name", "")
+        return (not (hr.lower() == head_repo.lower() and p["head"]["ref"] == head_branch), p["number"])
+
+    return sorted(cands, key=rank)[0]
+
+
+def git(git_dir, *args, tries=1, extra_env=None):
+    """git on a repository this script created.  Global and system configuration are ignored."""
+    e = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+    e.pop("GIT_DIR", None)
+    e.pop("GIT_WORK_TREE", None)
+    e.update(extra_env or {})
+    for attempt in range(tries):
+        p = subprocess.run(["git", "--git-dir", git_dir] + list(args), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env=e)
+        if p.returncode == 0 or attempt == tries - 1:
+            return p.returncode, p.stdout.decode("utf-8", "replace").strip(), p.stderr.decode("utf-8", "replace").strip()
+        time.sleep(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
+
+
+def fetch_pr_objects(repo, pr, head_sha, default_branch, git_dir):
+    """Fetch the commits and trees of the default branch and of the pull request head into a
+    fresh bare repository.  No file contents are downloaded and nothing is checked out.
+    Returns (merge base, tip of the default branch).  Fails if the head is not head_sha."""
+    need(isinstance(pr, int) and pr > 0, "bad pull request number")
+    need(SHA_RE.match(head_sha), "head SHA is not a full commit id")
+    need(BRANCH_RE.match(default_branch), "unexpected default branch name")
+    need(not os.path.exists(git_dir), "%s already exists" % git_dir)
+    os.makedirs(os.path.dirname(os.path.abspath(git_dir)), exist_ok=True)
+    rc, _, err = git(git_dir, "init", "--quiet", "--bare")
+    need(rc == 0, "git init failed: " + err)
+    git(git_dir, "remote", "add", "origin", GIT_HOST + repo + ".git")
+    rc, _, err = git(git_dir, "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags",
+                     "--filter=blob:none", "origin",
+                     "+refs/heads/%s:refs/judge/base" % default_branch,
+                     "+refs/pull/%d/head:refs/judge/head" % pr, tries=4)
+    need(rc == 0, "cannot fetch the pull request: " + err[-300:])
+    rc, head, _ = git(git_dir, "rev-parse", "--verify", "--quiet", "refs/judge/head^{commit}")
+    if rc != 0 or head != head_sha:
+        raise Superseded("the head of pull request #%d is no longer %s" % (pr, head_sha[:12]))
+    rc, tip, _ = git(git_dir, "rev-parse", "--verify", "--quiet", "refs/judge/base^{commit}")
+    need(rc == 0 and SHA_RE.match(tip), "cannot resolve the default branch")
+    # With exactly one merge base, "the head differs from it only in permitted paths" implies
+    # "merging changes only permitted paths".  With several (possible only if the default
+    # branch has merge commits) it does not, so that case is refused.
+    rc, bases, _ = git(git_dir, "merge-base", "--all", "refs/judge/base", "refs/judge/head")
+    bases = bases.split()
+    need(rc == 0 and bases, "the pull request has no common ancestor with %s" % default_branch)
+    need(len(bases) == 1 and SHA_RE.match(bases[0]),
+         "the pull request has several merge bases with %s; rebase it" % default_branch)
+    return bases[0], tip
+
+
+def fetch_commit_objects(repo, sha, git_dir):
+    """Fetch one commit with its trees and files (no history) into a fresh bare repository,
+    from which judge/check_source.py --extract writes the permitted files.  Nothing is
+    checked out, so no attribute, filter or hook of the fetched tree is ever applied."""
+    need(SHA_RE.match(sha), "not a full commit id")
+    need(not os.path.exists(git_dir), "%s already exists" % git_dir)
+    os.makedirs(os.path.dirname(os.path.abspath(git_dir)), exist_ok=True)
+    rc, _, err = git(git_dir, "init", "--quiet", "--bare")
+    need(rc == 0, "git init failed: " + err)
+    git(git_dir, "remote", "add", "origin", GIT_HOST + repo + ".git")
+    rc, _, err = git(git_dir, "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", "--depth=1",
+                     "origin", sha, tries=4)
+    need(rc == 0, "cannot fetch commit %s: %s" % (sha[:12], err[-300:]))
+    rc, got, _ = git(git_dir, "rev-parse", "--verify", "--quiet", sha + "^{commit}")
+    need(rc == 0 and got == sha, "commit %s was not fetched" % sha[:12])
+
+
+def run_diff_check(git_dir, merge_base, head_sha, check_source):
+    """judge/check_source.py --diff on the fetched objects.  Returns (ok, text shown to people).
+    Its exit status is 0 for no violation and 1 for violations; anything else is a failure
+    of the check itself, which is an error and never read as either."""
+    p = subprocess.run([sys.executable, "-I", check_source, "--repo", os.path.abspath(git_dir),
+                        "--diff", merge_base, head_sha],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+    text = p.stdout.decode("utf-8", "replace")
+    need(p.returncode in (0, 1), "check_source.py --diff failed (exit %d): %s" % (p.returncode, text[-300:]))
+    return p.returncode == 0, text
+
+
+# ---------------------------------------------------------------------------------------
+# Boards
+
+def record_tag(board, number):
+    return "%s-%04d" % (board, number)
+
+
+def tree_ids(git_dir, commit):
+    """{board: git tree id of its directory at the commit, or None if there is no such directory}."""
+    need(SHA_RE.match(commit), "not a full commit id")
+    rc, listing, err = git(git_dir, "ls-tree", "-d", commit, "--", *BOARDS.values())
+    need(rc == 0, "cannot list the tree of %s: %s" % (commit[:12], err[-200:]))
+    found = {}
+    for line in listing.splitlines():                     # "040000 tree <id>\t<path>"
+        meta, _, path = line.partition("\t")
+        fields = meta.split()
+        if len(fields) == 3 and fields[1] == "tree" and SHA_RE.match(fields[2]):
+            found[path] = fields[2]
+    return {board: found.get(directory) for board, directory in BOARDS.items()}
+
+
+def tree_ids_api(repo, commit):
+    """The same through the API, for a commit of this repository."""
+    need(SHA_RE.match(commit), "not a full commit id")
+    listing = api("repos/%s/git/trees/%s" % (repo, commit)).get("tree", [])
+    found = {e.get("path"): e.get("sha") for e in listing if e.get("type") == "tree"}
+    return {board: found.get(directory) for board, directory in BOARDS.items()}
+
+
+def assign_builds(boards, trees):
+    """{board: the board whose build it uses}.  Directories with identical trees are built once:
+    the build does not depend on the directory's name, and both boards read their numbers
+    from the same export.  Every part of the pipeline derives this from the trees alone."""
+    first, out = {}, {}
+    for board in BOARDS:
+        if board in boards:
+            out[board] = first.setdefault(trees[board], board)
+    return out
+
+
+def build_matrix(assignment, prefix):
+    """The builds a run has to make: one per distinct tree."""
+    return [{"dir": BOARDS[b], "artifact": "%s-%s" % (prefix, b)} for b in BOARDS if assignment.get(b) == b]
+
+
+def compact(obj):
+    return json.dumps(obj, separators=(",", ":"), sort_keys=True)
+
+
+def pr_changes(repo, pr, head_sha, default_branch, git_dir):
+    """Fetch the pull request's commits and trees and say which boards it changes.
+    Returns (merge base, tip of the default branch, changed boards, trees at the head)."""
+    base, tip = fetch_pr_objects(repo, pr, head_sha, default_branch, git_dir)
+    before, after = tree_ids(git_dir, base), tree_ids(git_dir, head_sha)
+    changed = [b for b in BOARDS if before[b] != after[b]]
+    return base, tip, changed, after
+
+
+def cmd_pr_objects(a):
+    """build.yml, for a pull request: what has to be built.  (Whether the pull request may
+    touch what it touches is decided by judge/check_source.py --diff, run next.)"""
+    need(re.fullmatch(r"[a-z][a-z-]{0,40}", a.artifact), "bad artifact prefix")
+    base, _, changed, trees = pr_changes(repo_name(), a.pr, a.head, a.default_branch, a.git_dir)
+    gone = [BOARDS[b] for b in changed if trees[b] is None]
+    need(not gone, "the pull request removes %s/" % "/ and ".join(gone))
+    builds = build_matrix(assign_builds(changed, trees), a.artifact)
+    log("changed: %s" % (", ".join(BOARDS[b] + "/" for b in changed) or "no proof directory"))
+    set_outputs(merge_base=base, builds=compact(builds))
+
+
+def cmd_commit_objects(a):
+    fetch_commit_objects(repo_name(), a.sha, a.git_dir)
+
+
+def set_status(repo, sha, state, description):
+    """The commit status that the ruleset of main requires.  It is set on one exact commit."""
+    need(SHA_RE.match(sha), "bad commit id")
+    run = "%s/%s/actions/runs/%s" % (os.environ.get("GITHUB_SERVER_URL", "https://github.com"), repo,
+                                     env("GITHUB_RUN_ID"))
+    api("repos/%s/statuses/%s" % (repo, sha), method="POST",
+        body={"state": state, "context": STATUS_CONTEXT, "description": description[:140], "target_url": run})
+    log("status on %s: %s (%s)" % (sha[:12], state, description))
+
+
+def cmd_gate(a):
+    """Everything judge.yml decides before it spends time: all of it from the event, the
+    API and fetched git objects; nothing from an artifact, nothing executed."""
+    repo = repo_name()
+    head_sha = env("HEAD_SHA")
+    conclusion = env("RUN_CONCLUSION")
+    default_branch = env("DEFAULT_BRANCH")
+    gate = {"kind": "none", "head_sha": head_sha, "build_run": int(env("RUN_ID")), "details": "", "boards": {}}
+    out = {"go": False, "pr": "", "matrix": "[]", "gate": ""}
+
+    def finish(kind, details=""):
+        gate.update(kind=kind, details=details[:4000])
+        out["go"] = kind == "go"
+        out["gate"] = compact(gate)
+        if kind == "go":
+            # strings only: a matrix value goes through GitHub's expression engine
+            out["matrix"] = compact([{"board": b, "dir": v["dir"], "artifact": v["artifact"],
+                                      "current_score": str(v["current_score"])}
+                                     for b, v in gate["boards"].items()])
+        set_outputs(**out)
+        log("gate: " + kind)
+
+    pr = find_pull_request(repo, head_sha, default_branch,
+                           os.environ.get("HEAD_REPO", ""), os.environ.get("HEAD_BRANCH", ""))
+    if pr is None:
+        log("No open pull request into %s has head %s: closed, merged, or updated since the build."
+            % (default_branch, head_sha))
+        return finish("none")
+    number = pr["number"]
+    gate["pr"] = number
+    log("pull request #%d" % number)
+    try:
+        # 1. What does the pull request change?  (This also shows that the build ran the
+        #    workflow of the default branch: a changed workflow file is a forbidden path.)
+        git_dir = os.path.join(a.work, "pr.git")
+        base, tip, changed, trees = pr_changes(repo, number, head_sha, default_branch, git_dir)
+        gate.update(merge_base=base, base_tip=tip)
+        ok, text = run_diff_check(git_dir, base, head_sha, a.check_source)
+        log_untrusted(text)
+        out["pr"] = number
+        if not ok:
+            return finish("paths", text)
+        if not changed:
+            return finish("no-proof")
+        gone = [BOARDS[b] for b in changed if trees[b] is None]
+        if gone:
+            return finish("paths", "the pull request removes %s/" % "/ and ".join(gone))
+
+        # 2. How did the build end?
+        if conclusion == "action_required":
+            return finish("awaiting-approval")
+        if conclusion != "success":
+            return finish("build-failed", conclusion)
+
+        # 3. For each changed board: what is its record, and is the proof on the default branch
+        #    that record?  If not, a record is being published (or its publication failed)
+        #    and there is nothing sound to compare with.
+        assignment = assign_builds(changed, trees)
+        on_main = tree_ids_api(repo, tip)
+        behind = []
+        for board in changed:
+            store = read_records(repo, board, last=1)
+            need(store, "the board %s has no record yet: nothing to compare a submission with" % board)
+            cur = store[-1]
+            gate["boards"][board] = {
+                "dir": BOARDS[board], "artifact": "%s-%s" % (SUBMISSION_ARTIFACT, assignment[board]),
+                "current_score": cur["score"], "current_record": cur["record"]}
+            if on_main[board] != tree_ids_api(repo, cur["commit"])[board]:
+                behind.append(board)
+        if behind:
+            return finish("not-current", ", ".join(BOARDS[b] + "/" for b in behind))
+        set_status(repo, head_sha, "pending",
+                   "Checking the export: the score first, the kernels only if it would be a record")
+        return finish("go")
+    except Superseded as e:
+        log(str(e))
+        out["pr"] = ""
+        return finish("none")
+    except Fail as e:
+        # Report the failure on the pull request (the report job still runs), then fail.
+        out["pr"] = number
+        finish("error", str(e))
+        raise
+
+
+# ---------------------------------------------------------------------------------------
+# Build artifacts: untrusted data
+
+def zip_directory_size(path):
+    """An upper bound on the size of the central directory that a zip reader will load,
+    taken from the end records without parsing the directory.  (A directory of millions
+    of entries would otherwise be read into memory before any check could be made.)
+    Readers differ in where they look for a zip64 end record, so every place counts."""
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        tail_len = min(size, 65536 + 22 + 20 + 56)
+        start = size - tail_len
+        f.seek(start)
+        tail = f.read(tail_len)
+        i = tail.rfind(b"PK\x05\x06")
+        need(i >= 0 and len(tail) - i >= 22, "artifact is not a zip file")
+        sizes = [struct.unpack("<L", tail[i + 12:i + 16])[0]]
+        j = i - 20                                         # zip64 end-of-directory locator
+        if j >= 0 and tail[j:j + 4] == b"PK\x06\x07":
+            (recorded,) = struct.unpack("<Q", tail[j + 8:j + 16])
+            for pos in {recorded, start + j - 56}:         # where it says, and just before it
+                if 0 <= pos <= size - 56:
+                    f.seek(pos)
+                    rec = f.read(56)
+                    if rec[:4] == b"PK\x06\x06":
+                        sizes.append(struct.unpack("<Q", rec[40:48])[0])
+    return max(sizes)
+
+
+def copy_limited(src, dest_path, limit, what):
+    """Copy a stream to a file, failing as soon as more than limit bytes arrive.
+    Declared sizes are never trusted; this count is the limit that matters."""
+    h = hashlib.sha256()
+    n = 0
+    with open(dest_path, "wb") as out:
+        while True:
+            chunk = src.read(1 << 20)
+            if not chunk:
+                break
+            n += len(chunk)
+            if n > limit:
+                raise Fail("%s is larger than %d bytes" % (what, limit))
+            h.update(chunk)
+            out.write(chunk)
+    return n, h.hexdigest()
+
+
+def unpack_artifact(zip_path, out_dir, zip_limit=MAX_ARTIFACT_ZIP):
+    """Extract exactly the expected members, each to a fixed file name, each under its limit.
+    Member names are compared with a fixed list and never used as paths."""
+    need(os.path.getsize(zip_path) <= zip_limit, "artifact is too large")
+    need(zip_directory_size(zip_path) <= MAX_ZIP_DIRECTORY, "artifact has too many entries")
+    try:
+        return _unpack_members(zip_path, out_dir, zip_limit)
+    except Fail:
+        raise
+    except Exception as e:                 # zipfile.BadZipFile, zlib.error, EOFError, ...
+        raise Fail("artifact is damaged (%s)" % type(e).__name__)
+
+
+def _unpack_members(zip_path, out_dir, zip_limit):
+    sizes = {}
+    with zipfile.ZipFile(zip_path) as zf:
+        infos = [i for i in zf.infolist() if not i.is_dir()]      # directories are never created
+        names = [i.filename for i in infos]
+        need(len(set(names)) == len(names), "artifact has duplicate entries")
+        extra = sorted(set(names) - set(ARTIFACT_MEMBERS))
+        need(not extra, "artifact has %d unexpected entries" % len(extra))
+        for name, (required, _) in ARTIFACT_MEMBERS.items():
+            need(name in names or not required, "artifact has no %s" % name)
+        for info in infos:
+            limit = ARTIFACT_MEMBERS[info.filename][1] or zip_limit
+            mode = (info.external_attr >> 16) & 0o170000
+            need(not info.is_dir() and mode in (0, 0o100000), "%s is not a regular file" % info.filename)
+            need(info.flag_bits & 0x1 == 0, "%s is encrypted" % info.filename)
+            need(info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                 "%s uses an unexpected compression method" % info.filename)
+            need(info.file_size <= limit, "%s is larger than %d bytes" % (info.filename, limit))
+            with zf.open(info) as src:
+                sizes[info.filename] = copy_limited(src, os.path.join(out_dir, info.filename), limit, info.filename)[0]
+    return sizes
+
+
+def zstd_decompress(src_path, dest_path, limit, what="export"):
+    """Decompress with a bounded window and a hard limit on the output.  Returns (size, sha256)."""
+    cmd = ["zstd", "-d", "-c", "-q", "--memory=%dMB" % MAX_ZSTD_WINDOW_MB, "--", src_path]
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+        try:
+            size, digest = copy_limited(p.stdout, dest_path, limit, what)
+        except BaseException:
+            p.kill()
+            if os.path.exists(dest_path):
+                os.unlink(dest_path)
+            raise
+        err = p.stderr.read().decode("utf-8", "replace").strip()
+        rc = p.wait()
+    if rc != 0:
+        os.unlink(dest_path)
+        raise Fail("%s is not valid zstd data: %s" % (what, err[-200:]))
+    return size, digest
+
+
+def cmd_fetch_artifact(a):
+    repo = repo_name()
+    os.makedirs(a.out, exist_ok=True)
+    art = find_artifact(repo, a.run_id, a.name)
+    need(art is not None, "run %d has no artifact named %s" % (a.run_id, a.name))
+    need(art["size_in_bytes"] <= MAX_ARTIFACT_ZIP,
+         "artifact is %d bytes; the limit is %d" % (art["size_in_bytes"], MAX_ARTIFACT_ZIP))
+    zip_path = os.path.join(a.out, "artifact.zip")
+    zip_size, zip_sha = download_retry(["repos/%s/actions/artifacts/%d/zip" % (repo, art["id"])],
+                                       zip_path, MAX_ARTIFACT_ZIP)
+    digest = art.get("digest") or ""
+    need(not digest.startswith("sha256:") or digest == "sha256:" + zip_sha,
+         "artifact does not match the digest GitHub recorded for it")
+    sizes = unpack_artifact(zip_path, a.out)
+    os.unlink(zip_path)
+    for name in ("build.json", "source.json", "meta.json"):          # must at least be JSON objects
+        if name in sizes:
+            need(isinstance(read_json(os.path.join(a.out, name)), dict), "%s is not a JSON object" % name)
+    zst = os.path.join(a.out, "export.ndjson.zst")
+    max_export = int(read_json(a.config)["export"]["max_bytes"])
+    size, sha = zstd_decompress(zst, os.path.join(a.out, "export.ndjson"), max_export)
+    os.unlink(zst)
+    write_json(os.path.join(a.out, "artifact.json"),
+               {"artifact_id": art["id"], "zip_bytes": zip_size, "zst_bytes": sizes["export.ndjson.zst"],
+                "export_bytes": size, "export_sha256": sha})
+    log("export: %d bytes, sha256 %s" % (size, sha))
+    set_outputs(export=os.path.join(os.path.abspath(a.out), "export.ndjson"), export_sha256=sha, export_bytes=size)
+
+
+def find_artifact(repo, run_id, name):
+    """The artifact of that name in a run, or None."""
+    arts = [x for x in api_pages("repos/%s/actions/runs/%d/artifacts" % (repo, run_id), key="artifacts")
+            if x["name"] == name and not x["expired"]]
+    need(len(arts) <= 1, "run %d has %d artifacts named %s" % (run_id, len(arts), name))
+    return arts[0] if arts else None
+
+
+def read_artifact_members(repo, run_id, name, wanted, work):
+    """{member: bytes} for the wanted members of an artifact, each at most its limit, or None
+    if the run has no such artifact.  Nothing is written but the zip itself, which is removed.
+    Used for the judge's own output; it is still read as data."""
+    art = find_artifact(repo, run_id, name)
+    if art is None:
+        return None
+    need(art["size_in_bytes"] <= MAX_VERDICT_ZIP, "artifact %s is too large" % name)
+    os.makedirs(work, exist_ok=True)
+    zip_path = os.path.join(work, name + ".zip")
+    download_retry(["repos/%s/actions/artifacts/%d/zip" % (repo, art["id"])], zip_path, MAX_VERDICT_ZIP)
+    try:
+        need(zip_directory_size(zip_path) <= MIB, "artifact %s has too many entries" % name)
+        found = {}
+        with zipfile.ZipFile(zip_path) as zf:
+            for info in zf.infolist():
+                if info.filename in wanted and info.filename not in found and not info.is_dir():
+                    need(info.file_size <= wanted[info.filename], "%s in %s is too large" % (info.filename, name))
+                    with zf.open(info) as f:
+                        found[info.filename] = f.read(wanted[info.filename] + 1)
+                    need(len(found[info.filename]) <= wanted[info.filename], "%s is too large" % info.filename)
+        return found
+    except Fail:
+        raise
+    except Exception as e:
+        raise Fail("artifact %s is damaged (%s)" % (name, type(e).__name__))
+    finally:
+        os.unlink(zip_path)
+
+
+# ---------------------------------------------------------------------------------------
+# The base table: trusted data, pinned by hash in judge/config.json
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch_url(url, dest, limit, tries=4):
+    """Download a public https URL with curl, retrying; at most limit bytes."""
+    for attempt in range(tries):
+        p = subprocess.run(["curl", "--silent", "--show-error", "--fail", "--location", "--proto", "=https",
+                            "--max-time", "900", "--max-filesize", str(limit), "--output", dest, url],
+                           stderr=subprocess.PIPE)
+        if p.returncode == 0:
+            break
+        need(attempt < tries - 1, "cannot download %s: %s" % (url, p.stderr.decode("utf-8", "replace")[-300:]))
+        time.sleep(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
+    need(os.path.getsize(dest) <= limit, "the download is larger than %d bytes" % limit)
+
+
+def cmd_base_table(a):
+    cfg = read_json(a.config)["base_table"]
+    url, want, want_zst = cfg["url"], cfg["sha256"], cfg.get("zst_sha256") or ""
+    need(isinstance(url, str) and url.startswith("https://github.com/"), "base table URL is not on github.com")
+    need(isinstance(want, str) and HEX64_RE.match(want),
+         "judge/config.json does not pin the base table (base_table.sha256)")
+    limit = int(cfg.get("bytes") or 0) or 2 * GIB
+    tmp = a.out + ".download"
+    fetch_url(url, tmp, limit)
+    if url.endswith(".zst"):
+        need(not want_zst or sha256_file(tmp) == want_zst, "the compressed base table does not match its pinned hash")
+        _, got = zstd_decompress(tmp, a.out, limit, "base table")
+        os.unlink(tmp)
+    else:
+        os.replace(tmp, a.out)
+        got = sha256_file(a.out)
+    need(got == want, "the base table does not match its pinned hash")
+    log("base table: sha256 %s" % got)
+    set_outputs(base_table=os.path.abspath(a.out))
+
+
+# ---------------------------------------------------------------------------------------
+# The record store: one release per record, tag BOARD-NNNN on the record's commit
+
+def ranked_score(record, board):
+    """The number a record is ranked by on its board.  In record.json (judge/make_record.py)
+    "score" is always the main-board number and "total" holds the from-the-axioms numbers."""
+    return record.get("score") if board == "main" else (record.get("total") or {}).get("score")
+
+
+def record_releases(repo, board):
+    """[(number, release)] of the published record releases of one board, in order."""
+    need(board in BOARDS, "unknown board")
+    found = {}
+    for rel in api_pages("repos/%s/releases" % repo):
+        m = RECORD_TAG_RE.match(rel.get("tag_name") or "")
+        if m and m.group(1) == board and not rel.get("draft") and not rel.get("prerelease"):
+            need(int(m.group(2)) not in found, "two releases for %s" % rel["tag_name"])
+            found[int(m.group(2))] = rel
+    need(sorted(found) == list(range(len(found))),
+         "the releases of board %s are not numbered 0000, 0001, ... without gaps" % board)
+    return sorted(found.items())
+
+
+def read_record(repo, board, number, rel, dest=None):
+    """The record.json of one record release: the fields the workflows use; the file itself to dest."""
+    tag = rel["tag_name"]
+    assets = [x for x in rel.get("assets", []) if x["name"] == "record.json"]
+    need(len(assets) == 1, "release %s has no record.json" % tag)
+    need(assets[0]["size"] <= MAX_RECORD_JSON, "record.json of %s is too large" % tag)
+    raw = gh(["api", "-H", "Accept: application/octet-stream",
+              "repos/%s/releases/assets/%d" % (repo, assets[0]["id"])])
+    need(len(raw) <= MAX_RECORD_JSON, "record.json of %s is too large" % tag)
+    d = json.loads(raw.decode("utf-8"))
+    need(d.get("record") == number and d.get("board", board) == board, "record.json of %s names another record" % tag)
+    score, commit, sha = ranked_score(d, board), d.get("source", {}).get("commit"), d.get("export", {}).get("sha256")
+    need(isinstance(score, int) and not isinstance(score, bool) and score > 0, "bad score in %s" % tag)
+    need(isinstance(commit, str) and SHA_RE.match(commit), "bad commit in %s" % tag)
+    need(isinstance(sha, str) and HEX64_RE.match(sha), "bad export hash in %s" % tag)
+    if dest:
+        with open(dest, "wb") as f:
+            f.write(raw)
+    return {"record": number, "score": score, "commit": commit, "export_sha256": sha, "date": d.get("date")}
+
+
+def read_records(repo, board, last=None, out_dir=None):
+    """The records of one board, oldest first; only the last few if 'last' is given."""
+    rels = record_releases(repo, board)
+    if last:
+        rels = rels[-last:]
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    return [read_record(repo, board, n, rel, os.path.join(out_dir, "%04d.json" % n) if out_dir else None)
+            for n, rel in rels]
+
+
+def sync_records(repo, out):
+    """Every record.json, as OUT/main/NNNN.json and OUT/axioms/NNNN.json (what site/build.py reads).
+    Returns the number of records per board."""
+    counts = {}
+    for board in BOARDS:
+        counts[board] = len(read_records(repo, board, out_dir=os.path.join(out, board) if out else None))
+        log("%s: %d record(s)" % (board, counts[board]))
+    return counts
+
+
+def cmd_records(a):
+    """pages.yml.  "ready" says whether every board has a record; the page needs that."""
+    counts = sync_records(repo_name(), a.out)
+    set_outputs(count=sum(counts.values()), ready=all(counts.values()), **counts)
+
+
+def cmd_stage_record(a):
+    """record.yml: put the record that is about to be published next to all published ones,
+    so that site/build.py --check --strict can refuse it before it becomes an immutable release."""
+    repo = repo_name()
+    d = read_json(os.path.join(a.work, "decision.json"))
+    board, number = d["board"], d["record"]
+    need(board in BOARDS, "unknown board")
+    out = os.path.join(a.work, "records")
+    counts = sync_records(repo, out)
+    need(counts[board] == number, "the record store changed while this run was in progress")
+    with open(os.path.join(a.work, "record.json"), "rb") as f:
+        raw = f.read()
+    need(len(raw) <= MAX_RECORD_JSON, "record.json is too large")
+    with open(os.path.join(out, board, "%04d.json" % number), "wb") as f:
+        f.write(raw)
+    for other, count in counts.items():
+        if other != board and count == 0:
+            # The page needs a record on every board.  Until the other board has its first
+            # one, this record is checked against a copy of itself standing in that place.
+            write_json(os.path.join(out, other, "0000.json"), dict(json.loads(raw.decode("utf-8")), board=other, record=0))
+            log("::notice::Board %s has no record yet; the site check uses a stand-in there." % other)
+
+
+# ---------------------------------------------------------------------------------------
+# The verdict of judge/judge.py
+
+VERDICT_STATES = ("record", "not-a-record", "invalid", "error")
+
+
+def summarize_verdict(v, board=None):
+    """The facts the workflows take from verdict.json (schema: judge/judge.py).  Anything
+    unexpected is an error: a verdict this function does not understand is never a pass.
+
+      status   record        valid, strictly below the threshold given to the judge, and
+                             accepted by every kernel: the only state that can be published
+               not-a-record  valid as far as it was checked, but not below the threshold
+               invalid       a rule is violated, a kernel rejected it, or a limit was exceeded
+               error         the judge could not complete; says nothing about the submission
+      score    canonical bytes on the board that was judged (None if not computed)
+      sha256   SHA-256 of the export, as read by the scorer and by the kernels
+    """
+    need(isinstance(v, dict) and v.get("schema") == 2, "verdict.json is not a verdict of schema 2")
+    need(v.get("board") in BOARDS and board in (None, v["board"]), "verdict.json is about another board")
+    status = v.get("verdict")
+    need(status in VERDICT_STATES, "verdict.json has an unknown verdict")
+    is_record = status == "record"
+    need(v.get("record") is is_record and v.get("valid") is is_record, "verdict.json contradicts itself")
+    score = v.get("score")
+    need(score is None or (isinstance(score, int) and not isinstance(score, bool) and score > 0),
+         "verdict.json has a bad score")
+    sha = (v.get("export") or {}).get("sha256")
+    need(sha is None or (isinstance(sha, str) and HEX64_RE.match(sha)), "verdict.json has a bad export hash")
+    if is_record:
+        kernels = v.get("kernels")
+        need(score is not None and sha is not None, "verdict.json claims a record without score or export hash")
+        need(isinstance(kernels, list) and kernels and all(isinstance(k, dict) and k.get("result") == "pass"
+                                                           for k in kernels),
+             "verdict.json claims a record without every kernel passing")
+    return {"status": status, "score": score, "sha256": sha}
+
+
+def load_verdict(work, board):
+    path = os.path.join(work, "verdict", "verdict.json")
+    if not os.path.isfile(path):
+        return None
+    return summarize_verdict(read_json(path, MIB), board)
+
+
+# ---------------------------------------------------------------------------------------
+# record.yml
+
+def today_utc():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
+
+def real_date(text):
+    try:
+        datetime.date.fromisoformat(text)
+        return True
+    except ValueError:
+        return False
+
+
+def merged_pull_request(repo, commit):
+    """Number of the merged pull request that put this commit on the default branch, or ''."""
+    try:
+        prs = api("repos/%s/commits/%s/pulls?per_page=100" % (repo, commit))
+    except Fail:
+        return ""
+    merged = [p for p in prs if p.get("merged_at")]
+    exact = [p for p in merged if p.get("merge_commit_sha") == commit]
+    pick = exact or merged
+    return pick[0]["number"] if pick else ""
+
+
+def cmd_plan_record(a):
+    """For each board: nothing to do, verify the current record again, or a candidate."""
+    repo = repo_name()
+    sha = env("GITHUB_SHA")
+    default_branch = env("DEFAULT_BRANCH")
+    need(SHA_RE.match(sha), "GITHUB_SHA is not a commit id")
+    need(env("GITHUB_REF") == "refs/heads/" + default_branch,
+         "this workflow publishes records and must be run on %s" % default_branch)
+    dispatch = env("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    proof_sha, publish, date, expect, want = sha, not dispatch, today_utc(), "", list(BOARDS)
+    if dispatch:
+        publish = os.environ.get("INPUT_PUBLISH", "") == "true"
+        ref = os.environ.get("INPUT_REF", "").strip()
+        if ref:
+            need(SHA_RE.match(ref), "ref must be a full 40-digit commit id")
+            if ref != sha:
+                status = api("repos/%s/compare/%s...%s" % (repo, ref, sha)).get("status")
+                need(status == "ahead", "%s is not a commit of %s" % (ref[:12], default_branch))
+            proof_sha = ref
+        d = os.environ.get("INPUT_DATE", "").strip()
+        if d:
+            need(DATE_RE.match(d) and real_date(d), "date must be a date, as YYYY-MM-DD")
+            need(d <= today_utc(), "date is in the future")
+            date = d
+        board = os.environ.get("INPUT_BOARD", "").strip() or "both"
+        need(board == "both" or board in BOARDS, "board must be main, axioms or both")
+        if board != "both":
+            want = [board]
+        expect = os.environ.get("INPUT_EXPECT", "").strip()
+        need(re.fullmatch(r"\d{0,4}", expect), "expect-record must be a number")
+        need(not expect or len(want) == 1, "expect-record needs a single board")
+
+    trees = tree_ids_api(repo, proof_sha)
+    plans = {}
+    for board in want:
+        directory = BOARDS[board] + "/"
+        store = read_records(repo, board, last=2)
+        cur = store[-1] if store else None
+        nxt = cur["record"] + 1 if cur else 0
+        threshold = cur["score"] if cur else "none"      # what judge.py takes as --current-record
+        pub = publish
+        if trees[board] is None:
+            log("::notice::%s: the commit has no %s Nothing to do." % (board, directory))
+            continue
+        if cur is None:
+            # Nothing is published automatically before the first record of a board exists.
+            if not (dispatch and publish):
+                log("::notice::%s: no record yet. Publish the first one with a manual run (publish: true)." % board)
+                continue
+            mode = "candidate"
+        elif trees[board] == tree_ids_api(repo, cur["commit"])[board]:
+            # The directory is the current record.  A push changes nothing; a manual run verifies
+            # it again, against the score it had to beat when it was published.
+            if not dispatch:
+                log("::notice::%s: %s is identical to record %d. Nothing to do." % (board, directory, cur["record"]))
+                continue
+            mode, pub = "verify", False
+            threshold = store[0]["score"] if len(store) == 2 else "none"
+        else:
+            status = api("repos/%s/compare/%s...%s" % (repo, cur["commit"], proof_sha)).get("status")
+            need(status == "ahead",
+                 "%s: the commit does not descend from the commit of record %d" % (board, cur["record"]))
+            need(cur["date"] is None or str(cur["date"]) <= date,
+                 "%s: date is earlier than the date of the current record" % board)
+            mode = "candidate"
+        need(not (expect and mode == "candidate") or int(expect) == nxt,
+             "%s: this would be record %d, not %s" % (board, nxt, expect))
+        plans[board] = {"board": board, "dir": BOARDS[board], "mode": mode, "publish": str(pub).lower(),
+                        "next": str(nxt), "threshold": str(threshold), "date": date}
+    assignment = assign_builds(list(plans), trees)
+    pull = str(merged_pull_request(repo, proof_sha)) if plans else ""
+    for board, plan in plans.items():
+        plan.update(artifact="record-export-%s" % assignment[board], pull_request=pull)
+        log("%s: %s (record %s, threshold %s)" % (board, plan["mode"], plan["next"], plan["threshold"]))
+    set_outputs(proof_sha=proof_sha, builds=compact(build_matrix(assignment, "record-export")),
+                records=compact([plans[b] for b in BOARDS if b in plans]))
+
+
+def cmd_decide(a):
+    """What to do with the verdict of one board.  Exits with an error unless the outcome is one
+    of: the current record verified again; nothing new; a new record."""
+    repo = repo_name()
+    board, mode, publish, nxt = env("BOARD"), env("MODE"), env("PUBLISH") == "true", int(env("NEXT"))
+    need(board in BOARDS, "unknown board")
+    proof_sha = env("PROOF_SHA")
+    art = read_json(os.path.join(a.work, "artifact", "artifact.json"))
+    v = load_verdict(a.work, board)
+    need(v is not None, "the judge produced no verdict")
+    need(v["sha256"] in (None, art["export_sha256"]), "the verdict is about a different export")
+    need(v["status"] != "error", "the judge could not complete; run the workflow again")
+    store = read_records(repo, board, last=1)
+    cur = store[-1] if store else None
+    need((cur["record"] + 1 if cur else 0) == nxt, "the record store changed while this run was in progress")
+    log("%s: verdict %s, score %s" % (board, v["status"], v["score"]))
+
+    if mode == "verify":
+        need(v["status"] == "record", "RE-VERIFICATION FAILED: the judge no longer accepts the current record")
+        need(art["export_sha256"] == cur["export_sha256"] and v["score"] == cur["score"],
+             "RE-VERIFICATION FAILED: the build no longer reproduces the export of %s"
+             % record_tag(board, cur["record"]))
+        log("::notice::%s verified again: same export, score %d." % (record_tag(board, cur["record"]), cur["score"]))
+        return set_outputs(action="none")
+    if cur and art["export_sha256"] == cur["export_sha256"]:
+        log("::notice::The export is identical to that of %s. Nothing to publish." % record_tag(board, cur["record"]))
+        return set_outputs(action="none")
+    need(v["status"] == "record",
+         "NOT PUBLISHED: %s on the default branch is not a record (verdict: %s)" % (BOARDS[board] + "/", v["status"]))
+    need(cur is None or v["score"] < cur["score"],
+         "NOT PUBLISHED: score %d is not smaller than the current record %d" % (v["score"], cur["score"] if cur else 0))
+    tag = record_tag(board, nxt)
+    if not publish:
+        log("::notice::Valid, score %d: would be %s. Run again with publish: true to publish it." % (v["score"], tag))
+        return set_outputs(action="none")
+    write_json(os.path.join(a.work, "decision.json"),
+               {"board": board, "record": nxt, "tag": tag, "commit": proof_sha, "score": v["score"],
+                "previous_score": cur["score"] if cur else None,
+                "export_sha256": art["export_sha256"], "export_bytes": art["export_bytes"]})
+    set_outputs(action="publish", tag=tag,
+                export_url="https://github.com/%s/releases/download/%s/export.ndjson.zst" % (repo, tag))
+
+
+def cmd_publish(a):
+    repo = repo_name()
+    d = read_json(os.path.join(a.work, "decision.json"))
+    board, tag, commit = d["board"], d["tag"], d["commit"]
+    need(board in BOARDS and tag == record_tag(board, d["record"]), "bad decision")
+    files = {"record.json": os.path.join(a.work, "record.json"),
+             "export.ndjson.zst": os.path.join(a.work, "export.ndjson.zst"),
+             "verdict.json": os.path.join(a.work, "verdict", "verdict.json")}
+    for name, path in files.items():
+        need(os.path.isfile(path), "%s is missing" % name)
+    zst_bytes = os.path.getsize(files["export.ndjson.zst"])
+    need(zst_bytes < 2 * GIB, "the compressed export is too large for a release asset")
+    need(os.path.getsize(files["record.json"]) <= MAX_RECORD_JSON, "record.json is too large")
+
+    # The record must say what this run established, whatever wrote it.
+    rec = read_json(files["record.json"])
+    need(rec.get("board") == board, "record.json: wrong board")
+    need(rec.get("record") == d["record"] and ranked_score(rec, board) == d["score"],
+         "record.json: wrong record or score")
+    need(rec.get("source", {}).get("commit") == commit, "record.json: wrong commit")
+    ex = rec.get("export", {})
+    need(ex.get("sha256") == d["export_sha256"] and ex.get("bytes") == d["export_bytes"],
+         "record.json: wrong export hash or size")
+    need(ex.get("zst_bytes") == zst_bytes, "record.json: wrong compressed size")
+
+    releases = api_pages("repos/%s/releases" % repo)
+    need(not any(r["tag_name"] == tag and not r.get("draft") for r in releases), "%s already exists" % tag)
+    need(len(record_releases(repo, board)) == d["record"], "the record store changed while this run was in progress")
+    for r in releases:                                     # left over from a run that died while uploading
+        if r["tag_name"] == tag and r.get("draft"):
+            api("repos/%s/releases/%d" % (repo, r["id"]), method="DELETE")
+
+    notes = os.path.join(a.work, "release-notes.md")
+    prev = d.get("previous_score")
+    with open(notes, "w", encoding="utf-8") as f:
+        f.write("FLT speedrun, %s, record %d: **%s canonical bytes**%s.\n\n"
+                "Proof: commit %s, directory %s. The assets are the leaderboard entry (record.json), "
+                "the export that was scored and checked (export.ndjson.zst; SHA-256 of the "
+                "uncompressed file: %s) and the judge's verdict (verdict.json).\n"
+                % (BOARD_NAMES[board].lower(), d["record"], format(d["score"], ","),
+                   " (previous record: %s)" % format(prev, ",") if prev else "", commit, BOARDS[board] + "/",
+                   d["export_sha256"]))
+    # gh creates a draft, uploads the assets and then publishes: the order an immutable
+    # release needs.  The tag is created by GitHub on the commit when the release is published.
+    gh(["release", "create", tag, "--repo", repo, "--target", commit,
+        "--title", "%s, record %d: %s canonical bytes" % (BOARD_NAMES[board], d["record"], format(d["score"], ",")),
+        "--notes-file", notes] + [files[n] for n in RECORD_ASSETS], retries=0)
+    rel = api("repos/%s/releases/tags/%s" % (repo, tag))
+    need(not rel.get("draft") and sorted(x["name"] for x in rel["assets"]) == sorted(RECORD_ASSETS),
+         "the release was created but is incomplete; check it by hand")
+    ref = api("repos/%s/git/ref/tags/%s" % (repo, tag))
+    need(ref["object"]["sha"] == commit, "the tag does not point at the record's commit")
+    if not rel.get("immutable"):
+        log("::warning::%s is not an immutable release. Enable release immutability (SETUP.md, section 1)." % tag)
+    log("::notice::Published %s: %d canonical bytes." % (tag, d["score"]))
+    set_outputs(published=True, tag=tag)
+
+
+# ---------------------------------------------------------------------------------------
+# judge.yml: the comment and the commit status
+
+ZERO_WIDTH_SPACE = chr(0x200B)
+TICK = chr(96)
+
+
+def plain_block(text, max_lines=40, max_cols=160):
+    """Untrusted text as an indented code block: Markdown, HTML and mentions are inert there."""
+    lines = text.splitlines()
+    out = []
+    for line in lines[:max_lines]:
+        line = line.replace("\t", " ")[:max_cols]
+        out.append("    " + "".join(ch if ch.isprintable() else "?" for ch in line))
+    if len(lines) > max_lines:
+        out.append("    ...")
+    return "\n".join(out) if out else "    (no output)"
+
+
+def tame(markdown, limit=25000):
+    """The judge's own Markdown, with mentions neutralized and the length bounded."""
+    text = "".join(ch for ch in markdown if ch in "\n\t" or ch.isprintable())
+    text = re.sub(r"@(?=[A-Za-z0-9_])", "@" + ZERO_WIDTH_SPACE, text)
+    return text if len(text) <= limit else text[:limit] + "\n\n(truncated)"
+
+
+def number(n):
+    return format(n, ",")
+
+
+def heading(title, body):
+    """In the form of the heading that judge.py gives its own report."""
+    return "## FLTspeedrun judge: %s\n\n%s" % (title, body)
+
+
+def board_outcome(board, info, verdict, verdict_md):
+    """(state, a few words for the status line, comment section) for one judged board."""
+    label = "**%s** (%s%s/%s)" % (BOARD_NAMES[board], TICK, BOARDS[board], TICK)
+    cur = number(info["current_score"])
+    if verdict is None or verdict["status"] == "error":
+        return ("error", "%s: no verdict" % board,
+                label + "\n\n" + heading("no verdict", "The judge could not finish for this directory. This says "
+                                         "nothing about the submission; a maintainer will run the judge again."))
+    status, score = verdict["status"], verdict["score"]
+    section = label + "\n\n" + (tame(verdict_md) if verdict_md.strip() else heading(status, "(The judge wrote no report.)"))
+    if status == "record":
+        return "success", "%s %s (record %s)" % (board, number(score), cur), section
+    if status == "not-a-record":
+        return "failure", "%s not a record (%s)" % (board, cur), section
+    return "failure", "%s not valid" % board, section
+
+
+def outcome(gate, verdicts):
+    """(status state, status description, comment text or None) for the commit that was judged.
+    verdicts: {board: (summary, verdict.md)} for the boards whose judge reached a verdict."""
+    kind = gate["kind"]
+    if kind == "paths":
+        return ("failure", "Changes files other than Lean files under proof/, proof-axioms/ and submission.json",
+                heading("not accepted",
+                        "A submission may change only Lean files under ~proof/~ and ~proof-axioms/~, and "
+                        "~submission.json~ (RULES.md, section 3). The check reported:\n\n".replace("~", TICK)
+                        + plain_block(gate.get("details", ""))))
+    if kind == "no-proof":
+        return ("failure", "Changes neither proof/ nor proof-axioms/",
+                heading("nothing to judge", "This pull request changes neither ~proof/~ nor ~proof-axioms/~."
+                        .replace("~", TICK)))
+    if kind == "awaiting-approval":
+        return ("pending", "Only permitted files are changed; waiting for a maintainer to approve the build", None)
+    if kind == "build-failed":
+        timed_out = gate.get("details") == "timed_out"
+        return ("failure", "The build exceeded its time limit" if timed_out else "The build did not succeed",
+                heading("the build failed",
+                        "The proof could not be built and exported%s. The build log (linked below) and the "
+                        "logs artifacts of that run say why." % (" within the time limit" if timed_out else "")))
+    if kind == "not-current":
+        return ("error", "main is ahead of the latest record; a maintainer will run the judge again",
+                heading("not judged yet",
+                        "On the default branch, %s is not the latest published record of its board (a record "
+                        "is being published, or its publication failed), so there is no record to compare "
+                        "with. A maintainer will run the judge again."
+                        % plain_inline(gate.get("details", "the proof"))))
+    if kind == "go" and gate.get("boards"):
+        results = [board_outcome(b, gate["boards"][b], *verdicts.get(b, (None, "")))
+                   for b in BOARDS if b in gate["boards"]]
+        states = [r[0] for r in results]
+        state = "failure" if "failure" in states else "error" if "error" in states else "success"
+        lead = {"success": "Valid", "failure": "Not accepted", "error": "No verdict"}[state]
+        return state, "%s: %s" % (lead, "; ".join(r[1] for r in results)), "\n\n---\n\n".join(r[2] for r in results)
+    return ("error", "The judge could not finish; a maintainer will look at it",
+            heading("no verdict", "The judge could not finish. This says nothing about the submission; "
+                                  "a maintainer will look at it and run the judge again."))
+
+
+def plain_inline(text, limit=80):
+    """A short string of our own making (directory names), kept to harmless characters anyway."""
+    return "".join(ch if (ch.isascii() and (ch.isalnum() or ch in " ,/-")) else "?" for ch in text[:limit])
+
+
+def upsert_comment(repo, pr, body):
+    mine = [c for c in api_pages("repos/%s/issues/%d/comments" % (repo, pr))
+            if (c.get("user") or {}).get("login") == BOT_LOGIN and (c.get("body") or "").startswith(COMMENT_MARKER)]
+    if mine:
+        api("repos/%s/issues/comments/%d" % (repo, mine[-1]["id"]), method="PATCH", body={"body": body})
+    else:
+        api("repos/%s/issues/%d/comments" % (repo, pr), method="POST", body={"body": body}, retries=0)
+
+
+def cmd_report(a):
+    """One comment and one status for the pull request, from the gate's findings (passed as
+    JSON by the gate job) and the verdicts that the judge jobs of this run uploaded."""
+    repo = repo_name()
+    gate = json.loads(env("GATE"))
+    need(isinstance(gate, dict) and isinstance(gate.get("pr"), int), "no gate result")
+    pr, head_sha = gate["pr"], gate["head_sha"]
+    need(SHA_RE.match(head_sha), "bad head SHA")
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    run_id = int(env("GITHUB_RUN_ID"))
+    judge_run = "%s/%s/actions/runs/%d" % (server, repo, run_id)
+    build_run = "%s/%s/actions/runs/%d" % (server, repo, gate["build_run"])
+
+    verdicts, problems = {}, []
+    if gate["kind"] == "go":
+        wanted = {"verdict.json": MIB, "verdict.md": MIB}
+        for board in gate.get("boards", {}):
+            try:
+                need(board in BOARDS, "unknown board")
+                files = read_artifact_members(repo, run_id, "verdict-" + board, wanted, a.work) or {}
+                need("verdict.json" in files, "the judge job left no verdict")
+                summary = summarize_verdict(json.loads(files["verdict.json"].decode("utf-8")), board)
+                verdicts[board] = (summary, files.get("verdict.md", b"").decode("utf-8", "replace"))
+            except (Fail, ValueError) as e:
+                problems.append("%s: %s" % (board, e))
+                log("%s: %s" % (board, e))
+    state, description, text = outcome(gate, verdicts)
+    # The status is bound to the commit that was judged, whatever the pull request is now.
+    set_status(repo, head_sha, state, description)
+
+    now = api("repos/%s/pulls/%d" % (repo, pr))
+    if now["head"]["sha"] != head_sha or now["state"] != "open":
+        log("The pull request has moved on from %s; leaving its comment alone." % head_sha[:12])
+    elif text is not None:
+        notes = []
+        if gate.get("merge_base") and gate.get("merge_base") != gate.get("base_tip"):
+            notes.append("This branch is behind the default branch. The verdict is about the branch as it "
+                         "is; it must be brought up to date (and judged again) before it can be merged.")
+        if SKIP_RE.search(now.get("title") or ""):
+            notes.append("Maintainers: the title of this pull request contains an instruction that makes "
+                         "GitHub skip workflows. Remove it from the merge commit message, or the record "
+                         "will not be published.")
+        body = "\n\n".join(
+            [COMMENT_MARKER, text,
+             "Commit %s. [Build log](%s), [judge log](%s)." % (head_sha, build_run, judge_run)]
+            + ["> " + n for n in notes] +
+            ["<sub>Posted by the judge workflow of this repository; replaced when the pull request "
+             "changes. The verdict is about the commit named above and no other.</sub>"])
+        upsert_comment(repo, pr, body)
+    if state == "error" and gate["kind"] != "not-current":
+        raise Fail("no verdict: %s" % ("; ".join(problems) or gate.get("details") or "see the jobs of this run"))
+
+
+# ---------------------------------------------------------------------------------------
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    here = os.path.dirname(os.path.abspath(__file__))
+    judge = os.path.join(os.path.dirname(os.path.dirname(here)), "judge")
+
+    p = sub.add_parser("gate")
+    p.add_argument("--work", required=True)
+    p.add_argument("--check-source", default=os.path.join(judge, "check_source.py"))
+    p.set_defaults(fn=cmd_gate)
+
+    p = sub.add_parser("pr-objects")
+    p.add_argument("--pr", type=int, required=True)
+    p.add_argument("--head", required=True)
+    p.add_argument("--default-branch", required=True)
+    p.add_argument("--git-dir", required=True)
+    p.add_argument("--artifact", required=True, help="prefix of the artifact names")
+    p.set_defaults(fn=cmd_pr_objects)
+
+    p = sub.add_parser("commit-objects")
+    p.add_argument("--sha", required=True)
+    p.add_argument("--git-dir", required=True)
+    p.set_defaults(fn=cmd_commit_objects)
+
+    p = sub.add_parser("fetch-artifact")
+    p.add_argument("--run-id", type=int, required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--config", default=os.path.join(judge, "config.json"))
+    p.set_defaults(fn=cmd_fetch_artifact)
+
+    p = sub.add_parser("base-table")
+    p.add_argument("--out", required=True)
+    p.add_argument("--config", default=os.path.join(judge, "config.json"))
+    p.set_defaults(fn=cmd_base_table)
+
+    p = sub.add_parser("records")
+    p.add_argument("--out")
+    p.set_defaults(fn=cmd_records)
+
+    p = sub.add_parser("plan-record")
+    p.set_defaults(fn=cmd_plan_record)
+
+    for name, fn in (("decide", cmd_decide), ("stage-record", cmd_stage_record), ("publish", cmd_publish),
+                     ("report", cmd_report)):
+        p = sub.add_parser(name)
+        p.add_argument("--work", required=True)
+        p.set_defaults(fn=fn)
+
+    a = ap.parse_args(argv)
+    try:
+        a.fn(a)
+    except Fail as e:
+        # One line, printable characters only: the message can quote untrusted text.
+        print("::error::" + "".join(ch if ch.isprintable() else " " for ch in str(e))[:900], flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

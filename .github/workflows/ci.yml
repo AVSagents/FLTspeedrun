@@ -1,0 +1,69 @@
+# Tests for the judge, the site generator and the workflow glue.  This is for
+# maintainers' own changes; submissions do not touch these paths.  It runs with a
+# read-only token, executes nothing with privileges and writes no cache, so it is safe
+# to approve for a pull request from a fork after reading the diff.
+name: FLTspeedrun CI
+
+on:
+  pull_request:
+    paths:
+      - 'judge/**'
+      - 'site/**'
+      - '.github/**'
+  push:
+    branches: [main]
+    paths:
+      - 'judge/**'
+      - 'site/**'
+      - '.github/**'
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Judge tests
+        run: |
+          for t in judge/tests/test_*.py; do
+            echo "::group::$t"
+            python3 -I "$t"
+            echo "::endgroup::"
+          done
+
+      - name: Site tests
+        run: python3 -I site/test_build.py
+
+      - name: Workflow glue tests
+        run: python3 -I .github/scripts/tests/test_fltci.py
+
+      - name: Lint the workflows
+        run: |
+          url=https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz
+          .github/scripts/retry.sh 3 curl --silent --show-error --fail --location --proto '=https' \
+            --max-time 120 --output "$RUNNER_TEMP/actionlint.tar.gz" "$url"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --quiet -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          # actionlint 1.7.12 predates the "queue" key of concurrency (used by record.yml).
+          "$RUNNER_TEMP/actionlint" -color -ignore 'unexpected key "queue" for "concurrency" section'
+          shellcheck .github/scripts/*.sh

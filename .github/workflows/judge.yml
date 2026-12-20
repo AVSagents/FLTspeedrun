@@ -1,0 +1,163 @@
+# The trusted half of judging a pull request.
+#
+# Starts when a run of "FLTspeedrun submission" ends.  This workflow is always read from
+# the default branch and never checks out or executes anything from the pull request.
+#
+#   gate    finds the pull request through the API from the head commit of the build run;
+#           computes what it changes with git plumbing on fetched commits and trees (no
+#           file contents).  A pull request that touches anything but Lean files under
+#           proof/ and proof-axioms/ and submission.json is refused here, which also means
+#           that the build ran the workflow and the judge code of the default branch.
+#   judge   one job per changed directory (leaderboard).  Downloads that directory's export
+#           into the runner's temporary directory, unpacks it as data under size limits
+#           enforced while reading, and lets judge/judge.py score it and, only if it would
+#           be a record of its board, run the kernels.  Read-only token.
+#   report  one comment on the pull request, with a section per judged board, and the
+#           commit status "FLTspeedrun judge" on the exact commit that was judged: green
+#           only if every changed directory is a new record of its board.  This job holds
+#           the write permissions and never sees an export.
+name: FLTspeedrun judge
+
+on:
+  workflow_run:
+    workflows: [FLTspeedrun submission]
+    types: [completed]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# A newer build of the same branch supersedes the judgment of an older one.  The group
+# name is built from strings a contestant chooses; it is used as a name and nothing else.
+concurrency:
+  group: judge-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      contains(fromJSON('["success", "failure", "timed_out", "action_required"]'),
+               github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read        # this repository's judge code and the record releases
+      pull-requests: read   # find the pull request
+      statuses: write       # "pending" while the judge jobs run
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      pr: ${{ steps.gate.outputs.pr }}
+      matrix: ${{ steps.gate.outputs.matrix }}
+      gate: ${{ steps.gate.outputs.gate }}
+    steps:
+      - name: Check out the judge (default branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Identify the pull request and check what it changes
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -I .github/scripts/fltci.py gate --work "$RUNNER_TEMP/judge"
+
+  judge:
+    name: Judge ${{ matrix.dir }}
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    permissions:
+      contents: read      # this repository's judge code
+      actions: read       # the artifact of the build run
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gate.outputs.matrix) }}
+    env:
+      BOARD: ${{ matrix.board }}
+    steps:
+      - name: Check out the judge (default branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the runner
+        run: |
+          .github/scripts/prepare_host.sh --free-disk 12 --sandbox \
+            --toolchain "$(python3 -I judge/cfg.py judging.toolchain)"
+          python3 -I judge/sandbox.py --self-test
+
+      - name: Download the export (as data, under size limits)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ARTIFACT: ${{ matrix.artifact }}
+        run: >-
+          python3 -I .github/scripts/fltci.py fetch-artifact --run-id "$RUN_ID"
+          --name "$ARTIFACT" --out "$RUNNER_TEMP/judge/artifact"
+
+      - name: Download the base table
+        run: python3 -I .github/scripts/fltci.py base-table --out "$RUNNER_TEMP/judge/base.table"
+
+      # The judge's exit status is not used: the report job reads verdict.json, and treats
+      # a missing or unreadable verdict as an error, never as a pass.  No token is in the
+      # environment of the programs that read the export.
+      - name: Score and verify
+        continue-on-error: true
+        env:
+          CURRENT_RECORD: ${{ matrix.current_score }}
+        run: >-
+          python3 -I judge/judge.py verify --board "$BOARD"
+          --export "$RUNNER_TEMP/judge/artifact/export.ndjson"
+          --base-table "$RUNNER_TEMP/judge/base.table"
+          --current-record "$CURRENT_RECORD"
+          --build-json "$RUNNER_TEMP/judge/artifact/build.json"
+          --out "$RUNNER_TEMP/judge/verdict"
+
+      - name: Keep the verdict and the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verdict-${{ matrix.board }}
+          path: |
+            ${{ runner.temp }}/judge/verdict
+            !${{ runner.temp }}/judge/verdict/**/*.ndjson
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: A verdict was reached
+        run: test -s "$RUNNER_TEMP/judge/verdict/verdict.json"
+
+  report:
+    name: Report
+    needs: [gate, judge]
+    if: ${{ !cancelled() && needs.gate.outputs.pr != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read        # this repository's scripts
+      actions: read         # the verdicts uploaded by the judge jobs of this run
+      pull-requests: write  # the comment
+      statuses: write       # the commit status
+    steps:
+      - name: Check out the judge (default branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Comment and set the status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE: ${{ needs.gate.outputs.gate }}
+        run: python3 -I .github/scripts/fltci.py report --work "$RUNNER_TEMP/report"

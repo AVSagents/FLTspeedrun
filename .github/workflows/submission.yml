@@ -1,0 +1,34 @@
+# Builds a submitted proof and hands its export to the judge.
+#
+# Runs for pull requests into main that touch proof/, proof-axioms/ or submission.json,
+# with a read-only token and no secrets.  The definition of this workflow comes from the
+# pull request's merge commit, so everything it reports is treated as attacker-controlled:
+# the verdict is reached by judge.yml, which runs from the default branch, re-derives
+# what the pull request changes, and checks the exports itself.
+name: FLTspeedrun submission
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'proof/**'
+      - 'proof-axioms/**'
+      - 'submission.json'
+
+permissions: {}
+
+concurrency:
+  group: submission-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Submission
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      trusted-ref: ${{ github.event.pull_request.base.ref }}
+      proof-ref: ${{ github.event.pull_request.head.sha }}
+      pull-request: ${{ github.event.pull_request.number }}
+      artifact: submission-export

@@ -1,0 +1,238 @@
+# Repository setup (for the owner)
+
+The workflows in this directory assume the settings below. None of them can be set from a
+workflow, and the token used for automation cannot read or change Actions settings, so each
+has to be set by hand in the GitHub web interface. Every item says where it is, what to
+choose and, in one sentence, why.
+
+There are two leaderboards. The main one ranks what a proof adds to Mathlib; its record
+proof is in `proof/` and its records are the releases `main-0000`, `main-0001`, ... The
+second, from the axioms, ranks the whole proof; its record proof is in `proof-axioms/` and
+its records are the releases `axioms-0000`, `axioms-0001`, ...
+
+Order: sections 1 to 4 before the first push; then push `main`, create the base-table
+release and the seed records (section 7); then the rulesets of section 5, which end direct
+pushes to `main`; then the checks of section 9.
+
+## 1. General
+
+**Settings → General**
+
+| Where | Value | Why |
+|---|---|---|
+| Default branch | `main` | The workflows, the ruleset and the Pages environment all name `main`. |
+| Features → Discussions | on | The issue chooser sends questions there. |
+| Features → Wikis | off | Nothing here uses a wiki, and a wiki is one more place anyone can write to. |
+| Pull Requests → Allow squash merging | on, default commit message **Pull request title** | One commit per record keeps `main` linear, and the title is then the only contestant text in the commit message. |
+| Pull Requests → Allow merge commits, Allow rebase merging | off | One merge method, so that what lands on `main` is always the tree that was judged. |
+| Pull Requests → Always suggest updating pull request branches | on | A submission must contain the current records before it can be merged (section 5). |
+| Pull Requests → Allow auto-merge | off | A person decides each merge after reading the judge's comment. |
+| Pull Requests → Automatically delete head branches | on | Housekeeping for branches of this repository; forks are not affected. |
+| Releases → Enable release immutability | on | A published record (its tag and its three assets) can then never be altered, by anyone. |
+
+## 2. Actions
+
+**Settings → Actions → General**
+
+| Where | Value | Why |
+|---|---|---|
+| Actions permissions | **Allow AndrewVSutherland2, and select non-AndrewVSutherland2, actions and reusable workflows**; tick **Allow actions created by GitHub**; leave "Marketplace verified creators" unticked and the list empty | The workflows use four actions, all from the `actions` organization, and nothing else should ever run. |
+| Actions permissions → Require actions to be pinned to a full-length commit SHA | on | A moved tag in an action repository can then not change what runs here. |
+| Approval for running fork pull request workflows from contributors | **Require approval for all external contributors** | No build, and so no contestant code and no runner time, starts before a maintainer has looked at the pull request. |
+| Workflow permissions | **Read repository contents and packages permissions** | A job gets write access only where a workflow file grants it explicitly. |
+| Workflow permissions → Allow GitHub Actions to create and approve pull requests | off | No workflow opens or approves pull requests. |
+| Check, workflow run, status, artifact and log retention | 90 days (the maximum for a public repository) | Verdict artifacts and logs stay available for three months; records themselves are releases and do not expire. |
+
+**Settings → Actions → Policies**: create nothing. GitHub's default policy blocks the
+`pull_request_target` event in public repositories; no workflow here uses it and none should.
+
+**Settings → Actions → Runners**: add no self-hosted runner. Builds run contestant code and
+belong on GitHub's throwaway machines.
+
+**Settings → Secrets and variables → Actions**: keep it empty. The workflows need no secret,
+and a secret is the first thing an attacker would look for.
+
+## 3. Pages
+
+| Where | Value | Why |
+|---|---|---|
+| Settings → Pages → Build and deployment → Source | **GitHub Actions** | `pages.yml` builds the page from the record releases; there is no branch to publish from. |
+| Settings → Environments → github-pages → Deployment branches and tags | **Selected branches and tags**, with the single branch rule `main` (GitHub creates the environment this way; check it) | Only a run on `main` can replace the public page. |
+
+## 4. Security and moderation
+
+| Where | Value | Why |
+|---|---|---|
+| Settings → Advanced Security → Private vulnerability reporting | **Enable** | The issue chooser asks for defects of the judge to be reported privately, and this is the form it links to. |
+| Settings → Moderation options → Interaction limits → Pull request limits | at most **2** open pull requests per user without write access; tick **Count draft pull requests toward the limit** | Bounds the review and runner load one account can cause. |
+| Settings → Moderation options → Interaction limits → Temporary interaction limits | off; turn on **Limit to prior contributors** during a flood | An emergency brake that needs no change to the workflows. |
+| Settings → Collaborators | the owner only, unless a second maintainer is wanted | Write access is the power to dispatch workflows, create releases and set commit statuses; nobody needs it to submit. |
+
+If a second maintainer account is given write access, add it to the first line of
+`.github/CODEOWNERS`; it can then approve the owner's maintenance pull requests.
+
+## 5. Rulesets
+
+**Settings → Rules → Rulesets → New ruleset.** Create both after the initial pushes.
+
+### 5.1 Branch ruleset `main`
+
+| Field | Value | Why |
+|---|---|---|
+| Enforcement status | Active | |
+| Bypass list | **Repository admin**, set to **For pull requests only** | Maintenance pull requests (judge, site, workflows) never get a judge status and are merged by the owner with an explicit bypass; a direct push stays impossible for everyone. |
+| Target branches | Include default branch | |
+| Restrict deletions | on | `main` holds every record's commit. |
+| Block force pushes | on | Record tags and the leaderboard's links point at commits of `main`. |
+| Require linear history | on | Matches squash merging. |
+| Require a pull request before merging | on; required approvals **0**; tick **Require review from Code Owners**; allowed merge methods: **Squash** | Every change is a pull request, and one that touches anything but Lean files under `proof/` and `proof-axioms/` and `submission.json` cannot be merged without a code owner's explicit approval. |
+| Require status checks to pass | on; tick **Require branches to be up to date before merging**; add the check **`FLTspeedrun judge`** (type the name and press +; choose the source **GitHub Actions** once the status has been reported for the first time) | Only a commit the judge accepted can be merged (every directory it changes is a new record of its leaderboard), and because the branch must contain the current `main`, the tree that is merged is exactly the tree that was judged. |
+
+Do not add any job of `FLTspeedrun submission` (such as "Build proof") or of
+`FLTspeedrun CI` as a required check: see section 6.
+
+### 5.2 Tag ruleset `records`
+
+| Field | Value | Why |
+|---|---|---|
+| Enforcement status | Active | |
+| Bypass list | empty | |
+| Target tags | three patterns: `main-*`, `axioms-*` and `base-*` | The record stores of the two leaderboards and the base table. |
+| Restrict updates, Restrict deletions, Block force pushes | on | A record tag, once created, cannot be moved or removed. |
+| Restrict creations | **off** | `record.yml` creates `main-NNNN` and `axioms-NNNN` with the workflow token, and that token cannot be put on a bypass list. |
+
+Tags can still be created only by someone with write access or by a workflow job that was
+granted `contents: write`; the only such jobs are the publish jobs of `record.yml`.
+
+## 6. What the required status proves, and what it does not
+
+A required check is matched by its name. If the name were that of a job of
+`submission.yml`, the check would be reported by a workflow whose definition is read from
+the pull request itself: the pull request could replace the job by one that does nothing
+and passes. That is why no job of that workflow may be required.
+
+`FLTspeedrun judge` is different in kind. It is a commit status, created through the API
+by `judge.yml`. That workflow is always read from `main`, never from the pull request, and
+it alone holds `statuses: write`; a workflow started by a pull request from a fork gets a
+read-only token whatever its file says, so it cannot create or change a status. The status
+is set on the exact commit whose export was judged, so a later push to the pull request
+starts without it.
+
+One gap remains, and the other rules close it. Check runs and commit statuses share one
+namespace, and a pull request can add a workflow with a job *named* `FLTspeedrun judge`.
+GitHub requires both to pass when a check and a status have the same name, but if the real
+judge never ran (the pull request also renamed or removed `submission.yml`), the fake check
+would stand alone. Such a pull request necessarily changes `.github/workflows/`, so:
+
+1. the ruleset demands a code owner's approval for it, computed by GitHub from the
+   `CODEOWNERS` file of `main`, which the pull request cannot influence;
+2. none of its jobs runs before a maintainer approves the run (section 2);
+3. even a merged non-record publishes nothing: `record.yml` builds and verifies the merged
+   commit again and fails instead.
+
+So require the status, keep the code-owner rule, and never use the bypass for a
+submission.
+
+## 7. Before launch
+
+1. **Base table.** `judge/config.json` pins the base table by URL and SHA-256. Create the
+   release it names (`base-v1`) with the asset `base.table.zst`, as described in
+   `judge/README.md`.
+2. **Seed records.** Each seed is a commit of `main` whose `proof/` (or `proof-axioms/`)
+   and `submission.json` are that record. Publish them in order, board by board, with
+   the same workflow that publishes every later record:
+
+       gh workflow run record.yml -f board=main -f ref=FULL_SHA -f publish=true \
+           -f expect-record=N -f date=YYYY-MM-DD -f label="SHORT NAME"
+
+   and likewise with `board=axioms`. With `board=both` (and no `expect-record`) one run
+   handles both directories of the commit; if they are identical, as at launch, the proof
+   is built once and judged for each board. Runs queue and execute one at a time. A run
+   refuses to publish unless the proof is valid, strictly smaller than the previous
+   record of its board and a descendant of that record's commit, and unless `N` is the
+   next number of the board. The page is built once each leaderboard has a record.
+3. **A limit of the workflow token.** GitHub lets the workflow token create a tag only on a
+   commit whose files under `.github/workflows/` are identical to those of `main` (or
+   absent). Therefore create the seed commits before the workflows are added to `main`, or
+   do not change a workflow between creating the seed commits and publishing them; and
+   do not merge a workflow change while a record run is in progress. If a run cannot create
+   its release for this reason, publish by hand (section 8.4).
+
+## 8. Running the contest
+
+### 8.1 Approving a build
+
+A pull request from a contestant shows "workflows awaiting approval". Approve only if the
+pull request changes nothing but Lean files under `proof/` and `proof-axioms/`, and
+`submission.json`:
+
+    gh pr diff NUMBER --name-only
+
+(The judge also reports this, as the pending status "Only permitted files are changed", if
+GitHub starts it for runs that await approval; see section 9, step 3.)
+
+### 8.2 Merging a record
+
+Merge when all of these hold: the comment by `github-actions[bot]` has a section for each
+directory the pull request changes, and each says the proof is valid and smaller than the
+record of its leaderboard; the status `FLTspeedrun judge` is green on the last commit;
+GitHub asks for no code-owner review and offers the merge without a bypass. Use the squash
+button, and remove any `[skip ci]`-style text from the commit message.
+
+### 8.3 After the merge
+
+The run **FLTspeedrun record** starts on `main`, publishes `main-NNNN`, `axioms-NNNN` or
+both, and redeploys the page. If no run starts (the commit message contained a skip
+instruction), start it:
+
+    gh workflow run record.yml -f publish=true
+
+If the run fails for a board, `main` holds in that board's directory a proof that is not
+a record, and the judge refuses further submissions to that board until this is repaired:
+revert the merge with a pull request (owner's bypass).
+
+### 8.4 Publishing by hand
+
+If verification succeeded but the release could not be created, the publish job has kept
+everything in the artifact `record-verdict-BOARD` (BOARD is `main` or `axioms`):
+
+    gh run download RUN_ID -n record-verdict-BOARD -D out
+    gh release create BOARD-NNNN --target COMMIT_SHA --title "BOARD record N: SCORE canonical bytes" \
+        --notes "Published by hand from run RUN_ID." \
+        out/record.json out/export.ndjson.zst out/verdict/verdict.json
+    gh workflow run pages.yml
+
+### 8.5 Other routine actions
+
+| Task | Command |
+|---|---|
+| Verify the current records of both boards again (rebuild, compare the export, run every kernel) | `gh workflow run record.yml` |
+| Rebuild the page (after editing or removing a release by hand) | `gh workflow run pages.yml` |
+| Judge a pull request again (after a failure of the infrastructure) | re-run the failed **FLTspeedrun judge** run from the Actions tab |
+
+Never delete a record release. The records of a leaderboard are numbered without gaps and
+the workflows stop if a number is missing; a deleted immutable release also leaves its tag
+name unusable for good. A record that has to be withdrawn needs a decision first.
+
+Maintenance pull requests (anything under `judge/`, `site/`, `.github/`) run **FLTspeedrun
+CI** and are merged by the owner with the ruleset bypass. When a pinned action publishes a
+security fix, update its SHA in the workflows by such a pull request.
+
+## 9. Checks after setup
+
+Run these once, in order, before announcing the contest. Each names what must be seen.
+
+1. Push `main`. *Expected:* the Actions tab lists six workflows and shows no "invalid
+   workflow file" (in particular `record.yml`, which uses `queue: max`).
+2. Publish the seeds (section 7). *Expected:* releases `main-0000`, ... and `axioms-0000`,
+   ..., each marked Immutable, each tag on its commit; the page shows both leaderboards.
+3. From a second account, open a pull request from a fork that changes one file under
+   `proof/`. *Expected:* no job starts; after approval one build runs; a comment by
+   `github-actions[bot]` with one section (main) and the status `FLTspeedrun judge` appear
+   on the head commit. Then change the same file under `proof-axioms/` too. *Expected:* a
+   section for each board; green only if both are records.
+4. From the fork, open a pull request that also edits `.github/workflows/submission.yml`.
+   *Expected:* after approval, the comment says "not accepted", the status is red, and the
+   merge box demands a code owner's review.
+5. Try to delete the tags `main-0000` and `axioms-0000` and to push to `main` directly.
+   *Expected:* all refused.

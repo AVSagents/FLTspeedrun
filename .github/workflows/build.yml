@@ -1,0 +1,186 @@
+# The one place where submitted code runs.
+#
+# Called by submission.yml (for a pull request) and by record.yml (for a commit of main).
+# There are two proof directories, one per leaderboard: proof/ (main) and proof-axioms/
+# (from the axioms).  Each directory that has to be judged is built by its own job; two
+# directories with identical contents are built once.
+#
+# The judge code comes from a trusted ref of this repository.  The submission is never
+# checked out: its commit is fetched into a bare repository and judge/check_source.py
+# writes the permitted files (Lean modules of the directory, submission.json) from git
+# objects.  The Lean files are compiled only inside the sandbox of judge/build_export.sh
+# (bubblewrap: no network, no home directory, no credentials).  The jobs have a read-only
+# token and no secrets, and they write no cache.
+#
+# For a pull request this file is read from the pull request's merge commit, so a pull
+# request can change it.  Nothing downstream relies on these jobs being honest: judge.yml
+# and the publish job of record.yml take the export as untrusted data and check it.
+name: FLTspeedrun build
+
+on:
+  workflow_call:
+    inputs:
+      trusted-ref:
+        description: Ref of this repository that supplies judge/ and .github/scripts/.
+        type: string
+        required: true
+      proof-ref:
+        description: Full SHA of the commit whose proof directories and submission.json are built.
+        type: string
+        required: true
+      pull-request:
+        description: Pull request number, or 0 if the commit is not the head of a pull request.
+        type: number
+        default: 0
+      builds:
+        description: >-
+          JSON list of {dir, artifact}, one entry per directory to build.  Leave empty for a
+          pull request: the list is then derived from the directories it changes.
+        type: string
+        default: ''
+      artifact:
+        description: Prefix of the artifact names of a pull request (the board name is appended).
+        type: string
+        default: export
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: What to build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      builds: ${{ inputs.builds || steps.objects.outputs.builds }}
+      merge_base: ${{ steps.objects.outputs.merge_base }}
+    env:
+      PROOF_REF: ${{ inputs.proof-ref }}
+      PULL_REQUEST: ${{ inputs.pull-request }}
+      ARTIFACT: ${{ inputs.artifact }}
+    steps:
+      - name: Check out the judge (trusted)
+        if: inputs.pull-request != 0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.trusted-ref }}
+          persist-credentials: false
+
+      # Commits and trees only: the list of changed paths is accepted before any file
+      # of the pull request is fetched.
+      - name: Fetch the pull request's commits
+        id: objects
+        if: inputs.pull-request != 0
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: >-
+          python3 -I .github/scripts/fltci.py pr-objects --pr "$PULL_REQUEST" --head "$PROOF_REF"
+          --default-branch "$DEFAULT_BRANCH" --git-dir "$RUNNER_TEMP/pr.git" --artifact "$ARTIFACT"
+
+      - name: Only permitted files may change
+        if: inputs.pull-request != 0
+        env:
+          MERGE_BASE: ${{ steps.objects.outputs.merge_base }}
+        run: python3 -I judge/check_source.py --repo "$RUNNER_TEMP/pr.git" --diff "$MERGE_BASE" "$PROOF_REF"
+
+      - name: Nothing to derive
+        if: inputs.pull-request == 0
+        run: echo "The caller named the directories to build."
+
+  build:
+    name: Build ${{ matrix.dir }}
+    needs: plan
+    if: needs.plan.outputs.builds != '' && needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
+    env:
+      PROOF_REF: ${{ inputs.proof-ref }}
+      PROOF_DIR: ${{ matrix.dir }}
+    steps:
+      - name: Check out the judge (trusted)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.trusted-ref }}
+          persist-credentials: false
+
+      - name: Fetch and validate the submission (as data)
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          python3 -I .github/scripts/fltci.py commit-objects --sha "$PROOF_REF" --git-dir "$RUNNER_TEMP/src.git"
+          python3 -I judge/check_source.py --repo "$RUNNER_TEMP/src.git" --proof-dir "$PROOF_DIR" \
+            --extract "$PROOF_REF" "$RUNNER_TEMP/submission"
+          python3 -I judge/check_source.py --repo "$RUNNER_TEMP/submission" --proof-dir "$PROOF_DIR" \
+            --json "$RUNNER_TEMP/out/source.json"
+
+      - name: Prepare the runner
+        run: |
+          .github/scripts/prepare_host.sh --free-disk 18 --sandbox \
+            --toolchain "$(python3 -I judge/cfg.py build.toolchain)"
+          python3 -I judge/sandbox.py --self-test
+
+      - name: Prepare the frozen base and the exporter
+        run: |
+          .github/scripts/retry.sh 3 judge/setup_base.sh "$RUNNER_TEMP/base"
+          .github/scripts/retry.sh 3 judge/build_lean4export.sh
+
+      - name: Build and export in the sandbox
+        run: >-
+          judge/build_export.sh --proof "$RUNNER_TEMP/submission/$PROOF_DIR" --base "$RUNNER_TEMP/base"
+          --out "$RUNNER_TEMP/out"
+
+      # The log is the submission's own output.  It is shown between stop-commands markers
+      # so that nothing in it is read as a workflow command, and kept as an artifact.
+      - name: Show the end of the build log
+        if: failure()
+        run: |
+          token=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+          echo "::stop-commands::$token"
+          tail -n 150 "$RUNNER_TEMP/out/build.log" "$RUNNER_TEMP/out/export.log" 2> /dev/null || true
+          echo "::$token::"
+
+      - name: Keep the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}-logs
+          path: |
+            ${{ runner.temp }}/out/build.json
+            ${{ runner.temp }}/out/build.log
+            ${{ runner.temp }}/out/export.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Compress the export
+        env:
+          PULL_REQUEST: ${{ inputs.pull-request }}
+          MERGE_BASE: ${{ needs.plan.outputs.merge_base }}
+        run: |
+          zstd -q -T0 -6 --rm "$RUNNER_TEMP/out/export.ndjson" -o "$RUNNER_TEMP/out/export.ndjson.zst"
+          jq -n --arg pr "$PULL_REQUEST" --arg head "$PROOF_REF" --arg base "$MERGE_BASE" \
+            --arg dir "$PROOF_DIR" --arg run "$GITHUB_RUN_ID" \
+            '{pull_request: ($pr | tonumber), head_sha: $head, merge_base: $base, dir: $dir,
+              run_id: ($run | tonumber)}' > "$RUNNER_TEMP/out/meta.json"
+
+      - name: Hand the export to the judge
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ runner.temp }}/out/export.ndjson.zst
+            ${{ runner.temp }}/out/build.json
+            ${{ runner.temp }}/out/source.json
+            ${{ runner.temp }}/out/meta.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

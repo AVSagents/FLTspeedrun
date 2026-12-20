@@ -1,0 +1,17 @@
+<!--
+Submissions: keep this checklist. The judge reports on this pull request after a
+maintainer has approved the build. Rules: RULES.md. Questions: Discussions.
+For changes to the judge, the site or the workflows, delete the checklist and describe the change.
+-->
+
+**What changed** (one or two sentences; the one-line summary for the leaderboard goes in `submission.json`):
+
+**Leaderboard:** main (`proof/`) / from the axioms (`proof-axioms/`) / both
+
+- [ ] This pull request changes only Lean files under `proof/` or `proof-axioms/`, and `submission.json`.
+- [ ] Every directory I changed is meant as a new record of its leaderboard (a changed directory that is not a record fails the whole pull request).
+- [ ] `submission.json` names the submitter and the AI models used (if any) and says in one sentence what changed.
+- [ ] I built the proof locally (`lake build +FLT` in the directory) and scored it as described in `judge/README.md`; the score is strictly smaller than the current record of that leaderboard.
+- [ ] I have the right to release this work under the Apache License 2.0, as the rest of this repository is, and I do so.
+
+Score measured locally (canonical bytes), per leaderboard:

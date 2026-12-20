@@ -1,0 +1,234 @@
+# Publishes records.
+#
+# Runs when main receives a commit that touches proof/, proof-axioms/ or submission.json
+# (in practice: when a maintainer merges a submission), and by hand to verify the current
+# records again or to publish a commit of main that has no record yet (seeding, recovery).
+#
+# Each leaderboard has its own directory and its own record store: proof/ with releases
+# main-NNNN, proof-axioms/ with releases axioms-NNNN.  A run handles whichever directories
+# differ from their board's current record and may publish zero, one or two records.
+#
+# Nothing a pull request ran is reused.  The proof is built again from the commit in the
+# sandbox, and the export is verified again exactly as judge.yml does.  A record is
+# published only if the export is valid and its score is strictly smaller than the
+# current record of its board.  The record is a release, tag BOARD-NNNN on the commit, with
+# the assets record.json, export.ndjson.zst and verdict.json.  No workflow pushes to main.
+name: FLTspeedrun record
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'proof/**'
+      - 'proof-axioms/**'
+      - 'submission.json'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full SHA of the commit of main to build (empty for the current head)
+        type: string
+        default: ''
+      board:
+        description: Which leaderboard
+        type: choice
+        options: [both, main, axioms]
+        default: both
+      publish:
+        description: Publish a record if the proof is valid and strictly smaller than the current record
+        type: boolean
+        default: false
+      expect-record:
+        description: Publish only if this would be the record with this number (needs a single board)
+        type: string
+        default: ''
+      date:
+        description: Record date as YYYY-MM-DD, for seed records (empty for today, UTC)
+        type: string
+        default: ''
+      label:
+        description: Short name shown on the leaderboard, for seed records (empty for "Record N")
+        type: string
+        default: ''
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# One at a time, in order of arrival, and never cancelled: records are numbered.
+concurrency:
+  group: record
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      proof_sha: ${{ steps.plan.outputs.proof_sha }}
+      builds: ${{ steps.plan.outputs.builds }}
+      records: ${{ steps.plan.outputs.records }}
+    steps:
+      - name: Check out the judge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the commit with the current records
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_BOARD: ${{ inputs.board }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_EXPECT: ${{ inputs.expect-record }}
+          INPUT_DATE: ${{ inputs.date }}
+        run: python3 -I .github/scripts/fltci.py plan-record
+
+  build:
+    name: Record
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      trusted-ref: ${{ github.sha }}
+      proof-ref: ${{ needs.plan.outputs.proof_sha }}
+      builds: ${{ needs.plan.outputs.builds }}
+
+  publish:
+    name: Verify and publish (${{ matrix.board }})
+    needs: [plan, build]
+    # A failed build of one directory must not stop the other board: each job fails on
+    # its own if its export is missing.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.records != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    permissions:
+      contents: write   # create the release and its tag; nothing is pushed to a branch
+      actions: read     # the artifact of the build job
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.records) }}
+    env:
+      PROOF_SHA: ${{ needs.plan.outputs.proof_sha }}
+      BOARD: ${{ matrix.board }}
+      PROOF_DIR: ${{ matrix.dir }}
+      MODE: ${{ matrix.mode }}
+      PUBLISH: ${{ matrix.publish }}
+      NEXT: ${{ matrix.next }}
+    steps:
+      - name: Check out the judge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The statistics shown on the leaderboard are computed here, from git objects, and
+      # not taken from the build job, which ran the proof's code.
+      - name: Source statistics
+        run: |
+          mkdir -p "$RUNNER_TEMP/record"
+          python3 -I .github/scripts/fltci.py commit-objects --sha "$PROOF_SHA" --git-dir "$RUNNER_TEMP/src.git"
+          python3 -I judge/check_source.py --repo "$RUNNER_TEMP/src.git" --proof-dir "$PROOF_DIR" \
+            --extract "$PROOF_SHA" "$RUNNER_TEMP/submission"
+          python3 -I judge/check_source.py --repo "$RUNNER_TEMP/submission" --proof-dir "$PROOF_DIR" \
+            --json "$RUNNER_TEMP/record/source.json"
+
+      - name: Prepare the runner
+        run: |
+          .github/scripts/prepare_host.sh --free-disk 12 --sandbox \
+            --toolchain "$(python3 -I judge/cfg.py judging.toolchain)"
+          python3 -I judge/sandbox.py --self-test
+
+      - name: Download the export (as data, under size limits)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+        run: >-
+          python3 -I .github/scripts/fltci.py fetch-artifact --run-id "$GITHUB_RUN_ID"
+          --name "$ARTIFACT" --out "$RUNNER_TEMP/record/artifact"
+
+      - name: Download the base table
+        run: python3 -I .github/scripts/fltci.py base-table --out "$RUNNER_TEMP/record/base.table"
+
+      # The judge's exit status is not used: the next step reads verdict.json.  No token
+      # is in the environment of the programs that read the export.
+      - name: Score and verify
+        continue-on-error: true
+        env:
+          THRESHOLD: ${{ matrix.threshold }}
+        run: >-
+          python3 -I judge/judge.py verify --board "$BOARD"
+          --export "$RUNNER_TEMP/record/artifact/export.ndjson"
+          --base-table "$RUNNER_TEMP/record/base.table"
+          --current-record "$THRESHOLD"
+          --build-json "$RUNNER_TEMP/record/artifact/build.json"
+          --out "$RUNNER_TEMP/record/verdict"
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/fltci.py decide --work "$RUNNER_TEMP/record"
+
+      - name: Write the record
+        if: steps.decide.outputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORD_DATE: ${{ matrix.date }}
+          RECORD_LABEL: ${{ inputs.label }}
+          PULL_REQUEST: ${{ matrix.pull_request }}
+          EXPORT_URL: ${{ steps.decide.outputs.export_url }}
+        run: |
+          work=$RUNNER_TEMP/record
+          zstd -q -T0 -12 --long=27 "$work/artifact/export.ndjson" -o "$work/export.ndjson.zst"
+          python3 -I judge/make_record.py --board "$BOARD" --verdict "$work/verdict/verdict.json" \
+            --source-stats "$work/source.json" --submission "$RUNNER_TEMP/submission/submission.json" \
+            --record "$NEXT" --date "$RECORD_DATE" --commit "$PROOF_SHA" \
+            ${RECORD_LABEL:+--label "$RECORD_LABEL"} ${PULL_REQUEST:+--pr "$PULL_REQUEST"} \
+            --export-zst "$work/export.ndjson.zst" --export-url "$EXPORT_URL" --out "$work/record.json"
+          python3 -I .github/scripts/fltci.py stage-record --work "$work"
+          python3 -I site/build.py --records "$work/records" --check --strict
+
+      # Kept with the run whatever happens next, so that a record whose release could
+      # not be created can be published by hand from these files (SETUP.md, section 8.4).
+      - name: Keep the verdict, the logs and the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: record-verdict-${{ matrix.board }}
+          path: |
+            ${{ runner.temp }}/record/verdict
+            ${{ runner.temp }}/record/record.json
+            ${{ runner.temp }}/record/source.json
+            ${{ runner.temp }}/record/export.ndjson.zst
+            !${{ runner.temp }}/record/verdict/**/*.ndjson
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 90
+
+      - name: Publish the release
+        if: steps.decide.outputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/fltci.py publish --work "$RUNNER_TEMP/record"
+
+  # Rebuilds the page whenever the publish jobs ran: one board may have a new record even
+  # if the other failed.  (The outputs of matrix jobs cannot say which.)
+  pages:
+    name: Leaderboard
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

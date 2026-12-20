@@ -1,0 +1,13 @@
+# Who must approve a change, by path.  GitHub reads this file from the base branch of a
+# pull request, so a pull request cannot change who owns what it touches.
+#
+# Everything belongs to the maintainers ...
+*                         @AndrewVSutherland2
+
+# ... except what a submission may change.  A pattern with no owner removes ownership, so
+# a pull request confined to these paths needs no review by a code owner, while one that
+# touches anything else (the judge, the workflows, the site, the rules, or the project
+# files in the proof directories that belong to the judge) cannot be merged without one.
+/proof/**/*.lean
+/proof-axioms/**/*.lean
+/submission.json
