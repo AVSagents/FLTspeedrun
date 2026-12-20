@@ -82,7 +82,8 @@ theorem chk (hn : Injective n) (hp : Led G n p)
     | inr h =>
       obtain ⟨x⟩ := h
       exact S.valid _ _
-        (by simpa using Nat.card_le_card_of_injective (fun y : {v // p v = i} => n y) (hn.comp Subtype.val_injective))
+        (by simpa using Nat.card_le_card_of_injective (fun y : {v // p v = i} => n y)
+              (hn.comp Subtype.val_injective))
         (fiberRoot hn hp i x) (hp.part i) _ (fun y => hw y)
   choose b hb uniq using each
   let a v := b (p v) ⟨v, rfl⟩

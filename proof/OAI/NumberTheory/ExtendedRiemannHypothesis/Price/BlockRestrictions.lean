@@ -64,7 +64,8 @@ lemma OAI.NumberTheory.Transcendence.Tensor.Layout.IRes.sum_shared
 
 /-- Multiplex integral restrictions of blocks to a common tensor. -/
 lemma OAI.NumberTheory.ExtendedRiemannHypothesis.IsBlock.extract
-    {T : I → X → K} {U : Y → K} (ht : OAI.NumberTheory.ExtendedRiemannHypothesis.IsBlock s L T) (hs : s.Nonempty)
+    {T : I → X → K} {U : Y → K} (ht : OAI.NumberTheory.ExtendedRiemannHypothesis.IsBlock s L T)
+        (hs : s.Nonempty)
     (hL : L.supp ⊆ s) (hM : M.supp ⊆ s)
     {J : Type} (e : J → I) (he : Function.Injective e)
     (h : ∀ j, L.IRes R (T (e j)) M U) :

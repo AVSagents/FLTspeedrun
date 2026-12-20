@@ -107,7 +107,8 @@ lemma le (hf : Radial a f) :
   · rw [raster_defect hg hf', zero_add, Asymptotic.const_le]
     exact hc
   have hd := inv_pos.mpr law.pos
-  have he : re d (re d⁻¹ g) = g := funext fun _ => by unfold re; rw [inv_mul_cancel_left₀ law.pos.ne']
+  have he : re d (re d⁻¹ g) = g := funext fun _ => by
+    unfold re; rw [inv_mul_cancel_left₀ law.pos.ne']
   rw [← he]
   have hg₂ : Radial a (re d⁻¹ g) := hg.dilate hd
   refine (Probe.pull_mono φ (raster_mono hf hg₂ ?_)).trans

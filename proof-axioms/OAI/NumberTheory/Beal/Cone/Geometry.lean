@@ -37,7 +37,8 @@ variable {S T : Finset Plane} {a : Plane}
 
 theorem topTemp_insert (h : S.Nonempty) (a s) :
     topTemp (insert a S) s = max (temp s a) (topTemp S s) := by
-  rw [topTemp, topTemp, dite_eq_left (Finset.insert_nonempty ..), dite_eq_left h, Finset.sup'_insert h]
+  rw [topTemp, topTemp, dite_eq_left (Finset.insert_nonempty ..), dite_eq_left h,
+      Finset.sup'_insert h]
 
 @[simp] theorem topTemp_pair (a b s) : topTemp {a,b} s = max (temp s a) (temp s b) :=
   by rw [topTemp_insert (Finset.singleton_nonempty _), topTemp_singleton]

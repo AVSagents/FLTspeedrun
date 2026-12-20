@@ -164,7 +164,8 @@ theorem sector (h : Local F (dist : Distance X)) (g : IsGeodesic X)
     rw [dist_comm]
     simpa [ha.2.1, hb.1, ← Prod.zero_eq_mk] using haxes 1 (by simp) 0 (by simp)
   have hz : dist o z = N (0,1) := by
-    simpa only [ha.1, hb.2.1, ← Prod.zero_eq_mk, zero_sub, map_neg_eq_map] using haxes 0 (by simp) 1 (by simp)
+    simpa only [ha.1, hb.2.1, ← Prod.zero_eq_mk, zero_sub, map_neg_eq_map]
+        using haxes 0 (by simp) 1 (by simp)
   have hxz := haxes 1 (by simp) 1 (by simp)
   rw [ha.2.1, hb.2.1] at hxz
   rw [hx, hz, hxz]
@@ -184,7 +185,8 @@ theorem tighten (hd : F.good d) (o x y : I) :
     ∃ e : Distance I, F.good e ∧ e ≤ d ∧ e o = d o ∧ e x y = d x y ∧ Tight F o x y e := by
   let K := Icc 0 d ∩ {e | F.good e ∧ e o = d o ∧ e x y = d x y}
   have hc : IsCompact K := isCompact_Icc.inter_right ((F.closed _).inter
-    ((isClosed_eq (by fun_prop) continuous_const).inter (isClosed_eq (by fun_prop) continuous_const)))
+    ((isClosed_eq (by fun_prop) continuous_const).inter
+        (isClosed_eq (by fun_prop) continuous_const)))
   have hk : d ∈ K := ⟨⟨(F.laws hd).nonneg, le_rfl⟩, hd, rfl, rfl⟩
   obtain ⟨e, ⟨⟨-, he⟩, hg, ho, hxy⟩, hm⟩ := hc.exists_isMinOn ⟨d, hk⟩
     (f := fun e => ∑ p : I × I, e p.1 p.2) (by fun_prop)

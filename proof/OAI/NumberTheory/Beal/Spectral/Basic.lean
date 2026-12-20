@@ -143,7 +143,8 @@ namespace Flag
 private theorem abv_int_mul_le (v : FinPlace K) (x : K) (i : ℤ) :
     v.abv (x * i) ≤ v.abv x := by
   rw [map_mul]
-  exact mul_le_of_le_one_right (v.abv.nonneg _) (v.isNonarchimedean.apply_intCast_le_one (map_zero_le v.abv 1) (map_one v.abv) v.abv.map_neg)
+  exact mul_le_of_le_one_right (v.abv.nonneg _)
+      (v.isNonarchimedean.apply_intCast_le_one (map_zero_le v.abv 1) (map_one v.abv) v.abv.map_neg)
 
 theorem abv_pivot_le (F : Flag) (v : FinPlace K) (z : Fin 2 → K) :
     v.abv (F.pivot z) ≤ max (v.abv (z 0)) (v.abv (z 1)) := by

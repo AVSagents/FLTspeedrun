@@ -40,7 +40,8 @@ public theorem exists_regular (m : Mean X) :
       fun _ => tendsto_const_nhds, fun _ => h⟩
   have addS : ∀ f ∈ S, ∀ g ∈ S, f + g ∈ S := by
     rintro f ⟨b,g,c,a,l,h⟩ f' ⟨b',g',c',a',l',h'⟩
-    exact ⟨b.add b', g + g', fun t => (c t).add (c' t), fun _ _ le x => add_le_add (a le x) (a' le x),
+    exact ⟨b.add b', g + g', fun t => (c t).add (c' t),
+        fun _ _ le x => add_le_add (a le x) (a' le x),
       fun x => (l x).add (l' x),
       fun t => by rw [Pi.add_apply,map_add]; exact add_nonneg (h t) (h' t)⟩
   have wit : ∀ f ∈ S, ∀ ε : ℝ, 0 < ε → ∃ x, 0 ≤ f x + ε := by

@@ -98,7 +98,8 @@ lemma expect_more [NeZero n] (F : WeakComposition n (d+1) → ℝ) :
 lemma expect_step (d : ℕ) (i : Fin n) (F G : ℕ → ℝ)
     (h : ∀ k : ℕ, (k+1 : ℝ) * (F (k+1) - F k) = G k) :
     𝔼 k : WeakComposition n (d+1), F (k.val i) =
-      (𝔼 k : WeakComposition n d, F (k.val i)) + (𝔼 k : WeakComposition n d, G (k.val i)) / (d + n) := by
+      (𝔼 k : WeakComposition n d, F (k.val i)) +
+          (𝔼 k : WeakComposition n d, G (k.val i)) / (d + n) := by
   have hn : (0 : ℝ) < n := Nat.cast_pos.mpr i.pos
   have : NeZero n := ⟨i.pos.ne'⟩
   apply mul_left_cancel₀ (show (d : ℝ) + n ≠ 0 by positivity)

@@ -115,7 +115,8 @@ lemma shift (hf : Completion a f P) (t : ℝ) :
 
 end Completion
 
-lemma _root_.OAI.NumberTheory.Beal.LocalModel.raster_laws (L : LocalModel B p) : L.RasterLaws L.raster := by
+lemma _root_.OAI.NumberTheory.Beal.LocalModel.raster_laws (L : LocalModel B p) :
+    L.RasterLaws L.raster := by
   have key (I : Sector) (S : Shape) (a : ℝ) (f : ℝ → ℝ) :
       ∃ P : L.Screen I S, Radial a f → Completion a f P := by
     by_cases hf : Radial a f

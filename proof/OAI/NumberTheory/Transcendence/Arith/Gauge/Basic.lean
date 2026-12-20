@@ -256,7 +256,8 @@ theorem isSeminorm_iSup {g : ι → V → ℝ} (hg : ∀ i, IsSeminorm v (g i))
   · exact fun i => ((hg i).add_le x y).trans (add_le_add (le_ciSup (hb x) i) (le_ciSup (hb y) i))
   · rw [mul_iSup_of_nonneg ((abv v).nonneg _)]
     exact iSup_congr (fun i => (hg i).smul a x)
-  · exact fun i => ((hg i).nonarch hv x y).trans (max_le_max (le_ciSup (hb x) i) (le_ciSup (hb y) i))
+  · exact fun i =>
+      ((hg i).nonarch hv x y).trans (max_le_max (le_ciSup (hb x) i) (le_ciSup (hb y) i))
 
 /-! ## Local gauges -/
 
@@ -386,8 +387,10 @@ theorem light_log (x : V) : Light fun v => log (g v x) := by
   obtain ⟨A, hA, ha⟩ := hg.upper x
   obtain ⟨f, hf⟩ := Module.Projective.exists_dual_eq_one K hx
   obtain ⟨B, hB, hb⟩ := hg.lower f
-  refine light_squeeze hB.neg hA (fun v => ?_) (fun v => (log_le_iff_le_exp (hg.pos v hx)).mpr (ha v))
-  rw [← exp_le_exp, exp_log (hg.pos v hx), exp_neg, inv_eq_one_div, div_le_iff₀ (exp_pos _), mul_comm]
+  refine light_squeeze hB.neg hA (fun v => ?_)
+      (fun v => (log_le_iff_le_exp (hg.pos v hx)).mpr (ha v))
+  rw [← exp_le_exp, exp_log (hg.pos v hx), exp_neg, inv_eq_one_div,
+      div_le_iff₀ (exp_pos _), mul_comm]
   simpa [hf] using hb v x
 
 theorem hasMean_height (x : V) : HasMean (fun v => log (g v x)) (height g x) :=
@@ -605,7 +608,8 @@ theorem IsSeminorm.compare_basis [Finite ι]
     g x ≤ exp (arch v (log (finrank K V)) + c + d) * h x := by
   refine (hg.le_repr b hc x).trans ?_
   rw [exp_add _ d, mul_assoc]
-  exact mul_le_mul_of_nonneg_left (sup_le (mul_nonneg (exp_pos _).le (hh.nonneg _)) (hd x)) (exp_pos _).le
+  exact mul_le_mul_of_nonneg_left
+      (sup_le (mul_nonneg (exp_pos _).le (hh.nonneg _)) (hd x)) (exp_pos _).le
 
 theorem IsGauge.bound_map [FiniteDimensional K V]
     {g : V → ℝ} {h : W → ℝ} (hg : IsGauge v g) (hh : IsSeminorm v h) (f : V →ₗ[K] W) :

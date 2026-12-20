@@ -30,7 +30,8 @@ private theorem integral_of_primitive {R : Type} [CommRing R] {p : ℕ}
   have hx : IsAlgebraic (ZMod p) x := by
     refine ⟨f.map (algebraMap ℤ (ZMod p)), ?_, by rw [aeval_map_algebraMap, he]⟩
     intro h
-    refine (Nat.prime_iff_prime_int.mp hp).not_isUnit (hf _ ((C_dvd_iff_dvd_coeff _ _).mpr fun i => ?_))
+    refine (Nat.prime_iff_prime_int.mp hp).not_isUnit
+        (hf _ ((C_dvd_iff_dvd_coeff _ _).mpr fun i => ?_))
     apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
     simpa using congrArg (fun g : (ZMod p)[X] => g.coeff i) h
   exact isIntegral_trans x hx.isIntegral

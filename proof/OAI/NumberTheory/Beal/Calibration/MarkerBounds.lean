@@ -96,7 +96,8 @@ private theorem fee_marker (i : A × Letter s.m) (z : Slot K) (hlen : z.band.len
     S.κ * (S.P.marker i z S.top).fee ≤
       S.P.angle.ω * q *
         (2 * (S.κ * (S.P.angle.leaf z.band).width) *
-          ((S.P.leaf i).width + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) := by
+          ((S.P.leaf i).width +
+              (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) := by
   let D := S.P.angle.leaf z.band
   have hpsi : psi (D.lo / D.hi) ≤ psi (s.band.lo / s.band.hi) :=
     psi_le_of_len (hlen.ge.trans (S.P.angle.leaf_len_ge z.band))
@@ -113,7 +114,8 @@ theorem fee_old_le :
     S.κ * S.oldMarks.fee / S.denom ≤
       S.h * (Fintype.card (Letter s.m) *
         (2 * (3 / exp (g.r 49000)) *
-          max 0 (g.r 510000 + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε)))) := by
+          max 0 (g.r 510000 +
+              (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε)))) := by
   rw [div_le_iff₀' hr.denom_pos, h, Finset.expect_mul, ← S.sum_eq_denom, S.oldMarks_eq_sum]
   let M := max 0 (g.r 510000 + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))
   let c := 2 * (3 / exp (g.r 49000)) * M

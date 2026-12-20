@@ -62,7 +62,8 @@ private theorem tighten
     exact (mul_le_of_le_one_right hp.le (hs x (hsm x hx))).trans_lt hl
 
 private theorem norm_one (hv : IsNonarchimedean v) {x : K} (h : v (x-1) < 1) : v x = 1 := by
-  simpa using hv.add_eq_right_of_lt (AbsoluteValue.map_neg _) (a := x-1) (b := (1 : K)) (by simpa using h)
+  simpa using hv.add_eq_right_of_lt (AbsoluteValue.map_neg _) (a := x-1) (b := (1 : K))
+      (by simpa using h)
 
 private theorem tree (hv : IsNonarchimedean v)
     (hs : ∀ x ∈ S, v x ≤ 1)

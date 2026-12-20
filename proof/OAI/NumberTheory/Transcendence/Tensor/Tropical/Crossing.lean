@@ -229,14 +229,16 @@ lemma crossingRule (htx : Tx (ray .mod (cross 1).obj) sides.traj) : CrossingRule
     rw [mul_comm, mul_assoc, mul_assoc]
   have hb : ∀ x ∈ sides.traj.atN w, x.Bounded (K * w) := fun x hx =>
     (hM x hx).mono (Nat.mul_le_mul_right _ (by unfold K; omega))
-  have g := hL (cross w) (by unfold cross; rw [ray_atN pair_allowed, pair_pow]; exact Set.mem_singleton _)
+  have g :=
+      hL (cross w) (by unfold cross; rw [ray_atN pair_allowed, pair_pow]; exact Set.mem_singleton _)
   obtain ⟨I, _, G, hI, hG, he⟩ := g.mono (q := A * w + 1) (by rw [add_mul]; omega)
     le_rfl (Nat.mul_le_mul_right w (show L ≤ K by unfold K; omega))
   have hk1 : 1 ≤ K * w := Nat.mul_pos (by unfold K; omega) (by omega)
   choose F t hs hGF hF using fun i => tables_of_piece hk1 hc hb (hG i)
   let e := (Fintype.equivFin (I × Path)).symm
   refine ⟨_, (fun j => t (e j).1 (e j).2), ?_, (fun _ => hs _ _), ?_⟩
-  · rw [Fintype.card_prod, ← Nat.card_eq_fintype_card, show Fintype.card Path = 2 ^ 3 by simp [Path]]
+  · rw [Fintype.card_prod, ← Nat.card_eq_fintype_card,
+      show Fintype.card Path = 2 ^ 3 by simp [Path]]
     refine (Nat.mul_le_mul_right _ hI).trans ?_
     rw [← pow_add, ← Nat.div_div_eq_div_mul]
     have := (Nat.le_div_iff_mul_le hD).mpr hw

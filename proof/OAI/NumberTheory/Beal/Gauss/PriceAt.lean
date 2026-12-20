@@ -49,7 +49,8 @@ public theorem soft_scale {I : Type*} [Fintype I]
     classical
     induction s using Finset.induction_on with
     | empty => simp
-    | insert i s _ ih => rw [Finset.sup_insert, Finset.sup_insert, (scaleBot_mono ha.le).map_sup, ih]
+    | insert i s _ ih =>
+        rw [Finset.sup_insert, Finset.sup_insert, (scaleBot_mono ha.le).map_sup, ih]
   simp only [soft, ite_eq_right hw, ite_eq_right (mul_ne_zero ha.ne' hw), scaleBot_scaleBot,
     mul_inv_rev, inv_mul_cancel_right₀ ha.ne']
 
@@ -57,7 +58,8 @@ public theorem logBot_pow {x a : ℝ} (hx : 0 ≤ x) (ha : 0 < a) :
     logBot (x ^ a) = scaleBot a (logBot x) := by
   rcases hx.eq_or_lt with hx | hx
   · subst x; simp [Real.zero_rpow ha.ne']
-  simp only [logBot, ite_eq_right hx.ne', ite_eq_right (Real.rpow_pos_of_pos hx a).ne', Real.log_rpow hx,
+  simp only [logBot, ite_eq_right hx.ne', ite_eq_right (Real.rpow_pos_of_pos hx a).ne',
+      Real.log_rpow hx,
     scaleBot_coe]
 
 open scoped RealInnerProductSpace in

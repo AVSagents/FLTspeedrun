@@ -37,7 +37,8 @@ lemma cost_bdd (h : ∀ i, (b i).At v κ)
   obtain ⟨c, hc⟩ := t.exists_ub v κ
   refine Bdd.of_interval (b := c) (fun i => (h i).cost_nonneg t) fun i => ?_
   simpa only [(h i).cost_zero, zero_add] using
-    (h i).cost_le_of_ub (t := t) (c := c) (t' := 0) (fun L => by simpa only [Test.read_zero] using hc L)
+    (h i).cost_le_of_ub (t := t) (c := c) (t' := 0)
+        (fun L => by simpa only [Test.read_zero] using hc L)
 
 private lemma Aff.bdd {f : TestPrice K → ℝ} (hf : Aff f) (h : ∀ i, (b i).At v κ) :
     Bdd (fun i => f (b i)) := by
@@ -82,7 +83,8 @@ variable [pr : Profiles]
 
 def frame : Frame K where
   C := TestPrice.mean factorMean fun g => (frozen Z v₀ g).testPrice
-  W v k := if hk : 0 < k then TestPrice.mean factorMean (thermal Z v hk) else (Z.coldLab v).testPrice
+  W v k := if hk : 0 < k then
+      TestPrice.mean factorMean (thermal Z v hk) else (Z.coldLab v).testPrice
   v₀ := v₀
   ι := Factor
   lab := frozen Z v₀

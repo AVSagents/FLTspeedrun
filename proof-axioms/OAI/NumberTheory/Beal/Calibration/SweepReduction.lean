@@ -82,7 +82,8 @@ private theorem cold_bound (S : WindowPrice.System K)
   have hlim : Tendsto (fun κ : ℝ => κ * (s.test.fee / v.place.weight))
       (𝓝[>] 0) (𝓝 0) := by
     simpa using tendsto_nhdsWithin_of_tendsto_nhds
-      (a := 0) (s := Set.Ioi (0 : ℝ)) ((tendsto_id (α := ℝ)).mul_const (s.test.fee / v.place.weight))
+      (a := 0) (s := Set.Ioi (0 : ℝ))
+          ((tendsto_id (α := ℝ)).mul_const (s.test.fee / v.place.weight))
   refine ge_of_tendsto hlim ?_
   filter_upwards [self_mem_nhdsWithin] with κ hk
   have hb : (S.W v κ).cost s.test / (q * s.P.angle.ω * Fintype.card A) ≤

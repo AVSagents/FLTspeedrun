@@ -111,9 +111,11 @@ theorem vertical (hp : IsChange f p) : IsChange σ p := by
     refine DFunLike.congr_fun (hp.hom_ext (x := x.toRingHom) (y := y.toRingHom) ?_ e₁)
     change ∀ b, (x.toRingHom.comp (algebraMap B E)) b = (y.toRingHom.comp (algebraMap B E)) b
     refine DFunLike.congr_fun
-      (h.hom_ext (x := x.toRingHom.comp (algebraMap B E)) (y := y.toRingHom.comp (algebraMap B E)) ?_ ?_)
+      (h.hom_ext (x := x.toRingHom.comp (algebraMap B E))
+          (y := y.toRingHom.comp (algebraMap B E)) ?_ ?_)
     · intro s
-      simp only [RingHom.comp_apply, ← IsScalarTower.algebraMap_apply, Sol.coe_toRingHom, Sol.commutes]
+      simp only [RingHom.comp_apply, ← IsScalarTower.algebraMap_apply,
+          Sol.coe_toRingHom, Sol.commutes]
     · intro a
       simp only [RingHom.comp_apply, ← hp.commutes, Sol.coe_toRingHom, e₁]
   · let y := (h.sol g).symm (x.comp (IsScalarTower.toAlgHom R A D))
@@ -124,7 +126,8 @@ theorem vertical (hp : IsChange f p) : IsChange σ p := by
 theorem of_vertical (hp : IsChange σ p)
     (hp' : ∀ a, p (algebraMap A D a) = algebraMap B E (f a)) : IsChange f p := by
   refine ⟨hp', fun g => ⟨fun x y e => ?_, fun x => ?_⟩⟩
-  · have u := hp.sol_ext (x := x.restrictScalars S) (y := y.restrictScalars S) (DFunLike.congr_fun e)
+  · have u :=
+      hp.sol_ext (x := x.restrictScalars S) (y := y.restrictScalars S) (DFunLike.congr_fun e)
     exact Sol.ext fun a => by exact DFunLike.congr_fun u a
   · let t := g.comp (algebraMap S B)
     have ec (r : R) : x.toRingHom (algebraMap R D r) = t (σ r) := by

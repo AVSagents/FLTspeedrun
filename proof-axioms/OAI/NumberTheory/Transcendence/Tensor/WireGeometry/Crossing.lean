@@ -63,7 +63,8 @@ theorem shifted (t u δ : ℝ) (ht : 0 < t) (hu : 0 < u)
   · rw [card_channel, Fintype.card_coe]
   · funext ⟨⟨i,j⟩,a,b⟩
     by_cases he : a = b <;> by_cases he' : i = j <;>
-      simpa [W, wire, Cut.eval, rev, Factors.entry, he, he'] using congrArg (Int.cast : ℤ → ℂ) (hF i j a b).symm
+      simpa [W, wire, Cut.eval, rev, Factors.entry, he, he']
+          using congrArg (Int.cast : ℤ → ℂ) (hF i j a b).symm
 
 theorem nonempty_of_bits_eq {x : ℝ} {n : ℕ} (hn : 0 < n) (hx : 0 < x)
     (he : bits X = x * n) : Nonempty X := by
@@ -246,7 +247,8 @@ theorem move_first [Fintype X] [Nonempty X] [Finite Y] (a b : S) (L : Layout S Y
 
 theorem triangle (a b c : S) : P.d a c ≤ P.d a b + P.d b c := by
   have h := P.move_first a b (.atom c Bool) (w_ne Bool)
-  change P.val (Layout.wire _ _ Bool) (Tensor.wire Bool ℂ) ≤ P.val (Layout.wire _ _ Bool) (Tensor.wire Bool ℂ) + _ at h
+  change P.val (Layout.wire _ _ Bool) (Tensor.wire Bool ℂ) ≤
+      P.val (Layout.wire _ _ Bool) (Tensor.wire Bool ℂ) + _ at h
   rwa [P.wire, P.wire, bits_bool, mul_one, mul_one, mul_one, add_comm] at h
 
 theorem comm (a b : S) : P.d a b = P.d b a := by

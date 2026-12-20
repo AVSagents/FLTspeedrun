@@ -176,7 +176,8 @@ private theorem inc_prod_bdd (Γ : Ctx L C) (Δ : Ctx L D)
         (ht.ext (Γ'.prod_ext_right Δ'))).map z)
   have hm : ((Γ.prod Δ').att P z).price ≤ ((Γ'.prod Δ').att P z).price :=
     price_mono rfl (Eventually.of_forall fun _ =>
-      add_le_add (Body.comap_mono (add_le_add (Body.comap_mono (Body.le_add ..) _) le_rfl) _) le_rfl)
+      add_le_add
+          (Body.comap_mono (add_le_add (Body.comap_mono (Body.le_add ..) _) le_rfl) _) le_rfl)
   change (Γ.prod Δ').inc P z ≤ _
   rw [inc]
   refine (sub_le_sub (sub_le_sub hm le_rfl) le_rfl).trans ?_

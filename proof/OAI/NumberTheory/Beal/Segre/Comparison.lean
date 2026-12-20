@@ -11,7 +11,8 @@ noncomputable section
 set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.Segre
-open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile ScaledModel Degree Filter MeasureTheory Real
+open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile ScaledModel Degree Filter
+    MeasureTheory Real
 open scoped Topology
 
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}

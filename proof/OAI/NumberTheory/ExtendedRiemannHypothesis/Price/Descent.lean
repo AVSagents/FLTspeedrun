@@ -303,7 +303,8 @@ end Tower
 open Tower
 
 /-- Existence of an arithmetic price satisfying the product formula. -/
-public theorem LocalProductFormula.global (h : LocalProductFormula) : ∃ H : ColdPrice A, H.ProductFormula := by
+public theorem LocalProductFormula.global (h : LocalProductFormula) :
+    ∃ H : ColdPrice A, H.ProductFormula := by
   let σ : A →ₐ[ℚ] ℂ := IsAlgClosed.lift
   exact Grows.pf (grows_project σ.toRingHom) fun s => h _ s.mem
 

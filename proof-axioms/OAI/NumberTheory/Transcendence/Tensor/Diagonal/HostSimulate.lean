@@ -307,7 +307,8 @@ theorem prod_plans {M : Type} [CommMonoid M] (f : Payload s → M) (h : f (blank
       ((contents a).map (f ∘ S.row)).prod *
         ∏ p, f (S.exterior (header J.input i p)) := by
   simp only [Fintype.prod_option, Finset.prod_mul_distrib]
-  rw [mul_comm, prod_contents, ← (slot s (qh s)).prod_comp (fun k => Option.elim (a k) 1 (f ∘ S.row)),
+  rw [mul_comm, prod_contents,
+      ← (slot s (qh s)).prod_comp (fun k => Option.elim (a k) 1 (f ∘ S.row)),
     Fintype.prod_prod_type]
   refine congrArg₂ _ ?_ rfl
   refine Finset.prod_congr rfl fun p _ => Finset.prod_congr rfl fun j _ => ?_

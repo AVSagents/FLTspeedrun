@@ -374,7 +374,8 @@ theorem row_card (M t u X : ℕ) (hX : 2 ≤ X) (h : M ≤ X)
   calc
     _ ≤ X * X^2 * (X^2 * X^2) :=
       Nat.mul_le_mul (Nat.mul_le_mul h b) (Nat.mul_le_mul ht hu)
-    _ = X^7 := by simp only [← pow_add]; rw [show X * X^2 = X^(2+1) by rw [pow_succ X 2, mul_comm], ←pow_add]
+    _ = X^7 := by
+      simp only [← pow_add]; rw [show X * X^2 = X^(2+1) by rw [pow_succ X 2, mul_comm], ←pow_add]
     _ ≤ X^10 := Nat.pow_le_pow_right (by omega) (by decide)
 
 variable {t u : ℕ}
@@ -423,7 +424,8 @@ def sumScheme (M B : ℕ) : SumScheme M B where
   alphabet := Row M (M*B) (M*B+1)
   finite := inferInstance
   card := by
-    have ht : M*B + 1 ≤ (M+B+2)^2 := by rw [pow_two, mul_add, mul_add, add_mul, add_mul, add_mul, add_mul]; omega
+    have ht : M*B + 1 ≤ (M+B+2)^2 := by
+      rw [pow_two, mul_add, mul_add, add_mul, add_mul, add_mul, add_mul]; omega
     exact row_card _ _ _ _ (by omega) (by omega) ht ht
   test := CountCheck
   total r := r.2.2.val

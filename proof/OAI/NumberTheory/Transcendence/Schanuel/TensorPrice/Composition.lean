@@ -352,7 +352,8 @@ lemma Dominated.tx (h : Dominated U V) : AsymptoticOrder U V := by
 
 lemma AsymptoticOrder.of_sub (h : U ⊆ V) : AsymptoticOrder U V := (Dominated.of_sub h).tx
 
-lemma AsymptoticOrder.smaller {U' : Set (Obj K S)} (h : AsymptoticOrder U V) (g : U' ⊆ U) : AsymptoticOrder U' V :=
+lemma AsymptoticOrder.smaller {U' : Set (Obj K S)} (h : AsymptoticOrder U V) (g : U' ⊆ U) :
+    AsymptoticOrder U' V :=
   fun _ _ _ f n x hx => h _ f n x (Set.pow_subset_pow_left (Set.image_mono g) hx)
 
 lemma AsymptoticOrder.pow (h : AsymptoticOrder U V) (n : ℕ) : AsymptoticOrder (U^n) (V^n) := by
@@ -367,10 +368,12 @@ lemma AsymptoticOrder.run (h : AsymptoticOrder U V) [Finite S] [Nonempty S] (hx 
   rw [e, Set.image_id, pow_one] at h
   simpa using h hx _ _ g
 
-lemma AsymptoticOrder.buy (h : AsymptoticOrder U V) [Finite S] [Nonempty S] (hx : x ∈ U) : AsymptoticSpan x V := by
+lemma AsymptoticOrder.buy (h : AsymptoticOrder U V) [Finite S] [Nonempty S] (hx : x ∈ U) :
+    AsymptoticSpan x V := by
   simpa using h.run hx (s := 1) (z := x) (by rw [one_mul])
 
-lemma AsymptoticOrder.trans (h : AsymptoticOrder U V) (g : AsymptoticOrder V W) (l : Live W) : AsymptoticOrder U W := by
+lemma AsymptoticOrder.trans (h : AsymptoticOrder U V) (g : AsymptoticOrder V W) (l : Live W) :
+    AsymptoticOrder U W := by
   intro T _ _ f m x hx s z r
   by_cases hz : z = 0
   · rw [hz]; exact AsymptoticSpan.zero _
@@ -382,7 +385,8 @@ lemma AsymptoticOrder.trans (h : AsymptoticOrder U V) (g : AsymptoticOrder V W) 
   obtain ⟨_,rfl,t,ht,rfl⟩ := hu
   exact (((g.map f).pow m).pow n).run ht q
 
-lemma AsymptoticOrder.mul_left (h : AsymptoticOrder U V) (W : Set (Obj K S)) : AsymptoticOrder (W*U) (W*V) := by
+lemma AsymptoticOrder.mul_left (h : AsymptoticOrder U V) (W : Set (Obj K S)) :
+    AsymptoticOrder (W*U) (W*V) := by
   intro T _ _ f m
   rw [Set.image_mul,Set.image_mul,mul_pow,mul_pow]
   rintro _ ⟨x,hx,y,hy,rfl⟩ s z r
@@ -392,10 +396,12 @@ lemma AsymptoticOrder.mul_left (h : AsymptoticOrder U V) (W : Set (Obj K S)) : A
   exact Set.mul_subset_mul
     (Set.singleton_subset_iff.mpr (Set.mul_mem_mul (Set.mem_singleton _) hx)) Set.Subset.rfl
 
-lemma AsymptoticOrder.mul_right (h : AsymptoticOrder U V) (W : Set (Obj K S)) : AsymptoticOrder (U*W) (V*W) := by
+lemma AsymptoticOrder.mul_right (h : AsymptoticOrder U V) (W : Set (Obj K S)) :
+    AsymptoticOrder (U*W) (V*W) := by
   rw [mul_comm U,mul_comm V]; exact h.mul_left W
 
-lemma AsymptoticOrder.mul {Z : Set (Obj K S)} (h : AsymptoticOrder U V) (g : AsymptoticOrder W Z) (l : Live (V*Z)) :
+lemma AsymptoticOrder.mul {Z : Set (Obj K S)} (h : AsymptoticOrder U V) (g : AsymptoticOrder W Z)
+    (l : Live (V*Z)) :
     AsymptoticOrder (U*W) (V*Z) :=
   (h.mul_right W).trans (g.mul_left V) l
 
@@ -416,7 +422,8 @@ lemma mem_union_pow (h : x ∈ (U ∪ V)^m) :
       rw [pow_succ,mul_assoc u v y]
       exact Set.mul_mem_mul hu (Set.mul_mem_mul hv b)
 
-lemma AsymptoticOrder.union (h : AsymptoticOrder U W) (g : AsymptoticOrder V W) (l : Live W) : AsymptoticOrder (U ∪ V) W := by
+lemma AsymptoticOrder.union (h : AsymptoticOrder U W) (g : AsymptoticOrder V W) (l : Live W) :
+    AsymptoticOrder (U ∪ V) W := by
   intro T _ _ f m x hx s z r
   rw [Set.image_union] at hx
   obtain ⟨i,j,rfl,H⟩ := mem_union_pow hx

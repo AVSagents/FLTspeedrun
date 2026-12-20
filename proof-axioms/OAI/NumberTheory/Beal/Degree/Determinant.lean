@@ -119,7 +119,8 @@ private theorem mid_energy (hv : IsNonarchimedean v)
     unfold F
     rw [← Finset.sum_div, Finset.sum_add_distrib]
     exact (div_le_div_of_nonneg_right
-      (add_le_add (hinge hv hs ha u) (hinge hv hr hb u)) (by norm_num)).trans_eq (add_self_div_two _)
+      (add_le_add (hinge hv hs ha u) (hinge hv hr hb u)) (by norm_num)).trans_eq
+          (add_self_div_two _)
   unfold energy
   calc
     _ ≤ ∑ j, ∑ i, F (e j) i := by

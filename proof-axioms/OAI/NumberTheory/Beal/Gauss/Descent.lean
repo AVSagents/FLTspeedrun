@@ -19,7 +19,8 @@ set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-open OAI.NumberTheory.ExtendedRiemannHypothesis NumberField OAI.NumberTheory.Transcendence.Arith OAI.NumberTheory.Transcendence.Tensor
+open OAI.NumberTheory.ExtendedRiemannHypothesis NumberField OAI.NumberTheory.Transcendence.Arith
+    OAI.NumberTheory.Transcendence.Tensor
 open scoped BigOperators
 
 variable {A K E X : Type} [Field K] [NumberField K] [Field E] [NumberField E]

@@ -115,7 +115,8 @@ theorem IsSymmetric.mem_span_tpow [Finite I] [Infinite K]
   apply Finset.sum_eq_zero
   intro h _
   have hz : φ (e h) = 0 := by
-    simpa [MvPolynomial.coeff_sum, coeff_monomial, inj.eq_iff, H] using congrArg (fun p : MvPolynomial I K => p.coeff (d h)) eq
+    simpa [MvPolynomial.coeff_sum, coeff_monomial, inj.eq_iff, H]
+        using congrArg (fun p : MvPolynomial I K => p.coeff (d h)) eq
   rw [hz, zero_mul]
 
 end Linear

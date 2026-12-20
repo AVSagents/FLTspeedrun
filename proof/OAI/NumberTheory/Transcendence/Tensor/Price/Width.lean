@@ -88,7 +88,8 @@ theorem width_range [Finite I] {f : I → S} {p : ℝ} (hp : 0 ≤ p)
 
 theorem width_empty : Width (∅ : Set S) 0 := by
   exact (width_range (f := Empty.elim (C := S)) le_rfl
-    (by intro X _; rw [zero_mul]; exact (TP.const _ 1).congr (by simp [shared]))).subset (Set.empty_subset _)
+    (by intro X _; rw [zero_mul]; exact (TP.const _ 1).congr (by simp [shared]))).subset
+        (Set.empty_subset _)
 
 /-! ### Specializing a Laurent weighting -/
 

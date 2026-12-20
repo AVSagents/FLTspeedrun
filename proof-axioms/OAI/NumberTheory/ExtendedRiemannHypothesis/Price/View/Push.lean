@@ -56,7 +56,8 @@ theorem push_hom {K' : Type} [AddCommMonoid K'] [Finite X]
 
 theorem push_injective (f : X → Y) (hf : Function.Injective f) (T : X → K) (x : X) :
     push f T (f x) = T x :=
-  finsum_eq_single (fun z : {z // f z = f x} => T z) ⟨x, rfl⟩ fun z h => (h (Subtype.ext (hf z.2))).elim
+  finsum_eq_single (fun z : {z // f z = f x} => T z) ⟨x, rfl⟩ fun z h =>
+      (h (Subtype.ext (hf z.2))).elim
 
 theorem push_apply_ne_zero {f : X → Y} {T : X → K} {y : Y} (h : push f T y ≠ 0) :
     ∃ x, f x = y ∧ T x ≠ 0 := by

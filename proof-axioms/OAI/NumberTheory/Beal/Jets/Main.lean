@@ -9,7 +9,8 @@ set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.Jets.Build
 
-open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter OAI.NumberTheory.ABC.Witt
+open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter
+    OAI.NumberTheory.ABC.Witt
 
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}

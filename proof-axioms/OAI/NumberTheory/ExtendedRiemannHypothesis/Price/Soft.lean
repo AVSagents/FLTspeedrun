@@ -13,7 +13,8 @@ Elementary arithmetic and finite-sum rules, for use with tensor prices.
 (`expBot_soft`).
 
 We use natural logarithms. At width zero the soft maximum agrees with
-the ordinary maximum. Most bounds include this endpoint. The width should be nonnegative; some identities are
+the ordinary maximum. Most bounds include this endpoint. The width should be nonnegative; some
+identities are
 stated generally where they do hold without this assumption.
 
 Highlights:

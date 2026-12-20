@@ -8,7 +8,8 @@ import OAI.NumberTheory.Beal.Gauss.Power
 
 set_option autoImplicit false
 
-open OAI.NumberTheory.Transcendence Tensor PeriodRelations.Score OAI.NumberTheory.ExtendedRiemannHypothesis
+open OAI.NumberTheory.Transcendence Tensor PeriodRelations.Score
+    OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
 
 variable {K X : Type} [Field K] [Finite X]

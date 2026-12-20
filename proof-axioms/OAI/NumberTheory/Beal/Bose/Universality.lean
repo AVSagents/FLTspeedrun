@@ -62,7 +62,8 @@ theorem trial_bounds (L : LocalModel B p) {P : PriceAt B} (e : L.toPriceAt = P)
     refine Leg.gen_power_card (fun x => ?_)
     change L.av (u * c x) ≤ 1
     rw [map_mul, hu]
-    exact (mul_le_of_le_one_left (L.av.nonneg _) (Real.exp_le_one_iff.mpr (by linarith))).trans (L.av_le_one (hc x))
+    exact (mul_le_of_le_one_left (L.av.nonneg _) (Real.exp_le_one_iff.mpr (by linarith))).trans
+        (L.av_le_one (hc x))
   have body : T.body a L.toPriceAt w = Body.tap L.lab 0 id +
       (Leg.power L.lab (fun x => u * c x)).atSite (up h) := by
     unfold Trial.body
@@ -123,7 +124,8 @@ theorem tends_limitPot (I : Sector) (h : ℝ) (hs : 0 < s) :
   apply tendsto_nhds_limUnder
   exact ((isCompact_Icc (a := 0) (b := boseCost h s)).ultrafilter_le_nhds'
     (Q.U.map fun j => (colder Q v j).pot I h s)
-    (show ∀ᶠ j in Q.U.toFilter, (colder Q v j).pot I h s ∈ Set.Icc 0 (boseCost h s) from .of_forall fun j =>
+    (show ∀ᶠ j in Q.U.toFilter, (colder Q v j).pot I h s ∈ Set.Icc 0 (boseCost h s)
+        from .of_forall fun j =>
       ⟨pot_nonneg (colder Q v j) I h hs, pot_le _ _ _ hs⟩)).imp fun _ => And.right
 
 theorem angular_limitPot (h : ℝ) (hs : 0 < s) :

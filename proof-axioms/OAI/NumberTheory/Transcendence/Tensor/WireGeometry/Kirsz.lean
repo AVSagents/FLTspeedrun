@@ -42,7 +42,8 @@ theorem min_flip (x y z : E)
     {t : ℝ} (ht : 0 ≤ t) : dist x y ≤ dist (lineMap x z t) y := by
   have he : dist x y ^ 2 ≤ dist y z ^ 2 - dist x z ^ 2 := by
     have ha : Continuous (fun t : ℝ => (1-t) * dist x y ^ 2) := by fun_prop
-    simpa using le_of_tendsto (ha.continuousWithinAt (x := 0) (s := Ioi 0)) (b := dist y z ^ 2 - dist x z ^ 2) (by
+    simpa using le_of_tendsto (ha.continuousWithinAt (x := 0) (s := Ioi 0))
+        (b := dist y z ^ 2 - dist x z ^ 2) (by
       filter_upwards [Ioc_mem_nhdsGT zero_lt_one] with s hs
       apply le_of_mul_le_mul_left _ hs.1
       have := pow_le_pow_left₀ dist_nonneg (h s ⟨hs.1.le, hs.2⟩) 2

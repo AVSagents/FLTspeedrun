@@ -319,7 +319,8 @@ private theorem seminorm_of_interior_chords {U : Set E} (hU : IsOpen U) (hne : U
   obtain ⟨o, ho⟩ := hne
   have shrink (v : E) : ∀ᶠ t : ℝ in 𝓝[>] 0, o + t • v ∈ U := by
     have hlim : Tendsto (fun t : ℝ ↦ o + t • v) (𝓝[>] 0) (𝓝 o) := by
-      simpa using ((tendsto_id.mono_left (nhdsWithin_le_nhds : 𝓝[>] (0 : ℝ) ≤ 𝓝 0)).smul_const v).const_add o
+      simpa using ((tendsto_id.mono_left
+          (nhdsWithin_le_nhds : 𝓝[>] (0 : ℝ) ≤ 𝓝 0)).smul_const v).const_add o
     exact hlim (hU.mem_nhds ho)
   have hpos : ∀ᶠ t : ℝ in 𝓝[>] 0, 0 < t := self_mem_nhdsWithin
   choose k hk hkU using fun v ↦ (hpos.and (shrink v)).exists

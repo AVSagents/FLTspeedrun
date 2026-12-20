@@ -238,7 +238,8 @@ theorem Socket.recode {X K : Type} [Finite X] (s : X → Port → Socket K) (P :
       · exact hi ⟨(x,i,true), rfl⟩ ⟨(y,j,false), rfl⟩ (congrArg Prod.fst h)
       · exact hi ⟨(x,i,false), rfl⟩ ⟨(y,j,true), rfl⟩ (congrArg Prod.snd h)
   · intro x i
-    have h : Nat.card (Subtype P) ≤ Nat.card X := Nat.card_le_card_of_injective _ Subtype.val_injective
+    have h : Nat.card (Subtype P) ≤ Nat.card X :=
+        Nat.card_le_card_of_injective _ Subtype.val_injective
     exact (max_lt (ha (x,i,true)) (ha (x,i,false))).trans_le (by omega)
   · intro x hx i
     exact max_lt (he (⟨x,hx⟩,i,true)) (he (⟨x,hx⟩,i,false))

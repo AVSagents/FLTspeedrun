@@ -33,9 +33,11 @@ theorem sweep_basis : ∀ᶠ d in atTop, ∃ b : Basis (K →+* ℂ) ℤ (𝓞 K
   obtain ⟨c,hc⟩ : ∃ c, ∀ (x : 𝓞 K) i, |(b.equivFun x i : ℝ)| ≤ c * house (x : K) := by
     -- Conversion as in Mathlib.NumberTheory.NumberField.House
     have h := house.basis_repr_norm_le_const_mul_house K
-    simp only [Basis.repr_reindex, Finsupp.equivMapDomain_apply, Equiv.symm_symm, integralBasis_repr_apply,
+    simp only [Basis.repr_reindex, Finsupp.equivMapDomain_apply, Equiv.symm_symm,
+        integralBasis_repr_apply,
       eq_intCast, Rat.cast_intCast, Complex.norm_intCast] at h
-    simp only [b, Basis.equivFun_apply, Basis.repr_reindex, Finsupp.equivMapDomain_apply, Equiv.symm_symm]
+    simp only [b, Basis.equivFun_apply, Basis.repr_reindex,
+        Finsupp.equivMapDomain_apply, Equiv.symm_symm]
     exact ⟨_,h⟩
   filter_upwards [tendsto_exp_atTop.eventually (eventually_ge_atTop c),
     tendsto_exp_atTop.eventually (eventually_ge_atTop (ModO.repConstant b))] with d hd hd'

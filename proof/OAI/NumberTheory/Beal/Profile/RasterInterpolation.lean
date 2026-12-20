@@ -35,7 +35,8 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
       (h₁ : ∀ r, 0 < r → j r ≤ g r + (t - 1) * d) :
       p (L.layer D S n j) := by
     have e : (0 : Plane) = (1 - t) • up (-(t * d)) + t • up (-((t - 1) * d)) := by
-      rw [← up_mul, ← up_mul, ← up_add, show (1 - t) * (-(t * d)) + t * (-((t - 1) * d)) = 0 by ring, up_zero]
+      rw [← up_mul, ← up_mul, ← up_add,
+          show (1 - t) * (-(t * d)) + t * (-((t - 1) * d)) = 0 by ring, up_zero]
     have h := Read.interp_read_shift hx (L.layer D S n j) e
     rw [Probe.shift_zero, layer_shift hj, layer_shift hj] at h
     exact h.mono
@@ -44,7 +45,8 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
       le_rfl
   -- This gives the tap, since m is also bounded by the combination.
   have tap : p (Probe.tap (up m)) := by
-    obtain ⟨r, ea, eb, em, hr⟩ := (hf.near.and (hg.near.and (hh.near.and self_mem_nhdsWithin))).exists
+    obtain ⟨r, ea, eb, em, hr⟩ :=
+        (hf.near.and (hg.near.and (hh.near.and self_mem_nhdsWithin))).exists
     have hm := hle r hr
     rw [ea, eb, em] at hm
     rw [← layer_const (L := L) (D := D) (S := S)]

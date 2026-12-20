@@ -50,7 +50,8 @@ variable {s : Shape} {w x : PadicAlgCl p} {b : Bool}
 theorem HasTarget.step (h : s.HasTarget w x b) (hw : s.Root w) :
     s.HasTarget w (x * w^2) b := by
   obtain ⟨F, M, h⟩ := h
-  let F' := bare (F.mat * !![-(s.e : ℤ), 1; -1, 0]) (by rw [Matrix.det_mul, F.det]; simp [Matrix.det_fin_two])
+  let F' := bare (F.mat * !![-(s.e : ℤ), 1; -1, 0])
+      (by rw [Matrix.det_mul, F.det]; simp [Matrix.det_fin_two])
   have ha : F'.α 0 = F.α 0 * -s.e - F.α 1 := by
     simp [F', Flag.α, bare, Matrix.mul_apply, Fin.sum_univ_two]; ring
   have hb : F'.α 1 = F.α 0 := by

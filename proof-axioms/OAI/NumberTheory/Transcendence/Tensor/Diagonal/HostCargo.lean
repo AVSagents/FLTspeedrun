@@ -168,7 +168,8 @@ private theorem reset_left (ha : Monotone a) {i}
   have hi : i.val ≠ 0 := by omega
   have hp : (prev i).val = i.val - 1 := ite_eq_right hi
   intro e
-  exact hc.resolve_left hi <| e.trans <| Letter.addr_middle (ha (show j.val ≤ (prev i).val by omega))
+  exact hc.resolve_left hi <| e.trans <|
+      Letter.addr_middle (ha (show j.val ≤ (prev i).val by omega))
     (ha (show (prev i).val ≤ i.val by omega)) e.symm
 
 private theorem recurrence (ha : Monotone a) (i) :

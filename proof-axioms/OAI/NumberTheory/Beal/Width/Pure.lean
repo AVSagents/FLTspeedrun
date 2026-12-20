@@ -48,7 +48,8 @@ theorem sees_digits (hx : W.Assigns (fun _ => Segre.env g n F) x) :
 theorem sees_pair (hx : W.Assigns (fun _ => Segre.env g n F) x) :
     W.Sees (pair L g n F h k) x ↔
       (∀ i : Bool × Fin n, W.At (up (h i.2)) (fun j w => x j w i)) ∧
-      ∀ r, W.Has (Probe.mask (I := g.all) g.mid 0 (up (k r))) (fun j w => Segre.coeff (x j w) r) := by
+      ∀ r, W.Has (Probe.mask (I := g.all) g.mid 0 (up (k r)))
+          (fun j w => Segre.coeff (x j w) r) := by
   simp only [pair, World.sees_sup, sees_digits hx, World.sees_finset_sup, Finset.mem_univ,
     forall_true_left, World.sees_read (Segre.typed_output _), hx, true_and]
 

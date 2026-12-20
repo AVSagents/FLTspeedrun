@@ -21,7 +21,8 @@ variable {e : K →+* F} {S : System e} (Z : Zoom S)
 variable [Degree.PenaltyTheory]
 
 private lemma eventually_payable (v : FinPlace K) (hs : S.Valid) :
-    ∀ᶠ T in atTop, PowerPrice.Payable Z (fun n => P.rig e 1 T true n) (P.score 1 T 0 0) P.weight := by
+    ∀ᶠ T in atTop,
+        PowerPrice.Payable Z (fun n => P.rig e 1 T true n) (P.score 1 T 0 0) P.weight := by
   filter_upwards [eventually_gt_atTop 0, P.eventually_floorScore_lt one_pos 0 0] with T hT he
   refine PowerPrice.payable Z _ _ v hs P.sector (fun _ => P.rig_typed _ _ _ _ _)
     (fun _ => height_pos one_pos hT) (fun _ => rfl)

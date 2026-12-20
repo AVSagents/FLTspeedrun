@@ -132,7 +132,8 @@ theorem existsUnique_valid (hb : Bal L.sock m) (hroot : L.roots m ≤ 1) (hne : 
   obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
   obtain ⟨G,hm⟩ := bal_tab.mp hb
   have hV : Nonempty V := by
-    exact Fintype.card_pos_iff.mp (Nat.pos_of_ne_zero (by simpa [← Multiset.card_eq_zero] using hne))
+    exact Fintype.card_pos_iff.mp
+        (Nat.pos_of_ne_zero (by simpa [← Multiset.card_eq_zero] using hne))
   obtain ⟨_,hp⟩ := L.sound hV G f hm hroot
   refine ⟨(fun i => L.bit (f (hp.root i))), ⟨hb, roots_eq_of_panel hp, ?_⟩, ?_⟩
   · rw [exposes_tab]

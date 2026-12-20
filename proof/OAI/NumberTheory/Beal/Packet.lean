@@ -76,7 +76,8 @@ def width : ℝ := Real.log (Fintype.card R.α) / (q * (Module.finrank ℚ K : �
 
 def Shaped (ε : ℝ) : Prop :=
   Real.log (1 + 𝔼 i, 𝔼 σ : K →+* ℂ, 𝔼 x, ‖σ (R.sig x i)‖ ^ 2) / 2 ≤
-    R.width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 - Real.log (2 * Real.pi * Real.exp 1) / 2 + ε
+    R.width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 -
+        Real.log (2 * Real.pi * Real.exp 1) / 2 + ε
 end Leaf
 
 namespace Stage

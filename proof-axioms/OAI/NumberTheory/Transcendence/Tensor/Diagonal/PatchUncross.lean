@@ -146,7 +146,8 @@ include spt in
 theorem floor : k ≤ P.energy := by
   -- spt is a parameter
   rw [energy, spt.cost]
-  exact (Nat.le_mul_of_pos_right _ ((Nat.zero_le _).trans_lt spt.q.horiz_potential)).trans (Nat.le_add_left ..)
+  exact (Nat.le_mul_of_pos_right _ ((Nat.zero_le _).trans_lt spt.q.horiz_potential)).trans
+      (Nat.le_add_left ..)
 
 open Classical in
 def kernel (z : P.All.el) : ℤ := if spt.core.Ok z then P.g z else 0

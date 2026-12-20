@@ -8,7 +8,8 @@ import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 /-! # Prime number theorem estimates for Beal (partial summation and completion)
 
-`OAI.NumberTheory.Beal.PrimeEstimate.result` supplies the estimates of `OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm`. We prove PNT for
+`OAI.NumberTheory.Beal.PrimeEstimate.result` supplies the estimates of
+`OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm`. We prove PNT for
 rational primes, with classical de la Vallée Poussin error, by a variant of
 the classical method.
 
@@ -59,7 +60,8 @@ lemma step_integral {p : P} {x : ℝ} (hp : p ∈ primes x) :
     exact ⟨fun h => ⟨h.2,h.1.2⟩, fun h => ⟨⟨(lp_pos p).trans_le h.1,h.2⟩,h.1⟩⟩
   rw [step,setIntegral_indicator measurableSet_Ici,h, integral_const_mul,
     integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hx,
-    intervalIntegral.integral_eq_sub_of_hasDerivAt (f := fun t => -exp (-t)) (f' := fun t => exp (-t)) _
+    intervalIntegral.integral_eq_sub_of_hasDerivAt (f := fun t => -exp (-t))
+        (f' := fun t => exp (-t)) _
       (continuous_id'.neg.rexp.intervalIntegrable _ _)]
   · rw [exp_neg (lp p), lp, exp_log (pp p)]
     unfold wt lp
@@ -96,7 +98,8 @@ lemma cum {x : ℝ} (hx : 0 ≤ x) :
         rw [integral_finsetSum, th, Finset.sum_mul, ← Finset.sum_sub_distrib]
         · exact Finset.sum_congr rfl fun _ hp => step_integral hp
         · exact fun p _ =>
-            ((continuous_const.mul continuous_id'.neg.rexp).intervalIntegrable 0 x).1.integrable.indicator
+            ((continuous_const.mul continuous_id'.neg.rexp).intervalIntegrable
+                0 x).1.integrable.indicator
               measurableSet_Ici
   rw [show th x * exp (-x) = e x + 1 by rw [e]; ring] at he
   linarith

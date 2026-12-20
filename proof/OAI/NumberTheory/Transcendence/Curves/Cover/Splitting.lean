@@ -92,7 +92,8 @@ def basis (b : Basis J R A) : Basis J S (I → S) := h.isChange.basis b
 
 theorem of_basis (b : Basis J R A) (c : Basis J S (I → S))
     (hc : ∀ j i, c j i = x i (b j)) : IsSplitting x :=
-  IsChange.of_basis b c (by intro; ext; exact Sol.commutes ..) (fun j => funext fun i => (hc j i).symm)
+  IsChange.of_basis b c (by intro; ext; exact Sol.commutes ..)
+      (fun j => funext fun i => (hc j i).symm)
 
 include h in
 theorem reindex (e : J ≃ I) : IsSplitting (fun j => x (e j)) := by
@@ -645,11 +646,13 @@ theorem dot [DecidableEq I] [Fintype J] (b : Basis J L.R A) (i i' : I) :
   h.sol.dot (A.dual b) i i'
 
 theorem matrix_mul [DecidableEq I] [Fintype J] (b : Basis J L.R A) :
-    (Matrix.of fun i j => (x i).val (b j)) * (Matrix.of fun j i => (x i).val (A.traceDual b j)) = 1 :=
+    (Matrix.of fun i j => (x i).val (b j)) *
+        (Matrix.of fun j i => (x i).val (A.traceDual b j)) = 1 :=
   h.sol.matrix_mul (A.dual b)
 
 theorem mul_matrix [DecidableEq J] (b : Basis J L.R A) :
-    (Matrix.of fun j i => (x i).val (A.traceDual b j)) * (Matrix.of fun i j => (x i).val (b j)) = 1 :=
+    (Matrix.of fun j i => (x i).val (A.traceDual b j)) *
+        (Matrix.of fun i j => (x i).val (b j)) = 1 :=
   letI := Module.Finite.finite_basis b
   h.sol.mul_matrix (A.dual b)
 

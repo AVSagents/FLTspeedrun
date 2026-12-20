@@ -34,7 +34,8 @@ lemma integ (x : Plane) : Integrable (fun g => ⟪x, g⟫) μ :=
 
 lemma marginal (x : Plane) :
     μ.map (fun g => ⟪x, g⟫) = gaussianReal 0 (‖x‖^2).toNNReal := by
-  simpa only [LinearIsometryEquiv.norm_map, variance_dual_stdGaussian, integral_strongDual_stdGaussian] using!
+  simpa only [LinearIsometryEquiv.norm_map,
+      variance_dual_stdGaussian, integral_strongDual_stdGaussian] using!
     (IsGaussian.map_eq_gaussianReal (μ := stdGaussian Plane)
       (InnerProductSpace.toDual ℝ _ x))
 

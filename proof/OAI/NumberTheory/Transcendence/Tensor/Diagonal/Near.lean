@@ -42,7 +42,8 @@ theorem two_pow_mul_err_add (m n : ℕ) : 2^m * err (m + n) = err n := by
 /-- Absorb the cost of up to `c` terms with `c ≤ 2^k`. -/
 theorem mul_err_budget {n m k c : ℕ}
     (hc : c ≤ 2^k) (hcost : k + m ≤ n) : c * err n ≤ err m :=
-  (mul_le_mul (by exact_mod_cast hc) (err_anti hcost) (err_nonneg _) (pow_nonneg (by norm_num) _)).trans
+  (mul_le_mul (by exact_mod_cast hc) (err_anti hcost) (err_nonneg _)
+      (pow_nonneg (by norm_num) _)).trans
     (two_pow_mul_err_add k m).le
 
 namespace Near

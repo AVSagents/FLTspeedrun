@@ -36,7 +36,8 @@ private lemma minimal {D : Set (Price K S)} (h : IsCompact D) (hne : D.Nonempty)
   obtain ⟨p, hp, hp'⟩ := h.exists_mapClusterPt (f := atTop) (u := Subtype.val)
     (le_principal_iff.mpr (mem_map.mpr <| Eventually.of_forall fun x : c => hc x.2))
   refine ⟨p, hp, fun z hz x => ?_⟩
-  exact (isClosed_le (Price.continuous_eval x) (continuous_const (y := z x))).mem_of_mapClusterPt hp'
+  exact (isClosed_le (Price.continuous_eval x) (continuous_const (y := z x))).mem_of_mapClusterPt
+      hp'
     ((eventually_ge_atTop (⟨z, hz⟩ : c)).mono fun _ g => g x)
 
 lemma compact_plane [Geometry K] : IsCompact {p : Price K Plane | p.d = dist} :=

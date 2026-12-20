@@ -194,7 +194,8 @@ theorem sum_mask {I M : Type} [Fintype I] [AddCommMonoid M]
     (p : I → Prop) [DecidablePred p] (f : I → M) :
     ∑ i, (if p i then f i else 0) = ∑ᶠ i : {i // p i}, f i.val := by
   rw [finsum_eq_sum_of_fintype, ← Fintype.sum_subtype_add_sum_subtype p]
-  rw [Finset.sum_eq_zero (fun i (_ : i ∈ (Finset.univ : Finset {i // ¬p i})) => ite_eq_right i.property),
+  rw [Finset.sum_eq_zero (fun i (_ : i ∈ (Finset.univ : Finset {i // ¬p i})) =>
+      ite_eq_right i.property),
     add_zero]
   exact Finset.sum_congr rfl fun i _ => ite_eq_left i.property
 

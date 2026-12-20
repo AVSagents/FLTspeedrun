@@ -309,7 +309,8 @@ theorem value (x : Fin b → Bool) :
   · exact fun u hu => ite_eq_right (fun h => hu (range_of_valid L h.1))
   · intro a
     rw [term_run L x a, weight_run L a]
-    simp only [show (slab L).G.Match (LocalRule.messages (slab L).rule (run L a)) from valid_run L a,
+    simp only [show (slab L).G.Match (LocalRule.messages (slab L).rule (run L a))
+        from valid_run L a,
       true_and]
 
 theorem small {w : ℕ} (h : Nat.card L.Word ≤ 2^w) :

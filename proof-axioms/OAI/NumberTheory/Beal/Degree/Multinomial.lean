@@ -25,7 +25,8 @@ theorem av_eq_one_of_coprime (hv : IsNonarchimedean v) (hp : v p < 1)
   have e' : (x:K) * p + y * m = 1 := by simpa using congrArg (Int.cast (R := K)) e
   have small (a : ℤ) {b : K} (hb : v b < 1) : v ((a:K)*b) < 1 := by
     rw [map_mul]
-    exact (mul_le_of_le_one_left (v.nonneg _) (hv.apply_intCast_le_one (map_zero_le v 1) (map_one v) v.map_neg)).trans_lt hb
+    exact (mul_le_of_le_one_left (v.nonneg _)
+        (hv.apply_intCast_le_one (map_zero_le v 1) (map_one v) v.map_neg)).trans_lt hb
   have := (hv _ _).trans_lt (max_lt (small x hp) (small y hm))
   simp [e'] at this
 
@@ -109,7 +110,8 @@ theorem vp_multinomial_le (hp : p.Prime) {ι : Type} (s : Finset ι) (f : ι →
       rw [defect, Nat.cast_sum] at this
       linarith only [this, e']
     _ ≤ _ := by
-      simpa [sum_add_distrib, ← sum_div] using sum_le_sum (s := s) (fun i _ => defect_le hp (f i) ht)
+      simpa [sum_add_distrib, ← sum_div]
+          using sum_le_sum (s := s) (fun i _ => defect_le hp (f i) ht)
 
 theorem av_multinomial {K : Type} [Field K] [CharZero K] {v : AbsoluteValue K ℝ}
     (hv : IsNonarchimedean v) (hp : p.Prime) (hl : v p < 1)

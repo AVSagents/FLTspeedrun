@@ -10,7 +10,8 @@ set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Arith OAI.NumberTheory.Transcendence.Tensor Filter Topology
+open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Arith
+    OAI.NumberTheory.Transcendence.Tensor Filter Topology
 open scoped BigOperators
 
 variable {A B K : Type} [Field A] [Field B] [Field K] [NumberField K]
@@ -190,7 +191,8 @@ private theorem cold (pf : H.ProductFormula) (he : Extending a) (i : K →+* A) 
       ((b v).continuous_loss r).continuousOn
     refine ⟨s, nonpos_of_mul_nonpos_right ?_ v.place.weight_pos⟩
     have lim : Tendsto (fun t : ℝ => t * 𝔼 σ, r.M σ) (𝓝[>] 0) (𝓝 0) := by
-      simpa using (tendsto_id'.mpr (show (𝓝[>] (0:ℝ)) ≤ _ from nhdsWithin_le_nhds)).mul_const (𝔼 σ, r.M σ)
+      simpa using (tendsto_id'.mpr (show (𝓝[>] (0:ℝ)) ≤ _ from nhdsWithin_le_nhds)).mul_const
+          (𝔼 σ, r.M σ)
     apply ge_of_tendsto lim
     filter_upwards [Ioc_mem_nhdsGT zero_lt_one] with t ht
     obtain ⟨x,hx⟩ := small ht.1 ht.2
@@ -228,7 +230,8 @@ private theorem Exact.av {p : PriceAt B} (eq : Exact H a p) (x : A) :
   rw [map_mul,map_mul,one d nd (isIntegral_intCast _),one_mul] at e
   exact e.trans (trivAV_eq_one hn).symm
 
-public theorem core_of_prices [CharZero B] (pf : H.ProductFormula) (he : Extending a) (i : K →+* A) :
+public theorem core_of_prices [CharZero B] (pf : H.ProductFormula)
+    (he : Extending a) (i : K →+* A) :
     ∃ S : System i, Core S := by
   obtain ⟨p,hp,eq⟩ := cold pf he i
   choose b M hr hm using thermal pf he i

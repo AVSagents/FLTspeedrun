@@ -66,7 +66,8 @@ def legs (k : ℕ) : List (Dart Unit) := (List.ofFn port).take k
     exact hi.1
   · intro h
     have hl : p.val < (legs k).length := by simp [legs, h, p.isLt]
-    exact List.mem_iff_getElem.mpr ⟨p.val,hl,by simp only [legs, List.getElem_take, List.getElem_ofFn, Fin.eta]⟩
+    exact List.mem_iff_getElem.mpr
+        ⟨p.val,hl,by simp only [legs, List.getElem_take, List.getElem_ofFn, Fin.eta]⟩
 
 variable {α : Type} [Finite α] (f : α → List Signal) (g : α → ℤ)
 

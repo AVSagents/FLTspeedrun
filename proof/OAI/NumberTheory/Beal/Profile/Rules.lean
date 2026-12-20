@@ -118,7 +118,8 @@ namespace OAI.NumberTheory.Beal
 
 /-- Profile laws. -/
 class Profiles : Prop where
-  laws {K : Type} [Field K] [NumberField K] {v : OAI.NumberTheory.Transcendence.Arith.FinPlace K} {κ : ℝ}
+  laws {K : Type} [Field K] [NumberField K]
+      {v : OAI.NumberTheory.Transcendence.Arith.FinPlace K} {κ : ℝ}
     (Z : ScaledModel v κ) : Z.WindowLaws
 
 attribute [instance] Profiles.laws

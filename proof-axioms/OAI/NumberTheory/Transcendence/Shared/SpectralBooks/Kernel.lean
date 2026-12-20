@@ -148,9 +148,13 @@ theorem kernel_full_delta (L : ℕ) (s : ℤ) :
       (kernelDifference^[L] (reverseKernel (L+1))) s = 1 := by
   rw [add_comm L 1, iterate_forwardKernel, iterate_reverseKernel]
   rcases s with n | n
-  · rw [reverseKernel, show -Int.ofNat n - (↑(1:ℕ) : ℤ) = Int.negSucc n by simp [Int.ofNat_eq_natCast, Int.negSucc_eq]; omega]
+  · rw [reverseKernel,
+      show -Int.ofNat n - (↑(1:ℕ) : ℤ) =
+        Int.negSucc n by simp [Int.ofNat_eq_natCast, Int.negSucc_eq]; omega]
     simp [forwardKernel, invOneSubPow]
-  · rw [reverseKernel, show -Int.negSucc n - (↑(1:ℕ) : ℤ) = Int.ofNat n by simp [Int.ofNat_eq_natCast, Int.negSucc_eq]]
+  · rw [reverseKernel,
+      show -Int.negSucc n - (↑(1:ℕ) : ℤ) =
+        Int.ofNat n by simp [Int.ofNat_eq_natCast, Int.negSucc_eq]]
     simp [forwardKernel, invOneSubPow]
 
 end Fermion
@@ -268,7 +272,8 @@ theorem PoleApprox.coeff {rev : Bool} {k : ℕ} {c : ℤ} {p : ℕ → LaurentPo
   have hcoeff (t : ℤ) : ∀ᶠ N in atTop, (P N).toLaurent.coeff t = c * forwardKernel k t := by
     cases t with
     | ofNat n => simpa only [Int.ofNat_eq_natCast, coeff_toLaurent_nat] using cp n
-    | negSucc n => exact Eventually.of_forall fun N ↦ by rw [coeff_toLaurent_neg]; simp [forwardKernel]
+    | negSucc n =>
+        exact Eventually.of_forall fun N ↦ by rw [coeff_toLaurent_neg]; simp [forwardKernel]
   cases rev
   · simpa [hP, poleEmbed] using hcoeff s
   · filter_upwards [hcoeff (-s-k)] with N hN
@@ -349,7 +354,8 @@ private theorem reverse_contraction_mode (i j t : ℕ) :
         T (-(t : ℤ) - i - j - 1) := by
   have hd := differentiated_kernel (i+t) j i
   rw [Nat.cast_add, add_sub_cancel_left, add_comm j i] at hd
-  simp only [annihilationCoeff, creationCoeff, fieldExponent, ite_true, Bool.false_eq_true, ite_false,
+  simp only [annihilationCoeff, creationCoeff, fieldExponent, ite_true,
+      Bool.false_eq_true, ite_false,
     T_zero, mul_one, Nat.cast_add]
   rw [mul_right_comm (C _) (T _) (C _), ← map_mul, ← neg_mul, ← map_neg, hd, ← neg_mul,
     reverse_kernelNumerator]
@@ -829,7 +835,8 @@ theorem iterate_kernelDifference_eq_sum (f : ℤ → ℤ) (L : ℕ) (s : ℤ) :
 used in the integral coefficient identity. -/
 theorem iterate_kernelDifference_eq_fin_sum (f : ℤ → ℤ) {L H : ℕ} (h : L ≤ H) (s : ℤ) :
     (kernelDifference^[L] f) s = ∑ a : Fin (H+1), multiplier L a * f (s-a) := by
-  rw [iterate_kernelDifference_eq_sum, Fin.sum_univ_eq_sum_range (fun a : ℕ ↦ multiplier L a * f (s-a))]
+  rw [iterate_kernelDifference_eq_sum,
+      Fin.sum_univ_eq_sum_range (fun a : ℕ ↦ multiplier L a * f (s-a))]
   apply sum_subset_zero_on_sdiff (Finset.range_mono (by omega))
   · intro a ha
     have hla : L < a := by simpa using (mem_sdiff.mp ha).2

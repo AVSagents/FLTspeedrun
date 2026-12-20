@@ -208,7 +208,8 @@ lemma Realizes.round_factors [Fintype r.X] [Finite X]
     refine (norm_le_insert' (g s p) (f s p)).trans ?_
     rw [B_add, show B 1 = 2 from pow_one _, mul_two]
     rw [norm_sub_rev]
-    exact add_le_add (hfb s p) ((de _).trans ((inv_le_one_of_one_le₀ (one_le_B _)).trans (one_le_B _)))
+    exact add_le_add (hfb s p)
+        ((de _).trans ((inv_le_one_of_one_le₀ (one_le_B _)).trans (one_le_B _)))
   have hq : q = 3 * k + (3 * k) * Fintype.card S := by
     rw [← Nat.card_eq_fintype_card, mul_right_comm, ← add_mul]
     rfl
@@ -222,7 +223,8 @@ lemma Realizes.round_factors [Fintype r.X] [Finite X]
   refine (perturb_prod Finset.univ
     (fun s => (hfb s _).trans (B_mono (Nat.le_succ k)))
     (fun s => gb s _) (inv_B_nn q) (fun _ => de _)).trans ?_
-  rw [Finset.card_univ, hq, show k + k + k = 3 * k by omega, ← B_mul_inv (3 * k * Fintype.card S) (3 * k)]
+  rw [Finset.card_univ, hq,
+      show k + k + k = 3 * k by omega, ← B_mul_inv (3 * k * Fintype.card S) (3 * k)]
   exact mul_le_mul_of_nonneg_right (B_mono (Nat.mul_le_mul_right _ (by omega))) (inv_B_nn _)
 
 lemma Realizes.round_kernel [Fintype r.X] [Finite X] (m : Mode)

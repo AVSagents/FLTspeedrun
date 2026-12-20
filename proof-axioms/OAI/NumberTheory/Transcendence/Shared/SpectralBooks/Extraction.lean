@@ -111,7 +111,8 @@ theorem supercommutator_apply_eq_sum (N : ℕ) (l r : List FieldLabel) (α β : 
   apply Finset.sum_congr rfl
   intro p _
   change _ * n p.residual α β - _ * n p.residual α β = _
-  rw [← sub_mul, show n p.residual α β = mixedNormal p.residual α.val β.val from normal_matrix_apply ..]
+  rw [← sub_mul,
+      show n p.residual α β = mixedNormal p.residual α.val β.val from normal_matrix_apply ..]
 
 /-- The entrywise matching expansion for the forward block at one and the second
 block at the Laurent indeterminate. -/
@@ -181,7 +182,8 @@ private theorem fullContractions_step (κ : α → α → k) {n : ℕ}
     (l r : Fin (n+1) → α) :
     fullContractions κ (List.ofFn l) (List.ofFn r) =
       ∑ j : Fin (n+1), ((-1 : k)^n * ((-1 : k)^j.val * κ (l 0) (r j))) *
-        fullContractions κ (List.ofFn (fun t ↦ l t.succ)) (List.ofFn (fun t ↦ r (j.succAbove t))) := by
+        fullContractions κ (List.ofFn (fun t ↦ l t.succ))
+            (List.ofFn (fun t ↦ r (j.succAbove t))) := by
   rw [List.ofFn_succ (f := l), fullContractions_cons]
   apply Fintype.sum_equiv (finCongr (List.length_ofFn (f := r)))
   intro j
@@ -312,7 +314,8 @@ theorem eventually_cleared_wick_sum (i j α β : State) (hij : i.card = j.card)
   filter_upwards [eventually_all.mpr hterm] with N hN
   rw [← fullContractions_tagged_kernelNumerator i j hij.symm false true]
   simp only [fullContractions, Finset.sum_mul, Finset.mul_sum, sub_mul, mul_sub,
-    AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_sub, Finsupp.finsetSum_apply, Finsupp.sub_apply]
+    AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_sub,
+        Finsupp.finsetSum_apply, Finsupp.sub_apply]
   exact Finset.sum_congr rfl (fun p _ ↦ hN p)
 
 end Fermion

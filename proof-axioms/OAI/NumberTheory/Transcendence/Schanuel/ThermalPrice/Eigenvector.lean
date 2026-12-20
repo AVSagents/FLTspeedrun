@@ -57,7 +57,8 @@ def slice : Set (X → ℝ) := {p | E.ok p ∧ p E.e = 1}
 lemma compact : IsCompact E.slice := by
   choose C h using E.bound
   have K := isCompact_univ_pi (fun x => isCompact_Icc (a := (0:ℝ)) (b := C x))
-  refine K.of_isClosed_subset (E.closed.inter (isClosed_eq (continuous_apply E.e) continuous_const)) ?_
+  refine K.of_isClosed_subset
+      (E.closed.inter (isClosed_eq (continuous_apply E.e) continuous_const)) ?_
   intro p hp x _
   exact ⟨E.nonneg hp.1 x, by simpa [hp.2] using h x p hp.1⟩
 
@@ -68,7 +69,8 @@ def half (x : X) (a b : ℝ) : Set (X → ℝ) :=
 def split (x : X) (a : ℝ) := E.half x a 1 ∪ E.half x (-a) (-1)
 
 lemma closed_half (x : X) (a b : ℝ) : IsClosed (E.half x a b) := by
-  unfold half; rw [Set.ofPred_forall]; exact isClosed_iInter fun z => isClosed_le (by fun_prop) (by fun_prop)
+  unfold half; rw [Set.ofPred_forall]; exact isClosed_iInter fun z =>
+      isClosed_le (by fun_prop) (by fun_prop)
 
 lemma closed_split (x : X) (a : ℝ) : IsClosed (E.split x a) :=
   (E.closed_half ..).union (E.closed_half ..)
@@ -199,7 +201,8 @@ lemma split_to_mul {q} (hq : q ∈ E.slice)
   · rcases (qn x).eq_or_lt with hx | hx
     · simpa [← hx] using qn (E.act x y)
     refine le_of_tendsto_of_tendsto
-      ((tendsto_id'.mpr (nhdsWithin_le_nhds (s := Set.Iio (q x)))).mul_const _) tendsto_const_nhds ?_
+      ((tendsto_id'.mpr (nhdsWithin_le_nhds (s := Set.Iio (q x)))).mul_const _)
+          tendsto_const_nhds ?_
     filter_upwards [Ioo_mem_nhdsLT hx] with b hb
     rcases h x b hb.1 with inc|dec
     · simpa using inc y

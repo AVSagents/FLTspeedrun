@@ -30,7 +30,8 @@ variable {k l : ℤ} {x y : ℝ}
 theorem Below.mono (h : Below k x) (e : k ≤ l) : Below l x :=
   le_trans h (zpow_le_zpow_right₀ (by norm_num) e)
 
-theorem Below.zero (k) : Below k 0 := by unfold Below; rw [abs_zero]; exact zpow_nonneg (by norm_num) _
+theorem Below.zero (k) :
+    Below k 0 := by unfold Below; rw [abs_zero]; exact zpow_nonneg (by norm_num) _
 theorem Below.pow (k) : Below k ((2:ℝ)^k) :=
   (abs_of_nonneg (zpow_nonneg (by norm_num) _)).le
 

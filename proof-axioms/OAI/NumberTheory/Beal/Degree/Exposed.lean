@@ -34,7 +34,8 @@ private theorem single_len (hb : Tendsto b u atTop) (s : Unit → ℝ) (hs : 0 <
     rfl
   · apply Asymptotic.pack_congr
     filter_upwards [hb.eventually (eventually_ge_atTop 0)] with ω hω
-    rw [LocalModel.ask, LocalModel.query_def, Probe.len_ofBody _ (LocalModel.BoseImpl.valid_query (div_nonneg hs.le hω))]
+    rw [LocalModel.ask, LocalModel.query_def,
+        Probe.len_ofBody _ (LocalModel.BoseImpl.valid_query (div_nonneg hs.le hω))]
 
 omit [Costs] in
 private theorem roof_eq (s : Unit → ℝ) (r : ℝ) :
@@ -68,7 +69,8 @@ theorem exposed [Bose] (hb : Tendsto b u atTop) (s : Unit → ℝ)
   have hi := (radial_roof H t' (fun | () => hp)).logIntegrable_sub
     (radial_roof H s (fun | () => hs)) |t| fun _ hr => by
       simpa [t'] using roof_lip H s () t 0 hr
-  refine (congrArg₂ (· - ·) (single_len _ _ _ _ _ _ hb t' hp) (single_len _ _ _ _ _ _ hb s hs)).trans ?_
+  refine (congrArg₂ (· - ·) (single_len _ _ _ _ _ _ hb t' hp)
+      (single_len _ _ _ _ _ _ hb s hs)).trans ?_
   refine (map_sub ..).symm.trans ?_
   have he := Asymptotic.mk_eq_const.mpr (Bose.tends_μ L S hb hi)
   apply Eq.trans _ (Asymptotic.outer_const _ (LocalModel.U B) _)

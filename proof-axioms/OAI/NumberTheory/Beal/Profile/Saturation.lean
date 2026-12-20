@@ -35,7 +35,8 @@ lemma Labels.sep_code (hl : Labels L q l) :
     rfl
   have hv : L.av v = 1 := hl.sep x y hxy
   have h := hu.trans_eq hv.symm
-  simpa only [sub_add_cancel, max_eq_right hu.le, hv] using L.ultra.add_eq_max_of_ne L.av.map_neg h.ne
+  simpa only [sub_add_cancel, max_eq_right hu.le, hv]
+      using L.ultra.add_eq_max_of_ne L.av.map_neg h.ne
 
 lemma Labels.inj (hl : Labels L q l) :
     ∀ᶠ i in U B, Function.Injective (X i) := by
@@ -275,7 +276,8 @@ theorem bound (hl : Labels L q l) (hq : ∃ m : ℕ, q = p.val ^ m)
       ⟨1, (Spectrum.tail («μ» := μ) _ one_pos).ne⟩
     have e : (⋂ x : ℝ, Ici x) = ∅ := by ext; simp [exists_gt]
     rw [e, measure_empty] at hm
-    simpa only [ENNReal.toReal_zero] using! (ENNReal.tendsto_toReal (by simp : (0 : ENNReal) ≠ ⊤)).comp hm
+    simpa only [ENNReal.toReal_zero]
+        using! (ENNReal.tendsto_toReal (by simp : (0 : ENNReal) ≠ ⊤)).comp hm
   obtain ⟨D, hD, hD'⟩ := ((eventually_gt_atTop 0).and
     (htend.eventually (ge_mem_nhds (div_pos hε ht)))).exists
   refine (finite_bound hl hq hk hs hA h hD ht).weaken ?_

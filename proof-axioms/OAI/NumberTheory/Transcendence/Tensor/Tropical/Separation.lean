@@ -75,7 +75,8 @@ lemma prod {ι : Type*} {s : Finset ι} {f g : ι → A} (h : ∀ i ∈ s, R (f 
   | empty => rw [Finset.prod_empty, Finset.prod_empty]; exact hR.refl _
   | insert i s hi ih =>
     rw [Finset.prod_insert hi, Finset.prod_insert hi]
-    exact hR.mul (h i (Finset.mem_insert_self _ _)) (ih fun j hj => h j (Finset.mem_insert_of_mem hj))
+    exact hR.mul (h i (Finset.mem_insert_self _ _))
+        (ih fun j hj => h j (Finset.mem_insert_of_mem hj))
 
 lemma reuse {c} (h : R (x * c) (y * c)) (n : ℕ) : R (x ^ n * c) (y ^ n * c) := by
   induction n with

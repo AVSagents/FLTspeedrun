@@ -265,7 +265,8 @@ lemma pow_sum (t : I → X → ℂ) (p : ℝ) (n : ℕ) :
   have h (f : Fin n → I) : ∏ j, v.ρ L (t (f j)) ^ p = v.ρ (L.pow n) (word t f) ^ p :=
     (Real.finsetProd_rpow _ _ (fun _ _ => v.nonneg ..) p).trans
       (congrArg (· ^ p) (v.prod _ _).symm)
-  rw [Finset.sum_congr rfl (fun f _ => (h f).symm), ← Fintype.prod_sum (fun (_ : Fin n) i => v.ρ L (t i) ^ p)]
+  rw [Finset.sum_congr rfl (fun f _ => (h f).symm),
+      ← Fintype.prod_sum (fun (_ : Fin n) i => v.ρ L (t i) ^ p)]
   simp
 
 lemma pow_rpow_comm {x : ℝ} (hx : 0 ≤ x) (n : ℕ) (p : ℝ) :
@@ -335,9 +336,11 @@ lemma Block.extract {t : I → X → ℂ} (ht : Block s L t) (hs : s.Nonempty)
     refine congrArg _ (Finset.prod_congr rfl fun a _ => ?_)
     dsimp only [k]
     have heq : f a = f b := hf a b
-    rw [ite_eq_left (show P a x (f a) from heq.symm ▸ (show P a x (f b) from ⟨x, L.refl _ _, hx⟩)), heq]
+    rw [ite_eq_left
+        (show P a x (f a) from heq.symm ▸ (show P a x (f b) from ⟨x, L.refl _ _, hx⟩)), heq]
   · rename_i hf
-    obtain ⟨a, ha⟩ : ∃ a, f b ≠ f a := not_forall.mp (fun h => hf (fun i j => (h i).symm.trans (h j)))
+    obtain ⟨a, ha⟩ : ∃ a, f b ≠ f a :=
+        not_forall.mp (fun h => hf (fun i j => (h i).symm.trans (h j)))
     rw [mul_zero, zero _ a (he.ne ha)]
 
 lemma weight_le {t : I → X → ℂ} (ht : Block s L t) (hs : s.Nonempty)
@@ -359,7 +362,8 @@ lemma direct {t : I → X → ℂ} (ht : Block s L t) (hs : s.Nonempty)
   have hy : 0 ≤ v.ρ L (∑ i, t i) ^ (v.overhead s)⁻¹ :=
     Real.rpow_nonneg (v.nonneg ..) _
   refine le_antisymm (v.sum_le hL t hd) (le_of_slow I hy zero_le_one (fun n => ?_))
-  rw [v.pow_sum, one_mul, rpow_bits, mul_comm, ← nsmul_eq_mul, ← Finset.card_univ, ← Finset.sum_const]
+  rw [v.pow_sum, one_mul, rpow_bits, mul_comm, ← nsmul_eq_mul, ← Finset.card_univ,
+      ← Finset.sum_const]
   refine Finset.sum_le_sum (fun a _ => ?_)
   rcases isEmpty_or_nonempty {f // wordType f = a} with he|⟨⟨f, rfl⟩⟩
   · rw [group, Fintype.sum_empty]
@@ -407,7 +411,8 @@ lemma sh_drop (h : t ⊆ s) (ht : t.Nonempty) :
   have := ht.to_subtype
   have := (ht.mono h).to_subtype
   refine ⟨fun x i => x ⟨_, h i.property⟩, fun _ _ _ r i e => r _ e, fun g => ?_⟩
-  rw [Layout.sum_shared_mul (fun x : s → I => g (fun i => x ⟨_, h i.property⟩)), Layout.sum_shared_mul]
+  rw [Layout.sum_shared_mul (fun x : s → I => g (fun i => x ⟨_, h i.property⟩)),
+      Layout.sum_shared_mul]
 
 lemma wire_mul (g : I × I → K) : ∑ x, wire I K x * g x = ∑ i, g (i, i) := by
   simp [Fintype.sum_prod_type, wire]
@@ -422,7 +427,8 @@ lemma wire_sh (a b : Plane) :
     Push (Layout.wire a b I) (wire I K) (sh {a, b} I) (shared _ _ K) := by
   refine ⟨fun x i => if i.val = a then x.1 else x.2, ?_, fun g => ?_⟩
   · intro z x y r i e
-    have h : i.val = a ∨ i.val = b := by simpa only [Finset.mem_insert, Finset.mem_singleton] using i.property
+    have h : i.val = a ∨ i.val = b := by
+      simpa only [Finset.mem_insert, Finset.mem_singleton] using i.property
     dsimp only
     split
 
@@ -523,7 +529,8 @@ open SensorTwo
 
 lemma Tight.pos (hv : v.Tight) (hs : 2 ≤ s.card) : 0 < v.overhead s := by
   obtain ⟨a, ha, b, hb, h⟩ := Finset.one_lt_card.mp hs
-  have h' : ({a, b} : Finset Plane) ⊆ s := Finset.insert_subset ha (Finset.singleton_subset_iff.mpr hb)
+  have h' : ({a, b} : Finset Plane) ⊆ s :=
+      Finset.insert_subset ha (Finset.singleton_subset_iff.mpr hb)
   exact (show 0 < v.overhead {a, b} from (hv _ _).symm ▸ dist_pos.mpr h).trans_le
     (v.overhead_mono h')
 
@@ -599,7 +606,8 @@ lemma tight_ofTest (w : FlatTest) : (ofTest w).Tight := by
   intro a b
   have h := (ofTest w).wire_eq a b Bool
   rw [bits_bool, mul_one] at h
-  exact (Real.strictMono_rpow_of_base_gt_one (by norm_num : (1:ℝ)<2)).injective (h.symm.trans (w.bit ..))
+  exact (Real.strictMono_rpow_of_base_gt_one (by norm_num : (1:ℝ)<2)).injective
+      (h.symm.trans (w.bit ..))
 
 omit [Finite X] [Nonempty X] in
 lemma ftp_iff : FTP L T p ↔ ∀ v : Profile, v.Tight → v.ρ L T ≤ 2 ^ p :=

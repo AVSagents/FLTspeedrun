@@ -43,7 +43,8 @@ structure System (K : Type) [Field K] [NumberField K] where
 
 variable {K : Type} [Field K] [NumberField K] {κ : ℝ}
 
-theorem _root_.OAI.NumberTheory.Beal.ScaledModel.testPrice_at {v : FinPlace K} (L : ScaledModel v κ) : L.testPrice.At v κ :=
+theorem _root_.OAI.NumberTheory.Beal.ScaledModel.testPrice_at {v : FinPlace K}
+    (L : ScaledModel v κ) : L.testPrice.At v κ :=
   TestPrice.transfer_of_eq L rfl
 
 theorem TestPrice.At.nonneg {b : TestPrice K} {v : FinPlace K} (h : b.At v κ) : 0 ≤ κ := by

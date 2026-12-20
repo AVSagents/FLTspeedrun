@@ -93,7 +93,8 @@ theorem ratio_upper (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
 omit [Costs] in
 private theorem good_int (k : ℕ) : L.av ((p.val*k+1 : ℕ) : B) = 1 := by
   have hk : L.av (k : B) ≤ 1 := L.av_le_one (natCast_mem L.O _)
-  rw [Nat.cast_add, Nat.cast_one, Nat.cast_mul, L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _), map_one]
+  rw [Nat.cast_add, Nat.cast_one, Nat.cast_mul,
+      L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _), map_one]
   rw [map_mul, map_one]
   exact lt_of_le_of_lt (mul_le_of_le_one_right (L.av.nonneg _) hk) L.av_p_lt
 

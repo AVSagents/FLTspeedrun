@@ -8,7 +8,8 @@ set_option autoImplicit false
 @[expose] public section
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor OAI.NumberTheory.Transcendence.Arith Filter Topology
+open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
+    OAI.NumberTheory.Transcendence.Arith Filter Topology
 open scoped BigOperators
 
 structure Params (K ν : Type) [Field K] [NumberField K] where
@@ -86,7 +87,8 @@ theorem pf_eps (R : ℝ → (K →+* ℂ) → ℝ)
     (h : ∀ ε, 0 < ε → PolynomialFormula S d (R ε) f (c - ε)) : PolynomialFormula S d M f c := by
   refine pf_limit (𝓝[>] 0) R (fun _ => f) (fun ε => c - ε) hR
     (fun _ => tendsto_const_nhds) (fun _ => tendsto_const_nhds) ?_ ?_
-  · have h0 : Tendsto (fun ε : ℝ => ε) (𝓝[>] 0) (𝓝 0) := tendsto_nhdsWithin_of_tendsto_nhds tendsto_id
+  · have h0 : Tendsto (fun ε : ℝ => ε) (𝓝[>] 0) (𝓝 0) :=
+      tendsto_nhdsWithin_of_tendsto_nhds tendsto_id
     simpa using h0.const_sub c
   · exact eventually_nhdsWithin_of_forall h
 

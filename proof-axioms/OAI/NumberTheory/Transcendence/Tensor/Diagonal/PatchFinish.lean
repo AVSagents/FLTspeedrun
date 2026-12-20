@@ -48,7 +48,8 @@ theorem clip {I : Type} [Fintype I]
     split_ifs <;> first | omega | simp
   have ma : Above (-(l:ℤ)) mid := Above.sum (fun i => (ha i).mono i.property.1)
   have mb : Below ((w:ℤ)+((h:ℤ)+b)) mid :=
-    Below.sum (fun (i : {i // -(l:ℤ) ≤ e i ∧ e i ≤ h}) => (hb i).mono (add_le_add i.property.2 le_rfl))
+    Below.sum (fun (i : {i // -(l:ℤ) ≤ e i ∧ e i ≤ h}) =>
+        (hb i).mono (add_le_add i.property.2 le_rfl))
       ((Fintype.card_subtype_le _).trans hc)
   rw [sum_eq] at approx
   obtain ⟨u,ua,ub⟩ := approx

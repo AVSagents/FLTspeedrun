@@ -52,7 +52,8 @@ lemma add {f g} (hf : E.ScoreApprox f) (hg : E.ScoreApprox g) : E.ScoreApprox (f
     E.score.add_mem (E.score.sum_mem fun _ _ => E.stable hF _)
       (E.score.sum_mem fun _ _ => E.stable hG _), fun x => ?_⟩
   simp only [Pi.add_apply, Finset.sum_apply, Function.comp_apply]
-  refine (add_le_add (Finset.sum_le_sum fun _ _ => fF _) (Finset.sum_le_sum fun _ _ => gG _)).trans ?_
+  refine (add_le_add (Finset.sum_le_sum fun _ _ => fF _) (Finset.sum_le_sum fun _ _ => gG _)).trans
+      ?_
   rw [Finset.sum_comm, Fintype.sum_prod_type, ← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun i _ => ?_
   rw [← Finset.sum_add_distrib]

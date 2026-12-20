@@ -7,7 +7,8 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
 public section
 namespace OAI.NumberTheory.Beal.Gauss
 
-open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor Filter Topology
+open OAI.NumberTheory.ExtendedRiemannHypothesis
+    OAI.NumberTheory.Transcendence.Tensor Filter Topology
 
 section
 variable {S K X : Type} [Field K] [Finite X] {v : AbsoluteValue K ℝ}

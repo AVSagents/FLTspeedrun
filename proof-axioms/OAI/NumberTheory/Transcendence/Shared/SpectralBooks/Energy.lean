@@ -212,8 +212,10 @@ private theorem summable_profile_nat {a : ℝ} (ha : 0 < a) :
 
 private theorem integrable_profile_scaled {a : ℝ} (ha : 0 < a) :
     IntegrableOn (fun x : ℝ ↦ fermionProfile (a * x)) (Ioi 0) :=
-  (antitone_fermionProfile.comp_monotone (fun _ _ h ↦ mul_le_mul_of_nonneg_left h ha.le)).antitoneOn (Ici 0)
-    |>.integrableOn_Ioi_zero_of_summable (summable_profile_nat ha) (fun x _ ↦ (fermionProfile_pos (a * x)).le)
+  (antitone_fermionProfile.comp_monotone (fun _ _ h ↦ mul_le_mul_of_nonneg_left h ha.le)).antitoneOn
+      (Ici 0)
+    |>.integrableOn_Ioi_zero_of_summable (summable_profile_nat ha)
+        (fun x _ ↦ (fermionProfile_pos (a * x)).le)
 
 theorem fermionFreeEnergy_pos : 0 < fermionFreeEnergy := by
   have hi : IntegrableOn fermionProfile (Ioi 0) := by
@@ -240,12 +242,14 @@ theorem fermionLogPartition_integral_bounds {a : ℝ} (ha : 0 < a) :
     hm.tsum_le_tsum (fun i ↦ anti (by linarith)) hs
   have hr : ∑' i : ℕ, F (i + 1 : ℕ) ≤ ∑' i : ℕ, F (i + 1 / 2) :=
     (summable_nat_add_iff 1 |>.mpr hs).tsum_le_tsum (fun i ↦ anti (by push_cast; linarith)) hm
-  have h₁ := (anti.antitoneOn (Ici 0)).tsum_le_integral (integrable_profile_scaled ha) (fun x _ ↦ nonneg x)
+  have h₁ := (anti.antitoneOn (Ici 0)).tsum_le_integral (integrable_profile_scaled ha)
+      (fun x _ ↦ nonneg x)
   have h₂ := (anti.antitoneOn (Ici 0)).integral_le_tsum hs (fun x _ ↦ nonneg x)
   have heq := hs.tsum_eq_zero_add
   have hi : a * (∫ x in Ioi 0, F x) = fermionFreeEnergy := by
     unfold F
-    rw [integral_comp_mul_left_Ioi fermionProfile _ ha, smul_eq_mul, mul_inv_cancel_left₀ ha.ne', mul_zero]
+    rw [integral_comp_mul_left_Ioi fermionProfile _ ha, smul_eq_mul,
+        mul_inv_cancel_left₀ ha.ne', mul_zero]
     rfl
   have hmEq : (∑' i : ℕ, F (i + 1 / 2)) = fermionLogPartition a := by
     simp only [F, fermionProfile, fermionLogPartition, neg_mul]
@@ -499,7 +503,8 @@ theorem tendsto_label_log_of_states {H : ℕ → ℕ} {t : ℝ} (ht : 0 < t)
     · have hhalf := logb_le_logb_of_le (b := (2 : ℝ)) (by norm_num)
           (show 0 < ((states (H n)).card : ℝ) / 2 by positivity)
           (show ((states (H n)).card : ℝ) / 2 ≤ (states (H n)).card - 1 by linarith)
-      simpa [logb_div (show ((states (H n)).card : ℝ) ≠ 0 by positivity) (by norm_num : (2 : ℝ) ≠ 0),
+      simpa [logb_div (show ((states (H n)).card : ℝ) ≠ 0 by positivity)
+          (by norm_num : (2 : ℝ) ≠ 0),
         logb_self_eq_one] using hhalf
     · exact logb_le_logb_of_le (by norm_num) hp (by linarith)
   have hlow := h.sub (tendsto_const_div_atTop_nhds_zero_nat (1 : ℝ))
@@ -516,13 +521,15 @@ theorem tendsto_logb_cube_overhead {H : ℕ → ℕ} {q : ℝ} (hq : 0 ≤ q)
     Tendsto (fun n : ℕ ↦ logb 2 ((H n + 1 : ℕ) ^ 3) / n) atTop (𝓝 0) := by
   have hlog : Tendsto (fun n : ℕ ↦ logb 2 (n : ℝ) / n) atTop (𝓝 0) := by
     simpa [Function.comp_def] using
-      (tendsto_pow_logb_div_mul_add_atTop (b := 2) 1 0 1 one_ne_zero).comp tendsto_natCast_atTop_atTop
+      (tendsto_pow_logb_div_mul_add_atTop (b := 2) 1 0 1 one_ne_zero).comp
+          tendsto_natCast_atTop_atTop
   have hup := (tendsto_const_div_atTop_nhds_zero_nat (logb 2 (q + 1))).add (hlog.const_mul 2)
   have hupper := hup.const_mul 3
   simp only [mul_zero, add_zero] at hupper
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hupper
   · exact Filter.Eventually.of_forall fun n ↦ div_nonneg
-      (logb_nonneg (by norm_num) (by exact_mod_cast (Nat.one_le_pow 3 _ (by omega) : 1 ≤ (H n + 1) ^ 3)))
+      (logb_nonneg (by norm_num)
+          (by exact_mod_cast (Nat.one_le_pow 3 _ (by omega) : 1 ≤ (H n + 1) ^ 3)))
       (Nat.cast_nonneg n)
   · filter_upwards [eventually_ge_atTop 1] with n hn
     have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
@@ -598,7 +605,8 @@ private theorem tendsto_states_log {B : ℕ → ℤ} {w : ℝ} (hw : 0 < w)
       Real.sqrt_div' _ (sq_nonneg (_ : ℝ)), Real.sqrt_sq (Nat.cast_nonneg _)] using hB.sqrt
   have ha := (tendsto_logb_fermionCount_div_sqrt.comp hX).mul hs
   change Tendsto _ _ (𝓝 (countCoefficient * (√w / countCoefficient))) at ha
-  rw [show countCoefficient * (√w / countCoefficient) = √w by rw [mul_comm, div_mul_cancel₀ _ hc.ne']] at ha
+  rw [show countCoefficient * (√w / countCoefficient) =
+      √w by rw [mul_comm, div_mul_cancel₀ _ hc.ne']] at ha
   refine ha.congr' ?_
   filter_upwards [hX.eventually_gt_atTop 0] with n hn
   change logb 2 (fermionCount (X n)) / √(X n) * (√(X n) / n) = _

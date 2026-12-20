@@ -49,7 +49,8 @@ lemma radial_bend (hf : Radial a f) (hh : a ≤ h) (hk : 0 ≤ k) :
 lemma bend_bend (hh : a ≤ h) (hk : 0 ≤ k) {r : ℝ} (hr : 0 < r) :
     bend h k (bend a s f) r = bend h (s + k) f r := by
   unfold bend
-  rw [← max_sub_sub_right, ← max_assoc, max_eq_left ((sub_le_self a (div_nonneg hk hr.le)).trans hh),
+  rw [← max_sub_sub_right, ← max_assoc,
+      max_eq_left ((sub_le_self a (div_nonneg hk hr.le)).trans hh),
     sub_sub, add_div]
 
 lemma bend_sup (h k : ℝ) (f g : ℝ → ℝ) :
@@ -143,7 +144,8 @@ lemma cost_bend_le (hf : Radial a f) (hg : Radial a g) (hh : a ≤ h) (hk : 0 �
   rw [← max_sub_sub_right]
   exact max_le
     ((sub_nonpos.mpr (le_max_left ..)).trans (le_max_right ..))
-    ((sub_le_sub_left (le_max_right ..) _).trans (by rw [sub_sub_sub_cancel_right]; exact le_max_left ..))
+    ((sub_le_sub_left (le_max_right ..) _).trans
+        (by rw [sub_sub_sub_cancel_right]; exact le_max_left ..))
 
 lemma cost_mono_measure (hf : Radial a f) (hg : Radial a g) {ν : Measure ℝ} (h : ν ≤ μ) :
     cost ν f g ≤ cost μ f g :=

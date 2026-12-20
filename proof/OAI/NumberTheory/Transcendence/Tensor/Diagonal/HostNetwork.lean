@@ -262,7 +262,8 @@ theorem sorter_monotone (x : Block b α) : Monotone ((sorter b α).output x) := 
 theorem sorter_sum {A : Type*} [AddCommMonoid A] (x : Block b α) (f : α → A) :
     ∑ i, f ((sorter b α).output x i) = ∑ i, f (x i) := by
   rw [sorter_output]
-  simpa only [List.map_ofFn, List.sum_ofFn, Function.comp_apply] using ((sort_perm b true x).map f).sum_eq
+  simpa only [List.map_ofFn, List.sum_ofFn, Function.comp_apply]
+      using ((sort_perm b true x).map f).sum_eq
 
 theorem sorter_eq_iff (x : Block b α) : (sorter b α).output x = x ↔ Monotone x := by
   refine ⟨fun h => h ▸ sorter_monotone x, fun hx => ?_⟩

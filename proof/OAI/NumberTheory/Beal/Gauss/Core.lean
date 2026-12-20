@@ -14,7 +14,8 @@ set_option autoImplicit false
 @[expose] public section
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor OAI.NumberTheory.Transcendence.Arith
+open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
+    OAI.NumberTheory.Transcendence.Arith
 
 variable {A B K : Type} [Field A] [Field B] [Field K] [NumberField K]
 

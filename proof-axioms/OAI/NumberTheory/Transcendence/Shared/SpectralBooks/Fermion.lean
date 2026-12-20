@@ -296,7 +296,8 @@ private theorem orderEmb_map_val {N k : ℕ} (S : Finset (Fin N)) (hS : S.card =
     (i : Fin k) :
     (S.orderEmbOfFin hS i : ℕ) =
       (S.map Fin.valEmbedding).orderEmbOfFin ((card_map _).trans hS) i := by
-  apply congrFun (orderEmbOfFin_unique _ _ (Fin.val_strictMono.comp (S.orderEmbOfFin hS).strictMono))
+  apply congrFun
+      (orderEmbOfFin_unique _ _ (Fin.val_strictMono.comp (S.orderEmbOfFin hS).strictMono))
   intro j
   exact mem_map.mpr ⟨_, S.orderEmbOfFin_mem hS j, rfl⟩
 
@@ -317,7 +318,8 @@ theorem pascal_gram_minor {N : ℕ} {I J : Finset ℕ} (hI : I ⊆ range N) :
       ext i j
       change _ = ∑ k : Fin N, _
       exact ((Fin.sum_univ_eq_sum_range _ _).trans <|
-        pascal_gram_entry (j := J.orderEmbOfFin hJ j) (mem_range.mp (hI (I.orderEmbOfFin_mem rfl i)))).symm
+        pascal_gram_entry (j := J.orderEmbOfFin hJ j)
+            (mem_range.mp (hI (I.orderEmbOfFin_mem rfl i)))).symm
     rw [hgram, principal]
     let F := fun S ↦ pascalMinor I S * pascalMinor J S
     calc
@@ -399,7 +401,8 @@ theorem eq_or_weight_lt_of_pascalMinor_ne_zero {I J : Finset ℕ} (h : pascalMin
     have hle (i : Fin I.card) : J.orderEmbOfFin hc i ≤ I.orderEmbOfFin rfl (σ i) := by
       by_contra! hn
       have hz := prod_eq_zero (s := univ) (mem_univ i)
-        (f := fun j : Fin I.card ↦ (((I.orderEmbOfFin rfl (σ j)).choose (J.orderEmbOfFin hc j)) : ℤ))
+        (f := fun j : Fin I.card ↦
+            (((I.orderEmbOfFin rfl (σ j)).choose (J.orderEmbOfFin hc j)) : ℤ))
         (by simp [Nat.choose_eq_zero_of_lt hn])
       exact hσ (by simp [hz])
     by_cases heq : ∀ i, J.orderEmbOfFin hc i = I.orderEmbOfFin rfl (σ i)
@@ -480,7 +483,8 @@ private theorem gram_pairing (H : ℕ) :
     exact mem_range.mpr ((mode_lt_weight hk).trans_le (label_weight_le ⟨S,hS⟩))
   rw [pascal_gram_minor (hset i.property)]
   change _ = ∑ a : Label H, pascalMinor i.val a.val * pascalMinor j.val a.val
-  rw [Finset.sum_coe_sort ((states (H : ℤ)).erase ∅) (fun S ↦ pascalMinor i.val S * pascalMinor j.val S)]
+  rw [Finset.sum_coe_sort ((states (H : ℤ)).erase ∅)
+      (fun S ↦ pascalMinor i.val S * pascalMinor j.val S)]
   symm
   apply sum_subset (fun S hS ↦ mem_powerset.mpr (hset hS))
   intro S _ hS

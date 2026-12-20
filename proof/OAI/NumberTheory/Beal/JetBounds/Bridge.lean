@@ -148,7 +148,8 @@ theorem floor (hx : L.RealizesProfile W c f (τ⁻¹ • x)) : W.At 0 x := by
 
 variable [Profiles]
 
-theorem of_realizesProfile (hm : m ≤ b.shifts) (hx : L.RealizesProfile W c f (τ⁻¹ • x)) (hw : Window 0 f)
+theorem of_realizesProfile (hm : m ≤ b.shifts) (hx : L.RealizesProfile W c f (τ⁻¹ • x))
+    (hw : Window 0 f)
     (le : ∀ r, 0 < r → g r ≤ f (freq v κ m * r)) :
     W.Supplies c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) := by
   apply (h.iff_realizesProfile hm (typed hx) (floor hx)).mpr

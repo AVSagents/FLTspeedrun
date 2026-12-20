@@ -22,7 +22,8 @@ lemma eu_nonneg (x : X → ℂ) : 0 ≤ eu x := norm_nonneg _
 
 @[simp] lemma eu_zero : eu (0 : X → ℂ) = 0 := norm_zero
 
-lemma eu_pos {x : X → ℂ} (hx : x ≠ 0) : 0 < eu x := norm_pos_iff.mpr (fun h => hx (congrArg WithLp.ofLp h))
+lemma eu_pos {x : X → ℂ} (hx : x ≠ 0) :
+    0 < eu x := norm_pos_iff.mpr (fun h => hx (congrArg WithLp.ofLp h))
 
 lemma eu_add (x y : X → ℂ) : eu (x + y) ≤ eu x + eu y :=
   norm_add_le (WithLp.toLp 2 x) (WithLp.toLp 2 y)
@@ -102,7 +103,8 @@ lemma sq (h : Op M a) (x) : eu (M *ᵥ x) ^ 2 ≤ a ^ 2 * eu x ^ 2 := by
   exact pow_le_pow_left₀ (eu_nonneg _) (h.2 x) 2
 
 lemma of_sq (h : 0 ≤ a) (hm : ∀ x, eu (M *ᵥ x) ^ 2 ≤ a ^ 2 * eu x ^ 2) : Op M a :=
-  ⟨h, fun x => (sq_le_sq₀ (eu_nonneg _) (mul_nonneg h (eu_nonneg _))).mp (by rw [mul_pow]; exact hm x)⟩
+  ⟨h, fun x => (sq_le_sq₀ (eu_nonneg _) (mul_nonneg h (eu_nonneg _))).mp
+      (by rw [mul_pow]; exact hm x)⟩
 
 lemma one [DecidableEq X] : Op (1 : Matrix X X ℂ) 1 := ⟨zero_le_one, by simp⟩
 

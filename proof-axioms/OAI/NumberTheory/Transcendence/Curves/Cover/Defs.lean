@@ -39,7 +39,8 @@ def R : Type := Localization.Away L.d
 instance : CommRing L.R := inferInstanceAs (CommRing (Localization.Away L.d))
 instance : Algebra k L.R := inferInstanceAs (Algebra k (Localization.Away L.d))
 instance : Algebra k[X] L.R := inferInstanceAs (Algebra k[X] (Localization.Away L.d))
-instance : IsScalarTower k k[X] L.R := inferInstanceAs (IsScalarTower k k[X] (Localization.Away L.d))
+instance :
+    IsScalarTower k k[X] L.R := inferInstanceAs (IsScalarTower k k[X] (Localization.Away L.d))
 instance : IsLocalization.Away L.d L.R :=
   inferInstanceAs (IsLocalization.Away L.d (Localization.Away L.d))
 
@@ -69,7 +70,8 @@ def eval (z : M) (hz : IsUnit (L.d.eval₂ ι z)) : Sol ι L.R :=
     simp⟩
 
 @[simp] theorem eval_t (z : M) (hz) : L.eval ι z hz L.t = z := by
-  change (IsLocalization.Away.lift L.d (g := eval₂RingHom ι z) hz : L.R →+* M) (algebraMap _ _ X) = z
+  change (IsLocalization.Away.lift L.d (g := eval₂RingHom ι z) hz : L.R →+* M)
+      (algebraMap _ _ X) = z
   erw [IsLocalization.Away.lift_eq]
   simp
 

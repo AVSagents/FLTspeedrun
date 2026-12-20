@@ -276,7 +276,8 @@ theorem compound_times_exteriorQuot [Fintype n] [DecidableEq n] (k : ℕ) (A : M
   calc
     _ = ((A * (1 : Matrix n n R)).submatrix (enumSub I) y).det :=
       (cauchyBinet (A.submatrix (enumSub I) id) ((1 : Matrix n n R).submatrix id y)).symm
-    _ = (((1 : Matrix m m R) * A).submatrix (enumSub I) y).det := by rw [Matrix.mul_one, Matrix.one_mul]
+    _ = (((1 : Matrix m m R) * A).submatrix (enumSub I) y).det := by
+      rw [Matrix.mul_one, Matrix.one_mul]
     _ = _ := det_mul_expand_cols ((1 : Matrix m m R).submatrix (enumSub I) id) (A.submatrix id y)
 
 end exteriorQuot

@@ -63,7 +63,8 @@ private lemma large (z z' : L.O) (hz : modp p z * modp p z' = 1) :
   have h := small L (z*z'-1) (by rw [map_sub, map_mul, map_one, hz, sub_self])
   change L.av ((z : B) * z' - 1) < 1 at h
   have he : L.av z * L.av z' = 1 := by
-    simpa using L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _) (h.trans_eq (map_one L.av).symm)
+    simpa using L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _)
+        (h.trans_eq (map_one L.av).symm)
   refine le_antisymm (L.av_le_one z.prop) ?_
   exact he.ge.trans (mul_le_of_le_one_right (L.av.nonneg _) (L.av_le_one z'.prop))
 

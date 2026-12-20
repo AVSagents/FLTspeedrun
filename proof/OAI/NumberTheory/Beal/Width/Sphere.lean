@@ -237,7 +237,8 @@ private theorem volume_eq [DecidableEq ΣK] (k : ℕ) (ε : ℝ) :
       normalizedVol ε (k * eK) := by
   have h : |(discr K : ℝ)| ^ k = exp (OAI.NumberTheory.ABC.logRootDiscriminant K) ^ (k * eK) := by
     have he : (eK : ℝ) ≠ 0 := (Nat.cast_pos.mpr Module.finrank_pos).ne'
-    rw [mul_comm k, pow_mul, ← exp_nat_mul, OAI.NumberTheory.ABC.logRootDiscriminant, mul_div_cancel₀ _ he,
+    rw [mul_comm k, pow_mul, ← exp_nat_mul, OAI.NumberTheory.ABC.logRootDiscriminant,
+        mul_div_cancel₀ _ he,
       exp_log (abs_discr_pos K)]
   rw [block_det, h, pow_mul _ 2, ← mul_div_assoc, ← mul_div_assoc, ← inv_pow, ← mul_pow,
     ← mul_pow, normalizedVol]

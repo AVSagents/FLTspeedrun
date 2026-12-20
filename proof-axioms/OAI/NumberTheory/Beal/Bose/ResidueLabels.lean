@@ -62,7 +62,8 @@ private theorem close {z : B} (hz : L.av (P.eval z) < 1) :
   rw [prod_eq_single i]
   · intro j _ hji
     rw [← sub_add_sub_cancel z (x i) (x j),
-      L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _) (by rwa [h.sep hji.symm]), h.sep hji.symm]
+      L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _)
+          (by rwa [h.sep hji.symm]), h.sep hji.symm]
   · simp
 
 end Good
@@ -253,7 +254,8 @@ theorem not_red_sub_mem_p {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
   have lt : L.av (-(p.val * L.lift i z)) < L.av (x-y) := by
     rw [L.av.map_neg, map_mul, h]
     exact (mul_le_of_le_one_right (L.av.nonneg _) (L.lift_av z)).trans_lt L.av_p_lt
-  rw [sub_eq_add_neg _ (p.val * L.lift i z), L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h] at eq
+  rw [sub_eq_add_neg _ (p.val * L.lift i z),
+      L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h] at eq
   exact (L.threshold_lt i).not_ge eq
 
 theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
@@ -267,7 +269,8 @@ theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
     exact (L.ultra _ _).trans_lt (by
       rw [L.av.map_neg]
       exact lt_of_le_of_lt (max_le (L.lift_red_sub hx) (L.lift_red_sub hy)) (L.threshold_lt i))
-  rw [show a-b = x-y + ((a-x) - (b-y)) by ring, L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
+  rw [show a-b =
+      x-y + ((a-x) - (b-y)) by ring, L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
 
 private theorem choose_eventually {α : Type*} {u : Filter α} {X : α → Type*}
     [∀ i, Nonempty (X i)] {P : ∀ i, X i → Prop} (h : ∀ᶠ i in u, ∃ x, P i x) :

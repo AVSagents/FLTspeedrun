@@ -144,7 +144,8 @@ theorem pot_convex (h k : ℝ) (hs : 0 < s) (ht : t ∈ Set.Icc (0 : ℝ) 1) :
   have eq (x : ℝ) : ((L.ask I 0 (up x) s).read (fun _ => id) : Test _ I L.R).cost =
       Asymptotic.const (U B) (L.pot I x s) :=
     (cost_test (tap_le_ask hs.le)).trans (len_radial _ _ _ hs)
-  rwa [eq, eq, eq, ← Asymptotic.const_mul, ← Asymptotic.const_mul, ← map_add, Asymptotic.const_le] at hh
+  rwa [eq, eq, eq, ← Asymptotic.const_mul, ← Asymptotic.const_mul,
+      ← map_add, Asymptotic.const_le] at hh
 
 end
 
@@ -174,7 +175,8 @@ variable (f : ∀ i, G i →+ L.R i)
 /-- If the letter labels are additive, the bill itself computes a
 capacity (restricted by pullback). -/
 theorem len_pull (I : Sector) (h : ℝ) (hs : 0 < s) :
-    ((radial L I h s).pull 0 f).len = Asymptotic.const (U B) (testPrice L I (fun i => f i) h s) := by
+    ((radial L I h s).pull 0 f).len =
+        Asymptotic.const (U B) (testPrice L I (fun i => f i) h s) := by
   rw [← cost_test (Probe.tap_le_pull ..), test_pull]
   exact cost_request _ _ _ _ hs
 

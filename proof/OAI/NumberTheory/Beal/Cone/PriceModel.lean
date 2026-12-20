@@ -28,7 +28,8 @@ theorem ultra : IsNonarchimedean p.av := p.price.ultra
 def int : Subring K where
   carrier := {a | p.av a ≤ 1}
   one_mem' := (map_one p.av).le
-  mul_mem' {a b} ha hb := (map_mul p.av a b).le.trans <| (mul_le_of_le_one_left (p.av.nonneg _) ha).trans hb
+  mul_mem' {a b} ha hb := (map_mul p.av a b).le.trans <|
+      (mul_le_of_le_one_left (p.av.nonneg _) ha).trans hb
   zero_mem' := (map_zero p.av).le.trans zero_le_one
   add_mem' {a b} ha hb := (p.ultra a b).trans (max_le ha hb)
   neg_mem' {a} ha := (p.av.map_neg a).le.trans ha

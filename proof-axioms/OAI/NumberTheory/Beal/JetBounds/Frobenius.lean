@@ -111,7 +111,8 @@ theorem Ready.realizesProfile_iff (h : Ready T) {m : ℕ} (hm : m ≤ b.shifts) 
 
 theorem realizesProfile_frob_iff (lower : Lower K) (hk : 0 < κ) (hu : v.abv (discr K) = 1)
     (hf : Window 0 f) (low : ∀ r, 0 < r → r * f r ≤ κ * Real.log v.resPrime.val) :
-    L.RealizesProfile W c (fun r => f (v.resPrime.val * r)) x ↔ L.RealizesProfile W c f (frob v • x) := by
+    L.RealizesProfile W c (fun r => f (v.resPrime.val * r)) x ↔
+        L.RealizesProfile W c f (frob v • x) := by
   obtain ⟨P, av⟩ := lower v
   obtain ⟨b, T, g, h, hs, hg⟩ := frame_one av L hk hf
   have he : T.jet c.J (1,emb v (twist v 1)) 1 g = T.jet c.J (0,emb v 1) 1 g := by

@@ -111,7 +111,8 @@ lemma line_cont (σ : ℝ) : Continuous (fun v : ℝ => (⟨σ,v⟩ : ℂ)) := b
 lemma kernel_cont (h : 1 < σ) : Continuous (fun v => kernel ⟨σ,v⟩) := by
   refine continuous_iff_continuousAt.mpr fun v => ?_
   have hs : 0 < (⟨σ,v⟩ : ℂ).re := zero_lt_one.trans h
-  exact (((D_diff hs (F_ne h)).continuousAt.div (continuousAt_id.pow _) (pow_ne_zero _ (line_ne hs))).comp
+  exact (((D_diff hs (F_ne h)).continuousAt.div (continuousAt_id.pow _)
+      (pow_ne_zero _ (line_ne hs))).comp
     (line_cont σ).continuousAt)
 
 lemma kernel_int (h : 1 < σ) (h₂ : σ ≤ 2) : Integrable (fun v => kernel ⟨σ,v⟩) :=

@@ -50,7 +50,8 @@ public theorem thermalize (H : ColdPrice K) (height : H.height) (htp : H.tpUpper
 
 /-- Existence of a cold price with the product formula inequality,
 for each number field in ℂ containing `i`, from the height input. -/
-public theorem localProductFormula_of_height (h : Price.HeightInput) : Price.LocalProductFormula := by
+public theorem localProductFormula_of_height (h : Price.HeightInput) :
+    Price.LocalProductFormula := by
   intro K _ hI
   obtain ⟨H, height, htp⟩ := h K hI
   exact ⟨H, thermalize H height htp⟩

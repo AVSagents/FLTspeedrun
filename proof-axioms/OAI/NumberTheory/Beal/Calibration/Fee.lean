@@ -32,7 +32,8 @@ theorem eventually_fee [IsGalois ℚ K] :
             (S.width + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε)) +
             g.r (-9000000) := by
   filter_upwards [eventually_old_fee s, Rate.big_n (Module.finrank ℚ K),
-    Rate.small s.band.pos, Rate.big_r (OAI.NumberTheory.ABC.logRootDiscriminant K), Rate.big_r (theta s.band)] with
+    Rate.small s.band.pos, Rate.big_r (OAI.NumberTheory.ABC.logRootDiscriminant K),
+        Rate.big_r (theta s.band)] with
     g hold hrank hlo hdisc htheta q A _ _ S ε hr hε
   rw [marks, map_add, mul_add, add_div]
   refine (add_le_add (hold S hr hε) hr.fee_new_le).trans ?_

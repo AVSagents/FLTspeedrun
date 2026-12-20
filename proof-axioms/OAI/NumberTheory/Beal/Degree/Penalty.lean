@@ -88,7 +88,8 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
       refine le_trans ?_ (T.gain M g (fun _ => gmin) ?_ ?_ ?_)
       · rw [Fintype.sum_unique]
       · intro _
-        have f : ContinuousAt (fun q : ℝ × (Unit → ℝ) => (q.1, q.2 ())) (0, fun _ => t) := by fun_prop
+        have f : ContinuousAt (fun q : ℝ × (Unit → ℝ) => (q.1, q.2 ()))
+            (0, fun _ => t) := by fun_prop
         exact (ct.tendsto.comp f).neg
       · apply (eventually_tensor ..).mpr
         filter_upwards [ok,large] with ω hw hb

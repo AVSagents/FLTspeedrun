@@ -144,7 +144,8 @@ private theorem blocks {a m n : ℕ} (f : Fin (a + m*n) → Plane)
       (⟨_,h⟩ : Fin (m*n)) = finProdFinEquiv (i,j) :=
     Fin.ext (by simp [Nat.add_comm, Nat.mul_comm])
   simp only [pre, List.ofFn_const, pair]
-  rw [area_append, area_replicate_zero, List.sum_replicate, smul_zero, zero_wedge, zero_add, add_zero]
+  rw [area_append, area_replicate_zero, List.sum_replicate, smul_zero, zero_wedge,
+      zero_add, add_zero]
   rw [(blocks_aux _ ?_).2, List.map_ofFn, List.sum_ofFn]
   · rfl
   · intro m hm

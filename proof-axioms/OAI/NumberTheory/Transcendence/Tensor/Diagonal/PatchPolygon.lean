@@ -159,13 +159,15 @@ theorem cost_pull {p : Y.el → X.el} (hp : Preserves p) (f) :
 
 theorem zero : ∃ W : Web N X, (∀ x, W.Ok x) ∧ ∀ f, W.cost f = 0 := by
   let W : Web N X := ⟨fun _ =>
-    ⟨0, fun _ => default, fun _ => default, fun _ _ _ => (ite_self ..).symm, fun _ _ _ => (ite_self ..).symm⟩⟩
+    ⟨0, fun _ => default, fun _ => default, fun _ _ _ => (ite_self ..).symm,
+        fun _ _ _ => (ite_self ..).symm⟩⟩
   exact ⟨W, fun _ _ => rfl, fun _ => by simp [W,cost,d]⟩
 
 private theorem change_strand (t : Strand X e) :
     ∃ V : Web N X, V.strand e = t ∧ ∀ p, p ≠ e → V.strand p = W.strand p := by
   classical
-  exact ⟨⟨Function.update W.strand e t⟩, Function.update_self e t W.strand, fun _ hp => Function.update_of_ne hp ..⟩
+  exact ⟨⟨Function.update W.strand e t⟩, Function.update_self e t W.strand,
+      fun _ hp => Function.update_of_ne hp ..⟩
 
 private theorem change_effect {V : Web N X}
     (rest : ∀ p, p ≠ e → V.strand p = W.strand p)
@@ -309,9 +311,11 @@ lemma energy_le (W : Web N X) {d : ℕ} (h : ∀ i, W.cost (inc i) ≤ d) :
   intro e
   refine Nat.mul_le_mul ?_ (potential_le e)
   calc
-    W.d e ≤ W.d e * inc e.src e := Nat.le_mul_of_pos_right _ (by unfold inc; rw [ite_eq_left rfl]; omega)
+    W.d e ≤ W.d e * inc e.src e :=
+        Nat.le_mul_of_pos_right _ (by unfold inc; rw [ite_eq_left rfl]; omega)
     _ ≤ W.cost (inc e.src) :=
-      Finset.single_le_sum (f := fun p => W.d p * inc e.src p) (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
+      Finset.single_le_sum (f := fun p => W.d p * inc e.src p) (fun _ _ => Nat.zero_le _)
+          (Finset.mem_univ _)
     _ ≤ d := h _
 
 def terminal (w s : ℕ) : Space := Space.family (@Fin.val s) (fun _ => Msg w)

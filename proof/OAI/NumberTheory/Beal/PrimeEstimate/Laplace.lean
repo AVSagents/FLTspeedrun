@@ -31,7 +31,8 @@ lemma Growth.nonneg (h : Growth f a C) : 0 ≤ C := by
 
 lemma Growth.bound_mul (h : Growth f a C) (s : ℂ) (x : ℝ) (hx : 0 ≤ x) :
     ‖(f x : ℂ) * exp (-s*x)‖ ≤ C * Real.exp ((a-s.re)*x) := by
-  rw [norm_mul,norm_exp,mul_re,ofReal_re,ofReal_im,mul_zero,sub_zero,neg_re,norm_real, Real.norm_eq_abs,
+  rw [norm_mul,norm_exp,mul_re,ofReal_re,ofReal_im,mul_zero,sub_zero,neg_re,norm_real,
+      Real.norm_eq_abs,
     sub_eq_add_neg, add_mul, Real.exp_add, ← mul_assoc]
   exact mul_le_mul_of_nonneg_right (h.bound x hx) (by positivity)
 

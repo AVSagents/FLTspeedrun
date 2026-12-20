@@ -63,7 +63,8 @@ def arch (v : P) (c : ℝ) : ℝ := if IsArch v then c else 0
 /-- The mean is positive and linear (on light functions). Product formula.
 Only needed in proofs, not definitions; in particular local results do not
 require this class. -/
-class Laws (P : Type*) {K : outParam (Type*)} [outParam (Field K)] [outParam (System P K)] : Prop where
+class Laws (P : Type*) {K : outParam (Type*)} [outParam (Field K)] [outParam (System P K)] :
+    Prop where
   light_arch (c : ℝ) : Light fun v : P => arch v c
   light_log (x : K) : Light fun v : P => log (abv v x)
   light_of_le {f g : P → ℝ} (hg : Light g)

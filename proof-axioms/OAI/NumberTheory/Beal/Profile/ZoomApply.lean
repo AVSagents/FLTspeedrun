@@ -9,7 +9,8 @@ import OAI.NumberTheory.Transcendence.Arith.Place.Value
 noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel.Zooming
-open OAI.NumberTheory.Beal.LocalModel.G LocalModel Cone Profile ProbeCalculus MeasureTheory Filter Set
+open OAI.NumberTheory.Beal.LocalModel.G LocalModel Cone Profile ProbeCalculus
+    MeasureTheory Filter Set
 open OAI.NumberTheory.Transcendence.Arith
 open scoped Topology ENNReal
 
@@ -121,7 +122,8 @@ lemma low_phys (he : ∀ r, 0 < r → r * (f r - a) ≤ κ * Real.log v.resPrime
   refine (he _ (mul_pos (Z.b_pos i) hr)).trans ?_
   rw [← map_natCast Z.emb, Z.av_emb, Real.log_rpow, v.abv_resPrime]
   · rw [Real.log_inv, mul_neg (Z.t i), neg_neg, ← mul_assoc]
-    apply mul_le_mul_of_nonneg_right _ (Real.log_nonneg (by exact_mod_cast v.resPrime.prop.one_lt.le))
+    apply mul_le_mul_of_nonneg_right _
+        (Real.log_nonneg (by exact_mod_cast v.resPrime.prop.one_lt.le))
     rcases lt_or_ge 0 κ with h|h
     · exact (Z.bt_eq h i).ge
     · exact h.trans (mul_pos (Z.b_pos i) (Z.t_pos i)).le

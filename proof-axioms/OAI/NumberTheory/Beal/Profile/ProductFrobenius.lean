@@ -27,7 +27,8 @@ lemma has_low (hf : Radial a f) {c} (hc : Score L c d) (he : Low a d f)
     rw [raster_pull hf le_rfl hc]
     exact raster_le_tap (radial_bend hf le_rfl hc.nonneg)
       (fun _ hr => max_le le_rfl (sub_le_comm.mpr ((le_div_iff₀' hr).mpr (he _ hr))))
-  refine (World.has_pull.mp ((hx.post_tap (fun i => Function.invFun (sc L .id c i))).mono hl)).2.congr ?_
+  refine (World.has_pull.mp
+      ((hx.post_tap (fun i => Function.invFun (sc L .id c i))).mono hl)).2.congr ?_
   exact hd.mono fun _ hi => funext fun w => Function.invFun_eq ((hi w).imp fun _ h => h.symm)
 
 lemma has_low_congr (hf : Radial a f) {c} (hc : Score L c d) (he : Low a d f)

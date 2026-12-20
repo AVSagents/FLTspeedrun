@@ -171,7 +171,8 @@ theorem tendsto_chord {α : Type*} {l : Filter α}
     {f g : α → X} {r : α → I}
     (hf : Continuous f) (hg : Continuous g) (hr : Continuous r) :
     Continuous (fun i => chord (f i) (g i) (r i)) :=
-  continuous_iff_continuousAt.mpr fun x => tendsto_chord (hf.tendsto x) (hg.tendsto x) (hr.tendsto x)
+  continuous_iff_continuousAt.mpr fun x =>
+      tendsto_chord (hf.tendsto x) (hg.tendsto x) (hr.tendsto x)
 
 def halfTime : I := ⟨1 / 2, by constructor <;> norm_num⟩
 

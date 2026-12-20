@@ -204,8 +204,10 @@ def Codec.signed (n : ℕ) : Codec (Signed n) where
     change x = y
     cases x <;> cases y
     · exact congrArg _ (Nat.eq_of_testBit_eq eq)
-    · rename_i x y; exact False.elim ((not_lt_of_ge (Int.natCast_nonneg x)) (hs.mpr (Int.negSucc_lt_zero _)))
-    · rename_i x y; exact False.elim ((not_lt_of_ge (Int.natCast_nonneg y)) (hs.mp (Int.negSucc_lt_zero _)))
+    · rename_i x y;
+        exact False.elim ((not_lt_of_ge (Int.natCast_nonneg x)) (hs.mpr (Int.negSucc_lt_zero _)))
+    · rename_i x y;
+        exact False.elim ((not_lt_of_ge (Int.natCast_nonneg y)) (hs.mp (Int.negSucc_lt_zero _)))
     · exact congrArg _ (Nat.eq_of_testBit_eq (fun i => by simpa [Int.testBit] using eq i))
 
 theorem Codec.finite_dom (c : Codec α) : Finite α :=

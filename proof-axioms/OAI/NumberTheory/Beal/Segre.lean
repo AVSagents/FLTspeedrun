@@ -20,7 +20,8 @@ noncomputable section
 set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.Segre
-open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Degree WindowPrice Filter Real
+open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Degree
+    WindowPrice Filter Real
 
 variable (K : Type) [Field K] [NumberField K]
 

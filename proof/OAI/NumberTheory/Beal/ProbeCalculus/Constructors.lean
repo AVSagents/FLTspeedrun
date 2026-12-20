@@ -75,7 +75,8 @@ theorem valid_sum {κ : Type} [Fintype κ] {X : κ → ι → Type}
   filter_upwards [hs] with i hi
   let g (z : Z i) (j : κ) := f j i z
   have hg : Function.Injective g := fun x y e => inj i x y (congrFun e)
-  simpa only [Body.comap_sum, Body.comap_comap, Function.comp_def, g] using (Body.sep_pi hi).comap hg
+  simpa only [Body.comap_sum, Body.comap_comap, Function.comp_def, g]
+      using (Body.sep_pi hi).comap hg
 
 theorem valid_tap (s : ι → Plane) :
     Valid L (fun i => Body.tap (L.lab i) (s i) (id : X i → X i)) :=

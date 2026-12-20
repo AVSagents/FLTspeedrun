@@ -104,7 +104,8 @@ private lemma depth_ge (A B : Flag) (hA : A.cross y ≠ 0)
   have he : A.cross y = B.pivot a * B.cross y := by
     rw [Flag.cross, hu, hu, mul_assoc, mul_assoc, ← mul_sub, Flag.cross]
   have hx : v.abv (A.cross y) ≤ v.abv (B.cross y) := by
-    have hc (i) : v.abv (a i) ≤ 1 := (v.isNonarchimedean.apply_intCast_le_one (map_zero_le v.abv 1) (map_one v.abv) v.abv.map_neg)
+    have hc (i) : v.abv (a i) ≤ 1 := (v.isNonarchimedean.apply_intCast_le_one (map_zero_le v.abv 1)
+        (map_one v.abv) v.abv.map_neg)
     rw [he, map_mul]
     exact mul_le_of_le_one_left (v.abv.nonneg _)
       ((B.abv_pivot_le ..).trans (max_le (hc _) (hc _)))

@@ -17,7 +17,8 @@ set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-open Filter Topology OAI.NumberTheory.ExtendedRiemannHypothesis Cone OAI.NumberTheory.Transcendence.Arith OAI.NumberTheory.Transcendence.Tensor
+open Filter Topology OAI.NumberTheory.ExtendedRiemannHypothesis Cone
+    OAI.NumberTheory.Transcendence.Arith OAI.NumberTheory.Transcendence.Tensor
 
 variable {A B K X : Type} [Field A] [Field B] [Field K] [NumberField K]
 

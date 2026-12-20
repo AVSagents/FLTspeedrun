@@ -94,7 +94,8 @@ theorem exists_light_of_eventually {R : Place K → ℝ → Prop}
     ∃ E, Light E ∧ ∀ v, R v (E v) := by
   choose c hc using h
   exact ⟨fun v => if R v 0 then 0 else c v, light_iff_eventually.mpr
-    (he.mono fun v hv => ite_eq_left hv), fun v => by beta_reduce; split <;> [assumption; exact hc v]⟩
+    (he.mono fun v hv => ite_eq_left hv), fun v => by
+      beta_reduce; split <;> [assumption; exact hc v]⟩
 
 /-! ## The `Good` predicate via agreement at almost all places -/
 

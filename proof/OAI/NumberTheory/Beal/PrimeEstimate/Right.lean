@@ -79,7 +79,8 @@ lemma W_eq (hs : 1 < s.re) : W s = 1/(s-1) - logDeriv F s := by
     rw [logDeriv_apply,logDeriv_apply,he.deriv_eq,F_eq hs]
     rfl
   rw [W,LSeries_vonMangoldt_eq_deriv_riemannZeta_div hs,hL,
-    logDeriv_mul (f := fun z => z - 1) s (sub_one_ne hs) (riemannZeta_ne_zero_of_one_lt_re hs) (by fun_prop)
+    logDeriv_mul (f := fun z => z - 1) s (sub_one_ne hs)
+        (riemannZeta_ne_zero_of_one_lt_re hs) (by fun_prop)
       (differentiableAt_riemannZeta (sub_ne_zero.mp (sub_one_ne hs))),
     logDeriv_apply,logDeriv_apply,deriv_sub_const,deriv_id'']
   ring

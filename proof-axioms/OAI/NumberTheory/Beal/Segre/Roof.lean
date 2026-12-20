@@ -30,7 +30,8 @@ lemma roof_nonneg (r : ℝ) : 0 ≤ roof h s r :=
 
 lemma roof_choice (r : ℝ) : roof h s r = 0 ∨ ∃ j, roof h s r = h j - s j / r := by
   unfold roof
-  obtain ⟨j, _, hj⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => max 0 (h j - s j / r))
+  obtain ⟨j, _, hj⟩ :=
+      Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => max 0 (h j - s j / r))
   rw [hj]
   rcases max_choice (0:ℝ) (h j - s j / r) with ht | ht
   · exact .inl ht
@@ -62,7 +63,8 @@ lemma measurable_roof : Measurable (roof h s) := by
 def load (j : J) (r : ℝ) : ℝ := if roof h s r = h j - s j / r then r⁻¹ else 0
 
 lemma measurable_load (j : J) : Measurable (load h s j) :=
-  Measurable.ite (measurableSet_eq_fun (measurable_roof ..) (by fun_prop)) measurable_inv measurable_const
+  Measurable.ite (measurableSet_eq_fun (measurable_roof ..) (by fun_prop)) measurable_inv
+      measurable_const
 
 lemma load_nonneg (j : J) {r : ℝ} (hr : 0 < r) : 0 ≤ load h s j r := by
   unfold load; split

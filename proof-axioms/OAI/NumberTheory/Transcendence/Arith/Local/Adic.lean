@@ -580,7 +580,8 @@ variable {K : Type*} [NormedField K] [IsUltrametricDist K] [NormedAlgebra ℚ_[p
 variable (K) in
 lemma isUnit_natCast (n : ℕ) : IsUnit (n : integers K) ↔ ¬ p ∣ n := by
   have := charP_res p K
-  rw [← notMem_maximalIdeal, ← IsLocalRing.residue_eq_zero_iff, map_natCast, CharP.cast_eq_zero_iff _ p]
+  rw [← notMem_maximalIdeal, ← IsLocalRing.residue_eq_zero_iff, map_natCast,
+      CharP.cast_eq_zero_iff _ p]
 
 variable {p}
 

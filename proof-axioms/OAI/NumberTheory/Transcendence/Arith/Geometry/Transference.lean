@@ -180,7 +180,8 @@ private theorem primitive (Γ : Submodule ℤ E) (hs : Submodule.span ℝ (Γ : 
         obtain ⟨m, hm⟩ := ha x hx
         exact show ⟪y, x⟫ = 0 by simp [hm, h]
     exact hy (inner_self_eq_zero.mp (@this y (by simp [hs])))
-  have hd1 : 1 ≤ |(d.val : ℝ)| := by exact_mod_cast (show 1 ≤ |d.val| by have := abs_pos.mpr hd0; omega)
+  have hd1 : 1 ≤ |(d.val : ℝ)| := by
+    exact_mod_cast (show 1 ≤ |d.val| by have := abs_pos.mpr hd0; omega)
   have hd2 : (d.val : ℝ) ≠ 0 := by exact_mod_cast hd0
   refine ⟨(d.val : ℝ)⁻¹ • y, ?_, ?_, z, z.property, by
     rw [real_inner_smul_left, hz, inv_mul_cancel₀ hd2]⟩
@@ -578,7 +579,8 @@ private theorem torus (X : Matrix ι κ ℂ) (y : ι → ℂ) (B ε : ℝ)
       specialize hb v
       rw [show ‖v‖ = 1 by rw [PiLp.norm_single, norm_one], mul_one] at hb
       simpa only [ht, hl, hr, smul_zero, mulVec_zero, add_zero, dotProduct_smul,
-        dotProduct_single, mul_one, norm_smul, Complex.norm_real, Real.norm_of_nonneg hε.le] using hb
+        dotProduct_single, mul_one, norm_smul, Complex.norm_real,
+            Real.norm_of_nonneg hε.le] using hb
     · intro j
       let v : F := PiLp.single 2 (.inr j) 1
       have hl : L v = 0 := by
@@ -592,7 +594,8 @@ private theorem torus (X : Matrix ι κ ℂ) (y : ι → ℂ) (B ε : ℝ)
       specialize hb v
       rw [show ‖v‖ = 1 by rw [PiLp.norm_single, norm_one], mul_one] at hb
       simpa only [ht, hl, hr, smul_zero, zero_add, dotProduct_mulVec, dotProduct_smul,
-        dotProduct_single, mul_one, norm_smul, Complex.norm_real, Real.norm_of_nonneg hB.le] using hb)
+        dotProduct_single, mul_one, norm_smul, Complex.norm_real,
+            Real.norm_of_nonneg hB.le] using hb)
   have hd' : ‖u‖ ≤ 1 := by
     refine hd.trans ((div_le_one hH).mpr ?_)
     dsimp [H]

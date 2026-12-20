@@ -168,7 +168,8 @@ theorem Win.raise_read [L.WindowLaws] (w : Win K A) {D : Band} {h s t : ℝ} (ht
   rw [← World.has_shift (a := up t), World.shift_shift, neg_add_cancel, World.shift_zero,
     L.view_shift_lid ht, World.has_sup, World.has_tap]
   have hd : W.At (up t) x := by simpa [World.shift_at] using hx.zero
-  exact ⟨fun h => ⟨ha, h.1⟩, fun h => ⟨h.2, ha.typed w.glob_typed, hd.map (fun j => L.glob j ∘ w.x)⟩⟩
+  exact ⟨fun h => ⟨ha, h.1⟩,
+      fun h => ⟨h.2, ha.typed w.glob_typed, hd.map (fun j => L.glob j ∘ w.x)⟩⟩
 
 theorem Tap.read_mono (t : Tap K A) {h h' : ℝ} (hh : h ≤ h') :
     t.read L h ≤ t.read L h' :=

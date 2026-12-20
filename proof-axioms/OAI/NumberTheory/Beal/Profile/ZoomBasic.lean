@@ -6,7 +6,8 @@ public import OAI.NumberTheory.Beal.Profile.RasterLaws
 noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel.Zooming
-open OAI.NumberTheory.Beal.LocalModel.G LocalModel Cone Profile ProbeCalculus MeasureTheory Filter Set
+open OAI.NumberTheory.Beal.LocalModel.G LocalModel Cone Profile ProbeCalculus
+    MeasureTheory Filter Set
 open OAI.NumberTheory.Transcendence.Arith
 open scoped Topology ENNReal
 

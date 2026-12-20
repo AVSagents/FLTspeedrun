@@ -179,7 +179,8 @@ lemma extend_integer (T : Submodule ℂ (I → ℂ)) (g : I → ℝ)
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun i _ => ?_
   nth_rw 2 [← e]
-  simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Int.cast_sum, Int.cast_mul, Finset.mul_sum]
+  simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Int.cast_sum,
+      Int.cast_mul, Finset.mul_sum]
   exact Finset.sum_congr rfl fun _ _ => by ring
 
 /-- The mesh lattice. -/

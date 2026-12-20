@@ -36,7 +36,8 @@ theorem typed_port (P : Raw L X) (I : Sector) :
 theorem supplies_port [Costs] (P : Raw L X) (I : Sector) :
     (P.port I).Supplies P (fun _ => Prod.fst) :=
   Ctx.Occurs.supplies ⟨fun _ => Prod.snd, .of_forall fun _ => Env.local_snd,
-    Ctx.free_valid P.valid (.of_forall fun _ => ⟨0, by rw [zero_add]; exact (Body.comap_id _).symm⟩)⟩
+    Ctx.free_valid P.valid
+        (.of_forall fun _ => ⟨0, by rw [zero_add]; exact (Body.comap_id _).symm⟩)⟩
 
 end Raw
 

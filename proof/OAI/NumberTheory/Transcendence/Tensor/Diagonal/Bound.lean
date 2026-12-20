@@ -416,7 +416,8 @@ elab_rules : tactic
           proveIneq hints scale false strict x y
         catch a =>
           try proveIneq hints scale true strict x y
-          catch b => throwError "diag_bound failed. Direct: {a.toMessageData}\nLog: {b.toMessageData}"
+          catch b =>
+              throwError "diag_bound failed. Direct: {a.toMessageData}\nLog: {b.toMessageData}"
 
 end
 

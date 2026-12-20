@@ -117,7 +117,8 @@ lemma total_log (x : K) :
     rw [Place.finsum_split] at hp
     · simpa [wsum] using hp
     · exact h.mul_right Place.weight
-  · exact (Place.finite_base K none).subset (fun v hv ↦ Classical.byContradiction fun hn ↦ hv (ite_eq_right hn))
+  · exact (Place.finite_base K none).subset (fun v hv ↦ Classical.byContradiction fun hn ↦
+      hv (ite_eq_right hn))
 
 lemma tendsto_wsum {ι : Type*} {l : Filter ι} {g : ι → FinPlace K → ℝ}
     (h : ∀ v, Tendsto (fun i ↦ g i v) l (𝓝 (f v)))

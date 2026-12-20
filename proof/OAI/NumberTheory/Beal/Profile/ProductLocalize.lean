@@ -45,7 +45,8 @@ lemma lattice_rule (hf : Radial a f) (good : (ℝ → ℝ) → Prop)
     have hp : ∃ x, p x := ⟨_, .const _, fun _ hr _ => hf.le hr⟩
     have hdir : ∀ x y, p x → p y → ∃ z, p z ∧ x ≤ z ∧ y ≤ z := by
       rintro x y ⟨hx, hx'⟩ ⟨hy, hy'⟩
-      exact ⟨x ⊔ y, ⟨hx.sup hy, fun r hr e => max_le (hx' r hr e) (hy' r hr e)⟩, le_sup_left, le_sup_right⟩
+      exact ⟨x ⊔ y, ⟨hx.sup hy, fun r hr e => max_le (hx' r hr e) (hy' r hr e)⟩,
+          le_sup_left, le_sup_right⟩
     obtain ⟨j, ⟨hj, hj'⟩, hij⟩ := common (· ≤ ·) p hp hdir (fun i : d => g i)
       (fun i => ⟨hg _, fun r _ e => show i.val ∈ sig r from e.symm ▸ i.property⟩)
     obtain ⟨r, hr, rfl⟩ := hd

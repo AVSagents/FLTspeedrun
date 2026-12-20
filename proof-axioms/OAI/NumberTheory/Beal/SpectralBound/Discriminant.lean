@@ -66,7 +66,8 @@ variable {s}
 private theorem total_disc (K : Type) [Field K] [NumberField K] :
     Total (fun v : FinPlace K => log (v.abv (discr K)))
       (-(Module.finrank ℚ K * OAI.NumberTheory.ABC.logRootDiscriminant K)) := by
-  rw [OAI.NumberTheory.ABC.logRootDiscriminant, mul_div_cancel₀ _ (Nat.cast_ne_zero.mpr Module.finrank_pos.ne')]
+  rw [OAI.NumberTheory.ABC.logRootDiscriminant,
+      mul_div_cancel₀ _ (Nat.cast_ne_zero.mpr Module.finrank_pos.ne')]
   simpa using total_log (discr K : K)
 
 theorem Scene.sum_charge (z : Scene s) :

@@ -103,7 +103,8 @@ theorem initial (hK : Nat.card V ≤ K)
   let place := onDart pos
   have place_inj : Function.Injective place :=
     fun _ _ e => Prod.ext
-      ((Fintype.equivFin V).injective (Fin.ext (congrArg Prod.fst e))) (congrArg (fun d : Dart ℕ => d.2) e)
+      ((Fintype.equivFin V).injective (Fin.ext (congrArg Prod.fst e)))
+          (congrArg (fun d : Dart ℕ => d.2) e)
   let Ω := Space.family pos (fun v => (r v).state)
   let Y := Joint w s Ω
   have local_state (v) : Local (pos v) (fun z : Y.el => z.2 v) := fun _ _ _ => rfl

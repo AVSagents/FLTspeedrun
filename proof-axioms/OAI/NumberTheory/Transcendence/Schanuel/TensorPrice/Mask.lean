@@ -106,7 +106,8 @@ lemma rate_mask (hc : Complete A) {m : ℕ} (hm : 0 < m)
     exact le_trans (by exact_mod_cast hB) np
 
 /-- Mask normal form. -/
-lemma AsymptoticSpan.mask {x : Obj K S} (buy : AsymptoticSpan x V) (hl : Live V) (h : Receives A V) :
+lemma AsymptoticSpan.mask {x : Obj K S} (buy : AsymptoticSpan x V) (hl : Live V)
+    (h : Receives A V) :
     Rate A 1 x 0 := by
   have hc := h.complete hl
   refine (buy_iff.mp buy).substitute hc Nat.one_pos ?_
@@ -172,7 +173,8 @@ lemma Mask.unbase (r : Raw K S) (s : Raw F S) (h : Mask (r.base σ) s) :
 
 lemma Raw.base_power (r : Raw K S) (n : ℕ) :
     (r.power n).base σ = (r.base σ).power n :=
-  congrArg (Raw.of (r.lay.pow n)) (funext (fun x => _root_.map_prod σ (fun i => r.val (x i)) Finset.univ))
+  congrArg (Raw.of (r.lay.pow n))
+      (funext (fun x => _root_.map_prod σ (fun i => r.val (x i)) Finset.univ))
 
 variable {V : Set (Obj K S)}
 

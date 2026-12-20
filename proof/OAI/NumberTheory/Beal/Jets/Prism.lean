@@ -215,7 +215,8 @@ lemma bezout (s : ℕ) (c : P.R) (hc : ∀ σ, P.ev (s, σ) c ≠ 0) (n : ℕ) (
       exact mul_ne_zero (pow_ne_zero _ (P.ev_coeta_self _)) (hc _)
     · rintro τ _ h
       rw [map_mul, map_pow, P.ev_coeta_other (Ne.symm h), zero_pow hn, zero_mul]
-  obtain ⟨z, b, hz, hnz, _, hd⟩ := P.common_teich Finset.univ (fun σ => (s, σ)) n x (fun σ _ => hx σ)
+  obtain ⟨z, b, hz, hnz, _, hd⟩ :=
+      P.common_teich Finset.univ (fun σ => (s, σ)) n x (fun σ _ => hx σ)
   refine ⟨z, b, hz, hnz, ?_⟩
   rw [P.xi_eq_prod, ← Finset.sum_mul]
   exact hd

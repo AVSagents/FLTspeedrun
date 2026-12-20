@@ -43,7 +43,8 @@ lemma RealizesRow.of_linearCombination {ι : Type} [Fintype ι] (x : ι → W.Va
     (hle : ∀ i, a i ≠ 0 → ∀ r ∈ D, t * r + κ * log (v.abv (a i)) ≤ f i r * r) :
     RealizesRow W c D t χ y := by
   let d := (clearRow χ).d
-  refine ScaledModel.RealizesProfile.linearCombination Finset.univ (fun i => d * a i) (fun i _ => hx i)
+  refine ScaledModel.RealizesProfile.linearCombination Finset.univ (fun i => d * a i)
+      (fun i _ => hx i)
     ?_ (fun i _ => (hf i).toRadial) (D.window_lid ..).toRadial ?_
   · intro j ω
     rw [clear_eq, hy, Finset.mul_sum]
@@ -63,7 +64,8 @@ lemma RealizesRow.of_taps (σ : Gal(K/ℚ)) (hy : ∀ k, W.HasTapMod c t 0 (y k)
     (h : κ = 0 ∨ ∀ i, v.abv (χ i) ≤ 1) :
     RealizesRow W c D t χ (σ • y) := by
   refine RealizesRow.of_linearCombination (σ • y) χ (fun _ => D.up 0 t)
-    (fun _ => D.window_up ..) (fun i => ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ (hy i)) _)
+    (fun _ => D.window_up ..)
+        (fun i => ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ (hy i)) _)
     (fun _ _ => rfl) ?_
   intro i _ r hr
   rw [D.up_of_mem _ _ hr]
@@ -112,7 +114,8 @@ lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K)
   subst κ
   simp only [RealizesRow, zero_mul, Band.lid_zero] at hy
   let a i := b.repr (Pi.single k 1) i
-  refine ScaledModel.RealizesProfile.linearCombination Finset.univ (fun i => a i / (clearRow (b i)).d)
+  refine ScaledModel.RealizesProfile.linearCombination Finset.univ
+      (fun i => a i / (clearRow (b i)).d)
     (fun i _ => hy i) ?_ (fun _ _ => (D.window_up ..).toRadial)
     (D.window_up ..).toRadial (by simp)
   intro j ω

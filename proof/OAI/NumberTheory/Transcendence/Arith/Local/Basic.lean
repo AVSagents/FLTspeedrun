@@ -245,7 +245,8 @@ private theorem proper_arithmetic :
     IsDiscreteValuationRing (integers F) ∧ Finite (res F) := by
   let : Valuation.RankOne (Valued.v (R := F)) :=
     inferInstanceAs (Valuation.RankOne (NormedField.valuation (K := F)))
-  exact ((Valued.integer.compactSpace_iff_completeSpace_and_isDiscreteValuationRing_and_finite_residueField
+  exact ((
+   Valued.integer.compactSpace_iff_completeSpace_and_isDiscreteValuationRing_and_finite_residueField
       (K := F)).mp (inferInstanceAs (CompactSpace (integers F)))).2
 
 instance : IsDiscreteValuationRing (integers F) := (proper_arithmetic F).1

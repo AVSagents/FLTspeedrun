@@ -22,7 +22,8 @@ omit [Bose] in
 lemma radial_transferred (hk : 0 ≤ k) (hf : Radial a f) (hg : Radial a g) :
     Radial a (transferred k f g) :=
   hf.of_le (hf.measurable.min (hg.measurable.add (measurable_const.div measurable_id')))
-    (fun _ hr => le_min (hf.le hr) ((hg.le hr).trans (le_add_of_nonneg_right (div_nonneg hk hr.le))))
+    (fun _ hr =>
+        le_min (hf.le hr) ((hg.le hr).trans (le_add_of_nonneg_right (div_nonneg hk hr.le))))
     (fun _ _ => min_le_left ..)
 
 end H
@@ -43,7 +44,8 @@ lemma raster_transfer (hf : Radial a f) (hg : Radial a g) (hc : Score L c k) :
       (fun _ hr => max_le (hg.le hr) (sub_le_iff_le_add.mpr (min_le_right ..)))⟩
   · rw [Probe.len_transfer _ _ (tap_le_raster hg), eq_sub_iff_add_eq, ← eq_sub_iff_add_eq',
       ← Probe.defect_of_ge hl,
-      raster_pull hf le_rfl hc, raster_defect hf h, raster_defect (radial_bend hf le_rfl hc.nonneg) hg]
+      raster_pull hf le_rfl hc, raster_defect hf h,
+          raster_defect (radial_bend hf le_rfl hc.nonneg) hg]
     refine congrArg _ <| cost_congr _ fun r hr => ?_
     unfold bend transferred
     have := hg.le hr

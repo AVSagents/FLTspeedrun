@@ -496,7 +496,8 @@ def Price.logPrice [Finite S] (p : Price ℂ S) : LogPrice S where
   penalty := p.width id
   penalty_nonneg := p.width_nonneg _
   restriction _ h := p.res (Obj.res_obj.mpr h)
-  prod L M T U h k := p.mul (x := (Raw.of L T).obj) (y := (Raw.of M U).obj) (Raw.obj_ne.mpr h) (Raw.obj_ne.mpr k)
+  prod L M T U h k := p.mul (x := (Raw.of L T).obj) (y := (Raw.of M U).obj) (Raw.obj_ne.mpr h)
+      (Raw.obj_ne.mpr k)
   pow L T _ n := by
     change p ((Raw.of L T).power n).obj = _
     rw [Raw.power_obj,p.pow]

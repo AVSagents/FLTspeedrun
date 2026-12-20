@@ -230,7 +230,8 @@ end Comp
 section CompWord
 variable [Finite I] {u : σ → I → Bool}
 
-theorem Bit.comp_word {b : (I → Bool) → Bool} (h : Bit w (coords I) k b) (g : ∀ i, Bit w S l (u · i)) :
+theorem Bit.comp_word {b : (I → Bool) → Bool} (h : Bit w (coords I) k b)
+    (g : ∀ i, Bit w S l (u · i)) :
     Bit w S (Nat.card I*l + k) (fun s => b (u s)) :=
   Bit.comp (c := Codec.word I) h g
 

@@ -96,7 +96,8 @@ theorem rescue_label [Finite X] {Y : Type} [Finite Y] (c : Plane) (f : X → Y)
     (Body.tap L c f).FrameLE ((Leg.power L (fun z => u * x (f z))).atSite c)
       (((Nat.card Y : ℝ) - 1) * s) := by
   have h := (rescue_label_id c hs hu hx hsep).comap f
-  rw [Leg.comap_atSite, Leg.comap_power (f := u • x) (fun i => int_mul hs hu (hx i)), Body.comap_tap] at h
+  rw [Leg.comap_atSite,
+      Leg.comap_power (f := u • x) (fun i => int_mul hs hu (hx i)), Body.comap_tap] at h
   exact h
 
 omit [Costs] in

@@ -159,7 +159,8 @@ private theorem pick
   refine select hv hs ha hu d (fun i => z m l * (rep d G.val m i * rep d H.val i l)) ?_ h
   intro D w hd he
   apply le_trans _ (col _ (G.property.mul hv (hd.mul hv H.property)))
-  rw [map_mul (rep d), map_mul (rep d), Units.val_mul, Units.val_mul, he, Matrix.mul_apply, Finset.mul_sum]
+  rw [map_mul (rep d), map_mul (rep d), Units.val_mul, Units.val_mul, he,
+      Matrix.mul_apply, Finset.mul_sum]
   refine le_of_eq (congrArg v (Finset.sum_congr rfl fun i _ => ?_))
   rw [diagonal_mul]
   ring

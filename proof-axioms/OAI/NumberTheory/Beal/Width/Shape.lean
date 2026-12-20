@@ -201,7 +201,8 @@ private theorem vanish_short {v : FinPlace K} {x : 𝓞 K} (hx : Res.red v x = 0
       rw [← Algebra.coe_norm_int, map_intCast, Complex.norm_intCast]
     _ ≤ r ^ eK := by
       rw [Algebra.norm_eq_prod_embeddings, norm_prod]
-      refine (Finset.prod_le_prod₀ (fun _ _ => norm_nonneg _) (fun σ _ => h σ.toRingHom)).trans_eq ?_
+      refine (Finset.prod_le_prod₀ (fun _ _ => norm_nonneg _) (fun σ _ => h σ.toRingHom)).trans_eq
+          ?_
       rw [Finset.prod_const, Finset.card_univ, AlgHom.card]
     _ < (exp (start v) ^ 2) ^ eK :=
       pow_lt_pow_left₀ hr ((norm_nonneg _).trans (h Classical.ofNonempty)) Module.finrank_pos.ne'

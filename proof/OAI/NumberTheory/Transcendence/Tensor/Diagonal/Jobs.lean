@@ -343,7 +343,8 @@ theorem profile_bound [Finite Key] [Finite Packet]
   let : Finite target := Multiset.finite_of_cardBound t (fun _ h => h)
   let enc (p : {p // P p}) : target :=
     ⟨Jobs.aggregate emit p.val (fun _ => ()), by
-      simpa only [Jobs.aggregate, emit, Multiset.card_sum, serialize_card] using hv p.val p.property⟩
+      simpa only [Jobs.aggregate, emit, Multiset.card_sum, serialize_card]
+          using hv p.val p.property⟩
   have hi : Function.Injective enc := by
     intro p q he
     exact Subtype.ext (hf.profile_eq (hd _ p.property) (hd _ q.property)

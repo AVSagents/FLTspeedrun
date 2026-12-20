@@ -232,7 +232,8 @@ class Numeric : Prop where
     Amount S n (fun s => (x s).val)
   add {σ : Type} {S : Source σ} {n : ℕ} {x y : σ → ℕ} (h : Amount S n x) (g : Amount S n y) :
     Amount S (n+1) (fun s => x s + y s)
-  scale {σ : Type} {S : Source σ} {n : ℕ} {x : σ → ℕ} (h : Amount S n x) {k : ℕ} (hk : k ≤ 2 ^ S.b.fuel 0) :
+  scale {σ : Type} {S : Source σ} {n : ℕ} {x : σ → ℕ} (h : Amount S n x) {k : ℕ}
+      (hk : k ≤ 2 ^ S.b.fuel 0) :
     Amount S (n+1) (fun s => k * x s)
   lt {σ : Type} {S : Source σ} {n : ℕ} {x y : σ → ℕ} (h : Amount S n x) (g : Amount S n y) :
     Query S (n+1) (fun s => x s < y s)

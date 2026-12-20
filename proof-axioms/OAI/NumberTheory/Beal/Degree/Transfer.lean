@@ -112,7 +112,8 @@ theorem transfer [Costs] [Nonempty X] [Nonempty Y]
   have iso : A'.IsIso A' e := by
     rintro I ⟨x,v⟩ ⟨x',v'⟩
     simp only [A', Env.prod_rel, Env.atom_rel, e, Equiv.prodCongrRight_apply]
-    exact and_congr_right fun h => imp_congr_right fun hl => by rw [ht.mono hl h, EmbeddingLike.apply_eq_iff_eq]
+    exact and_congr_right fun h => imp_congr_right fun hl => by
+      rw [ht.mono hl h, EmbeddingLike.apply_eq_iff_eq]
   rw [← Costs.cost_prod _ _ ((hc.add_right _).add_right _) ((sep_tap _).add_right _),
     ← Costs.cost_iso iso (((hc.add_right _).add_right _).prod ((sep_tap _).add_right _))]
   refine FrameLE.cost ?_ _ (sep hr ((sep_tap _).add_right _))

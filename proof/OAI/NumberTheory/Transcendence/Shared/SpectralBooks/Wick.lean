@@ -260,7 +260,8 @@ theorem normal_swap_blocks (p l r s : List α) :
     have step₁ := ih (p ++ [x])
     have step₂ := normal_move_one k C A hcc haa p x r (l ++ s)
     simp only [List.append_assoc, List.nil_append, List.cons_append] at step₁
-    simp only [List.append_assoc, List.length_cons, Nat.succ_mul, pow_add, List.cons_append] at step₂ ⊢
+    simp only [List.append_assoc, List.length_cons, Nat.succ_mul,
+        pow_add, List.cons_append] at step₂ ⊢
     rw [step₁, step₂, smul_smul]
 
 include hcc haa in
@@ -448,7 +449,8 @@ theorem weight_skipCol (κ : α → α → k) (x : α) {l r : List α} (p : Matc
   | cons y l ih =>
     rcases p with p | ⟨j,p⟩
     · simp [skipCol, weight, edges, ih]
-    · simp only [skipCol, weight, edges, Fin.val_succ, List.getElem_cons_succ, List.eraseIdx_cons_succ, ih, pow_succ]
+    · simp only [skipCol, weight, edges, Fin.val_succ, List.getElem_cons_succ,
+        List.eraseIdx_cons_succ, ih, pow_succ]
       ring
 
 theorem weight_pairAt (κ : α → α → k) (x : α) {l r : List α} (j : Fin l.length)
@@ -461,7 +463,8 @@ theorem weight_pairAt (κ : α → α → k) (x : α) {l r : List α} (j : Fin l
     · simp [pairAt, weight]
     · change Matching (y :: l.eraseIdx j) r at p
       have hlt : j < l.length := Nat.lt_of_succ_lt_succ hj
-      have hlen : l.length = (l.eraseIdx j).length + 1 := by rw [List.length_eraseIdx_of_lt hlt]; omega
+      have hlen : l.length = (l.eraseIdx j).length + 1 := by
+        rw [List.length_eraseIdx_of_lt hlt]; omega
       rcases p with p | ⟨t,p⟩
       · simp [pairAt, weight, ih]
       · simp only [pairAt, weight, Fin.val_succ, List.getElem_cons_succ, List.length_cons,
@@ -930,7 +933,8 @@ theorem creationField_anticommute (N : ℕ) (f g : FieldLabel) :
   weighted_same_modes _ (creation_mul_creation (LaurentPolynomial ℤ)) _ _
 
 theorem annihilationField_anticommute (N : ℕ) (f g : FieldLabel) :
-    annihilationField N f * annihilationField N g + annihilationField N g * annihilationField N f = 0 :=
+    annihilationField N f * annihilationField N g +
+        annihilationField N g * annihilationField N f = 0 :=
   weighted_same_modes _ (annihilation_mul_annihilation (LaurentPolynomial ℤ)) _ _
 
 theorem annihilationField_creationField (N : ℕ) (f g : FieldLabel) :

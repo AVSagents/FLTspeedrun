@@ -16,7 +16,8 @@ profile satisfying the height condition used in the Schanuel proof.
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
 
-theorem HeightObstruction.of_estimates : TensorPrice.Laws → Cube.Amplification → HeightObstruction := by
+theorem HeightObstruction.of_estimates :
+    TensorPrice.Laws → Cube.Amplification → HeightObstruction := by
   intro laws cube K _ _
   obtain ⟨H, metric, square, v, tight, conic, eq⟩ := cube K K.subtype
   exact ⟨v, tight, conic, height_of_fence K H v eq (fence_plane H

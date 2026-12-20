@@ -329,7 +329,8 @@ lemma pull (hf : Span a f P) (hh : a ≤ h) (hc : Score L c k) :
       (sub_sub_sub_cancel_right ..).symm,
     hq'.cap, hg.cap, ← map_sub,
     cost_base _ (hq'.radial (h := h)), cost_base _ (hg.radial (h := h)),
-    ← integral_sub (integrable_base ν (hq'.radial (h := h))) (integrable_base ν (hg.radial (h := h)))]
+    ← integral_sub (integrable_base ν (hq'.radial (h := h)))
+        (integrable_base ν (hg.radial (h := h)))]
   exact congrArg _ <| integral_congr _ fun _ => through hh hc.nonneg hg.anti hx hs rfl
 
 end Span

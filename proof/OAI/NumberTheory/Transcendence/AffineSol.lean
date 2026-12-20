@@ -138,7 +138,8 @@ noncomputable def extendTensor (x : Sol (σ.comp (algebraMap R S)) A) : Sol σ (
   let := σ.toAlgebra
   let := (σ.comp (algebraMap R S)).toAlgebra
   let : IsScalarTower R S L := IsScalarTower.of_algebraMap_eq fun _ => rfl
-  exact Algebra.TensorProduct.lift_tmul (Algebra.ofId S L) (equivAlgHom x) (fun _ _ => Commute.all ..) s a
+  exact Algebra.TensorProduct.lift_tmul (Algebra.ofId S L) (equivAlgHom x)
+      (fun _ _ => Commute.all ..) s a
 
 noncomputable def tensorEquiv : Sol σ (S ⊗[R] A) ≃ Sol (σ.comp (algebraMap R S)) A where
   toFun := restrictTensor

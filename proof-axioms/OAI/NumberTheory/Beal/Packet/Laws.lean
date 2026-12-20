@@ -134,7 +134,8 @@ lemma fee_marker_le (a : A) (s : Slot K) (h : ℝ) {ε : ℝ} (sh : (P.leaf a).S
     (P.marker a s h).fee ≤
       2 * P.angle.ω * q * D.width *
         (psi (D.lo / D.hi) +
-          ((P.leaf a).width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 - Real.log (2 * Real.pi * Real.exp 1) / 2 + ε)) := by
+          ((P.leaf a).width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 -
+              Real.log (2 * Real.pi * Real.exp 1) / 2 + ε)) := by
   intro D
   let W (i : Fin q) := 1 + 𝔼 σ : K →+* ℂ, 𝔼 x, ‖σ ((P.leaf a).sig x i)‖ ^ 2
   have price : (P.marker a s h).fee =

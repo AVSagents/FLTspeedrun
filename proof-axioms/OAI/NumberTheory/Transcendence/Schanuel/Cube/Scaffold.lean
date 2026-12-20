@@ -204,7 +204,8 @@ lemma nhds [Laws] [Geometry K] (r) : ∀ᶠ p in 𝓝 (c.ref r), c.Near p := by
     refine (eventually_all_finset _).mpr fun W _ => ?_
     have cont : Continuous (fun p : Price K (Boundary ι r) => r.h * p.pull (far r) W) :=
       continuous_const.mul (Price.continuous_eval _)
-    exact (cont.tendsto _).eventually (ge_mem_nhds (by rw [c.ref_remote]; exact lt_add_of_pos_right _ c.pos))
+    exact (cont.tendsto _).eventually
+        (ge_mem_nhds (by rw [c.ref_remote]; exact lt_add_of_pos_right _ c.pos))
   filter_upwards [hp, eventually_abs (c.ref r) continuous_baseline (ε := 1/8) (by norm_num), h]
     with p hp' hb h'
   exact ⟨hp', hb, h'⟩

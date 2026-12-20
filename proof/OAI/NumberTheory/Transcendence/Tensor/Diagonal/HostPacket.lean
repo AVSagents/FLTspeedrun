@@ -267,7 +267,8 @@ theorem balance_box (b) :
     balance x i v (.inl b) = ∑ p, ∑ a, notesAmt (v p a).body.notes b := by
   simp only [balance, cargo, sum_letters, Fintype.sum_sum_type]
   simp [give, post, charge, postAt_apply, notesAmt, -Fintype.sum_option]
-  refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => ?_
+  refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ =>
+      Finset.sum_congr rfl fun _ _ => ?_
   split_ifs <;> rfl
 
 theorem balance_special (j) :
@@ -294,7 +295,8 @@ theorem balance_pid (q : s.pid) :
   · rw [show ((hits x i v q).card : ℤ) = ∑ _ ∈ hits x i v q, (1 : ℤ) by simp]
     rw [hits, Finset.sum_filter]
     simp [Fintype.sum_prod_type, post, charge, postAt_apply, oneAmt, -Fintype.sum_option]
-    refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => ?_
+    refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ =>
+        Finset.sum_congr rfl fun _ _ => ?_
     exact if_congr Iff.rfl rfl rfl
 
 theorem reqs_card_le (s : Scale) : Fintype.card (Reqs s) ≤ 2 ^ span s := by

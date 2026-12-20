@@ -14,7 +14,8 @@ The Krull-topological group `GQp p` acts continuously and isometrically on `Qpba
 `ℂ_[p]` and their integer rings. We also define inertia, (geometric) Frobenius representatives,
 the unramified part of `Qpbar p`, and the cyclotomic character.
 
-Open `OAI.NumberTheory.Transcendence.Arith.Local` for scoped action instances; see also the header of
+Open `OAI.NumberTheory.Transcendence.Arith.Local` for scoped action instances; see also the header
+of
 `Local.Basic`. For residue fields, combining the action by an element of a subgroup with
 `ResidueField.residue_smul` may lead to an instance diamond that commutes definitionally,
 but not at instances transparency; you may want to coerce to the ambient group first.

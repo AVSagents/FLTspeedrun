@@ -19,7 +19,8 @@ set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 
-open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile Asymptotic Filter Topology
+open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile
+    Asymptotic Filter Topology
 open scoped Classical
 
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}

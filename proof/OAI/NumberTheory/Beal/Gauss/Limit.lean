@@ -5,7 +5,8 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Limit
 /-!
 ## Compactness of price sets
 
-Code in this file **adapted** from `OAI.NumberTheory.ExtendedRiemannHypothesis/Price/Limit.lean` in this repository.
+Code in this file **adapted** from `OAI.NumberTheory.ExtendedRiemannHypothesis/Price/Limit.lean` in
+this repository.
 Modification: relax the "tracks" hypothesis to convergence (or just boundedness
 for existence of limits), with a kernel inequality to handle the transition.
 -/
@@ -14,7 +15,8 @@ set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.ExtendedRiemannHypothesis.Price OAI.NumberTheory.Transcendence.Tensor Filter Topology
+open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.ExtendedRiemannHypothesis.Price
+    OAI.NumberTheory.Transcendence.Tensor Filter Topology
 
 variable {A : Type} [Field A] {I : Type*} {F : I → Type} [∀ i, Field (F i)]
 variable {l : Filter I} {φ : ∀ i, A → F i}

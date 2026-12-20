@@ -42,7 +42,8 @@ theorem hasTapMod_iff_at (ht : W.Typed c.J x) (hf : W.At 0 x) :
 
 end World
 
-theorem Read.tapMod_eq_tap [Fact (¬ CountableInterFilter u.toFilter)] {X : Type} [Finite X] [Nonempty X]
+theorem Read.tapMod_eq_tap [Fact (¬ CountableInterFilter u.toFilter)] {X : Type}
+    [Finite X] [Nonempty X]
     {A : Env X} {f : X → 𝓞 K} (hf : A.Typed c.J f) :
     (Read.tapMod c d 0 f : Read L (fun _ => A)) = Read.tap (up d) (fun _ => f) := by
   refine Read.ext fun W x hx => ?_

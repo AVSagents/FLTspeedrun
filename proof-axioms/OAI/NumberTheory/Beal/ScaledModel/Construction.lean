@@ -38,7 +38,8 @@ theorem make_mem (P : PriceAt B) (hp : P.av v.resPrime.val < 1)
   apply Subring.zsmul_mem
   apply LocalModel.mem_make
   · exact Finset.mem_image.mpr ⟨_, hi, rfl⟩
-  · exact LocalModel.mem_O_of_isIntegral _ (IsIntegral.map e.toIntAlgHom (RingOfIntegers.isIntegral _))
+  · exact LocalModel.mem_O_of_isIntegral _
+      (IsIntegral.map e.toIntAlgHom (RingOfIntegers.isIntegral _))
 
 /-- Zoom lab from any family of prices, given the heated absolute value
 identity and an algebraic closure of the rationals in the arena field. -/

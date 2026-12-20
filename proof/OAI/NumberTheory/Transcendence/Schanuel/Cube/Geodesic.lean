@@ -70,7 +70,8 @@ theorem proper [Nonempty S] : IsProperMap (Price.d : Price K S → Distance S) :
       |>.ultrafilter_le_nhds (F.map P) (le_principal_iff.mpr bound)
     exact ⟨_, ((Price.continuous_eval y).tendsto q).comp (show Tendsto P F (𝓝 q) from h)⟩
   choose p hp using lim
-  exact ⟨⟨p, Price.closed.mem_of_tendsto (tendsto_pi_nhds.mpr hp) (Eventually.of_forall Price.spec)⟩,
+  exact ⟨⟨p,
+      Price.closed.mem_of_tendsto (tendsto_pi_nhds.mpr hp) (Eventually.of_forall Price.spec)⟩,
     tendsto_id'.mp (IsInducing.subtypeVal.tendsto_nhds_iff.mpr (tendsto_pi_nhds.mpr hp))⟩
 
 /-- Stretch, with incidence conclusion. -/

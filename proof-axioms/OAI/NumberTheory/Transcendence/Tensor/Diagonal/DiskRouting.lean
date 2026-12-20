@@ -197,7 +197,8 @@ private theorem Partial.insert (d e : Dart V) (hflip : G.flip d = e)
     rintro rfl
     exact hout (lin _ ha)
   have zk x a (ha : a ∈ k) : z x a = x a := by
-    rw [ze, ite_eq_right (by rintro rfl; exact kout _ ha hd), ite_eq_right (by rintro rfl; contradiction)]
+    rw [ze, ite_eq_right (by rintro rfl; exact kout _ ha hd),
+        ite_eq_right (by rintro rfl; contradiction)]
 
   let u := R.comp z
   have zld x : ((d::l).map (z x)).sum = 0 := by
@@ -232,7 +233,8 @@ private theorem Partial.insert (d e : Dart V) (hflip : G.flip d = e)
   · rintro x a (ha|ha)
     · simp only [Finset.mem_insert, not_or] at ha
       exact (hs.agree (z x) a (.inl ha.2)).trans
-        (by rw [ze, ite_eq_right (by rintro rfl; exact ha.2 hd), ite_eq_right (by rintro rfl; exact ha.1 rfl)])
+        (by rw [ze, ite_eq_right (by rintro rfl; exact ha.2 hd),
+              ite_eq_right (by rintro rfl; exact ha.1 rfl)])
     · rcases List.mem_append.mp ha with hl|hk
       · exact (hs.agree _ _ (.inr (by simp [hl]))).trans (zl _ _ hl)
       · exact uk _ _ hk
@@ -681,7 +683,8 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ}
   have map_eq t : (a::b::l).map (r' t) = (t 0,0) :: (0,t 0) :: l.map (r (tail t)) := by
     have : l.map (r' t) = l.map (r (tail t)) :=
       List.map_congr_left fun j hj => by
-        rw [at_j, ite_eq_right (by rintro rfl; contradiction), ite_eq_right (by rintro rfl; contradiction)]
+        rw [at_j, ite_eq_right (by rintro rfl; contradiction),
+            ite_eq_right (by rintro rfl; contradiction)]
     simp [at_j,ab.symm,this]
   refine ⟨r', ?_, ?_, ?_, ?_, ?_⟩
   · intro t j hj
@@ -848,7 +851,8 @@ theorem SparseGenus.assemblyStep : SparseGenus where
         rw [Fintype.sum_prod_type]
         refine sum_congr rfl fun i _ => ?_
         rw [sum_boole, show univ.filter (fun j => (i,j) ∈ G.arcs p s) = (l i).toFinset by
-            ext j; simpa only [mem_filter, mem_univ, true_and, List.mem_toFinset] using (mem i j).symm,
+            ext j; simpa only [mem_filter, mem_univ, true_and, List.mem_toFinset]
+                using (mem i j).symm,
           List.toFinset_card_of_nodup (nod i), Nat.cast_id]
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

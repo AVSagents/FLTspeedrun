@@ -110,7 +110,8 @@ theorem lid_eq (r : ℝ) : c.lid r = c.line (c.pivot r) r :=
 
 theorem measurable_pivot : Measurable c.pivot :=
   (measurable_of_countable (Fin.ofNat (N+1))).comp
-    (measurable_find c.pivot_aux (fun _ => measurableSet_eq_fun c.measurable_lid (c.measurable_line _)))
+    (measurable_find c.pivot_aux
+        (fun _ => measurableSet_eq_fun c.measurable_lid (c.measurable_line _)))
 
 /-- Profile where the indicated slot pays. -/
 def pay (j : Fin (N+1)) (r : ℝ) : ℝ :=

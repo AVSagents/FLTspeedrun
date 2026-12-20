@@ -75,7 +75,8 @@ theorem rescale (h : Mix a b x y z) {a' b' i j : ℝ} (hi : a = a'*i) (hj : b = 
     Mix a' b' (x.scale i) (y.scale j) z := by
   induction h with
   | zero => simp only [map_zero]; exact .zero
-  | run h => simp only [scale_run]; exact .run (by rw [← mul_assoc, ← hi, ← mul_assoc, ← hj]; exact h)
+  | run h =>
+      simp only [scale_run]; exact .run (by rw [← mul_assoc, ← hi, ← mul_assoc, ← hj]; exact h)
   | add _ _ hx hy => simp only [map_add]; exact hx.add hy
 
 end Mix

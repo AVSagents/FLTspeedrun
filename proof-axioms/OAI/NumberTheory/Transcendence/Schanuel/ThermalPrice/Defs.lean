@@ -68,7 +68,8 @@ instance : TopologicalSpace (Thermal t) :=
   TopologicalSpace.induced Thermal.eval inferInstance
 
 /-- Log nat, default 0 -/
-def Thermal.log (P : Thermal t) {X : Type} [Finite X] [Nonempty X] (L : Layout Plane X) (x : X → ℂ) := Real.log (P.ρ L x)
+def Thermal.log (P : Thermal t) {X : Type} [Finite X] [Nonempty X] (L : Layout Plane X)
+    (x : X → ℂ) := Real.log (P.ρ L x)
 
 /-- Thermal upper bounds relative to a profile `v`, an embedding `σ`,
 and a subfield `K`. Only the values of σ on K matter. -/

@@ -79,7 +79,8 @@ namespace ScaledModel
 variable {v : FinPlace K} {κ : ℝ}
 
 theorem hasQbar_for_scale (L : ScaledModel v κ) : Nonempty (AlgebraicClosure ℚ →+* L.B) := by
-  obtain ⟨i,_⟩ := (show ∀ᶠ _ in L.u.toFilter, True from Eventually.of_forall fun _ => trivial).exists
+  obtain ⟨i,_⟩ :=
+      (show ∀ᶠ _ in L.u.toFilter, True from Eventually.of_forall fun _ => trivial).exists
   exact (L.lab i).hasQbar
 
 /-- Change units. Preserves the arena field, outer index, and prices up to

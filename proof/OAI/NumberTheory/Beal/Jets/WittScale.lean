@@ -42,7 +42,8 @@ private lemma sample_dvd (hx : ‖x‖ ≤ 1) (h : x ≠ 0) (f g : ℕ → ℕ) 
       rw [div_eq_mul_inv]
       exact (L.cp_alg ..).mul (L.cp_alg ..).inv
   filter_upwards [(L.lab i).eventually_mem_S_seq c hc,
-    (L.lab i).eventually_mem_S_seq (fun n => L.cp i (f n) x) (fun n => L.cp_mem_O i (f n) hx)] with k hc hk
+    (L.lab i).eventually_mem_S_seq (fun n => L.cp i (f n) x) (fun n => L.cp_mem_O i (f n) hx)]
+        with k hc hk
   refine ⟨(L.lab i).red k (c (LocalModel.prec k)), ?_⟩
   unfold sample red; dsimp
   rw [← LocalModel.red_mul _ hk hc]

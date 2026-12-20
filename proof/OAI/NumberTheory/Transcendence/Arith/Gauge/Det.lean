@@ -291,7 +291,8 @@ theorem logDet_scale (c : ℝ) (b : Basis ι K V) :
   apply le_antisymm
   · exact (hg.scale (exp_pos _)).logDet_le_add c (fun _ => le_rfl) b
   · rw [← le_sub_iff_add_le, sub_eq_add_neg, ← mul_neg]
-    exact hg.logDet_le_add _ (fun _ => by rw [← mul_assoc, ← exp_add, neg_add_cancel, exp_zero, one_mul]) b
+    exact hg.logDet_le_add _
+        (fun _ => by rw [← mul_assoc, ← exp_add, neg_add_cancel, exp_zero, one_mul]) b
 
 end IsGauge
 

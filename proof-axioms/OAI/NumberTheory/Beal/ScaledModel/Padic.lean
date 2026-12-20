@@ -96,7 +96,8 @@ lemma add_error {r : ℝ} {x y x' y' z : F}
     (hz : ‖x + y - z‖ ≤ r) :
     ‖z - (x' + y')‖ ≤ r := by
   rw [show z - (x' + y') = -(x + y - z) + ((x - x') + (y - y')) by abel]
-  exact (norm_add_le_max ..).trans (max_le ((norm_neg _).le.trans hz) ((norm_add_le_max ..).trans (max_le hx hy)))
+  exact (norm_add_le_max ..).trans
+      (max_le ((norm_neg _).le.trans hz) ((norm_add_le_max ..).trans (max_le hx hy)))
 
 lemma mul_error {r : ℝ} {x y x' y' z : F}
     (hx : ‖x - x'‖ ≤ r) (hy : ‖y - y'‖ ≤ r)
@@ -144,7 +145,8 @@ lemma approx_complex (w : PPlace K p) (e : K →+* A)
     rwa [Completion.norm_coe, he]⟩
   have : CharZero (Completion A) := (RingHom.charZero_iff g.injective).mp inferInstance
   have : IsUltrametricDist (Completion A) := IsUltrametricDist.of_normedAlgebra A
-  have : IsAlgClosed (Completion A) := IsAlgClosed.of_denseRange (K:=A) (L:=Completion A) Completion.denseRange_coe
+  have : IsAlgClosed (Completion A) :=
+      IsAlgClosed.of_denseRange (K:=A) (L:=Completion A) Completion.denseRange_coe
   have norm (x) : ‖g x‖ = ‖x‖ := Completion.norm_coe _
   obtain ⟨ι, hi, hi'⟩ := complex w (g.comp e) fun x => (norm _).trans (he x)
   choose f err val exact_ using fun x => approx g Completion.denseRange_coe hr (ι x)
