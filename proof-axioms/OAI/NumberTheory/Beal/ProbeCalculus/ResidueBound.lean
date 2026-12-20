@@ -1,4 +1,4 @@
-module
+module -- Adjusted probe arity for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 import OAI.NumberTheory.Beal.Cone.Geometry
@@ -30,7 +30,7 @@ lemma World.has_focus_pull_of (h : J ≤ I) (f : ∀ i, X i →+ Y i)
     (hy : W.Has (Q.focus I p) (fun i w => f i (x i w))) :
     W.Has ((Q.pull a f).focus I p) x := by
   refine (World.has_sup.mpr ⟨hx, (World.has_pull (f := f)).mpr ⟨hf, hy⟩⟩).mono ?_
-  rw [focus_le_iff h (le_sup_of_le_right (tap_le_pull ..)), res_sup _ _ h,
+  rw [focus_le_iff h (le_sup_of_le_right (tap_le_pull _ _ _)), res_sup _ _ h,
       res_mask _ _ h, res_pull _ _ _ h, res_focus _ _ h]
   refine Probe.le_iff.mpr ?_
   intro W z hz

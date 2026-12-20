@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Algebra.BigOperators.Finprod
 public import Mathlib.Algebra.Ring.Defs
@@ -130,10 +130,6 @@ abbrev triple (s t u : S) (X : Type) := (atom s X).prod (wire t u X)
 abbrev shared (f : I → S) (X : Type) := pi (fun i => atom (f i) X)
 
 variable (L : Layout S X) (M : Layout S Y)
-
-@[simp]
-theorem rel_subsingle [Subsingleton X] (s : S) (x y : X) :
-    (subsingle S X).rel s x y := trivial
 
 @[simp]
 theorem rel_prod (s : S) (a b : X × Y) :

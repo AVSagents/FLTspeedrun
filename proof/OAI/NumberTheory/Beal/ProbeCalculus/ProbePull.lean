@@ -1,9 +1,9 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeShift
 
 @[expose] public section
 noncomputable section
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
 set_option autoImplicit false
@@ -173,4 +173,4 @@ theorem defect_pull_interval
   exact (e ..).mpr ((ec (hu₀.trans le_sup_left) (sup_le hu₁ hv₁)).trans (ec hv₀ hv₁).symm)
 
 end Probe
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

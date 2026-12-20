@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Price
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Push
 import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
@@ -72,13 +72,6 @@ theorem total_view_tmul_encode (t : Fam K X) (h : V.Separates) (x : X) (j : t.id
   let := Fintype.ofFinite X
   simp [total_apply, view, tmul, basis, h.injective.eq_iff]
 
-theorem total_view_tmul_ne (t : Fam K X) (j : V.Space × t.idx)
-    (hj : ((view K V).tmul t).total j ≠ 0) : ∃ x, V.encode x = j.1 := by
-  let := Fintype.ofFinite X
-  contrapose! hj
-  rw [total_apply]
-  exact Finset.sum_eq_zero fun x _ => by simp [view,basis,hj x]
-
 variable {n : ℕ}
 
 theorem total_batch_encode (t : Fam K X) (h : V.Separates) {s : Finset (Fin n → X)}
@@ -108,11 +101,6 @@ theorem total_batch_ne (t : Fam K X) {s : Finset (Fin n → X)}
   exact Finset.prod_eq_zero (Finset.mem_univ i) (by rw [ite_eq_right hi, zero_mul])
 
 variable {K' : Type} [CommSemiring K']
-
-theorem total_mapCoeff (t : Fam K X) (φ : K →+* K') (i : t.idx) :
-    (t.mapCoeff φ).total i = φ (t.total i) := by
-  let := Fintype.ofFinite X
-  simp [total_apply,mapCoeff]
 
 theorem total_view_tmul_map (t : Fam K X) (φ : K →+* K') (j : V.Space × t.idx) :
     ((view K' V).tmul (t.mapCoeff φ)).total j =

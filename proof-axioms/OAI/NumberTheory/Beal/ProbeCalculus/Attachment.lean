@@ -1,4 +1,4 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.FreeProbes
 public import OAI.NumberTheory.Beal.ProbeCalculus.Constructors
 
@@ -6,7 +6,7 @@ public import OAI.NumberTheory.Beal.ProbeCalculus.Constructors
 noncomputable section
 set_option autoImplicit false
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
@@ -221,4 +221,4 @@ theorem Supplies.att (h : Γ.Supplies P x) :
   exact ((h.ext he).inc_att Q (fun i d => y i (f i d))).symm.trans hh
 
 end Ctx
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

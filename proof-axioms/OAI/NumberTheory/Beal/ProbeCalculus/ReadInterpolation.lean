@@ -1,11 +1,11 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadModel
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadRaise
 
 @[expose] public section
 noncomputable section
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 set_option autoImplicit false
 
@@ -199,4 +199,4 @@ theorem interp_ticket_shift (p : ProbeRequest L X) (h : c = (1 - t) â€¢ a + t â€
 
 end Read
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

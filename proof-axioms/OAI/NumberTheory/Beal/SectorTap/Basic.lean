@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import Mathlib.LinearAlgebra.FreeModule.IdealQuotient
 
 public import OAI.NumberTheory.Beal.SectorTap.Definitions
@@ -79,10 +79,6 @@ theorem HasTapMod.sub (hx : W.HasTapMod c d m x) (hy : W.HasTapMod c d m y) :
 theorem HasTapMod.mul_left (hx : W.HasTapMod c d m x) (a : 𝓞 K) :
     W.HasTapMod c d m (fun i w => a * x i w) :=
   hx.map fun _ => AddMonoidHom.mulLeft a
-
-theorem HasTapMod.mul_right (hx : W.HasTapMod c d m x) (a : 𝓞 K) :
-    W.HasTapMod c d m (fun i w => x i w * a) :=
-  hx.map fun _ => AddMonoidHom.mulRight a
 
 theorem hasTapMod_sum {κ : Type*} {x : κ → W.Val (fun _ => 𝓞 K)} {s : Finset κ}
     (h : ∀ j ∈ s, W.HasTapMod c d m (x j)) :
@@ -185,11 +181,6 @@ theorem at_of_mask
   rw [Probe.res_mask _ _ h] at hr
   exact (has_tap.mp hr).2
 
-theorem HasTapMod.at_mod [NumberField K] [NeZero m]
-    (hx : W.HasTapMod c d m x) (ht : W.Typed c.J x) :
-    W.At (up d) (fun i w => modO m (x i w)) :=
-  at_of_mask c.le (ht.map _) hx.send_mod
-
 /-- Changing the exterior tap of a focus when the new tap is known. -/
 theorem Has.change_focus
     {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
@@ -199,66 +190,6 @@ theorem Has.change_focus
   refine (has_sup.mpr ⟨hx, has_tap.mpr ⟨hx.typed, hb⟩⟩).mono ?_
   rw [Probe.focus_le_iff h le_sup_right, Probe.res_sup _ _ h, Probe.res_focus _ _ h]
   exact le_sup_left
-
-/-- Moving the floor. -/
-theorem HasTapMod.shift {t : ℝ}
-    (hx : W.HasTapMod c d m x) (hf : W.At (-up t) x) :
-    (W.shift (up t)).HasTapMod c (d+t) m x where
-  typed := shift_typed.mpr hx.typed
-  floor := shift_at.mpr (by simpa)
-  send φ hφ := by
-    have h := (has_shift (a := up t)).mpr (hx.send φ hφ)
-    rw [Probe.shift_mask _ _ _ c.le] at h
-    rw [up_add]
-    exact h.change_focus c.le (shift_at.mpr (by simpa using hf.map fun i => φ i))
-
-theorem shift_hasTapMod {t : ℝ} (ht : 0 ≤ t) :
-    (W.shift (-up t)).HasTapMod c d m x ↔
-      W.At (up t) x ∧ W.HasTapMod c (d+t) m x := by
-  constructor
-  · intro h
-    refine ⟨by simpa [shift_at] using h.floor, ?_⟩
-    have h2 := h.shift (t := t) (h.floor.cool (by simp [ht]))
-    rwa [shift_shift, neg_add_cancel, shift_zero] at h2
-  · rintro ⟨hf, h⟩
-    have h2 := h.shift (t := -t) (by simpa [up_neg])
-    rwa [up_neg, add_neg_cancel_right] at h2
-
-/-- Narrowing the testing sector. -/
-theorem HasTapMod.subtest (hx : W.HasTapMod c d m x) {J : Sector} (hJ : J ≤ c.J) :
-    W.HasTapMod ⟨c.I, J, hJ.trans c.le⟩ d m x where
-  typed := hx.typed
-  floor := hx.floor
-  send φ hφ := by
-    change W.Has (Probe.mask (I := c.I) J 0 (up d)) _
-    have h := hx.send φ hφ
-    refine (has_sup.mpr ⟨h, has_tap.mpr ⟨h.typed, hx.floor.map _⟩⟩).mono ?_
-    rw [Probe.mask, Probe.focus_le_iff (hJ.trans c.le) le_sup_right,
-      Probe.res_sup _ _ (hJ.trans c.le)]
-    refine le_sup_of_le_left ?_
-    rw [← Probe.res_res _ c.le hJ, Probe.res_mask _ _ c.le, Probe.res_tap _ hJ]
-
-private theorem hasTapMod_widen_iff {I : Sector}
-    (h : c.I ≤ I) (ht : W.Typed c.I x) :
-    W.HasTapMod ⟨I, c.J, c.le.trans h⟩ d m x ↔ W.HasTapMod c d m x := by
-  constructor
-  · intro hx
-    refine ⟨ht, hx.floor, fun φ hφ => ?_⟩
-    rw [Probe.mask, ← Probe.res_focus_mid _ _ h c.le, has_res h]
-    exact ⟨ht.map _, hx.send φ hφ⟩
-  · intro hx
-    refine ⟨ht.mono h, hx.floor, fun φ hφ => ?_⟩
-    refine ((has_res h).mp ?_).2
-    change W.Has ((Probe.mask (I := I) c.J 0 (up d)).res c.I) _
-    rw [Probe.mask, Probe.res_focus_mid _ _ h c.le]
-    exact hx.send φ hφ
-
-/-- Changing either sector, if typing is preserved and testing decreases. -/
-theorem HasTapMod.change (hx : W.HasTapMod c d m x)
-    {c' : Cut} (ht : W.Typed c'.I x) (hJ : c'.J ≤ c.J) :
-    W.HasTapMod c' d m x := by
-  rw [← hasTapMod_widen_iff (I := c.I ⊔ c'.I) le_sup_right ht]
-  exact (hasTapMod_widen_iff le_sup_left (hx.subtest hJ).typed).mpr (hx.subtest hJ)
 
 section
 

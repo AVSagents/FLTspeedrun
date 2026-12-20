@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Frame
 
@@ -124,7 +124,7 @@ theorem star_zero_of (P : BProbe L I X) (h : ∀ᶠ i in u, C.rep a i = 0) : C.s
 
 theorem star_add (a b : R) (P : BProbe L I X) :
     C.star (a+b) P ≤ C.star a P ⊔ C.star b P := by
-  refine (pull_congr _ ?_).trans_le (pull_add_le ..)
+  refine (pull_congr _ ?_).trans_le (pull_add_le _ _ _)
   filter_upwards [C.add a b] with i h x
   simp [act_apply, h, add_mul]
 
@@ -135,11 +135,11 @@ theorem star_sum (s : Finset κ) (f : κ → R) (P : BProbe L I X) :
   | empty => simp
   | insert _ _ hi ih =>
     rw [Finset.sum_insert hi, Finset.sup_insert]
-    exact (C.star_add ..).trans (sup_le_sup le_rfl ih)
+    exact (C.star_add _ _ _).trans (sup_le_sup le_rfl ih)
 
 theorem kill_sum (s : Finset κ) (f : κ → R) (h : ∀ i ∈ s, C.star (f i) P = ⊥) :
     C.star (∑ i ∈ s, f i) P = ⊥ :=
-  le_bot_iff.mp <| (C.star_sum ..).trans (Finset.sup_le fun i hi => (h i hi).le)
+  le_bot_iff.mp <| (C.star_sum _ _ _).trans (Finset.sup_le fun i hi => (h i hi).le)
 
 theorem star_congr (h : C.star (a-b) P = ⊥) : C.star a P = C.star b P := by
   have aux (a b : R) (h : C.star (a-b) P = ⊥) : C.star a P ≤ C.star b P := by
@@ -152,7 +152,7 @@ theorem star_congr (h : C.star (a-b) P = ⊥) : C.star a P = C.star b P := by
 def ker (a : R) (P : BProbe L I X) : BProbe L I X :=
   ⟨P.raw.transfer (C.act a) (Probe.tap 0),
     (Probe.le_transfer_iff _ _ _ le_rfl).mpr ⟨P.floor, (Probe.pull_tap ..).le⟩,
-    bd_of_le (Probe.transfer_le ..)⟩
+    bd_of_le (Probe.transfer_le _ _ _)⟩
 
 theorem has_ker {W : World L} {x : W.Val X} :
     W.Has (C.ker a P).raw x ↔
@@ -172,14 +172,14 @@ theorem ker_le (a : R) (P : BProbe L I X) : C.ker a P ≤ P :=
   (C.le_ker.mp le_rfl).2
 
 theorem ker_mono (a : R) (h : P ≤ Q) : C.ker a P ≤ C.ker a Q :=
-  C.le_ker.mpr ⟨(C.ker_le ..).trans h, C.kill_ker ..⟩
+  C.le_ker.mpr ⟨(C.ker_le _ _).trans h, C.kill_ker ..⟩
 
 theorem ker_interval (hl : C.ker a Q ≤ P) (hu : P ≤ Q) :
     C.ker a P = C.ker a Q :=
   le_antisymm (C.ker_mono a hu) (C.le_ker.mpr ⟨hl, C.kill_ker ..⟩)
 
 theorem ker_dvd (hd : a ∣ b) (P : BProbe L I X) : C.ker a P ≤ C.ker b P :=
-  C.le_ker.mpr ⟨C.ker_le .., C.kill_dvd (C.kill_ker ..) hd⟩
+  C.le_ker.mpr ⟨C.ker_le _ _, C.kill_dvd (C.kill_ker ..) hd⟩
 
 /-! ## Loss -/
 

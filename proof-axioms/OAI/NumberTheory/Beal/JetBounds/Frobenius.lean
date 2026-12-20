@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Requests
 
@@ -21,8 +21,8 @@ variable {c : Cut} {f : ℝ → ℝ}
 
 theorem supply_of_cool {A B : BProbe L.series c.J T.X} {t : ℝ}
     (ht : 0 ≤ t) (basal : W.HasTapMod c t 0 x)
-    (hx : W.Supplies c B (T.push W x)) (hle : A.cool t ≤ B.cool t) :
-    W.Supplies c A (T.push W x) := by
+    (hx : W.SuppliesAtCut c B (T.push W x)) (hle : A.cool t ≤ B.cool t) :
+    W.SuppliesAtCut c A (T.push W x) := by
   have h : A.raw ⊔ Probe.tap (up t) ≤ B.raw ⊔ Probe.tap (up t) := by
     rw [← shift_cool A ht, ← shift_cool B ht, Probe.shift_le_shift_iff]
     exact hle
@@ -93,7 +93,7 @@ theorem jet_twist (hu : v.abv (discr K) = 1) (hs : 1 ≤ b.shifts)
     exact pow_ne_zero _ (P.ev_eta_ne (by simp [s, t]))
   change T.jet I s 1 g ≤ T.jet I t j g
   rw [T.jet_eq_ker I (s := t) (Nat.zero_le _) hj]
-  refine T.C.le_ker.mpr ⟨T.jet_le .., ?_⟩
+  refine T.C.le_ker.mpr ⟨T.jet_le _ _ _ _, ?_⟩
   rw [T.one_scalar I (s := s) hs hn, P.w_pow, hw, Strip.tilt_eq_bot low, jet_bot]
 
 end Frame
@@ -104,7 +104,7 @@ omit [IsGalois ℚ K] in
 theorem Ready.realizesProfile_iff (h : Ready T) {m : ℕ} (hm : m ≤ b.shifts) (τ : Gal(K/ℚ))
     (hf : Window 0 f) {g : Strip b} (eq : ∀ r, 0 < r → g r = f (freq v κ m * r)) :
     L.RealizesProfile W c f (τ⁻¹ • x) ↔ W.Typed c.I x ∧ W.At 0 x ∧
-      W.Supplies c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) :=
+      W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) :=
   ⟨fun hx => ⟨Ready.typed hx, Ready.floor hx,
     h.of_realizesProfile hm hx hf fun r hr => (eq r hr).le⟩,
     fun hx => h.realizesProfile hm hx.1 hx.2.1 hx.2.2 hf fun r hr => (eq r hr).ge⟩

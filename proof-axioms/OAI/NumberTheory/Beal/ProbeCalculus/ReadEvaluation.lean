@@ -1,10 +1,10 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadLogic
 
 @[expose] public section
 noncomputable section
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 set_option autoImplicit false
 
@@ -123,4 +123,4 @@ theorem Ctx.Iso.eval {f : ∀ i, H i ≃ D i} (h : Γ.Iso Δ f)
     Δ.eval R (fun i z => x i (f i z)) = Γ.eval R x :=
   h.inc R.rep.P (fun i z => R.rep.f i (x i z))
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

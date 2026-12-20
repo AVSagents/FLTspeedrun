@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Jet
 
@@ -125,7 +125,7 @@ def joint (j : ℕ) (S : Finset α) (σ : α → Slot p K) (g : Strip b) : BProb
 
 theorem joint_le (j : ℕ) (S : Finset α) (σ : α → Slot p K) (g : Strip b) :
     T.joint I j S σ g ≤ T.F I g :=
-  Finset.sup_le fun _ _ => T.jet_le ..
+  Finset.sup_le fun _ _ => T.jet_le _ _ _ _
 
 theorem stable_joint (j : ℕ) (S : Finset α) (σ : α → Slot p K) (g : Strip b) :
     (T.joint I j S σ g).Stable :=
@@ -203,7 +203,7 @@ theorem peel [DecidableEq α] {x : α}
       (T.C.star (P.eta (σ x)^j) (T.joint I j S σ g)).cap + j * g.area := by
   have he : T.joint I j (insert x S) σ g =
       T.jet I (σ x) j g ⊔ T.joint I j S σ g := Finset.sup_insert
-  rw [← T.C.cap_add (P.eta (σ x)^j), T.C.ker_interval ?_ (T.joint_le ..),
+  rw [← T.C.cap_add (P.eta (σ x)^j), T.C.ker_interval ?_ (T.joint_le _ _ _ _ _),
     ← T.jet_eq_ker I hx hj, T.cap_jet I hx hj, he,
     Coeff.star_sup, T.kill_jet I hx hj, bot_sup_eq]
   rw [he, ← T.jet_eq_ker I hx hj]

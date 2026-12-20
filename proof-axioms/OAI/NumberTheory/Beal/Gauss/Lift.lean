@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.System
 public import OAI.NumberTheory.Beal.Gauss.Monomial
@@ -15,9 +15,6 @@ variable {ν X : Type}
 
 def coeff (P : X → MvPolynomial ν A) (d : ν →₀ ℕ) : X → A :=
   fun x => (P x).coeff d
-
-theorem coeff_zero (d : ν →₀ ℕ) : coeff (0 : X → MvPolynomial ν A) d = 0 := by
-  funext x; simp [coeff]
 
 /-- A price on the arena is good if variables have the desired valuations
 and coefficient extraction from a polynomial tensor is cheap. -/

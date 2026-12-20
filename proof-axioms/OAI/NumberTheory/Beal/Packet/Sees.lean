@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.WindowPrice.Read
@@ -39,11 +39,6 @@ theorem sees_markers_iff {slots : A → Multiset (Slot K)} :
   induction slots a using Multiset.induction_on with
   | empty => simp [hx]
   | cons s m ih => simp [ih, forall_eq_or_imp]
-
-theorem read_marker_le_markers (L : ScaledModel v κ) {slots : A → Multiset (Slot K)}
-    (hs : s ∈ slots a) (h : ℝ) :
-    (P.marker a s h).read L ≤ (P.markers slots h).read L :=
-  Read.le_iff.mpr fun _ _ hx => ((P.sees_markers_iff).mp hx).2 a s hs
 
 /-- Recognizing the marker reading with zero lid slope. -/
 theorem read_marker (L : ScaledModel v κ) (a : A) (s : Slot K) (h : ℝ) :

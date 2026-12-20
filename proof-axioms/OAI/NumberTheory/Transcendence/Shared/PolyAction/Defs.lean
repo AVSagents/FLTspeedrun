@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.MvPolynomial.Coefficient
 
@@ -36,8 +36,6 @@ namespace Mon
 
 instance : Zero (Mon σ d) := ⟨⟨0, by simp⟩⟩
 
-@[simp] lemma val_zero : (0 : Mon σ d).val = 0 := rfl
-
 theorem val_injective : Function.Injective (@val σ d) := fun _ _ => Mon.ext
 
 def equivSubtype : Mon σ d ≃ {v : σ →₀ ℕ | v.degree ≤ d} where
@@ -53,23 +51,7 @@ instance [DecidableEq σ] : DecidableEq (Mon σ d) :=
 
 instance : Inhabited (Mon σ d) := ⟨0⟩
 
-theorem apply_le (m : Mon σ d) (i : σ) : m.val i ≤ d :=
-  (Finsupp.le_degree i m.val).trans m.le
-
-theorem card_le (σ : Type*) [Fintype σ] (d : ℕ) :
-    Fintype.card (Mon σ d) ≤ (d + 1) ^ Fintype.card σ := by
-  classical
-  let f (m : Mon σ d) (i : σ) : Fin (d+1) := ⟨m.val i, Nat.lt_succ_iff.mpr (m.apply_le i)⟩
-  have hf : Function.Injective f := by
-    intro x y h; ext i
-    exact congrArg Fin.val (congrFun h i)
-  simpa using Fintype.card_le_of_injective f hf
-
 end Mon
-
-/-- Column of monomial evaluations up to degree `d`. -/
-def evalVec {R : Type*} [CommMonoid R] (d : ℕ) (x : σ → R) : Mon σ d → R :=
-  fun m => m.val.prod (fun i n => x i ^ n)
 
 open MvPolynomial
 

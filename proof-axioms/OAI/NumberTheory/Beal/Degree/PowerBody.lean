@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.Costs
 public import OAI.NumberTheory.Beal.Degree.Power
@@ -88,17 +88,6 @@ variable [Costs] {a b c d : Body L X} {e : ℝ}
 theorem FrameLE.sandwich (h : b.FrameLE c e) (hab : a ≤ b) (hcd : c ≤ d) :
     a.FrameLE d e := by
   simpa using ((frameLE_of_le hab).trans h).trans (frameLE_of_le hcd)
-
-/-- Enlarge context b to one absorbing b. -/
-theorem FrameLE.context {g : Body L X} (h : (b + a).FrameLE (b + c) e) (hg : g + b ≤ g) :
-    (g + a).FrameLE (g + c) e :=
-  (h.add_left g).sandwich
-    (add_le_add le_rfl (le_add_of_nonneg_left b.nonneg))
-    (by rw [← add_assoc]; exact add_le_add hg le_rfl)
-
-theorem FrameLE.pay_context {g : Body L X} (h : (b + a).FrameLE b e) (hg : g + b ≤ g) :
-    (g + a).FrameLE g e :=
-  (h.add_left g).sandwich (add_le_add le_rfl (le_add_of_nonneg_left b.nonneg)) hg
 
 end
 

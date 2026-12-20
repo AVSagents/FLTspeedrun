@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Frobenius
 public import OAI.NumberTheory.Beal.JetBounds.Separation
@@ -63,7 +63,7 @@ theorem period_at (lower : Lower K) (hk : 0 < κ) (hu : v.abv (discr K) = 1)
     refine ⟨hf.ceil, fun r _ hn => hf.onBand ?_⟩
     rwa [Band.mem_scale, div_inv_eq_mul, mul_comm]
   have one τ := h.of_realizesProfile (Nat.zero_le _) (hx τ⁻¹) (D.window_up ..) hw.le
-  have joint : W.Supplies (.full I) (T.block I 0 1 g) (T.push W x) := by
+  have joint : W.SuppliesAtCut (.full I) (T.block I 0 1 g) (T.push W x) := by
     rw [← T.joint_unram ((discr_norm v).trans hu) (Nat.zero_le _) le_rfl (by decide)]
     refine (World.supplies_finset_sup ((one 1).mono bot_le)).mpr ?_
     intro σ _

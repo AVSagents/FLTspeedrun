@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
@@ -56,9 +56,6 @@ theorem Easy.nbr (h : c.env.Easy w S k z) (i : Port) :
 theorem Fast.env (h : c.Fast w k) :
     c.env.Fast w (5*k+24) :=
   ((h.prod (.pi fun _ => h.prod fast_port)).equiv Env.equiv).mono (by rw [Nat.card_fin]; omega)
-
-@[simp] theorem len_env : c.env.len = c.len + 4 * (c.len + 2) := by
-  simp [env, len_pi]
 
 end Codec
 

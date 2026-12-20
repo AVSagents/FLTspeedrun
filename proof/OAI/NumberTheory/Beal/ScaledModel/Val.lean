@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ScaledModel
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
 
@@ -41,10 +41,6 @@ lemma Val.nonneg (hx : Z.Val x d) : 0 ≤ d := by
   obtain ⟨c, hc, _, ht⟩ := hx
   exact ge_of_tendsto ht (hc.mono fun i hi => mul_nonneg (Z.b_pos i).le <|
     neg_nonneg.mpr <| Real.log_nonpos ((Z.lab i).av.nonneg _) ((Z.lab i).av_le_one hi.1))
-
-lemma Val.congr (hx : Z.Val x d) (h : ∀ᶠ j in Z.U, x j = y j) : Z.Val y d := by
-  obtain ⟨c, hc, hx, ht⟩ := hx
-  exact ⟨c, hc, (hx.and h).mono fun _ hj => hj.1.trans hj.2, ht⟩
 
 lemma Val.mul (hx : Z.Val x d) (hy : Z.Val y e) :
     Z.Val (fun j => x j * y j) (d + e) := by

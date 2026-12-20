@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Environment
 public import OAI.NumberTheory.Beal.Cone.Separation
 public import OAI.NumberTheory.Beal.Cone.AtSite
@@ -140,11 +140,6 @@ theorem slide_sum {I : Type*} {t : ℝ} (s : Finset I) {b c e : I → Body L X}
 /-- Restrict a product power to words in `s`. -/
 def batch (b : Body L X) {n : ℕ} (s : Finset (Fin n → X)) : Body L s :=
   ∑ i : Fin n, b.comap (fun x => x.val i)
-
-theorem Sep.batch [Finite X] {b : Body L X} (hb : b.Sep) {n : ℕ}
-    (s : Finset (Fin n → X)) : (b.batch s).Sep := by
-  simpa only [comap_sum,comap_comap,Body.batch,Function.comp_def] using
-    (sep_pi (fun _ : Fin n => hb)).comap (Subtype.val_injective (p := (· ∈ s)))
 
 end Body
 end OAI.NumberTheory.Beal.Cone

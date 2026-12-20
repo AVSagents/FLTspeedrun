@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Clear
 public import OAI.NumberTheory.Beal.JetBounds.Aligned
@@ -47,7 +47,7 @@ theorem contains :
   intro b hm ι u L T I g
   rw [← T.block_teich I _ _ _ hz hn, T.C.star_congr
     (T.C.kill_dvd (T.kill_block I hm le_rfl g) hd)]
-  refine (T.C.star_sum ..).trans (Finset.sup_le fun σ _ => ?_)
+  refine (T.C.star_sum _ _ _).trans (Finset.sup_le fun σ _ => ?_)
   refine le_trans ?_ (T.le_envelope c I g σ)
   rw [Frame.jet, ← Coeff.star_mul]
   exact T.C.star_anti (T.stable_block I m 2 g) (dvd_mul_right ..)

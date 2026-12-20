@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Segre.Roof
 public import OAI.NumberTheory.Beal.Angle
@@ -50,9 +50,6 @@ lemma radial_F : Radial 0 M.F := radial_roof M.h M.so M.sopos
 lemma radial_G2 : Radial 0 M.G2 := by
   unfold G2
   simpa using M.radial_G.const_mul (show (0:ℝ) ≤ 2 by norm_num)
-
-lemma continuousAt_G2 {r : ℝ} (hr : 0 < r) : ContinuousAt M.G2 r :=
-  continuousAt_const.mul (continuousAt_roof _ _ hr)
 
 lemma radial_residual {w : ℝ → ℝ} (hw : Radial 0 w) : Radial 0 (M.residual w) := by
   have h : Radial 0 (fun r => 2 * M.F r) := by

@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Optimization
 public import OAI.NumberTheory.Beal.JetBounds.Clear
@@ -217,7 +217,7 @@ theorem sum_batch (I : Sector) :
   rw [regroup, cap_tuple, Finset.sum_comm]
   refine Finset.sum_congr rfl fun i _ => ?_
   have le (D) (_ : D ∈ F.parts) : T.batch F I j g D i ≤ T.F I (g D) :=
-    T.joint_le ..
+    T.joint_le _ _ _ _ _
   rw [T.cap_lit a.simple (T.le_F_sup _ _ le)]
   exact T.additive_split _ _ le a.separated
 

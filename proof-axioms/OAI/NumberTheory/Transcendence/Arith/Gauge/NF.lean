@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Defs
@@ -39,9 +39,6 @@ instance : System (Place K) K where
 theorem mean_place (f : Place K → ℝ) :
     mean f = ∑ᶠ w, w.weight * f w := rfl
 
-theorem light_place (f : Place K → ℝ) :
-    Light f ↔ Function.HasFiniteSupport f := Iff.rfl
-
 variable {V : Type v}
 
 /-- Points in the adelic ball, with log dilation `t` at infinity. -/
@@ -79,9 +76,6 @@ def fieldLoss : ℝ :=
   100 + |log (NumberField.discr K)| / finrank ℚ K + spanLoss K
 
 theorem spanLoss_nonneg : 0 ≤ spanLoss K := le_max_left ..
-
-theorem fieldLoss_ge : 100 ≤ fieldLoss K :=
-  le_add_of_le_of_nonneg (le_add_of_nonneg_right (by positivity)) (spanLoss_nonneg _)
 
 variable {K}
 

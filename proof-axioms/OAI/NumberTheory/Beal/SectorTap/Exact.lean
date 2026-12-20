@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
@@ -161,15 +161,6 @@ theorem comap_tapMod {Y : Type} [Finite Y] [Nonempty Y] {B : Env Y}
     World.sees_tapMod (by exact hf.comp hg)]
   exact ⟨fun ⟨_,_,h⟩ => ⟨hx,h⟩, fun ⟨_,h⟩ =>
     ⟨hx,hx.map (.of_forall fun _ => hg),h⟩⟩
-
-theorem raise_tapMod (hf : A.Typed c.I f) {t : ℝ} (ht : 0 ≤ t) :
-    ((tapMod c d m f : Read L (fun _ => A)).raise t) =
-      raise ⊥ t ⊔ tapMod c (d+t) m f := by
-  refine Read.ext fun W x hx => ?_
-  rw [World.sees_raise ht, World.sees_tapMod hf, World.sees_sup, World.sees_raise ht,
-    World.sees_bot, World.sees_tapMod hf, World.shift_hasTapMod ht]
-  refine ⟨fun ⟨ha, _, h⟩ => ⟨ha,hx,h⟩, fun ⟨ha,_,h⟩ => ⟨ha, ?_, h⟩⟩
-  exact (show W.At (up t) x from by simpa [World.shift_at] using ha.zero).map _
 
 end Read
 end OAI.NumberTheory.Beal.ProbeCalculus

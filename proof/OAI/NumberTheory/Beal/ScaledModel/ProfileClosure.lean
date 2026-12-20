@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ScaledModel.ProfileRealization
 public import OAI.NumberTheory.Beal.Profile.Laws
@@ -79,26 +79,6 @@ theorem up_of_exact {d : ℝ} (hx : W.HasTapMod c d 0 x) (D : Band) :
   · rw [D.up_of_mem _ _ h]
   · rw [D.up_of_notMem _ _ h]
     exact le_max_left ..
-
-theorem of_at (ht : W.Typed c.I x) (h0 : W.At 0 x)
-    {d : ℝ} (hd : W.At (up d) x) (hf : Radial 0 f)
-    (h : ∀ r, 0 < r → f r ≤ max 0 d) : L.RealizesProfile W c f x :=
-  of_exact (World.hasTapMod_of_at ht h0 hd (by simp)) hf h
-
-theorem of_nonpos (ht : W.Typed c.I x) (h0 : W.At 0 x) (hf : Radial 0 f)
-    (h : ∀ r, 0 < r → f r ≤ 0) : L.RealizesProfile W c f x :=
-  of_exact (World.hasTapMod_of_nonpos ht h0 le_rfl) hf (by simpa)
-
-theorem mul {I J : Sector} {h : ℝ → ℝ} (hx : L.RealizesProfile W (.full I) f x)
-    (hy : L.RealizesProfile W (.full J) g y) (hf : Radial 0 f) (hg : Radial 0 g) (hh : Radial 0 h)
-    (hI : I ≤ c.I) (hJ : J ≤ c.I) (he : EnergyLe I J c.J f g h) :
-    L.RealizesProfile W c h (x * y) := by
-  obtain ⟨tx, fx, px⟩ := hx
-  obtain ⟨ty, fy, py⟩ := hy
-  rw [view_full] at px py
-  refine ⟨(tx.mono hI).mul (ty.mono hJ), fx.mul fy, ?_⟩
-  simp only [Pi.mul_apply, map_mul]
-  exact has_view_mul hf hg hh hI hJ he px py
 
 theorem smul (hx : L.RealizesProfile W c f x) (hf : Radial 0 f) (a : 𝓞 K) :
     L.RealizesProfile W c f (a • x) := by

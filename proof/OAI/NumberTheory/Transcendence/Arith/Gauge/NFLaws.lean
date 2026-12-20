@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.NF
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Det
@@ -24,23 +24,6 @@ open scoped Classical TensorProduct
 
 variable {P K : Type*} [Field K] [System P K]
 variable {V W : Type*} [AddCommGroup V] [Module K V] [AddCommGroup W] [Module K W]
-
-theorem Good.height_scale [Laws P] {g : P → V → ℝ} (hg : Good g)
-    {E : P → ℝ} (hE : Light E) {x : V} (hx : x ≠ 0) :
-    height (fun v x => exp (E v) * g v x) x = height g x + mean E := by
-  have h v : log (exp (E v) * g v x) = log (g v x) + E v := by
-    rw [log_mul (exp_pos _).ne' (hg.pos v hx).ne', log_exp, add_comm]
-  unfold height
-  simp_rw [h]
-  exact mean_add (hg.light_log x) hE
-
-theorem Good.height_le_add [Laws P] {g : P → V → ℝ} {h : P → W → ℝ}
-    (hg : Good g) (hh : Good h)
-    {E : P → ℝ} (hE : Light E) {x : V} (hx : x ≠ 0) {y : W}
-    (hle : ∀ v, g v x ≤ exp (E v) * h v y) :
-    height g x ≤ height h y + mean E :=
-  (hg.hasMean_height x).le ((hh.hasMean_height y).add hE.hasMean)
-    (fun v => log_le_of_le_exp_mul (hg.pos v hx) (hle v))
 
 /-! ## The mean -/
 
@@ -129,124 +112,8 @@ theorem Good.eventuallyEq [FiniteDimensional K V] {g h : Place K → V → ℝ}
 
 variable {ι : Type*} {v : Place K}
 
-theorem isSeminorm_completion (v : Place K) : IsSeminorm v (fun x : v.Completion => ‖x‖) where
-  nonneg := norm_nonneg
-  add_le := norm_add_le
-  smul a x := by rw [Algebra.smul_def, norm_mul, Place.norm_algebraMap, abv_place]
-  nonarch hv := by
-    have := v.isUltrametricDist hv
-    exact IsUltrametricDist.isNonarchimedean_norm
-
 variable [Fintype ι] [DecidableEq ι]
 variable {g : V → ℝ}
-
-theorem denseRange_evalMatrix (b : Basis ι K V) (f : ι → V →ₗ[K] v.Completion)
-    (hd : (evalMatrix f b).det ≠ 0) :
-    DenseRange (evalMatrix (κ := ι) f) := by
-  have h₁ : Function.Surjective (evalMatrix f b * ·) :=
-    fun M => ⟨_, Matrix.mul_nonsing_inv_cancel_left _ M (isUnit_iff_ne_zero.mpr hd)⟩
-  have h₂ : DenseRange (fun M : Matrix ι ι K => M.map (algebraMap K v.Completion)) := by
-    exact DenseRange.piMap (fun _ => DenseRange.piMap (fun _ => v.denseRange_algebraMap))
-  have h := h₁.denseRange.comp h₂ (continuous_const.mul continuous_id)
-  apply Dense.mono ?_ h
-  rintro _ ⟨M, rfl⟩
-  obtain ⟨x, rfl⟩ := b.toMatrixEquiv.surjective M
-  exact ⟨x, (evalMatrix_mul b f x).symm⟩
-
-/-- A rational basis with evaluations close to standard, in a convenient form. -/
-theorem exists_basis_evalMatrix (b : Basis ι K V) (f : ι → V →ₗ[K] v.Completion)
-    (hd : (evalMatrix f b).det ≠ 0) (w : ι → ℝ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ a : Basis ι K V, exp (-ε) < ‖(evalMatrix f a).det‖ ∧
-      ∀ i j, ‖f i (a j)‖ ≤ exp (-w i) * exp (w j + ε) := by
-  let U : Set (Matrix ι ι v.Completion) :=
-    {M | exp (-ε) < ‖M.det‖ ∧ ∀ i j, ‖M i j‖ < exp (-w i) * exp (w j + ε)}
-  have hop : IsOpen U := by
-    simp only [U, Set.ofPred_and, Set.ofPred_forall]
-    refine (isOpen_lt continuous_const continuous_id.matrix_det.norm).inter ?_
-    exact isOpen_iInter_of_finite fun i => isOpen_iInter_of_finite fun j =>
-      isOpen_lt (continuous_id.matrix_elem i j).norm continuous_const
-  have hm : (1 : Matrix ι ι v.Completion) ∈ U := by
-    refine ⟨by simpa, fun i j => ?_⟩
-    by_cases hij : i = j
-    · subst j
-      rw [Matrix.one_apply_eq, norm_one, ← exp_add, neg_add_cancel_left, one_lt_exp_iff]
-      exact hε
-    · rw [Matrix.one_apply_ne hij, norm_zero]
-      positivity
-  obtain ⟨x, hxdet, hx⟩ := (denseRange_evalMatrix b f hd).exists_mem_open hop ⟨1, hm⟩
-  have hb : b.det x ≠ 0 := by
-    intro h
-    rw [← det_evalMatrix_mul b, h, map_zero, mul_zero, norm_zero] at hxdet
-    exact (exp_pos _).not_gt hxdet
-  obtain ⟨a, rfl⟩ := exists_basis_det b hb
-  exact ⟨a, hxdet, fun i j => (hx i j).le⟩
-
-theorem le_logDet_weighted
-    (b : Basis ι K V) (f : ι → V →ₗ[K] v.Completion)
-    (hd : (evalMatrix f b).det ≠ 0) (w : ι → ℝ)
-    (h : ∀ x i, ‖f i x‖ ≤ exp (-w i) * g x) :
-    log ‖(evalMatrix f b).det‖ + (∑ i, w i) -
-      finrank K V * arch v (log (finrank K V)) ≤ logDet v g b :=
-  tests_le_logDet (α := NormedField.toAbsoluteValue _)
-    (isSeminorm_completion v) f w h b hd
-
-theorem IsGauge.logDet_le_weighted (hg : IsGauge v g)
-    (b : Basis ι K V) (f : ι → V →ₗ[K] v.Completion)
-    (hd : (evalMatrix f b).det ≠ 0) (w : ι → ℝ)
-    (h : ∀ x (t : ℝ), 0 < t → (∀ i, ‖f i x‖ ≤ exp (-w i) * t) → g x ≤ t) :
-    logDet v g b ≤ log ‖(evalMatrix f b).det‖ + (∑ i, w i) := by
-  refine le_of_forall_pos_le_add (fun ε hε => ?_)
-  let δ := ε / (1 + Fintype.card ι)
-  have hδ : 0 < δ := by unfold δ; positivity
-  have eδ : δ * (1 + Fintype.card ι) = ε := div_mul_cancel₀ ε (by positivity)
-  obtain ⟨a, ha, hf⟩ := exists_basis_evalMatrix b f hd w hδ
-  have hdet := (le_log_iff_exp_le ((exp_pos _).trans ha)).mpr ha.le
-  rw [← det_evalMatrix_mul b f a, norm_mul, Place.norm_algebraMap, ← abv_place,
-    log_mul (norm_ne_zero_iff.mpr hd) (det_pos ..).ne'] at hdet
-  have hu := hg.logDet_le_of_basis a (fun i => w i + δ)
-    (fun i => h _ _ (exp_pos _) (fun j => hf j i))
-  rw [hg.logDet_change b a, Finset.sum_add_distrib, Finset.sum_const,
-    Finset.card_univ, nsmul_eq_mul] at hu
-  linear_combination hu + hdet + eδ
-
-theorem isGauge_of_weighted (hg : IsSeminorm v g)
-    (b : Basis ι K V) (f : ι → V →ₗ[K] v.Completion)
-    (hd : (evalMatrix f b).det ≠ 0) (w : ι → ℝ)
-    (h : ∀ x i, ‖f i x‖ ≤ exp (-w i) * g x) : IsGauge v g := by
-  let M := evalMatrix f b
-  obtain ⟨c, hc⟩ := exists_exp_upper (fun ij : ι × ι => ‖M⁻¹ ij.1 ij.2‖ * exp (-w ij.2))
-  refine isGauge_of_basis hg b (arch v (log (Fintype.card ι)) + c) (fun x i => ?_)
-  have e : algebraMap K v.Completion (b.repr x i) = ∑ j, M⁻¹ i j * f j x := by
-    have hmat := Matrix.nonsing_inv_mul_cancel_left M
-      ((b.toMatrix (fun _ : Unit => x)).map (algebraMap K v.Completion))
-      (isUnit_iff_ne_zero.mpr hd)
-    unfold M at hmat
-    rw [evalMatrix_mul] at hmat
-    exact congrArg (fun N => N i ()) hmat.symm
-  rw [abv_place, ← Place.norm_algebraMap, e, exp_add, mul_assoc]
-  refine (isSeminorm_completion v).sum_bound' (mul_nonneg (exp_pos _).le (hg.nonneg _))
-    (fun j => ?_)
-  rw [norm_mul]
-  refine (mul_le_mul_of_nonneg_left (h x j) (norm_nonneg _)).trans ?_
-  rw [← mul_assoc]
-  exact mul_le_mul_of_nonneg_right (hc (i,j)) (hg.nonneg _)
-
-/-- Lower estimate and upper estimate (with a common log error `c` on the upper side). -/
-theorem IsGauge.logDet_weighted (hg : IsGauge v g)
-    (b : Basis ι K V) (f : ι → V →ₗ[K] v.Completion)
-    (hd : (evalMatrix f b).det ≠ 0) (w : ι → ℝ) (c : ℝ)
-    (hl : ∀ x i, ‖f i x‖ ≤ exp (-w i) * g x)
-    (hu : ∀ x (t : ℝ), 0 < t → (∀ i, ‖f i x‖ ≤ exp (-w i) * t) → g x ≤ exp c * t) :
-    logDet v g b - (log ‖(evalMatrix f b).det‖ + (∑ i, w i)) ∈
-      Set.Icc (-(finrank K V * arch v (log (finrank K V)))) (finrank K V * c) := by
-  constructor
-  · linear_combination le_logDet_weighted b f hd w hl
-  have h := (hg.scale (exp_pos (-c))).logDet_le_weighted b f hd w (by
-    intro x t ht hx
-    rw [exp_neg]
-    exact (inv_mul_le_iff₀ (exp_pos _)).mpr (hu _ _ ht hx))
-  rw [hg.logDet_scale] at h
-  linear_combination h
 
 /-! ## Existence of rounding budgets -/
 

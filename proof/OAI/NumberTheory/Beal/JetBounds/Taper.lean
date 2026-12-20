@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Sweep
 public import OAI.NumberTheory.Beal.JetBounds.Lowering
@@ -52,7 +52,7 @@ theorem stable (t u : ℝ) : (S.mixed τ t u).Stable :=
 
 theorem mixed_le (fit : Fits H t u) : S.mixed τ t u ≤ S.layer τ 2 H :=
   sup_le
-    ((T.one_le_two ..).trans (T.jet_mono _ _ _
+    ((T.one_le_two _ _ _).trans (T.jet_mono _ _ _
       (S.C.mono le_rfl (fit.1.trans fit.2.1) fit.2.2)))
     (T.jet_mono _ _ _ (S.C.mono le_rfl fit.1 (fit.2.1.trans fit.2.2)))
 
@@ -68,7 +68,7 @@ theorem full_low : (S.C.rect D H).Low (threshold v.resPrime 0) := by
 
 theorem wrap (fit : Fits H t u) :
     T.C.star v.resPrime.val (S.mixed τ t u) ≤ S.layer τ 1 u := by
-  rw [T.star_p _ S.full_low ((S.mixed_le τ fit).trans (T.jet_le ..))]
+  rw [T.star_p _ S.full_low ((S.mixed_le τ fit).trans (T.jet_le _ _ _ _))]
   refine (T.C.star_anti (S.stable τ _ _) (P.eta_dvd_xi (0,emb v τ))).trans ?_
   exact T.C.star_merge rfl (T.kill_one _ (s := (0,_)) (Nat.zero_le _) _) (T.cancel ..)
 
@@ -77,8 +77,8 @@ theorem killed (fit : Fits H t u) :
   rw [sq, Coeff.star_mul]
   refine T.C.kill_down (S.wrap τ fit) ?_
   have h : S.layer τ 1 u ≤ S.layer τ 2 H :=
-    (T.one_le_two ..).trans (le_sup_right.trans (S.mixed_le τ fit))
-  rw [T.star_p _ S.full_low (h.trans (T.jet_le ..))]
+    (T.one_le_two _ _ _).trans (le_sup_right.trans (S.mixed_le τ fit))
+  rw [T.star_p _ S.full_low (h.trans (T.jet_le _ _ _ _))]
   exact T.C.kill_dvd (T.kill_one _ (s := (0,_)) (Nat.zero_le _) _) (P.eta_dvd_xi (0,emb v τ))
 
 theorem unit (c : 𝓞 K) (hc : v.abv (τ⁻¹ (c:K)) = 1) (t u : ℝ) :
@@ -127,9 +127,9 @@ theorem unit_probe (fit : Fits H t u) (c : 𝓞 K) (hc : v.abv (τ⁻¹ (c:K)) =
     (S.low_spec τ fit).1, Frame.lit_mulBy, S.unit τ c hc]
 
 theorem supply_probe (fit : Fits H t u) (ht : W.Typed a.all x) (hf : W.At 0 x)
-    (hx : W.Supplies a.cut (S.mixed τ t u) (T.push W x)) :
-    W.Supplies a.cut (S.probe τ t u) (fun i w => modO N (x i w)) := by
-  have hi : W.Supplies a.cut ((S.lowProbe τ t u).pull (down (two_dvd v b)))
+    (hx : W.SuppliesAtCut a.cut (S.mixed τ t u) (T.push W x)) :
+    W.SuppliesAtCut a.cut (S.probe τ t u) (fun i w => modO N (x i w)) := by
+  have hi : W.SuppliesAtCut a.cut ((S.lowProbe τ t u).pull (down (two_dvd v b)))
       (fun i w => modO _ (x i w)) := by
     rw [(S.low_spec τ fit).1]
     exact Frame.supply_lit ht hf hx
@@ -141,13 +141,14 @@ theorem supply_probe (fit : Fits H t u) (ht : W.Typed a.all x) (hf : W.At 0 x)
 
 /-! ## Gate supply -/
 
+set_option maxHeartbeats 800000 in
 theorem supply [Profiles] {l r : ℝ} (c : 𝓞 K)
     (hx : L.RealizesProfile W (.full a.left) ((a.leaf D).up 0 l) (τ⁻¹ • x))
     (hy : L.RealizesProfile W (.full a.right) ((a.leaf D).up 0 r) (τ⁻¹ • y))
     (fit : Fits H t u) (hl : 0 ≤ l) (hr : 0 ≤ r)
     (gate : (t ≤ (1-a.η)/2 * (l+r) ∧ u ≤ (1-a.η)/2 * min l r) ∨
       ((v.resPrime.val : 𝓞 K) ∣ c ∧ u ≤ (1-a.η)/2 * (l+r))) :
-    W.Supplies a.cut (S.probe τ t u) (fun i w => modO N ((c • (x*y)) i w)) := by
+    W.SuppliesAtCut a.cut (S.probe τ t u) (fun i w => modO N ((c • (x*y)) i w)) := by
   refine S.supply_probe τ fit ?_ ?_ ?_
   · exact (((Ready.typed hx).mono a.left_le).mul
       ((Ready.typed hy).mono a.right_le)).map (fun _ z => c*z)
@@ -155,11 +156,12 @@ theorem supply [Profiles] {l r : ℝ} (c : 𝓞 K)
   have hw (s : ℝ) (hs : 0 ≤ s) :
       (S.C.rect D s).Wants (freq v κ 0) D s := by rw [freq_zero]; exact S.C.wants hs
   rcases gate with gate | gate
-  · refine Frame.supply_smul (S.stable τ t u) ?_ c
+  · refine Frame.supply_smul (T := T) (c := a.cut) (x := x*y) (W := W) (S.stable τ t u) ?_ c
     exact World.supplies_sup.mpr
       ⟨S.ready.mul_one (Nat.zero_le _) hx hy hl hr (hw t (fit.1.trans fit.2.1)) gate.1,
        S.ready.mul_two (Nat.zero_le _) hx hy hl hr (hw u fit.1) gate.2⟩
-  · refine Frame.supply_star ((S.ready.mul_one (Nat.zero_le _) hx hy hl hr
+  · refine Frame.supply_star (T := T) (c := a.cut) (x := x*y) (W := W) (a := c)
+      ((S.ready.mul_one (Nat.zero_le _) hx hy hl hr
       (hw u fit.1) gate.2).mono ?_)
     exact (T.C.star_anti (S.stable τ t u) (by
       simpa using map_dvd P.of gate.1)).trans (S.wrap τ fit)
@@ -193,10 +195,10 @@ theorem cap_joint (t u : Gal(K/ℚ) → ℝ) (fit : ∀ τ ∈ s, Fits H (t τ) 
       le_rfl (emb v) (fun _ => S.C.rect D H),
     Finset.mul_sum]
   · exact Finset.sum_congr rfl fun τ h => S.cap_cool τ (fit τ h) hd
-  · exact fun τ h => (cool_le ..).trans (S.mixed_le τ (fit τ h))
+  · exact fun τ h => (cool_le _ _).trans (S.mixed_le τ (fit τ h))
   · exact fun _ _ _ _ h eq => False.elim (h (emb_inj v eq))
-  · exact Finset.sup_le fun τ h => (cool_le ..).trans
-      ((S.mixed_le τ (fit τ h)).trans (T.jet_le ..))
+  · exact Finset.sup_le fun τ h => (cool_le _ _).trans
+      ((S.mixed_le τ (fit τ h)).trans (T.jet_le _ _ _ _))
 
 def pack [Profiles] (S : Taper T a D H N) : L.TaperPack a D H N where
   jet τ t u := (S.probe τ t u).raw

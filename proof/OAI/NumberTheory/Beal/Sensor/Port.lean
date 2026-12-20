@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Sensor.NoiseProfile
 
@@ -50,8 +50,6 @@ theorem channel_eq_cap (h : ∀ k ≠ j, c.cap r ≤ p.line k r) :
 
 theorem channel_upper : p.channel c false j = c.cap := by
   ext r; simp [channel]
-
-theorem depth_nonneg : 0 ≤ p.depth c lower j r := listen_nonneg
 
 theorem measurable_line : Measurable (p.line j) :=
   measurable_const.add (measurable_const.div measurable_id')

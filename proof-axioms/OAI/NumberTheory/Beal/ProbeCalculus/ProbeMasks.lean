@@ -1,9 +1,9 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeFocus
 
 @[expose] public section
 noncomputable section
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
 set_option autoImplicit false
@@ -114,4 +114,4 @@ theorem has_focus_iff {P : Probe L J X} (h : J ≤ I)
   exact ⟨fun hx => by simpa using hx.sub hf, fun hx => by simpa using hf.add hx⟩
 
 end World
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

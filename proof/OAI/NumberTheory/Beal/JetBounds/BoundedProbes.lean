@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Descent
 public import OAI.NumberTheory.Beal.Cone.Geometry
@@ -192,7 +192,7 @@ theorem defect_le_cap (P Q : BProbe L I X) : P.defect Q ≤ P.cap := by
 theorem defect_triangle (P Q R : BProbe L I X) :
     P.defect R ≤ P.defect Q + Q.defect R := by
   rw [← scale_le u I, map_add, scale_defect, scale_defect, scale_defect]
-  exact Probe.defect_triangle ..
+  exact Probe.defect_triangle _ _ _
 
 theorem defect_mono {P' Q' : BProbe L I X} (hp : P ≤ P') (hq : Q' ≤ Q) :
     P.defect Q ≤ P'.defect Q' := by
@@ -202,7 +202,7 @@ theorem defect_mono {P' Q' : BProbe L I X} (hp : P ≤ P') (hq : Q' ≤ Q) :
 theorem defect_sup_right (P Q R : BProbe L I X) :
     (P ⊔ R).defect (Q ⊔ R) ≤ P.defect Q := by
   rw [← scale_le u I, scale_defect, scale_defect]
-  exact Probe.defect_sup_right ..
+  exact Probe.defect_sup_right _ _ _
 
 theorem defect_sup {P Q P' Q' : BProbe L I X} :
     (P ⊔ P').defect (Q ⊔ Q') ≤ P.defect Q + P'.defect Q' := by
@@ -229,7 +229,7 @@ theorem len_pull (F : BProbe L I Y) :
   simpa only [Probe.cap_zero] using Probe.cap_pull_le f F.raw F.floor
 
 def pull (F : BProbe L I Y) (f : ∀ i, X i →+ Y i) : BProbe L I X :=
-  ⟨F.raw.pull 0 f, Probe.tap_le_pull ..,
+  ⟨F.raw.pull 0 f, Probe.tap_le_pull _ _ _,
     let ⟨r, h⟩ := F.bd; ⟨r, (len_pull f F).trans h⟩⟩
 
 theorem raw_pull (F : BProbe L I Y) : (F.pull f).raw = F.raw.pull 0 f := rfl
@@ -251,7 +251,7 @@ theorem pull_finset_sup (s : Finset κ) (p : κ → BProbe L I Y) :
 theorem defect_pull_le (F G : BProbe L I Y) :
     (F.pull f).defect (G.pull f) ≤ F.defect G := by
   rw [← scale_le u I, scale_defect, scale_defect]
-  exact Probe.defect_pull_le ..
+  exact Probe.defect_pull_le _ _ _ _
 
 theorem cap_pull_le (F : BProbe L I Y) : (F.pull f).cap ≤ F.cap := by
   simpa only [pull_bot, defect_bot] using defect_pull_le f F ⊥
@@ -440,7 +440,7 @@ theorem cool_pull (F : BProbe L I Y) (f : ∀ i, X i →+ Y i) (t : ℝ) :
     (F.pull f).cool t = (F.cool t).pull f := by
   apply raw_injective
   simp only [cool, raw_pull, Probe.pull_sup, Probe.shift_pull, zero_add, Probe.pull_tap]
-  rw [← Probe.pull_raise, sup_eq_left.mpr (Probe.tap_le_pull ..)]
+  rw [← Probe.pull_raise, sup_eq_left.mpr (Probe.tap_le_pull _ _ _)]
   intro r _
   simp
 

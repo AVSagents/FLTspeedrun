@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchUncross
 import Mathlib.Tactic.Positivity
@@ -111,10 +111,6 @@ variable {m n : ℕ} {x y : ℝ}
 
 theorem refl (m x) : Almost m x x :=
   ⟨0, Above.zero _, by rw [sub_self, sub_zero]; exact Below.zero _⟩
-
-theorem mono (h : Almost m x y) (e : n ≤ m) : Almost n x y := by
-  obtain ⟨z,a,b⟩ := h
-  exact ⟨z,a.mono (by omega),b.mono (by omega)⟩
 
 theorem trans {z} (h : Almost (m+1) x y) (j : Almost (m+1) y z) :
     Almost m x z := by

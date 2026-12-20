@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Lower
 public import OAI.NumberTheory.Beal.JetBounds.Gate
@@ -87,24 +87,24 @@ theorem push_smul (T : Frame L.series P b) (x : W.Val (fun _ => 𝓞 K)) (a : �
     T.push W (a • x) = fun i w => T.global i a * T.push W x i w :=
   funext fun i => funext fun _ => map_mul (T.global i) _ _
 
-theorem supply_smul (h : A.Stable) (hx : W.Supplies c A (T.push W x)) (a : 𝓞 K) :
-    W.Supplies c A (T.push W (a • x)) := by
+theorem supply_smul (h : A.Stable) (hx : W.SuppliesAtCut c A (T.push W x)) (a : 𝓞 K) :
+    W.SuppliesAtCut c A (T.push W (a • x)) := by
   rw [push_smul]
   exact hx.mul_const h _
 
-theorem supply_star {a : 𝓞 K} (hx : W.Supplies c (T.C.star (P.of a) A) (T.push W x)) :
-    W.Supplies c A (T.push W (a • x)) := by
+theorem supply_star {a : 𝓞 K} (hx : W.SuppliesAtCut c (T.C.star (P.of a) A) (T.push W x)) :
+    W.SuppliesAtCut c A (T.push W (a • x)) := by
   rw [push_smul]
   exact hx.image.congr <| (T.compatible a).mono fun i hi =>
     funext fun w => congrArg (· * T.push W x i w) hi
 
 theorem supply_exact {t : ℝ} (hc : A.Ceil t) (hx : W.HasTapMod c t 0 x) :
-    W.Supplies c A (T.push W x) :=
+    W.SuppliesAtCut c A (T.push W x) :=
   (hx.send_exact (fun i => (T.global i).toAddMonoidHom)).mono (Probe.focus_mono c.le hc)
 
 theorem supply_lit (ht : W.Typed c.I x) (hf : W.At 0 x)
-    (hx : W.Supplies c A (T.push W x)) :
-    W.Supplies c (A.pull T.lit) (fun i w => modO _ (x i w)) :=
+    (hx : W.SuppliesAtCut c A (T.push W x)) :
+    W.SuppliesAtCut c (A.pull T.lit) (fun i w => modO _ (x i w)) :=
   World.supplies_pull.mpr
     ⟨World.supplies_bot.mpr (World.has_tap.mpr ⟨ht.map _, hf.map _⟩), hx⟩
 
@@ -131,7 +131,7 @@ variable {m : ℕ} {τ : Gal(K/ℚ)} {g : Strip b} {f : ℝ → ℝ}
 include h
 
 theorem iff_realizesProfile (hm : m ≤ b.shifts) (ht : W.Typed c.I x) (hf : W.At 0 x) :
-    W.Supplies c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) ↔
+    W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) ↔
       L.RealizesProfile W c (fun r => g (r / freq v κ m)) (τ⁻¹ • x) := by
   rw [T.one_eq_ghost c.J (s := (m,_)) hm]
   exact h.real hm τ g c x ht hf
@@ -151,7 +151,7 @@ variable [Profiles]
 theorem of_realizesProfile (hm : m ≤ b.shifts) (hx : L.RealizesProfile W c f (τ⁻¹ • x))
     (hw : Window 0 f)
     (le : ∀ r, 0 < r → g r ≤ f (freq v κ m * r)) :
-    W.Supplies c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) := by
+    W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) := by
   apply (h.iff_realizesProfile hm (typed hx) (floor hx)).mpr
   apply hx.mono hw.toRadial (scaled_win h.pos m g).toRadial
   intro r hr
@@ -159,7 +159,7 @@ theorem of_realizesProfile (hm : m ≤ b.shifts) (hx : L.RealizesProfile W c f (
   rw [mul_div_cancel₀ _ (freq_pos h.pos).ne']
 
 theorem realizesProfile (hm : m ≤ b.shifts) (ht : W.Typed c.I x) (hf : W.At 0 x)
-    (hx : W.Supplies c (T.jet c.J (m,emb v τ) 1 g) (T.push W x))
+    (hx : W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x))
     (hw : Window 0 f) (le : ∀ r, 0 < r → f (freq v κ m * r) ≤ g r) :
     L.RealizesProfile W c f (τ⁻¹ • x) := by
   refine ((h.iff_realizesProfile hm ht hf).mp hx).mono

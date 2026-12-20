@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
 import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
@@ -82,8 +82,6 @@ def AtMost (p : Price K S) (x : Obj K S) (b : ℝ) : Prop :=
 
 variable {p : Price K S} {x : Obj K S} {b b' : ℝ}
   {I : Type} [Finite I] {L : Layout S X} {g : I → S}
-
-lemma AtMost.zero : AtMost p 0 b := fun h => (h rfl).elim
 
 lemma AtMost.mono (h : AtMost p x b) (le : b ≤ b') : AtMost p x b' :=
   fun hx => (h hx).trans le

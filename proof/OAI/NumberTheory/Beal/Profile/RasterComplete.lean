@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterDensity
 
 @[expose] public section
@@ -101,8 +101,8 @@ lemma pull (hf : Completion a f P) (hh : a ≤ h) (hc : Score L c k) :
   exact ⟨_, _, cg.pull hh hc,
     (cost_bend_le _ hf.radial cg.radial hh hc.nonneg).trans h₁,
     (cost_bend_le _ cg.radial hf.radial hh hc.nonneg).trans h₂,
-    (Probe.defect_pull_le ..).trans h₃,
-    (Probe.defect_pull_le ..).trans h₄⟩
+    (Probe.defect_pull_le _ _ _ _).trans h₃,
+    (Probe.defect_pull_le _ _ _ _).trans h₄⟩
 
 lemma shift (hf : Completion a f P) (t : ℝ) :
     Completion (a + t) (fun r => f r + t) (P.shift (up t)) := by

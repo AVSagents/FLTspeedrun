@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.LogHaar
 
 @[expose] public section
@@ -130,29 +130,6 @@ lemma Radial.tilt (hf : Radial a f) (ht : 0 ≤ t) :
     (fun _ _ => le_max_left ..)
     (fun _ hr => max_le (hf.le hr) (sub_le_self _ (div_nonneg ht hr.le)))
 
-lemma Window.raise (hf : Window a f) (h : a ≤ b) :
-    Window b (fun r => max b (f r)) := by
-  simpa only [max_eq_left h] using (Window.const b).sup₂ hf
-
-lemma Window.add (hf : Window a f) (hg : Window b g) :
-    Window (a + b) (fun r => f r + g r) :=
-  hf.map₂ (φ := (· + ·)) hg (measurable_fst.add measurable_snd) add_le_add
-
-lemma Window.shift (hf : Window a f) (t : ℝ) :
-    Window (a + t) (fun r => f r + t) :=
-  hf.add (.const _)
-
-lemma Window.const_mul (hf : Window a f) (ht : 0 ≤ t) :
-    Window (t * a) (fun r => t * f r) :=
-  hf.map₂ (φ := fun x _ => t * x) hf (measurable_const.mul measurable_fst)
-    (fun h _ => mul_le_mul_of_nonneg_left h ht)
-
-lemma Window.tilt (hf : Window a f) (ht : 0 ≤ t) :
-    Window a (fun r => max a (f r - t / r)) :=
-  hf.of_le (measurable_const.max (hf.measurable.sub (measurable_const.div measurable_id')))
-    (fun _ _ => le_max_left ..)
-    (fun _ hr => max_le (hf.le hr) (sub_le_self _ (div_nonneg ht hr.le)))
-
 lemma Radial.dilate (hf : Radial a f) (ht : 0 < t) :
     Radial a (fun r => f (t * r)) := by
   refine ⟨hf.measurable.comp (by fun_prop), fun _ hr => hf.le (mul_pos ht hr), ?_, ?_⟩
@@ -207,10 +184,6 @@ lemma integral_rise {μ : Measure ℝ} (hs : MeasurableSet s) :
     · rw [rise_of_notMem _ _ h, indicator_of_notMem h, sub_self]
   rw [e, integral_indicator hs, setIntegral_const, smul_eq_mul]
 
-lemma IsBand.pos (h : IsBand s) {r : ℝ} (hr : r ∈ s) : 0 < r := by
-  obtain ⟨l, hl, hl'⟩ := h.lower
-  exact hl.trans_le (hl' hr)
-
 lemma IsBand.compactRange (h : IsBand s) :
     ∃ l u, 0 < l ∧ l < u ∧ s ⊆ Icc l u := by
   obtain ⟨l, hl, hl'⟩ := h.lower
@@ -237,9 +210,6 @@ lemma isBand_Icc (ha : 0 < a) (b : ℝ) : IsBand (Icc a b) :=
 lemma isBand_Ico (ha : 0 < a) (b : ℝ) : IsBand (Ico a b) :=
   (isBand_Icc ha b).subset Ico_subset_Icc_self measurableSet_Ico
 
-lemma IsBand.empty : IsBand (∅ : Set ℝ) :=
-  (isBand_Icc one_pos 1).subset (empty_subset _) (by simp)
-
 lemma IsBand.near (h : IsBand s) :
     ∀ᶠ r in 𝓝[>] (0 : ℝ), r ∉ s := by
   obtain ⟨l, hl, hl'⟩ := h.lower
@@ -250,20 +220,6 @@ lemma IsBand.far (h : IsBand s) : ∀ᶠ r in atTop, r ∉ s := by
   obtain ⟨u, hu⟩ := h.upper
   filter_upwards [eventually_gt_atTop u] with r hr
   exact fun hr' => not_lt.mpr (hu hr') hr
-
-lemma IsBand.union {s' : Set ℝ} (h : IsBand s) (h' : IsBand s') :
-    IsBand (s ∪ s') := by
-  obtain ⟨l, hl, hls⟩ := h.lower
-  obtain ⟨l', hl', hls'⟩ := h'.lower
-  obtain ⟨u, hus⟩ := h.upper
-  obtain ⟨u', hus'⟩ := h'.upper
-  refine ⟨h.measurable.union h'.measurable, ⟨min l l', lt_min hl hl', ?_⟩, ⟨max u u', ?_⟩⟩
-  · rintro _ (hr | hr)
-    · exact mem_Ici.mpr <| (min_le_left _ _).trans (mem_Ici.mp (hls hr))
-    · exact mem_Ici.mpr <| (min_le_right _ _).trans (mem_Ici.mp (hls' hr))
-  · rintro _ (hr | hr)
-    · exact mem_Iic.mpr <| le_trans (mem_Iic.mp (hus hr)) (le_max_left _ _)
-    · exact mem_Iic.mpr <| le_trans (mem_Iic.mp (hus' hr)) (le_max_right _ _)
 
 lemma IsBand.dilate (h : IsBand s) (ht : 0 < t) :
     IsBand ((fun r => t * r) ⁻¹' s) := by

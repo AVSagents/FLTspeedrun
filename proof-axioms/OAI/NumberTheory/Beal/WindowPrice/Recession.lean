@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Mix
 
@@ -43,10 +43,6 @@ def premium (v : FinPlace K) (κ : ℝ) : Test K A →+ ℝ :=
 
 @[simp] theorem premium_run (c : Cmd K A) (h : ℝ) :
     (run c h).premium v κ = c.premium v κ := by simp [run, premium]
-
-theorem premium_of {x : Test K A} (hx : x.All (fun w => w.slope v κ = 0)) :
-    x.premium v κ = 0 := by
-  induction x using Test.induct2 <;> simp_all
 
 theorem Mix.premium {a b : ℝ} {x y z : Test K A} (h : Mix a b x y z)
     (v : FinPlace K) (κ : ℝ) :
@@ -109,12 +105,6 @@ theorem dom_premium (x : Test K A) :
     (P.W v κ).cost x ≤ P.C.cost x + x.premium v κ :=
   ((P.W_transfer v hκ).cost_le_of_ub (fun _ => x.read_ub_strip _)).trans
     (add_le_add_left ((P.dom v hκ x.pure_strip).trans_eq (P.C_strip x)) _)
-
-theorem dom_unit {x : Test K A} (hx : x.All (fun w => v.abv w.d = 1)) :
-    (P.W v κ).cost x ≤ P.C.cost x := by
-  have e : x.premium v κ = 0 :=
-    Test.premium_of fun _ _ _ hw => by simp [Win.slope, hx _ _ _ hw]
-  simpa [e] using P.dom_premium v hκ x
 
 open scoped Topology in
 theorem recession {x y z : Test K A} (h : Test.Mix 1 1 x y z) :

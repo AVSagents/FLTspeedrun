@@ -1,9 +1,9 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationSupplies
 
 @[expose] public section
 noncomputable section
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
 set_option autoImplicit false
@@ -124,4 +124,4 @@ theorem Probe.mk_le_mk [Costs] {P Q : Raw L X} :
   · rintro h W x ⟨hx,hq⟩
     exact ⟨hx,hx.1,(hx.2.and hq.2).mono fun _ hc => h _ _ _ hc.1 hc.2⟩
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

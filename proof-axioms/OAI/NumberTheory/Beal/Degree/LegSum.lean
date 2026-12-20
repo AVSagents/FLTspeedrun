@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.AtSite
 
@@ -11,11 +11,6 @@ theorem space_sum (s : Finset ι) (M : ι → Leg L X) :
     (∑ i ∈ s, M i).space = ∏ i ∈ s, (M i).space := by
   classical
   induction s using Finset.induction_on <;> simp [*]
-
-theorem comap_sum (s : Finset ι) (M : ι → Leg L X) (p : Y → X) :
-    (∑ i ∈ s, M i).comap p = ∑ i ∈ s, (M i).comap p :=
-  map_sum (⟨⟨fun m : Leg L X => m.comap p, comap_zero _⟩,
-    fun _ _ => comap_add ..⟩ : Leg L X →+ Leg L Y) M s
 
 -- See also `BoseSlice.atSite_sum`.
 theorem place_sum (s : Finset ι) (M : ι → Leg L X) (a : Plane) :

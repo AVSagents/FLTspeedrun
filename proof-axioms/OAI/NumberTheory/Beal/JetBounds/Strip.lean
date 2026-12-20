@@ -1,3 +1,4 @@
+-- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 /-
 Compare Mathlib.Dynamics.Circle.RotationNumber.TranslationNumber.
 Boilerplate for sup_apply and inf_apply.
@@ -110,9 +111,6 @@ theorem le_of_pos (h : ∀ r, 0 < r → f r ≤ g r) : f ≤ g := by
   · exact h r hr
   · rw [f.off hr, g.off hr]
 
-theorem Ceil.of_le (h : g.Ceil t) (hle : f ≤ g) : f.Ceil t :=
-  fun r hr => (hle r).trans (h r hr)
-
 theorem On.of_le (h : g.On D) (hle : f ≤ g) : f.On D :=
   fun {r} hr => ((hle r).trans_eq (h hr)).antisymm (f.nonneg r)
 
@@ -146,9 +144,6 @@ instance : Lattice (Strip b) :=
 
 @[simp] theorem inf_apply (f g : Strip b) (r : ℝ) :
     (f ⊓ g) r = min (f r) (g r) := rfl
-
-theorem On.sup (h : f.On D) (h' : g.On D) : (f ⊔ g).On D :=
-  fun _ hr => by rw [sup_apply, h hr, h' hr, max_self]
 
 theorem disjoint_iff : Disjoint f g ↔ ∀ r, f r = 0 ∨ g r = 0 := by
   rw [disjoint_iff_inf_le, le_def]

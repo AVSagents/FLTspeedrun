@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.SetTheory.Cardinal.NatCard
 public import Mathlib.Basic.Finite.Prod
@@ -103,11 +103,6 @@ def bool : Codec Bool where
   idx := Unit
   val b _ := b
   inj _ _ h := congrFun h ()
-
-def trivial (α : Type) [Subsingleton α] : Codec α where
-  idx := Empty
-  val _ := Empty.elim
-  inj _ _ _ := Subsingleton.elim _ _
 
 def restrict (f : β → α) (hf : Function.Injective f) : Codec β where
   idx := c.idx
@@ -330,9 +325,6 @@ theorem mono (h : Test w S k P) {k' : ℕ} (hk : k ≤ k') : Test w S k' P :=
 theorem widen (h : Test w S k P) {w' : ℕ} (hw : w ≤ w') : Test w' S k P :=
   Bit.widen h hw
 
-theorem more (h : Test w S k P) (hs : S ⊆ D) : Test w D k P :=
-  Bit.more h hs
-
 theorem const (p : Prop) : Test w S k (fun _ => p) := Bit.const _
 
 theorem congr (h : Test w S k P) {Q : σ → Prop} (he : ∀ s, P s ↔ Q s) : Test w S k Q :=
@@ -362,9 +354,6 @@ theorem mono (h : Digits w S k x) {k' : ℕ} (hk : k ≤ k') : Digits w S k' x :
 
 theorem widen (h : Digits w S k x) {w' : ℕ} (hw : w ≤ w') : Digits w' S k x :=
   fun i => (h i).widen hw
-
-theorem more (h : Digits w S k x) (hs : S ⊆ D) : Digits w D k x :=
-  fun i => (h i).more hs
 
 theorem const (a : ℤ) : Digits w S k (fun _ => a) := fun _ => Bit.const _
 

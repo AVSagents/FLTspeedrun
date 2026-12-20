@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
@@ -51,11 +51,5 @@ theorem pull_le_iff_of_surjective (h : tap a ≤ G)
     (hf : ∀ᶠ i in u, Function.Surjective (f i)) :
     F.pull a f ≤ G.pull a f ↔ F ≤ G := by
   rw [← defect_eq_zero, defect_pull_of_surjective f h hf, defect_eq_zero]
-
-theorem pull_eq_iff_of_surjective (h : tap a ≤ F) (h' : tap a ≤ G)
-    (hf : ∀ᶠ i in u, Function.Surjective (f i)) :
-    F.pull a f = G.pull a f ↔ F = G := by
-  simp_rw [le_antisymm_iff, pull_le_iff_of_surjective f h hf,
-    pull_le_iff_of_surjective f h' hf]
 
 end OAI.NumberTheory.Beal.ProbeCalculus.Probe

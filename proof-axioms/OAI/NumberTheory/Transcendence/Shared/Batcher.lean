@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Data.Fin.Tuple.Basic
 public import Mathlib.Order.MinMax
@@ -380,19 +380,6 @@ theorem sort_monotone {α : Type*} [LinearOrder α] (b : ℕ) (x : Wires b α) :
   simp [cut, orderedBits] at hi hj
   exact hj.mpr (hi.trans (Nat.add_le_add_right hij k))
 
-/-- Odd-numbered intermediate blocks are sorted in descending order. -/
-theorem sort_antitone {α : Type*} [LinearOrder α] (b : ℕ) (x : Wires b α) :
-    Antitone (sort b false x) := by
-  intro i j hij
-  let cut := fun a : α ↦ decide (sort b false x j ≤ a)
-  have hmap := sort_map cut (cut_mono _) b false x
-  obtain ⟨k, _, hbits⟩ := sort_bits b false (cut ∘ x)
-  rw [hbits] at hmap
-  have hi := congrFun hmap i
-  have hj := congrFun hmap j
-  simp [cut, orderedBits] at hi hj
-  exact hi.mpr (lt_of_le_of_lt hij hj)
-
 end Correct
 
 /-!
@@ -411,11 +398,6 @@ def partner (j x : ℕ) : ℕ := x ^^^ 2 ^ j
 
 @[simp] theorem partner_partner (j x : ℕ) : partner j (partner j x) = x :=
   Nat.xor_xor_cancel_right x (2 ^ j)
-
-theorem partner_ne (j x : ℕ) : partner j x ≠ x := by
-  intro heq
-  have h := congrArg (fun y ↦ x ^^^ y) heq
-  simp [partner] at h
 
 /-- A comparator partner is a valid position in the same power-of-two array. -/
 theorem partner_lt {b j x : ℕ} (hx : x < 2 ^ b) (hj : j < b) : partner j x < 2 ^ b :=
@@ -696,17 +678,5 @@ theorem logbook_succ (x : Wires b α) (i : Fin (layers b).length) :
   simp only [logbook, Fin.val_succ, Fin.val_castSucc,
     List.take_succ_eq_append_getElem i.isLt, List.foldl_append]
   rfl
-
-theorem eq_logbook_iff (x : Wires b α) (w : Fin ((layers b).length + 1) → Wires b α) :
-    w = logbook x ↔ w 0 = x ∧
-      ∀ i : Fin (layers b).length, w i.succ = advance (w i.castSucc) ((layers b).get i) := by
-  constructor
-  · rintro rfl
-    exact ⟨logbook_first x, logbook_succ x⟩
-  · rintro ⟨h₀,h⟩
-    funext j
-    induction j using Fin.induction with
-    | zero => simp [h₀]
-    | succ i ih => rw [h,logbook_succ,ih]
 
 end OAI.NumberTheory.Transcendence.Batcher

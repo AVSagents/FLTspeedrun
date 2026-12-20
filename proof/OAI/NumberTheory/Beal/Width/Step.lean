@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Gradient
 public import OAI.NumberTheory.Beal.Segre.Laws
 public import OAI.NumberTheory.Beal.WindowPrice.Read
@@ -37,7 +37,7 @@ theorem pfx_typed (a i k) : ∀ᶠ _ : L.ι in L.U, r.large.env.Typed P.angle.al
 
 theorem interp_path :
     Read.Interp (1/2) (r.path L 0) (r.path L (2 * r.H)) (r.path L r.H) := by
-  refine (Read.interp_refl ..).sup (.sup ?_ ?_)
+  refine (Read.interp_refl _ _).sup (.sup ?_ ?_)
   · exact Read.interp_finset_sup fun _ _ => Read.interp_finset_sup fun _ _ =>
       Read.interp_finset_sup fun _ _ => Read.interp_tap _
         (up_mid (by unfold Setup.inp widen ig; ring))

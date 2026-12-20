@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.FullRank
 
@@ -82,7 +82,7 @@ theorem jet_le_block (s : Slot p K) (j : ℕ) (g : Strip b) :
 
 theorem jet_le (s : Slot p K) (j : ℕ) (g : Strip b) :
     T.jet I s j g ≤ T.F I g :=
-  (T.jet_le_block ..).trans (T.block_le ..)
+  (T.jet_le_block _ _ _ _).trans (T.block_le _ _ _ _)
 
 @[simp] theorem jet_bot (s : Slot p K) (j : ℕ) : T.jet I s j ⊥ = ⊥ := by simp [jet]
 
@@ -91,18 +91,11 @@ theorem jet_mono (s : Slot p K) (j : ℕ) : Monotone (T.jet I s j) :=
 
 theorem ceil_jet (s : Slot p K) (j : ℕ) (hc : g.Ceil t) :
     (T.jet I s j g).Ceil t :=
-  (T.ceil_F I g hc).of_le (T.jet_le ..)
-
-theorem jet_sup (s : Slot p K) (j : ℕ) (f g : Strip b) :
-    T.jet I s j (f ⊔ g) = T.jet I s j f ⊔ T.jet I s j g := by
-  simp only [jet, block, F_sup, Coeff.star_sup]
+  (T.ceil_F I g hc).of_le (T.jet_le _ _ _ _)
 
 theorem jet_cool (s : Slot p K) (j : ℕ) (g : Strip b) (ht : 0 ≤ t) :
     (T.jet I s j g).cool t = T.jet I s j (g.cool t) := by
   simp only [jet, block, Coeff.cool_star, T.F_cool I _ ht]
-
-theorem curved_jet (s : Slot p K) (j : ℕ) : Curved (T.jet I s j) :=
-  Curved.pull (Curved.pull (T.interp_F I) _) _
 
 theorem cancel (s : Slot p K) (g : Strip b) :
     T.C.star (P.eta s) (T.jet I s 2 g) = T.jet I s 1 g := by
@@ -155,11 +148,11 @@ theorem cap_mixed (hs : s.1 ≤ b.shifts) (hg : g ≤ f) :
   rw [← T.C.cap_add (P.eta s), T.C.ker_interval (hf.symm.trans_le le_sup_left) ?_,
     ← hf, Coeff.star_sup, T.kill_one I hs, cancel, bot_sup_eq,
     T.cap_one I hs, T.cap_one I hs, add_comm]
-  exact sup_le (T.jet_le ..) ((T.jet_le ..).trans (T.F_mono I hg))
+  exact sup_le (T.jet_le _ _ _ _) ((T.jet_le _ _ _ _).trans (T.F_mono I hg))
 
 theorem cap_two (hs : s.1 ≤ b.shifts) (g : Strip b) :
     (T.jet I s 2 g).cap = 2 * g.area := by
-  rw [two_mul, ← T.cap_mixed I hs le_rfl, sup_eq_right.mpr (T.one_le_two ..)]
+  rw [two_mul, ← T.cap_mixed I hs le_rfl, sup_eq_right.mpr (T.one_le_two _ _ _)]
 
 theorem jet_zero (hs : s.1 ≤ b.shifts) (g : Strip b) : T.jet I s 0 g = ⊥ := by
   simpa using T.kill_jet I hs (by decide : 0 ≤ 2) g
@@ -189,7 +182,7 @@ theorem cap_star_two (hs : s.1 ≤ b.shifts) (a : P.R) (g : Strip b) :
   conv_rhs => rw [← T.C.cap_add (P.eta s), Coeff.star_swap, cancel]
   rw [two_mul]
   refine add_le_add le_rfl (cap_mono (T.C.le_ker.mpr
-    ⟨T.C.star_mono _ (T.one_le_two ..), ?_⟩))
+    ⟨T.C.star_mono _ (T.one_le_two _ _ _), ?_⟩))
   rw [Coeff.star_swap, T.kill_one I hs, Coeff.star_bot]
 
 theorem le_cap_star_jet (hs : s.1 ≤ b.shifts) (hj : j ≤ 2)

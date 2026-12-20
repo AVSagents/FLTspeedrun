@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
@@ -22,21 +22,6 @@ lemma exists_split {S X : Type} [Finite X] [Nonempty X] (L : Layout S X) (i : S)
     exact h fun j hij => (j.property hij.symm).elim
   · apply (local_equiv_iff _).mp
     exact Local.prod (L.at_coord i).local_atom (local_pi fun j => (L.at_coord j).local_atom)
-
-lemma sum_log_card_leg {S X : Type} [Finite X] (L : Layout S X) :
-    ∑ i ∈ L.finite_supp.toFinset, Real.log (Nat.card (L.Leg i)) = Real.log (Nat.card X) := by
-  cases isEmpty_or_nonempty X with
-  | inl h =>
-    have : L.finite_supp.toFinset = ∅ := Finset.eq_empty_of_forall_notMem fun i hi =>
-      let ⟨x, _⟩ := L.finite_supp.mem_toFinset.mp hi; isEmptyElim x
-    simp [this]
-  | inr h =>
-    let e := L.legEquivOn L.finite_supp.toFinset (by simp)
-    rw [← Finset.sum_attach, Finset.attach_eq_univ, Nat.card_congr e,
-      Nat.card_pi, Nat.cast_prod, Real.log_prod]
-    · rfl
-    intro i _
-    exact Nat.cast_ne_zero.mpr Nat.card_pos.ne'
 
 /-- Collapse all legs. -/
 lemma map_const {S I X : Type} (L : Layout S X) (a : I) :
@@ -148,14 +133,6 @@ lemma move (L : Layout I X) (T : X → K) (f g : I → S) :
       ∑ i ∈ L.finite_supp.toFinset, W {f i,g i} * Real.log (Nat.card (L.Leg i)) :=
   p.move_on L T f g _ fun _ hi hn =>
     (hn (L.finite_supp.mem_toFinset.mpr hi)).elim
-
-/-- Uniform movement cost. -/
-lemma move_le (L : Layout I X) (T : X → K) (f g : I → S)
-    {d : ℝ} (hd : ∀ i ∈ L.supp, W {f i,g i} ≤ d) :
-    |p.real (L.map f) T - p.real (L.map g) T| ≤ d * Real.log (Nat.card X) := by
-  rw [← L.sum_log_card_leg, Finset.mul_sum]
-  exact (p.move ..).trans <| Finset.sum_le_sum fun i hi =>
-    mul_le_mul_of_nonneg_right (hd i (by simpa using hi)) (log_card_nonneg _)
 
 end general
 

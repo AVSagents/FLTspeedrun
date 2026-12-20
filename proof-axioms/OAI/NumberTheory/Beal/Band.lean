@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
@@ -83,10 +83,6 @@ theorem mem_scale : r ∈ I.scale c hc ↔ r/c ∈ I := by
 
 @[simp] theorem scale_one : I.scale 1 zero_lt_one = I := by
   ext <;> simp
-
-theorem scale_scale (d : ℝ) (hd : 0 < d) :
-    (I.scale c hc).scale d hd = I.scale (d*c) (mul_pos hd hc) := by
-  ext <;> simp [mul_assoc]
 
 end Band
 end OAI.NumberTheory.Beal

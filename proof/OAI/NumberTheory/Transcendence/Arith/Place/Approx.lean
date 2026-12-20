@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import OAI.NumberTheory.Transcendence.Arith.Place.Infinity
@@ -60,10 +60,6 @@ lemma denseRange_algebraMap_pi {v : ι → Place K} (hv : Injective v) :
     (hv.comp Subtype.val_injective)).exists_mem_open ho
     ⟨fun i => y i, fun i _ => (h i i.property).2⟩
   exact ⟨_, hle (fun i hi => hx (i := ⟨i,hi⟩) trivial), x, rfl⟩
-
-lemma denseRange_diagonal (K : Type*) [Field K] [NumberField K] :
-    DenseRange (algebraMap K ((v : Place K) → v.Completion)) :=
-  denseRange_algebraMap_pi injective_id
 
 lemma weak_approx {v : ι → Place K} (hv : Injective v) {s : Set ι} (hs : s.Finite)
     (a : (i : ι) → (v i).Completion) {ε : ι → ℝ} (hε : ∀ i ∈ s, 0 < ε i) :
@@ -141,49 +137,7 @@ lemma strong_approx (a : (v : FinPlace K) → v.place.Completion)
     rw [norm_neg]
     exact hv.1.trans hv.2
 
-lemma approx_set {s : Set (FinPlace K)} (hs : s.Finite)
-    (a : (v : FinPlace K) → v.place.Completion)
-    {ε : FinPlace K → ℝ} (hε : ∀ v ∈ s, 0 < ε v) :
-    ∃ x : K, (∀ v ∈ s, ‖algebraMap K _ x - a v‖ < ε v) ∧
-      ∀ v ∉ s, v.abv x ≤ 1 := by
-  let R v := if v ∈ s then ε v / 2 else 1
-  have hs' : ∀ᶠ v in cofinite, v ∉ s := by simpa [eventually_cofinite]
-  have hR v : 0 < R v := by
-    by_cases hv : v ∈ s
-    · simpa [R,hv] using hε v hv
-    · simp [R,hv]
-  obtain ⟨x,hx⟩ := strong_approx (fun v => if v ∈ s then a v else 0)
-    (by filter_upwards [hs'] with v hv; simp [hv])
-    hR (by filter_upwards [hs'] with v hv; simp [R,hv])
-  refine ⟨x, fun v hv => ?_, fun v hv => ?_⟩
-  · exact lt_of_le_of_lt (by simpa [R,hv] using hx v) (half_lt_self (hε v hv))
-  · simpa [R,hv] using hx v
-
-lemma approx_integer_set {s : Set (FinPlace K)} (hs : s.Finite)
-    (a : (v : FinPlace K) → v.place.Completion) (ha : ∀ v ∈ s, ‖a v‖ ≤ 1)
-    {ε : FinPlace K → ℝ} (hε : ∀ v ∈ s, 0 < ε v) :
-    ∃ x : 𝓞 K, ∀ v ∈ s, ‖algebraMap K _ (x:K) - a v‖ < ε v := by
-  obtain ⟨x,hx,hx'⟩ := approx_set hs a (ε := fun v => min 1 (ε v))
-    (fun v hv => lt_min zero_lt_one (hε v hv))
-  have hi : IsIntegral ℤ x := by
-    rw [isIntegral_iff]
-    intro v
-    by_cases hv : v ∈ s
-    · have h := IsUltrametricDist.norm_add_le_max
-        (algebraMap K v.place.Completion x - a v) (a v)
-      rw [sub_add_cancel, Place.norm_algebraMap] at h
-      exact h.trans (max_le ((hx v hv).le.trans (min_le_left _ _)) (ha v hv))
-    · exact hx' v hv
-  exact ⟨⟨x,hi⟩, fun v hv => (hx v hv).trans_le (min_le_right _ _)⟩
-
 variable (v : FinPlace K)
-
-lemma approx_integer (a : v.place.Completion) (ha : ‖a‖ ≤ 1)
-    {ε : ℝ} (hε : 0 < ε) :
-    ∃ x : 𝓞 K, ‖algebraMap K _ (x:K) - a‖ < ε := by
-  obtain ⟨x,hx⟩ := approx_integer_set (Set.finite_singleton v) (Pi.single v a)
-    (by simpa) (ε := fun _ => ε) (fun _ _ => hε)
-  exact ⟨x, by simpa using hx v rfl⟩
 
 lemma exists_abv_eq_norm (a : v.place.Completion) : ∃ x, v.abv x = ‖a‖ := by
   by_cases ha : a = 0
@@ -199,10 +153,6 @@ lemma norm_eq_step {a : v.place.Completion} (ha : a ≠ 0) :
   obtain ⟨x,hx⟩ := v.exists_abv_eq_norm a
   have hx0 : x ≠ 0 := v.abv.pos_iff.mp (by rw [hx]; exact norm_pos_iff.mpr ha)
   exact ⟨_, hx.symm.trans (v.abv_eq_step hx0)⟩
-
-lemma norm_lt_step_iff (a : v.place.Completion) : ‖a‖ < v.step ↔ ‖a‖ ≤ 1 := by
-  obtain ⟨x,hx⟩ := v.exists_abv_eq_norm a
-  rw [← hx, abv_lt_step_iff]
 
 lemma exists_norm_eq_step_zpow (n : ℤ) : ∃ a : v.place.Completion, ‖a‖ = v.step ^ n := by
   obtain ⟨x,hx⟩ := v.exists_abv_eq_step_zpow n
@@ -277,11 +227,6 @@ lemma radius_span_algebraMap (z : 𝓞 K) :
   rw [← map_mul v.abv, ← radius_span_algebraMap v b, ← map_mul,
     spanSingleton_mul_spanSingleton, ← e, radius_span_algebraMap]
 
-lemma eventually_radius (hI : I ≠ 0) :
-    ∀ᶠ v : FinPlace K in cofinite, v.radius I = 1 := by
-  filter_upwards [finite_factors I] with v hv
-  rw [radius_eq _ hI, hv, neg_zero, zpow_zero]
-
 lemma abv_le_radius {x : K} (hx : x ∈ I) : v.abv x ≤ v.radius I := by
   rw [← radius_span]
   exact v.radius_mono (spanSingleton_le_iff_mem.mpr hx)
@@ -305,42 +250,6 @@ lemma le_iff_radius_le : I ≤ J ↔ ∀ v : FinPlace K, v.radius I ≤ v.radius
 lemma mem_iff_le_radius {x : K} : x ∈ I ↔ ∀ v : FinPlace K, v.abv x ≤ v.radius I := by
   rw [← spanSingleton_le_iff_mem, le_iff_radius_le]
   simp
-
-lemma approx_fracIdeal (hI : I ≠ 0) (a : (v : FinPlace K) → v.place.Completion)
-    (ha : ∀ v, ‖a v‖ ≤ v.radius I) {s : Set (FinPlace K)} (hs : s.Finite)
-    {ε : FinPlace K → ℝ} (hε : ∀ v ∈ s, 0 < ε v) :
-    ∃ x ∈ I, ∀ v ∈ s, ‖algebraMap K _ x - a v‖ < ε v := by
-  let R v := if v ∈ s then min (ε v / 2) (v.radius I) else v.radius I
-  have ha' : ∀ᶠ v in cofinite, ‖a v‖ ≤ 1 :=
-    (eventually_radius hI).mono fun v hv => (ha v).trans hv.le
-  have hR v : 0 < R v := by
-    by_cases hv : v ∈ s
-    · exact (lt_min (half_pos (hε v hv)) (v.radius_pos hI)).trans_le (ite_eq_left hv).symm.le
-    · exact (v.radius_pos hI).trans_le (ite_eq_right hv).symm.le
-  have hs' : ∀ᶠ v in cofinite, v ∉ s := by simpa [eventually_cofinite]
-  obtain ⟨x,hx⟩ := strong_approx a ha' hR (by
-    filter_upwards [hs', eventually_radius hI] with v hv e; simp [R,hv,e])
-  refine ⟨x, mem_iff_le_radius.mpr fun v => ?_, fun v hv => ?_⟩
-  · have h := IsUltrametricDist.norm_add_le_max (algebraMap K _ x - a v) (a v)
-    rw [sub_add_cancel, Place.norm_algebraMap] at h
-    exact h.trans (max_le ((hx v).trans (by unfold R; split <;> simp)) (ha v))
-  · have h := hx v
-    simp [R,hv] at h
-    exact h.1.trans_lt (half_lt_self (hε v hv))
-
-lemma exists_abv_eq_radius (I : FracIdeal K) : ∃ x ∈ I, v.abv x = v.radius I := by
-  rcases eq_or_ne I 0 with rfl | hI
-  · exact ⟨0, by simp, by simp⟩
-  choose a ha using (fun w : FinPlace K =>
-    show ∃ y : w.place.Completion, ‖y‖ = w.radius I by
-      rw [radius_eq _ hI]
-      exact w.exists_norm_eq_step_zpow _)
-  obtain ⟨x,hx,h⟩ := approx_fracIdeal hI a (fun w => (ha w).le) (Set.finite_singleton v)
-    (ε := fun w => w.radius I) (fun w _ => w.radius_pos hI)
-  have hlt : ‖algebraMap K _ x - a v‖ < ‖a v‖ := (h v rfl).trans_le (ha v).ge
-  have e := IsUltrametricDist.norm_add_eq_max_of_norm_ne_norm hlt.ne
-  rw [sub_add_cancel, max_eq_right hlt.le, ha, Place.norm_algebraMap] at e
-  exact ⟨x,hx,e⟩
 
 lemma absNorm_eq_finprod (hI : I ≠ 0) :
     (absNorm I : ℝ) = ∏ᶠ w : FinPlace K, (w.radius I)⁻¹ ^ w.deg := by
@@ -377,11 +286,6 @@ lemma le_floorLog_iff (r : ℝ) (n : ℤ) :
 
 lemma step_floorLog_le (r : ℝ) : v.step ^ (v.floorLog r) ≤ Real.exp r :=
   (v.le_floorLog_iff ..).mp le_rfl
-
-lemma exp_lt_step_floorLog_mul (r : ℝ) :
-    Real.exp r < v.step ^ (v.floorLog r) * v.step := by
-  rw [← zpow_add_one₀ v.step_pos.ne', ← not_le, ← le_floorLog_iff]
-  exact not_le_of_gt (lt_add_one _)
 
 lemma le_step_floorLog_iff (r : ℝ) (x : K) :
     v.abv x ≤ v.step ^ (v.floorLog r) ↔ v.abv x ≤ Real.exp r := by
@@ -438,27 +342,14 @@ namespace Place
 
 variable {u : Place M} {v : Place K} {w : Place L}
 
-lemma comap_comp_eq {i : K →+* L} {j : L →+* M}
-    (h : w.comap i = v) (h' : u.comap j = w) : u.comap (j.comp i) = v := by
-  rw [comap_comp, h', h]
-
 lemma comap_symm_eq (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
     v.comap e.symm.toRingHom = w := by
   subst v
   exact ext (by simp)
 
-lemma continuous_ringHom_ext {E : Type*} [Semiring E] [TopologicalSpace E] [T2Space E]
-    {f g : v.Completion →+* E} (hf : Continuous f) (hg : Continuous g)
-    (h : ∀ x : K, f (algebraMap K _ x) = g (algebraMap K _ x)) : f = g :=
-  DFunLike.coe_injective (v.denseRange_algebraMap.equalizer hf hg (funext h))
-
 /-- Map on completions when one place extends another. -/
 def map (i : K →+* L) (h : w.comap i = v) : v.Completion →+* w.Completion :=
   v.extend ((algebraMap L _).comp i) (by subst v; simp)
-
-@[simp] lemma map_algebraMap (i : K →+* L) (h : w.comap i = v) (x : K) :
-    map i h (algebraMap K _ x) = algebraMap L _ (i x) :=
-  v.extend_apply _ _ _
 
 lemma map_isometry (i : K →+* L) (h : w.comap i = v) : Isometry (map i h) :=
   v.extend_isometry _ _
@@ -470,38 +361,6 @@ lemma map_isometry (i : K →+* L) (h : w.comap i = v) : Isometry (map i h) :=
 lemma continuous_map (i : K →+* L) (h : w.comap i = v) : Continuous (map i h) :=
   (map_isometry i h).continuous
 
-@[simp] lemma map_id (v : Place K) :
-    map (RingHom.id K) v.comap_id = RingHom.id _ :=
-  continuous_ringHom_ext (continuous_map _ _) continuous_id (by simp)
-
-lemma map_comp (i : K →+* L) (j : L →+* M) (h : w.comap i = v) (h' : u.comap j = w) :
-    map (j.comp i) (comap_comp_eq h h') = (map j h').comp (map i h) :=
-  continuous_ringHom_ext (continuous_map _ _)
-    ((continuous_map j h').comp (continuous_map i h)) (by simp)
-
-lemma map_comp_apply (i : K →+* L) (j : L →+* M) (h : w.comap i = v) (h' : u.comap j = w) (x) :
-    map (j.comp i) (comap_comp_eq h h') x = map j h' (map i h x) :=
-  RingHom.congr_fun (map_comp i j h h') _
-
-lemma map_symm_apply_apply (e : K ≃+* L) (h : w.comap e.toRingHom = v) (x) :
-    map e.symm.toRingHom (comap_symm_eq e h) (map e.toRingHom h x) = x := by
-  refine v.denseRange_algebraMap.induction_on x ?_ ?_
-  · exact isClosed_eq ((continuous_map _ _).comp (continuous_map _ _)) continuous_id
-  · simp
-
-def mapEquiv (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
-    v.Completion ≃+* w.Completion where
-  __ := map e.toRingHom h
-  invFun := map e.symm.toRingHom (comap_symm_eq e h)
-  left_inv := map_symm_apply_apply e h
-  right_inv := map_symm_apply_apply e.symm (comap_symm_eq e h)
-
-lemma mapEquiv_apply (e : K ≃+* L) (h : w.comap e.toRingHom = v) (x) :
-    mapEquiv e h x = map e.toRingHom h x := rfl
-
-@[simp] lemma mapEquiv_symm (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
-    (mapEquiv e h).symm = mapEquiv e.symm (comap_symm_eq e h) := rfl
-
 /-- Not an instance; scalar extension between compatible completions. -/
 abbrev mapAlgebra (i : K →+* L) (h : w.comap i = v) :
     NormedAlgebra v.Completion w.Completion where
@@ -509,12 +368,6 @@ abbrev mapAlgebra (i : K →+* L) (h : w.comap i = v) :
   norm_smul_le x y := by
     change ‖map i h x * y‖ ≤ _
     rw [norm_mul, norm_map]
-
-lemma mapAlgebra_finite (i : K →+* L) (h : w.comap i = v) :
-    letI := mapAlgebra i h
-    FiniteDimensional v.Completion w.Completion := by
-  let := mapAlgebra i h
-  exact FiniteDimensional.of_locallyCompactSpace _
 
 lemma map_commutes_of_dense {F : Type*} [NormedField F] [CharZero F]
     [NormedAlgebra F v.Completion] [NormedAlgebra F w.Completion]
@@ -562,26 +415,7 @@ lemma deg_eq_mul_finrank (i : K →+* L) (h : w.comap i = v) :
 section
 variable (K) [Algebra K L]
 
-/-- Non-instance for a subfield acting. -/
-abbrev subAlgebra (w : Place L) : Algebra K w.Completion :=
-  Algebra.compHom _ (algebraMap K L)
-
-omit [NumberField K] in
-lemma subAlgebra_tower (w : Place L) :
-    letI := w.subAlgebra K
-    IsScalarTower K L w.Completion := by
-  let := w.subAlgebra K
-  exact IsScalarTower.of_algebraMap_eq (fun _ => rfl)
-
 end
-
-lemma mapAlgebra_tower [Algebra K L] [Algebra K w.Completion]
-    [IsScalarTower K L w.Completion] (h : w.comap (algebraMap K L) = v) :
-    letI := mapAlgebra _ h
-    IsScalarTower K v.Completion w.Completion := by
-  let := mapAlgebra _ h
-  exact IsScalarTower.of_algebraMap_eq (fun x =>
-    (IsScalarTower.algebraMap_apply K L w.Completion x).trans (map_algebraMap _ h x).symm)
 
 end Place
 
@@ -590,66 +424,7 @@ namespace PPlace
 variable {p : ℕ}
 variable {u : PPlace M p} {v : PPlace K p} {w : PPlace L p}
 
-lemma place_injective : Injective (place (K := K) (p := p)) :=
-  fun _ _ h => Subtype.ext (Place.fin.inj h)
-
-lemma place_comap (i : K →+* L) (w : PPlace L p) :
-    (w.comap i).place = w.place.comap i := rfl
-
-lemma comap_eq_iff (i : K →+* L) :
-    w.comap i = v ↔ w.place.comap i = v.place :=
-  place_injective.eq_iff.symm
-
-@[simp] lemma comap_id (v : PPlace K p) : v.comap (RingHom.id K) = v :=
-  (comap_eq_iff _).mpr v.place.comap_id
-
-lemma comap_comp (j : L →+* M) (i : K →+* L) (u : PPlace M p) :
-    u.comap (j.comp i) = (u.comap j).comap i :=
-  place_injective (u.place.comap_comp j i)
-
-lemma comap_comp_eq {i : K →+* L} {j : L →+* M}
-    (h : w.comap i = v) (h' : u.comap j = w) : u.comap (j.comp i) = v := by
-  rw [comap_comp, h', h]
-
-lemma comap_symm_eq (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
-    v.comap e.symm.toRingHom = w :=
-  (comap_eq_iff _).mpr (Place.comap_symm_eq e ((comap_eq_iff _).mp h))
-
 variable [Fact p.Prime]
-
-def map (i : K →+* L) (h : w.comap i = v) :
-    v.place.Completion →ₐ[ℚ_[p]] w.place.Completion where
-  __ := Place.map i ((comap_eq_iff i).mp h)
-  commutes' := Place.map_commutes_of_dense (Padic.denseRange_ratCast p) _ _
-
-lemma map_apply (i : K →+* L) (h : w.comap i = v) (x) :
-    map i h x = Place.map i ((comap_eq_iff i).mp h) x := rfl
-
-@[simp] lemma map_algebraMap (i : K →+* L) (h : w.comap i = v) (x : K) :
-    map i h (algebraMap K _ x) = algebraMap L _ (i x) :=
-  Place.map_algebraMap i ((comap_eq_iff i).mp h) x
-
-@[simp] lemma norm_map (i : K →+* L) (h : w.comap i = v) (x) : ‖map i h x‖ = ‖x‖ :=
-  Place.norm_map i ((comap_eq_iff i).mp h) x
-
-@[simp] lemma map_id (v : PPlace K p) :
-    map (RingHom.id K) v.comap_id = AlgHom.id _ _ :=
-  v.algHom_ext (by simp)
-
-lemma map_comp (i : K →+* L) (j : L →+* M) (h : w.comap i = v) (h' : u.comap j = w) :
-    map (j.comp i) (comap_comp_eq h h') = (map j h').comp (map i h) :=
-  v.algHom_ext (by simp)
-
-def mapEquiv (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
-    v.place.Completion ≃ₐ[ℚ_[p]] w.place.Completion where
-  __ := Place.mapEquiv e ((comap_eq_iff _).mp h)
-  commutes' := (map e.toRingHom h).commutes
-
-lemma mapEquiv_apply (e : K ≃+* L) (h : w.comap e.toRingHom = v) (x) :
-    mapEquiv e h x = map e.toRingHom h x := rfl
-
-@[simp] lemma mapEquiv_symm (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
-    (mapEquiv e h).symm = mapEquiv e.symm (comap_symm_eq e h) := rfl
 
 end PPlace
 
@@ -658,21 +433,6 @@ namespace RootI
 open Place
 
 variable (i : RootI K) (j : K →+* L) (w : InfinitePlace L)
-
-lemma equiv_map (x : (inf (w.comap j)).Completion) :
-    (i.map j).equiv w (Place.map j (w := inf w) (v := inf (w.comap j)) rfl x) =
-      i.equiv (w.comap j) x := by
-  refine (inf (w.comap j)).denseRange_algebraMap.induction_on x ?_ ?_
-  · exact isClosed_eq ((isometry_equiv _ _).continuous.comp (continuous_map _ _))
-      (isometry_equiv _ _).continuous
-  · intro a
-    erw [Place.map_algebraMap j (v := inf (w.comap j)) (w := inf w) rfl a]
-    exact i.embedding_map_apply j w a
-
-lemma map_equiv_symm (z : ℂ) :
-    Place.map j (w := inf w) (v := inf (w.comap j)) rfl ((i.equiv (w.comap j)).symm z) =
-      ((i.map j).equiv w).symm z :=
-  ((i.map j).equiv w).injective (by rw [equiv_map]; simp)
 
 end RootI
 

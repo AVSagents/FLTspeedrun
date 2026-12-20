@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Data.Fintype.BigOperators
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Basic
@@ -316,14 +316,6 @@ theorem res_tpi [Fintype I] {X Y : I → Type} [∀ i, Finite (X i)]
 theorem Res.tpow [Finite X] (h : L.Res T M U) (n : ℕ) :
     (L.pow n).Res (tpow T n) (M.pow n) (tpow U n) :=
   res_tpi (fun _ => h)
-
-theorem Pure.res [Finite X] (h : L.Pure T) (k : L.Res T M U) : M.Pure U := by
-  let := Fintype.ofFinite X
-  rw [res_iff] at k
-  obtain ⟨f,hf,e⟩ := k
-  rw [funext e]
-  have hs : (M.prod L).Local (L.prod M) Prod.swap := fun _ _ _ h => ⟨h.2,h.1⟩
-  exact ((h.pull (M.local_snd L)).mul (hf.pull hs)).contract
 
 /-! ## Multiplexing restrictions -/
 

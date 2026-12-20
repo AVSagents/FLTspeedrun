@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Dual.Symmetric
 
@@ -85,11 +85,6 @@ theorem width_range [Finite I] {f : I → S} {p : ℝ} (hp : 0 ≤ p)
     · exact ((TP.const _ 1).congr (by simp [shared])).mono
         (mul_nonneg hp (bits_nonneg X))
     · exact (h X).shared_of_subset (by rintro _ ⟨j,rfl⟩; exact hg j)
-
-theorem width_empty : Width (∅ : Set S) 0 := by
-  exact (width_range (f := Empty.elim (C := S)) le_rfl
-    (by intro X _; rw [zero_mul]; exact (TP.const _ 1).congr (by simp [shared]))).subset
-        (Set.empty_subset _)
 
 /-! ### Specializing a Laurent weighting -/
 
@@ -313,30 +308,10 @@ theorem width_polygon (f : Fin (n+1) → S) : Width (Set.range f) (semiPerim f) 
   unfold path
   linarith only [hd]
 
-/-- A finite set of sites has a sharing cost. -/
-theorem exists_width {A : Set S} (h : A.Finite) : ∃ w, Width A w := by
-  rcases A.eq_empty_or_nonempty with e | hne
-  · exact e.symm ▸ ⟨_, width_empty⟩
-  let := h.fintype
-  have : Nonempty A := hne.to_subtype
-  obtain ⟨n,hn⟩ := Nat.exists_eq_succ_of_ne_zero (show Nat.card A ≠ 0 from Nat.card_pos.ne')
-  let e := (Finite.equivFinOfCardEq hn).symm
-  let f (i : Fin (n+1)) := (e i).val
-  refine ⟨_, (width_polygon f).subset (fun a ha => ?_)⟩
-  exact ⟨e.symm ⟨a,ha⟩, congrArg Subtype.val (e.apply_symm_apply _)⟩
-
-theorem Layout.exists_width [Finite X] (L : Layout S X) : ∃ w, Width L.supp w :=
-  Tensor.exists_width L.finite_supp
-
 /-! ### Short polygons -/
 
 theorem width_singleton (a : S) : Width ({a} : Set S) 0 := by
   simpa [semiPerim] using width_polygon (n:=0) (fun _ => a)
-
-theorem width_pair (a b : S) : Width ({a,b} : Set S) (dist a b) := by
-  refine ((width_polygon (n:=1) ![a,b]).subset ?_).mono ?_
-  · simp [Set.insert_subset_iff]
-  · simp [semiPerim,dist_comm b]
 
 theorem width_triangle (a b c : S) :
     Width ({a,b,c} : Set S) (perim3 a b c) := by
@@ -373,109 +348,11 @@ indices are moved among sites.
 
 variable {A B : Type}
 
-/-- Supply the graph indicator for making `a` available at site `s`.
-Used with finite `X,A`. -/
-def Band (L : Layout S X) (s : S) (a : X → A) (p : ℝ) : Prop :=
-  TP (L.prod (Layout.atom s A)) (fun u => if a u.1 = u.2 then 1 else 0) p
-
 variable {L : Layout S X} {s : S} {a : X → A} {p q : ℝ}
-
-theorem Layout.At.band [Finite X] [Finite A] (h : L.At s a) :
-    Band L s a 0 :=
-  (Layout.pure_eq (h.local_atom.comp (L.local_fst _)) (L.local_snd _)).tp
-
-theorem Layout.At.band_send [Finite A] (h : L.At s a) (t : S) :
-    Band L t a (dist s t * bits A) :=
-  (tp_wire s t A).pull ((h.local_atom.comp (L.local_fst _)).prod (L.local_snd _))
 
 namespace Band
 
-theorem mono (h : Band L s a p) (hp : p ≤ q) : Band L s a q := TP.mono h hp
-
-theorem congr (h : Band L s a p) {a' : X → A} (he : ∀ x, a x = a' x) :
-    Band L s a' p := (funext he : a = a') ▸ h
-
-theorem const [Finite X] [Finite A] (v : A) :
-    Band L s (fun _ => v) 0 :=
-  Layout.At.band (fun _ _ _ => rfl)
-
-theorem pull [Finite X] [Finite A] (h : Band L s a p)
-    {M : Layout S Y} {f : Y → X} (hf : M.Local L f) :
-    Band M s (fun y => a (f y)) p :=
-  TP.pull h ((hf.comp (M.local_fst _)).prod (M.local_snd _))
-
-theorem send [Finite X] [Finite A] (h : Band L s a p) (t : S) :
-    Band L t a (p + dist s t * bits A) := by
-  rw [dist_comm]
-  exact TP.move h t
-
-theorem sub [Finite X] [Finite A] (h : Band L s a p)
-    {U : X × A → ℂ} (g : TP (L.prod (Layout.atom s A)) U q) :
-    TP L (fun x => U (x, a x)) (p+q) := by
-  let := Fintype.ofFinite A
-  exact (TP.mul h g).contract.congr (by simp)
-
-/-- Finish via a function of the supplied data. -/
-theorem tp [Finite X] [Finite A] (h : Band L s a p) (f : A → ℂ) :
-    TP L (fun x => f (a x)) p := by
-  have hat : (L.prod (Layout.atom s A)).At s (fun u => f u.2) :=
-    fun _ _ e => congrArg f (e.2 rfl)
-  exact (h.sub hat.tp).mono (add_zero p).le
-
-theorem tp_of_factors [Finite X] [Finite A] (h : Band L s a p)
-    {T : X → ℂ} (hf : Function.FactorsThrough T a) :
-    TP L T p := by
-  obtain ⟨f,rfl⟩ := (Function.factorsThrough_iff T).mp hf
-  exact h.tp f
-
-/-- Finish if all indices are determined. -/
-theorem tp_any [Finite X] [Finite A] (h : Band L s a p)
-    (ha : Function.Injective a) (T : X → ℂ) :
-    TP L T p := h.tp_of_factors (fun _ _ e => congrArg T (ha e))
-
-theorem map [Finite X] [Finite A] [Finite B] (h : Band L s a p) (f : A → B) :
-    Band L s (fun x => f (a x)) p := by
-  have hat : ((L.prod (Layout.atom s B)).prod (Layout.atom s A)).At s
-      (fun u => if f u.2 = u.1.2 then (1:ℂ) else 0) := by
-    intro u v e
-    simp only [e.2 rfl, e.1.2 rfl]
-  exact ((h.pull (L.local_fst _)).sub hat.tp).mono (add_zero p).le
-
-theorem prod [Finite X] [Finite A] [Finite B] (h : Band L s a p)
-    {b : X → B} (g : Band L s b q) :
-    Band L s (fun x => (a x, b x)) (p+q) := by
-  have hf : (L.prod (Layout.atom s (A×B))).Local
-      (L.prod (Layout.atom s A)) (fun u => (u.1, u.2.1)) :=
-    fun _ _ _ e => ⟨e.1, fun t => congrArg Prod.fst (e.2 t)⟩
-  have hg : (L.prod (Layout.atom s (A×B))).Local
-      (L.prod (Layout.atom s B)) (fun u => (u.1, u.2.2)) :=
-    fun _ _ _ e => ⟨e.1, fun t => congrArg (@Prod.snd A B) (e.2 t)⟩
-  refine ((TP.pull h hf).mul (TP.pull g hg)).congr ?_
-  rintro ⟨x,u,v⟩
-  by_cases ha : a x = u <;> simp [ha]
-
-theorem pi [Finite X] [Fintype I] {A : I → Type} [∀ i, Finite (A i)]
-    {a : ∀ i, X → A i} {p : I → ℝ} (h : ∀ i, Band L s (a i) (p i)) :
-    Band L s (fun x i => a i x) (∑ i, p i) := by
-  have hf (i) : (L.prod (Layout.atom s (∀ i, A i))).Local
-      (L.prod (Layout.atom s (A i))) (fun u => (u.1, u.2 i)) :=
-    fun _ _ _ e => ⟨e.1, fun t => congrFun (e.2 t) i⟩
-  exact (TP.prod (fun i _ => TP.pull (h i) (hf i))).congr (by
-    intro
-    rw [Finset.prod_boole]
-    simp [funext_iff])
-
 end Band
-
-/-- Gather every site in a tuple layout. -/
-theorem tp_star [Fintype I] (f : I → S) (A : I → Type) [∀ i, Finite (A i)]
-    (T : (∀ i, A i) → ℂ) (s : S) :
-    TP (Layout.pi (fun i => Layout.atom (f i) (A i))) T
-      (∑ i, dist (f i) s * bits (A i)) := by
-  have h (i) : (Layout.pi (fun i => Layout.atom (f i) (A i))).At (f i)
-      (fun x => x i) :=
-    fun _ _ e => e i rfl
-  exact (Band.pi (fun i => (h i).band_send s)).tp T
 
 /-! ### Finiteness and closedness -/
 
@@ -494,15 +371,5 @@ theorem ShortSupply.tp [Finite X] {T : X → ℂ}
 theorem tp_format [Finite X] {w : ℝ} (hw : Width L.supp w) (T : X → ℂ) :
     TP L T (w * bits X) := by
   simpa using (ShortSupply.format L T).tp hw
-
-theorem exists_tp_format [Finite X] (L : Layout S X) :
-    ∃ p, ∀ T, TP L T p := by
-  obtain ⟨_,h⟩ := L.exists_width
-  exact ⟨_, tp_format h⟩
-
-theorem isClosed_tp [Finite X] (L : Layout S X) (p : ℝ) :
-    IsClosed {T | TP L T p} :=
-  closure_subset_iff_isClosed.mp fun _ hx =>
-    TP.of_mem_zcl (fun _ ht => ht) (closure_subset_zcl _ hx)
 
 end OAI.NumberTheory.Transcendence.Tensor

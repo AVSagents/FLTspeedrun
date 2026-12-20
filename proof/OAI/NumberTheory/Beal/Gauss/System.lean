@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.PriceAt
 public import OAI.NumberTheory.Beal.Mean.Basic
@@ -71,10 +71,8 @@ structure System (i : K →+* A) where
   Ω : FinPlace K → ℝ → Type
   lab : ∀ {v t}, Ω v t → PriceAt B
   mean : ∀ v t, Mean (Ω v t)
-  cold_emb (x : A) : cold.av (arena.emb x) = OAI.NumberTheory.ExtendedRiemannHypothesis.trivAV A x
   av_base {v : FinPlace K} {t : ℝ} (ht : 0 < t) (s : Ω v t) (x : K) :
     (lab s).av (arena.emb (i x)) = v.abv x ^ t
-  generic_cold : arena.Generic cold
   generic_lab {v t} (s : Ω v t) : arena.Generic (lab s)
 
 attribute [instance] System.field System.charZero

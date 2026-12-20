@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Aligned
 
@@ -127,7 +127,7 @@ theorem additive_slots (σ : α → (K →+* ℂ_[p])) (g : α → Strip b)
     (fun i hi => (hle i hi).trans (T.jet_mono I _ _ (Finset.le_sup hi)))
     (T.additive_unram hu hm hj₀ hj I _) ?_
   refine fun _ => T.additive_split g A ?_ ?_
-  · exact fun i hi => (hle i (Finset.mem_filter.mp hi).1).trans (T.jet_le ..)
+  · exact fun i hi => (hle i (Finset.mem_filter.mp hi).1).trans (T.jet_le _ _ _ _)
   · intro i hi k hk hik
     obtain ⟨him, hie⟩ := Finset.mem_filter.mp hi
     obtain ⟨hkm, hke⟩ := Finset.mem_filter.mp hk

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
 public import Mathlib.Topology.Order.WithTop
@@ -57,14 +57,9 @@ variable {x y : WithBot ℝ}
 
 @[simp] lemma expBot_le_expBot : expBot x ≤ expBot y ↔ x ≤ y := expBot_strictMono.le_iff_le
 
-@[simp] lemma expBot_lt_expBot : expBot x < expBot y ↔ x < y := expBot_strictMono.lt_iff_lt
-
 @[simp] lemma expBot_eq_expBot : expBot x = expBot y ↔ x = y := expBot_injective.eq_iff
 
 @[simp] lemma expBot_nonneg (x) : 0 ≤ expBot x := expBot_le_expBot.mpr (show ⊥ ≤ x from bot_le)
-
-@[simp] lemma expBot_pos : 0 < expBot x ↔ x ≠ ⊥ := by
-  rw [← expBot_bot, expBot_lt_expBot, bot_lt_iff_ne_bot]
 
 @[simp] lemma expBot_eq_zero : expBot x = 0 ↔ x = ⊥ := by rw [← expBot_bot, expBot_eq_expBot]
 

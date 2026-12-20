@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.System
 public import OAI.NumberTheory.Beal.ScaledModel.Construction
@@ -68,9 +68,6 @@ def thermalLab {v : FinPlace K} {κ : ℝ} (hκ : 0 < κ) (z : Q.Z v κ) : Scale
 theorem coldLab_price (v : FinPlace K) (j : Q.I) :
     ((Q.coldLab v).lab j).toPriceAt = S.lab (Q.cold v j) := rfl
 
-theorem thermalLab_price {v : FinPlace K} {κ : ℝ} (hκ : 0 < κ) (z : Q.Z v κ) (j : Q.I) :
-    ((Q.thermalLab hκ z).lab j).toPriceAt = S.lab (Q.pr z j) := rfl
-
 end Zoom
 end Gauss
 
@@ -97,9 +94,6 @@ def scale (L : ScaledModel v κ) (g : ℝ) (hg : 0 < g) : ScaledModel v κ :=
       ← Real.rpow_mul (v.abv.nonneg _), div_eq_mul_inv])
 
 variable (L : ScaledModel v κ) (g : ℝ) (hg : 0 < g)
-
-theorem scale_price (i : L.I) :
-    ((L.scale g hg).lab i).toPriceAt = (L.lab i).toPriceAt.scale hg := rfl
 
 end ScaledModel
 end OAI.NumberTheory.Beal

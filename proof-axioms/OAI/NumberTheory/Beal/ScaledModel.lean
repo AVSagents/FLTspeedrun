@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Asymptotic.Iteration
 public import OAI.NumberTheory.Beal.LocalModel
@@ -70,9 +70,6 @@ theorem tendsto_fst : Tendsto Prod.fst L.U.toFilter L.u.toFilter :=
 instance countablyIncomplete : Fact (¬ CountableInterFilter L.U.toFilter) :=
   ⟨(OAI.SetTheory.not_countableInterFilter_iff_exists_tendsto_atTop L.U).mpr
     ⟨_, tendsto_nat_floor_atTop.comp (L.tendsto_b.comp L.tendsto_fst)⟩⟩
-
-theorem map_fst : Filter.map Prod.fst L.U.toFilter = L.u.toFilter :=
-  Filter.ext fun _ => L.eventually_fst
 
 variable (j : L.ι)
 

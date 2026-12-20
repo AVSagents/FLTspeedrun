@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cut
 public import OAI.NumberTheory.Beal.Band
@@ -149,9 +149,6 @@ omit [NumberField K]
 @[simp] theorem scale_one : t.scale 1 = t := by
   induction t using induct <;> simp_all
 
-theorem scale_scale (g h : ℝ) : (t.scale g).scale h = t.scale (h*g) := by
-  induction t using induct <;> simp_all [mul_assoc]
-
 theorem pull_scale {f : Y → X} (hf : E.Local A f) (g : ℝ) :
     (t.scale g).pull hf = (t.pull hf).scale g := by
   induction t using induct <;> simp_all
@@ -173,9 +170,6 @@ variable (p : Win K A → Prop)
 
 @[simp] theorem all_scale (g : ℝ) : (t.scale g).All p ↔ t.All p := by
   induction t using induct2 <;> simp_all
-@[simp] theorem all_discount (κ : ℝ) : (t.discount κ).All p ↔ t.All p := by
-  induction t using induct2 <;> simp_all
-
 variable {t}
 
 theorem Taps.pure (ht : t.Taps) : t.Pure :=
@@ -184,9 +178,6 @@ theorem Taps.pure (ht : t.Taps) : t.Pure :=
 theorem Pure.discount (ht : t.Pure) (κ : ℝ) : t.discount κ = t := by
   induction t using induct2 <;> simp_all
 end
-
-@[simp] theorem fee_scale [Finite X] (g : ℝ) : (t.scale g).fee = t.fee := by
-  induction t using induct <;> simp_all
 
 variable {t}
 

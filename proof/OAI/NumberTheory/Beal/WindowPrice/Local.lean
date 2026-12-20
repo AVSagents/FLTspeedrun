@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Sees
 
@@ -137,39 +137,10 @@ theorem interp_read {t H : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1)
 
 end WindowPrice.Win
 
-theorem ScaledModel.view_shift_lid [L.WindowLaws] {t : ℝ} (ht : 0 ≤ t)
-    (c : Cut) (S : Shape) (D : Band) (h s : ℝ) :
-    (L.view c S 0 (D.lid 0 h s)).shift (up t) =
-      L.view c S 0 (D.lid 0 (h+t) s) ⊔ Probe.tap (up t) := by
-  have e : (fun r => D.lid 0 h s r + t) =
-      (fun r => max t (D.lid 0 (h+t) s r)) := by
-    funext r
-    by_cases hr : r ∈ D
-    · simp only [D.lid_of_mem _ _ _ hr, ← max_add_add_right, zero_add,
-        ← max_assoc, max_eq_left ht]
-      rw [add_right_comm]
-    · simp [D.lid_of_notMem _ _ _ hr, ht]
-  rw [L.view_shift (D.window_lid ..).toRadial, zero_add, e,
-    ← L.view_raise (D.window_lid ..).toRadial ht]
-
 namespace WindowPrice
 open Filter
 
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
-
-theorem Win.raise_read [L.WindowLaws] (w : Win K A) {D : Band} {h s t : ℝ} (ht : 0 ≤ t) :
-    (w.read L D h s).raise t = Read.raise ⊥ t ⊔ w.read L D (h+t) s := by
-  refine Read.ext fun W x ha => ?_
-  unfold read
-  rw [World.sees_raise ht, World.sees_read w.glob_typed, World.sees_sup,
-    World.sees_raise ht, World.sees_bot, World.sees_read w.glob_typed]
-  apply and_congr_right
-  intro hx
-  rw [← World.has_shift (a := up t), World.shift_shift, neg_add_cancel, World.shift_zero,
-    L.view_shift_lid ht, World.has_sup, World.has_tap]
-  have hd : W.At (up t) x := by simpa [World.shift_at] using hx.zero
-  exact ⟨fun h => ⟨ha, h.1⟩,
-      fun h => ⟨h.2, ha.typed w.glob_typed, hd.map (fun j => L.glob j ∘ w.x)⟩⟩
 
 theorem Tap.read_mono (t : Tap K A) {h h' : ℝ} (hh : h ≤ h') :
     t.read L h ≤ t.read L h' :=
@@ -185,10 +156,6 @@ theorem Tap.read_bot (t : Tap K A) {h : ℝ} (hh : h ≤ 0) :
 theorem Tap.read_le_tap (t : Tap K A) (h : ℝ) :
     t.read L h ≤ Read.tap (up h) (fun _ => t.x) :=
   Read.tapMod_le_tap t.typed
-
-theorem Tap.raise_read (x : Tap K A) {h t : ℝ} (ht : 0 ≤ t) :
-    (x.read L h).raise t = Read.raise ⊥ t ⊔ x.read L (h+t) :=
-  Read.raise_tapMod x.typed ht
 
 variable {Y : Type} [Finite Y] [Nonempty Y] {E : Env Y} {f : Y → X} (hf : E.Local A f)
 
@@ -221,24 +188,12 @@ theorem Tap.interp_read (x : Tap K A) {t h h' H : ℝ} (hle : H ≤ (1-t)*h + t*
 
 variable [L.WindowLaws]
 
-theorem Cmd.read_mono (c : Cmd K A) {h h' : ℝ} (hh : h ≤ h') :
-    c.read L h ≤ c.read L h' := by
-  cases c with
-  | tap x => exact x.read_mono L hh
-  | win w D => exact w.read_mono L hh le_rfl
-
 theorem Cmd.interp_read (c : Cmd K A) {t h h' H : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1)
     (hle : H ≤ (1-t)*h + t*h') :
     Read.Interp t (c.read L h) (c.read L h') (c.read L H) := by
   cases c with
   | tap x => exact x.interp_read L hle
   | win w D => exact w.interp_read L ht hle
-
-theorem Cmd.raise_read (c : Cmd K A) {h t : ℝ} (ht : 0 ≤ t) :
-    (c.read L h).raise t = Read.raise ⊥ t ⊔ c.read L (h+t) := by
-  cases c with
-  | tap x => exact x.raise_read L ht
-  | win w D => exact w.raise_read L ht
 
 end WindowPrice
 end OAI.NumberTheory.Beal

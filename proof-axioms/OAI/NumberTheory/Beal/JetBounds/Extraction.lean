@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.OverlapDescent
 public import OAI.NumberTheory.Beal.JetBounds.Requests
@@ -61,7 +61,7 @@ theorem gets_pull (hd : 0 ≤ d) {f : ∀ i, X i →+ Y i}
   exact ⟨fun hh => hh.1.2, fun hy => ⟨⟨hx.mono (Probe.tap_le_mask c.le h), hy⟩, hx⟩⟩
 
 theorem gets_cool (hd : 0 ≤ d) (hx : Gets W c d ⊥ x)
-    (hp : W.Supplies c P x) : Gets W c d (P.cool d) x := by
+    (hp : W.SuppliesAtCut c P x) : Gets W c d (P.cool d) x := by
   rw [Gets, shift_cool P hd, Probe.focus_sup _ _ _ c.le, World.has_sup]
   exact ⟨hp, gets_bot.mp hx⟩
 

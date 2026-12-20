@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.Rate
 
@@ -35,7 +35,6 @@ variable (F : Family K) {A : Type}
 def packet (n : A → ℕ) : Packet K F.q A :=
   ⟨F.angle, F.stage, fun a => F.leaf (n a)⟩
 
-@[simp] theorem packet_angle (n : A → ℕ) : (F.packet n).angle = F.angle := rfl
 @[simp] theorem packet_stage (n : A → ℕ) : (F.packet n).stage = F.stage := rfl
 @[simp] theorem packet_leaf (n : A → ℕ) (a : A) : (F.packet n).leaf a = F.leaf (n a) := rfl
 

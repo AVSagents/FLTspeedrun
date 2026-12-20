@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 import Mathlib.RingTheory.Valuation.Integral
@@ -62,8 +62,6 @@ private lemma toNNReal_exp {b : ℝ≥0} (hb : b ≠ 0) (n : ℤ) :
   simp [WithZero.exp]
 
 @[simp] lemma valToReal_zero : v.valToReal 0 = 0 := rfl
-
-@[simp] lemma valToReal_one : v.valToReal 1 = 1 := by simp [valToReal]
 
 @[simp] lemma valToReal_exp (n : ℤ) : v.valToReal (exp n) = v.step ^ n :=
   toNNReal_exp v.one_lt_step_nn.ne_zero n
@@ -264,9 +262,6 @@ end FinPlace
 
 namespace PPlace
 
-lemma abv_p (v : PPlace K p) : v.val.abv p = (p : ℝ)⁻¹ := by
-  simpa only [v.property] using v.val.abv_resPrime
-
 @[simp] lemma abv_comap (f : K →+* L) (w : PPlace L p) (x : K) :
     (w.comap f).val.abv x = w.val.abv (f x) :=
   FinPlace.abv_comap ..
@@ -341,12 +336,6 @@ lemma comap_comp {M : Type*} [Field M] [NumberField M]
     (f : L →+* K) (g : M →+* L) : v.comap (f.comp g) = (v.comap f).comap g :=
   ext (by simp)
 
-lemma rat_base_injective : Function.Injective (base (K := ℚ)) := by
-  intro v w h
-  cases v <;> cases w <;> simp at h
-  · exact congrArg inf (Subsingleton.elim ..)
-  · exact congrArg fin (FinPlace.rat_resPrime_injective h)
-
 lemma finite_isInf : {v : Place K | v.IsInf}.Finite := by
   apply (Set.finite_range (inf (K := K))).subset
   intro v h
@@ -355,9 +344,6 @@ lemma finite_isInf : {v : Place K | v.IsInf}.Finite := by
   · exact False.elim (not_isInf_fin _ h)
 
 open Filter
-
-lemma eventually_not_isInf : ∀ᶠ v : Place K in cofinite, ¬v.IsInf := by
-  simpa [eventually_cofinite] using finite_isInf (K := K)
 
 lemma eventually_iff_fin {P : Place K → Prop} :
     (∀ᶠ v in cofinite, P v) ↔ ∀ᶠ w in cofinite, P (fin w) := by
@@ -402,17 +388,6 @@ lemma hasFiniteSupport_log (x : K) :
   eventually_cofinite.mp (eventually_log x)
 
 end Place
-
-lemma FinPlace.abv_lt_step_iff (v : FinPlace K) (x : K) :
-    v.abv x < v.step ↔ v.abv x ≤ 1 := by
-  refine ⟨?_, fun h => h.trans_lt v.one_lt_step⟩
-  by_cases hx : x = 0
-  · simp [hx]
-  rw [v.abv_eq_step hx]
-  generalize log (v.valuation K x) = n
-  intro h
-  rw [← zpow_zero v.step, zpow_le_zpow_iff_right₀ v.one_lt_step]
-  exact Int.le_of_lt_add_one ((zpow_lt_zpow_iff_right₀ v.one_lt_step).mp (by simpa using h))
 
 lemma FinPlace.finite_resPrime (K : Type*) [Field K] [NumberField K] (p : ℕ) :
     {v : FinPlace K | v.resPrime.val = p}.Finite := by

@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Envelope
 public import OAI.NumberTheory.Beal.JetBounds.Optimization
@@ -42,7 +42,7 @@ variable [∀ i, Finite (X i)] (Q : BProbe L I X)
 theorem row_le (x y : R) :
     Q.pull (C.row f g x y) ≤ (C.star x Q).pull f ⊔ (C.star y Q).pull g := by
   simp only [star, pull_pull]
-  exact pull_add_le ..
+  exact pull_add_le _ _ _
 
 theorem row_star (x y a : R) :
     (C.star a Q).pull (C.row f g x y) = Q.pull (C.row f g (a*x) (a*y)) := by
@@ -54,7 +54,7 @@ theorem row_star (x y a : R) :
 theorem row_add (x y x' y' : R) :
     Q.pull (C.row f g (x+x') (y+y')) ≤
       Q.pull (C.row f g x y) ⊔ Q.pull (C.row f g x' y') := by
-  refine (pull_congr _ ?_).trans_le (pull_add_le ..)
+  refine (pull_congr _ ?_).trans_le (pull_add_le _ _ _)
   filter_upwards [C.add x x', C.add y y'] with i h k z
   simp only [Pi.add_apply, AddMonoidHom.add_apply, row_apply, h, k, add_mul]
   exact add_add_add_comm ..
@@ -87,7 +87,7 @@ theorem cap_blocks (hm : m ≤ b.shifts) (hle : h ≤ g) :
   rw [← T.C.cap_add (P.xi m), T.C.ker_interval (he.symm.trans_le le_sup_left) ?_,
     ← he, Coeff.star_sup, T.kill_first I hm, cancel_block, bot_sup_eq,
     T.cap_block I hm hj, T.cap_block I hm hj, Nat.cast_one, one_mul, one_mul, add_comm, mul_add]
-  exact sup_le (T.block_le ..) ((T.block_le ..).trans (T.F_mono I hle))
+  exact sup_le (T.block_le _ _ _ _) ((T.block_le _ _ _ _).trans (T.F_mono I hle))
 
 theorem tilt_block (m j : ℕ) (g : Strip b) {x : P.R} {t : ℝ} (h : P.AtLeast x t) :
     T.C.star x (T.block I m j g) ≤ T.block I m j (g.tilt t) := by
@@ -103,7 +103,7 @@ theorem tilt_block (m j : ℕ) (g : Strip b) {x : P.R} {t : ℝ} (h : P.AtLeast 
 
 theorem ceil_block (m j : ℕ) {t : ℝ} (h : g.Ceil t) :
     (T.block I m j g).Ceil t :=
-  (T.ceil_F I g h).of_le (T.block_le ..)
+  (T.ceil_F I g h).of_le (T.block_le _ _ _ _)
 
 end Blocks
 
@@ -161,15 +161,15 @@ theorem shorter_pull (hm : m ≤ b.shifts)
     (hb : T.Covers β G (A-(s.flag v).w/2)) :
     (T.shorter c R).pull (T.common α β c) ≤ T.extra c R β ⊔ G := by
   unfold shorter common extra
-  refine (T.C.row_le ..).trans (sup_le ?_ ?_)
+  refine (T.C.row_le _ _ _ _ _).trans (sup_le ?_ ?_)
   · apply le_sup_of_le_right
     have hz : T.C.star c.z (T.block I m 2 R.h₁) ≤
         T.block I m 2 (R.h₁.tilt (c.Z / factor v.resPrime m)) :=
       T.tilt_block I _ _ _ ⟨c.teich, fun _ i => (c.w i).ge⟩
     apply ha
     refine ((T.ceil_block I m 2 R.alpha).of_le hz).of_le (T.C.star_mono _ ?_)
-    exact sup_le (T.block_one_le_two ..) (T.block_mono I _ _ R.order)
-  refine (pull_mono _ (T.C.star_add ..)).trans ?_
+    exact sup_le (T.block_one_le_two _ _ _) (T.block_mono I _ _ R.order)
+  refine (pull_mono _ (T.C.star_add _ _ _)).trans ?_
   rw [pull_sup, Coeff.star_mul, Coeff.star_sup _ (P.xi m), T.kill_first I hm, bot_sup_eq,
     T.cancel_block]
   refine sup_le ?_ (le_sup_of_le_left (pull_mono _
@@ -191,7 +191,7 @@ theorem savings (hm : m ≤ b.shifts)
       (T.shorter_pull c R hm ha hb)).trans ((defect_pull_le ..).trans ?_)
     rw [shorter, defect_of_ge, T.cap_blocks I hm R.order]
     refine (sup_le ?_ ?_).trans h
-    · exact (T.block_one_le_two ..).trans (T.block_mono I _ _ R.shorter)
+    · exact (T.block_one_le_two _ _ _).trans (T.block_mono I _ _ R.shorter)
     · exact T.block_mono I _ _ (R.order.trans R.shorter)
   · have hj : 1 ≤ 2 := by decide
     have free := hb _ (T.ceil_block I m 1 R.cold)

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
@@ -128,11 +128,6 @@ def place : Emb K → Place K
   | ⟨none, σ⟩ => .inf (.mk σ)
   | ⟨some _, σ⟩ => (PPlace.ofEmb σ).place
 
-lemma place_none (σ : K →+* ℂ) : place ⟨none, σ⟩ = .inf (.mk σ) := rfl
-
-lemma place_some (p : Nat.Primes) (σ : K →+* PadicAlgCl p.val) :
-    place ⟨some p, σ⟩ = (PPlace.ofEmb σ).place := rfl
-
 @[simp] lemma base_place (σ : Emb K) : σ.place.base = σ.base := by
   rcases σ with ⟨(_ | p), σ⟩
   · rfl
@@ -162,13 +157,6 @@ lemma card_place_fiber (v : Place K) :
     rw [Subtype.ext_iff]
     exact (Place.fin.injEq _ _).to_iff
 
-lemma place_surjective : Surjective (place (K := K)) := by
-  intro v
-  have h := card_place_fiber v
-  have : 0 < _ := h.symm ▸ v.deg_pos
-  obtain ⟨σ⟩ := (Nat.card_pos_iff.mp this).1
-  exact ⟨_, σ.property⟩
-
 lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
     (𝔼 σ : K →+* closureAt b, f (place ⟨b,σ⟩)) =
       ∑ᶠ v : Place K, if v.base = b then v.weight * f v else 0 := by
@@ -192,21 +180,6 @@ lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
       (base_place _))).elim
 
 variable {E : Type*} [Field E]
-
-lemma light_comp_place (i : K →+* E) (f : Place K → ℝ) (hf : HasFiniteSupport f) :
-    light fun σ : Emb E => f (σ.comap i).place := by
-  have h : HasFiniteSupport fun v => |f v| :=
-    hf.subset fun v hv h0 => hv (by simp [h0])
-  refine ⟨_, (hasSum_fiber Place.base h).summable, fun σ => ?_⟩
-  refine le_trans ?_ (single_le_finsum (σ.comap i).place ?_ ?_)
-  · simp
-  · exact hf.subset fun v hv h0 => hv (by simp [h0])
-  · intro v
-    split <;> simp
-
-lemma light_place (f : Place K → ℝ) (hf : HasFiniteSupport f) :
-    light fun σ => f σ.place :=
-  light_comp_place (RingHom.id K) f hf
 
 variable [CharZero E] [Algebra.IsAlgebraic ℚ E]
 
@@ -279,36 +252,6 @@ lemma weighted_base (K : Type*) [Field K] [NumberField K]
           change (if _ then v.weight * _ else _) = _
           split <;> simp_all
        _ = _ := by rw [sum_weight_base, one_mul]
-
-lemma weight_le_one (v : Place K) : v.weight ≤ 1 := by
-  rw [← sum_weight_base K v.base]
-  refine le_trans ?_ (single_le_finsum v ?_ ?_)
-  · simp
-  · exact (finite_base K v.base).subset fun u hu => of_not_not fun h => hu (ite_eq_right h)
-  · intro u
-    split
-    · exact u.weight_pos.le
-    · exact le_rfl
-
-lemma inv_finrank_le_weight (v : Place K) : (Module.finrank ℚ K : ℝ)⁻¹ ≤ v.weight := by
-  rw [weight, ← one_div]
-  exact div_le_div_of_nonneg_right (by exact_mod_cast v.deg_pos) (by positivity)
-
-lemma deg_le_finrank (v : Place K) : v.deg ≤ Module.finrank ℚ K := by
-  have hd : 0 < (Module.finrank ℚ K : ℝ) := by exact_mod_cast Module.finrank_pos
-  exact_mod_cast (div_le_one hd).mp v.weight_le_one
-
-@[simp] lemma rat_deg (v : Place ℚ) : v.deg = 1 :=
-  Nat.le_antisymm (by simpa using v.deg_le_finrank) v.deg_pos
-
-@[simp] lemma rat_weight (v : Place ℚ) : v.weight = 1 := by simp [weight]
-
-lemma sum_weight_inf (K : Type*) [Field K] [NumberField K] :
-    (∑ v : InfinitePlace K, (inf v).weight) = 1 := by
-  have hf : HasFiniteSupport (fun w : Place K => if w.base = none then w.weight else 0) :=
-    (finite_base K none).subset fun w hw => of_not_not fun h => hw (ite_eq_right h)
-  rw [← sum_weight_base K none, finsum_split hf]
-  simp
 
 end Place
 

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 public import OAI.NumberTheory.Beal.SectorTap.Basic
@@ -29,13 +29,6 @@ theorem sub (hx : L.Feeds W c s t x) (hy : L.Feeds W c s t y) :
   rw [sub_eq_add_neg]
   exact hx.add hy.neg
 
-theorem congr (hx : L.Feeds W c s t x) (h : ∀ᶠ i in L.U, x i = y i) :
-    L.Feeds W c s t y := by
-  rw [← add_sub_cancel x y]
-  refine hx.add (.exact (World.hasTapMod_zero.congr ?_))
-  filter_upwards [h] with i hi
-  simp [hi]
-
 variable {α : Type*} {z : α → W.Val (fun _ => 𝓞 K)} {d : Finset α}
 
 theorem sum (h : ∀ i ∈ d, L.Feeds W c s t (z i)) :
@@ -50,14 +43,6 @@ theorem sum (h : ∀ i ∈ d, L.Feeds W c s t (z i)) :
 theorem pointwise_sum (h : ∀ i ∈ d, L.Feeds W c s t (z i)) :
     L.Feeds W c s t (fun j w => ∑ i ∈ d, z i j w) := by
   simpa only [← Finset.sum_apply] using sum h
-
-theorem mono (hx : L.Feeds W c s t x) {u : ℝ} (h : u ≤ t) :
-    L.Feeds W c s u x := by
-  induction hx with
-  | exact hx => exact .exact (hx.mono h)
-  | add _ _ ih jh => exact (ih h).add (jh h)
-  | smul _ a ih => exact (ih h).smul a
-  | mul le hx hy => exact .mul (by linarith) hx hy
 
 theorem typed (hx : L.Feeds W c s t x) : W.Typed c.I x := by
   induction hx with

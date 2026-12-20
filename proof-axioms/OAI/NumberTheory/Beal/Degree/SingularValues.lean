@@ -1,3 +1,4 @@
+-- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 /-
 Compare Mathlib.GroupTheory.SpecificGroups.Alternating.Centralizer.
 Case splits on swaps.
@@ -76,8 +77,6 @@ def lcd (A : GL n K) : ℝ := sp v (GeneralLinearGroup.det A)
 
 theorem exp_lcd (A : GL n K) : exp (lcd v A) = v A.val.det := exp_sp ..
 
-@[simp] theorem lcd_one : lcd v (1 : GL n K) = 0 := by simp [lcd]
-
 theorem lcd_mul (A B : GL n K) : lcd v (A*B) = lcd v A + lcd v B := by
   unfold lcd
   rw [map_mul, sp_mul]
@@ -132,9 +131,6 @@ theorem Size.det_le (hA : Size v A a) (hv : IsNonarchimedean v) :
     exp (lcd v A) ≤ a ^ Fintype.card n := by
   rw [exp_lcd]
   simpa only [Finset.prod_const, Finset.card_univ] using av_det_le v hv _ (fun _ => a) hA
-
-theorem Size.mono (hA : Size v A a) (hab : a ≤ b) : Size v A b :=
-  fun i j => (hA i j).trans hab
 
 theorem Size.mul (hA : Size v A a) (hv : IsNonarchimedean v) (hB : Size v B b) :
     Size v (A * B) (a * b) := by

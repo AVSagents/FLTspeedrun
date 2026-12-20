@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Data.Set.Finite.Lattice
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Basic
@@ -59,9 +59,6 @@ instance : PartialOrder (View S X) where
   le_refl _ _ _ _ := id
   le_trans _ _ _ h k _ _ _ l := h (k l)
   le_antisymm _ _ h k := ext fun _ _ _ => ⟨fun l => k l, fun l => h l⟩
-
-theorem le_def {V W : View S X} :
-    V ≤ W ↔ ∀ ⦃s x y⦄, W.rel s x y → V.rel s x y := Iff.rfl
 
 /-- Bottom: no information. -/
 instance : OrderBot (View S X) where
@@ -140,20 +137,6 @@ def copies (s : Finset S) (f : X → A) : View S X where
 theorem rel_copies (s : Finset S) (f : X → A) (t : S) (x y : X) :
     (copies s f).rel t x y ↔ (t ∈ s → f x = f y) := Iff.rfl
 
-/-- A single site gets the whole label. -/
-def atom (s : S) (X : Type) : View S X := copy s id
-
-@[simp]
-theorem rel_atom (s t : S) (x y : X) :
-    (atom s X).rel t x y ↔ (t = s → x = y) := Iff.rfl
-
-/-- Also give the whole label at zero. -/
-def center [Zero S] (V : View S X) : View S X := V ⊔ atom 0 X
-
-@[simp]
-theorem rel_center [Zero S] (V : View S X) (s : S) (x y : X) :
-    V.center.rel s x y ↔ V.rel s x y ∧ (s = 0 → x = y) := Iff.rfl
-
 /-- Relabel the data via a function. -/
 def comap (V : View S X) (f : Y → X) : View S Y where
   rel s x y := V.rel s (f x) (f y)
@@ -187,27 +170,14 @@ theorem rel_map (V : View S X) (f : S → S') (t : S') (x y : X) :
 def prod (V : View S X) (W : View S Y) : View S (X × Y) :=
   V.comap Prod.fst ⊔ W.comap Prod.snd
 
-@[simp]
-theorem rel_prod (V : View S X) (W : View S Y) (s : S) (x y : X × Y) :
-    (V.prod W).rel s x y ↔ V.rel s x.1 y.1 ∧ W.rel s x.2 y.2 := Iff.rfl
-
 /-- Product labels indexed by a finite type. -/
 def pi {I : Type} [Finite I] {B : I → Type} (V : ∀ i, View S (B i)) :
     View S (∀ i, B i) :=
   join fun i => (V i).comap (· i)
 
-@[simp]
-theorem rel_pi {I : Type} [Finite I] {B : I → Type} (V : ∀ i, View S (B i)) (s : S)
-    (x y : ∀ i, B i) :
-    (pi V).rel s x y ↔ ∀ i, (V i).rel s (x i) (y i) := Iff.rfl
-
 /-- Power labels. -/
 def pow (V : View S X) (n : ℕ) : View S (Fin n → X) :=
   pi fun _ => V
-
-@[simp]
-theorem rel_pow (V : View S X) (n : ℕ) (s : S) (x y : Fin n → X) :
-    (V.pow n).rel s x y ↔ ∀ i, V.rel s (x i) (y i) := Iff.rfl
 
 /-- A factor computable as a product of local factors. -/
 def Pure (V : View S X) {K : Type} [CommMonoid K] (T : X → K) : Prop :=

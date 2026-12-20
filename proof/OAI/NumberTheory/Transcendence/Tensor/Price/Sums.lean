@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Power
 
@@ -146,46 +146,5 @@ theorem TP.sum [Fintype I] {T : I → X → ℂ}
   simp only [Finset.sum_const,Finset.card_univ,nsmul_eq_mul,
     Real.rpow_neg (by norm_num : (0:ℝ) ≤ 2), ← div_eq_mul_inv]
   exact (div_le_one (by positivity)).mpr (card_le_rpow_bits _)
-
-/-- Sharp sum bound, in exponential form. -/
-theorem TP.sum_sharp [Fintype I] {T : I → X → ℂ} {p : I → ℝ}
-    (hw : Width L.supp w) (hw0 : 0 < w)
-    (h : ∀ i, TP L (T i) (p i))
-    (hq : ∑ i, (2:ℝ)^(p i/w) ≤ (2:ℝ)^(q/w)) :
-    TP L (fun x => ∑ i, T i x) q := by
-  refine tp_sum_length hw (fun i => q/w - p i/w) ?_ (fun i => (h i).mono ?_)
-  · simp only [neg_sub, Real.rpow_sub (by norm_num : (0:ℝ)<2), ← Finset.sum_div]
-    exact (div_le_one (by positivity)).mpr hq
-  · exact le_of_eq (by field_simp; ring)
-
-theorem TP.sum_finset {s : Finset I} {T : I → X → ℂ}
-    (hw : Width L.supp w) (h : ∀ i ∈ s, TP L (T i) p) :
-    TP L (fun x => ∑ i ∈ s, T i x) (p + w * Real.logb 2 s.card) := by
-  have h' := TP.sum hw (fun i : s => h i i.property)
-  rw [bits_eq, Fintype.card_coe] at h'
-  exact h'.congr (fun x =>
-    (s.sum_subtype (p := (· ∈ s)) (fun _ => Iff.rfl) (fun i => T i x)).symm)
-
-theorem TP.add {T U : X → ℂ}
-    (h : TP L T p) (k : TP L U q) (hw : Width L.supp w) :
-    TP L (T + U) (max p q + w) := by
-  let V (i : Bool) := if i then T else U
-  have hv : ∀ i, TP L (V i) (max p q) := by
-    intro i
-    cases i
-    · exact k.mono (le_max_right ..)
-    · exact h.mono (le_max_left ..)
-  have z := TP.sum hw hv
-  rw [bits_bool,mul_one] at z
-  exact z.congr (fun x => by simp [V])
-
-theorem TP.neg {T : X → ℂ} (h : TP L T p) : TP L (-T) p := by
-  simpa using h.smul (-1)
-
-theorem TP.sub {T U : X → ℂ}
-    (h : TP L T p) (k : TP L U q) (hw : Width L.supp w) :
-    TP L (T - U) (max p q + w) := by
-  rw [sub_eq_add_neg]
-  exact h.add k.neg hw
 
 end OAI.NumberTheory.Transcendence.Tensor

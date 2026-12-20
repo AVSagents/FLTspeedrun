@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Profile.Radial
 import Mathlib.Analysis.Calculus.ParametricIntegral
@@ -47,12 +47,6 @@ lemma roof_as_sup : roof h s =
 lemma radial_roof (hs : ∀ j, 0 < s j) : Radial 0 (roof h s) := by
   rw [roof_as_sup]
   exact Finset.sup'_induction _ _ (fun _ hx _ hy => hx.sup hy) (fun j _ => .hinge _ _ (hs j))
-
-lemma continuousAt_roof {r : ℝ} (hr : 0 < r) : ContinuousAt (roof h s) r := by
-  rw [roof_as_sup]
-  exact Finset.sup'_induction _ _ (p := fun f => ContinuousAt f r) (fun _ hx _ hy => hx.max hy)
-    (fun _ _ => continuousAt_const.max (continuousAt_const.sub
-      (continuousAt_const.div continuousAt_id hr.ne')))
 
 lemma measurable_roof : Measurable (roof h s) := by
   rw [roof_as_sup]

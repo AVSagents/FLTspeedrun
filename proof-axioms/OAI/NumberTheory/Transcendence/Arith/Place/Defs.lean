@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Topology.Algebra.Group.Units
 public import Mathlib.NumberTheory.NumberField.Completion.FinitePlace
@@ -131,10 +131,6 @@ def comap (g : K →+* L) (w : FinPlace L) : FinPlace K :=
   HeightOneSpectrum.under _ w
 
 omit [NumberField K] [NumberField L] in
-lemma comap_asIdeal (g : K →+* L) (w : FinPlace L) :
-    (w.comap g).asIdeal = w.asIdeal.comap (RingOfIntegers.mapRingHom g) := rfl
-
-omit [NumberField K] [NumberField L] in
 @[simp] lemma mem_comap_asIdeal (g : K →+* L) (w : FinPlace L) (x : 𝓞 K) :
     x ∈ (w.comap g).asIdeal ↔ RingOfIntegers.mapRingHom g x ∈ w.asIdeal := Iff.rfl
 
@@ -188,7 +184,6 @@ def weight : ℝ := v.deg / (Module.finrank ℚ K : ℝ)
 section
 variable (w : InfinitePlace K) (z : FinPlace K)
 
-@[simp] lemma abv_inf : (inf w).abv = w.val := rfl
 @[simp] lemma abv_fin : (fin z).abv = z.abv := rfl
 omit [NumberField K] in
 @[simp] lemma deg_inf : (inf w).deg = w.mult := rfl
@@ -224,20 +219,9 @@ def comap (f : K →+* L) (w : Place L) : Place K := match w with
   | .inf z => .inf (z.comap f)
   | .fin z => .fin (z.comap f)
 
-omit [NumberField K] [NumberField L] in
-lemma comap_inf (f : K →+* L) (z : InfinitePlace L) :
-    (inf z).comap f = inf (z.comap f) := rfl
-omit [NumberField K] [NumberField L] in
-lemma comap_fin (f : K →+* L) (z : FinPlace L) :
-    (fin z).comap f = fin (z.comap f) := rfl
-
 @[simp] lemma base_comap (f : K →+* L) (w : Place L) :
     (w.comap f).base = w.base := by
   cases w <;> simp [comap]
-
-@[simp] lemma isInf_comap (f : K →+* L) (w : Place L) :
-    (w.comap f).IsInf ↔ w.IsInf := by
-  simp [IsInf]
 
 end Place
 
@@ -378,7 +362,6 @@ end Place
 namespace PPlace
 variable (v : PPlace K p)
 
-@[simp] lemma abv_place : v.place.abv = v.val.abv := rfl
 @[simp] lemma deg_place : v.place.deg = v.val.deg := rfl
 @[simp] lemma base_place : v.place.base = some v.val.resPrime := rfl
 @[simp] lemma not_isInf : ¬v.place.IsInf := Option.some_ne_none _

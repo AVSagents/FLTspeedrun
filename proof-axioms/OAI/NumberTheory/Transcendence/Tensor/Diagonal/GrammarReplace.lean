@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarZipper
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
@@ -661,8 +661,6 @@ def equiv : C.Choices P ≃ {u // C.back u = c} :=
   Equiv.ofBijective (fun j => ⟨C.expand P j,C.back_expand P j⟩) ⟨
     fun _ _ h => C.injective P (congrArg Subtype.val h),
     fun u => (C.surj P u.1 u.2).imp fun _ h => Subtype.ext h⟩
-
-theorem equiv_apply (j : C.Choices P) : (C.equiv P j).1 = C.expand P j := rfl
 
 end
 

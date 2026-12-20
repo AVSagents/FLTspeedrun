@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 public import OAI.NumberTheory.Beal.Cone.Family
 
@@ -185,9 +185,6 @@ theorem shift_mono (h : b ≤ c) (a : Plane) : b.shift a ≤ c.shift a :=
   unfold shift
   rw [show (· + (0 : Plane)) = id from funext fun _ => add_zero _, map_id]
 
-@[simp] theorem zero_shift (a : Plane) : (0 : Body L X).shift a = 0 :=
-  zero_map _
-
 @[simp] theorem add_shift (b c : Body L X) (a : Plane) :
     (b+c).shift a = b.shift a + c.shift a :=
   add_map ..
@@ -214,10 +211,6 @@ variable {I : Type*}
   induction s using Finset.induction_on with
   | empty => simp
   | @insert i s h ih => rw [Finset.sum_insert h, Finset.sum_insert h, add_map, ih]
-
-@[simp] theorem sum_shift (s : Finset I) (b : I → Body L X) (a : Plane) :
-    (∑ i ∈ s, b i).shift a = ∑ i ∈ s, (b i).shift a :=
-  sum_map ..
 
 end Body
 end OAI.NumberTheory.Beal.Cone

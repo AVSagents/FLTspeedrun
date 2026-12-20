@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.PrismLift
 
@@ -89,8 +89,6 @@ def param := p.val - F.bracket p.val
 def ξ (s) := p.val - F.br s p.val
 
 @[simp] lemma frob_ξ (s) : F.frob s (F.ξ s) = F.param := by simp [ξ, param]
-
-@[simp] lemma atShift_ξ (s) : F.atShift s (F.ξ s) = 0 := by simp [atShift_apply]
 
 lemma dvd_of_atShift {s x} (hx : F.atShift s x = 0) : F.ξ s ∣ x := by
   have h : F.param ∣ F.frob s x := F.ker _ hx

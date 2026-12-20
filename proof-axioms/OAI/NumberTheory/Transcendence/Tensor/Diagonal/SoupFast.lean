@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Soup
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
@@ -211,14 +211,6 @@ theorem widen (h : c.Emits w S k q) {w'} (hw : w ≤ w') :
     amount_easy i := (r.amount_easy i).widen hw
   }⟩⟩
 
-theorem more (h : c.Emits w S k q) {S'} (hs : S ⊆ S') :
-    c.Emits w S' k q := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  exact ⟨I,_,hI,⟨{ r with
-    dst_easy i := (r.dst_easy i).more hs
-    amount_easy i := (r.amount_easy i).more hs
-  }⟩⟩
-
 theorem after (h : c.Emits w S k q) {S' t} (hs : Makes w S' t S) :
     c.Emits w S' (t+k) q := by
   obtain ⟨I,_,hI,⟨r⟩⟩ := h
@@ -376,16 +368,6 @@ theorem tag (h : c.Emits w S k q) {u : σ → D} (hu : d.Easy w S k u) :
   · rintro x ⟨a,b⟩ hne
     exact ite_eq_right fun he => hne ⟨b,Prod.ext he.symm rfl⟩
 
-/-- Change labels by equivalence. -/
-theorem equiv (h : c.Emits w S k q) (e : D ≃ C) :
-    (c.equiv e).Emits w S k (fun x a => q x (e a)) := by
-  apply h.embed (fun _ => e.symm) (fun _ => e.symm.injective)
-  · intro f hf i
-    change Bit _ _ _ (fun x => c.val (e (e.symm (f x))) i)
-    simpa using hf i
-  · simp
-  · exact fun _ b h => (h (e.symm.surjective b)).elim
-
 /-- Sparsity in any state. -/
 theorem support_bound (h : c.Emits w S k q) (x : σ) :
     load (q x) ≤ k := by
@@ -433,19 +415,6 @@ theorem load_zero : load (0 : C → ℤ) = 0 := by
   let := Fintype.ofFinite C
   simp [load_eq_sum]
 
-theorem load_mono {q q' : C → ℤ} (h : ∀ a, q' a = 0 → q a = 0) :
-    load q ≤ load q' := by
-  let := Fintype.ofFinite C
-  rw [load_eq_sum, load_eq_sum]
-  refine Finset.sum_le_sum fun a _ => ?_
-  by_cases ha : q' a = 0
-  · simp [ha, h a ha]
-  · rw [ite_eq_left ha]
-    split <;> decide
-
-theorem load_neg (q : C → ℤ) : load (-q) = load q :=
-  le_antisymm (load_mono (by simp)) (load_mono (by simp))
-
 theorem load_add_le (q q' : C → ℤ) : load (q+q') ≤ load q + load q' := by
   let := Fintype.ofFinite C
   rw [load_eq_sum, load_eq_sum, load_eq_sum, ← Finset.sum_add_distrib]
@@ -483,29 +452,11 @@ theorem load_sum_elim [Finite D] (q : C → ℤ) (q' : D → ℤ) :
   simp only [load_eq_sum, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr]
   rfl
 
-theorem load_prod [Fintype D] (q : D × C → ℤ) :
-    load q = ∑ i, load (fun a => q (i,a)) := by
-  let := Fintype.ofFinite C
-  simp [load_eq_sum, Fintype.sum_prod_type]
-
 end support
 
 namespace Soup.FastData
 
 variable {s : Scale} {A : Soup s} {w k : ℕ}
-
-def mono (d : A.FastData w k) {w' k'} (hw : w ≤ w') (hk : k ≤ k') : A.FastData w' k' :=
-  { row := d.row, coord := d.coord, key := d.key
-    row_fast := (d.row_fast.widen hw).mono hk
-    key_fast := (d.key_fast.widen hw).mono hk
-    coord_fast := (d.coord_fast.widen hw).mono hk
-    key_easy := (d.key_easy.widen hw).mono hk
-    threshold_easy := (d.threshold_easy.widen hw).mono hk
-    weight_easy := (d.weight_easy.widen hw).mono hk
-    exp_small := fun r => (d.exp_small r).trans (Nat.pow_le_pow_right (by decide) hk)
-    exp_easy := (d.exp_easy.widen hw).mono hk
-    charge_emits := (d.charge_emits.widen hw).mono hk
-    ext_emits := (d.ext_emits.widen hw).mono hk }
 
 theorem load_charges (d : A.FastData w k) (m : Multiset A.Row) :
     load (A.charges m) ≤ m.card * k := by

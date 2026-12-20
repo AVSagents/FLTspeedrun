@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Cover
 public import Mathlib.FieldTheory.IsAlgClosed.Basic
@@ -48,10 +48,6 @@ lemma mul (h : s.Root w) : w * (-w - s.e) = 1 := by
   unfold Root at *
   linear_combination -h
 
-lemma inv (h : s.Root w) : w⁻¹ = -w - s.e := inv_eq_of_mul_eq_one_right h.mul
-
-lemma ne_zero (h : s.Root w) : w ≠ 0 := by rintro rfl; simp [Root] at h
-
 open scoped ComplexConjugate
 
 lemma conj_ne {w : ℂ} (h : s.Root w) : conj w ≠ w := by
@@ -63,11 +59,6 @@ lemma conj_ne {w : ℂ} (h : s.Root w) : conj w ≠ w := by
 
 lemma «conj» {w : ℂ} (h : s.Root w) : conj w = -w - s.e :=
   (h.cases (h.map (starRingEnd ℂ))).resolve_left h.conj_ne
-
-lemma norm {w : ℂ} (h : s.Root w) : ‖w‖ = 1 := by
-  have hh := congrArg (‖·‖) h.mul
-  rw [← h.conj, norm_mul, norm_one, Complex.norm_conj] at hh
-  nlinarith [norm_nonneg w]
 
 end Root
 end OAI.NumberTheory.Beal.Cyclic.Shape

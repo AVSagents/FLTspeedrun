@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Disk
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Ring
@@ -74,9 +74,6 @@ theorem sum_map_neg : (a.map (-·)).sum = -a.sum := by
   | cons _ _ ih =>
     rw [List.map_cons, area_cons, ih, area_cons, sum_map_neg]
     simp
-
-@[simp] theorem area_append_zero : area (a ++ 0::b) = area (a ++ b) := by
-  simp [area_append]
 
 @[simp] theorem area_concat_zero : area (a ++ [0]) = area a := by simp [area_append]
 
@@ -191,15 +188,6 @@ theorem Disk.rename (h : G.Disk b) : (G.rename e).Disk (b.map (onDart e)) := by
   intro u hu
   rw [← totalArea_comp e, List.map_map]
   exact h _ ((flow_rename_iff e u).mp hu)
-
-theorem OpenLift.rename (h : G.OpenLift b) : (G.rename e).OpenLift (b.map (onDart e)) := by
-  intro l hl hs
-  obtain ⟨u, hu, he, ha⟩ := h l (by simpa using hl) hs
-  have hc : (u ∘ onDart e.symm) ∘ onDart e = u := by funext d; simp [onDart]
-  refine ⟨u ∘ onDart e.symm, ?_, ?_, ?_⟩
-  · rwa [flow_rename_iff, hc]
-  · rwa [List.map_map, hc]
-  · rwa [totalArea_comp]
 
 theorem Panel.rename {n : ℕ} {terminal : V → Option (Fin n)}
     (h : G.Panel terminal) : (G.rename e).Panel (terminal ∘ e.symm) := by

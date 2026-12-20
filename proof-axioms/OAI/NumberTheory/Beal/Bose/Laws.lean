@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Coordinate
 public import OAI.NumberTheory.Beal.Bose
@@ -26,7 +26,7 @@ theorem pull_query_scale {k : ℝ} {u : B} (hs : 0 ≤ s)
   have ht := add_nonneg hs hk0
   apply eq_of_shift (a := -a)
   rw [Probe.shift_pull, shift_query hs, shift_query ht, add_neg_cancel]
-  refine eq_of_test (Probe.tap_le_pull ..) (tap_le_query ht) ?_
+  refine eq_of_test (Probe.tap_le_pull _ _ _) (tap_le_query ht) ?_
   rw [test_pull]
   refine eq_of_realizes
     (realizes_weighted hs (av_scl L s) etype
@@ -64,7 +64,7 @@ theorem pull_query_unary {g : Shape.Unary m n S T} (hg : g.Reflects) (hs : 0 ≤
   have hn : 0 ≤ (n : ℝ)*s := by positivity
   rw [← Probe.shift_le_shift_iff (a := -a), Probe.shift_pull, shift_query hn,
     shift_query hm, add_neg_cancel]
-  refine le_of_test (Probe.tap_le_pull ..) ((realizes_select hm
+  refine le_of_test (Probe.tap_le_pull _ _ _) ((realizes_select hm
     (score_pow (av_scl L s) m) etype).le (realizes_unary g hs) ?_)
   exact .of_forall fun _ => Leg.atSite_mono (le_weighted_unary hg _ _) _
 
@@ -181,11 +181,9 @@ theorem queryLaws (L : LocalModel B p) : L.QueryLaws where
   pull_query_scale := pull_query_scale
   pull_query_unary_le := pull_query_unary_le
   pull_query_unary := pull_query_unary
-  has_query_coord := has_query_coord
   has_query_bilin := has_query_bilin
   cap_query := cap_query
   realizes_read_ask := realizes_read_ask
-  realizes_tap_sup_read_ask := realizes_tap_sup_read_ask
   ub_tap_read_ask := ub_tap_read_ask
 
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

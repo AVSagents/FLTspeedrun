@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Basic
 import Mathlib.LinearAlgebra.Matrix.AbsoluteValue
@@ -94,11 +94,6 @@ theorem le_logDet {g : V → ℝ} {b : Basis ι K V} {c : ℝ}
   have : Nonempty (Basis ι K V) := ⟨b⟩
   le_ciInf h
 
-theorem exists_frame (v : P) (g : V → ℝ) (b : Basis ι K V) {ε : ℝ} (hε : 0 < ε) :
-    ∃ a, frameCost v g b a ≤ logDet v g b + ε := by
-  by_contra! h
-  exact (le_logDet fun a => (h a).le).not_gt (lt_add_of_pos_right _ hε)
-
 theorem det_pos (v : P) (b a : Basis ι K V) : 0 < abv v (b.det a) :=
   (abv v).pos (b.isUnit_det a).ne_zero
 
@@ -123,24 +118,6 @@ theorem tests_le_frameCost (hα : IsSeminorm v α)
     ← log_le_iff_le_exp (mul_pos hp hp'), log_mul hp.ne' hp'.ne'] at H
   unfold frameCost
   linear_combination H
-
-theorem tests_le_logDet (hα : IsSeminorm v α)
-    (f : ι → V →ₗ[K] L) (w : ι → ℝ)
-    (hf : ∀ x i, α (f i x) ≤ exp (-w i) * g x)
-    (b : Basis ι K V) (hd : (evalMatrix f b).det ≠ 0) :
-    log (α (evalMatrix f b).det) + (∑ i, w i) -
-      finrank K V * arch v (log (finrank K V)) ≤ logDet v g b :=
-  le_logDet (tests_le_frameCost hα f w hf b hd)
-
-/-- No weights; no nonvanishing condition. -/
-theorem det_tests_le (hα : IsSeminorm v α) (f : ι → V →ₗ[K] L)
-    (hf : ∀ x i, α (f i x) ≤ g x) (b : Basis ι K V) :
-    α (evalMatrix f b).det ≤
-      exp (logDet v g b + finrank K V * arch v (log (finrank K V))) := by
-  by_cases hd : (evalMatrix f b).det = 0
-  · rw [hd, map_zero]; exact (exp_pos _).le
-  rw [← log_le_iff_le_exp (α.pos hd), ← sub_le_iff_le_add]
-  simpa using tests_le_logDet (g := g) hα f (fun _ => 0) (by simpa) b hd
 
 end
 
@@ -213,20 +190,6 @@ theorem frameCost_change (b b' a : Basis ι K V) :
     log_mul (det_pos ..).ne' (det_pos ..).ne']
   ring
 
-theorem frameCost_map (f : V ≃ₗ[K] W) (b a : Basis ι K V) :
-    frameCost v h (b.map f) (a.map f) = frameCost v (fun x => h (f x)) b a := by
-  unfold frameCost
-  rw [Basis.det_map, show f.symm ∘ (a.map f) = ⇑a from funext (by simp)]
-  simp
-
-theorem logDet_map (f : V ≃ₗ[K] W) (b : Basis ι K V) :
-    logDet v h (b.map f) = logDet v (fun x => h (f x)) b := by
-  have hs : Function.Surjective (fun a : Basis ι K V => a.map f) :=
-    fun a => ⟨a.map f.symm, by ext; simp⟩
-  unfold logDet
-  rw [← hs.iInf_comp]
-  exact iInf_congr (frameCost_map v h f b)
-
 variable [Fintype κ] [DecidableEq κ]
 
 theorem frameCost_reindex (e : ι ≃ κ) (b a : Basis ι K V) :
@@ -271,29 +234,6 @@ namespace IsGauge
 variable (hg : IsGauge v g)
 include hg
 
-theorem logDet_le_add (c : ℝ) (hle : ∀ x, g x ≤ exp c * h x) (b : Basis ι K V) :
-    logDet v g b ≤ logDet v h b + finrank K V * c := by
-  rw [← sub_le_iff_le_add]
-  refine le_logDet fun a => sub_le_iff_le_add.mpr ((hg.logDet_le_frameCost b a).trans ?_)
-  have hf := Finset.sum_le_sum (s := Finset.univ) (fun i _ =>
-    log_le_of_le_exp_mul (hg.pos (a.ne_zero i)) (hle _))
-  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at hf
-  unfold frameCost
-  rw [Module.finrank_eq_card_basis a]
-  linear_combination hf
-
-theorem logDet_mono (hle : ∀ x, g x ≤ h x) (b : Basis ι K V) :
-    logDet v g b ≤ logDet v h b := by
-  simpa using hg.logDet_le_add (h := h) 0 (by simpa) b
-
-theorem logDet_scale (c : ℝ) (b : Basis ι K V) :
-    logDet v (fun x => exp c * g x) b = logDet v g b + finrank K V * c := by
-  apply le_antisymm
-  · exact (hg.scale (exp_pos _)).logDet_le_add c (fun _ => le_rfl) b
-  · rw [← le_sub_iff_add_le, sub_eq_add_neg, ← mul_neg]
-    exact hg.logDet_le_add _
-        (fun _ => by rw [← mul_assoc, ← exp_add, neg_add_cancel, exp_zero, one_mul]) b
-
 end IsGauge
 
 end
@@ -332,43 +272,6 @@ theorem cost_le_sum_height (b : Basis ι K V) : cost g ≤ ∑ i, height g (b i)
     (fun v => (hg.isGauge v).logDet_le_sum b)
 
 variable [FiniteDimensional K V]
-
-theorem cost_le_add (hh : Good h) {E : P → ℝ} (hE : Light E)
-    (hle : ∀ v x, g v x ≤ exp (E v) * h v x) : cost g ≤ cost h + finrank K V * mean E :=
-  (hg.hasMean_logDet (Module.finBasis K V)).le
-    ((hh.hasMean_logDet (Module.finBasis K V)).add (hE.hasMean.const_mul _))
-    (fun v => (hg.isGauge v).logDet_le_add _ (hle v) _)
-
-theorem cost_mono (hh : Good h) (hle : ∀ v x, g v x ≤ h v x) : cost g ≤ cost h :=
-  (hg.hasMean_logDet (Module.finBasis K V)).le
-    (hh.hasMean_logDet (Module.finBasis K V)) (fun v => (hg.isGauge v).logDet_mono (hle v) _)
-
-theorem cost_scale {E : P → ℝ} (hE : Light E) :
-    cost (fun v x => exp (E v) * g v x) = cost g + finrank K V * mean E := by
-  let b := Module.finBasis K V
-  rw [(hg.scale hE).cost_eq b]
-  simp_rw [fun v => (hg.isGauge v).logDet_scale (E v) b]
-  exact ((hg.hasMean_logDet b).add (hE.hasMean.const_mul _)).eq
-
-theorem cost_equiv (f : W ≃ₗ[K] V) :
-    cost (fun v x => g v (f x)) = cost g := by
-  have := f.symm.finiteDimensional
-  let b := Module.finBasis K W
-  have h : Good (fun v x => g v (f x)) := hg.comp (f := f.toLinearMap) f.injective
-  rw [h.cost_eq b, hg.cost_eq (b.map f)]
-  simp_rw [logDet_map]
-
-theorem cost_le_of_equiv {h : P → W → ℝ} (hh : Good h) (f : W ≃ₗ[K] V)
-    {E : P → ℝ} (hE : Light E)
-    (hle : ∀ v x, g v (f x) ≤ exp (E v) * h v x) :
-    cost g ≤ cost h + finrank K V * mean E := by
-  rw [← hg.cost_equiv f, ← f.finrank_eq]
-  have := f.symm.finiteDimensional
-  exact (hg.comp (f := f.toLinearMap) f.injective).cost_le_add hh hE hle
-
-theorem cost_eq_of_equiv {h : P → W → ℝ} (f : W ≃ₗ[K] V)
-    (heq : ∀ v x, g v (f x) = h v x) : cost g = cost h := by
-  rw [← hg.cost_equiv f, show (fun v x => g v (f x)) = h from funext fun v => funext (heq v)]
 
 end Good
 
@@ -410,34 +313,11 @@ theorem Good.cost_line [Laws P] {g : P → V → ℝ} (hg : Good g) (hr : finran
   simp_rw [fun v => (hg.isGauge v).logDet_line b]
   rfl
 
-theorem cost_abv [Laws P] : cost (fun v : P => abv v) = 0 :=
-  (good_abv.cost_line (by simp) (one_ne_zero (α := K))).trans (product_formula 1)
-
 /-! ## The standard sup gauge -/
 
 theorem logDet_sup_le_zero (v : P) :
     logDet v (sup v) (Pi.basisFun K ι) ≤ 0 :=
   (isGauge_sup v).logDet_le_zero _ (fun _ => by simp)
-
-theorem le_logDet_sup (v : P) :
-    - (Fintype.card ι * arch v (log (Fintype.card ι))) ≤
-      logDet v (sup v) (Pi.basisFun K ι) := by
-  have h (x : ι → K) (i) :
-      abv v ((Pi.basisFun K ι).repr x i) ≤ exp 0 * sup v x := by
-    rw [Pi.basisFun_repr, exp_zero, one_mul]
-    exact le_sup ..
-  simpa only [Module.finrank_pi, zero_add] using le_logDet_of_repr_const _ 0 h
-
-omit [Fintype ι] [DecidableEq ι] in
-theorem cost_sup_le_zero [Finite ι] [Laws P] :
-    cost (sup (P := P) (ι := ι)) ≤ 0 := by
-  cases nonempty_fintype ι
-  exact (good_sup.hasMean_logDet _).le hasMean_zero logDet_sup_le_zero
-
-omit [DecidableEq ι] in
-theorem le_cost_sup [Laws P] :
-    - (Fintype.card ι * log (Fintype.card ι)) ≤ cost (sup (P := P) (ι := ι)) :=
-  ((hasMean_arch _).const_mul _).neg.le (good_sup.hasMean_logDet _) le_logDet_sup
 
 /-! ## Pivoting -/
 
@@ -477,36 +357,10 @@ theorem frame_update (v : P) (g : V → ℝ) (b a : Basis ι K V)
     rw [Function.update_of_ne hj, sub_self]
   linear_combination e
 
-/-- An Auerbach-type estimate, with deterioration factor contained in `ε`. -/
-def Auerbach (v : P) (g : V → ℝ) (a : Basis ι K V) (ε : ℝ) : Prop :=
-  ∀ x i, abv v (a.repr x i) * g (a i) ≤ exp ε * g x
-
 namespace IsGauge
 
 variable {g : V → ℝ} (hg : IsGauge v g)
 include hg
-
-theorem auerbach {b a : Basis ι K V} {ε : ℝ}
-    (h : frameCost v g b a ≤ logDet v g b + ε) :
-    Auerbach v g a ε := by
-  intro x i
-  by_cases hx : x = 0
-  · simp [hx, hg.map_zero]
-  by_cases hd : a.repr x i = 0
-  · rw [hd, map_zero, zero_mul]
-    exact mul_nonneg (exp_pos _).le (hg.nonneg _)
-  obtain ⟨a', -, e⟩ := frame_update v g b a hd
-  have h' := hg.logDet_le_frameCost b a'
-  suffices log (abv v (a.repr x i)) + log (g (a i)) ≤ ε + log (g x) by
-    rwa [← exp_le_exp, exp_add, exp_add, exp_log ((abv v).pos hd),
-      exp_log (hg.pos (a.ne_zero _)), exp_log (hg.pos hx)] at this
-  rw [e] at h'
-  linear_combination h + h'
-
-theorem exists_auerbach [FiniteDimensional K V] {ε : ℝ} (hε : 0 < ε) :
-    ∃ a : Basis (Fin (finrank K V)) K V, Auerbach v g a ε := by
-  obtain ⟨a, ha⟩ := exists_frame v g (Module.finBasis K V) hε
-  exact ⟨a, hg.auerbach ha⟩
 
 /-- Pivoting with controlled cost. -/
 theorem exists_exchange (b a : Basis ι K V) {x : V} (hx : x ≠ 0) :
@@ -530,13 +384,5 @@ theorem exists_exchange (b a : Basis ι K V) {x : V} (hx : x ≠ 0) :
   linear_combination hl
 
 end IsGauge
-
-omit [Fintype ι] [DecidableEq ι] in
-theorem Auerbach.repr_le {g : V → ℝ} {a : Basis ι K V} {ε : ℝ}
-    (h : Auerbach v g a ε) (hg : IsGauge v g) (x i) :
-    abv v (a.repr x i) ≤ exp (ε - log (g (a i))) * g x := by
-  rw [exp_sub, exp_log (hg.pos (a.ne_zero _)), div_mul_eq_mul_div,
-    le_div_iff₀ (hg.pos (a.ne_zero _))]
-  exact h x i
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

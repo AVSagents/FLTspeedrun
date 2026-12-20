@@ -1,4 +1,4 @@
-module
+module -- Aligned the Costs instance for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.RadialBounds
 
@@ -93,9 +93,9 @@ theorem request_scale (f : ∀ i, X i → L.R i) {u : B} (hu : u ∈ L.O)
 
 section
 
-omit [Costs]
 
-omit [Field B] [CharZero B] [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
+
+omit [Costs] [Field B] [CharZero B] [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
   [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)] in
 private theorem atom_prod :
     (fun i => Env.atom I (X i × Y i)) =

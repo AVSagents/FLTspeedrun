@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Test
 public import OAI.NumberTheory.Beal.Sensor.Slots
@@ -95,12 +95,6 @@ variable (g d : ℝ) (hd : 0 < d)
 @[simp] theorem page_scale : (P.scale g d hd).page = P.page := rfl
 @[simp] theorem top_scale (i : D) (j : Fin N) :
     (P.scale g d hd).top i j = g * P.top i j := rfl
-
-@[simp] theorem band_scale (i : D) (j : Fin N) :
-    (P.scale g d hd).band i j = (P.band i j).scale d hd := by simp [band]
-
-@[simp] theorem weight_scale (i : D) :
-    (P.scale g d hd).weight i = P.weight i / d := by simp [weight, div_mul_eq_div_div_swap]
 
 end Mux
 

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ABC.Witt.Vec
 public import Mathlib.FieldTheory.Perfect
@@ -142,13 +142,6 @@ theorem slot_teich_mul (r : R) (x : W p s R) (j : Fin s) :
   simp only [teich_mul_single]
   rw [slot_sum_single, ite_eq_left (Finset.mem_univ _)]
 
-/-- Pure-slot multiplication; equation (pure) of §2. -/
-theorem single_mul_single [CharP R p] (i j : ℕ) (r t : R) :
-    single (p := p) (s := s) i r * single j t =
-      single (i+j) (r^(p^j) * t^(p^i)) := by
-  rw [single_eq_full, single_eq_full, single_eq_full, ← map_mul,
-    WittVector.iterate_verschiebung_mul, iterate_frob_teich, iterate_frob_teich, ← map_mul]
-
 /-! ## Vanishing initial slots -/
 
 variable {m n : ℕ} {x y : W p s R}
@@ -180,13 +173,6 @@ theorem starts_zero : Starts 0 x := fun _ hj => absurd hj (Nat.not_lt_zero _)
 
 namespace Starts
 
-theorem zero : Starts n (0 : W p s R) :=
-  mem_ideal.mp (Ideal.zero_mem _)
-
-omit [Fact p.Prime] in
-theorem mono (hx : Starts n x) (h : m ≤ n) : Starts m x :=
-  fun j hj => hx j (lt_of_lt_of_le hj h)
-
 theorem eq_zero (hx : Starts n x) (h : s ≤ n) : x = 0 := by
   ext j
   rw [slot_zero]
@@ -194,19 +180,6 @@ theorem eq_zero (hx : Starts n x) (h : s ≤ n) : x = 0 := by
 
 theorem add (hx : Starts n x) (hy : Starts n y) : Starts n (x + y) :=
   mem_ideal.mp (add_mem (mem_ideal.mpr hx) (mem_ideal.mpr hy))
-
-theorem neg (hx : Starts n x) : Starts n (-x) :=
-  mem_ideal.mp (neg_mem (mem_ideal.mpr hx))
-
-theorem sub (hx : Starts n x) (hy : Starts n y) : Starts n (x - y) :=
-  mem_ideal.mp (sub_mem (mem_ideal.mpr hx) (mem_ideal.mpr hy))
-
-theorem sum {ι : Type*} {t : Finset ι} {f : ι → W p s R}
-    (h : ∀ i ∈ t, Starts n (f i)) : Starts n (∑ i ∈ t, f i) :=
-  mem_ideal.mp (sum_mem fun i hi => mem_ideal.mpr (h i hi))
-
-theorem mul_right (hx : Starts n x) (y : W p s R) : Starts n (x * y) :=
-  mem_ideal.mp (Ideal.mul_mem_right y _ (mem_ideal.mpr hx))
 
 open WittVector in
 private theorem iff_v : Starts n x ↔
@@ -248,12 +221,6 @@ private theorem slot_add (i : Fin s) (hx : Starts i.val x) (hy : Starts i.val y)
 
 end Starts
 
-theorem ideal_mul [CharP R p] (m n : ℕ) :
-    (ideal m : Ideal (W p s R)) * ideal n ≤ ideal (m + n) := by
-  rw [Ideal.mul_le]
-  intro a ha b hb
-  exact mem_ideal.mpr ((mem_ideal.mp ha).mul (mem_ideal.mp hb))
-
 /-- If one summand vanishes in earlier slots, addition is ordinary on
 the given slot. -/
 theorem slot_add_of_starts (x : W p s R) (i : Fin s) (hy : Starts i.val y) :
@@ -278,14 +245,6 @@ variable [CharP R p]
 theorem pow_s_eq_zero [NeZero s] (h : base x = 0) : x^s = 0 :=
   ((starts_one_iff.mpr h).pow s).eq_zero (by simp)
 
-/-- The ideal of vectors with vanishing base has `s`-th power zero. -/
-theorem ideal_one_pow : (ideal 1 : Ideal (W p s R)) ^ s = 0 := by
-  have h (n : ℕ) : (ideal 1 : Ideal (W p s R)) ^ n ≤ ideal n := by
-    induction n with
-    | zero => intro x _; exact mem_ideal.mpr starts_zero
-    | succ n ih => rw [pow_succ]; exact le_trans (Ideal.mul_mono_left ih) (ideal_mul n 1)
-  exact bot_unique fun x hx => (mem_ideal.mp (h _ hx)).eq_zero le_rfl
-
 omit [CharP R p] in
 @[simp] theorem base_teich [NeZero s] (r : R) : base (p := p) (s := s) (teich r) = r := by
   simp [base_apply]
@@ -296,39 +255,6 @@ theorem isUnit_iff [NeZero s] (x : W p s R) : IsUnit x ↔ IsUnit (base x) := by
   have hn : IsNilpotent (x - teich (base x)) :=
     ⟨s, pow_s_eq_zero (by simp)⟩
   simpa [add_comm] using hn.isUnit_add_left_of_commute ht (Commute.all ..)
-
-/-- Multiplication by `p` shifts and raises slots to the `p`-th power. -/
-theorem slot_p_mul (x : W p s R) (i : Fin s) :
-    ((p : W p s R) * x).slot i =
-      if 0 < i.val then (x.slot ⟨i.val - 1, by omega⟩)^p else 0 := by
-  obtain ⟨x,rfl⟩ := ofFull_surjective x
-  rw [mul_comm, ← map_natCast ofFull, ← map_mul]
-  simp only [slot_ofFull]
-  cases i with
-  | mk i hi =>
-    cases i with
-    | zero =>
-      rw [WittVector.mul_charP_coeff_zero]
-      simp
-    | succ i =>
-      rw [ite_eq_left (Nat.zero_lt_succ _)]
-      exact WittVector.mul_charP_coeff_succ x i
-
-theorem p_dvd_iff [NeZero s] [PerfectRing R p] (x : W p s R) :
-    (p : W p s R) ∣ x ↔ base x = 0 := by
-  constructor
-  · rintro ⟨y,rfl⟩
-    simp [base_apply, slot_p_mul]
-  intro hx
-  refine ⟨mk (fun i =>
-    if h : i.val + 1 < s then (frobeniusEquiv R p).symm (x.slot ⟨_,h⟩) else 0), ?_⟩
-  ext ⟨i,hi⟩
-  rw [slot_p_mul]
-  cases i with
-  | zero => rw [ite_eq_right (lt_irrefl _)]; exact hx
-  | succ i =>
-    rw [ite_eq_left (Nat.zero_lt_succ _)]
-    simp [hi]
 
 end
 

@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Mark
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
@@ -20,6 +20,7 @@ variable {T : Frame L.series P b} {x y : W.Val (fun _ => 𝓞 K)}
 
 variable [Profiles] {s : Spectral.Input K} {F : Fold v.resPrime s.band}
 
+set_option maxHeartbeats 800000 in
 theorem Ready.leafPack [IsGalois ℚ K] {g : Band → Strip b} {t : ℝ}
     (h : Ready T) (a : F.Active P 1 g t (1/2) (by norm_num)) (I : Sector) :
     Nonempty (L.LeafPack h.pos s I t (F.loss P)) := by
@@ -34,7 +35,8 @@ theorem Ready.leafPack [IsGalois ℚ K] {g : Band → Strip b} {t : ℝ}
     (fun _ _ => (scaled_win h.pos _ _).toRadial) (D₀.window_up ..).toRadial ?_
   · rintro ⟨D, m⟩ hi
     obtain ⟨hd, hm⟩ := Finset.mem_sigma.mp hi
-    apply (h.iff_realizesProfile (a.shifts_ok D hd m hm) (ht _) (hf _)).mp
+    refine (h.iff_realizesProfile (W := W) (c := .full I) (g := g D) (τ := τ)
+      (a.shifts_ok D hd m hm) (ht (s.slot τ)) (hf (s.slot τ))).mp ?_
     apply World.supplies_full.mpr
     have sl := (T.mark_le F (Q := M)).mp le_rfl D hd m hm τ
     exact (has_pull.mp (hp.mono (raw_mono sl))).2

@@ -1,5 +1,6 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
+public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 
@@ -113,8 +114,5 @@ def cost (H : FlexPrice S (trivAV K)) : FlexPrice S v where
     rw [map_mul]
     exact (logBot_mono (mul_nonneg (v.nonneg _) (v.nonneg _))
       (mul_le_of_le_one_right (v.nonneg _) (hi _))).trans (entry_le_logSup ..)
-
-lemma cost_val (H : FlexPrice S (trivAV K)) (L : Layout S X) (T : X → K) :
-    (cost hv H).val L T = H.val L T + logSup v T := rfl
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

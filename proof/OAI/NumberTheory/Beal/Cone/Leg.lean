@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 
 @[expose] public section
@@ -56,9 +56,6 @@ def comap (M : Leg L X) (g : Y → X) : Leg L Y where
   fg := M.fg.map _
   one := ⟨1, M.one, rfl⟩
 
-theorem comap_mono {M N : Leg L X} (h : M ≤ N) (g : Y → X) : M.comap g ≤ N.comap g :=
-  Submodule.map_mono h
-
 theorem mem_comap {M : Leg L X} {g : Y → X} {f : Y → L.K} :
     f ∈ (M.comap g).space ↔ ∃ u ∈ M.space, u ∘ g = f := Iff.rfl
 
@@ -109,15 +106,6 @@ theorem Gen.comap (h : M.Gen f) (g : Y → X) :
   dsimp only
   rw [← h, Submodule.map_span, ← Set.range_comp]
   rfl
-
-@[simp] theorem comap_id (M : Leg L X) : M.comap id = M := by
-  obtain ⟨_,_,h⟩ := M.exists_gen
-  exact (h.comap id).unique h
-
-@[simp] theorem comap_comap (M : Leg L X) (f : Y → X) (g : Z → Y) :
-    (M.comap f).comap g = M.comap (f ∘ g) := by
-  obtain ⟨_,_,h⟩ := M.exists_gen
-  exact ((h.comap f).comap g).unique (h.comap _)
 
 /-! ### A tap leg -/
 
@@ -182,28 +170,6 @@ theorem gen_tap :
     exact fun y => tapSpace_ind y
   · rw [← gen_tap_range]
     exact Submodule.span_mono (Set.range_subset_iff.mpr (fun i => ⟨i.1,rfl⟩))
-
-@[simp] theorem comap_tap [Finite Z] (r : Z → X) :
-    (tap L v).comap r = tap L (v ∘ r) :=
-  (gen_tap.comap _).unique gen_tap
-
-/-- Choose an observation conditionally on the tapped value. -/
-theorem mem_add_tap {u : X → L.K}
-    (h : ∀ i : Set.range v, ∃ f ∈ M.space, ∀ x, v x = i → u x = f x) :
-    u ∈ (M + tap L v).space := by
-  choose f hf he using h
-  let := Fintype.ofFinite (Set.range v)
-  have hu : u = ∑ i, f i * (fun x => if v x = i then 1 else 0 : X → L.K) := by
-    funext x
-    rw [Finset.sum_apply, Finset.sum_eq_single (Set.rangeFactorization v x)]
-    · rw [Pi.mul_apply, ite_eq_left (show v x = (Set.rangeFactorization v x).1 from rfl), mul_one]
-      exact he _ _ rfl
-    · intro i _ hne
-      rw [Pi.mul_apply, ite_eq_right, mul_zero]
-      exact fun he => hne (Subtype.ext he.symm)
-    · simp
-  rw [hu, space_add]
-  exact Submodule.sum_mem _ (fun i _ => Submodule.mul_mem_mul (hf i) (gen_tap.mem _))
 
 end Leg
 end OAI.NumberTheory.Beal.Cone

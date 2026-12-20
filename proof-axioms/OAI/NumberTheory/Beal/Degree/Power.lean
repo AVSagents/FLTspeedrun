@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.Leg
 import Mathlib.RingTheory.IntegralClosure.IsIntegral.Basic
@@ -133,14 +133,8 @@ theorem Closed.pow_mem (h : M.Closed) (hf : f ∈ M.space) (n : ℕ) : f ^ n ∈
 theorem Closed.add (h : M.Closed) (k : N.Closed) : (M+N).Closed :=
   (add_add_add_comm M N M N).trans (congrArg₂ (· + ·) h k)
 
-theorem Closed.comap (h : M.Closed) (p : Y → X) : (M.comap p).Closed :=
-  (comap_add ..).symm.trans (congrArg (·.comap p) h)
-
 theorem Closed.add_le (h : M.Closed) {A B : Leg L X} (ha : A ≤ M) (hb : B ≤ M) :
     A + B ≤ M := (add_le_add ha hb).trans h.le
-
-theorem Closed.absorb (h : M.Closed) (hle : N ≤ M) : M + N = M :=
-  le_antisymm (h.add_le le_rfl hle) (le_add_left ..)
 
 theorem Closed.sum {s : Finset I} {A : I → Leg L X} (h : ∀ i ∈ s, (A i).Closed) :
     (∑ i ∈ s, A i).Closed :=
@@ -162,12 +156,6 @@ def Closed.subalgebra (h : M.Closed) : Subalgebra L.int (X → L.K) where
   algebraMap_mem' a := M.const_mem a.val a.2
 
 def Closed.subring (h : M.Closed) : Subring (X → L.K) := h.subalgebra.toSubring
-
-@[simp] theorem Closed.mem_subalgebra (h : M.Closed) :
-    f ∈ h.subalgebra ↔ f ∈ M.space := Iff.rfl
-
-@[simp] theorem Closed.mem_subring (h : M.Closed) :
-    f ∈ h.subring ↔ f ∈ M.space := Iff.rfl
 
 @[simp] theorem closed_tap [Finite X] (p : X → Y) : (tap L p).Closed := by
   apply Closed.of_mul
@@ -261,63 +249,20 @@ theorem Closed.power_le (h : M.Closed) (hf : f ∈ M.space) : power L f ≤ M :=
   · rw [power, ite_eq_right hb]
     exact M.nonneg
 
-theorem Closed.power_le_iff (h : M.Closed) (hf : ∀ x, L.av (f x) ≤ 1) :
-    power L f ≤ M ↔ f ∈ M.space :=
-  ⟨fun h => h (mem_power hf), h.power_le⟩
-
-@[simp] theorem power_const (L : PriceModel) (a : L.K) : power L (fun _ : X => a) = 0 := by
-  by_cases ha : ∀ _x : X, L.av a ≤ 1
-  · refine le_antisymm (closed_zero.power_le ?_) (nonneg _)
-    cases isEmpty_or_nonempty X
-    · rw [Subsingleton.elim (fun _ : X => a) 0]
-      exact Submodule.zero_mem _
-    · exact const_mem _ _ (ha (Classical.ofNonempty))
-  · exact ite_eq_right ha
-
-@[simp] theorem power_zero (L : PriceModel) : power L (0 : X → L.K) = 0 := power_const L _
-
 theorem power_add_le (hf : ∀ x, L.av (f x) ≤ 1) (hg : ∀ x, L.av (g x) ≤ 1) :
     power L (f + g) ≤ power L f + power L g :=
   ((closed_power ..).add (closed_power ..)).power_le
     (Submodule.add_mem _ (le_add_left _ _ (mem_power hf)) (le_add_right _ _ (mem_power hg)))
-
-theorem power_mul_le (hf : ∀ x, L.av (f x) ≤ 1) (hg : ∀ x, L.av (g x) ≤ 1) :
-    power L (f * g) ≤ power L f + power L g :=
-  ((closed_power ..).add (closed_power ..)).power_le
-    (Submodule.mul_mem_mul (mem_power hf) (mem_power hg))
 
 theorem power_smul_le {a b : L.K} (hab : L.av a ≤ L.av b)
     (hb : ∀ x, L.av (b*f x) ≤ 1) :
     power L (a • f) ≤ power L (b • f) :=
   (closed_power ..).power_le (L.shrink hab (mem_power (f := b • f) hb))
 
-theorem power_smul_eq {a b : L.K} (hab : L.av a = L.av b) (f : X → L.K) :
-    power L (a • f) = power L (b • f) := by
-  have eqv (x) : L.av ((a • f) x) = L.av ((b • f) x) := by
-    simp only [Pi.smul_apply, smul_eq_mul, map_mul, hab]
-  by_cases hb : ∀ x, L.av ((b • f) x) ≤ 1
-  · exact le_antisymm (power_smul_le hab.le hb)
-      (power_smul_le hab.ge (fun x => (eqv x).trans_le (hb x)))
-  · rw [power, power, ite_eq_right hb, ite_eq_right]
-    exact fun ha => hb (fun x => (eqv x).symm.trans_le (ha x))
-
-@[simp] theorem power_neg (f : X → L.K) : power L (-f) = power L f := by
-  simpa only [neg_smul, one_smul] using power_smul_eq (L.av.map_neg 1) f
-
-theorem power_scl_le (hf : ∀ x, L.av (f x) ≤ 1)
-    {s t} (hst : s ≤ t) (hs : 0 ≤ s) :
-    power L (L.scl t • f) ≤ power L (L.scl s • f) :=
-  power_smul_le (by simpa using hst) fun x =>
-    L.int.mul_mem (L.scl_mem_int.mpr hs) (hf x)
-
 /-- Powers of a scaled observation, with the scalar pulled out. -/
 theorem gen_power_smul_card {a : L.K} (hf : ∀ x, L.av (a * f x) ≤ 1) :
     (power L (a • f)).Gen (fun i : Fin (Nat.card X) => a^i.val • (f^i.val)) := by
   simpa only [smul_pow] using gen_power_card (f := a • f) hf
-
-theorem gen_power_smul {a : L.K} (hf : ∀ x, L.av (a * f x) ≤ 1) :
-    (power L (a • f)).Gen (fun i : ℕ => a^i • (f^i)) := by
-  simpa only [smul_pow] using gen_power (f := a • f) hf
 
 theorem power_le_tap {p : X → Y}
     (hp : ∀ x y, p x = p y → f x = f y) :

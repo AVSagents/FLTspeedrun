@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.Environment
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
@@ -40,10 +40,6 @@ variable [∀ s, Fintype (ι s)] {B C : Type} [CommRing B] [CommRing C]
 polynomial ring) `B`. -/
 def signal (e : A →+* B) (z : ∀ s, ι s → B) (s : S) (x : X) : B :=
   ∑ i, z s i * e (R.coeff s i x)
-
-lemma map_signal (e : A →+* B) (z : ∀ s, ι s → B) (s : S) (x : X) (f : B →+* C) :
-    f (R.signal e z s x) = R.signal (f.comp e) (fun t i => f (z t i)) s x := by
-  simp [signal]
 
 lemma signal_typed {I : S → Sector} (h : R.Typed I)
     (e : A →+* B) (z : ∀ s, ι s → B) (s : S) :

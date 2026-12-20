@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 import Mathlib.Topology.Algebra.Group.ContinuousDiv
 public import Mathlib.Algebra.Order.Module.Field
 public import Mathlib.Topology.Algebra.Ring.Real
@@ -146,11 +146,6 @@ theorem mk_lt :
   push Not
   simp only
 
-theorem mk_lt_eventually (h : mk u f < mk u g) : ∀ᶠ i in u, f i < g i := by
-  obtain ⟨ε, hε, hm⟩ := mk_lt.mp h
-  filter_upwards [hm] with i hi
-  linarith
-
 instance : IsOrderedAddMonoid (Asymptotic u) where
   add_le_add_left x y h z := by
     obtain ⟨f, rfl⟩ := mk_surjective _ x
@@ -195,9 +190,6 @@ theorem const_lt : const u a < const u b ↔ a < b := const_strictMono.lt_iff_lt
 theorem const_nonneg : 0 ≤ const u a ↔ 0 ≤ a := by rw [← map_zero (const u), const_le]
 
 @[simp]
-theorem const_nonpos : const u a ≤ 0 ↔ a ≤ 0 := by rw [← map_zero (const u), const_le]
-
-@[simp]
 theorem const_pos : 0 < const u a ↔ 0 < a := by rw [← map_zero (const u), const_lt]
 
 instance : Nontrivial (Asymptotic u) :=
@@ -206,10 +198,6 @@ instance : Nontrivial (Asymptotic u) :=
 theorem const_max (x y : ℝ) :
     const u (max x y) = max (const u x) (const u y) :=
   const_strictMono.monotone.map_max
-
-theorem const_min (x y : ℝ) :
-    const u (min x y) = min (const u x) (const u y) :=
-  const_strictMono.monotone.map_min
 
 theorem const_abs (x : ℝ) : const u |x| = |const u x| := by
   simp only [abs_eq_max_neg, const_max, map_neg]
@@ -223,19 +211,6 @@ theorem mk_max (f g : ι → ℝ) :
     exact mk_congr (h.mono fun _ => max_eq_right)
   · rw [max_eq_left (mk_mono h)]
     exact mk_congr (h.mono fun _ => max_eq_left)
-
-theorem mk_min (f g : ι → ℝ) :
-    mk u (fun i => min (f i) (g i)) = min (mk u f) (mk u g) := by
-  have : f ≤ᶠ[u] g ∨ g ≤ᶠ[u] f :=
-    Ultrafilter.eventually_or.mp (Eventually.of_forall fun _ => le_total _ _)
-  rcases this with h|h
-  · rw [min_eq_left (mk_mono h)]
-    exact mk_congr (h.mono fun _ => min_eq_left)
-  · rw [min_eq_right (mk_mono h)]
-    exact mk_congr (h.mono fun _ => min_eq_right)
-
-theorem mk_abs (f : ι → ℝ) : mk u (fun i => |f i|) = |mk u f| := by
-  simpa only [abs_eq_max_neg, map_neg, Pi.neg_apply] using (mk_max (u := u) f (-f))
 
 variable {x y : Asymptotic u}
 
@@ -292,9 +267,6 @@ theorem mk_add (f g : ι → ℝ) :
 
 theorem mk_sub (f g : ι → ℝ) :
     mk u (fun i => f i - g i) = mk u f - mk u g := map_sub (mk u) f g
-
-theorem mk_neg (f : ι → ℝ) :
-    mk u (fun i => -f i) = -mk u f := map_neg (mk u) f
 
 theorem mk_const_mul (a : ℝ) (f : ι → ℝ) :
     mk u (fun i => a * f i) = a • mk u f := map_smul (mk u) a f

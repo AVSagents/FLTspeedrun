@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.NumberTheory.Padics.RingHoms
@@ -155,21 +155,6 @@ section Inclusion
 variable {k L : Type*} [Field k] [NormedField L] [Algebra k L]
   {E F : IntermediateField k L}
 
-/-- Normed algebra structure from inclusion. -/
-abbrev inclusionAlgebra (h : E ≤ F) : NormedAlgebra E F :=
-  letI := (IntermediateField.inclusion h).toRingHom.toAlgebra
-  { norm_smul_le := fun x y => (norm_mul (x : L) (y : L)).le }
-
-theorem coe_inclusionAlgebra (h : E ≤ F) (x : E) :
-    letI := inclusionAlgebra h
-    (algebraMap E F x : L) = x := rfl
-
-theorem inclusionAlgebra_tower (h : E ≤ F) :
-    letI := inclusionAlgebra h
-    IsScalarTower E F L :=
-  letI := inclusionAlgebra h
-  IsScalarTower.of_algebraMap_eq fun _ => rfl
-
 end Inclusion
 
 variable {K L M : Type*} [NormedField K] [IsUltrametricDist K] [NormedField L]
@@ -277,14 +262,6 @@ instance algebraIntegers : Algebra (integers K) (integers L) where
   commutes' _ _ := mul_comm ..
   smul_def' x y := Subtype.ext <| Algebra.smul_def (x : K) (y : L)
 
-@[simp]
-theorem coe_algebraMap_integers (x : integers K) :
-    (algebraMap (integers K) (integers L) x : L) = algebraMap K L x := rfl
-
-@[simp]
-theorem coe_smul_integers (x : integers K) (y : integers L) :
-    (↑(x • y) : L) = (x : K) • (y : L) := rfl
-
 theorem norm_algebraMap_integers (x : integers K) :
     ‖algebraMap (integers K) (integers L) x‖ = ‖x‖ := norm_algebraMap' L (x : K)
 
@@ -301,12 +278,6 @@ instance : IsBoundedSMul (integers K) L :=
 instance : Module.IsTorsionFree (integers K) (integers L) :=
   Module.isTorsionFree_iff_algebraMap_injective.mpr fun _ _ h =>
     Subtype.ext ((algebraMap K L).injective (congrArg Subtype.val h))
-
-theorem algebraMap_integers_apply {A : Type*} [Semiring A] [Algebra K A]
-    (x : integers K) : algebraMap (integers K) A x = algebraMap K A x := rfl
-
-theorem smul_integers_apply {A : Type*} [SMul K A] (x : integers K) (y : A) :
-    x • y = (x : K) • y := rfl
 
 variable [NormedAlgebra K M] [NormedAlgebra L M] [IsScalarTower K L M]
 
@@ -331,24 +302,8 @@ They are definitionally equal, though not at instances transparency. -/
 def equivZp : ℤ_[p] ≃+* integers ℚ_[p] :=
   RingEquiv.refl ℤ_[p]
 
-@[simp] theorem coe_equivZp (x : ℤ_[p]) :
-    (equivZp p x : ℚ_[p]) = x := rfl
-
-@[simp] theorem coe_equivZp_symm (x : integers ℚ_[p]) :
-    ((equivZp p).symm x : ℚ_[p]) = x := rfl
-
 instance : Algebra ℤ_[p] (integers K) :=
   Algebra.compHom (integers K) (equivZp p).toRingHom
-
-theorem algebraMap_zp_integers (x : ℤ_[p]) :
-    algebraMap ℤ_[p] (integers K) x =
-      algebraMap (integers ℚ_[p]) (integers K) (equivZp p x) := rfl
-
-@[simp] theorem coe_algebraMap_zp_integers (x : ℤ_[p]) :
-    (algebraMap ℤ_[p] (integers K) x : K) = algebraMap ℚ_[p] K x := rfl
-
-@[simp] theorem coe_smul_zp_integers (x : ℤ_[p]) (y : integers K) :
-    (↑(x • y) : K) = (x : ℚ_[p]) • (y : K) := rfl
 
 theorem norm_algebraMap_zp_integers (x : ℤ_[p]) :
     ‖algebraMap ℤ_[p] (integers K) x‖ = ‖x‖ := norm_algebraMap' K (x : ℚ_[p])
@@ -375,14 +330,6 @@ instance [Algebra ℤ_[p] L] [IsScalarTower ℤ_[p] ℚ_[p] L] :
   IsScalarTower.of_algebraMap_eq fun x =>
     (IsScalarTower.algebraMap_apply ℤ_[p] ℚ_[p] L x).trans
       (IsScalarTower.algebraMap_apply ℚ_[p] K L (x : ℚ_[p]))
-
-/-- Residue field of `ℚ_[p]`. -/
-def resQpEquiv : res ℚ_[p] ≃+* ZMod p :=
-  (ResidueField.mapEquiv (equivZp p).symm).trans PadicInt.residueField
-
-@[simp]
-theorem card_res_qp : Nat.card (res ℚ_[p]) = p := by
-  rw [Nat.card_congr (resQpEquiv p).toEquiv, Nat.card_eq_fintype_card, ZMod.card]
 
 scoped instance : CharP (ResidueField ℤ_[p]) p :=
   CharP.of_ringHom_of_ne_zero PadicInt.residueField.symm.toRingHom p
@@ -411,17 +358,6 @@ instance (F : IntermediateField ℚ_[p] K) : CharP (res F) p := charP_res p _
 
 end Padic
 
-/-- For comparison with Mathlib's valuation normalization. -/
-theorem cp_norm_eq_valuation (x : ℂ_[p]) : ‖x‖ = ((Valued.v x : NNReal) : ℝ) := by
-  rw [PadicComplex.norm_eq_norm, Valuation.norm_def, PadicComplex.RankOne.hom_eq_embedding,
-    Valuation.embedding_restrict]
-
-/-- Comparison with Mathlib's ring of integers (`𝓞_ℂ_[p]`). -/
-theorem integers_cp : integers ℂ_[p] = 𝓞_ℂ_[p] := by
-  ext x
-  rw [mem_integers, cp_norm_eq_valuation]
-  rfl
-
 /-! ### Functoriality -/
 
 /-- Restriction of isometric embeddings to rings of integers. -/
@@ -429,17 +365,9 @@ def mapInt (f : K →+* L) (hf : Isometry f) : integers K →+* integers L :=
   (f.comp (algebraMap (integers K) K)).codRestrict _ fun x =>
     (hf.norm_map_of_map_zero (map_zero f) (x : K)).le.trans (norm_coe_le_one x)
 
-@[simp]
-theorem coe_mapInt (f : K →+* L) (hf : Isometry f) (x : integers K) :
-    (mapInt f hf x : L) = f x := rfl
-
 instance (f : K →+* L) (hf : Isometry f) : IsLocalHom (mapInt f hf) := by
   refine ⟨fun x hx => isUnit_iff_norm.mpr ?_⟩
   exact (hf.norm_map_of_map_zero (map_zero f) (x : K)).symm.trans (isUnit_iff_norm.mp hx)
-
-theorem mapInt_isometry (f : K →+* L) (hf : Isometry f) :
-    Isometry (mapInt f hf) :=
-  fun _ _ => hf _ _
 
 /-- Induced map on residue fields. Use this rather than `algebraMap` to minimize
 instance diamonds, especially if specializing to trivial extensions. -/
@@ -449,15 +377,6 @@ def mapRes (f : K →+* L) (hf : Isometry f) : res K →+* res L :=
 @[simp]
 theorem mapRes_residue (f : K →+* L) (hf : Isometry f) (x : integers K) :
     mapRes f hf (residue _ x) = residue _ (mapInt f hf x) := rfl
-
-@[simp]
-theorem mapRes_id :
-    mapRes (RingHom.id K) isometry_id = RingHom.id (res K) :=
-  ResidueField.map_id
-
-theorem mapRes_comp (f : K →+* L) (hf : Isometry f) (g : L →+* M) (hg : Isometry g) :
-    mapRes (g.comp f) (hg.comp hf) = (mapRes g hg).comp (mapRes f hf) :=
-  ResidueField.map_comp (mapInt f hf) (mapInt g hg)
 
 section
 variable (K L) [NormedAlgebra K L]

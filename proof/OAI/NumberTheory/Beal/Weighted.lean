@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
 
@@ -45,8 +45,6 @@ lemma eventually (h : Total f a) : ∀ᶠ v in cofinite, f v = 0 :=
 lemma finite' (h : Total f a) :
     HasFiniteSupport (fun v ↦ v.place.weight * f v) :=
   h.finite.mul_right (fun v ↦ v.place.weight)
-
-lemma unique (h : Total f a) (h' : Total f b) : a = b := h.eq.symm.trans h'.eq
 
 lemma congr (h : Total f a) (he : ∀ v, f v = g v) : Total g a :=
   funext he ▸ h

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Basic.Finite.Sigma
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
@@ -47,10 +47,6 @@ theorem tab_eq_sum [Fintype I] (f : I → X) : tab f = ∑ i, ({f i} : Multiset 
 @[to_additive]
 theorem prod_tab [Fintype I] [CommMonoid X] (f : I → X) : (tab f).prod = ∏ i, f i := by
   rw [tab_def]; rfl
-
-theorem bind_tab [Fintype I] (f : I → X) (g : X → Multiset Y) :
-    (tab f).bind g = ∑ i, g (f i) := by
-  rw [tab_def, bind_map]; rfl
 
 variable [Finite I] [Finite J]
 
@@ -190,11 +186,6 @@ abbrev onPorts (sock : X → Port → K) (f : V → X) (d : Dart V) : K :=
 /-- Realization of the sockets by a graph. -/
 def Map.Match (G : Map V) (s : Dart V → Socket K) : Prop :=
   ∀ d, s (G.flip d) = (s d).swap
-
-@[simp] theorem inBal_zero : InBal (0 : Multiset (Socket K)) := rfl
-
-theorem InBal.add {s t : Multiset (Socket K)} (hs : InBal s) (ht : InBal t) :
-    InBal (s + t) := by rw [InBal, Multiset.map_add, hs, ht]
 
 theorem InBal.map {s : Multiset (Socket K)} (hs : InBal s)
     (f : Socket K → Socket K') (hf : ∀ k, f (Prod.swap k) = (f k).swap) :

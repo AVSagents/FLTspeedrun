@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Read
 public import OAI.NumberTheory.Beal.WindowPrice.Transfer
@@ -46,10 +46,6 @@ variable {K : Type} [Field K] [NumberField K] {κ : ℝ}
 theorem _root_.OAI.NumberTheory.Beal.ScaledModel.testPrice_at {v : FinPlace K}
     (L : ScaledModel v κ) : L.testPrice.At v κ :=
   TestPrice.transfer_of_eq L rfl
-
-theorem TestPrice.At.nonneg {b : TestPrice K} {v : FinPlace K} (h : b.At v κ) : 0 ≤ κ := by
-  obtain ⟨L⟩ := h.nonempty
-  exact L.nonneg
 
 namespace System
 variable (P : System K) {X : Type} [Finite X] [Nonempty X] {A : Env X} {t : Test K A}

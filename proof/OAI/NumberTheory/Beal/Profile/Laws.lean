@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.Rules
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
@@ -61,10 +61,6 @@ lemma tap_le_view (hf : Radial a f) :
   rw [view, ← Probe.focus_tap (up a) c.le]
   exact Probe.focus_mono c.le (tap_le_win hf)
 
-lemma tap_le_view_zero (hf : Radial 0 f) :
-    Probe.tap 0 ≤ Z.view c S 0 f :=
-  up_zero ▸ tap_le_view hf
-
 lemma view_le_win (hf : Radial a f) :
     Z.view c S a f ≤ Z.win c.I S a f := by
   apply (Probe.focus_le_iff c.le (tap_le_win hf)).mpr
@@ -110,11 +106,6 @@ lemma view_sup (hf : Radial a f) (hg : Radial a g) :
     Z.view c S a f ⊔ Z.view c S a g = Z.view c S a (fun r => max (f r) (g r)) := by
   unfold view
   rw [← Probe.focus_sup _ _ _ c.le, win_sup hf hg]
-
-lemma view_inf (hf : Radial a f) (hg : Radial a g) :
-    Z.view c S a f ⊓ Z.view c S a g = Z.view c S a (fun r => min (f r) (g r)) := by
-  unfold view
-  rw [← Probe.focus_inf _ _ _ c.le, win_inf hf hg]
 
 lemma view_raise (hf : Radial a f) (hab : a ≤ b) :
     Z.view c S a f ⊔ Probe.tap (up b) = Z.view c S b (fun r => max b (f r)) := by
@@ -178,13 +169,6 @@ lemma has_view_bilin (hf : Radial a f) (hg : Radial a g) (hh : Radial a h)
     (hx : W.Has (Z.win I S a f) x) (hy : W.Has (Z.win J T a g) y) :
     W.Has (Z.view c V a h) (fun j ω => β.f (x j ω) (y j ω)) :=
   has_view_bilin_mixed hf hg hh le_rfl le_rfl hI hJ he β hx hy
-
-lemma has_view_mul_mixed {u v' : ℝ} (hf : Radial u f) (hg : Radial v' g) (hh : Radial a h)
-    (hu : a ≤ u) (hv : a ≤ v') (hI : I ≤ c.I) (hJ : J ≤ c.I) (he : EnergyLe I J c.J f g h)
-    {x y : W.Val Z.R}
-    (hx : W.Has (Z.win I .id u f) x) (hy : W.Has (Z.win J .id v' g) y) :
-    W.Has (Z.view c .id a h) (x * y) :=
-  has_view_bilin_mixed hf hg hh hu hv hI hJ he Shape.mul hx hy
 
 lemma has_view_mul (hf : Radial a f) (hg : Radial a g) (hh : Radial a h)
     (hI : I ≤ c.I) (hJ : J ≤ c.I) (he : EnergyLe I J c.J f g h)
@@ -293,24 +277,6 @@ lemma view_cap_up (D : Band) :
     (Z.view c .id a (D.up a t)).cap (up a) =
       Asymptotic.const Z.U (c.J.mass * D.len * (max a t - a)) := by
   rw [view, Probe.cap_focus _ _ c.le, win_cap_up]
-
-lemma view_defect_up (D : Band) (hb : a ≤ b) (ht : b ≤ t) :
-    (Z.view c .id a (D.up a t)).defect (Z.view c .id a (D.up a b)) =
-      Asymptotic.const Z.U (c.J.mass * D.len * (t - b)) := by
-  rw [Probe.defect_of_ge, ← sub_sub_sub_cancel_right _ _
-      (Probe.tap (up a) : Probe Z.series c.I Z.R).len,
-    ← Probe.cap, ← Probe.cap, view_cap_up, view_cap_up, ← map_sub,
-    max_eq_right hb, max_eq_right (hb.trans ht), ← mul_sub, sub_sub_sub_cancel_right]
-  apply view_mono (D.window_up ..).toRadial (D.window_up ..).toRadial
-  intro r _
-  by_cases h : r ∈ D
-  · rw [D.up_of_mem _ _ h, D.up_of_mem _ _ h]; exact max_le_max_left _ ht
-  · rw [D.up_of_notMem _ _ h, D.up_of_notMem _ _ h]
-
-lemma view_cap_lid (D : Band) (ht : ∀ r ∈ D, a ≤ t + b / r) :
-    (Z.view c .id a (D.lid a t b)).cap (up a) =
-      Asymptotic.const Z.U (c.J.mass * (D.len * (t - a) + b * D.width)) := by
-  rw [view_cap (D.window_lid ..), D.integral_lid _ _ _ ht, Shape.card_id, Nat.cast_one, one_mul]
 
 lemma interp_win {m : ℝ}
     (hf : Radial a f) (hg : Radial b g) (hh : Radial m h)

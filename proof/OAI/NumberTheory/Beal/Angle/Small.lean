@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Angle
 import OAI.NumberTheory.Beal.Cone.Geometry
 
@@ -126,9 +126,6 @@ theorem exists_angle (he : 0 < η) (he' : η ≤ 1/10) :
 /-- Choose an angle with specified parameter. -/
 def of (η : ℝ) (he : 0 < η) (he' : η ≤ 1/10) : Angle :=
   (exists_angle he he').choose
-
-@[simp] theorem of_eta (he : 0 < η) (he' : η ≤ 1/10) : (of η he he').η = η :=
-  (exists_angle he he').choose_spec
 
 instance : Nonempty Angle := ⟨of (1/10) (by norm_num) le_rfl⟩
 

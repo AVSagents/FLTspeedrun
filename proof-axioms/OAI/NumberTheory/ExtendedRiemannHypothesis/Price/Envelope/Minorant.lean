@@ -1,5 +1,6 @@
-module
+module -- Explicit imports for ShortFLT, adapted from OpenAI.
 
+public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft

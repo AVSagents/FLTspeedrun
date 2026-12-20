@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Value
 public import Mathlib.NumberTheory.Padics.Complex
@@ -59,10 +59,6 @@ lemma ofHom_eq_iff (σ : K →+* F) (v : PPlace K p) :
   rintro rfl
   simp
 
-@[simp] lemma comap_ofHom (σ : L →+* F) (f : K →+* L) :
-    (ofHom p σ).comap f = ofHom p (σ.comp f) :=
-  ((ofHom_eq_iff _ _).mpr (by simp)).symm
-
 abbrev ofEmb (σ : K →+* PadicAlgCl p) := ofHom p σ
 
 instance : Nonempty (PPlace K p) := ⟨ofEmb (Classical.arbitrary _)⟩
@@ -80,8 +76,10 @@ lemma exists_padicMap :
   let g := (algebraMap K v.place.Completion).comp (Rat.castHom K)
   have hf (x : ℚ) : ‖f x‖ = w.place.abv x := (v.abv_ratCast x).symm.trans
     (v.abv_comap (Rat.castHom K) x).symm
-  have hg (x : ℚ) : ‖g x‖ = w.place.abv x := by simp only [w, g, RingHom.comp_apply,
-    Place.norm_algebraMap, abv_place, abv_comap]
+  have hg (x : ℚ) : ‖g x‖ = w.place.abv x := by
+    simp only [w, g, RingHom.comp_apply,
+    Place.norm_algebraMap]
+    exact (v.abv_comap (Rat.castHom K) x).symm
   have surj : Function.Surjective (w.place.extend f hf) := by
     intro x
     apply (w.place.extend_isometry f hf).isClosedEmbedding.isClosed_range.closure_subset
@@ -164,13 +162,6 @@ lemma ofHom_restrict (τ : v.place.Completion →ₐ[ℚ_[p]] F) :
   rw [abv_ofHom, ← tendsto_pow_atTop_nhds_zero_iff_norm_lt_one]
   simpa [Function.comp_def] using ((v.continuous_algHom τ).tendsto 0).comp hy
 
-lemma norm_algHom (τ : v.place.Completion →ₐ[ℚ_[p]] F) (y) : ‖τ y‖ = ‖y‖ := by
-  refine v.place.denseRange_algebraMap.induction_on y ?_ ?_
-  · exact isClosed_eq (v.continuous_algHom τ).norm continuous_norm
-  · intro x
-    rw [Place.norm_algebraMap]
-    exact (ofHom_eq_iff _ _).mp (v.ofHom_restrict τ) x
-
 lemma algHom_ext {τ₁ τ₂ : v.place.Completion →ₐ[ℚ_[p]] F}
     (h : ∀ x : K, τ₁ (algebraMap K _ x) = τ₂ (algebraMap K _ x)) :
     τ₁ = τ₂ :=
@@ -205,37 +196,6 @@ def embedding : K →+* PadicAlgCl p :=
 
 @[simp] lemma norm_embedding (x : K) : ‖v.embedding x‖ = v.val.abv x :=
   (ofHom_eq_iff _ _).mp v.ofHom_embedding x
-
-lemma ofHom_postcomp {F' : Type*} [NormedField F'] [NormedAlgebra ℚ_[p] F']
-    [IsUltrametricDist F'] (σ : K →+* F) (f : F →ₐ[ℚ_[p]] F') :
-    ofHom p (f.toRingHom.comp σ) = ofHom p σ := by
-  let u := ofHom p σ
-  let τ := f.comp (u.extension σ rfl)
-  have : f.toRingHom.comp σ = τ.toRingHom.comp (algebraMap K _) := by
-    ext x
-    change f (σ x) = f (u.extension σ _ _)
-    rw [extension_apply]
-  rw [this]
-  exact u.ofHom_restrict τ
-
-lemma ofHom_eq_iff_exists_aut [Normal ℚ_[p] F] (σ τ : K →+* F) :
-    ofHom p σ = ofHom p τ ↔ ∃ g : Gal(F/ℚ_[p]), ∀ x, g (σ x) = τ x := by
-  refine ⟨fun h => ?_, ?_⟩
-  · let u := ofHom p τ
-    let a := u.extension σ h
-    let b := u.extension τ rfl
-    let : Algebra u.place.Completion F := a.toRingHom.toAlgebra
-    let : IsScalarTower ℚ_[p] u.place.Completion F :=
-      IsScalarTower.of_algebraMap_eq (fun x => (a.commutes x).symm)
-    let f := b.liftNormal F
-    refine ⟨AlgEquiv.ofBijective f (AlgHom.normal_bijective _ _ _ _), fun x => ?_⟩
-    have e := b.liftNormal_commutes F (algebraMap K _ x)
-    change f (a _) = b _ at e
-    rw [show a _ = σ x from u.extension_apply .., show b _ = τ x from u.extension_apply ..] at e
-    exact e
-  · rintro ⟨g,h⟩
-    rw [show τ = g.toAlgHom.toRingHom.comp σ from (RingHom.ext h).symm,
-      ofHom_postcomp]
 
 end PPlace
 

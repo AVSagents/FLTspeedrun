@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
 
@@ -52,20 +52,8 @@ def ColdPrice.restrict (P : ColdPrice A) (i : K →+* A) : ColdPrice K where
 
 variable [Finite X]
 
-lemma Price.restrict_val (P : Price W v) (i : K →+* A) (h : ∀ x, v (i x) = w x)
-    (L : Layout S X) (T) :
-    (P.restrict i h).val L T = P.val L (i ∘ T) := rfl
-
-lemma Price.restrict_real (P : Price W v) (i : K →+* A) (h : ∀ x, v (i x) = w x)
-    (L : Layout S X) (T) :
-    (P.restrict i h).real L T = P.real L (i ∘ T) := rfl
-
 lemma ColdPrice.restrict_val (P : ColdPrice A) (i : K →+* A)
     (L : Layout Plane X) (T) :
     (P.restrict i).val L T = P.val L (i ∘ T) := rfl
-
-lemma ColdPrice.restrict_real (P : ColdPrice A) (i : K →+* A)
-    (L : Layout Plane X) (T) :
-    (P.restrict i).real L T = P.real L (i ∘ T) := rfl
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis

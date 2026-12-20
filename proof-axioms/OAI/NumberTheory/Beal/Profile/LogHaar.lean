@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.MeasureTheory.Function.JacobianOneDim
 
@@ -63,28 +63,9 @@ lemma logHaar_Ico (ha : 0 < a) (hb : 0 < b) :
     logHaar (Ico a b) = ENNReal.ofReal (log b - log a) := by
   rw [measure_congr Ico_ae_eq_Icc, logHaar_Icc ha hb]
 
-lemma logHaar_Ioo (ha : 0 < a) (hb : 0 < b) :
-    logHaar (Ioo a b) = ENNReal.ofReal (log b - log a) := by
-  rw [measure_congr Ioo_ae_eq_Ioc, logHaar_Ioc ha hb]
-
-lemma logHaar_real_Ioc (ha : 0 < a) (hab : a ≤ b) :
-    logHaar.real (Ioc a b) = log b - log a := by
-  rw [Measure.real, logHaar_Ioc ha (ha.trans_le hab),
-    ENNReal.toReal_ofReal (sub_nonneg.mpr (Real.log_le_log ha hab))]
-
-lemma logHaar_real_Icc (ha : 0 < a) (hab : a ≤ b) :
-    logHaar.real (Icc a b) = log b - log a := by
-  rw [Measure.real, logHaar_Icc ha (ha.trans_le hab),
-    ENNReal.toReal_ofReal (sub_nonneg.mpr (Real.log_le_log ha hab))]
-
 lemma logHaar_real_Ico (ha : 0 < a) (hab : a ≤ b) :
     logHaar.real (Ico a b) = log b - log a := by
   rw [Measure.real, logHaar_Ico ha (ha.trans_le hab),
-    ENNReal.toReal_ofReal (sub_nonneg.mpr (Real.log_le_log ha hab))]
-
-lemma logHaar_real_Ioo (ha : 0 < a) (hab : a ≤ b) :
-    logHaar.real (Ioo a b) = log b - log a := by
-  rw [Measure.real, logHaar_Ioo ha (ha.trans_le hab),
     ENNReal.toReal_ofReal (sub_nonneg.mpr (Real.log_le_log ha hab))]
 
 lemma logHaar_mul (ha : 0 < a) :
@@ -96,25 +77,9 @@ lemma logHaar_mul (ha : 0 < a) :
       ext x; simp only [Function.comp_apply, exp_add, exp_log ha],
     ← Measure.map_map continuous_exp.measurable m.measurable, m.map_eq]
 
-lemma logHaar_inv : MeasurePreserving Inv.inv logHaar logHaar := by
-  refine ⟨measurable_inv, ?_⟩
-  rw [logHaar, Measure.map_map measurable_inv continuous_exp.measurable,
-    show Inv.inv ∘ exp = exp ∘ Neg.neg from by
-      ext x; simp only [Function.comp_apply, exp_neg],
-    ← Measure.map_map continuous_exp.measurable measurable_neg,
-    Measure.map_neg_eq_self]
-
 lemma mul_me (ha : 0 < a) : MeasurableEmbedding (fun r => a * r) :=
   (continuous_const.mul continuous_id').measurableEmbedding
     (fun _ _ e => mul_left_cancel₀ ha.ne' e)
-
-lemma logHaar_preimage_mul (ha : 0 < a) (s : Set ℝ) :
-    logHaar ((fun r => a * r) ⁻¹' s) = logHaar s := by
-  rw [← (mul_me ha).map_apply, (logHaar_mul ha).map_eq]
-
-lemma logHaar_image_mul (ha : 0 < a) (s : Set ℝ) :
-    logHaar ((fun r => a * r) '' s) = logHaar s := by
-  rw [← logHaar_preimage_mul ha, preimage_image_eq _ (mul_me ha).injective]
 
 lemma logHaar_integral_mul (ha : 0 < a) (f : ℝ → ℝ) :
     ∫ r, f (a * r) ∂logHaar = ∫ r, f r ∂logHaar :=

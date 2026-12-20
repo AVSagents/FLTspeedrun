@@ -1,4 +1,4 @@
-module
+module -- Locally raised the heartbeat allowance for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SpectralBound.Local
 public import OAI.NumberTheory.Beal.WindowPrice.Read
@@ -125,6 +125,7 @@ theorem archive_of_mix (h : W.Sees ((S.mixTest z.U z.t v).read L) x) :
   obtain ⟨ho, -, hf,hz⟩ := sees_mix.mp h
   exact sees_archive.mpr ⟨ho, fun j => (hf j).basal.left (hz j), hz⟩
 
+set_option maxHeartbeats 800000 in
 theorem flag_unswap
     (hr : Ready z S m H)
     (hx : W.Assigns (fun _ => S.P.env) x)
@@ -133,11 +134,16 @@ theorem flag_unswap
     (h₂ : W.Sees (S.archive.read L) (fun n w => S.splice (y n w) (x n w)))
     (ha : W.At (up H) y) :
     W.Sees ((S.flagTest z.U z.t v).read L) x := by
-  obtain ⟨ho, -, hz⟩ := sees_archive.mp (archive_unswap hx (archive_of_mix h₁) h₂)
-  obtain ⟨-, hn,hf,-⟩ := sees_mix.mp h₁
-  exact sees_flag.mpr ⟨ho, new_unswap hx hn, fun j => (hf j).left (flagged_of_at
-    (hy.typed (.of_forall fun _ => S.P.typed (S.Z j))) (hy.zero.map (fun _ => S.Z j))
-    (ha.map (fun _ => S.Z j)) (hr.ceil _)), hz⟩
+  obtain ⟨ho, -, hz⟩ := (sees_archive (S := S) (W := W) (x := x)).mp
+    (archive_unswap (y := y) hx (archive_of_mix (z := z) (S := S) h₁) h₂)
+  obtain ⟨-, hn, hf, -⟩ := (sees_mix (S := S) (z := z) (W := W)).mp h₁
+  refine (sees_flag (S := S) (z := z) (W := W)).mpr
+    ⟨ho, new_unswap (y := y) hx hn, fun j => ?_, hz⟩
+  have hj : Flagged W z S.P.angle.cut (S.d j.1) (Z W j y) :=
+    flagged_of_at (W := W) (z := z) (c := S.P.angle.cut) (H := H) (x := Z W j y)
+      (hy.typed (.of_forall fun _ => S.P.typed (S.Z j))) (hy.zero.map (fun _ => S.Z j))
+      (ha.map (fun _ => S.Z j)) (hr.ceil _)
+  exact (hf j).left hj
 
 end Eval
 end OAI.NumberTheory.Beal.SpectralBound

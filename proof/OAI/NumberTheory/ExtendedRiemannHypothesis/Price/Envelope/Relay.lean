@@ -1,4 +1,4 @@
-module
+module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Wire
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Upgrade
@@ -56,7 +56,7 @@ private lemma Priced.pow (h : Priced p A x) (n : ℕ) : Priced p (A.pow n) (x * 
 
 private lemma relay_le (htp : H.tpUpper) (hp : BelowCost H p)
     (ha : Priced p A x) (hb : Priced p B y)
-    {r b : ℝ} (h : A.Gives B r b) : y ≤ x + r := by
+    {r : ℝ} (h : A.Gives B r) : y ≤ x + r := by
   obtain ⟨T, ht, hx⟩ := ha
   obtain ⟨U, hu, hy⟩ := hb
   obtain ⟨R⟩ := h
@@ -156,7 +156,7 @@ public theorem le_shared (hs : s.Nonempty) :
     · exact le_rfl
     exact (hz x hx).le
   refine (slack_chain I htp hp hw c₁).trans ((slack_chain I htp hp hw c₂).trans ?_)
-  have drop : (label u I).Gives (edge (-z) z I) 0 0 :=
+  have drop : (label u I).Gives (edge (-z) z I) 0 :=
     Reso.Gives.push (Push.sh_wire (by simp [u]) (by simp [u, t]))
   have hl := relay_le htp hp (label_priced I p u) (edge_priced I hw (-z) z) drop
   unfold slack

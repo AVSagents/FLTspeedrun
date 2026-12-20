@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Strip
 
@@ -84,7 +84,7 @@ lemma tracks_bot : Tracks (fun _ : Strip b => (⊥ : BProbe L I X)) where
   ceil hc := BProbe.ceil_bot hc.nonneg
   sup _ := (sup_idem _).symm
   cool _ _ := BProbe.cool_bot _
-  curved := by intro _ _ _ _ _ _ _ _ _; exact Read.interp_refl ..
+  curved := by intro _ _ _ _ _ _ _ _ _; exact Read.interp_refl _ _
 
 lemma tracks_finset_sup {D : Type*} (s : Finset D) {F : D → Strip b → BProbe L I X}
     (h : ∀ d, Tracks (F d)) : Tracks (fun g => s.sup (fun d => F d g)) := by

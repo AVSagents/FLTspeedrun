@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import Mathlib.NumberTheory.Padics.Complex
@@ -64,23 +64,6 @@ instance : CompleteSpace (completedAt p) := by cases p <;> infer_instance
 
 instance : NormedAlgebra (closureAt p) (completedAt p) := by cases p <;> infer_instance
 
-lemma closureAt.isUltrametricDist {p : Option Nat.Primes} (h : p ≠ none) :
-    IsUltrametricDist (closureAt p) := by
-  cases p with
-  | none => exact (h rfl).elim
-  | some _ => infer_instance
-
-lemma completedAt.isUltrametricDist {p : Option Nat.Primes} (h : p ≠ none) :
-    IsUltrametricDist (completedAt p) := by
-  cases p with
-  | none => exact (h rfl).elim
-  | some _ => infer_instance
-
-lemma closureAt.denseRange_algebraMap : DenseRange (algebraMap (closureAt p) (completedAt p)) := by
-  cases p with
-  | none => exact denseRange_id
-  | some _ => exact UniformSpace.Completion.denseRange_coe
-
 end
 
 /-- Embeddings into algebraic closures of completions of ℚ. -/
@@ -92,73 +75,16 @@ namespace Emb
 
 variable {K L : Type*} [Field K] [Field L] (v : Emb K)
 
-def cHom : K →+* completedAt v.base :=
-  (algebraMap _ _).comp v.hom
-
-lemma cHom_apply (x : K) : v.cHom x = algebraMap _ _ (v.hom x) := rfl
-
 def abv : AbsoluteValue K ℝ := NumberField.place v.hom
-
-@[simp] lemma norm_hom (x : K) : ‖v.hom x‖ = v.abv x := rfl
-
-@[simp] lemma norm_cHom (x : K) : ‖v.cHom x‖ = v.abv x := by
-  rw [cHom_apply, norm_algebraMap', norm_hom]
-
-lemma isNonarchimedean (h : v.base ≠ none) : IsNonarchimedean v.abv := by
-  have := closureAt.isUltrametricDist h
-  intro x y
-  rw [← norm_hom, ← norm_hom, ← norm_hom, map_add]
-  exact IsUltrametricDist.norm_add_le_max ..
-
-/-- For losses at archimedean places only. -/
-def arch (c : ℝ) : ℝ := if v.base = none then c else 0
-
-@[simp] lemma arch_zero : v.arch 0 = 0 := by simp [arch]
-
-lemma arch_nonneg {c : ℝ} (h : 0 ≤ c) : 0 ≤ v.arch c := by
-  unfold arch
-  split
-  · exact h
-  · exact le_rfl
-
-lemma arch_le {c : ℝ} (h : 0 ≤ c) : v.arch c ≤ c := by
-  unfold arch
-  split
-  · exact le_rfl
-  · exact h
-
-lemma arch_add (a b : ℝ) : v.arch (a + b) = v.arch a + v.arch b := by
-  unfold arch
-  split <;> simp
-
-lemma arch_mono : Monotone v.arch := by
-  intro a b h
-  unfold arch
-  split
-  · exact h
-  · exact le_rfl
 
 def comap (f : K →+* L) (w : Emb L) : Emb K := ⟨w.base, w.hom.comp f⟩
 
 section
 variable (f : K →+* L) (w : Emb L)
 
-@[simp] lemma base_comap : (w.comap f).base = w.base := rfl
-
-lemma hom_comap : (w.comap f).hom = w.hom.comp f := rfl
-
-lemma cHom_comap : (w.comap f).cHom = w.cHom.comp f := rfl
-
 @[simp] lemma abv_comap (x : K) : (w.comap f).abv x = w.abv (f x) := rfl
 
-@[simp] lemma arch_comap (c : ℝ) : (w.comap f).arch c = w.arch c := rfl
-
 end
-
-/-- The domain of monotonicity we use: place costs dominated by summable functions
-on rational places. -/
-def light (f : Emb K → ℝ) : Prop :=
-  ∃ g : Option Nat.Primes → ℝ, Summable g ∧ ∀ w, |f w| ≤ g w.base
 
 end Emb
 
@@ -198,13 +124,6 @@ def limLinear : (ι → ℝ) →ₗ[ℝ] ℝ := (exists_limLinear l).choose
 
 lemma limLinear_eq {f : ι → ℝ} {x : ℝ} (h : Tendsto f l (𝓝 x)) : limLinear l f = x :=
   (exists_limLinear l).choose_spec _ _ h
-
-lemma limLinear_mem (U : Ultrafilter ι) {f : ι → ℝ} {S : Set ℝ} (hS : IsCompact S)
-    (h : ∀ i, f i ∈ S) : limLinear (U : Filter ι) f ∈ S := by
-  obtain ⟨x, hx, ht⟩ := hS.ultrafilter_le_nhds' (U.map f)
-    (show ∀ᶠ i in (U : Filter ι), f i ∈ S from .of_forall h)
-  rw [limLinear_eq _ (x := x) ht]
-  exact hx
 
 end
 
@@ -303,11 +222,6 @@ def approx : ((K →+* A) → ℝ) →ₗ[ℝ] ℝ where
   map_add' f g := Finset.expect_add_distrib _ (fun τ ↦ f (s.lift τ)) (fun τ ↦ g (s.lift τ))
   map_smul' a f := (Finset.smul_expect a Finset.univ (fun τ ↦ f (s.lift τ))).symm
 
-lemma approx_mem_Icc {f : (K →+* A) → ℝ} {a b : ℝ}
-    (h : ∀ σ, f σ ∈ Set.Icc a b) : s.approx f ∈ Set.Icc a b :=
-  ⟨Finset.le_expect Finset.univ_nonempty (fun _ _ ↦ (h _).1),
-   Finset.expect_le Finset.univ_nonempty (fun _ _ ↦ (h _).2)⟩
-
 lemma approx_comp {E : Type*} [Field E] [NumberField E] (i : E →+* K)
     (f : (E →+* A) → ℝ) (h : ∀ x, i x ∈ s.field) :
     s.approx (fun σ ↦ f (σ.comp i)) = 𝔼 τ, f τ := by
@@ -332,10 +246,6 @@ public def localMean (p : Option Nat.Primes) : ((K →+* closureAt p) → ℝ) �
 
 variable {K} {p : Option Nat.Primes}
 
-public lemma localMean_mem_Icc {f : (K →+* closureAt p) → ℝ} {a b : ℝ}
-    (h : ∀ σ, f σ ∈ Set.Icc a b) : localMean K p f ∈ Set.Icc a b :=
-  limLinear_mem _ isCompact_Icc (fun s : Stage K ↦ s.approx_mem_Icc h)
-
 /-- The local mean agrees with the usual probability on embeddings of any number
 field in K. -/
 public lemma localMean_comp {E : Type*} [Field E] [NumberField E] (i : E →+* K)
@@ -351,9 +261,6 @@ public lemma localMean_comp {E : Type*} [Field E] [NumberField E] (i : E →+* K
 /-- Contribution at the rational place p. -/
 @[expose] public def contribution (p : Option Nat.Primes) : (Emb K → ℝ) →ₗ[ℝ] ℝ :=
   (localMean K p).comp (LinearMap.funLeft ℝ ℝ (mk p))
-
-public lemma contribution_apply (p : Option Nat.Primes) (f : Emb K → ℝ) :
-    contribution p f = localMean K p (fun σ ↦ f ⟨p, σ⟩) := rfl
 
 variable (K) in
 /-- A linear functional summing local means whenever these are summable. -/

@@ -1,3 +1,4 @@
+-- Adapted interface for ShortFLT, adapted from OpenAI.
 /-
 Compare Mathlib.MeasureTheory.Integral.Bochner.Basic.
 Integral monotonicity via almost-everywhere inequalities.
@@ -357,7 +358,7 @@ lemma pull_sc_sup_tap (hh : a ≤ h) (P : L.Screen I S) (c : B) :
     (P ⊔ Probe.tap (up a)).pull (up h) (sc L S c) = P.pull (up h) (sc L S c) := by
   rw [Probe.pull_sup, sup_eq_left]
   exact (Probe.pull_mono _ (Probe.tap_mono (up_le hh))).trans
-    ((Probe.pull_tap _ _).le.trans (Probe.tap_le_pull ..))
+    ((Probe.pull_tap _ _).le.trans (Probe.tap_le_pull _ _ _))
 
 lemma pull_q [Bose] (hc : Score L c k) (hs : 0 ≤ s) :
     (Q a b s).pull (up a) (sc L S c) = Q a b (s + k) :=

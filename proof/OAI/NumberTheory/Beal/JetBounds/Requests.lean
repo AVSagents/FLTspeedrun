@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Bridge
 public import OAI.NumberTheory.Beal.JetBounds.MarkerReadings
@@ -118,13 +118,13 @@ variable (hl : 0 ≤ l) (hu : 0 ≤ u) (hg : g.Wants (freq v κ m) D t)
 include hm hx hy hl hu hg
 
 theorem mul_one (ht : t ≤ (1-a.η)/2 * (l+u)) :
-    W.Supplies a.cut (T.jet a.mid (m,emb v τ) 1 g) (T.push W (x*y)) := by
+    W.SuppliesAtCut a.cut (T.jet a.mid (m,emb v τ) 1 g) (T.push W (x*y)) := by
   rw [map_mul]
   refine T.gate_one (s := (m,_)) hm ?_ (h.leaf hm hx) (h.leaf hm hy)
   exact hg.gate ht (Strip.lit_leaf _ hl) (Strip.lit_leaf _ hu)
 
 theorem mul_two (ht : t ≤ (1-a.η)/2 * min l u) :
-    W.Supplies a.cut (T.jet a.mid (m,emb v τ) 2 g) (T.push W (x*y)) := by
+    W.SuppliesAtCut a.cut (T.jet a.mid (m,emb v τ) 2 g) (T.push W (x*y)) := by
   rw [map_mul]
   rw [mul_min_of_nonneg _ _ (Strip.ratio_pos a).le, le_min_iff] at ht
   refine T.gate_two (s := (m,_)) hm ?_ ?_ (h.leaf hm hx) (h.leaf hm hy)
@@ -137,7 +137,7 @@ end
 
 theorem feeds (hm : m ≤ b.shifts) {c : Cut} {s : OAI.NumberTheory.Beal.Slot K}
     (hx : L.Feeds W c s t x) (hg : g.Wants (freq v κ m) s.band t) :
-    W.Supplies c (T.jet c.J (m,emb v s.σ) 2 g) (T.push W x) := by
+    W.SuppliesAtCut c (T.jet c.J (m,emb v s.σ) 2 g) (T.push W x) := by
   induction hx with
   | exact hx => exact Frame.supply_exact (T.ceil_jet _ _ _ hg.1) hx
   | add _ _ ih jh => rw [map_add]; exact (ih hg).add (jh hg)

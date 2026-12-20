@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.CostReduction
 public import OAI.NumberTheory.Beal.WindowPrice.System
@@ -85,22 +85,6 @@ theorem cost_iso {f : Y ≃ X} (hf : E.IsIso A f) (t : Test K A) :
   reduce_test_cost L
   rw [Test.read_pull]
   exact Read.cost_comap (.of_forall fun _ => hf) _
-
-theorem cost_prod (t : Test K A) (t' : Test K E) :
-    b.cost (t.pull Env.local_fst + t'.pull Env.local_snd) = b.cost t + b.cost t' := by
-  transfer_price hb
-  intro L
-  reduce_test_cost L
-  rw [Test.read_add, Test.read_pull, Test.read_pull]
-  exact Read.cost_prod ..
-
-theorem cost_fst (t : Test K A) :
-    b.cost (t.pull (Env.local_fst (B := E))) = b.cost t := by
-  simpa only [map_zero, hb.cost_zero, add_zero] using hb.cost_prod (E := E) t 0
-
-theorem cost_snd (t : Test K E) :
-    b.cost (t.pull (Env.local_snd (A := A))) = b.cost t := by
-  simpa only [map_zero, hb.cost_zero, zero_add] using hb.cost_prod (A := A) 0 t
 
 end TestPrice.At
 

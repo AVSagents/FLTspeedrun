@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Basic
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Basic
@@ -176,11 +176,6 @@ def LocalBound (t : LocalIndex K) (v : X → K) (a : ℝ) : Prop :=
 namespace LocalBound
 
 variable {t : LocalIndex K} {σ : K →+* ℂ} {a b : ℝ} {v w : X → K}
-
-theorem zero : LocalBound t (0 : X → K) a := by
-  cases t with
-  | none => exact fun x => DyadicBound.zero
-  | some => simp [LocalBound, sq_nonneg]
 
 theorem neg (h : LocalBound t v a) : LocalBound t (-v) a := by
   cases t with

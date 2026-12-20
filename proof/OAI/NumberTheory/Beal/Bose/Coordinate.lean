@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Floor
 
@@ -92,13 +92,6 @@ private theorem has_coord_zero {W : World L.series} {x} (hs : 0 ≤ s) :
     constructor
     · simpa using ht.map (fun _ => S.coord.symm)
     · simpa using hu.map (fun _ => S.coord.symm)
-
-theorem has_query_coord {W : World L.series} {x} (hs : 0 ≤ s) :
-    W.Has (L.query I S a c s) x ↔
-      ∀ d, W.Has (L.ask I a c (S.w d * s)) (fun i z => S.coord (x i z) d) := by
-  rw [has_shift_query hs, has_coord_zero hs]
-  exact forall_congr' fun d =>
-    (has_shift_query (S := Shape.id) (show 0 ≤ (S.w d : ℝ) * s by positivity)).symm
 
 section
 

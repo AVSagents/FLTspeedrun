@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Composition
 public import OAI.NumberTheory.Transcendence.Tensor.Tropical.Separation
@@ -37,10 +37,6 @@ instance : SetLike (Menu K S) (Obj K S) where
   coe := carrier
   coe_injective := by rintro ⟨_,_,_⟩ ⟨_,_,_⟩ rfl; rfl
 
-@[ext]
-lemma ext {m n : Menu K S} (h : ∀ x, x ∈ m ↔ x ∈ n) : m = n :=
-  SetLike.ext h
-
 lemma finite (m : Menu K S) : (m : Set (Obj K S)).Finite := m.2
 
 lemma live (m : Menu K S) : Live (m : Set (Obj K S)) := m.3
@@ -58,12 +54,6 @@ instance : SemilatticeSup (Menu K S) :=
   SetLike.coe_injective.semilatticeSup _ Iff.rfl Iff.rfl (fun _ _ => rfl)
 
 lemma le_iff {m n : Menu K S} : m ≤ n ↔ (m : Set (Obj K S)) ⊆ n := Iff.rfl
-
-@[simp]
-lemma coe_sup (m n : Menu K S) : ↑(m ⊔ n) = (m : Set (Obj K S)) ∪ ↑n := rfl
-
-@[simp]
-lemma mem_sup {m n : Menu K S} : x ∈ m ⊔ n ↔ x ∈ m ∨ x ∈ n := Iff.rfl
 
 def single (x : Obj K S) (h : x ≠ 0) : Menu K S :=
   ⟨{x},Set.finite_singleton _,Live.singleton h⟩
@@ -120,18 +110,8 @@ def map (f : S → S') : Menu K S →* Menu K S' where
     rfl)
   map_mul' _ _ := SetLike.coe_injective (Set.image_mul _)
 
-@[simp] lemma coe_map (f : S → S') (m : Menu K S) :
-    (map f m : Set (Obj K S')) = Obj.map f '' (m : Set (Obj K S)) := rfl
-
 lemma mem_map {f : S → S'} {m : Menu K S} {y : Obj K S'} :
     y ∈ map f m ↔ ∃ x ∈ m, Obj.map f x = y := Iff.rfl
-
-lemma map_sup (f : S → S') (m n : Menu K S) : map f (m ⊔ n) = map f m ⊔ map f n :=
-  SetLike.coe_injective (Set.image_union ..)
-
-lemma map_single (f : S → S') (hx : x ≠ 0) :
-    map f (single x hx) = single (Obj.map f x) (by simpa using hx) :=
-  SetLike.coe_injective Set.image_singleton
 
 /-- Bundled-menu transactions. -/
 def R (m n : Menu K S) := AsymptoticOrder (m : Set (Obj K S)) n
@@ -220,10 +200,6 @@ lemma tropical : Tropical.IsPrice Menu.R p.pay := ⟨p.pay_tx, p.pay_mul, p.pay_
 
 @[simp] lemma pay_pow (m : Menu K S) (n : ℕ) : p.pay (m^n) = n * p.pay m :=
   p.tropical.pow _ _
-
-lemma pay_prod {J : Type*} (s : Finset J) (f : J → Menu K S) :
-    p.pay (∏ i ∈ s, f i) = ∑ i ∈ s, p.pay (f i) :=
-  p.tropical.prod _ _
 
 @[simp]
 lemma pay_pull (f : S' → S) (m : Menu K S') :
@@ -343,18 +319,6 @@ lemma Menu.compare_of_unit {g : Obj K S} (hg : g ≠ 0)
   exact Menu.compatible.iterates (x := m) (y := n) hu (fun v hv => by
     obtain ⟨p,rfl⟩ := Price.of_tropical hv
     exact h p) d
-
-/-- High-level API when the power order unit is available (finite sites). -/
-lemma Menu.tx_iff [Laws] [Finite S] [Nonempty S] (m n : Menu K S) :
-    AsymptoticOrder (m : Set (Obj K S)) n ↔ ∀ p : Price K S, p.pay m ≤ p.pay n :=
-  ⟨fun h p => p.pay_tx h, fun h =>
-    Laws.compare _ _ m.finite m.live n.finite n.live
-      (fun p => p.pay_le_pay.mp (h p))⟩
-
-lemma Price.pay_sup' {J : Type*} (p : Price K S) {s : Finset J} (hs : s.Nonempty)
-    (f : J → Menu K S) :
-    p.pay (s.sup' hs f) = s.sup' hs (p.pay ∘ f) :=
-  Finset.apply_sup'_eq_sup'_comp _ _ p.pay_sup
 
 lemma Menu.mem_sup' {J : Type*} {s : Finset J} (hs : s.Nonempty)
     {f : J → Menu K S} {x : Obj K S} :

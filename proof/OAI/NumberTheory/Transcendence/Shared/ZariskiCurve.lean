@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.RingTheory.Nullstellensatz
 public import Mathlib.Topology.Algebra.MvPolynomial
@@ -35,11 +35,6 @@ def zcl (S : Set (ι → K)) : Set (ι → K) :=
 theorem subset_zcl (S : Set (ι → K)) : S ⊆ zcl S :=
   fun x hx _ hp ↦ hp x hx
 
-@[simp] theorem zcl_idem (S : Set (ι → K)) :
-    zcl (zcl S) = zcl S :=
-  Set.Subset.antisymm (fun _ hx p hp ↦ hx p fun _ hy ↦ hy p hp)
-    (subset_zcl _)
-
 /-- Substitution into a polynomial equation transports vanishing along any
 polynomial map of affine coordinate spaces. -/
 theorem mapsTo_zcl_of_polynomial {κ : Type*}
@@ -54,15 +49,6 @@ theorem mapsTo_zcl_of_polynomial {κ : Type*}
   intro y hy
   rw [← MvPolynomial.eval_assoc]
   exact hp _ (hf hy)
-
-/-- Fixed coordinate scalings preserving a set also preserve its closure. -/
-theorem mapsTo_zcl_of_mul (s : ι → K) {S : Set (ι → K)}
-    (hs : Set.MapsTo (fun x i ↦ s i * x i) S S) :
-    Set.MapsTo (fun x i ↦ s i * x i) (zcl S) (zcl S) := by
-  let f (i : ι) : MvPolynomial ι K := MvPolynomial.C (s i) * MvPolynomial.X i
-  have heval (x : ι → K) (i : ι) : MvPolynomial.eval x (f i) = s i * x i := by simp [f]
-  simpa only [heval] using mapsTo_zcl_of_polynomial f (S := S) (T := S)
-    (by simpa only [heval] using hs)
 
 /-- A polynomial curve contained in `S` away from zero specializes to a point
 of its Zariski closure. This also applies to curves arising from local Laurent
@@ -87,67 +73,6 @@ theorem polynomialCurve_zero_mem_zcl [Infinite K]
 /-! ## Additional lemmas -/
 open MvPolynomial
 
-theorem zcl_eq_zeroLocus (S : Set (ι → K)) :
-    zcl S = zeroLocus K (vanishingIdeal K S) :=
-  rfl
-
-theorem zcl_mono {S T : Set (ι → K)} (h : S ⊆ T) : zcl S ⊆ zcl T :=
-  fun _ hx p hp ↦ hx p fun _ hy ↦ hp _ (h hy)
-
-theorem mem_zcl_iff {S : Set (ι → K)} {x : ι → K} :
-    x ∈ zcl S ↔ ∀ p : MvPolynomial ι K, (∀ y ∈ S, eval y p = 0) → eval x p = 0 :=
-  Iff.rfl
-
-theorem zcl_subset_zcl {S T : Set (ι → K)} (h : S ⊆ zcl T) : zcl S ⊆ zcl T := by
-  simpa using zcl_mono h
-
-@[simp] theorem zcl_univ : zcl (Set.univ : Set (ι → K)) = Set.univ :=
-  Set.univ_subset_iff.mp (subset_zcl _)
-
-@[simp] theorem zcl_empty : zcl (∅ : Set (ι → K)) = ∅ := by
-  simp [zcl_eq_zeroLocus, vanishingIdeal_empty]
-
-theorem isClosed_zcl [TopologicalSpace K] [IsTopologicalRing K] [T1Space K] (S : Set (ι → K)) :
-    IsClosed (zcl S) := by
-  simp only [zcl, Set.ofPred_forall]
-  exact isClosed_iInter fun p ↦ isClosed_iInter fun _ ↦
-    isClosed_singleton.preimage (continuous_eval p)
-
-theorem closure_subset_zcl [TopologicalSpace K] [IsTopologicalRing K] [T1Space K]
-    (S : Set (ι → K)) : closure S ⊆ zcl S :=
-  closure_minimal (subset_zcl _) (isClosed_zcl _)
-
-theorem zcl_pi (s : ι → Set K) (hs : ∀ i, (s i).Infinite) :
-    zcl (Set.univ.pi s) = Set.univ := by
-  refine Set.eq_univ_of_forall fun x p hp ↦ ?_
-  rw [show p = 0 from funext_set s hs (by simpa using hp), map_zero]
-
-theorem mem_zcl_of_grid {σ : Type*} {S : Set (ι → K)} (P : ι → MvPolynomial σ K)
-    (s : σ → Set K) (hs : ∀ i, (s i).Infinite)
-    (h : ∀ x : σ → K, (∀ i, x i ∈ s i) → (eval x ∘ P) ∈ S) (y : σ → K) :
-    (eval y ∘ P) ∈ zcl S := by
-  apply mapsTo_zcl_of_polynomial P (S := Set.univ.pi s)
-  · exact fun x hx ↦ h x (fun i ↦ hx i (Set.mem_univ i))
-  · simp [zcl_pi s hs]
-
-/-- For example `k` may be the algebraic numbers and the grid may consist of all roots of
-unity. We interpolate over `K`, using the original grid embedded in `K`. -/
-theorem mem_zcl_of_map_grid {k σ : Type*} [Field k] {S : Set (ι → K)} (φ : k →+* K)
-    (P : ι → MvPolynomial σ k) (s : σ → Set k) (hs : ∀ i, (s i).Infinite)
-    (h : ∀ x : σ → k, (∀ i, x i ∈ s i) → (φ ∘ eval x ∘ P) ∈ S) (y : σ → K) :
-    (eval₂Hom φ y ∘ P) ∈ zcl S := by
-  have he : eval₂Hom φ y ∘ P = eval y ∘ (map φ ∘ P) :=
-    funext fun i ↦ (eval_map φ y (P i)).symm
-  rw [he]
-  refine mem_zcl_of_grid _ (fun i ↦ φ '' s i)
-    (fun i ↦ (hs i).image φ.injective.injOn) ?_ _
-  rintro z hz
-  choose x hx hxz using hz
-  rw [← show φ ∘ x = z from funext hxz,
-    ← show φ ∘ eval x ∘ P = eval (φ ∘ x) ∘ (map φ ∘ P) from
-      funext fun i ↦ map_eval φ x (P i)]
-  exact h x hx
-
 variable (K) in
 theorem infinite_roots [CharZero K] [IsAlgClosed K] :
     Set.Infinite {x : K | IsOfFinOrder x} := by
@@ -165,9 +90,5 @@ theorem infinite_roots [CharZero K] [IsAlgClosed K] :
   have h : f ⟨-1, hneg⟩ = f ⟨1, IsOfFinOrder.one⟩ := by simp [f]
   have hn : (-1 : K) = 1 := congrArg Subtype.val (hf h)
   exact (by norm_num : (-1 : K) ≠ 1) hn
-
-lemma isIntegral_root {x : K} (hx : IsOfFinOrder x) : IsIntegral ℤ x := by
-  obtain ⟨n, hn, h⟩ := hx.exists_pow_eq_one
-  exact IsIntegral.of_pow hn (h.symm ▸ isIntegral_one)
 
 end OAI.NumberTheory.Transcendence

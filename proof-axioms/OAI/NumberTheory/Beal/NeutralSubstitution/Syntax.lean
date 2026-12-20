@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Spectral
 public import OAI.NumberTheory.Beal.WindowPrice.Test
@@ -51,8 +51,6 @@ def flagTaps (F : Spectral.Flag) : Test K A :=
     (Y.t j + if i = 0 then F.w / 2 else -(F.w / 2))
 
 lemma only_taps (d : ℝ) : (Y.taps d).Taps := by simp [Test.Taps, taps]
-
-lemma flag_only_taps (F : Spectral.Flag) : (Y.flagTaps F).Taps := by simp [Test.Taps, flagTaps]
 
 end Signals
 end OAI.NumberTheory.Beal.NeutralSubstitution

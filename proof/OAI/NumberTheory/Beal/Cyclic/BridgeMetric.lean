@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Shape
 public import OAI.NumberTheory.Beal.Cyclic.LocalBridge
@@ -50,8 +50,6 @@ lemma Q_conj (y : Fin 2 → ℂ) :
     s.Q (fun i ↦ conj (y i)) = s.Q y := by
   have h : 2 * conj (y 1) + s.e * conj (y 0) = conj (2 * y 1 + s.e * y 0) := by simp [map_ofNat]
   rw [Q, Q, h, Complex.norm_conj, Complex.norm_conj]
-
-lemma continuous_Q : Continuous s.Q := by unfold Q; fun_prop
 
 lemma Q_row {w : ℂ} (hw : s.Root w) (z : ℂ) :
     s.Q (s.row w z) = s.D * (1 + ‖z‖^2) := by

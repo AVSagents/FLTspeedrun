@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.Sector
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
@@ -30,8 +30,6 @@ variable {S T : Finset Plane} {a : Plane}
   · unfold topTemp; simp only [dite_eq_left h]
     exact Continuous.finset_sup'_apply (f := fun a s => temp s a) h fun _ _ => continuous_temp _
   · unfold topTemp; simp only [dite_eq_right h]; exact continuous_const
-
-@[simp] theorem topTemp_empty (s) : topTemp ∅ s = 0 := by simp [topTemp]
 
 @[simp] theorem topTemp_singleton (a s) : topTemp {a} s = temp s a := by simp [topTemp]
 
@@ -275,11 +273,6 @@ lemma width_mono (h : ∀ s ∈ I, f s ≤ g s) (hf : Continuous f := by fun_pro
   setIntegral_mono_on (hf.continuousOn.integrableOn_compact I.isCompact)
     (hg.continuousOn.integrableOn_compact I.isCompact) I.measurableSet h
 
-lemma width_mono_set (h : I ≤ J) (p : ∀ s ∈ J, 0 ≤ f s) (hf : Continuous f := by fun_prop) :
-    I.width f ≤ J.width f :=
-  setIntegral_mono_set (hf.continuousOn.integrableOn_compact J.isCompact)
-    ((ae_restrict_mem J.measurableSet).mono p) (.of_forall h)
-
 variable (I)
 
 @[simp] lemma width_const (c : ℝ) : I.width (fun _ => c) = I.mass * c := by
@@ -312,12 +305,6 @@ lemma width_split (h : I.hi = J.lo) (hf : Continuous f := by fun_prop) :
     intervalIntegral.integral_add_adjacent_intervals
       (hf.intervalIntegrable _ _) (hf.intervalIntegrable _ _)]
 
-lemma width_max_add_min (hf : Continuous f := by fun_prop) (hg : Continuous g := by fun_prop) :
-    I.width (fun s => max (f s) (g s)) + I.width (fun s => min (f s) (g s)) =
-      I.width f + I.width g := by
-  rw [← width_add, ← width_add]
-  simp [max_add_min]
-
 lemma dot_add (a b : Plane) : I.dot (a + b) = I.dot a + I.dot b := by
   simp only [dot, temp_add]
   exact width_add I
@@ -326,56 +313,22 @@ lemma dot_add (a b : Plane) : I.dot (a + b) = I.dot a + I.dot b := by
 
 lemma dot_neg (a : Plane) : I.dot (-a) = -I.dot a := by simp [dot, width_neg]
 
-lemma dot_sub (a b : Plane) : I.dot (a - b) = I.dot a - I.dot b := by
-  simp [sub_eq_add_neg, dot_add, dot_neg]
-
 lemma dot_smul (c : ℝ) (a : Plane) : I.dot (c • a) = c * I.dot a := by
   simp [dot, width_const_mul]
 
 @[simp] lemma dot_up (c : ℝ) : I.dot (up c) = I.mass * c := by simp [dot]
 
-@[simp] lemma w_empty : I.w ∅ = 0 := by
-  unfold w
-  rw [funext topTemp_empty, width_const, mul_zero]
-
 @[simp] lemma w_singleton (a : Plane) : I.w {a} = I.dot a :=
   I.width_congr fun s _ => topTemp_singleton a s
-
-lemma w_insert (h : S.Nonempty) (a) :
-    I.w (insert a S) = I.width (fun s => max (temp s a) (topTemp S s)) :=
-  I.width_congr fun s _ => topTemp_insert h a s
 
 lemma w_pair (a b : Plane) :
     I.w {a,b} = I.width (fun s => max (temp s a) (temp s b)) :=
   I.width_congr fun s _ => topTemp_pair a b s
 
-lemma w_le_of_forall (h : ∀ s ∈ I, topTemp S s ≤ topTemp T s) : I.w S ≤ I.w T :=
-  width_mono h
-
-lemma w_mono (h : S.Nonempty) (ht : S ⊆ T) : I.w S ≤ I.w T :=
-  w_le_of_forall I fun s _ => topTemp_mono h ht s
-
-lemma dot_le_w (h : a ∈ S) : I.dot a ≤ I.w S :=
-  width_mono fun s _ => le_topTemp h s
-
-lemma w_nonneg (h : 0 ∈ S) : 0 ≤ I.w S := by simpa using I.dot_le_w h
-
 lemma w_pair_sub (a b : Plane) :
     I.w {a,b} - I.dot b = I.w {a-b, 0} := by
   rw [w_pair, dot, ← width_sub, w_pair]
   simp [← max_sub_sub_right]
-
-lemma w_pair_sub_le_dist (a b : Plane) :
-    I.w {a,b} - I.dot b ≤ dist a b := by
-  rw [dist_eq_norm, ← integral_abs_temp, w_pair_sub, w_pair]
-  simp only [temp_zero]
-  exact le_trans
-    (width_mono (g := fun s => |temp s (a-b)|) (fun _ _ => max_le (le_abs_self _) (abs_nonneg _)))
-    (setIntegral_le_integral (integrable_temp _).abs (.of_forall fun _ => abs_nonneg _))
-
-lemma w_split (h : I.hi = J.lo) : (I ⊔ J).w S = I.w S + J.w S := width_split I h
-
-lemma dot_split (h : I.hi = J.lo) : (I ⊔ J).dot a = I.dot a + J.dot a := width_split I h
 
 end Sector
 end OAI.NumberTheory.Beal.Cone

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Exact
 public import OAI.NumberTheory.Beal.SectorTap.Interpolation
@@ -41,13 +41,5 @@ theorem hasTapMod_iff_at (ht : W.Typed c.J x) (hf : W.At 0 x) :
    fun ha => hasTapMod_of_at (ht.mono c.le) hf ha (by simp)⟩
 
 end World
-
-theorem Read.tapMod_eq_tap [Fact (¬ CountableInterFilter u.toFilter)] {X : Type}
-    [Finite X] [Nonempty X]
-    {A : Env X} {f : X → 𝓞 K} (hf : A.Typed c.J f) :
-    (Read.tapMod c d 0 f : Read L (fun _ => A)) = Read.tap (up d) (fun _ => f) := by
-  refine Read.ext fun W x hx => ?_
-  rw [World.sees_tapMod (hf.mono c.le), World.sees_tap,
-    World.hasTapMod_iff_at (hx.typed (.of_forall fun _ => hf)) (hx.zero.map _)]
 
 end OAI.NumberTheory.Beal.ProbeCalculus

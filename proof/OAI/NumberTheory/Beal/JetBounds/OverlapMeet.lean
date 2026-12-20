@@ -1,4 +1,4 @@
-module
+module -- Adapted probe calls for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Mark
 public import OAI.NumberTheory.Beal.JetBounds.Savings
@@ -125,7 +125,7 @@ theorem supply_slot (hu : 0 ≤ U) (D : Band) (m : ℕ) :
     have lp (a) : lit T a i x = T.literal i (a x) := rfl
     simp only [f, g, lp, j, Pi.add_apply, AddMonoidHom.add_apply, Coeff.row_apply,
       slot_eq, map_add, map_mul, h1, h2]
-  refine (pull_congr _ he).trans_le ((pull_add_le ..).trans (sup_le_sup ?_ ?_))
+  refine (pull_congr _ he).trans_le ((pull_add_le _ _ _).trans (sup_le_sup ?_ ?_))
   · apply covers T _ hu
     · exact le_sup_of_le_left (Finset.le_sup_of_le (Finset.mem_univ j) le_rfl)
     · exact T.ceil_jet _ _ _ ((Strip.le_rect hu).mp le_rfl).2

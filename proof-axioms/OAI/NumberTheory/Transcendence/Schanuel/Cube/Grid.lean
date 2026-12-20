@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Algebra.Order.BigOperators.Expect
@@ -124,9 +124,6 @@ def pos (n : ℕ) (x : ι → ℕ) : Vec := ∑ i, ((x i : ℝ) / n) • v i
 def extent : ℝ := ∑ i, ‖v i‖
 
 lemma extent_nonneg : 0 ≤ extent v := sum_nonneg fun _ _ => norm_nonneg _
-
-lemma norm_le_extent (i : ι) : ‖v i‖ ≤ extent v :=
-  single_le_sum (f := fun i => ‖v i‖) (fun _ _ => norm_nonneg _) (mem_univ _)
 
 lemma pos_add (n : ℕ) (x y : ι → ℕ) : pos v n (x+y) = pos v n x + pos v n y := by
   simp [pos, add_div, add_smul, sum_add_distrib]
@@ -273,11 +270,6 @@ lemma core_le : core r b ≤ N r b := Nat.sub_le ..
 lemma core_twice : N r b ≤ 2*core r b := by
   have := twice_L_le r b
   unfold core
-  omega
-
-lemma core_pos : 0 < core r b := by
-  have := N_pos r b
-  have := core_twice r b
   omega
 
 lemma core_L : core r b + L r b = N r b := by

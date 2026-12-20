@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets
 
@@ -74,11 +74,6 @@ theorem VExact.add_of_lt [IsUltrametricDist K]
   rw [VExact, IsUltrametricDist.norm_add_eq_max_of_norm_ne_norm hlt.ne',
     max_eq_left hlt.le, hx]
 
-theorem VExact.sub_of_lt [IsUltrametricDist K]
-    (hx : VExact p x a) (hy : VBound p y b) (h : a < b) : VExact p (x - y) a := by
-  rw [sub_eq_add_neg]
-  exact hx.add_of_lt hy.neg h
-
 theorem VExact.add_of_ne [IsUltrametricDist K]
     (hx : VExact p x a) (hy : VExact p y b) (h : a ≠ b) :
     VExact p (x + y) (min a b) := by
@@ -124,13 +119,6 @@ theorem VExact.cancel_left (hx : VExact p x a) (h : VBound p (x * y) (a + b)) :
     VBound p y b := by
   simpa only [mul_div_cancel_left₀ _ hx.ne, add_sub_cancel_left] using h.div hx
 
-theorem VBound.pow (hx : VBound p x a) (n : ℕ) : VBound p (x^n) (n*a) := by
-  induction n with
-  | zero => rw [pow_zero, Nat.cast_zero, zero_mul]; exact VExact.one.bound
-  | succ n ih =>
-    rw [pow_succ, Nat.cast_succ, add_mul, one_mul]
-    exact ih.mul hx
-
 theorem VExact.pow (hx : VExact p x a) (n : ℕ) : VExact p (x^n) (n*a) := by
   induction n with
   | zero => rw [pow_zero, Nat.cast_zero, zero_mul]; exact VExact.one
@@ -156,11 +144,6 @@ theorem VExact.of_pow {n : ℕ} (hx : VExact p (x^n) a) (hn : n ≠ 0) :
   rw [hx.unique (hb.pow n), mul_div_cancel_left₀ _ (by exact_mod_cast hn)]
   exact hb
 
-omit hp in
-theorem VBound.natCast [IsUltrametricDist K] (n : ℕ) : VBound p (n : K) 0 := by
-  rw [VBound, neg_zero, Real.rpow_zero]
-  exact IsUltrametricDist.norm_natCast_le_one _ _
-
 theorem VBound.coe {x : PadicAlgCl p} (h : VBound p x a) :
     VBound p (x : ℂ_[p]) a := by simpa [VBound] using h
 
@@ -175,16 +158,6 @@ theorem VExact.padic {x : ℚ_[p]} (hx : x ≠ 0) :
 theorem VExact.natCast {n : ℕ} (hn : n ≠ 0) :
     VExact p (n : PadicAlgCl p) (padicValNat p n) := by
   simpa only [map_natCast, Padic.valuation_natCast, Int.cast_natCast] using
-    VExact.padic (x := (n : ℚ_[p])) (by exact_mod_cast hn)
-
-theorem VExact.intCast {n : ℤ} (hn : n ≠ 0) :
-    VExact p (n : PadicAlgCl p) (padicValInt p n) := by
-  simpa only [map_intCast, Padic.valuation_intCast, Int.cast_natCast] using
-    VExact.padic (x := (n : ℚ_[p])) (by exact_mod_cast hn)
-
-theorem VExact.ratCast {n : ℚ} (hn : n ≠ 0) :
-    VExact p (n : PadicAlgCl p) (padicValRat p n) := by
-  simpa only [map_ratCast, Padic.valuation_ratCast] using
     VExact.padic (x := (n : ℚ_[p])) (by exact_mod_cast hn)
 
 theorem VExact.self : VExact p (p : PadicAlgCl p) 1 := by

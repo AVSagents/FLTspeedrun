@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.ProductTransfer
 
 @[expose] public section
@@ -100,7 +100,7 @@ lemma lsc_le (hf : Radial a f) (hf' : LowerSemicontinuous f) :
 lemma le (hf : Radial a f) :
     (Q a f).pull (up a) φ ≤ P a (re d f) := by
   rw [← Probe.defect_eq_zero]
-  refine le_antisymm (Asymptotic.le_of_forall_le_add_const fun ε hε => ?_) (Probe.defect_nonneg ..)
+  refine le_antisymm (Asymptotic.le_of_forall_le_add_const fun ε hε => ?_) (Probe.defect_nonneg _ _)
   have hf' : Radial a (re d f) := hf.dilate law.pos
   obtain ⟨g, hg, hg', hle, hc⟩ := exists_lsc (L.μShape I S 1) hf' hε
   apply le_trans (Probe.defect_mono (P' := P a g) ?_ le_rfl)
@@ -135,7 +135,7 @@ lemma piece {g h : ℝ → ℝ} (hf : Radial a f) (hg : Radial a g) (hh : Radial
     rw [raster_inf hg' hh', ← raster_const]
     exact raster_congr (hg'.inf hh') (.const _) (fun _ hr => ni _ (mul_pos law.pos hr))
   have he := Probe.modular (P a (re d h)) (law.le hg)
-  rw [inf_comm, hd, sup_eq_left.mpr (Probe.tap_le_pull ..), inf_of_le_right hu] at he
+  rw [inf_comm, hd, sup_eq_left.mpr (Probe.tap_le_pull _ _ _), inf_of_le_right hu] at he
   exact he.ge
 
 omit law [Bose] in

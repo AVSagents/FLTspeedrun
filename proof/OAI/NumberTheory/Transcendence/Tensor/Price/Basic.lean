@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Price
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
@@ -308,8 +308,6 @@ theorem Layout.Pure.tp [Finite X] (h : L.Pure T) : TP L T 0 := h.supply.tp
 
 theorem Layout.At.tp [Finite X] {s : S} (h : L.At s T) : TP L T 0 := h.pure.tp
 
-theorem Wires.tp (W : Wires S) : TP W.layout (W.tensor ℂ) W.cost := W.supply.tp
-
 theorem tp_wire (s t : S) (X : Type) [Finite X] :
     TP (Layout.wire s t X) (wire X ℂ) (dist s t * bits X) :=
   (supply_wire ..).tp
@@ -398,36 +396,6 @@ theorem tpow [Finite X] (h : TP L T p) (n : ℕ) :
 theorem contract [Finite X] [Fintype Y] {V : X × Y → ℂ} (h : TP (L.prod M) V p) :
     TP L (fun x => ∑ y, V (x,y)) p :=
   h.res (L.res_contract M V)
-
-/-- Contract a wire. -/
-theorem trace [Finite X] [Fintype Y] {s t : S} {V : X × Y × Y → ℂ}
-    (h : TP (L.prod (Layout.wire s t Y)) V p) :
-    TP L (fun x => ∑ y, V (x,y,y)) (p + dist s t * bits Y) := by
-  refine (h.mul ((tp_wire s t Y).pull (L.local_snd _))).contract.congr (fun x => ?_)
-  classical
-  simp [wire,Fintype.sum_prod_type]
-
-/-- Send an index computed locally at s as a parameter to t. -/
-theorem send [Finite X] [Finite Y] {s t : S} {V : X × Y → ℂ}
-    (h : TP (L.prod (Layout.atom t Y)) V p) {g : X → Y} (hg : L.At s g) :
-    TP L (fun x => V (x, g x)) (p + dist s t * bits Y) := by
-  let := Fintype.ofFinite Y
-  have hf : (L.prod (Layout.atom t Y)).Local (Layout.wire s t Y)
-      (fun u => (g u.1,u.2)) :=
-    (hg.local_atom.comp (L.local_fst _)).prod (L.local_snd _)
-  refine (h.mul ((tp_wire s t Y).pull hf)).contract.congr (fun x => ?_)
-  classical
-  simp [wire]
-
-/-- Move one leg from t to s, paying for a wire s-to-t. -/
-theorem move [Finite X] [Finite Y] {t : S} {V : X × Y → ℂ}
-    (h : TP (L.prod (Layout.atom t Y)) V p) (s : S) :
-    TP (L.prod (Layout.atom s Y)) V (p + dist s t * bits Y) := by
-  let M := L.prod (Layout.atom s Y)
-  have hf : (M.prod (Layout.atom t Y)).Local (L.prod (Layout.atom t Y))
-      (fun u => (u.1.1,u.2)) := fun _ _ _ h => ⟨h.1.1,h.2⟩
-  have hg : M.At s Prod.snd := fun _ _ h => h.2 rfl
-  exact (h.pull hf).send hg
 
 end TP
 

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -25,8 +25,6 @@ theorem err_pos (n : ℕ) : 0 < err n := by
   exact inv_pos.mpr (pow_pos (by norm_num) _)
 
 theorem err_nonneg (n : ℕ) : 0 ≤ err n := (err_pos n).le
-
-@[simp] theorem err_zero : err 0 = 1 := by simp [err]
 
 theorem err_strictAnti : StrictAnti err := by
   intro m n h
@@ -61,12 +59,6 @@ theorem mono (h : Near ε x y) (he : ε ≤ δ) : Near δ x y :=
 
 theorem relax {n m : ℕ} (h : Near (err n) x y) (hm : m ≤ n) : Near (err m) x y :=
   h.mono (err_anti hm)
-
-@[symm] theorem symm (h : Near ε x y) : Near ε y x := by
-  obtain ⟨i,hi⟩ := h
-  refine ⟨-i, ?_⟩
-  rw [Int.cast_neg, show y-x-2* -(i:ℝ) = -(x-y-2*i) by linarith, abs_neg]
-  exact hi
 
 theorem trans (h : Near ε x y) (j : Near δ y z) : Near (ε + δ) x z := by
   obtain ⟨a,ha⟩ := h

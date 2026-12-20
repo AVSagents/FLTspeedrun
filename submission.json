@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Proves FLT directly instead of deducing it from Beal's conjecture: Mathlib supplies exponents 3 and 4, and for prime exponents from 5 a height bound leaves a small finite check."
+  "summary": "Replaces a robust-price argument for crossings by real lattice transference, consolidates the probe interfaces and removes unused declarations."
 }

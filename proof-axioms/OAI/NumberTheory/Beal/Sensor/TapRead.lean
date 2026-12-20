@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Sensor.Multiplexing
 public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
@@ -28,10 +28,5 @@ def read (t : TapList X) : Read L (fun _ => A) :=
 
 @[simp] theorem read_add (s t : TapList X) :
     (s + t).read L A = s.read L A ⊔ t.read L A := by simp [read]
-
-theorem read_sum {κ : Type*} (s : Finset κ) (f : κ → TapList X) :
-    (∑ k ∈ s, f k).read L A = s.sup (fun k => (f k).read L A) := by
-  classical
-  induction s using Finset.induction_on <;> simp_all
 
 end OAI.NumberTheory.Beal.WindowPrice.TapList

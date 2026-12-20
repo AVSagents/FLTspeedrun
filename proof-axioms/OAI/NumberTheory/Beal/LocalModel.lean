@@ -1,5 +1,6 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
+public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
 
@@ -143,11 +144,6 @@ theorem red_sub (hx : x ∈ L.S i) (hy : y ∈ L.S i) :
   rw [L.red_of_mem ((L.S i).sub_mem hx hy), L.red_of_mem hx, L.red_of_mem hy]
   exact map_sub (L.π i) ⟨x, hx⟩ ⟨y, hy⟩
 
-@[simp] theorem red_neg (i : ι B) (x : B) : L.red i (-x) = -L.red i x := by
-  by_cases hx : x ∈ L.S i
-  · simpa using L.red_sub (L.S i).zero_mem hx
-  · simp [red, hx]
-
 theorem red_pow (hx : x ∈ L.S i) (n : ℕ) :
     L.red i (x ^ n) = L.red i x ^ n := by
   rw [L.red_of_mem ((L.S i).pow_mem hx _), L.red_of_mem hx]
@@ -155,9 +151,6 @@ theorem red_pow (hx : x ∈ L.S i) (n : ℕ) :
 
 @[simp] theorem red_natCast (i : ι B) (n : ℕ) : L.red i (n : B) = n := by
   simpa using (L.red_coe (n : L.S i)).trans (map_natCast (L.π i) n)
-
-@[simp] theorem red_intCast (i : ι B) (n : ℤ) : L.red i (n : B) = n := by
-  simpa using (L.red_coe (n : L.S i)).trans (map_intCast (L.π i) n)
 
 theorem lift_aux (i : ι B) (x : L.R i) :
     ∃ y ∈ L.S i, L.red i y = x ∧ (x = 0 → y = 0) := by
@@ -177,9 +170,6 @@ theorem lift_av (x : L.R i) : L.av (L.lift i x) ≤ 1 :=
 
 @[simp] theorem red_lift (x : L.R i) : L.red i (L.lift i x) = x :=
   (L.lift_aux i x).choose_spec.2.1
-
-@[simp] theorem lift_zero (i : ι B) : L.lift i 0 = 0 :=
-  (L.lift_aux i 0).choose_spec.2.2 rfl
 
 theorem lift_red_sub (hx : x ∈ L.S i) :
     L.av (L.lift i (L.red i x) - x) ≤ L.threshold i :=

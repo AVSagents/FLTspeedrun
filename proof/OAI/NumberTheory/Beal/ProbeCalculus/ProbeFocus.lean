@@ -1,10 +1,10 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeSplice
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbePull
 
 @[expose] public section
 noncomputable section
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
 set_option autoImplicit false
@@ -158,4 +158,4 @@ theorem shift_mask (a b c : Plane) (h : J ≤ I) :
   rw [mask, mask, shift_focus _ _ _ h, shift_tap]
 
 end Probe
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

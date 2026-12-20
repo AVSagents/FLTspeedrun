@@ -1,4 +1,4 @@
-module
+module -- Adapted simplification for ShortFLT, based on OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.NFLaws
 import OAI.NumberTheory.Transcendence.Arith.Gauge.Minkowski
@@ -61,7 +61,7 @@ theorem rescale {U : X → K} (hU : U ≠ 0)
     exact ⟨(U x)⁻¹, by rw [map_inv₀, hx, hexp v hv]⟩
   obtain ⟨c, hc, h⟩ := exists_small_scalar hR.neg hexact hm
   refine ⟨c, hc, fun x => ?_, fun w => by
-    simpa [R, InfinitePlace.coe_apply] using h (.inf w)⟩
+    simpa [R, InfinitePlace.coe_apply] using! h (.inf w)⟩
   rw [FinPlace.isIntegral_iff]
   intro v
   rw [Pi.smul_apply, smul_eq_mul, map_mul]

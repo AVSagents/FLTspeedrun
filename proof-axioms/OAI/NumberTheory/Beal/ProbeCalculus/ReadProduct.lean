@@ -1,10 +1,10 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadComap
 
 @[expose] public section
 noncomputable section
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 set_option autoImplicit false
 
@@ -159,4 +159,4 @@ theorem Read.cost_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
   exact Ctx.inc_pi (fun j => Ctx.base L (A j))
     (fun j => (R j).rep.P) (fun j => (R j).rep.f)
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

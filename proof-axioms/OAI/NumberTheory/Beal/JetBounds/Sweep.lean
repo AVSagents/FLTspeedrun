@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Tile
 public import OAI.NumberTheory.Beal.JetBounds.Requests
@@ -28,11 +28,6 @@ theorem Strip.Flat.cool (hf : g.Flat D t) {d : ℝ} (hd : 0 ≤ d) :
   by_cases hr : r ∈ D
   · rw [hf.of_mem hr, D.up_of_mem _ _ hr, max_eq_right (le_max_right ..), max_comm]
   · rw [hf.onBand hr, D.up_of_notMem _ _ hr, max_eq_left (sub_nonpos.mpr hd)]
-
-theorem Strip.cool_le (g : Strip b) {d : ℝ} (hd : 0 ≤ d) : g.cool d ≤ g := by
-  intro r
-  rw [g.cool_apply hd]
-  exact max_le (g.nonneg r) (sub_le_self _ hd)
 
 theorem Strip.cool_mono {f g : Strip b} (h : f ≤ g) {d : ℝ} (hd : 0 ≤ d) :
     f.cool d ≤ g.cool d := by
@@ -124,7 +119,7 @@ theorem cap (hi : i.band ≤ B) (ht : 0 ≤ t) (ht' : t ≤ H) :
     (probe T C c i t).cap = 2 * (i.band.len * t) := by
   rw [probe, T.cap_lit C.full, jet, T.cap_two _ (s := (0,_)) (Nat.zero_le _),
     C.area hi ht ht']
-  exact (T.jet_le ..).trans (T.F_mono _ (C.mono hi ht ht'))
+  exact (T.jet_le _ _ _ _).trans (T.F_mono _ (C.mono hi ht ht'))
 
 theorem defect (hi : i.band ≤ B) (hd : 0 ≤ d) (ht : d ≤ t) (ht' : t ≤ H) :
     (probe T C c i t).defect (probe T C c i d) = 2 * (i.band.len * (t-d)) := by
@@ -139,8 +134,8 @@ def cooled (s : Finset (OAI.NumberTheory.Beal.Slot K)) (d : ℝ) : BProbe L.seri
 
 theorem cooled_le (inB : ∀ i ∈ s, i.band ≤ B) (d : ℝ) :
     cooled T C c s d ≤ T.block c.J 0 2 (C.rect B H) :=
-  Finset.sup_le fun i hi => (cool_le ..).trans <|
-    (T.jet_le_block ..).trans (T.block_mono _ _ _ (C.mono (inB i hi) C.height le_rfl))
+  Finset.sup_le fun i hi => (cool_le _ _).trans <|
+    (T.jet_le_block _ _ _ _).trans (T.block_mono _ _ _ (C.mono (inB i hi) C.height le_rfl))
 
 section
 variable (hu : v.abv (discr K) = 1)
@@ -158,7 +153,7 @@ theorem cap_cooled :
     refine Finset.sum_congr rfl fun i hi => ?_
     rw [jet, T.jet_cool _ _ _ _ hd, T.cap_two _ (s := (0,_)) (Nat.zero_le _),
       C.area_cool (inB i hi) C.height le_rfl hd, max_eq_left (sub_nonneg.mpr hd')]
-  · exact fun _ _ => cool_le ..
+  · exact fun _ _ => cool_le _ _
   · intro i hi j hj h eq
     exact (C.flat (inB i hi) C.height le_rfl).onBand.disjoint
       (C.flat (inB j hj) C.height le_rfl).onBand

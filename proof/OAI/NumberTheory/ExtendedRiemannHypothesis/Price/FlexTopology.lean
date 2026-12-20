@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Tensor
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
@@ -38,11 +38,6 @@ instance : T2Space (FlexPrice S v) :=
 lemma continuous_val [Finite X] (L : Layout S X) (T : X → K) :
     Continuous (fun P : FlexPrice S v => P.val L T) :=
   (continuous_apply (.of L T)).comp isEmbedding_pointwise.continuous
-
-lemma continuous_of_val {Y : Type*} [TopologicalSpace Y] {p : Y → FlexPrice S v}
-    (h : ∀ {X : Type} [Finite X] (L : Layout S X) T, Continuous fun y => (p y).val L T) :
-    Continuous p :=
-  isEmbedding_pointwise.continuous_iff.2 (continuous_pi fun _ => h _ _)
 
 @[fun_prop]
 lemma continuous_real [Finite X] (L : Layout S X) (T : X → K) :

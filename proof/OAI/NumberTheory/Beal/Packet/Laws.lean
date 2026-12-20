@@ -1,6 +1,7 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 
+import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
 public section
 noncomputable section
 open NumberField
@@ -56,11 +57,6 @@ variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A : Type}
 lemma Leaf.width_nonneg (R : Leaf K q) : 0 ≤ R.width := by
   exact div_nonneg (Real.log_nonneg (by exact_mod_cast Fintype.card_pos)) (by positivity)
 
-lemma Leaf.log_card (R : Leaf K q) (hq : 0 < q) :
-    Real.log (Fintype.card R.α) = q * (Module.finrank ℚ K : ℝ) * R.width := by
-  have : 0 < Module.finrank ℚ K := Module.finrank_pos
-  exact (mul_div_cancel₀ _ (by positivity)).symm
-
 namespace Packet
 variable (P : Packet K q A) [Fintype A]
 
@@ -77,10 +73,6 @@ lemma markers_pure (s : A → Multiset (Slot K)) (h : ℝ) : (P.markers s h).Pur
     exact ⟨P.marker_pure a t h, ih⟩
 
 omit [NumberField K] in
-lemma tap_taps (u : A → 𝓞 K) (h : ℝ) (m : ℕ) : (P.tap u h m).Taps := by
-  simp [Test.Taps, tap]
-
-omit [NumberField K] in
 lemma taps_taps (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ) : (P.taps B h m).Taps := by
   simp [Test.Taps, taps, tap]
 
@@ -90,27 +82,8 @@ lemma markers_add (s t : A → Multiset (Slot K)) (h : ℝ) :
 
 @[simp] lemma markers_zero (h : ℝ) : P.markers 0 h = 0 := by simp [markers]
 
-omit [NumberField K] in
-@[simp] lemma scale_tap (u : A → 𝓞 K) (h : ℝ) (m : ℕ) (g : ℝ) :
-    (P.tap u h m).scale g = P.tap u (g*h) m := by simp [tap, Test.tap]
-
-omit [NumberField K] in
-@[simp] lemma scale_taps (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ) (g : ℝ) :
-    (P.taps B h m).scale g = P.taps B (fun a => g*h a) m := by simp [taps]
-
 @[simp] lemma scale_marker (a : A) (s : Slot K) (h : ℝ) (g : ℝ) :
     (P.marker a s h).scale g = P.marker a s (g*h) := by simp [marker, Test.win]
-
-@[simp] lemma scale_markers (s : A → Multiset (Slot K)) (h : ℝ) (g : ℝ) :
-    (P.markers s h).scale g = P.markers s (g*h) := by
-  simp [markers, map_multiset_sum]
-
-@[simp] lemma fee_tap (u : A → 𝓞 K) (h : ℝ) (m : ℕ) : (P.tap u h m).fee = 0 :=
-  (P.tap_taps u h m).fee
-
-@[simp] lemma fee_taps (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ) :
-    (P.taps B h m).fee = 0 :=
-  (P.taps_taps B h m).fee
 
 omit [NumberField K] in
 lemma expect_sig [Fintype P.Assign] (a : A) (b : Bool) (i : Fin q) (f : 𝓞 K → ℝ) :

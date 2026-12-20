@@ -1,4 +1,4 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Basic.Countable.Defs
 
@@ -6,7 +6,7 @@ public import Mathlib.Basic.Countable.Defs
 noncomputable section
 set_option autoImplicit false
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal.Saturation
+namespace OAI.NumberTheory.Beal.ProbeCalculus.Saturation
 open scoped Classical
 
 variable {ι : Type} {Tag : Type 1}
@@ -85,4 +85,4 @@ def Projection.fresh (a : Address Args) (ha : a ∉ p.supp) :
   dep i _ _ e := Prod.ext (p.dep i (fun _ h => e (Finset.mem_insert_of_mem h)))
     (congrArg (exists_surjective_nat (Y i)).choose (e <| Finset.mem_insert_self ..))
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal.Saturation
+end OAI.NumberTheory.Beal.ProbeCalculus.Saturation

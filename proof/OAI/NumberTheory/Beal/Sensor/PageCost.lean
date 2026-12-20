@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Sensor.Phase
 public import OAI.NumberTheory.Beal.Sensor.Bounded
@@ -54,7 +54,7 @@ private theorem sum_price_le (lower : Bool) {f g : D → Fin N → ℝ → ℝ}
   refine Read.ub_finset_sup fun j _ => ?_
   split
   · exact (Probe.read_ub (R.sig_typed i) _ _).weaken (h i j)
-  · exact (Read.ub_refl _).weaken ((Probe.defect_nonneg ..).trans (h i j))
+  · exact (Read.ub_refl _).weaken ((Probe.defect_nonneg _ _).trans (h i j))
 
 /-- Page floor cost. -/
 def pageBill (_R : S.Run T L) :=

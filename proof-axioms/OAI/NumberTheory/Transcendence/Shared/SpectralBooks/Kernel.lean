@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Wick
 public import Mathlib.RingTheory.PowerSeries.WellKnown
@@ -830,19 +830,6 @@ theorem iterate_kernelDifference_eq_sum (f : ℤ → ℤ) (L : ℕ) (s : ℤ) :
     simp only [multiplier, pow_zero, Nat.choose_zero_right, Nat.cast_one, one_mul,
       Nat.cast_zero, sub_zero] at *
     omega
-
-/-- Padding the multiplier sum with zero coefficients gives the finite index
-used in the integral coefficient identity. -/
-theorem iterate_kernelDifference_eq_fin_sum (f : ℤ → ℤ) {L H : ℕ} (h : L ≤ H) (s : ℤ) :
-    (kernelDifference^[L] f) s = ∑ a : Fin (H+1), multiplier L a * f (s-a) := by
-  rw [iterate_kernelDifference_eq_sum,
-      Fin.sum_univ_eq_sum_range (fun a : ℕ ↦ multiplier L a * f (s-a))]
-  apply sum_subset_zero_on_sdiff (Finset.range_mono (by omega))
-  · intro a ha
-    have hla : L < a := by simpa using (mem_sdiff.mp ha).2
-    simp [multiplier, Nat.choose_eq_zero_of_lt hla]
-  · intro _ _
-    rfl
 
 /-- Extract the signed binomial convolution from a cleared Laurent coefficient. -/
 theorem coeff_clear_pow_multiplier (f : LaurentPolynomial ℤ) (L : ℕ) (s : ℤ) :

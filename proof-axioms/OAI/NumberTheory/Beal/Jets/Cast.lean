@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.Algebra
 
@@ -44,10 +44,5 @@ theorem JExact.intCast {n : ℤ} (hn : n ≠ 0) :
     simpa [padicValInt] using (natCast (p:=p) (n:=n) (by simpa using hn))
   | negSucc n =>
     simpa [padicValInt] using (natCast (p:=p) (n:=n+1) (by omega)).neg
-
-theorem JExact.ratCast {n : ℚ} (hn : n ≠ 0) :
-    JExact (n : PadicAlgCl p) (padicValRat p n) (padicValRat p n - 1 : ℝ) := by
-  rw [Rat.cast_def, padicValRat, Int.cast_sub, Int.cast_natCast, Int.cast_natCast]
-  exact (intCast (by simpa using hn)).div_loss (natCast n.den_ne_zero)
 
 end OAI.NumberTheory.Beal

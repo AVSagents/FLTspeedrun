@@ -1,11 +1,11 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.RawProbes
 
 @[expose] public section
 noncomputable section
 set_option autoImplicit false
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
@@ -211,4 +211,4 @@ theorem weak_tap (s : ι → Plane) :
       rw [h] at k
       exact Prod.ext h (add_left_cancel k)
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

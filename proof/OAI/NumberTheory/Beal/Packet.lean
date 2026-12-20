@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Test
 public import OAI.NumberTheory.ABC.LogRootDiscriminant
 public import OAI.NumberTheory.Beal.Angle
@@ -135,9 +135,6 @@ theorem typed_sig (a : A) (b : Bool) (i : Fin q) :
 theorem typed {Y : Type} (f : P.Assign → Y) :
     P.env.Typed P.angle.all f :=
   fun _ _ h => congrArg f (funext fun a => funext fun b => h a b (P.angle.side_le b))
-
-theorem typed_out (a : A) (i : Fin q) : P.env.Typed P.angle.all (P.out a i) :=
-  P.typed _
 
 end
 

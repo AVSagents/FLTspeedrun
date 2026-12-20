@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.StateIdentities
 public import OAI.NumberTheory.Beal.Packet.Laws
@@ -42,8 +42,6 @@ theorem sum_eq_denom (f : A → ℝ) :
 
 theorem h_nonneg : 0 ≤ S.h :=
   Finset.expect_nonneg fun _ _ => Nat.cast_nonneg _
-
-theorem width_nonneg : 0 ≤ S.width := Finset.expect_nonneg fun _ _ => Leaf.width_nonneg _
 
 namespace Regular
 

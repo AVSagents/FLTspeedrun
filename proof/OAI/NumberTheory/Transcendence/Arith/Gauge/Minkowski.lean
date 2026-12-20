@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.NFLaws
 import OAI.NumberTheory.Transcendence.Arith.Geometry.Count
@@ -235,23 +235,6 @@ theorem cover_many {R : Place K → ℝ} (hR : Light R)
     exact (mul_le_of_le_one_right (w.abv.nonneg _)
       ((FinPlace.isIntegral_iff z).mp (hs z hz).1 w)).trans ha
 
-theorem cover_ne {R : Place K → ℝ} (hR : Light R)
-    (hf : ∀ v : Place K, ¬ v.IsInf → ∃ a : K, v.abv a = exp (R v))
-    (hm : fieldLoss K - 50 ≤ mean R)
-    (c : Place K → K) (hc : ∀ᶠ v : Place K in cofinite, v.abv (c v) ≤ 1)
-    (y : K) :
-    ∃ a : K, a ≠ y ∧ ∀ v, v.abv (a - c v) ≤ exp (R v) := by
-  obtain ⟨s, hcard, hs⟩ := cover_many hR hf c hc le_rfl (by rwa [zero_add])
-  rw [mul_zero, exp_zero, Nat.one_lt_cast] at hcard
-  obtain ⟨x, hx, z, hz, hxz⟩ := Finset.one_lt_card.mp hcard
-  rcases eq_or_ne x y with rfl | h
-  · exact ⟨z, hxz.symm, hs z hz⟩
-  · exact ⟨x, h, hs x hx⟩
-
-theorem ScalarCover.assemblyStep : ScalarCover where
-  cover hR hf hm c hc := cover_ne hR hf (by linarith) c
-    ((show ∀ᶠ v in cofinite, c v = 0 from hc).mono (fun v hv => by simp [hv])) _
-
 /-! ## Finiteness -/
 
 theorem finite_box {R : Place K → ℝ} (hR : Light R) :
@@ -278,9 +261,6 @@ variable {g : Place K → V → ℝ} {E : Place K → ℝ}
 
 theorem ball_mono : Monotone (ball g) :=
   fun _ _ h _ hx v => (hx v).trans (exp_le_exp.mpr (arch_mono v h))
-
-theorem Rounds.mean_nonneg (h : Rounds g E) : 0 ≤ mean E :=
-  hasMean_zero.le h.light.hasMean h.nonneg
 
 variable [AddCommGroup V] [Module K V]
 
@@ -645,46 +625,6 @@ theorem Good.logCount_le (hg : Good g) (t) :
 
 /-! ## Counting for all radii -/
 
-theorem Good.le_logCount (hg : Good g) (hE : Rounds g E) (t : ℝ) :
-    profile g t ≤ logCount g (t + loss (finrank K V) E) := by
-  obtain ⟨b, -, he⟩ := hg.discrete.exists_basis rfl
-  have h (i : Fin (finrank K V)) : ∃ u : Finset K,
-      exp (finrank ℚ K * max 0 (t - minHeight g i)) ≤ u.card ∧
-      ∀ a ∈ u, a • b i ∈ ball g (t + baseLoss E - 1) := by
-    rw [show minHeight g i = _ from (he i).symm]
-    rcases le_total t (height g (b i)) with hi | hi
-    · rw [max_eq_left (sub_nonpos.mpr hi)]
-      exact ⟨{0}, by simp, by simpa using hg.zero_mem_ball _⟩
-    obtain ⟨u, hu, hu'⟩ := hg.cover_smul hE (b.ne_zero i)
-      (t := t + baseLoss E) (by gcongr) _ Function.hasFiniteSupport_zero
-    rw [add_sub_right_comm, add_sub_cancel_right] at hu
-    rw [max_eq_right (sub_nonneg.mpr hi)]
-    exact ⟨u, hu.le, fun a ha v => by simpa using hu' a ha v⟩
-  choose u hu hu' using h
-  rw [hg.le_logCount_iff, profile, ← Fin.sum_univ_eq_sum_range, Finset.mul_sum, exp_sum]
-  refine prod_le_card_of_basis (hg.finite _) b (fun _ => (exp_pos _).le) u hu (fun a ha v => ?_)
-  refine ((hg.seminorm v).sum_bound' (exp_pos _).le (fun i => hu' i _ (ha i) v)).trans ?_
-  rw [← exp_add, exp_le_exp, ← arch_add, Fintype.card_fin]
-  apply arch_mono
-  have hlog : log (finrank K V) ≤ log (finrank K V + 1) := by
-    rcases Nat.eq_zero_or_pos (finrank K V) with h | h
-    · simp [h]
-    exact log_le_log (by positivity) (by simp)
-  unfold baseLoss loss
-  linarith [log_natCast_nonneg (finrank K V)]
-
-theorem Good.abs_logCount (hg : Good g) (hE : Rounds g E) (t : ℝ) :
-    |logCount g t - profile g t| ≤ finrank K V * loss (finrank K V) E := by
-  have hL : 2 ≤ loss (finrank K V) E := by
-    unfold loss
-    linarith [fieldLoss_ge K, hE.mean_nonneg, log_nonneg (show 1 ≤ (finrank K V:ℝ)+1 by simp)]
-  rw [abs_sub_le_iff, sub_le_iff_le_add', sub_le_iff_le_add']
-  constructor
-  · exact (hg.logCount_le t).trans (by gcongr)
-  · refine (profile_le (t := t - loss (finrank K V) E) (zero_le_two.trans hL)
-      (by linarith)).trans (add_le_add ?_ le_rfl)
-    simpa using hg.le_logCount hE (t - loss (finrank K V) E)
-
 /-! ## Sum of minima -/
 
 theorem Good.cost_le_sum_min (hg : Good g) :
@@ -712,13 +652,5 @@ theorem Good.sum_minHeight (hg : Good g) (hE : Rounds g E) :
   have he' : baseLoss E + 2 * log (finrank K V + 1) + 2 ≤ loss (finrank K V) E := by
     unfold baseLoss loss; linarith only [hlog]
   linear_combination h' + (finrank K V : ℝ) * he'
-
-theorem MinkowskiLaws.assemblyStep : MinkowskiLaws where
-  finite := Good.finite
-  height_le hg := hg.height_le_of_mem
-  represent hg := hg.represent
-  discrete := Good.discrete
-  sum_minHeight hg := hg.sum_minHeight
-  log_count hg := hg.abs_logCount
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

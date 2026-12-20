@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.RingTheory.TensorProduct.Maps
 public import Mathlib.Topology.Algebra.Ring.Basic
@@ -50,25 +50,12 @@ theorem map_smul (x : Sol ι A) (r : R) (a : A) : x (r • a) = ι r * x a := by
 
 @[simp] theorem coe_mk (x : A →+* L) (hx) : ⇑(mk (ι := ι) x hx) = x := rfl
 
-/-- Transport along a change of base map; keeps underlying function. -/
-def ofEq (x : Sol ι A) {ι' : R →+* L} (e : ι = ι') : Sol ι' A :=
-  ⟨x.toRingHom, e ▸ x.commutes⟩
-
-@[simp] theorem ofEq_apply (x : Sol ι A) {ι' : R →+* L} (e : ι = ι') (a : A) :
-    x.ofEq e a = x a := rfl
-
 def equivAlgHom [Algebra R L] :
     Sol (algebraMap R L) A ≃ (A →ₐ[R] L) where
   toFun x := { x.toRingHom with commutes' := x.commutes }
   invFun f := ⟨f.toRingHom, f.commutes⟩
   left_inv _ := rfl
   right_inv _ := rfl
-
-@[simp] theorem equivAlgHom_apply [Algebra R L] (x : Sol (algebraMap R L) A) (a : A) :
-    equivAlgHom x a = x a := rfl
-
-@[simp] theorem equivAlgHom_symm_apply [Algebra R L] (x : A →ₐ[R] L) (a : A) :
-    equivAlgHom.symm x a = x a := rfl
 
 def map (x : Sol ι A) (σ : L →+* M) : Sol (σ.comp ι) A :=
   ⟨σ.comp x.toRingHom, fun r => congrArg σ (x.commutes r)⟩
@@ -85,10 +72,6 @@ def comp (x : Sol ι B) (f : A →ₐ[R] B) : Sol ι A :=
 def restrictScalars (S : Type*) [CommRing S] [Algebra S R] [Algebra S A]
     [IsScalarTower S R A] (x : Sol ι A) : Sol (ι.comp (algebraMap S R)) A :=
   ⟨x.toRingHom, fun s => by rw [IsScalarTower.algebraMap_apply S R A, x.commutes']; rfl⟩
-
-@[simp] theorem restrictScalars_apply (S : Type*) [CommRing S] [Algebra S R] [Algebra S A]
-    [IsScalarTower S R A] (x : Sol ι A) (a : A) :
-    x.restrictScalars S a = x a := rfl
 
 section Topology
 open Topology
@@ -107,10 +90,6 @@ instance [T2Space L] : T2Space (Sol ι A) := isEmbedding.t2Space
 theorem continuous_iff {X : Type*} [TopologicalSpace X] (f : X → Sol ι A) :
     Continuous f ↔ ∀ a, Continuous fun x => f x a :=
   isEmbedding.continuous_iff.trans continuous_pi_iff
-
-@[fun_prop] theorem continuous_comp (f : A →ₐ[R] B) :
-    Continuous fun x : Sol ι B => x.comp f :=
-  (continuous_iff _).mpr fun _ => continuous_apply _
 
 end Topology
 
@@ -152,17 +131,6 @@ noncomputable def tensorEquiv : Sol σ (S ⊗[R] A) ≃ Sol (σ.comp (algebraMap
       rw [extendTensor_tmul, restrictTensor_apply, ← Sol.map_smul]
       rw [TensorProduct.smul_tmul', smul_eq_mul, mul_one]
   right_inv x := by ext; simp
-
-noncomputable def tensorHomeomorph [TopologicalSpace L] [IsTopologicalRing L] :
-    Sol σ (S ⊗[R] A) ≃ₜ Sol (σ.comp (algebraMap R S)) A where
-  toEquiv := tensorEquiv
-  continuous_toFun := (continuous_iff _).mpr fun _ => continuous_apply _
-  continuous_invFun := by
-    change Continuous extendTensor
-    refine (continuous_iff _).mpr fun v => ?_
-    induction v with
-    | add a b ha hb => simp only [map_add]; exact ha.add hb
-    | tmul => simp only [extendTensor_tmul]; exact continuous_const.mul (continuous_apply _)
 
 end Tensor
 

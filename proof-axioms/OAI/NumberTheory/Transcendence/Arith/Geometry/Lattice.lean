@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Geometry.MinimaBasic
 public import Mathlib.Algebra.Module.ZLattice.Covolume
@@ -51,8 +51,6 @@ end
 
 /-- Dimension-only factor. -/
 def gonError (n : ℕ) : ℝ := ((n : ℝ) + 2) ^ ((n + 2)^3)
-
-theorem gonError_ge (n) : 1 ≤ gonError n := one_le_pow₀ (by linarith)
 
 open Fintype
 

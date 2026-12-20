@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Packet.Sees
 public import OAI.NumberTheory.Beal.WindowPrice.Local
@@ -23,16 +23,6 @@ theorem read_marker_le_tap :
   intro W x hx
   rw [World.sees_tap] at hx ⊢
   exact ⟨hx.1, hx.2.map _⟩
-
-theorem read_marker_zero :
-    (P.marker a s 0).read L = ⊥ :=
-  le_bot_iff.mp (by simpa using P.read_marker_le_tap L a s (h := 0))
-
-theorem read_marker_mono (hle : g ≤ h) :
-    (P.marker a s g).read L ≤ (P.marker a s h).read L := by
-  rw [P.read_marker, P.read_marker]
-  exact Finset.sup_mono_fun fun _ _ =>
-    Finset.sup_mono_fun fun _ _ => Win.read_mono L _ hle le_rfl
 
 theorem read_marker_ub (hle : g ≤ h) :
     ((P.marker a s h).read L).UB ((P.marker a s g).read L)

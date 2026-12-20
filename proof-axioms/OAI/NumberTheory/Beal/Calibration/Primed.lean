@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.StateBounds
 
@@ -59,9 +59,6 @@ def resp (a : Act K s.m) (j : A × Fin q) (x : S.P.Assign) : Letter s.m → 𝓞
 /-- Ask for one tap on a signal in the angle, focused on the middle. -/
 def ask (f : S.P.Assign → 𝓞 K) (h : ℝ) (m : ℕ := 0) : Test K S.P.env :=
   Test.tap ⟨S.P.angle.cut, f, S.P.typed _, m⟩ h
-
-theorem ask_taps (f : S.P.Assign → 𝓞 K) (h : ℝ) (m : ℕ) : (S.ask f h m).Taps := by
-  simp [ask, Test.Taps]
 
 @[simp] theorem scale_ask (f : S.P.Assign → 𝓞 K) (h : ℝ) (m : ℕ) (b : ℝ) :
     (S.ask f h m).scale b = S.ask f (b*h) m := Test.scale_run ..

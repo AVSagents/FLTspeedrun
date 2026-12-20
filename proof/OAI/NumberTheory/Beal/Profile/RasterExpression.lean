@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterBasic
 
 @[expose] public section
@@ -319,11 +319,11 @@ lemma pull (hf : Span a f P) (hh : a ≤ h) (hc : Score L c k) :
   have hq : Span a (fun u => b - s * u) (Q a b s) := atom hpos
   have hq' : Span h (fun u => b - (s + k) * u) (Q h b (s + k)) := atom hk
   apply (sub_le_sub_iff_left (Q h b (s + k)).len).mp
-  apply (Probe.len_sub_le_defect ..).trans
+  apply (Probe.len_sub_le_defect _ _).trans
   have he : (Q a b s).pull (up h) (sc L S c) = Q h b (s + k) := by
     rw [pull_sc_raise hh, pull_q hc hpos.le, q_floor hk.le hh]
   rw [← he]
-  apply (Probe.defect_pull_le ..).trans_eq
+  apply (Probe.defect_pull_le _ _ _ _).trans_eq
   rw [he, hq.defect hf,
     show (Q h b (s + k)).len - R.len = (Q h b (s + k)).cap (up h) - R.cap (up h) from
       (sub_sub_sub_cancel_right ..).symm,

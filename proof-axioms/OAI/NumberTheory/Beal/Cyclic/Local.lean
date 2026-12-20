@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Cover
 public import OAI.NumberTheory.Beal.Jets
@@ -53,13 +53,5 @@ inductive Local (s : Shape) (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (g
       (h : JBound (x - ε short) m (m - 1))
       (hm : s.vd p.val < m - s.wild p.val)
       (hg : gain ≤ 2 * s.vf p.val short + min 0 (s.depth p.val short m - 1))
-
-theorem Local.mono {s : Shape} {p : Nat.Primes} {q : ℝ} {x : PadicAlgCl p.val} {g g' : ℝ}
-    (h : Local s p q x g) (hle : g' ≤ g) : Local s p q x g' := by
-  cases h with
-  | inactive h hd hg => exact .inactive h hd (hle.trans hg)
-  | active b c d h hm hc hd hd₀ hdc hg =>
-      exact .active b c d h hm hc hd hd₀ hdc (hle.trans hg)
-  | light b h hm hg => exact .light b h hm (hle.trans hg)
 
 end OAI.NumberTheory.Beal.Cyclic.Shape

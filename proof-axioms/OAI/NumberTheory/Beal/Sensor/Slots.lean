@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Band
 
@@ -57,9 +57,6 @@ theorem prob_pos (B : Band) (j : Fin (N+1)) : 0 < prob B j := by
   split
   · exact zero_lt_one
   · exact sub_pos.mpr (ratio_lt B)
-
-@[simp] theorem prob_scale (B : Band) (d : ℝ) (hd : 0 < d) (j : Fin (N+1)) :
-    prob (B.scale d hd) j = prob B j := by simp [prob]
 
 theorem prob_zero (B : Band) : prob B (0 : Fin (N+2)) = 1 - ratio B := by
   simp [prob]

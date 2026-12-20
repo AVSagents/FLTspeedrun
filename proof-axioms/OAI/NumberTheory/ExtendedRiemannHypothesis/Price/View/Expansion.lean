@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IRes
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
@@ -21,11 +21,6 @@ open OAI.NumberTheory.Transcendence.Tensor
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.View
 
 variable {S X Y K : Type}
-
-/-- Push an array of coefficients along a map by summing along fibers.
-Intended for finite types. -/
-def push [AddCommMonoid K] (f : X → Y) (T : X → K) (y : Y) : K :=
-  ∑ᶠ x : {x // f x = y}, T x
 
 variable (V : View S X)
 
@@ -61,19 +56,6 @@ theorem rel_layout_encode (s : S) (x y : X) :
     V.layout.rel s (V.encode x) (V.encode y) ↔ V.rel s x y :=
   ⟨Quotient.exact, @Quotient.sound X (V.setoid s) x y⟩
 
-/-- The tensor: sum of weighted basis vectors indexed by observations. -/
-def expand [AddCommMonoid K] (T : X → K) : V.Space → K :=
-  push V.encode T
-
 variable {V}
-
-/-- Restriction over a subring on tensors given by views. -/
-def IRes [CommRing K] (R : Subring K) (V : View S X) (T : X → K)
-    (W : View S Y) (U : Y → K) : Prop :=
-  V.layout.IRes R (V.expand T) W.layout (W.expand U)
-
-/-- Restriction on tensors given by views. -/
-abbrev Res [CommRing K] (V : View S X) (T : X → K) (W : View S Y) (U : Y → K) : Prop :=
-  V.IRes ⊤ T W U
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.View

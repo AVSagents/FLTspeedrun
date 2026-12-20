@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Field.GeomSum
@@ -41,28 +41,6 @@ theorem boseCost_nonneg (d : ℝ) (hs : 0 < s) :
   · simp [boseCost_of_nonpos hd]
   rw [boseCost_of_nonneg hd.le, neg_mul, ← mul_neg]
   exact mul_nonneg hd.le (charge_nonneg hd hs)
-
-theorem boseCost_mono_left (hd : d ≤ d') (hs : 0 < s) :
-    boseCost d s ≤ boseCost d' s := by
-  rcases le_or_gt d 0 with hd0 | hd0
-  · rw [boseCost_of_nonpos hd0]
-    exact boseCost_nonneg _ hs
-  have hd' : 0 < d' := hd0.trans_le hd
-  rw [boseCost_of_nonneg hd0.le, boseCost_of_nonneg hd'.le]
-  simp only [neg_mul, ← mul_neg]
-  refine mul_le_mul hd (neg_le_neg (log_le_log (sub_pos.mpr (aux hd' hs)) ?_))
-    (charge_nonneg hd0 hs) hd'.le
-  have h := div_le_div_of_nonneg_left hs.le hd0 hd
-  exact sub_le_sub_left (exp_le_exp.mpr (by simpa only [neg_div] using neg_le_neg h)) _
-
-theorem boseCost_anti_right (d : ℝ) (hs : 0 < s) (h : s ≤ s') :
-    boseCost d s' ≤ boseCost d s := by
-  rcases le_or_gt d 0 with hd | hd
-  · simp [boseCost_of_nonpos hd]
-  rw [boseCost_of_nonneg hd.le, boseCost_of_nonneg hd.le]
-  have hexp := exp_le_exp.mpr (div_le_div_of_nonneg_right (neg_le_neg h) hd.le)
-  exact mul_le_mul_of_nonpos_left
-    (log_le_log (sub_pos.mpr (aux hd hs)) (sub_le_sub_left hexp _)) (neg_nonpos.mpr hd.le)
 
 theorem boseCost_scale (ht : 0 ≤ t) (d s : ℝ) :
     boseCost (t * d) (t * s) = t * boseCost d s := by

@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Body
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Pure
@@ -104,9 +104,6 @@ theorem view_join {I : Type*} [Fintype I] (v : I → View Plane X) :
 @[simp] theorem map_view (p : Plane → Plane) : (view L V).map p = view L (V.map p) :=
   ((view_gen L V).map p).unique <|
     view_gen_basis L _ (V.layout.map p) V.encode (by ext; simp)
-
-@[simp] theorem shift_view (a : Plane) :
-    (view L V).shift a = view L (V.map (· + a)) := map_view ..
 
 variable {Z : Type} (a : Plane) (S T : Finset Plane) (f : X → Y)
 

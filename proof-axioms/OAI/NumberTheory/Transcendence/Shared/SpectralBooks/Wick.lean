@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 import Mathlib.Tactic.LinearCombination
@@ -949,13 +949,6 @@ theorem finite_normal_mul_normal (N : ℕ) (l r : List FieldLabel) :
       ∑ p : Matching l r, p.weight (contractionPolynomial N) •
         normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N) p.residual :=
   normal_mul_normal _ _ _ (annihilationField_creationField N) (annihilationField_anticommute N) l r
-
-/-- Exchanging two consecutive normal subwords gives the parity of the block exchange. -/
-theorem finite_normal_append_swap (N : ℕ) (l r : List FieldLabel) :
-    normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N) (l ++ r) =
-      (-1 : LaurentPolynomial ℤ) ^ (l.length * r.length) •
-        normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N) (r ++ l) :=
-  normal_append_swap _ _ _ (creationField_anticommute N) (annihilationField_anticommute N) l r
 
 end Fermion
 

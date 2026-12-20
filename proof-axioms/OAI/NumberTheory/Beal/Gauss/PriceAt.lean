@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
@@ -113,10 +113,6 @@ public def scale (p : PriceAt K) {g : ℝ} (hg : 0 < g) : PriceAt K where
 
 public theorem scale_av (x : K) :
     (p.scale hg).av x = p.av x ^ g⁻¹ := powAbs_apply _ p.ultra (inv_pos.mpr hg) x
-
-@[simp] public theorem scale_int : (p.scale hg).int = p.int := by
-  ext x
-  exact powAbs_le_one _ p.ultra (inv_pos.mpr hg) x
 
 variable {X : Type} [Finite X] (L : Layout Plane X) (T : X → K)
 

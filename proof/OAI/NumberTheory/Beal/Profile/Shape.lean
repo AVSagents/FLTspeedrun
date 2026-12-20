@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import Mathlib.Algebra.Ring.Hom.Defs
 public import Mathlib.Basic.Finite.Prod
 
@@ -43,10 +43,6 @@ lemma coord_zero (d : S.D) : S.coord (0 : S.X R) d = 0 := by
 @[simp]
 lemma scale_one_apply (x : S.X R) : S.scale (1 : R) x = x :=
   S.ext (by simp)
-
-@[simp]
-lemma scale_zero_apply (x : S.X R) : S.scale (0 : R) x = 0 :=
-  S.ext fun d => by simp [zero_pow (S.pos d).ne']
 
 lemma scale_mul_apply (a b : R) (x : S.X R) :
     S.scale (a * b) x = S.scale a (S.scale b x) :=

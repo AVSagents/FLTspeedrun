@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
 import Mathlib.Data.Fin.VecNotation
@@ -78,12 +78,6 @@ theorem map₃ (h : Bit w S k a) (g : Bit w S l b) (i : Bit w S m c)
     (by simp [Fin.forall_fin_succ]) (fun x => f (x 0) (x 1) (x 2))
 
 theorem not (h : Bit w S k a) : Bit w S (k+1) (fun s => !(a s)) := h.map _
-
-theorem and (h : Bit w S k a) (g : Bit w S l b) :
-    Bit w S (k+l+1) (fun s => a s && b s) := h.map₂ g _
-
-theorem or (h : Bit w S k a) (g : Bit w S l b) :
-    Bit w S (k+l+1) (fun s => a s || b s) := h.map₂ g _
 
 theorem eq (h : Bit w S k a) (g : Bit w S l b) :
     Test w S (k+l+1) (fun s => a s = b s) :=
@@ -191,9 +185,6 @@ theorem Makes.pull {D : Signals σ} (h : Makes w S k D) (f : τ → σ) :
 theorem Bit.pull {b : σ → Bool} (h : Bit w S k b) (f : τ → σ) :
     Bit w (S.pull f) k (fun t => b (f t)) :=
   (Makes.pull h f).bit ⟨b, rfl, rfl⟩
-
-theorem Test.pull {P : σ → Prop} (h : Test w S k P) (f : τ → σ) :
-    Test w (S.pull f) k (fun t => P (f t)) := Bit.pull h f
 
 theorem Digits.pull {z : σ → ℤ} (h : Digits w S k z) (f : τ → σ) :
     Digits w (S.pull f) k (fun t => z (f t)) :=
@@ -326,13 +317,6 @@ theorem Bit.by_cases {P : σ → Prop} {a : σ → Bool}
   · exact hy' ⟨_, by assumption⟩
   · exact hn' ⟨_, by assumption⟩
 
-theorem Test.by_cases {P Q : σ → Prop}
-    (h : Test w S k P)
-    (yes : Test w (S.pull Subtype.val) l (fun s : {s // P s} => Q s.val))
-    (no : Test w (S.pull Subtype.val) m (fun s : {s // ¬ P s} => Q s.val)) :
-    Test w S (k+l+m+1) Q :=
-  Bit.by_cases h yes no
-
 theorem Digits.by_cases {P : σ → Prop} {x : σ → ℤ}
     (h : Test w S k P)
     (yes : Digits w (S.pull Subtype.val) l (fun s : {s // P s} => x s.val))
@@ -350,40 +334,6 @@ theorem Codec.Easy.by_cases {c : Codec α} {P : σ → Prop} {x : σ → α}
 section Cover
 
 variable [Finite I] {P : I → σ → Prop}
-
-/-- Case analysis, many-way. -/
-theorem Bit.cover {a : σ → Bool}
-    (h : ∀ i, Test w S k (P i)) (hall : ∀ s, ∃ i, P i s)
-    (g : ∀ i, Bit w (S.pull Subtype.val) l (fun s : {s // P i s} => a s.val)) :
-    Bit w S (Nat.card I * (k+l+2)) a := by
-  choose b hb he using fun i => (g i).extend
-  apply test_bit_iff.mp
-  apply (Test.ex (fun i => (h i).and (hb i).test)).congr
-  intro s
-  constructor
-  · rintro ⟨i, hi, hi'⟩
-    exact (he i ⟨s,hi⟩).symm.trans hi'
-  · intro hs
-    obtain ⟨i, hi⟩ := hall s
-    exact ⟨i, hi, (he i ⟨s,hi⟩).trans hs⟩
-
-theorem Test.cover {Q : σ → Prop}
-    (h : ∀ i, Test w S k (P i)) (hall : ∀ s, ∃ i, P i s)
-    (g : ∀ i, Test w (S.pull Subtype.val) l (fun s : {s // P i s} => Q s.val)) :
-    Test w S (Nat.card I * (k+l+2)) Q :=
-  Bit.cover h hall g
-
-theorem Digits.cover {x : σ → ℤ}
-    (h : ∀ i, Test w S k (P i)) (hall : ∀ s, ∃ i, P i s)
-    (g : ∀ i, Digits w (S.pull Subtype.val) l (fun s : {s // P i s} => x s.val)) :
-    Digits w S (Nat.card I * (k+l+2)) x :=
-  fun j => Bit.cover h hall (fun i => g i j)
-
-theorem Codec.Easy.cover {c : Codec α} {x : σ → α}
-    (h : ∀ i, Test w S k (P i)) (hall : ∀ s, ∃ i, P i s)
-    (g : ∀ i, c.Easy w (S.pull Subtype.val) l (fun s : {s // P i s} => x s.val)) :
-    c.Easy w S (Nat.card I * (k+l+2)) x :=
-  fun j => Bit.cover h hall (fun i => g i j)
 
 end Cover
 
@@ -467,20 +417,8 @@ theorem fast_bool : bool.Fast w 1 where
   test := (Test.const True).congr
     (fun u => (iff_true_intro ⟨u (),funext (by rintro ⟨⟩; rfl)⟩).symm)
 
-@[simp] theorem len_trivial [Subsingleton α] : (Codec.trivial α).len = 0 := by
-  change Nat.card Empty = 0
-  simp
-
-theorem easy_trivial [Subsingleton α] : (Codec.trivial α).Easy w S k x := fun i => Empty.elim i
-
-theorem fast_trivial (α : Type) [Subsingleton α] : (Codec.trivial α).Fast w 0 where
-  len_le := len_trivial.le
-  test := (Test.const (Nonempty α)).congr
-    (fun _ => ⟨fun ⟨a⟩ => ⟨a,funext fun i => Empty.elim i⟩, fun ⟨a,_⟩ => ⟨a⟩⟩)
-
 /-! ### Repacking -/
 
-@[simp] theorem len_restrict (f : β → α) (hf) : (c.restrict f hf).len = c.len := rfl
 @[simp] theorem len_equiv (e : β ≃ α) : (c.equiv e).len = c.len := rfl
 @[simp] theorem len_subtype (p : α → Prop) : (c.subtype p).len = c.len := rfl
 
@@ -489,9 +427,6 @@ theorem easy_restrict_iff {f : β → α} {hf} {z : σ → β} :
 
 theorem easy_equiv_iff {e : β ≃ α} {z : σ → β} :
     (c.equiv e).Easy w S k z ↔ c.Easy w S k (fun s => e (z s)) := Iff.rfl
-
-theorem easy_subtype_iff {p : α → Prop} {z : σ → {a // p a}} :
-    (c.subtype p).Easy w S k z ↔ c.Easy w S k (fun s => (z s).val) := Iff.rfl
 
 theorem Easy.val {p : α → Prop} {z : σ → {a // p a}} (h : (c.subtype p).Easy w S k z) :
     c.Easy w S k (fun s => (z s).val) := h
@@ -578,9 +513,6 @@ theorem easy_pi_iff {z : σ → ∀ i, A i} :
 theorem Easy.apply {z : σ → ∀ i, A i} (h : (Codec.pi e).Easy w S k z) (i : I) :
     (e i).Easy w S k (fun s => z s i) := easy_pi_iff.mp h i
 
-theorem Easy.pi {z : ∀ i, σ → A i} (h : ∀ i, (e i).Easy w S k (z i)) :
-    (Codec.pi e).Easy w S k (fun s i => z i s) := easy_pi_iff.mpr h
-
 theorem Fast.pi (h : ∀ i, (e i).Fast w k) :
     (Codec.pi e).Fast w (Nat.card I * (k+1)) where
   len_le := by
@@ -660,8 +592,6 @@ theorem Fast.option (h : c.Fast w k) : c.option.Fast w (3*k+1) where
 
 /-! ### Tagged sum -/
 
-@[simp] theorem len_sum : (c.sum d).len = (1 + c.len) + (1 + d.len) := by simp [sum]
-
 theorem Easy.inl (h : c.Easy w S k x) :
     (c.sum d).Easy w S k (fun s => Sum.inl (x s)) :=
   h.some.prod (.const none : d.option.Easy ..)
@@ -717,28 +647,6 @@ end Codec
 section Lookup
 
 variable [Finite I] {c : Codec I} {i : σ → I}
-
-/-- Parallel table lookup when the table itself can vary. -/
-theorem Bit.lookup {a : I → σ → Bool}
-    (hi : c.Easy w S k i) (h : ∀ j, Bit w S l (a j)) :
-    Bit w S (Nat.card I * (c.len*(k+2)+l+2)) (fun s => a (i s) s) :=
-  cover hi.eq_const (fun s => ⟨_, rfl⟩)
-    (fun j => ((h j).pull Subtype.val).congr (fun s => by rw [s.property]))
-
-theorem Test.lookup {p : I → σ → Prop}
-    (hi : c.Easy w S k i) (h : ∀ j, Test w S l (p j)) :
-    Test w S (Nat.card I * (c.len*(k+2)+l+2)) (fun s => p (i s) s) :=
-  Bit.lookup hi h
-
-theorem Digits.lookup {a : I → σ → ℤ}
-    (hi : c.Easy w S k i) (h : ∀ j, Digits w S l (a j)) :
-    Digits w S (Nat.card I * (c.len*(k+2)+l+2)) (fun s => a (i s) s) :=
-  fun n => Bit.lookup hi (fun j => h j n)
-
-theorem Codec.Easy.lookup {d : Codec α} {a : I → σ → α}
-    (hi : c.Easy w S k i) (h : ∀ j, d.Easy w S l (a j)) :
-    d.Easy w S (Nat.card I * (c.len*(k+2)+l+2)) (fun s => a (i s) s) :=
-  fun n => Bit.lookup hi (fun j => h j n)
 
 end Lookup
 

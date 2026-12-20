@@ -1,4 +1,4 @@
-module
+module -- Local heartbeat allowance for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.ZoomScale
 import OAI.NumberTheory.Beal.Profile.RasterInterpolation
 import OAI.NumberTheory.Beal.Profile.ProductBinary
@@ -157,6 +157,7 @@ lemma pow_pos_real : (0 : ℝ) < q := by
   obtain ⟨n, rfl⟩ := hq
   exact_mod_cast pow_pos v.resPrime.prop.pos n
 
+set_option maxHeartbeats 800000 in
 lemma has_frob (ha : 0 ≤ a)
     {x : W.Val Z.R} (hx : W.Has (Z.win I .id a (fun r => f (q * r))) x) :
     W.Has (Z.win I .id a f) (fun j ω => x j ω ^ q) := by

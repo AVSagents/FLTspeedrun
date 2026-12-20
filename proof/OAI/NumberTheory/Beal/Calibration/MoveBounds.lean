@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.Move
 
@@ -119,12 +119,6 @@ lemma mix_h_mem {t U : ℝ} (ht : 0 ≤ t - (s.flag v).w/2) (htu : t + (s.flag v
     · exact ⟨ht.trans hh, htu⟩
     · exact ⟨ht, hh.trans htu⟩
   · exact ⟨le_rfl, hu⟩
-
-lemma neg_h_mem {t U : ℝ} (ht : 0 ≤ t) (htu : t ≤ U) (i : Letter s.m) :
-    (Act.neg s U t T).h i ∈ Set.Icc (-U) 0 := by
-  rw [neg_h]
-  have ⟨h,h'⟩ := pure_h_mem s ht htu i
-  exact ⟨neg_le_neg h', neg_nonpos.mpr h⟩
 
 def idleVol (w : ℝ) : (idle : Act K m).Vol w where
   len _ := logScale w

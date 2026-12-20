@@ -1,4 +1,4 @@
-module
+module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Defs
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
@@ -522,96 +522,6 @@ lemma Good.tp (hv : v.Good) (h : TP L T p) : v.ρ L T ≤ 2 ^ p := by
     (mul_le_mul_of_nonneg_left ((bits_le_iff _ _).mpr hc) hnn) _).trans_eq ?_)
   field_simp
   ring
-
-/-! ### FlatTest : exactly the tight profiles -/
-
-open SensorTwo
-
-lemma Tight.pos (hv : v.Tight) (hs : 2 ≤ s.card) : 0 < v.overhead s := by
-  obtain ⟨a, ha, b, hb, h⟩ := Finset.one_lt_card.mp hs
-  have h' : ({a, b} : Finset Plane) ⊆ s :=
-      Finset.insert_subset ha (Finset.singleton_subset_iff.mpr hb)
-  exact (show 0 < v.overhead {a, b} from (hv _ _).symm ▸ dist_pos.mpr h).trans_le
-    (v.overhead_mono h')
-
-lemma directSum (hs : s.Nonempty) (hL : L.supp ⊆ s) (hd : 0 < v.overhead s)
-    {I : Type} [Fintype I] [Nonempty I] (t : I → X → ℂ) :
-    v.ρ (L.prod (sh s I)) (blockTensor s t) ^ (v.overhead s)⁻¹ =
-      ∑ i, v.ρ L (t i) ^ (v.overhead s)⁻¹ := by
-  let d (i : I) (z : s → I) := if z = (fun _ => i) then (1:ℂ) else 0
-  have he : blockTensor s t = ∑ i, tmul (t i) (d i) := by funext; simp [blockTensor, d]
-  have hb : Block s (L.prod (sh s I)) (fun i => tmul (t i) (d i)) := by
-    intro a ha i j x y r hx hy
-    simp [d] at hx hy
-    have hr := r.2 ⟨a, ha⟩ rfl
-    rwa [hx.1, hy.1] at hr
-  rw [he, v.direct hb hs ((L.supp_prod _).trans
-    (Set.union_subset hL (sh_supp _ _))) hd]
-
-  refine Finset.sum_congr rfl fun i _ => ?_
-  have hp : (sh s I).Pure (d i) :=
-    Layout.pure_eq (Layout.local_id _) (Layout.local_const _ _ (fun _ => i))
-  have hn : d i ≠ 0 := fun h => by simpa [d] using congrFun h (fun _ => i)
-  rw [v.mul, le_antisymm (v.le_one hp) (v.one_le _ hn), mul_one]
-
-def Tight.test (hv : v.Tight) : FlatTest where
-  ρ := v.ρ
-  nonneg := v.nonneg
-  zero := v.zero
-  mono := v.mono
-  prod := v.prod
-  directSum _ hs := ⟨_, hv.pos hs, fun _ hL =>
-    directSum (Finset.card_pos.mp (by omega)) hL (hv.pos hs)⟩
-  bit a b := by rw [v.wire_eq, hv, bits_bool, mul_one]
-
-omit [Nonempty X] in
-lemma block_res {I : Type} [Fintype I] (t : I → X → ℂ) :
-    (L.prod (sh s I)).Res (blockTensor s t) L (∑ i, t i) := by
-  -- Same contraction as SensorTwo.FlatPrices.
-  have eq : ∑ i, t i = fun x => ∑ y, blockTensor s t (x, y) := by
-    funext
-    unfold blockTensor
-    rw [Finset.sum_comm]
-    simp
-  rw [eq]
-  exact Layout.res_contract ..
-
-def ofTest (w : FlatTest) : Profile where
-  ρ := w.ρ
-  nonneg := w.nonneg
-  zero := w.zero
-  mono := w.mono
-  prod := w.prod
-  weak s := by
-    obtain ⟨a, b, h⟩ := exists_pair_ne Plane
-    let s' := insert a (insert b s)
-    obtain ⟨c, hc, he⟩ := w.directSum s' (Finset.one_lt_card.mpr
-      ⟨a, by simp [s'], b, by simp [s'], h⟩)
-    refine ⟨c, hc.le, ?_⟩
-    intro X _ _ L hL I _ _ T
-    obtain ⟨i, _, hi⟩ := Finset.exists_max_image Finset.univ
-      (fun i => w.ρ L (T i)) Finset.univ_nonempty
-    refine ⟨i, (w.mono (block_res (s := s') T)).trans ?_⟩
-    have sub : L.supp ⊆ s' := fun x hx => Finset.mem_insert_of_mem
-      (Finset.mem_insert_of_mem (hL hx))
-    unfold sh
-    rw [← Real.rpow_le_rpow_iff (w.nonneg ..) (mul_nonneg (w.nonneg ..) (by positivity))
-        (inv_pos.mpr hc), he L sub,
-      Real.mul_rpow (w.nonneg ..) (by positivity), mul_comm c,
-      Real.rpow_mul (by norm_num : (0:ℝ) ≤ 2), Real.rpow_rpow_inv (by positivity) hc.ne',
-      rpow_bits, mul_comm, ← nsmul_eq_mul, ← Finset.card_univ, ← Finset.sum_const]
-    exact Finset.sum_le_sum (fun j hj => Real.rpow_le_rpow (w.nonneg ..) (hi j hj) (by positivity))
-
-lemma tight_ofTest (w : FlatTest) : (ofTest w).Tight := by
-  intro a b
-  have h := (ofTest w).wire_eq a b Bool
-  rw [bits_bool, mul_one] at h
-  exact (Real.strictMono_rpow_of_base_gt_one (by norm_num : (1:ℝ)<2)).injective
-      (h.symm.trans (w.bit ..))
-
-omit [Finite X] [Nonempty X] in
-lemma ftp_iff : FTP L T p ↔ ∀ v : Profile, v.Tight → v.ρ L T ≤ 2 ^ p :=
-  ⟨fun h _ hv => h hv.test, fun h w => h _ (tight_ofTest w)⟩
 
 end Profile
 

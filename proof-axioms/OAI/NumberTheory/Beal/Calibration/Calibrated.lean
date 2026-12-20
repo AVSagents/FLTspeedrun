@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.StateIdentities
 public import OAI.NumberTheory.Beal.WindowPrice.TestPrice
@@ -21,9 +21,6 @@ variable {q : ℕ} {A : Type} [Fintype A] (S : State s q A)
 /-- System-normalized cost. -/
 def cost (C : TestPrice K) (T : Test K S.P.env) : ℝ :=
   C.cost T / S.denom
-
-theorem cost_aff (T : Test K S.P.env) : TestPrice.Aff (fun C => S.cost C T) :=
-  (TestPrice.Aff.cost T).div_const _
 
 /-- Pure move on X only, with both sets of markers. -/
 def pureTest (U t : ℝ) : Test K S.P.env :=

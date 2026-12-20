@@ -1,10 +1,10 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationSupplies
 
 @[expose] public section
 noncomputable section
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 set_option autoImplicit false
 
@@ -161,4 +161,4 @@ theorem Read.mk_empty : mk A (ProbeRequest.empty L X) = ⊥ := by rfl
 theorem Read.mk_join : mk A (p.join q) = mk A p ⊔ mk A q :=
   ext fun _ _ _ => World.sees_join.trans World.sees_sup.symm
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

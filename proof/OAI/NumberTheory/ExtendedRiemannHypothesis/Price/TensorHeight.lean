@@ -1,4 +1,4 @@
-module
+module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Obstruction
 import OAI.NumberTheory.Transcendence.Arith.Geometry.Transference
@@ -17,10 +17,7 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorConstruction
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorNumeric
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorTree
-import OAI.NumberTheory.Transcendence.Tensor.Robust.Final
-import OAI.NumberTheory.Transcendence.Tensor.Tropical.Crossing
 import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Crossing
-import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Kirsz
 
 /-!
 # A tensor profile with a height obstruction
@@ -45,10 +42,8 @@ private theorem noCrossing : NoCrossing := by
 
 /-- A tight conic profile with a height obstruction on each number field containing `i`. -/
 public theorem heightObstruction : TensorHeight.HeightObstruction := by
-  have block := @Tropical.assemblyStepBlock PriceGeometry.assemblyStep
-    MetricResults.assemblyStep noCrossing
   have laws := @TensorPrice.of_estimates Arith.TransferLaws.assemblyStep
-    (@RobustPrice.assemblyStep block) PriceGeometry.assemblyStep
+    noCrossing PriceGeometry.assemblyStep
   exact TensorHeight.HeightObstruction.of_estimates laws (@Cube.of_estimates laws)
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height

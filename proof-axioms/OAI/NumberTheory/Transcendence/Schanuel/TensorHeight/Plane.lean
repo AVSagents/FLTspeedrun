@@ -1,8 +1,7 @@
-module
+module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 public import OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice.Height
-import OAI.NumberTheory.Transcendence.Tensor.Tropical.Laws
 import OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice.Operator
 
 /-!
@@ -23,7 +22,13 @@ theorem fence_plane {K} [Field K] [NumberField K] (H : Price K Plane)
     FiniteObstruction K Plane H := by
   intro X tX L v hn hv a ha δ hd fail
   -- As in Tensor/Flat/Complete
-  obtain ⟨S, _, _, f, g, _, eg⟩ := Tropical.finite_sites _ L.finite_supp
+  let S := insert (0 : Plane) L.supp
+  let f : S → Plane := Subtype.val
+  have : Nonempty S := ⟨⟨_, Set.mem_insert _ _⟩⟩
+  have : Finite S := L.finite_supp.insert _
+  obtain ⟨g, hg⟩ := (Subtype.val_injective (p := (· ∈ S))).hasLeftInverse
+  have eg (x : Plane) (hx : x ∈ L.supp) : f (g x) = x :=
+    congrArg f (hg ⟨x, Set.mem_insert_of_mem _ hx⟩)
   let M := L.map g
   have e : M.map f = L := by
     rw [← Layout.map_comp]

@@ -1,4 +1,6 @@
-module
+module -- Added an explicit import for ShortFLT, adapted from OpenAI.
+import Mathlib.Data.Nat.Prime.Int
+import Mathlib.Algebra.Field.ZMod
 public import OAI.NumberTheory.Beal.LocalModel
 
 @[expose] public section

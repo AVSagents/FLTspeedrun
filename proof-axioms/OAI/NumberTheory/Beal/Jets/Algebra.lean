@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.Valuation
 
@@ -123,9 +123,6 @@ end Jet
 theorem JExact.bound (hx : JExact x a d) : JBound x a d :=
   ⟨hx.val.bound, hx.der⟩
 
-theorem JBound.tighten (hx : JBound x a d) (h : VBound p x b) : JBound x b d :=
-  ⟨h, hx.der⟩
-
 theorem JBound.exact (hx : JBound x a d) (h : VExact p x b) : JExact x b d :=
   ⟨h, hx.der⟩
 
@@ -182,26 +179,9 @@ theorem JBound.sub (hx : JBound x a d) (hy : JBound y a d) :
   rw [sub_eq_add_neg]
   exact hx.add hy.neg
 
-theorem JBound.sub_min (hx : JBound x a d) (hy : JBound y b e) :
-    JBound (x-y) (min a b) (min d e) := by
-  rw [sub_eq_add_neg]
-  exact hx.add_min hy.neg
-
 theorem JExact.add_of_lt (hx : JExact x a d) (hy : JBound y b e) (h : a < b) :
     JExact (x+y) a (min d e) :=
   (hx.bound.add_min hy).exact (hx.val.add_of_lt hy.val h)
-
-theorem JExact.add_of_ne (hx : JExact x a d) (hy : JExact y b e) (h : a ≠ b) :
-    JExact (x+y) (min a b) (min d e) :=
-  (hx.bound.add_min hy.bound).exact (hx.val.add_of_ne hy.val h)
-
-theorem JExact.sub_of_lt (hx : JExact x a d) (hy : JBound y b e) (h : a < b) :
-    JExact (x-y) a (min d e) :=
-  (hx.bound.sub_min hy).exact (hx.val.sub_of_lt hy.val h)
-
-theorem JExact.sub_of_ne (hx : JExact x a d) (hy : JExact y b e) (h : a ≠ b) :
-    JExact (x-y) (min a b) (min d e) :=
-  (hx.bound.sub_min hy.bound).exact (hx.val.sub_of_ne hy.val h)
 
 theorem JBound.mul (hx : JBound x a d) (hy : JBound y b e) :
     JBound (x*y) (a+b) (min (a+e) (b+d)) := by
@@ -244,9 +224,6 @@ theorem JExact.mul_loss (hx : JExact x a (a-d)) (hy : JExact y b (b-d)) :
 theorem JExact.div_loss (hx : JExact x a (a-d)) (hy : JExact y b (b-d)) :
     JExact (x/y) (a-b) (a-b-d) :=
   (hx.div hy).mono (le_min (by linarith) (by linarith))
-
-theorem JExact.inv_loss (hx : JExact x a (a-d)) : JExact x⁻¹ (-a) (-a-d) :=
-  hx.inv.mono (by linarith)
 
 theorem JExact.pow_loss (hx : JExact x a (a-d)) (n : ℕ) :
     JExact (x^n) (n*a) (n*a-d) := by

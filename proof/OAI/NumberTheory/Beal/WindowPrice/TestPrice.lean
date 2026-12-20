@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Test
 
@@ -68,10 +68,6 @@ theorem Transfer.eq (h : Transfer b c) (hf : Aff f) (hg : Aff g)
     (he : ∀ i, f (c i) = g (c i)) : f b = g b :=
   le_antisymm (h.le hf hg fun i => (he i).le) (h.le hg hf fun i => (he i).ge)
 
-theorem Transfer.nonempty (h : Transfer b c) : Nonempty ι := by
-  by_contra! hempty
-  exact not_le_of_gt zero_lt_one (h.le (.const 1) (.const 0) (by simp))
-
 theorem transfer_of_eq (i : ι) (e : b = c i) : Transfer b c :=
   ⟨fun _ _ h => e.symm ▸ h i⟩
 
@@ -82,13 +78,6 @@ theorem Transfer.trans {ι' : Sort*} {d : ι' → TestPrice K} (h : Transfer b c
 theorem Transfer.reindex {ι' : Sort*} {d : ι' → TestPrice K} (h : Transfer b c)
     (g : ι → ι') (he : ∀ i, c i = d (g i)) : Transfer b d :=
   h.trans fun i => transfer_of_eq (g i) (he i)
-
-@[ext] theorem ext (e : ∀ {X : Type} [Finite X] [Nonempty X] {A : Env X}
-    (t : Test K A), b.cost t = b'.cost t) : b = b' := by
-  cases b; cases b'
-  congr
-  funext X _ _ A t
-  exact e t
 
 /-- Agreement on all windowless tests. -/
 def SameTaps (b b' : TestPrice K) : Prop :=

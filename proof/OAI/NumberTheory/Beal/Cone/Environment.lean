@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Sector
 
 @[expose] public section
@@ -116,9 +116,6 @@ def pi [Finite κ] {X : κ → Type} (A : ∀ i, Env (X i)) : Env (∀ i, X i) w
     funext I x x'
     simp only [Rows.pi_rel, hR]
 
-@[simp] theorem pi_rel [Finite κ] {X : κ → Type} {A : ∀ i, Env (X i)} {x x' : ∀ i, X i} :
-    (pi A).rel I x x' ↔ ∀ i, (A i).rel I (x i) (x' i) := Iff.rfl
-
 /-- `f` only depends on variables tagged within `I`. -/
 def Typed (A : Env X) (I : Sector) (f : X → Y) : Prop :=
   ∀ ⦃x x'⦄, A.rel I x x' → f x = f x'
@@ -170,10 +167,6 @@ theorem Local.comp (hg : B.Local C g) (hf : A.Local B f) : A.Local C (g ∘ f) :
 
 @[simp] theorem local_fst : (A.prod B).Local A Prod.fst := fun _ _ _ h => h.1
 @[simp] theorem local_snd : (A.prod B).Local B Prod.snd := fun _ _ _ h => h.2
-
-theorem local_prod {k : X → Y × Z} :
-    A.Local (B.prod C) k ↔ A.Local B (Prod.fst ∘ k) ∧ A.Local C (Prod.snd ∘ k) :=
-  ⟨fun h => ⟨local_fst.comp h, local_snd.comp h⟩, fun h _ _ _ r => ⟨h.1 r, h.2 r⟩⟩
 
 variable {e : X ≃ Y} {d : Y ≃ Z}
 

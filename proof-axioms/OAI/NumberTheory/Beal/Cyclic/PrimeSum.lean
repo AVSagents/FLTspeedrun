@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Global
 public import OAI.NumberTheory.Beal.Jets
@@ -20,9 +20,6 @@ structure HasPrimeSum (f : Nat.Primes → ℝ) (x : ℝ) : Prop where
 namespace HasPrimeSum
 
 variable {f g : Nat.Primes → ℝ} {x y : ℝ}
-
-lemma congr (h : HasPrimeSum f x) (eq : ∀ p, f p = g p) : HasPrimeSum g x :=
-  funext eq ▸ h
 
 lemma zero : HasPrimeSum (fun _ => 0) 0 :=
   ⟨hasFiniteSupport_zero, by simp [primeSum]⟩
@@ -98,12 +95,5 @@ lemma _root_.OAI.NumberTheory.Beal.VExact.padVal (h : VExact p x c) : padVal x =
   have hp' : 1 < (p : ℝ) := by exact_mod_cast hp.out.one_lt
   rw [Cyclic.padVal, h, log_rpow (by linarith), neg_mul, neg_neg,
       mul_div_cancel_right₀ _ (log_pos hp').ne']
-
-lemma _root_.OAI.NumberTheory.Beal.JExact.padVal (h : JExact x c d) : padVal x = c := h.val.padVal
-
-lemma vExact_padVal (hx : x ≠ 0) : VExact p x (padVal x) := by
-  have hp' : 1 < (p : ℝ) := by exact_mod_cast hp.out.one_lt
-  rw [VExact, padVal, neg_div, neg_neg, rpow_def_of_pos (by linarith),
-    mul_div_cancel₀ _ (log_pos hp').ne', exp_log (norm_pos_iff.mpr hx)]
 
 end OAI.NumberTheory.Beal.Cyclic

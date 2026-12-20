@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Tensor
 public import OAI.NumberTheory.Transcendence.Tensor.Price
@@ -151,8 +151,6 @@ lemma nonneg_ρ (x) : 0 ≤ p.ρ x := by unfold ρ; split <;> positivity
 @[simp] lemma ρ_zero : p.ρ 0 = 0 := by simp [ρ]
 
 lemma ρ_of {x} (h : x ≠ 0) : p.ρ x = 2 ^ p x := ite_eq_right h
-
-lemma pos_ρ {x} (h : x ≠ 0) : 0 < p.ρ x := by rw [p.ρ_of h]; positivity
 
 @[simp] lemma ρ_mul (x y) : p.ρ (x*y) = p.ρ x * p.ρ y := by
   by_cases hx : x = 0
@@ -426,13 +424,6 @@ class Laws : Prop where
 
 variable [Laws]
 
-lemma compare_one [Finite S] [Nonempty S]
-    (x y : Obj K S) (hne : x ≠ 0) (hne' : y ≠ 0)
-    (h : ∀ p : Price K S, p x ≤ p y) :
-    AsymptoticOrder {x} {y} :=
-  Laws.compare _ _ (Set.finite_singleton _) ⟨_,rfl,hne⟩ (Set.finite_singleton _) ⟨_,rfl,hne'⟩
-    (by rintro p _ rfl; exact ⟨_,rfl,h p⟩)
-
 lemma buy_of_prices [Finite S] [Nonempty S] (x : Obj K S)
     (V : Set (Obj K S)) (hV : V.Finite) (hl : Live V)
     (h : ∀ p : Price K S, ∃ y ∈ V, p x ≤ p y) :
@@ -449,21 +440,6 @@ lemma buy_of_prices [Finite S] [Nonempty S] (x : Obj K S)
   rw [e, Set.image_id, pow_one] at t
   specialize t (by simp) 1 x (by rw [one_mul])
   simpa using t
-
-omit [Laws] in
-lemma Price.mono_context (p : Price K S)
-    (x y : Obj K S) (hy : y ≠ 0)
-    (h : ∀ {T} [Finite T] [Nonempty T] (f : S → T) (m : ℕ) (s z : Obj K T),
-      (s * Obj.map f x ^ m).Res z → AsymptoticSpan z {s * Obj.map f y ^ m}) :
-    p x ≤ p y := by
-  have t : AsymptoticOrder {x} {y} := by
-    intro T _ _ f m
-    rw [Set.image_singleton, Set.image_singleton, Set.singleton_pow, Set.singleton_pow]
-    rintro _ rfl s z g
-    rw [Set.singleton_mul_singleton]
-    exact h _ _ _ _ g
-  obtain ⟨_,rfl,b⟩ := p.tx (Set.finite_singleton _) ⟨_,rfl,hy⟩ t
-  exact b
 
 namespace Price
 

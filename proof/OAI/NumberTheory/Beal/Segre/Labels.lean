@@ -1,4 +1,7 @@
-module
+module -- Added explicit imports for ShortFLT, adapted from OpenAI.
+import Mathlib.FieldTheory.PrimitiveElement
+import Mathlib.FieldTheory.Finite.Basic
+import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 
 public import OAI.NumberTheory.Beal.LocalModel
 

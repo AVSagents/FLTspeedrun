@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.MvPolynomial.Coefficient
 
@@ -27,15 +27,6 @@ lemma eq_zero_of_mem_support_C {a : R} {e : σ →₀ ℕ}
     (h : e ∈ (C a).support) : e = 0 :=
   eq_of_mem_support_monomial h
 
-lemma eq_single_of_mem_support_X {i : σ} {e : σ →₀ ℕ}
-    (h : e ∈ (X i : MvPolynomial σ R).support) : e = Finsupp.single i 1 :=
-  eq_of_mem_support_monomial h
-
-lemma mem_support_add {p q : MvPolynomial σ R} {e}
-    (h : e ∈ (p + q).support) : e ∈ p.support ∨ e ∈ q.support := by
-  classical
-  exact Finset.mem_union.mp (support_add h)
-
 lemma mem_support_sum {ι : Type*} {s : Finset ι} {p : ι → MvPolynomial σ R} {e}
     (h : e ∈ (∑ i ∈ s, p i).support) : ∃ i ∈ s, e ∈ (p i).support := by
   classical
@@ -46,31 +37,6 @@ lemma mem_support_mul {p q : MvPolynomial σ R} {e}
     ∃ d ∈ p.support, ∃ d' ∈ q.support, d + d' = e := by
   classical
   exact Finset.mem_add.mp (support_mul p q h)
-
-open scoped Pointwise in
-lemma mem_support_prod {ι : Type*} {s : Finset ι} {p : ι → MvPolynomial σ R} {e}
-    (h : e ∈ (∏ i ∈ s, p i).support) :
-    ∃ d : ι → σ →₀ ℕ, (∀ i ∈ s, d i ∈ (p i).support) ∧ ∑ i ∈ s, d i = e := by
-  classical
-  have : e ∈ ∑ i ∈ s, ((p i).support : Set (σ →₀ ℕ)) := by
-    induction s using Finset.induction_on generalizing e with
-    | empty =>
-      rw [Finset.sum_empty, Set.mem_zero]
-      rw [Finset.prod_empty] at h
-      exact eq_zero_of_mem_support_C (a := (1 : R)) h
-    | @insert i s hi ih =>
-      rw [Finset.prod_insert hi] at h
-      obtain ⟨d, hd, d', hd', rfl⟩ := mem_support_mul h
-      rw [Finset.sum_insert hi]
-      exact Set.add_mem_add hd (ih hd')
-  obtain ⟨d, hd, hsum⟩ := (Set.mem_finsetSum ..).mp this
-  exact ⟨d, fun _ => hd, hsum⟩
-
-lemma mem_support_pow {p : MvPolynomial σ R} {n : ℕ} {e}
-    (h : e ∈ (p ^ n).support) :
-    ∃ d : Fin n → σ →₀ ℕ, (∀ i, d i ∈ p.support) ∧ ∑ i, d i = e := by
-  rw [show p ^ n = ∏ _ : Fin n, p by simp] at h
-  simpa using mem_support_prod h
 
 /-- Add one variable at a time. -/
 @[elab_as_elim]
@@ -131,42 +97,11 @@ variable {M : Type*} [AddCommMonoid M]
     {x : σ → MvPolynomial τ R}
     {p : MvPolynomial σ R} {e : τ →₀ ℕ}
 
-lemma mem_support_bind₁_eq
-    (hx : ∀ i, ∀ e ∈ (x i).support, b e = a (Finsupp.single i 1))
-    (h : e ∈ (bind₁ x p).support) :
-    ∃ d ∈ p.support, b e = a d :=
-  mem_support_bind₁_rel (fun d e => b e = a d) (by simp)
-    (fun h h' => by rw [map_add, h, h', map_add]) hx h
-
-lemma mem_support_bind₁_le [Preorder M] [IsOrderedAddMonoid M]
-    (hx : ∀ i, ∀ e ∈ (x i).support, b e ≤ a (Finsupp.single i 1))
-    (h : e ∈ (bind₁ x p).support) :
-    ∃ d ∈ p.support, b e ≤ a d :=
-  mem_support_bind₁_rel (fun d e => b e ≤ a d) (by simp)
-    (fun h h' => by rw [map_add, map_add]; exact add_le_add h h') hx h
-
 end Weight
-
-lemma totalDegree_le_iff {p : MvPolynomial σ R} {n : ℕ} :
-    p.totalDegree ≤ n ↔ ∀ d ∈ p.support, d.degree ≤ n :=
-  Finset.sup_le_iff
 
 lemma degree_le_totalDegree {p : MvPolynomial σ R} {d : σ →₀ ℕ}
     (h : d ∈ p.support) : d.degree ≤ p.totalDegree :=
   le_totalDegree h
-
-lemma totalDegree_bind₁_le {x : σ → MvPolynomial τ R} {n : ℕ}
-    (hx : ∀ i, (x i).totalDegree ≤ n) (p : MvPolynomial σ R) :
-    (bind₁ x p).totalDegree ≤ p.totalDegree * n := by
-  refine totalDegree_le_iff.mpr fun e he => ?_
-  obtain ⟨d, hd, hb⟩ := mem_support_bind₁_rel (fun d e => e.degree ≤ d.degree * n)
-    (by simp) (fun h h' => by rw [map_add, map_add, add_mul]; exact add_le_add h h')
-    (fun i _ h => by simpa using (degree_le_totalDegree h).trans (hx i)) he
-  exact hb.trans (Nat.mul_le_mul_right n (degree_le_totalDegree hd))
-
-lemma as_sum_of_support_subset {p : MvPolynomial σ R} {s : Finset (σ →₀ ℕ)}
-    (h : p.support ⊆ s) : p = ∑ d ∈ s, monomial d (coeff d p) :=
-  p.as_sum.trans <| Finset.sum_subset h fun d _ hd => by simp [notMem_support_iff.mp hd]
 
 lemma _root_.Finsupp.card_le_of_apply_le [Fintype σ] {s : Finset (σ →₀ ℕ)} {b : σ → ℕ}
     (h : ∀ d ∈ s, ∀ i, d i ≤ b i) : s.card ≤ ∏ i, (b i + 1) := by
@@ -182,9 +117,5 @@ lemma _root_.Finsupp.card_le_of_degree_le [Fintype σ] {s : Finset (σ →₀ �
     (h : ∀ d ∈ s, d.degree ≤ b) : s.card ≤ (b + 1) ^ Fintype.card σ := by
   simpa using Finsupp.card_le_of_apply_le (b := fun _ => b)
     (fun d hd i => (Finsupp.le_degree i d).trans (h d hd))
-
-lemma card_support_le [Fintype σ] (p : MvPolynomial σ R) :
-    p.support.card ≤ (p.totalDegree + 1) ^ Fintype.card σ :=
-  Finsupp.card_le_of_degree_le fun _ => degree_le_totalDegree
 
 end MvPolynomial

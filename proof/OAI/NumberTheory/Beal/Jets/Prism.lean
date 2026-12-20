@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
@@ -88,9 +88,6 @@ lemma w_nonneg (i : Slot p E) (x : P.R) : 0 ≤ P.w i x :=
   div_nonneg (neg_nonneg.mpr (Real.log_nonpos (norm_nonneg _) (P.norm_ev_le_one ..)))
     (by positivity)
 
-@[simp] lemma w_one (i : Slot p E) : P.w i 1 = 0 := by
-  simp [w]
-
 lemma w_mul {i : Slot p E} {x y : P.R} (hx : P.ev i x ≠ 0) (hy : P.ev i y ≠ 0) :
     P.w i (x * y) = P.w i x + P.w i y := by
   unfold w
@@ -118,20 +115,7 @@ lemma eta_dvd_xi (i : Slot p E) : P.eta i ∣ P.xi i.1 := by
   rw [P.xi_eq_prod]
   exact Finset.dvd_prod_of_mem _ (Finset.mem_univ i.2)
 
-lemma eta_regular (i : Slot p E) : P.eta i ∈ nonZeroDivisors _ := by
-  obtain ⟨y, hy⟩ := P.eta_dvd_xi i
-  have := P.xi_regular i.1
-  rw [hy, mul_mem_nonZeroDivisors] at this
-  exact this.1
-
 @[simp] lemma ev_eta_self (i : Slot p E) : P.ev i (P.eta i) = 0 := (P.ker ..).mpr dvd_rfl
-
-lemma eta_prime (i : Slot p E) : Prime (P.eta i) := by
-  have : Nontrivial P.R := (P.ev i).domain_nontrivial
-  refine ⟨nonZeroDivisors.ne_zero (P.eta_regular _), ?_, fun a b => ?_⟩
-  · exact fun h => (h.map (P.ev i)).ne_zero (P.ev_eta_self _)
-  · simp only [← P.ker, map_mul, mul_eq_zero]
-    exact id
 
 lemma teich_pow {x} (hx : P.isTeich x) (n : ℕ) : P.isTeich (x ^ n) := by
   induction n with

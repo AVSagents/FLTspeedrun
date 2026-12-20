@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 public import OAI.NumberTheory.Transcendence.Curves.Cover.Splitting
@@ -164,9 +164,6 @@ lemma norm_prod_ev (s) (x : F.R K) :
 
 variable (K) in
 def xi (s : ℕ) := F.incl K (F.ξ s)
-
-omit [NumberField K] in
-@[simp] lemma ev_xi (s) (σ : Branch p K) : F.ev s σ (F.xi K s) = 0 := by simp [xi]
 
 omit [NumberField K] in
 lemma norm_ev_xi_succ (s) (σ : Branch p K) :

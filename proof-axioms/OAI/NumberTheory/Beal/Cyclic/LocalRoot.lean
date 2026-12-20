@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Local
 public import OAI.NumberTheory.Beal.Cyclic.Shape
@@ -28,10 +28,6 @@ theorem vd_nonneg : 0 ≤ s.vd p := by
 theorem vd_le : s.vd p ≤ 1 := by
   have := s.wild_le p
   cases s <;> simp [vd] <;> linarith
-
-theorem vf_nonneg (b : Bool) : 0 ≤ s.vf p b := by
-  unfold vf
-  split_ifs <;> linarith [s.vd_nonneg p]
 
 theorem vf_le (b : Bool) : s.vf p b ≤ s.vd p := by
   unfold vf

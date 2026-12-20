@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Transcendence.Arith.Place.FixedEmbedding
@@ -267,9 +267,6 @@ theorem eventually_cp_mem (hx : ‖x‖ ≤ 1) :
 @[simp] theorem sec_natCast (n : ℕ) (j : L.ι) : L.sec n j = n := by
   simpa [PadicComplex.coe_eq] using L.sec_embedding n j
 
-@[simp] theorem sec_intCast (n : ℤ) (j : L.ι) : L.sec n j = n := by
-  simpa [PadicComplex.coe_eq] using L.sec_embedding n j
-
 theorem sec_add (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) :
     ∀ᶠ j in L.U.toFilter, L.sec (x+y) j = L.sec x j + L.sec y j := by
   have hz := (IsUltrametricDist.norm_add_le_max x y).trans (max_le hx hy)
@@ -287,17 +284,6 @@ theorem sec_mul (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) :
   unfold sec red
   rw [← LocalModel.red_mul _ hx' hy', LocalModel.red_eq_iff _ hz' (Subring.mul_mem _ hx' hy')]
   exact (L.cp_spec ..).mul hx hy
-
-theorem sec_neg (hx : ‖x‖ ≤ 1) :
-    ∀ᶠ j in L.U.toFilter, L.sec (-x) j = -L.sec x j := by
-  filter_upwards [L.sec_add (x := -x) (by simpa) hx] with j hj
-  apply eq_neg_of_add_eq_zero_left
-  simp [← hj]
-
-theorem sec_sub (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) :
-    ∀ᶠ j in L.U.toFilter, L.sec (x-y) j = L.sec x j - L.sec y j := by
-  filter_upwards [L.sec_add (y := -y) hx (by simpa), L.sec_neg hy] with j ha hn
-  rw [sub_eq_add_neg, ha, hn, sub_eq_add_neg]
 
 theorem sec_pow (hx : ‖x‖ ≤ 1) (n : ℕ) :
     ∀ᶠ j in L.U.toFilter, L.sec (x^n) j = L.sec x j ^ n := by

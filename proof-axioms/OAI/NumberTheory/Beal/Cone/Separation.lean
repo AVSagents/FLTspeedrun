@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Tap
 
 @[expose] public section
@@ -61,9 +61,6 @@ theorem encodes_pi {I : Type} [Finite I] {Y : I → Type} {f : X → ∀ i, Y i}
     rw [Finset.sum_insert h, ← add_assoc]
     exact (add_le_add (hb i) le_rfl).trans ih
 
-theorem Sep.encodes (h : b.Sep) (f : X → Y) : b.Encodes f :=
-  Encodes.mono h (fun _ _ => congrArg f)
-
 theorem Sep.add_right (h : b.Sep) (c : Body L X) : (b+c).Sep :=
   Encodes.add_right h c
 
@@ -109,8 +106,5 @@ theorem encodes_taps {S : Finset Plane} (h : S.Nonempty) (f : X → Y) :
 theorem sep_taps {S : Finset Plane} (h : S.Nonempty) :
     (taps L S (id : X → X)).Sep :=
   encodes_taps h _
-
-theorem sep_subsingleton [Subsingleton X] : b.Sep :=
-  ⟨⊥, by simp, fun _ _ _ => Subsingleton.elim ..⟩
 
 end OAI.NumberTheory.Beal.Cone.Body

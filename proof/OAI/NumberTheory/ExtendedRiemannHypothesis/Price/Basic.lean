@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
@@ -97,14 +97,6 @@ lemma val_comap (L : Layout S X) (T) (e : Y ≃ X) :
 lemma real_comap (L : Layout S X) (T) (e : Y ≃ X) :
     P.real (L.comap e) (T ∘ e) = P.real L T := by rw [real, val_comap]; rfl
 
-lemma val_le_of_res (P : FlexPrice S (trivAV K)) {L : Layout S X} {M : Layout S Y}
-    {T : X → K} {U : Y → K} (h : L.Res T M U) :
-    P.val M U ≤ P.val L T := by
-  let := Fintype.ofFinite X
-  rw [Layout.res_iff] at h
-  obtain ⟨_,hf,h⟩ := h
-  exact P.mono_kernel hf (fun _ => trivAV_le_one _) h
-
 end
 
 lemma val_le_of_push [Fintype X] [Finite Y] [DecidableEq Y]
@@ -162,12 +154,6 @@ lemma entry_le_val (L : Layout S X) (T : X → K) (x : X) :
   rw [← P.val_const L]
   exact P.val_pull_le T (L.local_const L x)
 
-lemma val_pure_le_zero {L : Layout S X} {T : X → K}
-    (hT : L.Pure T) (hi : ∀ x, v (T x) ≤ 1) :
-    P.val L T ≤ 0 := by
-  rw [← P.val_one (.subsingle S Unit)]
-  exact P.val_le_of_pull_mul (L.local_const _ ()) hT hi (by simp)
-
 /-- Equality in the entry bound for simple tensors, at any maximizing entry. -/
 lemma val_pure {L : Layout S X} {T : X → K} (hT : L.Pure T)
     (x : X) (hx : ∀ y, v (T y) ≤ v (T x)) :
@@ -197,20 +183,6 @@ lemma val_atom (a : S) (T : X → K) (x : X)
     (hx : ∀ y, v (T y) ≤ v (T x)) :
     P.val (Layout.atom a X) T = logBot (v (T x)) :=
   P.val_pure (Layout.at_atom a T).pure x hx
-
-lemma val_nonneg (P : FlexPrice S (trivAV K)) (L : Layout S X) {T}
-    (hT : T ≠ 0) :
-    0 ≤ P.val L T := by
-  obtain ⟨x,hx⟩ : ∃ x, T x ≠ 0 := Function.ne_iff.mp hT
-  apply le_trans _ (P.entry_le_val L T x)
-  simp [trivAV_eq_one hx, logBot]
-
-lemma real_nonneg (P : FlexPrice S (trivAV K)) (L : Layout S X) (T) :
-    0 ≤ P.real L T := by
-  rcases eq_or_ne T 0 with rfl | h
-  · simp
-  exact WithBot.coe_le_coe.mp (show ((0 : ℝ) : WithBot ℝ) ≤ _ from
-    (P.val_nonneg L h).trans (P.val_le_real L T))
 
 end
 

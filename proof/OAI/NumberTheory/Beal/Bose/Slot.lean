@@ -1,4 +1,4 @@
-module
+module -- Aligned the Costs instance for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Conservation
 public import OAI.NumberTheory.Beal.Bose.Recovery
@@ -61,7 +61,7 @@ theorem teich_bound (hh : 0 < h) (hs : 0 < s) :
 
 section Bit
 
-omit [Costs]
+
 variable {m : ℕ} [NeZero m]
 
 private def bit (z : Fin m) : Bool := decide (z = 0)
@@ -69,6 +69,8 @@ private def bit (z : Fin m) : Bool := decide (z = 0)
 private def fee (m : ℕ) (b : Bool) : ℝ :=
   if b then log m else 1 / ((m : ℝ) - 1)
 
+section
+omit [Costs]
 omit [NeZero m] in
 private theorem fee_budget (hm : 1 < m) (a : Finset Bool) :
     ∑ b ∈ a, exp (-fee m b) ≤ 1 := by
@@ -105,7 +107,7 @@ theorem bitFee_nonneg (m : ℕ) (hm : 1 ≤ m) : 0 ≤ bitFee m := by
   have hl : 0 ≤ log m := log_nonneg (by exact_mod_cast hm)
   unfold bitFee
   positivity
-
+end
 private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
     (Read.tap (up h) (fun _ => bit) : Test L.series I (fun _ => Fin m)).Bound ⊥
       (Asymptotic.const (U B) (h * bitFee m)) := by

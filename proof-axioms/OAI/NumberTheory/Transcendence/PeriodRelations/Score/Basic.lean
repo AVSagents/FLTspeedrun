@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
@@ -57,15 +57,6 @@ theorem const (L : Layout S X) (c : ℝ) : IsScore L (fun _ => c) :=
 
 theorem zero (L : Layout S X) : IsScore L 0 := const L 0
 
-theorem of_at {a : S} (h : L.At a s) : IsScore L s :=
-  (h.then_apply ofAdd).pure
-
-theorem atom (a : S) (s : X → ℝ) : IsScore (Layout.atom a X) s :=
-  of_at (Layout.at_atom a s)
-
-theorem congr (hs : IsScore L s) {t} (h : ∀ x, s x = t x) : IsScore L t :=
-  funext h ▸ hs
-
 theorem add (hs : IsScore L s) {t} (ht : IsScore L t) :
     IsScore L (fun x => s x + t x) :=
   Layout.Pure.mul hs ht
@@ -74,42 +65,6 @@ theorem mul (hs : IsScore L s) (c : ℝ) : IsScore L (fun x => c * s x) :=
   Layout.Pure.hom hs
     (⟨⟨fun x => ofAdd (c * x.toAdd), by simp⟩, by simp [mul_add]⟩ :
       Multiplicative ℝ →* Multiplicative ℝ)
-
-theorem neg (hs : IsScore L s) : IsScore L (fun x => -s x) :=
-  (hs.mul (-1)).congr (fun _ => neg_one_mul _)
-
-theorem sub (hs : IsScore L s) {t} (ht : IsScore L t) :
-    IsScore L (fun x => s x - t x) :=
-  (hs.add ht.neg).congr (fun _ => (sub_eq_add_neg _ _).symm)
-
-theorem finset_sum {I : Type*} {B : Finset I} {t : I → X → ℝ}
-    (h : ∀ i ∈ B, IsScore L (t i)) :
-    IsScore L (fun x => ∑ i ∈ B, t i x) :=
-  (Layout.pure_prod h).congr fun _ => by simp
-
-theorem sum {I : Type*} [Fintype I] {t : I → X → ℝ}
-    (h : ∀ i, IsScore L (t i)) :
-    IsScore L (fun x => ∑ i, t i x) :=
-  finset_sum (fun i _ => h i)
-
-theorem pull (hs : IsScore L s) {f : Y → X} (hf : M.Local L f) :
-    IsScore M (fun y => s (f y)) :=
-  Layout.Pure.pull (T := fun x => ofAdd (s x)) hs hf
-
-theorem prod (hs : IsScore L s) {t} (ht : IsScore M t) :
-    IsScore (L.prod M) (fun z => s z.1 + t z.2) :=
-  Layout.Pure.tmul hs ht
-
-theorem pi {I : Type} [Fintype I] {A : I → Type} {D : ∀ i, Layout S (A i)}
-    {u : ∀ i, A i → ℝ} (h : ∀ i, IsScore (D i) (u i)) :
-    IsScore (Layout.pi D) (fun x => ∑ i, u i (x i)) :=
-  sum fun i => (h i).pull (Layout.local_eval D i)
-
-theorem pow (hs : IsScore L s) (n : ℕ) : IsScore (L.pow n) (total s n) :=
-  pi fun _ => hs
-
-theorem map (hs : IsScore L s) {S' : Type} (f : S → S') : IsScore (L.map f) s :=
-  Layout.Pure.map hs f
 
 theorem factor (hs : IsScore L s) (A : Finset S) (hA : L.supp ⊆ A) :
     ∃ c : ℝ, ∃ f : S → X → ℝ, (∀ a, L.At a (f a)) ∧
@@ -242,9 +197,6 @@ lemma rate_pos (h : T ≠ 0) : 0 < rate v L T s := by
   obtain ⟨x, hx⟩ : ∃ x, T x ≠ 0 := not_forall.mp (fun e => h (funext e))
   exact (Real.exp_pos _).trans_le (entry_le_rate v L T s x hx)
 
-@[simp] lemma rate_eq_zero : rate v L T s = 0 ↔ T = 0 :=
-  ⟨fun he => by_contra fun h => (rate_pos v L s h).ne' he, fun he => he ▸ rate_zero ..⟩
-
 lemma exp_fee (h : T ≠ 0) : Real.exp (fee v L T s) = rate v L T s :=
   Real.exp_log (rate_pos v L s h)
 
@@ -266,18 +218,6 @@ lemma Hit.equiv_iff
     Hit v M U t r ↔ Hit v L T s r :=
   ⟨fun h => h.equiv e.symm he.symm (by simp [hU]) (by simp [ht]),
     fun h => h.equiv e he hU ht⟩
-
-lemma rate_equiv (v : Profile)
-    (e : Y ≃ X) (he : M.Local L e)
-    (hU : ∀ y, U y = T (e y)) (ht : ∀ y, t y = s (e y)) :
-    rate v M U t = rate v L T s := by
-  unfold rate Bid
-  congr 1
-  ext r
-  refine and_congr_right fun _ => exists_congr fun n => and_congr_right fun _ =>
-    Hit.equiv_iff (Equiv.piCongrRight fun _ => e) (fun _ _ _ h i => he _ (h i)) ?_ ?_
-  · simp [hU]
-  · simp [total, ht]
 
 lemma hit_pow_mul (m n : ℕ) :
     Hit v (L.pow (m*n)) (tpow T (m*n)) (total s (m*n)) r ↔

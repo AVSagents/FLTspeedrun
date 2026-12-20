@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.Calibrated
 public import OAI.NumberTheory.Beal.Calibration.Primed
@@ -120,12 +120,6 @@ theorem swapZ_isIso :
     (S.P.env.prod S.P.env).IsIso (S.P.env.prod S.P.env) S.swapZ := by
   rw [Env.isIso_iff]
   constructor <;> exact fun _ _ _ h => ⟨S.splice_rel h.1 h.2, S.splice_rel h.2 h.1⟩
-
-@[simp] theorem X_splice (j : A × Fin q) (x y : S.P.Assign) :
-    S.X j (S.splice x y) = S.X j x := rfl
-
-@[simp] theorem Z_splice (j : A × Fin q) (x y : S.P.Assign) :
-    S.Z j (S.splice x y) = S.Z j y := rfl
 
 end Splice
 

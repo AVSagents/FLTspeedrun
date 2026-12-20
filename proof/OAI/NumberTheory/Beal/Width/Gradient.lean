@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Algebra
 
 @[expose] public section
@@ -30,9 +30,6 @@ theorem ig_lb (hs : 0 ≤ s) (a : Fin n) : 2 * s ≤ ig n s a :=
 
 theorem ig_high {a : ℕ} (ha : n ≤ a) : ig n s a = 0 := by
   rw [ig, show wi n a = 0 by unfold wi; omega, Nat.cast_zero, mul_zero]
-
-theorem og_nonneg (hs : 0 ≤ s) (hH : 0 ≤ H) (n r : ℕ) : 0 ≤ og n s H r := by
-  unfold og; positivity
 
 theorem center_nonneg (hs : 0 ≤ s) (n : ℕ) : 0 ≤ center n s := by
   unfold center; positivity

@@ -1,4 +1,4 @@
-module
+module -- Locally raised the heartbeat allowance for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Prefixes
 public import OAI.NumberTheory.Beal.Packet.Sees
 public import OAI.NumberTheory.Beal.ScaledModel.ProfileClosure
@@ -73,6 +73,7 @@ private theorem row_iff {t : ℝ} (ht : t ≤ r.H) (u : A → 𝓞 K) (j : Fin P
 
 variable [L.WindowLaws]
 
+set_option maxHeartbeats 800000 in
 private theorem realizesProfile_iff (a : A) (b : Bool) (j : Fin P.q) (σ : K ≃ₐ[ℚ] K)
     (I : Band) :
     L.RealizesProfile W (.full (P.angle.side b)) (I.up 0 r.top)
@@ -92,8 +93,9 @@ private theorem realizesProfile_iff (a : A) (b : Bool) (j : Fin P.q) (σ : K ≃
   have hs : L.RealizesProfile W c f (new - y) := by
     rw [e]
     have hl := h.low a b (fun g => σ • P.L.signal g j)
-    refine ScaledModel.RealizesProfile.up_of_exact (World.hasTapMod_of_at hl.typed hl.floor hl.high
-      (fun _ _ => ?_)) I
+    refine ScaledModel.RealizesProfile.up_of_exact (c := c) (d := r.top) ?_ I
+    refine World.hasTapMod_of_at (W := W) (c := c) (a := up (widen P.angle (2 * r.H)))
+      hl.typed hl.floor hl.high (fun _ _ => ?_)
     rw [temp_up]
     exact (r.top_le.trans (by linarith [r.nonneg])).trans
       (le_widen _ (show 0 ≤ 2 * r.H by linarith [r.nonneg]))

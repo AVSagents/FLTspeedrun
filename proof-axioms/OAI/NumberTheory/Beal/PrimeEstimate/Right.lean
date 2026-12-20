@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Laplace
 public import Mathlib.Analysis.Calculus.LogDeriv
@@ -42,8 +42,6 @@ def F (s : ℂ) := s * (1 + (s-1) * lap (fun x => A x - Real.exp x) s)
 lemma F_diff (hs : 0 < s.re) : DifferentiableAt ℂ F s :=
   differentiableAt_id.mul (differentiableAt_const _ |>.add
     ((differentiableAt_id.sub_const _).mul (growth_floorErr.differentiable hs)))
-
-lemma F_one : F 1 = 1 := by simp [F]
 
 lemma F_bound (hs : 1/2 ≤ s.re) : ‖F s‖ ≤ ‖s‖ * (1 + (‖s‖ + 1) * 2) := by
   rw [F,norm_mul]

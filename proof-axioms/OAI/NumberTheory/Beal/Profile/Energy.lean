@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Sector
 
 @[expose] public section
@@ -18,11 +18,6 @@ def EnergyLe (I J K : Sector) (f g h : ℝ → ℝ) : Prop :=
 
 variable {I J K : Sector} {f g h f' g' h' : ℝ → ℝ}
 
-lemma EnergyLe.swap (e : EnergyLe I J K f g h) : EnergyLe J I K g f h := by
-  intro x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
-  rw [add_comm]
-  exact e y hy x hx z hz _ _ _ h₂ h₁ hr ((add_comm ..).trans hadd) ((add_comm ..).trans hs)
-
 lemma weight_mono {r : ℝ} (hr : 0 ≤ r) (h : ∀ r, 0 < r → f r ≤ g r) : r * f r ≤ r * g r := by
   rcases hr.eq_or_lt with rfl|hr
   · simp
@@ -34,10 +29,6 @@ lemma EnergyLe.mono (e : EnergyLe I J K f g h)
   intro x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
   exact (weight_mono hr.le hh).trans ((e x hx y hy z hz _ _ _ h₁ h₂ hr hadd hs).trans
     (add_le_add (weight_mono h₁ hf) (weight_mono h₂ hg)))
-
-lemma EnergyLe.sector {I' J' K' : Sector} (e : EnergyLe I J K f g h)
-    (hI : I' ≤ I) (hJ : J' ≤ J) (hK : K' ≤ K) : EnergyLe I' J' K' f g h :=
-  fun x hx y hy z hz => e x (hI hx) y (hJ hy) z (hK hz)
 
 lemma EnergyLe.const (t : ℝ) : EnergyLe I J K (fun _ => t) (fun _ => t) (fun _ => t) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ hadd _

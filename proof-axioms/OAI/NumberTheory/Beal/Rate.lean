@@ -1,3 +1,4 @@
+-- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 /-
 Compare Mathlib.Analysis.Complex.Trigonometric.
 PositivityExt boilerplate in evalRate and evalCosh.
@@ -85,11 +86,8 @@ theorem n_strictMono : StrictMono s.n := by
   rw [n_eq, n_eq]
   exact Nat.pow_lt_pow_right s.one_lt_base h
 
-@[simp] theorem n_zero : s.n 0 = 1 := by rw [n_eq, pow_zero]
 theorem n_one : s.n 1 = s.base := by rw [n_eq, pow_one]
 theorem n_add (i j) : s.n (i+j) = s.n i * s.n j := by simp only [n_eq, pow_add]
-theorem n_mul (i j) : s.n (i*j) = s.n i ^ j := by simp only [n_eq, pow_mul]
-
 @[simp] theorem cast_n (k) : (s.n k : ℝ) = s.r k := by
   rw [n_eq, r_eq, Nat.cast_pow, zpow_natCast]
 

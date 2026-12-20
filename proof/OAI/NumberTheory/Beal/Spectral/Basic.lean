@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Spectral
 
@@ -52,28 +52,12 @@ theorem α_ne_zero [Nontrivial R] : (fun i ↦ (F.α i : R)) ≠ 0 := by
   have hd := F.det_cast (R := R)
   simp [hc] at hd
 
-theorem β_ne_zero [Nontrivial R] : (fun i ↦ (F.β i : R)) ≠ 0 := by
-  intro h
-  have hc : ∀ i, (F.β i : R) = 0 := congrFun h
-  have hd := F.det_cast (R := R)
-  simp [hc] at hd
-
 theorem coords (z : Fin 2 → R) (i : Fin 2) :
     z i = F.pivot z * F.α i + F.cross z * F.β i := by
   rw [pivot, cross]
   rcases show i = 0 ∨ i = 1 by omega with rfl | rfl
   · linear_combination -z 0 * F.det_cast (R := R)
   · linear_combination -z 1 * F.det_cast (R := R)
-
-theorem pivot_coords :
-    F.pivot (fun i ↦ a * F.α i + b * F.β i) = a := by
-  rw [pivot]
-  linear_combination a * F.det_cast (R := R)
-
-theorem cross_coords :
-    F.cross (fun i ↦ a * F.α i + b * F.β i) = b := by
-  rw [cross]
-  linear_combination b * F.det_cast (R := R)
 
 theorem pivot_smul (z : Fin 2 → R) : F.pivot (a • z) = a * F.pivot z := by
   simp [pivot, mul_assoc, mul_sub]
@@ -83,11 +67,6 @@ theorem cross_smul (z : Fin 2 → R) : F.cross (a • z) = a * F.cross z := by
   ring
 
 end Coords
-
-theorem slope_coords {E : Type*} [Field E] {z : Fin 2 → E} (hp : F.pivot z ≠ 0)
-    (i : Fin 2) : z i = F.pivot z * (F.α i + F.slope z * F.β i) := by
-  rw [mul_add, slope, ← mul_assoc _ (_ / _), mul_div_cancel₀ _ hp]
-  exact F.coords _ _
 
 theorem slope_smul {E : Type*} [Field E] (z : Fin 2 → E) {a : E} (ha : a ≠ 0) :
     F.slope (a • z) = F.slope z := by
@@ -115,10 +94,6 @@ theorem max_abv_pos (v : FinPlace K) {z : Fin 2 → K} (hz : z ≠ 0) :
   rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl
   · exact (v.abv.pos hi).trans_le (le_max_left _ _)
   · exact (v.abv.pos hi).trans_le (le_max_right _ _)
-
-theorem exp_neg_delta (v : FinPlace K) {z : Fin 2 → K} (hz : z ≠ 0) :
-    exp (-delta v z) = max (v.abv (z 0)) (v.abv (z 1)) := by
-  rw [delta, neg_neg, exp_log (max_abv_pos v hz)]
 
 theorem delta_smul (v : FinPlace K) {z : Fin 2 → K} (hz : z ≠ 0) {a : K} (ha : a ≠ 0) :
     delta v (a • z) = -log (v.abv a) + delta v z := by
@@ -197,30 +172,6 @@ end Flag
 namespace Input
 
 variable (s : Input K)
-
-theorem x_coe_ne_zero : (fun i ↦ (s.x i : K)) ≠ 0 :=
-  fun h ↦ s.x_ne_zero (funext fun i ↦ RingOfIntegers.ext (congrFun h i))
-
-theorem slot_ne_zero (τ : Gal(K/ℚ)) : s.L (s.slot τ) ≠ 0 := by
-  obtain ⟨i, hi⟩ := Function.ne_iff.mp s.x_coe_ne_zero
-  intro he
-  refine (map_ne_zero τ).mpr hi ?_
-  rw [← s.slot_eq, he]
-  rfl
-
-theorem δ_nonneg (v : FinPlace K) : 0 ≤ s.δ v :=
-  neg_nonneg.mpr <| log_nonpos (max_abv_pos v s.x_coe_ne_zero).le
-    (max_le (v.abv_le_one _) (v.abv_le_one _))
-
-/-- Pivot as an integer of K. -/
-def pivot (v : FinPlace K) : 𝓞 K := (s.flag v).pivot s.x
-
-theorem coe_pivot (v : FinPlace K) :
-    (s.pivot v : K) = (s.flag v).pivot (fun i ↦ (s.x i : K)) :=
-  (s.flag v).map_pivot (algebraMap (𝓞 K) K) _
-
-theorem log_pivot (v : FinPlace K) :
-    -log (v.abv (s.pivot v)) = s.δ v := by rw [coe_pivot, δ, (s.fits v).delta_eq]
 
 theorem finite_δ : HasFiniteSupport s.δ := finite_delta _
 

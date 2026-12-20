@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.BigOperators.Pi
@@ -31,9 +31,6 @@ lemma const (c : ℝ) : Bdd (fun _ : X => c) := ⟨|c|, fun _ => le_rfl⟩
 lemma of_interval {f : X → ℝ} {a b : ℝ} (ha : ∀ x, a ≤ f x) (hb : ∀ x, f x ≤ b) : Bdd f := by
   refine ⟨max b (-a), fun x => ?_⟩
   exact max_le_max (hb x) (neg_le_neg (ha x))
-
-lemma comp {f : X → ℝ} (hf : Bdd f) (g : Y → X) : Bdd (f ∘ g) :=
-  hf.imp (fun _ h y => h (g y))
 
 lemma add {f g : X → ℝ} (hf : Bdd f) (hg : Bdd g) : Bdd (f + g) := by
   obtain ⟨a, ha⟩ := hf
@@ -105,25 +102,10 @@ def map (g : X → Y) : Mean Y where
   const' := m.const'
   nonneg' h _ hc := m.nonneg' (fun x => h (g x)) (fun x => hc (g x))
 
-@[simp] lemma map_apply (g : X → Y) (f : Y → ℝ) : m.map g f = m (f ∘ g) := rfl
-
-/-- Evaluation mean. -/
-def pure (x : X) : Mean X where
-  toLinearMap := {
-    toFun := fun f => f x
-    map_add' := fun _ _ => rfl
-    map_smul' := fun _ _ => rfl
-  }
-  const' := fun _ => rfl
-  nonneg' h _ _ := h x
-
-@[simp] lemma pure_apply (x : X) (f : X → ℝ) : pure x f = f x := rfl
-
 /-! Helper forms of linearity for rewriting expressions under binders. -/
 
 lemma add (f g : X → ℝ) : m (fun x => f x + g x) = m f + m g := map_add m f g
 lemma sub (f g : X → ℝ) : m (fun x => f x - g x) = m f - m g := map_sub m f g
-lemma neg (f : X → ℝ) : m (fun x => -f x) = -m f := map_neg m f
 lemma mul (a : ℝ) (f : X → ℝ) : m (fun x => a * f x) = a * m f := map_smul m a f
 
 lemma sum {I : Type*} (s : Finset I) (f : I → X → ℝ) :

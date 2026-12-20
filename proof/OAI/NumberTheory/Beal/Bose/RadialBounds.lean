@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.Laws
 public import OAI.NumberTheory.Beal.Bose.Angular
@@ -163,12 +163,6 @@ theorem angular_pot (h : ℝ) (hs : 0 < s) :
   simp_rw [len_radial _ _ _ hs, ← map_add] at he
   exact Asymptotic.const_inj.mp he
 
-theorem partition_pot {a} (hp : I.Partition a) (h : ℝ) (hs : 0 < s) :
-    L.pot I h s = ∑ J ∈ a, L.pot J h s := by
-  rw [← Asymptotic.const_inj (u := U B), ← len_radial _ _ _ hs, Probe.len_partition _ hp, map_sum]
-  exact Finset.sum_congr rfl fun _ hj => by
-    rw [res_radial _ _ hs.le (hp.le hj), len_radial _ _ _ hs]
-
 variable {G : ι B → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
 variable (f : ∀ i, G i →+ L.R i)
 
@@ -177,7 +171,7 @@ capacity (restricted by pullback). -/
 theorem len_pull (I : Sector) (h : ℝ) (hs : 0 < s) :
     ((radial L I h s).pull 0 f).len =
         Asymptotic.const (U B) (testPrice L I (fun i => f i) h s) := by
-  rw [← cost_test (Probe.tap_le_pull ..), test_pull]
+  rw [← cost_test (Probe.tap_le_pull _ _ _), test_pull]
   exact cost_request _ _ _ _ hs
 
 theorem angular_testPrice (h : ℝ) (hs : 0 < s) :
@@ -197,7 +191,7 @@ theorem request_ub_of_range {g : ∀ i, X i → L.R i}
   have hx : ∀ᶠ i in U B, g i = (fun z => f i (x i z)) :=
     hg.mono fun i hi => funext fun z => (Classical.epsilon_spec (hi z)).symm
   rw [request, Probe.read_congr etype hx, ← read_pull _ _ etype,
-    ← len_pull _ _ _ _ hs, ← Probe.cap_zero, ← Probe.defect_tap_right (Probe.tap_le_pull ..)]
+    ← len_pull _ _ _ _ hs, ← Probe.cap_zero, ← Probe.defect_tap_right (Probe.tap_le_pull _ _ _)]
   exact Probe.read_ub_bot etype _
 
 omit [Costs] in

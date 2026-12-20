@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Score
 public import OAI.NumberTheory.Beal.Cyclic.PrimeSum
@@ -78,9 +78,6 @@ structure Pays (F : Fiber) (X : PadicAlgCl p) (x tax : ℝ) : Prop where
   rebate : JExact X x (x - (tax + x / F.d))
 
 variable {F : Fiber} {M j : ℝ} {X Y : PadicAlgCl p} {x g : ℝ}
-
-lemma Pays.neg {c : ℝ} (h : F.Pays X x c) : F.Pays (-X) x c :=
-  ⟨h.nonneg, h.one.neg, h.rebate.neg⟩
 
 lemma Pays.mono {c₁ c₂ : ℝ} (h : F.Pays X x c₁) (le : c₁ ≤ c₂) : F.Pays X x c₂ :=
   ⟨h.nonneg, h.one, h.rebate.mono (by gcongr)⟩

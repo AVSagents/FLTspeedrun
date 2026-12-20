@@ -1,4 +1,4 @@
-module
+module -- Adapted interface for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Price
 import Mathlib.Analysis.Convex.Continuous
@@ -88,7 +88,7 @@ theorem Test.Mix.interp [L.WindowLaws] (h : Test.Mix (1-s) s x y z)
     (hs : s ∈ Set.Icc (0 : ℝ) 1) :
     Read.Interp s (x.read L) (y.read L) (z.read L) := by
   induction h with
-  | zero => exact Read.interp_refl ..
+  | zero => exact Read.interp_refl _ _
   | run h =>
     rw [Test.read_run, Test.read_run, Test.read_run]
     exact Cmd.interp_read L _ hs h

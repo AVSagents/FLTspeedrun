@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.PeriodRelations.Score.Basic
 
@@ -112,12 +112,6 @@ lemma total_piece [Nonempty X] {s} (hs : IsScore L s)
     total s n x = total s n (sample q) :=
   total_mask hs (right_ne_zero_of_mul hx)
 
-lemma piece_ne {q : Sector L n} {T : X → K} {x} (hx : piece q T x ≠ 0) (i : Fin n) :
-    T (x i) ≠ 0 := by
-  have h : tpow T n x ≠ 0 := left_ne_zero_of_mul hx
-  intro e
-  exact h (Finset.prod_eq_zero (Finset.mem_univ i) e)
-
 end
 
 /-! ### Sector formula -/
@@ -174,17 +168,6 @@ theorem rate_le_iff_sector_map (hs : IsScore L s) (hb : 0 ≤ b) (f : S → Plan
 
 variable {A : Layout Plane X}
 
-lemma piece_le (v : Profile) (hs : IsScore A s)
-    (q : Sector A n) (T : X → ℂ) :
-    v.ρ (A.pow n) (piece q T) * Real.exp (total s n (sample q)) ≤
-      rate v A T s ^ n := by
-  simpa using piece_le_map v hs id q T
-
-theorem rate_le_iff_sector (hs : IsScore A s) (hb : 0 ≤ b) :
-    rate v A T s ≤ b ↔ ∀ n, 0 < n → ∀ q : Sector A n,
-      v.ρ (A.pow n) (piece q T) * Real.exp (total s n (sample q)) ≤ b ^ n := by
-  simpa using rate_le_iff_sector_map (v := v) (T := T) hs hb id
-
 theorem fee_le_iff_sector_map (hs : IsScore L s) (hT : T ≠ 0)
     (f : S → Plane) :
     fee v (L.map f) T s ≤ b ↔ ∀ n, 0 < n → ∀ q : Sector L n, piece q T ≠ 0 →
@@ -198,11 +181,6 @@ theorem fee_le_iff_sector_map (hs : IsScore L s) (hT : T ≠ 0)
       zero_lt_one.trans_le (v.one_le _ h)
     rw [imp_iff_right h, ← Real.exp_nat_mul, ← Real.log_le_log_iff (by positivity)
       (Real.exp_pos _), Real.log_mul hp.ne' (Real.exp_pos _).ne', Real.log_exp, Real.log_exp]
-
-theorem fee_le_iff_sector (hs : IsScore A s) (hT : T ≠ 0) :
-    fee v A T s ≤ b ↔ ∀ n, 0 < n → ∀ q : Sector A n, piece q T ≠ 0 →
-      Real.log (v.ρ (A.pow n) (piece q T)) + total s n (sample q) ≤ n * b := by
-  simpa using fee_le_iff_sector_map (v := v) (b := b) hs hT id
 
 /-! ### Convex geometry -/
 
@@ -270,16 +248,6 @@ theorem Conic.fee_smul (hv : Conic v) (hs : IsScore L s)
   refine le_antisymm (hv.fee_smul_le hs T p ha.le) ((le_inv_mul_iff₀ ha).mp ?_)
   simpa [ha.ne'] using hv.fee_smul_le (hs.mul a) T (fun i => a • p i) (inv_nonneg.mpr ha.le)
 
-theorem Conic.fee_translate (hv : Conic v) (hs : IsScore L s)
-    (T : X → ℂ) (p : S → Plane) (z : Plane) :
-    fee v (L.map fun i => p i + z) T s = fee v (L.map p) T s := by
-  have h (q : S → Plane) (w : Plane) :
-      fee v (L.map fun i => q i + w) T s ≤ fee v (L.map q) T s := by
-    simpa [fee_plain, logρ_const] using
-      hv.fee_joint hs (IsScore.zero L) T q (fun _ => w) zero_le_one zero_le_one
-  refine le_antisymm (h p z) ?_
-  simpa using h (fun i => p i + z) (-z)
-
 theorem Conic.log_smul (hv : Conic v)
     (L : Layout S X) (T : X → ℂ) (p : S → Plane) {a : ℝ} (ha : 0 ≤ a) :
     v.log (L.map fun i => a • p i) T = a * v.log (L.map p) T := by
@@ -288,13 +256,5 @@ theorem Conic.log_smul (hv : Conic v)
     fee_plain, fee_plain] at h
   unfold Profile.log Real.logb
   rw [h, mul_div_assoc]
-
-theorem Conic.log_translate (hv : Conic v)
-    (L : Layout S X) (T : X → ℂ) (p : S → Plane) (z : Plane) :
-    v.log (L.map fun i => p i + z) T = v.log (L.map p) T := by
-  have h := hv.fee_translate (IsScore.zero L) T p z
-  rw [fee_plain, fee_plain] at h
-  unfold Profile.log Real.logb
-  rw [h]
 
 end OAI.NumberTheory.Transcendence.PeriodRelations.Score

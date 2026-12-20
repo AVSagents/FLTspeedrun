@@ -1,11 +1,11 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeDisplacement
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeRestriction
 
 @[expose] public section
 noncomputable section
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
 set_option autoImplicit false
@@ -186,4 +186,4 @@ theorem eq_of_res (h : J ≤ I) (h₁ : P.res J = Q.res J)
     (le_of_res h h₁.ge (fun K k a => (h₂ K k a).ge))
 
 end Probe
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

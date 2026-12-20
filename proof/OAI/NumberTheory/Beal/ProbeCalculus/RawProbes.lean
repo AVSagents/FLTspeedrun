@@ -1,4 +1,4 @@
-module
+module -- Unified probe API for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SeriesProducts
 public import OAI.NumberTheory.Beal.Cone.Costs
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
@@ -7,7 +7,7 @@ public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 noncomputable section
 set_option autoImplicit false
 
-namespace OAI.NumberTheory.Beal.ProbeCalculus.Internal
+namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
@@ -161,4 +161,4 @@ abbrev pack (u : Ultrafilter ι) {L : ι → Series v} {X : ι → κ → Type}
 
 end Raw
 
-end OAI.NumberTheory.Beal.ProbeCalculus.Internal
+end OAI.NumberTheory.Beal.ProbeCalculus

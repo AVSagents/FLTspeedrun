@@ -1,5 +1,6 @@
-module
+module -- Explicit GL import for ShortFLT, adapted from OpenAI.
 
+public import Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
 public import OAI.Combinatorics.WeakComposition
 public import OAI.NumberTheory.Transcendence.Shared.PolyAction.Basic
 public import Mathlib.Data.Nat.Choose.Multinomial

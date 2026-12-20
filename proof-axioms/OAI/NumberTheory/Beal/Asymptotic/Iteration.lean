@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Asymptotic
 
@@ -53,11 +53,6 @@ theorem pack_mk (f : ι → κ → ℝ) :
     pack u v (fun i => mk v (f i)) = mk (tensor u v) (fun ik => f ik.1 ik.2) :=
   iterEq _ _ (fun i => mk_rep (mk v (f i)))
 
-theorem pack_surjective : Function.Surjective (pack u v) := by
-  rintro z
-  obtain ⟨f, rfl⟩ := mk_surjective _ z
-  exact ⟨_, pack_mk u v (fun i k => f (i,k))⟩
-
 @[simp]
 theorem pack_const_const (a : ℝ) :
     pack u v (fun _ => const v a) = const _ a := by
@@ -79,10 +74,6 @@ theorem pack_add (x y : ι → Asymptotic v) :
 theorem pack_sub (x y : ι → Asymptotic v) :
     pack u v (fun i => x i - y i) = pack u v x - pack u v y := map_sub (pack u v) x y
 
-theorem pack_sum {J : Type*} (s : Finset J) (f : J → ι → Asymptotic v) :
-    pack u v (fun i => ∑ j ∈ s, f j i) = ∑ j ∈ s, pack u v (f j) := by
-  rw [← map_sum]; simp [← Finset.sum_apply]
-
 theorem pack_lt_eventually (h : pack u v x < pack u v y) : ∀ᶠ i in u, x i < y i :=
   (Ultrafilter.eventually_or.mp (.of_forall fun i => lt_or_ge (x i) (y i))).resolve_right
     (fun hh => h.not_ge (pack_mono hh))
@@ -100,25 +91,6 @@ theorem pack_le :
     intro ε hε
     rw [← pack_const_const, ← map_add]
     exact pack_mono (h ε hε)
-
-theorem pack_max (x y : ι → Asymptotic v) :
-    pack u v (fun i => max (x i) (y i)) = max (pack u v x) (pack u v y) := by
-  have : x ≤ᶠ[u] y ∨ y ≤ᶠ[u] x :=
-    Ultrafilter.eventually_or.mp (.of_forall fun _ => le_total _ _)
-  rcases this with h|h
-  · rw [max_eq_right (pack_mono h)]
-    exact pack_congr (h.mono fun _ => max_eq_right)
-  · rw [max_eq_left (pack_mono h)]
-    exact pack_congr (h.mono fun _ => max_eq_left)
-
-theorem pack_abs (x : ι → Asymptotic v) :
-    pack u v (fun i => |x i|) = |pack u v x| := by
-  simpa only [abs_eq_max_neg, Pi.neg_apply, map_neg] using pack_max (u := u) x (-x)
-
-theorem pack_eq :
-    pack u v x = pack u v y ↔ ∀ ε : ℝ, 0 < ε → ∀ᶠ i in u, |x i - y i| ≤ const v ε := by
-  simp_rw [abs_sub_le_iff, sub_le_iff_le_add', eventually_and, forall_and]
-  rw [← pack_le, ← pack_le, le_antisymm_iff]
 
 variable (u v)
 
@@ -167,16 +139,6 @@ variable {u v} {z t : Asymptotic u}
 theorem outer_le : outer u v z ≤ outer u v t ↔ z ≤ t := by
   change outerFn .. ≤ outerFn .. ↔ _
   rw [outerFn, outerFn, pack_const_le, mk_rep, mk_rep]
-
-@[simp]
-theorem outer_inj : outer u v z = outer u v t ↔ z = t := by
-  rw [le_antisymm_iff, outer_le, outer_le, ← le_antisymm_iff]
-
-theorem strictMono_outer : StrictMono (outer u v) :=
-  fun _ _ h => lt_of_not_ge (fun hh => h.not_ge (outer_le.mp hh))
-
-theorem outer_abs (z : Asymptotic u) : outer u v |z| = |outer u v z| := by
-  rw [abs_eq_max_neg, strictMono_outer.monotone.map_max, map_neg, ← abs_eq_max_neg]
 
 end Asymptotic
 end OAI.NumberTheory.Beal

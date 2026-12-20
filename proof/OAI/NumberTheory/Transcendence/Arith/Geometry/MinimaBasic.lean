@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Geometry.Minima
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
@@ -129,16 +129,6 @@ theorem minimum_mono {i j : ℕ} (hij : i ≤ j) (hj : j < finrank K V) :
     minimum K S h i ≤ minimum K S h j :=
   d.minimum_le (lt_of_le_of_lt hij (d.lt_finrank j hj))
 
-lemma minimum_le_of_li {i : ℕ} {t : ℝ}
-    {ι : Type*} [Fintype ι] {b : ι → V}
-    (hi : i < Fintype.card ι) (hli : LinearIndependent K b)
-    (hb : ∀ j, b j ∈ S) (ht : ∀ j, h (b j) ≤ t) :
-    minimum K S h i ≤ t := by
-  have le : Submodule.span K (Set.range b) ≤ lowSpan K S h t :=
-    Submodule.span_le.mpr (Set.range_subset_iff.mpr fun j => mem_lowSpan (hb j) (ht j))
-  rw [← finrank_span_eq_card hli] at hi
-  exact d.minimum_le (hi.trans_le (Submodule.finrank_mono le))
-
 lemma range_filter (t : ℝ) :
     (Finset.range (finrank K V)).filter (fun i => minimum K S h i ≤ t) =
       Finset.range (finrank K (lowSpan K S h t)) := by
@@ -147,70 +137,10 @@ lemma range_filter (t : ℝ) :
   exact ⟨fun ⟨hi, ht⟩ => (d.minimum_le_iff hi).mp ht,
     fun ht => ⟨ht.trans_le (Submodule.finrank_le _), d.minimum_le ht⟩⟩
 
-/-- Span of low vectors in a minimum basis. -/
-theorem lowSpan_eq {n : ℕ} (b : Basis (Fin n) K V) (hb : ∀ i, b i ∈ S)
-    (hc : ∀ i, h (b i) = minimum K S h i) (t : ℝ) :
-    lowSpan K S h t = Submodule.span K
-      (b '' {i : Fin n | minimum K S h i ≤ t}) := by
-  symm
-  refine Submodule.eq_of_le_of_finrank_eq ?_ ?_
-  · apply Submodule.span_le.mpr
-    rintro _ ⟨i, hi, rfl⟩
-    exact mem_lowSpan (hb i) ((hc i).trans_le hi)
-  have hn := (Module.finrank_eq_card_basis b).trans (Fintype.card_fin _)
-  have hle := (lowSpan K S h t).finrank_le.trans_eq hn
-  have : {i : Fin n | minimum K S h i ≤ t} = Set.range (Fin.castLE hle) := by
-    rw [Fin.range_castLE]
-    exact Set.ext fun i => d.minimum_le_iff (hn.symm ▸ i.isLt)
-  rw [this, ← Set.range_comp, finrank_span_eq_card
-    (b.linearIndependent.comp _ (Fin.castLE_injective hle)), Fintype.card_fin]
-
-lemma minimum_le_of_repr {n : ℕ} (b : Basis (Fin n) K V) (hb : ∀ i, b i ∈ S)
-    (hc : ∀ i, h (b i) = minimum K S h i)
-    {x : V} (hx : x ∈ S) {i : Fin n} (hne : b.repr x i ≠ 0) :
-    minimum K S h i ≤ h x := by
-  have hmem : x ∈ lowSpan K S h (h x) := mem_lowSpan hx le_rfl
-  rw [d.lowSpan_eq b hb hc, b.mem_span_image] at hmem
-  exact hmem (Finsupp.mem_support_iff.mpr hne)
-
-/-- Compare two costs via inclusion on low spans at a single price. -/
-theorem minimum_compare
-    {T : Set V} {k : V → ℝ} (d' : DiscreteCost K T k)
-    {i : ℕ} (hi : i < finrank K V) {t : ℝ}
-    (hsub : lowSpan K T k (minimum K T k i) ≤ lowSpan K S h t) :
-    minimum K S h i ≤ t :=
-  d.minimum_le ((d'.lt_finrank i hi).trans_le (Submodule.finrank_mono hsub))
-
-lemma minimum_le_add
-    {k : V → ℝ} (d' : DiscreteCost K S k) {C : ℝ}
-    (hC : ∀ x ∈ S, x ≠ 0 → h x ≤ k x + C)
-    {i : ℕ} (hi : i < finrank K V) :
-    minimum K S h i ≤ minimum K S k i + C := by
-  refine d.minimum_compare d' hi (lowSpan_le fun x hx ht => ?_)
-  by_cases hz : x = 0
-  · exact hz.symm ▸ Submodule.zero_mem _
-  exact mem_lowSpan hx ((hC x hx hz).trans (by gcongr))
-
-lemma minimum_abs_sub_le
-    {k : V → ℝ} (d' : DiscreteCost K S k) {C : ℝ}
-    (hC : ∀ x ∈ S, x ≠ 0 → |h x - k x| ≤ C)
-    {i : ℕ} (hi : i < finrank K V) :
-    |minimum K S h i - minimum K S k i| ≤ C := by
-  simp only [abs_sub_le_iff, sub_le_iff_le_add'] at *
-  exact ⟨d.minimum_le_add d' (fun x hx hn => (hC x hx hn).1) hi,
-    d'.minimum_le_add d (fun x hx hn => (hC x hx hn).2) hi⟩
-
 lemma exists_eq {i : ℕ} (hi : i < finrank K V) :
     ∃ x ∈ S, x ≠ 0 ∧ h x = minimum K S h i := by
   obtain ⟨b, hb, hc⟩ := d.exists_basis rfl
   exact ⟨b ⟨i, hi⟩, hb _, b.ne_zero _, hc _⟩
-
-lemma minimum_zero_le {x : V} (hx : x ∈ S) (hne : x ≠ 0) :
-    minimum K S h 0 ≤ h x := by
-  apply d.minimum_le
-  refine Submodule.one_le_finrank_iff.mpr (fun he => hne ?_)
-  have hx' : x ∈ lowSpan K S h (h x) := mem_lowSpan hx le_rfl
-  simpa [he] using hx'
 
 end DiscreteCost
 end OAI.NumberTheory.Transcendence.Arith

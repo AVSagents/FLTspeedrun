@@ -1,4 +1,4 @@
-module
+module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.Valid
 public import OAI.NumberTheory.Beal.Cone.Costs
@@ -78,13 +78,6 @@ theorem cost_scale [Nonempty X] {b : Body (p.scale hg).lab X} {c : Body p.lab X}
 end MatchBody
 
 variable [Costs] [Finite X] [Nonempty X]
-
-theorem view_scale (p : PriceAt B) {g : ℝ} (hg : 0 < g)
-    (V : View Plane X) (hV : V.Separates) (E : Env X) :
-    (Body.view (p.scale hg).lab V).cost E =
-      g⁻¹ * (Body.view p.lab (V.map (g • ·))).cost E := by
-  rw [← Body.map_view]
-  exact (MatchBody.view V).cost_scale (Body.sep_view hV) (Body.sep_view hV) _
 
 theorem Trial.price_scale [Finite ν]
     (T : Trial A ν X) (a : Arena A B) (p : PriceAt B) (w : ν → ℝ)

@@ -1,4 +1,4 @@
-module
+module -- Adjusted probe arity for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
@@ -77,7 +77,7 @@ lemma push_mono (hf : ∀ i, Function.Surjective (f i)) (h : P ≤ P') :
 lemma push_pull (hf : ∀ i, Function.Surjective (f i)) (hq : tap a ≤ Q) :
     (Q.pull a f).push f = Q := by
   refine le_antisymm (le_iff.mpr fun W y hy => ?_)
-    ((pull_le_iff_le_push hf (tap_le_pull ..)).mp le_rfl)
+    ((pull_le_iff_le_push hf (tap_le_pull _ _ _)).mp le_rfl)
   let x : W.Val X := fun i ω => Function.surjInv (hf i) (y i ω)
   have e : (fun i ω => f i (x i ω)) = y := by funext i ω; exact Function.surjInv_eq _ _
   rw [World.has_push hf]
@@ -109,7 +109,7 @@ lemma cap_push (g : ∀ i, Z i →+ X i)
     (P.push f).cap a = P.cap a - (P.pull a g).cap a := by
   rw [← cap_pull_of_surjective _ _ (tap_le_push hf hp) (Eventually.of_forall hf),
     pull_push_exact g hf h hp,
-    cap, len_transfer _ _ le_rfl, defect_tap_right (tap_le_pull ..), sub_right_comm]
+    cap, len_transfer _ _ le_rfl, defect_tap_right (tap_le_pull _ _ _), sub_right_comm]
   rfl
 
 lemma push_eq_of_exact (g : ∀ i, Z i →+ X i)
