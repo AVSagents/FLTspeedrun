@@ -155,17 +155,17 @@
         "threads": 1
       },
       {
-        "id": "con-leche",
-        "name": "con-leche",
-        "threads": 4
-      },
-      {
         "id": "con-ron",
         "name": "con-ron",
         "threads": 4
       }
     ],
     "optional_kernels": [
+      {
+        "id": "con-leche",
+        "name": "con-leche",
+        "threads": 4
+      },
       {
         "id": "nanoda",
         "name": "nanoda",

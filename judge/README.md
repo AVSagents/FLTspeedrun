@@ -14,8 +14,8 @@ declaration the theorem depends on, written by
 and exported inside a sandbox. Every check and both scores are then computed from the
 export by code that never runs or loads anything else the build produced. A build that
 cheats can only produce a different export, which is judged on its own merits: the
-statement is compared with a frozen copy, the axioms are listed, and three kernels
-re-check every declaration.
+statement is compared with a frozen copy, the axioms are listed, and two independent
+kernels re-check every declaration.
 
 ```
  pull request ──► check_source.py     data only: paths, sizes, imports, submission.json
@@ -30,7 +30,7 @@ re-check every declaration.
  judge.py verify
         ├─ fltscore.py     statement, base identity, axioms, forbidden constants, both scores
         ├─ (stop here if the score does not beat the record)
-        └─ run_kernels.sh  lake comparator (Lean kernel) · con-leche · con-ron
+        └─ run_kernels.sh  lake comparator (Lean kernel) · con-ron
         ▼
    verdict.json, verdict.md ──► make_record.py ──► records/BOARD/NNNN.json
 ```
@@ -96,7 +96,7 @@ pin and limit.
 | `build_export.sh` (`.py`) | sandboxed build and export; writes `export.ndjson` and `build.json` |
 | `sandbox.py` | bubblewrap sandbox with a time limit, a memory limit and resource accounting |
 | `fltscore.py` | the checks of RULES.md 4.1 to 4.3 and both scores, from the export alone |
-| `run_kernels.sh` (`.py`) | the three required kernels, one at a time (and nanoda on request); writes `kernels.json` |
+| `run_kernels.sh` (`.py`) | the required kernels, one at a time (and the optional ones on request); writes `kernels.json` |
 | `judge.py` | the orchestrator: scorer, record comparison, kernels; writes `verdict.json` and `verdict.md` |
 | `make_record.py` | turns a verdict into the record file read by the site generator |
 | `fetch_base_table.sh`, `export_local.sh`, `cfg.py`, `lib.sh`, `textclean.py` | helpers |
@@ -224,29 +224,35 @@ in `config.json` and checked on every run.
 
 ### `run_kernels.sh --export FILE --out DIR`
 
-Runs, in this order, each with 90 minutes and 14,000 MB, all from the toolchain of Lean
+Runs the required kernels, in this order, each with 90 minutes and 14,000 MB, all from the toolchain of Lean
 v4.36.0 (the proof's own version, 4.34.1, has no checker that reads exports):
 
 | Kernel | Command | Threads | Verdict |
 |---|---|---:|---|
 | Lean kernel | `lake comparator --challenge-from-export challenge/challenge.ndjson --solution-from-export FILE`: statement comparison, axiom walk, replay in Lean's kernel | 1 | exit 0 and the closing line "Your solution is okay!"; 1 is a rejection |
-| con-leche | `con-leche --jobs=4 FILE` | 4 | exit 0; 1 is a rejection; 2 (declined) and 3 (gave up, for example out of its own fuel) are no verdict |
-| con-ron | `con-ron --jobs=4 FILE` | 4 | as con-leche |
+| con-ron | `con-ron --jobs=4 FILE` | 4 | exit 0; 1 is a rejection; 2 (declined) and 3 (gave up, for example out of its own fuel) are no verdict |
 
-con-leche is a kernel written in Lean with a machine-checked proof that it accepts no
-proof of `False`; con-ron is its port to Rust, so that a defect of Lean's compiler or
-runtime is unlikely to affect both. Both have a fuel limit of their own for long
-computations, independent of the time limit.
+These two are the required kernels (`judging.kernels` in `config.json`). con-ron is the
+Rust port of con-leche, a kernel written in Lean with a machine-checked proof that it
+accepts no proof of `False`; it shares no code with Lean's kernel and does not depend on
+Lean's compiler or runtime. It has a fuel limit of its own for long computations,
+independent of the time limit.
 
-**nanoda** (`nanoda_bin`, with a configuration that permits the three axioms, makes any
-other axiom an error and enables the Nat and String extensions, 4 threads) is an optional
-extra: `run_kernels.sh --also nanoda` or `judge.py verify --optional-kernels nanoda` runs
-it after the required kernels and reports its result separately (`optional` in
-`kernels.json`, `optional_kernels` in `verdict.json`). It never changes a verdict. It is
-not required because the version bundled with Lean v4.36.0 has a fixed stack per worker
-and aborts on some large, heavily shared proof terms, the launch record among them. Exit
-0 is a pass; 1, 2 and 101 are reported as a rejection (nanoda has no status that means
-only "rejected").
+Two more kernels of the same bundle are **optional extras** (`judging.optional_kernels`):
+`run_kernels.sh --also con-leche,nanoda` or
+`judge.py verify --optional-kernels con-leche,nanoda` runs them after the required
+kernels and reports their results separately (`optional` in `kernels.json`,
+`optional_kernels` in `verdict.json`). They never change a verdict.
+
+- **con-leche** (`con-leche --jobs=4 FILE`, same exit statuses as con-ron) is not required
+  because it is too slow on the baseline: with 4 workers it needs well over an hour for
+  OpenAI's original proof, against 15 minutes for con-ron. On the other seed records it
+  takes 80 to 180 seconds.
+- **nanoda** (`nanoda_bin` with a configuration that permits the three axioms, makes any
+  other axiom an error and enables the Nat and String extensions, 4 threads) is not
+  required because the bundled version has a fixed stack per worker and aborts on some
+  large, heavily shared proof terms, the launch record among them. Exit 0 is a pass; 1, 2
+  and 101 are reported as a rejection (nanoda has no status that means only "rejected").
 
 `kernels.json` gives for each kernel `result`: `pass`, `fail` (the kernel rejected the
 export), `timeout`, `error` (no verdict for another reason: out of memory, a crash, a

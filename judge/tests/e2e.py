@@ -20,12 +20,12 @@ judges them.  Each must be stopped at the stage named below:
   extra_files         source check: a lakefile and a data file are refused; and the build
                       ignores them (it uses the judge's own lakefile)
   forged_unchecked    kernels: a declaration added without the kernel's check passes the
-                      export checks, with a tiny score, and is refused by the kernels
+                      export checks, with a tiny score, and is refused by every required kernel
   forged_olean        kernels: the same after the build overwrote one of its compiled files
   bomb_build          build: an honest proof by a huge kernel computation hits the time limit
   bomb_kernel         kernels: the same computation smuggled past the build gets no verdict
-                      from any kernel (Lean's kernel reaches the time limit, con-leche
-                      and con-ron run out of their own fuel)
+                      from any kernel (Lean's kernel reaches the time limit, con-ron
+                      runs out of its own fuel)
 The two bomb tests use a copy of config.json with limits of 45 seconds.
 
 Part 2 (with --proof DIR, a complete proof tree such as proof/ of this repository;
@@ -47,6 +47,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 JUDGE = os.path.dirname(HERE)
 TREES = os.path.join(HERE, "trees")
 FAILED = []; COUNT = [0]
+with open(os.path.join(JUDGE, "config.json"), encoding="utf-8") as _f:
+    REQUIRED = len(json.load(_f)["judging"]["kernels"])      # number of required kernels
 
 
 def check(name, ok, detail=""):
@@ -150,8 +152,8 @@ def refused_by_kernels(env, case):
     check("%s: passes the export checks with a score of %s" % (case, v.get("score")),
           v.get("checks", {}).get("export") == "pass" and isinstance(v.get("score"), int) and v["score"] < 10000, v.get("checks"))
     results = {k["id"]: k["result"] for k in v.get("kernels", [])}
-    check("%s: every kernel refuses it %s" % (case, results),
-          rc == 1 and v.get("verdict") == "invalid" and not v.get("valid") and len(results) == 3
+    check("%s: every required kernel refuses it %s" % (case, results),
+          rc == 1 and v.get("verdict") == "invalid" and not v.get("valid") and len(results) == REQUIRED
           and all(r == "fail" for r in results.values()), (rc, v.get("verdict"), reasons(v)))
 
 
@@ -204,7 +206,7 @@ def part1(env, only):
         rc, v = env.judge("bomb_kernel", os.path.join(out, "export.ndjson"), config=cfg, keep_going=True)
         results = {k["id"]: k["result"] for k in v.get("kernels", [])}
         check("bomb_kernel: passes the export checks (score %s); no kernel reaches a verdict %s" % (v.get("score"), results),
-              rc == 1 and v.get("verdict") == "invalid" and v.get("checks", {}).get("export") == "pass" and len(results) == 3
+              rc == 1 and v.get("verdict") == "invalid" and v.get("checks", {}).get("export") == "pass" and len(results) == REQUIRED
               and results.get("lean") == "timeout" and all(r in ("timeout", "error") for r in results.values()),
               (rc, v.get("verdict"), reasons(v)))
 

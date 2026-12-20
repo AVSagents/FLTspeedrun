@@ -14,16 +14,20 @@ All programs are the ones bundled with the judging toolchain (Lean v4.36.0).  Re
              depends on, with the frozen challenge export; walks the axioms of the proof
              (only the three permitted ones); replays the whole export in Lean's kernel.
              lake builds its own bubblewrap sandbox for the kernel.
-  con-leche  con-leche --jobs=N FILE, in the sandbox of sandbox.py.
   con-ron    con-ron --jobs=N FILE, in the sandbox of sandbox.py.
 
 Optional (judging.optional_kernels; run only when named with --also, after the required
 ones; their results are listed under "optional" and never change "all_pass" or the exit
 status):
 
+  con-leche  con-leche --jobs=N FILE, in the sandbox of sandbox.py.  Too slow on the
+             baseline proof to be required (well over an hour with 4 workers).
   nanoda     nanoda_bin with a configuration file (permitted axioms; any other axiom in
              the file is an error; explicit thread count), in the sandbox of sandbox.py.
              Its worker stack is fixed, and it aborts on some large shared proof terms.
+
+Which kernels are required is decided by config.json alone; the three runners below
+serve either list.
 
 Each kernel has a wall-clock limit and a memory limit (config.json) and an explicit
 thread count; none is ever run with its default.  The kernels are trusted programs
@@ -152,8 +156,7 @@ def run_conron(cfg, tc, export, out, limits, threads, program="con-ron"):
 
 
 def run_conleche(cfg, tc, export, out, limits, threads):
-    """con-leche, the Lean original of con-ron (same command line and exit statuses).  Not in
-    the default configuration; an entry {"id": "con-leche", ...} in judging.kernels enables it."""
+    """con-leche, the Lean original of con-ron (same command line and exit statuses)."""
     return run_conron(cfg, tc, export, out, limits, threads, program="con-leche")
 
 

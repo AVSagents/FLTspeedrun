@@ -102,8 +102,8 @@ everything it depends on. All checks below are made on that export and on nothin
    new declarations alike. Nothing in the export may refer to `Lean.ofReduceBool`,
    `Lean.ofReduceNat`, `Lean.reduceBool`, `Lean.reduceNat` or `Lean.trustCompiler`, so
    `native_decide` and anything else that trusts the compiler is excluded.
-4. **Kernels.** The export is accepted by the Lean kernel and by each of the independent kernels
-   named in section 6, within the limits given there.
+4. **Kernels.** The export is accepted by the Lean kernel and by the independent kernel con-ron,
+   within the limits of section 6.
 
 ## 5. The score
 
@@ -167,13 +167,15 @@ memory), and each must finish within its limit:
 | Build from source and export, with no network access | 90 minutes |
 | Checks of sections 4.1 to 4.3 and scoring | 20 minutes |
 | Lean kernel (Lean `v4.36.0`), statement and axiom check by `lake comparator` | 90 minutes |
-| con-leche (as bundled with Lean `v4.36.0`) | 90 minutes |
 | con-ron (as bundled with Lean `v4.36.0`) | 90 minutes |
 
 The export may be at most 4 GB (4,294,967,296 bytes), and each step may use at most 14,000 MB of
-memory. A step that exceeds a limit fails, and the submission is not accepted. The independent
-kernels also have limits of their own on long computations; a proof that one of them refuses for
-that reason is not accepted either. The judge's run is final; a submission that passes only some of the
+memory. A step that exceeds a limit fails, and the submission is not accepted. con-ron also has a limit of its own on long computations; a proof that it refuses for that reason
+is not accepted either.
+
+Other independent kernels (con-leche and nanoda, as bundled with Lean `v4.36.0`) may be run as
+well and their results reported with a record. They do not decide whether a submission is valid:
+neither of them can check every seed record within these limits. The judge's run is final; a submission that passes only some of the
 time is not accepted.
 
 ## 7. Records

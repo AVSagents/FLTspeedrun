@@ -23,7 +23,7 @@ judge.py -- the judge: from an export to a verdict.
                         result in it, those results are taken over and the kernels are not
                         run again.  Otherwise the option is ignored and they run.
   --optional-kernels IDS  also run the optional kernels named (config.json,
-                        judging.optional_kernels; for example nanoda).  Their results are
+                        judging.optional_kernels: con-leche, nanoda).  Their results are
                         reported under "optional_kernels" and never affect the verdict.
 
 Steps, cheapest first; the first that fails ends the run:
@@ -32,7 +32,7 @@ Steps, cheapest first; the first that fails ends the run:
   2. If the board's score is not strictly below N the verdict is "not-a-record": no
      kernel runs.
   3. run_kernels.py: Lean's kernel with statement comparison and axiom walk
-     (lake comparator), con-leche, con-ron (RULES.md 4.4 and 6).
+     (lake comparator) and con-ron (RULES.md 4.4 and 6).
 
 The export is data.  Nothing in it is executed, and no file produced by a build other
 than the export is read (build.json only for display).  The scorer and the kernels are

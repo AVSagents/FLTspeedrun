@@ -218,8 +218,8 @@ independent implementations of the Lean kernel.
 4. **Score.** The canonical bytes are computed from the same export. A submission that does not
    beat the current record stops here.
 5. **Kernels.** The export is checked by the Lean kernel, through
-   [`lake comparator`](https://github.com/leanprover/comparator), and by the independent kernels
-   con-leche and con-ron.
+   [`lake comparator`](https://github.com/leanprover/comparator), and by the independent kernel
+   con-ron. Results of further kernels are reported where they could be run.
 6. **Record.** After the merge the export, the scores and the logs are published with the record,
    so that anyone can check them again.
 

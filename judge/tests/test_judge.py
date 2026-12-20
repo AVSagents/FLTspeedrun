@@ -98,15 +98,17 @@ def main():
     check("reuse: same configuration and same export: the kernels are not run again",
           rc == 0 and v["verdict"] == "record" and v["board"] == "axioms" and v["score"] == 111 and v["kernels"] == kernels
           and v["kernels_reused_from"]["board"] == "main" and "earlier run" in md, (rc, v))
-    bad = json.loads(json.dumps(prev)); bad["kernels"][1].update(result="fail", detail="rejected")
-    bad["kernels"][2].update(result="not-run")
+    bad = json.loads(json.dumps(prev)); bad["kernels"][0].update(result="fail", detail="rejected")
+    for k in bad["kernels"][1:]:
+        k.update(result="not-run")
     rc, v, md = verify(good, table, "none", "--reuse-kernels", put("prev.json", json.dumps(bad)))
     check("reuse: an earlier rejection is taken over too", rc == 1 and v["verdict"] == "invalid" and "kernels_reused_from" in v
           and "rejected" in v["reasons"][0], (rc, v))
     for what, change in [("another export", {"export": {"sha256": "0" * 64}}),
                          ("another configuration", {"tools": {"config_sha256": "0" * 64}}),
                          ("a verdict without kernel results", {"kernels": []}),
-                         ("a verdict with other kernels", {"kernels": kernels[:2]}),
+                         ("a verdict with other kernels", {"kernels": kernels[:1]}),
+                         ("a verdict with one kernel more", {"kernels": kernels + [dict(kernels[0], id="nanoda")]}),
                          ("kernels that were all skipped", {"kernels": [dict(k, result="not-run") for k in kernels]})]:
         other = dict(prev); other.update(change)
         rc, v, md = verify(good, table, "none", "--reuse-kernels", put("prev.json", json.dumps(other)))
@@ -149,8 +151,6 @@ def main():
               "reasons": [], "checks": {"export": "pass", "kernels": "pass"},
               "kernels": [{"id": "lean", "name": "Lean kernel", "threads": 1, "result": "pass", "detail": "accepted", "seconds": 700.2,
                            "cpu_seconds": 699.0, "peak_memory_mb": 3000, "max_process_rss_mb": 3100},
-                          {"id": "con-leche", "name": "con-leche", "threads": 4, "result": "pass", "detail": "accepted", "seconds": 200.0,
-                           "cpu_seconds": 700.0, "peak_memory_mb": 4000, "max_process_rss_mb": 4100},
                           {"id": "con-ron", "name": "con-ron", "threads": 4, "result": "pass", "detail": "accepted", "seconds": 900.0,
                            "cpu_seconds": 3000.0, "peak_memory_mb": 6000, "max_process_rss_mb": 6100}],
               "export": {"sha256": "ab" * 32, "bytes": 1029558224, "lines": 18919405, "zst_bytes": 110000000},
@@ -159,12 +159,14 @@ def main():
               "seconds": {"score": 37.8, "kernels": 1800.0, "total": 1840.0}, "score_peak_memory_mb": 1414,
               "tools": {"config_sha256": CFG["_sha256"], "python": "3.12.3", "judging_toolchain": "leanprover/lean4:v4.36.0"}}
     md = judge.render(record, CFG)
-    check("report for a record", "new record" in md and "33,920,067" in md and "-79,933" in md and "| con-leche | pass | 200 s | 4,000 MB |" in md
+    check("report for a record", "new record" in md and "33,920,067" in md and "-79,933" in md and "| con-ron | pass | 900 s | 6,000 MB |" in md
           and "| axioms | 158,727,714 | 103,656 |" in md, md)
     bad = json.loads(json.dumps(record)); bad["verdict"] = "invalid"; bad["kernels"][1].update(result="fail", detail=HOSTILE)
-    bad["reasons"] = ["con-leche: fail (" + HOSTILE + ")"]
+    bad["reasons"] = ["con-ron: fail (" + HOSTILE + ")"]
+    bad["optional_kernels"] = [dict(record["kernels"][1], id="nanoda", name="nanoda", result="error", detail=HOSTILE)]
     md = judge.render(bad, CFG)
-    check("report with a hostile kernel message", "@" not in md and "<" not in md and "](" not in md and chr(0x202e) not in md, md)
+    check("report with a hostile kernel message", "@" not in md and "<" not in md and "](" not in md and chr(0x202e) not in md
+          and "| nanoda (optional, not binding) | error:" in md, md)
 
     # ---- make_record.py
     stats = {"ok": True, "mode": "tree", "board": "main", "proof_dir": "proof", "errors": [],
@@ -191,7 +193,6 @@ def main():
             "export": {"sha256": "ab" * 32, "bytes": 1029558224, "zst_bytes": 110000000,
                        "url": "https://github.com/AndrewVSutherland2/FLTspeedrun/releases/download/record-0017/export.ndjson.zst"},
             "verification": {"build_seconds": 484.6, "kernels": [{"name": "Lean kernel", "result": "pass", "seconds": 700.2},
-                                                                 {"name": "con-leche", "result": "pass", "seconds": 200.0},
                                                                  {"name": "con-ron", "result": "pass", "seconds": 900.0}]},
             "pr": 12}
     check("record file", rc == 0 and r == want and list(r) == list(want), (r, err))
