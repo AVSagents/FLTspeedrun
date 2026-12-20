@@ -102,7 +102,7 @@ def render(v, cfg):
     """verdict.md.  Every string that can come from a submission goes through md_safe."""
     title = {"record": "new record" if v["current_record"] is not None else "valid",
              "not-a-record": "not a record", "invalid": "not valid", "error": "the judge could not complete"}[v["verdict"]]
-    out = ["## FLTspeedrun judge, board ¶%s¶: %s" % (v["board"], title), ""]
+    out = ["## FLTspeedrun judge, board %s: %s" % (v["board"], title), ""]
     if v["score"] is not None:
         out.append("**Score on this board: %s canonical bytes (%s).**" % (fmt(v["score"]), BOARD_TEXT[v["board"]]))
         if v["current_record"] is not None:
