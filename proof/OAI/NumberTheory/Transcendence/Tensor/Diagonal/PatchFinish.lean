@@ -179,7 +179,10 @@ private lemma pha_near (x : ℝ) : |x - round x| ≤ ‖phase x - 1‖ := by
     exact abs_sub_round x)
   have he : phase x = Complex.exp (Complex.I * ((2 * π * (x - round x) : ℝ) : ℂ)) := by
     rw [show (Complex.I * ((2 * π * (x - round x) : ℝ) : ℂ)) =
-        ((x:ℂ) * (2 * ↑π * Complex.I)) - (round x:ℂ) * (2 * ↑π * Complex.I) by push_cast; ring,
+        ((x:ℂ) * (2 * ↑π * Complex.I)) - (round x:ℂ) * (2 * ↑π * Complex.I) by
+        push_cast
+        rw [← sub_mul]
+        grobner,
       Complex.exp_sub,Complex.exp_int_mul_two_pi_mul_I,div_one]
     rfl
   rw [he, Complex.norm_exp_I_mul_ofReal_sub_one, Real.norm_eq_abs, abs_mul,
@@ -247,9 +250,9 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
       · by_cases e : y = x
         · subst y
           simp only [g, hz x (mem_insert_self ..), ite_true, zero_add, abs_le]
-          have := mem_range.mp hi
-          have := mem_range.mp hj
-          constructor <;> omega
+          have small {i j : ℕ} (hi : i ∈ range T) : (i:ℤ) - j ≤ T :=
+            (sub_le_self _ (Int.natCast_nonneg _)).trans (Int.ofNat_le.mpr (mem_range.mp hi).le)
+          exact ⟨by rw [← neg_le_neg_iff, neg_sub, neg_neg]; exact small hj, small hi⟩
         · simpa [g, e] using hf y
       · simp [g, hz y (mem_insert_of_mem hy), show y ≠ x from fun h => hx (h ▸ hy)]
     exact le_trans (by simp [show g i i = f by ext; simp [g]] : m s f ≤ m s (g i i))
@@ -408,15 +411,17 @@ end
 
 variable {K M L H w s B : ℕ}
 
-private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
+/-- Supply the thin pieces and the two residual terms together. The caller
+can use the cardinality, coefficient bounds and reconstruction directly. -/
+private theorem Polygon.Spans.with_digits {P : Polygon (4*K) w s} {R : Prop}
     (ha : P.Spans (8*K+2*(L+H)+3) (w/2) B) (hp : P.Small K)
-    (hs : s ≤ 4*K) (hw : 0 < w) (hm : (B+2*K+1)*w+2 ≤ M*w) :
-    ∃ (I : Type) (_ : Fintype I) (v : I → Bdy w s → ℤ) (y z : Bdy w s → ℤ),
-      Fintype.card I ≤ 2^(w/2) ∧
-      (∀ i, Thin (v i) (100*w) (List.ofFn id)) ∧
-      (∀ i x, |v i x| ≤ 2^((L+H+M)*w)) ∧
-      (∀ x, |y x| ≤ 2^(M*w)) ∧ (∀ x, |z x| ≤ 2^(M*w)) ∧
-      ∀ x, 2^(L*w) * P.eval x = ∑ i, v i x + y x + 2^((L+H)*w) * z x := by
+    (hs : s ≤ 4*K) (hw : 0 < w) (hm : (B+2*K+1)*w+2 ≤ M*w)
+    (use : ∀ (I : Type) [Fintype I] (v : I → Bdy w s → ℤ) (y z : Bdy w s → ℤ),
+      Fintype.card I ≤ 2^(w/2) →
+      (∀ i, Thin (v i) (100*w) (List.ofFn id)) →
+      (∀ i x, |v i x| ≤ 2^((L+H+M)*w)) →
+      (∀ x, |y x| ≤ 2^(M*w)) → (∀ x, |z x| ≤ 2^(M*w)) →
+      (∀ x, 2^(L*w) * P.eval x = ∑ i, v i x + y x + 2^((L+H)*w) * z x) → R) : R := by
   obtain ⟨I,_,t,hc,ht,hb,test⟩ := ha
   let A := 8*K+2*(L+H)+3
   let q := (L+H)*w
@@ -463,9 +468,9 @@ private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
     apply pow_le_pow_right₀ (by norm_num)
     rw [add_comm]; exact hm
   have hbi (i) : |b i| ≤ 2^q := by exact_mod_cast hb' i
-  refine ⟨I, inferInstance, fun i x => b i * t i x, y, z, hc, ?_, ?_,
-    fun x => by unfold y; exact_mod_cast (bounds x).2.trans bound,
-    fun x => by exact_mod_cast (bounds x).1.trans bound, ?_⟩
+  refine use I (fun i x => b i * t i x) y z hc ?_ ?_
+    (fun x => by unfold y; exact_mod_cast (bounds x).2.trans bound)
+    (fun x => by exact_mod_cast (bounds x).1.trans bound) ?_
   · intro i
     obtain ⟨a,D,hD,e⟩ := ht i
     refine ⟨a,D,hD,fun x u => ?_⟩
@@ -534,8 +539,8 @@ public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
     rw [add_mul _ 2]
     exact Nat.add_le_add_left (Nat.le_mul_of_pos_right _ hw) _
   obtain ⟨P,hp,pe⟩ := initial hK G r hr leg hinj
-  obtain ⟨I,_,v,y,z,hc,ht,hv,hy,hz,dec⟩ :=
-    (straighten s hs hsK P hp).digits (L:=L) (H:=H) hp hsK hw hm
+  refine (straighten s hs hsK P hp).with_digits (L:=L) (H:=H) hp hsK hw hm ?_
+  intro I _ v y z hc ht hv hy hz dec
   obtain ⟨a,low⟩ := edge_expansion (L:=L) (H:=H) hs hsK y hy _ (.inl rfl)
   obtain ⟨b,high⟩ := edge_expansion (L:=L) (H:=H) hs hsK z hz _ (.inr rfl)
   -- Each interior term is itself a family of pieces, one per signed digit.

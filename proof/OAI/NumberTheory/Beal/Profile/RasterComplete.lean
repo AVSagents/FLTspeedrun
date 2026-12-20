@@ -25,6 +25,13 @@ variable [Bose]
 namespace Completion
 
 omit [Bose] in
+private lemma use_step {M : Prop} (hf : Completion a f P) {ε : ℝ} (hε : 0 < ε)
+    (finish : ∀ g R, Cert a g R → cost ν f g ≤ ε → cost ν g f ≤ ε →
+      R.defect P ≤ C ε → P.defect R ≤ C ε → M) : M := by
+  obtain ⟨g, R, cg, h₁, h₂, h₃, h₄⟩ := hf.step ε hε
+  exact finish g R cg h₁ h₂ h₃ h₄
+
+omit [Bose] in
 lemma of_cert (hf : Cert a f P) : Completion a f P := by
   refine ⟨hf.radial, fun ε hε => ⟨_, _, hf, ?_⟩⟩
   simp [Probe.Close, hε.le]
@@ -52,8 +59,8 @@ lemma defect (hf : Completion a f P) (hg : Completion a g R) : P.defect R = C (c
   let d := ε / 4
   have hd : 0 < d := by dsimp [d]; positivity
   have he : d + d + d + d = ε := by dsimp [d]; grobner
-  obtain ⟨f', P', cf, ff, ff', pf, pf'⟩ := hf.step d hd
-  obtain ⟨g', R', cg, gg, gg', pg, pg'⟩ := hg.step d hd
+  refine hf.use_step hd fun f' P' cf ff ff' pf pf' => ?_
+  refine hg.use_step hd fun g' R' cg gg gg' pg pg' => ?_
   have cc {x y x' y' : ℝ → ℝ} (hx : Radial a x) (hy : Radial a y)
       (hx' : Radial a x') (hy' : Radial a y') (h₁ : cost ν x x' ≤ d) (h₂ : cost ν y' y ≤ d) :
       C (cost ν x y) ≤ C d + (C (cost ν x' y') + C d) := by
@@ -81,7 +88,7 @@ lemma uniq (hf : Completion a f P) (hg : Completion a f R) : P = R :=
 
 lemma res (hf : Completion a f P) (h : J ≤ I) : Completion a f (P.res J) := by
   refine ⟨hf.radial, fun ε hε => ?_⟩
-  obtain ⟨g, R, cg, h₁, h₂, h₃, h₄⟩ := hf.step ε hε
+  refine hf.use_step hε fun g R cg h₁ h₂ h₃ h₄ => ?_
   exact ⟨_, _, cg.res h,
     (cost_mono_measure _ hf.radial cg.radial (μShape_mono h)).trans h₁,
     (cost_mono_measure _ cg.radial hf.radial (μShape_mono h)).trans h₂,
@@ -91,7 +98,7 @@ lemma res (hf : Completion a f P) (h : J ≤ I) : Completion a f (P.res J) := by
 lemma pull (hf : Completion a f P) (hh : a ≤ h) (hc : Score L c k) :
     Completion h (bend h k f) (P.pull (up h) (sc L S c)) := by
   refine ⟨radial_bend hf.radial hh hc.nonneg, fun ε hε => ?_⟩
-  obtain ⟨g, R, cg, h₁, h₂, h₃, h₄⟩ := hf.step ε hε
+  refine hf.use_step hε fun g R cg h₁ h₂ h₃ h₄ => ?_
   exact ⟨_, _, cg.pull hh hc,
     (cost_bend_le _ hf.radial cg.radial hh hc.nonneg).trans h₁,
     (cost_bend_le _ cg.radial hf.radial hh hc.nonneg).trans h₂,
@@ -101,11 +108,11 @@ lemma pull (hf : Completion a f P) (hh : a ≤ h) (hc : Score L c k) :
 lemma shift (hf : Completion a f P) (t : ℝ) :
     Completion (a + t) (fun r => f r + t) (P.shift (up t)) := by
   refine ⟨hf.radial.shift _, fun ε hε => ?_⟩
-  obtain ⟨g, R, cg, h₁, h₂, h₃⟩ := hf.step ε hε
+  refine hf.use_step hε fun g R cg h₁ h₂ h₃ h₄ => ?_
   refine ⟨_, _, cg.shift t, ?_, ?_, ?_⟩
   · rwa [cost_shift]
   · rwa [cost_shift]
-  · simpa only [Probe.Close, Probe.defect_shift]
+  · simpa only [Probe.Close, Probe.defect_shift] using And.intro h₃ h₄
 
 end Completion
 

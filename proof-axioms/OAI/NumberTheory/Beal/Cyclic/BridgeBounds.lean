@@ -62,13 +62,13 @@ private def lift (x : Fin 2 → 𝓞 K) : Fin 2 → K := fun i ↦ x i
 private def orbit (v : ι → Fin 2 → 𝓞 K) (i : ι) : Prop :=
   ∀ τ : Gal(K/ℚ), ∃ j, ∀ k, (v j k : K) = τ (v i k)
 
-private theorem clear_denoms {κ : Type} [Finite κ] (u : κ → K) :
-    ∃ d : ℤ, d ≠ 0 ∧ ∃ v : κ → 𝓞 K, ∀ i, v i = d * u i := by
+private theorem clear_denoms {κ : Type} [Finite κ] (u : κ → K)
+    {P : Prop} (use : ∀ d : ℤ, d ≠ 0 → ∀ v : κ → 𝓞 K, (∀ i, v i = d * u i) → P) : P := by
   obtain ⟨⟨b, d, hd, hb⟩, hi⟩ := IsLocalization.exist_integer_multiples_of_finite
     (Algebra.algebraMapSubmonoid (𝓞 K) ℤ⁰) u
   subst b
   choose v hv using hi
-  refine ⟨d, nonZeroDivisors.ne_zero hd, v, fun i ↦ ?_⟩
+  refine use d (nonZeroDivisors.ne_zero hd) v fun i ↦ ?_
   simpa [Algebra.smul_def] using hv i
 
 private def outer (σ : K →+* ℂ) (y : Fin 2 → K) (r t : Fin 2) : ℂ := conj (σ (y r)) * σ (y t)
@@ -149,18 +149,18 @@ private lemma sum_rows (σ : K →+* ℂ) {w : K} (hw : Root w) (z : K) (r t : F
   · rw [mul_zero, add_zero]
 
 /-- A single common denominator preserves the exact Gram identity. -/
-private lemma frame {w : K} (hw : Root w) (z : K) (hz : ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4) :
-    ∃ u : J → Fin 2 → 𝓞 K, orbit u base ∧
-      (∃ a : K, a ≠ 0 ∧ lift (u base) = a • row w z) ∧
-      ∀ σ : K →+* ℂ, let H := size σ (lift (u base))
-                     1000 ≤ H ∧ gram σ u = ((1 + 4*H : ℝ) : ℂ) • 1 := by
-  obtain ⟨d,hd,v,hv⟩ := clear_denoms (K := K) (fun i : J × Fin 2 ↦ rows w z i.1 i.2)
+private lemma frame {w : K} (hw : Root w) (z : K) (hz : ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4)
+    {P : Prop} (use : ∀ u : J → Fin 2 → 𝓞 K, orbit u base →
+      ∀ a : K, a ≠ 0 → lift (u base) = a • row w z →
+      (∀ σ : K →+* ℂ, let H := size σ (lift (u base))
+                      1000 ≤ H ∧ gram σ u = ((1 + 4*H : ℝ) : ℂ) • 1) → P) : P := by
+  refine clear_denoms (K := K) (fun i : J × Fin 2 ↦ rows w z i.1 i.2) fun d hd v hv ↦ ?_
   let a := 32 * (d:K)
   let u (j : J) (k : Fin 2) : 𝓞 K := 32 * v (j,k)
   have hu (j : J) (k : Fin 2) : (u j k : K) = a * rows w z j k := by
     simp [u, hv, a, mul_assoc, map_ofNat]
   have hb : lift (u base) = a • row w z := funext (hu base)
-  refine ⟨u, ?_, ⟨a, by simp [a,hd], hb⟩, fun σ ↦ ?_⟩
+  refine use u ?_ a (by simp [a,hd]) hb fun σ ↦ ?_
   · intro τ
     obtain ⟨j,hj⟩ := closed hw hz τ
     exact ⟨j, fun k ↦ by rw [hu, hu, hj, map_mul]; simp [a, map_ofNat, rows, base]⟩
@@ -254,7 +254,7 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
       band.width * (ht y + log L + 2 * band.len + 4 * theta band) := by
 
   obtain ⟨hne,rfl,w,z,hw,rfl,hz⟩ := hy
-  obtain ⟨u,ho,⟨a,ha,hu⟩,hg⟩ := frame hw z hz
+  refine frame hw z hz fun u ho a ha hu hg ↦ ?_
   have hn : lift (u base) ≠ 0 := by rw [hu]; exact smul_ne_zero ha hne
   have h := padded_le hsi band narrow F u base hstable hf ho hn (by
     rw [hu]; exact fun v ↦ (hfits v).smul ha)
@@ -273,7 +273,7 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
     rw [rebate, ← hu, (hg σ).2, Matrix.det_smul, Matrix.det_one, mul_one, norm_pow,
       log_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hp', Fintype.card_fin]
     change (↑(2:ℕ) : ℝ) * log (1+4*H) / 2 - log H ≤ _
-    rw [Nat.cast_ofNat, mul_div_cancel_left₀ _ (by norm_num : (2:ℝ) ≠ 0), ← log_div hp'.ne' hp.ne']
+    rw [Nat.cast_ofNat, mul_div_cancel_left₀ _ (two_ne_zero : (2:ℝ) ≠ 0), ← log_div hp'.ne' hp.ne']
     exact log_le_log (by positivity) ((div_le_iff₀ hp).mpr (by linarith_grobner))
   gcongr
 
@@ -503,16 +503,16 @@ private lemma finite_eq (hy : Y ≠ 0) (hz : z^4 * Y = (X:K))
   rw [corr, Shape.corr, ← map_row, ← map_row]
   simp only [v.norm_embedding, Spectral.delta]
   rw [eq_neg_of_add_eq_zero_right hl, neg_div, sub_neg_eq_add,
-    show (4:ℝ) = 2 * 2 by norm_num, mul_assoc, mul_div_cancel_left₀ _ (by norm_num : (2:ℝ) ≠ 0),
+    show (4:ℝ) = 2 * 2 by norm_num, mul_assoc, mul_div_cancel_left₀ _ (two_ne_zero : (2:ℝ) ≠ 0),
     ← mul_add, add_comm, sub_eq_add_neg]
 
 private lemma total_correction (hw : Root w) (hy : Y ≠ 0) (hz : z^4 * Y = (X:K))
     (hp : ∀ v : FinPlace K, max ‖v.embedding X‖ ‖v.embedding Y‖ = 1)
-    (hA : log (√‖(X:ℂ)‖ + √‖(Y:ℂ)‖) ≤ A) :
-    ∃ C, Weighted.Total (fun v ↦ 2 * corr w z v) C ∧
-      ht (row w z) ≤ A + log 2 - C := by
+    (hA : log (√‖(X:ℂ)‖ + √‖(Y:ℂ)‖) ≤ A)
+    {P : Prop} (use : ∀ C, Weighted.Total (fun v ↦ 2 * corr w z v) C →
+      ht (row w z) ≤ A + log 2 - C → P) : P := by
   have hd := (total_wsum (finite_delta (row w z))).mul 2
-  refine ⟨_, (hd.sub ((total_log (Y:K)).div 2)).congr (fun v ↦ finite_eq hy hz v (hp v)), ?_⟩
+  refine use _ ((hd.sub ((total_log (Y:K)).div 2)).congr (fun v ↦ finite_eq hy hz v (hp v))) ?_
   have he (σ : K →+* ℂ) : log (size σ (row w z)) + log ‖σ Y‖ / 2 ≤ log 2 + A := by
     have h : ‖(X:ℂ)‖ = ‖σ z‖^4 * ‖(Y:ℂ)‖ := by simpa using congrArg (fun x ↦ ‖σ x‖) hz.symm
     refine le_trans ?_ (add_le_add le_rfl hA)
@@ -536,9 +536,9 @@ private lemma eventually_norm (x : K) (hx : x ≠ 0) :
 both local tests are trivial, so the gains have finite support. -/
 private lemma assemble (hq : 1 < q) {d : FinPlace K → ℝ}
     (h₁ : z^2 ≠ 1 ∧ z^2 ≠ -1)
-    (hh : ∀ v : FinPlace K, Witness hq (v.embedding w) (v.embedding z) (d v)) :
-    ∃ F, Admissible q hq (row w z) F (fun v ↦ d v * lp v - 2 * corr w z v) ∧
-      ∀ᶠ v in cofinite, d v = 0 := by
+    (hh : ∀ v : FinPlace K, Witness hq (v.embedding w) (v.embedding z) (d v))
+    {P : Prop} (use : ∀ F, Admissible q hq (row w z) F (fun v ↦ d v * lp v - 2 * corr w z v) →
+      (∀ᶠ v in cofinite, d v = 0) → P) : P := by
   -- Choose a flag at each place, retaining the four conclusions of the local bridge.
   let F v := (hh v).2.choose
   have flags (v) := (hh v).2.choose_spec
@@ -549,7 +549,7 @@ private lemma assemble (hq : 1 < q) {d : FinPlace K → ℝ}
       eventually_norm (z^2 + 1) (by simpa only [← sub_neg_eq_add, ne_eq, sub_eq_zero]
         using h₁.2)] with v hv ha hb
     exact (flags v).2.2.2 hv (by simpa using ha) (by simpa using hb)
-  refine ⟨F, ?_, hf.mono fun v h ↦ h.1⟩
+  refine use F ?_ (hf.mono fun _ h ↦ h.1)
   refine ⟨?_, ?_, fun v ↦ (flags v).2.1, hf.mono fun _ h ↦ h.2⟩
   · intro v
     rw [Flag.fits_iff]
@@ -563,9 +563,9 @@ private lemma single_bound [IsGalois ℚ K] [IsTotallyComplex K]
     (hy : Y ≠ 0) (hne : X ≠ Y) (hw : Root w) (hz : z^4 * Y = (X:K))
     (hp : ∀ v : FinPlace K, max ‖v.embedding X‖ ‖v.embedding Y‖ = 1)
     (hA : log (√‖(X:ℂ)‖ + √‖(Y:ℂ)‖) ≤ A) (hbig : 9 ≤ A) {d : FinPlace K → ℝ}
-    (hd : ∀ v : FinPlace K, Local v.resPrime q (v.embedding (z^2)) (d v)) :
-    ∃ D, Weighted.Total (fun v ↦ d v * lp v) D ∧
-      D ≤ A + log 2 + max 0 (log 4.001 + budget q) := by
+    (hd : ∀ v : FinPlace K, Local v.resPrime q (v.embedding (z^2)) (d v))
+    {P : Prop} (use : ∀ D, Weighted.Total (fun v ↦ d v * lp v) D →
+      D ≤ A + log 2 + max 0 (log 4.001 + budget q) → P) : P := by
   have hz4 : (z^2)^2 = (X:K) / Y := by
     rw [← pow_mul]; exact (eq_div_iff (by exact_mod_cast hy)).mpr hz
   have h₁ : z^2 ≠ 1 ∧ z^2 ≠ -1 := by
@@ -577,14 +577,14 @@ private lemma single_bound [IsGalois ℚ K] [IsTotallyComplex K]
       (hw.map _) (by rw [map_pow])
       (by simpa using v.embedding.injective.ne h₁.1)
       (by simpa using v.embedding.injective.ne h₁.2) (hd v)
-  obtain ⟨F, hF, he'⟩ := assemble hq h₁ hh
+  refine assemble hq h₁ hh fun F hF he' ↦ ?_
   have hfr : Framed (row w z) 4.001 := by
     refine ⟨?_, rfl, w, z, hw, rfl, ?_⟩
     · exact Function.ne_iff.mpr ⟨0, sub_ne_zero.mpr fun h ↦ h₁.1 (by rw [← h, one_pow])⟩
     · rw [← pow_mul] at hz4
       intro τ
       rw [← map_pow, show z^4 = (X:K) / Y from hz4, map_div₀, map_intCast, map_intCast]
-  obtain ⟨C, hC, hht⟩ := total_correction hw hy hz hp hA
+  refine total_correction hw hy hz hp hA fun C hC hht ↦ ?_
   have hcle := hC.le ((total_primes K HasPrimeSum.two.fin).mul 2) fun v ↦
     mul_le_mul_of_nonneg_left (hh v).1 (by norm_num)
   rw [HasPrimeSum.two.eq] at hcle
@@ -595,7 +595,7 @@ private lemma single_bound [IsGalois ℚ K] [IsTotallyComplex K]
     rw [two_mul, ← sub_sub, add_sub_cancel_right]
     exact (show (8:ℝ) ≤ 9 - 1 by norm_num).trans (sub_le_sub_left hlog _)
   have hG := total_wsum' (f := fun v ↦ d v * lp v) (he'.mono fun v h ↦ by rw [h,zero_mul])
-  refine ⟨_, hG, ?_⟩
+  refine use _ hG ?_
   have hbound := hF.bound hsi htop hfr hH hht (hG.sub hC)
   rw [sub_add_eq_add_sub] at hbound
   exact (sub_le_sub_iff_right C).mp hbound
@@ -622,10 +622,11 @@ theorem field_bound [IsGalois ℚ K] [IsTotallyComplex K]
   have hw' : w^2 = -1 := hw
   have hz' : (w*z)^4 * Y = (X:K) := by
     rw [mul_pow, show w^4 = 1 by rw [show 4 = 2*2 by decide, pow_mul, hw']; norm_num, one_mul, hz]
-  obtain ⟨_, h₁, ha⟩ := single_bound hsi hlb hq htop hy hne hw hz hp hA hbig (d := a)
-    (fun v ↦ (tests v).1)
-  obtain ⟨_, h₂, hb⟩ := single_bound hsi hlb hq htop hy hne hw hz' hp hA hbig
+  refine single_bound hsi hlb hq htop hy hne hw hz hp hA hbig (d := a)
+    (fun v ↦ (tests v).1) fun _ h₁ ha ↦ ?_
+  refine single_bound hsi hlb hq htop hy hne hw hz' hp hA hbig
     (d := b) (fun v ↦ by rw [mul_pow, hw', neg_one_mul, map_neg]; exact (tests v).2.1)
+    fun _ h₂ hb ↦ ?_
   have ht := ((total_primes K hg).mul 2).le (h₁.add h₂)
     (fun v ↦ by
       rw [← add_mul, ← mul_assoc]

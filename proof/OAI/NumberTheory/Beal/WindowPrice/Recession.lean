@@ -368,13 +368,11 @@ private theorem extrapolate {x y z : Test K A} (h : Test.Mix 1 1 x y z) (κ : �
         simp only [Test.win, Test.scale_run, Test.read_run, Cmd.read, Win.slope_zero]
         exact w.interp_read L (by constructor <;> norm_num) (cold_midpoint ..).le
   | add _ _ i j =>
-    obtain ⟨m, h⟩ := i
-    obtain ⟨n, k⟩ := j
-    refine ⟨m+n, fun t ht => ?_⟩
-    obtain ⟨r, hr, fr, gr⟩ := h t ht
-    obtain ⟨s, hs, fs, gs⟩ := k t ht
-    exact ⟨r+s, (Test.all_add ..).mpr ⟨hr, hs⟩, fun L => by simpa using (fr L).sup (fs L),
-      fun L => by simpa using (gr L).sup (gs L)⟩
+    refine i.elim fun m h => j.elim fun n k => ⟨m+n, fun t ht => ?_⟩
+    refine (h t ht).elim fun r hr => (k t ht).elim fun s hs => ?_
+    exact ⟨r+s, (Test.all_add ..).mpr ⟨hr.1, hs.1⟩,
+      fun L => by simpa using (hr.2.1 L).sup (hs.2.1 L),
+      fun L => by simpa using (hr.2.2 L).sup (hs.2.2 L)⟩
 
 variable (hκ : 0 < κ)
 include hκ
@@ -382,13 +380,16 @@ include hκ
 open scoped Topology in
 theorem recession {x y z : Test K A} (h : Test.Mix 1 1 x y z) :
     (P.W v κ).cost z ≤ (P.W v κ).cost x + P.C.cost y := by
-  obtain ⟨m, hm⟩ := P.extrapolate v h κ
+  refine (P.extrapolate v h κ).elim fun m hm => ?_
   let f (t : ℝ) := (1-t)*(P.W v κ).cost x + P.C.cost y + t*(P.C.cost m/2)
   have hf : Continuous f := by unfold f; fun_prop
   rw [← show f 0 = (P.W v κ).cost x + P.C.cost y by simp [f]]
   apply ge_of_tendsto (hf.continuousAt.tendsto.mono_left (nhdsWithin_le_nhds (s := Set.Ioi 0)))
   filter_upwards [Ioc_mem_nhdsGT (show (0 : ℝ) < 1 from zero_lt_one)] with t ht
-  obtain ⟨r, hr, hw, hc⟩ := hm t ht
+  refine (hm t ht).elim fun r info => ?_
+  have hr := info.1
+  have hw := info.2.1
+  have hc := info.2.2
   have ht' := ht.1
   have h' := (P.dom v hκ hr).trans (P.C_transfer.cost_interp (by constructor <;> norm_num) hc)
   -- The fixed height contributes only t times half its cold price.

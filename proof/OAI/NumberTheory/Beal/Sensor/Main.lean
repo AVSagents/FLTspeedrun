@@ -31,7 +31,8 @@ private theorem eventually_list (b : TapList X) :
   | zero => simp
   | ask f a =>
     filter_upwards [eventually_ge_atTop a] with t ht L
-    simp_all [TapList.read_ask, tap_le_id]
+    rw [TapList.read_ask]
+    exact tap_le_id v κ ht _
   | add _ _ hs hr =>
     filter_upwards [hs, hr] with t h₁ h₂ L
     simpa only [TapList.read_add] using sup_le (h₁ L) (h₂ L)
@@ -52,9 +53,12 @@ private theorem eventually_slot (i : D) (j : Fin N) :
 variable [Fintype D] [Costs]
 
 theorem read_bounded (s : J) : ∃ M, ∀ L : ScaledModel v κ, (P.read L δ s).cost ≤ const L.U M := by
-  obtain ⟨t, ht, hb, hw⟩ := ((eventually_ge_atTop (0 : ℝ)).and
+  obtain ⟨t, bounds⟩ := ((eventually_ge_atTop (0 : ℝ)).and
     ((eventually_list (A := A) v κ (P.tap s)).and
       (eventually_all.mpr fun i => eventually_all.mpr (P.eventually_slot v κ δ i)))).exists
+  have ht := bounds.1
+  have hb := bounds.2.1
+  have hw := bounds.2.2
   refine ⟨A.drift (up t), fun L => ?_⟩
   rw [← mk_const, ← Read.cost_tap_drift ht]
   apply Read.cost_mono
@@ -97,7 +101,10 @@ theorem body_ask {Y : Type} (f : X → Y) (h : ℝ) : body M (ask f h) = Body.ta
 
 theorem body_pull {Y : Type} [Finite Y] (b : TapList X) (f : Y → X) :
     body M (b.pull f) = (body M b).comap f := by
-  induction b using induct <;> simp_all [body_ask]
+  induction b using induct with
+  | zero => simp
+  | ask => simp [body_ask]
+  | add _ _ h k => simp [h, k]
 
 variable [Nonempty X] {ι : Type} {u : Ultrafilter ι} (L : Series u) (A : Env X)
 

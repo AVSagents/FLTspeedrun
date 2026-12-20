@@ -29,8 +29,13 @@ private lemma length_loss (hq : 2 ≤ q) : log ((1+g.η)/(1-g.η)) ≤ 6*g.η * 
   calc
     _ ≤ (1+g.η)/(1-g.η) - 1 := log_le_sub_one_of_pos (div_pos (by positivity) hm)
     _ ≤ 6*g.η * (1/2) := by
-      rw [sub_le_iff_le_add, div_le_iff₀ hm]
-      nlinarith_grobner [g.small]
+      -- Cancel the common factor η after clearing the denominator.
+      rw [sub_le_iff_le_add, div_le_iff₀ hm, add_mul, one_mul, ← sub_le_iff_le_add,
+        sub_sub_eq_add_sub, add_assoc, add_sub_cancel_left, ← two_mul,
+        mul_right_comm 6, mul_right_comm _ g.η]
+      apply mul_le_mul_of_nonneg_right _ hp.le
+      exact le_trans (b := 6 * (1/2) * (1 - 1/10)) (by norm_num)
+        (mul_le_mul_of_nonneg_left (sub_le_sub_left g.small _) (by norm_num))
     _ ≤ _ := mul_le_mul_of_nonneg_left lq (by positivity)
 
 public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
@@ -44,11 +49,16 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
   have hq0 : 0 < q := zero_lt_one.trans hq1
   let c := (1-g.η)/2
   let d := (1+g.η)/2
-  have hc3 : 1/3 ≤ c := by unfold c; linarith_grobner [g.small]
+  -- For η ≤ 1/10 the interval [c, d] fits inside one multiplicative period.
+  have hc3 : 1/3 ≤ c :=
+    le_trans (b := (1 - 1/10)/2) (by norm_num)
+      (div_le_div_of_nonneg_right (sub_le_sub_left g.small _) two_pos.le)
   have hc : 0 < c := lt_of_lt_of_le (by norm_num) hc3
   have hd : 0 < d := half_pos (add_pos zero_lt_one g.pos)
-  have hcd : d < c*q := lt_of_lt_of_le (by unfold c d; linarith_grobner [g.small])
-    (mul_le_mul_of_nonneg_left hq hc.le)
+  have hd' : d < (1/3)*2 :=
+    lt_of_le_of_lt
+      (div_le_div_of_nonneg_right (add_le_add le_rfl g.small) two_pos.le) (by norm_num)
+  have hcd : d < c*q := hd'.trans_le (mul_le_mul hc3 hq two_pos.le hc.le)
   let a := k/(t+1)
   have ha : 0 < a := div_pos hk (add_pos_of_nonneg_of_pos ht zero_lt_one)
   let E : Band := ⟨d*a/q, d*a, by positivity, div_lt_self (mul_pos hd ha) hq1⟩
@@ -610,7 +620,12 @@ public lemma thermal [Bose] [SegreTheory] [CharP F v.resPrime.val] (hk : 0 < κ)
   have hq : (2:ℝ) ≤ Nat.card F := by exact_mod_cast (Nat.succ_le_of_lt Finite.one_lt_card)
   have hp : 0 < κ * log v.resPrime.val :=
     mul_pos hk (log_pos (by exact_mod_cast v.resPrime.prop.one_lt))
-  obtain ⟨D,E,hc,hlen,hD,hl,he⟩ := periods g hq hp ht
+  refine (periods g hq hp ht).elim fun D bands => bands.elim fun E bounds => ?_
+  have hc := bounds.1
+  have hlen := bounds.2.1
+  have hD := bounds.2.2.1
+  have hl := bounds.2.2.2.1
+  have he := bounds.2.2.2.2
   have h := ((compare Z g n D t ht).trans
     (transfer Z g n D E F ht hl hc hlen he)).trans (loss Z g n F ht)
   refine le_of_add_le_add_right (le_trans ?_ h)

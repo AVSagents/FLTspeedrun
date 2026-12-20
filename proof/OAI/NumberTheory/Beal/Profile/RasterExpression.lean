@@ -331,28 +331,33 @@ def Rep (a : ℝ) (f : ℝ → ℝ) (P : L.Screen I S) : Prop :=
 
 namespace Rep
 
+private lemma use_span {M : Prop} (hf : Rep a f P)
+    (finish : ∀ e, Span a e P → (∀ r, 0 < r → clip a e r = f r) → M) : M := by
+  obtain ⟨e, he, h⟩ := hf
+  exact finish e he h
+
 lemma congr (hf : Rep a f P) (h : ∀ r, 0 < r → f r = g r) : Rep a g P := by
-  obtain ⟨e, he, he'⟩ := hf
+  refine hf.use_span fun e he he' => ?_
   exact ⟨e, he, fun r hr => (he' r hr).trans (h r hr)⟩
 
 lemma atom (hs : 0 < s) : Rep a (line a b s) (Q a b s) :=
   ⟨_, .atom hs, fun _ _ => congrFun clip_atom _⟩
 
 lemma sup (hf : Rep a f P) (hg : Rep a g R) : Rep a (f ⊔ g) (P ⊔ R) := by
-  obtain ⟨_, he, he'⟩ := hf
-  obtain ⟨_, hj, hj'⟩ := hg
+  refine hf.use_span fun _ he he' => ?_
+  refine hg.use_span fun _ hj hj' => ?_
   exact ⟨_, .hi he hj, fun r hr => by rw [clip_hi, Pi.sup_apply, Pi.sup_apply, he' r hr, hj' r hr]⟩
 
 lemma inf (hf : Rep a f P) (hg : Rep a g R) : Rep a (f ⊓ g) (P ⊓ R) := by
-  obtain ⟨_, he, he'⟩ := hf
-  obtain ⟨_, hj, hj'⟩ := hg
+  refine hf.use_span fun _ he he' => ?_
+  refine hg.use_span fun _ hj hj' => ?_
   exact ⟨_, .lo he hj, fun r hr => by rw [clip_lo, Pi.inf_apply, Pi.inf_apply, he' r hr, hj' r hr]⟩
 
 variable [Bose]
 
 lemma defect (hf : Rep a f P) (hg : Rep a g R) : P.defect R = C (cost ν f g) := by
-  obtain ⟨_, he, he'⟩ := hf
-  obtain ⟨_, hj, hj'⟩ := hg
+  refine hf.use_span fun _ he he' => ?_
+  refine hg.use_span fun _ hj hj' => ?_
   rw [he.defect hj]
   exact congrArg _ <| cost_congr _ fun r hr => by rw [he' r hr, hj' r hr]
 
@@ -360,16 +365,16 @@ lemma le (hf : Rep a f P) (hg : Rep a g R) (h : ∀ r, 0 < r → f r ≤ g r) : 
   rw [← Probe.defect_eq_zero, hf.defect hg, cost_of_le _ h, map_zero]
 
 lemma res (hf : Rep a f P) (h : J ≤ I) : Rep a f (P.res J) := by
-  obtain ⟨_, he, he'⟩ := hf
+  refine hf.use_span fun _ he he' => ?_
   exact ⟨_, he.res h, he'⟩
 
 lemma shift (hf : Rep a f P) (t : ℝ) : Rep (a + t) (fun r => f r + t) (P.shift (up t)) := by
-  obtain ⟨_, he, he'⟩ := hf
+  refine hf.use_span fun _ he he' => ?_
   exact ⟨_, he.shift t, fun r hr => by dsimp only; rw [← he' r hr]; exact max_add_add_right ..⟩
 
 lemma pull (hf : Rep a f P) (hh : a ≤ h) (hc : Score L c k) :
     Rep h (bend h k f) (P.pull (up h) (sc L S c)) := by
-  obtain ⟨_, he, he'⟩ := hf
+  refine hf.use_span fun _ he he' => ?_
   refine ⟨_, he.pull hh hc, fun r hr => ?_⟩
   rw [bend, ← he' r hr, clip, clip, ← max_sub_sub_right, ← max_assoc,
     max_eq_left ((sub_le_self _ (div_nonneg hc.nonneg hr.le)).trans hh), div_eq_mul_inv]

@@ -40,7 +40,7 @@ variable {n : ℕ}
 def batchTape (s : Finset (Fin n → X)) := (T.tape R r).batch s
 
 theorem tape_ne [Nonempty X] : (T.tape R r).total ≠ 0 := by
-  obtain ⟨k,hk⟩ := T.gears_unit
+  refine T.gears_unit.elim fun k hk => ?_
   let x : X := Classical.ofNonempty
   unfold tape
   refine Function.ne_iff.mpr ⟨((T.listen R r).encode x, k), ?_⟩
@@ -50,7 +50,7 @@ theorem tape_ne [Nonempty X] : (T.tape R r).total ≠ 0 := by
 theorem batchTape_ne {s : Finset (Fin n → X)} (hs : s.Nonempty) :
     (T.batchTape R r s).total ≠ 0 := by
   obtain ⟨w,hw⟩ := hs
-  obtain ⟨k,hk⟩ := T.gears_unit
+  refine T.gears_unit.elim fun k hk => ?_
   unfold batchTape tape
   refine Function.ne_iff.mpr ⟨(fun i => ((T.listen R r).encode (w i), k)), ?_⟩
   rw [Fam.total_batch_encode _ (T.listen_sep R r) w hw (fun _ => k)]
@@ -140,7 +140,7 @@ private theorem batch_bound (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).
       Real.exp (n * T.dim + n * (1+ε) * 𝔼 x, b x) := by
   classical
   let (j : T.S) := Fintype.ofFinite (T.idx j)
-  obtain ⟨k,hk⟩ := T.gears_unit
+  refine T.gears_unit.elim fun k hk => ?_
   have hb0 (x) : 0 ≤ b x := by
     have h := hb x k
     rwa [hk, map_one, norm_one, Real.one_le_exp_iff] at h
@@ -151,7 +151,9 @@ private theorem batch_bound (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).
       ‖MvPolynomial.eval₂Hom σ z ((T.batchTape R r s).total a)‖ = 0 := by
     suffices (T.batchTape R r s).total a = 0 by rw [this, map_zero, norm_zero]
     by_contra h
-    obtain ⟨w,hw,he⟩ := Fam.total_batch_ne (V := T.listen R r) T.gears a h
+    refine (Fam.total_batch_ne (V := T.listen R r) T.gears a h).elim fun w hw' => ?_
+    have hw := hw'.1
+    have he := hw'.2
     exact ha (Finset.mem_image.mpr ⟨(⟨w,hw⟩,fun j => (a j).2),Finset.mem_univ _,
       funext fun j => Prod.ext (he j) rfl⟩)
   rw [anorm, ← Finset.sum_subset (Finset.subset_univ D) outside, Real.exp_add]
@@ -159,9 +161,12 @@ private theorem batch_bound (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).
     le_trans (by exact_mod_cast Finset.card_image_le) (dim_card (s := s) T))
     (Real.exp_pos _).le)
   rw [← nsmul_eq_mul]
-  refine Finset.sum_le_card_nsmul _ _ _ fun a ha => ?_
-  obtain ⟨⟨⟨w,hw⟩,q⟩,_,rfl⟩ := Finset.mem_image.mp ha
-  have e : (T.batchTape R r s).total (enc (⟨w,hw⟩,q)) = ∏ j, T.gears.coeff (w j) (q j) :=
+  apply Finset.sum_le_card_nsmul
+  refine Finset.forall_mem_image.mpr fun u _ => ?_
+  let w := u.1.val
+  have hw := u.1.property
+  let q := u.2
+  have e : (T.batchTape R r s).total (enc u) = ∏ j, T.gears.coeff (w j) (q j) :=
     Fam.total_batch_encode T.gears (T.listen_sep R r) w hw q
   rw [e, map_prod, norm_prod]
   apply (Finset.prod_le_prod₀ (fun _ _ => norm_nonneg _) (fun j _ => hb (w j) (q j))).trans
@@ -175,7 +180,9 @@ theorem Arch.batch (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).idx]
     SignArch i (T.batchTape R r s).total ρ
       (fun σ => n * ((1+ε) * M σ + T.dim)) sign := by
   intro σ z hz
-  obtain ⟨b,hb,hm⟩ := h σ z hz
+  refine (h σ z hz).elim fun b h' => ?_
+  have hb := h'.1
+  have hm := h'.2
   have hk (j : J) (x) (k) :
       ‖MvPolynomial.eval₂Hom σ (signed (sign j) z) (T.gears.coeff x k)‖ ≤ Real.exp (b j x) := by
     change ‖MvPolynomial.eval₂Hom σ _ (∏ l, T.coeff l (k l) x)‖ ≤ _
@@ -185,8 +192,10 @@ theorem Arch.batch (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).idx]
     (fun j _ => batch_bound R r _ _ hs (b j) (hk j))).trans
   rw [← Real.exp_sum, Real.exp_le_exp, Finset.sum_add_distrib, Finset.sum_const,
     nsmul_eq_mul, ← Finset.mul_sum, ← Finset.card_mul_expect, Finset.card_univ]
-  grw [hm]
-  exact le_of_eq (by grobner)
+  rw [mul_left_comm ((n:ℝ) * (1 + ε)), ← mul_add, add_comm, mul_assoc, ← mul_add]
+  exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
+    (add_le_add (mul_le_mul_of_nonneg_left hm (add_nonneg zero_le_one hε.le)) le_rfl)
+    (Nat.cast_nonneg n)) (Nat.cast_nonneg _)
 
 end OAI.NumberTheory.Beal.Gauss.Trial
 end

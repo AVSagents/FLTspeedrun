@@ -28,12 +28,15 @@ private lemma exists_model (p : Nat.Primes) (F : Type) [Field F] [Finite F] [Cha
   let pb := Field.powerBasisOfFiniteOfSeparable (ZMod p.val) F
   have hmono := minpoly.monic pb.isIntegral_gen
   have hsurj : Function.Surjective (algebraMap ℤ (ZMod p.val)) := ZMod.intCast_surjective
-  obtain ⟨g,hg,hd,hm⟩ := lifts_and_natDegree_eq_and_monic
-    ((lifts_iff_coeff_lifts _).mpr (fun _ => hsurj _)) hmono
+  refine (lifts_and_natDegree_eq_and_monic
+    ((lifts_iff_coeff_lifts _).mpr (fun _ => hsurj _)) hmono).elim fun g lifted => ?_
+  have hg := lifted.1
+  have hd := lifted.2.1
+  have hm := lifted.2.2
   have hrep (y : F) : ∃ f : ℤ[X], aeval pb.gen (f.map (algebraMap ℤ (ZMod p.val))) = y := by
-    obtain ⟨r,-,hr⟩ := pb.exists_eq_aeval y
-    obtain ⟨f,rfl⟩ := map_surjective _ hsurj r
-    exact ⟨f,hr.symm⟩
+    refine (pb.exists_eq_aeval y).elim fun r repr => ?_
+    refine (map_surjective _ hsurj r).elim fun f hf => ?_
+    exact ⟨f, by rw [hf, repr.2]⟩
   choose s hs using hrep
   refine ⟨g,s,hm,hd.symm ▸ minpoly.natDegree_pos pb.isIntegral_gen,fun R _ x hp hx => ?_⟩
   let := (ZMod.castHom (ringChar.dvd hp) R).toAlgebra
@@ -75,8 +78,11 @@ lemma labels [CharP F p.val] :
        (∀ x y, x ≠ y → L.av (l x - l y) = 1)) ∧
       ∀ᶠ i in LocalModel.U B,
         ∃ φ : F →+* Modp p (L.R i), ∀ x, modp p (L.red i (l x)) = φ x := by
-  obtain ⟨g,s,hm,hd,rep⟩ := exists_model p F
-  obtain ⟨x,hx⟩ := root (Classical.choice L.hasQbar) g hd
+  refine (exists_model p F).elim fun g model => model.elim fun s properties => ?_
+  have hm := properties.1
+  have hd := properties.2.1
+  have rep := properties.2.2
+  refine (root (Classical.choice L.hasQbar) g hd).elim fun x hx => ?_
   have hxO : x ∈ L.O := L.mem_O_of_isIntegral ⟨g,hm,hx⟩
   let l (y) := aeval x (s y)
   -- Evaluate the same representative polynomials in every subring containing x.
@@ -90,12 +96,13 @@ lemma labels [CharP F p.val] :
     have hp : (p.val : Modp p R) = 0 :=
       (map_natCast (modp (R := R) p) _).symm.trans (modp_eq_zero.mpr dvd_rfl)
     let t := (modp p).comp f
-    obtain ⟨φ,hφ⟩ := rep _ (t a) hp ((map_int_eval t a g).symm.trans (by rw [hg, map_zero]))
+    refine (rep _ (t a) hp ((map_int_eval t a g).symm.trans (by rw [hg, map_zero]))).elim
+      fun φ hφ => ?_
     exact ⟨φ, fun y => (map_int_eval t a _).trans (hφ y)⟩
   refine ⟨l,?_,?_⟩
   · -- In the ring of integers this gives the two absolute-value estimates.
     let r := lift L.O hxO
-    obtain ⟨φ,hφ⟩ := special L.O hxO _ (.id _)
+    refine (special L.O hxO _ (.id _)).elim fun φ hφ => ?_
     change ∀ y, modp p (r y) = φ y at hφ
     simp only [hl L.O hxO]
     refine ⟨fun y => (r y).prop, fun y => ?_, fun y z hyz => ?_⟩
@@ -106,7 +113,7 @@ lemma labels [CharP F p.val] :
       rw [map_sub, hφ, hφ, hφ, ← map_sub, ← map_mul, mul_inv_cancel₀ (sub_ne_zero.mpr hyz), map_one]
   · -- Applying the same argument in each sufficiently late stage gives compatibility.
     filter_upwards [L.eventually_mem_S hxO] with i hi
-    obtain ⟨φ,hφ⟩ := special _ hi _ (L.π i)
+    refine (special _ hi _ (L.π i)).elim fun φ hφ => ?_
     exact ⟨φ, fun y => by rw [hl _ hi, LocalModel.red_coe, hφ]⟩
 
 end OAI.NumberTheory.Beal.Segre

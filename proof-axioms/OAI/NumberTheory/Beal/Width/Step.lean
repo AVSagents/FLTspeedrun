@@ -13,9 +13,13 @@ private theorem weight_lb (g : Angle) {x y r : ℝ}
     (hx : x ∈ g.left) (hy : y ∈ g.right) (hr : r ∈ g.mid) :
     (1 - g.η) / 2 ≤ (y-r)/(y-x) ∧ (1 - g.η) / 2 ≤ (r-x)/(y-x) := by
   have hxy : 0 < y - x := sub_pos.mpr <| hx.2.trans_lt (g.left_lt_right.trans_le hy.1)
+  -- Use the two barycentric coordinates of the middle slope.
   have e := g.radii (r₁ := (y-r)/(y-x)) (r₂ := (r-x)/(y-x))
-    hx hy hr zero_le_one (by field_simp; grind only) (by field_simp; grind only)
-  grind
+    hx hy hr zero_le_one
+    (by rw [← add_div, sub_add_sub_cancel, div_self hxy.ne'])
+    (by rw [one_mul, div_mul_eq_mul_div, div_mul_eq_mul_div, ← add_div, div_eq_iff hxy.ne']
+        grobner)
+  simpa only [mul_one] using And.intro e.1.1 e.2.1
 
 theorem exists_site (g : Angle) {s t h : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) (hh : 2 * h ≤ s + t) :
     ∃ a : Plane,
@@ -48,7 +52,10 @@ theorem exists_site (g : Angle) {s t h : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) (hh 
     have hs' := mul_le_mul_of_nonneg_left (weight_lb g g.left.lo_mem g.right.lo_mem hr).1 hws
     have ht' := mul_le_mul_of_nonneg_left (weight_lb g g.left.hi_mem g.right.hi_mem hr).2 hwt
     refine le_trans ?_ (add_le_add hs' ht')
-    linarith_grobner only [hh, widen_compensates g hs, widen_compensates g ht]
+    -- Both coordinates carry at least (1 − η)/2 of the widened height.
+    rw [mul_div_assoc', mul_div_assoc', ← add_div, le_div_iff₀' two_pos,
+      mul_comm _ (1 - g.η), mul_comm _ (1 - g.η)]
+    exact hh.trans (add_le_add (widen_compensates g hs) (widen_compensates g ht))
 
 section
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {X Y : Type}
@@ -97,8 +104,8 @@ variable {W : World L}
 
 theorem up_mid {a b c : ℝ} (h : a + b = 2 * c) :
     up c = (1 - (1:ℝ)/2) • up a + ((1:ℝ)/2) • up b := by
-  rw [← up_mul, ← up_mul, ← up_add]
-  grind only
+  rw [← up_mul, ← up_mul, ← up_add, sub_half, ← mul_add, h, ← mul_assoc,
+    div_mul_cancel₀ _ two_ne_zero, one_mul]
 
 namespace Pure
 
@@ -351,7 +358,8 @@ end Loaded
 theorem of_bump (hx : W.Assigns (fun _ => r.large.env) x) (hb : r.Given W x (P.bump r.H)) :
     r.Loaded W x (2 * r.H) ∧ r.Prefixes W x (2 * r.H) := by
   have hl : r.Loaded W x (2 * r.H) := by
-    refine ⟨hx, by linarith_grobner [r.nonneg], fun a i j => (hb a i j).cool fun _ => ?_⟩
+    refine ⟨hx, le_mul_of_one_le_left r.nonneg one_le_two,
+      fun a i j => (hb a i j).cool fun _ => ?_⟩
     rw [temp_up, temp_up]
     exact le_cap _ r.nonneg ..
   refine ⟨hl, fun a i k => (hl.prefix_iff ..).mpr ?_⟩
@@ -408,9 +416,12 @@ private theorem out_sub {t : ℝ} (ht : t ≤ r.H) (a : A) (j : Fin P.q) :
     W.HasTapMod P.angle.cut t 0 (fun z w =>
       r.large.out a j (x z w) - (D : 𝓞 K) ^ 2 * r.old.out a j (r.ori (x z w))) := by
   have first := (h.bottom a false (fun y => (r.l a).sig y.1)).combine_exact
-    (h.low a true P.L.signal) (h := t) (by linarith) (fun u v => (D : 𝓞 K) * P.stage.gate u v j)
+    (h.low a true P.L.signal) (h := t)
+    (by rw [zero_add]; exact mul_le_mul_of_nonneg_left ht two_pos.le)
+    (fun u v => (D : 𝓞 K) * P.stage.gate u v j)
   have second := (h.low a false P.L.signal).combine_exact
-    (h.bottom a true (r.large.leaf a).sig) (h := t) (by linarith_grobner)
+    (h.bottom a true (r.large.leaf a).sig) (h := t)
+    (by rw [add_zero]; exact mul_le_mul_of_nonneg_left ht two_pos.le)
     (fun u v => P.stage.gate u v j)
   refine (first.add second).congr (.of_forall fun z => funext fun w => ?_)
   rw [eq_sub_iff_add_eq, add_comm, Pi.add_apply, Pi.add_apply, ← add_assoc]
@@ -426,7 +437,7 @@ private theorem row_iff {t : ℝ} (ht : t ≤ r.H) (u : A → 𝓞 K) (j : Fin P
     refine (World.hasTapMod_pointwise_sum (s := Finset.univ) fun a _ =>
       (h.out_sub ht a j).mul_left (u a)).congr (.of_forall fun z => funext fun w => ?_)
     simp only [Pi.sub_apply, p, q, d, Packet.row, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun _ _ => by grind only
+    exact Finset.sum_congr rfl fun _ _ => by rw [mul_sub, mul_left_comm _ d]
   refine Iff.trans (b := W.HasTapMod P.angle.cut t 0 q) ?_
     ⟨fun hq => hq.of_mul (pow_ne_zero _ (D_ne (P := P))), fun hy => hy.mul_left d⟩
   change W.HasTapMod _ _ _ p ↔ _
@@ -457,8 +468,8 @@ private theorem realizesProfile_iff (a : A) (b : Bool) (j : Fin P.q) (σ : K ≃
     refine World.hasTapMod_of_at (W := W) (c := c) (a := up (widen P.angle (2 * r.H)))
       hl.typed hl.floor hl.high (fun _ _ => ?_)
     rw [temp_up]
-    exact (r.top_le.trans (by linarith_grobner [r.nonneg])).trans
-      (le_widen _ (show 0 ≤ 2 * r.H by linarith_grobner [r.nonneg]))
+    exact (r.top_le.trans (le_mul_of_one_le_left r.nonneg one_le_two)).trans
+      (le_widen _ (mul_nonneg two_pos.le r.nonneg))
   change L.RealizesProfile _ c f new ↔ L.RealizesProfile _ c f old
   refine Iff.trans (b := L.RealizesProfile W c f y)
     ⟨fun hn => by simpa using hn.sub hs, fun hy => by simpa using hs.add hy⟩ ?_
@@ -505,10 +516,14 @@ theorem interp_path : Read.Interp (1/2) (r.path L 0) (r.path L (2 * r.H)) (r.pat
   refine (Read.interp_refl _ _).sup (.sup ?_ ?_)
   · exact Read.interp_finset_sup fun _ _ => Read.interp_finset_sup fun _ _ =>
       Read.interp_finset_sup fun _ _ => Read.interp_tap _
-        (up_mid (by unfold Setup.inp widen ig; grind only))
+        (up_mid (by rw [Setup.inp, ig_zero, widen_zero, zero_add]
+                    unfold Setup.inp widen ig
+                    ac_rfl))
   · exact Read.interp_finset_sup fun _ _ => Read.interp_finset_sup fun _ _ =>
       Read.interp_finset_sup fun _ _ => Read.interp_read_mask (r.pfx_typed L ..)
-        P.angle.mid_le (up_mid (by unfold og; grind only))
+        P.angle.mid_le (up_mid (by
+          rw [og_zero, og, og, mul_add, two_mul r.H]
+          ac_rfl))
 
 theorem sees_path {s : ℝ} (hx : W.Assigns (fun _ => r.large.env) x) :
     W.Sees (r.path L s) x ↔ W.Sees (r.core.read L) x ∧

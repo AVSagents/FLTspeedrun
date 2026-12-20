@@ -279,13 +279,26 @@ private theorem echelon (hv : IsNonarchimedean v) (A : GL n K)
   induction s using Finset.strongInductionOn generalizing A with | _ s ih =>
   rcases s.eq_empty_or_nonempty with rfl | hs
   · refine ⟨1, iso_one, ?_⟩; simp
-  obtain ⟨i,hi,Y,iy,yoff,yz,yz',yi⟩ := pivot hv A s hs hzero
+  -- The pivot supplies the whole trailing block. Keep the row and
+  -- column conditions together as we recurse on the smaller square.
+  refine (pivot hv A s hs hzero).elim fun i row => ?_
+  have hi := row.1
+  refine row.2.elim fun Y pivoted => ?_
+  have iy := pivoted.1
+  have yoff := pivoted.2.1
+  have yz := pivoted.2.2.1
+  have yz' := pivoted.2.2.2.1
+  have yi := pivoted.2.2.2.2
   have trail k l (hk : k ∉ s.erase i) (hl : l ∈ s.erase i) : (A*Y) k l = 0 := by
     by_cases e : k = i
     · subst k
       exact yz' l (Finset.mem_of_mem_erase hl) (Finset.ne_of_mem_erase hl).symm
     · exact yz k l (fun h => hk (Finset.mem_erase.mpr ⟨e,h⟩)) (Finset.mem_of_mem_erase hl)
-  obtain ⟨Z,iz,zoff,zb,zt⟩ := ih _ (Finset.erase_ssubset hi) (A*Y) trail
+  refine (ih _ (Finset.erase_ssubset hi) (A*Y) trail).elim fun Z rest => ?_
+  have iz := rest.1
+  have zoff := rest.2.1
+  have zb := rest.2.2.1
+  have zt := rest.2.2.2
   have ci k := zoff k i (Finset.notMem_erase _ _)
   refine ⟨Y*Z, iy.mul hv iz, ?_⟩
   rw [← mul_assoc]
@@ -347,21 +360,27 @@ variable {d : n → Kˣ}
 theorem exists_sing (hv : IsNonarchimedean v) (A : GL n K) : ∃ d, Sing v A d :=
   (exists_sing_tri hv A).imp fun _ h => h.1
 
+/-- Reduce a claim about A to its diagonal representative with
+independent isometries on each side. -/
+private theorem Sing.reduce (h : Sing v A d) {p : GL n K → Prop}
+    (f : ∀ P Q, Iso v P → Iso v Q → p (P * dia d * Q)) : p A :=
+  h.elim fun P hp => hp.elim fun Q hq => hq.2.2.symm ▸ f P Q hq.1 hq.2.1
+
 theorem Sing.sum (h : Sing v A d) (hv : IsNonarchimedean v) : ∑ i, sp v (d i) = lcd v A := by
-  obtain ⟨P,Q,hp,hq,rfl⟩ := h
+  refine h.reduce (p := fun X => _ = lcd v X) fun P Q hp hq => ?_
   rw [lcd_mul, lcd_mul, hp.lcd_zero hv, hq.lcd_zero hv, add_zero, zero_add, lcd_dia]
 
 theorem Sing.size (h : Sing v A d) (hv : IsNonarchimedean v)
     (hbound : ∀ i, sp v (d i) ≤ b) : Size v A (exp b) := by
-  obtain ⟨P,Q,hp,hq,rfl⟩ := h
+  refine h.reduce (p := fun X => Size v X (exp b)) fun P Q hp hq => ?_
   simpa only [one_mul, mul_one] using (hp.1.mul hv (size_dia d hbound)).mul hv hq.1
 
 theorem Sing.left (h : Sing v A d) (hv : IsNonarchimedean v) (hB : Iso v B) : Sing v (B*A) d := by
-  obtain ⟨P,Q,hp,hq,rfl⟩ := h
+  refine h.reduce (p := fun X => Sing v (B*X) d) fun P Q hp hq => ?_
   exact ⟨_, Q, hB.mul hv hp, hq, by simp only [mul_assoc]⟩
 
 theorem Sing.right (h : Sing v A d) (hv : IsNonarchimedean v) (hB : Iso v B) : Sing v (A*B) d := by
-  obtain ⟨P,Q,hp,hq,rfl⟩ := h
+  refine h.reduce (p := fun X => Sing v (X*B) d) fun P Q hp hq => ?_
   exact ⟨P, _, hp, hq.mul hv hB, mul_assoc ..⟩
 
 theorem TDiag.left (h : TDiag v A d) (e : n → Kˣ) : TDiag v (dia e * A) (e*d) := by

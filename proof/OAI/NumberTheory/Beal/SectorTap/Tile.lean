@@ -132,7 +132,16 @@ private theorem log_widen {r ℓ : ℝ} (hr : 0 ≤ r) (_hℓ : 0 ≤ ℓ) :
   refine log_le_log_add (by positivity) (lt_of_lt_of_le (exp_pos _) hy) ?_
   have h₃ := mul_le_mul_of_nonneg_right hy (exp_pos (-ℓ)).le
   rw [← exp_add, add_neg_cancel_right] at h₃
-  grind only
+  rw [mul_left_comm _ 4, add_right_comm _ 1]
+  refine add_le_add ?_ le_rfl
+  have hs := hf.le.trans (add_le_add le_rfl h₁)
+  calc
+    _ ≤ 2 * (exp r + (⌊exp (r+ℓ)⌋ + exp r)) :=
+      mul_le_mul_of_nonneg_left (add_le_add le_rfl hs) two_pos.le
+    _ = 2 * ⌊exp (r+ℓ)⌋ + 4 * exp r := by
+      rw [add_left_comm, ← two_mul, mul_add, ← mul_assoc]
+      norm_num
+    _ ≤ _ := add_le_add le_rfl (mul_le_mul_of_nonneg_left h₃ (by norm_num))
 
 theorem log_range_sub [Finite J] (b : Module.Basis S ℤ (𝓞 K)) (f : X → J → 𝓞 K) (hr : ∀ j, 0 ≤ r j)
     (h : ∀ x j i, |(b.equivFun (f x j) i : ℝ)| ≤ exp (r j)) {ℓ : ℝ} (hℓ : 0 ≤ ℓ) :
@@ -251,7 +260,11 @@ theorem exists_site (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
       I.width (fun r => max (temp r p) 0) ≤ H * (1 + s*D) ∧
       I.width (fun r => max (temp r p) 0) ≤
         J.width (fun r => max (temp r p) 0) + H * s⁻¹ := by
-  obtain ⟨a, Q, hw, hj, hi, hq⟩ := base_line hle hside hD (inv_pos.mpr hs)
+  obtain ⟨a, Q, bounds⟩ := base_line hle hside hD (inv_pos.mpr hs)
+  have hw := bounds.1
+  have hj := bounds.2.1
+  have hi := bounds.2.2.1
+  have hq := bounds.2.2.2
   have : 0 < D := lt_of_lt_of_le (sub_pos.mpr I.lt) hD
   let p := H • (up 1 + s • a)
   have hp (r) : temp r p = H * (1 + s * temp r a) := by simp only [p, temp_smul, temp_add, temp_up]
@@ -398,7 +411,7 @@ private theorem absorb {D R ℓ : ℝ} (hD : 0 ≤ D) (hR : 0 ≤ R) (hℓ : 0 �
     (4 * (1+D) + (R+2*ℓ+2)) * (exp (ℓ/2))⁻¹ ≤
       (R + 14 + 4*D) * exp (-ℓ/4) := by
   rw [← div_eq_mul_inv, div_le_iff₀ (exp_pos _), mul_assoc, ← exp_add,
-    show -ℓ/4 + ℓ/2 = ℓ/4 by ring]
+    show -ℓ/4 + ℓ/2 = ℓ/4 by grind]
   have hx : 1 ≤ exp (ℓ/4) := one_le_exp_iff.mpr (by positivity)
   -- Keep the R and D terms fixed and use eight units of slack for the linear cost in ℓ.
   have h : (R + 6 + 4*D) * 1 + 8 * (ℓ/4 + 1) ≤
@@ -426,8 +439,13 @@ private theorem fee_bound {n H D R ℓ w v x y : ℝ}
     _ = H*n * ((4 * (1+D) + (R+2*ℓ+2)) * (exp (ℓ/2))⁻¹) := by
       have he : exp (ℓ/2) * exp (-ℓ) = (exp (ℓ/2))⁻¹ := by
         rw [← exp_add, ← exp_neg]
-        grind
-      grind
+        rw [← neg_div, ← add_halves ℓ, neg_add_rev]
+        simp
+      rw [mul_mul_mul_comm H _ n, mul_mul_mul_comm H _ n, ← mul_add, add_mul,
+        mul_comm (exp _ )⁻¹]
+      congr 2
+      rw [← he]
+      ac_rfl
     _ ≤ H*n * ((R + 14 + 4*D) * exp (-ℓ/4)) :=
       mul_le_mul_of_nonneg_left (absorb hD hR hℓ) (by positivity)
     _ = _ := by rw [fee, mul_assoc (H*n)]
@@ -446,7 +464,10 @@ private theorem exists_one (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
       Extension A Prod.fst e (fee (Nat.card (J × S)) H D R ℓ) ∧
       ∀ (W : World L) z, W.Sees e z → ∀ j, W.HasTapMod c H 0
         (fun i w => f (z i w).1 j - (z i w).2.val b j) := by
-  obtain ⟨p, hp, hu, hv⟩ := exists_site hle hside hD hH (exp_pos (ℓ/2))
+  obtain ⟨p, bounds⟩ := exists_site hle hside hD hH (exp_pos (ℓ/2))
+  have hp := bounds.1
+  have hu := bounds.2.1
+  have hv := bounds.2.2
   let g (z : X × Box S (fun j => r j + ℓ)) := f z.1 - z.2.val b
   have hg : (A.prod (Env.atom T _)).Typed I g := by
     intro z z' h
@@ -458,7 +479,7 @@ private theorem exists_one (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
       (Real.log_nonneg (by exact_mod_cast Nat.succ_le_iff.mpr Nat.card_pos))
       hu hv (log_card_Box_le (by positivity) hub) (log_range_sub b f hr hx hℓ)
   · intro W z hz j
-    obtain ⟨ha, hat⟩ := World.sees_tap.mp hz
+    have ⟨ha, hat⟩ := World.sees_tap.mp hz
     have ht := ha.typed (.of_forall fun _ => hg.mono houter)
     exact World.hasTapMod_of_at (ht.map (fun _ y => y j))
       (ha.zero.map (fun _ z => g z j)) (hat.map fun _ y => y j)
@@ -480,23 +501,24 @@ theorem with_cast (L : Series u) (b : Module.Basis S ℤ (𝓞 K)) (hD : c.I.hi 
   let T : Sector := ⟨c.J.lo, c.I.hi, c.J.lt.trans_le hh⟩
   have ho : T ≤ c.I := Sector.le_iff.mpr ⟨hl, le_rfl⟩
   have hi : c.J ≤ T := Sector.le_iff.mpr ⟨le_rfl, hh⟩
-  obtain ⟨e₁, k₁, s₁⟩ := exists_one (c := c) L b le_rfl ho hi (.inr rfl)
+  obtain ⟨e₁, stage₁⟩ := exists_one (c := c) L b le_rfl ho hi (.inr rfl)
     hD hH hR hℓ hf hr (fun j => by
       rw [two_mul]
       exact add_le_add (hub j) (le_add_of_nonneg_right hℓ)) hx
   let g (z : X × Box S (fun j => r j + ℓ)) := z.2.val b
   have hg : (A.prod (Env.atom T _)).Typed T g := fun _ _ h => congrArg (Box.val b) (h.2 le_rfl)
-  obtain ⟨e₂, k₂, s₂⟩ := exists_one (r := fun j => r j + ℓ)
+  obtain ⟨e₂, stage₂⟩ := exists_one (r := fun j => r j + ℓ)
     L b ho hi le_rfl (.inl rfl) ((sub_le_sub_left hl _).trans hD) hH hR hℓ hg
     (fun j => add_nonneg (hr j) hℓ) (fun j => by
       rw [two_mul, add_assoc]
       exact add_le_add (hub j) le_rfl)
     (fun z j i => z.2.val_bound b j i)
-  have hk := k₁.comp k₂
+  have hk := stage₁.1.comp stage₂.1
   rw [← two_mul] at hk
   refine use _ _ _ _ hk (fun W z hz j => ?_)
-  obtain ⟨hz₁,hz₂⟩ := k₂.sees_sup.mp hz
-  refine ((s₁ W _ hz₁ j).add (s₂ W z hz₂ j)).congr <| .of_forall fun _ => funext fun _ => ?_
+  have hsees := stage₂.1.sees_sup.mp hz
+  refine ((stage₁.2 W _ hsees.1 j).add (stage₂.2 W z hsees.2 j)).congr <|
+    .of_forall fun _ => funext fun _ => ?_
   exact sub_add_sub_cancel _ _ _
 
 /-- Shadow lemma. There is an extension with fresh box variables of type
@@ -554,16 +576,16 @@ private theorem tile_bound (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
     refine (log_range_le v b.equivFun b.equivFun.injective
       (fun _ => -exp (R+ℓ+ℓ)) (fun _ => exp (R+ℓ+ℓ) + p - 1) ?_).trans ?_
     · intro t i
-      obtain ⟨hz1,hz2⟩ := ModO.rep_bound b (g (proj t)) i
-      have hzlo : 0 ≤ (b.equivFun (z (proj t)) i : ℝ) := by exact_mod_cast hz1
+      have hzBounds := ModO.rep_bound b (g (proj t)) i
+      have hzlo : 0 ≤ (b.equivFun (z (proj t)) i : ℝ) := by exact_mod_cast hzBounds.1
       have hzhi : (b.equivFun (z (proj t)) i : ℝ) + 1 ≤ p := by
-        exact_mod_cast Int.add_one_le_iff.mpr hz2
-      obtain ⟨hl,hh⟩ := abs_le.mp (t.2.val_bound b () i)
+        exact_mod_cast Int.add_one_le_iff.mpr hzBounds.2
+      have hval := abs_le.mp (t.2.val_bound b () i)
       simp only [v, map_add, Pi.add_apply, Int.cast_add]
       -- The tile ranges from 0 to p − 1. The shadow adds at most one radius on each side.
-      refine ⟨hl.trans (le_add_of_nonneg_right hzlo), ?_⟩
+      refine ⟨hval.1.trans (le_add_of_nonneg_right hzlo), ?_⟩
       rw [le_sub_iff_add_le, add_assoc]
-      exact add_le_add hh hzhi
+      exact add_le_add hval.2 hzhi
     · have span (r : ℝ) : r + p - 1 + r + 1 = p + 2 * r := by
         rw [add_right_comm, sub_add_cancel, add_comm r, add_assoc, two_mul]
       simp [Nat.card_eq_fintype_card, span]
@@ -575,15 +597,16 @@ private theorem tile_bound (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
   refine ((hu.sup_right e).mono ?_ (sup_le_sup_right bot_le _)).weaken
     (Asymptotic.const_le.mpr (mul_le_mul_of_nonneg_left hcard (mul_nonneg c.J.mass_pos.le hd)))
   refine le_iff.mpr fun W t ht => ?_
-  obtain ⟨ht,he⟩ := World.sees_sup.mp ht
-  obtain ⟨ha,hat⟩ := World.sees_tap.mp ht
+  have hsup := World.sees_sup.mp ht
+  have hread := World.sees_tap.mp hsup.1
+  have ha := hread.1
   have htv : W.HasTapMod c d 0 (fun i w => v (t i w)) :=
     World.hasTapMod_of_at (ha.typed (.of_forall fun _ => hv.mono c.le)) (ha.zero.map _)
-      hat (by simp)
+      hread.2 (by simp)
   have hfz : A.Typed c.I (fun x => f x + z x) := fun _ _ h => by
     simp only [hf h, hz.mono c.le h]
   refine k.sees.mpr ⟨ha, World.sees_tapMod_of hfz (ha.map k.loc_ev) ?_⟩
-  refine ((hs W t he ()).add htv).congr (.of_forall fun _ => funext fun _ => ?_)
+  refine ((hs W t hsup.2 ()).add htv).congr (.of_forall fun _ => funext fun _ => ?_)
   simp [v, z, ← add_assoc]
 
 private theorem tile_small (a n d D R : ℝ) (ha : 0 ≤ a) (hn : 0 ≤ n) (ε : ℝ) (hε : 0 < ε) :
@@ -604,16 +627,24 @@ private theorem tile_small (a n d D R : ℝ) (ha : 0 ≤ a) (hn : 0 ≤ n) (ε :
   refine ⟨4*t, by positivity, ?_⟩
   have hx : log (p + 2 * exp (R+4*t+4*t)) ≤ log p + 2*exp R * exp (-t) := by
     refine log_le_log_add (by positivity) hp0 (le_of_eq ?_)
-    rw [show R+4*t+4*t = R + -t + log p by unfold t; ring, exp_add, exp_add, exp_log hp0]
-    ring
+    have time : 9 * t = log p := mul_div_cancel₀ _ (by norm_num : (9 : ℝ) ≠ 0)
+    have delay : R+4*t+4*t = R + -t + log p := by
+      rw [← time, add_assoc, add_assoc, ← add_mul, ← sub_eq_neg_add, ← sub_one_mul]
+      norm_num
+    rw [delay, exp_add, exp_add, exp_log hp0]
+    ac_rfl
   calc
     _ ≤ a * (n * (log p + 2*exp R * exp (-t))) + 2 * fee n d D R (4*t) := by gcongr
     _ = a*n*log p + C*exp (-t) := by
       unfold C fee
-      grind
+      rw [neg_div, mul_div_cancel_left₀ _ (by norm_num : (4 : ℝ) ≠ 0),
+        ← mul_assoc a, mul_add, add_mul (a * n * _) _ (exp (-t)), add_assoc,
+        mul_assoc (a * n), mul_assoc 2 (d * n * _)]
     _ ≤ _ := by
       refine add_le_add le_rfl ((le_div_iff₀ (log_pos hp1)).mpr ?_)
-      grind only
+      rw [mul_mul_mul_comm, show 9 * t = log p from
+        mul_div_cancel₀ _ (by norm_num : (9 : ℝ) ≠ 0), mul_comm (log p)] at he
+      exact he
 
 /-- Add an independent tile to a fixed integral signal and exact-tap the sum on
 a subsector. This costs at most the price of tapping the tile alone, plus
@@ -624,13 +655,17 @@ theorem tile_ub (b : Module.Basis S ℤ (𝓞 K))
       (tapMod c d 0 (fun x => f x.1 + ModO.rep b x.2) :
         Read L (fun _ => A.prod (Env.atom c.J (ModO K p)))).UB ⊥
         (Asymptotic.const u (c.J.mass * d * Module.finrank ℚ K * log p + ε / log p)) := by
-  obtain ⟨R,hR,hb⟩ := exists_bound b f
+  obtain ⟨R, bounds⟩ := exists_bound b f
+  have hR := bounds.1
+  have hb := bounds.2
   let := Fintype.ofFinite S
   have hcard : Module.finrank ℚ K = Nat.card S := by
     rw [← RingOfIntegers.rank, Module.finrank_eq_card_basis b, Nat.card_eq_fintype_card]
   filter_upwards [tile_small _ (Nat.card S) d (c.I.hi - c.I.lo) R (mul_nonneg c.J.mass_pos.le hd)
     (by positivity) ε hε] with p hp
-  obtain ⟨ℓ,hℓ,h⟩ := hp
+  obtain ⟨ℓ, budget⟩ := hp
+  have hℓ := budget.1
+  have h := budget.2
   intro _ ι u L
   refine (tile_bound L b hd hR hℓ (hf.comp Env.local_fst) (fun x => hb x.1) p
     (Env.local_atom.mp Env.local_snd)).weaken (Asymptotic.const_le.mpr ?_)

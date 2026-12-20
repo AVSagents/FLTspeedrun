@@ -213,8 +213,11 @@ theorem near {P : ℤ → Prop} (hw : 0 < w) (ht : ∑ i, b i ≤ N) (hg : GateO
     · intro c hc
       obtain ⟨ha,hv⟩ := (hB c).mp hc
       exact fiber (fun i => Classical.choice (exhibit (c i))) h hw hg ha hv
-    · rw [← add_mul]
-      exact Nat.mul_le_mul_right _ (by unfold patchBits; lia)
+    · rw [← add_mul, patchBits, ← Nat.mul_assoc]
+      apply Nat.mul_le_mul_right
+      exact (Nat.add_le_add_left (Nat.le_mul_of_pos_right 2 hw) _).trans (by
+        rw [← Nat.add_mul]
+        exact Nat.mul_le_mul_right _ (by decide))
   · intro c _ hc
     let P (i : I) := Classical.choice (exhibit (c i))
     rw [← (equiv A P).sum_comp]
@@ -269,7 +272,9 @@ structure Plan (m z t : ℕ) (s : Scale) (e : ℕ) : Prop where
 variable (m z t : ℕ) (s : Scale)
 
 theorem quota_step {r} (hr : r < s.T) : p.quota z s r = p.a * p.quota z s (r+1) := by
-  rw [quota, quota, show s.T-r = s.T-(r+1)+1 by lia, pow_succ', mul_assoc]
+  rw [quota, quota, show s.T-r = s.T-(r+1)+1 by
+    rw [Nat.sub_succ]; exact (Nat.succ_pred_eq_of_pos (Nat.sub_pos_of_lt hr)).symm,
+    pow_succ', mul_assoc]
 
 theorem quota_end : p.quota z s s.T = s.N * s.B z * s.B 1 := by simp [quota, terminals]
 
@@ -279,7 +284,7 @@ variable {p m z t s} {e : ℕ} (π : p.Plan m z t s e)
 include π
 
 theorem quota_drop {r} (hr : r < s.T) : p.quota z s (r+1) < p.quota z s r := by
-  have ha : 1 < p.a := by rw [π.shrink]; exact Nat.one_lt_two_pow (by lia)
+  have ha : 1 < p.a := by rw [π.shrink]; exact Nat.one_lt_two_pow (Nat.succ_ne_zero _)
   rw [quota_step p z s hr]
   have hp : 0 < p.quota z s (r+1) :=
     Nat.mul_pos (Nat.pow_pos p.apos)
@@ -346,7 +351,8 @@ theorem advance [HasPanelCert] [HasOpenLift] [SparseGenus]
     (sep : SepScheme (area m s r) p.rate p.K) (hsep : Nat.card sep.alphabet ≤ (area m s r + 2)^e) :
     Nonempty (p.Stage m z t s S (r+1)) := by
   have hw := π.basic_width r
-  have h4 : 4 ≤ width t s r := by have := p.kpos; lia
+  have h4 : 4 ≤ width t s r :=
+    le_trans (by decide : 4 ≤ 12) ((Nat.le_mul_of_pos_right _ p.kpos).trans hw)
   have hpos : 0 < width t s r := Nat.lt_of_lt_of_le (by decide) h4
   choose L ref ready using fun x =>
     reset (u.well x) h4 (hb x) sep hsep (π.labels_ok hr.le u.dim_le)
@@ -381,7 +387,8 @@ theorem advance [HasPanelCert] [HasOpenLift] [SparseGenus]
     constructor
     · rw [← Kit.Refines.value (fun i => refines (a i))] at hn
       have drop := π.quota_drop hr
-      exact hn.trans_budget (Step.near (fun i => h (a i)) hpos ht' u.ok hb') drop (by lia)
+      exact hn.trans_budget (Step.near (fun i => h (a i)) hpos ht' u.ok hb') drop
+        (drop.trans_le (Nat.le_mul_of_pos_left _ (by decide)))
     · rw [ite_eq_right (Nat.succ_ne_zero _)]
       exact Step.budgeted (fun i => h (a i)) hpos ht (p.quota_step _ _ hr).le (π.depth_ok hr.le)
 
@@ -417,7 +424,7 @@ theorem compress [HasPanelCert] [HasOpenLift] [SparseGenus]
   induction r with
   | zero => exact π.start hb hs
   | succ r ih =>
-    obtain ⟨u⟩ := ih (by lia)
+    obtain ⟨u⟩ := ih (Nat.le_of_succ_le hr)
     obtain ⟨sp,hsp⟩ := sep (area m s r)
     refine π.advance hr u ?_ sp hsp
     intro x
@@ -438,23 +445,25 @@ theorem plan (e : ℕ) (ha : p.a = 2^(m+1))
     (patch : ∀ᶠ w in atTop, Patch.CanExpand p.K p.M p.L p.H w) :
     ∃ T, ∀ s : Scale, T ≤ s.T → p.Plan m z t s e := by
   obtain ⟨w,hw⟩ := eventually_atTop.mp patch
-  refine ⟨m + (t+50) + z + e + p.K + p.a + p.L + w + 4*p.a*p.K + 12*p.K +
-    (p.K*p.q^p.K + p.B + (p.H+p.M)*2 + (p.K+1)), fun s hs => ?_⟩
-  have hm : m ≤ s.T := by lia
-  have ht : t+50 ≤ s.T := by lia
-  have hK : p.K ≤ s.T := by lia
+  -- A maximum keeps the independent lower bounds on the scale separate.
+  let costs := p.K*p.q^p.K + p.B + (p.H+p.M)*2
+  refine ⟨max (max (max m (t+50)) (max z e))
+    (max (max (max p.K p.a) (max p.L w))
+      (max (max (4*p.a*p.K) (12*p.K)) (max costs (p.K+1)))), fun s hs => ?_⟩
+  simp only [max_le_iff] at hs
+  obtain ⟨⟨⟨hm,ht⟩,hz,he⟩, ⟨⟨hK,ha'⟩,hL,hw'⟩, ⟨hrsv,hwide⟩,hc,hend⟩ := hs
   have hT : s.T ≤ s.B 1 := by diag_bound s
   have hlo (r) : s.B 1 ≤ width t s r :=
-    (s.B_mono (by lia : 1 ≤ t+1)).trans (Nat.le_mul_of_pos_left _ (Nat.pow_pos (by decide)))
+    (s.B_mono (Nat.succ_pos t)).trans (Nat.le_mul_of_pos_left _ (Nat.pow_pos (by decide)))
   have hhi {r} (hr : r ≤ s.T) : width t s r ≤ s.B (t+13) := by
-    rw [show t+13 = 12+(t+1) by lia, s.B_add 12, s.B_eq 12, pow_mul]
+    rw [show t+13 = 12+(t+1) by rw [Nat.add_comm 12], s.B_add 12, s.B_eq 12, pow_mul]
     exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hr)
   have slack (C Z : ℕ) (h : Z+C ≤ s.B 1) {r} (hr : r ≤ s.T) : Z + C * width t s r ≤ s.B (t+14) := by
-    rw [show t+14 = 1+(t+13) by lia, s.B_add 1]
+    rw [show t+14 = 1+(t+13) by rw [Nat.add_comm 1], s.B_add 1]
     refine le_trans ?_ (Nat.mul_le_mul_right _ h)
     rw [add_mul]
     exact Nat.add_le_add (Nat.le_mul_of_pos_right _ (s.B_pos _)) (Nat.mul_le_mul_left _ (hhi hr))
-  refine ⟨ha, by lia, ?_, fun r => le_trans (by lia) (hlo r), ?_, ?_, ?_, ?_,
+  refine ⟨ha, hrsv.trans hT, ?_, fun r => (hwide.trans hT).trans (hlo r), ?_, ?_, ?_, ?_,
     by unfold dim; diag_bound s, ?_, ?_⟩
   · rw [s.B_eq m, ← pow_add, s.B_add]
     apply Nat.pow_le_pow_right (by decide)
@@ -463,23 +472,25 @@ theorem plan (e : ℕ) (ha : p.a = 2^(m+1))
     exact Nat.add_le_add_right (Nat.le_mul_of_pos_left _ (s.B_pos _)) _
   · intro r hr
     rw [buffer, patchBits, ← mul_assoc]
-    exact (slack _ _ (by lia) hr).trans ((s.B_mono (by lia : t+14 ≤ t+50)).trans
-      (Nat.le_mul_of_pos_left _ (Nat.pow_pos (by lia))))
+    exact (slack _ _ (hc.trans hT) hr).trans
+      ((s.B_mono (Nat.add_le_add_left (by decide : 14 ≤ 50) t)).trans
+        (Nat.le_mul_of_pos_left _ (Nat.pow_pos (Nat.succ_pos _))))
   · intro r hr
     rw [depth, patchBits, width, quota, terminals, Scale.D, pow_two,
       show ∀ a b c d : ℕ, a * (b * (s.N * c * d)) = s.N * (a * (b * (c*d)))
         from fun _ _ _ _ => by ac_rfl]
     apply Nat.mul_le_mul_left
     rw [s.B_eq (t+1), s.B_eq z]
-    diag_bound s [hr, show p.L ≤ s.T by lia, show t+1 ≤ s.T by lia,
-      show p.a ≤ s.T by lia, show z ≤ s.T by lia]
+    have ht' := (Nat.add_le_add_left (by decide : 1 ≤ 50) t).trans ht
+    diag_bound s [hr,hL,ht',ha',hz]
   · intro r d hr hd
     refine le_trans ?_ (Nat.pow_le_pow_right (by decide) (hlo r))
     rw [overhead, cap, area, s.B_eq m, s.B_eq (t+50)]
-    diag_bound s [hm,ht,show e ≤ s.T by lia,hK,hr,hd]
+    diag_bound s [hm,ht,he,hK,hr,hd]
   · intro r
-    exact hw _ ((le_trans (by lia : w ≤ s.B 1) (hlo r)).trans (by unfold patchBits; lia))
-  · simpa using (slack (p.K+1) 0 (by lia) le_rfl).trans (s.B_mono (by lia : t+14 ≤ t+100))
+    exact hw _ (((hw'.trans hT).trans (hlo r)).trans (Nat.le_mul_of_pos_left _ (by decide)))
+  · simpa using (slack (p.K+1) 0 (by simpa using hend.trans hT) le_rfl).trans
+      (s.B_mono (Nat.add_le_add_left (by decide : 14 ≤ 100) t))
   · rw [cap, s.B_eq (t+50)]
     diag_bound s [hK,ht]
 

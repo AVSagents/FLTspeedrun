@@ -407,7 +407,7 @@ theorem size [HasOpenLift] {x : Fin b → Bool} (c : A.output.Cfg x) : c.rows.ca
 
 theorem tiles (hw : 12*p.K ≤ w) : Nat.card A.output.R ≤ 2^(6*w) := by
   have hd : Nat.card U.Desc ≤ 2^w :=
-    (card_desc U).trans ((Nat.pow_le_pow_left (by lia) _).trans h.ready.vocabulary)
+    (card_desc U).trans ((Nat.pow_le_pow_left (Nat.le_succ _) _).trans h.ready.vocabulary)
   have ht : Nat.card A.Tag ≤ 2^w * 2^(2 * patchBits w) :=
     card_semidirect hd fun d => (Nat.card_fin _).trans_le (h.count d)
   have hv (t : A.Tag) : Nat.card (A.win t).V ≤ 2^w :=
@@ -415,7 +415,9 @@ theorem tiles (hw : 12*p.K ≤ w) : Nat.card A.output.R ≤ 2^(6*w) := by
       (hw.trans Nat.lt_two_pow_self.le))
   refine (card_semidirect ht hv).trans ?_
   rw [← pow_add, ← pow_add]
-  exact Nat.pow_le_pow_right (by decide) (by unfold patchBits; lia)
+  apply Nat.pow_le_pow_right (by decide)
+  -- The tag and the vertex together use 1 + 4 + 1 copies of the width.
+  rw [patchBits, ← Nat.mul_assoc, Nat.add_comm w, Nat.add_assoc, ← Nat.two_mul, ← Nat.add_mul]
 
 omit h in
 private theorem full_records {E : Type} {L : Deck b E} {t m k : ℕ} (hc : Nat.card L.R ≤ m)
@@ -437,7 +439,14 @@ theorem records (hw : 12*p.K ≤ w) (t : ℕ) :
       (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.succ_le_succ hr))))
   refine (full_records (h.tiles hw) hs).trans ?_
   rw [← pow_add]
-  exact Nat.pow_le_pow_right (by decide) (by unfold patchBits; ring_nf; lia)
+  apply Nat.pow_le_pow_right (by decide)
+  -- Reserve 6 units for the tile and 2000 for the state at each level.
+  rw [patchBits, ← Nat.mul_assoc, Nat.mul_right_comm 1000]
+  rw [Nat.mul_left_comm (t+1) 4096, ← Nat.mul_assoc 4096]
+  refine (Nat.add_le_add_right (Nat.mul_le_mul_right w
+    (Nat.le_mul_of_pos_right 6 (Nat.succ_pos t))) _).trans ?_
+  rw [← Nat.add_mul, ← Nat.add_mul]
+  exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
 
 theorem desc_cost (d : U.Desc) (f : D) : |d.cost f| ≤ (p.K:ℤ)*Z := by
   let := Fintype.ofFinite d.W.V
@@ -454,26 +463,33 @@ theorem charge_bound (hz : p.buffer w ≤ Z) (d : U.Desc) (i : A.J d) (f : Exten
   unfold buffer at hz
   have he : |(A.alt d i).e| ≤ Z := by
     have hL := Nat.mul_le_mul_right (patchBits w) (p.LH.trans (Nat.le_add_right _ p.M))
-    have hZ : (p.H+p.M)*patchBits w ≤ Z := by lia
+    have hZ := (Nat.le_add_left ((p.H+p.M)*patchBits w) _).trans hz
     refine abs_le.mpr ⟨le_trans ?_ (h.alt d i).lower, (h.alt d i).upper.trans ?_⟩
     · rw [neg_mul, neg_le_neg_iff]
       exact_mod_cast hL.trans hZ
     · exact_mod_cast hZ
   rw [h.charge, tariff, add_mul]
   have hn : (0:ℤ) ≤ p.K * Z := by positivity
-  refine four_bound (fun f => (h.desc_cost d f).trans (by lia)) ?_ ?_ ?_ ?_ _
+  -- The first K copies of Z pay for the old charge. Each other
+  -- coordinate uses at most one of the two remaining copies.
+  have base : p.K * (Z:ℤ) ≤ p.K * (Z:ℤ) + 2*Z := le_add_of_nonneg_right (by positivity)
+  have one : (Z:ℤ) ≤ 2*Z := (le_add_of_nonneg_right (Int.natCast_nonneg _)).trans_eq
+    (two_mul _).symm
+  have extra := one.trans (le_add_of_nonneg_left hn)
+  have budget := (Nat.le_add_right (p.K*p.q^p.K + p.B) _).trans hz
+  refine four_bound (fun f => (h.desc_cost d f).trans base) ?_ ?_ ?_ ?_ _
   · rw [abs_of_nonneg (by positivity)]
     have : d.mass p.q ≤ p.K * p.q^p.K := by
       rw [Desc.mass, Knit.mass, ← d.tab_row, Multiset.map_tab]
       exact mass_le p d (fun v => U.heat (d.row v)) (fun _ => h.ready.heat _)
-    lia
-  · simpa [abs_neg] using (h.desc_cost ..).trans (by lia)
+    exact (Int.ofNat_le.mpr (this.trans ((Nat.le_add_right ..).trans budget))).trans extra
+  · simpa [abs_neg] using (h.desc_cost ..).trans base
   · rw [abs_of_nonneg (by positivity)]
     have : (p.B:ℤ) * p.low w (A.alt d i).e ≤ p.B := by
       exact_mod_cast Nat.mul_le_mul_left p.B (p.low_le_one w (A.alt d i).e) |>.trans
         (Nat.mul_one _).le
-    lia
-  · exact (abs_add_le ..).trans (add_le_add (h.desc_cost ..) (he.trans (by lia)))
+    exact this.trans ((Int.ofNat_le.mpr ((Nat.le_add_left ..).trans budget)).trans extra)
+  · exact (abs_add_le ..).trans (add_le_add (h.desc_cost ..) (he.trans one))
 
 theorem well [HasOpenLift] (hw : 12*p.K ≤ w) (hz : p.buffer w ≤ Z) :
     Well A.output.full p.K (4096*w) ((p.K+2)*Z) (12*n) where

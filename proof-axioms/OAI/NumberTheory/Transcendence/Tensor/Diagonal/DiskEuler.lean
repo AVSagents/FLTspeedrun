@@ -72,7 +72,11 @@ private theorem area_aux (x y c : Fin (n+1) → ℚ)
     rw [List.ofFn_succ, area_cons, List.sum_ofFn,
       Fin.sum_univ_succ x, Fin.sum_univ_succ y,
       Fin.sum_univ_succ (fun i => (2*c i + x i)*y i)]
-    grind [wedge, Prod.fst_sum, Prod.snd_sum]
+    -- Subtract the tail formula. The two cross terms supply the
+    -- contribution from the initial edge.
+    rw [← ht, sub_eq_iff_eq_add.mp hs]
+    simp only [wedge, Prod.fst_sum, Prod.snd_sum]
+    grobner
 
 theorem area_formula [NeZero n] (x y c : Fin n → ℚ)
     (hc : ∀ i, c (i+1) - c i = x i) (hy : ∑ i, y i = 0) :
@@ -291,7 +295,10 @@ theorem integrate (h : n.g.Disk n.boundary) (x : Dart V → ℚ) (hx : n.g.Flow 
     simp only [c', hr]
     linear_combination (norm := grind only) hc' (n.g.flip d) - he d / 2 + hx.neg d hnot / 2
   have trace (i : Fin b) : c' (n.t i) = z i + (r-z 0) := by
-    dsimp [c']; linear_combination (norm := grind only) hs i / 2
+    have h := hs i
+    rw [add_sub_add_right_eq_sub, ← mul_sub] at h
+    dsimp [c']
+    rw [← h, mul_div_cancel_left₀ _ (by decide : (2:ℚ) ≠ 0), sub_sub_cancel]
   have gradient (d : Dart V) : c' (rot d) - c' d = x d := by simpa [c', rot_apply] using hc' d
   refine ⟨⟨c',mem⟩, funext gradient, ?_, ?_⟩
   · exact (trace 0).trans (by rw [add_comm, sub_add_cancel])
@@ -311,8 +318,10 @@ theorem integrated_area (c : n.C) (hf : n.Follows c.val)
   let f d := (2*c.val d + deriv c.val d)*y d
   have hn (d : Dart V) (hd : d ∉ n.boundary) : f (n.g.flip d) = - f d := by
     have h : c.val (rot (n.g.flip d)) = c.val d := c.property d hd
-    simp only [f, hy.neg d hd, deriv, h, n.cross c hd]
-    grind only
+    have factor (a b : ℚ) : 2*a + (b-a) = a+b := by
+      rw [two_mul, add_assoc, add_sub_cancel]
+    simp only [f, hy.neg d hd, deriv, h, n.cross c hd, factor]
+    rw [mul_neg, add_comm]
   have hs := sum_boundary_eq n.nodup n.fixed_of_mem hn
   rw [← Fintype.sum_prod_type, boundary, List.map_ofFn, List.sum_ofFn] at hs
   exact hs.symm

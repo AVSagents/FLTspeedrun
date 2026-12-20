@@ -135,14 +135,14 @@ theorem bound_le_mean (he : 0 ≤ e) (hb : 0 < b) (d : Inputs K → ℕ) (n : �
       rw [mul_div_assoc]
       apply le_trans (mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right (count_ge k) hb.le)
         (div_nonneg he (by norm_num)))
-      exact le_of_eq (by dsimp [k]; grind only)
+      exact le_of_eq (by
+        rw [← mul_div_assoc, ← mul_assoc, div_mul_cancel₀ _ two_ne_zero, div_mul_eq_mul_div])
 
 theorem bound_zero (e a : ℝ) (ha : 0 ≤ a) :
     bound (K := K) e (0, fun _ => a) = (2*(K:ℝ) - √(2*(K:ℝ)))/2 * (e*a) := by
   have h : ∑ i : Inputs K, sign i * a = 0 := by simp [Fintype.sum_prod_type, sign]
   simp [bound,h]
-  rw [sqrt_mul_self ha]
-  grind only
+  rw [sqrt_mul_self ha, ← sub_mul, div_mul_eq_mul_div, div_mul_eq_mul_div, mul_left_comm]
 
 end OAI.NumberTheory.Beal.Degree.Segre
 
@@ -165,8 +165,10 @@ theorem segreTheory [Costs] : SegreTheory where
     simp only [net, g, Trial.scores, T, ← Finset.sum_mul]
     have hsum : 0 ≤ (∑ i, (l i:ℝ)) - ∑ i, (k i:ℝ) :=
       sub_nonneg.mpr (Finset.sum_le_sum (fun i _ => Nat.cast_le.mpr (hkl i)))
-    have he0 := he j
-    linear_combination (norm := grind only) e j / (b ω) * count_lip hkl +
-      mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right (hes j) hb.le) hsum
+    -- The extra penalty is bounded by the extra weight at the common rate.
+    rw [sub_le_sub_iff, add_comm, ← sub_le_sub_iff, ← mul_sub, ← sub_mul,
+      mul_comm _ (s j / b ω)]
+    exact (mul_le_mul_of_nonneg_left (count_lip hkl) (div_nonneg (he j) hb.le)).trans
+      (mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_right (hes j) hb.le) hsum)
 
 end OAI.NumberTheory.Beal.Degree

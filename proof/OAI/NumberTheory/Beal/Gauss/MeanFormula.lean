@@ -78,8 +78,7 @@ private theorem slice {b : Box H a} {v t} (h : b.Covers i v t) :
     fun _ => (b.continuous_av _).comp continuous_subtype_val,
     fun _ _ => (b.continuous_price _ _).comp continuous_subtype_val⟩, ?_, fun s => s.property⟩
   intro p
-  obtain ⟨s,ha,hq⟩ := h p
-  exact ⟨⟨s,fun x => (ha (i x)).trans (p.av_map x)⟩,ha,hq⟩
+  exact (h p).elim fun s e => ⟨⟨s, fun x => (e.1 (i x)).trans (p.av_map x)⟩, e⟩
 
 end Box
 
@@ -92,9 +91,10 @@ variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
 private theorem charge_witness (pf : H.ProductFormula)
     {t} (ht : 0 < t) (b : FinPlace K → Box H a) (hb : ∀ v, (b v).Covers i v t)
     (r : Test i) (V : Finset (FinPlace K)) : ∃ s, 0 ≤ charge t b r V s := by
-  obtain ⟨p,h⟩ := descend pf i r.L r.ne r.int r.arch V ht
-  choose s _ hs using fun v => hb v (p v)
-  exact ⟨s,sub_nonneg.mpr (by simpa only [Box.loss, hs])⟩
+  refine (descend pf i r.L r.ne r.int r.arch V ht).elim fun p h => ?_
+  refine ⟨fun v => (hb v (p v)).choose, sub_nonneg.mpr (le_trans ?_ h)⟩
+  refine le_of_eq (Finset.sum_congr rfl fun v _ => ?_)
+  rw [Box.loss, (hb v (p v)).choose_spec.2]
 
 variable [IsAlgClosed A]
 
@@ -103,17 +103,17 @@ private theorem thermal (pf : H.ProductFormula) (he : Extending a) (i : K →+* 
       (0 < t → (∀ v, (b v).Base i v t) ∧ ∀ (r : Test i) (V : Finset (FinPlace K)),
         ∑ v ∈ V, v.place.weight * M v ((b v).loss r) ≤ t * 𝔼 σ, r.M σ) := by
   classical
-  obtain ⟨u,hu,eq⟩ : ∃ u : ℝ, 0 < u ∧ (0 < t → t = u) := by
-    by_cases h : 0 < t
-    · exact ⟨t,h,fun _ => rfl⟩
-    exact ⟨1,zero_lt_one,fun ht => (h ht).elim⟩
+  -- Only positive temperatures carry constraints. Use the unit box elsewhere.
+  let u := if 0 < t then t else 1
+  have hu : 0 < u := by unfold u; split <;> first | assumption | exact zero_lt_one
+  have eq (ht : 0 < t) : t = u := by simp [u, ht]
   choose b₀ hb₀ using fun v => exists_box he H i v u
   choose b hb base using fun v => Box.slice (hb₀ v u hu le_rfl)
-  let S := {f | ∃ (r : Test i) (V : Finset (FinPlace K)), f = charge u b r V}
-  have hz : 0 ∈ S := ⟨unitTest i,∅,funext fun s => by simp [charge,unitTest]⟩
+  let S := Set.range (fun p : Test i × Finset (FinPlace K) => charge u b p.1 p.2)
+  have hz : 0 ∈ S := ⟨(unitTest i, ∅), funext fun s => by simp [charge,unitTest]⟩
   have ha : ∀ f ∈ S, ∀ g ∈ S, ∃ h ∈ S, ∀ s, h s ≤ f s + g s := by
-    rintro _ ⟨r,V,rfl⟩ _ ⟨q,W,rfl⟩
-    refine ⟨_,⟨r.prod q,V ∪ W,rfl⟩,fun s => ?_⟩
+    rintro _ ⟨⟨r,V⟩,rfl⟩ _ ⟨⟨q,W⟩,rfl⟩
+    refine ⟨_,⟨(r.prod q,V ∪ W),rfl⟩,fun s => ?_⟩
     have mono (p : Test i) {U} (h : U ⊆ V ∪ W) : charge u b p (V ∪ W) s ≤ charge u b p U s :=
       sub_le_sub le_rfl (Finset.sum_le_sum_of_subset_of_nonneg h
         fun v _ _ => mul_nonneg v.place.weight_pos.le ((b v).nonneg _ _))
@@ -123,19 +123,19 @@ private theorem thermal (pf : H.ProductFormula) (he : Extending a) (i : K →+* 
       Pi.add_apply, Finset.expect_add_distrib, mul_add, Finset.sum_add_distrib]
     exact add_sub_add_comm ..
   have hw : ∀ f ∈ S, ∀ ε : ℝ, 0 < ε → ∃ s, 0 ≤ f s + ε := by
-    rintro _ ⟨r,V,rfl⟩ ε hε
+    rintro _ ⟨⟨r,V⟩,rfl⟩ ε hε
     exact (charge_witness pf hu b hb r V).imp fun _ h => add_nonneg h hε.le
   have hc : ∀ f ∈ S, Mean.Bdd f := by
-    rintro _ ⟨r,V,rfl⟩
+    rintro _ ⟨⟨r,V⟩,rfl⟩
     exact Mean.bdd_of_continuous (continuous_const.sub
       (continuous_finsetSum _ (fun v _ => continuous_const.mul
         (((b v).continuous_loss _).comp (continuous_apply _)))))
-  obtain ⟨n,hn⟩ := Mean.solve S hz ha hw hc
+  refine (Mean.solve S hz ha hw hc).elim fun n hn => ?_
   choose M hr hm using fun v => (n.map (fun s => s v)).exists_regular
   refine ⟨b,M,hr,fun ht => ?_⟩
   rw [eq ht]
   refine ⟨base, fun r V => ?_⟩
-  have h := hn _ ⟨r,V,rfl⟩
+  have h := hn _ ⟨⟨r,V⟩,rfl⟩
   unfold charge at h
   rw [n.sub, n.const, n.sum V (fun v s => v.place.weight * (b v).loss r (s v)), sub_nonneg] at h
   refine le_trans (le_of_eq (Finset.sum_congr rfl fun v _ => ?_)) h
@@ -192,7 +192,9 @@ private theorem cold (pf : H.ProductFormula) (he : Extending a) (i : K →+* A) 
 public theorem core_of_prices [CharZero B] (pf : H.ProductFormula)
     (he : Extending a) (i : K →+* A) :
     ∃ S : System i, Core S := by
-  obtain ⟨p,hp,eq⟩ := cold pf he i
+  refine (cold pf he i).elim fun p h => ?_
+  have hp := h.1
+  have eq : Exact H a p := h.2
   choose b M hr hm using thermal pf he i
   let S : System i := {
     B := B

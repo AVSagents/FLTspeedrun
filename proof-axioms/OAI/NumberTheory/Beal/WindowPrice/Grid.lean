@@ -48,31 +48,33 @@ def solo (tap : TapList X) (win : D → Win K A) (base : D → Band) (top : D �
 
 variable [Finite X] [Nonempty X]
 
-theorem exists_match (t : Test K A) (ht : t.Literal) :
-    ∃ (D : Type) (_ : Fintype D) (P : Mux K A Unit D 1), P.Match t := by
+/-- Build the matching protocol by induction, passing its index type and its
+enumeration together to the next step. -/
+private theorem with_match (t : Test K A) (ht : t.Literal) {R : Prop}
+    (use : ∀ (D : Type) [Fintype D] (P : Mux K A Unit D 1), P.Match t → R) : R := by
   induction t using Test.induct2 with
   | zero =>
-    refine ⟨Empty, inferInstance, solo 0 Empty.elim Empty.elim Empty.elim, ?_⟩
+    refine use Empty (solo 0 Empty.elim Empty.elim Empty.elim) ?_
     constructor <;> simp [windows, solo]
   | tap a h =>
     obtain ⟨hm, hj⟩ := ht a h (by simp [Test.tap, Test.run])
     have : NeZero a.m := ⟨hm⟩
-    refine ⟨Empty, inferInstance,
-      solo (TapList.ask (fun x => modO a.m (a.x x)) h) Empty.elim Empty.elim Empty.elim,
-      by simp, by simp, ?_⟩
+    refine use Empty
+      (solo (TapList.ask (fun x => modO a.m (a.x x)) h) Empty.elim Empty.elim Empty.elim)
+      ⟨by simp, by simp, ?_⟩
     intro v κ L g d
     simp [windows, solo, Tap.read, Read.tapMod_ne_zero, hj]
     exact Probe.read_tap (.of_forall fun _ => a.typed.post (modO _)) _
   | win w B h =>
-    refine ⟨Unit, inferInstance, solo 0 (fun _ => w) (fun _ => B) (fun _ => h), ?_⟩
+    refine use Unit (solo 0 (fun _ => w) (fun _ => B) (fun _ => h)) ?_
     constructor <;> simp [windows, solo]
   | add t t' ih ih' =>
-    obtain ⟨D, _, P, hP⟩ := ih (fun a d h => ht a d (by simp [h]))
-    obtain ⟨D', _, Q, hQ⟩ := ih' (fun a d h => ht a d (by simp [h]))
+    refine ih (fun a d h => ht a d (by simp [h])) fun D _ P hP => ?_
+    refine ih' (fun a d h => ht a d (by simp [h])) fun D' _ Q hQ => ?_
     let R := solo (P.tap () + Q.tap ()) (Sum.elim P.win Q.win)
       (Sum.elim P.base Q.base)
       (Sum.elim (fun i => P.top i 0) (fun i => Q.top i 0))
-    refine ⟨D ⊕ D', inferInstance, R, ?_, ?_, ?_⟩
+    refine use (D ⊕ D') R ⟨?_, ?_, ?_⟩
     · intro p hp
       obtain ⟨hp, hq⟩ := (Test.all_add ..).mp hp
       exact Sum.rec (hP.win p hp) (hQ.win p hq)
@@ -83,6 +85,10 @@ theorem exists_match (t : Test K A) (ht : t.Literal) :
       rw [map_add, map_add, Test.read_add, hP.read, hQ.read, e, Test.read_add,
         show R.tap () = _ + _ from rfl, map_add, TapList.read_add]
       exact sup_sup_sup_comm ..
+
+theorem exists_match (t : Test K A) (ht : t.Literal) :
+    ∃ (D : Type) (_ : Fintype D) (P : Mux K A Unit D 1), P.Match t :=
+  with_match t ht fun D e P h => ⟨D, e, P, h⟩
 
 omit [Finite X] [Nonempty X] [NumberField K] in
 theorem solo_scale_one : P.scale 1 1 one_pos = P := by
@@ -239,9 +245,10 @@ lemma cost_grid [Nonempty X] {v : FinPlace K} {κ} (L : ScaledModel v κ) (δ : 
         rw [slot, band_grid]
         exact Finset.le_sup_of_le (Finset.mem_univ F.1) le_rfl
     · exact bot_le
-  · obtain ⟨⟨j,f⟩, rfl⟩ := (line i).surjective s
-    refine (Finset.le_sup_of_le (Finset.mem_univ ⟨i,f⟩)
-      (Finset.le_sup_of_le (Finset.mem_univ j) ?_))
+  · refine ((line i).surjective s).elim fun u e => ?_
+    subst s
+    refine (Finset.le_sup_of_le (Finset.mem_univ ⟨i,u.2⟩)
+      (Finset.le_sup_of_le (Finset.mem_univ u.1) ?_))
     rw [ite_eq_left (by rfl), slot, band_grid]
     exact le_rfl
 

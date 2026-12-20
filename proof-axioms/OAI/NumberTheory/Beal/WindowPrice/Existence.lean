@@ -23,7 +23,7 @@ include pr
 lemma cost_bdd (h : ∀ i, (b i).At v κ)
     {X : Type} [Finite X] [Nonempty X] {A : Env X} (t : Test K A) :
     Bdd (fun i => (b i).cost t) := by
-  obtain ⟨c, hc⟩ := t.exists_ub v κ
+  refine (t.exists_ub v κ).elim fun c hc => ?_
   refine Bdd.of_interval (b := c) (fun i => (h i).cost_nonneg t) fun i => ?_
   simpa only [(h i).cost_zero, zero_add] using
     (h i).cost_le_of_ub (t := t) (c := c) (t' := 0)
@@ -39,10 +39,10 @@ private lemma Aff.mean_info {f : TestPrice K → ℝ} (hf : Aff f) (h : ∀ i, (
 
 lemma mean_transfer (h : ∀ i, (b i).At v κ) : (mean p b).Transfer b := by
   refine ⟨fun hf hg he => ?_⟩
-  obtain ⟨ef,bf⟩ := hf.mean_info p h
-  obtain ⟨eg,bg⟩ := hg.mean_info p h
-  rw [ef, eg]
-  exact p.mono bf bg he
+  have f := hf.mean_info p h
+  have g := hg.mean_info p h
+  rw [f.1, g.1]
+  exact p.mono f.2 g.2 he
 
 lemma mean_at (h : ∀ i, (b i).At v κ) : (mean p b).At v κ := (mean_transfer p h).trans h
 
@@ -192,7 +192,8 @@ private lemma final_gap (V : Finset (FinPlace K)) (hc : t.Covered V) (hk : 0 < �
 /- Apply the scale-by-scale criterion to each literal test. -/
 omit m in
 private theorem literal (ht : t.Literal) : (frame Z v₀).OK t := by
-  obtain ⟨D, _, P, m⟩ := Mux.exists_match t ht
+  refine (Mux.exists_match t ht).elim fun D protocols => ?_
+  refine protocols.elim fun _ matches' => matches'.elim fun P m => ?_
   constructor
   · intro g ht
     change (frozen Z v₀ g).testPrice.cost t = _
@@ -218,8 +219,8 @@ end Pool
 public theorem from_inputs [Cone.Costs] [Degree.PenaltyTheory] [UnivBose] [Profiles]
     [Bose] (g : Gauss.Existence) (K : Type) [Field K] [NumberField K] : Nonempty (System K) := by
   have := Algebra.IsAlgebraic.trans ℚ K (AlgebraicClosure K)
-  obtain ⟨S, hs⟩ := g (algebraMap K (AlgebraicClosure K))
-  obtain ⟨Z⟩ := Gauss.exists_zoom S
+  refine (g (algebraMap K (AlgebraicClosure K))).elim fun S hs => ?_
+  refine (Gauss.exists_zoom S).elim fun Z => ?_
   let v : PPlace K 2 := Classical.ofNonempty
   exact (Pool.frame Z v.val).reduce fun _ => Pool.literal Z v.val hs
 

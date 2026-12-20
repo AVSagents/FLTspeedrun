@@ -20,6 +20,28 @@ monomial comparison rules in BoundCore.
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore
 
+section
+
+variable (s : Scale) (x y : ℕ) (a b : G)
+
+/-- A strictly smaller grade contributes at most one unit of the larger.
+Only one coefficient needs to change. -/
+public theorem addSmallLeft (h : x ≤ v s a) (h' : y ≤ v s b)
+    (hd : dom a (b.coef 1) = true) : x+y ≤ v s (b.coef (1+b.c)) := by
+  rw [v_add]
+  exact Nat.add_le_add (h.trans (lt_of_dom s _ _ hd).le) h'
+
+public theorem addSmallRight (h : x ≤ v s a) (h' : y ≤ v s b)
+    (hd : dom b (a.coef 1) = true) : x+y ≤ v s (a.coef (a.c+1)) := by
+  rw [v_add]
+  exact Nat.add_le_add h (h'.trans (lt_of_dom s _ _ hd).le)
+
+public theorem compareGrades (h : x ≤ v s a) (h' : v s b ≤ y)
+    (hd : dom a b = true) : x < y :=
+  h.trans_lt ((lt_of_dom s _ _ hd).trans_le h')
+
+end
+
 public meta section
 
 open Lean Elab Meta Tactic
@@ -40,7 +62,33 @@ deriving Inhabited
 
 private def app (n : Name) (args : Array Expr) := mkAppN (mkConst n) args
 
-private def lit (n : Nat) := mkRawNatLit n
+/-- The scale indices are sums and differences of a few powers of ten.
+Keep that structure in the proof term. Balanced digits encode a subtraction
+such as 10^1000 − 10^900 without a long string of nines. -/
+private def lit (n : Nat) : Expr := Id.run do
+  if n.log2 < 160 then return mkRawNatLit n
+  let base := 10^20
+  let mut terms := []
+  let mut x := n
+  let mut k := 0
+  while x != 0 do
+    let d := x % base
+    let neg := decide (base / 2 < d)
+    x := x / base + (if neg then 1 else 0)
+    if d != 0 then
+      terms := (k, if neg then base - d else d, neg) :: terms
+      if terms.length > 6 then return mkRawNatLit n
+    k := k + 20
+  -- Starting with the most significant digit, every partial sum is positive.
+  let mut e := none
+  for (i, c, neg) in terms do
+    let power := app ``Nat.pow #[mkRawNatLit 10, mkRawNatLit i]
+    let t := if i == 0 then mkRawNatLit c else if c == 1 then power
+      else app ``Nat.mul #[mkRawNatLit c, power]
+    e := some (match e with
+      | none => t
+      | some y => app (if neg then ``Nat.sub else ``Nat.add) #[y,t])
+  return e.getD (mkRawNatLit n)
 
 private def truth : Expr := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``true)
 
@@ -111,6 +159,12 @@ private def litCert (m : Mode) (x : Expr) (c : Nat) : MetaM Cert := do
   throwError "expected a power of two on the right"
 
 private def addGrades (m : Mode) (x : Expr) (a b : Cert) : MetaM Cert := do
+  if m.up && !m.log && a.gr.c != 0 && b.gr.c != 0 then
+    let args := #[m.s, a.x, b.x, ge a.gr, ge b.gr, a.pr, b.pr, truth]
+    if dom a.gr (b.gr.coef 1) then
+      return ⟨x, b.gr.coef (1 + b.gr.c), app ``addSmallLeft args⟩
+    if dom b.gr (a.gr.coef 1) then
+      return ⟨x, a.gr.coef (a.gr.c + 1), app ``addSmallRight args⟩
   let (a,b) ← align m a b
   let pr := app (if m.log then ``L_mul else ``R_add)
     #[m.s, toExpr m.up, a.x, b.x, ge a.gr, lit a.gr.c, lit b.gr.c, a.pr, b.pr]
@@ -252,6 +306,10 @@ private def proveIneq (hs : Array Hint) (s : Expr) (log strict : Bool) (x y : Ex
   let (pr, _) ← StateRefT'.run (s := ({} : Std.HashMap _ _)) do
     let a ← derive hs ⟨s,log,true⟩ x
     let b ← derive hs ⟨s,log,false⟩ y
+    if !log && dom a.gr b.gr then
+      let h := app ``compareGrades #[s, x, y, ge a.gr, ge b.gr, a.pr, b.pr, truth]
+      if strict then return h
+      return app ``Nat.le_of_lt #[x, y, h]
     let h ← cmp s log strict a.gr b.gr
     let x' := ve s log a.gr
     let y' := ve s log b.gr

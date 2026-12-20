@@ -69,7 +69,7 @@ theorem le_of_power {a b d : ℝ} (hd : 0 ≤ d) (c : ℝ)
   have h' := tendsto_const_nhds (x := b) |>.add ((tendsto_log_linear d hd).const_mul c)
   rw [mul_zero, add_zero] at h'
   apply ge_of_tendsto h'
-  filter_upwards [eventually_gt_atTop 0] with n hn
+  refine (eventually_gt_atTop 0).mono fun n hn => ?_
   apply le_of_mul_le_mul_left _ (Nat.cast_pos (α := ℝ) |>.mpr hn)
   apply (h n hn).trans
   rw [mul_add, mul_left_comm (n:ℝ) c, mul_div_cancel₀ _ (by positivity : (n:ℝ) ≠ 0)]
@@ -112,9 +112,10 @@ omit [Finite ν] [Finite X] in
 private theorem eval_pow (f : MvPolynomial ν A →+* B) (n : ℕ) : f ∘ tpow P n = tpow (f ∘ P) n := by
   funext x; simp [tpow, tpi]
 
-private theorem small_overhead (P : X → MvPolynomial ν A) {c ε : ℝ} (hc : 0 ≤ c) (hε : 0 < ε) :
-    ∃ n : ℕ, 0 < n ∧ ∃ D : Finset (ν →₀ ℕ),
-      (∀ x, (tpow P n x).support ⊆ D) ∧ c * Real.log D.card ≤ n * ε := by
+/-- Choose a power and a common support bound in a single step. -/
+private theorem small_overhead (P : X → MvPolynomial ν A) {c ε : ℝ} (hc : 0 ≤ c) (hε : 0 < ε)
+    {Q : Prop} (use : ∀ n : ℕ, 0 < n → ∀ D : Finset (ν →₀ ℕ),
+      (∀ x, (tpow P n x).support ⊆ D) → c * Real.log D.card ≤ n * ε → Q) : Q := by
   classical
   let := Fintype.ofFinite X
   let := Fintype.ofFinite ν
@@ -124,7 +125,7 @@ private theorem small_overhead (P : X → MvPolynomial ν A) {c ε : ℝ} (hc : 
   rw [mul_zero] at hl
   obtain ⟨n,hn,hl⟩ := ((eventually_gt_atTop (0:ℕ)).and (hl.eventually_le_const hε)).exists
   let D := Finset.univ.biUnion fun x => (tpow P n x).support
-  refine ⟨n,hn,D,fun x d hd => Finset.mem_biUnion.mpr ⟨x,Finset.mem_univ _,hd⟩, ?_⟩
+  refine use n hn D (fun x d hd => Finset.mem_biUnion.mpr ⟨x,Finset.mem_univ _,hd⟩) ?_
   rcases D.eq_empty_or_nonempty with hd | hd
   · rw [hd, Finset.card_empty, Nat.cast_zero, Real.log_zero, mul_zero]; positivity
   have hcard : D.card ≤ (n*m+1)^Fintype.card ν := by
@@ -153,7 +154,7 @@ theorem extract_eval (p : PriceAt B) (e : A →+* B) (z : ν → B)
   let s := insert 0 L.finite_supp.toFinset
   have hs : s.Nonempty := Finset.insert_nonempty ..
   have hL : L.supp ⊆ s := by simp [s]
-  obtain ⟨n,hn,D,hD,hsmall⟩ := small_overhead P (p.price.width_nonneg _ hs) hε
+  refine small_overhead P (p.price.width_nonneg _ hs) hε fun n hn D hD hsmall => ?_
   have hL' := (L.supp_pow n).trans hL
   have dec : MvPolynomial.eval₂Hom e z ∘ tpow P n =
       ∑ d : D, mon d.val z • (e ∘ coeff (tpow P n) d.val) := by
@@ -163,7 +164,9 @@ theorem extract_eval (p : PriceAt B) (e : A →+* B) (z : ν → B)
   rw [eval_pow] at dec
   have hnz := tpow_ne_zero hne n
   rw [dec] at hnz
-  obtain ⟨d,hne',h⟩ := p.price.exists_term_real hs hL' hnz
+  refine (p.price.exists_term_real hs hL' hnz).elim fun d witness => ?_
+  have hne' := witness.1
+  have h := witness.2
   have hd : e ∘ coeff (tpow P n) d.val ≠ 0 := fun h => hne' (by rw [h, smul_zero])
   have hz' : mon d.val z ≠ 0 := fun h => hne' (by rw [h, zero_smul])
   rw [← dec, real_tpow _ _ hne, real_smul _ _ hz' hd, Fintype.card_coe,
@@ -183,7 +186,10 @@ theorem Dominates.eval (h : Dominates a p b q) (hg : Good a p) (L : Layout Plane
     (hne : MvPolynomial.eval₂Hom b.emb z ∘ P ≠ 0) :
     q.price.real L (MvPolynomial.eval₂Hom b.emb z ∘ P) ≤ poly a p L P w := by
   refine le_of_forall_pos_le_add fun ε hε => ?_
-  obtain ⟨n,d,e,h₁⟩ := extract_eval _ _ _ _ hz L hne (half_pos hε)
+  refine (extract_eval _ _ _ _ hz L hne (half_pos hε)).elim fun n terms => ?_
+  refine terms.elim fun d term => ?_
+  have e := term.1
+  have h₁ := term.2
   apply le_of_mul_le_mul_left _ (Nat.cast_pos (α := ℝ) |>.mpr e.pos)
   have h₂ := sub_le_sub (h (L.pow n) (int_coeff_pow hi n d)) (le_refl (wt d w))
   refine h₁.trans ((add_le_add (h₂.trans (e.le hg w)) le_rfl).trans_eq ?_)
@@ -232,7 +238,7 @@ private theorem pow_opp (m n : ℕ) (h : m ≠ n) : ∃ z : ℂ, ‖z‖ = 1 ∧
 private theorem mon_opp (d e : ν →₀ ℕ) (h : d ≠ e) :
     ∃ g : ν → ℂ, (∀ j, ‖g j‖ = 1) ∧ mon d g = -mon e g := by
   classical
-  obtain ⟨j,hj⟩ := Function.ne_iff.mp (DFunLike.coe_injective.ne h)
+  obtain ⟨j,hj⟩ := Finsupp.ne_iff.mp h
   obtain ⟨z,hz,p⟩ := pow_opp _ _ hj
   let g (x : ν) := if x = j then z else 1
   refine ⟨g, fun x => by unfold g; split <;> simp [hz], ?_⟩

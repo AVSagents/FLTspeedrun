@@ -192,11 +192,14 @@ private theorem tendsto_normalizedVol {ε : ℝ} (hε : 0 < ε) :
     field_simp
     rw [← mul_pow]
     congr 1
-    field_simp
+    rw [mul_left_comm,
+      div_mul_cancel₀ _ (Nat.cast_ne_zero.mpr hn.ne')]
   obtain ⟨N, hN⟩ := eventually_atTop.mp ev
   apply (tendsto_add_atTop_iff_nat N).mp
-  refine tendsto_atTop_of_geom_le (hN _ (by omega)).1 (one_lt_exp_iff.mpr hε) (fun n => ?_)
-  grind
+  refine tendsto_atTop_of_geom_le (hN _ (Nat.le_add_left ..)).1 (one_lt_exp_iff.mpr hε) ?_
+  intro n
+  rw [Nat.add_right_comm n 1 N]
+  exact (hN _ (Nat.le_add_left ..)).2
 
 local notation "eK" => finrank ℚ K
 

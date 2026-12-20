@@ -59,7 +59,9 @@ private theorem rd_code [Finite X] (L : Layout Plane X) (T : X → B) (p : Price
     rd L T (code p) = p.price.real L T := p.price.real_comap _ _ _
 
 private theorem existsValidBox (H : ColdPrice A) (a : Arena A B) (g : B → ℝ) :
-    ∃ b : Box H a, ∀ p, Valid H a g p → ∃ s : b.Ω, code (b.lab s) = code p := by
+    ∀ {P : Prop}, (∀ b : Box H a,
+      (∀ p, Valid H a g p → ∃ s : b.Ω, code (b.lab s) = code p) → P) → P := by
+  intro P use
   let S := code '' {p | Valid H a g p}
   choose lab h he using fun c : S => c.property
   have cpt : CompactSpace S := by
@@ -67,14 +69,17 @@ private theorem existsValidBox (H : ColdPrice A) (a : Arena A B) (g : B → ℝ)
     rw [isCompact_iff_ultrafilter_le_nhds]
     intro u _
     have m : Price.Model (u : Filter S) (fun _ => @id B) := by constructor <;> simp
-    obtain ⟨v,Q,hv,hQ⟩ := price_limit m (fun y => ⟨_,Eventually.of_forall (fun i => (h i).bdd y)⟩)
-      (fun i => (lab i).price)
+    refine (price_limit m (fun y => ⟨_,Eventually.of_forall (fun i => (h i).bdd y)⟩)
+      (fun i => (lab i).price)).elim fun v limits => ?_
+    refine limits.elim fun Q lim => ?_
+    have hv := lim.1
+    have hQ := @lim.2
     have gen (r n) : v (a.var r n) = Real.exp (-r) :=
       tendsto_nhds_unique_of_eventuallyEq (hv _) tendsto_const_nhds
         (Eventually.of_forall (fun i => (h i).good.generic r n))
     let q : PriceAt B := ⟨v,Q,fun x hx => ⟨a.var (-Real.log x) 0,
       by rw [gen,neg_neg,Real.exp_log hx]⟩⟩
-    obtain ⟨i₀,_⟩ := (u : Filter S).eventually_true.exists
+    let i₀ := (u : Filter S).eventually_true.exists.choose
     have hq : Valid H a g q := by
       refine ⟨⟨(h i₀).good.inj,gen,?_⟩,fun y => le_of_tendsto' (hv _) (fun i => (h i).bdd y),?_⟩
       · intro ν X _ _ w L s hs hL T D hD d hd
@@ -90,8 +95,8 @@ private theorem existsValidBox (H : ColdPrice A) (a : Arena A B) (g : B → ℝ)
     · exact tendsto_pi_nhds.mpr fun _ => tendsto_pi_nhds.mpr fun L =>
         tendsto_pi_nhds.mpr (hQ.real m L)
   have ccode : Continuous (fun s => code (lab s)) := by simp_rw [he]; fun_prop
-  refine ⟨⟨S,lab, fun s => (h s).good, fun s => Valid.upper (h s),
-    fun y => (continuous_apply y).comp ccode.fst, ?_⟩, ?_⟩
+  refine use ⟨S,lab, fun s => (h s).good, fun s => Valid.upper (h s),
+    fun y => (continuous_apply y).comp ccode.fst, ?_⟩ ?_
   · intro X _ L T
     simp_rw [← rd_code]
     exact (show Continuous (rd L T) by unfold rd; fun_prop).comp ccode
@@ -136,8 +141,8 @@ public theorem exists_box [IsAlgClosed A]
     (he : Extending a) (H : ColdPrice A) (i : K →+* A) (v : FinPlace K) (d : ℝ) :
     ∃ b : Box H a, ∀ t, 0 < t → t ≤ d → b.Covers i v t := by
   choose f hf using sample_bdd H i v d
-  obtain ⟨g,hg⟩ := he f
-  obtain ⟨b,hb⟩ := existsValidBox H a g
+  refine (he f).elim fun g hg => ?_
+  refine existsValidBox H a g fun b hb => ?_
   refine ⟨b,fun t ht htd p => ?_⟩
   obtain ⟨q,hgood,hbdd,hav,hpr⟩ := hg _ p.price (fun x => hf x t ht htd p) (sample_dense ht p)
   have hq : Valid H a g q := by

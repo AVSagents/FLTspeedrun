@@ -39,11 +39,18 @@ def below (x : Fin M) : ℕ := ∑ j, if j < x then w j else 0
 
 theorem below_plus (x : Fin M) : below w x + w x = ∑ j, if j ≤ x then w j else 0 := by
   rw [below, show w x = ∑ j, if j = x then w j else 0 by simp, ←sum_add_distrib]
-  exact sum_congr rfl fun j _ => by split_ifs <;> lia
+  refine sum_congr rfl fun j _ => ?_
+  rcases lt_trichotomy j x with lt|eq|gt
+  · rw [ite_eq_left lt, ite_eq_right lt.ne, ite_eq_left lt.le, add_zero]
+  · simp [eq]
+  · rw [ite_eq_right gt.asymm, ite_eq_right gt.ne', ite_eq_right gt.not_ge, zero_add]
 
 theorem below_lt {x y : Fin M} (h : x < y) : below w x + w x ≤ below w y := by
   rw [below_plus]
-  exact sum_le_sum fun j _ => by split_ifs <;> lia
+  refine sum_le_sum fun j _ => ?_
+  split
+  · next le => exact (ite_eq_left (lt_of_le_of_lt le h)).symm.le
+  · exact Nat.zero_le _
 
 theorem hit (i : Fin M) (k : Trial) : ∃! x, Hit i k (∑ j, w j) x (below w x) (w x) := by
   by_cases hd : (∑ j, w j) = 0
@@ -72,7 +79,10 @@ theorem heavy_quantile (i x : Fin M) (h : ∑ j, w j < 1024 * w x) : ∃ k, x = 
   let t := below w x + w x
   have ht : t ≤ d := by
     rw [show t = _ from below_plus w x]
-    exact sum_le_sum fun _ _ => by split <;> lia
+    exact sum_le_sum fun _ _ => by
+      split
+      · exact le_rfl
+      · exact Nat.zero_le _
   have hx := Nat.pos_of_mul_pos_left (Nat.zero_le d |>.trans_lt h)
   have ht' : 0 < t := hx.trans_le (Nat.le_add_left ..)
   have hd := ht'.trans_le ht
@@ -114,8 +124,15 @@ abbrev Before (i j : Fin M) (h h' : ℕ) := h' < h ∨ (h = h' ∧ i < j)
 
 theorem before_wf (h : Fin M → ℕ) : WellFounded (fun i j => Before i j (h i) (h j)) := by
   let r i j := Before i j (h i) (h j)
-  have : IsTrans _ r := ⟨by intros; unfold r Before at *; lia⟩
-  have : Std.Irrefl r := ⟨by intros; unfold r Before at *; lia⟩
+  have : IsTrans _ r := by
+    constructor
+    intro i j k ij jk
+    rcases ij with a|⟨a,b⟩ <;> rcases jk with c|⟨c,d⟩
+    · exact .inl (c.trans a)
+    · exact .inl (c.ge.trans_lt a)
+    · exact .inl (c.trans_le a.ge)
+    · exact .inr ⟨a.trans c, b.trans d⟩
+  have : Std.Irrefl r := ⟨fun i hi => hi.elim (lt_irrefl _) (fun h => lt_irrefl _ h.2)⟩
   exact Finite.wellFounded_of_trans_of_irrefl r
 
 variable {V : Type} [Fintype V] (G : Map V) (p : V → Fin M) (Q : ℕ)
@@ -185,8 +202,11 @@ theorem Rule.step (h : Rule G p Q f) : Step G p Q f := by
     by_cases first : Before j i (load G p Q j) (load G p Q i)
     · exact h.light i j hi hj first
     · rw [wt_symm]
-      unfold Before at first
-      exact (h.light j i hj hi (by unfold Before; lia)).trans (by lia)
+      -- The later of the two loads is smaller, with ties broken by index.
+      have le := le_of_not_gt fun gt => first (.inl gt)
+      refine (h.light j i hj hi ?_).trans le
+      exact le.eq_or_lt.elim (fun e => .inr ⟨e.symm, lt_of_not_ge
+        (fun ji => first (.inr ⟨e,ji.lt_of_ne (Ne.symm he)⟩))⟩) Or.inl
 
 end
 
@@ -432,7 +452,7 @@ def system (M Q : ℕ) : Block.System M 4 (Header M) Stat where
     | none => exact (by decide : 1 ≤ 4)
     | some s =>
       conv_rhs => rw [show 4 = ∑ _t : Port, (1:ℕ) by simp [Port]]
-      exact sum_le_sum fun t _ => by split <;> lia
+      exact sum_le_sum fun t _ => by split <;> decide
   check := Check Q
 
 variable {V : Type} [Fintype V] (G : Map V) (p : V → Fin M) (Q : ℕ)
@@ -512,9 +532,9 @@ theorem card (M : ℕ) : Nat.card (Label M) ≤ (M+2)^expn := by
   · simp only [Header, Nat.card_prod, Nat.card_fin, Nat.card_fun, Trial]
     rw [show 1028 = 1 + (1 + (2 + 1024)) from rfl, pow_add, pow_add, pow_add, pow_one]
     generalize 1024 = z
-    exact Nat.mul_le_mul (by lia) (Nat.mul_le_mul (by lia)
+    exact Nat.mul_le_mul (Nat.le_add_right M 2) (Nat.mul_le_mul (Nat.le_succ _)
       (Nat.mul_le_mul (by rw [pow_two, mul_add, add_mul]; lia)
-        (Nat.pow_le_pow_left (by lia : M ≤ M+2) z)))
+        (Nat.pow_le_pow_left (Nat.le_add_right M 2) z)))
   · generalize 3074 = z
     refine Nat.pow_le_pow_left ((sums M).card.trans ?_) _
     -- A statistic needs at most (M+6)^10 symbols. Bound M+6 by (M+2)^3.
@@ -605,7 +625,8 @@ def scheme (M Q b : ℕ) {a K : ℕ} (ha : 2*a ≤ Q) (hb : 4 * Q ≤ 2^b)
 theorem card (M t : ℕ) : Nat.card (Label M t) ≤ (M+2)^(t+1 + Round.expn * t) := by
   rw [Nat.card_prod, Nat.card_fun, Nat.card_fun,
     Nat.card_fin, Nat.card_fin, Nat.card_fin, pow_add (M+2), pow_mul]
-  exact Nat.mul_le_mul (Nat.pow_le_pow_left (by lia) _) (Nat.pow_le_pow_left (Round.card M) _)
+  exact Nat.mul_le_mul (Nat.pow_le_pow_left (Nat.le_add_right M 2) _)
+    (Nat.pow_le_pow_left (Round.card M) _)
 
 end Separator
 

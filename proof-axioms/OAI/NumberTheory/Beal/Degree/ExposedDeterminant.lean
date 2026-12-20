@@ -33,15 +33,25 @@ private theorem expose {X : Type} {u : Filter X}
   constructor
   · intro b hb
     have e := (tendsto_order.mp hf.tendsto_slope_zero_right).2 _ (neg_lt_neg hb)
-    obtain ⟨t, ht, (hp : 0 < t), r, hr, he⟩ :=
-      (e.and ((eventually_mem_nhdsWithin).and (h.filter_mono nhdsWithin_le_nhds))).exists
+    refine (e.and (eventually_mem_nhdsWithin.and
+      (h.filter_mono nhdsWithin_le_nhds))).exists.elim fun t step => ?_
+    have ht := step.1
+    have hp : 0 < t := step.2.1
+    refine step.2.2.elim fun r report => ?_
+    have hr := report.1
+    have he := report.2
     have fh : f t < -b*t := (div_lt_iff₀ hp).mp (by simpa [h0,div_eq_inv_mul] using ht)
     filter_upwards [he, (tendsto_order.mp hr).2 _ fh] with x hx hxe
     exact neg_lt_neg_iff.mp ((mul_lt_mul_iff_left₀ hp).mp (hx.trans_lt hxe))
   · intro b hb
     have e := (tendsto_order.mp hf.tendsto_slope_zero_left).1 _ (neg_lt_neg hb)
-    obtain ⟨t, ht, (hp : t < 0), r, hr, he⟩ :=
-      (e.and ((eventually_mem_nhdsWithin).and (h.filter_mono nhdsWithin_le_nhds))).exists
+    refine (e.and (eventually_mem_nhdsWithin.and
+      (h.filter_mono nhdsWithin_le_nhds))).exists.elim fun t step => ?_
+    have ht := step.1
+    have hp : t < 0 := step.2.1
+    refine step.2.2.elim fun r report => ?_
+    have hr := report.1
+    have he := report.2
     have fh : f t < -b*t := (lt_div_iff_of_neg hp).mp (by simpa [h0,div_eq_inv_mul] using ht)
     filter_upwards [he, (tendsto_order.mp hr).2 _ fh] with x hx hxe
     exact neg_lt_neg_iff.mp ((mul_lt_mul_right_of_neg hp).mp (hx.trans_lt hxe))
@@ -128,10 +138,10 @@ theorem valid : ∃ r, T.Valid r := by
   have e : ∀ᶠ z in T.full, ∃ r : Report I J,
       (T.scene z).Good (T.scores z.1.1) (1/T.zoom z) r.n r.D := by
     filter_upwards [T.pos] with z hz
-    obtain ⟨n,hn,D,hd⟩ := (T.scene z).good (s := T.scores z.1.1)
-      (fun i j => div_nonneg (T.hs i j).le hz.le) (one_div_pos.mpr hz)
-    let : NeZero n := ⟨hn.ne'⟩
-    exact ⟨⟨n,D⟩,hd⟩
+    refine ((T.scene z).good (s := T.scores z.1.1)
+      (fun i j => div_nonneg (T.hs i j).le hz.le) (one_div_pos.mpr hz)).elim fun n good => ?_
+    let : NeZero n := ⟨good.1.ne'⟩
+    exact good.2.elim fun D hd => ⟨⟨n,D⟩,hd⟩
   refine ⟨fun z => Classical.epsilon _, e.mono fun z hz => Classical.epsilon_spec hz⟩
 
 variable {T} {r : Sample B Ω → Report I J}
@@ -141,7 +151,9 @@ def Report.frac (r : Report I J) (b : ℝ) (j : J) (i : I) : ℝ := (r.D j i : �
 theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
     Tendsto (fun z => (r z).frac (T.zoom z) j i) T.full (𝓝 (T.a i j)) := by
   classical
-  obtain ⟨f,hf,h⟩ := T.ex i j
+  refine (T.ex i j).elim fun f exposure => ?_
+  have hf := exposure.1
+  have h := exposure.2
   have h0 : f 0 = 0 := by
     have e := h.self_of_nhds
     simp at e
@@ -188,7 +200,7 @@ def loss (r : Sample B Ω → Report I J) (j : J) (z : Sample B Ω) :=
 
 omit [Fintype I] [Costs] in
 private theorem squeeze : Tendsto (fun z => √(T.zoom z) * T.logp z) T.full (𝓝 0) := by
-  obtain ⟨C,hC⟩ := T.rate.2
+  refine T.rate.2.elim fun C hC => ?_
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
     ((tendsto_sqrt_atTop.comp T.large).const_div_atTop (-C))
     (tendsto_const_nhds (x := (0:ℝ))) ?_ ?_
@@ -234,7 +246,7 @@ private theorem eventually_ok : ∀ᶠ z in T.full,
     ∃ x ∈ L.S z.1.2, L.av x = exp (-T.cut z) := by
   refine (eventually_tensor _ _).mpr ((eventually_tensor _ _).mpr ?_)
   filter_upwards [T.rate.1.eventually (eventually_gt_atTop 0)] with ω hb
-  obtain ⟨x,hx⟩ := (T.L ω).onto _ (exp_pos (-(1 / (T.b ω)^2)))
+  refine ((T.L ω).onto _ (exp_pos (-(1 / (T.b ω)^2)))).elim fun x hx => ?_
   have hxO := (T.L ω).mem_O_of_lt (x := x) (by rw [hx, exp_lt_one_iff, neg_lt_zero]; positivity)
   filter_upwards [(T.L ω).eventually_mem_S hxO,
     (T.L ω).tendsto_threshold.eventually (ge_mem_nhds (exp_pos (-T.b ω)))] with i hi he
@@ -255,7 +267,7 @@ theorem gain [DecidableEq I] (M : Legs J I T.L)
       ∀ (d : I → ℕ) (n : ℕ) [NeZero n],
         G j (1/T.b ω, fun i => (d i:ℝ)/n/T.b ω) ≤ mean d n (g ω j)) :
     Asymptotic.const _ (∑ j, G j (0, fun i => T.a i j)) ≤ T.cost M - T.cost T.raw := by
-  obtain ⟨r,hr⟩ := T.valid
+  refine T.valid.elim fun r hr => ?_
   let target j := G j (0, fun i => T.a i j)
   let term j z := G j (1/T.zoom z, (r z).frac (T.zoom z) j) - T.loss r j z
   have lim j : Tendsto (term j) T.full (𝓝 (target j)) := by

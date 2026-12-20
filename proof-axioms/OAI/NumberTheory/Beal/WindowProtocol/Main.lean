@@ -132,18 +132,20 @@ public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)} (hc : P.Cover
   -- The three approximations below use the same baseline. Taking differences
   -- cancels it and turns two half-errors into one error ε.
   have hx := half_pos (show 0 < ε from hε)
-  apply (eventually_const (f := atTop (α := ℝ))).mp
-  filter_upwards [P.eventually_payable Z v₀ hs, ice₀ Z P hs v₀ 0 _ hx,
-    V.eventually_all.mpr (fun v _ => melt Z P hs v₀ v hk 0 hx),
-    eventually_all.mpr (fun σ => ice Z P hs v₀ (P.discount κ) (P.beta κ α σ) _ hx)]
-    with T hp h₀ hv hσ
+  have base := (P.eventually_payable Z v₀ hs).and (ice₀ Z P hs v₀ 0 _ hx)
+  have warm := V.eventually_all.mpr (fun v _ => melt Z P hs v₀ v hk 0 hx)
+  have cold := eventually_all.mpr (fun σ => ice Z P hs v₀ (P.discount κ) (P.beta κ α σ) _ hx)
+  refine (base.and (warm.and cold)).exists.elim fun T bounds => ?_
+  have hp := bounds.1.1
+  have h₀ := bounds.1.2
+  have hv := bounds.2.1
+  have hσ := bounds.2.2
   let (b : ℝ) : Fintype (P.Assign b) := Fintype.ofFinite _
   have h := PowerPrice.pf Z _ _ hs P.weight_pos hp
     (P.tends_log_card.comp tendsto_natCast_atTop_atTop)
     (fun _ => P.rms_rig e 1 T) V hk α (fun v z => g v z - ε)
-    (fun v _ => by
-      obtain ⟨M,h⟩ := P.bounded 0 v κ
-      exact ((Mean.Bdd.const _).sub (Mean.Bdd.sub ⟨M,fun _ => h _⟩ (.const _))).sub (.const _))
+    (fun v _ => (P.bounded 0 v κ).elim fun M h =>
+      ((Mean.Bdd.const _).sub (Mean.Bdd.sub ⟨M,fun _ => h _⟩ (.const _))).sub (.const _))
     (fun v h z => (h₀.diff (hv v h z)).lower)
     (fun σ => H σ + ε) (fun σ => by
       rw [P.shift, show H σ = (P.cost (Z.coldLab v₀) (P.discount κ) -

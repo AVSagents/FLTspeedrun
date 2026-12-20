@@ -33,8 +33,11 @@ theorem sum_pulse [DecidableEq K] (s : Multiset (Socket K)) (k : Socket K) :
     rw [Multiset.map_cons, Multiset.sum_cons, Pi.add_apply, ih,
       Multiset.count_cons, Multiset.count_cons]
     have h : k = j.swap ↔ k.swap = j := by rw [← Prod.swap_injective.eq_iff, Prod.swap_swap]
-    simp only [pulse, Pi.add_apply, postAt_apply, h]
-    split_ifs <;> simp [sub_eq_add_neg, add_comm, add_left_comm, add_assoc]
+    rw [Nat.cast_add, Nat.cast_add, add_sub_add_comm, add_comm]
+    congr 1
+    simp only [pulse, Pi.add_apply, postAt_apply, h, Nat.cast_ite, Nat.cast_one, Nat.cast_zero,
+      sub_eq_add_neg, apply_ite Neg.neg, neg_zero]
+    exact congrArg₂ (· + ·) (ite_cond_congr rfl) (ite_cond_congr rfl)
 
 theorem socketCharge_le_iff (sock : X → Port → Socket K) (m : Multiset X) :
     (∀ k, (m.map (socketCharge sock)).sum k ≤ 0) ↔ Bal sock m := by

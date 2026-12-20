@@ -167,7 +167,9 @@ theorem sum_ticket (m : Multiset (s.pid × Bool)) (j : ℤ) (b : Bool) (a : s.pi
   | cons t m ih =>
     rw [Multiset.map_cons, Multiset.sum_cons, Pi.add_apply, ih, Multiset.count_cons,
       Nat.cast_add, add_mul]
-    cases b <;> by_cases e : a = t <;> simp [ticket, postAt, e, add_comm]
+    rw [add_comm]
+    congr 1
+    cases b <;> simp [ticket, postAt_apply, Nat.cast_ite, ite_mul, apply_ite Neg.neg]
 
 theorem money_le_iff (x : s.Input) (m : Multiset L.R) :
     (∀ r, (m.map L.money).sum r + ∑ p, ticket (-1) (p,x p) r ≤ 0) ↔ L.Inputs x m := by
@@ -362,7 +364,8 @@ theorem sparsity_le {G : Map V} {r : V → P.Row}
     calc
       _ ≤ 1 + (money k + (Nat.card L.D + socket k)) :=
         Nat.add_le_add le_rfl (Nat.add_le_add le_rfl (Nat.add_le_add (load_le_card _) le_rfl))
-      _ = _ := by ac_rfl
+      _ = _ := by rw [← Nat.add_assoc (money k), Nat.add_comm (money k),
+        Nat.add_assoc (Nat.card L.D), Nat.add_assoc]
 
 set_option exponentiation.threshold 6000
 

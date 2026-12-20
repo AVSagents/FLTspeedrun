@@ -66,41 +66,44 @@ private theorem wronskian (hw : Root w) (hz : JExact z t (t - D))
   · simp only [det, PadicComplex.coe_eq, map_sub, map_add, map_mul, map_one]
     grind only
 
-private theorem row_depth (hw : Root w) (hz : VExact p z t) (hne : z ^ 2 ≠ 1) :
-    ∃ b : ℝ, min 0 t ≤ b ∧ b - min 0 t ≤ wild p ∧
-      VBound p (row w z 0) b ∧ VBound p (row w z 1) b ∧
-      (VExact p (row w z 0) b ∨ VExact p (row w z 1) b) := by
-  rw [row_zero, row_one]
+/-- Pivot on a coordinate of maximal norm, then use the determinant to bound its depth. -/
+private theorem row_depth (hw : Root w) (hz : VExact p z t) (hne : z ^ 2 ≠ 1)
+    {P : Prop} (use : ∀ b : ℝ, min 0 t ≤ b → b - min 0 t ≤ wild p →
+      VBound p (row w z 0) b → VBound p (row w z 1) b →
+      (VExact p (row w z 0) b ∨ VExact p (row w z 1) b) → P) : P := by
+  rw [row_zero, row_one] at use
   have hw' := hw.jet.val.bound
   have h₀ := VExact.one.bound.sub_min hz.bound
   have h₁ := hw'.add_min (hw'.mul hz.bound)
   rw [zero_add] at h₁
   have hx : 1 - z ≠ 0 := sub_ne_zero.mpr (by rintro rfl; simp at hne)
-  obtain ⟨b, hb, hb₀, hb₁, he⟩ : ∃ b, min 0 t ≤ b ∧
-      VBound p (1-z) b ∧ VBound p (w + w * z) b ∧
-      (VExact p (1-z) b ∨ VExact p (w + w * z) b) := by
-    rcases le_total ‖w + w * z‖ ‖1-z‖ with h | h
-    · obtain ⟨b, hb⟩ := VExact.exists (p:=p) hx
-      exact ⟨b, hb.bound_iff.mp h₀, hb.bound, hb.bound.of_norm_le h, Or.inl hb⟩
-    · obtain ⟨b, hb⟩ := VExact.exists (p:=p) (norm_pos_iff.mp ((norm_pos_iff.mpr hx).trans_le h))
-      exact ⟨b, hb.bound_iff.mp h₁, hb.bound.of_norm_le h, hb.bound, Or.inr hb⟩
-  refine ⟨b, hb, ?_, hb₀, hb₁, he⟩
-  have h := hw'.mul hb₀
-  rw [zero_add] at h
-  rw [sub_le_iff_le_add, add_min, add_zero, le_min_iff, ← hw.val_det.bound_iff,
-    ← (hw.val_det.mul hz).bound_iff]
-  exact ⟨(hb₁.add h).congr (by unfold det; grind only),
-    (hb₁.sub h).congr (by unfold det; grind only)⟩
+  have pivot (b) (hb : min 0 t ≤ b) (hb₀ : VBound p (1-z) b)
+      (hb₁ : VBound p (w + w * z) b) (he : VExact p (1-z) b ∨ VExact p (w + w * z) b) : P := by
+    refine use b hb ?_ hb₀ hb₁ he
+    have h := hw'.mul hb₀
+    rw [zero_add] at h
+    rw [sub_le_iff_le_add, add_min, add_zero, le_min_iff, ← hw.val_det.bound_iff,
+      ← (hw.val_det.mul hz).bound_iff]
+    exact ⟨(hb₁.add h).congr (by rw [det, mul_sub, mul_one, add_assoc, add_sub_cancel]),
+      (hb₁.sub h).congr (by
+        rw [det, mul_sub, mul_one, sub_sub_eq_add_sub, add_assoc, add_sub_cancel_left, add_mul])⟩
+  rcases le_total ‖w + w * z‖ ‖1-z‖ with h | h
+  · refine (VExact.exists (p:=p) hx).elim fun b hb => ?_
+    exact pivot b (hb.bound_iff.mp h₀) hb.bound (hb.bound.of_norm_le h) (.inl hb)
+  · have hy := norm_pos_iff.mp ((norm_pos_iff.mpr hx).trans_le h)
+    refine (VExact.exists (p:=p) hy).elim fun b hb => ?_
+    exact pivot b (hb.bound_iff.mp h₁) (hb.bound.of_norm_le h) hb.bound (.inr hb)
 
 private theorem inactive_aux {q : ℝ} (hq : 1 < q) (hw : Root w)
     (hz : JExact z t (t - D)) (hne : z ^ 2 ≠ 1) (hg : g = -wild p) (hg' : g ≤ wild p - D + |t|) :
     Witness hq w z g := by
-  obtain ⟨b, blo, bhi, hx, hy, he⟩ := row_depth hw hz.val hne
+  refine row_depth hw hz.val hne fun b blo bhi hx hy he => ?_
   have hd : g - 2*(b - min 0 t) ≤ 0 := sub_nonpos.mpr
     (hg.le.trans ((neg_nonpos.mpr (wild_nonneg p)).trans
       (mul_nonneg zero_le_two (sub_nonneg.mpr blo))))
   have h (j : Jet p) := (wronskian hw hz hg.le hg' j).mono
-    (show 2*b + (g - 2*(b - min 0 t)) ≤ _ by grind only)
+    (show 2*b + (g - 2*(b - min 0 t)) ≤ _ by
+      rw [mul_sub, sub_sub_eq_add_sub, ← add_sub_assoc, add_sub_cancel_left, add_comm])
   rcases he with he | he
   · let F := bare !![1, 0; 0, 1] (by simp [Matrix.det_fin_two])
     have hp : F.pivot (row w z) = row w z 0 := by simp [F, bare, Flag.pivot, Flag.β]
@@ -166,18 +169,21 @@ theorem slope (h : TargetRow w x b F M) (hw : Root w)
 end TargetRow
 
 private theorem active_slope (hw : Root w) {m : ℝ} (hz : JExact (z ^ 2 - ε b) m (m - 1))
-    (ht : wild p < m - wild p) (hne : z ^ 2 ≠ ε b) :
-    corr w z = vf p b * log p ∧ ‖z ^ 2 - ε b‖ < 1 ∧
-    ∃ F : Flag, penalty F = weightLog b ∧
-      F.pivot (row w z) ≠ 0 ∧ F.cross (row w z) ≠ 0 ∧
-      JBound (F.slope (row w z)) (depth p b m) (depth p b m - 1) := by
+    (ht : wild p < m - wild p) (hne : z ^ 2 ≠ ε b) {P : Prop}
+    (use : corr w z = vf p b * log p → ‖z ^ 2 - ε b‖ < 1 →
+      ∀ F : Flag, penalty F = weightLog b →
+      F.pivot (row w z) ≠ 0 → F.cross (row w z) ≠ 0 →
+      JBound (F.slope (row w z)) (depth p b m) (depth p b m - 1) → P) : P := by
   have ht' := (wild_nonneg p).trans_lt ht
-  obtain ⟨x', F', M', h, hx⟩ := exists_near_target hw hz ht
+  refine (exists_near_target hw hz ht).elim fun x' targets => ?_
+  refine targets.elim fun F' scales => scales.elim fun M' info => ?_
+  have h := info.1
+  have hx := info.2
   have hs := h.slope hw hx ht
   have hp := h.content.jet.val.add_of_lt (h.pivot_err hw hx).val ((vf_le p b).trans_lt ht)
   have hu := h.unit.add_of_lt hx.val ht'
   rw [add_sub_cancel] at hp hu
-  refine ⟨?_, ?_, F', h.penalty, hp.ne, ?_, hs⟩
+  refine use ?_ ?_ F' h.penalty hp.ne ?_ hs
   · have hc := (hs.val.mono (depth_pos p b ht).le).mul hp.bound
     rw [Flag.slope, div_mul_cancel₀ _ hp.ne, zero_add] at hc
     simpa using corr_eq hu hp hc
@@ -199,7 +205,7 @@ theorem localBridge : LocalBridge := by
   cases h with
   | inactive hz hg hd => exact witness_inactive hq hw h₁ hz hg hd
   | active b c d hz ht hc hd hd₀ hdc hg =>
-    obtain ⟨hcorr, hcl, F, hσ, hp, hne, hs⟩ := active_slope hw hz ht (hn b)
+    refine active_slope hw hz ht (hn b) fun hcorr hcl F hσ hp hne hs => ?_
     rw [← hσ] at hg
     exact Witness.mark hq hcorr (vf_le p.val b) F hp hne
       (hσ.ge.trans' (weightLog_nonneg b)) hd₀ hdc (hs.mono hc hd) hg b hcl

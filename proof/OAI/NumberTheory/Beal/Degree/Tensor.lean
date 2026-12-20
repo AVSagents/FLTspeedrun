@@ -29,7 +29,10 @@ change the entries have column bounds giving the right-hand side.
 -/
 private theorem hinge_max (hv : IsNonarchimedean v) (hs : Sing v A d) (he : TDiag v A e) (u : Kˣ) :
     ∑ i, max (sp v (e i)) (sp v u) ≤ ∑ i, max (sp v (d i)) (sp v u) := by
-  obtain ⟨R,ir,t,td⟩ := he
+  refine he.elim fun R hr => ?_
+  have ir := hr.1
+  have t := hr.2.1
+  have td := hr.2.2
   let M : Matrix n n K := .of fun i j =>
     if sp v u ≤ sp v (e i) then (A*R) i j else if i=j then (u : K) else 0
   have mt : Tri M := by
@@ -41,7 +44,10 @@ private theorem hinge_max (hv : IsNonarchimedean v) (hs : Sing v A d) (he : TDia
     by_cases hi : sp v u ≤ sp v (e i)
     · simp only [M, of_apply, hi, ite_true, max_eq_left hi, td, exp_sp]
     · simp only [M, of_apply, hi, ite_false, ite_true, max_eq_right (le_of_not_ge hi), exp_sp]
-  obtain ⟨P,Q,hp,hq,hA⟩ := hs.right hv ir
+  refine (hs.right hv ir).elim fun P hP => hP.elim fun Q factors => ?_
+  have hp := factors.1
+  have hq := factors.2.1
+  have hA := factors.2.2
   rw [← exp_le_exp, ← md, exp_sum]
   have md' : v (M * (Q⁻¹).val).det = v M.det := by
     rw [det_mul, map_mul, ← exp_lcd, hq.inv.lcd_zero hv, exp_zero, mul_one]
@@ -177,7 +183,12 @@ private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective 
     ∃ B, f B t ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
       ∀ U, (∀ j, Iso v (U j)) → f (B * U) t →
       ∀ j, Size v (B j * U j * (B j)⁻¹) (exp (2 * δ)) := by
-  obtain ⟨B,d,hBA,hBl,hBd,hmin⟩ := min_energy hv A hA hδ
+  -- Work throughout with one almost-minimizer, with directions d.
+  refine (min_energy hv A hA hδ).elim fun B hB => hB.elim fun d best => ?_
+  have hBA := best.1
+  have hBl := best.2.1
+  have hBd := best.2.2.1
+  have hmin := best.2.2.2
   refine ⟨B,hBA,hBl,fun U hu hu' => ?_⟩
   choose r hr using fun j => exists_sing hv (B j * U j * (B j)⁻¹)
   choose P Q factors using fun j => hr j
@@ -254,7 +265,10 @@ theorem det_bound [∀ j, Nonempty (D j)]
   let bound δ := t + ∑ j, fees δ j
   have ct : Continuous bound := by unfold bound fees; fun_prop
   have pos (δ : ℝ) (hδ : 0 < δ) : r ≤ bound δ := by
-    obtain ⟨B,hBA,hBl,hconj⟩ := near_center hv ho hf A hA hδ
+    refine (near_center hv ho hf A hA hδ).elim fun B center => ?_
+    have hBA := center.1
+    have hBl := center.2.1
+    have hconj := center.2.2
     apply hr
     rw [← inv_mul_cancel B]
     refine hf.left _ _ (fees δ) ?_ hBA

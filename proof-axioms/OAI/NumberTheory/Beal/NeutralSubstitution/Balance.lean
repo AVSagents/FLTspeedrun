@@ -155,15 +155,18 @@ lemma cooling_plan (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0 < δ)
       (show 2 / (I.lo * δ) * 0 < 1 by simp))
   obtain ⟨R, hR⟩ := denominators_large I pmin
   refine ⟨C, hC, max B (max A R), fun m D hD => ?_⟩
+  -- The same lower bound on each band handles both requirements.
+  have large (i) : max A R ≤ (D i).lo := (le_max_right ..).trans (hD i)
   let hit (v : FinPlace K) := ∃ i, v.resPrime ∈ denominators I (D i)
   refine ⟨⟨fun v => if hit v then cooling I δ v.resPrime else 0, ?_, ?_, ?_⟩⟩
   · intro v
     split
     · next hv =>
       obtain ⟨i, hi⟩ := hv
-      exact ⟨(cooling_pos hδ).le, hpmin _ (hR (D i) (by grind) _ hi)⟩
+      exact ⟨(cooling_pos hδ).le, hpmin _ (hR (D i) ((le_max_right ..).trans (large i)) _ hi)⟩
     · exact ⟨le_rfl, zero_le_one⟩
-  · exact fun v i hi => ⟨hA (D i) (by grind) v hi, ite_eq_left (show hit v from ⟨i, hi⟩)⟩
+  · exact fun v i hi => ⟨hA (D i) ((le_max_left ..).trans (large i)) v hi,
+      ite_eq_left (show hit v from ⟨i, hi⟩)⟩
   · intro V
     have e := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) =>
       hB (D i) ((le_max_left ..).trans (hD i)) V
@@ -345,11 +348,15 @@ lemma selection (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w = 
   filter_upwards [auxiliary s φ S hpnt hS,
     mem_nhdsWithin_of_mem_nhds (lt_mem_nhds s.band.width_pos)] with d h hd'
   have hd := (show 0 < d from hd').le
-  obtain ⟨z, C, hC, h⟩ := h
-  refine ⟨hd, c * C, mul_pos hc hC, fun ε hε R => ?_⟩
-  obtain ⟨p, hp, m, hm, ha⟩ := h R
+  obtain ⟨z, C, bound⟩ := h
+  refine ⟨hd, c * C, mul_pos hc bound.1, fun ε hε R => ?_⟩
+  obtain ⟨p, hp, m, bands⟩ := bound.2 R
+  have hm := bands.1
+  have ha := bands.2
   obtain ⟨B', hB'⟩ := Y.star_fee s φ S p m hd hκ z hε
-  obtain ⟨a, hlo, hz⟩ := ha (max B B')
+  obtain ⟨a, rate⟩ := ha (max B B')
+  have hlo := rate.1
+  have hz := rate.2
   obtain ⟨P⟩ := hB m a.D (fun i => (le_max_left ..).trans (hlo i))
   refine ⟨p, hp, m, a, hB' a (fun i => (le_max_right ..).trans (hlo i)) hz,
     ⟨{ P with cost := fun V => (P.cost V).trans ?_ }⟩⟩

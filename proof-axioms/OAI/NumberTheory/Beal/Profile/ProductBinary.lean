@@ -133,7 +133,8 @@ theorem localize (hf : Radial a f) (d : D → Demand) (W : World L.series) (I : 
   -- Choose a score shift making every score positive.
   have : ∀ᶠ k in (atTop : Filter ℝ), ∀ j, 0 < (d j).score + k := by
     rw [eventually_all]
-    exact fun j => (eventually_gt_atTop (-(d j).score)).mono fun _ h => by linarith_grobner
+    exact fun j => (eventually_gt_atTop (-(d j).score)).mono fun _ h => by
+      rw [add_comm]; exact neg_lt_iff_pos_add.mp h
   obtain ⟨k, hk, hk'⟩ := ((eventually_gt_atTop 0).and this).exists
   obtain ⟨c, hc⟩ := exists_score L hk
   -- Choose a single query dominating all positive-score demands.
@@ -226,7 +227,11 @@ lemma separate (he : EnergyLe I J K f g h) (hr : 0 < r) (ht : t < h r) (hu : 0 �
       exact ⟨fun x hx => hm (h.1 x hx), fun x hx => hm (h.2.1 x hx), fun x hx => hm (h.2.2 x hx)⟩
     linarith_grobner only [hn, hfail _ _ _ _ hscale]
   have hup (c) : ok (up c) c c c := by simp [ok]
-  have hadd : u + v = r := by linarith_grobner only [test _ _ _ _ (hup 1), test _ _ _ _ (hup (-1))]
+  -- Opposite constant sites force conservation of the total radius.
+  have hadd : u + v = r := by
+    apply le_antisymm
+    · simpa only [mul_neg_one, ← neg_add, neg_le_neg_iff] using test _ _ _ _ (hup (-1))
+    · simpa only [mul_one] using test _ _ _ _ (hup 1)
   let S : Plane := PiLp.single 2 0 1
   have hS (x) : temp x S = x := by simp [S, temp]
   have hpos : ok S K.lo I.hi J.hi := by
@@ -243,11 +248,15 @@ lemma separate (he : EnergyLe I J K f g h) (hr : 0 < r) (ht : t < h r) (hu : 0 �
     rw [image_mul_left_Icc hu I.lt.le, image_mul_left_Icc hv J.lt.le,
       image_mul_left_Icc hr.le K.lt.le,
       Icc_add_Icc hI hJ, Icc_inter_Icc, nonempty_Icc]
-    exact max_le (le_min (add_le_add hI hJ) (by linarith_grobner only [test _ _ _ _ hneg]))
+    have upper : u * I.lo + v * J.lo ≤ r * K.hi := by
+      simpa only [mul_neg, ← neg_add, neg_le_neg_iff] using test _ _ _ _ hneg
+    exact max_le (le_min (add_le_add hI hJ) upper)
       (le_min (test _ _ _ _ hpos) hK)
   obtain ⟨_, ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩, z, hz, e⟩ := hes
-  linarith_grobner only [mul_lt_mul_of_pos_left ht hr, he x hx y hy z hz _ _ _ hu hv hr hadd e.symm,
-    hfail _ _ _ _ (hup 0)]
+  have low : u * f u + v * g v ≤ r * t := by
+    simpa only [zero_sub, mul_neg, ← neg_add, neg_le_neg_iff] using hfail _ _ _ _ (hup 0)
+  exact (mul_lt_mul_of_pos_left ht hr).not_ge
+    ((he x hx y hy z hz _ _ _ hu hv hr hadd e.symm).trans low)
 
 lemma Demand.eventual (d : Demand) (hf : LowerSemicontinuous f) (h : d.eligible f u) :
     ∀ᶠ x in 𝓝 u, 0 ≤ x → d.eligible f x := by
@@ -266,7 +275,9 @@ lemma low_eligible {a b w : ℝ} (hf : Radial w f) (ha : a ≤ w) (hu : 0 ≤ u)
     Demand.eligible ⟨a - 1, b⟩ f u := by
   rw [← mul_neg_one] at hb
   refine lt_of_le_of_lt (weight_mono (f := fun r => a - 1 - f r) (g := fun _ => -1) hu ?_) hb
-  exact fun r hr => by linarith_grobner [hf.le hr]
+  intro r hr
+  rw [sub_right_comm, sub_le_iff_le_add, neg_add_cancel]
+  exact sub_nonpos.mpr (ha.trans (hf.le hr))
 
 lemma finite_menu (he : EnergyLe I J K f g h) (hf : Radial u f) (hg : Radial v g)
     (hf' : LowerSemicontinuous f) (hg' : LowerSemicontinuous g) (hr : 0 < r) (ht : t < h r) :
@@ -292,9 +303,8 @@ lemma finite_menu (he : EnergyLe I J K f g h) (hf : Radial u f) (hg : Radial v g
   let q := Pair.vertical I J K (a - 1) 1 (-M)
   let E := insert p (insert q D)
   have hE : E.Finite := (hD.insert _).insert _
-  have hEB : E ⊆ B :=
-    insert_subset (show -M + 1 < r * (a - 1 - t) by linarith_grobner only [hM])
-      (insert_subset (show 1 + -M < r * (a - 1 - t) by linarith_grobner only [hM]) hDB)
+  have tail : 1 + -M < r * (a - 1 - t) := sub_lt_comm.mp hM
+  have hEB : E ⊆ B := insert_subset ((add_comm ..).trans_lt tail) (insert_subset tail hDB)
   have hreach : ∀ᶠ x in 𝓝 r, ∀ p ∈ E, p.reaches x t := by
     rw [hE.eventually_all]
     exact fun p hp => (tendsto_id.mul_const (p.height - t)).eventually (lt_mem_nhds (hEB hp))
@@ -350,7 +360,8 @@ lemma output (hs : IsBand s) {j : Plane} (hu : ∀ r ∈ D.J, u ≤ temp r j)
     apply max_le_max_left
     have e := (div_le_iff₀' hr).mpr (he r hrs)
     rw [sub_div] at e
-    linarith_grobner only [e]
+    rw [le_sub_iff_add_le, sub_add_eq_add_sub, add_comm v, ← sub_add_eq_add_sub]
+    exact le_sub_iff_add_le.mp e
   rw [rise_of_notMem _ _ hrs, max_eq_left hlo]
   exact le_max_left ..
 
@@ -373,17 +384,17 @@ lemma local_term (hI : I ≤ D.I) (hJ : J ≤ D.I) (hf : Radial u f) (hg : Radia
     exact (hy.add hz).congr (.of_forall fun i => funext fun w =>
       (map_add (β.f (scale c x i w)) (y i w) (z i w)).symm)
   intro s hs' d l hd y hy
-  obtain ⟨z, hz, h₁, h₂⟩ := hcov r s hr hs'
+  refine (hcov r s hr hs').elim fun z hz => ?_
   -- One term of the localized product.
-  specialize hx ⟨z, hz⟩ h₁
-  specialize hy ⟨z, hz⟩ h₂
+  specialize hx ⟨z, hz.1⟩ hz.2.1
+  specialize hy ⟨z, hz.1⟩ hz.2.2
   have hq := L.bose.has_query_bilin β hx.1.le hy.1.le
     (input hI hx.1.le z.temp_left hx.2)
     (input hJ hy.1.le z.temp_right hy.2)
   refine (output hs z.temp_lower (add_pos hx.1 hy.1) (hc.mul hd) ?_ hq).congr ?_
   · intro r hr
     rw [add_add_add_comm, add_sub_cancel_right]
-    exact (h z hz r hr).le
+    exact (h z hz.1 r hr).le
   · filter_upwards [L.eventually_mem_S hc.mem, L.eventually_mem_S hd.mem] with i hc hd
     funext w
     dsimp only [scale, sc, product]
@@ -395,12 +406,12 @@ lemma product_lsc (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
     (hx : W.Has (L.raster I S u f) x) (hy : W.Has (L.raster J T v g) y) :
     W.Has (L.layer D V a h) (product β x y) := by
   have ht : W.Has (Probe.tap (up a) : L.Screen D.I V) (product β x y) := by
-    obtain ⟨h₁, h₂⟩ :=
+    have hf :=
       World.has_tap.mp (hx.mono ((Probe.tap_mono (up_le hu)).trans (tap_le_raster hf)))
-    obtain ⟨k₁, k₂⟩ :=
+    have hg :=
       World.has_tap.mp (hy.mono ((Probe.tap_mono (up_le hv)).trans (tap_le_raster hg)))
-    exact World.has_tap.mpr ⟨(h₁.mono hI).map₂ (k₁.mono hJ) (fun _ x y => β.f x y),
-      h₂.map₂ k₂ (fun _ x y => β.f x y)⟩
+    exact World.has_tap.mpr ⟨(hf.1.mono hI).map₂ (hg.1.mono hJ) (fun _ x y => β.f x y),
+      hf.2.map₂ hg.2 (fun _ x y => β.f x y)⟩
   refine World.has_of_approx ht.typed fun ε hε => ?_
   let μ := L.μShape D.J V 1
   let p j := W.Has (L.layer D V a j) (product β x y)
@@ -422,6 +433,14 @@ lemma product_lsc (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
     · filter_upwards [hs'] with x hx
       simpa only [rise_of_mem _ _ hx] using (le_max_right ..).trans (le_max_right ..)
 
+omit [Bose] in
+private lemma use_lsc {M : Prop} (μ : Measure ℝ) [Spectrum μ]
+    (hf : Radial a f) {ε : ℝ} (hε : 0 < ε)
+    (finish : ∀ g, Radial a g → LowerSemicontinuous g →
+      (∀ r, 0 < r → f r ≤ g r) → cost μ g f ≤ ε → M) : M := by
+  obtain ⟨g, hg, hl, hfg, hc⟩ := exists_lsc μ hf hε
+  exact finish g hg hl hfg hc
+
 /-- Bilinear profile rule for measurable inputs. -/
 theorem read_product_le (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
     (hu : a ≤ u) (hv : a ≤ v) (hI : I ≤ D.I) (hJ : J ≤ D.I) (he : EnergyLe I J D.J f g h)
@@ -433,17 +452,17 @@ theorem read_product_le (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
       (L.raster I S u f).read x ⊔ (L.raster J T v g).read y := by
   rw [Read.le_iff_ub_zero]
   refine Read.ub_of_approx fun ε hε => ?_
-  obtain ⟨f', h₁, k₁, l₁, n₁⟩ := exists_lsc (L.μShape I S 1) hf (half_pos hε)
-  obtain ⟨g', h₂, k₂, l₂, n₂⟩ := exists_lsc (L.μShape J T 1) hg (half_pos hε)
+  refine use_lsc (L.μShape I S 1) hf (half_pos hε) fun f' h₁ k₁ l₁ n₁ => ?_
+  refine use_lsc (L.μShape J T 1) hg (half_pos hε) fun g' h₂ k₂ l₂ n₂ => ?_
   have ub := (Probe.read_ub hx (L.raster I S u f') (L.raster I S u f)).sup
     (Probe.read_ub hy (L.raster J T v g') (L.raster J T v g))
   refine (ub.mono ?_ le_rfl).weaken ?_
   · rw [Read.le_iff]
     intro W x h
-    obtain ⟨h₃, h₄⟩ := World.sees_sup.mp h
-    obtain ⟨a, hx⟩ := (World.sees_read hx).mp h₃
-    have hy := ((World.sees_read hy).mp h₄).2
-    refine (World.sees_read hz).mpr ⟨a, product_lsc β h₁ h₂ hh hu hv hI hJ ?_ k₁ k₂ hx hy⟩
+    have hsup := World.sees_sup.mp h
+    have hx := (World.sees_read hx).mp hsup.1
+    have hy := (World.sees_read hy).mp hsup.2
+    refine (World.sees_read hz).mpr ⟨hx.1, product_lsc β h₁ h₂ hh hu hv hI hJ ?_ k₁ k₂ hx.2 hy.2⟩
     intro x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
     exact (he x hx y hy z hz _ _ _ h₁ h₂ hr hadd hs).trans
       (add_le_add (weight_mono h₁ l₁) (weight_mono h₂ l₂))

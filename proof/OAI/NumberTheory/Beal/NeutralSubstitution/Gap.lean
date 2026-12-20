@@ -50,7 +50,8 @@ lemma RealizesRow.of_linearCombination {ι : Type} [Fintype ι] (x : ι → W.Va
   · intro j ω
     simp only [clear_eq, hy, Finset.mul_sum, d, mul_assoc]
   intro i _ hai r hr h
-  obtain ⟨hd, ha⟩ := mul_ne_zero_iff.mp hai
+  have hd := (mul_ne_zero_iff.mp hai).1
+  have ha := (mul_ne_zero_iff.mp hai).2
   by_cases hD : r ∈ D
   · rw [D.lid_of_mem _ _ _ hD] at h ⊢
     rw [max_eq_right ((lt_max_iff.mp h).resolve_left (lt_irrefl _)).le,
@@ -188,7 +189,10 @@ lemma RealizesRow.of_loose [IsGalois ℚ K] [JetAPI K] [L.WindowLaws]
       (World.hasTapMod_pointwise_sum (fun i _ => (hy i).mul_left _))
     rw [← mul_smul, e] at hgot
     exact hgot.congr (.of_forall (fun j => funext (fun ω => by simp [x, el])))
-  obtain ⟨b, e, hb, he, heq⟩ := h
+  obtain ⟨b, e, bounds⟩ := h
+  have hb := bounds.1
+  have he := bounds.2.1
+  have heq := bounds.2.2
   refine RealizesRow.of_linearCombination (ι := Option (Fin 2))
     (fun i => i.elim x (σ • y)) (fun i => i.elim b e)
     (fun i => i.elim g (fun _ => (D.scale κ hk).up 0 (a*t))) ?_ ?_ ?_ ?_
@@ -253,10 +257,12 @@ private lemma tile_lower [Profiles] [IsGalois ℚ K] [JetAPI K] (P : System K) (
     [NeZero v.resPrime.val] :
     I.mass * t * Module.finrank ℚ K * log v.resPrime.val ≤
       P.C.cost (tile I t D v.resPrime.val) := by
-  obtain ⟨κ, hk, low⟩ : ∃ κ > 0, ∀ i, t * (D i).hi ≤ κ * log v.resPrime.val := by
+  obtain ⟨κ, hκ⟩ : ∃ κ > 0, ∀ i, t * (D i).hi ≤ κ * log v.resPrime.val := by
     obtain ⟨M, hM⟩ := (Set.finite_range (fun i => t * (D i).hi / log v.resPrime.val)).bddAbove
     exact ⟨max 1 M, lt_max_of_lt_left zero_lt_one, fun i =>
       (div_le_iff₀ (prime_log_pos _)).mp ((hM (Set.mem_range_self i)).trans (le_max_right ..))⟩
+  have hk := hκ.1
+  have low := hκ.2
   apply le_trans _ (P.dom v hk (by simp [tile, Test.Pure, Win.marker]))
   refine (P.W_transfer v hk).le (.const _) (.cost _) fun L => ?_
   have he : I.mass * t * Module.finrank ℚ K * log v.resPrime.val =

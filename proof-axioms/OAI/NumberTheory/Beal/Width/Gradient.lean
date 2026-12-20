@@ -326,8 +326,12 @@ theorem og_rev (s H) (r : Fin (2 * n - 1)) :
 theorem correction_le (hs : 0 ≤ s) (hs' : H ≤ s) {a b r : ℕ} (h : 2 * wo n r < wi n a + wi n b) :
     2 * og n s H r ≤ ig n s a + ig n s b := by
   have h' : (2 : ℝ) * wo n r + 1 ≤ wi n a + (wi n b : ℝ) := by exact_mod_cast h
-  unfold og ig
-  linarith_grobner only [hs', mul_le_mul_of_nonneg_left h' hs]
+  -- The strict inequality of integer weights supplies one full step.
+  have step := mul_le_mul_of_nonneg_left h' hs
+  rw [mul_add s, mul_one, ← mul_assoc s, mul_comm s 2] at step
+  rw [og, ig, ig, ← mul_add]
+  exact (mul_le_mul_of_nonneg_left ((add_le_add le_rfl hs').trans step) two_pos.le).trans_eq
+    (mul_assoc _ _ _).symm
 
 /-- If the input gradients are bumped up by `H`, they cover
 the output height also on the leading terms. -/
@@ -345,13 +349,16 @@ variable (g : Angle)
 theorem widen_mono : Monotone (widen g) :=
   fun _ _ h => mul_le_mul_of_nonneg_left h (by have := g.pos; positivity)
 
-theorem le_widen (hx : 0 ≤ s) : s ≤ widen g s := le_mul_of_one_le_left hx (by linarith [g.pos])
+theorem le_widen (hx : 0 ≤ s) : s ≤ widen g s :=
+  le_mul_of_one_le_left hx (le_add_of_nonneg_right (mul_nonneg two_pos.le g.pos.le))
 
 /-- Widening compensates for angular loss. -/
 theorem widen_compensates (hx : 0 ≤ s) : s ≤ (1 - g.η) * widen g s := by
   rw [widen, ← mul_assoc]
   apply le_mul_of_one_le_left hx
-  linarith_grobner only [mul_nonneg g.pos.le (show 0 ≤ 1 - 2 * g.η by linarith_grobner [g.small])]
+  rw [sub_mul, one_mul, le_sub_iff_add_le, add_le_add_iff_left, mul_comm 2 g.η]
+  apply mul_le_mul_of_nonneg_left _ g.pos.le
+  exact (add_le_add le_rfl (mul_le_mul_of_nonneg_right g.small two_pos.le)).trans (by norm_num)
 
 theorem le_cap (hH : 0 ≤ H) (n a : ℕ) : widen g (ig n (2 * H) a) ≤ cap g n H a :=
   widen_mono g (le_add_of_nonneg_right hH)
@@ -403,7 +410,7 @@ private theorem sum_ig (n : ℕ) (s : ℝ) : ∑ a : Fin n, ig n s a = n * cente
     _ = _ := by
       simp only [← Finset.sum_add_distrib, ig_rev, Finset.sum_const, Finset.card_univ,
         Fintype.card_fin, nsmul_eq_mul]
-      grobner
+      exact mul_left_comm ..
 
 theorem spent_eq (n : ℕ) (H h : ℝ) :
     spent g n H h = 2 * n * H * (4 * n + 1) * (1 + 2 * g.η) * g.ω * h := by
@@ -426,10 +433,14 @@ theorem gain_eq (n : ℕ) (H h : ℝ) :
 
 theorem gain_le_seg (n : ℕ) {H h : ℝ} (hH : 0 ≤ H) (hh : 0 ≤ h) : gain g n H h ≤ seg g n H h := by
   have e : 2 * (n : ℝ) - loss g (2 * n) ≤ 2 * n * (1 - 10 * g.η) - √(2 * (n : ℝ)) := by
+    let u : ℝ := 2 * n
+    have hu : 0 ≤ u := by unfold u; positivity
     have hp := g.pos
-    unfold loss
-    linarith_grobner only [show 0 ≤ (12 * g.η + 4 * (g.η * (2 * n))) * (2 * n) + √(2 * (n : ℝ))
-      by positivity]
+    rw [loss, mul_sub _ 1, mul_one, sub_sub, mul_comm _ (10 * g.η)]
+    refine sub_le_sub_left (add_le_add (mul_le_mul_of_nonneg_right ?_ hu)
+      (le_mul_of_one_le_left (sqrt_nonneg _) one_le_two)) _
+    exact (mul_le_mul_of_nonneg_right (by norm_num) hp.le).trans (le_add_of_nonneg_right
+      (by positivity))
   rw [gain_eq, mul_comm _ H, ← mul_sub, ← mul_assoc, mul_comm _ H, ← mul_assoc, seg]
   exact mul_le_mul_of_nonneg_left e (by have := g.omega_pos; positivity)
 

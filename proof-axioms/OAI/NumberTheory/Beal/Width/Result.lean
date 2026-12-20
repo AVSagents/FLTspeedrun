@@ -68,7 +68,8 @@ theorem reserve [Profiles] (C : WindowPrice.System K) (P : Packet K q A) (base :
     rw [Finset.mul_sum]
     simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       c, Angle.cut_J, Angle.mass_mid]
-    exact Finset.sum_congr rfl fun _ _ => by grind only
+    exact Finset.sum_congr rfl fun _ _ => by
+      rw [mul_comm P.angle.ω, mul_assoc, mul_assoc P.angle.ω]
   rw [Test.read_add, Test.read_add, e]
   have grow : ((P.taps B (fun _ => H) m).read L).UB ((P.taps B h m).read L)
       (Asymptotic.const L.U (∑ a, ∑ _i : Fin q, c a)) := by
@@ -155,9 +156,8 @@ private theorem gain_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
   have hu := (g.r_pos _).trans_le lo
   have hu' : 0 < √u := by positivity
   have e : loss a u = u * ((22 * a.η + 4 * (a.η * u)) + 2 / √u) := by
-    unfold loss
-    field_simp
-    linear_combination (norm := grind only) 2 * sq_sqrt hu.le
+    rw [loss, mul_add u, mul_comm u _, ← mul_div_assoc, mul_comm u, mul_div_assoc,
+      (div_eq_iff hu'.ne').mpr (mul_self_sqrt hu.le).symm]
   rw [e, mul_left_comm]
   apply mul_le_mul_of_nonneg_left _ hu.le
   rw [ha, ρ]
@@ -175,7 +175,7 @@ include hs
 omit hs in
 private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
     t * 2 * eK * w - g.r (-10000) ≤ 2 * eK * w * (t - ρ g) := by
-  rw [mul_sub, show t * 2 * (eK : ℝ) * w = 2 * eK * w * t by grind only]
+  rw [mul_sub, mul_assoc t, mul_assoc t, mul_comm t]
   apply sub_le_sub_left
   unfold ρ
   rates
@@ -188,7 +188,8 @@ private theorem total {H : ℝ} (hH : 0 ≤ H) (hh : H ≤ g.r 500000) :
   rw [mul_assoc (2 : ℝ) (eK : ℝ), ← P.L.log_sum, Finset.mul_sum, Finset.sum_mul, Finset.mul_sum]
   refine Finset.sum_le_sum fun i _ => ?_
   refine le_trans ?_ (gain_bound (n := P.N i) ha hH hh ?_ ?_ (P.L.k i))
-  · grind
+  · rw [Setup.N, Low.len, Nat.cast_mul]
+    exact le_of_eq (by ac_rfl)
   · rw [Setup.N, Low.len, Nat.cast_mul]
     rates [hs.q_lo, show 1 ≤ P.L.m i from P.L.pos i]
   · rw [Setup.N, Low.len, Nat.cast_mul]
@@ -239,7 +240,7 @@ private theorem solo_bound (t) (ht : 0 ≤ t) (hh : t ≤ g.r 500000) (n) :
     have he : 0 < eK := Module.finrank_pos
     rw [hd, P.leaf_zero, P.S.width P.pos, start, mul_div_cancel₀ _ (by positivity),
       Nat.card_eq_fintype_card]
-    exact le_of_eq (by grind only)
+    exact le_of_eq (by ac_rfl)
   | succ n ih =>
     refine le_trans ?_ ((add_le_add ih (total P hs ha ht hh)).trans (solo_gain C sat P n ht))
     rw [P.leaf_succ, P.width_expand, ← mul_add, ← add_mul, ← mul_add]

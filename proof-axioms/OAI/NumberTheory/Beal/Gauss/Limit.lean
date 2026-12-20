@@ -31,8 +31,8 @@ public theorem price_limit [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
     exact ⟨a,ha⟩
   choose f hf using ha
   obtain ⟨v, hv⟩ := m.av_of_tendsto hf
-  have tr (x : A) : Tendsto (fun i => w i (φ i x)) u (𝓝 (v x)) := by grind
-  obtain ⟨Q, hQ⟩ := m.price_limit_of_tendsto tr P
-  exact ⟨v, Q, tr, hQ⟩
+  have tr (x : A) : Tendsto (fun i => w i (φ i x)) u (𝓝 (v x)) :=
+    by rw [hv]; exact hf x
+  exact (m.price_limit_of_tendsto tr P).elim fun Q hQ => ⟨v, Q, tr, hQ⟩
 
 end OAI.NumberTheory.Beal.Gauss

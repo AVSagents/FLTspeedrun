@@ -31,7 +31,7 @@ variable {K : Type} [Field K] [NumberField K] {D : ℕ}
 theorem low_exists (hD : 1 < D) : Nonempty (Low K D) := by
   classical
   let I := Ideal.span {(D : 𝓞 K)}
-  have hI : I ≠ 0 := mt Ideal.span_singleton_eq_bot.mp (by exact_mod_cast (by omega : D ≠ 0))
+  have hI : I ≠ 0 := mt Ideal.span_singleton_eq_bot.mp (Nat.cast_ne_zero.mpr (one_pos.trans hD).ne')
   let m (v : FinPlace K) := (Associates.mk v.asIdeal).count (Associates.mk I).factors
   let s := Set.Finite.toFinset (Ideal.hasFiniteMulSupport hI)
   refine ⟨⟨hD, s, Subtype.val, Subtype.val_injective, fun i => m i, ?_, ?_⟩⟩
@@ -376,7 +376,10 @@ public theorem exists_setup (hD : 1 < D) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ g in atTop, ∀ a : Angle, ∃ P : Setup K D, P.angle = a ∧ P.Static g ε := by
   obtain ⟨L⟩ := low_exists (K := K) hD
   obtain ⟨B, hB, hlo⟩ := L.bound_signal
-  obtain ⟨v, C, _hC, b, hb, hs⟩ := exists_shapes (K := K) (one_pos.trans hD) hB hε
+  refine (exists_shapes (K := K) (one_pos.trans hD) hB hε).elim
+    fun v shapes => shapes.elim fun C bound => bound.2.elim fun b block => ?_
+  have hb := block.1
+  have hs := block.2
   obtain ⟨M, hM⟩ := Finite.exists_le L.m
   obtain ⟨E, hE⟩ := Finite.exists_le fun σ => ‖embO σ L.δ‖
   filter_upwards [Rate.big_n b, Rate.big_n M, Rate.big_r E,

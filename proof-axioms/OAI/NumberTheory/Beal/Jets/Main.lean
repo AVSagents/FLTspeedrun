@@ -172,6 +172,15 @@ lemma has {x : W.Val Y} :
     ∃ x', W.Has (Z.win I S 0 (fun r => g (r/a))) x' ∧ (fun j ω => q j (x' j ω)) = x :=
   World.has_push P.surj
 
+/-- To prove a property of a reading, lift it once to the original window.
+The continuation sees both the lift and its window bound. -/
+private lemma use_lift {x : W.Val Y} (hx : W.Has (P.heights I g).raw x)
+    (R : W.Val Y → Prop)
+    (step : ∀ y, W.Has (Z.win I S 0 (fun r => g (r/a))) y →
+      R (fun j ω => q j (y j ω))) : R x := by
+  obtain ⟨y,hy,rfl⟩ := P.has.mp hx
+  exact step y hy
+
 lemma has_focus (c : Cut) (g : Strip b) (x : W.Val (fun j => S.X (Z.R j))) :
     W.Has (Z.view c S 0 (fun r => g (r/a))) x ↔
       W.Has (Probe.tap 0 : Probe Z.series c.I _) x ∧
@@ -183,8 +192,10 @@ lemma has_mul (z : ∀ j, Y j) {x : W.Val Y} (hx : W.Has (P.heights I g).raw x) 
     W.Has (P.heights I g).raw (fun j ω => z j * x j ω) := by
   obtain ⟨β,hβ⟩ := P.mul
   choose t ht using fun j => P.surj j (z j)
-  obtain ⟨x,hx',rfl⟩ := P.has.mp hx
-  obtain ⟨_,hy⟩ := World.has_pull.mp (hx'.mono (Z.win_pull_bilin_le (radial_strip P.pos g) β t))
+  refine P.use_lift hx (fun x => W.Has (P.heights I g).raw (fun j ω => z j * x j ω))
+    fun x hx' => ?_
+  have hy := (World.has_pull.mp
+    (hx'.mono (Z.win_pull_bilin_le (radial_strip P.pos g) β t))).2
   exact P.has.mpr ⟨_,hy,funext fun j => funext fun _ => by rw [hβ, ht]⟩
 
 lemma gate (d : Angle) {f g h : Strip b} (he : Strip.Gate d f g h)
@@ -196,8 +207,10 @@ lemma gate (d : Angle) {f g h : Strip b} (he : Strip.Gate d f g h)
     obtain ⟨h₁,h₂⟩ := d.radii hs ht hu hr.le ha hv
     exact he hr ha h₁ h₂
   obtain ⟨β,hβ⟩ := P.mul
-  obtain ⟨x',hx',rfl⟩ := P.has.mp hx
-  obtain ⟨y',hy',rfl⟩ := P.has.mp hy
+  let target := (P.heights d.mid h).raw.focus d.all 0
+  refine P.use_lift hx (fun x => W.Has target (x * y)) fun x' hx' => ?_
+  refine P.use_lift hy (fun y => W.Has target ((fun j ω => q j (x' j ω)) * y))
+    fun y' hy' => ?_
   have hz := Z.has_view_bilin (c := ⟨d.all,d.mid,d.mid_le⟩)
     (radial_strip P.pos f) (radial_strip P.pos g) (radial_strip P.pos h)
     d.left_le d.right_le
@@ -279,7 +292,9 @@ variable {I : Sector} {Ω : World Z.series}
 enough slots, then apply the homogeneous ghost map. -/
 lemma has_late (hs : s ≤ b.shifts) (g : Strip b) {x} (hx : Ω.Has (base Z hκ b I g).raw x) :
     Ω.Has ((high Z hκ b hs).heights I g).raw (fun j ω => late Z b s j (x j ω)) := by
-  obtain ⟨y,hy,rfl⟩ := (deep Z hκ b le_rfl).has.mp hx
+  refine (deep Z hκ b le_rfl).use_lift hx
+    (fun x => Ω.Has ((high Z hκ b hs).heights I g).raw
+      (fun j ω => late Z b s j (x j ω))) fun y hy => ?_
   have hw : Window 0 (fun r => g (r / (κ / p^(2*b.n)))) := by
     simpa only [div_eq_inv_mul] using g.win.dilate (inv_pos.mpr (deep Z hκ b le_rfl).pos)
   rw [← Z.view_full] at hy
@@ -373,14 +388,15 @@ private lemma deep_trunc (hk : k+1 ≤ b.n) (g : Strip b) (x : Ω.Val (fun _ => 
     (hx : Ω.Has ((deep Z hκ b hk).heights I g).raw (fun j ω => (x j ω : T Z (k+1) j))) :
     Ω.Has ((deep Z hκ b (k.le_succ.trans hk)).heights I g).raw
       (fun j ω => (x j ω : T Z k j)) := by
-  obtain ⟨y,hy,he⟩ := Project.has _ |>.mp hx
+  refine ((Project.has _).mp hx).elim fun y h => ?_
+  have hy := h.1
   rw [← Z.view_full] at hy
   have hz := hy.mono
     (Z.view_pull_trunc_le («p» := p) (c := .full I) (radial_strip (deep Z hκ b hk).pos g) k.le_succ)
   have hz := (World.has_pull.mp hz).2
   rw [Z.view_full] at hz
   refine (Project.has _).mpr ⟨_,hz,funext fun j => funext fun ω => ?_⟩
-  exact (congrArg (W.trunc k.le_succ) (congrFun (congrFun he j) ω)).trans (map_natCast ..)
+  exact (congrArg (W.trunc k.le_succ) (congrFun (congrFun h.2 j) ω)).trans (map_natCast ..)
 
 private lemma deep_at (hD : Period v.resPrime D) {g : Strip b} (hg : g.Flat D t)
     (x : Ω.Val (fun _ => ℕ)) (ht : Ω.Typed I x) (ha : Ω.At 0 x) (hk : k ≤ b.n)
@@ -501,10 +517,10 @@ lemma cap_main : (F I g).cap = b.n * (Module.finrank ℚ K * g.area) := by
 
 lemma has_main_mul (hx : Ω.Has (F I g).raw x) (y : ∀ j, X Z b j) :
     Ω.Has (F I g).raw (fun j ω => y j * x j ω) := by
-  obtain ⟨ht,hb⟩ := has_main.mp hx
-  refine has_main.mpr ⟨BProbe.tap_map ht _, fun i => ?_⟩
+  have h := has_main.mp hx
+  refine has_main.mpr ⟨BProbe.tap_map h.1 _, fun i => ?_⟩
   refine (World.has_sum (d := Finset.univ) (fun k _ =>
-    (M).has_mul (fun j => proj i (y j * r (basis K k))) (hb k))).congr
+    (M).has_mul (fun j => proj i (y j * r (basis K k))) (h.2 k))).congr
     (Eventually.of_forall (fun j => funext fun ω => ?_))
   rw [proj_mul_left, Finset.sum_apply, Finset.sum_apply]
   exact Finset.sum_congr rfl (fun _ _ => mul_comm ..)
@@ -517,9 +533,9 @@ lemma gate_main (a : Angle) {f g h : Strip b} (he : Strip.Gate a f g h)
     (hx : Ω.Has (F a.left f).raw x) (hy : Ω.Has (F a.right g).raw y) :
     Ω.Has ((F a.mid h).raw.focus a.all 0) (x * y) := by
   refine (has_focus_main (x := x * y) (g := h) (hκ := hκ) a.mid_le).mpr ⟨?_, fun i => ?_⟩
-  · obtain ⟨tx, ax⟩ := World.has_tap.mp (has_main.mp hx).1
-    obtain ⟨ty, ay⟩ := World.has_tap.mp (has_main.mp hy).1
-    exact World.has_tap.mpr ⟨(tx.mono a.left_le).mul (ty.mono a.right_le), ax.mul ay⟩
+  · have u := World.has_tap.mp (has_main.mp hx).1
+    have v := World.has_tap.mp (has_main.mp hy).1
+    exact World.has_tap.mpr ⟨(u.1.mono a.left_le).mul (v.1.mono a.right_le), u.2.mul v.2⟩
   · refine (World.has_sum (d := Finset.univ) (fun k _ =>
       (M).gate a he ((has_main.mp (has_main_mul hx (fun _ => r (basis K k)))).2 i)
         ((has_main.mp hy).2 k))).congr (Eventually.of_forall (fun j => funext fun ω => ?_))
@@ -551,8 +567,11 @@ lemma saturate_main {D : Band} {t : ℝ} (hD : Period v.resPrime D) (hg : g.Flat
 lemma teich_main {P : Prism v.resPrime K} {C : Coeff Z.U P.R (X Z b)} (hC : Placed Z b C)
     (I : Sector) {c} (s : Slot v.resPrime K) {f g : Strip b} (hc : P.isTeich c) (hne : c ≠ 0)
     (hg : ∀ r, 0 < r → g r = max 0 (f r - P.w s c / r)) : (F I f).pull (C.act c) = F I g := by
-  obtain ⟨z,hz,hn,hw,he⟩ := hC.teich hc hne
-  rw [hw s] at hg
+  refine (hC.teich hc hne).elim fun z h => ?_
+  have hz := h.1
+  have hn := h.2.1
+  have he := h.2.2.2
+  rw [h.2.2.1 s] at hg
   rw [mainProbe, mainProbe, BProbe.pull_finset_sup]
   refine Finset.sup_congr rfl (fun i _ => ?_)
   rw [← base_teich Z hκ b I hz hn hg, BProbe.pull_pull, BProbe.pull_pull]

@@ -134,8 +134,10 @@ lemma loose_of_integral {v : FinPlace K} {x : Row K} (h : ∀ i, v.abv (x i) ≤
 
 lemma Loose.bound {v : FinPlace K} {x : Row K} {s : Input K} {φ} (hx : Loose s φ v x) (i) :
     v.abv (x i) ≤ exp (2 * log v.resPrime.val) := by
-  obtain ⟨a, b, ha, hb, hx⟩ := hx
-  rw [hx i]
+  refine hx.elim fun a err => err.elim fun b bounds => ?_
+  have ha := bounds.1
+  have hb := bounds.2.1
+  rw [bounds.2.2 i]
   refine (v.isNonarchimedean _ _).trans (max_le ?_ ((hb i).trans ?_))
   · simpa [map_mul] using (mul_le_of_le_one_right (v.abv.nonneg _) (v.abv_le_one _)).trans ha
   · exact one_le_exp_iff.mpr (mul_nonneg zero_le_two (prime_log_pos _).le)
@@ -231,8 +233,13 @@ lemma one_box_bound :
         (∀ x, F.Contains v x → Local s φ S D v x) := by
     simp only [denRate, primePart, flagPart, finitePart]
     by_cases hp : v.resPrime ∈ denominators s.band D
-    · obtain ⟨hn, F, hu, he, hv, hl⟩ := hB D hD v hp
-      change v ∉ S at hn
+    · have data := hB D hD v hp
+      have hn : v ∉ S := data.1
+      refine data.2.elim fun F box => ?_
+      have hu := box.1
+      have he := box.2.1
+      have hv := box.2.2.1
+      have hl := box.2.2.2
       refine ⟨F, hu, fun _ => he, by simp [hp, hn, hv], by simp [hp], fun x hx => ?_⟩
       exact ⟨fun h => (hn h).elim, fun _ h => (h hp).elim, fun _ => hl _ hx⟩
     by_cases hv : v ∈ S
@@ -242,13 +249,20 @@ lemma one_box_bound :
     · refine ⟨Box.std, by simp, by simp, by simp [hv, hp], by simp, fun x hx => ?_⟩
       have hi := Box.integral_std _ hx
       exact ⟨fun h => (hv h).elim, fun _ _ => hi, fun _ => loose_of_integral _ _ hi⟩
-  choose F hu he hv hs hl using h
-  obtain ⟨x, hx, hf, hi⟩ := hC F
+  -- One choice of boxes has all five properties, including finite support.
+  choose F specs using h
+  have hu v := (specs v).1
+  have he v := (specs v).2.1
+  have hv v := (specs v).2.2.1
+  have hs v := (specs v).2.2.2.1
+  have hl v := (specs v).2.2.2.2
+  obtain ⟨x, row⟩ := hC F
     ((hns.and ((Weighted.finite_preimage _).eventually_cofinite_notMem)).mono
       (fun v h => hs v h.1 h.2))
     hu he ((denRate_mean s D).add ((flagPart_mean s S).const_mul (D.lo - D.hi))) hv
     (by simp [denRate, primePart, flagPart, finitePart])
-  exact ⟨x, hx, fun v i => (hi v i).trans (exp_le_exp.mpr hd), fun v => hl v _ (hf v)⟩
+  exact ⟨x, row.1, fun v i => (row.2.2 v i).trans (exp_le_exp.mpr hd),
+    fun v => hl v _ (row.2.1 v)⟩
 
 open scoped Topology
 
@@ -389,7 +403,9 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     ∃ ρ > s.band.width, ∃ C : ℝ, ∀ {d : ℝ} {D : Band} {x}, Admits s φ S d D x →
       0 ≤ d → denLog s.band D ≤ D.lo * s.band.width →
       D.lo * (ρ + d - 2 * s.band.width) ≤ S.card * rowHeight x + C := by
-  obtain ⟨ρ, hr, hr'⟩ := s.stable
+  obtain ⟨ρ, stability⟩ := s.stable
+  have hr := stability.1
+  have hr' := stability.2
   choose C hc hc' using (fun v => height_controls_cross (s.flag v) v)
   refine ⟨ρ, hr, ∑ v ∈ S, C v, ?_⟩
   intro d D x hx hd hden
@@ -536,12 +552,16 @@ theorem auxiliary (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w 
         ∀ B : ℝ, ∃ a : Aux s φ S d p m,
           (∀ i, B ≤ (a.D i).lo) ∧ (∀ i, (a.D i).lo / (a.D i).hi = z) := by
   filter_upwards [hasBasis_often s φ S hpnt hS] with d hd
-  obtain ⟨g, hg, N, f, hf⟩ := hd
-  obtain ⟨C, hC, h⟩ := covering hpnt f hg (fun t => HasBasis s φ S d (logBand hg t)) hf
-  refine ⟨(exp g)⁻¹, C, hC, fun R => ?_⟩
-  obtain ⟨p, hp, m, hm, h'⟩ := h R
-  refine ⟨p, hp, m, hm, fun B => ?_⟩
-  obtain ⟨t, ht, hc⟩ := h' B
+  refine hd.elim fun g good => good.elim fun hg windows => ?_
+  refine windows.elim fun N shifts => shifts.elim fun f hf => ?_
+  refine (covering hpnt f hg (fun t => HasBasis s φ S d (logBand hg t)) hf).elim
+    fun C cover => ?_
+  refine ⟨(exp g)⁻¹, C, cover.1, fun R => ?_⟩
+  refine (cover.2 R).elim fun p family => family.2.elim fun m slots => ?_
+  refine ⟨p, family.1, m, slots.1, fun B => ?_⟩
+  refine (slots.2 B).elim fun t bands => ?_
+  have ht := bands.1
+  have hc := bands.2
   choose χ hχ using (fun i => (ht i).2)
   refine ⟨⟨_, hc, χ, hχ⟩, fun i => (ht i).1.trans
     ((lt_add_one _).le.trans (add_one_le_exp _)), fun i => ?_⟩

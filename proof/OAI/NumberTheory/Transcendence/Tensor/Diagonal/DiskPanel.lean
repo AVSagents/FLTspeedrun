@@ -38,15 +38,20 @@ def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injec
   key d := key (name d.1) (t d.1) d.2
   inj := by
     rintro ⟨v,p⟩ ⟨w,q⟩ e
-    have eq := congrArg Fin.val e
-    simp only [key] at eq
-    have hp : p.val < 4 := p.isLt
-    have hq : q.val < 4 := q.isLt
-    have he : 4*(name v).val + p.val = 4*(name w).val + q.val := by
-      have hv := port_lt (name v) p
-      have hw := port_lt (name w) q
-      split_ifs at eq <;> lia
-    exact Prod.ext (hi (Fin.ext (by dsimp; lia))) (Fin.ext (by dsimp; lia))
+    -- Reduction modulo 4M discards the priority bit. A second reduction,
+    -- modulo 4, returns the port and leaves the vertex name as quotient.
+    have read (v : V) (p : Port) :
+        (key (name v) (t v) p).val % (4*M) = 4*(name v).val + p.val := by
+      simp only [key]
+      split <;> simp [Nat.mod_eq_of_lt (port_lt (name v) p)]
+    have eq := (read v p).symm.trans
+      ((congrArg (fun i : Fin (8*M) => i.val % (4*M)) e).trans (read w q))
+    have pe := congrArg (· % 4) eq
+    rw [Nat.mul_comm 4, Nat.mul_comm 4, Nat.mul_add_mod_of_lt p.isLt,
+      Nat.mul_add_mod_of_lt q.isLt] at pe
+    rw [pe] at eq
+    exact Prod.ext (hi (Fin.ext (Nat.eq_of_mul_eq_mul_left (by decide)
+      (Nat.add_right_cancel eq)))) (Fin.ext pe)
   priority := by
     intro d e hd he
     rw [Fin.le_def]
@@ -176,10 +181,18 @@ theorem card : Nat.card (alphabet N S b) ≤ (M+b+2)^1000 := by
   have h8 : 8*u ≤ u^4 := by
     rw [pow_succ]
     exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hu 3)
-  have hM : 8*M ≤ u^4 := (Nat.mul_le_mul_left 8 (by lia : M ≤ u)).trans h8
-  have hb : b+1 ≤ u^1 := by rw [pow_one]; lia
-  have hN := N.card.trans (Nat.pow_le_pow_left (show M+2 ≤ u by lia) _)
-  have hS := S.card.trans (Nat.pow_le_pow_left (show M+5+2 ≤ u^4 by lia) _)
+  have base : M+2 ≤ u := Nat.add_le_add_right (Nat.le_add_right ..) _
+  have hM : 8*M ≤ u^4 :=
+    (Nat.mul_le_mul_left 8 ((Nat.le_add_right M _).trans base)).trans h8
+  have hb : b+1 ≤ u^1 := by
+    rw [pow_one]
+    exact Nat.add_le_add (Nat.le_add_left b M) (by decide)
+  have hN := N.card.trans (Nat.pow_le_pow_left base _)
+  have hS := S.card.trans (Nat.pow_le_pow_left (show M+5+2 ≤ u^4 from le_trans (by
+    unfold u
+    rw [Nat.add_assoc, Nat.mul_add]
+    exact Nat.add_le_add ((Nat.le_add_right M b).trans (Nat.le_mul_of_pos_left _ (by decide)))
+      (by decide)) h8) _)
   apply (Nat.mul_le_mul hN (Nat.mul_le_mul
     (Nat.pow_le_pow_left (Nat.mul_le_mul hM (Nat.mul_le_mul hM hb)) 4)
     (Nat.mul_le_mul hS hS))).trans

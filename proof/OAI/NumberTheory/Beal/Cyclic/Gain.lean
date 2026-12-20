@@ -40,9 +40,9 @@ inductive Local (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (gain : ℝ) :
 theorem score_scale (q σ c d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
     score q σ (t*c) (t*d) = t * score q σ c d := by
   unfold score
-  rw [show t*d * (2*(t*c)-t*d) = t^2 * (d * (2*c-d)) by grind only,
-    Real.sqrt_mul (sq_nonneg t), Real.sqrt_sq ht]
-  grind only
+  rw [mul_left_comm 2 t, ← mul_sub, mul_mul_mul_comm t d, ← sq,
+    Real.sqrt_mul (sq_nonneg t), Real.sqrt_sq ht, mul_left_comm _ t,
+    ← mul_sub, mul_left_comm 2 t, mul_div_assoc]
 
 theorem score_scale_one (q σ d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
     score q σ t (t*d) = t * score q σ 1 d := by simpa using score_scale q σ 1 d ht
@@ -140,9 +140,11 @@ private theorem integral_min (a : ℝ) {x w : ℝ} (hx : 0 < x) (hw : 0 < w) :
   rw [intervalIntegral.integral_const, smul_eq_mul] at h₁
   rw [integral_exp_neg, mul_sub, hcross, neg_zero, exp_zero, mul_one] at h₂
   change (b - a)*w + w - x ≤ ∫ t in a..0, f t
-  linear_combination (norm := grind only) h₁ + h₂ -
-    intervalIntegral.integral_add_adjacent_intervals (μ := volume)
-      (hf.intervalIntegrable a 0) (hf.intervalIntegrable 0 b)
+  -- Moving the second integral to the other side gives the missing interval.
+  rw [add_sub_assoc, ← sub_neg_eq_add, neg_sub]
+  rw [← intervalIntegral.integral_add_adjacent_intervals (μ := volume)
+    (hf.intervalIntegrable a 0) (hf.intervalIntegrable 0 b)] at h₁
+  exact (sub_le_sub h₁ h₂).trans_eq (add_sub_cancel_right _ _)
 
 theorem Credible.zero {F : Flag} (hq : 1 < q) (σ : ℝ) (hw : F.w = 0) (hd : F.d ≤ 0)
     {g : ℝ} (hg : g ≤ F.d) : Credible F σ q hq g := by
@@ -201,7 +203,11 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
   have hc := F.c_nonneg
   rcases hd.eq_or_lt with hd | hd
   · have hw' : F.w = 0 := by simp [hw, chosenW, ← hd]
-    exact Credible.zero hq σ hw' hd.ge (by nlinarith_grobner)
+    refine Credible.zero hq σ hw' hd.ge ?_
+    rw [← hd]
+    apply nonpos_of_mul_nonpos_right _ (sub_pos.mpr hq)
+    rw [hw'] at hg
+    exact hg.trans (mul_nonpos_of_nonneg_of_nonpos zero_le_two (sub_nonpos.mpr hc))
   have hd' : 0 < 2 * F.c - F.d := by
     rw [two_mul, add_sub_assoc]
     exact add_pos_of_pos_of_nonneg (hd.trans_le F.d_le) (sub_nonneg.mpr F.d_le)
@@ -227,6 +233,7 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
       rw [one_div, inv_mul_le_iff₀ (by positivity)]
       have hs := exp_le_one_iff.mpr (div_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr hσ) zero_le_two)
       exact hupper.trans (mul_le_mul_of_nonneg_right (mul_le_of_le_one_right (by positivity) hs) hc)
-    linear_combination (norm := grind only) 2 * hlow
+    rw [mul_assoc, sub_mul, one_mul]
+    exact mul_le_mul_of_nonneg_left (sub_le_sub_left hlow _) zero_le_two
 
 end OAI.NumberTheory.Beal.Cyclic

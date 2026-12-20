@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Applies a stronger proof-term pass to the previous record: simplifies equality transports and shares rechecked definitions."
+  "summary": "Revises 67 modules and extends the proof-term pass to share closed proofs and combine consecutive equality steps."
 }

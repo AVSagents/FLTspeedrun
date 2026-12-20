@@ -50,16 +50,23 @@ theorem rule [IsGalois ℚ K] [Profiles] [JetAPI K]
   have hgood := (discr_unit.and hs).and (show ∀ᶠ v in cofinite, v ∉ H by simp [eventually_cofinite])
   filter_upwards [selection Y s frob S hpnt (fun v hv => of_not_not fun h => hv (hS v h))
     hk hδ hgood] with d sel
-  obtain ⟨hd, C, hC, choose⟩ := sel
+  refine sel.elim fun hd bound => bound.elim fun C control => ?_
   let n (v : FinPlace K) := v.place.weight
   have hn : ∀ v, 0 ≤ n v := fun v => v.place.weight_pos.le
-  refine remove_error _ (charge_pos n hn S H hC.le) fun ε hε => ?_
+  refine remove_error _ (charge_pos n hn S H control.1.le) fun ε hε => ?_
   -- Choose a covering family with period large enough for the gap estimate.
-  obtain ⟨R, hR⟩ := gap Y s S hd hk P T ht hε
-  obtain ⟨p, hp, m, a, fee, ⟨r⟩⟩ := choose ε hε (max R 1)
-  obtain ⟨hpr, hp1⟩ := max_le_iff.mp hp
-  obtain ⟨V, hV, hSV, hHV⟩ := ((covered (T + Y.star a hd hk)).and
-    ((eventually_ge_atTop S).and (eventually_ge_atTop H))).exists
+  refine (gap Y s S hd hk P T ht hε).elim fun R hR => ?_
+  refine (control.2 ε hε (max R 1)).elim fun p family => ?_
+  have hpr := (le_max_left ..).trans family.1
+  have hp1 := (le_max_right ..).trans family.1
+  refine family.2.elim fun m aux => aux.elim fun a plan => ?_
+  have fee := plan.1
+  refine plan.2.elim fun r => ?_
+  refine ((covered (T + Y.star a hd hk)).and
+    ((eventually_ge_atTop S).and (eventually_ge_atTop H))).exists.elim fun V cover => ?_
+  have hV := cover.1
+  have hSV := cover.2.1
+  have hHV := cover.2.2
   -- Product formula and local comparisons.
   refine balance n hn hSH hSV hHV (w := fun v => (P.W v κ).cost (T + Y.star a hd hk))
     (wf := fun v => (P.W v κ).cost (T + Y.flagTaps (s.flag v)))

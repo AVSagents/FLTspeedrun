@@ -120,7 +120,7 @@ private lemma triangle (hd : B.UnitDet v) {E : ℝ} (he : E = log v.step ∨ (E 
       ⟨x, ?_, ?_⟩⟩
     · exact Fin.forall_fin_two.mpr ⟨hx, by simpa [std] using hy⟩
     · simpa [std] using ((Pi.basisFun K _).sum_repr x).symm
-  choose u hu hl using fun i => round_rate v (B.w i) E (he.imp_right fun h => ⟨h.1, h.2 i⟩)
+  choose u bounds using fun i => round_rate v (B.w i) E (he.imp_right fun h => ⟨h.1, h.2 i⟩)
   let a (i) := u i • B.b i
   let D := a 0 0 * a 1 1 - a 0 1 * a 1 0
   have hD : v.abv D = v.abv (u 0) * v.abv (u 1) := by
@@ -130,26 +130,28 @@ private lemma triangle (hd : B.UnitDet v) {E : ℝ} (he : E = log v.step ∨ (E 
     rw [scale, map_mul, map_mul, hd, mul_one]
   have hD' : exp (B.vol - 2 * E) ≤ v.abv D := by
     rw [hD, vol, Fin.sum_univ_two, two_mul, ← sub_add_sub_comm, exp_add]
-    exact mul_le_mul (hl 0) (hl 1) (exp_pos _).le (v.abv.nonneg _)
+    exact mul_le_mul (bounds 0).2 (bounds 1).2 (exp_pos _).le (v.abv.nonneg _)
   have hn : D ≠ 0 := v.abv.pos_iff.mp ((exp_pos _).trans_le hD')
   have lift (c d : K) (hc : v.abv c ≤ 1) (hd : v.abv d ≤ 1) : B.Contains v (c • a 0 + d • a 1) := by
     refine ⟨fun i => ![c,d] i * u i, fun i => ?_, ?_⟩
     · rw [map_mul]
       have hcd : ∀ i : Fin 2, v.abv (![c,d] i) ≤ 1 := Fin.forall_fin_two.mpr ⟨hc,hd⟩
-      exact (mul_le_of_le_one_left (v.abv.nonneg _) (hcd i)).trans (hu i)
+      exact (mul_le_of_le_one_left (v.abv.nonneg _) (hcd i)).trans (bounds i).1
     · simp [Fin.sum_univ_two, a, mul_smul]
   have tri : ∃ l t z : K, v.abv (l * t) = v.abv D ∧
       ∀ x : Row K, v.abv (x 0) ≤ v.abv l → v.abv (x 1 - z * x 0) ≤ v.abv t → B.Contains v x := by
     rcases le_total (v.abv (a 1 0)) (v.abv (a 0 0)) with h|h
-    · obtain ⟨l,t,z,e,g⟩ := pivot v _ _ hn h lift
-      exact ⟨l,t,z,congrArg v.abv e,g⟩
+    · obtain ⟨l,t,z,step⟩ := pivot v _ _ hn h lift
+      exact ⟨l, t, z, congrArg v.abv step.1, step.2⟩
     · have h' : a 1 0 * a 0 1 - a 1 1 * a 0 0 = -D := by
         unfold D
         rw [neg_sub, mul_comm (a 1 0), mul_comm (a 1 1)]
-      obtain ⟨l,t,z,e,g⟩ := pivot v (a 1) (a 0) (by rw [h']; exact neg_ne_zero.mpr hn) h
+      obtain ⟨l,t,z,step⟩ := pivot v (a 1) (a 0) (by rw [h']; exact neg_ne_zero.mpr hn) h
         (P := B.Contains v) (fun c d hc hd => by rw [add_comm]; exact lift d c hd hc)
-      exact ⟨l,t,z,by rw [e, h', map_neg_eq_map],g⟩
-  obtain ⟨l,t,z,e,g⟩ := tri
+      exact ⟨l, t, z, by rw [step.1, h', map_neg_eq_map], step.2⟩
+  obtain ⟨l,t,z,htz⟩ := tri
+  have e := htz.1
+  have g := htz.2
   have hlt := (exp_pos _).trans_le (hD'.trans_eq e.symm)
   rw [map_mul] at hlt
   have hp := pos_of_mul_pos_left hlt (v.abv.nonneg _)
@@ -183,13 +185,14 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
     hA.eventually_cofinite_notMem.mono fun _ h => ite_eq_right h
   refine ⟨log 2 + |spanLoss K| - spanLoss K + fieldLoss K + mean (away E), ?_⟩
   intro F hc hd he r m hm hf hi
-  choose l t z hs hv hl ht hbox using fun v => triangle (F v) v (hd v) (E := E v)
+  choose l t z data using fun v => triangle (F v) v (hd v) (E := E v)
     (by
       unfold E
       split
       · exact .inl rfl
       · exact .inr ⟨rfl, he v ‹_›⟩)
-  have h0 := (hE.and hc).mono (fun v h => hs v h.1 h.2)
+  have hbox (v) := (data v).2.2.2.2
+  have h0 := (hE.and hc).mono (fun v h => (data v).1 h.1 h.2)
   have hl0 := h0.mono fun _ h => h.1
   have ht0 := h0.mono fun _ h => h.2.1
   have hm' : m ≤ mean (away l) + mean (away t) + 2 * mean (away E) := by
@@ -197,26 +200,60 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
       ((light_away hE).hasMean.const_mul 2)) ?_
     rintro (v|v)
     · simpa [away] using hi v
-    · exact (hf v).trans (hv v)
-  obtain ⟨b,hb0,hb,hb'⟩ := scaled ht0 ht
+    · exact (hf v).trans (data v).2.1
+  refine (scaled ht0 (fun v => (data v).2.2.2.1)).elim fun b right => ?_
+  have hb0 := right.1
+  have hb := right.2.1
+  have hb' := right.2.2
   have hlog : 0 < log 2 := log_pos one_lt_two
+  -- Split the volume estimate once. A coordinate with effective mean u
+  -- needs only a bound on its remaining archimedean loss.
+  let q := (mean (away l) + mean (away t)) / 2
+  have hq : m / 2 ≤ q + mean (away E) := by
+    rw [div_le_iff₀ two_pos, add_mul, div_mul_cancel₀ _ two_ne_zero, mul_comm _ 2]
+    exact hm'
+  have budget (u d : ℝ) (hu : q ≤ u) (hd : d ≤ log 2 + |spanLoss K|) :
+      fieldLoss K - spanLoss K - u + d ≤
+        log 2 + |spanLoss K| - spanLoss K + fieldLoss K + mean (away E) - m/2 := by
+    rw [le_sub_iff_add_le]
+    refine (add_le_add (add_le_add le_rfl hd) (hq.trans (add_le_add hu le_rfl))).trans_eq ?_
+    rw [← add_assoc, add_right_comm _ _ u, sub_add_cancel,
+      sub_add_eq_add_sub, sub_add_eq_add_sub (log 2 + _) (spanLoss K) (fieldLoss K),
+      add_comm (fieldLoss K)]
   -- If the second mean is large enough, use the vertical axis alone.
   by_cases hle : mean (away l) ≤ mean (away t)
   · refine ⟨![0,b], fun h => hb0 (congrFun h 1), fun v => hbox v _
       (by simpa using (exp_pos (l v)).le) (by simpa using hb v), fun w => ?_⟩
     refine Fin.forall_fin_two.mpr
       ⟨by simpa using (exp_pos _).le, (hb' w).trans (exp_le_exp.mpr ?_)⟩
-    have hspan := abs_nonneg (spanLoss K)
-    grind => linarith
+    have hq' : q ≤ mean (away t) := by
+      unfold q
+      rw [div_le_iff₀ two_pos, mul_two]
+      exact add_le_add hle le_rfl
+    simpa only [add_zero] using budget _ 0 hq' (add_nonneg hlog.le (abs_nonneg _))
   -- Otherwise transfer half the gap between the two means using the grid.
   have habs := le_abs_self (spanLoss K)
-  obtain ⟨a,ha0,ha,ha'⟩ := scaled hl0 hl
+  refine (scaled hl0 (fun v => (data v).2.2.1)).elim fun a left => ?_
+  have ha0 := left.1
+  have ha := left.2.1
+  have ha' := left.2.2
   let s := (mean (away l) - mean (away t)) / 2
   obtain ⟨c,hc⟩ := FinPlace.strong_approx (fun v => z v * a / b)
     (h0.mono fun v h => by rw [h.2.2, zero_mul, zero_div])
     (fun _ => zero_lt_one) (Eventually.of_forall fun _ => le_rfl)
   have hs' : 0 ≤ s := (half_pos (sub_pos.mpr (lt_of_not_ge hle))).le
-  obtain ⟨x,y,hx0,hx,hy,hx',hy'⟩ := grid c hs'
+  refine (grid c hs').elim fun x row => row.elim fun y hgrid => ?_
+  have hx0 := hgrid.1
+  have hx := hgrid.2.1
+  have hy := hgrid.2.2.1
+  have hx' := hgrid.2.2.2.1
+  have hy' := hgrid.2.2.2.2
+  have hlq : mean (away l) - s = q := by
+    unfold q s
+    rw [add_div, sub_div, sub_sub_eq_add_sub, add_sub_right_comm, sub_half]
+  have htq : mean (away t) + s = q := by
+    unfold q s
+    rw [add_div, sub_div, ← add_sub_assoc, add_comm, add_sub_assoc, sub_half]
   refine ⟨![a*x,b*(c*x-y)], fun h => mul_ne_zero ha0 hx0 (congrFun h 0), fun v => ?_, ?_⟩
   · have hx := (FinPlace.isIntegral_iff x).mp hx v
     apply hbox
@@ -237,12 +274,12 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
     all_goals simp only [Matrix.cons_val_zero, Matrix.cons_val_one, map_mul]
     · refine (mul_le_mul (ha' w) (hx' w) (w.1.nonneg _) (exp_pos _).le).trans ?_
       rw [← exp_add, exp_le_exp]
-      unfold s
-      grind => linarith
+      rw [add_assoc s, ← add_assoc _ s, sub_add_eq_add_sub, ← sub_sub_eq_add_sub, hlq]
+      exact budget _ _ le_rfl (add_le_add le_rfl habs)
     · refine (mul_le_mul (hb' w) (hy' w) (w.1.nonneg _) (exp_pos _).le).trans ?_
       rw [← exp_add, exp_le_exp]
-      unfold s
-      grind => linarith
+      rw [← add_assoc _ (-s), ← sub_eq_add_neg, ← sub_add_eq_sub_sub, htq]
+      exact budget _ _ le_rfl (habs.trans (le_add_of_nonneg_left hlog.le))
 
 end Box
 

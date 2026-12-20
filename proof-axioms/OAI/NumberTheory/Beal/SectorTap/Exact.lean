@@ -51,10 +51,14 @@ private theorem mask_ub_any (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
             (Asymptotic.const u ε) := by
   let b := RingOfIntegers.basis K
   let S := Module.Free.ChooseBasisIndex ℤ (𝓞 K)
-  obtain ⟨R,hR,hx⟩ := exists_bound b f
-  obtain ⟨ℓ,hℓ,hsmall⟩ := ((eventually_ge_atTop 0).and
+  obtain ⟨R, radius⟩ := exists_bound b f
+  have hR := radius.1
+  have hx := radius.2
+  obtain ⟨ℓ, slack⟩ := ((eventually_ge_atTop 0).and
     ((fee_tendsto (Nat.card (Unit × S)) (max d 0) (c.I.hi - c.I.lo) R).eventually
       (ge_mem_nhds (half_pos hε)))).exists
+  have hℓ := slack.1
+  have hsmall := slack.2
   let g (y : Box S (fun _ : Unit => R+ℓ+ℓ)) := y.val b ()
   refine ⟨Set.range g, Set.finite_range _, ?_⟩
   intro ι u L G _ _ φ hi H _ _ ψ
@@ -66,10 +70,11 @@ private theorem mask_ub_any (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
     (by rw [mul_comm]; exact (le_div_iff₀ (by norm_num)).mp hsmall))
   rw [World.sees_read (by exact .of_forall fun _ => hf.post _),
     World.sees_read (by exact .of_forall fun _ => hf.post _)]
-  rintro ⟨ha, hm⟩
+  intro hread
   have htd := (hs W z hz ()).mono (le_max_left ..)
-  obtain ⟨ht,hf⟩ := World.assigns_atom.mp (World.assigns_prod.mp hz.assigns).2
-  refine ⟨ha, (World.decode htd (ht.map fun _ => g) (hf.map fun _ => g) φ ?_ hm).send_exact ψ⟩
+  have hbox := World.assigns_atom.mp (World.assigns_prod.mp hz.assigns).2
+  refine ⟨hread.1, (World.decode htd (hbox.1.map fun _ => g) (hbox.2.map fun _ => g)
+    φ ?_ hread.2).send_exact ψ⟩
   refine hi.mono fun _ hi => hi.mono ?_
   rintro _ ⟨w,rfl⟩
   exact Set.mem_range_self _
@@ -79,12 +84,12 @@ Accuracy is measured by universal cost bound. -/
 theorem tapMod_ub (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
     ∀ᶠ m : ℕ in atTop, ∀ {ι : Type} {u : Ultrafilter ι} (L : Series u),
       (tapMod c d 0 f : Read L (fun _ => A)).UB (tapMod c d m f) (Asymptotic.const u ε) := by
-  obtain ⟨s, hs, h⟩ := mask_ub_any hf d ε hε
-  filter_upwards [eventually_gt_atTop 0, eventually_injOn_modO hs] with m hm hi
+  obtain ⟨s, mask⟩ := mask_ub_any hf d ε hε
+  filter_upwards [eventually_gt_atTop 0, eventually_injOn_modO mask.1] with m hm hi
   intro ι u L
   have : NeZero m := ⟨hm.ne'⟩
   rw [tapMod_exact, tapMod_ne_zero]
-  exact h (fun _ => (modO m).toAddMonoidHom) (.of_forall fun _ => hi)
+  exact mask.2 (fun _ => (modO m).toAddMonoidHom) (.of_forall fun _ => hi)
     (fun i => (modO (SectorTap.seq u i)).toAddMonoidHom)
 
 /-- Exact sector taps supply masked taps on every finite additive image. -/
@@ -94,10 +99,10 @@ theorem mask_le_tapMod_exact [Fact (¬ CountableInterFilter u.toFilter)] (hf : A
       Read L (fun _ => A)) ≤ tapMod c d 0 f := by
   rw [tapMod_exact, le_iff_ub_zero]
   refine ub_of_approx fun ε hε => ?_
-  obtain ⟨s, hs, h⟩ := mask_ub_any hf d ε hε
+  obtain ⟨s, mask⟩ := mask_ub_any hf d ε hε
   rw [zero_add]
-  exact h (fun i => (modO (SectorTap.seq u i)).toAddMonoidHom)
-    (seq_tendsto.eventually (eventually_injOn_modO hs)) φ
+  exact mask.2 (fun i => (modO (SectorTap.seq u i)).toAddMonoidHom)
+    (seq_tendsto.eventually (eventually_injOn_modO mask.1)) φ
 
 end Read
 
@@ -125,13 +130,13 @@ theorem tapMod_mono (hf : A.Typed c.I f) {d' : ℝ} (hd : d ≤ d') :
     (tapMod c d m f : Read L (fun _ => A)) ≤ tapMod c d' m f := by
   refine le_iff.mpr fun W x => ?_
   rw [World.sees_tapMod hf, World.sees_tapMod hf]
-  exact fun ⟨ha,h⟩ => ⟨ha,h.mono hd⟩
+  exact fun h => ⟨h.1, h.2.mono hd⟩
 
 theorem tapMod_dvd (hf : A.Typed c.I f) {m' : ℕ} (hm : m ∣ m') :
     (tapMod c d m f : Read L (fun _ => A)) ≤ tapMod c d m' f := by
   refine le_iff.mpr fun W x => ?_
   rw [World.sees_tapMod hf, World.sees_tapMod hf]
-  exact fun ⟨ha,h⟩ => ⟨ha,h.dvd hm⟩
+  exact fun h => ⟨h.1, h.2.dvd hm⟩
 
 omit [Fact (¬ CountableInterFilter u.toFilter)] in
 theorem tapMod_le_tap (hf : A.Typed c.I f) :

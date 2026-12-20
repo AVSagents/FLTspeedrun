@@ -384,10 +384,13 @@ def sumScheme (M B : ℕ) : SumScheme M B where
   alphabet := Row M (M*B) (M*B+1)
   finite := inferInstance
   card := by
+    have large : M+B < M+B+2 := Nat.lt_add_of_pos_right (by decide)
+    have hm := (Nat.le_add_right M B).trans_lt large
+    have hb := (Nat.le_add_left B M).trans_lt large
     have ht : M*B + 1 ≤ (M+B+2)^2 := by
       rw [pow_two]
-      exact Nat.succ_le_of_lt (Nat.mul_lt_mul_of_lt_of_lt (by lia) (by lia))
-    exact row_card _ _ _ _ (Nat.le_add_left _ _) (by lia) ht ht
+      exact Nat.succ_le_of_lt (Nat.mul_lt_mul_of_lt_of_lt hm hb)
+    exact row_card _ _ _ _ (Nat.le_add_left _ _) hm.le ht ht
   test := CountCheck
   total r := r.2.2.val
   valid {V} _ G root hm hr hg wt hw := by

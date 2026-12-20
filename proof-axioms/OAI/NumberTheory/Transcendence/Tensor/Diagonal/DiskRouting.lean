@@ -223,8 +223,13 @@ theorem exists_routing [Finite V] (conn : G.Preconn)
   intro x y hx hy
   let g d := (2*c d x + R x d)*R y d
   have neg d (hd : d ∉ l) : g (G.flip d) = -g d := by
-    rcases edge d hd with h|h <;>
-      simp only [g,(h x hx).1,(h x hx).2,(h y hy).1,(h y hy).2] <;> grobner
+    -- The first factor is symmetric and the second factor changes sign.
+    have hsum (a b : ℚ) : 2*a + (b-a) = a+b := by
+      rw [two_mul, add_assoc, add_sub_cancel]
+    rcases edge d hd with h|h
+    · simp [g, (h y hy).1, (h y hy).2]
+    · simp only [g, (h x hx).1, (h x hx).2, (h y hy).1, (h y hy).2, hsum]
+      rw [add_comm, ← neg_sub (c (G.flip d) y), mul_neg]
   rw [Net.totalFormula _ _ (fun d => c d x) (funext (grad x hx)) (flow y hy), Fintype.sum_prod_type]
   refine (sum_boundary_eq hl (fun d hd => fixed d ((mem d).mp hd)) neg).symm.trans ?_
   have xy : (fun d => if p d then pair x y d else 0) = fun d => (Z d x, Z d y) := by
@@ -283,18 +288,32 @@ private theorem representatives [Fintype I] (G : Map V) (p : V → I) (s : Finse
   have rev i j (h : (i,j) ∈ G.arcs p s) : (j,i) ∈ G.arcs p s := by
     obtain ⟨hi,hj,ne,_⟩ := (mem_arcs ..).mp h
     exact (mem_arcs ..).mpr ⟨hj,hi,ne.symm,G.flip (f _ _ h),tgt _ _ h,by simp [src]⟩
-  refine ⟨fun d => ∃ i j h, e i < e j ∧ (d = f i j h ∨ d = G.flip (f i j h)), ?_, ?_, ?_⟩
-  · rintro d ⟨i,j,h,_,rfl|rfl⟩ <;> simp only [flip_flip, src, tgt]
-    · exact h
-    · exact rev _ _ h
-  · rintro d ⟨i,j,h,lt,rfl|rfl⟩ <;> exact ⟨i,j,h,lt,by simp⟩
-  · intro i j hij
-    rcases lt_or_gt_of_ne (e.injective.ne ((mem_arcs ..).mp hij).2.2.1) with h|h
-    · refine ⟨_, ⟨⟨i,j,hij,h,.inl rfl⟩,src _ _ hij,tgt _ _ hij⟩, ?_⟩
-      rintro d ⟨⟨k,l,t,o,rfl|rfl⟩,u,v⟩ <;> grind [flip_flip]
-    · have hji := rev _ _ hij
-      refine ⟨_, ⟨⟨j,i,hji,h,.inr rfl⟩,tgt _ _ hji,by simp [src]⟩, ?_⟩
-      rintro d ⟨⟨k,l,t,o,rfl|rfl⟩,u,v⟩ <;> grind [flip_flip]
+  let rep i j (h : (i,j) ∈ G.arcs p s) :=
+    if e i < e j then f i j h else G.flip (f j i (rev i j h))
+  have ends i j h : p (rep i j h).1 = i ∧ p (G.flip (rep i j h)).1 = j := by
+    unfold rep
+    split
+    · exact ⟨src .., tgt ..⟩
+    · rw [flip_flip]
+      exact ⟨tgt .., src ..⟩
+  have reverse i j h : rep j i (rev i j h) = G.flip (rep i j h) := by
+    rcases lt_or_gt_of_ne (e.injective.ne ((mem_arcs ..).mp h).2.2.1) with lt|gt
+    · simp [rep,lt,lt.asymm]
+    · simp [rep,gt,gt.asymm]
+  -- Choosing by endpoints makes uniqueness immediate.
+  refine ⟨fun d => ∃ i j h, rep i j h = d, ?_, ?_, ?_⟩
+  · rintro d ⟨i,j,h,rfl⟩
+    rw [(ends i j h).1, (ends i j h).2]
+    exact h
+  · rintro d ⟨i,j,h,rfl⟩
+    exact ⟨j,i,rev i j h,reverse i j h⟩
+  · intro i j h
+    refine ⟨rep i j h, ⟨⟨i,j,h,rfl⟩,ends i j h⟩, ?_⟩
+    rintro d ⟨⟨u,v,g,rfl⟩,hu,hv⟩
+    rw [(ends u v g).1] at hu
+    rw [(ends u v g).2] at hv
+    subst i j
+    rfl
 
 theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited k)
     (p : V → I) (hp : G.Part p) (s : Finset I) :
@@ -504,7 +523,8 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ} {r : (Fin n �
   have map_eq t : (a::b::l).map (r' t) = (t 0,0) :: (0,t 0) :: l.map (r (tail t)) := by
     have : l.map (r' t) = l.map (r (tail t)) :=
       List.map_congr_left fun j hj => by
-        rw [at_j, ite_eq_right (by grind), ite_eq_right (by grind)]
+        rw [at_j, ite_eq_right (show j ≠ a from fun e => ha (e ▸ hj)),
+          ite_eq_right (show j ≠ b from fun e => hb (e ▸ hj))]
     simp [at_j,ab.symm,this]
   refine ⟨r', ?_, ?_, ?_, ?_, ?_⟩
   · intro t j hj
@@ -526,7 +546,7 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ} {r : (Fin n �
     rw [map_eq, area_cons, area_cons, h.area_sq, Fin.sum_univ_succ]
     have : ∀ j, t (Fin.succ j) = tail t j := fun _ => rfl
     simp [this, wedge, h.diagonal]
-    grobner
+    rw [mul_add, pow_two, add_add_add_comm, neg_add_cancel, add_zero, add_comm]
 
 private theorem rows (c : I → Fin 3) (i : I) : ∀ l : List I, l.Nodup →
     ∃ r : (Fin (slots c i l) → ℚ) →ₗ[ℚ] (I → Plane), RowOk c l r := by
@@ -631,7 +651,11 @@ theorem length_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).Nodup)
   -- The coloring gives 109 times the number of vertices and 54 times the rank.
   refine lo.trans ((Nat.add_le_add_right (Nat.mul_le_mul_left 54 hi) _).trans ?_)
   rw [Nat.mul_left_comm 54, Nat.mul_comm s.card, ← Nat.mul_add]
-  exact Nat.mul_le_mul_left _ (by lia)
+  apply Nat.mul_le_mul_left
+  rw [Nat.mul_add 54, Nat.mul_add 54, Nat.add_right_comm _ _ s.card, ← Nat.add_mul,
+    ← Nat.succ_mul, Nat.mul_add 200]
+  exact Nat.add_le_add (Nat.mul_le_mul_right _ (by decide))
+    (Nat.mul_le_mul_right _ (by decide))
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
 

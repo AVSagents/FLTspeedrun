@@ -82,7 +82,8 @@ private lemma scale_limit {a : ℝ} (ha : 0 < a) :
     Tendsto (fun t => (∑ p ∈ PrimeEstimate.primes (log (a * exp t)), log p.val) / exp t)
       atTop (𝓝 a) := by
   have hh := ((theta_limit h).comp (Tendsto.const_mul_atTop ha tendsto_exp_atTop)).mul_const a
-  grind only
+  simpa only [Function.comp_def, one_mul, mul_comm a (exp _), ← div_div,
+    div_mul_cancel₀ _ ha.ne'] using hh
 
 lemma denLog_limit (I : Band) {g : ℝ} (hg : 0 < g) (hg' : g < I.len) :
     Tendsto (fun t => denLog I (logBand hg t) / exp t)
@@ -175,7 +176,7 @@ private lemma tune {d δ L y t x D : ℝ} {n : ℕ} (hx : Close d L x (y - t)) (
   refine ⟨k + n * m, ?_⟩
   push_cast
   calc
-    _ = |(x - (y-t) - k*L) + n * (D - d - m*L) + (n*d - x)| := by congr 1; ring
+    _ = |(x - (y-t) - k*L) + n * (D - d - m*L) + (n*d - x)| := by congr 1; grobner
     _ ≤ |x - (y-t) - k*L| + |(n:ℝ) * (D - d - m*L)| + |n*d - x| :=
       (abs_add_le _ _).trans (add_le_add_left (abs_add_le ..) _)
     _ ≤ _ := by
@@ -195,7 +196,10 @@ private lemma approx_crt (hpnt : PrimeEstimate.Result) (R : ℝ) (N : ℕ) {ε :
   | succ N ih =>
     let d := ε / 3
     have hd : 0 < d := by unfold d; positivity
-    obtain ⟨P, hP, T, hT, hc⟩ := ih hd
+    refine (ih hd).elim fun P family => family.2.elim fun T fixed => ?_
+    have hP := family.1
+    have hT := fixed.1
+    have hc := fixed.2
     let δ := d / (T/d + 1)
     obtain ⟨q, hq, hq'⟩ := add_period hpnt (δ := δ) (by unfold δ; positivity)
       (fun i => log (P i).val) (fun _ => prime_log_pos _) d R
@@ -208,8 +212,12 @@ private lemma approx_crt (hpnt : PrimeEstimate.Result) (R : ℝ) (N : ℕ) {ε :
     rw [zsmul_eq_mul, zero_add] at hk
     let t := y 0 + k * D
     change t ∈ Set.Ico 0 D at hk
-    obtain ⟨x, hx, hxy⟩ := hc (fun i => y i.succ - t)
-    obtain ⟨n, hn, hn'⟩ := mesh hx.1 hd
+    refine (hc (fun i => y i.succ - t)).elim fun x bounds => ?_
+    have hx := bounds.1
+    have hxy := bounds.2
+    refine (mesh hx.1 hd).elim fun n step => ?_
+    have hn := step.1
+    have hn' := step.2
     have hnT := hn.trans (div_le_div_of_nonneg_right hx.2 hd.le)
     have hδ : (n : ℝ) * δ ≤ d := by
       unfold δ
@@ -225,7 +233,8 @@ private lemma approx_crt (hpnt : PrimeEstimate.Result) (R : ℝ) (N : ℕ) {ε :
       rw [add_mul, add_assoc, add_sub_cancel_left, sub_self, abs_zero]
       exact hε.le
     · intro i
-      simpa only [show ε = 3 * d by unfold d; ring] using tune (hxy i) (hq' i) hδ hn'
+      have hε' : 3 * d = ε := mul_div_cancel₀ _ (by norm_num : (3 : ℝ) ≠ 0)
+      simpa only [hε'] using tune (hxy i) (hq' i) hδ hn'
 
 /-- If finitely many translates cover a tail, we can find a period
 (log of a large prime) for which every phase is approximated arbitrarily far out. -/
@@ -233,7 +242,9 @@ private lemma dense_period (hpnt : PrimeEstimate.Result) (R : ℝ) {N : ℕ} (f 
     (A : ℝ → Prop) (h : ∀ᶠ t in atTop, ∃ i, A (t + f i)) {ε : ℝ} (hε : 0 < ε) :
     ∃ p : Nat.Primes, R ≤ log p.val ∧
       ∀ B y : ℝ, ∃ t ≥ B, A t ∧ Close ε (log p.val) t y := by
-  obtain ⟨P, hP, T, -, hc⟩ := approx_crt hpnt R N hε
+  refine (approx_crt hpnt R N hε).elim fun P family => family.2.elim fun T fixed => ?_
+  have hP := family.1
+  have hc := fixed.2
   by_contra! hbad
   choose B y hy using (fun i => hbad _ (hP i))
   have ht : ∀ᶠ t in atTop, ∀ i, B i ≤ t + f i := by
@@ -242,11 +253,17 @@ private lemma dense_period (hpnt : PrimeEstimate.Result) (R : ℝ) {N : ℕ} (f 
     filter_upwards [eventually_ge_atTop (B i - f i)] with t ht
     exact sub_le_iff_le_add.mp ht
   obtain ⟨t, ht⟩ := eventually_atTop.mp (h.and ht)
-  obtain ⟨x, hx, hxy⟩ := hc (fun i => y i - f i - t)
-  obtain ⟨⟨i, hi⟩, hb⟩ := ht (t + x) (le_add_of_nonneg_right hx.1)
+  refine (hc (fun i => y i - f i - t)).elim fun x bounds => ?_
+  have hx := bounds.1
+  have hxy := bounds.2
+  have atShift := ht (t + x) (le_add_of_nonneg_right hx.1)
+  have hb := atShift.2
+  obtain ⟨i, hi⟩ := atShift.1
   apply hy i _ (hb i) hi
   obtain ⟨k, hk⟩ := hxy i
-  exact ⟨k, by rw [show t+x+f i-y i = x - (y i - f i - t) by ring]; exact hk⟩
+  refine ⟨k, ?_⟩
+  rw [add_comm t x, ← sub_sub_eq_add_sub (x+t) (y i), ← sub_sub_eq_add_sub x _ t]
+  exact hk
 
 /-- Coverage of positive frequencies by shifts by powers of a prime. -/
 def Covers (p : Nat.Primes) {ι : Type} (D : ι → Band) : Prop :=
@@ -280,14 +297,14 @@ lemma covering (hpnt : PrimeEstimate.Result) {N : ℕ} (f : Fin N → ℝ)
   · rw [add_mul, one_div_mul_eq_div, one_mul]
     simpa [m] using add_le_add (Nat.floor_le (div_pos hL' hd).le) hL
   intro B
-  choose t ht ha ht' using (fun i : Fin m => hc B ((i.val : ℝ) * d - g/2))
-  refine ⟨t, fun i => ⟨ht i, ha i⟩, fun u hu => ?_⟩
+  choose t ht using (fun i : Fin m => hc B ((i.val : ℝ) * d - g/2))
+  refine ⟨t, fun i => ⟨(ht i).1, (ht i).2.1⟩, fun u hu => ?_⟩
   obtain ⟨k, hk⟩ := (existsUnique_add_zsmul_mem_Ico hL' (log u) 0).exists
   rw [zsmul_eq_mul, zero_add] at hk
   obtain ⟨n, hn, hn'⟩ := mesh hk.1 hd
   let i : Fin m := ⟨n, Nat.lt_succ_iff.mpr (Nat.le_floor (hn.trans
     (div_le_div_of_nonneg_right hk.2.le hd.le)))⟩
-  obtain ⟨j, hj⟩ := ht' i
+  obtain ⟨j, hj⟩ := (ht i).2.2
   refine ⟨i, k + j, ?_⟩
   have hpos := mul_pos (zpow_pos (prime_pos p) (k+j)) hu
   rw [Band.mem_iff, logBand_lo, logBand_hi, ← exp_add, ← le_log_iff_exp_le hpos,

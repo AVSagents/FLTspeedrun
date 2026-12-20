@@ -307,8 +307,9 @@ theorem feeds_scaled {r t : ℝ} (h : W.Sees ((S.newMarks.scale r).read L) x)
 
 theorem archive_of_mix (h : W.Sees ((S.mixTest z.U z.t v).read L) x) :
     W.Sees (S.archive.read L) x := by
-  obtain ⟨ho, -, hf,hz⟩ := sees_mix.mp h
-  exact sees_archive.mpr ⟨ho, fun j => (hf j).basal.left (hz j), hz⟩
+  have mix := sees_mix.mp h
+  have taps := mix.2.2
+  exact sees_archive.mpr ⟨mix.1, fun j => (taps.1 j).basal.left (taps.2 j), taps.2⟩
 
 set_option maxHeartbeats 800000 in
 theorem flag_unswap (hr : Ready z S m H) (hx : W.Assigns (fun _ => S.P.env) x)
@@ -316,15 +317,16 @@ theorem flag_unswap (hr : Ready z S m H) (hx : W.Assigns (fun _ => S.P.env) x)
     (h₁ : W.Sees ((S.mixTest z.U z.t v).read L) (fun n w => S.splice (x n w) (y n w)))
     (h₂ : W.Sees (S.archive.read L) (fun n w => S.splice (y n w) (x n w))) (ha : W.At (up H) y) :
     W.Sees ((S.flagTest z.U z.t v).read L) x := by
-  obtain ⟨ho, -, hz⟩ := (sees_archive (S := S) (W := W) (x := x)).mp
+  have archive := (sees_archive (S := S) (W := W) (x := x)).mp
     (archive_unswap (y := y) hx (archive_of_mix (z := z) (S := S) h₁) h₂)
-  obtain ⟨-, hn, hf, -⟩ := (sees_mix (S := S) (z := z) (W := W)).mp h₁
-  refine (sees_flag (S := S) (z := z) (W := W)).mpr ⟨ho, new_unswap (y := y) hx hn, fun j => ?_, hz⟩
+  have mix := (sees_mix (S := S) (z := z) (W := W)).mp h₁
+  refine (sees_flag (S := S) (z := z) (W := W)).mpr
+    ⟨archive.1, new_unswap (y := y) hx mix.2.1, fun j => ?_, archive.2.2⟩
   have hj : Flagged W z S.P.angle.cut (S.d j.1) (Z W j y) :=
     flagged_of_at (W := W) (z := z) (c := S.P.angle.cut) (H := H) (x := Z W j y)
       (hy.typed (.of_forall fun _ => S.P.typed (S.Z j))) (hy.zero.map (fun _ => S.Z j))
       (ha.map (fun _ => S.Z j)) (hr.ceil _)
-  exact (hf j).left hj
+  exact (mix.2.2.1 j).left hj
 
 end Eval
 
@@ -438,9 +440,10 @@ theorem reserveReading_unswap (hr : Ready z S m H) (hy : W.Assigns (fun _ => S.P
     W.Sees (reserveReading P) y := by
   refine World.sees_sup.mpr ⟨archive_unswap hy h₂ (archive_of_mix h₁),
     World.sees_finset_sup.mpr ⟨hy, fun j _ => (sees_peek _ _).mpr ⟨hy,?_⟩⟩⟩
-  obtain ⟨-,hn,hf,hz⟩ := sees_mix.mp h₁
-  refine (hf j).flagOverlap (P j) (hz j) ?_
-  exact feeds_scaled (r := 1) (by simpa using hn) j (by rw [one_mul]; exact hr.top _)
+  have mix := sees_mix.mp h₁
+  have taps := mix.2.2
+  refine (taps.1 j).flagOverlap (P j) (taps.2 j) ?_
+  exact feeds_scaled (r := 1) (by simpa using mix.2.1) j (by rw [one_mul]; exact hr.top _)
 
 end Eval
 
@@ -456,15 +459,16 @@ private theorem decouple [NeZero m] (P : Doors z L m) (hr : Ready z S m H) :
   · refine Read.le_iff.mpr fun W x => ?_
     rw [World.sees_comap (.of_forall fun _ => S.swapZ_isIso.local), World.sees_prod,
       World.sees_right]
-    rintro ⟨ha,h,k⟩
-    exact ⟨ha,reserveReading_unswap P (x := fun n w => (x n w).1)
-      hr (World.assigns_prod.mp ha).2 h k⟩
+    intro h
+    exact ⟨h.1, reserveReading_unswap P (x := fun n w => (x n w).1)
+      hr (World.assigns_prod.mp h.1).2 h.2.1 h.2.2⟩
   · refine Read.le_iff.mpr fun W x => ?_
     rw [World.sees_sup, World.sees_comap (.of_forall fun _ => S.swapZ_isIso.local),
       World.sees_prod, World.sees_left, World.sees_right, World.sees_tap]
-    rintro ⟨⟨ha,h,k⟩,-,-,ht⟩
-    obtain ⟨hx,hy⟩ := World.assigns_prod.mp ha
-    exact ⟨ha,flag_unswap hr hx hy h k ht⟩
+    intro h
+    have assigned := World.assigns_prod.mp h.1.1
+    have swapped := h.1.2
+    exact ⟨h.1.1, flag_unswap hr assigned.1 assigned.2 swapped.1 swapped.2 h.2.2.2⟩
 
 theorem exchange_lab [Nonempty A] [L.WindowLaws]
     (hz : Prepared z) (hv : v ∈ z.small) (hr : Ready z S m H) :

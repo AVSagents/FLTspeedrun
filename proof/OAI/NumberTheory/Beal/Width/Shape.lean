@@ -226,7 +226,8 @@ private theorem power_sub {B : ℝ} (hB : 0 ≤ B) (x y : Fin q → 𝓞 K) :
   have e : ‖embO σ (x i) - embO σ (y i)‖ + B ≤ (‖embO σ (x i)‖ + B) + (‖embO σ (y i)‖ + B) := by
     rw [add_add_add_comm]
     exact add_le_add (norm_sub_le ..) (le_add_of_nonneg_right hB)
-  linarith_grobner only [(pow_le_pow_left₀ (by positivity) e 2).trans add_sq_le]
+  rw [add_add_add_comm 1 _ 1, mul_add]
+  exact add_le_add (by norm_num) ((pow_le_pow_left₀ (by positivity) e 2).trans add_sq_le)
 
 private theorem small_of_ms {W : ℝ} (hW : 0 ≤ W) {x : Fin q → 𝓞 K}
     (hx : ms x ≤ W ^ 2) : Small (W * √((q : ℝ) * eK)) x := by
@@ -247,7 +248,11 @@ private theorem power_bound [NeZero q] {C B : ℝ} (hB : 0 ≤ B) {x : Fin q →
     _ ≤ 𝔼 i, 𝔼 σ : ΣK, (‖embO σ (x i)‖ ^ 2 + (1 + B ^ 2 + 2 * C * B)) := by
       unfold power
       refine Finset.expect_le_expect fun i _ => Finset.expect_le_expect fun σ _ => ?_
-      linarith_grobner only [mul_le_mul_of_nonneg_right (h i σ) hB]
+      -- Keep the square in the mean and use the uniform bound only on the cross term.
+      rw [add_sq, add_right_comm _ _ (B ^ 2), ← add_assoc, ← add_assoc,
+        ← add_assoc, add_comm 1 (_ ^ 2), add_assoc (_ ^ 2) 1]
+      exact add_le_add le_rfl (mul_le_mul_of_nonneg_right
+        (mul_le_mul_of_nonneg_left (h i σ) two_pos.le) hB)
     _ = _ := by simp only [Finset.expect_add_distrib, Fintype.expect_const]; rfl
 
 private theorem enlarge {A A' : ℝ} (hA : 0 < A) (h : A < A') (B C : ℝ) :
@@ -256,8 +261,11 @@ private theorem enlarge {A A' : ℝ} (hA : 0 < A) (h : A < A') (B C : ℝ) :
   filter_upwards [eventually_ge_atTop (1 : ℝ),
     eventually_ge_atTop ((1 + B ^ 2 + 2 * C * B) / (A' ^ 2 - A ^ 2))] with t ht h
   have ht' := zero_le_one.trans ht
-  linarith_grobner only [mul_le_mul_of_nonneg_left ((div_le_iff₀ hp).mp h) ht',
-    le_mul_of_one_le_left (show 0 ≤ 1 + B ^ 2 by positivity) ht]
+  -- The quadratic gap absorbs the linear margin once t is large.
+  rw [mul_pow, mul_pow, ← le_sub_iff_add_le', ← mul_sub, sq t, mul_assoc t t]
+  refine le_trans ?_ (mul_le_mul_of_nonneg_left ((div_le_iff₀ hp).mp h) ht')
+  rw [mul_add t, ← mul_assoc t _ B, ← mul_assoc t 2, mul_comm t 2, mul_assoc 2 t]
+  exact add_le_add (le_mul_of_one_le_left (by positivity) ht) le_rfl
 
 private structure Candidates (v : FinPlace K) (B L W C : ℝ) (q d : ℕ) where
   X : Type
@@ -275,13 +283,22 @@ private theorem exists_candidates {D : ℕ} (hD : 0 < D) {B L ε : ℝ} (hB : 0 
     ∃ C : ℝ, 0 ≤ C ∧ 2 * C < exp (start v) ^ 2 ∧
     ∃ k : ℕ, 0 < k ∧
       Nonempty (Candidates v B L (exp (start v) * exp (sphereTerm K + ε)) C (2 * k) k) := by
-  obtain ⟨k, hk, hs⟩ := exists_sphere_block K (half_pos hε) hL
+  refine (exists_sphere_block K (half_pos hε) hL).elim fun k block => ?_
+  have hk := block.1
+  have hs := block.2
   let A := exp (sphereTerm K + ε / 2)
   let C := A * √(((2 * k : ℕ) : ℝ) * eK)
   have hA : A < exp (sphereTerm K + ε) := exp_lt_exp.mpr
     (add_lt_add_right (half_lt_self hε) _)
-  obtain ⟨v, hv, ht, he, S, hS, hms⟩ := choose_prime (K := K) hD
-    ((eventually_gt_atTop (2 * C)).and ((enlarge (exp_pos _) hA B C).and hs))
+  refine (choose_prime (K := K) hD
+    ((eventually_gt_atTop (2 * C)).and ((enlarge (exp_pos _) hA B C).and hs))).elim
+      fun v prime => ?_
+  have hv := prime.1
+  have ht := prime.2.1
+  have he := prime.2.2.1
+  refine prime.2.2.2.elim fun S sphere => ?_
+  have hS := sphere.1
+  have hms := sphere.2
   let t := exp (start v)
   have hsmall x (hx : x ∈ S) : Small (t * C) x := by
     unfold C
@@ -359,7 +376,10 @@ private theorem Candidates.encode (s : Candidates v B L W C q d)
       refine ⟨_, ?_, (s.small a).sub (s.small b), ?_⟩
       · simp only [P, p, Pi.sub_apply, map_sub, ← mulVec_sub]
         rfl
-      · exact (power_sub hB _ _).trans (by linarith_grobner only [s.bound a, s.bound b])
+      · refine (power_sub hB _ _).trans ((mul_le_mul_of_nonneg_left
+          (add_le_add (s.bound a) (s.bound b)) two_pos.le).trans ?_)
+        rw [← two_mul, ← mul_assoc]
+        norm_num
   choose f hf hsmall hpow using e
   refine ⟨T, f, hf, hsmall, (Finset.expect_le_expect (fun y _ => hpow y)).trans ?_⟩
   rw [← Finset.expect_mul, Finset.expect_add_distrib, Fintype.expect_const, ← Finset.mul_expect]
@@ -435,21 +455,33 @@ auxiliary prime and uniform bounds on entries. -/
 public theorem exists_shapes (hD : 0 < D) {B ε : ℝ} (hB : 0 ≤ B) (hε : 0 < ε) :
     ∃ (v : FinPlace K) (C : ℝ), 0 ≤ C ∧ ∃ b : ℕ, 0 < b ∧
       ∀ m : ℕ, 0 < m → ∃ S : Shape v D (m * b), S.Bounds B ε C := by
-  obtain ⟨L, hL, hLe⟩ : ∃ L : ℝ, 2 < L ∧ 1 + 3 * L⁻¹ ≤ exp ε := by
-    have he := one_lt_exp_iff.mpr hε
-    obtain ⟨L, hL⟩ := exists_gt (max 2 (3 / (exp ε - 1)))
-    obtain ⟨h₂, h₃⟩ := max_lt_iff.mp hL
-    refine ⟨L, h₂, ?_⟩
-    rw [← div_eq_mul_inv, add_comm, ← le_sub_iff_add_le, div_le_iff₀ (two_pos.trans h₂), mul_comm]
-    exact ((div_lt_iff₀ (sub_pos.mpr he)).mp h₃).le
-  obtain ⟨v, hv, C, hC, hshort, k, hk, ⟨s⟩⟩ :=
-    exists_candidates (K := K) hD hB (two_pos.trans hL).le (half_pos hε)
-  obtain ⟨R, hR⟩ := lift_matrix hv
+  have he := one_lt_exp_iff.mpr hε
+  refine (exists_gt (max 2 (3 / (exp ε - 1)))).elim fun L large => ?_
+  have hL := (max_lt_iff.mp large).1
+  have hLe : 1 + 3 * L⁻¹ ≤ exp ε := by
+    rw [← div_eq_mul_inv, add_comm, ← le_sub_iff_add_le, div_le_iff₀ (two_pos.trans hL), mul_comm]
+    exact ((div_lt_iff₀ (sub_pos.mpr he)).mp (max_lt_iff.mp large).2).le
+  -- Fix the prime, the common bound and the first block before repeating it.
+  refine (exists_candidates (K := K) hD hB (two_pos.trans hL).le (half_pos hε)).elim
+    fun v prime => prime.2.elim fun C bound => ?_
+  have hv := prime.1
+  have hC := bound.1
+  have hshort := bound.2.1
+  refine bound.2.2.elim fun k block => ?_
+  have hk := block.1
+  obtain ⟨s⟩ := block.2
+  refine (lift_matrix hv).elim fun R hR => ?_
   refine ⟨v, max R (2 * C), le_max_of_le_right (by positivity),
     2 * k, by positivity, fun m hm => ?_⟩
   obtain ⟨s'⟩ := s.repeatBlock (one_lt_two.trans hL).le hm
-  obtain ⟨T, f, hf, hsmall, hp⟩ := s'.encode hB hL hC hshort
-  obtain ⟨M, hM, hdvd, ht⟩ := hR T
+  refine (s'.encode hB hL hC hshort).elim fun T enc => enc.elim fun f code => ?_
+  have hf := code.1
+  have hsmall := code.2.1
+  have hp := code.2.2
+  refine (hR T).elim fun M lift => ?_
+  have hM := lift.1
+  have hdvd := lift.2.1
+  have ht := lift.2.2
   refine ⟨⟨m * k, mul_left_comm .., M, f, fun x i => by rw [ht, hf], hdvd⟩, ?_⟩
   refine ⟨fun i j σ => le_max_of_le_left (hM i j σ),
     fun x i σ => le_max_of_le_right (hsmall x i σ),

@@ -86,7 +86,7 @@ end Taper
 open Taper
 
 theorem taper (s : Input K) : Taper s O.C.cost := by
-  obtain ⟨v, y, hv⟩ := exists_aux s
+  refine (exists_aux s).elim fun v aux => aux.elim fun y hv => ?_
   refine ⟨v.resPrime.val, v.resPrime.property.ne_zero, ?_⟩
   filter_upwards [State.eventually_old_fee s, Rate.small v.place.weight_pos,
     Rate.big_n (Module.finrank ℚ K), Rate.big_r s.band.len]
@@ -94,8 +94,7 @@ theorem taper (s : Input K) : Taper s O.C.cost := by
   intro a H
   have : NeZero (D^2) := ⟨pow_ne_zero _ hD⟩
   have hpδ : (v.resPrime.val : 𝓞 K) ∣ S.P.stage.δ := by
-    obtain ⟨n,hn⟩ := hδ
-    exact hv.radical n _ ((Nat.cast_dvd_cast hp).trans hn)
+    exact hδ.elim fun n hn => hv.radical n _ ((Nat.cast_dvd_cast hp).trans hn)
   have hd (x : A) (i) : S.d x + a.h i ∈ Set.Icc 0 H := by
     have hi : a.h i ∈ Set.Icc 0 (g.r 12000) :=
       Set.Icc_subset_Icc le_rfl hU (Act.pure_h_mem s ht htU i)
@@ -243,6 +242,15 @@ private theorem multiple {P : ℕ → Prop} {m : ℕ} (hm : 0 < m) (h : ∀ᶠ d
     ((eventually_gt_atTop 1).and ((hl.eventually (eventually_ge_atTop 1)).and h))
   exact ⟨m*d, dvd_mul_right .., hd (m*d) (Nat.le_mul_of_pos_left _ hm)⟩
 
+/-- Open the selected state and all its witnesses together. -/
+private lemma use_selection {P : Prop}
+    (h : ∃ (q : ℕ) (A : Type) (_ : Fintype A) (_ : Nonempty A)
+      (S : State s q A) (base : ℝ), Sharp S C D g ε base)
+    (k : ∀ (q : ℕ) (A : Type) [Fintype A] [Nonempty A]
+      (S : State s q A) (base : ℝ), Sharp S C D g ε base → P) : P := by
+  obtain ⟨q,A,f,ne,S,base,h⟩ := h
+  exact k q A S base h
+
 /-- Calibrate all the requested places at one state. First choose the common
 modulus and the moves, then take the rate large enough for all of them. -/
 theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
@@ -258,15 +266,21 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
   have hε' : ε ≤ 1 := r.r_zero ▸ r.r_strictMono.monotone (by decide)
   have he : 0 < ε / 7 := by positivity
   -- Choose a negative move and a taper modulus, then the width step.
-  obtain ⟨T,hT⟩ := GS.exists_neg s U t _ htu.le he
-  obtain ⟨p,hp,htap⟩ := tap
-  obtain ⟨D,hD,hD1,hDl,hMix⟩ := multiple
+  refine (GS.exists_neg s U t _ htu.le he).elim fun T hT => ?_
+  refine Exists.elim tap fun p hp' => ?_
+  have hp := hp'.1
+  have htap := hp'.2
+  have modulus := multiple
       (Nat.mul_pos hM (Nat.mul_pos (pow_pos (Nat.pos_of_ne_zero hp) 2) T.pos))
       (eventually_all.mpr (fun v : ↥small => GS.eventually_mix s v U t _ (h₁ v) (h₂ v) he))
-  choose V hV using hMix
-  obtain ⟨N,hN⟩ := hT (-2 * log D)
-  obtain ⟨P,hP⟩ := GS.exists_pure s U t htu.le (-2 * log D)
-  obtain ⟨B,hB⟩ := GS.exists_pure s U _ hw (-2 * log D)
+  refine modulus.elim fun D h => ?_
+  have hD := h.1
+  have hD1 := h.2.1
+  have hDl := h.2.2.1
+  choose V hV using h.2.2.2
+  refine (hT (-2 * log D)).elim fun N hN => ?_
+  refine (GS.exists_pure s U t htu.le (-2 * log D)).elim fun P hP => ?_
+  refine (GS.exists_pure s U _ hw (-2 * log D)).elim fun B hB => ?_
   -- The mixed moves range over the finite set of requested places.
   have mixedReady := eventually_all.mpr (fun v : ↥small =>
     ((Move.mix (h₁ v) (h₂ v) (V v)).small_eventually).and
@@ -276,12 +290,14 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
   have bounds := ((Rate.small he).and (Rate.big_r U)).and (Rate.big_r (5 * (ε / 7)))
   filter_upwards [sel D hD1 hDl ε hε, htap, bounds, fixedMoves, pureMoves, mixedReady]
     with g hs htap' hb fixed pureSmall m
-  obtain ⟨⟨he',hU⟩,hbig⟩ := hb
+  have he' := hb.1.1
+  have hU := hb.1.2
+  have hbig := hb.2
   have herr : g.r (-1500) ≤ ε / 7 := (g.r_strictMono.monotone (by decide)).trans he'
   have hpos : 0 < D^2 := pow_pos (Nat.zero_lt_one.trans hD1) _
   have hdvd : p^2 * T.N ∣ D := (dvd_mul_left ..).trans hD
   have hdvdp : p ∣ D := dvd_trans (dvd_mul_of_dvd_left (dvd_pow_self _ (by decide)) _) hdvd
-  obtain ⟨q,A,f,ne,S,base,h⟩ := hs
+  refine use_selection hs fun q A f ne S base h => ?_
   refine ⟨q,A,f,ne,S,D^2,hpos,dvd_pow ((dvd_mul_right ..).trans hD) (by decide),?_⟩
   -- Match the polar lower bound with markers using tapering.
   have hδ : ∃ n : ℕ, (p : 𝓞 K) ∣ S.P.stage.δ ^ n :=
@@ -350,14 +366,21 @@ omit r in
 private lemma separation {t : ℕ} (ht : t < l) :
     (g.r 10000 - l) * g.r 50000 + g.r 50000 ≤ (g.r 10000 - t) * g.r 50000 := by
   have h : (t:ℝ) + 1 ≤ l := by exact_mod_cast ht
-  linear_combination (norm := grind only) (g.r 50000) * h
+  rw [← add_one_mul]
+  apply mul_le_mul_of_nonneg_right _ (g.r_pos _).le
+  rw [← le_sub_iff_add_le, sub_sub]
+  exact sub_le_sub_left h _
+
 
 private lemma band_apart {t : ℕ} (ht : t < l) : (band s g l).hi ≤ (band s g t).lo := by
   rw [← log_le_log_iff (band s g l).hi_pos (band s g t).pos]
   simp only [band, Band.scale, log_freq s.band.hi_pos, log_freq s.band.pos]
   have h : s.band.len ≤ g.r 50000 := by rates [r.bounds.band_len]
   rw [s.band.len_eq] at h
-  linear_combination (norm := grind only) h + separation (g := g) ht
+  have hi := sub_le_iff_le_add.mp h
+  exact (add_le_add le_rfl hi).trans (by
+    rw [← add_assoc]
+    exact add_le_add (separation (g := g) ht) le_rfl)
 
 private lemma freq_bounds {t : ℕ} (ht : t < l) (hl : l ≤ g.n 10000) :
     (band s g t).lo / freq g l ∈ Set.Icc (exp (g.r 49000)) (exp (g.r 70000)) := by
@@ -376,7 +399,9 @@ variable {r : Run s C D g ε} {x : Node K A J}
 variable [Fintype A] [DecidableEq A] [Fintype J] [IsGalois ℚ K]
 
 private lemma Valid.count (hx : r.Valid l x) : Fintype.card J ≤ g.n 12000 := by
-  obtain ⟨tag,h,hi⟩ := hx.tags
+  refine hx.tags.elim fun tag htag => ?_
+  have h := htag.1
+  have hi := htag.2
   let f : J → Fin l × Gal(K/ℚ) := fun j => (⟨tag j, (h j).1⟩, (x.f.reb j).slot.σ)
   have hf : Function.Injective f := fun _ _ e =>
     hi (congrArg (fun p : Fin l × Gal(K/ℚ) => ((p.1:ℕ),p.2)) e)
@@ -406,13 +431,15 @@ private theorem Valid.data_valid (hx : r.Valid l x) : (r.data x).Valid g where
   slots _ := rfl
   rebate := hx.sound.rebate
   freq_lo j := by
-    obtain ⟨t,ht,h⟩ := hx.band_of_label j
-    simpa only [data, h] using r.band_lo (ht.le.trans hx.level)
+    refine (hx.band_of_label j).elim fun t h => ?_
+    simpa only [data, h.2] using r.band_lo (h.1.le.trans hx.level)
   freq_hi j := by
-    obtain ⟨t,_,h⟩ := hx.band_of_label j
-    simpa only [data, h] using r.band_hi (l := t)
+    refine (hx.band_of_label j).elim fun t h => ?_
+    simpa only [data, h.2] using r.band_hi (l := t)
   apart j k hjk := by
-    obtain ⟨tag,h,hi⟩ := hx.tags
+    refine hx.tags.elim fun tag htag => ?_
+    have h := htag.1
+    have hi := htag.2
     simp only [data, (h j).2, (h k).2]
     rcases lt_trichotomy (tag j) (tag k) with h | h | h
     · exact .inr (.inr (r.band_apart h))
@@ -451,9 +478,9 @@ private theorem Chosen.regular (hx : r.Chosen l x) : (r.snap l x).Regular g ε w
     exact hx.toValid.band_len j
   freq i z hz := by
     obtain ⟨j,rfl⟩ := x.f.of_mem_slots hz
-    obtain ⟨t,ht,h⟩ := hx.toValid.band_of_label j
-    rw [h]
-    exact r.freq_bounds ht hx.level
+    refine (hx.toValid.band_of_label j).elim fun t h => ?_
+    rw [h.2]
+    exact r.freq_bounds h.1 hx.level
 
 private theorem Chosen.sharp (hx : r.Chosen l x) : Sharp (r.snap l x) C D g ε (r.refPrice x) where
   toRegular := hx.regular
@@ -490,6 +517,14 @@ private theorem bottleneck (s : ℕ → Set ℝ) (b τ : ℝ) (n : ℕ) (h₀ : 
   obtain ⟨x,hx,hx'⟩ := go n le_rfl
   exact (hn x hx).not_ge hx'
 
+omit [IsGalois ℚ K] in
+/-- A point in the set of heights comes from a valid node. -/
+private lemma use_height {P : Prop} {y : ℝ} (hy : y ∈ r.heights l)
+    (k : ∀ (A J : Type) [Fintype A] [DecidableEq A] [Nonempty A] [Fintype J]
+      (x : Node K A J), r.Valid l x → y = r.gap x → P) : P := by
+  obtain ⟨A,J,_,_,_,_,x,hx,e⟩ := hy
+  exact k A J x hx e
+
 private theorem exists_sharp (r : Run s C D g ε) :
     ∃ (q : ℕ) (A : Type) (_ : Fintype A) (_ : Nonempty A)
       (S : State s q A) (base : ℝ), Sharp S C D g ε base := by
@@ -497,12 +532,18 @@ private theorem exists_sharp (r : Run s C D g ε) :
     ⟨r.gap r.root, ⟨_,_,inferInstance,inferInstance,inferInstance,inferInstance,_,
       r.valid_root,rfl⟩, r.root_gap⟩
   have hn : ∀ y ∈ r.heights (g.n 10000), y < -g.r (-10000) + g.n 10000 * g.r (-2000) := by
-    rintro _ ⟨A,J,f,d,ne,fj,x,hx,rfl⟩
+    intro y hy
+    refine use_height hy fun A J f d ne fj x hx e => ?_
+    rw [e]
     refine hx.gap_le.trans_lt ?_
     rw [g.cast_n, ← g.r_add, neg_add_eq_sub, lt_sub_iff_add_lt]
     rates
-  obtain ⟨l,hl,_,⟨A,J,f,d,ne,fj,x,hx,rfl⟩,h⟩ := bottleneck _ _ _ _ h₀ hn
-  have hc : r.Chosen l x := ⟨hx,hl,h⟩
+  refine (bottleneck _ _ _ _ h₀ hn).elim fun l hl => ?_
+  refine hl.2.elim fun y hy => ?_
+  have h := hy.2
+  refine use_height hy.1 fun A J f d ne fj x hx e => ?_
+  rw [e] at h
+  have hc : r.Chosen l x := ⟨hx,hl.1,h⟩
   exact ⟨_,A,f,ne,_,_,hc.sharp⟩
 
 end Run

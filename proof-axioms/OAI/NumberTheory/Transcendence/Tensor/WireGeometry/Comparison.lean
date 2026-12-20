@@ -124,8 +124,12 @@ theorem Local.shifted [NormedSpace ℝ E] (h : Local F (dist : Distance E)) :
   have hh := h.laws.crossing x (-x) y (-y) t u δ ht hu hl hr p (-p) m (-m)
   rw [ha, ha, ha, ha, hx, hy, dist_neg_neg, dist_neg_neg, dist_neg_neg,
     show dist y (-m) = dist (-y) m by simpa using dist_neg_neg (-y) m] at hh
-  simp only [dist_eq_norm, le_max_iff] at hh
-  grind
+  -- Reflection doubles the wire lengths and both competing costs.
+  refine le_of_mul_le_mul_left ?_ (zero_lt_two (α := ℝ))
+  rw [mul_max_of_nonneg _ _ zero_le_two, mul_add]
+  simp only [dist_eq_norm, mul_one, mul_comm t 2, mul_comm u 2, ← two_mul] at hh
+  simpa only [mul_add (2 : ℝ), mul_left_comm t 2, mul_left_comm u 2,
+    mul_left_comm (Real.sqrt _) 2, mul_comm (Real.sqrt _)] using hh
 
 variable [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
 
@@ -143,7 +147,7 @@ theorem Local.line (h : Local F (dist : Distance E)) (hn : ¬HasPlane F) :
   rw [Module.finrank_self]
   by_contra! hdim
   have : Module.finrank ℝ (EuclideanSpace ℝ (Fin 2)) ≤ Module.finrank ℝ E := by
-    rw [finrank_euclideanSpace_fin]; omega
+    rw [finrank_euclideanSpace_fin]; exact hdim
   obtain ⟨e⟩ := isometry_of_dim this
   apply hn
   intro I _ _ p
@@ -158,9 +162,13 @@ theorem Local.acute (h : Local F (dist : Distance E)) (hn : ¬HasPlane F) (x y :
   simp only [Real.norm_eq_abs] at *
   have hh := pow_lt_pow_left₀ hlt (abs_nonneg _) (show (2:ℕ) ≠ 0 by decide)
   rw [sq_abs, add_sq, sq_abs, sq_abs, mul_assoc, ← abs_mul] at hh
-  have hp : 0 < e x * e y := by grind
-  simp only [sq_abs]
-  linarith_grobner only [hp]
+  rw [sub_sq, mul_assoc] at hh
+  have hp : 0 < e x * e y := by
+    by_contra! hle
+    rw [abs_of_nonpos hle, mul_neg, ← sub_eq_add_neg] at hh
+    exact lt_irrefl _ hh
+  rw [sq_abs, sq_abs, sq_abs, sub_sq, mul_assoc]
+  exact add_lt_add_left (sub_lt_self _ (mul_pos zero_lt_two hp)) _
 
 end Linear
 
@@ -181,7 +189,7 @@ theorem sector_E {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
   refine ⟨fun t ht => ?_, fun hn => h.acute hn x y⟩
   rw [hD t ht, norm_sub_sq_real, norm_sub_sq_real,
     real_inner_smul_right, norm_smul, Real.norm_of_nonneg ht.1]
-  grind only
+  grobner
 
 theorem sector_N {E : Type} [AddCommGroup E] [Module ℝ E] [FiniteDimensional ℝ E]
     (N : Seminorm ℝ E) (h : Local F (fun x y => N (x-y)))
@@ -325,7 +333,9 @@ theorem glue {t L c dx dy : ℝ} {D E : ℝ → ℝ} (ht : t ∈ Icc (0 : ℝ) 1
   have hxa := hx.acute hn hh.1
   have hya := hy.acute hn hh.2
   rcases h0.eq_or_lt with h | h
-  · nlinarith_grobner
+  · rw [← h, sub_zero, zero_mul, zero_mul, one_mul, add_zero, zero_mul, sub_zero] at he
+    simp only [← h, zero_mul, zero_pow (by decide : (2:ℕ) ≠ 0), zero_add] at hxa
+    exact hxa.not_ge he
   · linarith_grobner only [he, mul_le_mul_of_nonneg_left hxa.le h1, mul_lt_mul_of_pos_left hya h]
 
 theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
@@ -334,7 +344,8 @@ theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 
       (¬HasPlane F → d o x + d o z ≤ d x z ∨ d o y + d o z ≤ d y z) := by
   obtain ⟨e, he, hle, hor, hxy, htg⟩ := tighten hd o x y
   have hx : d o x = t * d x y := ((F.laws hd).comm o x).trans ho.1
-  have hs : e o x + e o y = e x y := by rw [hor, hx, ho.2, hxy]; grind only
+  have hs : e o x + e o y = e x y := by
+    rw [hor, hx, ho.2, hxy, ← add_mul, add_sub_cancel, one_mul]
   obtain ⟨X, _, p, hX, hp, g⟩ := F.realize he
   let f (i : I) := sectorSegment g (p o) (p i)
   have hf (i : I) : IsSegment (f i) (p o) (p i) := (g (p o) (p i)).choose_spec
@@ -392,6 +403,15 @@ public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : N
   rw [heq, heq, hx, hy] at hz hw
   have hzw := hLe.triangle (some z) none (some w)
   rw [heq, hLe.comm (some z)] at hzw
-  grind
+  -- The chosen split equalizes both possible distances to z.
+  have zeq : d x z - a = d y z - (d x y - a) := by unfold a; grobner
+  have zle : e none (some z) ≤ d x z - a := by
+    rcases hz with hz|hz
+    · exact le_sub_iff_add_le'.mpr hz
+    · rw [zeq]; exact le_sub_iff_add_le'.mpr hz
+  rcases hw with hw|hw
+  · rw [zeq] at zle
+    linarith_grobner only [h.2, hzw, hw, zle]
+  · linarith_grobner only [h.1, hzw, hw, zle]
 
 end OAI.NumberTheory.Transcendence.Tensor.WireGeometry

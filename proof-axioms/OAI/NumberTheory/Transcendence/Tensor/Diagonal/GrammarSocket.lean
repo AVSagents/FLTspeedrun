@@ -109,7 +109,8 @@ theorem tab_ext {f : I → X} (hf : Function.Injective f) {p : Y → X}
     (h : tab g = tab k) : g = k := by
   obtain ⟨e,he⟩ := tab_eq_iff.mp h
   funext i
-  grind
+  have fix : i = e i := hf ((hg i).symm.trans ((congrArg p (he i)).trans (hk (e i))))
+  exact (he i).trans (congrArg k fix.symm)
 
 theorem tab_sigma {K : I → Type*} [∀ i, Finite (K i)] (f : Sigma K → X) :
     tab f = (tab fun i => tab fun j => f ⟨i,j⟩).sum := by
@@ -149,7 +150,8 @@ theorem tab_involutive {s : X → X} (hs : Function.Involutive s) {f : I → X}
     exact (Fin.heq_ext_iff (congrArg (fun x => Nat.card {i // f i = x}) (hs p.1))).mpr rfl
   refine ⟨(e.symm <| flip <| e ·), ?_, fun i => ?_⟩
   · simp [Function.Involutive, flip2 _]
-  · grind
+  · rw [← fst, e.apply_symm_apply]
+    rfl
 
 end Multiset
 
@@ -202,7 +204,8 @@ theorem inBal_count [DecidableEq K] {s : Multiset (Socket K)} :
     InBal s ↔ ∀ k, s.count k.swap = s.count k := by
   rw [InBal, Multiset.ext]
   have H (k : Socket K) := Multiset.count_map_eq_count' Prod.swap s Prod.swap_injective k.swap
-  grind
+  simp only [Prod.swap_swap] at H
+  simp only [H]
 
 theorem inBal_tab {I : Type*} [Finite I] (p : I → Socket K) :
     InBal (Multiset.tab p) ↔ ∃ g : I → I, Function.Involutive g ∧

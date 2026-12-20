@@ -158,15 +158,21 @@ end Emissions
 
 namespace Emits
 
+/-- Use the bounded index set and the corresponding emissions together. -/
+private theorem use_emissions {P : Prop} (h : c.Emits w S k q)
+    (f : ∀ (I : Type) [Fintype I], Fintype.card I ≤ k → c.Emissions w S k q I → P) : P := by
+  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  exact f I hI r
+
 theorem congr (h : c.Emits w S k q) {q'} (he : ∀ x b, q x b = q' x b) :
     c.Emits w S k q' := (funext fun x => funext (he x)) ▸ h
 
 theorem mono (h : c.Emits w S k q) {k'} (hk : k ≤ k') : c.Emits w S k' q := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   exact (r.mono hk).emits (hI.trans hk)
 
 theorem widen (h : c.Emits w S k q) {w'} (hw : w ≤ w') : c.Emits w' S k q := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   exact ⟨I,_,hI,⟨{ r with
     dst_easy i := (r.dst_easy i).widen hw
     amount_easy i := (r.amount_easy i).widen hw
@@ -175,7 +181,7 @@ theorem widen (h : c.Emits w S k q) {w'} (hw : w ≤ w') : c.Emits w' S k q := b
 /-- Uniform arity (add amount-zero slots if necessary). -/
 theorem padLE [Nonempty C] (h : c.Emits w S k q) {n : ℕ} (hn : k ≤ n) :
     Nonempty (c.Emissions w S k q (Fin n)) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   let J := Fin (n - Fintype.card I)
   let e : Fin n ≃ I ⊕ J := Fintype.equivOfCardEq (by simp [J, Nat.add_sub_of_le (hI.trans hn)])
   let pad : c.Emissions w S k (fun _ => 0) J := {
@@ -207,8 +213,8 @@ theorem zero : c.Emits w S k (fun _ => 0) :=
 
 theorem add (h : c.Emits w S k q) {q' k'} (h' : c.Emits w S k' q') :
     c.Emits w S (k+k') (fun x => q x + q' x) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  obtain ⟨J,_,hJ,⟨r'⟩⟩ := h'
+  refine h.use_emissions fun I _ hI r => ?_
+  refine h'.use_emissions fun J _ hJ r' => ?_
   exact ((r.mono (Nat.le_add_right ..)).add (r'.mono (Nat.le_add_left ..))).emits
     (by simpa using Nat.add_le_add hI hJ)
 
@@ -259,7 +265,7 @@ theorem embed (h : c.Emits w S k q) (send : σ → C → D) (h_inj : ∀ x, Func
     (h_easy : ∀ f : σ → C, c.Easy w S k f → d.Easy w S k (fun x => send x (f x))) (q' : σ → D → ℤ)
     (h_send : ∀ x a, q' x (send x a) = q x a)
     (h_zero : ∀ x b, b ∉ Set.range (send x) → q' x b = 0) : d.Emits w S k q' := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   refine ⟨I,_,hI,⟨{
     dst i x := send x (r.dst i x)
     amount := r.amount
@@ -308,14 +314,14 @@ theorem tag (h : c.Emits w S k q) {u : σ → D} (hu : d.Easy w S k u) :
 
 /-- Sparsity in any state. -/
 theorem support_bound (h : c.Emits w S k q) (x : σ) : load (q x) ≤ k := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   choose f hf using (fun a : {a // q x a ≠ 0} => r.hit a.property)
   refine (Nat.card_le_card_of_injective f ?_).trans (by simpa)
   exact fun a b he => Subtype.ext (by rw [hf a, hf b, he])
 
 /-- Magnitude bound. -/
 theorem bound (h : c.Emits w S k q) (x : σ) (a : C) : (q x a).natAbs ≤ k * 2^k := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   conv => lhs; rw [r.apply x a]
   exact (Int.natAbs_sum_le ..).trans ((Finset.sum_le_sum (g := fun _ => 2^k) (by
     intro i _
@@ -429,7 +435,7 @@ namespace Codec.Emits
 variable {c : Codec C} {q : σ → C → ℤ}
 
 theorem pull (h : c.Emits w S k q) (f : τ → σ) : c.Emits w (S.pull f) k (fun t => q (f t)) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   exact ⟨I,_,hI,⟨{
     dst i := r.dst i ∘ f
     amount i := r.amount i ∘ f
@@ -442,7 +448,7 @@ theorem pull (h : c.Emits w S k q) (f : τ → σ) : c.Emits w (S.pull f) k (fun
 theorem comp {d : Codec τ} {q : τ → C → ℤ} {f : σ → τ}
     (h : c.Emits w d.src k q) (hf : d.Easy w S l f) :
     c.Emits w S (d.len*l + k) (fun s => q (f s)) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   have hk := Nat.le_add_left k (d.len*l)
   exact ⟨I,_,hI.trans hk,⟨{
     dst i s := r.dst i (f s)
@@ -463,9 +469,11 @@ theorem by_cases {P : σ → Prop} (h : Test w S k P)
     c.Emits w S (k+l+m+1) q := by
   cases isEmpty_or_nonempty C
   · exact zero.congr (fun _ c => isEmptyElim c)
-  obtain ⟨y⟩ := yes.padLE (n := l+m) (by lia)
-  obtain ⟨n⟩ := no.padLE (n := l+m) (by lia)
-  refine ⟨Fin (l+m),_,by rw [Fintype.card_fin]; lia,⟨{
+  have budget : l+m ≤ k+l+m+1 :=
+    Nat.le_succ_of_le (Nat.add_le_add_right (Nat.le_add_left ..) _)
+  obtain ⟨y⟩ := yes.padLE (Nat.le_add_right l m)
+  obtain ⟨n⟩ := no.padLE (Nat.le_add_left m l)
+  refine ⟨Fin (l+m),_,by rw [Fintype.card_fin]; exact budget,⟨{
     dst i s := if a : P s then y.dst i ⟨s,a⟩ else n.dst i ⟨s,a⟩
     amount i s := if a : P s then y.amount i ⟨s,a⟩ else n.amount i ⟨s,a⟩
     dst_easy i := .by_cases h
@@ -478,8 +486,8 @@ theorem by_cases {P : σ → Prop} (h : Test w S k P)
     spec s := ?_
   }⟩⟩
   · split
-    · exact (y.mono (k' := k+l+m+1) (by lia)).small i _
-    · exact (n.mono (k' := k+l+m+1) (by lia)).small i _
+    · exact (y.mono ((Nat.le_add_right l m).trans budget)).small i _
+    · exact (n.mono ((Nat.le_add_left m l).trans budget)).small i _
   · by_cases a : P s
     · simpa only [a, ↓reduceDIte] using y.spec ⟨s,a⟩
     · simpa only [a, ↓reduceDIte] using n.spec ⟨s,a⟩
@@ -492,8 +500,9 @@ theorem ite {P : σ → Prop} [DecidablePred P] (h : Test w S k P)
     ((i.pull Subtype.val).congr fun s _ => by rw [ite_eq_right s.property])
 
 theorem neg (h : c.Emits w S k q) : c.Emits w S ((k+2)*(k+3)) (fun s => -q s) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  have hk : k ≤ (k+2)*(k+3) := (Nat.le_add_right k 2).trans (Nat.le_mul_of_pos_right _ (by lia))
+  refine h.use_emissions fun I _ hI r => ?_
+  have hk : k ≤ (k+2)*(k+3) :=
+    (Nat.le_add_right k 2).trans (Nat.le_mul_of_pos_right _ (Nat.succ_pos _))
   exact ⟨I,_,hI.trans hk,⟨{
     dst := r.dst
     amount i s := -r.amount i s
@@ -516,7 +525,7 @@ def evalCost (n k l : ℕ) := k * ((k+k+2) * (n*(l+k+2) + k + 3))
 theorem eval (h : c.Emits w S k q) {d : σ → C} (hd : c.Easy w S l d) :
     Digits w S (evalCost c.len k l) (fun s => q s (d s)) := by
   have hb := h.bound_two
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   simp_rw [r.apply]
   refine (Digits.sum _ (fun i _ =>
     Digits.ite (hd.eq (r.dst_easy i)) (r.amount_easy i) (Digits.const (k:=0) 0))
@@ -529,7 +538,7 @@ def zeroCost (n k : ℕ) := k * ((k+k+2) * (evalCost n k k + 2) + 1)
 /-- Testing all destinations; no dependence on coordinate alphabet size
 except code length. -/
 theorem test_zero (h : c.Emits w S k q) : Test w S (zeroCost c.len k) (fun s => q s = 0) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  refine h.use_emissions fun I _ hI r => ?_
   have h := r.emits hI
   refine ((Test.all fun i => (h.eval (r.dst_easy i)).eq
     (.const (k:=0) 0) (k+k) (fun _ => h.bound_two ..) (fun _ => Nat.zero_le _)).mono

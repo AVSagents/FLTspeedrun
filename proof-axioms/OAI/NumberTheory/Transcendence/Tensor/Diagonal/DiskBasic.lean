@@ -20,11 +20,18 @@ variable (x y z : Plane)
 @[simp] theorem wedge_zero : wedge x 0 = 0 := by simp [wedge]
 @[simp] theorem zero_wedge : wedge 0 x = 0 := by simp [wedge]
 @[simp] theorem wedge_self : wedge x x = 0 := by simp [wedge, mul_comm]
-@[simp] theorem wedge_neg : wedge x (-y) = -wedge x y := by simp [wedge]; grind only
-@[simp] theorem neg_wedge : wedge (-x) y = -wedge x y := by simp [wedge]; grind only
-theorem wedge_flip : wedge y x = -wedge x y := by unfold wedge; grind only
-theorem wedge_add : wedge x (y + z) = wedge x y + wedge x z := by simp [wedge]; grind only
-theorem add_wedge : wedge (x + y) z = wedge x z + wedge y z := by simp [wedge]; grind only
+@[simp] theorem wedge_neg : wedge x (-y) = -wedge x y := by
+  simp only [wedge, Prod.fst_neg, Prod.snd_neg, mul_neg, neg_sub_neg, neg_sub]
+@[simp] theorem neg_wedge : wedge (-x) y = -wedge x y := by
+  simp only [wedge, Prod.fst_neg, Prod.snd_neg, neg_mul, neg_sub_neg, neg_sub]
+theorem wedge_flip : wedge y x = -wedge x y := by
+  rw [wedge,wedge,neg_sub,mul_comm y.1,mul_comm y.2]
+theorem wedge_add : wedge x (y + z) = wedge x y + wedge x z := by
+  simp only [wedge, Prod.fst_add, Prod.snd_add, mul_add]
+  exact (sub_add_sub_comm ..).symm
+theorem add_wedge : wedge (x + y) z = wedge x z + wedge y z := by
+  simp only [wedge, Prod.fst_add, Prod.snd_add, add_mul]
+  exact (sub_add_sub_comm ..).symm
 
 variable (a b : List Plane)
 
@@ -39,7 +46,7 @@ theorem area_append : area (a ++ b) = area a + area b + wedge a.sum b.sum := by
   | cons _ _ ih =>
     simp only [List.cons_append, area_cons, ih, List.sum_append, wedge_add,
       List.sum_cons, add_wedge]
-    grind only
+    ac_rfl
 
 
 theorem area_append_closed (h : a.sum + b.sum = 0) : area (a ++ b) = area a + area b := by
@@ -54,7 +61,7 @@ theorem area_cons_closed (h : x + a.sum = 0) : area (x::a) = area a := by
   | cons _ _ ih =>
     rw [List.reverse_cons, area_append, ih, area_singleton, area_cons,
       List.sum_reverse, List.sum_singleton, wedge_flip]
-    grind only
+    rw [add_zero, neg_add]
 
 @[simp] theorem area_map_neg : area (a.map (-·)) = area a := by
   induction a with
@@ -468,7 +475,8 @@ private theorem flow_iff (r : Fin b → Σ i, (W i).V)
         exact hu.neg _ ((not_mem i d).mpr hn)
       · intro v t ht
         have : r t = ⟨i,v⟩ := (each t).unique (hr t) ht
-        grind
+        rw [this]
+        rfl
     · rintro ⟨i,s⟩
       rw [← flip_stub W φ hinv]
       refine hu.neg _ ((not_mem i ((W i).stub s)).mpr fun hp => ?_)

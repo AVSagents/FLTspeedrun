@@ -146,6 +146,25 @@ end
 
 variable [Bose]
 
+omit [Bose] in
+private lemma use_approx {M : Prop} {a ε : ℝ} {f : ℝ → ℝ}
+    {P : (ℝ → ℝ) → Prop} {μ : Measure ℝ}
+    (h : ∃ j, Radial a j ∧ P j ∧ cost μ f j ≤ ε)
+    (finish : ∀ j, Radial a j → P j → cost μ f j ≤ ε → M) : M := by
+  obtain ⟨j, hj, hp, hc⟩ := h
+  exact finish j hj hp hc
+
+-- Shifting by the difference between the two endpoints makes both
+-- shifted values equal to their affine interpolation.
+omit [Bose] in
+private lemma balanced (t x y : ℝ) :
+    (1-t)*x + t*y = x + t*(y-x) ∧ (1-t)*x + t*y = y + (t-1)*(y-x) := by
+  have left : (1-t)*x + t*y = x + t*(y-x) := by
+    rw [sub_mul, one_mul, sub_add_eq_add_sub, mul_sub, add_sub_assoc]
+  refine ⟨left, ?_⟩
+  rw [left, sub_mul, one_mul, ← add_sub_assoc, add_sub_right_comm,
+    sub_sub_cancel]
+
 lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
     (hf : Radial a f) (hg : Radial b g) (hh : Radial m h)
     (hle : ∀ r, 0 < r → h r ≤ (1 - t) * f r + t * g r)
@@ -165,8 +184,8 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
       (h₀ : ∀ r, 0 < r → j r ≤ f r + t * d) (h₁ : ∀ r, 0 < r → j r ≤ g r + (t - 1) * d) :
       p (L.layer D S n j) := by
     have e : (0 : Plane) = (1 - t) • up (-(t * d)) + t • up (-((t - 1) * d)) := by
-      rw [← up_mul, ← up_mul, ← up_add,
-        show (1 - t) * (-(t * d)) + t * (-((t - 1) * d)) = 0 by grobner, up_zero]
+      rw [← up_mul, ← up_mul, ← up_add, ← neg_sub t 1,
+        neg_mul_neg, mul_left_comm (t-1), mul_neg, add_neg_cancel, up_zero]
     have h := Read.interp_read_shift hx (L.layer D S n j) e
     rw [Probe.shift_zero, layer_shift hj, layer_shift hj] at h
     exact h.mono
@@ -180,8 +199,10 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
     have hm := hle r hr
     rw [ea, eb, em] at hm
     rw [← layer_const (L := L) (D := D) (S := S)]
-    exact fit (.const _) (b - a) (fun r hr => by linarith_grobner only [hf.le hr, hm])
-      (fun r hr => by linarith_grobner only [hg.le hr, hm])
+    have halves := balanced t a b
+    exact fit (.const _) (b - a)
+      (fun r hr => (hm.trans_eq halves.1).trans (add_le_add (hf.le hr) le_rfl))
+      (fun r hr => (hm.trans_eq halves.2).trans (add_le_add (hg.le hr) le_rfl))
   -- Place a profile under the endpoints for any prescribed shift difference.
   let j (d r : ℝ) := min (h r) (min (f r + t * d) (g r + (t - 1) * d))
   let j' d r := max m (j d r)
@@ -197,19 +218,21 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
   -- Rationals suffice to cover the desired profile.
   have hcov (r) (hr : 0 < r) (y) (_ : m < y) (hy : y < h r) : ∃ d : ℚ, y ≤ j' d r := by
     have hs : IsOpen {d | y < j' d r} := isOpen_lt continuous_const (by unfold j' j; fun_prop)
+    have halves := balanced t (f r) (g r)
+    have bound := hy.trans_le (hle r hr)
     obtain ⟨d, hd⟩ := Rat.denseRange_cast.exists_mem_open hs
-      ⟨g r - f r, lt_max_of_lt_right <| lt_min hy (lt_min
-        (by linarith_grobner only [hy, hle r hr]) (by linarith_grobner only [hy, hle r hr]))⟩
+      ⟨g r - f r, lt_max_of_lt_right <| lt_min hy
+        (lt_min (bound.trans_eq halves.1) (bound.trans_eq halves.2))⟩
     exact ⟨d, le_of_lt hd⟩
 
   refine Read.interp_of_approx fun ε hε => ?_
-  obtain ⟨j, hj, hp, he⟩ := approx_of_countable (L.μShape D.J S 1) hh
+  refine use_approx (approx_of_countable (L.μShape D.J S 1) hh
     (fun j => p (L.layer D S m j))
     (by
       intro f g hf hg p₁ p₂
       rw [← layer_sup hf hg]
       exact psup p₁ p₂)
-    (fun d : ℚ => j' d) (fun d => hj d) hcov hε
+    (fun d : ℚ => j' d) (fun d => hj d) hcov hε) fun j hj hp he => ?_
   have he' : 0 ≤ Asymptotic.const (U B) ε := Asymptotic.const_nonneg.mpr hε.le
   refine ⟨_, _, _, hp, (Read.ub_refl _).weaken he', (Read.ub_refl _).weaken he',
     (Probe.read_ub hx ..).weaken ?_⟩
@@ -356,7 +379,11 @@ lemma tent_le {s b h : ℝ} (hs : 0 < s) :
   change _ ≤ P a (re d (line a b s) ⊓ re d (line a h (-s)))
   rw [re_line, re_line]
   obtain ⟨k, hk⟩ := exists_gt s
-  obtain ⟨c, c', hc, hc', scale⟩ := law.homogeneous (hs.trans hk)
+  refine (law.homogeneous (hs.trans hk)).elim fun c hscale => ?_
+  refine hscale.elim fun c' hscale => ?_
+  have hc := hscale.1
+  have hc' := hscale.2.1
+  have scale := hscale.2.2
   have hk : 0 < -s + k := by rw [neg_add_eq_sub]; exact sub_pos.mpr hk
   obtain ⟨e, h₁, h₂⟩ :=
     ((eventual_transfer_lines (I := I) (S := T) (a := a) (h := b) (j := h) hc hs hk).and
@@ -364,11 +391,11 @@ lemma tent_le {s b h : ℝ} (hs : 0 < s) :
        hc' (div_pos hs law.pos) (by rw [← add_div]; exact div_pos hk law.pos))).exists
   rw [← h₁, ← h₂, ← add_div, Probe.le_iff]
   intro W x hx
-  obtain ⟨htr, ht⟩ := World.has_sup.mp hx
-  obtain ⟨y, hy, hx⟩ := World.has_transfer.mp htr
-  have ht' := World.has_tap.mp ht
-  refine World.has_pull.mpr ⟨ht, World.has_sup.mpr
-    ⟨World.has_transfer.mpr ⟨_, law.has_line hk hy, (law.has_line hs hx).congr ?_⟩,
+  have hsup := World.has_sup.mp hx
+  refine (World.has_transfer.mp hsup.1).elim fun y hy => ?_
+  have ht' := World.has_tap.mp hsup.2
+  refine World.has_pull.mpr ⟨hsup.2, World.has_sup.mpr
+    ⟨World.has_transfer.mpr ⟨_, law.has_line hk hy.1, (law.has_line hs hy.2).congr ?_⟩,
       World.has_tap.mpr ⟨ht'.1.map _, ht'.2.map _⟩⟩⟩
   filter_upwards [scale] with i hi
   funext w
@@ -385,7 +412,7 @@ lemma lsc_le (hf : Radial a f) (hf' : LowerSemicontinuous f) :
   let μ := L.μShape I T 1
   let p j := W.Has (Q a j) (fun i w => φ i (x i w))
   suffices ∃ j, Radial a j ∧ p j ∧ cost μ f j ≤ ε by
-    obtain ⟨j, hj, hj', hc⟩ := this
+    refine use_approx this fun j hj hj' hc => ?_
     refine ⟨_, hj', ?_⟩
     rwa [raster_defect hf hj, Asymptotic.const_le]
   refine approx_of_local μ hf p ?_ ?_ ?_ hε
@@ -404,7 +431,11 @@ lemma le (hf : Radial a f) : (Q a f).pull (up a) φ ≤ P a (re d f) := by
   rw [← Probe.defect_eq_zero]
   refine le_antisymm (Asymptotic.le_of_forall_le_add_const fun ε hε => ?_) (Probe.defect_nonneg _ _)
   have hf' : Radial a (re d f) := hf.dilate law.pos
-  obtain ⟨g, hg, hg', hle, hc⟩ := exists_lsc (L.μShape I S 1) hf' hε
+  refine (exists_lsc (L.μShape I S 1) hf' hε).elim fun g h => ?_
+  have hg := h.1
+  have hg' := h.2.1
+  have hle := h.2.2.1
+  have hc := h.2.2.2
   apply le_trans (Probe.defect_mono (P' := P a g) ?_ le_rfl)
   · rwa [raster_defect hg hf', zero_add, Asymptotic.const_le]
   have hd := inv_pos.mpr law.pos
@@ -463,7 +494,7 @@ lemma eq (hf : Radial a f) (ex : ∀ b, (q L I T a b 1).pull (up a) φ = q L I S
   let p j := P a j ≤ (Q a f).pull (up a) φ
   have hf' : Radial a (re d f) := hf.dilate law.pos
   suffices ∃ j, Radial a j ∧ p j ∧ cost (L.μShape I S 1) (re d f) j ≤ ε by
-    obtain ⟨j, hj, hj', hc⟩ := this
+    refine use_approx this fun j hj hj' hc => ?_
     apply le_trans (Probe.defect_mono le_rfl hj')
     rwa [raster_defect hf' hj, zero_add, Asymptotic.const_le]
   refine approx_of_countable _ hf' p ?_ (fun b => re d (g b)) ?_ ?_ hε

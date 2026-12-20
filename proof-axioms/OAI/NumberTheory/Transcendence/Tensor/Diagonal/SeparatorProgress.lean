@@ -183,7 +183,10 @@ theorem load_coarsen_le (G : Map V) (p : V → I) (f : I → I) (Q : ℕ) (i) :
 
   · rw [degree_coarsen, ← sum_filter]
     exact Nat.mul_le_mul_left Q (sum_le_sum fun _ _ =>
-      sum_le_sum fun _ _ => by split <;> lia)
+      sum_le_sum fun _ _ => by
+        split
+        · exact le_rfl
+        · exact Nat.zero_le _)
   · simp only [vol]
     conv_rhs => rw [sum_comm]
     simp
@@ -244,7 +247,7 @@ theorem Step.centers (h : Step G p Q f) (hp : G.Part p) {m}
         refine ⟨hij.trans_le (h.light i j e.1 e.2), ?_, ne, d, hi, hj⟩
         rw [wt_symm] at hij
         exact hij.trans_le (h.light j i e.2 e.1)
-    · lia
+    · exact (Nat.not_lt_zero _ hij).elim
   rw [←sum_load, layer m b hm]
   simpa only [←mul_sum, sum_add_distrib, sum_const, card_range, nsmul_eq_mul, Nat.cast_id] using
     sum_le_sum (s := range m) (fun t _ => hb t)
@@ -322,7 +325,26 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
     (h : ∀ i < 4096 * b, x i + 4096 * x (i+1) ≤ 4096 * x i + F) :
     2^b * (x (4096 * b) - F) ≤ x 0 := by
   let y := fun i => x i - F
-  have hy (i) (hi : i < 4096 * b) : y i + 4096 * y (i+1) ≤ 4096 * y i := by grind
+  have hy (i) (hi : i < 4096 * b) : y i + 4096 * y (i+1) ≤ 4096 * y i := by
+    -- Once the next value falls below the floor, its excess is zero.
+    by_cases done : x (i+1) ≤ F
+    · rw [show y (i+1) = 0 from Nat.sub_eq_zero_of_le done, mul_zero, add_zero]
+      exact Nat.le_mul_of_pos_left _ (by decide)
+    have tail := Nat.mul_le_mul_left 4096 (not_le.mp done).le
+    have step := h i hi
+    unfold y
+    rw [Nat.mul_sub, Nat.mul_sub, ← Nat.add_sub_assoc tail]
+    rcases le_total F (x i) with large|small
+    · refine Nat.sub_le_sub_right ?_ _
+      rw [Nat.add_comm (x i - F), ← Nat.add_sub_assoc large, Nat.add_comm]
+      exact Nat.sub_le_iff_le_add.mpr step
+    · rw [Nat.sub_eq_zero_of_le small, Nat.zero_add]
+      have le : 4096*x i + F ≤ x i + 4096*F := by
+        rw [show 4096 = 4095+1 from rfl, Nat.succ_mul 4095, Nat.succ_mul 4095 F,
+          Nat.add_right_comm, Nat.add_comm (x i)]
+        exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.mul_le_mul_left _ small) _) _
+      rw [Nat.sub_eq_zero_of_le (Nat.add_le_add_iff_left.mp (step.trans le))]
+      exact Nat.zero_le _
   have iter (j i) (hij : j + i ≤ 4096 * b) : i * y (j+i) + 4096 * y (j+i) ≤ 4096 * y j := by
     induction i with
     | zero => simp

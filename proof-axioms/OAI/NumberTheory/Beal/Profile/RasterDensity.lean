@@ -68,6 +68,20 @@ structure Cert (a : ℝ) (f : ℝ → ℝ) (P : L.Screen I S) : Prop where
   test : ∃ h s c k, 0 < s ∧ Score L c k ∧ 0 < k ∧
     ∀ᶠ b in atBot, Test a f P h s c k b
 
+/-- Open the parameters of a certificate or a pair of compatible certificates. -/
+private lemma use_parameters {T : ℝ → ℝ → B → ℝ → Prop} {M : Prop}
+    (ht : ∃ h s c k, 0 < s ∧ Score L c k ∧ 0 < k ∧ T h s c k)
+    (next : ∀ h s c k, 0 < s → Score L c k → 0 < k → T h s c k → M) : M := by
+  obtain ⟨h, s, c, k, hs, hc, hk, ht⟩ := ht
+  exact next h s c k hs hc hk ht
+
+/-- Work directly with a probe realizing a test inside its prescribed interval. -/
+private lemma Test.use_probe {M : Prop} (ht : Test a f P h s c k b)
+    (next : ∀ X, Q b a 0 ≤ X → X ≤ Q b a 0 ⊔ Q b h s → X ⊔ Probe.tap (up a) = P →
+      Rep b (bend b k f) (X.pull (up b) (sc L S c)) → M) : M := by
+  obtain ⟨X, xl, xu, xa, xp⟩ := ht
+  exact next X xl xu xa xp
+
 variable [Bose]
 
 /-- At the low floor, the zero-score query has the same effect
@@ -115,7 +129,10 @@ lemma eventual_test_defect (hf : Radial a f) (hg : Radial a g)
   filter_upwards [eventually_le_atBot a,
     eventual_cost_bend ν (radial_line (a := a) (b := h) hs) (.const _) hk.le,
     eventual_cost_bend ν hf hg hk.le] with b hb hline he
-  rintro P R ⟨X, xl, xu, rfl, xp⟩ ⟨Y, yl, yu, rfl, yp⟩
+  intro P R hP hR
+  refine hP.use_probe fun X xl xu xa xp => ?_
+  refine hR.use_probe fun Y yl yu ya yp => ?_
+  subst P R
   rw [← pull_one, ← pull_one, Probe.defect_pull_interval _ _ _ ?_ xl xu yl yu,
     ← Probe.defect_pull_interval (a := up b) (sc L S c) _ _ ?_ xl xu yl yu, xp.defect yp, he]
   · rw [← Probe.defect_of_ge (Probe.pull_mono _ le_sup_left),
@@ -126,7 +143,7 @@ lemma eventual_test_defect (hf : Radial a f) (hg : Radial a g)
 lemma Test.expand (hf : Test a f P h s c k b) (hc : Score L c k)
     {d : B} {j t h' : ℝ} (hd : Score L d j) (hh : h ≤ h') (ht : 0 < t) (hs : t ≤ s) :
     Test a f P h' t (c * d) (k + j) b := by
-  obtain ⟨X, xl, xu, xa, xp⟩ := hf
+  refine hf.use_probe fun X xl xu xa xp => ?_
   refine ⟨X, xl, xu.trans (sup_le_sup le_rfl (q_mono hh ht.le hs)), xa, ?_⟩
   rw [← pull_sc_mul hc hd]
   exact (xp.pull le_rfl hd).congr fun _ => bend_bend le_rfl hd.nonneg
@@ -134,8 +151,8 @@ lemma Test.expand (hf : Test a f P h s c k b) (hc : Score L c k)
 lemma Cert.common (hf : Cert a f P) (hg : Cert a g R) :
     ∃ h s c k, 0 < s ∧ Score L c k ∧ 0 < k ∧
       ∀ᶠ b in atBot, Test a f P h s c k b ∧ Test a g R h s c k b := by
-  obtain ⟨h, s, c, k, hs, hc, hk, hf⟩ := hf.test
-  obtain ⟨h', t, d, j, ht, hd, hj, hg⟩ := hg.test
+  refine use_parameters hf.test fun h s c k hs hc hk hf => ?_
+  refine use_parameters hg.test fun h' t d j ht hd hj hg => ?_
   refine ⟨max h h', _, _, _, lt_min hs ht, hc.mul hd, add_pos hk hj, ?_⟩
   filter_upwards [hf, hg] with b hf hg
   refine ⟨hf.expand hc hd (le_max_left ..) (lt_min hs ht) (min_le_left ..), ?_⟩
@@ -143,16 +160,18 @@ lemma Cert.common (hf : Cert a f P) (hg : Cert a g R) :
   exact hg.expand hd hc (le_max_right ..) (lt_min hs ht) (min_le_right ..)
 
 lemma Cert.defect (hf : Cert a f P) (hg : Cert a g R) : P.defect R = C (cost ν f g) := by
-  obtain ⟨h, s, c, k, hs, hc, hk, he⟩ := hf.common hg
+  refine use_parameters (hf.common hg) fun h s c k hs hc hk he => ?_
   obtain ⟨b, ⟨hx, hy⟩, hd⟩ := (he.and
     (eventual_test_defect (h := h) (I := I) (S := S) hf.radial hg.radial hs hc hk)).exists
   exact hd hx hy
 
 lemma Cert.sup (hf : Cert a f P) (hg : Cert a g R) : Cert a (f ⊔ g) (P ⊔ R) := by
-  obtain ⟨h, s, c, k, hs, hc, hk, he⟩ := hf.common hg
+  refine use_parameters (hf.common hg) fun h s c k hs hc hk he => ?_
   refine ⟨hf.radial.sup hg.radial, h, s, c, k, hs, hc, hk, ?_⟩
   filter_upwards [he]
-  rintro b ⟨⟨X, xl, xu, xa, xp⟩, ⟨Y, _, yu, ya, yp⟩⟩
+  intro b h
+  refine h.1.use_probe fun X xl xu xa xp => ?_
+  refine h.2.use_probe fun Y _ yu ya yp => ?_
   refine ⟨X ⊔ Y, xl.trans le_sup_left, sup_le xu yu, ?_, ?_⟩
   · rw [← xa, ← ya, sup_sup_sup_comm, sup_idem]
   · simpa [Probe.pull_sup, bend_sup] using xp.sup yp
@@ -186,7 +205,7 @@ lemma exists_cert (hf : Radial a f) (hk : 0 < k)
   filter_upwards [eventually_le_atBot b] with b' hb'
   obtain ⟨R, hr⟩ := exists_test hf hh one_pos hc hk (hrep b')
   have hr' : Test a f R h 1 c k b := by
-    obtain ⟨X, xl, xu, xa, xp⟩ := hr
+    refine hr.use_probe fun X xl xu xa xp => ?_
     refine ⟨X ⊔ Probe.tap (up b), ?_, ?_, ?_, ?_⟩
     · rw [← q_floor le_rfl hb']
       exact sup_le_sup xl le_rfl
@@ -216,10 +235,11 @@ lemma Cert.const : Cert a (fun _ => a) (Probe.tap (up a) : L.Screen I S) := by
 /-! ### Stability -/
 
 lemma Cert.res (hf : Cert a f P) (hj : J ≤ I) : Cert a f (P.res J) := by
-  obtain ⟨h, s, c, k, hs, hc, hk, he⟩ := hf.test
+  refine use_parameters hf.test fun h s c k hs hc hk he => ?_
   refine ⟨hf.radial, h, s, c, k, hs, hc, hk, ?_⟩
   filter_upwards [he]
-  rintro b ⟨X, xl, xu, xa, xp⟩
+  intro b h
+  refine h.use_probe fun X xl xu xa xp => ?_
   refine ⟨X.res J, ?_, ?_, ?_, ?_⟩
   · simpa [← res_q le_rfl hj] using Probe.res_mono hj xl
   · simpa [← res_q le_rfl hj, ← res_q hs.le hj, ← Probe.res_sup _ _ hj] using Probe.res_mono hj xu
@@ -228,7 +248,7 @@ lemma Cert.res (hf : Cert a f P) (hj : J ≤ I) : Cert a f (P.res J) := by
 
 lemma Test.shift (hf : Test a f P h s c k b) (hs : 0 < s) (t : ℝ) :
     Test (a + t) (fun r => f r + t) (P.shift (up t)) (h + t) s c k (b + t) := by
-  obtain ⟨X, xl, xu, xa, xp⟩ := hf
+  refine hf.use_probe fun X xl xu xa xp => ?_
   refine ⟨X.shift (up t), ?_, ?_, ?_, ?_⟩
   · rwa [← shift_q le_rfl, Probe.shift_le_shift_iff]
   · rwa [← shift_q le_rfl, ← shift_q hs.le, ← Probe.shift_sup, Probe.shift_le_shift_iff]
@@ -236,7 +256,7 @@ lemma Test.shift (hf : Test a f P h s c k b) (hs : 0 < s) (t : ℝ) :
   · simpa [up_add, ← Probe.shift_pull, bend_shift] using xp.shift t
 
 lemma Cert.shift (hf : Cert a f P) (t : ℝ) : Cert (a + t) (fun r => f r + t) (P.shift (up t)) := by
-  obtain ⟨h, s, c, k, hs, hc, hk, he⟩ := hf.test
+  refine use_parameters hf.test fun h s c k hs hc hk he => ?_
   refine ⟨hf.radial.shift t, h + t, s, c, k, hs, hc, hk, ?_⟩
   have ht : Tendsto (fun b => b - t) atBot atBot := tendsto_atBot_add_const_right _ _ tendsto_id
   filter_upwards [ht.eventually he] with b hb
@@ -245,10 +265,11 @@ lemma Cert.shift (hf : Cert a f P) (t : ℝ) : Cert (a + t) (fun r => f r + t) (
 lemma Cert.pull (hf : Cert a f P)
     {a' : ℝ} (ha : a ≤ a') {d : B} (hd : Score L d t) :
     Cert a' (bend a' t f) (P.pull (up a') (sc L S d)) := by
-  obtain ⟨h, s, c, k, hs, hc, hk, he⟩ := hf.test
+  refine use_parameters hf.test fun h s c k hs hc hk he => ?_
   refine ⟨radial_bend hf.radial ha hd.nonneg, h, s, c, k, hs, hc, hk, ?_⟩
   filter_upwards [he, eventually_le_atBot a']
-  rintro b ⟨X, _, xu, xa, xp⟩ hb
+  intro b h hb
+  refine h.use_probe fun X _ xu xa xp => ?_
   refine ⟨Q b a' 0 ⊔ X.pull (up b) (sc L S d), le_sup_left, ?_, ?_, ?_⟩
   · apply sup_le le_sup_left
     apply (Probe.pull_mono _ xu).trans

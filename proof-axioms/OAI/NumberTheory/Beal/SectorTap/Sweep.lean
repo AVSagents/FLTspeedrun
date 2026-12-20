@@ -102,7 +102,10 @@ private theorem charge_kraft (s : ℝ) (t : Finset ℤ) : ∑ n ∈ t, exp (-cha
   have h : HasSum (fun n => exp (-charge s n)) ((1-q)⁻¹ * (q*E/2) + (1-q)⁻¹ * (q*E/2)) := by
     convert hs.int_rec hs using 1
     funext n
-    rw [show -charge s n = bin n * -E + ((-E + -s) - log 2) by unfold charge E; ring,
+    rw [show -charge s n = bin n * -E + ((-E + -s) - log 2) by
+      unfold charge E
+      rw [add_one_mul, mul_neg, neg_add_rev, neg_add_rev, neg_add_rev, sub_eq_add_neg]
+      simp only [add_assoc, add_comm, add_left_comm],
       exp_add, exp_nat_mul, exp_sub, exp_log two_pos, exp_add]
     cases n <;> rfl
   refine (sum_le_hasSum t (by intros; positivity) h).trans ?_
@@ -133,8 +136,14 @@ private theorem charge_le {s : ℝ} (hs : 0 ≤ s) (z : ℂ) :
   have hz := two_mul_le_add_sq (‖z‖ * exp (-s)) 1
   rw [mul_one, mul_pow, one_pow] at hz
   unfold charge
-  grw [hf]
-  grind only
+  rw [add_one_mul]
+  have h := mul_le_mul_of_nonneg_right hf (exp_pos (-s)).le
+  rw [mul_assoc] at h
+  refine (add_le_add le_rfl (add_le_add (h.trans hz) he)).trans ?_
+  -- The three constant terms each cost at most one.
+  refine (add_le_add (add_le_add le_rfl hl) le_rfl).trans_eq ?_
+  rw [show (2 : ℝ) - 1 = 1 by norm_num, show (3 : ℝ) = 1 + 1 + 1 by norm_num]
+  ac_rfl
 
 theorem tap_floor_bound {ι : Type} {u : Ultrafilter ι} (L : Series u)
     {X : Type} [Fintype X] [Nonempty X] {E : Env X} {J : Sector}
@@ -204,7 +213,11 @@ private theorem lattice {x : 𝓞 K} (hx : ∀ σ : K →+* ℂ, |(σ x).re + (�
   have hn := abs_lt.mp (hx ((starRingEnd ℂ).comp σ))
   simp only [RingHom.comp_apply, Complex.conj_re, Complex.conj_im] at hn
   refine (hσ.trans (Complex.norm_le_abs_re_add_abs_im _)).not_gt ?_
-  grind
+  -- The four possible signs give one of the two conjugate bounds.
+  rw [abs_eq_max_neg, abs_eq_max_neg, max_add]
+  simp only [add_max, max_lt_iff]
+  exact ⟨⟨hp.2, hn.2⟩, ⟨by simpa [neg_add_rev, add_comm] using neg_lt_neg hn.1,
+    by simpa [neg_add_rev, add_comm] using neg_lt_neg hp.1⟩⟩
 
 private theorem inject {y z : A → 𝓞 K} {d : ℝ}
     (hc : ∀ a, d ≤ h a → ∀ σ, r.code a σ y = r.code a σ z) (a : A) (ha : d ≤ h a) :
@@ -349,16 +362,23 @@ end
 private theorem fee_small {d R H n m : ℝ} (hd : 50 ≤ d) (hm : 8 * m ≤ d) (hR : d ≤ R) (hH : 0 ≤ H)
     (hn : 0 ≤ n) (hm0 : 0 ≤ m) : 2 * fee (n * m) H 2 (3 * R) d ≤ n * (d * H * R * exp (-d/4)) := by
   have hR0 : 0 ≤ R := (show (0:ℝ) ≤ 50 by norm_num).trans (hd.trans hR)
-  have h : 3*R + 14 + 4*2 ≤ 4*R := by grind only
+  have h : 3*R + 14 + 4*2 ≤ 4*R := by
+    rw [add_assoc, show (4:ℝ) = 3 + 1 by norm_num, add_one_mul 3 R]
+    exact add_le_add le_rfl ((by norm_num : (14:ℝ) + (3+1)*2 ≤ 50).trans (hd.trans hR))
   unfold fee
   grw [h]
-  rw [show 2 * (H * (n*m) * (4*R) * exp (-d/4)) = n * (8*m*H*R*exp (-d/4)) by grind only]
+  rw [show 2 * (H * (n*m) * (4*R) * exp (-d/4)) = n * (8*m*H*R*exp (-d/4)) by
+    rw [show (8:ℝ) = 2*4 by norm_num]
+    ac_rfl]
   gcongr
 
 private theorem overhead {d m : ℝ} (hd : 50 ≤ d) (hm : 8 * m ≤ d) (hm0 : 0 ≤ m) :
     m * (5 * d + 7) ≤ d ^ 2 := by
   have hd0 : 0 ≤ d := (show (0:ℝ) ≤ 50 by norm_num).trans hd
-  have h : 5*d + 7 ≤ 8*d := by grind only
+  have h : 5*d + 7 ≤ 8*d := by
+    rw [show (8:ℝ) = 5+3 by norm_num, add_mul]
+    exact add_le_add le_rfl ((by norm_num : (7:ℝ) ≤ 3*50).trans
+      (mul_le_mul_of_nonneg_left hd (by norm_num)))
   grw [h]
   rw [mul_left_comm, ← mul_assoc, sq]
   exact mul_le_mul_of_nonneg_right hm hd0
@@ -375,7 +395,9 @@ theorem sweep_entropy (K : Type) [Field K] [NumberField K] : ∀ᶠ d in atTop, 
   -- Cast shadows: two expansions of log-radius by d.
   let rad (a : A) := w a + d + d
   have hr (a) : 0 ≤ rad a := add_nonneg (add_nonneg (hw a).1 hd0) hd0
-  have hr' (a) : rad a ≤ 3 * R := by grind
+  have hr' (a) : rad a ≤ 3 * R := by
+    rw [show (3:ℝ) = 2+1 by norm_num, add_one_mul, two_mul]
+    exact add_le_add (add_le_add (hw a).2 hR) hR
   have hfv : E.Typed c.I (fun x a => f a x) := fun _ _ hx => funext fun a => hf a hx
   refine with_cast L b hc hH (by positivity) hd0 hfv hr hr'
     (fun x a => hbin _ _ (fun σ => hn σ a x)) ?_
@@ -390,7 +412,10 @@ theorem sweep_entropy (K : Type) [Field K] [NumberField K] : ∀ᶠ d in atTop, 
     obtain ⟨g,hg,hg'⟩ := Box.exists_flip (r := fun a => rad a + d + d) b a
     exact ⟨(Equiv.refl Y).prodCongr g, fun x => hg x.2, fun x => hg' x.2⟩
   have hyn (x) (σ : K →+* ℂ) (a) : ‖σ (y x a)‖ ≤ exp (w a + 5*d) := by
-    rw [show w a + 5*d = rad a + d + d + d by unfold rad; ring]
+    rw [show w a + 5*d = rad a + d + d + d by
+      unfold rad
+      rw [show (5:ℝ) = 2+2+1 by norm_num, add_one_mul, add_mul, two_mul]
+      simp only [add_assoc]]
     exact hbout _ _ (Box.val_bound b x.2 a) σ
   -- Literal bound and transfer.
   have hlit := r.literal_bound L (fun a => (hh a).1) (by positivity) hy hflip hyn

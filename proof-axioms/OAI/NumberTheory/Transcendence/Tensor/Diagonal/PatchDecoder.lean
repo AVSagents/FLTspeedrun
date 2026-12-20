@@ -458,11 +458,26 @@ theorem leaf (k : Fin s) (g : Msg w → Label d → ℤ) (hg : ∀ a i, |g a i| 
 
 variable {l r : List (Fin s)} {L R : Bdy w s → Label d → ℤ}
 
+/-- Open a decoder at its network, keeping the network bounds and evaluation separate. -/
+private lemma with_network {P : Prop} (h : Decoder l L)
+    (use : ∀ (V : Type) [Finite V] (A : Network V) (p : Dart V) (t : List (Dart V)),
+      A.Good (p::t) →
+      (∀ v, (A.rule v).Small (3*d + 2*w)) →
+      (∀ a, A.msg a p ∈ Set.range (@diag d)) →
+      (∀ a, ∀ i ∈ t, Fits w (A.msg a i)) →
+      t.length = l.length →
+      Nat.card V + 1 ≤ 2*l.length →
+      (∀ x i, A.eval (p::t) (diag i :: l.map (encode x)) = L x i) → P) : P := by
+  obtain ⟨V, _, A, p, t, ha, sa, ma, ba, ht, hn, he⟩ := h
+  exact use V A p t ha sa ma ba ht hn he
+
 theorem fork (hL : Decoder l L) (hR : Decoder r R) (g : Label d → Label d → Label d → ℤ)
     (hg : ∀ i j k, |g i j k| ≤ 1) :
     Decoder (l ++ r) (fun x k => ∑ i, (∑ j, g i j k * R x j) * L x i) := by
-  obtain ⟨V, _, A, p, t, ha, sa, ma, ba, leftData⟩ := hL
-  obtain ⟨W, _, B, q, u, hb, sb, mb, bb, rightData⟩ := hR
+  refine with_network hL ?_
+  intro V _ A p t ha sa ma ba lenL cardL evalL
+  refine with_network hR ?_
+  intro W _ B q u hb sb mb bb lenR cardR evalR
   let f (a : Label d × Label d × Label d) := [diag a.1, diag a.2.1, diag a.2.2]
   have inj : Function.Injective f := by
     intro a b h
@@ -491,7 +506,7 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R) (g : Label d → Label d → 
     simp [Network.Joint.legs]
   refine ⟨_, inferInstance, I.graft, left (left (port 0)), t.map right ++ r'.map left,
     legsEq ▸ I.good, I.small (J.small sc sb) sa, ?_, ?_,
-    by simp [r', leftData.1, rightData.1], ?_, ?_⟩
+    by simp [r', lenL, lenR], ?_, ?_⟩
   · exact fun a => ⟨(a (.inl (.inl ()))).1,rfl⟩
   · intro a d hd
     simp only [r', List.append_nil, List.mem_append, List.mem_map] at hd
@@ -500,18 +515,18 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R) (g : Label d → Label d → 
     · exact bb (J.split (I.split a).1).2 i hi
   · rw [Nat.card_sum, Nat.card_sum, Nat.card_unique, List.length_append, mul_add,
       add_comm (1 + Nat.card W), ← add_assoc (Nat.card V), add_assoc (Nat.card V + 1)]
-    exact Nat.add_le_add leftData.2.1 rightData.2.1
+    exact Nat.add_le_add cardL cardR
   intro x k
   rw [← legsEq, List.map_append]
   change I.graft.eval I.legs ([diag k] ++ l.map _ ++ r.map _) = _
-  rw [I.eval_graft diag diag_inj ma rfl (by simp [leftData.1])]
+  rw [I.eval_graft diag diag_inj ma rfl (by simp [lenL])]
   refine Finset.sum_congr rfl fun i _ => ?_
-  rw [leftData.2.2, diag_swap]
+  rw [evalL, diag_swap]
   congr 1
   change J.graft.eval J.legs ([diag k, diag i] ++ r.map _) = _
-  rw [← List.append_nil ([_,_] ++ _), J.eval_graft diag diag_inj mb rfl (by simp [rightData.1])]
+  rw [← List.append_nil ([_,_] ++ _), J.eval_graft diag diag_inj mb rfl (by simp [lenR])]
   refine Finset.sum_congr rfl fun j _ => ?_
-  rw [rightData.2.2, diag_swap]
+  rw [evalR, diag_swap]
   congr 1
   exact eval _ _ (by decide : 3 ≤ 4) (fun _ => rfl) inj (k,i,j)
 
@@ -532,7 +547,8 @@ variable {L : Bdy w s → Label d → ℤ}
 theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ) (hg : ∀ i, |g i| ≤ 1) (z : ℤ) :
     ∃ t : Piece s, t.e = z ∧ t.small w (3*d + 2*w) ∧
       ∀ x : Bdy w s, t.eval (encode x) = ∑ i, g i * L x i := by
-  obtain ⟨V, _, A, p, t, ha, sa, ma, ba, ht, hn, hL⟩ := h
+  refine with_network h ?_
+  intro V _ A p t ha sa ma ba ht hn hL
   simp only [List.length_ofFn, List.map_ofFn, Function.comp_id] at ht hn hL
   let f (i : Label d) := [diag i]
   let C := box f g

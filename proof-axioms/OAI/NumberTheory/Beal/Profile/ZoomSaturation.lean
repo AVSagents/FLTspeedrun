@@ -323,10 +323,14 @@ lemma has_bilin (ha : 0 ≤ a) {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fu
     (hx : W.Has (Z.win I S u f) x) (hy : W.Has (Z.win J T v' g) y) :
     W.Has (Z.view D V a h) (fun j ω => β.f (x j ω) (y j ω)) := by
   let A j := (Env.atom I (S.X (Z.R j))).prod (Env.atom J (T.X (Z.R j)))
-  have h₁ : ∀ᶠ j in Z.U, (A j).Typed I Prod.fst := Eventually.of_forall fun _ _ _ h => h.1 le_rfl
-  have h₂ : ∀ᶠ j in Z.U, (A j).Typed J Prod.snd := Eventually.of_forall fun _ _ _ h => h.2 le_rfl
-  have h₃ : ∀ᶠ j in Z.U, (A j).Typed D.I (fun w => β.f w.1 w.2) :=
-    Eventually.of_forall fun _ _ _ h => by dsimp only; rw [h.1 hI, h.2 hJ]
+  -- All three typing rules hold pointwise, so they also hold in each frame.
+  have fst (j) : (A j).Typed I Prod.fst := fun _ _ h => h.1 le_rfl
+  have snd (j) : (A j).Typed J Prod.snd := fun _ _ h => h.2 le_rfl
+  have mul (j) : (A j).Typed D.I (fun w => β.f w.1 w.2) :=
+    fun _ _ h => by dsimp only; rw [h.1 hI, h.2 hJ]
+  have h₁ := Eventually.of_forall (f := Z.U.toFilter) fst
+  have h₂ := Eventually.of_forall (f := Z.U.toFilter) snd
+  have h₃ := Eventually.of_forall (f := Z.U.toFilter) mul
   have ht : W.Assigns A (fun j ω => (x j ω, y j ω)) :=
     World.assigns_prod.mpr ⟨assign Z hf (ha.trans hu) hx, assign Z hg (ha.trans hv) hy⟩
   have read : ((Z.view D V a h).read (fun _ w => β.f w.1 w.2) : Read Z.series A) ≤
@@ -334,11 +338,10 @@ lemma has_bilin (ha : 0 ≤ a) {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fu
     refine (read_view Z h₃).le.trans ?_
     refine le_trans ?_ (sup_le_sup (read_win Z h₁).ge (read_win Z h₂).ge)
     rw [← Read.pack_sup]
-    apply Read.pack_mono
-    filter_upwards [Z.eventually_iff.mp h₁, Z.eventually_iff.mp h₂, Z.eventually_iff.mp h₃]
-      with i hx hy hz
+    refine Read.pack_mono (.of_forall fun i => ?_)
     exact H.read_product_le β (radial Z hf i) (radial Z hg i) (radial Z hh i) hu hv hI hJ
-      (he.dilate (Z.b_pos i)) hx hy hz
+      (he.dilate (Z.b_pos i)) (.of_forall fun j => fst (i, j))
+      (.of_forall fun j => snd (i, j)) (.of_forall fun j => mul (i, j))
   have hr := Read.le_iff.mp read W (fun j ω => (x j ω, y j ω))
   exact ((World.sees_read h₃).mp (hr (World.sees_sup.mpr
     ⟨(World.sees_read h₁).mpr ⟨ht, hx⟩, (World.sees_read h₂).mpr ⟨ht, hy⟩⟩))).2

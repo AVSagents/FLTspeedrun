@@ -39,7 +39,12 @@ private lemma eventually_small (g : Angle) (D : Band) : ∀ᶠ d in 𝓝[>] 0, S
     H 8 _ D.pos, H 16 _ (sub_pos.mpr D.lt),
     H 12 _ (mul_pos D.pos (margin_lo g)),
     H 12 _ (mul_pos D.pos (margin_hi g))] with d h1 h2 h3 h4 h5
-  exact ⟨h1,h2,by linarith_grobner only [h3],h4,h5⟩
+  refine ⟨h1,h2,?_,h4,h5⟩
+  -- Room for two margins of width 4d in the halved band costs 16d in D.
+  rw [lt_sub_iff_add_lt, add_assoc, ← two_mul, ← mul_assoc, add_comm, ← lt_sub_iff_add_lt,
+    ← sub_div, lt_div_iff₀ two_pos, mul_right_comm]
+  norm_num
+  exact h3
 
 private lemma angle_ok (hd : Small g D d) {x y z r₁ r₂ r : ℝ}
     (hx : x ∈ g.left) (hy : y ∈ g.right) (hr : D.lo ≤ r) (he : r₁+r₂=r) (hz : r₁*x+r₂*y=r*z)
@@ -52,7 +57,9 @@ private lemma angle_ok (hd : Small g D d) {x y z r₁ r₂ r : ℝ}
     exact ⟨sub_le_sub (hx₂.trans g.all_hi) (g.all_lo.trans hy₁),
       sub_le_sub (hy₂.trans g.all_hi) (g.all_lo.trans hx₁)⟩
   have herr : |r * (2*z-(x+y))| ≤ 12*d := by
-    have hId : r * (2*z-(x+y)) = (r₁-r₂)*(x-y) := by linear_combination (x+y)*he - 2*hz
+    have hId : r * (2*z-(x+y)) = (r₁-r₂)*(x-y) := by
+      rw [mul_sub, mul_left_comm, ← hz, ← he]
+      grobner
     rw [hId, abs_mul, show 12*d = 6*d*2 by rw [mul_right_comm]; norm_num]
     exact mul_le_mul h hxy (abs_nonneg _) (le_trans (abs_nonneg _) h)
   rw [abs_mul, abs_of_pos hr'] at herr
@@ -77,9 +84,14 @@ private structure Grid (g : Angle) (D : Band) (d t : ℝ) where
   dense : ∀ r ∈ Icc (D.lo/2) (D.hi/2), ∃ j : net, |r-j.val| ≤ d
 
 private lemma exists_grid (hd : Small g D d) (ht : 0 ≤ t) : Nonempty (Grid g D d t) := by
-  obtain ⟨C,hC⟩ := exists_gt (max 0 (t*D.hi / d^2))
-  obtain ⟨N,hN,hf,h⟩ := (isCompact_Icc (a := D.lo/2) (b := D.hi/2)).finite_cover_balls hd.pos
-  obtain ⟨hp,hC⟩ := max_lt_iff.mp hC
+  refine (exists_gt (max 0 (t*D.hi / d^2))).elim fun C large => ?_
+  have hp := (max_lt_iff.mp large).1
+  have hC := (max_lt_iff.mp large).2
+  refine ((isCompact_Icc (a := D.lo/2) (b := D.hi/2)).finite_cover_balls hd.pos).elim
+    fun N cover => ?_
+  have hN := cover.1
+  have hf := cover.2.1
+  have h := cover.2.2
   refine ⟨hd,ht,C,hp,(div_le_iff₀ (sq_pos_of_pos hd.pos)).mp hC.le,hf.toFinset,
     by simpa using hN, ?_⟩
   intro r hr

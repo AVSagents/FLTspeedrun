@@ -168,15 +168,19 @@ private theorem tighten (hs : ∀ x ∈ S, v x ≤ 1)
     {z : K} (hz : z ∈ S) {m : ℕ} (hm : d+d ≤ m) :
     ∃ t : Finset K, #t = d+1 ∧ (∀ x ∈ t, x ∈ S) ∧ Spread v (v ϖ ^ m) t ∧
       ∀ x ∈ t, v (x-z) < 1 := by
-  obtain ⟨s,hsd,hsm,hsp⟩ := hn
+  refine hn.elim fun s nodes => ?_
+  have hsd := nodes.1
+  have hsm := nodes.2.1
+  have hsp := nodes.2.2
   let e : K ↪ K := ⟨fun x => z + ϖ*x, fun _ _ h =>
     mul_left_cancel₀ (v.pos_iff.mp hp) (add_left_cancel h)⟩
+  -- Work on the original nodes throughout. The embedding rescales each difference by ϖ.
   refine ⟨s.map e, by rw [card_map, hsd], ?_, ?_, ?_⟩
-  · intro y hy
-    obtain ⟨x,hx,rfl⟩ := mem_map.mp hy
+  · rw [forall_mem_map]
+    intro x hx
     exact S.add_mem hz (S.mul_mem hϖ (hsm x hx))
-  · intro y hy
-    obtain ⟨x,hx,rfl⟩ := mem_map.mp hy
+  · rw [Spread, forall_mem_map]
+    intro x hx
     have ee t : v (e x - e t) = v ϖ * v (x - t) := by
       rw [← map_mul, mul_sub]; congr 1; exact add_sub_add_left_eq_sub ..
     rw [← map_erase, prod_map]
@@ -184,8 +188,8 @@ private theorem tighten (hs : ∀ x ∈ S, v x ≤ 1)
     rw [prod_mul_distrib, prod_const, card_erase_of_mem hx, hsd, Nat.add_sub_cancel]
     apply (pow_le_pow_of_le_one hp.le hl.le hm).trans
     simpa [pow_add] using mul_le_mul_of_nonneg_left (hsp x hx) (pow_nonneg hp.le _)
-  · intro y hy
-    obtain ⟨x,hx,rfl⟩ := mem_map.mp hy
+  · rw [forall_mem_map]
+    intro x hx
     change v (z + ϖ*x - z) < 1
     rw [add_sub_cancel_left, map_mul]
     exact (mul_le_of_le_one_right hp.le (hs x (hsm x hx))).trans_lt hl
@@ -206,11 +210,9 @@ private theorem tree (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
       rw [← Nat.mul_two]
       exact Nat.div_mul_le_self x 2
     have sub := Nat.sub_le d 1
-    obtain ⟨s₁, h₁⟩ :=
-      tighten hs hϖ hp hl (ih (d/2) smaller) S.one_mem (halve d)
-    obtain ⟨s₀, h₀⟩ :=
-      tighten hs hϖ hp hl (ih _ ((Nat.div_le_div_right sub).trans_lt smaller))
-        S.zero_mem ((halve _).trans sub)
+    refine (tighten hs hϖ hp hl (ih (d/2) smaller) S.one_mem (halve d)).elim fun s₁ h₁ => ?_
+    refine (tighten hs hϖ hp hl (ih _ ((Nat.div_le_div_right sub).trans_lt smaller))
+      S.zero_mem ((halve _).trans sub)).elim fun s₀ h₀ => ?_
     have hn₀ := h₀.2.2.2
     simp only [sub_zero] at hn₀
     have hx x (h : x ∈ s₁) := norm_one hv (h₁.2.2.2 x h)
@@ -238,10 +240,15 @@ private theorem extract1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     ∃ g : TestGrid K K, (∀ x, g.point x ∈ S) ∧
       (∀ x, v (g.weight x) ≤ exp (a*d)) ∧
       ∀ m ≤ d, ∑ x, g.point x ^ m * g.weight x = if m = d then 1 else 0 := by
-  obtain ⟨ϖ,hϖ,e⟩ := hu
+  refine hu.elim fun ϖ unit => ?_
+  have hϖ := unit.1
+  have e := unit.2
   have hp : 0 < v ϖ := e.symm ▸ exp_pos _
   have hl : v ϖ < 1 := by simpa [e] using ha
-  obtain ⟨s,hc,hm,hsp⟩ := tree hv hs hϖ hp hl d
+  refine (tree hv hs hϖ hp hl d).elim fun s nodes => ?_
+  have hc := nodes.1
+  have hm := nodes.2.1
+  have hsp := nodes.2.2
   refine ⟨⟨s, fun x => (∏ y ∈ s.erase x.val, (x.val - y))⁻¹, Subtype.val⟩,
     fun x => hm _ x.property, ?_, ?_⟩
   · intro x
@@ -485,8 +492,8 @@ private lemma rank1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
       (∀ t, v (g.weight t) ≤ exp (2*a*d)) ∧
       ∀ i j, (∑ t, g.weight t * Homog.mat d (g.point t).val i j) =
         if (i,j) = (m,l) then ϖ^d * ↑(Nat.multinomial univ l.val) else 0 := by
-  obtain ⟨rows,rowGrid⟩ := extract hv hs ha ⟨_,hπ,hp⟩ m
-  obtain ⟨cols,colGrid⟩ := extract hv hs ha ⟨_,hπ,hp⟩ l
+  refine (extract hv hs ha ⟨_,hπ,hp⟩ m).elim fun rows rowGrid => ?_
+  refine (extract hv hs ha ⟨_,hπ,hp⟩ l).elim fun cols colGrid => ?_
   have h0 : v ϖ < 1 := by simpa [hp] using ha
   -- Interpolate in the two vectors independently, over the row and column grids.
   choose G hG using fun y x => isometry hv hs hπ h0 (rowGrid.1 x) (colGrid.1 y)
@@ -534,7 +541,9 @@ theorem rep_span [Fintype I] [DecidableEq I] [CharZero K]
     SpanTest v (fun G : Mixers v S I n => rep d G.val)
       (∑ i, (3*a*d i - (n*t + d i / t) * log (v p))) := by
   intro z b hz m l
-  obtain ⟨ϖ,hπ,hp'⟩ := hu
+  refine hu.elim fun ϖ unit => ?_
+  have hπ := unit.1
+  have hp' := unit.2
   -- At every index the interpolation grid supplies an isometry, a weight
   -- bound, and an exact matrix-entry test.
   choose grid hgrid using fun i => rank1 hv hs ha hπ hp' (m i) (l i)

@@ -552,8 +552,12 @@ def check (r : E.Row) : E.Local → ℤ := Sum.elim (socketCharge (E.socket ∘ 
 def Good (m : Multiset E.Row) := ∀ c : E.Local, Jobs.total (fun r => E.check r c) m ≤ 0
 
 theorem good_iff (m : Multiset E.Row) : E.Good m ↔ E.Balanced m ∧ E.TokensPass m := by
-  rw [Balanced, ← socketCharge_le_iff]
-  simp [Good, Sum.forall, check, TokensPass, Jobs.total, Pi.multiset_sum_apply, Function.comp_def]
+  -- The two summands test exactly the sockets and the tokens.
+  rw [Good, Sum.forall, Balanced, ← socketCharge_le_iff]
+  refine and_congr ?_ Iff.rfl
+  refine forall_congr' fun k => ?_
+  rw [Pi.multiset_sum_apply, Multiset.map_map]
+  rfl
 
 theorem good_emit (j : A.Job) (v : E.State j) : E.Good (E.emit j v) :=
   (E.good_iff _).mpr ⟨(E.structural _ _).1, (E.tokens_iff j v.valid).mpr rfl⟩
@@ -577,7 +581,7 @@ theorem decode (w : A.Worker) (m : Multiset E.Row) (hne : m ≠ 0)
     subst n; exact ⟨_, rfl⟩
   rw [E.roots_eq g f hf] at hr
   obtain ⟨x, hx⟩ := (Knit.existsUnique_valid ((E.bal_iff g f hf).mp hb)
-    (by omega) (by simpa [← Multiset.card_eq_zero] using hne)).exists
+    (by exact_mod_cast hr) (by simpa [← Multiset.card_eq_zero] using hne)).exists
   choose pick _ hpick using fun i => E.each f hx i (first s)
   let j : A.Job := ⟨k, n, fun i => E.packet (g (pick i))⟩
   have decorated : (Multiset.tab f).map (E.decorate j) = Multiset.tab g := by
