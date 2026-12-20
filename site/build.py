@@ -1314,6 +1314,9 @@ def build(records_dir: Path, out_dir: Path | None, content_path: Path,
         js = (content_path.parent / "site.js").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as err:
         raise BuildError(str(err)) from None
+    # a notice given on the command line wins; otherwise the optional [site] notice of content.toml
+    if notice is None:
+        notice = content["site"].get("notice") or None
     page = build_page(boards, content, chart_mode or content["chart"]["x"], notice, css, js)
     payload = {"schema": SCHEMA_VERSION, "repository": content["site"]["repo_url"],
                "boards": {board: [r.as_json() for r in recs] for board, recs in boards.items()}}

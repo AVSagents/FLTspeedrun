@@ -17,6 +17,8 @@ description = "A public contest for the shortest Lean 4 proof of Fermat's Last T
 lang = "en"
 repo_url = "https://github.com/AndrewVSutherland2/FLTspeedrun"
 default_branch = "main"
+# Shown in a band at the top of the page. Delete the line (or set it to "") to remove the band.
+notice = "Submissions are not yet open: the automated judge is still being tested on GitHub. The records below were built and checked on the organizer's machine."
 # The directories a record's source may be in (source.dir in a record).
 proof_dirs = ["proof", "proof-axioms"]
 
