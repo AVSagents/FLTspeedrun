@@ -47,7 +47,8 @@ theorem expand {P : MvPolynomial ν A} {D : Finset (ν →₀ ℕ)}
   change eval₂ _ _ _ = _
   rw [eval₂_eq, Finset.sum_subset h _, ← Finset.sum_attach]
   · exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
-  · grind
+  · intro d _ hd
+    rw [notMem_support_iff.mp hd, map_zero, zero_mul]
 
 end
 

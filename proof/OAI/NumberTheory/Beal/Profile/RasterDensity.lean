@@ -24,7 +24,8 @@ lemma bend_line : bend b k (line a h s) = line b a k ⊔ line b h (s + k) := by
   funext r
   rw [Pi.sup_apply]
   dsimp only [line, bend]
-  grind
+  rw [← max_sub_sub_right, sub_sub, add_div]
+  ac_rfl
 
 lemma eventual_cost_bend (μ : Measure ℝ) [Spectrum μ]
     (hf : Radial a f) (hg : Radial a g) (hk : 0 ≤ k) :
@@ -153,7 +154,7 @@ lemma Cert.sup (hf : Cert a f P) (hg : Cert a g R) : Cert a (f ⊔ g) (P ⊔ R) 
   filter_upwards [he]
   rintro b ⟨⟨X, xl, xu, xa, xp⟩, ⟨Y, _, yu, ya, yp⟩⟩
   refine ⟨X ⊔ Y, xl.trans le_sup_left, sup_le xu yu, ?_, ?_⟩
-  · grind
+  · rw [← xa, ← ya, sup_sup_sup_comm, sup_idem]
   · simpa [Probe.pull_sup, bend_sup] using xp.sup yp
 
 /-! ### Producing certificates by inverting pull -/
@@ -261,8 +262,9 @@ lemma Cert.pull (hf : Cert a f P)
   · rw [Probe.pull_sup, pull_sc_mul hd hc, mul_comm d c, ← pull_sc_mul hc hd]
     refine ((lower_pull hc hk).sup (xp.pull le_rfl hd)).congr fun r hr => ?_
     rw [Pi.sup_apply, bend_bend le_rfl hd.nonneg hr, add_comm k t]
-    simp only [bend, add_div]
-    grind
+    -- Subtract the common tilt from both branches before taking the maximum.
+    simp only [bend, add_div, ← max_sub_sub_right, sub_sub]
+    ac_rfl
 
 end
 
@@ -377,7 +379,7 @@ lemma exists_lsc (hf : Radial a f) (hε : 0 < ε) :
     · intro r hr
       by_cases h : l < r
       · simpa only [← EReal.coe_le_coe_iff, ge h] using min_le_right ..
-      · grind
+      · exact (show g r = a from ite_eq_right h).le.trans ((hf.le hr).trans (hM r hr))
     · filter_upwards [mem_nhdsWithin_of_mem_nhds (ge_mem_nhds hl)]
       exact fun r hr => ite_eq_right (not_lt.mpr hr)
   refine ⟨g, hg, hgl, hgf, ?_⟩
@@ -411,10 +413,12 @@ lemma cert_tent (hs : 0 < s) : ∃ P : L.Screen I S, Cert a (line a b s ⊓ line
   · exact radial_tent hs
   · intro d
     have be : ∀ f g, bend d k (f ⊓ g) = bend d k f ⊓ bend d k g := by
-      grind [bend, Pi.inf_apply, sup_inf_left]
+      intro f g
+      funext r
+      simp only [bend, Pi.inf_apply, ← min_sub_sub_right, max_min_distrib_left]
     rw [be, bend_line, bend_line]
     exact ⟨_, ((Rep.atom hk').sup (.atom (add_pos hs hk'))).inf
-      ((Rep.atom hk').sup (.atom (show 0 < -s + k by linarith_grobner)))⟩
+      ((Rep.atom hk').sup (.atom (show 0 < -s + k by rw [neg_add_eq_sub]; exact sub_pos.mpr hk)))⟩
 
 omit [Bose] in
 lemma local_tent (hf : Radial a f) (hf' : LowerSemicontinuous f)

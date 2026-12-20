@@ -62,11 +62,18 @@ theorem bal_of {m : Multiset U.R} (h : Bal U.sock m) : Bal L.sock (m.map p.forge
     L.mass base (m.map p.forget) = U.mass base m := by simp [mass, p.heat]
 
 theorem valid_iff {m : Multiset U.R} : U.Valid x m ↔ Bal U.sock m ∧ L.Valid x (m.map p.forget) := by
-  constructor
-  · rintro ⟨h, hr, he⟩
-    exact ⟨h, p.bal_of h, by simpa [roots, p.terminal], by simpa [Exposes, p.terminal, p.bit]⟩
-  · rintro ⟨h, -, hr, he⟩
-    exact ⟨h, by simpa [roots, p.terminal] using hr, by simpa [Exposes, p.terminal, p.bit] using he⟩
+  have hr : L.roots (m.map p.forget) = U.roots m := by simp [roots, p.terminal]
+  have he : L.Exposes x (m.map p.forget) ↔ U.Exposes x m := by
+    constructor
+    · intro h r hm i hi
+      rw [← p.bit]
+      exact h _ (Multiset.mem_map.mpr ⟨r,hm,rfl⟩) i (by rwa [p.terminal])
+    · intro h s hs
+      obtain ⟨r,hm,rfl⟩ := Multiset.mem_map.mp hs
+      rw [p.bit, p.terminal]
+      exact h r hm
+  exact ⟨fun h => ⟨h.bal, p.bal_of h.bal, hr.trans h.roots, he.mpr h.exposes⟩,
+    fun h => ⟨h.1, hr.symm.trans h.2.roots, he.mp h.2.exposes⟩⟩
 
 def cfg (c : U.Cfg x) : L.Cfg x := ⟨c.rows.map p.forget, (p.valid_iff.mp c.valid).2⟩
 
@@ -183,7 +190,8 @@ theorem Socket.recode {X K : Type} [Finite X] (s : X → Port → Socket K) (P :
   refine ⟨fun x i => (enc (s x i).1, enc (s x i).2), ?_, ?_, ?_⟩
   · intro x i y j
     constructor
-    · grind
+    · intro h
+      exact congrArg (Prod.map enc enc) h
     · intro h
       apply Prod.ext
       · exact hi ⟨(x,i,true), rfl⟩ ⟨(y,j,false), rfl⟩ (congrArg Prod.fst h)
@@ -191,7 +199,9 @@ theorem Socket.recode {X K : Type} [Finite X] (s : X → Port → Socket K) (P :
   · intro x i
     have h : Nat.card (Subtype P) ≤ Nat.card X :=
       Nat.card_le_card_of_injective _ Subtype.val_injective
-    exact (max_lt (ha (x,i,true)) (ha (x,i,false))).trans_le (by omega)
+    refine (max_lt (ha (x,i,true)) (ha (x,i,false))).trans_le ?_
+    exact (Nat.add_le_add_right (Nat.mul_le_mul_right 8 h) _).trans_eq
+      (Nat.mul_add (Nat.card X) 8 8).symm
   · exact fun x hx i => max_lt (he (⟨x,hx⟩,i,true)) (he (⟨x,hx⟩,i,false))
 
 theorem SameMatches.match_iff {X K K' V : Type} {s : X → Port → Socket K}

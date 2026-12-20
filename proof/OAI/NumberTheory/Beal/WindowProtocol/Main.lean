@@ -13,6 +13,21 @@ namespace OAI.NumberTheory.Beal.Gauss.Zoom
 open Cone WindowPrice OAI.NumberTheory.Transcendence.Arith Asymptotic Filter Topology
 open scoped BigOperators
 
+/-- Remove a common error from the two sides of the weighted inequality.
+This limit uses only the finite sum of the weights. -/
+private lemma close_error {ι : Type} (V : Finset ι) (w f : ι → ℝ) (a b : ℝ)
+    (he : ∀ ε : ℝ, 0 < ε → ∑ i ∈ V, w i * (f i - ε) ≤ a + ε + b) :
+    ∑ i ∈ V, w i * f i ≤ a + b := by
+  have ht : Tendsto (fun ε : ℝ => a + ε + b + (∑ i ∈ V, w i) * ε)
+      (𝓝[>] 0) (𝓝 (a + b)) := by
+    have h : Tendsto id (𝓝[>] (0 : ℝ)) (𝓝 0) := nhdsWithin_le_nhds
+    simpa using (((h.const_add a).add_const b).add (h.const_mul (∑ i ∈ V, w i)))
+  refine ge_of_tendsto ht ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  have h := he ε hε
+  simp_rw [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul] at h
+  exact sub_le_iff_le_add.mp h
+
 variable {K : Type} [Field K] [NumberField K]
 variable {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
 variable {e : K →+* F} {S : System e} (Z : Zoom S)
@@ -26,7 +41,7 @@ private lemma net (e : K →+* F) (L : ScaledModel v κ) (a : Arena F L.B)
     Tracks (fun T => P.bid h δ 0 true e L a b T - P.bid h δ 0 false e L a b T)
       (P.cost L δ) := by
   intro ε hε
-  filter_upwards [P.near_bid e v κ hh δ 0 (half_pos hε)] with T ht
+  refine (P.near_bid e v κ hh δ 0 (half_pos hε)).mono fun T ht => ?_
   simpa only [sub_sub_sub_cancel_right, ↓reduceIte, Bool.false_eq_true, sub_zero]
     using (ht true L b hb a he ha).diff (ht false L b hb a he ha)
 
@@ -69,8 +84,7 @@ private lemma ice (v : FinPlace K) (δ : D → ℝ) (β : D → Fin (N+1) → �
       (P.cost (Z.coldLab v) δ - P.correction v 0 β) := by
   intro ε hε
   rw [P.frozen_eq _ _ _ _ _ hs v]
-  filter_upwards [P.near_bid e v 0 one_pos δ β hε] with T ht
-  exact ht true (Z.coldLab v) (fun k => Z.b k)
+  exact (P.near_bid e v 0 one_pos δ β hε).mono fun _ ht => ht true (Z.coldLab v) (fun k => Z.b k)
     ⟨1, one_pos, fun _ => (one_mul _).symm⟩ S.arena rfl (fun k => S.generic_lab (Z.cold v k))
 
 private lemma ice₀ (v : FinPlace K) (δ : D → ℝ) :
@@ -83,7 +97,7 @@ private lemma melt (v₀ v : FinPlace K) (hk : 0 < κ) (δ : D → ℝ) {ε : �
     ∀ᶠ T in atTop, ∀ z : Z.Z v κ,
       Near (P.warm 1 δ 0 true Z z T - bench Z P v₀ T)
         (P.cost (Z.thermalLab hk z) δ - P.dues κ v) ε := by
-  filter_upwards [P.near_bid e v κ one_pos δ 0 hε] with T ht z
+  refine (P.near_bid e v κ one_pos δ 0 hε).mono fun T ht z => ?_
   have hb : bench Z P v₀ T = P.baseline 1 T (Z.thermalLab hk z) (fun k => Z.b k) :=
     congrArg (Asymptotic.mk Z.U) (funext fun k =>
       congrArg (fun μ => P.baseCost 1 T (Z.b k) 0 (fun I => μ I (Z.b k)))
@@ -111,39 +125,34 @@ public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)} (hc : P.Cover
       P.cost (Z.coldLab v₀) (P.discount κ) - P.cost (Z.coldLab v₀) 0 + κ * P.fee := by
   refine P.payable hc hk fun α => ?_
   let C := P.cost (Z.coldLab v₀) 0
-  let g (v) (z : Z.Z v κ) := C - P.cost (Z.thermalLab hk z) 0 + P.dues κ v
+  -- Match the order of the two differences in the local estimates.
+  let g (v) (z : Z.Z v κ) := C - (P.cost (Z.thermalLab hk z) 0 - P.dues κ v)
   let H (σ) := P.cost (Z.coldLab v₀) (P.discount κ) - C - P.offset κ α σ
-  have hl : Continuous (fun ε : ℝ => ∑ v ∈ V, v.place.weight * (Z.mean v κ (g v) - ε)) := by
-    fun_prop
-  have hr : Continuous (fun ε : ℝ =>
-      (𝔼 σ, H σ) + ε + κ * ∑ i, P.weight i * PowerPrice.rate α) := by fun_prop
-  have hl' := (hl.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Ioi 0))
-  have hr' := (hr.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Ioi 0))
-  simp only [g, C, Mean.add, Mean.sub, Mean.const, sub_zero] at hl'
-  simp only [H, C, add_zero] at hr'
-  apply le_of_tendsto_of_tendsto hl' hr'
-  filter_upwards [self_mem_nhdsWithin] with ε hε
+  refine close_error V (fun v => v.place.weight) _ _ _ fun ε hε => ?_
+  -- The three approximations below use the same baseline. Taking differences
+  -- cancels it and turns two half-errors into one error ε.
   have hx := half_pos (show 0 < ε from hε)
-  obtain ⟨T, hp, h₀, hv, hσ⟩ := ((P.eventually_payable Z v₀ hs).and
-    ((ice₀ Z P hs v₀ 0 _ hx).and
-      ((V.eventually_all.mpr (fun v _ => melt Z P hs v₀ v hk 0 hx)).and
-      (eventually_all.mpr (fun σ => ice Z P hs v₀ (P.discount κ) (P.beta κ α σ) _ hx))))).exists
+  apply (eventually_const (f := atTop (α := ℝ))).mp
+  filter_upwards [P.eventually_payable Z v₀ hs, ice₀ Z P hs v₀ 0 _ hx,
+    V.eventually_all.mpr (fun v _ => melt Z P hs v₀ v hk 0 hx),
+    eventually_all.mpr (fun σ => ice Z P hs v₀ (P.discount κ) (P.beta κ α σ) _ hx)]
+    with T hp h₀ hv hσ
   let (b : ℝ) : Fintype (P.Assign b) := Fintype.ofFinite _
   have h := PowerPrice.pf Z _ _ hs P.weight_pos hp
     (P.tends_log_card.comp tendsto_natCast_atTop_atTop)
     (fun _ => P.rms_rig e 1 T) V hk α (fun v z => g v z - ε)
     (fun v _ => by
       obtain ⟨M,h⟩ := P.bounded 0 v κ
-      exact (((Mean.Bdd.const _).sub ⟨M,fun _ => h _⟩).add (.const _)).sub (.const _))
-    (fun v h z => by
-      rw [show g v z = C - (P.cost (Z.thermalLab hk z) 0 - P.dues κ v) by unfold g; grobner]
-      exact (h₀.diff (hv v h z)).lower)
+      exact ((Mean.Bdd.const _).sub (Mean.Bdd.sub ⟨M,fun _ => h _⟩ (.const _))).sub (.const _))
+    (fun v h z => (h₀.diff (hv v h z)).lower)
     (fun σ => H σ + ε) (fun σ => by
       rw [P.shift, show H σ = (P.cost (Z.coldLab v₀) (P.discount κ) -
         P.correction v₀ 0 (P.beta κ α σ)) - C by simp [H,
           Mux.correction, Mux.offset, sub_right_comm]]
       exact ((hσ σ).diff h₀).upper)
-  simpa only [g, C, H, Mean.add, Mean.sub, Mean.const, Finset.expect_add_distrib,
+  have diff (x y z : ℝ) : x - (y - z) = x - y + z := by
+    rw [sub_sub_eq_add_sub, add_sub_right_comm]
+  simpa only [g, H, C, Mean.add, Mean.sub, Mean.const, diff, Finset.expect_add_distrib,
     Fintype.expect_const] using h
 
 end OAI.NumberTheory.Beal.Gauss.Zoom

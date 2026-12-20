@@ -98,7 +98,7 @@ def advance (x : Wires b α) (l : Layer b) : Wires b α :=
 
 def strides (b a : ℕ) : (k : ℕ) → k ≤ b → k ≤ a → List (Layer b)
   | 0, _, _ => []
-  | k+1, h, ha => ⟨⟨k,h⟩,a,ha⟩ :: strides b a k (by omega) (by omega)
+  | k+1, h, ha => ⟨⟨k,h⟩,a,ha⟩ :: strides b a k (Nat.le_of_succ_le h) (Nat.le_of_succ_le ha)
 
 @[simp] theorem length_strides (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) :
     (strides b a k h ha).length = k := by
@@ -106,12 +106,16 @@ def strides (b a : ℕ) : (k : ℕ) → k ≤ b → k ≤ a → List (Layer b)
 
 def phases (b : ℕ) : (a : ℕ) → a ≤ b → List (Layer b)
   | 0, _ => []
-  | a+1, h => phases b a (by omega) ++ strides b (a+1) (a+1) h le_rfl
+  | a+1, h => phases b a (Nat.le_of_succ_le h) ++ strides b (a+1) (a+1) h le_rfl
 
 theorem length_phases (a : ℕ) (h : a ≤ b) : (phases b a h).length ≤ a ^ 2 := by
   induction a with
   | zero => simp [phases]
-  | succ a ih => grind [phases, List.length_append, length_strides]
+  | succ a ih =>
+    rw [phases, List.length_append, length_strides, Nat.pow_two, Nat.succ_mul, Nat.mul_succ]
+    exact Nat.add_le_add_right ((ih (Nat.le_of_succ_le h)).trans (by
+      rw [Nat.pow_two]
+      exact Nat.le_add_right ..)) _
 
 def act (x : ℕ → α) (l : Layer b) (i : ℕ) : α :=
   if l.minSel i then min (x i) (x (partner l.j i)) else max (x i) (x (partner l.j i))
@@ -138,11 +142,16 @@ private theorem permute (l : Layer b) (x : Wires b α) :
       simp_all <;> exact Ne.symm hi
   have hf : Function.Involutive f := by
     intro i
-    grind
+    by_cases h : advance x l i = x i
+    · simp [f, h]
+    · simp [f, h, (pair i h).2, pinv]
   have he : advance x l = x ∘ hf.toPerm := by
     funext i
     change _ = x (f i)
-    grind
+    unfold f
+    split
+    · assumption
+    · exact (pair i ‹_›).1
   rw [he]
   exact hf.toPerm.ofFn_comp_perm x
 
@@ -172,21 +181,24 @@ private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
     (x % (2 * n) = x % n ∧ (x + n) % (2 * n) = x % n + n) ∨
     (x % (2 * n) = x % n + n ∧ (x + n) % (2 * n) = x % n) := by
   let r := x % (2 * n)
-  have hr : r < 2 * n := Nat.mod_lt _ (by omega)
+  have hr : r < 2 * n := Nat.mod_lt _ (Nat.mul_pos (by decide) hn)
   have hsmall : r % n = x % n := Nat.mod_mod_of_dvd _ ⟨2, Nat.mul_comm ..⟩
   have hopp : (r + n) % (2 * n) = (x + n) % (2 * n) := Nat.mod_add_mod ..
   change (r = _ ∧ _) ∨ (r = _ ∧ _)
   rw [← hsmall, ← hopp]
+  rw [two_mul] at hr ⊢
   by_cases h : r < n
   · left
-    rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (show r + n < 2 * n by omega)]
+    rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (Nat.add_lt_add_right h n)]
     exact ⟨rfl, rfl⟩
   · right
-    have h₁ : r % n = r - n := by rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-    have h₂ : (r + n) % (2 * n) = r - n := by
-      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-      omega
-    omega
+    have hn := Nat.le_of_not_gt h
+    have hlow : r - n < n := (Nat.sub_lt_iff_lt_add hn).mpr hr
+    have h₁ : r % n = r - n := by rw [Nat.mod_eq_sub_mod hn, Nat.mod_eq_of_lt hlow]
+    have h₂ : (r + n) % (n + n) = r - n := by
+      rw [Nat.mod_eq_sub_mod (Nat.add_le_add_right hn n), Nat.add_sub_add_right,
+        Nat.mod_eq_of_lt (hlow.trans_le (Nat.le_add_right ..))]
+    exact ⟨by rw [h₁, Nat.sub_add_cancel hn], h₂.trans h₁.symm⟩
 
 end Pulse
 
@@ -205,12 +217,42 @@ private theorem split_pulse (b s k i : ℕ) :
     let y := pulse (2 ^ (b+1)) s k (i+2^b)
     min x y = pulse (2^b) s (k-2^b) i ∧ max x y = pulse (2^b) s (min k (2^b)) i := by
   simp only [min_bool, max_bool, pulse, width_succ, ← Bool.decide_and,
-    ← Bool.decide_or, decide_eq_decide, show i + 2^b + s = i + s + 2^b by omega]
+    ← Bool.decide_or, decide_eq_decide, Nat.add_right_comm i (2^b) s]
   have hlt := Nat.mod_lt (i + s) (Nat.two_pow_pos b)
-  rcases opposite_residues (i + s) (Nat.two_pow_pos b) with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩ <;>
-    rw [h₁, h₂] <;> omega
+  -- Both wires pass the cut iff the larger residue passes. Either wire
+  -- passes iff the smaller residue passes.
+  have weaker : (i + s) % (2^b) + 2^b < k → (i + s) % (2^b) < k :=
+    fun h => Nat.lt_of_le_of_lt (Nat.le_add_right ..) h
+  rw [Nat.lt_sub_iff_add_lt, lt_min_iff, and_iff_left hlt]
+  rcases opposite_residues (i + s) (Nat.two_pow_pos b) with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+  · rw [h₁, h₂, and_iff_right_of_imp weaker, or_iff_left_of_imp weaker]
+    exact ⟨Iff.rfl, Iff.rfl⟩
+  · rw [h₁, h₂, and_iff_left_of_imp weaker, or_iff_right_of_imp weaker]
+    exact ⟨Iff.rfl, Iff.rfl⟩
 
-private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by grind
+private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by
+  rw [width_succ, Nat.mul_comm 2 site, Nat.mul_assoc]
+
+/-- An ascending block fills from the right. In the left half only the excess
+over the half-width can be true. -/
+private theorem left_cut {i n t : ℕ} (hi : i < n) :
+    n - (t - n) ≤ i ↔ n + n - t ≤ i := by
+  by_cases ht : n ≤ t
+  · have e : n + n - t = n - (t - n) := by
+      calc
+        _ = n + n - (n + (t - n)) := by rw [Nat.add_sub_of_le ht]
+        _ = _ := Nat.add_sub_add_left ..
+    rw [e]
+  · rw [Nat.sub_eq_zero_of_le (Nat.le_of_not_ge ht), Nat.sub_zero]
+    have h := Nat.add_lt_add hi (Nat.lt_of_not_ge ht)
+    exact iff_of_false (Nat.not_le.mpr hi) (Nat.not_le.mpr (Nat.lt_sub_iff_add_lt.mpr h))
+
+/-- In the right half, cancel the offset n from the index and the threshold. -/
+private theorem right_cut {i n t : ℕ} (hi : n ≤ i) :
+    n - min t n ≤ i - n ↔ n + n - t ≤ i := by
+  rw [Nat.min_comm, ← Nat.sub_eq_sub_min, Nat.sub_le_iff_le_add,
+    Nat.sub_le_iff_le_add, ← Nat.add_le_add_iff_left (n := n),
+    ← Nat.add_assoc, Nat.add_sub_of_le hi]
 
 private theorem rightBase (k site : ℕ) : (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
   rw [Nat.add_mul, Nat.one_mul, leftBase]
@@ -233,33 +275,66 @@ private theorem strides_fold (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) (site : �
     let large := min t (2^k)
     have bit (i : ℕ) (hi : i < 2^(k+1)) : (site * 2^(k+1) + i).testBit k = i.testBit k := by
       rw [Nat.mul_comm site, Nat.testBit_two_pow_mul_add _ hi, ite_eq_left (Nat.lt_succ_self _)]
-    have hL := ih (by omega) (by omega) (2*site) (act x l) (if up then small else large)
-      (by unfold small large; split <;> omega) (by intro i hi; rw [leftBase]; apply hd; omega) (by
+    have low {i} (hi : i < 2^k) : i < 2^(k+1) :=
+      hi.trans (Nat.pow_lt_pow_right (by decide) (Nat.lt_succ_self _))
+    have high {i} (hi : i < 2^k) : i + 2^k < 2^(k+1) := by
+      rw [hw, two_mul]
+      exact Nat.add_lt_add_right hi _
+    have hs : small ≤ 2^k := Nat.sub_le_iff_le_add.mpr (by rwa [← two_mul, ← hw])
+    have hl : large ≤ 2^k := Nat.min_le_right ..
+    have hL := ih (Nat.le_of_succ_le h) (Nat.le_of_succ_le ha) (2*site)
+      (act x l) (if up then small else large)
+      (by split <;> assumption)
+      (by intro i hi; rw [leftBase]; exact hd _ (low hi)) (by
         intro i hi
-        have hp : i < 2^(k+1) := by omega
+        have hp := low hi
         simp only [act, l, Layer.minSel, leftBase]
         rw [partner_local site hp (Nat.lt_succ_self k), partner_lo hi, hd i hp, bit i hp,
-          Nat.testBit_lt_two_pow hi, hx i hp, hx _ (by omega)]
+          Nat.testBit_lt_two_pow hi, hx i hp, hx _ (high hi)]
         cases up <;> simp [small, large, (split_pulse k s t i).1, (split_pulse k s t i).2])
-    have hR := ih (by omega) (by omega) (2*site+1) (act x l) (if up then large else small)
-      (by unfold small large; split <;> omega)
-      (by intro i hi; rw [rightBase, Nat.add_assoc]; apply hd; omega) (by
+    have hR := ih (Nat.le_of_succ_le h) (Nat.le_of_succ_le ha) (2*site+1)
+      (act x l) (if up then large else small)
+      (by split <;> assumption)
+      (by intro i hi; rw [rightBase, Nat.add_assoc, Nat.add_comm (2^k)]; exact hd _ (high hi)) (by
         intro i hi
-        have hp : i + 2^k < 2^(k+1) := by omega
+        have hp := high hi
         simp only [act, l, Layer.minSel, rightBase]
-        rw [show site * 2^(k+1) + 2^k + i = site * 2^(k+1) + (i + 2^k) by omega,
+        rw [Nat.add_right_comm _ (2^k) i, Nat.add_assoc,
           partner_local site hp (Nat.lt_succ_self k), partner_hi hi, hd _ hp, bit _ hp, hx _ hp,
-          hx i (by omega), Nat.add_comm i, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hi]
+          hx i (low hi), Nat.add_comm i, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hi]
         cases up <;> simp [small, large, min_comm _ (pulse _ _ _ i), max_comm _ (pulse _ _ _ i),
           Nat.add_comm (2^k) i, (split_pulse k s t i).1, (split_pulse k s t i).2])
     intro i hi
     rw [strides, List.foldl_cons]
     by_cases h : i < 2^k
-    case' pos => rw [← leftBase, hL i h]
-    case' neg => rw [show site * 2^(k+1) + i = (2*site+1)*2^k + (i-2^k) by rw [rightBase]; omega,
-        hR (i-2^k) (by omega)]
-    all_goals cases up <;> simp only [ordered, small, large, Bool.false_eq_true, ite_false,
-      ite_true, decide_eq_decide] <;> omega
+    · rw [← leftBase, hL i h]
+      cases up <;> simp [ordered, small, large, hw, two_mul, left_cut h, h]
+    · have hn := Nat.le_of_not_gt h
+      obtain hhalf : i - 2^k < 2^k := (Nat.sub_lt_iff_lt_add hn).mpr (by rwa [← two_mul, ← hw])
+      rw [show site * 2^(k+1) + i = (2*site+1)*2^k + (i-2^k) by
+        rw [rightBase, Nat.add_assoc, Nat.add_sub_of_le hn], hR (i-2^k) hhalf]
+      cases up <;> simp only [ordered, small, large, Bool.false_eq_true, ite_false, ite_true,
+        hw, two_mul, Nat.sub_lt_sub_iff_right hn, right_cut hn]
+
+/-- Placing k ones at the end of the first half and t at the start of the
+second makes a cyclic run of k + t ones, starting at n - k. -/
+private theorem first_half {i k t n : ℕ} (hi : i < n) (hk : k ≤ n) (ht : t ≤ n) :
+    n - k ≤ i ↔ (i + (n + k)) % (2*n) < k + t := by
+  rw [Nat.sub_le_iff_le_add, Nat.add_comm n k, ← Nat.add_assoc, two_mul]
+  by_cases h : n ≤ i + k
+  · have hs : i + k - n < k :=
+      (Nat.sub_lt_iff_lt_add h).mpr ((Nat.add_lt_add_right hi k).trans_eq (Nat.add_comm ..))
+    rw [Nat.mod_eq_sub_mod (Nat.add_le_add_right h n), Nat.add_sub_add_right,
+      Nat.mod_eq_of_lt (hs.trans_le (hk.trans (Nat.le_add_right ..)))]
+    exact iff_of_true h (hs.trans_le (Nat.le_add_right ..))
+  · rw [Nat.mod_eq_of_lt (Nat.add_lt_add_right (Nat.lt_of_not_ge h) n)]
+    exact iff_of_false h (Nat.not_lt.mpr (Nat.add_le_add (Nat.le_add_left ..) ht))
+
+private theorem second_half {j k t n : ℕ} (hj : j < n) (hk : k ≤ n) :
+    j < t ↔ (n + j + (n + k)) % (2*n) < k + t := by
+  rw [Nat.add_add_add_comm, two_mul, Nat.add_mod_left,
+    Nat.mod_eq_of_lt (Nat.add_lt_add_of_lt_of_le hj hk), Nat.add_comm j k,
+    Nat.add_lt_add_iff_left]
 
 /-- Alternating ascending and descending halves join into one cyclic run. -/
 private theorem phases_fold (a : ℕ) (h : a ≤ b) (site : ℕ) (x : ℕ → Bool) :
@@ -271,10 +346,10 @@ private theorem phases_fold (a : ℕ) (h : a ≤ b) (site : ℕ) (x : ℕ → Bo
     have : i = 0 := by simpa using hi
     cases u : x site <;> simp [this, phases, ordered, u]
   | succ a ih =>
-    obtain ⟨k,hk,hL⟩ := ih (by omega) (2*site)
-    obtain ⟨t,ht,hR⟩ := ih (by omega) (2*site+1)
+    obtain ⟨k,hk,hL⟩ := ih (Nat.le_of_succ_le h) (2*site)
+    obtain ⟨t,ht,hR⟩ := ih (Nat.le_of_succ_le h) (2*site+1)
     have hw := width_succ a
-    have hkt : k + t ≤ 2^(a+1) := by omega
+    have hkt : k + t ≤ 2^(a+1) := by rw [hw, two_mul]; exact Nat.add_le_add hk ht
     rw [phases, List.foldl_append]
     refine ⟨k+t,hkt,strides_fold _ _ _ _ _ _ _ (2^a+k) _ hkt ?_ ?_⟩
     · intro i hi
@@ -286,16 +361,14 @@ private theorem phases_fold (a : ℕ) (h : a ≤ b) (site : ℕ) (x : ℕ → Bo
       by_cases h : i < 2^a
       · rw [← leftBase, hL i h]
         simp [ordered]
-        by_cases e : i + (2^a+k) < 2*2^a
-        · rw [Nat.mod_eq_of_lt e]; omega
-        · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-      · rw [show site * 2^(a+1) + i = (2*site+1)*2^a + (i-2^a) by rw [rightBase]; omega,
-            hR (i-2^a) (by omega)]
+        simpa only [Nat.sub_le_iff_le_add] using first_half h hk ht
+      · have hn := Nat.le_of_not_gt h
+        have hj : i - 2^a < 2^a := (Nat.sub_lt_iff_lt_add hn).mpr (by rwa [← two_mul, ← hw])
+        rw [show site * 2^(a+1) + i = (2*site+1)*2^a + (i-2^a) by
+          rw [rightBase, Nat.add_assoc, Nat.add_sub_of_le hn], hR (i-2^a) hj]
         simp [ordered]
-        rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-        omega
+        simpa only [Nat.add_sub_of_le hn] using second_half (t := t) hj hk
 
-/-- Thresholding commutes with the same addressed comparator at every layer. -/
 private theorem map_layers (cut : α → Bool) (hc : Monotone cut) (ls : List (Layer b))
     (x : Wires b α) (y : ℕ → Bool) (h : ∀ i : Fin (2^b), cut (x i) = y i) :
     ∀ i : Fin (2^b), cut (ls.foldl advance x i) = ls.foldl act y i := by

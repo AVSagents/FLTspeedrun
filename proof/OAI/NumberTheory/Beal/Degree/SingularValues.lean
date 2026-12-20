@@ -260,12 +260,14 @@ private theorem pivot (hv : IsNonarchimedean v) (A : GL n K) (s : Finset n) (hs 
   · intro k l hl
     simp [col, x, hl, b, Equiv.swap_apply_def, ne_of_mem_of_not_mem hi hl |>.symm,
       ne_of_mem_of_not_mem hj hl |>.symm]
-  · grind
+  · intro k l hk hl
+    rw [col, bz k l hk hl, bz k i hk hi, zero_mul, zero_add]
   · intro l hl hil
     have hm := bm i l hl
     by_cases h : B i i = 0
     · simpa [col, h] using (show B i l = 0 by simpa [h] using hm)
-    · grind
+    · rw [col, show x l = -(B i l / B i i) by simp [x,hl,hil],
+        mul_neg, mul_div_cancel₀ _ h, add_neg_cancel]
   · simpa [col, x] using fun k => bm k i hi
 
 private theorem echelon (hv : IsNonarchimedean v) (A : GL n K)
@@ -278,16 +280,33 @@ private theorem echelon (hv : IsNonarchimedean v) (A : GL n K)
   rcases s.eq_empty_or_nonempty with rfl | hs
   · refine ⟨1, iso_one, ?_⟩; simp
   obtain ⟨i,hi,Y,iy,yoff,yz,yz',yi⟩ := pivot hv A s hs hzero
-  obtain ⟨Z,iz,zoff,zb,zt⟩ := ih _ (Finset.erase_ssubset hi) (A*Y) (by grind)
+  have trail k l (hk : k ∉ s.erase i) (hl : l ∈ s.erase i) : (A*Y) k l = 0 := by
+    by_cases e : k = i
+    · subst k
+      exact yz' l (Finset.mem_of_mem_erase hl) (Finset.ne_of_mem_erase hl).symm
+    · exact yz k l (fun h => hk (Finset.mem_erase.mpr ⟨e,h⟩)) (Finset.mem_of_mem_erase hl)
+  obtain ⟨Z,iz,zoff,zb,zt⟩ := ih _ (Finset.erase_ssubset hi) (A*Y) trail
   have ci k := zoff k i (Finset.notMem_erase _ _)
   refine ⟨Y*Z, iy.mul hv iz, ?_⟩
   rw [← mul_assoc]
   refine ⟨fun k l hl => ?_, fun k l hl => ?_, fun σ hn l hl => ?_⟩
-  · grind
-  · grind
+  · exact (zoff k l (fun h => hl (Finset.mem_of_mem_erase h))).trans (yoff k l hl)
+  · by_cases e : l = i
+    · subst l
+      rw [ci, ci]
+      exact yi k
+    · exact zb k l (Finset.mem_erase.mpr ⟨e,hl⟩)
   · have fixed := zt σ fun k hk => hn k (Finset.mem_of_mem_erase hk)
-    have inj := σ.injective
-    grind [Function.Injective]
+    by_cases e : l = i
+    · subst l
+      -- All other indices in s are fixed. A nonzero entry forces σ i
+      -- to remain in s, so injectivity also fixes the pivot.
+      by_contra h
+      have inside : σ i ∈ s := by
+        by_contra outside
+        exact hn i hi h ((ci _).trans (yz _ _ outside hi))
+      exact h (σ.injective (fixed _ (Finset.mem_erase.mpr ⟨h,inside⟩)))
+    · exact fixed l (Finset.mem_erase.mpr ⟨e,hl⟩)
 
 end echelon
 

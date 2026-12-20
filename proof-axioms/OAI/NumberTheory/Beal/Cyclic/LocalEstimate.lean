@@ -22,7 +22,12 @@ theorem JBound.of_wronskian {x y : PadicAlgCl p} {b d : ℝ} (hx : VExact p x b)
   rw [Nat.cast_ofNat, mul_neg, neg_add_cancel_left] at hf
   apply hf.congr
   simp only [PadicComplex.coe_eq, map_inv₀]
-  grind
+  -- Cancel one copy of the denominator before collecting the two terms.
+  have hn := hx.coe.ne
+  rw [PadicComplex.coe_eq] at hn
+  rw [mul_sub, ← mul_assoc (_ ^ 2), sq, mul_assoc _ _ (algebraMap (PadicAlgCl p) ℂ_[p] x),
+    inv_mul_cancel₀ hn, mul_one]
+  grind only
 
 namespace Cyclic
 namespace Shape
@@ -36,22 +41,30 @@ private theorem wronskian (hw : Root w) (hz : JExact z t (t - D))
     VBound p (row w z 0 * j.D (row w z 1) -
       row w z 1 * j.D (row w z 0)) (2 * min 0 t + g) := by
   rw [row_zero, row_one]
-  have hn := wild_nonneg p
   have hmin := min_le_left 0 t
   have hmin' := min_le_right 0 t
   have hwlock : j.Proxy w 0 (-wild p) :=
     ⟨hw.jet.bound.der_val, by rw [sub_zero]; exact hw.jet.der j⟩
   have hz' := j.proxy hz.val.bound
   have hx := (Jet.Proxy.one.mono hmin).sub (hz'.mono hmin')
-  have hy := (hwlock.mono (show -wild p + min 0 t ≤ _ by linarith_grobner)).add
+  have hy := (hwlock.mono (add_le_of_nonpos_right hmin)).add
     (hwlock.mul (hz'.mono hmin'))
-  have herr := (hx.val.coe.mul hy.err).sub_min (hy.val.coe.mul hx.err)
+  -- Both error terms have the same lower bound.
+  have back := hy.val.coe.mul hx.err
+  rw [add_comm (-wild p + min 0 t)] at back
+  have herr := (hx.val.coe.mul hy.err).sub back
   have hmain := hw.val_det.coe.bound.mul (hz.der j)
-  apply ((herr.mono (show 2 * min 0 t + g ≤ _ from le_min (by linarith) (by linarith))).add
-    (hmain.mono ?_)).congr
+  refine ((herr.mono ?_).add (hmain.mono ?_)).congr ?_
+  · rw [two_mul, add_assoc, add_comm (-wild p)]
+    exact add_le_add le_rfl (add_le_add le_rfl hg)
+  · rcases le_total 0 t with h | h
+    · rw [min_eq_left h, mul_zero, zero_add]
+      rwa [abs_of_nonneg h, sub_add_eq_add_sub, add_sub_assoc] at hg'
+    · rw [min_eq_right h, two_mul, add_assoc, ← add_sub_assoc, add_comm (wild p), add_sub_assoc]
+      rw [abs_of_nonpos h, ← sub_eq_add_neg, le_sub_iff_add_le, add_comm g] at hg'
+      exact add_le_add le_rfl hg'
   · simp only [det, PadicComplex.coe_eq, map_sub, map_add, map_mul, map_one]
     grind only
-  · grind
 
 private theorem row_depth (hw : Root w) (hz : VExact p z t) (hne : z ^ 2 ≠ 1) :
     ∃ b : ℝ, min 0 t ≤ b ∧ b - min 0 t ≤ wild p ∧
@@ -76,15 +89,18 @@ private theorem row_depth (hw : Root w) (hz : VExact p z t) (hne : z ^ 2 ≠ 1) 
   rw [zero_add] at h
   rw [sub_le_iff_le_add, add_min, add_zero, le_min_iff, ← hw.val_det.bound_iff,
     ← (hw.val_det.mul hz).bound_iff]
-  exact ⟨(hb₁.add h).congr (by unfold det; ring), (hb₁.sub h).congr (by unfold det; ring)⟩
+  exact ⟨(hb₁.add h).congr (by unfold det; grind only),
+    (hb₁.sub h).congr (by unfold det; grind only)⟩
 
 private theorem inactive_aux {q : ℝ} (hq : 1 < q) (hw : Root w)
     (hz : JExact z t (t - D)) (hne : z ^ 2 ≠ 1) (hg : g = -wild p) (hg' : g ≤ wild p - D + |t|) :
     Witness hq w z g := by
   obtain ⟨b, blo, bhi, hx, hy, he⟩ := row_depth hw hz.val hne
-  have hd : g - 2*(b - min 0 t) ≤ 0 := by linarith_grobner [wild_nonneg p]
+  have hd : g - 2*(b - min 0 t) ≤ 0 := sub_nonpos.mpr
+    (hg.le.trans ((neg_nonpos.mpr (wild_nonneg p)).trans
+      (mul_nonneg zero_le_two (sub_nonneg.mpr blo))))
   have h (j : Jet p) := (wronskian hw hz hg.le hg' j).mono
-    (show 2*b + (g - 2*(b - min 0 t)) ≤ _ by linarith_grobner)
+    (show 2*b + (g - 2*(b - min 0 t)) ≤ _ by grind only)
   rcases he with he | he
   · let F := bare !![1, 0; 0, 1] (by simp [Matrix.det_fin_two])
     have hp : F.pivot (row w z) = row w z 0 := by simp [F, bare, Flag.pivot, Flag.β]
@@ -136,7 +152,7 @@ theorem pivot_err (h : TargetRow w x b F M) (hw : Root w) {t : ℝ} (hz : JBound
 private theorem denom {P : PadicAlgCl p} {t r δ : ℝ}
     (h : Content M r δ) (he : JBound (P - M) t (t - 1)) (hr : r ≤ δ) (ht : δ < t) :
     JExact (M * P) (2*r) (2*r - 1) := by
-  rw [show M * P = M^2 + M * (P - M) by grind only]
+  rw [show M * P = M^2 + M * (P - M) by rw [sq, mul_sub, add_sub_cancel]]
   exact (h.sq.add_of_lt (h.jet.bound.mul he) (by linarith_grobner)).mono
     (le_min le_rfl (le_min (by linarith_grobner) (by linarith_grobner)))
 
@@ -165,7 +181,8 @@ private theorem active_slope (hw : Root w) {m : ℝ} (hz : JExact (z ^ 2 - ε b)
   · have hc := (hs.val.mono (depth_pos p b ht).le).mul hp.bound
     rw [Flag.slope, div_mul_cancel₀ _ hp.ne, zero_add] at hc
     simpa using corr_eq hu hp hc
-  · simpa using VExact.one.norm_lt hz.val.bound (by linarith_grobner [wild_nonneg p])
+  · simpa using VExact.one.norm_lt hz.val.bound (
+      (wild_nonneg p).trans_lt (sub_pos.mp ht'))
   · intro he
     have he' := h.cross_eq z
     rw [he, mul_zero] at he'

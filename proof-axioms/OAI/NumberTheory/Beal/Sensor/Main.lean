@@ -236,11 +236,9 @@ theorem lift (i : D) :
   filter_upwards [eventually_codes hs, eventually_codes (fun m t => R.phase_O i t m)]
     with k hs hp x
   change Codes L k _ _
-  rw [lifted, PowerPrice.Rig.signal]
-  unfold Term
-  rw [Fintype.sum_prod_type]
-  simp only [Fintype.sum_option]
-  rw [Finset.sum_add_distrib, mix]
+  -- Separate the carrier (none) from the seed terms (some).
+  simp only [lifted, PowerPrice.Rig.signal, Term, Fintype.sum_prod_type, Fintype.sum_option,
+    Finset.sum_add_distrib, mix]
   refine Codes.add ?_ ?_
   · rw [Fin.sum_univ_castSucc]
     have hz : (R.hardware k.1).coeff i (Fin.last _, none) x = 0 := by
@@ -292,9 +290,10 @@ theorem realizes_send (i : D) : (R.send i (R.full i)).Realizes (R.signalBody i) 
   suffices he : (fun x => R.gauge i k.1 * R.lifted i k x) = R.sensed i k.1 by
     exact congrArg (fun f => (Leg.power (L.series.lab k) f).atSite (up (height S.h T))) he
   funext x
-  rw [lifted, PowerPrice.Rig.signal, Finset.mul_sum]
+  simp only [lifted, PowerPrice.Rig.signal, Finset.mul_sum]
   refine Finset.sum_congr rfl fun t _ => ?_
-  rw [← mul_assoc, phase, mul_div_cancel₀ _ (R.gauge_ne i k.1)]
+  exact (mul_assoc ..).symm.trans
+    (congrArg (· * _) (mul_div_cancel₀ _ (R.gauge_ne i k.1)))
 
 theorem cost_full : (R.transcript R.full).cost = outer L.u (LocalModel.U L.B) R.raw := by
   have h := R.realizes_base.sup (Read.realizes_finset_sup
@@ -420,9 +419,9 @@ theorem noise_full : (R.noises R.winMode).cost = R.noiseBase.cost + R.space R.wi
   refine add_le_add ?_ le_rfl
   have hr := R.radial_ear u (R.radial_win u)
   rw [← len_win _ _ hr, noiseRead]
-  rcases u with ⟨i,j,a⟩
-  let c := S.curve T i a
-  have hc : c.Valid := R.ok.curve i a
+  let c := S.curve T u.1 u.2.2
+  let j := u.2.1
+  have hc : c.Valid := R.ok.curve _ _
   have hpos := add_pos_of_pos_of_nonneg hc.Q (hc.slope j)
   rw [L.win_congr hr (Radial.hinge 0 (c.H - c.level j) hpos) (fun _ h => hc.listen_full h j)]
   exact L.win_seed R.scale _ R.σ _ hpos
@@ -467,7 +466,8 @@ theorem cost_upper :
 
 omit [Profiles] [Bose] in
 private theorem subBacking {G : Type} [AddCommGroup G] (p b e a z : G) :
-    p + b + e - (a + b + e) - z = p - a - z := by abel
+    p + b + e - (a + b + e) - z = p - a - z := by
+  rw [add_sub_add_right_eq_sub, add_sub_add_right_eq_sub]
 
 theorem bracket_of_cost [Costs] : R.Bracket := by
   constructor
@@ -503,8 +503,7 @@ public theorem _root_.OAI.NumberTheory.Beal.WindowPrice.Mux.near_bid
     { ok := hok, live, b, scale := hb, F, e, σ := a.emb, emb := h₁,
       z := fun k => PowerPrice.vars (P.Assign (b k)) a (PowerPrice.wt (P.score h T δ β) (L.b k))
       av := fun k => PowerPrice.av_vars (h₂ k) _ }
-  unfold Mux.bid
-  simp_rw [PowerPrice.Rig.bid_eq _ (h₂ _)]
+  simp only [Mux.bid, PowerPrice.Rig.bid_eq _ (h₂ _)]
   exact R.final_bound R.bracket_of_cost he ha.le
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux.Schedule.Run

@@ -48,7 +48,7 @@ theorem Generic.scale {a : Arena A B} {p : PriceAt B} (h : a.Generic p)
     {g : ℝ} (hg : 0 < g) : (a.scale g).Generic (p.scale hg) := by
   intro r n
   rw [scale_var, PriceAt.scale_av, h, ← Real.exp_mul]
-  grind
+  rw [neg_mul, mul_comm g, mul_assoc, mul_inv_cancel₀ hg.ne', mul_one]
 
 end Arena
 

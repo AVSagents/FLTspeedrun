@@ -166,8 +166,7 @@ theorem localize (hf : Radial a f) (d : D → Demand) (W : World L.series) (I : 
     (fun j => line b (d j).height ((d j).score + k)) (fun j => radial_line (hk' j)) ?_
   · exact fun _ hg h hle z hz => h z (hz.mono (raster_mono hg hf' hle))
   · intro u v hu hv u' v' z hz
-    rw [← raster_inf hu hv, World.has_inf] at hz
-    obtain ⟨w, uw, vw⟩ := hz
+    obtain ⟨w, uw, vw⟩ := World.has_inf.mp (hz.mono (raster_inf hu hv).le)
     have he : scale (z - w) + scale w = scale z := by
       funext i x
       simp [scale]
@@ -349,8 +348,9 @@ lemma output (hs : IsBand s) {j : Plane} (hu : ∀ r ∈ D.J, u ≤ temp r j)
   by_cases hrs : r ∈ s
   · rw [rise_of_mem _ _ hrs, ← max_sub_sub_right, ← max_assoc, max_eq_left hlo]
     apply max_le_max_left
-    have := (div_le_iff₀' hr).mpr (he r hrs)
-    grind only
+    have e := (div_le_iff₀' hr).mpr (he r hrs)
+    rw [sub_div] at e
+    linarith_grobner only [e]
   rw [rise_of_notMem _ _ hrs, max_eq_left hlo]
   exact le_max_left ..
 
@@ -365,11 +365,13 @@ lemma local_term (hI : I ≤ D.I) (hJ : J ≤ D.I) (hf : Radial u f) (hg : Radia
   let P := L.layer D V b (rise b t s)
   refine h₁ (fun x => W.Has P (product β x y)) ?_ ?_ x hx
   · intro x z hx hz
-    exact (hx.add hz).congr (Eventually.of_forall fun i => funext fun w => by simp [product])
+    exact (hx.add hz).congr (.of_forall fun i => funext fun w =>
+      (congrArg (fun f => f (y i w)) (map_add β.f (x i w) (z i w))).symm)
   intro r hr c k hc x hx
   refine h₂ (fun y => W.Has P (product β (scale c x) y)) ?_ ?_ y hy
   · intro y z hy hz
-    exact (hy.add hz).congr (Eventually.of_forall fun i => funext fun w => by simp [product])
+    exact (hy.add hz).congr (.of_forall fun i => funext fun w =>
+      (map_add (β.f (scale c x i w)) (y i w) (z i w)).symm)
   intro s hs' d l hd y hy
   obtain ⟨z, hz, h₁, h₂⟩ := hcov r s hr hs'
   -- One term of the localized product.
@@ -409,16 +411,14 @@ lemma product_lsc (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
   refine approx_of_local μ hh p ?_ ?_ ?_ hε
   · unfold p; rw [layer_const]; exact ht
   · intro _ _ hi hj pi pj
-    unfold p; rw [← layer_sup hi hj, World.has_sup]
-    exact ⟨pi, pj⟩
+    exact (World.has_sup.mpr ⟨pi, pj⟩).mono (layer_sup hi hj).ge
   · intro r hr t _ ht'
     obtain ⟨s, M, hs, hs', hM, hz, hcov⟩ := finite_menu he hf hg hf' hg' hr ht'
     obtain ⟨b, hb, hb'⟩ := ((eventually_le_atBot a).and
       (local_term β hI hJ hf hg hx hy hs hM hz hcov)).exists
     have h := (hs.window_rise b t).toRadial
     refine ⟨_, h.raise hb, ?_, ?_⟩
-    · unfold p; rw [← layer_raise h hb, World.has_sup]
-      exact ⟨hb', ht⟩
+    · exact (World.has_sup.mpr ⟨hb', ht⟩).mono (layer_raise h hb).ge
     · filter_upwards [hs'] with x hx
       simpa only [rise_of_mem _ _ hx] using (le_max_right ..).trans (le_max_right ..)
 
@@ -439,10 +439,11 @@ theorem read_product_le (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
     (Probe.read_ub hy (L.raster J T v g') (L.raster J T v g))
   refine (ub.mono ?_ le_rfl).weaken ?_
   · rw [Read.le_iff]
-    intro W x
-    rw [World.sees_sup, World.sees_read hx, World.sees_read hy, World.sees_read hz]
-    rintro ⟨⟨a, hx⟩, _, hy⟩
-    refine ⟨a, product_lsc β h₁ h₂ hh hu hv hI hJ ?_ k₁ k₂ hx hy⟩
+    intro W x h
+    obtain ⟨h₃, h₄⟩ := World.sees_sup.mp h
+    obtain ⟨a, hx⟩ := (World.sees_read hx).mp h₃
+    have hy := ((World.sees_read hy).mp h₄).2
+    refine (World.sees_read hz).mpr ⟨a, product_lsc β h₁ h₂ hh hu hv hI hJ ?_ k₁ k₂ hx hy⟩
     intro x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
     exact (he x hx y hy z hz _ _ _ h₁ h₂ hr hadd hs).trans
       (add_le_add (weight_mono h₁ l₁) (weight_mono h₂ l₂))

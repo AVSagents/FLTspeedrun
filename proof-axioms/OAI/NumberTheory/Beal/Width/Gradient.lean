@@ -36,7 +36,7 @@ theorem launch_red (x : Bool × Fin P.S.d → Res P.aux) (k : Fin P.q) :
     Res.red P.aux (P.stage.gate (P.S.sig (fun i => x (false, i)))
       (P.S.sig (fun i => x (true, i))) k) = Segre.coeff x k := by
   have h := P.S.len
-  have hd : P.S.d ≤ P.q := by omega
+  have hd : P.S.d ≤ P.q := by rw [two_mul] at h; exact (Nat.le_add_right ..).trans h.ge
   have miss (i : Fin P.q) (hi : i ∉ Set.range (Fin.castLE hd)) :
       ¬i.val < P.S.d := fun e => hi ⟨⟨_, e⟩, rfl⟩
   simp only [Stage.gate, mul_sum, map_sum, map_mul, stage, P.S.target, Segre.coeff]
@@ -45,7 +45,10 @@ theorem launch_red (x : Bool × Fin P.S.d → Res P.aux) (k : Fin P.q) :
   · simp [miss i hi]
   refine Fintype.sum_of_injective _ (Fin.castLE_injective hd) _ _ (fun j hj => ?_) (fun j => ?_)
   · simp [miss j hj]
-  have e : i.val + j.val ≠ k.val + P.q := by omega
+  have e : i.val + j.val ≠ k.val + P.q := by
+    have hsum := Nat.add_lt_add i.isLt j.isLt
+    rw [← two_mul, ← h] at hsum
+    exact (hsum.trans_le (Nat.le_add_left _ _)).ne
   simp [twist, e, ite_mul]
 
 /-! ### Carry expansion of pre-gate inputs -/
@@ -60,9 +63,10 @@ private theorem twist_slot (r a b : ℕ) :
   have hr := Nat.mod_lt r P.pos
   simp only [twist, slot, stage, Nat.add_mod_eq_sub]
   by_cases hc : a % P.q + b % P.q < P.q
-  · simp [hc, not_le.mpr hc, show a % P.q + b % P.q ≠ r % P.q + P.q by omega]
-  · have he : a % P.q + b % P.q - P.q = r % P.q ↔ a % P.q + b % P.q = r % P.q + P.q := by omega
-    simp [hc, le_of_not_gt hc, he, show a % P.q + b % P.q ≠ r % P.q by omega]
+  · simp [hc, not_le.mpr hc, (hc.trans_le (Nat.le_add_left (P.q) (r % P.q))).ne]
+  · have he : a % P.q + b % P.q - P.q = r % P.q ↔ a % P.q + b % P.q = r % P.q + P.q :=
+      Nat.sub_eq_iff_eq_add (le_of_not_gt hc)
+    simp [hc, le_of_not_gt hc, he, (hr.trans_le (le_of_not_gt hc)).ne']
     split <;> simp_all
 
 abbrev N (i : P.L.ι) := P.L.len P.q i
@@ -150,7 +154,10 @@ private theorem contrib_head (x y) (z w) (r : ℕ) (a b : Fin (P.N i)) (h : a.va
   obtain ⟨c, hc, ht⟩ := P.twist_slot r a.val b.val
   rw [contrib, deg, deg, term, term, ht, ite_eq_left (by rw [h])]
   conv_rhs => rw [← P.L.red_rep i (z i a), ← P.L.red_rep i (w i b), ← map_mul, Low.insertLast_red]
-  grind only
+  rw [h] at hc
+  congr 1
+  rw [hc, pow_add, pow_add]
+  ac_rfl
 
 end Setup
 
@@ -158,6 +165,47 @@ end Setup
 def wi (n a : ℕ) := 2 * n - 1 - 2 * a
 /-- Gradient weights for outputs. -/
 def wo (n r : ℕ) := 2 * n - 1 - r
+
+private lemma length_pos {n : ℕ} (r : Fin (2 * n - 1)) : 1 ≤ 2 * n :=
+  Nat.le_trans (Nat.le_trans (Nat.succ_pos _) r.isLt) (Nat.sub_le ..)
+
+private lemma double_lt {n : ℕ} (a : Fin n) : 2 * a.val < 2 * n - 1 := by
+  apply Nat.lt_sub_of_add_lt
+  change 2 * a.val + 2 ≤ 2 * n
+  rw [← Nat.mul_succ]
+  exact Nat.mul_le_mul_left 2 a.isLt
+
+-- Adding back the degrees exposes the common weight before truncation.
+private lemma input_weights {n : ℕ} (a b : Fin n) :
+    wi n a + wi n b = 2 * wo n (a.val + b.val) := by
+  have hs : a.val + b.val ≤ 2 * n - 1 := by
+    rw [two_mul]
+    exact Nat.le_sub_one_of_lt (Nat.add_lt_add a.isLt b.isLt)
+  apply Nat.add_right_cancel (m := 2 * (a.val + b.val))
+  unfold wi wo
+  rw [← Nat.mul_add, Nat.sub_add_cancel hs, Nat.mul_add 2 a.val, add_add_add_comm,
+    Nat.sub_add_cancel (double_lt a).le, Nat.sub_add_cancel (double_lt b).le, two_mul (2 * n - 1)]
+
+-- At degree at most r, terms outside the strict correction must be leading terms.
+private lemma at_degree {n a b r : ℕ} (hr : r < 2 * n - 1)
+    (h : ¬ 2 * wo n r < wi n a + wi n b) (hle : a + b ≤ r) :
+    a < n ∧ b < n ∧ a + b = r := by
+  have room (k : ℕ) : 2 * n - 1 ≤ wi n k + 2 * k := by
+    rw [wi, Nat.sub_add_eq_max]
+    exact le_max_left ..
+  -- Both coordinates must attain the lower bound, since the sum does.
+  have sum := add_le_add (le_of_not_gt h) (Nat.mul_le_mul_left 2 hle)
+  rw [← Nat.mul_add, wo, Nat.sub_add_cancel hr.le, Nat.mul_add 2 a, add_add_add_comm,
+    two_mul (2 * n - 1)] at sum
+  obtain ⟨ha, hb⟩ := (add_eq_add_iff_eq_and_eq (room a) (room b)).mp
+    (le_antisymm (add_le_add (room a) (room b)) sum)
+  have fit (j : ℕ) (hj : 2 * n - 1 = wi n j + 2 * j) : j < n := by
+    have pos : 0 < 2 * n := ((Nat.zero_le _).trans_lt hr).trans_le (Nat.sub_le ..)
+    exact Nat.lt_of_mul_lt_mul_left
+      (((Nat.le_add_left _ _).trans hj.ge).trans_lt (Nat.sub_lt pos one_pos))
+  refine ⟨fit _ ha, fit _ hb, le_antisymm hle ?_⟩
+  have h' := (input_weights ⟨a, fit _ ha⟩ ⟨b, fit _ hb⟩).ge.trans (le_of_not_gt h)
+  exact (Nat.sub_le_sub_iff_left hr.le).mp (Nat.le_of_mul_le_mul_left h' two_pos)
 
 namespace Setup
 variable (P : Setup K D) (i : P.L.ι)
@@ -181,29 +229,38 @@ theorem carry (x : Bool → Fin P.q → 𝓞 K) (z : Bool → P.L.Digits P.q)
     cases a with
     | inl a => exact (ha ⟨_, rfl⟩).elim
     | inr j => exact Nat.le_add_right ..
-  unfold wo wi
   refine Fintype.sum_of_injective _ Sum.inl_injective _ _ ?_ (fun a => ?_)
   · intro a ha
     refine Finset.sum_eq_zero fun b _ => ?_
     split
     · exact sub_self _
+    rename_i h
     rw [sub_zero]
-    exact P.contrib_high i _ _ _ _ _ _ _ (by have := high a ha; omega)
+    apply P.contrib_high
+    exact lt_of_not_ge fun he => (high a ha).not_gt (at_degree hr h he).1
   refine Fintype.sum_of_injective _ Sum.inl_injective _ _ ?_ (fun b => ?_)
   · intro b hb
     split
     · exact sub_self _
+    rename_i h
     rw [sub_zero]
-    exact P.contrib_high i _ _ _ _ _ _ _ (by have := high b hb; omega)
+    apply P.contrib_high
+    exact lt_of_not_ge fun he => (high b hb).not_gt (at_degree hr h he).2.1
   rw [deg, deg]
   split
   · rename_i h
-    rw [ite_eq_right (by omega), sub_zero, P.contrib_head _ _ _ _ _ _ _ _ h]
+    rw [ite_eq_right (by rw [input_weights, h]; exact lt_irrefl _), sub_zero,
+      P.contrib_head _ _ _ _ _ _ _ _ h]
+  rename_i h
   rw [map_zero]
   split
   · exact (sub_self _).symm
+  rename_i hs
   rw [sub_zero]
-  exact (P.contrib_high i _ _ _ _ _ _ _ (by rw [deg, deg]; omega)).symm
+  symm
+  apply P.contrib_high
+  rw [deg, deg]
+  exact lt_of_not_ge fun he => h (at_degree hr hs he).2.2
 
 end Setup
 
@@ -226,10 +283,12 @@ theorem ig_nonneg (hs : 0 ≤ s) (n a : ℕ) : 0 ≤ ig n s a := by
   unfold ig; positivity
 
 theorem ig_lb (hs : 0 ≤ s) (a : Fin n) : 2 * s ≤ ig n s a :=
-  le_mul_of_one_le_right (by positivity) (by exact_mod_cast (show 1 ≤ wi n a by unfold wi; omega))
+  le_mul_of_one_le_right (by positivity) (by
+    exact_mod_cast (show 1 ≤ wi n a from Nat.sub_pos_of_lt (double_lt a)))
 
 theorem ig_high {a : ℕ} (ha : n ≤ a) : ig n s a = 0 := by
-  rw [ig, show wi n a = 0 by unfold wi; omega, Nat.cast_zero, mul_zero]
+  have h := (Nat.sub_le (2 * n) 1).trans (Nat.mul_le_mul_left 2 ha)
+  rw [ig, wi, Nat.sub_eq_zero_of_le h, Nat.cast_zero, mul_zero]
 
 theorem center_nonneg (hs : 0 ≤ s) (n : ℕ) : 0 ≤ center n s := by
   unfold center; positivity
@@ -237,12 +296,6 @@ theorem center_nonneg (hs : 0 ≤ s) (n : ℕ) : 0 ≤ center n s := by
 -- Reversing a zero-based index complements it to the last index.
 private lemma rev_sum (a : Fin n) : a.val + a.rev.val + 1 = n := by
   rw [Fin.val_rev, Nat.add_right_comm, Nat.add_sub_of_le a.isLt]
-
--- The two input weights reproduce twice the output weight at their combined degree.
-private lemma input_weights (a b : Fin n) :
-    wi n a + wi n b = 2 * wo n (a.val + b.val) := by
-  unfold wi wo
-  omega
 
 theorem ig_rev (s) (a : Fin n) : ig n s a + ig n s a.rev = 2 * center n s := by
   have h : wi n a + wi n a.rev = 2 * n := by
@@ -260,7 +313,7 @@ theorem og_rev (s H) (r : Fin (2 * n - 1)) :
       rw [Nat.add_comm _ i.val, ← Nat.add_assoc]
       exact (rev_sum i).symm
     rw [weight, weight, Fin.rev_rev, ← Nat.add_assoc, Nat.add_comm _ r.val,
-      ← Nat.add_assoc, rev_sum, Nat.sub_add_cancel (by have := r.isLt; omega)]
+      ← Nat.add_assoc, rev_sum, Nat.sub_add_cancel (length_pos r)]
   rw [og, og, add_add_add_comm, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat, center,
     mul_add, two_mul H]
   ac_rfl
@@ -313,7 +366,17 @@ theorem coeff_rev {F : Type} [NonUnitalNonAssocSemiring F] (x : Bool × Fin n �
   unfold Segre.coeff
   refine Fintype.sum_equiv Fin.revPerm _ _ (fun a =>
     Fintype.sum_equiv Fin.revPerm _ _ (fun b => ?_))
-  have e : a.val + b.val = r.val ↔ a.rev.val + b.rev.val = r.rev.val := by grind
+  have e : a.val + b.val = r.val ↔ a.rev.val + b.rev.val = r.rev.val := by
+    -- Reversing both inputs and reversing the output have the same total.
+    have hr : r.val + r.rev.val + 1 + 1 = 2 * n := by
+      rw [rev_sum]
+      exact Nat.sub_add_cancel (length_pos r)
+    have h := congrArg₂ (· + ·) (rev_sum a) (rev_sum b)
+    rw [add_add_add_comm, add_add_add_comm a.val, ← two_mul n, ← hr, ← add_assoc] at h
+    have eq := Nat.add_right_cancel (Nat.add_right_cancel h)
+    constructor <;> intro he <;> rw [he] at eq
+    · exact Nat.add_left_cancel eq
+    · exact Nat.add_right_cancel eq
   simp [e]
 
 /-! ### Budgets -/
@@ -349,7 +412,8 @@ theorem spent_eq (n : ℕ) (H h : ℝ) :
   rw [Finset.sum_const, ← Finset.sum_mul, ← Finset.sum_mul]
   simp only [cap, widen, ← Finset.mul_sum, Finset.sum_add_distrib, sum_ig, Finset.sum_const,
     Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Fintype.card_bool, Nat.cast_ofNat]
-  grind [center]
+  unfold center
+  grobner
 
 /-- The two losses, square-root and angular. -/
 def loss (u : ℝ) := (22 * g.η + 4 * (g.η * u)) * u + 2 * √u

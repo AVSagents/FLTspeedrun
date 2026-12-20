@@ -155,7 +155,9 @@ variable {I J : Sector} {S : Shape} {a b : ℝ} {f g : ℝ → ℝ}
 section
 
 lemma phys_dilate (i : Z.I) (d : ℝ) :
-    phys Z i (fun r => f (d * r)) = fun r => phys Z i f (d * r) := by grind
+    phys Z i (fun r => f (d * r)) = fun r => phys Z i f (d * r) := by
+  funext r
+  exact congrArg f (mul_left_comm ..)
 
 lemma pull (T : Shape) (g : ∀ j, T.X (Z.R j) →+ S.X (Z.R j)) :
     (Z.win I S a f).pull (up a) g =
@@ -329,15 +331,17 @@ lemma has_bilin (ha : 0 ≤ a) {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fu
     World.assigns_prod.mpr ⟨assign Z hf (ha.trans hu) hx, assign Z hg (ha.trans hv) hy⟩
   have read : ((Z.view D V a h).read (fun _ w => β.f w.1 w.2) : Read Z.series A) ≤
       (Z.win I S u f).read (fun _ => Prod.fst) ⊔ (Z.win J T v' g).read (fun _ => Prod.snd) := by
-    rw [read_view Z h₃, read_win Z h₁, read_win Z h₂, ← Read.pack_sup]
+    refine (read_view Z h₃).le.trans ?_
+    refine le_trans ?_ (sup_le_sup (read_win Z h₁).ge (read_win Z h₂).ge)
+    rw [← Read.pack_sup]
     apply Read.pack_mono
     filter_upwards [Z.eventually_iff.mp h₁, Z.eventually_iff.mp h₂, Z.eventually_iff.mp h₃]
       with i hx hy hz
     exact H.read_product_le β (radial Z hf i) (radial Z hg i) (radial Z hh i) hu hv hI hJ
       (he.dilate (Z.b_pos i)) hx hy hz
   have hr := Read.le_iff.mp read W (fun j ω => (x j ω, y j ω))
-  rw [World.sees_sup, World.sees_read h₁, World.sees_read h₂, World.sees_read h₃] at hr
-  exact (hr ⟨⟨ht, hx⟩, ht, hy⟩).2
+  exact ((World.sees_read h₃).mp (hr (World.sees_sup.mpr
+    ⟨(World.sees_read h₁).mpr ⟨ht, hx⟩, (World.sees_read h₂).mpr ⟨ht, hy⟩⟩))).2
 
 variable {Z}
 
@@ -406,8 +410,8 @@ theorem at_of_win (hl : ∀ᶠ i in Z.u,
   have hi : ∀ᶠ j in Z.U, ∀ w w', Z.red j (l j.1 (x j w)) = Z.red j (l j.1 (x j w')) →
       x j w = x j w' := Z.eventually_iff.mpr (hl.mono fun _ h => h.inj.mono fun _ hi _ _ e => hi e)
   have hw := Read.le_iff.mp (read_sat (I := I) (t := t) Z hs hq hc l hl) W x
-  rw [World.sees_tap, World.sees_read (Eventually.of_forall fun _ => Env.typed_atom),
-    World.assigns_atom] at hw
-  exact (hw ⟨⟨hy.of_factors hi, hz.of_factors hi⟩, hx⟩).2
+  refine (World.sees_tap.mp (hw ?_)).2
+  apply (World.sees_read (Eventually.of_forall fun _ => Env.typed_atom)).mpr
+  exact ⟨World.assigns_atom.mpr ⟨hy.of_factors hi, hz.of_factors hi⟩, hx⟩
 
 end OAI.NumberTheory.Beal.ScaledModel.Zooming

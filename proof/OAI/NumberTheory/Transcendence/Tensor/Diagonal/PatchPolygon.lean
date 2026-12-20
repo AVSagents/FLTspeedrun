@@ -39,6 +39,8 @@ theorem signed_family {X T : Type} [Fintype X] [Fintype T] (φ : X → T → ℤ
       ∀ x, ∃ c : I → ℤ, (∀ i, |c i| ≤ 1) ∧
         ∀ t, φ x t = ∑ i, φ (rep i) t * c i := by
   classical
+  -- Reduce modulo a power of two so the dissociated-set estimate
+  -- applies. The final absolute bound lifts the relation back to ℤ.
   let m := 2^(b+d+2)
   have : NeZero m := ⟨(Nat.two_pow_pos _).ne'⟩
   let f (x) (t) : ZMod m := φ x t
@@ -71,8 +73,13 @@ theorem signed_family {X T : Type} [Fintype X] [Fintype T] (φ : X → T → ℤ
       exact mul_le_mul_of_nonneg_right (by exact_mod_cast hc') (by positivity)
     refine (abs_sub ..).trans_lt <| (add_le_add (hb x t)
       ((Finset.abs_sum_le_sum_abs ..).trans hsum)).trans_lt ?_
-    simp only [m, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, pow_add]
-    nlinarith only [show 0 < (2:ℤ)^b by positivity, one_le_pow₀ (n := d) (show 1 ≤ (2:ℤ) by decide)]
+    -- Both summands are bounded by 2^(b+d). Doubling leaves a spare bit.
+    simp only [m, Nat.cast_pow, Nat.cast_ofNat]
+    rw [mul_comm ((2:ℤ)^d), ← pow_add]
+    have hi : (2:ℤ)^b ≤ 2^(b+d) := pow_le_pow_right₀ (by decide) (Nat.le_add_right ..)
+    refine (add_le_add hi le_rfl).trans_lt ?_
+    rw [← mul_two, ← pow_succ]
+    exact pow_lt_pow_right₀ (by decide) (Nat.lt_succ_self _)
 
 variable {w s : ℕ}
 
@@ -94,6 +101,7 @@ theorem spanned_of_decomp {τ : Bdy w s → ℤ} {b d : ℕ}
   refine Finset.sum_congr rfl fun t _ => ?_
   by_cases hz : ∃ a, piece t a ≠ 0
   · have hp : piece t (p t) ≠ 0 := by simpa only [p, dite_eq_left hz] using hz.choose_spec
+    -- Expand at one nonzero entry, then cancel it without introducing fractions.
     have factor (y) :
         piece t (splice l y z) * piece t (p t) =
           φ y t * piece t (splice l (p t) z) := by
@@ -102,7 +110,8 @@ theorem spanned_of_decomp {τ : Bdy w s → ℤ} {b d : ℕ}
       congr 2 <;> funext <;> simp +contextual [splice]
     apply mul_right_cancel₀ hp
     rw [factor, eq, Finset.sum_mul, Finset.sum_mul]
-    grind only
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [mul_right_comm, ← factor, mul_right_comm _ (piece t (p t))]
   · push Not at hz
     simp [hz]
 
@@ -127,23 +136,30 @@ theorem Allowed.split (h : Allowed chord a b) (hplan : Noncrossing chord) (hab :
   classical
   let P (m) := m = a+1 ∨ chord a m
   let m := Nat.findGreatest P (b-1)
-  have ham : a < m := Nat.le_findGreatest (by lia) (show P (a+1) from .inl rfl)
-  have hmb : m < b := by
-    have : m ≤ b-1 := Nat.findGreatest_le _
-    lia
-  have hm : P m := Nat.findGreatest_spec (by lia) (show P (a+1) from .inl rfl)
+  -- A chord to the furthest possible endpoint protects the left
+  -- interval. If no chord starts at a, cut off the single site a.
+  have base : a+1 ≤ b-1 := Nat.le_pred_of_lt hab
+  have ham : a < m := Nat.le_findGreatest base (show P (a+1) from .inl rfl)
+  have hmb : m < b :=
+    lt_of_le_of_lt (Nat.findGreatest_le _) (Nat.pred_lt (Nat.ne_of_gt (Nat.zero_lt_of_lt hab)))
+  have hm : P m := Nat.findGreatest_spec base (show P (a+1) from .inl rfl)
   have hl : Allowed chord a m := by
     intro i j hij
     rcases hm with e|e
-    · lia
+    · rw [e]
+      exact ⟨fun ⟨x,y,_⟩ => y.not_ge x, fun ⟨_,y,z⟩ => z.not_ge y⟩
     · exact ⟨fun ⟨x,y,z⟩ => hplan _ _ _ _ x y z e hij, fun ⟨x,y,z⟩ => hplan _ _ _ _ x y z hij e⟩
   refine ⟨m,ham,hmb,hl,fun i j hij => ?_⟩
   have hab' := h i j hij
   have hl' := hl i j hij
-  refine ⟨by lia, fun hc => ?_⟩
-  have : i = a := by lia
-  subst i
-  exact Nat.not_le_of_gt hc.2.1 (Nat.le_findGreatest (by lia) (show P j from .inr hij))
+  refine ⟨fun ⟨x,y,z⟩ => hab'.1 ⟨ham.trans x,y,z⟩, fun ⟨x,y,z⟩ => ?_⟩
+  -- A crossing from the left would have to start exactly at a. Its
+  -- other endpoint would then contradict the maximality of m.
+  rcases lt_trichotomy i a with e | e | e
+  · exact hab'.2 ⟨e,ham.trans y,z⟩
+  · subst i
+    exact y.not_ge (Nat.le_findGreatest (Nat.le_pred_of_lt z) (show P j from .inr hij))
+  · exact hl'.1 ⟨e,x,y⟩
 
 /-- Boundary list over [a,b). -/
 def interval (s a b : ℕ) : List (Fin s) := ((List.ofFn id).take b).drop a
@@ -151,7 +167,14 @@ def interval (s a b : ℕ) : List (Fin s) := ((List.ofFn id).take b).drop a
 theorem mem_interval (i : Fin s) : i ∈ interval s a b ↔ a ≤ i.val ∧ i.val < b := by
   simp only [interval, List.mem_drop_iff_getElem, List.getElem_take, List.getElem_ofFn,
     id_eq, Fin.ext_iff, List.length_take, List.length_ofFn]
-  exact ⟨by rintro ⟨j,h,e⟩; lia, fun h => ⟨i.val-a, by lia, by lia⟩⟩
+  constructor
+  · rintro ⟨j,h,e⟩
+    rw [← e, Nat.add_comm]
+    exact ⟨Nat.le_add_left .., lt_of_lt_of_le h (min_le_left ..)⟩
+  · intro h
+    refine ⟨i.val-a, ?_, Nat.add_sub_of_le h.1⟩
+    rw [Nat.sub_add_cancel h.1]
+    exact lt_min h.2 i.isLt
 
 theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
     (hplan : Noncrossing chord) (hs : 0 < s) (hsN : s ≤ N) (hc : ∀ i j, chord i j → j < N)
@@ -159,31 +182,38 @@ theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
     Thin τ d (List.ofFn id) := by
   suffices ∀ n a b, a < s → a < b → b-a ≤ n → Allowed chord a b →
       Thin τ d (interval s a b) by
-    have hall : Allowed chord 0 N := fun i j hij => by have := hc i j hij; lia
+    have hall : Allowed chord 0 N := fun i j hij =>
+      ⟨fun ⟨_,_,x⟩ => (hc i j hij).not_gt x, fun ⟨x,_⟩ => x.not_ge (Nat.zero_le _)⟩
     have he : interval s 0 N = List.ofFn id := by
       rw [interval, List.drop_zero, List.take_of_length_le (by simpa)]
-    simpa only [← he] using this N 0 N hs (by lia) (by lia) hall
+    simpa only [← he] using this N 0 N hs (hs.trans_le hsN) (Nat.sub_le ..) hall
   intro n
   induction n with
-  | zero => intros; lia
+  | zero =>
+    intro a b _ hab hlen
+    exact False.elim ((Nat.sub_pos_of_lt hab).not_ge hlen)
   | succ n ih =>
     intro a b ha hab hlen h
     have span := hspan a b h
     by_cases hspl : a+1 < b
     · obtain ⟨m,ham,hmb,hL,hR⟩ := h.split hplan hspl
-      have h₁ := ih a m ha ham (by lia) hL
+      have left := Nat.sub_lt_sub_right ham.le hmb
+      have right := Nat.sub_lt_sub_left hab ham
+      have h₁ := ih a m ha ham (Nat.le_of_lt_succ (left.trans_le hlen)) hL
       have he := List.drop_take_append_drop ((List.ofFn (@id (Fin s))).take b) a (m-a)
       rw [List.take_drop, Nat.add_sub_of_le ham.le, List.take_take, min_eq_left hmb.le] at he
       rw [show interval s a b = interval s a m ++ interval s m b from he.symm] at span ⊢
       by_cases hm : m < s
-      · refine h₁.fork (ih m b hm hmb (by lia) hR) ?_ span
+      · refine h₁.fork (ih m b hm hmb (Nat.le_of_lt_succ (right.trans_le hlen)) hR) ?_ span
         · intro i h₁ h₂
-          grind [mem_interval]
+          exact ((mem_interval i).mp h₁).2.not_ge ((mem_interval i).mp h₂).1
       · have : interval s m b = [] := List.eq_nil_iff_forall_not_mem.mpr (by
-          intro i; rw [mem_interval]; lia)
+          intro i hi
+          exact hm (((mem_interval i).mp hi).1.trans_lt i.isLt))
         rwa [this, List.append_nil]
     · have hone : (interval s a b).length = 1 := by
-        grind [interval, List.length_drop, List.length_take, List.length_ofFn]
+        rw [interval, List.length_drop, List.length_take, List.length_ofFn,
+          Nat.le_antisymm (le_of_not_gt hspl) hab, min_eq_left ha, Nat.add_sub_cancel_left]
       obtain ⟨k,hk⟩ := List.length_eq_one_iff.mp hone
       rw [hk] at span ⊢
       exact Thin.leaf _ span
@@ -344,7 +374,10 @@ private theorem change_effect {V : Web N X} (rest : ∀ p, p ≠ e → V.strand 
       · simp [rest p hp,hp]
     simp only [Ok, eq, forall_and, forall_eq]
   · intro f
-    have eq (p) : V.d p = W.d p + if p = e then k else 0 := by grind [d]
+    have eq (p) : V.d p = W.d p + if p = e then k else 0 := by
+      by_cases hp : p = e
+      · subst p; simpa [d] using hd
+      · simp [d, rest p hp, hp]
     simp [cost, eq, add_mul, Finset.sum_add_distrib]
 
 theorem add (t : Strand X e) :
@@ -430,9 +463,23 @@ lemma thin_cut_bound (W : Web N X) {k a b : ℕ} (h : Allowed (W.Fat k) a b) :
     · refine (Nat.le_mul_of_pos_right _ ?_).trans (Nat.le_add_right ..)
       have hall := h _ _ ⟨e,rfl,rfl,hd⟩
       have he := e.le
-      simp [Edge.cuts, band] at hcut
-      grind [inc]
-    · lia
+      simp only [Edge.cuts, bne_iff_ne, band, ne_eq, decide_eq_decide] at hcut
+      by_contra hn
+      have zero := Nat.eq_zero_of_le_zero (le_of_not_gt hn)
+      simp [inc] at zero
+      -- If neither endpoint meets a or b, entering and exiting the
+      -- interval give the two crossings excluded by Allowed.
+      apply hcut
+      constructor
+      · intro hs
+        refine ⟨hs.1.trans he, ?_⟩
+        by_contra! hb
+        exact hall.1 ⟨lt_of_le_of_ne hs.1 zero.1.1, hs.2, lt_of_le_of_ne hb zero.2.2⟩
+      · intro ht
+        refine ⟨?_, he.trans_lt ht.2⟩
+        by_contra! ha
+        exact hall.2 ⟨ha, lt_of_le_of_ne ht.1 zero.1.2, ht.2⟩
+    · exact (le_of_not_ge hd).trans (Nat.le_add_left ..)
   · exact Nat.zero_le _
 
 lemma energy_le (W : Web N X) {d : ℕ} (h : ∀ i, W.cost (inc i) ≤ d) :
@@ -444,7 +491,7 @@ lemma energy_le (W : Web N X) {d : ℕ} (h : ∀ i, W.cost (inc i) ≤ d) :
   refine Nat.mul_le_mul ?_ (Nat.mul_le_mul ((Nat.sub_le ..).trans e.lt.le) (Nat.sub_le ..))
   calc
     W.d e ≤ W.d e * inc e.src e :=
-      Nat.le_mul_of_pos_right _ (by unfold inc; rw [ite_eq_left rfl]; lia)
+      Nat.le_mul_of_pos_right _ (by unfold inc; rw [ite_eq_left rfl]; exact Nat.le_add_right ..)
     _ ≤ W.cost (inc e.src) :=
       Finset.single_le_sum (f := fun p => W.d p * inc e.src p)
         (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
@@ -534,9 +581,10 @@ theorem Small.interval_span (h : P.Small C)
   · have ht : Fintype.card (P.web.Tag S) ≤ 2^(65*w) := by
       rw [Web.card_tag]
       refine Nat.pow_le_pow_right (by decide) ((thin_cut_bound _ hall).trans ?_)
-      have := h.load a
-      have := h.load b
-      lia
+      calc
+        _ ≤ 32*w + 32*w + 1*w := Nat.add_le_add
+          (Nat.add_le_add (h.load a) (h.load b)) (by simpa using hk)
+        _ = 65*w := by rw [← add_mul, ← add_mul]
     refine (Nat.mul_le_mul hsave ht).trans ?_
     rw [← pow_add, ← add_mul]
 

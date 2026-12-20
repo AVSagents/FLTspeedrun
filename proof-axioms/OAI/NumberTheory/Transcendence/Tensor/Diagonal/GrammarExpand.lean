@@ -158,7 +158,7 @@ theorem gate_ok {w N S : ℕ} {G : CostGate D} (h : GateOK G S) (hw : 0 < w) (hd
     (Nat.le_mul_of_pos_left _ (Nat.mul_pos p.lpos (Nat.mul_pos (by decide) hw))).trans hL
   refine ⟨four_bound h.slope (by simp) (by simp) (by simp) (by simp),
     four_bound h.limit (by simpa) ?_ (by simpa) (by simp), rfl, rfl⟩
-  grind
+  simpa only [← Nat.cast_mul, Nat.abs_cast, Int.ofNat_le] using hL
 
 section
 variable {I : Type} [Fintype I] (w N : ℕ) (G : CostGate D) (j : ℤ)
@@ -266,8 +266,14 @@ private theorem cooled_bounds (h : Ready U w Z n) (d : U.Desc)
     refine (h.states (d.row v)).trans (Nat.pow_le_pow_right (by decide)
       (Nat.mul_le_mul ?_ (Nat.le_mul_of_pos_left _ (by decide : 0 < 2))))
     change U.heat (d.row v) + 1 ≤ 1000 * (U.heat (d.row v) - 1 + 1)
-    lia
-  shrink := (cooled_shrink p d hf).trans (by unfold allowance; lia)
+    cases U.heat (d.row v) with
+    | zero => decide
+    | succ n =>
+      refine Nat.le_trans ?_ (Nat.mul_le_mul_right _ (by decide : 2 ≤ 1000))
+      rw [Nat.two_mul]
+      exact Nat.add_le_add_left (Nat.succ_le_succ (Nat.zero_le _)) _
+  shrink := (cooled_shrink p d hf).trans
+    ((Nat.le_add_right _ _).trans (Nat.le_add_right _ _))
 
 section
 
@@ -309,15 +315,13 @@ private theorem mild {e : ℤ} (h : p.low w e + p.high w e = 0) :
   linarith_grobner
 
 private theorem fresh_size : Nat.card t.V ≤ 12 * d.size := by
-  have := t.size
-  have := d.k_le
-  lia
+  exact t.size.trans ((Nat.mul_le_mul_left 3 d.k_le).trans_eq (Nat.mul_assoc 3 4 _).symm)
 
 private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
   lower := ht.lower
   upper := ht.upper
   size := fresh_size p d t
-  heat v := by dsimp only [fresh]; split <;> lia
+  heat v := by dsimp only [fresh]; split <;> simp
   small v := ht.wide v
   states v := by
     change Nat.card (t.rule v).state ≤ 2^(1000*((if _ then _ else _) + 1) * patchBits w)
@@ -333,14 +337,15 @@ private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
     split
     · rw [pow_zero, mul_one]
       refine le_trans (Nat.mul_le_mul_left _ t.size) ?_
-      have : 4*p.a*(3*d.k) = p.rate*d.k := by unfold rate; grobner
-      lia
+      rw [← Nat.mul_assoc, Nat.mul_right_comm 4 p.a]
+      exact (Nat.le_add_left _ _).trans (Nat.le_add_right _ _)
     · rename_i he
       have := (fresh_size p d t).trans (Nat.mul_le_mul_left _ d.small)
       refine le_trans ?_ (Nat.le_add_left ..)
       refine le_trans ?_ (Nat.le_mul_of_pos_right p.damage (Nat.pos_of_ne_zero he))
       refine (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ this)).trans ?_
-      exact le_of_eq (by unfold damage; grobner)
+      rw [← Nat.mul_assoc, ← Nat.mul_assoc, Nat.mul_right_comm 4 p.a]
+      exact le_rfl
 
 end
 
@@ -358,9 +363,9 @@ private theorem alternatives (h : Ready U w Z n) (patch : p.CanPatch w) (d : U.D
     change _ = ∑ _i : Fin 1, (2:ℝ) ^ (0:ℤ) * d.value y
     simp
   push Not at hf
-  have hd : d.terms = 0 := by lia
+  have hd : d.terms = 0 := Nat.eq_zero_of_le_zero hf.1
   have hc (v : d.W.V) : (d.rule v).Small (patchBits w) :=
-    h.clean (d.row v) (by have := hf.2 v; lia)
+    h.clean (d.row v) (Nat.eq_zero_of_le_zero (hf.2 v))
   obtain ⟨c,t,hc,ht,he⟩ := patch (d.card.trans_le d.small)
     d.W.G d.rule hc (d.k_pos hd) d.W.stub d.W.inj d.W.fixed
   exact ⟨c, fun i => fresh p d hd (t i) (ht i), hc, fun i => fresh_bounds p d hd (t i) (ht i), he⟩
@@ -493,11 +498,12 @@ private theorem factor_bound {s : ℕ} (W : Window b s) (r : W.V → LocalRule)
   refine (Map.abs_partition_le _ _ _ _ hs).trans ?_
   apply pow_le_pow_right₀ (by decide : (1:ℤ) ≤ 2)
   rw [bits, mul_right_comm]
-  exact Nat.mul_le_mul_right _ ((Nat.mul_le_mul_left p.F hc).trans (by unfold C; lia))
+  exact Nat.mul_le_mul_right _ ((Nat.mul_le_mul_left p.F hc).trans
+    ((Nat.le_add_right _ _).trans (Nat.le_add_right _ _)))
 
 theorem factor_old (d : U.Desc) (y) : |d.value y| ≤ 2^(p.C * patchBits w) :=
   factor_bound (p := p) d.W d.rule (fun _ => p.wide h.ready _)
-    ((d.card.trans_le d.small).trans (by lia)) y
+    ((d.card.trans_le d.small).trans (Nat.le_mul_of_pos_left _ (by decide))) y
 
 theorem factor_alt (d : U.Desc) (i : A.J d) (y) : |(A.alt d i).value y| ≤ 2^(p.C * patchBits w) :=
   factor_bound _ _ (h.alt d i).small ((h.alt d i).size.trans (Nat.mul_le_mul_left _ d.small)) y
@@ -505,7 +511,7 @@ theorem factor_alt (d : U.Desc) (i : A.J d) (y) : |(A.alt d i).value y| ≤ 2^(p
 theorem factor_count (d : U.Desc) : Fintype.card (A.J d) ≤ 2^(p.C * patchBits w) := by
   rw [Fintype.card_fin]
   exact (h.count d).trans (Nat.pow_le_pow_right (by decide)
-    (Nat.mul_le_mul_right _ (by unfold C; lia)))
+    (Nat.mul_le_mul_right _ (Nat.le_trans (by decide : 2 ≤ 4) (Nat.le_add_left _ _))))
 
 end Correct
 

@@ -52,7 +52,8 @@ def prob (B : Band) (j : Fin (N+1)) : ℝ :=
   ratio B ^ j.val * (if j = Fin.last N then 1 else 1 - ratio B)
 
 theorem prob_pos (B : Band) (j : Fin (N+1)) : 0 < prob B j := by
-  exact mul_pos (pow_pos (ratio_pos B) _) (by split <;> linarith_grobner [ratio_lt B])
+  exact mul_pos (pow_pos (ratio_pos B) _)
+    (by split; exact zero_lt_one; exact sub_pos.mpr (ratio_lt B))
 
 theorem prob_zero (B : Band) : prob B (0 : Fin (N+2)) = 1 - ratio B := by simp [prob]
 
@@ -211,10 +212,16 @@ theorem pay_le_full (j : Fin (N+1)) (r : ℝ) : c.pay j r ≤ c.full r := by
   unfold pay; split; exact le_rfl; exact c.full_nonneg r
 
 theorem pay_le_comp {j k : Fin (N+1)} (h : j ≠ k) (r : ℝ) : c.pay j r ≤ c.comp k r := by
-  grind [pay, comp, full_nonneg]
+  by_cases e : c.pivot r = k
+  · simp only [pay, comp, e, ite_eq_left, ite_eq_right h.symm, le_refl]
+  · rw [comp, ite_eq_right e]
+    exact c.pay_le_full j r
 
 theorem max_pay_comp (j : Fin (N+1)) (r : ℝ) : max (c.pay j r) (c.comp j r) = c.full r := by
-  grind [pay, comp, full_nonneg]
+  unfold pay comp
+  split
+  · exact max_eq_left (c.full_nonneg r)
+  · exact max_eq_right (c.full_nonneg r)
 
 namespace Valid
 variable {c} (h : c.Valid) {r : ℝ}
@@ -239,7 +246,9 @@ theorem listen_full (hr : 0 < r) (j : Fin (N+1)) :
     listen (c.level j) (c.slope j) c.full r =
       max 0 (c.H - c.level j - (c.Q + c.slope j) / r) := by
   have hl : 0 ≤ c.level j + c.slope j / r := h.line_nonneg hr j
-  grind [listen, full, add_div]
+  -- The zero branch still contributes at most zero after subtracting the line.
+  rw [listen, full, ← max_sub_sub_right, ← max_assoc, max_eq_left (sub_nonpos.mpr hl),
+    sub_add_eq_sub_sub, sub_right_comm c.H, ← sub_add_eq_sub_sub, add_div]
 
 theorem radial_pay (j : Fin (N+1)) : Radial 0 (c.pay j) := by
   exact radial_split h.radial_full (measurableSet_eq_fun c.measurable_pivot measurable_const)
@@ -258,8 +267,13 @@ theorem sum_savings (hr : 0 < r) :
   rw [Finset.sum_eq_single_of_mem (c.pivot r) (Finset.mem_univ _)]
   · have hl := h.line_nonneg hr (c.pivot r)
     rw [resid, cap, ← max_sub_sub_left, sub_self, lid_eq]
-    grind [listen, comp, line]
-  · grind [listen, comp]
+    have hoff : c.comp (c.pivot r) r = 0 := ite_eq_left rfl
+    rw [listen_eq_zero.mpr (show c.comp (c.pivot r) r ≤
+      c.level (c.pivot r) + c.slope (c.pivot r) / r from hoff.le.trans hl), sub_zero]
+    rfl
+  · intro j _ hj
+    -- Away from the pivot, removing the paying frequencies changes nothing.
+    simp only [listen, comp, ite_eq_right (Ne.symm hj), sub_self]
 
 end Valid
 

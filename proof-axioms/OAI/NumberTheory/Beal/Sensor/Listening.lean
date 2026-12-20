@@ -108,7 +108,7 @@ theorem has_mul_iff (hf : Radial 0 f)
   have he : (fun r => listen a d f r + a) = (fun r => max a (max 0 (f r - d / r))) := by
     ext r
     rw [listen, ← max_add_add_right, zero_add, ← max_assoc, max_eq_left ha]
-    grind
+    rw [sub_add_eq_sub_sub, sub_right_comm, sub_add_cancel]
   have hz : W.At (up 0) x := ht.cool (by simp [ha])
   rw [World.has_shift_neg, L.view_shift (radial_listen ha hu.nonneg hf), zero_add, he,
     ← L.view_raise (hf.tilt hu.nonneg) ha, ← L.view_pull_scale hf hu,

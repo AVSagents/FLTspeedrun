@@ -38,8 +38,9 @@ private theorem hinge_max (hv : IsNonarchimedean v) (hs : Sing v A d) (he : TDia
   have md : v M.det = exp (∑ i, max (sp v (e i)) (sp v u)) := by
     rw [mt.det, map_prod, exp_sum]
     refine Finset.prod_congr rfl fun i _ => ?_
-    by_cases hi : sp v u ≤ sp v (e i) <;>
-      simp only [M, of_apply, hi, ite_true, ite_false, td] <;> grind [exp_sp]
+    by_cases hi : sp v u ≤ sp v (e i)
+    · simp only [M, of_apply, hi, ite_true, max_eq_left hi, td, exp_sp]
+    · simp only [M, of_apply, hi, ite_false, ite_true, max_eq_right (le_of_not_ge hi), exp_sp]
   obtain ⟨P,Q,hp,hq,hA⟩ := hs.right hv ir
   rw [← exp_le_exp, ← md, exp_sum]
   have md' : v (M * (Q⁻¹).val).det = v M.det := by
@@ -77,8 +78,29 @@ private theorem mid_energy (hv : IsNonarchimedean v)
   let F (u : Kˣ) i := max (sp v (a i)) (sp v u) + max (sp v (b i)) (sp v u)
   have low u i : 2 * max (sp v (e i)) (sp v u) ≤ F u i ∧
       (u = e i → F u i = 2 * max (sp v (e i)) (sp v u) + |sp v (m i)|) := by
-    simp only [F, b, a, Pi.mul_apply, Pi.inv_apply, sp_mul, sp_inv]
-    grind
+    -- At each threshold the two ends dominate twice the midpoint.
+    -- At the midpoint itself their excess is the sum of the positive
+    -- and negative parts of the displacement.
+    have h : sp v (b i) = sp v (m i) + sp v (e i) := by
+      change sp v (r i * ((m i)⁻¹ * e i)) = _
+      rw [sp_mul, sp_mul, sp_inv, ← add_assoc, ← sub_eq_add_neg, hm, sub_half]
+    unfold F
+    rw [h, show sp v (a i) = -sp v (m i) + sp v (e i) by
+      exact (sp_mul ..).trans (congrArg (· + _) (sp_inv ..))]
+    constructor
+    · rw [two_mul]
+      rcases le_total (sp v u) (sp v (e i)) with hu|hu
+      · rw [max_eq_left hu]
+        refine le_trans ?_ (add_le_add (le_max_left _ _) (le_max_left _ _))
+        rw [add_add_add_comm, neg_add_cancel, zero_add]
+      · rw [max_eq_right hu]
+        exact add_le_add (le_max_right _ _) (le_max_right _ _)
+    · rintro rfl
+      rw [max_self, two_mul, add_comm (-_), add_comm (sp v (m i))]
+      have peel (x y : ℝ) : max (x + y) x = x + max y 0 := by
+        rw [← max_add_add_left, add_zero]
+      rw [peel, peel, add_add_add_comm, add_comm (max _ 0)]
+      exact congrArg (_ + ·) (posPart_add_negPart _)
   have high u : ∑ i, F u i ≤ ∑ i, 2 * max (sp v (d i)) (sp v u) := by
     unfold F
     rw [Finset.sum_add_distrib, ← Finset.mul_sum, two_mul]
@@ -158,12 +180,13 @@ private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective 
   obtain ⟨B,d,hBA,hBl,hBd,hmin⟩ := min_energy hv A hA hδ
   refine ⟨B,hBA,hBl,fun U hu hu' => ?_⟩
   choose r hr using fun j => exists_sing hv (B j * U j * (B j)⁻¹)
-  choose P Q hp hq heq using hr
+  choose P Q factors using fun j => hr j
+  have hp j := (factors j).1
+  have hq j := (factors j).2.1
   choose m hm using fun j i => ho (sp v (r j i) / 2)
   let C j := dia (m j) * (Q j * B j)
-  have hr j : Sing v (B j * U j * (B j)⁻¹) (r j) := ⟨_,_,hp j,hq j,heq j⟩
   have endpoint j : dia (r j) * (Q j * B j) = (P j)⁻¹ * (B j * U j) := by
-    rw [eq_inv_mul_iff_mul_eq, ← mul_assoc, ← mul_assoc, ← heq, inv_mul_cancel_right]
+    rw [eq_inv_mul_iff_mul_eq, ← mul_assoc, ← mul_assoc, ← (factors j).2.2, inv_mul_cancel_right]
   have hc : f C t := by
     refine hf.mid (Q*B) r m hm (hf.iso Q B hq hBA) ?_
     rw [show (fun j => dia (r j) * (Q*B) j) = P⁻¹ * (B*U) from funext endpoint]
@@ -171,14 +194,14 @@ private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective 
   have hcl j : lcd v (C j) = lcd v (B j) := by
     simp [C, lcd_mul, lcd_dia, hm, ← Finset.sum_div, (hr j).sum hv, lcd_inv,
       (hu j).lcd_zero hv, (hq j).lcd_zero hv]
-  choose e he het using fun j => exists_sing_tri hv (C j)
+  choose e he using fun j => exists_sing_tri hv (C j)
   let Dm j := ∑ i, |sp v (m j i)|
   have energy_ok : total v e + ∑ j, Dm j ≤ total v d := by
     rw [total, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun j _ => ?_
-    refine mid_energy hv ((hBd j).left hv (hq j)) (r j) (m j) ?_ (hm j) (het j)
+    refine mid_energy hv ((hBd j).left hv (hq j)) (r j) (m j) ?_ (hm j) (he j).2
     simpa only [endpoint] using ((hBd j).right hv (hu j)).left hv (hp j).inv
-  have cost := le_of_add_le_add_left (energy_ok.trans (hmin C e hc hcl he))
+  have cost := le_of_add_le_add_left (energy_ok.trans (hmin C e hc hcl (fun j => (he j).1)))
   intro j
   have cj : Dm j ≤ δ :=
     (Finset.single_le_sum (f := Dm)
@@ -413,10 +436,12 @@ private theorem val_half {Y : Type} [Finite Y] (M : Layout Plane Y) (T d₀ d₁
     ← WithBot.coe_max, WithBot.coe_le_coe]
   have k := L.core.diag (M.map (fun a => (a,a))) T d₀ d₁
     (t := 1/2) (by constructor <;> norm_num) (h₀.map _) (h₁.map _) n₀ n₁
-    (fun y => by linear_combination (norm := grind only) hn y / 2)
+    (fun y => by rw [sub_half, ← mul_add, hn, mul_zero])
   simp only [← Layout.map_comp, Function.comp_def, ← add_smul,
     sub_add_cancel, one_smul, show M.map (fun x => x) = M from M.map_id] at k
-  grind
+  refine k.trans ?_
+  rw [sub_half, ← mul_add, one_div, inv_mul_eq_div, div_le_iff₀ zero_lt_two, mul_two]
+  exact add_le_add (le_max_left ..) (le_max_right ..)
 
 theorem val_mid_aux (f : Lines L X D) (r s : ∀ j, D j → L.Kˣ)
     (hn : ∀ j i, sp L.av (r j i) + sp L.av (s j i) = 0) :
@@ -447,7 +472,7 @@ theorem val_mid (f : Lines L X D) (r m : ∀ j, D j → L.Kˣ)
   have h := S.val_mid_aux (f.act (fun j => dia (m j))) m⁻¹ (r*m⁻¹) (by
     intro j i
     simp only [Pi.inv_apply, Pi.mul_apply, sp_inv, sp_mul, hm]
-    grind only)
+    rw [← sub_eq_add_neg, sub_half, neg_add_cancel])
   rw [← Lines.act_mul, ← Lines.act_mul] at h
   rw [show (fun j => dia (m⁻¹ j)) * (fun j => dia (m j)) = 1 by
         funext; simp,

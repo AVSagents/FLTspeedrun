@@ -21,9 +21,15 @@ variable {M b : ℕ} {V : Type}
 
 def mark (t : Option (Fin b)) (p : Port) := if p = 0 then t else none
 
+private theorem port_lt (n : Fin M) (p : Port) : 4*n.val + p.val < 4*M := by
+  have h := Nat.mul_le_mul_left 4 n.isLt
+  rw [Nat.mul_succ] at h
+  exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left p.isLt _) h
+
 def key (n : Fin M) (t : Option (Fin b)) (p : Port) : Fin (8*M) :=
   ⟨4*n.val + p.val + (if mark t p = none then 4*M else 0), by
-    have : p.val < 4 := p.isLt; split <;> omega⟩
+    rw [show 8 = 4 + 4 from rfl, Nat.add_mul]
+    exact Nat.add_lt_add_of_lt_of_le (port_lt n p) (by split <;> simp)⟩
 
 def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injective name) :
     Runs (Dart V) (8*M) b where
@@ -32,12 +38,20 @@ def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injec
   key d := key (name d.1) (t d.1) d.2
   inj := by
     rintro ⟨v,p⟩ ⟨w,q⟩ e
-    grind [key]
+    have eq := congrArg Fin.val e
+    simp only [key] at eq
+    have hp : p.val < 4 := p.isLt
+    have hq : q.val < 4 := q.isLt
+    have he : 4*(name v).val + p.val = 4*(name w).val + q.val := by
+      have hv := port_lt (name v) p
+      have hw := port_lt (name w) q
+      split_ifs at eq <;> lia
+    exact Prod.ext (hi (Fin.ext (by dsimp; lia))) (Fin.ext (by dsimp; lia))
   priority := by
     intro d e hd he
     rw [Fin.le_def]
     simp [key,hd,he]
-    have : d.2.val < 4 := d.2.isLt; omega
+    exact (port_lt _ _).le.trans (Nat.le_add_left _ _)
 
 
 section Criterion
@@ -145,7 +159,7 @@ theorem verify [Fintype V] [NeZero b] (hr : ∃! v, t v = some 0) (conn : G.Prec
       smul_eq_mul,mul_one,Nat.card_eq_fintype_card]
     rfl
   rw [criterion G t name hi hr conn, test, cnt]
-  tauto
+  exact ⟨fun h => ⟨⟨h.1,h.2.2⟩,h.2.1⟩, fun h => ⟨h.1.1,h.2,h.1.2⟩⟩
 
 end Data
 
@@ -158,16 +172,19 @@ theorem card : Nat.card (alphabet N S b) ≤ (M+b+2)^1000 := by
   simp only [alphabet, Tags, Runs.Label, Nat.card_prod, Nat.card_fun, Nat.card_fin,
     show Nat.card (Option (Fin b)) = b+1 by simp [Nat.card_eq_fintype_card], Port]
   let u := M+b+2
-  have hu : 2 ≤ u := by omega
-  have h8 : 8*u ≤ u^4 := by grind
-  have hM : 8*M ≤ u^4 := by omega
-  have hb : b+1 ≤ u^1 := by rw [pow_one]; omega
-  have hN := N.card.trans (Nat.pow_le_pow_left (show M+2 ≤ u by omega) _)
-  have hS := S.card.trans (Nat.pow_le_pow_left (show M+5+2 ≤ u^4 by omega) _)
+  have hu : 2 ≤ u := Nat.le_add_left _ _
+  have h8 : 8*u ≤ u^4 := by
+    rw [pow_succ]
+    exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hu 3)
+  have hM : 8*M ≤ u^4 := (Nat.mul_le_mul_left 8 (by lia : M ≤ u)).trans h8
+  have hb : b+1 ≤ u^1 := by rw [pow_one]; lia
+  have hN := N.card.trans (Nat.pow_le_pow_left (show M+2 ≤ u by lia) _)
+  have hS := S.card.trans (Nat.pow_le_pow_left (show M+5+2 ≤ u^4 by lia) _)
   apply (Nat.mul_le_mul hN (Nat.mul_le_mul
     (Nat.pow_le_pow_left (Nat.mul_le_mul hM (Nat.mul_le_mul hM hb)) 4)
     (Nat.mul_le_mul hS hS))).trans
-  simpa only [← pow_add, ← pow_mul] using Nat.pow_le_pow_right (by omega) (by decide)
+  simpa only [← pow_add, ← pow_mul] using
+    Nat.pow_le_pow_right (Nat.lt_of_lt_of_le (by decide : 0 < 2) hu) (by decide)
 
 variable [NeZero b]
 
@@ -202,7 +219,8 @@ theorem fill_unique (hm : Nat.card V ≤ M) (conn : G.Preconn) : ∃! c, ∀ v, 
   obtain ⟨n, hn, un⟩ := N.valid G _ hm hu conn
   let name := N.name ∘ n
   have hi : Injective name := (N.sound G _ hu n hn).2.1
-  obtain ⟨p, hp, up⟩ : ∃! c, ∀ v, Generate (view G t name c v) := by simp [generate_iff G t name hi]
+  let p v q := (runs G t name hi).label (v,q)
+  have hp := (generate_iff G t name hi p).mpr rfl
   let e := view G t name p
   obtain ⟨a, ha, ua⟩ := S.valid G _ hm hu conn (left ∘ e) (fun _ => Nat.succ_le_succ (count_le _))
   obtain ⟨b', hb, ub⟩ := S.valid G _ hm hu conn (right ∘ e)
@@ -210,8 +228,10 @@ theorem fill_unique (hm : Nat.card V ≤ M) (conn : G.Preconn) : ∃! c, ∀ v, 
   refine ⟨fun v => (n v,p v,a v,b' v), fun v => ⟨hn v,hp v,ha v,hb v⟩, fun c hc => ?_⟩
   have hn' : (fun v => (c v).1) = n := un _ fun v => (hc v).names
   subst n
-  have hp' : (fun v => (c v).2.1) = p := up _ fun v => (hc v).tags
-  subst p
+  have hp' : (fun v => (c v).2.1) = p :=
+    (generate_iff G t name hi _).mp fun v => (hc v).tags
+  unfold e at ua ub
+  rw [← hp'] at ua ub ⊢
   have ha' : (fun v => (c v).2.2.1) = a := ua _ fun v => (hc v).lhs
   have hb' : (fun v => (c v).2.2.2) = b' := ub _ fun v => (hc v).rhs
   rw [← ha', ← hb']

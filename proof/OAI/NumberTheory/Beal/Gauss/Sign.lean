@@ -185,7 +185,9 @@ theorem Dominates.eval (h : Dominates a p b q) (hg : Good a p) (L : Layout Plane
   refine le_of_forall_pos_le_add fun ε hε => ?_
   obtain ⟨n,d,e,h₁⟩ := extract_eval _ _ _ _ hz L hne (half_pos hε)
   apply le_of_mul_le_mul_left _ (Nat.cast_pos (α := ℝ) |>.mpr e.pos)
-  linarith_grobner only [h₁, h (L.pow n) (int_coeff_pow hi n d), e.le hg w]
+  have h₂ := sub_le_sub (h (L.pow n) (int_coeff_pow hi n d)) (le_refl (wt d w))
+  refine h₁.trans ((add_le_add (h₂.trans (e.le hg w)) le_rfl).trans_eq ?_)
+  rw [add_assoc, ← mul_add, add_halves, mul_add]
 
 theorem Dominates.poly_le (h : Dominates a p b q) (hp : Good a p) (hq : Good b q)
     (L : Layout Plane X) (hP : P ≠ 0) (hi : ∀ x, P x ∈ intPoly ν A) (w : ν → ℝ) :
@@ -220,7 +222,7 @@ private theorem pow_opp (m n : ℕ) (h : m ≠ n) : ∃ z : ℂ, ‖z‖ = 1 ∧
   wlog h' : n < m generalizing m n
   · obtain ⟨z,hz,e⟩ := this n m h.symm ((le_of_not_gt h').lt_of_ne h)
     exact ⟨_,hz,by rw [e, neg_neg]⟩
-  have hn : 0 < m - n := by omega
+  have hn : 0 < m - n := Nat.sub_pos_of_lt h'
   obtain ⟨z,e⟩ := IsAlgClosed.exists_pow_nat_eq (-1 : ℂ) hn
   refine ⟨z, ?_, ?_⟩
   · apply (pow_left_inj₀ (norm_nonneg z) zero_le_one hn.ne').mp
@@ -230,8 +232,7 @@ private theorem pow_opp (m n : ℕ) (h : m ≠ n) : ∃ z : ℂ, ‖z‖ = 1 ∧
 private theorem mon_opp (d e : ν →₀ ℕ) (h : d ≠ e) :
     ∃ g : ν → ℂ, (∀ j, ‖g j‖ = 1) ∧ mon d g = -mon e g := by
   classical
-  have : ∃ j, d j ≠ e j := by grind
-  obtain ⟨j,hj⟩ := this
+  obtain ⟨j,hj⟩ := Function.ne_iff.mp (DFunLike.coe_injective.ne h)
   obtain ⟨z,hz,p⟩ := pow_opp _ _ hj
   let g (x : ν) := if x = j then z else 1
   refine ⟨g, fun x => by unfold g; split <;> simp [hz], ?_⟩
@@ -271,7 +272,10 @@ private theorem cauchy_aux [Fintype X] (r : ν → ℝ) (d : ν →₀ ℕ) (s :
           mon d g * ∑ m ∈ s, mon m z * a m x + ∑ m ∈ s, mon m (g*z) * a m x := by
       rw [Finset.sum_erase_eq_sub he, show b e x = 0 by simp [b, hge], mul_zero, sub_zero,
         Finset.mul_sum, ← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl fun m _ => by rw [mon_mul]; dsimp only [b]; grobner
+      refine Finset.sum_congr rfl fun m _ => ?_
+      dsimp only [b]
+      rw [mon_mul, ← mul_assoc, mul_add, add_mul, mul_comm (mon m z), mul_comm (mon m z),
+        mul_assoc]
     simpa [calc1] using (norm_add_le _ _).trans_eq (by rw [norm_mul, ng, one_mul])
   · push Not at hs
     have : s = {d} := by ext; simp; exact ⟨hs _, by rintro rfl; exact hd⟩
@@ -450,7 +454,8 @@ theorem pf_mon (hne : T ≠ 0) (hi : ∀ x, IsIntegral ℤ (T x))
     funext j; simp [Params.radius, mul_div_cancel₀ _ d.ht.ne']
   rw [mul_sub, ← smul_eq_mul d.t (wt m _), ← map_smul, hr,
     map_add, map_sub, map_smul, map_sub, smul_eq_mul]
-  grobner
+  rw [sub_sub_sub_cancel_left, sub_sub_sub_cancel_left, sub_add_eq_sub_sub,
+    sub_eq_add_neg _ (_ - _), neg_sub, sub_eq_add_neg _ (_ * _), ← mul_neg, neg_sub]
 
 theorem pf_poly [Finite ν] (hne : P ≠ 0) (hi : ∀ x, P x ∈ intPoly ν A)
     (ha : PolyArch i P d.radius M) :
@@ -465,7 +470,9 @@ theorem pf_poly [Finite ν] (hne : P ≠ 0) (hi : ∀ x, P x ∈ intPoly ν A)
   intro p hp w
   have h' := e.le hp w
   dsimp only [System.monProf, System.polyProf, poly, Arena.eval] at h' ⊢
-  linarith_grobner only [h, h']
+  refine (sub_le_sub h' (sub_le_iff_le_add.mpr h)).trans_eq ?_
+  rw [sub_sub_eq_add_sub, add_assoc, ← mul_add, add_halves, mul_sub, mul_sub,
+    sub_sub_eq_add_sub]
 
 end Core
 

@@ -53,7 +53,7 @@ private theorem dense_neq {d d' : ν →₀ ℕ} (hne : d ≠ d') (c c' : ℝ)
     {e : ν → ι} (he : Function.Injective e) :
     Dense {x | wt d (x ∘ e) + c ≠ wt d' (x ∘ e) + c'} := by
   classical
-  obtain ⟨j,hj⟩ : ∃ j, d j ≠ d' j := by grind
+  obtain ⟨j,hj⟩ := Finsupp.ne_iff.mp hne
   let y : ι → ℝ := fun i => if e j = i then 1 else 0
   have hy (d : ν →₀ ℕ) : wt d (y ∘ e) = d j := by
     simp [wt, y, he.eq_iff, mul_ite, Finsupp.sum_ite_eq]
@@ -172,12 +172,10 @@ private theorem matrix {S : Set (D → A)} {r : D → ℝ} (hr : ∀ d, 0 < r d)
         simpa only [updateRow_ne e] using hrw _ ((Finset.mem_insert.mp hk).resolve_left e)
   let R := (fun M : Matrix D D A => v M.det) '' {M | ∀ j, M j ∈ S}
   have b : BddAbove R := ⟨_, by rintro _ ⟨M,hM,rfl⟩; exact det_le (fun i => hb _ (hM i))⟩
-  have hstart : ∃ a ∈ R, 0 < a := by
-    obtain ⟨M,hd,hM⟩ := seed Finset.univ
-    exact ⟨_,⟨M, fun j => hM j (Finset.mem_univ _),rfl⟩,v.pos hd.ne_zero⟩
-  obtain ⟨a,ha,hpos⟩ := hstart
-  have hp : 0 < sSup R := hpos.trans_le (le_csSup b ha)
-  obtain ⟨_,⟨M,hM,rfl⟩,hm⟩ := exists_lt_of_lt_csSup ⟨a,ha⟩ (div_lt_self hp ht)
+  obtain ⟨M₀,hd₀,hM₀⟩ := seed Finset.univ
+  have ha : v M₀.det ∈ R := ⟨M₀, fun j => hM₀ j (Finset.mem_univ _), rfl⟩
+  have hp := (v.pos hd₀.ne_zero).trans_le (le_csSup b ha)
+  obtain ⟨_,⟨M,hM,rfl⟩,hm⟩ := exists_lt_of_lt_csSup ⟨_,ha⟩ (div_lt_self hp ht)
   have ht0 : 0 < t := zero_lt_one.trans ht
   have hd : IsUnit M.det := isUnit_iff_ne_zero.mpr (fun e =>
     ((div_pos hp ht0).trans hm).ne' (v.eq_zero.mpr e))
@@ -244,8 +242,9 @@ public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
     refine add_le_add ?_ ((p.val_le_real _ _).trans (WithBot.coe_le_coe.mpr (hi j).2))
     rw [← logBot_exp, Real.exp_sub]
     exact logBot_mono (v.nonneg _) ((le_div_iff₀' (Real.exp_pos _)).mpr (hinv d' j))
-  rw [Fintype.card_coe] at bound
-  linarith_grobner only [bound]
+  rw [Fintype.card_coe, sub_add_eq_add_sub, sub_add_eq_add_sub, add_left_comm (ε/2),
+    add_halves, add_right_comm b] at bound
+  exact le_sub_iff_add_le.mp bound
 
 end
 
@@ -411,8 +410,7 @@ private theorem extending : Extending (arena : Arena A B) := by
       (𝓝 (Q.real L (a.eval w ∘ T))) := by
     refine (hQ.real m L _).congr' ?_
     filter_upwards [eventually_all.mpr (fun t => ev (rename (label w) (T t)))] with i hi
-    congr 1
-    ext t
+    refine congrArg (P.real L) (funext fun t => ?_)
     simp only [Function.comp_apply, a, arena_eval, hi, eval_rename]
   change Q.real L (a.emb ∘ _) - _ ≤ _
   rw [eq]
@@ -462,7 +460,8 @@ private theorem empirical_pf (h : T.Arch i d.radius M sign) :
     (hs.bounded_poly _) (hs.bounded_stage T R r) ?_
   intro p _ w
   simp only [System.polyProf, ← T.batchTape_ord, Trial.stage]
-  exact (sub_le_sub (Costs.ord_batch_le _ _ _ hne) hcold).trans (le_of_eq (by grobner))
+  rw [sub_right_comm _ (r * R.base) ε, sub_sub_sub_cancel_right, mul_sub]
+  exact sub_le_sub (Costs.ord_batch_le _ _ _ hne) hcold
 end
 
 section

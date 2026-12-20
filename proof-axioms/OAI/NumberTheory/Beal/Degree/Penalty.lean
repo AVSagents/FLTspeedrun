@@ -76,35 +76,33 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
       a _ _ := t
       ex _ := exposed u L b S d h rate.1 _ hd hs
     }
-    have large := rate.1.eventually (eventually_gt_atTop 0)
+    have data := ok.and (rate.1.eventually (eventually_gt_atTop 0))
     let y (ω : Ω) := model (L ω) (s / b ω)
     let M : Legs Unit Unit L := fun q _ => Leg.series _ (y q.1 q.2) (pen q.1)
     let g (ω : Ω) (_ : Unit) (k : Unit → ℕ) := -pen ω (k ())
     let gmin (q : ℝ × (Unit → ℝ)) := -G (q.1, q.2 ())
     -- The single model direction contributes a negated penalty. The general
     -- determinant estimate compares this gain with the cost of the raw leg.
-    have penalty_ok := ok.mono fun _ hw => hw.2.2.2
+    have penalty_ok := data.mono fun _ hw => And.intro hw.1.2.2.2 (div_nonneg hs.le hw.2.le)
     have gain : Asymptotic.const _ (-G (0,t)) ≤ T.cost M - T.cost T.raw := by
       refine le_trans ?_ (T.gain M g (fun _ => gmin) ?_ ?_ ?_)
       · rw [Fintype.sum_unique]
       · fun_prop
       · apply (eventually_tensor ..).mpr
-        filter_upwards [penalty_ok,large] with ω hw hb
-        refine .of_forall fun i _ k => ?_
+        refine penalty_ok.mono fun ω hw => .of_forall fun i _ k => ?_
         simp only [g, neg_neg, Fintype.prod_unique]
-        exact (Leg.gen_series (model_av _ (div_nonneg hs.le hb.le) i)
-          hw.1 hw.2.1).mem (k ())
-      · filter_upwards [penalty_ok,large] with ω hw hb
-        have hm := hw.2.1
-        have hmean := hw.2.2
-        intro j
+        exact (Leg.gen_series (model_av _ hw.2 i)
+          hw.1.1 hw.1.2.1).mem (k ())
+      · refine penalty_ok.mono fun ω hw j => ?_
+        have hm := hw.1.2.1
+        have hmean := hw.1.2.2
         constructor
         · intro k k' h
           -- For a single direction the net score is a linear term plus
           -- the penalty, both monotone in its index.
           simp only [net, Fintype.sum_unique]
           exact sub_le_sub (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr (h _))
-            (div_nonneg hs.le hb.le)) (neg_le_neg (hm (h _)))
+            hw.2) (neg_le_neg (hm (h _)))
         · intro d n _
           apply le_trans (neg_le_neg (hmean n (d ())))
           rw [← Finset.expect_neg_distrib, mean]
@@ -113,11 +111,13 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
     -- The approximate translation action transports the comparison back
     -- from the model to the original body.
     refine conclude gain ((boseCost_tendsto_atTop (dist (up d) (up h))).comp rate.1) ?_
-    filter_upwards [ok,large] with ω hw hb
+    refine data.mono fun ω tmp => ?_
+    have hw := tmp.1
+    have hb := tmp.2
     have hz := hw.2.2.1
     have hpen := hw.2.2.2
     have hs := div_nonneg hs.le hb.le
-    filter_upwards [perm (L ω) hs (b ω) (Z ω) hz] with i hi
+    refine (perm (L ω) hs (b ω) (Z ω) hz).mono fun i hi => ?_
     obtain ⟨σ,hσ⟩ := hi
     simp only [Trial.raw, plain, Fintype.sum_unique, T, env]
     exact Penalty.transfer _ S hw.1 (fun x => (hz x).le.trans (by simpa using hs)) hw.2.1

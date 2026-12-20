@@ -62,19 +62,35 @@ theorem count_lip {k k' : Inputs K → ℕ} (h : k ≤ k') :
   rw [sub_le_sub_iff]
   suffices segreCount k' + ∑ i, k i ≤ (∑ i, k' i) + segreCount k by exact_mod_cast this
   have b x : ∑ i, k (x,i) ≤ ∑ i, k' (x,i) := sum_le_sum (fun _ _ => h _)
+  -- Both bins increase by at most the total increment. The same is
+  -- true of their minimum, even after deducting the fixed loss.
+  have distribute {x y x' y' : ℕ} (hx : x ≤ x') (hy : y ≤ y') (c : ℕ) :
+      min x' y' - c + (y + x) ≤ y' + x' + (min x y - c) := by
+    obtain ⟨u,rfl⟩ := Nat.exists_eq_add_of_le hx
+    obtain ⟨v,rfl⟩ := Nat.exists_eq_add_of_le hy
+    rw [add_add_add_comm y v x u, add_comm _ (y + x), add_assoc (y + x),
+      Nat.add_le_add_iff_left, Nat.sub_le_iff_le_add, add_assoc (v + u)]
+    refine le_trans ?_ (Nat.add_le_add_left (Nat.sub_le_iff_le_add.mp le_rfl) _)
+    rw [← min_add_add_left]
+    exact min_le_min (by rw [add_comm x]; exact Nat.add_le_add_right (Nat.le_add_left ..) _)
+      (by rw [add_comm y]; exact Nat.add_le_add_right (Nat.le_add_right ..) _)
   simp only [segreCount, Fintype.sum_prod_type, Fintype.sum_bool]
-  have := b true
-  have := b false
-  omega
+  exact distribute (b false) (b true) _
 
 theorem count_ge (k : Inputs K → ℕ) :
     (∑ i, (k i:ℝ)) - |∑ i, sign i * k i| - 2*segreLoss K ≤ 2*(segreCount k : ℝ) := by
   have h : min (∑ i, k (false,i)) (∑ i, k (true,i)) ≤ segreCount k + segreLoss K := by
-    unfold segreCount
-    omega
+    exact Nat.sub_le_iff_le_add.mp le_rfl
   have h' := (Nat.cast_le (α := ℝ)).mpr h
-  simp [Fintype.sum_prod_type, sign] at h' ⊢
-  grind
+  simp only [Nat.cast_min, Nat.cast_sum, Nat.cast_add] at h'
+  rw [sub_le_iff_le_add, ← mul_add]
+  refine le_trans ?_ (mul_le_mul_of_nonneg_left h' zero_le_two)
+  -- Total mass minus the imbalance is twice the smaller bin.
+  have balance (x y : ℝ) : y + x - |-y + x| = 2 * min x y := by
+    rw [neg_add_eq_sub, ← max_sub_min_eq_abs y x, ← max_add_min y x, min_comm, two_mul,
+      add_comm _ (min x y), add_sub_assoc, sub_sub_cancel]
+  simpa [Fintype.sum_prod_type, sign] using
+    (balance (∑ i, (k (false,i):ℝ)) (∑ i, (k (true,i):ℝ))).le
 
 def bound (e : ℝ) (x : ℝ × (Inputs K → ℝ)) : ℝ :=
   e/2 * ((∑ i, x.2 i) -
@@ -99,7 +115,8 @@ theorem bound_le_mean (he : 0 ≤ e) (hb : 0 < b) (d : Inputs K → ℕ) (n : �
     rw [← expect_div, sub_le_iff_le_add]
     apply (div_le_div_of_nonneg_right (WeakComposition.expect_sq_le (d i) (0 : Fin n))
       (sq_nonneg _)).trans
-    exact le_of_eq (by grind only)
+    rw [← add_div, div_mul_div_comm, mul_add, mul_one, ← pow_two, ← pow_two b,
+      ← div_pow, ← add_div, two_mul, add_comm (_ ^ 2) (_ / _), add_assoc]
   have dev := deviation (fun i => sign i * μ i) v (fun i w => sign i * y i w)
     (fun i => by rw [← mul_expect, hy]) hv
   calc

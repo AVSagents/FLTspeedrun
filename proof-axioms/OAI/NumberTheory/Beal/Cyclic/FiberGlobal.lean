@@ -48,13 +48,22 @@ private lemma inactive (hx : Pays X x) (hy : Pays Y y) (cop : min x y = 0)
   have vx := hx.nonneg
   have vy := hy.nonneg
   have hp : JExact (r ^ 2) (x-y) (x-y - (x+y)/4) := by
-    simpa [hr] using JExact.div_loss (hx.rebate.mono (by linarith)) (hy.rebate.mono (by linarith))
+    have h₁ : x / 4 ≤ (x+y)/4 := by gcongr; exact le_add_of_nonneg_right vy
+    have h₂ : y / 4 ≤ (x+y)/4 := by gcongr; exact le_add_of_nonneg_left vx
+    rw [hr]
+    exact JExact.div_loss (hx.rebate.mono (sub_le_sub_left h₁ _))
+      (hy.rebate.mono (sub_le_sub_left h₂ _))
   have h := hp.of_sq (b := wild p.val) VExact.two
   rw [sub_sub _ ((x+y)/4) _] at h
   refine .inactive h rfl ?_
-  have ab : |x-y| = x+y := by grind
+  have ab : |x-y| = x+y := by
+    rcases le_total x y with h | h
+    · rw [min_eq_left h] at cop
+      rw [cop, zero_sub, abs_neg, abs_of_nonneg vy, zero_add]
+    · rw [min_eq_right h] at cop
+      rw [cop, sub_zero, abs_of_nonneg vx, add_zero]
   rw [abs_div, ab, abs_of_pos (by norm_num : (0:ℝ) < 2)]
-  linarith_grobner
+  rw [div_div, show (2:ℝ)*2 = 4 by norm_num, ← sub_sub, sub_self, zero_sub]
 
 /-- Use four fifths of the depth and reserve four units at the wild prime.
 The same choice works for every Fermat exponent from five onwards. -/
@@ -69,15 +78,24 @@ private lemma active_scale (h : 2 * 0.5507 ≤ unitGain true + unitGain false)
     unfold wild; split <;> norm_num
   let z := t - 4*wild p.val
   have hz : 0 ≤ z := by unfold z; linarith_grobner [vu.2]
+  -- Both flag lengths give depth at least z plus the wild loss.
+  have base (b : Bool) : z + wild p.val ≤ depth p.val b (t - wild p.val) := by
+    have hb : vf p.val b ≤ wild p.val := by
+      cases b
+      · exact half_le_self vu.1
+      · exact le_rfl
+    unfold z depth
+    linear_combination (norm := grind only) 2 * hb
+  have hd : z * (4/5) ≤ z + wild p.val - 1 := by
+    unfold z
+    linear_combination (norm := grind only) (ht + vu.1) / 5
   refine ⟨fun b => 2*vf p.val b + z*unitGain b, ?_, ?_⟩
   · intro b r hr
-    refine Local.active b z (z*(4/5)) hr ?_ ?_ ?_ (by positivity)
+    refine Local.active b z (z*(4/5)) hr ?_ ((le_add_of_nonneg_right vu.1).trans (base b))
+      (hd.trans (sub_le_sub (base b) le_rfl)) (by positivity)
       (mul_le_of_le_one_right hz (by norm_num)) ?_
-    · linarith_grobner [vu.2]
-    · unfold z depth
-      cases b <;> simp [vf] <;> linarith_grobner [vu.1]
-    · unfold z depth
-      cases b <;> simp [vf] <;> linarith_grobner [vu.1]
+    · exact vu.2.trans_lt ((show (1:ℝ) < 5 - 1 - 1 by norm_num).trans_le
+        (sub_le_sub (sub_le_sub ht vu.2) vu.2))
     · rw [score_scale_one _ _ _ hz]; exact le_rfl
   · have e := mul_le_mul_of_nonneg_left h hz
     simp only [vf, ite_true, Bool.false_eq_true, ite_false]
@@ -92,22 +110,24 @@ lemma Input.gain (h : 2 * 0.5507 ≤ unitGain true + unitGain false) {g : ℝ} (
   obtain @⟨t,x,y,hx,hy,cop,ht,hm,rfl⟩ := inp
   rcases hm with h0 | hm
   · refine ⟨_, _, inactive hx hy cop hr, inactive hx hy cop ((neg_sq r).trans hr), ?_⟩
-    rw [h0]; linarith_grobner
+    rw [h0, mul_zero, zero_sub, two_mul]
   -- X and Y are units here.
   have vy : y = 0 := by
     by_cases eq : x = y
     · rwa [eq, min_self] at cop
     · have e := hx.one.val.sub_of_ne hy.one.val eq
       rw [cop] at e
-      linarith_grobner only [hm, ht.val.unique e]
+      have ht0 := ht.val.unique e
+      exact ((show (0:ℝ) < 5 by norm_num).not_ge (hm.trans_eq ht0)).elim
   have close : JExact (r ^ 2 - 1) t (t - 1) := by
     have c := ht.div_loss hy.one
     rw [sub_div, div_self hy.one.val.ne, vy, sub_zero] at c
     rwa [hr]
   obtain ⟨G, good, total⟩ := active_scale h hm p
   have v : VExact p.val (2:PadicAlgCl p.val) (wild p.val) := VExact.two
-  rcases close.peel_sq_one v (by linarith_grobner only [hm,v.two_le])
-      (by linarith_grobner only [hm,v.two_le]) with e | e
+  have hm' := v.two_le.trans ((show (1:ℝ) ≤ 5 - 1 by norm_num).trans (sub_le_sub hm v.two_le))
+  rcases close.peel_sq_one v (v.two_le.trans_lt ((show (1:ℝ) < 5 by norm_num).trans_le hm))
+      hm' with e | e
   · exact ⟨_, _, good true r e,
       good false (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), total⟩
   · rw [add_comm (G true)] at total

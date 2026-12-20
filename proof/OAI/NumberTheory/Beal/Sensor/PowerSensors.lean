@@ -84,7 +84,7 @@ theorem mem_cell {S : Sector} {a b : ℝ} : S ∈ cell a b ↔ S.lo = a ∧ S.hi
   have := S.lt
   unfold cell
   split <;> simp [Sector.ext_iff]
-  grind
+  exact fun l r => ‹¬ a < b› (l ▸ r ▸ S.lt)
 
 variable (c : Cut)
 
@@ -96,10 +96,26 @@ theorem mem_parts : c.J ∈ c.parts := (c.mem_parts_iff).mpr (.inl rfl)
 
 theorem partition_parts : c.I.Partition c.parts := by
   obtain ⟨hl, hr⟩ := Sector.le_iff.mp c.le
-  have hm := c.J.lt
+  have hm := c.J.lt.le
   constructor
-  · grind only [mem_parts_iff, Sector.le_iff]
-  · grind only [mem_parts_iff, Sector.Apart, Sector.ext_iff]
+  · intro S h
+    rcases c.mem_parts_iff.mp h with rfl | ⟨l,r⟩ | ⟨l,r⟩
+    · exact c.le
+    · exact Sector.le_iff.mpr ⟨l.ge, r.le.trans (hm.trans hr)⟩
+    · exact Sector.le_iff.mpr ⟨(hl.trans hm).trans l.ge, r.le⟩
+  · intro S h T g ne
+    -- The three possible pieces are the core, its left flank and its right flank.
+    rcases c.mem_parts_iff.mp h with h | h | h <;>
+      rcases c.mem_parts_iff.mp g with g | g | g
+    · exact (ne (h.trans g.symm)).elim
+    · subst S; exact Or.inr g.2.le
+    · subst S; exact Or.inl g.1.ge
+    · subst T; exact Or.inl h.2.le
+    · exact (ne (Sector.ext_iff.mpr ⟨h.1.trans g.1.symm, h.2.trans g.2.symm⟩)).elim
+    · exact Or.inl (h.2.le.trans (hm.trans g.1.ge))
+    · subst T; exact Or.inr h.1.ge
+    · exact Or.inr (g.2.le.trans (hm.trans h.1.ge))
+    · exact (ne (Sector.ext_iff.mpr ⟨h.1.trans g.1.symm, h.2.trans g.2.symm⟩)).elim
   · rintro r ⟨hrl, hrr⟩
     rcases lt_or_ge r c.J.lo with h|h
     · exact ⟨⟨_, _, hrl.trans_lt h⟩, c.mem_parts_iff.mpr (.inr (.inl ⟨rfl,rfl⟩)), hrl, h.le⟩
@@ -107,7 +123,9 @@ theorem partition_parts : c.I.Partition c.parts := by
     · exact ⟨⟨_, _, g.trans_le hrr⟩, c.mem_parts_iff.mpr (.inr (.inr ⟨rfl,rfl⟩)), g.le, hrr⟩
     · exact ⟨_, c.mem_parts, h, g⟩
 
-theorem cell_card_le (a b : ℝ) : (cell a b).card ≤ 1 := by grind [cell]
+theorem cell_card_le (a b : ℝ) : (cell a b).card ≤ 1 := by
+  unfold cell
+  split <;> simp
 
 theorem card_parts_le_three : c.parts.card ≤ 3 :=
   (Finset.card_insert_le ..).trans <| Nat.succ_le_succ <|
@@ -228,11 +246,12 @@ theorem score_scale (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (i : D) (t :
       (g*d) * P.score h T δ β i t := by
   simp only [score, coeffScore, floorScore, height_scale, base_scale, bandAt_scale,
     Band.lo_scale, ratio_scale, Pi.smul_apply, smul_eq_mul]
-  split <;> ring
+  simp only [div_eq_mul_inv, mul_ite, mul_zero, mul_add, mul_sub, mul_assoc, mul_left_comm,
+    mul_comm]
 
 theorem level_scale (u : P.Noise) : (P.scale g d hd).level (g*h) T u = g * P.level h T u := by
   rcases u with ⟨i, j, a⟩
-  cases j using Fin.lastCases <;> simp [level] <;> split <;> grobner
+  cases j using Fin.lastCases <;> simp [level, mul_ite, mul_add, mul_assoc, mul_left_comm]
 
 variable [Fintype J] [Fintype D] (live : Bool) (b : ℝ)
 
@@ -278,6 +297,6 @@ theorem eventually_floorScore_lt [Finite D] {h : ℝ} (hh : 0 < h)
   refine eventually_all.mpr fun i => eventually_all.mpr fun t => ?_
   filter_upwards [(P.tendsto_coeffScore hh i t.1).eventually
     (eventually_gt_atTop ((if t.2.isSome then 0 else δ i) - β i t.1))] with T hT
-  grind [score]
+  exact lt_add_of_pos_right _ (sub_pos.mpr ((sub_lt_iff_lt_add).mp hT))
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux

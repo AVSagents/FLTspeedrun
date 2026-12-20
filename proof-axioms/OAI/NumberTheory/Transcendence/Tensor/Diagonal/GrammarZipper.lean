@@ -88,7 +88,11 @@ def Inside {n : ℕ} (w : Window b n) (s : Dart w.V → Socket K) : Prop :=
 
 /-- Case analysis on a dart. -/
 theorem dart_cases {n : ℕ} (w : Window b n) {P : Dart w.V → Prop}
-    (hs : ∀ i, P (w.stub i)) (ho : ∀ d, d ∉ Set.range w.stub → P d) (d) : P d := by grind
+    (hs : ∀ i, P (w.stub i)) (ho : ∀ d, d ∉ Set.range w.stub → P d) (d) : P d := by
+  by_cases h : d ∈ Set.range w.stub
+  · obtain ⟨i,rfl⟩ := h
+    exact hs i
+  exact ho d h
 
 theorem flip_out {n : ℕ} (w : Window b n) {d : Dart w.V}
     (hd : d ∉ Set.range w.stub) : w.G.flip d ∉ Set.range w.stub := by
@@ -187,7 +191,12 @@ theorem inside (t : T) : (w t).Inside (socket w edge t) := by
 
 theorem socket_unique (t : T) (d : Dart (w t).V) (hd : d ∉ Set.range (w t).stub)
     (r : Vert w) (p : Port) (h : sock w edge r p = socket w edge t d) : r = ⟨t,d.1⟩ ∧ p = d.2 := by
-  grind [socket, sock, external]
+  unfold sock socket at h
+  rw [dite_eq_right hd] at h
+  split at h
+  · exact (Sum.inr_ne_inl (congrArg Prod.fst h)).elim
+  · have e := Sum.inl.inj (congrArg Prod.fst h)
+    exact ⟨congrArg Prod.fst e, congrArg Prod.snd e⟩
 
 theorem count_eq [DecidableEq (Vert w)] {m : Multiset (Vert w)}
     (h : Bal (sock w edge) m) (t : T) (v v' : (w t).V) : m.count ⟨t,v⟩ = m.count ⟨t,v'⟩ := by
@@ -292,7 +301,9 @@ theorem balanced [Finite I] :
 
 theorem injective_present (hf : Injective f) : Injective (present w f) := by
   rintro ⟨i,x⟩ ⟨j,y⟩ h
-  grind
+  have e : i = j := hf (congrArg Sigma.fst h)
+  subst j
+  exact congrArg (Sigma.mk i) (eq_of_heq (Sigma.mk.inj h).2)
 
 theorem injective_sock (hf : Injective f) (hs : Injective (stubs edge f)) :
     Injective (onPorts (sock w edge) (present w f)) := by
@@ -427,7 +438,12 @@ theorem terms_bind (m : Multiset X) (f : X → Multiset L.R) :
   rw [Finset.sum_comm]
 
 theorem exposes_bind (m : Multiset X) (f : X → Multiset L.R) :
-    L.Exposes x (m.bind f) ↔ ∀ i ∈ m, L.Exposes x (f i) := by grind [Exposes, Multiset.mem_bind]
+    L.Exposes x (m.bind f) ↔ ∀ i ∈ m, L.Exposes x (f i) := by
+  constructor
+  · exact fun h i hi r hr => h r (Multiset.mem_bind.mpr ⟨i,hi,hr⟩)
+  · intro h r hr
+    obtain ⟨i,hi,hr⟩ := Multiset.mem_bind.mp hr
+    exact h i hi r hr
 
 theorem mass_bind (q : ℕ) (m : Multiset X) (f : X → Multiset L.R) :
     L.mass q (m.bind f) = (m.map (fun x => L.mass q (f x))).sum := by
@@ -442,7 +458,8 @@ theorem card_le_mass {q : ℕ} (hq : 0 < q) (m : Multiset L.R) : m.card ≤ L.ma
   induction m using Multiset.induction_on with
   | empty => simp
   | cons x m ih =>
-    grind [Multiset.card_cons, Multiset.map_cons, Multiset.sum_cons, add_comm, Nat.add_le_add]
+    rw [Multiset.card_cons, Multiset.map_cons, Multiset.sum_cons, Nat.add_comm m.card]
+    exact Nat.add_le_add (Nat.pow_pos hq) ih
 
 end Knit
 
@@ -459,7 +476,8 @@ theorem finite_card_list [Finite X] {f : Y → List X} (hf : Injective f)
     refine List.ext_getElem? fun i => ?_
     by_cases he : i < n
     · exact congrFun h ⟨i,he⟩
-    · grind
+    · have hni := Nat.le_of_not_lt he
+      rw [List.getElem?_eq_none ((hn y).trans hni), List.getElem?_eq_none ((hn z).trans hni)]
   exact ⟨Finite.of_injective _ hi, by simpa [Nat.card_fun] using Nat.card_le_card_of_injective _ hi⟩
 
 theorem finite_card_soup [Finite X] {f : Y → Multiset X} (hf : Injective f)
@@ -478,7 +496,9 @@ private theorem read_list {a b : List X} {c d : List (Option X)}
   | cons x a ih =>
     cases b with
     | nil => simp at h
-    | cons y b => grind
+    | cons y b =>
+      simp only [List.map_cons, List.cons_append, List.cons.injEq, Option.some.injEq] at h
+      exact ⟨congrArg₂ List.cons h.1 (ih h.2).1, (ih h.2).2⟩
 
 theorem card_lists [Fintype I] [Finite X] {f : Y → I → List X} (hf : Injective f)
     {n : ℕ} (hn : ∀ y, ∑ i, (f y i).length ≤ n) :

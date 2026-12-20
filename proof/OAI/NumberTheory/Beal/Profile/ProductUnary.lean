@@ -108,8 +108,8 @@ lemma raster_inf (hf : Radial a f) (hg : Radial a g) : P a f ⊓ P a g = P a (f 
   apply Probe.eq_of_len (le_inf hl (raster_mono hs hg fun _ _ => min_le_right ..))
   apply (sub_right_inj (a := (P a f).len)).mp
   rw [← Probe.defect_of_ge hl, ← Probe.defect_eq_sub_inf, raster_defect hf hs, raster_defect hf hg]
-  exact congrArg _ <| cost_congr _ fun _ _ => by
-    grind [Pi.inf_apply, sub_self, max_assoc, max_self]
+  refine congrArg _ (cost_congr _ fun r _ => ?_)
+  rw [Pi.inf_apply, ← max_sub_sub_left, sub_self, max_comm 0, max_assoc, max_self]
 
 lemma layer_const : V a (fun _ => a) = Probe.tap (up a) := by
   rw [layer, raster_const, Probe.focus_tap _ D.le]
@@ -257,8 +257,10 @@ lemma raster_transfer (hf : Radial a f) (hg : Radial a g) (hc : Score L c k) :
         raster_defect (radial_bend hf le_rfl hc.nonneg) hg]
     refine congrArg _ <| cost_congr _ fun r hr => ?_
     unfold bend transferred
-    have := hg.le hr
-    grind
+    rw [← max_sub_sub_left, sub_self, max_comm 0, max_assoc, max_self,
+      ← max_sub_sub_right, max_assoc,
+      max_eq_right ((sub_nonpos.mpr (hg.le hr)).trans (le_max_right ..)),
+      add_comm (g r), ← sub_sub]
 
 lemma eventual_transfer (hc : Score L c k) (hs : 0 < s)
     (hm : Measurable f) (hf : ∀ b, Radial b (bend b k f)) :
@@ -355,17 +357,19 @@ lemma tent_le {s b h : ℝ} (hs : 0 < s) :
   rw [re_line, re_line]
   obtain ⟨k, hk⟩ := exists_gt s
   obtain ⟨c, c', hc, hc', scale⟩ := law.homogeneous (hs.trans hk)
-  have hk : 0 < -s + k := by linarith_grobner
+  have hk : 0 < -s + k := by rw [neg_add_eq_sub]; exact sub_pos.mpr hk
   obtain ⟨e, h₁, h₂⟩ :=
     ((eventual_transfer_lines (I := I) (S := T) (a := a) (h := b) (j := h) hc hs hk).and
      (eventual_transfer_lines (I := I) (S := S) (a := a) (h := b) (j := h) (t := -s / d)
        hc' (div_pos hs law.pos) (by rw [← add_div]; exact div_pos hk law.pos))).exists
   rw [← h₁, ← h₂, ← add_div, Probe.le_iff]
-  intro W x
-  rw [World.has_pull, World.has_sup, World.has_sup,
-    World.has_transfer, World.has_transfer, World.has_tap, World.has_tap]
-  rintro ⟨⟨y, hy, hx⟩, ht⟩
-  refine ⟨ht, ⟨_, law.has_line hk hy, (law.has_line hs hx).congr ?_⟩, ht.1.map _, ht.2.map _⟩
+  intro W x hx
+  obtain ⟨htr, ht⟩ := World.has_sup.mp hx
+  obtain ⟨y, hy, hx⟩ := World.has_transfer.mp htr
+  have ht' := World.has_tap.mp ht
+  refine World.has_pull.mpr ⟨ht, World.has_sup.mpr
+    ⟨World.has_transfer.mpr ⟨_, law.has_line hk hy, (law.has_line hs hx).congr ?_⟩,
+      World.has_tap.mpr ⟨ht'.1.map _, ht'.2.map _⟩⟩⟩
   filter_upwards [scale] with i hi
   funext w
   rw [map_sub, hi]

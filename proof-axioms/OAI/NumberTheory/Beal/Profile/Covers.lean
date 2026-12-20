@@ -268,7 +268,8 @@ lemma IsBand.window_rise (h : IsBand s) (a t : ℝ) : Window a (rise a t s) := b
 lemma IsBand.window (h : IsBand s) (hm : Measurable f) (hout : ∀ r, 0 < r → r ∉ s → f r = a)
     (hlo : ∀ r ∈ s, a ≤ f r) (M : ℝ) (hhi : ∀ r ∈ s, f r ≤ M) : Window a f := by
   apply (h.window_rise a M).of_le hm
-  · grind
+  · intro r hr
+    exact (em (r ∈ s)).elim (hlo r) fun hs => (hout r hr hs).ge
   · intro r hr; by_cases hs : r ∈ s
     · rw [rise_of_mem _ _ hs]; exact (hhi r hs).trans (le_max_right ..)
     · rw [hout r hr hs, rise_of_notMem _ _ hs]
@@ -450,7 +451,8 @@ lemma Covers.finite_tail (h : Covers q s) (hq : 1 < q) (hs : IsBand s) :
       le_mul_of_one_le_left (hA0.trans_le hr.1).le (one_le_zpow₀ hq.le hk0.le)
     exact (hr'.trans h₂).not_gt (hAu.trans_le hr.1)
 
-  obtain ⟨n, rfl⟩ : ∃ n : ℕ, k = -(n : ℤ) := ⟨(-k).toNat, by omega⟩
+  obtain ⟨n, rfl⟩ : ∃ n : ℕ, k = -(n : ℤ) := by
+    exact ⟨(-k).toNat, by rw [Int.toNat_of_nonneg (neg_nonneg.mpr hk0), neg_neg]⟩
   rw [zpow_neg, zpow_natCast, ← div_eq_inv_mul] at hk h₁
   refine ⟨n, ?_, hk⟩
   rw [le_div_iff₀' (pow_pos hq0 _)] at h₁

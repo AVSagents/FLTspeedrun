@@ -60,15 +60,21 @@ lemma defect (hf : Completion a f P) (hg : Completion a g R) : P.defect R = C (c
     rw [← map_add, ← map_add, Asymptotic.const_le]
     exact (cost_triangle ν hx hx' hy).trans (add_le_add h₁
       ((cost_triangle ν hx' hy' hy).trans (add_le_add le_rfl h₂)))
-  rw [← he, map_add, map_add, map_add, abs_le]
+  rw [← he, map_add, map_add, map_add, abs_sub_le_iff]
   have hm := cf.defect cg
   have lo := cc hf.radial hg.radial cf.radial cg.radial ff gg'
   have hi := cc cf.radial cg.radial hf.radial hg.radial ff' gg
-  have pc (x y z w : L.Screen I S) := (Probe.defect_triangle x y w).trans
-    (add_le_add le_rfl (Probe.defect_triangle y z w))
-  have := pc P P' R' R
-  have := pc P' P R R'
-  grind
+  have pc {x y z w : L.Screen I S} (h₁ : x.defect y ≤ C d) (h₂ : z.defect w ≤ C d) :
+      x.defect w ≤ C d + (y.defect z + C d) :=
+    (Probe.defect_triangle x y w).trans (add_le_add h₁
+      ((Probe.defect_triangle y z w).trans (add_le_add le_rfl h₂)))
+  -- Two errors from cost and two from defect account for the four quarters.
+  have combine {x y z : Asymptotic (U B)} (h₁ : x ≤ C d + (y + C d))
+      (h₂ : y ≤ C d + (z + C d)) : x - z ≤ C d + C d + C d + C d := by
+    apply sub_le_iff_le_add.mpr
+    exact (h₁.trans (add_le_add le_rfl (add_le_add h₂ le_rfl))).trans_eq (by ac_rfl)
+  rw [← hm] at lo hi
+  exact ⟨combine (pc pf' pg) hi, combine lo (pc pf pg')⟩
 
 lemma uniq (hf : Completion a f P) (hg : Completion a f R) : P = R :=
   le_antisymm (by simpa using hf.defect hg) (by simpa using hg.defect hf)

@@ -71,7 +71,14 @@ private theorem exists_pair [AddCommGroup Y] {p : X → Y} (h : 𝔼 y, miss p y
       Fintype.expect_equiv (Equiv.addLeft z) (fun i => miss p (z + i)) (miss p) (fun _ => rfl)]
     exact (add_lt_add h h).trans_eq (add_halves _)
   obtain ⟨y, -, hy⟩ := Finset.exists_lt_of_expect_lt Finset.univ_nonempty h₁
-  grind [miss]
+  -- Two misses cannot have total cost below one.
+  unfold miss at hy
+  split at hy <;> split at hy <;> simp at hy
+  · rename_i h₁ h₂
+    obtain ⟨u, hu⟩ := h₁
+    obtain ⟨v, hv⟩ := h₂
+    exact ⟨u, v, by rw [hu, hv, add_sub_cancel_right]⟩
+  · exact (not_lt.mpr zero_le_one hy).elim
 
 end
 
@@ -156,13 +163,15 @@ private theorem choose_prime {D : ℕ} (hD : 0 < D) {P : ℝ → Prop} (h : ∀�
   obtain ⟨t, ht⟩ := eventually_atTop.mp h
   obtain ⟨N, hN⟩ := exists_nat_gt (t ^ (2 * eK))
   obtain ⟨p, hp, hp'⟩ := Nat.exists_infinite_primes (D + N + 1)
+  have hp : D + N < p := hp
   have : Fact p.Prime := ⟨hp'⟩
   obtain ⟨v, hv⟩ := Classical.ofNonempty (α := PPlace K p)
   refine ⟨v, ?_, ht _ ?_⟩
-  · simpa [v.natCast_mem, hv] using fun h => (Nat.le_of_dvd hD h).not_gt (by omega)
+  · simpa [v.natCast_mem, hv] using fun h => (Nat.le_of_dvd hD h).not_gt
+      ((Nat.le_add_right ..).trans_lt hp)
   · have le : N ≤ Fintype.card (Res v) := by
       rw [Res.card, v.absNorm_eq, hv]
-      exact (show N ≤ p by omega).trans (Nat.le_self_pow (by have := v.f_pos; omega) p)
+      exact ((Nat.le_add_left ..).trans hp.le).trans (Nat.le_self_pow v.f_pos.ne' p)
     by_contra! h
     have hv := pow_le_pow_left₀ (exp_pos _).le h.le (2 * eK)
     rw [start_pow] at hv
@@ -215,7 +224,8 @@ private theorem power_sub {B : ℝ} (hB : 0 ≤ B) (x y : Fin q → 𝓞 K) :
   simp only [power, ← Finset.expect_add_distrib, Finset.mul_expect, Pi.sub_apply, map_sub]
   refine Finset.expect_le_expect fun i _ => Finset.expect_le_expect fun σ _ => ?_
   have e : ‖embO σ (x i) - embO σ (y i)‖ + B ≤ (‖embO σ (x i)‖ + B) + (‖embO σ (y i)‖ + B) := by
-    linarith_grobner [norm_sub_le (embO σ (x i)) (embO σ (y i))]
+    rw [add_add_add_comm]
+    exact add_le_add (norm_sub_le ..) (le_add_of_nonneg_right hB)
   linarith_grobner only [(pow_le_pow_left₀ (by positivity) e 2).trans add_sq_le]
 
 private theorem small_of_ms {W : ℝ} (hW : 0 ≤ W) {x : Fin q → 𝓞 K}
@@ -268,7 +278,8 @@ private theorem exists_candidates {D : ℕ} (hD : 0 < D) {B L ε : ℝ} (hB : 0 
   obtain ⟨k, hk, hs⟩ := exists_sphere_block K (half_pos hε) hL
   let A := exp (sphereTerm K + ε / 2)
   let C := A * √(((2 * k : ℕ) : ℝ) * eK)
-  have hA : A < exp (sphereTerm K + ε) := exp_lt_exp.mpr (by linarith_grobner)
+  have hA : A < exp (sphereTerm K + ε) := exp_lt_exp.mpr
+    (add_lt_add_right (half_lt_self hε) _)
   obtain ⟨v, hv, ht, he, S, hS, hms⟩ := choose_prime (K := K) hD
     ((eventually_gt_atTop (2 * C)).and ((enlarge (exp_pos _) hA B C).and hs))
   let t := exp (start v)
@@ -444,6 +455,8 @@ public theorem exists_shapes (hD : 0 < D) {B ε : ℝ} (hB : 0 ≤ B) (hε : 0 <
     fun x i σ => le_max_of_le_right (hsmall x i σ),
     hp.trans ((mul_le_mul_of_nonneg_right hLe (sq_nonneg _)).trans_eq ?_)⟩
   rw [← exp_add, ← exp_nat_mul, ← exp_nat_mul, ← exp_add]
-  grind
+  congr 1
+  push_cast
+  grobner
 
 end OAI.NumberTheory.Beal.Width

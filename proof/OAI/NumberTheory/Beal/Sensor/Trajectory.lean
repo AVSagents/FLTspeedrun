@@ -32,7 +32,7 @@ theorem rate_pos (n : ℕ) : 0 < rate B n := div_pos (bandAt _ _).pos (sub_pos.m
 theorem lo_succ (n : ℕ) : (bandAt B (n+1)).lo = (bandAt B n).hi := by
   rw [bandAt_lo, bandAt_hi, pow_succ, div_mul_eq_div_div_swap]
   rw [show B.lo / ratio B = B.hi by
-    unfold ratio; field_simp [B.pos.ne']]
+    rw [ratio, div_div_eq_mul_div, mul_div_cancel_left₀ _ B.pos.ne']]
 
 theorem lo_mono : Monotone (fun n => (bandAt B n).lo) :=
   monotone_nat_of_le_succ fun n => (bandAt B n).lt.le.trans_eq (lo_succ ..).symm
@@ -45,9 +45,8 @@ theorem lead_succ (n : ℕ) (r : ℝ) : lead B (n+1) r - lead B n r = (bandAt B 
   have : 0 < 1 - ratio B := sub_pos.mpr (ratio_lt _)
   have e : rate B (n+1) = rate B n + (bandAt B n).hi := by
     rw [rate, lo_succ, rate, h]
-    field_simp
-    grind only
-  grind [lead, add_div]
+    rw [← sub_eq_iff_eq_add', ← sub_div, ← one_sub_mul, mul_div_cancel_left₀ _ this.ne']
+  rw [lead, lead, e, add_div, Nat.cast_succ, add_sub_add_comm, add_sub_cancel_left]
 
 variable {N : ℕ}
 
@@ -117,7 +116,7 @@ theorem integral_region_inv (j : Fin (N+1)) :
       logHaar_integral_Ioi_inv (bandAt _ _).pos, bandAt_lo, inv_div, mul_one]
   · rw [Band.integral_inv, Band.width, ← lo_succ, one_div, one_div,
       bandAt_lo, bandAt_lo, inv_div, inv_div, pow_succ]
-    grind only
+    rw [← sub_div, mul_one_sub]
 
 end
 
@@ -160,12 +159,14 @@ theorem eventually_step {a : ℝ} (ha : 0 < a) (b : ℝ) : ∀ᶠ T in atTop, b 
     (eventually_ge_atTop b)
 
 private theorem eventually_nonneg {a : ℝ} (ha : 0 < a) (b : ℝ) :
-    ∀ᶠ T in atTop, 0 ≤ a * (z.h*T) + b := (z.eventually_step ha (-b)).mono fun _ h => by linarith
+    ∀ᶠ T in atTop, 0 ≤ a * (z.h*T) + b :=
+  (z.eventually_step ha (-b)).mono fun _ h => neg_le_iff_add_nonneg.mp h
 
 private theorem eventually_affine {a a' : ℝ} (ha : a < a') (b b' : ℝ) :
     ∀ᶠ T in atTop, a * (z.h*T) + b ≤ a' * (z.h*T) + b' := by
   filter_upwards [z.eventually_step (sub_pos.mpr ha) (b-b')] with T h
-  linarith_grobner
+  rw [sub_mul, le_sub_iff_add_le, sub_add_eq_add_sub, sub_le_iff_le_add, add_comm b] at h
+  exact h
 
 private theorem eventually_quadratic {a : ℝ} (ha : 0 < a) (b c : ℝ) :
     ∀ᶠ T in atTop, b * (z.h*T) + c ≤ a * (z.h*T^2) := by
@@ -173,7 +174,9 @@ private theorem eventually_quadratic {a : ℝ} (ha : 0 < a) (b c : ℝ) :
     (tendsto_id.const_mul_atTop ha).eventually (eventually_ge_atTop (b+1))] with T h h'
   change b + 1 ≤ a * T at h'
   rw [one_mul, max_le_iff] at h
-  linarith_grobner [mul_le_mul_of_nonneg_right h' h.2]
+  have hm := mul_le_mul_of_nonneg_right h' h.2
+  rw [add_mul, one_mul, mul_assoc a, mul_left_comm T, ← sq] at hm
+  exact (add_le_add le_rfl h.1).trans hm
 
 theorem eventually_curve (γ : Fin (N+1) → ℝ) : ∀ᶠ T in atTop, (z.curve γ T).Valid := by
   have hl : ∀ᶠ T in atTop, ∀ j, 0 ≤ (z.curve γ T).level j := by
@@ -205,21 +208,24 @@ theorem curve_line (T : ℝ) (j : Fin (N+1)) (r : ℝ) :
     (z.curve γ T).line j r =
       (z.off + lead z.B j.val r) * (z.h*T) + (z.top j + γ j / r) := by
   simp only [curve, Curve.line, lead]
-  grind only
+  rw [add_div, add_add_add_comm, mul_div_right_comm, ← add_mul, ← add_sub_assoc,
+    sub_add_eq_add_sub]
 
 theorem port_line (d T : ℝ) (j : Fin N) (r : ℝ) :
     (z.port d σ T).line j r =
       (d + lead z.B j.val r) * (z.h*T) + σ j / r := by
   simp only [port, Port.line, lead]
-  grind only
+  rw [add_div, ← add_assoc, mul_div_right_comm, ← add_mul, ← add_sub_assoc, sub_add_eq_add_sub]
 
 theorem line_gap (d T : ℝ) (j : Fin N) (r : ℝ) :
     (z.curve γ T).line j.castSucc r - (z.port d σ T).line j r =
       (z.top j.castSucc + (γ j.castSucc - σ j) / r) - (d - z.off) * (z.h*T) := by
-  grind [curve_line, port_line, Fin.val_castSucc]
+  rw [curve_line, port_line, Fin.val_castSucc, add_sub_add_comm, ← sub_mul,
+    add_sub_add_right_eq_sub, ← neg_sub d, neg_mul, neg_add_eq_sub, sub_div, add_sub_assoc]
 
 theorem full (T r : ℝ) : (z.curve γ T).full r = max 0 ((1 - z.B.lo / r) * (z.h*T^2)) := by
-  grind [curve, Curve.full]
+  simp only [curve, Curve.full]
+  rw [sub_mul, one_mul, ← mul_div_right_comm, mul_comm z.B.lo]
 
 variable {r : ℝ}
 
@@ -315,19 +321,26 @@ private theorem eventually_tail :
     ∀ᶠ T in atTop, ∀ r, z.B.lo ≤ r → 2 * (bandAt z.B j.val).hi ≤ r →
       (z.curve γ T).cap r ≤ (z.port z.off σ T).line j r := by
   filter_upwards [eventually_ge_atTop 0,
-    z.eventually_step (show (0:ℝ) < 1/2 by norm_num)
+    z.eventually_step (half_pos zero_lt_one)
       (z.top j.succ + |γ j.succ - σ j| / z.B.lo)]
     with T hT h r hb hr
   refine ((z.curve γ T).cap_le_line r j.succ).trans ?_
   rw [curve_line, port_line]
-  have hdiv : (bandAt z.B j.val).hi / r ≤ 1 / 2 :=
-    (div_le_iff₀ (z.B.pos.trans_le hb)).mpr (by linarith_grobner)
-  have hgap : lead z.B j.succ.val r - lead z.B j.val r ≤ -(1 / 2) := by
-    rw [Fin.val_succ, lead_succ]
-    linarith_grobner
-  have hb' := z.div_bound hb (γ j.succ - σ j)
-  rw [sub_div] at hb'
-  linarith_grobner [mul_le_mul_of_nonneg_right hgap (mul_nonneg z.pos.le hT)]
+  -- Past twice the upper endpoint, the next lead is cheaper by at least half a step.
+  have hdiv : (bandAt z.B j.val).hi / r ≤ 1 / 2 := by
+    rw [div_le_div_iff₀ (z.B.pos.trans_le hb) zero_lt_two, one_mul, mul_comm]
+    exact hr
+  have hgap : lead z.B j.succ.val r + 1 / 2 ≤ lead z.B j.val r := by
+    rw [← sub_nonpos, add_sub_right_comm, Fin.val_succ, lead_succ,
+      sub_add_eq_add_sub, sub_nonpos]
+    exact (add_le_add hdiv le_rfl).trans_eq (add_halves _)
+  have hshift : z.top j.succ + γ j.succ / r ≤ (1/2) * (z.h*T) + σ j / r := by
+    rw [← sub_le_iff_le_add, add_sub_assoc, ← sub_div]
+    exact (add_le_add le_rfl (z.div_bound hb _)).trans h
+  refine (add_le_add le_rfl hshift).trans ?_
+  rw [← add_assoc, ← add_mul, add_assoc z.off]
+  exact add_le_add
+    (mul_le_mul_of_nonneg_right (add_le_add le_rfl hgap) (mul_nonneg z.pos.le hT)) le_rfl
 
 private theorem eventually_bounded :
     ∃ f : ℝ → ℝ, Window 0 f ∧ ∀ᶠ T in atTop,
@@ -396,7 +409,7 @@ theorem reduction_eq (T r : ℝ) : z.reduction γ T r = (z.curve γ T).cap r - (
 theorem line_shift (T r : ℝ) (j : Fin (N+1)) :
     (z.curve γ T).line j r - (z.curve 0 T).line j r = γ j / r := by
   rw [curve_line, curve_line, Pi.zero_apply, zero_div]
-  abel
+  rw [add_zero, add_sub_add_left_eq_sub, add_sub_cancel_left]
 
 private theorem reduction_le {K : ℝ} (hK : ∀ j, |γ j| ≤ K) (T : ℝ) {r : ℝ} (hr : 0 < r) :
     |z.reduction γ T r| ≤ K / r := by
@@ -456,12 +469,15 @@ theorem tends_reduction :
     · exact (integrable_indicator_iff measurableSet_Ici).mpr
         ((logHaar_integrableOn_Ici_inv z.B.pos).const_mul _)
   have hm (j : Fin (N+1)) : MeasurableSet (region z.B j) := by
-    grind [region, measurableSet_Ici, Band.measurableSet]
+    unfold region
+    split
+    · exact measurableSet_Ici
+    · exact Band.measurableSet _
   unfold limiting
   rw [integral_finsetSum, Finset.sum_div]
   · refine Finset.sum_congr rfl fun j _ => ?_
     rw [integral_indicator (hm _), integral_const_mul, integral_region_inv]
-    grind only
+    rw [← mul_div_assoc, mul_comm]
   · intro j _
     exact (integrable_indicator_iff (hm _)).mpr
       (((logHaar_integrableOn_Ici_inv z.B.pos).mono_set (region_subset ..)).const_mul _)

@@ -384,7 +384,7 @@ theorem Symmetry.act (h : C.Symmetry q S) (hw : C.Near q w)
       ((C.stage n).c.comap e).Sim L.int (C.stage n).c ∧
       ∀ j x, (block s d w).act (fun j => rep (d j) G.val) j x =
         block s d w'.val j (e x) := by
-  obtain ⟨e,he,hg⟩ := h n G
+  obtain ⟨e,action⟩ := h n G
   let m i := (G.val i).val
   let w' : Data L X I n := fun x i => m i *ᵥ w (e.symm x) i
   have ne : C.Near q w' := by
@@ -393,9 +393,9 @@ theorem Symmetry.act (h : C.Symmetry q S) (hw : C.Near q w)
     unfold w'
     rw [e.symm_apply_apply, ← sub_add_sub_cancel _ ((m i *ᵥ C.data n x i) r)]
     exact (L.ultra _ _).trans (max_le
-      (close_mul L.ultra (G.2 i).1 (exp_pos _).le (hw x i) _) (hg x i r))
+      (close_mul L.ultra (G.2 i).1 (exp_pos _).le (hw x i) _) (action.2 x i r))
   have g := C.stage_gen n
-  refine ⟨⟨w',ne⟩,e,(g.le_iff (g.comap e)).mp he,fun j x => ?_⟩
+  refine ⟨⟨w',ne⟩,e,(g.le_iff (g.comap e)).mp action.1,fun j x => ?_⟩
   simp [Lines.act, block_eq, rep_action, w', m, mulVec_smul]
 
 end Scene
@@ -485,7 +485,7 @@ theorem decouple [Costs] [Nonempty X] [Nonempty Y] (A : Env X) (B : Env Y)
   have affine t (ht : t ≤ d-h) :
       (r.shift (up t) + c.comap snd).cost (A.prod B) = b.cost A + A.drift (up t) + c.cost B := by
     have free w hs := hd (show (A.prod B).Typed I snd from hI.post _) w hs {up (h+t)}
-      (by simpa [temp_up] using (show ∀ _s ∈ I, h+t ≤ d from fun _ _ => by linarith_grobner))
+      (by simpa [temp_up] using (show ∀ _s ∈ I, h+t ≤ d from fun _ _ => le_sub_iff_add_le'.mp ht))
     rw [← Costs.cost_shift _ hb, ← Costs.cost_prod _ _ (hb.shift _) hc,
       ← free _ (sep' _), ← free _ ((hb.shift _).prod hc), taps_singleton,
       up_add, ← shift_tap, comap_shift, add_right_comm, ← add_shift, eq, add_shift,
@@ -497,10 +497,19 @@ theorem decouple [Costs] [Nonempty X] [Nonempty Y] (A : Env X) (B : Env Y)
     (sep' _) (sep' _) (sep' _)
   have drift : A.drift (up (t+t)) = A.drift (up t) + A.drift (up t) := by
     simpa only [one_smul, one_mul, up_add] using Costs.drift_mix A 1 1 (up t) (up t)
-  rw [smul_zero, zero_add, ← up_mul, show 1/2*(t+t) = t by grobner, shift_zero,
+  rw [smul_zero, zero_add, ← up_mul, show 1/2*(t+t) = t by
+      rw [one_div, inv_mul_eq_div, ← two_mul, mul_div_cancel_left₀ _ two_ne_zero], shift_zero,
     affine t (min_le_left ..), affine (t+t) (add_le_of_nonpos_of_le (min_le_right ..)
       (min_le_left ..)), drift] at slide
-  linarith_grobner only [slide]
+  -- At the midpoint, each copy of the drift cancels against one
+  -- of the two endpoint contributions.
+  have cancel (x y z t : ℝ) (h : x + t + y ≤ (1-1/2)*z + 1/2*(x+(t+t)+y)) :
+      x + y ≤ z := by
+    rw [sub_half, ← mul_add, one_div, inv_mul_eq_div, le_div_iff₀ zero_lt_two, mul_two,
+      add_right_comm x t y, add_right_comm x (t+t) y, add_add_add_comm (x+y) t (x+y) t,
+      ← add_assoc z, add_le_add_iff_right, add_le_add_iff_right] at h
+    exact h
+  exact cancel _ _ _ _ slide
 
 private abbrev Integral (z : X → L.K) := ∀ x, L.av (z x) ≤ 1
 
@@ -565,10 +574,11 @@ theorem transfer [Costs] [Nonempty X] [Nonempty Y]
     simp only [A', Env.prod_rel, Env.atom_rel, e, Equiv.prodCongrRight_apply]
     exact and_congr_right fun h =>
       imp_congr_right fun hl => by rw [ht.mono hl h, EmbeddingLike.apply_eq_iff_eq]
-  rw [← Costs.cost_prod _ _ ((hc.add_right _).add_right _) ((sep_tap _).add_right _),
-    ← Costs.cost_iso iso (((hc.add_right _).add_right _).prod ((sep_tap _).add_right _))]
-  refine FrameLE.cost ?_ _ (sep hr ((sep_tap _).add_right _))
-    ((((hc.add_right _).add_right _).prod ((sep_tap _).add_right _)).comap e.injective)
+  have base := (hc.add_right ((Leg.series L z pen).atSite (up h))).add_right (tap L d z)
+  have model := (sep_tap d).add_right ((Leg.power L y).atSite (up h))
+  have product := base.prod model
+  rw [← Costs.cost_prod _ _ base model, ← Costs.cost_iso iso product]
+  refine FrameLE.cost ?_ _ (sep hr ((sep_tap _).add_right _)) (product.comap e.injective)
   rw [comap_add, comap_add, comap_comap, comap_comap, show fst ∘ e = fst from rfl]
   simp only [r, comap_add, comap_tap, Function.id_comp, Leg.comap_atSite,
     Leg.comap_power hy, Leg.comap_series hy h0 hm, Leg.comap_series hz h0 hm]

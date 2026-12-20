@@ -140,8 +140,9 @@ theorem fiber [SparseGenus] (hw : 0 < w) (hg : GateOK G S)
     rw [Int.cast_prod]
     simpa only [Fintype.prod_sigma, Int.cast_prod] using hc
   · unfold Params.C Params.bits
-    ring_nf
-    lia
+    rw [← add_mul, ← add_mul]
+    exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
+      (Nat.add_le_add_right (Nat.le_add_left _ _) _))
 
 variable [HasOpenLift] [SparseGenus]
 
@@ -171,7 +172,14 @@ theorem bounds (hw : 0 < w) (ht : 4*p.a*p.K * ∑ i, b i ≤ N)
       exact Finset.sum_congr rfl fun i _ => (P i).terms
     simp only [Params.allowance, Finset.sum_add_distrib,
       ← Finset.mul_sum, terms, sum_mass P] at cost
-    grind only
+    -- The two exceptional tails share the last quarter of the budget.
+    have tail := Nat.add_le_add lo hi
+    rw [← Nat.mul_add, ← Nat.mul_add, ← Nat.two_mul] at tail
+    have cover := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hv ht) har)
+      (Nat.le_of_mul_le_mul_left tail (by decide))
+    rw [mul_assoc] at cost
+    exact Nat.le_of_mul_le_mul_left ((cost.trans cover).trans_eq (by
+      simp only [Nat.succ_mul, Nat.zero_mul, Nat.zero_add])) (by decide)
   · unfold Params.depth
     push_cast
     simpa only [neg_mul] using lower
@@ -186,7 +194,8 @@ theorem budgeted (hw : 0 < w) (ht : 4*p.a*p.K * ∑ i, b i ≤ N) {N' : ℕ}
   intro ha
   let c i := (A i).back ((pr i).cfg (u i))
   obtain ⟨hv,he⟩ := bounds h hw ht (c := c) (fun i => ⟨(pr i).cfg (u i),rfl⟩) ha
-  exact ⟨Nat.le_of_mul_le_mul_left (hv.trans hf) p.apos, le_trans (by lia) he⟩
+  exact ⟨Nat.le_of_mul_le_mul_left (hv.trans hf) p.apos,
+    le_trans (neg_le_neg (Int.ofNat_le.mpr hd)) he⟩
 
 theorem near {P : ℤ → Prop} (hw : 0 < w) (ht : ∑ i, b i ≤ N) (hg : GateOK G S)
     (hb : Budgeted (fun i => (L i).full) G x j p.q N P) :
@@ -338,7 +347,7 @@ theorem advance [HasPanelCert] [HasOpenLift] [SparseGenus]
     Nonempty (p.Stage m z t s S (r+1)) := by
   have hw := π.basic_width r
   have h4 : 4 ≤ width t s r := by have := p.kpos; lia
-  have hpos : 0 < width t s r := by lia
+  have hpos : 0 < width t s r := Nat.lt_of_lt_of_le (by decide) h4
   choose L ref ready using fun x =>
     reset (u.well x) h4 (hb x) sep hsep (π.labels_ok hr.le u.dim_le)
   choose A h using fun x =>
@@ -355,7 +364,7 @@ theorem advance [HasPanelCert] [HasOpenLift] [SparseGenus]
     invariant := ?_
   }⟩
   · rw [extended_card]
-    exact (Nat.add_le_add_right u.dim_le 4).trans (by unfold dim; lia)
+    simpa only [dim, Nat.mul_succ, Nat.add_assoc] using Nat.add_le_add_right u.dim_le 4
   · intro x
     rw [width, cap, area, pow_succ', pow_succ', pow_succ', mul_assoc, mul_assoc, mul_assoc]
     exact (h x).well hw (π.buffer_le_cap hr.le)
@@ -373,7 +382,7 @@ theorem advance [HasPanelCert] [HasOpenLift] [SparseGenus]
     · rw [← Kit.Refines.value (fun i => refines (a i))] at hn
       have drop := π.quota_drop hr
       exact hn.trans_budget (Step.near (fun i => h (a i)) hpos ht' u.ok hb') drop (by lia)
-    · rw [ite_eq_right (by lia)]
+    · rw [ite_eq_right (Nat.succ_ne_zero _)]
       exact Step.budgeted (fun i => h (a i)) hpos ht (p.quota_step _ _ hr).le (π.depth_ok hr.le)
 
 theorem finish (u : p.Stage m z t s S s.T) : Nonempty (Compression s z t S) := by

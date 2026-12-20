@@ -152,9 +152,13 @@ theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
   let s := T.s + Pi.single i (Pi.single j t)
   have hs : 0 ≤ s := by
     intro u v
-    have := T.hs u v
-    simp only [s, Pi.add_apply, Pi.single_apply, ite_apply, Pi.zero_apply]
-    grind
+    by_cases hu : u = i
+    · subst u
+      by_cases hv : v = j
+      · subst v
+        simpa [s, add_comm] using neg_le_iff_add_nonneg.mp ht'
+      · simpa [s, hv] using (T.hs i v).le
+    · simpa [s, hu] using (T.hs u v).le
   let M := plain T.L T.b s
   have eq : T.cost M - T.cost T.raw = Asymptotic.const _ (f t) := by
     rw [cost, cost, cost_plain _ _ _ T.rate _ _ _ _ hs,
@@ -172,7 +176,7 @@ theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
     (fun i j => div_nonneg (hs i j) hp.le))
   rw [Finset.sum_comm]
   simp [scores, zoom, s, Pi.single_apply, ite_apply, add_div, ite_div, mul_ite, Report.frac]
-  exact le_of_eq (by grobner)
+  rw [← mul_div_assoc, mul_div_right_comm]
 
 variable (T)
 
@@ -213,7 +217,9 @@ theorem Valid.loss (hr : T.Valid r) (j : J) : Tendsto (T.loss r j) T.full (𝓝 
   refine Finset.sum_congr rfl fun i _ => ?_
   unfold cut Report.frac
   field_simp
-  grind
+  rw [sq_sqrt hz.le, mul_sub, ← mul_assoc, ← mul_assoc, ← mul_assoc,
+    mul_left_comm _ (T.zoom z), mul_self_sqrt hz.le]
+  grobner
 
 omit [Costs] in
 theorem wire : Tendsto (fun z => Scene.budget I T.d T.h (T.zoom z)) T.full (𝓝 0) := by
@@ -263,10 +269,20 @@ theorem gain [DecidableEq I] (M : Legs J I T.L)
   rw [← Asymptotic.outer_le (v := rear), Asymptotic.outer_const, diff_outer,
     ← Asymptotic.mk_eq_const.mpr t]
   apply Asymptotic.mk_mono
-  filter_upwards [hr, T.pos, T.tendsto_flat.eventually bonus, T.tendsto_outer.eventually ok,
-    T.eventually_ok] with z hz hp bonus ok he
-  rw [diff, sub_le_iff_le_add, sub_add_eq_add_sub, le_sub_iff_add_le,
-    sub_add_eq_add_sub, add_comm (∑ _, _), ← sub_add_eq_add_sub]
+  refine (hr.and (T.pos.and ((T.tendsto_flat.eventually bonus).and
+    ((T.tendsto_outer.eventually ok).and T.eventually_ok)))).mono fun z h => ?_
+  have hz := h.1
+  have hp := h.2.1
+  have bonus := h.2.2.1
+  have ok := h.2.2.2.1
+  have he := h.2.2.2.2
+  -- Move the raw cost and the budget to the opposite sides, and
+  -- substitute a lower bound on the total gain.
+  have account {a b c d x y : ℝ} (hle : x ≤ y) (h : a - b + y ≤ c + d) :
+      x - b - d ≤ c - a := by
+    rw [sub_le_iff_le_add, sub_add_eq_add_sub, le_sub_iff_add_le,
+      sub_add_eq_add_sub, add_comm x, ← sub_add_eq_add_sub]
+    exact (add_le_add le_rfl hle).trans h
   let L := T.L z.1.1
   let : CharZero L.lab.K := inferInstanceAs (CharZero B)
   have cut_pos : 0 < T.cut z := by unfold cut; positivity
@@ -274,8 +290,7 @@ theorem gain [DecidableEq I] (M : Legs J I T.L)
     (Rear.symmetry _ _ _ _ _ _ he.1)
     cut_pos he.2 p.property L.av_p_lt (sqrt_pos.mpr hp) (M z.1) (g z.1.1)
     (fun j => (load_net ..).mpr (bonus j)) (fun j => (ok j).1)
-  exact le_trans (add_le_add le_rfl (Finset.sum_le_sum fun j _ => sub_le_sub ((ok j).2 ..)
-    le_rfl)) bound
+  exact account (Finset.sum_le_sum fun j _ => sub_le_sub ((ok j).2 ..) le_rfl) bound
 
 end Trial
 end OAI.NumberTheory.Beal.Degree

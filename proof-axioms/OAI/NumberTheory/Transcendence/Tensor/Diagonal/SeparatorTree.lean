@@ -156,9 +156,10 @@ theorem exists_valid [Finite V] (hm : Nat.card V ≤ M) (hg : G.Preconn)
       | h z ih =>
         rcases hk.eq_or_lt with he | h
         · exact ⟨z, he.symm⟩
-        have e : root z = false := Bool.eq_false_iff.mpr fun t => by have := zero z t; omega
+        have e : root z = false :=
+          Bool.eq_false_iff.mpr fun t => (Nat.ne_of_gt (Nat.zero_lt_of_lt h)) (zero z t)
         obtain ⟨i, hi⟩ := down z e
-        exact ih _ (Nat.lt_of_succ_le hi.symm.le) (by omega)
+        exact ih _ (Nat.lt_of_succ_le hi.symm.le) (Nat.le_of_lt_succ (h.trans_le hi.le))
     choose f hf using fun k : Fin (d v + 1) => surj k v (Nat.le_of_lt_succ k.isLt)
     have h := Nat.card_le_card_of_injective f
       (fun i j e => Fin.ext ((hf i).symm.trans ((congrArg d e).trans (hf j))))
@@ -196,7 +197,8 @@ theorem totals (h : Valid G root p) (wt : V → ℕ) : ∃! s, Totals G p wt s :
       have bound : depth (p (G.flip (v, i)).1) < M := (p _).1.isLt
       apply hab
       change M - depth _ < M - depth _
-      omega
+      exact Nat.sub_lt_sub_left (Nat.lt_trans (Nat.lt_of_succ_le eq.le) bound)
+        (Nat.lt_of_succ_le eq.le)
   · rfl
 
 theorem Totals.root_val [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
@@ -229,7 +231,8 @@ theorem Totals.bound [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
   rw [ht v] at ih
   have single : subpay G p s v i ≤ ∑ j, subpay G p s v j :=
     Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
-  grind [subpay]
+  rw [subpay, ite_eq_left hc] at single
+  exact single.trans ((Nat.le_add_left _ _).trans ih)
 
 /-! ## Names by intervals -/
 
@@ -275,10 +278,12 @@ theorem window (w : Fin M → ℕ) (x : ℕ) (h : x < ∑ i, w i) :
     rw [Fin.sum_univ_succ] at h
     by_cases hx : x < w 0
     · exact ⟨0, by simp [hx]⟩
-    obtain ⟨i, lo, hi⟩ := ih (fun j => w j.succ) (x - w 0) (by omega)
+    have hx' := Nat.le_of_not_lt hx
+    obtain ⟨i, lo, hi⟩ := ih (fun j => w j.succ) (x - w 0) ((Nat.sub_lt_iff_lt_add' hx').mpr h)
     refine ⟨i.succ, ?_⟩
     simp only [Fin.sum_univ_succ, Fin.succ_pos, ↓reduceIte, Fin.succ_lt_succ_iff]
-    omega
+    rw [Nat.add_assoc]
+    exact ⟨(Nat.le_sub_iff_add_le' hx').mp lo, (Nat.sub_lt_iff_lt_add' hx').mp hi⟩
 
 theorem Prefix.window (hn : Prefix G root p s n) (ht : Totals G p (fun _ => 1) s)
     (x) (v : V) (lo : n v ≤ x) (hi : x < n v + s v) : ∃ y, n y = x := by
@@ -287,17 +292,24 @@ theorem Prefix.window (hn : Prefix G root p s n) (ht : Totals G p (fun _ => 1) s
     rcases lo.eq_or_lt with e | h
     · exact ⟨v, e⟩
     rw [ht v] at hi
-    obtain ⟨i, hlo, hhi⟩ := Parent.window (subpay G p s v) (x - n v - 1)
-      (show x - n v - 1 < ∑ i, subpay G p s v i by dsimp only at hi; omega)
-    have hc : child G p v i := by grind [subpay]
+    rw [← Nat.add_assoc] at hi
+    obtain ⟨i, hlo, hhi⟩ := Parent.window (subpay G p s v) (x - (n v + 1))
+      ((Nat.sub_lt_iff_lt_add' h).mpr hi)
+    have hc : child G p v i := by
+      by_contra hnc
+      rw [subpay, ite_eq_right hnc, Nat.add_zero] at hhi
+      exact hhi.not_ge hlo
     rw [subpay, ite_eq_left hc] at hhi
     change (∑ j : Port, if j < i then subpay G p s v j else 0) ≤ _ at hlo
     change _ < (∑ j : Port, if j < i then subpay G p s v j else 0) + _ at hhi
     apply ih (G.flip (v, i)).1
     · change x - n _ < x - n v
       rw [(hn v).2 i hc, start]
-      omega
-    all_goals rw [(hn v).2 i hc, start]; omega
+      exact Nat.sub_lt_sub_left h (Nat.lt_add_of_pos_right (Nat.le_add_right 1 _))
+    · rw [(hn v).2 i hc, start, ← Nat.add_assoc]
+      exact (Nat.le_sub_iff_add_le' h).mp hlo
+    · rw [(hn v).2 i hc, start, ← Nat.add_assoc, Nat.add_assoc (n v + 1)]
+      exact (Nat.sub_lt_iff_lt_add' h).mp hhi
 
 theorem Prefix.numbering [Fintype V] (hn : Prefix G root p s n)
     (hp : Valid G root p) (ht : Totals G p (fun _ => 1) s) (hr : ∃! x, root x = true) :
@@ -330,7 +342,7 @@ theorem row_card (M t u X : ℕ) (hX : 2 ≤ X) (h : M ≤ X) (ht : t + 1 ≤ X^
     _ ≤ X * X^2 * (X^2 * X^2) := Nat.mul_le_mul (Nat.mul_le_mul h b) (Nat.mul_le_mul ht hu)
     _ = X^7 := by simp only [← pow_add]; rw
       [show X * X^2 = X^(2+1) by rw [pow_succ X 2, mul_comm], ←pow_add]
-    _ ≤ X^10 := Nat.pow_le_pow_right (by omega) (by decide)
+    _ ≤ X^10 := Nat.pow_le_pow_right (Nat.lt_of_lt_of_le (by decide) hX) (by decide)
 
 variable {t u : ℕ}
 
@@ -372,9 +384,10 @@ def sumScheme (M B : ℕ) : SumScheme M B where
   alphabet := Row M (M*B) (M*B+1)
   finite := inferInstance
   card := by
-    have ht : M*B + 1 ≤ (M+B+2)^2 := by rw
-      [pow_two, mul_add, mul_add, add_mul, add_mul, add_mul, add_mul]; omega
-    exact row_card _ _ _ _ (by omega) (by omega) ht ht
+    have ht : M*B + 1 ≤ (M+B+2)^2 := by
+      rw [pow_two]
+      exact Nat.succ_le_of_lt (Nat.mul_lt_mul_of_lt_of_lt (by lia) (by lia))
+    exact row_card _ _ _ _ (Nat.le_add_left _ _) (by lia) ht ht
   test := CountCheck
   total r := r.2.2.val
   valid {V} _ G root hm hr hg wt hw := by
@@ -401,8 +414,10 @@ def nameScheme (M : ℕ) : NameScheme M where
   alphabet := Row M M M
   finite := inferInstance
   card := by
-    have ht : M+1 ≤ (M+2)^2 := by rw [pow_two, mul_add]; omega
-    exact row_card _ _ _ _ (by omega) (by omega) ht (by omega)
+    have ht : M+1 ≤ (M+2)^2 :=
+      (Nat.le_succ _).trans (Nat.le_self_pow (by decide) _)
+    exact row_card _ _ _ _ (Nat.le_add_left _ _) (Nat.le_add_right _ _) ht
+      ((Nat.le_succ _).trans ht)
   test := NameCheck
   name r := r.2.2
   valid {V} _ G root hm hr hg := by

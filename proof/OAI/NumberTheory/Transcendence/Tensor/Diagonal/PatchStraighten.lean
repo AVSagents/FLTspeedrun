@@ -100,15 +100,16 @@ structure Spot (P : Polygon N w s) (k : ℕ) where
   cost (f) : P.web.cost f = core.cost f + k * q.cross f
 
 theorem spot (h : ¬ Noncrossing (P.web.Fat k)) : Nonempty (P.Spot k) := by
-  unfold Noncrossing at h
-  push Not at h
-  obtain ⟨_,_,_,_,ab,bc,cd,⟨e,rfl,rfl,he⟩,⟨p,rfl,rfl,hp⟩,_⟩ := h
-  obtain ⟨a,c,W,la,lc,dW,okW,costW⟩ := P.web.split he
+  by_contra none
+  apply h
+  rintro _ _ _ _ ab bc cd ⟨e,rfl,rfl,he⟩ ⟨p,rfl,rfl,hp⟩
+  apply none
+  obtain ⟨a,c,W,la,lc,dW,diag₁⟩ := P.web.split he
   have hwp : k ≤ W.d p := by rwa [dW p (fun e => ab.ne (congrArg _ e.symm))]
-  obtain ⟨b,d,V,lb,ld,_,okV,costV⟩ := W.split hwp
+  obtain ⟨b,d,V,lb,ld,_,diag₂⟩ := W.split hwp
   refine ⟨⟨⟨_,_,_,_,ab,bc,cd,p.lt⟩, a,b,c,d,la,lb,lc,ld,V,fun z => ?_,fun f => ?_⟩⟩
-  · rw [okW,okV,and_assoc,@and_comm (b z = d z)]
-  · rw [costW,costV,Quad.cross]
+  · rw [diag₁.1,diag₂.1,and_assoc,@and_comm (b z = d z)]
+  · rw [diag₁.2,diag₂.2,Quad.cross]
     change _ = _ + k * (f e + f p)
     rw [add_assoc, mul_add, add_comm (k * f p)]
 
@@ -219,14 +220,14 @@ theorem new_web :
   let W : Web N (spt.New t) := ⟨fun e =>
     let d := spt.core.strand e
     ⟨d.d, _, _, spt.lift t d.la, spt.lift t d.lb⟩⟩
-  obtain ⟨W₁,ok₁,c₁⟩ := W.add (e := spt.q.e12) ⟨t.u, _, _, ha.post Prod.fst, hb.post Prod.fst⟩
-  obtain ⟨W₂,ok₂,c₂⟩ := W₁.add (e := spt.q.e34) ⟨t.u, _, _, hc.post Prod.fst, hd.post Prod.fst⟩
-  obtain ⟨W₃,ok₃,c₃⟩ := W₂.add (e := spt.q.e23) ⟨t.v, _, _, hb.post Prod.snd, hc.post Prod.snd⟩
-  obtain ⟨W₄,ok₄,c₄⟩ := W₃.add (e := spt.q.e14) ⟨t.v, _, _, ha.post Prod.snd, hd.post Prod.snd⟩
+  obtain ⟨W₁,h₁⟩ := W.add (e := spt.q.e12) ⟨t.u, _, _, ha.post Prod.fst, hb.post Prod.fst⟩
+  obtain ⟨W₂,h₂⟩ := W₁.add (e := spt.q.e34) ⟨t.u, _, _, hc.post Prod.fst, hd.post Prod.fst⟩
+  obtain ⟨W₃,h₃⟩ := W₂.add (e := spt.q.e23) ⟨t.v, _, _, hb.post Prod.snd, hc.post Prod.snd⟩
+  obtain ⟨W₄,h₄⟩ := W₃.add (e := spt.q.e14) ⟨t.v, _, _, ha.post Prod.snd, hd.post Prod.snd⟩
   refine ⟨W₄, fun z => ?_, fun f => ?_⟩
-  · simp only [ok₄,ok₃,ok₂,ok₁,and_assoc]
+  · simp only [h₄.1,h₃.1,h₂.1,h₁.1,and_assoc]
     rfl
-  · simp only [c₄,c₃,c₂,c₁,Quad.horiz,Quad.vert,mul_add,add_assoc]
+  · simp only [h₄.2,h₃.2,h₂.2,h₁.2,Quad.horiz,Quad.vert,mul_add,add_assoc]
     rfl
 
 /-- Polygon after installing one term of the crossing resolution. -/
@@ -366,13 +367,15 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
         (Nat.mul_le_mul_left 2 (Nat.le_add_right C _)))
     obtain ⟨S⟩ := spot plan
     obtain ⟨r,t,hr,test⟩ := hw
-    choose Q hQ drop eq using fun i => S.child (t i) hk hP
+    -- Resolve each term, then apply the induction hypothesis to its
+    -- smaller polygon. Keep each family of test functions together.
+    choose Q hQ using fun i => S.child (t i) hk hP
     rw [Nat.succ_mul] at hen
-    choose I fin v hc ht hb htest using fun i => child s hs hsN (Q i) (hQ i)
-      (Nat.add_lt_add_iff_right.mp ((drop i).trans_lt hen))
-    refine ⟨Sigma I, inferInstance, fun p => v p.1 p.2, ?_, fun p => ht p.1 p.2, ?_, ?_⟩
+    choose I fin v hv using fun i => child s hs hsN (Q i) (hQ i).1
+      (Nat.add_lt_add_iff_right.mp ((hQ i).2.1.trans_lt hen))
+    refine ⟨Sigma I, inferInstance, fun p => v p.1 p.2, ?_, fun p => (hv p.1).2.1 p.2, ?_, ?_⟩
     · rw [Fintype.card_sigma]
-      refine (Finset.sum_le_sum (fun i _ => hc i)).trans ?_
+      refine (Finset.sum_le_sum (fun i _ => (hv i).1)).trans ?_
       rw [Finset.sum_const, smul_eq_mul, Finset.card_univ, Fintype.card_fin]
       refine (Nat.mul_le_mul_right _ hr).trans ?_
       rw [← pow_add]
@@ -385,7 +388,7 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
       exact Nat.mul_div_le ..
     · intro p x
       rw [Nat.mul_succ, add_comm (4*depth), ← add_assoc]
-      exact hb p.1 p.2 x
+      exact (hv p.1).2.2.1 p.2 x
     intro f hf zero
     have pull (u : P.All.el → ℤ) :
         ∑ z : Bdy w s × P.Ω.el, f z.1 * S.kernel z * u z =
@@ -411,10 +414,11 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
       apply pow_le_pow_right₀ (by decide)
       change _ ≤ R*k
       rw [show R*k = (2*N+C+A+C)*(2*J*k) from mul_assoc ..]
-      exact le_trans (le_of_eq (by grobner)) (Nat.mul_le_mul_left _ (div_lower w J hJ ge))
+      refine le_trans (le_of_eq ?_) (Nat.mul_le_mul_left _ (div_lower w J hJ ge))
+      rw [mul_right_comm 2 w N, ← add_mul, ← add_mul, ← add_mul, ← add_assoc (2*N+C)]
     · intro i
-      have h := htest i f hf (fun j => zero ⟨i,j⟩)
-      simp_rw [eq] at h
+      have h := (hv i).2.2.2 f hf (fun j => zero ⟨i,j⟩)
+      simp_rw [(hQ i).2.2] at h
       exact (pull (S.resolved (t i))).trans h
 
 theorem straighten (cross : CrossingRule) (N C : ℕ) :

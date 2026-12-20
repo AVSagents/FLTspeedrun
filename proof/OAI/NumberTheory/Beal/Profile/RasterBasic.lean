@@ -52,7 +52,8 @@ lemma bend_sup (h k : ℝ) (f g : ℝ → ℝ) : bend h k (f ⊔ g) = bend h k f
 
 lemma bend_shift (h k : ℝ) (f : ℝ → ℝ) (t : ℝ) :
     bend (h + t) k (fun r => f r + t) = fun r => bend h k f r + t := by
-  grind [add_sub_right_comm, max_add_add_right, bend]
+  funext r
+  rw [bend, bend, add_sub_right_comm, max_add_add_right]
 
 /-! ### Bose costs -/
 
@@ -114,12 +115,23 @@ lemma cost_triangle (hf : Radial a f) (hg : Radial a g) (hj : Radial a j) :
     cost μ f j ≤ cost μ f g + cost μ g j := by
   rw [cost, cost, cost, ← integral_add (cost_int μ hf hg) (cost_int μ hg hj)]
   apply integral_le μ (cost_int μ hf hj) ((cost_int μ hf hg).add (cost_int μ hg hj))
-  exact fun _ _ => by simp only [Pi.add_apply]; grind
+  intro r _
+  -- Split the signed increment at g, then take positive parts.
+  apply max_le _ (add_nonneg (le_max_right ..) (le_max_right ..))
+  exact (sub_add_sub_cancel (f r) (g r) (j r)).symm.le.trans
+    (add_le_add (le_max_left ..) (le_max_left ..))
 
 lemma cost_bend_le (hf : Radial a f) (hg : Radial a g) (hh : a ≤ h) (hk : 0 ≤ k) :
     cost μ (bend h k f) (bend h k g) ≤ cost μ f g := by
   apply integral_le μ (cost_int μ (radial_bend hf hh hk) (radial_bend hg hh hk)) (cost_int μ hf hg)
-  simpa [bend] using fun _ _ => by grind
+  intro r _
+  -- Applying a common floor cannot increase the positive difference.
+  refine max_le (sub_le_iff_le_add'.mpr ?_) (le_max_right ..)
+  apply max_le
+  · exact le_add_of_le_of_nonneg (le_max_left ..) (le_max_right ..)
+  · refine (sub_le_iff_le_add'.mp ?_).trans (add_le_add (le_max_right ..) le_rfl)
+    rw [sub_sub_sub_cancel_right]
+    exact le_max_left ..
 
 lemma cost_mono_measure (hf : Radial a f) (hg : Radial a g) {ν : Measure ℝ} (h : ν ≤ μ) :
     cost ν f g ≤ cost μ f g :=
@@ -133,13 +145,15 @@ lemma cost_sup_add_inf (hf : Radial a f) (hg : Radial a g) :
   rw [cost_base μ hs, cost_base μ hi, cost_base μ hf, cost_base μ hg,
     ← integral_add (integrable_base μ hs) (integrable_base μ hi),
     ← integral_add (integrable_base μ hf) (integrable_base μ hg)]
-  exact integral_congr μ fun r _ => by simp only [Pi.sup_apply, Pi.inf_apply]; grind
+  refine integral_congr μ fun r _ => ?_
+  rw [Pi.sup_apply, Pi.inf_apply, ← max_sub_sub_right, ← min_sub_sub_right, max_add_min]
 
 lemma cost_eq_sub (hf : Radial a f) (hg : Radial a g) :
     cost μ f g = cost μ (f ⊔ g) (fun _ => a) - cost μ g (fun _ => a) := by
   have hs : Radial a (f ⊔ g) := hf.sup hg
   rw [cost_base μ hs, cost_base μ hg, ← integral_sub (integrable_base μ hs) (integrable_base μ hg)]
-  exact integral_congr μ fun r _ => by simp only [Pi.sup_apply]; grind
+  refine integral_congr μ fun r _ => ?_
+  rw [Pi.sup_apply, sub_sub_sub_cancel_right, ← max_sub_sub_right, sub_self]
 
 end
 
@@ -230,7 +244,8 @@ lemma defect_q_tap (hs : 0 < s) (hh : a ≤ h) :
   rw [Probe.defect, q_floor hs.le hh, ← Probe.cap, cap_q hs]
   refine congrArg _ (cost_congr _ fun r _ => ?_)
   unfold line bend
-  grind
+  simp only [← max_sub_sub_right, sub_self, max_assoc]
+  rw [max_eq_right (le_max_right ..), max_eq_right ((sub_nonpos.mpr hh).trans (le_max_right ..))]
 
 end
 

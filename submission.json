@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Adds variants of linarith and nlinarith that close the final polynomial identity differently, used where they give smaller proof terms."
+  "summary": "Mathematical revisions in 56 files, among them the remainder argument for sorting blocks, polygon reconstruction, and row and column interpolation."
 }

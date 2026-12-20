@@ -414,10 +414,11 @@ private def slots (c : I → Fin 3) (i : I) : List I → ℕ
     slots c i l + if c i = 0 ∧ c a = 1 ∧ c b = 2 then 1 else 0
 
 private theorem slots_vanish (c : I → Fin 3) (i : I) (h : c i ≠ 0) :
-    ∀ l, slots c i l = 0
-  | [] => rfl
-  | [_] => rfl
-  | a :: b :: l => by simp [slots, h, slots_vanish c i h l]
+    ∀ l, slots c i l = 0 := by
+  intro l
+  induction l using List.twoStepInduction with
+  | nil | singleton => rfl
+  | cons_cons a b l ih _ => simp [slots, h, ih]
 
 
 section
@@ -438,21 +439,33 @@ private theorem colors_count (i a b : I) (ia : i ≠ a) (ib : i ≠ b) (ab : a �
     intro c d h
     simp [f] at h
     funext j
-    have e := congrFun h.2 j
-    grind
+    by_cases ji : j = i
+    · exact ji.symm ▸ h.1.1
+    by_cases ja : j = a
+    · exact ja.symm ▸ h.1.2.1
+    by_cases jb : j = b
+    · exact jb.symm ▸ h.1.2.2
+    simpa only [force, ite_eq_right ji, ite_eq_right ja, ite_eq_right jb] using congrFun h.2 j
   simpa [Fintype.card_subtype, success] using Fintype.card_le_of_injective f inj
 
 
 private theorem slots_many (i : I) : ∀ l : List I, l.Nodup → i ∉ l →
     Fintype.card (I → Fin 3) * l.length ≤
-      54 * (∑ c : I → Fin 3, slots c i l) + Fintype.card (I → Fin 3)
-  | [], _, _ => by simp
-  | [_], _, _ => by simp
-  | a :: b :: l, nod, hi => by
+      54 * (∑ c : I → Fin 3, slots c i l) + Fintype.card (I → Fin 3) := by
+  intro l
+  induction l using List.twoStepInduction with
+  | nil | singleton => simp
+  | cons_cons a b l ih _ =>
+    intro nod hi
     simp only [List.nodup_cons, List.mem_cons, not_or] at nod hi
-    have prev := slots_many i l nod.2.2 hi.2.2
+    have prev := ih nod.2.2 hi.2.2
     simp only [List.length_cons, slots, sum_add_distrib]
-    linarith_grobner [colors_count i a b hi.1 hi.2.1 nod.1.1]
+    -- Each successful pair contributes 54 slots after the scaling.
+    have pair := colors_count i a b hi.1 hi.2.1 nod.1.1
+    rw [Nat.mul_succ, Nat.mul_succ, Nat.mul_add 54, Nat.add_right_comm (54 * _)]
+    conv_rhs => rhs; rw [show 54 = 27 + 27 from rfl, Nat.add_mul]
+    rw [← Nat.add_assoc]
+    exact Nat.add_le_add (Nat.add_le_add prev pair) pair
 
 end
 
@@ -495,11 +508,18 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ} {r : (Fin n �
     simp [at_j,ab.symm,this]
   refine ⟨r', ?_, ?_, ?_, ?_, ?_⟩
   · intro t j hj
-    grind [h.green]
+    rw [at_j, ite_eq_right (show j ≠ a from fun e => hj (e.symm ▸ g))]
+    split
+    · rfl
+    · exact h.green _ _ hj
   · intro t j hj
-    grind [h.blue]
+    rw [at_j, ite_eq_right (show j ≠ b from fun e => hj (e.symm ▸ bl))]
+    split
+    · rfl
+    · exact h.blue _ _ hj
   · intro t j hj
-    grind [h.outside]
+    simp only [List.mem_cons, not_or] at hj
+    rw [at_j, ite_eq_right hj.1, ite_eq_right hj.2.1, h.outside _ _ hj.2.2]
   · simp [map_eq, h.diagonal]
 
   · intro t
@@ -509,12 +529,14 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ} {r : (Fin n �
     grobner
 
 private theorem rows (c : I → Fin 3) (i : I) : ∀ l : List I, l.Nodup →
-    ∃ r : (Fin (slots c i l) → ℚ) →ₗ[ℚ] (I → Plane), RowOk c l r
-  | [], _ => by rw [slots]; refine ⟨0, ?_, ?_, ?_, ?_, ?_⟩ <;> simp
-  | [_], _ => by rw [slots]; refine ⟨0, ?_, ?_, ?_, ?_, ?_⟩ <;> simp
-  | a::b::l, nod => by
+    ∃ r : (Fin (slots c i l) → ℚ) →ₗ[ℚ] (I → Plane), RowOk c l r := by
+  intro l
+  induction l using List.twoStepInduction with
+  | nil | singleton => intro; rw [slots]; refine ⟨0, ?_, ?_, ?_, ?_, ?_⟩ <;> simp
+  | cons_cons a b l ih _ =>
+    intro nod
     obtain ⟨ha,hb,nod⟩ := (List.nodup_cons.mp nod).imp_right List.nodup_cons.mp
-    obtain ⟨r,h⟩ := rows c i l nod
+    obtain ⟨r,h⟩ := ih nod
     rw [slots]
     by_cases success : c i = 0 ∧ c a = 1 ∧ c b = 2
     · rw [ite_eq_left success]
@@ -568,7 +590,7 @@ private theorem slot_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).
   change ((checks s l (X t), checks s l (Y t)), test (X t)) = ((0,0),0) at ht
   simp only [Prod.mk.injEq] at ht
   have he := htest (X t) (Y t)
-    (fun i j => by simp [xij]) (fun i j => by simp [yij])
+    (fun i j => (neg_sub _ _).symm) (fun i j => (neg_sub _ _).symm)
     (bal _ ht.1.1) (bal _ ht.1.2) ht.2
 
   have ar i : area ((l i).map (pair (X t i) (Y t i))) = ∑ j, t i j ^ 2 := by
@@ -579,9 +601,8 @@ private theorem slot_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).
           (hr j).blue _ _ (by simp [hi] : c i ≠ 2)]
       rw [eq, (hr i).area_sq]
     · have ti : t i = 0 := funext fun j => False.elim (by
-        have := j.isLt
-        have := slots_vanish c i hi (l i)
-        omega)
+        exact j.isLt.not_ge
+          (le_of_eq_of_le (slots_vanish c i hi (l i)) (Nat.zero_le _)))
       rw [area_axis]
       · simp [ti]
       · by_cases g : c i = 1
@@ -607,7 +628,10 @@ theorem length_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).Nodup)
   have hi := sum_le_sum (s := univ) fun c _ =>
     (sum_le_sum_of_subset s.subset_univ).trans (slot_bound s l hn off k low c)
   rw [sum_const, card_univ, smul_eq_mul] at hi
-  grind only
+  -- The coloring gives 109 times the number of vertices and 54 times the rank.
+  refine lo.trans ((Nat.add_le_add_right (Nat.mul_le_mul_left 54 hi) _).trans ?_)
+  rw [Nat.mul_left_comm 54, Nat.mul_comm s.card, ← Nat.mul_add]
+  exact Nat.mul_le_mul_left _ (by lia)
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
 

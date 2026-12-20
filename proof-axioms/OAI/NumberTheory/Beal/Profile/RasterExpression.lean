@@ -91,7 +91,8 @@ lemma lipschitz (hf : Span a f P) : ∀ᶠ s in atTop, Monotone (fun u => f u + 
   | @atom b t _ =>
     filter_upwards [eventually_ge_atTop t] with s hs x y h
     dsimp only
-    linarith_grobner only [mul_nonneg (sub_nonneg.mpr hs) (sub_nonneg.mpr h)]
+    rw [sub_add, sub_add, ← sub_mul, ← sub_mul]
+    exact sub_le_sub_left (mul_le_mul_of_nonpos_left h (sub_nonpos.mpr hs)) _
   | hi _ _ x y =>
     filter_upwards [x, y] with s x y
     simpa only [Pi.sup_apply, ← max_add_add_right] using x.max y
@@ -140,7 +141,9 @@ lemma majorant (hf : Span a f P) (hh : a ≤ h) {u : ℝ} (hu : f u ≤ h) :
       _ ≤ Q h b t := le_sup_left.trans_eq (q_floor ht.le hh)
       _ ≤ Q h (h + t * u) t := q_mono (sub_le_iff_le_add.mp hu) ht.le le_rfl
       _ ≤ Q h h 0 ⊔ Q h (h + s * u) s := by
-        have he : (1 - t / s) * h + t / s * (h + s * u) = h + t * u := by grind
+        have he : (1 - t / s) * h + t / s * (h + s * u) = h + t * u := by
+          rw [mul_add, ← add_assoc, ← add_mul, sub_add_cancel, one_mul,
+            ← mul_assoc, div_mul_cancel₀ _ hs.ne']
         have H := L.bose.query_interp (I := I) (S := S) (a := up h)
           (c := up h) (d := up (h + s * u)) le_rfl hs.le hfrac
         rw [← up_mul, ← up_mul, ← up_add, he, mul_zero, zero_add, div_mul_cancel₀ _ hs.ne'] at H
@@ -158,7 +161,8 @@ lemma layer_mono {X Y : L.Screen I S} (h : P ≤ R) (hxy : X ≤ Y) :
     intro Z; unfold Probe.defect
     rw [← sup_assoc, sup_eq_left.mpr h, sub_sub_sub_cancel_right]
   have he : R.defect (P ⊔ Y) ≤ R.defect (P ⊔ X) := Probe.defect_mono le_rfl (sup_le_sup_left hxy _)
-  grind
+  rw [e, e, le_sub_iff_add_le, sub_add_eq_add_sub, sub_le_iff_le_add] at he
+  rwa [le_sub_iff_add_le, sub_add_eq_add_sub, sub_le_iff_le_add, add_comm]
 
 omit [Bose] in
 lemma layer_pt {u r δ : ℝ} (hf : Antitone f) (hu : f u = h) (hs : 0 ≤ s) (hd : 0 ≤ δ) :
@@ -166,11 +170,19 @@ lemma layer_pt {u r δ : ℝ} (hf : Antitone f) (hu : f u = h) (hs : 0 ≤ s) (h
       max (clip b f r - (h - δ)) 0 - max (clip b f r - h) 0 := by
   rcases le_total r⁻¹ u with hl | hr
   · have : h ≤ clip b f r := (hu.ge.trans (hf hl)).trans (le_max_right ..)
-    grind
+    -- The right layer has full height δ. The left layer is at most δ.
+    rw [max_eq_left (sub_nonneg.mpr ((sub_le_self _ hd).trans this)),
+      max_eq_left (sub_nonneg.mpr this), sub_sub_sub_cancel_left, sub_sub_cancel]
+    refine sub_le_iff_le_add.mpr (max_le ?_ (add_nonneg hd (le_max_right ..)))
+    rw [add_comm δ, ← sub_le_iff_le_add, sub_sub]
+    exact le_max_left ..
   · have : line h (h + s * u) s r = h :=
       max_eq_left (by rw [div_eq_mul_inv, sub_le_iff_le_add]
                       exact add_le_add le_rfl (mul_le_mul_of_nonneg_left hr hs))
-    grind
+    -- Above the crossing the line is flat, so its contribution vanishes.
+    rw [this, sub_self, max_self]
+    exact (sub_nonpos.mpr (le_max_right ..)).trans
+      (sub_nonneg.mpr (max_le_max_right _ (sub_le_sub_left (sub_le_self _ hd) _)))
 
 /-- The upper estimate on capacity. At mesh `δ`, we lag the floor in
 the comparison integral by `δ`; then the bound follows layer by layer
@@ -207,7 +219,9 @@ lemma cap_le (hf : Span a f P) : P.cap (up a) ≤ C (cost ν (clip a f) (fun _ =
   obtain ⟨b, hb⟩ := exists_lt a
   have he : cost ν (clip a f) (fun _ => a) = cost ν (clip b f) (fun _ => a) := by
     refine cost_congr _ fun _ _ => ?_
-    grind [clip]
+    simp only [clip, ← max_sub_sub_right, sub_self, max_assoc]
+    rw [max_eq_right (le_max_right ..), max_eq_right ((sub_nonpos.mpr hb.le).trans
+      (le_max_right ..))]
   rw [he, ← Probe.defect_tap_right hf.tap_le]
   have hl : Tendsto (fun δ => a - δ) (𝓝[>] (0 : ℝ)) (𝓝 a) := by
     apply tendsto_nhdsWithin_of_tendsto_nhds
@@ -272,8 +286,16 @@ lemma through {x r : ℝ} (hh : a ≤ h) (hk : 0 ≤ k) (ha : Antitone (fun u =>
   simp only [clip]
   rw [add_mul, ← sub_sub, sub_sub_sub_cancel_right]
   have h₀ := mul_nonneg hk (inv_nonneg.mpr hr.le)
-  rcases le_total r⁻¹ x with hl | hl <;>
-    have h₁ := ha hl <;> have h₂ := hs hl <;> dsimp only at h₁ h₂ <;> grind
+  rcases le_total r⁻¹ x with hl | hl
+  · have h₁ : h ≤ f r⁻¹ - k * r⁻¹ := hx.ge.trans (ha hl)
+    have h₂ : f r⁻¹ ≤ b - s * r⁻¹ := le_sub_iff_add_le.mpr ((hs hl).trans_eq hb.symm)
+    have h₃ : a ≤ f r⁻¹ := hh.trans (h₁.trans (sub_le_self _ h₀))
+    rw [max_eq_right (h₃.trans h₂), max_eq_right h₃, max_eq_left (sub_nonneg.mpr h₂),
+      max_eq_right (h₁.trans (sub_le_sub_right h₂ _)), max_eq_right h₁, sub_sub_sub_cancel_right]
+  · have h₁ : f r⁻¹ - k * r⁻¹ ≤ h := (ha hl).trans_eq hx
+    have h₂ : b - s * r⁻¹ ≤ f r⁻¹ := sub_le_iff_le_add.mpr (hb.le.trans (hs hl))
+    rw [max_eq_right (sub_nonpos.mpr (max_le_max_left _ h₂)),
+      max_eq_left ((sub_le_sub_right h₂ _).trans h₁), max_eq_left h₁, sub_self]
 
 lemma pull (hf : Span a f P) (hh : a ≤ h) (hc : Score L c k) :
     Span h (fun u => f u - k * u) (P.pull (up h) (sc L S c)) := by

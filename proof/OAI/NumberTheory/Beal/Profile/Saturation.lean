@@ -80,10 +80,11 @@ lemma has_base_lift (n : ℕ) (hf : Radial a f) {x} (hx : Ω.Has (L.raster I .id
       simpa only [raster_pull_final hf, pow_zero, inv_one, one_mul] using hx
     exact ⟨_, (World.has_pull.mp hh).2, rfl⟩
   | succ n ih =>
-    obtain ⟨z, hz, rfl⟩ := ih
-    rw [← raster_push_trunc_succ hf, World.has_push (fun _ => W.trunc_surjective _)] at hz
-    obtain ⟨y, hy, rfl⟩ := hz
-    exact ⟨y, hy, rfl⟩
+    obtain ⟨z, hz, hz'⟩ := ih
+    have push := hz.mono (raster_push_trunc_succ hf).le
+    obtain ⟨y, hy, hy'⟩ := (World.has_push (fun _ => W.trunc_surjective _)).mp push
+    refine ⟨y, hy, Eq.trans ?_ hz'⟩
+    exact congrArg (fun z j ω => W.base (z j ω)) hy'
 
 theorem has_raster_frob (hf : Radial a f) (he : Low a (-Real.log (L.av p.val)) f)
     (q : ℕ) (hq : ∃ n : ℕ, q = p.val ^ n)
@@ -208,8 +209,7 @@ lemma propagate (hq : ∃ m : ℕ, q = p.val ^ m) (hk : Margin L q l k)
   obtain ⟨c, hc, hdiv⟩ := hk.dvd
   refine approx_of_countable _ (radial hD) p₀ ?_ (fun n => rise a b (s' n)) ?_ ?_ hε
   · intro _ _ hf hg pf pg
-    unfold p₀; rw [← raster_sup hf hg, World.has_sup]
-    exact ⟨pf, pg⟩
+    exact (World.has_sup.mpr ⟨pf, pg⟩).mono (raster_sup hf hg).ge
   · intro n
     have hs' : IsBand (s' n) :=
       hD.subset inter_subset_left (hD.measurable.inter (hs.measurable.preimage (by fun_prop)))
@@ -256,8 +256,18 @@ lemma line_cost (μ : Measure ℝ) [Spectrum μ] (hab : a < b) (hA : 0 < A) (hD 
   have h₁ := div_nonneg hs.le hr.le
   have h₂ (h : r ≤ A) : b - a ≤ (b - a) * A / r :=
     (le_div_iff₀ hr).mpr (mul_le_mul_of_nonneg_left h (sub_nonneg.mpr hab.le))
-  simp only [line, bend, rise, mem_Icc, mem_Ici]
-  grind
+  -- Before A the line is at its floor. On [A, D] the target pays b.
+  -- Beyond D we use the uniform bound b - a for the excess.
+  have bound : line a b ((b - a) * A) r ≤ b := max_le hab.le (sub_le_self _ h₁)
+  rcases le_total D r with tail | left
+  · rw [rise_of_mem _ _ (show r ∈ Ici D from tail), max_eq_right hab.le]
+    exact max_le (sub_le_sub bound (hf.le hr)) (sub_nonneg.mpr hab.le)
+  refine max_le ?_ (sub_nonneg.mpr (hg.le hr))
+  apply (sub_nonpos.mpr ?_).trans (sub_nonneg.mpr (hg.le hr))
+  rcases le_total r A with low | mid
+  · exact (max_le le_rfl (sub_le_comm.mpr (h₂ low))).trans (hf.le hr)
+  · rw [rise_of_mem _ _ (show r ∈ Icc A D from ⟨mid, left⟩), max_eq_right hab.le]
+    exact bound
 
 variable [Nonempty F]
 local notation "R" => Read L.series (fun _ => Env.atom I F)
@@ -282,15 +292,18 @@ lemma step (hl : Labels L q l) (hq : ∃ m : ℕ, q = p.val ^ m) (hk : Margin L 
   have prop : (P a (rise a b (Icc A D))).read X ≤ T(a) ⊔ S := by
     have hf : Radial 0 (rise 0 t s) := radial hs
     rw [Read.le_iff]
-    intro W x
-    rw [World.sees_sup, World.sees_tap, World.sees_read hw, World.sees_read hw]
-    rintro ⟨⟨hy, ht⟩, _, hx⟩
+    intro W x hx
+    obtain ⟨ht, hx⟩ := World.sees_sup.mp hx
+    obtain ⟨hy, ht⟩ := World.sees_tap.mp ht
+    have hx := ((World.sees_read hw).mp hx).2
     have hle : P a (rise a b s) ≤ P 0 (rise 0 t s) ⊔ Probe.tap (up a) := by
       rw [raster_raise hf ha]
       refine raster_mono (radial hs) (hf.raise ha) fun r hr => ?_
-      unfold rise
-      grind
-    exact ⟨hy, propagate hq hk hs hA h hab.le hd
+      by_cases h : r ∈ s
+      · rw [rise_of_mem _ _ h, rise_of_mem _ _ h]
+        exact max_le_max_left _ (hb.trans (le_max_right ..))
+      · exact (rise_of_notMem _ _ h).le.trans (le_max_left ..)
+    exact (World.sees_read hw).mpr ⟨hy, propagate hq hk hs hA h hab.le hd
       ((World.has_sup.mpr ⟨hx, World.has_tap.mpr ⟨hx.typed, ht.map X⟩⟩).mono hle)⟩
   rw [add_mul, map_add]
   refine hv.trans (((Probe.read_ub hw _ _).mono le_rfl prop).weaken ?_)

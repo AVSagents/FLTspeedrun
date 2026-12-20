@@ -49,7 +49,9 @@ theorem linear_potential [NeZero n] {X : Type} [AddCommMonoid X] [Module ℚ X]
   have : ∑ i, (c (i+1) x - c i x) = ∑ i, z i x := by
     rw [Finset.sum_sub_distrib, h]
     exact sub_eq_zero.mpr (Equiv.sum_comp (Equiv.addRight 1) fun i => c i x)
-  grind [Fin.sum_univ_castSucc]
+  rw [Fin.sum_univ_castSucc, Fin.sum_univ_castSucc (fun i => z i x)] at this
+  simp only [aux] at this
+  exact add_left_cancel this
 
 theorem potential_exists [NeZero n] (x : Fin n → ℚ) (h : ∑ i, x i = 0) :
     ∃ c : Fin n → ℚ, ∀ i, c (i+1) - c i = x i := by
@@ -240,7 +242,9 @@ theorem outerFormula [NeZero b] (x y : Dart V → ℚ) (z : Fin b → ℚ)
 
 private def discrepancy (a : Dart V → ℚ) (w : Fin b → ℚ) : n.A →ₗ[ℚ] ℚ where
   toFun y := ∑ d, a d * y.val d - ∑ i, w i * y.val (n.t i)
-  map_add' _ _ := by simp [mul_add, Finset.sum_add_distrib]; grind only
+  map_add' _ _ := by
+    simp [mul_add, Finset.sum_add_distrib]
+    exact (sub_add_sub_comm ..).symm
   map_smul' r _ := by simp [mul_left_comm _ r, mul_sub, Finset.mul_sum]
 
 variable [NeZero b]
@@ -290,11 +294,12 @@ theorem integrate (h : n.g.Disk n.boundary) (x : Dart V → ℚ) (hx : n.g.Flow 
     dsimp [c']; linear_combination (norm := grind only) hs i / 2
   have gradient (d : Dart V) : c' (rot d) - c' d = x d := by simpa [c', rot_apply] using hc' d
   refine ⟨⟨c',mem⟩, funext gradient, ?_, ?_⟩
-  · grind
+  · exact (trace 0).trans (by rw [add_comm, sub_add_cancel])
   · intro i
     rw [face_apply, n.fixed]
     change c' (rot (n.t i)) = c' (n.t (i+1))
-    linear_combination (norm := grind only) gradient (n.t i) + trace i - trace (i+1) - hz i
+    rw [sub_eq_iff_eq_add.mp (gradient (n.t i)), trace, trace,
+      ← add_assoc, ← hz, sub_add_cancel]
 
 theorem integrated_area (c : n.C) (hf : n.Follows c.val)
     {y : Dart V → ℚ} (hy : n.g.Flow n.boundary y) :
@@ -349,7 +354,7 @@ theorem criterion [NeZero b] [Fintype V] :
   rw [hh, ← n.B.finrank_range_add_finrank_ker,
     LinearMap.range_eq_top.mpr n.B_surjective, finrank_top, finrank_pi,
     Nat.card_eq_fintype_card]
-  omega
+  rw [Nat.add_comm (finrank ℚ n.C), Nat.add_assoc, Nat.add_right_inj]
 
 theorem finrank_restrict [Fintype V] (S : Submodule ℚ (Dart V → ℚ)) (P : Dart V → Prop)
     (h : Bijective (fun c : S => fun d : Subtype P => c.val d.val)) :
@@ -387,8 +392,12 @@ theorem finrank_A [Fintype V] {K : Type} [LinearOrder K]
       have : P d → ¬ P (n.g.flip d) := by
         simp [hp, hd, n.other hd]
         exact fun h => h.le
-      split_ifs <;> simp_all
-    · grind
+      by_cases h : P d
+      · rw [dite_eq_right (this h), dite_eq_left h, dite_eq_left h]
+      · rw [dite_eq_right h, dite_eq_right h]
+        split <;> simp
+    · funext d
+      exact dite_eq_left d.property
 
 end Net
 
@@ -500,7 +509,9 @@ theorem bounded (d : D) : r.distance d < M := by
       rw [iterate_add_apply, show r.step^[i.val] d = r.step^[j.val] d from e,
         ← iterate_add_apply, Nat.sub_add_cancel (Nat.le_of_lt_succ j.isLt)]
       exact Nat.find_spec (r.mem d)
-    omega
+    apply Fin.ext
+    refine Nat.le_antisymm h (Nat.le_of_add_le_add_left (a := r.distance d - j.val) ?_)
+    exact (Nat.sub_add_cancel (Nat.le_of_lt_succ j.isLt)).le.trans hle
   rw [Nat.lt_iff_add_one_le]
   simpa only [Nat.card_fin] using Nat.card_le_card_of_injective _ (r.inj.comp inj)
 
@@ -532,7 +543,7 @@ theorem unique (l : D → Label M b) (h : ∀ d, Check (r.key d) (r.mark d) (l d
       obtain ⟨k',f'⟩ := (hs d).here (he.symm.trans e)
       exact Prod.ext he (Prod.ext (Fin.ext (k.trans k'.symm)) (f.trans f'.symm))
     · obtain ⟨m,k⟩ := (h d).there e
-      have eq := ih (r.perm d) (show (l (r.perm d)).2.1.val < (l d).2.1.val by omega)
+      have eq := ih (r.perm d) (Nat.lt_of_succ_le k.symm.le)
       have he : (l d).1 = (r.label d).1 := by rw [← ((h d).carry m).1, ← ((hs d).carry m).1,eq]
       have k' := ((hs d).there (by rwa [← he])).2
       exact Prod.ext he (Prod.ext (Fin.ext (by rw [k,k',eq]))

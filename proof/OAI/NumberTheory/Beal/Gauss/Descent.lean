@@ -72,7 +72,10 @@ public theorem descend {H : ColdPrice A} (pf : H.ProductFormula)
   obtain ⟨E,_,_,j,k,U,rfl,rfl⟩ := down i T
   have inj : Function.Injective (fun z : (Σ v : V, FinPlace.Above j v) => z.2.val) := by
     rintro ⟨v,w⟩ ⟨v',w'⟩ (e : w.val = w'.val)
-    grind
+    have hv : v = v' := Subtype.ext (w.property.symm.trans
+      ((congrArg (FinPlace.comap j) e).trans w'.property))
+    subst v'
+    exact congrArg (Sigma.mk v) (Subtype.ext e)
   have hun : U ≠ 0 := by rintro rfl; exact hn (funext fun _ => map_zero k)
   have hui (x) := (isIntegral_algHom_iff k.toIntAlgHom k.injective (x := U x)).mp (hi x)
   obtain ⟨P,hP⟩ := ColdPrice.ProductFormulaAt.query (pf k) L hun hui inj ht

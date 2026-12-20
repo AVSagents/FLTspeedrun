@@ -305,19 +305,20 @@ variable [Fintype D]
 theorem sees_pages (lower : Bool) :
     W.Sees (R.pages lower) x ↔ W.Sees R.pageBase x ∧
       ∀ i j, W.Has (L.view (P.win i).cut .id 0 (R.channel lower i j)) (R.sOut W x i j) := by
-  rw [pages, sees_pi]
-  simp only [sees_raise (R.raise_nonneg _), pageRead, sees_sup,
-    sees_finset_sup, Finset.mem_univ, forall_true_left]
   constructor
   · intro h
-    have hb := R.sees_pageBase.mpr fun s => (h s).1
+    have hp s := sees_sup.mp ((sees_raise (R.raise_nonneg s)).mp (sees_pi.mp h s))
+    have hb := R.sees_pageBase.mpr fun s => (hp s).1
     refine ⟨hb, fun i j => (R.channel_iff hb _ _ _).mpr ?_⟩
-    have hh := ((h (P.page i j)).2.2 i).2 j
-    rw [ite_eq_left rfl, sees_read (R.sig_typed i)] at hh
-    exact hh.2
-  · rintro ⟨hb, hh⟩ s
+    have hi := (sees_finset_sup.mp (hp (P.page i j)).2).2 i (Finset.mem_univ _)
+    have hj := (sees_finset_sup.mp hi).2 j (Finset.mem_univ _)
+    rw [ite_eq_left rfl] at hj
+    exact ((sees_read (R.sig_typed i)).mp hj).2
+  · rintro ⟨hb, hh⟩
+    refine sees_pi.mpr fun s => (sees_raise (R.raise_nonneg s)).mpr ?_
     have h := R.sees_pageBase.mp hb s
-    refine ⟨h, h.assigns, fun i => ⟨h.assigns, fun j => ?_⟩⟩
+    refine sees_sup.mpr ⟨h, sees_finset_sup.mpr ⟨h.assigns, fun i _ => ?_⟩⟩
+    refine sees_finset_sup.mpr ⟨h.assigns, fun j _ => ?_⟩
     split
     · subst s
       exact (sees_read (R.sig_typed i)).mpr ⟨h.assigns, (R.channel_iff hb lower i j).mp (hh i j)⟩
@@ -394,14 +395,16 @@ theorem ear_iff (hx : W.Sees R.noiseBase x) (i : D) (a : P.Piece i) (j : Fin (N+
 theorem sees_noises {f : P.Noise → ℝ → ℝ} (hf : ∀ u, Radial 0 (f u)) :
     W.Sees (R.noises f) x ↔ W.Sees R.noiseBase x ∧
       ∀ i a j, W.Has (L.view (focus P i a) .id 0 (f ⟨i,j,a⟩)) (R.nOut W x i a j) := by
-  rw [noises, sees_pi]
-  simp only [sees_raise (R.level_nonneg _), noiseRead, sees_read (R.noise_typed _)]
   constructor
   · intro h
-    have hb := R.sees_noiseBase.mpr fun u => (h u).1
-    exact ⟨hb, fun i a j => (R.ear_iff hb _ _ _ (hf _)).mpr (h ⟨i,j,a⟩).2⟩
-  · rintro ⟨hb, h⟩ ⟨i,j,a⟩
-    exact ⟨R.sees_noiseBase.mp hb _, (R.ear_iff hb i a j (hf _)).mp (h i a j)⟩
+    have ht u := (sees_raise (R.level_nonneg u)).mp (sees_pi.mp h u)
+    have hs u := (sees_read (R.noise_typed u)).mp (ht u)
+    have hb := R.sees_noiseBase.mpr fun u => (hs u).1
+    exact ⟨hb, fun i a j => (R.ear_iff hb _ _ _ (hf _)).mpr (hs ⟨i,j,a⟩).2⟩
+  · rintro ⟨hb, h⟩
+    refine sees_pi.mpr fun u => (sees_raise (R.level_nonneg u)).mpr ?_
+    refine (sees_read (R.noise_typed u)).mpr ⟨R.sees_noiseBase.mp hb u, ?_⟩
+    exact (R.ear_iff hb u.1 u.2.2 u.2.1 (hf u)).mp (h _ _ _)
 
 /-- Recover full individual noise readings by supplementing the mix with
 the complementary readings. -/
@@ -446,8 +449,18 @@ theorem sees_transcript (f : ∀ i, P.Piece i → ℝ → ℝ) :
     simp [mix, nMix, nBlock, sMix, nIn, nOut, noiseMix]
   rw [transcript, sees_sup, ← and_assoc, ← sees_prod]
   refine and_congr_right (a := W.Sees R.base z) fun h => ?_
-  simp only [send, sees_finset_sup, sees_read (R.mix_typed _), he, h.assigns,
-    Finset.mem_univ, forall_true_left, true_and]
+  constructor
+  · intro hf i a
+    have hi := (sees_finset_sup.mp hf).2 i (Finset.mem_univ _)
+    have ha := (sees_finset_sup.mp hi).2 a (Finset.mem_univ _)
+    rw [← he]
+    exact ((sees_read (R.mix_typed i)).mp ha).2
+  · intro hf
+    refine sees_finset_sup.mpr ⟨h.assigns, fun i _ => ?_⟩
+    refine sees_finset_sup.mpr ⟨h.assigns, fun a _ => ?_⟩
+    refine (sees_read (R.mix_typed i)).mpr ⟨h.assigns, ?_⟩
+    rw [he]
+    exact hf i a
 
 variable [Profiles]
 
@@ -491,12 +504,15 @@ theorem pages_lower : (R.pages true).left R.seedEnv ≤ R.transcript R.full := b
 /-- Noise recovery. -/
 theorem recover : (R.noises R.winMode).right R.pageEnv ≤ R.padded ⊔ R.side.left R.seedEnv := by
   refine Read.le_iff.mpr fun W z hz => sees_right.mpr ⟨hz.assigns, ?_⟩
-  rw [padded, sees_sup, sees_sup, R.sees_transcript, sees_right, sees_left] at hz
-  have hs := hz.2.2
-  have ha := hs.assigns
-  simp only [side, sees_finset_sup, sees_read (R.sigMix_typed _), ha, true_and,
-    Finset.mem_univ, forall_true_left] at hs
-  exact R.noise_recover hz.1.2.2 (fun i a => (has_add_left (hs i a)).mp (hz.1.1.2.2 i a))
+  have h := sees_sup.mp hz
+  have hp := sees_sup.mp h.1
+  have mix := (R.sees_transcript _).mp hp.1
+  have side := (sees_left.mp h.2).2
+  refine R.noise_recover (sees_right.mp hp.2).2 fun i a => ?_
+  have hi := (sees_finset_sup.mp side).2 i (Finset.mem_univ _)
+  have ha := (sees_finset_sup.mp hi).2 a (Finset.mem_univ _)
+  have signal := ((sees_read (R.sigMix_typed i)).mp ha).2
+  exact (has_add_left signal).mp (mix.2.2 i a)
 
 theorem padded_lower : (R.pages true).cost + (R.noises R.winMode).cost ≤ R.padded.cost :=
   Read.cost_decouple' (R.pages_lower.trans le_sup_left) R.side R.recover

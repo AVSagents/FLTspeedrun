@@ -201,33 +201,51 @@ private theorem tree (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
   | h d ih =>
     obtain rfl | hd := d.eq_zero_or_pos
     · exact ⟨{0}, by simp [Spread]⟩
-    obtain ⟨s₁, hc₁, hm₁, hp₁, hn₁⟩ :=
-      tighten hs hϖ hp hl (ih (d/2) (by omega)) S.one_mem (m := d) (by omega)
-    obtain ⟨s₀, hc₀, hm₀, hp₀, hn₀⟩ :=
-      tighten hs hϖ hp hl (ih ((d-1)/2) (by omega)) S.zero_mem (m := d) (by omega)
+    have smaller := Nat.div_lt_self hd (show 1 < 2 by decide)
+    have halve (x : ℕ) : x / 2 + x / 2 ≤ x := by
+      rw [← Nat.mul_two]
+      exact Nat.div_mul_le_self x 2
+    have sub := Nat.sub_le d 1
+    obtain ⟨s₁, h₁⟩ :=
+      tighten hs hϖ hp hl (ih (d/2) smaller) S.one_mem (halve d)
+    obtain ⟨s₀, h₀⟩ :=
+      tighten hs hϖ hp hl (ih _ ((Nat.div_le_div_right sub).trans_lt smaller))
+        S.zero_mem ((halve _).trans sub)
+    have hn₀ := h₀.2.2.2
     simp only [sub_zero] at hn₀
-    have hx x (h : x ∈ s₁) := norm_one hv (hn₁ x h)
+    have hx x (h : x ∈ s₁) := norm_one hv (h₁.2.2.2 x h)
     have dis : Disjoint s₁ s₀ := disjoint_left.mpr fun x h k => (hn₀ x k).ne (hx x h)
-    refine ⟨s₁ ∪ s₀, ?_, ?_, hp₁.union hp₀ dis ?_⟩
-    · rw [card_union_of_disjoint dis, hc₁, hc₀]; omega
-    · exact fun x h => (mem_union.mp h).elim (hm₁ x) (hm₀ x)
+    refine ⟨s₁ ∪ s₀, ?_, ?_, h₁.2.2.1.union h₀.2.2.1 dis ?_⟩
+    · rw [card_union_of_disjoint dis, h₁.1, h₀.1]; omega
+    · exact fun x h => (mem_union.mp h).elim (h₁.2.1 x) (h₀.2.1 x)
     · intro x h y k
       rw [sub_eq_add_neg, hv.add_eq_left_of_lt (AbsoluteValue.map_neg _), hx x h]
       rw [v.map_neg, hx x h]; exact hn₀ y k
 
+/-- A finite family of weighted evaluation points. Use the same data
+for interpolation on vectors and for testing the resulting isometries. -/
+private structure TestGrid (K V : Type) where
+  Index : Type
+  [finite : Fintype Index]
+  weight : Index → K
+  point : Index → V
+
+attribute [instance] TestGrid.finite
+
 open Polynomial in
 private theorem extract1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     {a : ℝ} (ha : 0 < a) (hu : ∃ ϖ ∈ S, v ϖ = exp (-a)) (d : ℕ) :
-    ∃ (s : Finset K) (w : s → K),
-      (∀ x : s, (x : K) ∈ S) ∧
-      (∀ x, v (w x) ≤ exp (a*d)) ∧
-      ∀ m ≤ d, ∑ x : s, (x : K)^m * w x = if m = d then 1 else 0 := by
+    ∃ g : TestGrid K K, (∀ x, g.point x ∈ S) ∧
+      (∀ x, v (g.weight x) ≤ exp (a*d)) ∧
+      ∀ m ≤ d, ∑ x, g.point x ^ m * g.weight x = if m = d then 1 else 0 := by
   obtain ⟨ϖ,hϖ,e⟩ := hu
   have hp : 0 < v ϖ := e.symm ▸ exp_pos _
   have hl : v ϖ < 1 := by simpa [e] using ha
   obtain ⟨s,hc,hm,hsp⟩ := tree hv hs hϖ hp hl d
-  refine ⟨s, fun x => (∏ y ∈ s.erase x.val, (x.val - y))⁻¹, fun x => hm _ x.property, ?_, ?_⟩
+  refine ⟨⟨s, fun x => (∏ y ∈ s.erase x.val, (x.val - y))⁻¹, Subtype.val⟩,
+    fun x => hm _ x.property, ?_, ?_⟩
   · intro x
+    dsimp only
     rw [map_inv₀, map_prod, ← one_div]
     apply (one_div_le_one_div_of_le (pow_pos hp _) (hsp _ x.property)).trans
     rw [e, ← exp_nat_mul, one_div, ← exp_neg, mul_neg, neg_neg, mul_comm]
@@ -240,21 +258,21 @@ private theorem extract1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
       eq_comm (a := d), attach_eq_univ] using this.symm
 
 /-- Top coefficient on one variable, after an affine substitution. -/
-private lemma affine {R : Type} [CommRing R] (φ : K →+* R) {s : Finset K} {w : s → K} {d : ℕ}
-    (hw : ∀ m ≤ d, ∑ x : s, (x : K)^m * w x = if m = d then 1 else 0)
+private lemma affine {R : Type} [CommRing R] (φ : K →+* R) {g : TestGrid K K} {d : ℕ}
+    (hw : ∀ m ≤ d, ∑ x, (g.point x)^m * g.weight x = if m = d then 1 else 0)
     (P Q : R) (k : ℕ) (hk : k ≤ d) :
-    ∑ x : s, φ (w x) * (P + φ (x : K)*Q)^k = if k = d then Q^k else 0 := by
+    ∑ x, φ (g.weight x) * (P + φ (g.point x)*Q)^k = if k = d then Q^k else 0 := by
   simp_rw [add_comm P, add_pow, mul_sum]
   rw [sum_comm]
   have aux (i : ℕ) (hi : i ∈ range (k+1)) :
-      ∑ x : s, φ (w x) * ((φ (x : K) * Q)^i * P^(k-i) * k.choose i) =
+      ∑ x, φ (g.weight x) * ((φ (g.point x) * Q)^i * P^(k-i) * k.choose i) =
         (if i = d then 1 else 0) * (Q^i * P^(k-i) * k.choose i) := by
     have e := congrArg φ (hw i ((Nat.lt_succ_iff.mp (mem_range.mp hi)).trans hk))
     rw [map_sum, apply_ite φ, map_zero, map_one] at e
     rw [← e, sum_mul]
     apply sum_congr rfl
     intro x _
-    rw [map_mul, map_pow, mul_pow, mul_comm _ (φ (w x))]
+    rw [map_mul, map_pow, mul_pow, mul_comm _ (φ (g.weight x))]
     simp only [mul_assoc]
   rw [sum_congr rfl aux]
   rcases hk.eq_or_lt with rfl | h
@@ -264,28 +282,33 @@ private lemma affine {R : Type} [CommRing R] (φ : K →+* R) {s : Finset K} {w 
 /-- Extract a chosen top multi-index, including constant terms in the factors. -/
 private lemma extract (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     {a : ℝ} (ha : 0 < a) (hu : ∃ ϖ ∈ S, v ϖ = exp (-a)) {d : ℕ} (m : WeakComposition n d) :
-    ∃ (s : Fin n → Finset K) (w : (∀ i, s i) → K),
-      (∀ (x : ∀ i, s i) i, (x i : K) ∈ S) ∧ (∀ x, v (w x) ≤ exp (a*d)) ∧
+    ∃ g : TestGrid K (Fin n → K),
+      (∀ x i, g.point x i ∈ S) ∧ (∀ x, v (g.weight x) ≤ exp (a*d)) ∧
       ∀ {R : Type} [CommRing R] (φ : K →+* R) (P : Fin n → R) (Q : R) (l : WeakComposition n d),
-        ∑ x : ∀ i, s i, φ (w x) * (∏ i, (P i + φ (x i : K)*Q)^(l.val i)) =
+        ∑ x, φ (g.weight x) * (∏ i, (P i + φ (g.point x i)*Q)^(l.val i)) =
           if l = m then Q^d else 0 := by
-  choose s w hx hw he using fun i => extract1 hv hs ha hu (m.val i)
-  refine ⟨s, fun x => ∏ i, w i (x i), fun x i => hx i _, fun x => ?_, ?_⟩
-  · rw [map_prod, ← WeakComposition.sum_val m, mul_sum, exp_sum]
-    exact prod_le_prod₀ (fun _ _ => v.nonneg _) (fun _ _ => hw _ _)
+  choose g grid using fun i => extract1 hv hs ha hu (m.val i)
+  refine ⟨⟨∀ i, (g i).Index, fun x => ∏ i, (g i).weight (x i), fun x i => (g i).point (x i)⟩,
+    fun x i => (grid i).1 _, fun x => ?_, ?_⟩
+  · change v (∏ i, (g i).weight (x i)) ≤ _
+    rw [map_prod, ← WeakComposition.sum_val m, mul_sum, exp_sum]
+    exact prod_le_prod₀ (fun _ _ => v.nonneg _) (fun i _ => (grid i).2.1 _)
   intro R _ φ P Q l
+  dsimp only
   simp_rw [map_prod, ← prod_mul_distrib]
-  rw [← Fintype.prod_sum (fun i (x : s i) => φ (w i x) * (P i + φ (x : K)*Q)^(l.val i))]
+  rw [← Fintype.prod_sum (fun i x =>
+    φ ((g i).weight x) * (P i + φ ((g i).point x)*Q)^(l.val i))]
   split
   · subst l
-    simp_rw [affine φ (he _) _ _ _ le_rfl, ite_true, prod_pow_eq_pow_sum, m.property]
+    simp_rw [affine φ ((grid _).2.2) _ _ _ le_rfl, ite_true, prod_pow_eq_pow_sum, m.property]
   · rename_i h
     obtain ⟨i,hi⟩ : ∃ i, l.val i < m.val i := by
       by_contra! hh
       exact h (Subtype.ext (le_antisymm
         (fun i => ((sum_eq_sum_iff_of_le (fun i _ => hh i)).mp (m.2.trans l.2.symm)
           i (mem_univ i)).ge) hh))
-    exact prod_eq_zero (mem_univ i) ((affine φ (he i) _ _ _ hi.le).trans (ite_eq_right hi.ne))
+    exact prod_eq_zero (mem_univ i)
+      ((affine φ ((grid i).2.2) _ _ _ hi.le).trans (ite_eq_right hi.ne))
 
 /-! ## The multinomial loss -/
 
@@ -432,58 +455,71 @@ private theorem isometry (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
   rw [he, Matrix.add_apply, Matrix.one_apply, vecMulVec_apply]
   exact add_mem (by split <;> simp) (mul_mem (hx i) (mul_mem hπ (hy j)))
 
+/-- After extracting the row, the remaining column test is one multinomial
+coefficient. Isolating this identity keeps the interpolation grids out of it. -/
+private lemma power_coeff {d : ℕ} (j : WeakComposition n d) (ϖ : K) (y : Fin n → K) :
+    ((C ϖ * ∑ i, y i • X i) ^ d).coeff (Homog.idx j) =
+      Homog.mon d y j * (ϖ^d * (Nat.multinomial univ j.val : K)) := by
+  have hsum : (Homog.idx j).sum (fun _ m => m) = d := by
+    rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]
+    exact j.property
+  rw [mul_pow, ← map_pow, coeff_C_mul, coeff_linearCombination_X_pow_of_fintype]
+  simp only [hsum, ite_true, Finsupp.prod_fintype _ _ (fun _ => pow_zero _),
+    Homog.idx_apply, ← Finsupp.multinomial_of_support_subset (Finset.subset_univ _)]
+  unfold Homog.mon
+  rw [← mul_assoc, mul_comm]
+  rfl
+
+/-- A rank-one update acts by a common linear form on each coordinate. -/
+private lemma rank_one_lin (ϖ : K) (x y : Fin n → K) (i : Fin n) :
+    Homog.lin (1 + vecMulVec x (ϖ • y)) i =
+      X i + C (x i) * (C ϖ * ∑ j, y j • X j) := by
+  simp [Homog.lin, vecMulVec_apply, Matrix.mulVec, dotProduct, Matrix.one_apply,
+    add_mul, ite_mul, sum_add_distrib, smul_eq_C_mul, Finset.mul_sum, mul_assoc, mul_left_comm]
+
 private lemma rank1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     {a : ℝ} (ha : 0 < a) {ϖ : K} (hπ : ϖ ∈ S) (hp : v ϖ = exp (-a))
     {d : ℕ} (m l : WeakComposition n d) :
-    ∃ (T : Type) (_ : Fintype T) (w : T → K) (G : T → GL (Fin n) K),
-      (∀ t, Iso v (G t) ∧ ∀ i j, G t i j ∈ S) ∧ (∀ t, v (w t) ≤ exp (2*a*d)) ∧
-      ∀ i j, (∑ t, w t * Homog.mat d (G t).val i j) =
+    ∃ g : TestGrid K (GL (Fin n) K),
+      (∀ t, Iso v (g.point t) ∧ ∀ i j, g.point t i j ∈ S) ∧
+      (∀ t, v (g.weight t) ≤ exp (2*a*d)) ∧
+      ∀ i j, (∑ t, g.weight t * Homog.mat d (g.point t).val i j) =
         if (i,j) = (m,l) then ϖ^d * ↑(Nat.multinomial univ l.val) else 0 := by
-  obtain ⟨s,w,hx,hw,ex⟩ := extract hv hs ha ⟨_,hπ,hp⟩ m
-  obtain ⟨u,b,hy,hb,ey⟩ := extract hv hs ha ⟨_,hπ,hp⟩ l
-  let Y := ∀ j, u j
-  let Xs := ∀ j, s j
+  obtain ⟨rows,rowGrid⟩ := extract hv hs ha ⟨_,hπ,hp⟩ m
+  obtain ⟨cols,colGrid⟩ := extract hv hs ha ⟨_,hπ,hp⟩ l
   have h0 : v ϖ < 1 := by simpa [hp] using ha
-  -- Interpolate in the two vectors independently, over grids Xs and Y.
-  choose G hG using fun y x => isometry hv hs hπ h0 (hx x) (hy y)
-  refine ⟨Y × Xs, inferInstance, fun z => b z.1 * w z.2, fun z => G z.1 z.2,
-    fun z => ⟨(hG ..).1, (hG _ _).2.1⟩, ?_, fun i j => ?_⟩
+  -- Interpolate in the two vectors independently, over the row and column grids.
+  choose G hG using fun y x => isometry hv hs hπ h0 (rowGrid.1 x) (colGrid.1 y)
+  refine ⟨⟨cols.Index × rows.Index, fun z => cols.weight z.1 * rows.weight z.2,
+    fun z => G z.1 z.2⟩, fun z => ⟨(hG ..).1, (hG _ _).2.1⟩, ?_, fun i j => ?_⟩
   · intro z
+    change v (cols.weight z.1 * rows.weight z.2) ≤ _
     rw [map_mul, two_mul, add_mul, exp_add]
-    exact mul_le_mul (hb _) (hw _) (v.nonneg _) (exp_pos _).le
-  let Q (y : Y) : MvPolynomial (Fin n) K := C ϖ * ∑ j, (y j : K) • X j
-  have lin (y : Y) (x : Xs) (i : Fin n) : Homog.lin (G y x).val i = X i + C (x i : K) * Q y := by
-    rw [Homog.lin, (hG y x).2.2]
-    simp [vecMulVec_apply, Matrix.mulVec, dotProduct, Q,
-      Matrix.one_apply, add_mul, ite_mul, sum_add_distrib, smul_eq_C_mul,
-      Finset.mul_sum, mul_assoc, mul_left_comm]
-  have xsum (y : Y) :=
-    congrArg (fun p : MvPolynomial (Fin n) K => p.coeff (Homog.idx j)) (ex C X (Q y) i)
-  simp only [coeff_sum, coeff_C_mul] at xsum
+    exact mul_le_mul (colGrid.2.1 _) (rowGrid.2.1 _) (v.nonneg _) (exp_pos _).le
+  let Q (y : cols.Index) : MvPolynomial (Fin n) K := C ϖ * ∑ z, cols.point y z • X z
+  have row (y : cols.Index) : ∑ x, rows.weight x * Homog.mat d (G y x).val i j =
+      (if i = m then Q y ^ d else 0).coeff (Homog.idx j) := by
+    have eq := congrArg (fun p : MvPolynomial (Fin n) K => p.coeff (Homog.idx j))
+      (rowGrid.2.2 C X (Q y) i)
+    simp only [coeff_sum, coeff_C_mul] at eq
+    refine Eq.trans ?_ eq
+    refine sum_congr rfl fun x _ => ?_
+    rw [Homog.mat, of_apply, (hG y x).2.2]
+    simp only [Homog.mon, rank_one_lin]
+    rfl
+  -- First interpolate in x to select row m. The y grid then selects column l.
+  dsimp only
   rw [Fintype.sum_prod_type]
-  trans ∑ y : Y, b y * (if i = m then Q y ^ d else 0).coeff (Homog.idx j)
-  · apply sum_congr rfl
-    intro y _
-    rw [← xsum, Finset.mul_sum]
-    apply sum_congr rfl
-    intro x _
-    rw [Homog.mat, Matrix.of_apply, Homog.mon, mul_assoc]
-    simp only [lin]
-  -- The first interpolation picks the row. The second picks the column.
+  simp_rw [mul_assoc (cols.weight _) (rows.weight _), ← Finset.mul_sum, row]
   by_cases h : i = m
   · subst i
-    have ysum := ey (RingHom.id K) 0 1 j
+    have ysum := colGrid.2.2 (RingHom.id K) 0 1 j
     simp only [RingHom.id_apply, Pi.zero_apply, zero_add, mul_one, one_pow] at ysum
-    have hsum : (Homog.idx j).sum (fun _ m => m) = d := by
-      rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]; exact j.property
-    simp only [ite_true, Q, mul_pow, ← map_pow, coeff_C_mul,
-      coeff_linearCombination_X_pow_of_fintype,
-      hsum, Finsupp.prod_fintype _ _ (fun _ => pow_zero _),
-      Homog.idx_apply, ← Finsupp.multinomial_of_support_subset (Finset.subset_univ _)]
-    simp_rw [mul_left_comm (b _), ← Finset.mul_sum]
+    simp only [ite_true, Q, power_coeff, Homog.mon]
+    simp_rw [← mul_assoc, ← Finset.sum_mul]
     rw [ysum]
     by_cases h : j = l
-    · subst j; simp; exact Or.inl rfl
+    · subst j; simp
     · simp [h]
   · simp [h]
 end
@@ -501,15 +537,17 @@ theorem rep_span [Fintype I] [DecidableEq I] [CharZero K]
   obtain ⟨ϖ,hπ,hp'⟩ := hu
   -- At every index the interpolation grid supplies an isometry, a weight
   -- bound, and an exact matrix-entry test.
-  choose T f w G hgrid using fun i => rank1 hv hs ha hπ hp' (m i) (l i)
-  let := f
-  let W (x : ∀ i, T i) := ∏ i, w i (x i)
-  let H (x : ∀ i, T i) : Mixers v S I n := ⟨fun i => G i (x i), fun i => (hgrid i).1 _⟩
+  choose grid hgrid using fun i => rank1 hv hs ha hπ hp' (m i) (l i)
+  let T i := (grid i).Index
+  let W (x : ∀ i, T i) := ∏ i, (grid i).weight (x i)
+  let H (x : ∀ i, T i) : Mixers v S I n :=
+    ⟨fun i => (grid i).point (x i), fun i => (hgrid i).1 _⟩
   let c i := ϖ^(d i) * (Nat.multinomial Finset.univ (l i).val : K)
   have test (r s : Keys n d) : ∑ x, W x * rep d (H x).val r s =
       if r = m ∧ s = l then ∏ i, c i else 0 := by
     simp only [W, H, rep_apply, ← Finset.prod_mul_distrib]
-    rw [← Fintype.prod_sum (fun i x => w i x * Homog.mat (d i) (G i x).val (r i) (s i))]
+    rw [← Fintype.prod_sum (fun i x =>
+      (grid i).weight x * Homog.mat (d i) ((grid i).point x).val (r i) (s i))]
     simp [fun i => (hgrid i).2.2, Fintype.prod_ite_zero, forall_and, ← funext_iff, c]
   have bound : v (z m l * ∏ i, c i) ≤ exp (b + ∑ i, 2*a*d i) := by
     have form : ∑ x, W x * (∑ r, ∑ s, z r s * rep d (H x).val r s) = z m l * ∏ i, c i := by

@@ -185,8 +185,8 @@ def deck : CutDeck b D rate K where
   own _ _ := rfl
   guarantee := by
     intro _ _ _ _ hv _ hm
-    obtain ⟨-,hi,hc,-⟩ := p.sound (hv.nonempty rfl) hm hv.roots.le
-    exact ⟨hi,hc⟩
+    have h := p.sound (hv.nonempty rfl) hm hv.roots.le
+    exact ⟨h.2.1,h.2.2.1⟩
 
 def proj : p.deck.full.toKnit.Proj U.toKnit where
   forget r := r.2.1
@@ -211,9 +211,10 @@ def refines : p.deck.full.Refines U where
     have : (fun v => (g v).1) = t := hu _ ⟨
       (fun v => by rw [comp_apply, ← hf]; exact (g v).2.2),
       (p.deck.toDeck.match_full.mp hg).1⟩
-    subst t
     funext v
-    exact congrArg (Sigma.mk (g v).1) (Subtype.ext (hf v))
+    have eq : (g v).1 = t v := congrFun this v
+    refine Sigma.ext eq ?_
+    exact (Subtype.heq_iff_coe_eq (fun s => by rw [eq])).mpr (hf v)
 
 theorem deck_heat (r : p.deck.R) : p.deck.heat r ≤ K := Nat.le_of_lt_succ (p.data r).2.2.1.isLt
 
@@ -230,7 +231,10 @@ theorem footprint {e : ℕ} (hb : b ≤ n) (hsep : Nat.card p.sep.alphabet ≤ (
     (n+1) * (2 * ((K+1) * (2*Z+1)^Nat.card D)) *
       ((n+n+2)^1000 * (n+2)^e)
   have c : Nat.card (Finset.Icc (-(Z:ℤ)) (Z:ℤ)) = 2*Z+1 := by
-    grind [Nat.card_eq_fintype_card, Fintype.card_coe, Int.card_Icc]
+    rw [Nat.card_eq_fintype_card, Fintype.card_coe, Int.card_Icc, sub_neg_eq_add,
+      add_right_comm, Nat.two_mul]
+    exact (congrArg Int.toNat (by simp : (Z : ℤ) + Z + 1 = ↑(Z+Z+1))).trans
+      (Int.toNat_natCast _)
   have lab : Nat.card p.Label ≤ maxLabel := by
     unfold Label Profile maxLabel
     simp only [Nat.card_prod, show Nat.card (Option (Fin b)) = b+1 by simp,
@@ -259,15 +263,16 @@ theorem ready {e : ℕ} (hb : b ≤ n) (hsep : Nat.card p.sep.alphabet ≤ (n+2)
   states := p.states
   small r := {
     card := (p.states r).trans (by
-      have := p.deck_heat r
-      exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul (by lia) (by lia)))
+      exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul (Nat.succ_le_succ (p.deck_heat r))
+        (Nat.le_mul_of_pos_left _ (by decide))))
     fst s i := (le_max_left ..).trans_lt (p.max_send s.1 i)
     snd s i := (le_max_right ..).trans_lt (p.max_send s.1 i)
     wt := p.deck.cheap r
   }
   clean r h := {
     card := (p.states r).trans (by
-      rw [h]; exact Nat.pow_le_pow_right (by decide) (by lia))
+      rw [h]
+      exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_right _ (by decide)))
     fst s i := (le_max_left ..).trans_lt (p.max_clean s.1 ((p.proj.heat ⟨r,s⟩).trans h) i)
     snd s i := (le_max_right ..).trans_lt (p.max_clean s.1 ((p.proj.heat ⟨r,s⟩).trans h) i)
     wt := p.deck.cheap r
@@ -295,12 +300,15 @@ theorem reset [Finite D] [HasPanelCert] {U : Kit b D} (h : Well U K w Z n)
       refine (h₁ r i).trans_le ((Nat.mul_le_mul_right _ h.card).trans ?_)
       rw [show 16 = 2^4 by decide, ← pow_add]
       apply Nat.pow_le_pow_right (by decide)
-      grind
+      rw [Nat.two_mul, Nat.mul_add]
+      exact Nat.add_le_add_left (hw.trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos _))) _
     max_clean := by
       intro r hr i
       refine (h₂ r hr.le i).trans_le ((Nat.mul_le_mul_right _ (h.records 0)).trans ?_)
       rw [show 8 = 2^3 by decide, ← pow_add]
-      exact Nat.pow_le_pow_right (by decide) (by lia)
+      rw [Nat.two_mul, Nat.one_mul]
+      exact Nat.pow_le_pow_right (by decide)
+        (Nat.add_le_add_left (Nat.le_of_succ_le hw) _)
   }
   exact ⟨p.deck, ⟨p.refines⟩, p.ready hb hsep hc⟩
 

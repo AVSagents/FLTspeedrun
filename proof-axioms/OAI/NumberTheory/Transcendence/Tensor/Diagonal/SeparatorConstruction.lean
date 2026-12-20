@@ -55,9 +55,9 @@ theorem hit (i : Fin M) (k : Trial) : ∃! x, Hit i k (∑ j, w j) x (below w x)
   refine ⟨x, ⟨fun e => (hd e).elim, fun _ => ⟨hx, hx'⟩⟩, fun y hy => ?_⟩
   obtain ⟨hy, hy'⟩ := hy.2 hd
   rcases lt_trichotomy y x with lt|eq|gt
-  · have := below_lt w lt; lia
+  · exact (hy'.not_ge ((Nat.mul_le_mul_left _ (below_lt w lt)).trans hx)).elim
   · exact eq
-  · have := below_lt w gt; lia
+  · exact (hx'.not_ge ((Nat.mul_le_mul_left _ (below_lt w gt)).trans hy)).elim
 
 def quantile (i : Fin M) (k : Trial) : Fin M := (hit w i k).exists.choose
 
@@ -73,16 +73,26 @@ theorem heavy_quantile (i x : Fin M) (h : ∑ j, w j < 1024 * w x) : ∃ k, x = 
   have ht : t ≤ d := by
     rw [show t = _ from below_plus w x]
     exact sum_le_sum fun _ _ => by split <;> lia
-  have hd : 0 < d := by dsimp only [t] at ht; lia
-  have ht' : 0 < t := by dsimp only [t]; lia
+  have hx := Nat.pos_of_mul_pos_left (Nat.zero_le d |>.trans_lt h)
+  have ht' : 0 < t := hx.trans_le (Nat.le_add_left ..)
+  have hd := ht'.trans_le ht
+  -- Use the last multiple of d strictly below the upper endpoint.
   let k := (1024*t-1)/d
-  have hk : k < 1024 := (Nat.div_lt_iff_lt_mul hd).mpr (by lia)
+  have top : 1024*t-1 < 1024*t := Nat.sub_lt (Nat.mul_pos (by decide) ht') Nat.one_pos
+  have hk : k < 1024 := (Nat.div_lt_iff_lt_mul hd).mpr
+    (top.trans_le (Nat.mul_le_mul_left _ ht))
   refine ⟨⟨k, hk⟩, (hit_iff ..).mp ⟨fun e => (hd.ne' e).elim, fun _ => ?_⟩⟩
   change 1024 * below w x ≤ k*d ∧ k*d < 1024*t
 
   have k1 : k*d ≤ 1024*t-1 := Nat.div_mul_le_self ..
   have k2 : 1024*t-1 < (k+1)*d := (Nat.div_lt_iff_lt_mul hd).mp (Nat.lt_succ_self k)
-  grind only
+  refine ⟨?_, k1.trans_lt top⟩
+  -- The interval is wider than d, so that multiple lies above the lower endpoint.
+  rw [Nat.succ_mul k d] at k2
+  have full : 1024 * t ≤ k * d + d := (Nat.sub_lt_iff_lt_add (Nat.succ_le_iff.mpr
+    (Nat.mul_pos (by decide) ht'))).mp k2 |> Nat.lt_succ_iff.mp
+  rw [show t = below w x + w x from rfl, Nat.mul_add] at full
+  exact Nat.le_of_add_le_add_right ((Nat.add_le_add_left h.le _).trans full)
 
 end histogram
 
@@ -130,13 +140,15 @@ theorem rule : ∃! f, Rule G p Q f := by
   have fix : ∃! f, ∀ i, f i = F f i := by
     refine triangular (before_wf (load G p Q)) F fun i f g h => ?_
     refine (pick i (q i) (P f i)).unique (hF f i) ?_
-    have : P f i = P g i := funext fun k => by
-      dsimp [P, Ok]
-      grind
-    grind
+    -- Eligibility reads the chosen image only at an earlier block.
+    have eq : P f i = P g i := funext fun k => by
+      dsimp only [P, Ok]
+      exact propext (and_congr_right fun before => by rw [h _ before])
+    rw [eq]
+    exact hF g i
   obtain ⟨f, hf, uniq⟩ := fix
   refine ⟨f, fun i => ?_, fun g hg => uniq g fun i => ?_⟩
-  · grind
+  · rw [hf i]; exact hF f i
   · exact (pick ..).unique (hg i) (hF g i)
 
 theorem targeted (i j) (h : load G p Q i < 1024 * Q * wt G p i j) : ∃ k, j = targets G p i k := by
@@ -156,8 +168,7 @@ theorem Rule.light (h : Rule G p Q f) (i j) (hi : f i = i) (hj : f j = j)
   rcases h i with ⟨no, _⟩ | ⟨l, ok, e, _⟩
   · exact no k ⟨first,hj,gt⟩
   · rw [e.symm.trans hi] at ok
-    have := ok.1
-    grind
+    exact (ok.1.elim (lt_irrefl _) (fun b => (lt_irrefl _ b.2))).elim
 
 theorem Rule.step (h : Rule G p Q f) : Step G p Q f := by
   have ok (i) (hi : f i ≠ i) : Ok G p Q f i (f i) := by
@@ -256,10 +267,12 @@ theorem chk (hn : Injective n) (hp : Led G n p) (w : V → ℕ) (hw : ∀ v, w v
   let a v := b (p v) ⟨v, rfl⟩
   simp_rw [checks_iff]
   refine ⟨a, fun i => ?_, fun a' h => funext fun v => congrFun (uniq _ _ (h (p v))) ⟨v, rfl⟩⟩
-  have : (fun x => a x.val) = b i := by
-    funext x
-    grind
-  grind
+  have eq : (fun x => a x.val) = b i := by
+    funext ⟨v,hv⟩
+    subst i
+    rfl
+  rw [eq]
+  exact hb i
 
 theorem total (hn : Injective n) (hp : Led G n p) (w : V → ℕ) {a} (ha : Checks S G n p w a) (v) :
     S.total (a v) = ∑ u, if p u = p v then w u else 0 := by
@@ -334,7 +347,10 @@ theorem Valid.solution (hc : Valid S R G n p c)
       funext fun s => total S hn hp _ (hc.chk s) v
     rw [← totals]
     exact (hc v).2.2
-  · have totals : tot R G p (h ∘ p) i = tot R G p (h₀ ∘ p) i := by grind [tot]
+  · -- Absent blocks contribute zero, independently of their headers.
+    have totals : tot R G p (h ∘ p) i = tot R G p (h₀ ∘ p) i := by
+      funext s
+      exact sum_congr rfl fun u _ => by simp only [ite_eq_right (fun h => e ⟨u,h⟩)]
     simpa only [totals, show h i = _ from dite_eq_right e] using h₀ok i
 
 variable (S)
@@ -456,7 +472,9 @@ theorem solution_iff :
         if (h j).1 = j then wt G p i j else 0 else 0) ↔
       Ok G p Q (fun j => (h j).1) i j := by
     rw [←ite_and, hl, hl, Ok, ← and_assoc]
-    grind
+    split
+    · next e => simp [e]
+    · next e => simp [e]
   simp only [ok, ht]
   rfl
 
@@ -499,7 +517,14 @@ theorem card (M : ℕ) : Nat.card (Label M) ≤ (M+2)^expn := by
         (Nat.pow_le_pow_left (by lia : M ≤ M+2) z)))
   · generalize 3074 = z
     refine Nat.pow_le_pow_left ((sums M).card.trans ?_) _
-    grind only
+    -- A statistic needs at most (M+6)^10 symbols. Bound M+6 by (M+2)^3.
+    rw [show 30 = 3 * 10 from rfl, pow_mul]
+    apply Nat.pow_le_pow_left
+    calc
+      M + 4 + 2 ≤ (M + 2) * 4 := by lia
+      _ ≤ (M + 2) ^ 3 := by
+        rw [pow_succ']
+        exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.le_add_left 2 M) 2)
 
 end Round
 

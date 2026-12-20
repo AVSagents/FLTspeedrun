@@ -184,7 +184,7 @@ theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
     refine (L.outer_iff hm (u,j)).trans (Iff.trans ?_ (range _).symm)
     change L.part (f u) ≠ _ ↔ L.part (f (G.flip (u,j)).1) ≠ i
     change L.part (f u) = i at hu
-    grind
+    rw [hu, ne_comm]
   · rintro ⟨u,j⟩ hd
     have hn : p (G.flip (u.1,j)).1 := not_not.mp (fun h => hd ((range _).mpr h))
     dsimp only [W, H]
@@ -519,7 +519,7 @@ theorem sound {V : Type} [Finite V] (hne : Nonempty V) (G : Map V) (g : V → C.
     obtain ⟨t,ht,_⟩ := Multiset.mem_bind.mp this
     obtain ⟨a,ha⟩ := Multiset.card_pos_iff_exists_mem.mp t.1.size_pos
     have : a ∈ C.before p := (Multiset.mem_bind.mpr ⟨t.1,Multiset.mem_map.mpr ⟨t,ht,rfl⟩,ha⟩)
-    grind
+    exact fun e => Multiset.notMem_zero _ (e ▸ this)
   obtain ⟨x,hv,_⟩ := Knit.existsUnique_valid hb' hr' hn
   obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
   exact C.sound_valid hm f hp hv
@@ -601,7 +601,11 @@ end
 /-! ### Accounting identities -/
 
 theorem charge_cases (t : C.Tag) (v : (C.win t).V) :
-    C.output.charge ⟨t,v⟩ = C.charge t.1 t.2 ∨ C.output.charge ⟨t,v⟩ = 0 := by grind [output]
+    C.output.charge ⟨t,v⟩ = C.charge t.1 t.2 ∨ C.output.charge ⟨t,v⟩ = 0 := by
+  simp only [output]
+  split
+  · exact .inl rfl
+  · exact .inr rfl
 
 variable {c : L.Cfg x} (P : L.Exhibit c)
 

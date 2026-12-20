@@ -69,7 +69,9 @@ theorem vol_card (p : V → I) (i) : vol p i = Nat.card {v // p v = i} := by
 theorem wt_symm (G : Map V) (p : V → I) (i j) : wt G p i j = wt G p j i :=
   Fintype.sum_equiv G.involutive.toPerm _ _ fun d => by
     change _ = if p (G.flip d).1 = j ∧ j ≠ i ∧ p (G.flip (G.flip d)).1 = i then _ else _
-    grind [G.flip_flip]
+    rw [G.flip_flip]
+    congr 1
+    exact propext ⟨fun h => ⟨h.2.2,h.2.1.symm,h.1⟩, fun h => ⟨h.2.2,h.2.1.symm,h.1⟩⟩
 
 theorem dart_of_pos {i j} (h : 0 < wt G p i j) : ∃ d, p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j := by
   simpa [wt, ← sum_filter, Finset.card_pos, Finset.Nonempty] using h
@@ -162,7 +164,16 @@ theorem degree_coarsen (G : Map V) (p : V → I) (f : I → I) (i) :
   rw [degree_eq, eq_comm, ←sum_filter, sum_comm]
   refine sum_congr rfl fun v _ => ?_
   rw [sum_ite_eq]
-  grind
+  simp only [mem_filter, mem_univ, true_and]
+  split
+  · next e =>
+      refine sum_congr rfl fun t _ => ?_
+      rw [e]
+      simp only [and_iff_right_of_imp
+        (show f (p (G.flip (v, t)).1) ≠ i → p v ≠ p (G.flip (v, t)).1 from
+          fun h hp => h ((congrArg f hp).symm.trans e))]
+      simp only [ne_comm]
+  · rfl
 
 theorem load_coarsen_le (G : Map V) (p : V → I) (f : I → I) (Q : ℕ) (i) :
     load G (fun v => f (p v)) Q i ≤ ∑ j, if f j = i then load G p Q j else 0 := by
@@ -182,14 +193,20 @@ theorem Step.load_le (h : Step G p Q f) (i) :
   _ ≤ _ := load_coarsen_le ..
   _ ≤ ∑ j, ((if j = i then load G p Q j else 0) + 1024 * Q * wt G p i j) := by
     refine sum_le_sum fun j _ => ?_
-    have := h.heavy j
-    rw [wt_symm]
-    grind
+    split
+    · next e =>
+        subst i
+        by_cases hj : j = f j
+        · rw [ite_eq_left hj]; exact Nat.le_add_right _ _
+        · rw [wt_symm]
+          exact (h.heavy j (Ne.symm hj)).le.trans (Nat.le_add_left _ _)
+    · exact Nat.zero_le _
   _ ≤ _ := by
     rw [sum_add_distrib, ←mul_sum, sum_ite_eq' univ]
     simp only [mem_univ, ↓reduceIte]
     rw [mul_assoc, ←degree]
-    grind [load]
+    rw [Nat.succ_mul 1024, Nat.add_comm]
+    exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.le_add_right _ _)) _
 
 omit [DecidableEq I] in
 private theorem layer (m : ℕ) (a : I → ℕ) (ha : ∀ i, a i ≤ m) :
@@ -242,7 +259,32 @@ theorem Step.cross_le (h : Step G p Q f) :
   refine sum_le_sum fun j _ => ?_
   by_cases e : j = f i
   · simp [e, h.idem]
-  · grind
+  · rw [ite_eq_right e, Nat.add_zero]
+    split <;> simp
+
+/-- Twice the center weight is covered by the total weight and the error.
+The discarded edges pay for the remaining weight at both endpoints. -/
+private theorem progress_aux {x y c s d n t : ℕ} (full : x ≤ c+s+s)
+    (leaf : s ≤ 1024*d) (center : 1024*c ≤ 200*((x+n)+t)) (rem : y+d ≤ x) :
+    x + 4096*y ≤ 4096*x + n + t := by
+  have hc : 2*c ≤ x+n+t := by
+    apply Nat.le_of_mul_le_mul_left _ (show 0 < 512 by decide)
+    rw [← Nat.mul_assoc]
+    exact center.trans (Nat.mul_le_mul_right _ (by decide))
+  have hs : 2*(s+s) ≤ 4096*d := by
+    rw [← Nat.two_mul, ← Nat.mul_assoc]
+    exact (Nat.mul_le_mul_left 4 leaf).trans_eq (Nat.mul_assoc 4 1024 d).symm
+  rw [Nat.add_assoc] at full
+  have le := Nat.mul_le_mul_left 2 full
+  rw [Nat.mul_add, Nat.two_mul x] at le
+  have pay := le.trans (Nat.add_le_add hc hs)
+  rw [Nat.add_assoc x n, Nat.add_assoc x, Nat.add_comm (n+t)] at pay
+  have total := Nat.mul_le_mul_left 4096 rem
+  rw [Nat.mul_add, Nat.add_comm] at total
+  rw [Nat.add_assoc]
+  exact (Nat.add_le_add_right (Nat.le_of_add_le_add_left pay) _).trans (by
+    rw [Nat.add_right_comm]
+    exact Nat.add_le_add_right total _)
 
 theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
     (hm : ∀ i, load G p Q i ≤ m) {k} (hs : G.Sparse k) :
@@ -259,7 +301,7 @@ theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
     refine sum_le_sum fun i _ => sum_le_sum fun j _ => ?_
     dsimp [c,s]
     rw [wt_symm G p j]
-    grind
+    by_cases hi : f i = i <;> by_cases hj : f j = j <;> simp [hi,hj]
   have leaf : ∑ i, ∑ j, s i j ≤ 1024 * (Q * ∑ i, wt G p i (f i)) := by
     rw [←mul_assoc, mul_sum]
     refine sum_le_sum fun i _ => ?_
@@ -271,7 +313,8 @@ theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
   have center : 1024 * (∑ i, ∑ j, c i j) ≤ 200 * ((Q * G.cross p + Nat.card V) + m * k) := by
     simpa only [mul_sum, c, mul_ite, mul_zero, mul_assoc] using h.centers hp hm hs
   have rem := Nat.mul_le_mul_left Q h.cross_le
-  grind
+  rw [Nat.mul_add] at rem
+  exact progress_aux full leaf center rem
 
 /-! ## Iterating -/
 
@@ -284,18 +327,25 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
     induction i with
     | zero => simp
     | succ i ih =>
-      have step := hy (j+i) (by lia)
-      have mono := Nat.mul_le_mul_left i (show y (j+i+1) ≤ y (j+i) by lia)
-      grind only
+      have step := hy (j+i) hij
+      have mono := Nat.le_of_mul_le_mul_left ((Nat.le_add_left _ _).trans step)
+        (show 0 < 4096 by decide)
+      rw [Nat.succ_mul, Nat.add_assoc]
+      exact (Nat.add_le_add (Nat.mul_le_mul_left i mono)
+        ((Nat.add_le_add_right mono _).trans step)).trans
+        (ih (Nat.le_of_succ_le hij))
   suffices ∀ b' ≤ b, 2^b' * y (4096*b') ≤ x 0 from this b le_rfl
   intro b' hb'
   induction b' with
   | zero => simp [y]
   | succ b' ih =>
     rw [pow_succ, mul_assoc, Nat.mul_succ]
-    refine le_trans (Nat.mul_le_mul_left _ ?_) (ih (by lia))
-    have := iter (4096*b') 4096 (by lia)
-    lia
+    refine le_trans (Nat.mul_le_mul_left _ ?_) (ih (Nat.le_of_succ_le hb'))
+    have e := iter (4096*b') 4096 (by
+      rw [← Nat.mul_succ]
+      exact Nat.mul_le_mul_left _ hb')
+    rw [← Nat.mul_add, ← Nat.two_mul] at e
+    exact Nat.le_of_mul_le_mul_left e (by decide)
 
 theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
     (p : ℕ → V → I) (p0 : p 0 = n) {b Q}
@@ -309,11 +359,12 @@ theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
       refine ⟨.base _ _ hn, fun i => ?_⟩
       have h : vol n i ≤ 1 := by
         simp only [vol, ← sum_filter, sum_const, smul_eq_mul, mul_one, card_le_one_iff]
-        grind [Function.Injective]
-      exact Nat.add_le_add (Nat.mul_le_mul_left Q ((degree_le G n i).trans (by lia))) h
+        exact fun hx hy => hn ((mem_filter.mp hx).2.trans (mem_filter.mp hy).2.symm)
+      have d := (degree_le G n i).trans (Nat.mul_le_mul_left 4 h)
+      exact Nat.add_le_add (Nat.mul_le_mul_left Q d) h
     | succ t ih =>
-      obtain ⟨ihg, ih⟩ := ih (by lia)
-      obtain ⟨f, hf, e⟩ := hs t (by lia)
+      obtain ⟨ihg, ih⟩ := ih (Nat.le_of_succ_le ht)
+      obtain ⟨f, hf, e⟩ := hs t ht
       rw [e, pow_succ', mul_assoc]
       exact ⟨hf.led ihg, fun i => le_trans (hf.load_le i) (Nat.mul_le_mul_left _ (ih i))⟩
   have reach (t) (ht : t ≤ 4096*b) (i) : load G (p t) Q i ≤ K :=
@@ -339,8 +390,12 @@ theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
         _ = 4*Q * Nat.card V := by
           rw [Nat.card_prod, Nat.card_fin, mul_comm _ 4, ← mul_assoc, mul_comm Q 4]
         _ ≤ 2^b * Nat.card V := Nat.mul_le_mul_right _ hb)
-    have := Nat.mul_le_mul_right (G.cross (p (4096*b))) ha
-    grind
+    have q := Nat.mul_le_mul_right (G.cross (p (4096*b))) ha
+    rw [Nat.mul_assoc] at q
+    apply Nat.le_of_mul_le_mul_left _ (show 0 < 2 by decide)
+    rw [Nat.two_mul (Nat.card V + _)]
+    exact (q.trans (Nat.sub_le_iff_le_add.mp bound)).trans
+      (Nat.add_le_add_right (Nat.le_add_right _ _) _)
 
 end Separator
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

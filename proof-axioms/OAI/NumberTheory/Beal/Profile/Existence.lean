@@ -166,7 +166,9 @@ lemma view_defect (hf : Radial a f) (hg : Radial a g)
     (hi : Integrable (fun r => max (f r - g r) 0) logHaar) :
     (Z.view c S a f).defect (Z.view c S a g) =
       Asymptotic.const Z.U (Nat.card S.D * c.J.mass * ∫ r, max (f r - g r) 0 ∂logHaar) := by
-  have e : (fun r => max (f r - g r) 0) = (fun r => max (f r) (g r) - g r) := by grind
+  have e : (fun r => max (f r - g r) 0) = (fun r => max (f r) (g r) - g r) := by
+    funext r
+    rw [← max_sub_sub_right, sub_self]
   rw [e] at hi ⊢
   rw [Probe.defect, view_sup hf hg, view_len_sub (hf.sup hg) hg hi]
 

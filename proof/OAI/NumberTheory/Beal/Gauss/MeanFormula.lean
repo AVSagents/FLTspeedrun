@@ -58,7 +58,7 @@ private theorem loss_prod (b : Box H a) (r q : Test i) (s : b.Ω) :
   rw [show a.emb ∘ tmul r.T q.T = tmul (a.emb ∘ r.T) (a.emb ∘ q.T)
       from funext fun _ => map_mul _ _ _,
     H.real_tmul _ _ r.ne q.ne, (b.lab s).price.real_tmul _ _ (ne r) (ne q)]
-  grobner
+  exact add_sub_add_comm ..
 
 end
 
@@ -121,7 +121,7 @@ private theorem thermal (pf : H.ProductFormula) (he : Extending a) (i : K →+* 
       (mono q Finset.subset_union_right))
     simp only [charge, Box.loss_prod, show (r.prod q).M = r.M + q.M from rfl,
       Pi.add_apply, Finset.expect_add_distrib, mul_add, Finset.sum_add_distrib]
-    grobner
+    exact add_sub_add_comm ..
   have hw : ∀ f ∈ S, ∀ ε : ℝ, 0 < ε → ∃ s, 0 ≤ f s + ε := by
     rintro _ ⟨r,V,rfl⟩ ε hε
     exact (charge_witness pf hu b hb r V).imp fun _ h => add_nonneg h hε.le
@@ -158,7 +158,8 @@ private theorem cold (pf : H.ProductFormula) (he : Extending a) (i : K →+* A) 
     intro r q
     have h (s) (hs : s ∈ S (r.prod q)) : s ∈ S r ∧ s ∈ S q := by
       simp only [S,Set.mem_ofPred_eq,Box.loss_prod] at hs ⊢
-      constructor <;> linarith_grobner only [hs,(b v).nonneg r s,(b v).nonneg q s]
+      exact ⟨(le_add_of_nonneg_right ((b v).nonneg q s)).trans hs,
+        (le_add_of_nonneg_left ((b v).nonneg r s)).trans hs⟩
     exact ⟨r.prod q,fun s hs => (h s hs).1,fun s hs => (h s hs).2⟩
   have ne (r) : (S r).Nonempty := by
     have small {t : ℝ} (ht : 0 < t) (hle : t ≤ 1) :

@@ -90,9 +90,13 @@ theorem bound (L : Layout S X) (f g : S → Plane) (T d₀ d₁ : X → K) {t : 
         t * (∑ i, Real.log (v (d₁ (sample q i)))) = 0 := by
       rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
       exact Finset.sum_eq_zero (fun i _ => hn _)
-    linear_combination
-      (mul_le_mul_of_nonneg_left (piece_bound p hT hd₀ n₀ f q hq) ht') +
-      (mul_le_mul_of_nonneg_left (piece_bound p hT hd₁ n₁ g q hq) ht.1) - he
+    -- The logarithmic charges cancel after taking the same convex combination.
+    have hq' := add_le_add
+      (mul_le_mul_of_nonneg_left (piece_bound p hT hd₀ n₀ f q hq) ht')
+      (mul_le_mul_of_nonneg_left (piece_bound p hT hd₁ n₁ g q hq) ht.1)
+    rw [mul_add, mul_add, add_add_add_comm, he, zero_add,
+      mul_left_comm _ (n : ℝ), mul_left_comm t (n : ℝ), ← mul_add] at hq'
+    exact hq'
   · simp [Sector, Real.log_pow, mul_assoc]
 
 end OAI.NumberTheory.Beal.Gauss.Diagonal

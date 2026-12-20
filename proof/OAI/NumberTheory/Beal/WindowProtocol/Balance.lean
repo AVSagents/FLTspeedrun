@@ -133,7 +133,7 @@ private lemma entropy_trunc (B : Band) (N : ℕ) :
   change log (1-q) + q * log q / (1-q) ≤ _
   induction N with
   | zero =>
-    simpa [prob] using add_nonpos (log_nonpos hp.le (by linarith_grobner))
+    simpa [prob] using add_nonpos (log_nonpos hp.le (sub_le_self _ hq.le))
       (div_nonpos_of_nonpos_of_nonneg
         (mul_nonpos_of_nonneg_of_nonpos hq.le (log_nonpos hq.le hq'.le)) hp.le)
   | succ N ih =>
@@ -142,7 +142,10 @@ private lemma entropy_trunc (B : Band) (N : ℕ) :
       mul_add, sum_add_distrib]
     rw [← sum_mul, sum_prob]
     simp only [← show q = ratio B from rfl]
-    linear_combination (norm := (apply le_of_eq; field_simp; grind only)) q * ih
+    -- The tail contributes a fraction q of its previous entropy. This
+    -- identity accounts for the remaining fraction without clearing fractions.
+    have tail : (1-q) * (q * log q / (1-q)) = q * log q := mul_div_cancel₀ _ hp.ne'
+    linear_combination (norm := grind only) q * ih + tail
 
 section
 variable [Finite X]
