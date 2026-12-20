@@ -115,7 +115,7 @@ private theorem teich_add_aux (i j : Fin (q p n)) :
   obtain ⟨r, hr⟩ := exists_add_pow_prime_pow_eq p.property x y (n+1)
   have h : (x + y) ^ q p n - (x + y) = p.val * (x * y * r) := by
     unfold q at *
-    rw [hr, hx, hy]; grobner
+    rw [hr, hx, hy, add_sub_cancel_left, mul_assoc (p.val : L.O), mul_assoc (p.val : L.O)]
   dsimp only
   rw [eval_sub, eval_pow, eval_X]
   change L.av ((((x + y) ^ q p n - (x + y)) : L.O) : B) ≤ _
@@ -184,16 +184,20 @@ private theorem extn_aux {i : ι B} {c : Fin m → L.R i} {Z : AddSubgroup (L.R 
     have : x = y := by
       by_contra ne
       apply hinj ne
-      rw [show c x - c y = b.val - a.val by rw [← add_sub_cancel_right (c x) a.val, h]; abel]
+      rw [show c x - c y = b.val - a.val by
+        rw [sub_eq_sub_iff_add_eq_add, add_comm b.val]; exact h]
       exact Z.sub_mem b.property a.property
-    grind
+    subst y
+    exact Prod.ext rfl (Subtype.ext (add_left_cancel h))
   let H : AddSubmonoid (L.R i) := {
     carrier := Set.range r
     zero_mem' := by obtain ⟨j,h⟩ := hz; exact ⟨(j,0), by simp [r,h]⟩
     add_mem' := by
       rintro _ _ ⟨⟨x,a⟩,rfl⟩ ⟨⟨y,b⟩,rfl⟩
       obtain ⟨z,h⟩ := hadd x y
-      exact ⟨(z,(⟨_,h⟩ : Z) + a + b), by simp [r]; abel⟩
+      exact ⟨(z,(⟨_,h⟩ : Z) + a + b), by
+        simp only [r, AddSubgroup.coe_add, add_sub_cancel, ← add_assoc]
+        rw [add_right_comm (c x) (c y)]⟩
   }
   let : AddLeftCancelMonoid H := { (inferInstance : AddMonoid H) with
     add_left_cancel := fun a => add_right_injective a }
@@ -228,7 +232,7 @@ theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i) (h :
     exact (L.ultra _ _).trans_lt (by
       rw [L.av.map_neg]
       exact lt_of_le_of_lt (max_le (L.lift_red_sub hx) (L.lift_red_sub hy)) (L.threshold_lt i))
-  rw [show a-b = x-y + ((a-x) - (b-y)) by grobner,
+  rw [show a-b = x-y + ((a-x) - (b-y)) by rw [sub_sub_sub_comm a, add_sub_cancel],
     L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
 
 open Seed

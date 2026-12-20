@@ -78,15 +78,22 @@ theorem ratio_upper (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
   let g D := d D - D.mass*h*log m
   have glim : Tendsto g atTop (𝓝 (boseCost h s - boseCost h (m*s) - 1*h*log m)) :=
     ((tends_pot L h hs).sub (tends_pot L h hs')).sub ((tends_mass.mul_const h).mul_const _)
-  suffices g I - 2*((m-1 : ℝ)*s) ≤ 0 by
-    grind
+  suffices g I - 2*((m-1 : ℝ)*s) ≤ 0 from sub_le_iff_le_add'.mp (sub_nonpos.mp this)
   refine le_trans (ge_of_tendsto glim ?_) (sub_nonpos.mpr (by
     rw [one_mul]; exact boseCost_sub_nat_le hh.le hs hm))
   filter_upwards [eventually_split I] with D hD
   obtain ⟨J,K,E,h₁,h₂⟩ := hD
-  dsimp only [g]
-  rw [hd h₁, hd h₂, angular_mass h₁, angular_mass h₂]
-  linarith_grobner [hlo J, hlo K]
+  -- Each complementary sector can contribute a deficit of at most (m-1)s.
+  have hg : Angular g := hd.sub (g := fun A => A.mass*h*log m) (by
+    intro X Y Z hSplit
+    dsimp only
+    rw [angular_mass hSplit, add_mul, add_mul])
+  have low (A) : -((m-1 : ℝ)*s) ≤ g A := by
+    unfold g
+    rw [neg_le_sub_iff_le_add]
+    simpa only [add_comm] using sub_le_iff_le_add.mp (hlo A)
+  rw [hg h₁, hg h₂, two_mul, sub_eq_add_neg, neg_add, add_left_comm]
+  exact add_le_add (low J) (add_le_add le_rfl (low K))
 
 omit [Costs] in
 private theorem good_int (k : ℕ) : L.av ((p.val*k+1 : ℕ) : B) = 1 := by
@@ -102,8 +109,16 @@ private theorem corr_mul (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1
     corr L I h s - 2*(m*s) ≤ corr L I h (m*s) ∧
     corr L I h (m*s) ≤ corr L I h s + m*s := by
   unfold corr
-  rw [log_mul (by positivity) hs.ne']
-  constructor <;> linarith_grobner [ratio_upper L I hh hs hm ha, ratio_lower L I hh hs hm ha]
+  have small : (m-1 : ℝ)*s ≤ m*s := mul_le_mul_of_nonneg_right (sub_le_self _ zero_le_one) hs.le
+  rw [log_mul (by positivity) hs.ne', mul_add, ← add_assoc]
+  constructor
+  · rw [add_sub_right_comm, add_le_add_iff_right, sub_le_iff_le_add, add_assoc,
+      ← sub_le_iff_le_add']
+    exact (ratio_upper L I hh hs hm ha).trans
+      (add_le_add le_rfl (mul_le_mul_of_nonneg_left small zero_le_two))
+  · rw [add_right_comm _ _ ((m : ℝ)*s), add_le_add_iff_right, ← sub_le_iff_le_add,
+      add_sub_assoc, ← le_sub_iff_add_le']
+    exact (sub_le_sub_left small _).trans (ratio_lower L I hh hs hm ha)
 
 omit [Costs] in
 private theorem bounds (a t : ℝ) (ha : 0 < a) (hat : a ≤ t) :
@@ -117,7 +132,11 @@ private theorem bounds (a t : ℝ) (ha : 0 < a) (hat : a ≤ t) :
   dsimp only
   push_cast
   rw [sub_le_iff_le_add, ← add_mul, ← div_le_iff₀ ha, ← le_div_iff₀ ha]
-  grind
+  -- Consecutive admissible multipliers differ by exactly p.
+  rw [add_mul, one_mul, mul_comm] at h₂
+  rw [mul_comm] at h₁
+  exact ⟨(sub_lt_iff_lt_add.mp h₂).le.trans_eq (add_right_comm ..),
+    (le_sub_iff_add_le.mp h₁)⟩
 
 /-- A useful uniform quantitative version, comparing two positive
 scores by taking prime-to-p multiples of a much smaller score. -/
@@ -132,7 +151,8 @@ theorem ratio_bound {t : ℝ} (hh : 0 < h) (hs : 0 < s) (ht : 0 < t) :
   have ha (i) : 0 < a i := div_pos hs (hn' _)
   have hr (i) : 0 < r i := mul_pos (hn' _) (ha i)
   have hnTop : Tendsto n atTop atTop :=
-    tendsto_atTop_mono (f := id) (fun i => by dsimp [n]; nlinarith [p.property.pos]) tendsto_id
+    tendsto_atTop_mono (f := id) (fun i =>
+       (Nat.le_mul_of_pos_left i p.property.pos).trans (Nat.le_succ _)) tendsto_id
   have ha0 : Tendsto a atTop (𝓝 0) :=
     tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.comp hnTop)
   have he : ∀ᶠ i in atTop, t-p.val*a i ≤ r i ∧ r i ≤ t :=
@@ -193,25 +213,35 @@ private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
   | zero =>
     rw [pow_zero, one_mul] at hn
     have hm (x : ℝ) (hx : x ∈ Ioc a b) : dist (f x) (f a) ≤ ε / 3 :=
-      (hcont (by rw [Real.dist_eq]; grind)).le
+      (hcont (by
+        rw [Real.dist_eq, abs_of_pos (sub_pos.mpr hx.1)]
+        exact (sub_le_sub hx.2 le_rfl).trans_lt hn)).le
     filter_upwards [hν, (Metric.tendsto_nhds.mp ((h a b hab).mul_const (f a))) _
       (mul_pos he3 (sub_pos.mpr hab))] with i hi hsmall
     apply (dist_triangle4 _ ((ν i).real (Ioc a b) * f a) (ρ.real (Ioc a b) * f a) _).trans_lt
     rw [dist_comm _ (∫ x in a..b, f x ∂ρ)]
-    linarith_grobner [cell hf hi hab.le he3.le hm, cell hf hρ hab.le he3.le hm]
+    refine (add_lt_add_of_lt_of_le
+      (add_lt_add_of_le_of_lt (cell hf hi hab.le he3.le hm) hsmall)
+      (cell hf hρ hab.le he3.le hm)).trans_eq ?_
+    rw [← add_mul, ← add_mul, add_thirds]
   | succ n ih =>
     let m := (a+b)/2
-    rw [pow_succ] at hn
+    -- Both subintervals have half the length.
+    have hhalf : (b-a)/2 < 2^n * δ := by
+      rwa [div_lt_iff₀ two_pos, mul_right_comm, ← pow_succ]
+    have hl : m - a = (b-a)/2 := by
+      rw [show m = (a+b)/2 from rfl, div_sub' two_ne_zero, two_mul, add_sub_add_left_eq_sub]
+    have hr : b - m = (b-a)/2 := by
+      rw [show m = (a+b)/2 from rfl, sub_div' two_ne_zero, mul_two, add_sub_add_right_eq_sub]
     filter_upwards [hν,
-      ih (show a < m by dsimp [m]; grind => linarith) (by dsimp [m]; grind => linarith),
-      ih (show m < b by dsimp [m]; grind => linarith) (by dsimp [m]; grind => linarith)]
-      with i hi hi₁ hi₂
+      ih (left_lt_add_div_two.mpr hab) (hl.trans_lt hhalf),
+      ih (add_div_two_lt_right.mpr hab) (hr.trans_lt hhalf)] with i hi hi₁ hi₂
     have add {μ : Measure ℝ} (hμ : μ ≤ volume) :=
       intervalIntegral.integral_add_adjacent_intervals (a := a) (b := m) (c := b)
         (hf.mono_measure hμ).intervalIntegrable (hf.mono_measure hμ).intervalIntegrable
     rw [← add hi, ← add hρ]
     apply (dist_add_add_le ..).trans_lt
-    grind
+    exact (add_lt_add hi₁ hi₂).trans_eq (by rw [← mul_add, hl, hr, add_halves])
 
 private theorem compact (hf : Integrable f) (hc : Continuous f) (hk : HasCompactSupport f)
     {ε : ℝ} (he : 0 < ε) : ∀ᶠ i in l, dist (∫ x, f x ∂(ν i)) (∫ x, f x ∂ρ) < ε := by
@@ -222,7 +252,8 @@ private theorem compact (hf : Integrable f) (hc : Continuous f) (hk : HasCompact
     refine setIntegral_eq_integral_of_forall_compl_eq_zero fun x hx => ?_
     by_contra hfx
     have := hs (subset_tsupport _ hfx)
-    grind [Metric.mem_ball, Real.dist_eq]
+    rw [Metric.mem_ball, Real.dist_eq, sub_zero, abs_lt] at this
+    exact hx ⟨this.1, this.2.le⟩
   simpa only [e, div_mul_cancel₀ _ (sub_pos.mpr lt).ne'] using
     interval hν hρ h hf (hk.uniformContinuous_of_continuous hc) lt
       (div_pos he (sub_pos.mpr lt))
@@ -241,7 +272,8 @@ theorem weak_of_Ioc (hf : Integrable f) :
   filter_upwards [hν, compact hν hρ h hg hc hk he3] with i hi hsmall
   apply (dist_triangle4 _ (∫ x, g x ∂(ν i)) (∫ x, g x ∂ρ) _).trans_lt
   rw [dist_comm _ (∫ x, f x ∂ρ)]
-  linarith_grobner [err hi, err hρ]
+  exact (add_lt_add_of_lt_of_le (add_lt_add_of_le_of_lt (err hi) hsmall)
+    (err hρ)).trans_eq (add_thirds ε)
 
 end
 
@@ -256,16 +288,17 @@ private def F (x : ℝ) := L.pot I x 1
 
 private theorem convex_pot {s : ℝ} (hs : 0 < s) : ConvexOn ℝ Set.univ (fun x => L.pot I x s) := by
   refine ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
-  rw [show a = 1-b by linarith_grobner]
-  exact pot_convex L I x y hs ⟨hb, by grind => linarith⟩
+  rw [eq_sub_iff_add_eq.mpr hab]
+  exact pot_convex L I x y hs ⟨hb, (le_add_of_nonneg_left ha).trans_eq hab⟩
 
 private theorem regular : Radial (F L I) := by
   unfold F
   refine radial_of_convex (fun _ hx => pot_of_nonpos L I hx one_pos)
     (convex_pot L I one_pos) ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
-  rw [show a = 1-b by linarith_grobner]
-  simp only [smul_eq_mul]
-  linarith [pot_curvature L I x y one_pos ⟨hb, by grind => linarith⟩]
+  rw [eq_sub_iff_add_eq.mpr hab]
+  simp only [smul_eq_mul, mul_sub]
+  rw [sub_add_sub_comm, ← sub_nonneg, sub_sub_sub_comm, sub_nonneg]
+  exact pot_curvature L I x y one_pos ⟨hb, (le_add_of_nonneg_left ha).trans_eq hab⟩
 
 omit [Costs] in
 private theorem μ_eq : L.μ I = BoseDist.zoom (F L I) := L.μ_def I
@@ -298,7 +331,7 @@ private theorem shape_c1 {b : ℝ} (hb : 0 < b) (x : ℝ) :
   constructor
   · refine (convex_pot L I (inv_pos.mpr hb)).sub (g := fun y => y * L.pot I 1 b⁻¹) ⟨convex_univ, ?_⟩
     intros
-    grind [smul_eq_mul, le_of_eq]
+    simp only [smul_eq_mul, add_mul, mul_assoc, le_refl]
   · apply HasDerivAt.fun_sub
     · have e (y) : L.pot I y b⁻¹ = (F L I) (b*y) / b := by
         have h := pot_scale L I y (inv_pos.mpr hb) hb
@@ -325,7 +358,19 @@ private theorem tends_shape (hb : Tendsto b l atTop) {x : ℝ} (hx : 0 < x) :
   rw [mul_one] at e
   rw [e, log_mul hx.ne' hs.ne'] at up lo
   simp only [shape, Function.comp_apply, Real.dist_eq, Real.norm_eq_abs, abs_abs]
-  exact abs_le.mpr ⟨by grind => linarith, by grind => linarith⟩
+  -- Cancel the common logarithm and bound the two one-sided errors separately.
+  rw [mul_add, ← add_assoc, add_assoc _ (2 * _), add_right_comm _ _ (2 * _ + _),
+    add_le_add_iff_right] at up lo
+  rw [← mul_assoc I.mass, ← sub_add_eq_sub_sub, mul_assoc 2, add_mul, one_mul, mul_add]
+  refine abs_le.mpr ⟨?_, ?_⟩
+  · rw [← neg_le_neg_iff, neg_sub, neg_neg]
+    refine (sub_le_iff_le_add'.mpr lo).trans (add_le_add le_rfl ?_)
+    rw [two_mul]
+    exact le_add_of_nonneg_right ht.le
+  · rw [add_comm (2 * (b i)⁻¹)]
+    refine (sub_le_iff_le_add'.mpr up).trans (add_le_add le_rfl ?_)
+    rw [two_mul]
+    exact le_add_of_nonneg_right hs.le
 
 private theorem tends_d (hb : Tendsto b l atTop) (y : ℝ) :
     Tendsto (fun i => deriv (F (M i) I) (b i * exp y) - (M i).pot I 1 (b i)⁻¹) l

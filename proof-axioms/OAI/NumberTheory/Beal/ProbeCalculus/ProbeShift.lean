@@ -119,14 +119,14 @@ theorem tap_mono (h : ∀ r ∈ I, temp r a ≤ temp r b) : (tap a : Probe L I X
 @[simp] theorem cap_zero (P : Probe L I X) : P.cap 0 = P.len := by simp [cap]
 
 theorem exists_tapSeq_le (P : Probe L I X) : ∃ t : ι → ℝ, tapSeq (fun i => up (t i)) ≤ P := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
-  obtain ⟨t,ht⟩ := (P.port I).exists_at
+  rw [← mk_rep P]
+  obtain ⟨t,ht⟩ := (P.rep.port I).exists_at
   exact ⟨t, (port_inc_eq_zero (P := Raw.tap _)).mp (Ctx.supplies_tap.mpr
     (ht.map (fun _ => Prod.fst))).inc⟩
 
 theorem exists_le_tapSeq (P : Probe L I X) : ∃ t : ι → ℝ, P ≤ tapSeq (fun i => up (t i)) := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
-  obtain ⟨t,ht⟩ := P.exists_high I
+  rw [← mk_rep P]
+  obtain ⟨t,ht⟩ := P.rep.exists_high I
   exact ⟨t, (mk_le_mk (Q := Raw.tap _)).mpr (fun _ _ _ _ _ hx hs => ht hx (Ctx.supplies_tap.mp hs))⟩
 
 end Probe
@@ -161,12 +161,12 @@ section
 variable {a b : ι → Plane}
 
 @[simp] theorem shiftSeq_zero (P : Probe L I X) : P.shiftSeq 0 = P := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
+  rw [← mk_rep P]
   rw [← mk_shift, Raw.shift_zero]
 
 theorem shiftSeq_shiftSeq (P : Probe L I X) (a b : ι → Plane) :
     (P.shiftSeq a).shiftSeq b = P.shiftSeq (a+b) := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
+  rw [← mk_rep P]
   rw [← mk_shift, ← mk_shift, Raw.shift_shift, mk_shift]
 
 theorem shiftSeq_tapSeq (a b : ι → Plane) : (tapSeq a : Probe L I X).shiftSeq b = tapSeq (a+b) := by
@@ -175,10 +175,9 @@ theorem shiftSeq_tapSeq (a b : ι → Plane) : (tapSeq a : Probe L I X).shiftSeq
 
 @[simp] theorem defect_shiftSeq (P Q : Probe L I X) (a : ι → Plane) :
     (P.shiftSeq a).defect (Q.shiftSeq a) = P.defect Q := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
-  obtain ⟨Q,rfl⟩ := mk_surjective Q
+  rw [← mk_rep P, ← mk_rep Q]
   rw [← mk_shift, ← mk_shift, defect_mk, defect_mk]
-  exact (Q.port I).inc_shift ..
+  exact (Q.rep.port I).inc_shift ..
 
 @[simp] theorem shiftSeq_le_shiftSeq_iff : P.shiftSeq a ≤ Q.shiftSeq a ↔ P ≤ Q := by
   rw [← defect_eq_zero, defect_shiftSeq, defect_eq_zero]
@@ -239,7 +238,7 @@ theorem defect_shift_double (P : Probe L I X) (v : ι → Plane) :
     (P.shiftSeq v).defect P + (P.shiftSeq v).defect P ≤
       (P.shiftSeq (v+v)).defect P := by
   nth_rw 1 [← zero_add ((P.shiftSeq (v+v)).defect P), ← defect_self P]
-  obtain ⟨P,rfl⟩ := mk_surjective P
+  rw [← mk_rep P]
   simp only [← mk_shift, defect_mk, Ctx.inc, Raw.seed_shift, sub_add_sub_comm]
   refine sub_le_sub (sub_le_sub ?_ le_rfl) (Ctx.price_shift_double _ _).ge
   refine Ctx.price_mid _ _ _ rfl rfl (.of_forall fun i => ?_)
@@ -253,10 +252,9 @@ theorem displacement_le (P Q : Probe L I X) (s : ι → Plane) :
   suffices F 1 ≤ F 0 by simpa [h₀, F, v, ← Pi.zero_def, sub_nonpos] using this
   refine ray_bound ?_ ?_ ?_ zero_le_one
   · unfold F
-    obtain ⟨P,rfl⟩ := mk_surjective P
-    obtain ⟨Q,rfl⟩ := mk_surjective Q
-    refine ⟨fun i r => Raw.defectAt I (P.shift (v (fun _ => r))) P i -
-                       Raw.defectAt I (Q.shift (v (fun _ => r))) Q i, fun t => ?_⟩
+    rw [← mk_rep P, ← mk_rep Q]
+    refine ⟨fun i r => Raw.defectAt I (P.rep.shift (v (fun _ => r))) P.rep i -
+                       Raw.defectAt I (Q.rep.shift (v (fun _ => r))) Q.rep i, fun t => ?_⟩
     rw [← mk_shift, ← mk_shift, defect_eq_mk, defect_eq_mk, ← Asymptotic.mk_sub]
     rfl
   · intro t _
@@ -340,7 +338,8 @@ theorem exists_limit (hu : ∃ n : ι → ℕ, Tendsto n u atTop) (F : ℕ → P
   }
   refine ⟨mk I P, fun ε hε => ?_⟩
   obtain ⟨q,hq,hqe⟩ := exists_rat_btwn (half_pos hε)
-  have h2 : (q : ℝ) + q ≤ ε := by linarith_grobner
+  have h2 : (q : ℝ) + q ≤ ε :=
+    (add_le_add hqe.le hqe.le).trans_eq (add_halves ε)
   filter_upwards [eventually_ge_atTop (N q hq)] with m hm
   have hmk : mk I (G m) = F m := mk_rep _
   rw [← hmk, Close, defect_eq_mk, defect_eq_mk, ← Asymptotic.mk_const]

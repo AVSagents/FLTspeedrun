@@ -32,6 +32,14 @@ def normal (k : Type*) [CommRing k] [Algebra k E] (C A : α → E) : List α →
 private def contractions (C A : α → E) (κ : α → α → k) (x : α) (r : List α) : E :=
   ∑ j : Fin r.length, ((-1 : k) ^ j.val * κ x r[j.val]) • normal k C A (r.eraseIdx j.val)
 
+private lemma erase_length (r : List α) (j : Fin r.length) :
+    r.length = (r.eraseIdx j.val).length + 1 := by
+  rw [List.length_eraseIdx_of_lt j.isLt, Nat.sub_add_cancel (Fin.pos j)]
+
+private lemma erase_sign (k : Type*) [CommRing k] (r : List α) (j : Fin r.length) :
+    (-1 : k) ^ r.length = -((-1 : k) ^ (r.eraseIdx j.val).length) := by
+  exact (congrArg ((-1 : k) ^ ·) (erase_length r j)).trans (by simp [pow_succ])
+
 private theorem contractions_cons (C A : α → E) (κ : α → α → k) (x f : α) (r : List α) :
     contractions C A κ x (f :: r) = κ x f • normal k C A r -
       C f * contractions C A κ x r +
@@ -45,9 +53,7 @@ private theorem contractions_cons (C A : α → E) (κ : α → α → k) (x f :
     ← Finset.sum_add_distrib]
   congr 1
   refine Finset.sum_congr rfl fun j _ ↦ ?_
-  have hlen : (r.eraseIdx j.val).length + 1 = r.length := by grind
-  have hsign : (-1 : k) ^ r.length = -((-1 : k) ^ (r.eraseIdx j.val).length) := by grind
-  simp [hsign, pow_succ, smul_add, smul_smul, mul_comm, mul_left_comm]
+  simp [erase_sign k r j, pow_succ, smul_add, smul_smul, mul_comm, mul_left_comm]
 
 /-- The one-annihilator Wick identity. The summand with index `j` contracts
 the annihilator against the field at position `j`. -/
@@ -119,10 +125,7 @@ theorem residual_sign {k : Type*} [CommRing k] (l r : List α) (p : Matching l r
     rcases p with p | ⟨j,p⟩
     · simpa [residual, pow_succ, mul_assoc, mul_comm, mul_left_comm] using
         congrArg (fun v : k ↦ v * (-1)) (ih r p)
-    · rw [residual, ih]
-      have h := j.isLt
-      have hlen : (r.eraseIdx j.val).length + 1 = r.length := by grind
-      grind
+    · rw [residual, ih, List.length_cons, pow_succ, erase_sign k r j, mul_neg_one, neg_mul_neg]
 
 end Matching
 
@@ -217,10 +220,7 @@ theorem wickSum_reverse (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (
     · congr 1
       rw [contractions, Finset.sum_mul, Finset.smul_sum]
       refine Finset.sum_congr rfl fun j _ ↦ ?_
-      have h : r.length = (r.eraseIdx j.val).length + 1 := by
-        rw [List.length_eraseIdx_of_lt j.isLt]
-        have := j.isLt
-        omega
+      have h := erase_length r j
       rw [smul_mul_assoc, smul_smul, smul_smul]
       congr 1
       have hc := congrArg (l.length * ·) h
@@ -285,7 +285,8 @@ theorem wedgeSign_erase (i : ℕ) {s : State} {j : ℕ} (hj : j ∈ s) :
     wedgeSign i (s.erase j) = (if j < i then -1 else 1) * wedgeSign i s := by
   have h := wedgeSign_insert i (s := s.erase j) (j := j) (notMem_erase _ _)
   rw [insert_erase hj] at h
-  grind
+  rw [h, ← mul_assoc]
+  split <;> simp
 
 theorem wedgeSign_mul_self (i : ℕ) (s : State) : wedgeSign i s * wedgeSign i s = 1 := by
   simp [wedgeSign, ← mul_pow]
@@ -326,13 +327,21 @@ theorem annihilation_apply (r : Fin N) (α β : FockState N) :
   change creation K r β α = _
   rw [creation_apply]
   simp only [Subtype.ext_iff,FockState.insert,FockState.erase]
-  have hι (S : State) (h : r.val ∈ S) := insert_erase h
-  have hε (S : State) (h : r.val ∉ S) := erase_insert h
-  split_ifs <;> try rfl
-  all_goals try grind
-  all_goals
-    have h := wedgeSign_erase r (s := β.val) (j := r) (by assumption)
-    simp_all
+  -- An insertion at α is the inverse of the corresponding removal at β.
+  by_cases h : r.val ∈ β.val
+  · rw [ite_eq_left h]
+    by_cases he : β.val.erase r.val = α.val
+    · rw [ite_eq_left he, ← he]
+      simp [insert_erase h, wedgeSign_erase _ h]
+    · rw [ite_eq_right he]
+      split
+      · rfl
+      · rename_i ha
+        exact (ite_eq_right fun hi => he (by rw [← hi, erase_insert ha])).symm
+  · rw [ite_eq_right h]
+    split
+    · rfl
+    · exact (ite_eq_right fun hi => h (by rw [← hi]; exact mem_insert_self ..)).symm
 
 theorem creation_mul_apply (r : Fin N) (B : Matrix (FockState N) (FockState N) K)
     (α β : FockState N) :
@@ -356,6 +365,12 @@ theorem annihilation_mul_apply (r : Fin N) (B : Matrix (FockState N) (FockState 
   classical
   by_cases h : r.val ∈ α.val <;> simp [Matrix.mul_apply, annihilation_apply, h, ite_mul]
 
+/-- For distinct modes exactly one of the two orders reverses the sign. -/
+private lemma wedge_cancel (i j : ℕ) (h : i ≠ j) (s : State) :
+    (wedgeSign i s : K) * ↑((if i < j then -1 else 1) * wedgeSign j s) +
+    (wedgeSign j s : K) * ↑((if j < i then -1 else 1) * wedgeSign i s) = 0 := by
+  rcases lt_or_gt_of_ne h with h | h <;> simp [h, not_lt.mpr h.le, mul_comm]
+
 /-- Two creations anticommute, including the repeated-mode case. -/
 theorem creation_mul_creation (i j : Fin N) :
     creation K i * creation K j + creation K j * creation K i = 0 := by
@@ -365,13 +380,13 @@ theorem creation_mul_creation (i j : Fin N) :
   have herase (r s : ℕ) : (α.erase r).erase s = (α.erase s).erase r := Subtype.ext erase_right_comm
   have hval (r : ℕ) : (α.erase r).val = α.val.erase r := rfl
   by_cases hij : i.val = j.val
-  · grind
-  · have hji := Ne.symm hij
-    by_cases hi : i.val ∈ α.val <;> by_cases hj : j.val ∈ α.val <;>
-      simp [hi, hj, hval, hij, hji, herase i j]
+  · cases Fin.ext hij
+    simp [hval]
+  · simp only [hval, mem_erase, hij, Ne.symm hij, ne_eq, not_false_eq_true, true_and, herase i j]
+    by_cases hi : i.val ∈ α.val <;> by_cases hj : j.val ∈ α.val <;> simp [hi, hj]
     split
     · rw [wedgeSign_erase _ hi, wedgeSign_erase _ hj]
-      rcases lt_or_gt_of_ne hij with h | h <;> simp [h, not_lt.mpr h.le] <;> grobner
+      exact wedge_cancel K _ _ hij _
     · simp
 
 /-- Two annihilations anticommute. -/
@@ -405,13 +420,12 @@ theorem annihilation_mul_creation (r s : Fin N) :
     have hera : (α.erase s).val = α.val.erase s.val := rfl
     have hcomm : (α.insert r).erase s = (α.erase s).insert r := Subtype.ext (erase_insert_of_ne hn)
     rw [ite_eq_right hrs, Matrix.zero_apply]
-    by_cases hr : r.val ∈ α.val <;> by_cases hs : s.val ∈ α.val <;>
-      simp [hr, hs, creation_apply, annihilation_apply, hins, hera, hn, hn.symm, hcomm]
+    simp only [creation_apply, annihilation_apply, hins, hera, mem_insert, mem_erase, ne_eq,
+      hn, hn.symm, false_or, not_false_eq_true, true_and, hcomm]
+    by_cases hr : r.val ∈ α.val <;> by_cases hs : s.val ∈ α.val <;> simp [hr, hs]
     by_cases hb : (α.erase s).insert r = β
     · rw [ite_eq_left hb, ite_eq_left hb, wedgeSign_insert _ hr, wedgeSign_erase _ hs]
-      rcases lt_or_gt_of_ne hn with h | h
-      · simp [h, not_lt_of_gt h, mul_comm]
-      · simp [h, not_lt_of_gt h, mul_comm]
+      exact wedge_cancel K _ _ hn _
     · simp [hb]
 
 end

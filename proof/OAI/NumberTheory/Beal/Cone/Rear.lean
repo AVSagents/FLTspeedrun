@@ -91,7 +91,9 @@ private theorem nested {u v : ℝ} (h : u ≤ v) (s : ℝ) :
   have e (u) : high s u = (s+1 + max 0 (-u)) * x u + (-1) := by
     rw [show max 0 (-u) = max u 0 - u by rw [← max_sub_sub_right]; simp]
     have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
-    unfold high; linear_combination (norm := grind only) -k
+    rw [show s + 1 + (max u 0 - u) = (s - u) + (1 + max u 0) by
+      rw [← add_sub_assoc, ← add_assoc, add_sub_right_comm, add_sub_right_comm, add_assoc],
+      add_mul, k, add_assoc, add_neg_cancel, add_zero, high]
   have aux {a b c : ℝ} (hab : a ≤ b) : a * x v + c ≤ max c (b * x u + c) := by
     rcases le_total a 0 with t|t
     · exact le_max_of_le_left (add_le_of_nonpos_left (mul_nonpos_of_nonpos_of_nonneg t (xpos v).le))
@@ -99,20 +101,29 @@ private theorem nested {u v : ℝ} (h : u ≤ v) (s : ℝ) :
   rw [e,e]
   exact ⟨aux (by gcongr), aux le_rfl⟩
 
+-- The support maximum includes the common fixed vertex. A bound on each
+-- moving vertex relative to that vertex is enough to compare the maxima.
+private theorem compare_support {v a b x y : ℝ} (ha : a ≤ max v x) (hb : b ≤ max v y) :
+    max v (max a b) ≤ max v (max x y) :=
+  max_le (le_max_left ..) (max_le
+    (ha.trans (max_le_max le_rfl (le_max_left ..)))
+    (hb.trans (max_le_max le_rfl (le_max_right ..))))
+
 theorem width_tail_union (hr : 0 ≤ r) (h : I ≤ J) :
     Flat.width (tail I r ∪ tail J r) = Flat.width (tail I r) := by
   obtain ⟨l,u⟩ := Sector.le_iff.mp h
-  have aux (s : ℝ) := And.intro (nested u s) (nested (neg_le_neg l) (-s))
   rw [width_eq_integral_add,width_eq_integral_add]
   congr 1 <;> refine integral_congr_ae (.of_forall fun s => ?_)
   · rw [top_union (tail_ne ..) (tail_ne ..), tail, tail, top_smul hr (rear_ne J),
       top_smul hr (rear_ne I), (top_both _ _).1, (top_both _ _).1]
-    exact max_eq_left (mul_le_mul_of_nonneg_left (by grind [aux s]) hr)
+    exact max_eq_left (mul_le_mul_of_nonneg_left
+      (compare_support (nested u s).1 (nested (neg_le_neg l) (-s)).1) hr)
   · rw [Finset.image_union, top_union ((tail_ne ..).image _) ((tail_ne ..).image _),
       tail, tail, neg_smul, neg_smul, top_smul hr ((rear_ne J).image _),
         top_smul hr ((rear_ne I).image _),
       (top_both _ _).2, (top_both _ _).2]
-    exact max_eq_left (mul_le_mul_of_nonneg_left (by grind [aux s]) hr)
+    exact max_eq_left (mul_le_mul_of_nonneg_left
+      (compare_support (nested u s).2 (nested (neg_le_neg l) (-s)).2) hr)
 
 /-! ### Width increment -/
 

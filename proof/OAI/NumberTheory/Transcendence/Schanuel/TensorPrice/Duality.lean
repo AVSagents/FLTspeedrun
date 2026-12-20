@@ -81,6 +81,15 @@ lemma Tests.of_family {J : Type*} [Fintype X] {L : Layout S X} {t : X → K}
   obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hz
   exact hw i hi
 
+/-- Apply a test family, exposing its cardinality bound and vanishing criterion. -/
+private lemma Tests.use_family [Fintype X] {L : Layout S X} {t : X → K}
+    {P : Prop} (h : Tests A c b L t)
+    (k : ∀ W : Finset (X → K), (W.card : ℝ) ≤ 2 ^ b →
+      (∀ w ∈ W, (Raw.of L w).obj ∈ A) →
+      (∀ f : X → K, (∀ x, ShortEntry c (f x)) →
+        (∀ w ∈ W, ∑ x, f x * w x = 0) → ∑ x, f x * t x = 0) → P) : P :=
+  h.elim fun W w => k W w.1 w.2.1 w.2.2
+
 lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
     (h : Tests A c b L t) : DualBound A c b (Raw.of L t).obj := by
   intro Y fy M s he
@@ -90,7 +99,8 @@ lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
   change Y ≃ X at e
   change M.Local L e at hl
   change ∀ y, s y = t (e y) at hv
-  obtain ⟨W,hb,hw,h⟩ := h
+  refine Tests.use_family (h) ?_
+  intro W hb hw h
   refine Tests.of_family W (fun w y => w (e y)) hb ?_ ?_
   · intro w hwi
     have eq : (Raw.of M (fun y => w (e y))).obj = (Raw.of L w).obj :=
@@ -111,7 +121,8 @@ lemma DualBound.refl (h : x ∈ A) (c : ℝ) : DualBound A c 0 x :=
 lemma DualBound.mono (h : DualBound A c b x) (hab : A ⊆ B) (hc : c' ≤ c) (hb : b ≤ b') :
     DualBound B c' b' x := by
   intro X _ L t e
-  obtain ⟨W,hw,hA,g⟩ := h _ _ _ e
+  refine Tests.use_family (h _ _ _ e) ?_
+  intro W hw hA g
   exact ⟨W,hw.trans (Real.rpow_le_rpow_of_exponent_le (by norm_num) hb),
     fun _ hw => hab (hA _ hw), fun f ht => g f (fun x => (ht x).mono hc)⟩
 
@@ -121,20 +132,21 @@ lemma Tests.mono [Fintype X] {L : Layout S X} {t : X → K}
 
 lemma Tests.trans [Fintype X] {L : Layout S X} {t : X → K} (h : Tests A c b L t)
     (g : ∀ w, (Raw.of L w).obj ∈ A → Tests B c b' L w) : Tests B c (b+b') L t := by
-  obtain ⟨W,hw,hA,h⟩ := h
-  choose W' hw' hB hg using fun w : W => g w (hA w w.prop)
+  refine Tests.use_family (h) ?_
+  intro W hw hA h
+  choose W' valid using fun w : W => g w (hA w w.prop)
   refine ⟨Finset.univ.biUnion W',?_, ?_,fun f ht r => h f ht ?_⟩
   · rw [Real.rpow_add (by norm_num : (0:ℝ)<2)]
     refine (Nat.cast_le.mpr Finset.card_biUnion_le).trans ?_
     rw [Nat.cast_sum]
-    refine (Finset.sum_le_card_nsmul _ _ _ (fun w _ => hw' w)).trans ?_
+    refine (Finset.sum_le_card_nsmul _ _ _ (fun w _ => (valid w).1)).trans ?_
     simpa [nsmul_eq_mul] using mul_le_mul_of_nonneg_right hw
       (Real.rpow_nonneg (by norm_num : (0:ℝ) ≤ 2) b')
   · intro z hz
     obtain ⟨w, _, hw⟩ := Finset.mem_biUnion.mp hz
-    exact hB w _ hw
+    exact (valid w).2.1 _ hw
   · intro w hm
-    exact hg ⟨w,hm⟩ f ht fun z hz => r z (Finset.mem_biUnion.mpr ⟨_,Finset.mem_univ _,hz⟩)
+    exact (valid ⟨w,hm⟩).2.2 f ht fun z hz => r z (Finset.mem_biUnion.mpr ⟨_,Finset.mem_univ _,hz⟩)
 
 lemma DualBound.trans (h : DualBound A c b x)
     (g : ∀ y ∈ A, DualBound B c b' y) :
@@ -190,8 +202,11 @@ lemma word_union (h : x ∈ Words (A ∪ B) m) : ∃ i j, i+j=m ∧ x ∈ Words 
   · rintro n x hn (g|g)
     · exact ⟨_,_,add_zero _,_,word_single g hn,_,word_one,mul_one _⟩
     · exact ⟨_,_,zero_add _,_,word_one,_,word_single g hn,one_mul _⟩
-  · rintro _ _ _ _ ⟨i,j,rfl,a,ha,b,hb,rfl⟩ ⟨k,l,rfl,c,hc,d,hd,rfl⟩
-    exact ⟨i+k,j+l,add_add_add_comm ..,_,word_mul ha hc,_,word_mul hb hd,mul_mul_mul_comm ..⟩
+  · rintro _ _ _ _ ⟨i,j,rfl,h⟩ ⟨k,l,rfl,g⟩
+    refine ⟨i+k,j+l,add_add_add_comm ..,?_⟩
+    have hg := Set.mul_mem_mul h g
+    rw [mul_mul_mul_comm] at hg
+    exact Set.mul_subset_mul (words_mul ..) (words_mul ..) hg
 
 lemma word_singleton (h : x ∈ Words {(n,y)} m) : ∃ k ≤ m, m = n*k ∧ x = y^k := by
   refine word_induction h (⟨0,le_rfl,(mul_zero _).symm,(pow_zero _).symm⟩) ?_ ?_
@@ -227,8 +242,8 @@ lemma Obj.light_obj {r : Raw K S} : r.obj.Light c ↔ r.Light c := by
   · simpa [z,Pi.zero_apply,mul_zero] using ShortEntry.zero _
 
 lemma Obj.Light.mono (h : x.Light a) (hab : a ≤ b) : x.Light b :=
-  let ⟨r,e,d,hd,g⟩ := h
-  ⟨r,e,d,hd,fun i => (g i).mono (by gcongr)⟩
+  Exists.imp (fun _ => And.imp_right (Exists.imp fun _ =>
+    And.imp_right fun g i => (g i).mono (sub_le_sub_right hab _))) h
 
 lemma Obj.Light.one : (1 : Obj K S).Light 0 :=
   ⟨Raw.one K S,rfl,1,one_ne_zero,fun _ => by
@@ -297,8 +312,10 @@ lemma DualBound.mul {A B : Set (Obj K S)} {p q : ℝ}
   obtain ⟨s,rfl⟩ := y.exists_rep
   let := Fintype.ofFinite r.X
   let := Fintype.ofFinite s.X
-  obtain ⟨U,hu,hm,H⟩ := h.tests r rfl
-  obtain ⟨V,hv,hn,G⟩ := g.tests s rfl
+  refine Tests.use_family (h.tests r rfl) ?_
+  intro U hu hm H
+  refine Tests.use_family (g.tests s rfl) ?_
+  intro V hv hn G
   change DualBound _ _ _ (Raw.of (r.lay.prod s.lay) (tmul r.val s.val)).obj
   refine Tests.ticket (Tests.of_family (U ×ˢ V) (fun w => tmul w.1 w.2) ?_ ?_ ?_)
   · rw [Finset.card_product,Nat.cast_mul,Real.rpow_add (by norm_num : (0:ℝ)<2)]
@@ -350,8 +367,8 @@ namespace Single
 variable {A B : Alpha K S} {m n : ℕ} {x y : Obj K S} {p q : ℝ}
 
 lemma mono (h : Single A m x p) (g : A ⊆ B) (l : p ≤ q) : Single B m x q :=
-  let ⟨D,f,s,t⟩ := h
-  ⟨D,f,s.trans g,fun c => (t c).mono (by rfl) le_rfl l⟩
+  Exists.imp (fun _ => And.imp_right (fun h =>
+    ⟨h.1.trans g,fun c => (h.2 c).mono Set.Subset.rfl le_rfl l⟩)) h
 
 lemma zero (A : Alpha K S) (m : ℕ) (p : ℝ) : Single A m 0 p :=
   ⟨∅,Set.finite_empty,Set.empty_subset _, fun _ => DualBound.zero _ _ _⟩
@@ -376,11 +393,12 @@ lemma powers (h : Single A m x p) :
 
 lemma of_finite {U : Set (Obj K S)} (hf : U.Finite) (h : ∀ c, DualBound U c p x)
     (g : ∀ z ∈ U, Single A m z q) : Single A m x (p+q) := by
-  choose D f s t using fun i : U => g i i.prop
+  choose D valid using fun i : U => g i i.prop
   let : Finite U := hf
-  refine ⟨⋃ i, D i, Set.finite_iUnion f, Set.iUnion_subset s,fun c =>
+  refine ⟨⋃ i, D i, Set.finite_iUnion (fun i => (valid i).1),
+    Set.iUnion_subset (fun i => (valid i).2.1),fun c =>
     (h c).trans fun z hz =>
-      (t ⟨z,hz⟩ c).mono (words_mono (Set.subset_iUnion _ _)) le_rfl le_rfl⟩
+      ((valid ⟨z,hz⟩).2.2 c).mono (words_mono (Set.subset_iUnion _ _)) le_rfl le_rfl⟩
 
 lemma of_sum [Finite X] (L : Layout S X) (t : X → K) [Fintype I] (w : I → X → K) (d : I → K)
     (e : ∀ i, t i = ∑ j, d j * w j i) (h : ∀ j, Single A m (Raw.of L (w j)).obj q) :
@@ -452,7 +470,8 @@ lemma DualBound.word_unmap {f : S → S'} {g : S' → S} (h : Function.LeftInver
     {x : Obj K S} {A : Alpha K S'} {m : ℕ} {c b : ℝ} (t : DualBound (Words A m) c b (Obj.map f x)) :
     DualBound (Words (A.pre f) m) c b x := by
   intro X _ L u e
-  obtain ⟨W,hw,hA,H⟩ := t _ (L.map f) u (congrArg (Obj.map f) e)
+  refine Tests.use_family (t _ (L.map f) u (congrArg (Obj.map f) e)) ?_
+  intro W hw hA H
   refine ⟨W.filter (· ≠ 0), (Nat.cast_le.mpr (Finset.card_filter_le ..)).trans hw,
     ?_, fun v hv r => H v hv ?_⟩
   · intro w hwi

@@ -248,14 +248,14 @@ lemma shift_norm (s) (x : F.R K) : F.atShift s (Algebra.norm F.A x) = ∏ σ, F.
   rw [← Matrix.det_mul, h, Matrix.det_mul, Matrix.det_diagonal, mul_comm]
 
 lemma norm_prod_ev (s) (x : F.R K) : ∏ σ, ‖F.ev s σ x‖ = ‖F.atShift s (Algebra.norm F.A x)‖ := by
-  rw [F.shift_norm, norm_prod]
+  simp only [F.shift_norm, norm_prod]
 
 variable (K) in
 def xi (s : ℕ) := F.incl K (F.ξ s)
 
 omit [NumberField K] in
 lemma norm_ev_xi_succ (s) (σ : Branch p K) : ‖F.ev (s+1) σ (F.xi K s)‖ = ‖(p.val : ℂ_[p])‖ := by
-  rw [xi, ev_incl, F.norm_succ_ξ]
+  simp only [xi, ev_incl, F.norm_succ_ξ]
 
 lemma xi_dvd (s) (x : F.R K) (h : ∀ σ, F.ev s σ x = 0) : F.xi K s ∣ x := by
   classical
@@ -281,7 +281,7 @@ lemma kernel_prod_bound {s} {σ : Branch p K} {x}
   obtain ⟨z,hz⟩ : F.ξ s ∣ Algebra.norm F.A x := by
     apply F.dvd_of_atShift
     simpa only [F.shift_norm] using Finset.prod_eq_zero (Finset.mem_univ σ) h
-  rw [norm_prod_ev, hz, map_mul, norm_mul, norm_succ_ξ]
+  simp only [norm_prod_ev, hz, map_mul, norm_mul, norm_succ_ξ]
   exact mul_le_of_le_one_right (norm_nonneg _) (F.norm_atShift_le ..)
 
 /-- The specialization determinant is no larger than that of the integral basis. -/
@@ -365,14 +365,14 @@ variable (F : Fontaine p)
 def test (s : ℕ) (σ : Branch p K) (x : 𝓞 K) : F.R K := F.const K x - F.incl K (F.br s (σ x))
 
 lemma ev_test (s) (σ τ : Branch p K) (x) : F.ev s τ (F.test s σ x) = τ x - σ x := by
-  rw [test, map_sub, ev_const, ev_incl, F.br_spec _ (branch_norm ..)]
+  simp only [test, map_sub, ev_const, ev_incl, F.br_spec _ (branch_norm ..)]
 
 lemma ev_test_self (s) (σ : Branch p K) (x) :
     F.ev s σ (F.test s σ x) = 0 := by rw [ev_test, sub_self]
 
 lemma ev_succ_test (s) (σ τ : Branch p K) (x) :
     F.ev (s+1) τ (F.test s σ x) = τ x - σ x ^ p.val := by
-  rw [test, map_sub, ev_const, ev_incl, F.br_succ _ (branch_norm ..)]
+  simp only [test, map_sub, ev_const, ev_incl, F.br_succ _ (branch_norm ..)]
 
 open Filter in
 /-- A mismatch detector. -/
@@ -432,7 +432,7 @@ private lemma candidate (s) (σ : Branch p K) :
     (fun τ ht => (Finset.mem_filter.mp ht).2)
   refine ⟨x,hx,(F.kernel_prod_bound hx).antisymm ?_⟩
   have pow : radius σ ^ (v σ).e = ‖(p.val : ℂ_[p])‖ := by
-    rw [radius, inv_pow, FinPlace.step_pow_e, Local.norm_p, v, (PPlace.ofHom p σ).property]
+    simp only [radius, inv_pow, FinPlace.step_pow_e, Local.norm_p, v, (PPlace.ofHom p σ).property]
   rw [← pow, ← Fintype.prod_subtype_mul_prod_subtype (Match σ)]
   have h1 (τ : {τ // Match σ τ}) := hxm τ τ.property
   have h2 (τ : {τ // ¬ Match σ τ}) := hxt τ (Finset.mem_filter.mpr ⟨Finset.mem_univ _,τ.property⟩)
@@ -466,7 +466,7 @@ lemma factor (s) : ∃ e : Branch p K → F.R K, F.xi K s = ∏ σ, e σ ∧ ∀
   obtain ⟨z,hz⟩ := isUnit_iff_dvd_one.mp hu'
   let τ : Branch p K := Classical.ofNonempty
   refine ⟨fun σ => e σ * (if σ = τ then z else 1), ?_, fun σ => by rw [map_mul, he, zero_mul]⟩
-  rw [Finset.prod_mul_distrib, hu, mul_assoc, Fintype.prod_ite_eq', ← hz, mul_one]
+  simp only [Finset.prod_mul_distrib, hu, mul_assoc, Fintype.prod_ite_eq', ← hz, mul_one]
 
 end Fontaine
 
@@ -499,7 +499,9 @@ lemma lit_modO (j : Z.ι) (x : 𝓞 K) : lit Z b j (modO _ x) = Over.r x := Over
 
 /-- Scalar ghost map. -/
 @[expose] def late (s : ℕ) (j : Z.ι) : T Z b.n j →+* Q Z b j :=
-  W.late (show b.n ≤ (2*b.n+s)+1 by omega)
+  W.late (show b.n ≤ (2*b.n+s)+1 by
+    rw [two_mul]
+    exact (Nat.le_add_right ..).trans ((Nat.le_add_right ..).trans (Nat.le_add_right ..)))
 
 /-- Evaluation on global literals at a given stage. -/
 def branch (τ : Gal(K/ℚ)) (j : Z.ι) : 𝓞 K →+* Q Z b j :=

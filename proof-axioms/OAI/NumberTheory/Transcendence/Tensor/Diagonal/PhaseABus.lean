@@ -35,7 +35,9 @@ theorem neighbor_induct {P : s.pid → Prop} (p : s.pid) (base : P p)
   | empty => simpa using base
   | @insert i t hi ih =>
     by_cases h : q i = p i
-    · grind
+    · convert ih using 1
+      funext j
+      by_cases e : j = i <;> simp [e, h]
     · convert step _ i ih using 1
       funext j
       by_cases e : j = i <;> simp [neighbor,e,hi,Bool.eq_not_of_ne h]
@@ -116,7 +118,11 @@ private theorem area_rev_neg {n : ℕ} (f g : Fin n → Plane) (h : ∀ j, g j.r
   have he : (List.ofFn g).reverse = (List.ofFn f).map (-·) := by
     apply List.ext_getElem
     · simp
-    grind
+    intro i hi hj
+    simp only [List.getElem_reverse, List.getElem_ofFn, List.getElem_map]
+    let j : Fin n := ⟨i, by simpa using hj⟩
+    refine Eq.trans (congrArg g (Fin.ext ?_)) (h j)
+    simp [Fin.val_rev, j, Nat.sub_sub, Nat.add_comm]
   rw [← neg_neg (area (List.ofFn g)), ← area_reverse, he, area_map_neg]
 
 
@@ -492,7 +498,8 @@ theorem Linked.slot {d d' : Dart B.Record}
   · exact (h.1.1 ⟨i,j,hd⟩).elim
   · have : (i,j) = (i',j') :=
       s.cableTerm_injective s.headerLen (Option.some.inj (hd.1.symm.trans h₁.1))
-    grind
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj this
+    exact ⟨hpid, h₂, hpin, hbit⟩
 
 /-! ## Extraction  -/
 
@@ -546,7 +553,9 @@ theorem rooted :
   have he :
       Multiset.tab (fun v : R => ((S.f v).1.1, (S.f v).1.2.1)) =
         Multiset.tab (fun q => (q, x q)) := by
-    grind [Loom.Inputs, Multiset.filter_tab, Multiset.map_tab, S.inputs]
+    have inputs := S.inputs
+    rw [Loom.Inputs, Multiset.filter_tab, Multiset.map_tab] at inputs
+    exact inputs
   obtain ⟨e,he⟩ := Multiset.tab_eq_iff.mp he
   let u := e.symm p
   have hu : e u = p := e.apply_symm_apply p
@@ -589,8 +598,9 @@ theorem pair (i : Fin s.L) (j : Fin s.n) :
   let w : S.Local (s.neighbor p i) := ⟨_,hq⟩
   have hw : w = (S.panel _).root (s.cable i j.rev) := (S.panel _).eq_root hs.1
   constructor
-  · unfold line
-    grind
+  · change B.kit.bit (S.tile p v) = B.kit.bit (S.tile _ w) at hbit
+    rw [hw] at hbit
+    exact hbit
   · change (S.head _ w).2.2 = (S.head _ v).2.2 at hpin
     simpa only [S.head_eq, S.head_eq] using hpin
 

@@ -34,7 +34,7 @@ theorem sum_pulse [DecidableEq K] (s : Multiset (Socket K)) (k : Socket K) :
       Multiset.count_cons, Multiset.count_cons]
     have h : k = j.swap ↔ k.swap = j := by rw [← Prod.swap_injective.eq_iff, Prod.swap_swap]
     simp only [pulse, Pi.add_apply, postAt_apply, h]
-    split_ifs <;> omega
+    split_ifs <;> simp [sub_eq_add_neg, add_comm, add_left_comm, add_assoc]
 
 theorem socketCharge_le_iff (sock : X → Port → Socket K) (m : Multiset X) :
     (∀ k, (m.map (socketCharge sock)).sum k ≤ 0) ↔ Bal sock m := by

@@ -251,7 +251,8 @@ theorem exp_bound (h : B.Small) (r : B.Record) : (B.loom.exp r).natAbs ≤ 2^Q :
   have hs : (B.bonus s.shift r).natAbs ≤ s.D := by
     rw [bonus]
     split
-    · grind [Scale.shift, Int.natAbs_neg, pin_bound]
+    · rw [Scale.shift, Int.natAbs_neg]
+      exact pin_bound _
     · exact Nat.zero_le _
   exact (Int.natAbs_add_le ..).trans
     ((Nat.add_le_add hs (h.charge_tile ..)).trans (by diag_bound s))

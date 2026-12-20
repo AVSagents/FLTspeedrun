@@ -63,7 +63,8 @@ theorem row_eq_resp (a : Act K s.m) (j : A × Fin q) (x : S.P.Assign) (i : Lette
     S.P.row ((S.B ⊗ₖ a.mat) (j.1,i)) j.2 x = S.resp a j x i := by
   rw [Packet.row, Fintype.sum_prod_type_right]
   simp only [kroneckerMap_apply, resp, mulVec, dotProduct, primed, Finset.mul_sum]
-  grind
+  refine Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun t _ => ?_
+  rw [mul_assoc, mul_left_comm]
 
 theorem packet_taps_eq (a : Act K s.m) (h : A × Letter s.m → ℝ) (m : ℕ) :
     S.P.taps (S.B ⊗ₖ a.mat) h m =

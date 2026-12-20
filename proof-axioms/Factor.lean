@@ -128,68 +128,92 @@ private theorem roots {a b : ℤ} (h : 101^5 ∣ a^5-b^5) (cop : ¬(101 ∣ a �
     repeat' (refine Or.elim left ?_ ?_ <;> clear left <;> intro left)
     all_goals exact (distinct nb left right (by decide)).elim
 
+/- Modulo 11 the four lines reduce to just two, a = 7b and a = 8b.
+Both 7 and 8 have fifth power −1. If b ≠ 0, then (c/b)^5 = −2, whereas
+every fifth power is 0, 1 or −1. If b = 0, all coordinates vanish.
+The finite check below covers both cases at once. -/
+set_option maxHeartbeats 1600000 in
+private theorem lines_mod_eleven : ∀ a b : ZMod 11,
+    (7111*a - 24504*b) * (24504*a - 7111*b) *
+      (6657*a + 64081*b) * (64081*a + 6657*b) = 0 →
+    ∀ c : ZMod 11, a^5 - b^5 = c^5 → a = 0 ∧ b = 0 ∧ c = 0 := by decide +kernel
+
 private theorem fifth {a b z : ℤ} (hab : b < a) (hb : -32768 < b) (ha : a < 32768)
-    (eq : a^5-b^5=z^5) (hz : 101 ∣ z) (cop : ¬(101 ∣ a ∧ 101 ∣ b)) : False := by
+    (eq : a^5-b^5=z^5) (hz : 101 ∣ z) (cop : ¬(101 ∣ a ∧ 101 ∣ b))
+    (prim : ¬(11 ∣ a ∧ 11 ∣ b ∧ 11 ∣ z)) : False := by
   have div : (101:ℤ)^5 ∣ a^5 - b^5 := eq.symm ▸ pow_dvd_pow_of_dvd hz _
   have ready := roots div cop
-  -- Each vanishing factor gives a lattice line. Use Bézout to parametrize it.
-  have e : (a = 24504 ∧ b = 7111) ∨ (a = -7111 ∧ b = -24504) := by
-    clear eq cop div hz z
+  -- The factors are too small to be nonzero multiples of 101^5.
+  have line : (7111*a - 24504*b) * (24504*a - 7111*b) *
+      (6657*a + 64081*b) * (64081*a + 6657*b) = 0 := by
+    simp only [mul_eq_zero, or_assoc]
+    clear eq cop div hz prim z
     rcases ready with h|h|h|h|h <;> obtain ⟨k,hk⟩ := h <;>
       have : k = 0 := by grind
     all_goals rw [this, mul_zero] at hk
-    · grind
-    · have : ∃ t, a = 24504*t ∧ b = 7111*t := ⟨1572*a-5417*b, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-    · have : ∃ t, b = 24504*t ∧ a = 7111*t := ⟨1572*b-5417*a, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-    · have : ∃ t, a = -64081*t ∧ b = 6657*t := ⟨1241*a+11946*b, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-    · have : ∃ t, b = -64081*t ∧ a = 6657*t := ⟨1241*b+11946*a, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-  have near : (24493:ℤ)^5 < z^5 ∧ z^5 < (24494:ℤ)^5 := by
-    rw [← eq]
-    rcases e with ⟨rfl, rfl⟩|⟨rfl, rfl⟩ <;> decide
-  have hn : Odd 5 := by decide
-  have ll : 24493 < z := hn.strictMono_pow.lt_iff_lt.mp near.1
-  have uu : z < 24494 := hn.strictMono_pow.lt_iff_lt.mp near.2
-  omega
+    · exact (hab.ne (sub_eq_zero.mp hk).symm).elim
+    · exact .inl hk
+    · exact .inr (.inl hk)
+    · exact .inr (.inr (.inl hk))
+    · exact .inr (.inr (.inr hk))
+  have lift {x y : ℤ} (h : x = y) : (x : ZMod 11) = y :=
+    congrArg (fun t : ℤ => (t : ZMod 11)) h
+  have e := lines_mod_eleven a b (by simpa using lift line) z (by simpa using lift eq)
+  apply prim
+  simpa only [ZMod.intCast_zmod_eq_zero_iff_dvd, Nat.cast_ofNat] using e
 
 theorem no_small_fermat {x y z p : ℕ} (hx : 0 < x) (hy : 0 < y) (hp : p.Prime)
     (h5 : 5 ≤ p) (eq : x^p + y^p = z^p) (small : z^p < 2^75)
     (cop : (x^p).Coprime (y^p)) : False := by
-  have xz : x < z := lt_of_pow_lt_pow_left' p (by have := pow_pos hy p; omega)
-  have yz : y < z := lt_of_pow_lt_pow_left' p (by have := pow_pos hx p; omega)
+  have xz : x < z := lt_of_pow_lt_pow_left' p (eq ▸ Nat.lt_add_of_pos_right (pow_pos hy p))
+  have yz : y < z := lt_of_pow_lt_pow_left' p (eq ▸ Nat.lt_add_of_pos_left (pow_pos hx p))
   by_cases h : p = 5
   · subst p
     have hz : z < 32768 := lt_of_pow_lt_pow_left' 5 (small.trans_le (by decide))
-    have n : ¬(101 ∣ x ∧ 101 ∣ y) := by
+    have prim {q : ℕ} (hq : 1 < q) : ¬(q ∣ x ∧ q ∣ y) := by
       rintro ⟨a,b⟩
       have d := Nat.dvd_gcd (a.trans (dvd_pow_self x (by decide : 5 ≠ 0)))
         (b.trans (dvd_pow_self y (by decide : 5 ≠ 0)))
       rw [cop.gcd_eq_one] at d
-      grind
+      exact hq.not_ge (Nat.le_of_dvd Nat.one_pos d)
+    have n : ¬((101 : ℤ) ∣ x ∧ (101 : ℤ) ∣ y) := by exact_mod_cast prim (q := 101) (by decide)
+    have m : ¬((11 : ℤ) ∣ x ∧ (11 : ℤ) ∣ y) := by exact_mod_cast prim (q := 11) (by decide)
     have e : (x:ℤ)^5 + (y:ℤ)^5 = (z:ℤ)^5 := by exact_mod_cast eq
-    rcases auxiliary eq 20 (by decide) (by decide +kernel) with h|h|h
-    · apply fifth (a := z) (b := y) (z := x) <;> omega
-    · apply fifth (a := z) (b := x) (z := y) <;> omega
-    · apply fifth (a := x) (b := -(y:ℤ)) (z := z) <;> first | omega | grind
+    have top : (z : ℤ) < 32768 := by exact_mod_cast hz
+    have low (t : ℕ) : (-32768 : ℤ) < t :=
+      lt_of_lt_of_le (by decide : (-32768 : ℤ) < 0) (Int.natCast_nonneg _)
+    -- Write the sum as a difference with the multiple of 101 on the right.
+    rcases auxiliary eq 20 (by decide) (by decide +kernel) with h | h | h
+    · have a : (101 : ℤ) ∣ x := by exact_mod_cast h
+      exact fifth (by exact_mod_cast yz) (low y) top (sub_eq_iff_eq_add.mpr e.symm) a
+        (fun k => n ⟨a, k.2⟩) (fun k => m ⟨k.2.2, k.2.1⟩)
+    · have b : (101 : ℤ) ∣ y := by exact_mod_cast h
+      rw [add_comm] at e
+      exact fifth (by exact_mod_cast xz) (low x) top (sub_eq_iff_eq_add.mpr e.symm) b
+        (fun k => n ⟨k.2, b⟩) (fun k => m ⟨k.2.1, k.2.2⟩)
+    · have c : (101 : ℤ) ∣ z := by exact_mod_cast h
+      have neg : -(y:ℤ) < x := (neg_nonpos.mpr (Int.natCast_nonneg _)).trans_lt
+        (by exact_mod_cast hx)
+      exact fifth neg (by rw [neg_lt_neg_iff]; exact_mod_cast yz.trans hz)
+        (by exact_mod_cast xz.trans hz)
+        (by rwa [(by decide : Odd 5).neg_pow, sub_neg_eq_add]) c
+        (fun k => n ⟨k.1, dvd_neg.mp k.2⟩) (fun k => m ⟨k.1, dvd_neg.mp k.2.1⟩)
   by_cases h7 : p = 7
   · subst p
     exact seventh hx hy xz yz eq (lt_of_pow_lt_pow_left' 7 (small.trans_le (by decide)))
   have lim : p < 75 := by
-    by_contra! h'
+    apply lt_of_not_ge
+    intro h'
+    have two : 2 ≤ z := (Nat.succ_le_succ hx).trans (Nat.succ_le_of_lt xz)
     exact small.not_ge ((Nat.pow_le_pow_right (by decide) h').trans
-      (Nat.pow_le_pow_left (by omega) p))
+      (Nat.pow_le_pow_left two p))
   have lower : 11 ≤ p := by
-    have := hp.eq_two_or_odd
-    have : p ≠ 9 := by rintro rfl; revert hp; decide
-    omega
+    by_contra! below
+    have check : ∀ i : Fin 11, 5 ≤ i.val → i.val.Prime → i.val = 5 ∨ i.val = 7 := by decide
+    exact (check ⟨p, below⟩ h5 hp).elim h h7
   obtain ⟨hq,test,hb⟩ := table ⟨p,lim⟩ lower hp
   have hz : z < p * index p + 1 := lt_of_pow_lt_pow_left' p (small.trans_le hb)
-  rcases auxiliary eq (index p) hq test with h|h|h <;>
-    have := Nat.le_of_dvd (by omega) h <;> omega
+  rcases auxiliary eq (index p) hq test with h | h | h
+  · exact (xz.trans hz).not_ge (Nat.le_of_dvd hx h)
+  · exact (yz.trans hz).not_ge (Nat.le_of_dvd hy h)
+  · exact hz.not_ge (Nat.le_of_dvd (hx.trans xz) h)

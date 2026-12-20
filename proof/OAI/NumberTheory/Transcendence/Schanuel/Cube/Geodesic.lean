@@ -46,7 +46,12 @@ theorem stretch [Finite S] [Nonempty S] [Finite T] [Nonempty T]
   have e : q.d (i (f z)) (i (g z)) = p.d (f z) (g z) := by rw [← Price.d_pull, eq]
   rw [hf, hg, p.wirelaws.self] at a b
   have c := q.wirelaws.triangle (i (f z)) z (i (g z))
-  grind [Between]
+  -- The two distance bounds must be sharp because their sum is the
+  -- distance between the endpoints.
+  rw [mul_zero, zero_add, ← e] at a
+  rw [mul_zero, add_zero, ← e] at b
+  exact (add_eq_add_iff_eq_and_eq a b).mp
+    (le_antisymm (add_le_add a b) (by rw [← add_mul, add_sub_cancel, one_mul]; exact c))
 
 theorem addSite [Finite S] [Nonempty S] (p : Price K S) (a b : S) {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) :
     ∃ q : Price K (Option S), q.pull some = p ∧ Between q.d (some a) (some b) none t :=
@@ -108,25 +113,28 @@ private lemma extension [Finite S] [Nonempty S] (p : Price K S) (a b : S) (t : I
       rw [Price.d_pull, Price.d_pull]
       exact add_le_add (mul_le_mul_of_nonneg_left (hd ..) (sub_nonneg.mpr t.2.2))
         (mul_le_mul_of_nonneg_left (hd ..) t.2.1)
-    _ = M := by grobner
+    _ = M := by rw [← add_mul, sub_add_cancel, one_mul]
 
-private lemma finiteRequests [Finite S] [Nonempty S] (p : Price K S) {M : ℝ}
-    (hd : ∀ x y, p.d x y ≤ M) (s : Finset (Term S)) :
-    ∃ (A : Type) (_ : Finite A) (_ : Nonempty A) (q : Price K A) (f : Term S → A),
-      (∀ x y, q.d x y ≤ M) ∧ q.pull (f ∘ leaf) = p ∧
-      ∀ v ∈ s, q.pull f ∈ request K v := by
+/-- Extend the price over any finite set of requests, then apply a given test
+to that extension. The test can use both the diameter and the pullback identity. -/
+private lemma withFiniteRequests [Finite S] [Nonempty S] (p : Price K S) {M : ℝ}
+    (hd : ∀ x y, p.d x y ≤ M) (s : Finset (Term S)) {P : Prop}
+    (use : ∀ (A : Type) [Finite A] [Nonempty A] (q : Price K A) (f : Term S → A),
+      (∀ x y, q.d x y ≤ M) → q.pull (f ∘ leaf) = p →
+      (∀ v ∈ s, q.pull f ∈ request K v) → P) : P := by
   induction s using Finset.strongInductionOn with
   | _ s ih =>
     rcases s.eq_empty_or_nonempty with rfl|hne
     · let f : Term S → S
         | .leaf i => i
         | _ => Classical.arbitrary S
-      exact ⟨S, inferInstance, inferInstance, p, f, hd, pull_id p, by simp⟩
+      exact use S p f hd (pull_id p) (by simp)
     obtain ⟨v, hv, hmax⟩ := s.exists_max_image Term.height hne
-    obtain ⟨A, _, _, q, f, hq, he, req⟩ := ih _ (Finset.erase_ssubset hv)
+    refine ih _ (Finset.erase_ssubset hv) ?_
+    intro A _ _ q f hq he req
     cases v with
     | leaf i =>
-      refine ⟨A, inferInstance, inferInstance, q, f, hq, he, fun w hw => ?_⟩
+      refine use A q f hq he (fun w hw => ?_)
       rcases eq_or_ne w (leaf i) with rfl|ne
       · trivial
       · exact req _ (Finset.mem_erase.mpr ⟨ne, hw⟩)
@@ -134,15 +142,18 @@ private lemma finiteRequests [Finite S] [Nonempty S] (p : Price K S) {M : ℝ}
       let v := join a b t
       obtain ⟨q', hq', e, bet⟩ := extension q (f a) (f b) t hq
       let g (u : Term S) := if u = v then none else some (f u)
-      refine ⟨Option A, inferInstance, inferInstance, q', g, hq', ?_, ?_⟩
+      refine use (Option A) q' g hq' ?_ ?_
       · rw [show g ∘ leaf = some ∘ (f ∘ leaf) by ext; simp [g, v], Price.pull_comp, e, he]
       intro w hw
       cases w with
       | leaf => trivial
       | join x y z =>
         have lt : max x.height y.height + 1 ≤ v.height := hmax _ hw
-        have hx : x ≠ v := ne_of_apply_ne Term.height (by omega)
-        have hy : y ≠ v := ne_of_apply_ne Term.height (by omega)
+        -- Neither child can be the maximal term that has just been added.
+        have hx : x ≠ v :=
+          ne_of_apply_ne Term.height ((le_max_left ..).trans_lt (Nat.lt_of_succ_le lt)).ne
+        have hy : y ≠ v :=
+          ne_of_apply_ne Term.height ((le_max_right ..).trans_lt (Nat.lt_of_succ_le lt)).ne
         change Between (q'.pull g).d x y (join x y z) z
         simp only [Between, Price.d_pull, g, ite_eq_right hx, ite_eq_right hy]
         split
@@ -159,8 +170,8 @@ private lemma terms [Finite S] [Nonempty S] (p : Price K S) :
   have cmp := (Price.compact (fun _ _ => M)).inter_right
     (isClosed_eq (Price.continuous_pull leaf) (continuous_const (y := p)))
   obtain ⟨r, ⟨-, hr⟩, h⟩ := cmp.inter_iInter_nonempty (request K) closed_request fun s => by
-    obtain ⟨A, _, _, q, f, hq, he, req⟩ := finiteRequests p
-      (fun x y => hM (mem_range_self (x, y))) s
+    refine withFiniteRequests p (fun x y => hM (mem_range_self (x, y))) s ?_
+    intro A _ _ q f hq he req
     rw [Price.pull_comp] at he
     exact ⟨_, ⟨fun x y => (q.d_pull f x y).le.trans (hq ..), he⟩, mem_iInter₂.mpr req⟩
   exact ⟨r, hr, mem_iInter.mp h⟩
@@ -174,9 +185,10 @@ lemma pull_eq (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0) :
   Price.ext fun x => (pull_le p f g h x).antisymm (pull_le _ _ _
     (fun i => (p.wirelaws.comm ..).trans (h i)) _)
 
-private lemma segments [Finite S] [Nonempty S] (p : Price K S) :
-    ∃ (X : Type) (_ : MetricSpace X) (q : Price K X) (f : S → X),
-      q.d = dist ∧ q.pull f = p ∧ ∀ (a b : X) (t : I), ∃ z, Between dist a b z t := by
+/-- Pass the metric quotient with its chosen segments to the caller. -/
+private lemma withSegments [Finite S] [Nonempty S] (p : Price K S) {P : Prop}
+    (use : ∀ (X : Type) [MetricSpace X] (q : Price K X) (f : S → X),
+      q.d = dist → q.pull f = p → (∀ (a b : X) (t : I), ∃ z, Between dist a b z t) → P) : P := by
   obtain ⟨q, he, req⟩ := terms p
   let := q.wirelaws.space
   let X := SeparationQuotient (Term S)
@@ -186,7 +198,7 @@ private lemma segments [Finite S] [Nonempty S] (p : Price K S) :
   have e : (q.pull g).d = dist := by
     funext x y
     rw [Price.d_pull, iso, hg, hg]
-  refine ⟨X, inferInstance, q.pull g, π ∘ leaf, e, ?_, fun x y t => ?_⟩
+  refine use X (q.pull g) (π ∘ leaf) e ?_ (fun x y t => ?_)
   · rw [← Price.pull_comp, ← he]
     apply pull_eq
     intro i; rw [iso, Function.comp_apply, hg]; exact dist_self _
@@ -196,7 +208,9 @@ private lemma segments [Finite S] [Nonempty S] (p : Price K S) :
 private instance : Realizable (family K) where
   embed := by
     rintro _ _ _ _ ⟨p, rfl⟩
-    obtain ⟨X, _, q, f, e, rfl, seg⟩ := segments p
+    refine withSegments p ?_
+    intro X _ q f e he seg
+    rw [← he]
     exact ⟨X, inferInstance, f, fun g => ⟨q.pull g, by rw [dist_pull, e]⟩,
       fun x y => by rw [Price.d_pull, e], fun x y t ht => seg x y ⟨t, ht⟩⟩
 
@@ -233,7 +247,8 @@ lemma space_of_segments [MetricSpace S] (p : Price K S) (e : p.d = dist)
 theorem realize [Finite S] [Nonempty S] (p : Price K S) :
     ∃ (X : Type) (_ : MetricSpace X) (_ : CAT.Space X)
       (p' : Price K X) (f : S → X), p'.d = dist ∧ p'.pull f = p := by
-  obtain ⟨X, _, q, f, e, h, seg⟩ := segments p
+  refine withSegments p ?_
+  intro X _ q f e h seg
   exact ⟨X, inferInstance, space_of_segments q e seg, q, f, e, h⟩
 
 /-! ### Joint convexity of price -/

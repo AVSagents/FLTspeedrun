@@ -55,16 +55,18 @@ theorem gate [Finite I] {a : I → σ → Bool}
 variable {a b c : σ → Bool}
 
 theorem map (h : Bit w S k a) (f : Bool → Bool) : Bit w S (k+1) (fun s => f (a s)) :=
-  Makes.gateFin h (n:=1) (by lia) (fun _ => a) (by simp) (fun x => f (x 0))
+  Makes.gateFin h (n:=1) ((show 1 ≤ 4 by decide).trans (le_max_left ..))
+    (fun _ => a) (by simp) (fun x => f (x 0))
 
 theorem map₂ (h : Bit w S k a) (g : Bit w S l b) (f : Bool → Bool → Bool) :
     Bit w S (k+l+1) (fun s => f (a s) (b s)) :=
-  (Makes.union h g).gateFin (n:=2) (by lia) ![a, b]
+  (Makes.union h g).gateFin (n:=2) ((show 2 ≤ 4 by decide).trans (le_max_left ..)) ![a, b]
     (by simp [Fin.forall_fin_two]) (fun x => f (x 0) (x 1))
 
 theorem map₃ (h : Bit w S k a) (g : Bit w S l b) (i : Bit w S m c) (f : Bool → Bool → Bool → Bool) :
     Bit w S (k+l+m+1) (fun s => f (a s) (b s) (c s)) :=
-  ((Makes.union h g).union i).gateFin (n:=3) (by lia) ![a, b, c]
+  ((Makes.union h g).union i).gateFin (n:=3) ((show 3 ≤ 4 by decide).trans (le_max_left ..))
+    ![a, b, c]
     (by simp [Fin.forall_fin_succ]) (fun x => f (x 0) (x 1) (x 2))
 
 theorem not (h : Bit w S k a) : Bit w S (k+1) (fun s => !(a s)) := h.map _
@@ -103,7 +105,9 @@ theorem all [Finite I] {R : I → σ → Prop} (h : ∀ i, Test w S k (R i)) :
   intro t
   induction t using Finset.induction_on with
   | empty => simpa using (const True : Test w S 0 _)
-  | @insert i t hi ih => have := (h i).and ih; grind
+  | @insert i t hi ih =>
+    rw [Finset.card_insert_of_notMem hi, Nat.succ_mul, Nat.add_comm, Nat.add_right_comm k 1]
+    exact ((h i).and ih).congr (fun s => (Finset.forall_mem_insert i t (R · s)).symm)
 
 theorem ex [Finite I] {R : I → σ → Prop} (h : ∀ i, Test w S k (R i)) :
     Test w S (Nat.card I * (k+1)) (fun s => ∃ i, R i s) := by
@@ -113,7 +117,9 @@ theorem ex [Finite I] {R : I → σ → Prop} (h : ∀ i, Test w S k (R i)) :
   intro t
   induction t using Finset.induction_on with
   | empty => simpa using (const False : Test w S 0 _)
-  | @insert i t hi ih => have := (h i).or ih; grind
+  | @insert i t hi ih =>
+    rw [Finset.card_insert_of_notMem hi, Nat.succ_mul, Nat.add_comm, Nat.add_right_comm k 1]
+    exact ((h i).or ih).congr (fun s => (Finset.exists_mem_insert i t (R · s)).symm)
 
 end Test
 
@@ -129,7 +135,8 @@ theorem Signals.available_pull (S : Signals σ) (f : τ → σ) :
     available (S.pull f) = (available S).pull f := by simp [pull, available]
 
 theorem Signals.pull_range (a : I → σ → Bool) (f : τ → σ) :
-    Signals.pull (Set.range a) f = Set.range (fun i => a i ∘ f) := by grind [pull]
+    Signals.pull (Set.range a) f = Set.range (fun i => a i ∘ f) := by
+  exact (Set.range_comp (fun b => b ∘ f) a).symm
 
 theorem Codec.pull_src (c : Codec σ) (f : τ → σ) : c.src.pull f = c.ofFn f := Signals.pull_range ..
 
@@ -286,7 +293,7 @@ theorem Easy.gate_easy (h : c.Easy w S k x) (hw : c.len ≤ max 4 w) (f : α →
     d.Easy w S (c.len*k+1) (fun s => f (x s)) := fun j => h.gate hw (fun a => d.val (f a) j)
 
 theorem fast_short (hw : c.len ≤ max 4 w) : c.Fast w (c.len+1) where
-  len_le := by lia
+  len_le := Nat.le_succ _
   test := by
     have h := Bit.gate (I:=c.idx) (fun i => Bit.coord (k:=0) i) hw
       (fun u => decide (u ∈ Set.range c.val))
@@ -297,7 +304,11 @@ theorem Fast.test_exists (h : c.Fast w k) {R : α → Prop} (g : Test w c.src l 
     Test w (coords c.idx) (k+l+1) (fun u => ∃ a, c.val a = u ∧ R a) := by
   obtain ⟨_,hQ,he⟩ := g.bit.extend_src
   refine (h.test.and hQ.test).congr fun u => ?_
-  grind
+  constructor
+  · rintro ⟨⟨a, rfl⟩, h⟩
+    exact ⟨a, rfl, of_decide_eq_true ((he a).symm.trans h)⟩
+  · rintro ⟨a, rfl, h⟩
+    exact ⟨⟨a, rfl⟩, (he a).trans (decide_eq_true h)⟩
 
 theorem Fast.check_input (h : c.Fast w k) (u : σ → c.idx → Bool) (hu : ∀ i, Bit w S 0 (u · i)) :
     Test w S k (fun s => u s ∈ Set.range c.val) := h.test.rewire hu
@@ -337,7 +348,7 @@ theorem Easy.val {p : α → Prop} {z : σ → {a // p a}} (h : (c.subtype p).Ea
 theorem Fast.restrict (h : c.Fast w k) {f : β → α} {hf : Function.Injective f}
     (g : Test w c.src l (fun x => x ∈ Set.range f)) :
     (c.restrict f hf).Fast w (k+l+1) where
-  len_le := h.len_le.trans (by lia)
+  len_le := h.len_le.trans ((Nat.le_add_right ..).trans (Nat.le_succ _))
   test := (h.test_exists g).congr (fun _ =>
     ⟨by rintro ⟨_,ha,⟨b,rfl⟩⟩; exact ⟨b,ha⟩,
       fun ⟨b,hb⟩ => ⟨_,hb,⟨b,rfl⟩⟩⟩)
@@ -379,7 +390,7 @@ theorem Easy.prod {z : σ → β} (h : c.Easy w S k x) (g : d.Easy w S k z) :
     (c.prod d).Easy w S k (fun s => (x s, z s)) := easy_prod_iff.mpr ⟨h,g⟩
 
 theorem Fast.prod (h : c.Fast w k) (g : d.Fast w l) : (c.prod d).Fast w (k+l+1) where
-  len_le := by rw [len_prod]; exact (Nat.add_le_add h.len_le g.len_le).trans (by lia)
+  len_le := by rw [len_prod]; exact (Nat.add_le_add h.len_le g.len_le).trans (Nat.le_succ _)
   test := by
     apply ((h.check_input (fun u i => u (.inl i)) (fun _ => .coord _)).and
       (g.check_input (fun u j => u (.inr j)) (fun _ => .coord _))).congr
@@ -414,7 +425,8 @@ theorem Fast.pi (h : ∀ i, (e i).Fast w k) : (Codec.pi e).Fast w (Nat.card I * 
     let := Fintype.ofFinite I
     rw [len_pi]
     calc
-      _ ≤ ∑ _ : I, (k+1) := Finset.sum_le_sum fun i _ => (h i).len_le.trans (by lia)
+      _ ≤ ∑ _ : I, (k+1) := Finset.sum_le_sum fun i _ =>
+        (h i).len_le.trans (Nat.le_succ _)
       _ = _ := by simp [Nat.card_eq_fintype_card]
   test := by
     apply (Test.all (fun i => (h i).check_input (fun u j => u ⟨i,j⟩) (fun _ => .coord _))).congr
@@ -449,7 +461,9 @@ theorem Easy.get {z : σ → Option α} (h : c.option.Easy w S k z) (g : ∀ s, 
     c.Easy w S k (fun s => (z s).get (g s)) := of_some (h.congr (by simp))
 
 theorem Fast.option (h : c.Fast w k) : c.option.Fast w (3*k+1) where
-  len_le := by rw [len_option]; have := h.len_le; lia
+  len_le := by
+    rw [len_option, Nat.add_comm]
+    exact Nat.succ_le_succ (h.len_le.trans (Nat.le_mul_of_pos_left _ (by decide)))
   test := by
     let v (u : c.option.idx → Bool) (i : c.idx) := u (.inr i)
     have hv : ∀ i, Bit w (coords c.option.idx) 0 (v · i) := fun _ => Bit.coord _
@@ -464,8 +478,9 @@ theorem Fast.option (h : c.Fast w k) : c.option.Fast w (3*k+1) where
         funext j
         exact Sum.rec (fun _ => e) h j
       cases hu : u (.inl ()) <;> simp [Set.mem_range, Option.exists, eq, funext_iff, v, hu]
-    · have : Nat.card c.idx ≤ k := h.len_le
-      lia
+    · change 0+k+Nat.card c.idx*2+1 ≤ _
+      rw [Nat.zero_add, Nat.succ_mul 2, Nat.add_comm (2*k), Nat.mul_comm 2]
+      exact Nat.succ_le_succ (Nat.add_le_add_left (Nat.mul_le_mul_right _ h.len_le) _)
 
 /-! ### Tagged sum -/
 
@@ -496,7 +511,9 @@ theorem getRight (h : (c.sum d).Easy w S k z) (g : ∀ s, (z s).isRight) :
 end Easy
 
 theorem Fast.sum (h : c.Fast w k) (g : d.Fast w l) : (c.sum d).Fast w (3*(k+l)+5) := by
-  refine ((h.option.prod g.option).restrict (l:=1) ?_).mono (by lia)
+  refine ((h.option.prod g.option).restrict (l:=1) ?_).mono (by
+    rw [Nat.mul_add, Nat.add_right_comm (3*k) 1 (3*l+1)]
+    exact Nat.le_refl _)
   have hd := Easy.id (w:=w) (k:=0) (c.option.prod d.option)
   refine ((hd.fst.isSome.map₂ hd.snd.isSome (· != ·)).test).congr ?_
   rintro ⟨(_|a),(_|b)⟩ <;> simp [Set.mem_range]

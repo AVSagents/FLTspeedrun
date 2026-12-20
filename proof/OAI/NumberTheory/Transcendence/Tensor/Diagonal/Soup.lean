@@ -41,9 +41,9 @@ theorem exists_contents (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
   | cons a m ih =>
     rw [Multiset.card_cons] at h
     cases n with
-    | zero => omega
+    | zero => exact False.elim (Nat.not_succ_le_zero _ h)
     | succ n =>
-      obtain ⟨v,hv⟩ := ih n (by omega)
+      obtain ⟨v,hv⟩ := ih n (Nat.le_of_succ_le_succ h)
       refine ⟨Fin.cons (some a) v, ?_⟩
       simp_all [contents, Fin.sum_univ_succ]
 
@@ -143,15 +143,21 @@ theorem val_by_pin (x : s.Input) :
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun m _ => ?_
   have : ∃ i : Fin (s.D + 1), S.exponent m.val = -(i.val : ℤ) := by
-    have h := m.property.hi
-    have h' := m.property.lo
-    exact ⟨⟨(- S.exponent m.val).toNat, by omega⟩, by simp only; omega⟩
+    -- The two exponent bounds place its negative in the pin range.
+    have h := Int.toNat_of_nonneg (neg_nonneg.mpr m.property.hi)
+    have h' : -S.exponent m.val ≤ (s.D : ℤ) := by
+      rw [← neg_le_neg_iff, neg_neg]
+      exact m.property.lo
+    refine ⟨⟨_, Nat.lt_succ_of_le (Int.ofNat_le.mp (h.trans_le h'))⟩, ?_⟩
+    exact (neg_neg _).symm.trans (congrArg Neg.neg h.symm)
   obtain ⟨i, hi⟩ := this
   symm
   rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ i)]
   · rw [ite_eq_left hi, term, hi]
   · intro j _ hj
-    rw [ite_eq_right (by omega), Int.cast_zero, mul_zero]
+    have hne : S.exponent m.val ≠ -(j.val : ℤ) := fun h =>
+      hj (Fin.ext (Int.ofNat_inj.mp (neg_injective (h.symm.trans hi))))
+    rw [ite_eq_right hne, Int.cast_zero, mul_zero]
 
 end Soup
 

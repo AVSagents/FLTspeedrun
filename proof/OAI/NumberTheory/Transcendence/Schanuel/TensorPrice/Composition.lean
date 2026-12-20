@@ -37,6 +37,12 @@ def Elastic (A B : Alpha K S) (r : ℝ) : Prop :=
       ∀ᶠ N : ℕ in atTop, ∀ n ≤ N, ∀ x ∈ Words B n,
         DualBound (Words D n) (c*N) (r*n + ε*N) x
 
+/-- Unpack a finite subalphabet together with its estimate. -/
+private lemma use_alphabet {P : Alpha K S → Prop} {Q : Prop}
+    (h : ∃ D : Alpha K S, D.Finite ∧ D ⊆ A ∧ P D)
+    (k : ∀ D : Alpha K S, D.Finite → D ⊆ A → P D → Q) : Q :=
+  h.elim fun D d => k D d.1 d.2.1 d.2.2
+
 lemma Elastic.empty (A : Alpha K S) (r : ℝ) : Elastic A ∅ r := by
   intro c _ ε he
   refine ⟨∅,Set.finite_empty,Set.empty_subset _,Eventually.of_forall (fun N n _ x h => ?_)⟩
@@ -50,9 +56,11 @@ lemma Elastic.union (h : Elastic A B r) (g : Elastic A C r) (hf : C.Finite) :
     Elastic A (B ∪ C) r := by
   obtain ⟨a,ha,light⟩ := words_light hf
   intro c hc ε he
-  obtain ⟨D,fd,sd,t⟩ := h (c+a) (by positivity) (ε/2) (by positivity)
+  refine use_alphabet (h (c+a) (by positivity) (ε/2) (half_pos he)) ?_
+  intro D fd sd t
   obtain ⟨b,hb,l⟩ := words_light fd
-  obtain ⟨E,fe,se,u⟩ := g (c+b) (by positivity) (ε/2) (by positivity)
+  refine use_alphabet (g (c+b) (by positivity) (ε/2) (half_pos he)) ?_
+  intro E fe se u
   refine ⟨D ∪ E,fd.union fe,Set.union_subset sd se,?_⟩
   filter_upwards [t,u] with N t u
   intro n hn x hx
@@ -72,14 +80,16 @@ lemma Rate.elastic (h : Rate A m x r) (hc : Complete A)
     (hm : 0 < m) (hr : 0 ≤ r) : Elastic A {(m,x)} r := by
   intro c hpos ε he
   obtain ⟨p,hp,u⟩ := hc m hm x
-  obtain ⟨E,fe,se,e⟩ := u.powers
+  refine use_alphabet u.powers ?_
+  intro E fe se e
   obtain ⟨M,hM⟩ := exists_nat_gt (p/ε)
   rw [div_lt_iff₀ he, mul_comm _ ε] at hM
   have hMp : 0 < M := Nat.pos_of_ne_zero (by
     rintro rfl
     rw [Nat.cast_zero, mul_zero] at hM
     exact hp.not_gt hM)
-  obtain ⟨D,fd,sd,d⟩ := h (c*M) (by positivity) ε he
+  refine use_alphabet (h (c*M) (by positivity) ε he) ?_
+  intro D fd sd d
   obtain ⟨N₀,d'⟩ := eventually_atTop.1 d
   refine ⟨D ∪ E,fd.union fe,Set.union_subset sd se,?_⟩
   filter_upwards [eventually_ge_atTop (M*N₀)] with N hN
@@ -120,10 +130,13 @@ lemma rate_multiples (hc : Complete A) (hm : 0 < m) (h : ∀ c : ℝ, 0 < c → 
           DualBound (Words D (m*(J*n))) (c * (m*(J*n) : ℕ)) (ε * (m*(J*n) : ℕ)) (x^(J*n))) :
     Rate A m x 0 := by
   obtain ⟨p,hp,u⟩ := hc m hm x
-  obtain ⟨E,fe,se,v⟩ := u.powers
+  refine use_alphabet u.powers ?_
+  intro E fe se v
   obtain ⟨a,ha,la⟩ := x.exists_light
   intro c hc ε he
-  obtain ⟨J,hJ,D,fd,sd,t⟩ := h (2*c+a) (by positivity) (ε/2) (by positivity)
+  obtain ⟨J,hJ,estimate⟩ := h (2*c+a) (by positivity) (ε/2) (half_pos he)
+  refine use_alphabet estimate ?_
+  intro D fd sd t
   obtain ⟨b,_,lb⟩ := words_light fd
   obtain ⟨n₀,t'⟩ := eventually_atTop.1 t
   have budget := (tendsto_natCast_atTop_atTop.const_mul_atTop
@@ -168,7 +181,8 @@ lemma rate_splice (hc : Complete A) (hm : 0 < m) (h : ∀ c : ℝ, 0 < c → ∀
   -- Split ε into the block charge, replacement rate, and replacement slack.
   have quarter := half_pos (half_pos he)
   obtain ⟨J,hJ,B,fb,g,t⟩ := h c hpos _ quarter
-  obtain ⟨D,fd,sd,u⟩ := elastic_of hc quarter.le fb g c hpos _ (half_pos he)
+  refine use_alphabet (elastic_of hc quarter.le fb g c hpos _ (half_pos he)) ?_
+  intro D fd sd u
   have big : Tendsto (fun n => m*(J*n)) atTop atTop :=
     tendsto_atTop_mono (fun n => (Nat.le_mul_of_pos_left n hJ).trans
       (Nat.le_mul_of_pos_left _ hm)) tendsto_id
@@ -179,12 +193,14 @@ lemma rate_splice (hc : Complete A) (hm : 0 < m) (h : ∀ c : ℝ, 0 < c → ∀
 
 lemma Rate.mono {s : ℝ} (h : Rate A m x r) (f : A ⊆ B) (g : r ≤ s) : Rate B m x s := by
   intro c hc ε he
-  obtain ⟨D,fd,sd,t⟩ := h c hc ε he
+  refine use_alphabet (h c hc ε he) ?_
+  intro D fd sd t
   exact ⟨D,fd,sd.trans f,t.mono fun _ tn => tn.mono Set.Subset.rfl le_rfl (by gcongr)⟩
 
 lemma Single.rate (h : Single A m x (r*m)) : Rate A m x r := by
   intro c _ ε he
-  obtain ⟨D,fd,sd,t⟩ := h.powers
+  refine use_alphabet h.powers ?_
+  intro D fd sd t
   refine ⟨D,fd,sd,Eventually.of_forall fun n =>
     (t _ _).mono Set.Subset.rfl le_rfl ?_⟩
   rw [mul_assoc,Nat.cast_mul]
@@ -197,7 +213,8 @@ lemma rate_of_exact (hc : Complete A) (hm : 0 < m) (h : ∀ ε : ℝ, 0 < ε →
     Rate A m x 0 := by
   refine rate_multiples hc hm fun c _ ε he => ?_
   obtain ⟨J,hJ,g⟩ := h ε he
-  obtain ⟨D,fd,sd,t⟩ := g.powers
+  refine use_alphabet g.powers ?_
+  intro D fd sd t
   refine ⟨J,hJ,D,fd,sd,Eventually.of_forall fun n => ?_⟩
   rw [← Nat.mul_assoc, pow_mul]
   exact (t _ _).mono Set.Subset.rfl le_rfl (by rw [mul_assoc, ← Nat.cast_mul])
@@ -205,7 +222,8 @@ lemma rate_of_exact (hc : Complete A) (hm : 0 < m) (h : ∀ ε : ℝ, 0 < ε →
 lemma Rate.substitute (h : Rate B m x 0) (hc : Complete A) (hm : 0 < m)
     (g : ∀ n y, (n,y) ∈ B → 0 < n → Rate A n y 0) : Rate A m x 0 := by
   refine rate_splice hc hm fun c hc ε he => ?_
-  obtain ⟨D,fd,sd,t⟩ := h c hc ε he
+  refine use_alphabet (h c hc ε he) ?_
+  intro D fd sd t
   exact ⟨1,one_pos,D,fd,
     fun n y hy hn => (g n y (sd hy) hn).mono Set.Subset.rfl he.le,
     by simpa only [one_mul,zero_add] using t⟩
@@ -217,7 +235,8 @@ lemma buy_iff : AsymptoticSpan x V ↔ Rate (Packets V) 1 x 0 := by
   · intro h c _ ε he
     simpa only [one_mul,zero_add] using h c ε he
   · intro h c ε he
-    obtain ⟨D,fd,sd,t⟩ := h (max 1 c) (lt_of_lt_of_le one_pos (le_max_left ..)) ε he
+    refine use_alphabet (h (max 1 c) (lt_of_lt_of_le one_pos (le_max_left ..)) ε he) ?_
+    intro D fd sd t
     simp only [one_mul,zero_add] at t
     refine ⟨D,fd,sd,t.mono fun _ tn => tn.mono Set.Subset.rfl
       (mul_le_mul_of_nonneg_right (le_max_right ..) (by positivity)) le_rfl⟩
@@ -247,7 +266,8 @@ lemma words_pad {k : ℕ} (hk : 0 < k) : Words A m ⊆ Words (pad k A) (k*m) := 
 lemma AsymptoticSpan.padded (h : AsymptoticSpan x (V ^ m)) (hm : 0 < m) :
     Rate (Packets V) m x 0 := by
   intro c _ ε he
-  obtain ⟨D,f,g,t⟩ := h (c*m) (ε*m) (by positivity)
+  refine use_alphabet (h (c*m) (ε*m) (by positivity)) ?_
+  intro D f g t
   refine ⟨pad m D, f.image _, ?_, t.mono fun _ tn =>
     tn.mono (words_pad hm) ?_ ?_⟩
   · rintro _ ⟨⟨n,y⟩,hy,rfl⟩
@@ -273,22 +293,25 @@ lemma splice (x : Obj K S) (V : Set (Obj K S)) (hl : Live V) (h : ∀ c : ℝ, 0
     AsymptoticSpan x V := by
   rw [buy_iff]
   refine rate_splice hl.complete one_pos fun c hc ε he => ?_
-  obtain ⟨J,hJ,D,f,g,t⟩ := h c hc ε he
-  exact ⟨J,hJ,D,f,fun _ _ hy hm =>
-    ((g _ _ hy hm).padded hm).mono Set.Subset.rfl he.le, by simpa only [one_mul]⟩
+  refine Exists.imp (fun J => And.imp_right ?_) (h c hc ε he)
+  refine Exists.imp (fun D => And.imp_right ?_)
+  intro u
+  exact ⟨fun _ _ hy hm => ((u.1 _ _ hy hm).padded hm).mono Set.Subset.rfl he.le,
+    by simpa only [one_mul] using u.2⟩
 
 /-! ### Transactions -/
 
 lemma Live.mono (h : Live U) (g : U ⊆ V) : Live V :=
-  let ⟨_,a,b⟩ := h; ⟨_,g a,b⟩
+  Exists.imp (fun _ => And.imp_left (fun h => g h)) h
 
 lemma Live.singleton (h : x ≠ 0) : Live ({x} : Set (Obj K S)) := ⟨_,rfl,h⟩
 
 lemma Live.mul (h : Live U) (g : Live V) : Live (U*V) :=
-  let ⟨_,a,b⟩ := h; let ⟨_,c,d⟩ := g; ⟨_,Set.mul_mem_mul a c,mul_ne_zero b d⟩
+  h.elim fun _ a => g.elim fun _ b =>
+    ⟨_,Set.mul_mem_mul a.1 b.1,mul_ne_zero a.2 b.2⟩
 
 lemma Live.pow (h : Live U) (n : ℕ) : Live (U^n) :=
-  let ⟨_,a,b⟩ := h; ⟨_,Set.pow_mem_pow a,pow_ne_zero n b⟩
+  h.elim fun _ a => ⟨_,Set.pow_mem_pow a.1,pow_ne_zero n a.2⟩
 
 def Dominated (U V : Set (Obj K S)) : Prop := ∀ ⦃x⦄, x ∈ U → ∃ y ∈ V, y.Res x
 
@@ -376,13 +399,14 @@ lemma mem_union_pow (h : x ∈ (U ∪ V)^m) : ∃ i j, i+j=m ∧ x ∈ U^i * V^j
   | succ m ih =>
     rw [pow_succ] at h
     obtain ⟨_,a,y,b,rfl⟩ := h
-    obtain ⟨i,j,rfl,u,hu,v,hv,rfl⟩ := ih a
-    dsimp only
+    obtain ⟨i,j,rfl,w⟩ := ih a
     rcases b with b|b
     · refine ⟨i+1,j,add_right_comm ..,?_⟩
-      simpa only [pow_succ,mul_right_comm u v y] using Set.mul_mem_mul (Set.mul_mem_mul hu b) hv
+      rw [pow_succ, mul_right_comm]
+      exact Set.mul_mem_mul w b
     · refine ⟨i,j+1,rfl,?_⟩
-      simpa only [pow_succ,mul_assoc u v y] using Set.mul_mem_mul hu (Set.mul_mem_mul hv b)
+      rw [pow_succ, ← mul_assoc]
+      exact Set.mul_mem_mul w b
 
 lemma AsymptoticOrder.union (h : AsymptoticOrder U W) (g : AsymptoticOrder V W)
     (l : Live W) : AsymptoticOrder (U ∪ V) W := by
@@ -405,14 +429,24 @@ namespace Supplied
 
 variable {p q : ℝ} {y : Obj K S}
 
+/-- Work directly with a sum of restrictions representing the supplied object. -/
+private lemma use_sum (h : Supplied x U p) (P : Obj K S → Prop)
+    (k : ∀ (r : Raw K S) (I : Type) [Fintype I] [Nonempty I], bits I ≤ p →
+      ∀ t : I → r.X → K, (∀ i, r.val i = ∑ j, t j i) →
+        (∀ j, ∃ y ∈ U, y.Res (Raw.of r.lay (t j)).obj) → P r.obj) : P x := by
+  obtain ⟨r,rfl,I,_,_,b,t,d,g⟩ := h
+  exact k r I b t d g
+
 lemma of_mem (h : x ∈ U) : Supplied x U 0 := by
   obtain ⟨r,rfl⟩ := x.exists_rep
   exact ⟨r,rfl,Unit,inferInstance,inferInstance,(bits_subsingleton _).le,
     fun _ => r.val,by simp,fun _ => ⟨_,h,.refl _⟩⟩
 
 lemma mul (h : Supplied x U p) (g : Supplied y V q) : Supplied (x*y) (U*V) (p+q) := by
-  obtain ⟨r,rfl,I,_,_,a,t,e,f⟩ := h
-  obtain ⟨s,rfl,J,_,_,b,w,d,g⟩ := g
+  refine use_sum h (fun z => Supplied (z*y) (U*V) (p+q)) ?_
+  intro r I _ _ a t e f
+  refine use_sum g (fun z => Supplied (r.obj*z) (U*V) (p+q)) ?_
+  intro s J _ _ b w d g
   refine ⟨r.prod s,rfl,I×J,inferInstance,inferInstance,?_, fun ij => tmul (t ij.1) (w ij.2),?_,?_⟩
   · rw [bits_prod]; exact add_le_add a b
   · rintro ⟨i,j⟩
@@ -432,13 +466,16 @@ lemma pow (h : Supplied x U p) (m : ℕ) : Supplied (x^m) (U^m) (p*m) := by
   | succ m ih => simpa only [pow_succ,pow_succ,Nat.cast_succ,mul_add,mul_one] using ih.mul h
 
 lemma map (h : Supplied x U p) (f : S → S') : Supplied (Obj.map f x) (Obj.map f '' U) p := by
-  obtain ⟨r, e, I, i, n, b, t, d, g⟩ := h
-  refine ⟨r.map f, congrArg (Obj.map f) e, I, i, n, b, t, d, fun j => ?_⟩
+  refine use_sum h (fun z => Supplied (Obj.map f z) (Obj.map f '' U) p) ?_
+  intro r I i n b t d g
+  refine ⟨r.map f, rfl, I, i, n, b, t, d, fun j => ?_⟩
   obtain ⟨_, m, z⟩ := g j
   exact ⟨_, ⟨_, m, rfl⟩, z.map f⟩
 
 lemma res (h : Supplied x U p) (z : x.Res y) : Supplied y U p := by
-  obtain ⟨r,rfl,I,_,_,b,t,d,g⟩ := h
+  revert z
+  refine use_sum h (fun u => u.Res y → Supplied y U p) ?_
+  intro r I _ _ b t d g z
   obtain ⟨s,rfl⟩ := y.exists_rep
   let := Fintype.ofFinite r.X
   rw [Obj.res_obj, Layout.res_iff] at z
@@ -452,7 +489,8 @@ lemma res (h : Supplied x U p) (z : x.Res y) : Supplied y U p := by
     exact ⟨_,h,z.trans (Obj.res_obj.mpr (Layout.res_kernel _ ha))⟩
 
 lemma single (h : Supplied x (V^m) p) (hm : 0 < m) : Single (Packets V) m x p := by
-  obtain ⟨r,rfl,I,_,_,b,t,d,g⟩ := h
+  refine use_sum h (fun z => Single (Packets V) m z p) ?_
+  intro r I _ _ b t d g
   refine Single.mono
     (Single.of_sum r.lay r.val t (fun _ => 1) (by simpa using d)
       (fun j => Single.atom (A := Packets V) (g j) hm))
@@ -532,7 +570,8 @@ lemma AsymptoticOrder.of_iterates {g : Obj K S} (l : Live V) (h : ∀ d : ℕ, 0
     unfold W g'
     rw [mul_pow,Set.singleton_pow,pow_mul _ j, mul_assoc]
     exact purchase.run (Set.pow_mem_pow hx) (by rw [← mul_pow]; exact r.pow _)
-  obtain ⟨D,fd,sd,t⟩ := a (c*k) (ε*k) (by positivity)
+  refine use_alphabet (a (c*k) (ε*k) (by positivity)) ?_
+  intro D fd sd t
   refine ⟨k,hk,pad k D,fd.image _,?_,?_⟩
   · rintro n y ⟨⟨i,v⟩,hv,e⟩ hn
     obtain ⟨e1,e2⟩ := Prod.mk.inj e

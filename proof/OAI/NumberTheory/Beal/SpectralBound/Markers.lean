@@ -60,7 +60,7 @@ omit [Fintype A] in
 private theorem length_limit (hl : 0 ≤ l) (o : Slot K) (hlen : o.band.len = s.band.len) :
     (S.P.angle.leaf o.band).len * l ≤ limit S l := by
   apply mul_le_mul_of_nonneg_right _ hl
-  grind [S.P.angle.leaf_len_le]
+  exact (S.P.angle.leaf_len_le o.band).trans_eq (by rw [hlen])
 
 theorem win_save [L.WindowLaws] (hl : 0 ≤ l) (i : Letter s.m) (o : Slot K)
     (hlen : o.band.len = s.band.len) {B : Read L.series (fun _ => S.P.env)}
@@ -186,7 +186,8 @@ private theorem live_near (hz : Prepared z) (hv : v ∈ z.small) (j : A × Fin q
     by_cases hd : r ∈ D
     · rw [D.up_of_mem _ _ hd, Band.up_of_mem]
       apply S.P.angle.mem_leaf_of_double
-      rw [State.band, Band.mem_scale, show 2*r/S.κ = r/(S.κ/2) by field_simp]
+      rw [State.band, Band.mem_scale, show 2*r/S.κ = r/(S.κ/2) by
+        rw [div_div_eq_mul_div, mul_comm]]
       exact (Band.mem_scale ..).mp hd
     · rw [D.up_of_notMem _ _ hd]; exact (Band.window_up ..).le hr
   have over : Afford (live L z.low j b) R

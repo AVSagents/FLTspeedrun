@@ -67,16 +67,26 @@ theorem teich_pow (x : Fin (q p n)) : teich A x ^ q p n = teich A x := by
     rw [pow_succ, slot_pow, one_mul]
 
 theorem teich_integral (x : Fin (q p n)) : IsIntegral ℤ (teich A x) := by
-  grind [teich, isIntegral_zero, slot_integral]
+  unfold teich
+  split
+  · exact isIntegral_zero
+  · exact slot_integral ..
 
 theorem teich_injective : Function.Injective (teich A (p := p) (n := n)) := by
   intro x y h
-  have step (hx : x ≠ 0) (hy : y ≠ 0) (e : slot A x = slot A y) : x = y := by
-    have hx' : x.val ≠ 0 := by simpa using hx
-    have hy' : y.val ≠ 0 := by simpa using hy
-    have : x.val - 1 = y.val - 1 := (root_isPrimitiveRoot A p n).pow_inj (by omega) (by omega) e
-    omega
-  grind [teich, slot_ne_zero]
+  -- Zero is the only label sent to zero. All other exponents are in
+  -- the range where the primitive root distinguishes them.
+  unfold teich at h
+  split at h <;> split at h
+  · exact ‹x = 0›.trans ‹y = 0›.symm
+  · exact ((slot_ne_zero A y) h.symm).elim
+  · exact ((slot_ne_zero A x) h).elim
+  · have hx : 1 ≤ x.val := Nat.one_le_iff_ne_zero.mpr (by simpa using ‹x ≠ 0›)
+    have hy : 1 ≤ y.val := Nat.one_le_iff_ne_zero.mpr (by simpa using ‹y ≠ 0›)
+    have e := (root_isPrimitiveRoot A p n).pow_inj
+      ((Nat.sub_lt_sub_iff_right hx).mpr x.isLt)
+      ((Nat.sub_lt_sub_iff_right hy).mpr y.isLt) h
+    exact Fin.ext ((tsub_left_inj hx hy).mp e)
 
 end Labels
 
@@ -147,12 +157,12 @@ private theorem log_card_le (hb : 1 ≤ cutoff b) :
   rw [Nat.card_pi, Nat.cast_prod, log_prod (fun _ _ => Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
   refine le_trans (b := ∑ _ : Index b, 2 * d * d) (Finset.sum_le_sum fun i _ => ?_) ?_
   · rw [Nat.card_fin, q, Nat.cast_pow, log_pow, Nat.cast_add, Nat.cast_one]
-    exact mul_le_mul_of_nonneg (by change d + 1 ≤ 2 * d; linarith_grobner)
+    exact mul_le_mul_of_nonneg (by rw [two_mul]; exact add_le_add le_rfl hd)
       ((log_le_self (Nat.cast_nonneg _)).trans (by unfold d; exact_mod_cast i.property.le))
       (by positivity) hpos
   · rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
     exact (mul_le_mul_of_nonneg_right hc (by positivity : 0 ≤ 2*d*d)).trans_eq
-      (by change _ = 2 * d ^ 3; grind only)
+      (by rw [mul_comm d, pow_succ d 2, sq, ← mul_assoc, ← mul_assoc])
 
 theorem tends_log_card : Tendsto (fun b => log (Nat.card (Seed b)) / b) atTop (𝓝 0) := by
   have hu : Tendsto (fun b => 2 / (cutoff b : ℝ)) atTop (𝓝 0) :=
@@ -166,7 +176,9 @@ theorem tends_log_card : Tendsto (fun b => log (Nat.card (Seed b)) / b) atTop (�
     rw [div_le_div_iff₀ hb hd']
     have bound := (pow_le_pow_left₀ hd'.le (Nat.floor_le (sqrt_nonneg _)) 4).trans_eq
       (sqrt_sqrt_pow hb.le)
-    linear_combination (norm := grind only) (cutoff b : ℝ) * (log_card_le hd) + 2 * bound
+    refine (mul_le_mul_of_nonneg_right (log_card_le hd) hd'.le).trans ?_
+    rw [mul_assoc, ← pow_succ]
+    exact mul_le_mul_of_nonneg_left bound zero_le_two
 
 theorem tends_q (p : Nat.Primes) : Tendsto (q p) atTop atTop :=
   (tendsto_pow_atTop_atTop_of_one_lt p.property.one_lt).comp

@@ -116,11 +116,11 @@ private theorem cost_shift_le (R : Rows X) (hb : b.Sep) (a : Plane) :
   let F (x : ℝ) := (b.shift (x • a)).cost R.env
   have hc : ConvexOn ℝ Set.univ (fun x => F x - x * R.drift a) := by
     refine ⟨convex_univ, fun x _ y _ s t hs ht e => ?_⟩
-    have : s = 1-t := by linarith_grobner
+    have : s = 1-t := eq_sub_of_add_eq e
     subst s
     simp only [smul_eq_mul,F,add_smul,mul_smul]
     linear_combination (norm := grind only) cost_slide R.env ((Slide.refl b).shift (x • a) (y • a))
-      ⟨ht,by linarith_grobner⟩ (hb.shift _) (hb.shift _) (hb.shift _)
+      ⟨ht,sub_nonneg.mp hs⟩ (hb.shift _) (hb.shift _) (hb.shift _)
   obtain ⟨d,hd⟩ := exists_frame (sep_tap 0) b
   have hbound (x : ℝ) : F x - x * R.drift a ≤ d := by
     have h := frame_shift hd (x • a)
@@ -305,7 +305,8 @@ theorem monochromatic {J : Type} [Fintype J] (hb : b.Sep)
     (U := U) (Finset.insert_nonempty ..) ((b.out.lay.supp_pow n).trans (by simp [U])) (c n)
   rw [ord_power hb,← batch_power] at h
   refine ⟨n,s,j,Nat.cast_pos.mp hn,hs,hj,?_⟩
-  linear_combination (norm := grind only) h + ((div_lt_iff₀ hε).mp hcost).le
+  rw [mul_sub, sub_le_iff_le_add]
+  exact h.trans (add_le_add_right ((div_lt_iff₀ hε).mp hcost).le _)
 
 variable [Finite Y] [Nonempty Y]
 
@@ -418,11 +419,11 @@ private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 
   let N : ℝ := Nat.card X
   have hN : 0 < N := Nat.cast_pos.mpr Nat.card_pos
   let t := Real.log (1+ε)
-  have ht : 0 < t := Real.log_pos (by linarith_grobner)
+  have ht : 0 < t := Real.log_pos (lt_add_of_pos_right _ hε)
   have et : Real.exp t = 1+ε := Real.exp_log (by positivity)
   refine ⟨(t*(1+ε) - ε)/N,div_pos ?_ hN, ?_⟩
   · simpa [t, sub_pos, mul_comm] using
-      Real.self_sub_one_lt_mul_log (x := 1+ε) (by positivity) (by linarith_grobner)
+      Real.self_sub_one_lt_mul_log (x := 1+ε) (by positivity) (lt_add_of_pos_right _ hε).ne'
   intro n s hs x hx
   have := hs.to_subtype
   let c (y : X) := -t * ind x y
@@ -462,7 +463,11 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
     have hb (v) (hv : v ∈ s) : Bad ε v h.choose := by
       have e := (hc v hv).trans (hc w hw).symm
       simp only [color, dite_eq_left h] at e
-      split at e <;> grind
+      split at e
+      · rename_i k
+        rw [← Option.some.inj e]
+        exact k.choose_spec
+      · contradiction
     have h := mul_lt_mul_of_pos_left ((div_lt_iff₀ hδ).mp hlarge)
       (show (0:ℝ) < n from Nat.cast_pos.mpr hn)
     apply lt_irrefl (0:ℝ)
@@ -476,7 +481,7 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
       refine Finset.sum_le_sum (fun x _ => ?_)
       rw [← Finset.sum_mul]
       exact mul_le_mul_of_nonneg_right (le_of_not_gt (hgood w hw x)) (hf x)
-    _ = _ := by rw [← Finset.mul_sum]; grind only
+    _ = _ := by rw [← Finset.mul_sum, ← mul_div_assoc, div_mul_eq_mul_div, mul_div_assoc]
 
 end
 
@@ -599,7 +604,10 @@ theorem cost_taps_le [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)
   rw [tsum_fintype]
   apply cost_entropy hb h hs htap T (fun y => c y.val)
   simpa only [Finset.sum_image Subtype.val_injective.injOn] using
-    hc (Finset.univ.image (Subtype.val : Set.range f → Y)) (by grind)
+    hc (Finset.univ.image (Subtype.val : Set.range f → Y)) (by
+      intro y hy
+      obtain ⟨z, _, rfl⟩ := Finset.mem_image.mp hy
+      exact z.property)
 
 /-- Below a separating view, each view-observation taps for free. -/
 theorem free_low [Finite X] (hb : b.Sep) (I : Sector) :

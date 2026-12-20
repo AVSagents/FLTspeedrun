@@ -145,7 +145,8 @@ private lemma compactness {H : Price K Plane} (h : Base H) (tgt : Obj K Plane) :
     filter_upwards [tb.eventually (eventually_finset_mem_atTop x)] with i hi
     exact hb i x hi
   have low := le_of_tendsto' (l tgt) fun i => (hlo i).le
-  grind
+  rw [eq] at low
+  exact (sub_lt_self _ (by norm_num : (0:ℝ) < 1/8)).not_ge low
 
 lemma Base.certified {H : Price K Plane} (h : Base H) [Finite S] (s : S → Plane) (T : Obj K S) :
     ∃ (ι : Type) (_ : Fintype ι) (_ : Nonempty ι) (v : ι → Plane) (k : S → ι),
@@ -192,17 +193,16 @@ lemma Good.reindex {H : Price K Plane} {w : Outline H}
     have := g.lower q hq
     simp_rw [Device.place_map] at this
     rwa [Price.pull_comp]
-  upper f p hp := by
-    obtain ⟨q, eq, bound, e, nn, le, tile⟩ := g.upper f p hp
-    refine ⟨q, eq, bound, e, nn, le, fun i x hx => ?_⟩
-    specialize tile i _ (h x hx)
-    rw [Device.place_map] at tile
-    rwa [Price.pull_comp]
-  rough f p := by
-    obtain ⟨q, eq, bound, tile⟩ := g.rough f p
-    refine ⟨q, eq, bound, fun i x => ?_⟩
-    rw [← Device.place_map]
-    exact tile ..
+  -- Reindex the tests without unpacking the witnesses for prices and errors.
+  upper f p hp := (g.upper f p hp).imp fun _ hq => hq.imp_right fun he =>
+    he.imp_right fun herr => herr.imp fun _ he => he.imp_right fun ht =>
+      ht.imp_right fun tile i x hx => by
+        rw [← Device.place_map, Price.pull_comp]
+        exact tile i _ (h x hx)
+  rough f p := (g.rough f p).imp fun _ hq => hq.imp_right fun he =>
+    he.imp_right fun tile i x => by
+      rw [← Device.place_map]
+      exact tile ..
 
 /-- Data after enlarging placement. -/
 structure Challenge (K ι : Type) [Field K] where
@@ -325,7 +325,7 @@ lemma expense (q : Price K (Sites ι r b)) :
   rw [scaffold, Raw.pi_obj, q.prod, Fintype.sum_prod_type]
   change (∑ c, ∑ _ : Fin (r.side * J ι r b), q.width (span b c)) = _
   simp only [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_mul, ← mul_sum]
-  grobner
+  rw [mul_comm (r.side:ℝ), mul_assoc]
   exact fun _ _ => Raw.label_ne _ _ _
 
 lemma expense_le (q : Price K (Sites ι r b))
@@ -380,7 +380,9 @@ lemma rough [Nonempty ι] {B' : Type} (f : Boundary ι r → B') (p : Price K B'
     calc
       _ ≤ J ι r b * (r.side * ∑ _ : Cell ι r, p.width f) := by
         gcongr with c; exact hw c
-      _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul, budget, Nat.cast_mul]; grobner
+      _ = _ := by
+        rw [sum_const, card_univ, nsmul_eq_mul, budget, Nat.cast_mul, mul_comm _ (J ι r b : ℝ),
+          mul_assoc, mul_assoc, mul_left_comm (r.side:ℝ)]
   · intro i W
     rw [Price.pull_apply, Device.place, Obj.map_map]
     exact Price.colocate p W (f a)
@@ -453,7 +455,8 @@ lemma Near.pins_bound {p : Price K (Boundary ι r)} (h : c.Near p) (i) :
       refine (sub_le_iff_le_add'.mp (abs_le.mp (h.pairs _ _)).2).trans ?_
       exact add_le_add (ref_pins c.v i z)
         (pow_le_pow_of_le_one r.hpos.le r.h_le (by decide : 2 ≤ 3))
-    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; grobner
+    _ = _ := by
+      rw [sum_const, card_univ, nsmul_eq_mul, mul_left_comm (r.h^2), mul_add (r.h^2), mul_one]
 
 lemma Near.close {q : Price K (Sites ι r b)} (h : c.Near (q.pull Sum.inl))
     (low : q (scaffold K ι r b).obj ≤
@@ -495,6 +498,12 @@ open CAT
 
 variable [MetricSpace X] [Space X] {p : Price K X}
 
+private lemma midpoint_bound {a b c : ℝ} (ha : a ≤ c) (hb : b ≤ c) :
+    (1-(1:ℝ)/2) * a + (1/2:ℝ) * b ≤ c := by
+  refine (add_le_add (mul_le_mul_of_nonneg_left ha (by norm_num))
+    (mul_le_mul_of_nonneg_left hb (by norm_num))).trans ?_
+  rw [← add_mul, sub_add_cancel, one_mul]
+
 lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     (h : Smooth l f g) (hm : m+l ≤ n) (T) :
     ∑ x ∈ grid ι m, p.pull (stencil g x) T ≤
@@ -517,7 +526,7 @@ lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     refine (sum_le_sum (fun x _ =>
       Geodesic.chord p e (stencil u x) (stencil v x) halfTime T)).trans ?_
     rw [sum_add_distrib, ← mul_sum, ← mul_sum, coe_halfTime]
-    linarith_grobner only [hu, hv]
+    exact midpoint_bound hu hv
 
 omit [MetricSpace X] [Space X] in
 lemma boundary_fill (b) (A : Boundary ι r → X) (g : Mesh ι X) :
@@ -548,6 +557,6 @@ lemma Smooth.expense (e : p.d = dist) {A : Boundary ι r → X} {g} (h : Smooth 
     rw [eq]
     refine (Geodesic.chord p e ..).trans ?_
     rw [coe_halfTime]
-    linarith_grobner only [hu, hv]
+    exact midpoint_bound hu hv
 
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

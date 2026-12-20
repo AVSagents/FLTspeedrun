@@ -109,7 +109,7 @@ abbrev star (x : s.pid → α) (p : s.pid) : Dir s → α := x ∘ look p
 
 def partnerIndex (s : Scale) (h : ℕ) (j : Fin (s.L+h)) (i : Pos h) : Dir s × Pos h :=
   if hj : j.val < h then (none, xorBit ⟨_, hj⟩ i)
-  else (some ⟨j.val-h, by omega⟩, i)
+  else (some ⟨j.val-h, (Nat.sub_lt_iff_lt_add (Nat.le_of_not_gt hj)).mpr j.isLt⟩, i)
 
 theorem xorBit_slot (p : s.pid) (i : Pos h) (j : Fin (s.L+h)) :
     xorBit j (slot s h (p, i)) =
@@ -259,10 +259,12 @@ theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ} (hp : s.pidCode
     ((bit_slot hp i l.j).eq (bit_slot hp i l.a)).congr (by simp [Layer.minSel])
   have ht := hm.iff (hle _ _ hf hg)
   classical
-  refine ((Easy.ite ht hf hg).mono (by omega)).congr fun a => ?_
+  refine ((Easy.ite ht hf hg).mono (by lia)).congr fun a => ?_
   change _ = (if l.minSel _ then min _ _ else max _ _)
-  grind
-
+  cases l.minSel (slot s h (p a,i)) <;> simp [min_def, max_def]
+  by_cases h : f a ≤ g a
+  · rw [ite_eq_right (not_lt.mpr h), ite_eq_left h]
+  · rw [ite_eq_left (not_le.mp h), ite_eq_right h]
 
 /-- Local certificate that a distributed array is sorted. -/
 def CheckSorted (p : s.pid) (x : Block h α) (v : Dir s → (sorter (s.L+h) α).Trace) : Prop :=
@@ -293,7 +295,11 @@ end
 /-! ## Cyclic shift -/
 
 /-- Predecessor with wraparound. -/
-def prev {n : ℕ} (i : Fin n) : Fin n := ⟨if i.val = 0 then n - 1 else i.val - 1, by split <;> omega⟩
+def prev {n : ℕ} (i : Fin n) : Fin n :=
+  ⟨if i.val = 0 then n - 1 else i.val - 1, by
+    split
+    · exact Nat.sub_lt ((Nat.zero_le _).trans_lt i.isLt) one_pos
+    · exact (Nat.sub_le ..).trans_lt i.isLt⟩
 
 namespace Shift
 
@@ -314,7 +320,11 @@ private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
   obtain ⟨x,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hx.ne'
   rw [Nat.succ_eq_add_one, Nat.add_sub_cancel, Nat.testBit_eq_decide_div_mod_eq,
     Nat.testBit_eq_decide_div_mod_eq, Nat.succ_div]
-  grind
+  -- Adding one flips the parity of the quotient precisely on a carry.
+  by_cases h : 2 ^ j ∣ x + 1
+  · rcases Nat.mod_two_eq_zero_or_one (x / 2^j) with he | he <;>
+      simp [ho, h, Nat.add_mod, he]
+  · simp [ho, h]
 
 private def source (t : ℕ) (i : Pos b) : Pos b :=
   (bitEquiv b).symm fun j => i.val.testBit j.val ^^ decide (j.val < t ∧ Owe i j.val)
@@ -342,7 +352,7 @@ private theorem source_succ (t : Fin b) (i : Pos b) :
       same h.le]
   · split <;> simp_all [source_test _ _ hj, xorBit_bit]
   · split <;> simp
-      [source_test _ _ hj, xorBit_bit, h.ne, not_lt_of_ge h.le, show ¬ j < t.val+1 by omega]
+      [source_test _ _ hj, xorBit_bit, h.ne, not_lt_of_ge h.le, Nat.not_le.mpr h]
 
 end Shift
 
@@ -357,7 +367,7 @@ open Classical in
   zero x := by
     funext i
     exact congrArg x (pos_ext (fun j hj => by simp [source_test _ _ hj]))
-  succ x t i := by grind [source_succ]
+  succ x t i := by rw [Fin.val_succ, Fin.val_castSucc, source_succ]; split <;> rfl
 
 theorem shift_depth (b : ℕ) (α : Type) : (shift b α).depth = b := by unfold shift; rfl
 

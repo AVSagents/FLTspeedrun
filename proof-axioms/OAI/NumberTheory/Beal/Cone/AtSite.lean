@@ -413,7 +413,9 @@ theorem view_sup : view L (V ⊔ W) = view L V + view L W := by
   have h : D.view.comap e = V ⊔ W := by ext; simp [D,e]
   apply ((view_gen_basis L _ D e h).eq_iff ((view_gen L V).add (view_gen L W))).mpr
   refine Fam.sim_equiv (Equiv.refl _) (fun _ _ _ => Iff.rfl) fun x ⟨i,j⟩ => ?_
-  grind
+  -- The indicator for the pair factors as the two coordinate indicators.
+  by_cases hx : V.encode x = i <;> simp [Fam.tmul, Fam.view, Fam.basis, e, hx]
+  by_cases hy : W.encode x = j <;> simp [hy]
 
 @[simp] theorem view_add_self : view L V + view L V = view L V := by rw [← view_sup,sup_idem]
 

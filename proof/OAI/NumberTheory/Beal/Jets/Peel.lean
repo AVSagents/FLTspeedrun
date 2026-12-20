@@ -110,8 +110,8 @@ theorem VExact.pow (hx : VExact p x a) (n : ℕ) : VExact p (x^n) (n*a) := by
   | succ n ih => simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using ih.mul hx
 
 theorem VExact.log_eq (hx : VExact p x a) : -log ‖x‖ / log p = a := by
-  rw [hx, Real.log_rpow p_pos]
-  field_simp [(Real.log_pos p_one).ne']
+  rw [hx, Real.log_rpow p_pos, neg_mul, neg_neg, mul_div_cancel_right₀ _
+    (Real.log_pos p_one).ne']
 
 theorem VExact.exists (hx : x ≠ 0) : ∃ a, VExact p x a := by
   refine ⟨-log ‖x‖ / log p, ?_⟩
@@ -299,28 +299,46 @@ theorem JExact.mul (hx : JExact x a d) (hy : JExact y b e) : JExact (x*y) (a+b) 
 
 theorem JExact.inv (hx : JExact x a d) : JExact x⁻¹ (-a) (d - 2*a) := by
   refine ⟨hx.val.inv, fun j => ?_⟩
-  rw [((j.proxy hx.val.bound).inv hx.val).der_iff (by linarith_grobner [hx.le])]
-  exact (((hx.val.coe.inv.pow 2).neg.bound).mul (hx.der j)).mono (by push_cast; linarith_grobner)
+  have bound : d - 2*a ≤ -a := calc
+    _ ≤ a - 2*a := sub_le_sub_right hx.le _
+    _ = -a := by rw [two_mul, ← sub_sub, sub_self, zero_sub]
+  rw [((j.proxy hx.val.bound).inv hx.val).der_iff bound]
+  simpa only [Nat.cast_ofNat, mul_neg, neg_add_eq_sub] using
+    ((hx.val.coe.inv.pow 2).neg.bound).mul (hx.der j)
+
+-- Products and reciprocals preserve the loss d. In the product rule the
+-- two competing bounds coincide, so taking their minimum costs nothing.
+private lemma product_loss (a b d : ℝ) :
+    a + b - d ≤ min (a + (b-d)) (b + (a-d)) := by
+  rw [← add_sub_assoc, ← add_sub_assoc, add_comm b a, min_self]
+
+private lemma inverse_loss (b d : ℝ) : -b - d ≤ b - d - 2*b := by
+  rw [sub_right_comm b d, two_mul, ← sub_sub, sub_self, zero_sub]
 
 theorem JBound.mul_loss (hx : JBound x a (a-d)) (hy : JBound y b (b-d)) :
-    JBound (x*y) (a+b) (a+b-d) := (hx.mul hy).mono le_rfl (le_min (by linarith) (by linarith))
+    JBound (x*y) (a+b) (a+b-d) := (hx.mul hy).mono le_rfl (product_loss a b d)
 
 theorem JBound.div_loss (hx : JBound x a (a-d)) (hy : JExact y b (b-d)) :
     JBound (x/y) (a-b) (a-b-d) := by
   rw [div_eq_mul_inv, sub_eq_add_neg a b]
-  exact hx.mul_loss (hy.inv.bound.mono le_rfl (by linarith_grobner))
+  exact hx.mul_loss (hy.inv.bound.mono le_rfl (inverse_loss b d))
 
 theorem JExact.mul_loss (hx : JExact x a (a-d)) (hy : JExact y b (b-d)) :
-    JExact (x*y) (a+b) (a+b-d) := (hx.mul hy).mono (le_min (by linarith) (by linarith))
+    JExact (x*y) (a+b) (a+b-d) := (hx.mul hy).mono (product_loss a b d)
 
 theorem JExact.div_loss (hx : JExact x a (a-d)) (hy : JExact y b (b-d)) :
     JExact (x/y) (a-b) (a-b-d) := by
   rw [div_eq_mul_inv, sub_eq_add_neg a b]
-  exact hx.mul_loss (hy.inv.mono (by linarith_grobner))
+  exact hx.mul_loss (hy.inv.mono (inverse_loss b d))
 
 theorem JExact.pow_loss (hx : JExact x a (a-d)) (n : ℕ) : JExact (x^n) (n*a) (n*a-d) := by
   induction n with
-  | zero => simpa [pow_zero, Nat.cast_zero, zero_mul] using one.mono (by linarith_grobner [hx.le])
+  | zero =>
+    have hd : 0 ≤ d := by
+      have hi : a + 0 ≤ a + d := by rw [add_zero]; exact sub_le_iff_le_add.mp hx.le
+      exact le_of_add_le_add_left hi
+    simp only [pow_zero, Nat.cast_zero, zero_mul]
+    exact one.mono (sub_le_self _ hd)
   | succ n ih => simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using ih.mul_loss hx
 
 theorem JExact.of_sq (hx : JExact (x^2) a (a-d)) (ht : VExact p (2 : PadicAlgCl p) b) :
@@ -331,7 +349,9 @@ theorem JExact.of_sq (hx : JExact (x^2) a (a-d)) (ht : VExact p (2 : PadicAlgCl 
   have h := (j.proxy he.bound).mul (j.proxy he.bound)
   rw [← sq, ← two_mul, ← mul_assoc, add_halves] at h
   rw [PadicComplex.coe_eq, map_ofNat]
-  exact ((h.der_iff hx.le).mp (hx.der j)).mono (by linarith_grobner)
+  apply ((h.der_iff hx.le).mp (hx.der j)).mono
+  rw [← add_sub_assoc, add_comm b, add_right_comm, add_sub_cancel_right,
+    ← add_sub_assoc, add_halves]
 
 end
 

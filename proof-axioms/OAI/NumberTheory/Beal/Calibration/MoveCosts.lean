@@ -158,7 +158,7 @@ lemma corr_norm :
       = exp (2 * (w - toll w c)) := by
   rw [mul_sub, exp_sub, exp_toll, corr]
   field_simp
-  grind only
+  grobner
 
 variable (O : Orth r A)
 
@@ -180,7 +180,7 @@ lemma norm_lifted (ha : A.det = 1) (i : Letter m) :
   | inl i =>
     simp [Act.logScale, lengths, mul_pow, -Fintype.sum_sum_type]
     rw [← Finset.sum_mul, ← Finset.mul_sum, O.norm, mul_add, exp_add, exp_toll]
-    grind only
+    grobner
   | inr i =>
     simpa [Act.logScale, lengths, Matrix.one_apply, -Complex.ofReal_add, -Complex.ofReal_mul,
       apply_ite, ite_mul] using corr_norm w c
@@ -197,8 +197,10 @@ lemma tri_lifted {h : Coord m → ℝ} (hr : ∀ i j, r j < r i → h i ≤ h j)
       Sum.elim h (fun _ => 0) j := by
   rcases i with i | i <;> rcases j with j | j <;>
     simp [liftedL, liftedRank, one_apply] at hne ⊢
-  · have h := O.tri (x := i) (y := j)
-    grind
+  · rcases lt_trichotomy (r j) (r i) with h | h | h
+    · exact Or.inr ⟨h, hr i j h⟩
+    · exact Or.inl (r.injective h.symm)
+    · exact (hne (O.tri h)).elim
   · refine ⟨Finset.le_sup (f := r) (Finset.mem_univ j), hc ?_ j⟩
     intro hz
     simp [corr, hz] at hne
@@ -372,7 +374,7 @@ public lemma exists_pure (U t : ℝ) (htu : t ≤ U) (w : ℝ) :
     rw [Fintype.sum_sum_type]
     simp only [pureH, Sum.elim_inl, Sum.elim_inr, ← Finset.mul_sum,
       ← head_len s σ O (by rw [rows_cipher]; rfl)]
-    linear_combination (norm := grind only) t * h
+    rw [eq_neg_of_add_eq_zero_right h, mul_neg, ← sub_eq_add_neg, sub_mul]
 
 variable (v : FinPlace K) (σ : K →+* ℂ)
 
@@ -426,7 +428,8 @@ lemma seg_len (O : Orth front (basisA s v σ)) :
   refine hlen.trans ?_
   rw [norm_mul, log_mul (norm_ne_zero_iff.mpr ne.1) (norm_ne_zero_iff.mpr ne.2), localJ]
   unfold α
-  grind [Flag.fee]
+  unfold Flag.fee
+  grobner
 
 lemma pred_flag (U t : ℝ) (O : Orth front (basisA s v σ)) :
     ∑ i, flagH s U t v i * O.len i =
@@ -436,7 +439,7 @@ lemma pred_flag (U t : ℝ) (O : Orth front (basisA s v σ)) :
   rw [Fintype.sum_sum_type, Fin.sum_univ_two]
   simp only [flagH, Sum.elim_inl, Sum.elim_inr, cons_val_zero, cons_val_one, ← Finset.mul_sum]
   -- Telescope the total volume, the cipher prefix and the first flag prefix.
-  linear_combination (norm := grind only)
+  linear_combination (norm := grobner)
     (t - (s.flag v).w / 2) * h +
     (U - t - (s.flag v).w / 2) * head_len s σ O (basisA_head s v σ) +
     (s.flag v).w * seg_len s v σ O
@@ -548,7 +551,7 @@ lemma pred_negative (U t : ℝ) (O : Orth back ((backward s n B).map (emb σ))) 
   rw [vol_zero (det_map _ (backward_det s n B) σ), Fintype.sum_sum_type] at h
   rw [sent, ← O.initial Sum.inr Sum.inr_injective, Fintype.sum_sum_type]
   · simp only [pureH, Sum.elim_inl, Sum.elim_inr, ← Finset.mul_sum]
-    linear_combination (norm := grind only) -U * h
+    rw [eq_neg_of_add_eq_zero_left h, neg_mul_neg, neg_mul, ← sub_eq_add_neg, sub_mul]
   · rintro i (j | j) hj
     · exact back_lt j i
     · exact (hj ⟨j, rfl⟩).elim
@@ -601,7 +604,7 @@ lemma vol_smul {i j : Type*} [Fintype i] [Fintype j] [DecidableEq i]
     log_mul (pow_ne_zero _ (pow_ne_zero _ (norm_ne_zero_iff.mpr hz)))
       (norm_ne_zero_iff.mpr h), log_pow, log_pow, vol]
   push_cast
-  grind only
+  grobner
 
 lemma exists_sent_le (u ε : ℝ) (he : 0 < ε) :
     ∃ n : ℕ, 0 < n ∧ ∃ B,

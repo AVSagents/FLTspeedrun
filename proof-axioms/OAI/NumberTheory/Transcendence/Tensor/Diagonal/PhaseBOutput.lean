@@ -343,7 +343,9 @@ private theorem tax_emits : (tiny E.Small).Emits (w s) E.rowCodec.src (s.B (10^3
   · rintro r (_ | d)
     · change (E.unitCharge r).natAbs ≤ _
       unfold unitCharge
-      grind
+      split
+      · exact Nat.one_le_two_pow
+      · exact Nat.zero_le _
     · exact ((E.mix_fast d (E.C.slope d)).2 r).trans (by diag_bound s)
   · rw [← Nat.card_eq_fintype_card]; diag_bound s [E.small_card]
 
@@ -351,7 +353,9 @@ private theorem tax_emits : (tiny E.Small).Emits (w s) E.rowCodec.src (s.B (10^3
 
 private theorem key_emits : A.data.key.Emits (w s) E.rowCodec.src 1 E.perKey := by
   refine .single E.key_easy (E.any_amount E.root) ?_ le_rfl
-  grind [root]
+  intro r
+  unfold root
+  split <;> decide
 
 private theorem ballot_emits :
     (tiny (Query s)).Emits (w s) E.rowCodec.src (s.B (10^250)) E.ballot := by

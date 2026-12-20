@@ -120,12 +120,13 @@ private lemma upper (h : Good w s z L d)
           d.J * ((p.pull f).pay Y - (p.pull f).pay C) := by
   have jp : (0:ℝ) ≤ d.J := Nat.cast_nonneg _
   rcases off with ⟨t, ht, mem, _, yield⟩ | ⟨_, yield⟩
-  · obtain ⟨q', ext, sp, e, _, he, low⟩ := h.upper f (p.scale t ht.le) mem
+  · obtain ⟨q', extension⟩ := h.upper f (p.scale t ht.le) mem
+    obtain ⟨e, bounds⟩ := extension.2.2
     let q := q'.pull (Sum.map f id)
     refine ⟨q'.scale t⁻¹ (by positivity), t⁻¹ * (d.N:ℝ)⁻¹,
       (fun i => t⁻¹ * (d.N:ℝ)⁻¹ * e i), ?_, by positivity, ?_⟩
     · change (q'.pull Sum.inl).scale t⁻¹ (by positivity) = p
-      rw [ext]
+      rw [extension.1]
       ext
       rw [Price.scale_apply, Price.scale_apply, inv_mul_cancel_left₀ ht.ne']
     dsimp only
@@ -134,12 +135,12 @@ private lemma upper (h : Good w s z L d)
       change t⁻¹ * q (d.place i x) ≤ _
       rw [← mul_add, mul_assoc]
       exact mul_le_mul_of_nonneg_left
-        ((le_inv_mul_iff₀ (by exact_mod_cast d.Npos)).mpr (low i x hx))
+        ((le_inv_mul_iff₀ (by exact_mod_cast d.Npos)).mpr (bounds.2.2 i x hx))
         (by positivity)
     · change t⁻¹ * q d.scaffold.obj + _ ≤ _
       apply (mul_le_mul_iff_right₀ ht).mp
       rw [mul_add, mul_inv_cancel_left₀ ht.ne']
-      refine (add_le_add sp (rates d.card d.Npos ht he _)).trans ?_
+      refine (add_le_add extension.2.1 (rates d.card d.Npos ht bounds.2.1 _)).trans ?_
       rw [← mul_add, mul_left_comm t]
       -- Each placement saves 18 units and the scaffold costs one extra.
       refine mul_le_mul_of_nonneg_left ?_ jp
@@ -147,13 +148,13 @@ private lemma upper (h : Good w s z L d)
       refine le_trans ?_ (le_sub_iff_add_le'.mpr yield)
       rw [← add_sub_assoc, add_right_comm, add_sub_assoc, sub_eq_add_neg]
       exact add_le_add_right (by norm_num) _
-  · obtain ⟨q', ext, sp, low⟩ := h.rough f p
-    refine ⟨q', 0, (fun _ => 0), ext, le_rfl, ?_⟩
+  · obtain ⟨q', extension⟩ := h.rough f p
+    refine ⟨q', 0, (fun _ => 0), extension.1, le_rfl, ?_⟩
     dsimp only
-    refine ⟨fun i x _ => by rw [low, zero_mul, add_zero], ?_⟩
+    refine ⟨fun i x _ => by rw [extension.2.2, zero_mul, add_zero], ?_⟩
     simp only [zero_mul, mul_zero, add_zero, Finset.sum_const_zero]
     rw [Price.width_pull, Function.comp_id] at yield
-    refine sp.trans ?_
+    refine extension.2.1.trans ?_
     rw [mul_comm _ (d.J:ℝ), mul_assoc]
     exact mul_le_mul_of_nonneg_left (le_sub_iff_add_le'.mpr yield) jp
 
@@ -172,13 +173,15 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
   obtain ⟨d, nd, h⟩ := supply n
   have ha : (w.C:ℝ) - d.N ≤ a := sub_le_comm.mp (hn.le.trans (Nat.cast_le.mpr nd))
   let F := Sum.map f (id : d.X → d.X)
-  choose q scale err ext nn track hi using
-    fun p => upper h f p (off (p.pull f))
+  -- Keep the extension and its tile estimates together at each price.
+  choose q scale err terms using fun p => upper h f p (off (p.pull f))
+  have nn p : 0 ≤ scale p := (terms p).2.1
   let P : WeightedPrices K (B ⊕ d.X) (Price K B) :=
     ⟨q, (fun p => scale p * sale.slope),
       fun p => mul_nonneg (nn p) sale.nonneg⟩
   have live : Obj.map F (grid d sale.tile) ≠ 0 := by simpa using grid_live d sale.live
-  refine ⟨d.J, d.Jpos, _, inferInstance, Sum.inl, Sum.inl_injective, P, ext,
+  refine ⟨d.J, d.Jpos, _, inferInstance, Sum.inl, Sum.inl_injective, P,
+    fun p => (terms p).1,
     Menu.single _ live, UniformBound.singleton ?_, fun q' => ?_⟩
   · -- Each tile contributes mass −1. With N·J tiles and scaffold mass C·J,
     -- the total is J·(C−N), at most J·a by our choice of the device.
@@ -189,7 +192,7 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
       apply sale.bond _ P scale (fun p => err p i) nn (fun _ => rfl)
       intro p x hx
       rw [← Obj.map_map]
-      exact track p i x hx
+      exact (terms p).2.2.1 i x hx
     have scaf : PowerBound P (Obj.map F d.scaffold.obj) ↑(w.C * d.J : ℕ)
         (fun p => (P.price p) (Obj.map F d.scaffold.obj)) :=
       bond_sparse (d.scaffold.map F) d.indicator h.sparse P
@@ -200,7 +203,7 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
       exact mul_le_mul_of_nonneg_left ha (Nat.cast_nonneg _)
     · dsimp only
       rw [← p.pay_pull, ← p.pay_pull]
-      exact hi p
+      exact (terms p).2.2.2
   · dsimp only
     rw [q'.pay_single, ← Price.pay_pull, ← Price.pay_pull]
     have eq : (q'.pull Sum.inl).pull f = (q'.pull F).pull Sum.inl := by

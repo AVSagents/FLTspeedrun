@@ -69,7 +69,12 @@ lemma expect_reset (hn : 0 < n) (f : (ι → ℕ) → ℝ) (i : ι) :
   have mem : ∀ a ∈ t, σ a ∈ t := by
     simp only [σ, t, Prod.forall, mem_product, mem_grid, mem_range]
     rintro x k ⟨hx,hk⟩
-    grind
+    refine ⟨fun j => ?_, hx i⟩
+    by_cases h : j = i
+    · subst j
+      rwa [update_self]
+    · rw [update_of_ne h]
+      exact hx j
   rw [← expect_product']
   refine (expect_nbij' (g := fun p => f p.1) σ σ mem mem inv inv (fun _ _ => rfl)).trans ?_
   simp [t, expect_product, expect_const (nonempty_range_iff.mpr hn.ne')]
@@ -97,7 +102,7 @@ lemma expect_derivative_bound (hm : 0 < m) (hn : n ≤ 2*m) (i : ι)
   calc
     _ ≤ (2*m : ℝ) * (C+C) :=
       mul_le_mul (by exact_mod_cast hn)
-        ((abs_sub ..).trans (add_le_add (hf _ (hx' _ (by omega))) (hf _ (hx' _ le_rfl))))
+        ((abs_sub ..).trans (add_le_add (hf _ (hx' _ (Nat.zero_le _))) (hf _ (hx' _ le_rfl))))
         (by positivity) (by positivity)
     _ = _ := by grobner
 
@@ -173,7 +178,7 @@ lemma cell_add (hb : 0 < b) (x : ι → ℕ) (hy : y ∈ box ι b) :
       calc
         _ ≤ (x i + b)/b := Nat.div_le_div_right (Nat.add_le_add_left (mem_box.mp hy i) _)
         _ = _ := Nat.add_div_right _ hb
-    simp only [Pi.sub_apply]; omega
+    exact Nat.sub_le_iff_le_add.mpr (this.trans_eq (Nat.add_comm ..))
   · ext i; exact (Nat.add_sub_of_le (h i)).symm
 
 lemma cell_dist (hb : 0 < b) (v : ι → Vec) (n : ℕ) (x : ι → ℕ) :
@@ -186,7 +191,7 @@ lemma cell_dist (hb : 0 < b) (v : ι → Vec) (n : ℕ) (x : ι → ℕ) :
   have e : y+z = x := by
     ext i
     change (x i / b) * b + _ = _
-    grind [Nat.mul_comm, Nat.div_add_mod]
+    rw [Nat.mul_comm, Nat.div_add_mod]
   rw [py]
   have := dist_pos_add v y hz (n*b)
   rw [e, Nat.cast_mul, div_mul_eq_div_div_swap, div_self (by positivity), one_div] at this
@@ -219,7 +224,7 @@ def L : ℕ := r.n * b.n
 /-- Trimmed side, after removing a strip to allow smoothing. -/
 def core : ℕ := N r b - L r b
 
-lemma Batch.pos : 0 < r.n := by have := r.two_le; omega
+lemma Batch.pos : 0 < r.n := Nat.le_trans (by decide : 1 ≤ 2) r.two_le
 
 lemma Batch.pos_real : 0 < (r.n:ℝ) := Nat.cast_pos.mpr r.pos
 
@@ -252,9 +257,15 @@ lemma twice_L_le : 2 * L r b ≤ N r b := by
 
 lemma core_le : core r b ≤ N r b := Nat.sub_le ..
 
-lemma core_twice : N r b ≤ 2*core r b := by grind [twice_L_le, core]
+lemma core_L : core r b + L r b = N r b :=
+  Nat.sub_add_cancel ((Nat.le_mul_of_pos_left _ (by decide : 0 < 2)).trans (twice_L_le ..))
 
-lemma core_L : core r b + L r b = N r b := by grind [twice_L_le, core]
+lemma core_twice : N r b ≤ 2*core r b := by
+  -- The retained interval is at least as long as the removed strip.
+  have h := twice_L_le r b
+  rw [two_mul, ← core_L] at h
+  rw [two_mul, ← core_L]
+  exact Nat.add_le_add_left (Nat.le_of_add_le_add_right h) _
 
 lemma L_div_N : (L r b : ℝ)/(N r b) = r.h := by
   have hn : N r b = r.n * L r b := mul_assoc ..

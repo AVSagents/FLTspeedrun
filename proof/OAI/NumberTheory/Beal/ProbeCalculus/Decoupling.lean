@@ -300,7 +300,8 @@ private theorem ray_uniform (s : ι → ℝ) (p : ι → ℝ → Prop)
     intro i
     by_cases k : ∀ t, s i ≤ t → p i t
     · exact ⟨s i, le_rfl, fun _ => k⟩
-    · grind
+    · obtain ⟨t, ht⟩ := not_forall.mp k
+      exact ⟨t, (not_imp.mp ht).1, fun h => ((not_imp.mp ht).2 h).elim⟩
   choose t hst ht using this
   exact (h t hst).mono ht
 

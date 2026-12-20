@@ -105,7 +105,10 @@ theorem compare {v'' : FinPlace K} {t' : ℝ} (ht' : 0 < t')
   have ub := le_of_tendsto' (tb.add (ta.add tc)) (b := boseCost h 1) fun j => by
     refine (add_le_add (hb j) (add_le_add (ha j) (hc j))).trans ?_
     simpa [← angular_pot _ _ one_pos h₂, ← angular_pot _ _ one_pos h₁] using pot_le _ _ _ one_pos
-  linarith_grobner [angular_pot L' h one_pos h₁, angular_pot L' h one_pos h₂]
+  have d : L'.pot D h 1 = L'.pot J h 1 + L'.pot E h 1 := angular_pot L' h one_pos h₁
+  have eI : L'.pot E h 1 = L'.pot I h 1 + L'.pot K h 1 := angular_pot L' h one_pos h₂
+  rw [d, eI, le_sub_iff_add_le, add_left_comm, ← add_assoc (_ - _), sub_add_cancel]
+  exact ub
 
 end
 

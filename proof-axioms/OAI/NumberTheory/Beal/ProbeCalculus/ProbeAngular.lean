@@ -169,19 +169,19 @@ theorem res_tap (a : Plane) (h : J ≤ I) : (tap a : Probe L I X).res J = tap a 
 
 theorem defect_res_le (P Q : Probe L I X) (h : J ≤ I) :
     (P.res J).defect (Q.res J) ≤ P.defect Q := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
-  obtain ⟨Q,rfl⟩ := mk_surjective Q
+  rw [← mk_rep P, ← mk_rep Q]
   rw [← mk_res _ h, ← mk_res _ h, defect_mk]
-  exact Ctx.inc_le_defect ((Q.typed_port J).mono (fun _ ht => ht.mono h)) (Q.supplies_port J)
+  exact Ctx.inc_le_defect ((Q.rep.typed_port J).mono (fun _ ht => ht.mono h))
+    (Q.rep.supplies_port J)
 
 theorem res_sup (P Q : Probe L I X) (h : J ≤ I) : (P ⊔ Q).res J = P.res J ⊔ Q.res J := by
   refine ext fun W x => ?_
   rw [has_res h, has_sup, has_sup, has_res h, has_res h]
-  tauto
+  exact ⟨fun h => ⟨⟨h.1, h.2.1⟩, h.1, h.2.2⟩, fun h => ⟨h.1.1, h.1.2, h.2.2⟩⟩
 
 theorem res_shiftSeq (P : Probe L I X) (s : ι → Plane) (h : J ≤ I) :
     (P.shiftSeq s).res J = (P.res J).shiftSeq s := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
+  rw [← mk_rep P]
   rw [← mk_shift, ← mk_res _ h, ← mk_res _ h, mk_shift]
 
 theorem res_shift (P : Probe L I X) (a : Plane) (h : J ≤ I) :
@@ -306,8 +306,8 @@ theorem len_bisect (P : Probe L I X) (h : I.Bisect J K) : P.len = (P.res J).len 
 
 theorem len_partition (P : Probe L I X) {p : Finset Sector} (h : I.Partition p) :
     P.len = ∑ J ∈ p, (P.res J).len := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
-  exact (h.sum (fun I => (mk I P).len)
+  rw [← mk_rep P]
+  exact (h.sum (fun I => (mk I P.rep).len)
     (fun _ _ _ s => by rw [len_split _ s, ← mk_res _ s.left_le, ← mk_res _ s.right_le])).trans
       (Finset.sum_congr rfl fun _ hj => by rw [← mk_res _ (h.le hj)])
 
@@ -378,11 +378,10 @@ theorem res_patch_bisect (P : Probe L J X) (Q : Probe L I X) (h : I.Bisect J K) 
 
 theorem splice (P : Probe L J X) (Q : Probe L K X) (h : I.Bisect J K) :
     ∃ R : Probe L I X, R.res J = P ∧ R.res K = Q := by
-  obtain ⟨P,rfl⟩ := mk_surjective P
-  obtain ⟨Q,rfl⟩ := mk_surjective Q
+  rw [← mk_rep P, ← mk_rep Q]
   rw [mk_res _ h.left_le, mk_res _ h.right_le]
-  let P := mk I P
-  let Q := mk I Q
+  let P := mk I P.rep
+  let Q := mk I Q.rep
   refine ⟨(P.res J).patch ((Q.res K).patch (P ⊔ Q)), ?_, ?_⟩
   · rw [res_patch _ _ h.left_le, res_patch_bisect _ _ h.symm]
     exact inf_eq_left.mpr (res_mono h.left_le le_sup_left)

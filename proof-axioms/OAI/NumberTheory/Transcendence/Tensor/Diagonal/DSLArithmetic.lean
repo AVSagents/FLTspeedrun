@@ -77,7 +77,7 @@ theorem div2 (h : Low w S k (n+1) x) : Low w S k n (fun s => (x s).div2) := by
 theorem mask {a : σ → Bool} (h : Low w S k n x) (ha : Bit w S l a) :
     Low w S (k+l+n) n (fun s => if a s then x s else 0) := by
   apply after _ (Makes.union h ha)
-  refine (of_bit (n:=n) (k:=1) ?_).mono (by lia)
+  refine (of_bit (n:=n) (k:=1) ?_).mono (Nat.mul_one n).le
   intro i hi
   exact ((Bit.input (k:=0) (.inr (Set.mem_singleton a))).map₂
     (.input (k:=0) (.inl ⟨⟨i,hi⟩,rfl⟩)) (fun b t => if b then t else Int.testBit 0 i)).congr
@@ -90,10 +90,19 @@ private theorem ripple (u v : ℤ) (c : Bool) :
     Int.bit (parity u.bodd v.bodd c)
       (u.div2 + v.div2 + (carry u.bodd v.bodd c).toNat)
     = u + v + c.toNat := by
-  have h := Int.bodd_add_div2 u
-  have g := Int.bodd_add_div2 v
-  cases hu : u.bodd <;> cases hv : v.bodd <;> cases c <;>
-    simp [hu, hv, Int.bit_val, parity, carry] at * <;> lia
+  -- Only the low bits enter the truth table. The high bits pass through linearly.
+  have table (a b t : Bool) :
+      Int.bit (parity a b t) (carry a b t).toNat =
+      Int.bit a 0 + Int.bit b 0 + t.toNat := by
+    cases a <;> cases b <;> cases t <;> decide
+  have shift (a : Bool) (x y : ℤ) : Int.bit a (x + y) = Int.bit a y + 2*x := by
+    rw [Int.bit_val, Int.bit_val, mul_add]
+    ac_rfl
+  have split (x : ℤ) : x = Int.bit x.bodd 0 + 2*x.div2 := by
+    rw [← shift, add_zero, Int.bit_decomp]
+  conv => rhs; rw [split u, split v]
+  rw [shift, table, mul_add]
+  ac_rfl
 
 theorem add_carry (h : Low w S k n x) (g : Low w S l n y) {a : σ → Bool} (ha : Bit w S m a) :
     Low w S (k+l+m+2*n) n (fun s => x s + y s + (a s).toNat) := by
@@ -116,7 +125,7 @@ theorem lnot (h : Low w S k n x) : Low w S (k+n) n (fun s => (x s).lnot) := by
   have h' : Low w (lowBits n x) 0 n x := input Set.Subset.rfl
   apply after _ h
   exact (of_bit (fun _ hi => (h'.bit hi).not.congr
-    (fun _ => (Int.testBit_lnot ..).symm))).mono (by lia)
+    (fun _ => (Int.testBit_lnot ..).symm))).mono (Nat.mul_one n).le
 
 theorem sub (h : Low w S k n x) (g : Low w S l n y) : Low w S (k+l+3*n) n (fun s => x s - y s) :=
   ((h.add_carry g.lnot (.const (k:=0) true)).congr
@@ -149,8 +158,8 @@ theorem sum (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n 
   | empty => simp only [Finset.sum_empty]; exact const 0
   | @insert i t hi ih =>
     simp only [Finset.sum_insert hi, Finset.card_insert_of_notMem hi]
-    rw [Nat.succ_mul]
-    exact ((h i (by simp)).add (ih (fun j hj => h j (by simp [hj])))).mono (by lia)
+    rw [Nat.succ_mul, ← Nat.add_assoc, Nat.add_comm _ k]
+    exact (h i (by simp)).add (ih (fun j hj => h j (by simp [hj])))
 
 theorem prod (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n (z i)) :
     Low w S (t.card * (k + 3*n*n)) n (fun s => ∏ i ∈ t, z i s) := by
@@ -158,8 +167,8 @@ theorem prod (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n
   | empty => simp only [Finset.prod_empty]; exact const 1
   | @insert i t hi ih =>
     simp only [Finset.prod_insert hi, Finset.card_insert_of_notMem hi]
-    rw [Nat.succ_mul]
-    exact ((h i (by simp)).mul (ih (fun j hj => h j (by simp [hj])))).mono (by lia)
+    rw [Nat.succ_mul, ← Nat.add_assoc, Nat.add_comm _ k]
+    exact (h i (by simp)).mul (ih (fun j hj => h j (by simp [hj])))
 
 end Low
 
@@ -176,8 +185,9 @@ theorem of_small (h : ∀ i < n+2, Bit w S k (fun s => (x s).testBit i))
   intro i
   by_cases hi : i < n+2
   · exact h i hi
-  refine (h (n+1) (by lia)).congr fun s => ?_
-  rw [testBit_hi (hx s) (by lia), testBit_hi (hx s) (by lia)]
+  refine (h (n+1) (Nat.lt_succ_self _)).congr fun s => ?_
+  have h₀ : n < i := (Nat.le_succ (n+1)).trans (Nat.le_of_not_gt hi)
+  rw [testBit_hi (hx s) (Nat.lt_succ_self n), testBit_hi (hx s) h₀]
 
 theorem of_low (h : Low w S k (n+2) x) (hx : ∀ s, (x s).natAbs ≤ 2^n) : Digits w S k x :=
   of_small (fun _ => h.bit) hx
@@ -205,9 +215,9 @@ theorem lt (h : Digits w S k x) (g : Digits w S l y) (n : ℕ)
     (hx : ∀ s, (x s).natAbs ≤ 2^n) (hy : ∀ s, (y s).natAbs ≤ 2^n) :
     Test w S ((n+3)*(k+l+3)) (fun s => x s < y s) := by
   have bd (s) : (x s - y s).natAbs ≤ 2^(n+1) :=
-    (Int.natAbs_sub_le ..).trans ((Nat.add_le_add (hx s) (hy s)).trans (by rw [pow_succ]; lia))
+    (Int.natAbs_sub_le ..).trans ((Nat.add_le_add (hx s) (hy s)).trans (by rw [pow_succ, mul_two]))
   refine ((h.sub g _ bd) (n+2)).test.congr fun s => ?_
-  rw [testBit_hi (bd s) (by lia)]
+  rw [testBit_hi (bd s) (Nat.lt_succ_self _)]
   simp [sub_neg]
 
 theorem le (h : Digits w S k x) (g : Digits w S l y) (n : ℕ)
@@ -275,11 +285,13 @@ theorem const (a : ℕ) : NDigits w S k (fun _ => a) := Digits.const _
 
 theorem add (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ) (bd : ∀ s, x s + y s ≤ 2^n) :
     NDigits w S ((n+2)*(k+l+2)) (fun s => x s + y s) := by
-  simpa [NDigits] using h.cast.add g.cast n (by grind)
+  simpa [NDigits] using h.cast.add g.cast n
+    (fun s => by rw [← Int.natCast_add]; exact bd s)
 
 theorem mul (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ) (bd : ∀ s, x s * y s ≤ 2^n) :
     NDigits w S ((n+2)*(k+l+3*(n+2))) (fun s => x s * y s) := by
-  simpa [NDigits] using h.cast.mul g.cast n (by grind)
+  simpa [NDigits] using h.cast.mul g.cast n
+    (fun s => by rw [← Int.natCast_mul]; exact bd s)
 
 theorem lt (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ)
     (hx : ∀ s, x s ≤ 2^n) (hy : ∀ s, y s ≤ 2^n) :
@@ -341,7 +353,9 @@ theorem range_fin (u : Fin (Nat.clog 2 m) → Bool) : u ∈ Set.range (fin m).va
     fun h => ⟨⟨_,h⟩,funext (testBit_ofBits_fin u)⟩⟩
 
 theorem fast_fin (m : ℕ) : (fin m).Fast w ((Nat.clog 2 m + 3)*3) where
-  len_le := by rw [len_fin]; lia
+  len_le := by
+    rw [len_fin]
+    exact (Nat.le_add_right ..).trans (Nat.le_mul_of_pos_right _ (by decide))
   test := by
     have hu : NDigits w (coords (Fin (Nat.clog 2 m))) 0 Nat.ofBits :=
       NDigits.ofBits_iff.mpr (fun i => .coord i)
@@ -371,13 +385,15 @@ theorem range_signed (u : Fin (n+2) → Bool) :
       rw [testBit_ofBits_fin, Bool.not_not]
 
 theorem fast_signed (n : ℕ) : (signed n).Fast w (7*n+37) where
-  len_le := by rw [len_signed]; lia
+  len_le := by
+    rw [len_signed]
+    exact Nat.add_le_add (Nat.le_mul_of_pos_left _ (by decide)) (by decide : 2 ≤ 37)
   test := by
     have hu : NDigits w (coords (Fin (n+2))) 0 Nat.ofBits :=
       NDigits.ofBits_iff.mpr (fun i => .coord i)
     have hv : NDigits w (coords (Fin (n+2))) 1 (fun u => Nat.ofBits (fun i => !(u i))) :=
       NDigits.ofBits_iff.mpr (fun i => (Bit.coord (k:=0) i).not)
-    have h : (2:ℕ)^n ≤ 2^(n+2) := Nat.pow_le_pow_right (by decide) (by lia)
+    have h : (2:ℕ)^n ≤ 2^(n+2) := Nat.pow_le_pow_right (by decide) (Nat.le_add_right ..)
     have hy := hu.le (.const (k:=0) (2^n)) (n+2)
       (fun _ => (Nat.ofBits_lt_two_pow _).le) (fun _ => h)
     have hn := hv.lt (.const (k:=0) (2^n)) (n+2)

@@ -206,8 +206,12 @@ theorem dither (hs : s.Valid g) (ht : t.Valid n H)
       Asymptotic.const u (s.leafCost + s.markerCost + s.entropy c e + s.padding H) := by
   have h := (lower hs ht hb hH).trans <|
     (padded_upper hs ht hb hH).trans (add_le_add (initial_upper hs ht hb) le_rfl)
-  rw [winnings_cost ht] at h
-  grind
+  -- Move the common noise cost to the end of each side, then cancel it.
+  let noise := (s.noiseTap n L s.base).cost
+  rw [winnings_cost ht, add_comm noise, ← add_assoc, add_right_comm _ noise,
+    add_right_comm _ noise] at h
+  rw [map_add, map_add _ (s.leafCost + s.markerCost)]
+  exact le_of_add_le_add_right h
 
 end Tags
 end SweepData

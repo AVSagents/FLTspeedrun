@@ -116,7 +116,7 @@ theorem Sim.tmul {v w : Fam K X} (h : t.Sim R u) (k : v.Sim R w) : (t.tmul v).Si
   have hr : D.Local (v.lay.prod w.lay) (fun x => (x.1.2,x.2.2)) := fun _ _ _ h => ⟨h.1.2,h.2.2⟩
   refine ⟨_, (hf.pull hl).mul (hg.pull hr), fun x j => ?_⟩
   simp only [Fam.tmul, Fintype.sum_prod_type, e, d, Finset.sum_mul_sum, Subring.coe_mul]
-  grind
+  exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => mul_mul_mul_comm ..
 
 /-- The body is allowed to be dropped: can simulate the constant 1. -/
 def Init (R : Subring K) (t : Fam K X) : Prop := t.Sim R (unit K X)
@@ -139,8 +139,10 @@ theorem sim_equiv (e : t.idx ≃ u.idx) (hl : ∀ a i j, t.lay.rel a i j ↔ u.l
     (hc : ∀ x i, t.coeff x i = u.coeff x (e i)) : t.Sim R u ∧ u.Sim R t := by
   refine ⟨sim_pull e.symm ?_ ?_, sim_pull e (fun _ _ _ => (hl ..).mp) hc⟩
   · intro a i j
-    grind
-  · grind
+    rw [hl, e.apply_symm_apply, e.apply_symm_apply]
+    exact id
+  · intro x i
+    rw [hc, e.apply_symm_apply]
 
 end Fam
 end OAI.NumberTheory.Beal.Cone

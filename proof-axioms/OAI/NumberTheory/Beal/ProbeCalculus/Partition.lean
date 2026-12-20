@@ -53,17 +53,26 @@ namespace OAI.NumberTheory.Beal.Cone.Sector
 variable {I J K I' J' : Sector} {p : Finset Sector}
 
 theorem Apart.mono (h : I.Apart J) (hi : I' ≤ I) (hj : J' ≤ J) : I'.Apart J' := by
-  grind only [le_iff, Apart]
+  obtain ⟨li,ri⟩ := le_iff.mp hi
+  obtain ⟨lj,rj⟩ := le_iff.mp hj
+  exact h.imp (fun e => ri.trans (e.trans lj)) (fun e => rj.trans (e.trans li))
 
-theorem Apart.not_le (h : I.Apart J) : ¬ I ≤ J := by grind only [le_iff, Apart, I.lt]
+theorem Apart.not_le (h : I.Apart J) : ¬ I ≤ J := by
+  intro k
+  obtain ⟨l,r⟩ := le_iff.mp k
+  exact h.elim (fun e => I.lt.not_ge (e.trans l)) (fun e => I.lt.not_ge (r.trans e))
 
 theorem Apart.ne (h : I.Apart J) : I ≠ J := fun e => h.not_le e.le
 
 theorem Split.mem (h : I.Split J K) (r : ℝ) : r ∈ I ↔ r ∈ J ∨ r ∈ K := by
-  grind only [Split, mem_iff, J.lt, K.lt]
+  refine ⟨fun hr => ?_, fun hR => hR.elim (h.left_le ·) (h.right_le ·)⟩
+  exact (le_total r J.hi).imp (fun e => ⟨h.1.ge.trans hr.1,e⟩)
+    (fun e => ⟨h.2.1.ge.trans e,hr.2.trans h.2.2.ge⟩)
 
 theorem Split.eq_sup (h : I.Split J K) : I = J ⊔ K := by
-  ext <;> simp only [lo_sup, hi_sup] <;> grind [Split, J.lt, K.lt]
+  exact le_antisymm (le_iff.mpr
+    ⟨(min_le_left ..).trans h.1.ge, h.2.2.ge.trans (le_max_right ..)⟩)
+    (sup_le h.left_le h.right_le)
 
 theorem split_of_left (hl : I.lo = J.lo) (hh : J.hi < I.hi) : ∃ K, I.Split J K :=
   ⟨⟨_,_,hh⟩, hl, rfl, rfl⟩
@@ -106,7 +115,11 @@ theorem subsector_induction {motive : ∀ I : Sector, J ≤ I → Prop} (h : J �
     obtain ⟨K,s⟩ := split_of_right hl hh
     refine split (.inr s) le_rfl ?_ self
     intro U hu ha
-    grind only [Split, Apart, le_iff, U.lt]
+    right
+    -- The right end of J is already the right end of I.
+    obtain ⟨u,v⟩ := le_iff.mp hu
+    have e : U.lo < J.hi := U.lt.trans_le (v.trans hh.ge)
+    exact le_iff.mpr ⟨s.1.ge.trans u, (Or.resolve_left ha e.not_ge).trans s.2.1.ge⟩
   rcases (le_iff.mp h).2.eq_or_lt with hh | hh
   · exact left h hh
   let I' : Sector := ⟨I.lo, J.hi, lt_of_le_of_lt (le_iff.mp h).1 J.lt⟩
@@ -114,7 +127,9 @@ theorem subsector_induction {motive : ∀ I : Sector, J ≤ I → Prop} (h : J �
   obtain ⟨K,s⟩ := split_of_left (I := I) (J := I') rfl hh
   refine split (.inl s) h' ?_ (left h' rfl)
   intro U hu ha
-  grind only [Split, Apart, le_iff, J.lt]
+  obtain ⟨u,v⟩ := le_iff.mp hu
+  exact Or.imp (fun e => le_iff.mpr ⟨u,e.trans J.lt.le⟩)
+    (fun e => le_iff.mpr ⟨s.2.1.ge.trans e,v.trans s.2.2.ge⟩) ha.symm
 
 section
 variable [DecidableEq Sector]
@@ -129,9 +144,10 @@ theorem Partition.split_off (hp : I.Partition p) (s : I.Split J K)
   constructor
   · intro U hU
     obtain ⟨ne,hu⟩ := Finset.mem_erase.mp hU
-    have := hp.le hu
-    have := hp.apart hu hj ne
-    grind only [Apart, Split, U.lt, le_iff]
+    obtain ⟨u,v⟩ := le_iff.mp (hp.le hu)
+    have he : J.lo < U.hi := (s.1.ge.trans u).trans_lt U.lt
+    exact le_iff.mpr ⟨s.2.1.ge.trans (Or.resolve_left (hp.apart hu hj ne) he.not_ge),
+      v.trans s.2.2.ge⟩
   · exact fun _ hu _ hv => hp.apart (Finset.mem_of_mem_erase hu) (Finset.mem_of_mem_erase hv)
   · have closed : IsClosed (⋃ U ∈ p.erase J, (U : Set ℝ)) :=
       (p.erase J).finite_toSet.isClosed_biUnion fun U _ => U.isClosed

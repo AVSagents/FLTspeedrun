@@ -251,7 +251,7 @@ def pack [Profiles] (C : Chart b κ B H) (c : Cut) (h : Ready T)
       (h.feeds (Nat.zero_le _) hx (by rw [freq_zero]; exact C.wants ht))
   defect i _ _ hi hd ht ht' := by
     rw [defect_raw, defect_of_ge, cap T C c hi (hd.trans ht) ht', cap T C c hi hd (ht.trans ht')]
-    · ring_nf
+    · simp only [← mul_sub, mul_assoc]
     · exact pull_mono _ (T.jet_mono _ _ _ (C.mono le_rfl hd ht))
   joint y hy inB apart hd hd' := joint T C c hu inB apart hd hd' y hy
 

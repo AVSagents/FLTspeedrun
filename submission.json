@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Adds a pass over the finished proof terms that inlines lemmas used only once; the kernel rechecks every rewritten declaration."
+  "summary": "Revises 77 modules, among them the two-slope argument modulo 11 and the low-bit carry truth tables; scored without the proof-term pass."
 }

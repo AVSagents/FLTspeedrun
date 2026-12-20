@@ -60,7 +60,7 @@ private def stride (k : ℕ) (b : Bool) : (Σ _ : Fin k, ℕ) ↪ ℕ where
     simp only [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (Fin.isLt _)] at hm
     simp only [Nat.add_mul_div_left _ _ hk, Nat.div_eq_of_lt (Fin.isLt _), zero_add] at hd
     have hj : j = l := by cases b <;> simpa using Fin.ext hm
-    grind only
+    cases hj; cases hd; rfl
 
 private def weave {k : ℕ} (b : Bool) (x : Fin k → Finset ℕ) := (univ.sigma x).map (stride k b)
 
@@ -76,7 +76,8 @@ private theorem pair_energy {k : ℕ} (x : Fin k → Finset ℕ) :
   simp only [fermionEnergy, weave, sum_map, sum_sigma, ← sum_add_distrib, mul_sum]
   refine sum_congr rfl fun j _ => sum_congr rfl fun a _ => ?_
   have e : (j.val : ℝ) + j.rev.val + 1 = k := by
-    exact_mod_cast (show j.val + j.rev.val + 1 = k by rw [Fin.val_rev]; omega)
+    exact_mod_cast (show j.val + j.rev.val + 1 = k by
+      rw [Fin.val_rev, add_right_comm, Nat.add_sub_of_le j.isLt])
   simp [stride]
   linarith_grobner
 
@@ -88,8 +89,13 @@ private theorem count_pow_le {H T : ℝ} {k : ℕ} (h : (k : ℝ)^2 * H ≤ T) :
     have hi : ∑ j, fermionEnergy (x j).val ≤ k * H := by
       simpa using sum_le_sum (s := univ) fun j _ => mem_fermionStates.mp (x j).property
     rw [Bool.exists_bool, mem_fermionStates, mem_fermionStates]
+    -- At least one of the two energies is at most their common average.
+    have hsum := mul_le_mul_of_nonneg_left hi (Nat.cast_nonneg k : (0:ℝ) ≤ k)
+    rw [← mul_assoc, ← sq] at hsum
     by_contra! hh
-    linarith_grobner [mul_le_mul_of_nonneg_left hi (Nat.cast_nonneg k : (0:ℝ) ≤ k)]
+    have hbad := add_lt_add hh.1 hh.2
+    rw [e, mul_assoc, two_mul] at hbad
+    exact hbad.not_ge (add_le_add (hsum.trans h) (hsum.trans h))
   choose b hb using fits
   let f (x : Fin k → ↥(fermionStates H)) : Bool × ↥(fermionStates T) := (b x, ⟨_, hb x⟩)
   have hf : Function.Injective f := by
@@ -103,7 +109,7 @@ private theorem count_pow_le {H T : ℝ} {k : ℕ} (h : (k : ℝ)^2 * H ≤ T) :
 mode i by the drop of an exponential across the i-th interval. -/
 private theorem count_le (x : ℝ) (hx : 0 < x) : log (fermionCount (x^2)) / x ≤ 2 := by
   let u := 1 / x
-  have hu : 0 < u := by unfold u; positivity
+  have hu : 0 < u := one_div_pos.mpr hx
   let f (i : ℕ) := exp (-u * (2 * i + 1 : ℝ))
   let g (i : ℕ) := exp (-2 * u * (i : ℝ))
   have step (i) : u * f i ≤ g i - g (i+1) := by
@@ -111,9 +117,15 @@ private theorem count_le (x : ℝ) (hx : 0 < x) : log (fermionCount (x^2)) / x �
       refine (mul_le_mul_of_nonneg_right (add_one_le_exp u) (exp_pos _).le).trans_eq ?_
       unfold g
       rw [← exp_add]
-      grind
-    have h₂ : g (i+1) ≤ f i := exp_le_exp.mpr (by push_cast; linarith_grobner)
-    linarith_grobner
+      congr 1
+      grobner
+    have h₂ : g (i+1) ≤ f i := by
+      apply exp_le_exp.mpr
+      push_cast
+      rw [show -2*u*((i:ℝ)+1) = -u*(2*i+1)-u by grobner]
+      exact sub_le_self _ hu.le
+    rw [add_mul, one_mul] at h₁
+    exact le_sub_iff_add_le.mpr ((add_le_add le_rfl h₂).trans h₁)
   have bound (n : ℕ) : ∑ i ∈ range n, f i ≤ x := by
     rw [← mul_le_mul_iff_of_pos_left hu, mul_sum]
     refine (sum_le_sum fun i _ => step i).trans ?_
@@ -128,8 +140,8 @@ private theorem count_le (x : ℝ) (hx : 0 < x) : log (fermionCount (x^2)) / x �
         unfold f
         rw [← exp_sum, ← mul_sum]
         refine exp_le_exp.mpr (le_trans ?_ (mul_le_mul_of_nonpos_left
-          (mem_fermionStates.mp hs) (by linarith_grobner : -u ≤ 0)))
-        exact le_of_eq (by unfold u; field_simp)
+          (mem_fermionStates.mp hs) (neg_nonpos.mpr hu.le)))
+        rw [neg_mul, sq, ← mul_assoc, show u*x = 1 from div_mul_cancel₀ 1 hx.ne', one_mul]
       _ ≤ ∑ s ∈ (range n).powerset, ∏ i ∈ s, f i :=
         sum_le_sum_of_subset_of_nonneg (filter_subset ..)
           (fun _ _ _ => prod_nonneg fun _ _ => (exp_pos _).le)
@@ -142,7 +154,8 @@ private theorem count_le (x : ℝ) (hx : 0 < x) : log (fermionCount (x^2)) / x �
   have hp : 0 < (fermionCount (x^2) : ℝ) := by exact_mod_cast fermionCount_pos (sq_nonneg x)
   have h := log_le_log (mul_pos hp (exp_pos _)) count
   rw [log_mul hp.ne' (exp_pos _).ne', log_exp, log_exp] at h
-  exact (div_le_iff₀ hx).mpr (by linarith_grobner)
+  rw [div_le_iff₀ hx, two_mul]
+  exact sub_le_iff_le_add.mp h
 
 private def rates := {r : ℝ | ∃ x : ℝ, 0 < x ∧ log (fermionCount (x^2)) / x = r}
 
@@ -177,7 +190,7 @@ private theorem limit_rates :
     rw [log_pow, log_mul (by norm_num) eq.ne'] at he
     apply lt_of_lt_of_le hly
     rw [id_eq, div_mul_eq_mul_div, ← sub_div]
-    exact div_le_div_of_nonneg_right (by dsimp [k] at he; linarith_grobner) hy.le
+    exact div_le_div_of_nonneg_right (sub_le_iff_le_add'.mpr he) hy.le
   · filter_upwards [eventually_gt_atTop 0] with x hx
     exact lt_of_le_of_lt (le_csSup rates_bdd ⟨x,hx,rfl⟩) hb
 
@@ -210,17 +223,19 @@ theorem tendsto_label_log_of_states {H : ℕ → ℕ} {t : ℝ} (ht : 0 < t)
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' low h ?_ ?_
   · filter_upwards [large] with n hn
     have hc : (2 : ℝ) ≤ (states (H n)).card := by exact_mod_cast hn
-    rw [← sub_div, card_label, Nat.cast_sub (by omega : 1 ≤ (states (H n)).card), Nat.cast_one]
+    rw [← sub_div, card_label, Nat.cast_sub (one_le_two.trans hn), Nat.cast_one]
     refine div_le_div_of_nonneg_right ?_ (Nat.cast_nonneg n)
     have hhalf := logb_le_logb_of_le (b := (2 : ℝ)) (by norm_num)
       (show 0 < ((states (H n)).card : ℝ) / 2 by positivity)
-      (show ((states (H n)).card : ℝ) / 2 ≤ (states (H n)).card - 1 by linarith_grobner)
+      (show ((states (H n)).card : ℝ) / 2 ≤ (states (H n)).card - 1 by
+        rw [le_sub_iff_add_le]
+        exact (add_le_add le_rfl ((one_le_div zero_lt_two).mpr hc)).trans_eq (add_halves _))
     simpa [logb_div (show ((states (H n)).card : ℝ) ≠ 0 by positivity) (by norm_num : (2:ℝ) ≠ 0),
       logb_self_eq_one] using hhalf
   · filter_upwards [large] with n hn
     rw [card_label]
     exact div_le_div_of_nonneg_right (logb_le_logb_of_le (by norm_num)
-      (by exact_mod_cast (show 0 < (states (H n)).card - 1 by omega))
+      (by exact_mod_cast (Nat.sub_pos_of_lt hn))
       (Nat.cast_le.mpr (Nat.sub_le _ _))) (Nat.cast_nonneg n)
 
 /-- Logarithms turn quadratic growth into the vanishing correction
@@ -236,7 +251,7 @@ private theorem overhead {H : ℕ → ℕ} {q : ℝ} (hq : 0 < q)
     have hn := (tendsto_pow_atTop (by norm_num : 2 ≠ 0)).comp
       (tendsto_natCast_atTop_atTop (R := ℝ))
     convert hH.add (tendsto_const_nhds.div_atTop (a := 1) hn) using 1
-    · funext n; simp only [Function.comp_apply]; grind only
+    · funext n; exact add_div ..
     · simp
   have u := (((h.logb (b:=2) (by positivity)).div_atTop tendsto_natCast_atTop_atTop).add
     (hlog.const_mul 2)).const_mul 3
@@ -247,7 +262,7 @@ private theorem overhead {H : ℕ → ℕ} {q : ℝ} (hq : 0 < q)
   push_cast
   rw [logb_pow]
   push_cast
-  grind only
+  rw [sub_div, mul_div_assoc, sub_add_cancel, mul_div_assoc]
 
 -- Fermion/FermionScales
 /-! # Logarithmic dimensions of the shifted fermionic crossing
@@ -287,7 +302,8 @@ private theorem tendsto_states_log {B : ℕ → ℤ} {w : ℝ} (hw : 0 < w)
   refine ha.congr' ?_
   filter_upwards [hX.eventually_gt_atTop 0] with n hn
   change logb 2 (fermionCount (X n)) / √(X n) * (√(X n) / n) = _
-  grind [states_eq_fermionStates, fermionCount]
+  rw [div_mul_div_cancel₀ (Real.sqrt_pos.mpr hn).ne', states_eq_fermionStates]
+  rfl
 
 private def cut (x : ℝ) (n : ℕ) := ⌊(x / countCoefficient^2) * (n:ℝ)^2⌋₊
 
@@ -336,17 +352,29 @@ theorem exists_scaled_dimensions (t u δ : ℝ) (ht : 0 < t) (hu : 0 < u)
   have d := (cut_limit _ (le_max_right (δ/2) 0)).sub
      (cut_limit _ (le_max_right (-(δ/2)) 0))
   rw [← sub_div,max_zero_sub_max_neg_zero_eq_self] at d
+  have hplus : 0 < t^2 + u^2 + δ := by rw [add_comm]; exact neg_lt_iff_pos_add.mp hlo
+  have hminus := sub_pos.mpr hhi
   refine ⟨H, E, s, (eventually_dim_pos ht hlabel).and (eventually_dim_pos hu (hstate u hu)),
     hlabel, hstate u hu, ?_, ?_⟩
   all_goals
-    refine tendsto_logb_product (sqrt_pos.mpr (by linarith)) (tendsto_states_log (by linarith) ?_)
-      (by simpa only [H, Nat.cast_pow] using htag) (fun _ ↦ by positivity)
+    refine tendsto_logb_product (sqrt_pos.mpr (by assumption)) (tendsto_states_log
+      (by assumption) ?_) (by simpa only [H, Nat.cast_pow] using htag) (fun _ ↦ by positivity)
   · convert h.add (d.const_mul 2) using 1
-    · funext n; unfold H E s; push_cast; grind only
-    · congr 1; grind only
+    · funext n
+      unfold H E s
+      push_cast
+      simp only [add_div, sub_div, mul_div_assoc]
+    · congr 1
+      rw [← add_div, ← mul_div_assoc, mul_div_cancel₀ _ two_ne_zero, add_comm (u^2)]
+      exact add_div ..
   · convert h.sub (d.const_mul 2) using 1
-    · funext n; unfold H E s; push_cast; grind only
-    · congr 1; grind only
+    · funext n
+      unfold H E s
+      push_cast
+      simp only [add_div, sub_div, mul_div_assoc]
+    · congr 1
+      rw [← add_div, ← mul_div_assoc, mul_div_cancel₀ _ two_ne_zero, add_comm (u^2)]
+      exact sub_div ..
 
 end Fermion
 

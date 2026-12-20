@@ -13,7 +13,10 @@ open scoped Classical
 
 theorem Angle.mem_leaf_of_double (a : Angle) {D : Band} {r : ℝ} (h : 2*r ∈ D) : r ∈ a.leaf D := by
   rw [Band.mem_iff, leaf_lo, leaf_hi]
-  constructor <;> linarith_grobner [h.1, h.2, mul_pos a.pos D.pos, mul_pos a.pos D.hi_pos]
+  rw [div_mul_eq_mul_div, div_mul_eq_mul_div, div_le_iff₀' zero_lt_two, lt_div_iff₀' zero_lt_two,
+    sub_mul, add_mul, one_mul, one_mul]
+  exact ⟨(sub_le_self _ (mul_pos a.pos D.pos).le).trans h.1,
+    h.2.trans_le (le_add_of_nonneg_right (mul_pos a.pos D.hi_pos).le)⟩
 
 namespace Echo
 
@@ -54,8 +57,10 @@ theorem le_depth (r : ℝ) : profile D κ E p r ≤ depth D p := by
   have hp := p_pos p
   have hr : 0 < r := pos_of_mul_pos_right (E.mem_pos h.1) zero_lt_two.le
   rw [depth, div_mul_div_comm, div_le_div_iff₀ hr (mul_pos D.pos hp)]
-  have := logp_pos p
-  linear_combination (norm := grind only) log p.val * (le_div_iff₀ (mul_pos hk hp)).mp h.2.1
+  have he := (le_div_iff₀ (mul_pos hk hp)).mp h.2.1
+  rw [mul_comm κ, mul_assoc, ← mul_assoc κ, mul_comm κ D.lo, mul_assoc D.lo,
+    mul_comm 2, mul_assoc]
+  exact mul_le_mul_of_nonneg_left he (logp_pos p).le
 
 theorem le_old (a : Angle) (r : ℝ) : profile D κ E p r ≤ (a.leaf E).up 0 (depth D p) r := by
   by_cases h : r ∈ a.leaf E
@@ -70,7 +75,7 @@ theorem le_new (a : Angle) (r : ℝ) :
     intro he
     have := p_pos p
     apply h ∘ a.mem_leaf_of_double
-    rw [Band.mem_scale, show 2*r/κ = 2*(p.val*r)/(κ*p.val) by field_simp]
+    rw [Band.mem_scale, ← mul_div_mul_right _ _ this.ne', mul_assoc, mul_comm r]
     exact he.2
 
 theorem low {r : ℝ} (hr : 0 < r) : r * profile D κ E p r ≤ κ * log p.val := by
@@ -90,10 +95,15 @@ theorem window : Window 0 (profile D κ E p) := by
 private theorem rescale (u : ℝ) :
     profile D κ E p (κ*p.val/2*u) =
       if p.val*(κ*u) ∈ E ∧ u ∈ D then log p.val / p.val * (2 * u⁻¹) else 0 := by
-  have := p_pos p
-  rw [profile, show 2*(κ*p.val/2*u)/(κ*p.val) = u by field_simp,
-    show 2*(κ*p.val/2*u) = p.val*(κ*u) by grind only]
-  grind
+  -- Double the rescaled argument before testing band membership.
+  rw [profile, ← mul_assoc 2, mul_div_cancel₀ _ two_ne_zero,
+    mul_div_cancel_left₀ _ (mul_pos hk (p_pos p)).ne',
+    mul_assoc κ (p.val : ℝ) u, mul_left_comm κ]
+  congr 1
+  rw [div_mul_eq_mul_div, div_div_eq_mul_div, mul_assoc κ, mul_assoc κ,
+    mul_div_mul_left _ _ hk.ne', div_mul_eq_div_div, div_eq_mul_inv _ u, div_eq_mul_inv,
+    div_eq_mul_inv]
+  grobner
 
 /-- Collect echoes over rational primes by testing each frequency. -/
 theorem sum_amount (s : Finset Nat.Primes) (B : ℝ)
@@ -173,12 +183,19 @@ theorem Clear.sum_amount (h : Clear u ε) {κ : ℝ} (hk : 0 < κ) (E : Band)
   intro t ht
   let x := log E.lo - (log κ + log t)
   let y := log E.hi - (log κ + log t)
-  have he : y-x = E.len := by rw [E.len_eq]; dsimp [x,y]; grind only
+  have he : y-x = E.len := by rw [E.len_eq]; exact sub_sub_sub_cancel_right ..
   have ht0 := D.mem_pos ht
   rw [log_div E.pos.ne' hk.ne'] at hlo hhi
   rw [E.len_eq] at hhi
-  have hx : u ≤ x := by dsimp [x]; linarith_grobner [log_le_log ht0 ht.2.le]
-  have hy : y ≤ w := by dsimp [y]; linarith_grobner [log_le_log D.pos ht.1]
+  have hx : u ≤ x := by
+    unfold x
+    rw [← sub_sub]
+    exact hlo.trans (sub_le_sub_left (log_le_log ht0 ht.2.le) _)
+  have hy : y ≤ w := by
+    rw [add_comm, ← add_sub_assoc, ← add_sub_assoc, sub_add_cancel] at hhi
+    unfold y
+    rw [← sub_sub]
+    exact (sub_le_sub_left (log_le_log D.pos ht.1) _).trans hhi
   rw [show ((primes u w).filter (fun p => p.val * (κ*t) ∈ E)) = primes x y by
     ext p
     rw [Finset.mem_filter, mem_log p hk ht0, mem_primes, mem_primes]
@@ -207,7 +224,7 @@ theorem Regular.sum_rebate {S : State s q A} {g : Rate} {δ : ℝ}
     4 * s.band.width * (s.band.len - ε) * S.h ≤
       ∑ p ∈ Echo.primes u w, S.rebate p := by
   let m := (s.band.len - ε) * (2 * s.band.width)
-  rw [show 4 * s.band.width * (s.band.len - ε) * S.h = 2 * (S.h * m) by dsimp [m]; grind only]
+  rw [show 4 * s.band.width * (s.band.len - ε) * S.h = 2 * (S.h * m) by dsimp [m]; grobner]
   simp only [rebate, ← Finset.mul_sum]
   apply mul_le_mul_of_nonneg_left _ (by norm_num)
   rw [h, Finset.expect_mul, ← Finset.expect_sum_comm]
@@ -221,7 +238,8 @@ theorem Regular.sum_rebate {S : State s q A} {g : Rate} {δ : ℝ}
   rw [← log_le_iff_le_exp hp] at hb
   rw [show m = (z.1.band.len - ε) * (2 * s.band.width) by rw [hl]]
   refine hc.sum_amount _ S.κ_pos _ (hlo.trans (sub_le_sub_right ha _)) ?_
-  grind
+  rw [hl]
+  exact (add_le_add (sub_le_sub hb le_rfl) le_rfl).trans hhi
 
 end Calibration.State
 

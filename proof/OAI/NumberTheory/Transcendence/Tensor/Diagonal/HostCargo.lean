@@ -152,15 +152,20 @@ private theorem recurrence (ha : Monotone a) (i) :
   congr 1
   by_cases hi : i.val = 0
   · rw [ite_eq_left (show Cut i (a i) (a (prev i)) from .inl hi)]
-    exact Finset.sum_eq_zero fun j hj => by simp only [Finset.mem_Iio, Fin.lt_def] at hj; omega
+    exact Finset.sum_eq_zero fun j hj =>
+      False.elim (Nat.not_lt_zero _ (hi ▸ (Fin.lt_def.mp (Finset.mem_Iio.mp hj))))
   have hp : (prev i).val = i.val - 1 := ite_eq_right hi
-  have ep : Finset.Iio i = Finset.Iic (prev i) := by grind
+  -- Away from zero, the strict prefix ends exactly at the previous position.
+  have ep : Finset.Iio i = Finset.Iic (prev i) := by
+    ext j
+    rw [Finset.mem_Iio, Finset.mem_Iic, Fin.lt_def, Fin.le_def, hp,
+      Nat.le_sub_one_iff_lt (Nat.pos_of_ne_zero hi)]
   rw [ep]
   split
   next hc =>
     refine Finset.sum_eq_zero fun j hj => charge_eq_zero _ fun e => hc.resolve_left hi ?_
     exact e.trans (Letter.addr_middle (ha (Finset.mem_Iic.mp hj))
-      (ha (show (prev i).val ≤ i.val by omega)) e.symm)
+      (ha (show (prev i).val ≤ i.val by rw [hp]; exact Nat.sub_le ..)) e.symm)
   next hn => simp only [not_or, not_not, Cut] at hn; rw [hn.2]
 
 private theorem total_at_cut (ha : Monotone a) {i} (hc : Cut i (a i) (a (prev i))) :
@@ -168,11 +173,12 @@ private theorem total_at_cut (ha : Monotone a) {i} (hc : Cut i (a i) (a (prev i)
   refine Finset.sum_subset (Finset.subset_univ _) fun j _ hj => charge_eq_zero _ fun e => ?_
   simp only [Finset.mem_Iic, Fin.le_def, prev] at hj
   split at hj
-  · omega
+  · exact (hj ((Nat.le_sub_one_iff_lt (Nat.two_pow_pos _)).mpr j.isLt)).elim
   next hi =>
     have hp : (prev i).val = i.val - 1 := ite_eq_right hi
-    exact hc.resolve_left hi (Letter.addr_middle (ha (show (prev i).val ≤ i.val by omega))
-      (ha (show i.val ≤ j.val by omega)) e).symm
+    exact hc.resolve_left hi (Letter.addr_middle
+      (ha (show (prev i).val ≤ i.val by rw [hp]; exact Nat.sub_le ..))
+      (ha (Nat.le_of_not_lt (mt (Nat.le_sub_one_iff_lt (Nat.pos_of_ne_zero hi)).mpr hj))) e).symm
 
 private theorem exists_cut {d} (hd : ∃ j, d = (a j).addr) :
     ∃ i, Cut i (a i) (a (prev i)) ∧ d = (a (prev i)).addr := by
@@ -186,7 +192,9 @@ private theorem exists_cut {d} (hd : ∃ j, d = (a j).addr) :
     rw [hp]
     exact ⟨Or.inr fun h => (Nat.not_succ_le_self j.val)
       (hmax i (Finset.mem_filter.mpr ⟨Finset.mem_univ _, e.trans h.symm⟩)), e⟩
-  · have hp : prev (0 : Pos (b s)) = j := Fin.ext (by simp [prev]; omega)
+  · have hp : prev (0 : Pos (b s)) = j := by
+      have hlast := le_antisymm (Nat.le_of_not_gt hl) j.isLt
+      exact Fin.ext (by simp [prev, hlast])
     exact ⟨0, Or.inl rfl, by rwa [hp]⟩
 
 theorem steps_iff (ha : Monotone a) (z : Block (b s) (Acc s)) :
@@ -207,7 +215,8 @@ theorem steps_iff (ha : Monotone a) (z : Block (b s) (Acc s)) :
         next hn =>
           have hi : i.val ≠ 0 := fun he => hn (Or.inl he)
           have hp : (prev i).val = i.val - 1 := ite_eq_right hi
-          rw [ih (prev i) (show (prev i).val < i.val by omega)]
+          have lt : (prev i).val < i.val := hp.trans_lt (Nat.pred_lt hi)
+          rw [ih (prev i) lt]
     refine ⟨e, ?_⟩
     subst z
     intro d
@@ -386,7 +395,9 @@ theorem test_step {x y : σ → Bundle s} (hp : s.pidCodec.Easy w S 1 p)
     rw [pow_succ, mul_two]
     apply Nat.add_le_add
     · exact (x a).1.amt.property.trans (Nat.pow_le_pow_right (by decide) (Nat.le_add_left ..))
-    · grind
+    · split
+      · exact Nat.zero_le _
+      · exact (y a).2.property
   have he := hx.snd.signed_val.eq (xm.signed_val.add hd _ hbd) _
     (fun a => (x a).2.property.trans
       (Nat.pow_le_pow_right (by decide) (Nat.le_succ _))) hbd

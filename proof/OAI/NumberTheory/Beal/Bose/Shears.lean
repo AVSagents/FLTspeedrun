@@ -259,7 +259,8 @@ private theorem good [Costs] (hs : 0 ≤ s) {ε : ℝ} (he : fee L S a c i ≤ �
   taps := by
     classical
     refine ⟨{a} ∪ {c}, ?_⟩
-    grind [Body.taps_union, Body.taps_singleton, queryBody_le_taps]
+    rw [Body.taps_union, Body.taps_singleton, Body.taps_singleton]
+    exact queryBody_le_taps
   shear := by
     rw [comap_queryBody hs, comap_queryBody hs, comap_queryBody hs]
     have h : ∀ e : S.X (L.R i) × S.X (L.R i),

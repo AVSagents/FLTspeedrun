@@ -140,9 +140,10 @@ def pair (a b : State s) (j : Fin s.n) : Bool :=
 theorem pair_rev (a b : State s) (j : Fin s.n) : pair a b j = pair b a j.rev := by
   -- The two end blocks do not overlap. Reversal exchanges them.
   have disjoint (h : j.val < (stateCodec s).len) : ¬ j.rev.val < (stateCodec s).len := by
-    have := length_ok s
+    have hl := length_ok s
+    rw [two_mul] at hl
     rw [Fin.val_rev]
-    omega
+    exact Nat.not_lt.mpr (Nat.le_sub_of_add_le ((Nat.add_le_add le_rfl h).trans hl.le))
   simp only [pair, Fin.rev_rev]
   by_cases h : j.val < (stateCodec s).len
   · rw [dite_eq_left h, dite_eq_right (disjoint h), dite_eq_left h]
@@ -380,7 +381,7 @@ theorem blank_notes (b : Box s) : notesAmt (blank s).notes b = 0 := by
 
 def row (r : A.Row) : Payload s :=
   (S.data.row.patch (S.data.row.intoFin (S.data.row_fast.len_le.trans (by diag_bound s))) r,
-    ⟨A.weight r, by have := abs_le.mp (A.weight_bound r); omega⟩, S.notes S.rowEm r)
+    ⟨A.weight r, by simpa [← Int.ofNat_le] using A.weight_bound r⟩, S.notes S.rowEm r)
 
 def padded (a : Option A.Row) : Payload s := a.elim (blank s) S.row
 
@@ -522,8 +523,20 @@ theorem admissible_plans :
       Sum.elim_inl, Sum.elim_inr, fromHeader, header, sum_once, Option.forall,
       Bool.forall_bool, extra, Bool.toNat_false, Nat.cast_zero]
     constructor
-    · exact fun ⟨hc, hs, hl, hu⟩ => ⟨⟨by omega, by omega, by omega, hc⟩, by omega⟩
-    · exact fun ⟨⟨hs, _, _, hc⟩, he⟩ => ⟨hc, by omega, by omega, by omega⟩
+    · rintro ⟨hc, hs, hl, hu⟩
+      rw [← sub_eq_add_neg, sub_nonpos, Int.ofNat_le] at hs
+      have e : A.exponent (contents a) + (i.1.val : ℤ) = 0 :=
+        le_antisymm hu (neg_nonpos.mp (by rwa [neg_add]))
+      have he := eq_neg_of_add_eq_zero_left e
+      have le : (i.1.val : ℤ) ≤ s.D := Int.ofNat_le.mpr (Nat.le_of_lt_succ i.1.isLt)
+      exact ⟨⟨hs, (neg_le_neg le).trans_eq he.symm,
+        he.trans_le (neg_nonpos.mpr (Int.natCast_nonneg _)), hc⟩, he⟩
+    · rintro ⟨⟨hs, _, _, hc⟩, he⟩
+      refine ⟨hc, ?_, ?_, ?_⟩
+      · rw [← sub_eq_add_neg, sub_nonpos, Int.ofNat_le]
+        exact hs
+      · simp [he]
+      · simp [he]
   rw [← ok]
   refine ⟨fun h => ⟨h.sorted, fun _ => h.box _⟩, fun ⟨hs, h⟩ =>
     ⟨?_, hs, fun b => ?_⟩⟩

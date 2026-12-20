@@ -60,7 +60,8 @@ private theorem exists_germ (h : P.Lifts) : ∃ φ, PlacedGerm (P := P) Z b φ :
   let o : 𝓞 K →+* G (X Z b) := (mk).comp (RingHom.pi (fun _ => Over.r))
   let f : WittVector p (G (fun j => Red p (Z.R j))) →+* G (X Z b) :=
     (GermRing.map (fun _ => Over.l)).comp GermRing.witt
-  have hp : p ∣ p^b.n := dvd_pow_self _ (by have := b.big; omega)
+  have hp : p ∣ p^b.n := dvd_pow_self _
+    (Nat.ne_of_gt (Nat.lt_of_lt_of_le (by decide) b.big))
   obtain ⟨φ,ho,ht⟩ := h.lift (2*b.n) (GermRing.cast_zero (fun _ => Red.cast_self))
     (sectionRed Z b hp) o f
   refine ⟨φ, ho, fun {x} hx => ?_⟩

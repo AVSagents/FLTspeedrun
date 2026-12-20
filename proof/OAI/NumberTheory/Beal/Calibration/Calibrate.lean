@@ -211,9 +211,20 @@ lemma interp_mid : Read.Interp (1 / 2) (r.endpt r.fwd r.m) (r.path r.bwd) (r.mid
     (Finset.sup_le fun i _ => r.bundle_fwd i)
     (Finset.sup_le fun i _ => r.bundle_bwd i) le_rfl
   intro i _
-  exact ((Read.interp_tapMod (r.typed_hybrid _) (by rw [r.bwd_h]; grind only)).sup
-    (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, hi]; grind only))).sup
-    (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, lo]; grind only))
+  -- All three midpoint heights use the same second endpoint.
+  have center (x : ℝ) :
+      r.d + (x - r.fwd.h i) / 2 =
+        (1 - 1 / 2) * (r.d + x) + 1 / 2 * (r.d + r.bwd.h i) := by
+    rw [r.bwd_h, show (1:ℝ) - 1 / 2 = 1 / 2 from sub_half _,
+      ← mul_add, one_div_mul_eq_div, add_add_add_comm, add_div,
+      add_self_div_two, sub_eq_add_neg]
+  have base := center (r.fwd.h i)
+  rw [sub_self, zero_div, add_zero] at base
+  have high := center (r.H - r.d)
+  rw [add_sub_cancel, sub_sub] at high
+  exact ((Read.interp_tapMod (r.typed_hybrid _) base).sup
+    (Read.interp_tapMod (r.typed_ans _ _) high)).sup
+    (Read.interp_tapMod (r.typed_ans _ _) (center r.U))
 
 omit [Fact (¬ CountableInterFilter u.toFilter)] in
 lemma bundle_le_mid (i : Letter s.m) : r.bundle i r.d (r.hi i) (r.lo i) ≤ r.mid (L := L) :=
@@ -234,9 +245,18 @@ lemma ub_letter (i : Letter s.m) :
     (Read.tapMod r.c r.H r.M (fun x => r.ans r.bwd x i)).UB
       (r.mid (L := L)) (Asymptotic.const u (r.testPrice i)) := by
   obtain ⟨hlo, hmid, hhi⟩ : r.d ≤ r.lo i ∧ r.lo i ≤ r.hi i ∧ r.hi i ≤ r.H := by
-    have := r.fwd_h i
-    have := r.hH
-    grind [hi, lo]
+    have h := r.fwd_h i
+    have room : r.d + r.fwd.h i ≤ r.H := (add_le_add le_rfl h.2).trans r.hH
+    unfold hi lo
+    refine ⟨le_add_of_nonneg_right (div_nonneg ?_ two_pos.le), ?_, ?_⟩
+    · exact sub_nonneg.mpr h.2
+    · rw [← sub_sub]
+      exact add_le_add le_rfl
+        (div_le_div_of_nonneg_right
+          (sub_le_sub_right (le_sub_iff_add_le'.mpr r.hH) _) two_pos.le)
+    · have aux := half_le_self (sub_nonneg.mpr room)
+      exact (add_le_add le_rfl aux).trans
+        ((add_le_add (le_add_of_nonneg_right h.1) le_rfl).trans (by rw [add_sub_cancel]))
   have hd : r.m * r.mult i ∣ r.M := (mul_dvd_mul_left _ (r.mult_dvd i)).trans r.hm
   have hd' : r.m ∣ r.M := (dvd_mul_right ..).trans hd
   have t := r.typed_ans r.bwd i
@@ -255,7 +275,7 @@ lemma ub_letter (i : Letter s.m) :
     Nat.cast_mul, Real.log_mul (left_ne_zero_of_mul hn) (right_ne_zero_of_mul hn)]
   apply le_of_eq
   unfold lo hi testPrice
-  grind only
+  grobner
 
 lemma ub_mid :
     (r.endpt .idle r.M).UB (r.mid (L := L)) (Asymptotic.const u (∑ i, r.testPrice i)) := by
@@ -284,7 +304,7 @@ lemma sum_testPrice :
   congr 3
   rw [Fintype.sum_sum_type, Fintype.sum_sum_type]
   simp [mult, fwd, Act.pure, Act.xOnly, pureH]
-  grind only
+  grobner
 
 /-- Row form of the polar estimate, with an interpolation witness to
 permit summing over the rows. -/

@@ -31,8 +31,9 @@ private theorem diff_of_sum (hF : ConvexOn ℝ univ F) (hG : ConvexOn ℝ univ G
     ((h x).hasDerivAt.hasDerivWithinAt)
     (r.add (hG.hasDerivWithinAt_rightDeriv_of_mem_interior hx))
   have e : derivWithin F (Iio x) x = derivWithin F (Ioi x) x := by
-    linarith_grobner [hF.leftDeriv_le_rightDeriv_of_mem_interior hx,
-      hG.leftDeriv_le_rightDeriv_of_mem_interior hx]
+    -- Both derivative jumps are nonnegative, but their sum vanishes.
+    exact ((add_eq_add_iff_eq_and_eq (hF.leftDeriv_le_rightDeriv_of_mem_interior hx)
+      (hG.leftDeriv_le_rightDeriv_of_mem_interior hx)).mp (dl.symm.trans dr)).1
   refine HasDerivAt.differentiableAt (hasDerivAt_iff_tendsto_slope_left_right.mpr
     ⟨(hasDerivWithinAt_iff_tendsto_slope' (by simp)).mp l, ?_⟩)
   rw [e]
@@ -120,14 +121,15 @@ private theorem bound_dd (hx : 0 < x) : q x / (x ^ 3 * (1 - q x)^2) * x ≤ 1 :=
   let t := x⁻¹ / 2
   have h := self_le_sinh_iff.mpr (show 0 ≤ t by unfold t; positivity)
   have id : exp (-t) ^ 2 = q x := by
-    rw [sq, ← exp_add, q]; congr 1; unfold t; grobner
+    rw [sq, ← exp_add, ← neg_add, q, show t + t = x⁻¹ from add_halves _]
   have h' : exp (-t) ≤ x * (1 - q x) := by
     rw [sinh_eq] at h
     rw [← id]
     calc
       exp (-t) = x * exp (-t) * (2*t) := by unfold t; field_simp
       _ ≤ x * exp (-t) * (exp t - exp (-t)) :=
-        mul_le_mul_of_nonneg_left (by linarith_grobner) (by positivity)
+        mul_le_mul_of_nonneg_left ((mul_comm 2 t).le.trans ((le_div_iff₀ two_pos).mp h))
+          (by positivity)
       _ = _ := by rw [mul_assoc, mul_sub (exp (-t)), ← exp_add, neg_add_cancel, exp_zero, sq]
   have h2 := pow_le_pow_left₀ (exp_pos _).le h' 2
   rw [id, mul_pow] at h2
@@ -160,7 +162,7 @@ private theorem cost_diff : Differentiable ℝ cost := by
       refine h2.congr' ?_
       filter_upwards [self_mem_nhdsWithin] with x hx
       rw [boseCost_of_nonneg hx.le, neg_div, one_div, q]
-      grind
+      rw [neg_mul, neg_div, mul_div_cancel_left₀ _ (show x ≠ 0 from hx.ne')]
   · exact (dc hp).differentiableAt
 
 theorem radial_of_convex (hz : ∀ x ≤ 0, F x = 0) (hF : ConvexOn ℝ univ F)
@@ -173,7 +175,10 @@ theorem radial_of_convex (hz : ∀ x ≤ 0, F x = 0) (hF : ConvexOn ℝ univ F)
   have k := hG.monotoneOn_deriv (fun x _ => (cost_diff x).sub (df x)) trivial trivial
     (exp_le_exp.mpr hab)
   rw [r, r] at k
-  linarith_grobner [mono_d hab]
+  -- Monotonicity of each remainder compares two successive increments.
+  have compare {a b c d : ℝ} (he : a - b ≤ c - d) : d - b ≤ c - a := by
+    rwa [← sub_nonneg, sub_sub_sub_comm, sub_nonneg]
+  exact (compare k).trans (compare (mono_d hab))
 
 end
 
@@ -248,7 +253,7 @@ private theorem hinge_int (h : Radial F) (a : ℝ) :
   apply IntegrableOn.integrable_of_ae_notMem_eq_zero (s := Icc 0 a)
   · exact ContinuousOn.integrableOn_Icc (by fun_prop)
   filter_upwards [h.pos] with x hx ha
-  grind
+  exact max_eq_right (sub_nonpos.mpr (le_of_not_ge fun e => ha ⟨hx.le,e⟩))
 
 private theorem hinge_eq (h : Radial F) (a : ℝ) : ∫ x, max (a - x) 0 ∂(cdf F).measure = F a := by
   rw [(h.hinge_int a).integral_eq_integral_Ioc_meas_le (M := max a 0)
@@ -323,7 +328,10 @@ theorem ν_le (h : Radial F) (hb : 0 < b) : ν F b ≤ volume := by
     intro x y hxy
     have k := h.bound (add_le_add_right hxy (log b))
     rw [exp_add, exp_add, exp_log hb] at k
-    grind only
+    rw [add_sub_add_left_eq_sub] at k
+    unfold g
+    rw [← sub_nonneg, sub_sub_sub_comm, sub_nonneg]
+    exact k
   have gc := continuous_id'.sub (h.cont_deriv.comp (continuous_const.mul continuous_exp :
     Continuous (fun x => b * exp x)))
   let G : StieltjesFunction ℝ := ⟨g, gm, fun _ => gc.continuousAt.continuousWithinAt⟩
@@ -332,7 +340,8 @@ theorem ν_le (h : Radial F) (hb : 0 < b) : ν F b ≤ volume := by
     have k := h.mono_deriv (mul_le_mul_of_nonneg_left (exp_le_exp.mpr hxy.le) hb.le)
     rw [volume_Ioc, Measure.add_apply, h.ν_Ioc hb, G.measure_Ioc,
       ← ENNReal.ofReal_add (sub_nonneg.mpr k) (sub_nonneg.mpr (G.mono hxy.le))]
-    grind
+    change _ = ENNReal.ofReal (_ + ((y - _) - (x - _)))
+    rw [sub_sub_sub_comm y, add_sub_cancel]
   rw [e]
   intro s
   simp

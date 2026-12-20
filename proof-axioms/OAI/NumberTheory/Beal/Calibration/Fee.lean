@@ -46,7 +46,7 @@ theorem Spectral.theta_eq_psi (D : Band) :
       _ = _ := by rw [add_div, div_self p'.ne']
   rw [shift, log_div p'.ne' p.ne', log_inv, inv_mul_eq_div,
     div_div_div_cancel_right₀ p.ne', ratio, add_mul, one_mul, div_mul_eq_mul_div, one_mul]
-  grind only
+  grobner
 
 theorem WindowPrice.psi_le_of_len {D E : Band} (h : D.len ≤ E.len) :
     psi (E.lo / E.hi) ≤ psi (D.lo / D.hi) := by
@@ -74,19 +74,22 @@ theorem leaf_width_sub : (a.leaf D).width - 2 * D.width ∈ Set.Icc 0 (6 * a.η 
   have e := D.hi_pos
   have ha := a.pos
   have small := a.small
-  have hm : 0 < 1-a.η := by grind only
+  have hm : 0 < 1-a.η := sub_pos.mpr (small.trans_lt (by norm_num))
   -- Each endpoint contributes a positive correction to twice the original width.
   have lo : 2 / (1-a.η) - 2 = 2 / (1-a.η) * a.η := by
-    have := div_mul_cancel₀ (2:ℝ) hm.ne'
-    grind only
+    have h := div_mul_cancel₀ (2:ℝ) hm.ne'
+    rw [mul_sub, mul_one] at h
+    exact sub_eq_iff_eq_add'.mpr (eq_add_of_sub_eq h)
   have hi : 2 - 2 / (1+a.η) = 2 / (1+a.η) * a.η := by
-    have := div_mul_cancel₀ (2:ℝ) (show 1+a.η ≠ 0 by positivity)
-    grind only
+    have h := div_mul_cancel₀ (2:ℝ) (show 1+a.η ≠ 0 by positivity)
+    rw [mul_add, mul_one] at h
+    exact sub_eq_iff_eq_add'.mpr h.symm
   rw [show (a.leaf D).width - 2 * D.width =
       2/(1-a.η) * a.η / D.lo + 2/(1+a.η) * a.η / D.hi by
         rw [Band.width, Band.width, leaf_lo, leaf_hi, ← div_div, ← div_div, one_div_div,
           one_div_div, ← lo, ← hi, sub_div, sub_div]
-        grind only]
+        rw [mul_sub, ← mul_div_assoc, ← mul_div_assoc, mul_one]
+        grobner]
   refine ⟨by positivity, ?_⟩
   calc
     _ ≤ 3 * a.η / D.lo + 3 * a.η / D.lo := by
@@ -94,7 +97,7 @@ theorem leaf_width_sub : (a.leaf D).width - 2 * D.width ∈ Set.Icc 0 (6 * a.η 
       · rw [div_le_iff₀ hm]; grind only
       · rw [div_le_iff₀ (by positivity)]; grind only
       · exact D.lt.le
-    _ = _ := by grind only
+    _ = _ := by rw [← add_div, ← add_mul, show (3:ℝ) + 3 = 6 by norm_num]
 
 end Angle
 

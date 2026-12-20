@@ -29,12 +29,12 @@ def weight (S : State) : ℕ := ∑ i ∈ S, (2*i + 1)
 
 theorem mode_lt_weight {S : State} {i : ℕ} (hi : i ∈ S) : i < weight S := by
   have h := Finset.single_le_sum (f := fun j : ℕ ↦ 2*j+1) (fun _ _ ↦ Nat.zero_le _) hi
-  grind [weight]
+  exact Nat.lt_of_lt_of_le (Nat.lt_succ_of_le (by rw [two_mul]; exact Nat.le_add_right ..)) h
 
 theorem card_le_weight (S : State) : S.card ≤ weight S := by
   simpa only [weight, sum_const, smul_eq_mul, mul_one] using
     Finset.sum_le_sum (s := S) (f := fun _ : ℕ ↦ 1) (g := fun j ↦ 2*j+1)
-      (fun i _ ↦ by omega)
+      (fun i _ ↦ Nat.succ_pos _)
 
 /-- The finite list of all states below an integer bound on doubled energy.
 A negative bound gives the empty list. -/
@@ -42,7 +42,8 @@ def states (B : ℤ) : Finset State := ((range B.toNat).powerset).filter (fun S 
 
 @[simp] theorem mem_states {S : State} {B : ℤ} : S ∈ states B ↔ (weight S : ℤ) ≤ B := by
   simp only [states, mem_filter, mem_powerset, and_iff_right_iff_imp]
-  exact fun h i hi => mem_range.mpr ((mode_lt_weight hi).trans_le (by omega))
+  exact fun h i hi => mem_range.mpr ((mode_lt_weight hi).trans_le
+    ((Int.le_toNat ((Int.natCast_nonneg _).trans h)).mpr h))
 
 abbrev Label (H : ℕ) := ↥((states H).erase ∅)
 
@@ -227,7 +228,11 @@ binomial coefficient of their indices. -/
 theorem pascal_gram_entry {N i j : ℕ} (hi : i < N) :
     (∑ k ∈ range N, (i.choose k : ℤ) * (j.choose k : ℤ)) = ((i + j).choose i : ℤ) := by
   have hN : (∑ k ∈ range N, i.choose k * j.choose k) =
-      ∑ k ∈ range (i+1), i.choose k * j.choose k := by grind [sum_subset_zero_on_sdiff]
+      ∑ k ∈ range (i+1), i.choose k * j.choose k := by
+    symm
+    refine sum_subset (range_mono hi) ?_
+    intro k _ hk
+    rw [Nat.choose_eq_zero_of_lt (lt_of_not_ge (fun e => hk (mem_range_succ_iff.mpr e))), zero_mul]
   exact_mod_cast hN.trans (by
     rw [Nat.add_comm i j, Nat.add_choose_eq, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
     refine sum_congr rfl fun k hk => ?_
@@ -348,8 +353,9 @@ theorem eq_or_weight_lt_of_pascalMinor_ne_zero {I J : Finset ℕ} (h : pascalMin
       obtain ⟨i, hi⟩ := heq
       rw [weight_enumeration J hc, weight_enumeration I rfl,
         ← Equiv.sum_comp σ (fun j ↦ 2 * I.orderEmbOfFin rfl j + 1)]
-      apply sum_lt_sum (fun j _ ↦ by have := hle j; omega)
-      exact ⟨i, mem_univ i, by have := hle i; omega⟩
+      apply sum_lt_sum (fun j _ ↦ Nat.succ_le_succ (Nat.mul_le_mul_left 2 (hle j)))
+      exact ⟨i, mem_univ i, Nat.succ_lt_succ
+        (Nat.mul_lt_mul_of_pos_left ((hle i).lt_of_ne hi) (by decide))⟩
   · simp [pascalMinor, stateMinor, hc] at h
 
 -- Fermion/PascalInverse
@@ -405,7 +411,9 @@ private theorem gram_pairing (H : ℕ) :
   rw [mem_erase, mem_states, Int.ofNat_le] at hS
   have hne := (label_nonempty i).card_pos
   have hle := label_weight_le i
-  grind [Finset.card_eq_zero]
+  apply hS
+  refine ⟨nonempty_iff_ne_empty.mp (card_pos.mp (hc.symm ▸ hne)), ?_⟩
+  exact hw.elim (fun e => e ▸ hle) (fun h => h.le.trans hle)
 
 /-- The finite truncated coefficient pairing admits an integral left inverse
 for all energy cutoffs, including an empty label set. -/
@@ -446,7 +454,12 @@ def blockMode (I : State) (b : ℤ) (α β : State) : ℤ :=
 
 theorem weight_eq_of_blockMode_ne_zero {I α β : State} {b : ℤ}
     (h : blockMode I b α β ≠ 0) : (weight α : ℤ) = weight β + 2*b + weight I := by
-  grind [blockMode]
+  unfold blockMode at h
+  split at h
+  · rename_i he
+    rw [add_comm (weight β : ℤ), add_assoc, add_comm (weight β : ℤ), ← add_assoc]
+    exact (sub_eq_iff_eq_add.mp (sub_eq_iff_eq_add.mp he))
+  · exact (h rfl).elim
 
 -- Fermion/FermionCutoff
 /-!
@@ -476,7 +489,7 @@ private theorem states_subset {B : ℤ} {N : ℕ} (hN : B ≤ N) : states B ⊆ 
   intro S hS
   refine mem_powerset.mpr fun i hi => ?_
   have hw := mem_states.mp hS
-  exact mem_range.mpr ((mode_lt_weight hi).trans_le (by omega))
+  exact mem_range.mpr ((mode_lt_weight hi).trans_le (Int.ofNat_le.mp (hw.trans hN)))
 
 /-- Mode cutoff and intermediate-energy cutoff give the same weighted matrix
 entry. Only modes occupied by the field inputs and outputs can contribute. -/
@@ -520,8 +533,18 @@ theorem coefficientIdentity_of_truncated (h : TruncatedIdentity) :
     have haL := mem_range_succ_iff.mp ha
     have plus := Int.toNat_le.mp (le_of_max_le_left hN')
     have minus := Int.toNat_le.mp (le_of_max_le_right hN')
-    rw [cut (E+H+2*s) plus i.val j.val _ (s-a) (by omega),
-      cut (E+H-2*s) minus j.val i.val _ (-s-1-L+a) (by omega)]
+    have window {c : ℤ} {u : ℤ} {J : State} (w : weight J ≤ H) (hu : c ≤ u) :
+        (weight β.val : ℤ) + 2*c + weight J ≤ E + H + 2*u := by
+      rw [add_right_comm]
+      exact add_le_add (add_le_add hβ (Int.ofNat_le.mpr w))
+        (mul_le_mul_of_nonneg_left hu zero_le_two)
+    have hu : -s-1-L+(a : ℤ) ≤ -s :=
+      calc
+        _ ≤ -s-1-L+(L : ℤ) := add_le_add_right (Int.ofNat_le.mpr haL) _
+        _ ≤ -s := by rw [sub_add_cancel]; exact sub_le_self _ zero_le_one
+    rw [cut (E+H+2*s) plus i.val j.val _ (s-a) (window hj (sub_le_self _ (Int.natCast_nonneg _))),
+      cut (E+H-2*s) minus j.val i.val _ (-s-1-L+a) (by
+        simpa only [mul_neg, sub_eq_add_neg] using window hi hu)]
 
 noncomputable section
 open LaurentPolynomial
@@ -588,14 +611,27 @@ theorem mixedNormal_coeff (side : Bool) (l : List ℕ) (α β : State) (b : ℤ)
       neg_zero, zero_add, AddMonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply, ih,
       cond, dist, ← mul_ite_zero]
     rw [show listWeight (j :: l) = 2*j+1 + listWeight l from rfl]
+    -- Shifting the Laurent exponent is equivalent to shifting doubled energy.
+    have shift {x d y : ℤ} (h : y = x + 2*d) :
+        fieldExponent side x = 2 * (-fieldExponent side d + b) ↔ fieldExponent side y = 2*b := by
+      cases side
+      · simp [fieldExponent]
+      · simp only [fieldExponent, ite_true, h, mul_add, mul_neg, add_comm (-(2*d)),
+          ← sub_eq_add_neg, eq_sub_iff_add_eq]
     congr 1
     · refine sum_congr rfl fun r hr => ?_
       have e : weight (α.erase r) + (2*r+1) = weight α := Finset.sum_erase_add _ _ hr
-      grind [fieldExponent]
+      refine congrArg (_ * ·) (congrArg (_ * ·) (if_congr (shift ?_) rfl rfl))
+      rw [← e]
+      push_cast
+      grobner
     · congr 1
       refine sum_congr rfl fun r hr => ?_
       have e : weight (β.erase r) + (2*r+1) = weight β := Finset.sum_erase_add _ _ hr
-      grind [fieldExponent]
+      refine congrArg (_ * ·) (congrArg (_ * ·) (if_congr (shift ?_) rfl rfl))
+      rw [← e]
+      push_cast
+      grobner
 
 end
 
@@ -607,9 +643,14 @@ theorem two_mul_order_add {i j : State} (hi : i.Nonempty) (hij : i.card = j.card
     2 * (order (weight i) (weight j) : ℤ) + 2 = (weight i : ℤ) + weight j := by
   have hw (S : State) : weight S = 2 * ∑ k ∈ S, k + S.card := by
     simp [weight, sum_add_distrib, mul_sum]
-  have hp := card_pos.mpr hi
-  simp only [order, hw]
-  omega
+  -- Equal cardinalities make the total weight visibly even.
+  let n := (∑ k ∈ i, k) + (∑ k ∈ j, k) + i.card
+  have h : weight i + weight j = 2*n := by
+    rw [hw, hw, add_add_add_comm, ← mul_add, ← hij, ← two_mul, ← mul_add]
+  have hn : 1 ≤ n := (card_pos.mpr hi).trans_le (Nat.le_add_left ..)
+  rw [order, h, Nat.mul_div_cancel_left _ (by decide), ← Nat.cast_add, h]
+  exact_mod_cast (show 2*(n-1)+2 = 2*n by
+    rw [← Nat.mul_succ, Nat.succ_eq_add_one, Nat.sub_add_cancel hn])
 
 /-- Each product order preserves total energy after extracting the two modes. -/
 theorem truncatedRhs_eq_zero_of_weight_ne {i j α β : State}
@@ -617,8 +658,23 @@ theorem truncatedRhs_eq_zero_of_weight_ne {i j α β : State}
     (s : ℤ) (N : ℕ) : truncatedRhs i j α β s N = 0 := by
   have hL := two_mul_order_add hi hij
   refine sum_eq_zero fun a _ => mul_eq_zero_of_right _ (sub_eq_zero.mpr ?_)
+  -- The two shifts sum to zero, in either multiplication order.
+  let L := order (weight i) (weight j)
+  have he : 2*(-s-1-L+a) + (weight i : ℤ) + (2*(s-a) + weight j) = 0 := by
+    rw [add_add_add_comm, ← hL]
+    unfold L
+    grobner
+  have zero {I J k : State} {b c : ℤ}
+      (h : 2*b + weight I + (2*c + weight J) = 0) :
+      blockMode I b α k * blockMode J c k β = 0 := by
+    by_contra hn
+    obtain ⟨h₁,h₂⟩ := mul_ne_zero_iff.mp hn
+    apply hαβ
+    apply Int.ofNat_inj.mp
+    rw [weight_eq_of_blockMode_ne_zero h₁, weight_eq_of_blockMode_ne_zero h₂, ← sub_eq_zero, ← h]
+    grobner
   trans 0
-  · exact sum_eq_zero fun k _ => by grind [blockMode]
-  · exact (mul_eq_zero_of_right _ (sum_eq_zero fun k _ => by grind [blockMode])).symm
+  · exact sum_eq_zero fun _ _ => zero he
+  · exact (mul_eq_zero_of_right _ (sum_eq_zero fun _ _ => zero ((add_comm ..).trans he))).symm
 
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion

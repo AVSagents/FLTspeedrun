@@ -42,13 +42,26 @@ theorem crude (d : Menu K S) :
   rintro _ ⟨x,hx,rfl⟩
   exact (h ⟨x,hx⟩ P i).mono (hy _) (fun p => ((P.price p).pull i).le_pay hx)
 
+/-- Use a single financing witness. Keeping the entire extension together
+avoids repeating the elimination of the hidden sites, prices and menu. -/
+private lemma use_comparison {lo hi : Price K S → ℝ} (h : PriceComparison lo hi)
+    (a : ℝ) {C : Prop}
+    (use : ∀ (J : ℕ) (_ : 0 < J) (T : Type) (_ : Finite T) (i : S → T)
+      (_ : Function.Injective i) (P : WeightedPrices K T (Price K S))
+      (_ : ∀ p, (P.price p).pull i = p) (U : Menu K T),
+      UniformBound P U (J*a) (fun p => J * hi p) →
+        (∀ q : Price K T, J * lo (q.pull i) ≤ q.pay U) → C) : C := by
+  obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h a
+  exact use J hj T ft i hi P ext U fund low
+
 namespace Finance
 
 variable {D Y : Menu K S}
 
 lemma pow (h : Finance D Y) {n : ℕ} (hn : 0 < n) : Finance (D^n) (Y^n) := by
   intro a
-  obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h (a/n)
+  refine use_comparison h (a/n) ?_
+  intro J hj T ft i hi P ext U fund low
   refine ⟨J, hj, T, ft, i, hi, P, ext, U^n, (fund.pow n).mono ?_ ?_, fun q => ?_⟩
   · rw [mul_left_comm, mul_div_cancel₀ _ (by positivity)]
   · intro p
@@ -64,7 +77,8 @@ lemma credit (s : Menu K S)
   -- Reserve mass b for each copy of the credit menu and finance the difference.
   obtain ⟨b, crude⟩ := crude.{1} s
   intro a
-  obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h (a-b)
+  refine use_comparison h (a-b) ?_
+  intro J hj T ft i hi P ext U fund low
   refine ⟨J, hj, T, ft, i, hi, P, ext, (Menu.map i s)^J * U,
     (((crude P i).pow J).mul fund).mono ?_ ?_, fun q => ?_⟩
   · rw [← mul_add, add_sub_cancel]
@@ -85,7 +99,8 @@ lemma buy [Finite S] [Nonempty S] (h : Finance D Y) {x z : Obj K S} (hx : x ∈ 
     obtain ⟨y, hy, _, eq⟩ := p.pay_achieve Y
     exact ⟨y, hy, eq.le⟩
   · intro a
-    obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h a
+    refine use_comparison h a ?_
+    intro J hj T ft i hi P ext U fund low
     have : Nonempty T := Nonempty.map i inferInstance
     refine ⟨J, hj, T, ft, i, hi, P, ext, U, fund, buy_of_prices _ _ U.finite U.live (fun q => ?_)⟩
     obtain ⟨y, hy, _, eq⟩ := q.pay_achieve U

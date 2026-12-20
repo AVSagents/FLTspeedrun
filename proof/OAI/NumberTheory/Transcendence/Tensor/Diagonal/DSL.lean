@@ -162,7 +162,7 @@ theorem testBit_hi {x : ℤ} {n i : ℕ} (hx : x.natAbs ≤ 2^n) (hi : n < i) :
   cases x with
   | ofNat x => exact Nat.testBit_lt_two_pow (show x < 2^i from h)
   | negSucc x =>
-    have : x < 2^i := by omega
+    have : x < 2^i := Nat.lt_of_succ_lt h
     simp [Int.testBit, Nat.testBit_lt_two_pow this]
 
 def Codec.signed (n : ℕ) : Codec (Signed n) where
@@ -175,9 +175,10 @@ def Codec.signed (n : ℕ) : Codec (Signed n) where
     have left (x : Signed n) : decode (fun i => x.val.testBit i) = x.val := by
       obtain ⟨x|x,hx⟩ := x
       all_goals
-        have pos : 0 < (2:ℕ)^n := Nat.pow_pos (by decide)
-        have h₁ : x < 2^(n+1) := by simp only [Int.natAbs] at hx; omega
-        have h₂ : x < 2^(n+2) := h₁.trans (Nat.pow_lt_pow_right (by decide) (by omega))
+        have bound : x ≤ 2^n := by first | exact hx | exact Nat.le_of_succ_le hx
+        have step (m : ℕ) : 2^m < 2^(m+1) := Nat.pow_lt_pow_right (by decide) (Nat.lt_succ_self _)
+        have h₁ : x < 2^(n+1) := bound.trans_lt (step n)
+        have h₂ : x < 2^(n+2) := h₁.trans (step _)
         simp [decode, Int.testBit, Nat.testBit_lt_two_pow h₁, Nat.ofBits_testBit,
           Nat.mod_eq_of_lt h₂]
     exact fun x y h => Subtype.ext ((left x).symm.trans ((congrArg decode h).trans (left y)))
@@ -210,11 +211,13 @@ theorem weaken (h : Makes w S k D) {w' k' : ℕ} {S' D' : Signals σ}
     exact .stop (hd.trans (Set.union_subset (hd₀.trans (available_sup hs)) (Set.Subset.refl _)))
   | step hn A hA f _ ih =>
     obtain _|k' := k'
-    · omega
+    · exact False.elim (Nat.not_succ_le_zero _ hk)
     apply step (hn.trans (max_le_max le_rfl hw)) A (fun i => available_sup hs (hA i)) f
     apply ih _ (Nat.le_of_succ_le_succ hk)
-    · grind [available_insert]
-    · simp_all [available_insert, Set.insert_subset_insert]
+    · rw [available_insert]
+      exact hd.trans (Set.union_subset_union (Set.Subset.refl _) (Set.subset_insert _ _))
+    · rw [available_insert]
+      exact Set.insert_subset_insert hs
 
 theorem mono (h : Makes w S k D) {k' : ℕ} (hk : k ≤ k') : Makes w S k' D :=
   h.weaken le_rfl Set.subset_union_left hk Set.subset_union_left

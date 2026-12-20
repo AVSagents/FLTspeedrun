@@ -101,7 +101,8 @@ theorem rebate_le [IsGalois ℚ K] (h : 0 < H) (i : Fin q) (hd : 0 ≤ d) :
   rw [J.joint _ (fun _ => top₁ a H i) (fun _ => top₂ a H i) (fun _ _ => tops a h i) hd]
   rw [Asymptotic.const_le, Finset.sum_const, Finset.card_univ, ← Nat.card_eq_fintype_card,
     IsGalois.card_aut_eq_finrank, nsmul_eq_mul, rebate,
-    show top₁ a H i + top₂ a H i - 2 * d = (top₁ a H i - d) + (top₂ a H i - d) by grind only,
+    show top₁ a H i + top₂ a H i - 2 * d = (top₁ a H i - d) + (top₂ a H i - d) by
+      rw [two_mul, add_sub_add_comm],
     mul_comm (Module.finrank ℚ K : ℝ) D.len, mul_assoc D.len, ← mul_assoc a.ω]
   have hω := a.omega_pos
   have hD := D.len_pos
@@ -203,11 +204,14 @@ theorem tint_ub [IsGalois ℚ K] (H : ℝ) :
       Fintype.card Gal(K/ℚ) * (Fintype.card Bool *
         (S.P.angle.ω * (S.P.angle.leaf S.band).len * max (ramp H j.2 - S.top) 0)) by
     rw [charge, Fintype.card_bool, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
-    norm_num; grind only]
+    rw [Nat.cast_ofNat]
+    grobner]
   refine collect_const fun τ => collect_const fun b => ?_
   rw [show S.P.angle.ω = (tintWin S j τ b).cut.J.mass from (S.P.angle.mass_side b).symm]
   refine ((tintWin _ _ _ _).read_ub_top L (le_max_right ..) ?_).mono le_rfl (low_le S L j τ b)
-  grind
+  intro r _
+  simp only [zero_div, add_zero]
+  exact sub_le_iff_le_add'.mp (le_max_left ..)
 
 end
 
@@ -398,7 +402,8 @@ theorem thermal (L : ScaledModel v (H * S.κ)) [L.WindowLaws]
   refine ((Read.UB.trans (reserve_ub S J h hv hδ hd)
     ((tint_ub S L H).sup_left _)).sup_left R |>.mono le_rfl ?_).weaken ?_
   · simp only [State.marks, Test.read_add, R]
-    grind
+    exact sup_le (sup_le (le_sup_left.trans le_sup_left) le_sup_right)
+      (sup_le le_sup_right (le_sup_right.trans le_sup_left))
   · rw [← map_add, Asymptotic.const_le, sub_add, mul_sub]
     linear_combination (norm := grind only) total S h hq hm t
 

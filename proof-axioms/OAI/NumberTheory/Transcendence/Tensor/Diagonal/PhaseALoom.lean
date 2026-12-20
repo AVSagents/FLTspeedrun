@@ -181,8 +181,13 @@ theorem money_le_iff (x : s.Input) (m : Multiset L.R) :
     exact Multiset.ext.mpr fun a => by
       have h₁ := h true a.1 a.2
       have h₂ := h false a.1 a.2
-      simp at h₁ h₂
-      omega
+      -- The two signs test opposite inequalities on the same count.
+      simp only [ite_true, Bool.false_eq_true, ite_false, neg_neg, mul_neg,
+        mul_one] at h₁ h₂
+      rw [← sub_eq_add_neg] at h₁
+      rw [add_comm, ← sub_eq_add_neg] at h₂
+      exact le_antisymm (Int.ofNat_le.mp (sub_nonpos.mp h₁))
+        (Int.ofNat_le.mp (sub_nonpos.mp h₂))
   · rintro h (_|_) a <;> rw [h] <;> simp
 
 namespace CutParams
@@ -233,7 +238,7 @@ theorem of_match (hg : G.Match (onPorts P.sock r)) (hf : ∀ v, P.base (r v) = f
       L.Woven G f ∧ P.Certified G f (P.label ∘ r) := by
   have he (v : V) : (r v).val = G.env (fun u => (f u, P.label (r u))) v := by
     simpa only [← hf] using! (Map.match_env (e := fun u => (r u).val)).mp hg v
-  have hb (v : V) : P.good (G.env (fun u => (f u, P.label (r u))) v) := by grind
+  have hb (v : V) : P.good (G.env (fun u => (f u, P.label (r u))) v) := (he v) ▸ (r v).property
   exact ⟨he, fun v => (hb v).1, fun v => (hb v).2⟩
 
 variable {x : s.Input}

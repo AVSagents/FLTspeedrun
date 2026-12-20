@@ -315,22 +315,29 @@ lemma pure_h_sum : ∑ i, (Act.pure s U t).h i = Fintype.card (XCoord s.m) * U +
 lemma mix_h_sum : ∑ i, (Act.mix s U t v).h i = Fintype.card (XCoord s.m) * U + 2 * t := by
   rw [Fintype.sum_sum_type, Fintype.sum_sum_type, Fin.sum_univ_two]
   simp [Act.mix, flagH]
-  grind only
+  grobner
 
 lemma neg_h (i : Letter s.m) : (Act.neg s U t T).h i = -(Act.pure s U t).h i := by
   rcases i with ((i|i)|i) <;> simp [Act.neg, Act.pure, xOnly, pureH]
 
 lemma pure_h_mem {t U : ℝ} (ht : 0 ≤ t) (htu : t ≤ U) (i : Letter s.m) :
     (Act.pure s U t).h i ∈ Set.Icc 0 U := by
-  rcases i with ((i|i)|i) <;> simp [Act.pure, xOnly, pureH] <;> grind
+  rcases i with ((i|i)|i)
+  · exact ⟨ht.trans htu, le_rfl⟩
+  · exact ⟨ht, htu⟩
+  · exact ⟨le_rfl, ht.trans htu⟩
 
 lemma mix_h_mem {t U : ℝ} (ht : 0 ≤ t - (s.flag v).w/2) (htu : t + (s.flag v).w/2 ≤ U)
     (i : Letter s.m) : (Act.mix s U t v).h i ∈ Set.Icc 0 U := by
-  have := (s.flag v).w_nonneg
+  have hw := div_nonneg (s.flag v).w_nonneg zero_le_two
+  have h := (sub_le_self t hw).trans (le_add_of_nonneg_right hw)
+  have hU := (ht.trans h).trans htu
   rcases i with ((i|i)|i)
-  · simp [mix, flagH]; grind
-  · fin_cases i <;> simp [mix, flagH] <;> grind
-  · simp [mix]; grind
+  · exact ⟨hU, le_rfl⟩
+  · fin_cases i
+    · exact ⟨ht.trans h, htu⟩
+    · exact ⟨ht, h.trans htu⟩
+  · exact ⟨le_rfl, hU⟩
 
 def idleVol (w : ℝ) : (idle : Act K m).Vol w where
   len _ := logScale w

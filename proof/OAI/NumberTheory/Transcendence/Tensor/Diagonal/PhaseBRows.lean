@@ -163,7 +163,10 @@ private theorem wt_bound (g : A.Guess n) : |A.wt n g| ≤ 1 := by
     | cons r m ih =>
       rw [Soup.weights, Multiset.map_cons, Multiset.prod_cons, abs_mul]
       exact (mul_le_of_le_one_left (abs_nonneg _) (A.weight_bound r)).trans ih
-  grind [wt, small]
+  unfold wt
+  split
+  · exact small _
+  · simp
 
 theorem sum_mask {I M : Type} [Fintype I] [AddCommMonoid M]
     (p : I → Prop) [DecidablePred p] (f : I → M) :
@@ -459,8 +462,13 @@ private theorem token_jobs (j : A.Job)
     refine congrArg Multiset.sum (Multiset.map_congr rfl fun a _ => ?_)
     simp only [Function.comp_apply, token, ballot, decorate, packet, tile, key,
       tileBit, Anchor, A.bits_terminal]
+    -- A row contributes at just its own address. Only its anchor carries a packet.
     simp only [address]
-    grind
+    by_cases atSlot : k = addressEmb j.index (E.slot ⟨j.index, a⟩)
+    · simp only [atSlot, ↓reduceIte]
+      by_cases ha : E.position ⟨j.index, a⟩ = some (first s) <;> simp only [ha, ↓reduceIte]
+      all_goals rfl
+    · simp [atSlot]
   · rw [← Finset.sum_sub_distrib]
     exact Finset.sum_congr rfl fun _ _ => by split <;> simp
 

@@ -79,8 +79,9 @@ private theorem leaf_bound (hs : s.Valid g) (a : A) (c : ℝ) :
       (s.h a * s.vol a + max (s.base - s.h a) 0 * (finrank ℚ K * g.r 600000)) +
         (s.depth a - s.base) * c := by
   have h := mul_le_mul_of_nonneg_left (vol_bound hs a) (le_max_right (s.base - s.h a) 0)
-  rw [leafTerm, depth_id]
-  linear_combination (norm := grind only) h
+  -- The base and the excess depth together fund the whole depth.
+  rw [leafTerm, depth_id, mul_add, ← add_assoc, ← add_mul, add_sub_cancel, add_mul]
+  exact add_le_add (add_le_add le_rfl h) le_rfl
 
 variable [Nonempty A]
 
@@ -88,7 +89,8 @@ private theorem depth_mean (hs : s.Valid g) :
     (𝔼 a, (s.depth a - s.base)) ≤ g.r 6000 + g.r (-9_000_000) := by
   simp only [depth_id, Finset.expect_sub_distrib, Finset.expect_add_distrib,
     Finset.expect_const Finset.univ_nonempty]
-  linear_combination (norm := grind only) hs.mean + hs.tail
+  rw [add_sub_right_comm]
+  exact add_le_add (sub_le_iff_le_add'.mpr hs.mean) hs.tail
 
 private theorem cost_norm (hs : s.Valid g) (H c e : ℝ) :
     (s.leafCost + s.markerCost + s.entropy c e + s.padding H - s.reward H) /
@@ -111,7 +113,7 @@ private theorem cost_norm (hs : s.Valid g) (H c e : ℝ) :
   rw [div_eq_iff (by positivity), add_mul, ← add_div,
     mul_left_comm _ (q*w), div_mul_cancel₀ _ hn.ne',
     ← mul_assoc (e/w), mul_left_comm (e/w), div_mul_cancel₀ _ hw.ne']
-  grind only
+  grobner
 
 /-- Bill the dither inequality. -/
 theorem dither_testPrice (hs : s.Valid g) (ht : s.base ≤ s.top)

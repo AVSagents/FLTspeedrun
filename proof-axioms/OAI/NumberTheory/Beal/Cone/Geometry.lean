@@ -91,10 +91,13 @@ theorem up_mul (c h : ℝ) : up (c*h) = c • up h := by
   ext i; simp [up, PiLp.single_apply]
 
 @[simp] theorem temp_zero : temp s 0 = 0 := by simp [temp]
-@[simp] theorem temp_add : temp s (a + b) = temp s a + temp s b := by simp [temp]; grind only
-@[simp] theorem temp_neg : temp s (-a) = -temp s a := by simp [temp]; grind only
+@[simp] theorem temp_add : temp s (a + b) = temp s a + temp s b := by
+  simp [temp, add_mul, add_add_add_comm]
+@[simp] theorem temp_neg : temp s (-a) = -temp s a := by
+  simp [temp, add_comm]
 @[simp] theorem temp_sub : temp s (a - b) = temp s a - temp s b := by simp [sub_eq_add_neg]
-@[simp] theorem temp_smul : temp s (c • a) = c * temp s a := by simp [temp]; grind only
+@[simp] theorem temp_smul : temp s (c • a) = c * temp s a := by
+  simp [temp, mul_assoc, mul_add]
 
 end OAI.NumberTheory.Beal.Cone
 end
@@ -135,7 +138,9 @@ theorem topTemp_insert (h : S.Nonempty) (a s) :
 @[simp] theorem topTemp_pair (a b s) : topTemp {a,b} s = max (temp s a) (temp s b) :=
   by rw [topTemp_insert (Finset.singleton_nonempty _), topTemp_singleton]
 
-theorem le_topTemp (ha : a ∈ S) (s) : temp s a ≤ topTemp S s := by grind [topTemp, Finset.le_sup']
+theorem le_topTemp (ha : a ∈ S) (s) : temp s a ≤ topTemp S s := by
+  rw [topTemp, dite_eq_left (show S.Nonempty from ⟨a, ha⟩)]
+  exact Finset.le_sup' (temp s) ha
 
 theorem topTemp_le (h : S.Nonempty) {s c} (hc : ∀ a ∈ S, temp s a ≤ c) : topTemp S s ≤ c := by
   rw [topTemp, dite_eq_left h]
@@ -227,7 +232,8 @@ lemma integral_abs_sub (u : ℝ) : ∫ s, |u-s| ∂slopeVol = √(1+u^2) := by
 
 private lemma normDeriv (u : ℝ) : HasDerivAt (fun x => √(1+x^2)) (u / √(1+u^2)) u := by
     convert (((hasDerivAt_id' u).fun_pow 2).const_add 1).sqrt (by positivity) using 1
-    grind
+    simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one, mul_one]
+    exact (mul_div_mul_left _ _ two_ne_zero).symm
 
 private lemma cdf_aux (u : ℝ) {B : Set ℝ} (m : MeasurableSet B) (lo : Set.Iio u ⊆ B)
     (hi : B ⊆ Set.Iic u) : slopeVol.real B = (1 + u / √(1+u^2)) / 2 := by
@@ -237,26 +243,39 @@ private lemma cdf_aux (u : ℝ) {B : Set ℝ} (m : MeasurableSet B) (lo : Set.Ii
     have i : Integrable f slopeVol := (integrable_const _).indicator m
     have e : k*(x-u) = ∫ s, f s - (x-u) ∂slopeVol := by
       rw [integral_sub i (integrable_const _), integral_indicator m]
-      simp [k]; grind only
+      simp [k, sub_mul, mul_assoc, mul_left_comm]
 
     have j : Integrable (fun s => f s - (x-u)) slopeVol := i.sub (integrable_const _)
     rw [e, ← integral_abs_sub, ← integral_abs_sub, ← integral_add (integrable_slope_sub u).abs j]
     refine integral_mono ((integrable_slope_sub u).abs.add j) (integrable_slope_sub x).abs ?_
     intro s
     change |u-s| + (f s - (x-u)) ≤ |x-s|
-    simp only [Set.subset_def, Set.mem_Iic, Set.mem_Iio] at lo hi
-    grind [Set.indicator]
-  have h : IsLocalMin (fun x => √(1+x^2) - k*x) u :=
-    .of_forall (fun x => by dsimp; linarith_grobner [bound x])
-  have := h.hasDerivAt_eq_zero ((normDeriv u).sub ((hasDerivAt_id' u).const_mul k))
-  grind
+    -- On B use the affine lower bound x − s. Off B use s − x.
+    by_cases hs : s ∈ B
+    · have hu : s ≤ u := hi hs
+      rw [show f s = 2 * (x-u) from Set.indicator_of_mem hs _, two_mul,
+        add_sub_cancel_right, abs_of_nonneg (sub_nonneg.mpr hu), add_comm, sub_add_sub_cancel]
+      exact le_abs_self _
+    · have hu : u ≤ s := le_of_not_gt fun h => hs (lo h)
+      rw [show f s = 0 from Set.indicator_of_notMem hs _, abs_of_nonpos (sub_nonpos.mpr hu),
+        zero_sub, ← neg_add, add_comm, sub_add_sub_cancel]
+      exact neg_le_abs _
+  have h : IsLocalMin (fun x => √(1+x^2) - k*x) u := .of_forall fun x => by
+    have e := bound x
+    rw [mul_sub, ← add_sub_assoc, add_sub_right_comm] at e
+    exact le_sub_iff_add_le.mpr e
+  have e := h.hasDerivAt_eq_zero ((normDeriv u).sub ((hasDerivAt_id' u).const_mul k))
+  rw [mul_one, sub_eq_zero] at e
+  rw [e]
+  unfold k
+  rw [add_comm, sub_add_cancel, mul_comm, mul_div_cancel_right₀ _ two_ne_zero]
 
 theorem slopeVol_Icc {l h : ℝ} (le : l ≤ h) :
     slopeVol.real (Set.Icc l h) = (h / √(1+h^2) - l / √(1+l^2)) / 2 := by
   rw [← Set.Iic_sdiff_Iio, measureReal_sdiff (Set.Iio_subset_Iic_iff.mpr le) measurableSet_Iio,
     cdf_aux h measurableSet_Iic Set.Iio_subset_Iic_self (le_refl _),
     cdf_aux l measurableSet_Iio (le_refl _) Set.Iio_subset_Iic_self]
-  grind only
+  rw [← sub_div, add_sub_add_left_eq_sub]
 
 instance : NullSingletonClass slopeVol where
   measure_singleton x := by simpa [measureReal_eq_zero_iff] using slopeVol_Icc (le_refl x)
@@ -271,12 +290,12 @@ theorem mass_mvt (I : Sector) : ∃ s ∈ I, I.mass = (I.hi-I.lo)/(2*√(1+s^2)^
     have sq : √(1+x^2)^2 = 1+x^2 := Real.sq_sqrt (by positivity)
     convert! (hasDerivAt_id' x).fun_div (normDeriv x) (by positivity) using 1
     field_simp
-    linarith_grobner
+    rw [sq]; grobner
   obtain ⟨s, hs, he⟩ := exists_hasDerivAt_eq_slope _ _ I.lt
     (fun x _ => (d x).continuousAt.continuousWithinAt) (fun x _ => d x)
   refine ⟨s, ⟨hs.1.le, hs.2.le⟩, ?_⟩
   rw [mass_eq, ← (eq_div_iff (sub_ne_zero.mpr I.lt.ne')).mp he]
-  grind only
+  rw [one_div, ← div_eq_inv_mul, div_div, mul_comm]
 
 lemma mass_pos (I : Sector) : 0 < I.mass := by
   obtain ⟨s, _, he⟩ := I.mass_mvt
@@ -288,7 +307,7 @@ lemma mass_le_sub (I : Sector) : I.mass ≤ I.hi-I.lo := by
   obtain ⟨s, _, he⟩ := I.mass_mvt
   rw [he]
   exact div_le_self (sub_nonneg.mpr I.lt.le) (one_le_mul_of_one_le_of_one_le
-    (by norm_num) (one_le_pow₀ (Real.one_le_sqrt.mpr (by nlinarith_grobner))))
+    (by norm_num) (one_le_pow₀ (Real.one_le_sqrt.mpr (le_add_of_nonneg_right (sq_nonneg _)))))
 
 lemma mass_le_one (I : Sector) : I.mass ≤ 1 := measureReal_le_one
 
@@ -307,7 +326,7 @@ lemma measurableSet (I : Sector) : MeasurableSet (I : Set ℝ) := measurableSet_
 lemma mass_add (h : I.hi = J.lo) : (I ⊔ J).mass = I.mass + J.mass := by
   rw [mass_eq, mass_eq, mass_eq, lo_sup, hi_sup, min_eq_left (h ▸ I.lt.le),
     max_eq_right (h ▸ J.lt.le), h]
-  grind only
+  rw [← add_div, add_comm (_ - _), sub_add_sub_cancel]
 
 variable {f g : ℝ → ℝ}
 

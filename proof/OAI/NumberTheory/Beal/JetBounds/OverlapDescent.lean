@@ -71,7 +71,7 @@ theorem discount :
     rw [mul_neg]
     exact neg_le_neg (P.contact_discr 0)
   have := D.width_pos
-  linear_combination (2*D.width) * he
+  linear_combination (norm := grind only) (2*D.width) * he
 
 end Clearing
 
@@ -274,7 +274,7 @@ theorem eventually_priced (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K
   refine (T.savings c R ha hb (contains T I R.g)).trans ?_
   refine (add_le_add (sub_le_sub_right (discount T I R.high) _) le_rfl).trans_eq ?_
   rw [remainder]
-  linear_combination (Module.finrank ℚ K : ℝ) * R.net
+  linear_combination (norm := grind only) (Module.finrank ℚ K : ℝ) * R.net
 
 end
 
@@ -403,7 +403,7 @@ theorem eventually_gain [IsGalois ℚ K] (P : Prism v.resPrime K)
   rw [defect_inf, cap_marker, T.cap_mark active I (by decide) le_rfl, remainder,
     Nat.cast_ofNat] at hd
   rw [gain, meet]
-  linear_combination hd
+  linear_combination (norm := grind only) hd
 
 
 section

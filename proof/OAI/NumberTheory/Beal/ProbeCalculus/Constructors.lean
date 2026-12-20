@@ -208,7 +208,9 @@ abbrev prod (P : Raw L X) (Q : Raw L Y) : Raw L (fun i => X i × Y i) where
       ((weak Q.valid).comap (f := g) (fun _ _ _ => rfl))).valid
     filter_upwards [P.sep, Q.sep] with i hp hq
     exact (((hp.encodes_comap _).add_right _).pair ((hq.encodes_comap _).add_left _)).mono
-      (by unfold f g; grind)
+      (fun _ _ h => Prod.ext (Prod.ext (congrArg (fun p => p.1.1) h)
+        (congrArg (fun p => p.2.1) h)) (Prod.ext (congrArg (fun p => p.1.2) h)
+        (congrArg (fun p => p.2.2) h)))
 
 abbrev pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)] (P : ∀ j, Raw L (X j)) :

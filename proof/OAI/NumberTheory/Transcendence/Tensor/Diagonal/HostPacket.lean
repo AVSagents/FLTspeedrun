@@ -167,7 +167,7 @@ theorem weight_abs (u : Plan s) : |weight u| ≤ 1 := by
   refine (map_prod absHom (fun a => (u a).body.wt.val) Finset.univ).le.trans ?_
   exact Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) fun a _ => by
     change |(u a).body.wt.val| ≤ 1
-    grind
+    simpa [← Int.ofNat_le] using (u a).body.wt.property
 
 /-! ## Casting admissibility (except sorting) as cargo -/
 
@@ -257,7 +257,8 @@ theorem permitted_iff : Permitted x i v ↔ ∀ q, balance x i v (.inr q) ≤ 0 
         apply (hits x i v q).card_le_univ.trans
         rw [Fintype.card_prod, Fintype.card_prod, seat_card, Fintype.card_fin]
         diag_bound s [requests_le s, show Fintype.card s.pid ≤ s.N by simp [Scale.pid, Scale.N]]
-      omega
+      rw [add_comm, ← sub_eq_add_neg, sub_nonpos]
+      exact Int.ofNat_le.mpr h
     · simp [hx, hits, Finset.filter_eq_empty_iff]
   simp [eq, Permitted, Allowed, req, Prod.forall, forall_comm (α := s.pid)]
 

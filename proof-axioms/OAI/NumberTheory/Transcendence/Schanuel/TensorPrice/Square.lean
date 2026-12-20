@@ -63,9 +63,8 @@ private lemma stock_split {x : Obj K S} {n : ℕ} (h : x ∈ stock K ^ n) :
     ∃ u v, u + v = n ∧ x = Side₁ K ^ u * Side₂ K ^ v := by
   -- Group the factors by pairing and count each side separately.
   rw [stock, ← Set.singleton_union] at h
-  obtain ⟨u, v, huv, hv⟩ := mem_union_pow h
-  rw [Set.singleton_pow, Set.singleton_pow, Set.singleton_mul_singleton] at hv
-  exact ⟨u, v, huv, hv⟩
+  simpa only [Set.singleton_pow, Set.singleton_mul_singleton, Set.mem_singleton_iff]
+    using mem_union_pow h
 
 abbrev X (n : ℕ) := (Label n × Label n) × Label n × Label n
 
@@ -130,7 +129,14 @@ lemma represent {f : X n → K} (h : (n, (Raw.of (target K n).lay f).obj) ∈ Ma
   congr 1
   simp only [G]
   refine congrArg₂ (· * ·) (congrArg₂ (· * ·) (congrArg₂ (· * ·) ?_ ?_) ?_) ?_
-  all_goals apply hg; simp +decide [diag,same,bdry,target,pair,Raw.prod,Raw.of,Raw.edge,Layout.wire]
+  -- A wire at this vertex has the same label in both configurations.
+  -- The other wires impose no condition here.
+  all_goals
+    apply hg
+    repeat' apply And.intro
+    all_goals
+      intro h
+      first | rfl | exact absurd h (by decide)
 
 lemma bridge_ne {a b : S} : bridge K a b ≠ 0 := Raw.edge_ne _ _ _ _
 lemma buy (h : ∀ p : Price K S, ¬ NonTree p.d) : AsymptoticSpan (cross K) (stock K) := by

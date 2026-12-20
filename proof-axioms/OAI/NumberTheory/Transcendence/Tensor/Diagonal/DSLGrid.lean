@@ -44,7 +44,7 @@ private theorem card_cell (w : ℕ) : Nat.card (Cell w) ≤ 2^(max 4 w + 4) := b
     simp [Nat.card_eq_fintype_card]
   rw [Cell, Nat.card_prod, Nat.card_prod, Nat.card_prod, Nat.card_fun, Nat.card_fin,
     show Nat.card Bool = 2 from by simp, pow_add]
-  exact Nat.mul_le_mul_left _ (by lia)
+  exact Nat.mul_le_mul_left _ (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left 2 h))
 
 open Codec in
 theorem Codec.Fast.loom {α : Type} {c : Codec α} {w k b m : ℕ} (h : c.Fast w k)
@@ -53,7 +53,7 @@ theorem Codec.Fast.loom {α : Type} {c : Codec α} {w k b m : ℕ} (h : c.Fast w
     (hb : b ≤ m+1) (hm : k + (2+b)*k ≤ m+1) :
     ∃ L : RealizationLoom lab wt m m, Nat.card L.Word ≤ 2^(max 4 w + 4) := by
   let J := Fin (m+1)
-  let e := c.intoFin (show c.len ≤ m+1 by have := h.len_le; lia)
+  let e := c.intoFin (h.len_le.trans ((Nat.le_add_right ..).trans hm))
   let f := Fin.castLEEmb hb
   let z (a : α) : Signed 0 := ⟨wt a, hs a⟩
   let out (a : α) : Fin 2 ⊕ Fin b → Bool := Sum.elim ((signed 0).val (z a)) (lab a)
@@ -254,7 +254,7 @@ theorem disk (hb : b ≤ m+1) : (grid n m).Disk (List.ofFn fun k : Fin b => (sta
   intro he
   obtain ⟨k,he⟩ := List.mem_ofFn.mp he
   have hj' : Fin.castLE hb k = j := congrArg (fun x => x.1.2) he
-  grind
+  exact (Nat.not_lt.mpr hj) (hj' ▸ k.isLt)
 
 end
 
@@ -262,7 +262,16 @@ def terminal (b : ℕ) (v : V n m) : Option (Fin b) :=
   if h : v.1 = 0 ∧ v.2.val < b then some ⟨v.2,h.2⟩ else none
 
 theorem terminal_iff (hb : b ≤ m+1) (v : V n m) (k : Fin b) :
-    terminal b v = some k ↔ v = start hb k := by grind [terminal, start, Prod.ext]
+    terminal b v = some k ↔ v = start hb k := by
+  constructor
+  · intro h
+    unfold terminal at h
+    split at h
+    · rename_i hv
+      exact Prod.ext hv.1 (Fin.ext (congrArg (@Fin.val b) (Option.some.inj h)))
+    · contradiction
+  · rintro rfl
+    simp [terminal, start]
 
 theorem panel (hb : b ≤ m+1) : (grid n m).Panel (terminal b) where
   preconn := connected
@@ -377,8 +386,9 @@ theorem small {w : ℕ} (h : Nat.card L.Word ≤ 2^w) : (slab L).Small ((n+1)*(m
       exact Nat.mul_le_mul h h
     · intro (s : State L v)
       change |if v = (0,0) then L.score s.val.2 else 1| ≤ 1
-      have := L.small s.val.2
-      grind
+      split
+      · simpa [← Int.ofNat_le] using L.small s.val.2
+      · simp
 
 end LoomGrid
 
@@ -390,10 +400,16 @@ public theorem Codec.Fast.slab {α : Type} {c : Codec α} {w k b : ℕ} (h : c.F
     {wt : α → ℤ} (hw : Digits w c.src k wt) (hs : ∀ a, |wt a| ≤ 1) :
     ∃ s : Slab b, s.Small ((b+k+6)^4) (2*w+16) ∧
       ∀ x, s.value x = ∑ᶠ a, if lab a = x then wt a else 0 := by
-  have hs' (a) : (wt a).natAbs ≤ 1 := by grind
+  have hs' (a) : (wt a).natAbs ≤ 1 := by simpa [← Int.ofNat_le] using hs a
   let m := (2+b+1)*(k+1)
-  have hb : b ≤ m+1 := by unfold m; rw [Nat.mul_succ]; lia
-  have hm : k + (2+b)*k ≤ m+1 := by unfold m; rw [Nat.mul_succ, Nat.succ_mul (2+b)]; lia
+  have hb : b ≤ m+1 :=
+    calc
+      _ ≤ 2+b+1 := (Nat.le_add_left ..).trans (Nat.le_succ _)
+      _ ≤ m := Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
+      _ ≤ _ := Nat.le_succ _
+  have hm : k + (2+b)*k ≤ m+1 := by
+    rw [Nat.add_comm, ← Nat.succ_mul]
+    exact (Nat.mul_le_mul_left _ (Nat.le_succ _)).trans (Nat.le_succ _)
   obtain ⟨L,hL⟩ := h.loom hl hw hs' hb hm
   refine ⟨_, (small L hL).mono ?_ (by lia), value L⟩
   have hn : m+1 ≤ (b+k+6)^2 :=
@@ -401,8 +417,11 @@ public theorem Codec.Fast.slab {α : Type} {c : Codec α} {w k b : ℕ} (h : c.F
       _ ≤ (2+b+2)*(k+2) := by
         unfold m
         rw [Nat.mul_succ _ (k+1), Nat.succ_mul (2+b+1)]
-        lia
-      _ ≤ _ := by rw [pow_two]; exact Nat.mul_le_mul (by lia) (by lia)
+        exact (Nat.add_le_add_left (Nat.succ_pos _) _).trans (Nat.le_add_right ..)
+      _ ≤ _ := by
+        rw [pow_two, Nat.add_comm 2 b, Nat.add_assoc b 2 2]
+        exact Nat.mul_le_mul (Nat.add_le_add (Nat.le_add_right ..) (by decide : 4 ≤ 6))
+          (Nat.add_le_add (Nat.le_add_left ..) (by decide : 2 ≤ 6))
   rw [show 4 = 2+2 from rfl, pow_add]
   exact Nat.mul_le_mul hn hn
 

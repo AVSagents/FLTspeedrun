@@ -323,7 +323,9 @@ theorem exists_prepared [IsGalois ℚ K] [JetAPI K] : ∃ z : Scene s, Prepared 
   obtain ⟨S, hS⟩ := exists_covers s
   obtain ⟨b,hb⟩ := s.exists_bound_w
   obtain ⟨t,hwt,hbt⟩ := ((eventually_gt_atTop s.band.width).and (eventually_gt_atTop (b/2))).exists
-  have ht (v) : (s.flag v).w / 2 < t := by linarith_grobner [hb v]
+  have hhalf (v) : (s.flag v).w / 2 ≤ b / 2 :=
+    div_le_div_of_nonneg_right (hb v) zero_le_two
+  have ht (v) : (s.flag v).w / 2 < t := (hhalf v).trans_lt hbt
   choose loss _ leaf flagOverlap using fun v => JetAPI.flagOverlap s v t (ht v).le
   have hl : ∀ᶠ l in atTop, ∀ v ∈ S, LeafReady s v l (loss v) :=
     S.eventually_all.mpr fun v _ => leaf v
@@ -333,7 +335,8 @@ theorem exists_prepared [IsGalois ℚ K] [JetAPI K] : ∃ z : Scene s, Prepared 
   obtain ⟨U,hU',htu,hu⟩ := (hU.and ((eventually_gt_atTop t).and
     (eventually_gt_atTop (t + b/2)))).exists
   choose! q hq hp using hU'
-  refine ⟨⟨S,hS,t,U,hwt,htu,ht,fun v => by linarith_grobner [hb v],l,hlpos,loss,
+  have htop (v) := (add_le_add_right (hhalf v) t).trans_lt hu
+  refine ⟨⟨S,hS,t,U,hwt,htu,ht,htop,l,hlpos,loss,
     ∏ v ∈ S, q v, Finset.prod_pos hq⟩, hleaf, ?_⟩
   exact fun v hv κ L hk m _ dvd => hp v hv L hk m ((Finset.dvd_prod_of_mem q hv).trans dvd)
 
@@ -351,7 +354,7 @@ def Scene.change (v : FinPlace K) : ℝ :=
 
 theorem Scene.charge_eq (v : FinPlace K) : charge s v = z.gain v + 4 * z.loss v - z.change v := by
   unfold charge summand gain change
-  grind only
+  grobner
 
 /-- Old-slot bill. -/
 def backlog : ℝ := 4 * s.band.width * s.band.len * S.h
@@ -387,8 +390,10 @@ structure Settled (g : Rate) (ε : ℝ) (m : ℕ) (C : TestPrice K)
 private theorem margin_identity (g : Rate) (l : ℝ) (h : 0 < S.top) :
     margin S g * l = capAt S l + l / S.top * (g.r 40000 - S.budget) := by
   unfold margin capAt State.budget
-  field_simp
-  grind only
+  -- The old-slot budget is proportional to the top depth. Cancel that scale once.
+  rw [mul_sub, ← mul_assoc (l / S.top), ← mul_assoc (l / S.top),
+    mul_right_comm (l / S.top) _ S.top, div_mul_cancel₀ l h.ne', div_eq_mul_inv, div_eq_mul_inv]
+  grobner
 
 namespace Settled
 
@@ -407,7 +412,8 @@ private theorem recede (v : FinPlace K) (T : Test K S.P.env) (ht : T.Taps) {anch
   have r := h.record.recession v T ht l hn hl
   have hr0 := div_nonneg hn h.ready.top_pos.le
   have hr1 := sub_nonneg.mpr ((div_le_one h.ready.top_pos).mpr hl)
-  linear_combination (norm := grind only) r + shallow_bound + (1-l/S.top)*moved + (l/S.top)*bare
+  linear_combination (norm := (apply le_of_eq; grobner))
+    r + shallow_bound + (1-l/S.top)*moved + (l/S.top)*bare
 
 theorem far_lower (v : FinPlace K) (hv : v ∉ z.small) :
     S.rebate v.resPrime - margin S g * Echo.depth s.band v.resPrime ≤
@@ -425,7 +431,7 @@ private theorem mixed_lower (v : FinPlace K) (hv : v ∈ z.small) :
   refine le_trans ?_
     (h.recede v _ (S.taps_taps _) hm (h.good.mixedBare v hv)
       z.low_pos.le h.ready.low_le (h.record.near v hv))
-  linear_combination (norm := grind only) h.balanced.low v hv
+  linear_combination (norm := (apply le_of_eq; grobner)) h.balanced.low v hv
 
 theorem near_lower (v : FinPlace K) (hv : v ∈ z.small) :
     v.place.weight * charge s v - (3 * v.place.weight + 1) * ε ≤
@@ -433,7 +439,7 @@ theorem near_lower (v : FinPlace K) (hv : v ∈ z.small) :
         (S.cost C (S.pureTest z.U z.t) - S.cost (W v) (S.flagTest z.U z.t v)) := by
   have hw := v.place.weight_pos
   rw [z.charge_eq]
-  linear_combination (norm := (apply le_of_eq; simp only [State.archivePlus, State.archive]; ring))
+  linear_combination (norm := (apply le_of_eq; unfold State.archivePlus State.archive; grobner))
     (h.record.archivePlus v).trans h.balanced.oldFee + v.place.weight *
     (h.good.sharp + h.record.archive v + h.record.exchange v hv + h.mixed_lower v hv)
 
@@ -444,7 +450,7 @@ private theorem neutral_rhs :
   have hc := h.good.pure
   unfold State.b at hc
   unfold targetR backlog
-  linear_combination (norm := grind only) hc + h.balanced.fee
+  linear_combination (norm := (apply le_of_eq; grobner)) hc + h.balanced.fee
 
 theorem bound : targetL s ≤ targetR s + z.penalty * ε := by
   obtain ⟨P,hd,hb⟩ := h.balanced.solvency
@@ -460,7 +466,7 @@ theorem bound : targetL s ≤ targetR s + z.penalty * ε := by
       mul_le_mul_of_nonneg_left (h.far_lower v ?_) v.place.weight_pos.le
     exact fun hv' => Finset.disjoint_left.mp hd hv' hv
   unfold Scene.penalty
-  linear_combination (norm := grind only)
+  linear_combination (norm := (apply le_of_eq; grobner))
     (add_le_add small large).trans ((h.record.neutral _ hd).trans h.neutral_rhs)
 
 end Settled
@@ -528,7 +534,10 @@ private theorem eventually_solvent (hp : PrimeEstimate.Result) (s : Input K) :
     rw [sub_eq_add_neg]
     exact (add_le_add (add_le_add le_rfl hlog) hlen).trans (by rates))
   rw [Finset.sum_sub_distrib, ← Finset.mul_sum, backlog, rangeOf]
-  linear_combination (norm := grind only) hr' + herr
+  -- Pay both errors before applying the rebate estimate.
+  refine (sub_le_sub_left herr _).trans ?_
+  rw [← sub_sub, ← sub_mul, ← mul_sub]
+  exact sub_le_sub hr' le_rfl
 
 variable [IsGalois ℚ K]
 

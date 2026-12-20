@@ -96,7 +96,11 @@ theorem exists_sorted [Finite C] (q : C → ℤ) (hn : load q = n) (hq : ∀ a, 
     simpa only [← this] using hf.read i
   · rw [not_ne_iff.mp ha]
     simp only [summary, Finset.sum_apply, postAt_apply]
-    grind [Finset.sum_eq_zero]
+    refine Finset.sum_eq_zero fun i _ => ite_eq_right ?_
+    intro he
+    apply ha
+    rw [he]
+    exact (e i).property
 
 end Sparse
 
@@ -137,7 +141,8 @@ def extra (c e ne : ℤ) : Extra → ℤ
 theorem emits_extra {σ : Type} {w k : ℕ} {D : Signals σ} {f : σ → ℤ}
     (u : ℤ) (hu : u.natAbs ≤ 2^k) (hf : Digits w D k f) (hb : ∀ a, (f a).natAbs ≤ 2^k) :
     Codec.bool.option.Emits w D ((k+2)*(k+3)) (fun a => extra u (f a) (-f a)) := by
-  have h : k ≤ (k+2)*(k+3) := (Nat.le_add_right k 2).trans (Nat.le_mul_of_pos_right _ (by omega))
+  have h : k ≤ (k+2)*(k+3) :=
+    (Nat.le_add_right k 2).trans (Nat.le_mul_of_pos_right _ (Nat.succ_pos _))
   refine .dense ?_ ?_ ?_
   · rintro (_|(_|_))
     · exact .const _
@@ -147,7 +152,7 @@ theorem emits_extra {σ : Type} {w k : ℕ} {D : Signals σ} {f : σ → ℤ}
     · exact hu
     · rw [extra, Int.natAbs_neg]; exact hb a
     · exact hb a
-  · exact (Nat.le_add_left _ k).trans (Nat.le_mul_of_pos_left _ (by omega))
+  · exact (Nat.le_add_left _ k).trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos _))
 
 /-- Supply a fixed charge from one pid. -/
 def once {C : Type} (v : C → ℤ) (p : s.pid) : C → ℤ :=
@@ -214,7 +219,8 @@ theorem valid_iff (x : s.Input) (m : Multiset A.Row) :
     A.Valid x m ↔ A.Admits x (A.publicSum m) := by
   rw [admits_iff, publicSum_eq]
   simp only [Sum.elim_inl, Sum.elim_inr, extra, hot, Int.ofNat_le,
-    show -(A.exponent m) ≤ s.D ↔ -(s.D : ℤ) ≤ A.exponent m from by omega]
+    show -(A.exponent m) ≤ s.D ↔ -(s.D : ℤ) ≤ A.exponent m from by
+      rw [← neg_le_neg_iff, neg_neg]]
   exact ⟨fun h => ⟨h.charges, h.size, h.lo, h.hi⟩, fun ⟨c, s, l, h⟩ => ⟨s, l, h, c⟩⟩
 
 theorem load_publicSum (m : Multiset A.Row) : load (A.publicSum m) ≤ load (A.charges m) + 3 := by
@@ -249,7 +255,8 @@ theorem grouped_bound (x : s.Input) (m : Multiset A.Row) (h : A.Valid x m) :
   split
   · rename_i e; rw [e, map_zero, load_zero]; exact Nat.zero_le _
   · refine (A.load_publicSum _).trans ?_
-    grind [load]
+    rw [Nat.mul_add, Nat.mul_one, Nat.add_comm 3]
+    exact Nat.add_le_add_right (Nat.le_mul_of_pos_left _ (by decide : 0 < 3)) _
 
 /-! ## Profiles -/
 
@@ -344,7 +351,8 @@ theorem localize (x : s.Input) (m : Multiset A.Row) (h : A.Valid x m)
   let g := Jobs.fiber A.key m k
   have hg : g.card ≤ block s := A.small.group x m h k
   obtain ⟨h1, h2, h3⟩ := A.public_bounds g hk hg
-  let n : Index s := ⟨load (A.publicSum g) - 1, by omega⟩
+  let n : Index s :=
+    ⟨load (A.publicSum g) - 1, (Nat.sub_lt h1 one_pos).trans_le h2⟩
   let := A.publicCodec.order
   obtain ⟨f, hf, e⟩ := Sparse.exists_sorted _ (n := n.val+1) (Nat.sub_add_cancel h1).symm h3
   let := A.data.row.option.order

@@ -191,18 +191,29 @@ namespace PowerBound
 
 variable {P : WeightedPrices K S I} {x y : Obj K S} {a a' : ℝ} {b b' : I → ℝ}
 
+/-- Fix one representative with local expansions for all its powers. -/
+private lemma use_powers {Q : Prop} (h : PowerBound P x a b) (hx : x ≠ 0)
+    (k : ∀ (X : Type) [Fintype X] (L : Layout S X) (v : X → K),
+      Obj.Res (Raw.of L v).obj x →
+      ∀ d, (∀ n : ℕ, LocalExpansion (L.pow n) (tpow v n) (n*a) (charge d n)
+        (P.within (fun i => n * b i))) → Q) : Q := by
+  obtain ⟨X, tX, L, v, rel, d, g⟩ := h hx
+  exact k X L v rel d g
+
 lemma mono (h : PowerBound P x a b) (ha : a ≤ a') (hb : ∀ i, b i ≤ b' i) :
     PowerBound P x a' b' := by
   intro hx
-  obtain ⟨X, tX, L, v, rel, d, g⟩ := h hx
+  refine h.use_powers hx ?_
+  intro X tX L v rel d g
   exact ⟨X, tX, L, v, rel, d, fun n => (g n).mono
     (by gcongr) le_rfl (fun _ _ h i => (h i).trans
       (mul_le_mul_of_nonneg_left (hb _) (Nat.cast_nonneg _)))⟩
 
 lemma res (h : PowerBound P x a b) (rel : x.Res y) : PowerBound P y a b := by
   intro hy
-  obtain ⟨X, tX, L, v, r, g⟩ := h (rel.ne hy)
-  exact ⟨X, tX, L, v, r.trans rel, g⟩
+  refine h.use_powers (rel.ne hy) ?_
+  intro X tX L v r d g
+  exact ⟨X, tX, L, v, r.trans rel, d, g⟩
 
 private theorem via_obj {α β} (eq : (Raw.of L v).obj = (Raw.of M z).obj) (ne : (Raw.of L v).obj ≠ 0)
     (h : LocalExpansion M z α β W) : LocalExpansion L v α β W := by
@@ -212,8 +223,10 @@ private theorem via_obj {α β} (eq : (Raw.of L v).obj = (Raw.of M z).obj) (ne :
 lemma mul (hx : PowerBound P x a b) (hy : PowerBound P y a' b') :
     PowerBound P (x*y) (a+a') (fun i => b i + b' i) := by
   intro hn
-  obtain ⟨X, tX, L, v, r, c, g⟩ := hx (left_ne_zero_of_mul hn)
-  obtain ⟨Y, tY, M, z, s, d, h⟩ := hy (right_ne_zero_of_mul hn)
+  refine hx.use_powers (left_ne_zero_of_mul hn) ?_
+  intro X tX L v r c g
+  refine hy.use_powers (right_ne_zero_of_mul hn) ?_
+  intro Y tY M z s d h
   refine ⟨X × Y, inferInstance, L.prod M, tmul v z, r.mul s, c+d, fun n => ?_⟩
   rw [charge_add, mul_add]
   refine via_obj ?_ ?_ ((g n).prod (h n) ?_)
@@ -275,7 +288,8 @@ private theorem liquidity_core [Fintype S] (h : PowerBound P x a b) (hx : x ≠ 
       HasSpanBound (x^n) (n*a + e) e (P.within (fun i => n * b i)) := by
   obtain ⟨r, rfl⟩ := x.exists_rep
   let := Fintype.ofFinite r.X
-  obtain ⟨X, tX, L, v, rel, c, g⟩ := h hx
+  refine h.use_powers hx ?_
+  intro X tX L v rel c g
   have : Nonempty X := ⟨(Raw.exists_ne (rel.ne hx)).choose⟩
   obtain ⟨d, p⟩ := liquid_power (Obj.res_obj.mp rel)
   refine ⟨c+d, fun n => ?_⟩

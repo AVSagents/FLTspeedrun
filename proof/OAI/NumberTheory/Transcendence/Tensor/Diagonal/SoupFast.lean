@@ -273,7 +273,9 @@ theorem embed (h : c.Emits w S k q) (send : σ → C → D) (h_inj : ∀ x, Func
   by_cases hb : b ∈ Set.range (send x)
   · obtain ⟨a,rfl⟩ := hb
     simpa only [(h_inj x).eq_iff, h_send] using r.apply x a
-  · grind [Finset.sum_eq_zero]
+  · rw [h_zero x b hb]
+    symm
+    exact Finset.sum_eq_zero fun i _ => ite_eq_right fun he => hb ⟨_, he.symm⟩
 
 theorem inl (h : c.Emits w S k q) (d : Codec D) :
     (c.sum d).Emits w S k (fun x => Sum.elim (q x) 0) := by
@@ -301,7 +303,8 @@ theorem tag (h : c.Emits w S k q) {u : σ → D} (hu : d.Easy w S k u) :
   apply h.embed (fun x a => (u x,a)) (fun _ _ _ he => congrArg Prod.snd he)
   · exact fun _ hf => hu.prod hf
   · simp
-  · grind
+  · rintro x ⟨a, b⟩ hn
+    exact ite_eq_right fun he => hn ⟨b, Prod.ext he.symm rfl⟩
 
 /-- Sparsity in any state. -/
 theorem support_bound (h : c.Emits w S k q) (x : σ) : load (q x) ≤ k := by
@@ -346,7 +349,12 @@ theorem load_add_le (q q' : C → ℤ) : load (q+q') ≤ load q + load q' := by
   let := Fintype.ofFinite C
   rw [load_eq_sum, load_eq_sum, load_eq_sum, ← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun a _ => ?_
-  grind [Pi.add_apply]
+  by_cases h : q a = 0
+  · simp [h]
+  · rw [ite_eq_left h]
+    split
+    · exact Nat.le_add_right ..
+    · exact Nat.zero_le _
 
 theorem load_finset_sum_le (s : Finset D) (q : D → C → ℤ) :
     load (∑ i ∈ s, q i) ≤ ∑ i ∈ s, load (q i) := by

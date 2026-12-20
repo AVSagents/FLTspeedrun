@@ -202,20 +202,23 @@ theorem Clip.high_bound {B L w N : ℕ} {d : ℤ} {e : I → ℤ} (h : Clip B L 
   have cost := s.trans (add_le_add le_rfl (c.trans_eq (mul_comm ..)))
   constructor
   · have hz : 0 ≤ (#{i | bit ≤ e i} : ℤ)*bit := by unfold bit; positivity
-    rw [neg_mul, neg_mul, neg_mul, mul_assoc (2:ℤ), mul_assoc (2:ℤ), two_mul]
-    omega
+    rw [neg_mul, neg_mul, neg_mul, mul_assoc (2:ℤ), mul_assoc (2:ℤ), two_mul, neg_add]
+    exact add_le_add input (neg_le_iff_add_nonneg.mpr (hz.trans cost))
   -- Every high factor costs at least 2BLw, and the total budget is 2LwN.
   have total : (#{i | bit ≤ e i} : ℤ)*bit ≤ 2*((L:ℤ)*w*N) := by
-    have := h.2.2
     rw [two_mul]
-    omega
+    refine cost.trans (add_le_add ?_ le_rfl)
+    rw [← sub_nonpos, sub_eq_add_neg, add_comm]
+    exact (add_le_add input le_rfl).trans h.2.2
   rw [← Int.ofNat_le, Int.natCast_mul]
   apply le_of_mul_le_mul_left _ (show 0 < 2*(L : ℤ)*w by positivity)
   unfold bit at total
   convert total using 1 <;> ac_rfl
 
 theorem Near.omit_pos {d : ℤ} (hd : 0 < d) (v : ℤ) : Near 0 (2 ^ d * v) 0 := by
-  obtain ⟨n,hn⟩ : ∃ n : ℕ, d = n + 1 := ⟨(d - 1).toNat, by omega⟩
+  obtain ⟨n,hn⟩ : ∃ n : ℕ, d = n + 1 := by
+    refine ⟨(d - 1).toNat, ?_⟩
+    rw [Int.toNat_of_nonneg (sub_nonneg.mpr (show 1 ≤ d from hd)), sub_add_cancel]
   refine ⟨2 ^ n * v, ?_⟩
   rw [hn, zpow_add_one₀ (by norm_num : (2:ℝ) ≠ 0), zpow_natCast]
   push_cast
@@ -242,8 +245,9 @@ private theorem factor_bounds (B C L w : ℕ) (hB : 0 < B) (hL : 8*B*(C+2) ≤ L
         ≤ 2 ^ ((C:ℤ)*w + 1) := by
   have hL' : 8*(B:ℤ)*(C+2)*w ≤ L*w := by exact_mod_cast Nat.mul_le_mul_right w hL
   have hB' : (C:ℤ)*w ≤ B*(C+2)*w := by
-    rw [← one_mul (C:ℤ)]
-    gcongr <;> omega
+    apply mul_le_mul_of_nonneg_right _ (Int.natCast_nonneg _)
+    have h₂ : (C:ℤ) ≤ C + 2 := le_add_of_nonneg_right (by decide)
+    exact h₂.trans (le_mul_of_one_le_left (by positivity) (by exact_mod_cast hB))
   have low :
       |∑ j with 2*e j ≤ -(L:ℤ)*w, (2:ℝ) ^ e j * (v j : ℝ)|
         ≤ 2 ^ (-(2*(B:ℤ)*(C+2)*w)) := by
@@ -258,7 +262,8 @@ private theorem factor_bounds (B C L w : ℕ) (hB : 0 < B) (hL : 8*B*(C+2) ≤ L
     · grind
   constructor
   · apply le_trans low (zpow_le_zpow_right₀ (by norm_num) _)
-    linarith_grobner only [show 0 ≤ (C:ℤ)*w by positivity]
+    rw [sub_eq_add_neg]
+    exact le_add_of_nonneg_left (by positivity)
   · rw [← sum_filter_add_sum_filter_not univ (fun j => 2*e j ≤ -(L:ℤ)*w)] at he
     rw [← sub_eq_of_eq_add' he, zpow_add_one₀ (by norm_num : (2:ℝ) ≠ 0), mul_two]
     rw [← zpow_natCast, Int.natCast_mul] at hx
@@ -314,15 +319,22 @@ theorem clip_prod [DecidableEq I] {J : I → Type} [∀ i, Fintype (J i)] (B C L
       refine payment.trans ((le_of_eq ?_).trans
         (le_sub_iff_add_le.mpr (add_le_of_nonpos_right hd)))
       ac_rfl
-    · have h2 : 2*(C+2) ≤ L := (Nat.mul_le_mul_right _ (by omega : 2 ≤ 8*B)).trans hL
+    · have h₀ : 2 ≤ 8*B := (show 2 ≤ 8 by decide).trans (Nat.le_mul_of_pos_right _ hB)
+      have h2 : 2*(C+2) ≤ L := (Nat.mul_le_mul_right _ h₀).trans hL
       have bound : budget ≤ L*(w:ℤ)*N := by
         unfold budget
         exact_mod_cast Nat.mul_le_mul_right N (Nat.mul_le_mul_right w h2)
       rw [neg_mul, neg_mul] at deep
       have fee : 0 ≤ (S.card:ℤ)*(2*B*(C+2)*w) := by positivity
-      omega
+      have hd' := neg_le_neg (le_of_not_ge deep)
+      rw [neg_neg] at hd'
+      rw [sub_eq_add_neg]
+      exact bound.trans (hd'.trans (le_add_of_nonneg_left fee))
   push_cast
   have paid := charge.trans cover
-  omega
+  rw [sub_le_iff_le_add]
+  refine (le_sub_iff_add_le.mpr paid).trans_eq ?_
+  simp only [sub_eq_add_neg]
+  rw [add_comm (_ + -d), add_comm _ (-d), ← add_assoc]
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

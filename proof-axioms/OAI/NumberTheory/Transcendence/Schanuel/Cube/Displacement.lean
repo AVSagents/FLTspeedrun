@@ -34,7 +34,8 @@ variable (D : Frame v r b t X) {x : ι → ℕ} (i j : ι)
 include D in
 lemma tol_pos : 0 < t := r.hpos.trans_le D.tol
 
-lemma m_pos : 0 < D.m := by grind [D.twice, N_pos]
+lemma m_pos : 0 < D.m :=
+  Nat.pos_of_mul_pos_left ((N_pos r b).trans_le D.twice)
 
 def reach (v : ι → Vec) (i : ι) (t : ℝ) : ℝ := ‖v i‖ + t * extent v + t*t
 
@@ -64,17 +65,20 @@ lemma reach_and_pot (hx : x ∈ box ι D.m) :
       rw [← Real.norm_of_nonneg (show 0 ≤ (r.n:ℝ) from r.pos_real.le), ← norm_smul]
       exact dist_le_norm_add_norm ..
     have e : r.h * ‖u‖ ≤ t * extent v := mul_le_mul D.tol hu (norm_nonneg _) ht.le
-    linear_combination (norm := grind only) e + r.h*h + ‖v i‖ * r.n_mul_h
+    refine (mul_le_mul_of_nonneg_left h hr.le).trans ?_
+    rw [mul_add, ← mul_assoc, mul_comm r.h (r.n : ℝ), r.n_mul_h, one_mul, add_comm]
+    exact add_le_add_right e _
   have ha'' : r.h*a ≤ reach v i t := ha'.trans (le_add_of_nonneg_right (by positivity))
   have hd' : r.h * d ≤ reach v i t := by
     have e : r.h*(d-a) ≤ t*t :=
       (mul_le_mul_of_nonneg_left (le_trans (le_abs_self _) diff) hr.le).trans
         (mul_le_mul_of_nonneg_right D.tol ht.le)
-    grind [reach]
+    rw [mul_sub, sub_le_iff_le_add'] at e
+    exact e.trans (add_le_add_left ha' _)
   refine ⟨hd', ?_⟩
   refine (abs_sub_le _ (r.h * a^2) _).trans (add_le_add ?_ ?_)
   · change |r.h * d^2 - _| ≤ _
-    rw [show r.h * d^2 - r.h * a^2 = (d-a)*(r.h*d+r.h*a) by grind only,
+    rw [show r.h * d^2 - r.h * a^2 = (d-a)*(r.h*d+r.h*a) by grobner,
       abs_mul, abs_of_nonneg (show 0 ≤ r.h*d+r.h*a by positivity)]
     exact mul_le_mul diff (add_le_add hd' ha'') (by positivity) ht.le
   · have e : r.h * a^2 - trend v r b i x = r.h * ‖u‖^2 := by
@@ -156,7 +160,8 @@ lemma loss_avg : (𝔼 x ∈ grid ι D.m, D.loss x i) ≤ lossBound v i t := by
   have hl := expect_le ne (fun x hx => D.loss_step i hx)
   rw [expect_add_distrib] at hl
   have hp := (abs_le.mp (D.mean_progress i i)).1
-  grind [real_inner_self_eq_norm_sq]
+  rw [real_inner_self_eq_norm_sq] at hp
+  linarith_grobner only [hl, hp]
 
 def skew (i j : ι) (x : ι → ℕ) : ℝ :=
   D.progress i i x + D.progress j j x - D.progress i j x - D.progress j i x
@@ -170,7 +175,9 @@ lemma skew_avg :
   have jj := (abs_le.mp (D.mean_progress j j)).1
   have ij := (abs_le.mp (D.mean_progress i j)).2
   have ji := (abs_le.mp (D.mean_progress j i)).2
-  grind [real_inner_self_eq_norm_sq, real_inner_comm]
+  rw [real_inner_self_eq_norm_sq] at ii jj
+  rw [real_inner_comm] at ji
+  linarith_grobner only [ii, jj, ij, ji]
 
 lemma skew_le (x : ι → ℕ) :
     D.skew i j x / 2 ≤ (D.loss x i + D.pair x i j + D.loss x j) * (dist (v i) (v j) + t) := by
@@ -178,13 +185,13 @@ lemma skew_le (x : ι → ℕ) :
   let c := D.g (x + step j 1)
   have he : D.skew i j x / 2 = N r b * r.h * cross a c (D.F i) (D.F j) := by
     unfold skew progress pot cross a c
-    grind only
+    grobner
   have ht := D.tol_pos
   have hr := r.hpos
   calc
     _ ≤ N r b * r.h * (dist a c * dist (D.F i) (D.F j)) :=
       he.trans_le (mul_le_mul_of_nonneg_left (cross_le ..) (by positivity))
-    _ = (N r b * dist a c) * (r.h * dist (D.F i) (D.F j)) := by grind only
+    _ = (N r b * dist a c) * (r.h * dist (D.F i) (D.F j)) := by grobner
     _ ≤ _ := by
       refine mul_le_mul ?_ (D.span ..) (by positivity) ?_
       · simp only [loss, pair, ← mul_add]
@@ -247,7 +254,8 @@ lemma billBound_zero (v : ι → Vec) : billBound v 0 = 0 := by
   have herr (i : ι) : err v i 0 = 0 := by simp [err]
   have hl (i : ι) : lossBound v i 0 = 0 := by
     rw [lossBound, herr]
-    grind [reach]
+    simp only [reach, zero_mul, add_zero, mul_zero]
+    rw [← two_mul, sub_self, Real.sqrt_zero]
   simp [billBound, pairBound, herr, hl]
 
 end Frame
@@ -386,7 +394,9 @@ lemma Net.bound (h : Net v A) (a b) :
 
 lemma le_tol {C : ℝ} (hc : 0 ≤ C) (v : ι → Vec) (r : Batch) : r.h ≤ tol v C r.h := by
   have hw := extent_nonneg v
-  exact le_mul_of_one_le_right r.hpos.le (by linarith_grobner)
+  refine le_mul_of_one_le_right r.hpos.le ?_
+  exact ((one_le_two : (1 : ℝ) ≤ 2).trans (le_add_of_nonneg_left (by positivity))).trans
+    (le_add_of_nonneg_right (by positivity))
 
 private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ} (hm : m ≤ N r b) (hm2 : N r b ≤ 2*m)
     (hl : ∃ k : ℕ, l = 2^k) (hd : ∃ d, l = d*b.n) (pad : m+l ≤ N r b + b.n)
@@ -438,7 +448,9 @@ private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ} (hm : m ≤ N r 
     have ha z (hz : z ∈ box ι (m+l)) :
         dist (refPos r v (mark r b z)) (pos v (N r b) z) ≤ r.h * extent v := by
       rw [er z hz]
-      exact (cell_dist b.pos v r.side z).trans (by grind [r.inv_side, mul_le_mul_of_nonneg_right])
+      refine (cell_dist b.pos v r.side z).trans ?_
+      rw [r.inv_side]
+      exact mul_le_mul_of_nonneg_right r.sq_le (extent_nonneg v)
     have hg0 : dist (g x) (A (mark r b x)) ≤ r.h * (C+1+3*extent v) := by
       refine hs (fun g => dist (g x) (A (mark r b x)) ≤ _) (fun y hy => ?_)
         (fun u v hu hv => midpoint_mem hu hv)
@@ -477,17 +489,18 @@ lemma Net.lower [Space X] (h : Net v A) {C : ℝ} (hc : 0 ≤ C) {f : Mesh ι X}
     ∃ D : Frame v r b (tol v C r.h) X,
       D.m = core r b ∧ D.F = A ∘ far r ∧ Smooth (L r b) f D.g := by
   refine h.frame_aux (core_le ..) (core_twice ..) (L_pow ..)
-    ⟨r.n,rfl⟩ (by rw [core_L]; omega) (by rw [L_div_N]; exact r.sq_le)
+    ⟨r.n,rfl⟩ (by rw [core_L]; exact Nat.le_add_right ..) (by rw [L_div_N]; exact r.sq_le)
     (L_div_N ..).le hc ?_
   rw [core_L, L_div_N]
-  exact fun x hx => (hf x hx).trans_eq (by grind only)
+  exact fun x hx => (hf x hx).trans_eq (by grobner)
 
 /-- Frame for the upper price estimate. Interpolate directly on the
 anchors by smoothing with a step of one cell. -/
 lemma Net.upper [Space X] (h : Net v A) (b : Batch) {C : ℝ} (hc : 0 ≤ C) :
     ∃ D : Frame v r b (tol v C r.h) X,
       D.m = N r b ∧ D.F = A ∘ far r ∧ Smooth b.n (A ∘ mark r b) D.g := by
-  refine h.frame_aux le_rfl (by omega) b.pow ⟨1,(one_mul _).symm⟩ le_rfl
+  refine h.frame_aux le_rfl (by rw [two_mul]; exact Nat.le_add_right ..)
+    b.pow ⟨1,(one_mul _).symm⟩ le_rfl
     (cell_div_N ..).ge ((cell_div_N ..).trans_le r.sq_le) hc ?_
   intro x _
   rw [Function.comp_apply, dist_self]

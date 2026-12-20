@@ -62,7 +62,8 @@ theorem Fast.test_image_exists (hc : c.Fast w k) (hf : d.Easy w c.src p f)
   constructor
   · rintro ⟨⟨x, hx, h⟩, h'⟩
     exact ⟨x, d.inj (funext fun i => by rw [← he, hx, h']), h⟩
-  · grind
+  · rintro ⟨x, rfl, h⟩
+    exact ⟨⟨x, (hgf x).symm, h⟩, fun i => by rw [hgf, he]⟩
 
 theorem Fast.test_image (hc : c.Fast w k) (hf : d.Easy w c.src p f)
     (hb : c.Easy w (d.ofFn f) q id) :
@@ -76,7 +77,8 @@ theorem Fast.digits_extend (hc : c.Fast w k) (hf : d.Easy w c.src p f)
   apply test_bit_iff.mp
   refine (hc.test_image_exists hf hb (hz i).test).congr fun y => ?_
   by_cases hy : ∃ x, f x = y
-  · grind [hb.injective.eq_iff, hb.injective.extend_apply]
+  · obtain ⟨x, rfl⟩ := hy
+    simp [hb.injective.eq_iff, hb.injective.extend_apply]
   · rw [Function.extend_apply' _ _ _ hy]
     simp [show ∀ x, f x ≠ y from not_exists.mp hy]
     exact Nat.zero_testBit _
@@ -236,11 +238,14 @@ theorem realize (hn : width c k q ≤ n) (hq : max 4 w ≤ q) (hk : 0 < k)
       obtain ⟨i, hi⟩ := (pair c k).surjective (j, l)
       obtain ⟨t, i', ht, he⟩ := of_decide_eq_true (ha i)
       unfold request at he
-      have hp := patch_injective _ he
-      exact ⟨t, ⟨ht, by grind⟩, ht, by grind⟩
+      -- The address fixes the same column pair for both words.
+      obtain ⟨rfl, words⟩ := Prod.mk.inj (patch_injective _ he)
+      rw [hi] at words
+      exact ⟨t, ⟨ht, (Prod.mk.inj words).1⟩, ht, (Prod.mk.inj words).2⟩
     obtain ⟨he, hs⟩ := hH E hE x (by
       rintro _ (⟨i, rfl⟩|⟨b, rfl⟩)
-      · exact ⟨.inl i, fun _ ht => congrFun ht.2 ⟨0, by omega⟩⟩
+      · have h₀ : 0 < q := lt_of_lt_of_le (by decide : 0 < 4) ((le_max_left ..).trans hq)
+        exact ⟨.inl i, fun _ ht => congrFun ht.2 ⟨0, h₀⟩⟩
       · exact ⟨.inr ⟨0, hk⟩, fun _ _ => rfl⟩)
       y (fun l => ⟨.inr l, fun _ ht => ht.2⟩)
     obtain ⟨i, hi⟩ := hs _ rfl

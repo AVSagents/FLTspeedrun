@@ -109,9 +109,14 @@ theorem sound_tensor (hx : x.Sound) (hy : y.Sound) : (x.tensor y).Sound where
   tri := by
     rintro σ ⟨a,a'⟩ ⟨b,b'⟩ h
     simp only [tensor, Matrix.kronecker_apply, mul_ne_zero_iff] at h ⊢
-    have := hx.tri _ _ _ h.1
-    have := hy.tri _ _ _ h.2
-    grind
+    -- Each moving coordinate strictly lowers the rank and never lowers depth.
+    rcases hx.tri _ _ _ h.1 with rfl | ⟨hl, dl⟩
+    · rcases hy.tri _ _ _ h.2 with rfl | ⟨hr, dr⟩
+      · exact Or.inl rfl
+      · exact Or.inr ⟨add_lt_add_right hr _, add_le_add le_rfl dr⟩
+    · rcases hy.tri _ _ _ h.2 with rfl | ⟨hr, dr⟩
+      · exact Or.inr ⟨add_lt_add_left hl _, add_le_add dl le_rfl⟩
+      · exact Or.inr ⟨add_lt_add hl hr, add_le_add dl dr⟩
   total := by
     intro σ
     simp only [tensor, Fintype.sum_prod_type, Finset.sum_add_distrib, hy.total,
@@ -181,9 +186,11 @@ theorem row_tensor (top : ℝ) (a : A × A') :
   have shift (p : Prop) [Decidable p] (b f h : ℝ) :
       (if p then b * (top - (f + h)) else 0) =
       (if p then b * (top - f) else 0) - (if p then b else 0) * h := by
-    split <;> grind only
+    split
+    · rw [← sub_sub, mul_sub]
+    · rw [zero_mul, sub_zero]
   simp only [add_comm (x.h a.1), shift, Finset.sum_sub_distrib, ← Finset.sum_mul]
-  grind only
+  grobner
 
 theorem pred_tensor [Nonempty A] (top : ℝ) :
     Fintype.card A' * ((x.tensor y).pred top - x.pred top) =
@@ -197,7 +204,7 @@ theorem pred_tensor [Nonempty A] (top : ℝ) :
     Finset.card_univ, nsmul_eq_mul, ← Finset.mul_sum, Finset.expect_add_distrib]
   rw [Fintype.expect_const]
   simp only [← Finset.mul_expect, ← Finset.expect_mul]
-  grind only
+  rw [add_assoc, add_sub_cancel_left, add_assoc]
 
 omit [Fintype A] in
 theorem active_const (a : A) (c : ℝ) :
@@ -239,7 +246,9 @@ theorem pred_erase (top B H : ℝ) (hB : 0 ≤ B) (hb : ∀ j, (x.reb j).slot.ba
   simp only [← x.active_const, row, Fintype.sum_empty, add_zero, erase]
   refine add_le_add le_rfl (Finset.sum_le_sum fun j _ => ?_)
   rw [hb]
-  grind [mul_le_mul_of_nonneg_left, le_rfl]
+  split
+  · exact mul_le_mul_of_nonneg_left (sub_le_sub_left (hh j a) _) (mul_nonneg two_pos.le hB)
+  · exact le_rfl
 
 /-- Scalar frame, to start the process. -/
 def root (H w : ℝ) : Frame K Unit Empty where
@@ -286,7 +295,7 @@ def shift (D : ℕ) (i : Letter m) : ℝ := 2 * (inc i * log D)
 
 theorem shift_eq (D : ℕ) (i : Letter m) : shift D i = 4 * log D + Act.logScale (-2 * log D) i := by
   cases i <;> simp only [shift, inc, Act.logScale, Sum.elim_inl, Sum.elim_inr] <;>
-    push_cast <;> grind only
+    push_cast <;> grobner
 
 /-- A move producing a sound frame. One may ask for marker
 credit at increment `t` if the X rows of the inverse matrix
@@ -346,7 +355,8 @@ theorem sound : (a.frame b).Sound where
     intro σ i
     simp only [frame, shift_eq, mul_add, exp_add]
     refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_left (a.vol.norm_sq σ i) (exp_pos _).le)
-    grind [Finset.mul_sum, Finset.sum_congr]
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun j _ => (mul_left_comm ..)
 
 theorem slots (i : Letter s.m) :
     (a.frame b).slots i = if a.mark then currentSlots s b i else 0 := by
@@ -380,7 +390,7 @@ theorem sum_row (top : ℝ) :
     refine Finset.sum_congr rfl fun i _ => ?_
     simp only [frame, Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul, Finset.card_univ,
       Embeddings.card]
-    grind only
+    rw [mul_add, mul_comm ((a.act.h) i) _]
   · change (∑ i, ∑ j, if i ∈ ((a.frame b).reb j).active then 2 * b.len * (top - a.t) else 0) = _
     simp only [Frame.active_const, ← Finset.mul_sum, ← Nat.cast_sum, a.count]
     split <;> simp
@@ -415,7 +425,7 @@ def idle (s : Input K) (D : ℕ) : Move s D where
   mark := false
   t := 0
   unit := Act.idle_unit
-  cover := by simp
+  cover := fun h => Bool.noConfusion h
 
 /-- Negative (opposite) move. -/
 def neg {U t : ℝ} {T : Trans s} (v : (Act.neg s U t T).Vol (-2 * log D)) : Move s D where
@@ -424,7 +434,7 @@ def neg {U t : ℝ} {T : Trans s} (v : (Act.neg s U t T).Vol (-2 * log D)) : Mov
   mark := false
   t := 0
   unit := Act.neg_unit ..
-  cover := by simp
+  cover := fun h => Bool.noConfusion h
 
 /-- Pure move, including markers. -/
 def pure {U t : ℝ} (htu : t ≤ U) (v : (Act.pure s U t).Vol (-2 * log D)) : Move s D where

@@ -233,7 +233,8 @@ theorem pot_scale (I : Sector) (h : ℝ) (hs : 0 < s) {t : ℝ} (ht : 0 < t) :
   rcases le_total t 1 with ht1|ht1
   · exact pot_scale_small L I h hs ht ht1
   have he := pot_scale_small L I (t*h) (mul_pos ht hs) (inv_pos.mpr ht) (inv_le_one_of_one_le₀ ht1)
-  grind
+  rw [inv_mul_cancel_left₀ ht.ne', inv_mul_cancel_left₀ ht.ne'] at he
+  rw [he, mul_inv_cancel_left₀ ht.ne']
 
 /-- Curvature is dominated by total curvature. -/
 theorem pot_curvature (I : Sector) (h k : ℝ) (hs : 0 < s) {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) :
@@ -332,12 +333,17 @@ private theorem fee_budget (hm : 1 < m) (a : Finset Bool) : ∑ b ∈ a, exp (-f
 
 private theorem fee_mean (hm : 1 < m) : (∑' z : Fin m, fee m (bit z)) / m = bitFee m := by
   cases m with
-  | zero => omega
+  | zero => exact ((Nat.not_lt_zero _) hm).elim
   | succ m =>
     rw [tsum_fintype, Fin.sum_univ_succ]
-    simp [fee, bit, bitFee, negMulLog]
-    field_simp
-    grobner
+    -- The duplicate label has probability 1/(m+1). The other m labels
+    -- jointly have the complementary probability.
+    have share : (m : ℝ) / (m+1) = 1 - ((m : ℝ)+1)⁻¹ := by
+      have h : (m : ℝ)+1 ≠ 0 := by positivity
+      rw [← one_div, eq_sub_iff_add_eq, ← add_div, div_self h]
+    simp [fee, bit, bitFee, negMulLog, -Real.log_inv, -neg_mul, -mul_neg]
+    rw [add_div, div_eq_inv_mul, neg_div, mul_div_right_comm, share, ← neg_mul, neg_sub,
+      mul_neg, neg_mul]
 
 private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
     (Read.tap (up h) (fun _ => bit) : Test L.series I (fun _ => Fin m)).Bound ⊥
