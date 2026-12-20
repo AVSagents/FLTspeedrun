@@ -1,14 +1,10 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.PowerPrice.Trial
 public import OAI.NumberTheory.Beal.PowerPrice.Penalty
-
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.PowerPrice
 open Real Finset
 open scoped BigOperators RealInnerProductSpace
-
 private lemma sign_energy {ν ι : Type} [Fintype ι] [Fintype (ν → Bool)]
     (v : ι → ν) (hv : Function.Injective v) (z : ι → ℂ) :
     (𝔼 d : ν → Bool, ‖∑ i, if d (v i) then -z i else z i‖ ^ 2) = ∑ i, ‖z i‖ ^ 2 := by
@@ -34,9 +30,7 @@ private lemma sign_energy {ν ι : Type} [Fintype ι] [Fintype (ν → Bool)]
   · simp
 
 open Gauss
-
 variable {K A X S : Type} {ι : S → Type} [Field K] [Field A]
-
 @[expose] public def Rig.RMS [∀ s, Fintype (ι s)] [NumberField K] [Fintype X]
     (R : Rig A X ι) (e : K →+* A) (ρ : (K →+* ℂ) → ∀ s, ι s → ℝ) : Prop :=
   ∃ B : (K →+* ℂ) → S → ℝ,
@@ -50,27 +44,21 @@ variable {K A X S : Type} {ι : S → Type} [Field K] [Field A]
 
 @[simp] public lemma charges_zero (m : S → ℝ) (α b ε : ℝ) (s : S) :
     charges m α b ε s 0 = 0 := by simp [charges]
-
 private def signed (z : Var X ι → ℂ) (d : Var X ι → Bool) (j : Var X ι) :=
   if d j then -z j else z j
-
 private def radius (ρ : ∀ s, ι s → ℝ) (m : S → ℝ) (α b : ℝ) : Var X ι → ℝ :=
   extend X (fun s i => α + ρ s i) (charges m α b (-b))
 
 variable [∀ s, Fintype (ι s)] (R : Rig A X ι)
-
 section Single
-
 variable (σ : A →+* ℂ) {ρ : ∀ s, ι s → ℝ} {m : S → ℝ} {α b : ℝ}
   {z : Var X ι → ℂ} (hz : ∀ j, ‖z j‖ = exp (radius ρ m α b j))
 include hz
-
 private lemma entry [Fintype S] [Finite X] [Nonempty X] (d : Var X ι → Bool) (x : X)
     (s : S) (k : Fin (Nat.card X)) (hb : 0 < b) (hm : 0 < m s) :
     ‖MvPolynomial.eval₂Hom σ (signed z d) (R.trial.coeff s k x)‖ ≤
       exp (b * (m s * exp (-2*α)) / 2 * ‖R.signal σ (sig (signed z d)) s x‖ ^ 2) := by
-  have h : ‖mark (signed z d) s k‖ =
-      exp (-b * pen (m s * exp (-2*α)) b k.val) := by
+  have h : ‖mark (signed z d) s k‖ = exp (-b * pen (m s * exp (-2*α)) b k.val) := by
     unfold mark
     split
     · rename_i h
@@ -83,15 +71,13 @@ private lemma entry [Fintype S] [Finite X] [Nonempty X] (d : Var X ι → Bool) 
   exact pow_le (by positivity) hb _ (norm_nonneg _)
 
 variable [Fintype (Var X ι → Bool)]
-
 private lemma energy (x : X) (s : S) :
     (𝔼 d, ‖R.signal σ (sig (signed z d)) s x‖ ^ 2) =
       exp (2 * α) * ∑ i, exp (2 * ρ s i) * ‖σ (R.coeff s i x)‖ ^ 2 := by
   simp only [Rig.signal, sig, signed, ite_mul, neg_mul]
   rw [sign_energy, mul_sum]
   · refine sum_congr rfl fun i _ => ?_
-    rw [norm_mul, mul_pow, hz,
-      show radius (X:=X) ρ m α b _ = α + ρ s i from rfl]
+    rw [norm_mul, mul_pow, hz, show radius (X:=X) ρ m α b _ = α + ρ s i from rfl]
     simp only [sq, two_mul, exp_add]; ac_rfl
   · intro i j h
     simpa using h
@@ -106,16 +92,12 @@ private lemma average [Fintype X] (s : S) {B : ℝ} (hb : 0 < b) (hm : 0 < m s)
   refine Eq.trans_le ?_ (mul_le_mul_of_nonneg_left
     (mul_le_mul_of_nonneg_left h (by positivity)) hb.le)
   field_simp
-
 end Single
 
 /-- Weights in the initial rig. -/
-@[expose] public def wt (Q : ∀ s, ι s → ℝ) (b : ℝ) (s : S) (i : ι s) :=
-  Q s i / b
-
+@[expose] public def wt (Q : ∀ s, ι s → ℝ) (b : ℝ) (s : S) (i : ι s) := Q s i / b
 /-- How the weight numerators shift with the torus radii. -/
-@[expose] public def shift (Q : ∀ s, ι s → ℝ) (κ α : ℝ) (ρ : ∀ s, ι s → ℝ)
-    (s : S) (i : ι s) :=
+@[expose] public def shift (Q : ∀ s, ι s → ℝ) (κ α : ℝ) (ρ : ∀ s, ι s → ℝ) (s : S) (i : ι s) :=
   Q s i + κ * (α + ρ s i)
 
 /-- Construct admissible torus bounds for the cancellation product formula step. -/
@@ -148,9 +130,6 @@ public lemma arch_exists [NumberField K] [Fintype S] [Fintype X] [Nonempty X]
     ‖R.signal σ (sig (signed z d)) s x‖ ^ 2, ?_, ?_⟩
   · intro d x k
     rw [exp_sum]
-    exact prod_le_prod₀ (fun _ _ => norm_nonneg _)
-      (fun s _ => entry R σ hz d x s (k s) hb (hm s))
-  · simp_rw [expect_sum_comm]
-    exact sum_le_sum fun s _ => average R σ hz s hb (hm s) (hB σ s)
-
+    exact prod_le_prod₀ (fun _ _ => norm_nonneg _) (fun s _ => entry R σ hz d x s (k s) hb (hm s))
+  · simpa only [expect_sum_comm] using sum_le_sum fun s _ => average R σ hz s hb (hm s) (hB σ s)
 end OAI.NumberTheory.Beal.PowerPrice

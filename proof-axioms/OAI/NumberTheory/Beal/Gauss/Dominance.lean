@@ -1,9 +1,6 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.Mirror
-
 @[expose] public noncomputable section
-
 /-!
 ## Tensor presentations of trials and batches
 
@@ -13,35 +10,25 @@ For batches take products first and sum only over prescribed assignment words.
 -/
 
 namespace OAI.NumberTheory.Beal.Gauss.Trial
-
 open Cone OAI.NumberTheory.ExtendedRiemannHypothesis
-
 variable {A B ν X : Type} [Field A] [Field B]
     (T : Trial A ν X)
 
-abbrev gears : Fam (MvPolynomial ν A) X :=
-  Fam.tpi (fun s => .atom (T.site s) (T.coeff s))
-
+abbrev gears : Fam (MvPolynomial ν A) X := Fam.tpi (fun s => .atom (T.site s) (T.coeff s))
 theorem gears_unit : ∃ k, ∀ x, T.gears.coeff x k = 1 := by
   choose k hk using T.unit
   exact ⟨k, fun x => Finset.prod_eq_one (fun s _ => hk s x)⟩
 
 variable [Finite X] (R : Rows X) (r : ℝ)
-
 def listen : View Plane X := T.tap ⊔ R.backs r
 
 omit [Finite X] in
 theorem listen_sep : (T.listen R r).Separates := fun _ _ h =>
   T.sep _ _ fun a => (h a).1
-
-def tape : Fam (MvPolynomial ν A) X :=
-  (Fam.view _ (T.listen R r)).tmul T.gears
+def tape : Fam (MvPolynomial ν A) X := (Fam.view _ (T.listen R r)).tmul T.gears
 
 variable {n : ℕ}
-
-def batchTape (s : Finset (Fin n → X)) :=
-  (T.tape R r).batch s
-
+def batchTape (s : Finset (Fin n → X)) := (T.tape R r).batch s
 theorem tape_ne [Nonempty X] : (T.tape R r).total ≠ 0 := by
   obtain ⟨k,hk⟩ := T.gears_unit
   let x : X := Classical.ofNonempty
@@ -72,18 +59,15 @@ theorem tape_int (i) : (T.tape R r).total i ∈ intPoly ν A := by
   rw [Fam.total_apply]
   exact (intPoly ν A).sum_mem fun _ _ => T.tape_coeff_int ..
 
-theorem batchTape_int (s : Finset (Fin n → X)) (i) :
-    (T.batchTape R r s).total i ∈ intPoly ν A := by
+theorem batchTape_int (s : Finset (Fin n → X)) (i) : (T.batchTape R r s).total i ∈ intPoly ν A := by
   rw [Fam.total_apply]
   refine (intPoly ν A).sum_mem fun w _ => ?_
   change ∏ j, (T.tape R r).coeff (w.val j) (i j) ∈ _
   exact (intPoly ν A).prod_mem fun _ _ => T.tape_coeff_int ..
 
 variable [Finite ν] (a : Arena A B) (p : PriceAt B) (w : ν → ℝ)
-
 omit [Finite X] in
-theorem gears_gen :
-    (∑ s, (T.leg a p w s).atSite (T.site s)).Gen (T.gears.mapCoeff (a.eval w)) := by
+theorem gears_gen : (∑ s, (T.leg a p w s).atSite (T.site s)).Gen (T.gears.mapCoeff (a.eval w)) := by
   refine (Body.gen_sum fun s => (T.gen_leg a p w s).atSite (T.site s)).reindex
     (Equiv.refl _) (fun _ _ _ => Iff.rfl) ?_
   simp
@@ -106,17 +90,14 @@ theorem batchTape_ord (s : Finset (Fin n → X)) :
   rw [Costs.ord_eq ((T.tape_gen ..).batch s)]
   exact congrArg (p.price.real (T.batchTape R r s).lay)
     (funext fun _ => Fam.total_batch_map T.gears (a.eval w) s _)
-
 end OAI.NumberTheory.Beal.Gauss.Trial
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Gauss.Trial
-
 open Cone
 open scoped BigOperators
-
 variable {A K ν X : Type} [Field A] [Field K] {T : Trial A ν X}
     {i : K →+* A} {n : ℕ} {s : Finset (Fin n → X)}
     [Fintype X] [Nonempty X]
@@ -192,12 +173,10 @@ theorem Arch.batch (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).idx]
     nsmul_eq_mul, ← Finset.mul_sum, ← Finset.card_mul_expect, Finset.card_univ]
   grw [hm]
   exact le_of_eq (by ring)
-
 end OAI.NumberTheory.Beal.Gauss.Trial
 end
 
 @[expose] public noncomputable section
-
 /-!
 ## Stages of the trials
 
@@ -205,9 +184,7 @@ Dominance, homogeneity and convergence in mean.
 -/
 
 namespace OAI.NumberTheory.Beal.Gauss
-
 open Cone Filter Topology
-
 variable {A B K ν X : Type} [Field A] [Field B] [Field K] [NumberField K]
     {i : K →+* A} [Finite ν] [Finite X] (T : Trial A ν X)
 
@@ -215,7 +192,6 @@ def Trial.stage (a : Arena A B) (R : Rows X) (r : ℝ) (p : PriceAt B) (w : ν �
   ((T.body a p w).backed R r).ord - r * R.base
 
 variable [Costs] [Nonempty X]
-
 theorem Trial.tendsto_stage (a : Arena A B) {R : Rows X} (hR : T.env = R.env)
     (p : PriceAt B) (w : ν → ℝ) :
     Tendsto (fun r => T.stage a R r p w) atTop (𝓝 (T.price a p w)) := by
@@ -223,8 +199,7 @@ theorem Trial.tendsto_stage (a : Arena A B) {R : Rows X} (hR : T.env = R.env)
   exact Costs.tendsto_cost R (T.body_sep ..)
 
 theorem Dominates.price_le {a b : Arena A B} {p q : PriceAt B} (h : Dominates a p b q)
-    (hp : Good a p) (hq : Good b q) (w : ν → ℝ) :
-    T.price b q w ≤ T.price a p w := by
+    (hp : Good a p) (hq : Good b q) (w : ν → ℝ) : T.price b q w ≤ T.price a p w := by
   obtain ⟨R,hR⟩ := T.env.rows_exists
   refine le_of_tendsto_of_tendsto' (T.tendsto_stage _ hR.symm ..)
     (T.tendsto_stage _ hR.symm ..) fun r => ?_
@@ -234,7 +209,6 @@ theorem Dominates.price_le {a b : Arena A B} {p q : PriceAt B} (h : Dominates a 
 namespace Core
 variable {S : System i} (hs : Core S)
 include hs
-
 theorem cold_hom (w : ν → ℝ) {g : ℝ} (hg : 0 < g) :
     S.coldPrice (T.scale g) (g • w) = g * S.coldPrice T w := by
   have hd : Dominates S.arena S.cold (S.arena.scale g) (S.cold.scale hg) := by
@@ -248,10 +222,8 @@ theorem cold_hom (w : ν → ℝ) {g : ℝ} (hg : 0 < g) :
     (hd.price_le T hs.cold_good (hs.cold_good.scale hg) w)]
   rw [Trial.price_scale, mul_inv_cancel_left₀ hg.ne']
 
-theorem price_le (w : ν → ℝ) {v t} (s : S.Ω v t) :
-    T.price S.arena (S.lab s) w ≤ S.coldPrice T w :=
+theorem price_le (w : ν → ℝ) {v t} (s : S.Ω v t) : T.price S.arena (S.lab s) w ≤ S.coldPrice T w :=
   Dominates.price_le T (hs.dom s) hs.cold_good (hs.good s) w
-
 theorem bounded_price : Bounded S (T.price S.arena) := fun _ _ w =>
   Mean.Bdd.of_interval (fun s =>
     (neg_le_neg (hs.price_le (T.scale (-1)) w s)).trans (T.mirror ..)) (hs.price_le T w)
@@ -271,7 +243,5 @@ theorem tendsto_stage {R : Rows X} (hR : T.env = R.env) (w : ν → ℝ) (v t) :
     simp only [Trial.stage, T.tape_ord]
     exact (hc _ _).sub continuous_const
   · exact fun _ _ h _ => Costs.stage_antitone R (T.body_sep ..) h
-
 end Core
-
 end OAI.NumberTheory.Beal.Gauss

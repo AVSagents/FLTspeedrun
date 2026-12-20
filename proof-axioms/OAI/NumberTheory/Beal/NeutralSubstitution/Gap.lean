@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 public import OAI.NumberTheory.Beal.WindowPrice.LocalLaws
 import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
@@ -8,16 +7,12 @@ import OAI.NumberTheory.Beal.SectorTap.Tile
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
-
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open Cone ProbeCalculus WindowPrice Profile Spectral
 open scoped Classical
 variable {K : Type} [Field K] [NumberField K]
-
 section
-
 section
-
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ}
   {W : World L.series} {c : Cut}
 
@@ -35,19 +30,16 @@ lemma tapped_conj (σ : Gal(K/ℚ)) {y : W.Val (fun _ => 𝓞 K)} {t : ℝ}
   L.RealizesProfile W c (D.lid 0 t (κ * -log (v.abv (clearRow χ).d)))
     (fun j ω => ∑ i, (clearRow χ).num i * y i j ω)
 
-variable {y : Fin 2 → W.Val (fun _ => 𝓞 K)} {D : Band} {t : ℝ} {χ : Row K}
-variable [L.WindowLaws]
-
+variable {y : Fin 2 → W.Val (fun _ => 𝓞 K)} {D : Band} {t : ℝ} {χ : Row K} [L.WindowLaws]
 lemma RealizesRow.of_linearCombination {ι : Type} [Fintype ι] (x : ι → W.Val (fun _ => 𝓞 K))
-    (a : ι → K) (f : ι → ℝ → ℝ)
-    (hf : ∀ i, Window 0 (f i))
+    (a : ι → K) (f : ι → ℝ → ℝ) (hf : ∀ i, Window 0 (f i))
     (hx : ∀ i, L.RealizesProfile W c (f i) (x i))
     (hy : ∀ j ω, ∑ k, χ k * y k j ω = ∑ i, a i * x i j ω)
     (hle : ∀ i, a i ≠ 0 → ∀ r ∈ D, t * r + κ * log (v.abv (a i)) ≤ f i r * r) :
     RealizesRow W c D t χ y := by
   let d := (clearRow χ).d
-  refine ScaledModel.RealizesProfile.linearCombination Finset.univ (fun i => d * a i)
-      (fun i _ => hx i)
+  refine ScaledModel.RealizesProfile.linearCombination Finset.univ
+    (fun i => d * a i) (fun i _ => hx i)
     ?_ (fun i _ => (hf i).toRadial) (D.window_lid ..).toRadial ?_
   · intro j ω
     simp only [clear_eq, hy, Finset.mul_sum, d, mul_assoc]
@@ -59,55 +51,42 @@ lemma RealizesRow.of_linearCombination {ι : Type} [Fintype ι] (x : ι → W.Va
       map_mul, log_mul (v.abv.pos hd).ne' (v.abv.pos ha).ne']
     field_simp
     linarith [hle i ha r hD]
-  rw [D.lid_of_notMem _ _ _ hD] at h
-  exact False.elim (lt_irrefl _ h)
+  simp [D.lid_of_notMem _ _ _ hD] at h
 
 lemma RealizesRow.of_taps (σ : Gal(K/ℚ)) (hy : ∀ k, W.HasTapMod c t 0 (y k))
-    (h : κ = 0 ∨ ∀ i, v.abv (χ i) ≤ 1) :
-    RealizesRow W c D t χ (σ • y) := by
+    (h : κ = 0 ∨ ∀ i, v.abv (χ i) ≤ 1) : RealizesRow W c D t χ (σ • y) := by
   refine RealizesRow.of_linearCombination (σ • y) χ (fun _ => D.up 0 t)
     (fun _ => D.window_up ..)
-        (fun i => ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ (hy i)) _)
+      (fun i => ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ (hy i)) _)
     (fun _ _ => rfl) ?_
   intro i _ r hr
   rw [D.up_of_mem _ _ hr]
-  have h' : κ * log (v.abv (χ i)) ≤ 0 := by
-    rcases h with h | h
-    · simp [h]
-    exact mul_nonpos_of_nonneg_of_nonpos L.nonneg (log_nonpos (v.abv.nonneg _) (h i))
-  exact (add_le_of_nonpos_right h').trans
+  refine (add_le_of_nonpos_right ?_).trans
     (mul_le_mul_of_nonneg_right (le_max_right ..) (D.pos.le.trans hr.1))
+  exact h.elim (fun e => by simp [e]) fun hv =>
+    mul_nonpos_of_nonneg_of_nonpos L.nonneg (log_nonpos (v.abv.nonneg _) (hv i))
 
-lemma RealizesRow.of_flag {F : Flag} (hk : 0 < κ) (σ : Gal(K/ℚ))
-    (hy : ∀ i : Fin 2,
+lemma RealizesRow.of_flag {F : Flag} (hk : 0 < κ) (σ : Gal(K/ℚ)) (hy : ∀ i : Fin 2,
       W.HasTapMod c (t + if i = 0 then F.w / 2 else -(F.w / 2)) 0
         (fun j ω => ∑ k, (F.mat i k : 𝓞 K) * y k j ω))
-    (h : (flagBox F D).Contains v χ) :
-    RealizesRow W c (D.scale κ hk) t χ (σ • y) := by
+    (h : (flagBox F D).Contains v χ) : RealizesRow W c (D.scale κ hk) t χ (σ • y) := by
   obtain ⟨a, ha, rfl⟩ := h
   refine RealizesRow.of_linearCombination _ a _ (fun i => (D.scale κ hk).window_up ..)
     (fun i => ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ (hy i)) _) ?_ ?_
   · intro j ω
     have e (z : ℤ) : σ • (z : 𝓞 K) = z := by
-      apply RingOfIntegers.ext
-      change σ ((z : 𝓞 K) : K) = _
-      simp
+      exact RingOfIntegers.ext (by change σ ((z : 𝓞 K) : K) = _; simp)
     simp [flagBox, Fin.sum_univ_two, e]
     ring!
   intro i hai r hr
   rw [(D.scale κ hk).up_of_mem _ _ hr]
-  apply le_trans _ (mul_le_mul_of_nonneg_right (le_max_right ..)
-    ((D.scale κ hk).pos.le.trans hr.1))
+  apply le_trans _ (mul_le_mul_of_nonneg_right (le_max_right ..) ((D.scale κ hk).pos.le.trans hr.1))
   have hlog := mul_le_mul_of_nonneg_left ((log_le_iff_le_exp (v.abv.pos hai)).mpr (ha i)) hk.le
   simp only [flagBox, flagRate] at hlog
   have hw := div_nonneg F.w_nonneg zero_le_two
-  split
-  · next hi =>
-      rw [ite_eq_left hi] at hlog
-      linarith [mul_le_mul_of_nonneg_right (show κ * D.lo ≤ r from hr.1) hw]
-  · next hi =>
-      rw [ite_eq_right hi] at hlog
-      linarith [mul_le_mul_of_nonneg_right (show r ≤ κ * D.hi from hr.2.le) hw]
+  split_ifs at hlog ⊢
+  · linarith [mul_le_mul_of_nonneg_right (show κ * D.lo ≤ r from hr.1) hw]
+  · linarith [mul_le_mul_of_nonneg_right (show r ≤ κ * D.hi from hr.2.le) hw]
 
 /-- At zero temperature, realization on a basis of rows gives realization on each coordinate. -/
 lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K))
@@ -117,7 +96,7 @@ lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K)
   simp only [RealizesRow, zero_mul, Band.lid_zero] at hy
   let a i := b.repr (Pi.single k 1) i
   refine ScaledModel.RealizesProfile.linearCombination Finset.univ
-      (fun i => a i / (clearRow (b i)).d)
+    (fun i => a i / (clearRow (b i)).d)
     (fun i _ => hy i) ?_ (fun _ _ => (D.window_up ..).toRadial)
     (D.window_up ..).toRadial (by simp)
   intro j ω
@@ -134,7 +113,6 @@ lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K)
       have hd : ((clearRow (b i)).d : K) ≠ 0 := by exact_mod_cast (clearRow (b i)).ne
       rw [clear_eq, ← Finset.mul_sum]
       field_simp
-
 end
 
 /-! ### The cost of denominator places -/
@@ -144,18 +122,15 @@ variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 
 /-- Shift a two-layer feed up the Frobenius ladder; obtain a boost
 worth two denominators. -/
-private lemma two_layer [IsGalois ℚ K] [JetAPI K]
-    (hk : 0 < κ) (hu : v.abv (discr K) = 1)
+private lemma two_layer [IsGalois ℚ K] [JetAPI K] (hk : 0 < κ) (hu : v.abv (discr K) = 1)
     {I : Band} (hp : v.resPrime ∈ denominators I D)
     {a t δ : ℝ} (hδ : 0 < δ) (ht : 0 ≤ t) (ha : a = cooling I δ v.resPrime)
-    {τ : Gal(K/ℚ)} {x : W.Val (fun _ => 𝓞 K)}
-    (hx : L.Feeds W c ⟨τ, I.scale κ hk⟩ (a*(t + δ)) x)
+    {τ : Gal(K/ℚ)} {x : W.Val (fun _ => 𝓞 K)} (hx : L.Feeds W c ⟨τ, I.scale κ hk⟩ (a*(t + δ)) x)
     (hb : W.HasTapMod c (a*t) 0 x) :
     L.RealizesProfile W c ((D.scale κ hk).lid 0 (a*t) (κ * (2 * log v.resPrime.val)))
       (frob v • τ⁻¹ • x) := by
   have ha0 : 0 < a := ha ▸ cooling_pos hδ
   have ht0 := mul_nonneg ha0.le ht
-  have hp0 := prime_pos v.resPrime
   have hlow := mul_pos hk (mul_pos zero_lt_two (prime_log_pos v.resPrime))
   refine JetAPI.feeds_frob hk hu ((D.scale κ hk).window_lid ..) ht0
     (mul_le_mul_of_nonneg_left (le_add_of_nonneg_right hδ.le) ha0.le) ?_ ?_ hx hb
@@ -170,26 +145,21 @@ private lemma two_layer [IsGalois ℚ K] [JetAPI K]
     by_cases h : (v.resPrime.val : ℝ) * r ∈ D.scale κ hk
     · have hm := (Band.mem_scale ..).mp h
       have hm' : r ∈ I.scale κ hk := by
-        rw [Band.mem_scale, ← Band.mul_mem_scale _ _ hp0]
+        rw [Band.mem_scale, ← Band.mul_mem_scale _ _ (prime_pos v.resPrime)]
         exact denominators_band hp (by rwa [← mul_div_assoc])
       rw [Band.lid_of_mem _ _ _ _ h, Band.up_of_mem _ _ _ hm', mul_add]
       refine max_le_max ht0 (add_le_add le_rfl ?_)
       simpa only [ha] using le_trans (by field_simp; exact le_rfl) (cooling_budget hδ hp hm)
-    · rw [Band.lid_of_notMem _ _ _ _ h]
-      exact ht0.trans (((I.scale κ hk).window_up ..).le hr)
+    · simpa [Band.lid_of_notMem _ _ _ _ h] using ht0.trans (((I.scale κ hk).window_up ..).le hr)
 
 lemma RealizesRow.of_loose [IsGalois ℚ K] [JetAPI K] [L.WindowLaws]
-    (hk : 0 < κ) (hu : v.abv (discr K) = 1)
-    (hp : v.resPrime ∈ denominators s.band D)
+    (hk : 0 < κ) (hu : v.abv (discr K) = 1) (hp : v.resPrime ∈ denominators s.band D)
     {a t δ : ℝ} (hδ : 0 < δ) (ht : 0 ≤ t) (ha : a = cooling s.band δ v.resPrime)
-    (σ : Gal(K/ℚ)) {y : Fin 2 → W.Val (fun _ => 𝓞 K)}
-    (hy : ∀ k, W.HasTapMod c (a*t) 0 (y k))
+    (σ : Gal(K/ℚ)) {y : Fin 2 → W.Val (fun _ => 𝓞 K)} (hy : ∀ k, W.HasTapMod c (a*t) 0 (y k))
     (hx : ∀ τ, L.Feeds W c ⟨τ, s.band.scale κ hk⟩ (a*(t + δ))
       (fun j ω => ∑ i, s.L (s.slot τ) i * y i j ω))
-    {χ : Row K} (h : Loose s frob v χ) :
-    RealizesRow W c (D.scale κ hk) (a*t) χ (σ • y) := by
-  let x : W.Val (fun _ => 𝓞 K) :=
-    fun j ω => ∑ i, s.L (s.slot (frob v)) i * (σ • y) i j ω
+    {χ : Row K} (h : Loose s frob v χ) : RealizesRow W c (D.scale κ hk) (a*t) χ (σ • y) := by
+  let x : W.Val (fun _ => 𝓞 K) := fun j ω => ∑ i, s.L (s.slot (frob v)) i * (σ • y) i j ω
   let g := (D.scale κ hk).lid 0 (a*t) (κ * (2 * log v.resPrime.val))
   have hwin : L.RealizesProfile W c g x := by
     let τ := σ⁻¹ * frob v
@@ -229,33 +199,25 @@ lemma RealizesRow.of_loose [IsGalois ℚ K] [JetAPI K] [L.WindowLaws]
       exact (add_le_of_nonpos_right (mul_nonpos_of_nonneg_of_nonpos hk.le
         (log_nonpos (v.abv.nonneg _) (he i)))).trans
         (by gcongr; exact (D.scale κ hk).pos.le.trans hr.1; exact le_max_right ..)
-
 end
 
 section
-
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ}
-
-private lemma refocus {W : World L.series} {c : Cut} {g : ℝ → ℝ}
-    {x : W.Val (fun _ => 𝓞 K)}
+private lemma refocus {W : World L.series} {c : Cut} {g : ℝ → ℝ} {x : W.Val (fun _ => 𝓞 K)}
     (hx : L.RealizesProfile W c g x) (ht : W.Typed c.J x) :
     L.RealizesProfile W (.full c.J) g x := by
   refine ⟨ht, hx.floor, ?_⟩
   rw [ScaledModel.view_full, ← L.view_res (c := c)]
   exact (World.has_res c.le).mpr ⟨ht.map _, hx.has⟩
 
-private abbrev play {n : ℕ} : ModO K n → 𝓞 K :=
-  ModO.rep (RingOfIntegers.basis K)
+private abbrev play {n : ℕ} : ModO K n → 𝓞 K := ModO.rep (RingOfIntegers.basis K)
 
 variable {ι : Type} [Fintype ι]
-
-private def tile (I : Sector) (t : ℝ) (D : ι → Band) (n : ℕ) :
-    Test K (Env.atom I (ModO K n)) :=
+private def tile (I : Sector) (t : ℝ) (D : ι → Band) (n : ℕ) : Test K (Env.atom I (ModO K n)) :=
   ∑ σ : Gal(K/ℚ), ∑ i, Test.win
     (.marker I (fun x => σ • play x) Env.typed_atom) (D i) t
 
 variable {I : Sector} {t : ℝ} {D : ι → Band} {n : ℕ} [NeZero n]
-
 private lemma sees_tile {W : World L.series} {x : W.Val (fun _ => ModO K n)}
     (ha : W.Assigns (fun _ => Env.atom I (ModO K n)) x) :
     W.Sees ((tile I t D n).read L) x ↔ ∀ σ : Gal(K/ℚ), ∀ i,
@@ -265,8 +227,7 @@ private lemma sees_tile {W : World L.series} {x : W.Val (fun _ => ModO K n)}
     Win.slope_one (w := Win.marker _ _ _) rfl, Band.lid_zero]
   rfl
 
-private lemma tile_lower [Profiles] [IsGalois ℚ K] [JetAPI K]
-    (P : System K) (ht : 0 ≤ t)
+private lemma tile_lower [Profiles] [IsGalois ℚ K] [JetAPI K] (P : System K) (ht : 0 ≤ t)
     (hu : v.abv (discr K) = 1) (hc : Covers v.resPrime D)
     [NeZero v.resPrime.val] :
     I.mass * t * Module.finrank ℚ K * log v.resPrime.val ≤
@@ -276,8 +237,7 @@ private lemma tile_lower [Profiles] [IsGalois ℚ K] [JetAPI K]
     exact ⟨max 1 M, lt_max_of_lt_left zero_lt_one, fun i =>
       (div_le_iff₀ (prime_log_pos _)).mp ((hM (Set.mem_range_self i)).trans (le_max_right ..))⟩
   apply le_trans _ (P.dom v hk (by simp [tile, Test.Pure, Win.marker]))
-  refine (P.W_transfer v hk).le (.const _) (.cost _) ?_
-  intro L
+  refine (P.W_transfer v hk).le (.const _) (.cost _) fun L => ?_
   have he : I.mass * t * Module.finrank ℚ K * log v.resPrime.val =
       I.mass * t * log (Nat.card (ModO K v.resPrime.val)) := by
     rw [ModO.card, Nat.cast_pow, log_pow]
@@ -286,8 +246,7 @@ private lemma tile_lower [Profiles] [IsGalois ℚ K] [JetAPI K]
   refine Read.cost_mono (Read.le_iff.mpr fun W x hx => ?_)
   rw [World.sees_tap]
   refine ⟨hx.assigns, ?_⟩
-  have got := JetAPI.covers hk hu ht hc low ((sees_tile hx.assigns).mp hx)
-  simpa [play] using got
+  simpa [play] using (JetAPI.covers hk hu ht hc low ((sees_tile hx.assigns).mp hx))
 
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
   (c : Cut) {f : X → 𝓞 K} {T : Test K A}
@@ -335,21 +294,18 @@ lemma increment [Profiles] [IsGalois ℚ K] [JetAPI K]
         P.C.cost (T + Test.tap ⟨c, f, hf, 0⟩ t) ≤ P.C.cost T + ε / log v.resPrime.val := by
   obtain ⟨N, hN⟩ := eventually_atTop.mp (Read.tile_ub (RingOfIntegers.basis K) ht hf ε hε)
   refine ⟨N, fun {v} hu hv {ι} _ {D} hc T hw => ?_⟩
-  have hp : N ≤ v.resPrime.val := by
-    exact_mod_cast hv.trans (log_le_self (prime_pos _).le)
+  have hp : N ≤ v.resPrime.val := by exact_mod_cast hv.trans (log_le_self (prime_pos _).le)
   have : NeZero v.resPrime.val := ⟨v.resPrime.property.ne_zero⟩
   let cap := c.J.mass * t * Module.finrank ℚ K * log v.resPrime.val
   have lo : cap ≤ P.C.cost (tile c.J t D v.resPrime.val) := tile_lower P ht hu hc
   suffices P.C.cost (T + Test.tap ⟨c, f, hf, 0⟩ t) + P.C.cost (tile c.J t D v.resPrime.val)
       ≤ P.C.cost T + (cap + ε / log v.resPrime.val) by linarith
-  refine P.C_transfer.le (.add (.cost _) (.cost _)) (.add (.cost T) (.const _)) ?_
-  intro L
+  refine P.C_transfer.le (.add (.cost _) (.cost _)) (.add (.cost T) (.const _)) fun L => ?_
   rw [← Asymptotic.const_le (u := L.U), map_add, map_add]
   simp only [L.const_testPrice]
   refine (decouple c hf (hw L)).trans ?_
   simpa only [sup_bot_eq, Read.cost_left] using
     ((hN _ hp L.series).sup_left ((T.read L).left _)).cost
-
 end
 
 /-! ### Transmission through the auxiliary rows -/
@@ -358,65 +314,50 @@ variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
   {J : Type} [Fintype J] (Y : Signals K A J)
 
 variable {s : Input K} {S : Finset (FinPlace K)} {d : ℝ} {p : Nat.Primes} {m : ℕ}
-  (a : Aux s frob S d p m) (hd : 0 ≤ d) {κ : ℝ} (hk : 0 < κ)
-  {v : FinPlace K}
+  (a : Aux s frob S d p m) (hd : 0 ≤ d) {κ : ℝ} (hk : 0 < κ) {v : FinPlace K}
 
 section
-
 section
 variable {κ₀ : ℝ} {L : ScaledModel v κ₀} {W : World L.series} {x : W.Val (fun _ => X)}
-
 @[expose] def signal (x : W.Val (fun _ => X)) (j : J) (k : Fin 2) : W.Val (fun _ => 𝓞 K) :=
   fun n ω => Y.y j (x n ω) k
-
+attribute [local simp] Test.read_sum World.sees_finset_sup Tap.sees_read Win.sees_read
 private lemma sees_taps (ha : W.Assigns (fun _ => A) x) (d : ℝ) :
     W.Sees ((Y.taps d).read L) x ↔
       ∀ j k, W.HasTapMod Y.cut (Y.t j - d) 0 (signal Y x j k) := by
-  simp only [Signals.taps, Test.read_sum, World.sees_finset_sup, Test.read_tap, Tap.sees_read,
-    ha, true_and, Finset.mem_univ, forall_true_left]
-  rfl
+  simp [Signals.taps, ha]; rfl
 
 private lemma sees_taps_scale (ha : W.Assigns (fun _ => A) x) (r : ℝ) :
     W.Sees (((Y.taps 0).scale r).read L) x ↔
       ∀ j k, W.HasTapMod Y.cut (r * Y.t j) 0 (signal Y x j k) := by
-  simp only [Signals.taps, map_sum, Test.tap, Test.scale_run, sub_zero, Test.read_sum,
-    World.sees_finset_sup, Test.read_run, Cmd.read, Tap.sees_read,
-    ha, true_and, Finset.mem_univ, forall_true_left]
-  rfl
+  simp [Signals.taps, Test.tap, Cmd.read, ha]; rfl
 
 private lemma sees_flag (ha : W.Assigns (fun _ => A) x) (F : Flag) :
     W.Sees ((Y.flagTaps F).read L) x ↔
       ∀ j (i : Fin 2), W.HasTapMod Y.cut (Y.t j + if i = 0 then F.w / 2 else -(F.w / 2)) 0
         (fun n ω => ∑ k, (F.mat i k : 𝓞 K) * signal Y x j k n ω) := by
-  simp only [Signals.flagTaps, Test.read_sum, World.sees_finset_sup, Test.read_tap,
-    Tap.sees_read, ha, true_and, Finset.mem_univ, forall_true_left]
-  rfl
+  simp [Signals.flagTaps, signal, ha]
 
 private lemma sees_aux (ha : W.Assigns (fun _ => A) x) (t : J → ℝ) :
     W.Sees ((∑ i, ∑ k, ∑ j, ∑ σ, Test.win (Y.auxWin a hd i k j σ)
       ((a.D i).scale κ hk) (t j)).read L) x ↔
       ∀ i k j σ, RealizesRow W Y.cut ((a.D i).scale κ hk) (t j) (a.χ i k)
         ((σ : Gal(K/ℚ)) • signal Y x j) := by
-  simp only [Test.read_sum, World.sees_finset_sup, Test.read_win, Win.sees_read, ha,
-    true_and, Finset.mem_univ, forall_true_left]
+  simp [ha]
   rfl
 
 lemma sees_star (ha : W.Assigns (fun _ => A) x) :
     W.Sees ((Y.star a hd hk).read L) x ↔
       ∀ i k j σ, RealizesRow W Y.cut ((a.D i).scale κ hk) (Y.t j) (a.χ i k)
-        ((σ : Gal(K/ℚ)) • signal Y x j) :=
-  sees_aux Y a hd hk ha _
-
+        ((σ : Gal(K/ℚ)) • signal Y x j) := sees_aux Y a hd hk ha _
 end
 
 lemma extract {L : ScaledModel v 0} [L.WindowLaws] {W : World L.series} {x : W.Val (fun _ => X)}
-    (hx : W.Sees ((Y.star a hd hk).read L) x)
-    (i : Fin m) (j : J) (σ : Gal(K/ℚ)) (k : Fin 2) :
+    (hx : W.Sees ((Y.star a hd hk).read L) x) (i : Fin m) (j : J) (σ : Gal(K/ℚ)) (k : Fin 2) :
     L.RealizesProfile W Y.cut (((a.D i).scale κ hk).up 0 (Y.t j)) (σ • signal Y x j k) :=
   realizesProfile_of_basis rfl (a.χ i) (fun l => (sees_star Y a hd hk hx.assigns).mp hx i l j σ) k
 
 variable [Profiles] (P : System K) (T : Test K A)
-
 lemma discount (hT : T.Pure) :
     P.C.cost ((T + Y.star a hd hk).discount κ) ≤ P.C.cost (T + Y.taps d) := by
   rw [map_add, hT.discount, Y.star_discount]
@@ -444,8 +385,7 @@ lemma plain (hv : v ∉ S) (hi : ∀ i, v.resPrime ∉ denominators s.band (a.D 
   exact (sees_star Y a hd hk hx.assigns).mpr fun i k j σ =>
     RealizesRow.of_taps σ (hy j) (.inr (((a.admits i k).fin v).integral hv (hi i)))
 
-lemma cooled [IsGalois ℚ K] [JetAPI K]
-    (hv : v ∉ S) (ht : ∀ j, 0 ≤ Y.t j) (hT : T.Pure)
+lemma cooled [IsGalois ℚ K] [JetAPI K] (hv : v ∉ S) (ht : ∀ j, 0 ≤ Y.t j) (hT : T.Pure)
     {δ r : ℝ} (hδ : 0 < δ) (hr : r ∈ Set.Icc (0 : ℝ) 1)
     (hs : ∀ i, v.resPrime ∈ denominators s.band (a.D i) →
       (v.abv (discr K) = 1 ∧ Supply s Y T hk δ v) ∧ r = cooling s.band δ v.resPrime) :
@@ -473,14 +413,12 @@ lemma cooled [IsGalois ℚ K] [JetAPI K]
     exact RealizesRow.of_loose hk hu hi hδ (ht j) he σ hy
       (hsupp r (he ▸ cooling_pos hδ) hr.2 L W x hx j) (hfin.loose hv)
   exact RealizesRow.of_taps σ hy (.inr (hfin.integral hv hi))
-
 end
 
 /-! ### Cost of the neutral taps -/
 
 lemma discr_unit : ∀ᶠ v : FinPlace K in cofinite, v.abv (discr K) = 1 :=
   Place.eventually_iff_fin.mp (Place.eventually_one (Int.cast_ne_zero.mpr (discr_ne_zero K)))
-
 private lemma good_place :
     ∃ R : ℝ, ∀ p : Nat.Primes, R ≤ log p.val →
       ∃ v : FinPlace K, v.resPrime = p ∧ v.abv (discr K) = 1 := by
@@ -540,5 +478,4 @@ lemma gap (T : Test K A) (ht : ∀ j, 0 ≤ Y.t j) {ε : ℝ} (hε : 0 < ε) :
   rw [sub_le_iff_le_add']
   apply le_trans _ (hR p hp a T)
   exact P.C_transfer.cost_mono (by gcongr; exact le_self_add)
-
 end OAI.NumberTheory.Beal.NeutralSubstitution

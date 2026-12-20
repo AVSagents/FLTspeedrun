@@ -1,23 +1,17 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Jets.StageRings
 public import OAI.NumberTheory.Beal.ScaledModel.Padic
 import OAI.NumberTheory.Beal.Jets.WittGerm
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets.Build
-
 open OAI.NumberTheory.Transcendence.Arith NumberField Filter OAI.NumberTheory.ABC.Witt
-
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ) (b : Budget v.resPrime) {P : Prism v.resPrime K}
-
 local notation "p" => v.resPrime.val
 local notation "u" => Z.U.toFilter
 local notation "G" => GermRing u
 local notation "mk" => GermRing.mk u
-
 /-- Properties of the placement needed in building the frame. -/
 public structure Placed (C : Coeff Z.U P.R (X Z b)) : Prop where
   compatibility (x : 𝓞 K) :
@@ -34,8 +28,7 @@ private lemma mod_eq {j : Z.ι} {k : ℕ} (hk : k ∣ p^b.n) {x y : Z.R j}
   rw [← sub_eq_zero, ← map_sub, Red.mk_eq_zero]
   exact (Nat.cast_dvd_cast hk).trans (by rwa [Nat.cast_pow])
 
-private def sectionRed {k : ℕ} (hk : k ∣ p^b.n) :
-    OC v.resPrime →+* G (fun j => Red k (Z.R j)) where
+private def sectionRed {k : ℕ} (hk : k ∣ p^b.n) : OC v.resPrime →+* G (fun j => Red k (Z.R j)) where
   toFun x := mk (fun j => Red.mk k (Z.sec b.n x j))
   map_one' := by simp; exact map_one mk
   map_zero' := by simp; exact map_zero mk
@@ -50,7 +43,6 @@ private def sectionRed {k : ℕ} (hk : k ∣ p^b.n) :
 
 private lemma sectionRed_def {k : ℕ} (hk : k ∣ p^b.n) (x : OC v.resPrime) :
     sectionRed Z b hk x = mk (fun j => Red.mk k (Z.sec b.n x j)) := rfl
-
 private structure PlacedGerm (φ : P.R →+* G (X Z b)) : Prop where
   of (x : 𝓞 K) : φ (P.of x) = mk (fun _ => Over.r x)
   teich {x} (hx : P.isTeich x) :
@@ -71,18 +63,15 @@ private theorem exists_germ (h : P.Lifts) : ∃ φ, PlacedGerm (P := P) Z b φ :
 
 private def evalHom (i : Slot v.resPrime K) : P.R →+* G (Q Z b) :=
   (sectionRed Z b dvd_rfl).comp ((P.ev i).codRestrict (OC v.resPrime) (P.norm_ev_le_one i))
-
 private lemma evalHom_def (i : Slot v.resPrime K) (x : P.R) :
     evalHom Z b i x = mk (fun j => Red.mk _ (Z.sec b.n (P.ev i x) j)) :=
   sectionRed_def Z b dvd_rfl _
 
 private lemma eval_germ (h : P.Lifts) {φ} (hφ : PlacedGerm (P := P) Z b φ)
-    (s : ℕ) (τ : Gal(K/ℚ)) :
-    (GermRing.map (listen Z b s τ)).comp φ = evalHom Z b (s, emb v τ) := by
+    (s : ℕ) (τ : Gal(K/ℚ)) : (GermRing.map (listen Z b s τ)).comp φ = evalHom Z b (s, emb v τ) := by
   apply h.hom_ext
   · refine ⟨b.n, ?_⟩
-    rw [← Nat.cast_pow]
-    exact GermRing.cast_zero (fun _ => Red.cast_self)
+    simpa [← Nat.cast_pow] using GermRing.cast_zero (fun _ => Red.cast_self)
   · intro x
     rw [RingHom.comp_apply, hφ.of, GermRing.map_mk, evalHom_def, P.ev_of, GermRing.eq]
     refine Eventually.of_forall fun j => ?_
@@ -97,8 +86,7 @@ private lemma eval_germ (h : P.Lifts) {φ} (hφ : PlacedGerm (P := P) Z b φ)
     have hm := map_pow (sectionRed Z b dvd_rfl) z (p^(2*b.n+s))
     rw [sectionRed_def, sectionRed_def, ← map_pow, GermRing.eq] at hm
     filter_upwards [hm] with j hj
-    rw [listen_l, late, W.late_teich, map_pow]
-    exact hj.symm
+    simpa [listen_l, late, W.late_teich, map_pow] using hj.symm
 
 public theorem place (h : P.Lifts) : ∃ C, Placed (P := P) Z b C := by
   obtain ⟨φ,hφ⟩ := exists_germ Z b h
@@ -123,8 +111,6 @@ public theorem place (h : P.Lifts) : ∃ C, Placed (P := P) Z b C := by
       simp
   · intro s τ
     have := DFunLike.congr_fun (eval_germ Z b h hφ s τ) (P.eta (s, emb v τ))
-    rw [RingHom.comp_apply, ← hf, GermRing.map_mk, evalHom_def,
-      P.ev_eta_self, GermRing.eq] at this
+    rw [RingHom.comp_apply, ← hf, GermRing.map_mk, evalHom_def, P.ev_eta_self, GermRing.eq] at this
     simpa using this
-
 end OAI.NumberTheory.Beal.Jets.Build

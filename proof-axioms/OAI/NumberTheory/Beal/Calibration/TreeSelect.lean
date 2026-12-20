@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 import OAI.NumberTheory.Beal.Calibration.TaperThermal
@@ -7,16 +6,11 @@ import OAI.NumberTheory.Beal.Calibration.Fee
 import OAI.NumberTheory.Beal.Rate.Tactic
 import OAI.NumberTheory.Beal.Calibration.MoveCosts
 public import OAI.NumberTheory.Beal.Calibration.TreeValidity
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.Calibration
-
 open Spectral WindowPrice NumberField Filter
 open scoped BigOperators
-
 variable {K : Type} [Field K] [NumberField K]
-
 /-- Marker-attachment inequality. Here the unmarked+reserve test and the marked test
 both keep any *old* markers; only today's markers are toggled. -/
 def Taper (s : Input K)
@@ -24,8 +18,7 @@ def Taper (s : Input K)
   ∃ m : ℕ, m ≠ 0 ∧
   ∀ᶠ g : Rate in atTop, ∀ D : ℕ, D ≠ 0 → m ∣ D →
     ∀ {q : ℕ} {A : Type} [Fintype A] [Nonempty A] (S : State s q A)
-      {ε U t : ℝ}, ε ≤ 1 → S.Regular g ε →
-      (∃ n : ℕ, (D : 𝓞 K) ∣ S.P.stage.δ ^ n) →
+      {ε U t : ℝ}, ε ≤ 1 → S.Regular g ε → (∃ n : ℕ, (D : 𝓞 K) ∣ S.P.stage.δ ^ n) →
       0 ≤ t → t ≤ U → U ≤ g.r 12000 →
       let a := Act.pure s U t
       let H := g.r 500000
@@ -34,29 +27,23 @@ def Taper (s : Input K)
         + (2:ℝ) * Module.finrank ℚ K * s.band.len * (S.top - (𝔼 x, S.d x) - t)
         - g.r (-10000)
       ≤ cost (S.marks + S.taps a) / S.denom
-
 end OAI.NumberTheory.Beal.Calibration
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Calibration
-
 open NumberField Filter OAI.NumberTheory.Transcendence.Arith Spectral WindowPrice
 open scoped BigOperators
-
 variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K] [Profiles] [JetAPI K]
   (O : WindowPrice.System K)
 
 namespace Taper
-
 variable {s : Input K} {q : ℕ} {A : Type} [Fintype A] [Nonempty A]
-    (S : State s q A)
-    {v : FinPlace K} {y : Fin 2} {U t H : ℝ}
+    (S : State s q A) {v : FinPlace K} {y : Fin 2} {U t H : ℝ}
 
 private theorem cold (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (hv : Aux s v y)
-    (hδ : (v.resPrime.val : 𝓞 K) ∣ S.P.stage.δ)
-    {N : ℕ} [NeZero N] (hN : v.resPrime.val ^ 2 ∣ N)
+    (hδ : (v.resPrime.val : 𝓞 K) ∣ S.P.stage.δ) {N : ℕ} [NeZero N] (hN : v.resPrime.val ^ 2 ∣ N)
     (hd : ∀ x i, S.d x + (Act.pure s U t).h i ∈ Set.Icc 0 H) :
     let a := Act.pure s U t
     O.C.cost (S.oldMarks + S.taps a + S.reserve a N H) / S.denom ≤
@@ -75,21 +62,17 @@ private theorem cold (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (hv : Aux s v y
   have hf : R.fee = S.oldMarks.fee := by
     simp only [R, map_add, (S.taps_taps a).fee, (S.reserve_taps a N H).fee, add_zero]
   have hw : W.cost R ≤ W.cost M + S.denom * (S.resCost a N H - gain S H t) := by
-    unfold W
-    refine (O.W_transfer v hk).le (.cost R) (.add (.cost M) (.const _)) ?_
-    intro L
-    exact thermal S L h hq hm hv hδ hN hd
+    exact (O.W_transfer v hk).le (.cost R) (.add (.cost M) (.const _))
+      (fun L => thermal S L h hq hm hv hδ hN hd)
   have hp := O.pf_single v hk hR
   rw [hf] at hp
   have p := S.denom_pos hq
   rw [div_le_iff₀ p, add_mul, add_mul, div_mul_cancel₀ _ p.ne',
     mul_assoc (H / _), div_mul_cancel₀ _ p.ne']
   linear_combination hp + hw + O.dom v hk hM
-
 end Taper
 
 open Taper
-
 theorem taper (s : Input K) : Taper s O.C.cost := by
   obtain ⟨v, y, hv⟩ := exists_aux s
   refine ⟨v.resPrime.val, v.resPrime.property.ne_zero, ?_⟩
@@ -102,37 +85,27 @@ theorem taper (s : Input K) : Taper s O.C.cost := by
     obtain ⟨n,hn⟩ := hδ
     exact hv.radical n _ ((Nat.cast_dvd_cast hp).trans hn)
   have hd (x : A) (i) : S.d x + a.h i ∈ Set.Icc 0 H := by
-    have hi : a.h i ∈ Set.Icc 0 (g.r 12000) := by
-      rcases i with (i|i)|i
-      · exact ⟨ht.trans htU, hU⟩
-      · exact ⟨ht, htU.trans hU⟩
-      · exact ⟨le_rfl,(g.r_pos _).le⟩
+    have hi : a.h i ∈ Set.Icc 0 (g.r 12000) :=
+      Set.Icc_subset_Icc le_rfl hU (Act.pure_h_mem s ht htU i)
     constructor <;> rates [hr.d_bounds x]
   have err : waste S.P.angle s.band (Module.finrank ℚ K) H S.top q
       + H / v.place.weight * (S.κ * S.oldMarks.fee / S.denom)
       ≤ g.r (-10000) := by
     unfold waste
     rates [hr.top, hr.q_lo, hr.eta, hold S hr hε]
-  have est := cold O S (g.r_pos 500000) hr.q_pos hr.top_pos.le hv hpδ
-    (pow_dvd_pow_of_dvd hp 2) hd
+  have est := cold O S (g.r_pos 500000) hr.q_pos hr.top_pos.le hv hpδ (pow_dvd_pow_of_dvd hp 2) hd
   dsimp only [gain] at est
   linear_combination est + err
-
 end OAI.NumberTheory.Beal.Calibration
 
 namespace OAI.NumberTheory.Beal.Calibration.Tree
-
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
 variable {K : Type} [Field K] [NumberField K]
 variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
-
 section
-
 variable {A : Type}
-
 open Filter OAI.NumberTheory.Transcendence.Arith
-
 /-- Sharp selection target. -/
 @[expose] def Selection (s : Input K) (C : TestPrice K) : Prop :=
   ∀ (D : ℕ), 1 < D → 1 ≤ log D → ∀ (ε : ℝ), 0 < ε →
@@ -140,14 +113,11 @@ open Filter OAI.NumberTheory.Transcendence.Arith
       (S : State s q A) (base : ℝ), Sharp S C D g ε base
 
 variable {U t : ℝ}
-
 private def gap (s : Input K) (t : ℝ) (v : FinPlace K) : ℝ :=
   finrank ℚ K * (2 * s.band.len * t + (s.flag v).w * s.S v)
 
 section Algebra
-
 variable {q : ℕ} [Fintype A] {S : State s q A} {base : ℝ}
-
 /-- Rebate-adjusted cost of new markers. -/
 private def markers (S : State s q A) (t : ℝ) : ℝ :=
   2 * finrank ℚ K * s.band.len * (S.top - (𝔼 x, S.d x) - t)
@@ -158,17 +128,14 @@ private def target (S : State s q A) (U t : ℝ) : ℝ :=
   (U-t) * finrank ℚ K * s.j + markers S t
 
 private theorem lower [Nonempty A] (h : Sharp S C D g ε base)
-    (pol : Polar s C) (T : Trans s) (m : ℕ)
-    (hD : (D^2) ≠ 0) (hdvd : m * T.N ∣ D^2)
+    (pol : Polar s C) (T : Trans s) (m : ℕ) (hD : (D^2) ≠ 0) (hdvd : m * T.N ∣ D^2)
     (ht : 0 ≤ t) (htu : t ≤ U) (hU : g.r 12000 + U ≤ g.r 500000)
     (htaper :
       S.resNet C (.pure s U t) m (g.r 500000) + markers S t - g.r (-10000) ≤
         S.cost C (S.pureTest U t))
     (V : (Act.neg s U t T).Vol (-2 * log D))
-    (hp : V.pred ≤ (U-t) * finrank ℚ K * (2 * log T.N - s.j) + ε / 7)
-    (hm : (Move.neg V).Small g)
-    (he : g.r (-1500) ≤ ε / 7) :
-    base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7) := by
+    (hp : V.pred ≤ (U-t) * finrank ℚ K * (2 * log T.N - s.j) + ε / 7) (hm : (Move.neg V).Small g)
+    (he : g.r (-1500) ≤ ε / 7) : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7) := by
   have : NeZero q := ⟨((g.n_pos _).trans_le h.q_lo).ne'⟩
   have hpol := pol S U t T m (D^2) (g.r 500000) ht htu
     (fun a => (add_le_add_left (h.d_bounds a).2 U).trans hU) hD hdvd
@@ -179,19 +146,14 @@ private theorem lower [Nonempty A] (h : Sharp S C D g ε base)
   unfold target
   linear_combination 2*h.lower + hpol + hn + hp + htaper + 4*he + e
 
-private theorem pure_charge (htu : t ≤ U)
-    (V : (Act.pure s U t).Vol (-2 * log D))
-    (hp : V.pred = (U-t) * finrank ℚ K * s.j) :
-    (Move.pure htu V).charge S = target S U t := by
+private theorem pure_charge (htu : t ≤ U) (V : (Act.pure s U t).Vol (-2 * log D))
+    (hp : V.pred = (U-t) * finrank ℚ K * s.j) : (Move.pure htu V).charge S = target S U t := by
   simp only [target, markers, Move.charge, Move.pure, ite_true, Act.pure_h_sum, hp]
 
 private theorem minus (h : Sharp S C D g ε base)
-    (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7))
-    (he : g.r (-1500) ≤ ε / 7)
-    (w : ℝ) (ht : t - w ≤ U)
-    (V : (Act.pure s U (t - w)).Vol (-2 * log D))
-    (hp : V.pred = (U-(t-w)) * finrank ℚ K * s.j)
-    (hm : (Move.pure ht V).Small g) :
+    (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7)) (he : g.r (-1500) ≤ ε / 7)
+    (w : ℝ) (ht : t - w ≤ U) (V : (Act.pure s U (t - w)).Vol (-2 * log D))
+    (hp : V.pred = (U-(t-w)) * finrank ℚ K * s.j) (hm : (Move.pure ht V).Small g) :
     S.cost C (S.pureTest U (t - w)) ≤
       S.cost C (S.pureTest U t) -
         w * (2 * S.b - finrank ℚ K * (s.j + 2 * s.band.len)) + ε := by
@@ -202,12 +164,9 @@ private theorem minus (h : Sharp S C D g ε base)
   linear_combination hh + hl + 2*he + (g.r_pos (-1500)).le
 
 private theorem pureBare (h : Sharp S C D g ε base)
-    (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7))
-    (htu : t ≤ U)
-    (V : (Act.pure s U t).Vol (-2 * log D))
-    (hp : V.pred = (U-t) * finrank ℚ K * s.j)
-    (hm : (Move.pure htu V).Small g)
-    (hg : g.r 30000 + 5 * (ε / 7) ≤ g.r 40000) :
+    (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7)) (htu : t ≤ U)
+    (V : (Act.pure s U t).Vol (-2 * log D)) (hp : V.pred = (U-t) * finrank ℚ K * s.j)
+    (hm : (Move.pure htu V).Small g) (hg : g.r 30000 + 5 * (ε / 7) ≤ g.r 40000) :
     S.cost C (S.taps (.pure s U t)) ≤
       S.cost C (S.pureTest U t) - S.budget + g.r 40000 := by
   have hh := h.bare _ hm rfl
@@ -215,8 +174,7 @@ private theorem pureBare (h : Sharp S C D g ε base)
   change S.cost C (S.taps (.pure s U t)) ≤ _ at hh
   linear_combination hh + hl + hg
 
-private theorem idle (h : Sharp S C D g ε base)
-    (he : g.r (-1500) ≤ ε / 7)
+private theorem idle (h : Sharp S C D g ε base) (he : g.r (-1500) ≤ ε / 7)
     (hm : (Move.idle s D).Small g) :
     S.cost C (S.oldMarks + S.taps .idle) +
         S.resCost .idle (D^2) (g.r 500000) ≤
@@ -232,20 +190,16 @@ private theorem idle (h : Sharp S C D g ε base)
   linear_combination hh + hl + 7*he + 5*(g.r_pos (-1500)).le
 
 private theorem mixed (h : Sharp S C D g ε base)
-    (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7))
-    (he : g.r (-1500) ≤ ε / 7)
-    (v : FinPlace K)
-    (ht : 0 ≤ t - (s.flag v).w / 2) (htu : t + (s.flag v).w / 2 ≤ U)
+    (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7)) (he : g.r (-1500) ≤ ε / 7)
+    (v : FinPlace K) (ht : 0 ≤ t - (s.flag v).w / 2) (htu : t + (s.flag v).w / 2 ≤ U)
     (V : (Act.mix s U t v).Vol (-2 * log D))
     (hp : V.pred ≤ (U-t) * finrank ℚ K * s.j +
       finrank ℚ K * (s.flag v).w * s.S v + ε / 7)
-    (hm : (Move.mix ht htu V).Small g)
-    (hg : g.r 30000 + (gap s t v + 6 * (ε / 7)) ≤ g.r 40000) :
+    (hm : (Move.mix ht htu V).Small g) (hg : g.r 30000 + (gap s t v + 6 * (ε / 7)) ≤ g.r 40000) :
     S.cost C (S.mixTest U t v) ≤ S.cost C (S.pureTest U t) + gap s t v + ε ∧
     S.cost C (S.taps (.mix s U t v)) ≤ S.cost C (S.pureTest U t) - S.budget + g.r 40000 := by
   have hv : (Move.mix ht htu V).charge S ≤ target S U t + gap s t v + ε / 7 := by
-    unfold target markers gap
-    simp only [Move.charge, Move.mix, Act.mix_h_sum, ite_true]
+    simp only [target, markers, gap, Move.charge, Move.mix, Act.mix_h_sum, ite_true]
     linear_combination hp
   constructor
   · have hh := h.upper _ hm
@@ -254,7 +208,6 @@ private theorem mixed (h : Sharp S C D g ε base)
   · have hh := h.bare _ hm rfl
     change S.cost C (S.taps (.mix s U t v)) ≤ _ at hh
     linear_combination hh + hv + hl + hg
-
 end Algebra
 
 private theorem multiple {P : ℕ → Prop} {m : ℕ} (hm : 0 < m) (h : ∀ᶠ d in atTop, P d) :
@@ -303,9 +256,8 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
   obtain ⟨q,A,f,ne,S,base,h⟩ := hs
   refine ⟨q,A,f,ne,S,D^2,hpos,dvd_pow ((dvd_mul_right ..).trans hD) (by decide),?_⟩
   -- Match the polar lower bound with markers using tapering.
-  have hδ : ∃ n : ℕ, (p : 𝓞 K) ∣ S.P.stage.δ ^ n := by
-    obtain ⟨k,hk⟩ := h.dvd_pow
-    exact ⟨k,(Nat.cast_dvd_cast hdvdp).trans hk⟩
+  have hδ : ∃ n : ℕ, (p : 𝓞 K) ∣ S.P.stage.δ ^ n :=
+    h.dvd_pow.imp fun _ hk => (Nat.cast_dvd_cast hdvdp).trans hk
   have hl := lower h pol T (p^2) hpos.ne' (dvd_pow hdvd (by decide)) ht htu.le (by rates)
     (htap' p hp dvd_rfl S hε' h.toRegular hδ ht htu.le
       (hU.trans (g.r_strictMono.monotone (by decide))))
@@ -314,33 +266,25 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
     mixed h hl herr v (h₁ v) (h₂ v) (V v) (hV v) (m v).1 (by rates [(m v).2])
   exact ⟨h.toRegular, minus h hl herr _ hw B hB b, fun v hv => (hm ⟨v,hv⟩).1,
     pureBare h hl htu.le P hP p' (by rates), fun v hv => (hm ⟨v,hv⟩).2, idle h herr i⟩
-
 end
 
 variable {A J : Type} {l : ℕ}
-
 namespace Run
-
 section Estimates
-
 variable {x y : ℝ}
-
 private lemma level_r (hl : l ≤ g.n 10000) : (l:ℝ) ≤ g.r 10000 :=
   (Nat.cast_le.mpr hl).trans_eq (g.cast_n _)
-
 private lemma depth (hl : l ≤ g.n 10000) (h : |x - g.r 11000| ≤ l * g.r 1) :
     x ∈ Set.Icc (g.r 6000) (g.r 12000) := by
   rw [show x = x - g.r 11000 + g.r 11000 by ring]
   constructor <;> rates
 
 private lemma length (hl : l ≤ g.n 10000) (h : |x - 2*y| ≤ l * g.r 1)
-    (hy : y ∈ Set.Icc (g.r 490000) (g.r 510000)) :
-    x ∈ Set.Icc 0 (g.r 600000) := by
+    (hy : y ∈ Set.Icc (g.r 490000) (g.r 510000)) : x ∈ Set.Icc 0 (g.r 600000) := by
   rw [show x = x - 2*y + 2*y by ring]
   constructor <;> rates
 
 variable (r : Run s C D g ε)
-
 private lemma width_bounds {n : ℕ} (hl : l ≤ g.n 10000)
     (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l)) :
     (r.fam.leaf n).width ∈ Set.Icc (g.r 490000) (g.r 510000) := by
@@ -350,25 +294,19 @@ private lemma width_bounds {n : ℕ} (hl : l ≤ g.n 10000)
   constructor <;> rates [Leaf.width_nonneg (r.fam.leaf 0), r.good.width_zero,
     r.bounds.step, r.log_one]
 
-private lemma log_lo :
-    log (band s g l).lo = (g.r 10000 - l) * g.r 50000 + log s.band.lo := by
-  change log (freq g l * s.band.lo) = _
-  rw [freq, log_mul (exp_pos _).ne' s.band.pos.ne', log_exp]
-
-private lemma log_hi :
-    log (band s g l).hi = (g.r 10000 - l) * g.r 50000 + log s.band.hi := by
-  change log (freq g l * s.band.hi) = _
-  rw [freq, log_mul (exp_pos _).ne' s.band.hi_pos.ne', log_exp]
+private lemma log_freq {a : ℝ} (ha : 0 < a) :
+    log (freq g l * a) = (g.r 10000 - l) * g.r 50000 + log a := by
+  rw [freq, log_mul (exp_pos _).ne' ha.ne', log_exp]
 
 include r
-
-private lemma band_lo (hl : l ≤ g.n 10000) :
-    exp (-g.r 70000) ≤ (band s g l).lo := by
-  rw [← le_log_iff_exp_le (band s g l).pos, log_lo]
+private lemma band_lo (hl : l ≤ g.n 10000) : exp (-g.r 70000) ≤ (band s g l).lo := by
+  rw [← le_log_iff_exp_le (band s g l).pos]
+  simp only [band, Band.scale, log_freq s.band.pos]
   rates [r.bounds.band_lo]
 
 private lemma band_hi : (band s g l).hi ≤ exp (g.r 70000) := by
-  rw [← log_le_iff_le_exp (band s g l).hi_pos, log_hi]
+  rw [← log_le_iff_le_exp (band s g l).hi_pos]
+  simp only [band, Band.scale, log_freq s.band.hi_pos]
   rates [r.bounds.band_hi]
 
 omit r in
@@ -377,9 +315,9 @@ private lemma separation {t : ℕ} (ht : t < l) :
   have h : (t:ℝ) + 1 ≤ l := by exact_mod_cast ht
   linear_combination (g.r 50000) * h
 
-private lemma band_apart {t : ℕ} (ht : t < l) :
-    (band s g l).hi ≤ (band s g t).lo := by
-  rw [← log_le_log_iff (band s g l).hi_pos (band s g t).pos, log_hi, log_lo]
+private lemma band_apart {t : ℕ} (ht : t < l) : (band s g l).hi ≤ (band s g t).lo := by
+  rw [← log_le_log_iff (band s g l).hi_pos (band s g t).pos]
+  simp only [band, Band.scale, log_freq s.band.hi_pos, log_freq s.band.pos]
   have h : s.band.len ≤ g.r 50000 := by rates [r.bounds.band_len]
   rw [s.band.len_eq] at h
   linear_combination h + separation (g := g) ht
@@ -387,19 +325,16 @@ private lemma band_apart {t : ℕ} (ht : t < l) :
 private lemma freq_bounds {t : ℕ} (ht : t < l) (hl : l ≤ g.n 10000) :
     (band s g t).lo / freq g l ∈ Set.Icc (exp (g.r 49000)) (exp (g.r 70000)) := by
   constructor
-  · rw [freq, le_div_iff₀ (exp_pos _), ← exp_add,
-      ← le_log_iff_exp_le (band s g t).pos, log_lo]
+  · rw [freq, le_div_iff₀ (exp_pos _), ← exp_add, ← le_log_iff_exp_le (band s g t).pos]
+    simp only [band, Band.scale, log_freq s.band.pos]
     have h : g.r 49000 + g.r 1 ≤ g.r 50000 := by rates
     linear_combination separation (g := g) ht + h + (abs_le.mp r.bounds.band_lo).1
-  · have hp : 1 ≤ freq g l :=
-      one_le_exp (mul_nonneg (sub_nonneg.mpr (level_r hl)) (g.r_pos _).le)
+  · have hp : 1 ≤ freq g l := one_le_exp (mul_nonneg (sub_nonneg.mpr (level_r hl)) (g.r_pos _).le)
     exact (div_le_self (band s g t).pos.le hp).trans ((band s g t).lt.le.trans (r.band_hi))
-
 end Estimates
 
 variable {r : Run s C D g ε} {x : Node K A J}
 variable [Fintype A] [DecidableEq A] [Fintype J] [IsGalois ℚ K]
-
 private lemma Valid.count (hx : r.Valid l x) : Fintype.card J ≤ g.n 12000 := by
   obtain ⟨tag,h,hi⟩ := hx.tags
   let f : J → Fin l × Gal(K/ℚ) := fun j => (⟨tag j, (h j).1⟩, (x.f.reb j).slot.σ)
@@ -412,7 +347,6 @@ private lemma Valid.count (hx : r.Valid l x) : Fintype.card J ≤ g.n 12000 := b
     (by rates)
 
 variable [Nonempty A]
-
 /-- Sweep hypotheses. -/
 private theorem Valid.data_valid (hx : r.Valid l x) : (r.data x).Valid g where
   q_pos := r.q_pos
@@ -432,12 +366,10 @@ private theorem Valid.data_valid (hx : r.Valid l x) : (r.data x).Valid g where
   rebate := hx.sound.rebate
   freq_lo j := by
     obtain ⟨t,ht,h⟩ := hx.band_of_label j
-    simp only [data, h]
-    exact r.band_lo (ht.le.trans hx.level)
+    simpa only [data, h] using r.band_lo (ht.le.trans hx.level)
   freq_hi j := by
     obtain ⟨t,_,h⟩ := hx.band_of_label j
-    simp only [data, h]
-    exact r.band_hi
+    simpa only [data, h] using r.band_hi (l := t)
   apart j k hjk := by
     obtain ⟨tag,h,hi⟩ := hx.tags
     simp only [data, (h j).2, (h k).2]
@@ -448,12 +380,9 @@ private theorem Valid.data_valid (hx : r.Valid l x) : (r.data x).Valid g where
   count := hx.count
   diag := hx.sound.diag
   tri := hx.sound.tri
-  norm_sq σ i := by
-    simp only [data, Width.Family.packet_leaf, ← hx.scale]
-    exact hx.sound.norm_sq σ i
-  total σ := by
-    simp only [data, Width.Family.packet_leaf, ← hx.scale]
-    exact hx.sound.total σ
+  norm_sq σ i := by simpa only [data, Width.Family.packet_leaf, ← hx.scale]
+    using hx.sound.norm_sq σ i
+  total σ := by simpa only [data, Width.Family.packet_leaf, ← hx.scale] using hx.sound.total σ
   len σ i := length hx.level (hx.len σ i)
     (r.width_bounds hx.level ⟨le_rfl, Nat.le_add_right _ _⟩)
   mean := by simp [data]
@@ -485,8 +414,7 @@ private theorem Chosen.regular (hx : r.Chosen l x) : (r.snap l x).Regular g ε w
     rw [h]
     exact r.freq_bounds ht hx.level
 
-private theorem Chosen.sharp (hx : r.Chosen l x) :
-    Sharp (r.snap l x) C D g ε (r.refPrice x) where
+private theorem Chosen.sharp (hx : r.Chosen l x) : Sharp (r.snap l x) C D g ε (r.refPrice x) where
   toRegular := hx.regular
   dvd_pow := r.good.dvd_pow
   lower := by
@@ -497,24 +425,20 @@ private theorem Chosen.sharp (hx : r.Chosen l x) :
     exact add_le_add le_rfl (by rates [r.bounds.letters])
   bare a ha hm := by
     have hy := hx.toValid.child hx.room ha
-    refine (bare_exact a hx hm hy hy.erase
-      (fun j i => (depth hy.level (hy.rebate j i)).2)).trans ?_
+    refine (bare_exact a hx hm hy hy.erase (fun j i => (depth hy.level (hy.rebate j i)).2)).trans ?_
     have hh : (r.snap l x).h ≤ g.r 12000 :=
       Finset.expect_le Finset.univ_nonempty
         (fun i _ => (Nat.cast_le.mpr (hx.regular.count i)).trans_eq (g.cast_n _))
     exact add_le_add le_rfl (by
       rates [r.bounds.letters, r.bounds.band_len, s.band.len_pos, r.bounds.degree])
 
-private theorem bottleneck (s : ℕ → Set ℝ) (b τ : ℝ) (n : ℕ)
-    (h₀ : ∃ x ∈ s 0, b ≤ x)
-    (hn : ∀ x ∈ s n, x < b + n * τ) :
-    ∃ l < n, ∃ x ∈ s l, ∀ y ∈ s (l+1), y ≤ x + τ := by
+private theorem bottleneck (s : ℕ → Set ℝ) (b τ : ℝ) (n : ℕ) (h₀ : ∃ x ∈ s 0, b ≤ x)
+    (hn : ∀ x ∈ s n, x < b + n * τ) : ∃ l < n, ∃ x ∈ s l, ∀ y ∈ s (l+1), y ≤ x + τ := by
   by_contra! h
   have go (l : ℕ) (hl : l ≤ n) : ∃ x ∈ s l, b + l * τ ≤ x := by
     induction l with
     | zero => simpa using h₀
-    | succ l ih =>
-      grind
+    | succ l ih => grind
   obtain ⟨x,hx,hx'⟩ := go n le_rfl
   exact (hn x hx).not_ge hx'
 
@@ -524,8 +448,7 @@ private theorem exists_sharp (r : Run s C D g ε) :
   have h₀ : ∃ y ∈ r.heights 0, -g.r (-10000) ≤ y :=
     ⟨r.gap r.root, ⟨_,_,inferInstance,inferInstance,inferInstance,inferInstance,_,
       r.valid_root,rfl⟩, r.root_gap⟩
-  have hn : ∀ y ∈ r.heights (g.n 10000),
-      y < -g.r (-10000) + g.n 10000 * g.r (-2000) := by
+  have hn : ∀ y ∈ r.heights (g.n 10000), y < -g.r (-10000) + g.n 10000 * g.r (-2000) := by
     rintro _ ⟨A,J,f,d,ne,fj,x,hx,rfl⟩
     refine hx.gap_le.trans_lt ?_
     rw [g.cast_n, ← g.r_add, neg_add_eq_sub, lt_sub_iff_add_lt]
@@ -533,25 +456,20 @@ private theorem exists_sharp (r : Run s C D g ε) :
   obtain ⟨l,hl,_,⟨A,J,f,d,ne,fj,x,hx,rfl⟩,h⟩ := bottleneck _ _ _ _ h₀ hn
   have hc : r.Chosen l x := ⟨hx,hl,h⟩
   exact ⟨_,A,f,ne,_,_,hc.sharp⟩
-
 end Run
 
 open Filter
-
 private theorem eventual_bounds (s : Input K) (D : ℕ) : ∀ᶠ g in atTop, Bounds s D g := by
   filter_upwards [Rate.big_r (Fintype.card (Letter s.m)), Rate.big_r (finrank ℚ K),
     Rate.big_r |log s.band.lo|, Rate.big_r |log s.band.hi|,
     Rate.big_r s.band.len, Rate.big_r (log D)] with g a b c d e f
   exact ⟨a,b,c,d,e,f⟩
 
-theorem selection [IsGalois ℚ K] (s : Input K)
-    (width : Width.API C.cost)
-    (sweep : ∀ᶠ g in atTop, SweepUpper K g C.cost) :
-    Selection s C := by
+theorem selection [IsGalois ℚ K] (s : Input K) (width : Width.API C.cost)
+    (sweep : ∀ᶠ g in atTop, SweepUpper K g C.cost) : Selection s C := by
   intro D hD hL ε hε
   filter_upwards [eventual_bounds s D, sweep, width.eventual D hD ε hε]
     with g b sw f
   obtain ⟨F,hF⟩ := f
   exact Run.exists_sharp ⟨F,hF,hD,hL,b,width,sw⟩
-
 end OAI.NumberTheory.Beal.Calibration.Tree

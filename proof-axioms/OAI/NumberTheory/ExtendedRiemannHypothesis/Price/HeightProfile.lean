@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height.Spec
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Existence
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Upgrade
@@ -14,18 +13,13 @@ The tensor price uses bits, so divide the natural logarithms by log 2.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height
-
 noncomputable section
-
 open OAI.NumberTheory.Transcendence Tensor Flat Schanuel
-
 open TensorHeight TensorPrice Arith NumberField
-
 /-- The arithmetic price is already a price with the trivial absolute value.
 The cap argument recovers its label widths over the number field itself. -/
 public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
-    (K : Type) [Field K] [NumberField K] :
-    ∃ H : ColdPrice K, H.height := by
+    (K : Type) [Field K] [NumberField K] : ∃ H : ColdPrice K, H.height := by
   obtain ⟨P, metric, hom, fence⟩ := hp K
   have ht : Flat.Tight P.overhead := fun a b =>
     (P.overhead_pair a b).trans (by rw [metric])
@@ -34,8 +28,7 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
     toFlexPrice := P.flex
     width_nonneg s hs := by rw [← widths s hs]; exact P.asPrice.width_nonneg _ hs
     width_singleton a := by
-      rw [← widths _ (Finset.singleton_nonempty a)]
-      exact P.asPrice.width_singleton _
+      simpa only [← widths _ (Finset.singleton_nonempty a)] using P.asPrice.width_singleton _
     direct hs hL h := by rw [← widths _ hs]; exact P.asPrice.direct hs hL h
     hom := by
       intro X _ L T a ha
@@ -43,8 +36,7 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
       · simp
       rw [P.val_of_ne _ _ (Raw.obj_ne.mpr hT), P.val_of_ne _ _ (Raw.obj_ne.mpr hT),
         scaleBot_coe, ← mul_assoc]
-      exact congrArg (fun x : ℝ => (↑(x * Real.log 2) : WithBot ℝ))
-        (hom a ha.le (Raw.of L T).obj)
+      exact congrArg (fun x : ℝ => (↑(x * Real.log 2) : WithBot ℝ)) (hom a ha.le (Raw.of L T).obj)
   }
   refine ⟨H, ?_⟩
   intro X _ L T hT hi s a δ hd hall
@@ -61,8 +53,7 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
   have neg : tax u < 0 := by
     rw [tax_neg_iff]
     simp only [u, ← mul_div_assoc, ← Finset.sum_div]
-    refine div_neg_of_neg_of_pos ?_ hp
-    rwa [Fintype.sum_sum_type]
+    exact div_neg_of_neg_of_pos (by rwa [Fintype.sum_sum_type]) hp
   apply fence L T hT hi u neg (δ / Real.log 2) (by positivity)
   refine hall.mono fun n hn t => ?_
   have unit (i) : (2:ℝ)^(n*u i) = Real.exp (n * r i) := by
@@ -72,8 +63,7 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
   | inl w =>
     obtain ⟨Z, hz, he⟩ := hn w
     refine ⟨tpow T n - Z, ?_, ?_⟩
-    · rw [LocalBound, unit]
-      exact he
+    · rwa [LocalBound, unit]
     · rw [sub_sub_cancel]
       intro nz
       change P.flex.val _ _ ≤ _ at hz
@@ -82,11 +72,8 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
       rwa [mul_assoc (n:ℝ), sub_mul, div_mul_cancel₀ _ hp.ne']
   | inr σ =>
     refine ⟨tpow T n, ?_, ?_⟩
-    · rw [LocalBound, unit, archEu_tpow, Real.exp_nat_mul]
-      simp [r, Real.exp_log (archEu_pos σ hT)]
+    · simp [LocalBound, unit, archEu_tpow, Real.exp_nat_mul, r, Real.exp_log (archEu_pos σ hT)]
     · rw [sub_self]
       exact fun nz => (nz (Raw.obj_zero.mpr rfl)).elim
-
 end
-
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height

@@ -1,30 +1,23 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowProtocol.Fee
 public import OAI.NumberTheory.Beal.Gauss.LocalModel
 public import OAI.NumberTheory.Beal.Bose.Gauss
 public import OAI.NumberTheory.Beal.Sensor.Main
 public import OAI.NumberTheory.Beal.Degree.Rear
-
 import OAI.NumberTheory.Beal.WindowProtocol.Transmit
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss.Zoom
 open Cone WindowPrice OAI.NumberTheory.Transcendence.Arith Asymptotic Filter Topology
 open scoped BigOperators
-
 variable {K : Type} [Field K] [NumberField K]
 variable {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
 variable {e : K →+* F} {S : System e} (Z : Zoom S)
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
 variable {J D : Type} [Fintype J] [Fintype D] {N : ℕ} (P : Mux K A J D N)
-variable {v : FinPlace K} {κ h : ℝ}
-variable [Costs] [Bose] [Profiles]
-
+variable {v : FinPlace K} {κ h : ℝ} [Costs] [Bose] [Profiles]
 private lemma net (e : K →+* F) (L : ScaledModel v κ) (a : Arena F L.B)
     (he : a.emb.comp e = L.emb) (ha : ∀ k, a.Generic (L.lab k).toPriceAt)
-    (b : L.I → ℝ) (hb : ∃ g > 0, ∀ k, L.b k = g * b k)
-    (hh : 0 < h) (δ : D → ℝ) :
+    (b : L.I → ℝ) (hb : ∃ g > 0, ∀ k, L.b k = g * b k) (hh : 0 < h) (δ : D → ℝ) :
     Tracks (fun T => P.bid h δ 0 true e L a b T - P.bid h δ 0 false e L a b T)
       (P.cost L δ) := by
   intro ε hε
@@ -47,7 +40,6 @@ public lemma covary (e : K →+* F) (L : ScaledModel v κ) (a : Arena F L.B)
 
 variable (hs : S.Valid)
 include hs
-
 private lemma ice_net (v : FinPlace K) (hh : 0 < h) (δ : D → ℝ) :
     Tracks (fun T => P.frozen h δ 0 true Z T - P.frozen h δ 0 false Z T)
       (P.cost (Z.coldLab v) δ) := by
@@ -57,8 +49,7 @@ private lemma ice_net (v : FinPlace K) (hh : 0 < h) (δ : D → ℝ) :
 
 public lemma homogeneous (v : FinPlace K) {g : ℝ} (hg : 0 < g) :
     (P.scale g 1 one_pos).cost (Z.coldLab v) 0 = g * P.cost (Z.coldLab v) 0 := by
-  refine (ice_net Z _ hs v (mul_pos hg one_pos) 0).eq
-    ((ice_net Z P hs v one_pos 0).smul hg) ?_
+  refine (ice_net Z _ hs v (mul_pos hg one_pos) 0).eq ((ice_net Z P hs v one_pos 0).smul hg) ?_
   intro T
   rw [smul_sub, ← P.frozen_scale _ _ _ _ _ hs hg, ← P.frozen_scale _ _ _ _ _ hs hg,
     smul_zero, smul_zero]
@@ -66,7 +57,6 @@ public lemma homogeneous (v : FinPlace K) {g : ℝ} (hg : 0 < g) :
 /-- Baseline in a particular cold laboratory. -/
 private def bench (v : FinPlace K) (T : ℝ) : Asymptotic Z.U :=
   P.baseline 1 T (Z.coldLab v) (fun k => Z.b k)
-
 private lemma ice (v : FinPlace K) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) :
     Tracks (fun T => P.frozen 1 δ β true Z T - bench Z P v T)
       (P.cost (Z.coldLab v) δ - P.correction v 0 β) := by
@@ -78,35 +68,21 @@ private lemma ice (v : FinPlace K) (δ : D → ℝ) (β : D → Fin (N+1) → �
 
 private lemma ice₀ (v : FinPlace K) (δ : D → ℝ) :
     Tracks (fun T => P.frozen 1 δ 0 true Z T - bench Z P v T)
-      (P.cost (Z.coldLab v) δ) := by
-  simpa [Mux.correction] using ice Z P hs v δ 0
+      (P.cost (Z.coldLab v) δ) := by simpa [Mux.correction] using ice Z P hs v δ 0
 
 variable [UnivBose]
-
-omit [Finite X] [Nonempty X] [Costs] [Bose] [Profiles] in
-private lemma bench_warm (v₀ : FinPlace K) (hk : 0 < κ) (z : Z.Z v κ) (T : ℝ) :
-    bench Z P v₀ T = P.baseline 1 T (Z.thermalLab hk z) (fun k => Z.b k) := by
-  change Asymptotic.mk Z.U (fun k =>
-      P.baseCost 1 T (Z.b k) 0 (fun I => ((Z.coldLab v₀).lab k).μ I (Z.b k))) =
-    Asymptotic.mk Z.U (fun k =>
-      P.baseCost 1 T (Z.b k) 0 (fun I => ((Z.thermalLab hk z).lab k).μ I (Z.b k)))
-  apply congrArg
-  funext k
-  have he := UnivBose.μ_eq hs (Z.t_pos k) (div_pos hk (Z.b_pos_real k))
-    (Z.cold v₀ k) (Z.pr z k)
-    ((Z.coldLab v₀).lab k) ((Z.thermalLab hk z).lab k) rfl rfl
-  erw [he]
-  rfl
-
 private lemma melt (v₀ v : FinPlace K) (hk : 0 < κ) (δ : D → ℝ) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ T in atTop, ∀ z : Z.Z v κ,
       Near (P.warm 1 δ 0 true Z z T - bench Z P v₀ T)
         (P.cost (Z.thermalLab hk z) δ - P.dues κ v) ε := by
-  filter_upwards [P.near_bid e v κ one_pos δ 0 hε] with T ht
-  intro z
-  have hc : P.correction v κ 0 = P.dues κ v := by
-    simp [Mux.correction, Mux.dues, Win.slope]
-  rw [← hc, bench_warm Z P hs v₀ hk z]
+  filter_upwards [P.near_bid e v κ one_pos δ 0 hε] with T ht z
+  have hb : bench Z P v₀ T = P.baseline 1 T (Z.thermalLab hk z) (fun k => Z.b k) :=
+    congrArg (Asymptotic.mk Z.U) (funext fun k =>
+      congrArg (fun μ => P.baseCost 1 T (Z.b k) 0 (fun I => μ I (Z.b k)))
+        (UnivBose.μ_eq hs (Z.t_pos k) (div_pos hk (Z.b_pos_real k))
+          (Z.cold v₀ k) (Z.pr z k) ((Z.coldLab v₀).lab k) ((Z.thermalLab hk z).lab k) rfl rfl))
+  have hc : P.correction v κ 0 = P.dues κ v := by simp [Mux.correction, Mux.dues, Win.slope]
+  rw [← hc, hb]
   exact ht true (Z.thermalLab hk z) (fun k => Z.b k)
     ⟨1, one_pos, fun _ => (one_mul _).symm⟩ S.arena rfl (fun k => S.generic_lab (Z.pr z k))
 
@@ -117,13 +93,10 @@ public lemma dominance (v₀ : FinPlace K) (hd : ∀ i, (P.win i).d = 1)
       (P.cost (Z.thermalLab hk z) δ - P.dues κ v) :=
     fun _ hε => (melt Z P hs v₀ v hk δ hε).mono fun _ h => h z
   rw [show P.dues κ v = 0 by simp [Mux.dues, hd], sub_zero] at ht
-  exact ht.le (ice₀ Z P hs v₀ δ)
-    (fun T => sub_le_sub (PowerPrice.warm_le Z _ _ hs hk z) le_rfl)
+  exact ht.le (ice₀ Z P hs v₀ δ) (fun T => sub_le_sub (PowerPrice.warm_le Z _ _ hs hk z) le_rfl)
 
 variable [Degree.PenaltyTheory]
-
-public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)}
-    (hc : P.Covered V) (hk : 0 < κ) :
+public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)} (hc : P.Covered V) (hk : 0 < κ) :
     ∑ v ∈ V, v.place.weight *
         (P.cost (Z.coldLab v₀) 0 - Z.mean v κ (fun z => P.cost (Z.thermalLab hk z) 0)) ≤
       P.cost (Z.coldLab v₀) (P.discount κ) - P.cost (Z.coldLab v₀) 0 + κ * P.fee := by
@@ -158,10 +131,9 @@ public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)}
       exact (h₀.diff (hv v h z)).lower)
     (fun σ => H σ + ε) (fun σ => by
       rw [P.shift, show H σ = (P.cost (Z.coldLab v₀) (P.discount κ) -
-        P.correction v₀ 0 (P.beta κ α σ)) -
-            C by simp [H, Mux.correction, Mux.offset, sub_right_comm]]
+        P.correction v₀ 0 (P.beta κ α σ)) - C by simp [H,
+          Mux.correction, Mux.offset, sub_right_comm]]
       exact ((hσ σ).diff h₀).upper)
   simpa only [g, C, H, Mean.add, Mean.sub, Mean.const, Finset.expect_add_distrib,
     Fintype.expect_const] using h
-
 end OAI.NumberTheory.Beal.Gauss.Zoom

@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
 import Mathlib.Tactic.NormNum
@@ -15,18 +14,14 @@ both phases we can set the input by diagonalization.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 def PhaseA : Prop :=
   ∃ T : ℕ, ∀ s : Scale, T ≤ s.T →
     ∀ F : Host s, F.Fast →
       ∃ A : Soup s, A.SmallA ∧ A.FastA ∧ ∀ x, Near (1/4) (F.val x) (A.val x)
 
 def CompressionImpliesPhaseA : Prop := HasCompression → PhaseA
-
 def CompressionImpliesPhaseB : Prop := HasCompression → PhaseB
-
 theorem diagonal_impossible (diag : HostDiagonal) (a : PhaseA) (b : PhaseB) : False := by
   obtain ⟨ta,a⟩ := a
   obtain ⟨tb,b⟩ := b
@@ -39,15 +34,11 @@ theorem diagonal_impossible (diag : HostDiagonal) (a : PhaseA) (b : PhaseB) : Fa
   have := ((f x).trans (g x)).diag hx
   norm_num at this
 
-theorem NoCrossing.assemblyStep
-    (diag : HostDiagonal) (patch : CrossingImpliesPatch)
-    (compress : PatchImpliesCompression)
-    (a : CompressionImpliesPhaseA)
-    (b : CompressionImpliesPhaseB) :
-    NoCrossing := by
+theorem NoCrossing.assemblyStep (diag : HostDiagonal) (patch : CrossingImpliesPatch)
+    (compress : PatchImpliesCompression) (a : CompressionImpliesPhaseA)
+    (b : CompressionImpliesPhaseB) : NoCrossing := by
   constructor
   intro crossing
   have h := compress (patch crossing)
   exact diagonal_impossible diag (a h) (b h)
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

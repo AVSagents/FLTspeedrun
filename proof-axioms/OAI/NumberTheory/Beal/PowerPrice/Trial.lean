@@ -1,21 +1,14 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.PowerPrice.PowerSensors
 public import OAI.NumberTheory.Beal.Gauss.Trial
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.PowerPrice
 open Cone Gauss OAI.NumberTheory.ExtendedRiemannHypothesis
-
 variable {S : Type} {ι : S → Type} {A X B : Type} [Field A] [Field B]
-
-abbrev Var (X : Type) (ι : S → Type) :=
-  Sigma ι ⊕ S × Fin (Nat.card X)
+abbrev Var (X : Type) (ι : S → Type) := Sigma ι ⊕ S × Fin (Nat.card X)
 
 /-- Extract signal variables. -/
-def sig {C : Type} (z : Var X ι → C) (s : S) (i : ι s) :=
-  z (.inl ⟨s, i⟩)
+def sig {C : Type} (z : Var X ι → C) (s : S) (i : ι s) := z (.inl ⟨s, i⟩)
 
 /-- Marker variable, replaced by 1 at index zero. -/
 def mark {C : Type} [One C] (z : Var X ι → C) (s : S) (k : Fin (Nat.card X)) : C :=
@@ -24,27 +17,18 @@ def mark {C : Type} [One C] (z : Var X ι → C) (s : S) (k : Fin (Nat.card X)) 
 /-- Combine the two sets of weights. -/
 def extend (X : Type) (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ) : Var X ι → ℝ :=
   Sum.elim (fun p => w p.1 p.2) (fun p => f p.1 p.2.val)
-
-lemma smul_extend (w : ∀ s, ι s → ℝ) (g : ℝ) :
-    g • extend X w 0 = extend X (g • w) 0 := by
+lemma smul_extend (w : ∀ s, ι s → ℝ) (g : ℝ) : g • extend X w 0 = extend X (g • w) 0 := by
   ext (p|p)
   · rfl
   · simp [extend]
 
 variable [Fintype S] [∀ s, Fintype (ι s)]
-
-def vars (X : Type) (a : Arena A B) (w : ∀ s, ι s → ℝ) :=
-  sig (a.x (extend X w 0))
-
+def vars (X : Type) (a : Arena A B) (w : ∀ s, ι s → ℝ) := sig (a.x (extend X w 0))
 lemma av_vars {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)
-    (w : ∀ s, ι s → ℝ) (s : S) (i : ι s) :
-    p.av (vars X a w s i) = Real.exp (-w s i) :=
-  ha _ _
+    (w : ∀ s, ι s → ℝ) (s : S) (i : ι s) : p.av (vars X a w s i) = Real.exp (-w s i) := ha _ _
 
 namespace Rig
-
 variable (R : Rig A X ι) [Finite X] [Nonempty X]
-
 def trial : Trial A (Var X ι) X where
   env := R.env
   tap := R.tap
@@ -70,8 +54,7 @@ lemma trial_dim : R.trial.dim = (1 + Fintype.card S) * Real.log (Nat.card X) := 
   simp [add_mul]
 
 lemma trial_scale (g : ℝ) : (R.scale g).trial = R.trial.scale g := by
-  unfold Trial.scale trial
-  simp only [scale, up_mul]
+  simp only [Trial.scale, trial, scale, up_mul]
   rfl
 
 lemma trial_eval (σ : A →+* B) (z : Var X ι → B) (s : S) (k : Fin (Nat.card X)) (x : X) :
@@ -86,14 +69,12 @@ lemma trial_eval (σ : A →+* B) (z : Var X ι → B) (s : S) (k : Fin (Nat.car
 
 omit [Finite X] [Nonempty X] in
 lemma av_mark {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)
-    (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ) (s : S) (hf : f s 0 = 0)
-    (k : Fin (Nat.card X)) :
+    (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ) (s : S) (hf : f s 0 = 0) (k : Fin (Nat.card X)) :
     p.av (mark (a.x (extend X w f)) s k) = Real.exp (-f s k.val) := by
   unfold mark
   split
   · rename_i h
     rw [map_one, h, hf, neg_zero, Real.exp_zero]
   exact ha _ _
-
 end Rig
 end OAI.NumberTheory.Beal.PowerPrice

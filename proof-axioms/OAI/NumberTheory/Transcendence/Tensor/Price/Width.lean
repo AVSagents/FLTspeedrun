@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
 /-!
@@ -18,45 +17,26 @@ of three codewords to add a new site and extract an independent wire.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Tensor.Flat
-
 open OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
-
 namespace Cap.Code
-
 abbrev Vec (k m : ℕ) := Fin k → Fin m
-abbrev Group' (k m : ℕ) :=
-  (Fin k → ZMod (4 * m)) × ZMod (k * m ^ 2 + 1)
+abbrev Group' (k m : ℕ) := (Fin k → ZMod (4 * m)) × ZMod (k * m ^ 2 + 1)
 
 /-- Each cyclic zero-sum test on `n` values uses at most `3*n` interpolation terms. -/
-abbrev Terms (k m : ℕ) :=
-  (Fin k → Fin (3 * (4 * m))) × Fin (3 * (k * m ^ 2 + 1))
+abbrev Terms (k m : ℕ) := (Fin k → Fin (3 * (4 * m))) × Fin (3 * (k * m ^ 2 + 1))
 
 variable {k m : ℕ}
-
 def entry (x : Vec k m) (i : Fin k) : ℤ := x i
-
-lemma bounds (x : Vec k m) (i : Fin k) :
-    0 ≤ entry x i ∧ entry x i < m := by
-  unfold entry
-  omega
-
 def left (h u : Vec k m) : Group' k m :=
   (fun i => ↑(-entry h i - entry u i),
     ↑(∑ i, (-(entry h i) ^ 2 - 2 * entry h i * entry u i) : ℤ))
 
-def right (h v : Vec k m) : Group' k m :=
-  (fun i => ↑(entry v i), ↑(∑ i, 2 * entry h i * entry v i))
-
-def top (g : Vec k m) : Group' k m :=
-  (fun i => ↑(entry g i), ↑(∑ i, (entry g i) ^ 2))
-
-lemma diag (h u v g : Vec k m) :
-    left h u + right h v + top g = 0 ↔ g = h ∧ u = v := by
-  unfold left right top
-  rw [Prod.ext_iff]
+def right (h v : Vec k m) : Group' k m := (fun i => ↑(entry v i), ↑(∑ i, 2 * entry h i * entry v i))
+def top (g : Vec k m) : Group' k m := (fun i => ↑(entry g i), ↑(∑ i, (entry g i) ^ 2))
+lemma diag (h u v g : Vec k m) : left h u + right h v + top g = 0 ↔ g = h ∧ u = v := by
+  rw [left, right, top, Prod.ext_iff]
   simp only [Prod.fst_add, Prod.snd_add, Prod.fst_zero, Prod.snd_zero,
     funext_iff, Pi.add_apply, Pi.zero_apply, ← Int.cast_add,
     ZMod.intCast_zmod_eq_zero_iff_dvd, ← Finset.sum_add_distrib]
@@ -66,11 +46,8 @@ lemma diag (h u v g : Vec k m) :
     have e (i) : -entry h i - entry u i + entry v i + entry g i = 0 := by
       apply abs_eq_zero.mp
       refine Int.eq_zero_of_dvd_of_nonneg_of_lt (abs_nonneg _) ?_ ((dvd_abs _ _).mpr (lin i))
-      have := bounds h i
-      have := bounds u i
-      have := bounds v i
-      have := bounds g i
       rw [abs_lt]
+      unfold entry
       omega
     have eq (i) : -(entry h i) ^ 2 - 2 * entry h i * entry u i +
         2 * entry h i * entry v i + (entry g i) ^ 2 = (entry g i - entry h i) ^ 2 := by
@@ -81,9 +58,8 @@ lemma diag (h u v g : Vec k m) :
       have b (i) : (entry g i - entry h i) ^ 2 ≤ (m:ℤ) ^ 2 := by
         rw [← sq_abs]
         apply pow_le_pow_left₀ (abs_nonneg _)
-        have := bounds g i
-        have := bounds h i
         rw [abs_le]
+        unfold entry
         omega
       refine (Finset.sum_le_sum (fun i _ => b i)).trans_lt ?_
       simp
@@ -91,8 +67,7 @@ lemma diag (h u v g : Vec k m) :
     rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)] at eq0
     constructor <;> intro i
     all_goals
-      have hg := eq0 _ (Finset.mem_univ i)
-      rw [sq_eq_zero_iff] at hg
+      have hg := sq_eq_zero_iff.mp (eq0 _ (Finset.mem_univ i))
       have hl := e i
       unfold entry at hg hl
       omega
@@ -111,8 +86,8 @@ lemma bits_terms [NeZero m] : bits (Terms k m) ≤
     Real.logb 2 (12 ^ k * 3 * (k + 1 : ℝ)) + ((k:ℝ) + 2) * Real.logb 2 m := by
   have hm : 1 ≤ (m:ℝ) := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr (NeZero.ne m)
   have hmp : (0:ℝ) < m := by positivity
-  rw [bits_eq, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin,
-      Fintype.card_fin,
+  rw [bits_eq, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin,
+    Fintype.card_fin, Fintype.card_fin,
     ← show ↑(k + 2 : ℕ) = (k : ℝ) + 2 by simp, ← Real.logb_pow]
 
   push_cast
@@ -156,9 +131,9 @@ label, so the diagonal test can be used twice. -/
 lemma triangle (x y z : Vec k m × Vec k m)
     (hab : left x.1 x.2 = left y.1 y.2) (hbc : right y.1 y.2 = right z.1 z.2)
     (hca : top z.1 = top x.1) : x = y ∧ x = z := by
-  rcases x with ⟨h,u⟩
-  rcases y with ⟨j,v⟩
-  rcases z with ⟨l,w⟩
+  obtain ⟨h,u⟩ := x
+  obtain ⟨j,v⟩ := y
+  obtain ⟨l,w⟩ := z
   dsimp only at hab hbc hca
   have h₁ : h = l := ((diag l w w h).mp (by rw [← hca, diag]; simp)).1
   subst l
@@ -166,19 +141,13 @@ lemma triangle (x y z : Vec k m × Vec k m)
   subst j w
   obtain rfl : u = v := ((diag h u v h).mp (by rw [hbc, diag]; simp)).2
   exact ⟨rfl,rfl⟩
-
 end Cap.Code
 
 open Cap.Code
-
 variable {s : Finset Plane} (a b c : s)
-
 variable {K : Type} [Field K] {W : Finset Plane → ℝ} (P : Price W (trivAV K)) (hw : Tight W)
-
 include P hw
-
-private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c)
-    (k m : ℕ) [NeZero m] :
+private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c) (k m : ℕ) [NeZero m] :
     W s * bits (Vec k m) ≤ perim3 a.val b.val c.val * bits (Group' k m) := by
   let X := Vec k m × Vec k m
   let G := Group' k m
@@ -197,8 +166,7 @@ private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c)
     simp only [shared, tmul_apply, wire, ite_mul, one_mul, zero_mul, ← ite_and]
     congr 1
     apply propext
-    refine ⟨fun h => by simp [h b a, h c a], ?_⟩
-    rintro ⟨ab,bc,ca⟩
+    refine ⟨fun h => by simp [h b a, h c a], fun ⟨ab,bc,ca⟩ => ?_⟩
     obtain ⟨hy,hz⟩ := Cap.Code.triangle (x a) (x b) (x c) ab bc ca
     have e (i : s) : x a = x i := by rcases cover i with rfl|rfl|rfl <;> first | rfl | assumption
     exact fun i j => (e i).symm.trans (e j))
@@ -212,8 +180,7 @@ private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c)
   unfold perim3
   linarith only [h]
 
-theorem Tight.triangle (a b c : Plane) :
-    W {a,b,c} ≤ perim3 a b c := by
+theorem Tight.triangle (a b c : Plane) : W {a,b,c} ≤ perim3 a b c := by
   let s : Finset Plane := {a,b,c}
   let i : s := ⟨a, by simp [s]⟩
   let j : s := ⟨b, by simp [s]⟩
@@ -231,5 +198,4 @@ theorem Tight.triangle (a b c : Plane) :
     ((mul_le_mul_of_nonneg_left bits_group (by unfold perim3; positivity)).trans hp)
   rwa [← bits_congr e, bits_fun, Nat.card_fin, bits_bool, mul_one, mul_one,
     mul_le_mul_iff_left₀ (Nat.cast_pos.mpr hn)] at h
-
 end OAI.NumberTheory.Transcendence.Tensor.Flat

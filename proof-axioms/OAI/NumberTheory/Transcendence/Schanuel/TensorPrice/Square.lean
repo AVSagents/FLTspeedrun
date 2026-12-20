@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchCrossing
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
 
@@ -13,28 +13,22 @@ tables are integral, so the argument works in any characteristic-zero field.
 -/
 
 noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
-
 open Tensor Tensor.WireGeometry Tensor.Diagonal Tensor.Diagonal.Crossing
 open scoped Classical Pointwise
 open Filter Topology
 namespace Square
-
 abbrev S := Fin 4
 
 variable (K : Type) [Field K]
-
 abbrev bridge (a b : S) := (Raw.edge K a b (Fin 2)).obj
 abbrev Side₁ := bridge K 0 1 * bridge K 2 3
 abbrev Side₂ := bridge K 0 3 * bridge K 2 1
 abbrev diagonal := (Raw.edge K (0 : S) 2 (Fin 2)).prod (Raw.edge K (1 : S) 3 (Fin 2))
 abbrev cross := (diagonal K).obj
 def stock : Set (Obj K S) := {Side₁ K, Side₂ K}
-
 lemma live : Live (stock K) :=
   ⟨Side₁ K, .inl rfl, mul_ne_zero (Raw.edge_ne K _ _ (Fin 2)) (Raw.edge_ne K _ _ (Fin 2))⟩
-
 private lemma mask_iso {a b r s : Raw K S} (h : Mask a b)
     (hs : s.obj = b.obj) (hr : r.obj = a.obj) (hn : r.obj ≠ 0) : Mask r s := by
   by_cases hz : s.obj = 0
@@ -50,11 +44,9 @@ private lemma mask_iso {a b r s : Raw K S} (h : Mask a b)
   rw [vf,val, finsum_eq_sum_of_fintype,finsum_eq_sum_of_fintype]
   simpa only [ve] using (e.sum_comp (fun i => a.val i * (k (i, f x) : K))).symm
 
-abbrev pair (a b c d : S) (n : ℕ) :=
-  (Raw.edge K a b (Label n)).prod (Raw.edge K c d (Label n))
+abbrev pair (a b c d : S) (n : ℕ) := (Raw.edge K a b (Label n)).prod (Raw.edge K c d (Label n))
 abbrev target (n) := pair K 0 2 1 3 n
 abbrev bdry (u v) := (pair K 0 1 2 3 u).prod (pair K 0 3 2 1 v)
-
 lemma pair_power {a b c d : S} (n : ℕ) :
     (bridge K a b * bridge K c d) ^ n = (pair K a b c d n).obj := by
   let e : (Fin n → Fin 2) ≃ Label n := Fintype.equivOfCardEq (by simp [Label])
@@ -74,7 +66,6 @@ private lemma stock_split {x : Obj K S} {n : ℕ} (h : x ∈ stock K ^ n) :
       exact ⟨u,v+1,by omega,by simp [pow_succ,mul_assoc]⟩
 
 abbrev X (n : ℕ) := (Label n × Label n) × Label n × Label n
-
 lemma direct {n : ℕ} {f : X n → K}
     (h : (n, (Raw.of (target K n).lay f).obj) ∈ MaskedPackets (stock K)) :
     ∃ u v, u+v = n ∧ Mask (bdry K u v) (Raw.of (target K n).lay f) := by
@@ -85,17 +76,12 @@ lemma direct {n : ℕ} {f : X n → K}
   · simp [bdry,pair]
 
 variable {u v n : ℕ}
-
-abbrev diag (i j : Label u) (a b : Label v) : (bdry K u v).X :=
-  (((i,i),(j,j)),((b,b),(a,a)))
-
+abbrev diag (i j : Label u) (a b : Label v) : (bdry K u v).X := (((i,i),(j,j)),((b,b),(a,a)))
 abbrev same (t : Label n) : X n := ((t,t),(t,t))
-
 private lemma diag_sum (f : (bdry K u v).X → K) :
     ∑ y : (bdry K u v).X, (bdry K u v).val y * f y =
       ∑ i, ∑ j, ∑ a, ∑ b, f (diag K i j b a) := by
-  change ∑ y, (wire _ K y.1.1 * wire _ K y.1.2 *
-    (wire _ K y.2.1 * wire _ K y.2.2)) * f y = _
+  change ∑ y, (wire _ K y.1.1 * wire _ K y.1.2 * (wire _ K y.2.1 * wire _ K y.2.2)) * f y = _
   simp only [Fintype.sum_prod_type, mul_assoc, ← Finset.mul_sum]
   simp [wire, diag]
 
@@ -109,21 +95,19 @@ private lemma factor_mask {J : Type} {L : Layout S J} {k : J → ℤ}
     fun i x y h => by simp [hf i x y h], fun i x => by simp; split <;> simp, ?_⟩
   intro x
   rcases h01 x with z|z
-  · have hz := (eq x).symm.trans z
-    obtain ⟨i,hi,hu⟩ := Finset.prod_eq_zero_iff.mp hz
+  · obtain ⟨i,hi,hu⟩ := Finset.prod_eq_zero_iff.mp ((eq x).symm.trans z)
     rw [z]
     exact (Finset.prod_eq_zero (f := fun j => if f j x = 0 then (0:ℤ) else 1) hi
-        (ite_eq_left hu)).symm
+      (ite_eq_left hu)).symm
   · refine z.trans (Finset.prod_eq_one (fun i hi => ite_eq_right fun hn => ?_)).symm
     exact one_ne_zero
-        (z.symm.trans ((eq x).trans (Finset.prod_eq_zero (f := fun j => f j x) hi hn)))
+      (z.symm.trans ((eq x).trans (Finset.prod_eq_zero (f := fun j => f j x) hi hn)))
 
 def rel (t : Term n) (x : X n) := t.contract x.1.1 x.2.1 x.1.2 x.2.2
 
 /-- Contracting the mask with a stock word leaves four tables and two
 pairs of summed labels. Each vertex can see only its incident labels. -/
-lemma represent {f : X n → K}
-    (h : (n, (Raw.of (target K n).lay f).obj) ∈ MaskedPackets (stock K)) :
+lemma represent {f : X n → K} (h : (n, (Raw.of (target K n).lay f).obj) ∈ MaskedPackets (stock K)) :
     ∃ t : Term n, ∀ x, f x = (rel t x:K) := by
   obtain ⟨u,v,e,k,hk,h01,hval⟩ := direct K h
   obtain ⟨g, hg, small, hprod⟩ := factor_mask hk h01
@@ -145,7 +129,7 @@ lemma represent {f : X n → K}
 lemma bridge_ne {a b : S} : bridge K a b ≠ 0 := Raw.edge_ne _ _ _ _
 lemma buy (h : ∀ p : Price K S, ¬ NonTree p.d) : AsymptoticSpan (cross K) (stock K) := by
   refine AsymptoticOrder.buy
-      (AsymptoticOrder.of_prices {cross K} (stock K) (Set.finite_singleton _) ?_
+    (AsymptoticOrder.of_prices {cross K} (stock K) (Set.finite_singleton _) ?_
     ((Set.finite_singleton _).insert _) (live K) ?_) rfl
   · exact ⟨cross K, rfl, mul_ne_zero (bridge_ne K) (bridge_ne K)⟩
   rintro p _ (rfl : _ = cross K)
@@ -159,7 +143,6 @@ lemma buy (h : ∀ p : Price K S, ¬ NonTree p.d) : AsymptoticSpan (cross K) (st
   · exact ⟨Side₂ K, .inr rfl, g⟩
 
 private def Y {n : ℕ} (x : X n) : ℤ := if x.1.1 = x.1.2 ∧ x.2.1 = x.2.2 then 1 else 0
-
 private lemma target_val {n : ℕ} (x : X n) : (target K n).val x = (Y x:K) := by
   change wire _ K x.1 * wire _ K x.2 = _
   by_cases h : x.1.1 = x.1.2 <;> by_cases g : x.2.1 = x.2.2 <;> simp [Y,wire,h,g]
@@ -177,12 +160,9 @@ private lemma small_card {n D N : ℕ} (hD : 0 < D) (hn : 2*D ≤ n)
   exact_mod_cast (show n ≤ 2 * (D * (n / D)) by omega)
 
 variable [CharZero K]
-
-private lemma to_rule (h : AsymptoticSpan (cross K) (stock K)) :
-    CrossingRule := by
+private lemma to_rule (h : AsymptoticSpan (cross K) (stock K)) : CrossingRule := by
   intro A D hD
-  obtain ⟨B,_,sub,bought⟩ := h.mask (live K) ((A:ℝ)+1) (by positivity)
-    (1/(2*(D:ℝ))) (by positivity)
+  obtain ⟨B,_,sub,bought⟩ := h.mask (live K) ((A:ℝ)+1) (by positivity) (1/(2*(D:ℝ))) (by positivity)
   filter_upwards [bought, eventually_ge_atTop (2*D)] with n tk hn
   rw [one_mul, zero_add] at tk
   have he : (target K n).obj = cross K ^ n := (pair_power K (a:=0) (b:=2) (c:=1) (d:=3) n).symm
@@ -191,8 +171,7 @@ private lemma to_rule (h : AsymptoticSpan (cross K) (stock K)) :
     (masked_word (words_mono sub (mem _ i.property)))
   let e := (Fintype.equivFin (↥W)).symm
   refine ⟨_, fun j => t (e j), ?_, ?_⟩
-  · rw [Fintype.card_coe]
-    exact small_card hD hn card
+  · simpa [Fintype.card_coe] using small_card hD hn card
   intro U inst a b c d f hf hz
   let φ (u : U) : X n := ((a u,c u),(b u,d u))
   let g (x : X n) := ∑ u, if φ u = x then f u else 0
@@ -223,11 +202,9 @@ private lemma to_rule (h : AsymptoticSpan (cross K) (stock K)) :
   refine Eq.trans (Finset.sum_congr rfl fun x _ => ?_) htarget
   exact congrArg ((g x:K) * ·) (target_val K x).symm
 
-lemma nonTree [NoCrossing] :
-    ∃ p : Price K S, NonTree p.d := by
+lemma nonTree [NoCrossing] : ∃ p : Price K S, NonTree p.d := by
   by_contra! h
   exact NoCrossing.impossible (to_rule K (buy K h))
-
 end Square
 
 /-- Planar prices exist despite dual tests only asking about small functionals. -/
@@ -235,5 +212,4 @@ public lemma plane [NoCrossing] (K : Type) [Field K] [CharZero K] :
     ∃ q : Price K Plane, q.d = dist := by
   obtain ⟨p,h⟩ := Square.nonTree K
   exact Cube.Geodesic.plane p h
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

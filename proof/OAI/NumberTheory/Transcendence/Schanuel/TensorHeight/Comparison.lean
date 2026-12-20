@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.UniformBounds
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
@@ -8,16 +7,11 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
 open Tensor TensorPrice
 open scoped Pointwise Classical
-
 set_option maxHeartbeats 50000
-
 variable {K S : Type} [Field K] [NumberField K] [Places K]
-
 /-- Finance a lower target via an upper budget at arbitrarily
 negative mass, via an extended menu. -/
 def PriceComparison (lo hi : Price K S → ℝ) : Prop :=
@@ -28,11 +22,9 @@ def PriceComparison (lo hi : Price K S → ℝ) : Prop :=
     ∃ U : Menu K T, UniformBound P U (J*a) (fun p => J * hi p) ∧
       ∀ q : Price K T, J * lo (q.pull i) ≤ q.pay U
 
-def Finance (D Y : Menu K S) : Prop :=
-  PriceComparison (fun p => p.pay D) (fun p => p.pay Y)
+def Finance (D Y : Menu K S) : Prop := PriceComparison (fun p => p.pay D) (fun p => p.pay Y)
 
 universe u
-
 /-- Crude finance of a menu, with no discount. -/
 theorem crude (d : Menu K S) :
     ∃ a, ∀ {T} {I : Type u} (P : WeightedPrices K T I) (i : S → T),
@@ -44,11 +36,8 @@ theorem crude (d : Menu K S) :
   exact (h ⟨x,hx⟩ P i).mono (hy _) (fun p => ((P.price p).pull i).le_pay hx)
 
 namespace Finance
-
 variable {D Y : Menu K S}
-
-lemma pow (h : Finance D Y) {n : ℕ} (hn : 0 < n) :
-    Finance (D^n) (Y^n) := by
+lemma pow (h : Finance D Y) {n : ℕ} (hn : 0 < n) : Finance (D^n) (Y^n) := by
   intro a
   obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h (a/n)
   refine ⟨J, hj, T, ft, i, hi, P, ext, U^n, (fund.pow n).mono ?_ ?_, fun q => ?_⟩
@@ -72,13 +61,11 @@ lemma credit (s : Menu K S)
   · rw [q.pay_mul, q.pay_pow, ← q.pay_pull]
     linarith only [low q]
 
-lemma spectator (h : Finance D Y) (s : Menu K S) :
-    Finance (s*D) (s*Y) := by
+lemma spectator (h : Finance D Y) (s : Menu K S) : Finance (s*D) (s*Y) := by
   apply credit s
   simpa only [Finance, Price.pay_mul, add_sub_cancel_left] using h
 
-lemma buy [Finite S] [Nonempty S] (h : Finance D Y)
-    {x z : Obj K S} (hx : x ∈ D) (rel : x.Res z) :
+lemma buy [Finite S] [Nonempty S] (h : Finance D Y) {x z : Obj K S} (hx : x ∈ D) (rel : x.Res z) :
     AsymptoticSpan z Y := by
   apply engine z Y (fun p => p.pay Y) Y.live (Menu.finite_pow Y.finite)
   · intro p
@@ -87,8 +74,7 @@ lemma buy [Finite S] [Nonempty S] (h : Finance D Y)
   · intro a
     obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h a
     have : Nonempty T := Nonempty.map i inferInstance
-    refine ⟨J, hj, T, ft, i, hi, P, ext, U, fund,
-      buy_of_prices _ _ U.finite U.live (fun q => ?_)⟩
+    refine ⟨J, hj, T, ft, i, hi, P, ext, U, fund, buy_of_prices _ _ U.finite U.live (fun q => ?_)⟩
     obtain ⟨y, hy, _, eq⟩ := q.pay_achieve U
     refine ⟨y, hy, le_trans ?_ ((low q).trans eq.le)⟩
     rw [q.pow, ← q.pull_apply]
@@ -107,7 +93,5 @@ lemma tx (h : ∀ {T} [Finite T] [Nonempty T] (f : S → T),
   have hs := left_ne_zero_of_mul (rel.ne hz)
   exact (((h f).pow pos).spectator (Menu.single s hs)).buy
     (Menu.mul_mem (Menu.mem_single hs |>.mpr rfl) hx) rel
-
 end Finance
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

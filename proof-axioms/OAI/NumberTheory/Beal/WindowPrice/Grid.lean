@@ -1,30 +1,21 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Reduce
 public import OAI.NumberTheory.Beal.WindowProtocol.Fee
 public import OAI.NumberTheory.Beal.Sensor.Read
 public import OAI.NumberTheory.Beal.WindowPrice.Factors
-
 @[expose] public noncomputable section
-
-namespace OAI.NumberTheory.Beal.WindowPrice
-
+namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 open Cone OAI.NumberTheory.Transcendence.Arith ProbeCalculus
-
-variable {K : Type} [Field K] [NumberField K]
-variable {X : Type} {A : Env X} {D : Type} (P : Mux K A Unit D 1)
-
-namespace Mux
-
+variable {K : Type} [Field K] {X : Type} {A : Env X} {D : Type} (P : Mux K A Unit D 1)
+section
+variable [NumberField K]
 section
 variable [Fintype D]
-
 def windows (g d : ℝ) : Test K A :=
   ∑ i, Test.win (P.win i) (P.base i)
     (g * (P.top i 0 - d * ((P.win i).tau / (P.base i).hi)))
 
 variable [Finite X] [Nonempty X]
-
 /-- Solo protocol realizing a test (with scaled heights and discounts). -/
 structure Match (t : Test K A) : Prop where
   win : ∀ p, t.All p → ∀ i, p (P.win i)
@@ -32,10 +23,8 @@ structure Match (t : Test K A) : Prop where
   read {v : FinPlace K} {κ} (L : ScaledModel v κ) (g d : ℝ) :
     ((t.discount d).scale g).read L =
       ((P.tap ()).scale g).read L.series A ⊔ (P.windows g d).read L
-
 end
-def solo (tap : TapList X)
-    (win : D → Win K A) (base : D → Band) (top : D → ℝ) :
+def solo (tap : TapList X) (win : D → Win K A) (base : D → Band) (top : D → ℝ) :
     Mux K A Unit D 1 where
   off _ := 2
   off_pos _ := by norm_num
@@ -49,7 +38,6 @@ def solo (tap : TapList X)
   top i _ := top i
 
 variable [Finite X] [Nonempty X]
-
 theorem exists_match (t : Test K A) (ht : t.Literal) :
     ∃ (D : Type) (_ : Fintype D) (P : Mux K A Unit D 1), P.Match t := by
   induction t using Test.induct2 with
@@ -77,16 +65,11 @@ theorem exists_match (t : Test K A) (ht : t.Literal) :
     refine ⟨D ⊕ D', inferInstance, R, ?_, ?_, ?_⟩
     · intro p hp
       obtain ⟨hp, hq⟩ := (Test.all_add ..).mp hp
-      rintro (i | i)
-      · exact hP.win p hp i
-      · exact hQ.win p hq i
+      exact Sum.rec (hP.win p hp) (hQ.win p hq)
     · rw [Fintype.sum_sum_type, map_add, ← hP.fee, ← hQ.fee]
       rfl
     · intro v κ L g d
-      have e : R.windows g d = P.windows g d + Q.windows g d := by
-        unfold windows
-        rw [Fintype.sum_sum_type]
-        rfl
+      have e : R.windows g d = P.windows g d + Q.windows g d := Fintype.sum_sum_type _
       rw [map_add, map_add, Test.read_add, hP.read, hQ.read, e, Test.read_add,
         show R.tap () = _ + _ from rfl, map_add, TapList.read_add]
       exact sup_sup_sup_comm ..
@@ -107,13 +90,10 @@ theorem solo_scale_comm (g h d : ℝ) (hd : 0 < d) :
 omit [Finite X] [Nonempty X] [NumberField K] in
 theorem solo_scale_empty (he : D → False) (g d : ℝ) (hd : 0 < d) :
     P.scale g d hd = P.scale g 1 one_pos := by
-  unfold scale
-  congr 1
-  funext i
-  exact (he i).elim
+  have : IsEmpty D := ⟨he⟩
+  simp [scale, funext_iff]
 
 variable [Fintype D] {v : FinPlace K} {κ} (L : ScaledModel v κ)
-
 theorem solo_read (δ : D → ℝ) :
     P.read L δ () =
       (P.tap ()).read L.series A ⊔
@@ -121,15 +101,12 @@ theorem solo_read (δ : D → ℝ) :
           (P.win i).read L (P.base i) (P.top i 0) (δ i + (P.win i).slope v κ)) := by
   simp [read, slot, band]
 
-theorem solo_cost (δ : D → ℝ) :
-    P.cost L δ = Asymptotic.st (P.read L δ ()).cost := by simp [cost]
+theorem solo_cost (δ : D → ℝ) : P.cost L δ = Asymptotic.st (P.read L δ ()).cost := by simp [cost]
 
 namespace Match
 variable {P} {t : Test K A} (h : P.Match t)
 include h
-
-lemma scaled (g : ℝ) :
-    (P.scale g 1 one_pos).cost L 0 = L.testPrice.cost (t.scale g) := by
+lemma scaled (g : ℝ) : (P.scale g 1 one_pos).cost L 0 = L.testPrice.cost (t.scale g) := by
   have e : t.discount 0 = t := by
     clear h
     induction t using Test.induct <;> simp_all
@@ -148,12 +125,8 @@ lemma discount_le [Profiles] {d : ℝ} (hd : 0 ≤ d) :
     rwa [← Asymptotic.const_le (u := L.U), Asymptotic.const_st_of_nonneg (Read.cost_nonneg _) le]
   rw [L.const_testPrice]
   apply Read.cost_mono
-  have hm := h.read L 1 d
-  rw [Test.scale_one] at hm
-  rw [hm]
-  conv_lhs =>
-    arg 1
-    rw [← solo_scale_one P]
+  rw [← Test.scale_one (t.discount d), h.read]
+  conv_lhs => arg 1; rw [← solo_scale_one P]
   simp only [solo_read, tap_scale, windows, Test.read_sum, Test.read_win, one_mul,
     win_scale, base_scale, Band.scale_one, top_scale]
   refine sup_le_sup le_rfl (Finset.sup_mono_fun fun i _ => Win.read_mono_top L _ fun r hr => ?_)
@@ -162,36 +135,23 @@ lemma discount_le [Profiles] {d : ℝ} (hd : 0 ≤ d) :
   rw [discount, neg_mul, neg_div, mul_div_assoc, ← sub_eq_add_neg]
   exact sub_le_sub le_rfl (mul_le_mul_of_nonneg_left
     (div_le_div_of_nonneg_left (P.win i).nonneg ((P.base i).mem_pos hr) hr.2.le) hd)
-
 end Match
-end Mux
+end
 
-end OAI.NumberTheory.Beal.WindowPrice
-
-namespace OAI.NumberTheory.Beal.WindowPrice.Mux
-
-open Filter Topology Sensor Cone OAI.NumberTheory.Transcendence.Arith
+open Filter Topology Sensor
 open scoped Classical
-
-variable {D : Type} {n : ℕ}
-
+variable {n : ℕ}
 abbrev WindowProtocol (D : Type) (n : ℕ) := D → Fin (n+1)
-
 abbrev Fiber (n : ℕ) (i : D) := WindowProtocol {i' : D // i' ≠ i} n
 
 variable [DecidableEq D]
-
 def line (i : D) : Fin (n+1) × Fiber n i ≃ WindowProtocol D n :=
   (Equiv.piSplitAt i (fun _ => Fin (n+1))).symm
-
-private lemma coord (i : D) (f : Fiber n i) (j : Fin (n+1)) :
-    line i (j, f) i = j := by simp [line]
-
+private lemma coord (i : D) (f : Fiber n i) (j : Fin (n+1)) : line i (j, f) i = j := by simp [line]
 private lemma other (i : D) (f : Fiber n i) (j : Fin (n+1)) (k : {k : D // k ≠ i}) :
     line i (j, f) k = f k := by simp [line, k.property]
 
 variable [Fintype D]
-
 def gridOffset (s : WindowProtocol D n) : ℝ :=
   ((n + 1 : ℕ) : ℝ) + 1 + ∑ i : D, (((n + 1 : ℕ) : ℝ) - (s i).val)
 
@@ -202,34 +162,25 @@ lemma lt_gridOffset (s : WindowProtocol D n) : ((n + 1 : ℕ) : ℝ) < gridOffse
 
 lemma gridOffset_line (i : D) (f : Fiber n i) (j : Fin (n+1)) :
     gridOffset (line i (j, f)) = gridOffset (line i (0, f)) - j.val := by
-  unfold gridOffset
-  conv_lhs => rw [Fintype.sum_eq_add_sum_subtype_ne _ i]
-  conv_rhs => rw [Fintype.sum_eq_add_sum_subtype_ne _ i]
-  simp only [coord, other, Fin.val_zero, Nat.cast_zero]
+  simp only [gridOffset, Fintype.sum_eq_add_sum_subtype_ne _ i, coord, other, Fin.val_zero,
+    Nat.cast_zero]
   ring
 
-variable {K : Type} [Field K] {X : Type} {A : Env X}
-  (P : Mux K A Unit D 1) (g : Factor)
-
+variable (g : Factor)
 def ratioProd (s : WindowProtocol D n) : Factor :=
   ⟨∏ i, ratio (P.base i) ^ (s i).val, Finset.prod_pos fun _ _ => pow_pos (ratio_pos _) _⟩
 
 /-- Scale of solo on sheet s. -/
-def factor (s : WindowProtocol D n) : Factor :=
-  g * P.ratioProd s
-
+def factor (s : WindowProtocol D n) : Factor := g * P.ratioProd s
 private lemma factor_line (i : D) (f : Fiber n i) (j : Fin (n+1)) :
     (P.factor g (line i (j, f))).val =
       (P.factor g (line i (0, f))).val * ratio (P.base i) ^ j.val := by
-  simp only [factor, Positive.val_mul, ratioProd]
-  conv_lhs => rw [Fintype.prod_eq_mul_prod_subtype_ne _ i]
-  conv_rhs => rw [Fintype.prod_eq_mul_prod_subtype_ne _ i]
-  simp only [coord, other, Fin.val_zero, pow_zero, one_mul]
+  simp only [factor, Positive.val_mul, ratioProd, Fintype.prod_eq_mul_prod_subtype_ne _ i,
+    coord, other, Fin.val_zero, pow_zero, one_mul]
   ring
 
 /-- Dilated solo (also stretches bands inversely). -/
-def stretch : Mux K A Unit D 1 :=
-  P.scale g.val g.val⁻¹ (inv_pos.mpr g.property)
+def stretch : Mux K A Unit D 1 := P.scale g.val g.val⁻¹ (inv_pos.mpr g.property)
 
 /-- Multiplex the entire grid. -/
 def grid (n : ℕ) : Mux K A (WindowProtocol D n) (Σ i : D, Fiber n i) (n+1) where
@@ -250,7 +201,6 @@ private lemma band_grid (F : Σ i : D, Fiber n i) (j : Fin (n+1)) :
   ext <;> simp [band, bandAt, grid, stretch, factor_line _ _ _ _ j, mul_assoc]
 
 variable [NumberField K] [Finite X]
-
 lemma cost_grid [Nonempty X] {v : FinPlace K} {κ} (L : ScaledModel v κ) (δ : D → ℝ) (n : ℕ) :
     (P.grid g n).cost L (fun F => δ F.1) =
       ∑ s : WindowProtocol D n, (P.stretch (P.factor g s)).cost L δ := by
@@ -263,8 +213,7 @@ lemma cost_grid [Nonempty X] {v : FinPlace K} {κ} (L : ScaledModel v κ) (δ : 
   · split
     · next e =>
         subst s
-        unfold slot
-        rw [band_grid]
+        rw [slot, band_grid]
         exact Finset.le_sup_of_le (Finset.mem_univ F.1) le_rfl
     · exact bot_le
   · obtain ⟨⟨j,f⟩, rfl⟩ := (line i).surjective s
@@ -287,8 +236,7 @@ lemma fee_grid (n : ℕ) :
   rw [← (line i).sum_comp (fun s => (P.factor g s).val), Fintype.sum_prod_type_right,
     Finset.sum_mul]
   refine Finset.sum_congr rfl fun f _ => ?_
-  have eq :=
-    Finset.sum_congr (s₁ := Finset.univ) rfl fun j _ => P.factor_line g i f j
+  have eq := Finset.sum_congr (s₁ := Finset.univ) rfl fun j _ => P.factor_line g i f j
   have pos : 0 < ∑ j : Fin (n+1), ratio (P.base i) ^ j.val :=
     Finset.sum_pos (fun _ _ => pow_pos (ratio_pos _) _) Finset.univ_nonempty
   rw [eq, ← Finset.mul_sum, mul_assoc, mul_div_cancel₀ _ pos.ne']
@@ -301,8 +249,7 @@ lemma Match.limit_gridFee [Nonempty X] {t : Test K A} (hm : P.Match t) :
   rw [← hm.fee]
   refine tendsto_finsetSum _ fun i _ => ?_
   let q := ratio (P.base i)
-  have lim : Tendsto (fun n : ℕ => ∑ j : Fin (n+1), q ^ j.val) atTop
-      (𝓝 (1-q)⁻¹) := by
+  have lim : Tendsto (fun n : ℕ => ∑ j : Fin (n+1), q ^ j.val) atTop (𝓝 (1-q)⁻¹) := by
     simp only [Fin.sum_univ_eq_sum_range (fun j => q^j)]
     exact (hasSum_geometric_of_lt_one (ratio_pos _).le
       (ratio_lt _)).tendsto_sum_nat.comp (tendsto_add_atTop_nat 1)
@@ -312,7 +259,5 @@ lemma Match.limit_gridFee [Nonempty X] {t : Test K A} (hm : P.Match t) :
   rw [show (Cmd.win (P.win i) (P.base i)).fee =
       P.weight i * (psi q + (P.win i).rms) / (1-q)⁻¹ by
         simp only [Cmd.fee, width, weight, div_inv_eq_mul, q, ratio]; ring]
-  exact tendsto_const_nhds.div lim
-    (inv_ne_zero (sub_pos.mpr (ratio_lt _)).ne')
-
+  exact tendsto_const_nhds.div lim (inv_ne_zero (sub_pos.mpr (ratio_lt _)).ne')
 end OAI.NumberTheory.Beal.WindowPrice.Mux

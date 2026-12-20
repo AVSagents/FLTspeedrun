@@ -1,19 +1,14 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 import OAI.NumberTheory.Beal.NeutralSubstitution.Gap
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
-
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open Cone ProbeCalculus WindowPrice Profile Spectral
 open scoped Classical
-
 variable {K : Type} [Field K] [NumberField K]
-
 open scoped Topology
-
 private lemma covered {X : Type} {A : Env X} (T : Test K A) :
     ∀ᶠ V : Finset (FinPlace K) in atTop, T.Covered V := by
   induction T using Test.induct2 with
@@ -46,8 +41,7 @@ theorem rule [IsGalois ℚ K] [Profiles] [JetAPI K]
         .run (le_of_eq (by ring)))
   have htt := hc.continuousWithinAt (x := s.band.width) (s := Set.Iio s.band.width)
   apply ge_of_tendsto ((htt.tendsto.sub_const _).add_const _)
-  have hgood := (discr_unit.and hs).and
-    (show ∀ᶠ v in cofinite, v ∉ H by simp [eventually_cofinite])
+  have hgood := (discr_unit.and hs).and (show ∀ᶠ v in cofinite, v ∉ H by simp [eventually_cofinite])
   filter_upwards [selection Y s frob S hpnt (fun v hv => of_not_not fun h => hv (hS v h))
     hk hδ hgood] with d sel
   obtain ⟨hd, C, hC, choose⟩ := sel
@@ -73,5 +67,4 @@ theorem rule [IsGalois ℚ K] [Profiles] [JetAPI K]
       (fun i hi => (r.hits v i hi).1.2 hv)
   · exact fun v hv _ => cooled Y a hd hk P T hv ht hT hδ (r.range v)
       (fun i hi => ⟨(r.hits v i hi).1.1, (r.hits v i hi).2⟩)
-
 end OAI.NumberTheory.Beal.NeutralSubstitution

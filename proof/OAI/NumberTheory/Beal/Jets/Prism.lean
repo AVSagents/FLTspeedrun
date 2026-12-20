@@ -1,20 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
-
 @[expose] public section
-
 noncomputable section
-
 open NumberField
-
 namespace OAI.NumberTheory.Beal.Jets
-
 variable (p : Nat.Primes) (E : Type) [Field E] [NumberField E]
-
 scoped instance : Fact (Nat.Prime p) := ⟨p.prop⟩
 
 /-- Shift and branch labels. -/
@@ -54,8 +47,7 @@ structure Prism where
   /-- First-order comparison, cleared with a bracket killing denominators.
   The variable `x` can be a projective coordinate; `a,b` clear its arithmetic denominator. -/
   clear (i : Slot p E) (a b : 𝓞 E) (x z : ℂ_[p]) (hx : ‖x‖ ≤ 1)
-      (hz : ‖z‖ ≤ 1) (h : ‖z * D x‖ ≤ 1)
-      (he : i.2 b = i.2 a * x) :
+      (hz : ‖z‖ ≤ 1) (h : ‖z * D x‖ ≤ 1) (he : i.2 b = i.2 a * x) :
     eta i ^ 2 ∣ teich i.1 z * of b -
       of a * (teich i.1 z * teich i.1 x + xi i.1 * teich i.1 (z * D x))
   /-- Discriminant ≤ squared product of contacts (in valuation notation). -/
@@ -66,23 +58,16 @@ structure Prism where
       (s) {σ τ} (hne : σ ≠ τ) :
     ‖ev (s, σ) (eta (s, τ))‖ = 1
   contact_frob (hu : ‖(discr E : ℂ_[p])‖ = 1)
-      (s) (σ τ : E →+* ℂ_[p])
-      (hf : ∀ x : 𝓞 E, ‖τ x - σ x ^ p.val‖ < 1) :
+      (s) (σ τ : E →+* ℂ_[p]) (hf : ∀ x : 𝓞 E, ‖τ x - σ x ^ p.val‖ < 1) :
     ‖ev (s + 1, τ) (eta (s, σ))‖ = ‖(p.val : ℂ_[p])‖
-
 attribute [instance] Prism.ring
-
 namespace Prism
-
 variable {p E} (P : Prism p E)
-
 abbrev isTeich (x : P.R) := x ∈ P.T
-
 lemma teich_mul {x y} : P.isTeich x → P.isTeich y → P.isTeich (x * y) := mul_mem
 
 /-- The normalized valuation at a given slot. Defined as 0 at the kernel by convention. -/
 def w (i : Slot p E) (x : P.R) : ℝ := -Real.log ‖P.ev i x‖ / p.val ^ i.1
-
 lemma w_nonneg (i : Slot p E) (x : P.R) : 0 ≤ P.w i x :=
   div_nonneg (neg_nonneg.mpr (Real.log_nonpos (norm_nonneg _) (P.norm_ev_le_one ..)))
     (by positivity)
@@ -95,31 +80,24 @@ lemma w_mul {i : Slot p E} {x y : P.R} (hx : P.ev i x ≠ 0) (hy : P.ev i y ≠ 
 
 @[simp] lemma w_pow (i : Slot p E) (x : P.R) (n : ℕ) :
     P.w i (x ^ n) = n * P.w i x := by
-  unfold w
-  rw [map_pow, norm_pow, Real.log_pow, ← mul_div_assoc, mul_neg]
+  simp [w, map_pow, norm_pow, Real.log_pow, ← mul_div_assoc, mul_neg]
 
-lemma teich_w {x} (hx : P.isTeich x) (i j : Slot p E) :
-    P.w i x = P.w j x := by
+lemma teich_w {x} (hx : P.isTeich x) (i j : Slot p E) : P.w i x = P.w j x := by
   obtain ⟨s,σ⟩ := i
   obtain ⟨n,τ⟩ := j
   unfold w
   dsimp
-  rw [← zero_add s, ← zero_add n,
-    P.teich_consistent hx _ _ σ, P.teich_consistent hx _ _ σ]
+  rw [← zero_add s, ← zero_add n, P.teich_consistent hx _ _ σ, P.teich_consistent hx _ _ σ]
   simp
   have hp : (p.val : ℝ) ≠ 0 := by exact_mod_cast p.prop.ne_zero
   field_simp
 
 lemma eta_dvd_xi (i : Slot p E) : P.eta i ∣ P.xi i.1 := by
-  rw [P.xi_eq_prod]
-  exact Finset.dvd_prod_of_mem _ (Finset.mem_univ i.2)
+  simpa only [P.xi_eq_prod] using Finset.dvd_prod_of_mem _ (Finset.mem_univ i.2)
 
 @[simp] lemma ev_eta_self (i : Slot p E) : P.ev i (P.eta i) = 0 := (P.ker ..).mpr dvd_rfl
-
 lemma teich_pow {x} (hx : P.isTeich x) (n : ℕ) : P.isTeich (x ^ n) := pow_mem hx _
-
-lemma w_prod {ι : Type*} (s : Finset ι) (x : ι → P.R) (i)
-    (h : ∀ j ∈ s, P.ev i (x j) ≠ 0) :
+lemma w_prod {ι : Type*} (s : Finset ι) (x : ι → P.R) (i) (h : ∀ j ∈ s, P.ev i (x j) ≠ 0) :
     P.w i (∏ j ∈ s, x j) = ∑ j ∈ s, P.w i (x j) := by
   unfold w
   rw [map_prod, norm_prod, Real.log_prod (fun j hj => norm_ne_zero_iff.mpr (h j hj)),
@@ -134,14 +112,12 @@ lemma common_teich {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) 
       (∏ i ∈ s, P.eta (f i)) ^ n ∣ z - c * b := by
   let t (i : ι) := P.teich (f i).1 (P.ev (f i) c)
   have tt i : P.isTeich (t i) := P.isTeich_teich ..
-  have et i : P.ev (f i) (t i) = P.ev (f i) c :=
-    P.ev_teich _ (f i).2 _ (P.norm_ev_le_one ..)
+  have et i : P.ev (f i) (t i) = P.ev (f i) c := P.ev_teich _ (f i).2 _ (P.norm_ev_le_one ..)
   have nt j i (hi : i ∈ s) : P.ev j (t i) ≠ 0 := by
     apply P.teich_ne (tt i)
     grind
   obtain ⟨b, hb⟩ : c ∣ (∏ i ∈ s, t i) ^ n - (∏ i ∈ s, (t i - c)) ^ n := by
-    rw [← Ideal.Quotient.eq_zero_iff_dvd]
-    simp [map_prod]
+    simp [← Ideal.Quotient.eq_zero_iff_dvd, map_prod]
   refine ⟨(∏ i ∈ s, t i) ^ n, b, pow_mem (prod_mem (fun i _ => tt i)) _, ?_, ?_, ?_⟩
   · intro h0
     let i : Slot p E := (0, Classical.ofNonempty)
@@ -159,21 +135,17 @@ lemma common_teich {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) 
     rw [← P.ker, map_sub, et, sub_self]
 
 open scoped Classical
-
 /-- Product of all shifted branch parameters at that shift except one. -/
 def coeta (i : Slot p E) : P.R := ∏ τ ∈ Finset.univ.erase i.2, P.eta (i.1, τ)
-
 lemma coeta_mul (i) : P.coeta i * P.eta i = P.xi i.1 := by
   rw [mul_comm, P.xi_eq_prod]
   exact Finset.mul_prod_erase _ (fun τ => P.eta (i.1, τ)) (Finset.mem_univ i.2)
 
 lemma ev_coeta_self (i) : P.ev i (P.coeta i) ≠ 0 := by
   rw [coeta, map_prod, Finset.prod_ne_zero_iff]
-  intro τ hτ
-  exact P.ev_eta_ne fun h => (Finset.mem_erase.mp hτ).1 ((congrArg Prod.snd h).symm)
+  exact fun τ hτ => P.ev_eta_ne fun h => (Finset.mem_erase.mp hτ).1 ((congrArg Prod.snd h).symm)
 
-lemma ev_coeta_other {σ τ : E →+* ℂ_[p]} (h : σ ≠ τ) (s) :
-    P.ev (s, σ) (P.coeta (s, τ)) = 0 := by
+lemma ev_coeta_other {σ τ : E →+* ℂ_[p]} (h : σ ≠ τ) (s) : P.ev (s, σ) (P.coeta (s, τ)) = 0 := by
   rw [P.ker]
   exact Finset.dvd_prod_of_mem _ (Finset.mem_erase.mpr ⟨h, Finset.mem_univ _⟩)
 
@@ -185,14 +157,12 @@ lemma bezout (s : ℕ) (c : P.R) (hc : ∀ σ, P.ev (s, σ) c ≠ 0) (n : ℕ) (
   have hx σ : P.ev (s, σ) x ≠ 0 := by
     unfold x
     rw [map_sum, Finset.sum_eq_single_of_mem σ (Finset.mem_univ _)]
-    · rw [map_mul, map_pow]
-      exact mul_ne_zero (pow_ne_zero _ (P.ev_coeta_self _)) (hc _)
+    · simpa only [map_mul, map_pow] using mul_ne_zero (pow_ne_zero _ (P.ev_coeta_self _)) (hc _)
     · rintro τ _ h
       rw [map_mul, map_pow, P.ev_coeta_other (Ne.symm h), zero_pow hn, zero_mul]
   obtain ⟨z, b, hz, hnz, _, hd⟩ :=
-      P.common_teich Finset.univ (fun σ => (s, σ)) n x (fun σ _ => hx σ)
+    P.common_teich Finset.univ (fun σ => (s, σ)) n x (fun σ _ => hx σ)
   refine ⟨z, b, hz, hnz, ?_⟩
   rwa [P.xi_eq_prod, ← Finset.sum_mul]
-
 end Prism
 end OAI.NumberTheory.Beal.Jets

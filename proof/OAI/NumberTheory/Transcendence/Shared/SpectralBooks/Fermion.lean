@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.LinearAlgebra.Matrix.Block
 import Mathlib.Data.Prod.Lex
 public import Mathlib.Data.Nat.Choose.Vandermonde
@@ -14,22 +13,15 @@ Part of the shifted crossing proof.
 -/
 
 @[expose] public section
-
-namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
-
-section -- Fermion/Fermion
-
+namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
+open Finset Filter
+-- Fermion/Fermion
 /-! # The energy grading of integral fermionic states -/
-
-namespace Fermion
-
-open Finset
 
 abbrev State := Finset ℕ
 
 /-- Twice the fermionic energy; each occupied mode `i` costs `2*i+1`. -/
 def weight (S : State) : ℕ := ∑ i ∈ S, (2*i + 1)
-
 theorem mode_lt_weight {S : State} {i : ℕ} (hi : i ∈ S) : i < weight S := by
   have h := Finset.single_le_sum (f := fun j : ℕ ↦ 2*j+1) (fun _ _ ↦ Nat.zero_le _) hi
   grind [weight]
@@ -42,33 +34,21 @@ theorem card_le_weight (S : State) : S.card ≤ weight S := by
 /-- The finite list of all states below an integer bound on doubled energy.
 A negative bound gives the empty list. -/
 def states (B : ℤ) : Finset State := ((range B.toNat).powerset).filter (fun S ↦ (weight S : ℤ) ≤ B)
-
 @[simp] theorem mem_states {S : State} {B : ℤ} : S ∈ states B ↔ (weight S : ℤ) ≤ B := by
   simp only [states, mem_filter, mem_powerset, and_iff_right_iff_imp]
-  intro h i hi
-  exact mem_range.mpr ((mode_lt_weight hi).trans_le (by omega))
+  exact fun h i hi => mem_range.mpr ((mode_lt_weight hi).trans_le (by omega))
 
 abbrev Label (H : ℕ) := ↥((states H).erase ∅)
-
-@[simp] theorem empty_mem_states_nat (H : ℕ) : ∅ ∈ states (H : ℤ) := by
-  simp [weight]
-
+@[simp] theorem empty_mem_states_nat (H : ℕ) : ∅ ∈ states (H : ℤ) := by simp [weight]
 theorem label_nonempty {H : ℕ} (i : Label H) : i.val.Nonempty :=
   Finset.nonempty_iff_ne_empty.mpr (Finset.ne_of_mem_erase i.property)
-
 theorem label_weight_le {H : ℕ} (i : Label H) : weight i.val ≤ H := by
-  have h := mem_states.mp (Finset.mem_of_mem_erase i.property)
-  exact_mod_cast h
+  exact_mod_cast mem_states.mp (Finset.mem_of_mem_erase i.property)
 
 theorem card_label (H : ℕ) : Fintype.card (Label H) = (states H).card - 1 := by
   simp [Label, Finset.card_erase_of_mem (empty_mem_states_nat H)]
 
-end Fermion
-
-end
-
-section -- Fermion/FermionFactor
-
+-- Fermion/FermionFactor
 /-!
 # Factoring the coefficients of the integral crossing identity
 
@@ -79,17 +59,10 @@ cubic polynomial overhead.
 -/
 
 noncomputable section
-namespace Fermion
-
-open Finset
-open scoped BigOperators Classical
-
+open scoped Classical
 abbrev ModeMatrix := State → ℤ → State → State → ℤ
-
 def order (w v : ℕ) := (w+v)/2 - 1
-
 def multiplier (L a : ℕ) : ℤ := (-1)^a * (L.choose a : ℤ)
-
 abbrev PlusStates (H E : ℕ) (s : ℤ) := ↥(states (E+H+2*s))
 abbrev MinusStates (H E : ℕ) (s : ℤ) := ↥(states (E+H-2*s))
 
@@ -119,13 +92,11 @@ def Factors.entry {I A P M : Type*} [Fintype P] [Fintype M] (F : Factors I A P M
     ∑ k, F.minusLeft i β k * F.minusRight j α k
 
 abbrev BlockTag (H : ℕ) := Fin (H+1) × Fin (H+1)
-
 private def tag {H : ℕ} (j : Label H) : BlockTag H :=
   (⟨j.val.card, Nat.lt_succ_of_le ((card_le_weight j.val).trans (label_weight_le j))⟩,
    ⟨weight j.val, Nat.lt_succ_of_le (label_weight_le j)⟩)
 
 abbrev Channel (H : ℕ) (K : Type*) := BlockTag H × (Fin (H+1) × K)
-
 theorem card_channel (H : ℕ) (K : Type*) [Fintype K] :
     Fintype.card (Channel H K) = (H+1)^3 * Fintype.card K := by
   simp only [Channel, BlockTag, Fintype.card_prod, Fintype.card_fin]
@@ -148,8 +119,7 @@ private def split (Y : ModeMatrix) (H E : ℕ) (s : ℤ) :
   minusRight j α k :=
     if k.1 = tag j then Y j.val (s-k.2.1) α.val k.2.2.val else 0
 
-private theorem split_entry {C : State → State → ℤ} {Y : ModeMatrix}
-    (h : CoefficientIdentity C Y)
+private theorem split_entry {C : State → State → ℤ} {Y : ModeMatrix} (h : CoefficientIdentity C Y)
     (hzero : ∀ i j : State, i.card ≠ j.card → C i j = 0)
     {H E : ℕ} {s : ℤ} (i j : Label H) (α β : ↥(states (E : ℤ))) :
     (split Y H E s).entry i j α β = C i.val j.val * (if α = β then 1 else 0) := by
@@ -164,8 +134,7 @@ private theorem split_entry {C : State → State → ℤ} {Y : ModeMatrix}
     simp only [mul_sub, mul_sum]
     congr 1
     · exact sum_congr rfl (fun _ _ ↦ by ring)
-    · rw [← Finset.sum_neg_distrib]
-      exact sum_congr rfl (fun _ _ ↦ by ring)
+    · simpa only [← Finset.sum_neg_distrib] using sum_congr rfl (fun _ _ ↦ by ring)
   · simp [he, hzero i.val j.val he]
 
 /-- Multiplying in the first label removes the unimodular pairing without
@@ -186,8 +155,7 @@ theorem Factors.rowMap_entry {I A P M : Type*} [Fintype I] [Fintype P] [Fintype 
 /-- Inverting the state pairing on the first leg produces the desired tensor
 of two independent identities. Both shift signs use the same integer matrices. -/
 theorem exists_integral_factors {C : State → State → ℤ} {Y : ModeMatrix}
-    (h : CoefficientIdentity C Y)
-    (hzero : ∀ i j : State, i.card ≠ j.card → C i j = 0)
+    (h : CoefficientIdentity C Y) (hzero : ∀ i j : State, i.card ≠ j.card → C i j = 0)
     (H E : ℕ) (s : ℤ) (B : Matrix (Label H) (Label H) ℤ)
     (hB : B * (Matrix.of fun i j : Label H ↦ C i.val j.val) = 1) :
     ∃ F : Factors (Label H) ↥(states (E : ℤ)) (Channel H (PlusStates H E s))
@@ -200,21 +168,12 @@ theorem exists_integral_factors {C : State → State → ℤ} {Y : ModeMatrix}
   change ((B * (Matrix.of fun i j : Label H ↦ C i.val j.val)) i j) * _ = _
   rw [hB, Matrix.one_apply]
   split_ifs <;> simp_all
-
-end Fermion
-
 end
 
-end
-
-section -- Fermion/Pascal
-
+-- Fermion/Pascal
 /-! # Pascal minors in the integral fermion pairing -/
 
-namespace Fermion
-
-open Matrix Finset
-
+open Matrix
 /-- Minor on increasing lists of occupied modes, extended by zero when the
 lists have different cardinalities. -/
 noncomputable def stateMinor (f : ℕ → ℕ → ℤ) (I J : Finset ℕ) : ℤ :=
@@ -238,26 +197,14 @@ binomial coefficient of their indices. -/
 theorem pascal_gram_entry {N i j : ℕ} (hi : i < N) :
     (∑ k ∈ range N, (i.choose k : ℤ) * (j.choose k : ℤ)) = ((i + j).choose i : ℤ) := by
   have hN : (∑ k ∈ range N, i.choose k * j.choose k) =
-      ∑ k ∈ range (i+1), i.choose k * j.choose k := by
-    grind [sum_subset_zero_on_sdiff]
+      ∑ k ∈ range (i+1), i.choose k * j.choose k := by grind [sum_subset_zero_on_sdiff]
   exact_mod_cast hN.trans (by
     rw [Nat.add_comm i j, Nat.add_choose_eq, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-    apply sum_congr rfl
-    intro k hk
+    refine sum_congr rfl fun k hk => ?_
     rw [Nat.choose_symm (mem_range_succ_iff.mp hk), mul_comm])
 
-end Fermion
-
-end
-
-section -- Fermion/PascalBinet
-
+-- Fermion/PascalBinet
 /-! # Cauchy–Binet factorization of the fermion Gram minors -/
-
-namespace Fermion
-
-open Finset Matrix
-
 
 private theorem stateMinor_of_card (f : ℕ → ℕ → ℤ) {I J : Finset ℕ} {k : ℕ}
     (hI : I.card = k) (hJ : J.card = k) :
@@ -267,14 +214,12 @@ private theorem stateMinor_of_card (f : ℕ → ℕ → ℤ) {I J : Finset ℕ} 
   rw [stateMinor, dite_eq_left hJ]
 
 /-- Sorted column indices of a subset of `Fin N` agree with the sorted natural indices. -/
-private theorem orderEmb_map_val {N k : ℕ} (S : Finset (Fin N)) (hS : S.card = k)
-    (i : Fin k) :
+private theorem orderEmb_map_val {N k : ℕ} (S : Finset (Fin N)) (hS : S.card = k) (i : Fin k) :
     (S.orderEmbOfFin hS i : ℕ) =
       (S.map Fin.valEmbedding).orderEmbOfFin ((card_map _).trans hS) i := by
   apply congrFun
-      (orderEmbOfFin_unique _ _ (Fin.val_strictMono.comp (S.orderEmbOfFin hS).strictMono))
-  intro j
-  exact mem_map.mpr ⟨_, S.orderEmbOfFin_mem hS j, rfl⟩
+    (orderEmbOfFin_unique _ _ (Fin.val_strictMono.comp (S.orderEmbOfFin hS).strictMono))
+  exact fun j => mem_map.mpr ⟨_, S.orderEmbOfFin_mem hS j, rfl⟩
 
 /-- The fully contracted binomial minor factors through the exterior Pascal matrix.
 The cutoff can be chosen using the largest occupied mode of the left state alone. -/
@@ -294,13 +239,12 @@ theorem pascal_gram_minor {N : ℕ} {I J : Finset ℕ} (hI : I ⊆ range N) :
       change _ = ∑ k : Fin N, _
       exact ((Fin.sum_univ_eq_sum_range _ _).trans <|
         pascal_gram_entry (j := J.orderEmbOfFin hJ j)
-            (mem_range.mp (hI (I.orderEmbOfFin_mem rfl i)))).symm
+          (mem_range.mp (hI (I.orderEmbOfFin_mem rfl i)))).symm
     rw [hgram, CauchyBinet.det_mul_eq_sum_principal_minors, Fintype.card_fin]
     let F := fun S ↦ pascalMinor I S * pascalMinor J S
     calc
       _ = ∑ S ∈ (univ : Finset (Fin N)).powersetCard I.card, F (S.map Fin.valEmbedding) := by
-        apply sum_congr rfl
-        intro S hS
+        refine sum_congr rfl fun S hS => ?_
         have hc := (mem_powersetCard.mp hS).2
         let e := (S.orderIsoOfFin hc).toEquiv
         let col := fun i : Fin I.card ↦ S.orderEmbOfFin hc i
@@ -315,39 +259,26 @@ theorem pascal_gram_minor {N : ℕ} {I J : Finset ℕ} (hI : I ⊆ range N) :
         congr 2 <;> ext i j <;>
           simp only [Matrix.submatrix_apply, Matrix.of_apply, id_eq, A, B, col, orderEmb_map_val]
       _ = ∑ S ∈ (range N).powersetCard I.card, F S := by
-        rw [← Nat.Iio_eq_range, ← Fin.map_valEmbedding_univ, powersetCard_map, sum_map]
-        rfl
+        simp [← Nat.Iio_eq_range, ← Fin.map_valEmbedding_univ, powersetCard_map, sum_map]
       _ = _ := by
-        apply sum_subset (by simp [powersetCard_eq_filter])
-        intro S hS hout
+        refine sum_subset (by simp [powersetCard_eq_filter]) fun S hS hout => ?_
         have hc : S.card ≠ I.card := fun h ↦ hout (mem_powersetCard.mpr ⟨mem_powerset.mp hS, h⟩)
         simp [F, pascalMinor, stateMinor, hc]
   · rw [stateMinor, dite_eq_right hJ]
     symm
-    apply sum_eq_zero
-    intro S _
+    refine sum_eq_zero fun S _ => ?_
     by_cases hS : S.card = I.card
     · have hSJ : S.card ≠ J.card := fun h ↦ hJ (h.symm.trans hS)
       simp [pascalMinor, stateMinor, hSJ]
     · simp [pascalMinor, stateMinor, hS]
 
-end Fermion
-
-end
-
-section -- Fermion/PascalTriangular
-
+-- Fermion/PascalTriangular
 /-! # The energy filtration of the exterior Pascal matrix -/
-
-namespace Fermion
-
-open Finset Matrix
 
 /-- A principal minor is lower triangular with every diagonal entry equal to one. -/
 @[simp] theorem pascalMinor_self (I : Finset ℕ) : pascalMinor I I = 1 := by
   classical
-  unfold pascalMinor stateMinor
-  rw [dite_eq_left rfl]
+  rw [pascalMinor, stateMinor, dite_eq_left rfl]
   rw [Matrix.det_of_isLowerTriangular]
   · simp
   · intro i j hij
@@ -372,11 +303,8 @@ theorem eq_or_weight_lt_of_pascalMinor_ne_zero {I J : Finset ℕ} (h : pascalMin
     obtain ⟨σ, _, hσ⟩ := exists_ne_zero_of_sum_ne_zero h
     have hle (i : Fin I.card) : J.orderEmbOfFin hc i ≤ I.orderEmbOfFin rfl (σ i) := by
       by_contra! hn
-      have hz := prod_eq_zero (s := univ) (mem_univ i)
-        (f := fun j : Fin I.card ↦
-            (((I.orderEmbOfFin rfl (σ j)).choose (J.orderEmbOfFin hc j)) : ℤ))
-        (by simp [Nat.choose_eq_zero_of_lt hn])
-      exact hσ (by simp [hz])
+      have hp := prod_ne_zero_iff.mp (mul_ne_zero_iff.mp hσ).2 i (mem_univ i)
+      simp [Nat.choose_eq_zero_of_lt hn] at hp
     by_cases heq : ∀ i, J.orderEmbOfFin hc i = I.orderEmbOfFin rfl (σ i)
     · left
       symm
@@ -384,8 +312,7 @@ theorem eq_or_weight_lt_of_pascalMinor_ne_zero {I J : Finset ℕ} (h : pascalMin
       intro n hn
       obtain ⟨i, hi⟩ := (J.orderIsoOfFin hc).surjective ⟨n, hn⟩
       have hi' : J.orderEmbOfFin hc i = n := congrArg Subtype.val hi
-      rw [← hi', heq]
-      exact I.orderEmbOfFin_mem rfl _
+      simpa only [← hi', heq] using I.orderEmbOfFin_mem rfl _
     · right
       push Not at heq
       obtain ⟨i, hi⟩ := heq
@@ -395,12 +322,7 @@ theorem eq_or_weight_lt_of_pascalMinor_ne_zero {I J : Finset ℕ} (h : pascalMin
       exact ⟨i, mem_univ i, by have := hle i; omega⟩
   · simp [pascalMinor, stateMinor, hc] at h
 
-end Fermion
-
-end
-
-section -- Fermion/PascalInverse
-
+-- Fermion/PascalInverse
 /-! # Integral unimodularity of the fermion pairing
 
 Vandermonde and Cauchy--Binet identify the unsigned pairing with the Gram
@@ -408,13 +330,8 @@ matrix of Pascal minors. Energy truncation removes only zero columns from
 each row. Equal-energy blocks of the Pascal matrix are identity matrices.
 -/
 
-namespace Fermion
-
-open Matrix Finset
-
 private noncomputable def pascalMatrix (H : ℕ) : Matrix (Label H) (Label H) ℤ :=
   Matrix.of fun i j ↦ pascalMinor i.val j.val
-
 private theorem det_pascalMatrix (H : ℕ) : (pascalMatrix H).det = 1 := by
   classical
   let rank (i : Label H) := toLex (weight i.val, Fintype.equivFin (Label H) i)
@@ -437,33 +354,27 @@ private theorem gram_pairing (H : ℕ) :
   classical
   ext i j
   rw [Matrix.diagonal_mul]
-  simp only [Matrix.of_apply, pairing, Matrix.mul_apply,
-    Matrix.transpose_apply, pascalMatrix]
+  simp only [Matrix.of_apply, pairing, Matrix.mul_apply, Matrix.transpose_apply, pascalMatrix]
   congr 1
   have hset {S : Finset ℕ} (hS : S ∈ (states (H : ℤ)).erase ∅) : S ⊆ range H := by
-    intro k hk
-    exact mem_range.mpr ((mode_lt_weight hk).trans_le (label_weight_le ⟨S,hS⟩))
+    exact fun k hk => mem_range.mpr ((mode_lt_weight hk).trans_le (label_weight_le ⟨S,hS⟩))
   rw [pascal_gram_minor (hset i.property)]
   change _ = ∑ a : Label H, pascalMinor i.val a.val * pascalMinor j.val a.val
   rw [Finset.sum_coe_sort ((states (H : ℤ)).erase ∅)
-      (fun S ↦ pascalMinor i.val S * pascalMinor j.val S)]
+    (fun S ↦ pascalMinor i.val S * pascalMinor j.val S)]
   symm
   apply sum_subset (fun S hS ↦ mem_powerset.mpr (hset hS))
   intro S _ hS
-  by_cases hn : pascalMinor i.val S = 0
-  · simp [hn]
-  · apply False.elim (hS _)
-    apply mem_erase.mpr
-    constructor
-    · intro h0
-      subst S
-      have hc : (∅ : Finset ℕ).card ≠ i.val.card := by
-        simpa using (label_nonempty i).card_pos.ne
-      exact hn (by rw [pascalMinor, stateMinor, dite_eq_right hc])
-    · rw [mem_states, Int.ofNat_le]
-      rcases eq_or_weight_lt_of_pascalMinor_ne_zero hn with he | he
-      · exact he ▸ label_weight_le i
-      · exact he.le.trans (label_weight_le i)
+  by_contra hn
+  have hp := (mul_ne_zero_iff.mp hn).1
+  have hc : S.card = i.val.card := by
+    by_contra e
+    exact hp (by simp [pascalMinor, stateMinor, e])
+  have hw := eq_or_weight_lt_of_pascalMinor_ne_zero hp
+  rw [mem_erase, mem_states, Int.ofNat_le] at hS
+  have hne := (label_nonempty i).card_pos
+  have hle := label_weight_le i
+  grind [Finset.card_eq_zero]
 
 /-- The finite truncated coefficient pairing admits an integral left inverse
 for all energy cutoffs, including an empty label set. -/
@@ -477,12 +388,7 @@ theorem pairing_left_inverse (H : ℕ) :
     det_pascalMatrix, mul_one, mul_one, Matrix.det_diagonal]
   exact IsUnit.prod_univ_iff.mpr (fun i ↦ IsUnit.pow _ (isUnit_one.neg))
 
-end Fermion
-
-end
-
-section -- Fermion/WickModes
-
+-- Fermion/WickModes
 /-! # Integer matrix elements of the normal-ordered fermion fields
 
 In a normal product the first differentiated field can create on the output
@@ -490,73 +396,27 @@ state, or pass through the remaining fields and delete on the input state.
 This recurrence computes every coefficient using only finite sums of integers.
 -/
 
-namespace Fermion
-
-open Finset
-open scoped BigOperators
-
 /-- Sign for creation or deletion in the ordered basis of finite mode sets. -/
 def wedgeSign (r : ℕ) (S : State) : ℤ := (-1) ^ (S.filter (· < r)).card
 
 /-- Hasse coefficient of the negative Laurent monomial with exponent `-r-1`. -/
 def negativeChoose (r j : ℕ) : ℤ := (-1) ^ j * ((r+j).choose j : ℤ)
 
-/-- Coefficients of the normal product for an ordered list of Hasse derivatives.
-The row is the output state and the column is the input state. -/
-def listMode : List ℕ → ℤ → State → State → ℤ
-  | [], b, α, β => if b = 0 ∧ α = β then 1 else 0
-  | j :: l, b, α, β =>
-      (∑ r ∈ α, (r.choose j : ℤ) * wedgeSign r α *
-        listMode l (b-r+j) (α.erase r) β) +
-      (-1) ^ l.length * ∑ r ∈ β, negativeChoose r j * wedgeSign r β *
-        listMode l (b+r+1+j) α (β.erase r)
+/-- Evaluate the field at one. A fixed matrix entry has just one possible degree. -/
+def amplitude : List ℕ → State → State → ℤ
+  | [], α, β => if α = β then 1 else 0
+  | j :: l, α, β =>
+      (∑ r ∈ α, (r.choose j : ℤ) * wedgeSign r α * amplitude l (α.erase r) β) +
+      (-1) ^ l.length * ∑ r ∈ β, negativeChoose r j * wedgeSign r β * amplitude l α (β.erase r)
 
-/-- The coefficient of `z^b` in the field indexed by the increasing mode list `I`. -/
-def blockMode (I : State) := listMode (I.sort (· ≤ ·))
-
-private theorem weight_erase_add {s : State} {r : ℕ} (hr : r ∈ s) :
-    weight (s.erase r) + (2*r+1) = weight s := by
-  exact Finset.sum_erase_add _ _ hr
-
-def listWeight (l : List ℕ) := (l.map (fun r ↦ 2*r+1)).sum
-
-/-- Every nonzero term of a normal field coefficient shifts doubled energy
-by twice its Laurent exponent plus the doubled energy of its derivative list. -/
-theorem weight_eq_of_listMode_ne_zero {l : List ℕ} {b : ℤ} {α β : State}
-    (h : listMode l b α β ≠ 0) : (weight α : ℤ) = weight β + 2*b + listWeight l := by
-  induction l generalizing b α β with
-  | nil =>
-    have he : b = 0 ∧ α = β := by simpa [listMode] using h
-    simp [he.1, he.2, listWeight]
-  | cons j l ih =>
-    rw [listMode] at h
-    have step {x y : ℤ} (hne : x + y ≠ 0) : x ≠ 0 ∨ y ≠ 0 := by omega
-    rw [show listWeight (j :: l) = 2*j+1 + listWeight l from rfl]
-    rcases step h with hc | ha
-    · obtain ⟨r, hr, hterm⟩ := Finset.exists_ne_zero_of_sum_ne_zero hc
-      have htail := ih ((mul_ne_zero_iff.mp hterm).2)
-      have hw := weight_erase_add hr
-      omega
-    · obtain ⟨r, hr, hterm⟩ := Finset.exists_ne_zero_of_sum_ne_zero ((mul_ne_zero_iff.mp ha).2)
-      have htail := ih ((mul_ne_zero_iff.mp hterm).2)
-      have hw := weight_erase_add hr
-      omega
-
-private theorem listWeight_sort (I : State) : listWeight (I.sort (· ≤ ·)) = weight I := by
-  change (Multiset.map (fun r : ℕ ↦ 2*r+1) (I.sort (· ≤ ·) : Multiset ℕ)).sum = _
-  rw [Finset.sort_eq]
-  rfl
-
+/-- Doubled degrees avoid a division and exclude the wrong parity automatically. -/
+def blockMode (I : State) (b : ℤ) (α β : State) : ℤ :=
+  if (weight α : ℤ) - weight β - weight I = 2*b then amplitude (I.sort (· ≤ ·)) α β else 0
 theorem weight_eq_of_blockMode_ne_zero {I α β : State} {b : ℤ}
     (h : blockMode I b α β ≠ 0) : (weight α : ℤ) = weight β + 2*b + weight I := by
-  simpa only [listWeight_sort] using weight_eq_of_listMode_ne_zero h
+  grind [blockMode]
 
-end Fermion
-
-end
-
-section -- Fermion/FermionCutoff
-
+-- Fermion/FermionCutoff
 /-!
 # Finite truncations of the fermionic coefficient identity
 
@@ -566,28 +426,23 @@ uses at most `E+H-2s`. These estimates apply directly to the integral field
 coefficients, including cutoffs below zero.
 -/
 
-namespace Fermion
-
-open Finset Filter
-open scoped BigOperators
+/-- The finite supercommutator entry, including its binomial multiplier. -/
+noncomputable def truncatedRhs (i j α β : State) (s : ℤ) (N : ℕ) : ℤ :=
+  let L := order (weight i) (weight j)
+  ∑ a ∈ range (L+1), multiplier L a *
+    ((∑ k ∈ (range N).powerset, blockMode i (-s-1-L+a) α k * blockMode j (s-a) k β) -
+      (-1)^(i.card*j.card) * ∑ k ∈ (range N).powerset,
+        blockMode j (s-a) α k * blockMode i (-s-1-L+a) k β)
 
 /-- The entrywise field identity after a sufficiently large finite cutoff
 on occupied modes. The threshold may depend on the specific coefficients. -/
 def TruncatedIdentity : Prop :=
   ∀ (i j α β : State) (_ : i.Nonempty) (_ : i.card = j.card) (s : ℤ),
-    let L := order (weight i) (weight j)
-    ∀ᶠ N : ℕ in atTop,
-      pairing i j * (if α = β then 1 else 0) =
-        ∑ a ∈ range (L+1), multiplier L a *
-          ((∑ k ∈ (range N).powerset, blockMode i (-s-1-L+a) α k * blockMode j (s-a) k β) -
-            (-1)^(i.card*j.card) * ∑ k ∈ (range N).powerset,
-              blockMode j (s-a) α k * blockMode i (-s-1-L+a) k β)
+    ∀ᶠ N : ℕ in atTop, pairing i j * (if α = β then 1 else 0) = truncatedRhs i j α β s N
 
-private theorem states_subset {B : ℤ} {N : ℕ} (hN : B ≤ N) :
-    states B ⊆ (range N).powerset := by
+private theorem states_subset {B : ℤ} {N : ℕ} (hN : B ≤ N) : states B ⊆ (range N).powerset := by
   intro S hS
-  apply mem_powerset.mpr
-  intro i hi
+  refine mem_powerset.mpr fun i hi => ?_
   have hw := mem_states.mp hS
   exact mem_range.mpr ((mode_lt_weight hi).trans_le (by omega))
 
@@ -603,55 +458,36 @@ theorem coefficientIdentity_of_truncated (h : TruncatedIdentity) :
   have hL : L ≤ H := by dsimp [L, order]; omega
   obtain ⟨N, hN, hN'⟩ := ((h i.val j.val α.val β.val (label_nonempty i) hij s).and
     (eventually_ge_atTop (max (E+H+2*s).toNat (E+H-2*s).toNat))).exists
-  let term (U V : Finset State) (a : ℕ) : ℤ := multiplier L a *
-    ((∑ k ∈ U, blockMode i.val (-s-1-L+a) α.val k * blockMode j.val (s-a) k β.val) -
-      (-1)^(i.val.card*j.val.card) * ∑ k ∈ V,
-        blockMode j.val (s-a) α.val k * blockMode i.val (-s-1-L+a) k β.val)
-  have hc : α = β ↔ α.val = β.val := Subtype.ext_iff
-  rw [if_congr hc rfl rfl, hN]
+  -- Restrict either product to its energy window before padding the multiplier.
+  have cut (B : ℤ) (hB : B ≤ N) (I J : State) (b c : ℤ)
+      (hc : weight β.val + 2 * c + weight J ≤ B) :
+      (∑ k ∈ (range N).powerset, blockMode I b α.val k * blockMode J c k β.val) =
+      ∑ k : states B, blockMode I b α.val k.val * blockMode J c k.val β.val := by
+    rw [sum_coe_sort _ (fun k ↦ blockMode I b α.val k * blockMode J c k β.val)]
+    refine (sum_subset (states_subset hB) fun k _ hk => mul_eq_zero_of_right _ ?_).symm
+    exact by_contra fun h => hk (mem_states.mpr ((weight_eq_of_blockMode_ne_zero h).trans_le hc))
+  rw [if_congr (Subtype.ext_iff (a1 := α) (a2 := β)) rfl rfl, hN, truncatedRhs]
   dsimp only
-  trans ∑ a : Fin (H+1), term (states (E+H+2*s)) (states (E+H-2*s)) a.val
-  swap
-  · apply sum_congr rfl
-    intro a _
-    dsimp only [term]
-    rw [sum_coe_sort (states (E+H+2*s)) (fun k ↦ blockMode i.val (-s-1-L+a) α.val k *
-      blockMode j.val (s-a) k β.val),
-      sum_coe_sort (states (E+H-2*s)) (fun k ↦ blockMode j.val (s-a) α.val k *
-        blockMode i.val (-s-1-L+a) k β.val)]
+  let term (a : ℕ) := multiplier L a *
+    ((∑ k : PlusStates H E s,
+       blockMode i.val (-s-1-L+a) α.val k.val * blockMode j.val (s-a) k.val β.val) -
+      (-1)^(i.val.card*j.val.card) * ∑ k : MinusStates H E s,
+       blockMode j.val (s-a) α.val k.val * blockMode i.val (-s-1-L+a) k.val β.val)
+  change _ = ∑ a : Fin (H+1), term a
   rw [Fin.sum_univ_eq_sum_range]
+  unfold term
   apply Finset.sum_subset_zero_on_sdiff (range_mono (Nat.succ_le_succ hL))
   · intro a ha
-    have hla : L < a := by
-      grind
-    simp [term, multiplier, Nat.choose_eq_zero_of_lt hla]
+    have hla : L < a := by grind
+    simp [multiplier, Nat.choose_eq_zero_of_lt hla]
   · intro a ha
     have haL := mem_range_succ_iff.mp ha
-    dsimp only [term]
-    congr 1
-    congr 1
-    · apply (sum_subset (states_subset (B := E+H+2*s) (by omega)) ?_).symm
-      intro k _ hk
-      rw [mem_states] at hk
-      by_cases hmk : blockMode j.val (s-a) k β.val = 0
-      · simp [hmk]
-      · have hw := weight_eq_of_blockMode_ne_zero hmk
-        omega
-    · congr 1
-      apply (sum_subset (states_subset (B := E+H-2*s) (by omega)) ?_).symm
-      intro k _ hk
-      rw [mem_states] at hk
-      by_cases hmk : blockMode i.val (-s-1-L+a) k β.val = 0
-      · exact mul_eq_zero_of_right _ hmk
-      · have hw := weight_eq_of_blockMode_ne_zero hmk
-        omega
+    rw [cut (E+H+2*s) (by omega) i.val j.val _ (s-a) (by omega),
+      cut (E+H-2*s) (by omega) j.val i.val _ (-s-1-L+a) (by omega)]
 
-end Fermion
-
-end
-
-section -- Fermion/WickPolynomial
-
+noncomputable section
+open LaurentPolynomial
+-- Fermion/WickPolynomial
 /-! # Laurent polynomial entries of mixed normal products
 
 Evaluate the first formal variable at one and the second at the Laurent indeterminate.
@@ -660,20 +496,13 @@ and a deletion at the right can use only an input mode. The resulting Laurent po
 does not depend on the truncation once these two states fit inside the cutoff.
 -/
 
-noncomputable section
-namespace Fermion
-
-open LaurentPolynomial
-
 /-- A field is labeled by the choice of variable and its divided derivative order. -/
 abbrev FieldLabel := Bool × ℕ
 
 /-- The first variable is set to one, and the second is the Laurent indeterminate. -/
 def fieldExponent (side : Bool) (d : ℤ) : ℤ := if side then d else 0
-
 def creationCoeff (f : FieldLabel) (r : ℕ) : LaurentPolynomial ℤ :=
   C (r.choose f.2 : ℤ) * T (fieldExponent f.1 ((r : ℤ) - f.2))
-
 def annihilationCoeff (f : FieldLabel) (r : ℕ) : LaurentPolynomial ℤ :=
   C (negativeChoose r f.2) * T (fieldExponent f.1 (-(r : ℤ) - 1 - f.2))
 
@@ -685,105 +514,50 @@ def mixedNormal : List FieldLabel → State → State → LaurentPolynomial ℤ
     (-1) ^ l.length * ∑ r ∈ β,
       annihilationCoeff f r * C (wedgeSign r β) * mixedNormal l α (β.erase r)
 
-/-- The only possible Laurent exponent of a monochromatic normal product. -/
-def modeDegree (l : List ℕ) (α β : State) : ℤ :=
-  ((weight α : ℤ) - weight β - listWeight l) / 2
+def listWeight (l : List ℕ) := (l.map (fun r ↦ 2*r+1)).sum
+theorem listWeight_sort (I : State) : listWeight (I.sort (· ≤ ·)) = weight I := by
+  change (Multiset.map (fun r : ℕ ↦ 2*r+1) (I.sort (· ≤ ·) : Multiset ℕ)).sum = _
+  rw [Finset.sort_eq]
+  rfl
 
-theorem modeDegree_of_listMode_ne_zero {l : List ℕ} {α β : State} {b : ℤ}
-    (h : listMode l b α β ≠ 0) : modeDegree l α β = b := by
-  unfold modeDegree
-  have hw := weight_eq_of_listMode_ne_zero h
-  omega
-
-end Fermion
-
-end
-
-end
-
-section -- Fermion/WickHomogeneous
-
-/-! # The degree of a monochromatic normal product -/
-
-noncomputable section
-namespace Fermion
-
-open LaurentPolynomial
-
-private theorem weight_erase_cast {α : State} {r : ℕ} (hr : r ∈ α) :
-    (weight (α.erase r) : ℤ) + (2 * r + 1) = weight α := by
-  exact_mod_cast (Finset.sum_erase_add α (fun i : ℕ ↦ 2*i+1) hr)
-
-private theorem modeDegree_create (l : List ℕ) (j : ℕ) (α β : State) {r : ℕ} (hr : r ∈ α) :
-    modeDegree l (α.erase r) β = modeDegree (j :: l) α β - r + j := by
-  unfold modeDegree
-  rw [show listWeight (j :: l) = 2*j+1 + listWeight l from rfl]
-  push_cast
-  have hw := weight_erase_cast hr
-  omega
-
-private theorem modeDegree_annihilate (l : List ℕ) (j : ℕ) (α β : State) {r : ℕ} (hr : r ∈ β) :
-    modeDegree l α (β.erase r) = modeDegree (j :: l) α β + r + 1 + j := by
-  unfold modeDegree
-  rw [show listWeight (j :: l) = 2*j+1 + listWeight l from rfl]
-  push_cast
-  have hw := weight_erase_cast hr
-  omega
-
-private theorem combine_modes (x s y d e : ℤ) :
-    (C x * T d : LaurentPolynomial ℤ) * C s * (C y * T e) = C (x*s*y) * T (d+e) := by
-  rw [T_add, map_mul, map_mul]
-  ring
-
-/-- A word evaluated in one variable has a single possible monomial. Its coefficient is
-the integral field mode, even when the degree parity forces that coefficient to vanish. -/
-theorem mixedNormal_one_variable (side : Bool) (l : List ℕ) (α β : State) :
-    mixedNormal (l.map (Prod.mk side)) α β =
-      C (listMode l (modeDegree l α β) α β) * T (fieldExponent side (modeDegree l α β)) := by
-  induction l generalizing α β with
+/-- Read the coefficient directly, keeping only the doubled energy difference.
+Both choices of the variable use the same integer amplitude. -/
+theorem mixedNormal_coeff (side : Bool) (l : List ℕ) (α β : State) (b : ℤ) :
+    (mixedNormal (l.map (Prod.mk side)) α β).coeff b =
+      if fieldExponent side ((weight α : ℤ) - weight β - listWeight l) = 2*b
+      then amplitude l α β else 0 := by
+  induction l generalizing α β b with
   | nil =>
-    by_cases he : α = β
-    · simp_all [modeDegree, listWeight, fieldExponent, mixedNormal, listMode]
-    · simp [mixedNormal, listMode, he]
+    by_cases e : α = β
+    · simp [mixedNormal, amplitude, e, fieldExponent, listWeight, -single_eq_C_mul_T,
+        AddMonoidAlgebra.one_def,
+        AddMonoidAlgebra.coeff_single, Finsupp.single_apply, eq_comm]
+    · simp [mixedNormal, amplitude, e]
   | cons j l ih =>
-    rw [List.map_cons, mixedNormal, listMode, map_add, add_mul]
-    simp only [List.length_map, map_mul, map_pow, map_neg, map_one, map_sum, Finset.sum_mul]
+    rw [List.map_cons, mixedNormal, amplitude, List.length_map,
+      show (-1 : LaurentPolynomial ℤ)^l.length = C ((-1 : ℤ)^l.length) by simp]
+    have cond (P : Prop) [Decidable P] (x y : ℤ) :
+        (if P then x+y else 0) = (if P then x else 0) + (if P then y else 0) := by split <;> simp
+    have dist (P : Prop) [Decidable P] (s : State) (f : ℕ → ℤ) :
+        (if P then ∑ r ∈ s, f r else 0) = ∑ r ∈ s, if P then f r else 0 := by simp
+    simp only [creationCoeff, annihilationCoeff, ← single_eq_C_mul_T]
+    simp only [← single_eq_C, mul_assoc,
+      AddMonoidAlgebra.coeff_add, Finsupp.add_apply, AddMonoidAlgebra.coeff_single_mul_apply,
+      neg_zero, zero_add, AddMonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply, ih,
+      cond, dist, ← mul_ite_zero]
+    rw [show listWeight (j :: l) = 2*j+1 + listWeight l from rfl]
     congr 1
-    · refine Finset.sum_congr rfl fun r hr ↦ ?_
-      rw [ih, creationCoeff, combine_modes, modeDegree_create l j α β hr]
-      rw [← map_mul, ← map_mul]
-      congr 2
-      cases side <;> simp [fieldExponent]
-    · rw [mul_assoc, Finset.sum_mul]
-      congr 1
-      refine Finset.sum_congr rfl fun r hr ↦ ?_
-      rw [ih, annihilationCoeff, combine_modes, modeDegree_annihilate l j α β hr]
-      rw [← map_mul, ← map_mul]
-      congr 2
-      cases side <;> simp [fieldExponent]
-
-end Fermion
-
+    · refine sum_congr rfl fun r hr => ?_
+      have e : weight (α.erase r) + (2*r+1) = weight α := Finset.sum_erase_add _ _ hr
+      grind [fieldExponent]
+    · congr 1
+      refine sum_congr rfl fun r hr => ?_
+      have e : weight (β.erase r) + (2*r+1) = weight β := Finset.sum_erase_add _ _ hr
+      grind [fieldExponent]
 end
 
-end
-
-section -- Fermion/FermionBalanced
-
+-- Fermion/FermionBalanced
 /-! # Energy conservation in the truncated crossing identity -/
-
-namespace Fermion
-
-open Finset
-open scoped BigOperators
-
-/-- The finite supercommutator entry, including its binomial multiplier. -/
-noncomputable def truncatedRhs (i j α β : State) (s : ℤ) (N : ℕ) : ℤ :=
-  let L := order (weight i) (weight j)
-  ∑ a ∈ range (L+1), multiplier L a *
-    ((∑ k ∈ (range N).powerset, blockMode i (-s-1-L+a) α k * blockMode j (s-a) k β) -
-      (-1)^(i.card*j.card) * ∑ k ∈ (range N).powerset,
-        blockMode j (s-a) α k * blockMode i (-s-1-L+a) k β)
 
 /-- The two field weights determine the multiplier degree exactly. -/
 theorem two_mul_order_add {i j : State} (hi : i.Nonempty) (hij : i.card = j.card) :
@@ -798,28 +572,9 @@ theorem two_mul_order_add {i j : State} (hi : i.Nonempty) (hij : i.card = j.card
 theorem truncatedRhs_eq_zero_of_weight_ne {i j α β : State}
     (hi : i.Nonempty) (hij : i.card = j.card) (hαβ : weight α ≠ weight β)
     (s : ℤ) (N : ℕ) : truncatedRhs i j α β s N = 0 := by
-  let L := order (weight i) (weight j)
-  have hL : 2 * (L : ℤ) + 2 = (weight i : ℤ) + weight j := two_mul_order_add hi hij
-  have hz {I J : State} {b c : ℤ} (h : (weight I : ℤ) + weight J + 2*(b+c) = 0) :
-      ∑ k ∈ (range N).powerset, blockMode I b α k * blockMode J c k β = 0 := by
-    apply sum_eq_zero
-    intro k _
-    by_contra hne
-    obtain ⟨h₁, h₂⟩ := mul_ne_zero_iff.mp hne
-    have hα := weight_eq_of_blockMode_ne_zero h₁
-    have hβ := weight_eq_of_blockMode_ne_zero h₂
-    omega
-  unfold truncatedRhs
-  dsimp only
-  apply sum_eq_zero
-  intro a _
-  change multiplier L a * _ = 0
-  rw [hz (I := i) (J := j) (b := -s-1-L+a) (c := s-a) (by omega),
-      hz (I := j) (J := i) (b := s-a) (c := -s-1-L+a) (by omega)]
-  simp
-
-end Fermion
-
-end
-
-end OAI.NumberTheory.Transcendence.Shared.SpectralBooks
+  have hL := two_mul_order_add hi hij
+  refine sum_eq_zero fun a _ => mul_eq_zero_of_right _ (sub_eq_zero.mpr ?_)
+  trans 0
+  · exact sum_eq_zero fun k _ => by grind [blockMode]
+  · exact (mul_eq_zero_of_right _ (sum_eq_zero fun k _ => by grind [blockMode])).symm
+end OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion

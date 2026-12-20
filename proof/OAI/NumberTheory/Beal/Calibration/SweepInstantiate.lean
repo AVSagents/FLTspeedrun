@@ -1,24 +1,16 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Calibration.SweepProtocol
 public import OAI.NumberTheory.Beal.Calibration.SweepPrime
 import OAI.NumberTheory.Beal.Rate.Tactic
-
 @[expose] public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
-
 namespace OAI.NumberTheory.Beal.Calibration
 open Cone ProbeCalculus
-
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A J : Type}
-
 namespace SweepData
-
 open Sweep OAI.NumberTheory.Transcendence.Arith Filter
-
 variable {g : Rate} {v : FinPlace K}
-
 /-- We can insist on an unramified prime. -/
 theorem prime_unramified (K : Type) [Field K] [NumberField K] :
     ∀ᶠ g in atTop, ∃ v : FinPlace K, v.abv (discr K) = 1 ∧ PrimeOK g v := by
@@ -46,18 +38,14 @@ def span (g : Rate) : Band where
   pos := exp_pos _
   lt := exp_lt_exp.mpr (neg_lt_self_iff.mpr (g.r_pos _))
 
-theorem span_simple (hp : PrimeOK g v) :
-    (span g).hi ≤ v.resPrime.val * (span g).lo := by
+theorem span_simple (hp : PrimeOK g v) : (span g).hi ≤ v.resPrime.val * (span g).lo := by
   rw [mul_comm]
   exact hp.hi
 
 variable [Fintype A] [DecidableEq A] [Fintype J]
 variable {s : SweepData K q A J}
-
-theorem Valid.slot_le (hs : s.Valid g) (j : J) :
-    (s.reb j).slot.band ≤ span g :=
+theorem Valid.slot_le (hs : s.Valid g) (j : J) : (s.reb j).slot.band ≤ span g :=
   Band.le_iff.mpr ⟨hs.freq_lo j, hs.freq_hi j⟩
-
 theorem Valid.slot_disjoint (hs : s.Valid g) {j k : J} (hne : j ≠ k)
     (hσ : (s.reb j).slot.σ = (s.reb k).slot.σ) :
     Disjoint ((s.reb j).slot.band : Set ℝ) ((s.reb k).slot.band : Set ℝ) := by
@@ -68,8 +56,7 @@ theorem Valid.slot_disjoint (hs : s.Valid g) {j k : J} (hne : j ≠ k)
   · exact hj.2.not_ge (h.trans hk.1)
   · exact hk.2.not_ge (h.trans hj.1)
 
-theorem Valid.slot_injective (hs : s.Valid g) :
-    Function.Injective (fun j => (s.reb j).slot) := by
+theorem Valid.slot_injective (hs : s.Valid g) : Function.Injective (fun j => (s.reb j).slot) := by
   intro j k h
   change (s.reb j).slot = (s.reb k).slot at h
   by_contra hne
@@ -77,12 +64,9 @@ theorem Valid.slot_injective (hs : s.Valid g) :
   rw [h, Set.disjoint_left] at hd
   exact hd (Band.lo_mem _) (Band.lo_mem _)
 
-theorem Valid.spacious (hs : s.Valid g) : 4 * g.r 12000 ≤ s.top := by
-  rates [hs.top]
-
+theorem Valid.spacious (hs : s.Valid g) : 4 * g.r 12000 ≤ s.top := by rates [hs.top]
 theorem Valid.base_le_top (hs : s.Valid g) : s.base ≤ s.top := by
-  rw [hs.top]
-  exact hs.base.2.trans (g.r_strictMono.monotone (by decide))
+  simpa only [hs.top] using hs.base.2.trans (g.r_strictMono.monotone (by decide))
 
 theorem Valid.mix_norm (hs : s.Valid g) (hp : PrimeOK g v)
     (σ : K →+* ℂ) (i : Fin q) (y : s.Assign (tile v)) (a : A) :
@@ -99,6 +83,5 @@ theorem Valid.mix_norm (hs : s.Valid g) (hp : PrimeOK g v)
   change exp M + exp M ≤ exp (M + 1)
   rw [exp_add M 1, ← mul_two]
   exact mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp (1 : ℝ)]) (exp_pos M).le
-
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

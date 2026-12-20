@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore
 public meta import OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore
 public meta import Lean.Elab.Tactic.ElabTerm
@@ -19,11 +18,9 @@ monomial comparison rules in BoundCore.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore
-
 public meta section
 
 open Lean Elab Meta Tactic
-
 /-- A leaf bound to use (supplied hypothesis or lemma). -/
 private structure Hint where
   lhs : Expr
@@ -39,21 +36,14 @@ private structure Cert where
 deriving Inhabited
 
 private def app (n : Name) (args : Array Expr) := mkAppN (mkConst n) args
-
 private def lit (n : Nat) := mkRawNatLit n
-
-private def truth : Expr :=
-  mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``true)
-
+private def truth : Expr := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``true)
 private def ge (g : G) := app ``G.mk #[lit g.n, lit g.b, lit g.t, lit g.c]
-
 private def ve (s : Expr) (log : Bool) (g : G) : Expr :=
   let v := app ``v #[s, ge g]
   if log then app ``Nat.pow #[lit 2, v] else v
 
-private def lexLE (a b : G) : Bool :=
-  a.c == 0 || a == b || dom a b
-
+private def lexLE (a b : G) : Bool := a.c == 0 || a == b || dom a b
 private def cmp (s : Expr) (log strict : Bool) (a b : G) : MetaM Expr := do
   let x := ve s log a
   let y := ve s log b
@@ -75,7 +65,6 @@ private structure Mode where
   up : Bool
 
 private def Mode.v (m : Mode) (a : G) : Expr := ve m.s m.log a
-
 private def changeGrade (m : Mode) (a : Cert) (g : G) : MetaM Cert := do
   if a.gr == g then return a
   let h ← if m.up then cmp m.s m.log false a.gr g else cmp m.s m.log false g a.gr
@@ -83,7 +72,6 @@ private def changeGrade (m : Mode) (a : Cert) (g : G) : MetaM Cert := do
 
 private def trans (m : Mode) (x h : Expr) (a : Cert) : Cert :=
   ⟨x, a.gr, app ``R_trans #[toExpr m.up, x, a.x, m.v a.gr, h, a.pr]⟩
-
 private def unitCoef (m : Mode) (a : Cert) : MetaM Cert :=
   if a.gr.c ≤ 1 then pure a
   else if m.up then changeGrade m a {a.gr with c := 1, t := a.gr.t + 1}
@@ -91,7 +79,6 @@ private def unitCoef (m : Mode) (a : Cert) : MetaM Cert :=
 
 private def trim (m : Mode) (a : Cert) : MetaM Cert :=
   if a.gr.c.log2 > 6000 then unitCoef m a else pure a
-
 private def align (m : Mode) (a b : Cert) : MetaM (Cert × Cert) := do
   if a.gr.coef 0 == b.gr.coef 0 then return (a,b)
   let newCoef (c : Nat) := if c == 0 || !m.up then 0 else 1
@@ -102,10 +89,8 @@ private def align (m : Mode) (a b : Cert) : MetaM (Cert × Cert) := do
 
 private def ofEq (m : Mode) (x : Expr) (g : G) (e : Expr) : Cert :=
   ⟨x, g, app ``R_of_eq #[toExpr m.up, x, m.v g, e]⟩
-
 private def litDirect (s : Expr) (up : Bool) (x : Expr) (c : Nat) : Cert :=
   ofEq ⟨s,false,up⟩ x ⟨0,0,0,c⟩ (app ``v_lit #[s, lit c])
-
 private def litCert (m : Mode) (x : Expr) (c : Nat) : MetaM Cert := do
   if !m.log then return litDirect m.s m.up x c
   if m.up then return ⟨x,⟨0,0,0,c⟩,app ``L_lit #[m.s,lit c]⟩
@@ -140,7 +125,6 @@ private def logAdd (m : Mode) (x : Expr) (a b : Cert) : MetaM Cert := do
     ⟨app ``Nat.pow #[lit 2,z],d.gr,app ``R_two #[toExpr true,z,ve m.s false d.gr,d.pr]⟩
 
 private abbrev M := StateRefT (Std.HashMap (Bool × Bool × Expr) (Option Cert)) MetaM
-
 private def clean (x : Expr) := x.cleanupAnnotations.headBeta.cleanupAnnotations
 
 /-- A single unfolding or head reduction (avoid calling whnf on a
@@ -270,8 +254,8 @@ private def proveIneq (hs : Array Hint) (s : Expr) (log strict : Bool) (x y : Ex
 * Hints (brackets optional if none): upper bounds. Used
   by matching the pertinent side **syntactically** (first match). Strictness ignored.
   Do not introduce cycles.
-* Plus, times, small natural powers, max (on the right only the second argument is used). `s.B i`
-  with `i` closed evaluable, `s.T`, `s.N`.
+* Plus, times, small natural powers, max (on the right only the second argument is used).
+    `s.B i` with `i` closed evaluable, `s.T`, `s.N`.
   Subtraction and division: coarse upper bound unless constant.
   Unfolds definitions (so keep the goal tidy, all extra terms covered by hints).
   Fallback via log estimates when the right side is a power of two,
@@ -309,9 +293,7 @@ elab_rules : tactic
           proveIneq hints scale false strict x y
         catch a =>
           try proveIneq hints scale true strict x y
-          catch b =>
-              throwError "diag_bound failed. Direct: {a.toMessageData}\nLog: {b.toMessageData}"
-
+          catch b => throwError
+              "diag_bound failed. Direct: {a.toMessageData}\nLog: {b.toMessageData}"
 end
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore

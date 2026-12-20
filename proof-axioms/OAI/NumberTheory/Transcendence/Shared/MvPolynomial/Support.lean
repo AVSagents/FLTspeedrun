@@ -1,7 +1,5 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Shared.MvPolynomial.Coefficient
-
 public import Mathlib.Algebra.MvPolynomial.Monad
 public import Mathlib.Data.Finsupp.Weight
 
@@ -9,7 +7,6 @@ public import Mathlib.Data.Finsupp.Weight
 
 public section
 variable {σ : Type*}
-
 lemma Finsupp.card_le_of_apply_le [Fintype σ] {s : Finset (σ →₀ ℕ)} {b : σ → ℕ}
     (h : ∀ d ∈ s, ∀ i, d i ≤ b i) : s.card ≤ ∏ i, (b i + 1) := by
   classical

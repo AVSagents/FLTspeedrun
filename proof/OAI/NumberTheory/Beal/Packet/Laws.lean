@@ -1,17 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
-
 import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
 public noncomputable section
 open NumberField
 open scoped BigOperators
-
 namespace OAI.NumberTheory.Beal
 open Cone WindowPrice
-
 lemma expect_pi_eval {ι : Type*} [Fintype ι] {X : ι → Type*}
-    [∀ i, Fintype (X i)] [∀ i, Nonempty (X i)] [Fintype (∀ i, X i)]
-    (i : ι) (f : X i → ℝ) :
+    [∀ i, Fintype (X i)] [∀ i, Nonempty (X i)] [Fintype (∀ i, X i)] (i : ι) (f : X i → ℝ) :
     𝔼 x : (∀ i, X i), f (x i) = 𝔼 y, f y := by
   classical
   calc
@@ -19,8 +15,7 @@ lemma expect_pi_eval {ι : Type*} [Fintype ι] {X : ι → Type*}
       Fintype.expect_equiv (Equiv.piSplitAt i X) _ _ (fun _ => rfl)
     _ = _ := by rw [← Finset.univ_product_univ, Finset.expect_product]; simp
 
-lemma expect_log_le {ι : Type*} [Fintype ι] [Nonempty ι] {f : ι → ℝ}
-    (hf : ∀ i, 0 < f i) :
+lemma expect_log_le {ι : Type*} [Fintype ι] [Nonempty ι] {f : ι → ℝ} (hf : ∀ i, 0 < f i) :
     (𝔼 i, Real.log (f i)) ≤ Real.log (𝔼 i, f i) := by
   have h := strictConcaveOn_log_Ioi.concaveOn.le_map_sum
     (t := Finset.univ) (p := f) (w := fun _ => (Fintype.card ι : ℝ)⁻¹)
@@ -30,9 +25,7 @@ lemma expect_log_le {ι : Type*} [Fintype ι] [Nonempty ι] {f : ι → ℝ}
 
 namespace Angle
 variable (g : Angle) (D : Band)
-
-lemma leaf_scale (c : ℝ) (hc : 0 < c) :
-    g.leaf (D.scale c hc) = (g.leaf D).scale c hc := by
+lemma leaf_scale (c : ℝ) (hc : 0 < c) : g.leaf (D.scale c hc) = (g.leaf D).scale c hc := by
   ext <;> simp <;> ring
 
 lemma leaf_len_ge : D.len ≤ (g.leaf D).len := by
@@ -48,17 +41,14 @@ lemma leaf_len_le : (g.leaf D).len ≤ D.len + 3 * g.η := by
   apply (Real.log_le_sub_one_of_pos (div_pos h l)).trans
   rw [sub_le_iff_le_add, div_le_iff₀ l]
   nlinarith [g.small, g.pos]
-
 end Angle
 
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A : Type}
-
 lemma Leaf.width_nonneg (R : Leaf K q) : 0 ≤ R.width := by
   exact div_nonneg (Real.log_nonneg (by exact_mod_cast Fintype.card_pos)) (by positivity)
 
 namespace Packet
 variable (P : Packet K q A) [Fintype A]
-
 lemma marker_pure (a : A) (s : Slot K) (h : ℝ) : (P.marker a s h).Pure := by
   simp [marker, Test.Pure, markerWin, Win.marker]
 
@@ -76,11 +66,8 @@ lemma taps_taps (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ) : (P.taps B 
   simp [Test.Taps, taps, tap]
 
 lemma markers_add (s t : A → Multiset (Slot K)) (h : ℝ) :
-    P.markers (s+t) h = P.markers s h + P.markers t h := by
-  simp [markers, Finset.sum_add_distrib]
-
+    P.markers (s+t) h = P.markers s h + P.markers t h := by simp [markers, Finset.sum_add_distrib]
 @[simp] lemma markers_zero (h : ℝ) : P.markers 0 h = 0 := by simp [markers]
-
 @[simp] lemma scale_marker (a : A) (s : Slot K) (h : ℝ) (g : ℝ) :
     (P.marker a s h).scale g = P.marker a s (g*h) := by simp [marker, Test.win]
 
@@ -106,8 +93,8 @@ lemma fee_marker_le (a : A) (s : Slot K) (h : ℝ) {ε : ℝ} (sh : (P.leaf a).S
     (P.marker a s h).fee ≤
       2 * P.angle.ω * q * D.width *
         (psi (D.lo / D.hi) +
-          ((P.leaf a).width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 -
-              Real.log (2 * Real.pi * Real.exp 1) / 2 + ε)) := by
+          ((P.leaf a).width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 - Real.log
+            (2 * Real.pi * Real.exp 1) / 2 + ε)) := by
   intro D
   let W (i : Fin q) := 1 + 𝔼 σ : K →+* ℂ, 𝔼 x, ‖σ ((P.leaf a).sig x i)‖ ^ 2
   have price : (P.marker a s h).fee =
@@ -131,6 +118,5 @@ lemma fee_marker_le (a : A) (s : Slot K) (h : ℝ) {ε : ℝ} (sh : (P.leaf a).S
   refine (div_le_div_of_nonneg_right (expect_log_le hW) (by norm_num)).trans ?_
   unfold W
   rwa [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty]
-
 end Packet
 end OAI.NumberTheory.Beal

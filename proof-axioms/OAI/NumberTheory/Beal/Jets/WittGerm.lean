@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Jets.LateGhost
 public import Mathlib.Order.Filter.Finite
 
@@ -13,10 +12,8 @@ ring families (the stage ring varies).
 public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open OAI.NumberTheory.ABC.Witt Filter
-
 variable {ι : Type}
 variable (u : Filter ι) (X : ι → Type) [∀ i, CommRing (X i)]
-
 private def germIdeal : Ideal (∀ i, X i) where
   carrier := {x | ∀ᶠ i in u, x i = 0}
   zero_mem' := Eventually.of_forall fun _ => rfl
@@ -32,16 +29,12 @@ def GermRing : Type :=
 deriving CommRing
 
 namespace GermRing
-
 variable {X}
-
 def mk : (∀ i, X i) →+* GermRing u X := Ideal.Quotient.mk _
-
 lemma surj : Function.Surjective (mk u (X := X)) :=
   Ideal.Quotient.mk_surjective
 
 variable {u}
-
 lemma eq_zero {x : ∀ i, X i} :
     mk u x = 0 ↔ ∀ᶠ i in u, x i = 0 :=
   Ideal.Quotient.eq_zero_iff_mem
@@ -57,7 +50,6 @@ lemma cast_zero {n : ℕ} (h : ∀ i, (n : X i) = 0) :
   simpa only [Pi.natCast_apply] using Eventually.of_forall h
 
 variable {Y : ι → Type} [∀ i, CommRing (Y i)]
-
 def map (f : ∀ i, X i →+* Y i) : GermRing u X →+* GermRing u Y :=
   Ideal.Quotient.lift _ ((mk u).comp (RingHom.pi fun i => (f i).comp (Pi.evalRingHom X i)))
     (fun _ hx => eq_zero.mpr (hx.mono fun i hi => (congrArg (f i) hi).trans (map_zero _)))
@@ -67,7 +59,6 @@ def map (f : ∀ i, X i →+* Y i) : GermRing u X →+* GermRing u Y :=
   rfl
 
 variable {p : ℕ} [Fact p.Prime] {n : ℕ}
-
 -- Lift the full Witt vector before taking the germ. Only finitely many
 -- coordinates are needed to show that the truncated result is independent of the lift.
 def witt : WittVector p (GermRing u X) →+* GermRing u (fun i => W p n (X i)) :=
@@ -86,6 +77,5 @@ lemma witt_teich (x : ∀ i, X i) :
       mk u (fun i => W.teich (x i)) := by
   rw [← WittVector.map_teichmuller, witt, RingHom.liftOfSurjective_comp_apply]
   exact congrArg (mk u) (funext fun i => W.map_teich (Pi.evalRingHom X i) x)
-
 end GermRing
 end OAI.NumberTheory.Beal.Jets

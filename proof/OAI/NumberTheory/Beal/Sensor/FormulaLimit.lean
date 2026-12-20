@@ -1,7 +1,6 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Bracket
 public import OAI.NumberTheory.Beal.WindowProtocol.Near
-
 import OAI.NumberTheory.Beal.Sensor.Trajectory
 import OAI.NumberTheory.Beal.Sensor.Toll
 
@@ -14,18 +13,14 @@ bracket estimate.
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
-
-open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile
-    Asymptotic Filter Topology
+open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile Asymptotic Filter
+open Topology
 open scoped Classical
-
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
   {J D : Type} {N : ℕ} {P : Mux K A J D N}
 
 namespace Schedule
-
 variable {v : FinPlace K} {κ : ℝ} (S : Schedule P v κ)
-
 def path (i : D) (a : P.Piece i) : Trajectory N where
   B := P.base i
   h := S.h
@@ -45,27 +40,15 @@ theorem path_curve (T : ℝ) (g : Fin (N+1) → ℝ) (i : D) (a : P.Piece i) :
   split; rfl; rw [add_zero]
 
 omit [NumberField K] in
-theorem off_core (i : D) : (S.path i (P.core i)).off = P.start i := by
-  simp [path, core]
-
+theorem off_core (i : D) : (S.path i (P.core i)).off = P.start i := by simp [path, core]
 theorem sent_core (T : ℝ) (lower : Bool) (i : D) (j : Fin N) :
     S.depth T lower i j =
       (S.path i (P.core i)).sent (S.γ i) (S.η i) lower j T := by
   rw [Trajectory.sent, off_core, depth, curve, path_curve]
   rfl
 
-theorem target_core (i : D) (j : Fin N) :
-    S.target i j =
-      (S.path i (P.core i)).target (S.γ i) (S.η i) j := by
-  have he : S.γ i j.castSucc - S.η i j = S.δ i + (P.win i).slope v κ := by
-    unfold γ η
-    ring
-  rw [Trajectory.target, he, target]
-  simp [path, band, core]
-
 public theorem eventually_ok [Finite D] : ∀ᶠ T in atTop, S.OK T := by
-  have hcurve (f : D → Fin (N+1) → ℝ) :
-      ∀ᶠ T in atTop, ∀ i a, (P.curve S.h T (f i) i a).Valid := by
+  have hcurve (f : D → Fin (N+1) → ℝ) : ∀ᶠ T in atTop, ∀ i a, (P.curve S.h T (f i) i a).Valid := by
     simp_rw [S.path_curve]
     exact eventually_all.mpr fun _ => eventually_all.mpr fun _ => Trajectory.eventually_curve ..
   have hport : ∀ᶠ T in atTop, ∀ i, (S.port T i).Valid :=
@@ -89,83 +72,60 @@ public theorem eventually_ok [Finite D] : ∀ᶠ T in atTop, S.OK T := by
     with T ht hs hc hn hp hw he
   exact ⟨ht, hs, hc, hn, hp, hw, fun i j _ => he i j _⟩
 
-theorem tends_slotErr (lower : Bool) (i : D) (j : Fin N) :
-    Tendsto (fun T => S.slotErr T lower i j) atTop (𝓝 0) := by
-  unfold slotErr
-  simp_rw [sent_core, target_core]
-  simpa only [mul_zero] using
-    (Trajectory.tends_sent ..).const_mul (P.win i).cut.J.mass
-
-private theorem tends_sum_zero {ι : Type} [Fintype ι] (f : ℝ → ι → ℝ)
-    (h : ∀ j, Tendsto (fun T => f T j) atTop (𝓝 0)) :
-    Tendsto (fun T => ∑ j, f T j) atTop (𝓝 0) := by
-  simpa using tendsto_finsetSum Finset.univ (fun j _ => h j)
-
 public theorem tends_error [Fintype D] [Fintype J] (lower : Bool) :
-    Tendsto (fun T => S.error T lower) atTop (𝓝 0) :=
-  tends_sum_zero _ fun _ => tends_sum_zero _ fun _ => tends_sum_zero _ (S.tends_slotErr lower _)
+    Tendsto (fun T => S.error T lower) atTop (𝓝 0) := by
+  have zero {ι : Type} [Fintype ι] (f : ℝ → ι → ℝ)
+      (h : ∀ j, Tendsto (fun T => f T j) atTop (𝓝 0)) :
+      Tendsto (fun T => ∑ j, f T j) atTop (𝓝 0) := by
+    simpa using tendsto_finsetSum Finset.univ (fun j _ => h j)
+  refine zero _ fun _ => zero _ fun i => zero _ fun j => ?_
+  have e : S.γ i j.castSucc - S.η i j = S.δ i + (P.win i).slope v κ := by
+    unfold γ η; ring
+  simp_rw [slotErr, sent_core]
+  simpa only [mul_zero, Trajectory.target, e, target, path, band, core, ↓reduceIte,
+    Fin.lastCases_castSucc] using
+    ((S.path i (P.core i)).tends_sent (S.γ i) (S.η i) lower j).const_mul (P.win i).cut.J.mass
 
 variable [Fintype D]
-
 /-- Exact residual reduction, across sensors and pieces. -/
 public def adjustment (T : ℝ) : ℝ :=
   ∑ i, ∑ a : P.Piece i, a.val.mass *
     ∫ r, (S.path i a).reduction (S.γ i) T r ∂logHaar
 
-public theorem tends_adjustment :
-    Tendsto S.adjustment atTop (𝓝 (P.correction v κ S.β)) := by
+public theorem tends_adjustment : Tendsto S.adjustment atTop (𝓝 (P.correction v κ S.β)) := by
   unfold adjustment correction
   refine tendsto_finsetSum _ fun i _ => ?_
   have hg : (∑ j, prob (P.base i) j * S.β i j) + (P.win i).slope v κ =
       ∑ j, prob (P.base i) j * S.γ i j := by
     simp only [γ, mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, sum_prob, one_mul]
   have hm : (P.win i).cut.I.mass = ∑ a : P.Piece i, a.val.mass := by
-    rw [(P.win i).cut.partition_parts.mass]
-    exact (Finset.sum_attach _ _).symm
+    simpa [(P.win i).cut.partition_parts.mass] using (Finset.sum_attach _ _).symm
   rw [weight, div_mul_eq_mul_div, mul_div_assoc, hm, hg, Finset.sum_mul]
   exact tendsto_finsetSum _ fun a _ =>
     ((S.path i a).tends_reduction (S.γ i)).const_mul a.val.mass
 
 variable {S} [Bose] {T : ℝ} {L : ScaledModel v κ}
-
-omit [Fintype D] in
-theorem OK.zoom_reduction (ho : S.OK T) (L : ScaledModel v κ) (i : D) (a : P.Piece i) :
-    Tendsto (fun k =>
-      (∫ r, (P.curve S.h T 0 i a).resid r ∂((L.lab k).μ a.val (L.b k))) -
-      (∫ r, (S.curve T i a).resid r ∂((L.lab k).μ a.val (L.b k))))
-      L.u (𝓝 (a.val.mass * ∫ r, (S.path i a).reduction (S.γ i) T r ∂logHaar)) := by
-  have hi : Integrable ((S.path i a).reduction (S.γ i) T) logHaar := by
-    apply Trajectory.integrable_reduction
-    · rw [← path_curve]
-      exact ho.nominal i a
-    · rw [← path_curve]
-      exact ho.curve i a
-  refine (Bose.tends_μ L.lab a.val L.tendsto_b hi).congr (fun k => ?_)
-  rw [← integral_sub (integral_ready _ _ _ (ho.nominal i a).radial_resid)
-    (integral_ready _ _ _ (ho.curve i a).radial_resid)]
-  simp_rw [Schedule.curve, S.path_curve]
-  rfl
-
 variable [Fintype J]
-
 theorem Run.adjustment_eq (R : S.Run T L) :
     P.baseline S.h T L R.b - R.backing = const L.u (S.adjustment T) := by
   unfold baseline backing baseCost
   rw [← mk_sub, mk_eq_const]
   simp only [add_sub_add_left_eq_sub, ← Finset.sum_sub_distrib]
-  exact tendsto_finsetSum _ (fun _ _ =>
-    tendsto_finsetSum _ (fun _ _ => R.ok.zoom_reduction ..))
+  refine tendsto_finsetSum _ fun i _ => tendsto_finsetSum _ fun a _ => ?_
+  have h₀ := R.ok.nominal i a
+  have h := R.ok.curve i a
+  rw [curve, S.path_curve] at h
+  rw [S.path_curve] at h₀
+  have hi := Trajectory.integrable_reduction _ _ h₀ h
+  refine (Bose.tends_μ L.lab a.val L.tendsto_b hi).congr (fun k => ?_)
+  simp_rw [S.path_curve]
+  exact integral_sub (integral_ready _ _ _ h₀.radial_resid) (integral_ready _ _ _ h.radial_resid)
 
-public theorem Run.final_bound [Finite X] [Nonempty X]
-    (R : S.Run T L) (h : R.Bracket) {ε : ℝ}
-    (he : ∀ lower, S.error T lower ≤ ε / 2)
-    (ha : |S.adjustment T - P.correction v κ S.β| ≤ ε / 2) :
+public theorem Run.final_bound [Finite X] [Nonempty X] (R : S.Run T L) (h : R.Bracket) {ε : ℝ}
+    (he : ∀ lower, S.error T lower ≤ ε / 2) (ha : |S.adjustment T - P.correction v κ S.β| ≤ ε / 2) :
     Near (R.raw - P.baseline S.h T L R.b) (R.protocol - P.correction v κ S.β) ε := by
   apply Near.diff (b := R.backing)
-  · exact abs_le.mpr
-      ⟨(neg_le_neg (const_le.mpr (he _))).trans h.1, h.2.trans (const_le.mpr (he _))⟩
+  · exact abs_le.mpr ⟨(neg_le_neg (const_le.mpr (he _))).trans h.1, h.2.trans (const_le.mpr (he _))⟩
   · rwa [Near, R.adjustment_eq, ← map_sub, ← const_abs, const_le]
-
 end Schedule
-
 end OAI.NumberTheory.Beal.WindowPrice.Mux

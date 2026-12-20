@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Multiplexing
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Basic
@@ -14,56 +14,38 @@ and noise coefficients, and the weights for the formal variables.
 -/
 
 @[expose] public noncomputable section
-
 /-! Bare vertical taps as views. -/
 
 namespace OAI.NumberTheory.Beal.WindowPrice.TapList
-
 open Cone OAI.NumberTheory.ExtendedRiemannHypothesis
-
 variable {X Y Z : Type}
-
 def pull (f : Y → X) : TapList X →+ TapList Y :=
   Multiset.mapAddMonoidHom fun t => { t with f := t.f ∘ f }
-
 @[simp] theorem pull_ask (f : Y → X) (g : X → Z) (h : ℝ) :
     (ask g h).pull f = ask (g ∘ f) h := by simp [pull, ask]
-
 def shift (a : ℝ) : TapList X →+ TapList X :=
   Multiset.mapAddMonoidHom fun t => { t with h := t.h + a }
-
 @[simp] theorem shift_ask (a : ℝ) (f : X → Y) (h : ℝ) :
     (ask f h).shift a = ask f (h+a) := by simp [shift, ask]
 
 /-- Raise all taps by a constant, and include a full tap at that height. -/
 def raise (t : TapList X) (a : ℝ) : TapList X := ask id a + t.shift a
-
-theorem scale_shift (t : TapList X) (a g : ℝ) :
-    (t.shift a).scale g = (t.scale g).shift (g*a) := by
+theorem scale_shift (t : TapList X) (a g : ℝ) : (t.shift a).scale g = (t.scale g).shift (g*a) := by
   induction t using induct <;> simp_all [mul_add]
 
 theorem scale_raise (t : TapList X) (a g : ℝ) :
     (t.raise a).scale g = (t.scale g).raise (g*a) := by simp [raise, scale_shift]
-
 theorem scale_pull (t : TapList X) (f : Y → X) (g : ℝ) :
     (t.pull f).scale g = (t.scale g).pull f := by
   induction t using induct <;> simp_all
 
-def view (t : TapList X) : View Plane X :=
-  (t.map fun b => View.copy (up b.h) b.f).sup
-
+def view (t : TapList X) : View Plane X := (t.map fun b => View.copy (up b.h) b.f).sup
 @[simp] theorem view_zero : (0 : TapList X).view = ⊥ := by simp [view]
-
-@[simp] theorem view_add (s t : TapList X) :
-    (s+t).view = s.view ⊔ t.view := by simp [view]
-
+@[simp] theorem view_add (s t : TapList X) : (s+t).view = s.view ⊔ t.view := by simp [view]
 @[simp] theorem view_ask (f : X → Y) (h : ℝ) :
     (ask f h).view = View.copy (up h) f := by simp [view, ask]
-
-theorem view_scale (t : TapList X) (g : ℝ) :
-    (t.scale g).view = t.view.map (g • ·) := by
+theorem view_scale (t : TapList X) (g : ℝ) : (t.scale g).view = t.view.map (g • ·) := by
   induction t using induct <;> simp_all [View.map_sup, View.map_copy, up_mul]
-
 end OAI.NumberTheory.Beal.WindowPrice.TapList
 
 /-!
@@ -76,79 +58,46 @@ For reading on the subsector `J` of `I`, use the partition containing
 
 namespace OAI.NumberTheory.Beal.Cut
 open scoped Classical
-
 open Cone
-
 def cell (a b : ℝ) : Finset Sector :=
   if h : a < b then {⟨a,b,h⟩} else ∅
-
-def parts (c : Cut) : Finset Sector :=
-  insert c.J (cell c.I.lo c.J.lo ∪ cell c.J.hi c.I.hi)
-
-theorem mem_cell {S : Sector} {a b : ℝ} :
-    S ∈ cell a b ↔ S.lo = a ∧ S.hi = b := by
+def parts (c : Cut) : Finset Sector := insert c.J (cell c.I.lo c.J.lo ∪ cell c.J.hi c.I.hi)
+theorem mem_cell {S : Sector} {a b : ℝ} : S ∈ cell a b ↔ S.lo = a ∧ S.hi = b := by
+  have := S.lt
   unfold cell
-  split
-  · simp [Sector.ext_iff]
-  · simp only [Finset.notMem_empty, false_iff]
-    rintro ⟨rfl, rfl⟩
-    exact ‹¬_› S.lt
+  split <;> simp [Sector.ext_iff]
+  grind
 
 variable (c : Cut)
-
 theorem mem_parts_iff {S : Sector} : S ∈ c.parts ↔
     S = c.J ∨ S.lo = c.I.lo ∧ S.hi = c.J.lo ∨ S.lo = c.J.hi ∧ S.hi = c.I.hi := by
   simp only [parts, Finset.mem_insert, Finset.mem_union, mem_cell]
 
 theorem mem_parts : c.J ∈ c.parts := (c.mem_parts_iff).mpr (.inl rfl)
-
 theorem partition_parts : c.I.Partition c.parts := by
   obtain ⟨hl, hr⟩ := Sector.le_iff.mp c.le
   have hm := c.J.lt
   constructor
-  · intro J hJ
-    rw [c.mem_parts_iff] at hJ
-    rw [Sector.le_iff]
-    grind only
-  · intro J hJ K hK hne
-    rw [c.mem_parts_iff] at hJ hK
-    unfold Sector.Apart
-    rcases hJ with rfl|⟨h,h'⟩|⟨h,h'⟩ <;> rcases hK with rfl|⟨g,g'⟩|⟨g,g'⟩
-    · exact (hne rfl).elim
-    · exact .inr g'.le
-    · exact .inl g.ge
-    · exact .inl h'.le
-    · exact (hne (Sector.ext (h.trans g.symm) (h'.trans g'.symm))).elim
-    · exact .inl (h'.le.trans (hm.le.trans g.ge))
-    · exact .inr h.ge
-    · exact .inr (g'.le.trans (hm.le.trans h.ge))
-    · exact (hne (Sector.ext (h.trans g.symm) (h'.trans g'.symm))).elim
+  · grind only [mem_parts_iff, Sector.le_iff]
+  · grind only [mem_parts_iff, Sector.Apart, Sector.ext_iff]
   · rintro r ⟨hrl, hrr⟩
     rcases lt_or_ge r c.J.lo with h|h
-    · exact ⟨⟨_, _, hrl.trans_lt h⟩,
-        c.mem_parts_iff.mpr (.inr (.inl ⟨rfl,rfl⟩)), hrl, h.le⟩
+    · exact ⟨⟨_, _, hrl.trans_lt h⟩, c.mem_parts_iff.mpr (.inr (.inl ⟨rfl,rfl⟩)), hrl, h.le⟩
     rcases lt_or_ge c.J.hi r with g|g
-    · exact ⟨⟨_, _, g.trans_le hrr⟩,
-        c.mem_parts_iff.mpr (.inr (.inr ⟨rfl,rfl⟩)), g.le, hrr⟩
+    · exact ⟨⟨_, _, g.trans_le hrr⟩, c.mem_parts_iff.mpr (.inr (.inr ⟨rfl,rfl⟩)), g.le, hrr⟩
     · exact ⟨_, c.mem_parts, h, g⟩
 
-theorem cell_card_le (a b : ℝ) : (cell a b).card ≤ 1 := by
-  grind [cell]
-
+theorem cell_card_le (a b : ℝ) : (cell a b).card ≤ 1 := by grind [cell]
 theorem card_parts_le_three : c.parts.card ≤ 3 :=
   (Finset.card_insert_le ..).trans <| Nat.succ_le_succ <|
     (Finset.card_union_le ..).trans <| Nat.add_le_add (cell_card_le ..) (cell_card_le ..)
 
-theorem parts_self (h : c.J = c.I) : c.parts = {c.I} := by
-  simp [parts, h, cell]
-
+theorem parts_self (h : c.J = c.I) : c.parts = {c.I} := by simp [parts, h, cell]
 end OAI.NumberTheory.Beal.Cut
 
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
-
 open Cone Sensor NumberField
 open scoped Classical
-
 variable {K : Type} [Field K] {X : Type} {A : Env X} {J D : Type} {N : ℕ}
   (P : Mux K A J D N)
 
@@ -181,8 +130,7 @@ def level (h T : ℝ) (u : P.Noise) : ℝ :=
 def height (h T : ℝ) : ℝ := h*T^2
 
 /-- Isolate a common factor of this score (valuation times zoom). -/
-def floorScore (h T : ℝ) (i : D) : ℝ :=
-  height h T * (P.base i).lo
+def floorScore (h T : ℝ) (i : D) : ℝ := height h T * (P.base i).lo
 
 /-- Score increment in a slot before the bounded perturbations. -/
 def coeffScore (h T : ℝ) (i : D) (j : Fin (N+1)) : ℝ :=
@@ -197,7 +145,6 @@ def carrier (live : Bool) (i : D) (j : Fin (N+1)) (x : J → X) : 𝓞 K :=
   if live then Fin.lastCases 0 (fun k => (P.win i).x (x (P.page i k))) j else 0
 
 variable {F : Type} [Field F] [CharZero F] [IsAlgClosed F] (e : K →+* F)
-
 /-- Coefficient of a term over the algebraic closure. -/
 def coefficient (live : Bool) (b : ℝ) (i : D) (t : P.Term i) (x : P.Assign b) : F :=
   match t.2 with
@@ -205,9 +152,7 @@ def coefficient (live : Bool) (b : ℝ) (i : D) (t : P.Term i) (x : P.Assign b) 
   | some a => e (P.win i).d * Seed.value F (x.2 ⟨i, t.1, a⟩)
 
 section Rig
-
 variable [Fintype J] [Fintype D]
-
 def rigEnv (b : ℝ) : Env (P.Assign b) :=
   (Env.pi (fun _ => A)).prod (Env.pi (fun u => Env.atom u.2.2.val (Seed b)))
 
@@ -233,102 +178,60 @@ def rig (h T : ℝ) (live : Bool) (b : ℝ) : PowerPrice.Rig F (P.Assign b) P.Te
     · exact he _
     · exact (he _).mul (Seed.value_integral ..)
 
-theorem rig_typed (h T : ℝ) (live : Bool) (b : ℝ) :
-    (P.rig e h T live b).Typed P.sector := by
+theorem rig_typed (h T : ℝ) (live : Bool) (b : ℝ) : (P.rig e h T live b).Typed P.sector := by
   rintro i ⟨j, _|a⟩ x y hxy
   · suffices hh : P.carrier live i j x.1 = P.carrier live i j y.1 from
       congrArg (fun z : 𝓞 K => e z) hh
-    unfold carrier
-    split
-    · cases j using Fin.lastCases with
-      | last => simp
-      | cast k =>
-        simpa only [Fin.lastCases_castSucc] using ((P.win i).typed (hxy.1 (P.page i k)))
-    · rfl
+    cases j using Fin.lastCases with
+    | last => simp [carrier]
+    | cast k => simp [carrier, (P.win i).typed (hxy.1 (P.page i k))]
   · let u : P.Noise := ⟨i, j, a⟩
     have hh : x.2 u = y.2 u := hxy.2 u ((P.win i).cut.partition_parts.le a.property)
     exact congrArg (fun z => e (P.win i).d * Seed.value F z) hh
-
 end Rig
 
 section Scale
 variable (g d : ℝ) (hd : 0 < d) (h T : ℝ)
-
-theorem height_scale : height (g*h) T = g * height h T :=
-  mul_assoc ..
-
-theorem floorScore_scale (i : D) :
-    (P.scale g d hd).floorScore (g*h) T i = (g*d) * P.floorScore h T i := by
-  grind [floorScore, base_scale, Band.lo_scale, height_scale]
-
-theorem coeffScore_scale (i : D) (j : Fin (N+1)) :
-    (P.scale g d hd).coeffScore (g*h) T i j = (g*d) * P.coeffScore h T i j := by
-  grind [coeffScore, base_scale, bandAt_scale, Band.lo_scale, ratio_scale]
-
+theorem height_scale : height (g*h) T = g * height h T := mul_assoc ..
 theorem score_scale (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (i : D) (t : P.Term i) :
     (P.scale g d hd).score (g*h) T ((g*d) • δ) ((g*d) • β) i t =
       (g*d) * P.score h T δ β i t := by
-  unfold score
-  rw [floorScore_scale, coeffScore_scale]
-  show _ + (_ + _ - if t.2.isSome then (0:ℝ) else _) = _
-  simp only [Pi.smul_apply, smul_eq_mul]
+  simp only [score, coeffScore, floorScore, height_scale, base_scale, bandAt_scale,
+    Band.lo_scale, ratio_scale, Pi.smul_apply, smul_eq_mul]
   split <;> ring
 
-theorem level_scale (u : P.Noise) :
-    (P.scale g d hd).level (g*h) T u = g * P.level h T u := by
+theorem level_scale (u : P.Noise) : (P.scale g d hd).level (g*h) T u = g * P.level h T u := by
   rcases u with ⟨i, j, a⟩
   cases j using Fin.lastCases <;> simp [level] <;> split <;> ring
 
 variable [Fintype J] [Fintype D] (live : Bool) (b : ℝ)
-
-theorem rigTap_scale :
-    (P.scale g d hd).rigTap (g*h) T live b = (P.rigTap h T live b).scale g := by
+theorem rigTap_scale : (P.scale g d hd).rigTap (g*h) T live b = (P.rigTap h T live b).scale g := by
   simp only [rigTap, tap_scale, off_scale, map_add, map_sum, TapList.scale_ask, mul_zero,
     TapList.scale_pull, TapList.scale_raise, level_scale]
-  have ht (a : ℝ) : a * (g*h*T) = g * (a*(h*T)) := by ring
-  have hi (t : TapList X) :
-      (if live then t.scale g else 0) = (if live then t else 0).scale g := by
-    cases live <;> simp
-  simp only [ht, hi]
-  rfl
+  cases live <;> simp [mul_assoc, mul_left_comm] <;> rfl
 
-theorem rig_scale :
-    (P.scale g d hd).rig e (g*h) T live b = (P.rig e h T live b).scale g := by
+theorem rig_scale : (P.scale g d hd).rig e (g*h) T live b = (P.rig e h T live b).scale g := by
   apply PowerPrice.Rig.ext
   · rfl
   · simp_all [rig, PowerPrice.Rig.scale, rigTap_scale, TapList.view_scale]
   · exact funext fun _ => height_scale ..
   · funext i t x
     rcases t with ⟨j, _|a⟩ <;> rfl
-
 end Scale
 
 open Filter Topology
-
 theorem tends_log_card [Finite X] [Nonempty X] [Finite J] [Finite D] :
     Tendsto (fun b => Real.log (Nat.card (P.Assign b)) / b) atTop (𝓝 0) := by
-  let c : ℝ := Real.log (Nat.card (J → X))
-  have h (b : ℝ) :
-      Real.log (Nat.card (P.Assign b)) / b =
-        c/b + Nat.card P.Noise * (Real.log (Nat.card (Seed b)) / b) := by
-    unfold Assign
-    rw [Nat.card_prod, Nat.cast_mul, Real.log_mul
-      (Nat.cast_ne_zero.mpr Nat.card_pos.ne') (Nat.cast_ne_zero.mpr Nat.card_pos.ne'),
-      Nat.card_fun (α := P.Noise), Nat.cast_pow, Real.log_pow]
-    simp [c, add_div, mul_div_assoc]
-  simp_rw [h]
-  have h' := Seed.tends_log_card.const_mul (Nat.card P.Noise : ℝ)
-  rw [mul_zero] at h'
-  have h'' := (tendsto_const_nhds (x := c) |>.div_atTop tendsto_id).add h'
-  simpa using h''
+  unfold Assign
+  simp only [Nat.card_prod, Nat.cast_mul, Real.log_mul (Nat.cast_ne_zero.mpr Nat.card_pos.ne')
+    (Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
+  simp only [Nat.card_fun (α := P.Noise), Nat.cast_pow, Real.log_pow, add_div, mul_div_assoc]
+  simpa using (tendsto_const_nhds (x := Real.log (Nat.card (J → X))) |>.div_atTop tendsto_id).add
+    (Seed.tends_log_card.const_mul (Nat.card P.Noise : ℝ))
 
-theorem height_pos {h T : ℝ} (hh : 0 < h) (hT : 0 < T) : 0 < height h T :=
-  mul_pos hh (pow_pos hT 2)
-
-theorem floorScore_pos {h T : ℝ} (hh : 0 < h) (hT : 0 < T) (i : D) :
-    0 < P.floorScore h T i :=
+theorem height_pos {h T : ℝ} (hh : 0 < h) (hT : 0 < T) : 0 < height h T := mul_pos hh (pow_pos hT 2)
+theorem floorScore_pos {h T : ℝ} (hh : 0 < h) (hT : 0 < T) (i : D) : 0 < P.floorScore h T i :=
   mul_pos (height_pos hh hT) (P.base i).pos
-
 theorem tendsto_coeffScore {h : ℝ} (hh : 0 < h) (i : D) (j : Fin (N+1)) :
     Tendsto (fun T => P.coeffScore h T i j) atTop atTop :=
   (tendsto_id.const_mul_atTop hh).const_mul_atTop
@@ -341,5 +244,4 @@ theorem eventually_floorScore_lt [Finite D] {h : ℝ} (hh : 0 < h)
   filter_upwards [(P.tendsto_coeffScore hh i t.1).eventually
     (eventually_gt_atTop ((if t.2.isSome then 0 else δ i) - β i t.1))] with T hT
   grind [score]
-
 end OAI.NumberTheory.Beal.WindowPrice.Mux

@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
 public import Mathlib.Tactic.LinearCombination
 public import Mathlib.Topology.UnitInterval
@@ -12,12 +12,9 @@ to bound the polarization of two chords. No completeness or properness is used.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.CAT
-
 open Tensor.WireGeometry
 open scoped unitInterval
-
 /-- The hull carries the original wire laws together with CAT(0) comparison. -/
 class Space (X : Type) [MetricSpace X] : Prop where
   wires : WireLaws (dist : Distance X)
@@ -26,17 +23,13 @@ class Space (X : Type) [MetricSpace X] : Prop where
       (1 - (t : ℝ)) * t * dist a b ^ 2
 
 variable {X : Type} [MetricSpace X] [Space X]
-
 /-- Constant speed geodesic parametrization. -/
 def chord (a b : X) (t : I) : X := (Space.segment a b t).choose
-
 theorem between (a b : X) (t : I) : Between dist a b (chord a b t) t :=
   (Space.segment a b t).choose_spec.1
-
 theorem cn (a b : X) (t : I) (z : X) :
     dist z (chord a b t) ^ 2 ≤
-      (1 - (t : ℝ)) * dist z a ^ 2 + t * dist z b ^ 2 -
-      (1 - (t : ℝ)) * t * dist a b ^ 2 :=
+      (1 - (t : ℝ)) * dist z a ^ 2 + t * dist z b ^ 2 - (1 - (t : ℝ)) * t * dist a b ^ 2 :=
   (Space.segment a b t).choose_spec.2 z
 
 @[simp] theorem chord_same (a : X) (t : I) : chord a a t = a := by
@@ -46,14 +39,11 @@ theorem dist_chord_le (a b c d : X) (t : I) :
     dist (chord a b t) (chord c d t) ≤ (1 - (t : ℝ)) * dist a c + t * dist b d :=
   (Space.wires (X := X)).convex _ _ _ _ _ _ _ t.2 (between a b t) (between c d t)
 
-theorem dist_chord_tip (a b c : X) (t : I) :
-    dist (chord a b t) (chord a c t) ≤ t * dist b c := by
+theorem dist_chord_tip (a b c : X) (t : I) : dist (chord a b t) (chord a c t) ≤ t * dist b c := by
   simpa using dist_chord_le a b a c t
 
 def halfTime : I := ⟨1 / 2, by constructor <;> norm_num⟩
-
 @[simp] theorem coe_halfTime : (halfTime : ℝ) = 1 / 2 := rfl
-
 theorem chord_halfTime_symm (a b : X) : chord a b halfTime = chord b a halfTime := by
   apply dist_le_zero.mp
   refine le_of_sq_le_sq ((cn _ _ _ _).trans ?_) le_rfl
@@ -70,8 +60,7 @@ theorem midpoint_mem {x a b : X} {r : ℝ} (ha : a ∈ Metric.closedBall x r)
   linarith only [h, ha, hb]
 
 /-- Polarization on two directed chords. -/
-def cross (a b c d : X) : ℝ :=
-  (dist a d ^ 2 + dist b c ^ 2 - dist a c ^ 2 - dist b d ^ 2) / 2
+def cross (a b c d : X) : ℝ := (dist a d ^ 2 + dist b c ^ 2 - dist a c ^ 2 - dist b d ^ 2) / 2
 
 omit [Space X] in
 theorem cross_neg (a b c d : X) : cross a b d c = -cross a b c d := by
@@ -107,9 +96,7 @@ theorem cross_le (a b c d : X) : cross a b c d ≤ dist a b * dist c d := by
   · subst b; simp only [cross, dist_self]; exact le_of_eq (by ring)
   by_cases hcd : c = d
   · subst d; simp only [cross, dist_self]; exact le_of_eq (by ring)
-  refine polar (dist_pos.mpr hab) (dist_pos.mpr hcd) ?_
-  intro t
+  refine polar (dist_pos.mpr hab) (dist_pos.mpr hcd) fun t => ?_
   rw [dist_comm c d, ← cross_neg]
   exact (sq_nonneg _).trans (cn_joint _ _ _ _ _)
-
 end OAI.NumberTheory.Transcendence.Schanuel.CAT

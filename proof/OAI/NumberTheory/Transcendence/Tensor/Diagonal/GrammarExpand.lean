@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReset
 public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.Positivity
@@ -27,13 +26,9 @@ are handled separately.
 -/
 
 @[expose] public section
-
 noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar
-
 open CutDeck
-
 /-- Fixed parameters across all rounds. `K` is both part cap
 and maximal temperature. `a` is the targeted volume shrink factor.
 `M` comes from the patch rule. -/
@@ -48,9 +43,7 @@ structure Params where
 def patchBits (w : ℕ) := 2*w
 
 namespace Params
-
 variable (p : Params)
-
 /-- Cut parameter. -/
 def rate := 12*p.a
 
@@ -78,37 +71,26 @@ def H := 2*p.B*p.L
 
 /-- Common wide bit bound. -/
 def bits (w : ℕ) := p.F * patchBits w
-
-theorem qpos : 0 < p.q :=
-  Nat.mul_pos (Nat.mul_pos (by decide) p.apos) p.kpos
-
+theorem qpos : 0 < p.q := Nat.mul_pos (Nat.mul_pos (by decide) p.apos) p.kpos
 theorem bpos : 0 < p.B :=
   Nat.mul_pos (by decide) (Nat.mul_pos
     (Nat.mul_pos (Nat.mul_pos (by decide) p.apos) p.kpos)
     (Nat.pow_pos p.qpos))
 
 theorem rate_pos : 0 < p.rate := Nat.mul_pos (by decide) p.apos
-
 theorem ML : 2*p.M < p.L := Nat.lt_of_succ_le (le_max_right ..)
-
 theorem lpos : 0 < p.L := (Nat.zero_le _).trans_lt p.ML
-
 theorem LH : p.L ≤ p.H := Nat.le_mul_of_pos_left _ (Nat.mul_pos (by decide) p.bpos)
-
 def low (w : ℕ) (e : ℤ) : ℕ :=
   if 2*e ≤ -(p.L:ℤ) * patchBits w then 1 else 0
-
 def high (w : ℕ) (e : ℤ) : ℕ :=
   if 2*(p.B:ℤ)*p.L*patchBits w ≤ e then 1 else 0
-
 theorem low_le_one (w : ℕ) (e : ℤ) : p.low w e ≤ 1 := by unfold low; split <;> simp
-
 end Params
 
 /-! ## Gate extension -/
 
 variable {D : Type}
-
 /-- Limits and slopes bounded; exponent coordinate always clips positive exponents. -/
 structure GateOK (G : CostGate D) (S : ℕ) : Prop where
   slope (d : D) : |G.slope d| ≤ 1
@@ -124,22 +106,17 @@ theorem GateOK.nonpos {G : CostGate D} {S : ℕ} (h : GateOK G S) {j : ℤ} {q :
 /-- New coordinates in order are volume, negated old exponent,
 low-tail charge and current exponent. -/
 abbrev Extended (D : Type) := D ⊕ Fin 4
-
 theorem extended_card [Finite D] : Nat.card (Extended D) = Nat.card D + 4 := by
   rw [Nat.card_sum, Nat.card_fin]
 
-def four (old : D → ℤ) (v n l e : ℤ) : Extended D → ℤ :=
-  Sum.elim old (![v,n,l,e])
-
+def four (old : D → ℤ) (v n l e : ℤ) : Extended D → ℤ := Sum.elim old (![v,n,l,e])
 theorem four_bound {A : ℤ} {old : D → ℤ} {v n l e : ℤ}
     (h : ∀ d, |old d| ≤ A) (hv : |v| ≤ A) (hn : |n| ≤ A) (hl : |l| ≤ A) (he : |e| ≤ A) :
     ∀ d, |four old v n l e d| ≤ A := by
   simp [four, Sum.forall, Fin.forall_fin_succ, h, hv, hn, hl, he]
 
 namespace Params
-
 variable (p : Params)
-
 def gate (w N : ℕ) (G : CostGate D) : CostGate (Extended D) where
   slope := four G.slope 0 (-1) 0 1
   limit := four G.limit N (p.L * patchBits w * N) N 0
@@ -150,9 +127,7 @@ def tariff (w : ℕ) (G : CostGate D) (old : D → ℤ) (m : ℕ) (e : ℤ) :=
 
 /-- Budget paid for exponent depth in this round. -/
 def depth (w N : ℕ) := 2*p.L * patchBits w * N
-
-theorem gate_ok {w N S : ℕ} {G : CostGate D}
-    (h : GateOK G S) (hw : 0 < w) (hd : p.depth w N ≤ S) :
+theorem gate_ok {w N S : ℕ} {G : CostGate D} (h : GateOK G S) (hw : 0 < w) (hd : p.depth w N ≤ S) :
     GateOK (p.gate w N G) S := by
   have hL : p.L * patchBits w * N ≤ S :=
     le_trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
@@ -174,10 +149,8 @@ theorem exponent_sum :
 
 theorem sum_low : ∑ i, p.low w (e i) =
     Finset.card {i | 2*e i ≤ -(p.L:ℤ) * patchBits w} := by simp [low]
-
 theorem sum_high : ∑ i, p.high w (e i) =
     Finset.card {i | 2*(p.B:ℤ)*p.L*patchBits w ≤ e i} := by simp [high]
-
 theorem accept_sum :
     (p.gate w N G).Accept j (∑ i, p.tariff w G (old i) (m i) (e i)) ↔
     G.Accept j (∑ i, old i) ∧ (∑ i, m i) ≤ N ∧
@@ -190,13 +163,11 @@ theorem accept_sum :
     CostGate.Accept, Clip, CostGate.exponent, ← sum_low]
   simp only [neg_mul, one_mul, ← Nat.cast_sum, ← Nat.cast_mul, Int.ofNat_le]
   grind
-
 end
 
 /-! ## Single-window bounds -/
 
 variable {b : ℕ} {U : CutDeck b D p.rate p.K} {w Z n : ℕ}
-
 /-- Estimate on the volume coming from one part. -/
 def allowance (d : U.Desc) (w : ℕ) (e : ℤ) : ℕ :=
   d.mass p.q + 4*p.a*p.K*d.terms + p.rate*d.k +
@@ -212,8 +183,7 @@ structure AltBounds (w : ℕ) {d : U.Desc} (a : Alt d) : Prop where
     Nat.card (a.rule v).state ≤ 2^(1000 * (a.heat v + 1) * patchBits w)
   shrink : 4*p.a * a.mass p.q ≤ p.allowance d w a.e
 
-theorem wide (h : Ready U w Z n) (r : U.R) :
-    (U.rule r).Small (p.bits w) :=
+theorem wide (h : Ready U w Z n) (r : U.R) : (U.rule r).Small (p.bits w) :=
   (h.small r).mono (Nat.mul_le_mul_right _
     (Nat.le_mul_of_pos_left _ (by decide : 0 < 1000)))
 
@@ -238,8 +208,7 @@ private theorem mass_le (d : U.Desc) (g : d.W.V → ℕ) {k : ℕ} (h : ∀ v, g
 
 /-- The hottest old vertex alone pays for the entire cooled part.
 When all vertices are cold there must be a terminal to pay for it. -/
-private theorem cooled_shrink (d : U.Desc)
-    (hf : 0 < d.terms ∨ ∃ v, 0 < U.heat (d.row v)) :
+private theorem cooled_shrink (d : U.Desc) (hf : 0 < d.terms ∨ ∃ v, 0 < U.heat (d.row v)) :
     4*p.a * (cooled p d).mass p.q ≤ d.mass p.q + 4*p.a*p.K*d.terms := by
   let := Fintype.ofFinite d.W.V
   let g (v : d.W.V) := U.heat (d.row v)
@@ -262,9 +231,7 @@ private theorem cooled_shrink (d : U.Desc)
 private theorem cooled_bounds (h : Ready U w Z n) (d : U.Desc)
     (hf : 0 < d.terms ∨ ∃ v, 0 < U.heat (d.row v)) :
     p.AltBounds w (cooled p d) where
-  lower := by
-    rw [neg_mul]
-    exact neg_nonpos.mpr (by positivity)
+  lower := by rw [neg_mul]; exact neg_nonpos.mpr (by positivity)
   upper := by change (0:ℤ) ≤ _; positivity
   size := d.card.trans_le (Nat.le_mul_of_pos_left _ (by decide))
   heat v := (Nat.sub_le _ _).trans (h.heat _)
@@ -277,7 +244,6 @@ private theorem cooled_bounds (h : Ready U w Z n) (d : U.Desc)
   shrink := (cooled_shrink p d hf).trans (by unfold allowance; omega)
 
 section
-
 variable (d : U.Desc) (hd : d.terms = 0)
   (t : Patch.Piece d.k) (ht : t.Bounds p.K p.M p.L p.H (patchBits w))
 
@@ -301,9 +267,7 @@ private def fresh : Alt d where
     rw [Knit.roots, ← d.tab_row, Multiset.map_tab, ← funext d.layout.term,
       funext (d.terms_zero.mp hd)]
     simp
-  exposes x := by
-    rw [← d.tab_row, Knit.exposes_tab]
-    simp [← d.layout.term, d.terms_zero.mp hd]
+  exposes x := by simp [← d.tab_row, Knit.exposes_tab, ← d.layout.term, d.terms_zero.mp hd]
   heat _ := if p.low w t.e + p.high w t.e = 0 then 0 else p.K
   rule := t.rule
   cheap v := (ht.wide v).wt
@@ -311,28 +275,25 @@ private def fresh : Alt d where
 
 private theorem mild {e : ℤ} (h : p.low w e + p.high w e = 0) :
     (-(p.L:ℤ)+p.M) * patchBits w < e ∧ e < (p.H:ℤ) * patchBits w := by
-  have he := h
-  simp [low, high] at he
+  simp [low, high] at h
+  have hL : 2*(p.M:ℤ) * patchBits w ≤ (p.L:ℤ)*patchBits w := by
+    exact_mod_cast Nat.mul_le_mul_right (patchBits w) p.ML.le
+  simp_all [H]
+  linarith
 
-  constructor
-  · have hL : 2*(p.M:ℤ) * patchBits w ≤ (p.L:ℤ)*patchBits w := by
-      exact_mod_cast Nat.mul_le_mul_right (patchBits w) p.ML.le
-    linarith
-  · simp_all [H]
+private theorem fresh_size : Nat.card t.V ≤ 12 * d.size := by
+  have := t.size
+  have := d.k_le
+  omega
 
 private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
   lower := ht.lower
   upper := ht.upper
-  size := by
-    change Nat.card t.V ≤ _
-    have := t.size
-    have := d.k_le
-    omega
+  size := fresh_size p d t
   heat v := by dsimp only [fresh]; split <;> omega
   small v := ht.wide v
   states v := by
-    change Nat.card (t.rule v).state ≤
-      2^(1000*((if _ then _ else _) + 1) * patchBits w)
+    change Nat.card (t.rule v).state ≤ 2^(1000*((if _ then _ else _) + 1) * patchBits w)
     split
     · rename_i h
       exact (ht.narrow (p.mild h).1 (p.mild h).2 v).card
@@ -348,22 +309,16 @@ private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
       have : 4*p.a*(3*d.k) = p.rate*d.k := by unfold rate; ring
       omega
     · rename_i he
-      have : Nat.card t.V ≤ 12*p.K := by
-        have := t.size
-        have := d.k_le
-        have := d.small
-        omega
+      have := (fresh_size p d t).trans (Nat.mul_le_mul_left _ d.small)
       refine le_trans ?_ (Nat.le_add_left ..)
       refine le_trans ?_ (Nat.le_mul_of_pos_right p.damage (Nat.pos_of_ne_zero he))
       refine (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ this)).trans ?_
       exact le_of_eq (by unfold damage; ring)
-
 end
 
 /-! ## Catalog assembly -/
 
 def CanPatch (w : ℕ) := Patch.CanExpand p.K p.M p.L p.H (patchBits w)
-
 private theorem alternatives (h : Ready U w Z n) (patch : p.CanPatch w) (d : U.Desc) :
     ∃ (c : ℕ) (a : Fin c → Alt d), c ≤ 2^(2 * patchBits w) ∧
       (∀ i, p.AltBounds w (a i)) ∧
@@ -379,8 +334,7 @@ private theorem alternatives (h : Ready U w Z n) (patch : p.CanPatch w) (d : U.D
     h.clean (d.row v) (by have := hf.2 v; omega)
   obtain ⟨c,t,hc,ht,he⟩ := patch (d.card.trans_le d.small)
     d.W.G d.rule hc (d.k_pos hd) d.W.stub d.W.inj d.W.fixed
-  exact ⟨c, fun i => fresh p d hd (t i) (ht i), hc,
-    fun i => fresh_bounds p d hd (t i) (ht i), he⟩
+  exact ⟨c, fun i => fresh p d hd (t i) (ht i), hc, fun i => fresh_bounds p d hd (t i) (ht i), he⟩
 
 /-- Conditions relating an old deck, its catalog, and the gate. -/
 structure Correct (w Z n : ℕ) (G : CostGate D) (A : U.Catalog (Extended D)) : Prop where
@@ -395,8 +349,7 @@ structure Correct (w Z n : ℕ) (G : CostGate D) (A : U.Catalog (Extended D)) : 
 theorem catalog (h : Ready U w Z n) (patch : p.CanPatch w) (G : CostGate D) :
     ∃ A : U.Catalog (Extended D), p.Correct w Z n G A := by
   choose c a hc ha he using alternatives p h patch
-  exact ⟨⟨c,a, fun d i => p.tariff w G d.cost (d.mass p.q) (a d i).e⟩,
-    h,hc,ha,he,fun _ _ => rfl⟩
+  exact ⟨⟨c,a, fun d i => p.tariff w G d.cost (d.mass p.q) (a d i).e⟩, h,hc,ha,he,fun _ _ => rfl⟩
 
 /-! ## Updating local invariants -/
 
@@ -404,23 +357,17 @@ theorem catalog (h : Ready U w Z n) (patch : p.CanPatch w) (G : CostGate D) :
 def buffer (w : ℕ) := p.K*p.q^p.K + p.B + (p.H+p.M)*patchBits w
 
 namespace Correct
-
 variable {p} {G : CostGate D} {A : U.Catalog (Extended D)}
     (h : p.Correct w Z n G A)
 include h
-
-theorem size [HasOpenLift] {x : Fin b → Bool} (c : A.output.Cfg x) :
-    c.rows.card ≤ 12 * n := by
+theorem size [HasOpenLift] {x : Fin b → Bool} (c : A.output.Cfg x) : c.rows.card ≤ 12 * n := by
   obtain ⟨P⟩ := exhibit (A.back c)
   obtain ⟨j,hj⟩ := A.surj P c rfl
   calc
     _ = ∑ i, (A.alt (P.d i) (j i)).size :=
       (congrArg (fun u => u.rows.card) hj.symm).trans (A.size P j)
-    _ ≤ ∑ i, 12 * (P.d i).size :=
-      Finset.sum_le_sum fun i _ => (h.alt _ _).size
-    _ ≤ _ := by
-      rw [← Finset.mul_sum, P.size]
-      exact Nat.mul_le_mul_left _ (h.ready.size _)
+    _ ≤ ∑ i, 12 * (P.d i).size := Finset.sum_le_sum fun i _ => (h.alt _ _).size
+    _ ≤ _ := by simpa only [← Finset.mul_sum, P.size] using Nat.mul_le_mul_left _ (h.ready.size _)
 
 theorem tiles (hw : 12*p.K ≤ w) : Nat.card A.output.R ≤ 2^(6*w) := by
   have hd : Nat.card U.Desc ≤ 2^w :=
@@ -435,18 +382,13 @@ theorem tiles (hw : 12*p.K ≤ w) : Nat.card A.output.R ≤ 2^(6*w) := by
   exact Nat.pow_le_pow_right (by decide) (by unfold patchBits; omega)
 
 omit h in
-private theorem full_records {E : Type} {L : Deck b E} {t m k : ℕ}
-    (hc : Nat.card L.R ≤ m)
+private theorem full_records {E : Type} {L : Deck b E} {t m k : ℕ} (hc : Nat.card L.R ≤ m)
     (hs : ∀ r, L.heat r ≤ t → Nat.card (L.rule r).state ≤ k) :
     Nat.card {r // L.full.heat r ≤ t} ≤ m*k := by
-  let e : {r // L.full.heat r ≤ t} ≃
-      ((r : {r // L.heat r ≤ t}) × (L.rule r.1).state) := {
-    toFun r := ⟨⟨r.1.1,r.2⟩,r.1.2⟩
-    invFun s := ⟨⟨s.1.1,s.2⟩,s.1.2⟩
-    left_inv _ := rfl
-    right_inv _ := rfl
-  }
-  rw [Nat.card_congr e]
+  let f (r : {r // L.full.heat r ≤ t}) :
+      (r : {r // L.heat r ≤ t}) × (L.rule r.1).state := ⟨⟨r.1.1,r.2⟩,r.1.2⟩
+  let g (s : (r : {r // L.heat r ≤ t}) × (L.rule r.1).state) : L.full.R := ⟨s.1.1,s.2⟩
+  refine (Nat.card_le_card_of_injective f (fun _ _ h => Subtype.ext (congrArg g h))).trans ?_
   exact card_semidirect
     ((Nat.card_le_card_of_injective _ Subtype.val_injective).trans hc)
     (fun r => hs _ r.2)
@@ -461,10 +403,6 @@ theorem records (hw : 12*p.K ≤ w) (t : ℕ) :
   rw [← pow_add]
   exact Nat.pow_le_pow_right (by decide) (by unfold patchBits; ring_nf; omega)
 
-theorem desc_mass (d : U.Desc) : d.mass p.q ≤ p.K * p.q^p.K := by
-  rw [Desc.mass, Knit.mass, ← d.tab_row, Multiset.map_tab]
-  exact mass_le p d (fun v => U.heat (d.row v)) (fun _ => h.ready.heat _)
-
 theorem desc_cost (d : U.Desc) (f : D) : |d.cost f| ≤ (p.K:ℤ)*Z := by
   let := Fintype.ofFinite d.W.V
   rw [Desc.cost, Knit.cost, ← d.tab_row, Multiset.map_tab, Multiset.sum_tab, Finset.sum_apply]
@@ -472,30 +410,28 @@ theorem desc_cost (d : U.Desc) (f : D) : |d.cost f| ≤ (p.K:ℤ)*Z := by
   calc
     _ ≤ ∑ _v : d.W.V, (Z:ℤ) := Finset.sum_le_sum fun _ _ => h.ready.charge _ _
     _ ≤ _ := by
-      rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-        Fintype.card_eq_nat_card, d.card]
+      rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, Fintype.card_eq_nat_card, d.card]
       exact_mod_cast Nat.mul_le_mul_right Z d.small
 
 theorem charge_bound (hz : p.buffer w ≤ Z) (d : U.Desc) (i : A.J d) (f : Extended D) :
     |A.charge d i f| ≤ ((p.K:ℤ)+2)*Z := by
   unfold buffer at hz
   have he : |(A.alt d i).e| ≤ Z := by
-    apply abs_le.mpr
-    constructor
-    · refine le_trans ?_ (h.alt d i).lower
-      rw [neg_mul, neg_le_neg_iff]
-      exact_mod_cast (Nat.mul_le_mul_right (patchBits w)
-        (p.LH.trans (Nat.le_add_right _ p.M))).trans (show (p.H+p.M)*patchBits w ≤ Z by omega)
-    · refine (h.alt d i).upper.trans ?_
-      exact_mod_cast (show (p.H+p.M)*patchBits w ≤ Z by omega)
+    have hL := Nat.mul_le_mul_right (patchBits w) (p.LH.trans (Nat.le_add_right _ p.M))
+    have hZ : (p.H+p.M)*patchBits w ≤ Z := by omega
+    refine abs_le.mpr ⟨le_trans ?_ (h.alt d i).lower, (h.alt d i).upper.trans ?_⟩
+    · rw [neg_mul, neg_le_neg_iff]
+      exact_mod_cast hL.trans hZ
+    · exact_mod_cast hZ
   rw [h.charge, tariff, add_mul]
   have hn : (0:ℤ) ≤ p.K * Z := by positivity
   refine four_bound (fun f => (h.desc_cost d f).trans (by omega)) ?_ ?_ ?_ ?_ _
   · rw [abs_of_nonneg (by positivity)]
-    have := h.desc_mass d
+    have : d.mass p.q ≤ p.K * p.q^p.K := by
+      rw [Desc.mass, Knit.mass, ← d.tab_row, Multiset.map_tab]
+      exact mass_le p d (fun v => U.heat (d.row v)) (fun _ => h.ready.heat _)
     omega
-  · rw [abs_neg]
-    exact (h.desc_cost ..).trans (by omega)
+  · simpa [abs_neg] using (h.desc_cost ..).trans (by omega)
   · rw [abs_of_nonneg (by positivity)]
     have : (p.B:ℤ) * p.low w (A.alt d i).e ≤ p.B := by
       exact_mod_cast Nat.mul_le_mul_left p.B (p.low_le_one w (A.alt d i).e) |>.trans
@@ -532,17 +468,12 @@ theorem factor_old (d : U.Desc) (y) : |d.value y| ≤ 2^(p.C * patchBits w) :=
   factor_bound (p := p) d.W d.rule (fun _ => p.wide h.ready _)
     ((d.card.trans_le d.small).trans (by omega)) y
 
-theorem factor_alt (d : U.Desc) (i : A.J d) (y) :
-    |(A.alt d i).value y| ≤ 2^(p.C * patchBits w) :=
+theorem factor_alt (d : U.Desc) (i : A.J d) (y) : |(A.alt d i).value y| ≤ 2^(p.C * patchBits w) :=
   factor_bound _ _ (h.alt d i).small ((h.alt d i).size.trans (Nat.mul_le_mul_left _ d.small)) y
-
 theorem factor_count (d : U.Desc) : Fintype.card (A.J d) ≤ 2^(p.C * patchBits w) := by
   rw [Fintype.card_fin]
   exact (h.count d).trans (Nat.pow_le_pow_right (by decide)
     (Nat.mul_le_mul_right _ (by unfold C; omega)))
-
 end Correct
-
 end Params
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar

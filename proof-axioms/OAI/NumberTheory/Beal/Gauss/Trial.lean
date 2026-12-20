@@ -1,22 +1,17 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.AtSite
 public import OAI.NumberTheory.Beal.Cone.Environment
 public import OAI.NumberTheory.Beal.Gauss.Sign
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
-
 open OAI.NumberTheory.Transcendence.Arith Cone OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped BigOperators
-
 structure Trial (A ν X : Type) [Field A] where
   env : Env X
   tap : View Plane X
   S : Type
   idx : S → Type
-  [finS : Fintype S]
-  [finIdx : ∀ s, Finite (idx s)]
+  [finS : Fintype S] [finIdx : ∀ s, Finite (idx s)]
   site : S → Plane
   coeff : ∀ s, idx s → X → MvPolynomial ν A
   sep : ∀ x y, (∀ a, tap.rel a x y) → x = y
@@ -24,14 +19,10 @@ structure Trial (A ν X : Type) [Field A] where
   integral : ∀ s k x, coeff s k x ∈ intPoly ν A
 
 namespace Trial
-
 attribute [instance] finS finIdx
-
 variable {A B K ν X : Type} [Field A] [Field B] [Field K]
 variable (T : Trial A ν X)
-
 instance (s : T.S) : Nonempty (T.idx s) := (T.unit s).nonempty
-
 def scale (g : ℝ) : Trial A ν X :=
   { T with
     site := fun s => g • T.site s
@@ -42,8 +33,7 @@ def dim : ℝ := Real.log (Nat.card X) + ∑ s, Real.log (Nat.card (T.idx s))
 
 /-- An archimedean bound on geometric mean over assignments and sign copies,
 uniform on a torus; can vary with embedding of the base field. -/
-def Arch [Fintype X] (i : K →+* A)
-    (radius : (K →+* ℂ) → ν → ℝ) (M : (K →+* ℂ) → ℝ)
+def Arch [Fintype X] (i : K →+* A) (radius : (K →+* ℂ) → ν → ℝ) (M : (K →+* ℂ) → ℝ)
     {J : Type} [Fintype J] (sign : J → ν → Bool) : Prop :=
   ∀ (σ : A →+* ℂ) (z : ν → ℂ),
     (∀ v, ‖z v‖ = Real.exp (radius (σ.comp i) v)) →
@@ -54,7 +44,6 @@ def Arch [Fintype X] (i : K →+* A)
       (𝔼 j, 𝔼 x, b j x) ≤ M (σ.comp i)
 
 variable [Finite ν] (a : Arena A B) (p : PriceAt B) (w : ν → ℝ) (s : T.S)
-
 def leg : Leg p.lab X :=
   Leg.span _ (fun k x => a.eval w (T.coeff s k x)) (by
     obtain ⟨k,hk⟩ := T.unit s
@@ -62,6 +51,5 @@ def leg : Leg p.lab X :=
     exact ⟨k, funext fun x => by dsimp only; rw [hk, map_one]; rfl⟩)
 
 theorem gen_leg : (T.leg a p w s).Gen (fun k x => a.eval w (T.coeff s k x)) := rfl
-
 end Trial
 end OAI.NumberTheory.Beal.Gauss

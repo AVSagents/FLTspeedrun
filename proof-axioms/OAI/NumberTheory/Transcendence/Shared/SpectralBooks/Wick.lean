@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 import Mathlib.Tactic.LinearCombination
 
@@ -9,12 +8,8 @@ Part of the shifted crossing proof.
 -/
 
 @[expose] public section
-
-namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
-
-
+namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 section -- Fermion/WickFields
-
 /-! # Normal-ordered fields and single contractions
 
 The creator and annihilator parts of each field take values in an associative
@@ -22,12 +17,7 @@ algebra. Commuting an annihilator through a normal product produces one term
 for each removed field, with a sign determined by its position.
 -/
 
-namespace Fermion
-
-open scoped BigOperators
-
 variable {α k E : Type*} [CommRing k] [Ring E] [Algebra k E]
-
 /-- Normal ordering puts the creator part of the first field on the left and
 its annihilator part on the right, crossing every remaining field. -/
 def normal (k : Type*) [CommRing k] [Algebra k E] (C A : α → E) : List α → E
@@ -36,28 +26,22 @@ def normal (k : Type*) [CommRing k] [Algebra k E] (C A : α → E) : List α →
 
 private def contractions (C A : α → E) (κ : α → α → k) (x : α) (r : List α) : E :=
   ∑ j : Fin r.length, ((-1 : k) ^ j.val * κ x r[j.val]) • normal k C A (r.eraseIdx j.val)
-
 private theorem contractions_cons (C A : α → E) (κ : α → α → k) (x f : α) (r : List α) :
     contractions C A κ x (f :: r) = κ x f • normal k C A r -
       C f * contractions C A κ x r +
       (-1 : k) ^ r.length • (contractions C A κ x r * A f) := by
   classical
-  unfold contractions
-  simp only [List.length_cons]
+  simp only [contractions, List.length_cons]
   rw [Fin.sum_univ_succ]
   simp only [Fin.val_zero, pow_zero, one_mul, List.getElem_cons_zero, List.eraseIdx_zero,
     Fin.val_succ, List.getElem_cons_succ, List.eraseIdx_cons_succ, normal, Finset.mul_sum,
     Finset.sum_mul, Finset.smul_sum, ← Finset.sum_neg_distrib, sub_eq_add_neg, add_assoc,
     ← Finset.sum_add_distrib]
   congr 1
-  apply Finset.sum_congr rfl
-  intro j _
-  have hlen : (r.eraseIdx j.val).length + 1 = r.length := by
-    grind
-  have hsign : (-1 : k) ^ r.length = -((-1 : k) ^ (r.eraseIdx j.val).length) := by
-    grind
-  simp [hsign, pow_succ, smul_add, smul_smul, mul_comm,
-    mul_left_comm]
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  have hlen : (r.eraseIdx j.val).length + 1 = r.length := by grind
+  have hsign : (-1 : k) ^ r.length = -((-1 : k) ^ (r.eraseIdx j.val).length) := by grind
+  simp [hsign, pow_succ, smul_add, smul_smul, mul_comm, mul_left_comm]
 
 /-- The one-annihilator Wick identity. The summand with index `j` contracts
 the annihilator against the field at position `j`. -/
@@ -77,13 +61,9 @@ theorem ann_mul_normal (C A : α → E) (κ : α → α → k)
       sub_mul, mul_assoc (C f), ih, Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul,
       add_mul, smul_add, mul_assoc, ha, mul_neg, smul_neg]
     abel
-
-end Fermion
-
 end
 
 section -- Fermion/WickOrder
-
 /-! # Partial matchings in the product of two normal-ordered fermion words
 
 A matching either retains the first field of the left word, or pairs it with
@@ -91,12 +71,7 @@ one remaining field of the right word and erases that field. The matched
 scalar is central, and its sign counts the intervening fields.
 -/
 
-namespace Fermion
-
-open scoped BigOperators
-
 variable {α : Type*}
-
 /-- Partial bipartite matchings of the positions of two words. -/
 def Matching : List α → List α → Type
   | [], _ => Unit
@@ -110,7 +85,6 @@ instance matchingFintype : (l r : List α) → Fintype (Matching l r)
     exact inferInstanceAs (Fintype (_ ⊕ Σ _ : Fin r.length, _))
 
 namespace Matching
-
 /-- All unmatched fields, in their original order across both blocks. -/
 def residual : {l r : List α} → Matching l r → List α
   | [], r, _ => r
@@ -137,18 +111,14 @@ theorem residual_sign {k : Type*} [CommRing k] (l r : List α) (p : Matching l r
         congrArg (fun v : k ↦ v * (-1)) (ih r p)
     · rw [residual, ih]
       have h := j.isLt
-      have hlen : (r.eraseIdx j.val).length + 1 = r.length := by
-        grind
+      have hlen : (r.eraseIdx j.val).length + 1 = r.length := by grind
       grind
-
 end Matching
 
 variable {k E : Type*} [CommRing k] [Ring E] [Algebra k E]
-
 /-- Evaluate each signed matching on an arbitrary function of its residual word. -/
 def wickSum (κ : α → α → k) (H : List α → E) (l r : List α) : E :=
   ∑ p : Matching l r, p.weight κ • H p.residual
-
 private theorem wickSum_cons (κ : α → α → k) (H : List α → E) (x : α) (l r : List α) :
     wickSum κ H (x :: l) r = wickSum κ (fun w ↦ H (x :: w)) l r +
       ∑ j : Fin r.length, ((-1 : k) ^ l.length * ((-1 : k) ^ j.val * κ x r[j.val])) •
@@ -159,23 +129,20 @@ private theorem wickSum_cons (κ : α → α → k) (H : List α → E) (x : α)
   simp only [Matching.residual, Matching.weight, Finset.smul_sum, smul_smul]
 
 variable (C A : α → E) (κ : α → α → k)
-
 private theorem wickSum_normal_cons (x : α) (l r : List α) :
     wickSum κ (fun w ↦ normal k C A (x :: w)) l r =
       C x * wickSum κ (normal k C A) l r + ((-1 : k)^l.length * (-1 : k)^r.length) •
         (wickSum κ (normal k C A) l r * A x) := by
   simp only [wickSum, normal, Finset.mul_sum, Finset.sum_mul, Finset.smul_sum,
     ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro m _
+  refine Finset.sum_congr rfl fun m _ ↦ ?_
   rw [Matching.residual_sign, smul_add, mul_smul_comm, smul_mul_assoc, smul_smul, smul_smul,
     mul_comm (m.weight κ) _]
 
 /-- The finite Wick expansion for two normal products. Each partial matching
 contracts only pairs between the two blocks, and the remaining fields stay
 inside a single normal product in their original order. -/
-theorem normal_mul_normal
-    (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
+theorem normal_mul_normal (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
     (haa : ∀ x y, A x * A y + A y * A x = 0) (l r : List α) :
     normal k C A l * normal k C A r =
       ∑ p : Matching l r, p.weight κ • normal k C A p.residual := by
@@ -193,8 +160,7 @@ theorem normal_mul_normal
 
 /-- Pass the rightmost creator through a normal product. This gives the negative
 transposed kernel, indexed by the positions of the same list as before. -/
-private theorem normal_mul_creator
-    (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
+private theorem normal_mul_creator (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
     (hcc : ∀ x y, C x * C y + C y * C x = 0) (x : α) (r : List α) :
     (-1 : k) ^ r.length • (normal k C A r * C x) = C x * normal k C A r +
       contractions C A (fun u v ↦ -κ v u) x r := by
@@ -217,8 +183,7 @@ private theorem normal_mul_creator
 
 /-- The reverse product indexed directly by the original matchings. Induct on
 the same list as in the forward expansion, commuting creators instead of annihilators. -/
-theorem wickSum_reverse
-    (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
+theorem wickSum_reverse (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
     (hcc : ∀ x y, C x * C y + C y * C x = 0) (l r : List α) :
     wickSum (fun x y ↦ -κ y x) (normal k C A) l r =
       (-1 : k)^(l.length*r.length) • (normal k C A r * normal k C A l) := by
@@ -236,10 +201,8 @@ theorem wickSum_reverse
     rw [add_right_comm]
     congr 1
     · congr 1
-      unfold contractions
-      rw [Finset.sum_mul, Finset.smul_sum]
-      apply Finset.sum_congr rfl
-      intro j _
+      rw [contractions, Finset.sum_mul, Finset.smul_sum]
+      refine Finset.sum_congr rfl fun j _ ↦ ?_
       have h : r.length = (r.eraseIdx j.val).length + 1 := by
         rw [List.length_eraseIdx_of_lt j.isLt]
         have := j.isLt
@@ -253,14 +216,10 @@ theorem wickSum_reverse
     · rw [mul_smul_comm, ← mul_assoc, smul_mul_assoc, smul_smul, smul_smul]
       congr 1
       ring
-
-
-end Fermion
-
 end
 
+open Finset
 section -- Fermion/CARWeighted
-
 /-! # Fermionic anticommutation for finite superpositions of modes
 
 A finite linear combination of creation or deletion modes preserves the
@@ -268,24 +227,17 @@ anticommutation rules by bilinearity. The mixed contraction is the scalar
 dot product of the two coefficient families.
 -/
 
-namespace Fermion
-
-open Finset
-
 variable {k E ι : Type*} [CommRing k] [Ring E] [Algebra k E] [Fintype ι]
-
 /-- Bilinearity of the anticommutator over a finite set of modes. -/
 private theorem weighted_anticommutator (a c : ι → E) (v w : ι → k) :
     (∑ i, v i • a i) * (∑ j, w j • c j) + (∑ j, w j • c j) * (∑ i, v i • a i) =
       ∑ i, ∑ j, (v i * w j) • (a i * c j + c j * a i) := by
   simp only [sum_mul, mul_sum, smul_mul_assoc, mul_smul_comm, Finset.smul_sum, smul_smul, smul_add]
-  rw [Finset.sum_comm (f := fun j i ↦ (w j * v i) • (a i * c j)),
-    ← Finset.sum_add_distrib]
+  rw [Finset.sum_comm (f := fun j i ↦ (w j * v i) • (a i * c j)), ← Finset.sum_add_distrib]
   exact sum_congr rfl fun i _ ↦ by simp [Finset.sum_add_distrib, mul_comm]
 
 /-- Two linear combinations of mutually anticommuting modes anticommute. -/
-theorem weighted_same_modes (a : ι → E) (h : ∀ i j, a i * a j + a j * a i = 0)
-    (v w : ι → k) :
+theorem weighted_same_modes (a : ι → E) (h : ∀ i j, a i * a j + a j * a i = 0) (v w : ι → k) :
     (∑ i, v i • a i) * (∑ j, w j • a j) + (∑ j, w j • a j) * (∑ i, v i • a i) = 0 := by
   simp [weighted_anticommutator, h]
 
@@ -295,22 +247,14 @@ theorem weighted_mixed_modes [DecidableEq ι] (a c : ι → E)
     (∑ i, v i • a i) * (∑ j, w j • c j) + (∑ j, w j • c j) * (∑ i, v i • a i) =
       algebraMap k E (∑ i, v i * w i) := by
   simp [weighted_anticommutator, h, smul_ite, Algebra.algebraMap_eq_smul_one]
-
-end Fermion
-
 end
 
-section -- Fermion/CARSign
-
+-- Fermion/CARSign
 /-! # Signs of the ordered fermion basis
 
 Changing the occupation of mode `j` reverses the wedge sign at `i` exactly
 when `j < i`.
 -/
-
-namespace Fermion
-
-open Finset
 
 theorem wedgeSign_insert (i : ℕ) {s : State} {j : ℕ} (hj : j ∉ s) :
     wedgeSign i (insert j s) = (if j < i then -1 else 1) * wedgeSign i s := by
@@ -327,41 +271,27 @@ theorem wedgeSign_erase (i : ℕ) {s : State} {j : ℕ} (hj : j ∈ s) :
 theorem wedgeSign_mul_self (i : ℕ) (s : State) : wedgeSign i s * wedgeSign i s = 1 := by
   simp [wedgeSign, ← mul_pow]
 
-end Fermion
-
-end
-
 section -- Fermion/Fock
-
 /-! # Finite fermion creation and annihilation matrices
 
 The basis vectors are ordered subsets of the modes below a finite cutoff.
 Inserting or erasing a mode has the sign of sorting it past the smaller occupied modes.
 -/
 
-namespace Fermion
-
-open Finset
-open scoped BigOperators
-
 abbrev FockState (N : ℕ) := ↥((range N).powerset)
-
 def FockState.erase {N : ℕ} (S : FockState N) (r : ℕ) : FockState N :=
   ⟨S.val.erase r, mem_powerset.mpr ((erase_subset _ _).trans (mem_powerset.mp S.property))⟩
-
 def FockState.insert {N : ℕ} (S : FockState N) (r : Fin N) : FockState N :=
   ⟨Insert.insert r.val S.val, mem_powerset.mpr <|
     insert_subset (mem_range.mpr r.isLt) (mem_powerset.mp S.property)⟩
 
 variable (K : Type*) [CommRing K] {N : ℕ}
-
 /-- Exterior multiplication by the basis vector at mode `r`. -/
 def creation (r : Fin N) : Matrix (FockState N) (FockState N) K := Matrix.of fun α β ↦
   if r.val ∈ α.val then if α.erase r = β then (wedgeSign r α.val : K) else 0 else 0
 
 /-- Contraction against the basis vector at mode `r`. -/
 def annihilation (r : Fin N) : Matrix (FockState N) (FockState N) K := (creation K r).transpose
-
 theorem creation_apply (r : Fin N) (α β : FockState N) :
     creation K r α β =
       if r.val ∈ α.val then if α.erase r = β then (wedgeSign r α.val : K) else 0 else 0 := rfl
@@ -371,28 +301,14 @@ theorem annihilation_apply (r : Fin N) (α β : FockState N) :
       if r.val ∈ α.val then 0 else if α.insert r = β then (wedgeSign r α.val : K) else 0 := by
   change creation K r β α = _
   rw [creation_apply]
-  by_cases hβ : r.val ∈ β.val
-  · by_cases h : β.erase r = α
-    · subst α
-      have he : (β.erase r).insert r = β := Subtype.ext (insert_erase hβ)
-      simp [hβ, he, show (β.erase r).val = β.val.erase r.val from rfl, wedgeSign_erase _ hβ]
-    · by_cases ha : r.val ∈ α.val
-      · simp [hβ, h, ha]
-      · have hi : α.insert r ≠ β := by
-          intro he
-          apply h
-          apply Subtype.ext
-          have he' := congrArg Subtype.val he
-          change insert r.val α.val = β.val at he'
-          change β.val.erase r.val = α.val
-          rw [← he', erase_insert ha]
-        simp [hβ, h, ha, hi]
-  · have hi : α.insert r ≠ β := by
-      intro he
-      apply hβ
-      rw [← he]
-      exact mem_insert_self _ _
-    simp [hβ, hi]
+  simp only [Subtype.ext_iff,FockState.insert,FockState.erase]
+  have hι (S : State) (h : r.val ∈ S) := insert_erase h
+  have hε (S : State) (h : r.val ∉ S) := erase_insert h
+  split_ifs <;> try rfl
+  all_goals try grind
+  all_goals
+    have h := wedgeSign_erase r (s := β.val) (j := r) (by assumption)
+    simp_all
 
 theorem creation_mul_apply (r : Fin N) (B : Matrix (FockState N) (FockState N) K)
     (α β : FockState N) :
@@ -422,8 +338,7 @@ theorem creation_mul_creation (i j : Fin N) :
   ext α β
   change (creation K i * creation K j) α β + (creation K j * creation K i) α β = 0
   simp only [creation_mul_apply, creation_apply]
-  have herase (r s : ℕ) : (α.erase r).erase s = (α.erase s).erase r :=
-    Subtype.ext erase_right_comm
+  have herase (r s : ℕ) : (α.erase r).erase s = (α.erase s).erase r := Subtype.ext erase_right_comm
   have hval (r : ℕ) : (α.erase r).val = α.val.erase r := rfl
   by_cases hij : i.val = j.val
   · grind
@@ -474,32 +389,19 @@ theorem annihilation_mul_creation (r s : Fin N) :
       · simp [h, not_lt_of_gt h, mul_comm]
       · simp [h, not_lt_of_gt h, mul_comm]
     · simp [hb]
-
-end Fermion
-
 end
 
-section -- Fermion/WickContraction
-
+-- Fermion/WickContraction
 /-! # Scalar contractions between finite fermionic fields -/
-
-namespace Fermion
 
 /-- The scalar obtained when the annihilation part of one field crosses the
 creation part of the other, with the modes truncated at `N`. -/
 noncomputable def contractionPolynomial (N : ℕ) (f g : FieldLabel) : LaurentPolynomial ℤ :=
   ∑ r : Fin N, annihilationCoeff f r.val * creationCoeff g r.val
 
-end Fermion
-
-end
-
-section -- Fermion/WickFinite
-
-/-! # Finite exterior-algebra matrices for the Laurent fields -/
-
 noncomputable section
-namespace Fermion
+-- Fermion/WickFinite
+/-! # Finite exterior-algebra matrices for the Laurent fields -/
 
 /-- Creation part of a differentiated field with modes below `N`. -/
 def creationField (N : ℕ) (f : FieldLabel) :
@@ -511,28 +413,16 @@ def annihilationField (N : ℕ) (f : FieldLabel) :
     Matrix (FockState N) (FockState N) (LaurentPolynomial ℤ) :=
   ∑ r : Fin N, annihilationCoeff f r.val • annihilation (LaurentPolynomial ℤ) r
 
-end Fermion
-
-end
-
-end
-
-section -- Fermion/WickFiniteExpansion
-
+-- Fermion/WickFiniteExpansion
 /-! # Wick expansion of the truncated differentiated fields -/
-
-noncomputable section
-namespace Fermion
-
-open scoped BigOperators
 
 theorem creationField_anticommute (N : ℕ) (f g : FieldLabel) :
     creationField N f * creationField N g + creationField N g * creationField N f = 0 :=
   weighted_same_modes _ (creation_mul_creation (LaurentPolynomial ℤ)) _ _
 
 theorem annihilationField_anticommute (N : ℕ) (f g : FieldLabel) :
-    annihilationField N f * annihilationField N g +
-        annihilationField N g * annihilationField N f = 0 :=
+    annihilationField N f * annihilationField N g + annihilationField N g *
+      annihilationField N f = 0 :=
   weighted_same_modes _ (annihilation_mul_annihilation (LaurentPolynomial ℤ)) _ _
 
 theorem annihilationField_creationField (N : ℕ) (f g : FieldLabel) :
@@ -547,11 +437,5 @@ theorem finite_normal_mul_normal (N : ℕ) (l r : List FieldLabel) :
       ∑ p : Matching l r, p.weight (contractionPolynomial N) •
         normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N) p.residual :=
   normal_mul_normal _ _ _ (annihilationField_creationField N) (annihilationField_anticommute N) l r
-
-end Fermion
-
 end
-
-end
-
-end OAI.NumberTheory.Transcendence.Shared.SpectralBooks
+end OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion

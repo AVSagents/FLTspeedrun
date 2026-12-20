@@ -1,40 +1,29 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Jets.PrismLift
 import OAI.NumberTheory.Beal.Jets.FontaineWitt
 import OAI.NumberTheory.Beal.Jets.FontaineDual
 import OAI.NumberTheory.Beal.Jets.StageRings
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
-
 open NumberField
-
 namespace Fontaine
-
 variable {p : Nat.Primes} (F : Fontaine p)
 variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
-
 def eta (s : ℕ) : Branch p K → F.R K := (F.factor K s).choose
 
 variable (K) in
-lemma xi_eq (s) : F.xi K s = ∏ σ, F.eta s σ :=
-  (F.factor K s).choose_spec.1
-
+lemma xi_eq (s) : F.xi K s = ∏ σ, F.eta s σ := (F.factor K s).choose_spec.1
 lemma eta_dvd (s) (σ : Branch p K) : F.eta s σ ∣ F.xi K s := by
   simp_all [F.xi_eq, Finset.dvd_prod_of_mem]
 
-lemma ev_eta (s) (σ : Branch p K) : F.ev s σ (F.eta s σ) = 0 :=
-  (F.factor K s).choose_spec.2 σ
-
+lemma ev_eta (s) (σ : Branch p K) : F.ev s σ (F.eta s σ) = 0 := (F.factor K s).choose_spec.2 σ
 lemma kernel (s) (σ : Branch p K) (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x := by
   classical
   constructor
   · intro hx
     let c := ∏ τ ∈ Finset.univ.erase σ, F.eta s τ
     have hc : F.xi K s = F.eta s σ * c := by
-      rw [F.xi_eq]
-      exact (Finset.mul_prod_erase _ _ (Finset.mem_univ σ)).symm
+      simpa only [F.xi_eq] using (Finset.mul_prod_erase _ _ (Finset.mem_univ σ)).symm
     have reg := F.xi_regular K s
     rw [hc, mul_mem_nonZeroDivisors] at reg
     have h (τ) : F.ev s τ (x*c) = 0 := by
@@ -46,16 +35,13 @@ lemma kernel (s) (σ : Branch p K) (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x :=
       rw [map_prod]
       exact Finset.prod_eq_zero (Finset.mem_erase.mpr ⟨h, Finset.mem_univ _⟩) (F.ev_eta ..)
     obtain ⟨y,hy⟩ := F.xi_dvd s _ h
-    exact ⟨y, (mul_cancel_right_mem_nonZeroDivisors reg.2).mp
-      (by rw [hy, hc, mul_right_comm])⟩
+    exact ⟨y, (mul_cancel_right_mem_nonZeroDivisors reg.2).mp (by rw [hy, hc, mul_right_comm])⟩
   · rintro ⟨_,rfl⟩
     rw [map_mul, F.ev_eta, zero_mul]
 
 lemma test_dvd (s) (σ : Branch p K) (x) : F.eta s σ ∣ F.test s σ x :=
   (F.kernel ..).mp (F.ev_test_self ..)
-
-lemma ev_eta_ne {s t} {σ τ : Branch p K} (hne : (s,σ) ≠ (t,τ)) :
-    F.ev s σ (F.eta t τ) ≠ 0 := by
+lemma ev_eta_ne {s t} {σ τ : Branch p K} (hne : (s,σ) ≠ (t,τ)) : F.ev s σ (F.eta t τ) ≠ 0 := by
   intro h
   have vanish {x} (hx : F.eta t τ ∣ x) : F.ev s σ x = 0 := by
     obtain ⟨_,rfl⟩ := hx
@@ -75,8 +61,7 @@ lemma contact_unram (hd : ‖(discr K : ℂ_[p])‖ = 1)
   rw [← F.ev_test s]
   exact lt_of_le_of_lt (F.norm_ev_le_of_dvd _ _ (F.test_dvd ..)) h
 
-lemma contact_frob (hd : ‖(discr K : ℂ_[p])‖ = 1)
-    (s) (σ τ : Branch p K) (hm : Match σ τ) :
+lemma contact_frob (hd : ‖(discr K : ℂ_[p])‖ = 1) (s) (σ τ : Branch p K) (hm : Match σ τ) :
     ‖F.ev (s+1) τ (F.eta s σ)‖ = ‖(p.val : ℂ_[p])‖ := by
   refine le_antisymm ?_ ?_
   · have := F.kernel_prod_bound (F.ev_eta s σ)
@@ -85,11 +70,9 @@ lemma contact_frob (hd : ‖(discr K : ℂ_[p])‖ = 1)
     refine (F.norm_ev_le ..).eq_or_lt.resolve_right (fun h => ?_)
     have hu : Match σ υ := by
       intro x
-      rw [← F.ev_succ_test s]
-      exact lt_of_le_of_lt (F.norm_ev_le_of_dvd _ _ (F.test_dvd ..)) h
+      simpa [← F.ev_succ_test s] using lt_of_le_of_lt (F.norm_ev_le_of_dvd _ _ (F.test_dvd ..)) h
     exact hne (unram_ext hd (hu.overlap hm))
-  · rw [← F.norm_ev_xi_succ s τ]
-    exact F.norm_ev_le_of_dvd _ _ (F.eta_dvd ..)
+  · simpa [← F.norm_ev_xi_succ s τ] using F.norm_ev_le_of_dvd _ _ (F.eta_dvd ..)
 
 variable (K) in
 lemma contact_discr [LinearOrder (Branch p K)] (s) :
@@ -122,7 +105,6 @@ lemma contact_discr [LinearOrder (Branch p K)] (s) :
 /-! ## First-order formula -/
 
 open DualNumber TrivSqZeroExt
-
 omit [NumberField K] [IsGalois ℚ K] in
 def dualEv (s : ℕ) (σ : Branch p K) : F.R K →+* DualNumber ℂ_[p] :=
   Over.pair (F.dual.comp (F.frob s).toRingHom)
@@ -130,13 +112,10 @@ def dualEv (s : ℕ) (σ : Branch p K) : F.R K →+* DualNumber ℂ_[p] :=
 
 section
 omit [NumberField K] [IsGalois ℚ K]
-
 lemma dualEv_incl (s) (σ : Branch p K) (x) :
     F.dualEv s σ (F.incl K x) = F.dual (F.frob s x) := Over.pair_l ..
-
 lemma dualEv_const (s) (σ : Branch p K) (x) :
     F.dualEv s σ (F.const K x) = ⟨σ x, 0⟩ := Over.pair_r ..
-
 lemma fst_dualEv (s) (σ : Branch p K) (x) : fst (F.dualEv s σ x) = F.ev s σ x := by
   let r := (fstHom ℂ_[p] ℂ_[p] ℂ_[p]).toRingHom
   have : r.comp (F.dualEv s σ) = F.ev s σ := by
@@ -146,27 +125,22 @@ lemma fst_dualEv (s) (σ : Branch p K) (x) : fst (F.dualEv s σ x) = F.ev s σ x
     · rw [RingHom.comp_apply, dualEv_const, ev_const]; rfl
   exact RingHom.congr_fun this x
 
-lemma dualEv_xi (s) (σ : Branch p K) :
-    F.dualEv s σ (F.xi K s) = ⟨0,-1⟩ := by
+lemma dualEv_xi (s) (σ : Branch p K) : F.dualEv s σ (F.xi K s) = ⟨0,-1⟩ := by
   rw [xi, dualEv_incl, F.frob_ξ]
   ext <;> simp
 
 variable (K) in
 def teich (s) (x) := F.incl K (F.br s x)
-
 lemma dualEv_teich (s) (σ : Branch p K) {x} (hx : ‖x‖ ≤ 1) :
     F.dualEv s σ (F.teich K s x) = ⟨x, F.D x⟩ := by
   rw [teich, dualEv_incl, F.frob_br]
   exact TrivSqZeroExt.ext ((F.fst_dual _).trans (F.bracket_spec hx)) (F.D_of hx)
-
 end
 
-lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) :
-    F.eta s σ ^ 2 ∣ x := by
+lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) : F.eta s σ ^ 2 ∣ x := by
   obtain ⟨y,rfl⟩ := (F.kernel s σ x).mp (by rw [← fst_dualEv, h]; rfl)
   obtain ⟨z,hz⟩ := F.eta_dvd s σ
-  have : snd (F.dualEv s σ (F.xi K s * y)) = 0 := by
-    simp [hz, mul_right_comm, map_mul, h, zero_mul]
+  have : snd (F.dualEv s σ (F.xi K s * y)) = 0 := by simp [hz, mul_right_comm, map_mul, h, zero_mul]
   rw [map_mul, DualNumber.snd_mul, dualEv_xi, fst_dualEv] at this
   rw [sq]
   exact mul_dvd_mul_left _ ((F.kernel s σ y).mp (by simpa using this))
@@ -174,7 +148,6 @@ lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) :
 /-! ## Prism -/
 
 variable (K)
-
 def prism : Prism p K where
   R := F.R K
   of := F.const K
@@ -184,8 +157,7 @@ def prism : Prism p K where
   T := F.T.map (F.incl K)
   teich_ne := by
     rintro _ ⟨y,hy,rfl⟩ hn i
-    rw [ev_incl]
-    exact F.atShift_T_ne _ hy (fun h => hn (by rw [h, map_zero]))
+    simpa [ev_incl] using F.atShift_T_ne _ hy (fun h => hn (by rw [h, map_zero]))
   teich_consistent := by
     rintro _ ⟨y,hy,rfl⟩ s n σ τ
     simp_all [ev_incl, F.atShift_add_T]
@@ -224,7 +196,6 @@ lemma lifts : (F.prism K).Lifts where
     have h := F.hom_ext hp (f.comp (F.incl K)) (g.comp (F.incl K)) (fun x hx =>
       ht _ ⟨x,hx,rfl⟩)
     exact F.pair_ext (RingHom.congr_fun h) ho
-
 end Fontaine
 
 /-- The coefficient prisms for the local jet construction. -/
@@ -232,5 +203,4 @@ public theorem prisms (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] : Pr
   intro p
   obtain ⟨F⟩ := nonempty_fontaine p
   exact ⟨_, F.lifts K⟩
-
 end OAI.NumberTheory.Beal.Jets

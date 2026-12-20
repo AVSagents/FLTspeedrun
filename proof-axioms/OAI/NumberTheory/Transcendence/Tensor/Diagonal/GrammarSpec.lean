@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSocket
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
@@ -18,7 +17,6 @@ See the compression statement below for its use.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 /-- A knit on `b` terminals with an auxiliary index set `D`.
 Graphs can be assembled from its records by pairing sockets. In
 every nonempty such assembly having at most one root (terminal 0),
@@ -42,16 +40,11 @@ structure Knit (b : ℕ) (D : Type) where
   /-- A temperature for the compression algorithm; to users of compression,
   this field is just some unknown function. -/
   heat : R → ℕ
-
 attribute [instance] Knit.finite
-
 namespace Knit
-
 variable {b : ℕ} {D : Type} (L : Knit b D)
-
 /-- Number of roots (terminal 0). -/
-def roots (m : Multiset L.R) : ℕ :=
-  (m.map L.terminal).count (some ⟨0, L.pos⟩)
+def roots (m : Multiset L.R) : ℕ := (m.map L.terminal).count (some ⟨0, L.pos⟩)
 
 /-- Multisets exposing the specified bits at terminals. -/
 def Exposes (x : Fin b → Bool) (m : Multiset L.R) : Prop :=
@@ -69,17 +62,14 @@ structure Valid (x : Fin b → Bool) (m : Multiset L.R) : Prop where
   valid : L.Valid x rows
 
 /-- Total statistics. -/
-def cost (m : Multiset L.R) : D → ℤ :=
-  (m.map L.charge).sum
+def cost (m : Multiset L.R) : D → ℤ := (m.map L.charge).sum
 
 variable {L} {x : Fin b → Bool} {m : Multiset L.R} {V : Type} [Finite V]
-
 @[simp] theorem exposes_tab {f : V → L.R} :
     L.Exposes x (Multiset.tab f) ↔ ∀ v i, L.terminal (f v) = some i → L.bit (f v) = x i := by
   simp [Exposes]
 
-theorem Valid.nonempty (h : L.Valid x m) {f : V → L.R}
-    (hf : Multiset.tab f = m) : Nonempty V := by
+theorem Valid.nonempty (h : L.Valid x m) {f : V → L.R} (hf : Multiset.tab f = m) : Nonempty V := by
   have hcount := h.roots
   rw [Knit.roots, ← hf, Multiset.map_tab, Multiset.count_tab] at hcount
   obtain ⟨⟨v, _⟩⟩ := (Nat.card_pos_iff.mp (Nat.one_pos.trans_eq hcount.symm)).1
@@ -131,7 +121,7 @@ theorem existsUnique_valid (hb : Bal L.sock m) (hroot : L.roots m ≤ 1) (hne : 
   obtain ⟨G,hm⟩ := bal_tab.mp hb
   have hV : Nonempty V := by
     exact Fintype.card_pos_iff.mp
-        (Nat.pos_of_ne_zero (by simpa [← Multiset.card_eq_zero] using hne))
+      (Nat.pos_of_ne_zero (by simpa [← Multiset.card_eq_zero] using hne))
   obtain ⟨_,hp⟩ := L.sound hV G f hm hroot
   refine ⟨(fun i => L.bit (f (hp.root i))), ⟨hb, roots_eq_of_panel hp, ?_⟩, ?_⟩
   · rw [exposes_tab]
@@ -140,7 +130,6 @@ theorem existsUnique_valid (hb : Bal L.sock m) (hroot : L.roots m ≤ 1) (hne : 
   · intro x hx
     funext i
     exact (exposes_tab.mp hx.exposes _ i (hp.terminal_root i)).symm
-
 end Knit
 
 /-- Kit = knit with sign weights. -/
@@ -148,8 +137,7 @@ structure Kit (b : ℕ) (D : Type) extends Knit b D where
   wt : R → ℤ
   cheap : ∀ r, |wt r| ≤ 1
 
-def Kit.weight {b : ℕ} {D : Type} (L : Kit b D) (m : Multiset L.R) : ℤ :=
-  (m.map L.wt).prod
+def Kit.weight {b : ℕ} {D : Type} (L : Kit b D) (m : Multiset L.R) : ℤ := (m.map L.wt).prod
 
 /-- Public acceptance conditions with an exponent coordinate. -/
 structure CostGate (D : Type) where
@@ -158,15 +146,9 @@ structure CostGate (D : Type) where
   τ : D
 
 namespace CostGate
-
 variable {D : Type}
-
-def Accept (C : CostGate D) (j : ℤ) (cost : D → ℤ) : Prop :=
-  ∀ d, cost d + C.slope d * j ≤ C.limit d
-
-def exponent (C : CostGate D) (j : ℤ) (cost : D → ℤ) : ℤ :=
-  j + cost C.τ
-
+def Accept (C : CostGate D) (j : ℤ) (cost : D → ℤ) : Prop := ∀ d, cost d + C.slope d * j ≤ C.limit d
+def exponent (C : CostGate D) (j : ℤ) (cost : D → ℤ) : ℤ := j + cost C.τ
 end CostGate
 
 variable {D I : Type} [Fintype I] {b : I → ℕ}
@@ -210,20 +192,15 @@ structure Slab (b : ℕ) where
   panel : G.Panel terminal
   rule : V → LocalRule
   bit : (v : V) → (rule v).state → Bool
-
 attribute [instance] Slab.finite
-
 namespace Slab
-
 variable {b : ℕ} (s : Slab b)
-
 structure Small (n w : ℕ) : Prop where
   size : Nat.card s.V ≤ n
   small (v : s.V) : (s.rule v).Small w
 
 theorem Small.mono {s : Slab b} {n w n' w' : ℕ} (h : s.Small n w)
-    (hn : n ≤ n') (hw : w ≤ w') : s.Small n' w' :=
-  ⟨h.size.trans hn, fun v => (h.small v).mono hw⟩
+    (hn : n ≤ n') (hw : w ≤ w') : s.Small n' w' := ⟨h.size.trans hn, fun v => (h.small v).mono hw⟩
 
 open Classical in
 /-- Signed path count at fixed bits. -/
@@ -233,19 +210,16 @@ def value (x : Fin b → Bool) : ℤ :=
         (∀ v i, s.terminal v = some i → s.bit v (u v) = x i)
     then ∏ᶠ v, (s.rule v).wt (u v)
     else 0
-
 end Slab
 
 namespace Grammar
-
 /-- Record and charge encodability. -/
 structure Tiny {b : ℕ} {D : Type} (L : Kit b D) (width height : ℕ) : Prop where
   records : Nat.card L.R ≤ 2^width
   charge (r : L.R) (d : D) : |L.charge r d| ≤ 2^height
 
 /-- Result of compressing a library of slabs. -/
-structure Compression (s : Scale) (z t : ℕ) {A : Type} {b : A → ℕ}
-    (S : ∀ a, Slab (b a)) where
+structure Compression (s : Scale) (z t : ℕ) {A : Type} {b : A → ℕ} (S : ∀ a, Slab (b a)) where
   D : Type
   [finite : Finite D]
   dim : Nat.card D ≤ s.B 1
@@ -255,22 +229,18 @@ structure Compression (s : Scale) (z t : ℕ) {A : Type} {b : A → ℕ}
   kit (a : A) : Kit (b a) D
   tiny (a : A) : Tiny (kit a) (s.B (t+100)) (s.B 1)
   near {I : Type} [Fintype I] (a : I → A)
-      (h : ∑ i, b (a i) ≤ s.N * s.B z)
-      (x : ∀ i, Fin (b (a i)) → Bool) (j : ℤ) (hj : j ≤ 0) :
+      (h : ∑ i, b (a i) ≤ s.N * s.B z) (x : ∀ i, Fin (b (a i)) → Bool) (j : ℤ) (hj : j ≤ 0) :
       Near (err (s.N * s.B z * s.B 1))
         ((2:ℝ)^j * ((∏ i, (S (a i)).value (x i) : ℤ) : ℝ))
         (bundleValue (fun i => kit (a i)) costGate x j)
   bounds {I : Type} [Fintype I] (a : I → A)
-      (h : ∑ i, b (a i) ≤ s.N * s.B z)
-      (x : ∀ i, Fin (b (a i)) → Bool) (j : ℤ) (hj : j ≤ 0)
+      (h : ∑ i, b (a i) ≤ s.N * s.B z) (x : ∀ i, Fin (b (a i)) → Bool) (j : ℤ) (hj : j ≤ 0)
       (c : ∀ i, (kit (a i)).Cfg (x i)) :
       let cost := ∑ i, (kit (a i)).cost (c i).rows
       costGate.Accept j cost →
         (∑ i, (c i).rows.card ≤ s.N * s.B z * s.B 1) ∧
         -(s.D:ℤ) ≤ costGate.exponent j cost ∧ costGate.exponent j cost ≤ 0
-
 attribute [instance] Compression.finite
-
 end Grammar
 
 /-- For small slabs (size `B p`, width `B t`), compress into a kit whose records
@@ -282,11 +252,9 @@ def HasCompression : Prop :=
   ∀ p z t : ℕ, 100 ≤ t →
     ∃ T : ℕ, ∀ (s : Scale), T ≤ s.T →
       ∀ {A : Type} {b : A → ℕ} (S : ∀ a, Slab (b a))
-        (_ : ∀ a, 0 < b a)
-        (_ : ∀ a, (S a).Small (s.B p) (s.B t)),
+        (_ : ∀ a, 0 < b a) (_ : ∀ a, (S a).Small (s.B p) (s.B t)),
       Nonempty (Grammar.Compression s z t S)
 
 /-- Assembly node. -/
 def PatchImpliesCompression : Prop := PatchRule → HasCompression
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

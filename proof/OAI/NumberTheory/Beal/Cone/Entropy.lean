@@ -1,45 +1,37 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
+import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import OAI.NumberTheory.Beal.Cone.Back
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone.Proof
-
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
 open Filter Topology
-
 section
-
 variable [Costs]
 variable {L : PriceModel} {X Y : Type} [Finite X] [Nonempty X]
 variable {b c : Body L X}
-
 /-- The corrected stage is convex and bounded above on the positive ray,
 so it is antitone. -/
 private theorem stage_anti (R : Rows X) (b : Body L X) : Antitone (stage b R) := by
-  have hc : ConvexOn ℝ Set.univ (stage b R) :=
-    b.stage_convex R
+  have hc : ConvexOn ℝ Set.univ (stage b R) := b.stage_convex R
   obtain ⟨d,hd⟩ := exists_frame (sep_tap 0) b
   refine antitone_of_convex_bdd hc ⟨d, ?_⟩
   change ∀ᶠ r in atTop, stage b R r ≤ d
   filter_upwards [eventually_ge_atTop 0] with r hr
-  rw [stage, ← ord_std L R hr, sub_le_iff_le_add']
-  exact hd.stage R r
+  simpa only [stage, ← ord_std L R hr, sub_le_iff_le_add'] using hd.stage R r
 
 /-- Rear formula with actual limit in every presentation. -/
-theorem tendsto_cost (R : Rows X) (hb : b.Sep) :
-    Tendsto (stage b R) atTop (𝓝 (b.cost R.env)) := by
+theorem tendsto_cost (R : Rows X) (hb : b.Sep) : Tendsto (stage b R) atTop (𝓝 (b.cost R.env)) := by
   obtain ⟨d,hd⟩ := exists_frame hb (tap L 0 id)
   have ha := stage_anti R b
   have hbd : BddBelow (Set.range (stage b R)) := by
     refine ⟨-d, ?_⟩
     rintro _ ⟨r,rfl⟩
     refine le_trans ?_ (ha (le_max_left r 0))
-    rw [stage, ← ord_std L R (le_max_right r 0), neg_le_sub_iff_le_add]
-    exact hd.stage R _
+    simpa [stage, ← ord_std L R (le_max_right r 0), neg_le_sub_iff_le_add] using hd.stage R _
   have h := tendsto_atTop_ciInf ha hbd
   have he : R.env.IsIso R.env.rows.env (.refl X) := by
     rw [Env.rows_env]; exact fun _ _ _ => Iff.rfl
@@ -63,16 +55,14 @@ theorem tendsto_delta (R : Rows X) (hb : b.Sep) (hc : c.Sep) :
       atTop (𝓝 (b.cost R.env - c.cost R.env)) := by
   simpa only [stage, sub_sub_sub_cancel_right] using (tendsto_cost R hb).sub (tendsto_cost R hc)
 
-theorem cost_mono (A : Env X) (hb : b.Sep) (hc : c.Sep) (h : b ≤ c) :
-    b.cost A ≤ c.cost A := by
+theorem cost_mono (A : Env X) (hb : b.Sep) (hc : c.Sep) (h : b ≤ c) : b.cost A ≤ c.cost A := by
   obtain ⟨R,rfl⟩ := A.rows_exists
   exact le_of_tendsto_of_tendsto' (tendsto_cost R hb) (tendsto_cost R hc) fun r =>
     sub_le_sub_right (ord_mono (sep_backed ..) (add_le_add h le_rfl)) _
 
 theorem cost_slide {t : ℝ} {b₀ b₁ bm : Body L X}
     (A : Env X) (h : Slide t b₀ b₁ bm) (ht : t ∈ Set.Icc 0 1)
-    (h₀ : b₀.Sep) (h₁ : b₁.Sep) (hm : bm.Sep) :
-    bm.cost A ≤ (1-t) * b₀.cost A + t * b₁.cost A := by
+    (h₀ : b₀.Sep) (h₁ : b₁.Sep) (hm : bm.Sep) : bm.cost A ≤ (1-t) * b₀.cost A + t * b₁.cost A := by
   obtain ⟨R,rfl⟩ := A.rows_exists
   refine le_of_tendsto_of_tendsto' (tendsto_cost R hm)
     (((tendsto_cost R h₀).const_mul _).add ((tendsto_cost R h₁).const_mul _)) (fun r => ?_)
@@ -94,22 +84,17 @@ theorem cost_taps (L : PriceModel) (R : Rows X) {S : Finset Plane} (hs : S.Nonem
 theorem cost_atom (L : PriceModel) (X : Type) [Finite X] [Nonempty X] (I : Sector)
     {S : Finset Plane} (hs : S.Nonempty) :
     (taps L S id).cost (.atom I X) = I.w S * Real.log (Nat.card X) := by
-  rw [← Rows.env_atom,cost_taps L _ hs]
-  simp [Rows.atom]
-  convert one_mul _ using 2
-  exact_mod_cast Fintype.card_unique (α := Unit)
+  simp [← Rows.env_atom,cost_taps L _ hs, Rows.atom]
 
 private theorem cost_tap (L : PriceModel) (R : Rows X) (a : Plane) :
     (tap L a id).cost R.env = R.drift a := by
   simpa [Rows.drift] using cost_taps L R (Finset.singleton_nonempty a)
 
-theorem cost_tap_zero (L : PriceModel) (A : Env X) :
-    (tap L 0 id).cost A = 0 := by
+theorem cost_tap_zero (L : PriceModel) (A : Env X) : (tap L 0 id).cost A = 0 := by
   obtain ⟨R,rfl⟩ := A.rows_exists
   simp [cost_tap, Rows.drift]
 
-theorem drift (L : PriceModel) (R : Rows X) (a : Plane) :
-    R.env.drift a = R.drift a := by
+theorem drift (L : PriceModel) (R : Rows X) (a : Plane) : R.env.drift a = R.drift a := by
   rw [Env.drift, ← cost_tap L, Env.rows_env, cost_tap]
 
 omit [Costs] [Finite X] [Nonempty X] in
@@ -124,8 +109,7 @@ private theorem cost_shift_le (R : Rows X) (hb : b.Sep) (a : Plane) :
     (b.shift a).cost R.env ≤ b.cost R.env + R.drift a := by
   let F (x : ℝ) := (b.shift (x • a)).cost R.env
   have hc : ConvexOn ℝ Set.univ (fun x => F x - x * R.drift a) := by
-    refine ⟨convex_univ, ?_⟩
-    intro x _ y _ s t hs ht e
+    refine ⟨convex_univ, fun x _ y _ s t hs ht e => ?_⟩
     have : s = 1-t := by linarith
     subst s
     simp only [smul_eq_mul,F,add_smul,mul_smul]
@@ -195,24 +179,17 @@ theorem cost_pi {ι : Type} [Fintype ι] {X : ι → Type}
   refine tendsto_nhds_unique (tendsto_cost _ (sep_pi hb))
     ((tendsto_finsetSum Finset.univ (fun i _ => tendsto_cost (R i) (hb i))).congr ?_)
   intro r
-  have hbase : (Rows.pi R).base = ∑ i, (R i).base := by
-    exact Fintype.sum_sigma (α := fun i => (R i).ι) _
+  have hbase : (Rows.pi R).base = ∑ i, (R i).base := Fintype.sum_sigma (α := fun i => (R i).ι) _
   simp only [stage,backed_pi,ord_pi (fun i => (b i).sep_backed (R i) r),Finset.sum_sub_distrib,
     hbase,Finset.mul_sum]
-
 end
 
 variable {L : PriceModel} {X Y Z : Type}
-
 section
 variable {b c : Body L X}
-
 /-- Body on words. -/
-@[expose] def power (b : Body L X) (n : ℕ) : Body L (Fin n → X) :=
-  ∑ i, b.comap (fun x => x i)
-
-theorem power_add (b c : Body L X) (n : ℕ) :
-    power (b+c) n = power b n + power c n := by
+@[expose] def power (b : Body L X) (n : ℕ) : Body L (Fin n → X) := ∑ i, b.comap (fun x => x i)
+theorem power_add (b c : Body L X) (n : ℕ) : power (b+c) n = power b n + power c n := by
   simp only [power,comap_add,Finset.sum_add_distrib]
 
 theorem batch_power (b : Body L X) {n : ℕ} (s : Finset (Fin n → X)) :
@@ -228,11 +205,9 @@ theorem Holds.power (h : Holds b c) (n : ℕ) : Holds (power b n) (power c n) :=
   rw [Holds, ← power_add, h.eq]
 
 abbrev word (f : X → Y) (n : ℕ) (x : Fin n → X) := f ∘ x
-
 abbrev words (R : Rows X) (n : ℕ) := Rows.pi (fun _ : Fin n => R)
 
 variable [Finite X]
-
 theorem power_taps (L : PriceModel) (S : Finset Plane) (f : X → Y) (n : ℕ) :
     power (taps L S f) n = taps L S (word f n) := by
   simp only [power,comap_taps]
@@ -244,31 +219,25 @@ theorem power_tap (L : PriceModel) (X : Type) [Finite X] (p : Plane) (n : ℕ) :
   rfl
 
 theorem power_backed (b : Body L X) (R : Rows X) (r : ℝ) (n : ℕ) :
-    power (b.backed R r) n = (power b n).backed (words R n) r :=
-  (backed_pi ..).symm
-
+    power (b.backed R r) n = (power b n).backed (words R n) r := (backed_pi ..).symm
 theorem holds_common (L : PriceModel) (R : Rows X) (r : ℝ) :
     Holds (view L (R.backs r)) (tap L (up (-r)) id) :=
   holds_view.mono (view_mono _ (R.backs_has r).copy_le)
 
-private theorem full_gen (a : Plane) :
-    (tap L a (id : X → X)).Gen (Fam.basis (.atom a X) id) :=
+private theorem full_gen (a : Plane) : (tap L a (id : X → X)).Gen (Fam.basis (.atom a X) id) :=
   view_gen_basis _ _ _ _ (by ext; simp)
-
 private theorem full_total (a : Plane) (t : Fam L.K X) (x : X) (j : t.idx) :
     ((Fam.basis (.atom a X) id).tmul t).total (x,j) = t.coeff x j := by
   let := Fintype.ofFinite X
   simp [Fam.total_apply, Fam.tmul,Fam.basis]
 
 variable [Nonempty X]
-
 theorem ord_power (hb : b.Sep) (n : ℕ) : (power b n).ord = n * b.ord := by
   rw [power, ord_pi (fun _ => hb)]; simp
 
 /-- With a tap of the full assignment, one can locally project to any subset. -/
 theorem ord_injection [Finite Y] [Nonempty Y] {a : Plane} (h : Holds b (tap L a id))
-    {e : Y → X} (he : Function.Injective e) :
-    (b.comap e).ord ≤ b.ord := by
+    {e : Y → X} (he : Function.Injective e) : (b.comap e).ord ≤ b.ord := by
   have k : (tap L a id).comap e = tap L a id := by
     rw [comap_tap,Function.id_comp,← taps_singleton,← taps_singleton]
     exact taps_congr (fun _ _ => he.eq_iff)
@@ -288,8 +257,7 @@ theorem ord_batch_le (b : Body L X) (R : Rows X) (r : ℝ) {n : ℕ}
   exact ord_injection ((holds_common ..).left _) Subtype.val_injective
 
 private theorem partition {t : Fam L.K X} (hb : b.Sep) (ht : b.Gen t)
-    {U : Finset Plane} (hu : U.Nonempty) (hl : t.lay.supp ⊆ U)
-    {J : Type} [Fintype J] (c : X → J) :
+    {U : Finset Plane} (hu : U.Nonempty) (hl : t.lay.supp ⊆ U) {J : Type} [Fintype J] (c : X → J) :
     ∃ (j : J) (s : Finset X), s.Nonempty ∧ (∀ x ∈ s, c x = j) ∧
       b.ord ≤ (b.comap (Subtype.val : s → X)).ord + Flat.width U * Real.log (Fintype.card J) := by
   let := Fintype.ofFinite X
@@ -300,8 +268,7 @@ private theorem partition {t : Fam L.K X} (hb : b.Sep) (ht : b.Gen t)
     rw [Finset.sum_apply,Fam.total_apply,← Finset.sum_fiberwise _ c]
     refine Finset.sum_congr rfl (fun j _ => ?_)
     exact (Fam.total_apply ..).trans ((s j).sum_attach (fun x => t.coeff x i))
-  obtain ⟨j,hn,h⟩ := L.price.exists_term_real hu hl (T := T)
-    (by rw [es]; exact total_ne_zero ht hb)
+  obtain ⟨j,hn,h⟩ := L.price.exists_term_real hu hl (T := T) (by rw [es]; exact total_ne_zero ht hb)
   refine ⟨j,s j,?_,fun x hx => (Finset.mem_filter.mp hx).2,?_⟩
   · by_contra k
     have : IsEmpty (s j) := ⟨fun x => k ⟨x,x.2⟩⟩
@@ -326,7 +293,6 @@ theorem monochromatic {J : Type} [Fintype J] (hb : b.Sep)
   linear_combination h + ((div_lt_iff₀ hε).mp hcost).le
 
 variable [Finite Y] [Nonempty Y]
-
 private theorem log_rows (R : Rows X) :
     Real.log (Nat.card X) = ∑ i, Real.log (Nat.card (R.α i)) := by
   rw [Nat.card_congr R.equiv, Nat.card_pi,Nat.cast_prod]
@@ -337,8 +303,7 @@ This guaranteed drop persists when adding backs, since for each row the
 tap upper bound (on the cost of adding the back copies) is sharp with
 the unrestricted assignments. -/
 private theorem deficit_full (L : PriceModel) (R : Rows X)
-    {S : Finset Plane} (hs : S.Nonempty) (r : ℝ)
-    {e : Y → X} (he : Function.Injective e) :
+    {S : Finset Plane} (hs : S.Nonempty) (r : ℝ) {e : Y → X} (he : Function.Injective e) :
     Flat.width S * (Real.log (Nat.card X) - Real.log (Nat.card Y)) ≤
       ((taps L S id).backed R r).ord - (((taps L S id).backed R r).comap e).ord := by
   let f i := coord R i ∘ e
@@ -352,8 +317,7 @@ private theorem deficit_full (L : PriceModel) (R : Rows X)
   have k := price_add_sum ord _ h
   rw [ord_taps L Y hs] at k
   simp only [sub_mul,Finset.sum_sub_distrib,← Finset.mul_sum,← log_rows R] at k
-  have eq : ((taps L S id).backed R r).comap e =
-      taps L S id + ∑ i, taps L (T i) (f i) := by
+  have eq : ((taps L S id).backed R r).comap e = taps L S id + ∑ i, taps L (T i) (f i) := by
     have e' : taps L S e = taps L S id := taps_congr (fun _ _ => he.eq_iff)
     simp only [backed,comap_add,back_sum,comap_sum,comap_taps,Function.id_comp,e',T,f]
   rw [eq,ord_backed_taps]
@@ -364,10 +328,8 @@ private theorem deficit_std (L : PriceModel) (R : Rows X) {r : ℝ} (hr : 0 ≤ 
     r * (Real.log (Nat.card X) - Real.log (Nat.card Y)) ≤
       ((tap L 0 id).backed R r).ord - (((tap L 0 id).backed R r).comap e).ord := by
   have eq : (taps L {0,up (-r)} id).backed R r = (tap L 0 id).backed R r := by
-    rw [taps_insert,taps_singleton,backed,add_right_comm]
-    exact ((holds_common L R r).left _).eq
-  have w : Flat.width {0,up (-r)} = r := by
-    simp_all [Flat.Cap.width_pair, up]
+    simpa [taps_insert,taps_singleton,backed,add_right_comm] using ((holds_common L R r).left _).eq
+  have w : Flat.width {0,up (-r)} = r := by simp_all [Flat.Cap.width_pair, up]
   have h := deficit_full L R (Finset.insert_nonempty 0 {up (-r)}) r he
   rwa [w,eq] at h
 
@@ -396,23 +358,18 @@ theorem deficit {b : Body L X} (R : Rows X) (hb : b.Sep) :
   have hn := frame_power h n
   have kn := frame_power k n
   rw [power_tap] at hn kn
-  have p := deficit_frame (words R n) hn kn hr
-    (Subtype.val_injective (p := (· ∈ s)))
+  have p := deficit_frame (words R n) hn kn hr (Subtype.val_injective (p := (· ∈ s)))
   rw [Nat.card_fun,Nat.card_fin,Nat.cast_pow,Real.log_pow,
     ← power_backed,ord_power (sep_backed ..)] at p
   rwa [batch_power,mul_add _ u]
-
 end
 
 section
 variable {n : ℕ} [Fintype X]
-
 /-- If a collection `Z` of words has cost at most `B` per word,
 its log size is bounded in terms of `B` and the single-letter Kraft sum. -/
-theorem kraft {Z : Type} [Finite Z] [Nonempty Z]
-    {e : Z → Fin n → X} (he : Function.Injective e)
-    (c : X → ℝ) {d B : ℝ} (hc : ∑ x, Real.exp (-c x) ≤ Real.exp d)
-    (h : ∀ z, ∑ i, c (e z i) ≤ B) :
+theorem kraft {Z : Type} [Finite Z] [Nonempty Z] {e : Z → Fin n → X} (he : Function.Injective e)
+    (c : X → ℝ) {d B : ℝ} (hc : ∑ x, Real.exp (-c x) ≤ Real.exp d) (h : ∀ z, ∑ i, c (e z i) ≤ B) :
     Real.log (Nat.card Z) ≤ B + n * d := by
   let := Fintype.ofFinite Z
   let W (w : Fin n → X) := ∏ i, Real.exp (-c (w i))
@@ -422,25 +379,18 @@ theorem kraft {Z : Type} [Finite Z] [Nonempty Z]
       (Fintype.prod_sum (fun (_ : Fin n) x => Real.exp (-c x))).symm)
   rw [Real.log_le_iff_le_exp (Nat.cast_pos.mpr Nat.card_pos),Real.exp_add,Real.exp_nat_mul,
     ← div_le_iff₀' (Real.exp_pos B), div_eq_mul_inv,← Real.exp_neg]
-  calc
-    _ = ∑ _z : Z, Real.exp (-B) := by simp [Nat.card_eq_fintype_card]
-    _ ≤ ∑ z, W (e z) := by
-      refine Finset.sum_le_sum (fun z _ => ?_)
-      unfold W
-      rw [← Real.exp_sum,Finset.sum_neg_distrib]
-      exact Real.exp_le_exp.mpr (neg_le_neg (h z))
-    _ = ∑ w ∈ Finset.univ.image e, W w := (Finset.sum_image he.injOn).symm
-    _ ≤ ∑ w, W w := Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _)
-      (fun _ _ _ => Finset.prod_nonneg (fun _ _ => (Real.exp_pos _).le))
-    _ ≤ _ := hw
+  rw [show (Nat.card Z : ℝ) * Real.exp (-B) = ∑ _z : Z, Real.exp (-B) by
+    simp [Nat.card_eq_fintype_card]]
+  refine le_trans (Finset.sum_le_sum_of_injOn e he.injOn (Finset.subset_univ _) ?_
+    (fun _ _ _ => Finset.prod_nonneg fun _ _ => (Real.exp_pos _).le)) hw
+  intro z _
+  simpa [W, ← Real.exp_sum, Finset.sum_neg_distrib] using h z
 
 /-! ### A large color class must have good payoff control -/
 
 private def ind (x y : X) : ℝ := if y = x then 1 else 0
-
 private def Bad (ε : ℝ) (w : Fin n → X) (x : X) : Prop :=
   n * ((1+ε) / Nat.card X) < ∑ i, ind x (w i)
-
 private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 0 < ε) :
     ∃ δ : ℝ, 0 < δ ∧ ∀ {n : ℕ} (s : Finset (Fin n → X)), s.Nonempty → ∀ x : X,
       (∀ w ∈ s, Bad ε w x) →
@@ -451,10 +401,8 @@ private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 
   have ht : 0 < t := Real.log_pos (by linarith)
   have et : Real.exp t = 1+ε := Real.exp_log (by positivity)
   refine ⟨(t*(1+ε) - ε)/N,div_pos ?_ hN, ?_⟩
-  · have h := mul_lt_mul_of_pos_right (Real.add_one_lt_exp (neg_ne_zero.mpr ht.ne'))
-      (Real.exp_pos t)
-    rw [← Real.exp_add,neg_add_cancel,Real.exp_zero,et] at h
-    linear_combination h
+  · simpa [t, sub_pos, mul_comm] using
+      Real.self_sub_one_lt_mul_log (x := 1+ε) (by positivity) (by linarith)
   intro n s hs x hx
   have := hs.to_subtype
   let c (y : X) := -t * ind x y
@@ -475,7 +423,6 @@ private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 
 /-! ### Concentration -/
 
 variable [Nonempty X]
-
 theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε : 0 < ε) :
     ∀ᶠ r : ℝ in atTop, ∃ (n : ℕ) (s : Finset (Fin n → X)),
       0 < n ∧ s.Nonempty ∧
@@ -493,11 +440,8 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
     have h : ∃ x, Bad ε w x := ⟨x,hx⟩
     have hb (v) (hv : v ∈ s) : Bad ε v h.choose := by
       have e := (hc v hv).trans (hc w hw).symm
-      unfold color at e
-      rw [dite_eq_left h] at e
-      split at e
-      · grind
-      · contradiction
+      simp only [color, dite_eq_left h] at e
+      split at e <;> grind
     have h := mul_lt_mul_of_pos_left ((div_lt_iff₀ hδ).mp hlarge)
       (show (0:ℝ) < n from Nat.cast_pos.mpr hn)
     apply lt_irrefl (0:ℝ)
@@ -511,15 +455,12 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
       rw [← Finset.sum_mul]
       exact mul_le_mul_of_nonneg_right (le_of_not_gt (hgood w hw x)) (hf x)
     _ = _ := by rw [← Finset.mul_sum]; ring
-
 end
 
 variable {I : Sector} {S : Finset Plane} {f : X → Y}
 variable {r : ℝ} {R : Rows X} {b : Body L X} {n : ℕ}
-
 private def diff (I : Sector) (S T : Finset Plane) (r : ℝ) :=
   Flat.width (S ∪ T ∪ tail I r) - Flat.width (S ∪ tail I r)
-
 private theorem diff_nonneg (I : Sector) (S T : Finset Plane) (r : ℝ) : 0 ≤ diff I S T r :=
   sub_nonneg.mpr (width_mono ((tail_ne ..).mono Finset.subset_union_right)
     (Finset.union_subset_union Finset.subset_union_left Finset.Subset.rfl))
@@ -542,8 +483,7 @@ private theorem ord_diff [Finite X] [Finite Z] [Nonempty Z] {e : Z → X}
   have h : Holds d (taps L S (f ∘ e)) := by
     rw [← comap_taps]
     exact (htap.right _).comap e
-  have h' : Holds d' (taps L (S ∪ tail I r) (f ∘ e)) :=
-    (h.right _).union (holds_taps.left _)
+  have h' : Holds d' (taps L (S ∪ tail I r) (f ∘ e)) := (h.right _).union (holds_taps.left _)
   have k := ord_taps_image (hd.add_right _) ((tail_ne ..).mono Finset.subset_union_right) h' T
   rw [Finset.union_right_comm] at k
   rw [backed,add_right_comm,← backed,comap_add,comap_taps]
@@ -551,16 +491,13 @@ private theorem ord_diff [Finite X] [Finite Z] [Nonempty Z] {e : Z → X}
     (k.trans (add_le_add hfree le_rfl))
 
 variable [Costs]
-
 theorem cost_taps_eq [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)
     (hf : A.Typed I f) (hs : S.Nonempty) (htap : b + taps L S f ≤ b) (T : Finset Plane)
-    (ht : ∀ s ∈ I, ∀ a ∈ T, temp s a ≤ topTemp S s) :
-    (b + taps L T f).cost A = b.cost A := by
+    (ht : ∀ s ∈ I, ∀ a ∈ T, temp s a ≤ topTemp S s) : (b + taps L T f).cost A = b.cost A := by
   refine le_antisymm ?_ (cost_mono A hb (hb.add_right _) (b.le_add _))
   obtain ⟨R,rfl⟩ := A.rows_exists
   have he : I.w (S ∪ T) = I.w S := by
-    apply Sector.width_congr
-    intro s hs'
+    refine Sector.width_congr fun s hs' => ?_
     exact le_antisymm (topTemp_le (hs.mono Finset.subset_union_left) fun a ha =>
       (Finset.mem_union.mp ha).elim (fun k => le_topTemp k s) (ht s hs' a))
       (topTemp_mono hs Finset.subset_union_left s)
@@ -570,8 +507,7 @@ theorem cost_taps_eq [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)
   refine le_of_tendsto_of_tendsto (tendsto_delta R (hb.add_right _) hb) hl ?_
   filter_upwards [eventually_ge_atTop 0] with r hr
   rw [sub_le_iff_le_add']
-  simpa only [Body.comap_id,Function.comp_id] using
-    ord_diff hf htap T hr Function.injective_id
+  simpa only [Body.comap_id,Function.comp_id] using ord_diff hf htap T hr Function.injective_id
 
 omit [Costs] in
 private theorem batch_diff [Finite X]
@@ -614,19 +550,16 @@ private theorem cost_entropy [Fintype X] [Nonempty X] [Fintype Y] (hb : b.Sep)
   obtain ⟨n,s,hn,hs',hnear,hpay⟩ := k
   have := hs'.to_subtype
   -- The projected f-word alphabet has controlled size.
-  have hbnd : Real.log (Nat.card (Set.range (word f n ∘ (Subtype.val : s → _)))) ≤
-      n * (1+ε)*C := by
+  have hbnd : Real.log (Nat.card (Set.range (word f n ∘ (Subtype.val : s → _)))) ≤ n * (1+ε)*C := by
     refine (kraft Subtype.val_injective c (d := 0) (by rwa [Real.exp_zero])
       (B := n * (1+ε)*C) ?_).trans (by rw [mul_zero,add_zero])
-    rintro ⟨_,w,rfl⟩
-    exact hpay w.val w.2 (fun x => c (f x)) (fun _ => hc0 _)
+    exact fun ⟨_,w,rfl⟩ => hpay w.val w.2 (fun x => c (f x)) (fun _ => hc0 _)
   apply le_of_mul_le_mul_left _ (show (0:ℝ) < n from Nat.cast_pos.mpr hn)
   linear_combination hnear + batch_diff hf htap T hr hs' + ord_batch_le b R r hs' +
     mul_le_mul_of_nonneg_left hbnd (diff_nonneg I S T r)
 
 theorem cost_taps_le [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)
-    (hf : A.Typed I f) (hs : S.Nonempty) (htap : b + taps L S f ≤ b) (T : Finset Plane)
-    (c : Y → ℝ)
+    (hf : A.Typed I f) (hs : S.Nonempty) (htap : b + taps L S f ≤ b) (T : Finset Plane) (c : Y → ℝ)
     (hc : ∀ y : Finset Y, (y : Set Y) ⊆ Set.range f → ∑ z ∈ y, Real.exp (-c z) ≤ 1) :
     (b + taps L T f).cost A ≤ b.cost A +
       (I.w (S ∪ T) - I.w S) * ((∑' x, c (f x)) / Nat.card X) := by
@@ -638,12 +571,8 @@ theorem cost_taps_le [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)
   have h : R.env.Typed I (Set.rangeFactorization f) := fun _ _ k => Subtype.ext (hf k)
   rw [tsum_fintype]
   apply cost_entropy hb h hs htap T (fun y => c y.val)
-  let S' := Finset.univ.image (Subtype.val : Set.range f → Y)
-  have k : (S' : Set Y) ⊆ Set.range f := by
-    grind
-  have k' := hc S' k
-  unfold S' at k'
-  rwa [Finset.sum_image Subtype.val_injective.injOn] at k'
+  simpa only [Finset.sum_image Subtype.val_injective.injOn] using
+    hc (Finset.univ.image (Subtype.val : Set.range f → Y)) (by grind)
 
 /-- Below a separating view, each view-observation taps for free. -/
 theorem free_low [Finite X] (hb : b.Sep) (I : Sector) :
@@ -656,10 +585,8 @@ theorem free_low [Finite X] (hb : b.Sep) (I : Sector) :
   let g (p : V.supp) (x : X) := V.encode x p.val
   have hg (p : V.supp) : Holds b (taps L {p.val} (g p)) := by
     rw [taps_singleton]
-    apply Holds.mono hb
-    apply view_mono
-    intro a x y k ha
-    subst a
+    refine Holds.mono hb (view_mono _ ?_)
+    rintro _ x y k rfl
     exact (V.rel_layout_encode ..).mpr k
   choose t ht using (fun p : V.supp =>
     I.isCompact.bddBelow_image (continuous_temp p.val).continuousOn)
@@ -676,10 +603,6 @@ theorem free_low [Finite X] (hb : b.Sep) (I : Sector) :
   refine price_free_sum (fun v => cost v A) _ (fun p d => ?_)
   have hhold := (((hg p).comap f).left c).right d
   rw [comap_taps] at hhold
-  refine (cost_taps_eq (hc.add_right d) (hf.post _) (Finset.singleton_nonempty _)
-    hhold T ?_).le
-  intro s hs a ha
-  rw [topTemp_singleton]
-  exact (hT a ha s hs).trans ((hh p).trans (ht p ⟨s,hs,rfl⟩))
-
+  refine (cost_taps_eq (hc.add_right d) (hf.post _) (Finset.singleton_nonempty _) hhold T ?_).le
+  exact fun s hs a ha => (hT a ha s hs).trans ((hh p).trans (ht p ⟨s,hs,rfl⟩))
 end OAI.NumberTheory.Beal.Cone.Proof

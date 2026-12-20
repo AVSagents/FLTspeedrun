@@ -1,18 +1,10 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
-
-open Tensor
-open TensorPrice
-open Filter Topology
+open Tensor TensorPrice Filter Topology
 open scoped Classical BigOperators
-
 variable {K S : Type} [Field K]
-
 /--
 Coarse data for amplification. Boundary sites mapped to the plane,
 and a neighborhood for prices on them; β the reference scaffold
@@ -20,8 +12,7 @@ expense and C a budget for scaffold size.
 -/
 structure Outline (H : Price K Plane) where
   B : Type
-  [fintype : Fintype B]
-  [nonempty : Nonempty B]
+  [fintype : Fintype B] [nonempty : Nonempty B]
   b : B → Plane
   unit : ∃ i j, dist (b i) (b j) = 1
   U : Set (Price K B)
@@ -29,9 +20,7 @@ structure Outline (H : Price K Plane) where
   β : ℝ
   nonneg : 0 ≤ β
   C : ℕ
-
 attribute [instance] Outline.fintype Outline.nonempty
-
 /--
 The fine device. For a boundary B. Some hidden sites, tiles placed on
 hidden sites and a scaffold tensor.
@@ -50,11 +39,8 @@ structure Device (K S B : Type) [Field K] where
   scaffold : Raw K (B ⊕ X)
   live : scaffold.obj ≠ 0
   indicator : ∀ x, scaffold.val x = 0 ∨ scaffold.val x = 1
-
 attribute [instance] Device.tiles Device.hidden
-
-def Device.place {B : Type} (d : Device K S B) (i : d.Tile) :
-    Obj K S →*₀ Obj K (B ⊕ d.X) :=
+def Device.place {B : Type} (d : Device K S B) (i : d.Tile) : Obj K S →*₀ Obj K (B ⊕ d.X) :=
   Obj.map (Sum.inr ∘ d.tile i)
 
 /--
@@ -95,11 +81,8 @@ def Square (H : Price K Plane) : Prop :=
     ∃ w : Outline H, ∀ t : ℕ, ∃ d : Device K S w.B, t ≤ d.N ∧ Good w s T L d
 
 /-- Positive homogeneity. -/
-def Homog (p : Price K Plane) : Prop :=
-  ∀ (t : ℝ), 0 ≤ t → ∀ x, p.pull (t • ·) x = t * p x
-
+def Homog (p : Price K Plane) : Prop := ∀ (t : ℝ), 0 ≤ t → ∀ x, p.pull (t • ·) x = t * p x
 def Amplification : Prop :=
   ∀ (K : Type) [Field K] [NumberField K],
     ∃ H : Price K Plane, H.d = dist ∧ Homog H ∧ Square H
-
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

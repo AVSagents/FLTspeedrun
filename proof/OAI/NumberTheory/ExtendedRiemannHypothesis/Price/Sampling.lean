@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
 /-!
@@ -7,13 +6,9 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 -/
 
 noncomputable section
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.ColdPrice
-
 open OAI.NumberTheory.Transcendence Tensor Arith
-
 variable {K A X : Type} [Field K] [NumberField K] [Field A] [Finite X]
-
 /-- For any place, regardless of test, there exist samples. -/
 public lemma ProductFormulaAt.sample_nonempty {H : ColdPrice A} {i : K →+* A}
     (h : H.ProductFormulaAt i) {t : ℝ} (ht : 0 < t) (v : FinPlace K) :
@@ -42,5 +37,4 @@ public lemma ProductFormulaAt.query {H : ColdPrice A} {i : K →+* A}
       exact ⟨j, rfl⟩⟩
   rw [← e.sum_comp] at hP
   exact ⟨fun j => P (e j), hP⟩
-
 end OAI.NumberTheory.ExtendedRiemannHypothesis.ColdPrice

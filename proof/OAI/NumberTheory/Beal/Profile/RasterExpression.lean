@@ -1,12 +1,9 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterBasic
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.LocalModel.G
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {a b h k s t : ℝ} {f g : ℝ → ℝ} {c : B}
@@ -14,13 +11,10 @@ variable {P R : L.Screen I S}
 local notation "Q" => q L I S
 local notation "C" => Asymptotic.const (U B)
 local notation "ν" => L.μShape I S 1
-
 lemma le_const_of_tendsto {α β : Type*} {u : Ultrafilter α} {x : Asymptotic u}
     {l : Filter β} [l.NeBot] {y : β → ℝ} (hy : Tendsto y l (𝓝 a))
-    (h : ∀ᶠ i in l, x ≤ Asymptotic.const u (y i)) :
-    x ≤ Asymptotic.const u a := by
-  apply Asymptotic.le_of_forall_le_add_const
-  intro ε hε
+    (h : ∀ᶠ i in l, x ≤ Asymptotic.const u (y i)) : x ≤ Asymptotic.const u a := by
+  refine Asymptotic.le_of_forall_le_add_const fun ε hε => ?_
   obtain ⟨i, hi, hy⟩ := (h.and (hy.eventually (ge_mem_nhds (lt_add_of_pos_right a hε)))).exists
   rw [← map_add]
   exact hi.trans (Asymptotic.const_le.mpr hy)
@@ -46,20 +40,15 @@ inductive Span (a : ℝ) : (ℝ → ℝ) → L.Screen I S → Prop
   | hi {f g : _} {P R : _} : Span a f P → Span a g R → Span a (f ⊔ g) (P ⊔ R)
   | lo {f g : _} {P R : _} : Span a f P → Span a g R → Span a (f ⊓ g) (P ⊓ R)
 
-def clip (a : ℝ) (f : ℝ → ℝ) : ℝ → ℝ :=
-  fun r => max a (f r⁻¹)
-
+def clip (a : ℝ) (f : ℝ → ℝ) : ℝ → ℝ := fun r => max a (f r⁻¹)
 lemma clip_hi : clip a (f ⊔ g) = clip a f ⊔ clip a g := by
   funext r; simp only [Pi.sup_apply, clip]; ac_rfl
 
-lemma clip_lo : clip a (f ⊓ g) = clip a f ⊓ clip a g :=
-  funext fun _ => sup_inf_left ..
-
+lemma clip_lo : clip a (f ⊓ g) = clip a f ⊓ clip a g := funext fun _ => sup_inf_left ..
 lemma clip_atom : clip a (fun u => b - s * u) = line a b s :=
   funext fun r => by rw [clip, line, bend, div_eq_mul_inv]
 
 namespace Span
-
 lemma radial (hf : Span a f P) : Radial h (clip h f) := by
   induction hf with
   | atom hs => rw [clip_atom]; exact radial_line hs
@@ -103,7 +92,6 @@ lemma lipschitz (hf : Span a f P) : ∀ᶠ s in atTop, Monotone (fun u => f u + 
     simpa only [Pi.inf_apply, ← min_add_add_right] using x.min y
 
 variable [Bose]
-
 lemma tap_le (hf : Span a f P) : Probe.tap (up a) ≤ P := by
   induction hf with
   | atom hs => exact tap_le_q hs.le
@@ -117,21 +105,12 @@ lemma res (hf : Span a f P) (h : J ≤ I) : Span a f (P.res J) := by
   | lo _ _ x y => rw [Probe.res_inf _ _ h]; exact lo x y
 
 omit [Bose] in
-lemma adjust (hf : Span a f P) (h : ∀ r, f r = g r) : Span a g P :=
-  funext h ▸ hf
-
-lemma shift (hf : Span a f P) (t : ℝ) :
-    Span (a + t) (fun u => f u + t) (P.shift (up t)) := by
+lemma adjust (hf : Span a f P) (h : ∀ r, f r = g r) : Span a g P := funext h ▸ hf
+lemma shift (hf : Span a f P) (t : ℝ) : Span (a + t) (fun u => f u + t) (P.shift (up t)) := by
   induction hf with
-  | atom hs =>
-    rw [shift_q hs.le]
-    exact (atom hs).adjust fun u => add_sub_right_comm ..
-  | hi _ _ x y =>
-    rw [Probe.shift_sup]
-    exact (hi x y).adjust fun _ => max_add_add_right ..
-  | lo _ _ x y =>
-    rw [Probe.shift_inf]
-    exact (lo x y).adjust fun _ => min_add_add_right ..
+  | atom hs => simpa [shift_q hs.le] using (atom hs).adjust fun u => add_sub_right_comm ..
+  | hi _ _ x y => simpa [Probe.shift_sup] using (hi x y).adjust fun _ => max_add_add_right ..
+  | lo _ _ x y => simpa [Probe.shift_inf] using (lo x y).adjust fun _ => min_add_add_right ..
 
 lemma majorant (hf : Span a f P) (hh : a ≤ h) {u : ℝ} (hu : f u ≤ h) :
     ∀ᶠ s in atTop, P ≤ Q h (h + s * u) s := by
@@ -151,16 +130,14 @@ lemma majorant (hf : Span a f P) (hh : a ≤ h) {u : ℝ} (hu : f u ≤ h) :
       _ ≤ Q h b t := le_sup_left.trans_eq (q_floor ht.le hh)
       _ ≤ Q h (h + t * u) t := q_mono (sub_le_iff_le_add.mp hu) ht.le le_rfl
       _ ≤ Q h h 0 ⊔ Q h (h + s * u) s := by
-        have he : (1 - t / s) * h + t / s * (h + s * u) = h + t * u := by
-          grind
+        have he : (1 - t / s) * h + t / s * (h + s * u) = h + t * u := by grind
         have H := L.bose.query_interp (I := I) (S := S) (a := up h)
           (c := up h) (d := up (h + s * u)) le_rfl hs.le hfrac
         rw [← up_mul, ← up_mul, ← up_add, he, mul_zero, zero_add, div_mul_cancel₀ _ hs.ne'] at H
         exact H
       _ ≤ _ := by rw [q_eq_tap le_rfl le_rfl]; exact sup_le (tap_le_q hs.le) le_rfl
 
-lemma le_tap (hf : Span a f P) (hh : a ≤ h) (hu : f 0 ≤ h) :
-    P ≤ Probe.tap (up h) := by
+lemma le_tap (hf : Span a f P) (hh : a ≤ h) (hu : f 0 ≤ h) : P ≤ Probe.tap (up h) := by
   obtain ⟨s, hs, hs'⟩ := ((eventually_ge_atTop 0).and (hf.majorant hh hu)).exists
   rwa [mul_zero, add_zero, q_eq_tap hs le_rfl] at hs'
 
@@ -170,8 +147,7 @@ lemma layer_mono {X Y : L.Screen I S} (h : P ≤ R) (hxy : X ≤ Y) :
   have e : ∀ Z, R.defect (P ⊔ Z) = R.defect Z - P.defect Z := by
     intro Z; unfold Probe.defect
     rw [← sup_assoc, sup_eq_left.mpr h, sub_sub_sub_cancel_right]
-  have he : R.defect (P ⊔ Y) ≤ R.defect (P ⊔ X) :=
-    Probe.defect_mono le_rfl (sup_le_sup_left hxy _)
+  have he : R.defect (P ⊔ Y) ≤ R.defect (P ⊔ X) := Probe.defect_mono le_rfl (sup_le_sup_left hxy _)
   grind
 
 omit [Bose] in
@@ -217,8 +193,7 @@ lemma lag (hf : Span a f P) {δ : ℝ} (hd : 0 < δ) (hb : b ≤ a - δ) (hh : a
     rw [← integral_sub h₁ h₂, ← integral_sub h₃ h₄]
     exact integral_le ν (h₁.sub h₂) (h₃.sub h₄) fun _ _ => layer_pt hf.anti hu hs.le hd.le
 
-lemma cap_le (hf : Span a f P) :
-    P.cap (up a) ≤ C (cost ν (clip a f) (fun _ => a)) := by
+lemma cap_le (hf : Span a f P) : P.cap (up a) ≤ C (cost ν (clip a f) (fun _ => a)) := by
   obtain ⟨b, hb⟩ := exists_lt a
   have he : cost ν (clip a f) (fun _ => a) = cost ν (clip b f) (fun _ => a) := by
     refine cost_congr _ fun _ _ => ?_
@@ -243,8 +218,7 @@ private lemma cap_step (hf : Span a f P) (hg : Span a g R)
   rw [← map_add, clip_hi, clip_lo, cost_sup_add_inf _ hf.radial hg.radial, map_add, ← hp, ← hr]
   simp [sub_add_sub_comm, Probe.len_sup_add_len_inf, Probe.cap]
 
-lemma cap (hf : Span a f P) :
-    P.cap (up a) = C (cost ν (clip a f) (fun _ => a)) := by
+lemma cap (hf : Span a f P) : P.cap (up a) = C (cost ν (clip a f) (fun _ => a)) := by
   induction hf with
   | atom hs => rw [clip_atom]; exact cap_q hs
   | hi hf hg x y => exact (cap_step hf hg x y).1
@@ -280,8 +254,7 @@ At frequencies at or to the left of the crossing (in
 inverse-frequency coordinates), both curves lie above the floor
 after the bend, and the line dominates; to the right both lie below,
 with ordering reversed. -/
-lemma through {x r : ℝ}
-    (hh : a ≤ h) (hk : 0 ≤ k) (ha : Antitone (fun u => f u - k * u))
+lemma through {x r : ℝ} (hh : a ≤ h) (hk : 0 ≤ k) (ha : Antitone (fun u => f u - k * u))
     (hx : f x - k * x = h) (hs : Monotone (fun u => f u + s * u))
     (hb : b = f x + s * x) (hr : 0 < r) :
     max (clip a (fun u => b - s * u) r - clip a f r) 0 =
@@ -315,9 +288,8 @@ lemma pull (hf : Span a f P) (hh : a ≤ h) (hc : Score L c k) :
     hq'.cap, hg.cap, ← map_sub,
     cost_base _ (hq'.radial (h := h)), cost_base _ (hg.radial (h := h)),
     ← integral_sub (integrable_base ν (hq'.radial (h := h)))
-        (integrable_base ν (hg.radial (h := h)))]
+      (integrable_base ν (hg.radial (h := h)))]
   exact congrArg _ <| integral_congr _ fun _ => through hh hc.nonneg hg.anti hx hs rfl
-
 end Span
 
 /-- Clipped representation by a lattice expression. -/
@@ -325,45 +297,37 @@ def Rep (a : ℝ) (f : ℝ → ℝ) (P : L.Screen I S) : Prop :=
   ∃ e, Span a e P ∧ ∀ r, 0 < r → clip a e r = f r
 
 namespace Rep
-
 lemma congr (hf : Rep a f P) (h : ∀ r, 0 < r → f r = g r) : Rep a g P := by
   obtain ⟨e, he, he'⟩ := hf
   exact ⟨e, he, fun r hr => (he' r hr).trans (h r hr)⟩
 
 lemma atom (hs : 0 < s) : Rep a (line a b s) (Q a b s) :=
   ⟨_, .atom hs, fun _ _ => congrFun clip_atom _⟩
-
-lemma sup (hf : Rep a f P) (hg : Rep a g R) :
-    Rep a (f ⊔ g) (P ⊔ R) := by
+lemma sup (hf : Rep a f P) (hg : Rep a g R) : Rep a (f ⊔ g) (P ⊔ R) := by
   obtain ⟨_, he, he'⟩ := hf
   obtain ⟨_, hj, hj'⟩ := hg
   exact ⟨_, .hi he hj, fun r hr => by rw [clip_hi, Pi.sup_apply, Pi.sup_apply, he' r hr, hj' r hr]⟩
 
-lemma inf (hf : Rep a f P) (hg : Rep a g R) :
-    Rep a (f ⊓ g) (P ⊓ R) := by
+lemma inf (hf : Rep a f P) (hg : Rep a g R) : Rep a (f ⊓ g) (P ⊓ R) := by
   obtain ⟨_, he, he'⟩ := hf
   obtain ⟨_, hj, hj'⟩ := hg
   exact ⟨_, .lo he hj, fun r hr => by rw [clip_lo, Pi.inf_apply, Pi.inf_apply, he' r hr, hj' r hr]⟩
 
 variable [Bose]
-
-lemma defect (hf : Rep a f P) (hg : Rep a g R) :
-    P.defect R = C (cost ν f g) := by
+lemma defect (hf : Rep a f P) (hg : Rep a g R) : P.defect R = C (cost ν f g) := by
   obtain ⟨_, he, he'⟩ := hf
   obtain ⟨_, hj, hj'⟩ := hg
   rw [he.defect hj]
   exact congrArg _ <| cost_congr _ fun r hr => by rw [he' r hr, hj' r hr]
 
-lemma le (hf : Rep a f P) (hg : Rep a g R) (h : ∀ r, 0 < r → f r ≤ g r) :
-    P ≤ R := by
+lemma le (hf : Rep a f P) (hg : Rep a g R) (h : ∀ r, 0 < r → f r ≤ g r) : P ≤ R := by
   rw [← Probe.defect_eq_zero, hf.defect hg, cost_of_le _ h, map_zero]
 
 lemma res (hf : Rep a f P) (h : J ≤ I) : Rep a f (P.res J) := by
   obtain ⟨_, he, he'⟩ := hf
   exact ⟨_, he.res h, he'⟩
 
-lemma shift (hf : Rep a f P) (t : ℝ) :
-    Rep (a + t) (fun r => f r + t) (P.shift (up t)) := by
+lemma shift (hf : Rep a f P) (t : ℝ) : Rep (a + t) (fun r => f r + t) (P.shift (up t)) := by
   obtain ⟨_, he, he'⟩ := hf
   exact ⟨_, he.shift t, fun r hr => by dsimp only; rw [← he' r hr]; exact max_add_add_right ..⟩
 
@@ -378,6 +342,5 @@ lemma raise (hf : Rep a f P) (hh : a ≤ h) :
     Rep h (fun r => max h (f r)) (P ⊔ Probe.tap (up h)) := by
   rw [← pull_one]
   exact (hf.pull hh score_one).congr (by intros; simp [bend])
-
 end Rep
 end OAI.NumberTheory.Beal.LocalModel.G

@@ -1,14 +1,10 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Segre.Mesh
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
 open Real Set Filter
 open scoped Topology
-
 namespace Mesh
-
 private structure Small (g : Angle) (D : Band) (d : ℝ) : Prop where
   pos : 0 < d
   dlo : 8*d < D.lo
@@ -17,7 +13,6 @@ private structure Small (g : Angle) (D : Band) (d : ℝ) : Prop where
   high : 12*d < D.lo * (2*g.wide.hi - (g.left.hi + g.right.hi))
 
 variable {g : Angle} {D : Band} {d t : ℝ}
-
 private lemma margin_lo (g : Angle) : 0 < g.left.lo + g.right.lo - 2*g.wide.lo := by
   linarith [g.mean_lo]
 
@@ -35,30 +30,22 @@ private lemma eventually_small (g : Angle) (D : Band) : ∀ᶠ d in 𝓝[>] 0, S
   exact ⟨h1,h2,by linarith only [h3],h4,h5⟩
 
 private lemma angle_ok (hd : Small g D d) {x y z r₁ r₂ r : ℝ}
-    (hx : x ∈ g.left) (hy : y ∈ g.right) (hr : D.lo ≤ r)
-    (he : r₁+r₂=r) (hz : r₁*x+r₂*y=r*z)
-    (h : |r₁-r₂| ≤ 6*d) :
-    z ∈ Ioo g.wide.lo g.wide.hi := by
+    (hx : x ∈ g.left) (hy : y ∈ g.right) (hr : D.lo ≤ r) (he : r₁+r₂=r) (hz : r₁*x+r₂*y=r*z)
+    (h : |r₁-r₂| ≤ 6*d) : z ∈ Ioo g.wide.lo g.wide.hi := by
   have hr' := D.pos.trans_le hr
   have hxy : |x-y| ≤ 2 := by
     obtain ⟨hx₁,hx₂⟩ := g.left_le hx
     obtain ⟨hy₁,hy₂⟩ := g.right_le hy
     grind [abs_le, g.all_lo, g.all_hi]
   have herr : |r * (2*z-(x+y))| ≤ 12*d := by
-    have hId : r * (2*z-(x+y)) = (r₁-r₂)*(x-y) := by
-      linear_combination (x+y)*he - 2*hz
+    have hId : r * (2*z-(x+y)) = (r₁-r₂)*(x-y) := by linear_combination (x+y)*he - 2*hz
     rw [hId, abs_mul, show 12*d = 6*d*2 by ring]
     exact mul_le_mul h hxy (abs_nonneg _) (le_trans (abs_nonneg _) h)
   rw [abs_mul, abs_of_pos hr'] at herr
-  constructor
-  · have h1 := herr.trans_lt hd.low
-    have h2 := h1.trans_le (mul_le_mul_of_nonneg_right hr (margin_lo g).le)
-    have h3 := (abs_lt.mp (lt_of_mul_lt_mul_left h2 hr'.le)).1
-    linarith only [hx.1, hy.1, h3]
-  · have h1 := herr.trans_lt hd.high
-    have h2 := h1.trans_le (mul_le_mul_of_nonneg_right hr (margin_hi g).le)
-    have h3 := (abs_lt.mp (lt_of_mul_lt_mul_left h2 hr'.le)).2
-    linarith only [hx.2, hy.2, h3]
+  have hm := (mul_le_mul_of_nonneg_right hr (abs_nonneg _)).trans herr
+  have lo := (abs_lt.mp ((mul_lt_mul_iff_right₀ D.pos).mp (hm.trans_lt hd.low))).1
+  have hi := (abs_lt.mp ((mul_lt_mul_iff_right₀ D.pos).mp (hm.trans_lt hd.high))).2
+  exact ⟨by linarith only [hx.1, hy.1, lo], by linarith only [hx.2, hy.2, hi]⟩
 
 private structure Grid (g : Angle) (D : Band) (d t : ℝ) where
   small : Small g D d
@@ -70,11 +57,9 @@ private structure Grid (g : Angle) (D : Band) (d t : ℝ) where
   subset : (net : Set ℝ) ⊆ Icc (D.lo/2) (D.hi/2)
   dense : ∀ r ∈ Icc (D.lo/2) (D.hi/2), ∃ j : net, |r-j.val| ≤ d
 
-private lemma exists_grid (hd : Small g D d) (ht : 0 ≤ t) :
-    Nonempty (Grid g D d t) := by
+private lemma exists_grid (hd : Small g D d) (ht : 0 ≤ t) : Nonempty (Grid g D d t) := by
   obtain ⟨C,hC⟩ := exists_gt (max 0 (t*D.hi / d^2))
-  obtain ⟨N,hN,hf,h⟩ :=
-    (isCompact_Icc (a := D.lo/2) (b := D.hi/2)).finite_cover_balls hd.pos
+  obtain ⟨N,hN,hf,h⟩ := (isCompact_Icc (a := D.lo/2) (b := D.hi/2)).finite_cover_balls hd.pos
   obtain ⟨hp,hC⟩ := max_lt_iff.mp hC
   refine ⟨hd,ht,C,hp,(div_le_iff₀ (sq_pos_of_pos hd.pos)).mp hC.le,hf.toFinset,
     by simpa using hN, ?_⟩
@@ -85,16 +70,10 @@ private lemma exists_grid (hd : Small g D d) (ht : 0 ≤ t) :
 
 namespace Grid
 variable (G : Grid g D d t)
-
-private abbrev paid (j : G.net) : Prop :=
-  D.lo/2 ≤ j.val - 3*d ∧ j.val + 3*d ≤ D.hi/2
-
-private lemma positive (j : G.net) : 0 < j.val :=
-  (half_pos D.pos).trans_le (G.subset j.prop).1
-
+private abbrev paid (j : G.net) : Prop := D.lo/2 ≤ j.val - 3*d ∧ j.val + 3*d ≤ D.hi/2
+private lemma positive (j : G.net) : 0 < j.val := (half_pos D.pos).trans_le (G.subset j.prop).1
 private def bonus (j : G.net) : ℝ :=
   if G.paid j then t * (j.val - 3*d) else 0
-
 private lemma bonus_le (j : G.net) : G.bonus j ≤ t * D.hi := by
   unfold bonus
   split
@@ -124,8 +103,7 @@ private abbrev mesh : Mesh where
 
 private lemma challenge (j k : G.net) {r : ℝ} (hr : 0 ≤ r) :
     G.C * ((r-j.val)^2 - (r-k.val)^2) ≤ G.mesh.gap j r := by
-  have h : 0 ≤ r * G.mesh.G r - (r * (2*G.C*k.val) - G.C * k.val^2) :=
-    G.mesh.gap_nonneg k hr
+  have h : 0 ≤ r * G.mesh.G r - (r * (2*G.C*k.val) - G.C * k.val^2) := G.mesh.gap_nonneg k hr
   change _ ≤ r * G.mesh.G r - (r * (2*G.C*j.val) - G.C * j.val^2)
   linear_combination h
 
@@ -133,15 +111,11 @@ private lemma closer (j : G.net) (hp : G.paid j) {r : ℝ} (h : 3*d ≤ |r - j.v
     ∃ k : G.net, |r - k.val| + d ≤ |r - j.val| := by
   obtain ⟨hp₁,hp₂⟩ := hp
   have := G.small.pos
-  rcases le_abs.mp h with h' | h'
-  · obtain ⟨k,hk⟩ := G.dense (j.val + 2*d) ⟨by linarith, by linarith⟩
-    grind
-  · obtain ⟨k,hk⟩ := G.dense (j.val - 2*d) ⟨by linarith, by linarith⟩
-    grind
+  obtain ⟨k,hk⟩ := G.dense (if j.val ≤ r then j.val + 2*d else j.val - 2*d) (by grind)
+  grind
 
 private lemma close (j : G.net) {r : ℝ} (hr : 0 ≤ r)
-    (hp : G.paid j) (hg : G.mesh.gap j r < G.bonus j) :
-    |r-j.val| < 3*d := by
+    (hp : G.paid j) (hg : G.mesh.gap j r < G.bonus j) : |r-j.val| < 3*d := by
   by_contra! h
   obtain ⟨k,hk⟩ := G.closer j hp h
   apply hg.not_ge
@@ -156,21 +130,14 @@ private lemma fits : G.mesh.Fits g D t := by
   change _ < G.bonus j at hb
   have h₁' := G.mesh.gap_nonneg j h₁
   have h₂' := G.mesh.gap_nonneg j h₂
-  have hp : G.paid j := by
-    by_contra hp
-    rw [bonus, ite_eq_right hp] at hb
-    exact hb.not_ge (add_nonneg h₁' h₂')
-  obtain ⟨lo₁,hi₁⟩ := abs_lt.mp
-    (G.close j h₁ hp ((le_add_of_nonneg_right h₂').trans_lt hb))
-  obtain ⟨lo₂,hi₂⟩ := abs_lt.mp
-    (G.close j h₂ hp ((le_add_of_nonneg_left h₁').trans_lt hb))
-  have hr : r ∈ D :=
-    ⟨by linarith only [lo₁,lo₂,he,hp.1], by linarith only [hi₁,hi₂,he,hp.2]⟩
-  refine ⟨angle_ok G.small hx hy hr.1 he hz ?_, hr, ?_⟩
-  · exact abs_le.mpr ⟨by linarith only [lo₁,hi₂], by linarith only [lo₂,hi₁]⟩
-  · change 2 * G.bonus j ≤ r*t
-    rw [bonus, ite_eq_left hp, mul_left_comm, mul_comm r]
-    exact mul_le_mul_of_nonneg_left (by linarith only [lo₁,lo₂,he]) G.ht
+  have hp : G.paid j := by grind [bonus]
+  have := G.close j h₁ hp ((le_add_of_nonneg_right h₂').trans_lt hb)
+  have := G.close j h₂ hp ((le_add_of_nonneg_left h₁').trans_lt hb)
+  have hr : r ∈ D := ⟨by grind, by grind⟩
+  refine ⟨angle_ok G.small hx hy hr.1 he hz (by grind), hr, ?_⟩
+  change 2 * G.bonus j ≤ r*t
+  rw [bonus, ite_eq_left hp, mul_left_comm, mul_comm r]
+  exact mul_le_mul_of_nonneg_left (by grind) G.ht
 
 private lemma active {r : ℝ} (hr : r ∈ Icc (D.lo/2) (D.hi/2)) :
     ∃ j : G.net, G.mesh.G r = G.mesh.h j - G.mesh.s j/r ∧ |r-j.val| ≤ d := by
@@ -181,11 +148,10 @@ private lemma active {r : ℝ} (hr : r ∈ Icc (D.lo/2) (D.hi/2)) :
   rcases roof_choice G.mesh.h G.mesh.s r with hz | ⟨j,hj⟩
   · have h := line_le_roof G.mesh.h G.mesh.s k r
     rw [hz, sub_nonpos, le_div_iff₀ hr'] at h
-    have hh : k.val < 2*r := by linarith [(abs_le.mp hk).1]
-    apply False.elim (not_lt_of_ge h ?_)
-    change G.C*k.val^2 < 2*G.C*k.val*r
-    have h1 := mul_lt_mul_of_pos_left hh (mul_pos G.pos (G.positive k))
-    linear_combination h1
+    have hh : k.val < 2*r := by grind
+    exact False.elim ((not_lt_of_ge h) (by
+      change G.C*k.val^2 < 2*G.C*k.val*r
+      linear_combination mul_lt_mul_of_pos_left hh (mul_pos G.pos (G.positive k))))
   · refine ⟨j, hj, le_trans ?_ hk⟩
     have hh := G.challenge j k hr'.le
     rw [gap, Mesh.G, hj, mul_sub r, mul_div_cancel₀ _ hr'.ne', sub_self] at hh
@@ -197,10 +163,9 @@ private lemma gain :
   apply G.mesh.gain_ge A
   intro r hr
   obtain ⟨hlo,hhi⟩ : D.lo/2 + 4*d ≤ r ∧ r < D.hi/2 - 4*d := hr
-  obtain ⟨j,hj,hclose⟩ := G.active (r:=r)
-    ⟨by linarith [G.small.pos], by linarith [G.small.pos]⟩
-  obtain ⟨hc,hc'⟩ := abs_le.mp hclose
-  have hp : G.paid j := ⟨by linarith, by linarith⟩
+  have := G.small.pos
+  obtain ⟨j,hj,hclose⟩ := G.active (r:=r) (by grind)
+  have hp : G.paid j := by grind
   refine ⟨j,hj,?_⟩
   change _ ≤ G.bonus j
   rw [bonus, ite_eq_left hp, mul_assoc]
@@ -210,12 +175,10 @@ private lemma gain :
     have hh := mul_le_mul_of_nonneg_left (show D.lo ≤ 2*r by linarith [G.small.pos]) G.small.pos.le
     linear_combination 4*hh
   grind
-
 end Grid
 
 /-- Mesh gains can approach logarithmic band length times target height. -/
-public lemma exists_gain_gt (g : Angle) (D : Band) {t b : ℝ} (ht : 0 ≤ t)
-    (hb : b < D.len * t) :
+public lemma exists_gain_gt (g : Angle) (D : Band) {t b : ℝ} (ht : 0 ≤ t) (hb : b < D.len * t) :
     ∃ M : Mesh, M.Fits g D t ∧ b < M.gain := by
   let f (d : ℝ) := Real.log ((D.hi/2 - 4*d)/(D.lo/2 + 4*d)) * (t * (1 - 8*d/D.lo))
   have hf : ContinuousAt f 0 := by
@@ -229,6 +192,5 @@ public lemma exists_gain_gt (g : Angle) (D : Band) {t b : ℝ} (ht : 0 ≤ t)
     (hf.continuousWithinAt.eventually (lt_mem_nhds (hb.trans_eq h0.symm)))).exists
   obtain ⟨G⟩ := exists_grid hd ht
   exact ⟨G.mesh, G.fits, (show b < f d from h).trans_le G.gain⟩
-
 end Mesh
 end OAI.NumberTheory.Beal.Segre

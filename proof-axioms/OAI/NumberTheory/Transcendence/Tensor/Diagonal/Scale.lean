@@ -1,5 +1,4 @@
 module
-
 public import Mathlib.Algebra.Order.Ring.Nat
 public import Mathlib.Data.Nat.Log
 
@@ -20,9 +19,7 @@ Even when using very large *concrete* budget indices in Lean we intend
 -/
 
 @[expose] public section
-
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 /-- Top index of interest (cable volume). -/
 def peak : ℕ := 10^1000
 
@@ -31,7 +28,6 @@ def gap : ℕ := 10^900
 
 /-- A faraway constant; convenience for generic order-of-growth estimates. -/
 def horizon : ℕ := 10^5000
-
 structure Scale where
   T : ℕ
   B : ℕ → ℕ
@@ -42,9 +38,7 @@ structure Scale where
   T_small : T ^ far < B 1
 
 namespace Scale
-
 variable (s : Scale)
-
 abbrev n := s.B peak
 abbrev L := s.B 1000000
 def N := 2 ^ s.L
@@ -68,15 +62,10 @@ theorem exists_large (t : ℕ) : ∃ s : Scale, t ≤ s.T := by
     u * u < 2^u * 2^u := Nat.mul_self_lt_mul_self Nat.lt_two_pow_self
     _ = a := by rw [← Nat.pow_add, ← Nat.mul_two]
 
-theorem horizon_lt_T : horizon < s.T :=
-  s.far_large.trans_lt s.T_large
-
+theorem horizon_lt_T : horizon < s.T := s.far_large.trans_lt s.T_large
 theorem T_pos : 0 < s.T := Nat.zero_le _ |>.trans_lt s.T_large
-
 theorem B_zero : s.B 0 = 1 := by rw [s.B_eq, Nat.zero_mul, Nat.pow_zero]
-
 theorem B_one : s.B 1 = 2^s.T := by rw [s.B_eq, Nat.one_mul]
-
 theorem B_pos (i : ℕ) : 0 < s.B i := s.B_eq i ▸ Nat.pow_pos (by decide)
 
 
@@ -92,13 +81,9 @@ theorem B_strictMono : StrictMono s.B := by
   exact Nat.pow_lt_pow_right (by decide) ((Nat.mul_lt_mul_right s.T_pos).mpr h)
 
 theorem B_mono : Monotone s.B := s.B_strictMono.monotone
-
 theorem L_pos : 0 < s.L := s.B_pos _
-
 theorem n_pos : 0 < s.n := s.B_pos _
-
 theorem N_pos : 0 < s.N := Nat.pow_pos (by decide)
-
 theorem B_far_lt_N : s.B s.far < s.N := by
   rw [s.B_eq]
   apply Nat.pow_lt_pow_right (by decide)
@@ -107,6 +92,5 @@ theorem B_far_lt_N : s.B s.far < s.N := by
       have ht : s.T < s.B 1 := s.B_one ▸ Nat.lt_two_pow_self
       exact (Nat.mul_le_mul_right s.T s.T_large.le).trans_lt (Nat.mul_self_lt_mul_self ht)
     _ ≤ s.L := by rw [← s.B_add]; exact s.B_mono (by decide)
-
 end Scale
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Coupling
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Movement
@@ -28,11 +27,9 @@ fixed sites (`S`) and moving sites (`M`).
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
-
 open OAI.NumberTheory.Transcendence.Tensor Real
 open Layout (atom)
 open scoped Classical
-
 variable {S K A B R Y : Type} [Field K] {W : Finset S → ℝ} {v : AbsoluteValue K ℝ}
   (p : Price W v)
 variable [Fintype A] [Fintype B] [Finite R] [Finite Y]
@@ -54,12 +51,10 @@ lemma diagram (L : Layout S Y) (x z : S) {f g : A → R → B → K}
   · intro q q' e; dsimp only
     rw [e.2.1 rfl, e.1.2.2 rfl, e.2.2.2 rfl]
   · intro q
-    rw [map_mul]
-    exact (mul_le_of_le_one_left (v.nonneg _) (hf ..)).trans (hg ..)
+    simpa [map_mul] using (mul_le_of_le_one_left (v.nonneg _) (hf ..)).trans (hg ..)
   · simp [h, Fintype.sum_prod_type, wire, Finset.mul_sum]
 
 variable {X : Type} [Finite X]
-
 lemma val_flipWire (L : Layout S X) (a b : S) (V : X × R × R → K) :
     p.val (L.prod (Layout.wire a b R)) (flipWire V) =
       p.val (L.prod (Layout.wire b a R)) V :=
@@ -68,14 +63,11 @@ lemma val_flipWire (L : Layout S X) (a b : S) (V : X × R × R → K) :
 
 lemma real_flipWire (L : Layout S X) (a b : S) (V : X × R × R → K) :
     p.real (L.prod (Layout.wire a b R)) (flipWire V) =
-      p.real (L.prod (Layout.wire b a R)) V := by
-  simp only [FlexPrice.real, val_flipWire]
+      p.real (L.prod (Layout.wire b a R)) V := by simp only [FlexPrice.real, val_flipWire]
 
 variable [DecidableEq S]
-
 include p in
 private lemma self (a : S) : W {a,a} = 0 := by simpa using p.width_singleton a
-
 public lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
     p.real (L.prod (Layout.wire a b R)) V ≤
       p.real (L.prod (Layout.wire x z R)) V + (W {a,x} + W {z,b}) * log (Nat.card R) := by
@@ -85,20 +77,17 @@ public lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
     have ha c : L.prod (Layout.wire x c R) =
         ((L.prod (atom x R)).prod (atom c R)).comap (Equiv.prodAssoc ..).symm := by
       ext; exact and_assoc.symm
-    rw [ha, ha, p.real_on_comap, p.real_on_comap]
-    exact (le_abs_self _).trans (p.move_leg ..)
+    simpa [ha, ha, p.real_on_comap, p.real_on_comap] using (le_abs_self _).trans (p.move_leg ..)
   have h' := h b x a (flipWire V)
   rw [real_flipWire, real_flipWire] at h'
   rw [Finset.pair_comm z b]
   linarith only [h', h x z b V]
 
 variable {a b : S} {c : ℝ}
-
 lemma HasCut.pull (L : Layout S Y) (hT : T ≠ 0) (hU : U ≠ 0)
     (hc : HasCut v T U (W {a,b}) c) {x : S} {t : ℝ} (ht : t ≤ 1)
     (hx : Between (fun a b => W {a,b}) a b x t) :
-    let bill := p.real (((atom x A).prod L).prod (Layout.wire a b R)) U
-      - W {a,b} * log (Nat.card R)
+    let bill := p.real (((atom x A).prod L).prod (Layout.wire a b R)) U - W {a,b} * log (Nat.card R)
     bill ≤ p.real ((atom x A).prod L) T ∧
       bill ≤ p.real ((atom b A).prod L) T + (1-t) * c := by
   obtain ⟨B,_,_,f,g,hf,hg,hB,h⟩ := hc
@@ -122,9 +111,7 @@ lemma HasCut.pull (L : Layout S Y) (hT : T ≠ 0) (hU : U ≠ 0)
 
 variable {M : Type}
 open Function
-
-noncomputable def placed (L : Layout (S ⊕ M) X) (z : M → S) :=
-  L.map (Sum.elim id z)
+noncomputable def placed (L : Layout (S ⊕ M) X) (z : M → S) := L.map (Sum.elim id z)
 
 /-- A landscape realizable up to shift and scale; these are closed under splitting. -/
 def Billable (f : (M → S) → ℝ) : Prop :=
@@ -150,8 +137,7 @@ lemma HasCut.expensive (hk : 0 < k) (hT : T ≠ 0) (hi : Sum.inr i ∉ L.supp)
     (he : ↑(k * (f z₀ - ε) + r + W {a,b} * log (Nat.card R)) ≤
       p.val (((atom (z₀ i) A).prod (placed L z₀)).prod (Layout.wire a b R)) U) :
     ∃ g, Billable p g ∧ f z₀ ≤ g z₀ + ε ∧ Pull (fun x y => W {x,y}) i a b c f g := by
-  have hU : U ≠ 0 := fun h => (WithBot.bot_lt_coe _).not_ge
-    (he.trans_eq (p.val_eq_bot.mpr h))
+  have hU : U ≠ 0 := fun h => (WithBot.bot_lt_coe _).not_ge (he.trans_eq (p.val_eq_bot.mpr h))
   let L' (z : M → S) := ((atom (z i) A).prod (placed L z)).prod (Layout.wire a b R)
   let r' := r + W {a,b} * log (Nat.card R)
   let g z := (p.real (L' z) U - r') / k
@@ -179,8 +165,7 @@ lemma HasCut.expensive (hk : 0 < k) (hT : T ≠ 0) (hi : Sum.inr i ∉ L.supp)
 
 lemma pull_self (hk : 0 < k) (hi : Sum.inr i ∉ L.supp)
     (hf : ∀ z, p.real ((atom (z i) A).prod (placed L z)) T = k * f z + r)
-    (hc : W {a,b} * log (Nat.card A) ≤ k*c) :
-    Pull (fun x y => W {x,y}) i a b c f f := by
+    (hc : W {a,b} * log (Nat.card A) ≤ k*c) : Pull (fun x y => W {x,y}) i a b c f f := by
   intro z t ht hx
   dsimp [Between] at hx
   refine ⟨le_rfl, (mul_le_mul_iff_right₀ hk).mp ?_⟩
@@ -190,12 +175,10 @@ lemma pull_self (hk : 0 < k) (hi : Sum.inr i ∉ L.supp)
   rw [hf, h₂, hx.2] at h₁
   linarith only [h₁, mul_le_mul_of_nonneg_left hc (sub_nonneg.mpr ht.2)]
 
-lemma split_step [Nonempty A]
-    (hb : Billable p f) (hε : 0 < ε)
+lemma split_step [Nonempty A] (hb : Billable p f) (hε : 0 < ε)
     (hk : 0 < k) (hi : Sum.inr i ∉ L.supp)
     (hf : ∀ z, p.val ((atom (z i) A).prod (placed L z)) T = ↑(k * f z + r))
-    (s : Finset S) (ha : a ∈ s) (hb' : b ∈ s)
-    (hs : ((atom (z₀ i) A).prod (placed L z₀)).supp ⊆ s)
+    (s : Finset S) (ha : a ∈ s) (hb' : b ∈ s) (hs : ((atom (z₀ i) A).prod (placed L z₀)).supp ⊆ s)
     (hl : W s * log 2 ≤ k * ε) (c : ℝ) :
     ∃ g, Billable p g ∧ f z₀ ≤ g z₀ + ε ∧
       (Pull (fun x y => W {x,y}) i a b c f g ∨ Pull (fun x y => W {x,y}) i b a (-c) f g) := by
@@ -242,8 +225,7 @@ theorem splits : Splits (fun a b => W {a,b}) (Billable (M := M) p) := by
   have hl : W s * log 2 ≤ (n * k) * ε := by
     simpa only [mul_assoc] using ((div_lt_iff₀ (by positivity)).mp hn).le
   obtain ⟨A,Y,_,_,_,L',e,_,hi,hL⟩ := (L.pow n).exists_split (.inr i)
-  have he z : (placed L z).pow n =
-      ((atom (z i) A).prod (placed L' z)).comap e := by
+  have he z : (placed L z).pow n = ((atom (z i) A).prod (placed L' z)).comap e := by
     calc
       _ = placed (L.pow n) z := (Layout.map_pi ..).symm
       _ = _ := by rw [hL]; simp [placed]
@@ -255,15 +237,11 @@ theorem splits : Splits (fun a b => W {a,b}) (Billable (M := M) p) := by
       Function.comp_id, p.val_tpow, hf, ← WithBot.coe_nsmul, nsmul_eq_mul, mul_add, ← mul_assoc]
   · rw [← Layout.supp_comap _ e, ← he]
     intro x hx
-    have := (placed L z₀).supp_pow n hx
-    simp [s, this]
-
+    simp [s, ((placed L z₀).supp_pow n hx)]
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
-
 open OAI.NumberTheory.Transcendence.Tensor Joint
-
 variable {S M K X : Type} [DecidableEq S] [Field K] [Finite X] {W : Finset S → ℝ}
   {v : AbsoluteValue K ℝ} (p : Price W v)
 
@@ -277,8 +255,7 @@ public theorem real_between (L : Layout M X) (T : X → K) (a b z : M → S)
   · simp [hT]
   have hb : Billable p (fun x => p.real (L.map x) T) := by
     refine ⟨X, inferInstance, L.map Sum.inr, T, 1, 0, one_pos, fun x => ?_⟩
-    rw [one_mul, add_zero, placed, ← Layout.map_comp]
-    exact p.val_eq_real _ hT
+    simpa [one_mul, add_zero, placed, ← Layout.map_comp] using p.val_eq_real _ hT
   let modify (x : M → S) (i : M) := if i ∈ L.supp then x i else z i
   have he x : L.map (modify x) = L.map x := L.map_congr (fun i hi => ite_eq_left hi)
   rw [← he a, ← he b]
@@ -291,5 +268,4 @@ public theorem real_between (L : Layout M X) (T : X → K) (a b z : M → S)
   · intro i hi
     simp only [Set.Finite.mem_toFinset] at hi
     simp [modify, hi]
-
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

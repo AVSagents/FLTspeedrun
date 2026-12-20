@@ -1,12 +1,8 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
-
 public section
-
 namespace OAI.NumberTheory.Transcendence.Tensor.Layout
-
 /-- Present a finite, nonempty layout splitting off the leg at `i`. -/
 lemma exists_split {S X : Type} [Finite X] [Nonempty X] (L : Layout S X) (i : S) :
     ∃ (A Y : Type) (_ : Finite A) (_ : Finite Y) (_ : Nonempty A)
@@ -17,25 +13,19 @@ lemma exists_split {S X : Type} [Finite X] [Nonempty X] (L : Layout S X) (i : S)
   let e := L.legEquiv.trans (Equiv.piSplitAt i _)
   refine ⟨_, _, inferInstance, ?_, inferInstance, R, e, rfl, ?_, ?_⟩
   · exact Finite.of_surjective (Prod.snd ∘ e) (Prod.snd_surjective.comp e.surjective)
-  · rintro ⟨x,y,h⟩
-    exact h fun j hij => (j.property hij.symm).elim
+  · exact fun ⟨x,y,h⟩ => h fun j hij => (j.property hij.symm).elim
   · apply (local_equiv_iff _).mp
     exact Local.prod (L.at_coord i).local_atom (local_pi fun j => (L.at_coord j).local_atom)
 
 /-- Collapse all legs. -/
-lemma map_const {S I X : Type} (L : Layout S X) (a : I) :
-    L.map (fun _ => a) = atom a X := by
+lemma map_const {S I X : Type} (L : Layout S X) (a : I) : L.map (fun _ => a) = atom a X := by
   ext b x y
-  exact ⟨fun h e => L.separate fun s => h s e.symm,
-    fun h _ e => by rw [h e.symm]⟩
-
+  exact ⟨fun h e => L.separate fun s => h s e.symm, fun h _ e => by rw [h e.symm]⟩
 end OAI.NumberTheory.Transcendence.Tensor.Layout
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
-
 open OAI.NumberTheory.Transcendence.Tensor
 open Layout (atom)
-
 variable {S I K X Y : Type} [Field K] [Finite X] [Finite Y]
   {W : Finset S → ℝ} {v : AbsoluteValue K ℝ} (p : Price W v)
 
@@ -54,13 +44,10 @@ lemma real_on_comap (L : Layout S X) (e : Y ≃ X) (T : Y → K) :
     p.real (L.comap e) T = p.real L (T ∘ e.symm) := by
   simpa [Function.comp_def] using p.real_comap L (T ∘ e.symm) e
 
-private lemma log_card_nonneg (X : Type) : 0 ≤ Real.log (Nat.card X) := by
-  positivity
+private lemma log_card_nonneg (X : Type) : 0 ≤ Real.log (Nat.card X) := by positivity
 
 section general
-
 variable [DecidableEq S]
-
 lemma move_leg_left (L : Layout S Y) (T : X × Y → K) (a b : S) :
     |p.real ((atom a X).prod L) T - p.real ((atom b X).prod L) T| ≤
       W {a,b} * Real.log (Nat.card X) := by
@@ -84,8 +71,7 @@ lemma move_leg (L : Layout S X) (T : X × Y → K) (a b : S) :
   rw [h, p.real_on_comap, h, p.real_on_comap]
   exact p.move_leg_left ..
 
-lemma move_one (L : Layout I X) (T : X → K) (f g : I → S) (i : I)
-    (h : ∀ j ≠ i, f j = g j) :
+lemma move_one (L : Layout I X) (T : X → K) (f g : I → S) (i : I) (h : ∀ j ≠ i, f j = g j) :
     |p.real (L.map f) T - p.real (L.map g) T| ≤
       W {f i,g i} * Real.log (Nat.card (L.Leg i)) := by
   cases isEmpty_or_nonempty X with
@@ -95,8 +81,7 @@ lemma move_one (L : Layout I X) (T : X → K) (f g : I → S) (i : I)
   | inr hX =>
     obtain ⟨A,Y,_,_,_,R,e,hA,hR,hL⟩ := L.exists_split i
     rw [hA, hL]
-    have hfg : R.map f = R.map g :=
-      R.map_congr fun j hj => h j (ne_of_mem_of_not_mem hj hR)
+    have hfg : R.map f = R.map g := R.map_congr fun j hj => h j (ne_of_mem_of_not_mem hj hR)
     simp only [Layout.map_comap, Layout.map_prod, Layout.map_atom, p.real_on_comap, hfg]
     exact p.move_leg_left ..
 
@@ -106,14 +91,12 @@ lemma move_on (L : Layout I X) (T : X → K) (f g : I → S) (s : Finset I)
       ∑ i ∈ s, W {f i,g i} * Real.log (Nat.card (L.Leg i)) := by
   classical
   induction s using Finset.induction_on generalizing f with
-  | empty =>
-    rw [L.map_congr (fun i hi => h i hi (by simp)), sub_self, abs_zero, Finset.sum_empty]
+  | empty => rw [L.map_congr (fun i hi => h i hi (by simp)), sub_self, abs_zero, Finset.sum_empty]
   | @insert i s hi ih =>
     let k := Function.update f i (g i)
     have ki : k i = g i := Function.update_self ..
     have ko : ∀ j ≠ i, f j = k j := fun _ h => (Function.update_of_ne h ..).symm
-    have h' : ∀ j ∈ L.supp, j ∉ s → k j = g j := by
-      grind
+    have h' : ∀ j ∈ L.supp, j ∉ s → k j = g j := by grind
     rw [Finset.sum_insert hi]
     refine (abs_sub_le _ (p.real (L.map k) T) _).trans (add_le_add ?_ ?_)
     · rw [← ki]; exact p.move_one L T f k i ko
@@ -126,22 +109,18 @@ lemma move (L : Layout I X) (T : X → K) (f g : I → S) :
       ∑ i ∈ L.finite_supp.toFinset, W {f i,g i} * Real.log (Nat.card (L.Leg i)) :=
   p.move_on L T f g _ fun _ hi hn =>
     (hn (L.finite_supp.mem_toFinset.mpr hi)).elim
-
 end general
 
 /-- Continuity as placement varies. -/
 lemma continuous_real_map (p : PlanePrice v) (L : Layout I X) (T : X → K) :
     Continuous fun f => p.real (L.map f) T := by
   classical
-  apply continuous_iff_continuousAt.mpr
-  intro g
+  refine continuous_iff_continuousAt.mpr fun g => ?_
   apply tendsto_iff_dist_tendsto_zero.mpr
   simp only [Real.dist_eq]
   refine squeeze_zero (fun _ => abs_nonneg _) (fun f => p.move L T f g) ?_
   simp only [Flat.Cap.width_pair]
   have h : Continuous fun f : I → Plane =>
-      ∑ i ∈ L.finite_supp.toFinset, dist (f i) (g i) * Real.log (Nat.card (L.Leg i)) := by
-    fun_prop
+      ∑ i ∈ L.finite_supp.toFinset, dist (f i) (g i) * Real.log (Nat.card (L.Leg i)) := by fun_prop
   simpa using h.tendsto g
-
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

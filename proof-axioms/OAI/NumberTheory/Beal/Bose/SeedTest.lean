@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Bose.RadialBounds
 public import OAI.NumberTheory.Beal.Bose.ResidueLabels
 import OAI.NumberTheory.Beal.Bose.Newton
@@ -7,33 +6,26 @@ import OAI.NumberTheory.Beal.Bose.Newton
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
-
 open Cone ProbeCalculus Profile Filter
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-
 section
-
 variable {L : LocalModel B p} {I : Sector} {h s t : ℝ}
-variable {X Y : ι B → Type}
-variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
+variable {X Y : ι B → Type} [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
 variable {f g : ∀ i, X i → L.R i} {r : ∀ i, Y i → L.R i}
-
 theorem request_congr (he : ∀ᶠ i in U B, ∀ z, f i z = g i z) :
     request L I f h s = request L I g h s :=
   Probe.read_congr etype (he.mono fun _ hi => funext hi) _
 
 theorem comap_request (L : LocalModel B p) (I : Sector) (f : ∀ i, X i → L.R i) (h s : ℝ)
-    (k : ∀ i, Y i → X i) :
-    (request L I f h s).comap k = request L I (fun i z => f i (k i z)) h s :=
+    (k : ∀ i, Y i → X i) : (request L I f h s).comap k = request L I (fun i z => f i (k i z)) h s :=
   Read.comap_read (.of_forall fun _ => Env.local_atom.mpr Env.typed_atom) etype _
 
 theorem testPrice_equiv (e : ∀ i, Y i ≃ X i) (he : ∀ᶠ i in U B, ∀ z, f i (e i z) = r i z) :
     testPrice L I f h s = testPrice L I r h s := by
   rw [testPrice, testPrice, ← Read.cost_comap (iso_atom I e), comap_request, request_congr he]
 
-theorem request_const (x : ∀ i, L.R i) :
-    request L I (fun i (_ : X i) => x i) h s = ⊥ := by
+theorem request_const (x : ∀ i, L.R i) : request L I (fun i (_ : X i) => x i) h s = ⊥ := by
   refine Read.ext fun W y hy => ?_
   rw [request, World.sees_read etype, World.sees_bot]
   exact and_iff_left (W.has_const ..)
@@ -41,40 +33,33 @@ theorem request_const (x : ∀ i, L.R i) :
 theorem request_add (f g : ∀ i, X i → L.R i) :
     request L I (fun i z => f i z + g i z) h s ≤ request L I f h s ⊔ request L I g h s := by
   refine Read.le_iff.mpr fun W x => ?_
-  unfold request
-  rw [World.sees_sup, World.sees_read etype, World.sees_read etype, World.sees_read etype]
+  simp only [request, World.sees_sup, World.sees_read etype]
   exact fun hx => ⟨hx.1.1, hx.1.2.add hx.2.2⟩
 
 variable [Costs]
-
 theorem request_mul (f g : ∀ i, X i → L.R i) (hs : 0 ≤ s) (ht : 0 ≤ t) :
     request L I (fun i z => f i z * g i z) h (s+t) ≤ request L I f h s ⊔ request L I g h t := by
   refine Read.le_iff.mpr fun W x => ?_
-  unfold request
-  rw [World.sees_sup, World.sees_read etype, World.sees_read etype, World.sees_read etype]
+  simp only [request, World.sees_sup, World.sees_read etype]
   exact fun hx => ⟨hx.1.1, has_query_bilin Shape.mul hs ht hx.1.2 hx.2.2⟩
 
 theorem request_pow (f : ∀ i, X i → L.R i) (hs : 0 ≤ s) (n : ℕ) :
     request L I (fun i z => f i z ^ n) h (n*s) ≤ request L I f h s := by
   induction n with
-  | zero =>
-    simp [pow_zero, request_const]
+  | zero => simp [pow_zero, request_const]
   | succ n ih =>
     simp_rw [pow_succ, Nat.cast_succ, add_mul, one_mul]
-    exact (request_mul (fun i z => f i z ^ n) f (by positivity) hs).trans
-      (sup_le ih le_rfl)
+    exact (request_mul (fun i z => f i z ^ n) f (by positivity) hs).trans (sup_le ih le_rfl)
 
 /-- If auxiliary values depend just on a tap at the destination, we can
 query them. -/
-theorem request_le_tap {Z : ι B → Type} (x : ∀ i, X i → Z i) (y : ∀ i, Z i → L.R i)
-    (hs : 0 ≤ s) :
+theorem request_le_tap {Z : ι B → Type} (x : ∀ i, X i → Z i) (y : ∀ i, Z i → L.R i) (hs : 0 ≤ s) :
     request L I (fun i z => y i (x i z)) h s ≤ Read.tap (up h) x := by
   refine Read.le_iff.mpr fun W z => ?_
   rw [World.sees_tap, request, World.sees_read etype]
   rintro ⟨hz, ha⟩
   have ht := hz.typed (etype (f := fun i w => y i (x i w)))
-  have hle : radial L I h s ≤ Probe.tap 0 ⊔ Probe.tap (up h) :=
-    query_le_taps (S := Shape.id) hs
+  have hle : radial L I h s ≤ Probe.tap 0 ⊔ Probe.tap (up h) := query_le_taps (S := Shape.id) hs
   refine ⟨hz, World.Has.mono ?_ hle⟩
   rw [World.has_sup, World.has_tap, World.has_tap]
   exact ⟨⟨ht, hz.zero.map (fun i w => y i (x i w))⟩, ht, ha.map y⟩
@@ -84,62 +69,48 @@ theorem request_scale (f : ∀ i, X i → L.R i) {u : B} (hu : u ∈ L.O)
     (hk : L.av u = Real.exp (-t)) (hs : 0 ≤ s) :
     request L I (fun i z => L.red i u * f i z) h s = request L I f h (s+t) := by
   have hp : (radial L I h s).pull 0 (fun i => AddMonoidHom.mulLeft (L.red i u)) =
-      radial L I h (s+t) :=
-    pull_query_scale (S := Shape.id) hs hu hk
-  unfold request
-  rw [← hp, read_pull _ _ etype]
-  rfl
+      radial L I h (s+t) := pull_query_scale (S := Shape.id) hs hu hk
+  simp [request, ← hp, read_pull _ _ etype]
 
 section
-
-
-
 omit [Costs]
 omit [Field B] [CharZero B] [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
   [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)] in
 private theorem atom_prod :
     (fun i => Env.atom I (X i × Y i)) =
       fun i => (Env.atom I (X i)).prod (Env.atom I (Y i)) := by
-  funext i
-  ext J x y
+  ext i J x y
   simp [Prod.ext_iff, imp_and]
 
 theorem cost_request_fst (f : ∀ i, X i → L.R i) :
     (request L I (fun i (z : X i × Y i) => f i z.1) h s).cost = (request L I f h s).cost := by
   rw [← comap_request _ _ _ _ _ (fun _ => Prod.fst), atom_prod]
   exact Read.cost_left ..
-
-private theorem decouple {S : Test L.series I X} {T : Test L.series I Y}
-    {R : Test L.series I (fun i => X i × Y i)}
-    (ht : T.comap (fun _ => Prod.snd) ≤ R) (D : Test L.series I Y)
-    (hs : S.comap (fun _ => Prod.fst) ≤ R ⊔ D.comap (fun _ => Prod.snd)) :
-    S.cost + T.cost ≤ R.cost := by
-  revert R
-  unfold Test
-  rw [atom_prod]
-  exact fun h₁ h₂ => Read.cost_decouple h₁ D h₂
-
 end
 
 variable {q : ∀ i, X i × Y i → L.R i}
-
 /-- Joint lower bound. Product letter queries recover a second-letter query;
 and after adjoining the query on a factor depending on that second letter,
 they recover a first-letter query via multiplication. -/
 theorem testPrice_joint (hs : 0 < s) (ht : 0 < t)
-    (hr : request L I (fun i z => r i z.2) h t ≤ request L I q h s)
-    (d : ∀ i, Y i → L.R i)
+    (hr : request L I (fun i z => r i z.2) h t ≤ request L I q h s) (d : ∀ i, Y i → L.R i)
     (hd : ∀ᶠ i in U B, ∀ z, q i z * d i z.2 = f i z.1) :
     testPrice L I f h s + testPrice L I r h t ≤ testPrice L I q h s := by
   rw [← Asymptotic.const_le (u := U B), map_add, ← cost_request _ _ _ _ hs,
     ← cost_request _ _ _ _ ht, ← cost_request _ _ _ _ hs]
-  refine decouple ?_ (request L I d h 0) ?_
-  · rwa [comap_request]
-  · rw [comap_request, comap_request, ← request_congr hd]
+  have ht' : (request L I r h t).comap (fun _ => Prod.snd) ≤ request L I q h s := by
+    rwa [comap_request]
+  have hs' : (request L I f h s).comap (fun _ => Prod.fst) ≤
+      request L I q h s ⊔ (request L I d h 0).comap (fun _ => Prod.snd) := by
+    rw [comap_request, comap_request, ← request_congr hd]
     simpa using request_mul (I := I) (h := h) q (fun i z => d i z.2) hs.le (le_refl 0)
+  generalize request L I q h s = R at ht' hs' ⊢
+  revert R
+  unfold Test
+  rw [atom_prod]
+  exact fun _ h₁ h₂ => Read.cost_decouple h₁ (request L I d h 0) h₂
 
-theorem testPrice_recover (hs : 0 < s)
-    (d : ∀ i, Y i → L.R i)
+theorem testPrice_recover (hs : 0 < s) (d : ∀ i, Y i → L.R i)
     (hd : ∀ᶠ i in U B, ∀ z, q i z * d i z.2 = f i z.1) :
     testPrice L I f h s ≤ testPrice L I q h s := by
   refine (le_add_of_nonneg_right (testPrice_nonneg L I (fun i (_ : Y i) => 0) h hs)).trans
@@ -147,42 +118,33 @@ theorem testPrice_recover (hs : 0 < s)
   simp [request_const]
 
 /-- Adding precision noise. -/
-theorem testPrice_noise (hs : 0 < s) (ht : 0 < t)
-    (g : ∀ i, X i × Y i → L.R i) {u : B}
+theorem testPrice_noise (hs : 0 < s) (ht : 0 < t) (g : ∀ i, X i × Y i → L.R i) {u : B}
     (hu : u ∈ L.O) (hk : L.av u = Real.exp (-t))
     (hq : ∀ᶠ i in U B, ∀ z, q i z = f i z.1 + L.red i u * g i z) :
     testPrice L I q h s ≤ testPrice L I f h s + boseCost h t := by
-  have ha : request L I q h s ≤
-      request L I (fun i z => f i z.1) h s ⊔ request L I g h (s+t) := by
-    rw [request_congr hq, ← request_scale g hu hk hs.le]
-    exact request_add _ _
+  have ha : request L I q h s ≤ request L I (fun i z => f i z.1) h s ⊔ request L I g h (s+t) := by
+    simpa [request_congr hq, ← request_scale g hu hk hs.le] using request_add _ _
   have hb := ((request_ub L I g h (add_pos hs ht)).sup_left _).mono ha le_rfl
   have hc := hb.cost
   rw [sup_bot_eq, cost_request_fst, cost_request _ _ _ _ hs,
     cost_request _ _ _ _ hs, ← map_add, Asymptotic.const_le] at hc
   exact hc.trans (add_le_add le_rfl ((pot_anti L I h ht (le_add_of_nonneg_left hs.le)).trans
     (pot_le _ _ _ ht)))
-
 end
 
 section
-
 open Real Topology
 variable [Costs] (L : LocalModel B p) {h s : ℝ}
 variable {G : ι B → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
 variable {m : ℕ}
-
 section Lower
-
 open BoseSlice Finset
-
 variable (I : Sector) (f : ∀ i, G i →+ L.R i)
 variable {x : ∀ i, Fin m → L.R i}
 variable (hx : ∀ᶠ i in U B, ∀ j, x i j ∈ Set.range (f i))
 variable (hsep : ∀ᶠ i in U B,
   Pairwise fun j k => L.av (L.lift i (x i j) - L.lift i (x i k)) = 1)
 include hx hsep
-
 theorem testPrice_lower (hm : 0 < m) (hh : 0 < h) (hs : 0 < s) :
     boseCost (I.mass*h) s - boseCost (I.mass*h) (m*s) ≤ testPrice L I (fun i => f i) h s := by
   refine lower (mul_pos I.mass_pos hh) hs hm (fun n D _ => ?_)
@@ -191,8 +153,7 @@ theorem testPrice_lower (hm : 0 < m) (hh : 0 < h) (hs : 0 < s) :
   have hu (j) : (r j).UB ⊥ (Asymptotic.const (U B) (testPrice L I (fun i => f i) h s)) :=
     request_ub_of_range L f (hx.mono fun _ hi _ => hi _) h hs
   have hup := Read.ub_finset_sup (d := univ) (fun j _ => hu j)
-  have ha : (Read.tap (up h) (fun _ => id)).UB (univ.sup r)
-      (Asymptotic.const (U B) (D.val*s)) := by
+  have ha : (Read.tap (up h) (fun _ => id)).UB (univ.sup r) (Asymptotic.const (U B) (D.val*s)) := by
     rw [← Asymptotic.mk_const]
     refine (Read.realizes_tap ..).ub
       (Read.realizes_finset_sup (fun j _ => realizes_ask_lift (f := lab j) hs.le etype)) ?_
@@ -202,11 +163,9 @@ theorem testPrice_lower (hm : 0 < m) (hh : 0 < h) (hs : 0 < s) :
   rw [cost_tap L hh.le, sum_const, ← map_nsmul, ← map_add] at hfin
   rw [← Asymptotic.const_le (u := U B)]
   simpa [add_comm] using hfin
-
 end Lower
 
 open Seed
-
 omit [Costs] in
 theorem eventually_sep {x : Fin m → B} (hx : ∀ j, x j ∈ L.O)
     (hsep : Pairwise fun j k => L.av (x j - x k) = 1) :
@@ -221,8 +180,7 @@ theorem tends_tail (p : Nat.Primes) (d : ℝ) (hs : 0 < s) :
   (boseCost_tendsto_atTop d).comp
     ((tendsto_natCast_atTop_atTop.comp (tends_q p)).atTop_mul_const' hs)
 
-theorem pot_lower (I : Sector) (hh : 0 < h) (hs : 0 < s) :
-    boseCost (I.mass*h) s ≤ L.pot I h s := by
+theorem pot_lower (I : Sector) (hh : 0 < h) (hs : 0 < s) : boseCost (I.mass*h) s ≤ L.pot I h s := by
   obtain ⟨emb⟩ := L.hasQbar
   rw [← testPrice_id _ _ _ hs.le, ← sub_zero (boseCost _ _)]
   refine le_of_tendsto' (tendsto_const_nhds.sub (tends_tail p (I.mass*h) hs)) fun n => ?_
@@ -258,13 +216,11 @@ theorem pot_scale (I : Sector) (h : ℝ) (hs : 0 < s) {t : ℝ} (ht : 0 < t) :
     L.pot I (t*h) (t*s) = t * L.pot I h s := by
   rcases le_total t 1 with ht1|ht1
   · exact pot_scale_small L I h hs ht ht1
-  have he := pot_scale_small L I (t*h) (mul_pos ht hs) (inv_pos.mpr ht)
-    (inv_le_one_of_one_le₀ ht1)
+  have he := pot_scale_small L I (t*h) (mul_pos ht hs) (inv_pos.mpr ht) (inv_le_one_of_one_le₀ ht1)
   grind
 
 /-- Curvature is dominated by total curvature. -/
-theorem pot_curvature (I : Sector) (h k : ℝ) (hs : 0 < s)
-    {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) :
+theorem pot_curvature (I : Sector) (h k : ℝ) (hs : 0 < s) {t : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) :
     (1-t)*L.pot I h s + t*L.pot I k s - L.pot I ((1-t)*h+t*k) s ≤
       (1-t)*boseCost h s + t*boseCost k s - boseCost ((1-t)*h+t*k) s :=
   ((((angular_pot L h hs).mul _).add ((angular_pot L k hs).mul _)).sub
@@ -274,8 +230,7 @@ theorem pot_curvature (I : Sector) (h k : ℝ) (hs : 0 < s)
         (tends_pot L _ hs)) I
 
 /-- Bound for the gap of a pullback containing distinct residue labels. -/
-theorem testPrice_gap (I : Sector) (f : ∀ i, G i →+ L.R i)
-    {x : ∀ i, Fin m → L.R i}
+theorem testPrice_gap (I : Sector) (f : ∀ i, G i →+ L.R i) {x : ∀ i, Fin m → L.R i}
     (hx : ∀ᶠ i in U B, ∀ j, x i j ∈ Set.range (f i))
     (hsep : ∀ᶠ i in U B, Pairwise fun j k => L.av (L.lift i (x i j) - L.lift i (x i k)) = 1)
     (hm : 0 < m) (hh : 0 < h) (hs : 0 < s) :
@@ -286,26 +241,18 @@ theorem testPrice_gap (I : Sector) (f : ∀ i, G i →+ L.R i)
   exact ((angular_pot L h hs).sub (angular_testPrice L f h hs)).le_of_tendsto
     (fun J => sub_nonneg.mpr (testPrice_le L J _ _ hs))
     (fun J => sub_le_sub le_rfl (testPrice_lower L J f hx hsep hm hh hs)) hlim I
-
 end
 
 open Real Topology Seed
-
 /-! ## Teichmüller labels on a finite slot -/
 
 variable (L : LocalModel B p) (I : Sector) {h s : ℝ}
 variable {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
 variable (emb : A →+* B)
-
 section Slot
 variable [Costs] (n : ℕ)
-
-abbrev teichLabel (i : ι B) (z : Fin (q p n)) : L.R i :=
-  L.red i (emb (teich A z))
-
-abbrev slotLabel (i : ι B) (z : Fin (q p n)) : L.R i :=
-  L.red i (emb (slot A z))
-
+abbrev teichLabel (i : ι B) (z : Fin (q p n)) : L.R i := L.red i (emb (teich A z))
+abbrev slotLabel (i : ι B) (z : Fin (q p n)) : L.R i := L.red i (emb (slot A z))
 private theorem teich_aux (hh : 0 < h) (hs : 0 < s) :
     L.pot I h s - boseCost h (q p n * s) ≤
       testPrice L I (teichLabel L emb n) h s + boseCost h (-log (L.av p.val)) := by
@@ -346,25 +293,20 @@ theorem teich_bound (hh : 0 < h) (hs : 0 < s) :
 
 section Bit
 variable {m : ℕ} [NeZero m]
-
 private def bit (z : Fin m) : Bool := decide (z = 0)
-
-private def fee (m : ℕ) (b : Bool) : ℝ :=
-  -log (if b then (m : ℝ)⁻¹ else 1 - (m : ℝ)⁻¹)
+private def fee (m : ℕ) (b : Bool) : ℝ := -log (if b then (m : ℝ)⁻¹ else 1 - (m : ℝ)⁻¹)
 
 section
 omit [Costs]
 omit [NeZero m] in
-private theorem fee_budget (hm : 1 < m) (a : Finset Bool) :
-    ∑ b ∈ a, exp (-fee m b) ≤ 1 := by
+private theorem fee_budget (hm : 1 < m) (a : Finset Bool) : ∑ b ∈ a, exp (-fee m b) ≤ 1 := by
   refine (Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ a)
     (fun _ _ _ => (exp_pos _).le)).trans ?_
   have h : 0 < 1 - (m:ℝ)⁻¹ := sub_pos.mpr (inv_lt_one_of_one_lt₀ (by exact_mod_cast hm))
   rw [Fintype.sum_bool]
   simp [fee, -Real.log_inv, exp_log h, exp_log (show 0 < (m:ℝ)⁻¹ by positivity)]
 
-private theorem fee_mean (hm : 1 < m) :
-    (∑' z : Fin m, fee m (bit z)) / m = bitFee m := by
+private theorem fee_mean (hm : 1 < m) : (∑' z : Fin m, fee m (bit z)) / m = bitFee m := by
   cases m with
   | zero => omega
   | succ m =>
@@ -387,7 +329,6 @@ private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
     (negMulLog_nonneg (sub_nonneg.mpr hm') (sub_le_self _ h₀))
   exact ha.weaken (Asymptotic.const_le.mpr (mul_le_mul_of_nonneg_right
     (mul_le_of_le_one_left hh I.mass_le_one) hb))
-
 end
 end Bit
 
@@ -432,16 +373,13 @@ theorem tends_slot (hh : 0 < h) (hs : 0 < s) :
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le ht tendsto_const_nhds
     (fun n => sub_le_iff_le_add.mpr (slot_bound _ _ emb n hh hs))
     (fun _ => testPrice_le _ _ _ _ hs)
-
 end Slot
 
 /-! ## Passing from one slot to the product seed -/
 
 variable {b : ℝ}
-
 omit [CharZero A] [IsAlgClosed A] in
-theorem eventually_root {x : A} (hx : IsOfFinOrder x) :
-    ∀ᶠ i in U B, emb x ∈ L.S i := by
+theorem eventually_root {x : A} (hx : IsOfFinOrder x) : ∀ᶠ i in U B, emb x ∈ L.S i := by
   obtain ⟨n,hn,h⟩ := hx.exists_pow_eq_one
   exact L.eventually_mem_S (L.mem_O_of_isIntegral (IsIntegral.of_pow hn
     (by rw [← map_pow, h, map_one]; exact isIntegral_one)))
@@ -451,9 +389,7 @@ theorem inv_finOrder {x : A} (hx : IsOfFinOrder x) : IsOfFinOrder x⁻¹ := by
   obtain ⟨n, hn, he⟩ := hx.exists_pow_eq_one
   exact isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hn, by rw [inv_pow, he, inv_one]⟩
 
-abbrev seedLabel (b : ℝ) (i : ι B) (x : Seed b) : L.R i :=
-  L.red i (emb (Seed.value A x))
-
+abbrev seedLabel (b : ℝ) (i : ι B) (x : Seed b) : L.R i := L.red i (emb (Seed.value A x))
 private theorem seed_slot [Costs] (hp : p.val < cutoff b) (h : ℝ) (hs : 0 < s) :
     testPrice L I (slotLabel L emb (cutoff b)) h s ≤ testPrice L I (seedLabel L emb b) h s := by
   classical
@@ -472,10 +408,8 @@ private theorem seed_slot [Costs] (hp : p.val < cutoff b) (h : ℝ) (hs : 0 < s)
       (Equiv.piSplitAt j X).apply_symm_apply z
     exact congrArg (fun w => slot A w.1 * r w.2) eq
   rw [testPrice_equiv (fun _ => e) (.of_forall fun _ _ => rfl)]
-  refine testPrice_recover hs (Y := fun _ => Y)
-    (fun i y => L.red i (emb (r y)⁻¹)) ?_
-  apply eventually_all.mpr
-  intro z
+  refine testPrice_recover hs (Y := fun _ => Y) (fun i y => L.red i (emb (r y)⁻¹)) ?_
+  refine eventually_all.mpr fun z => ?_
   filter_upwards [eventually_root L emb (Seed.value_finOrder A (e z)),
     eventually_root L emb (inv_finOrder (hr z.2))] with i hv hu
   rw [seedLabel, slotLabel, ← L.red_mul hv hu, ← map_mul, he z, mul_assoc,
@@ -493,36 +427,30 @@ theorem seed_bound [Costs] (h b : ℝ) (hs : 0 < s) :
     rw [max_eq_left hh.le]
     exact (slot_bound L I emb (cutoff b) hh hs).trans
       (add_le_add (seed_slot L I emb hp h hs) le_rfl)
-  next =>
-    exact (pot_le _ _ _ hs).trans (le_add_of_nonneg_left (testPrice_nonneg _ _ _ _ hs))
+  next => exact (pot_le _ _ _ hs).trans (le_add_of_nonneg_left (testPrice_nonneg _ _ _ _ hs))
 
 theorem ask_seed [Costs] (h b : ℝ) (hs : 0 < s) :
     (L.ask I 0 (up h) s).cap 0 ≤
       (request L I (seedLabel L emb b) h s).cost +
         Asymptotic.const (U B) (Seed.loss p h b s) := by
   change (radial L I h s).cap 0 ≤ _
-  rw [Probe.cap_zero, len_radial _ _ _ hs, cost_request _ _ _ _ hs,
-    ← map_add, Asymptotic.const_le]
+  rw [Probe.cap_zero, len_radial _ _ _ hs, cost_request _ _ _ _ hs, ← map_add, Asymptotic.const_le]
   exact seed_bound _ _ emb h b hs
 
 theorem tends_seed_loss {Z : Type} {z : Filter Z} (p : Nat.Primes) (h : ℝ)
-    {b s : Z → ℝ} (hb : Tendsto b z atTop)
-    {c : ℝ} (hc : 0 < c) (hs : ∀ᶠ i in z, c ≤ b i * s i) :
+    {b s : Z → ℝ} (hb : Tendsto b z atTop) {c : ℝ} (hc : 0 < c) (hs : ∀ᶠ i in z, c ≤ b i * s i) :
     Tendsto (fun i => Seed.loss p h (b i) (s i)) z (𝓝 0) := by
   let m i := q p (cutoff (b i))
   have hcut := tends_cutoff.comp hb
   have ht : Tendsto (fun i => (m i : ℝ)*s i) z atTop := by
-    apply tendsto_atTop.mpr
-    intro a
-    have h0 : Tendsto (fun i => a*b i / m i) z (𝓝 0) := by
-      simpa only [mul_div_assoc, m, Function.comp_def, mul_zero] using
-        ((tends_div_q p).comp hb).const_mul a
-    filter_upwards [h0.eventually (gt_mem_nhds hc), hs,
-      hb.eventually (eventually_gt_atTop 0)] with i hi hsi hbi
-    have hm : 0 < (m i : ℝ) := by exact_mod_cast NeZero.pos (q p (cutoff (b i)))
-    rw [← mul_le_mul_iff_of_pos_right hbi]
-    exact ((div_le_iff₀ hm).mp ((show a*b i / m i < c from hi).le.trans hsi)).trans_eq
-      (by ring)
+    have pos := hb.eventually (eventually_gt_atTop 0)
+    have ratio : Tendsto (fun i => b i / m i) z (𝓝[>] 0) :=
+      tendsto_nhdsWithin_iff.mpr ⟨(tends_div_q p).comp hb,
+        pos.mono fun i hi => div_pos hi (Nat.cast_pos.mpr (NeZero.pos _))⟩
+    refine tendsto_atTop_mono' z ?_ ((tendsto_inv_nhdsGT_zero.comp ratio).atTop_mul_const hc)
+    filter_upwards [pos, hs] with i hi hsi
+    rw [Function.comp_apply, inv_div, div_mul_eq_mul_div, div_le_iff₀ hi, mul_assoc, mul_comm (s i)]
+    exact mul_le_mul_of_nonneg_left hsi (Nat.cast_nonneg _)
   have hz := ((boseCost_tendsto_atTop h).comp ht).add
     ((tends_bitFee.comp ((tends_q p).comp hcut)).const_mul (max h 0))
   rw [mul_zero, zero_add] at hz
@@ -530,5 +458,4 @@ theorem tends_seed_loss {Z : Type} {z : Filter Z} (p : Nat.Primes) (h : ℝ)
   filter_upwards [hcut.eventually (eventually_gt_atTop p.val)] with i hi
   rw [Seed.loss, ite_eq_left (show p.val < cutoff (b i) from hi)]
   rfl
-
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

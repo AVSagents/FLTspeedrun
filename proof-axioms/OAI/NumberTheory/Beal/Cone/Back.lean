@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Ordinary
 import OAI.NumberTheory.Beal.Gauss.Diagonal
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
@@ -8,14 +7,10 @@ public import OAI.NumberTheory.Beal.Cone.Rear
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone.Proof
-
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
-
 section
-
 variable {L : PriceModel} {X : Type} {t : ℝ} {b₀ b₁ bm : Body L X}
-
 private abbrev mix (t : ℝ) (a : Plane × Plane) := (1-t) • a.1 + t • a.2
 
 /-- Three bodies have representatives with sites and diagonal penalties interpolating
@@ -34,13 +29,10 @@ private theorem slide_witness (hs : Slide t b₀ b₁ bm) :
     let diag (a : Plane) := (a,a)
     refine ⟨_,inferInstance,b.out.lay.map diag,α,α,α,fun _ => 1,fun _ => 1,?_,?_,?_,
       by simp,by simp,Layout.pure_const ..,Layout.pure_const ..,by simp,by simp,by simp⟩
-    · rw [← Layout.map_comp, show Prod.fst ∘ diag = id from rfl, Layout.map_id]
-      exact b.out_gen
-    · rw [← Layout.map_comp, show Prod.snd ∘ diag = id from rfl, Layout.map_id]
-      exact b.out_gen
+    · simpa [← Layout.map_comp, show Prod.fst ∘ diag = id from rfl, Layout.map_id] using b.out_gen
+    · simpa [← Layout.map_comp, show Prod.snd ∘ diag = id from rfl, Layout.map_id] using b.out_gen
     · have he : mix t ∘ diag = id := by funext a; simp [mix,diag, ← add_smul]
-      rw [← Layout.map_comp, he, Layout.map_id]
-      exact b.out_gen
+      simpa only [← Layout.map_comp, he, Layout.map_id] using b.out_gen
   | add _ _ ih₁ ih₂ =>
     obtain ⟨I,_,D,u₀,u₁,um,d₀,d₁,g₀,g₁,gm,e₀,e₁,h₀,h₁,n₀,n₁,h⟩ := ih₁
     obtain ⟨J,_,D',u₀',u₁',um',d₀',d₁',g₀',g₁',gm',e₀',e₁',h₀',h₁',n₀',n₁',h'⟩ := ih₂
@@ -66,18 +58,13 @@ private theorem slide_witness (hs : Slide t b₀ b₁ bm) :
     obtain ⟨I,_,D,u₀,u₁,um,d₀,d₁,g₀,g₁,gm,e₀,e₁,h₀,h₁,h⟩ := ih
     let f (x : Plane × Plane) := (x.1+a,x.2+p)
     refine ⟨I,inferInstance,D.map f,u₀,u₁,um,d₀,d₁,?_,?_,?_,e₀,e₁,h₀.map f,h₁.map f,h⟩
-    · rw [← Layout.map_comp, show Prod.fst ∘ f = (· + a) ∘ Prod.fst from rfl, Layout.map_comp]
-      exact g₀.map _
-    · rw [← Layout.map_comp, show Prod.snd ∘ f = (· + p) ∘ Prod.snd from rfl, Layout.map_comp]
-      exact g₁.map _
-    · have he : mix t ∘ f = (· + mix t (a,p)) ∘ mix t := by
-        funext x; simp only [Function.comp_apply,mix,f,smul_add]; exact add_add_add_comm ..
-      rw [← Layout.map_comp,he,Layout.map_comp]
-      exact gm.map _
+    · simpa only [Body.shift, Fam.map, ← Layout.map_comp, Function.comp_def, f] using g₀.map (· + a)
+    · simpa only [Body.shift, Fam.map, ← Layout.map_comp, Function.comp_def, f] using g₁.map (· + p)
+    · simpa only [Body.shift, Fam.map, ← Layout.map_comp, Function.comp_def, f,
+        mix, smul_add, add_add_add_comm] using gm.map (· + mix t (a,p))
   | @leg X I _ _ _ _ f c₀ c₁ cm a p n₀ n₁ nm g₀ g₁ gm h =>
     let u (c : I → L.K) (x : X) (i : I) := c i * f i x
-    have e (c : I → L.K) (x : X) (i : I) : u c x i = u cm x i * (c i / cm i) := by
-      grind
+    have e (c : I → L.K) (x : X) (i : I) : u c x i = u cm x i * (c i / cm i) := by grind
     refine ⟨I,inferInstance,.atom (a,p) _,u c₀,u c₁,u cm,_,_,?_,?_,?_,e c₀,e c₁,
       (Layout.at_atom _ _).pure,(Layout.at_atom _ _).pure,
       fun i => div_ne_zero (n₀ _) (nm _),fun i => div_ne_zero (n₁ _) (nm _),?_⟩
@@ -96,32 +83,25 @@ theorem slide_ord [Finite X] (hs : Slide t b₀ b₁ bm) (ht : t ∈ Set.Icc 0 1
   let := Fintype.ofFinite X
   rw [ord_eq gm,ord_eq g₀,ord_eq g₁]
   let T (u : X → I → L.K) (i : I) := ∑ᶠ x, u x i
-  have et {u : X → I → L.K} {d : I → L.K}
-      (e : ∀ x i, u x i = um x i * d i) : T u = T um * d := by
+  have et {u : X → I → L.K} {d : I → L.K} (e : ∀ x i, u x i = um x i * d i) : T u = T um * d := by
     funext i; simp only [T,e,Pi.mul_apply,finsum_eq_sum_of_fintype,Finset.sum_mul]
-  change L.price.real _ (T um) ≤
-    (1-t) * L.price.real _ (T u₀) + t * L.price.real _ (T u₁)
+  change L.price.real _ (T um) ≤ (1-t) * L.price.real _ (T u₀) + t * L.price.real _ (T u₁)
   rw [et e₀, et e₁]
   exact L.core.diag D _ _ _ ht h₀ h₁ n₀ n₁ h
-
 end
 
 variable {L : PriceModel} {X Y Z : Type}
-
 section
-
 section
 variable {b c : Body L X}
 variable {t u : Fam L.K X}
-
 /-- Feed through a tensor `A`: if a family available from body `c` gets converted
 to body `b` upon contraction with `A`, the price of using `b` instead of `c` is
 at most the price of `A`. -/
 theorem frame_contract [Fintype u.idx]
     (ht : b.Gen t) (hu : c.out.Sim L.int u) (A : u.idx × t.idx → L.K)
     (e : ∀ x j, t.coeff x j = ∑ i, u.coeff x i * A (i,j))
-    {d : ℝ} (hd : L.price.val (u.lay.prod t.lay) A ≤ ↑d) :
-    b.FrameLE c d := by
+    {d : ℝ} (hd : L.price.val (u.lay.prod t.lay) A ≤ ↑d) : b.FrameLE c d := by
   intro Y _ _ f s hs
   rw [← WithBot.coe_le_coe, WithBot.coe_add,
     ← val_ord (s.out_gen.add (ht.comap f)) (hs.add_right _),
@@ -139,15 +119,13 @@ theorem frame_contract [Fintype u.idx]
     rw [Finset.sum_comm]
 
 /-- A separating body is powerful enough to produce anything for finite cost. -/
-theorem exists_frame [Finite X] (hc : c.Sep) (b : Body L X) :
-    ∃ d, b.FrameLE c d := by
+theorem exists_frame [Finite X] (hc : c.Sep) (b : Body L X) : ∃ d, b.FrameLE c d := by
   obtain ⟨V,hV,hs⟩ := sep_sim_view c.out_gen hc
   let := Fintype.ofFinite V.Space
   refine ⟨_,frame_contract b.out_gen hs ((Fam.view L.K V).tmul b.out).total ?_
     (L.price.val_le_real ..)⟩
   intro x j
-  rw [← Fam.total_view_tmul_encode b.out hV x j]
-  simp [Fam.view,Fam.basis]
+  simp [← Fam.total_view_tmul_encode b.out hV x j, Fam.view,Fam.basis]
 
 theorem frame_shift {d : ℝ} (h : b.FrameLE c d) (a : Plane) :
     (b.shift a).FrameLE (c.shift a) d := by
@@ -162,15 +140,12 @@ theorem frame_sum {I : Type*} (s : Finset I) {b c : I → Body L X} {d : I → �
   induction s using Finset.induction_on with
   | empty => simp [FrameLE]
   | @insert i s hi ih =>
-    simp only [Finset.sum_insert hi]
-    exact (h i (by simp)).add (ih (fun j hj => h j (by simp [hj])))
-
+    simpa [Finset.sum_insert hi] using (h i (by simp)).add (ih (fun j hj => h j (by simp [hj])))
 end
 
 section
 variable {I : Type}
 variable {M N : Leg L X} {f g : I → X → L.K} {a p : Plane}
-
 private theorem sim_atSite [Finite I] (a : Plane) (hg : ∀ i, g i ∈ M.space) :
     (M.atSite a).out.Sim L.int (Fam.atom a g) := by
   obtain ⟨_,_,h⟩ := M.exists_gen
@@ -206,12 +181,10 @@ private theorem send [Fintype I] (hf : M.Gen f) (d : I → L.K)
     (hg : ∀ i, g i ∈ N.space) (e : ∀ i x, f i x = g i x * d i)
     {r : ℝ} (hr : soft (dist a p) (fun i => logBot (L.av (d i))) ≤ ↑r) :
     (M.atSite p).FrameLE (N.atSite a) r := by
-  refine frame_contract (hf.atSite p) (sim_atSite a hg) _ ?_
-    ((diag a p d).trans_le hr)
+  refine frame_contract (hf.atSite p) (sim_atSite a hg) _ ?_ ((diag a p d).trans_le hr)
   simp [Fam.atom,e]
 
-theorem leg_discount (a : Plane) (u : L.K) (hu : u ≠ 0)
-    (h : ∀ f ∈ M.space, u • f ∈ N.space) :
+theorem leg_discount (a : Plane) (u : L.K) (hu : u ≠ 0) (h : ∀ f ∈ M.space, u • f ∈ N.space) :
     (M.atSite a).FrameLE (N.atSite a) (-Real.log (L.av u)) := by
   obtain ⟨_,_,hf⟩ := M.exists_gen
   refine send hf (fun _ => u⁻¹) (fun i => h _ (hf.mem i)) ?_ ?_
@@ -222,8 +195,7 @@ theorem leg_discount (a : Plane) (u : L.K) (hu : u ≠ 0)
 
 theorem wire [Finite X] [Fintype I] (hg : M.Gen f) (v : X → Y)
     (hv : ∀ x x', v x = v x' → ∀ i, f i x = f i x')
-    (s : I → ℝ) (hs : ∀ i x, L.av (f i x) ≤ Real.exp (-s i))
-    (hne : a ≠ p) :
+    (s : I → ℝ) (hs : ∀ i x, L.av (f i x) ≤ Real.exp (-s i)) (hne : a ≠ p) :
     (tap L a v + M.atSite p).FrameLE (tap L a v)
       (dist a p * Real.log (∑ i, Real.exp (-s i / dist a p))) := by
   suffices h : (M.atSite p).FrameLE ((Leg.tap L v).atSite a)
@@ -232,8 +204,7 @@ theorem wire [Finite X] [Fintype I] (hg : M.Gen f) (v : X → Y)
   choose d hd using fun i => L.onto _ (Real.exp_pos (-s i))
   refine send hg d (g := fun i x => f i x / d i) ?_ ?_ ?_
   · refine fun i => ⟨fun x => L.mem_int.mpr ?_, fun x y h => by simp only [hv x y h]⟩
-    rw [map_div₀, hd]
-    exact (div_le_one (Real.exp_pos _)).mpr (hs i x)
+    simpa [map_div₀, hd] using (div_le_one (Real.exp_pos _)).mpr (hs i x)
   · intro i x; rw [div_mul_cancel₀]
     exact L.av.ne_zero_iff.mp (by rw [hd]; positivity)
   · simp only [hd,logBot_exp]
@@ -241,33 +212,24 @@ theorem wire [Finite X] [Fintype I] (hg : M.Gen f) (v : X → Y)
     · rw [soft_empty]; exact bot_le
     · exact (soft_real (dist_ne_zero.mpr hne) (fun i => -s i)).le
 
-theorem frame_tap [Finite X] [Finite Y] [Nonempty Y]
-    (v : X → Y) (a p : Plane) :
+theorem frame_tap [Finite X] [Finite Y] [Nonempty Y] (v : X → Y) (a p : Plane) :
     (tap L p v).FrameLE (tap L a v) (dist a p * Real.log (Nat.card Y)) := by
   let := Fintype.ofFinite Y
   rw [← Leg.tap_atSite, ← Leg.tap_atSite]
   refine send Leg.gen_tap (fun _ => 1) Leg.gen_tap.mem (by simp) ?_
   simp [soft_const,Nat.card_eq_fintype_card]
-
 end
 
 section
 variable {b c d : Body L X}
-
 /-- `b` holds `c`, i.e., absorbs a copy. -/
 @[expose] def Holds (b c : Body L X) : Prop := b+c ≤ b
-
 theorem Holds.eq (h : Holds b c) : b+c = b := le_antisymm h (b.le_add c)
-
-theorem Holds.mono (h : Holds b c) (hd : d ≤ c) : Holds b d :=
-  (add_le_add le_rfl hd).trans h
-
+theorem Holds.mono (h : Holds b c) (hd : d ≤ c) : Holds b d := (add_le_add le_rfl hd).trans h
 theorem Holds.add (h : Holds b c) (k : Holds b d) : Holds b (c+d) := by
   rw [Holds,← add_assoc,h.eq]; exact k
 
-theorem Holds.left (h : Holds b c) (d : Body L X) : Holds (d+b) c := by
-  rw [Holds,add_assoc,h.eq]
-
+theorem Holds.left (h : Holds b c) (d : Body L X) : Holds (d+b) c := by rw [Holds,add_assoc,h.eq]
 theorem Holds.right (h : Holds b c) (d : Body L X) : Holds (b+d) c := by
   rw [add_comm]; exact h.left _
 
@@ -278,33 +240,25 @@ theorem Holds.shift (h : Holds b c) (p : Plane) : Holds (b.shift p) (c.shift p) 
   rw [Holds,← add_shift,h.eq]
 
 theorem Holds.in_sum {I : Type*} {s : Finset I} {v : I → Body L X}
-    {i : I} (h : Holds (v i) c) (hi : i ∈ s) :
-    Holds (∑ i ∈ s, v i) c := by
+    {i : I} (h : Holds (v i) c) (hi : i ∈ s) : Holds (∑ i ∈ s, v i) c := by
   rw [← Finset.add_sum_erase _ _ hi]; exact h.right _
 
 variable [Finite X] {p : Plane} {S : Finset Plane} {f : X → Y}
-
-theorem holds_view {V : View Plane X} : Holds (view L V) (view L V) :=
-  (view_add_self ..).le
-
+theorem holds_view {V : View Plane X} : Holds (view L V) (view L V) := (view_add_self ..).le
 theorem holds_tap : Holds (tap L p f) (tap L p f) := holds_view
-
 theorem holds_taps : Holds (taps L S f) (taps L S f) := holds_view
-
 theorem Holds.sep (h : Holds b c) (hc : c.Sep) : b.Sep := by
   rw [← h.eq]; exact hc.add_left _
 
 theorem Holds.at_mem (h : Holds b (taps L S f)) (hp : p ∈ S) :
     Holds b (tap L p f) := h.mono (tap_le_taps _ _ hp)
-
 theorem Holds.union {T : Finset Plane} (h : Holds b (taps L S f)) (k : Holds b (taps L T f)) :
     Holds b (taps L (S ∪ T) f) := by
   rw [taps_union]; exact h.add k
 
 /-- On-site interchange under side information. -/
 theorem Holds.swap {g g' : X → Z} (h : Holds b (taps L S f))
-    (he : ∀ x y, f x = f y → (g x = g y ↔ g' x = g' y)) :
-    b + taps L S g = b + taps L S g' := by
+    (he : ∀ x y, f x = f y → (g x = g y ↔ g' x = g' y)) : b + taps L S g = b + taps L S g' := by
   rw [← h.eq, add_assoc, add_assoc]
   simp only [taps, ← view_sup]
   apply congrArg (fun V => b + view L V)
@@ -313,29 +267,24 @@ theorem Holds.swap {g g' : X → Z} (h : Holds b (taps L S f))
   exact imp_congr_right fun _ => and_congr_right (he x y)
 
 theorem Holds.swap_tap {g g' : X → Z} (h : Holds b (tap L p f))
-    (he : ∀ x y, f x = f y → (g x = g y ↔ g' x = g' y)) :
-    b + tap L p g = b + tap L p g' := by
+    (he : ∀ x y, f x = f y → (g x = g y ↔ g' x = g' y)) : b + tap L p g = b + tap L p g' := by
   rw [← taps_singleton] at h
   simpa using h.swap he
 
-theorem taps_congr {g : X → Z} (he : ∀ x y, f x = f y ↔ g x = g y) :
-    taps L S f = taps L S g :=
+theorem taps_congr {g : X → Z} (he : ∀ x y, f x = f y ↔ g x = g y) : taps L S f = taps L S g :=
   le_antisymm (taps_mono _ Finset.Subset.rfl (fun x y => (he x y).mpr))
     (taps_mono _ Finset.Subset.rfl (fun x y => (he x y).mp))
 
 theorem taps_split {I : Type} [Fintype I] {Z : I → Type} (g : ∀ i, X → Z i)
-    (h : ∀ x y, f x = f y ↔ ∀ i, g i x = g i y) :
-    taps L S f = ∑ i, taps L S (g i) := by
+    (h : ∀ x y, f x = f y ↔ ∀ i, g i x = g i y) : taps L S f = ∑ i, taps L S (g i) := by
   simp only [taps, ← view_join]
   apply congrArg
   ext p x y
-  simp only [View.rel_copies,h,View.rel_join]
-  exact forall_comm
+  simpa only [View.rel_copies,h,View.rel_join] using forall_comm
 
 theorem taps_insert (p : Plane) (S : Finset Plane) (f : X → Y) :
     taps L (insert p S) f = tap L p f + taps L S f := by
   rw [← Finset.singleton_union,taps_union,taps_singleton]
-
 end
 
 open Filter Topology
@@ -343,9 +292,7 @@ variable [Finite X] [Nonempty X] {b : Body L X}
 variable {a : Plane}
 section
 variable [Finite Y] [AddCommGroup Y] {c : Body L Y}
-
-private abbrev mixed (b : Body L X) (c : Body L Y) (f : X → Y) (p : Plane) :
-    Body L (X × Y) :=
+private abbrev mixed (b : Body L X) (c : Body L Y) (f : X → Y) (p : Plane) : Body L (X × Y) :=
   b.comap Prod.fst + c.comap Prod.snd + tap L p (fun x => x.2 - f x.1)
 
 /-- When the second body is shifted so its assignment tap ends at `p`, we
@@ -370,8 +317,7 @@ private theorem two_anchors (hb : b.Sep) (hc : Holds c (tap L a id)) (f : X → 
   let z := r • (p-a)
   have hr0 : 0 < r := one_pos.trans hr
   have ht : t < 1 := inv_lt_one_of_one_lt₀ hr
-  have hs : Slide t (mixed b c f p) (mixed b (c.shift z) f p)
-      (mixed b (c.shift (p-a)) f p) := by
+  have hs : Slide t (mixed b c f p) (mixed b (c.shift z) f p) (mixed b (c.shift (p-a)) f p) := by
     have k := (Slide.refl c (t := t)).shift 0 z
     rw [shift_zero,smul_zero,zero_add, inv_smul_smul₀ hr0.ne'] at k
     exact ((Slide.refl _).add (k.comap Prod.snd)).add (.refl _)
@@ -380,8 +326,7 @@ private theorem two_anchors (hb : b.Sep) (hc : Holds c (tap L a id)) (f : X → 
   nlinarith
 
 /-- Supply a nearby second anchor at arbitrarily low cost. -/
-private theorem one_anchor (hb : b.Sep) (hc : Holds c (tap L a id)) (f : X → Y)
-    (p : Plane) :
+private theorem one_anchor (hb : b.Sep) (hc : Holds c (tap L a id)) (f : X → Y) (p : Plane) :
     (b + tap L p f).ord + c.ord ≤ (mixed b c f p).ord := by
   have kc := hc.sep (sep_tap _)
   let q (r : ℝ) := p - r • (p-a)
@@ -409,14 +354,10 @@ second body and tapping the second coordinate. -/
 theorem mixing (hb : b.Sep) (hc : Holds c (tap L a id)) (f : X → Y) (p : Plane) :
     (b + tap L p f).ord + c.ord ≤
       (b.comap Prod.fst + c.comap (fun x : X × Y => f x.1 + x.2) + tap L p Prod.snd).ord := by
-  let e : X × Y ≃ X × Y :=
-    { toFun := fun x => (x.1, f x.1 + x.2)
-      invFun := fun x => (x.1, x.2 - f x.1)
-      left_inv := by intro x; simp
-      right_inv := by intro x; simp }
+  let e : X × Y ≃ X × Y := Equiv.prodCongrRight fun x => Equiv.addLeft (f x)
   have h := one_anchor hb hc f p
   rw [← ord_equiv (mixed ..) e] at h
-  simpa [mixed,e,Function.comp_def] using h
+  simpa [mixed, e, Function.comp_def] using h
 
 private theorem ord_tap_group {f : X → Y} {S : Finset Plane} (hb : b.Sep)
     (hs : S.Nonempty) (h : Holds b (taps L S f)) (p : Plane) :
@@ -427,18 +368,14 @@ private theorem ord_tap_group {f : X → Y} {S : Finset Plane} (hb : b.Sep)
   have k := h.comap (Prod.fst : X × Y → X)
   rw [comap_taps] at k
   have hi := Finset.insert_nonempty p S
-  have e : taps L S (@Prod.snd X Y) + tap L p Prod.snd =
-      (taps L (insert p S) id).comap Prod.snd := by
-    rw [comap_taps,Function.id_comp,taps_insert,add_comm]
   rw [ord_taps L Y ⟨a,ha⟩, comap_taps, Function.id_comp,
-    k.swap (g' := Prod.snd) ?_,add_assoc,e,
-    ord_prod hb (sep_taps hi),ord_taps L Y hi] at h'
-  · linear_combination h'
-  · grind
+    k.swap (g' := Prod.snd) (by grind), add_assoc, add_comm (taps ..), ← taps_insert,
+    ← Function.id_comp (@Prod.snd X Y), ← comap_taps, ord_prod hb (sep_taps hi),
+    ord_taps L Y hi] at h'
+  linear_combination h'
 end
 
 variable {f : X → Y} {S : Finset Plane}
-
 /-- Width increment bound. With a nonempty set S of sites already tapping f,
 adding copies on T costs at most the width increase times log alphabet size. -/
 theorem ord_taps_le [Finite Y] (hb : b.Sep)
@@ -465,7 +402,6 @@ theorem ord_taps_image (hb : b.Sep)
     taps_congr (fun _ _ => by rw [Subtype.ext_iff]; rfl)
   rw [e] at h ⊢
   exact ord_taps_le hb hs h T
-
 end
 
 theorem Holds.trans {b c d : Body L X} (h : Holds b c) (k : Holds c d) : Holds b d :=
@@ -486,11 +422,9 @@ theorem price_add_sum {M : Type*} [AddCommMonoid M] (price : M → ℝ)
     exact (h i _).trans (add_le_add ih le_rfl)
 
 theorem price_free_sum {M : Type*} [AddCommMonoid M] (price : M → ℝ)
-    (b : M) {ι : Type*} [Fintype ι] {v : ι → M}
-    (h : ∀ i c, price (b+c + v i) ≤ price (b+c)) :
+    (b : M) {ι : Type*} [Fintype ι] {v : ι → M} (h : ∀ i c, price (b+c + v i) ≤ price (b+c)) :
     price (b + ∑ i, v i) ≤ price b := by
-  simpa using price_add_sum price b (v := v) (d := fun _ => 0)
-    (fun i c => by simpa using h i c)
+  simpa using price_add_sum price b (v := v) (d := fun _ => 0) (fun i c => by simpa using h i c)
 
 theorem taps_le_sum [Finite X] {ι : Type} [Fintype ι] {Z : ι → Type} {f : X → Y}
     (g : ∀ i, X → Z i) (h : ∀ x y, (∀ i, g i x = g i y) → f x = f y) (S : Finset Plane) :
@@ -501,7 +435,6 @@ theorem taps_le_sum [Finite X] {ι : Type} [Fintype ι] {Z : ι → Type} {f : X
 abbrev coord (R : Rows X) (i : R.ι) (x : X) := R.equiv x i
 
 variable [Finite X]
-
 theorem back_sum (L : PriceModel) (R : Rows X) (r : ℝ) :
     view L (R.backs r) = ∑ i, taps L (tail (R.tag i) r) (coord R i) := by
   rw [Rows.backs,← map_view,view_join,sum_map]
@@ -514,7 +447,6 @@ theorem holds_back (L : PriceModel) (R : Rows X) (r : ℝ) (i : R.ι) :
     holds_taps (Finset.mem_univ i)
 
 variable [Nonempty X]
-
 /-- Exact price of full taps with backs. -/
 theorem ord_backed_taps (L : PriceModel) (R : Rows X) (S : Finset Plane) (r : ℝ) :
     ((taps L S id).backed R r).ord =
@@ -540,11 +472,9 @@ theorem ord_std (L : PriceModel) (R : Rows X) {r : ℝ} (hr : 0 ≤ r) :
 
 section
 variable {b : Body L X} [Finite Y] {R : Rows Y} {r : ℝ}
-
 /-- A typed rear tap is free with backs, retaining this freedom
 under arbitrary assignment change and additions. -/
-theorem free_rear {f : X → Y} (hr : 0 ≤ r) (hb : b.Sep)
-    (h : Holds b ((view L (R.backs r)).comap f))
+theorem free_rear {f : X → Y} (hr : 0 ≤ r) (hb : b.Sep) (h : Holds b ((view L (R.backs r)).comap f))
     {I : Sector} {g : Y → Z} (hg : R.env.Typed I g) :
     (b + taps L (tail I r) (g ∘ f)).ord ≤ b.ord := by
   let v (i : {i // R.tag i ≤ I}) := coord R i ∘ f
@@ -553,13 +483,11 @@ theorem free_rear {f : X → Y} (hr : 0 ≤ r) (hb : b.Sep)
   refine price_free_sum ord b (fun i c => ?_)
   have k := (h.trans ((holds_back L R r i).comap f)).right c
   rw [comap_taps] at k
-  simpa [width_tail_union hr i.2,v] using
-    ord_taps_image (hb.add_right c) (tail_ne ..) k (tail I r)
+  simpa [width_tail_union hr i.2,v] using ord_taps_image (hb.add_right c) (tail_ne ..) k (tail I r)
 end
 
 variable [Finite Y] [Nonempty Y] {R : Rows X} {R' : Rows Y}
 variable {e : X ≃ Y} {r : ℝ}
-
 omit [Nonempty Y] in
 private theorem le_iso (he : R.env.IsIso R'.env e) (b : Body L Y) (hr : 0 ≤ r) :
     (b.backed R' r).ord ≤ ((b.comap e).backed R r).ord := by
@@ -575,8 +503,7 @@ private theorem le_iso (he : R.env.IsIso R'.env e) (b : Body L Y) (hr : 0 ≤ r)
   have h : Holds (c+s) ((view L (R.backs r)).comap id) := by
     rw [comap_id]
     exact (holds_view.left _).right s
-  have hg : R.env.Typed (R'.tag i) (coord R' i ∘ e) :=
-    fun _ _ k => he.local k i le_rfl
+  have hg : R.env.Typed (R'.tag i) (coord R' i ∘ e) := fun _ _ k => he.local k i le_rfl
   simpa only [Function.comp_id] using free_rear hr (hc.add_right s) h hg
 
 theorem ord_iso (he : R.env.IsIso R'.env e) (b : Body L Y) (hr : 0 ≤ r) :
@@ -585,15 +512,11 @@ theorem ord_iso (he : R.env.IsIso R'.env e) (b : Body L Y) (hr : 0 ≤ r) :
   simpa using le_iso he.symm (b.comap e) hr
 
 /-- The stage at scale r. -/
-@[expose] def stage (b : Body L X) (R : Rows X) (r : ℝ) :=
-  (b.backed R r).ord - r * R.base
-
+@[expose] def stage (b : Body L X) (R : Rows X) (r : ℝ) := (b.backed R r).ord - r * R.base
 theorem stage_iso (he : R.env.IsIso R'.env e) (b : Body L Y) (hr : 0 ≤ r) :
     stage (b.comap e) R r = stage b R' r := by
   have ee : (tap L 0 id).comap e = tap L 0 id := by
     rw [comap_tap,Function.id_comp,← taps_singleton,← taps_singleton]
     exact taps_congr (fun _ _ => e.injective.eq_iff)
-  rw [stage,stage, ord_iso he b hr, ← ord_std L R hr, ← ee,
-    ord_iso he _ hr, ord_std _ _ hr]
-
+  rw [stage,stage, ord_iso he b hr, ← ord_std L R hr, ← ee, ord_iso he _ hr, ord_std _ _ hr]
 end OAI.NumberTheory.Beal.Cone.Proof

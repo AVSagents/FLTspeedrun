@@ -1,15 +1,9 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadLogic
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.ProbeCalculus
-
 open OAI.NumberTheory.Beal.Cone Filter
-
 section
-
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type}
 variable {A : ∀ i, Env (X i)} {B : ∀ i, Env (Y i)} {C : ∀ i, Env (Z i)}
@@ -17,35 +11,27 @@ variable {I J K : Sector} {a b c : Plane} {s t : ι → Plane}
 variable {D : ι → Type} [∀ i, Finite (D i)] [∀ i, Nonempty (D i)]
 variable {H : ι → Type} [∀ i, Finite (H i)] [∀ i, Nonempty (H i)]
 variable {Γ : Ctx L D} {Δ : Ctx L H}
-
 namespace Ctx
-
 theorem request_more (Γ : Ctx L D) (p : ProbeRequest L X) (x : ∀ i, D i → X i)
     (b : ∀ i, Body (L.lab i) (D i)) :
     (Γ.more b).request p x = (Γ.request p x).more (fun i => (b i).comap Prod.fst) := by
   refine Ctx.ext (by funext; simp [request]) ?_
   funext i
-  simp only [request, att_b, more_b, Body.comap_add]
-  exact add_right_comm ..
+  simpa only [request, att_b, more_b, Body.comap_add] using add_right_comm ..
 
 variable {b : ∀ i, Body (L.lab i) (D i)}
-
 theorem Free.price_add (h : Γ.Free b) (c : ∀ i, Body (L.lab i) (D i)) :
     (Γ.more (fun i => b i + c i)).price = (Γ.more c).price := by
-  have k := (h.ext (Γ.more_ext c)).price
-  simp only [Body.comap_id, more_more] at k
-  exact (show (fun i => b i + c i) = fun i => c i + b i from funext fun _ => add_comm ..) ▸ k
+  simpa only [Body.comap_id, more_more, add_comm (c _)] using (h.ext (Γ.more_ext c)).price
 
 theorem Free.charge (h : Γ.Free b) (p : ProbeRequest L X) (x : ∀ i, D i → X i) :
     (Γ.more b).charge p x = Γ.charge p x := by
   change ((Γ.more b).request p x).price - _ - _ = (Γ.request p x).price - _ - _
   rw [request_more, (h.ext (Γ.request_ext p x)).price, h.price]
-
 end Ctx
 
 namespace Read
 open Ctx
-
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
     {R S : Read L A} {b c : ∀ i, Body (L.lab i) (X i)}
 
@@ -56,17 +42,13 @@ def Realizes (R : Read L A) (b : ∀ i, Body (L.lab i) (X i)) : Prop :=
     Γ.eval R x = (Γ.more (fun i => (b i).comap (x i))).price - Γ.price
 
 variable {x : ∀ i, D i → X i}
-
 /-- Can evaluate a sup by adding the realizing body first. -/
 theorem Realizes.eval_sup (h : R.Realizes b) (hx : Γ.Assigns A x) (S : Read L A) :
     Γ.eval (R ⊔ S) x =
       Γ.eval R x + (Γ.more (fun i => (b i).comap (x i))).eval S x := by
   rw [sup_comm, Ctx.eval_sup hx, h hx, h (hx.ext (Γ.request_ext S.rep x))]
   let c i := (b i).comap (x i)
-  have e : ((Γ.request S.rep x).more (fun i => (b i).comap (fun z => x i z.1))) =
-      (Γ.more c).request S.rep x := by
-    simp_all [request_more, c, Body.comap_comap, Function.comp_def]
-  rw [e]
+  simp only [← Function.comp_def, ← Body.comap_comap, ← request_more]
   change ((Γ.request S.rep x).price - _ - _) + _ =
     (Γ.more c).price - _ + (((Γ.more c).request S.rep x).price - _ - _)
   abel
@@ -78,15 +60,11 @@ theorem realizes_bot : (⊥ : Read L A).Realizes (fun _ => 0) := by
 theorem Realizes.sup (h : R.Realizes b) (k : S.Realizes c) :
     (R ⊔ S).Realizes (fun i => b i + c i) := by
   intro D _ _ Γ x hx
-  rw [h.eval_sup hx, h hx]
-  have hx' : (Γ.more (fun i => (b i).comap (x i))).Assigns A x :=
-    hx.ext (Γ.more_ext _)
-  rw [k hx', more_more]
-  simp_all [Body.comap_add]
+  rw [h.eval_sup hx, h hx, k (x := x) (hx.ext (Γ.more_ext _)), more_more]
+  simp [Body.comap_add]
 
 theorem realizes_finset_sup {κ : Type*} {d : Finset κ}
-    {R : κ → Read L A} {b : κ → ∀ i, Body (L.lab i) (X i)}
-    (h : ∀ j ∈ d, (R j).Realizes (b j)) :
+    {R : κ → Read L A} {b : κ → ∀ i, Body (L.lab i) (X i)} (h : ∀ j ∈ d, (R j).Realizes (b j)) :
     (d.sup R).Realizes (fun i => ∑ j ∈ d, b j i) := by
   classical
   induction d using Finset.induction with
@@ -102,8 +80,7 @@ theorem Realizes.cost (h : R.Realizes b) :
   rfl
 
 theorem Realizes.comap [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
-    (h : R.Realizes b) {f : ∀ i, Y i → X i}
-    (hf : ∀ᶠ i in u, (B i).Local (A i) (f i)) :
+    (h : R.Realizes b) {f : ∀ i, Y i → X i} (hf : ∀ᶠ i in u, (B i).Local (A i) (f i)) :
     (R.comap f : Read L B).Realizes (fun i => (b i).comap (f i)) := by
   intro D _ _ Γ x hx
   rw [eval_comap hx, h (hx.map hf)]
@@ -119,18 +96,13 @@ theorem realizes_add_tap_zero_iff (f : ∀ i, X i → Y i) :
   rfl
 
 theorem Realizes.add_tap_zero (h : R.Realizes b) (f : ∀ i, X i → Y i) :
-    R.Realizes (fun i => Body.tap (L.lab i) 0 (f i) + b i) :=
-  (realizes_add_tap_zero_iff f).mpr h
-
-theorem Realizes.congr (h : R.Realizes b) (hbc : ∀ᶠ i in u, b i = c i) :
-    R.Realizes c := by
+    R.Realizes (fun i => Body.tap (L.lab i) 0 (f i) + b i) := (realizes_add_tap_zero_iff f).mpr h
+theorem Realizes.congr (h : R.Realizes b) (hbc : ∀ᶠ i in u, b i = c i) : R.Realizes c := by
   intro D _ _ Γ x hx
   rw [h hx]
-  exact congrArg (· - Γ.price)
-    (price_congr rfl (hbc.mono fun _ hi => by simp only [more_b, hi]))
+  exact congrArg (· - Γ.price) (price_congr rfl (hbc.mono fun _ hi => by simp only [more_b, hi]))
 
-theorem Realizes.of_frame (h : R.Realizes b)
-    (he : ∀ ε : ℝ, 0 < ε → ∀ᶠ i in u,
+theorem Realizes.of_frame (h : R.Realizes b) (he : ∀ ε : ℝ, 0 < ε → ∀ᶠ i in u,
       (b i).FrameLE (c i) ε ∧ (c i).FrameLE (b i) ε) :
     R.Realizes c := by
   intro D _ _ Γ x hx
@@ -142,8 +114,7 @@ theorem Realizes.of_frame (h : R.Realizes b)
     (price_le_of_fle rfl ((q.comap x).add_left Γ.b)))
 
 theorem Realizes.ub (h : R.Realizes b) (k : S.Realizes c) {d : ι → ℝ}
-    (he : ∀ᶠ i in u, (b i).FrameLE (c i) (d i)) :
-    R.UB S (Asymptotic.mk u d) := by
+    (he : ∀ᶠ i in u, (b i).FrameLE (c i) (d i)) : R.UB S (Asymptotic.mk u d) := by
   intro D _ _ Γ x hx
   rw [h hx, k hx, sub_add_eq_add_sub]
   refine sub_le_sub ?_ le_rfl
@@ -151,25 +122,19 @@ theorem Realizes.ub (h : R.Realizes b) (k : S.Realizes c) {d : ι → ℝ}
   rw [← Asymptotic.mk_add]
   apply Asymptotic.mk_mono
   filter_upwards [he, Γ.sep] with i hi hs
-  exact (((hi.comap (x i)).add_left (Γ.b i)).cost (Γ.A i)
-    (hs.add_right _) (hs.add_right _))
+  exact (((hi.comap (x i)).add_left (Γ.b i)).cost (Γ.A i) (hs.add_right _) (hs.add_right _))
 
-theorem Realizes.le (h : R.Realizes b) (k : S.Realizes c)
-    (he : ∀ᶠ i in u, b i ≤ c i) : R ≤ S := by
+theorem Realizes.le (h : R.Realizes b) (k : S.Realizes c) (he : ∀ᶠ i in u, b i ≤ c i) : R ≤ S := by
   apply le_iff_ub_zero.mpr
   rw [← map_zero (Asymptotic.mk u)]
   exact h.ub k (he.mono fun _ hi => Body.frameLE_of_le hi)
-
 end Read
 
 section Body
-
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
 variable {b : ∀ i, Body (L.lab i) (Y i)}
-
 abbrev ProbeRequest.ofBody (h : Valid L b) (f : ∀ i, X i → Y i) : ProbeRequest L X :=
   ⟨_, Raw.ofBody h, f⟩
-
 theorem Read.realizes_mk_ofBody [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
     (h : Valid L b) (f : ∀ i, X i → Y i) :
     (mk A (ProbeRequest.ofBody h f)).Realizes (fun i => (b i).comap (f i)) := by
@@ -177,46 +142,29 @@ theorem Read.realizes_mk_ofBody [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
   rw [Ctx.eval_mk hx]
   simp only [Body.comap_comap]
   exact Γ.inc_ofBody h _
-
 end Body
 
 /-! ### Taps -/
 
 section
-
 variable {X Y : Type}
-
 open scoped Classical in
 /-- Encode the values of f in a finite abelian group even for infinite target. -/
-def tapCode (f : X → Y) (x : X) : X → ZMod 2 :=
-  fun z => if f x = f z then 1 else 0
-
-theorem tapCode_eq {f : X → Y} {x x' : X} :
-    tapCode f x = tapCode f x' ↔ f x = f x' := by
-  constructor
-  · intro h
-    simpa [tapCode] using congrFun h x'
-  · intro h
-    funext z
-    unfold tapCode
-    rw [h]
-
+def tapCode (f : X → Y) (x : X) : X → ZMod 2 := fun z => if f x = f z then 1 else 0
+theorem tapCode_eq {f : X → Y} {x x' : X} : tapCode f x = tapCode f x' ↔ f x = f x' := by
+  exact ⟨fun h => by simpa [tapCode] using congrFun h x',
+    fun h => funext fun z => by unfold tapCode; rw [h]⟩
 end
 
 variable [∀ i, Finite (X i)]
-
 abbrev ProbeRequest.tap (s : ι → Plane) (f : ∀ i, X i → Y i) : ProbeRequest L X :=
   ofBody (valid_tap s) (fun i => tapCode (f i))
 
 variable [∀ i, Nonempty (X i)]
-
-def Read.tap (a : Plane) (f : ∀ i, X i → Y i) : Read L A :=
-  mk A (ProbeRequest.tap (fun _ => a) f)
+def Read.tap (a : Plane) (f : ∀ i, X i → Y i) : Read L A := mk A (ProbeRequest.tap (fun _ => a) f)
 
 namespace World
-
 variable {x : W.Val X}
-
 theorem sees_tap {f : ∀ i, X i → Y i} :
     W.Sees (Read.tap a f : Read L A) x ↔
       W.Assigns A x ∧ W.At a (fun i w => f i (x i w)) := by
@@ -226,11 +174,9 @@ theorem sees_tap {f : ∀ i, X i → Y i} :
   rw [supplies_tap]
   exact ⟨fun h => h.of_factors (.of_forall fun _ _ _ => tapCode_eq.mp),
     fun h => h.of_factors (.of_forall fun _ _ _ => tapCode_eq.mpr)⟩
-
 end World
 
 namespace Read
-
 theorem realizes_tap (a : Plane) (f : ∀ i, X i → Y i) :
     (tap a f : Read L A).Realizes (fun i => Body.tap (L.lab i) a (f i)) := by
   refine (realizes_mk_ofBody (valid_tap (fun _ => a)) (fun i => tapCode (f i))).congr
@@ -256,17 +202,14 @@ theorem cost_tap_atom (a : Plane) :
   simp [Sector.w_pair]
 
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
-
 variable {f : ∀ i, Y i → X i}
     (hf : ∀ᶠ i in u, (B i).Local (A i) (f i))
 include hf
-
 theorem comap_tap (a : Plane) (g : ∀ i, X i → Z i) :
     ((tap a g : Read L A).comap f : Read L B) =
       tap a (fun i y => g i (f i y)) := by
   refine ext fun W x hx => ?_
   simp [World.sees_comap hf, World.sees_tap, hx, hx.map hf]
-
 end Read
 
 /-! ### Raising a read -/
@@ -280,12 +223,10 @@ def Read.raise (R : Read L A) (t : ℝ) : Read L A :=
 
 namespace World
 open Read
-
 variable {R : Read L A} {x : W.Val X}
-
-theorem sees_tap_sup_shift {t : ℝ} (ht : 0 ≤ t) (p : ProbeRequest L X) :
-    W.Sees (tap (up t) (fun _ => id) ⊔ Read.mk A (p.shift (fun _ => up t))) x ↔
-      (W.shift (-up t)).Sees (Read.mk A p) x := by
+theorem sees_raise {t : ℝ} (ht : 0 ≤ t) : W.Sees (R.raise t) x ↔ (W.shift (-up t)).Sees R x := by
+  rw [raise]
+  conv_rhs => rw [← Read.mk_rep R]
   let s : ι → Plane := fun _ => up t
   have e : (W.shift (-up t)).Assigns A x ↔ W.Assigns A x ∧ W.At (up t) x := by
     change (W.shiftSeq (-s)).Assigns A x ↔ _
@@ -296,16 +237,10 @@ theorem sees_tap_sup_shift {t : ℝ} (ht : 0 ≤ t) (p : ProbeRequest L X) :
   change _ ↔ (W.shiftSeq (-s)).Supplies _ _
   rw [← supplies_shift (W := W.shiftSeq _) (s := s),
     shiftSeq_shiftSeq, neg_add_cancel, shiftSeq_zero]
-
-theorem sees_raise {t : ℝ} (ht : 0 ≤ t) :
-    W.Sees (R.raise t) x ↔ (W.shift (-up t)).Sees R x := by
-  rw [raise, sees_tap_sup_shift ht, mk_rep]
-
 end World
 
 namespace Read
 open Ctx World
-
 theorem cost_raise (R : Read L A) {t : ℝ} (ht : 0 ≤ t) :
     (R.raise t).cost = R.cost + (tap (up t) (fun _ => id) : Read L A).cost := by
   let Γ := base L A
@@ -316,30 +251,19 @@ theorem cost_raise (R : Read L A) {t : ℝ} (ht : 0 ≤ t) :
     Ctx.ext (by funext; simp) (by funext; simp [b,Γ,s,add_comm])
   have hf : (Γ.shift s).Free Γ.b := by
     change (Γ.shift s).At 0 (fun _ => id)
-    rw [at_shift]
-    exact hx.2.cool (.of_forall fun _ _ => by simpa [s])
+    simpa [at_shift] using hx.2.cool (.of_forall fun _ _ => by simpa [s])
   have hy : (Γ.more b).Assigns A (fun _ => id) := hx.ext (Γ.more_ext b)
   rw [raise, cost, (realizes_tap ..).eval_sup hx, add_comm]
   simp only [Body.comap_id]
   refine congrArg₂ _ ?_ rfl
   rw [eval_mk hy, he, hf.charge]
   exact Γ.inc_shift R.rep.P R.rep.f s
-
 end Read
 
 /-! ### Bounds for taps -/
 
 section
-
 variable {X Y : Type}
-
-private theorem mean_const [Finite X] [Nonempty X] (c : ℝ) :
-    (∑' _ : X, c) / Nat.card X = c := by
-  let := Fintype.ofFinite X
-  simp only [tsum_fintype, Finset.sum_const, Finset.card_univ,
-    nsmul_eq_mul, Nat.card_eq_fintype_card]
-  field_simp
-
 private theorem mean_prod [Finite X] [Finite Y] [Nonempty Y] (f : X → ℝ) :
     (∑' z : X × Y, f z.1) / Nat.card (X × Y) = (∑' x : X, f x) / Nat.card X := by
   let := Fintype.ofFinite X
@@ -349,42 +273,12 @@ private theorem mean_prod [Finite X] [Finite Y] [Nonempty Y] (f : X → ℝ) :
     Nat.cast_mul, Nat.card_eq_fintype_card]
   rw [mul_comm _ (Fintype.card Y : ℝ)]
   exact mul_div_mul_left _ _ (by positivity)
-
-private theorem kraft_range [Finite X] [Nonempty X] (f : X → Y) (s : Finset Y)
-    (hs : (s : Set Y) ⊆ Set.range f) :
-    ∑ _y ∈ s, Real.exp (-Real.log (Set.range f).ncard) ≤ 1 := by
-  have hp : (0 : ℝ) < (Set.range f).ncard := by
-    exact_mod_cast (Set.ncard_pos (Set.finite_range f)).mpr (Set.range_nonempty f)
-  rw [Finset.sum_const, nsmul_eq_mul, Real.exp_neg, Real.exp_log hp,
-      ← div_eq_mul_inv, div_le_one hp]
-  have h := Set.ncard_le_ncard hs (Set.finite_range f)
-  simp_all [Set.ncard_coe_finset]
-
-private theorem move_tap_le {K : PriceModel} [Finite X] [Nonempty X]
-    {d : Body K X} (hd : d.Sep) {A : Env X} {f : X → Y} (hf : A.Typed I f)
-    (a b : Plane) (c : Y → ℝ)
-    (hc : ∀ s : Finset Y, (s : Set Y) ⊆ Set.range f → ∑ y ∈ s, Real.exp (-c y) ≤ 1) :
-    (d + Body.tap K a f).cost A ≤ (d + Body.tap K b f).cost A +
-      I.width (fun r => max (temp r a - temp r b) 0) * ((∑' x, c (f x)) / Nat.card X) := by
-  classical
-  have h := Costs.cost_taps_le (hd.add_right (Body.tap K b f))
-    hf (Finset.singleton_nonempty b) (by simp [add_assoc]) {a} c hc
-  rw [Body.taps_singleton, Finset.union_comm, Finset.singleton_union,
-      Sector.w_singleton, Sector.w_pair_sub, Sector.w_pair] at h
-  simp only [temp_sub,temp_zero] at h
-  exact (Costs.cost_mono A (hd.add_right _) ((hd.add_right _).add_right _)
-    (add_le_add (Body.le_add ..) le_rfl)).trans h
-
 end
 
 variable {x : ∀ i, D i → X i}
-
 namespace Read
-
-theorem eval_move_tap_le (hx : Γ.Assigns A x) (a b : Plane)
-    {f : ∀ i, X i → Y i}
-    (hf : ∀ᶠ i in u, (A i).Typed I (f i))
-    (c : ∀ i, Y i → ℝ)
+theorem eval_move_tap_le (hx : Γ.Assigns A x) (a b : Plane) {f : ∀ i, X i → Y i}
+    (hf : ∀ᶠ i in u, (A i).Typed I (f i)) (c : ∀ i, Y i → ℝ)
     (hc : ∀ᶠ i in u, ∀ s : Finset (Y i), (s : Set (Y i)) ⊆ Set.range (f i) →
         ∑ y ∈ s, Real.exp (-c i y) ≤ 1) :
     Γ.eval (tap a f : Read L A) x ≤ Γ.eval (tap b f : Read L A) x +
@@ -397,21 +291,38 @@ theorem eval_move_tap_le (hx : Γ.Assigns A x) (a b : Plane)
   apply Asymptotic.mk_mono
   filter_upwards [Γ.sep, hx.typed hf, hc] with i hg hi hc
   simp only [Ctx.more_b, Ctx.more_A, Body.comap_tap, Function.comp_def]
-  refine move_tap_le hg hi _ _ _ (fun s hs => hc s ?_)
-  exact hs.trans (Set.range_comp_subset_range _ _)
+  classical
+  let g := f i ∘ x i
+  have h := Costs.cost_taps_le (hg.add_right (Body.tap (L.lab i) b g)) hi
+    (Finset.singleton_nonempty b) (by simp [add_assoc, g, Function.comp_def]) {a} (c i)
+    (fun s hs => hc s (hs.trans (Set.range_comp_subset_range _ _)))
+  rw [Body.taps_singleton, Finset.union_comm, Finset.singleton_union,
+      Sector.w_singleton, Sector.w_pair_sub, Sector.w_pair] at h
+  simp only [temp_sub,temp_zero] at h
+  exact (Costs.cost_mono _ (hg.add_right _) ((hg.add_right _).add_right _)
+    (add_le_add (Body.le_add ..) le_rfl)).trans h
 
-theorem tap_ub (a b : Plane) {f : ∀ i, X i → Y i}
-    (hf : ∀ᶠ i in u, (A i).Typed I (f i)) :
+theorem tap_ub (a b : Plane) {f : ∀ i, X i → Y i} (hf : ∀ᶠ i in u, (A i).Typed I (f i)) :
     (tap a f : Read L A).UB (tap b f)
       (Asymptotic.mk u (fun i =>
         I.width (fun r => max (temp r a - temp r b) 0) *
           Real.log (Set.range (f i)).ncard)) := by
   intro D _ _ Γ x hx
-  simpa only [mean_const] using eval_move_tap_le hx a b hf
-    (fun i _ => Real.log (Set.range (f i)).ncard) (.of_forall fun i => kraft_range (f i))
+  have mean (i : ι) (c : ℝ) : (∑' _ : D i, c) / Nat.card (D i) = c := by
+    let := Fintype.ofFinite (D i)
+    simp [tsum_fintype, Nat.card_eq_fintype_card]
+  suffices hc : ∀ᶠ i in u, ∀ s : Finset (Y i), (s : Set (Y i)) ⊆ Set.range (f i) →
+      ∑ _y ∈ s, Real.exp (-Real.log (Set.range (f i)).ncard) ≤ 1 by
+    simpa only [mean] using eval_move_tap_le hx a b hf
+      (fun i _ => Real.log (Set.range (f i)).ncard) hc
+  refine .of_forall fun i s hs => ?_
+  have hp : (0 : ℝ) < (Set.range (f i)).ncard := by
+    exact_mod_cast (Set.ncard_pos (Set.finite_range (f i))).mpr (Set.range_nonempty _)
+  rw [Finset.sum_const, nsmul_eq_mul, Real.exp_neg, Real.exp_log hp,
+    ← div_eq_mul_inv, div_le_one hp]
+  exact_mod_cast Set.ncard_le_ncard hs (Set.finite_range (f i))
 
-theorem tap_bound (a b : Plane) {f : ∀ i, X i → Y i}
-    (hf : ∀ᶠ i in u, (A i).Typed I (f i))
+theorem tap_bound (a b : Plane) {f : ∀ i, X i → Y i} (hf : ∀ᶠ i in u, (A i).Typed I (f i))
     (c : ∀ i, Y i → ℝ)
     (hc : ∀ᶠ i in u, ∀ s : Finset (Y i), (s : Set (Y i)) ⊆ Set.range (f i) →
         ∑ y ∈ s, Real.exp (-c i y) ≤ 1) :
@@ -421,20 +332,16 @@ theorem tap_bound (a b : Plane) {f : ∀ i, X i → Y i}
           ((∑' x, c i (f i x)) / Nat.card (X i)))) := by
   intro T
   have hx := Ctx.assigns_base L A
-  rw [sup_comm _ T, sup_comm (tap b f) T, cost, cost,
-    Ctx.eval_sup hx, Ctx.eval_sup hx, add_assoc]
+  rw [sup_comm _ T, sup_comm (tap b f) T, cost, cost, Ctx.eval_sup hx, Ctx.eval_sup hx, add_assoc]
   apply add_le_add le_rfl
   simpa only [id_eq, mean_prod (fun x => c _ (f _ x))] using
     eval_move_tap_le (hx.ext (Ctx.request_ext _ T.rep (fun _ => id))) a b hf c hc
-
 end Read
-
 end
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {X Y : ι → Type} {A : ∀ i, Env (X i)} {a b c : Plane}
 variable {D : ι → Type} [∀ i, Finite (D i)] [∀ i, Nonempty (D i)] {Γ : Ctx L D}
-
 /-- Keep the port, seed and wiring of a request, and install another valid body. -/
 abbrev ProbeRequest.rebody (p : ProbeRequest L X)
     {b : ∀ i, Body (L.lab i) (p.Y i × p.P.Y i)} (h : Valid L b) : ProbeRequest L X :=
@@ -453,19 +360,15 @@ theorem Ctx.price_slide {t : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
 
 private theorem mix_eq (t : ℝ) (x : Asymptotic u) :
     (1 - t) • x + t • x = x := by rw [← add_smul, sub_add_cancel, one_smul]
-
-theorem Ctx.price_shift_mix (Γ : Ctx L D)
-    {t : ℝ} (h : c = (1-t) • a + t • b) :
+theorem Ctx.price_shift_mix (Γ : Ctx L D) {t : ℝ} (h : c = (1-t) • a + t • b) :
     (Γ.shift (fun _ => c)).price =
       (1-t) • (Γ.shift (fun _ => a)).price + t • (Γ.shift (fun _ => b)).price := by
   simp only [price_shift, h, Costs.drift_mix, Asymptotic.mk_add, Asymptotic.mk_const_mul, smul_add]
   rw [add_add_add_comm ((1-t) • Γ.price), mix_eq]
 
 namespace Read
-
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable {R₀ R₁ Rm S₀ S₁ Sm : Read L A} {t : ℝ}
-
 /-- Interpolate the actual requests. The endpoints and interpolant share the same port,
 seed environment and wiring. Only the body changes. -/
 structure Blend (t : ℝ) (R₀ R₁ Rm : Read L A) where
@@ -488,20 +391,16 @@ def Interp (t : ℝ) (R₀ R₁ Rm : Read L A) : Prop :=
       Rm.UB Sm (Asymptotic.const u ε)
 
 variable {x : ∀ i, D i → X i}
-
-theorem Blend.eval (h : Blend t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1)
-    (hx : Γ.Assigns A x) :
+theorem Blend.eval (h : Blend t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) (hx : Γ.Assigns A x) :
     Γ.eval Rm x ≤ (1 - t) • Γ.eval R₀ x + t • Γ.eval R₁ x := by
   simp only [h.e₀, h.e₁, h.em]
   simp only [Ctx.eval_mk hx, Ctx.charge, Ctx.inc, smul_sub, sub_add_sub_comm, mix_eq, h.fee]
   refine sub_le_sub (sub_le_sub ?_ le_rfl) le_rfl
   exact Ctx.price_slide ht rfl rfl (h.slide.mono fun _ hi => (Body.Slide.refl _).add (hi.comap _))
 
-theorem Interp.eval (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1)
-    (hx : Γ.Assigns A x) :
+theorem Interp.eval (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) (hx : Γ.Assigns A x) :
     Γ.eval Rm x ≤ (1 - t) • Γ.eval R₀ x + t • Γ.eval R₁ x := by
-  apply Asymptotic.le_of_forall_le_add_const
-  intro ε hε
+  refine Asymptotic.le_of_forall_le_add_const fun ε hε => ?_
   obtain ⟨S₀,S₁,Sm,⟨k⟩,h₀,h₁,hm⟩ := h _ (half_pos hε)
   refine (hm hx).trans ?_
   have hk := (k.eval ht hx).trans (add_le_add
@@ -510,14 +409,12 @@ theorem Interp.eval (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1)
   rw [smul_add, smul_add, add_add_add_comm, mix_eq] at hk
   exact (add_le_add hk le_rfl).trans (by rw [add_assoc, ← map_add, add_halves])
 
-theorem Blend.interp (h : Blend t R₀ R₁ Rm) :
-    Interp t R₀ R₁ Rm := by
+theorem Blend.interp (h : Blend t R₀ R₁ Rm) : Interp t R₀ R₁ Rm := by
   intro ε hε
   have k : 0 ≤ Asymptotic.const u ε := Asymptotic.const_nonneg.mpr hε.le
   exact ⟨_,_,_,⟨h⟩,(ub_refl _).weaken k,(ub_refl _).weaken k,(ub_refl _).weaken k⟩
 
-theorem blend_refl (t : ℝ) (R : Read L A) :
-    Nonempty (Blend t R R R) := by
+theorem blend_refl (t : ℝ) (R : Read L A) : Nonempty (Blend t R R R) := by
   exact ⟨⟨R.rep, _, _, R.rep.P.valid, R.rep.P.valid, (mk_rep _).symm, (mk_rep _).symm,
     (mk_rep _).symm, .of_forall fun _ => .refl _, (mix_eq ..).symm⟩⟩
 
@@ -537,29 +434,19 @@ theorem Blend.sup (h : Blend t R₀ R₁ Rm) (k : Blend t S₀ S₁ Sm) :
     exact add_add_add_comm ..
 
 theorem Interp.cost (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) :
-    Rm.cost ≤ (1 - t) • R₀.cost + t • R₁.cost :=
-  h.eval ht (Ctx.assigns_base ..)
-
-theorem Interp.mono (h : Interp t R₀ R₁ Rm)
-    (h₀ : R₀ ≤ S₀) (h₁ : R₁ ≤ S₁) (hm : Sm ≤ Rm) :
+    Rm.cost ≤ (1 - t) • R₀.cost + t • R₁.cost := h.eval ht (Ctx.assigns_base ..)
+theorem Interp.mono (h : Interp t R₀ R₁ Rm) (h₀ : R₀ ≤ S₀) (h₁ : R₁ ≤ S₁) (hm : Sm ≤ Rm) :
     Interp t S₀ S₁ Sm := by
   intro ε hε
   obtain ⟨_,_,_,k,k₀,k₁,km⟩ := h ε hε
   exact ⟨_,_,_, k, k₀.mono le_rfl h₀, k₁.mono le_rfl h₁, km.mono hm le_rfl⟩
 
-theorem Interp.le_sup (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) :
-    Rm ≤ R₀ ⊔ R₁ := by
-  apply le_of_eval
-  intro D _ _ Γ x hx he
-  have h₀ := (Ctx.eval_mono hx le_sup_left).trans he.le
-  have h₁ := (Ctx.eval_mono hx le_sup_right).trans he.le
-  exact (h.eval ht hx).trans (add_nonpos
-    (smul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr ht.2) h₀)
-    (smul_nonpos_of_nonneg_of_nonpos ht.1 h₁))
+theorem Interp.le_sup (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) : Rm ≤ R₀ ⊔ R₁ := by
+  refine le_of_eval fun D _ _ Γ x hx he => ?_
+  simpa only [mix_eq, he] using
+    (h.mono (S₀ := R₀ ⊔ R₁) (S₁ := R₀ ⊔ R₁) le_sup_left le_sup_right le_rfl).eval ht hx
 
-theorem interp_refl (t : ℝ) (R : Read L A) : Interp t R R R :=
-  (blend_refl t R).some.interp
-
+theorem interp_refl (t : ℝ) (R : Read L A) : Interp t R R R := (blend_refl t R).some.interp
 theorem Interp.sup (h : Interp t R₀ R₁ Rm) (k : Interp t S₀ S₁ Sm) :
     Interp t (R₀ ⊔ S₀) (R₁ ⊔ S₁) (Rm ⊔ Sm) := by
   intro ε hε
@@ -569,14 +456,12 @@ theorem Interp.sup (h : Interp t R₀ R₁ Rm) (k : Interp t S₀ S₁ Sm) :
   exact ⟨_,_,_, bh.sup bk, h₀.sup k₀, h₁.sup k₁, hm.sup km⟩
 
 theorem interp_finset_sup {κ : Type*} {d : Finset κ} {R₀ R₁ Rm : κ → Read L A}
-    (h : ∀ j ∈ d, Interp t (R₀ j) (R₁ j) (Rm j)) :
-    Interp t (d.sup R₀) (d.sup R₁) (d.sup Rm) := by
+    (h : ∀ j ∈ d, Interp t (R₀ j) (R₁ j) (Rm j)) : Interp t (d.sup R₀) (d.sup R₁) (d.sup Rm) := by
   classical
   induction d using Finset.induction with
   | empty => simpa using interp_refl t (⊥ : Read L A)
   | @insert j d hj ih =>
-    simp only [Finset.sup_insert]
-    exact (h j (by simp)).sup (ih fun k hk => h k (by simp [hk]))
+    simpa only [Finset.sup_insert] using (h j (by simp)).sup (ih fun k hk => h k (by simp [hk]))
 
 theorem interp_of_approx (h : ∀ ε : ℝ, 0 < ε →
     ∃ S₀ S₁ Sm : Read L A, Interp t S₀ S₁ Sm ∧
@@ -615,9 +500,6 @@ theorem interp_ticket_shift (p : ProbeRequest L X) (h : c = (1 - t) • a + t �
     exact .of_forall fun i => (Body.Slide.refl (p.P.b i)).shift a b
   · change (p.P.shift (fun _ => c)).seed.price =
       (1-t) • (p.P.shift (fun _ => a)).seed.price + t • (p.P.shift (fun _ => b)).seed.price
-    simp only [Raw.seed_shift]
-    exact Ctx.price_shift_mix _ h
-
+    simpa only [Raw.seed_shift] using Ctx.price_shift_mix _ h
 end Read
-
 end OAI.NumberTheory.Beal.ProbeCalculus

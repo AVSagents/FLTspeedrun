@@ -1,18 +1,11 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.BlockRestrictions
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.API
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
-
 noncomputable section
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice
-
 open OAI.NumberTheory.Transcendence.Tensor
-
 variable {S K : Type} [Field K] {v : AbsoluteValue K ℝ} (p : FlexPrice S v)
-
 /-- A crude sum bound (on tensors placed on sites in `s`):
 there exists `c` such that a sum costs at most the maximum price plus
 `c` times log of the number of terms. -/
@@ -37,11 +30,9 @@ variable {s : Finset S} {w : ℝ} {X I : Type} [Finite X] [Fintype I]
   {n : ℕ}
 
 open Filter Topology
-
 open scoped Classical in
 private lemma le_of_log_types (I : Type) [Fintype I] {x y : WithBot ℝ} {c : ℝ} (hc : 0 ≤ c)
-    (h : ∀ n : ℕ, n • x ≤ n • y + ↑(c * Real.log (Fintype.card (I → Fin (n + 1))))) :
-    x ≤ y := by
+    (h : ∀ n : ℕ, n • x ≤ n • y + ↑(c * Real.log (Fintype.card (I → Fin (n + 1))))) : x ≤ y := by
   cases x with
   | bot => exact bot_le
   | coe x =>
@@ -67,22 +58,17 @@ private lemma le_of_log_types (I : Type) [Fintype I] {x y : WithBot ℝ} {c : �
 private abbrev word (T : I → X → K) (f : Fin n → I) := tpi (fun j => T (f j))
 
 omit [Finite X] in
-private lemma pow_expand (T : I → X → K) (n : ℕ) :
-    tpow (∑ i, T i) n = ∑ f, word T f := by
+private lemma pow_expand (T : I → X → K) (n : ℕ) : tpow (∑ i, T i) n = ∑ f, word T f := by
   funext x
   simp [word, Fintype.prod_sum]
 
-omit [Fintype I] in
-private lemma word_ires (R : Subring K) (L : Layout S X) (T : I → X → K)
+omit [Finite X] [Fintype I] in
+private lemma word_pull (L : Layout S X) (T : I → X → K)
     {f g : Fin n → I} (h : wordType f = wordType g) :
-    (L.pow n).IRes R (word T f) (L.pow n) (word T g) := by
+    ∃ u, (L.pow n).Local (L.pow n) u ∧ ∀ x, word T g x = word T f (u x) := by
   obtain ⟨e, he⟩ := perm_of_wordType_eq h
-  have hf : (L.pow n).Local (L.pow n) (fun x j => x (e j)) :=
-    fun _ _ _ h j => h _
-  have eq : (fun x => word T f (fun j => x (e j))) = word T g := by
-    funext x
-    exact Fintype.prod_equiv e _ _ (fun j => by simp only [he])
-  grind [Layout.IRes.pull]
+  exact ⟨fun x j => x (e j), fun _ _ _ h j => h _, fun x =>
+    (Fintype.prod_equiv e _ _ (fun j => by simp only [he])).symm⟩
 
 private abbrev Fiber (a : I → Fin (n + 1)) := {f // wordType f = a}
 
@@ -94,25 +80,21 @@ open scoped Classical in
 private lemma soft_expand (w : ℝ) (L : Layout S X) (T : I → X → K) (n : ℕ) :
     n • soft w (fun i => p.val L (T i)) =
       soft w (fun a : I → Fin (n + 1) => pot p w L T a) := by
-  rw [nsmul_soft]
-  simp only [pot, word, Layout.pow, p.val_tpi]
-  exact soft_fiberwise w wordType _
+  simpa only [nsmul_soft, pot, word, Layout.pow, p.val_tpi] using soft_fiberwise w wordType _
 
-private lemma pot_eq (w : ℝ) (L : Layout S X) (T : I → X → K)
-    {a : I → Fin (n + 1)} (f : Fiber a) :
+private lemma pot_eq (w : ℝ) (L : Layout S X) (T : I → X → K) {a : I → Fin (n + 1)} (f : Fiber a) :
     pot p w L T a = p.val (L.pow n) (word T f.val) +
       ↑(w * Real.log (Fintype.card (Fiber a))) := by
   have : Nonempty (Fiber a) := ⟨f⟩
   rw [pot, ← soft_const]
   refine congrArg _ (funext fun g => ?_)
-  have h := f.property.trans g.property.symm
-  exact le_antisymm (p.val_le_of_ires p.integral_bot (word_ires _ L T h))
-    (p.val_le_of_ires p.integral_bot (word_ires _ L T h.symm))
+  obtain ⟨e, he⟩ := perm_of_wordType_eq (g.property.trans f.property.symm)
+  simp only [word, Layout.pow, p.val_tpi]
+  exact Fintype.sum_equiv e _ _ fun j => by simp only [he]
 
 /-- Sharp sum inequality at width `w` from crude inequality and
 shared-label upper bound. -/
-public lemma Crude.fold_of_shared {p : FlexPrice S v} (h : p.Crude s)
-    (hs : s.Nonempty) (hw : 0 ≤ w)
+public lemma Crude.fold_of_shared {p : FlexPrice S v} (h : p.Crude s) (hs : s.Nonempty) (hw : 0 ≤ w)
     (hsh : ∀ (J : Type) [Fintype J] [Nonempty J],
       p.val (Layout.shared (Subtype.val : s → S) J) (shared s J K) ≤
         ↑(w * Real.log (Fintype.card J))) :
@@ -132,8 +114,7 @@ public lemma Crude.fold_of_shared {p : FlexPrice S v} (h : p.Crude s)
   rw [pot_eq _ _ _ _ f]
   refine le_trans ?_ (add_le_add le_rfl (hsh (Fiber a)))
   rw [← p.val_tmul]
-  exact p.val_le_of_ires p.integral_bot (Layout.IRes.sum_shared hs hLn hLn fun g =>
-    word_ires _ L T (f.property.trans g.property.symm))
+  exact p.sum_pull hs hLn fun g => word_pull L T (f.property.trans g.property.symm)
 
 omit [Finite X] [Fintype I] in
 private lemma word_block {L : Layout S X} {T : I → X → K}
@@ -164,8 +145,6 @@ public lemma le_block_of_shared (hs : s.Nonempty) (hw : 0 ≤ w)
   refine le_trans (add_le_add le_rfl (hsh (Fiber a))) ?_
   rw [← p.val_tmul]
   have hLn := (L.supp_pow n).trans hL
-  exact p.val_le_of_ires p.integral_bot ((word_block hb n).extract hs hLn hLn
-    Subtype.val Subtype.val_injective fun g =>
-      word_ires _ L T (g.property.trans f.property.symm))
-
+  exact p.extract_pull hs hLn (word_block hb n) Subtype.val Subtype.val_injective
+    fun g => word_pull L T (g.property.trans f.property.symm)
 end OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice

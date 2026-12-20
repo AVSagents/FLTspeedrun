@@ -1,21 +1,15 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Bose.Gauss
 import OAI.NumberTheory.Beal.Bose.SeedTest
 import OAI.NumberTheory.Beal.PowerPrice.Zoom
 import OAI.NumberTheory.Beal.Gauss.LocalModel
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
-
 open Cone ProbeCalculus Profile Filter Gauss PowerPrice
 open OAI.NumberTheory.Transcendence.Arith OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Topology
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-
 variable {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
-
 variable (A) in
 def sensor (I : Sector) (b h : ℝ) : Rig A (Seed b) (fun _ : Unit => Unit) where
   env := Env.atom I (Seed b)
@@ -26,7 +20,6 @@ def sensor (I : Sector) (b h : ℝ) : Rig A (Seed b) (fun _ : Unit => Unit) wher
   integral _ _ x := Seed.value_integral A x
 
 variable [Costs]
-
 theorem trial_bounds (L : LocalModel B p) {P : PriceAt B} (e : L.toPriceAt = P)
     {a : Arena A B} (ha : a.Generic P) (I : Sector) (b h : ℝ) :
     L.pot I h 1 - Seed.loss p h b 1 ≤ (sensor A I b h).bid a P 1 ∧
@@ -35,8 +28,7 @@ theorem trial_bounds (L : LocalModel B p) {P : PriceAt B} (e : L.toPriceAt = P)
   let u := vars (Seed b) a (1 : Unit → Unit → ℝ) () ()
   let c (x : Seed b) := a.emb (Seed.value A x)
   have hu : L.av u = Real.exp (-1) := av_vars ha ..
-  have hc (x) : c x ∈ L.O :=
-    L.mem_O_of_isIntegral ((Seed.value_integral A x).map a.emb.toIntAlgHom)
+  have hc (x) : c x ∈ L.O := L.mem_O_of_isIntegral ((Seed.value_integral A x).map a.emb.toIntAlgHom)
   have eq : (request L I (seedLabel L a.emb b) h 1).cost =
       Asymptotic.const (U B) ((sensor A I b h).bid a L.toPriceAt 1) := by
     rw [Rig.bid_eq _ ha, Rig.cost_eq_power]
@@ -70,7 +62,6 @@ def colder (j : Q.I) : LocalModel S.B v.resPrime := (Q.coldLab v).lab j
 variable (hv : S.Valid) {v' : FinPlace K} {t : ℝ} (ht : 0 < t)
     (z : S.Ω v' t) (L : LocalModel S.B p) (e : L.toPriceAt = S.lab z)
 include hv ht z e
-
 /-- Each warm potential is a limit of lower bounds for the same cold sequence. -/
 theorem cold_bounds (I : Sector) (h : ℝ) :
     ∃ a : Q.I → ℝ, Tendsto a Q.U (𝓝 (L.pot I h 1)) ∧
@@ -86,8 +77,7 @@ theorem cold_bounds (I : Sector) (h : ℝ) :
   refine le_trans ?_ (trial_bounds (colder Q v j) (Q.coldLab_price v j)
     (S.generic_lab _) I (Q.b j) h).2
   erw [sub_le_iff_le_add, System.loss, add_sub_cancel]
-  exact (trial_bounds L e (S.generic_lab z) I _ h).1.trans
-    (hv.dominated (T (Q.b j)) _ ht z)
+  exact (trial_bounds L e (S.generic_lab z) I _ h).1.trans (hv.dominated (T (Q.b j)) _ ht z)
 
 include Q v in
 /-- On a large sector, bound one laboratory's potential on I and another's on
@@ -105,10 +95,8 @@ theorem compare {v'' : FinPlace K} {t' : ℝ} (ht' : 0 < t')
   obtain ⟨c,tc,hc⟩ := cold_bounds Q v hv ht' z' L' e' K h
   have ub := le_of_tendsto' (tb.add (ta.add tc)) (b := boseCost h 1) fun j => by
     refine (add_le_add (hb j) (add_le_add (ha j) (hc j))).trans ?_
-    rw [← angular_pot _ _ one_pos h₂, ← angular_pot _ _ one_pos h₁]
-    exact pot_le _ _ _ one_pos
+    simpa [← angular_pot _ _ one_pos h₂, ← angular_pot _ _ one_pos h₁] using pot_le _ _ _ one_pos
   linarith [angular_pot L' h one_pos h₁, angular_pot L' h one_pos h₂]
-
 end
 
 public theorem universality : UnivBose where
@@ -120,5 +108,4 @@ public theorem universality : UnivBose where
     exact congrArg BoseDist.zoom (funext fun h =>
       le_antisymm (compare Q v hv ht z L e ht' z' L' e' I h)
         (compare Q v hv ht' z' L' e' ht z L e I h))
-
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

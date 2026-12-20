@@ -1,21 +1,15 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.Transcendence.PeriodRelations.Score.Sectors
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Convex
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.Beal.Gauss.Sign
-
 open OAI.NumberTheory.Transcendence Tensor PeriodRelations.Score
-    OAI.NumberTheory.ExtendedRiemannHypothesis
+open OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
-
 variable {K X : Type} [Field K] [Finite X]
-
 namespace OAI.NumberTheory.Beal.Gauss.Diagonal
-
 variable {S : Type} {L : Layout S X} {n : ℕ}
-
 /-- Products of pure weights are constant on sectors, since every local
 factor is evaluated on two permutations of the same word. -/
 theorem pure_same {d : X → K} (hd : L.Pure d) {x y : Fin n → X}
@@ -32,7 +26,6 @@ theorem pure_same {d : X → K} (hd : L.Pure d) {x y : Fin n → X}
   exact Fintype.prod_equiv σ _ _ fun i => hf a _ _ ((L.coord_eq_iff ..).mp (hσ i).symm)
 
 variable {v : AbsoluteValue K ℝ} (p : PlanePrice v) [Nonempty X]
-
 theorem piece_bound {T d : X → K} (hT : T ≠ 0) (hd : L.Pure d) (hn : ∀ x, d x ≠ 0)
     (f : S → Plane) (q : Sector L n) (hq : piece q T ≠ 0) :
     (∑ i, Real.log (v (d (sample q i)))) + p.real ((L.pow n).map f) (piece q T) ≤
@@ -57,17 +50,13 @@ theorem piece_bound {T d : X → K} (hT : T ≠ 0) (hd : L.Pure d) (hn : ∀ x, 
     change z * (tpow T n x * mask K q x) = tpow (T*d) n x * mask K q x
     rw [← mul_assoc, mul_comm z]
     by_cases hx : sect L x = q
-    · have ez : z = tpow d n x := pure_same hd
-        ((Function.invFun_eq ⟨x,hx⟩).trans hx.symm)
-      rw [ez]
-      simp [Finset.prod_mul_distrib]
+    · have ez : z = tpow d n x := pure_same hd ((Function.invFun_eq ⟨x,hx⟩).trans hx.symm)
+      simp [ez, Finset.prod_mul_distrib]
     · simp [mask, hx]
 
 omit [Nonempty X] in
-theorem bound (L : Layout S X) (f g : S → Plane)
-    (T d₀ d₁ : X → K) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
-    (hd₀ : L.Pure d₀) (hd₁ : L.Pure d₁)
-    (n₀ : ∀ x, d₀ x ≠ 0) (n₁ : ∀ x, d₁ x ≠ 0)
+theorem bound (L : Layout S X) (f g : S → Plane) (T d₀ d₁ : X → K) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
+    (hd₀ : L.Pure d₀) (hd₁ : L.Pure d₁) (n₀ : ∀ x, d₀ x ≠ 0) (n₁ : ∀ x, d₁ x ≠ 0)
     (hn : ∀ x, (1-t)*Real.log (v (d₀ x)) + t*Real.log (v (d₁ x)) = 0) :
     p.real (L.map ((1-t) • f + t • g)) T ≤
     (1-t)*p.real (L.map f) (T*d₀) + t*p.real (L.map g) (T*d₁) := by
@@ -78,8 +67,7 @@ theorem bound (L : Layout S X) (f g : S → Plane)
   let s := insert 0 M.finite_supp.toFinset
   have hs : s.Nonempty := Finset.insert_nonempty ..
   have hM : M.supp ⊆ s := by simp [s]
-  apply le_of_power (d := 1) zero_le_one (Flat.width s * Fintype.card (Keys L))
-  intro n _
+  refine le_of_power (d := 1) zero_le_one (Flat.width s * Fintype.card (Keys L)) fun n _ => ?_
   have hsum : ∑ q : Sector L n, piece q T ≠ 0 := by
     rw [sum_piece]; exact tpow_ne_zero hT n
   obtain ⟨q,hq,h⟩ := p.exists_term_real hs ((M.supp_pow n).trans hM) hsum
@@ -99,20 +87,16 @@ theorem bound (L : Layout S X) (f g : S → Plane)
       (mul_le_mul_of_nonneg_left (piece_bound p hT hd₀ n₀ f q hq) ht') +
       (mul_le_mul_of_nonneg_left (piece_bound p hT hd₁ n₁ g q hq) ht.1) - he
   · simp [Sector, Real.log_pow, mul_assoc]
-
 end OAI.NumberTheory.Beal.Gauss.Diagonal
 
 namespace OAI.NumberTheory.Beal.Cone.PriceAt
-
 /-- Joint convexity including diagonal (local multiplicative) penalties. -/
 public theorem diag (p : PriceAt K) (D : Layout (Plane × Plane) X)
-    (T d₀ d₁ : X → K) {t : ℝ} (ht : t ∈ Set.Icc 0 1)
-    (hd₀ : D.Pure d₀) (hd₁ : D.Pure d₁)
+    (T d₀ d₁ : X → K) {t : ℝ} (ht : t ∈ Set.Icc 0 1) (hd₀ : D.Pure d₀) (hd₁ : D.Pure d₁)
     (n₀ : ∀ x, d₀ x ≠ 0) (n₁ : ∀ x, d₁ x ≠ 0)
     (hn : ∀ x, (1-t)*Real.log (p.av (d₀ x)) + t*Real.log (p.av (d₁ x)) = 0) :
     p.price.real (D.map (fun a => (1-t) • a.1 + t • a.2)) T ≤
     (1-t)*p.price.real (D.map Prod.fst) (T*d₀) +
     t*p.price.real (D.map Prod.snd) (T*d₁) :=
   Gauss.Diagonal.bound p.price D Prod.fst Prod.snd T d₀ d₁ ht hd₀ hd₁ n₀ n₁ hn
-
 end OAI.NumberTheory.Beal.Cone.PriceAt

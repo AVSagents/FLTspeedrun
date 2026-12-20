@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.FiniteGeneration
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
@@ -9,22 +8,15 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
 open Tensor TensorPrice
 open scoped Classical
 open Filter Multiplicative
-
 set_option maxHeartbeats 50000
-
-abbrev GradedTensor (K S : Type) [Field K] :=
-  (Multiplicative ℕ × Obj K S) × Multiplicative ℤ
+abbrev GradedTensor (K S : Type) [Field K] := (Multiplicative ℕ × Obj K S) × Multiplicative ℤ
 
 variable {K S : Type} [Field K] {I : Type*}
-
-abbrev issue (n : ℕ) (x : Obj K S) (j : ℤ) : GradedTensor K S :=
-  ((ofAdd n, x), ofAdd j)
+abbrev issue (n : ℕ) (x : Obj K S) (j : ℤ) : GradedTensor K S := ((ofAdd n, x), ofAdd j)
 
 /-- Tokens meeting the price cut; only unit object at zero length. -/
 def WeightedPrices.bank (P : WeightedPrices K S I) (b : I → ℝ) : Submonoid (GradedTensor K S) where
@@ -39,19 +31,14 @@ def WeightedPrices.bank (P : WeightedPrices K S I) (b : I → ℝ) : Submonoid (
     refine ⟨fun i => ?_, ?_⟩
     · simp only [Prod.fst_mul, Prod.snd_mul, toAdd_mul, Int.cast_add, Nat.cast_add]
       linarith only [h i, g i, (P.price i).mul_le x y]
-    · change toAdd (n*m) = 0 → x * y = 1
-      simp_all [toAdd_mul]
+    · simp_all
 
 /-- Payouts from an inventory, at a given length. -/
-def issues (M : Submonoid (GradedTensor K S)) (n : ℕ) : WeightTest K S :=
-  fun x j => issue n x j ∈ M
+def issues (M : Submonoid (GradedTensor K S)) (n : ℕ) : WeightTest K S := fun x j => issue n x j ∈ M
 
 variable [NumberField K] [Places K]
-
 private def reserve (P : WeightedPrices K S I) (b : I → ℝ)
-    (s : Set (GradedTensor K S)) : Submonoid (GradedTensor K S) :=
-  Submonoid.closure (s ∩ P.bank b)
-
+    (s : Set (GradedTensor K S)) : Submonoid (GradedTensor K S) := Submonoid.closure (s ∩ P.bank b)
 private def Cashable (P : WeightedPrices K S I) (b : I → ℝ) (a δ : ℝ)
     (t : Multiplicative ℕ × Obj K S) (s : Set (GradedTensor K S)) (c : ℝ) : Prop :=
   let n := toAdd t.1
@@ -64,26 +51,20 @@ private lemma batch (P : WeightedPrices K S I) (b : I → ℝ) (a δ : ℝ) :
     exact h.mono (by gcongr) (by gcongr)
       (fun _ _ hx => Submonoid.closure_mono (Set.inter_subset_inter_left _ hs) hx)
   one := by
-    simp only [Cashable, Prod.snd_one, Prod.fst_one, toAdd_one, Nat.cast_zero,
-      zero_mul, add_zero]
+    simp only [Cashable, Prod.snd_one, Prod.fst_one, toAdd_one, Nat.cast_zero, zero_mul, add_zero]
     exact HasSpanBound.one (Submonoid.one_mem _)
   mul hx hy := by
-    simp only [Cashable, Prod.snd_mul, Prod.fst_mul, toAdd_mul, Nat.cast_add,
-      add_mul] at *
+    simp only [Cashable, Prod.snd_mul, Prod.fst_mul, toAdd_mul, Nat.cast_add, add_mul] at *
     rw [add_add_add_comm (_*δ), add_add_add_comm (_*a)]
     exact hx.mul hy (fun _ _ _ _ hr hs _ => Submonoid.mul_mem _ hr hs)
 
 variable {P : WeightedPrices K S I} {b : I → ℝ} {a δ : ℝ}
-
-private lemma cash {n : ℕ} {x : Obj K S} {e c : ℝ}
-    (hn : 0 < n)
-    (h : HasSpanBound x (n*a + e) e (P.within (fun i => n * b i)))
-    (le : e ≤ n*δ + c) :
+private lemma cash {n : ℕ} {x : Obj K S} {e c : ℝ} (hn : 0 < n)
+    (h : HasSpanBound x (n*a + e) e (P.within (fun i => n * b i))) (le : e ≤ n*δ + c) :
     ∃ s, s.Finite ∧ Cashable P b a δ (ofAdd n, x) s c := by
   have key : ∀ᶠ s : Finset (GradedTensor K S) in atTop,
       HasSpanBound x (n*a + e) e (issues (reserve P b s) n) := by
-    apply h.finite_mono
-    intro y j _ hy
+    refine h.finite_mono fun y j _ hy => ?_
     filter_upwards [eventually_finset_mem_atTop (issue n y j)] with s hs
     exact Submonoid.subset_closure ⟨hs, hy, fun z => (hn.ne' z).elim⟩
   obtain ⟨s, hs⟩ := key.exists
@@ -92,8 +73,7 @@ private lemma cash {n : ℕ} {x : Obj K S} {e c : ℝ}
 /-- Uniform inventory funding words at the stated liquidity, up to
 a per-unit charge δ and a constant charge. -/
 theorem stock [Finite S] {A : Alpha K S} (hf : A.Finite)
-    (hb : ∀ n x, (n,x) ∈ A → PowerBound P x (n*a) (fun i => n * b i))
-    (hd : 0 < δ) :
+    (hb : ∀ n x, (n,x) ∈ A → PowerBound P x (n*a) (fun i => n * b i)) (hd : 0 < δ) :
     ∃ M : Submonoid (GradedTensor K S), M.FG ∧ M ≤ P.bank b ∧
       ∃ c : ℝ, ∀ n, ∀ x ∈ Words A n,
         HasSpanBound x (n*a + (n*δ+c)) (n*δ+c) (issues M n) := by
@@ -114,30 +94,26 @@ theorem stock [Finite S] {A : Alpha K S} (hf : A.Finite)
       (by rw [Nat.cast_mul, add_zero]; exact le_of_eq (by ring))
     have B := batch P b a δ
     refine ⟨s ∪ u, fs.union fu, B.allpowers (B.mono t Set.subset_union_left le_rfl) hm ?_⟩
-    rw [show (ofAdd n, x)^m = (ofAdd (m*n), x^m) from Prod.ext (ofAdd_nsmul m n).symm rfl]
     exact B.mono k Set.subset_union_right le_rfl
 
 omit [NumberField K] [Places K] in
 /-- Nonnegative-weight payouts from the stock have a uniform finite
 alphabet at the target prices. -/
-theorem withdraw {M : Submonoid (GradedTensor K S)}
-    (fg : M.FG) (ok : M ≤ P.bank b) :
+theorem withdraw {M : Submonoid (GradedTensor K S)} (fg : M.FG) (ok : M ≤ P.bank b) :
     ∃ B : Alpha K S, B.Finite ∧
       (∀ n x, (n,x) ∈ B → ∀ i, P.price i x ≤ n * b i) ∧
       ∀ n x j, issues M n x j → 0 ≤ j → x ∈ Words B n := by
   let w : GradedTensor K S →* _ := MonoidHom.snd _ _
   obtain ⟨s, hs⟩ := fg_cut w fg
   let B : Alpha K S := (fun t => (toAdd t.1.1, t.1.2)) '' (s : Set (GradedTensor K S))
-  have good (t) (ht : t ∈ (s : Set (GradedTensor K S))) :
-      t ∈ P.bank b ∧ 0 ≤ toAdd t.2 := by
+  have good (t) (ht : t ∈ (s : Set (GradedTensor K S))) : t ∈ P.bank b ∧ 0 ≤ toAdd t.2 := by
     have h : t ∈ cut w M := by rw [← hs]; exact Submonoid.subset_closure ht
     exact ⟨ok h.1, h.2⟩
   refine ⟨B, s.finite_toSet.image _, ?_, ?_⟩
   · rintro n x ⟨t, ht, e⟩ i
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj e
     obtain ⟨⟨h, _⟩, pos⟩ := good t ht
-    refine le_trans ?_ (h i)
-    exact le_add_of_nonneg_right (mul_nonneg (P.nonneg _) (by exact_mod_cast pos))
+    exact le_trans (le_add_of_nonneg_right (mul_nonneg (P.nonneg _) (by exact_mod_cast pos))) (h i)
   · have all (t) (ht : t ∈ cut w M) : t.1.2 ∈ Words B (toAdd t.1.1) := by
       rw [← hs] at ht
       induction ht using Submonoid.closure_induction with
@@ -153,8 +129,7 @@ theorem withdraw {M : Submonoid (GradedTensor K S)}
 power varies), with small overhead rate. -/
 theorem redeem [Finite S] {A : Alpha K S} (hf : A.Finite)
     (hb : ∀ n x, (n,x) ∈ A → PowerBound P x (n*a) (fun i => n * b i))
-    (r : Raw K S) {c ε : ℝ} (hc : 0 < c) (he : 0 < ε)
-    (room : a + ε/2 + c + 2 * bits r.X ≤ 0) :
+    (r : Raw K S) {c ε : ℝ} (hc : 0 < c) (he : 0 < ε) (room : a + ε/2 + c + 2 * bits r.X ≤ 0) :
     ∃ B : Alpha K S, B.Finite ∧
       (∀ n x, (n,x) ∈ B → ∀ i, P.price i x ≤ n * b i) ∧
       ∀ᶠ n in atTop,
@@ -182,5 +157,4 @@ theorem redeem [Finite S] {A : Alpha K S} (hf : A.Finite)
     linarith only [mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg n) room,
       h2, bits_nonneg (LocalIndex K)]
   · linarith only [h2, bits_nonneg (LocalIndex K)]
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

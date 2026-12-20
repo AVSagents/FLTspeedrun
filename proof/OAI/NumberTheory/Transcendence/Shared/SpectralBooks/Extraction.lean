@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Kernel
 public import Mathlib.Data.List.InsertIdx
 
@@ -8,19 +7,11 @@ public import Mathlib.Data.List.InsertIdx
 Part of the shifted crossing proof.
 -/
 
-@[expose] public section
-
-namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
-
-
-section -- Fermion/WickNormalMatrix
-
+@[expose] public noncomputable section
+namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
+open Finset Filter LaurentPolynomial
+-- Fermion/WickNormalMatrix
 /-! # Stabilization of normal products on finite Fock spaces -/
-
-noncomputable section
-namespace Fermion
-
-open Finset LaurentPolynomial
 
 private theorem sum_fock_modes {N : ℕ} (S : FockState N) (g : ℕ → LaurentPolynomial ℤ) :
     (∑ r : Fin N, if r.val ∈ S.val then g r.val else 0) = ∑ r ∈ S.val, g r := by
@@ -52,40 +43,20 @@ theorem normal_matrix_apply (N : ℕ) (l : List FieldLabel) (α β : FockState N
     · simp [mul_left_comm, mul_comm]
 
 /-- The increasing word of divided derivatives for a single block at one variable. -/
-def fieldWord (side : Bool) (I : State) : List FieldLabel :=
-  (I.sort (· ≤ ·)).map (Prod.mk side)
+def fieldWord (side : Bool) (I : State) : List FieldLabel := (I.sort (· ≤ ·)).map (Prod.mk side)
 
 /-- The matrix of a normal block in the cutoff Fock space. -/
 def fieldMatrix (N : ℕ) (side : Bool) (I : State) :
     Matrix (FockState N) (FockState N) (LaurentPolynomial ℤ) :=
   normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N) (fieldWord side I)
 
-/-- The cutoff matrix of a pure block has exactly the mode coefficient in its possible
-degree. On setting the first variable to one this becomes a constant Laurent polynomial. -/
-theorem fieldMatrix_apply (N : ℕ) (side : Bool) (I : State) (α β : FockState N) :
-    fieldMatrix N side I α β =
-      C (blockMode I (modeDegree (I.sort (· ≤ ·)) α.val β.val) α.val β.val) *
-        T (fieldExponent side (modeDegree (I.sort (· ≤ ·)) α.val β.val)) := by
-  rw [fieldMatrix, normal_matrix_apply, fieldWord, mixedNormal_one_variable]
-  rfl
-
-end Fermion
-
-end
-
-end
-
-section -- Fermion/WickCommutator
-
+-- Fermion/WickCommutator
 /-! # The finite supercommutator as a single sum over matchings
 
 The two Wick expansions use the same matchings.
 The unmatched normal matrix entry is common to both terms, leaving the difference
 of their scalar kernel products.
 -/
-
-noncomputable section
-namespace Fermion
 
 /-- Entrywise supercommutator of the forward block at one and the second
 block at the Laurent indeterminate. -/
@@ -110,14 +81,7 @@ theorem fieldMatrix_commutator_apply (N : ℕ) (i j : State) (α β : FockState 
   simp only [wickSum, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul,
     ← Finset.sum_sub_distrib, normal_matrix_apply, sub_mul, n, l, r]
 
-end Fermion
-
-end
-
-end
-
-section -- Fermion/WickDeterminant
-
+-- Fermion/WickDeterminant
 /-! # The full contractions in the fermionic crossing identity
 
 In a complete matching the first field must be contracted. Removing this
@@ -125,16 +89,10 @@ field and its partner is precisely the minor occurring in Laplace expansion.
 The signs from moving past fields of the left block total a triangular number.
 -/
 
-namespace Fermion
-
-open scoped BigOperators
-
 variable {α k : Type*} [CommRing k]
-
 /-- Scalar contribution of the Wick matchings with no unmatched fields. -/
 def fullContractions (κ : α → α → k) (l r : List α) : k :=
   ∑ p : Matching l r, if p.residual.isEmpty then p.weight κ else 0
-
 theorem fullContractions_cons (κ : α → α → k) (x : α) (l r : List α) :
     fullContractions κ (x :: l) r =
       ∑ j : Fin r.length, ((-1 : k) ^ l.length * ((-1 : k) ^ j.val * κ x r[j.val])) *
@@ -160,12 +118,11 @@ private theorem eraseIdx_ofFn {n : ℕ} (r : Fin (n+1) → α) (j : Fin (n+1)) :
       simp only [List.getElem_ofFn]
       exact congrArg r (j.succAbove_of_le_castSucc t (Nat.le_of_not_gt h)).symm
 
-private theorem fullContractions_step (κ : α → α → k) {n : ℕ}
-    (l r : Fin (n+1) → α) :
+private theorem fullContractions_step (κ : α → α → k) {n : ℕ} (l r : Fin (n+1) → α) :
     fullContractions κ (List.ofFn l) (List.ofFn r) =
       ∑ j : Fin (n+1), ((-1 : k)^n * ((-1 : k)^j.val * κ (l 0) (r j))) *
         fullContractions κ (List.ofFn (fun t ↦ l t.succ))
-            (List.ofFn (fun t ↦ r (j.succAbove t))) := by
+          (List.ofFn (fun t ↦ r (j.succAbove t))) := by
   rw [List.ofFn_succ (f := l), fullContractions_cons]
   apply Fintype.sum_equiv (finCongr (List.length_ofFn (f := r)))
   intro j
@@ -187,8 +144,7 @@ theorem fullContractions_eq_det (κ : α → α → k) (n : ℕ) (l r : Fin n �
     simp
   | succ n ih =>
     rw [fullContractions_step, Matrix.det_succ_row_zero, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro j _
+    refine Finset.sum_congr rfl fun j _ ↦ ?_
     rw [ih, Nat.choose_succ_succ]
     simp only [Nat.choose_one_right, pow_add, Matrix.of_apply]
     rw [show (Matrix.of (fun i j ↦ κ (l i) (r j))).submatrix Fin.succ j.succAbove =
@@ -197,9 +153,7 @@ theorem fullContractions_eq_det (κ : α → α → k) (n : ℕ) (l r : Fin n �
 
 private theorem sorted_ofFn (S : Finset ℕ) {n : ℕ} (h : S.card = n) :
     S.sort (· ≤ ·) = List.ofFn (S.orderEmbOfFin h) := by
-  apply List.ext_getElem
-  · simp [h]
-  · simp [Finset.orderEmbOfFin_apply]
+  apply List.ext_getElem <;> simp [h, Finset.orderEmbOfFin_apply]
 
 /-- For two equal-cardinality occupation states, the scalar from the full
 contractions is the manuscript's signed integral Pascal minor. -/
@@ -220,21 +174,11 @@ theorem fullContractions_kernelNumerator (I J : Finset ℕ) (h : J.card = I.card
   change _ * ((∏ i, (-1 : ℤ) ^ I.orderEmbOfFin rfl i) * A.det) = _ * A.det
   rw [Finset.prod_pow_eq_pow_sum, hs, mul_assoc]
 
-end Fermion
-
-end
-
-section -- Fermion/WickSum
-
+-- Fermion/WickSum
 /-! # Summation of the cleared matching coefficients -/
 
-namespace Fermion
-
-open Filter LaurentPolynomial
-
 /-- The energy of the tagged, sorted list agrees with the state's energy. -/
-theorem wordWeight_fieldWord (i : State) (b : Bool) :
-    wordWeight (fieldWord b i) = weight i := by
+theorem wordWeight_fieldWord (i : State) (b : Bool) : wordWeight (fieldWord b i) = weight i := by
   simp only [wordWeight, fieldWord, List.map_map]
   change (Multiset.map (fun t : ℕ ↦ 2*t+1) (i.sort (· ≤ ·) : Multiset ℕ)).sum = _
   rw [Finset.sort_eq]
@@ -271,34 +215,11 @@ theorem laurentCrossingIdentity : LaurentCrossingIdentity := by
   rw [fieldMatrix_commutator_apply N i j α β, ← fullContractions_kernelNumerator i j hij.symm]
   simp only [ha, hb, fullContractions, Finset.sum_mul, Finset.mul_sum, sub_mul, mul_sub,
     AddMonoidAlgebra.coeff_sum, AddMonoidAlgebra.coeff_sub,
-        Finsupp.finsetSum_apply, Finsupp.sub_apply]
+      Finsupp.finsetSum_apply, Finsupp.sub_apply]
   exact Finset.sum_congr rfl (fun p _ ↦ hN p)
 
-end Fermion
-
-end
-
-section -- Fermion/FermionProduct
-
+-- Fermion/FermionProduct
 /-! # Extracting a pair of homogeneous field modes at a fixed energy -/
-
-noncomputable section
-namespace Fermion
-
-open LaurentPolynomial
-
-/-- If one Laurent variable is specialized to one, the missing exponent can
-still be recovered from the total coupled degree of the two homogeneous modes. -/
-private lemma coeff_pair (f g : ℤ → ℤ) (d e B w : ℤ)
-    (hf : ∀ b, f b ≠ 0 → d = b) (hg : ∀ b, g b ≠ 0 → e = b)
-    (hs : f d ≠ 0 → g e ≠ 0 → d + e = B) :
-    (C (f d) * (C (g e) * T e) : LaurentPolynomial ℤ).coeff w =
-      f (B-w) * g w := by
-  rw [← mul_assoc, ← map_mul, ← single_eq_C_mul_T]
-  rw [AddMonoidAlgebra.coeff_single, Finsupp.single_apply]
-  by_cases he : e = w
-  · grind only
-  · grind
 
 /-- One block uses the constant field, the other uses the Laurent variable.
 In either multiplication order, equal total energy shift fixes the other
@@ -308,33 +229,19 @@ theorem coeff_field_pair {N : ℕ} (i j : State) (α β γ δ : FockState N) (L 
     (hL : 2*(L : ℤ)+2 = (weight i : ℤ)+weight j) :
     (fieldMatrix N false i α β * fieldMatrix N true j γ δ).coeff w =
       blockMode i (-1-L-w) α.val β.val * blockMode j w γ.val δ.val := by
-  rw [fieldMatrix_apply, fieldMatrix_apply]
-  simp only [fieldExponent, Bool.false_eq_true, ↓reduceIte, T_zero, mul_one]
-  let di := modeDegree (i.sort (· ≤ ·)) α.val β.val
-  let dj := modeDegree (j.sort (· ≤ ·)) γ.val δ.val
-  apply coeff_pair (fun b ↦ blockMode i b α.val β.val) (fun b ↦ blockMode j b γ.val δ.val)
-    di dj (-1-L) w
-  · exact fun _ hn ↦ modeDegree_of_listMode_ne_zero hn
-  · exact fun _ hn ↦ modeDegree_of_listMode_ne_zero hn
-  · intro h₁ h₂
-    have h₃ := weight_eq_of_blockMode_ne_zero h₁
-    have h₄ := weight_eq_of_blockMode_ne_zero h₂
-    omega
+  have ha : fieldMatrix N false i α β =
+      C (amplitude (i.sort (· ≤ ·)) α.val β.val) := by
+    ext n
+    rw [fieldMatrix,normal_matrix_apply,fieldWord,mixedNormal_coeff,← single_eq_C]
+    simp [fieldExponent,-single_eq_C_mul_T, AddMonoidAlgebra.coeff_single,
+       Finsupp.single_apply, eq_comm]
+  rw [ha, ← single_eq_C, AddMonoidAlgebra.coeff_single_mul_apply, neg_zero, zero_add,
+    fieldMatrix, normal_matrix_apply, fieldWord, mixedNormal_coeff, listWeight_sort]
+  simp only [fieldExponent, ite_true, blockMode]
+  split_ifs <;> first | rfl | omega
 
-end Fermion
-
-end
-
-end
-
-section -- Fermion/FermionExtract
-
+-- Fermion/FermionExtract
 /-! # Extracting the two shifted integer matrix products -/
-
-noncomputable section
-namespace Fermion
-
-open Finset Filter LaurentPolynomial
 
 private theorem coeff_sign_mul (n : ℕ) (p : LaurentPolynomial ℤ) (w : ℤ) :
     (((-1 : LaurentPolynomial ℤ)^n) * p).coeff w = ((-1 : ℤ)^n) * p.coeff w := by
@@ -343,16 +250,14 @@ private theorem coeff_sign_mul (n : ℕ) (p : LaurentPolynomial ℤ) (w : ℤ) :
   simp
 
 private theorem coeff_supercomm {N : ℕ} (i j : State) (hi : i.Nonempty)
-    (hij : i.card = j.card) (α β : FockState N) (hαβ : weight α.val = weight β.val)
-    (s : ℤ) :
+    (hij : i.card = j.card) (α β : FockState N) (hαβ : weight α.val = weight β.val) (s : ℤ) :
     (((1 - T 1) ^ order (weight i) (weight j)) *
         ((fieldMatrix N false i * fieldMatrix N true j) α β -
           (-1 : LaurentPolynomial ℤ)^(i.card*j.card) *
             ((fieldMatrix N true j * fieldMatrix N false i) α β))).coeff s =
       truncatedRhs i j α.val β.val s N := by
   rw [coeff_clear_pow_multiplier]
-  apply sum_congr rfl
-  intro a _
+  refine sum_congr rfl fun a _ ↦ ?_
   congr 1
   simp only [AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, coeff_sign_mul, Matrix.mul_apply,
     AddMonoidAlgebra.coeff_sum, Finset.sum_apply']
@@ -360,17 +265,14 @@ private theorem coeff_supercomm {N : ℕ} (i j : State) (hi : i.Nonempty)
   have hL := two_mul_order_add hi hij
   have hb : -1-(L : ℤ)-(s-a) = -s-1-L+a := by ring
   congr 1
-  · trans ∑ k : FockState N, blockMode i (-s-1-L+a) α.val k.val *
-      blockMode j (s-a) k.val β.val
-    · apply sum_congr rfl
-      intro k _
+  · trans ∑ k : FockState N, blockMode i (-s-1-L+a) α.val k.val * blockMode j (s-a) k.val β.val
+    · refine sum_congr rfl fun k _ => ?_
       rw [coeff_field_pair i j α k k β L (s-a) (by omega) hL, hb]
     · grind [sum_coe_sort]
   · congr 1
     trans ∑ k : FockState N, blockMode j (s-a) α.val k.val *
       blockMode i (-s-1-L+a) k.val β.val
-    · apply sum_congr rfl
-      intro k _
+    · refine sum_congr rfl fun k _ => ?_
       rw [mul_comm (fieldMatrix N true j α k),
         coeff_field_pair i j k β α k L (s-a) (by omega) hL, hb, mul_comm]
     · grind [sum_coe_sort]
@@ -384,20 +286,10 @@ two-mode coefficient identity at all weights. Different weights give zero
 by homogeneity in each multiplication order. -/
 theorem truncatedIdentity_of_laurent (h : LaurentCrossingIdentity) : TruncatedIdentity := by
   intro i j a b hi hij s
-  change ∀ᶠ N : ℕ in atTop, pairing i j * (if a = b then 1 else 0) = truncatedRhs i j a b s N
   by_cases hab : weight a = weight b
   · filter_upwards [h i j a b hi hij hab s, eventually_fits a, eventually_fits b] with N hN ha hb
-    let α : FockState N := ⟨a,ha⟩
-    let β : FockState N := ⟨b,hb⟩
-    exact (hN α β rfl rfl).symm.trans (coeff_supercomm i j hi hij α β hab s)
+    exact (hN ⟨a,ha⟩ ⟨b,hb⟩ rfl rfl).symm.trans (coeff_supercomm i j hi hij _ _ hab s)
   · exact Eventually.of_forall fun N ↦ by
-      rw [truncatedRhs_eq_zero_of_weight_ne hi hij hab]
-      simp [show a ≠ b from fun he ↦ hab (congrArg weight he)]
-
-end Fermion
-
-end
-
-end
-
-end OAI.NumberTheory.Transcendence.Shared.SpectralBooks
+      rw [ite_eq_right (show a ≠ b from fun he ↦ hab (congrArg weight he)), mul_zero]
+      exact (truncatedRhs_eq_zero_of_weight_ne hi hij hab s N).symm
+end OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion

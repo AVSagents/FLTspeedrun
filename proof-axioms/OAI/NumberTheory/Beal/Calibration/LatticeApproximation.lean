@@ -1,23 +1,18 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.NumberTheory.NumberField.CanonicalEmbedding.Basic
 public import Mathlib.Analysis.SpecificLimits.Basic
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.ArchApprox
 open NumberField Module Filter
 open scoped ComplexConjugate Topology
-
 variable {K : Type*} [Field K] [NumberField K]
-
 /-- Round the real lattice coordinates termwise after scaling by `n`. -/
 lemma approximate (v : (K →+* ℂ) → ℂ) (hv : ∀ σ, v (star σ) = conj (v σ)) :
     ∃ x : ℕ → 𝓞 K, ∀ σ : K →+* ℂ,
       Tendsto (fun n : ℕ => (n : ℂ)⁻¹ * σ (x n)) atTop (𝓝 (v σ)) := by
   let z := (canonicalEmbedding.latticeBasis K).repr v
   let a i := (z i).re
-  have repr (σ : K →+* ℂ) :
-      ∑ i, z i * σ (RingOfIntegers.basis K i) = v σ := by
+  have repr (σ : K →+* ℂ) : ∑ i, z i * σ (RingOfIntegers.basis K i) = v σ := by
     simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul,
       canonicalEmbedding.latticeBasis_apply, integralBasis_apply] using!
       congrFun ((canonicalEmbedding.latticeBasis K).sum_repr v) σ
@@ -36,5 +31,4 @@ lemma approximate (v : (K →+* ℂ) → ℂ) (hv : ∀ σ, v (star σ) = conj (
     (tendsto_nat_floor_mul_div_atTop (negPart_nonneg (a i)))
   simpa [Function.comp_def, k, div_eq_inv_mul, mul_sub] using
     Complex.continuous_ofReal.continuousAt.tendsto.comp (h.comp tendsto_natCast_atTop_atTop)
-
 end OAI.NumberTheory.Beal.ArchApprox

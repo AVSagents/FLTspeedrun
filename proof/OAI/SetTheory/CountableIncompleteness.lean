@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Order.Filter.CountableInter
 public import Mathlib.Order.Filter.Ultrafilter.Defs
 public import Mathlib.Order.Filter.AtTopBot.Basic
@@ -10,11 +9,8 @@ import Mathlib.Order.Filter.Finite
 -/
 
 public section
-
 namespace OAI.SetTheory
-
 open Filter Set
-
 /-- An ultrafilter fails to be closed under countable intersections precisely when
 some natural-valued function tends to infinity along it. -/
 theorem not_countableInterFilter_iff_exists_tendsto_atTop {ι : Type*} (u : Ultrafilter ι) :
@@ -44,9 +40,7 @@ theorem not_countableInterFilter_iff_exists_tendsto_atTop {ι : Type*} (u : Ultr
     grind
   · rintro ⟨f, hf⟩ h
     let := h
-    have he : ∀ᶠ x in u, ∀ n : ℕ, n ≤ f x :=
-      eventually_countable_forall.mpr (tendsto_atTop.mp hf)
+    have he : ∀ᶠ x in u, ∀ n : ℕ, n ≤ f x := eventually_countable_forall.mpr (tendsto_atTop.mp hf)
     obtain ⟨x, hx⟩ := he.exists
     exact Nat.not_succ_le_self _ (hx (f x + 1))
-
 end OAI.SetTheory

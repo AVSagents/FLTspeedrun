@@ -1,19 +1,14 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Calibration.Polar
 import OAI.NumberTheory.Beal.Rate.Tactic
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal
-
-open WindowPrice Spectral
-open Real NumberField
+open WindowPrice Spectral Real NumberField
 open scoped Classical BigOperators
-
 theorem WindowPrice.psi_mono_Ioo : MonotoneOn psi (Set.Ioo 0 1) := by
-  have h (x : ℝ) (hx : x ∈ Set.Ioo (0:ℝ) 1) :
-      HasDerivAt psi (-log x / (1-x)^2 / 2) x := by
+  have h (x : ℝ) (hx : x ∈ Set.Ioo (0:ℝ) 1) : HasDerivAt psi (-log x / (1-x)^2 / 2) x := by
     have hx0 := hx.1
     have h1 : 0 < 1 - x := sub_pos.mpr hx.2
     have X := hasDerivAt_id' x
@@ -21,8 +16,7 @@ theorem WindowPrice.psi_mono_Ioo : MonotoneOn psi (Set.Ioo 0 1) := by
     convert! (((Y.log h1.ne').const_sub (1 - eulerMascheroniConstant)).sub
       ((X.mul (X.log hx0.ne')).div Y h1.ne')).div_const 2 using 1
     grind [Pi.mul_apply]
-  apply monotoneOn_of_hasDerivWithinAt_nonneg (convex_Ioo _ _)
-    (f' := fun x => -log x / (1-x)^2 / 2)
+  apply monotoneOn_of_hasDerivWithinAt_nonneg (convex_Ioo _ _) (f' := fun x => -log x / (1-x)^2 / 2)
   · exact fun x hx => (h x hx).continuousAt.continuousWithinAt
   · exact fun x hx => (h x (interior_subset hx)).hasDerivWithinAt
   · intro x hx
@@ -53,7 +47,6 @@ theorem WindowPrice.psi_le_of_len {D E : Band} (h : D.len ≤ E.len) :
 
 namespace Angle
 variable (a : Angle) (D : Band)
-
 theorem leaf_width_crude : (a.leaf D).width ≤ 3 / D.lo := by
   calc
     _ ≤ 1 / (a.leaf D).lo := sub_le_self _ (one_div_nonneg.mpr (a.leaf D).hi_pos.le)
@@ -63,8 +56,7 @@ theorem leaf_width_crude : (a.leaf D).width ≤ 3 / D.lo := by
       · exact D.pos.le
       · linarith [a.small]
 
-theorem leaf_width_sub :
-    (a.leaf D).width - 2 * D.width ∈ Set.Icc 0 (6 * a.η / D.lo) := by
+theorem leaf_width_sub : (a.leaf D).width - 2 * D.width ∈ Set.Icc 0 (6 * a.η / D.lo) := by
   have d := D.pos
   have e := D.hi_pos
   have ha := a.pos
@@ -80,22 +72,18 @@ theorem leaf_width_sub :
       · rw [div_le_iff₀ (by positivity)]; linarith
       · exact D.lt.le
     _ = _ := by ring
-
 end Angle
 
 namespace Calibration.State.Regular
-
 variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type}
-  [Fintype A] {S : State s q A} {g : Rate} {ε : ℝ}
-  (hr : S.Regular g ε)
+  [Fintype A] {S : State s q A} {g : Rate} {ε : ℝ} (hr : S.Regular g ε)
 include hr
-
 private theorem fee_marker (i : A × Letter s.m) (z : Slot K) (hlen : z.band.len = s.band.len) :
     S.κ * (S.P.marker i z S.top).fee ≤
       S.P.angle.ω * q *
         (2 * (S.κ * (S.P.angle.leaf z.band).width) *
           ((S.P.leaf i).width +
-              (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) := by
+            (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) := by
   let D := S.P.angle.leaf z.band
   have hpsi : psi (D.lo / D.hi) ≤ psi (s.band.lo / s.band.hi) :=
     psi_le_of_len (hlen.ge.trans (S.P.angle.leaf_len_ge z.band))
@@ -107,13 +95,12 @@ private theorem fee_marker (i : A × Letter s.m) (z : Slot K) (hlen : z.band.len
   linear_combination (S.κ * 2 * S.P.angle.ω * q * D.width) * hpsi
 
 variable [Nonempty A]
-
 theorem fee_old_le :
     S.κ * S.oldMarks.fee / S.denom ≤
       S.h * (Fintype.card (Letter s.m) *
         (2 * (3 / exp (g.r 49000)) *
           max 0 (g.r 510000 +
-              (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε)))) := by
+            (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε)))) := by
   rw [div_le_iff₀' hr.denom_pos, h, Finset.expect_mul, ← S.sum_eq_denom, S.oldMarks_eq_sum]
   let M := max 0 (g.r 510000 + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))
   let c := 2 * (3 / exp (g.r 49000)) * M
@@ -131,8 +118,7 @@ theorem fee_old_le :
       · apply mul_le_mul_of_nonneg_left _ (by norm_num)
         refine (mul_le_mul_of_nonneg_left (S.P.angle.leaf_width_crude _) hk.le).trans ?_
         rw [← mul_div_assoc, mul_comm S.κ, ← div_div_eq_mul_div]
-        exact div_le_div_of_nonneg_left (by norm_num) (exp_pos _)
-          (hr.freq x z Multiset.coe_mem).1
+        exact div_le_div_of_nonneg_left (by norm_num) (exp_pos _) (hr.freq x z Multiset.coe_mem).1
       · exact le_max_of_le_right (add_le_add (hr.width_le _) le_rfl)
     _ = _ := by
       simp only [Finset.sum_const, Finset.card_univ, Multiset.card_coe, nsmul_eq_mul]
@@ -156,18 +142,12 @@ theorem fee_new_le [IsGalois ℚ K] :
   rw [hr.width_flat x _ (.inr 0)]
   dsimp only
   rw [band, S.P.angle.leaf_scale, Band.width_scale, mul_div_cancel₀ _ S.κ_pos.ne']
-
 end Calibration.State.Regular
-
 end OAI.NumberTheory.Beal
 
 namespace OAI.NumberTheory.Beal.Calibration.State
-
-open WindowPrice Spectral
-open Real NumberField Filter
-
+open WindowPrice Spectral Real NumberField Filter
 variable {K : Type} [Field K] [NumberField K] (s : Input K)
-
 theorem eventually_old_fee :
     ∀ᶠ g : Rate in atTop, ∀ {q : ℕ} {A : Type} [Fintype A] [Nonempty A]
       (S : State s q A) {ε : ℝ}, S.Regular g ε → ε ≤ 1 →
@@ -188,7 +168,7 @@ theorem eventually_fee [IsGalois ℚ K] :
             g.r (-9000000) := by
   filter_upwards [eventually_old_fee s, Rate.big_n (Module.finrank ℚ K),
     Rate.small s.band.pos, Rate.big_r (OAI.NumberTheory.ABC.logRootDiscriminant K),
-        Rate.big_r (theta s.band)] with
+      Rate.big_r (theta s.band)] with
     g hold hrank hlo hdisc htheta q A _ _ S ε hr hε
   rw [marks, map_add, mul_add, add_div]
   refine (add_le_add (hold S hr hε) hr.fee_new_le).trans ?_
@@ -196,8 +176,6 @@ theorem eventually_fee [IsGalois ℚ K] :
       Module.finrank ℚ K *
         (2 * ((S.P.angle.leaf s.band).width - 2 * s.band.width) *
           (S.width + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) ≤
-      g.r (-9000000) := by
-    rates [S.P.angle.leaf_width_sub s.band, hr.eta, hr.avg_width_le]
+      g.r (-9000000) := by rates [S.P.angle.leaf_width_sub s.band, hr.eta, hr.avg_width_le]
   linear_combination err
-
 end OAI.NumberTheory.Beal.Calibration.State

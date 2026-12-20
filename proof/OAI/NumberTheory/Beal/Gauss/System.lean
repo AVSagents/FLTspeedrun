@@ -1,17 +1,11 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.PriceAt
 public import OAI.NumberTheory.Beal.Mean.Basic
 public import Mathlib.Algebra.MvPolynomial.Eval
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.Gauss
-
 open OAI.NumberTheory.Transcendence.Arith Cone Filter Topology
-
 variable {K A B : Type} [Field K] [NumberField K] [Field A] [Field B]
-
 /-- Ambient field with many generic variables indexed by value and label. -/
 structure Arena (A B : Type) [Field A] [Field B] where
   emb : A →+* B
@@ -19,9 +13,7 @@ structure Arena (A B : Type) [Field A] [Field B] where
 
 namespace Arena
 variable (a : Arena A B)
-
 def scale (g : ℝ) : Arena A B := ⟨a.emb, fun r => a.var (g*r)⟩
-
 @[simp] theorem scale_emb (g : ℝ) : (a.scale g).emb = a.emb := rfl
 theorem scale_var (g r : ℝ) (n : ℕ) : (a.scale g).var r n = a.var (g*r) n := rfl
 
@@ -29,37 +21,26 @@ theorem scale_var (g r : ℝ) (n : ℕ) : (a.scale g).var r n = a.var (g*r) n :=
 def num (ν : Type) [Finite ν] : ν ↪ ℕ := ⟨_, (Countable.exists_injective_nat ν).choose_spec⟩
 
 variable {ν : Type} [Finite ν]
-
 def x (w : ν → ℝ) (j : ν) := a.var (w j) (num ν j)
-
 def eval (w : ν → ℝ) : MvPolynomial ν A →+* B := MvPolynomial.eval₂Hom a.emb (a.x w)
-
 theorem scale_eval (g : ℝ) (w : ν → ℝ) : (a.scale g).eval w = a.eval (g • w) := rfl
-
-@[simp] theorem eval_C (w : ν → ℝ) (c : A) : a.eval w (MvPolynomial.C c) = a.emb c := by
-  simp [eval]
-@[simp] theorem eval_X (w : ν → ℝ) (j : ν) : a.eval w (MvPolynomial.X j) = a.x w j := by
-  simp [eval]
-
+@[simp] theorem eval_C (w : ν → ℝ) (c : A) : a.eval w (MvPolynomial.C c) = a.emb c := by simp [eval]
+@[simp] theorem eval_X (w : ν → ℝ) (j : ν) : a.eval w (MvPolynomial.X j) = a.x w j := by simp [eval]
 def Generic (p : PriceAt B) := ∀ r n, p.av (a.var r n) = Real.exp (-r)
-
 theorem Generic.av_x {a : Arena A B} {p : PriceAt B} (h : a.Generic p)
     (w : ν → ℝ) (j : ν) : p.av (a.x w j) = Real.exp (-w j) := h _ _
-
 theorem Generic.scale {a : Arena A B} {p : PriceAt B} (h : a.Generic p)
     {g : ℝ} (hg : 0 < g) : (a.scale g).Generic (p.scale hg) := by
   intro r n
   rw [scale_var, PriceAt.scale_av, h, ← Real.exp_mul]
   grind
-
 end Arena
 
 /-- A common Gauss arena, one cold price, and a thermal law over every finite place
 and temperature. Only positive temperatures are used. -/
 structure System (i : K →+* A) where
   B : Type
-  [field : Field B]
-  [charZero : CharZero B]
+  [field : Field B] [charZero : CharZero B]
   arena : Arena A B
   cold : PriceAt B
   Ω : FinPlace K → ℝ → Type
@@ -68,11 +49,8 @@ structure System (i : K →+* A) where
   av_base {v : FinPlace K} {t : ℝ} (ht : 0 < t) (s : Ω v t) (x : K) :
     (lab s).av (arena.emb (i x)) = v.abv x ^ t
   generic_lab {v t} (s : Ω v t) : arena.Generic (lab s)
-
 attribute [instance] System.field System.charZero
-
 variable {i : K →+* A}
-
 /-- A simultaneous zoom: outer ultrafilter, chosen vanishing-temperature samples,
 and mean spaces of thermal sample sequences. -/
 structure Zoom (S : System i) where
@@ -96,9 +74,7 @@ structure Zoom (S : System i) where
   pr : ∀ {v κ}, Z v κ → ∀ j, S.Ω v (κ / b j)
   mean : ∀ v κ, Mean (Z v κ)
   fatou {v κ} (f : ∀ j, S.Ω v (κ / b j) → ℝ)
-      (hb : ∀ j, Mean.Bdd (f j)) (h0 : ∀ j s, 0 ≤ f j s)
-      {g : Z v κ → ℝ} (hg : Mean.Bdd g)
+      (hb : ∀ j, Mean.Bdd (f j)) (h0 : ∀ j s, 0 ≤ f j s) {g : Z v κ → ℝ} (hg : Mean.Bdd g)
       (h : ∀ z, ∀ ε : ℝ, 0 < ε → ∀ᶠ j in U, g z ≤ f j (pr z j) + ε) :
     ∀ ε : ℝ, 0 < ε → ∀ᶠ j in U, mean v κ g ≤ S.mean v _ (f j) + ε
-
 end OAI.NumberTheory.Beal.Gauss

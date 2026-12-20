@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
 public import Mathlib.Algebra.FiniteSupport.Basic
@@ -15,16 +14,11 @@ import Mathlib.NumberTheory.NumberField.ProductFormula
 
 @[expose] public noncomputable section
 
-
 open NumberField
 open scoped Classical BigOperators
-
 namespace OAI.NumberTheory.Transcendence.Arith
-
 variable {K L : Type*} [Field K] [NumberField K] [Field L] [NumberField L]
-
 namespace Place
-
 omit [NumberField K] in
 lemma inf_injective : Function.Injective (inf (K := K)) := fun _ _ => inf.inj
 omit [NumberField K] in
@@ -39,14 +33,12 @@ lemma finprod_split {M : Type*} [CommMonoid M] {f : Place K → M}
     rintro (_ | _)
     · exact Or.inl ⟨_,rfl⟩
     · exact Or.inr ⟨_,rfl⟩
-  have hd : Disjoint (Set.range (inf (K := K))) (Set.range fin) := by
-    grind
+  have hd : Disjoint (Set.range (inf (K := K))) (Set.range fin) := by grind
   rw [← finprod_mem_univ f, ← he, finprod_mem_union' hd (hf.inter_of_right _)
     (hf.inter_of_right _), finprod_mem_range inf_injective, finprod_mem_range fin_injective,
     finprod_eq_prod_of_fintype]
 
-lemma finprod_abv_pow_deg {x : K} (hx : x ≠ 0) :
-    ∏ᶠ v : Place K, v.abv x ^ v.deg = 1 := by
+lemma finprod_abv_pow_deg {x : K} (hx : x ≠ 0) : ∏ᶠ v : Place K, v.abv x ^ v.deg = 1 := by
   have h : Function.HasFiniteMulSupport (fun v : Place K => v.abv x ^ v.deg) := by
     refine (hasFiniteMulSupport hx).subset ?_
     exact fun v hv (e : v.abv x = 1) => hv (by change v.abv x ^ _ = _; rw [e, one_pow])
@@ -57,8 +49,7 @@ lemma finprod_abv_pow_deg {x : K} (hx : x ≠ 0) :
   rw [hf]
   exact prod_abs_eq_one hx
 
-lemma product_formula (x : K) :
-    ∑ᶠ v : Place K, v.weight * Real.log (v.abv x) = 0 := by
+lemma product_formula (x : K) : ∑ᶠ v : Place K, v.weight * Real.log (v.abv x) = 0 := by
   by_cases hx : x = 0
   · simp [hx]
   have h := congrArg Real.log (finprod_abv_pow_deg hx)
@@ -69,15 +60,12 @@ lemma product_formula (x : K) :
           rw [finsum_mul]
           grind [weight, Real.log_pow, finsum_congr]
     _ = 0 := by rw [h, zero_mul]
-
 end Place
 
 open Function
-
 section
 variable {α β M : Type*} [DecidableEq β] [AddCommMonoid M]
 variable (p : α → β) {f : α → M}
-
 lemma finsum_fiber (hf : HasFiniteSupport f) :
     ∑ᶠ b, ∑ᶠ a, (if p a = b then f a else 0) = ∑ᶠ a, f a := by
   rw [finsum_eq_sum f hf, ← finsum_sum_filter p]
@@ -87,13 +75,10 @@ lemma finsum_fiber (hf : HasFiniteSupport f) :
   intro a h
   change (if p a = b then f a else 0) ≠ 0 at h
   exact (Set.Finite.mem_toFinset hf).mpr (fun h0 => h (by simp [h0]))
-
 end
 
 namespace Emb
-
 attribute [local instance] primes_fact
-
 /-- Place induced by an embedding. -/
 def place : (b : Option Nat.Primes) → (K →+* closureAt b) → Place K
   | none, σ => .inf (.mk σ)
@@ -111,8 +96,7 @@ lemma place_comap (f : K →+* L) {b : Option Nat.Primes} (σ : L →+* closureA
   | none => rfl
   | some p =>
     refine congrArg Place.fin (FinPlace.abv_injective (AbsoluteValue.ext fun x => ?_))
-    change (PPlace.ofHom p.val (σ.comp f)).val.abv x =
-      ((PPlace.ofEmb σ).val.comap f).abv x
+    change (PPlace.ofHom p.val (σ.comp f)).val.abv x = ((PPlace.ofEmb σ).val.comap f).abv x
     simp_all
 
 lemma card_place_fiber (v : Place K) :
@@ -140,20 +124,16 @@ lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
     subst b
     have h := card_place_fiber v
     rw [Nat.card_eq_fintype_card, Fintype.card_subtype] at h
-    rw [Finset.sum_congr rfl (g := fun _ => f v), Finset.sum_const, h, nsmul_eq_mul,
-      Place.weight]
+    rw [Finset.sum_congr rfl (g := fun _ => f v), Finset.sum_const, h, nsmul_eq_mul, Place.weight]
     · ring
     · grind
   · rename_i h
     rw [Finset.sum_eq_zero, zero_mul]
     intro σ hσ
-    exact (h ((congrArg Place.base (Finset.mem_filter.mp hσ).2.symm).trans
-      (base_place _))).elim
-
+    exact (h ((congrArg Place.base (Finset.mem_filter.mp hσ).2.symm).trans (base_place _))).elim
 end Emb
 
 namespace Place
-
 lemma hasFiniteSupport_comap (i : K →+* L) {M : Type*} [Zero M] {f : Place K → M}
     (hf : HasFiniteSupport f) : HasFiniteSupport (fun w : Place L => f (w.comap i)) :=
   hf.preimage' fun v _ => finite_comap i v
@@ -166,8 +146,7 @@ lemma weighted_comap (i : K →+* L) {f : Place K → ℝ} (hf : HasFiniteSuppor
       ((hasFiniteSupport_comap i hf).mul_right weight),
     ← finsum_fiber (f := fun v => v.weight * f v) base (hf.mul_right weight)]
   refine finsum_congr fun b => ?_
-  rw [← Emb.expect_place b (fun w => f (w.comap i)), ← Emb.expect_place b f,
-    ← Emb.expect_comp i]
+  rw [← Emb.expect_place b (fun w => f (w.comap i)), ← Emb.expect_place b f, ← Emb.expect_comp i]
   exact Finset.expect_congr rfl (fun σ _ => congrArg f (Emb.place_comap i σ).symm)
 
 lemma sum_weight_comap [DecidableEq (Place K)] (i : K →+* L) (v : Place K) :
@@ -203,10 +182,7 @@ lemma weighted_base (K : Type*) [Field K] [NumberField K]
   rw [← finsum_fiber (f := fun v : Place K => v.weight * f v.base) base
     ((hasFiniteSupport_base (K := K) hf).mul_right weight)]
   refine finsum_congr fun b => ?_
-  calc _ = (∑ᶠ v : Place K, if v.base = b then v.weight else 0) * f b := by
-          simp_all [finsum_mul]
+  calc _ = (∑ᶠ v : Place K, if v.base = b then v.weight else 0) * f b := by simp_all [finsum_mul]
        _ = _ := by rw [sum_weight_base, one_mul]
-
 end Place
-
 end OAI.NumberTheory.Transcendence.Arith

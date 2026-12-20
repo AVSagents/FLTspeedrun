@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.PrimeEstimate.Inversion
 public import OAI.NumberTheory.Beal.PrimeEstimate.Strip
 import Mathlib.Analysis.Complex.CauchyIntegral
@@ -10,9 +9,7 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 
 noncomputable section
 open Complex MeasureTheory Set
-
 namespace OAI.NumberTheory.Beal.PrimeEstimate
-
 lemma shifted {a b T M : ℝ} (hab : a ≤ b) (hw : b-a ≤ T) (hM : 0 ≤ M) (f : ℂ → ℂ)
     (hd : ∀ s : ℂ, s.re ∈ Icc a b → |s.im| ≤ T → DifferentiableAt ℂ f s)
     (hb : ∀ s : ℂ, s.re ∈ Icc a b → |s.im| ≤ T → (s.re = a ∨ |s.im| = T) → ‖f s‖ ≤ M) :
@@ -48,8 +45,7 @@ lemma shifted {a b T M : ℝ} (hab : a ≤ b) (hw : b-a ≤ T) (hM : 0 ≤ M) (f
       linarith [hh T (abs_of_nonneg hT), hh (-T) (by simp [abs_of_nonneg hT]),
         norm_sub_le (h (-T)) (h T)]
 
-lemma tail {T B : ℝ} (hT : 0 < T) (hB : 0 ≤ B) (f : ℝ → ℂ)
-    (hf : ∀ v, ‖f v‖ ≤ B / (1+v^2)) :
+lemma tail {T B : ℝ} (hT : 0 < T) (hB : 0 ≤ B) (f : ℝ → ℂ) (hf : ∀ v, ‖f v‖ ≤ B / (1+v^2)) :
     ‖∫ v in (Ioc (-T) T)ᶜ, f v‖ ≤ 2 * B / T := by
   apply (norm_integral_le_of_norm_le
     (integrable_inv_one_add_sq.const_mul B).integrableOn
@@ -64,7 +60,6 @@ lemma tail {T B : ℝ} (hT : 0 < T) (hB : 0 ≤ B) (f : ℝ → ℂ)
   grind
 
 variable {L x b : ℝ}
-
 lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
     (hb' : b ≤ 1 + width L) (hr : (b-1)*x ≤ 1) (hl : 100*L ≤ width L*x) :
     ‖∫ t in Ioc (-height L) (height L), integrand x ⟨b,t⟩‖ ≤
@@ -99,8 +94,7 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
     rw [height,sq,← Real.exp_add,← Real.exp_add,Real.exp_le_exp]
     linarith [mul_le_mul_of_nonneg_right hs.2 hx]
 
-public theorem smooth_bound (h : Large L)
-    (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 10^13 * L^2) :
+public theorem smooth_bound (h : Large L) (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 10^13 * L^2) :
     |smooth x| ≤ Real.exp (x - 6*L) := by
   let b := 1 + (Real.exp L)⁻¹
   have he : b - 1 = (Real.exp L)⁻¹ := by dsimp [b]; ring
@@ -144,5 +138,4 @@ public theorem smooth_bound (h : Large L)
       gcongr
       linarith [h.exp]
     _ ≤ _ := by rw [← Real.exp_add,Real.exp_le_exp]; linarith
-
 end OAI.NumberTheory.Beal.PrimeEstimate

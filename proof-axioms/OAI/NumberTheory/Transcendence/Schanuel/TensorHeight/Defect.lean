@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Expansion
 
 /-!
@@ -7,16 +6,11 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Expansion
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
 open Tensor TensorPrice
 open scoped Classical
-
 set_option maxHeartbeats 50000
-
 variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
-
 /-- One tile paying a discounted bill. -/
 structure PriceDefect (p : Price K S) where
   tile : Obj K S
@@ -33,10 +27,8 @@ structure PriceDefect (p : Price K S) where
       (fun i => scale i * (p tile - 20) + 2 * err i)
 
 variable [Finite S] {p : Price K S} {L : Layout S X} {v : X → K}
-
 private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
-    (hv : IntegralEntries v) {u : LocalIndex K → ℝ} (hu : tax u ≤ -1)
-    {r : ℝ} (hr : 0 ≤ r)
+    (hv : IntegralEntries v) {u : LocalIndex K → ℝ} (hu : tax u ≤ -1) {r : ℝ} (hr : 0 ≤ r)
     (split : ∀ t, ∃ (w : Bool → X → K) (j : Bool → ℤ),
       v = ∑ i, w i ∧
       ∀ i, LocalBound t (w i) (u t - 1 + j i) ∧
@@ -48,8 +40,7 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   let F := fun a : LocalIndex K × Bool => (Raw.of L (w a.1 a.2)).obj
   refine ⟨⟨_, hn, insert bit (Finset.univ.image F), _, hr, ?_⟩⟩
   intro T I f P scale err nn sl low
-  have supp : (L.map f).supp ⊆ Set.range f := by
-    simp
+  have supp : (L.map f).supp ⊆ Set.range f := by simp
   refine PowerBound.binary hv supp hu (fun t => ⟨w t, j t, eq t, fun i =>
     ⟨(h t i).1, fun k live => ?_⟩⟩)
   have width : (P.price k).width f ≤ scale k * p.width id + err k := by
@@ -63,8 +54,7 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   linarith only [width, mul_le_mul_of_nonneg_left ((h t i).2 lx) (nn k)]
 
 omit [NumberField K] [Places K] in
-private lemma cost_other (e : X → K)
-    (h : AtMost p (Raw.of L (v-e)).obj (p (Raw.of L v).obj)) :
+private lemma cost_other (e : X → K) (h : AtMost p (Raw.of L (v-e)).obj (p (Raw.of L v).obj)) :
     p (Raw.of L e).obj ≤ p (Raw.of L v).obj + p.width id := by
   have rel : Obj.Res (Raw.of L (v-e)).obj (Raw.of L (-(v-e))).obj := by
     apply Obj.res_obj.mpr
@@ -81,7 +71,6 @@ private lemma cost_other (e : X → K)
       · exact h n
 
 open Filter
-
 /-- Height obstruction on a finite site set. -/
 def FiniteObstruction (K S : Type) [Field K] [NumberField K] [Places K] (p : Price K S) : Prop :=
   ∀ {X} [Fintype X] (L : Layout S X) (v : X → K),
@@ -91,8 +80,7 @@ def FiniteObstruction (K S : Type) [Field K] [NumberField K] [Places K] (p : Pri
         AtMost p (Raw.of (L.pow n) (tpow v n - e)).obj
           (n * (p (Raw.of L v).obj - δ))
 
-lemma eventually_large {c : ℝ} (hc : 0 < c) (a : ℝ) :
-    ∀ᶠ n : ℕ in atTop, a ≤ n * c := by
+lemma eventually_large {c : ℝ} (hc : 0 < c) (a : ℝ) : ∀ᶠ n : ℕ in atTop, a ≤ n * c := by
   filter_upwards [tendsto_natCast_atTop_atTop.eventually
     (eventually_ge_atTop (a / c))] with _ hn
   exact (div_le_iff₀ hc).mp hn
@@ -118,18 +106,15 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
   obtain ⟨n, choose, taxroom, room⟩ := (fail.and_eventually
     ((eventually_large (neg_pos.mpr ha) (M+3)).and
     (eventually_large (half_pos hd) (20 + p.width id)))).exists
-  have block : (Raw.of (L.pow n) (tpow v n)).obj = (Raw.of L v).obj ^ n :=
-    (Raw.of L v).power_obj n
+  have block : (Raw.of (L.pow n) (tpow v n)).obj = (Raw.of L v).obj ^ n := (Raw.of L v).power_obj n
   have live : (Raw.of (L.pow n) (tpow v n)).obj ≠ 0 :=
     block.symm ▸ pow_ne_zero n (mt Raw.obj_zero.mp hn)
   let u := fun t => n * a t + ((M:ℝ)+2)
   have hu : tax u ≤ -1 := by
     rw [tax_add, tax_const, tax_scale]
     linarith only [taxroom]
-  apply ng
-  apply Classical.choice
-  refine discount_binary live (hv.pow n) hu hr.le ?_
-  intro t
+  refine ng (Classical.choice ?_)
+  refine discount_binary live (hv.pow n) hu hr.le fun t => ?_
   obtain ⟨e, he, low⟩ := choose t
   refine ⟨(fun i => if i then tpow v n - e else e),
     (fun i => if i then n*C else -(M:ℤ)),
@@ -154,5 +139,4 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
       · grind
     · rw [block, p.pow, mul_left_comm r, rC]
       linarith only [room]
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

@@ -1,24 +1,17 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Extension
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Comparison
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Split
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
-
 open Tensor Tensor.WireGeometry TensorPrice Set Filter Topology
 open scoped Classical unitInterval
-
 variable {K S T : Type} [Field K]
-
 lemma pull_id (p : Price K S) : p.pull id = p := by
   ext; rw [Price.pull_apply, Obj.map_id]
 
-lemma dist_pull (p : Price K T) (f : S → T) :
-    (p.pull f).d = Distance.pull p.d f :=
+lemma dist_pull (p : Price K T) (f : S → T) : (p.pull f).d = Distance.pull p.d f :=
   funext fun a => funext fun b => Price.d_pull _ _ a b
 
 /-- The distance map is proper even on infinite site sets. -/
@@ -33,8 +26,7 @@ theorem proper : IsProperMap (Price.d : Price K S → Distance S) := by
 /-- Stretch, with incidence conclusion. -/
 theorem stretch [Finite S] [Nonempty S] [Finite T] [Nonempty T]
     (p : Price K S) (i : S → T) (f g : T → S)
-    (hf : Function.LeftInverse f i) (hg : Function.LeftInverse g i)
-    {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) :
+    (hf : Function.LeftInverse f i) (hg : Function.LeftInverse g i) {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) :
     ∃ q : Price K T, q.pull i = p ∧
       (∀ x, q x ≤ (1-t) * p (Obj.map f x) + t * p (Obj.map g x)) ∧
       ∀ z, Between q.d (i (f z)) (i (g z)) z t := by
@@ -50,8 +42,7 @@ theorem stretch [Finite S] [Nonempty S] [Finite T] [Nonempty T]
   have c := q.wirelaws.triangle (i (f z)) z (i (g z))
   grind [Between]
 
-theorem addSite [Finite S] [Nonempty S] (p : Price K S) (a b : S)
-    {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) :
+theorem addSite [Finite S] [Nonempty S] (p : Price K S) (a b : S) {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) :
     ∃ q : Price K (Option S), q.pull some = p ∧ Between q.d (some a) (some b) none t :=
   let ⟨q, e, _, h⟩ := stretch p some (·.getD a) (·.getD b) (fun _ => rfl) (fun _ => rfl) ht
   ⟨q, e, h none⟩
@@ -81,7 +72,6 @@ inductive Term (S : Type)
 | join (a b : Term S) (t : I)
 
 open Term
-
 def Term.height : Term S → ℕ
   | .leaf _ => 0
   | .join a b _ => max a.height b.height + 1
@@ -94,8 +84,7 @@ lemma closed_request (v : Term S) : IsClosed (request K v) := by
   cases v with
   | leaf => exact isClosed_univ
   | join a b t =>
-    exact (isClosed_eq (Price.continuous_d ..)
-        (continuous_const.mul (Price.continuous_d ..))).inter
+    exact (isClosed_eq (Price.continuous_d ..) (continuous_const.mul (Price.continuous_d ..))).inter
       (isClosed_eq (Price.continuous_d ..) (continuous_const.mul (Price.continuous_d ..)))
 
 private lemma extension [Finite S] [Nonempty S] (p : Price K S) (a b : S) (t : I)
@@ -154,8 +143,7 @@ private lemma finiteRequests [Finite S] [Nonempty S] (p : Price K S) {M : ℝ}
           obtain ⟨rfl, rfl, rfl⟩ := Term.join.inj hh
           exact bet
         · rename_i hh
-          have r : Between (q.pull f).d x y (join x y z) z :=
-            req _ (Finset.mem_erase.mpr ⟨hh, hw⟩)
+          have r : Between (q.pull f).d x y (join x y z) z := req _ (Finset.mem_erase.mpr ⟨hh, hw⟩)
           simpa only [← e, Between, Price.d_pull] using r
 
 private lemma terms [Finite S] [Nonempty S] (p : Price K S) :
@@ -175,8 +163,7 @@ private lemma pull_le (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i
   obtain ⟨r, rfl⟩ := x.exists_rep
   simpa [h] using p.move r (r.lay.finite_supp.toFinset) (by simp) f g
 
-lemma pull_eq (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0) :
-    p.pull f = p.pull g :=
+lemma pull_eq (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0) : p.pull f = p.pull g :=
   Price.ext fun x => (pull_le p f g h x).antisymm (pull_le _ _ _
     (fun i => (p.wirelaws.comm ..).trans (h i)) _)
 
@@ -231,10 +218,8 @@ lemma space_of_segments [MetricSpace S] (p : Price K S) (e : p.d = dist)
     obtain ⟨c, hc⟩ := h a b t
     refine ⟨c, hc, fun z => ?_⟩
     let f : Fin 4 → S := ![a, b, c, z]
-    have g : (family K).good (fun i j => dist (f i) (f j)) :=
-      ⟨p.pull f, by rw [dist_pull, e]; rfl⟩
-    rw [dist_comm z c, dist_comm z a, dist_comm z b,
-      mul_comm (1 - (t : ℝ)) (t : ℝ)]
+    have g : (family K).good (fun i j => dist (f i) (f j)) := ⟨p.pull f, by rw [dist_pull, e]; rfl⟩
+    rw [dist_comm z c, dist_comm z a, dist_comm z b, mul_comm (1 - (t : ℝ)) (t : ℝ)]
     exact (family K).cat (x := 0) (y := 1) (o := 2) g t.2 hc 3
 
 /-- Geodesic hull for a finite price. No completeness asserted. -/
@@ -264,5 +249,4 @@ theorem chord [MetricSpace T] [CAT.Space T] (p : Price K T) (e : p.d = dist)
   refine joint p a b _ t.2 (fun i => ?_) x
   rw [e]
   exact CAT.between _ _ _
-
 end OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic

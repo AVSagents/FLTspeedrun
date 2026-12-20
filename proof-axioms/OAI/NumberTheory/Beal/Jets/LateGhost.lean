@@ -1,43 +1,30 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ABC.Witt.Shape
 import Mathlib.RingTheory.WittVector.Identities
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
-
 /-- R / k. -/
 def Red (k : ℕ) (R : Type) [CommRing R] := R ⧸ Ideal.span {(k : R)}
 deriving CommRing
 
 namespace Red
-
 variable {R : Type} [CommRing R]
 variable (k : ℕ)
-
 def mk : R →+* Red k R := Ideal.Quotient.mk _
-
 lemma surj : Function.Surjective (mk k (R := R)) := Ideal.Quotient.mk_surjective
 
 variable {k}
-
 instance [Finite R] : Finite (Red k R) := Finite.of_surjective _ (surj k)
-
-@[simp] lemma mk_eq_zero {x : R} : mk k x = 0 ↔ (k : R) ∣ x :=
-  Ideal.Quotient.eq_zero_iff_dvd ..
-
-@[simp] lemma cast_self : (k : Red k R) = 0 := by
-  rw [← map_natCast (mk k), mk_eq_zero]
-
+@[simp] lemma mk_eq_zero {x : R} : mk k x = 0 ↔ (k : R) ∣ x := Ideal.Quotient.eq_zero_iff_dvd ..
+@[simp] lemma cast_self : (k : Red k R) = 0 := by rw [← map_natCast (mk k), mk_eq_zero]
 end Red
 end OAI.NumberTheory.Beal.Jets
 
 namespace OAI.NumberTheory.ABC.Witt.W
 open OAI.NumberTheory.Beal.Jets
-
 variable {R T : Type} [CommRing R] [CommRing T]
 variable {p : ℕ} [Fact p.Prime] {n m : ℕ}
-
 lemma map_surj (f : R →+* T) (hf : Function.Surjective f) :
     Function.Surjective (map (p := p) (s := n) f) := by
   intro x
@@ -53,12 +40,8 @@ lemma slot_p_pow (hp : (p : R) = 0) (i : ℕ) (j : Fin n) :
   · subst i; exact WittVector.coeff_p_pow ..
   · rename_i h; exact WittVector.coeff_p_pow_eq_zero _ _ h
 
-lemma p_pow_final (hp : (p : R) = 0) :
-    (p : W p (n+1) R)^n = final 1 :=
-  ext (slot_p_pow hp _)
-
-lemma cast_p_pow (hp : (p : R) = 0) :
-    ((p^n : ℕ) : W p n R) = 0 := by
+lemma p_pow_final (hp : (p : R) = 0) : (p : W p (n+1) R)^n = final 1 := ext (slot_p_pow hp _)
+lemma cast_p_pow (hp : (p : R) = 0) : ((p^n : ℕ) : W p n R) = 0 := by
   ext j
   rw [Nat.cast_pow, slot_p_pow hp, slot_zero, ite_eq_right j.isLt.ne]
 
@@ -72,11 +55,9 @@ private lemma ker_late (h : n ≤ m+1) :
   by_cases hi : i.val < n
   · have hh := congrArg (fun y => y.slot (⟨_,hi⟩ : Fin n)) hx
     rw [slot_map, slot_trunc, slot_zero, Red.mk_eq_zero] at hh
-    have hl : m - i.val < p ^ (m - i.val) :=
-      Nat.lt_pow_self (Fact.out (p := p.Prime)).one_lt
+    have hl : m - i.val < p ^ (m - i.val) := Nat.lt_pow_self (Fact.out (p := p.Prime)).one_lt
     refine (pow_dvd_pow _ (show n ≤ i.val + p ^ (m - i.val) by omega)).trans ?_
-    rw [pow_add]
-    exact mul_dvd_mul_left _ (pow_dvd_pow_of_dvd hh _)
+    simpa [pow_add] using mul_dvd_mul_left _ (pow_dvd_pow_of_dvd hh _)
   · exact dvd_mul_of_dvd_left (pow_dvd_pow _ (le_of_not_gt hi)) _
 
 /-- m-th ghost, from length n over R/p into R/p^n. -/
@@ -106,5 +87,4 @@ lemma teich_dvd_of_reduction {r : R} (hr : r ^ (p^n) ∣ (p : R))
   ext
   rw [slot_teich_mul]
   exact hy _
-
 end OAI.NumberTheory.ABC.Witt.W

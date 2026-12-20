@@ -1,6 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IResAPI
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
 
 /-!
@@ -15,27 +13,19 @@ if V doesn't separate then some X terms can contribute to the same entry.
 -/
 
 @[expose] public noncomputable section
-
 open OAI.NumberTheory.Transcendence.Tensor
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.View
 
-variable {S X Y K : Type}
-
-variable (V : View S X)
-
+variable {S X : Type} (V : View S X)
 /-- Each local coordinate is indexed by what can be observed at its site. -/
 def setoid (s : S) : Setoid X := ⟨V.rel s, V.equivalence s⟩
 
 /-- The product space of independently possible observations. -/
 def Space : Type := ∀ s, Quotient (V.setoid s)
-
 instance [Finite X] : Finite V.Space := by
-  let g : V.Space → (∀ s : V.supp, Quotient (V.setoid s)) :=
-    fun x s => x s
+  let g : V.Space → (∀ s : V.supp, Quotient (V.setoid s)) := fun x s => x s
   have := V.finite_supp.fintype
-  apply Finite.of_injective g
-  intro x y h
+  refine Finite.of_injective g fun x y h => ?_
   funext s
   by_cases hs : s ∈ V.supp
   · exact congrFun h ⟨s, hs⟩
@@ -55,7 +45,5 @@ def layout : Layout S V.Space where
 theorem rel_layout_encode (s : S) (x y : X) :
     V.layout.rel s (V.encode x) (V.encode y) ↔ V.rel s x y :=
   ⟨Quotient.exact, @Quotient.sound X (V.setoid s) x y⟩
-
-variable {V}
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.View

@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.Core
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sampling
 import OAI.NumberTheory.Transcendence.Arith.Place.RelativeLemmas
@@ -15,9 +14,8 @@ coefficients needn't belong to it. Weight-descent code adapted from
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
 open OAI.NumberTheory.ExtendedRiemannHypothesis NumberField OAI.NumberTheory.Transcendence.Arith
-    OAI.NumberTheory.Transcendence.Tensor
+open OAI.NumberTheory.Transcendence.Tensor
 open scoped BigOperators
-
 variable {A K E X : Type} [Field K] [NumberField K] [Field E] [NumberField E]
   [Field A] [CharZero A] [Algebra.IsAlgebraic ℚ A]
 
@@ -31,8 +29,7 @@ private theorem down [Finite X] (i : K →+* A) (T : X → A) :
   exact ⟨E, inferInstance, NumberField.of_module_finite K _, algebraMap _ _,
     E.val.toRingHom, fun x => ⟨T x, IntermediateField.subset_adjoin _ _ ⟨x,rfl⟩⟩, rfl,rfl⟩
 
-public theorem finite_conjugates (a : A) :
-    (Set.range (fun σ : A →+* ℂ => σ a)).Finite := by
+public theorem finite_conjugates (a : A) : (Set.range (fun σ : A →+* ℂ => σ a)).Finite := by
   obtain ⟨F,_,_,_,k,U,_,h⟩ := down (algebraMap ℚ A) (fun _ : Unit => a)
   apply (Set.finite_range (fun σ : F →+* ℂ => σ (U ()))).subset
   rintro _ ⟨σ,rfl⟩
@@ -44,40 +41,24 @@ public theorem exists_arch (i : K →+* A) [Fintype X] (T : X → A) : ∃ M, Ar
   exact ⟨fun _ => ∑ x, b x, fun σ => le_trans (Finset.sum_le_sum fun x _ =>
     hb x ⟨_,⟨σ,rfl⟩,rfl⟩) (Real.add_one_le_exp _ |>.trans' (le_add_of_nonneg_right zero_le_one))⟩
 
-private theorem expect_infinite (f : InfinitePlace K → ℝ) :
-    (𝔼 σ, f (.mk σ)) = ∑ v, (Place.inf v).weight * f v := by
-  classical
-  rw [Finset.expect_eq_sum_div_card, Finset.card_univ, Embeddings.card,
-    ← Finset.sum_fiberwise' _ InfinitePlace.mk, Finset.sum_div]
-  refine Finset.sum_congr rfl fun v _ => ?_
-  rw [Finset.sum_const, InfinitePlace.card_filter_mk_eq, nsmul_eq_mul]
-  exact mul_div_right_comm _ _ _
-
 variable [Fintype X]
-
 private theorem arch_le (j : K →+* E) (k : E →+* A) {U : X → E} (hn : U ≠ 0)
-    {M} (h : Arch (k.comp j) (k ∘ U) M) :
-    Price.arch U ≤ 𝔼 σ, M σ := by
-  rw [Price.arch, ← expect_infinite (fun v => Real.log (Price.archEu v U)), ← Emb.expect_comp j]
+    {M} (h : Arch (k.comp j) (k ∘ U) M) : Price.arch U ≤ 𝔼 σ, M σ := by
+  classical
+  have expect (f : InfinitePlace E → ℝ) : (𝔼 σ, f (.mk σ)) = ∑ v, (Place.inf v).weight * f v := by
+    rw [Finset.expect_eq_sum_div_card, Finset.card_univ, Embeddings.card,
+      ← Finset.sum_fiberwise' _ InfinitePlace.mk, Finset.sum_div]
+    refine Finset.sum_congr rfl fun v _ => ?_
+    rw [Finset.sum_const, InfinitePlace.card_filter_mk_eq, nsmul_eq_mul]
+    exact mul_div_right_comm _ _ _
+  rw [Price.arch, ← expect (fun v => Real.log (Price.archEu v U)), ← Emb.expect_comp j]
   refine Finset.expect_le_expect fun τ _ => ?_
   rw [Real.log_le_iff_le_exp (Price.archEu_pos _ hn)]
   obtain ⟨σ,rfl⟩ := Emb.exists_comp_eq k τ
   refine le_trans ?_ (h σ)
   rw [Price.archEu,finsum_eq_sum_of_fintype]
-  apply Real.sqrt_le_iff.mpr
-  refine ⟨by positivity, ?_⟩
-  rw [sq, Finset.sum_mul]
-  refine Finset.sum_le_sum fun x _ => ?_
-  rw [sq]
-  exact mul_le_mul_of_nonneg_left
-    (Finset.single_le_sum (f := fun y => ‖σ ((k ∘ U) y)‖)
-      (fun _ _ => norm_nonneg _) (Finset.mem_univ x)) (norm_nonneg (σ (k (U x))))
-
-private lemma weight_above (i : K →+* E) (v : FinPlace K) :
-    ∑ w : FinPlace.Above i v, w.val.place.weight = v.place.weight := by
-  rw [← Place.sum_weight_above i v.place, ← (FinPlace.aboveEquiv i v).sum_comp]
-  rfl
-
+  exact Real.sqrt_le_iff.mpr ⟨by positivity, Finset.sum_sq_le_sq_sum_of_nonneg
+    (f := fun x => ‖σ (k (U x))‖) (fun _ _ => norm_nonneg _)⟩
 public theorem descend {H : ColdPrice A} (pf : H.ProductFormula)
     (i : K →+* A) (L : Layout Plane X) {T : X → A}
     (hn : T ≠ 0) (hi : ∀ x, IsIntegral ℤ (T x)) {M} (h : Arch i T M)
@@ -86,8 +67,7 @@ public theorem descend {H : ColdPrice A} (pf : H.ProductFormula)
       ∑ v ∈ V, v.place.weight * (H.real L T - (p v).price.real L T) ≤ t * 𝔼 σ, M σ := by
   classical
   obtain ⟨E,_,_,j,k,U,rfl,rfl⟩ := down i T
-  have inj : Function.Injective
-      (fun z : (Σ v : V, FinPlace.Above j v) => z.2.val) := by
+  have inj : Function.Injective (fun z : (Σ v : V, FinPlace.Above j v) => z.2.val) := by
     rintro ⟨v,w⟩ ⟨v',w'⟩ (e : w.val = w'.val)
     grind
   have hun : U ≠ 0 := by rintro rfl; exact hn (funext fun _ => map_zero k)
@@ -107,9 +87,9 @@ public theorem descend {H : ColdPrice A} (pf : H.ProductFormula)
   refine ⟨p, le_trans ?_ (mul_le_mul_of_nonneg_left (arch_le _ _ hun h) ht.le)⟩
   rw [← sub_nonneg, sub_eq_add_neg, add_comm, ← Finset.sum_attach, ← Finset.sum_neg_distrib]
   refine hP.trans (add_le_add (Finset.sum_le_sum fun v _ => ?_) le_rfl)
-  rw [← mul_neg, neg_sub, ← weight_above j v, Finset.sum_mul,
+  rw [← mul_neg, neg_sub, ← Place.sum_weight_above j v.val.place,
+    ← (FinPlace.aboveEquiv j v.val).sum_comp, Finset.sum_mul,
     show p v.val = q v from dite_eq_left v.property]
   exact Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left
     (sub_le_sub (hw v z) le_rfl) z.val.place.weight_pos.le
-
 end OAI.NumberTheory.Beal.Gauss

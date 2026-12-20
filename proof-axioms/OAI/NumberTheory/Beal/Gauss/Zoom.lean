@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.System
 import OAI.NumberTheory.Beal.Mean.Refine
 import Mathlib.Order.Filter.Curry
@@ -13,7 +12,6 @@ simultaneously, over an iterated-limit filter.
 
 namespace OAI.NumberTheory.Beal.Gauss
 open OAI.NumberTheory.Transcendence.Arith Filter Topology
-
 public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
     {i : K →+* A} (S : System i) : Nonempty (Zoom S) := by
   let F : Filter (ℕ × ℕ) := atTop.curry atTop
@@ -22,8 +20,7 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
   let t (m : ℕ) : ℝ := 1 / (m+1 : ℝ)
   have tp (m) : 0 < t m := by unfold t; positivity
   have tt : Tendsto t atTop (𝓝 0) := tendsto_one_div_add_atTop_nhds_zero_nat
-  have tt' : Tendsto t atTop (𝓝[>] 0) :=
-    tendsto_nhdsWithin_iff.mpr ⟨tt, Eventually.of_forall tp⟩
+  have tt' : Tendsto t atTop (𝓝[>] 0) := tendsto_nhdsWithin_iff.mpr ⟨tt, Eventually.of_forall tp⟩
   have tb : Tendsto b F atTop :=
     (tendsto_add_atTop_nat 1).comp (tendsto_fst.mono_left curry_le_prod)
   have prod : Tendsto (fun x => b x * t x.2) F (𝓝 0) := by
@@ -34,8 +31,7 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
     rw [mul_zero] at h
     exact h hs
   let r (o : Option ℝ) (x : ℕ × ℕ) := o.elim (t x.2) (fun κ => κ / b x)
-  obtain ⟨R⟩ := Mean.exists_refinement F
-    (fun (p : FinPlace K × Option ℝ) x => S.mean p.1 (r p.2 x))
+  obtain ⟨R⟩ := Mean.exists_refinement F (fun (p : FinPlace K × Option ℝ) x => S.mean p.1 (r p.2 x))
   let z (v) := Classical.choice (R.mean (v, none)).nonempty
   refine ⟨{
     I := R.I
@@ -60,5 +56,4 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
       (fun x => hn _ (Nat.succ_pos _) _ (tp _)) ?_
     intro s hs
     exact mem_curry_iff.mpr (Eventually.of_forall fun n => ((h _ (Nat.succ_pos n)).comp tt') hs)
-
 end OAI.NumberTheory.Beal.Gauss

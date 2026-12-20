@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Score
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Convex
 import OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice.CompactSelection
@@ -29,21 +28,14 @@ of candidates acted on by all translations.
 -/
 
 noncomputable section
-
 open OAI.NumberTheory.Transcendence Tensor
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis
-
 variable {K : Type} [Field K]
-
-public lemma wire_ne_zero (X : Type) [Finite X] [Nonempty X] :
-    wire X K ≠ 0 :=
+public lemma wire_ne_zero (X : Type) [Finite X] [Nonempty X] : wire X K ≠ 0 :=
   Schanuel.TensorPrice.Raw.obj_ne.mp (Schanuel.TensorPrice.Raw.edge_ne K () () X)
 
 namespace FlexPrice
-
 variable {S R : Type} {v : AbsoluteValue K ℝ} (p : FlexPrice S v)
-
 /-- Pull back a flexible price along a function on sites. -/
 @[expose] public def onSites (f : R → S) : FlexPrice R v where
   val L T := p.val (L.map f) T
@@ -65,13 +57,10 @@ public lemma wire_triangle (a b c : S) (X : Type) [Finite X] [Nonempty X] :
     (fun ((x, z), y) => ((x, y), (y, z))) (fun _ => 1)
     (fun _ _ _ h => ⟨⟨h.1.1, h.2⟩, h.2, h.1.2⟩) (Layout.pure_const ..)
     (by simp) (by simp [wire])
-
 end FlexPrice
 
 namespace Envelope
-
 variable {v : AbsoluteValue K ℝ} {H : ColdPrice K}
-
 private lemma admissible_shift {p : FlexPrice Plane v} (hp : Admissible H p)
     (z : Plane) : Admissible H (p.onSites (· + z)) := by
   apply admissible_of_crude
@@ -98,14 +87,10 @@ public lemma val_wire (H : ColdPrice K) (a b : Plane) (X : Type) [Finite X] [Non
   rw [H.val_wire, Flat.Cap.width_pair]
 
 namespace Setting
-
 open Schanuel.ThermalPrice
-
 variable [NumberField K] (C : Setting K) {X : Type} [Finite X]
-
 private def shift (z : Plane) (p : C.Space) : C.Space :=
   fun v => ⟨(p v).val.onSites (· + z), admissible_shift (p v).property z⟩
-
 private lemma balance_shift (L : Layout Plane X) (T : X → K) (p : C.Space) (z : Plane) :
     C.balance L T (C.shift z p) = C.balance (L.map (· + z)) T p := by
   unfold balance gap
@@ -116,15 +101,13 @@ private def scoreSystem : ScoreSystem Plane C.Space where
   shift := C.shift
   base p := by
     funext v
-    apply Subtype.ext
-    apply FlexPrice.isEmbedding_pointwise.injective
+    refine Subtype.ext (FlexPrice.isEmbedding_pointwise.injective ?_)
     funext T
     simp [shift, FlexPrice.pointwise, FlexPrice.onSites, show (fun x : Plane => x) = id from rfl,
       Layout.map_id]
   compose a b p := by
     funext v
-    apply Subtype.ext
-    apply FlexPrice.isEmbedding_pointwise.injective
+    refine Subtype.ext (FlexPrice.isEmbedding_pointwise.injective ?_)
     funext T
     simp [shift, FlexPrice.pointwise, FlexPrice.onSites, ← Layout.map_comp,
       Function.comp_def, add_assoc]
@@ -137,7 +120,6 @@ private def scoreSystem : ScoreSystem Plane C.Space where
   win := C.win
 
 variable (X) [Nonempty X]
-
 private lemma wire_nonpos (a b : Plane) (p : C.Space) (v : C.s) :
     C.gap (Layout.wire a b X) (wire X K) v p ≤ 0 := by
   unfold gap
@@ -146,13 +128,11 @@ private lemma wire_nonpos (a b : Plane) (p : C.Space) (v : C.s) :
   exact upper (p v).property.1 _ fun _ => by unfold wire; split <;> simp
 
 private abbrev wireBal (a b : Plane) := C.balance (Layout.wire a b X) (wire X K)
-
 private lemma wireBal_nonpos (a b : Plane) (p : C.Space) : C.wireBal X a b p ≤ 0 :=
   Finset.sum_nonpos fun _ _ => mul_nonpos_of_nonneg_of_nonpos
     (Arith.Place.weight_pos _).le (C.wire_nonpos ..)
 
-private lemma wire_triangle {a b c : Plane} (h : dist a c = dist a b + dist b c)
-    (p : C.Space) :
+private lemma wire_triangle {a b c : Plane} (h : dist a c = dist a b + dist b c) (p : C.Space) :
     C.wireBal X a c p ≤ C.wireBal X a b p + C.wireBal X b c p := by
   have he (x y : Plane) : C.H.real (Layout.wire x y X) (wire X K) =
       dist x y * Real.log (Nat.card X) := by rw [FlexPrice.real, val_wire]; rfl
@@ -184,8 +164,7 @@ private lemma wire_chain (a d : Plane) (p : C.Space) (n : ℕ) :
     refine (C.wire_triangle X h p).trans (add_le_add ih (le_of_eq ?_))
     simp [C.balance_shift, Layout.wire, he]
 
-private lemma wire_penalty (a b : Plane) :
-    C.wireBal X a b ∈ C.scoreSystem.penalties := by
+private lemma wire_penalty (a b : Plane) : C.wireBal X a b ∈ C.scoreSystem.penalties := by
   refine ⟨?_, C.continuous_balance .., C.wireBal_nonpos X a b⟩
   obtain ⟨d, rfl⟩ : ∃ d, b = a + d := ⟨_, (add_sub_cancel a b).symm⟩
   intro ε hε
@@ -213,7 +192,6 @@ public theorem exists_wire_tight {Y : Type} [Finite Y] (L : Layout Plane Y)
     mul_nonpos_of_nonneg_of_nonpos w.val.place.weight_pos.le (C.wire_nonpos ..))] at h
   exact sub_eq_zero.mp ((mul_eq_zero.mp (h v (Finset.mem_univ _))).resolve_left
     v.val.place.weight_pos.ne')
-
 end Setting
 end Envelope
 end OAI.NumberTheory.ExtendedRiemannHypothesis

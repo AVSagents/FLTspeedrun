@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.SpectralBound.GlobalEstimate
 import OAI.NumberTheory.Beal.JetBounds.MarkerReadings
 import OAI.NumberTheory.Beal.SpectralBound.Markers
@@ -11,25 +10,17 @@ import OAI.NumberTheory.Beal.NeutralSubstitution
 import OAI.NumberTheory.Beal.PrimeEstimate.Main
 import OAI.NumberTheory.Beal.JetBounds.LocalJets
 import OAI.NumberTheory.Beal.Calibration.Calibrate
-
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.SpectralBound
-
 open Calibration Spectral ProbeCalculus WindowPrice Cone Profile
 open NumberField OAI.NumberTheory.Transcendence.Arith
 open scoped Classical BigOperators
-
 variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type} [Fintype A]
 variable {S : State s q A} {v : FinPlace K}
 variable {z : Scene s} {m : ℕ} {H : ℝ}
-
-private theorem slot_request (hr : Ready z S m H)
-    {L : ScaledModel v S.κ} {W : World L.series}
-    {x : W.Val (fun _ => S.P.Assign)}
-    {r : ℝ} (hr0 : 0 < r)
-    (hx : W.Sees (((S.neutralTest z.U).scale r).read L) x)
-    (j : A × Fin q) (τ : Gal(K/ℚ)) :
+private theorem slot_request (hr : Ready z S m H) {L : ScaledModel v S.κ} {W : World L.series}
+    {x : W.Val (fun _ => S.P.Assign)} {r : ℝ} (hr0 : 0 < r)
+    (hx : W.Sees (((S.neutralTest z.U).scale r).read L) x) (j : A × Fin q) (τ : Gal(K/ℚ)) :
     ∃ slot : W.Val (fun _ => 𝓞 K),
       L.Feeds W S.P.angle.cut ⟨τ,S.band⟩ (r*(S.d j.1 + z.U)) slot ∧
       W.HasTapMod S.P.angle.cut (r*(S.d j.1 + z.U)) 0
@@ -38,8 +29,7 @@ private theorem slot_request (hr : Ready z S m H)
     World.sees_sup] at hx
   obtain ⟨⟨-,hn⟩,hc,-⟩ := hx
   refine ⟨_, Eval.feeds_scaled hn j ?_ τ, ?_⟩
-  · rw [mul_left_comm]
-    exact mul_le_mul_of_nonneg_left (hr.top _) hr0.le
+  · simpa [mul_left_comm] using mul_le_mul_of_nonneg_left (hr.top _) hr0.le
   simp only [map_sum, State.scale_ask, Test.read_sum, World.sees_finset_sup,
     State.sees_ask, Finset.mem_univ, forall_true_left] at hc
   exact ((hc.2 j).2 (s.slot τ)).2
@@ -51,14 +41,11 @@ private theorem supply (hr : Ready z S m H) (v : FinPlace K) :
     simp only [State.signals]; ring]
   rw [map_add, Test.read_add, World.sees_sup] at hx
   obtain ⟨slot, hs, ht⟩ := slot_request hr ha hx.1 j τ
-  rw [← sub_sub_cancel slot (fun i w => ∑ k,
-    s.L (s.slot τ) k * (S.signals z.t).y j (x i w) k)]
+  rw [← sub_sub_cancel slot (fun i w => ∑ k, s.L (s.slot τ) k * (S.signals z.t).y j (x i w) k)]
   exact hs.sub (.exact ht)
 
 variable [IsGalois ℚ K] [JetAPI K] [Profiles]
-
-private theorem record [Nonempty A] (P : System K)
-    (hz : Prepared z) (hr : Ready z S m H)
+private theorem record [Nonempty A] (P : System K) (hz : Prepared z) (hr : Ready z S m H)
     (rule : NeutralSubstitution.Rule P s) :
     Record z S m H P.C (fun v => P.W v S.κ) where
   neutral F hd := by
@@ -79,11 +66,9 @@ private theorem record [Nonempty A] (P : System K)
       P.pf_pure S.κ_pos {v} (S.archivePlus_pure m H)
   recession v T ht l h0 hl := by
     have htop := hr.top_pos
-    have hs : l / S.top ∈ Set.Icc (0 : ℝ) 1 :=
-      ⟨div_nonneg h0 htop.le, (div_le_one htop).mpr hl⟩
+    have hs : l / S.top ∈ Set.Icc (0 : ℝ) 1 := ⟨div_nonneg h0 htop.le, (div_le_one htop).mpr hl⟩
     simp only [State.cost, ← mul_div_assoc, ← add_div, add_comm S.marks]
-    exact div_le_div_of_nonneg_right
-      (P.recession_add v S.κ_pos hs ht.pure S.marks) hr.denom_pos.le
+    exact div_le_div_of_nonneg_right (P.recession_add v S.κ_pos hs ht.pure S.marks) hr.denom_pos.le
   near v hv := by
     unfold State.cost
     refine (P.W_transfer v S.κ_pos).le (.div_const (.cost _) _) (.const _) ?_
@@ -103,11 +88,9 @@ public theorem source (P : System K) (s : Input K) (rule : NeutralSubstitution.R
     Source s P.C := by
   obtain ⟨z,hz⟩ := exists_prepared s
   exact ⟨z, fun S m H hr => ⟨_, record P hz hr rule⟩⟩
-
 end OAI.NumberTheory.Beal.SpectralBound
 
 namespace OAI.NumberTheory.Beal.Spectral
-
 public theorem inequality (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.NoCrossing) :
     SpectralInequality := by
   intro K _ _ _ _ s
@@ -120,5 +103,4 @@ public theorem inequality (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.N
   have := Jets.jets K
   have h := SpectralBound.source P s (NeutralSubstitution.rule PrimeEstimate.result P s)
   exact SpectralBound.bound PrimeEstimate.result h (Calibration.calibrate s P)
-
 end OAI.NumberTheory.Beal.Spectral

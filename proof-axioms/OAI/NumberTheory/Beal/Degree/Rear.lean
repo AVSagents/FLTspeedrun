@@ -1,20 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import OAI.NumberTheory.Beal.Bose
 import OAI.NumberTheory.Beal.Segre.Roof
 public import OAI.NumberTheory.Beal.Degree.Transfer
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.Degree
-
-open OAI.Combinatorics
-open Real Filter Cone
+open OAI.Combinatorics Real Filter Cone
 open scoped Topology BigOperators
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-
 /-- Bounds needed on zoom and metric exponent. -/
 def Rate {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ) : Prop :=
   Tendsto b u atTop ∧
@@ -27,7 +20,6 @@ abbrev flat (B : Type) {Ω : Type} (u : Ultrafilter Ω) : Ultrafilter (Ω × Loc
 section determinant
 variable {J I : Type} [Fintype J]
 variable {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
-
 /-- Price of fresh single input with powers at the lines j, scores s j before
 division by zoom. Includes the floor tap. -/
 def oneCost (S : Sector) (d : Plane) (h : J → Plane) (s : J → ℝ) : Asymptotic (flat B u) :=
@@ -36,8 +28,7 @@ def oneCost (S : Sector) (d : Plane) (h : J → Plane) (s : J → ℝ) : Asympto
     let line j := Leg.power l.lab ((l.lab.scl (s j / b z.1)) • l.lift z.2)
     (Body.tap l.lab d id + ∑ j, (line j).atSite (h j)).cost (Env.atom S _)
 
-def Exposed [DecidableEq J] (S : Sector) (d : Plane) (h : J → Plane)
-    (s a : J → ℝ) : Prop :=
+def Exposed [DecidableEq J] (S : Sector) (d : Plane) (h : J → Plane) (s a : J → ℝ) : Prop :=
   ∀ j : J, ∃ f, HasDerivAt f (-a j) 0 ∧ ∀ᶠ t in 𝓝 (0 : ℝ),
     oneCost u L b S d h (s + Pi.single j t) - oneCost u L b S d h s =
       Asymptotic.const _ (f t)
@@ -47,29 +38,23 @@ abbrev Legs (J I : Type) (L : Ω → LocalModel B p) :=
   ∀ z : Ω × LocalModel.ι B, J → Leg (L z.1).lab (I → (L z.1).R z.2)
 
 variable [Fintype I]
-
 def multiCost (S : I → Sector) (d : Plane) (h : J → Plane) (M : Legs J I L) :
     Asymptotic (flat B u) := Asymptotic.mk _ fun z =>
   (Body.tap (L z.1).lab d id + ∑ j, (M z j).atSite (h j)).cost
     (Env.pi fun i => Env.atom (S i) _)
 
 /-- Scaled lifts on the multi-input environment. -/
-def valAt (s : I → J → ℝ) (z : Ω × LocalModel.ι B) (j : J) (i : I) :
-    (I → (L z.1).R z.2) → B :=
+def valAt (s : I → J → ℝ) (z : Ω × LocalModel.ι B) (j : J) (i : I) : (I → (L z.1).R z.2) → B :=
   fun x => (L z.1).lab.scl (s i j / b z.1) * (L z.1).lift z.2 (x i)
-
-def plain (s : I → J → ℝ) : Legs J I L :=
-  fun z j => ∑ i, Leg.power (L z.1).lab (valAt L b s z j i)
+def plain (s : I → J → ℝ) : Legs J I L := fun z j => ∑ i, Leg.power (L z.1).lab (valAt L b s z j i)
 
 /--
 `Bonus` is monomial membership: prices gain `g` (so valuations lose `g`)
 on top of the ordinary input scores.
 -/
-def Bonus (s : I → J → ℝ) (M : Legs J I L)
-    (g : Ω → J → (I → ℕ) → ℝ) : Prop :=
+def Bonus (s : I → J → ℝ) (M : Legs J I L) (g : Ω → J → (I → ℕ) → ℝ) : Prop :=
   ∀ᶠ z in flat B u, ∀ j k,
     (L z.1).lab.scl (-g z.1 j k) • ∏ i, valAt L b s z j i ^ k i ∈ (M z j).space
-
 end determinant
 
 /-- Fixed loss in the direct reduction of convolution monomials. -/
@@ -89,13 +74,10 @@ The `Bonus` hypothesis calls for monomial membership with gain
 -/
 class SegreTheory : Prop where
   bound {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-      {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
-      (rate : Rate u L b)
+      {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ) (rate : Rate u L b)
       {J : Type} [Fintype J] [DecidableEq J]
-      {K : ℕ} (S : Bool × Fin K → Sector) (d : Plane) (h : J → Plane)
-      (s a e : J → ℝ)
-      (M : Legs J (Bool × Fin K) L)
-      (hs : ∀ j, 0 < s j)
+      {K : ℕ} (S : Bool × Fin K → Sector) (d : Plane) (h : J → Plane) (s a e : J → ℝ)
+      (M : Legs J (Bool × Fin K) L) (hs : ∀ j, 0 < s j)
       (hes : ∀ j, e j ≤ s j) (he : ∀ j, 0 ≤ e j) (ha : ∀ j, 0 ≤ a j)
       (hex : ∀ i, Exposed u L b (S i) d h s a)
       (bonus : Bonus u L b (fun _ => s) M (fun ω j k => e j / b ω * segreCount k)) :
@@ -110,11 +92,9 @@ point only) and charges for the floor tap by including that tap on the right.
 -/
 class PenaltyTheory : Prop where
   bound {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-      {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
-      (rate : Rate u L b)
+      {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ) (rate : Rate u L b)
       {X : Ω → Type} [∀ ω, Finite (X ω)] [∀ ω, Nonempty (X ω)]
-      (A : ∀ ω, Env (X ω)) (c : ∀ ω, Body (L ω).lab (X ω))
-      (S : Sector) (Z : ∀ ω, X ω → B)
+      (A : ∀ ω, Env (X ω)) (c : ∀ ω, Body (L ω).lab (X ω)) (S : Sector) (Z : ∀ ω, X ω → B)
       (d h s : ℝ) (hd : d < h) (hs : 0 < s)
       (pen : Ω → ℕ → ℝ) (G : ℝ × ℝ → ℝ) (ct : ContinuousAt G (0, (h-d)*S.mass/s))
       (ok : ∀ᶠ ω in u, (c ω).Sep ∧ (A ω).Typed S (Z ω) ∧
@@ -128,17 +108,9 @@ class PenaltyTheory : Prop where
           Body.tap _ (up d) (Z ω)).cost (A ω)) +
       Asymptotic.const u (G (0, (h-d)*S.mass/s))
 
-end OAI.NumberTheory.Beal.Degree
-end
-
-public noncomputable section
-
-namespace OAI.NumberTheory.Beal.Degree
-
-open Filter Topology Profile MeasureTheory Cone Segre ProbeCalculus
-
-variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-    {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
+section
+open Topology Profile MeasureTheory Segre ProbeCalculus
+variable {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
     (S : Sector) (d h : ℝ) [Costs]
 
 omit [Costs] in
@@ -159,11 +131,10 @@ private theorem single_len (hb : Tendsto b u atTop) (s : Unit → ℝ) (hs : 0 <
   · apply Asymptotic.pack_congr
     filter_upwards [hb.eventually (eventually_ge_atTop 0)] with ω hω
     rw [LocalModel.ask, LocalModel.query_def,
-        Probe.len_ofBody _ (LocalModel.BoseImpl.valid_query (div_nonneg hs.le hω))]
+      Probe.len_ofBody _ (LocalModel.BoseImpl.valid_query (div_nonneg hs.le hω))]
 
 omit [Costs] in
-private theorem roof_eq (s : Unit → ℝ) (r : ℝ) :
-    roof (fun _ => h) s r = max (h - s () / r) 0 := by
+private theorem roof_eq (s : Unit → ℝ) (r : ℝ) : roof (fun _ => h) s r = max (h - s () / r) 0 := by
   simp [roof, max_comm]
 
 omit [Costs] in
@@ -178,8 +149,7 @@ private theorem load_eq (s : Unit → ℝ) (hh : 0 < h) (hs : 0 < s ()) :
     ← div_le_iff₀' hh, Set.indicator, Set.mem_Ici]
 
 /-- Single positive score on a vertical line. -/
-theorem exposed [Bose] (hb : Tendsto b u atTop) (s : Unit → ℝ)
-    (hd : d < h) (hs : 0 < s ()) :
+theorem exposed [Bose] (hb : Tendsto b u atTop) (s : Unit → ℝ) (hd : d < h) (hs : 0 < s ()) :
     Exposed u L b S (up d) (fun _ => up h) s (fun _ => (h-d)*S.mass/s ()) := by
   rintro ⟨⟩
   have hh := sub_pos.mpr hd
@@ -194,7 +164,7 @@ theorem exposed [Bose] (hb : Tendsto b u atTop) (s : Unit → ℝ)
     (radial_roof H s (fun | () => hs)) |t| fun _ hr => by
       simpa [t'] using roof_lip H s () t 0 hr
   refine (congrArg₂ (· - ·) (single_len _ _ _ _ _ _ hb t' hp)
-      (single_len _ _ _ _ _ _ hb s hs)).trans ?_
+    (single_len _ _ _ _ _ _ hb s hs)).trans ?_
   refine (map_sub ..).symm.trans ?_
   have he := Asymptotic.mk_eq_const.mpr (Bose.tends_μ L S hb hi)
   apply Eq.trans _ (Asymptotic.outer_const _ (LocalModel.U B) _)
@@ -206,21 +176,12 @@ theorem exposed [Bose] (hb : Tendsto b u atTop) (s : Unit → ℝ)
   rw [integral_sub (cap.integrable_hinge _ _ _ hp) (cap.integrable_hinge _ _ _ hs),
     map_sub, ← cap.cap_ask _ (up d) _ hω hp, ← cap.cap_ask _ (up d) _ hω hs,
     Probe.cap, Probe.cap, sub_sub_sub_cancel_right, up_sub, add_sub_cancel]
-
-end OAI.NumberTheory.Beal.Degree
 end
 
-@[expose] public noncomputable section
-
-namespace OAI.NumberTheory.Beal.Degree.Rear
-
-open Cone Body Real Matrix
-
-variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+namespace Rear
+open Body Matrix
 variable (L : LocalModel B p) (k : LocalModel.ι B)
-
-private theorem action {n : ℕ} (G : GL (Fin n) B)
-    (h : Iso L.av G) (m : ∀ r s, G r s ∈ L.S k) :
+private theorem action {n : ℕ} (G : GL (Fin n) B) (h : Iso L.av G) (m : ∀ r s, G r s ∈ L.S k) :
     ∃ e : Equiv.Perm (Fin n → L.R k), ∀ x r,
       L.av ((G.val *ᵥ (L.lift k ∘ x)) r - L.lift k (e x r)) ≤ L.threshold k := by
   let z x := G.val *ᵥ (L.lift k ∘ x)
@@ -231,16 +192,13 @@ private theorem action {n : ℕ} (G : GL (Fin n) B)
   have hf : Function.Injective f := by
     intro x y he
     funext r
-    rw [← L.red_lift (x r), ← L.red_lift (y r),
-      L.red_eq_iff (L.lift_mem _) (L.lift_mem _)]
+    rw [← L.red_lift (x r), ← L.red_lift (y r), L.red_eq_iff (L.lift_mem _) (L.lift_mem _)]
     have b s := (L.red_eq_iff (hz x s) (hz y s)).mp (congrFun he s)
     simpa [z] using close_mul L.ultra h.inv (L.threshold_pos k).le b r
-  refine ⟨Equiv.ofBijective f (Finite.injective_iff_bijective.mp hf), ?_⟩
-  intro x r
-  exact (L.red_eq_iff (hz x r) (L.lift_mem (f x r))).mp (L.red_lift _).symm
+  exact ⟨Equiv.ofBijective f (Finite.injective_iff_bijective.mp hf), fun x r =>
+    (L.red_eq_iff (hz x r) (L.lift_mem (f x r))).mp (L.red_lift _).symm⟩
 
 variable {I J : Type} [Fintype I]
-
 def rows (S : I → Sector) : Rows (I → L.R k) where
   ι := I
   tag := S
@@ -248,7 +206,6 @@ def rows (S : I → Sector) : Rows (I → L.R k) where
   equiv := .refl _
 
 variable (S : I → Sector) (d : Plane) (h : J → Plane) (r : ℝ)
-
 def scene : Scene L.lab (I → L.R k) I J where
   c := view L.lab ((rows L k S).backs r)
   h := h
@@ -268,32 +225,25 @@ theorem symmetry {q : ℝ} (hq : L.threshold k ≤ exp (-q)) :
   simp only [copies, scene, comap_view, ← view_join]
   apply view_mono
   intro a x y he s a' ha i hi
-  have ee : c x i = c y i :=
-    (g i).injective (funext fun t => he t a' ha i hi)
-  exact congrFun ee s
+  exact congrFun (show c x i = c y i from (g i).injective (funext fun t => he t a' ha i hi)) s
 
 variable [Fintype J]
-
 def front (M : J → Leg L.lab (I → L.R k)) : Body L.lab (I → L.R k) :=
   tap L.lab d id + ∑ j, (M j).atSite (h j)
-
 def cost (M : J → Leg L.lab (I → L.R k)) : ℝ :=
   (front L k d h M).cost (.pi fun i => Env.atom (S i) _)
 
 open Filter Topology
-
 theorem tendsto [Costs] (M : J → Leg L.lab (I → L.R k)) :
     Tendsto (fun r => ((scene L k S d h r).body M).ord - r * (rows L k S).base)
       atTop (𝓝 (cost L k S d h M)) := by
   have hF : (front L k d h M).Sep := (sep_tap _).add_right _
-  refine (Costs.tendsto_cost (rows L k S) hF).congr ?_
-  intro r
+  refine (Costs.tendsto_cost (rows L k S) hF).congr fun r => ?_
   simp only [Scene.body, Scene.base, scene, backed, front]
   rw [add_comm (_ + _) (view ..), add_assoc]
 
 def oneBody (s : J → ℝ) : Body L.lab (L.R k) :=
   tap L.lab d id + ∑ j, (Leg.power L.lab (L.lab.scl (s j) • L.lift k)).atSite (h j)
-
 theorem cost_raw [Costs] (s : I → J → ℝ) (hs : 0 ≤ s) :
     cost L k S d h ((scene L k S d h r).raw s) =
       ∑ i, (oneBody L k d h (s i)).cost (Env.atom (S i) _) := by
@@ -308,5 +258,5 @@ theorem cost_raw [Costs] (s : I → J → ℝ) (hs : 0 ≤ s) :
   rw [Leg.comap_power]
   · rfl
   · exact fun x => L.int.mul_mem (L.lab.scl_mem_int.mpr (hs i j)) (L.lift_av x)
-
-end OAI.NumberTheory.Beal.Degree.Rear
+end Rear
+end OAI.NumberTheory.Beal.Degree

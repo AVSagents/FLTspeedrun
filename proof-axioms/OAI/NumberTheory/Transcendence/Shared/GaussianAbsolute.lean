@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 import Mathlib.MeasureTheory.Integral.Gamma
 public import Mathlib.Probability.Distributions.Gaussian.Real
 
@@ -12,13 +11,9 @@ library including module mode and namespace.
 -/
 
 public section
-
 namespace OAI.NumberTheory.Transcendence
-
 open MeasureTheory ProbabilityTheory Real Set
-
 section
-
 /-- The Gaussian normalization used for the mean width gives a segment of length two
 when its endpoints are the two unit vectors on the real line. -/
 theorem normalized_integral_abs_gaussianReal :
@@ -40,7 +35,5 @@ theorem normalized_integral_abs_gaussianReal :
   simp only [gaussianPDFReal, NNReal.coe_one, mul_one, sub_zero, smul_eq_mul]
   rw [← mul_assoc, ← mul_assoc, mul_inv_cancel₀ (by positivity), one_mul, mul_comm]
   grind
-
 end
-
 end OAI.NumberTheory.Transcendence

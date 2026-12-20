@@ -7,11 +7,8 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchFinish
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseA
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBOutput
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
-
 namespace OAI.NumberTheory.Beal
-
 open OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 theorem noCrossing : NoCrossing := by
   have panels := @HasPanelCert.assemblyStep HasNames.assemblyStep
   have compression := @PatchImpliesCompression.assemblyStep panels
@@ -23,5 +20,4 @@ theorem noCrossing : NoCrossing := by
 
 /-- Fermat's Last Theorem for all natural exponents greater than two. -/
 theorem _root_.fermatLastTheorem : FermatLastTheorem := flt_of_noCrossing noCrossing
-
 end OAI.NumberTheory.Beal

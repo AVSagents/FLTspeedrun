@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -28,11 +28,8 @@ integral the `load` definition is scaled by Q throughout.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 namespace Separator
-
 open Finset
-
 variable {V I : Type}
 structure Led (G : Map V) (n p : V → I) : Prop where
   part : G.Part p
@@ -44,12 +41,10 @@ theorem Led.base (G : Map V) (n : V → I) (hn : Function.Injective n) : Led G n
   subst y
   exact .refl _
 
-theorem flood {G : Map V} {s t : V → Prop}
-    (hs : (G.induce s).Preconn) (h : ∀ v, s v → t v)
+theorem flood {G : Map V} {s t : V → Prop} (hs : (G.induce s).Preconn) (h : ∀ v, s v → t v)
     {x y : Subtype t} (hx : s x) (hy : s y) : (G.induce t).Reach x y := by
   let f : Subtype s → Subtype t := fun v => ⟨v, h _ v.property⟩
-  refine (hs ⟨x, hx⟩ ⟨y, hy⟩).map f ?_
-  intro d
+  refine (hs ⟨x, hx⟩ ⟨y, hy⟩).map f fun d => ?_
   by_cases ha : s (G.flip (d.1.val, d.2)).1
   · rw [G.induce_flip_of_pos s d ha]
     have hr := (G.induce t).reach_flip (f d.1, d.2)
@@ -57,14 +52,11 @@ theorem flood {G : Map V} {s t : V → Prop}
   · rw [G.induce_flip_of_neg s d ha]
 
 variable [DecidableEq I] [Fintype V]
-
 def vol (p : V → I) (i : I) : ℕ := ∑ v, if p v = i then 1 else 0
-
 def wt (G : Map V) (p : V → I) (i j : I) : ℕ :=
   ∑ d : Dart V, if p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j then 1 else 0
 
 variable {G : Map V} {n p : V → I}
-
 theorem vol_card (p : V → I) (i) : vol p i = Nat.card {v // p v = i} := by
   simp [vol, Nat.card_eq_fintype_card, Fintype.card_subtype]
 
@@ -73,16 +65,11 @@ theorem wt_symm (G : Map V) (p : V → I) (i j) : wt G p i j = wt G p j i :=
     change _ = if p (G.flip d).1 = j ∧ j ≠ i ∧ p (G.flip (G.flip d)).1 = i then _ else _
     grind [G.flip_flip]
 
-theorem dart_of_pos {i j} (h : 0 < wt G p i j) :
-    ∃ d, p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j := by
-  by_contra hn
-  have : wt G p i j = 0 := sum_eq_zero fun d _ => ite_eq_right (not_exists.mp hn d)
-  omega
+theorem dart_of_pos {i j} (h : 0 < wt G p i j) : ∃ d, p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j := by
+  simpa [wt, ← sum_filter, Finset.card_pos, Finset.Nonempty] using h
 
 variable [Fintype I]
-
 def degree (G : Map V) (p : V → I) (i) := ∑ j, wt G p i j
-
 def load (G : Map V) (p : V → I) (Q : ℕ) (i) := Q * degree G p i + vol p i
 
 /-- Predicate isolating the sufficient properties of a round. -/
@@ -92,19 +79,14 @@ structure Step (G : Map V) (p : V → I) (Q : ℕ) (f : I → I) : Prop where
   light : ∀ i j, f i = i → f j = j → (1024 * Q) * wt G p i j ≤ load G p Q i
 
 variable {f : I → I} {Q : ℕ}
-
-theorem Step.dart (h : Step G p Q f) {i} (hi : f i ≠ i) :
-    ∃ d, p d.1 = i ∧ i ≠ f i ∧ p (G.flip d).1 = f i := by
-  refine dart_of_pos (Nat.pos_of_ne_zero fun e => ?_)
-  simpa [e] using h.heavy i hi
-
-theorem Step.led (h : Step G p Q f) (hp : Led G n p) :
-    Led G n (fun v => f (p v)) := by
+theorem Step.led (h : Step G p Q f) (hp : Led G n p) : Led G n (fun v => f (p v)) := by
   have toCenter (i) (x : {v // f (p v) = i}) : ∃ y : {v // f (p v) = i},
       (G.induce (fun v => f (p v) = i)).Reach x y ∧ p y = i := by
     by_cases hx : f (p x) = p x
     · exact ⟨x, .refl _, hx.symm.trans x.property⟩
-    obtain ⟨d, hd, _, hd'⟩ := h.dart hx
+    have ht := h.heavy _ hx
+    obtain ⟨d, hd, _, hd'⟩ := dart_of_pos
+      (show 0 < wt G p (p x) (f (p x)) from Nat.pos_of_mul_pos_left (Nat.zero_le _ |>.trans_lt ht))
     let z : {v // f (p v) = i} := ⟨d.1, (congrArg f hd).trans x.property⟩
     have rz := (G.induce (fun v => f (p v) = i)).reach_flip (z, d.2)
     rw [G.induce_flip_of_pos _ (z, d.2)
@@ -142,39 +124,27 @@ theorem hist (G : Map V) (p : V → I) (i) (P : I → Prop) [DecidablePred P] :
 theorem degree_eq (G : Map V) (p : V → I) (i) :
     degree G p i = ∑ v, if p v = i then
         ∑ t : Port, if p v ≠ p (G.flip (v, t)).1 then 1 else 0
-      else 0 := by
-  simpa +contextual [degree] using hist G p i (fun _ => True)
+      else 0 := by simpa +contextual [degree] using hist G p i (fun _ => True)
 
-theorem degree_le (G : Map V) (p : V → I) (i) :
-    degree G p i ≤ 4 * vol p i := by
+theorem degree_le (G : Map V) (p : V → I) (i) : degree G p i ≤ 4 * vol p i := by
   rw [degree_eq, vol, mul_sum]
   refine sum_le_sum fun v _ => ?_
   split
-  · simpa [Port] using sum_le_sum (s := univ) fun t (_ : t ∈ (univ : Finset Port)) =>
-      (show (if p v ≠ p (G.flip (v, t)).1 then 1 else 0) ≤ 1 by split <;> decide)
+  · rw [← sum_filter]
+    simpa [Port] using (card_filter_le univ (fun t : Port => p v ≠ p (G.flip (v,t)).1))
   · simp
 
-theorem sum_degree (G : Map V) (p : V → I) :
-    ∑ i, degree G p i = G.cross p := by
+theorem sum_degree (G : Map V) (p : V → I) : ∑ i, degree G p i = G.cross p := by
   simp_rw [degree_eq]
   rw [sum_comm]
   simp only [sum_ite_eq, mem_univ, ↓reduceIte]
-  rw [Map.cross, Nat.card_eq_fintype_card, Fintype.card_subtype,
-      card_filter, Fintype.sum_prod_type]
+  rw [Map.cross, Nat.card_eq_fintype_card, Fintype.card_subtype, card_filter, Fintype.sum_prod_type]
 
 theorem sum_load (G : Map V) (p : V → I) (Q : ℕ) :
     ∑ i, load G p Q i = Q * G.cross p + Nat.card V := by
   simp only [load, sum_add_distrib, ←mul_sum, sum_degree, vol]
   rw [sum_comm]
   simp [Nat.card_eq_fintype_card]
-
-theorem load_singleton (G : Map V) (n : V → I) (hn : Function.Injective n) (Q : ℕ) (i) :
-    load G n Q i ≤ Q * 4 + 1 := by
-  have vol1 : vol n i ≤ 1 := by
-    rw [vol_card, Nat.card_eq_fintype_card, Fintype.card_le_one_iff_subsingleton]
-    exact ⟨fun x y => Subtype.ext (hn (x.2.trans y.2.symm))⟩
-  have deg := degree_le G n i
-  exact Nat.add_le_add (Nat.mul_le_mul_left Q (by omega)) vol1
 
 theorem degree_coarsen (G : Map V) (p : V → I) (f : I → I) (i) :
     degree G (fun v => f (p v)) i =
@@ -203,13 +173,9 @@ theorem Step.load_le (h : Step G p Q f) (i) :
   _ ≤ _ := load_coarsen_le ..
   _ ≤ ∑ j, ((if j = i then load G p Q j else 0) + 1024 * Q * wt G p i j) := by
     refine sum_le_sum fun j _ => ?_
-    split
-    · next e =>
-      subst i
-      split
-      · exact Nat.le_add_right ..
-      · next he => rw [wt_symm, zero_add]; exact (h.heavy j (Ne.symm he)).le
-    · exact Nat.zero_le _
+    have := h.heavy j
+    rw [wt_symm]
+    grind
   _ ≤ _ := by
     rw [sum_add_distrib, ←mul_sum, sum_ite_eq' univ]
     simp only [mem_univ, ↓reduceIte]
@@ -230,8 +196,7 @@ theorem Step.centers (h : Step G p Q f) (hp : G.Part p) {m}
     (hm : ∀ i, load G p Q i ≤ m) {k} (hs : G.Sparse k) :
     (∑ i, ∑ j, if f i = i ∧ f j = j then 1024 * Q * wt G p i j else 0) ≤
       200 * ((Q * G.cross p + Nat.card V) + m * k) := by
-  let a (ij : I × I) := if f ij.1 = ij.1 ∧ f ij.2 = ij.2 then
-    1024 * Q * wt G p ij.1 ij.2 else 0
+  let a (ij : I × I) := if f ij.1 = ij.1 ∧ f ij.2 = ij.2 then 1024 * Q * wt G p ij.1 ij.2 else 0
   let b := load G p Q
   have ha (ij) : a ij ≤ m := by
     unfold a
@@ -264,8 +229,7 @@ theorem Step.cross_le (h : Step G p Q f) :
   rw [sum_comm]
   simp only [sum_ite_eq, mem_univ, ↓reduceIte, ←sum_add_distrib]
   refine sum_le_sum fun i _ => ?_
-  rw [show wt G p i (f i) = ∑ j, if j = f i then wt G p i j else 0 by simp,
-    ← sum_add_distrib]
+  rw [show wt G p i (f i) = ∑ j, if j = f i then wt G p i j else 0 by simp, ← sum_add_distrib]
   refine sum_le_sum fun j _ => ?_
   by_cases e : j = f i
   · simp [e, h.idem]
@@ -279,16 +243,14 @@ theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
     x + 4096 * y ≤ 4096 * x + N + m * k := by
   let c (i j) := if f i = i ∧ f j = j then Q * wt G p i j else 0
   let s (i j) := if f i = i then 0 else Q * wt G p i j
-  have pt (i j) : Q * wt G p i j ≤ c i j + s i j + s j i := by
-    dsimp [c, s]
-    rw [wt_symm G p j]
-    by_cases hi : f i = i <;> by_cases hj : f j = j <;> simp [hi, hj]
-  have full : Q * G.cross p ≤
-      (∑ i, ∑ j, c i j) + (∑ i, ∑ j, s i j) + ∑ i, ∑ j, s i j := by
+  have full : Q * G.cross p ≤ (∑ i, ∑ j, c i j) + (∑ i, ∑ j, s i j) + ∑ i, ∑ j, s i j := by
     conv_rhs => rhs; rw [sum_comm]
     rw [←sum_degree]
     simp only [degree, mul_sum, ←sum_add_distrib]
-    exact sum_le_sum fun i _ => sum_le_sum fun j _ => pt i j
+    refine sum_le_sum fun i _ => sum_le_sum fun j _ => ?_
+    dsimp [c,s]
+    rw [wt_symm G p j]
+    grind
   have leaf : ∑ i, ∑ j, s i j ≤ 1024 * (Q * ∑ i, wt G p i (f i)) := by
     rw [←mul_assoc, mul_sum]
     refine sum_le_sum fun i _ => ?_
@@ -297,8 +259,7 @@ theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
     · simp only [s, ite_eq_right hi, ←mul_sum]
       exact le_trans (Nat.le_add_right _ _) (h.heavy i hi).le
 
-  have center : 1024 * (∑ i, ∑ j, c i j) ≤
-      200 * ((Q * G.cross p + Nat.card V) + m * k) := by
+  have center : 1024 * (∑ i, ∑ j, c i j) ≤ 200 * ((Q * G.cross p + Nat.card V) + m * k) := by
     simpa only [mul_sum, c, mul_ite, mul_zero, mul_assoc] using h.centers hp hm hs
   have rem := Nat.mul_le_mul_left Q h.cross_le
   grind
@@ -309,17 +270,13 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
     (h : ∀ i < 4096 * b, x i + 4096 * x (i+1) ≤ 4096 * x i + F) :
     2^b * (x (4096 * b) - F) ≤ x 0 := by
   let y := fun i => x i - F
-  have hy (i) (hi : i < 4096 * b) :
-      y i + 4096 * y (i+1) ≤ 4096 * y i := by
-    grind
-  have iter (j i) (hij : j + i ≤ 4096 * b) :
-      i * y (j+i) + 4096 * y (j+i) ≤ 4096 * y j := by
+  have hy (i) (hi : i < 4096 * b) : y i + 4096 * y (i+1) ≤ 4096 * y i := by grind
+  have iter (j i) (hij : j + i ≤ 4096 * b) : i * y (j+i) + 4096 * y (j+i) ≤ 4096 * y j := by
     induction i with
     | zero => simp
     | succ i ih =>
       have step := hy (j+i) (by omega)
-      have mono := Nat.mul_le_mul_left i
-        (show y (j+i+1) ≤ y (j+i) by omega)
+      have mono := Nat.mul_le_mul_left i (show y (j+i+1) ≤ y (j+i) by omega)
       grind only
   suffices ∀ b' ≤ b, 2^b' * y (4096*b') ≤ x 0 from this b le_rfl
   intro b' hb'
@@ -334,15 +291,17 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
 theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
     (p : ℕ → V → I) (p0 : p 0 = n) {b Q}
     (hs : ∀ t < 4096*b, ∃ f, Step G (p t) Q f ∧ p (t+1) = fun v => f (p t v))
-    {a K : ℕ} (ha : 2*a ≤ Q) (hb : 4 * Q ≤ 2^b)
-    (hK : 1025^(4096*b) * (Q*4+1) ≤ K) :
+    {a K : ℕ} (ha : 2*a ≤ Q) (hb : 4 * Q ≤ 2^b) (hK : 1025^(4096*b) * (Q*4+1) ≤ K) :
     Cut G n (p (4096*b)) a K := by
-  have good (t) (ht : t ≤ 4096*b) :
-      Led G n (p t) ∧ ∀ i, load G (p t) Q i ≤ 1025^t * (Q*4+1) := by
+  have good (t) (ht : t ≤ 4096*b) : Led G n (p t) ∧ ∀ i, load G (p t) Q i ≤ 1025^t * (Q*4+1) := by
     induction t with
     | zero =>
       rw [p0, pow_zero, one_mul]
-      exact ⟨.base _ _ hn, load_singleton _ _ hn _⟩
+      refine ⟨.base _ _ hn, fun i => ?_⟩
+      have h : vol n i ≤ 1 := by
+        simp only [vol, ← sum_filter, sum_const, smul_eq_mul, mul_one, card_le_one_iff]
+        grind [Function.Injective]
+      exact Nat.add_le_add (Nat.mul_le_mul_left Q ((degree_le G n i).trans (by omega))) h
     | succ t ih =>
       obtain ⟨ihg, ih⟩ := ih (by omega)
       obtain ⟨f, hf, e⟩ := hs t (by omega)
@@ -373,6 +332,5 @@ theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
         _ ≤ 2^b * Nat.card V := Nat.mul_le_mul_right _ hb)
     have := Nat.mul_le_mul_right (G.cross (p (4096*b))) ha
     grind
-
 end Separator
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

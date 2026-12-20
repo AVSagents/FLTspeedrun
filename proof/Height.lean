@@ -1,50 +1,36 @@
 /-
 Adapted from OpenAI's Cyclic/Rational.lean and Cyclic/FiberNumbers.lean
-at d8a83e95f278. Apache-2.0. ShortFLT7 modifies the proof to retain only the square construction
+at d8a83e95f278. Apache-2.0. ShortFLT9 modifies the proof to retain only the square construction
 and exploit the stronger order hypotheses available in Fermat's equation.
 -/
 import Mathlib.Data.Nat.Factorization.Basic
 import OAI.NumberTheory.Beal.Cyclic.FiberGlobal
 import Mathlib.Analysis.Complex.ExponentialBounds
-
 noncomputable section
 set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Cyclic.Fiber
-
 open Real Shape
+private lemma expense_two : expense ≤ 2.283 := by
+  have h := log_le_sub_one_of_pos (show (0:ℝ) < 4.001 / 2^2 by norm_num)
+  rw [log_div (by positivity) (by positivity), log_pow] at h
+  norm_num [expense, budget, q, max_def] at *
+  split <;> linarith only [h, log_two_lt_d9]
 
-/-- Compare small rational powers to nearby powers of two. -/
-private lemma expense_four : expense ≤ 2.201 := by
-  have h₁ := log_le_sub_one_of_pos (show (0:ℝ) < (21/8)^5 / 2^7 by norm_num)
-  have h₂ := log_le_sub_one_of_pos (show (0:ℝ) < 2^7 / (13/8)^10 by norm_num)
-  have h₃ := log_le_sub_one_of_pos (show (0:ℝ) < 4.001 / 2^2 by norm_num)
-  rw [log_div (by positivity) (by positivity), log_pow, log_pow] at h₁ h₂
-  rw [log_div (by positivity) (by positivity), log_pow] at h₃
-  rw [expense, budget, q, delta, e, Nat.cast_zero, zero_pow (by decide), sub_zero,
-    log_sqrt (by norm_num), show (4:ℝ) = 2^2 by norm_num, log_pow,
-    show (21:ℝ)/8-1 = 13/8 by norm_num]
-  push_cast at *
-  rw [max_def]
-  split <;> linarith only [h₁,h₂,h₃,log_two_lt_d9]
-
-private lemma gain : 2 * 0.5675 ≤ unitGain true + unitGain false := by
+private lemma gain : 2 * 0.5507 ≤ unitGain true + unitGain false := by
   have he : 0.84089 ≤ exp (-(log 2 / 2) / 2) := by
     apply (pow_le_pow_iff_left₀ (by norm_num) (exp_pos _).le (by decide : 4 ≠ 0)).mp
     rw [← exp_nat_mul, show ((4:ℕ):ℝ) * (-(log 2/2)/2) = -log 2 by push_cast; ring,
         exp_neg, exp_log (by norm_num)]
     norm_num
-  have h := le_sqrt_of_sq_le
-    (show (1.58745:ℝ)^2 ≤ 21/8 * (4/5*(2-4/5)) by norm_num)
-  rw [Real.sqrt_mul (by norm_num : (0:ℝ) ≤ 21/8)] at h
+  have h := le_sqrt_of_sq_le (show (1.38563:ℝ)^2 ≤ 2 * (4/5*(2-4/5)) by norm_num)
+  rw [Real.sqrt_mul (by norm_num : (0:ℝ) ≤ 2)] at h
   have hp := mul_le_mul he h (by norm_num) (exp_pos _).le
-  simp only [unitGain, score, weightLog, q, neg_zero, zero_div, exp_zero, one_mul, mul_one]
-  linear_combination 16/13 * h + 16/13 * hp
+  simp only [unitGain, score, weightLog, q, ite_true, Bool.false_eq_true, ite_false,
+    neg_zero, zero_div, exp_zero, one_mul, mul_one]
+  linear_combination 2 * h + 2 * hp
 
 variable {U V m : ℕ}
-
 private def ν (p : Nat.Primes) (U : ℕ) : ℝ := U.factorization p.val
-
 private lemma ν_order (p : Nat.Primes) (U : ℕ) {k : ℕ} (h : k ≤ m) :
     ν p (U^m) = 0 ∨ (k : ℝ) ≤ ν p (U^m) := by
   simp only [ν, Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul]
@@ -57,8 +43,7 @@ private lemma ν_min (p : Nat.Primes) (hu : 0 < U) (hv : 0 < V) (h : U.Coprime V
   unfold ν
   rw [← Nat.cast_min]
   change ((((U.factorization ⊓ V.factorization) : ℕ →₀ ℕ) p.val : ℕ) : ℝ) = 0
-  rw [← Nat.factorization_gcd hu.ne' hv.ne', h.gcd_eq_one]
-  simp
+  simp [← Nat.factorization_gcd hu.ne' hv.ne', h.gcd_eq_one]
 
 private lemma pays_int (p : Nat.Primes) (pos : 0 < U) {X : ℤ} (absEq : X.natAbs = U)
     (full : ν p U = 0 ∨ ((4:ℕ):ℝ) ≤ ν p U) : Pays (X : PadicAlgCl p.val) (ν p U) := by
@@ -75,7 +60,7 @@ private lemma pays_int (p : Nat.Primes) (pos : 0 < U) {X : ℤ} (absEq : X.natAb
 half the log height plus a constant, against the stronger local slope. -/
 theorem fermat_bound (global : Global Shape.Local)
     {a b c : ℕ} (ha : 0 < a) (hb : 0 < b) (h : (a^m).Coprime (b^m))
-    (eq : c^m = a^m + b^m) (hm : 5 ≤ m) : c^m < 2^55 := by
+    (eq : c^m = a^m + b^m) (hm : 5 ≤ m) : c^m < 2^75 := by
   by_contra! ge
   let U := a^m
   let V := b^m
@@ -85,8 +70,7 @@ theorem fermat_bound (global : Global Shape.Local)
   have tp : 0 < T := by rw [show T = U + V from eq]; omega
   change T = U + V at eq
   have top : log (√(U:ℝ) + √(V:ℝ)) ≤ (log 2 + log T)/2 := by
-    rw [← log_mul (by norm_num) (by positivity),
-      ← log_sqrt (by positivity), eq, Nat.cast_add]
+    rw [← log_mul (by norm_num) (by positivity), ← log_sqrt (by positivity), eq, Nat.cast_add]
     refine log_le_log (by positivity) (le_sqrt_of_sq_le ?_)
     linarith only [sq_nonneg (√(U:ℝ) - √(V:ℝ)),
       sq_sqrt (Nat.cast_nonneg U), sq_sqrt (Nat.cast_nonneg V)]
@@ -95,26 +79,25 @@ theorem fermat_bound (global : Global Shape.Local)
   have absX : X.natAbs = U := by simp [X]
   have absY : Y.natAbs = V := by simp [Y]
   have diff : X - Y = T := by simp [X, Y, eq]
-  have low : 55 * log 2 ≤ log T := by
-    have h := log_le_log (by positivity : (0:ℝ) < 2^55) (show (2:ℝ)^55 ≤ T by exact_mod_cast ge)
+  have low : 75 * log 2 ≤ log T := by
+    have h := log_le_log (by positivity : (0:ℝ) < 2^75) (show (2:ℝ)^75 ≤ T by exact_mod_cast ge)
     rw [log_pow] at h
     exact_mod_cast h
-  have loss : HasPrimeSum (fun p => square.vd p.val) (log 2) := HasPrimeSum.two
-  have net := ((HasPrimeSum.factorization T).const_mul 0.5675).sub loss
-  have estimate : 0.5675 * log T ≤ (log 2 + log T)/2 + expense := by
+  have loss : HasPrimeSum (fun p => wild p.val) (log 2) := HasPrimeSum.two
+  have net := ((HasPrimeSum.factorization T).const_mul 0.5507).sub loss
+  have estimate : 0.5507 * log T ≤ (log 2 + log T)/2 + expense := by
     rw [expense, ← add_assoc, ← add_assoc, ← sub_le_iff_le_add, ← net.eq]
-    refine global X Y q _ _ (by omega) (by omega) (by omega) one_lt_q net.fin ?_ ?_
+    refine global X Y q _ _ (by omega) (by omega) one_lt_q le_rfl net.fin ?_ ?_
       (by linarith only [low, log_two_gt_d9])
     · have norm (z : ℤ) : ‖(z:ℂ)‖ = z.natAbs := by simp
       rwa [norm, norm, absX, absY]
     · intro p
       have h4 : 4 ≤ m := by omega
-      have inp : Input (X : PadicAlgCl p.val) Y (0.5675 * ν p T) := by
+      have inp : Input (X : PadicAlgCl p.val) Y (0.5507 * ν p T) := by
         refine .mk (pays_int p hu absX (ν_order p a h4)) (pays_int p hv absY (ν_order p b h4))
           (ν_min p hu hv h) ?_ (ν_order p c hm) rfl
         rw [← Int.cast_sub, diff, Int.cast_natCast, ν, Nat.factorization_def _ p.property]
         exact .natCast tp.ne'
       exact ⟨inp.primitive, fun r hr => inp.gain gain hr⟩
-  linarith only [estimate, expense_four, low, log_two_gt_d9]
-
+  linarith only [estimate, expense_two, low, log_two_gt_d9]
 end OAI.NumberTheory.Beal.Cyclic.Fiber

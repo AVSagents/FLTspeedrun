@@ -1,25 +1,17 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.SectorTap.Basic
-
 import OAI.NumberTheory.Beal.SectorTap.Tile
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus
-
 open Cone Filter NumberField
-
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {K : Type} [Field K]
 variable {c : Cut} {d : ℝ}
-
 namespace World
-
 -- Decode in a shadowed setting: x is the signal, y the box variable.
-private theorem decode
-    {x y : W.Val (fun _ => 𝓞 K)}
-    (hdiff : W.HasTapMod c d 0 (x - y))
+private theorem decode {x y : W.Val (fun _ => 𝓞 K)} (hdiff : W.HasTapMod c d 0 (x - y))
     (ht : W.Typed c.J y) (hf : W.At 0 y)
     {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
     (φ : ∀ i, 𝓞 K →+ G i) (hi : ∀ᶠ i in u, Set.InjOn (φ i) (Set.range (y i)))
@@ -31,15 +23,11 @@ private theorem decode
     (at_of_mask c.le (ht.map _) h).of_factors (hi.mono fun _ hi w v =>
       hi (Set.mem_range_self w) (Set.mem_range_self v))
   simpa using hdiff.add (hasTapMod_of_at (ht.mono c.le) hf ha (by simp))
-
 end World
 
 variable [NumberField K] {X : Type} [Finite X] [Nonempty X] {A : Env X} {f : X → 𝓞 K}
-
 namespace Read
-
 open SectorTap
-
 private theorem mask_ub_any (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
     ∃ s : Set (𝓞 K), s.Finite ∧
       ∀ {ι : Type} {u : Ultrafilter ι} {L : Series u}
@@ -70,8 +58,7 @@ private theorem mask_ub_any (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
   rintro ⟨ha, hm⟩
   have htd := (hs W z hz ()).mono (le_max_left ..)
   obtain ⟨ht,hf⟩ := World.assigns_atom.mp (World.assigns_prod.mp hz.assigns).2
-  refine ⟨ha, (World.decode htd (ht.map fun _ => g)
-    (hf.map fun _ => g) φ ?_ hm).send_exact ψ⟩
+  refine ⟨ha, (World.decode htd (ht.map fun _ => g) (hf.map fun _ => g) φ ?_ hm).send_exact ψ⟩
   refine hi.mono fun _ hi => hi.mono ?_
   rintro _ ⟨w,rfl⟩
   exact Set.mem_range_self _
@@ -91,8 +78,7 @@ theorem tapMod_ub (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
 
 /-- Exact sector taps supply masked taps on every finite additive image. -/
 theorem mask_le_tapMod_exact [Fact (¬ CountableInterFilter u.toFilter)] (hf : A.Typed c.I f)
-    {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
-    (φ : ∀ i, 𝓞 K →+ G i) :
+    {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)] (φ : ∀ i, 𝓞 K →+ G i) :
     ((Probe.mask (I := c.I) c.J 0 (up d)).read (fun i x => φ i (f x)) :
       Read L (fun _ => A)) ≤ tapMod c d 0 f := by
   rw [tapMod_exact, le_iff_ub_zero]
@@ -101,13 +87,10 @@ theorem mask_le_tapMod_exact [Fact (¬ CountableInterFilter u.toFilter)] (hf : A
   rw [zero_add]
   exact h (fun i => (modO (SectorTap.seq u i)).toAddMonoidHom)
     (seq_tendsto.eventually (eventually_injOn_modO hs)) φ
-
 end Read
 
 variable [Fact (¬ CountableInterFilter u.toFilter)] {m : ℕ}
-
 namespace World
-
 /-- Sector taps realize their semantics, including exact taps. -/
 theorem sees_tapMod (hf : A.Typed c.I f) {x : W.Val (fun _ => X)} :
     W.Sees (Read.tapMod (A := A) c d m f) x ↔
@@ -119,11 +102,9 @@ theorem sees_tapMod (hf : A.Typed c.I f) {x : W.Val (fun _ => X)} :
       (hx.mono (Read.mask_le_tapMod_exact hf φ))).2
   · have : NeZero m := ⟨hm⟩
     exact sees_tapMod_ne_zero hf
-
 end World
 
 namespace Read
-
 theorem tapMod_mono (hf : A.Typed c.I f) {d' : ℝ} (hd : d ≤ d') :
     (tapMod c d m f : Read L (fun _ => A)) ≤ tapMod c d' m f := by
   refine le_iff.mpr fun W x => ?_
@@ -160,6 +141,5 @@ theorem comap_tapMod {Y : Type} [Finite Y] [Nonempty Y] {B : Env Y}
     World.sees_tapMod (by exact hf.comp hg)]
   exact ⟨fun ⟨_,_,h⟩ => ⟨hx,h⟩, fun ⟨_,h⟩ =>
     ⟨hx,hx.map (.of_forall fun _ => hg),h⟩⟩
-
 end Read
 end OAI.NumberTheory.Beal.ProbeCalculus

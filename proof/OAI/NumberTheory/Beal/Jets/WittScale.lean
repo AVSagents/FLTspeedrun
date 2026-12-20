@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.Existence
 public import OAI.NumberTheory.Beal.Jets.LateGhost
 public import OAI.NumberTheory.Beal.ScaledModel.Padic
@@ -8,22 +7,17 @@ import OAI.NumberTheory.Transcendence.Arith.Local.Basic
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel
-
 section
-
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter MeasureTheory
 open OAI.NumberTheory.ABC.Witt
-
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable {Z : ScaledModel v κ} [WindowLaws Z] {Ω : World Z.series}
 variable {c : Cut} {a : ℝ} {f : ℝ → ℝ}
 variable {p : ℕ} [Fact p.Prime] {m n : ℕ}
-
 lemma view_cap_of_integrable {S} (hf : Radial a f) (hi : Integrable (fun r => f r - a) logHaar) :
     (Z.view c S a f).cap (up a) =
       Asymptotic.const Z.U (Nat.card S.D * c.J.mass * ∫ r, f r - a ∂logHaar) := by
-  rw [Probe.cap, ← view_const]
-  exact view_len_sub hf (.const _) hi
+  simpa only [Probe.cap, ← view_const] using view_len_sub hf (.const _) hi
 
 lemma view_pull_final (hf : Radial a f) :
     (Z.view c (W.shape p (n+1)) a f).pull (up a) (fun _ => W.final) =
@@ -59,8 +53,7 @@ lemma has_trunc_lift (hf : Radial a f) (hi : Integrable (fun r => f r - a) logHa
   | base => exact ⟨x,hx,rfl⟩
   | succ n h ih =>
     obtain ⟨z,hz,rfl⟩ := ih
-    rw [← view_push_trunc_succ hf hi,
-      World.has_push (fun _ => W.trunc_surjective _)] at hz
+    rw [← view_push_trunc_succ hf hi, World.has_push (fun _ => W.trunc_surjective _)] at hz
     obtain ⟨y,hy,rfl⟩ := hz
     exact ⟨y,hy,rfl⟩
 
@@ -71,35 +64,29 @@ lemma has_view_ghost (hf : Radial a f)
   have h := Z.view_pull_unary_le (c := c) hf (W.ghost_op p n) one_pos (by positivity)
   simp only [Nat.cast_one, div_one] at h
   exact (World.has_pull.mp (hx.mono h)).2
-
 end
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter
 open OAI.NumberTheory.ABC.Witt Jets
-
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (L : ScaledModel v κ)
 local notation "p" => v.resPrime.val
 variable {x : ℂ_[v.resPrime.val]}
-
 /-- A fixed-precision section lifts its valuation from a single lab element. -/
 private lemma cp_ne (h : x ≠ 0) (i n) : L.cp i n x ≠ 0 := by
   intro h0
   have hp : (0:ℝ) < ‖x‖ ^ L.t i := by positivity
   rwa [← L.av_cp i n, h0, map_zero, lt_self_iff_false] at hp
 
-lemma val_sec (m : ℕ) (hx : ‖x‖ ≤ 1) (h : x ≠ 0) :
-    L.Val (L.sec m x) (κ * (-Real.log ‖x‖)) := by
+lemma val_sec (m : ℕ) (hx : ‖x‖ ≤ 1) (h : x ≠ 0) : L.Val (L.sec m x) (κ * (-Real.log ‖x‖)) := by
   refine ⟨fun i => L.cp i m x, Eventually.of_forall fun _ => ⟨L.cp_mem_O _ _ hx, cp_ne L h _ _⟩,
     Eventually.of_forall fun _ => rfl, ?_⟩
-  apply (L.tendsto_bt.mul_const _).congr
-  intro i
+  refine (L.tendsto_bt.mul_const _).congr fun i => ?_
   rw [L.av_cp, Real.log_rpow (norm_pos_iff.mpr h), mul_assoc, mul_neg]
 
 variable {L} [WindowLaws L]
 variable {c : Cut} {a : ℝ} {f : ℝ → ℝ}
 variable {n : ℕ} {Ω : World L.series}
-
 omit [WindowLaws L] in
 private lemma pow_root (L : ScaledModel v κ) (n : ℕ) :
     ∃ y, L.Val y (κ * (Real.log p / (p : ℝ)^n)) ∧
@@ -137,8 +124,7 @@ lemma has_view_witt_kernel (hf : Radial a f)
     (he : ∀ r, 0 < r → r * (f r - a) ≤ κ * (Real.log p / (p : ℝ)^n))
     {z} (hz : Ω.Has (Probe.tap (up a) :
       Probe L.series c.I (fun j => W p n (L.R j))) z)
-    (hk : ∀ j ω, W.map (Red.mk p) (z j ω) = 0) :
-    Ω.Has (L.view c (W.shape p n) a f) z := by
+    (hk : ∀ j ω, W.map (Red.mk p) (z j ω) = 0) : Ω.Has (L.view c (W.shape p n) a f) z := by
   obtain ⟨_,hv,hd⟩ := pow_root L n
   obtain ⟨ht,ha⟩ := World.has_tap.mp hz
   refine has_view_of_range hf hv he ht ha (hd.mono fun j hd ω => ?_)
@@ -148,11 +134,9 @@ lemma has_view_witt_kernel (hf : Radial a f)
 lemma has_view_scalar_kernel (hf : Radial a f)
     (he : ∀ r, 0 < r → r * (f r - a) ≤ κ * (n * Real.log p))
     {z} (hz : Ω.Has (Probe.tap (up a) : Probe L.series c.I L.R) z)
-    (hk : ∀ j ω, Red.mk (p^n) (z j ω) = 0) :
-    Ω.Has (L.view c .id a f) z := by
+    (hk : ∀ j ω, Red.mk (p^n) (z j ω) = 0) : Ω.Has (L.view c .id a f) z := by
   obtain ⟨ht,ha⟩ := World.has_tap.mp hz
   refine has_view_of_dvd hf (L.val_p.pow n) (by rwa [mul_left_comm]) ht ha
     (Eventually.of_forall fun j ω => ?_)
   simpa only [Nat.cast_pow] using Red.mk_eq_zero.mp (hk j ω)
-
 end OAI.NumberTheory.Beal.ScaledModel

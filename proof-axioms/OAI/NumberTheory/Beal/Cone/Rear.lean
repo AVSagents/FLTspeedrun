@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Convexity
 
 public noncomputable section
@@ -6,21 +6,14 @@ public noncomputable section
 namespace OAI.NumberTheory.Beal.Cone.Proof
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
-
 open MeasureTheory Filter Topology
 variable {I J : Sector} {S T : Finset Plane} {r : ℝ}
-
 /-- Rear sites at scale r. -/
 @[expose] def tail (I : Sector) (r : ℝ) := I.rear.image (r • ·)
-
 theorem mem_tail (I : Sector) (r : ℝ) : up (-r) ∈ tail I r :=
   Finset.mem_image.mpr ⟨_,Finset.mem_insert_self ..,by rw [← up_mul]; simp⟩
-
-private theorem rear_ne (I : Sector) : I.rear.Nonempty :=
-  Finset.insert_nonempty ..
-
+private theorem rear_ne (I : Sector) : I.rear.Nonempty := Finset.insert_nonempty ..
 theorem tail_ne (I : Sector) (r : ℝ) : (tail I r).Nonempty := ⟨_,mem_tail I r⟩
-
 private theorem top_union (hs : S.Nonempty) (ht : T.Nonempty) (s) :
     topTemp (S ∪ T) s = max (topTemp S s) (topTemp T s) := by
   simp only [topTemp,dite_eq_left hs,dite_eq_left ht,dite_eq_left (hs.mono (Finset.subset_union_left
@@ -32,15 +25,13 @@ private theorem top_smul (hr : 0 ≤ r) (hs : S.Nonempty) (s) :
     Finset.mul₀_sup' hr]
   simp
 
-private theorem neg_tail (I : Sector) (r : ℝ) :
-    (tail I r).image (-·) = (I.rear.image (-·)).image (r • ·) := by
-  simp only [tail, Finset.image_image, Function.comp_def, smul_neg]
+private theorem neg_smul (S : Finset Plane) (r : ℝ) :
+    (S.image (r • ·)).image (-·) = (S.image (-·)).image (r • ·) := by
+  simp only [Finset.image_image, Function.comp_def, smul_neg]
 
 theorem width_smul (hr : 0 ≤ r) (hs : S.Nonempty) :
     Flat.width (S.image (r • ·)) = r * Flat.width S := by
-  have e : (S.image (r • ·)).image (-·) = (S.image (-·)).image (r • ·) := by
-    simp only [Finset.image_image, Function.comp_def, smul_neg]
-  rw [width_eq_integral_add,width_eq_integral_add,e,
+  rw [width_eq_integral_add,width_eq_integral_add,neg_smul,
     funext (top_smul hr hs),funext (top_smul hr (hs.image (-·))),
     integral_const_mul,integral_const_mul,mul_add]
 
@@ -58,9 +49,7 @@ theorem width_mono (hs : S.Nonempty) (h : S ⊆ T) : Flat.width S ≤ Flat.width
 /-! ### Rear support values -/
 
 private def x (u : ℝ) := (1 + max u 0)⁻¹
-
 private theorem xpos (u : ℝ) : 0 < x u := by unfold x; positivity
-
 private def high (s u : ℝ) := (s-u) * x u
 private def low (s u : ℝ) := -(s+1) * x u + 1
 
@@ -89,14 +78,12 @@ private theorem top_both (I : Sector) (s : ℝ) :
 nonnegative, nonincreasing factors. -/
 private theorem nested {u v : ℝ} (h : u ≤ v) (s : ℝ) :
     high s v ≤ max (-1) (high s u) ∧ low s v ≤ max 1 (low s u) := by
-  have hx : x v ≤ x u :=
-    inv_anti₀ (by positivity) (add_le_add le_rfl (max_le_max h le_rfl))
+  have hx : x v ≤ x u := inv_anti₀ (by positivity) (add_le_add le_rfl (max_le_max h le_rfl))
   have e (u) : high s u = (s+1 + max 0 (-u)) * x u + (-1) := by
     rw [show max 0 (-u) = max u 0 - u by rw [← max_sub_sub_right]; simp]
     have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
     unfold high; linear_combination -k
-  have aux {a b c : ℝ} (hab : a ≤ b) :
-      a * x v + c ≤ max c (b * x u + c) := by
+  have aux {a b c : ℝ} (hab : a ≤ b) : a * x v + c ≤ max c (b * x u + c) := by
     rcases le_total a 0 with t|t
     · exact le_max_of_le_left (add_le_of_nonpos_left (mul_nonpos_of_nonpos_of_nonneg t (xpos v).le))
     · exact le_max_of_le_right (add_le_add (mul_le_mul hab hx (xpos v).le (t.trans hab)) le_rfl)
@@ -113,7 +100,8 @@ theorem width_tail_union (hr : 0 ≤ r) (h : I ≤ J) :
       top_smul hr (rear_ne I), (top_both _ _).1, (top_both _ _).1]
     exact max_eq_left (mul_le_mul_of_nonneg_left (by grind [aux s]) hr)
   · rw [Finset.image_union, top_union ((tail_ne ..).image _) ((tail_ne ..).image _),
-      neg_tail, neg_tail, top_smul hr ((rear_ne J).image _), top_smul hr ((rear_ne I).image _),
+      tail, tail, neg_smul, neg_smul, top_smul hr ((rear_ne J).image _),
+        top_smul hr ((rear_ne I).image _),
       (top_both _ _).2, (top_both _ _).2]
     exact max_eq_left (mul_le_mul_of_nonneg_left (by grind [aux s]) hr)
 
@@ -123,18 +111,9 @@ private theorem sign_up (I : Sector) : ∀ᵐ s ∂slopeVol,
     (s ∈ I → topTemp I.rear s < 0) ∧ (s ∉ I → 0 < topTemp I.rear s) := by
   have k (u : ℝ) : ∀ᵐ s ∂slopeVol, s ≠ u := by simp [ae_iff]
   filter_upwards [k I.lo,k I.hi] with s l u
-  rw [(top_both _ _).1]
-  unfold high
-  constructor
-  · rintro ⟨hl,hu⟩
-    exact max_lt (by norm_num) (max_lt
-      (mul_neg_of_neg_of_pos (sub_neg.mpr (hu.lt_of_ne u)) (xpos _))
-      (mul_neg_of_neg_of_pos (sub_neg.mpr (neg_lt_neg (hl.lt_of_ne l.symm))) (xpos _)))
-  · intro h
-    refine lt_max_of_lt_right ?_
-    by_cases hl : I.lo ≤ s
-    · exact lt_max_of_lt_left (mul_pos (sub_pos.mpr (lt_of_not_ge (fun e => h ⟨hl,e⟩))) (xpos _))
-    · exact lt_max_of_lt_right (mul_pos (sub_pos.mpr (neg_lt_neg (lt_of_not_ge hl))) (xpos _))
+  simp only [(top_both _ _).1, Sector.mem_iff, high, max_lt_iff, lt_max_iff,
+    mul_pos_iff_of_pos_right (xpos _), mul_neg_iff]
+  grind [xpos]
 
 private theorem top_limit {B : Finset Plane} (hs : S.Nonempty) (ht : T.Nonempty)
     (hb : B.Nonempty) {W : Set ℝ} (hw : MeasurableSet W)
@@ -172,14 +151,11 @@ theorem width_tail_sub (I : Sector) (hs : S.Nonempty) (ht : T.Nonempty) :
     Tendsto (fun r => Flat.width (S ∪ tail I r) - Flat.width (T ∪ tail I r))
       atTop (𝓝 (I.w S - I.w T)) := by
   have k : ∀ᵐ s ∂slopeVol, (s ∈ (∅ : Set ℝ) → topTemp (I.rear.image (-·)) s < 0) ∧
-      (s ∉ (∅ : Set ℝ) → 0 < topTemp (I.rear.image (-·)) s) := by
-    simp [(top_both _ _).2]
+      (s ∉ (∅ : Set ℝ) → 0 < topTemp (I.rear.image (-·)) s) := by simp [(top_both _ _).2]
   have h := (top_limit hs ht (rear_ne I) I.measurableSet (sign_up I)).add
     (top_limit (hs.image (-·)) (ht.image (-·)) ((rear_ne I).image _) MeasurableSet.empty k)
   rw [setIntegral_empty,setIntegral_empty,sub_zero,add_zero] at h
   refine h.congr (fun r => ?_)
   rw [width_eq_integral_add,width_eq_integral_add,Finset.image_union,Finset.image_union,
-    neg_tail,add_sub_add_comm]
-  rfl
-
+    tail, neg_smul, add_sub_add_comm]
 end OAI.NumberTheory.Beal.Cone.Proof

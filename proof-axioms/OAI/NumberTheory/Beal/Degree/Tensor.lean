@@ -1,34 +1,25 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Degree.SingularValues
 import Mathlib.Algebra.BigOperators.Field
 public import OAI.NumberTheory.Beal.Cone.Convexity
 import OAI.NumberTheory.Beal.Cone.Ordinary
 import OAI.NumberTheory.Beal.Gauss.Diagonal
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.Degree
-
 section
-
 open Real Matrix
-
 section hinge
-
 variable {K n : Type} [Field K] [Fintype n] [DecidableEq n]
 variable {v : AbsoluteValue K ℝ}
 variable {A B : GL n K} {d e : n → Kˣ}
-
 /--
 The diagonal of a triangular representative is majorized (in log-price) by the
 singular values. Replace low-price rows with diagonal rows at a price threshold
 to witness the left-hand side as a determinant. After an isometric column
 change the entries have column bounds giving the right-hand side.
 -/
-private theorem hinge_max (hv : IsNonarchimedean v)
-    (hs : Sing v A d) (he : TDiag v A e) (u : Kˣ) :
+private theorem hinge_max (hv : IsNonarchimedean v) (hs : Sing v A d) (he : TDiag v A e) (u : Kˣ) :
     ∑ i, max (sp v (e i)) (sp v u) ≤ ∑ i, max (sp v (d i)) (sp v u) := by
   obtain ⟨R,ir,t,td⟩ := he
   let M : Matrix n n K := .of fun i j =>
@@ -39,11 +30,8 @@ private theorem hinge_max (hv : IsNonarchimedean v)
   have md : v M.det = exp (∑ i, max (sp v (e i)) (sp v u)) := by
     rw [mt.det, map_prod, exp_sum]
     refine Finset.prod_congr rfl fun i _ => ?_
-    unfold M; rw [of_apply]
-    split
-    · rw [td, max_eq_left ‹_›, exp_sp]
-    · rename_i h
-      rw [ite_eq_left rfl, max_eq_right (le_of_not_ge h), exp_sp]
+    by_cases hi : sp v u ≤ sp v (e i) <;>
+      simp only [M, of_apply, hi, ite_true, ite_false, td] <;> grind [exp_sp]
   obtain ⟨P,Q,hp,hq,hA⟩ := hs.right hv ir
   rw [← exp_le_exp, ← md, exp_sum]
   have md' : v (M * (Q⁻¹).val).det = v M.det := by
@@ -53,11 +41,8 @@ private theorem hinge_max (hv : IsNonarchimedean v)
   intro i j
   by_cases hi : sp v u ≤ sp v (e i)
   · have heq : (M * (Q⁻¹).val) i j = (P * dia d) i j := by
-      calc
-        _ = (A * R * Q⁻¹) i j := by
-          rw [Matrix.mul_apply, Units.val_mul, Matrix.mul_apply]
-          exact Finset.sum_congr rfl fun _ _ => by unfold M; rw [of_apply, ite_eq_left hi]
-        _ = _ := by rw [hA, mul_inv_cancel_right]
+      rw [← mul_inv_cancel_right (P * dia d) Q, ← hA]
+      simp only [Units.val_mul, Matrix.mul_apply, M, of_apply, ite_eq_left hi]
     rw [heq, mul_dia, map_mul]
     apply le_trans (mul_le_of_le_one_left (v.nonneg _) (hp.1 i j))
     simpa only [← exp_sp] using exp_le_exp.mpr (le_max_left ..)
@@ -75,8 +60,7 @@ endpoints pay at least twice the midpoint maximum at every entry, with a
 surplus equal to the absolute shift on the diagonal. -/
 private theorem mid_energy (hv : IsNonarchimedean v)
     (hs : Sing v A d) (r m : n → Kˣ) (hr : Sing v (dia r * A) d)
-    (hm : ∀ i, sp v (m i) = sp v (r i) / 2)
-    (he : TDiag v (dia m * A) e) :
+    (hm : ∀ i, sp v (m i) = sp v (r i) / 2) (he : TDiag v (dia m * A) e) :
     energy v e + ∑ i, |sp v (m i)| ≤ energy v d := by
   let a := m⁻¹ * e
   let b := r * a
@@ -85,9 +69,7 @@ private theorem mid_energy (hv : IsNonarchimedean v)
   let F (u : Kˣ) i := max (sp v (a i)) (sp v u) + max (sp v (b i)) (sp v u)
   have low u i : 2 * max (sp v (e i)) (sp v u) ≤ F u i ∧
       (u = e i → F u i = 2 * max (sp v (e i)) (sp v u) + |sp v (m i)|) := by
-    unfold F b a
-    simp only [Pi.mul_apply, Pi.inv_apply, sp_mul, sp_inv]
-    have := hm i
+    simp only [F, b, a, Pi.mul_apply, Pi.inv_apply, sp_mul, sp_inv]
     grind
   have high u : ∑ i, F u i ≤ ∑ i, 2 * max (sp v (d i)) (sp v u) := by
     unfold F
@@ -107,14 +89,11 @@ private theorem mid_energy (hv : IsNonarchimedean v)
       rw [Finset.sum_comm]
       exact Finset.sum_le_sum fun j _ =>
         le_trans (Finset.sum_le_sum fun i _ => by rw [max_comm]; exact (low (d j) i).1) (high (d j))
-
 end hinge
 
 section SAT
-
 variable {J K : Type} [Fintype J] [Field K]
 variable {D : J → Type} [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
-
 /--
 Sublevel sets of a matrix price. Left multiplication adds the sum
 of entry bounds to the threshold. Row scalings preserve the sublevel
@@ -128,13 +107,11 @@ structure MatrixPrice (v : AbsoluteValue K ℝ) (f : (∀ j, GL (D j) K) → ℝ
     f A t → f (fun j => dia (r j) * A j) t → f (fun j => dia (m j) * A j) t
 
 variable {v : AbsoluteValue K ℝ} {f : (∀ j, GL (D j) K) → ℝ → Prop} {t : ℝ}
-
 theorem MatrixPrice.iso (hf : MatrixPrice v f) (A B : ∀ j, GL (D j) K) (ha : ∀ j, Iso v (A j)) :
     f B t → f (A * B) t := by
   simpa using hf.left A B (t := t) (fun _ => 0) (fun j => exp_zero ▸ (ha j).1)
 
 private def total (v : AbsoluteValue K ℝ) (d : ∀ j, D j → Kˣ) : ℝ := ∑ j, energy v (d j)
-
 private theorem min_energy (hv : IsNonarchimedean v)
     (A : ∀ j, GL (D j) K) (hA : f A t) {δ : ℝ} (hδ : 0 < δ) :
     ∃ B d, f B t ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
@@ -154,8 +131,7 @@ private theorem min_energy (hv : IsNonarchimedean v)
     exact Finset.sum_le_sum fun _ _ => mul_le_mul_of_nonneg_left (le_max_left ..) zero_le_two
   obtain ⟨_,⟨B,d,hf,hl,hd,rfl⟩,h⟩ := exists_lt_of_csInf_lt hn (lt_add_of_pos_right _ hδ)
   refine ⟨B,d,hf,hl,hd,fun C e hc hl' he => ?_⟩
-  have heS : total v e ∈ S :=
-    ⟨C,e,hc,fun j => (hl' j).trans (hl j),he,rfl⟩
+  have heS : total v e ∈ S := ⟨C,e,hc,fun j => (hl' j).trans (hl j),he,rfl⟩
   exact h.le.trans (add_le_add_left (csInf_le hb heS) _)
 
 /-- There is a tuple B in the given price sublevel and with fixed determinant prices that
@@ -167,8 +143,7 @@ private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective 
       ∀ U, (∀ j, Iso v (U j)) → f (B * U) t →
       ∀ j, Size v (B j * U j * (B j)⁻¹) (exp (2 * δ)) := by
   obtain ⟨B,d,hBA,hBl,hBd,hmin⟩ := min_energy hv A hA hδ
-  refine ⟨B,hBA,hBl,?_⟩
-  intro U hu hu'
+  refine ⟨B,hBA,hBl,fun U hu hu' => ?_⟩
   choose r hr using fun j => exists_sing hv (B j * U j * (B j)⁻¹)
   choose P Q hp hq heq using hr
   choose m hm using fun j i => ho (sp v (r j i) / 2)
@@ -181,24 +156,16 @@ private theorem near_center (hv : IsNonarchimedean v) (ho : Function.Surjective 
     rw [show (fun j => dia (r j) * (Q*B) j) = P⁻¹ * (B*U) from funext endpoint]
     exact hf.iso P⁻¹ (B*U) (fun j => (hp j).inv) hu'
   have hcl j : lcd v (C j) = lcd v (B j) := by
-    have m0 : lcd v (dia (m j)) = 0 := by
-      rw [lcd_dia]
-      simp_rw [hm j]
-      rw [← Finset.sum_div, (hr j).sum hv, lcd_mul, lcd_mul, lcd_inv, (hu j).lcd_zero hv,
-        add_zero, add_neg_cancel, zero_div]
-    unfold C
-    rw [lcd_mul, lcd_mul, m0, (hq j).lcd_zero hv, zero_add, zero_add]
+    simp [C, lcd_mul, lcd_dia, hm, ← Finset.sum_div, (hr j).sum hv, lcd_inv,
+      (hu j).lcd_zero hv, (hq j).lcd_zero hv]
   choose e he het using fun j => exists_sing_tri hv (C j)
   let Dm j := ∑ i, |sp v (m j i)|
   have energy_ok : total v e + ∑ j, Dm j ≤ total v d := by
-    unfold total
-    rw [← Finset.sum_add_distrib]
+    rw [total, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun j _ => ?_
     refine mid_energy hv ((hBd j).left hv (hq j)) (r j) (m j) ?_ (hm j) (het j)
     simpa only [endpoint] using ((hBd j).right hv (hu j)).left hv (hp j).inv
-  have cost : ∑ j, Dm j ≤ δ := by
-    have := energy_ok.trans (hmin C e hc hcl he)
-    exact le_of_add_le_add_left this
+  have cost := le_of_add_le_add_left (energy_ok.trans (hmin C e hc hcl he))
   intro j
   have cj : Dm j ≤ δ :=
     (Finset.single_le_sum (f := Dm)
@@ -217,10 +184,8 @@ def SpanTest {n Γ : Type} [Fintype n] [DecidableEq n] (v : AbsoluteValue K ℝ)
     ∀ i j, v (x i j) ≤ exp (b + loss)
 
 private theorem inv_of_span {n Γ : Type} [Fintype n] [DecidableEq n] [Nonempty n]
-    (hv : IsNonarchimedean v)
-    {U : Γ → GL n K} {loss : ℝ}
-    (hs : SpanTest v U loss) (B : GL n K) (b : ℝ)
-    (h : ∀ g, Size v (B * U g * B⁻¹) (exp b)) :
+    (hv : IsNonarchimedean v) {U : Γ → GL n K} {loss : ℝ}
+    (hs : SpanTest v U loss) (B : GL n K) (b : ℝ) (h : ∀ g, Size v (B * U g * B⁻¹) (exp b)) :
     Size v B⁻¹ (exp (b + loss - lcd v B / Fintype.card n)) := by
   obtain ⟨⟨j,i⟩,_,hm⟩ := Finset.exists_max_image Finset.univ
     (fun p : n × n => v (B p.1 p.2)) Finset.univ_nonempty
@@ -236,15 +201,11 @@ private theorem inv_of_span {n Γ : Type} [Fintype n] [DecidableEq n] [Nonempty 
   rw [← map_mul]
   refine hs (fun i k => B j i * (B⁻¹) k l) b ?_ i k
   intro g
-  apply le_trans _ (h g j l)
-  refine (congrArg v ?_).le
-  rw [mul_assoc, Units.val_mul, Matrix.mul_apply]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [Units.val_mul, Matrix.mul_apply, Finset.mul_sum]
-  exact Finset.sum_congr rfl fun k _ => by rw [mul_assoc, mul_comm _ (U g i k)]
+  refine le_trans (congrArg v ?_).le (h g j l)
+  rw [mul_assoc]
+  simp only [Units.val_mul, Matrix.mul_apply, Finset.mul_sum, mul_comm, mul_left_comm]
 
 open Filter Topology
-
 theorem det_bound [∀ j, Nonempty (D j)]
     (hv : IsNonarchimedean v) (ho : Function.Surjective (sp v)) (hf : MatrixPrice v f)
     {Γ : Type} (U : Γ → ∀ j, GL (D j) K)
@@ -254,9 +215,7 @@ theorem det_bound [∀ j, Nonempty (D j)]
     r + ∑ j, (lcd v (A j) / Fintype.card (D j) - loss j) ≤ t := by
   let fees δ j := 2*δ + loss j - lcd v (A j) / Fintype.card (D j)
   let bound δ := t + ∑ j, fees δ j
-  have ct : Continuous bound :=
-    continuous_const.add (continuous_finsetSum _ fun _ _ =>
-      ((continuous_const.mul continuous_id').add continuous_const).sub continuous_const)
+  have ct : Continuous bound := by unfold bound fees; fun_prop
   have pos (δ : ℝ) (hδ : 0 < δ) : r ≤ bound δ := by
     obtain ⟨B,hBA,hBl,hconj⟩ := near_center hv ho hf A hA hδ
     apply hr
@@ -272,64 +231,44 @@ theorem det_bound [∀ j, Nonempty (D j)]
   have atZero : r ≤ bound 0 := ge_of_tendsto clim (eventually_nhdsWithin_of_forall pos)
   rw [← le_sub_iff_add_le, sub_eq_add_neg, ← Finset.sum_neg_distrib]
   simpa only [bound, fees, mul_zero, zero_add, neg_sub] using atZero
-
 end SAT
-
 end
 
 open Cone Real Matrix OAI.NumberTheory.ExtendedRiemannHypothesis
 open OAI.NumberTheory.Transcendence.Tensor
-
 structure Stage (L : PriceModel) (X J : Type) where
   c : Fam L.K X
   h : J → Plane
 
 variable {L : PriceModel} {X J : Type} {D E : J → Type}
-
-abbrev Lines (L : PriceModel) (X : Type) {J : Type} (D : J → Type) :=
-  ∀ j, X → D j → L.K
-
+abbrev Lines (L : PriceModel) (X : Type) {J : Type} (D : J → Type) := ∀ j, X → D j → L.K
 def Lines.act [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
-    (f : Lines L X D) (A : ∀ j, GL (D j) L.K) :
-    Lines L X D := fun j x => (A j).val *ᵥ f j x
+    (f : Lines L X D) (A : ∀ j, GL (D j) L.K) : Lines L X D := fun j x => (A j).val *ᵥ f j x
 
 section
 variable [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)] (f : Lines L X D)
-
 @[simp] theorem Lines.act_one : f.act 1 = f := by funext j x; simp [act]
-
 theorem Lines.act_mul (A B : ∀ j, GL (D j) L.K) : f.act (A*B) = (f.act B).act A := by
   funext j x
   simp [act]
 
 theorem Lines.act_dia (r : ∀ j, D j → L.Kˣ) (j : J) (x : X) (k : D j) :
-    f.act (fun j => dia (r j)) j x k = r j k * f j x k := by
-  simp [act, dia, mulVec_diagonal]
-
+    f.act (fun j => dia (r j)) j x k = r j k * f j x k := by simp [act, dia, mulVec_diagonal]
 end
 
 namespace Stage
-
 variable [Fintype J] (S : Stage L X J)
-
 section basic
 variable [∀ j, Finite (D j)]
-
 abbrev fam (f : Lines L X D) : Fam L.K X :=
   S.c.tmul (Fam.tpi (fun j => Fam.atom (S.h j) (fun k x => f j x k)))
-
-def val (f : Lines L X D) : WithBot ℝ :=
-  L.price.val (S.fam f).lay (S.fam f).total
-
+def val (f : Lines L X D) : WithBot ℝ := L.price.val (S.fam f).lay (S.fam f).total
 theorem total_apply [Fintype X] (f : Lines L X D) (p : S.c.idx × (∀ j, D j)) :
-    (S.fam f).total p = ∑ x, S.c.coeff x p.1 * ∏ j, f j x (p.2 j) :=
-  Fam.total_apply _ _
+    (S.fam f).total p = ∑ x, S.c.coeff x p.1 * ∏ j, f j x (p.2 j) := Fam.total_apply _ _
 
 variable [Finite X] {f : Lines L X D}
-
 theorem val_scale (f g : Lines L X D) (a : J → L.K) (ha : ∀ j, a j ≠ 0)
-    (he : ∀ j x k, g j x k = a j * f j x k) :
-    S.val g = S.val f + ↑(∑ j, log (L.av (a j))) := by
+    (he : ∀ j x k, g j x k = a j * f j x k) : S.val g = S.val f + ↑(∑ j, log (L.av (a j))) := by
   let := Fintype.ofFinite X
   have e : (S.fam g).total = (∏ j, a j) • (S.fam f).total := by
     funext p
@@ -339,16 +278,13 @@ theorem val_scale (f g : Lines L X D) (a : J → L.K) (ha : ∀ j, a j ≠ 0)
   rw [map_prod, logBot_prod, WithBot.coe_sum]
   exact Finset.sum_congr rfl fun j _ => logBot_of_ne_zero (L.av.pos (ha j)).ne'
 
-theorem val_eq_ord [Nonempty X]
-    (M : J → Leg L X) {b : Body L X} (hc : b.Gen S.c) (hb : b.Sep)
+theorem val_eq_ord [Nonempty X] (M : J → Leg L X) {b : Body L X} (hc : b.Gen S.c) (hb : b.Sep)
     (hf : ∀ j, (M j).Gen (fun k x => f j x k)) :
     S.val f = ↑(b + ∑ j, (M j).atSite (S.h j)).ord := by
-  have g := hc.add (Body.gen_sum (fun j => (hf j).atSite (S.h j)))
-  exact Proof.val_ord g (hb.add_right _)
+  exact Proof.val_ord (hc.add (Body.gen_sum (fun j => (hf j).atSite (S.h j)))) (hb.add_right _)
 
 -- Adapts (modified) `Leg.Gen.sim` to legs without unit.
-theorem val_mono [∀ j, Finite (E j)] {g : Lines L X E}
-    (h : ∀ j k, (fun x => f j x k) ∈
+theorem val_mono [∀ j, Finite (E j)] {g : Lines L X E} (h : ∀ j k, (fun x => f j x k) ∈
       Submodule.span L.int (Set.range (fun i x => g j x i))) :
     S.val f ≤ S.val g := by
   refine Proof.val_le_of_sim ((Fam.sim_refl S.c).tmul (Fam.Sim.tpi fun j => ?_))
@@ -361,23 +297,18 @@ theorem val_mono [∀ j, Finite (E j)] {g : Lines L X E}
     rw [Finset.sum_apply]
     exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
 
-theorem val_le_ord [Nonempty X]
-    (M : J → Leg L X) {b : Body L X} (hc : b.Gen S.c) (hb : b.Sep)
+theorem val_le_ord [Nonempty X] (M : J → Leg L X) {b : Body L X} (hc : b.Gen S.c) (hb : b.Sep)
     (hf : ∀ j k, (fun x => f j x k) ∈ (M j).space) :
     S.val f ≤ ↑(b + ∑ j, (M j).atSite (S.h j)).ord := by
   choose n g hg using fun j => (M j).exists_gen
   rw [← S.val_eq_ord (f := fun j x k => g j k x) M hc hb hg]
   exact S.val_mono (fun j k => (hg j).symm.le (hf j k))
 
-theorem val_le_reindex {g : Lines L X D}
-    (e : Equiv.Perm X)
-    (hc : (S.c.comap e).Sim L.int S.c)
-    (hf : ∀ j x, f j x = g j (e x)) :
-    S.val f ≤ S.val g := by
+theorem val_le_reindex {g : Lines L X D} (e : Equiv.Perm X) (hc : (S.c.comap e).Sim L.int S.c)
+    (hf : ∀ j x, f j x = g j (e x)) : S.val f ≤ S.val g := by
   have hs : ((S.fam g).comap e).Sim L.int (S.fam f) := by
     rw [show f = fun j x => g j (e x) from funext fun j => funext (hf j)]
-    exact hc.tmul (Fam.sim_refl (Fam.tpi (fun j => Fam.atom (S.h j)
-      (fun k x => g j (e x) k))))
+    exact hc.tmul (Fam.sim_refl (Fam.tpi (fun j => Fam.atom (S.h j) (fun k x => g j (e x) k))))
   have ht : ((S.fam g).comap e).total = (S.fam g).total := by
     let := Fintype.ofFinite X
     funext p
@@ -385,19 +316,13 @@ theorem val_le_reindex {g : Lines L X D}
     exact Fintype.sum_equiv e _ _ fun _ => rfl
   rw [val, val, ← ht]
   exact Proof.val_le_of_sim hs
-
 end basic
 
 section proj
-
 variable [Finite X] [∀ j, Finite (D j)]
 variable {A : Type} [Fintype A] [DecidableEq A] [Nonempty A]
-
 /-- Find a high-priced block among those indexed by the per-line labels. -/
-theorem proj {s : Finset Plane}
-    (hs : s.Nonempty)
-    (hc : S.c.lay.supp ⊆ s)
-    (hh : ∀ j, S.h j ∈ s)
+theorem proj {s : Finset Plane} (hs : s.Nonempty) (hc : S.c.lay.supp ⊆ s) (hh : ∀ j, S.h j ∈ s)
     (label : ∀ j, D j → A) (f : Lines L X D) :
     ∃ d : J → A, S.val f ≤
       S.val (fun j x k => if label j k = d j then f j x k else 0) +
@@ -413,24 +338,18 @@ theorem proj {s : Finset Plane}
     let := Fintype.ofFinite X
     funext p
     refine (Finset.sum_apply p _ (fun d => (S.fam (F d)).total)).trans ?_
-    rw [Finset.sum_eq_single (fun j => label j (p.2 j))]
-    · simp [total_apply, F]
-    · intro d _ hd
-      obtain ⟨j,hj⟩ := Function.ne_iff.mp hd.symm
-      rw [total_apply]
-      exact Finset.sum_eq_zero fun x _ => mul_eq_zero_of_right _
-        (Finset.prod_eq_zero (Finset.mem_univ j) (ite_eq_right hj))
-    · simp
+    simp only [total_apply, F]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    simp [← Finset.mul_sum, ← Fintype.prod_sum (κ := fun _ => A)
+      (fun j a => if label j (p.2 j) = a then f j x (p.2 j) else 0)]
   rw [Nat.card_eq_fintype_card, val, ← hsum]
   exact L.price.exists_term hs hL _
-
 end proj
 
 variable [Finite X] [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
-
 theorem val_act_le (f : Lines L X D) (A : ∀ j, GL (D j) L.K) (b : J → ℝ)
-    (hb : ∀ j, Size L.av (A j) (exp (b j))) :
-    S.val (f.act A) ≤ S.val f + ↑(∑ j, b j) := by
+    (hb : ∀ j, Size L.av (A j) (exp (b j))) : S.val (f.act A) ≤ S.val f + ↑(∑ j, b j) := by
   choose a ha using fun j => L.onto _ (exp_pos (b j))
   have n (j) : a j ≠ 0 := L.av.pos_iff.mp (by rw [ha]; exact exp_pos _)
   let g : Lines L X D := fun j x k => a j * f j x k
@@ -448,10 +367,8 @@ theorem val_act_le (f : Lines L X D) (A : ∀ j, GL (D j) L.K) (b : J → ℝ)
   change (A j k i / a j) * (a j * _) = _
   rw [← mul_assoc, div_mul_cancel₀ _ (n j)]
 
-private theorem val_half {Y : Type} [Finite Y] (M : Layout Plane Y)
-    (T d₀ d₁ : Y → L.K)
-    (h₀ : M.Pure d₀) (h₁ : M.Pure d₁)
-    (n₀ : ∀ y, d₀ y ≠ 0) (n₁ : ∀ y, d₁ y ≠ 0)
+private theorem val_half {Y : Type} [Finite Y] (M : Layout Plane Y) (T d₀ d₁ : Y → L.K)
+    (h₀ : M.Pure d₀) (h₁ : M.Pure d₁) (n₀ : ∀ y, d₀ y ≠ 0) (n₁ : ∀ y, d₁ y ≠ 0)
     (hn : ∀ y, log (L.av (d₀ y)) + log (L.av (d₁ y)) = 0) :
     L.price.val M T ≤ max (L.price.val M (T*d₀)) (L.price.val M (T*d₁)) := by
   by_cases h : T = 0
@@ -468,8 +385,7 @@ private theorem val_half {Y : Type} [Finite Y] (M : Layout Plane Y)
     sub_add_cancel, one_smul, show M.map (fun x => x) = M from M.map_id] at k
   grind
 
-theorem val_mid_aux (f : Lines L X D)
-    (r s : ∀ j, D j → L.Kˣ)
+theorem val_mid_aux (f : Lines L X D) (r s : ∀ j, D j → L.Kˣ)
     (hn : ∀ j i, sp L.av (r j i) + sp L.av (s j i) = 0) :
     S.val f ≤ max (S.val (f.act (fun j => dia (r j)))) (S.val (f.act (fun j => dia (s j)))) := by
   let d (t : ∀ j, D j → L.Kˣ) (p : (S.fam f).idx) := ∏ j, (t j (p.2 j) : L.K)
@@ -480,10 +396,8 @@ theorem val_mid_aux (f : Lines L X D)
   have e (t) : (S.fam (f.act (fun j => dia (t j)))).total = (S.fam f).total * d t := by
     let := Fintype.ofFinite X
     funext p
-    rw [Pi.mul_apply, total_apply, total_apply, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun x _ => ?_
-    simp only [d, Lines.act_dia, Finset.prod_mul_distrib]
-    ac_rfl
+    simp [total_apply, d, Lines.act_dia, Finset.prod_mul_distrib, Finset.sum_mul,
+      mul_assoc, mul_comm]
   unfold val
   rw [e, e]
   apply val_half _ _ _ _ (pure r) (pure s) (ne r) (ne s)
@@ -493,8 +407,7 @@ theorem val_mid_aux (f : Lines L X D)
   · exact Finset.sum_eq_zero fun j _ => hn j _
   all_goals exact fun _ _ => L.av.eq_zero.not.mpr (Units.ne_zero _)
 
-theorem val_mid (f : Lines L X D)
-    (r m : ∀ j, D j → L.Kˣ)
+theorem val_mid (f : Lines L X D) (r m : ∀ j, D j → L.Kˣ)
     (hm : ∀ j i, sp L.av (m j i) = sp L.av (r j i) / 2) :
     S.val (f.act (fun j => dia (m j))) ≤
       max (S.val f) (S.val (f.act (fun j => dia (r j)))) := by
@@ -511,20 +424,16 @@ theorem val_mid (f : Lines L X D)
   exact h
 
 variable {W : Type} (f : W → Lines L X D)
-
 /--
 Determinant price inequality with exact equivariance of a *set*
 of tensors. Use their common sublevel sets directly.
 -/
-theorem det [∀ j, Nonempty (D j)]
-    {Γ : Type} (U : Γ → ∀ j, GL (D j) L.K)
+theorem det [∀ j, Nonempty (D j)] {Γ : Type} (U : Γ → ∀ j, GL (D j) L.K)
     (hu : ∀ g j, Iso L.av (U g j))
     (hsymm : ∀ w g, ∃ w' : W, ∃ e : Equiv.Perm X,
       (S.c.comap e).Sim L.int S.c ∧ ∀ j x, (f w).act (U g) j x = f w' j (e x))
     (loss : J → ℝ) (hs : ∀ j, SpanTest L.av (fun g => U g j) (loss j))
-    (A : ∀ j, GL (D j) L.K) (w₀ : W)
-    {r t : ℝ}
-    (lo : ↑r ≤ S.val (f w₀))
+    (A : ∀ j, GL (D j) L.K) (w₀ : W) {r t : ℝ} (lo : ↑r ≤ S.val (f w₀))
     (hi : ∀ w, S.val ((f w).act A) ≤ ↑t) :
     r + ∑ j, (lcd L.av (A j) / Fintype.card (D j) - loss j) ≤ t := by
   let P (A : ∀ j, GL (D j) L.K) (x : ℝ) := ∀ w, S.val ((f w).act A) ≤ ↑x
@@ -544,9 +453,6 @@ theorem det [∀ j, Nonempty (D j)]
   intro B g hx w
   obtain ⟨w', e, he, hf⟩ := hsymm w g
   rw [Lines.act_mul]
-  exact (S.val_le_reindex e he (fun j x => congrArg ((B j).val.mulVec ·) (hf j x))).trans
-    (hx w')
-
+  exact (S.val_le_reindex e he (fun j x => congrArg ((B j).val.mulVec ·) (hf j x))).trans (hx w')
 end Stage
-
 end OAI.NumberTheory.Beal.Degree

@@ -1,17 +1,11 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
-
 open Tensor TensorPrice CAT Finset Filter Topology
 open scoped Classical BigOperators
-
 namespace Challenge
-
 variable {K ι : Type} [Field K] [Fintype ι]
-
 /-- Requirements on coefficient A and coarse grid r. -/
 structure Ready (c : Challenge K ι) (A : ℝ) (r : Batch) : Prop where
   nn : 0 ≤ A
@@ -29,8 +23,7 @@ lemma prep (c : Challenge K ι) : ∃ A r, Ready c A r := by
   let floor h := ((1:ℝ)-h) ^ Fintype.card ι * (c.price c.T - 1/2)
   have f₀ : fee 0 = 0 := by simp [fee, tol, Frame.billBound_zero]
   have hi : c.price c.T - 3/4 < floor 0 := by simp [floor]; norm_num
-  have lim (f : ℝ → ℝ) (hf : Continuous f) :
-      Tendsto (fun k => f (Batch.of k).h) atTop (𝓝 (f 0)) :=
+  have lim (f : ℝ → ℝ) (hf : Continuous f) : Tendsto (fun k => f (Batch.of k).h) atTop (𝓝 (f 0)) :=
     (hf.tendsto _).comp Batch.tendsto_h
   obtain ⟨k, hs, hc⟩ := (((lim fee (by unfold fee tol; fun_prop)).eventually
     (ge_mem_nhds (show fee 0 < 1/4 by rw [f₀]; norm_num))).and
@@ -45,13 +38,11 @@ lemma prep (c : Challenge K ι) : ∃ A r, Ready c A r := by
     exact le_max_right ..
 
 variable {c : Challenge K ι} {A : ℝ} {r b : Batch}
-
 /-- Microscopic prices on a regularized stencil, with small mean error. -/
 lemma Ready.frame (ok : Ready c A r)
     {X : Type} [MetricSpace X] [Space X] {p : Price K X} (e : p.d = dist)
     {a : Boundary ι r → X} (near : c.Near (p.pull a))
-    (D : Frame c.v r b (tol c.v c.allowance r.h) X)
-    (hF : D.F = a ∘ far r) :
+    (D : Frame c.v r b (tol c.v c.allowance r.h) X) (hF : D.F = a ∘ far r) :
     ∃ err : (ι → ℕ) → ℝ, (∀ x, 0 ≤ err x) ∧
       (𝔼 x ∈ grid ι D.m, err x) ≤ 1/2 ∧
       ∀ x,
@@ -60,8 +51,7 @@ lemma Ready.frame (ok : Ready c A r)
   refine ⟨fun x => 1/4 + D.bill x * A, fun x => add_nonneg (by norm_num)
     (mul_nonneg (D.bill_nonneg x) ok.nn), ?_, ?_⟩
   · rw [expect_add_distrib, expect_const (grid_nonempty D.m_pos), ← expect_mul]
-    have := (mul_le_mul_of_nonneg_right D.bill_avg ok.nn).trans ok.small
-    linarith only [this]
+    linarith only [((mul_le_mul_of_nonneg_right D.bill_avg ok.nn).trans ok.small)]
   intro x
   let q := p.scale (N r b) (by positivity)
   let f := stencil D.g x
@@ -71,8 +61,7 @@ lemma Ready.frame (ok : Ready c A r)
     have t := Geodesic.chord p e (fun _ => D.g x) D.F (Frame.time r b) W
     rw [show p.pull (fun _ => D.g x) W = 0 from Price.colocate .., mul_zero, zero_add] at t
     refine (mul_le_mul_of_nonneg_left t (show (0:ℝ) ≤ N r b by positivity)).trans ?_
-    rw [← mul_assoc, Frame.n_mul_time, hF, Price.pull_comp]
-    exact near.remote _ hW
+    simpa [← mul_assoc, Frame.n_mul_time, hF, Price.pull_comp] using near.remote _ hW
   have d i j : q.d i j = N r b * dist i j := by rw [← e]; rfl
   have bill : (∑ i, q.d (f i) (g i)) * A ≤ D.bill x * A := by
     simp_rw [d]
@@ -86,8 +75,7 @@ lemma Ready.frame (ok : Ready c A r)
         rw [Price.d_pull, d]
         exact le_of_sq_le_sq (by rw [sq_abs]; exact (D.pair_le_bill x i j).trans small) c.pos.le
       have h := ok.motion q g f c.target
-      simp_rw [show ∀ i, q.d (g i) (f i) = q.d (f i) (g i)
-        from fun _ => q.wirelaws.comm ..] at h
+      simp_rw [show ∀ i, q.d (g i) (f i) = q.d (f i) (g i) from fun _ => q.wirelaws.comm ..] at h
       linarith only [bill, l, h]
     · -- Outlier; charge the entire target.
       linarith only [ok.pay.trans (mul_le_mul_of_nonneg_right big ok.nn),
@@ -97,9 +85,7 @@ lemma Ready.frame (ok : Ready c A r)
     linarith only [ok.motion q f g hW, up W hW, c.le, bill]
 
 variable [Nonempty ι]
-
-lemma tiles_real (r b : Batch) :
-    (#(grid ι (N r b)):ℝ) = N r b * (J ι r b:ℝ) := by
+lemma tiles_real (r b : Batch) : (#(grid ι (N r b)):ℝ) = N r b * (J ι r b:ℝ) := by
   rw [← Fintype.card_coe]
   exact_mod_cast tiles (ι := ι) r b
 
@@ -128,16 +114,14 @@ lemma hull (q : Price K (Sites ι r b)) :
   rwa [eq]
 
 /-- Tile lower bound given moderate scaffold excess. -/
-lemma Ready.tile_bound (ok : Ready c A r) (q : Price K (Sites ι r b))
-    (h : c.Near (q.pull Sum.inl))
+lemma Ready.tile_bound (ok : Ready c A r) (q : Price K (Sites ι r b)) (h : c.Near (q.pull Sum.inl))
     (cheap : q (scaffold K ι r b).obj ≤
       J ι r b * (baseline (q.pull Sum.inl) + c.price c.T)) :
     J ι r b * (c.price c.T - 3/4) ≤
       ∑ x : Tile ι r b, q ((device K ι r b).place x c.T) := by
   obtain ⟨X, _, _, p, a, f, e, rfl⟩ := hull q
   have near : c.Near (p.pull a) := by rwa [boundary_fill] at h
-  have close : ∀ x ∈ box ι (N r b),
-      dist (f x) (a (mark r b x)) ≤ r.h^2 * c.allowance := by
+  have close : ∀ x ∈ box ι (N r b), dist (f x) (a (mark r b x)) ≤ r.h^2 * c.allowance := by
     intro x hx
     have t := h.close cheap (⟨x, hx⟩ : Hidden ι r b)
     rw [Price.d_pull, e] at t
@@ -156,27 +140,23 @@ lemma Ready.tile_bound (ok : Ready c A r) (q : Price K (Sites ι r b))
     _ = ∑ x ∈ grid ι D.m, price x := by
       rw [← card_mul_expect, hm, core_real]
       ring
-    _ ≤ ∑ x ∈ grid ι (N r b), p.pull (stencil f x) c.T :=
-      smooth.sum e (by rw [hm, core_L]) c.T
+    _ ≤ ∑ x ∈ grid ι (N r b), p.pull (stencil f x) c.T := smooth.sum e (by rw [hm, core_L]) c.T
     _ = _ := by
       rw [← sum_attach]
       exact sum_congr rfl fun x _ => (tile_fill p a f x c.T).symm
 
-lemma Ready.lower (ok : Ready c A r) (q : Price K (Sites ι r b))
-    (h : c.Near (q.pull Sum.inl)) :
+lemma Ready.lower (ok : Ready c A r) (q : Price K (Sites ι r b)) (h : c.Near (q.pull Sum.inl)) :
     J ι r b * (baseline (c.ref r) + c.price c.T - 1) ≤
       q (scaffold K ι r b).obj + ∑ x : Tile ι r b, q ((device K ι r b).place x c.T) := by
   have est := (abs_le.mp h.estimate).1
   rcases le_total (q (scaffold K ι r b).obj)
       (J ι r b * (baseline (q.pull Sum.inl) + c.price c.T)) with cheap|expensive
   · refine le_trans ?_ (add_le_add (expense_ge q) (ok.tile_bound q h cheap))
-    rw [← mul_add]
-    exact mul_le_mul_of_nonneg_left (by linarith only [est]) (by positivity)
+    simpa [← mul_add] using mul_le_mul_of_nonneg_left (by linarith only [est]) (by positivity)
   · refine le_add_of_le_of_nonneg (le_trans ?_ expensive) (sum_nonneg fun _ _ => q.nonneg _)
     exact mul_le_mul_of_nonneg_left (by linarith only [est]) (by positivity)
 
-lemma Ready.good (ok : Ready c A r) (b) :
-    Good (c.outline r) c.v c.T c.L (device K ι r b) where
+lemma Ready.good (ok : Ready c A r) (b) : Good (c.outline r) c.v c.T c.L (device K ι r b) where
   sparse := sparse ..
   rough f p := rough f p
   lower := ok.lower
@@ -214,7 +194,6 @@ lemma wins (c : Challenge K ι) : c.Won := by
   refine ⟨c.outline r, fun t => ?_⟩
   obtain ⟨b, hb⟩ := Batch.exists_ge t
   exact ⟨device K ι r b, hb.trans (n_le_N ..), ok.good b⟩
-
 end Challenge
 
 /-- Assembly step: cube amplifier. -/
@@ -224,5 +203,4 @@ public theorem of_estimates
   intro K _ _
   obtain ⟨H, h⟩ := base (ex K)
   exact ⟨H, h.dist, h.homog, reduction Challenge.wins h⟩
-
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

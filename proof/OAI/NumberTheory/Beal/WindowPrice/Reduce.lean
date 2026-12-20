@@ -1,36 +1,24 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
-
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.WindowPrice
-
 section
-
 open Filter Cone ProbeCalculus Asymptotic
-
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
-  {X : Type} [Finite X] [Nonempty X] {A : Env X}
-  {G : Type} [AddCommGroup G] [Finite G]
+  {X : Type} [Finite X] [Nonempty X] {A : Env X} {G : Type} [AddCommGroup G] [Finite G]
   {I J J' T : Sector}
 
-private lemma fresh
-    (R : Read L (fun _ => A)) {f : X → G} (hf : A.Typed I f)
-    (h : T ≤ I) {P Q : Probe L I (fun _ => G)}
-    (hle : P ≤ Q)
-    (hfresh : P.res T = .tap 0)
+private lemma fresh (R : Read L (fun _ => A)) {f : X → G} (hf : A.Typed I f)
+    (h : T ≤ I) {P Q : Probe L I (fun _ => G)} (hle : P ≤ Q) (hfresh : P.res T = .tap 0)
     (hdef : Q.defect P = (Q.res T).defect (.tap 0)) :
     (R.left (fun _ => Env.atom T G) ⊔ Q.read (fun _ z => f z.1 + z.2)).cost =
       (R ⊔ P.read (fun _ => f)).cost + Q.defect P := by
   let B := Env.atom T G
   let g (z : X × G) := f z.1 + z.2
-  have htyp : (A.prod B).Typed I g :=
-    fun _ _ e => congrArg₂ _ (hf e.1) (e.2 h)
+  have htyp : (A.prod B).Typed I g := fun _ _ e => congrArg₂ _ (hf e.1) (e.2 h)
   have hf' : ∀ᶠ _ in u.toFilter, A.Typed I f := .of_forall fun _ => hf
   have hg : ∀ᶠ _ in u.toFilter, (A.prod B).Typed I g := .of_forall fun _ => htyp
-  have hfst : ∀ᶠ _ in u.toFilter, (A.prod B).Local A Prod.fst :=
-    .of_forall fun _ => Env.local_fst
+  have hfst : ∀ᶠ _ in u.toFilter, (A.prod B).Local A Prod.fst := .of_forall fun _ => Env.local_fst
   -- The old probe is invariant under noise.
   have eq : (P.read (fun _ => f) : Read L (fun _ => A)).left (fun _ => B) =
       P.read (fun _ => g) := by
@@ -51,8 +39,7 @@ private lemma fresh
     exact ((Probe.read_ub hg Q P).sup_left _).cost
   · rw [hdef, ← Probe.cost_read_id]
     refine Read.cost_decouple' ?_ (Q.read (fun _ => f)) ?_
-    · unfold Read.left
-      rw [Read.comap_sup hfst, eq]
+    · rw [Read.left, Read.comap_sup hfst, eq]
       exact sup_le_sup_left (Probe.read_mono hg hle) _
     -- The new probe, if available also on x, recovers its restriction on y.
     · refine Read.le_iff.mpr fun W z hz => ?_
@@ -67,8 +54,7 @@ private lemma fresh
         (hg.sub hx).congr (.of_forall fun _ => by ext; simp [g])⟩
 
 /-- Growing the mask from `J` to `J'` while adding independent noise. -/
-public lemma grow_mask
-    (R : Read L (fun _ => A)) {f : X → G} (hf : A.Typed I f)
+public lemma grow_mask (R : Read L (fun _ => A)) {f : X → G} (hf : A.Typed I f)
     (hs : J'.Bisect J T) (hi : J' ≤ I) {t : ℝ} (ht : 0 ≤ t) :
     (R.left (fun _ => Env.atom T G) ⊔
       (Probe.mask (I := I) J' 0 (up t)).read (fun _ z => f z.1 + z.2)).cost =
@@ -96,7 +82,6 @@ public lemma grow_mask
   refine fresh R hf hr hle (Probe.res_mask_apart _ _ hl hr hs.apart) ?_
   rw [cost, hon hs.right_le, Probe.defect_of_ge (Probe.tap_mono (by simp [ht]))]
   simp [Probe.len_tap, mk_const]
-
 end
 
 /-!
@@ -114,19 +99,11 @@ results.
 
 open Cone Filter ProbeCalculus OAI.NumberTheory.Transcendence.Arith Topology
 open scoped Classical
-
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
-
-@[expose] public def Tap.Literal (a : Tap K A) : Prop :=
-  a.m ≠ 0 ∧ a.cut.J = a.cut.I
-
-@[expose] public def Test.Literal (t : Test K A) : Prop :=
-  ∀ a h, (.tap a, h) ∈ t → a.Literal
-
+@[expose] public def Tap.Literal (a : Tap K A) : Prop := a.m ≠ 0 ∧ a.cut.J = a.cut.I
+@[expose] public def Test.Literal (t : Test K A) : Prop := ∀ a h, (.tap a, h) ∈ t → a.Literal
 section Grow
-
 variable {J' T : Sector} (a : Tap K A) (s : J'.Bisect a.cut.J T) (hi : J' ≤ a.cut.I)
-
 /-- Add a new noise atom to the value. -/
 private def grow : Tap K (A.prod (Env.atom T (ModO K a.m))) :=
   ⟨⟨a.cut.I, J', hi⟩, fun z => (modO_surjective (modO a.m (a.x z.1) + z.2)).choose,
@@ -137,7 +114,6 @@ private def grow : Tap K (A.prod (Env.atom T (ModO K a.m))) :=
     a.m⟩
 
 variable [Profiles] [Finite X] [Nonempty X]
-
 private theorem grow_cost [NeZero a.m]
     {v : FinPlace K} {κ} {b : TestPrice K} (hb : b.At v κ) (t : Test K A) (h : ℝ) :
     b.cost (t.pull Env.local_fst + Test.tap (grow a s hi) h) =
@@ -154,12 +130,10 @@ private theorem grow_cost [NeZero a.m]
   rw [Read.tapMod_ne_zero, Read.tapMod_ne_zero]
   simp only [(modO_surjective _).choose_spec]
   exact grow_mask _ (a.typed.post (modO a.m)) s hi hh
-
 end Grow
 
 section Pull
 variable {Y : Type} {E : Env Y} (t : Test K A)
-
 omit [NumberField K] in
 private lemma all_pull {f} (hf : E.Local A f) (p : Win K E → Prop) :
     (t.pull hf).All p ↔ t.All (fun w => p (w.pull hf)) := by
@@ -171,9 +145,7 @@ private lemma discount_pull {f} (hf : E.Local A f) (d : ℝ) :
   induction t using Test.induct2 <;> simp_all
 
 variable [Finite X] [Finite Y] [Nonempty Y]
-
-private lemma rms_left (w : Win K A) :
-    (w.pull (Env.local_fst (B := E))).rms = w.rms := by
+private lemma rms_left (w : Win K A) : (w.pull (Env.local_fst (B := E))).rms = w.rms := by
   let := Fintype.ofFinite X
   let := Fintype.ofFinite Y
   have hu : @Finset.univ (X × Y) (Fintype.ofFinite _) =
@@ -181,20 +153,15 @@ private lemma rms_left (w : Win K A) :
   simp only [Win.rms, hu, Finset.expect_product]
   simp
 
-private lemma fee_left :
-    (t.pull (Env.local_fst (B := E))).fee = t.fee := by
+private lemma fee_left : (t.pull (Env.local_fst (B := E))).fee = t.fee := by
   induction t using Test.induct2 <;> simp_all [rms_left]
-
 end Pull
 
 section Steps
-
 variable [Profiles] [Finite X] [Nonempty X] (F : Frame K)
-
 private lemma ok_grow (t : Test K A) (a : Tap K A) (h : ℝ) [NeZero a.m]
     {J' T : Sector} (s : J'.Bisect a.cut.J T) (hi : J' ≤ a.cut.I)
-    (ih : F.OK (t.pull Env.local_fst + Test.tap (grow a s hi) h)) :
-    F.OK (t + Test.tap a h) := by
+    (ih : F.OK (t.pull Env.local_fst + Test.tap (grow a s hi) h)) : F.OK (t + Test.tap a h) := by
   refine F.ok_limit _ _ (fun _ => ih)
     (T.mass * max h 0 * Real.log (Nat.card (ModO K a.m))) ?_ ?_ ?_ ?_ ?_
   · simp [Test.Taps, all_pull]
@@ -207,8 +174,7 @@ private lemma ok_grow (t : Test K A) (a : Tap K A) (h : ℝ) [NeZero a.m]
     simp only [map_add, Test.tap, Test.discount_run, Cmd.discount,
       mul_zero, sub_zero, Test.scale_run, discount_pull, ← Test.pull_scale]
     rw [grow_cost a s hi hb]
-    have e : g * max h 0 = max (g*h) 0 := by
-      rw [mul_max_of_nonneg _ _ hg.le, mul_zero]
+    have e : g * max h 0 = max (g*h) 0 := by rw [mul_max_of_nonneg _ _ hg.le, mul_zero]
     grind
 
 /-- Approximate an exact tap by residue taps with fixed moduli.
@@ -224,8 +190,7 @@ private lemma tap_limit {v : FinPlace K} {κ} {b : TestPrice K} (hb : b.At v κ)
     refine hxy.trans_le (sub_le_sub_iff_left (b.cost (t + Test.tap a h)) |>.mp ?_)
     refine sub_le_iff_le_add'.mpr (hb.le (.cost _) (.add (.cost _) (.const _))
       (fun L => L.testPrice_le_of_ub ?_))
-    simp only [Test.read_add, Test.read_tap, Tap.read, ha]
-    exact (hn L.series).sup_left _
+    simpa only [Test.read_add, Test.read_tap, Tap.read, ha] using (hn L.series).sup_left _
   · refine .of_forall fun n =>
       lt_of_le_of_lt (hb.le (.cost _) (.cost _) (fun L => L.testPrice_le ?_)) hx
     simp only [Test.read_add, Test.read_tap, Tap.read, ha]
@@ -239,12 +204,9 @@ private lemma ok_exact (t : Test K A) (a : Tap K A) (h : ℝ) (ha : a.m = 0)
   simp only [map_add, Test.tap, Test.discount_run, Cmd.discount,
     mul_zero, sub_zero, Test.scale_run, add_zero]
   exact tap_limit hb _ a _ ha
-
 end Steps
 
-private def gaps (I J : Sector) : ℕ :=
-  (if J.lo = I.lo then 0 else 1) + if J.hi = I.hi then 0 else 1
-
+private def gaps (I J : Sector) : ℕ := (if J.lo = I.lo then 0 else 1) + if J.hi = I.hi then 0 else 1
 private lemma grow_sector {I J : Sector} (h : J ≤ I) (hne : J ≠ I) :
     ∃ J' T : Sector, J'.Bisect J T ∧ J' ≤ I ∧ gaps I J' < gaps I J := by
   obtain ⟨hl, hu⟩ := Sector.le_iff.mp h
@@ -254,8 +216,7 @@ private lemma grow_sector {I J : Sector} (h : J ≤ I) (hne : J ≠ I) :
     exact ⟨I, T, .inl ht, le_rfl, by simp [gaps, he, hlt.ne]⟩
   · let J' : Sector := ⟨I.lo, J.hi, hlt.trans J.lt⟩
     obtain ⟨T, ht⟩ := Sector.split_of_right (I := J') hlt rfl
-    exact ⟨J', T, .inr ht, Sector.le_iff.mpr ⟨le_rfl, hu⟩,
-      by simp [J', gaps, hlt.ne']⟩
+    exact ⟨J', T, .inr ht, Sector.le_iff.mpr ⟨le_rfl, hu⟩, by simp [J', gaps, hlt.ne']⟩
 
 private def weight : Cmd K A → ℕ
   | .win _ _ => 0
@@ -269,8 +230,7 @@ private lemma fuel_run (c : Cmd K A) (h : ℝ) : fuel (Test.run c h) = weight c 
   simp [fuel, Test.run]
 
 omit [NumberField K] in
-private lemma fuel_pull (t : Test K A)
-    {Y : Type} {E : Env Y} {f} (hf : E.Local A f) :
+private lemma fuel_pull (t : Test K A) {Y : Type} {E : Env Y} {f} (hf : E.Local A f) :
     fuel (t.pull hf) = fuel t := by
   induction t using Test.induct2 <;> simp_all [fuel_run, weight]
 
@@ -299,5 +259,4 @@ public lemma Frame.reduce [Profiles] (F : Frame K)
       obtain ⟨J', T, s, hi, hg⟩ := grow_sector a.cut.le (fun e => hbad ⟨ha, e⟩)
       refine ok_grow F t' a d s hi (ih _ ?_ _ rfl)
       simpa [← he, fuel_run, weight, fuel_pull, grow] using hg
-
 end OAI.NumberTheory.Beal.WindowPrice

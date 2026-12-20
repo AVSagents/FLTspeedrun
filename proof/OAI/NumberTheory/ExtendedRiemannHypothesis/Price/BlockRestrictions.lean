@@ -1,119 +1,104 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IResAPI
 
-/-!
-# Sharing versus blocks: integral versions
+/-! # Multiplexing local reindexings
 
-A shared control label permits us to combine restrictions by multiplexing.
-In the other direction, if disjoint blocks can yield a common resource,
-we can restrict their sum to obtain it tensored with a shared label.
-
-Modified ports from
-`OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions` (`res_sum_shared`)
-and `OAI.NumberTheory.Transcendence.Tensor.Flat.Profile` (`Block.extract`);
-see those sources for further credits.
-Main modification: keep the restricting kernels over a coefficient subring.
+Each word of a fixed type is a local pullback of every other. A shared label
+selects one map per site. In the reverse direction each site tests whether
+its chosen word agrees with the input block. This uses only zero-one masks.
 -/
 
 public noncomputable section
 
-variable {X Y I S K : Type} [CommRing K] {R : Subring K}
-  [Finite X] [Fintype I]
-
+namespace OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice
 open OAI.NumberTheory.Transcendence.Tensor
+open scoped Classical
+variable {X I J S K : Type} [Field K] {v : AbsoluteValue K ℝ} (p : FlexPrice S v)
+  [Finite X] [Fintype I] [Fintype J] {s : Finset S} {L : Layout S X}
 
-variable {s : Finset S} {L : Layout S X} {M : Layout S Y}
+omit [Finite X] [Fintype J] in
+/-- Glue local maps at independently chosen labels. On constant labels the
+selector is exactly the selected map, by separation of the layout. -/
+private lemma selector (hL : L.supp ⊆ s) (g : J → X → X) (hg : ∀ j, L.Local L (g j)) :
+    ∃ f : X × (s → J) → X, (L.prod (Layout.shared Subtype.val J)).Local L f ∧
+      ∀ x j, f (x,fun _ => j) = g j x := by
+  choose f hf using fun z : X × (s → J) => L.glue z.1
+    fun a => if h : a ∈ s then g (z.2 ⟨a,h⟩) z.1 else z.1
+  refine ⟨f, fun a x y h => ?_, fun x j => L.separate fun a => ?_⟩
+  · refine L.trans (hf x a) (L.trans ?_ (L.symm (hf y a)))
+    split
+    · rename_i ha
+      rw [h.2 ⟨a,ha⟩ rfl]
+      exact hg _ a h.1
+    · exact h.1
+  · by_cases ha : a ∈ s
+    · simpa [ha] using hf (x,fun _ => j) a
+    exact L.rel_of_notMem (fun h => ha (hL h)) _ _
 
-/-- Given integral restrictions of a fixed tensor, tensoring it
-with a control label lets us integrally restrict to the sum. -/
-lemma OAI.NumberTheory.Transcendence.Tensor.Layout.IRes.sum_shared
-    {T : X → K} {U : I → Y → K} (hs : s.Nonempty)
-    (hL : L.supp ⊆ s) (hM : M.supp ⊆ s)
-    (h : ∀ i, L.IRes R T M (U i)) :
-    (L.prod (Layout.shared (Subtype.val : s → S) I)).IRes R
-      (tmul T (OAI.NumberTheory.Transcendence.Tensor.shared s I K)) M (∑ i, U i) := by
-  classical
-  let := Fintype.ofFinite X
+lemma sum_pull (hs : s.Nonempty) (hL : L.supp ⊆ s) {T : X → K} {U : J → X → K}
+    (h : ∀ j, ∃ g, L.Local L g ∧ ∀ x, U j x = T (g x)) :
+    p.val L (∑ j, U j) ≤ p.val (L.prod (Layout.shared (Subtype.val : s → S) J))
+      (tmul T (shared s J K)) := by
   have : Nonempty (↥s) := hs.to_subtype
-  simp only [Layout.IRes, finsum_eq_sum_of_fintype] at h ⊢
-  obtain ⟨f, hf⟩ := Classical.axiomOfChoice h
-  obtain ⟨g, hg⟩ := Classical.axiomOfChoice fun i =>
-    (hf i).1.factor_nonempty s hs
-      ((L.supp_prod M).trans (Set.union_subset hL hM))
-  -- Each site uses its shared input to choose the local kernel.
-  let k (a : s) (p : (X × (s → I)) × Y) :=
-    g (p.1.2 a) a (p.1.1, p.2)
-  refine ⟨fun p => ∏ a, k a p,
-    Layout.pure_prod (fun a _ => Layout.At.pure (s := a.val) ?_), ?_⟩
-  · intro p q e
-    dsimp only [k]
-    rw [e.1.2 a rfl]
-    exact (hg _).1 _ _ _ ⟨e.1.1, e.2⟩
-  intro y
-  simp only [Finset.sum_apply, Fintype.sum_prod_type, tmul_apply,
-    fun i => (hf i).2, mul_assoc, ← Finset.mul_sum, Layout.sum_shared_mul]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun x _ => ?_
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [(hg i).2, ← Finset.prod_attach]
-  rfl
+  choose g hg hU using h
+  obtain ⟨f,hf,e⟩ := selector hL g hg
+  refine (p.val_contract_le L (Layout.shared (Subtype.val : s → S) J)
+    (fun z => shared s J K z.2 * T (f z))).trans_eq' ?_ |>.trans ?_
+  · congr 1
+    funext x
+    simpa [e, hU] using Layout.sum_shared_mul (fun y : s → J => T (f (x,y)))
+  · exact p.val_le_of_pull (hf.prod (L.local_snd _)) (fun _ => mul_comm ..)
 
-/-- Multiplex integral restrictions of blocks to a common tensor. -/
-lemma OAI.NumberTheory.ExtendedRiemannHypothesis.IsBlock.extract
-    {T : I → X → K} {U : Y → K} (ht : OAI.NumberTheory.ExtendedRiemannHypothesis.IsBlock s L T)
-        (hs : s.Nonempty)
-    (hL : L.supp ⊆ s) (hM : M.supp ⊆ s)
-    {J : Type} (e : J → I) (he : Function.Injective e)
-    (h : ∀ j, L.IRes R (T (e j)) M U) :
-    L.IRes R (∑ i, T i) (M.prod (Layout.shared (Subtype.val : s → S) J))
-      (tmul U (shared s J K)) := by
-  classical
-  let := Fintype.ofFinite X
-  simp only [Layout.IRes, finsum_eq_sum_of_fintype] at h ⊢
-  choose F hF hU using h
-  choose g hg hprod using fun j => (hF j).factor_nonempty s hs
-    ((L.supp_prod M).trans (Set.union_subset hL hM))
-  -- Local detector of block e(j), used to mask the kernel for output j.
-  let P (a : s) (x : X) (j : J) := ∃ z, L.rel a x z ∧ T (e j) z ≠ 0
-  let k (a : s) (p : X × Y × (s → J)) :=
-    if P a p.1 (p.2.2 a) then g (p.2.2 a) a (p.1, p.2.1) else 0
-  refine ⟨fun p => ∏ a, k a p,
-    Layout.pure_prod (fun a _ => Layout.At.pure (s := a.val) ?_), ?_⟩
-  · intro p q r
-    dsimp only [k]
-    rw [r.2.2 a rfl]
-    exact if_congr (exists_congr (fun z => and_congr_left (fun _ =>
-      ⟨L.trans (L.symm r.1), L.trans r.1⟩))) (hg _ _ _ _ ⟨r.1, r.2.1⟩) rfl
-  rintro ⟨y, f⟩
-  let b : s := ⟨hs.choose, hs.choose_spec⟩
-  rw [tmul_apply, hU (f b) y, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun x _ => ?_
-  -- On block i, we only output j if e(j)=i, at each site.
-  have zero (i) (a : s) (hi : i ≠ e (f a)) :
-      T i x * (↑(∏ c, k c (x, y, f)) : K) = 0 := by
-    by_cases hx : T i x = 0
-    · rw [hx, zero_mul]
-    have : k a (x, y, f) = 0 := by
-      refine ite_eq_right ?_
-      rintro ⟨z, r, hz⟩
-      exact hi (ht _ a.property _ _ _ _ r hx hz)
-    rw [Finset.prod_eq_zero (Finset.mem_univ a) this, Subring.coe_zero, mul_zero]
-  rw [Finset.sum_apply, Finset.sum_mul, Finset.sum_eq_single (e (f b))
-    (fun i _ hi => zero i b hi) (by simp)]
-  unfold shared
+lemma extract_pull (hs : s.Nonempty) (hL : L.supp ⊆ s) {T : I → X → K} {U : X → K}
+    (ht : IsBlock s L T) (e : J → I) (he : Function.Injective e)
+    (h : ∀ j, ∃ g, L.Local L g ∧ ∀ x, U x = T (e j) (g x)) :
+    p.val (L.prod (Layout.shared (Subtype.val : s → S) J)) (tmul U (shared s J K)) ≤
+      p.val L (∑ i, T i) := by
+  choose g hg hU using h
+  obtain ⟨f,hf,eq⟩ := selector hL g hg
+  let P (a : s) (q : X × (s → J)) := ∃ z, L.rel a (f q) z ∧ T (e (q.2 a)) z ≠ 0
+  let M (q) := if ∀ a, P a q then (1 : K) else 0
+  refine p.val_le_of_pull_mul hf (g := M) ?_ (by intro q; unfold M; split <;> simp) ?_
+  · have mask : M = fun q => ∏ a, if P a q then (1:K) else 0 := by
+      ext; simp [M, Finset.prod_boole]
+    rw [mask]
+    refine Layout.pure_prod fun a _ => Layout.At.pure (s := a.val) ?_
+    intro x y r
+    have hxy : P a x ↔ P a y := by
+      unfold P
+      rw [r.2 a rfl]
+      exact exists_congr fun z => and_congr_left fun _ =>
+        ⟨L.trans (L.symm (hf a r)), L.trans (hf a r)⟩
+    simp only [hxy]
+  rintro ⟨x,b⟩
+  let a : s := ⟨hs.choose, hs.choose_spec⟩
+  have uniq (i) (hi : T i (f (x,b)) ≠ 0) (hp : ∀ c, P c (x,b)) (c : s) : i = e (b c) := by
+    obtain ⟨z,hz,hne⟩ := hp c
+    exact ht _ c.property _ _ _ _ hz hi hne
+  rw [tmul_apply, Finset.sum_apply]
+  unfold M shared
+  dsimp only
   split
-  · rename_i hf
-    rw [mul_one]
-    by_cases hx : T (e (f b)) x = 0
-    · simp [hx]
-    rw [hprod, ← Finset.prod_attach]
-    congr 2
-    refine Finset.prod_congr rfl fun a _ => ?_
-    dsimp only [k]
-    have heq : f a = f b := hf a b
-    rw [ite_eq_left (show P a x (f a) from heq.symm ▸
-      (show P a x (f b) from ⟨x, L.refl _ _, hx⟩)), heq]
-  · grind
+  · rename_i hb
+    have h₀ : f (x,b) = g (b a) x := by
+      convert eq x (b a) using 3
+      exact funext fun i => hb i a
+    rw [mul_one, hU (b a) x, ← h₀]
+    split
+    · rename_i hp
+      rw [mul_one, Finset.sum_eq_single (e (b a)) (fun i _ hi => by
+        by_contra hn; exact hi (uniq i hn hp a)) (by simp)]
+    · rename_i hp
+      rw [mul_zero]
+      exact Classical.byContradiction fun hn => hp fun c =>
+        ⟨_, L.refl _ _, by change T (e (b c)) _ ≠ 0; rwa [hb c a]⟩
+  · rename_i hb
+    rw [mul_zero]
+    split
+    · rename_i hp
+      rw [mul_one, Finset.sum_eq_zero]
+      intro i _
+      by_contra hn
+      exact hb fun c d => he ((uniq i hn hp c).symm.trans (uniq i hn hp d))
+    · rw [mul_zero]
+end OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice

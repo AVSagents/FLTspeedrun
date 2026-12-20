@@ -1,23 +1,18 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.Decoupling
 public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Basic.Countable.Defs
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
-
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {X Y Z : ι → Type}
 variable {A : ∀ i, Env (X i)} {B : ∀ i, Env (Y i)}
 variable {C : ι → Type} [∀ i, Finite (C i)] [∀ i, Nonempty (C i)]
 variable {I J K : Sector}
-
 namespace Saturation
-
 variable {ι : Type} {Tag : Type 1}
-
 inductive Address (Args : Tag → ι → Type)
   | root
   | fresh (r : ℕ) (tag : Tag) (n : ℕ) (f : ∀ i, (Fin n → ℕ) → Args tag i)
@@ -26,7 +21,6 @@ inductive Address (Args : Tag → ι → Type)
 abbrev Sample (Args : Tag → ι → Type) := Address Args → ℕ
 
 variable {Args : Tag → ι → Type}
-
 def Address.nonce : Address Args → ℕ
   | .root => 0
   | .fresh r _ _ _ _ => r
@@ -43,7 +37,6 @@ structure Projection (Args : Tag → ι → Type) (C : ι → Type) where
   dep : ∀ i ⦃ω ω'⦄, Set.EqOn ω ω' supp → map i ω = map i ω'
 
 variable {C : ι → Type} (p : Projection Args C)
-
 /-- Coordinates request `(tag,x)` at some fresh address. -/
 theorem Projection.exists_address (tag : Tag) (x : ∀ i, C i → Args tag i) :
     ∃ a ∉ p.supp, a.request = some ⟨tag, fun i ω => x i (p.map i ω)⟩ := by
@@ -64,7 +57,6 @@ theorem Projection.exists_address (tag : Tag) (x : ∀ i, C i → Args tag i) :
   exact hc.extend_apply _ _ _
 
 variable (Y : ι → Type) [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
-
 /-- Use an address as a variable (via a surjection from ℕ). -/
 def letter (a : Address Args) (i : ι) (ω : Sample Args) : Y i :=
   (exists_surjective_nat (Y i)).choose (ω a)
@@ -91,45 +83,30 @@ def Projection.fresh (a : Address Args) (ha : a ∉ p.supp) :
   supp := insert a p.supp
   dep i _ _ e := Prod.ext (p.dep i (fun _ h => e (Finset.mem_insert_of_mem h)))
     (congrArg (exists_surjective_nat (Y i)).choose (e <| Finset.mem_insert_self ..))
-
 end Saturation
 
 /-! ### Charts and one-step extensions -/
 
 namespace Saturation
-
 /-- Tag of a witness request: a raw probe. -/
 structure Tag (L : Series u) where
   X : ι → Type
-  [fin : ∀ i, Finite (X i)]
-  [grp : ∀ i, AddCommGroup (X i)]
+  [fin : ∀ i, Finite (X i)] [grp : ∀ i, AddCommGroup (X i)]
   probe : Raw L X
-
 attribute [instance] Tag.fin Tag.grp
-
 abbrev Args (L : Series u) : Tag L → ι → Type := Tag.X
-
 end Saturation
 
 abbrev Samples (L : Series u) := Saturation.Sample (Saturation.Args L)
 
 namespace Saturation
-
 /-- Chart: context plus projection of the samples. -/
 structure Chart (L : Series u) where
   C : ι → Type
-  [fin : ∀ i, Finite (C i)]
-  [ne : ∀ i, Nonempty (C i)]
+  [fin : ∀ i, Finite (C i)] [ne : ∀ i, Nonempty (C i)]
   ctx : Ctx L C
   proj : Projection (Args L) C
-
 attribute [instance] Chart.fin Chart.ne
-
-def Chart.root (Γ : Ctx L C) : Chart L where
-  C := C
-  ctx := Γ
-  proj := Projection.root C
-
 structure Edge (c : Chart L) where
   tag : Tag L
   x : ∀ i, c.C i → tag.X i
@@ -139,7 +116,6 @@ structure Edge (c : Chart L) where
   request : addr.request = some ⟨tag, fun i ω => x i (c.proj.map i ω)⟩
 
 variable {c d e : Chart L}
-
 theorem Edge.addr_injective : Function.Injective (Edge.addr (c := c)) := by
   rintro ⟨t,x,_,a,_,hx⟩ ⟨t',x',_,a',_,hx'⟩ h
   obtain rfl : a = a' := h
@@ -171,33 +147,25 @@ instance : Preorder (Chart L) where
   le_refl _ := .refl
   le_trans _ _ _ := Relation.ReflTransGen.trans
 
-theorem Step.le (h : Step c d) : c ≤ d :=
-  Relation.ReflTransGen.single h
+theorem Step.le (h : Step c d) : c ≤ d := Relation.ReflTransGen.single h
 
 /-- Attach a supplied probe using a fresh address in the sample space. -/
 theorem exists_att [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
-    (P : Raw L X) (x : ∀ i, c.C i → X i)
-    (h : c.ctx.Supplies P x) :
+    (P : Raw L X) (x : ∀ i, c.C i → X i) (h : c.ctx.Supplies P x) :
     ∃ p : Projection (Args L) (fun i => c.C i × P.Y i),
       c ≤ (⟨_, c.ctx.att P x, p⟩ : Chart L) ∧
       ∀ i ω, (p.map i ω).1 = c.proj.map i ω := by
   let t : Tag L := ⟨_, P⟩
   obtain ⟨a,ha,hr⟩ := c.proj.exists_address t x
   exact ⟨_, (Step.edge ⟨t,x,h,a,ha,hr⟩).le, fun _ _ => rfl⟩
-
 end Saturation
 
 /-! ### Values in saturated worlds -/
 open Saturation
-
 namespace Saturation.Chart
-
-def sectionMap (c : Chart L) (i : ι) (t : c.C i) : Samples L :=
-  (c.proj.surj i t).choose
-
+def sectionMap (c : Chart L) (i : ι) (t : c.C i) : Samples L := (c.proj.surj i t).choose
 @[simp] theorem map_sectionMap (c : Chart L) (i : ι) (t : c.C i) :
-    c.proj.map i (c.sectionMap i t) = t :=
-  (c.proj.surj i t).choose_spec
+    c.proj.map i (c.sectionMap i t) = t := (c.proj.surj i t).choose_spec
 
 /-- Evaluate a world value in chart coordinates. -/
 def eval (c : Chart L) (x : ∀ i, Samples L → X i) (i : ι) (t : c.C i) : X i :=
@@ -208,9 +176,7 @@ def Recovers (c : Chart L) (x : ∀ i, Samples L → X i) : Prop :=
   ∀ᶠ i in u, ∀ ω, c.eval x i (c.proj.map i ω) = x i ω
 
 /-- Lift a chart value to the sample space. -/
-def lift (c : Chart L) (x : ∀ i, c.C i → X i) (i : ι) (ω : Samples L) : X i :=
-  x i (c.proj.map i ω)
-
+def lift (c : Chart L) (x : ∀ i, c.C i → X i) (i : ι) (ω : Samples L) : X i := x i (c.proj.map i ω)
 end Saturation.Chart
 
 /-- A chart determines a saturated world. -/
@@ -219,32 +185,17 @@ structure World (L : Series u) where
   offset : ι → Plane
 
 namespace World
-
-def ofCtx (Γ : Ctx L C) : World L :=
-  ⟨Chart.root Γ, 0⟩
-
-def shiftSeq (W : World L) (s : ι → Plane) : World L :=
-  ⟨W.root, W.offset + s⟩
-
-def shift (W : World L) (a : Plane) : World L :=
-  W.shiftSeq (fun _ => a)
-
+def ofCtx (Γ : Ctx L C) : World L := ⟨⟨C, Γ, Projection.root C⟩, 0⟩
+def shiftSeq (W : World L) (s : ι → Plane) : World L := ⟨W.root, W.offset + s⟩
+def shift (W : World L) (a : Plane) : World L := W.shiftSeq (fun _ => a)
 abbrev Ω (_W : World L) := Samples L
-
 abbrev Val (W : World L) (X : ι → Type) := ∀ i, W.Ω → X i
-
-def generic (Γ : Ctx L C) : (ofCtx Γ).Val C :=
-  (ofCtx Γ).root.proj.map
+def generic (Γ : Ctx L C) : (ofCtx Γ).Val C := (ofCtx Γ).root.proj.map
 
 /-- Filter of sufficiently large charts. -/
-def charts (W : World L) : Filter (Chart L) :=
-  map (Subtype.val : Set.Ici W.root → _) atTop
-
-def ctx (W : World L) (c : Chart L) : Ctx L c.C :=
-  c.ctx.shift W.offset
-
-def Adm (W : World L) (x : W.Val X) : Prop :=
-  ∀ᶠ c in W.charts, c.Recovers x
+def charts (W : World L) : Filter (Chart L) := map (Subtype.val : Set.Ici W.root → _) atTop
+def ctx (W : World L) (c : Chart L) : Ctx L c.C := c.ctx.shift W.offset
+def Adm (W : World L) (x : W.Val X) : Prop := ∀ᶠ c in W.charts, c.Recovers x
 
 /-- Both the sector test and the temperature test are preserved by
 deterministic postprocessing and finite tupling. -/
@@ -252,21 +203,13 @@ def Known (W : World L) (k : Sector ⊕ (ι → Plane)) (x : W.Val X) : Prop :=
   W.Adm x ∧ ∀ᶠ c in W.charts, k.elim
     (fun I => (W.ctx c).Typed I (c.eval x)) (fun s => (W.ctx c).At s (c.eval x))
 
-abbrev Typed (W : World L) (I : Sector) (x : W.Val X) : Prop :=
-  W.Known (.inl I) x
-
+abbrev Typed (W : World L) (I : Sector) (x : W.Val X) : Prop := W.Known (.inl I) x
 def Local (W : World L) (A : ∀ i, Env (X i)) (x : W.Val X) : Prop :=
   W.Adm x ∧ ∀ᶠ c in W.charts, (W.ctx c).Local A (c.eval x)
-
-abbrev AtSeq (W : World L) (s : ι → Plane) (x : W.Val X) : Prop :=
-  W.Known (.inr s) x
-
-abbrev At (W : World L) (a : Plane) (x : W.Val X) : Prop :=
-  W.AtSeq (fun _ => a) x
-
+abbrev AtSeq (W : World L) (s : ι → Plane) (x : W.Val X) : Prop := W.Known (.inr s) x
+abbrev At (W : World L) (a : Plane) (x : W.Val X) : Prop := W.AtSeq (fun _ => a) x
 def Assigns (W : World L) (A : ∀ i, Env (X i)) (x : W.Val X) : Prop :=
   W.Adm x ∧ ∀ᶠ c in W.charts, (W.ctx c).Assigns A (c.eval x)
-
 def Supplies [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
     (W : World L) (P : Raw L X) (x : W.Val X) : Prop :=
   W.Adm x ∧ ∀ᶠ c in W.charts, (W.ctx c).Supplies P (c.eval x)
@@ -274,21 +217,12 @@ def Supplies [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 /-- A body is free on a given value (occurrence). -/
 def Free (W : World L) (b : ∀ i, Body (L.lab i) (X i)) (x : W.Val X) : Prop :=
   W.Adm x ∧ ∀ᶠ c in W.charts, (W.ctx c).Free (fun i => (b i).comap (c.eval x i))
-
 end World
 
 /-! ### Confluence -/
 
 namespace Saturation
-
 variable {c d e : Chart L}
-
-def Iso.symm (h : Iso c d) : Iso d c where
-  e i := (h.e i).symm
-  ctx := h.ctx.symm
-  map i ω := (h.e i).symm_apply_eq.mpr (h.map i ω).symm
-  supp := h.supp.symm
-
 /-- Edge following an isomorphism. -/
 def Edge.transport (f : Edge c) (h : Iso c d) : Edge d where
   tag := f.tag
@@ -297,13 +231,6 @@ def Edge.transport (f : Edge c) (h : Iso c d) : Edge d where
   addr := f.addr
   fresh := h.supp ▸ f.fresh
   request := by simpa only [h.map] using f.request
-
-def Edge.iso_transport (f : Edge c) (h : Iso c d) :
-    Iso f.target (f.transport h).target where
-  e i := (h.e i).prodCongr (Equiv.refl _)
-  ctx := h.ctx.att _ _
-  map i ω := Prod.ext (h.map i ω) rfl
-  supp := congrArg (insert f.addr) h.supp
 
 /-- Edge following a distinct edge. -/
 def Edge.after (f g : Edge c) (h : f.addr ≠ g.addr) : Edge g.target where
@@ -314,46 +241,39 @@ def Edge.after (f g : Edge c) (h : f.addr ≠ g.addr) : Edge g.target where
   fresh := fun m => f.fresh ((Finset.mem_insert.mp m).resolve_left h)
   request := f.request
 
-def Edge.swap (f g : Edge c) (h : f.addr ≠ g.addr) :
-    Iso (g.after f (Ne.symm h)).target (f.after g h).target where
-  e _ := swap3 ..
-  ctx := c.ctx.att_swap ..
-  map _ _ := rfl
-  supp := Finset.insert_comm ..
-
 /-- Amalgamation: the free-attachment preorder is confluent. -/
 theorem diamond (hd : c ≤ d) (he : c ≤ e) : ∃ k, d ≤ k ∧ e ≤ k := by
   refine Relation.church_rosser (r := Step) ?_ hd he
   rintro c d e hd (h | g)
-  · exact ⟨d, .refl, .tail (.single (.iso h.symm)) hd⟩
+  · let back : Iso e c := ⟨fun i => (h.e i).symm, h.ctx.symm,
+      fun i ω => (h.e i).symm_apply_eq.mpr (h.map i ω).symm, h.supp.symm⟩
+    exact ⟨d, .refl, .tail (.single (.iso back)) hd⟩
   rcases hd with h | f
-  · exact ⟨_, .single (.edge (g.transport h)), .single (.iso (g.iso_transport h))⟩
+  · let iso : Iso g.target (g.transport h).target :=
+      ⟨fun i => (h.e i).prodCongr (Equiv.refl _), h.ctx.att _ _,
+        fun i ω => Prod.ext (h.map i ω) rfl, congrArg (insert g.addr) h.supp⟩
+    exact ⟨_, .single (.edge (g.transport h)), .single (.iso iso)⟩
   by_cases h : f.addr = g.addr
   · obtain rfl := Edge.addr_injective h
     exact ⟨_, .refl, .refl⟩
-  · exact ⟨_, .single (.edge (g.after f (Ne.symm h))),
-        .tail (.single (.edge (f.after g h))) (.iso (g.swap f (Ne.symm h)))⟩
+  · let swap : Iso (f.after g h).target (g.after f (Ne.symm h)).target :=
+      ⟨fun _ => swap3 .., c.ctx.att_swap .., fun _ _ => rfl, Finset.insert_comm ..⟩
+    exact ⟨_, .single (.edge (g.after f (Ne.symm h))),
+      .tail (.single (.edge (f.after g h))) (.iso swap)⟩
 
 instance (c : Chart L) : IsDirectedOrder (Set.Ici c) := by
   constructor
   rintro ⟨_,hd⟩ ⟨_,he⟩
   obtain ⟨k,hdk,hek⟩ := diamond hd he
   exact ⟨⟨k,le_trans hd hdk⟩, hdk, hek⟩
-
 end Saturation
 
 namespace World
-
 instance (W : World L) : W.charts.NeBot := by unfold charts; infer_instance
 
 variable {W : World L}
-
 theorem eventually_ge {c : Chart L} (hc : W.root ≤ c) : ∀ᶠ d in W.charts, c ≤ d :=
   eventually_ge_atTop (⟨c,hc⟩ : Set.Ici W.root)
-
-theorem eventually_root_le (W : World L) : ∀ᶠ c in W.charts, W.root ≤ c :=
-  eventually_ge le_rfl
-
+theorem eventually_root_le (W : World L) : ∀ᶠ c in W.charts, W.root ≤ c := eventually_ge le_rfl
 end World
-
 end OAI.NumberTheory.Beal.ProbeCalculus

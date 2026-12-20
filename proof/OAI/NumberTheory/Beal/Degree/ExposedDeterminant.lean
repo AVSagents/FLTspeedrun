@@ -1,20 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Degree.Rear
 import Mathlib.Analysis.Calculus.Deriv.Slope
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Degree
-
 open Filter Topology Cone Real
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {Ω I J : Type} [Fintype I] [Fintype J]
-
 theorem cost_plain [Costs] (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
-    (rate : Rate u L b)
-    (S : I → Sector) (d : Plane) (h : J → Plane)
-    (s : I → J → ℝ) (hs : 0 ≤ s) :
+    (rate : Rate u L b) (S : I → Sector) (d : Plane) (h : J → Plane) (s : I → J → ℝ) (hs : 0 ≤ s) :
     multiCost u L S d h (plain L b s) =
       ∑ i, oneCost u L b (S i) d h (s i) := by
   unfold multiCost oneCost
@@ -64,51 +57,30 @@ structure Trial (B : Type) [Field B] [CharZero B] (p : Nat.Primes)
   ex : ∀ i, Exposed u L b (S i) d h (s i) (a i)
 
 namespace Trial
-
 abbrev Sample (B Ω : Type) := (Ω × LocalModel.ι B) × ℝ
 abbrev rear : Ultrafilter ℝ := Ultrafilter.of atTop
 
 variable [DecidableEq J] (T : Trial B p Ω I J)
-
 section
 omit [Fintype I]
-abbrev full : Ultrafilter (Sample B Ω) :=
-  tensor (flat B T.u) rear
-
-theorem tendsto_flat :
-    Tendsto (fun z : Sample B Ω => z.1) T.full (flat B T.u) := by
-  refine tendsto_def.mpr (fun s h => (eventually_tensor ..).mpr ?_)
-  filter_upwards [h] with i hi
-  exact Eventually.of_forall fun _ => hi
-
-theorem tendsto_outer :
-    Tendsto (fun z : Sample B Ω => z.1.1) T.full T.u := by
-  refine tendsto_def.mpr (fun s h => (eventually_tensor ..).mpr ((eventually_tensor ..).mpr ?_))
-  filter_upwards [h] with i hi
-  exact Eventually.of_forall fun _ => Eventually.of_forall fun _ => hi
-
+abbrev full : Ultrafilter (Sample B Ω) := tensor (flat B T.u) rear
+theorem tendsto_flat : Tendsto (fun z : Sample B Ω => z.1) T.full (flat B T.u) :=
+  tendsto_fst.mono_left curry_le_prod
+theorem tendsto_outer : Tendsto (fun z : Sample B Ω => z.1.1) T.full T.u :=
+  (tendsto_fst.mono_left curry_le_prod).comp T.tendsto_flat
 abbrev zoom (z : Sample B Ω) := T.b z.1.1
-
 theorem large : Tendsto T.zoom T.full atTop := T.rate.1.comp T.tendsto_outer
-
-theorem pos : ∀ᶠ z in T.full, 0 < T.zoom z :=
-  T.large.eventually (eventually_gt_atTop 0)
-
+theorem pos : ∀ᶠ z in T.full, 0 < T.zoom z := T.large.eventually (eventually_gt_atTop 0)
 abbrev scores (ω : Ω) : I → J → ℝ := fun i j => T.s i j / T.b ω
-
 end
 
 abbrev scene (z : Sample B Ω) := Rear.scene (T.L z.1.1) z.1.2 T.S T.d T.h z.2
-
 abbrev raw := plain T.L T.b T.s
-
 abbrev cost (M : Legs J I T.L) := multiCost T.u T.L T.S T.d T.h M
-
 def diff (M : Legs J I T.L) (z : Sample B Ω) :=
   ((T.scene z).body (M z.1)).ord - ((T.scene z).body (T.raw z.1)).ord
 
 variable [Costs]
-
 theorem diff_outer (M : Legs J I T.L) :
     Asymptotic.outer _ rear (T.cost M - T.cost T.raw) = Asymptotic.mk T.full (T.diff M) := by
   unfold cost multiCost
@@ -120,21 +92,16 @@ theorem diff_outer (M : Legs J I T.L) :
   rw [Asymptotic.mk_eq_const]
   have t := Rear.tendsto (T.L i.1) i.2 T.S T.d T.h
   refine (((t (M i)).sub (t (T.raw i))).mono_left (Ultrafilter.of_le _)).congr ?_
-  intro r
-  exact sub_sub_sub_cancel_right ..
+  exact fun r => sub_sub_sub_cancel_right ..
 
 structure Report (I J : Type) where
   n : ℕ
   [nz : NeZero n]
   D : J → I → ℕ
-
 attribute [instance] Report.nz
-
 instance : Nonempty (Report I J) := ⟨⟨1,0⟩⟩
-
 def Valid (r : Sample B Ω → Report I J) : Prop :=
   ∀ᶠ z in T.full, (T.scene z).Good (T.scores z.1.1) (1/T.zoom z) (r z).n (r z).D
-
 theorem valid : ∃ r, T.Valid r := by
   have e : ∀ᶠ z in T.full, ∃ r : Report I J,
       (T.scene z).Good (T.scores z.1.1) (1/T.zoom z) r.n r.D := by
@@ -146,10 +113,7 @@ theorem valid : ∃ r, T.Valid r := by
   refine ⟨fun z => Classical.epsilon _, e.mono fun z hz => Classical.epsilon_spec hz⟩
 
 variable {T} {r : Sample B Ω → Report I J}
-
-def Report.frac (r : Report I J) (b : ℝ) (j : J) (i : I) : ℝ :=
-  (r.D j i : ℝ)/r.n/b
-
+def Report.frac (r : Report I J) (b : ℝ) (j : J) (i : I) : ℝ := (r.D j i : ℝ)/r.n/b
 theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
     Tendsto (fun z => (r z).frac (T.zoom z) j i) T.full (𝓝 (T.a i j)) := by
   classical
@@ -165,12 +129,8 @@ theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
   have hs : 0 ≤ s := by
     intro u v
     have := T.hs u v
-    by_cases hi : u = i
-    · by_cases hj : v = j
-      · subst u v
-        simpa [s] using (neg_le_iff_add_nonneg'.mp ht')
-      simpa [s,hi,hj] using this.le
-    simpa [s,hi] using this.le
+    simp only [s, Pi.add_apply, Pi.single_apply, ite_apply, Pi.zero_apply]
+    grind
   let M := plain T.L T.b s
   have eq : T.cost M - T.cost T.raw = Asymptotic.const _ (f t) := by
     rw [cost, cost, cost_plain _ _ _ T.rate _ _ _ _ hs,
@@ -184,29 +144,20 @@ theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
   filter_upwards [hr, T.pos] with z hz hp
   dsimp only [diff]
   rw [sub_add, le_sub_iff_add_le']
-  have p := hz.perturb (t := fun i j => s i j / T.zoom z)
-    (fun i j => div_nonneg (hs i j) hp.le)
-  apply le_trans _ p
-  refine add_le_add le_rfl ?_
-  simp only [scores, zoom, s, Pi.add_apply, add_div, sub_add_cancel_left]
-  rw [Finset.sum_comm, Finset.sum_eq_single_of_mem i (Finset.mem_univ _)]
-  · rw [Pi.single_eq_same, Finset.sum_eq_single_of_mem j (Finset.mem_univ _)]
-    · rw [Pi.single_eq_same, Report.frac]
-      exact le_of_eq (by ring)
-    · intro x _ h; simp [h]
-  · intro x _ h; simp [h]
+  refine le_trans (add_le_add le_rfl ?_) (hz.perturb (t := fun i j => s i j / T.zoom z)
+    (fun i j => div_nonneg (hs i j) hp.le))
+  rw [Finset.sum_comm]
+  simp [scores, zoom, s, Pi.single_apply, ite_apply, add_div, ite_div, mul_ite, Report.frac]
+  exact le_of_eq (by ring)
 
 variable (T)
-
 abbrev cut (z : Sample B Ω) := 1 / (T.zoom z)^2
 abbrev logp (z : Sample B Ω) := log ((T.L z.1.1).av p.val)
-
 def loss (r : Sample B Ω → Report I J) (j : J) (z : Sample B Ω) :=
   Scene.loss (r z).n ((r z).D j) (T.cut z) √(T.zoom z) (T.logp z)
 
 omit [Fintype I] [Costs] in
-private theorem squeeze :
-    Tendsto (fun z => √(T.zoom z) * T.logp z) T.full (𝓝 0) := by
+private theorem squeeze : Tendsto (fun z => √(T.zoom z) * T.logp z) T.full (𝓝 0) := by
   obtain ⟨C,hC⟩ := T.rate.2
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
     ((tendsto_sqrt_atTop.comp T.large).const_div_atTop (-C))
@@ -219,8 +170,7 @@ private theorem squeeze :
       (sqrt_nonneg _) (log_nonpos ((T.L _).av_p_pos.le) ((T.L _).av_p_lt.le))
 
 variable {T} in
-theorem Valid.loss (hr : T.Valid r) (j : J) :
-    Tendsto (T.loss r j) T.full (𝓝 0) := by
+theorem Valid.loss (hr : T.Valid r) (j : J) : Tendsto (T.loss r j) T.full (𝓝 0) := by
   have one (i : I) : Tendsto (fun z =>
       3 / T.zoom z * (r z).frac (T.zoom z) j i -
         (√(T.zoom z) * T.logp z) * (1 + (r z).frac (T.zoom z) j i))
@@ -265,11 +215,9 @@ of `G j` over the lines `j`, evaluated at their exposures.
 Here `g` records the monomial bonuses (`Bonus`), assumed monotone-net,
 and `G` lower bounds their uniform-composition expectations.
 -/
-theorem gain [DecidableEq I]
-    (M : Legs J I T.L)
+theorem gain [DecidableEq I] (M : Legs J I T.L)
     (g : Ω → J → (I → ℕ) → ℝ) (G : J → (ℝ × (I → ℝ)) → ℝ)
-    (ct : ∀ j, ContinuousAt (G j) (0, fun i => T.a i j))
-    (bonus : Bonus T.u T.L T.b T.s M g)
+    (ct : ∀ j, ContinuousAt (G j) (0, fun i => T.a i j)) (bonus : Bonus T.u T.L T.b T.s M g)
     (ok : ∀ᶠ ω in T.u, ∀ j,
       Monotone (net (T.scores ω) (g ω) j) ∧
       ∀ (d : I → ℕ) (n : ℕ) [NeZero n],
@@ -302,6 +250,5 @@ theorem gain [DecidableEq I]
     (fun j => (load_net ..).mpr (bonus j)) (fun j => (ok j).1)
   exact le_trans (add_le_add le_rfl (Finset.sum_le_sum fun j _ => sub_le_sub ((ok j).2 ..)
     le_rfl)) bound
-
 end Trial
 end OAI.NumberTheory.Beal.Degree

@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.PrimeEstimate.Right
 import OAI.NumberTheory.Beal.PrimeEstimate.Disk
 
@@ -12,42 +11,32 @@ using the log derivative lower bound of `Disk`. We use a large parameter
 -/
 
 noncomputable section
-
 open Complex Filter Metric
-
 namespace OAI.NumberTheory.Beal.PrimeEstimate
-
 public structure Large (L : ℝ) : Prop where
   one : 1 ≤ L
   big : 10^24 * L^2 ≤ Real.exp L
 
 @[expose] public def width (L : ℝ) := 1 / (10^9 * L)
 @[expose] public def height (L : ℝ) := Real.exp (10*L)
-
 variable {L : ℝ}
-
 public lemma Large.pos (h : Large L) : 0 < L := zero_lt_one.trans_le h.one
-
 public lemma Large.exp (h : Large L) : 10^24 ≤ Real.exp L :=
   (le_mul_of_one_le_right (by norm_num) (one_le_pow₀ h.one)).trans h.big
-
 public lemma Large.width_pos (h : Large L) : 0 < width L := by
   have := h.pos
   simp_all [width]
 
 public lemma Large.width_le (h : Large L) : width L ≤ 1 / 10^9 :=
   one_div_le_one_div_of_le (by norm_num) (le_mul_of_one_le_right (by norm_num) h.one)
-
 public lemma Large.height (h : Large L) : 1 ≤ OAI.NumberTheory.Beal.PrimeEstimate.height L :=
   Real.one_le_exp (by linarith [h.one])
-
 public lemma eventually_large : ∀ᶠ L in atTop, Large L := by
   filter_upwards [eventually_ge_atTop (1:ℝ),
     (Real.tendsto_exp_div_pow_atTop 2).eventually (eventually_ge_atTop (10^24))] with L hL hh
   exact ⟨hL,(le_div_iff₀ (by positivity)).mp hh⟩
 
 variable {c : ℂ}
-
 lemma disk_re {z : ℂ} {r : ℝ} (hz : z ∈ ball c r) : c.re - r < z.re := by
   have := re_le_norm (c-z)
   rw [sub_re, ← dist_eq, dist_comm] at this
@@ -55,10 +44,8 @@ lemma disk_re {z : ℂ} {r : ℝ} (hz : z ∈ ball c r) : c.re - r < z.re := by
 
 lemma disk_Fdiff (hc : 1 < c.re) : DifferentiableOn ℂ F (ball c (1/2)) :=
   fun _ hz => (F_diff (by linarith [disk_re hz])).differentiableWithinAt
-
 lemma ratio_bound (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
-    (hi : |c.im| ≤ 4 * height L) :
-    ∀ z ∈ ball c (1/2), ‖F z‖ ≤ Real.exp (21*L) * ‖F c‖ := by
+    (hi : |c.im| ≤ 4 * height L) : ∀ z ∈ ball c (1/2), ‖F z‖ ≤ Real.exp (21*L) * ‖F c‖ := by
   intro z hz
   have hc' : 1 < c.re := by linarith [h.width_pos]
   have hz' : 1/2 ≤ z.re := by linarith [disk_re hz]
@@ -72,8 +59,7 @@ lemma ratio_bound (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
     linarith [mem_ball.mp hz, dist_comm c z]
   have hcenter : 140 ≤ Real.exp L * ‖F c‖ := by
     have hlow : (width L)^2 / 2 ≤ ‖F c‖ := by
-      have hh : (width L)^2 ≤ (c.re-1)^2 :=
-        pow_le_pow_left₀ h.width_pos.le (by linarith) 2
+      have hh : (width L)^2 ≤ (c.re-1)^2 := pow_le_pow_left₀ h.width_pos.le (by linarith) 2
       linarith [F_lower hc' hc₂]
     calc
       _ ≤ 10^24 * L^2 * ((width L)^2 / 2) := by
@@ -105,8 +91,7 @@ lemma W_strip (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
   have hp := re_le_norm (1/(c-1))
   rw [norm_div, norm_one, one_div ‖c-1‖] at hp
   rw [W_eq hc',sub_re]
-  refine ⟨by linarith, ?_⟩
-  intro ρ hρ he
+  refine ⟨by linarith, fun ρ hρ he => ?_⟩
   linarith [h₂ ρ (mem_ball.mpr (by linarith)) he]
 
 lemma zero_far {z : ℂ} (hz : 1/2 ≤ z.re) (h : F z = 0) : 1/2 ≤ ‖z-1‖ := by
@@ -118,10 +103,8 @@ lemma zero_far {z : ℂ} (hz : 1/2 ≤ z.re) (h : F z = 0) : 1/2 ≤ ‖z-1‖ :
   have hb₂ := hb.trans (show 1/(z.re-0) ≤ 2 from (div_le_iff₀ (by linarith)).mpr (by linarith))
   linarith [mul_le_mul_of_nonneg_left hb₂ (norm_nonneg (z-1))]
 
-lemma pole_high (σ t : ℝ) (ht : 1/4 ≤ |t|) :
-    ‖(⟨σ,t⟩ : ℂ) - 1‖⁻¹ ≤ 4 := by
-  have h : 1/4 ≤ ‖(⟨σ,t⟩ : ℂ) - 1‖ :=
-    ht.trans (by simpa using abs_im_le_norm ((⟨σ,t⟩ : ℂ) - 1))
+lemma pole_high (σ t : ℝ) (ht : 1/4 ≤ |t|) : ‖(⟨σ,t⟩ : ℂ) - 1‖⁻¹ ≤ 4 := by
+  have h : 1/4 ≤ ‖(⟨σ,t⟩ : ℂ) - 1‖ := ht.trans (by simpa using abs_im_le_norm ((⟨σ,t⟩ : ℂ) - 1))
   exact (inv_anti₀ (by norm_num) h).trans (by norm_num)
 
 lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
@@ -144,8 +127,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
   have hpos := three_four_one hs t
   have h₁ := (W_strip h (c := ⟨σ,0⟩) hs' hs₂
     (show |(0:ℝ)| ≤ 4 * height L by rw [abs_zero]; linarith)).1
-  have h₂ := (W_strip h (c := ⟨σ,t⟩) hs' hs₂
-    (show |ρ.im| ≤ 4 * height L by linarith)).2 ρ
+  have h₂ := (W_strip h (c := ⟨σ,t⟩) hs' hs₂ (show |ρ.im| ≤ 4 * height L by linarith)).2 ρ
   have h₃ := (W_strip h (c := ⟨σ,2*t⟩) hs' hs₂
     (show |2*ρ.im| ≤ 4 * height L by rw [abs_mul, abs_of_pos (by norm_num : (0:ℝ)<2)]; linarith)).1
   have e₁ : ‖(⟨σ,0⟩ : ℂ) - 1‖⁻¹ = 1000000 * L := by
@@ -167,8 +149,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
     unfold width
     field_simp
     norm_num
-  have ht₂ : 1/4 ≤ |2*t| := by
-    grind
+  have ht₂ : 1/4 ≤ |2*t| := by grind
   linarith only [hpos,h₁,h₂,h₃,e₁,hinv,h.one,pole_high σ t ht',pole_high σ _ ht₂]
 
 /-- Logarithmic derivative (with pole subtracted and constant adjusted)
@@ -207,5 +188,4 @@ public theorem D_strip (h : Large L) {z : ℂ} (hl : 1 - width L ≤ z.re)
     field_simp
     ring]
   linarith [one_le_pow₀ (n := 2) h.one]
-
 end OAI.NumberTheory.Beal.PrimeEstimate

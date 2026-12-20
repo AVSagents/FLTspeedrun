@@ -1,18 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Shape
 public import OAI.NumberTheory.Beal.Width.Laws
 import OAI.NumberTheory.Beal.Rate.Tactic
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Width
-
 open NumberField Module OAI.NumberTheory.Transcendence.Arith Real Filter Matrix
 open scoped BigOperators
-
 @[expose] public section
-
 open IsDedekindDomain
-
 /-- Prime ideal factorization of the expansion step. -/
 structure Low (K : Type) [Field K] [NumberField K] (D : ℕ) where
   gt : 1 < D
@@ -23,11 +18,8 @@ structure Low (K : Type) [Field K] [NumberField K] (D : ℕ) where
   m : ι → ℕ
   pos : ∀ i, 0 < m i
   factor : Ideal.span {(D : 𝓞 K)} = ∏ i, (v i).asIdeal ^ m i
-
 attribute [instance] Low.fin
-
 variable {K : Type} [Field K] [NumberField K] {D : ℕ}
-
 theorem low_exists (hD : 1 < D) : Nonempty (Low K D) := by
   classical
   let I := Ideal.span {(D : 𝓞 K)}
@@ -44,33 +36,24 @@ theorem low_exists (hD : 1 < D) : Nonempty (Low K D) := by
 
 namespace Low
 variable (L : Low K D)
-
 abbrev prime (i : L.ι) : Ideal (𝓞 K) := (L.v i).asIdeal
 abbrev k (i : L.ι) : Type := Res (L.v i)
 abbrev red (i : L.ι) : 𝓞 K →+* L.k i := Res.red (L.v i)
-
-theorem prime_inj : Function.Injective L.prime :=
-  fun _ _ h => L.inj (HeightOneSpectrum.ext h)
-
 theorem dvd_iff (x : 𝓞 K) : (D : 𝓞 K) ∣ x ↔ ∀ i, x ∈ L.prime i ^ L.m i := by
   rw [← Ideal.mem_span_singleton, L.factor, Ideal.prod_eq_iInf_of_pairwise_isCoprime]
   · simp [prime]
   · exact fun _ _ _ _ h => (HeightOneSpectrum.isCoprime_of_ne _ _ (L.inj.ne h)).pow
 
-theorem mem (i : L.ι) : (D : 𝓞 K) ∈ L.prime i ^ L.m i :=
-  (L.dvd_iff _).mp dvd_rfl i
-
-theorem prod_card :
-    ∏ i, Fintype.card (L.k i) ^ L.m i = D ^ finrank ℚ K := by
+theorem prod_card : ∏ i, Fintype.card (L.k i) ^ L.m i = D ^ finrank ℚ K := by
   have h := congrArg Ideal.absNorm L.factor
   rw [Ideal.absNorm_span_singleton, Algebra.norm_natCast, RingOfIntegers.rank, Int.natAbs_pow,
     Int.natAbs_natCast, map_prod] at h
   simpa only [k, Res.card, map_pow] using h.symm
 
-theorem crt (n : L.ι → ℕ) (x : L.ι → 𝓞 K) :
-    ∃ y, ∀ i, y - x i ∈ L.prime i ^ n i := by
+theorem crt (n : L.ι → ℕ) (x : L.ι → 𝓞 K) : ∃ y, ∀ i, y - x i ∈ L.prime i ^ n i := by
   obtain ⟨y, h⟩ := exists_forall_sub_mem_ideal (s := Finset.univ) L.prime n
-    (fun i _ => (L.v i).prime) (fun _ _ _ _ => L.prime_inj.ne) (fun i => x i)
+    (fun i _ => (L.v i).prime) (fun _ _ _ _ h e => h (L.inj (HeightOneSpectrum.ext e)))
+      (fun i => x i)
   exact ⟨y, fun _ => h _ (Finset.mem_univ _)⟩
 
 theorem exists_uniformizer : ∃ x, ∀ i, (L.v i).intValuation x = WithZero.exp (-1) := by
@@ -85,14 +68,12 @@ theorem exists_uniformizer : ∃ x, ∀ i, (L.v i).intValuation x = WithZero.exp
 
 /-- Wrap multiplier. -/
 def δ : 𝓞 K := L.exists_uniformizer.choose
-
 theorem val_delta_pow (i : L.ι) (b : ℕ) :
     (L.v i).intValuation (L.δ ^ b) = WithZero.exp (-(b : ℤ)) := by
   simp_all [δ, map_pow, L.exists_uniformizer.choose_spec]
 
 theorem delta_pow_mem (i : L.ι) (b : ℕ) : L.δ ^ b ∈ L.prime i ^ b :=
   ((L.v i).intValuation_le_pow_iff_mem ..).mp (L.val_delta_pow i b).le
-
 theorem dvd_delta_pow : ∃ b : ℕ, (D : 𝓞 K) ∣ L.δ ^ b := by
   obtain ⟨b, h⟩ := Finite.exists_le L.m
   exact ⟨b, (L.dvd_iff _).mpr fun i => Ideal.pow_le_pow_right (h i) (L.delta_pow_mem i b)⟩
@@ -105,19 +86,15 @@ deriving CommRing
 
 instance (i : L.ι) (b : ℕ) : Finite (L.Prefix i b) :=
   Ideal.finiteQuotientOfFreeOfNeBot _ (pow_ne_zero _ (L.v i).ne_bot)
-
 def clip (i : L.ι) (b : ℕ) : 𝓞 K →+* L.Prefix i b := Ideal.Quotient.mk _
-
-theorem clip_zero {i : L.ι} {b : ℕ} {x : 𝓞 K} :
-    L.clip i b x = 0 ↔ x ∈ L.prime i ^ (b + 1) :=
+theorem clip_zero {i : L.ι} {b : ℕ} {x : 𝓞 K} : L.clip i b x = 0 ↔ x ∈ L.prime i ^ (b + 1) :=
   Ideal.Quotient.eq_zero_iff_mem
-
-theorem prefix_char {i : L.ι} {b : ℕ} (hb : b < 2 * L.m i) :
-    ((D ^ 2 : ℕ) : L.Prefix i b) = 0 := by
+theorem prefix_char {i : L.ι} {b : ℕ} (hb : b < 2 * L.m i) : ((D ^ 2 : ℕ) : L.Prefix i b) = 0 := by
   rw [← map_natCast (L.clip i b), clip_zero, Nat.cast_pow]
   apply Ideal.pow_le_pow_right hb
   rw [two_mul, pow_add, pow_two]
-  exact Ideal.mul_mem_mul (L.mem i) (L.mem i)
+  have hd := (L.dvd_iff (D : 𝓞 K)).mp dvd_rfl i
+  exact Ideal.mul_mem_mul hd hd
 
 theorem clip_shift_zero (i : L.ι) (b : ℕ) (x : 𝓞 K) :
     L.clip i b (L.δ ^ b * x) = 0 ↔ L.red i x = 0 := by
@@ -148,7 +125,6 @@ theorem insertLast_inj (i : L.ι) (b : ℕ) : Function.Injective (L.insertLast i
 def rep (i : L.ι) (y : L.k i) : 𝓞 K := (Res.red_surjective _ y).choose
 theorem red_rep (i : L.ι) (y : L.k i) : L.red i (L.rep i y) = y :=
   (Res.red_surjective _ y).choose_spec
-
 def table (z : ∀ i, Fin (L.m i) → L.k i) : 𝓞 K :=
   (L.crt L.m (fun i => ∑ k : Fin (L.m i), L.δ ^ k.val * L.rep i (z i k))).choose
 
@@ -159,15 +135,11 @@ abbrev len (q : ℕ) (i : L.ι) : ℕ := L.m i * q
 abbrev Digits (q : ℕ) := ∀ i, Fin (L.len q i) → L.k i
 
 variable {q : ℕ}
-
-def signal (z : L.Digits q) (j : Fin q) : 𝓞 K :=
-  L.table (fun i k => z i (finProdFinEquiv (k, j)))
-
+def signal (z : L.Digits q) (j : Fin q) : 𝓞 K := L.table (fun i k => z i (finProdFinEquiv (k, j)))
 theorem signal_lead (z : L.Digits q) (j : Fin q) (i : L.ι) :
     L.signal z j -
         (∑ k : Fin (L.m i), L.δ ^ k.val * L.rep i (z i (finProdFinEquiv (k, j)))) ∈
-      L.prime i ^ L.m i :=
-  (L.crt _ _).choose_spec i
+      L.prime i ^ L.m i := (L.crt _ _).choose_spec i
 
 theorem bound_signal : ∃ B : ℝ, 0 ≤ B ∧ ∀ {q} (z : L.Digits q), Small B (L.signal z) := by
   obtain ⟨B, h⟩ := Finite.exists_le
@@ -180,13 +152,11 @@ theorem card_digits : Nat.card (L.Digits q) = (D ^ finrank ℚ K) ^ q := by
   refine Finset.prod_congr rfl (fun i _ => ?_)
   rw [Fintype.card_fun, Fintype.card_fin, len, pow_mul]
 
-theorem log_sum :
-    ∑ i, L.m i * log (Nat.card (L.k i)) = finrank ℚ K * log D := by
+theorem log_sum : ∑ i, L.m i * log (Nat.card (L.k i)) = finrank ℚ K * log D := by
   have h := congrArg (fun n : ℕ => log (n : ℝ)) L.prod_card
   simp only [Nat.cast_prod, Nat.cast_pow] at h
   rw [Real.log_prod (by intros; positivity)] at h
   simpa only [Nat.card_eq_fintype_card, log_pow] using h
-
 end Low
 
 structure Setup (K : Type) [Field K] [NumberField K] (D : ℕ) where
@@ -198,29 +168,17 @@ structure Setup (K : Type) [Field K] [NumberField K] (D : ℕ) where
   S : Shape aux D q
 
 local notation "eK" => finrank ℚ K
-
 namespace Setup
 variable (P : Setup K D)
-
 instance : NeZero P.q := ⟨P.pos.ne'⟩
-
 def stage : Stage K P.q := ⟨P.L.δ, P.S.M⟩
-
-def packet {A : Type} (l : A → Leaf K P.q) : Packet K P.q A :=
-  ⟨P.angle, P.stage, l⟩
-
-def mix (x : Fin P.q → 𝓞 K) (z : P.L.Digits P.q) (j : Fin P.q) : 𝓞 K :=
-  D * x j + P.L.signal z j
+def packet {A : Type} (l : A → Leaf K P.q) : Packet K P.q A := ⟨P.angle, P.stage, l⟩
+def mix (x : Fin P.q → 𝓞 K) (z : P.L.Digits P.q) (j : Fin P.q) : 𝓞 K := D * x j + P.L.signal z j
 
 open scoped Classical in
-def expand (l : Leaf K P.q) : Leaf K P.q :=
-  ⟨l.α × P.L.Digits P.q, fun x => P.mix (l.sig x.1) x.2⟩
-
-def leaf (n : ℕ) : Leaf K P.q :=
-  Nat.rec P.S.leaf (fun _ => P.expand) n
-
+def expand (l : Leaf K P.q) : Leaf K P.q := ⟨l.α × P.L.Digits P.q, fun x => P.mix (l.sig x.1) x.2⟩
+def leaf (n : ℕ) : Leaf K P.q := Nat.rec P.S.leaf (fun _ => P.expand) n
 def family : Family K := ⟨P.q, P.angle, P.stage, P.leaf⟩
-
 theorem leaf_zero : P.leaf 0 = P.S.leaf := rfl
 theorem leaf_succ (n) : P.leaf (n+1) = P.expand (P.leaf n) := rfl
 
@@ -228,7 +186,6 @@ include P in
 theorem D_two : (2 : ℝ) ≤ D := by exact_mod_cast P.L.gt
 include P in
 theorem D_pos : (0 : ℝ) < D := two_pos.trans_le P.D_two
-
 theorem width_expand (l) : (P.expand l).width = l.width + log D := by
   have hc : Fintype.card (P.expand l).α = Fintype.card l.α * (D ^ eK) ^ P.q := by
     rw [← Nat.card_eq_fintype_card]
@@ -257,49 +214,38 @@ structure Static (g : Rate) (ε : ℝ) : Prop where
   width_zero : (P.leaf 0).width ≤ g.r 10
   shaped (n : ℕ) : (P.leaf n).Shaped ε
   tame (n : ℕ) : P.stage.Tame (P.leaf n) (g.r 10)
-
 end Setup
-
 end
 
 variable {K : Type} [Field K] [NumberField K] {D : ℕ}
-
 namespace Setup
 variable (P : Setup K D)
-
 /-! ### Preserving margins -/
 
 section
 variable {B : ℝ} (hB : 0 ≤ B) (hlo : ∀ z : P.L.Digits P.q, Small B (P.L.signal z))
 include hB hlo
-
-private theorem margin_mix (x z j σ) :
-    ‖embO σ (P.mix x z j)‖ + B ≤ D * (‖embO σ (x j)‖ + B) := by
+private theorem margin_mix (x z j σ) : ‖embO σ (P.mix x z j)‖ + B ≤ D * (‖embO σ (x j)‖ + B) := by
   rw [mix, map_add, map_mul, map_natCast]
   refine (add_le_add_left (norm_add_le ..) _).trans ?_
   rw [norm_mul, Complex.norm_natCast, mul_add, add_assoc]
   exact add_le_add_right
     ((add_le_add_left (hlo z j σ) _).trans (by rw [← two_mul]; gcongr; exact P.D_two)) _
 
-private theorem power_mix (x z) :
-    power B (P.mix x z) ≤ (D : ℝ) ^ 2 * power B x := by
-  simp only [power, Finset.mul_expect]
-  refine Finset.expect_le_expect fun j _ => Finset.expect_le_expect fun σ _ => ?_
-  rw [mul_add, mul_one, ← mul_pow]
-  exact add_le_add (one_le_pow₀ (one_le_two.trans P.D_two))
-    (pow_le_pow_left₀ (by positivity) (P.margin_mix hB hlo x z j σ) _)
-
 open scoped Classical in
 private theorem power_expand (l : Leaf K P.q) :
     𝔼 y, power B ((P.expand l).sig y) ≤ (D : ℝ) ^ 2 * 𝔼 x, power B (l.sig x) := by
   change 𝔼 y : l.α × P.L.Digits P.q, power B (P.mix (l.sig y.1) y.2) ≤ _
   rw [← Finset.univ_product_univ, Finset.expect_product, Finset.mul_expect]
-  exact Finset.expect_le_expect fun x _ =>
-    Finset.expect_le Finset.univ_nonempty (fun z _ => P.power_mix hB hlo (l.sig x) z)
+  refine Finset.expect_le_expect fun x _ => Finset.expect_le Finset.univ_nonempty fun z _ => ?_
+  simp only [power, Finset.mul_expect]
+  refine Finset.expect_le_expect fun j _ => Finset.expect_le_expect fun σ _ => ?_
+  rw [mul_add, mul_one, ← mul_pow]
+  exact add_le_add (one_le_pow₀ (one_le_two.trans P.D_two))
+    (pow_le_pow_left₀ (by positivity) (P.margin_mix hB hlo _ z j σ) _)
 
 variable {C ε : ℝ} (hs : P.S.Bounds B ε C)
 include hs
-
 private theorem power_le (n) :
     𝔼 x, power B ((P.leaf n).sig x) ≤ exp ((P.leaf n).width + sphereTerm K + ε) ^ 2 := by
   induction n with
@@ -334,17 +280,14 @@ private theorem signal_le {R : ℝ} (hR : 0 ≤ R) (hR' : C + B ≤ R) (n x) :
   refine (le_add_of_nonneg_right hB).trans ?_
   induction n with
   | zero =>
-    have e : 1 ≤ exp (start P.aux) := one_le_exp_iff.mpr (by
-      unfold start
-      exact div_nonneg (log_nonneg (by exact_mod_cast Fintype.card_pos)) (by positivity))
     refine (add_le_add_left (hs.signal x j σ) _).trans (hR'.trans ?_)
     rw [leaf_zero, P.S.width P.pos]
-    exact le_mul_of_one_le_right hR e
+    exact le_mul_of_one_le_right hR (one_le_exp_iff.mpr
+      (div_nonneg (log_nonneg (by exact_mod_cast Fintype.card_pos)) (by positivity)))
   | succ n ih =>
     refine (P.margin_mix hB hlo ((P.leaf n).sig x.1) x.2 j σ).trans <|
       (mul_le_mul_of_nonneg_left (ih x.1) P.D_pos.le).trans_eq ?_
     rw [leaf_succ, width_expand, exp_add, exp_log P.D_pos, mul_comm (D : ℝ), mul_assoc]
-
 end
 
 /-! ### Gate size -/
@@ -352,57 +295,43 @@ end
 section
 variable {R : ℝ} (hR : 1 ≤ R) (hq : (P.q : ℝ) ≤ R)
 include hR hq
-
 omit hR in
 private theorem sum_le {f : Fin P.q → 𝓞 K} {σ : K →+* ℂ} {u : ℝ} (hu : 0 ≤ u)
-    (h : ∀ i, ‖embO σ (f i)‖ ≤ u) :
-    ‖embO σ (∑ i, f i)‖ ≤ R * u := by
+    (h : ∀ i, ‖embO σ (f i)‖ ≤ u) : ‖embO σ (∑ i, f i)‖ ≤ R * u := by
   rw [map_sum]
   refine (norm_sum_le_of_le _ (fun i _ => h i)).trans ?_
   simpa using mul_le_mul_of_nonneg_right hq hu
 
-private theorem gate_le (hM : ∀ i, Small R (P.S.M i)) (hd : ∀ σ, ‖embO σ P.L.δ‖ ≤ R)
-    {x y : Fin P.q → 𝓞 K} {u : ℝ} (hu : 0 ≤ u)
-    (hx : Small (R * u) x) (hy : Small (R * u) y) :
-    Small (R ^ 9 * u ^ 2) (P.stage.gate x y) := by
+private theorem tame {B ε C c : ℝ} (hB : 0 ≤ B) (hlo : ∀ z : P.L.Digits P.q, Small B (P.L.signal z))
+    (hs : P.S.Bounds B ε C) (hR' : C + B ≤ R) (hd : ∀ σ, ‖embO σ P.L.δ‖ ≤ R) (hc : R ^ 9 ≤ exp c)
+    (n : ℕ) : P.stage.Tame (P.leaf n) c := by
+  have hx := P.signal_le hB hlo hs (zero_le_one.trans hR) hR' n
   have hR₀ := zero_le_one.trans hR
+  let u := exp (P.leaf n).width
+  have hu : 0 ≤ u := (exp_pos _).le
   let V := R * (R * (R * u))
   have hV : 0 ≤ V := by positivity
-  intro k σ
-  have hv (z : Fin P.q → 𝓞 K) (hz : Small (R * u) z) (i) :
-      ‖embO σ ((P.stage.M *ᵥ z) i)‖ ≤ V := by
+  refine ⟨fun σ x y k => ?_⟩
+  rw [exp_add, two_mul, exp_add, ← pow_two, mul_comm]
+  refine le_trans ?_ (mul_le_mul_of_nonneg_right hc (sq_nonneg _))
+  have hM (i j : Fin P.q) : ‖embO σ (P.stage.M i j)‖ ≤ R :=
+    (hs.mat i j σ).trans ((le_add_of_nonneg_right hB).trans hR')
+  have hv (z : Fin P.q → 𝓞 K) (hz : Small (R * u) z) (i) : ‖embO σ ((P.stage.M *ᵥ z) i)‖ ≤ V := by
     rw [mulVec, dotProduct]
     refine P.sum_le hq (by positivity) (fun j => ?_)
     rw [map_mul, norm_mul]
-    exact mul_le_mul (hM i j σ) (hz j σ) (norm_nonneg _) hR₀
+    exact mul_le_mul (hM i j) (hz j σ) (norm_nonneg _) hR₀
   rw [Stage.gate, Stage.mul, show R ^ 9 * u ^ 2 = R * (R * (R * (V * V))) by unfold V; ring]
   refine P.sum_le hq (by positivity) (fun i =>
     P.sum_le hq (by positivity) (fun j => ?_))
-  have h := mul_le_mul (hv x hx i) (hv y hy j) (norm_nonneg _) hV
+  have h := mul_le_mul (hv _ (hx x) i) (hv _ (hx y) j) (norm_nonneg _) hV
   split_ifs
-  · rw [map_mul, norm_mul]
-    exact h.trans (le_mul_of_one_le_left (by positivity) hR)
+  · simpa [map_mul, norm_mul] using h.trans (le_mul_of_one_le_left (by positivity) hR)
   · rw [map_mul, norm_mul, map_mul, norm_mul]
     exact mul_le_mul (hd σ) h (by positivity) hR₀
   · rw [map_zero, norm_zero]
     positivity
-
-private theorem tame {B ε C c : ℝ} (hB : 0 ≤ B)
-    (hlo : ∀ z : P.L.Digits P.q, Small B (P.L.signal z))
-    (hs : P.S.Bounds B ε C)
-    (hR' : C + B ≤ R) (hd : ∀ σ, ‖embO σ P.L.δ‖ ≤ R) (hc : R ^ 9 ≤ exp c)
-    (n : ℕ) : P.stage.Tame (P.leaf n) c := by
-  have hx := P.signal_le hB hlo hs (zero_le_one.trans hR) hR' n
-  constructor
-  · intro σ x y i
-    rw [exp_add, two_mul, exp_add, ← pow_two, mul_comm]
-    have hM : ∀ i, Small R (P.S.M i) := fun i j τ =>
-      (hs.mat i j τ).trans ((le_add_of_nonneg_right hB).trans hR')
-    exact (P.gate_le hR hq hM hd (exp_pos _).le (hx x) (hx y) i σ).trans
-      (mul_le_mul_of_nonneg_right hc (sq_nonneg _))
-
 end
-
 end Setup
 
 /-- Static constraints are achievable, independently of angle. -/
@@ -433,9 +362,7 @@ public theorem exists_setup (hD : 1 < D) {ε : ℝ} (hε : 0 < ε) :
       (fun σ => (hE σ).trans (he.trans hr))
       (by rw [g.r_pow]; exact (g.r_strictMono.monotone (by decide)).trans (g.r_le_exp (by rates)))
   }⟩
-  · rw [P.leaf_zero, P.S.width P.pos]
-    exact hw.trans (by rates only)
+  · simpa [P.leaf_zero, P.S.width P.pos] using hw.trans (by rates only)
   · rates only
   · exact (Nat.cast_le (α := ℝ)).mpr hq |>.trans_eq (g.cast_n _)
-
 end OAI.NumberTheory.Beal.Width

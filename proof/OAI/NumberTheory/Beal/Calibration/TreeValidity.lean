@@ -1,29 +1,21 @@
--- Revised for ShortFLT7, adapted from OpenAI.
+-- Revised for ShortFLT9, adapted from OpenAI.
 /-
 The one-letter increment uses Mathlib's quadratic estimate for the exponential.
 -/
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Calibration.TreePrice
-
 import OAI.NumberTheory.Beal.Rate.Tactic
-
 public section
 noncomputable section
 set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Calibration.Tree
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
-
 variable {K : Type} [Field K] [NumberField K]
 variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
 variable {A J : Type} {l : ℕ}
-
 section Moment
-
 variable {A' : Type} [Fintype A] [Nonempty A] [Fintype A'] [Nonempty A']
-
 private theorem mgf_product (f : A → ℝ) (h : A' → ℝ) :
     mgf g (fun i : A × A' => f i.1 + h i.2) = mgf g f * mgf g h := by
   unfold mgf
@@ -34,13 +26,11 @@ private theorem mgf_product (f : A → ℝ) (h : A' → ℝ) :
 
 private theorem mgf_point {x y : ℝ} (hx : |x| ≤ g.r 1) (hy : |y| ≤ g.r 1) :
     exp (g.r (-5200) * (x-y)) ≤ g.r (-10100) + 1 + g.r (-5200) * (x-y) := by
-  have h := (abs_le.mp (abs_exp_sub_one_sub_id_le
-    (x := g.r (-5200) * (x-y)) (by rates))).2
+  have h := (abs_le.mp (abs_exp_sub_one_sub_id_le (x := g.r (-5200) * (x-y)) (by rates))).2
   rw [add_right_comm, ← sub_le_iff_le_add, ← sub_le_iff_le_add]
   exact h.trans (by rates)
 
-private theorem mgf_small (f : A → ℝ) (h : ∀ i, |f i| ≤ g.r 1) :
-    mgf g f ≤ exp (g.r (-10100)) := by
+private theorem mgf_small (f : A → ℝ) (h : ∀ i, |f i| ≤ g.r 1) : mgf g f ≤ exp (g.r (-10100)) := by
   have ha : |𝔼 i, f i| ≤ g.r 1 := (Finset.abs_expect_le ..).trans
     (Finset.expect_le Finset.univ_nonempty (fun i _ => h i))
   refine le_trans (Finset.expect_le_expect (fun i _ => mgf_point ha (h i))) ?_
@@ -49,27 +39,23 @@ private theorem mgf_small (f : A → ℝ) (h : ∀ i, |f i| ≤ g.r 1) :
   exact add_one_le_exp _
 
 omit [Nonempty A] in
-theorem mgf_tail {f : A → ℝ} (hl : (l:ℝ) ≤ g.r 10000)
-    (h : mgf g f ≤ exp (l * g.r (-10100))) :
+theorem mgf_tail {f : A → ℝ} (hl : (l:ℝ) ≤ g.r 10000) (h : mgf g f ≤ exp (l * g.r (-10100))) :
     (𝔼 i, max ((𝔼 j, f j) - g.r 6000 - f i) 0) ≤ g.r (-9000000) := by
   apply le_of_mul_le_mul_left _ (g.r_pos (-5200))
   have hpt (x y : ℝ) : g.r (-5200) * max (x - g.r 6000 - y) 0 ≤
       exp (-g.r 800) * exp (g.r (-5200) * (x - y)) := by
     rw [← exp_add, mul_max_of_nonneg _ _ (g.r_pos _).le, mul_zero, sub_right_comm,
       mul_sub, ← g.r_add, neg_add_eq_sub (a := g.r 800)]
-    refine max_le ?_ (exp_pos _).le
-    exact le_trans (le_add_of_nonneg_right zero_le_one) (add_one_le_exp _)
+    exact max_le (le_trans (le_add_of_nonneg_right zero_le_one) (add_one_le_exp _)) (exp_pos _).le
   rw [Finset.mul_expect]
   refine le_trans (Finset.expect_le_expect (fun i _ => hpt _ _)) ?_
   rw [← Finset.mul_expect]
   refine le_trans (mul_le_mul_of_nonneg_left h (exp_pos _).le) ?_
   rw [← exp_add]
   exact (g.exp_le_r (by rates)).trans (by rates)
-
 end Moment
 
 namespace Run
-
 theorem valid_root (r : Run s C D g ε) : r.Valid 0 r.root where
   level := Nat.zero_le _
   sound := Frame.sound_root ..
@@ -82,18 +68,13 @@ theorem valid_root (r : Run s C D g ε) : r.Valid 0 r.root where
   moment := by simp [mgf, root, Frame.root]
 
 private theorem deviation {x y b : ℝ} (hx : |x - b| ≤ l * g.r 1)
-    (hy : |y| ≤ g.r 1) : |x + y - b| ≤ (↑(l+1 : ℕ) : ℝ) * g.r 1 := by
-  grind
-
-lemma ix_step {n : ℕ} (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l))
-    {m : ℕ} (i : Letter m) :
+    (hy : |y| ≤ g.r 1) : |x + y - b| ≤ (↑(l+1 : ℕ) : ℝ) * g.r 1 := by grind
+lemma ix_step {n : ℕ} (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l)) {m : ℕ} (i : Letter m) :
     n + inc i ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * (l+1)) := by
   have : inc i ≤ 2 := by cases i <;> simp [inc]
   grind
 
-variable {r : Run s C D g ε} {x : Node K A J}
-variable [Fintype A] [DecidableEq A]
-
+variable {r : Run s C D g ε} {x : Node K A J} [Fintype A] [DecidableEq A]
 theorem Valid.erase (hx : r.Valid l x) : r.Valid l x.erase := {
   hx with
   sound := x.f.sound_erase hx.sound
@@ -132,6 +113,5 @@ theorem Valid.child [Fintype J] [Nonempty A] (hx : r.Valid l x)
       · exact ((hb j).1.ne (congrArg Prod.fst h)).elim
       · exact ((hb k).1.ne (congrArg Prod.fst h.symm)).elim
       · exact congrArg Sum.inr (congrArg Prod.snd h)
-
 end Run
 end OAI.NumberTheory.Beal.Calibration.Tree

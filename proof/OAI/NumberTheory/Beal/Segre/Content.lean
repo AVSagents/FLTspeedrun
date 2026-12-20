@@ -1,21 +1,16 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Segre.Twin
 public import Mathlib.Algebra.Ring.Subring.Defs
-
 namespace OAI.NumberTheory.Beal.Segre
-
 open Finset
 variable {R : Type*} [CommRing R] {n : ℕ}
-
 /-- A fixed loss suffices for the limiting Segre bound. Pick a multiplicity
 `t` absent from the two lists and take the first exponent above `t` in each.
 Every other term of the same convolution coefficient then increases some
 exponent below `t`, so its total exponential weight is smaller. -/
 public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
     (hx : ∀ i, x i ∈ D) (r : R) (hc : ∀ i : Fin (2*n-1), r * coeff x i ∈ D)
-    (k : Bool × Fin n → ℕ) {d : ℕ}
-    (hd : d ≤ min (∑ i, k (false,i)) (∑ i, k (true,i)) - n*(2*n)) :
+    (k : Bool × Fin n → ℕ) {d : ℕ} (hd : d ≤ min (∑ i, k (false,i)) (∑ i, k (true,i)) - n*(2*n)) :
     r^d * ∏ i, (x i)^k i ∈ D := by
   induction d generalizing k with
   | zero => simpa using D.prod_mem fun i (_ : i ∈ univ) => D.pow_mem (hx i) (k i)
@@ -37,40 +32,30 @@ public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
   simp only [mem_filter, mem_univ, true_and, id_eq] at ha hmin
   let u (p : Bool × Fin n) := k p - if p.2 = a p.1 then 1 else 0
   let bump (c : Bool → Fin n) (p : Bool × Fin n) := u p + if p.2 = c p.1 then 1 else 0
-  have hk : bump a = k := by
-    ext ⟨b,i⟩
-    have := ha b
-    simp only [bump,u]
-    split <;> grind
-  have total c b : ∑ i, bump c (b,i) = (∑ i, u (b,i))+1 := by
-    simp [bump, sum_add_distrib]
+  have hk : bump a = k := by ext ⟨b,i⟩; grind
+  have total c b : ∑ i, bump c (b,i) = (∑ i, u (b,i))+1 := by simp [bump, sum_add_distrib]
   rw [← hk, total, total] at hd
   have hbase := ih u (by omega)
   -- Adding one copy drops the weight by L. The two selected drops
   -- together are smaller than the drop from any earlier index.
   let L p := w (u p) - w (u p + 1)
   have drop c : pen (bump c) + ∑ b, L (b,c b) = pen u := by
-    unfold pen
-    rw [← sum_add_distrib]
-    refine sum_congr rfl fun b _ => ?_
-    have eq : L (b,c b) = ∑ i, if i = c b then L (b,i) else 0 := by simp
-    rw [eq, ← sum_add_distrib]
-    refine sum_congr rfl fun i _ => ?_
+    rw [show (∑ b, L (b,c b)) = ∑ b, ∑ i, if i = c b then L (b,i) else 0 by simp]
+    simp only [pen, ← sum_add_distrib]
+    refine sum_congr rfl fun b _ => sum_congr rfl fun i _ => ?_
     by_cases h : i = c b
     · rw [show bump c (b,i) = u (b,i) + 1 by simp [bump,h], ite_eq_left h]
       exact Nat.add_sub_of_le (show w (u (b,i)+1) ≤ w (u (b,i)) from
         Nat.pow_le_pow_right (by decide) (by omega))
     · rw [show bump c (b,i) = u (b,i) by simp [bump,h], ite_eq_right h, add_zero]
   have big b : L (b,a b) < w t := by
-    have high : t ≤ u (b,a b) := by simp [u]; have := ha b; omega
-    refine lt_of_lt_of_le (b := w (u (b,a b))) (Nat.sub_lt ?_ ?_) ?_
-    · unfold w; positivity
-    · unfold w; positivity
-    · exact Nat.pow_le_pow_right (by decide) (by omega)
+    have high : t ≤ u (b,a b) := by grind
+    refine lt_of_lt_of_le (b := w (u (b,a b)))
+      (Nat.sub_lt (by unfold w; positivity) (by unfold w; positivity)) ?_
+    exact Nat.pow_le_pow_right (by decide) (by omega)
   have small b i (hi : i < a b) : 2*w t ≤ L (b,i) := by
     have low : u (b,i) < t := by
-      exact lt_of_le_of_lt (Nat.sub_le ..) (lt_of_le_of_ne
-        (not_lt.mp (mt (hmin b i) hi.not_ge)) (gap _))
+      grind
     have le : w t ≤ w (u (b,i)+1) := Nat.pow_le_pow_right (by decide) (by omega)
     unfold L
     unfold w at le ⊢
@@ -107,10 +92,8 @@ public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
     simp [show c false = i from rfl, show c true = j from rfl] at dc da
     have := add_lt_add (big true) (big false)
     rw [← hk]
-    unfold s at hsum
-    rcases show i < a false ∨ j < a true by omega with h|h
-    · have := small _ _ h; omega
-    · have := small _ _ h; omega
+    have := small false i
+    have := small true j
+    omega
   · exact D.zero_mem
-
 end OAI.NumberTheory.Beal.Segre

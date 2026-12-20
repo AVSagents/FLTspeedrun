@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.GroupTheory.Finiteness
 public import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Fintype.Option
@@ -11,12 +10,9 @@ import Mathlib.Algebra.Order.Monoid.TypeTags
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
 open Multiplicative
 variable {M : Type*} [CommMonoid M]
-
 /-- Nonnegative-weight lines of a finitely generated inventory. -/
 def cut (w : M →* Multiplicative ℤ) (P : Submonoid M) : Submonoid M where
   carrier := {x ∈ P | 0 ≤ toAdd (w x)}
@@ -26,8 +22,7 @@ def cut (w : M →* Multiplicative ℤ) (P : Submonoid M) : Submonoid M where
     exact ⟨P.mul_mem hx hy, by rw [map_mul, toAdd_mul]; exact add_nonneg h k⟩
 
 /-- Gordan's lemma, here with a single inequality. -/
-theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) :
-    (cut w P).FG := by
+theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) : (cut w P).FG := by
   obtain ⟨s, rfl⟩ := hP
   -- Use multiplicity vectors on s plus a slot for leftover weight.
   let G := Multiplicative (Option s → ℕ)
@@ -47,8 +42,7 @@ theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) :
         exact congrArg ofAdd (Int.natCast_add ..) }
   suffices cut w (Submonoid.closure s) =
       Submonoid.map eval ((w.comp eval).eqLocusM balance) by
-    rw [this]
-    exact (Submonoid.fg_eqLocusM ..).map _
+    simpa only [this] using (Submonoid.fg_eqLocusM ..).map _
   ext x
   constructor
   · rintro ⟨hx, hw⟩
@@ -61,14 +55,12 @@ theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) :
     rw [eq, ← ha]
     rfl
   · rintro ⟨v, hv, rfl⟩
-    refine ⟨Submonoid.prod_mem _ fun a _ => pow_mem
-      (Submonoid.subset_closure a.property) _, ?_⟩
+    refine ⟨Submonoid.prod_mem _ fun a _ => pow_mem (Submonoid.subset_closure a.property) _, ?_⟩
     change w (eval v) = balance v at hv
     rw [hv]
     exact Int.natCast_nonneg _
 
 variable {A : Type*}
-
 /-- A scheme for extending evidence from letters to words, with two
 parameters: available tokens (of type A), and a bit overhead.
 The same tokens may be reused; the bit overhead adds. -/
@@ -78,22 +70,15 @@ structure Batch (P : M → Set A → ℝ → Prop) : Prop where
   mul {s x y b c} : P x s b → P y s c → P (x*y) s (b+c)
 
 namespace Batch
-
 variable {P : M → Set A → ℝ → Prop} (h : Batch P)
 include h
-
-theorem pow {x s b} (hx : P x s b) (n : ℕ) :
-    P (x ^ n) s (n*b) := by
+theorem pow {x s b} (hx : P x s b) (n : ℕ) : P (x ^ n) s (n*b) := by
   induction n with
-  | zero =>
-    rw [pow_zero, Nat.cast_zero, zero_mul]
-    exact h.mono h.one (Set.empty_subset s) le_rfl
-  | succ n ih =>
-    simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using h.mul ih hx
+  | zero => simpa [pow_zero, Nat.cast_zero, zero_mul] using h.mono h.one (Set.empty_subset s) le_rfl
+  | succ n ih => simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using h.mul ih hx
 
 theorem allpowers {x : M} {s : Set A} {b : ℝ} {d : ℕ}
-    (hx : P x s b) (hd : 0 < d) (hfree : P (x^d) s 0) :
-    ∃ c : ℝ, ∀ n : ℕ, P (x^n) s c := by
+    (hx : P x s b) (hd : 0 < d) (hfree : P (x^d) s 0) : ∃ c : ℝ, ∀ n : ℕ, P (x^n) s c := by
   refine ⟨d * max 0 b, fun n => ?_⟩
   rw [← Nat.mod_add_div n d, pow_add, pow_mul]
   refine h.mono (h.mul (h.pow hx _) (h.pow hfree _)) Set.Subset.rfl ?_
@@ -124,7 +109,5 @@ theorem uniformly {U : Set M} (hf : U.Finite)
     exact h.mul (h.mono (p _) Set.subset_union_left le_rfl)
       (h.mono (q _ (Submonoid.prod_mem _ fun y hy =>
         pow_mem (Submonoid.subset_closure hy) _)) Set.subset_union_right le_rfl)
-
 end Batch
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

@@ -1,9 +1,6 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
-
 @[expose] public noncomputable section
-
 /-! # Sizes of tensor formats
 
 Bit sizes multiply by the number of copies under tensor powers and add
@@ -11,11 +8,8 @@ under products of nonempty formats.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor
-
 section
-
 variable {S S' X Y Z : Type}
-
 /-! ## Size -/
 
 theorem bits_nonneg (X : Type) : 0 ≤ bits X := by
@@ -24,22 +18,17 @@ theorem bits_nonneg (X : Type) : 0 ≤ bits X := by
   · simp [h]
   exact Real.logb_nonneg (by norm_num) (by exact_mod_cast h)
 
-theorem bits_congr (e : X ≃ Y) : bits X = bits Y := by
-  rw [bits,bits,Nat.card_congr e]
-
+theorem bits_congr (e : X ≃ Y) : bits X = bits Y := by rw [bits,bits,Nat.card_congr e]
 theorem bits_eq (X : Type) [Fintype X] :
     bits X = Real.logb 2 (Fintype.card X) := by rw [bits, Nat.card_eq_fintype_card]
-
 theorem bits_le_iff (X : Type) [Fintype X] [Nonempty X] (r : ℝ) :
     bits X ≤ r ↔ (Fintype.card X : ℝ) ≤ (2 : ℝ)^r := by
   rw [bits_eq, Real.logb_le_iff_le_rpow (by norm_num) (Nat.cast_pos.mpr Fintype.card_pos)]
 
-theorem rpow_bits (X : Type) [Fintype X] [Nonempty X] :
-    (2 : ℝ)^(bits X) = Fintype.card X := by
+theorem rpow_bits (X : Type) [Fintype X] [Nonempty X] : (2 : ℝ)^(bits X) = Fintype.card X := by
   rw [bits_eq, Real.rpow_logb (by norm_num) (by norm_num) (Nat.cast_pos.mpr Fintype.card_pos)]
 
-theorem card_le_rpow_bits (X : Type) [Fintype X] :
-    (Fintype.card X : ℝ) ≤ (2 : ℝ)^(bits X) := by
+theorem card_le_rpow_bits (X : Type) [Fintype X] : (Fintype.card X : ℝ) ≤ (2 : ℝ)^(bits X) := by
   rcases isEmpty_or_nonempty X with h|h
   · rw [Fintype.card_eq_zero, Nat.cast_zero]
     positivity
@@ -51,9 +40,7 @@ theorem bits_subsingleton (X : Type) [Subsingleton X] : bits X = 0 := by
   simp [bits,Nat.card_unique]
 
 @[simp] theorem bits_bool : bits Bool = 1 := by norm_num [bits_eq]
-
-theorem bits_fun (X Y : Type) [Finite X] :
-    bits (X → Y) = Nat.card X * bits Y := by
+theorem bits_fun (X Y : Type) [Finite X] : bits (X → Y) = Nat.card X * bits Y := by
   rw [bits,bits,Nat.card_fun,Nat.cast_pow,Real.logb_pow]
 
 theorem bits_prod (X Y : Type) [Finite X] [Finite Y] [Nonempty X] [Nonempty Y] :
@@ -61,7 +48,6 @@ theorem bits_prod (X Y : Type) [Finite X] [Finite Y] [Nonempty X] [Nonempty Y] :
   rw [bits,Nat.card_prod,Nat.cast_mul,Real.logb_mul
     (Nat.cast_ne_zero.mpr Nat.card_pos.ne') (Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
   rfl
-
 end
 
 /-!
@@ -73,7 +59,6 @@ in a tensor power by type costs asymptotically zero bits per copy.
 -/
 
 variable {I : Type} {n : ℕ}
-
 def wordType (f : Fin n → I) (i : I) : Fin (n+1) :=
   ⟨Nat.card {j // f j = i}, Nat.lt_succ_of_le (by
     simpa using Nat.card_le_card_of_injective
@@ -108,5 +93,4 @@ theorem eventually_bits_types (I : Type) [Finite I] {ε : ℝ} (hε : 0 < ε) :
   let := Fintype.ofFinite I
   filter_upwards [eventually_poly_le (Fintype.card I) hε] with n hn
   rwa [bits_le_iff, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
-
 end OAI.NumberTheory.Transcendence.Tensor

@@ -1,21 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.JetBounds.Aligned
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
-open ProbeCalculus Cone Filter NumberField
-open ProbeCalculus.BProbe
-
+open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {p : Nat.Primes} {K : Type} [Field K]
-
 variable {α β : Type*} {S : Finset α} {I : Sector}
-
 namespace ProbeCalculus.BProbe
-
 variable {X : ι → Type} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
-
 theorem additive_down {A B : α → BProbe L I X}
     (h : (S.sup B).cap = ∑ i ∈ S, (B i).cap) (hle : ∀ i ∈ S, A i ≤ B i) :
     (S.sup A).cap = ∑ i ∈ S, (A i).cap := by
@@ -29,8 +21,7 @@ theorem additive_down {A B : α → BProbe L I X}
       exact Finset.sum_congr rfl fun i hi => defect_of_ge (hle i hi)
 
 theorem additive_fiberwise [Fintype β] [DecidableEq β]
-    (A : α → BProbe L I X) (f : α → β) (B : β → BProbe L I X)
-    (hle : ∀ i ∈ S, A i ≤ B (f i))
+    (A : α → BProbe L I X) (f : α → β) (B : β → BProbe L I X) (hle : ∀ i ∈ S, A i ≤ B (f i))
     (h : (Finset.univ.sup B).cap = ∑ j, (B j).cap)
     (hf : ∀ j, ((S.filter (fun i => f i = j)).sup A).cap =
       ∑ i ∈ S with f i = j, (A i).cap) :
@@ -45,32 +36,23 @@ theorem additive_fiberwise [Fintype β] [DecidableEq β]
   · exact Finset.sum_congr rfl fun j _ => hf j
   · refine fun j _ => Finset.sup_le fun i hi => ?_
     grind
-
 end ProbeCalculus.BProbe
 
 namespace Jets
-
 variable {b : Budget p}
-
 namespace Strip
-
 instance : DistribLattice (Strip b) where
   le_sup_inf _ _ _ _ := le_sup_inf
-
 end Strip
 
 namespace Frame
-
 variable [NumberField K] {P : Prism p K} (T : Frame L P b)
 variable {m j : ℕ}
-
-theorem le_F_sup (g : α → Strip b) (A : α → BProbe L I T.X)
-    (hle : ∀ i ∈ S, A i ≤ T.F I (g i)) :
+theorem le_F_sup (g : α → Strip b) (A : α → BProbe L I T.X) (hle : ∀ i ∈ S, A i ≤ T.F I (g i)) :
     S.sup A ≤ T.F I (S.sup g) :=
   Finset.sup_le fun i hi => (hle i hi).trans (T.F_mono I (Finset.le_sup hi))
 
-theorem additive_split (g : α → Strip b) (A : α → BProbe L I T.X)
-    (hle : ∀ i ∈ S, A i ≤ T.F I (g i))
+theorem additive_split (g : α → Strip b) (A : α → BProbe L I T.X) (hle : ∀ i ∈ S, A i ≤ T.F I (g i))
     (hd : (S : Set α).Pairwise fun i k => Disjoint (g i) (g k)) :
     (S.sup A).cap = ∑ i ∈ S, (A i).cap := by
   classical
@@ -87,7 +69,6 @@ theorem additive_split (g : α → Strip b) (A : α → BProbe L I T.X)
 
 variable (hu : ‖(discr K : ℂ_[p])‖ = 1) (hm : m ≤ b.shifts) (hj₀ : 1 ≤ j) (hj : j ≤ 2)
 include hu hm hj₀ hj
-
 theorem additive_unram (I : Sector) (g : Strip b) :
     (T.joint I j Finset.univ (fun σ => (m,σ)) g).cap =
       ∑ σ, (T.jet I (m,σ) j g).cap := by
@@ -113,8 +94,7 @@ theorem joint_unram (I : Sector) (g : Strip b) :
   simp_rw [T.cap_jet I (s := (m,_)) hm hj]
   rw [Finset.sum_const, Finset.card_univ, Embeddings.card, nsmul_eq_mul, mul_left_comm]
 
-theorem additive_slots (σ : α → (K →+* ℂ_[p])) (g : α → Strip b)
-    (A : α → BProbe L I T.X)
+theorem additive_slots (σ : α → (K →+* ℂ_[p])) (g : α → Strip b) (A : α → BProbe L I T.X)
     (hle : ∀ i ∈ S, A i ≤ T.jet I (m,σ i) j (g i))
     (hd : (S : Set α).Pairwise fun i k => σ i = σ k → Disjoint (g i) (g k)) :
     (S.sup A).cap = ∑ i ∈ S, (A i).cap := by
@@ -128,7 +108,6 @@ theorem additive_slots (σ : α → (K →+* ℂ_[p])) (g : α → Strip b)
     obtain ⟨him, hie⟩ := Finset.mem_filter.mp hi
     obtain ⟨hkm, hke⟩ := Finset.mem_filter.mp hk
     exact hd him hkm hik (hie.trans hke.symm)
-
 end Frame
 end Jets
 end OAI.NumberTheory.Beal

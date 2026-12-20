@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
@@ -21,13 +20,9 @@ all coordinates. Each new extraction preserves the earlier equalities.
 -/
 
 @[expose] public section
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope
-
 open Filter Topology
-
 variable {M : Type*} [CommMonoid M] {p q : M → ℝ}
-
 /-- `q` satisfies all homogeneous linear inequalities satisfied by
 all shifts of `p`. -/
 def OrbitCone (p q : M → ℝ) : Prop :=
@@ -36,34 +31,24 @@ def OrbitCone (p q : M → ℝ) : Prop :=
       a * q x ≤ ∑ i, b i * q (y i)
 
 namespace OrbitCone
-
-lemma coeff_le (h : OrbitCone p q) {a b : ℝ} {x y : M}
-    (hh : ∀ t, a * p (x * t) ≤ b * p (y * t)) :
-    a * q x ≤ b * q y := by
-  simpa using h a (fun _ : Unit => b) x (fun _ => y) (by simpa using hh)
-
-lemma le_mul (h : OrbitCone p q) {b : ℝ} {x y : M}
-    (hh : ∀ t, p (x * t) ≤ b * p (y * t)) :
+lemma coeff_le (h : OrbitCone p q) {a b : ℝ} {x y : M} (hh : ∀ t, a * p (x * t) ≤ b * p (y * t)) :
+    a * q x ≤ b * q y := by simpa using h a (fun _ : Unit => b) x (fun _ => y) (by simpa using hh)
+lemma le_mul (h : OrbitCone p q) {b : ℝ} {x y : M} (hh : ∀ t, p (x * t) ≤ b * p (y * t)) :
     q x ≤ b * q y := by
   rw [← one_mul (q x)]
-  apply h.coeff_le
-  simpa using hh
+  exact h.coeff_le (by simpa using hh)
 
-lemma le (h : OrbitCone p q) {x y : M}
-    (hh : ∀ t, p (x * t) ≤ p (y * t)) : q x ≤ q y := by
+lemma le (h : OrbitCone p q) {x y : M} (hh : ∀ t, p (x * t) ≤ p (y * t)) : q x ≤ q y := by
   rw [← one_mul (q y)]
-  apply h.le_mul
-  simpa using hh
+  exact h.le_mul (by simpa using hh)
 
 lemma bound (h : OrbitCone p q) (hq : q 1 = 1) {x : M} {b : ℝ}
     (hh : ∀ t, p (x * t) ≤ b * p t) : q x ≤ b := by
   rw [← mul_one b, ← hq]
-  apply h.le_mul
-  simpa using hh
+  exact h.le_mul (by simpa using hh)
 
 lemma le_sum (h : OrbitCone p q) {I : Type} [Fintype I] {x : M} {y : I → M}
-    (hh : ∀ t, p (x * t) ≤ ∑ i, p (y i * t)) :
-    q x ≤ ∑ i, q (y i) := by
+    (hh : ∀ t, p (x * t) ≤ ∑ i, p (y i * t)) : q x ≤ ∑ i, q (y i) := by
   simpa using h 1 (fun _ => 1) x y (by simpa using hh)
 
 lemma nonneg (h : OrbitCone p q) (hp : ∀ x, 0 ≤ p x) (x : M) : 0 ≤ q x := by
@@ -80,9 +65,7 @@ lemma shift (h : OrbitCone p q) (z) : OrbitCone p (fun y => q (y * z)) :=
 
 lemma trans {r} (h : OrbitCone p q) (g : OrbitCone q r) : OrbitCone p r :=
   fun a b x y hh => g a b x y fun z => h.shift z a b x y hh
-
 private def slice (p : M → ℝ) := {q | OrbitCone p q ∧ q 1 = 1}
-
 private lemma compact (hn : ∀ x, 0 ≤ p x)
     (hb : ∀ x, ∃ C, ∀ t, p (x * t) ≤ C * p t) : IsCompact (slice p) := by
   choose C h using hb
@@ -120,8 +103,7 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
       induction n with
       | zero => simp
       | succ n ih =>
-        rw [pow_succ',pow_succ',mul_assoc]
-        exact (g _).trans (mul_le_mul_of_nonneg_left ih na)
+        simpa [pow_succ',pow_succ',mul_assoc] using (g _).trans (mul_le_mul_of_nonneg_left ih na)
     have t := (tendsto_pow_atTop_nhds_zero_of_lt_one (div_nonneg na pos.le)
       ((div_lt_one pos).mpr ha)).mul_const (r 1)
     filter_upwards [t.eventually (gt_mem_nhds (by simp : 0 * r 1 < 1))] with n h
@@ -220,8 +202,7 @@ theorem extract (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     obtain ⟨r,⟨hr,h1⟩,hm⟩ := goal
     have h : r x = q x := by simpa [h1] using inherit_eq hr e 1
     exact ⟨⟨⟨r,h1⟩,Set.mem_iInter.mp hm⟩,hq'.trans hr, by simpa [h] using g⟩
-  apply (compact (hq'.nonneg hn) (bound hq')).inter_iInter_nonempty _ closed
-  intro s
+  refine (compact (hq'.nonneg hn) (bound hq')).inter_iInter_nonempty _ closed fun s => ?_
   induction s using Finset.induction_on with
   | empty => exact ⟨q,⟨refl q,hq.2⟩,by simp⟩
   | @insert y s _ ih =>
@@ -234,6 +215,5 @@ theorem extract (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     have f := inherit_eq h (Set.mem_iInter₂.mp old z hz)
     have eq : u z = r z := by simpa [h1] using f 1
     exact fun w => by rw [f,eq]
-
 end OrbitCone
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

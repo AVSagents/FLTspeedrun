@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchDecoder
 import Mathlib.Combinatorics.Additive.Dissociation
 import Mathlib.Data.ZMod.Basic
@@ -24,19 +23,15 @@ bound.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch
-
 private theorem dissociated_size {A : Type} [AddCommGroup A] [Fintype A]
-    (u : Finset A) (hu : AddDissociated (u : Set A)) :
-    2^u.card ≤ Fintype.card A := by
+    (u : Finset A) (hu : AddDissociated (u : Set A)) : 2^u.card ≤ Fintype.card A := by
   rw [← Finset.card_powerset, ← Fintype.card_coe]
   exact Fintype.card_le_of_injective (fun t => ∑ x ∈ t.val, x)
     (fun t s e => Subtype.ext (hu (Finset.mem_powerset.mp t.property)
       (Finset.mem_powerset.mp s.property) e))
 
-theorem signed_family {X T : Type} [Fintype X] [Fintype T]
-    (φ : X → T → ℤ) {b d : ℕ}
-    (hb : ∀ x t, |φ x t| ≤ 2^b)
-    (hT : (b+d+2) * Fintype.card T ≤ 2^d) :
+theorem signed_family {X T : Type} [Fintype X] [Fintype T] (φ : X → T → ℤ) {b d : ℕ}
+    (hb : ∀ x t, |φ x t| ≤ 2^b) (hT : (b+d+2) * Fintype.card T ≤ 2^d) :
     ∃ (I : Type) (_ : Fintype I) (rep : I → X),
       Fintype.card I ≤ 2^d ∧
       ∀ x, ∃ c : I → ℤ, (∀ i, |c i| ≤ 1) ∧
@@ -51,8 +46,7 @@ theorem signed_family {X T : Type} [Fintype X] [Fintype T]
         have h := dissociated_size u hu
         rw [Fintype.card_fun, ZMod.card] at h
         change 2^u.card ≤ (2^(b+d+2)) ^ Fintype.card T at h
-        rw [← pow_mul,
-          pow_le_pow_iff_right₀ (by decide : 1 < (2:ℕ))] at h
+        rw [← pow_mul, pow_le_pow_iff_right₀ (by decide : 1 < (2:ℕ))] at h
         exact h.trans hT
   choose rep _ e using fun i : s => Finset.mem_image.mp (hs i.property)
   have hc' : Fintype.card s ≤ 2^d := by simpa
@@ -70,8 +64,7 @@ theorem signed_family {X T : Type} [Fintype X] [Fintype T]
     simp [Pi.smul_apply, zsmul_eq_mul, e, mul_comm]
   · have hsum : ∑ i : s, |φ (rep i) t * c i| ≤ 2^d * (2:ℤ)^b := by
       refine (Finset.sum_le_sum (g := fun _ => (2:ℤ)^b) (fun i _ => ?_)).trans ?_
-      · rw [abs_mul]
-        exact (mul_le_of_le_one_right (abs_nonneg _) (hsign' i)).trans (hb ..)
+      · simpa only [abs_mul] using (mul_le_of_le_one_right (abs_nonneg _) (hsign' i)).trans (hb ..)
       rw [Finset.sum_const, nsmul_eq_mul, Finset.card_univ]
       exact mul_le_mul_of_nonneg_right (by exact_mod_cast hc') (by positivity)
     refine (abs_sub ..).trans_lt <| (add_le_add (hb x t)
@@ -80,15 +73,12 @@ theorem signed_family {X T : Type} [Fintype X] [Fintype T]
     nlinarith only [show 0 < (2:ℤ)^b by positivity, one_le_pow₀ (n := d) (show 1 ≤ (2:ℤ) by decide)]
 
 variable {w s : ℕ}
-
 theorem spanned_of_decomp {τ : Bdy w s → ℤ} {b d : ℕ}
     {l : List (Fin s)} {T : Type} [Fintype T] (piece : T → Bdy w s → ℤ)
-    (sum : ∀ x, τ x = ∑ t, piece t x)
-    (bound : ∀ t x, |piece t x| ≤ 2^b)
+    (sum : ∀ x, τ x = ∑ t, piece t x) (bound : ∀ t x, |piece t x| ≤ 2^b)
     (rect : ∀ t x y, piece t (splice l x y) * piece t (splice l y x) =
       piece t x * piece t y)
-    (hT : (b+d+2) * Fintype.card T ≤ 2^d) :
-    Spanned τ d l := by
+    (hT : (b+d+2) * Fintype.card T ≤ 2^d) : Spanned τ d l := by
   classical
   let p (t) := if h : ∃ x, piece t x ≠ 0 then h.choose else default
   let φ x t := piece t (splice l x (p t))
@@ -98,8 +88,7 @@ theorem spanned_of_decomp {τ : Bdy w s → ℤ} {b d : ℕ}
   refine ⟨c,hc,fun z => ?_⟩
   simp only [sum, Finset.sum_mul]
   rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro t _
+  refine Finset.sum_congr rfl fun t _ => ?_
   by_cases hz : ∃ a, piece t a ≠ 0
   · have hp : piece t (p t) ≠ 0 := by simpa only [p, dite_eq_left hz] using hz.choose_spec
     have factor (y) :
@@ -129,7 +118,6 @@ def Allowed (chord : ℕ → ℕ → Prop) (a b : ℕ) : Prop :=
   ∀ i j, chord i j → (¬ (a < i ∧ i < b ∧ b < j)) ∧ (¬ (i < a ∧ a < j ∧ j < b))
 
 variable {chord : ℕ → ℕ → Prop} {a b : ℕ}
-
 theorem Allowed.split (h : Allowed chord a b) (hplan : Noncrossing chord) (hab : a+1 < b) :
     ∃ m, a < m ∧ m < b ∧ Allowed chord a m ∧ Allowed chord m b := by
   classical
@@ -144,8 +132,7 @@ theorem Allowed.split (h : Allowed chord a b) (hplan : Noncrossing chord) (hab :
     intro i j hij
     rcases hm with e|e
     · omega
-    · exact ⟨fun ⟨x,y,z⟩ => hplan _ _ _ _ x y z e hij,
-             fun ⟨x,y,z⟩ => hplan _ _ _ _ x y z hij e⟩
+    · exact ⟨fun ⟨x,y,z⟩ => hplan _ _ _ _ x y z e hij, fun ⟨x,y,z⟩ => hplan _ _ _ _ x y z hij e⟩
   refine ⟨m,ham,hmb,hl,fun i j hij => ?_⟩
   have hab' := h i j hij
   have hl' := hl i j hij
@@ -156,23 +143,13 @@ theorem Allowed.split (h : Allowed chord a b) (hplan : Noncrossing chord) (hab :
 
 /-- Boundary list over [a,b). -/
 def interval (s a b : ℕ) : List (Fin s) := ((List.ofFn id).take b).drop a
-
 theorem mem_interval (i : Fin s) : i ∈ interval s a b ↔ a ≤ i.val ∧ i.val < b := by
   simp only [interval, List.mem_drop_iff_getElem, List.getElem_take, List.getElem_ofFn,
     id_eq, Fin.ext_iff, List.length_take, List.length_ofFn]
-  constructor
-  · rintro ⟨j,h,e⟩; omega
-  · exact fun h => ⟨i.val-a, by omega, by omega⟩
-
-theorem interval_append {m : ℕ} (ham : a ≤ m) (hmb : m ≤ b) :
-    interval s a b = interval s a m ++ interval s m b := by
-  have h := List.drop_take_append_drop ((List.ofFn (@id (Fin s))).take b) a (m-a)
-  rw [List.take_drop, Nat.add_sub_of_le ham, List.take_take, min_eq_left hmb] at h
-  exact h.symm
+  exact ⟨by rintro ⟨j,h,e⟩; omega, fun h => ⟨i.val-a, by omega, by omega⟩⟩
 
 theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
-    (hplan : Noncrossing chord) (hs : 0 < s) (hsN : s ≤ N)
-    (hc : ∀ i j, chord i j → j < N)
+    (hplan : Noncrossing chord) (hs : 0 < s) (hsN : s ≤ N) (hc : ∀ i j, chord i j → j < N)
     (hspan : ∀ a b, Allowed chord a b → Spanned τ d (interval s a b)) :
     Thin τ d (List.ofFn id) := by
   suffices ∀ n a b, a < s → a < b → b-a ≤ n → Allowed chord a b →
@@ -190,14 +167,15 @@ theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
     by_cases hspl : a+1 < b
     · obtain ⟨m,ham,hmb,hL,hR⟩ := h.split hplan hspl
       have h₁ := ih a m ha ham (by omega) hL
-      rw [interval_append ham.le hmb.le] at span ⊢
+      have he := List.drop_take_append_drop ((List.ofFn (@id (Fin s))).take b) a (m-a)
+      rw [List.take_drop, Nat.add_sub_of_le ham.le, List.take_take, min_eq_left hmb.le] at he
+      rw [show interval s a b = interval s a m ++ interval s m b from he.symm] at span ⊢
       by_cases hm : m < s
       · refine h₁.fork (ih m b hm hmb (by omega) hR) ?_ span
         · intro i h₁ h₂
           grind [mem_interval]
-      · have : interval s m b = [] := by
-          apply List.length_eq_zero_iff.mp
-          grind [interval, List.length_drop, List.length_take, List.length_ofFn]
+      · have : interval s m b = [] := List.eq_nil_iff_forall_not_mem.mpr (by
+          intro i; rw [mem_interval]; omega)
         rwa [this, List.append_nil]
     · have hone : (interval s a b).length = 1 := by
         grind [interval, List.length_drop, List.length_take, List.length_ofFn]
@@ -206,8 +184,7 @@ theorem thin_noncrossing {τ : Bdy w s → ℤ} {d N : ℕ}
       exact Thin.leaf _ span
 
 /-- With the full boundary alphabet as representatives, every cut is allowed. -/
-theorem thin_wide (τ : Bdy w s → ℤ) (hs : 0 < s) :
-    Thin τ (2*w*s) (List.ofFn id) := by
+theorem thin_wide (τ : Bdy w s → ℤ) (hs : 0 < s) : Thin τ (2*w*s) (List.ofFn id) := by
   classical
   refine thin_noncrossing (chord := fun _ _ => False) (by simp [Noncrossing]) hs
     le_rfl (by simp) (fun _ _ _ => ?_)
@@ -230,17 +207,13 @@ entirely via mixing.
 -/
 
 open Crossing
-
 abbrev Slice := ℕ → Bool
-
 structure Space where
   el : Type
   [finite : Fintype el]
   mix : Slice → el → el → el
   mix_mix S x y : mix S (mix S x y) (mix S y x) = x
-
 attribute [instance] Space.finite
-
 def Space.prod (X Y : Space) : Space where
   el := X.el × Y.el
   mix S x y := (X.mix S x.1 y.1, Y.mix S x.2 y.2)
@@ -257,28 +230,18 @@ def Space.family {V : Type} (pos : V → ℕ) (α : V → Type) [Fintype (∀ v,
   mix_mix _ _ _ := by funext; beta_reduce; split <;> rfl
 
 variable {X : Space} {α β : Type}
-
-def Local (i : ℕ) (f : X.el → α) : Prop :=
-  ∀ S x y, f (X.mix S x y) = if S i then f x else f y
-
+def Local (i : ℕ) (f : X.el → α) : Prop := ∀ S x y, f (X.mix S x y) = if S i then f x else f y
 def SeparableAt (S : Slice) (g : X.el → ℤ) : Prop :=
   ∀ x y, g (X.mix S x y) * g (X.mix S y x) = g x * g y
-
 def Separable (g : X.el → ℤ) : Prop := ∀ S, SeparableAt S g
-
 lemma Local.post {i : ℕ} {f : X.el → α} (hf : Local i f) (p : α → β) :
     Local i (fun x => p (f x)) := fun S x y => by beta_reduce; rw [hf]; split <;> rfl
-
-lemma Local.pair {i : ℕ} {f : X.el → α} {g : X.el → β}
-    (hf : Local i f) (hg : Local i g) :
+lemma Local.pair {i : ℕ} {f : X.el → α} {g : X.el → β} (hf : Local i f) (hg : Local i g) :
     Local i (fun x => (f x, g x)) := fun S x y => by beta_reduce; rw [hf,hg]; split <;> rfl
-
 lemma Local.separable {i : ℕ} {g : X.el → ℤ} (h : Local i g) : Separable g :=
   fun S x y => by rw [h,h]; split; exact rfl; exact mul_comm ..
-
 lemma Separable.mul {g t : X.el → ℤ} (h : Separable g) (k : Separable t) :
-    Separable (fun x => g x * t x) :=
-  fun S x y => by rw [mul_mul_mul_comm,h,k,mul_mul_mul_comm]
+    Separable (fun x => g x * t x) := fun S x y => by rw [mul_mul_mul_comm,h,k,mul_mul_mul_comm]
 
 /-- Sorted edge. -/
 @[ext] structure Edge (N : ℕ) where
@@ -288,21 +251,16 @@ lemma Separable.mul {g t : X.el → ℤ} (h : Separable g) (k : Separable t) :
   lt : tgt < N
 
 variable {N : ℕ}
-
-def Edge.code (e : Edge N) : Fin N × Fin N :=
-  (⟨_, e.le.trans_lt e.lt⟩, ⟨_,e.lt⟩)
-
+def Edge.code (e : Edge N) : Fin N × Fin N := (⟨_, e.le.trans_lt e.lt⟩, ⟨_,e.lt⟩)
 theorem Edge.inj : Function.Injective (@Edge.code N) := by
   intro e f h
   simpa [Edge.code, Edge.ext_iff] using h
 
 instance : Fintype (Edge N) := Fintype.ofInjective _ Edge.inj
-
 theorem card_edge : Fintype.card (Edge N) ≤ N*N := by
   simpa using Fintype.card_le_of_injective _ (@Edge.inj N)
 
 def Edge.cuts (S : Slice) (e : Edge N) : Bool := S e.src != S e.tgt
-
 structure Strand (X : Space) (e : Edge N) where
   d : ℕ
   a : X.el → Label d
@@ -311,12 +269,9 @@ structure Strand (X : Space) (e : Edge N) where
   lb : Local e.tgt b
 
 variable {e : Edge N}
-
 def Strand.Ok (s : Strand X e) (x : X.el) : Prop := s.a x = s.b x
-
 def pack (a b : ℕ) : Label a × Label b ≃ Label (a+b) :=
   Fintype.equivOfCardEq (by simp [Label,pow_add])
-
 lemma Strand.split (s : Strand X e) {k : ℕ} (hk : k ≤ s.d) :
     ∃ (a b : X.el → Label k) (t : Strand X e),
       Local e.src a ∧ Local e.tgt b ∧ s.d = t.d + k ∧
@@ -334,29 +289,23 @@ structure Web (N : ℕ) (X : Space) where
 
 namespace Web
 variable (W : Web N X)
-
 def d (e : Edge N) := (W.strand e).d
-
 def Ok (x : X.el) : Prop := ∀ e, (W.strand e).Ok x
-
 def cost (f : Edge N → ℕ) : ℕ := ∑ e, W.d e * f e
-
 theorem zero : ∃ W : Web N X, (∀ x, W.Ok x) ∧ ∀ f, W.cost f = 0 := by
   let W : Web N X := ⟨fun _ =>
     ⟨0, fun _ => default, fun _ => default, fun _ _ _ => (ite_self ..).symm,
-        fun _ _ _ => (ite_self ..).symm⟩⟩
+      fun _ _ _ => (ite_self ..).symm⟩⟩
   exact ⟨W, fun _ _ => rfl, fun _ => by simp [W,cost,d]⟩
 
 private theorem change_strand (t : Strand X e) :
     ∃ V : Web N X, V.strand e = t ∧ ∀ p, p ≠ e → V.strand p = W.strand p := by
   classical
   exact ⟨⟨Function.update W.strand e t⟩, Function.update_self e t W.strand,
-      fun _ hp => Function.update_of_ne hp ..⟩
+    fun _ hp => Function.update_of_ne hp ..⟩
 
-private theorem change_effect {V : Web N X}
-    (rest : ∀ p, p ≠ e → V.strand p = W.strand p)
-    {k : ℕ} (hd : (V.strand e).d = (W.strand e).d + k)
-    {P : X.el → Prop}
+private theorem change_effect {V : Web N X} (rest : ∀ p, p ≠ e → V.strand p = W.strand p)
+    {k : ℕ} (hd : (V.strand e).d = (W.strand e).d + k) {P : X.el → Prop}
     (hok : ∀ x, (V.strand e).Ok x ↔ (W.strand e).Ok x ∧ P x) :
     (∀ x, V.Ok x ↔ W.Ok x ∧ P x) ∧ (∀ f, V.cost f = W.cost f + k * f e) := by
   classical
@@ -368,8 +317,7 @@ private theorem change_effect {V : Web N X}
       · simp [rest p hp,hp]
     simp only [Ok, eq, forall_and, forall_eq]
   · intro f
-    have eq (p) : V.d p = W.d p + if p = e then k else 0 := by
-      grind [d]
+    have eq (p) : V.d p = W.d p + if p = e then k else 0 := by grind [d]
     simp [cost, eq, add_mul, Finset.sum_add_distrib]
 
 theorem add (t : Strand X e) :
@@ -392,11 +340,9 @@ theorem split {k : ℕ} (hd : k ≤ W.d e) :
     V.change_effect (fun p hp => (rest p hp).symm) h hok⟩
 
 /-- Read off the labels on all strands crossing the cut. -/
-abbrev Tag (S : Slice) :=
-  (p : {e : Edge N // e.cuts S}) → Label (W.d p)
+abbrev Tag (S : Slice) := (p : {e : Edge N // e.cuts S}) → Label (W.d p)
 
 variable (S : Slice)
-
 open Classical in
 theorem card_tag :
     Fintype.card (W.Tag S) =
@@ -407,47 +353,34 @@ theorem card_tag :
   rw [← Finset.sum_filter]
   exact (Finset.sum_subtype _ (by simp) W.d).symm
 
-def tag (x : X.el) : W.Tag S :=
-  fun p => (W.strand p).a x
+def tag (x : X.el) : W.Tag S := fun p => (W.strand p).a x
 
 variable {S}
-
 /-- Restricted to a fixed tag, admissibility is closed under mixing. -/
-theorem rect {t : W.Tag S} {x y}
-    (hx : W.Ok x ∧ W.tag S x = t) (hy : W.Ok y ∧ W.tag S y = t) :
+theorem rect {t : W.Tag S} {x y} (hx : W.Ok x ∧ W.tag S x = t) (hy : W.Ok y ∧ W.tag S y = t) :
     W.Ok (X.mix S x y) ∧ W.tag S (X.mix S x y) = t := by
   constructor
   · intro e
-    unfold Strand.Ok
-    rw [(W.strand e).la, (W.strand e).lb, ← hx.1 e, ← hy.1 e]
+    rw [Strand.Ok, (W.strand e).la, (W.strand e).lb, ← hx.1 e, ← hy.1 e]
     by_cases h : S e.src = S e.tgt
     · rw [h]
     · have ht : e.cuts S := by simpa [Edge.cuts]
-      have eq : (W.strand e).a x = (W.strand e).a y :=
-        congrFun (hx.2.trans hy.2.symm) ⟨e,ht⟩
+      have eq : (W.strand e).a x = (W.strand e).a y := congrFun (hx.2.trans hy.2.symm) ⟨e,ht⟩
       simp [eq]
   · funext p
     rw [tag, (W.strand p).la]
-    split
-    · exact congrFun hx.2 p
-    · exact congrFun hy.2 p
+    split <;> first | exact congrFun hx.2 p | exact congrFun hy.2 p
 
 /-- Fat strand at width k. -/
-def Fat (k a b : ℕ) : Prop :=
-  ∃ e, e.src = a ∧ e.tgt = b ∧ k ≤ W.d e
-
+def Fat (k a b : ℕ) : Prop := ∃ e, e.src = a ∧ e.tgt = b ∧ k ≤ W.d e
 end Web
 
 /-- Incidence weight for load (loops count twice). -/
-def inc (i : ℕ) (e : Edge N) : ℕ :=
-  (if i = e.src then 1 else 0) + (if i = e.tgt then 1 else 0)
-
+def inc (i : ℕ) (e : Edge N) : ℕ := (if i = e.src then 1 else 0) + (if i = e.tgt then 1 else 0)
 def band (a b : ℕ) : Slice := fun i => decide (a ≤ i ∧ i < b)
 
 /-- Energy per bit on a strand. -/
-def potential (e : Edge N) : ℕ :=
-  (e.tgt - e.src) * (N - (e.tgt - e.src))
-
+def potential (e : Edge N) : ℕ := (e.tgt - e.src) * (N - (e.tgt - e.src))
 lemma thin_cut_bound (W : Web N X) {k a b : ℕ} (h : Allowed (W.Fat k) a b) :
     ∑ e, (if Edge.cuts (band a b) e then W.d e else 0)
     ≤ W.cost (inc a) + W.cost (inc b) + (N*N)*k := by
@@ -465,34 +398,27 @@ lemma thin_cut_bound (W : Web N X) {k a b : ℕ} (h : Allowed (W.Fat k) a b) :
     · refine (Nat.le_mul_of_pos_right _ ?_).trans (Nat.le_add_right ..)
       have hall := h _ _ ⟨e,rfl,rfl,hd⟩
       have he := e.le
-      have : ¬((a ≤ e.src ∧ e.src < b) ↔ (a ≤ e.tgt ∧ e.tgt < b)) := by
-        intro eq
-        simp [Edge.cuts, band, eq] at hcut
+      simp [Edge.cuts, band] at hcut
       grind [inc]
     · omega
   · exact Nat.zero_le _
-
-lemma potential_le (e : Edge N) : potential e ≤ N*N :=
-  Nat.mul_le_mul ((Nat.sub_le ..).trans e.lt.le) (Nat.sub_le ..)
 
 lemma energy_le (W : Web N X) {d : ℕ} (h : ∀ i, W.cost (inc i) ≤ d) :
     W.cost potential ≤ (N*N)*(d*(N*N)) := by
   suffices ∀ e, W.d e * potential e ≤ d * (N*N) by
     refine (Finset.sum_le_sum (fun e _ => this e)).trans ?_
-    rw [Finset.sum_const, smul_eq_mul, Finset.card_univ]
-    exact Nat.mul_le_mul_right _ card_edge
+    simpa [Finset.sum_const, smul_eq_mul, Finset.card_univ] using Nat.mul_le_mul_right _ card_edge
   intro e
-  refine Nat.mul_le_mul ?_ (potential_le e)
+  refine Nat.mul_le_mul ?_ (Nat.mul_le_mul ((Nat.sub_le ..).trans e.lt.le) (Nat.sub_le ..))
   calc
     W.d e ≤ W.d e * inc e.src e :=
-        Nat.le_mul_of_pos_right _ (by unfold inc; rw [ite_eq_left rfl]; omega)
+      Nat.le_mul_of_pos_right _ (by unfold inc; rw [ite_eq_left rfl]; omega)
     _ ≤ W.cost (inc e.src) :=
-      Finset.single_le_sum (f := fun p => W.d p * inc e.src p) (fun _ _ => Nat.zero_le _)
-          (Finset.mem_univ _)
+      Finset.single_le_sum (f := fun p => W.d p * inc e.src p)
+        (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
     _ ≤ d := h _
 
 def terminal (w s : ℕ) : Space := Space.family (@Fin.val s) (fun _ => Msg w)
-
 abbrev Joint (w s : ℕ) (X : Space) := (terminal w s).prod X
 
 /-- Polygon with N sites and s terminals. -/
@@ -503,21 +429,16 @@ structure Polygon (N w s : ℕ) where
   sep : Separable g
 
 namespace Polygon
-
 variable {w s : ℕ} (P : Polygon N w s)
-
 abbrev All := Joint w s P.Ω
 
 open Classical in
-def part (q : P.All.el → Prop) (x : Bdy w s) : ℤ :=
-  ∑ y : P.Ω.el, if q (x,y) then P.g (x,y) else 0
-
+def part (q : P.All.el → Prop) (x : Bdy w s) : ℤ := ∑ y : P.Ω.el, if q (x,y) then P.g (x,y) else 0
 def eval := P.part P.web.Ok
 
 /-- Restricting a separable product to a rectangle and summing internal states
 still gives a separable product. -/
-lemma part_rect {S : Slice} (q : P.All.el → Prop)
-    (h : ∀ x y, q x → q y → q (P.All.mix S x y)) :
+lemma part_rect {S : Slice} (q : P.All.el → Prop) (h : ∀ x y, q x → q y → q (P.All.mix S x y)) :
     SeparableAt (X := terminal w s) S (P.part q) := by
   classical
   let mix := P.All.mix S
@@ -542,31 +463,24 @@ structure Small (C : ℕ) : Prop where
 def energy := P.web.cost potential
 
 variable {P} {C : ℕ}
-
-theorem Small.sum_bound (h : P.Small C)
-    (q : P.All.el → Prop) (x : Bdy w s) :
+theorem Small.sum_bound (h : P.Small C) (q : P.All.el → Prop) (x : Bdy w s) :
     |P.part q x| ≤ 2^((2*C)*w) := by
   refine (Finset.abs_sum_le_sum_abs ..).trans <|
     (Finset.sum_le_sum (g := fun _ => (2:ℤ)^(C*w)) (fun _ _ => ?_)).trans ?_
   · split
     · exact h.weight _
     · rw [abs_zero]; exact pow_nonneg (by decide) _
-  · rw [Finset.sum_const, nsmul_eq_mul, Finset.card_univ,
-      two_mul, add_mul, pow_add]
+  · rw [Finset.sum_const, nsmul_eq_mul, Finset.card_univ, two_mul, add_mul, pow_add]
     exact mul_le_mul_of_nonneg_right (by exact_mod_cast h.card) (pow_nonneg (by decide) _)
 
-theorem Small.eval_bound (h : P.Small C) (x : Bdy w s) :
-    |P.eval x| ≤ 2^((2*C)*w) := h.sum_bound _ x
-
+theorem Small.eval_bound (h : P.Small C) (x : Bdy w s) : |P.eval x| ≤ 2^((2*C)*w) := h.sum_bound _ x
 theorem Small.interval_span (h : P.Small C)
     {a b k : ℕ} (hk : (N*N)*k ≤ w) (hall : Allowed (P.web.Fat k) a b)
-    (hsave : (2*C)*w + 100*w + 2 ≤ 2^(35*w)) :
-    Spanned P.eval (100*w) (interval s a b) := by
+    (hsave : (2*C)*w + 100*w + 2 ≤ 2^(35*w)) : Spanned P.eval (100*w) (interval s a b) := by
   classical
   let S := band a b
   let good (t : P.web.Tag S) z := P.web.Ok z ∧ P.web.tag S z = t
-  have sp (x y : Bdy w s) :
-      splice (interval s a b) x y = (terminal w s).mix S x y := by
+  have sp (x y : Bdy w s) : splice (interval s a b) x y = (terminal w s).mix S x y := by
     funext i
     change (if _ then _ else _) = if S i.val then x i else y i
     simp [mem_interval, S, band]
@@ -578,8 +492,7 @@ theorem Small.interval_span (h : P.Small C)
     intro y _
     by_cases hy : P.web.Ok (x,y) <;> simp [good,hy]
   · intro t x y
-    rw [sp,sp]
-    exact P.part_rect (S := S) (good t) (fun _ _ => P.web.rect) x y
+    simpa [sp,sp] using P.part_rect (S := S) (good t) (fun _ _ => P.web.rect) x y
   · have ht : Fintype.card (P.web.Tag S) ≤ 2^(65*w) := by
       rw [Web.card_tag]
       refine Nat.pow_le_pow_right (by decide) ((thin_cut_bound _ hall).trans ?_)
@@ -590,15 +503,11 @@ theorem Small.interval_span (h : P.Small C)
     rw [← pow_add, ← add_mul]
 
 /-- With no fat crossings a polygon has a narrow decoder. -/
-theorem Small.thin (h : P.Small C)
-    {k : ℕ} (hk : (N*N)*k ≤ w) (hs : 0 < s) (hsN : s ≤ N)
-    (hsave : (2*C)*w + 100*w + 2 ≤ 2^(35*w))
-    (hplan : Noncrossing (P.web.Fat k)) :
+theorem Small.thin (h : P.Small C) {k : ℕ} (hk : (N*N)*k ≤ w) (hs : 0 < s) (hsN : s ≤ N)
+    (hsave : (2*C)*w + 100*w + 2 ≤ 2^(35*w)) (hplan : Noncrossing (P.web.Fat k)) :
     Thin P.eval (100*w) (List.ofFn id) := by
   refine thin_noncrossing hplan hs hsN ?_ (fun _ _ ha => h.interval_span hk ha hsave)
   rintro _ _ ⟨e,rfl,rfl,_⟩
   exact e.lt
-
 end Polygon
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch

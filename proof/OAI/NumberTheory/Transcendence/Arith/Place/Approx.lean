@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import Mathlib.RingTheory.FractionalIdeal.Norm
 public import Mathlib.RingTheory.DedekindDomain.Factorization
@@ -13,19 +12,12 @@ public import Mathlib.RingTheory.DedekindDomain.Factorization
 
 @[expose] public noncomputable section
 
-
-open NumberField Function Filter
-open IsDedekindDomain
+open NumberField Function Filter IsDedekindDomain
 open scoped Classical nonZeroDivisors
-
 namespace OAI.NumberTheory.Transcendence.Arith
-
 variable {K : Type*} [Field K] [NumberField K]
-
 namespace FinPlace
-
-lemma exists_small_step (v : FinPlace K) {r : ℝ} (hr : 0 < r) :
-    ∃ n : ℕ, v.step ^ (-(n:ℤ)) < r := by
+lemma exists_small_step (v : FinPlace K) {r : ℝ} (hr : 0 < r) : ∃ n : ℕ, v.step ^ (-(n:ℤ)) < r := by
   simp_rw [zpow_neg, zpow_natCast, ← inv_pow]
   exact exists_pow_lt_of_lt_one hr (inv_lt_one_of_one_lt₀ v.one_lt_step)
 
@@ -50,14 +42,12 @@ lemma strong_approx (a : FinPlace K → K) (ha : ∀ᶠ v in cofinite, a v = 0)
   have den (v : FinPlace K) : ∃ z : 𝓞 K, (z : K) = (d.val : K) * a v := by
     by_cases h : a v = 0
     · exact ⟨0, by simp [h]⟩
-    rw [RingOfIntegers.coe_eq_algebraMap, ← Algebra.smul_def]
     exact hd v (hs.mem_toFinset.mpr h)
   choose z hz using den
   have he : ∀ᶠ v : FinPlace K in cofinite, 1 ≤ R v * v.abv (d.val : K) := by
     filter_upwards [hR', Place.eventually_iff_fin.mp (Place.eventually_one hd0)] with v hr hv
     rwa [show v.abv (d.val : K) = 1 from hv, mul_one]
-  obtain ⟨b,hb⟩ := crt (eventually_cofinite.mp he) z
-    (fun v _ => mul_pos (hR v) (v.abv.pos hd0))
+  obtain ⟨b,hb⟩ := crt (eventually_cofinite.mp he) z (fun v _ => mul_pos (hR v) (v.abv.pos hd0))
   refine ⟨(b : K) / d.val, fun v => ?_⟩
   rw [show (b : K) / d.val - a v = (b - (z v : K)) / (d.val : K) by
         rw [hz, sub_div, mul_div_cancel_left₀ _ hd0],
@@ -65,20 +55,16 @@ lemma strong_approx (a : FinPlace K → K) (ha : ∀ᶠ v in cofinite, a v = 0)
   by_cases h : 1 ≤ R v * v.abv (d.val : K)
   · exact (v.abv_le_one (b - z v)).trans h
   · exact (hb v h).le
-
 end FinPlace
 
 /-! ### Fractional ideals and radii -/
 
 open FractionalIdeal
-
 -- Name with no local notation involving section variables.
 abbrev FracIdeal (K : Type*) [Field K] [NumberField K] := FractionalIdeal (𝓞 K)⁰ K
 
 namespace FinPlace
-
 open Real
-
 /-- The principal fractional ideal records the absolute value through its local exponent. -/
 private lemma abv_principal (v : FinPlace K) {x : K} (hx : x ≠ 0) :
     v.abv x = v.step ^ (-count K v (spanSingleton (𝓞 K)⁰ x)) := by
@@ -134,7 +120,5 @@ lemma exists_fracIdeal {R : FinPlace K → ℝ} (hR : HasFiniteSupport R)
     change log (g (∏ᶠ v, f v)) = _
     rw [map_finprod g hfin, finprod_congr hg, log_finprod (fun v => by positivity)]
     exact finsum_congr (fun _ => by rw [log_pow, log_inv, log_exp, mul_neg])
-
 end FinPlace
-
 end OAI.NumberTheory.Transcendence.Arith

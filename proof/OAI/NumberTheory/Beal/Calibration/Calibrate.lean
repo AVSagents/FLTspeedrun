@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Calibration.Polar
 import OAI.NumberTheory.Beal.ProbeCalculus.TapMatrix
 import OAI.NumberTheory.Beal.ProbeCalculus.ResidueBound
@@ -11,17 +10,11 @@ import OAI.NumberTheory.Beal.Calibration.Sweep
 import OAI.NumberTheory.Beal.Width.Result
 import OAI.NumberTheory.Beal.Segre
 import OAI.NumberTheory.Beal.Degree.Segre
-
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.Calibration.PolarAux
-
-open ProbeCalculus Cone Spectral
-open Matrix NumberField Real Module
-
+open ProbeCalculus Cone Spectral Matrix NumberField Real Module
 variable {K : Type} [Field K] [NumberField K] {s : Input K}
-  {ι : Type} {u : Ultrafilter ι} {L : Series u}
-  {X : Type} {A : Env X}
+  {ι : Type} {u : Ultrafilter ι} {L : Series u} {X : Type} {A : Env X}
 
 public structure Row (s : Input K) (A : Env X) where
   c : Cut
@@ -41,34 +34,22 @@ public structure Row (s : Input K) (A : Env X) where
   hm : m * T.N ∣ M
 
 namespace Row
-
 variable (r : Row s A)
-
 @[expose] public section
-
-def ans (a : Act K s.m) (x : X) : Letter s.m → 𝓞 K :=
-  a.mat *ᵥ r.sig x
-
+def ans (a : Act K s.m) (x : X) : Letter s.m → 𝓞 K := a.mat *ᵥ r.sig x
 def fwd := Act.pure s r.U r.t
 def bwd := Act.neg s r.U r.t r.T
 
 section
 variable [Finite X] [Nonempty X]
-
 def taps (a : Act K s.m) (h : Letter s.m → ℝ) (m : ℕ) : Read L (fun _ => A) :=
   Finset.univ.sup fun i => Read.tapMod r.c (h i) m (fun x => r.ans a x i)
-
-def path (a : Act K s.m) : Read L (fun _ => A) :=
-  r.taps a (fun i => r.d + a.h i) 0
-
-def endpt (a : Act K s.m) (m : ℕ) : Read L (fun _ => A) :=
-  r.path a ⊔ r.taps a (fun _ => r.H) m
-
+def path (a : Act K s.m) : Read L (fun _ => A) := r.taps a (fun i => r.d + a.h i) 0
+def endpt (a : Act K s.m) (m : ℕ) : Read L (fun _ => A) := r.path a ⊔ r.taps a (fun _ => r.H) m
 end
 
 def price (a : Act K s.m) (m : ℕ) : ℝ :=
   ∑ i, r.c.J.mass * ((r.H - (r.d + a.h i)) * (finrank ℚ K * log m))
-
 end
 
 lemma trans_eq (x : X) (i : Fin 2) :
@@ -79,9 +60,7 @@ lemma trans_eq (x : X) (i : Fin 2) :
     fromBlocks_mulVec, zero_mulVec, add_zero, Sum.elim_inl]
   simp only [mulVec, r.T.row, add_dotProduct, sum_dotProduct, smul_dotProduct, smul_eq_mul]
 
-lemma z_eq (x : X) (i : Coord s.m) :
-    r.ans r.fwd x (.inr i) = r.ans r.bwd x (.inr i) := by
-  rfl
+lemma z_eq (x : X) (i : Coord s.m) : r.ans r.fwd x (.inr i) = r.ans r.bwd x (.inr i) := by rfl
 
 /-- Cipher rows forward, transverse rows backward. -/
 def hybrid (x : X) (i : Letter s.m) : 𝓞 K :=
@@ -91,13 +70,9 @@ def hybrid (x : X) (i : Letter s.m) : 𝓞 K :=
 
 lemma fwd_unit : IsUnit r.fwd.mat := Act.pure_unit ..
 lemma bwd_unit : IsUnit r.bwd.mat := Act.neg_unit ..
-
-lemma typed_ans (a : Act K s.m) (i : Letter s.m) :
-    A.Typed r.c.I (fun x => r.ans a x i) :=
+lemma typed_ans (a : Act K s.m) (i : Letter s.m) : A.Typed r.c.I (fun x => r.ans a x i) :=
   r.typed.post (fun v => (a.mat *ᵥ v) i)
-
-lemma typed_hybrid (i : Letter s.m) :
-    A.Typed r.c.I (fun x => r.hybrid x i) := by
+lemma typed_hybrid (i : Letter s.m) : A.Typed r.c.I (fun x => r.hybrid x i) := by
   rcases i with ((i | i) | i) <;> exact r.typed_ans _ _
 
 def mult : Letter s.m → ℕ
@@ -108,19 +83,13 @@ lemma mult_dvd (i : Letter s.m) : r.mult i ∣ r.T.N := by
   rcases i with ((i | i) | i) <;> simp [mult]
 
 lemma bwd_h (i : Letter s.m) : r.bwd.h i = -r.fwd.h i := Act.neg_h ..
-
-lemma fwd_h (i : Letter s.m) : r.fwd.h i ∈ Set.Icc 0 r.U :=
-  Act.pure_h_mem _ r.ht r.hU _
+lemma fwd_h (i : Letter s.m) : r.fwd.h i ∈ Set.Icc 0 r.U := Act.pure_h_mem _ r.ht r.hU _
 
 section
-
 open World
-
 variable {W : World L} {x : W.Val (fun _ => X)}
-
 /-- The key transverse residue/tap supply. -/
-lemma has_trans (i : Fin 2) {t : ℝ} {m : ℕ}
-    (hy : W.HasTapMod r.c t m
+lemma has_trans (i : Fin 2) {t : ℝ} {m : ℕ} (hy : W.HasTapMod r.c t m
       (fun k w => r.ans r.fwd (x k w) (.inl (.inr i))))
     (hc : ∀ j, W.HasTapMod r.c t 0
       (fun k w => r.ans r.fwd (x k w) (.inl (.inl j)))) :
@@ -130,16 +99,13 @@ lemma has_trans (i : Fin 2) {t : ℝ} {m : ℕ}
     (hasTapMod_pointwise_sum fun j _ => ((hc j).dvd (dvd_zero _)).mul_left _)
 
 lemma basis_change {a : Act K s.m} (ha : IsUnit a.mat) {t : ℝ} {m : ℕ}
-    (h : ∀ i, W.HasTapMod r.c t m (fun k w => r.ans a (x k w) i))
-    (b : Act K s.m) (i : Letter s.m) :
+    (h : ∀ i, W.HasTapMod r.c t m (fun k w => r.ans a (x k w) i)) (b : Act K s.m) (i : Letter s.m) :
     W.HasTapMod r.c t m (fun k w => r.ans b (x k w) i) :=
   hasTapMod_mulVec b.mat ((hasTapMod_mulVec_iff ha).mp h) i
 
 /-- Hybrid recoverability at any exact depth. -/
-lemma recover {t : ℝ}
-    (h : ∀ i, W.HasTapMod r.c t 0 (fun k w => r.hybrid (x k w) i))
-    (a : Act K s.m) (i : Letter s.m) :
-    W.HasTapMod r.c t 0 (fun k w => r.ans a (x k w) i) := by
+lemma recover {t : ℝ} (h : ∀ i, W.HasTapMod r.c t 0 (fun k w => r.hybrid (x k w) i))
+    (a : Act K s.m) (i : Letter s.m) : W.HasTapMod r.c t 0 (fun k w => r.ans a (x k w) i) := by
   refine r.basis_change r.fwd_unit ?_ a i
   rintro ((j | j) | j)
   · exact h (.inl (.inl j))
@@ -149,15 +115,12 @@ lemma recover {t : ℝ}
     have hc := hasTapMod_pointwise_sum (s := Finset.univ)
       (fun k _ => (h (.inl (.inl k))).mul_left (r.T.A j k))
     simp only [hybrid] at hc
-    refine (hj.sub hc).congr (.of_forall fun _ => funext fun _ => ?_)
-    exact add_sub_cancel_right ..
+    exact (hj.sub hc).congr (.of_forall fun _ => funext fun _ => add_sub_cancel_right ..)
   · exact h (.inr j)
-
 end
 
 variable [Finite X] [Nonempty X]
 open World
-
 /-- The three interpolated supplies for one letter. -/
 def bundle (i : Letter s.m) (d y z : ℝ) : Read L (fun _ => A) :=
   Read.tapMod r.c d 0 (fun x => r.hybrid x i) ⊔
@@ -165,7 +128,6 @@ def bundle (i : Letter s.m) (d y z : ℝ) : Read L (fun _ => A) :=
     Read.tapMod r.c z (r.m * r.mult i) (fun x => r.ans r.bwd x i)
 
 variable [Fact (¬ CountableInterFilter u.toFilter)] {W : World L} {x : W.Val (fun _ => X)}
-
 lemma sees_bundle (ha : W.Assigns (fun _ => A) x) {i : Letter s.m} {d y z : ℝ} :
     W.Sees (r.bundle i d y z) x ↔
       W.HasTapMod r.c d 0 (fun k w => r.hybrid (x k w) i) ∧
@@ -174,8 +136,7 @@ lemma sees_bundle (ha : W.Assigns (fun _ => A) x) {i : Letter s.m} {d y z : ℝ}
   simp only [bundle, sees_sup, sees_tapMod (r.typed_hybrid _), sees_tapMod (r.typed_ans _ _),
     ha, true_and, and_assoc]
 
-lemma sees_taps (ha : W.Assigns (fun _ => A) x)
-    {a : Act K s.m} {t : Letter s.m → ℝ} {m : ℕ} :
+lemma sees_taps (ha : W.Assigns (fun _ => A) x) {a : Act K s.m} {t : Letter s.m → ℝ} {m : ℕ} :
     W.Sees (r.taps a t m) x ↔
       ∀ i, W.HasTapMod r.c (t i) m (fun k w => r.ans a (x k w) i) := by
   simp [taps, sees_finset_sup, sees_tapMod (r.typed_ans _ _), ha]
@@ -186,17 +147,14 @@ lemma bundle_fwd (i : Letter s.m) :
   have ha := hx.assigns
   rw [endpt, path, sees_sup, r.sees_taps ha, r.sees_taps ha] at hx
   obtain ⟨hp, hm⟩ := hx
-  have hz := r.basis_change r.fwd_unit hm r.bwd i
   rw [r.sees_bundle ha]
-  have hc (j) : W.HasTapMod r.c (r.d + r.U) 0
-      (fun k w => r.ans r.fwd (x k w) (.inl (.inl j))) :=
-    hp (.inl (.inl j))
+  have hc := fun j => hp (.inl (.inl j))
+  have hz := r.basis_change r.fwd_unit hm r.bwd i
   refine ⟨?_, hz, ?_⟩
   · rcases i with ((i | i) | i)
     · exact hp _
-    · have hi := r.has_trans i (hp _) (fun j => (hc j).mono (add_le_add le_rfl r.hU))
-      rw [zero_mul] at hi
-      exact hi
+    · simpa only [hybrid, zero_mul] using
+        r.has_trans i (hp _) (fun j => (hc j).mono (add_le_add le_rfl r.hU))
     · exact hp _
   · rcases i with ((i | i) | i)
     · simpa [mult] using hz.mono r.hH
@@ -211,27 +169,19 @@ lemma bundle_bwd (i : Letter s.m) :
   rw [r.sees_bundle ha]
   refine ⟨?_, (hx _).dvd (dvd_zero _), (hx _).dvd (dvd_zero _)⟩
   rcases i with ((i | i) | i)
-  · refine r.basis_change r.bwd_unit ?_ r.fwd (.inl (.inl i))
-    intro j
-    apply (hx j).mono
+  · refine r.basis_change r.bwd_unit (fun j => (hx j).mono ?_) r.fwd (.inl (.inl i))
     rw [r.bwd_h, r.bwd_h]
     exact add_le_add le_rfl (neg_le_neg (r.fwd_h j).2)
   · exact hx _
   · simp [hybrid, r.z_eq, hx]
 
 /-- Midpoint heights for m. -/
-def hi (i : Letter s.m) : ℝ :=
-  r.d + (r.H - (r.d + r.fwd.h i)) / 2
+def hi (i : Letter s.m) : ℝ := r.d + (r.H - (r.d + r.fwd.h i)) / 2
 
 /-- Midpoint heights for m * mult. -/
-def lo (i : Letter s.m) : ℝ :=
-  r.d + (r.U - r.fwd.h i) / 2
-
-def mid : Read L (fun _ => A) :=
-  Finset.univ.sup fun i => r.bundle i r.d (r.hi i) (r.lo i)
-
-lemma interp_mid :
-    Read.Interp (1 / 2) (r.endpt r.fwd r.m) (r.path r.bwd) (r.mid (L := L)) := by
+def lo (i : Letter s.m) : ℝ := r.d + (r.U - r.fwd.h i) / 2
+def mid : Read L (fun _ => A) := Finset.univ.sup fun i => r.bundle i r.d (r.hi i) (r.lo i)
+lemma interp_mid : Read.Interp (1 / 2) (r.endpt r.fwd r.m) (r.path r.bwd) (r.mid (L := L)) := by
   refine (Read.interp_finset_sup ?_).mono
     (Finset.sup_le fun i _ => r.bundle_fwd i)
     (Finset.sup_le fun i _ => r.bundle_bwd i) le_rfl
@@ -241,16 +191,13 @@ lemma interp_mid :
     (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, lo]; ring))
 
 omit [Fact (¬ CountableInterFilter u.toFilter)] in
-lemma bundle_le_mid (i : Letter s.m) :
-    r.bundle i r.d (r.hi i) (r.lo i) ≤ r.mid (L := L) :=
+lemma bundle_le_mid (i : Letter s.m) : r.bundle i r.d (r.hi i) (r.lo i) ≤ r.mid (L := L) :=
   Finset.le_sup (f := fun i => r.bundle i r.d (r.hi i) (r.lo i)) (Finset.mem_univ i)
-
 lemma base_le_mid (a : Act K s.m) (m : ℕ) (i : Letter s.m) :
     Read.tapMod r.c r.d m (fun x => r.ans a x i) ≤ r.mid (L := L) := by
   refine Read.le_iff.mpr fun W x hx => World.sees_tapMod_of (r.typed_ans _ _) hx.assigns ?_
-  refine (r.recover ?_ a i).dvd (dvd_zero _)
-  intro j
-  exact ((r.sees_bundle hx.assigns).mp (hx.mono (r.bundle_le_mid j))).1
+  exact (r.recover (fun j => ((r.sees_bundle hx.assigns).mp
+    (hx.mono (r.bundle_le_mid j))).1) a i).dvd (dvd_zero _)
 
 def testPrice (i : Letter s.m) : ℝ :=
   r.c.J.mass * ((r.H - r.d) * (finrank ℚ K * log r.M)) -
@@ -260,20 +207,17 @@ def testPrice (i : Letter s.m) : ℝ :=
 lemma ub_letter (i : Letter s.m) :
     (Read.tapMod r.c r.H r.M (fun x => r.ans r.bwd x i)).UB
       (r.mid (L := L)) (Asymptotic.const u (r.testPrice i)) := by
-  obtain ⟨hl, hu⟩ := r.fwd_h i
-  have hH := r.hH
-  have hlo : r.d ≤ r.lo i := by rw [lo]; linarith
-  have hmid : r.lo i ≤ r.hi i := by rw [lo, hi]; linarith
-  have hhi : r.hi i ≤ r.H := by rw [hi]; linarith
+  obtain ⟨hlo, hmid, hhi⟩ : r.d ≤ r.lo i ∧ r.lo i ≤ r.hi i ∧ r.hi i ≤ r.H := by
+    have := r.fwd_h i
+    have := r.hH
+    grind [hi, lo]
   have hd : r.m * r.mult i ∣ r.M := (mul_dvd_mul_left _ (r.mult_dvd i)).trans r.hm
   have hd' : r.m ∣ r.M := (dvd_mul_right ..).trans hd
   have t := r.typed_ans r.bwd i
   -- Raise from the recovered baseline in three intervals, using
   -- precision m*mult, m, and finally no side precision.
-  have raise₁ := Read.tapMod_upgrade (L := L) t hlo r.hM hd
-  have raise₂ := Read.tapMod_upgrade (L := L) t hmid r.hM hd'
-  have raise₃ := Read.tapMod_grow (L := L) t hhi r.hM
-  have raise := raise₃.trans (raise₂.trans (raise₁.sup_right _))
+  have raise := (Read.tapMod_grow (L := L) t hhi r.hM).trans
+    ((Read.tapMod_upgrade t hmid r.hM hd').trans ((Read.tapMod_upgrade t hlo r.hM hd).sup_right _))
   refine (raise.mono le_rfl ?_).weaken ?_
   · have hmid := r.bundle_le_mid (L := L) i
     rw [bundle, sup_le_iff, sup_le_iff] at hmid
@@ -297,10 +241,9 @@ lemma ub_mid :
     have ha := hx.assigns
     rw [r.sees_taps ha] at hx ⊢
     exact r.basis_change r.bwd_unit hx _
-  · unfold path taps
-    refine Finset.sup_le fun i _ => ?_
-    simp only [Act.idle, add_zero]
-    exact r.base_le_mid _ _ _
+  · simpa [path, taps, Act.idle] using
+      (show ∀ i, Read.tapMod r.c r.d 0 (fun x => r.ans .idle x i) ≤ r.mid (L := L)
+        from r.base_le_mid _ _)
 
 omit [Finite X] [Nonempty X] in
 lemma sum_testPrice :
@@ -325,21 +268,15 @@ public theorem polar :
           (r.price r.fwd r.m + r.c.J.mass * ((r.U - r.t) * 2 * finrank ℚ K * log r.T.N)) / 2)) := by
   rw [← r.sum_testPrice]
   exact ⟨_, r.interp_mid, r.ub_mid⟩
-
 end Row
-
 end OAI.NumberTheory.Beal.Calibration.PolarAux
 
 namespace OAI.NumberTheory.Beal.Calibration
-
 section
-
 open ProbeCalculus Cone WindowPrice Spectral PolarAux
 open Real Module OAI.NumberTheory.Transcendence.Arith
-
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
-
 /-- Aggregating interpolations with upgrade allowances. -/
 lemma aggregate {ι : Type} {u : Ultrafilter ι} {L : Series u}
     {X : Type} [Finite X] [Nonempty X] {A : Env X}
@@ -348,8 +285,7 @@ lemma aggregate {ι : Type} {u : Ultrafilter ι} {L : Series u}
       (R j).UB S (Asymptotic.const u (f j)))
     (B : Read L (fun _ => A)) :
     (B ⊔ Finset.univ.sup R).cost ≤
-      (1 / 2 : ℝ) • (B ⊔ Finset.univ.sup P).cost +
-      (1 / 2 : ℝ) • (B ⊔ Finset.univ.sup Q).cost +
+      (1 / 2 : ℝ) • (B ⊔ Finset.univ.sup P).cost + (1 / 2 : ℝ) • (B ⊔ Finset.univ.sup Q).cost +
       Asymptotic.const u (∑ j, f j) := by
   choose S hI hU using h
   rw [map_sum]
@@ -366,8 +302,7 @@ lemma normalize {x y z p q d b : ℝ} (hd : 0 < d)
   field_simp
   linarith
 
-lemma polar_lab (s : Input K) (L : ScaledModel v κ) [L.WindowLaws] :
-    Polar s L.testPrice := by
+lemma polar_lab (s : Input K) (L : ScaledModel v κ) [L.WindowLaws] : Polar s L.testPrice := by
   intro q hq A _ _ S U t T m M H ht hU hH hM hm
   let r (j : A × Fin q) : Row s S.P.env := {
     c := S.P.angle.cut
@@ -396,15 +331,12 @@ lemma polar_lab (s : Input K) (L : ScaledModel v κ) [L.WindowLaws] :
     L.const_testPrice, L.const_testPrice, L.const_testPrice, endpt, endpt, Test.read_add, path]
   exact aggregate (fun j => (r j).polar) _
 
-public theorem polar [Profiles] (s : Input K) (P : System K) :
-    Polar s P.C := by
+public theorem polar [Profiles] (s : Input K) (P : System K) : Polar s P.C := by
   intro q hq A _ _ S U t T m M H ht hU hH hM hm
   refine P.C_transfer.le
     (.add (.const_mul 2 (.sub (.div_const (.cost _) _) (.const _))) (.const _))
     (.add (.sub (.div_const (.cost _) _) (.const _)) (.div_const (.cost _) _)) ?_
-  intro L
-  exact polar_lab s L S U t T m M H ht hU hH hM hm
-
+  exact fun L => polar_lab s L S U t T m M H ht hU hH hM hm
 end
 
 /-- Combine the archimedean moves, width, sweep, polar and taper estimates by selection. -/
@@ -415,5 +347,4 @@ public theorem calibrate {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
   have width := Width.of_saturated P (fun Z h => Segre.saturated P Z h)
   exact Tree.calibration_of_selection (Tree.selection s width (sweepUpper K P))
     (polar s P) (taper P s)
-
 end OAI.NumberTheory.Beal.Calibration

@@ -1,52 +1,35 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cyclic.PrimeSum
 public import OAI.NumberTheory.Beal.Spectral
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.Cyclic.Shape
-
 open Real
-
-/-- Value of discriminating integer n. -/
-def wild (s : Shape) (p : ℕ) : ℝ := if p = s.n then 1 else 0
-
-/-- Value of determinant. -/
-def vd (s : Shape) (p : ℕ) : ℝ :=
-  match s with
-  | .square => s.wild p
+/-- Valuation of the row determinant, equal to the loss in extracting square roots. -/
+def wild (p : ℕ) : ℝ := if p = 2 then 1 else 0
 
 /-- Value of content of a flag row (cyclic matrix at flag root). -/
-def vf (s : Shape) (p : ℕ) (short : Bool) : ℝ :=
-  if short then s.vd p else s.vd p / 2
+def vf (p : ℕ) (short : Bool) : ℝ :=
+  if short then wild p else wild p / 2
 
 /-- Depth in flag coordinates. -/
-def depth (s : Shape) (p : ℕ) (short : Bool) (m : ℝ) : ℝ :=
-  m - s.wild p + s.vd p - 2 * s.vf p short
+def depth (p : ℕ) (short : Bool) (m : ℝ) : ℝ := m - 2 * vf p short
 
 /-- Active sign: short flags near +1. -/
 def ε {R : Type*} [One R] [Neg R] (short : Bool) : R :=
   if short then 1 else -1
 
 /-- Weight estimate per unit in jet parameters c,d. -/
-def score (q σ c d : ℝ) : ℝ :=
-  2 * (exp (-σ / 2) * sqrt q * sqrt (d * (2*c - d)) - c) / (q - 1)
+def score (q σ c d : ℝ) : ℝ := 2 * (exp (-σ / 2) * sqrt q * sqrt (d * (2*c - d)) - c) / (q - 1)
 
 /-- Local estimates available in cyclic height inequality. -/
-inductive Local (s : Shape) (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (gain : ℝ) : Prop where
-  | inactive {m D : ℝ} (h : JExact x m (m - D)) (hD : 0 ≤ D)
-      (hg : gain ≤ min (-s.vd p.val)
-        (s.vd p.val - s.wild p.val - D + |m|/s.n))
+inductive Local (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (gain : ℝ) : Prop where
+  | inactive {m D : ℝ} (h : JExact x m (m - D)) (hg : gain = -wild p.val)
+      (hd : gain ≤ |m|/2 - D)
   | active (short : Bool) {m : ℝ} (c d : ℝ)
-      (h : JExact (x - ε short) m (m - 1))
-      (hm : s.vd p.val < m - s.wild p.val)
-      (hc : c ≤ s.depth p.val short m)
-      (hd : d ≤ s.depth p.val short m - 1)
-      (hd0 : 0 ≤ d)
-      (hdc : d ≤ c)
-      (hg : gain ≤ 2 * s.vf p.val short + score q (s.weightLog short) c d)
+      (h : JExact (x - ε short) m (m - 1)) (hm : wild p.val < m - wild p.val)
+      (hc : c ≤ depth p.val short m) (hd : d ≤ depth p.val short m - 1) (hd0 : 0 ≤ d) (hdc : d ≤ c)
+      (hg : gain ≤ 2 * vf p.val short + score q (weightLog short) c d)
 
 theorem score_scale (q σ c d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
     score q σ (t*c) (t*d) = t * score q σ c d := by
@@ -56,17 +39,12 @@ theorem score_scale (q σ c d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
   ring
 
 theorem score_scale_one (q σ d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
-    score q σ t (t*d) = t * score q σ 1 d := by
-  simpa using score_scale q σ 1 d ht
-
+    score q σ t (t*d) = t * score q σ 1 d := by simpa using score_scale q σ 1 d ht
 end OAI.NumberTheory.Beal.Cyclic.Shape
 
 namespace OAI.NumberTheory.Beal.Cyclic
-
 section
-
-open Real Spectral
-
+open Real Spectral Shape
 def freq (q : ℝ) (hq : 1 < q) : Band where
   lo := q⁻¹
   hi := 1
@@ -81,33 +59,27 @@ structure Credible (F : Flag) (σ q : ℝ) (hq : 1 < q) (g : ℝ) : Prop where
   bound_w : F.w ≤ sqrt q * exp (-σ / 2) * F.c
   bound_g : (q - 1) * g ≤ 2 * (1 - 1 / sqrt q) * F.w
 
-def Shape.penalty (_s : Shape) (F : Flag) : ℝ :=
-  log ((F.α 0 : ℝ)^2 + (F.α 1 : ℝ)^2) / 2
+def Shape.penalty (F : Flag) : ℝ := log ((F.α 0 : ℝ)^2 + (F.α 1 : ℝ)^2) / 2
 
 /-- Height correction at a finite place. -/
-def Shape.corr (s : Shape) {p : ℕ} [Fact p.Prime] (w z : PadicAlgCl p) : ℝ :=
-  log (max 1 ‖z‖) - log (max ‖s.row w z 0‖ ‖s.row w z 1‖)
+def Shape.corr {p : ℕ} [Fact p.Prime] (w z : PadicAlgCl p) : ℝ :=
+  log (max 1 ‖z‖) - log (max ‖row w z 0‖ ‖row w z 1‖)
+def Shape.Witness {p : ℕ} [Fact p.Prime] {q : ℝ} (hq : 1 < q) (w z : PadicAlgCl p) (g : ℝ) : Prop :=
+  corr w z ≤ wild p * log p ∧
+    ∃ F : Flag,
+      F.FitsLocal (row w z) ∧
+      Credible F (penalty F) q hq (g * log p - 2 * corr w z) ∧
+      (0 < F.w → F.cross (row w z) ≠ 0) ∧
+      (p ≠ 2 → ‖z ^ 2 - 1‖ = 1 → ‖z ^ 2 + 1‖ = 1 →
+        g = 0 ∧ F.Null)
 
 def LocalBridge : Prop :=
-  ∀ (s : Shape) (p : Nat.Primes) (q : ℝ) (hq : 1 < q) (w z t : PadicAlgCl p.val)
-    (d : ℝ),
-    s.Root w →
-    z ^ s.n = t → t ≠ 0 → t ≠ 1 → t ≠ -1 →
-    s.Local p q t d →
-    s.corr w z ≤ s.vd p.val * log p.val ∧
-    ∃ F : Flag,
-      F.FitsLocal (s.row w z) ∧
-      Credible F (s.penalty F) q hq (d * log p.val - 2 * s.corr w z) ∧
-      (0 < F.w → F.cross (s.row w z) ≠ 0) ∧
-      (p.val ≠ s.n → ‖t - 1‖ = 1 → ‖t + 1‖ = 1 →
-        d ≤ 0 ∧ (d = 0 → F.Null))
-
+  ∀ (p : Nat.Primes) (q : ℝ) (hq : 1 < q) (w z t : PadicAlgCl p.val) (d : ℝ),
+    Root w → z ^ 2 = t → t ≠ 1 → t ≠ -1 → Local p q t d → Witness hq w z d
 end
 
 open Real Spectral MeasureTheory Set
-
 variable {q : ℝ}
-
 /-- Use logarithmic frequency `t = log u`. -/
 theorem psi_freq (F : Flag) (hq : 1 < q) :
     F.psi (freq q hq) = ∫ t in -log q..0,
@@ -128,15 +100,13 @@ private theorem integral_exp_neg (x a b : ℝ) :
 
 /-- Oriented integral comparison: `g` minorizes `f` up to the crossing,
 majorizes it afterwards. -/
-private theorem up_to_crossing (a b : ℝ) (f g : ℝ → ℝ)
-    (hf : Continuous f) (hg : Continuous g)
+private theorem up_to_crossing (a b : ℝ) (f g : ℝ → ℝ) (hf : Continuous f) (hg : Continuous g)
     (h₁ : ∀ t ≤ b, g t ≤ f t) (h₂ : ∀ t ≥ b, f t ≤ g t) :
     (∫ t in a..b, g t) ≤ ∫ t in a..b, f t := by
   rcases le_total a b with h | h
   · exact intervalIntegral.integral_mono_on h (hg.intervalIntegrable ..)
       (hf.intervalIntegrable ..) (fun t ht ↦ h₁ t ht.2)
-  · rw [intervalIntegral.integral_symm b a, intervalIntegral.integral_symm b a,
-      neg_le_neg_iff]
+  · rw [intervalIntegral.integral_symm b a, intervalIntegral.integral_symm b a, neg_le_neg_iff]
     exact intervalIntegral.integral_mono_on h (hf.intervalIntegrable ..)
       (hg.intervalIntegrable ..) (fun t ht ↦ h₂ t ht.1)
 
@@ -160,26 +130,21 @@ private theorem integral_min (a : ℝ) {x w : ℝ} (hx : 0 < x) (hw : 0 < w) :
     intervalIntegral.integral_add_adjacent_intervals (μ := volume)
       (hf.intervalIntegrable a 0) (hf.intervalIntegrable 0 b)
 
-theorem Credible.zero {F : Flag} (hq : 1 < q) (σ : ℝ)
-    (hw : F.w = 0) (hd : F.d ≤ 0)
-    {g : ℝ} (hg : g ≤ F.d) :
-    Credible F σ q hq g := by
+theorem Credible.zero {F : Flag} (hq : 1 < q) (σ : ℝ) (hw : F.w = 0) (hd : F.d ≤ 0)
+    {g : ℝ} (hg : g ≤ F.d) : Credible F σ q hq g := by
   have hc := F.c_nonneg
   constructor
   · rw [psi_freq, hw, zero_mul, sub_zero]
-    have h (t : ℝ) : min 0 (min (2 * F.c * exp (-t) - 0) (F.d * exp (-t))) =
-        F.d * exp (-t) := by
+    have h (t : ℝ) : min 0 (min (2 * F.c * exp (-t) - 0) (F.d * exp (-t))) = F.d * exp (-t) := by
       have hn := mul_nonpos_of_nonpos_of_nonneg hd (exp_pos (-t)).le
       rw [sub_zero, min_eq_right (hn.trans (by positivity)), min_eq_right hn]
     simp_rw [h]
-    rw [integral_exp_neg, neg_neg, exp_log (zero_lt_one.trans hq), neg_zero, exp_zero,
-      mul_comm F.d]
+    rw [integral_exp_neg, neg_neg, exp_log (zero_lt_one.trans hq), neg_zero, exp_zero, mul_comm F.d]
     exact mul_le_mul_of_nonneg_left hg (by linarith)
   · grind
   · rw [hw]
     positivity
-  · rw [hw, mul_zero]
-    exact mul_nonpos_of_nonneg_of_nonpos (by linarith) (hg.trans hd)
+  · simpa [hw, mul_zero] using mul_nonpos_of_nonneg_of_nonpos (by linarith) (hg.trans hd)
 
 private theorem psi_split (F : Flag) (hq : 1 < q) :
     F.psi (freq q hq) = ((∫ t in -log q..0, min F.w (F.d * exp (-t))) +
@@ -196,15 +161,12 @@ private theorem psi_split (F : Flag) (hq : 1 < q) :
   have h := mul_le_mul_of_nonneg_right F.d_le (exp_pos (-t)).le
   grind
 
-def chosenW (q σ c d : ℝ) : ℝ :=
-  exp (-σ / 2) * sqrt q * sqrt (d * (2*c-d))
-
+def chosenW (q σ c d : ℝ) : ℝ := exp (-σ / 2) * sqrt q * sqrt (d * (2*c-d))
 theorem chosenW_nonneg (q σ c d : ℝ) : 0 ≤ chosenW q σ c d := by
   unfold chosenW; positivity
 
 theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
-    (hw : F.w = chosenW q σ F.c F.d) (hd : 0 ≤ F.d)
-    {g : ℝ} (hg : g ≤ Shape.score q σ F.c F.d) :
+    (hw : F.w = chosenW q σ F.c F.d) (hd : 0 ≤ F.d) {g : ℝ} (hg : g ≤ Shape.score q σ F.c F.d) :
     Credible F σ q hq g := by
   have hq' : 0 < q := zero_lt_one.trans hq
   change g ≤ 2 * (chosenW q σ F.c F.d - F.c) / (q - 1) at hg
@@ -222,14 +184,12 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
     nlinarith [sq_nonneg (F.c - F.d)]
   constructor
   · apply hg.trans
-    have hlog : log F.w =
-        -σ / 2 + log q / 2 + (log F.d + log (2 * F.c - F.d)) / 2 := by
+    have hlog : log F.w = -σ / 2 + log q / 2 + (log F.d + log (2 * F.c - F.d)) / 2 := by
       rw [hw, chosenW, log_mul (by positivity) (by positivity),
         log_mul (by positivity) (by positivity), log_exp, log_sqrt hq'.le,
         log_sqrt (by positivity), log_mul hd.ne' hd'.ne']
     rw [psi_split]
-    linear_combination integral_min (-log q) hd hw' + integral_min (-log q) hd' hw' +
-      2 * F.w * hlog
+    linear_combination integral_min (-log q) hd hw' + integral_min (-log q) hd' hw' + 2 * F.w * hlog
   · exact fun _ ↦ hσ
   · exact hupper
   · apply hg.trans
@@ -238,5 +198,4 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
       exact hupper.trans (mul_le_mul_of_nonneg_right (mul_le_of_le_one_right (by positivity)
         (exp_le_one_iff.mpr (by linarith))) hc)
     linear_combination 2 * hlow
-
 end OAI.NumberTheory.Beal.Cyclic

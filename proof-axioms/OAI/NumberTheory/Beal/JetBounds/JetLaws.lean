@@ -1,17 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.Frobenius
 public import OAI.NumberTheory.Beal.ScaledModel.ProfileClosure
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 open NumberField OAI.NumberTheory.Transcendence.Arith ProbeCalculus Cone Filter Profile
 open scoped Classical
-
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
-
 /-! ### Marker propagation -/
 
 /-- Syntactic supply of two jet layers on the slot's band, through
@@ -23,20 +19,17 @@ inductive ScaledModel.Feeds (L : ScaledModel v κ) (W : World L.series)
   | add {c s t x y} : L.Feeds W c s t x → L.Feeds W c s t y → L.Feeds W c s t (x + y)
   | smul {c s t x} : L.Feeds W c s t x → ∀ a : 𝓞 K, L.Feeds W c s t (a • x)
   | mul {a : Angle} {s : Slot K} {t h} {x y : W.Val (fun _ => 𝓞 K)}
-      (le : 4*t ≤ h)
-      (hx : L.RealizesProfile W (.full a.left) ((a.leaf s.band).up 0 h) (s.σ⁻¹ • x))
+      (le : 4*t ≤ h) (hx : L.RealizesProfile W (.full a.left) ((a.leaf s.band).up 0 h) (s.σ⁻¹ • x))
       (hy : L.RealizesProfile W (.full a.right) ((a.leaf s.band).up 0 h) (s.σ⁻¹ • y)) :
       L.Feeds W a.cut s t (x * y)
 
 /-! ### Unramified taper -/
 
 namespace ScaledModel
-
 /-- One low-energy band, a one-layer and two-layer jet at given
 heights jointly. On bringing the floor up to d, we can still count
 all the capacities above d in every slot simultaneously. -/
-structure TaperPack (L : ScaledModel v κ) (a : Angle) (D : Band)
-    (H : ℝ) (N : ℕ) [NeZero N] where
+structure TaperPack (L : ScaledModel v κ) (a : Angle) (D : Band) (H : ℝ) (N : ℕ) [NeZero N] where
   /-- First height: one layer. Second height: both layers. -/
   jet : Gal(K/ℚ) → ℝ → ℝ → Probe L.series a.mid (fun _ => ModO K N)
   floor τ {t u} : 0 ≤ u → u ≤ t → t ≤ H → Probe.tap 0 ≤ jet τ t u
@@ -91,9 +84,7 @@ structure SweepPack (L : ScaledModel v κ) (c : Cut) (P : Band) (H : ℝ) where
     let tap : Read L.series (fun _ => Env.atom c.J (sweepTile v)) := Read.tap (up h) (fun _ => id)
     (tap ⊔ s.sup (fun i => (jet i H).read (fun _ x => modO N (y x)))).cost =
       tap.cost + Asymptotic.const L.U (c.J.mass * 2 * (∑ i ∈ s, i.band.len) * (H-h))
-
 attribute [instance] SweepPack.ne
-
 /-! ### Portal -/
 
 abbrev overlapCoords (s : Spectral.Input K) := s.Rows ⊕ Fin 2
@@ -112,9 +103,7 @@ structure LeafPack (L : ScaledModel v κ) (hk : 0 < κ) (s : Spectral.Input K)
       (htyped : ∀ i, W.Typed I (x i)) (hfloor : ∀ i, W.At 0 (x i))
       (hp : W.Has probe (fun i w j => modO N (x j i w))) (τ : Gal(K/ℚ)) :
     L.RealizesProfile W (.full I) ((s.band.scale (κ/2) (by positivity)).up 0 t) (τ⁻¹ • x (s.slot τ))
-
 attribute [instance] LeafPack.ne
-
 /-- Overlap between the jet supplied by leaf markers, and flag basis taps. -/
 structure FlagOverlap (L : ScaledModel v κ) (hk : 0 < κ) (s : Spectral.Input K)
     (c : Cut) (d U₀ U loss : ℝ) (N : ℕ) [NeZero N] where
@@ -138,23 +127,19 @@ structure FlagOverlap (L : ScaledModel v κ) (hk : 0 < κ) (s : Spectral.Input K
       (beta : W.HasTapMod c (d+(U₀ - (s.flag v).w/2)) 0
         (∑ j, (s.flag v).β j • x (.inr j))) :
     W.Has (probe.focus c.I 0) (fun i w j => modO N (x j i w))
-
 end ScaledModel
 
 variable [IsGalois ℚ K]
-
 /-! ### Interface -/
 
 class JetAPI (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] : Prop where
   taper {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ) (hk : 0 < κ)
-      (hu : v.abv (discr K) = 1)
-      (a : Angle) (D : Band) (simple : D.hi ≤ v.resPrime.val * D.lo)
+      (hu : v.abv (discr K) = 1) (a : Angle) (D : Band) (simple : D.hi ≤ v.resPrime.val * D.lo)
       (H : ℝ) (pos : 0 < H) (low : H * D.hi ≤ κ * Real.log v.resPrime.val)
       (N : ℕ) [NeZero N] (dvd : v.resPrime.val ^ 2 ∣ N) :
     Nonempty (L.TaperPack a D H N)
   sweep {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ) (hk : 0 < κ)
-      (hu : v.abv (discr K) = 1)
-      (c : Cut) (P : Band) (simple : P.hi ≤ v.resPrime.val * P.lo)
+      (hu : v.abv (discr K) = 1) (c : Cut) (P : Band) (simple : P.hi ≤ v.resPrime.val * P.lo)
       (H : ℝ) (pos : 0 < H) :
     Nonempty (L.SweepPack c P H)
   flagOverlap (s : Spectral.Input K) (v : FinPlace K)
@@ -168,16 +153,14 @@ class JetAPI (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] : Prop where
         Nonempty (L.FlagOverlap hk s c d U₀ U loss N))
   /-- Frobenius shift of ordinary windows at low energy. -/
   realizesProfile_frob {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} (hk : 0 < κ)
-      (hu : v.abv (discr K) = 1)
-      {g : ℝ → ℝ} (hg : Window 0 g)
+      (hu : v.abv (discr K) = 1) {g : ℝ → ℝ} (hg : Window 0 g)
       (low : ∀ r, 0 < r → r * g r ≤ κ * Real.log v.resPrime.val)
       {W : World L.series} {c : Cut} {x : W.Val (fun _ => 𝓞 K)} :
     L.RealizesProfile W c (fun r => g (v.resPrime.val * r)) x →
     L.RealizesProfile W c g (frob v • x)
   /-- Frobenius shift of marker supplies: twice the energy budget. -/
   feeds_frob {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} (hk : 0 < κ)
-      (hu : v.abv (discr K) = 1)
-      {g : ℝ → ℝ} (hg : Window 0 g)
+      (hu : v.abv (discr K) = 1) {g : ℝ → ℝ} (hg : Window 0 g)
       {s : Slot K} {a t : ℝ} (ha : 0 ≤ a) (ht : a ≤ t)
       (low : ∀ r, 0 < r → r * (g r - a) ≤ κ * (2 * Real.log v.resPrime.val))
       (le : ∀ r, 0 < r → g (v.resPrime.val * r) ≤ s.band.up a t r)
@@ -186,12 +169,10 @@ class JetAPI (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] : Prop where
     L.RealizesProfile W c g (frob v • s.σ⁻¹ • x)
   /-- Saturation of ordinary windows on conjugates. -/
   covers {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} (hk : 0 < κ)
-      (hu : v.abv (discr K) = 1)
-      {ι : Type} [Finite ι] {D : ι → Band} {t : ℝ} (ht : 0 ≤ t)
+      (hu : v.abv (discr K) = 1) {ι : Type} [Finite ι] {D : ι → Band} {t : ℝ} (ht : 0 ≤ t)
       (cover : ∀ r : ℝ, 0 < r → ∃ (i : ι) (n : ℤ), (v.resPrime.val : ℝ)^n * r ∈ D i)
       (low : ∀ i, t * (D i).hi ≤ κ * Real.log v.resPrime.val)
       {W : World L.series} {I : Sector} {x : W.Val (fun _ => 𝓞 K)} :
     (∀ (σ : Gal(K/ℚ)) i, L.RealizesProfile W (.full I) ((D i).up 0 t) (σ • x)) →
     W.At (up t) (fun i w => modO v.resPrime.val (x i w))
-
 end OAI.NumberTheory.Beal

@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Calibration.SweepInstantiate
 public import OAI.NumberTheory.Beal.WindowPrice.Standard
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
@@ -9,30 +8,21 @@ import OAI.NumberTheory.Beal.Packet.Bounds
 public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
-
 namespace OAI.NumberTheory.Beal.Calibration
 open Cone ProbeCalculus
-
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A J : Type}
-
 namespace SweepData
-
 open OAI.NumberTheory.Transcendence.Arith Sweep WindowPrice
-
 variable [Fintype A] [DecidableEq A] [Fintype J]
 variable {s : SweepData K q A J} {g : Rate}
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ}
-
 variable (r : L.SweepPack s.P.angle.cut (span g) (g.r 12000))
-
 @[expose] def tags : s.Tags L.series where
   N := r.N
   probe j := r.jet (s.reb j).slot
   markers := (s.P.markers s.slots s.top).read L
 
-private def slotEmb (hs : s.Valid g) : J ↪ Slot K :=
-  ⟨fun j => (s.reb j).slot, hs.slot_injective⟩
-
+private def slotEmb (hs : s.Valid g) : J ↪ Slot K := ⟨fun j => (s.reb j).slot, hs.slot_injective⟩
 private theorem joint (hs : s.Valid g) (a : A) :
     (s.atomTap (tile v) L.series ⊔ (tags r).single (tile v) (g.r 12000) a).cost =
       (s.atomTap (tile v) L.series).cost +
@@ -50,8 +40,7 @@ private theorem joint (hs : s.Valid g) (a : A) :
     obtain ⟨j, _, rfl⟩ := Finset.mem_map.mp hj
     exact hs.slot_disjoint (fun hij => hne (congrArg _ hij))
   have h := r.joint (tile v).play (ModO.modO_rep _) hle hd hs.base_nonneg hs.base.2
-  simp only [b, Finset.sup_map, Finset.sum_map, Angle.cut_J,
-    Angle.mass_mid, mul_assoc] at h
+  simp only [b, Finset.sup_map, Finset.sum_map, Angle.cut_J, Angle.mass_mid, mul_assoc] at h
   simp only [← Finset.sum_mul, ← Finset.mul_sum, mul_assoc]
   exact h
 
@@ -59,13 +48,11 @@ private theorem marker_bound [L.WindowLaws] (hs : s.Valid g) :
     ((s.P.markers s.slots s.top).read L).Bound (s.basal L.series)
       (Asymptotic.const L.U s.markerCost) := by
   refine Read.UB.bound (Read.UB.mono ?_ le_rfl (s.P.read_markers_le_tap L s.slots))
-  simp only [hs.markers_eq, Test.read_sum, markerCost, Finset.mul_sum,
-    map_sum, ← mul_assoc]
+  simp only [hs.markers_eq, Test.read_sum, markerCost, Finset.mul_sum, map_sum, ← mul_assoc]
   exact Read.ub_finset_sup fun _ _ =>
     Read.ub_finset_sup fun _ _ => s.P.read_marker_ub L _ _ hs.base_le_top
 
-theorem tags_valid [L.WindowLaws] (hs : s.Valid g) :
-    (tags r).Valid (tile v) (g.r 12000) where
+theorem tags_valid [L.WindowLaws] (hs : s.Valid g) : (tags r).Valid (tile v) (g.r 12000) where
   markers := marker_bound hs
   supply {W x} hx {a j} ha {d} hd i := by
     have hread := (s.P.sees_markers).mp hx
@@ -81,6 +68,5 @@ theorem tags_valid [L.WindowLaws] (hs : s.Valid g) :
   defect j d hd := by
     refine (r.defect _ (hs.slot_le j) (hs.base_nonneg.trans hd.1) hd.2 le_rfl).le.trans ?_
     simp [band, mul_assoc]
-
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

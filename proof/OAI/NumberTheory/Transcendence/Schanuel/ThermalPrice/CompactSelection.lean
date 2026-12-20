@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Topology.Algebra.InfiniteSum.Real
 public import Mathlib.Tactic.Linarith
 
@@ -16,9 +15,7 @@ Convolution supplies the additivity trick.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice
-
 structure ScoreSystem (A : Type*) [AddCommMonoid A] (X : Type*) where
   shift : A → X → X
   base (x) : shift 0 x = x
@@ -28,9 +25,7 @@ structure ScoreSystem (A : Type*) [AddCommMonoid A] (X : Type*) where
   win {f} : f ∈ score → ∃ x, 0 ≤ f x
 
 namespace ScoreSystem
-
 variable {A : Type*} [AddCommMonoid A] {X : Type*} (E : ScoreSystem A X)
-
 /-- Spendable: some sum of translates, up to arbitrarily small
 error per term, dominates a score function. -/
 def ScoreApprox (f : X → ℝ) : Prop :=
@@ -52,7 +47,7 @@ lemma add {f g} (hf : E.ScoreApprox f) (hg : E.ScoreApprox g) : E.ScoreApprox (f
       (E.score.sum_mem fun _ _ => E.stable hG _), fun x => ?_⟩
   simp only [Pi.add_apply, Finset.sum_apply, Function.comp_apply]
   refine (add_le_add (Finset.sum_le_sum fun _ _ => fF _) (Finset.sum_le_sum fun _ _ => gG _)).trans
-      ?_
+    ?_
   rw [Finset.sum_comm, Fintype.sum_prod_type, ← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun i _ => ?_
   rw [← Finset.sum_add_distrib]
@@ -61,7 +56,6 @@ lemma add {f g} (hf : E.ScoreApprox f) (hg : E.ScoreApprox g) : E.ScoreApprox (f
   exact le_of_eq (by ring)
 
 variable [TopologicalSpace X] [CompactSpace X]
-
 lemma pick {f} (cf : Continuous f) (hf : E.ScoreApprox f) : ∃ x, 0 ≤ f x := by
   obtain ⟨y,_⟩ := E.win E.score.zero_mem
   obtain ⟨x,_,hx⟩ := isCompact_univ.exists_isMaxOn ⟨y,trivial⟩ cf.continuousOn
@@ -101,7 +95,5 @@ theorem saturate {f} (cf : Continuous f) (hf : E.ScoreApprox f) :
   have := h _ (E.penalties.nsmul_mem hg n)
   rw [Pi.smul_apply, nsmul_eq_mul] at this
   linarith
-
 end ScoreSystem
-
 end OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice

@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
@@ -15,26 +14,18 @@ summation along each fiber; weights are consistent by histogram.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
 open Tensor TensorPrice
 open scoped Classical
-
 set_option maxHeartbeats 50000
-
 variable {K S X Y : Type} [Field K] [Fintype X] [Fintype Y]
-
 /-- Price bound, required only on nonzero tensors. -/
-def AtMost (p : Price K S) (x : Obj K S) (b : ℝ) : Prop :=
-  x ≠ 0 → p x ≤ b
+def AtMost (p : Price K S) (x : Obj K S) (b : ℝ) : Prop := x ≠ 0 → p x ≤ b
 
 variable {p : Price K S} {x : Obj K S} {b b' : ℝ}
   {I : Type} [Finite I] {L : Layout S X} {g : I → S}
 
-lemma AtMost.mono (h : AtMost p x b) (le : b ≤ b') : AtMost p x b' :=
-  fun hx => (h hx).trans le
-
+lemma AtMost.mono (h : AtMost p x b) (le : b ≤ b') : AtMost p x b' := fun hx => (h hx).trans le
 lemma AtMost.prod {x : Y → Obj K S} {b : Y → ℝ} (h : ∀ i, AtMost p (x i) (b i)) :
     AtMost p (∏ i, x i) (∑ i, b i) := by
   intro hn
@@ -58,8 +49,7 @@ lemma AtMost.sum (hg : L.supp ⊆ Set.range g)
   obtain ⟨j, hj⟩ := Price.summation p L v g hg
   refine hj.trans (add_le_add_left ?_ _)
   by_cases e : (Raw.of L (v j)).obj = 0
-  · rw [e, p.zero]
-    exact (p.nonneg _).trans (h i hi)
+  · simpa [e, p.zero] using (p.nonneg _).trans (h i hi)
   · exact h j e
 
 private lemma tally [DecidableEq Y] {n : ℕ} (f : Fin n → Y) (j : Y → ℤ) :
@@ -67,12 +57,10 @@ private lemma tally [DecidableEq Y] {n : ℕ} (f : Fin n → Y) (j : Y → ℤ) 
   rw [← Fintype.sum_fiberwise f]
   refine Finset.sum_congr rfl fun y _ => ?_
   dsimp only [wordType]
-  rw [Nat.card_eq_fintype_card, ← Finset.card_univ, ← nsmul_eq_mul,
-    ← Finset.sum_const]
+  rw [Nat.card_eq_fintype_card, ← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
   exact Finset.sum_congr rfl fun i _ => congrArg j i.property
 
-private lemma fiber_le {n : ℕ} (a : Bool → Fin (n+1)) :
-    bits {f // wordType f = a} ≤ n := by
+private lemma fiber_le {n : ℕ} (a : Bool → Fin (n+1)) : bits {f // wordType f = a} ≤ n := by
   rcases isEmpty_or_nonempty {f // wordType f = a} with he | h
   · simp [bits]
   rw [bits_le_iff, Real.rpow_natCast]
@@ -83,8 +71,7 @@ private lemma fiber_le {n : ℕ} (a : Bool → Fin (n+1)) :
 budgets for one bit of summation (width on the pricing side, one on the
 size side) per copy. -/
 theorem PowerBound.binary [NumberField K] [Places K]
-    {D : Type*} {P : WeightedPrices K S D} {v : X → K} {u : LocalIndex K → ℝ}
-    {a : ℝ} {b : D → ℝ}
+    {D : Type*} {P : WeightedPrices K S D} {v : X → K} {u : LocalIndex K → ℝ} {a : ℝ} {b : D → ℝ}
     (hv : IntegralEntries v) (hg : L.supp ⊆ Set.range g) (hu : tax u ≤ a)
     (split : ∀ t, ∃ (w : Bool → X → K) (j : Bool → ℤ),
       v = ∑ i, w i ∧
@@ -122,5 +109,4 @@ theorem PowerBound.binary [NumberField K] [Places K]
         mul_sub] using AtMost.pi (fun i => (e (f.val i)).2 k)
     have est := AtMost.sum ((L.supp_pow n).trans hg) each hn
     linarith only [est, mul_le_mul_of_nonneg_left low ((P.price k).width_nonneg g)]
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

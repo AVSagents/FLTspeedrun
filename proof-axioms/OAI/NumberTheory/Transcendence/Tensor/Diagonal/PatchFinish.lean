@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchStraighten
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
@@ -15,18 +14,12 @@ locality. We use s ≤ 4K and a polygon of 4K sites.
 
 noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 namespace Patch
-
 section
 open Crossing
-
 variable {N w : ℕ} {X : Space}
-
 def hit (i : ℕ) (p : ℕ) : ℕ := if i = p then 1 else 0
-
-theorem Web.link (W : Web N X)
-    {i j : ℕ} (hi : i < N) (hj : j < N)
+theorem Web.link (W : Web N X) {i j : ℕ} (hi : i < N) (hj : j < N)
     {a b : X.el → Msg w} (ha : Local i a) (hb : Local j b) :
     ∃ V : Web N X,
       (∀ z, V.Ok z ↔ W.Ok z ∧ send (a z) = send (b z)) ∧
@@ -36,14 +29,11 @@ theorem Web.link (W : Web N X)
   · obtain ⟨V,ok,cost⟩ := this hj hi hb ha (by omega)
     exact ⟨V,fun z => by rw [eq_comm]; simpa [send_inj.eq_iff] using ok z,
       fun p => by rw [add_comm (hit p i)]; exact cost p⟩
-  obtain ⟨V,ok,cost⟩ := W.add (e := ⟨i,j,h,hj⟩)
-    ⟨_,_,_,ha.post (pack ..),hb.post (pack ..)⟩
+  obtain ⟨V,ok,cost⟩ := W.add (e := ⟨i,j,h,hj⟩) ⟨_,_,_,ha.post (pack ..),hb.post (pack ..)⟩
   exact ⟨V,by simpa [Strand.Ok] using ok, fun _ => cost _⟩
 
 variable {I : Type}
-
-theorem few_hits {f : I → Dart ℕ} (hf : Function.Injective f)
-    (s : Finset I) (p : ℕ) :
+theorem few_hits {f : I → Dart ℕ} (hf : Function.Injective f) (s : Finset I) (p : ℕ) :
     ∑ i ∈ s, hit p (f i).1 ≤ 4 := by
   let t := s.filter (fun i => p = (f i).1)
   have inj : Function.Injective (fun i : t => (f i).2) := fun i j e =>
@@ -68,8 +58,7 @@ theorem Web.links (W : Web N X) (s : Finset I)
     obtain ⟨V,ok,cost⟩ := this
     refine ⟨V,ok,fun p => ?_⟩
     rw [cost,Finset.sum_add_distrib, show 16*w = (w+w)*(4+4) by omega]
-    exact add_le_add le_rfl (Nat.mul_le_mul_left _
-      (add_le_add (few_hits hf s p) (few_hits hg s p)))
+    exact add_le_add le_rfl (Nat.mul_le_mul_left _ (add_le_add (few_hits hf s p) (few_hits hg s p)))
   induction s using Finset.induction_on with
   | empty => exact ⟨W, by simp, by simp⟩
   | @insert i s hi ih =>
@@ -80,14 +69,12 @@ theorem Web.links (W : Web N X) (s : Finset I)
     · grind
 
 variable {V : Type} [Finite V] {s K : ℕ}
-
 theorem leg_bound (hK : Nat.card V ≤ K)
     {leg : Fin s → Dart V} (hinj : Function.Injective leg) : s ≤ 4*K := by
   have := Nat.card_le_card_of_injective _ hinj
   grind [Nat.card_prod, Nat.card_fin]
 
-theorem initial (hK : Nat.card V ≤ K)
-    (G : Map V) (r : V → LocalRule) (hr : ∀ v, (r v).Small w)
+theorem initial (hK : Nat.card V ≤ K) (G : Map V) (r : V → LocalRule) (hr : ∀ v, (r v).Small w)
     (leg : Fin s → Dart V) (hinj : Function.Injective leg) :
     ∃ P : Polygon (4*K) w s, P.Small K ∧
       ∀ x, P.eval x = G.partition r leg (encode x) := by
@@ -133,15 +120,12 @@ theorem initial (hK : Nat.card V ≤ K)
   refine ⟨P, ⟨?_, ?_, ?_⟩, fun x => ?_⟩
   · rw [Fintype.card_eq_nat_card]
     refine (LocalRule.card_states hr).trans (Nat.pow_le_pow_right (by decide) ?_)
-    rw [mul_comm K]
-    exact Nat.mul_le_mul_left _ hK
-  · intro z
-    exact (LocalRule.abs_prod_wt hr z.2).trans (one_le_pow₀ (by decide))
+    simpa [mul_comm K] using Nat.mul_le_mul_left _ hK
+  · exact fun z => (LocalRule.abs_prod_wt hr z.2).trans (one_le_pow₀ (by decide))
   · grind
   · change (∑ y : Ω.el, if W.Ok (x,y) then g (x,y) else 0) = _
     simp only [matched]
     exact (G.partition_eq ..).symm
-
 end
 
 /-!
@@ -157,9 +141,7 @@ section
 open Finset
 open scoped ComplexConjugate Real Classical
 variable {X I G : Type} [Fintype X] [Fintype I] [Fintype G]
-
 private def phase (t : ℝ) := Complex.exp ((t:ℂ) * (2 * ↑π * Complex.I))
-
 private lemma pha_add (x y : ℝ) : phase (x+y) = phase x * phase y := by
   simp [phase, add_mul, Complex.exp_add]
 
@@ -169,12 +151,9 @@ private lemma pha_nat (x : ℝ) (n : ℕ) : phase (n*x) = phase x ^ n := by
 private lemma pha_neg (x : ℝ) : phase (-x) = conj (phase x) := by
   simp [phase, ← Complex.exp_conj,map_ofNat]
 
-private lemma pha_norm (x : ℝ) : ‖phase x‖ = 1 := by
-  simp [phase, Complex.norm_exp]
-
+private lemma pha_norm (x : ℝ) : ‖phase x‖ = 1 := by simp [phase, Complex.norm_exp]
 private lemma pha_near (x : ℝ) : |x - round x| ≤ ‖phase x - 1‖ := by
-  have h := Real.le_sin_mul (by positivity : 0 ≤ 2 * |x - round x|)
-    (by linarith [abs_sub_round x])
+  have h := Real.le_sin_mul (by positivity : 0 ≤ 2 * |x - round x|) (by linarith [abs_sub_round x])
   have he : phase x = Complex.exp (Complex.I * ((2 * π * (x - round x) : ℝ) : ℂ)) := by
     rw [show (Complex.I * ((2 * π * (x - round x) : ℝ) : ℂ)) =
         ((x:ℂ) * (2 * ↑π * Complex.I)) - (round x:ℂ) * (2 * ↑π * Complex.I) by push_cast; ring,
@@ -191,7 +170,6 @@ private lemma pha_near (x : ℝ) : |x - round x| ≤ ‖phase x - 1‖ := by
 
 /-- Unnormalized Fejér kernel for a phase measured in turns. -/
 private def ker (T : ℕ) (t : ℝ) : ℝ := ‖∑ i ∈ range T, phase t ^ i‖^2
-
 private lemma ker_le (T : ℕ) (t : ℝ) : ker T t * ‖phase t - 1‖ ^ 2 ≤ 4 := by
   rw [ker, ← mul_pow, ← norm_mul, geom_sum_mul]
   have h := norm_sub_le (phase t ^ T) 1
@@ -223,8 +201,7 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
       (f : X → ℤ) (hf : ∀ x, |f x| ≤ (T:ℤ)) (hz : ∀ y ∈ insert x s, f y = 0) :
       (T:ℝ) * m s f ≤ m (insert x s) f := by
     let g (i j : ℕ) (y : X) := f y + if y=x then ((i:ℤ)-j) else 0
-    have expansion : m (insert x s) f =
-        ∑ i ∈ range T, ∑ j ∈ range T, m s (g i j) := by
+    have expansion : m (insert x s) f = ∑ i ∈ range T, ∑ j ∈ range T, m s (g i j) := by
       unfold m
       conv_rhs =>
         enter [2, i]; rw [Finset.sum_comm]
@@ -279,12 +256,10 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
       ∑ _ : X, ∑ c, p univ c := sum_le_sum fun x _ => by
     simpa using growth (univ.erase x) x (by simp)
   exact (mul_le_mul_of_nonneg_left a (show (0:ℝ) ≤ 4 * (Q:ℝ)^2 by positivity)).trans_eq
-      (by simp; ring)
+    (by simp; ring)
 
 private lemma phase_sum {S : Type} [Fintype S] (f : S → ℝ) :
-    phase (∑ x, f x) = ∏ x, phase (f x) := by
-  simp [phase,Complex.exp_sum,Finset.sum_mul]
-
+    phase (∑ x, f x) = ∏ x, phase (f x) := by simp [phase,Complex.exp_sum,Finset.sum_mul]
 private lemma ortho (N : ℕ) (hp : 0 < N) (a : ℤ) (ha : |(a:ℝ)| < N) (hz : a ≠ 0) :
     ∑ i : Fin N, phase ((-(a:ℝ)) / N) ^ i.val = 0 := by
   let x := -(a:ℝ) / N
@@ -293,10 +268,11 @@ private lemma ortho (N : ℕ) (hp : 0 < N) (a : ℤ) (ha : |(a:ℝ)| < N) (hz : 
     have hn := pha_near x
     rw [h,norm_zero,abs_nonpos_iff] at hn
     have ne : x ≠ 0 := by
-      unfold x; exact div_ne_zero (by exact neg_ne_zero.mpr (by exact_mod_cast hz)) (by positivity)
+      unfold x
+      exact div_ne_zero (neg_ne_zero.mpr (by exact_mod_cast hz)) (by positivity)
     have hs : |x| < 1 := by
-      unfold x;
-        rwa [abs_div,abs_neg,abs_of_pos (by positivity : (0:ℝ)<N),div_lt_one (by positivity)]
+      unfold x
+      rwa [abs_div, abs_neg, abs_of_pos (by positivity : (0:ℝ)<N), div_lt_one (by positivity)]
     rw [sub_eq_zero.mp hn] at hs ne
     have z : |round x| < 1 := by exact_mod_cast hs
     apply ne
@@ -324,8 +300,7 @@ private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : 
   let N := univ.sup freq + 1
   have hn : 0 < N := Nat.succ_pos _
   let _ : NeZero N := ⟨hn.ne'⟩
-  let L (c : I → Fin N) (x : X) :=
-    r * (Y x:ℝ) / Q - ∑ i, ((c i).val:ℝ) / N * w i x
+  let L (c : I → Fin N) (x : X) := r * (Y x:ℝ) / Q - ∑ i, ((c i).val:ℝ) / N * w i x
   obtain ⟨c,hc⟩ := simultaneous L hq weight (by
     intro f hf
     let a i := ∑ x, f x * w i x
@@ -361,8 +336,7 @@ private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : 
       simpa using mul_le_of_le_one_right (show (0:ℝ) ≤ Q by positivity) (hu i)))
   · have hs : |∑ i, d i * w i x| ≤ M := by
       refine (abs_sum_le_sum_abs ..).trans ((sum_le_sum (fun i _ => ?_)).trans (size x))
-      rw [abs_mul,abs_of_nonneg (hd i)]
-      exact mul_le_of_le_one_left (abs_nonneg _) (hu i)
+      simpa only [abs_mul,abs_of_nonneg (hd i)] using mul_le_of_le_one_left (abs_nonneg _) (hu i)
     have ht : |r * (Y x:ℝ)/Q| ≤ M := by
       rw [abs_div,abs_of_pos (by positivity : 0 < (Q:ℝ)),div_le_iff₀ (by positivity),
         mul_comm M, abs_mul, abs_of_nonneg (Nat.cast_nonneg r)]
@@ -371,8 +345,7 @@ private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : 
     have hr := abs_sub_round (L c x)
     rw [abs_le] at hL hr ⊢
     constructor <;> linarith
-  · have h := (mul_le_mul_of_nonneg_left ((pha_near _).trans (hc x))
-      (show 0 ≤ (Q:ℝ) by positivity))
+  · have h := (mul_le_mul_of_nonneg_left ((pha_near _).trans (hc x)) (show 0 ≤ (Q:ℝ) by positivity))
     rw [mul_inv_cancel₀ (by positivity : (Q:ℝ) ≠ 0)] at h
     have err : |∑ i, (Q*d i - ⌊Q*d i⌋) * w i x| ≤ M := by
       refine (abs_sum_le_sum_abs ..).trans ((sum_le_sum (fun i _ => ?_)).trans (size x))
@@ -385,11 +358,9 @@ private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : 
     simp only [L,d,sub_mul,sum_sub_distrib,mul_assoc,← mul_sum,mul_sub,
       mul_div_cancel₀ _ (show (Q:ℝ) ≠ 0 by positivity),abs_of_pos (show 0 < (Q:ℝ) by positivity)]
     ring
-
 end
 
 variable {K M L H w s B : ℕ}
-
 private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
     (ha : P.Spans (8*K+2*(L+H)+3) (w/2) B) (hp : P.Small K)
     (hs : s ≤ 4*K) (hw : 0 < w) (hm : (B+2*K+1)*w+2 ≤ M*w) :
@@ -428,7 +399,7 @@ private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
   have hr : 2^(L*w) ≤ Q := Nat.pow_le_pow_right (by decide) (by unfold q; rw [add_mul]; omega)
   obtain ⟨b,hb',close⟩ := quantize t P.eval _ hr (by unfold Q; positivity)
     (one_le_pow₀ (by norm_num)) size target weight
-        (fun f hf => test f (fun x => by exact_mod_cast hf x))
+      (fun f hf => test f (fun x => by exact_mod_cast hf x))
   choose z hz hy using close
   let y (x) := 2^(L*w) * P.eval x - ∑ i, b i * t i x - 2^q * z x
   have bound : 4 * (2:ℝ)^m ≤ 2^(M*w) := by
@@ -452,8 +423,7 @@ private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
     grind only
   · grind
 
-theorem edge_expansion (hs : 0 < s) (hsK : s ≤ 4*K)
-    (τ : Bdy w s → ℤ) (b : ∀ x, |τ x| ≤ 2^(M*w))
+theorem edge_expansion (hs : 0 < s) (hsK : s ≤ 4*K) (τ : Bdy w s → ℤ) (b : ∀ x, |τ x| ≤ 2^(M*w))
     (e : ℤ) (he : e = -((L*w : ℕ) : ℤ) ∨ e = ((H*w : ℕ) : ℤ)) :
     ∃ t : Fin (M*w+1) → Piece s,
       (∀ i, (t i).Bounds K M L H w ∧ (t i).supported w) ∧
@@ -474,11 +444,9 @@ theorem edge_expansion (hs : 0 < s) (hsK : s ≤ 4*K)
   · rw [te, neg_mul]; omega
   · rw [te, add_mul]; omega
   · grind
-
 end Patch
 
 open Patch Filter
-
 public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
   classical
   intro cross K
@@ -490,8 +458,7 @@ public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
     with w straighten hw hsize grow
   intro V _ hK G r hr s hs leg hinj _
   have hsK := leg_bound hK hinj
-  have hm : (B+2*K+1)*w+2 ≤ M*w := by
-    grind
+  have hm : (B+2*K+1)*w+2 ≤ M*w := by grind
   obtain ⟨P,hp,pe⟩ := initial hK G r hr leg hinj
   obtain ⟨I,_,v,y,z,hc,ht,hv,hy,hz,dec⟩ :=
     (straighten s hs hsK P hp).digits (L:=L) (H:=H) hp hsK hw hm
@@ -535,10 +502,8 @@ public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
       field_simp
       linarith
     · have hn : G.partition r leg x = 0 := by
-        refine finsum_eq_zero_of_forall_eq_zero fun a => ite_eq_right fun h => hx ?_
-        intro i
+        refine finsum_eq_zero_of_forall_eq_zero fun a => ite_eq_right fun h => hx fun i => ?_
         rw [← h.leg]
         exact ⟨(hr _).fst _ _,(hr _).snd _ _⟩
       simp [hn, fun i => (hu i).2 x hx]
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

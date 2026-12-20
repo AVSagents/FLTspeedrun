@@ -1,20 +1,15 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.LocalModel
 public import OAI.NumberTheory.Beal.Bose.SeedBasic
 import Mathlib.Algebra.Group.TransferInstance
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.LocalModel
 open Filter Polynomial
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable (L : LocalModel B p)
-
 section split
-
 open Finset
 variable {D : Type} [Fintype D] {x : D → B} {P : Polynomial B}
-
 private structure Good (P : Polynomial B) (x : D → B) : Prop where
   monic : P.Monic
   deg : P.natDegree = Fintype.card D
@@ -26,7 +21,6 @@ private structure Good (P : Polynomial B) (x : D → B) : Prop where
 namespace Good
 variable {L} (h : Good L P x)
 include h
-
 private theorem split : P = ∏ i, (X - C (x i)) := by
   refine eq_of_monic_of_dvd_of_natDegree_le
     (monic_prod_of_monic _ _ fun _ _ => monic_X_sub_C _) h.monic
@@ -39,10 +33,8 @@ private theorem sep : Pairwise fun i j => L.av (x i - x j) = 1 := by
   classical
   have e := h.der i
   rw [h.split, ← mul_prod_erase univ _ (mem_univ i), derivative_mul] at e
-  have e' : ∏ k ∈ univ.erase i, L.av (x i - x k) = 1 := by
-    simpa [eval_prod] using e
-  have le (k : D) : L.av (x i - x k) ≤ 1 :=
-    L.av_le_one (L.O.sub_mem (h.mem i) (h.mem k))
+  have e' : ∏ k ∈ univ.erase i, L.av (x i - x k) = 1 := by simpa [eval_prod] using e
+  have le (k : D) : L.av (x i - x k) ≤ 1 := L.av_le_one (L.O.sub_mem (h.mem i) (h.mem k))
   refine le_antisymm (le j) ?_
   rw [← e', ← mul_prod_erase _ _ (mem_erase.mpr ⟨hij.symm, mem_univ j⟩)]
   exact mul_le_of_le_one_right (L.av.nonneg _) (prod_le_one₀ (fun _ _ => L.av.nonneg _)
@@ -60,31 +52,25 @@ private theorem close {z : B} (hz : L.av (P.eval z) < 1) :
   rw [prod_eq_single i]
   · intro j _ hji
     rw [← sub_add_sub_cancel z (x i) (x j),
-      L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _)
-          (by rwa [h.sep hji.symm]), h.sep hji.symm]
+      L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _) (by rwa [h.sep hji.symm]),
+        h.sep hji.symm]
   · simp
-
 end Good
 end split
 
 section Teich
-
 open Seed
 variable {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
 variable (emb : A →+* B) (n : ℕ)
-
 omit [CharZero B] in
-private theorem teich_integral' (i : Fin (q p n)) :
-    IsIntegral ℤ (emb (teich A i)) :=
+private theorem teich_integral' (i : Fin (q p n)) : IsIntegral ℤ (emb (teich A i)) :=
   (teich_integral A i).map emb.toIntAlgHom
 
 omit [CharZero B] in
-private theorem teich_pow' (i : Fin (q p n)) :
-    emb (teich A i) ^ q p n = emb (teich A i) := by
+private theorem teich_pow' (i : Fin (q p n)) : emb (teich A i) ^ q p n = emb (teich A i) := by
   rw [← map_pow, teich_pow]
 
-private theorem teich_good :
-    Good L (X ^ q p n - X) (fun i : Fin (q p n) => emb (teich A i)) where
+private theorem teich_good : Good L (X ^ q p n - X) (fun i : Fin (q p n) => emb (teich A i)) where
   monic := (monic_X_pow _).sub_of_left (by simpa using one_lt_q p n)
   deg := by
     rw [natDegree_sub_eq_left_of_natDegree_lt (by simpa using one_lt_q p n)]
@@ -104,9 +90,7 @@ private theorem teich_good :
     · rw [map_mul, L.av.map_neg, map_one]
       exact lt_of_le_of_lt (mul_le_of_le_one_right (L.av.nonneg _) h) hq
 
-public theorem teich_mem (i : Fin (q p n)) : emb (teich A i) ∈ L.O :=
-  (L.teich_good emb n).mem i
-
+public theorem teich_mem (i : Fin (q p n)) : emb (teich A i) ∈ L.O := (L.teich_good emb n).mem i
 public theorem teich_sep :
     Pairwise fun i j : Fin (q p n) => L.av (emb (teich A i) - emb (teich A j)) = 1 :=
   (L.teich_good emb n).sep
@@ -134,19 +118,14 @@ public theorem teich_add (i j : Fin (q p n)) :
   let c (i : Fin (q p n)) := emb (teich A i)
   obtain ⟨k, hk⟩ := (L.teich_good emb n).close
     (lt_of_le_of_lt (L.teich_add_aux emb n i j) L.av_p_lt)
-  have hv : L.av (c i + c j - c k) ≤ L.av p.val :=
-    hk.trans_le (L.teich_add_aux emb n i j)
-  have ha (i : Fin (q p n)) : IsAlgebraic ℚ (c i) :=
-    (teich_integral' emb n i).tower_top.isAlgebraic
+  have hv : L.av (c i + c j - c k) ≤ L.av p.val := hk.trans_le (L.teich_add_aux emb n i j)
+  have ha (i : Fin (q p n)) : IsAlgebraic ℚ (c i) := (teich_integral' emb n i).tower_top.isAlgebraic
   refine ⟨k, (c i + c j - c k) / p.val, L.mem_O_of_alg ?_ ?_, ?_⟩
-  · rw [map_div₀]
-    exact (div_le_one L.av_p_pos).mpr hv
+  · simpa [map_div₀] using (div_le_one L.av_p_pos).mpr hv
   · rw [div_eq_mul_inv]
-    exact (((ha i).add (ha j)).sub (ha k)).mul
-      (isIntegral_natCast (R := ℚ) _).isAlgebraic.inv
+    exact (((ha i).add (ha j)).sub (ha k)).mul (isIntegral_natCast (R := ℚ) _).isAlgebraic.inv
   · rw [mul_div_cancel₀ _ (L.av.pos_iff.mp L.av_p_pos)]
     exact (add_sub_cancel (c k) _).symm
-
 end Teich
 
 /-- Residue-separated roots for the power-root branching argument. -/
@@ -173,22 +152,16 @@ public theorem branches {m : ℕ} (hm : 0 < m) (h : L.av m = 1) :
   exact ⟨x, g.mem, hx, g.sep⟩
 
 public section
-
 variable {m : ℕ}
-
 /-- A group law on the product of a label and its small-noise coordinate,
 together with the additive evaluation in the stage ring. -/
 structure Extn (R X : Type) [AddCommGroup R] where
   [group : AddCommGroup X]
   f : X →+ R
 
-instance (R X : Type) [AddCommGroup R] [AddCommGroup X] : Nonempty (Extn R X) :=
-  ⟨{ f := 0 }⟩
-
-private theorem extn_aux {i : ι B} {c : Fin m → L.R i}
-    {Z : AddSubgroup (L.R i)} (hz : ∃ j, c j = 0)
-    (hadd : ∀ x y, ∃ z, c x + c y - c z ∈ Z)
-    (hinj : Pairwise (fun x y => c x - c y ∉ Z)) :
+instance (R X : Type) [AddCommGroup R] [AddCommGroup X] : Nonempty (Extn R X) := ⟨{ f := 0 }⟩
+private theorem extn_aux {i : ι B} {c : Fin m → L.R i} {Z : AddSubgroup (L.R i)} (hz : ∃ j, c j = 0)
+    (hadd : ∀ x y, ∃ z, c x + c y - c z ∈ Z) (hinj : Pairwise (fun x y => c x - c y ∉ Z)) :
     ∃ e : Extn (L.R i) (Fin m × Z), ∀ j y, e.f (j, y) = c j + y.val := by
   let r : Fin m × Z → L.R i := fun p => c p.1 + p.2
   have hr : Function.Injective r := by
@@ -210,15 +183,13 @@ private theorem extn_aux {i : ι B} {c : Fin m → L.R i}
   }
   let : AddLeftCancelMonoid H := { (inferInstance : AddMonoid H) with
     add_left_cancel := fun a => add_right_injective a }
-  let : AddCommGroup H := { AddLeftCancelMonoid.addGroupOfFinite with
-    add_comm := add_comm }
+  let : AddCommGroup H := { AddLeftCancelMonoid.addGroupOfFinite with add_comm := add_comm }
   let u : Fin m × Z ≃ H := Equiv.ofInjective r hr
   let : AddCommGroup (Fin m × Z) := u.addCommGroup
   exact ⟨{ f := H.subtype.comp u.addEquiv.toAddMonoidHom }, fun _ _ => rfl⟩
 
 /-- Distinct residues in the stage subring remain distinct modulo p times the lab. -/
-theorem not_red_sub_mem_p {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
-    (h : L.av (x - y) = 1) :
+theorem not_red_sub_mem_p {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i) (h : L.av (x - y) = 1) :
     L.red i x - L.red i y ∉ (AddMonoidHom.mulLeft (p.val : L.R i)).range := by
   rintro ⟨z,hz⟩
   have hmul := L.red_mul (natCast_mem (L.S i) p.val) (L.lift_mem z)
@@ -230,11 +201,10 @@ theorem not_red_sub_mem_p {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
     rw [L.av.map_neg, map_mul, h]
     exact (mul_le_of_le_one_right (L.av.nonneg _) (L.lift_av z)).trans_lt L.av_p_lt
   rw [sub_eq_add_neg _ (p.val * L.lift i z),
-      L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h] at eq
+    L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h] at eq
   exact (L.threshold_lt i).not_ge eq
 
-theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
-    (h : L.av (x - y) = 1) :
+theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i) (h : L.av (x - y) = 1) :
     L.av (L.lift i (L.red i x) - L.lift i (L.red i y)) = 1 := by
   let a := L.lift i (L.red i x)
   let b := L.lift i (L.red i y)
@@ -244,21 +214,18 @@ theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
     exact (L.ultra _ _).trans_lt (by
       rw [L.av.map_neg]
       exact lt_of_le_of_lt (max_le (L.lift_red_sub hx) (L.lift_red_sub hy)) (L.threshold_lt i))
-  rw [show a-b =
-      x-y + ((a-x) - (b-y)) by ring, L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
+  rw [show a-b = x-y + ((a-x) - (b-y)) by ring,
+    L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
 
 open Seed
-
 abbrev Noise (i : ι B) := (AddMonoidHom.mulLeft (p.val : L.R i)).range
 
 /-- Extend Teichmüller labels by a small noise coordinate. -/
-theorem teich_extn {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
-    (emb : A →+* B) (n : ℕ) :
+theorem teich_extn {A : Type} [Field A] [CharZero A] [IsAlgClosed A] (emb : A →+* B) (n : ℕ) :
     ∃ e : ∀ i, Extn (L.R i) (Fin (q p n) × L.Noise i), ∀ᶠ i in U B,
       ∀ j y, (e i).f (j, y) = L.red i (emb (teich A j)) + y.val := by
   let c (j : Fin (q p n)) := emb (teich A j)
-  let P i (e : Extn (L.R i) (Fin (q p n) × L.Noise i)) :=
-    ∀ j y, e.f (j, y) = L.red i (c j) + y.val
+  let P i (e : Extn (L.R i) (Fin (q p n) × L.Noise i)) := ∀ j y, e.f (j, y) = L.red i (c j) + y.val
   refine ⟨fun i => Classical.epsilon (P i), ?_⟩
   choose k z hzo hz using L.teich_add emb n
   have ez : ∀ᶠ i in U B, ∀ j l, z j l ∈ L.S i :=
@@ -276,6 +243,5 @@ theorem teich_extn {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
       L.red_mul (natCast_mem _ _) (he j l), red_natCast]
     rfl
   · exact fun j l h => L.not_red_sub_mem_p (hc j) (hc l) (L.teich_sep emb n h)
-
 end
 end OAI.NumberTheory.Beal.LocalModel

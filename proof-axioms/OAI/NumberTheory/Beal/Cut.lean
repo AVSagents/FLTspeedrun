@@ -1,11 +1,8 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Geometry
-
 @[expose] public section
 namespace OAI.NumberTheory.Beal
 open Cone
-
 /-- A reading has input type `I`, and is asked for across `J`. -/
 @[ext] structure Cut where
   I : Sector
@@ -13,5 +10,4 @@ open Cone
   le : J ≤ I
 
 @[simps] def Cut.full (I : Sector) : Cut := ⟨I,I,le_rfl⟩
-
 end OAI.NumberTheory.Beal

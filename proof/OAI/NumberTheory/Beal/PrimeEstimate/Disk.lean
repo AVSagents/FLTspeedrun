@@ -6,8 +6,7 @@ Copyright (c) 2025 Stefan Kebekus. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Stefan Kebekus
 -/
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Analysis.Calculus.LogDeriv
 public import Mathlib.Analysis.Complex.BorelCaratheodory
 import Mathlib.Analysis.Complex.HasPrimitives
@@ -21,22 +20,16 @@ When there are no zeros nearby, just use Borel–Carathéodory on a log.
 -/
 
 noncomputable section
-
 open Complex Metric
-
 namespace OAI.NumberTheory.Beal.PrimeEstimate
-
 variable {f : ℂ → ℂ} {c : ℂ} {R L : ℝ}
-
 /-- Full derivative bound in the zero-free case. -/
 public theorem disk_free (hR : 0 < R) (hL : 0 < L)
     (hf : DifferentiableOn ℂ f (ball c R)) (hn : ∀ z ∈ ball c R, f z ≠ 0)
-    (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ Real.exp L * ‖f c‖)
-    {z : ℂ} (hz : dist z c ≤ R/4) :
+    (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ Real.exp L * ‖f c‖) {z : ℂ} (hz : dist z c ≤ R/4) :
     ‖logDeriv f z‖ ≤ 16 * L / R := by
   have hc : c ∈ ball c R := mem_ball_self hR
-  have hd : DifferentiableOn ℂ (logDeriv f) (ball c R) :=
-    (hf.deriv isOpen_ball).div hf hn
+  have hd : DifferentiableOn ℂ (logDeriv f) (ball c R) := (hf.deriv isOpen_ball).div hf hn
   obtain ⟨g,hc0,hg⟩ := hd.isExactOn_ball.with_val_at c 0
   have hgd : DifferentiableOn ℂ g (ball c R) :=
     fun w hw => (hg w hw).differentiableAt.differentiableWithinAt
@@ -75,8 +68,7 @@ public theorem disk_free (hR : 0 < R) (hL : 0 < L)
   rw [mem_closedBall, dist_eq_norm_sub]
   linarith [hnorm z hz', hnorm w hw, norm_sub_le (g w) (g z)]
 
-lemma peel_bound (hR : 0 < R)
-    (hf : DifferentiableOn ℂ f (ball c R))
+lemma peel_bound (hR : 0 < R) (hf : DifferentiableOn ℂ f (ball c R))
     {m : ℝ} (hm : 0 < m) (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ m * ‖f c‖)
     {ρ : ℂ} (hr : ρ ∈ ball c (R/4)) (h0 : f ρ = 0) :
     ∀ z ∈ ball c R, ‖dslope f ρ z‖ ≤ (m/2) * ‖dslope f ρ c‖ := by
@@ -103,8 +95,7 @@ lemma peel_bound (hR : 0 < R)
 /-- The real part bound, with a saving for any given nearby zero. -/
 public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
     (hf : DifferentiableOn ℂ f (ball c R)) (hc : f c ≠ 0)
-    (hl : ∀ z ∈ ball c R, f z = 0 → z.re ≤ c.re)
-    (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ Real.exp L * ‖f c‖) :
+    (hl : ∀ z ∈ ball c R, f z = 0 → z.re ≤ c.re) (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ Real.exp L * ‖f c‖) :
     -(64 * L / R) ≤ (logDeriv f c).re ∧
       ∀ ρ ∈ ball c (R/4), f ρ = 0 →
       (1 / (c-ρ)).re - 64 * L / R ≤ (logDeriv f c).re := by
@@ -122,8 +113,7 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
     have bonus (ρ : ℂ) (hr : ρ ∈ ball c (R/4)) (h0 : f ρ = 0) :
         (1 / (c-ρ)).re - 64 * L / R ≤ (logDeriv f c).re := by
       let g := dslope f ρ
-      have hprod (w) : (w-ρ) * g w = f w := by
-        simpa [h0] using sub_smul_dslope f ρ w
+      have hprod (w) : (w-ρ) * g w = f w := by simpa [h0] using sub_smul_dslope f ρ w
       obtain ⟨hc₁,hc₂⟩ := mul_ne_zero_iff.mp (show (c-ρ) * g c ≠ 0 by rw [hprod]; exact hc)
       have hg : DifferentiableOn ℂ g (ball c R) :=
         (differentiableOn_dslope (isOpen_ball.mem_nhds (hsub hr))).mpr hf
@@ -150,5 +140,4 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
       suffices 0 ≤ (1 / (c-ρ)).re by linarith
       rw [one_div,inv_re,sub_re]
       exact div_nonneg (sub_nonneg.mpr (hl ρ (hsub hr) h0)) (normSq_nonneg _)
-
 end OAI.NumberTheory.Beal.PrimeEstimate

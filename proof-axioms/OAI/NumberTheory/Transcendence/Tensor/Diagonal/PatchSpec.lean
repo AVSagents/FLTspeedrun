@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchCrossing
@@ -19,16 +18,13 @@ message must match itself.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
 /-- Single-vertex rule. -/
 structure LocalRule where
   state : Type
   [finite : Finite state]
   msg : state → Port → ℕ × ℕ
   wt : state → ℤ
-
 attribute [instance] LocalRule.finite
-
 /-- States encodable in `w` bits, payloads of at most `w` bits in each
 direction, weights in {-1,0,1}. -/
 structure LocalRule.Small (r : LocalRule) (w : ℕ) : Prop where
@@ -44,12 +40,9 @@ theorem LocalRule.Small.mono {r : LocalRule} {w w' : ℕ}
    fun s p => (h.fst s p).trans_le hle, fun s p => (h.snd s p).trans_le hle, h.wt⟩
 
 variable {V I : Type}
-
 def LocalRule.messages (r : V → LocalRule) (s : ∀ v, (r v).state) (d : Dart V) : ℕ × ℕ :=
   (r d.1).msg (s d.1) d.2
-
-theorem LocalRule.card_states [Finite V] {r : V → LocalRule}
-    {w : ℕ} (hr : ∀ v, (r v).Small w) :
+theorem LocalRule.card_states [Finite V] {r : V → LocalRule} {w : ℕ} (hr : ∀ v, (r v).Small w) :
     Nat.card (∀ v, (r v).state) ≤ 2^(w * Nat.card V) := by
   let := Fintype.ofFinite V
   rw [Nat.card_pi, pow_mul, Nat.card_eq_fintype_card (α := V),
@@ -57,15 +50,12 @@ theorem LocalRule.card_states [Finite V] {r : V → LocalRule}
   exact Finset.prod_le_prod fun v _ => (hr v).card
 
 theorem LocalRule.abs_prod_wt [Fintype V] {r : V → LocalRule}
-    {w : ℕ} (hr : ∀ v, (r v).Small w) (s : ∀ v, (r v).state) :
-    |∏ v, (r v).wt (s v)| ≤ 1 := by
+    {w : ℕ} (hr : ∀ v, (r v).Small w) (s : ∀ v, (r v).state) : |∏ v, (r v).wt (s v)| ≤ 1 := by
   rw [Finset.abs_prod]
   exact Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) (fun v _ => (hr v).wt _)
 
 namespace Map
-
 variable (G : Map V) (r : V → LocalRule) (leg : I → Dart V) (x : I → ℕ × ℕ)
-
 structure Matched (m : Dart V → ℕ × ℕ) : Prop where
   flip (d : Dart V) (hd : d ∉ Set.range leg) : m (G.flip d) = (m d).swap
   leg (i : I) : m (leg i) = x i
@@ -82,8 +72,7 @@ theorem partition_eq [Fintype V] [Fintype (∀ v, (r v).state)] :
     G.partition r leg x =
       ∑ s : ∀ v, (r v).state,
         if G.Matched leg x (LocalRule.messages r s) then ∏ v, (r v).wt (s v)
-        else 0 := by
-  simp only [partition, finsum_eq_sum_of_fintype, finprod_eq_prod_of_fintype]
+        else 0 := by simp only [partition, finsum_eq_sum_of_fintype, finprod_eq_prod_of_fintype]
 
 theorem abs_partition_le [Finite V] {w : ℕ} (hr : ∀ v, (r v).Small w) :
     |G.partition r leg x| ≤ 2^(w * Nat.card V) := by
@@ -97,10 +86,8 @@ theorem abs_partition_le [Finite V] {w : ℕ} (hr : ∀ v, (r v).Small w) :
       · exact LocalRule.abs_prod_wt hr s
       · simp
     _ ≤ _ := by
-      rw [Finset.sum_const, nsmul_eq_mul, mul_one,
-        Finset.card_univ, Fintype.card_eq_nat_card]
+      rw [Finset.sum_const, nsmul_eq_mul, mul_one, Finset.card_univ, Fintype.card_eq_nat_card]
       exact_mod_cast LocalRule.card_states hr
-
 end Map
 
 /-!
@@ -121,7 +108,6 @@ states*.
 -/
 
 namespace Patch
-
 /-- Replacement summand with `s` legs. -/
 structure Piece (s : ℕ) where
   V : Type
@@ -135,39 +121,28 @@ structure Piece (s : ℕ) where
   preconn : G.Preconn
   disk : G.Disk (List.ofFn leg)
   e : ℤ
-
 attribute [instance] Piece.finite
-
 namespace Piece
-
 variable {s : ℕ}
-
 /-- Integer-valued partition function, without the factor of `2^e`. -/
-def eval (t : Piece s) : (Fin s → ℕ × ℕ) → ℤ :=
-  t.G.partition t.rule t.leg
-
+def eval (t : Piece s) : (Fin s → ℕ × ℕ) → ℤ := t.G.partition t.rule t.leg
 structure Bounds (t : Piece s) (K M L H w : ℕ) : Prop where
   lower : -(L:ℤ)*w ≤ t.e
   upper : t.e ≤ ((H:ℤ)+M)*w
   wide (v : t.V) : (t.rule v).Small (1000*(K+1)*w)
   narrow : (-(L:ℤ)+M)*w < t.e → t.e < H*w → ∀ v, (t.rule v).Small (1000*w)
-
 end Piece
 
 /-- All patches of size ≤ K and width w expand within given budgets. -/
 def CanExpand (K M L H w : ℕ) : Prop :=
   ∀ {V : Type} [Finite V] (_ : Nat.card V ≤ K)
-    (G : Map V) (r : V → LocalRule) (_ : ∀ v, (r v).Small w)
-    {s : ℕ} (_ : 0 < s)
-    (leg : Fin s → Dart V)
-    (_ : Function.Injective leg)
-    (_ : ∀ i, G.flip (leg i) = leg i),
+    (G : Map V) (r : V → LocalRule) (_ : ∀ v, (r v).Small w) {s : ℕ} (_ : 0 < s)
+    (leg : Fin s → Dart V) (_ : Function.Injective leg) (_ : ∀ i, G.flip (leg i) = leg i),
     ∃ (c : ℕ) (t : Fin c → Piece s),
       c ≤ 2^(2*w) ∧
       (∀ i, (t i).Bounds K M L H w) ∧
       ∀ x : Fin s → ℕ × ℕ, (G.partition r leg x : ℝ) =
         ∑ i, (2 : ℝ) ^ (t i).e * (t i).eval x
-
 end Patch
 
 def PatchRule : Prop :=
@@ -176,7 +151,5 @@ def PatchRule : Prop :=
       ∀ᶠ w in Filter.atTop, Patch.CanExpand K M L H w
 
 /-- Assembly node supplying the patch rule from the crossing rule. -/
-def CrossingImpliesPatch : Prop :=
-  CrossingRule → PatchRule
-
+def CrossingImpliesPatch : Prop := CrossingRule → PatchRule
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

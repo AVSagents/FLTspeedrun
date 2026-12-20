@@ -1,24 +1,15 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Degree.Rear
 import OAI.NumberTheory.Beal.Degree.ExposedDeterminant
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Degree
-
 open OAI.Combinatorics
-
 open Filter Cone Real
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-
 variable (L : LocalModel B p)
-
 private abbrev model (s : ℝ) (i : LocalModel.ι B) (v : Unit → L.R i) : B :=
   L.lab.scl s * L.lift i (v ())
-
-private theorem model_av {s : ℝ} (hs : 0 ≤ s) (i) (v) :
-    L.lab.av (model L s i v) ≤ 1 :=
+private theorem model_av {s : ℝ} (hs : 0 ≤ s) (i) (v) : L.lab.av (model L s i v) ≤ 1 :=
   L.lab.int.mul_mem (L.lab.scl_mem_int.mpr hs) (L.lift_av _)
 
 /-- Approximate translation action in the fresh model. -/
@@ -44,7 +35,6 @@ private theorem perm {s : ℝ} (hs : 0 ≤ s) (b : ℝ)
     L.red_sub (L.lift_mem _) (hi x), L.red_lift, L.red_lift]
 
 variable {Ω : Type} {u : Ultrafilter Ω}
-
 omit [Field B] [CharZero B] in
 private theorem conclude {c d : Ω → ℝ} {a b : Ω × LocalModel.ι B → ℝ} {t : ℝ}
     (model : Asymptotic.const (flat B u) (-t) ≤ Asymptotic.mk _ a - Asymptotic.mk _ b)
@@ -79,8 +69,7 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
     }
     have large := rate.1.eventually (eventually_gt_atTop 0)
     let y (ω : Ω) := model (L ω) (s / b ω)
-    let M : Legs Unit Unit L :=
-      fun q _ => Leg.series _ (y q.1 q.2) (pen q.1)
+    let M : Legs Unit Unit L := fun q _ => Leg.series _ (y q.1 q.2) (pen q.1)
     let g (ω : Ω) (_ : Unit) (k : Unit → ℕ) := -pen ω (k ())
     let gmin (q : ℝ × (Unit → ℝ)) := -G (q.1, q.2 ())
     have gain : Asymptotic.const _ (-G (0,t)) ≤ T.cost M - T.cost T.raw := by
@@ -103,8 +92,7 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
             (div_nonneg hs.le hb.le)) (neg_le_neg (hm (h _)))
         · intro d n _
           apply le_trans (neg_le_neg (hw n (d ())))
-          rw [← Finset.expect_neg_distrib]
-          rw [mean]
+          rw [← Finset.expect_neg_distrib, mean]
           exact (Fintype.expect_equiv (Equiv.piUnique (fun i => WeakComposition n (d i)))
             (fun m : Keys n d => g ω j (parts m 0)) (fun w => -pen ω (w.val 0)) (fun _ => rfl)).ge
     refine conclude gain ((boseCost_tendsto_atTop (dist (up d) (up h))).comp rate.1) ?_
@@ -116,5 +104,4 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
     simp only [Trial.raw, plain, Fintype.sum_unique, T, env]
     exact Penalty.transfer _ S hc (fun x => (hz x).le.trans (by simpa using hs)) ht
       (model_av _ hs i) h0 hm hb σ hσ (up d) h
-
 end OAI.NumberTheory.Beal.Degree

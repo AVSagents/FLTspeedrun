@@ -1,17 +1,12 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Jets.PrismLift
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
-
 open OAI.NumberTheory.Transcendence.Arith.Local
-
 /-- Base-prism data. -/
 structure Fontaine (p : Nat.Primes) where
   A : Type
-  [ring : CommRing A]
-  [domain : IsDomain A]
+  [ring : CommRing A] [domain : IsDomain A]
   θ : A →+* ℂ_[p]
   norm_le (x) : ‖θ x‖ ≤ 1
   unit {x} : ‖θ x‖ = 1 → IsUnit x
@@ -33,45 +28,30 @@ structure Fontaine (p : Nat.Primes) where
     (∀ x ∈ T, f x = g x) → f = g
 
 namespace Fontaine
-
 attribute [instance] ring domain
-
 variable {p : Nat.Primes} (F : Fontaine p)
-
 lemma T_zero_of {x} (h : x ∈ F.T) (hx : F.θ x = 0) : x = 0 :=
   zero_dvd_iff.mp <| F.T_dvd F.T_zero h (by simp [hx])
-
 @[simp] lemma bracket_zero : F.bracket 0 = 0 :=
   F.T_zero_of (F.bracket_mem _) (F.bracket_spec (by simp))
-
 def atShift (s) := F.θ.comp (F.frob s).toRingHom
-
 lemma atShift_apply (s x) : F.atShift s x = F.θ (F.frob s x) := rfl
-
 lemma norm_atShift_le (s x) : ‖F.atShift s x‖ ≤ 1 := F.norm_le _
-
 lemma unit_atShift {s x} (h : ‖F.atShift s x‖ = 1) : IsUnit x := by
-  rw [atShift_apply] at h
   simpa using (F.unit h).map (F.frob s).symm
 
 lemma atShift_T (s) {x} (hx : x ∈ F.T) : F.atShift s x = F.θ x ^ (p.val ^ s) := by
   rw [atShift_apply, F.frob_teich s hx, map_pow]
 
 lemma atShift_T_ne (s) {x} (hx : x ∈ F.T) (hne : x ≠ 0) : F.atShift s x ≠ 0 := by
-  rw [F.atShift_T s hx]
-  exact pow_ne_zero _ (mt (F.T_zero_of hx) hne)
+  simpa only [F.atShift_T s hx] using pow_ne_zero _ (mt (F.T_zero_of hx) hne)
 
-lemma atShift_add_T (s n) {x} (hx : x ∈ F.T) :
-    F.atShift (s+n) x = F.atShift s x ^ (p.val ^ n) := by
+lemma atShift_add_T (s n) {x} (hx : x ∈ F.T) : F.atShift (s+n) x = F.atShift s x ^ (p.val ^ n) := by
   rw [F.atShift_T _ hx, F.atShift_T _ hx, pow_add, pow_mul]
 
 def br (s) (x) := (F.frob s).symm (F.bracket x)
-
 lemma br_mem (s x) : F.br s x ∈ F.T := F.frob_mem s (F.bracket_mem _)
-
-@[simp] lemma frob_br (s x) : F.frob s (F.br s x) = F.bracket x :=
-  (F.frob s).apply_symm_apply _
-
+@[simp] lemma frob_br (s x) : F.frob s (F.br s x) = F.bracket x := (F.frob s).apply_symm_apply _
 lemma br_spec (s) {x} (hx : ‖x‖ ≤ 1) : F.atShift s (F.br s x) = x := by
   rw [atShift_apply, frob_br, F.bracket_spec hx]
 
@@ -79,14 +59,11 @@ lemma br_succ (s) {x} (hx : ‖x‖ ≤ 1) : F.atShift (s+1) (F.br s x) = x ^ p.
   rw [F.atShift_add_T _ _ (F.br_mem ..), F.br_spec _ hx, pow_one]
 
 def param := p.val - F.bracket p.val
-
 @[simp] lemma θ_param : F.θ F.param = 0 := by
   rw [param, map_sub, map_natCast, F.bracket_spec (norm_p_lt_one _ _).le, sub_self]
 
 def ξ (s) := p.val - F.br s p.val
-
 @[simp] lemma frob_ξ (s) : F.frob s (F.ξ s) = F.param := by simp [ξ, param]
-
 lemma dvd_of_atShift {s x} (hx : F.atShift s x = 0) : F.ξ s ∣ x := by
   have h : F.param ∣ F.frob s x := F.ker _ hx
   rw [← F.frob_ξ s] at h
@@ -100,8 +77,7 @@ lemma norm_sub_of_lt {x y : ℂ_[p]} (h : ‖y‖ < ‖x‖) : ‖x-y‖ = ‖x�
 lemma normP_pos (p : Nat.Primes) : 0 < ‖(p.val : ℂ_[p])‖ := by
   exact norm_pos_iff.mpr (by exact_mod_cast p.prop.ne_zero)
 
-lemma normP_pow_lt {k} (hk : 1 < k) :
-    ‖(p.val : ℂ_[p]) ^ k‖ < ‖(p.val : ℂ_[p])‖ := by
+lemma normP_pow_lt {k} (hk : 1 < k) : ‖(p.val : ℂ_[p]) ^ k‖ < ‖(p.val : ℂ_[p])‖ := by
   simpa only [norm_pow, pow_one] using
     pow_lt_pow_right_of_lt_one₀ (normP_pos p) (norm_p_lt_one _ _) hk
 
@@ -124,10 +100,7 @@ lemma atShift_ξ_ne {s t} (hne : t ≠ s) : F.atShift t (F.ξ s) ≠ 0 := by
 
 lemma ξ_ne (s) : F.ξ s ≠ 0 := fun h =>
   F.atShift_ξ_ne (Nat.succ_ne_self s) (by rw [h, map_zero])
-
 lemma param_ne : F.param ≠ 0 := by
-  rw [← F.frob_ξ 0]
-  exact (map_ne_zero_iff _ (F.frob _).injective).mpr (F.ξ_ne _)
-
+  simpa only [← F.frob_ξ 0] using (map_ne_zero_iff _ (F.frob _).injective).mpr (F.ξ_ne _)
 end Fontaine
 end OAI.NumberTheory.Beal.Jets

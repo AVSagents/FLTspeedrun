@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Laws
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.Segre.Twin
@@ -7,67 +7,50 @@ import OAI.NumberTheory.Beal.Angle.Small
 import OAI.NumberTheory.Beal.Rate.Tactic
 import OAI.NumberTheory.Beal.Packet.Bounds
 import OAI.NumberTheory.Beal.ProbeCalculus.ResidueBound
-
 noncomputable section
 namespace OAI.NumberTheory.Beal.Width
 open ProbeCalculus Cone NumberField OAI.NumberTheory.Transcendence.Arith WindowPrice
-
 variable {K : Type} [Field K] [NumberField K]
-
 namespace Setup
-
 variable {D : ℕ} (P : Setup K D)
-
 def solo := P.packet (fun _ : Unit => P.S.leaf)
-
 def reshape : P.solo.Assign ≃ (Bool × Fin P.S.d → Res P.aux) where
   toFun x i := x () i.1 i.2
   invFun y _ b j := y (b,j)
   left_inv _ := rfl
   right_inv _ := rfl
 
-theorem reshape_iso :
-    P.solo.env.IsIso (Segre.env P.angle P.S.d (Res P.aux)) P.reshape :=
+theorem reshape_iso : P.solo.env.IsIso (Segre.env P.angle P.S.d (Res P.aux)) P.reshape :=
   fun _ _ _ => ⟨fun h i hi => congrFun (h () i.1 hi) i.2, fun h _ b hb =>
     funext fun j => h (b,j) hb⟩
 
 /-- At launch the gate outputs mod the auxiliary place are the pure
 convolution coefficients on the reshaped words. -/
-theorem launch_row (k : Fin P.q) (x : P.solo.Assign) :
-    Res.red P.aux (P.solo.row ((1 : Matrix Unit Unit (𝓞 K)) ()) k x) =
-      Segre.coeff (P.reshape x) k := by
-  simp [Packet.row]
-  exact P.launch_red (P.reshape x) k
-
 theorem launch [Profiles] (C : WindowPrice.System K)
     (sat : ∀ L : ScaledModel C.v₀ 0, L.testPrice.SameTaps C.C → Segre.Saturated L.series)
     (t : ℝ) (ht : 0 ≤ t) :
     seg P.angle P.S.d t (Real.log (Nat.card (Res P.aux))) ≤
       C.C.cost (P.solo.taps 1 (fun _ => t)) := by
-  refine C.C_transfer'.le (.const _) (.cost _) ?_
-  rintro ⟨L, hL⟩
+  refine C.C_transfer'.le (.const _) (.cost _) fun ⟨L, hL⟩ => ?_
   rw [← Asymptotic.const_le (u := L.U), L.const_testPrice]
   refine (sat L hL P.angle P.S.d (Res P.aux) t ht).trans ?_
   rw [← Read.cost_comap (.of_forall fun _ => P.reshape_iso)]
   refine Read.cost_mono (Read.le_iff.mpr fun W x hx => ?_)
   obtain ⟨hx, hp⟩ := P.solo.sees_taps.mp hx
-  rw [World.sees_comap (.of_forall fun _ => P.reshape_iso.local),
-    Segre.taps, Segre.sees_outputs]
+  rw [World.sees_comap (.of_forall fun _ => P.reshape_iso.local), Segre.taps, Segre.sees_outputs]
   refine ⟨hx, hx.map (.of_forall fun _ => P.reshape_iso.local), fun k => ?_⟩
   let j : Fin P.q := ⟨k, k.isLt.trans_le ((Nat.sub_le ..).trans P.S.len.ge)⟩
   exact ((hp () j).send_exact (fun _ => (Res.red P.aux).toAddMonoidHom)).congr
-    (.of_forall fun _ => funext fun _ => P.launch_row j _)
-
+    (.of_forall fun z => funext fun w => by
+      simp [Packet.row]
+      exact P.launch_red (P.reshape (x z w)) j)
 end Setup
 
 variable {q : ℕ} {A : Type} [Fintype A]
-
 /-! ### Reserve and pricing -/
 
-theorem reserve [Profiles] (C : WindowPrice.System K)
-    (P : Packet K q A) (base : Test K P.env)
-    (B : Matrix A A (𝓞 K)) (h : A → ℝ) (H : ℝ) (hh : ∀ a, h a ≤ H)
-    (m : ℕ) (hm : m ≠ 0) :
+theorem reserve [Profiles] (C : WindowPrice.System K) (P : Packet K q A) (base : Test K P.env)
+    (B : Matrix A A (𝓞 K)) (h : A → ℝ) (H : ℝ) (hh : ∀ a, h a ≤ H) (m : ℕ) (hm : m ≠ 0) :
     C.C.cost (base + P.taps B h + P.taps B (fun _ => H) m) ≤ C.C.cost (base + P.taps B h) +
       P.angle.ω * q * ∑ a, ((H - h a) * (Module.finrank ℚ K * Real.log m)) := by
   refine C.C_transfer.cost_le_of_ub fun L => ?_
@@ -93,10 +76,8 @@ theorem reserve [Profiles] (C : WindowPrice.System K)
 
 namespace Slices
 open scoped Kronecker
-
 variable {J : Type} [Fintype J]
 variable (P : Packet K q (A × J))
-
 def assemble : (∀ j, (P.slice j).Assign) ≃ P.Assign where
   toFun x a := x a.2 a.1
   invFun x j a := x (a,j)
@@ -108,10 +89,8 @@ theorem iso : (Env.pi fun j => (P.slice j).env).IsIso P.env (assemble P) :=
   fun _ _ _ => ⟨fun h a => h a.2 a.1, fun h j a => h (a,j)⟩
 
 omit [NumberField K] in
-theorem proj (j) :
-    (Env.pi fun j => (P.slice j).env).Local (P.slice j).env (fun x => x j) :=
+theorem proj (j) : (Env.pi fun j => (P.slice j).env).Local (P.slice j).env (fun x => x j) :=
   fun _ _ _ h => h j
-
 theorem markers (s : A → Multiset (Slot K)) (top : ℝ) :
     (P.markers (fun a => s a.1) top).pull (iso P).local =
       ∑ j, ((P.slice j).markers s top).pull (proj P j) := by
@@ -137,27 +116,27 @@ theorem taps [DecidableEq J] (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ)
 
 theorem price [Profiles] (C : WindowPrice.System K)
     {t : Test K P.env} {s : ∀ j, Test K (P.slice j).env}
-    (e : t.pull (iso P).local = ∑ j, (s j).pull (proj P j)) :
-    C.C.cost t = ∑ j, C.C.cost (s j) := by
+    (e : t.pull (iso P).local = ∑ j, (s j).pull (proj P j)) : C.C.cost t = ∑ j, C.C.cost (s j) := by
   rw [← C.C_transfer.cost_iso (iso P) t, e]
   exact C.C_transfer.cost_pi s
-
 end Slices
 
 /-! ### Effective bounds for the family -/
 
 open Real Filter NumberField Module
-
 variable {g : Rate}
-
 /-- We can absorb the two losses by deducting this absolute amount from
 the output height in all price lower bounds. -/
 private def ρ (g : Rate) := g.r (-2000000)
-
-private theorem loss_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
-    (hH : 0 ≤ H) (hh : H ≤ g.r 500000) {u : ℝ} (lo : g.r 9000000 ≤ u)
-    (hi : u ≤ g.r 200000000) :
-    H * loss a u ≤ u * ρ g := by
+private theorem gain_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
+    (hH : 0 ≤ H) (hh : H ≤ g.r 500000) {n : ℕ} (lo : g.r 9000000 ≤ 2 * n)
+    (hi : 2 * n ≤ g.r 200000000) (F : Type) [Finite F] [Nonempty F] :
+    a.ω * log (Nat.card F) * (2 * n * (H - ρ g)) ≤ gain a n H (log (Nat.card F)) := by
+  have h := mul_nonneg a.omega_pos.le
+    (log_nonneg (show (1 : ℝ) ≤ Nat.card F by exact_mod_cast Nat.card_pos))
+  rw [gain_eq, mul_sub (2 * _)]
+  refine mul_le_mul_of_nonneg_left (sub_le_sub_left ?_ _) h
+  generalize (2 : ℝ) * n = u at *
   have hu := (g.r_pos _).trans_le lo
   have hu' : 0 < √u := by positivity
   have e : loss a u = u * ((22 * a.η + 4 * (a.η * u)) + 2 / √u) := by
@@ -170,29 +149,11 @@ private theorem loss_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
   have : g.r 4500000 ≤ √u := le_sqrt_of_sq_le (by rw [g.r_pow]; rates)
   rates
 
-private theorem gain_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
-    (hH : 0 ≤ H) (hh : H ≤ g.r 500000) {n : ℕ} (lo : g.r 9000000 ≤ 2 * n)
-    (hi : 2 * n ≤ g.r 200000000) (F : Type) [Finite F] [Nonempty F] :
-    a.ω * log (Nat.card F) * (2 * n * (H - ρ g)) ≤ gain a n H (log (Nat.card F)) := by
-  have h := mul_nonneg a.omega_pos.le
-    (log_nonneg (show (1 : ℝ) ≤ Nat.card F by exact_mod_cast Nat.card_pos))
-  rw [gain_eq, mul_sub (2 * _)]
-  exact mul_le_mul_of_nonneg_left (sub_le_sub_left (loss_bound ha hH hh lo hi) _) h
-
 variable {D : ℕ}
-
 local notation "eK" => finrank ℚ K
-
-private theorem start_eq (P : Setup K D) :
-    2 * eK * (P.leaf 0).width = log (Nat.card (Res P.aux)) := by
-  have he : 0 < eK := Module.finrank_pos
-  rw [P.leaf_zero, P.S.width P.pos, start, mul_div_cancel₀ _ (by positivity),
-    Nat.card_eq_fintype_card]
-
 section
 variable (P : Setup K D) {ε : ℝ} (hs : P.Static g ε)
 include hs
-
 omit hs in
 private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
     t * 2 * eK * w - g.r (-10000) ≤ 2 * eK * w * (t - ρ g) := by
@@ -201,14 +162,8 @@ private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
   unfold ρ
   rates
 
-private theorem launch_absorb (n) (hn : n ≤ g.n 510000) :
-    2 * eK * (P.leaf n).width ≤ g.r 600000 := by
-  rw [P.width, ← P.S.width P.pos, ← P.leaf_zero]
-  rates [hs.width_zero, hs.log_le, hs.degree]
-
 variable (ha : P.angle.η = g.r (-1000000000))
 include ha
-
 private theorem total {H : ℝ} (hH : 0 ≤ H) (hh : H ≤ g.r 500000) :
     P.angle.ω * P.q * (2 * eK * log D * (H - ρ g)) ≤ P.totalGain H := by
   rw [mul_assoc (2 : ℝ) (eK : ℝ), ← P.L.log_sum, Finset.mul_sum, Finset.sum_mul, Finset.mul_sum]
@@ -219,25 +174,20 @@ private theorem total {H : ℝ} (hH : 0 ≤ H) (hh : H ≤ g.r 500000) :
     rates [hs.q_lo, show 1 ≤ P.L.m i from P.L.pos i]
   · rw [Setup.N, Low.len, Nat.cast_mul]
     rates [hs.q_hi, hs.m_le i]
-
 end
 
 section
 variable [Profiles] (C : WindowPrice.System K)
   (sat : ∀ L : ScaledModel C.v₀ 0, L.testPrice.SameTaps C.C → Segre.Saturated L.series)
 include sat
-
 private theorem coldStep {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] (r : Run P A) :
     C.C.cost r.base + Fintype.card A * P.totalGain r.H ≤ C.C.cost (r.core + r.reserve) := by
-  refine C.C_transfer'.le (.add (.cost r.base) (.const _)) (.cost _) ?_
-  rintro ⟨L, hL⟩
+  refine C.C_transfer'.le (.add (.cost r.base) (.const _)) (.cost _) fun ⟨L, hL⟩ => ?_
   rw [← Asymptotic.const_le (u := L.U), map_add, L.const_testPrice, L.const_testPrice]
   exact r.step L (sat L hL)
 
 variable (P : Setup K D)
-
-private def solo (n : ℕ) (t : ℝ) :=
-  (P.packet (fun _ : Unit => P.leaf n)).taps 1 (fun _ => t)
+private def solo (n : ℕ) (t : ℝ) := (P.packet (fun _ : Unit => P.leaf n)).taps 1 (fun _ => t)
 
 /-- At full exact-tap depth the reserve is free, so we get
 a gain step for solo taps themselves. -/
@@ -246,31 +196,26 @@ private theorem solo_gain (n) {t} (ht : 0 ≤ t) :
   let r : Run P Unit :=
     ⟨t, ht, fun _ => P.leaf n, 1, isUnit_one, fun _ => t, fun _ => le_rfl,
       fun _ => 0, t, le_rfl⟩
-  have hD : D ≠ 0 := (one_pos.trans P.L.gt).ne'
   have h₂ : C.C.cost (r.core + r.reserve) ≤ C.C.cost r.core := by
     simpa [r, Run.core, Run.reserve] using reserve C r.large
-      (r.large.markers r.s r.top) r.B r.h r.H r.depth_le (D ^ 2) (pow_ne_zero _ hD)
-  have h := (coldStep C sat r).trans h₂
-  rw [Fintype.card_unit, Nat.cast_one, one_mul] at h
-  have m {q : ℕ} (p : Packet K q Unit) : p.markers r.s r.top = 0 :=
-    Finset.sum_eq_zero (fun _ _ => by simp [r])
-  rw [Run.base, Run.core, m, zero_add, m, zero_add] at h
-  exact h
+      (r.large.markers r.s r.top) r.B r.h r.H r.depth_le (D ^ 2)
+      (pow_ne_zero _ (one_pos.trans P.L.gt).ne')
+  simpa [Run.base, Run.core, Packet.markers, r] using! (coldStep C sat r).trans h₂
 
 variable {ε : ℝ} (hs : P.Static g ε) (ha : P.angle.η = g.r (-1000000000))
 include hs ha
-
 private theorem solo_bound (t) (ht : 0 ≤ t) (hh : t ≤ g.r 500000) (n) :
     P.angle.ω * P.q * (2 * eK * (P.leaf n).width * (t - ρ g)) ≤ C.C.cost (solo P n t) := by
   induction n with
   | zero =>
-    have hlog : 0 ≤ log (Nat.card (Res P.aux)) :=
-      log_nonneg (by exact_mod_cast Nat.card_pos)
+    have hlog : 0 ≤ log (Nat.card (Res P.aux)) := log_nonneg (by exact_mod_cast Nat.card_pos)
     refine le_trans ?_ ((gain_le_seg _ _ ht hlog).trans (P.launch C sat t ht))
     have hd : (2 : ℝ) * P.S.d = P.q := by exact_mod_cast P.S.len.symm
     refine le_trans ?_ (gain_bound ha ht hh (by rw [hd]; rates [hs.q_lo])
       (by rw [hd]; rates [hs.q_hi]) _)
-    rw [hd, start_eq]
+    have he : 0 < eK := Module.finrank_pos
+    rw [hd, P.leaf_zero, P.S.width P.pos, start, mul_div_cancel₀ _ (by positivity),
+      Nat.card_eq_fintype_card]
     exact le_of_eq (by ring)
   | succ n ih =>
     refine le_trans ?_ ((add_le_add ih (total P hs ha ht hh)).trans (solo_gain C sat P n ht))
@@ -288,9 +233,12 @@ private theorem good : P.family.Good C.C.cost g D ε := by
       rw [Setup.family]; dsimp; rw [P.leaf_zero, P.S.width P.pos])
     shaped := hs.shaped
     tame := hs.tame
-    launch := fun n hn t ht hh =>
-      (mul_le_mul_of_nonneg_left (absorb t _ (launch_absorb P hs n hn)) hω).trans
+    launch := by
+      intro n hn t ht hh
+      refine (mul_le_mul_of_nonneg_left (absorb t (P.leaf n).width ?_) hω).trans
         (solo_bound C sat P hs ha t ht (hh.trans (g.r_strictMono.monotone (by decide))) n)
+      rw [P.width, ← P.S.width P.pos, ← P.leaf_zero]
+      rates [hs.width_zero, hs.log_le, hs.degree]
     step := by
       intro A _ _ n B hB s top htop h hh _ _ H
       let r : Run P A := ⟨H, (g.r_pos _).le, fun a => P.leaf (n a), B, hB, h, hh, s, top, htop⟩
@@ -300,7 +248,6 @@ private theorem good : P.family.Good C.C.cost g D ε := by
       exact (mul_le_mul_of_nonneg_left (absorb H _ (by rates [hs.degree, hs.log_le])) hω).trans
         (total P hs ha r.nonneg le_rfl)
   }
-
 end
 
 /-- Width API from Segre saturation in matching cold labs. -/
@@ -319,5 +266,4 @@ public theorem of_saturated [Profiles] (C : WindowPrice.System K)
       ((g.r_strictMono.monotone (by decide)).trans hs)
     obtain ⟨P, rfl, hP⟩ := h a
     exact ⟨_, good C sat P hP ha⟩
-
 end OAI.NumberTheory.Beal.Width

@@ -1,25 +1,19 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Periods
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Minkowski
 public import OAI.NumberTheory.Transcendence.Arith.Place.Budget
-
+import OAI.NumberTheory.Beal.WeightedSum
+import OAI.NumberTheory.Beal.Spectral.Basic
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
-
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
 variable {K : Type} [Field K] [NumberField K]
-
 section
-
 /-! ### Local conditions on rows -/
 
 open OAI.NumberTheory.Transcendence.Arith.Gauge Spectral
-
 section mean
-
 /-- A function supported at finite places in `S`. -/
 def finitePart (S : Finset (FinPlace K)) (f : FinPlace K → ℝ) : Place K → ℝ
   | .inf _ => 0
@@ -38,10 +32,7 @@ lemma finitePart_mean (S : Finset (FinPlace K)) (f : FinPlace K → ℝ) :
   simp only [finitePart, mul_zero, Finset.sum_const_zero, zero_add]
   rw [finsum_eq_sum_of_support_subset _ (s := S)]
   · exact Finset.sum_congr rfl fun v hv => by simp [hv]
-  · intro v hv
-    by_contra h
-    change v ∉ S at h
-    exact hv (by simp [h])
+  · exact fun v hv => by_contra fun h => hv (by simp [show v ∉ S from h])
 
 /-- A function supported over `P`. -/
 def primePart (P : Finset Nat.Primes) (f : Nat.Primes → ℝ) : Place K → ℝ
@@ -51,49 +42,28 @@ def primePart (P : Finset Nat.Primes) (f : Nat.Primes → ℝ) : Place K → ℝ
 variable (K) in
 lemma primePart_mean (P : Finset Nat.Primes) (f : Nat.Primes → ℝ) :
     HasMean (primePart (K := K) P f) (∑ p ∈ P, f p) := by
-  let g : Option Nat.Primes → ℝ
-    | none => 0
-    | some p => if p ∈ P then f p else 0
-  have hs : Function.support g ⊆ ↑(P.image some) := by
-    rintro (_|p) h
-    · exact (h rfl).elim
-    · by_cases hp : p ∈ P
-      · exact Finset.mem_image_of_mem _ hp
-      · exact (h (ite_eq_right hp)).elim
-  have hf : Function.HasFiniteSupport g := Finset.finite_toSet _ |>.subset hs
-  rw [show primePart P f = (fun v : Place K => g v.base) by funext v; cases v <;> rfl]
-  refine ⟨Place.hasFiniteSupport_base hf, ?_⟩
-  rw [mean_place, Place.weighted_base K hf, finsum_eq_sum_of_support_subset _ hs,
-    Finset.sum_image (Option.some_injective _).injOn]
-  exact Finset.sum_congr rfl fun _ hp => ite_eq_left hp
-
-lemma finite_primes (P : Finset Nat.Primes) :
-    {v : FinPlace K | v.resPrime ∈ P}.Finite :=
-  P.finite_toSet.preimage' (fun p _ =>
-    (FinPlace.finite_resPrime K p.val).subset fun _ h => congrArg Subtype.val h)
+  rw [← Weighted.sum_overPrimes K P f]
+  convert finitePart_mean (Weighted.overPrimes K P) (fun v => f v.resPrime) using 1
+  funext v
+  cases v <;> simp [finitePart, primePart]
 
 /-- Large denominator places avoid any exceptional set. -/
 lemma denominators_eventually (I : Band) {Q : FinPlace K → Prop} (h : ∀ᶠ v in cofinite, Q v) :
     ∃ B : ℝ, ∀ D : Band, B ≤ D.lo → ∀ v, v.resPrime ∈ denominators I D → Q v := by
-  obtain ⟨a, ha⟩ := ((eventually_cofinite.mp h).image
-    (fun v => (v.resPrime.val : ℝ))).bddAbove
+  obtain ⟨a, ha⟩ := ((eventually_cofinite.mp h).image (fun v => (v.resPrime.val : ℝ))).bddAbove
   obtain ⟨B, hB⟩ := denominators_large I (a + 1)
   refine ⟨B, fun D hD v hv => ?_⟩
   by_contra hq
   exact (hB D hD _ hv).not_gt ((ha ⟨v, hq, rfl⟩).trans_lt (lt_add_one _))
-
 end mean
 
 /-- Flag coefficient budgets (in log units). -/
 def flagRate (F : Flag) (D : Band) (i : Fin 2) : ℝ :=
   if i = 0 then D.lo * (F.w / 2) else -D.hi * (F.w / 2)
-
-def flagBox (F : Flag) (D : Band) : Box K :=
-  ⟨fun i j => (F.mat i j : K), flagRate F D⟩
+def flagBox (F : Flag) (D : Band) : Box K := ⟨fun i j => (F.mat i j : K), flagRate F D⟩
 
 omit [NumberField K] in
-lemma flagBox_det (F : Flag) (D : Band) :
-    (flagBox (K := K) F D).det = 1 := by
+lemma flagBox_det (F : Flag) (D : Band) : (flagBox (K := K) F D).det = 1 := by
   simpa [flagBox, Box.det, Matrix.det_fin_two] using congrArg (Int.cast (R := K)) F.det
 
 lemma flagBox_unit (F : Flag) (D : Band) (v : FinPlace K) :
@@ -105,8 +75,7 @@ lemma flagBox_vol (F : Flag) (D : Band) :
   simp [Box.vol, flagBox, Fin.sum_univ_two, flagRate, sub_eq_add_neg, add_mul]
 
 lemma flagBox_mono {F : Flag} {D D' : Band} {v : FinPlace K} {x : Row K}
-    (hx : (flagBox F D).Contains v x) (h : D' ≤ D) :
-    (flagBox F D').Contains v x := by
+    (hx : (flagBox F D).Contains v x) (h : D' ≤ D) : (flagBox F D').Contains v x := by
   obtain ⟨c, hc, hx⟩ := hx
   refine ⟨c, fun i => (hc i).trans <| exp_le_exp.mpr ?_, hx⟩
   have hw := div_nonneg F.w_nonneg zero_le_two
@@ -115,8 +84,7 @@ lemma flagBox_mono {F : Flag} {D D' : Band} {v : FinPlace K} {x : Row K}
   split <;> gcongr
 
 lemma flagBox_bound {F : Flag} {D : Band} {v : FinPlace K} {x : Row K}
-    (hx : (flagBox F D).Contains v x) (i) :
-    v.abv (x i) ≤ exp (D.lo * (F.w / 2)) := by
+    (hx : (flagBox F D).Contains v x) (i) : v.abv (x i) ≤ exp (D.lo * (F.w / 2)) := by
   obtain ⟨c, hc, rfl⟩ := hx
   have hb (j) : v.abv (c j * (F.mat j i : K)) ≤ exp (D.lo * (F.w / 2)) := by
     rw [map_mul]
@@ -132,8 +100,7 @@ lemma flagBox_bound {F : Flag} {D : Band} {v : FinPlace K} {x : Row K}
   exact (v.isNonarchimedean _ _).trans (max_le (hb 0) (hb 1))
 
 lemma flagBox_cross {F : Flag} {D : Band} {v : FinPlace K} {x : Row K}
-    (hx : (flagBox F D).Contains v x) :
-    v.abv (F.cross x) ≤ exp (-D.hi * (F.w / 2)) := by
+    (hx : (flagBox F D).Contains v x) : v.abv (F.cross x) ≤ exp (-D.hi * (F.w / 2)) := by
   obtain ⟨c, hc, hx⟩ := hx
   have : F.cross x = c 1 := by
     have hd := flagBox_det (K := K) F D
@@ -143,24 +110,19 @@ lemma flagBox_cross {F : Flag} {D : Band} {v : FinPlace K} {x : Row K}
   exact hc 1
 
 variable (s : Input K) (φ : FinPlace K → Gal(K/ℚ))
-
 /-- Local permitted row at a denominator place. -/
 def Loose (v : FinPlace K) (x : Row K) : Prop :=
   ∃ (a : K) (b : Row K), v.abv a ≤ exp (2 * log v.resPrime.val) ∧
     (∀ i, v.abv (b i) ≤ 1) ∧ ∀ i, x i = a * s.L (s.slot (φ v)) i + b i
 
-lemma loose_of_integral {v : FinPlace K} {x : Row K} (h : ∀ i, v.abv (x i) ≤ 1) :
-    Loose s φ v x :=
+lemma loose_of_integral {v : FinPlace K} {x : Row K} (h : ∀ i, v.abv (x i) ≤ 1) : Loose s φ v x :=
   ⟨0, x, by simpa using (exp_pos _).le, h, by simp⟩
-
-lemma Loose.bound {v : FinPlace K} {x : Row K} {s : Input K} {φ}
-    (hx : Loose s φ v x) (i) :
+lemma Loose.bound {v : FinPlace K} {x : Row K} {s : Input K} {φ} (hx : Loose s φ v x) (i) :
     v.abv (x i) ≤ exp (2 * log v.resPrime.val) := by
   obtain ⟨a, b, ha, hb, hx⟩ := hx
   rw [hx i]
   refine (v.isNonarchimedean _ _).trans (max_le ?_ ((hb i).trans ?_))
-  · rw [map_mul]
-    exact (mul_le_of_le_one_right (v.abv.nonneg _) (v.abv_le_one _)).trans ha
+  · simpa [map_mul] using (mul_le_of_le_one_right (v.abv.nonneg _) (v.abv_le_one _)).trans ha
   · exact one_le_exp_iff.mpr (mul_nonneg zero_le_two (prime_log_pos _).le)
 
 lemma eventually_loose_box :
@@ -191,7 +153,6 @@ lemma eventually_loose_box :
     · simp [B, hj]
 
 variable (S : Finset (FinPlace K)) (D : Band)
-
 /-- The local requirements on an auxiliary row at a finite place. -/
 structure Local (v : FinPlace K) (x : Row K) : Prop where
   flag : v ∈ S → (flagBox (s.flag v) D).Contains v x
@@ -215,9 +176,7 @@ lemma Admits.restrict {d : ℝ} {D' : Band} {x : Row K} (h : Admits s φ S d D x
     integral hv hp := (h.fin v).integral hv (fun he => hp (denominators_anti _ hD he))
     loose := (h.fin v).loose }
 
-def denRate : Place K → ℝ :=
-  primePart (denominators s.band D) (fun p => 2 * log p.val)
-
+def denRate : Place K → ℝ := primePart (denominators s.band D) (fun p => 2 * log p.val)
 lemma denRate_mean : HasMean (denRate s D) (2 * denLog s.band D) := by
   rw [denLog, Finset.mul_sum]
   exact primePart_mean K _ _
@@ -234,15 +193,11 @@ lemma Local.bound {v : FinPlace K} {x : Row K} (h : Local s φ S D v x) (hv : v 
   rw [denRate, primePart]
   split
   · exact (h.loose hv).bound _
-  · rw [exp_zero]
-    exact h.integral hv ‹_› _
+  · simpa [exp_zero] using h.integral hv ‹_› _
 
 def flagTotal : ℝ := ∑ v ∈ S, v.place.weight * ((s.flag v).w / 2)
-
 def flagPart : Place K → ℝ := finitePart S (fun v => (s.flag v).w / 2)
-
 lemma flagPart_mean : HasMean (flagPart s S) (flagTotal s S) := finitePart_mean S _
-
 lemma one_box_bound :
     ∃ C B : ℝ, ∀ (D : Band), B ≤ D.lo → ∀ (d : ℝ),
       C - (2 * denLog s.band D + (D.lo - D.hi) * flagTotal s S) / 2 ≤ -D.hi * d →
@@ -250,8 +205,7 @@ lemma one_box_bound :
   obtain ⟨C, hC⟩ := Box.minkowski _ S.finite_toSet
   have hns := S.finite_toSet.eventually_cofinite_notMem
   obtain ⟨B, hB⟩ := denominators_eventually s.band (hns.and (eventually_loose_box s φ))
-  refine ⟨C, B, ?_⟩
-  intro D hD d hd
+  refine ⟨C, B, fun D hD d hd => ?_⟩
   have h (v : FinPlace K) :
       ∃ F : Box K, F.UnitDet v ∧ (v ∉ S → F.Exact v) ∧
         denRate s D (.fin v) + (D.lo - D.hi) * flagPart s S (.fin v) ≤ F.vol ∧
@@ -272,14 +226,13 @@ lemma one_box_bound :
       exact ⟨fun h => (hv h).elim, fun _ _ => hi, fun _ => loose_of_integral _ _ hi⟩
   choose F hu he hv hs hl using h
   obtain ⟨x, hx, hf, hi⟩ := hC F
-    ((hns.and ((finite_primes _).eventually_cofinite_notMem)).mono
+    ((hns.and ((Weighted.finite_preimage _).eventually_cofinite_notMem)).mono
       (fun v h => hs v h.1 h.2))
     hu he ((denRate_mean s D).add ((flagPart_mean s S).const_mul (D.lo - D.hi))) hv
     (by simp [denRate, primePart, flagPart, finitePart])
   exact ⟨x, hx, fun v i => (hi v i).trans (exp_le_exp.mpr hd), fun v => hl v _ (hf v)⟩
 
 open scoped Topology
-
 /-- For any discount strictly below the width, we get an auxiliary row on
 every sufficiently narrow and high band. -/
 lemma admits_one (hpnt : PrimeEstimate.Result) {d : ℝ} (hd : d < s.band.width) :
@@ -305,17 +258,13 @@ lemma admits_one (hpnt : PrimeEstimate.Result) {d : ℝ} (hd : d < s.band.width)
   rw [logBand_lo, logBand_hi]
   field_simp at ht ⊢
   linarith
-
 end
 
 section
-
 open OAI.NumberTheory.Transcendence.Arith.Gauge Spectral
 open scoped Topology
-
 /-- The projective row height is the weighted sum of local log sup norms. -/
 def rowHeight (x : Row K) : ℝ := mean fun v : Place K => log (v.abvMax x)
-
 private lemma rowMean {x : Row K} (hx : x ≠ 0) :
     HasMean (fun v : Place K => log (v.abvMax x)) (rowHeight x) := by
   refine ⟨light_iff_eventually.mpr ?_, rfl⟩
@@ -342,13 +291,11 @@ variable {s : Input K} {φ : FinPlace K → Gal(K/ℚ)} {S : Finset (FinPlace K)
 lemma Admits.height_estimate (hx : Admits s φ S d D x)
     (f : FinPlace K → ℝ) (hf : ∀ v ∈ S, log (v.place.abvMax x) ≤ f v) :
     rowHeight x ≤ -D.hi * d + 2 * denLog s.band D + ∑ v ∈ S, v.place.weight * f v := by
-  refine (rowMean hx.ne).le
-    (((hasMean_arch _).add (denRate_mean s D)).add (finitePart_mean S f)) ?_
+  refine (rowMean hx.ne).le (((hasMean_arch _).add (denRate_mean s D)).add (finitePart_mean S f)) ?_
   rintro (v | v)
-  · simp only [arch, denRate, primePart, finitePart,
-      Place.isInf_inf, ↓reduceIte, add_zero]
+  · simp only [arch, denRate, primePart, finitePart, Place.isInf_inf, ↓reduceIte, add_zero]
     exact (log_le_iff_le_exp (Place.abvMax_pos _ (Set.finite_range _) hx.ne)).mpr
-        (Place.abvMax_le _ (exp_pos _).le (hx.small v))
+      (Place.abvMax_le _ (exp_pos _).le (hx.small v))
   · rw [arch_eq_zero (by simp), zero_add, finitePart]
     split
     · exact (hf _ ‹_›).trans (le_add_of_nonneg_left (denRate_nonneg s D v))
@@ -385,21 +332,14 @@ lemma height_controls_cross (F : Flag) (v : FinPlace K) :
     rw [← hg.eq, mean_place]
     refine single_le_finsum _ (hg.light.hasFiniteSupport.mul_right _) fun w =>
       mul_nonneg w.weight_pos.le (sub_nonneg.mpr ?_)
-    rw [log_le_iff_le_exp (w.abv.pos hx), exp_add, exp_log (w.abvMax_pos (Set.finite_range _) hne),
-      Flag.cross, sub_eq_add_neg]
+    rw [log_le_iff_le_exp (w.abv.pos hx), exp_add, exp_log (w.abvMax_pos (Set.finite_range _) hne)]
     have hb (i : Fin 2) := w.le_abvMax (Set.finite_range x) i
     cases w with
     | fin u =>
       rw [arch_eq_zero (by simp), exp_zero, mul_one]
-      have hi (i : Fin 2) : u.abv (F.α i : K) ≤ 1 := by simpa using u.abv_le_one (F.α i)
-      rw [Place.abv_fin]
-      refine (u.isNonarchimedean ..).trans (max_le ?_ ?_)
-      · rw [map_mul]
-        exact (mul_le_of_le_one_left (u.abv.nonneg _) (hi _)).trans (hb 1)
-      · rw [map_neg_eq_map, map_mul]
-        exact (mul_le_of_le_one_left (u.abv.nonneg _) (hi _)).trans (hb 0)
+      exact (F.abv_cross_le u x).trans (max_le (hb 0) (hb 1))
     | inf u =>
-      rw [arch_eq (by simp), mul_comm _ (exp C)]
+      rw [arch_eq (by simp), mul_comm _ (exp C), Flag.cross, sub_eq_add_neg]
       refine ((Place.inf u).abv.add_le ..).trans
         (le_trans ?_ (mul_le_mul_of_nonneg_right (le_exp_log (‖F.α 0‖ + ‖F.α 1‖))
           ((Place.inf u).abvMax_pos (Set.finite_range _) hne).le))
@@ -410,13 +350,12 @@ lemma height_controls_cross (F : Flag) (v : FinPlace K) :
         (mul_le_mul_of_nonneg_left (hb 0) (norm_nonneg _))
   rw [← sub_le_iff_le_add', le_div_iff₀ v.place.weight_pos]
   simpa [g, arch, mul_comm]
-      using h.trans (by rw [sub_zero]; exact add_le_add le_rfl (le_max_left C 0))
+    using h.trans (by rw [sub_zero]; exact add_le_add le_rfl (le_max_left C 0))
 
 private def signed (F : Flag) (x : Row K) : ℝ :=
   if F.cross x = 0 then -F.w/2 else F.w/2
 
 variable (s φ S)
-
 /-- Stability gives coercivity of the height. -/
 lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     ∃ ρ > s.band.width, ∃ C : ℝ, ∀ {d : ℝ} {D : Band} {x}, Admits s φ S d D x →
@@ -428,13 +367,9 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
   intro d D x hx hd hden
   have hrx : ρ ≤ ∑ v ∈ S, v.place.weight * signed (s.flag v) x := by
     refine (hr' x hx.ne).trans ?_
-    refine (finsum_eq_sum_of_support_subset (fun v => v.place.weight * signed (s.flag v) x)
-      ?_).le
-    intro v hv
-    by_contra h
-    exact hv (by simp [signed, hS v h])
-  let f (v : FinPlace K) :=
-    -D.lo * signed (s.flag v) x + (rowHeight x + C v) / v.place.weight
+    refine (finsum_eq_sum_of_support_subset (fun v => v.place.weight * signed (s.flag v) x) ?_).le
+    exact fun v hv => by_contra fun h => hv (by simp [signed, hS v h])
+  let f (v : FinPlace K) := -D.lo * signed (s.flag v) x + (rowHeight x + C v) / v.place.weight
   have hn := rowHeight_nonneg hx.ne
   have hh := hx.height_estimate f (by
     intro v hv
@@ -444,8 +379,7 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
       exact div_nonneg (add_nonneg hn (hc v)) v.place.weight_pos.le
     · rename_i hne
       refine (hc' v x hne).trans (add_le_add_left ?_ _)
-      refine ((log_le_iff_le_exp (v.abv.pos hne)).mpr
-        (flagBox_cross ((hx.fin v).flag hv))).trans ?_
+      refine ((log_le_iff_le_exp (v.abv.pos hne)).mpr (flagBox_cross ((hx.fin v).flag hv))).trans ?_
       exact mul_le_mul_of_nonneg_right (neg_le_neg D.lt.le)
         (div_nonneg (s.flag v).w_nonneg zero_le_two))
   have hfv (v : FinPlace K) :
@@ -453,8 +387,7 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
         -D.lo * (v.place.weight * signed (s.flag v) x) + (rowHeight x + C v) := by
     dsimp only [f]
     rw [mul_add, mul_div_cancel₀ _ v.place.weight_pos.ne', mul_left_comm]
-  simp only [hfv, Finset.sum_add_distrib, ← Finset.mul_sum,
-    Finset.sum_const, nsmul_eq_mul] at hh
+  simp only [hfv, Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, nsmul_eq_mul] at hh
   linarith [mul_le_mul_of_nonneg_left hrx D.pos.le, mul_le_mul_of_nonneg_right D.lt.le hd]
 
 /-- A good band: there is a basis of admissible rows. -/
@@ -477,10 +410,8 @@ lemma hasBasis_of_ne {y : Row K} (hx : Admits s φ S d D x) (hy : Admits s φ S 
 
 variable {s φ S} in
 private lemma overlap {y : Row K} (hd : 0 ≤ d) {g : ℝ} (hg : 0 < g) {b : ℝ} (hb : 0 < b)
-    (hbg : g + g = b) {t : ℝ}
-    (hx : Admits s φ S d (logBand hb t) x)
-    (hy : Admits s φ S d (logBand hb (t+g)) y)
-    (hne : rowHeight x ≠ rowHeight y) :
+    (hbg : g + g = b) {t : ℝ} (hx : Admits s φ S d (logBand hb t) x)
+    (hy : Admits s φ S d (logBand hb (t+g)) y) (hne : rowHeight x ≠ rowHeight y) :
     HasBasis s φ S d (logBand hg (t+g)) := by
   apply hasBasis_of_ne (hx.restrict hd _) (hy.restrict hd _) hne
   all_goals
@@ -509,8 +440,7 @@ lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v)
     exact ⟨b, hb'.1, hb'.2, hb _⟩
   let g := b / 2
   have hg : 0 < g := half_pos hb
-  have hden : ∀ᶠ t in atTop,
-      denLog s.band (logBand hb t) ≤ (logBand hb t).lo * s.band.width := by
+  have hden : ∀ᶠ t in atTop, denLog s.band (logBand hb t) ≤ (logBand hb t).lo * s.band.width := by
     have hlt : 1 / s.band.lo - exp b / s.band.hi < s.band.width := by
       simp only [Band.width, sub_lt_sub_iff_left, div_lt_div_iff_of_pos_right s.band.hi_pos]
       exact one_lt_exp_iff.mpr hb
@@ -538,28 +468,24 @@ lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v)
       rw [hn'] at hy
       apply hbad ⟨n, hn⟩
       simpa only [t', add_assoc] using overlap hd₀.le hg hb (add_halves _) (hx n) hy hne
-  have hlo := hL (hx N) hd₀.le (ht₁ N).2
   have hhi := (hx 0).rowHeight_upper hd₀.le (ht₁ 0).2
   apply (mul_lt_mul_of_pos_left hN (exp_pos t)).not_ge
   calc
     _ = (logBand hb (t' N)).lo * a := by rw [← mul_assoc, ← exp_add]; rfl
-    _ ≤ S.card * rowHeight (x N) + C := hlo
+    _ ≤ S.card * rowHeight (x N) + C := hL (hx N) hd₀.le (ht₁ N).2
     _ ≤ S.card * ((logBand hb (t' 0)).lo * (2 * s.band.width + flagTotal s S)) +
         exp t * |C| := by
       rw [← heq N le_rfl]
       exact add_le_add (mul_le_mul_of_nonneg_left hhi (by positivity))
         ((le_abs_self _).trans (le_mul_of_one_le_left (abs_nonneg _) (one_le_exp_iff.mpr ht')))
     _ = exp t * U := by simp [U, t']; ring
-
 end
 
 /-! ### Choosing auxiliary bands -/
 
 open Spectral
 open scoped Topology
-
 variable (s : Input K) (φ : FinPlace K → Gal(K/ℚ)) (S : Finset (FinPlace K))
-
 /-- Auxiliary bands and rows for discount `d`, covering a period. -/
 structure Aux (d : ℝ) (p : Nat.Primes) (m : ℕ) where
   D : Fin m → Band
@@ -584,5 +510,4 @@ theorem auxiliary (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w 
     ((lt_add_one _).le.trans (add_one_le_exp _)), fun i => ?_⟩
   change exp _ / (exp g * exp (t i)) = _
   field_simp
-
 end OAI.NumberTheory.Beal.NeutralSubstitution

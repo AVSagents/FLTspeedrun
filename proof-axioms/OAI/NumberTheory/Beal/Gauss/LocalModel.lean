@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.System
 public import OAI.NumberTheory.Beal.ScaledModel.Construction
 
@@ -10,41 +9,26 @@ Links empirical product formula prices to zoom laboratories.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal
 open OAI.NumberTheory.Transcendence.Arith Filter Topology
-
 variable {K : Type} [Field K] [NumberField K]
-
 namespace Gauss
 variable {A : Type} [Field A] {i : K →+* A}
-
 namespace Zoom
 variable {S : System i} (Q : Zoom S)
-
 theorem tendsto_b_real : Tendsto (fun j => (Q.b j : ℝ)) Q.U atTop :=
   tendsto_natCast_atTop_atTop.comp Q.tendsto_b
-
-theorem b_pos_real (j : Q.I) : (0 : ℝ) < Q.b j :=
-  Nat.cast_pos.mpr (Q.b_pos j)
-
+theorem b_pos_real (j : Q.I) : (0 : ℝ) < Q.b j := Nat.cast_pos.mpr (Q.b_pos j)
 theorem thermal_bt (κ : ℝ) (j : Q.I) : Q.b j * (κ / Q.b j) = κ :=
   mul_div_cancel₀ _ (Q.b_pos_real j).ne'
-
 end Zoom
 
-private theorem closure_nonempty (k : Type) [Field k] [Algebra k A] [IsAlgClosed A] :
-    Nonempty (AlgebraicClosure k →+* A) :=
-  ⟨(IsAlgClosed.lift (R := k)).toRingHom⟩
-
 variable [CharZero A] [IsAlgClosed A]
-
 theorem System.hasQbar (S : System i) : Nonempty (AlgebraicClosure ℚ →+* S.B) :=
-  (closure_nonempty ℚ).map fun f => S.arena.emb.comp f
+  ⟨S.arena.emb.comp (IsAlgClosed.lift (R := ℚ)).toRingHom⟩
 
 namespace Zoom
 variable {S : System i} (Q : Zoom S)
-
 /-- Cold zoom laboratory, built on the cold-simulating samples
 (so at positive temperatures). -/
 def coldLab (v : FinPlace K) : ScaledModel v 0 :=
@@ -64,23 +48,15 @@ def thermalLab {v : FinPlace K} {κ : ℝ} (hκ : 0 < κ) (z : Q.Z v κ) : Scale
 
 theorem coldLab_price (v : FinPlace K) (j : Q.I) :
     ((Q.coldLab v).lab j).toPriceAt = S.lab (Q.cold v j) := rfl
-
 end Zoom
 end Gauss
 
 namespace ScaledModel
-
 variable {v : FinPlace K} {κ : ℝ}
-
-theorem hasQbar_for_scale (L : ScaledModel v κ) : Nonempty (AlgebraicClosure ℚ →+* L.B) := by
-  obtain ⟨i,_⟩ :=
-      (show ∀ᶠ _ in L.u.toFilter, True from Eventually.of_forall fun _ => trivial).exists
-  exact (L.lab i).hasQbar
-
 /-- Change units. Preserves the arena field, outer index, and prices up to
 rescaling. Rebuilds inner laboratory data. -/
 def scale (L : ScaledModel v κ) (g : ℝ) (hg : 0 < g) : ScaledModel v κ :=
-  ofPrices v κ L.emb L.hasQbar_for_scale L.u
+  ofPrices v κ L.emb ((nonempty_of_neBot L.u.toFilter).elim fun i => (L.lab i).hasQbar) L.u
     (fun i => (L.lab i).toPriceAt.scale hg)
     (fun i => g * L.b i) (fun i => L.t i / g)
     (fun i => mul_pos hg (L.b_pos i)) (fun i => div_pos (L.t_pos i) hg)
@@ -89,8 +65,5 @@ def scale (L : ScaledModel v κ) (g : ℝ) (hg : 0 < g) : ScaledModel v κ :=
     (fun hκ i => Eq.trans (by field_simp) (L.bt_eq hκ i))
     (fun i x => by rw [Cone.PriceAt.scale_av, L.av_emb,
       ← Real.rpow_mul (v.abv.nonneg _), div_eq_mul_inv])
-
-variable (L : ScaledModel v κ) (g : ℝ) (hg : 0 < g)
-
 end ScaledModel
 end OAI.NumberTheory.Beal

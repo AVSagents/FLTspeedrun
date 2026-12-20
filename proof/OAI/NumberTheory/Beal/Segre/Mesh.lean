@@ -1,21 +1,16 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Segre.Roof
 public import OAI.NumberTheory.Beal.Angle
 public import OAI.NumberTheory.Beal.Profile.ProductBinary
-
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
-
 open Cone Profile MeasureTheory Set
-
 /-- Data for the profile comparison. The input and output roofs share the
 same heights `h`; the input score on each line is `s`, and the output
 score is twice the input score, discounted by `e`. -/
 structure Mesh where
   J : Type
-  [fin : Fintype J]
-  [ne : Nonempty J]
+  [fin : Fintype J] [ne : Nonempty J]
   h : J → ℝ
   s : J → ℝ
   e : J → ℝ
@@ -24,23 +19,17 @@ structure Mesh where
   spos : ∀ j, 0 < s j
   enonneg : ∀ j, 0 ≤ e j
   ele : ∀ j, e j ≤ s j
-
 attribute [instance] Mesh.fin Mesh.ne
-
 namespace Mesh
 variable (M : Mesh)
-
 def so (j : M.J) : ℝ := 2 * M.s j - M.e j
-
 lemma sopos (j : M.J) : 0 < M.so j := by
   unfold so; linarith [M.spos j, M.ele j]
 
 def G : ℝ → ℝ := roof M.h M.s
 def F : ℝ → ℝ := roof M.h M.so
-
 def G2 (r : ℝ) : ℝ := 2 * M.G r
 def residual (w : ℝ → ℝ) (r : ℝ) : ℝ := max 0 (2 * M.F r - w r)
-
 lemma radial_G : Radial 0 M.G := radial_roof M.h M.s M.spos
 lemma radial_F : Radial 0 M.F := radial_roof M.h M.so M.sopos
 lemma radial_G2 : Radial 0 M.G2 := by
@@ -54,13 +43,11 @@ lemma radial_residual {w : ℝ → ℝ} (hw : Radial 0 w) : Radial 0 (M.residual
     (fun _ _ => le_max_left ..)
     (fun _ hr => max_le (h.le hr) (sub_le_self _ (hw.le hr)))
 
-lemma residual_mid (w : ℝ → ℝ) (r : ℝ) :
-    M.F r ≤ (1 - 1/2)*w r + (1/2)*M.residual w r := by
+lemma residual_mid (w : ℝ → ℝ) (r : ℝ) : M.F r ≤ (1 - 1/2)*w r + (1/2)*M.residual w r := by
   linarith [show 2*M.F r - w r ≤ M.residual w r from le_max_right ..]
 
 /-- Integrated exposure before multiplying by sector mass. -/
 def exposure (j : M.J) : ℝ := ∫ r, load M.h M.s j r ∂logHaar
-
 lemma exposure_nonneg (j : M.J) : 0 ≤ M.exposure j :=
   integral_nonneg_of_ae (logHaar_ae_pos.mono fun _ hr => load_nonneg _ _ _ hr)
 
@@ -69,7 +56,6 @@ def gain : ℝ := ∑ j, M.e j * M.exposure j
 
 /-- Energy error of one line. -/
 def gap (j : M.J) (r : ℝ) : ℝ := r*M.G r - (r*M.h j - M.s j)
-
 lemma gap_nonneg (j : M.J) {r : ℝ} (hr : 0 ≤ r) : 0 ≤ M.gap j r := by
   unfold gap G
   rcases hr.eq_or_lt with rfl | hr
@@ -87,10 +73,8 @@ def Fits (g : Angle) (D : Band) (t : ℝ) : Prop :=
       z ∈ Ioo g.wide.lo g.wide.hi ∧ r ∈ D ∧ 2 * M.e j ≤ r * t
 
 variable {M} {g : Angle} {D : Band} {t : ℝ}
-
 /-- Residual-output profile is supplied by inputs at twice their roof. -/
-lemma Fits.energy (h : M.Fits g D t) (K : Sector)
-    {w : ℝ → ℝ} (hw : Radial 0 w)
+lemma Fits.energy (h : M.Fits g D t) (K : Sector) {w : ℝ → ℝ} (hw : Radial 0 w)
     (ok : ∀ z ∈ K, z ∈ Ioo g.wide.lo g.wide.hi → ∀ r ∈ D, t ≤ w r) :
     EnergyLe g.left g.right K M.G2 M.G2 (M.residual w) := by
   intro x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
@@ -124,8 +108,7 @@ lemma gain_ge (M : Mesh) (A : Band) (c : ℝ)
   let p (j : M.J) (r : ℝ) := M.e j * load M.h M.s j r
   have hp (j) : Integrable (p j) logHaar :=
     (Segre.exposure _ _ M.inj j (M.hpos j) (M.spos j)).1.const_mul _
-  have hn (j) {r : ℝ} (hr : 0 < r) : 0 ≤ p j r :=
-    mul_nonneg (M.enonneg j) (load_nonneg _ _ _ hr)
+  have hn (j) {r : ℝ} (hr : 0 < r) : 0 ≤ p j r := mul_nonneg (M.enonneg j) (load_nonneg _ _ _ hr)
   calc
     _ = ∫ r, (A : Set ℝ).indicator (fun _ => c) r ∂logHaar := by
         rw [integral_indicator A.measurableSet, setIntegral_const, A.logHaar_real, smul_eq_mul]
@@ -146,6 +129,5 @@ lemma gain_ge (M : Mesh) (A : Band) (c : ℝ)
     _ = _ := by
         rw [integral_finsetSum _ (fun j _ => hp j)]
         simp only [p, integral_const_mul, gain, exposure]
-
 end Mesh
 end OAI.NumberTheory.Beal.Segre

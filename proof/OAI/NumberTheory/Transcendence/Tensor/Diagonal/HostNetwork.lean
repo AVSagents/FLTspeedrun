@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Shared.Batcher
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -31,22 +30,15 @@ or squared-logarithmic layers and direct checks of each update.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
-
 open Codec Batcher
 variable {s : Scale} {α : Type} {b h : ℕ}
-
 /-! ## Layout -/
 
 abbrev Pos (b : ℕ) := Fin (2 ^ b)
-
 abbrev Block (h : ℕ) (α : Type) := Pos h → α
-
-abbrev blockCodec (h : ℕ) (c : Codec α) : Codec (Block h α) :=
-  pi fun _ => c
-
+abbrev blockCodec (h : ℕ) (c : Codec α) : Codec (Block h α) := pi fun _ => c
 theorem testBit_hi (i : Pos b) {j : ℕ} (hj : b ≤ j) : i.val.testBit j = false :=
   Nat.testBit_lt_two_pow (i.isLt.trans_le <| Nat.pow_le_pow_right (by decide) hj)
-
 theorem pos_ext {i i' : Pos b} (e : ∀ j, j < b → i.val.testBit j = i'.val.testBit j) : i = i' :=
   Fin.ext (Nat.eq_of_testBit_eq (fun j => (lt_or_ge j b).elim (e j)
     fun hj => by rw [testBit_hi i hj, testBit_hi i' hj]))
@@ -57,28 +49,20 @@ def bitEquiv (b : ℕ) : Pos b ≃ (Fin b → Bool) :=
       ⟨fun _ _ e => pos_ext (fun j hj => congrFun e ⟨j, hj⟩), by simp [Pos]⟩)
 
 def site (s : Scale) : s.pid ≃ Pos s.L := (bitEquiv _).symm
-
-theorem site_testBit (p : s.pid) (j : ℕ) (hj : j < s.L) :
-    (site s p).val.testBit j = p ⟨j, hj⟩ :=
+theorem site_testBit (p : s.pid) (j : ℕ) (hj : j < s.L) : (site s p).val.testBit j = p ⟨j, hj⟩ :=
   congrFun ((site s).symm_apply_apply p) ⟨j, hj⟩
-
 theorem xorBit_bit (j : Fin b) (i : Pos b) (t : ℕ) :
     (xorBit j i).val.testBit t = (i.val.testBit t ^^ decide (j.val = t)) := by
   simp [xorBit, partner, Nat.testBit_two_pow]
 
 theorem site_neighbor (p : s.pid) (j : Fin s.L) :
     site s (s.neighbor p j) = xorBit j (site s p) := by
-  apply pos_ext
-  intro t ht
+  refine pos_ext fun t ht => ?_
   rw [xorBit_bit, site_testBit _ _ ht, site_testBit _ _ ht]
-  rcases j with ⟨j, hj⟩
-  by_cases h : j = t
-  · subst j; simp [Scale.neighbor]
-  · simp [Scale.neighbor, Ne.symm h, h]
+  by_cases h : j = ⟨t,ht⟩ <;> simp_all [Scale.neighbor, Fin.ext_iff, eq_comm]
 
 def slot (s : Scale) (h : ℕ) : (s.pid × Pos h) ≃ Pos (s.L+h) :=
   (((site s).prodCongr (.refl _)).trans finProdFinEquiv).trans (finCongr (pow_add ..).symm)
-
 theorem slot_val (p : s.pid) (i : Pos h) :
     (slot s h (p, i)).val = (site s p).val * 2^h + i.val := by
   rw [mul_comm, add_comm _ i.val]
@@ -86,13 +70,11 @@ theorem slot_val (p : s.pid) (i : Pos h) :
 
 def flatten (s : Scale) (h : ℕ) : (s.pid → Block h α) ≃ Block (s.L+h) α :=
   (Equiv.curry ..).symm.trans ((slot s h).arrowCongr (.refl _))
-
 theorem flatten_slot (x : s.pid → Block h α) (p : s.pid) (i : Pos h) :
     flatten s h x (slot s h (p, i)) = x p i :=
   congrFun (congrFun ((flatten s h).symm_apply_apply x) p) i
 
 variable {σ : Type} {w k : ℕ} {S : Signals σ}
-
 theorem bit_slot {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Pos h) (j : ℕ) :
     Bit w S k (fun x => (slot s h (p x, i)).val.testBit j) := by
   simp only [slot_val, mul_comm _ (2^h), Nat.testBit_two_pow_mul_add _ i.isLt]
@@ -102,18 +84,14 @@ theorem bit_slot {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Pos h) (
     by_cases hj' : j-h < s.L
     · simp only [site_testBit _ _ hj']
       exact hp _
-    · simp only [testBit_hi _ (le_of_not_gt hj')]
-      exact Bit.const _
+    · simpa only [testBit_hi _ (le_of_not_gt hj')] using Bit.const _
 
 abbrev Dir (s : Scale) := Option (Fin s.L)
 
 /-- Direction `none` looks at own processor. -/
 def look (p : s.pid) : Dir s → s.pid := fun d => Option.elim d p (s.neighbor p)
-
 theorem look_none (p : s.pid) : look p none = p := rfl
-
 abbrev star (x : s.pid → α) (p : s.pid) : Dir s → α := x ∘ look p
-
 def partnerIndex (s : Scale) (h : ℕ) (j : Fin (s.L+h)) (i : Pos h) : Dir s × Pos h :=
   if hj : j.val < h then (none, xorBit ⟨_, hj⟩ i)
   else (some ⟨j.val-h, by omega⟩, i)
@@ -133,9 +111,7 @@ theorem xorBit_slot (p : s.pid) (i : Pos h) (j : Fin (s.L+h)) :
     exact partner_cross _ i.isLt (le_of_not_gt hj)
 
 theorem test_all_fin {n : ℕ} {R : Fin n → σ → Prop} (h : ∀ i, Test w S k (R i)) :
-    Test w S (n*(k+1)) (fun x => ∀ i, R i x) := by
-  simpa only [Nat.card_fin] using Test.all h
-
+    Test w S (n*(k+1)) (fun x => ∀ i, R i x) := by simpa only [Nat.card_fin] using Test.all h
 theorem fast_pi_fin {c : Codec α} (n : ℕ) (h : c.Fast w k) :
     (pi (fun _ : Fin n => c)).Fast w (n * (k+1)) := by
   simpa only [Nat.card_fin] using Fast.pi (fun _ : Fin n => h)
@@ -152,16 +128,11 @@ structure Net (b : ℕ) (α : Type) where
     run x t.succ i = upd t i (run x t.castSucc i) (run x t.castSucc (xorBit (dir t) i))
 
 namespace Net
-
-def output (N : Net b α) (x : Block b α) : Block b α :=
-  N.run x (Fin.last _)
+def output (N : Net b α) (x : Block b α) : Block b α := N.run x (Fin.last _)
 
 variable (N : Net (s.L+h) α)
-
 abbrev Trace := Fin (N.depth+1) → Block h α
-
-abbrev traceCodec (c : Codec α) : Codec N.Trace :=
-  pi (fun _ => blockCodec h c)
+abbrev traceCodec (c : Codec α) : Codec N.Trace := pi (fun _ => blockCodec h c)
 
 /-- The mathematically correct trace. -/
 def trace (x : s.pid → Block h α) (p : s.pid) : N.Trace :=
@@ -175,8 +146,7 @@ def Check (p : s.pid) (x : Block h α) (v : Dir s → N.Trace) : Prop :=
       v none t.succ i =
         N.upd t (slot s h (p, i)) (v none t.castSucc i) (v a.1 t.castSucc a.2)
 
-theorem trace_check (x : s.pid → Block h α) (p : s.pid) :
-    N.Check p (x p) (star (N.trace x) p) := by
+theorem trace_check (x : s.pid → Block h α) (p : s.pid) : N.Check p (x p) (star (N.trace x) p) := by
   constructor
   · intro i
     change N.run _ 0 (slot s h (p, i)) = _
@@ -188,14 +158,12 @@ theorem check_iff (x : s.pid → Block h α) (v : s.pid → N.Trace) :
   refine ⟨fun hv => ?_, by rintro rfl; exact N.trace_check _⟩
   funext p t i
   induction t using Fin.induction generalizing p i with
-  | zero =>
-      exact ((hv p).1 i).trans ((N.trace_check x p).1 i).symm
+  | zero => exact ((hv p).1 i).trans ((N.trace_check x p).1 i).symm
   | succ t ih =>
       refine ((hv p).2 t i).trans (Eq.trans ?_ ((N.trace_check x p).2 t i).symm)
       exact congrArg₂ _ (ih _ _) (ih _ _)
 
 def last (v : N.Trace) : Block h α := v (Fin.last _)
-
 theorem last_trace (x : s.pid → Block h α) (p : s.pid) (i : Pos h) :
     N.last (N.trace x p) i = N.output (flatten s h x) (slot s h (p, i)) := rfl
 
@@ -209,9 +177,7 @@ def testCost (c : Codec α) (k j : ℕ) :=
   2^h * (c.len * (k+k+2) + 1) + N.depth * (2^h * (c.len * (k+j+2)+1) + 1) + 1
 
 variable {c : Codec α}
-
-theorem fast_trace (hc : c.Fast w k) :
-    (N.traceCodec c).Fast w ((N.depth+1) * (2^h * (k+1) + 1)) :=
+theorem fast_trace (hc : c.Fast w k) : (N.traceCodec c).Fast w ((N.depth+1) * (2^h * (k+1) + 1)) :=
   fast_pi_fin _ (fast_pi_fin _ hc)
 
 /-- Cheap update rule (at processor `p`). -/
@@ -220,14 +186,12 @@ def Quick (c : Codec α) (w : ℕ) (S : Signals σ) (p : σ → s.pid) (k j : �
     c.Easy w S j (fun x => N.upd t (slot s h (p x, i)) (f x) (g x))
 
 theorem test {p : σ → s.pid} {x : σ → Block h α} {v : σ → Dir s → N.Trace} {j : ℕ}
-    (hu : N.Quick c w S p k j)
-    (hx : (blockCodec h c).Easy w S k x)
+    (hu : N.Quick c w S p k j) (hx : (blockCodec h c).Easy w S k x)
     (hv : ∀ d, (N.traceCodec c).Easy w S k (fun a => v a d)) :
     Test w S (N.testCost c k j) (fun a => N.Check (p a) (x a) (v a)) := by
   have he (d t i) : c.Easy w S k (fun a => v a d t i) := ((hv d).apply t).apply i
   exact (test_all_fin fun i => (he none 0 i).eq (hx.apply i)).and (test_all_fin fun t =>
     test_all_fin fun i => (he _ _ _).eq (hu t i _ _ (he _ _ _) (he _ _ _)))
-
 end Net
 
 /-! ## Sorting -/
@@ -242,15 +206,9 @@ end Net
 
 section
 variable [LinearOrder α]
-
-private theorem sorter_output (x : Block b α) :
-    (sorter b α).output x = sort x :=
-  logbook_last x
-
-theorem sorter_depth (b : ℕ) (α : Type) [LinearOrder α] :
-    (sorter b α).depth ≤ b ^ 2 :=
+private theorem sorter_output (x : Block b α) : (sorter b α).output x = sort x := logbook_last x
+theorem sorter_depth (b : ℕ) (α : Type) [LinearOrder α] : (sorter b α).depth ≤ b ^ 2 :=
   length_layers _
-
 theorem sorter_monotone (x : Block b α) : Monotone ((sorter b α).output x) := by
   simp_all [sorter_output, sort_monotone]
 
@@ -266,8 +224,7 @@ theorem sorter_eq_iff (x : Block b α) : (sorter b α).output x = x ↔ Monotone
     (List.pairwise_ofFn.mpr (fun _ _ h => sort_monotone _ h.le))
     (List.pairwise_ofFn.mpr (fun _ _ h => hx h.le)))
 
-theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ}
-    (hp : s.pidCodec.Easy w S k p)
+theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ} (hp : s.pidCodec.Easy w S k p)
     (hle : ∀ (x y : σ → α), c.Easy w S k x → c.Easy w S k y →
       Test w S j (fun a => x a ≤ y a)) :
     (sorter (s.L+h) α).Quick c w S p k (4*k+j+3) := by
@@ -277,8 +234,7 @@ theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ}
     ((bit_slot hp i l.j).eq (bit_slot hp i l.a)).congr (by simp [Layer.minSel])
   have ht := hm.iff (hle _ _ hf hg)
   classical
-  refine ((Easy.ite ht hf hg).mono (by omega)).congr ?_
-  intro a
+  refine ((Easy.ite ht hf hg).mono (by omega)).congr fun a => ?_
   change _ = (if l.minSel _ then min _ _ else max _ _)
   grind
 
@@ -286,7 +242,6 @@ theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ}
 /-- Local certificate that a distributed array is sorted. -/
 def CheckSorted (p : s.pid) (x : Block h α) (v : Dir s → (sorter (s.L+h) α).Trace) : Prop :=
   (sorter (s.L+h) α).Check p x v ∧ ∀ i, (sorter (s.L+h) α).last (v none) i = x i
-
 theorem checkSorted_iff (x : s.pid → Block h α) (v : s.pid → (sorter (s.L+h) α).Trace) :
     (∀ p, CheckSorted p (x p) (star v p)) ↔
       v = (sorter (s.L+h) α).trace x ∧ Monotone (flatten s h x) := by
@@ -295,39 +250,28 @@ theorem checkSorted_iff (x : s.pid → Block h α) (v : s.pid → (sorter (s.L+h
   apply and_congr_right
   rintro rfl
   simp only [star, Function.comp_apply, look_none, Net.last_trace]
-  constructor
-  · intro h'
-    funext j
-    obtain ⟨⟨p, i⟩, rfl⟩ := (slot s h).surjective j
-    rw [h', flatten_slot]
-  · intro e p i
-    rw [e, flatten_slot]
+  rw [funext_iff, ← (slot s h).forall_congr_right, Prod.forall]
+  simp only [flatten_slot]
 
 theorem test_sorted {p : σ → s.pid} {x : σ → Block h α}
     {v : σ → Dir s → (sorter (s.L+h) α).Trace} {c : Codec α} {j : ℕ}
-    (hu : (sorter (s.L+h) α).Quick c w S p k j)
-    (hx : (blockCodec h c).Easy w S k x)
+    (hu : (sorter (s.L+h) α).Quick c w S p k j) (hx : (blockCodec h c).Easy w S k x)
     (hv : ∀ d, ((sorter (s.L+h) α).traceCodec c).Easy w S k (fun a => v a d)) :
     Test w S ((sorter (s.L+h) α).testCost c k j + 2^h * (c.len * (k+k+2)+1)+1)
       (fun a => CheckSorted (p a) (x a) (v a)) :=
   (Net.test _ hu hx hv).and (test_all_fin fun i =>
     (((hv none).apply (Fin.last _)).apply i).eq (hx.apply i))
-
 end
 
 /-! ## Cyclic shift -/
 
 /-- Predecessor with wraparound. -/
-def prev {n : ℕ} (i : Fin n) : Fin n :=
-  ⟨if i.val = 0 then n - 1 else i.val - 1, by split <;> omega⟩
+def prev {n : ℕ} (i : Fin n) : Fin n := ⟨if i.val = 0 then n - 1 else i.val - 1, by split <;> omega⟩
 
 namespace Shift
-
 open Classical
-
 /-- A borrow enters bit `j` when all lower bits are zero. -/
 private def Owe (x j : ℕ) : Prop := ∀ t < j, x.testBit t = false
-
 private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
     (x-1).testBit j = (x.testBit j ^^ decide (Owe x j)) := by
   have ho : Owe x j ↔ 2 ^ j ∣ x := by
@@ -342,26 +286,14 @@ private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
     Nat.testBit_eq_decide_div_mod_eq, Nat.succ_div]
   grind
 
-private theorem owe_xor_iff (i : Pos b) (t : Fin b) {j : ℕ} (hj : j ≤ t.val) :
-    Owe (xorBit t i) j ↔ Owe i j := by
-  unfold Owe
-  refine forall_congr' fun a => imp_congr_right fun ha => ?_
-  simp [xorBit_bit, (ha.trans_le hj).ne']
-
 private def source (t : ℕ) (i : Pos b) : Pos b :=
   (bitEquiv b).symm fun j => i.val.testBit j.val ^^ decide (j.val < t ∧ Owe i j.val)
-
 private theorem source_test (t : ℕ) (i : Pos b) {j : ℕ} (hj : j < b) :
     (source t i).val.testBit j = (i.val.testBit j ^^ decide (j < t ∧ Owe i j)) :=
   congrFun ((bitEquiv b).apply_symm_apply _) ⟨j, hj⟩
 
-private theorem source_zero (i : Pos b) : source 0 i = i := by
-  apply pos_ext; intro j hj
-  simp [source_test _ _ hj]
-
 private theorem source_last (i : Pos b) : source b i = prev i := by
-  apply pos_ext
-  intro j hj
+  refine pos_ext fun j hj => ?_
   by_cases hi : i.val = 0
   · simp [source_test _ _ hj, hj, prev, hi, Owe, Nat.testBit_two_pow_sub_one]
   · simpa [source_test _ _ hj, hj, prev, hi] using (borrow (Nat.pos_of_ne_zero hi) j).symm
@@ -369,41 +301,38 @@ private theorem source_last (i : Pos b) : source b i = prev i := by
 private theorem source_succ (t : Fin b) (i : Pos b) :
     source (t.val+1) i = if Owe i t then source t (xorBit t i) else source t i := by
   apply pos_ext; intro j hj
+  have same (h : j ≤ t.val) : Owe (xorBit t i) j ↔ Owe i j := by
+    unfold Owe
+    refine forall_congr' fun a => imp_congr_right fun ha => ?_
+    simp [xorBit_bit, (ha.trans_le h).ne']
   rw [source_test _ _ hj]
   rcases lt_trichotomy j t.val with h|rfl|h
   · split <;> simp [source_test _ _ hj, xorBit_bit, h, h.ne', h.trans (Nat.lt_succ_self _),
-      owe_xor_iff i t h.le]
+      same h.le]
   · split <;> simp_all [source_test _ _ hj, xorBit_bit]
-  · split <;> simp [source_test _ _ hj, xorBit_bit, h.ne, not_lt_of_ge h.le,
-      show ¬ j < t.val+1 by omega]
-
+  · split <;> simp
+      [source_test _ _ hj, xorBit_bit, h.ne, not_lt_of_ge h.le, show ¬ j < t.val+1 by omega]
 end Shift
 
 open Shift
-
 open Classical in
 @[no_expose] def shift (b : ℕ) (α : Type) : Net b α where
   depth := b
   dir t := t
   upd t i a y := if Owe i t then y else a
   run x t i := x (source t i)
-  zero x := by funext i; simp [source_zero]
-  succ x t i := by
-    grind [source_succ]
+  zero x := by
+    funext i
+    exact congrArg x (pos_ext (fun j hj => by simp [source_test _ _ hj]))
+  succ x t i := by grind [source_succ]
 
 theorem shift_depth (b : ℕ) (α : Type) : (shift b α).depth = b := by unfold shift; rfl
-
-theorem shift_output (x : Block b α) (i : Pos b) :
-    (shift b α).output x i = x (prev i) :=
+theorem shift_output (x : Block b α) (i : Pos b) : (shift b α).output x i = x (prev i) :=
   congrArg x (source_last i)
-
-private theorem test_owe {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p)
-    (i : Pos h) (t : ℕ) :
+private theorem test_owe {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Pos h) (t : ℕ) :
     Test w S (t*(k+2)) (fun a => Owe (slot s h (p a, i)) t) := by
   have hm (j : Fin t) := (bit_slot hp i j.val).eq (Bit.const (k := 0) false)
-  apply (test_all_fin hm).congr
-  intro a
-  exact ⟨fun e j hj => e ⟨j, hj⟩, fun e j => e _ j.isLt⟩
+  exact (test_all_fin hm).congr (fun a => ⟨fun e j hj => e ⟨j, hj⟩, fun e j => e _ j.isLt⟩)
 
 theorem shift_quick {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (c : Codec α) :
     (shift (s.L+h) α).Quick c w S p k ((s.L+h)*(k+2)+k+k+1) := by
@@ -419,5 +348,4 @@ theorem test_slot_zero {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Po
     exact (Nat.zero_testBit _).symm
   · intro e _ _
     rw [e, Nat.zero_testBit]
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

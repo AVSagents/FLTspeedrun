@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 import Mathlib.Data.Set.Finite.Range
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBRows
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Final
@@ -24,82 +23,57 @@ we finally deduce phase B.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut
-
 open Classical
-
 set_option exponentiation.threshold 6000
-
 /-! ### Row statistics -/
 
 private theorem total_at {X C : Type} (q : X → C → ℤ) (m : Multiset X) (c : C) :
-    Jobs.total q m c = Jobs.total (fun r => q r c) m := by
-  simp [Jobs.total, Pi.multiset_sum_apply]
+    Jobs.total q m c = Jobs.total (fun r => q r c) m := by simp [Jobs.total, Pi.multiset_sum_apply]
 
 namespace Stage
-
 variable {s : Scale} {A : Starter s} (E : Stage A)
-
 def post (r : E.Row) : A.Public → ℤ :=
   if E.Anchor (E.tile r) then postAt (E.packet r).1 (E.packet r).2.val else 0
-
 def unitCharge (r : E.Row) : ℤ :=
   if E.Anchor (E.tile r) then 1 else 0
-
 def fee (t : E.Tile) := (E.kit t.1).charge t.2
-
 def score (t : E.Tile) := (E.kit t.1).wt t.2
-
-def mix (r : E.Row) (d : E.C.D) (a : ℤ) :=
-  E.fee (E.tile r) d + a * E.post r A.hot
-
+def mix (r : E.Row) (d : E.C.D) (a : ℤ) := E.fee (E.tile r) d + a * E.post r A.hot
 abbrev aggregate := Jobs.aggregate E.emit
 
 variable (p : A.Profile) (v : Jobs.Choices E.State p)
-
 theorem total_post (c : A.Public) :
     Jobs.total (fun r => E.post r c) (E.aggregate p v) = A.net p c := by
   rw [← total_at, aggregate, Jobs.aggregate, map_sum]
   refine congrFun (Finset.sum_congr rfl fun j _ => ?_) c
   exact E.anchor_sum _ (v j) (fun a => postAt a.1 a.2.val)
 
-theorem total_unit :
-    Jobs.total E.unitCharge (E.aggregate p v) = (Capsule.volume p : ℤ) := by
+theorem total_unit : Jobs.total E.unitCharge (E.aggregate p v) = (Capsule.volume p : ℤ) := by
   rw [aggregate, Jobs.aggregate, map_sum, Capsule.volume, Nat.cast_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
   simpa [Capsule.length] using! E.anchor_sum _ (v j) (fun _ => (1:ℤ))
 
-theorem total_fee :
-    Jobs.total (fun r => E.fee (E.tile r)) (E.aggregate p v) = E.cost p v := by
-  rw [aggregate, Jobs.aggregate, map_sum]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  change (((v j).rows.map _).map _).sum = _
-  rw [Multiset.map_map]
-  rfl
-
 theorem total_blend (d : E.C.D) (a : ℤ) :
     Jobs.total (fun r => E.mix r d a) (E.aggregate p v) =
       E.cost p v d + a * A.temperature p := by
+  have cost : Jobs.total (fun r => E.fee (E.tile r)) (E.aggregate p v) = E.cost p v := by
+    rw [aggregate, Jobs.aggregate, map_sum]
+    simp only [Jobs.total, emit, AddMonoidHom.coe_mk, ZeroHom.coe_mk, Multiset.map_map]
+    rfl
   unfold mix
-  rw [Starter.temperature, ← E.total_post p v, ← E.total_fee p v, total_at]
+  rw [Starter.temperature, ← E.total_post p v, ← cost, total_at]
   simp [Jobs.total, Multiset.sum_map_add, Multiset.sum_map_mul_left]
 
 /-! ### The soup -/
 
 local instance colorFinite : Finite E.Color := Set.finite_range _
-
 abbrev Small := Option E.C.D
 abbrev Coord := A.Public ⊕ E.Small ⊕ A.Key ⊕ (A.Worker × E.Local)
-
 def tax (r : E.Row) (d : E.Small) : ℤ :=
   d.elim (E.unitCharge r) (fun a => E.mix r a (E.gate.slope a))
-
-def offset (d : E.Small) : ℤ :=
-  - d.elim (quota s : ℤ) E.gate.limit
-
+def offset (d : E.Small) : ℤ := - d.elim (quota s : ℤ) E.gate.limit
 def perKey (r : E.Row) := postAt (E.key r) (E.root (E.tile r))
-
 def perWorker (r : E.Row) (u : A.Worker × E.Local) :=
   if u.1 = E.tag r then E.check r u.2 else 0
 
@@ -127,10 +101,6 @@ abbrev output : Soup s where
   exp r := E.mix r E.gate.τ 1
   weight r := E.score (E.tile r)
   weight_bound r := (E.kit _).cheap (E.tile r).2
-
-theorem small : E.output.SmallB := by
-  change volume s * s.B 1 ≤ _
-  diag_bound s
 
 def ChargesOK (x : s.Input) (m : Multiset E.Row) :=
   ∀ c, E.output.charges m c + ∑ a, E.output.extCharge a (x a) c ≤
@@ -166,14 +136,6 @@ private theorem roots_fiber (m : Multiset E.Row) (w : A.Worker) :
     · exact E.root_nonneg _
     · exact le_rfl
 
-theorem localize (x : s.Input) (m : Multiset E.Row) (h : E.output.Valid x m)
-    (w : A.Worker) (hne : Jobs.fiber E.tag m w ≠ 0) :
-    ∃ j, A.worker j = w ∧ ∃ v, E.emit j v = Jobs.fiber E.tag m w := by
-  obtain ⟨_, _, hk, hw⟩ := (E.charges_iff x m).mp h.charges
-  exact E.decode w _ hne (fun _ hr => ((Jobs.mem_fiber _).mp hr).2)
-    ((E.roots_fiber ..).trans (hk _))
-    (fun c => (E.total_worker m w c) ▸ hw (w, c))
-
 /-! ### Validity of an aggregate -/
 
 theorem worker_checks (hd : Jobs.Distinct A.worker p) (u : A.Worker × E.Local) :
@@ -182,8 +144,7 @@ theorem worker_checks (hd : Jobs.Distinct A.worker p) (u : A.Worker × E.Local) 
   rw [total_worker]
   by_cases h : ∃ j : p, A.worker j.val = w
   · obtain ⟨j, rfl⟩ := h
-    rw [aggregate, E.faithful.read hd]
-    exact E.good_emit _ _ _
+    simpa [aggregate, E.faithful.read hd] using E.good_emit _ _ _
   · rw [aggregate, E.faithful.read_miss _ _ _ (not_exists.mp h), map_zero]
 
 private theorem key_job (k : A.Key) (j : A.Job) (t : E.State j) :
@@ -202,26 +163,16 @@ theorem key_checks :
     Finset.card_le_one_iff, Finset.mem_filter, Finset.mem_univ, true_and]
   exact ⟨fun h _ _ e => h _ rfl e, fun h _ _ _ e f => h (e.symm.trans f)⟩
 
-theorem tax_checks :
-    (∀ d, Jobs.total (fun r => E.tax r d) (E.aggregate p v) + E.offset d ≤ 0) ↔
-      Capsule.volume p ≤ quota s ∧ E.Accept p v := by
-  simp only [Small, Option.forall, tax, offset, Option.elim_none, Option.elim_some,
-    total_unit, total_blend, ← sub_eq_add_neg, sub_nonpos, Int.ofNat_le]
-  rfl
-
 theorem aggregate_charges (x : s.Input) (hd : Jobs.Distinct A.worker p) :
     E.ChargesOK x (E.aggregate p v) ↔ A.Allowed x p ∧ E.Accept p v := by
-  rw [charges_iff, key_checks, tax_checks]
+  rw [charges_iff, key_checks]
+  simp only [Small, Option.forall, tax, offset, Option.elim_none, Option.elim_some,
+    total_unit, total_blend, ← sub_eq_add_neg, sub_nonpos, Int.ofNat_le]
   simp_rw [total_post]
   exact ⟨fun ⟨a, ⟨vol, h⟩, d, _⟩ => ⟨⟨d, vol, a⟩, h⟩, fun ⟨hp, h⟩ =>
     ⟨hp.admits, ⟨hp.volume, h⟩, hp.distinct, E.worker_checks _ _ hd⟩⟩
 
-theorem aggregate_size :
-    (E.aggregate p v).card = ∑ j : p, (v j).rows.card := by
-  simp [aggregate, Jobs.aggregate, Multiset.card_sum, emit]
-
-theorem aggregate_exponent :
-    E.output.exponent (E.aggregate p v) = E.exponent p v :=
+theorem aggregate_exponent : E.output.exponent (E.aggregate p v) = E.exponent p v :=
   (E.total_blend p v _ _).trans (by rw [one_mul, add_comm]; rfl)
 
 /-- Exact public validity at output = profile validity and gate acceptance.
@@ -231,28 +182,29 @@ theorem aggregate_valid (x : s.Input) (hd : Jobs.Distinct A.worker p) :
     E.output.Valid x (E.aggregate p v) ↔ A.Allowed x p ∧ E.Accept p v := by
   refine ⟨fun hv => (E.aggregate_charges p v x hd).mp hv.charges, fun h => ?_⟩
   obtain ⟨hs, hl, hu⟩ := E.bounds h.1 h.2
-  exact ⟨(E.aggregate_size p v).trans_le hs,
+  exact ⟨by simpa [aggregate, Jobs.aggregate, Multiset.card_sum, emit] using hs,
     hl.trans_eq (E.aggregate_exponent p v).symm,
     (E.aggregate_exponent p v).trans_le hu,
     (E.aggregate_charges p v x hd).mpr h⟩
 
-theorem aggregate_term :
-    E.output.term (E.aggregate p v) = E.term p v := by
-  rw [Soup.term, aggregate_exponent, aggregate, Jobs.aggregate,
-      Starter.weights_sum, term]
+/-- Reassembly, exactly. -/
+theorem value_eq (x : s.Input) : E.output.val x = E.value x := by
+  refine (E.faithful.tally _ _ (A.Allowed x) E.Accept ?_
+    (fun p h _ _ e => h.distinct (congrArg Prod.fst e))
+    (fun p hd v => E.aggregate_valid p v x hd)).trans ?_
+  · intro m h w hne
+    obtain ⟨_, _, hk, hw⟩ := (E.charges_iff x m).mp h.charges
+    exact E.decode w _ hne (fun _ hr => ((Jobs.mem_fiber _).mp hr).2)
+      ((E.roots_fiber ..).trans (hk _))
+      (fun c => (E.total_worker m w c) ▸ hw (w, c))
+  refine finsum_congr fun p => ?_
+  rw [bundle_eq]
+  refine finsum_congr fun v => ?_
+  change E.output.term (E.aggregate p.val v) = E.term p.val v
+  rw [Soup.term, aggregate_exponent, aggregate, Jobs.aggregate, Starter.weights_sum, term]
   refine congrArg (_ * ·) (congrArg Int.cast (Finset.prod_congr rfl fun j _ => ?_))
   rw [Soup.weights, emit, Multiset.map_map]
   rfl
-
-/-- Reassembly, exactly. -/
-theorem value_eq (x : s.Input) :
-    E.output.val x = E.value x := by
-  refine (E.faithful.tally _ _ (A.Allowed x) E.Accept (E.localize x)
-    (fun p h _ _ e => h.distinct (congrArg Prod.fst e))
-    (fun p hd v => E.aggregate_valid p v x hd)).trans ?_
-  refine finsum_congr fun p => ?_
-  rw [bundle_eq]
-  exact finsum_congr fun _ => E.aggregate_term _ _
 
 /-! ## Output complexity
 
@@ -263,17 +215,11 @@ budget, but they interact simply with the local fields.
 -/
 
 open Codec
-
 abbrev w (s : Scale) := s.B 30000
 abbrev budget (s : Scale) := s.B (10^600)
-
-abbrev rawCodec : Codec E.Raw :=
-  (A.data.key.prod (tiny E.Tile)).prod A.packetCodec
-
+abbrev rawCodec : Codec E.Raw := (A.data.key.prod (tiny E.Tile)).prod A.packetCodec
 abbrev rowCodec : Codec E.Row := E.rawCodec.subtype E.Allowed
-
 abbrev workerCodec (A : Starter s) := A.data.key.prod (tiny (Index s))
-
 abbrev localCodec : Codec E.Local :=
   ((tiny E.Color).prod (tiny E.Color)).sum
     ((tiny (Index s)).prod (tiny (Query s)))
@@ -282,30 +228,20 @@ abbrev coordCodec : Codec E.Coord :=
   A.publicCodec.sum ((tiny E.Small).sum
     (A.data.key.sum ((workerCodec A).prod E.localCodec)))
 
-private theorem short {X : Type} [Finite X]
-    (h : Nat.card X ≤ 2 ^ s.B 20000) :
+private theorem short {X : Type} [Finite X] (h : Nat.card X ≤ 2 ^ s.B 20000) :
     (tiny X).Fast (w s) (s.B 21000) := by
-  have hlen : Nat.clog 2 (Nat.card X) ≤ s.B 20000 :=
-    (Nat.clog_le_iff_le_pow (by decide)).mpr h
+  have hlen : Nat.clog 2 (Nat.card X) ≤ s.B 20000 := (Nat.clog_le_iff_le_pow (by decide)).mpr h
   exact (fast_tiny _).mono (by diag_bound s [hlen])
 
-private theorem short_sigma {F : Index s → Type} [∀ n, Finite (F n)]
-    (h : ∀ n, Nat.card (F n) ≤ 2 ^ s.B 10100) :
-    Nat.card (Sigma F) ≤ 2 ^ s.B 19999 := by
+private theorem tile_card : Nat.card E.Tile ≤ 2 ^ s.B 19999 := by
   rw [Nat.card_sigma]
-  refine (Finset.sum_le_sum (fun n _ => h n)).trans ?_
+  refine (Finset.sum_le_sum (fun n _ => (E.C.tiny n).records)).trans ?_
   rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
   diag_bound s
 
-private theorem tile_card : Nat.card E.Tile ≤ 2 ^ s.B 19999 :=
-  short_sigma (fun n => (E.C.tiny n).records)
-
 private theorem tile_fast : (tiny E.Tile).Fast (w s) (s.B 21000) :=
   short (by diag_bound s [E.tile_card])
-
-private theorem tile_len : (tiny E.Tile).len ≤ max 4 (w s) := by
-  diag_bound s [E.tile_fast.len_le]
-
+private theorem tile_len : (tiny E.Tile).len ≤ max 4 (w s) := by diag_bound s [E.tile_fast.len_le]
 private theorem small_card : Nat.card E.Small ≤ s.B 2 := by
   let := Fintype.ofFinite E.C.D
   rw [Nat.card_eq_fintype_card, Fintype.card_option, ← Nat.card_eq_fintype_card]
@@ -316,47 +252,26 @@ private theorem query_card : Fintype.card (Query s) ≤ s.B (10^240) := by
   diag_bound s
 
 private theorem widen : width s ≤ w s := by diag_bound s
-
 private theorem coord_fast : E.coordCodec.Fast (w s) (budget s) := by
   have C : (tiny E.Color).Fast (w s) (s.B 21000) := by
     refine short ((Nat.card_le_card_of_surjective _ Set.rangeFactorization_surjective).trans ?_)
     rw [Nat.card_prod, Nat.card_prod, Nat.card_fin, show Nat.card Bool = 2 by simp]
     diag_bound s [E.tile_card]
-  have I : (tiny (Index s)).Fast (w s) (s.B 21000) :=
-    short (by rw [Nat.card_fin]; diag_bound s)
-  have D : (tiny E.Small).Fast (w s) (s.B 21000) :=
-    short (by diag_bound s [E.small_card])
+  have I : (tiny (Index s)).Fast (w s) (s.B 21000) := short (by rw [Nat.card_fin]; diag_bound s)
+  have D : (tiny E.Small).Fast (w s) (s.B 21000) := short (by diag_bound s [E.small_card])
   have Q : (tiny (Query s)).Fast (w s) (s.B 21000) :=
     short (by rw [Nat.card_eq_fintype_card]; diag_bound s [query_card (s := s)])
   have L := (C.prod C).sum (I.prod Q)
   have K := A.data.key_fast.widen widen
-  exact ((A.public_fast.widen widen).sum (D.sum (K.sum ((K.prod I).prod L)))).mono
-    (by diag_bound s)
-
-private theorem threshold_easy :
-    Bit (w s) E.coordCodec.src (budget s) E.output.threshold := by
-  exact (((A.data.threshold_easy.widen widen).sumElim (.const (k := 0) _)).sumElim
-    ((Bit.const (k := 0) _).sumElim
-      ((Bit.const (k := 0) _).sumElim (.const (k := 0) _)))).mono (by diag_bound s)
-
-private theorem row_fast : E.rowCodec.Fast (w s) (budget s) := by
-  have F := ((A.data.key_fast.widen widen).prod E.tile_fast).prod (A.packet_fast.widen widen)
-  have h := Easy.id (w := w s) (k := 0) E.rawCodec
-  refine (F.subtype (((h.fst.snd.gate_test E.tile_len E.Anchor).not).imp
-    (h.snd.eq_const A.blank))).mono ?_
-  rw [Nat.mul_zero]; diag_bound s [A.packet_fast.len_le]
+  exact ((A.public_fast.widen widen).sum (D.sum (K.sum ((K.prod I).prod L)))).mono (by diag_bound s)
 
 private theorem key_easy {k} : A.data.key.Easy (w s) E.rowCodec.src k E.key :=
   (Easy.id E.rowCodec).val.fst.fst
-
 private theorem packet_easy {k} : A.packetCodec.Easy (w s) E.rowCodec.src k E.packet :=
   (Easy.id E.rowCodec).val.snd
-
 private theorem tile_easy : (tiny E.Tile).Easy (w s) E.rowCodec.src 0 E.tile :=
   (Easy.id E.rowCodec).val.fst.snd
-
-private theorem anchor_easy :
-    Test (w s) E.rowCodec.src 1 (fun r => E.Anchor (E.tile r)) := by
+private theorem anchor_easy : Test (w s) E.rowCodec.src 1 (fun r => E.Anchor (E.tile r)) := by
   simpa only [Nat.mul_zero] using E.tile_easy.gate_test E.tile_len E.Anchor
 
 private theorem any_tile {X : Type} {c : Codec X} (f : E.Tile → X) :
@@ -369,8 +284,7 @@ private theorem any_amount (f : E.Tile → ℤ) :
 
 /-! ### Gate fees -/
 
-private theorem post_emits :
-    A.publicCodec.Emits (w s) E.rowCodec.src (s.B (10^250)) E.post :=
+private theorem post_emits : A.publicCodec.Emits (w s) E.rowCodec.src (s.B (10^250)) E.post :=
   (Emits.ite E.anchor_easy (A.posting E.packet_easy) (Emits.zero (k := 0))).mono
     (by diag_bound s)
 
@@ -388,12 +302,10 @@ private theorem mix_fast (d : E.C.D) {a : ℤ} (ha : |a| ≤ 1) :
     refine (Int.natAbs_add_le ..).trans ?_
     diag_bound s [hf (E.tile r), hm r]
   have hp := E.post_emits.eval (Easy.const (k := 0) A.hot)
-  refine ⟨((E.any_amount (E.fee · d)).add
-    ((Digits.const (k := 0) a).mul hp _ hm) _ h).mono ?_, h⟩
+  refine ⟨((E.any_amount (E.fee · d)).add ((Digits.const (k := 0) a).mul hp _ hm) _ h).mono ?_, h⟩
   diag_bound s [A.public_fast.len_le]
 
-private theorem tax_emits :
-    (tiny E.Small).Emits (w s) E.rowCodec.src (s.B (10^300)) E.tax := by
+private theorem tax_emits : (tiny E.Small).Emits (w s) E.rowCodec.src (s.B (10^300)) E.tax := by
   let := Fintype.ofFinite E.Small
   refine .dense ?_ ?_ ?_
   · rintro (_ | d)
@@ -408,8 +320,7 @@ private theorem tax_emits :
 
 /-! ### Local checks -/
 
-private theorem key_emits :
-    A.data.key.Emits (w s) E.rowCodec.src 1 E.perKey := by
+private theorem key_emits : A.data.key.Emits (w s) E.rowCodec.src 1 E.perKey := by
   refine .single E.key_easy (E.any_amount E.root) ?_ le_rfl
   grind [root]
 
@@ -435,8 +346,7 @@ private theorem token_emits :
   apply (E.ballot_emits.tag ((E.any_tile E.address).mono (s.B_pos _))).congr
   simp_all [token]
 
-private theorem check_emits :
-    E.localCodec.Emits (w s) E.rowCodec.src (s.B (10^260)) E.check := by
+private theorem check_emits : E.localCodec.Emits (w s) E.rowCodec.src (s.B (10^260)) E.check := by
   refine ((emits_socketCharge (sock := E.socket ∘ E.tile)
     (fun p => E.any_tile (E.socket · p)) le_rfl).sumElim E.token_emits).mono ?_
   diag_bound s
@@ -447,16 +357,10 @@ private theorem worker_emits :
     ((E.key_easy.prod (E.any_tile Sigma.fst)).mono (s.B_pos _))).congr
   simp_all [perWorker]
 
-private theorem charge_emits :
-    E.coordCodec.Emits (w s) E.rowCodec.src (budget s) E.output.charge :=
-  (E.post_emits.sumElim (E.tax_emits.sumElim (E.key_emits.sumElim E.worker_emits))).mono
-    (by diag_bound s)
-
 /-! ### Exterior charges -/
 
 private theorem once_emits {X : Type} [Finite X] {c : Codec X} (f : X → ℤ)
-    (hf : ∀ x, (f x).natAbs ≤ 2 ^ s.B (10^200))
-    (hc : Nat.card X ≤ s.B 2) :
+    (hf : ∀ x, (f x).natAbs ≤ 2 ^ s.B (10^200)) (hc : Nat.card X ≤ s.B 2) :
     c.Emits (w s) (Soup.inputCodec s).src (s.B (10^220)) (fun p => once s f p.1) := by
   let := Fintype.ofFinite X
   have h : c.Emits (w s) (Soup.inputCodec s).src (s.B (10^200)) (fun _ => f) :=
@@ -477,8 +381,7 @@ private theorem ext_emits :
   have hd (d) : (E.offset d).natAbs ≤ 2 ^ s.B (10^200) := by
     rw [offset, Int.natAbs_neg]
     cases d with
-    | none =>
-      rw [Option.elim_none, Int.natAbs_natCast]; diag_bound s
+    | none => rw [Option.elim_none, Int.natAbs_natCast]; diag_bound s
     | some d =>
       have h : (E.gate.limit d).natAbs ≤ s.D := by
         rw [← Int.ofNat_le, Int.natCast_natAbs]; exact E.C.limit d
@@ -496,28 +399,35 @@ theorem fast : E.output.FastB := by
     row := E.rowCodec
     key := A.data.key
     coord := E.coordCodec
-    row_fast := E.row_fast
+    row_fast := by
+      have F := ((A.data.key_fast.widen widen).prod E.tile_fast).prod (A.packet_fast.widen widen)
+      have h := Easy.id (w := w s) (k := 0) E.rawCodec
+      refine (F.subtype (((h.fst.snd.gate_test E.tile_len E.Anchor).not).imp
+        (h.snd.eq_const A.blank))).mono ?_
+      rw [Nat.mul_zero]; diag_bound s [A.packet_fast.len_le]
     key_fast := (A.data.key_fast.widen widen).mono (by diag_bound s)
     coord_fast := E.coord_fast
     key_easy := E.key_easy
-    threshold_easy := E.threshold_easy
+    threshold_easy := (((A.data.threshold_easy.widen widen).sumElim (.const (k := 0) _)).sumElim
+      ((Bit.const (k := 0) _).sumElim
+        ((Bit.const (k := 0) _).sumElim (.const (k := 0) _)))).mono (by diag_bound s)
     weight_easy := (E.any_amount E.score).mono (s.B_pos _)
     exp_small r := (hs r).trans (by diag_bound s)
     exp_easy := he.mono (by diag_bound s)
-    charge_emits := E.charge_emits
+    charge_emits := (E.post_emits.sumElim (E.tax_emits.sumElim
+      (E.key_emits.sumElim E.worker_emits))).mono (by diag_bound s)
     ext_emits := E.ext_emits
   }⟩
-
 end Stage
 
 /-- Second cut completed. -/
 theorem assemblyStep : CompressionImpliesPhaseB := by
   intro h
   obtain ⟨T, hT⟩ := Stage.obtain_stage h
-  refine ⟨T, ?_⟩
-  rintro s hs A small ⟨f⟩
+  refine ⟨T, fun s hs A small ⟨f⟩ => ?_⟩
   obtain ⟨E⟩ := hT s hs ⟨A, small, f⟩
-  refine ⟨E.output, E.small, E.fast, fun x => ?_⟩
+  refine ⟨E.output, ?_, E.fast, fun x => ?_⟩
+  · change volume s * s.B 1 ≤ _
+    diag_bound s
   simp only [E.value_eq, E.value_near]
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut

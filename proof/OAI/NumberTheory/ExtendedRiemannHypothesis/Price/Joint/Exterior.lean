@@ -1,140 +1,67 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
-public import Mathlib.Data.Matrix.Basic
-public import Mathlib.Data.Fintype.Powerset
+module -- Revised for ShortFLT9, adapted from OpenAI.
+public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Wick
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
-/-!
-# Exterior apparatus
+/-! # Exterior powers
 
-Matrices of creation and contraction, with their signed commutation
-identity. We also choose an exterior degree by optimizing log dimension
-minus a linear functional.
+Restrict the fermion identity to the subspace of a prescribed degree.
+Each creation raises the degree by one. Thus only one level can occur
+in the middle of either matrix product.
 -/
 
 @[expose] public section
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
-
-section Signs
-variable (K : Type*) [CommRing K] {Q : ℕ}
-
-/-- Sign for inserting or removing an index in the ordered exterior monomial. -/
-def sign (i : Fin Q) (S : Finset (Fin Q)) : K :=
-  (-1) ^ (S.filter (· < i)).card
-
-@[simp] theorem sign_sq (i : Fin Q) (S : Finset (Fin Q)) :
-    sign K i S * sign K i S = 1 := by
-  simp [sign, ← mul_pow]
-
-@[simp] theorem sign_erase_self (i : Fin Q) (S : Finset (Fin Q)) :
-    sign K i (S.erase i) = sign K i S := by
-  simp [sign, Finset.filter_erase]
-
-@[simp] theorem sign_insert_self (i : Fin Q) (S : Finset (Fin Q)) :
-    sign K i (insert i S) = sign K i S := by
-  simp [sign, Finset.filter_insert]
-
-theorem sign_insert (i j : Fin Q) (S : Finset (Fin Q)) (hi : i ∉ S) :
-    sign K j (insert i S) = if i < j then -sign K j S else sign K j S := by
-  by_cases h : i < j <;> simp [sign, Finset.filter_insert, h, hi, pow_succ]
-
-/-- The two orders of creation at one index and contraction at another
-give opposite coefficients, including in characteristic two. -/
-theorem sign_cancel {i j : Fin Q} {S : Finset (Fin Q)} (hij : i ≠ j)
-    (hi : i ∉ S) (hj : j ∈ S) :
-    sign K i S * sign K j (insert i S) + sign K j S * sign K i (S.erase j) = 0 := by
-  have he := sign_insert K j i (S.erase j) (Finset.notMem_erase j S)
-  rw [Finset.insert_erase hj] at he
-  rw [sign_insert K i j S hi]
-  grind
-end Signs
-
-open scoped BigOperators
-
-/-- Ordered exterior basis of degree `b` on `Q` generators. -/
-abbrev Level (Q b : ℕ) := {S : Finset (Fin Q) // S.card = b}
-
+open OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
+open Finset
+abbrev Level (Q b : ℕ) := {S : FockState Q // S.val.card = b}
 theorem card_level (Q b : ℕ) : Fintype.card (Level Q b) = Q.choose b := by
-  simp [Level, Fintype.card_finset_len]
+  let e : Level Q b ≃ ↥((range Q).powersetCard b) :=
+    (Equiv.subtypeSubtypeEquivSubtypeInter (· ∈ (range Q).powerset) (·.card = b)).trans
+      (Equiv.subtypeEquivRight fun x => by simp)
+  rw [Fintype.card_congr e, Fintype.card_coe, card_powersetCard, card_range]
 
 variable (K : Type*) [CommRing K] {Q b : ℕ}
-
-/-- Matrix of left exterior multiplication by the `i`th coordinate vector. -/
 def create (i : Fin Q) : Matrix (Level Q (b + 1)) (Level Q b) K :=
-  fun U S => if i ∉ S.val ∧ U.val = insert i S.val then sign K i S.val else 0
-
-/-- Matrix of contraction with the `j`th dual coordinate vector. -/
+  fun U S => creation K i U.val S.val
 def contract (j : Fin Q) : Matrix (Level Q b) (Level Q (b + 1)) K :=
-  fun R S => if j ∈ S.val ∧ R.val = S.val.erase j then sign K j S.val else 0
+  fun R S => annihilation K j R.val S.val
+private lemma degree {i : Fin Q} {x y : FockState Q} (h : creation K i x y ≠ 0) :
+    x.val.card = y.val.card + 1 := by
+  rw [creation_apply] at h
+  split at h <;> try contradiction
+  rename_i hi
+  split at h <;> try contradiction
+  subst y
+  exact (card_erase_add_one hi).symm
 
-private theorem contract_create_entry (i j : Fin Q) (R S : Level Q b) :
-    (contract (b := b) K j * create (b := b) K i) R S =
-      if i ∉ S.val ∧ j ∈ insert i S.val ∧ R.val = (insert i S.val).erase j then
-        sign K i S.val * sign K j (insert i S.val) else 0 := by
-  rw [Matrix.mul_apply]
-  by_cases hi : i ∈ S.val
-  · simp [create, hi]
-  let U : Level Q (b + 1) := ⟨insert i S.val, by simp [hi, S.property]⟩
-  rw [Finset.sum_eq_single U]
-  · dsimp [U, create, contract]
-    split_ifs <;> simp_all [mul_comm]
-  · intro V _ hV
-    have hne : V.val ≠ insert i S.val := fun h => hV (Subtype.ext h)
-    simp [create, hne]
-  · simp
-
-private theorem create_contract_entry (i j : Fin Q) (R S : Level Q (b + 1)) :
-    (create (b := b) K i * contract (b := b) K j) R S =
-      if j ∈ S.val ∧ i ∉ S.val.erase j ∧ R.val = insert i (S.val.erase j) then
-        sign K j S.val * sign K i (S.val.erase j) else 0 := by
-  rw [Matrix.mul_apply]
-  by_cases hj : j ∈ S.val
-  · let U : Level Q b := ⟨S.val.erase j, by rw [Finset.card_erase_of_mem hj, S.property]; rfl⟩
-    rw [Finset.sum_eq_single U]
-    · dsimp [U, create, contract]
-      split_ifs <;> simp_all [mul_comm]
-    · intro V _ hV
-      have hne : V.val ≠ S.val.erase j := fun h => hV (Subtype.ext h)
-      simp [contract, hne]
-    · simp
-  · simp [contract, hj]
-
-/-- The creation/contraction anticommutator on degree `b + 1`. Its two
-summands factor through degrees `b + 2` and `b` respectively. -/
 theorem anticommutator (i j : Fin Q) :
     contract K j * create K i + create K i * contract K j =
       (if i = j then 1 else 0 : Matrix (Level Q (b + 1)) (Level Q (b + 1)) K) := by
   ext R S
-  rw [Matrix.add_apply, contract_create_entry, create_contract_entry]
-  by_cases hij : i = j
-  · subst j
-    by_cases hi : i ∈ S.val
-    · simp [hi, Finset.insert_erase hi, Matrix.one_apply,
-        Subtype.ext_iff]
-    · simp [hi, Finset.erase_insert hi, Matrix.one_apply,
-        Subtype.ext_iff]
-  · have hji := Ne.symm hij
-    by_cases hi : i ∈ S.val <;> by_cases hj : j ∈ S.val
-    all_goals simp [hij, hji, hi, hj, Finset.erase_insert_of_ne hij]
-    by_cases he : R.val = insert i (S.val.erase j)
-    · simpa [he] using sign_cancel K hij hi hj
-    · simp [he]
-
+  have h := congrArg (fun M : Matrix (FockState Q) (FockState Q) K => M R.val S.val)
+    (annihilation_mul_creation K j i)
+  rw [Matrix.add_apply, Matrix.mul_apply, Matrix.mul_apply] at h ⊢
+  refine Eq.trans (b := ∑ z, annihilation K j R.val z * creation K i z S.val +
+      ∑ z, creation K i R.val z * annihilation K j z S.val) (congrArg₂ (· + ·) ?_ ?_) ?_
+  · exact Fintype.sum_of_injective Subtype.val Subtype.val_injective _ _
+      (fun x hx => mul_eq_zero_of_right _ (Classical.byContradiction fun he =>
+        hx ⟨⟨x, (degree K he).trans (congrArg (· + 1) S.property)⟩,rfl⟩)) (fun _ => rfl)
+  · exact Fintype.sum_of_injective Subtype.val Subtype.val_injective _ _
+      (fun x hx => mul_eq_zero_of_left (Classical.byContradiction fun he =>
+        hx ⟨⟨x, Nat.succ.inj ((degree K he).symm.trans R.property)⟩,rfl⟩) _) (fun _ => rfl)
+  · by_cases he : i = j
+    · rw [ite_eq_left he, Matrix.one_apply]
+      rw [ite_eq_left he.symm, Matrix.one_apply] at h
+      simpa only [Subtype.val_inj] using h
+    · rw [ite_eq_right he]; rw [ite_eq_right (Ne.symm he)] at h; exact h
 
 lemma nonempty_Level (h : b ≤ Q) : Nonempty (Level Q b) :=
   Fintype.card_pos_iff.mp (by rw [card_level]; exact Nat.choose_pos h)
 
 open Real in
-/-- Choose exterior degree `b + 1` so the two adjacent log dimensions have the
-given supporting slope. This is the exact one-sided form of the asymptotic
-`r:exteriorlevel` (both upper bounds needed, neither lower bound needed).
-Compare `relocation_level_bounds` in
-`OAI/LinearAlgebra/SpectralBooks/Levels.lean`, also with exact upper bounds;
-since here we only need these one-sided bounds with an interior shift, we
-give a shorter proof via finite maximization rather than explicit floors. -/
-lemma exists_level (Q : ℕ) (hq : 0 < Q) {d c : ℝ}
-    (h : |c| < d * log Q) :
+/-- Maximizing the tilted log dimension gives both adjacent bounds.
+The slope hypothesis rules out either endpoint as the maximizer. -/
+lemma exists_level (Q : ℕ) (hq : 0 < Q) {d c : ℝ} (h : |c| < d * log Q) :
     ∃ b, b + 2 ≤ Q ∧
       d * (log (Nat.card (Level Q (b + 2))) - log (Nat.card (Level Q (b + 1)))) ≤ c ∧
       d * (log (Nat.card (Level Q b)) - log (Nat.card (Level Q (b + 1)))) ≤ -c := by
@@ -143,13 +70,9 @@ lemma exists_level (Q : ℕ) (hq : 0 < Q) {d c : ℝ}
   rw [Finset.mem_range] at hk
   have h₁ : k ≠ 0 := by
     rintro rfl
-    have := hm 1 (by simp [hq])
-    simp only [Nat.choose_one_right, Nat.choose_zero_right, Nat.cast_one, Nat.cast_zero,
-      mul_one, log_one, mul_zero, sub_zero] at this
-    exact ((abs_lt.mp h).2).not_ge (sub_nonpos.mp this)
+    exact (abs_lt.mp h).2.not_ge (by simpa [sub_nonpos] using hm 1 (by simp [hq]))
   have h₂ : k ≠ Q := by
-    intro hkQ
-    subst k
+    intro hkQ; subst k
     have := hm (Q - 1) (by rw [Finset.mem_range]; omega)
     rw [Nat.choose_symm (by omega : 1 ≤ Q), Nat.choose_one_right, Nat.choose_self,
       Nat.cast_sub (by omega : 1 ≤ Q), Nat.cast_one, log_one] at this
@@ -158,10 +81,6 @@ lemma exists_level (Q : ℕ) (hq : 0 < Q) {d c : ℝ}
   have u := hm (b+2) (by rw [Finset.mem_range]; omega)
   have l := hm b (by rw [Finset.mem_range]; omega)
   push_cast at u l
-  refine ⟨b, by omega, ?_, ?_⟩
-  · simp only [Nat.card_eq_fintype_card, card_level]
-    linarith only [u]
-  · simp only [Nat.card_eq_fintype_card, card_level]
-    linarith only [l]
-
+  simp only [Nat.card_eq_fintype_card, card_level]
+  exact ⟨b, by omega, by linarith only [u], by linarith only [l]⟩
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

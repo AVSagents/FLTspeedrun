@@ -1,50 +1,38 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Calibration.SweepInstantiate
 public import OAI.NumberTheory.Beal.SectorTap.Sweep
 
 public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
-
 namespace OAI.NumberTheory.Beal.Calibration
 open Cone ProbeCalculus
-
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A J : Type}
-
 namespace SweepData
-
 open OAI.NumberTheory.Transcendence.Arith Sweep SectorTap Filter
-
 variable [Fintype A] [DecidableEq A] [Fintype J]
 variable {s : SweepData K q A J} {g : Rate}
 variable {ι : Type} {u : Ultrafilter ι} [Fact (¬ CountableInterFilter u.toFilter)]
 variable (L : Series u) {v : FinPlace K}
-
 private def residual (hs : s.Valid g) :
     Residual s.B s.depth (fun a => 2 * (s.P.leaf a).width) s.len where
   rank := s.rank
   lo := s.lo
   diag := hs.diag
-  tri := by
-    intro σ a b h
-    exact (hs.tri σ a b h).imp_right fun ⟨hr, hd⟩ => ⟨hr, max_le_max_left _ hd⟩
+  tri := fun σ a b h => (hs.tri σ a b h).imp_right fun ⟨hr, hd⟩ => ⟨hr, max_le_max_left _ hd⟩
   nonneg := fun σ a => (hs.len σ a).1
   norm_sq := hs.norm_sq
 
 omit [DecidableEq A] [Fintype J] [Fact (¬ CountableInterFilter u.toFilter)] in
 private theorem basal_supply (n : Noise K) {f : s.Assign n → 𝓞 K} :
     Read.tapMod s.P.angle.cut s.base 0 f ≤ s.jointBasal n L := by
-  refine (Read.tapMod_le_tap (s.context_typed n f)).trans (Read.le_iff.mpr ?_)
-  intro W y hy
+  refine (Read.tapMod_le_tap (s.context_typed n f)).trans (Read.le_iff.mpr fun W y hy => ?_)
   rw [jointBasal, World.sees_tap] at hy
   exact World.sees_tap.mpr ⟨hy.1, hy.2.map (fun _ => f)⟩
 
 private theorem resPrime_ne (v : FinPlace K) : NeZero v.resPrime.val :=
   ⟨v.resPrime.property.ne_zero⟩
-
 attribute [local instance] resPrime_ne
-
 theorem noiseBound (hs : s.Valid g) (hp : PrimeOK g v)
     (d R : ℝ) (hd : g.r 10 + 1 ≤ d) (hdr : d ≤ R) (hr : 2 * g.r 510000 ≤ R)
     (hEnt : SweepEntropy K d) :
@@ -76,8 +64,6 @@ theorem noiseBound (hs : s.Valid g) (hp : PrimeOK g v)
       constructor
       · linarith only [ha, g.r_pos 490000]
       · linarith only [hb, hr]
-    · exact fun σ a x => (hs.mix_norm hp σ i x a).trans
-        (exp_le_exp.mpr (add_le_add le_rfl hd))
-
+    · exact fun σ a x => (hs.mix_norm hp σ i x a).trans (exp_le_exp.mpr (add_le_add le_rfl hd))
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

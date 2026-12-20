@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Sector
 import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Rigidity
@@ -14,27 +13,21 @@ the intermediate points trace geodesics.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.WireGeometry
-
 section
-
 open Set OAI.NumberTheory.Transcendence.Shared.SpectralBooks
-
 variable {I J : Type}
-
 public theorem IsPseudo.nonneg {d : Distance I} (h : IsPseudo d) (x y : I) : 0 ≤ d x y := by
   let := h.space
   exact @dist_nonneg I _ x y
 
 public theorem Distance.of_pull_eq {d : Distance J} {e : Distance I} {f : I → J}
-    (h : d.pull f = e) (x y : I) : d (f x) (f y) = e x y :=
-  congrFun (congrFun h x) y
+    (h : d.pull f = e) (x y : I) : d (f x) (f y) = e x y := congrFun (congrFun h x) y
 
 /-- All finite samples belong to F. -/
 @[expose] public def Local (F : Family) (d : Distance I) : Prop :=
   ∀ {J : Type} [Fintype J] [Nonempty J] (p : J → I), F.good (d.pull p)
 
 variable {F : Family}
-
 public theorem Local.laws {d : Distance I} (h : Local F d) : WireLaws d where
   self x := (F.laws (h ![x])).self 0
   comm x y := (F.laws (h ![x, y])).comm 0 1
@@ -45,8 +38,7 @@ public theorem Local.laws {d : Distance I} (h : Local F d) : WireLaws d where
     (F.laws (h ![x, y, z, w, p, p', m, m'])).crossing 0 1 2 3 t u δ ht hu hl hr 4 5 6 7
 
 public theorem Local.busemann [MetricSpace I] (h : Local F (dist : Distance I)) :
-    SectorBusemann I :=
-  fun _ _ _ _ _ _ => h.laws.convex _ _ _ _ _ _
+    SectorBusemann I := fun _ _ _ _ _ _ => h.laws.convex _ _ _ _ _ _
 
 /-- Realization data needed for sector comparisons. -/
 public class Realizable (F : Family) : Prop where
@@ -56,19 +48,16 @@ public class Realizable (F : Family) : Prop where
       ∀ x y : X, ∀ t ∈ Icc (0 : ℝ) 1, ∃ z, Between dist x y z t
 
 variable [Fintype I] [Nonempty I]
-
 /-- In a Busemann space with fractions, they trace out geodesics. -/
 theorem geodesic_of_fraction {X : Type} [MetricSpace X] (hb : SectorBusemann X)
-    (h : ∀ x y : X, ∀ t ∈ Icc (0 : ℝ) 1, ∃ z, SectorFraction x y z t) :
-    IsGeodesic X := by
+    (h : ∀ x y : X, ∀ t ∈ Icc (0 : ℝ) 1, ∃ z, SectorFraction x y z t) : IsGeodesic X := by
   intro x y
   have hz (t : ℝ) : ∃ z, t ∈ Icc (0 : ℝ) 1 → SectorFraction x y z t := by
     by_cases ht : t ∈ Icc (0 : ℝ) 1
     · simpa [ht] using h x y t ht
     · exact ⟨x, fun h => (ht h).elim⟩
   choose f hf using hz
-  refine ⟨f, ?_, ?_, ?_⟩
-  · exact (dist_eq_zero.mp (by simpa using (hf 0 (by simp)).1)).symm
+  refine ⟨f, ((dist_eq_zero.mp (by simpa using (hf 0 (by simp)).1)).symm), ?_, ?_⟩
   · exact dist_eq_zero.mp (by simpa using (hf 1 (by simp)).2)
   have hh {s t : ℝ} (hs : s ∈ Icc (0 : ℝ) 1) (ht : t ∈ Icc (0 : ℝ) 1) (hst : s < t) :
       dist (f s) (f t) = (t - s) * dist x y := by
@@ -90,7 +79,6 @@ public theorem Family.realize (F : Family) [Realizable F] {d : Distance I} (hd :
       Local F (dist : Distance X) ∧ (∀ x y, dist (f x) (f y) = d x y) ∧ IsGeodesic X := by
   obtain ⟨X, _, f, hX, e, seg⟩ := Realizable.embed hd
   exact ⟨X, inferInstance, f, hX, e, geodesic_of_fraction hX.busemann seg⟩
-
 end
 
 /-!
@@ -108,18 +96,13 @@ The sector-to-linear-space argument follows in part the release's
 -/
 
 open Set Filter Topology OAI.NumberTheory.Transcendence.Shared.SpectralBooks
-
 variable {F : Family}
-
-def HasPlane (F : Family) : Prop :=
-  Local F (dist : Distance (EuclideanSpace ℝ (Fin 2)))
+def HasPlane (F : Family) : Prop := Local F (dist : Distance (EuclideanSpace ℝ (Fin 2)))
 
 /-! ## Sector geometry -/
 
 section Linear
-
 variable {E : Type} [NormedAddCommGroup E]
-
 theorem Local.shifted [NormedSpace ℝ E] (h : Local F (dist : Distance E)) :
     ShiftedCrossingCost E := by
   intro x y hx hy t u δ ht hu hl hr p m
@@ -132,7 +115,6 @@ theorem Local.shifted [NormedSpace ℝ E] (h : Local F (dist : Distance E)) :
   grind
 
 variable [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-
 theorem isometry_of_dim {E' : Type} [NormedAddCommGroup E'] [InnerProductSpace ℝ E']
     [FiniteDimensional ℝ E'] (h : Module.finrank ℝ E ≤ Module.finrank ℝ E') :
     Nonempty (E →ₗᵢ[ℝ] E') := by
@@ -162,11 +144,9 @@ theorem Local.acute (h : Local F (dist : Distance E)) (hn : ¬HasPlane F) (x y :
   simp only [Real.norm_eq_abs] at *
   have hh := pow_lt_pow_left₀ hlt (abs_nonneg _) (show (2:ℕ) ≠ 0 by decide)
   rw [sq_abs, add_sq, sq_abs, sq_abs, mul_assoc, ← abs_mul] at hh
-  have hp : 0 < e x * e y := by
-    grind
+  have hp : 0 < e x * e y := by grind
   simp only [sq_abs]
   linarith only [hp]
-
 end Linear
 
 /-- Two consequences of realizing the lengths in a Euclidean sector. -/
@@ -183,8 +163,7 @@ theorem sector_E {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
   let : InnerProductSpace ℝ E := InnerProductSpace.ofNorm ℝ (by
     obtain ⟨_⟩ := h.shifted.innerProductSpace
     exact parallelogram_law_with_norm_mul ℝ)
-  refine ⟨?_, fun hn => h.acute hn x y⟩
-  intro t ht
+  refine ⟨fun t ht => ?_, fun hn => h.acute hn x y⟩
   rw [hD t ht, norm_sub_sq_real, norm_sub_sq_real,
     real_inner_smul_right, norm_smul, Real.norm_of_nonneg ht.1]
   ring
@@ -210,20 +189,15 @@ theorem sector_N {E : Type} [AddCommGroup E] [Module ℝ E] [FiniteDimensional �
   · rw [hD t ht, hn, map_sub, map_smul]
 
 variable {X : Type} [MetricSpace X]
-
-theorem patch (h : Local F (dist : Distance X))
-    {C : Set (ℝ × ℝ)} (hc : (interior C).Nonempty)
-    (H : ℝ × ℝ → X) (N : Seminorm ℝ (ℝ × ℝ))
-    (hN : ∀ x ∈ C, ∀ y ∈ C, dist (H x) (H y) = N (x-y)) :
+theorem patch (h : Local F (dist : Distance X)) {C : Set (ℝ × ℝ)} (hc : (interior C).Nonempty)
+    (H : ℝ × ℝ → X) (N : Seminorm ℝ (ℝ × ℝ)) (hN : ∀ x ∈ C, ∀ y ∈ C, dist (H x) (H y) = N (x-y)) :
     Local F (fun x y => N (x-y)) := by
   intro I _ _ p
   obtain ⟨z, hz⟩ := hc
   have hev : ∀ᶠ r in 𝓝[>] (0 : ℝ), ∀ i, z + r • p i ∈ C := by
-    apply eventually_all.mpr
-    intro i
+    refine eventually_all.mpr fun i => ?_
     have hh : ContinuousAt (fun r : ℝ => z + r • p i) 0 := by fun_prop
-    apply hh.continuousWithinAt
-    simpa using mem_interior_iff_mem_nhds.mp hz
+    exact hh.continuousWithinAt (by simpa using mem_interior_iff_mem_nhds.mp hz)
   obtain ⟨r, hpos, hr⟩ := (eventually_mem_nhdsWithin.and hev).exists
   have hr0 : 0 < r := hpos
   convert F.smul (h (fun i => H (z + r • p i))) (r⁻¹) (inv_pos.mpr hr0) using 1
@@ -247,7 +221,7 @@ theorem sector (h : Local F (dist : Distance X)) (g : IsGeodesic X)
     simpa [ha.2.1, hb.1, ← Prod.zero_eq_mk] using haxes 1 (by simp) 0 (by simp)
   have hz : dist o z = N (0,1) := by
     simpa only [ha.1, hb.2.1, ← Prod.zero_eq_mk, zero_sub, map_neg_eq_map]
-        using haxes 0 (by simp) 1 (by simp)
+      using haxes 0 (by simp) 1 (by simp)
   have hxz := haxes 1 (by simp) 1 (by simp)
   rw [ha.2.1, hb.2.1] at hxz
   rw [hx, hz, hxz]
@@ -258,22 +232,19 @@ theorem sector (h : Local F (dist : Distance X)) (g : IsGeodesic X)
 /-! ## Tightening a finite configuration -/
 
 variable {I : Type} [Fintype I] [Nonempty I] {d : Distance I}
-
 /-- Cannot shrink the metric preserving distances from o and the edge xy. -/
 def Tight (F : Family) (o x y : I) (d : Distance I) : Prop :=
   ∀ e : Distance I, F.good e → e ≤ d → e o = d o → e x y = d x y → e = d
-
 theorem tighten (hd : F.good d) (o x y : I) :
     ∃ e : Distance I, F.good e ∧ e ≤ d ∧ e o = d o ∧ e x y = d x y ∧ Tight F o x y e := by
   let K := Icc 0 d ∩ {e | F.good e ∧ e o = d o ∧ e x y = d x y}
   have hc : IsCompact K := isCompact_Icc.inter_right ((F.closed _).inter
     ((isClosed_eq (by fun_prop) continuous_const).inter
-        (isClosed_eq (by fun_prop) continuous_const)))
+      (isClosed_eq (by fun_prop) continuous_const)))
   have hk : d ∈ K := ⟨⟨(F.laws hd).nonneg, le_rfl⟩, hd, rfl, rfl⟩
   obtain ⟨e, ⟨⟨-, he⟩, hg, ho, hxy⟩, hm⟩ := hc.exists_isMinOn ⟨d, hk⟩
     (f := fun e => ∑ p : I × I, e p.1 p.2) (by fun_prop)
-  refine ⟨e, hg, he, ho, hxy, ?_⟩
-  intro b hb hle hbo hbxy
+  refine ⟨e, hg, he, ho, hxy, fun b hb hle hbo hbxy => ?_⟩
   funext i j
   by_contra hne
   refine not_lt_of_ge (isMinOn_iff.mp hm b
@@ -281,13 +252,11 @@ theorem tighten (hd : F.good d) (o x y : I) :
   exact Finset.sum_lt_sum (fun _ _ => hle _ _) ⟨(i,j), Finset.mem_univ _, (hle i j).lt_of_ne hne⟩
 
 variable {o x y : I}
-
 /-- Tightness plus a saturated triangle forces exact radial scaling. -/
 theorem Tight.scaling (htg : Tight F o x y d) (hs : d o x + d o y = d x y)
     (h : Local F (dist : Distance X)) {p : I → X} (hp : ∀ i j, dist (p i) (p j) = d i j)
     {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1) {q : I → X}
-    (hq : ∀ i, SectorFraction (p o) (p i) (q i) t) (i j : I) :
-    dist (q i) (q j) = t * d i j := by
+    (hq : ∀ i, SectorFraction (p o) (p i) (q i) t) (i j : I) : dist (q i) (q j) = t * d i j := by
   have hle (a b) : dist (q a) (q b) ≤ t * d a b := by
     simpa [dist_self, ← hp] using h.busemann _ _ _ _ _ _ _ ht (hq a) (hq b)
   rcases ht.1.eq_or_lt with h0|ht0
@@ -315,16 +284,14 @@ theorem Tight.scaling (htg : Tight F o x y d) (hs : d o x + d o y = d x y)
 /-- Two sectors along a cevian. The length inequality all along
 the cevian gives an inequality on the squares. -/
 theorem glue {t L c dx dy : ℝ} {D E : ℝ → ℝ} (ht : t ∈ Icc (0 : ℝ) 1) (hL : 0 ≤ L)
-    (hx : SectorLaws F (t*L) c dx D)
-    (hy : SectorLaws F ((1-t)*L) c dy E)
+    (hx : SectorLaws F (t*L) c dx D) (hy : SectorLaws F ((1-t)*L) c dy E)
     (hsum : ∀ s, L ≤ D s + E s) :
     c^2 ≤ (1-t)*dx^2 + t*dy^2 - t*(1-t)*L^2 ∧
       (¬HasPlane F → t*L+c ≤ dx ∨ (1-t)*L+c ≤ dy) := by
   have h0 := ht.1
   have h1 := sub_nonneg.mpr ht.2
   have he : c^2 ≤ (1-t)*dx^2 + t*dy^2 - t*(1-t)*L^2 := by
-    have hev : ∀ᶠ s in 𝓝[>] (0 : ℝ),
-        (1-s)*c^2 ≤ (1-t)*dx^2 + t*dy^2 - t*(1-t)*L^2 := by
+    have hev : ∀ᶠ s in 𝓝[>] (0 : ℝ), (1-s)*c^2 ≤ (1-t)*dx^2 + t*dy^2 - t*(1-t)*L^2 := by
       filter_upwards [Ioc_mem_nhdsGT zero_lt_one] with s hs
       have hw : t*(1-t)*L^2 ≤ (1-t)*D s^2 + t*E s^2 := by
         linear_combination t*(1-t) * (pow_le_pow_left₀ hL (hsum s) 2)
@@ -352,11 +319,9 @@ theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 
   obtain ⟨X, _, p, hX, hp, g⟩ := F.realize he
   let f (i : I) := sectorSegment g (p o) (p i)
   have hf (i : I) : IsSegment (f i) (p o) (p i) := (g (p o) (p i)).choose_spec
-  have hlaws (i : I) : SectorLaws F (d o i) (d o z) (e i z)
-      (fun s => dist (p i) (f z s)) := by
+  have hlaws (i : I) : SectorLaws F (d o i) (d o z) (e i z) (fun s => dist (p i) (f z s)) := by
     rw [← hor, ← hp, ← hp o z, ← hp i z]
-    apply sector hX g (hf i) (hf z)
-    intro s hs'
+    refine sector hX g (hf i) (hf z) fun s hs' => ?_
     rw [hp, mul_comm]
     exact htg.scaling hs hX hp hs' (q := fun j => f j s)
       (fun _ => sectorSegment_fraction g _ _ hs') i z
@@ -366,8 +331,7 @@ theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 
   rw [ho.2] at hyl
   obtain ⟨hc, ha⟩ := glue ht ((F.laws hd).nonneg _ _) hxl hyl fun s => by
     rw [← hxy, ← hp]; exact dist_triangle_right ..
-  have hsq (i : I) : e i z^2 ≤ d i z^2 :=
-    pow_le_pow_left₀ ((F.laws he).nonneg ..) (hle i z) 2
+  have hsq (i : I) : e i z^2 ≤ d i z^2 := pow_le_pow_left₀ ((F.laws he).nonneg ..) (hle i z) 2
   rw [hx, ho.2]
   exact ⟨hc.trans (sub_le_sub (add_le_add
     (mul_le_mul_of_nonneg_left (hsq x) (sub_nonneg.mpr ht.2))
@@ -377,10 +341,9 @@ theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 
 /-! ## Results -/
 
 /-- CAT(0) comparison for members of the family. -/
-public theorem Family.cat (F : Family) [Realizable F] (hd : F.good d) {t : ℝ}
-    (ht : t ∈ Icc (0 : ℝ) 1)
-    (ho : Between d x y o t) (z : I) :
-    d o z^2 ≤ (1-t)*d x z^2 + t*d y z^2 - t*(1-t)*d x y^2 :=
+public theorem Family.cat (F : Family) [Realizable F] (hd : F.good d)
+    {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
+    (ho : Between d x y o t) (z : I) : d o z^2 ≤ (1-t)*d x z^2 + t*d y z^2 - t*(1-t)*d x y^2 :=
   (comparisons hd ht ho z).1
 
 /-- Any violation of the four-point condition yields the Euclidean plane.
@@ -392,8 +355,7 @@ public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : N
   obtain ⟨x, y, z, w, h⟩ := hnt
   rw [max_lt_iff] at h
   have hL := F.laws hd
-  have hp : 0 < d x y := by
-    linarith only [h.1, hL.triangle z x w, hL.triangle x y w, hL.comm x z]
+  have hp : 0 < d x y := by linarith only [h.1, hL.triangle z x w, hL.triangle x y w, hL.comm x z]
   let a := (d x z - d y z + d x y)/2
   have ha : a ∈ Icc 0 (d x y) := by
     unfold a
@@ -403,8 +365,7 @@ public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : N
   by_contra hn
   have heq := Distance.of_pull_eq hef
   have hLe := F.laws he
-  have hx : e none (some x) = a := by
-    rw [hLe.comm, ho.1, heq, div_mul_cancel₀ _ hp.ne']
+  have hx : e none (some x) = a := by rw [hLe.comm, ho.1, heq, div_mul_cancel₀ _ hp.ne']
   have hy : e none (some y) = d x y - a := by
     rw [ho.2, heq, sub_mul, one_mul, div_mul_cancel₀ _ hp.ne']
   have hz := (comparisons he ht ho (some z)).2 hn
@@ -413,5 +374,4 @@ public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : N
   have hzw := hLe.triangle (some z) none (some w)
   rw [heq, hLe.comm (some z)] at hzw
   grind
-
 end OAI.NumberTheory.Transcendence.Tensor.WireGeometry

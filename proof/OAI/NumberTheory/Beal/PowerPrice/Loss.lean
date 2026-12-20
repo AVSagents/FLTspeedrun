@@ -1,17 +1,11 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.PowerPrice.Zoom
 public import OAI.NumberTheory.Beal.ScaledModel.Rate
-
 import OAI.NumberTheory.Beal.Gauss.LocalModel
-
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.PowerPrice
 open Gauss Cone Degree OAI.NumberTheory.Transcendence.Arith Finset Asymptotic Filter Real
-
 variable {S : Type} [Fintype S]
-
 private lemma telescope {Ω Y : Type} {U : Ultrafilter Ω} [Zero Y]
     (P : (Ω → S → Y) → Asymptotic U) (f : Ω → S → Y) (g : S → Asymptotic U)
     (h : ∀ (s : S) (a b : Ω → S → Y), (∀ j, a j s = 0) → (∀ j, b j s = f j s) →
@@ -33,25 +27,18 @@ private lemma telescope {Ω Y : Type} {U : Ultrafilter Ω} [Zero Y]
       simp [Set.indicator, ht]
 
 variable {A B : Type} [Field A] [Field B] {ι : S → Type} [∀ s, Fintype (ι s)]
-
 namespace Rig
-
 variable {X : Type} [Finite X] (R : Rig A X ι)
-  (p : PriceAt B) (e : A →+* B) (z : ∀ s, ι s → B)
-  (s : S) (a b : S → ℕ → ℝ)
+  (p : PriceAt B) (e : A →+* B) (z : ∀ s, ι s → B) (s : S) (a b : S → ℕ → ℝ)
 
-private lemma absorb (f : X → B) :
-    R.body p e z a + Body.tap _ (up 0) f = R.body p e z a := by
+private lemma absorb (f : X → B) : R.body p e z a + Body.tap _ (up 0) f = R.body p e z a := by
   rw [body, add_right_comm, up_zero, Body.tap, ← Body.view_sup, sup_eq_left.mpr]
   exact (show R.tap.Has 0 f from fun _ _ h => congrArg f (R.tap_zero h)).copy_le
 
 variable [DecidableEq S]
 private def rest : Body p.lab X :=
   Body.view _ R.tap + ∑ t ∈ univ.erase s, (R.leg p e z t (a t)).atSite (up (R.top t))
-
-private lemma sep_rest : (R.rest p e z s a).Sep :=
-  (Body.sep_view R.separates).add_right _
-
+private lemma sep_rest : (R.rest p e z s a).Sep := (Body.sep_view R.separates).add_right _
 private lemma restore (h : ∀ t, t ≠ s → b t = a t)
     {H : ℝ} (ht : R.top s = H) {g : ℕ → ℝ} (hg : b s = g) :
     R.rest p e z s a + (Leg.series _ (R.signal e z s) g).atSite (up H) = R.body p e z b := by
@@ -59,16 +46,13 @@ private lemma restore (h : ∀ t, t ≠ s → b t = a t)
     ← sum_erase_add _ (fun t => (R.leg p e z t (b t)).atSite _) (mem_univ s)]
   congr 2
   grind [sum_congr]
-
 end Rig
 
 variable [PenaltyTheory]
-
 variable {K : Type} [Field K] [NumberField K]
 variable {e : K →+* A} {P : System e} (Z : Zoom P)
 variable {X : ℕ → Type} (R : ∀ n, Rig A (X n) ι) [∀ n, Finite (X n)] [∀ n, Nonempty (X n)]
 variable (Q : ∀ s, ι s → ℝ)
-
 omit [PenaltyTheory] in
 private lemma price_charge (v : FinPlace K) (h : P.Valid) (f : ℕ → S → ℕ → ℝ)
     (hf : ∀ n s, f n s 0 = 0) :
@@ -82,10 +66,8 @@ private lemma price_charge (v : FinPlace K) (h : P.Valid) (f : ℕ → S → ℕ
 public theorem payable [CharZero A] [IsAlgClosed A] (v : FinPlace K) (h : P.Valid)
     (I : S → Sector) (ht : ∀ n, (R n).Typed I)
     {H : S → ℝ} (hH : ∀ s, 0 < H s) (htop : ∀ n, (R n).top = H)
-    {a m : S → ℝ} (ha : ∀ s, 0 < a s) (hm : ∀ s, 0 < m s)
-    (hme : ∀ s, H s * (I s).mass / a s = m s)
-    (hQ : ∀ s i, a s < Q s i) :
-    Payable Z R Q m := by
+    {a m : S → ℝ} (ha : ∀ s, 0 < a s) (hm : ∀ s, 0 < m s) (hme : ∀ s, H s * (I s).mass / a s = m s)
+    (hQ : ∀ s i, a s < Q s i) : Payable Z R Q m := by
   intro α ε hε
   rw [show (fun j => (R (Z.b j)).drop P _ _) =
           (fun j => P.coldPrice _ (extend _ (wt Q (Z.b j)) 0) - P.coldPrice _ _)
@@ -102,7 +84,7 @@ public theorem payable [CharZero A] [IsAlgClosed A] (v : FinPlace K) (h : P.Vali
   classical
   rw [mul_sum, map_sum]
   refine telescope
-      (fun f => mk Z.U fun j => (R (Z.b j)).charge (L j).toPriceAt P.arena.emb (z j) (f j))
+    (fun f => mk Z.U fun j => (R (Z.b j)).charge (L j).toPriceAt P.arena.emb (z j) (f j))
     (fun j => charges m α (Z.b j) ε) _ ?_
   intro s f g hf hg hgf
   have htop' (j) : (R (Z.b j)).top s = H s := congrFun (htop _) s
@@ -132,5 +114,4 @@ public theorem payable [CharZero A] [IsAlgClosed A] (v : FinPlace K) (h : P.Vali
     funext j
     rw [(R (Z.b j)).restore _ _ _ s _ _ (hgf j) (htop' j) (hg j), (R (Z.b j)).absorb]
     rfl
-
 end OAI.NumberTheory.Beal.PowerPrice

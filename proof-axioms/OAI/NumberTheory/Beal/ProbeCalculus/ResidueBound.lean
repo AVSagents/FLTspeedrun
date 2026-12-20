@@ -1,44 +1,31 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
-
 open Probe Cone Real NumberField
-
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
-
 section
-
 variable {X Y : ι → Type}
   [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
-  [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
-  {I J : Sector} {W : World L}
-  {p a : Plane}
+  [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)] {I J : Sector} {W : World L} {p a : Plane}
 
 /-- Pulling with a sector-local floor: sufficiency (when the
 corresponding exterior floor is supplied everywhere). -/
-lemma World.has_focus_pull_of (h : J ≤ I) (f : ∀ i, X i →+ Y i)
-    {Q : Probe L J Y} {x : W.Val X}
-    (hf : W.Has (tap p : Probe L I X) x)
-    (hx : W.Has (mask J p a : Probe L I X) x)
-    (hy : W.Has (Q.focus I p) (fun i w => f i (x i w))) :
-    W.Has ((Q.pull a f).focus I p) x := by
+lemma World.has_focus_pull_of (h : J ≤ I) (f : ∀ i, X i →+ Y i) {Q : Probe L J Y} {x : W.Val X}
+    (hf : W.Has (tap p : Probe L I X) x) (hx : W.Has (mask J p a : Probe L I X) x)
+    (hy : W.Has (Q.focus I p) (fun i w => f i (x i w))) : W.Has ((Q.pull a f).focus I p) x := by
   refine (World.has_sup.mpr ⟨hx, (World.has_pull (f := f)).mpr ⟨hf, hy⟩⟩).mono ?_
   rw [focus_le_iff h (le_sup_of_le_right (tap_le_pull _ _ _)), res_sup _ _ h,
       res_mask _ _ h, res_pull _ _ _ h, res_focus _ _ h]
-  refine Probe.le_iff.mpr ?_
-  intro W z hz
+  refine Probe.le_iff.mpr fun W z hz => ?_
   obtain ⟨h₁, h₂⟩ := World.has_sup.mp hz
   exact World.has_pull.mpr ⟨h₁, (World.has_pull.mp h₂).2⟩
 
 variable {b : Plane}
-  {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)] {A : ∀ i, Env (Z i)}
-  {g : ∀ i, Z i → X i}
+  {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)] {A : ∀ i, Env (Z i)} {g : ∀ i, Z i → X i}
 
 open Filter
-
 /-- Upgrade ambient-sector floor to a ceiling. If an auxiliary
 quotient of the signal is already read by a probe `Q` in the interval,
 then the cost is reduced by the capacity of `Q`. -/
@@ -59,17 +46,13 @@ lemma Probe.mask_upgrade (h : J ≤ I) (hg : ∀ᶠ i in u, (A i).Typed I (g i))
   rw [World.sees_sup, World.sees_read hg, World.sees_read hg,
     World.sees_read (by exact hg.mono fun i hi => hi.post _)]
   rintro ⟨⟨ha, hx⟩, -, hy⟩
-  exact ⟨ha, World.has_focus_pull_of h f
-    (World.has_tap.mpr ⟨hx.typed, ha.zero.map _⟩) hx hy⟩
-
+  exact ⟨ha, World.has_focus_pull_of h f (World.has_tap.mpr ⟨hx.typed, ha.zero.map _⟩) hx hy⟩
 end
 
 variable {K : Type} [Field K] [NumberField K]
-  {c : Cut} {Z : Type} [Finite Z] [Nonempty Z] {A : Env Z}
-  {g : Z → 𝓞 K} {a b : ℝ} {M m : ℕ}
+  {c : Cut} {Z : Type} [Finite Z] [Nonempty Z] {A : Env Z} {g : Z → 𝓞 K} {a b : ℝ} {M m : ℕ}
 
 open Module
-
 lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
     (Probe.tap (up b) : Probe L I (fun _ => ModO K M)).cap (up a) =
       Asymptotic.const u (I.mass * (b - a) * (finrank ℚ K * log M)) := by
@@ -80,8 +63,7 @@ lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
 open Read (tapMod) in
 /-- Cost to upgrade residue height, given auxiliary quotient precision. -/
 lemma Read.tapMod_upgrade_probe (hg : A.Typed c.I g) (hab : a ≤ b)
-    (hM : M ≠ 0) (hm : m ∣ M) [NeZero m]
-    {Q : Probe L c.J (fun _ => ModO K m)}
+    (hM : M ≠ 0) (hm : m ∣ M) [NeZero m] {Q : Probe L c.J (fun _ => ModO K m)}
     (h₀ : Probe.tap (up a) ≤ Q) (h₁ : Q ≤ Probe.tap (up b)) :
     (tapMod c b M g : Read L (fun _ => A)).UB
       (tapMod c a M g ⊔ (Q.focus c.I 0).read (fun _ z => modO m (g z)))
@@ -102,7 +84,6 @@ lemma Read.tapMod_upgrade_probe (hg : A.Typed c.I g) (hab : a ≤ b)
       (fun _ => f) (.of_forall fun _ => hs) h₀ h₁)
 
 namespace Read
-
 /-- Cost of raising residue height when a coarser precision is supplied. -/
 lemma tapMod_upgrade (hg : A.Typed c.I g) (hab : a ≤ b) (hM : M ≠ 0) (hm : m ∣ M) :
     (tapMod c b M g : Read L (fun _ => A)).UB
@@ -118,12 +99,9 @@ lemma tapMod_grow (hg : A.Typed c.I g) (hab : a ≤ b) (hM : M ≠ 0) :
       (tapMod c a M g)
       (Asymptotic.const u (c.J.mass * (b - a) * (finrank ℚ K * log M))) := by
   let : NeZero M := ⟨hM⟩
-  have h := tapMod_upgrade_probe (L := L) hg hab hM dvd_rfl le_rfl
-    (Probe.tap_mono (by simp [hab]))
+  have h := tapMod_upgrade_probe (L := L) hg hab hM dvd_rfl le_rfl (Probe.tap_mono (by simp [hab]))
   rw [cap_modO, sub_self, mul_zero, zero_mul, map_zero, sub_zero,
       ← mask, ← tapMod_ne_zero, sup_idem] at h
   exact h
-
 end Read
-
 end OAI.NumberTheory.Beal.ProbeCalculus

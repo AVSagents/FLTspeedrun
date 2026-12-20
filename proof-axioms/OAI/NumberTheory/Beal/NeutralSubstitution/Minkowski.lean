@@ -1,19 +1,13 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Minkowski
 import OAI.NumberTheory.Transcendence.Arith.Place.Approx
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
-
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
-
 variable {K : Type} [Field K] [NumberField K]
-
 open OAI.NumberTheory.Transcendence.Arith.Gauge
 open Module (finrank)
-
 /-- A (two-entry) row. -/
 abbrev Row (R : Type*) := Fin 2 → R
 
@@ -23,35 +17,26 @@ structure Box (K : Type) where
   w : Fin 2 → ℝ
 
 namespace Box
-
 omit [NumberField K] in
 /-- Standard box. -/
 def std : Box K := ⟨Pi.basisFun K _, 0⟩
 
 variable (B : Box K) (v : FinPlace K)
-
 omit [NumberField K] in
 def det : K := B.b 0 0 * B.b 1 1 - B.b 0 1 * B.b 1 0
 
 omit [Field K] [NumberField K] in
 def vol : ℝ := ∑ i, B.w i
-
 def UnitDet : Prop := v.abv B.det = 1
-
 def Exact : Prop := ∀ i, ∃ a : K, v.abv a = exp (B.w i)
-
 def Contains (x : Row K) : Prop :=
   ∃ c : Fin 2 → K, (∀ i, v.abv (c i) ≤ exp (B.w i)) ∧ x = ∑ i, c i • B.b i
-
 @[simp] lemma unitDet_std : UnitDet std v := by simp [UnitDet, det, std]
 
 omit [NumberField K] in
 @[simp] lemma vol_std : (std : Box K).vol = 0 := by simp [std, vol]
-
 @[simp] lemma exact_std : Exact std v := fun _ => ⟨1, by simp [std]⟩
-
-lemma integral_std {x : Row K} (h : Contains std v x) (i : Fin 2) :
-    v.abv (x i) ≤ 1 := by
+lemma integral_std {x : Row K} (h : Contains std v x) (i : Fin 2) : v.abv (x i) ≤ 1 := by
   obtain ⟨c, hc, rfl⟩ := h
   simpa [std, Finset.sum_apply, Pi.single_apply] using hc i
 
@@ -63,17 +48,13 @@ radii. Pivot on the larger first entry. In the resulting triangle, fixing
 the first coordinate leaves just one scalar condition on the second.
 -/
 
-private lemma pivot (a b : Row K)
-    (hd : a 0 * b 1 - a 1 * b 0 ≠ 0) (hp : v.abv (b 0) ≤ v.abv (a 0))
-    {P : Row K → Prop}
-    (hP : ∀ c d, v.abv c ≤ 1 → v.abv d ≤ 1 → P (c • a + d • b)) :
+private lemma pivot (a b : Row K) (hd : a 0 * b 1 - a 1 * b 0 ≠ 0) (hp : v.abv (b 0) ≤ v.abv (a 0))
+    {P : Row K → Prop} (hP : ∀ c d, v.abv c ≤ 1 → v.abv d ≤ 1 → P (c • a + d • b)) :
     ∃ l t z : K, l * t = a 0 * b 1 - a 1 * b 0 ∧
       ∀ x, v.abv (x 0) ≤ v.abv l → v.abv (x 1 - z * x 0) ≤ v.abv t → P x := by
-  have h : a 0 ≠ 0 := by
-    intro h
+  have h : a 0 ≠ 0 := fun h => hd (by
     rw [h, map_zero] at hp
-    have h' := v.abv.eq_zero.mp (le_antisymm hp (v.abv.nonneg _))
-    simp [h, h'] at hd
+    simp [h, v.abv.eq_zero.mp (le_antisymm hp (v.abv.nonneg _))])
   let z := a 1 / a 0
   let t := b 1 - z * b 0
   have ht : a 0 * t = a 0 * b 1 - a 1 * b 0 := by
@@ -82,23 +63,15 @@ private lemma pivot (a b : Row K)
   refine ⟨a 0, t, z, ht, fun x hx hy => ?_⟩
   let d := (x 1 - z * x 0) / t
   let c := (x 0 - d * b 0) / a 0
-  have hd' : v.abv d ≤ 1 := by
-    rwa [map_div₀, div_le_one (v.abv.pos ht')]
+  have hd' : v.abv d ≤ 1 := by rwa [map_div₀, div_le_one (v.abv.pos ht')]
   have hc : v.abv c ≤ 1 := by
     rw [map_div₀, div_le_one (v.abv.pos h), sub_eq_add_neg]
     refine (v.isNonarchimedean ..).trans (max_le hx ?_)
-    rw [map_neg_eq_map, map_mul]
-    exact (mul_le_of_le_one_left (v.abv.nonneg _) hd').trans hp
+    simpa [map_neg_eq_map, map_mul] using (mul_le_of_le_one_left (v.abv.nonneg _) hd').trans hp
   suffices x = c • a + d • b from this.symm ▸ hP c d hc hd'
-  have e : c * a 0 = x 0 - d * b 0 := div_mul_cancel₀ _ h
-  have f : d * (b 1 - z * b 0) = x 1 - z * x 0 := div_mul_cancel₀ _ ht'
-  have g : z * a 0 = a 1 := div_mul_cancel₀ _ h
   funext i
-  change x i = c * a i + d * b i
-  fin_cases i
-  · grind
-  · change x 1 = c * a 1 + d * b 1
-    linear_combination c * g - z * e - f
+  fin_cases i <;> simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Fin.zero_eta,
+    Fin.mk_one, c] <;> field_simp <;> grind
 
 /-- Round down, charging at most one value-group step. -/
 private lemma round_rate (r E : ℝ) (h : E = log v.step ∨ (E = 0 ∧ ∃ a, v.abv a = exp r)) :
@@ -111,8 +84,7 @@ private lemma round_rate (r E : ℝ) (h : E = log v.step ∨ (E = 0 ∧ ∃ a, v
       rw [ha, exp_sub, exp_log v.step_pos, div_le_iff₀ v.step_pos]; exact h₂.le⟩
   · exact ⟨a, ha.le, by rw [sub_zero, ha]⟩
 
-private lemma triangle (hd : B.UnitDet v) {E : ℝ}
-    (he : E = log v.step ∨ (E = 0 ∧ B.Exact v)) :
+private lemma triangle (hd : B.UnitDet v) {E : ℝ} (he : E = log v.step ∨ (E = 0 ∧ B.Exact v)) :
     ∃ l t : ℝ, ∃ z : K, (E = 0 → B = std → l = 0 ∧ t = 0 ∧ z = 0) ∧
       B.vol ≤ l + t + 2 * E ∧ (∃ a, v.abv a = exp l) ∧ (∃ a, v.abv a = exp t) ∧
       ∀ x : Row K, v.abv (x 0) ≤ exp l → v.abv (x 1 - z * x 0) ≤ exp t → B.Contains v x := by
@@ -120,10 +92,7 @@ private lemma triangle (hd : B.UnitDet v) {E : ℝ}
   · obtain ⟨rfl, rfl⟩ := hs
     refine ⟨0, 0, 0, by simp, by simp, ⟨1, by simp⟩, ⟨1, by simp⟩, fun x hx hy =>
       ⟨x, ?_, ?_⟩⟩
-    · intro i
-      fin_cases i
-      · exact hx
-      · simpa [std] using hy
+    · exact Fin.forall_fin_two.mpr ⟨hx, by simpa [std] using hy⟩
     · simpa [std] using ((Pi.basisFun K _).sum_repr x).symm
   choose u hu hl using fun i => round_rate v (B.w i) E (he.imp_right fun h => ⟨h.1, h.2 i⟩)
   let a (i) := u i • B.b i
@@ -135,12 +104,11 @@ private lemma triangle (hd : B.UnitDet v) {E : ℝ}
       (B.w 0 - E) + (B.w 1 - E) by ring, exp_add]
     exact mul_le_mul (hl 0) (hl 1) (exp_pos _).le (v.abv.nonneg _)
   have hn : D ≠ 0 := v.abv.pos_iff.mp ((exp_pos _).trans_le hD')
-  have lift (c d : K) (hc : v.abv c ≤ 1) (hd : v.abv d ≤ 1) :
-      B.Contains v (c • a 0 + d • a 1) := by
+  have lift (c d : K) (hc : v.abv c ≤ 1) (hd : v.abv d ≤ 1) : B.Contains v (c • a 0 + d • a 1) := by
     refine ⟨fun i => ![c,d] i * u i, fun i => ?_, ?_⟩
     · rw [map_mul]
       exact (mul_le_of_le_one_left (v.abv.nonneg _) (by fin_cases i; exact hc; exact hd)).trans
-          (hu i)
+        (hu i)
     · simp [Fin.sum_univ_two, a, mul_smul]
   have tri : ∃ l t z : K, v.abv (l * t) = v.abv D ∧
       ∀ x : Row K, v.abv (x 0) ≤ v.abv l → v.abv (x 1 - z * x 0) ≤ v.abv t → B.Contains v x := by
@@ -182,13 +150,11 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
           ∀ (v : InfinitePlace K) (i : Fin 2), v (x i) ≤ exp (C - m / 2) := by
   let E (v : FinPlace K) := if v ∈ A then log v.step else 0
   have hE : ∀ᶠ v in cofinite, E v = 0 :=
-      hA.eventually_cofinite_notMem.mono fun _ h => ite_eq_right h
+    hA.eventually_cofinite_notMem.mono fun _ h => ite_eq_right h
   refine ⟨log 2 + |spanLoss K| - spanLoss K + fieldLoss K + mean (away E), ?_⟩
   intro F hc hd he r m hm hf hi
-  choose l t z hs hv hl ht hbox using fun v => triangle (F v) v (hd v) (E := E v) (by
-    by_cases h : v ∈ A
-    · exact Or.inl (ite_eq_left h)
-    · exact Or.inr ⟨ite_eq_right h, he v h⟩)
+  choose l t z hs hv hl ht hbox using fun v => triangle (F v) v (hd v) (E := E v)
+    (by grind)
   have h0 := (hE.and hc).mono (fun v h => hs v h.1 h.2)
   have hl0 := h0.mono fun _ h => h.1
   have ht0 := h0.mono fun _ h => h.2.1
@@ -224,19 +190,14 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
     refine (v.isNonarchimedean ..).trans (max_le ?_ ?_)
     · rw [map_mul]; exact (mul_le_of_le_one_right (v.abv.nonneg _) hx).trans (hc v)
     · rw [map_neg_eq_map]; exact (FinPlace.isIntegral_iff y).mp hy v
-  · intro w i
-    fin_cases i
-    · change w (a*x) ≤ _
-      rw [map_mul]
-      apply (mul_le_mul (ha' w) (hx' w) (w.1.nonneg _) (exp_pos _).le).trans
+  · intro w
+    refine Fin.forall_fin_two.mpr ⟨?_, ?_⟩
+    all_goals simp only [Matrix.cons_val_zero, Matrix.cons_val_one, map_mul]
+    · refine (mul_le_mul (ha' w) (hx' w) (w.1.nonneg _) (exp_pos _).le).trans ?_
       rw [← exp_add, exp_le_exp]
       unfold s; linarith [le_abs_self (spanLoss K)]
-    · change w (b*(c*x-y)) ≤ _
-      rw [map_mul]
-      apply (mul_le_mul (hb' w) (hy' w) (w.1.nonneg _) (exp_pos _).le).trans
+    · refine (mul_le_mul (hb' w) (hy' w) (w.1.nonneg _) (exp_pos _).le).trans ?_
       rw [← exp_add, exp_le_exp]
       unfold s; linarith [le_abs_self (spanLoss K), log_pos one_lt_two]
-
 end Box
-
 end OAI.NumberTheory.Beal.NeutralSubstitution

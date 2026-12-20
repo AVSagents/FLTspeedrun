@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
@@ -9,14 +8,10 @@ import Mathlib.MeasureTheory.Integral.Layercake
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
-
 open Set Filter Real
 open scoped Topology
-
 section
-
 variable {F G : ℝ → ℝ} {x : ℝ}
-
 private theorem diff_of_sum (hF : ConvexOn ℝ univ F) (hG : ConvexOn ℝ univ G)
     (h : Differentiable ℝ (F + G)) : Differentiable ℝ F := by
   intro x
@@ -39,12 +34,9 @@ private theorem diff_of_sum (hF : ConvexOn ℝ univ F) (hG : ConvexOn ℝ univ G
 
 /-- Convergence of derivatives by secant squeezing. -/
 theorem deriv_limit {Z : Type*} {l : Filter Z} {f : Z → ℝ → ℝ} {d y : Z → ℝ} {a : ℝ}
-    (hf : ∀ᶠ i in l, ConvexOn ℝ univ (f i) ∧ HasDerivAt (f i) (d i) (y i))
-    (hF : HasDerivAt F a x)
-    (h : ∀ᶠ t in 𝓝 x, Tendsto (fun i => f i t) l (𝓝 (F t)))
-    (hy : Tendsto y l (𝓝 x))
-    (hv : Tendsto (fun i => f i (y i)) l (𝓝 (F x))) :
-    Tendsto d l (𝓝 a) := by
+    (hf : ∀ᶠ i in l, ConvexOn ℝ univ (f i) ∧ HasDerivAt (f i) (d i) (y i)) (hF : HasDerivAt F a x)
+    (h : ∀ᶠ t in 𝓝 x, Tendsto (fun i => f i t) l (𝓝 (F t))) (hy : Tendsto y l (𝓝 x))
+    (hv : Tendsto (fun i => f i (y i)) l (𝓝 (F x))) : Tendsto d l (𝓝 a) := by
   obtain ⟨L,R⟩ := hasDerivAt_iff_tendsto_slope_left_right.mp hF
   have slopes : ∀ᶠ t in 𝓝 x, t ≠ x →
       Tendsto (fun i => slope (f i) (y i) t) l (𝓝 (slope F x t)) := by
@@ -75,7 +67,6 @@ structure Radial (F : ℝ → ℝ) : Prop where
 
 theorem Radial.mono_deriv (h : Radial F) : Monotone (deriv F) :=
   fun _ _ => h.convex.monotoneOn_deriv (fun x _ => h.diff x) trivial trivial
-
 theorem Radial.cont_deriv (h : Radial F) : Continuous (deriv F) :=
   continuous_iff_continuousAt.mpr fun x =>
     deriv_limit (f := fun _ => F)
@@ -92,10 +83,8 @@ theorem Radial.deriv_zero (h : Radial F) (hx : x ≤ 0) : deriv F x = 0 :=
 private def cost (x : ℝ) := boseCost x 1
 private def q (x : ℝ) := exp (-x⁻¹)
 private def d (x : ℝ) := - log (1 - q x) + q x / (x * (1 - q x))
-
 private theorem gap (hx : 0 < x) : 0 < 1 - q x :=
   sub_pos.mpr (exp_lt_one_iff.mpr (neg_neg_of_pos (inv_pos.mpr hx)))
-
 private theorem dq (hx : 0 < x) : HasDerivAt q (q x * x⁻¹ ^ 2) x := by
   unfold q
   simpa using (hasDerivAt_inv hx.ne').neg.exp
@@ -145,8 +134,7 @@ private theorem mono_d : Monotone (fun x => x - d (exp x)) :=
 private theorem cost_diff : Differentiable ℝ cost := by
   intro x
   rcases lt_trichotomy x 0 with hn|rfl|hp
-  · refine DifferentiableAt.congr_of_eventuallyEq
-      (differentiableAt_const (0 : ℝ)) ?_
+  · refine DifferentiableAt.congr_of_eventuallyEq (differentiableAt_const (0 : ℝ)) ?_
     filter_upwards [gt_mem_nhds hn] with t ht
     exact boseCost_of_nonpos ht.le _
   · apply HasDerivAt.differentiableAt (f' := (0:ℝ))
@@ -177,16 +165,12 @@ theorem radial_of_convex (hz : ∀ x ≤ 0, F x = 0) (hF : ConvexOn ℝ univ F)
     (exp_le_exp.mpr hab)
   rw [r, r] at k
   linarith [mono_d hab]
-
 end
 
 open BoseDist Profile MeasureTheory
 open scoped ENNReal
-
 variable {F : ℝ → ℝ} {b s : ℝ}
-
 namespace Radial
-
 private theorem cdf_eq (h : Radial F) (x : ℝ) : cdf F x = deriv F x := by
   rw [cdf, dite_eq_left h.mono_deriv, Monotone.stieltjesFunction_eq]
   exact h.cont_deriv.continuousAt.continuousWithinAt.rightLim_eq
@@ -199,8 +183,7 @@ theorem zoom_sum (h : Radial F) {ι : Type*} {G : ι → ℝ → ℝ}
     (hg : ∀ i, Radial (G i)) {s : Finset ι} (e : ∀ x, F x = ∑ i ∈ s, G i x) (b : ℝ) :
     zoom F b = ∑ i ∈ s, zoom (G i) b := by
   have ed (x) : deriv F x = ∑ i ∈ s, deriv (G i) x := by
-    rw [funext e]
-    exact (HasDerivAt.fun_sum fun i _ => ((hg i).diff x).hasDerivAt).deriv
+    simpa [funext e] using (HasDerivAt.fun_sum fun i _ => ((hg i).diff x).hasDerivAt).deriv
   have em : (cdf F).measure = ∑ i ∈ s, (cdf (G i)).measure := by
     refine Measure.ext_of_Ioc _ _ (fun x y hxy => ?_)
     simp_rw [Measure.finsetSum_apply, h.Ioc_eq, fun i => (hg i).Ioc_eq]
@@ -212,16 +195,14 @@ theorem zoom_sum (h : Radial F) {ι : Type*} {G : ι → ℝ → ℝ}
   · simp
 
 theorem zoom_add (h : Radial F) {G H : ℝ → ℝ} (hg : Radial G) (hh : Radial H)
-    (e : ∀ x, F x = G x + H x) (b : ℝ) :
-    zoom F b = zoom G b + zoom H b := by
+    (e : ∀ x, F x = G x + H x) (b : ℝ) : zoom F b = zoom G b + zoom H b := by
   let g (i : Bool) := if i then G else H
   have r (i) : Radial (g i) := by cases i; exact hh; exact hg
   simpa [g] using h.zoom_sum (s := Finset.univ) r (by simp [g, e]) b
 
 theorem zoom_mul (F : ℝ → ℝ) (b : ℝ) {t : ℝ} (ht : 0 < t) :
     zoom F (b*t) = (zoom F b).map (fun r => t*r) := by
-  unfold zoom
-  simp only [mul_pos_iff_of_pos_right ht]
+  simp only [zoom, mul_pos_iff_of_pos_right ht]
   split
   · rw [Measure.map_map (by fun_prop) (by fun_prop)]
     simp only [Function.comp_def, ← mul_div_assoc, mul_comm t b]
@@ -239,8 +220,7 @@ private theorem pos (h : Radial F) : ∀ᵐ x ∂(cdf F).measure, 0 < x := by
   change (cdf F).measure (Iic 0) = 0
   rw [h.Iic_eq, h.deriv_zero le_rfl, ENNReal.ofReal_zero]
 
-theorem zoom_tail (h : Radial F) (b : ℝ) {r : ℝ} (hr : 0 < r) :
-    zoom F b (Ici r) < ∞ := by
+theorem zoom_tail (h : Radial F) (b : ℝ) {r : ℝ} (hr : 0 < r) : zoom F b (Ici r) < ∞ := by
   unfold zoom
   split
   · rw [Measure.map_apply (by fun_prop) measurableSet_Ici]
@@ -257,8 +237,7 @@ private theorem hinge_int (h : Radial F) (a : ℝ) :
   filter_upwards [h.pos] with x hx ha
   grind
 
-private theorem hinge_eq (h : Radial F) (a : ℝ) :
-    ∫ x, max (a - x) 0 ∂(cdf F).measure = F a := by
+private theorem hinge_eq (h : Radial F) (a : ℝ) : ∫ x, max (a - x) 0 ∂(cdf F).measure = F a := by
   rw [(h.hinge_int a).integral_eq_integral_Ioc_meas_le (M := max a 0)
     (.of_forall fun _ => le_max_right ..) (h.pos.mono fun x hx =>
       max_le_max (sub_le_self a hx.le) le_rfl)]
@@ -290,8 +269,7 @@ theorem integrable_hinge (h : Radial F) (a b : ℝ) (hs : 0 < s) :
   split
   next hb =>
     rw [integrable_map_measure (by fun_prop) (by fun_prop), Function.comp_def]
-    simp_rw [fun x => hinge_id a x (div_pos hs hb)]
-    exact (h.hinge_int _).const_mul _
+    simpa only [fun x => hinge_id a x (div_pos hs hb)] using (h.hinge_int _).const_mul _
   · simp
 
 theorem integral_hinge (h : Radial F) (a : ℝ) (hb : 0 < b) (hs : 0 < s) :
@@ -301,11 +279,8 @@ theorem integral_hinge (h : Radial F) (a : ℝ) (hb : 0 < b) (hs : 0 < s) :
   rw [integral_const_mul, h.hinge_eq]
 
 /-- Radial measure in the negative log frequency coordinate. For positive b. -/
-def ν (F : ℝ → ℝ) (b : ℝ) : Measure ℝ :=
-  (cdf F).measure.map (fun x => log (x / b))
-
-theorem zoom_eq (h : Radial F) (hb : 0 < b) :
-    zoom F b = (ν F b).map (fun x => exp (-x)) := by
+def ν (F : ℝ → ℝ) (b : ℝ) : Measure ℝ := (cdf F).measure.map (fun x => log (x / b))
+theorem zoom_eq (h : Radial F) (hb : 0 < b) : zoom F b = (ν F b).map (fun x => exp (-x)) := by
   rw [zoom, ite_eq_left hb, ν, Measure.map_map (by fun_prop) (by fun_prop)]
   apply Measure.map_congr
   filter_upwards [h.pos] with x hx
@@ -337,8 +312,7 @@ theorem ν_le (h : Radial F) (hb : 0 < b) : ν F b ≤ volume := by
     grind only
   have gc := continuous_id'.sub (h.cont_deriv.comp (continuous_const.mul continuous_exp :
     Continuous (fun x => b * exp x)))
-  let G : StieltjesFunction ℝ :=
-    ⟨g, gm, fun _ => gc.continuousAt.continuousWithinAt⟩
+  let G : StieltjesFunction ℝ := ⟨g, gm, fun _ => gc.continuousAt.continuousWithinAt⟩
   have e : volume = ν F b + G.measure := by
     refine Measure.ext_of_Ioc _ _ fun x y hxy => ?_
     have k := h.mono_deriv (mul_le_mul_of_nonneg_left (exp_le_exp.mpr hxy.le) hb.le)
@@ -363,7 +337,5 @@ theorem zoom_le (h : Radial F) (b : ℝ) : zoom F b ≤ logHaar := by
     exact Measure.map_mono (h.ν_le hb) negExp_me.measurable
   · rw [zoom, ite_eq_right hb]
     exact bot_le
-
 end Radial
-
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

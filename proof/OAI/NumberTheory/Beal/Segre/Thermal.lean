@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Segre.Twin
 public import OAI.NumberTheory.Beal.Profile.Existence
 public import OAI.NumberTheory.Beal.Degree.Rear
@@ -7,19 +6,12 @@ import OAI.NumberTheory.Beal.ScaledModel.Rate
 import OAI.NumberTheory.Beal.Segre.Content
 import OAI.NumberTheory.Beal.Segre.Grid
 import OAI.NumberTheory.Beal.Segre.Labels
-
 noncomputable section
-
 namespace OAI.NumberTheory.Beal.Segre
-
 section
-
 open Profile Real
-
 variable (g : Angle) {q k t : ℝ}
-
-private lemma length_loss (hq : 2 ≤ q) :
-    log ((1+g.η)/(1-g.η)) ≤ 6*g.η * log q := by
+private lemma length_loss (hq : 2 ≤ q) : log ((1+g.η)/(1-g.η)) ≤ 6*g.η * log q := by
   have lq : 1/2 ≤ log q := calc
     _ = 1 - (2:ℝ)⁻¹ := by norm_num
     _ ≤ log 2 := one_sub_inv_le_log_of_pos (by norm_num)
@@ -41,26 +33,23 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
       ∀ b : Bool, EnergyLe (g.side b) (g.side (!b)) g.wide
         (E.up 0 (3*t)) (fun _ => 0) (D.up 0 t) := by
   have hq1 : 1 < q := by linarith
-  have hq0 : 0 < q := by linarith
+  have hq0 : 0 < q := zero_lt_one.trans hq1
   let c := (1-g.η)/2
   let d := (1+g.η)/2
   have hc3 : 1/3 ≤ c := by unfold c; linarith [g.small]
   have hc : 0 < c := by linarith
   have hd : 0 < d := by unfold d; linarith [g.pos]
-  have hcd : d < c*q := calc
-    _ < c*2 := by unfold c d; linarith [g.small]
-    _ ≤ _ := mul_le_mul_of_nonneg_left hq hc.le
+  have hcd : d < c*q := lt_of_lt_of_le (by unfold c d; linarith [g.small])
+    (mul_le_mul_of_nonneg_left hq hc.le)
   let a := k/(t+1)
   have ha : 0 < a := div_pos hk (by linarith)
-  let E : Band :=
-    ⟨d*a/q, d*a, by positivity, div_lt_self (mul_pos hd ha) hq1⟩
+  let E : Band := ⟨d*a/q, d*a, by positivity, div_lt_self (mul_pos hd ha) hq1⟩
   let D : Band :=
     ⟨E.lo/c, a, div_pos E.pos hc, (div_lt_iff₀ hc).mpr <|
       (div_lt_iff₀ hq0).mpr (by linear_combination mul_lt_mul_of_pos_right hcd ha)⟩
   refine ⟨D,E,E.covers hq1 (mul_div_cancel₀ _ hq0.ne').le,?_,?_,?_,?_⟩
   · exact congrArg log (show d*a/(d*a/q) = q by field_simp)
-  · have hratio : D.hi/D.lo = q/(d/c) := by
-      grind
+  · have hratio : D.hi/D.lo = q/(d/c) := by grind
     rw [Band.len, hratio, log_div hq0.ne' (div_pos hd hc).ne']
     unfold d c
     rw [div_div_div_cancel_right₀ (show (2:ℝ) ≠ 0 by norm_num)]
@@ -69,8 +58,7 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
     rw [sub_zero]
     by_cases h : r ∈ D
     · rw [D.up_of_mem _ _ h, max_eq_right ht]
-      have := (lt_div_iff₀ (by positivity : 0 < t+1)).mp h.2
-      linarith only [this, hr]
+      linarith only [((lt_div_iff₀ (by positivity : 0 < t+1)).mp h.2), hr]
     · simpa [D.up_of_notMem _ _ h] using hk.le
   · intro b x hx y hy z hz r₁ r₂ r h₁ _ hr hadd hs
     rw [mul_zero, add_zero]
@@ -91,58 +79,42 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
       rcases h₁.eq_or_lt with e | h₁
       · rw [← e, zero_mul]
       · exact mul_nonneg h₁.le ((E.window_up ..).toRadial.le h₁)
-
 end
 
 section
-
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile ScaledModel Degree Filter
-    MeasureTheory Real
+open MeasureTheory Real
 open scoped Topology
-
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ) (g : Angle) (n : ℕ) (D : Band) (t : ℝ)
-
 /-! ## Discounted monomials in the convolution legs -/
 
 section
 variable {n}
-
 section
 variable (L : PriceModel) {X : Type}
-
 /-- Energy discount by closed leg synthesis (`z` is the scaled input). -/
 private lemma closed_discount {A : Leg L X} (hA : A.Closed)
     (e : ℝ) (z : Bool × Fin n → X → L.K) (hz : ∀ i, z i ∈ A.space)
-    (hc : ∀ i : Fin (2*n-1), L.scl (-e) • coeff z i ∈ A.space)
-    (k : Bool × Fin n → ℕ) :
+    (hc : ∀ i : Fin (2*n-1), L.scl (-e) • coeff z i ∈ A.space) (k : Bool × Fin n → ℕ) :
     L.scl (-(e * segreCount k)) • ∏ i, z i ^ k i ∈ A.space := by
   apply L.shrink (b := L.scl (-e) ^ segreCount k)
   · rw [L.av_scl, map_pow, L.av_scl, neg_neg, neg_neg, ← exp_nat_mul, mul_comm]
-  let r : X → L.K := fun _ => L.scl (-e)
-  have p := synthesize hA.subring z hz r hc k (d := segreCount k) le_rfl
-  exact p
+  exact synthesize hA.subring z hz (fun _ => L.scl (-e)) hc k (d := segreCount k) le_rfl
 
 private lemma scaled_coeff (x : Bool × Fin n → X → L.K) (u : L.K) (j : ℕ) :
     coeff (fun i => u • x i) j = u^2 • coeff x j := by
-  unfold coeff
-  simp_rw [Finset.smul_sum]
-  refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun k _ => ?_
-  split
-  · rw [smul_mul_smul_comm, sq]
-  · rw [smul_zero]
+  simp [coeff, Finset.smul_sum, smul_ite, smul_smul, sq]
 
 private lemma has_power_term {I : Type} [Fintype I] [Finite X]
-    (y : I → X → L.K) (hy : ∀ i x, y i x ∈ L.int)
-    {s : ℝ} (hs : 0 ≤ s) (i : I) :
+    (y : I → X → L.K) (hy : ∀ i x, y i x ∈ L.int) {s : ℝ} (hs : 0 ≤ s) (i : I) :
     L.scl s • y i ∈ (∑ j, Leg.power L (L.scl s • y j)).space := by
   apply Leg.le_iff.mp (Finset.single_le_sum (fun _ _ => Leg.nonneg _) (Finset.mem_univ i))
   exact Leg.mem_power (fun x => L.int.mul_mem (L.scl_mem_int.mpr hs) (hy i x))
 
 private lemma bonus_at_line [Finite X] (x : Bool × Fin n → X → L.K)
     (hx : ∀ i z, x i z ∈ L.int) (hc : ∀ i z, coeff x i z ∈ L.int)
-    (s so' e : ℝ) (hs : 0 ≤ s) (ho : 0 ≤ so') (he : so' = 2*s-e)
-    (k : Bool × Fin n → ℕ) :
+    (s so' e : ℝ) (hs : 0 ≤ s) (ho : 0 ≤ so') (he : so' = 2*s-e) (k : Bool × Fin n → ℕ) :
     L.scl (-(e * segreCount k)) • ∏ i, (L.scl s • x i) ^ k i ∈
       ((∑ i, Leg.power L (L.scl s • x i)) +
         (∑ j : Fin (2*n-1), Leg.power L (L.scl so' • coeff x j))).space := by
@@ -154,17 +126,14 @@ private lemma bonus_at_line [Finite X] (x : Bool × Fin n → X → L.K)
     apply Leg.le_add_right
     rw [scaled_coeff, smul_smul]
     apply L.shrink _ (has_power_term L (fun j : Fin (2*n-1) => coeff x j) (fun _ => hc _) ho j)
-    rw [map_mul, map_pow, L.av_scl, L.av_scl, L.av_scl,
-      ← exp_nat_mul, ← exp_add, exp_le_exp, he]
+    rw [map_mul, map_pow, L.av_scl, L.av_scl, L.av_scl, ← exp_nat_mul, ← exp_add, exp_le_exp, he]
     push_cast
     exact le_of_eq (by ring)
-
 end
 
 /-- Exact convolution lift for the multi-input space. -/
 def convLift (n : ℕ) (z : Z.ι) (k : ℕ) : (Bool × Fin n → Z.R z) → Z.B :=
   coeff (fun i x => (Z.lab z.1).lift z.2 (x i)) k
-
 lemma convLift_spec (z : Z.ι) (k : ℕ) (x : Bool × Fin n → Z.R z) :
     convLift Z n z k x ∈ (Z.lab z.1).S z.2 ∧
       Z.red z (convLift Z n z k x) = coeff x k := by
@@ -181,7 +150,6 @@ lemma convLift_spec (z : Z.ι) (k : ℕ) (x : Bool × Fin n → Z.R z) :
 
 namespace Mesh
 variable (M : Mesh)
-
 /-- The trial legs: input powers together with discounted exact-convolution powers. -/
 def trialLegs (n : ℕ) : Legs M.J (Bool × Fin n) Z.lab :=
   fun z j =>
@@ -201,30 +169,25 @@ lemma bonus (n : ℕ) :
       (div_nonneg (M.spos j).le (Z.b_pos _).le)
       (div_nonneg (M.sopos j).le (Z.b_pos _).le)
       (by rw [so, sub_div, mul_div_assoc]) k
-
 end Mesh
 end
 
 /-! ## Cost and exposure bounds for the trial -/
 
 /-- Same profile on all inputs. -/
-def fresh (f : ℝ → ℝ) : Read Z.series (envs g n Z.R) :=
-  inputs g n (fun _ => Z.win _ .id 0 f)
+def fresh (f : ℝ → ℝ) : Read Z.series (envs g n Z.R) := inputs g n (fun _ => Z.win _ .id 0 f)
 
 namespace Mesh
-
 /-- Joint trial reading. -/
 def trial (M : Mesh) : Read Z.series (envs g n Z.R) :=
   fresh Z g n M.G ⊔ outputs g n (Z.win g.all .id 0 M.F)
 
 variable (M : Mesh) [Z.WindowLaws]
-
 section roof
 variable {I : Sector} {X : Z.ι → Type} [∀ z, Finite (X z)] [∀ z, Nonempty (X z)]
     {A : ∀ z, Env (X z)}
 
-private lemma read_sup {J : Type} {x : ∀ z, X z → Z.R z}
-    (hx : ∀ᶠ z in Z.U, (A z).Typed I (x z))
+private lemma read_sup {J : Type} {x : ∀ z, X z → Z.R z} (hx : ∀ᶠ z in Z.U, (A z).Typed I (x z))
     (f : J → ℝ → ℝ) (hf : ∀ j, Radial 0 (f j)) {s : Finset J} (hs : s.Nonempty) :
     ((Z.win I .id 0 (s.sup' hs f)).read x : Read Z.series A) =
       s.sup (fun j => (Z.win I .id 0 (f j)).read x) := by
@@ -237,8 +200,7 @@ private lemma read_sup {J : Type} {x : ∀ z, X z → Z.R z}
     rfl
 
 private lemma realizes_roof [Bose] {s : M.J → ℝ} (hs : ∀ j, 0 < s j)
-    (x : ∀ z, X z → Z.B) (y : ∀ z, X z → Z.R z)
-    (hx : ∀ z, (A z).Typed I (x z))
+    (x : ∀ z, X z → Z.B) (y : ∀ z, X z → Z.R z) (hx : ∀ z, (A z).Typed I (x z))
     (hy : ∀ z w, x z w ∈ (Z.lab z.1).S z.2 ∧ Z.red z (x z w) = y z w) :
     ((Z.win I .id 0 (roof M.h s)).read y : Read Z.series A).Realizes
       (fun z => ∑ j, (Leg.power (Z.series.lab z)
@@ -251,11 +213,9 @@ private lemma realizes_roof [Bose] {s : M.J → ℝ} (hs : ∀ j, 0 < s j)
     realizes_hinge (u := fun i => (Z.lab i).lab.scl _) (hs j)
       (.of_forall fun i => (Z.lab i).lab.av_scl _)
       (.of_forall fun z => ⟨hx z, fun w => (hy z w).1⟩)
-
 end roof
 
 variable [Bose]
-
 private lemma oneCost_eq (I : Sector) {s : M.J → ℝ} (hs : ∀ j, 0 < s j) :
     oneCost Z.u Z.lab Z.b I 0 (fun j => up (M.h j)) s =
       (Z.win I .id 0 (roof M.h s)).cap 0 := by
@@ -272,21 +232,17 @@ private lemma exposed [DecidableEq M.J] (I : Sector) :
   refine ⟨_,hd,?_⟩
   filter_upwards [lt_mem_nhds (neg_lt_zero.mpr (M.spos j))] with t ht
   have hs (i) : 0 < (M.s + Pi.single j t : M.J → ℝ) i := by
-    rcases eq_or_ne i j with rfl | hij
-    · simpa using (neg_lt_iff_pos_add'.mp ht)
-    · simpa [hij] using M.spos i
+    have := M.spos i
+    simp only [Pi.add_apply, Pi.single_apply]
+    grind
   have h₁ := radial_roof M.h _ hs
   have h₂ := radial_roof M.h M.s M.spos
   have hi := h₁.logIntegrable_sub h₂ |t| fun _ hr => by
     simpa using roof_lip M.h M.s j t 0 hr
-  have he :
-      (Z.win I .id 0 (roof M.h (M.s + Pi.single j t))).cap 0 -
-        (Z.win I .id 0 (roof M.h M.s)).cap 0 =
-        Asymptotic.const Z.U (I.mass *
-          ∫ r, roof M.h (M.s + Pi.single j t) r - roof M.h M.s r ∂logHaar) := by
-    rw [Probe.cap, Probe.cap, sub_sub_sub_cancel_right,
-      win_len_sub h₁ h₂ hi, Shape.card_id, Nat.cast_one, one_mul]
-  exact (congrArg₂ (· - ·) (oneCost_eq Z M I hs) (oneCost_eq Z M I M.spos)).trans he
+  refine (congrArg₂ (· - ·) (oneCost_eq Z M I hs) (oneCost_eq Z M I M.spos)).trans ?_
+  erw [Probe.cap, Probe.cap, sub_sub_sub_cancel_right, win_len_sub h₁ h₂ hi,
+    Shape.card_id, Nat.cast_one, one_mul]
+  rfl
 
 omit [Bose] in
 private lemma batch {ι : Type} {u : Ultrafilter ι} {L : Series u}
@@ -338,18 +294,14 @@ lemma trial_lower [SegreTheory] :
     (fun j => up (M.h j)) M.s (fun j => g.ω * M.exposure j) M.e (M.trialLegs Z n)
     M.spos M.ele M.enonneg (fun j => mul_nonneg g.omega_pos.le (M.exposure_nonneg j))
     (fun i => by simpa only [g.mass_side] using M.exposed Z (g.side i.1)) (M.bonus Z n)
-
 end Mesh
 
 /-! ## Comparison with the rectangular window -/
 
 /-- Rectangular output probe in the comparison. -/
-@[expose] public def window : Probe Z.series g.all Z.R :=
-  Z.view ⟨_,_,g.wide_le⟩ .id 0 (D.up 0 t)
-
+@[expose] public def window : Probe Z.series g.all Z.R := Z.view ⟨_,_,g.wide_le⟩ .id 0 (D.up 0 t)
 /-- Square-root degree loss applied. -/
 @[expose] public def mainTerm (n : ℕ) : ℝ := 2*n - √(2*(n:ℝ))
-
 public lemma mainTerm_nonneg : 0 ≤ mainTerm n := by
   rcases n with _ | n
   · simp [mainTerm]
@@ -360,12 +312,10 @@ public lemma mainTerm_nonneg : 0 ≤ mainTerm n := by
 /-! ## Gluing a condition (joint interpolation) across a cut -/
 
 private lemma glue {ι : Type} {u : Ultrafilter ι} {L : Series u} {X : ι → Type}
-    [∀ z, Finite (X z)] [∀ z, AddCommGroup (X z)] {A B : Sector}
-    (h : B ≤ A)
+    [∀ z, Finite (X z)] [∀ z, AddCommGroup (X z)] {A B : Sector} (h : B ≤ A)
     (C : Probe L A X → Prop) (mono : ∀ ⦃P Q⦄, P ≤ Q → C Q → C P)
     (sup : ∀ ⦃P Q⦄, C P → C Q → C (P ⊔ Q)) (P : Probe L A X)
-    (pieces : ∀ I ≤ A, B = I ∨ B.Apart I → ∃ Q, C Q ∧ P.res I ≤ Q.res I) :
-    C P := by
+    (pieces : ∀ I ≤ A, B = I ∨ B.Apart I → ∃ Q, C Q ∧ P.res I ≤ Q.res I) : C P := by
   suffices aux : ∀ I, B ≤ I → I ≤ A → ∃ Q, C Q ∧ P.res I ≤ Q.res I by
     obtain ⟨Q,hQ,hPQ⟩ := aux A h le_rfl
     exact mono (by simpa using hPQ) hQ
@@ -390,11 +340,9 @@ private lemma glue {ι : Type} {u : Ultrafilter ι} {L : Series u} {X : ι → T
 /-! ## Joint trial interpolation -/
 
 variable [Z.WindowLaws]
-
 private lemma half_mem : (1/2 : ℝ) ∈ Set.Icc 0 1 := by constructor <;> norm_num
 
 namespace Mesh
-
 private lemma fresh_interp (M : Mesh) :
     Read.Interp (1/2) ⊥ (fresh Z g n M.G2) (fresh Z g n M.G) := by
   rw [← inputs_tap_zero g n]
@@ -405,11 +353,9 @@ private lemma fresh_interp (M : Mesh) :
       (fun _ _ => by unfold G2; exact le_of_eq (by ring)) (typed_input i))
 
 variable {g D t} {M : Mesh}
-
 /-- On each piece, use the target window as applicable (given by profile `w`),
 then fill in the complementary endpoint using the residual-output profile. -/
-private lemma piece (h : M.Fits g D t) {I} (hi : I ≤ g.all)
-    {w : ℝ → ℝ} (hw : Radial 0 w)
+private lemma piece (h : M.Fits g D t) {I} (hi : I ≤ g.all) {w : ℝ → ℝ} (hw : Radial 0 w)
     (ok : ∀ z ∈ I, z ∈ Set.Ioo g.wide.lo g.wide.hi → ∀ r ∈ D, t ≤ w r)
     (useWindow : Z.view ⟨_,_,hi⟩ .id 0 w ≤ window Z g D t) :
     Read.Interp (1/2) (outputs g n (window Z g D t)) (fresh Z g n M.G2)
@@ -462,8 +408,7 @@ private lemma fresh_double (g : Angle) (M : Mesh) :
   rw [fresh_cost _ _ _ M.radial_G2, fresh_cost _ _ _ M.radial_G, Finset.smul_sum]
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [win_cap_μ M.radial_G2, win_cap_μ M.radial_G]
-  simp_rw [sub_zero, G2, integral_const_mul]
-  exact Asymptotic.mk_const_mul 2 _
+  simpa [sub_zero, G2, integral_const_mul] using Asymptotic.mk_const_mul 2 _
 
 private lemma compare [Bose] [SegreTheory] (h : M.Fits g D t) :
     Asymptotic.const Z.U (mainTerm n * (g.ω * M.gain)) ≤
@@ -474,14 +419,12 @@ private lemma compare [Bose] [SegreTheory] (h : M.Fits g D t) :
   rw [smul_smul, show (2:ℝ)*(1 - 1/2)=1 by norm_num, one_smul,
     ← map_smul, smul_eq_mul, ← mul_assoc, mul_div_cancel₀ _ (by norm_num)] at hb
   exact hb
-
 end Mesh
 
 public lemma compare [Bose] [SegreTheory] (ht : 0 ≤ t) :
     Asymptotic.const Z.U (mainTerm n * (g.ω * (D.len * t))) ≤
       (outputs g n (window Z g D t)).cost := by
-  apply Asymptotic.le_of_forall_le_add_const
-  intro ε hε
+  refine Asymptotic.le_of_forall_le_add_const fun ε hε => ?_
   let f (b) := mainTerm n * (g.ω * b)
   have hc : ContinuousAt f (D.len * t) :=
     continuousAt_const.mul (continuousAt_const.mul continuousAt_id)
@@ -493,19 +436,14 @@ public lemma compare [Bose] [SegreTheory] (ht : 0 ≤ t) :
     (mul_le_mul_of_nonneg_left hg.le g.omega_pos.le) (mainTerm_nonneg n)
   rw [← sub_le_iff_le_add, ← map_sub]
   exact (Asymptotic.const_le.mpr ((le_of_lt hf).trans hm)).trans (Mesh.compare Z n hfit)
-
 end
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile ScaledModel Degree Filter Real
-
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ) [Z.WindowLaws] (g : Angle) (n : ℕ) (D E : Band) {t : ℝ}
 variable (F : Type) [Field F] [Finite F]
-
-local instance {p : Nat.Primes} {R : Type} [CommRing R] [Finite R] :
-    Finite (Modp p R) :=
+local instance {p : Nat.Primes} {R : Type} [CommRing R] [Finite R] : Finite (Modp p R) :=
   Finite.of_surjective (modp p) Ideal.Quotient.mk_surjective
-
 private abbrev low := ∀ r, 0 < r → r * (D.up 0 t r - 0) ≤ κ * log v.resPrime.val
 
 /-- Under the energy bound it suffices to pull the mask back
@@ -530,8 +468,7 @@ private lemma window_le (ht : 0 ≤ t) (hl : low (v := v) (κ := κ) (t := t) D)
     · rw [D.up_of_mem _ _ hr, max_eq_right ht]
     · rw [D.up_of_notMem _ _ hr]; exact ht
   · refine .of_forall fun j ω => modp_eq_zero.mp ?_
-    rw [map_sub]
-    exact sub_eq_zero.mpr (Function.invFun_eq (Set.mem_range_self _)).symm
+    simpa [map_sub] using sub_eq_zero.mpr (Function.invFun_eq (Set.mem_range_self _)).symm
 
 private lemma descend (ht : 0 ≤ t) (hl : low (v := v) (κ := κ) (t := t) D)
     (label : ∀ j, F → Z.R j)
@@ -546,20 +483,17 @@ private lemma descend (ht : 0 ≤ t) (hl : low (v := v) (κ := κ) (t := t) D)
   refine World.has_pull.mpr ⟨World.has_tap.mpr ?_, ?_⟩
   · let f (j : Z.ι) (x : Bool × Fin n → F) := coeff (label j ∘ x) k
     exact ⟨hy.typed (f := f) (.of_forall fun _ => typed _), hy.zero.map f⟩
-  · let f (j : Z.ι) : F →+ Modp v.resPrime (Z.R j) :=
-      Classical.epsilon fun f =>
-        ∀ x : Bool × Fin n → F,
-          f (coeff x k) = modp v.resPrime (coeff (label j ∘ x) k)
+  · classical
+    obtain ⟨S,hS,H⟩ := hlabel.exists_mem
+    let f (j : Z.ι) : F →+ Modp v.resPrime (Z.R j) :=
+      if hj : j ∈ S then (H j hj).choose.toAddMonoidHom else 0
     refine (h.mask_map g.wide_le f).congr ?_
-    filter_upwards [hlabel] with j hj
-    obtain ⟨φ,hφ⟩ := hj
-    have he : ∃ a : F →+ Modp v.resPrime (Z.R j),
-        ∀ x : Bool × Fin n → F,
-          a (coeff x k) = modp v.resPrime (coeff (label j ∘ x) k) := by
-      refine ⟨φ.toAddMonoidHom, fun x => ?_⟩
-      change φ _ = _
-      simp only [map_coeff, Function.comp_apply, hφ]
-    exact funext fun ω => Classical.epsilon_spec he (y j ω)
+    filter_upwards [hS] with j hj
+    funext ω
+    rw [show f j = (H j hj).choose.toAddMonoidHom from dite_eq_left hj]
+    change (H j hj).choose _ = modp v.resPrime (coeff (label j ∘ y j ω) k)
+    rw [map_coeff, map_coeff]
+    exact congrArg (coeff · k) (funext fun i => ((H j hj).choose_spec _).symm)
 
 private lemma match_cap (ht : 0 ≤ t) (hlen : E.len = log (Nat.card F)) (I : Sector) :
     (Z.win I .id 0 (E.up 0 t)).defect (Probe.tap 0) =
@@ -570,11 +504,8 @@ private lemma match_cap (ht : 0 ≤ t) (hlen : E.len = log (Nat.card F)) (I : Se
     ← Probe.cap_zero, ← up_zero, win_cap_up, max_eq_right ht, sub_zero, hlen,
     Sector.dot_up, mul_right_comm]
 
-private abbrev wide (t : ℝ) : Probe Z.series g.all (fun _ => F) :=
-  Probe.mask g.wide 0 (up t)
-
-private lemma transfer [CharP F v.resPrime.val] (ht : 0 ≤ t)
-    (hl : low (v := v) (κ := κ) (t := t) D)
+private abbrev wide (t : ℝ) : Probe Z.series g.all (fun _ => F) := Probe.mask g.wide 0 (up t)
+private lemma transfer [CharP F v.resPrime.val] (ht : 0 ≤ t) (hl : low (v := v) (κ := κ) (t := t) D)
     (hc : Covers (Nat.card F) E) (hlen : E.len = log (Nat.card F))
     (he : ∀ b : Bool, EnergyLe (g.side b) (g.side (!b)) g.wide
       (E.up 0 (3*t)) (fun _ => 0) (D.up 0 t)) :
@@ -590,14 +521,12 @@ private lemma transfer [CharP F v.resPrime.val] (ht : 0 ≤ t)
     (B := fun _ => Probe.tap (up (3*t))) (label := fun j x => Z.red j (l j.1 x))
     ⟨fun _ => (match_cap Z E F (by positivity) hlen _).le,?_,?_,?_⟩
   · intro W b y hy h
-    exact World.has_tap.mpr
-      ⟨hy.typed, at_of_win E.isBand hq hc l (.of_forall hla) h⟩
+    exact World.has_tap.mpr ⟨hy.typed, at_of_win E.isBand hq hc l (.of_forall hla) h⟩
   · intro W b x y hx hy
     refine has_view_mul (c := ⟨_,_,g.wide_le⟩) (E.window_up ..).toRadial (.const _)
       (D.window_up ..).toRadial (g.side_le b) (g.side_le _) (he b) hx ?_
     rw [win_const, up_zero]; exact hy
-  · exact fun W y k => descend Z g n D F ht hl _
-      (Z.eventually_iff.mpr (.of_forall hlb)) W y k
+  · exact fun W y k => descend Z g n D F ht hl _ (Z.eventually_iff.mpr (.of_forall hlb)) W y k
 
 omit [Z.WindowLaws] in
 private lemma loss (ht : 0 ≤ t) :
@@ -628,8 +557,7 @@ private lemma loss (ht : 0 ≤ t) :
   refine (nsmul_le_nsmul_right hd _).trans ?_
   rw [← map_nsmul, nsmul_eq_mul, Nat.cast_mul, Nat.cast_ofNat]
 
-public lemma thermal [Bose] [SegreTheory] [CharP F v.resPrime.val]
-    (hk : 0 < κ) (ht : 0 ≤ t) :
+public lemma thermal [Bose] [SegreTheory] [CharP F v.resPrime.val] (hk : 0 < κ) (ht : 0 ≤ t) :
     Asymptotic.const Z.U (t * g.ω * log (Nat.card F) *
         (2*n * (1 - 10*g.η) - √(2*(n:ℝ)))) ≤
       (taps Z.series g n F t).cost := by
@@ -651,5 +579,4 @@ public lemma thermal [Bose] [SegreTheory] [CharP F v.resPrime.val]
     positivity
   unfold mainTerm
   linear_combination hpos
-
 end OAI.NumberTheory.Beal.Segre

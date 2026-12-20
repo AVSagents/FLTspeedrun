@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 import Mathlib.Basic.Finite.Sum
@@ -18,7 +17,6 @@ evaluation and show the evaluation formula for grafting.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch
-
 structure Network (V : Type) where
   graph : Map V
   rule : V → LocalRule
@@ -26,15 +24,10 @@ structure Network (V : Type) where
 abbrev Signal := ℕ × ℕ
 
 namespace Network
-
 variable {V W : Type}
-
 abbrev States (A : Network V) := ∀ v, (A.rule v).state
-
 abbrev msg (A : Network V) : A.States → Dart V → Signal := LocalRule.messages A.rule
-
 def weight (A : Network V) (s : A.States) : ℤ := ∏ᶠ v, (A.rule v).wt (s v)
-
 @[mk_iff legal] structure Legal (A : Network V) (l : List (Dart V)) (s : A.States)
     (x : List Signal) : Prop where
   flip (d) (hd : d ∉ l) : A.msg s (A.graph.flip d) = (A.msg s d).swap
@@ -43,7 +36,6 @@ def weight (A : Network V) (s : A.States) : ℤ := ∏ᶠ v, (A.rule v).wt (s v)
 open Classical in
 def eval (A : Network V) (l : List (Dart V)) (x : List Signal) : ℤ :=
   ∑ᶠ s, if A.Legal l s x then A.weight s else 0
-
 structure Good (A : Network V) (l : List (Dart V)) : Prop where
   nodup : l.Nodup
   stub (d) (hd : d ∈ l) : A.graph.flip d = d
@@ -54,34 +46,26 @@ structure Good (A : Network V) (l : List (Dart V)) : Prop where
 
 abbrev left : Dart V → Dart (V ⊕ W) := onDart Sum.inl
 abbrev right : Dart W → Dart (V ⊕ W) := onDart Sum.inr
-
 theorem left_inj : Function.Injective (left (V := V) (W := W)) :=
   Sum.inl_injective.prodMap Function.injective_id
-
 theorem right_inj : Function.Injective (right (V := V) (W := W)) :=
   Sum.inr_injective.prodMap Function.injective_id
-
 structure Joint (A : Network V) (B : Network W) (l : List (Dart V))
     (p : Dart V) (r : List (Dart V)) (q : Dart W) (t : List (Dart W)) : Prop where
   first : A.Good (l ++ p::r)
   second : B.Good (q::t)
 
 namespace Joint
-
 open Classical
-
 variable {A : Network V} {B : Network W} {l r : List (Dart V)} {p : Dart V}
   {q : Dart W} {t : List (Dart W)} (J : Joint A B l p r q t)
 
-def legs (_ : Joint A B l p r q t) : List (Dart (V ⊕ W)) :=
-  l.map left ++ t.map right ++ r.map left
-
+def legs (_ : Joint A B l p r q t) : List (Dart (V ⊕ W)) := l.map left ++ t.map right ++ r.map left
 def swap (_ : Joint A B l p r q t) : Dart (V ⊕ W) → Dart (V ⊕ W)
   | (.inl v, i) => if (v,i) = p then right q else left (A.graph.flip (v,i))
   | (.inr w, i) => if (w,i) = q then left p else right (B.graph.flip (w,i))
 
-theorem darts {P : Dart (V ⊕ W) → Prop} :
-    (∀ d, P d) ↔ (∀ d, P (left d)) ∧ (∀ d, P (right d)) :=
+theorem darts {P : Dart (V ⊕ W) → Prop} : (∀ d, P d) ↔ (∀ d, P (left d)) ∧ (∀ d, P (right d)) :=
   ⟨fun h => ⟨fun _ => h _, fun _ => h _⟩, fun h =>
     fun | (.inl v,i) => h.1 (v,i) | (.inr w,i) => h.2 (w,i)⟩
 
@@ -101,17 +85,14 @@ theorem flip_left (d : Dart V) :
     J.graft.graph.flip (left d) = if d = p then right q else left (A.graph.flip d) := rfl
 theorem flip_right (d : Dart W) :
     J.graft.graph.flip (right d) = if d = q then left p else right (B.graph.flip d) := rfl
-
-theorem left_mem (d : Dart V) :
-    left d ∈ J.legs ↔ d ∈ l ++ p::r ∧ d ≠ p := by
+theorem left_mem (d : Dart V) : left d ∈ J.legs ↔ d ∈ l ++ p::r ∧ d ≠ p := by
   have ne (e : Dart W) : right e ≠ left d := by simp [right,left,onDart]
   have hp := (List.nodup_cons.mp (List.nodup_middle.mp J.first.nodup)).1
   simp at hp
   simp [legs, left_inj.eq_iff, ne]
   grind
 
-theorem right_mem (d : Dart W) :
-    right d ∈ J.legs ↔ d ∈ q::t ∧ d ≠ q := by
+theorem right_mem (d : Dart W) : right d ∈ J.legs ↔ d ∈ q::t ∧ d ≠ q := by
   have ne (e : Dart V) : left e ≠ right d := by simp [right,left,onDart]
   have hq := (List.nodup_cons.mp J.second.nodup).1
   simp [legs, right_inj.eq_iff, ne]
@@ -119,8 +100,7 @@ theorem right_mem (d : Dart W) :
 
 /-- Only the two grafted darts acquire a new matching condition.
 The conditions in opposite directions coincide since `op` is involutive. -/
-theorem matches_iff {α : Type} (m : Dart (V ⊕ W) → α) {op : α → α}
-    (hi : Function.Involutive op) :
+theorem matches_iff {α : Type} (m : Dart (V ⊕ W) → α) {op : α → α} (hi : Function.Involutive op) :
     (∀ d, d ∉ J.legs → m (J.graft.graph.flip d) = op (m d)) ↔
       (∀ d, d ∉ l ++ p::r → m (left (A.graph.flip d)) = op (m (left d))) ∧
       (∀ d, d ∉ q::t → m (right (B.graph.flip d)) = op (m (right d))) ∧
@@ -151,8 +131,7 @@ theorem preconn : J.graft.graph.Preconn := by
   exact fun x y => (h x).symm.trans (h y)
 
 private theorem area_subst (a b c : List Map.Plane) {x y : Map.Plane} (hx : x = -y)
-    (hc : (y::c).sum = 0) :
-    Map.area (a ++ x::b) + Map.area (y::c) = Map.area (a ++ c ++ b) := by
+    (hc : (y::c).sum = 0) : Map.area (a ++ x::b) + Map.area (y::c) = Map.area (a ++ c ++ b) := by
   rw [List.sum_cons] at hc
   have e : c.sum = x := hx.symm ▸ eq_neg_of_add_eq_zero_right hc
   rw [Map.area_cons_closed _ _ hc, Map.area_append, Map.area_cons, List.append_assoc,
@@ -193,20 +172,9 @@ theorem small {w : ℕ} (ha : ∀ v, (A.rule v).Small w) (hb : ∀ v, (B.rule v)
   | .inl v => ha v
   | .inr v => hb v
 
-def split : J.graft.States ≃ A.States × B.States :=
-  Equiv.sumPiEquivProdPi _
-
+def split : J.graft.States ≃ A.States × B.States := Equiv.sumPiEquivProdPi _
 theorem msg_left (s) : J.graft.msg s ∘ left = A.msg (J.split s).1 := rfl
-
 theorem msg_right (s) : J.graft.msg s ∘ right = B.msg (J.split s).2 := rfl
-
-theorem weight_eq [Finite V] [Finite W] (s) :
-    J.graft.weight s = A.weight (J.split s).1 * B.weight (J.split s).2 := by
-  let := Fintype.ofFinite V
-  let := Fintype.ofFinite W
-  simp only [weight, finprod_eq_prod_of_fintype, Fintype.prod_sum_type]
-  rfl
-
 theorem legal_iff (s) {x y : List Signal} (hx : x.length = l.length)
     (hy : y.length = t.length) (z : List Signal) :
     J.graft.Legal J.legs s (x ++ y ++ z) ↔
@@ -222,10 +190,8 @@ theorem legal_iff (s) {x y : List Signal} (hx : x.length = l.length)
   tauto
 
 theorem eval_graft [Finite V] [Finite W] {I : Type} [Fintype I]
-    (label : I → Signal) (inj : Function.Injective label)
-    (hb : ∀ s, B.msg s q ∈ Set.range label)
-    {x y : List Signal} (hx : x.length = l.length) (hy : y.length = t.length)
-    (z : List Signal) :
+    (label : I → Signal) (inj : Function.Injective label) (hb : ∀ s, B.msg s q ∈ Set.range label)
+    {x y : List Signal} (hx : x.length = l.length) (hy : y.length = t.length) (z : List Signal) :
     J.graft.eval J.legs (x ++ y ++ z) =
       ∑ i, A.eval (l ++ p::r) (x ++ (label i).swap :: z) *
         B.eval (q::t) (label i :: y) := by
@@ -241,24 +207,21 @@ theorem eval_graft [Finite V] [Finite W] {I : Type} [Fintype I]
   intro s
   obtain ⟨i,hi⟩ := hb (J.split s).2
   rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ i)]
-  · simp only [hi, J.legal_iff s hx hy z, J.weight_eq]
+  · simp only [hi, J.legal_iff s hx hy z, weight, finprod_eq_prod_of_fintype, Fintype.prod_sum_type]
     rw [ite_mul, zero_mul, mul_ite, mul_zero, ← ite_and]
+    rfl
   · intro j _ hj
     rw [ite_eq_right (show ¬ B.Legal (q::t) (J.split s).2 (label j :: y) from ?_), mul_zero]
-    intro h
-    exact hj (inj ((List.cons.inj h.boundary).1.symm.trans hi.symm))
-
+    exact fun h => hj (inj ((List.cons.inj h.boundary).1.symm.trans hi.symm))
 end Joint
 
 /-! ## Becoming a piece  -/
 
 variable (A : Network V)
-
 theorem eval_ofFn {s : ℕ} (legs : Fin s → Dart V) (x) :
     A.eval (List.ofFn legs) (List.ofFn x) = A.graph.partition A.rule legs x := by
   classical
-  apply finsum_congr
-  intro u
+  refine finsum_congr fun u => ?_
   apply if_congr _ rfl rfl
   have eq : (List.ofFn legs).map (A.msg u) = List.ofFn x ↔ ∀ i, A.msg u (legs i) = x i := by
     simp_all [List.map_ofFn, List.ofFn_inj, funext_iff]
@@ -275,7 +238,6 @@ theorem to_piece [Finite V] {s w : ℕ} {l} (h : A.Good l) (hl : l.length = s)
     fun i => h.stub _ (List.mem_ofFn.mpr ⟨i,rfl⟩), h.preconn, h.disk, z⟩,
     rfl, hw, fun x => ?_⟩
   exact (A.eval_ofFn _ _).symm.trans <| by rw [List.ofFn_get]
-
 end Network
 
 /-!
@@ -289,7 +251,6 @@ span.
 -/
 
 open Crossing
-
 /-- Bounded signal. -/
 abbrev Msg (w : ℕ) := Label w × Label w
 
@@ -297,21 +258,16 @@ abbrev Msg (w : ℕ) := Label w × Label w
 abbrev Bdy (w s : ℕ) := Fin s → Msg w
 
 variable {w s : ℕ}
-
 def send (a : Msg w) : Signal := (a.1, a.2)
 def encode (x : Bdy w s) : Fin s → Signal := send ∘ x
 def diag (i : Label w) : Signal := (i,i)
-
 theorem send_inj : Function.Injective (@send w) := by
   rintro ⟨_,_⟩ ⟨_,_⟩
   simp [send, Fin.ext_iff]
 
 theorem diag_inj : Function.Injective (@diag w) := fun _ _ e => Fin.ext (congrArg Prod.fst e)
-
 @[simp] theorem diag_swap (i : Label w) : (diag i).swap = diag i := rfl
-
 def Fits (w : ℕ) (x : Signal) : Prop := x.1 < 2^w ∧ x.2 < 2^w
-
 theorem Fits.mono {d} {x : Signal} (h : Fits d x) (hd : d ≤ w) : Fits w x :=
   let e := Nat.pow_le_pow_right (by decide : 0 < 2) hd
   ⟨h.1.trans_le e, h.2.trans_le e⟩
@@ -320,18 +276,14 @@ theorem fits_diag (i : Label w) : Fits w (diag i) := ⟨i.isLt, i.isLt⟩
 theorem fits_send (a : Msg w) : Fits w (send a) := ⟨a.1.isLt, a.2.isLt⟩
 
 namespace Node
-
 def port (p : Port) : Dart Unit := ((),p)
-
 def legs (k : ℕ) : List (Dart Unit) := (List.ofFn port).take k
-
 @[simp] theorem mem_legs {k : ℕ} (p : Port) : port p ∈ legs k ↔ p.val < k := by
   simp only [legs, List.mem_take_iff_getElem, List.getElem_ofFn, port, Prod.mk.injEq,
     true_and, Fin.ext_iff, List.length_ofFn]
   simp
 
 variable {α : Type} [Finite α] (f : α → List Signal) (g : α → ℤ)
-
 /-- A one-vertex network. Assign each state the signal list `f`. -/
 def box : Network Unit where
   graph := ⟨id, fun _ => rfl⟩
@@ -350,8 +302,7 @@ theorem good (k : ℕ) : (box f g).Good (legs k) where
     intro u hu
     rw [Map.totalArea, finsum_unique]
     have hz : ((List.ofFn port).drop k).map u = List.replicate (4-k) 0 := by
-      refine List.eq_replicate_iff.mpr ⟨by simp, ?_⟩
-      intro _ hx
+      refine List.eq_replicate_iff.mpr ⟨by simp, fun _ hx => ?_⟩
       obtain ⟨_,h,rfl⟩ := List.mem_map.mp hx
       obtain ⟨j,hj,rfl⟩ := List.mem_drop_iff_getElem.mp h
       rw [List.getElem_ofFn]
@@ -369,8 +320,7 @@ theorem small {b : ℕ} (hc : Nat.card α ≤ 2^b) (hf : ∀ a, ∀ x ∈ f a, F
       exact ⟨Nat.two_pow_pos b, Nat.two_pow_pos b⟩
   exact ⟨hc, fun a p => (fit a p).1, fun a p => (fit a p).2, hg⟩
 
-theorem eval {k : ℕ} (hk : k ≤ 4) (hl : ∀ a, (f a).length = k)
-    (hf : Function.Injective f) (a : α) :
+theorem eval {k : ℕ} (hk : k ≤ 4) (hl : ∀ a, (f a).length = k) (hf : Function.Injective f) (a : α) :
     (box f g).eval (legs k) (f a) = g a := by
   let A := box f g
   have eq (s : A.States) : (legs k).map (A.msg s) = f (s ()) := by
@@ -386,19 +336,16 @@ theorem eval {k : ℕ} (hk : k ≤ 4) (hl : ∀ a, (f a).length = k)
     rintro ⟨⟨⟩,p⟩ hp
     have h : (f a).length ≤ p.val := by simpa [hl] using (show port p ∉ legs k from hp)
     change (f a)[p.val]?.getD (0,0) = ((f a)[p.val]?.getD (0,0)).swap
-    rw [List.getElem?_eq_none h]
-    rfl
+    simp [List.getElem?_eq_none h]
   change A.eval (legs k) (f a) = _
   rw [Network.eval, finsum_eq_single _ s]
   · rw [ite_eq_left legally, Network.weight, finprod_unique]
     rfl
   · intro t ht
     exact ite_eq_right (fun h => ht (funext fun | () => hf ((eq t).symm.trans h.boundary)))
-
 end Node
 
 variable {d : ℕ}
-
 /-- A table with output index of bit width `d`, realized on a list of inputs. -/
 def Decoder (l : List (Fin s)) (M : Bdy w s → Label d → ℤ) : Prop :=
   ∃ (V : Type) (_ : Finite V) (A : Network V) (p : Dart V) (t : List (Dart V)),
@@ -413,14 +360,11 @@ def Decoder (l : List (Fin s)) (M : Bdy w s → Label d → ℤ) : Prop :=
 namespace Decoder
 open Node
 open Network (left right)
-
 theorem leaf (k : Fin s) (g : Msg w → Label d → ℤ) (hg : ∀ a i, |g a i| ≤ 1) :
     Decoder [k] (fun x i => g (x k) i) := by
   let f (p : Msg w × Label d) := [diag p.2, send p.1]
   have inj : Function.Injective f := by
-    rintro ⟨_,_⟩ ⟨_,_⟩
-    simp [f,diag_inj.eq_iff,send_inj.eq_iff]
-    exact fun h h' => ⟨h',h⟩
+    simp [Function.Injective, f, diag_inj.eq_iff, send_inj.eq_iff, Prod.ext_iff]
   refine ⟨Unit, inferInstance, box f (Function.uncurry g), port 0, [port 1],
     good _ _ 2, small _ _ ?_ ?_ (fun _ => hg _ _),
     (fun a => ⟨(a ()).2,rfl⟩), ?_, rfl, by simp, fun x i => ?_⟩
@@ -435,20 +379,15 @@ theorem leaf (k : Fin s) (g : Msg w → Label d → ℤ) (hg : ∀ a i, |g a i| 
   · exact eval _ _ (by decide : 2 ≤ 4) (fun _ => rfl) inj (x k,i)
 
 variable {l r : List (Fin s)} {L R : Bdy w s → Label d → ℤ}
-
-theorem fork (hL : Decoder l L) (hR : Decoder r R)
-    (g : Label d → Label d → Label d → ℤ)
+theorem fork (hL : Decoder l L) (hR : Decoder r R) (g : Label d → Label d → Label d → ℤ)
     (hg : ∀ i j k, |g i j k| ≤ 1) :
     Decoder (l ++ r) (fun x k => ∑ i, (∑ j, g i j k * R x j) * L x i) := by
   obtain ⟨V, _, A, p, t, ha, sa, ma, ba, ht, hn, hL⟩ := hL
   obtain ⟨W, _, B, q, u, hb, sb, mb, bb, hu, hn', hR⟩ := hR
   let f (a : Label d × Label d × Label d) := [diag a.1, diag a.2.1, diag a.2.2]
-  have inj : Function.Injective f := by
-    rintro ⟨_,_,_⟩ ⟨_,_,_⟩
-    simp [f,diag_inj.eq_iff]
+  have inj : Function.Injective f := by simp [Function.Injective, f, diag_inj.eq_iff, Prod.ext_iff]
   let C := box f (fun a => g a.2.1 a.2.2 a.1)
-  let J : C.Joint B [port 0, port 1] (port 2) [] q u :=
-    ⟨good _ _ 3, hb⟩
+  let J : C.Joint B [port 0, port 1] (port 2) [] q u := ⟨good _ _ 3, hb⟩
   let r' := u.map (right (V := Unit)) ++ []
   let I : J.graft.Joint A [left (port 0)] (left (port 1)) r' p t := ⟨J.good,ha⟩
   have sc : ∀ v, (C.rule v).Small (3*d + 2*w) := by
@@ -462,8 +401,7 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R)
     simp [Network.Joint.legs]
   refine ⟨_, inferInstance, I.graft, left (left (port 0)), t.map right ++ r'.map left,
     legsEq ▸ I.good, I.small (J.small sc sb) sa, ?_, ?_, by simp [r',ht,hu], ?_, ?_⟩
-  · intro a
-    exact ⟨(a (.inl (.inl ()))).1,rfl⟩
+  · exact fun a => ⟨(a (.inl (.inl ()))).1,rfl⟩
   · intro a d hd
     simp only [r', List.append_nil, List.mem_append, List.mem_map] at hd
     rcases hd with ⟨i, hi, rfl⟩ | ⟨_, ⟨i, hi, rfl⟩, rfl⟩
@@ -475,36 +413,27 @@ theorem fork (hL : Decoder l L) (hR : Decoder r R)
   rw [← legsEq, List.map_append]
   change I.graft.eval I.legs ([diag k] ++ l.map _ ++ r.map _) = _
   rw [I.eval_graft diag diag_inj ma rfl (by simp [ht])]
-  apply Finset.sum_congr rfl
-  intro i _
+  refine Finset.sum_congr rfl fun i _ => ?_
   rw [hL, diag_swap]
   congr 1
   change J.graft.eval J.legs ([diag k, diag i] ++ r.map _) = _
   rw [← List.append_nil ([_,_] ++ _), J.eval_graft diag diag_inj mb rfl (by simp [hu])]
-  apply Finset.sum_congr rfl
-  intro j _
+  refine Finset.sum_congr rfl fun j _ => ?_
   rw [hR, diag_swap]
   congr 1
   exact eval _ _ (by decide : 3 ≤ 4) (fun _ => rfl) inj (k,i,j)
-
 end Decoder
 
 /-- All boundary values of a decoder are bounded, even when its internal width is larger. -/
-def Piece.supported (t : Piece s) (w : ℕ) : Prop :=
-  ∀ x, (¬ ∀ i, Fits w (x i)) → t.eval x = 0
-
-def Piece.small (t : Piece s) (w b : ℕ) : Prop :=
-  (∀ v, (t.rule v).Small b) ∧ t.supported w
-
+def Piece.supported (t : Piece s) (w : ℕ) : Prop := ∀ x, (¬ ∀ i, Fits w (x i)) → t.eval x = 0
+def Piece.small (t : Piece s) (w b : ℕ) : Prop := (∀ v, (t.rule v).Small b) ∧ t.supported w
 theorem Piece.small.mono {t : Piece s} {b c : ℕ} (h : t.small w b) (hle : b ≤ c) :
     t.small w c := ⟨fun v => (h.1 v).mono hle,h.2⟩
 
 namespace Decoder
 open Node
 variable {L : Bdy w s → Label d → ℤ}
-
-theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ)
-    (hg : ∀ i, |g i| ≤ 1) (z : ℤ) :
+theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ) (hg : ∀ i, |g i| ≤ 1) (z : ℤ) :
     ∃ t : Piece s, t.e = z ∧ t.small w (3*d + 2*w) ∧
       ∀ x : Bdy w s, t.eval (encode x) = ∑ i, g i * L x i := by
   obtain ⟨V, _, A, p, t, ha, sa, ma, ba, ht, hn, hL⟩ := h
@@ -514,8 +443,7 @@ theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ)
   let J : C.Joint A [] (port 0) [] p t := ⟨good _ _ 1, ha⟩
   have sc : ∀ v, (C.rule v).Small (3*d + 2*w) := by
     refine small _ _ ?_ ?_ hg
-    · rw [Nat.card_fin]
-      exact Nat.pow_le_pow_right (by decide) (by omega)
+    · simpa only [Nat.card_fin] using Nat.pow_le_pow_right (by decide) (by omega)
     · intro i b hb
       simp [f] at hb; subst b
       exact (fits_diag _).mono (by omega)
@@ -525,31 +453,24 @@ theorem finish (h : Decoder (List.ofFn id) L) (g : Label d → ℤ)
   refine ⟨u,hu,⟨su, ?_⟩,fun x => ?_⟩
   · intro x hx
     rw [he, Network.eval]
-    refine finsum_eq_zero_of_forall_eq_zero fun a => ite_eq_right fun h => hx ?_
-    intro i
+    refine finsum_eq_zero_of_forall_eq_zero fun a => ite_eq_right fun h => hx fun i => ?_
     have hm : x i ∈ List.ofFn x := List.mem_ofFn.mpr ⟨i,rfl⟩
     rw [← h.boundary] at hm
-    simp only [Network.Joint.legs,List.map_nil,List.nil_append,List.append_nil,
-      List.mem_map] at hm
-    obtain ⟨_,⟨p,hp,rfl⟩,rfl'⟩ := hm
-    rw [← rfl']
-    exact ba (J.split a).2 p hp
+    simp [Network.Joint.legs] at hm
+    obtain ⟨p,q,hp,e⟩ := hm
+    rw [← e]
+    exact ba (J.split a).2 (p,q) hp
   rw [he, ← List.nil_append (List.ofFn _), ← List.append_nil ([] ++ _),
     J.eval_graft diag diag_inj ma rfl (by simp [ht])]
-  apply Finset.sum_congr rfl
-  intro i _
+  refine Finset.sum_congr rfl fun i _ => ?_
   rw [hL, diag_swap]
   congr 1
-  exact eval _ _ (by decide : 1 ≤ 4) (fun _ => rfl)
-    (fun _ _ e => diag_inj (List.cons.inj e).1) i
-
+  exact eval _ _ (by decide : 1 ≤ 4) (fun _ => rfl) (fun _ _ e => diag_inj (List.cons.inj e).1) i
 end Decoder
 
 /-! ## Cut compression  -/
 
-def splice (l : List (Fin s)) (x y : Bdy w s) : Bdy w s :=
-  fun i => if i ∈ l then x i else y i
-
+def splice (l : List (Fin s)) (x y : Bdy w s) : Bdy w s := fun i => if i ∈ l then x i else y i
 lemma splice_append (l r : List (Fin s)) (x y z : Bdy w s) :
     splice l x (splice r y z) = splice (l ++ r) (splice l x y) z := by
   funext i
@@ -558,9 +479,7 @@ lemma splice_append (l r : List (Fin s)) (x y z : Bdy w s) :
 lemma splice_comm {l r : List (Fin s)} (h : l.Disjoint r) (x y z : Bdy w s) :
     splice l x (splice r y z) = splice r y (splice l x z) := by
   funext i
-  by_cases hi : i ∈ l
-  · simp [splice,hi,show i ∉ r from h hi]
-  · simp [splice,hi]
+  grind [splice,List.Disjoint]
 
 /-- At the given cut, a list of representative inputs generates every
 slice with coefficients in {-1,0,1}. -/
@@ -573,15 +492,12 @@ def Thin (τ : Bdy w s → ℤ) (d : ℕ) (l : List (Fin s)) : Prop :=
     Decoder l M ∧ ∀ x z, τ (splice l x z) = ∑ i, τ (splice l (rep i) z) * M x i
 
 variable {τ : Bdy w s → ℤ}
-
 theorem Thin.leaf (k : Fin s) (h : Spanned τ d [k]) : Thin τ d [k] := by
   obtain ⟨rep,h⟩ := h
   choose g hg he using fun a => h (fun _ => a)
   refine ⟨rep, _, Decoder.leaf k g hg, fun x z => ?_⟩
-  rw [show splice [k] x z = splice [k] (fun _ => x k) z by
-    funext i
-    by_cases hi : i = k <;> simp [splice,hi]]
-  exact he _ _
+  simpa only [show splice [k] (fun _ => x k) z = splice [k] x z by
+    funext i; grind [splice]] using he (x k) z
 
 theorem Thin.fork {l r} (hL : Thin τ d l) (hR : Thin τ d r)
     (hd : l.Disjoint r) (h : Spanned τ d (l ++ r)) : Thin τ d (l ++ r) := by
@@ -612,10 +528,8 @@ theorem exists_digits (n : ℕ) (x : ℤ) (hx : |x| ≤ 2^n) :
     rw [pow_succ, abs_le] at hx
     obtain ⟨g,hg,eq⟩ := ih (x/2) (by rw [abs_le]; omega)
     refine ⟨Fin.cons (x % 2) g, ?_, ?_⟩
-    · intro i
-      cases i using Fin.cases with
-      | zero => rw [Fin.cons_zero, abs_le]; omega
-      | succ j => simpa using hg j
+    · rw [Fin.forall_fin_succ]
+      exact ⟨by rw [Fin.cons_zero, abs_le]; omega, fun j => by simpa using hg j⟩
     · rw [Fin.sum_univ_succ]
       simp only [Fin.val_zero, pow_zero, one_mul, Fin.cons_zero, Fin.val_succ,
         Fin.cons_succ, pow_succ', mul_assoc, ← Finset.mul_sum, ← eq]
@@ -624,8 +538,7 @@ theorem exists_digits (n : ℕ) (x : ℤ) (hx : |x| ≤ 2^n) :
 def Piece.term (t : Piece s) (x : Bdy w s) : ℝ := (2:ℝ)^t.e * (t.eval (encode x) : ℝ)
 
 /-- A thin table of bit height n expands in n+1 small-width pieces. -/
-theorem Thin.expand (h : Thin τ d (List.ofFn id)) (e : ℤ)
-    (n : ℕ) (hb : ∀ x, |τ x| ≤ 2^n) :
+theorem Thin.expand (h : Thin τ d (List.ofFn id)) (e : ℤ) (n : ℕ) (hb : ∀ x, |τ x| ≤ 2^n) :
     ∃ t : Fin (n+1) → Piece s, (∀ k, (t k).small w (3*d + 2*w)) ∧
       (∀ k, (t k).e = e + k.val) ∧
       ∀ x, (2:ℝ)^e * τ x = ∑ k, (t k).term x := by
@@ -659,16 +572,13 @@ theorem spanned_of_small_family {l} {I : Type} [Fintype I] (a : I → Bdy w s)
   · by_cases hj : j ∈ Set.range f
     · obtain ⟨i,rfl⟩ := hj
       rw [f.injective.extend_apply]; exact hc i
-    · rw [Function.extend_apply' _ _ _ hj]
-      simp
+    · simp [Function.extend_apply' _ _ _ hj]
   · rw [ec]
     refine Fintype.sum_of_injective f f.injective _ _ (fun j hj => ?_) (fun i => ?_)
-    · rw [Function.extend_apply' c _ _ hj]
-      simp
+    · simp [Function.extend_apply' c _ _ hj]
     · rw [f.injective.extend_apply, f.injective.extend_apply]
 
 theorem card_bdy : Fintype.card (Bdy w s) = 2^(2*w*s) := by
   simp only [Bdy, Msg, Label, Fintype.card_fun, Fintype.card_prod, Fintype.card_fin,
     two_mul, pow_mul, pow_add]
-
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch

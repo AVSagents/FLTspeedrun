@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Beal.LocalModel.Construction
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
@@ -9,24 +8,17 @@ import OAI.NumberTheory.Transcendence.Arith.Place.Value
 @[expose] public noncomputable section
 open NumberField OAI.NumberTheory.Transcendence.Arith Filter Topology
 open scoped Classical
-
 namespace OAI.NumberTheory.Beal.ScaledModel
 open Cone
-
 variable {K : Type} [Field K] [NumberField K]
 variable (v : FinPlace K) (κ : ℝ)
 variable {B : Type} [Field B] [CharZero B]
 variable (emb : K →+* B)
-
 open RingOfIntegers
-
-@[no_expose] def makeBase : Finset B :=
-  Finset.univ.image fun i => emb (basis K i)
+@[no_expose] def makeBase : Finset B := Finset.univ.image fun i => emb (basis K i)
 
 variable (hq : Nonempty (AlgebraicClosure ℚ →+* B))
-
-theorem make_mem (P : PriceAt B) (hp : P.av v.resPrime.val < 1)
-    (x : 𝓞 K) (j : LocalModel.ι B) :
+theorem make_mem (P : PriceAt B) (hp : P.av v.resPrime.val < 1) (x : 𝓞 K) (j : LocalModel.ι B) :
     emb x ∈ (LocalModel.make v.resPrime P hp hq (makeBase emb)).S j := by
   let e := emb.comp (algebraMap (𝓞 K) K)
   change e x ∈ _
@@ -42,12 +34,9 @@ theorem make_mem (P : PriceAt B) (hp : P.av v.resPrime.val < 1)
 
 /-- Zoom lab from any family of prices, given the heated absolute value
 identity and an algebraic closure of the rationals in the arena field. -/
-def ofPrices {I : Type} (u : Ultrafilter I)
-    (P : I → PriceAt B) (b t : I → ℝ)
-    (b_pos : ∀ i, 0 < b i) (t_pos : ∀ i, 0 < t i)
-    (tendsto_b : Tendsto b u atTop)
-    (tendsto_bt : Tendsto (fun i => b i * t i) u (𝓝 κ))
-    (bt_eq : 0 < κ → ∀ i, b i * t i = κ)
+def ofPrices {I : Type} (u : Ultrafilter I) (P : I → PriceAt B) (b t : I → ℝ)
+    (b_pos : ∀ i, 0 < b i) (t_pos : ∀ i, 0 < t i) (tendsto_b : Tendsto b u atTop)
+    (tendsto_bt : Tendsto (fun i => b i * t i) u (𝓝 κ)) (bt_eq : 0 < κ → ∀ i, b i * t i = κ)
     (av_emb : ∀ i x, (P i).av (emb x) = v.abv x ^ t i) : ScaledModel v κ where
   B := B
   emb := emb
@@ -66,5 +55,4 @@ def ofPrices {I : Type} (u : Ultrafilter I)
   bt_eq := bt_eq
   av_emb := av_emb
   emb_mem x i j := make_mem _ _ _ _ _ x j
-
 end OAI.NumberTheory.Beal.ScaledModel

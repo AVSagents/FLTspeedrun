@@ -1,13 +1,9 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.BigOperators.Pi
 public import Mathlib.Algebra.Module.LinearMap.Basic
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Beal
-
 /-- A mean on bounded functions. Only use positivity on bounded functions. -/
 structure Mean (X : Type*) where
   toLinearMap : (X → ℝ) →ₗ[ℝ] ℝ
@@ -15,19 +11,14 @@ structure Mean (X : Type*) where
   nonneg' {f : X → ℝ} (h : ∀ x, 0 ≤ f x) {c : ℝ} (hc : ∀ x, f x ≤ c) : 0 ≤ toLinearMap f
 
 namespace Mean
-
 variable {X Y : Type*}
-
 /-- Bounded function. -/
 def Bdd (f : X → ℝ) : Prop := ∃ c : ℝ, ∀ x, |f x| ≤ c
 
 namespace Bdd
-
 lemma const (c : ℝ) : Bdd (fun _ : X => c) := ⟨|c|, fun _ => le_rfl⟩
-
 lemma of_interval {f : X → ℝ} {a b : ℝ} (ha : ∀ x, a ≤ f x) (hb : ∀ x, f x ≤ b) : Bdd f := by
-  refine ⟨max b (-a), fun x => ?_⟩
-  exact max_le_max (hb x) (neg_le_neg (ha x))
+  exact ⟨max b (-a), fun x => (max_le_max (hb x) (neg_le_neg (ha x)))⟩
 
 lemma add {f g : X → ℝ} (hf : Bdd f) (hg : Bdd g) : Bdd (f + g) := by
   obtain ⟨a, ha⟩ := hf
@@ -45,7 +36,6 @@ lemma smul {f : X → ℝ} (hf : Bdd f) (c : ℝ) : Bdd (c • f) := by
   obtain ⟨a, ha⟩ := hf
   exact ⟨|c| * a, fun x => (abs_mul c (f x)).le.trans
     (mul_le_mul_of_nonneg_left (ha x) (abs_nonneg c))⟩
-
 end Bdd
 
 instance : FunLike (Mean X) (X → ℝ) ℝ where
@@ -61,9 +51,7 @@ instance : LinearMapClass (Mean X) ℝ (X → ℝ) ℝ where
   map_smulₛₗ m := m.toLinearMap.map_smul'
 
 variable (m : Mean X)
-
 @[simp] lemma const (c : ℝ) : m (fun _ => c) = c := m.const' c
-
 lemma nonneg {f : X → ℝ} (hf : Bdd f) (h : ∀ x, 0 ≤ f x) : 0 ≤ m f := by
   obtain ⟨a, ha⟩ := hf
   exact m.nonneg' h fun x => (le_abs_self (f x)).trans (ha x)
@@ -74,10 +62,8 @@ lemma mono {f g : X → ℝ} (hf : Bdd f) (hg : Bdd g) (h : ∀ x, f x ≤ g x) 
 
 lemma le_const {f : X → ℝ} {c : ℝ} (hf : Bdd f) (h : ∀ x, f x ≤ c) : m f ≤ c :=
   (m.mono hf (.const c) h).trans (m.const c).le
-
 lemma const_le {f : X → ℝ} {c : ℝ} (hf : Bdd f) (h : ∀ x, c ≤ f x) : c ≤ m f :=
   (m.const c).ge.trans (m.mono (.const c) hf h)
-
 lemma abs_le {f : X → ℝ} {c : ℝ} (h : ∀ x, |f x| ≤ c) : |m f| ≤ c :=
   _root_.abs_le.mpr ⟨m.const_le ⟨c,h⟩ fun x => (_root_.abs_le.mp (h x)).1,
     m.le_const ⟨c,h⟩ fun x => (_root_.abs_le.mp (h x)).2⟩
@@ -86,8 +72,7 @@ include m in
 lemma nonempty : Nonempty X := by
   by_contra h
   have hz : (0 : ℝ) < 1 := zero_lt_one
-  have hg : ∀ x : X, (1:ℝ) ≤ 0 := fun x => (h ⟨x⟩).elim
-  exact hz.not_ge ((m.const_le (.const _) hg).trans (m.const 0).le)
+  exact hz.not_ge ((m.const_le (.const _) (fun x => (h ⟨x⟩).elim)).trans (m.const 0).le)
 
 /-- Pushforward. -/
 def map (g : X → Y) : Mean Y where
@@ -104,7 +89,6 @@ def map (g : X → Y) : Mean Y where
 lemma add (f g : X → ℝ) : m (fun x => f x + g x) = m f + m g := map_add m f g
 lemma sub (f g : X → ℝ) : m (fun x => f x - g x) = m f - m g := map_sub m f g
 lemma mul (a : ℝ) (f : X → ℝ) : m (fun x => a * f x) = a * m f := map_smul m a f
-
 lemma sum {I : Type*} (s : Finset I) (f : I → X → ℝ) :
     m (fun x => ∑ i ∈ s, f i x) = ∑ i ∈ s, m (f i) := by
   rw [← map_sum]
@@ -120,6 +104,5 @@ lemma Bdd.sum {I : Type*} (s : Finset I) (f : I → X → ℝ)
   | insert i s his ih =>
     simp only [Finset.sum_insert his]
     exact (hf i (by simp)).add (ih fun j hj => hf j (by simp [hj]))
-
 end Mean
 end OAI.NumberTheory.Beal

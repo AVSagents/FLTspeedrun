@@ -6,8 +6,7 @@ Copyright (c) 2018 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura
 -/
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Rate.Pair
 public meta import OAI.NumberTheory.Beal.Rate.Pair
 public meta import Lean.Elab.Tactic.ElabTerm
@@ -25,18 +24,13 @@ one-sided estimates `Rate.r_le_exp` and `Rate.exp_le_r` below.
 -/
 
 set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Rate.Ladder
-
 meta section
 
 open Lean Elab Tactic
-
 private def ap (n : Name) (args : Array Expr) := mkAppN (mkConst n) args
-
 private def truth : Expr :=
   mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-
 private def intExpr : Int → Expr
   | .ofNat n => ap ``Int.ofNat #[mkRawNatLit n]
   | .negSucc n => ap ``Int.negSucc #[mkRawNatLit n]
@@ -73,7 +67,6 @@ private structure Cert where
   deriving Inhabited
 
 private def Cert.be (a : Cert) := boxExpr a.b
-
 private inductive Ty
   | nat
   | real
@@ -105,24 +98,21 @@ private structure Rule where
 
 private structure Graph where
   memo : Std.HashMap Expr Ref := {}
-  xs : Array Expr := #[]  -- real expression at each id
   initial : Table := #[]
   rules : Array Rule := #[]
 
 private abbrev Build := StateM Graph
-
 private def node (s : Expr) (ty : Ty) (e : Expr) : Build Ref := do
   let x := ty.embed e
   let init : Cert := match ty with
     | .nat => ⟨.nn, ap ``Fits.natNN #[s, e]⟩
     | .real => ⟨.any, ap ``Fits.any #[s, x]⟩
   modifyGet fun g =>
-    let r : Ref := ⟨g.xs.size, e, x⟩
-    (r, {g with xs := g.xs.push x, initial := g.initial.push init, memo := g.memo.insert e r})
+    let r : Ref := ⟨g.initial.size, e, x⟩
+    (r, {g with initial := g.initial.push init, memo := g.memo.insert e r})
 
 private def addRule (r : Ref) (f : Table → Cert) : Build Unit :=
   modify fun g => { g with rules := g.rules.push ⟨r, f⟩ }
-
 private def propagateLe (s : Expr) (x y : Ref) (h : Expr) : Build Unit := do
   unless x.idx == y.idx do
     addRule x fun t =>
@@ -157,48 +147,21 @@ private def Binary.insert (s : Expr) (u : Binary) (r x y : Ref) : Build Unit :=
     ⟨u.op a.b b.b, ap u.lemmaName #[s, x.x, y.x, a.be, b.be, a.pr, b.pr]⟩
 
 private def negU : Unary := ⟨Box.neg, ``Fits.neg, none⟩
-private def absU : Unary :=
-  ⟨Box.abs, ``Fits.abs, some (fun a => ⟨a.u, a.u⟩, ``Fits.abs_back)⟩
+private def absU : Unary := ⟨Box.abs, ``Fits.abs, some (fun a => ⟨a.u, a.u⟩, ``Fits.abs_back)⟩
+private def lit? (e : Expr) : Option Nat := e.nat? <|> e.rawNatLit?
 
-private def lit? (e : Expr) : Option Nat :=
-  e.nat? <|> e.rawNatLit?
+/-- Closed indices in calibration are literals and sums or products from r_add and r_pow. -/
+private def atom? (e : Expr) : Option Int := do
+  match_expr (meta := false) e.consumeMData with
+  | Nat.cast _ _ j => (lit? j).map Int.ofNat
+  | Int.ofNat j => (lit? j).map Int.ofNat
+  | _ => e.consumeMData.int?
 
-private def small (i : Int) : Bool := i.natAbs.log2 ≤ 127
-
-private def safeInt (i : Int) : Option Int :=
-  if small i then some i else none
-
-/-- Small closed expressions for exponents; resulting integer must be
-definitionally equal to the input (for standard operations on ℕ/ℤ).
-Shallow, and cap the exponents in powers here at 30. -/
-private def smallRaw : Nat → Bool → Expr → Option Int
-  | 0, _, _ => none
-  | k+1, nat, e => do
-    let e := e.consumeMData
-    if let some n := lit? e then
-      safeInt n
-    else
-      match_expr (meta := false) e with
-      | Int.ofNat x => smallRaw k true x
-      | Nat.cast _ _ x => smallRaw k true x
-      | Neg.neg _ _ x =>
-        if nat then none else safeInt (-(← smallRaw k false x))
-      | HAdd.hAdd _ _ _ _ x y => safeInt ((← smallRaw k nat x) + (← smallRaw k nat y))
-      | HSub.hSub _ _ _ _ x y =>
-        let d := (← smallRaw k nat x) - (← smallRaw k nat y)
-        safeInt (if nat then max d 0 else d)
-      | HMul.hMul _ _ _ _ x y => safeInt ((← smallRaw k nat x) * (← smallRaw k nat y))
-      | HPow.hPow _ β _ _ x y =>
-        guard (β.isConstOf ``Nat)
-        let n := (← smallRaw k true y).toNat
-        guard (n ≤ 30)
-        safeInt ((← smallRaw k nat x) ^ n)
-      | _ => none
-
-private def small? (nat : Bool) (e : Expr) : Option Int :=
-  -- Only closed exponents: avoids large open arithmetic reductions.
-  if e.hasFVar || e.hasMVar || e.hasLevelParam then none else
-    smallRaw 6 nat e
+private def exponent? (e : Expr) : Option Int := do
+  match_expr (meta := false) e.consumeMData with
+  | HMul.hMul _ _ _ _ x y => return (← atom? x) * (← atom? y)
+  | HAdd.hAdd _ _ _ _ x y => return (← atom? x) + (← atom? y)
+  | _ => atom? e
 
 private structure Config where
   s : Expr
@@ -218,7 +181,6 @@ private inductive Op where
 
 private def natLit (s : Expr) (n : Nat) : Op :=
   .known ⟨Box.lit n, ap ``Fits.lit #[s, mkRawNatLit n]⟩
-
 private def Config.opReal (cfg : Config) (e : Expr) : Option Op := do
   if let some n := lit? e then
     return match n with
@@ -229,7 +191,7 @@ private def Config.opReal (cfg : Config) (e : Expr) : Option Op := do
     guard (α.isConstOf ``Real && β.isConstOf ``Real)
     return Op.bi ⟨op,lem⟩ .real x y
   match_expr (meta := false) e with
-  | Rate.r t k => return .known (← cfg.rate t (← small? false k))
+  | Rate.r t k => return .known (← cfg.rate t (← exponent? k))
   | Nat.cast _ _ x => return .natCast x
   | Neg.neg _ _ x => return .un negU .real x
   | HMul.hMul α β _ _ x y => bi Box.mul ``Fits.mul α β x y
@@ -252,7 +214,7 @@ private def Config.opNat (cfg : Config) (e : Expr) : Option Op := do
   if let some n := lit? e then return natLit cfg.s n
   match_expr (meta := false) e with
   | Rate.n t k =>
-    let b ← cfg.rate t (← small? true k)
+    let b ← cfg.rate t (← lit? k)
     return .known ⟨b.b, ap ``Fits.viaN #[cfg.s, t, k, b.be, b.pr]⟩
   | Nat.zero => return natLit cfg.s 0
   | _ => none
@@ -294,7 +256,6 @@ private def Config.parse (cfg : Config) : Nat → Ty → Expr → Build Ref
 
 private inductive Rel
   | le | lt | eq
-
 private structure Ineq where
   α : Expr
   rel : Rel
@@ -325,8 +286,7 @@ private def collect (Γ : LocalContext) : Nat → Expr → Expr → Array Hint �
     match_expr e with
     | And p q => collect Γ k q h₂ (collect Γ k p h₁ hs)
     | Membership.mem α _ _ domain x =>
-      let add (l u : Rel) (a b : Expr) :=
-        (hs.push ⟨⟨α, l, a, x⟩, h₁⟩).push ⟨⟨α, u, x, b⟩, h₂⟩
+      let add (l u : Rel) (a b : Expr) := (hs.push ⟨⟨α, l, a, x⟩, h₁⟩).push ⟨⟨α, u, x, b⟩, h₂⟩
       match_expr wh Γ domain with
       | Set.Icc _ _ a b => add .le .le a b
       | Set.Ioc _ _ a b => add .lt .le a b
@@ -347,12 +307,9 @@ private def Config.hint (cfg : Config) (h : Hint) : Build Unit := do
   let ry ← parse y
   match h.c.rel with
   | .eq =>
-    let heq := match ty with
-      | .nat => ap ``Helper.nToEq #[x, y, h.pr]
-      | .real => h.pr
-    let args := #[rx.real, ry.real, heq]
-    propagateLe cfg.s rx ry (ap ``Helper.eqToLe args)
-    propagateLe cfg.s ry rx (ap ``Helper.eqToGe args)
+    if ty == .real then
+      propagateLe cfg.s rx ry (ap ``Helper.eqToLe #[x,y,h.pr])
+      propagateLe cfg.s ry rx (ap ``Helper.eqToGe #[x,y,h.pr])
   | .le =>
     let hle := match ty with
       | .nat => ap ``Helper.nToLe #[x, y, h.pr]
@@ -380,127 +337,44 @@ private def update (s : Expr) (step : Rule) (changed : Bool) (t : Table) : Bool 
       #[s, step.out.real, a.be, b.be, a.pr, b.pr]⟩
     (true, t.set! step.out.idx c)
 
-private def finish (s : Expr) (ty : Ty) (rel : Rel) (x y : Ref)
-    (t : Table) : Option Expr := do
-  let prove (x y : Ref) (strict : Bool) : Option Expr := do
-    let a := t[x.idx]!
-    let b := t[y.idx]!
-    guard ((if strict then Box.lt else Box.le) a.b b.b)
-    some (ap (if strict then ``Fits.lt else ``Fits.le)
-      #[s, x.real, y.real, a.be, b.be, a.pr, b.pr, truth])
-  let pr ← match rel with
-    | .le => prove x y false
-    | .lt => prove x y true
-    | .eq =>
-      some (ap ``Helper.eqOfLe #[x.real, y.real, ← prove x y false, ← prove y x false])
-  if ty == .real then
-    some pr
-  else
-    let nm := match rel with
-      | .le => ``Helper.nOfLe
-      | .lt => ``Helper.nOfLt
-      | .eq => ``Helper.nOfEq
-    some (ap nm #[x.x, y.x, pr])
+private def finish (s : Expr) (ty : Ty) (rel : Rel) (x y : Ref) (t : Table) : Option Expr := do
+  let a := t[x.idx]!
+  let b := t[y.idx]!
+  let lem ← match rel with
+    | .lt => do guard (a.b.lt b.b); pure ``Fits.lt
+    | .le => do guard (ty == .real && a.b.le b.b); pure ``Fits.le
+    | .eq => none
+  let pr := ap lem #[s, x.real, y.real, a.be, b.be, a.pr, b.pr, truth]
+  return if ty == .real then pr else ap ``Helper.nOfLt #[x.x, y.x, pr]
 
-/-- Error reporting. -/
-private def rungName (i : Int) : String :=
-  if i == 0 then "1"
-  else
-    let d : Int := Nat.gcd i.natAbs res.natAbs
-    if d == res then s!"r({i/d})" else s!"r({i/d}/{res/d})"
-
-private def boundName (neg : Bool) : U → String
-  | .zero => "0"
-  | .any => "?"
-  | .pos i => (if neg then "-" else "") ++ rungName i
-  | .neg i => (if neg then "" else "-") ++ rungName i
-
-private def boxName (b : Box) := s!"[{boundName true b.l}, {boundName false b.u}]"
-
-private def solve (cfg : Config) (hs : Array Hint) (ty : Ty) (goal : Ineq) (verbose : Bool) :
-    Except MessageData Expr := Id.run do
-  let build : Build (Ref × Ref × Nat) := do
+private def solve (cfg : Config) (hs : Array Hint) (ty : Ty) (goal : Ineq) : Option Expr := do
+  let build : Build (Ref × Ref) := do
     let x ← cfg.parse 48 ty goal.x
     let y ← cfg.parse 48 ty goal.y
-    let n ← modifyGet fun g => (g.xs.size, g)
     for h in hs do cfg.hint h
-    return (x,y,n)
-  let ((x,y,n), g) := build.run {}
+    return (x,y)
+  let ((x,y), g) := build.run {}
   let mut t := g.initial
   for _ in [:8] do
     let (changed, t') := g.rules.foldl (fun (changes,b) r => update cfg.s r changes b) (false,t)
     t := t'
-    if let some pr := finish cfg.s ty goal.rel x y t then return .ok pr
+    if let some pr := finish cfg.s ty goal.rel x y t then return pr
     unless changed do break
-  let mut msg := m!"Rate {cfg.s}: left {boxName t[x.idx]!.b}, right {boxName t[y.idx]!.b}"
-  if verbose then
-    for i in [:min 40 n] do
-      msg := msg ++ m!"\n  {boxName t[i]!.b} : {g.xs[i]!}"
-    if 40 < n then msg := msg ++ "\n  …"
-  return .error msg
-
+  none
 end
-
-public syntax rate_arg := ident <|> ("(" term ")")
 
 public meta section
 open Lean Elab Tactic
-
 syntax rate_hints := " [" term,* "]"
 
-/--
-`rates`: try proving a coarse comparison (≤, <, = over ℝ or ℕ) via
-interval arithmetic in powers of a large parameter `s : Rate`.
-
-Syntax:
-
-* `rates`: use inequalities in context. Tries each local Rate variable
-  as the scale.
-* `rates [h₁, h₂]`: extra inequalities (terms without metavariables).
-* `rates s`: explicit scale (identifier or parenthesized term).
-* `rates only`: ignore context inequalities. Example with all options:
-  `rates only (g.rate) [hbound]`.
-* `rates?`: more detailed bounds in error messages.
-
-Example: `a ≤ s.r 10`, `|b| ≤ s.r 2` imply
-`a * s.r (-8) + b ≤ s.r 3`.
-
-Arithmetic:
-
-* Bounds on both sides by signed powers (exponent resolution 10⁻⁶).
-  E.g., each small literal n ≥ 2 enclosed in [1, s^0.000001].
-* Supports a single scale, with closed small exponents in `s.r k` and `s.n k`.
-  Real expressions may use literals, +, *, -, /, max, squares, abs,
-  norm, inverse and casts from natural numbers.
-
-Propagation:
-
-* Uses interval arithmetic FORWARD only. Also propagates inequalities:
-  if `x ≤ y` use upper bound on y to improve x, lower bound on x to improve
-  y. The absolute value rule also propagates backwards. A fixed number of
-  passes may leave some bounds undiscovered. Hypotheses may include
-  conjunctions and membership in Icc/Ioc/Ico/Ioo.
-* No tracking strict inequalities (except converting x < y over naturals
-  to x + 1 ≤ y), so to bound a reciprocal using positivity, include a
-  quantitative lower bound.
-* Matching is syntactic (with some head reduction of lets and lambdas).
-  For example it won't always identify two occurrences of a number written
-  slightly differently. For `r`/`n` and power exponents particularly,
-  must use closed expressions like `(-2 * 10 ^ 9)`, not lets, notation
-  parameters not specialized, etc. Bounds are conservative and propagate
-  through compound expressions independently: no cancellation.
-
-Intended for ordinary real/natural expressions only (including ordinary
-instances, no type aliases). Nonstandard instances that make arithmetic
-or notation mean something else can lead to kernel rejection. As elsewhere,
-take care not to write expressions that need expensive numeric
-or definitional evaluation (for example huge concrete powers). In contexts
-with large unrelated expressions or heavy reductions, use `rates only`
-to restrict the inputs analyzed.
--/
-elab (name := rates) verb:(&"rates" <|> &"rates?") only:(&" only")?
-    arg:(ppSpace colGt rate_arg)? hints:(rate_hints)? : tactic => do
-  let verbose := verb.raw[0].isToken "rates?"
+/-- Compare two real expressions or prove a strict natural inequality at a single rate.
+Use `rates [h₁, h₂]` for additional bounds, `rates only` to ignore context inequalities,
+and `rates r` to specify a rate by name. Exponents must be literals or of the form used
+by Rate.r_pow. Bounds propagate through arithmetic operations and inequalities in the
+local hypotheses. They round outwards to powers of the rate at resolution 10⁻⁶.
+The syntax and matching here cover the standard arithmetic instances in this proof. -/
+elab (name := rates) &"rates" only:(&" only")? arg:(ppSpace colGt ident)?
+    hints:(rate_hints)? : tactic => do
   closeMainGoalUsing ``rates fun goal _ => do
     let Γ ← getLCtx
     let e ← instantiateMVars goal
@@ -517,14 +391,7 @@ elab (name := rates) verb:(&"rates" <|> &"rates?") only:(&" only")?
         else if only.isNone && !tp.hasMVar then
           hs := collect Γ 8 tp d.toExpr hs
     if let some arg := arg then
-      let stx : Term ← match arg with
-        | `(rate_arg| ($t)) => pure t
-        | `(rate_arg| $x:ident) => pure x
-        | _ => throwUnsupportedSyntax
-      let s ← elabTermEnsuringType stx (some (mkConst ``Rate))
-      let s ← instantiateMVars s
-      if s.hasMVar then throwErrorAt stx "rates: expected a fully specified Rate"
-      scales := #[s]
+      scales := #[← elabTermEnsuringType arg (some (mkConst ``Rate))]
     if scales.isEmpty then throwError "rates: no Rate variable; supply it explicitly"
     if let some hints := hints then
       let `(rate_hints| [$ts,*]) := hints | throwUnsupportedSyntax
@@ -532,30 +399,21 @@ elab (name := rates) verb:(&"rates" <|> &"rates?") only:(&" only")?
         let h ← instantiateMVars (← elabTerm t none)
         if h.hasMVar then throwErrorAt t "rates: unresolved hint metavariable"
         hs := collect Γ 8 (← instantiateMVars (← Meta.inferType h)) h hs
-    let mut msgs := m!"rates could not bound the goal."
     for s in scales.reverse do
-      match solve ⟨s, Γ⟩ hs ty g verbose with
-      | .ok pr => return pr
-      | .error msg => msgs := msgs ++ "\n" ++ msg
-    unless verbose do msgs := msgs ++ "\nUse rates? for more detail."
-    throwError msgs
-
+      if let some pr := solve ⟨s, Γ⟩ hs ty g then return pr
+    throwError "rates could not bound the goal"
 end
 end OAI.NumberTheory.Beal.Rate.Ladder
 
 namespace OAI.NumberTheory.Beal.Rate
 open Real
-
 /-- Outside the polynomial scale a single coarse estimate suffices. -/
-public theorem r_le_exp (g : Rate) {x : ℝ} (hx : g.r 2 ≤ x) :
-    g.r 10000000000 ≤ exp x := by
+public theorem r_le_exp (g : Rate) {x : ℝ} (hx : g.r 2 ≤ x) : g.r 10000000000 ≤ exp x := by
   rw [← log_le_log_iff (g.r_pos _) (exp_pos _), log_exp, g.log_r]
   norm_num
   rates [log_le_sub_one_of_pos (g.r_pos 1)]
 
-public theorem exp_le_r (g : Rate) {x : ℝ} (hx : x ≤ -g.r 2) :
-    exp x ≤ g.r (-10000000000) := by
+public theorem exp_le_r (g : Rate) {x : ℝ} (hx : x ≤ -g.r 2) : exp x ≤ g.r (-10000000000) := by
   rw [g.r_neg, ← inv_inv (exp x), ← exp_neg]
   exact inv_anti₀ (g.r_pos _) (g.r_le_exp (le_neg.mpr hx))
-
 end OAI.NumberTheory.Beal.Rate

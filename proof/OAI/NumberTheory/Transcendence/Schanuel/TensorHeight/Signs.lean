@@ -1,17 +1,11 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 public import Mathlib.Analysis.InnerProductSpace.Basic
 import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
-
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
 open Tensor
-
 variable {S X Y : Type} [Fintype X] [Fintype Y]
-
 /-- Span the constant-one tensor by `n` pure integral tensors,
 each contracting on a given stack. -/
 def SignExpansion (L : Layout S X) (n : ℕ) : Prop :=
@@ -22,7 +16,6 @@ def SignExpansion (L : Layout S X) (n : ℕ) : Prop :=
         ∑ i, ‖∑ x, d j x * f i x‖ ^ 2 ≤ ∑ i, ∑ x, ‖f i x‖ ^ 2
 
 variable {I : Type} [Fintype I]
-
 omit [Fintype X] in
 private theorem tintSign (f : I → X → ℂ) (s : Finset X) :
     ∃ σ : X → ℤ, (∀ x, σ x = 1 ∨ σ x = -1) ∧
@@ -43,16 +36,11 @@ private theorem tintSign (f : I → X → ℂ) (s : Finset X) :
         (fun i _ => parallelogram_law_with_norm ℂ (z i) (f i x))
       rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_add_distrib] at a
       linarith only [p, m, a]
-    let τ (y) := if y = x then e else σ y
-    refine ⟨τ, fun y => ?_, ?_⟩
-    · grind
-    have t (i) : ∑ y ∈ insert x s, τ y * f i y = z i + e * f i x := by
-      rw [Finset.sum_insert hx, add_comm]
-      congr 1
-      · refine Finset.sum_congr rfl fun y hy => ?_
-        grind
-      · simp [τ]
-    simp only [t, Finset.sum_insert hx, Finset.sum_add_distrib]
+    refine ⟨fun y => if y = x then e else σ y, fun y => by grind, ?_⟩
+    simp only [Finset.sum_insert hx, ↓reduceIte, Finset.sum_add_distrib]
+    have eq (i) : ∑ y ∈ s, ((if y = x then e else σ y : ℤ) : ℂ) * f i y = z i :=
+      Finset.sum_congr rfl fun y hy => by rw [ite_eq_right (by grind)]
+    simp_rw [eq, add_comm ((e : ℂ) * _)]
     grind
 
 private theorem tintMask [DecidableEq X] (f : I → X → ℂ)
@@ -81,24 +69,17 @@ private theorem tintMask [DecidableEq X] (f : I → X → ℂ)
     · rw [Fin.sum_univ_succ]
       simp only [Fin.cons_zero, Fin.cons_succ, mul_assoc, ← Finset.mul_sum, hc, ht']
     · intro j
-      refine Fin.cases ?_ (fun j => ?_) j
-      · simp only [Fin.cons_zero]
-        have a (i) : ∑ x, d₀ x * f i x = ∑ x ∈ s, σ x * f i x := by
-          simp [d₀, apply_ite Int.cast, ite_mul]
-        simp only [a]
-        refine h.trans (Finset.sum_le_sum fun i _ => ?_)
-        simp [Finset.sum_le_sum_of_subset_of_nonneg]
-      · simpa only [Fin.cons_succ] using hd j
+      refine Fin.cases ?_ (fun j => by simpa using hd j) j
+      simpa [d₀, apply_ite Int.cast, ite_mul] using
+        h.trans (Finset.sum_le_sum fun i _ => by simp [Finset.sum_le_sum_of_subset_of_nonneg])
 
-theorem tint_atom (s : S) (n) (h : Fintype.card X < 2 ^ n) :
-    SignExpansion (Layout.atom s X) n := by
+theorem tint_atom (s : S) (n) (h : Fintype.card X < 2 ^ n) : SignExpansion (Layout.atom s X) n := by
   classical
   intro I _ f
   obtain ⟨c, d, hc, hd⟩ := tintMask f n Finset.univ h
   exact ⟨c, d, by simpa using hc, fun j => ⟨(Layout.at_atom s _).pure, hd j⟩⟩
 
 variable {L : Layout S X} {M : Layout S Y}
-
 /-- Sequential tinting. -/
 theorem SignExpansion.prod {a b} (h : SignExpansion L a) (k : SignExpansion M b) :
     SignExpansion (L.prod M) (b * a) := by
@@ -113,19 +94,16 @@ theorem SignExpansion.prod {a b} (h : SignExpansion L a) (k : SignExpansion M b)
   · rintro ⟨x, y⟩
     rw [← e.sum_comp, Fintype.sum_prod_type]
     simp only [Equiv.symm_apply_apply]
-    have row (m n) : C (m, n) * D (m, n) (x, y) =
-        (c m * d m y) * (u m n * v m n x) := by
+    have row (m n) : C (m, n) * D (m, n) (x, y) = (c m * d m y) * (u m n * v m n x) := by
       unfold C D tmul
       ring
-    simp_rw [row, ← Finset.mul_sum, hu, mul_one]
-    exact hc y
-  · intro j
-    dsimp only
-    rcases e.symm j with ⟨m, n⟩
+    simpa only [row, ← Finset.mul_sum, hu, mul_one] using hc y
+  · rintro j
+    obtain ⟨⟨m,n⟩, rfl⟩ := e.surjective j
+    simp only [Equiv.symm_apply_apply]
     refine ⟨(hv m n).1.tmul (hd m).1, ?_⟩
     have row (i) : ∑ z, D (m, n) z * f i z = ∑ x, v m n x * g m i x := by
-      rw [Fintype.sum_prod_type]
-      simp [D, g, Int.cast_mul, mul_assoc, Finset.mul_sum]
+      simp [Fintype.sum_prod_type, D, g, Int.cast_mul, mul_assoc, Finset.mul_sum]
     simp_rw [row, Fintype.sum_prod_type]
     refine (hv m n).2.trans ?_
     simpa only [Fintype.sum_prod_type] using (hd m).2
@@ -142,7 +120,7 @@ theorem tint_subsingleton [Subsingleton X] : SignExpansion L 1 := by
   refine ⟨fun _ => 1, fun _ _ => 1, by simp, fun j => ⟨L.pure_const _, ?_⟩⟩
   rcases isEmpty_or_nonempty X with _|_
   · simp
-  · let : Unique X := {default := Classical.ofNonempty, uniq := fun _ => Subsingleton.elim ..}
+  · let : Unique X := ⟨⟨Classical.ofNonempty⟩, fun _ => Subsingleton.elim ..⟩
     simp
 
 theorem tint_pi {A : I → Type} [∀ i, Fintype (A i)] [DecidableEq I]
@@ -156,8 +134,7 @@ theorem tint_pi {A : I → Type} [∀ i, Fintype (A i)] [DecidableEq I]
   | succ n ih =>
     rw [pow_succ]
     obtain ⟨i⟩ := Fintype.card_pos_iff.mp (show 0 < Fintype.card I by omega)
-    have hc : Fintype.card {j // j ≠ i} = n := by
-      simp [Fintype.card_subtype_compl, hn]
+    have hc : Fintype.card {j // j ≠ i} = n := by simp [Fintype.card_subtype_compl, hn]
     apply ((h i).prod (ih (fun j : {j // j ≠ i} => D j.val) (fun j => h _) hc)).pull
       (Equiv.piSplitAt i A)
     exact fun _ _ _ e => ⟨e i, fun j => e j.val⟩
@@ -171,7 +148,6 @@ theorem tint [Fintype S] [Nonempty X] (L : Layout S X) (n) (h : Fintype.card X <
   exact (tint_pi _ (fun s => tint_atom s n (h' s))).pull L.legEquiv L.local_legEquiv
 
 variable {K : Type} [Field K] [Fintype S]
-
 /-- Decompose the power of a pure tensor into polynomially many pure
 indicator tensors. -/
 theorem mask_pow {m : X → K} (hm : L.Pure m) (n : ℕ) :
@@ -205,23 +181,16 @@ theorem mask_pow {m : X → K} (hm : L.Pure m) (n : ℕ) :
       funext s
       exact Fintype.prod_equiv σ _ _ fun k => congrArg (f s) (hσ k).symm
     simpa using Fintype.card_le_of_injective _ inj
-  · rw [hpow, Finset.sum_eq_single_of_mem (hit z) (Finset.mem_univ _) (by
-      intro i _ hi
-      simp [mask, hi])]
+  · rw [hpow, Finset.sum_eq_single_of_mem (hit z) (Finset.mem_univ _)
+      (fun i _ hi => by simp [mask, hi])]
     simp [mask, hit]
   · let gate (s : S) (z) : ℤ := if i.val s = g z s then 1 else 0
     refine ⟨Finset.univ, 1, gate, ?_, fun z => ?_⟩
     · intro s x y e
       have hxy : g x s = g y s := Finset.prod_congr rfl fun j _ => hf s _ _ (e j)
       simp [gate, hxy]
-    · rw [one_mul]
-      unfold mask
-      split
-      · next he => subst i; simp [gate, hit]
-      · next hne =>
-        have hneq : ¬ ∀ s, i.val s = g z s := fun e => hne (Subtype.ext (funext e))
-        obtain ⟨s, hs⟩ := not_forall.mp hneq
-        exact (Finset.prod_eq_zero (Finset.mem_univ s) (ite_eq_right hs)).symm
+    · simp only [gate, Fintype.prod_boole, one_mul, mask, hit]
+      exact if_congr (Subtype.ext_iff.trans funext_iff) rfl rfl
 
 private theorem tint_pow [Nonempty X] (L : Layout S X) (n : ℕ) :
     SignExpansion (L.pow n) ((n + 1) ^ (Fintype.card X * Fintype.card S)) := by
@@ -253,16 +222,13 @@ theorem benign_power [Nonempty X] {m : X × Y → K}
           ∑ i, ∑ y, ‖∑ x, f i x * d b (x, y)‖ ^ 2 ≤
             Fintype.card (Fin n → Y) * ∑ i, ∑ x, ‖f i x‖ ^ 2 := by
   obtain ⟨B, tB, hB, r, mask, hmask, hpur, hd⟩ := mask_pow hm n
-  let g (b : B) (z : I × (Fin n → Y)) (x) :=
-    f z.1 x * mask b (fun j => (x j, z.2 j))
+  let g (b : B) (z : I × (Fin n → Y)) (x) := f z.1 x * mask b (fun j => (x j, z.2 j))
   choose c d hc h using (fun b => tint_pow L n _ (g b))
   let J := B × Fin ((n + 1) ^ (Fintype.card X * Fintype.card S))
   let D (a : J) (z : (Fin n → X) × (Fin n → Y)) :=
     d a.1 a.2 z.1 * mask a.1 (fun j => (z.1 j, z.2 j))
-  refine ⟨J, inferInstance, ?_, (fun a => r a.1 * c a.1 a.2), D,
-    fun x y => ?_, fun a => ⟨?_, ?_⟩⟩
-  · simpa [J, pow_add] using Nat.mul_le_mul_right
-      ((n+1) ^ (Fintype.card X * Fintype.card S)) hB
+  refine ⟨J, inferInstance, ?_, (fun a => r a.1 * c a.1 a.2), D, fun x y => ?_, fun a => ⟨?_, ?_⟩⟩
+  · simpa [J, pow_add] using Nat.mul_le_mul_right ((n+1) ^ (Fintype.card X * Fintype.card S)) hB
   · rw [Fintype.sum_prod_type]
     refine (hmask (fun j => (x j, y j))).trans (Finset.sum_congr rfl fun b _ => ?_)
     have one : (1 : K) = ↑(∑ t, c b t * d b t x) := by rw [hc, Int.cast_one]
@@ -284,5 +250,4 @@ theorem benign_power [Nonempty X] {m : X × Y → K}
     rcases hd a.1 (fun j => (x j, y j)) with e|e
     · simp [g, e]
     · simp [g, e]
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

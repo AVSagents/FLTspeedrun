@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
@@ -13,22 +12,15 @@ Contrast also `Tensor/Flat/Compact` on probes.
 -/
 
 @[expose] public noncomputable section
-
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
-
-open TensorPrice
-open Filter Topology
-
+open TensorPrice Filter Topology
 set_option maxHeartbeats 50000
-
 variable {K S : Type} [Field K]
-
 private lemma separate_of_lt {p q : Price K S} (base : Menu K S)
     (same : p.pay base = q.pay base) (pos : 0 < p.pay base)
     (x : Menu K S) (lt : p.pay x < q.pay x) :
     ∃ y z : Menu K S, p.pay y < p.pay z ∧ q.pay z < q.pay y := by
-  obtain ⟨r, hr, lr⟩ := exists_rat_btwn
-    ((div_lt_div_iff_of_pos_right pos).mpr lt)
+  obtain ⟨r, hr, lr⟩ := exists_rat_btwn ((div_lt_div_iff_of_pos_right pos).mpr lt)
   let a : ℚ≥0 := ⟨r, by
     exact_mod_cast (div_nonneg (p.pay_nonneg _) pos.le).trans hr.le⟩
   have ad : (0:ℝ) < a.den := by exact_mod_cast a.den_pos
@@ -40,8 +32,7 @@ private lemma separate_of_lt {p q : Price K S} (base : Menu K S)
   · rwa [q.pay_pow, q.pay_pow, ← same, mul_comm _ (q.pay x)]
 
 private lemma separate {p q : Price K S} (base : Menu K S)
-    (same : p.pay base = q.pay base) (pos : 0 < p.pay base)
-    (ne : p ≠ q) :
+    (same : p.pay base = q.pay base) (pos : 0 < p.pay base) (ne : p ≠ q) :
     ∃ y z : Menu K S, p.pay y < p.pay z ∧ q.pay z < q.pay y := by
   obtain ⟨x, hx⟩ := not_forall.mp (mt Price.ext_pay ne)
   rcases lt_or_gt_of_ne hx with lt|gt
@@ -50,10 +41,8 @@ private lemma separate {p q : Price K S} (base : Menu K S)
   exact ⟨z, y, g, h⟩
 
 theorem penalty (p : Price K S) (base : Menu K S) (pos : 0 < p.pay base)
-    {R : Set (Price K S)} (compact : IsCompact R)
-    (norm : ∀ q ∈ R, q.pay base = p.pay base)
-    (away : p ∉ R)
-    {f : Price K S → ℝ} (cont : Continuous f) :
+    {R : Set (Price K S)} (compact : IsCompact R) (norm : ∀ q ∈ R, q.pay base = p.pay base)
+    (away : p ∉ R) {f : Price K S → ℝ} (cont : Continuous f) :
     ∃ x y : Menu K S, p.pay x = p.pay y ∧ (∀ q : Price K S, q.pay x ≤ q.pay y) ∧
       ∀ q ∈ R, f q ≤ q.pay y - q.pay x := by
   refine compact.induction_on (p:=fun s =>
@@ -71,8 +60,7 @@ theorem penalty (p : Price K S) (base : Menu K S) (pos : 0 < p.pay base)
     rw [div_lt_iff₀ (by exact sub_pos.mpr g), mul_sub] at hn
     let z := x^n ⊔ y^n
     have loc : f q < q.pay z - q.pay (x^n) := by
-      simp only [z, q.pay_sup, q.pay_pow]
-      exact hn.trans_le (sub_le_sub (le_max_right ..) le_rfl)
+      simpa only [z, q.pay_sup, q.pay_pow] using hn.trans_le (sub_le_sub (le_max_right ..) le_rfl)
     refine ⟨{q | f q < q.pay z - q.pay (x^n)}, mem_nhdsWithin_of_mem_nhds
         ((isOpen_lt cont ((Price.pay_continuous z).sub
           (Price.pay_continuous (x^n)))).mem_nhds loc),
@@ -81,15 +69,9 @@ theorem penalty (p : Price K S) (base : Menu K S) (pos : 0 < p.pay base)
     exact (max_eq_left (mul_le_mul_of_nonneg_left h.le (Nat.cast_nonneg n))).symm
 
 variable [Finite S]
-
-private def ruler : Menu K S :=
-  Menu.single (Raw.label K id (Fin 2)).obj (Raw.label_ne _ _ _)
-
-private lemma ruler_pay (p : Price K S) : p.pay ruler = p.width id :=
-  p.pay_single _
-
-private lemma width_cont : Continuous (fun p : Price K S => p.width id) :=
-  Price.continuous_eval _
+private def ruler : Menu K S := Menu.single (Raw.label K id (Fin 2)).obj (Raw.label_ne _ _ _)
+private lemma ruler_pay (p : Price K S) : p.pay ruler = p.width id := p.pay_single _
+private lemma width_cont : Continuous (fun p : Price K S => p.width id) := Price.continuous_eval _
 
 /-- Inner/outer alternative on a boundary price, in terms of
 three menu resources (demand, credit, yield). -/
@@ -100,15 +82,12 @@ def BoundaryBound (U : Set (Price K S)) (γ R : ℝ) (D C Y : Menu K S) (q : Pri
     ∨ (q.pay D ≤ q.pay C ∧ q.pay C + R * q.width id ≤ q.pay Y)
 
 namespace BoundaryBound
-
 variable {p : Price K S} {U : Set (Price K S)} {γ R : ℝ} {D C Y : Menu K S}
-
 lemma unscale {t : ℝ} (ht : 0 < t) (h : BoundaryBound U γ R D C Y (p.scale t ht.le)) :
     BoundaryBound U γ R D C Y p := by
   rcases h with ⟨u, hu, mem, d, y⟩ | ⟨d,y⟩
   · left
-    have eq : p.scale (u*t) (mul_pos hu ht).le =
-        (p.scale t ht.le).scale u hu.le := by
+    have eq : p.scale (u*t) (mul_pos hu ht).le = (p.scale t ht.le).scale u hu.le := by
       ext
       simp [mul_assoc]
     refine ⟨u*t, mul_pos hu ht, by rwa [eq], ?_, ?_⟩
@@ -131,20 +110,16 @@ lemma all {w : ℝ} (hw : 0 < w) (h : ∀ q : Price K S, q.width id = w → Boun
     right
     rw [← he, zero]
     simp
-  · exact unscale (div_pos hw hp)
-      (h _ (by rw [Price.width_scale, div_mul_cancel₀ _ hp.ne']))
-
+  · exact unscale (div_pos hw hp) (h _ (by rw [Price.width_scale, div_mul_cancel₀ _ hp.ne']))
 end BoundaryBound
 
-private lemma compact_slice (w : ℝ) :
-    IsCompact {p : Price K S | p.width id = w} :=
+private lemma compact_slice (w : ℝ) : IsCompact {p : Price K S | p.width id = w} :=
   (Price.compact (fun _ _ => w)).of_isClosed_subset
     (isClosed_eq width_cont continuous_const)
     (fun p hp a b => (Price.d_width p id a b).trans (le_of_eq hp))
 
 omit [Finite S] in
-private lemma seed_coupon (p : Price K S) {γ : ℝ} (hg : 0 ≤ γ)
-    {a b : S} (one : p.d a b = 1) :
+private lemma seed_coupon (p : Price K S) {γ : ℝ} (hg : 0 ≤ γ) {a b : S} (one : p.d a b = 1) :
     ∃ d c y : Menu K S, p.pay y < p.pay d ∧
       p.pay d < p.pay c + (γ - 1) ∧ p.pay c + (γ - 10) < p.pay y := by
   let A := Menu.single (Raw.edge K a b (Fin 2)).obj (Raw.edge_ne _ _ _ _)
@@ -154,8 +129,7 @@ private lemma seed_coupon (p : Price K S) {γ : ℝ} (hg : 0 ≤ γ)
   exact ⟨lt_add_one _, by linarith only [Nat.floor_le hg],
     by linarith only [Nat.lt_floor_add_one γ]⟩
 
-theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1)
-    {U : Set (Price K S)} (mem : U ∈ 𝓝 p)
+theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1) {U : Set (Price K S)} (mem : U ∈ 𝓝 p)
     {γ : ℝ} (hg : 0 ≤ γ) (R : ℝ) :
     ∃ D C Y : Menu K S, p.pay Y < p.pay D ∧ ∀ q, BoundaryBound U γ R D C Y q := by
   have pos : 0 < p.width id :=
@@ -192,5 +166,4 @@ theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1)
       right
       simp only [q.pay_mul]
       exact ⟨by linarith only [low], by linarith only [high]⟩
-
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

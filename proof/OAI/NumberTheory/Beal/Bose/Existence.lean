@@ -1,5 +1,4 @@
-module -- Revised for ShortFLT7, adapted from OpenAI.
-
+module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Bose.SeedTest
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
@@ -10,32 +9,23 @@ import OAI.NumberTheory.Beal.Bose.Universality
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
-
 section
-
 open Cone ProbeCalculus Profile Filter
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-
 open Seed Real Topology
-
 variable [Costs] (L : LocalModel B p) (I : Sector) {m : ℕ} {h s : ℝ}
-
 /-- Elementary branch fee: Vandermonde. -/
-private theorem testPrice_vandermonde [NeZero m] (hh : 0 < h) (hs : 0 < s)
-    {f : ∀ i, Fin m → L.R i}
+private theorem testPrice_vandermonde [NeZero m] (hh : 0 < h) (hs : 0 < s) {f : ∀ i, Fin m → L.R i}
     (hf : ∀ᶠ i in U B, Pairwise fun j k => L.av (L.lift i (f i j) - L.lift i (f i k)) = 1) :
     I.mass*h*log m - (m-1 : ℝ)*s ≤ testPrice L I f h s := by
   have ht : (Read.tap (up h) (fun _ => id)).UB (request L I f h s)
-      (Asymptotic.const (U B) (((Nat.card (Fin m) : ℝ) - 1) * s)) :=
-    ub_tap_read_ask etype hf hs.le
+      (Asymptotic.const (U B) (((Nat.card (Fin m) : ℝ) - 1) * s)) := ub_tap_read_ask etype hf hs.le
   have he := ht.cost
   rwa [cost_tap _ hh.le, cost_request _ _ _ _ hs, ← map_add, Asymptotic.const_le, Nat.card_fin,
     ← sub_le_iff_le_add] at he
 
 private theorem pot_ge_testPrice_add {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
-    (emb : A →+* B) (n : ℕ)
-    (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
+    (emb : A →+* B) (n : ℕ) (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
     I.mass*h*log m - (m-1 : ℝ)*s +
       testPrice L I (slotLabel L emb n) h (m*s) ≤ L.pot I h s := by
   have : NeZero m := ⟨hm.ne'⟩
@@ -47,21 +37,17 @@ private theorem pot_ge_testPrice_add {A : Type} [Field A] [CharZero A] [IsAlgClo
 
   let g i (z : Fin m × Fin (q p n)) := L.red i (x z.1) * L.red i (emb (y z.2))
   have hg : ∀ᶠ i in U B, ∀ z, slotLabel L emb n i z.2 = g i z ^ m := by
-    apply eventually_all.mpr
-    intro z
+    refine eventually_all.mpr fun z => ?_
     filter_upwards [L.eventually_mem_S (hx z.1), eventually_root L emb (hyo z.2)] with i hx' hy'
     unfold g
-    rw [slotLabel, mul_pow, ← L.red_pow hx', hxp, red_one, one_mul, ← L.red_pow hy',
-      ← map_pow, hy]
+    rw [slotLabel, mul_pow, ← L.red_pow hx', hxp, red_one, one_mul, ← L.red_pow hy', ← map_pow, hy]
   refine le_trans (add_le_add
     (testPrice_vandermonde L I hh hs (f := fun i j => L.red i (x j)) (eventually_sep L hx hxs))
     le_rfl) ?_
   refine le_trans ?_ (testPrice_le L I g h hs)
   refine testPrice_joint hs (by positivity) ?_ (fun i k => L.red i (emb (y k)⁻¹)) ?_
-  · rw [request_congr hg]
-    exact request_pow g hs.le m
-  · apply eventually_all.mpr
-    intro z
+  · simpa [request_congr hg] using request_pow g hs.le m
+  · refine eventually_all.mpr fun z => ?_
     filter_upwards [eventually_root L emb (hyo z.2),
       eventually_root L emb (inv_finOrder (hyo z.2))] with i h₁ h₂
     unfold g
@@ -98,30 +84,21 @@ omit [Costs] in
 private theorem good_int (k : ℕ) : L.av ((p.val*k+1 : ℕ) : B) = 1 := by
   have hk : L.av (k : B) ≤ 1 := L.av_le_one (natCast_mem L.O _)
   rw [Nat.cast_add, Nat.cast_one, Nat.cast_mul,
-      L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _), map_one]
+    L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _), map_one]
   rw [map_mul, map_one]
   exact lt_of_le_of_lt (mul_le_of_le_one_right (L.av.nonneg _) hk) L.av_p_lt
 
 private def corr (h s : ℝ) := L.pot I h s + I.mass*h*log s
-
-private theorem corr_mul_low (hh : 0 < h) (hs : 0 < s)
-    (hm : 0 < m) (ha : L.av m = 1) :
-    corr L I h s - 2*(m*s) ≤ corr L I h (m*s) := by
-  unfold corr
-  rw [log_mul (by positivity) hs.ne']
-  linarith [ratio_upper L I hh hs hm ha]
-
-private theorem corr_mul_up (hh : 0 < h) (hs : 0 < s)
-    (hm : 0 < m) (ha : L.av m = 1) :
+private theorem corr_mul (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
+    corr L I h s - 2*(m*s) ≤ corr L I h (m*s) ∧
     corr L I h (m*s) ≤ corr L I h s + m*s := by
   unfold corr
   rw [log_mul (by positivity) hs.ne']
-  linarith [ratio_lower L I hh hs hm ha]
+  constructor <;> linarith [ratio_upper L I hh hs hm ha, ratio_lower L I hh hs hm ha]
 
 omit [Costs] in
 private theorem bounds (a t : ℝ) (ha : 0 < a) (hat : a ≤ t) :
-    let k := ⌊(t/a - 1) / p.val⌋₊
-    let m := p.val*k + 1
+    let m := p.val*(⌊(t/a - 1) / p.val⌋₊) + 1
     t - p.val*a ≤ m*a ∧ m*a ≤ t := by
   have hp : 0 < (p.val : ℝ) := by exact_mod_cast p.property.pos
   let b := (t/a - 1) / p.val
@@ -158,26 +135,20 @@ theorem ratio_bound {t : ℝ} (hh : 0 < h) (hs : 0 < s) (ht : 0 < t) :
       (he.mono fun _ hi => hi.1) (he.mono fun _ hi => hi.2)
   refine le_of_tendsto (tendsto_const_nhds.add ((hlim.log ht.ne').const_mul _)) ?_
   filter_upwards [he] with i hi
-  have hlow := corr_mul_low L I hh (ha i) (hn i) (good_int L i)
-  have eq : (n i : ℝ)*a i = s := mul_div_cancel₀ _ (hn' i).ne'
-  rw [eq] at hlow
+  have hlow := (corr_mul L I hh (ha i) (hn i) (good_int L i)).1
+  rw [show (n i : ℝ)*a i = s from mul_div_cancel₀ _ (hn' i).ne'] at hlow
   calc
     _ ≤ corr L I h (r i) := add_le_add (pot_anti L I h (hr i) hi.2) le_rfl
-    _ ≤ corr L I h (a i) + r i := corr_mul_up L I hh (ha i) (hn _) (good_int L _)
+    _ ≤ corr L I h (a i) + r i := (corr_mul L I hh (ha i) (hn _) (good_int L _)).2
     _ ≤ _ := add_le_add (sub_le_iff_le_add.mp hlow) hi.2
-
 end
 
 section
-
 open Set Filter Real
 open scoped Topology
-
 open MeasureTheory
 open scoped ENNReal
-
 variable {Z : Type*} {l : Filter Z} {ν : Z → Measure ℝ} {ρ : Measure ℝ} {f : ℝ → ℝ}
-
 private theorem cell (hf : Integrable f) (hρ : ρ ≤ volume)
     {a b ε : ℝ} (hab : a ≤ b) (he : 0 ≤ ε) (hm : ∀ x ∈ Ioc a b, dist (f x) (f a) ≤ ε) :
     dist (∫ x in a..b, f x ∂ρ) (ρ.real (Ioc a b) * f a) ≤ ε * (b - a) := by
@@ -186,8 +157,7 @@ private theorem cell (hf : Integrable f) (hρ : ρ ≤ volume)
   rw [intervalIntegral.integral_of_le hab, dist_eq_norm, ← smul_eq_mul, ← setIntegral_const,
     ← integral_sub (hf.mono_measure hρ).integrableOn (integrableOn_const hfin.ne)]
   simp only [dist_eq_norm] at hm
-  refine (norm_setIntegral_le_of_norm_le_const hfin hm).trans
-    (mul_le_mul_of_nonneg_left ?_ he)
+  refine (norm_setIntegral_le_of_norm_le_const hfin hm).trans (mul_le_mul_of_nonneg_left ?_ he)
   calc
     _ ≤ volume.real (Ioc a b) := ENNReal.toReal_mono hvol.ne (hρ _)
     _ = b - a := volume_real_Ioc.trans (max_eq_left (sub_nonneg.mpr hab))
@@ -197,7 +167,6 @@ variable (hν : ∀ᶠ i in l, ν i ≤ volume) (hρ : ρ ≤ volume)
       Tendsto (fun i => (ν i).real (Ioc a b)) l (𝓝 (ρ.real (Ioc a b))))
 
 include hν hρ h
-
 private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
     {a b ε : ℝ} (hab : a < b) (he : 0 < ε) :
     ∀ᶠ i in l, dist (∫ x in a..b, f x ∂(ν i)) (∫ x in a..b, f x ∂ρ) < ε * (b-a) := by
@@ -208,10 +177,8 @@ private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
   induction n generalizing a b with
   | zero =>
     rw [pow_zero, one_mul] at hn
-    have hm (x : ℝ) (hx : x ∈ Ioc a b) : dist (f x) (f a) ≤ ε / 3 := by
-      apply le_of_lt; apply hcont
-      rw [Real.dist_eq, abs_of_pos (sub_pos.mpr hx.1)]
-      linarith [hx.2]
+    have hm (x : ℝ) (hx : x ∈ Ioc a b) : dist (f x) (f a) ≤ ε / 3 :=
+      (hcont (by rw [Real.dist_eq]; grind)).le
     filter_upwards [hν, (Metric.tendsto_nhds.mp ((h a b hab).mul_const (f a))) _
       (mul_pos he3 (sub_pos.mpr hab))] with i hi hsmall
     apply (dist_triangle4 _ ((ν i).real (Ioc a b) * f a) (ρ.real (Ioc a b) * f a) _).trans_lt
@@ -232,17 +199,15 @@ private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
     grind
 
 private theorem compact (hf : Integrable f) (hc : Continuous f) (hk : HasCompactSupport f)
-    {ε : ℝ} (he : 0 < ε) :
-    ∀ᶠ i in l, dist (∫ x, f x ∂(ν i)) (∫ x, f x ∂ρ) < ε := by
+    {ε : ℝ} (he : 0 < ε) : ∀ᶠ i in l, dist (∫ x, f x ∂(ν i)) (∫ x, f x ∂ρ) < ε := by
   obtain ⟨r, hr, hs⟩ := hk.isCompact.isBounded.subset_ball_lt 0 0
-  have lt : -r < r := by linarith
+  have lt := neg_lt_self hr
   have e (μ : Measure ℝ) : (∫ x in (-r)..r, f x ∂μ) = ∫ x, f x ∂μ := by
     rw [intervalIntegral.integral_of_le lt.le]
     refine setIntegral_eq_integral_of_forall_compl_eq_zero fun x hx => ?_
     by_contra hfx
     have := hs (subset_tsupport _ hfx)
-    rw [Metric.mem_ball, Real.dist_eq, sub_zero, abs_lt] at this
-    exact hx ⟨this.1, this.2.le⟩
+    grind [Metric.mem_ball, Real.dist_eq]
   simpa only [e, div_mul_cancel₀ _ (sub_pos.mpr lt).ne'] using
     interval hν hρ h hf (hk.uniformContinuous_of_continuous hc) lt
       (div_pos he (sub_pos.mpr lt))
@@ -254,8 +219,7 @@ theorem weak_of_Ioc (hf : Integrable f) :
   refine Metric.tendsto_nhds.mpr fun ε he => ?_
   have he3 : 0 < ε / 3 := by positivity
   obtain ⟨g,hk,herr,hc,hg⟩ := hf.exists_hasCompactSupport_integral_sub_le he3
-  have err {μ : Measure ℝ} (hμ : μ ≤ volume) :
-      dist (∫ x, f x ∂μ) (∫ x, g x ∂μ) ≤ ε / 3 := by
+  have err {μ : Measure ℝ} (hμ : μ ≤ volume) : dist (∫ x, f x ∂μ) (∫ x, g x ∂μ) ≤ ε / 3 := by
     rw [dist_eq_norm, ← integral_sub (hf.mono_measure hμ) (hg.mono_measure hμ)]
     exact (norm_integral_le_integral_norm _).trans
       ((integral_mono_measure hμ (.of_forall fun _ => norm_nonneg _) (hf.sub hg).norm).trans herr)
@@ -263,20 +227,14 @@ theorem weak_of_Ioc (hf : Integrable f) :
   apply (dist_triangle4 _ (∫ x, g x ∂(ν i)) (∫ x, g x ∂ρ) _).trans_lt
   rw [dist_comm _ (∫ x, f x ∂ρ)]
   linarith [err hi, err hρ]
-
 end
 
 open Cone ProbeCalculus Profile Filter Real MeasureTheory
 open scoped Topology
-
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
-
 variable [Costs] (L : LocalModel B p) (I : Sector)
-
 private def F (x : ℝ) := L.pot I x 1
-
-private theorem convex_pot {s : ℝ} (hs : 0 < s) :
-    ConvexOn ℝ Set.univ (fun x => L.pot I x s) := by
+private theorem convex_pot {s : ℝ} (hs : 0 < s) : ConvexOn ℝ Set.univ (fun x => L.pot I x s) := by
   refine ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
   rw [show a = 1-b by linarith]
   exact pot_convex L I x y hs ⟨hb, by linarith⟩
@@ -291,7 +249,6 @@ private theorem regular : Radial (F L I) := by
 
 omit [Costs] in
 private theorem μ_eq : L.μ I = BoseDist.zoom (F L I) := L.μ_def I
-
 theorem boseLaws : L.BoseLaws where
   toQueryLaws := queryLaws L
   μ_le_logHaar I b := by
@@ -302,8 +259,7 @@ theorem boseLaws : L.BoseLaws where
     rw [μ_eq]; exact Radial.zoom_mul _ b ht
   μ_split {I J K} h b := by
     simp only [μ_eq]
-    exact (regular L I).zoom_add (regular L J) (regular L K)
-      (fun x => angular_pot L x one_pos h) b
+    exact (regular L I).zoom_add (regular L J) (regular L K) (fun x => angular_pot L x one_pos h) b
   integrable_hinge I b h _ hs := by
     rw [μ_eq]; exact (regular L I).integrable_hinge h b hs
   cap_ask I a h {s b} hb hs := by
@@ -313,14 +269,12 @@ theorem boseLaws : L.BoseLaws where
   ask_seed I h b _ _ _ _ _ emb hs := ask_seed L I emb h b hs
 
 private def shape (b x : ℝ) := L.pot I x b⁻¹ - x * L.pot I 1 b⁻¹
-
 private theorem shape_c1 {b : ℝ} (hb : 0 < b) (x : ℝ) :
     ConvexOn ℝ Set.univ (shape L I b) ∧
     HasDerivAt (shape L I b) (deriv (F L I) (b*x) - L.pot I 1 b⁻¹) x := by
   unfold shape
   constructor
-  · refine (convex_pot L I (inv_pos.mpr hb)).sub
-      (g := fun y => y * L.pot I 1 b⁻¹) ⟨convex_univ, ?_⟩
+  · refine (convex_pot L I (inv_pos.mpr hb)).sub (g := fun y => y * L.pot I 1 b⁻¹) ⟨convex_univ, ?_⟩
     intros
     grind [smul_eq_mul, le_of_eq]
   · apply HasDerivAt.fun_sub
@@ -334,7 +288,6 @@ private theorem shape_c1 {b : ℝ} (hb : 0 < b) (x : ℝ) :
     · simpa using! (hasDerivAt_id' x).mul_const (L.pot I 1 b⁻¹)
 
 variable {Z : Type} {l : Filter Z} {b : Z → ℝ} (M : Z → LocalModel B p)
-
 private theorem tends_shape (hb : Tendsto b l atTop) {x : ℝ} (hx : 0 < x) :
     Tendsto (fun i => shape (M i) I (b i) x) l (𝓝 (I.mass * (x * log x))) := by
   have hlim := (tendsto_inv_atTop_zero.comp hb).const_mul (2 * (1+x))
@@ -363,7 +316,6 @@ private theorem tends_d (hb : Tendsto b l atTop) (y : ℝ) :
   · filter_upwards [lt_mem_nhds (exp_pos y)] with x hx using tends_shape I M hb hx
 
 open Radial
-
 private theorem tends_log (hb : Tendsto b l atTop) {f : ℝ → ℝ} (hf : Integrable f) :
     Tendsto (fun i => ∫ x, f x ∂ν (F (M i) I) (b i)) l
       (𝓝 (I.mass * ∫ x, f x)) := by
@@ -374,8 +326,7 @@ private theorem tends_log (hb : Tendsto b l atTop) {f : ℝ → ℝ} (hf : Integ
   refine weak_of_Ioc (pos.mono fun i hi => (regular (M i) I).ν_le hi) ?_ ?_ hf
   · intro s
     rw [Measure.smul_apply, smul_eq_mul]
-    exact mul_le_of_le_one_left bot_le
-      (by simpa [c] using ENNReal.ofReal_le_ofReal I.mass_le_one)
+    exact mul_le_of_le_one_left bot_le (by simpa [c] using ENNReal.ofReal_le_ofReal I.mass_le_one)
   · intro x y hxy
     rw [Measure.real, Measure.smul_apply, smul_eq_mul, volume_Ioc, ENNReal.toReal_mul, hc,
       ENNReal.toReal_ofReal (sub_nonneg.mpr hxy.le)]
@@ -392,20 +343,15 @@ theorem tends_μ (hb : Tendsto b l atTop) {f : ℝ → ℝ} (hf : Integrable f l
   rw [negExp_eq, negExp_me.integral_map]
   apply (tends_log I M hb hf).congr'
   filter_upwards [hb.eventually (eventually_gt_atTop 0)] with i hi
-  rw [μ_eq, (regular (M i) I).zoom_eq hi, negExp_me.integral_map]
-  rfl
-
+  simp [μ_eq, (regular (M i) I).zoom_eq hi, negExp_me.integral_map]
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl
 
 namespace OAI.NumberTheory.Beal
-
 open LocalModel.BoseImpl
-
 theorem bose [Cone.Costs] : Bose where
   laws := boseLaws
   tends_μ L I hb _ hf := tends_μ I L hb hf
   tends_seed_loss := tends_seed_loss
 
 theorem univBose [Cone.Costs] : UnivBose := universality
-
 end OAI.NumberTheory.Beal

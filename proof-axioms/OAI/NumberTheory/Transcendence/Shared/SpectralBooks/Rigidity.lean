@@ -1,5 +1,4 @@
 module -- Revised for ShortFLT6, adapted from OpenAI.
-
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Calculus.FDeriv.Norm
 import Mathlib.Analysis.Calculus.LineDeriv.Basic
@@ -16,8 +15,7 @@ See `ShiftedCrossingCost.innerProductSpace`.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
-
-section -- Shorten
+-- Shorten
 
 /-! # Moving the two crossing centers at smooth unit vectors
 
@@ -28,10 +26,7 @@ then balance these two gains with a single shift.
 
 noncomputable section
 open Filter Topology
-section
-
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-
 /-- The limiting cost inequality for two shifted crossing factorizations, with arbitrary
 centers on the two cuts. Each displayed cost accounts for one half of its symmetric placement. -/
 @[expose] public def ShiftedCrossingCost (E : Type*) [NormedAddCommGroup E] : Prop :=
@@ -41,18 +36,16 @@ centers on the two cuts. Each displayed cost accounts for one half of its symmet
       (t * ‖x - m‖ + u * ‖-y - m‖ + ‖m‖ * Real.sqrt (t ^ 2 + u ^ 2 - δ))
 
 private theorem eventually_cost_lt {x y z : E} {f g : E →L[ℝ] ℝ} {t u r : ℝ}
-    (hx : ‖x‖ = 1) (hy : ‖y‖ = 1)
-    (hf : HasFDerivAt (‖·‖) f x) (hg : HasFDerivAt (‖·‖) g y)
+    (hx : ‖x‖ = 1) (hy : ‖y‖ = 1) (hf : HasFDerivAt (‖·‖) f x) (hg : HasFDerivAt (‖·‖) g y)
     (hz : r * ‖z‖ < t * f z + u * g z) :
     ∀ᶠ ε : ℝ in 𝓝[>] 0,
       t * ‖x - ε • z‖ + u * ‖y - ε • z‖ + ‖ε • z‖ * r < t + u := by
   let cost (ε : ℝ) := t * ‖x - ε • z‖ + u * ‖y - ε • z‖ + ε * (‖z‖ * r)
-  have dx : HasDerivAt (fun ε : ℝ => ‖x - ε • z‖) (-f z) 0 := by
-    simpa [HasLineDerivAt, sub_eq_add_neg] using hf.hasLineDerivAt (-z)
-  have dy : HasDerivAt (fun ε : ℝ => ‖y - ε • z‖) (-g z) 0 := by
-    simpa [HasLineDerivAt, sub_eq_add_neg] using hg.hasLineDerivAt (-z)
+  have along {a : E} {p : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) p a) :
+      HasDerivAt (fun ε : ℝ => ‖a - ε • z‖) (-p z) 0 := by
+    simpa [HasLineDerivAt, sub_eq_add_neg] using h.hasLineDerivAt (-z)
   have hd : HasDerivAt cost (t * -f z + u * -g z + ‖z‖ * r) 0 := by
-    simpa [cost, Pi.add_def] using ((dx.const_mul t).add (dy.const_mul u)).add
+    simpa [cost, Pi.add_def] using (((along hf).const_mul t).add ((along hg).const_mul u)).add
       ((hasDerivAt_id' (0 : ℝ)).mul_const (‖z‖ * r))
   have hs := hd.hasDerivWithinAt (s := Set.Ioi (0 : ℝ)) |>.limsup_slope_le'
     (Set.notMem_Ioi.mpr le_rfl) (show t * -f z + u * -g z + ‖z‖ * r < 0 by linarith)
@@ -77,8 +70,7 @@ private theorem ShiftedCrossingCost.pair {x y : E} {f g : E →L[ℝ] ℝ}
   have bound {a z : E} {v : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) v a) : v z ≤ ‖z‖ := by
     simpa using (le_abs_self (v z)).trans (v.le_of_opNorm_le
       (h.le_of_lipschitz lipschitzWith_one_norm) z)
-  have cap {a : E} {v : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) v a) (z : E) :
-      gain v z ≤ 2 * S := by
+  have cap {a : E} {v : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) v a) (z : E) : gain v z ≤ 2 * S := by
     dsimp [gain, S]
     linarith [mul_le_mul_of_nonneg_left (bound (z := z) hf) ht.le,
       mul_le_mul_of_nonneg_left (bound (z := z) h) hu.le,
@@ -97,8 +89,7 @@ private theorem ShiftedCrossingCost.pair {x y : E} {f g : E →L[ℝ] ℝ}
   have em := eventually_cost_lt hx (norm_neg y ▸ hy) hf hg' (t := t) (u := u) (z := m)
     (dir (show 0 ≤ S - δ by linarith) (by dsimp [δ]; linarith))
   obtain ⟨ε, h₁, h₂⟩ := (ep.and em).exists
-  exact (not_lt_of_ge (cost x y hx hy t u δ ht hu hmin hmax (ε • p) (ε • m)))
-    (max_lt h₁ h₂)
+  exact (not_lt_of_ge (cost x y hx hy t u δ ht hu hmin hmax (ε • p) (ε • m))) (max_lt h₁ h₂)
 
 /-- The derivatives at two smooth points norm those points. Pair the sum and
 difference of the weighted derivatives with the corresponding diagonals.
@@ -125,21 +116,14 @@ public theorem ShiftedCrossingCost.innerProductSpace [FiniteDimensional ℝ E]
   | inl h => simp [Subsingleton.elim x 0, Subsingleton.elim y 0]
   | inr h =>
     have dense := dense_differentiableAt_norm (E := E)
-    have lower (p : E × E) : 2 * (‖p.1‖ ^ 2 + ‖p.2‖ ^ 2) ≤
-        ‖p.1 + p.2‖ ^ 2 + ‖p.1 - p.2‖ ^ 2 := by
-      induction p using (dense.prod dense).induction
-      · rename_i p hp
-        exact cost.lower hp.1 hp.2
-      · exact isClosed_le (by fun_prop) (by fun_prop)
+    have lower : ∀ p : E × E, 2 * (‖p.1‖ ^ 2 + ‖p.2‖ ^ 2) ≤ ‖p.1 + p.2‖ ^ 2 + ‖p.1 - p.2‖ ^ 2 :=
+      (dense.prod dense).induction (fun _ hp => cost.lower hp.1 hp.2)
+        (isClosed_le (by fun_prop) (by fun_prop))
     have h' := lower (x + y, x - y)
     have hp : x + y + (x - y) = (2 : ℝ) • x := by rw [two_smul]; abel
     have hm : x + y - (x - y) = (2 : ℝ) • y := by rw [two_smul]; abel
     dsimp only at h'
     rw [hp, hm, norm_smul, norm_smul, Real.norm_ofNat] at h'
     linarith [lower (x, y)]
-
 end
-end
-end
-
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks
