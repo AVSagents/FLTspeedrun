@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeValuation
 
 @[expose] public section
@@ -19,21 +19,6 @@ variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
 
 namespace Raw
 
-theorem port_prod (I : Sector) (P : Raw L X) (Q : Raw L Y) :
-    ((P.port I).prod (Q.port I)).Iso ((P.prod Q).port I)
-      (fun _ => Equiv.prodProdProdComm ..) where
-  env := .of_forall fun i _ _ _ => by
-    constructor
-    · rintro ⟨h,hp,hq⟩
-      exact ⟨⟨fun k => (congrArg Prod.fst (h k) : _),hp⟩,
-        fun k => (congrArg Prod.snd (h k) : _),hq⟩
-    · rintro ⟨⟨hx,hp⟩,hy,hq⟩
-      exact ⟨fun k => Prod.ext (hx k) (hy k), hp, hq⟩
-  body := .of_forall fun i => by
-    rw [port_b, Ctx.prod_b, port_b, port_b,
-      Body.comap_add, Body.comap_comap, Body.comap_comap]
-    rfl
-
 theorem port_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]
     (I : Sector) (P : ∀ j, Raw L (X j)) :
@@ -52,13 +37,6 @@ end Raw
 variable [Costs]
 variable {P Q R : Probe L I X}
 namespace Probe
-
-theorem len_prod (P : Probe L I X) (Q : Probe L I Y) :
-    (P.prod Q).len = P.len + Q.len := by
-  rw [prod, len_mk, len_def, len_def]
-  unfold Raw.len
-  rw [(Raw.port_prod ..).price, Ctx.price_prod, Raw.seed_price_prod]
-  abel
 
 theorem len_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]

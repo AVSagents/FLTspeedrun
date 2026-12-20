@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Transcendence.Arith.Place.FixedEmbedding
@@ -23,7 +23,7 @@ include he
 
 lemma algCl :
     ∃ f : PadicAlgCl p →+* F, (∀ x, ‖f x‖ = ‖x‖) ∧ ∀ x, f (w.embedding x) = e x := by
-  let i := w.extension w.embedding w.ofHom_embedding
+  let i := w.lift
   let := i.toRingHom.toAlgebra
   let g := w.place.extend e he
   let := g.toAlgebra
@@ -40,7 +40,7 @@ lemma algCl :
     rw [← i.commutes, heq]
     exact (w.place.norm_extend ..).trans (norm_algebraMap' ..)
   · change f _ = _
-    have h : i (algebraMap _ _ x) = w.embedding x := w.extension_apply ..
+    have h : i (algebraMap _ _ x) = w.embedding x := rfl
     rw [← h, heq]
     exact w.place.extend_apply ..
 

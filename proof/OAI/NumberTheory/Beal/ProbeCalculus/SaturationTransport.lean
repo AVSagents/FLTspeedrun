@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationDiamond
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationTyping
 
@@ -135,14 +135,6 @@ variable {Γ : Ctx L C} {x : ∀ i, C i → X i}
 theorem generic_typed (h : Γ.Typed I x) :
     (ofCtx Γ).Typed I (fun i ω => x i (generic Γ i ω)) :=
   lift_typed (W := ofCtx Γ) (x := x) le_rfl (by rw [ctx_ofCtx]; exact h)
-
-theorem generic_local (h : Γ.Local A x) :
-    (ofCtx Γ).Local A (fun i ω => x i (generic Γ i ω)) :=
-  lift_local (W := ofCtx Γ) (x := x) le_rfl (by rw [ctx_ofCtx]; exact h)
-
-theorem generic_at (h : Γ.At s x) :
-    (ofCtx Γ).AtSeq s (fun i ω => x i (generic Γ i ω)) :=
-  lift_at (W := ofCtx Γ) (x := x) le_rfl (by rw [ctx_ofCtx]; exact h)
 
 theorem generic_assigns (h : Γ.Assigns A x) :
     (ofCtx Γ).Assigns A (fun i ω => x i (generic Γ i ω)) :=

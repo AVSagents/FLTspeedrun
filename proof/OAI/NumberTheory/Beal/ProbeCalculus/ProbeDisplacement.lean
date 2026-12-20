@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeShift
 
 @[expose] public section
@@ -106,22 +106,12 @@ theorem defect_shiftSeq_eq (P : Probe L I X) (a b : ι → Plane) :
 section
 variable {a b : ι → Plane}
 
-theorem defect_shiftSeq_le (P : Probe L I X) (a b : ι → Plane) :
-    (P.shiftSeq a).defect (P.shiftSeq b) ≤
-      (tapSeq a : Probe L I X).defect (tapSeq b) :=
-  (defect_shiftSeq_eq ..).le
-
 theorem shiftSeq_mono (P : Probe L I X) (h : ∀ᶠ i in u, ∀ r ∈ I, temp r (a i) ≤ temp r (b i)) :
     P.shiftSeq a ≤ P.shiftSeq b := by
   rw [← defect_eq_zero, defect_shiftSeq_eq, defect_eq_zero]
   exact tapSeq_mono h
 
 end
-
-theorem defect_shift_le (P : Probe L I X) (a b : Plane) :
-    (P.shift a).defect (P.shift b) ≤
-      (tap a : Probe L I X).defect (tap b) :=
-  defect_shiftSeq_le ..
 
 theorem shift_mono (P : Probe L I X) (h : ∀ r ∈ I, temp r a ≤ temp r b) :
     P.shift a ≤ P.shift b :=

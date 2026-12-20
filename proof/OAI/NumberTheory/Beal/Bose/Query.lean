@@ -1,8 +1,8 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.LocalModel
 public import OAI.NumberTheory.Beal.Profile.Shape
-public import OAI.NumberTheory.Beal.ProbeCalculus.TensorAction
+public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 public import OAI.NumberTheory.Beal.Degree.Power
 
 public section

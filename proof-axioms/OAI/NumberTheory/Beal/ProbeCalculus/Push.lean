@@ -1,4 +1,4 @@
-module -- Adjusted probe arity for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
@@ -69,19 +69,6 @@ lemma tap_le_push (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) :
 lemma pull_push_le (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) :
     (P.push f).pull a f ≤ P :=
   (pull_le_iff_le_push hf hp).mpr le_rfl
-
-lemma push_mono (hf : ∀ i, Function.Surjective (f i)) (h : P ≤ P') :
-    P.push f ≤ P'.push f :=
-  (le_push_iff hf).mpr fun _ _ hx => (hx.mono h).post_push f
-
-lemma push_pull (hf : ∀ i, Function.Surjective (f i)) (hq : tap a ≤ Q) :
-    (Q.pull a f).push f = Q := by
-  refine le_antisymm (le_iff.mpr fun W y hy => ?_)
-    ((pull_le_iff_le_push hf (tap_le_pull _ _ _)).mp le_rfl)
-  let x : W.Val X := fun i ω => Function.surjInv (hf i) (y i ω)
-  have e : (fun i ω => f i (x i ω)) = y := by funext i ω; exact Function.surjInv_eq _ _
-  rw [World.has_push hf]
-  refine ⟨x, World.has_pull.mpr ⟨(hy.mono hq).post_tap _, by rwa [e]⟩, e⟩
 
 lemma pull_push_exact (g : ∀ i, Z i →+ X i)
     (hf : ∀ i, Function.Surjective (f i)) (h : ∀ i, Function.Exact (g i) (f i))

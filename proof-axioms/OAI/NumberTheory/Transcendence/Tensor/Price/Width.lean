@@ -325,36 +325,7 @@ theorem width_quad (a b c d : S) :
   · simp [Set.insert_subset_iff]
   · simp [semiPerim,Fin.sum_univ_succ,add_assoc]
 
-theorem tp_triple (a b c : S) (X : Type) [Finite X] :
-    TP (Layout.triple a b c X) (triple X ℂ) (perim3 a b c * bits X) := by
-  have hf : (Layout.triple a b c X).Local (Layout.shared ![a,b,c] X)
-      (fun x => ![x.1,x.2.1,x.2.2]) := by
-    intro _ _ _ h i
-    fin_cases i
-    · exact h.1
-    · exact h.2.1
-    · exact h.2.2
-  refine (((width_triangle a b c).tp _ ?_ X).pull hf).congr ?_
-  · intro i; fin_cases i <;> simp
-  · intro x
-    simp [triple,shared,Fin.forall_fin_succ]
-    grind
-
-/-! ### Band: delivering data to a site
-
-For network upper bounds where a site requires several inputs at once and
-indices are moved among sites.
--/
-
-variable {A B : Type}
-
-variable {L : Layout S X} {s : S} {a : X → A} {p q : ℝ}
-
-namespace Band
-
-end Band
-
-/-! ### Finiteness and closedness -/
+variable {L : Layout S X} {p q : ℝ}
 
 theorem ShortSupply.tp [Finite X] {T : X → ℂ}
     (h : ShortSupply L T p q) {w : ℝ} (hw : Width L.supp w) :

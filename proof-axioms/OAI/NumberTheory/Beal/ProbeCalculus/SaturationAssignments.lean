@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationTransport
 
 @[expose] public section
@@ -41,10 +41,6 @@ theorem Assigns.zero (hx : W.Assigns A x) : W.At 0 x :=
 
 theorem Assigns.loc (hx : W.Assigns A x) : W.Local A x := (assigns_iff.mp hx).1
 
-theorem assigns_const (W : World L) (A : ∀ i, Env (X i)) (f : ∀ i, X i) :
-    W.Assigns A (fun i _ => f i) :=
-  assigns_iff.mpr ⟨local_const .., at_const ..⟩
-
 theorem Assigns.typed (hx : W.Assigns A x) {f : ∀ i, X i → Y i}
     (hf : ∀ᶠ i in u, (A i).Typed I (f i)) :
     W.Typed I (fun i w => f i (x i w)) :=
@@ -53,12 +49,6 @@ theorem Assigns.typed (hx : W.Assigns A x) {f : ∀ i, X i → Y i}
 theorem assigns_atom :
     W.Assigns (fun i => Env.atom I (X i)) x ↔ W.Typed I x ∧ W.At 0 x := by
   rw [assigns_iff, local_atom]
-
-@[simp] theorem atSeq_zero [∀ i, Zero (X i)] : W.AtSeq s (0 : W.Val X) :=
-  W.atSeq_const _ (fun _ => 0)
-
-@[simp] theorem at_zero [∀ i, Zero (X i)] : W.At a (0 : W.Val X) :=
-  W.at_const _ (fun _ => 0)
 
 variable [Costs]
 
@@ -139,32 +129,6 @@ theorem at_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
     W.At a x ↔ ∀ j, W.At a (fun i w => x i w j) :=
   atSeq_pi
 
-theorem AtSeq.neg [∀ i, Neg (X i)] (hx : W.AtSeq s x) : W.AtSeq s (-x) :=
-  hx.map fun _ a => -a
-
-theorem AtSeq.add [∀ i, Add (X i)] (hx : W.AtSeq s x) (hx' : W.AtSeq s x') :
-    W.AtSeq s (x + x') :=
-  hx.map₂ hx' fun _ a b => a + b
-
-theorem AtSeq.sub [∀ i, Sub (X i)] (hx : W.AtSeq s x) (hx' : W.AtSeq s x') :
-    W.AtSeq s (x - x') :=
-  hx.map₂ hx' fun _ a b => a - b
-
-theorem AtSeq.mul [∀ i, Mul (X i)] (hx : W.AtSeq s x) (hx' : W.AtSeq s x') :
-    W.AtSeq s (x * x') :=
-  hx.map₂ hx' fun _ a b => a * b
-
-theorem atSeq_sum {κ : Type*} [∀ i, AddCommMonoid (X i)]
-    {x : κ → W.Val X} {d : Finset κ}
-    (h : ∀ j ∈ d, W.AtSeq s (x j)) :
-    W.AtSeq s (∑ j ∈ d, x j) := by
-  classical
-  induction d using Finset.induction with
-  | empty => simp
-  | @insert j d hj ih =>
-    rw [Finset.sum_insert hj]
-    exact (h j (by simp)).add (ih fun k hk => h k (by simp [hk]))
-
 theorem At.neg [∀ i, Neg (X i)] (hx : W.At a x) : W.At a (-x) :=
   hx.map fun _ a => -a
 
@@ -179,21 +143,6 @@ theorem At.sub [∀ i, Sub (X i)] (hx : W.At a x) (hx' : W.At a x') :
 theorem At.mul [∀ i, Mul (X i)] (hx : W.At a x) (hx' : W.At a x') :
     W.At a (x * x') :=
   hx.map₂ hx' fun _ a b => a * b
-
-theorem at_sum {κ : Type*} [∀ i, AddCommMonoid (X i)]
-    {x : κ → W.Val X} {d : Finset κ}
-    (h : ∀ j ∈ d, W.At a (x j)) :
-    W.At a (∑ j ∈ d, x j) := by
-  classical
-  induction d using Finset.induction with
-  | empty => simp
-  | @insert j d hj ih =>
-    rw [Finset.sum_insert hj]
-    exact (h j (by simp)).add (ih fun k hk => h k (by simp [hk]))
-
-theorem Assigns.congr (hx : W.Assigns A x) (h : ∀ᶠ i in u, x i = x' i) :
-    W.Assigns A x' :=
-  assigns_iff.mpr ⟨hx.loc.congr h,hx.zero.congr h⟩
 
 theorem Assigns.map (hx : W.Assigns A x) {f : ∀ i, X i → Y i}
     (hf : ∀ᶠ i in u, (A i).Local (B i) (f i)) :

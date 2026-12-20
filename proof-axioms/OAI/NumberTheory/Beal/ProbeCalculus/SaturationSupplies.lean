@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationAssignments
 public import OAI.NumberTheory.Beal.ProbeCalculus.RawProducts
 
@@ -33,12 +33,6 @@ theorem free_comap {f : ∀ i, Y i → X i} :
   unfold Free
   simp only [Body.comap_comap, Function.comp_def]
   exact ⟨fun h => ⟨h.1, h.1.map f, h.2⟩, fun h => ⟨h.1,h.2.2⟩⟩
-
-theorem free_add [Costs] :
-    W.Free (fun i => b i + b' i) x ↔ W.Free b x ∧ W.Free b' x := by
-  unfold Free
-  simp only [Body.comap_add, Ctx.free_add, eventually_and]
-  rw [and_and_and_comm, and_self]
 
 theorem free_sum [Costs] {κ : Type} [Fintype κ]
     {b : κ → ∀ i, Body (L.lab i) (X i)} :
@@ -80,10 +74,6 @@ theorem supplies_shift :
 
 theorem supplies_tap : W.Supplies (Raw.tap s) x ↔ W.AtSeq s x := by
   simp [Supplies, AtSeq, Ctx.supplies_tap]
-
-theorem supplies_ofBody {b : ∀ i, Body (L.lab i) (X i)} (h : Valid L b) :
-    W.Supplies (Raw.ofBody h) x ↔ W.Free b x := by
-  simp [Supplies, Free, Ctx.supplies_ofBody]
 
 theorem supplies_prod :
     W.Supplies (P.prod Q) (fun i w => (x i w, y i w)) ↔

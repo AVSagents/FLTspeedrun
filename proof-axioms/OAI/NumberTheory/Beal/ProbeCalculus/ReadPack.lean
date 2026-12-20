@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadSplit
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadInterpolation
 
@@ -55,9 +55,6 @@ theorem pack_mono (h : ∀ᶠ i in u, R i ≤ S i) : pack u R ≤ pack u S := by
   unfold pack
   exact mk_pack_mono (by simpa)
 
-theorem pack_congr (h : ∀ᶠ i in u, R i = S i) : pack u R = pack u S :=
-  le_antisymm (pack_mono (h.mono fun _ hi => hi.le)) (pack_mono (h.mono fun _ hi => hi.ge))
-
 end
 
 /-- Representative rule. -/
@@ -83,18 +80,6 @@ theorem pack_sup : pack u (fun i => R i ⊔ S i) = pack u R ⊔ pack u S := by
   · rw [pack, pack, ← mk_join]
   · exact .of_forall fun i => by rw [mk_join, mk_rep, mk_rep]
 
-theorem pack_bot : pack u (fun i => (⊥ : Read (L i) (A i))) = ⊥ := by
-  rw [pack_eq_mk (p := fun i => ProbeRequest.empty (L i) (X i))]
-  · exact mk_empty
-  · exact .of_forall fun _ => mk_empty.symm
-
-theorem pack_finset_sup {μ : Type*} (s : Finset μ) (R : μ → ∀ i, Read (L i) (A i)) :
-    pack u (fun i => s.sup (fun k => R k i)) = s.sup (fun k => pack u (R k)) := by
-  classical
-  induction s using Finset.induction with
-  | empty => simp only [Finset.sup_empty, pack_bot]
-  | @insert j s hj ih => simp only [Finset.sup_insert, pack_sup, ih]
-
 theorem pack_tapSeq (a : ι → κ → Plane) (f : ∀ i j, X i j → Y i j) :
     pack u (fun i => (tapSeq (a i) (f i) : Read (L i) (A i))) =
       tapSeq (fun z : ι × κ => a z.1 z.2) (fun z : ι × κ => f z.1 z.2) :=
@@ -105,24 +90,7 @@ theorem pack_tap (a : Plane) (f : ∀ i j, X i j → Y i j) :
       tap a (fun z : ι × κ => f z.1 z.2) :=
   pack_tapSeq ..
 
-theorem pack_raise {t : ℝ} (ht : 0 ≤ t) :
-    pack u (fun i => (R i).raise t) = (pack u R).raise t := by
-  conv_rhs => rw [pack, raise_mk ht]
-  simp only [raise, pack_sup, pack_tap]
-  exact congrArg (fun p => _ ⊔ p)
-    (pack_eq_mk (p := fun i => (R i).rep.shift (fun _ => up t)) _ (.of_forall fun _ => rfl))
-
 variable {u}
-
-theorem pack_comap [∀ i j, Finite (Y i j)] [∀ i j, Nonempty (Y i j)]
-    {f : ∀ i j, Y i j → X i j}
-    (hf : ∀ᶠ i in u, ∀ᶠ j in v, (B i j).Local (A i j) (f i j)) :
-    pack u (fun i => ((R i).comap (f i) : Read (L i) (B i))) =
-      (pack u R).comap (fun z => f z.1 z.2) := by
-  conv_rhs => rw [pack]
-  rw [comap_mk ((eventually_tensor ..).mpr hf)]
-  exact pack_eq_mk (p := fun i => (R i).rep.comap (f i)) _
-    (hf.mono fun i hi => by rw [← comap_mk hi, mk_rep])
 
 variable {R S}
 

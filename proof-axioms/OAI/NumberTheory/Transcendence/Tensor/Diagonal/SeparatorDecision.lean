@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorTree
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorProgress
 
@@ -44,36 +44,14 @@ theorem below_lt {x y : Fin M} (h : x < y) : below w x + w x ≤ below w y := by
   rw [below_plus]
   exact sum_le_sum fun j _ => by split_ifs <;> omega
 
-theorem window (i : ℕ) (t : Fin M)
-    (h : i < 1024 * (below w t + w t)) :
-    ∃ x, 1024 * below w x ≤ i ∧ i < 1024 * (below w x + w x) := by
-  induction t using WellFoundedLT.induction with
-  | ind t ih =>
-    rcases le_or_gt (1024 * below w t) i with hi | hi
-    · exact ⟨t, hi, h⟩
-    have pos : 0 < t.val := by
-      by_contra he
-      have : below w t = 0 := sum_eq_zero fun j _ => ite_eq_right (by omega)
-      omega
-    let x : Fin M := ⟨t.val-1, by omega⟩
-    have : x.val = t.val - 1 := rfl
-    apply ih x (by omega)
-    rw [below_plus, show (∑ j, if j ≤ x then w j else 0) = below w t from
-      sum_congr rfl fun j _ => if_congr (by omega) rfl rfl]
-    exact hi
-
 theorem hit (i : Fin M) (k : Trial) :
     ∃! x, Hit i k (∑ j, w j) x (below w x) (w x) := by
   by_cases hd : (∑ j, w j) = 0
   · simp [Hit, hd]
-  let last : Fin M := ⟨M-1, by have := i.isLt; omega⟩
-  have : last.val = M-1 := rfl
-  obtain ⟨x, hx, hx'⟩ := window w (k.val * ∑ j, w j) last (by
-    rw [below_plus]
-    rw [show (∑ j, if j ≤ last then w j else 0) = ∑ j, w j from
-      sum_congr rfl fun j _ => ite_eq_left (by omega)]
+  obtain ⟨x, hx, hx'⟩ := Parent.window (fun j => 1024 * w j) (k.val * ∑ j, w j) (by
+    rw [← mul_sum]
     exact Nat.mul_lt_mul_of_pos_right k.isLt (Nat.pos_of_ne_zero hd))
-
+  simp only [← mul_ite_zero, ← mul_sum, ← mul_add, ← below.eq_def] at hx hx'
   refine ⟨x, ⟨fun e => (hd e).elim, fun _ => ⟨hx, hx'⟩⟩, ?_⟩
   intro y hy
   obtain ⟨hy, hy'⟩ := hy.2 hd
@@ -191,21 +169,17 @@ theorem Rule.ok (h : Rule G p Q f) (i) (hi : f i ≠ i) :
   · exact (hi e).elim
   · rwa [e]
 
-theorem Rule.no (h : Rule G p Q f) (i j) (hi : f i = i) :
-    ¬Ok G p Q f i j := by
-  intro ok
-  obtain ⟨k, rfl⟩ := targeted G p Q i j ok.2.2
-  rcases h i with ⟨no, _⟩ | ⟨l, ok', e, _⟩
-  · exact no k ok
-  · rw [e.symm.trans hi] at ok'
-    have := ok'.1
-    unfold Before at this
-    omega
-
 theorem Rule.light (h : Rule G p Q f) (i j) (hi : f i = i) (hj : f j = j)
     (first : Before j i (load G p Q j) (load G p Q i)) :
-    1024 * Q * wt G p i j ≤ load G p Q i :=
-  le_of_not_gt (fun gt => h.no i j hi ⟨first, hj, gt⟩)
+    1024 * Q * wt G p i j ≤ load G p Q i := by
+  by_contra! gt
+  obtain ⟨k, rfl⟩ := targeted G p Q i j gt
+  rcases h i with ⟨no, _⟩ | ⟨l, ok, e, _⟩
+  · exact no k ⟨first,hj,gt⟩
+  · rw [e.symm.trans hi] at ok
+    have := ok.1
+    unfold Before at this
+    omega
 
 theorem Rule.step (h : Rule G p Q f) : Step G p Q f where
   idem i := by

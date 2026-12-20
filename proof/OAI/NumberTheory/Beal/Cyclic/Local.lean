@@ -18,11 +18,10 @@ def wild (s : Shape) (p : ℕ) : ℝ := if p = s.n then 1 else 0
 def vd (s : Shape) (p : ℕ) : ℝ :=
   match s with
   | .square => s.wild p
-  | .hex => s.wild p / 2
 
 /-- Value of content of a flag row (cyclic matrix at flag root). -/
 def vf (s : Shape) (p : ℕ) (short : Bool) : ℝ :=
-  if short then s.vd p else if s = .square then s.vd p / 2 else 0
+  if short then s.vd p else s.vd p / 2
 
 /-- Depth in flag coordinates. -/
 def depth (s : Shape) (p : ℕ) (short : Bool) (m : ℝ) : ℝ :=
@@ -42,16 +41,12 @@ inductive Local (s : Shape) (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (g
       (hg : gain ≤ min (-s.vd p.val)
         (s.vd p.val - s.wild p.val - D + |m|/s.n))
   | active (short : Bool) {m : ℝ} (c d : ℝ)
-      (h : JBound (x - ε short) m (m - 1))
+      (h : JExact (x - ε short) m (m - 1))
       (hm : s.vd p.val < m - s.wild p.val)
       (hc : c ≤ s.depth p.val short m)
       (hd : d ≤ s.depth p.val short m - 1)
       (hd0 : 0 ≤ d)
       (hdc : d ≤ c)
       (hg : gain ≤ 2 * s.vf p.val short + score q (s.weightLog short) c d)
-  | light (short : Bool) {m : ℝ}
-      (h : JBound (x - ε short) m (m - 1))
-      (hm : s.vd p.val < m - s.wild p.val)
-      (hg : gain ≤ 2 * s.vf p.val short + min 0 (s.depth p.val short m - 1))
 
 end OAI.NumberTheory.Beal.Cyclic.Shape

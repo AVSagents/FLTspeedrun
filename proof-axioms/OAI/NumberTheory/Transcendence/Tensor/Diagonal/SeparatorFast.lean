@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorConstruction
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorGraded
 public import Mathlib.Algebra.BigOperators.Fin
@@ -62,16 +62,15 @@ abbrev alphabet (M t : ℕ) : Codec (Label M t) :=
 
 abbrev input (M t : ℕ) := (Codec.fin M).prod (alphabet M t)
 
-variable [Numeric]
 
 theorem recognize {b : Budget} (room : 4*M+1 ≤ 2 ^ b.fuel 0)
     (time : t+1 ≤ b.fuel 0) :
     Recognize b 8 (alphabet M t) := by
-  have name := Numeric.fin b M (by omega)
-  have v := Numeric.fin b (M+1) (by omega)
-  have d := Numeric.fin b (4*M+1) room
-  have tot := Numeric.fin b (M*4+1) (by omega)
-  have rows := (name.prod (Numeric.fin b 4 four)).prod (tot.prod tot)
+  have name := Recognize.fin b M (by omega)
+  have v := Recognize.fin b (M+1) (by omega)
+  have d := Recognize.fin b (4*M+1) room
+  have tot := Recognize.fin b (M*4+1) (by omega)
+  have rows := (name.prod (Recognize.fin b 4 four)).prod (tot.prod tot)
   have head := name.prod (v.prod (d.prod (name.array trials)))
 
   have one := head.prod (rows.array stats)
@@ -87,7 +86,7 @@ theorem add4 {n} {x : Port → σ → ℕ} (h : ∀ i, Amount S n (x i)) :
 /-! ## Tree checks -/
 
 theorem port_const (i : Port) : Access S 1 port (fun _ => i) :=
-  ⟨(Numeric.fin S.b 4 four).fast.len_le, .const _⟩
+  ⟨(Recognize.fin S.b 4 four).fast.len_le, .const _⟩
 
 theorem parentTest {e : σ → Env (Parent.Label M)} (h : Info S 14 (label M) e)
     {r : σ → Bool} (hr : Query S 14 (fun s => r s = true)) :

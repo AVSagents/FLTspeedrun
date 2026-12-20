@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadComap
 
 @[expose] public section
@@ -160,35 +160,6 @@ theorem Realizes.le (h : R.Realizes b) (k : S.Realizes c)
   apply le_iff_ub_zero.mpr
   rw [← map_zero (Asymptotic.mk u)]
   exact h.ub k (he.mono fun _ hi => Body.frameLE_of_le hi)
-
-omit [Costs] in
-private theorem mix_le_max (x y : ℝ) {t : ℝ} (ht : t ∈ Set.Icc 0 1) :
-    (1-t)*x + t*y ≤ max x y := by
-  calc
-    _ ≤ (1-t) * max x y + t * max x y :=
-      add_le_add (mul_le_mul_of_nonneg_left (le_max_left ..) (sub_nonneg.mpr ht.2))
-        (mul_le_mul_of_nonneg_left (le_max_right ..) ht.1)
-    _ = _ := by ring
-
-theorem le_sup_of_slide {Rm : Read L A} {bm : ∀ i, Body (L.lab i) (X i)}
-    (h : R.Realizes b) (k : S.Realizes c) (hm : Rm.Realizes bm)
-    (he : ∀ᶠ i in u, ∃ t ∈ Set.Icc (0:ℝ) 1, Body.Slide t (b i) (c i) (bm i)) :
-    Rm ≤ R ⊔ S := by
-  apply le_of_eval
-  intro D _ _ Γ x hx hz
-  have h0 := (eval_mono hx le_sup_left).trans hz.le
-  have h1 := (eval_mono hx le_sup_right).trans hz.le
-  rw [h hx, sub_nonpos] at h0
-  rw [k hx, sub_nonpos] at h1
-  rw [hm hx, sub_nonpos]
-  refine le_trans ?_ (max_le h0 h1)
-  unfold price
-  rw [← Asymptotic.mk_max]
-  apply Asymptotic.mk_mono
-  filter_upwards [he, Γ.sep] with i hi hs
-  obtain ⟨t,ht,hslide⟩ := hi
-  exact (Costs.cost_slide (Γ.A i) ((Body.Slide.refl (Γ.b i)).add (hslide.comap (x i))) ht
-    (hs.add_right _) (hs.add_right _) (hs.add_right _)).trans (mix_le_max _ _ ht)
 
 end Read
 

@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeBasic
 
 @[expose] public section
@@ -29,10 +29,6 @@ def tap (a : Plane) : Probe L I X :=
 
 def res (P : Probe L I X) (J : Sector) : Probe L J X :=
   mk J P.rep
-
-def prod (P : Probe L I X) (Q : Probe L I Y) :
-    Probe L I (fun i => X i × Y i) :=
-  mk I (P.rep.prod Q.rep)
 
 def pi {κ : Type} [Finite κ] {Y : κ → ι → Type}
     [∀ j i, Finite (Y j i)] [∀ j i, AddCommGroup (Y j i)]
@@ -98,16 +94,6 @@ theorem has_shift :
     (W.shift a).Has (P.shift a) x ↔ W.Has P x :=
   has_shiftSeq
 
-theorem has_mk_prod {P : Raw L X} {Q : Raw L Y} {z : W.Val (fun i => X i × Y i)} :
-    W.Has (Probe.mk I (P.prod Q)) z ↔
-      W.Has (Probe.mk I P) (fun i w => (z i w).1) ∧
-        W.Has (Probe.mk I Q) (fun i w => (z i w).2) := by
-  simp only [has_mk]
-  rw [and_and_and_comm]
-  exact and_congr
-    ⟨fun h => ⟨h.map _, h.map _⟩, fun h => h.1.pair h.2⟩
-    supplies_prod
-
 theorem has_mk_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]
     {P : ∀ j, Raw L (X j)} {x : W.Val (fun i => ∀ j, X j i)} :
@@ -116,20 +102,11 @@ theorem has_mk_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
   simp only [has_mk]
   rw [typed_pi, supplies_pi, forall_and]
 
-theorem has_prod {Q : Probe L I Y} {z : W.Val (fun i => X i × Y i)} :
-    W.Has (P.prod Q) z ↔
-      W.Has P (fun i w => (z i w).1) ∧ W.Has Q (fun i w => (z i w).2) := by
-  rw [Probe.prod, has_mk_prod, Probe.mk_rep, Probe.mk_rep]
-
 theorem has_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]
     {P : ∀ j, Probe L I (X j)} {x : W.Val (fun i => ∀ j, X j i)} :
     W.Has (Probe.pi P) x ↔ ∀ j, W.Has (P j) (fun i w => x i w j) := by
   simp only [Probe.pi, has_mk_pi, Probe.mk_rep]
-
-theorem has_ofBody {b : ∀ i, Body (L.lab i) (X i)} (h : Valid L b) :
-    W.Has (Probe.ofBody L I b) x ↔ W.Typed I x ∧ W.Free b x := by
-  rw [← Probe.mk_ofBody h, has_mk, supplies_ofBody]
 
 end World
 
@@ -142,10 +119,6 @@ theorem mk_shift (P : Raw L X) (s : ι → Plane) :
   refine ext fun W x => ?_
   obtain ⟨W,rfl⟩ := shiftSeq_surjective s W
   rw [has_shiftSeq, has_mk, has_mk, shiftSeq_typed, supplies_shift]
-
-theorem mk_prod (P : Raw L X) (Q : Raw L Y) :
-    mk I (P.prod Q) = (mk I P).prod (mk I Q) :=
-  ext fun _ _ => has_mk_prod.trans has_prod.symm
 
 theorem mk_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]

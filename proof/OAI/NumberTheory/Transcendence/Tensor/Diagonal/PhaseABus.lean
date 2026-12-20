@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseALoom
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
@@ -104,7 +104,7 @@ theorem query_inj (x : s.Input) : Function.Injective (s.query x) := by
   · exact Subtype.ext (funext fun p => congrArg Prod.snd (h' p))
 
 /-- Exponent from the pin. -/
-def shift (i : s.Pin) : ℤ := -(i.val : ℤ)
+def shift (i : s.Pin) : ℤ := -(i.1.val : ℤ)
 
 theorem shift_nonpos (i : s.Pin) : s.shift i ≤ 0 := by simp [shift]
 

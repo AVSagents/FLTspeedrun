@@ -5,7 +5,7 @@ public import Mathlib.FieldTheory.IsAlgClosed.Basic
 public import Mathlib.Tactic.LinearCombination
 
 /-!
-Basic identities for square and hexagon roots.
+Basic identities for fourth roots of unity.
 -/
 
 @[expose] public section
@@ -16,7 +16,7 @@ namespace OAI.NumberTheory.Beal.Cyclic.Shape
 
 variable (s : Shape) {K L : Type*} [Field K] [Field L]
 
-lemma n_prime : s.n.Prime := by cases s <;> unfold n <;> decide
+lemma n_prime : s.n.Prime := by cases s; unfold n; decide
 
 lemma n_pos : 0 < s.n := s.n_prime.pos
 
@@ -30,7 +30,7 @@ lemma exists_root (K : Type*) [Field K] [CharZero K] [IsAlgClosed K] :
   exact ⟨(d - s.e)/2, by unfold Root; linear_combination hd / 4⟩
 
 lemma no_real_root (w : ℝ) : ¬ s.Root w := by
-  cases s <;> simp [Root, e] <;> nlinarith [sq_nonneg (w + 1/2)]
+  cases s; simp [Root, e]; nlinarith [sq_nonneg (w + 1/2)]
 
 namespace Root
 

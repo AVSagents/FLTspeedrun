@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.Definitions
 public import OAI.NumberTheory.Beal.Profile.RasterLaws
 
@@ -98,11 +98,6 @@ lemma win_sup (hf : Radial a f) (hg : Radial a g) :
     Z.win I S a f ⊔ Z.win I S a g = Z.win I S a (fun r => max (f r) (g r)) := by
   rw [win, win, win, ← Probe.pack_sup]
   exact Probe.pack_congr (.of_forall fun i => raster_sup (radial Z hf i) (radial Z hg i))
-
-lemma win_inf (hf : Radial a f) (hg : Radial a g) :
-    Z.win I S a f ⊓ Z.win I S a g = Z.win I S a (fun r => min (f r) (g r)) := by
-  rw [win, win, win, ← Probe.pack_inf]
-  exact Probe.pack_congr (.of_forall fun i => raster_inf (radial Z hf i) (radial Z hg i))
 
 lemma win_raise (hf : Radial a f) (hab : a ≤ b) :
     Z.win I S a f ⊔ Probe.tap (up b) = Z.win I S b (fun r => max b (f r)) := by

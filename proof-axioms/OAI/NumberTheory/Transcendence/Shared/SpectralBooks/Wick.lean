@@ -196,461 +196,69 @@ theorem normal_mul_normal
       smul_add, Finset.mul_sum, Finset.smul_sum, mul_smul_comm, smul_smul, mul_assoc, add_assoc]
     simp only [mul_smul_comm, smul_smul]
 
-end Fermion
+/-- Pass the rightmost creator through a normal product. This gives the negative
+transposed kernel, indexed by the positions of the same list as before. -/
+private theorem normal_mul_creator
+    (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
+    (hcc : ∀ x y, C x * C y + C y * C x = 0) (x : α) (r : List α) :
+    (-1 : k) ^ r.length • (normal k C A r * C x) = C x * normal k C A r +
+      contractions C A (fun u v ↦ -κ v u) x r := by
+  induction r with
+  | nil => simp [normal, contractions]
+  | cons f r ih =>
+    have hc := eq_neg_of_add_eq_zero_left (hcc x f)
+    have ha := eq_sub_of_add_eq (hac f x)
+    have hs (B : E) : (-1 : k)^r.length • ((-1 : k)^r.length • B) = B := by
+      rw [smul_smul, ← mul_pow]; simp
+    have h : contractions C A (fun u v ↦ -κ v u) x r =
+        (-1 : k) ^ r.length • (normal k C A r * C x) - C x * normal k C A r := by
+      rw [ih, add_sub_cancel_left]
+    rw [contractions_cons, normal, List.length_cons, pow_succ, h]
+    simp only [mul_neg, mul_one, neg_smul, add_mul, smul_mul_assoc, smul_add, hs,
+      mul_assoc, ha, mul_sub, Algebra.algebraMap_eq_smul_one, mul_smul_comm,
+      mul_add, sub_mul, smul_sub, mul_neg]
+    rw [← mul_assoc (C x) (C f), hc, neg_mul, mul_assoc]
+    abel
 
-end
-
-section -- Fermion/WickSkew
-
-/-! # Exchange of blocks in a normal-ordered fermion word
-
-Exchanging adjacent fields inside a normal product negates it. Consequently,
-two consecutive blocks may be exchanged with sign `(-1)^(length₁*length₂)`.
--/
-
-namespace Fermion
-
-variable (k : Type*) {α E : Type*} [CommRing k] [Ring E] [Algebra k E]
-variable (C A : α → E)
-variable (hcc : ∀ x y, C x * C y + C y * C x = 0)
-variable (haa : ∀ x y, A x * A y + A y * A x = 0)
-
-private theorem normal_prefix_smul (p l r : List α) (a : k) (hlen : l.length = r.length)
-    (h : normal k C A l = a • normal k C A r) :
-    normal k C A (p ++ l) = a • normal k C A (p ++ r) := by
-  induction p with
-  | nil => exact h
-  | cons x p ih =>
-    simp only [List.cons_append, normal, ih, List.length_append, hlen,
-      mul_smul_comm, smul_mul_assoc, smul_add]
-    rw [smul_comm]
-
-include hcc haa in
-/-- Adjacent exchange in any context of the word. -/
-theorem normal_swap_adjacent (p : List α) (x y : α) (s : List α) :
-    normal k C A (p ++ x :: y :: s) = -normal k C A (p ++ y :: x :: s) := by
-  have hc := eq_neg_of_add_eq_zero_left (hcc x y)
-  have ha := eq_neg_of_add_eq_zero_left (haa y x)
-  rw [← neg_one_smul k]
-  apply normal_prefix_smul <;> try rfl
-  simp only [normal, one_smul, List.length_cons, pow_succ, mul_neg, mul_one, neg_smul,
-    mul_add, add_mul, smul_add, mul_smul_comm, smul_mul_assoc, ← mul_assoc (C x) (C y), hc,
-    neg_mul, mul_assoc, ha, smul_neg]
-  abel
-
-include hcc haa in
-private theorem normal_move_one (p : List α) (x : α) (r s : List α) :
-    normal k C A (p ++ x :: (r ++ s)) =
-      (-1 : k) ^ r.length • normal k C A (p ++ r ++ x :: s) := by
-  induction r generalizing p with
-  | nil => simp
-  | cons y r ih =>
-    simp only [List.cons_append, List.length_cons, pow_succ, mul_neg, mul_one, neg_smul]
-    rw [normal_swap_adjacent k C A hcc haa]
-    simpa [List.append_assoc] using congrArg Neg.neg (ih (p ++ [y]))
-
-include hcc haa in
-/-- Exchange of consecutive subwords with an arbitrary prefix and suffix. -/
-theorem normal_swap_blocks (p l r s : List α) :
-    normal k C A (p ++ l ++ r ++ s) =
-      (-1 : k) ^ (l.length * r.length) • normal k C A (p ++ r ++ l ++ s) := by
-  induction l generalizing p with
-  | nil => simp
+/-- The reverse product indexed directly by the original matchings. Induct on
+the same list as in the forward expansion, commuting creators instead of annihilators. -/
+theorem wickSum_reverse
+    (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (κ x y))
+    (hcc : ∀ x y, C x * C y + C y * C x = 0) (l r : List α) :
+    wickSum (fun x y ↦ -κ y x) (normal k C A) l r =
+      (-1 : k)^(l.length*r.length) • (normal k C A r * normal k C A l) := by
+  induction l generalizing r with
+  | nil =>
+    change (∑ _ : Unit, (1 : k) • normal k C A r) = _
+    simp [normal]
   | cons x l ih =>
-    have step₁ := ih (p ++ [x])
-    have step₂ := normal_move_one k C A hcc haa p x r (l ++ s)
-    simp only [List.append_assoc, List.nil_append, List.cons_append] at step₁
-    simp only [List.append_assoc, List.length_cons, Nat.succ_mul,
-        pow_add, List.cons_append] at step₂ ⊢
-    rw [step₁, step₂, smul_smul]
-
-include hcc haa in
-/-- Exchange the two blocks of a normal-ordered word. -/
-theorem normal_append_swap (l r : List α) :
-    normal k C A (l ++ r) = (-1 : k) ^ (l.length * r.length) • normal k C A (r ++ l) := by
-  simpa using normal_swap_blocks k C A hcc haa [] l r []
-
-end Fermion
-
-end
-
-section -- Fermion/WickReversal
-
-/-! # Interchanging the two blocks of a Wick matching -/
-
-namespace Fermion.Matching
-
-variable {α : Type*}
-
-/-- Keep a new first field of the right block unpaired. -/
-def skipCol (x : α) : {l r : List α} → Matching l r → Matching l (x :: r)
-  | [], _, _ => ()
-  | _ :: _, _, .inl p => .inl (skipCol x p)
-  | _ :: _, _, .inr ⟨j, p⟩ => .inr ⟨j.succ, skipCol x p⟩
-
-/-- Insert a pair joining the row at position `j` to a new right-hand field `x`. -/
-def pairAt (x : α) : {l r : List α} → (j : Fin l.length) →
-    Matching (l.eraseIdx j.val) r → Matching l (x :: r)
-  | [], _, j, _ => Fin.elim0 j
-  | _ :: _, _, ⟨0, _⟩, p => .inr ⟨0, p⟩
-  | _ :: l, r, ⟨j+1, h⟩, p =>
-    match (p : Matching (_ :: l.eraseIdx j) r) with
-    | .inl q => .inl (pairAt x ⟨j, Nat.lt_of_succ_lt_succ h⟩ q)
-    | .inr ⟨k,q⟩ => .inr ⟨k.succ, pairAt x ⟨j, Nat.lt_of_succ_lt_succ h⟩ q⟩
-
-/-- The empty matching against a block of length zero. -/
-def noCols : (l : List α) → Matching l []
-  | [] => ()
-  | _ :: l => .inl (noCols l)
-
-/-- The same edges, with the left and right blocks exchanged. -/
-def reverse : {l r : List α} → Matching l r → Matching r l
-  | [], r, _ => noCols r
-  | x :: _, _, .inl p => skipCol x (reverse p)
-  | x :: _, _, .inr ⟨j,p⟩ => pairAt x j (reverse p)
-
-end Fermion.Matching
-
-end
-
-section -- Fermion/WickResidual
-
-/-! # Ordered unmatched fields under exchange of the two Wick blocks -/
-
-namespace Fermion.Matching
-
-variable {α : Type*}
-
-/-- The fields of the left word that survive the contractions, in their original order. -/
-def leftRest : {l r : List α} → Matching l r → List α
-  | [], _, _ => []
-  | x :: _, _, .inl p => x :: leftRest p
-  | _ :: _, _, .inr ⟨_,p⟩ => leftRest p
-
-/-- The fields of the right word that survive the contractions, in their original order. -/
-def rightRest : {l r : List α} → Matching l r → List α
-  | [], r, _ => r
-  | _ :: _, _, .inl p => rightRest p
-  | _ :: _, _, .inr ⟨_,p⟩ => rightRest p
-
-theorem residual_eq_append {l r : List α} (p : Matching l r) :
-    p.residual = p.leftRest ++ p.rightRest := by
-  induction l generalizing r with
-  | nil => rfl
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩ <;> simp [residual, leftRest, rightRest, ih]
-
-private theorem rest_skipCol (x : α) {l r : List α} (p : Matching l r) :
-    (skipCol x p).leftRest = p.leftRest ∧ (skipCol x p).rightRest = x :: p.rightRest := by
-  induction l generalizing r with
-  | nil => exact ⟨rfl,rfl⟩
-  | cons y l ih =>
-    rcases p with p | ⟨j,p⟩ <;> simp [skipCol, leftRest, rightRest, (ih p).1, (ih p).2]
-
-private theorem rest_pairAt (x : α) {l r : List α} (j : Fin l.length)
-    (p : Matching (l.eraseIdx j.val) r) :
-    (pairAt x j p).leftRest = p.leftRest ∧ (pairAt x j p).rightRest = p.rightRest := by
-  induction l generalizing r with
-  | nil => exact Fin.elim0 j
-  | cons y l ih =>
-    obtain ⟨_|j,hj⟩ := j
-    · exact ⟨rfl,rfl⟩
-    · change Matching (y :: l.eraseIdx j) r at p
-      rcases p with p | ⟨k,p⟩ <;>
-        simpa [pairAt, leftRest, rightRest] using ih ⟨j, Nat.lt_of_succ_lt_succ hj⟩ p
-
-private theorem rest_noCols (l : List α) :
-    (noCols l).leftRest = l ∧ (noCols l).rightRest = [] := by
-  induction l with
-  | nil => exact ⟨rfl,rfl⟩
-  | cons x l ih => simp [noCols, leftRest, rightRest, ih]
-
-private theorem rest_reverse {l r : List α} (p : Matching l r) :
-    p.reverse.leftRest = p.rightRest ∧ p.reverse.rightRest = p.leftRest := by
-  induction l generalizing r with
-  | nil => exact rest_noCols r
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩
-    · simp only [reverse, leftRest, rightRest, (rest_skipCol x p.reverse).1,
-        (rest_skipCol x p.reverse).2, (ih p).1, (ih p).2, and_self]
-    · simpa only [reverse, leftRest, rightRest, (rest_pairAt x j p.reverse).1,
-        (rest_pairAt x j p.reverse).2] using ih p
-
-/-- Exchanging the two blocks preserves the unmatched right fields as the new left word. -/
-@[simp] theorem leftRest_reverse {l r : List α} (p : Matching l r) :
-    p.reverse.leftRest = p.rightRest := (rest_reverse p).1
-
-/-- Exchanging the two blocks preserves the unmatched left fields as the new right word. -/
-@[simp] theorem rightRest_reverse {l r : List α} (p : Matching l r) :
-    p.reverse.rightRest = p.leftRest := (rest_reverse p).2
-
-end Fermion.Matching
-
-end
-
-section -- Fermion/WickReversalSign
-
-/-! # Signs of Wick contractions under exchange of the blocks -/
-
-namespace Fermion.Matching
-
-variable {α k : Type*} [CommRing k]
-
-/-- The number of contracted pairs. -/
-def edges : {l r : List α} → Matching l r → ℕ
-  | [], _, _ => 0
-  | _ :: _, _, .inl p => edges p
-  | _ :: _, _, .inr ⟨_,p⟩ => edges p + 1
-
-theorem edges_le {l r : List α} (p : Matching l r) : edges p ≤ l.length ∧ edges p ≤ r.length := by
-  induction l generalizing r with
-  | nil => simp [edges]
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩
-    · have := ih p
-      simp only [edges, List.length_cons]
-      omega
-    · have h := ih p
-      rw [List.length_eraseIdx_of_lt j.isLt] at h
-      have := j.isLt
-      simp only [edges, List.length_cons]
-      omega
-
-@[simp] theorem edges_skipCol (x : α) {l r : List α} (p : Matching l r) :
-    edges (skipCol x p) = edges p := by
-  induction l generalizing r with
-  | nil => rfl
-  | cons y l ih =>
-    rcases p with p | ⟨j,p⟩ <;> simp [skipCol, edges, ih]
-
-@[simp] theorem edges_pairAt (x : α) {l r : List α} (j : Fin l.length)
-    (p : Matching (l.eraseIdx j.val) r) : edges (pairAt x j p) = edges p + 1 := by
-  induction l generalizing r with
-  | nil => exact Fin.elim0 j
-  | cons y l ih =>
-    obtain ⟨_|j,hj⟩ := j
-    · rfl
-    · change Matching (y :: l.eraseIdx j) r at p
-      rcases p with p | ⟨k,p⟩ <;> simp [pairAt, edges, ih]
-
-@[simp] theorem edges_noCols (l : List α) : edges (noCols l) = 0 := by
-  induction l <;> simp [noCols, edges, *]
-
-@[simp] theorem edges_reverse {l r : List α} (p : Matching l r) : edges (reverse p) = edges p := by
-  induction l generalizing r with
-  | nil => simp [reverse, edges]
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩ <;> simp [reverse, edges, ih]
-
-theorem weight_skipCol (κ : α → α → k) (x : α) {l r : List α} (p : Matching l r) :
-    weight κ (skipCol x p) = (-1 : k) ^ edges p * weight κ p := by
-  induction l generalizing r with
-  | nil => simp [weight, edges]
-  | cons y l ih =>
-    rcases p with p | ⟨j,p⟩
-    · simp [skipCol, weight, edges, ih]
-    · simp only [skipCol, weight, edges, Fin.val_succ, List.getElem_cons_succ,
-        List.eraseIdx_cons_succ, ih, pow_succ]
-      ring
-
-theorem weight_pairAt (κ : α → α → k) (x : α) {l r : List α} (j : Fin l.length)
-    (p : Matching (l.eraseIdx j.val) r) :
-    weight κ (pairAt x j p) = (-1 : k) ^ (l.length - (j.val + 1)) * κ l[j.val] x * weight κ p := by
-  induction l generalizing r with
-  | nil => exact Fin.elim0 j
-  | cons y l ih =>
-    obtain ⟨_|j,hj⟩ := j
-    · simp [pairAt, weight]
-    · change Matching (y :: l.eraseIdx j) r at p
-      have hlt : j < l.length := Nat.lt_of_succ_lt_succ hj
-      have hlen : l.length = (l.eraseIdx j).length + 1 := by
-        rw [List.length_eraseIdx_of_lt hlt]; omega
-      rcases p with p | ⟨t,p⟩
-      · simp [pairAt, weight, ih]
-      · simp only [pairAt, weight, Fin.val_succ, List.getElem_cons_succ, List.length_cons,
-          Nat.add_sub_add_right, List.eraseIdx_cons_succ, ih, pow_succ]
-        rw [show (-1 : k)^l.length = (-1)^(l.eraseIdx j).length * (-1) by rw [hlen, pow_succ]]
-        ring
-
-@[simp] theorem weight_noCols (κ : α → α → k) (l : List α) : weight κ (noCols l) = 1 := by
-  induction l <;> simp [noCols, weight, *]
-
-private theorem sign_skip {l r q : ℕ} (hl : q ≤ l) (hr : q ≤ r) :
-    (-1 : k)^q * (-1)^(l*r + (l-q)*(r-q)) =
-      (-1)^((l+1)*r + (l+1-q)*(r-q)) := by
-  rw [← pow_add, neg_one_pow_eq_pow_mod_two, neg_one_pow_eq_pow_mod_two (R := k) ((l+1)*r + _)]
-  congr 1
-  rw [show l+1-q = (l-q)+1 by omega, Nat.add_mul, Nat.add_mul]
-  simp only [one_mul]
-  omega
-
-private theorem sign_pair {l r q j : ℕ} (hj : j ≤ r) :
-    ((-1 : k)^(r-j) * (-1)) * (-1)^(l*r + (l-q)*(r-q)) =
-      (-1)^((l+1)*(r+1) + (l-q)*(r-q)) * ((-1)^l * (-1)^j) := by
-  rw [← pow_succ, ← pow_add, ← pow_add, ← pow_add, neg_one_pow_eq_pow_mod_two,
-    neg_one_pow_eq_pow_mod_two (R := k) ((l+1)*(r+1) + (l-q)*(r-q) + _)]
-  congr 1
-  simp only [Nat.add_mul, Nat.mul_add, one_mul, mul_one]
-  omega
-
-/-- In the reversed term each edge has been reoriented. With a minus sign
-on that reversed kernel, the remaining sign is the product of the original
-block-exchange sign and the sign exchanging the two blocks of unpaired fields. -/
-theorem weight_reverse (κ : α → α → k) {l r : List α} (p : Matching l r) :
-    weight (fun x y ↦ -κ y x) (reverse p) =
-      (-1 : k)^(l.length*r.length + (l.length-edges p)*(r.length-edges p)) * weight κ p := by
-  induction l generalizing r with
-  | nil => simp [reverse, weight, edges]
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩
-    · simp only [reverse, weight_skipCol, edges_reverse, ih, edges, weight, List.length_cons,
-        ← mul_assoc, sign_skip (edges_le p).1 (edges_le p).2]
-    · simp only [reverse, weight_pairAt, ih, edges, weight, List.length_cons]
-      let t := (r.eraseIdx j.val).length
-      have ht : r.length = t + 1 := by
-        dsimp [t]
+    rw [wickSum_cons, wickSum_normal_cons, ih]
+    simp_rw [ih]
+    conv_rhs =>
+      rw [normal, List.length_cons, Nat.succ_mul, pow_add, mul_add, smul_add, ← mul_assoc,
+        mul_smul, ← smul_mul_assoc, normal_mul_creator C A κ hac hcc, add_mul, smul_add,
+        mul_assoc, ← mul_smul_comm]
+    rw [add_right_comm]
+    congr 1
+    · congr 1
+      unfold contractions
+      rw [Finset.sum_mul, Finset.smul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      have h : r.length = (r.eraseIdx j.val).length + 1 := by
         rw [List.length_eraseIdx_of_lt j.isLt]
         have := j.isLt
         omega
-      have hj : j.val ≤ t := by have := j.isLt; omega
-      have he := sign_pair (k := k) (l := l.length) (q := edges p) hj
-      have hr : r.length - (j.val+1) = t-j.val := by omega
-      have hb : r.length - (edges p+1) = t-edges p := by omega
-      rw [hr, hb, Nat.add_sub_add_right]
-      rw [show (l.length+1)*r.length = (l.length+1)*(t+1) by rw [ht]]
-      change (-1 : k) ^ (t-↑j) * -κ x r[↑j] *
-          ((-1) ^ (l.length*t + (l.length-edges p)*(t-edges p)) * weight κ p) = _
-      linear_combination he * κ x r[↑j] * weight κ p
+      rw [smul_mul_assoc, smul_smul, smul_smul]
+      congr 1
+      have hc := congrArg (l.length * ·) h
+      rw [Nat.mul_succ] at hc
+      rw [hc, pow_add]
+      ring
+    · rw [mul_smul_comm, ← mul_assoc, smul_mul_assoc, smul_smul, smul_smul]
+      congr 1
+      ring
 
-end Fermion.Matching
-
-end
-
-section -- Fermion/WickResidualLength
-
-/-! # Lengths of the unmatched Wick blocks -/
-
-namespace Fermion.Matching
-
-variable {α : Type*}
-
-private theorem length_rest_add_edges {l r : List α} (p : Matching l r) :
-    p.leftRest.length + p.edges = l.length ∧ p.rightRest.length + p.edges = r.length := by
-  induction l generalizing r with
-  | nil => simp [leftRest, rightRest, edges]
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩
-    · obtain ⟨hl, hr⟩ := ih p
-      simp only [leftRest, rightRest, edges, List.length_cons]
-      omega
-    · obtain ⟨hl, hr⟩ := ih p
-      rw [List.length_eraseIdx_of_lt j.isLt] at hr
-      have := j.isLt
-      simp only [leftRest, rightRest, edges, List.length_cons]
-      omega
-
-theorem leftRest_length {l r : List α} (p : Matching l r) :
-    p.leftRest.length = l.length - p.edges := by
-  have := (length_rest_add_edges p).1
-  omega
-
-theorem rightRest_length {l r : List α} (p : Matching l r) :
-    p.rightRest.length = r.length - p.edges := by
-  have := (length_rest_add_edges p).2
-  omega
-
-end Fermion.Matching
-
-end
-
-section -- Fermion/WickReversalEquiv
-
-/-! # Reversing a partial Wick matching twice -/
-
-namespace Fermion.Matching
-
-variable {α : Type*}
-
-@[simp] theorem reverse_skipCol (x : α) (l r : List α) (p : Matching l r) :
-    reverse (skipCol x p) = (.inl (reverse p) : Matching (x :: r) l) := by
-  induction l generalizing r with
-  | nil => rfl
-  | cons y l ih =>
-    rcases p with p | ⟨j,p⟩
-    · simp only [skipCol, reverse, ih]; rfl
-    · exact (congrArg (pairAt (l := x :: r) (r := l) y j.succ) (ih _ p)).trans rfl
-
-@[simp] theorem reverse_pairAt (x : α) (l r : List α) (j : Fin l.length)
-    (p : Matching (l.eraseIdx j.val) r) :
-    reverse (pairAt x j p) = (.inr ⟨j, reverse p⟩ : Matching (x :: r) l) := by
-  induction l generalizing r with
-  | nil => exact Fin.elim0 j
-  | cons y l ih =>
-    obtain ⟨j, hj⟩ := j
-    cases j with
-    | zero => rfl
-    | succ j =>
-      change Matching (y :: l.eraseIdx j) r at p
-      rcases p with p | ⟨k,p⟩
-      · simp only [pairAt, reverse, skipCol, ih]
-        rfl
-      · exact (congrArg (pairAt (l := x :: r) (r := l) y k.succ)
-          (ih _ ⟨j, Nat.lt_of_succ_lt_succ hj⟩ p)).trans rfl
-
-@[simp] theorem reverse_reverse (l r : List α) (p : Matching l r) : reverse (reverse p) = p := by
-  induction l generalizing r with
-  | nil => exact Subsingleton.elim (α := Unit) _ _
-  | cons x l ih =>
-    rcases p with p | ⟨j,p⟩
-    · simp only [reverse, reverse_skipCol, ih]; rfl
-    · simp only [reverse, reverse_pairAt, ih]; rfl
-
-/-- Interchanging blocks induces a bijection on all partial Wick matchings. -/
-def reverseEquiv (l r : List α) : Matching l r ≃ Matching r l where
-  toFun := reverse
-  invFun := reverse
-  left_inv := reverse_reverse l r
-  right_inv := reverse_reverse r l
-
-end Fermion.Matching
-
-end
-
-section -- Fermion/WickReversalTerms
-
-/-! # Block exchange in the Wick expansion -/
-
-namespace Fermion
-
-variable {α k E : Type*} [CommRing k] [Ring E] [Algebra k E]
-variable (C A : α → E)
-variable (hcc : ∀ x y, C x * C y + C y * C x = 0)
-variable (haa : ∀ x y, A x * A y + A y * A x = 0)
-
-include hcc haa in
-/-- With the kernel reoriented, each reversed term equals its forward term
-times the sign of the block interchange. -/
-theorem wickTerm_reverse (κ : α → α → k) {l r : List α} (p : Matching l r) :
-    p.reverse.weight (fun x y ↦ -κ y x) • normal k C A p.reverse.residual =
-      (-1 : k)^(l.length*r.length) • (p.weight κ • normal k C A p.residual) := by
-  rw [Matching.weight_reverse, p.reverse.residual_eq_append, p.residual_eq_append,
-    Matching.leftRest_reverse, Matching.rightRest_reverse,
-    normal_append_swap k C A hcc haa p.leftRest p.rightRest, p.leftRest_length, p.rightRest_length,
-    pow_add, smul_smul, smul_smul]
-  congr 1
-  ring
-
-include hcc haa in
-/-- Reindexing by the reversed matching exchanges the Wick sums with the
-single sign for swapping the original blocks. -/
-theorem wickSum_reverse (κ : α → α → k) (l r : List α) :
-    wickSum (fun x y ↦ -κ y x) (normal k C A) r l =
-      (-1 : k)^(l.length*r.length) • wickSum κ (normal k C A) l r := by
-  unfold wickSum
-  rw [Finset.smul_sum, ← (Matching.reverseEquiv l r).sum_comp]
-  apply Finset.sum_congr rfl
-  intro p _
-  exact wickTerm_reverse C A hcc haa κ p
 
 end Fermion
 

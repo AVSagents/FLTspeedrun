@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationChart
 
 @[expose] public section
@@ -35,15 +35,6 @@ def Recovers (c : Chart L) (x : ∀ i, Samples L → X i) : Prop :=
 /-- Lift a chart value to the sample space. -/
 def lift (c : Chart L) (x : ∀ i, c.C i → X i) (i : ι) (ω : Samples L) : X i :=
   x i (c.proj.map i ω)
-
-theorem eval_lift (c : Chart L) (x : ∀ i, c.C i → X i) :
-    c.eval (c.lift x) = x := by funext; simp [eval, lift]
-
-theorem recovers_lift (c : Chart L) (x : ∀ i, c.C i → X i) :
-    c.Recovers (c.lift x) := by
-  unfold Recovers
-  rw [eval_lift]
-  exact .of_forall fun _ _ => rfl
 
 end Saturation.Chart
 

@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Value
 public import Mathlib.NumberTheory.Padics.Complex
@@ -10,8 +10,8 @@ import Mathlib.NumberTheory.ClassNumber.AdmissibleAbs
 
 * `PPlace.ofHom` for an embedding into any ultrametric field over ℚ_p.
 * Normed ℚ_p-algebra and finite dimensionality.
-* Local-global correspondence of embeddings.
-* `PPlace.finrank` and `PPlace.card_fiber` both giving the degree `e f`,
+* A chosen embedding of the completion into an algebraic closure.
+* `PPlace.card_fiber` giving the degree `e f`,
   proved by applying the norm to a generator of a principal power of a
   prime ideal.
 -/
@@ -126,29 +126,8 @@ instance : FiniteDimensional ℚ_[p] v.place.Completion := by
   · intro y
     exact ⟨⟨_, h y⟩, rfl⟩
 
-instance proper : ProperSpace v.place.Completion :=
-  FiniteDimensional.proper ℚ_[p] _
-
 lemma continuous_algHom (τ : v.place.Completion →ₐ[ℚ_[p]] F) : Continuous τ :=
   τ.toLinearMap.continuous_of_finiteDimensional
-
-lemma exists_extension (σ : K →+* F) (h : ofHom p σ = v) :
-    ∃ τ : v.place.Completion →ₐ[ℚ_[p]] F, ∀ x, τ (algebraMap K _ x) = σ x := by
-  obtain ⟨E, fd, hE⟩ := exists_intermediate p σ
-  have : CompleteSpace E := FiniteDimensional.complete ℚ_[p] _
-  let f := σ.codRestrict E hE
-  have hf (x) : ‖f x‖ = v.place.abv x := ((ofHom_eq_iff σ v).mp h x)
-  let g := E.val.toRingHom.comp (v.place.extend f hf)
-  have hg : Continuous g :=
-    continuous_subtype_val.comp (v.place.extend_isometry f hf).continuous
-  have : CharZero F := (RingHom.charZero_iff σ.injective).mp inferInstance
-  have comm (r : ℚ_[p]) : g (algebraMap ℚ_[p] _ r) = algebraMap ℚ_[p] F r := by
-    refine (Padic.denseRange_ratCast p).induction_on r ?_ ?_
-    · exact isClosed_eq (hg.comp (continuous_algebraMap ..)) (continuous_algebraMap ..)
-    · intro q
-      simp
-  refine ⟨{ g with commutes' := comm }, fun x => ?_⟩
-  exact congrArg Subtype.val (v.place.extend_apply f hf x)
 
 lemma ofHom_restrict (τ : v.place.Completion →ₐ[ℚ_[p]] F) :
     ofHom p (τ.toRingHom.comp (algebraMap K _)) = v := by
@@ -162,35 +141,14 @@ lemma ofHom_restrict (τ : v.place.Completion →ₐ[ℚ_[p]] F) :
   rw [abv_ofHom, ← tendsto_pow_atTop_nhds_zero_iff_norm_lt_one]
   simpa [Function.comp_def] using ((v.continuous_algHom τ).tendsto 0).comp hy
 
-lemma algHom_ext {τ₁ τ₂ : v.place.Completion →ₐ[ℚ_[p]] F}
-    (h : ∀ x : K, τ₁ (algebraMap K _ x) = τ₂ (algebraMap K _ x)) :
-    τ₁ = τ₂ :=
-  DFunLike.coe_injective <| v.place.denseRange_algebraMap.equalizer
-    (v.continuous_algHom _) (v.continuous_algHom _) (funext h)
+/-- A chosen embedding of the completion into an algebraic closure of ℚ_p. -/
+def lift : v.place.Completion →ₐ[ℚ_[p]] PadicAlgCl p := IsAlgClosed.lift
 
-/-- Extend a field embedding to a completion. -/
-def extension (σ : K →+* F) (h : ofHom p σ = v) :
-    v.place.Completion →ₐ[ℚ_[p]] F :=
-  (v.exists_extension σ h).choose
-
-@[simp] lemma extension_apply (σ : K →+* F) (h : ofHom p σ = v) (x) :
-    v.extension σ h (algebraMap K _ x) = σ x :=
-  (v.exists_extension σ h).choose_spec x
-
-variable (F) in
-def extensionEquiv :
-    {σ : K →+* F // ofHom p σ = v} ≃ (v.place.Completion →ₐ[ℚ_[p]] F) where
-  toFun σ := v.extension σ.val σ.property
-  invFun τ := ⟨_, v.ofHom_restrict τ⟩
-  left_inv _ := Subtype.ext (RingHom.ext (v.extension_apply _ _))
-  right_inv _ := v.algHom_ext (v.extension_apply _ _)
-
-/-- A chosen embedding into an algebraic closure of ℚ_p. -/
-def embedding : K →+* PadicAlgCl p :=
-  ((v.extensionEquiv _).symm IsAlgClosed.lift).val
+/-- Restrict the chosen embedding to the number field. -/
+def embedding : K →+* PadicAlgCl p := v.lift.toRingHom.comp (algebraMap K _)
 
 @[simp] lemma ofHom_embedding : ofHom p v.embedding = v :=
-  ((v.extensionEquiv _).symm IsAlgClosed.lift).property
+  v.ofHom_restrict v.lift
 
 @[simp] lemma ofEmb_embedding : ofEmb v.embedding = v := v.ofHom_embedding
 
@@ -283,10 +241,6 @@ lemma card_fiber (F : Type*) [NormedField F] [NormedAlgebra ℚ_[p] F]
       rw [← Algebra.coe_norm_int, map_intCast, hz, ← Ideal.absNorm_span_singleton, hx, map_pow,
         Nat.cast_pow, norm_pow, hq, v.val.abv_of_span_eq_pow hx, inv_pow, inv_pow,
         ← v.val.step_pow_deg, ← pow_mul, ← pow_mul, mul_comm]
-
-lemma finrank : Module.finrank ℚ_[p] v.place.Completion = v.val.deg := by
-  rw [← v.card_fiber (PadicAlgCl p), Nat.card_congr (v.extensionEquiv _),
-    Nat.card_eq_fintype_card, AlgHom.card]
 
 end PPlace
 

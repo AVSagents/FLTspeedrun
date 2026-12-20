@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Soup
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -21,31 +21,19 @@ variable (s : Scale)
 
 theorem neighbor_induct {P : s.pid → Prop} (p : s.pid) (base : P p)
     (step : ∀ q i, P q → P (s.neighbor q i)) (q : s.pid) : P q := by
-  suffices h : ∀ (t : Finset (Fin s.L)) (q : s.pid), (∀ i ∉ t, q i = p i) → P q from
-    h Finset.univ q (by simp)
+  suffices h : ∀ t : Finset (Fin s.L), P (fun i => if i ∈ t then q i else p i) by
+    simpa using h Finset.univ
   intro t
   induction t using Finset.induction_on with
-  | empty =>
-    intro q h
-    rwa [show q = p by funext i; exact h i (by simp)]
-  | @insert i t _ ih =>
-    intro q h
-    by_cases hq : q i = p i
-    · refine ih q (fun j hj => ?_)
-      by_cases e : j = i
-      · exact e.symm ▸ hq
-      · exact h j (by simp [hj,e])
-    · rw [← s.neighbor_neighbor q i]
-      apply step
-      apply ih
-      intro j hj
-      by_cases e : j = i
-      · subst j
-        unfold neighbor
-        rw [ite_eq_left rfl]
-        revert hq
-        cases q i <;> cases p i <;> simp
-      · simpa [neighbor,e] using h j (by simp [hj,e])
+  | empty => simpa using base
+  | @insert i t hi ih =>
+    by_cases h : q i = p i
+    · convert ih using 1
+      funext j
+      by_cases e : j = i <;> simp [e,h]
+    · convert step _ i ih using 1
+      funext j
+      by_cases e : j = i <;> simp [neighbor,e,hi,Bool.eq_not_of_ne h]
 
 theorem neighbor_const {α : Type*} (f : s.pid → α)
     (h : ∀ p i, f (s.neighbor p i) = f p) (p q : s.pid) : f p = f q :=
@@ -161,10 +149,7 @@ private theorem area_rev_neg {n : ℕ} (f g : Fin n → Plane)
     · simp
     intro i h₁ h₂
     rw [List.getElem_reverse, List.getElem_ofFn, List.getElem_map, List.getElem_ofFn, ← h]
-    congr 1
-    ext
-    simp [Fin.rev]
-    omega
+    exact congrArg g (Fin.ext (by simp [Fin.rev]; omega))
   rw [← neg_neg (area (List.ofFn g)), ← area_reverse, he, area_map_neg]
 
 

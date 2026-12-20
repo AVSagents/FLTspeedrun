@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeLinear
 
 @[expose] public section
@@ -66,31 +66,6 @@ theorem has_sup' {κ : Type*} {d : Finset κ} {hd : d.Nonempty} {P : κ → Prob
   | singleton => simp
   | cons j d hj hd ih => rw [Finset.sup'_cons hd, has_sup, ih]; simp
 
-theorem has_inf' {κ : Type*} {d : Finset κ} {hd : d.Nonempty} {P : κ → Probe L I X} :
-    W.Has (d.inf' hd P) x ↔
-      ∃ y : κ → W.Val X, (∀ j ∈ d, W.Has (P j) (y j)) ∧ ∑ j ∈ d, y j = x := by
-  constructor
-  · induction hd using Finset.Nonempty.cons_induction generalizing x with
-    | singleton =>
-        rw [Finset.inf'_singleton]
-        exact fun h => ⟨fun _ => x, by simpa, by simp⟩
-    | cons j d hj hd ih =>
-        rw [Finset.inf'_cons hd, has_inf]
-        rintro ⟨y,hy,hz⟩
-        obtain ⟨z,hz,hs⟩ := ih hz
-        have he (k) (hk : k ∈ d) : Function.update z j y k = z k :=
-          Function.update_of_ne (by rintro rfl; contradiction) _ _
-        refine ⟨Function.update z j y, ?_, ?_⟩
-        · intro k hk
-          rcases Finset.mem_cons.mp hk with rfl|hk'
-          · simpa
-          · rw [he k hk']
-            exact hz k hk'
-        · rw [Finset.sum_cons, Function.update_self, Finset.sum_congr rfl he, hs,
-            add_sub_cancel]
-  · rintro ⟨y,hy,rfl⟩
-    exact has_sum fun j hj => (hy j hj).mono (Finset.inf'_le _ hj)
-
 end World
 
 namespace Probe
@@ -109,8 +84,6 @@ theorem modular (Q : Probe L I X) (h : P ≤ R) :
   exact has_inf.mpr ⟨y, has_sup.mpr ⟨by simpa using hp.sub (hz.mono h), hy⟩, hz⟩
 
 theorem ask_id (P Q : Probe L I X) : P.ask Q (fun _ => .id _) = P ⊔ Q := rfl
-
-theorem tr_id (P Q : Probe L I X) : P.tr Q (fun _ => .id _) = P ⊓ Q := rfl
 
 end Probe
 end OAI.NumberTheory.Beal.ProbeCalculus

@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Abel
@@ -52,17 +52,11 @@ structure Routing (G : Map V) (l : List (Dart V)) where
 private theorem exists_assign {α : Type} {l : List α} (hl : l.Nodup)
     (u : List Plane) (hu : u.length = l.length) : ∃ f, l.map f = u := by
   classical
-  induction l generalizing u with
-  | nil => cases u <;> simp_all
-  | cons a l ih =>
-    obtain ⟨ha,hl⟩ := List.nodup_cons.mp hl
-    cases u with
-    | nil => simp at hu
-    | cons p u =>
-      obtain ⟨f,rfl⟩ := ih hl u (by simpa using hu)
-      refine ⟨fun b => if b = a then p else f b, ?_⟩
-      rw [List.map_cons, ite_eq_left rfl]
-      exact congrArg _ (List.map_congr_left fun b hb => ite_eq_right (by rintro rfl; contradiction))
+  refine ⟨Function.extend l.get (u.get ∘ Fin.cast hu.symm) 0, ?_⟩
+  apply List.ext_get (by simp [hu])
+  intro j h h'
+  rw [List.get_eq_getElem, List.getElem_map]
+  exact hl.injective_get.extend_apply _ _ ⟨j,hu ▸ h'⟩
 
 theorem Routing.openLift {l : List (Dart V)} (r : G.Routing l) (hl : l.Nodup) :
     G.OpenLift l := by
@@ -160,19 +154,15 @@ private def setEdge (d e : Dart V) (l : List (Dart V)) : Endo V where
   toFun x a :=
     if a = d then -(l.map x).sum else if a = e then (l.map x).sum else x a
   map_add' x y := by
+    funext a
     have h : (l.map (x+y)).sum = (l.map x).sum + (l.map y).sum := List.sum_map_add
-    funext a
     simp only [Pi.add_apply, h]
-    split
-    · abel
-    · split <;> rfl
+    split_ifs <;> simp [add_comm]
   map_smul' c x := by
-    have h : (l.map (c • x)).sum = c • (l.map x).sum := List.sum_map_mul_left ..
     funext a
+    have h : (l.map (c • x)).sum = c • (l.map x).sum := List.sum_map_mul_left ..
     simp only [Pi.smul_apply, h, RingHom.id_apply]
-    split
-    · rw [smul_neg]
-    · split <;> rfl
+    split_ifs <;> simp
 
 private theorem Partial.insert (d e : Dart V) (hflip : G.flip d = e)
     (hout : e.1 ∉ s)
@@ -241,15 +231,10 @@ private theorem Partial.insert (d e : Dart V) (hflip : G.flip d = e)
   · intro x a hx
     refine hs.neg (z x) a ?_
     rw [ze, ze]
-    by_cases had : a = d
-    · subst a
-      simp [hflip,hne]
-    by_cases hae : a = e
-    · subst a
-      simp [hflip',hne]
-    have nd : G.flip a ≠ d := fun h => hae (G.involutive.injective (h.trans hflip'.symm))
-    have ne : G.flip a ≠ e := fun h => had (G.involutive.injective (h.trans hflip.symm))
-    simp [had,hae,nd,ne,hx]
+    have hd : G.flip a = d ↔ a = e := G.involutive.eq_iff.trans (by rw [hflip])
+    have he : G.flip a = e ↔ a = d := G.involutive.eq_iff.trans (by rw [hflip'])
+    simp only [hd, he, hx]
+    split_ifs <;> simp_all only [neg_neg]
   · intro x hx v hv
     rcases Finset.mem_insert.mp hv with rfl|h
     · exact he.sum _ (uke _ hx) _ (Finset.mem_singleton_self _)
@@ -499,18 +484,11 @@ theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited
       exact List.mem_map.mpr ⟨(⟨d.1,eq⟩, d.2), (mem _ _).mpr hd, eq'⟩
   let r (i) : (H i).Routing (b i) := (routing i).some
   let inpt (i) (x : I → I → ℚ) (d) := x i (tgt i d)
-  let piece (i) : (I → I → ℚ) →ₗ[ℚ] Dart (W i) → ℚ := {
-    toFun := fun x => (r i).route (inpt i x)
-    map_add' := fun x y => (r i).route.map_add (inpt i x) (inpt i y)
-    map_smul' := fun c x => (r i).route.map_smul c (inpt i x)
-  }
-
+  let piece (i) : (I → I → ℚ) →ₗ[ℚ] Dart (W i) → ℚ := (r i).route.comp
+    (⟨⟨inpt i, fun _ _ => rfl⟩, fun _ _ => rfl⟩ : (I → I → ℚ) →ₗ[ℚ] Dart (W i) → ℚ)
   let mk (d : Dart V) : Dart (W (p d.1)) := (⟨_,rfl⟩,d.2)
-  let liftX : (I → I → ℚ) →ₗ[ℚ] Dart V → ℚ := {
-    toFun := fun x d => piece _ x (mk d)
-    map_add' := fun x y => funext fun d => congrFun ((piece _).map_add x y) (mk d)
-    map_smul' := fun c x => funext fun d => congrFun ((piece _).map_smul c x) (mk d)
-  }
+  let liftX : (I → I → ℚ) →ₗ[ℚ] Dart V → ℚ := LinearMap.pi fun d =>
+    (LinearMap.proj (mk d)).comp (piece _)
   have restrict x i d : liftX x (emb i d) = piece i x d := by
     obtain ⟨⟨v,hv⟩,q⟩ := d
     subst i
@@ -615,13 +593,9 @@ private theorem colors_count (i a b : I) (ia : i ≠ a) (ib : i ≠ b) (ab : a �
         (c i = d i ∧ c a = d a ∧ c b = d b) ∧ force c = force d := by
       simpa [f] using h
     funext j
-    by_cases ji : j = i
-    · rwa [ji]
-    by_cases ja : j = a
-    · rwa [ja]
-    by_cases jb : j = b
-    · rwa [jb]
-    simpa [force,ji,ja,jb] using congrFun he j
+    have e := congrFun he j
+    simp only [force] at e
+    grind
   simpa [Fintype.card_subtype, success] using Fintype.card_le_of_injective f inj
 
 
@@ -665,38 +639,26 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ}
   have ab : a ≠ b := by rintro rfl; simp [g] at bl
   let tail : (Fin (n+1) → ℚ) →ₗ[ℚ] (Fin n → ℚ) :=
     ⟨⟨fun t k => t k.succ, fun _ _ => rfl⟩, fun _ _ => rfl⟩
-  let r' : (Fin (n+1) → ℚ) →ₗ[ℚ] (I → Plane) := {
-    toFun := fun t j =>
-      if j = a then (t 0,0) else if j = b then (0,t 0) else r (tail t) j
-
-    map_add' := by
-      intro t u
-      funext j
-      by_cases ja : j = a <;> by_cases jb : j = b <;> simp [ja,jb,ab.symm,Prod.mk_add_mk]
-    map_smul' := by
-      intro z t
-      funext j
-      by_cases ja : j = a <;> by_cases jb : j = b <;> simp [ja,jb,Prod.smul_mk]
-  }
+  let h₀ : (Fin (n+1) → ℚ) →ₗ[ℚ] ℚ := LinearMap.proj 0
+  let r' : (Fin (n+1) → ℚ) →ₗ[ℚ] (I → Plane) := LinearMap.pi fun j =>
+    if j = a then h₀.prod 0 else if j = b then (0 : _ →ₗ[ℚ] ℚ).prod h₀
+      else (LinearMap.proj j).comp (r.comp tail)
   have at_j t j : r' t j =
-      if j = a then (t 0,0) else if j = b then (0,t 0) else r (tail t) j := rfl
+      if j = a then (t 0,0) else if j = b then (0,t 0) else r (tail t) j := by
+    simp only [r', LinearMap.pi_apply]
+    split_ifs <;> rfl
   have map_eq t : (a::b::l).map (r' t) = (t 0,0) :: (0,t 0) :: l.map (r (tail t)) := by
     have : l.map (r' t) = l.map (r (tail t)) :=
       List.map_congr_left fun j hj => by
-        rw [at_j, ite_eq_right (by rintro rfl; contradiction),
-            ite_eq_right (by rintro rfl; contradiction)]
+        rw [at_j, ite_eq_right (by grind), ite_eq_right (by grind)]
     simp [at_j,ab.symm,this]
   refine ⟨r', ?_, ?_, ?_, ?_, ?_⟩
   · intro t j hj
-    rw [at_j, ite_eq_right (by rintro rfl; contradiction)]
-    split
-    · rfl
-    · exact h.green _ _ hj
+    simp only [at_j, ite_eq_right (show j ≠ a by grind)]
+    split <;> first | rfl | exact h.green _ _ hj
   · intro t j hj
-    rw [at_j, ite_eq_right (show j ≠ b by rintro rfl; contradiction)]
-    split
-    · rfl
-    · exact h.blue _ _ hj
+    simp only [at_j, ite_eq_right (show j ≠ b by grind)]
+    split <;> first | rfl | exact h.blue _ _ hj
   · intro t j hj
     simp only [List.mem_cons, not_or] at hj
     simp [at_j,hj.1,hj.2.1,h.outside _ _ hj.2.2]

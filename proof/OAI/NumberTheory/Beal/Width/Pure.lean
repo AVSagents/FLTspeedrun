@@ -1,8 +1,8 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Gradient
 public import OAI.NumberTheory.Beal.Segre.Read
 public import OAI.NumberTheory.Beal.SectorTap.Interpolation
-import OAI.NumberTheory.Beal.ProbeCalculus.Shift
+import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
 @[expose] public section
 noncomputable section

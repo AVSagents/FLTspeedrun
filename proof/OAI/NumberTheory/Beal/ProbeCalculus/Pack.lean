@@ -1,3 +1,3 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.ProbeCalculus.TensorAction
+module -- Simplified for ShortFLT, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 public import OAI.NumberTheory.Beal.ProbeCalculus.SeriesProducts

@@ -6,7 +6,7 @@ Copyright (c) 2018 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura
 -/
-module
+module -- Specialized for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Rate.Pair
 public meta import OAI.NumberTheory.Beal.Rate.Pair
@@ -157,37 +157,9 @@ private def Binary.insert (s : Expr) (u : Binary) (r x y : Ref) : Build Unit :=
     let b := t[y.idx]!
     ⟨u.op a.b b.b, ap u.lemmaName #[s, x.x, y.x, a.be, b.be, a.pr, b.pr]⟩
 
-private def negU : Unary := ⟨Box.neg, ``Fits.neg, some (Box.neg, ``Fits.neg_back)⟩
+private def negU : Unary := ⟨Box.neg, ``Fits.neg, none⟩
 private def absU : Unary :=
   ⟨Box.abs, ``Fits.abs, some (fun a => ⟨a.u, a.u⟩, ``Fits.abs_back)⟩
-
-/-- Binary expansion of a small bit-length exponent. -/
-private def powNat (s x : Expr) (a : Cert) (n : Nat) : Cert :=
-  if n = 0 then
-    ⟨.one, ap ``Fits.pow_zero #[s, x]⟩
-  else if n = 1 then
-    ⟨a.b, ap ``Fits.pow_one #[s, x, a.be, a.pr]⟩
-  else if n = 2 then
-    ⟨a.b.sq, ap ``Fits.sq #[s, x, a.be, a.pr]⟩
-  else
-    let k := n/2
-    let b := powNat s x a k
-    if n % 2 == 0 then
-      ⟨b.b.sq, ap ``Fits.pow_double #[s, x, mkRawNatLit k, b.be, b.pr]⟩
-    else
-      ⟨b.b.sq.mul a.b,
-        ap ``Fits.pow_odd #[s, x, mkRawNatLit k, a.be, b.be, a.pr, b.pr]⟩
-termination_by n
-decreasing_by omega
-
-private def zpowConst (s x : Expr) (a : Cert) (i : Int) : Cert :=
-  let k := i.natAbs
-  let b := powNat s x a k
-  let args := #[s, x, mkRawNatLit k, b.be, b.pr]
-  if i < 0 then
-    ⟨b.b.inv, ap ``Fits.zpowNeg args⟩
-  else
-    ⟨b.b, ap ``Fits.zpowNat args⟩
 
 private def lit? (e : Expr) : Option Nat :=
   e.nat? <|> e.rawNatLit?
@@ -232,35 +204,18 @@ private def small? (nat : Bool) (e : Expr) : Option Int :=
 private structure Config where
   s : Expr
   Γ : LocalContext
-  -- comparisons by context to chosen scale
-  cmp : Array (Expr × Bool × Expr)
 
-private def Config.rate (cfg : Config) (t : Expr) (i : Int) : Cert := Id.run do
+private def Config.rate (cfg : Config) (t : Expr) (i : Int) : Option Cert := do
   let s := cfg.s
   let k := intExpr i
-  if Box.homeOK i then
-    let tc := wh cfg.Γ t
-    if tc == wh cfg.Γ s then
-      return ⟨Box.home i, ap ``Fits.home #[s, k, truth]⟩
-    for (t', smaller, h) in cfg.cmp do
-      if tc == t' then
-        let args := #[s, t, k, truth, h]
-        return if smaller then
-          ⟨Box.smaller i, ap ``Fits.smaller args⟩
-        else ⟨Box.larger i, ap ``Fits.larger args⟩
-  return ⟨Box.foreign i, ap ``Fits.foreign #[s, t, k]⟩
+  guard (Box.homeOK i && wh cfg.Γ t == wh cfg.Γ s)
+  return ⟨Box.home i, ap ``Fits.home #[s, k, truth]⟩
 
 private inductive Op where
   | known (c : Cert)
   | un (u : Unary) (α : Ty) (x : Expr)
   | bi (u : Binary) (α : Ty) (x y : Expr)
-  | pow (z : Bool) (x : Expr) (i : Int)
   | natCast (x : Expr)
-
-private def powOp (z : Bool) (x k : Expr) : Option Op := do
-  let i ← small? (!z) k
-  guard (i.natAbs ≤ 256)
-  return .pow z x i
 
 private def natLit (s : Expr) (n : Nat) : Op :=
   .known ⟨Box.lit n, ap ``Fits.lit #[s, mkRawNatLit n]⟩
@@ -275,7 +230,7 @@ private def Config.opReal (cfg : Config) (e : Expr) : Option Op := do
     guard (α.isConstOf ``Real && β.isConstOf ``Real)
     return Op.bi ⟨op,lem⟩ .real x y
   match_expr (meta := false) e with
-  | Rate.r t k => return .known (cfg.rate t (← small? false k))
+  | Rate.r t k => return .known (← cfg.rate t (← small? false k))
   | Nat.cast _ _ x => return .natCast x
   | Neg.neg _ _ x => return .un negU .real x
   | HMul.hMul α β _ _ x y => bi Box.mul ``Fits.mul α β x y
@@ -283,55 +238,29 @@ private def Config.opReal (cfg : Config) (e : Expr) : Option Op := do
   | HSub.hSub α β _ _ x y => bi Box.sub ``Fits.sub α β x y
   | HDiv.hDiv α β _ _ x y => bi Box.div ``Fits.div α β x y
   | Max.max _ _ x y => return .bi ⟨Box.max, ``Fits.max⟩ .real x y
-  | Min.min _ _ x y => return .bi ⟨Box.min, ``Fits.min⟩ .real x y
   | Inv.inv _ _ x =>
-    return .un ⟨Box.inv, ``Fits.inv, some (Box.inv, ``Fits.inv_back)⟩ .real x
+    return .un ⟨Box.inv, ``Fits.inv, none⟩ .real x
   | abs _ _ _ x => return .un absU .real x
   | Norm.norm α _ x =>
     guard (α.isConstOf ``Real)
     return .un absU .real x
   | Real.exp x =>
-    return .un ⟨Box.exp, ``Fits.exp, some (Box.log, ``Fits.exp_back)⟩ .real x
+    return .un ⟨Box.exp, ``Fits.exp, none⟩ .real x
   | Real.log x =>
-    let back (b : Box) := let u := b.exp.u; Box.mk u u
-    return .un ⟨Box.log, ``Fits.log, some (back, ``Fits.log_back)⟩ .real x
+    return .un ⟨Box.log, ``Fits.log, none⟩ .real x
   | Real.sqrt x => return .un ⟨Box.sqrt, ``Fits.sqrt, none⟩ .real x
   | HPow.hPow α β _ _ x k =>
-    guard (α.isConstOf ``Real)
-    guard (β.isConstOf ``Nat || β.isConstOf ``Int)
-    powOp (β.isConstOf ``Int) x k
+    guard (α.isConstOf ``Real && β.isConstOf ``Nat && lit? k == some 2)
+    return .un ⟨Box.sq, ``Fits.sq, none⟩ .real x
   | _ => none
 
 private def Config.opNat (cfg : Config) (e : Expr) : Option Op := do
   if let some n := lit? e then return natLit cfg.s n
-  let bi (op : Box → Box → Box) (lem : Name) (α β x y : Expr) := do
-    guard (α.isConstOf ``Nat && β.isConstOf ``Nat)
-    return Op.bi ⟨op,lem⟩ .nat x y
   match_expr (meta := false) e with
   | Rate.n t k =>
-    let b := cfg.rate t (← small? true k)
+    let b ← cfg.rate t (← small? true k)
     return .known ⟨b.b, ap ``Fits.viaN #[cfg.s, t, k, b.be, b.pr]⟩
-  | Rate.base t =>
-    let b := cfg.rate t 1
-    return .known ⟨b.b, ap ``Fits.viaBase #[cfg.s, t, b.be, b.pr]⟩
   | Nat.zero => return natLit cfg.s 0
-  | Nat.succ x =>
-    return .un ⟨(fun a => a.add .one), ``Fits.natSucc, none⟩ .nat x
-  | HMul.hMul α β _ _ x y => bi Box.mul ``Fits.natMul α β x y
-  | HAdd.hAdd α β _ _ x y => bi Box.add ``Fits.natAdd α β x y
-  | HSub.hSub α β _ _ x y => bi (fun a b => (a.sub b).max .zero) ``Fits.natSub α β x y
-  | HDiv.hDiv α β _ _ x y => bi (fun a b => (a.div b).floor) ``Fits.natDiv α β x y
-  | Max.max _ _ x y => return .bi ⟨Box.max, ``Fits.natMax⟩ .nat x y
-  | Min.min _ _ x y => return .bi ⟨Box.min, ``Fits.natMin⟩ .nat x y
-  | Nat.floor α _ _ _ x =>
-    guard (α.isConstOf ``Real)
-    return .un ⟨Box.floor, ``Fits.floor, none⟩ .real x
-  | Nat.ceil α _ _ _ x =>
-    guard (α.isConstOf ``Real)
-    return .un ⟨Box.ceil, ``Fits.ceil, none⟩ .real x
-  | HPow.hPow α β _ _ x k =>
-    guard (α.isConstOf ``Nat && β.isConstOf ``Nat)
-    powOp false x k
   | _ => none
 
 private def Config.op (cfg : Config) : Ty → Expr → Option Op
@@ -365,21 +294,6 @@ private def Config.parse (cfg : Config) : Nat → Ty → Expr → Build Ref
       let ry ← cfg.parse k α y
       let r ← node s ty e
       b.insert s r rx ry
-      pure r
-    | some (.pow z x i) =>
-      let rx ← cfg.parse k ty x
-      let r ← node s ty e
-      match ty with
-      | .real =>
-        if z then
-          addRule r (fun t => zpowConst s x t[rx.idx]! i)
-        else
-          addRule r (fun t => powNat s x t[rx.idx]! i.toNat)
-      | .nat =>
-        addRule r fun t =>
-          let n := i.toNat
-          let p := powNat s (Ty.nat.embed x) t[rx.idx]! n
-          ⟨p.b, ap ``Fits.natPow #[s, x, mkRawNatLit n, p.be, p.pr]⟩
       pure r
     | none => node s ty e
     return { r with x := e0 }
@@ -429,20 +343,6 @@ private def collect (Γ : LocalContext) : Nat → Expr → Expr → Array Hint �
       match ineq? e with
       | some c => hs.push ⟨c,h⟩
       | none => hs
-
-private def mkConfig (Γ : LocalContext) (s : Expr) (hs : Array Hint) : Config :=
-  let s' := wh Γ s
-  ⟨s, Γ, hs.filterMap fun h => do
-    guard (h.c.α.isConstOf ``Rate)
-    let .le := h.c.rel | none
-    let x := wh Γ h.c.x
-    let y := wh Γ h.c.y
-    if y == s' then
-      some (x, true, h.pr)
-    else if x == s' then
-      some (y, false, h.pr)
-    else
-      none⟩
 
 private def Config.hint (cfg : Config) (h : Hint) : Build Unit := do
   let some ty := ty? h.c.α | return ()
@@ -581,23 +481,17 @@ Arithmetic:
   E.g., each small literal n ≥ 2 enclosed in [1, s^0.000001].
   Uses iterated exponentials outside the central region; so also good at
   proving bounds between well-separated exponentials.
-* Supports `s.r k`, `s.n k` with closed small exponents k, literals and
-  limited arithmetic on exponents (stay within ±10^13; larger ok to
-  intermediate-wise ±10^30 except within `^`). Also supports `s.base`.
-  If other Rates present, uses a direct hypothesis of comparison with s
-  (`t ≤ s` or `s ≤ t`) to bound their powers.
-* Supports numerals (integers up to 10^30), + * - /, min/max, powers
-  (closed exponent up to 256; for real bases also negative integer powers),
-  sqrt, abs, norm (real), exp, log (absent sign information can give poor
-  bounds), inverse, nat cast, nat floor/ceil.
+* Supports a single scale, with closed small exponents in `s.r k` and `s.n k`.
+  Real expressions may use literals, +, *, -, /, max, squares, sqrt, abs,
+  norm, exp, log, inverse and casts from natural numbers.
 
 Propagation:
 
 * Uses interval arithmetic FORWARD only. Also propagates inequalities:
   if `x ≤ y` use upper bound on y to improve x, lower bound on x to improve
-  y. Limited backwards rules at (-x), |x|, exp, log, inverse. Several passes
-  (not guaranteed to reach a fixed point). Hypotheses may include conjunctions
-  and membership in Icc/Ioc/Ico/Ioo.
+  y. The absolute value rule also propagates backwards. A fixed number of
+  passes may leave some bounds undiscovered. Hypotheses may include
+  conjunctions and membership in Icc/Ioc/Ico/Ioo.
 * No tracking strict inequalities (except converting x < y over naturals
   to x + 1 ≤ y), so to bound a reciprocal using positivity, include a
   quantitative lower bound.
@@ -652,7 +546,7 @@ elab (name := rates) verb:(&"rates" <|> &"rates?") only:(&" only")?
         hs := collect Γ 8 (← instantiateMVars (← Meta.inferType h)) h hs
     let mut msgs := m!"rates could not bound the goal."
     for s in scales.reverse do
-      match solve (mkConfig Γ s hs) hs ty g verbose with
+      match solve ⟨s, Γ⟩ hs ty g verbose with
       | .ok pr => return pr
       | .error msg => msgs := msgs ++ "\n" ++ msg
     unless verbose do msgs := msgs ++ "\nUse rates? for more detail."

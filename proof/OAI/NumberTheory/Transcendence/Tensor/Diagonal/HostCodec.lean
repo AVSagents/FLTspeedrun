@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
@@ -24,12 +24,13 @@ variable (s : Scale) {w : ℕ}
 
 theorem pid_len : s.pidCodec.len = s.L := by simp [pidCodec]
 
-theorem pin_len : s.pinCodec.len ≤ 2*s.L+1 := by
-  rw [pinCodec, len_fin, Nat.clog_le_iff_le_pow (by decide)]
+theorem pin_len : s.pinCodec.len ≤ 2*s.L+2 := by
+  rw [pinCodec, len_prod, len_bool, len_fin, Nat.succ_le_succ_iff,
+      Nat.clog_le_iff_le_pow (by decide)]
   rw [D, N, ← pow_mul, Nat.mul_comm s.L]
   exact Nat.pow_lt_pow_right (by decide) (Nat.lt_succ_self _)
 
-theorem header_len : s.headerCodec.len ≤ 3*s.L+2 := by
+theorem header_len : s.headerCodec.len ≤ 3*s.L+3 := by
   rw [headerCodec, len_prod, len_prod, len_bool, s.pid_len]
   have := s.pin_len
   omega
@@ -41,8 +42,8 @@ theorem fast_pidCodec : s.pidCodec.Fast w s.L :=
 
 theorem fast_pinCodec : s.pinCodec.Fast w (s.B (10^8)) := by
   have h := s.pin_len
-  rw [pinCodec, len_fin] at h
-  exact (fast_fin _).mono (by diag_bound s [h])
+  rw [pinCodec, len_prod, len_bool, len_fin, Nat.succ_le_succ_iff] at h
+  exact ((fast_fin _).prod fast_bool).mono (by diag_bound s [h])
 
 theorem fast_headerCodec : s.headerCodec.Fast w (s.B (10^9)) :=
   (s.fast_pidCodec.prod (fast_bool.prod s.fast_pinCodec)).mono (by diag_bound s)

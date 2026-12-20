@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Final
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.MesoSpec
@@ -50,9 +50,9 @@ theorem calls (s : Scale) : Fintype.card s.Call ≤ 2^(s.N * s.B z) := by
   have h : Fintype.card s.Wiring ≤ Fintype.card (s.pid → s.Cables) :=
     Fintype.card_le_of_injective _ Subtype.val_injective
   simp only [Scale.pid, Scale.Cables, Fintype.card_fun, Fintype.card_bool, Fintype.card_fin] at h
-  rw [Fintype.card_prod, Fintype.card_fin]
+  rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_fin, Fintype.card_bool]
   refine (Nat.mul_le_mul_left _ h).trans ?_
-  change (s.D+1)*(((2^s.n)^s.L)^s.N) ≤ _
+  change ((s.D+1)*2)*(((2^s.n)^s.L)^s.N) ≤ _
   diag_bound s
 
 abbrev Comp (slab : Slab s.arity) :=

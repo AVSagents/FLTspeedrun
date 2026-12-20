@@ -1,17 +1,14 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
-public import OAI.NumberTheory.Transcendence.Arith.Place.Infinity
 public import Mathlib.RingTheory.FractionalIdeal.Norm
 public import Mathlib.RingTheory.DedekindDomain.Factorization
 
 /-! # Approximation, fractional ideals and completions
 
 * Weak and strong (all finite places) approximation.
-* Finite-place value groups in the completions.
 * Fractional ideals via their box radii: membership, factorization,
   absolute norm.
-* Maps on completions and relative degrees.
 -/
 
 @[expose] public section
@@ -27,13 +24,6 @@ namespace OAI.NumberTheory.Transcendence.Arith
 variable {K : Type*} [Field K] [NumberField K] {ι : Type*}
 
 namespace Place
-
-instance (v : Place K) : ProperSpace v.Completion := by
-  cases v with
-  | inf w => exact Infinity.proper w
-  | fin w =>
-    have : Fact w.resPrime.val.Prime := ⟨w.resPrime.property⟩
-    exact PPlace.proper (⟨w,rfl⟩ : PPlace K w.resPrime.val)
 
 private lemma denseRange_finite [Finite ι] {v : ι → Place K} (hv : Injective v) :
     DenseRange (algebraMap K ((i : ι) → (v i).Completion)) := by
@@ -136,27 +126,6 @@ lemma strong_approx (a : (v : FinPlace K) → v.place.Completion)
     simp only [s, Set.mem_ofPred_eq, not_not] at hv
     rw [norm_neg]
     exact hv.1.trans hv.2
-
-variable (v : FinPlace K)
-
-lemma exists_abv_eq_norm (a : v.place.Completion) : ∃ x, v.abv x = ‖a‖ := by
-  by_cases ha : a = 0
-  · exact ⟨0, by simp [ha]⟩
-  obtain ⟨x,hx⟩ := v.place.denseRange_algebraMap.exists_dist_lt a (norm_pos_iff.mpr ha)
-  rw [dist_comm, dist_eq_norm] at hx
-  have e := IsUltrametricDist.norm_add_eq_max_of_norm_ne_norm hx.ne
-  rw [sub_add_cancel, Place.norm_algebraMap, max_eq_right hx.le] at e
-  exact ⟨x,e⟩
-
-lemma norm_eq_step {a : v.place.Completion} (ha : a ≠ 0) :
-    ∃ n : ℤ, ‖a‖ = v.step ^ n := by
-  obtain ⟨x,hx⟩ := v.exists_abv_eq_norm a
-  have hx0 : x ≠ 0 := v.abv.pos_iff.mp (by rw [hx]; exact norm_pos_iff.mpr ha)
-  exact ⟨_, hx.symm.trans (v.abv_eq_step hx0)⟩
-
-lemma exists_norm_eq_step_zpow (n : ℤ) : ∃ a : v.place.Completion, ‖a‖ = v.step ^ n := by
-  obtain ⟨x,hx⟩ := v.exists_abv_eq_step_zpow n
-  exact ⟨algebraMap K _ x, by simpa⟩
 
 end FinPlace
 
@@ -333,107 +302,5 @@ lemma exists_fracIdeal (hR : HasFiniteSupport R)
   rw [radius_idealOfBox w hR, w.step_floorLog_eq (hex w), Real.log_exp]
 
 end FinPlace
-
-/-! ### Maps on completions -/
-
-variable {L M : Type*} [Field L] [NumberField L] [Field M] [NumberField M]
-
-namespace Place
-
-variable {u : Place M} {v : Place K} {w : Place L}
-
-lemma comap_symm_eq (e : K ≃+* L) (h : w.comap e.toRingHom = v) :
-    v.comap e.symm.toRingHom = w := by
-  subst v
-  exact ext (by simp)
-
-/-- Map on completions when one place extends another. -/
-def map (i : K →+* L) (h : w.comap i = v) : v.Completion →+* w.Completion :=
-  v.extend ((algebraMap L _).comp i) (by subst v; simp)
-
-lemma map_isometry (i : K →+* L) (h : w.comap i = v) : Isometry (map i h) :=
-  v.extend_isometry _ _
-
-@[simp] lemma norm_map (i : K →+* L) (h : w.comap i = v) (x) :
-    ‖map i h x‖ = ‖x‖ :=
-  v.norm_extend ..
-
-lemma continuous_map (i : K →+* L) (h : w.comap i = v) : Continuous (map i h) :=
-  (map_isometry i h).continuous
-
-/-- Not an instance; scalar extension between compatible completions. -/
-abbrev mapAlgebra (i : K →+* L) (h : w.comap i = v) :
-    NormedAlgebra v.Completion w.Completion where
-  toAlgebra := (map i h).toAlgebra
-  norm_smul_le x y := by
-    change ‖map i h x * y‖ ≤ _
-    rw [norm_mul, norm_map]
-
-lemma map_commutes_of_dense {F : Type*} [NormedField F] [CharZero F]
-    [NormedAlgebra F v.Completion] [NormedAlgebra F w.Completion]
-    (hd : DenseRange ((↑) : ℚ → F))
-    (i : K →+* L) (h : w.comap i = v) (y : F) :
-    map i h (algebraMap F _ y) = algebraMap F _ y := by
-  refine hd.induction_on y (isClosed_eq
-    ((continuous_map _ _).comp (continuous_algebraMap ..)) (continuous_algebraMap ..)) ?_
-  intro q
-  rw [map_ratCast, map_ratCast, map_ratCast]
-
-lemma map_commutes_real (i : K →+* L) {z : InfinitePlace K} {z' : InfinitePlace L}
-    (h : (inf z').comap i = inf z) (y : ℝ) :
-    map i h (algebraMap ℝ _ y) = algebraMap ℝ _ y :=
-  map_commutes_of_dense Rat.denseRange_cast _ _ _
-
-lemma deg_eq_mul_finrank (i : K →+* L) (h : w.comap i = v) :
-    letI := mapAlgebra i h
-    w.deg = v.deg * Module.finrank v.Completion w.Completion := by
-  subst v
-  cases w with
-  | inf z =>
-    let v := inf (z.comap i)
-    let := mapAlgebra (v := v) (w := inf z) i rfl
-    have : IsScalarTower ℝ v.Completion (inf z).Completion :=
-      IsScalarTower.of_algebraMap_eq (fun y =>
-        (map_commutes_real (z' := z) (z := z.comap i) i rfl y).symm)
-    change z.mult = (z.comap i).mult * Module.finrank v.Completion (inf z).Completion
-    simpa only [v, Infinity.finrank] using
-      (Module.finrank_mul_finrank ℝ v.Completion (inf z).Completion).symm
-  | fin z =>
-    let p := z.resPrime.val
-    have : Fact p.Prime := ⟨z.resPrime.property⟩
-    let y : PPlace L p := ⟨z,rfl⟩
-    let x := y.comap i
-    let := mapAlgebra (v := x.place) (w := y.place) i rfl
-    have : IsScalarTower ℚ_[p] x.place.Completion y.place.Completion :=
-      IsScalarTower.of_algebraMap_eq (fun a =>
-        (map_commutes_of_dense (v := x.place) (w := y.place)
-          (Padic.denseRange_ratCast p) i rfl a).symm)
-    change y.val.deg = x.val.deg * Module.finrank x.place.Completion y.place.Completion
-    simpa only [PPlace.finrank] using
-      (Module.finrank_mul_finrank ℚ_[p] x.place.Completion y.place.Completion).symm
-
-section
-variable (K) [Algebra K L]
-
-end
-
-end Place
-
-namespace PPlace
-
-variable {p : ℕ}
-variable {u : PPlace M p} {v : PPlace K p} {w : PPlace L p}
-
-variable [Fact p.Prime]
-
-end PPlace
-
-namespace RootI
-
-open Place
-
-variable (i : RootI K) (j : K →+* L) (w : InfinitePlace L)
-
-end RootI
 
 end OAI.NumberTheory.Transcendence.Arith

@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationSupplies
 
 @[expose] public section
@@ -127,17 +127,6 @@ namespace World
 
 theorem Sees.mono (hx : W.Sees S x) (h : R ≤ S) : W.Sees R x :=
   Read.le_iff.mp h W x hx
-
-theorem Sees.congr (hx : W.Sees R x) (h : ∀ᶠ i in u, x i = x' i) :
-    W.Sees R x' := by
-  cases R
-  obtain ⟨ha,hs⟩ := sees_mk.mp hx
-  exact sees_mk.mpr ⟨ha.congr h, hs.congr (h.mono fun _ hi => by rw [hi])⟩
-
-theorem sees_const (W : World L) (R : Read L A) (f : ∀ i, X i) :
-    W.Sees R (fun i _ => f i) := by
-  cases R
-  exact sees_mk.mpr ⟨assigns_const .., supplies_const ..⟩
 
 @[simp] theorem sees_bot : W.Sees (⊥ : Read L A) x ↔ W.Assigns A x :=
   sees_empty

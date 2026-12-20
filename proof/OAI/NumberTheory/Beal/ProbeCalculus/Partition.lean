@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.Sector
 public import OAI.NumberTheory.Beal.Cone.Geometry
 
@@ -37,12 +37,6 @@ theorem Apart.not_le (h : I.Apart J) : ¬ I ≤ J :=
 theorem Apart.ne (h : I.Apart J) : I ≠ J :=
   fun e => h.not_le e.le
 
-theorem Split.left_ne (h : I.Split J K) : J ≠ I :=
-  fun e => h.apart.symm.not_le (h.right_le.trans e.ge)
-
-theorem Split.right_ne (h : I.Split J K) : K ≠ I :=
-  fun e => h.apart.not_le (h.left_le.trans e.ge)
-
 theorem Split.mem (h : I.Split J K) (r : ℝ) :
     r ∈ I ↔ r ∈ J ∨ r ∈ K := by
   refine ⟨fun hr => ?_, fun e => e.elim (fun a => h.left_le a) (fun a => h.right_le a)⟩
@@ -55,9 +49,6 @@ theorem Split.eq_sup (h : I.Split J K) : I = J ⊔ K := by
   intro r hr
   exact ((h.mem r).mp hr).elim (fun a => (le_sup_left (a := J) (b := K)) a)
     (fun a => (le_sup_right (a := J) (b := K)) a)
-
-theorem split_sup (h : J.hi = K.lo) : (J ⊔ K).Split J K :=
-  ⟨min_eq_left (J.lt.le.trans h.le), h, (max_eq_right (h.le.trans K.lt.le)).symm⟩
 
 theorem split_of_left (hl : I.lo = J.lo) (hh : J.hi < I.hi) :
     ∃ K, I.Split J K :=
@@ -128,15 +119,6 @@ theorem partition_singleton (I : Sector) : I.Partition {I} where
   apart := by simp
   cover := by simp
 
-theorem Partition.nonempty (h : I.Partition p) : p.Nonempty := by
-  obtain ⟨_,hj,_⟩ := h.cover _ I.lo_mem
-  exact ⟨_,hj⟩
-
-theorem Partition.disjoint (hp : I.Partition p) (hq : J.Partition q)
-    (h : I.Apart J) : Disjoint p q :=
-  Finset.disjoint_left.mpr fun _ hi hj =>
-    not_apart_self _ (h.mono (hp.le hi) (hq.le hj))
-
 theorem Partition.eq_singleton (hp : I.Partition p) (hi : I ∈ p) :
     p = {I} := by
   ext J
@@ -176,9 +158,6 @@ theorem Bisect.insert (h : I.Bisect J K) (hp : K.Partition p) :
 
 theorem Bisect.pair (h : I.Bisect J K) : I.Partition {J,K} :=
   h.insert (partition_singleton K)
-
-theorem Split.pair (h : I.Split J K) : I.Partition {J,K} :=
-  h.bisect.pair
 
 theorem Partition.split_off (hp : I.Partition p) (s : I.Split J K)
     (hj : J ∈ p) : K.Partition (p.erase J) := by
@@ -253,25 +232,8 @@ theorem Split.dot (h : I.Split J K) (a : Plane) :
     I.dot a = J.dot a + K.dot a :=
   h.width _ (continuous_temp a)
 
-theorem Split.w (h : I.Split J K) (S : Finset Plane) :
-    I.w S = J.w S + K.w S :=
-  h.width _ (continuous_topTemp S)
-
 theorem Partition.mass (h : I.Partition p) :
     I.mass = ∑ J ∈ p, J.mass :=
   h.sum _ fun _ _ _ s => s.mass
-
-theorem Partition.width (h : I.Partition p) (f : ℝ → ℝ)
-    (hf : Continuous f := by fun_prop) :
-    I.width f = ∑ J ∈ p, J.width f :=
-  h.sum (·.width f) fun _ _ _ s => s.width f hf
-
-theorem Partition.dot (h : I.Partition p) (a : Plane) :
-    I.dot a = ∑ J ∈ p, J.dot a :=
-  h.width _ (continuous_temp a)
-
-theorem Partition.w (h : I.Partition p) (S : Finset Plane) :
-    I.w S = ∑ J ∈ p, J.w S :=
-  h.width _ (continuous_topTemp S)
 
 end OAI.NumberTheory.Beal.Cone.Sector

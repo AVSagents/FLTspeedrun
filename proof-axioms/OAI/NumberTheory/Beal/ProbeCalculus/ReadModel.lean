@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadRealization
 
 @[expose] public section
@@ -62,12 +62,6 @@ def ticket (p : ProbeRequest L X) : Rig L X p.P.B where
   b i := (p.P.b i).comap (fun z => (p.f i z.1,z.2))
   fee := p.P.seed.price
   enc := p.P.sep.mono fun _ hs => (hs.encodes_comap _).mono (fun _ _ e => (Prod.mk.inj e).2)
-
-@[simps]
-def comap (r : Rig L X B) (f : ∀ i, Z i → X i) : Rig L Z B where
-  b i := (r.b i).comap (fun p => (f i p.1,p.2))
-  fee := r.fee
-  enc := r.enc.mono fun i he => he.comap (fun p : Z i × Y i => (f i p.1,p.2))
 
 @[simps]
 def join (r : Rig L X B) (s : Rig L X C) : Rig L X (fun i => (B i).prod (C i)) where
@@ -137,14 +131,6 @@ theorem models_ticket (p : ProbeRequest L X) : (mk A p).Models (.ticket p) := by
   intro D _ _ Γ x hx
   rw [eval_mk hx, run_ticket]
   rfl
-
-theorem Models.comap (h : R.Models r) {f : ∀ i, Z i → X i}
-    (hf : ∀ᶠ i in u, (C i).Local (A i) (f i)) :
-    (R.comap f : Read L C).Models (r.comap f) := by
-  intro D _ _ Γ x hx
-  have e : Γ.run (r.comap f) x = Γ.run r (fun i z => f i (x i z)) :=
-    Ctx.ext (by funext; simp) (by funext; simp [Function.comp_def])
-  rw [eval_comap hx, h (hx.map hf), e, Rig.comap_fee]
 
 /-- Telescope with a rig. -/
 theorem Models.eval_sup (h : R.Models r) (hx : Γ.Assigns A x) (S : Read L A) :

@@ -1,7 +1,6 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostPacket
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskCable
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 
 /-!
@@ -161,9 +160,7 @@ end
 /-! ## Cable packing
 
 Each cable contains the owner's state, and from the other end the neighbor's
-state. A normal local use encodes a whole star in this way. There is also
-room reserved for a special case, when all bits are true, enabling a unit
-contribution to the count.
+state. The extra pin bit reserves a separate branch for the unit summand.
 -/
 
 def pair (a b : State s) (j : Fin s.n) : Bool :=
@@ -192,16 +189,6 @@ theorem pair_rev_index (a b : State s) (k) :
     pair a b (index k).rev = (stateCodec s).val b k := by
   rw [← pair_rev, pair_index]
 
-def middle (s : Scale) : Fin s.n :=
-  ⟨(stateCodec s).len, by have := length_ok s; omega⟩
-
-theorem pair_middle (a b : State s) : pair a b (middle s) = false := by
-  rw [pair, dite_eq_right, dite_eq_right]
-  · have := length_ok s
-    change ¬ s.n - ((stateCodec s).len + 1) < _
-    omega
-  · exact lt_irrefl _
-
 def pack (z : Star s) : s.Cables :=
   fun d => pair (z none) (z (some d))
 
@@ -228,66 +215,37 @@ theorem easy_decode (s : Scale) (w : ℕ) :
   · exact (ha.snd.apply ⟨0, s.L_pos⟩ (index k)).congr fun _ => pair_index ..
   · exact (ha.snd.apply d (index k).rev).congr fun _ => pair_rev_index ..
 
-def hot (s : Scale) : s.Cables := fun _ _ => true
+def emptyWire (s : Scale) : s.Wiring :=
+  ⟨fun _ _ _ => false, fun _ _ _ => rfl⟩
 
-theorem pack_ne_hot (z : Star s) : pack z ≠ hot s := by
-  intro e
-  have h := congrFun (congrFun e ⟨0, s.L_pos⟩) (middle s)
-  rw [pack, pair_middle] at h
-  exact Bool.false_ne_true h
+def normal : s.Invoc → ℤ := Function.extend encode sign (fun _ => 0)
 
 open Classical in
-def table (u : s.Invoc) : ℤ :=
-  if u.2 = hot s then
-    (if u.1.2.2.val = 0 then 1 else 0)
-  else Function.extend encode sign (fun _ => 0) u
-
 def verifier (s : Scale) : Host s :=
-  fun p b i c => table ((p, b, i), c)
-
-theorem table_pack (h : s.Header) (z : Star s) :
-    table (h, pack z) = sign (h, z) := by
-  rw [table, ite_eq_right (pack_ne_hot z)]
-  exact (easy_decode s 0).injective.extend_apply sign _ (h, z)
-
-theorem table_hot (h : s.Header) :
-    table (h, hot s) = if h.2.2.val = 0 then 1 else 0 :=
-  ite_eq_left rfl
-
-theorem in_support (h : s.Header) (c : s.Cables) (hn : table (h, c) ≠ 0) :
-    c = hot s ∨ ∃ z, pack z = c := by
-  by_cases e : c = hot s
-  · exact .inl e
-  right
-  by_contra hp
-  apply hn
-  rw [table, ite_eq_right e, Function.extend_apply']
-  rintro ⟨a, ha⟩
-  exact hp ⟨a.2, congrArg Prod.snd ha⟩
-
-theorem table_abs (h : s.Header) (c : s.Cables) : |table (h, c)| ≤ 1 := by
-  by_cases hn : table (h, c) = 0
-  · simp [hn]
-  rcases in_support _ _ hn with rfl|⟨z, rfl⟩
-  · rw [table_hot]; split <;> decide
-  · rw [table_pack]; exact sign_abs _
+  fun p b i c => if i.2 then
+    if i.1 = 0 ∧ c = (emptyWire s).val p then 1 else 0
+  else normal ((p, b, i), c)
 
 theorem verifier_fast (s : Scale) : (verifier s).Fast := by
   classical
-  refine ⟨fun _ _ _ _ => table_abs _ _, ?_⟩
+  constructor
+  · intro p b i c
+    unfold verifier normal Function.extend
+    split_ifs <;> first | exact sign_abs _ | simp
   have h := Easy.id s.invocCodec (w := s.B 50) (k := 0)
-  have hp := (h.fst.snd.snd.eq_const 0).congr (fun _ => Fin.ext_iff)
+  have hp := h.fst.snd.snd
+  have hs := (hp.fst.eq_const 0).and (h.snd.eq_const (fun _ _ => false))
   have hn := (fast_site s _).digits_extend (easy_encode s _) (easy_decode s _)
     (digits_sign s (s.B 50))
-  exact (Digits.ite (h.snd.eq_const (hot s))
-    (Digits.ite hp (.const (k := 0) 1) (.const (k := 0) 0)) hn).mono (by
+  exact (Digits.ite (hp.snd.eq_const true)
+    (Digits.ite hs (.const (k := 0) 1) (.const (k := 0) 0)) hn).mono (by
       rw [Nat.mul_zero]
-      diag_bound s [s.pin_len, s.cables_len.le, (s.fast_invocCodec (w := 0)).len_le])
+      simp only [len_bool]
+      have hlen := s.pin_len
+      rw [Scale.pinCodec, len_prod, len_bool, Nat.succ_le_succ_iff] at hlen
+      diag_bound s [hlen, s.cables_len.le, (s.fast_invocCodec (w := 0)).len_le])
 
 /-! ## Global cable compatibility -/
-
-def hotWire (s : Scale) : s.Wiring :=
-  ⟨fun _ => hot s, fun _ _ _ => rfl⟩
 
 def wire (z : States s) : s.Wiring := ⟨fun p => pack (star z p), by
   intro p d j
@@ -295,9 +253,6 @@ def wire (z : States s) : s.Wiring := ⟨fun p => pack (star z p), by
     pair (z (s.neighbor p d)) (z (s.neighbor (s.neighbor p d) d)) j.rev
   rw [s.neighbor_neighbor]
   exact pair_rev ..⟩
-
-theorem wire_ne (z : States s) : wire z ≠ hotWire s :=
-  fun e => pack_ne_hot _ (congrFun (congrArg Subtype.val e) (fun _ => false))
 
 theorem wire_injective : Function.Injective (wire (s := s)) := by
   intro z z' e
@@ -309,66 +264,43 @@ theorem wire_injective : Function.Injective (wire (s := s)) := by
   simp only [wire, pack, pair_index] at h
   exact h
 
-/-- Any locally supported wiring is hot or consistently encodes states. -/
-theorem wire_cases (c : s.Wiring)
-    (hc : ∀ p, c.val p = hot s ∨ ∃ z, pack z = c.val p) :
-    c = hotWire s ∨ ∃ z, wire z = c := by
-  by_cases hex : ∃ p, c.val p = hot s
-  · left
-    obtain ⟨p, hp⟩ := hex
-    apply Subtype.ext
-    refine funext (s.neighbor_induct (P := fun q => c.val q = hot s) p hp ?_)
-    intro q d hq
-    refine (hc _).resolve_right ?_
-    rintro ⟨z, ez⟩
-    have h := c.property q d (middle s).rev
-    rw [hq, ← ez, Fin.rev_rev, pack, pair_middle] at h
-    exact Bool.false_ne_true h.symm
-  · right
-    choose y ey using fun p => (hc p).resolve_left (not_exists.mp hex p)
-    let z : States s := fun p => y p none
-    refine ⟨z, Subtype.ext (funext fun p => ?_)⟩
-    change pack (star z p) = _
-    rw [← ey]
-    apply congrArg pack
-    funext r
-    cases r with
-    | none => rfl
-    | some d =>
-      apply (stateCodec s).inj
-      funext k
-      have h := c.property p d (index k).rev
-      rw [Fin.rev_rev, ← ey, ← ey, pack, pack, pair_rev_index, pair_index] at h
-      exact h.symm
+theorem normal_count (x : s.Input) (i : s.Pin) :
+    ∑ᶠ c : s.Wiring, ∏ p, normal (header x i p, c.val p) = score x i := by
+  rw [← state_count]
+  refine transport wire wire_injective (fun z => Finset.prod_congr rfl fun p _ =>
+    (easy_decode s 0).injective.extend_apply sign (fun _ => 0) (header x i p, star z p)) ?_
+  intro c hc
+  have h (p : s.pid) : ∃ y, pack y = c.val p := by
+    by_contra hn
+    apply Finset.prod_ne_zero_iff.mp hc p (Finset.mem_univ _)
+    apply Function.extend_apply'
+    rintro ⟨a, ha⟩
+    exact hn ⟨a.2, congrArg Prod.snd ha⟩
+  choose y ey using h
+  refine ⟨fun p => y p none, Subtype.ext (funext fun p => ?_)⟩
+  change pack (star _ p) = _
+  rw [← ey]
+  apply congrArg pack
+  funext r
+  cases r with
+  | none => rfl
+  | some d =>
+    apply (stateCodec s).inj
+    funext k
+    have h := c.property p d (index k).rev
+    rw [Fin.rev_rev, ← ey, ← ey, pack, pack, pair_rev_index, pair_index] at h
+    exact h.symm
 
-private def wireCases : Option (States s) → s.Wiring
-  | none => hotWire s
-  | some z => wire z
-
-private theorem wireCases_injective : Function.Injective (wireCases (s := s)) := by
-  rintro (_|z) (_|z') e
-  · rfl
-  · exact (wire_ne _ e.symm).elim
-  · exact (wire_ne _ e).elim
-  · exact congrArg some (wire_injective e)
-
-theorem verifier_count (x : s.Input) (i : s.Pin) :
-    (verifier s).pinCounts x i = (if i.val = 0 then 1 else 0) + score x i := by
-  let g (c : s.Wiring) := ∏ p, table (header x i p, c.val p)
-  change (∑ᶠ c, g c) = _
-  have he z : g (wireCases (some z)) = stateTerm x i z :=
-    Finset.prod_congr rfl fun _ _ => table_pack ..
-  have hh : g (wireCases none) = (if i.val = 0 then 1 else 0) := by
-    trans ∏ _ : s.pid, (if i.val = 0 then (1:ℤ) else 0)
-    · exact Finset.prod_congr rfl fun p _ => table_hot (header x i p)
-    · split <;> simp
-  trans ∑ᶠ o, g (wireCases o)
-  · refine transport wireCases wireCases_injective (fun _ => rfl) (fun c hc => ?_)
-    rcases wire_cases c (fun p => in_support _ _
-      (Finset.prod_ne_zero_iff.mp hc p (Finset.mem_univ _))) with rfl|⟨z, rfl⟩
-    · exact ⟨none, rfl⟩
-    · exact ⟨some z, rfl⟩
-  · rw [finsum_option (Set.toFinite _), hh]
-    simp only [he, state_count]
+theorem verifier_count (x : s.Input) (i : Fin (s.D+1)) :
+    (verifier s).pinCounts x (i, true) + (verifier s).pinCounts x (i, false) =
+    (if i.val = 0 then 1 else 0) + score x (i, false) := by
+  classical
+  refine congrArg₂ (· + ·) ?_ (normal_count x (i, false))
+  rw [pinCounts, finsum_eq_sum_of_fintype, Finset.sum_eq_single_of_mem (emptyWire s)
+    (Finset.mem_univ _)]
+  · by_cases h : i = 0 <;> simp [verifier, h]
+  · intro c _ hc
+    obtain ⟨p, hp⟩ := Function.ne_iff.mp (mt Subtype.ext hc)
+    exact Finset.prod_eq_zero (Finset.mem_univ p) (by simp [verifier, hp])
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

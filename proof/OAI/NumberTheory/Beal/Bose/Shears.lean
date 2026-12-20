@@ -1,9 +1,9 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Bose.WeightedPowers
 public import OAI.NumberTheory.Beal.Degree.PowerBody
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
-public import OAI.NumberTheory.Beal.ProbeCalculus.Identities
+public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
 public section
 noncomputable section

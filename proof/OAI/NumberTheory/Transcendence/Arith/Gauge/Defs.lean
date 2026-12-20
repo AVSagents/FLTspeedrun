@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
@@ -146,13 +146,5 @@ def quotient (g : V → ℝ) (p : V →ₗ[K] W) (y : W) : ℝ :=
 
 /-- Product (sup) gauge on finitely many copies. -/
 def copies (g : V → ℝ) (x : ι → V) : ℝ := ⨆ i, g (x i)
-
-/-- Every nonzero subspace is detected by some linear form; the bound
-is required **only on that subspace**. This condition is stable under
-passing to subspaces. -/
-def Detect (g : P → V → ℝ) (E : P → ℝ) : Prop :=
-  ∀ S : Submodule K V, S ≠ ⊥ →
-    ∃ f : V →ₗ[K] K, (∃ x ∈ S, f x ≠ 0) ∧
-      ∀ v, ∀ x ∈ S, abv v (f x) ≤ exp (E v) * g v x
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

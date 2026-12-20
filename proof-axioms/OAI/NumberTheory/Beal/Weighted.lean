@@ -118,19 +118,4 @@ lemma total_log (x : K) :
   · exact (Place.finite_base K none).subset (fun v hv ↦ Classical.byContradiction fun hn ↦
       hv (ite_eq_right hn))
 
-lemma tendsto_wsum {ι : Type*} {l : Filter ι} {g : ι → FinPlace K → ℝ}
-    (h : ∀ v, Tendsto (fun i ↦ g i v) l (𝓝 (f v)))
-    (hf : ∀ᶠ v in cofinite, f v = 0 ∧ ∀ i, g i v = 0) :
-    Tendsto (fun i ↦ wsum (g i)) l (𝓝 (wsum f)) := by
-  let s := (eventually_cofinite.mp hf).toFinset
-  have hout (v : FinPlace K) (hv : v ∉ s) : f v = 0 ∧ ∀ i, g i v = 0 := by
-    simpa [s] using hv
-  have he (k : FinPlace K → ℝ) (hk : ∀ v ∉ s, k v = 0) :
-      wsum k = ∑ v ∈ s, v.place.weight * k v := by
-    exact finsum_eq_sum_of_support_subset _ (fun v hv ↦ Classical.byContradiction
-      fun hn ↦ hv (by simp [hk v hn]))
-  have hg (i : ι) := he (g i) (fun v hv ↦ (hout v hv).2 i)
-  simp only [he f (fun v hv ↦ (hout v hv).1), hg]
-  exact tendsto_finsetSum _ (fun v _ ↦ (h v).const_mul _)
-
 end OAI.NumberTheory.Beal.Weighted

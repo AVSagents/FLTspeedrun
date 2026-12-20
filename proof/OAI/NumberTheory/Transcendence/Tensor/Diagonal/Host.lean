@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
 
@@ -40,7 +40,7 @@ abbrev Header := s.pid × Bool × s.Pin
 abbrev Invoc := s.Header × s.Cables
 
 abbrev pidCodec : Codec s.pid := word _
-abbrev pinCodec : Codec s.Pin := fin _
+abbrev pinCodec : Codec s.Pin := (fin _).prod bool
 abbrev headerCodec : Codec s.Header := s.pidCodec.prod (bool.prod s.pinCodec)
 abbrev cablesCodec : Codec s.Cables := pi (fun _ => word _)
 abbrev invocCodec : Codec s.Invoc := s.headerCodec.prod s.cablesCodec

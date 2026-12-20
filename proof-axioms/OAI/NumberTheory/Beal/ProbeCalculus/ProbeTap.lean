@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeDefect
 
 @[expose] public section
@@ -61,19 +61,6 @@ theorem shiftSeq_ofBody (I : Sector) (h : Valid L b) (s : ι → Plane) :
     (ofBody L I b).shiftSeq s = ofBody L I (fun i => (b i).shift (s i)) := by
   rw [← mk_ofBody h, ← mk_ofBody (valid_shift h s), ← mk_shift]
   simp [Raw.ofBody, Raw.shift]
-
-theorem ofBody_congr (I : Sector) (h : Valid L b)
-    {c : ∀ i, Body (L.lab i) (X i)} (hbc : ∀ᶠ i in u, b i = c i) :
-    ofBody L I b = ofBody L I c := by
-  have hc : Valid L c := fun ε hε =>
-    ((h _ hε).and hbc).mono fun _ hi => hi.2 ▸ hi.1
-  refine ext fun W x => ?_
-  rw [World.has_ofBody h, World.has_ofBody hc]
-  unfold World.Free
-  refine and_congr Iff.rfl (and_congr Iff.rfl (eventually_congr (.of_forall fun d => ?_)))
-  constructor
-  · exact fun hd => hd.congr (hbc.mono fun i hi => by rw [hi])
-  · exact fun hd => hd.congr (hbc.mono fun i hi => by rw [hi])
 
 end
 

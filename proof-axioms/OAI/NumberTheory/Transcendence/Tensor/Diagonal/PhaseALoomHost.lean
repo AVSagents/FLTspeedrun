@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseASpeed
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseABus
@@ -69,7 +69,7 @@ theorem preamble (h : B.Small) {r : σ → B.Record} (hr : B.recordCodec.Easy W 
   have first (a) : Bit W S 0 (fun x => s.headerBit (r x).1 a) := hr.fst _
   let check (a) := (hr.snd.gate_test h.narrow (fun t => B.kit.terminal t = some (s.early a))).imp
     ((hr.snd.gate h.narrow B.kit.bit).eq (first a))
-  have hl : s.headerLen ≤ 3*s.L+2 := s.header_len
+  have hl : s.headerLen ≤ 3*s.L+3 := s.header_len
   exact (Test.all check).mono (by
     rw [Nat.card_fin, Nat.mul_zero]
     diag_bound s [hl])
@@ -103,8 +103,8 @@ theorem test (h : B.Small) :
     (Test.all fun i => h.link (hr.self.prod (.const i)) (hr.nbr i))).mono (by
       rw [Nat.card_fin]; diag_bound s)
 
-theorem pin_bound (i : s.Pin) : (i.val : ℤ).natAbs ≤ s.D := by
-  simpa using Nat.le_of_lt_succ i.isLt
+theorem pin_bound (i : s.Pin) : (i.1.val : ℤ).natAbs ≤ s.D := by
+  simpa using Nat.le_of_lt_succ i.1.isLt
 
 theorem step_bound (h : B.Small) (i : s.Pin) (d : B.D) :
     (B.gate.slope d * s.shift i).natAbs ≤ s.D := by
@@ -156,7 +156,7 @@ theorem fast (h : B.Small) : B.loom.Fast B.recordCodec := by
       rw [s.pid_len]
       diag_bound s)
   have shift : Digits W src R (fun t => s.shift t.1.2.2) :=
-    (r.fst.snd.snd.fin_val.cast.neg Q
+    (r.fst.snd.snd.fst.fin_val.cast.neg Q
       (fun _ => (pin_bound _).trans (by diag_bound s))).mono (by diag_bound s)
   have offset (d : B.D) : Digits W src Z (fun t => B.offset t.1.2.2 d) := by
     have a : Digits W src 0 (fun _ => B.gate.slope d) := .const _

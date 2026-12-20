@@ -1,4 +1,4 @@
-module
+module -- Square frame for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Local
 
@@ -23,7 +23,7 @@ theorem score_scale_one (q σ d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
 
 theorem Local.scaled {s : Shape} {p : Nat.Primes} {q : ℝ} {x : PadicAlgCl p.val} {gain : ℝ}
     (short : Bool) {m : ℝ} (t d j : ℝ)
-    (h : JBound (x - ε short) m (m - 1))
+    (h : JExact (x - ε short) m (m - 1))
     (hm : s.vd p.val < m - s.wild p.val)
     (ht : 0 ≤ t) (hd0 : 0 ≤ d) (hd1 : d ≤ 1)
     (hc : t ≤ s.depth p.val short m)

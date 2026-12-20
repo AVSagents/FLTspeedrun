@@ -1,7 +1,6 @@
 module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Obstruction
-import OAI.NumberTheory.Transcendence.Arith.Geometry.Transference
 import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Square
 import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Existence
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Amplification
@@ -15,7 +14,6 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseA
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBOutput
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorConstruction
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorNumeric
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorTree
 import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Crossing
 
@@ -23,7 +21,7 @@ import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Crossing
 # A tensor profile with a height obstruction
 
 Combine the diagonal estimates with the geometric price bounds and
-transference. Cube amplification then provides the height obstruction.
+finite Fourier averaging. Cube amplification then provides the height obstruction.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height
@@ -35,14 +33,14 @@ private theorem noCrossing : NoCrossing := by
   have panels := @HasPanelCert.assemblyStep HasNames.assemblyStep
   have compression := @PatchImpliesCompression.assemblyStep panels
     HasOpenLift.assemblyStep SparseGenus.assemblyStep HasSeparator.assemblyStep
-  have meso := @HasMeso.assemblyStep Graded.Numeric.assemblyStep
+  have meso := HasMeso.assemblyStep
   have phaseA := @CompressionImpliesPhaseA.assemblyStep SparseGenus.assemblyStep meso
   exact NoCrossing.assemblyStep Host.assemblyStep CrossingImpliesPatch.assemblyStep
     compression phaseA Recut.assemblyStep
 
 /-- A tight conic profile with a height obstruction on each number field containing `i`. -/
 public theorem heightObstruction : TensorHeight.HeightObstruction := by
-  have laws := @TensorPrice.of_estimates Arith.TransferLaws.assemblyStep
+  have laws := @TensorPrice.of_estimates
     noCrossing PriceGeometry.assemblyStep
   exact TensorHeight.HeightObstruction.of_estimates laws (@Cube.of_estimates laws)
 

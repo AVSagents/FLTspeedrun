@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeFocus
 
 @[expose] public section
@@ -73,45 +73,6 @@ theorem has_mask_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
       rw [Finset.sum_apply, Finset.sum_apply, Finset.univ_sum_single]
     rw [e]
     exact has_sum fun j _ => (hx j).mask_map h (fun i => AddMonoidHom.single (X · i) j)
-
-theorem split (h : I.Split J K) (hx : W.Has (Probe.tap a : Probe L I X) x)
-    (b : Plane) :
-    ∃ y z, W.Has (Probe.tap a : Probe L J X) y ∧
-      W.Has (Probe.tap a : Probe L K X) z ∧ W.At b (x - (y + z)) := by
-  -- A probe asking for witnesses lies below the given tap on both halves.
-  have le : (tap a : Probe L J X).patch
-      ((tap a : Probe L K X).patch (tap b : Probe L I X)) ≤ tap a := by
-    rw [le_split h, res_patch _ _ h.left_le, res_patch_bisect _ _ h.bisect,
-      res_patch _ _ h.right_le, res_tap a h.left_le, res_tap a h.right_le]
-    exact ⟨inf_le_left,inf_le_left⟩
-  obtain ⟨y,hy,hxy⟩ := (has_patch h.left_le).mp (hx.mono le)
-  obtain ⟨z,hz,ha⟩ := (has_patch h.right_le).mp hxy
-  exact ⟨y,z,hy,hz, by rw [← sub_sub]; exact (has_tap.mp ha).2⟩
-
-/-- High-enough fragment on any subsector, given a floor. -/
-theorem fragment (h : J ≤ I) (hx : W.Has (Probe.tap a : Probe L I X) x)
-    (b : Plane) :
-    ∃ y, W.Has (Probe.tap a : Probe L J X) y ∧
-      W.Has (Probe.mask J a b : Probe L I X) (x-y) := by
-  rw [← has_patch h]
-  apply hx.mono
-  apply le_of_res h
-  · rw [res_patch _ _ h, res_tap _ h]
-    exact inf_le_left
-  · intro K k ha
-    refine (res_mono k (patch_le _ _ h)).trans ?_
-    rw [res_mask_apart _ _ h k ha, res_tap _ k]
-
-theorem has_focus_iff {P : Probe L J X} (h : J ≤ I)
-    (hp : P ≤ Probe.tap b) (ht : W.Typed J x')
-    (hd : W.Has (Probe.mask J a b : Probe L I X) (x-x')) :
-    W.Has (P.focus I a) x ↔ W.Has P x' := by
-  have hf := hd.mono (focus_mono h hp)
-  have e : W.Has P x' ↔ W.Has (P.focus I a) x' := by
-    simpa only [res_focus _ _ h, and_iff_right ht] using
-      (has_res (x := x') (P := P.focus I a) h)
-  rw [e]
-  exact ⟨fun hx => by simpa using hx.sub hf, fun hx => by simpa using hf.add hx⟩
 
 end World
 end OAI.NumberTheory.Beal.ProbeCalculus

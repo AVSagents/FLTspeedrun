@@ -18,9 +18,9 @@ variable (s : Shape)
 /-- Unscaled discriminant length. -/
 def D : ℝ := sqrt (4 - (s.e : ℝ)^2)
 
-lemma D_pos : 0 < s.D := by cases s <;> norm_num [D, e]
+lemma D_pos : 0 < s.D := by cases s; norm_num [D, e]
 
-lemma D_sq : s.D^2 = 4 - (s.e : ℝ)^2 := sq_sqrt (by cases s <;> norm_num [e])
+lemma D_sq : s.D^2 = 4 - (s.e : ℝ)^2 := sq_sqrt (by cases s; norm_num [e])
 
 lemma delta_eq : s.delta = log s.D := rfl
 
@@ -45,11 +45,6 @@ lemma Q_smul (a : ℂ) (y : Fin 2 → ℂ) :
   rw [show 2 * (a * y 1) + s.e * (a * y 0) = a * (2 * y 1 + s.e * y 0) by ring,
     norm_mul, norm_mul a]
   ring
-
-lemma Q_conj (y : Fin 2 → ℂ) :
-    s.Q (fun i ↦ conj (y i)) = s.Q y := by
-  have h : 2 * conj (y 1) + s.e * conj (y 0) = conj (2 * y 1 + s.e * y 0) := by simp [map_ofNat]
-  rw [Q, Q, h, Complex.norm_conj, Complex.norm_conj]
 
 lemma Q_row {w : ℂ} (hw : s.Root w) (z : ℂ) :
     s.Q (s.row w z) = s.D * (1 + ‖z‖^2) := by
@@ -103,88 +98,30 @@ lemma wedge_le (x y : Fin 2 → ℂ) :
   · change _ ≤ (a^2 + b^2) * (c^2 + d^2)
     linear_combination sq_nonneg (a*c - b*d)
 
-/-- The target graph matrix after normalization to determinant one. -/
-def target : Matrix (Fin 2) (Fin 2) ℂ :=
-  ((s.D : ℂ)⁻¹) • !![2, -(s.e : ℂ); -(s.e : ℂ), 2]
 
-lemma det_target : s.target.det = 1 := by
-  have h : (s.D : ℂ) ≠ 0 := by exact_mod_cast s.D_pos.ne'
-  rw [target, Matrix.det_smul, Fintype.card_fin, inv_pow,
-    inv_mul_eq_one₀ (pow_ne_zero _ h), Matrix.det_fin_two]
-  rw [← Complex.ofReal_pow, D_sq]
-  simp; ring
+lemma square_D : square.D = 2 := by
+  norm_num [D, e]
+  rw [show (4:ℝ) = 2^2 by norm_num, sqrt_sq (by norm_num)]
 
-private def adjQuad (F : Flag) (M : Matrix (Fin 2) (Fin 2) ℂ) : ℂ :=
+lemma scalar_fee (F : Flag) {r : ℝ} (hr : 0 < r) :
+    F.fee ((r:ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ)) = square.penalty F := by
   let a : Fin 2 → ℂ := fun i ↦ F.α i
-  (a ᵥ* M.adjugate) ⬝ᵥ a
-
-private lemma adjQuad_target (F : Flag) :
-    adjQuad F s.target = s.Q (fun i ↦ F.α i) := by
-  dsimp only [adjQuad]
-  rw [Q_alpha, Matrix.adjugate_fin_two]
-  simp [target, Matrix.vecMul, dotProduct, Fin.sum_univ_two]
+  have hp : 0 < square.Q a := square.Q_pos F.α_ne_zero
+  have ha : a ⬝ᵥ a = (square.Q a : ℂ) := by
+    rw [Q_alpha, square_D]
+    simp [dotProduct, Fin.sum_univ_two, a, e]
+    ring
+  rw [penalty_eq]
+  let := invertibleOfNonzero (show (r:ℂ) ≠ 0 by exact_mod_cast hr.ne')
+  change log ‖((r:ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ)).det‖ / 4 +
+      log ‖(a ᵥ* ((r:ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ))⁻¹) ⬝ᵥ a‖ / 2 = _
+  rw [Matrix.inv_smul _ _ (by simp), invOf_eq_inv, inv_one, Matrix.vecMul_smul, Matrix.vecMul_one,
+    smul_dotProduct, smul_eq_mul, ha, norm_mul, norm_inv, Complex.norm_real,
+    Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos hr, abs_of_pos hp,
+    log_mul (by positivity) hp.ne', log_inv, Matrix.det_smul, Matrix.det_one, mul_one,
+    norm_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr, log_pow, Fintype.card_fin]
+  change _ = log (square.Q a) / 2
+  push_cast
   ring
-
-private lemma adjQuad_smul (F : Flag) (r : ℂ) (M : Matrix (Fin 2) (Fin 2) ℂ) :
-    adjQuad F (r • M) = r * adjQuad F M := by
-  dsimp only [adjQuad]
-  rw [Matrix.adjugate_smul, Matrix.vecMul_smul, smul_dotProduct]
-  simp
-
-private lemma logdet_smul (r : ℝ) (hr : 0 < r) (M : Matrix (Fin 2) (Fin 2) ℂ)
-    (h : ‖((r : ℂ) • M).det‖ ≠ 0) :
-    log ‖((r : ℂ) • M).det‖ = 2 * log r + log ‖M.det‖ := by
-  rw [Matrix.det_smul, Fintype.card_fin, norm_mul, norm_pow, Complex.norm_real,
-    Real.norm_eq_abs, abs_of_pos hr] at h ⊢
-  rw [log_mul (left_ne_zero_of_mul h) (right_ne_zero_of_mul h), log_pow]
-  norm_num
-
-private lemma fee_eq (F : Flag) (r : ℝ) (hr : 0 < r) (M : Matrix (Fin 2) (Fin 2) ℂ)
-    (hd : ‖((r : ℂ) • M).det‖ ≠ 0)
-    (ha : ‖adjQuad F ((r : ℂ) • M)‖ ≠ 0) :
-    F.fee M = log ‖adjQuad F ((r : ℂ) • M)‖ / 2 - log ‖((r : ℂ) • M).det‖ / 4 := by
-  rw [logdet_smul _ hr M hd]
-  rw [Matrix.det_smul, norm_mul] at hd
-  rw [adjQuad_smul, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr] at ha ⊢
-  dsimp only [Flag.fee]
-  dsimp only [adjQuad] at ha ⊢
-  rw [log_mul hr.ne' (right_ne_zero_of_mul ha), Matrix.inv_def, Ring.inverse_eq_inv,
-    Matrix.vecMul_smul, smul_dotProduct, smul_eq_mul, norm_mul, norm_inv,
-    log_mul (inv_ne_zero (right_ne_zero_of_mul hd)) (right_ne_zero_of_mul ha), log_inv]
-  ring
-
-open Filter Topology
-
-lemma tendsto_fees {ι : Type*} {l : Filter ι} {M : ι → Matrix (Fin 2) (Fin 2) ℂ} {r : ι → ℝ}
-    (hr : ∀ᶠ i in l, 0 < r i)
-    (hc : Tendsto (fun i ↦ (r i : ℂ) • M i) l (𝓝 s.target)) :
-    Tendsto (fun i ↦ log ‖(M i).det‖ / 2 + log (r i)) l (𝓝 0) ∧
-      ∀ F : Flag, Tendsto (fun i ↦ F.fee (M i)) l (𝓝 (s.penalty F)) := by
-  let P := fun i ↦ (r i : ℂ) • M i
-  have hd : Tendsto (fun i ↦ ‖(P i).det‖) l (𝓝 1) := by
-    simpa only [id_eq, norm_one, Function.comp_def, det_target] using
-      (continuous_id.matrix_det.continuousAt.tendsto.comp hc).norm
-  constructor
-  · simpa using ((hd.log one_ne_zero).div_const 2).congr'
-      (show (fun i ↦ log ‖(P i).det‖ / 2) =ᶠ[l]
-          (fun i ↦ log ‖(M i).det‖ / 2 + log (r i)) by
-        filter_upwards [hr, hd.eventually_ne one_ne_zero] with i hp hn
-        dsimp only [P]
-        rw [logdet_smul _ hp _ hn]; ring)
-  · intro F
-    rw [s.penalty_eq]
-    let b := s.Q (fun i ↦ F.α i)
-    have hb : 0 < b := s.Q_pos F.α_ne_zero
-    have ha : Tendsto (fun i ↦ ‖adjQuad F (P i)‖) l (𝓝 b) := by
-      have hcon : Continuous (adjQuad F) :=
-        (continuous_const.matrix_vecMul continuous_id.matrix_adjugate).dotProduct continuous_const
-      have h := (hcon.continuousAt.tendsto.comp hc).norm
-      rw [adjQuad_target, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hb] at h
-      exact h
-    have h := ((ha.log hb.ne').div_const 2).sub ((hd.log one_ne_zero).div_const 4)
-    rw [log_one, zero_div, sub_zero] at h
-    refine h.congr' ?_
-    filter_upwards [hr, hd.eventually_ne one_ne_zero, ha.eventually_ne hb.ne'] with i hp h₁ h₂
-    exact (fee_eq _ _ hp _ h₁ h₂).symm
 
 end OAI.NumberTheory.Beal.Cyclic.Shape

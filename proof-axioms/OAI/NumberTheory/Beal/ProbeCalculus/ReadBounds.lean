@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadEvaluation
 
 @[expose] public section
@@ -142,10 +142,6 @@ theorem bound_zero (h : R ≤ S) : R.Bound S 0 :=
 
 theorem bound_refl (R : Read L A) : R.Bound R 0 := bound_zero le_rfl
 
-theorem Bound.nonneg (h : R.Bound S d) : 0 ≤ d := by
-  have k := (cost_mono (le_sup_right (a := R) (b := S))).trans (h S)
-  simpa using k
-
 theorem Bound.trans (h : R.Bound S d) (k : S.Bound T e) : R.Bound T (d+e) := by
   intro U
   rw [add_comm d, ← add_assoc]
@@ -173,14 +169,6 @@ theorem Bound.sup (h : R.Bound S d) (k : R'.Bound S' e) :
     (R ⊔ R').Bound (S ⊔ S') (d+e) :=
   (h.sup_right _).trans (k.sup_left _)
 
-theorem bound_of_approx (h : ∀ ε : ℝ, 0 < ε → R.Bound S (d + Asymptotic.const u ε)) :
-    R.Bound S d := by
-  intro T
-  apply Asymptotic.le_of_forall_le_add_const
-  intro ε hε
-  rw [add_assoc]
-  exact h ε hε T
-
 theorem bound_finset_sup {κ : Type*} {d : Finset κ} {R S : κ → Read L A} {e : κ → Asymptotic u}
     (h : ∀ j ∈ d, (R j).Bound (S j) (e j)) :
     (d.sup R).Bound (d.sup S) (d.sum e) := by
@@ -190,9 +178,6 @@ theorem bound_finset_sup {κ : Type*} {d : Finset κ} {R S : κ → Read L A} {e
   | @insert j d hj ih =>
     rw [Finset.sup_insert, Finset.sup_insert, Finset.sum_insert hj]
     exact (h j (by simp)).sup (ih fun k hk => h k (by simp [hk]))
-
-theorem UB.nonneg (h : R.UB S d) : 0 ≤ d :=
-  h.bound.nonneg
 
 end Read
 

@@ -1,4 +1,4 @@
-module
+module -- Square frame for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Gain
 public import OAI.NumberTheory.Beal.Cyclic.Score
@@ -88,7 +88,7 @@ theorem Witness.zero (hq : 1 < q)
     rwa [zero_div, mul_div_cancel_right₀ _ hl.ne']
   · exact Credible.zero hq _ rfl F'.d_le (by rw [hcorr]; dsimp [F']; exact le_of_eq (by ring))
   · intro hn _ _
-    have h : s.vd p = 0 := by cases s <;> simp [vd, wild, hn]
+    have h : s.vd p = 0 := by cases s; simp [vd, wild, hn]
     exact ⟨by linarith, fun hg ↦ ⟨rfl, rfl, mul_eq_zero_of_left (by linarith) _⟩⟩
 
 theorem Witness.mark (hq : 1 < q)

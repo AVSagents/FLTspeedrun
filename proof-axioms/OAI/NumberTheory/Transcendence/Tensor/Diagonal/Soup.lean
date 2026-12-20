@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 public import Mathlib.Basic.Real.Basic
@@ -162,7 +162,8 @@ namespace Scale
 
 variable (s : Scale)
 
-abbrev Pin := Fin (s.D+1)
+/-- A weighted pin with one extra selector bit for the constant summand. -/
+abbrev Pin := Fin (s.D+1) × Bool
 
 abbrev Cables := Fin s.L → Fin s.n → Bool
 
@@ -194,17 +195,19 @@ def pinCounts (x : s.Input) (i : s.Pin) : ℤ :=
   ∑ᶠ c : s.Wiring, ∏ p, F p (x p) i (c.val p)
 
 def val (x : s.Input) : ℝ :=
-  ∑ i : s.Pin, (2 : ℝ) ^ (-(i.val : ℤ)) * F.pinCounts x i
+  ∑ i : s.Pin, (2 : ℝ) ^ (-(i.1.val : ℤ)) * F.pinCounts x i
 
 /-- To show `F.val x = 1 + S.val x` (for diagonalization), it suffices to check
 integer pin counts. -/
 theorem val_eq_one_add (S : Soup s) (x : s.Input)
-    (h : ∀ i, F.pinCounts x i = (if i.val = 0 then 1 else 0) + S.pinCounts x i.val) :
+    (h : ∀ i, F.pinCounts x (i, true) + F.pinCounts x (i, false) = (if i.val = 0 then 1 else 0) +
+        S.pinCounts x i.val) :
     F.val x = 1 + S.val x := by
   rw [val, S.val_by_pin]
-  simp only [h, Int.cast_add, mul_add, Finset.sum_add_distrib]
+  simp only [Fintype.sum_prod_type, Fintype.sum_bool, ← mul_add, ← Int.cast_add, h]
+  simp only [Int.cast_add, mul_add, Finset.sum_add_distrib]
   congr 1
-  rw [Finset.sum_eq_single_of_mem (0 : s.Pin) (Finset.mem_univ _)]
+  rw [Finset.sum_eq_single_of_mem (0 : Fin (s.D+1)) (Finset.mem_univ _)]
   · simp
   · intro i _ hi
     rw [ite_eq_right (by exact fun e => hi (Fin.ext e)), Int.cast_zero, mul_zero]

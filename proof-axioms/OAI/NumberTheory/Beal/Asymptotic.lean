@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 import Mathlib.Topology.Algebra.Group.ContinuousDiv
 public import Mathlib.Algebra.Order.Module.Field
 public import Mathlib.Topology.Algebra.Ring.Real
@@ -201,16 +201,6 @@ theorem const_max (x y : ℝ) :
 
 theorem const_abs (x : ℝ) : const u |x| = |const u x| := by
   simp only [abs_eq_max_neg, const_max, map_neg]
-
-theorem mk_max (f g : ι → ℝ) :
-    mk u (fun i => max (f i) (g i)) = max (mk u f) (mk u g) := by
-  have : f ≤ᶠ[u] g ∨ g ≤ᶠ[u] f :=
-    Ultrafilter.eventually_or.mp (Eventually.of_forall fun _ => le_total _ _)
-  rcases this with h|h
-  · rw [max_eq_right (mk_mono h)]
-    exact mk_congr (h.mono fun _ => max_eq_right)
-  · rw [max_eq_left (mk_mono h)]
-    exact mk_congr (h.mono fun _ => max_eq_left)
 
 variable {x y : Asymptotic u}
 

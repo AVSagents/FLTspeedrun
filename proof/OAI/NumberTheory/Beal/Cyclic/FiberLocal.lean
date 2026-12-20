@@ -12,214 +12,131 @@ namespace OAI.NumberTheory.Beal.Cyclic
 
 open Real Shape
 
-inductive Fiber
-  | three | four | six
-deriving DecidableEq
-
 namespace Fiber
 
-def s (F : Fiber) : Shape := if F = four then .square else .hex
+def q : ℝ := 21/8
 
-def k (F : Fiber) : ℕ := if F = three then 1 else 2
+lemma one_lt_q : 1 < q := by norm_num [q]
 
-def d (F : Fiber) : ℝ := (F.k : ℝ) * (F.s.n : ℝ)
+def unitGain (M : ℝ) (short : Bool) : ℝ :=
+  score q (square.weightLog short) 1 ((M-1)/M)
 
-def q : Fiber → ℝ
-  | .three => 15/8
-  | .four => 21/8
-  | .six => 31/8
-
-lemma k_pos (F : Fiber) : 0 < F.k := by unfold k; split <;> decide
-
-lemma d_pos (F : Fiber) : 0 < F.d := by cases F <;> simp [d, s, k, n]
-
-lemma one_lt_q (F : Fiber) : 1 < F.q := by cases F <;> norm_num [q]
-
-/-- Baseline loss. -/
-def loss (F : Fiber) (p : ℕ) : ℝ :=
-  F.s.vd p + if F = six ∧ p = 2 then 1 else 0
-
-/-- Does the second root also see a short flag? -/
-def same (F : Fiber) : Bool := decide (F = three)
-
-def minM (F : Fiber) : ℝ := if F = four then 4 else 3
-
-def cap : Fiber → ℝ
-  | .three => 1
-  | .four => 5/6
-  | .six => 2/3
-
-def unitGain (F : Fiber) (M : ℝ) (short : Bool) : ℝ :=
-  score F.q (F.s.weightLog short) 1 ((M-1)/M)
-
-/-- A numeric criterion for (valuation threshold M, gain slope j). -/
-structure Valid (F : Fiber) (M j : ℝ) : Prop where
-  lower : F.minM ≤ M
-  capped : j ≤ F.cap * ((M-1)/M)
-  tame : 2 * j ≤ F.unitGain M true + F.unitGain M F.same
-
-/-- The second root is the negative when k=2; duplicated when k=1. -/
-def mate {K : Type*} [Neg K] (F : Fiber) (a : K) : K :=
-  if F = three then a else -a
-
-lemma mate_pow {K : Type*} [Ring K] (F : Fiber) (a : K) :
-    (F.mate a) ^ F.k = a ^ F.k := by
-  unfold mate k
-  split <;> simp
+structure Valid (M j : ℝ) : Prop where
+  lower : 4 ≤ M
+  capped : j ≤ 5/6 * ((M-1)/M)
+  tame : 2 * j ≤ unitGain M true + unitGain M false
 
 section
 variable {p : ℕ} [Fact p.Prime]
 
-/-- X has valuation x ≥ 0. Its relative jet loss is at most 1,
-and also at most tax + x / d. -/
-structure Pays (F : Fiber) (X : PadicAlgCl p) (x tax : ℝ) : Prop where
+structure Pays (X : PadicAlgCl p) (x : ℝ) : Prop where
   nonneg : 0 ≤ x
   one : JExact X x (x - 1)
-  rebate : JExact X x (x - (tax + x / F.d))
+  rebate : JExact X x (x - x/4)
 
-variable {F : Fiber} {M j : ℝ} {X Y : PadicAlgCl p} {x g : ℝ}
+variable {M j : ℝ} {X Y : PadicAlgCl p} {x g : ℝ}
 
-lemma Pays.mono {c₁ c₂ : ℝ} (h : F.Pays X x c₁) (le : c₁ ≤ c₂) : F.Pays X x c₂ :=
-  ⟨h.nonneg, h.one, h.rebate.mono (by gcongr)⟩
+inductive Input (M j : ℝ) (X Y : PadicAlgCl p) (g : ℝ) : Prop where
+  | mk {t x y : ℝ} (hx : Pays X x) (hy : Pays Y y) (cop : min x y = 0)
+      (ht : JExact (X - Y) t (t - 1)) (hm : t = 0 ∨ M ≤ t) (eq : g = j*t)
 
-/-- Local input data: gain g, before subtracting baseline loss. -/
-inductive Input (F : Fiber) (M j : ℝ) (X Y : PadicAlgCl p) (g : ℝ) : Prop where
-  | mk {t x y tax : ℝ}
-      (hx : F.Pays X x tax) (hy : F.Pays Y y tax) (cop : min x y = 0)
-      (ht : JExact (X - Y) t (t - 1)) (hm : t = 0 ∨ M ≤ t)
-      (nonneg : 0 ≤ tax) (le : g ≤ j * t - tax)
-
-lemma Input.padMin (h : F.Input M j X Y g) {a b : PadicAlgCl p}
-    (ha : a ^ F.k = X) (hb : b ^ F.k = Y) :
-    F.s.padMin a b = 0 := by
+lemma Input.padMin (h : Input M j X Y g) {a b : PadicAlgCl p}
+    (ha : a ^ 2 = X) (hb : b ^ 2 = Y) :
+    square.padMin a b = 0 := by
   subst X Y
-  obtain ⟨hx,hy,cop,-,-,-,-⟩ := h
-  have vx := hx.one.val.of_pow F.k_pos.ne'
-  have vy := hy.one.val.of_pow F.k_pos.ne'
+  obtain ⟨hx,hy,cop,-,-,-⟩ := h
+  have vx := hx.one.val.of_pow (by decide : (2:ℕ) ≠ 0)
+  have vy := hy.one.val.of_pow (by decide : (2:ℕ) ≠ 0)
   rw [Shape.padMin, vx.padVal, vy.padVal, min_div_div_right (Nat.cast_nonneg _)]
   rw [cop, zero_div, mul_zero]
 
 end
 
-/-- The valuation of k. -/
-private def u (F : Fiber) (p : ℕ) : ℝ :=
-  if F = three then 0 else if p = 2 then 1 else 0
+private def offset (p : ℕ) : ℝ := 3 * square.wild p
 
-/-- Total wild depth loss in the worst branch. -/
-private def offset (F : Fiber) (p : ℕ) : ℝ :=
-  F.u p + F.s.wild p + F.s.vd p
+variable {p : Nat.Primes} {M j : ℝ} {X Y r : PadicAlgCl p.val} {x y t : ℝ}
 
-/-- Small table of wild inequalities.
-Cost bounds for inactive primes; depth loss bounds and estimate compensating
-for the cost of using a smaller test scale at active primes. -/
-@[mk_iff]
-private structure Safe (F : Fiber) (p : ℕ) : Prop where
-  u_nonneg : 0 ≤ F.u p
-  base : F.s.vd p ≤ F.loss p
-  cost : F.s.wild p + F.u p ≤ F.s.vd p + F.loss p
-  vf : ∀ b, F.s.vf p b ≤ F.s.vd p
-  off0 : 0 ≤ F.offset p
-  off1 : F.offset p ≤ F.minM - 1
-  compensate : F.cap * F.offset p ≤ F.loss p + F.s.vf p true + F.s.vf p F.same
-
-private lemma safe (F : Fiber) (p : ℕ) : Safe F p := by
-  rw [safe_iff]
-  cases F <;>
-    simp [u, offset, loss, s, same, minM, cap, vf, vd, wild, n]
-  all_goals split_ifs <;> first | omega | norm_num
-
-variable {F : Fiber} {p : Nat.Primes} {M j : ℝ}
-  {X Y r : PadicAlgCl p.val} {x y tax t : ℝ}
-
-private lemma inactive (hx : F.Pays X x tax) (hy : F.Pays Y y tax) (cop : min x y = 0)
-    (nn : 0 ≤ tax) (hr : r ^ F.k = X / Y) :
-    F.s.Local p F.q r (-tax - F.loss p.val) := by
-  have S := F.safe p.val
-  have hk : VExact p.val (F.k : PadicAlgCl p.val) (F.u p.val) := by
-    unfold k u
-    split
-    · rw [Nat.cast_one]; exact .one
-    · rw [Nat.cast_ofNat]; exact .two
+private lemma inactive (hx : Pays X x) (hy : Pays Y y) (cop : min x y = 0)
+    (hr : r ^ 2 = X / Y) : square.Local p q r (-square.vd p.val) := by
   have vx := hx.nonneg
   have vy := hy.nonneg
-  have vd := F.d_pos
-  have hp : JExact (r ^ F.k) (x-y) (x-y - (tax + (x+y)/F.d)) := by
+  have hp : JExact (r ^ 2) (x-y) (x-y - (x+y)/4) := by
     rw [hr]
-    exact JExact.div_loss (hx.rebate.mono (by gcongr; linarith))
-      (hy.rebate.mono (by gcongr; linarith))
+    exact JExact.div_loss (hx.rebate.mono (by linarith)) (hy.rebate.mono (by linarith))
+  have hk : VExact p.val ((2:ℕ) : PadicAlgCl p.val) (square.wild p.val) := by
+    rw [Nat.cast_ofNat]; exact .two
   have h := hp.of_pow hk
-  rw [sub_sub _ (tax + _) _] at h
-  have vu := S.u_nonneg
-  refine .inactive h (by positivity) (le_min ?_ ?_)
-  · linarith only [nn, S.base]
-  · have abs_eq : |x - y| = x + y := by
-      rcases le_total x y with h | h
-      · rw [abs_of_nonpos (by linarith)]
-        linarith only [cop, min_eq_left h]
-      · rw [abs_of_nonneg (by linarith)]
-        linarith only [cop, min_eq_right h]
-    rw [abs_div, abs_eq, abs_of_nonneg (Nat.cast_nonneg _), div_div, d]
-    linarith only [S.cost]
-
-lemma Valid.min_three (h : F.Valid M j) : 3 ≤ M :=
-  le_trans (by unfold minM; split <;> norm_num) h.lower
+  rw [sub_sub _ ((x+y)/4) _] at h
+  have vu : 0 ≤ square.wild p.val := by unfold wild; split <;> norm_num
+  refine .inactive h (by positivity) (le_min le_rfl ?_)
+  have ab : |x-y| = x+y := by
+    rcases le_total x y with h | h
+    · rw [abs_of_nonpos (by linarith)]
+      linarith only [cop, min_eq_left h]
+    · rw [abs_of_nonneg (by linarith)]
+      linarith only [cop, min_eq_right h]
+  rw [abs_div, ab, abs_of_nonneg (Nat.cast_nonneg _)]
+  norm_num [vd, n]
+  linarith
 
 /-- Scale the pair of unit score-tests by z=t−offset/(1−1/M),
 so even in the wild branches both tests fit their depth budgets. -/
-private lemma active_scale (h : F.Valid M j) (ht : M ≤ t) (p : Nat.Primes) :
+private lemma active_scale (h : Valid M j) (ht : M ≤ t) (p : Nat.Primes) :
     ∃ g : Bool → ℝ,
       (∀ (b : Bool) (r : PadicAlgCl p.val),
-        JExact (r - ε b) (t - F.u p.val) (t - F.u p.val - 1) →
-        F.s.Local p F.q r (g b)) ∧
-      2 * (j*t - F.loss p.val) ≤ g true + g F.same := by
-  have S := F.safe p.val
+        JExact (r - ε b) (t - square.wild p.val) (t - square.wild p.val - 1) →
+        square.Local p q r (g b)) ∧
+      2 * (j*t - square.vd p.val) ≤ g true + g false := by
+  have vu : 0 ≤ square.wild p.val ∧ square.wild p.val ≤ 1 := by
+    unfold wild; split <;> norm_num
   let D := (M-1)/M
-  let O := F.offset p.val
+  let O := offset p.val
   let z := t - O/D
-  have hm := h.min_three
+  have hm := h.lower
   have pm : 0 < M := by linarith only [hm]
   have pd : 0 < D := div_pos (by linarith only [hm]) pm
   have leD : D ≤ 1 := (div_le_one pm).mpr (by linarith)
   have md : M * D = M - 1 := mul_div_cancel₀ _ pm.ne'
-  have off : O ≤ M-1 := S.off1.trans (by gcongr; exact h.lower)
+  have off : O ≤ M-1 := by unfold O offset; linarith only [hm,vu.2]
   have pz : 0 ≤ z := by
     apply sub_nonneg.mpr
     rw [div_le_iff₀ pd]
     exact off.trans (by rw [← md]; gcongr)
   have od : O / D * D = O := div_mul_cancel₀ _ pd.ne'
-  refine ⟨fun b => 2*F.s.vf p.val b + z*F.unitGain M b, ?_, ?_⟩
+  refine ⟨fun b => 2*square.vf p.val b + z*unitGain M b, ?_, ?_⟩
   · intro b r hr
-    have dep : t - O ≤ F.s.depth p.val b (t - F.u p.val) := by
+    have dep : t - O ≤ square.depth p.val b (t - square.wild p.val) := by
       unfold O offset depth
-      linarith only [S.vf b]
-    refine Local.scaled b z D (F.unitGain M b) hr.bound ?_ pz pd.le leD ?_ ?_ le_rfl le_rfl
-    · unfold O offset at off
+      cases b <;> simp [vd, vf] <;> linarith [vu.1]
+    refine Local.scaled b z D (unitGain M b) hr ?_ pz pd.le leD ?_ ?_ le_rfl le_rfl
+    · unfold O offset at off; unfold vd
       linarith only [off,ht]
-    · exact le_trans (sub_le_sub_left (le_div_self S.off0 pd leD) t) dep
+    · exact le_trans (sub_le_sub_left
+        (le_div_self (show 0 ≤ O by unfold O offset; linarith only [vu.1]) pd leD) t) dep
     · unfold z
       linarith only [dep, od, md,
         mul_le_mul_of_nonneg_right ht (sub_nonneg.mpr leD)]
-  · have e : O/D*j ≤ F.cap * O := calc
-      _ ≤ O/D * (F.cap * D) :=
-        mul_le_mul_of_nonneg_left h.capped (div_nonneg S.off0 pd.le)
+  · have e : O/D*j ≤ (5/6) * O := calc
+      _ ≤ O/D * ((5/6) * D) :=
+        mul_le_mul_of_nonneg_left h.capped
+            (div_nonneg (show 0 ≤ O by unfold O offset; linarith only [vu.1]) pd.le)
       _ = _ := by rw [mul_left_comm, od]
-    have e' := e.trans S.compensate
+    simp only [O, offset, vf, vd, ite_true, Bool.false_eq_true, ite_false] at e ⊢
     have tame := mul_le_mul_of_nonneg_left h.tame pz
     unfold z at *
-    linarith only [tame,e']
+    unfold O offset at tame ⊢; linarith only [tame,e]
 
 /-- Mean local gain on the two roots. -/
-lemma Input.gain (h : F.Valid M j) {g : ℝ} (inp : F.Input M j X Y g)
-    (hr : r ^ F.k = X / Y) :
-    ∃ a b, F.s.Local p F.q r a ∧ F.s.Local p F.q (F.mate r) b ∧
-      2 * (g - F.loss p.val) ≤ a + b := by
-  obtain @⟨t,x,y,tax,hx,hy,cop,ht,hm,nn,le⟩ := inp
+lemma Input.gain (h : Valid M j) {g : ℝ} (inp : Input M j X Y g)
+    (hr : r ^ 2 = X / Y) :
+    ∃ a b, square.Local p q r a ∧ square.Local p q (-r) b ∧
+      2 * (g - square.vd p.val) ≤ a + b := by
+  obtain @⟨t,x,y,hx,hy,cop,ht,hm,rfl⟩ := inp
   rcases hm with h0 | hm
-  · refine ⟨_, _, inactive hx hy cop nn hr,
-      inactive hx hy cop nn ((F.mate_pow r).trans hr), ?_⟩
-    rw [h0] at le
-    linarith only [le]
-  have ht3 := h.min_three.trans hm
+  · refine ⟨_, _, inactive hx hy cop hr,
+      inactive hx hy cop ((neg_sq r).trans hr), ?_⟩
+    rw [h0]; linarith
+  have ht3 := h.lower.trans hm
   -- X and Y are units here.
   have vy : y = 0 := by
     by_cases eq : x = y
@@ -227,34 +144,19 @@ lemma Input.gain (h : F.Valid M j) {g : ℝ} (inp : F.Input M j X Y g)
     · have e := hx.one.val.sub_of_ne hy.one.val eq
       rw [cop] at e
       linarith only [ht3, ht.val.unique e]
-  have close : JExact (r ^ F.k - 1) t (t - 1) := by
+  have close : JExact (r ^ 2 - 1) t (t - 1) := by
     have c := ht.div_loss hy.one
     rw [sub_div, div_self hy.one.val.ne, vy, sub_zero] at c
     rwa [hr]
   obtain ⟨G, good, total⟩ := active_scale h hm p
-  have enough : 2 * (g - F.loss p.val) ≤ G true + G F.same :=
-    (show _ ≤ 2 * (j*t - F.loss p.val) from by linarith only [le, nn]).trans total
-  unfold k at close
-  unfold u at good
-  unfold same at enough
-  unfold mate
-  by_cases eq : F = three
-  · simp only [ite_eq_left eq, pow_one] at close
-    simp only [ite_eq_left eq, sub_zero] at good
-    rw [decide_eq_true eq] at enough
-    rw [ite_eq_left eq]
-    exact ⟨_, _, good true r close, good true r close, enough⟩
-  · rw [ite_eq_right eq] at close good ⊢
-    rw [decide_eq_false eq] at enough
-    let v := VExact.two (p := p.val)
-    rcases close.peel_sq_one v (by linarith only [ht3,v.two_le])
-        (by linarith only [ht3,v.two_le]) with ⟨e,_⟩|⟨e,_⟩
-    · exact ⟨_, _, good true r e,
-        good false (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), enough⟩
-    · rw [add_comm (G true)] at enough
-      exact ⟨_, _, good false r (by simpa [ε] using e),
-        good true (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), enough⟩
+  have v : VExact p.val (2:PadicAlgCl p.val) (square.wild p.val) := VExact.two
+  rcases close.peel_sq_one v (by linarith only [ht3,v.two_le])
+      (by linarith only [ht3,v.two_le]) with ⟨e,_⟩|⟨e,_⟩
+  · exact ⟨_, _, good true r e,
+      good false (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), total⟩
+  · rw [add_comm (G true)] at total
+    exact ⟨_, _, good false r (by simpa [ε] using e),
+      good true (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), total⟩
 
 end Fiber
-
 end OAI.NumberTheory.Beal.Cyclic

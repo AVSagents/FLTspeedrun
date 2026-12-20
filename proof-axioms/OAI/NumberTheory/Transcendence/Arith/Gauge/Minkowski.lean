@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.NFLaws
 import OAI.NumberTheory.Transcendence.Arith.Geometry.Count
@@ -16,7 +16,7 @@ between two values. The homogeneous problem is Minkowski's theorem on a
 convex body in a fractional ideal. Multiplying one such small element by
 a bounded basis gives the inhomogeneous and counting versions.
 
-For an adelic gauge, we deduce the following (the assembly node `MinkowskiLaws`):
+For an adelic gauge, we deduce the following.
 * A representative of each line with good control at every place, and discreteness
   of costs.
 * Asymptotic lower bound for counts in terms of the cost: induct by quotienting

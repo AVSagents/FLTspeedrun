@@ -1,4 +1,4 @@
-module
+module -- Square frame for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.BridgeStability
 
@@ -29,7 +29,7 @@ private lemma total_vd (K : Type) [Field K] [NumberField K] (s : Shape) :
   let p : Nat.Primes := ⟨s.n, s.n_prime⟩
   have he (q : Nat.Primes) (h : q ≠ p) : s.vd q.val = 0 := by
     have h' : q.val ≠ s.n := fun he ↦ h (Subtype.ext he)
-    cases s <;> simp [Shape.vd, Shape.wild, h']
+    cases s; simp [Shape.vd, Shape.wild, h']
   have hf : Function.HasFiniteSupport (fun q : Nat.Primes ↦ s.vd q.val) :=
     (Set.finite_singleton p).subset (fun q h ↦ not_not.mp (fun hn ↦ h (he q hn)))
   have h := total_primes K hf
@@ -39,9 +39,6 @@ private lemma total_vd (K : Type) [Field K] [NumberField K] (s : Shape) :
     cases s
     · norm_num [Shape.vd, Shape.wild, Shape.n, Shape.delta, Shape.e]
       rw [show (4:ℝ) = 2^2 by norm_num, sqrt_sq (by norm_num)]
-    · norm_num [Shape.vd, Shape.wild, Shape.n, Shape.delta, Shape.e]
-      rw [log_sqrt (by norm_num)]
-      ring
   rwa [hv] at h
 
 private lemma delta_le_one (s : Shape) : s.delta ≤ 1 := by

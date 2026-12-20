@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.Context
 
 @[expose] public section
@@ -77,16 +77,9 @@ theorem At.ext (h : Γ.At s x) (k : Γ.Ext Δ f) :
   unfold At at *
   simpa only [Body.comap_tap, Function.comp_def] using h.ext k
 
-theorem At.congr (h : Γ.At s x) (k : ∀ᶠ i in u, x i = x' i) : Γ.At s x' :=
-  Free.congr h <| k.mono fun _ hi => by rw [hi]
-
 theorem Assigns.ext (h : Γ.Assigns A x) (k : Γ.Ext Δ f) :
     Δ.Assigns A (fun i d => x i (f i d)) :=
   ⟨h.1.ext k, h.2.ext k⟩
-
-theorem Assigns.congr (h : Γ.Assigns A x) (k : ∀ᶠ i in u, x i = x' i) :
-    Γ.Assigns A x' :=
-  ⟨h.1.congr k, h.2.congr k⟩
 
 theorem at_const (Γ : Ctx L C) (s : ι → Plane) (x : ∀ i, X i) :
     Γ.At s (fun i _ => x i) := by

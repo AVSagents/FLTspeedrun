@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Shared.Batcher
@@ -337,32 +337,20 @@ open Classical
 /-- A borrow enters bit `j` when all lower bits are zero. -/
 private def Owe (x j : ℕ) : Prop := ∀ t < j, x.testBit t = false
 
-private theorem owe_succ (x j : ℕ) :
-    Owe x (j+1) ↔ x % 2 = 0 ∧ Owe (x/2) j := by
-  constructor
-  · intro h
-    have := h 0 (by omega)
-    rw [Nat.testBit_zero, decide_eq_false_iff_not] at this
-    exact ⟨by omega, fun t ht => by rw [← Nat.testBit_add_one]; exact h _ (by omega)⟩
-  · rintro ⟨hx, h⟩ (_|t) ht
-    · simp [Nat.testBit_zero, hx]
-    · rw [Nat.testBit_add_one]
-      exact h _ (by omega)
-
 private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
     (x-1).testBit j = (x.testBit j ^^ decide (Owe x j)) := by
-  induction j generalizing x with
-  | zero =>
-      by_cases e : x % 2 = 1
-      · simp [Owe, Nat.testBit_zero, e, show (x-1) % 2 = 0 by omega]
-      · simp [Owe, Nat.testBit_zero, e, show (x-1) % 2 = 1 by omega]
-  | succ j ih =>
-      simp only [owe_succ, Nat.testBit_add_one]
-      by_cases e : x % 2 = 0
-      · rw [show (x-1)/2 = x/2 - 1 by omega]
-        simpa [e] using (ih (x := x/2) (by omega))
-      · rw [show (x-1)/2 = x/2 by omega]
-        simp [e]
+  have ho : Owe x j ↔ 2 ^ j ∣ x := by
+    rw [Nat.dvd_iff_mod_eq_zero]
+    constructor
+    · intro h
+      exact Nat.eq_of_testBit_eq fun i => by by_cases hi : i < j <;> simp [hi]; exact h i hi
+    · intro h i hi
+      simpa [hi] using congrArg (fun n : ℕ => n.testBit i) h
+  obtain ⟨x,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hx.ne'
+  rw [Nat.succ_eq_add_one, Nat.add_sub_cancel, Nat.testBit_eq_decide_div_mod_eq,
+    Nat.testBit_eq_decide_div_mod_eq, Nat.succ_div]
+  by_cases h : 2^j ∣ x+1 <;> simp [h, ho]
+  rw [Bool.eq_iff_iff]; simp; omega
 
 private theorem owe_xor_iff (i : Pos b) (t : Fin b) {j : ℕ} (hj : j ≤ t.val) :
     Owe (xorBit t i) j ↔ Owe i j := by
@@ -390,20 +378,14 @@ private theorem source_last (i : Pos b) : source b i = prev i := by
 
 private theorem source_succ (t : Fin b) (i : Pos b) :
     source (t.val+1) i = if Owe i t then source t (xorBit t i) else source t i := by
-  split
-  · rename_i hi
-    apply pos_ext; intro j hj
-    rw [source_test _ _ hj, source_test _ _ hj, xorBit_bit]
-    rcases lt_trichotomy j t.val with h|h|h
-    · simp [h, h.ne', show j < t.val+1 by omega, owe_xor_iff i t h.le]
-    · subst j; simp [hi]
-    · simp [h.ne, not_lt_of_ge h.le, show ¬ j < t.val+1 by omega]
-  · rename_i hi
-    apply pos_ext; intro j hj
-    rw [source_test _ _ hj, source_test _ _ hj]
-    by_cases h : j = t.val
-    · subst j; simp [hi]
-    · simp only [show (j < t.val+1) = (j < t.val) by exact propext (by omega)]
+  apply pos_ext; intro j hj
+  rw [source_test _ _ hj]
+  rcases lt_trichotomy j t.val with h|rfl|h
+  · split <;> simp [source_test _ _ hj, xorBit_bit, h, h.ne', h.trans (Nat.lt_succ_self _),
+      owe_xor_iff i t h.le]
+  · split <;> simp_all [source_test _ _ hj, xorBit_bit]
+  · split <;> simp [source_test _ _ hj, xorBit_bit, h.ne, not_lt_of_ge h.le,
+      show ¬ j < t.val+1 by omega]
 
 end Shift
 

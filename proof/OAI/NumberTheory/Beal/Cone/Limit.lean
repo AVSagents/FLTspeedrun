@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Back
 import OAI.NumberTheory.Beal.Cone.Convexity
 import OAI.NumberTheory.Beal.Cone.Slide
@@ -45,10 +45,6 @@ theorem tendsto_cost (R : Rows X) (hb : b.Sep) :
     simpa using stage_iso he b hr
   have eq : b.cost R.env = ⨅ r, stage b R r := (h.congr' k).limUnder_eq
   rwa [eq]
-
-theorem cost_le_stage (R : Rows X) (hb : b.Sep) (r : ℝ) :
-    b.cost R.env ≤ stage b R r :=
-  le_of_tendsto (tendsto_cost R hb) ((eventually_ge_atTop r).mono (fun _ h => stage_anti R b h))
 
 theorem cost_iso [Finite Y] [Nonempty Y]
     {A : Env X} {B : Env Y} {e : X ≃ Y} {b : Body L Y} (he : A.IsIso B e) (hb : b.Sep) :

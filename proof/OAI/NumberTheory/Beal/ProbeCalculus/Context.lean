@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.RawProbes
 
 @[expose] public section
@@ -36,24 +36,6 @@ theorem Ext.trans (h : Γ.Ext Δ f) {g : ∀ i, E i → D i} (k : Δ.Ext Θ g) :
     obtain ⟨b,hb⟩ := hi
     obtain ⟨c,hc⟩ := ki
     exact ⟨b.comap (g i) + c, by rw [hc, hb, Body.comap_add, Body.comap_comap, add_assoc]; rfl⟩
-
-theorem Ext.congr (h : Γ.Ext Δ f) {f' : ∀ i, D i → C i}
-    (k : ∀ᶠ i in u, f i = f' i) : Γ.Ext Δ f' where
-  local' := by
-    filter_upwards [h.local', k] with i hi ki using ki ▸ hi
-  more := by
-    filter_upwards [h.more, k] with i hi ki using ki ▸ hi
-
-theorem iso_refl (Γ : Ctx L C) : Γ.Iso Γ (fun i => Equiv.refl (C i)) :=
-  ⟨Eventually.of_forall fun _ _ _ _ => Iff.rfl, Eventually.of_forall fun _ => by simp⟩
-
-theorem Iso.trans (h : Γ.Iso Δ e) {d : ∀ i, E i ≃ D i} (k : Δ.Iso Θ d) :
-    Γ.Iso Θ (fun i => (d i).trans (e i)) where
-  env := by
-    filter_upwards [k.env, h.env] with i ki hi using ki.trans hi
-  body := by
-    filter_upwards [k.body, h.body] with i ki hi
-    rw [ki, hi, Body.comap_comap]; rfl
 
 theorem Iso.symm (h : Γ.Iso Δ e) : Δ.Iso Γ (fun i => (e i).symm) where
   env := h.env.mono fun _ hi => hi.symm
@@ -95,10 +77,6 @@ theorem shift_shift (Γ : Ctx L C) (s t : ι → Plane) :
     (Γ.shift s).shift t = Γ.shift (s+t) :=
   Ctx.ext rfl (funext fun _ => by simp)
 
-theorem shift_prod (Γ : Ctx L C) (Δ : Ctx L D) (s : ι → Plane) :
-    (Γ.prod Δ).shift s = (Γ.shift s).prod (Δ.shift s) :=
-  Ctx.ext rfl (funext fun _ => by simp)
-
 theorem Ext.shift (h : Γ.Ext Δ f) (s : ι → Plane) :
     (Γ.shift s).Ext (Δ.shift s) f where
   local' := h.local'
@@ -106,11 +84,6 @@ theorem Ext.shift (h : Γ.Ext Δ f) (s : ι → Plane) :
     filter_upwards [h.more] with i hi
     obtain ⟨b,hb⟩ := hi
     exact ⟨b.shift (s i), by simp [hb]⟩
-
-theorem Iso.shift (h : Γ.Iso Δ e) (s : ι → Plane) :
-    (Γ.shift s).Iso (Δ.shift s) e where
-  env := h.env
-  body := h.body.mono fun _ hi => by simp [hi]
 
 /-! ### Typing -/
 
@@ -121,9 +94,6 @@ theorem Typed.ext (h : Γ.Typed I x) (k : Γ.Ext Δ f) :
 theorem Local.ext (h : Γ.Local A x) (k : Γ.Ext Δ f) :
     Δ.Local A (fun i d => x i (f i d)) := by
   filter_upwards [h, k.local'] with i hi ki using hi.comp ki
-
-theorem Local.congr (h : Γ.Local A x) (k : ∀ᶠ i in u, x i = x' i) : Γ.Local A x' := by
-  filter_upwards [h, k] with i hi ki using ki ▸ hi
 
 theorem local_const (Γ : Ctx L C) (A : ∀ i, Env (X i)) (x : ∀ i, X i) :
     Γ.Local A (fun i _ => x i) :=

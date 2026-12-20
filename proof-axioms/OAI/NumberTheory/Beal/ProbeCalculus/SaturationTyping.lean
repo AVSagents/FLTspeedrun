@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationWorld
 
 @[expose] public section
@@ -130,9 +130,6 @@ theorem typed_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
     (eventually_all.mpr fun j => (h j).2).mono fun _ hc =>
       (eventually_all.mpr hc).mono fun _ hi _ _ r => funext fun j => hi j r⟩
 
-@[simp] theorem typed_zero [∀ i, Zero (X i)] : W.Typed I (0 : W.Val X) :=
-  W.typed_const _ (fun _ => 0)
-
 theorem Typed.neg [∀ i, Neg (X i)] (hx : W.Typed I x) : W.Typed I (-x) :=
   hx.map fun _ a => -a
 
@@ -147,17 +144,6 @@ theorem Typed.sub [∀ i, Sub (X i)] (hx : W.Typed I x) (hx' : W.Typed I x') :
 theorem Typed.mul [∀ i, Mul (X i)] (hx : W.Typed I x) (hx' : W.Typed I x') :
     W.Typed I (x * x') :=
   hx.map₂ hx' fun _ a b => a * b
-
-theorem typed_sum {κ : Type*} [∀ i, AddCommMonoid (X i)]
-    {x : κ → W.Val X} {d : Finset κ}
-    (h : ∀ j ∈ d, W.Typed I (x j)) :
-    W.Typed I (∑ j ∈ d, x j) := by
-  classical
-  induction d using Finset.induction with
-  | empty => simp
-  | @insert j d hj ih =>
-    rw [Finset.sum_insert hj]
-    exact (h j (by simp)).add (ih fun k hk => h k (by simp [hk]))
 
 theorem shiftSeq_local :
     (W.shiftSeq s).Local A x ↔ W.Local A x := Iff.rfl

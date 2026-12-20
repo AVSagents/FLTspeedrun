@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Defs
@@ -9,7 +9,7 @@ public import OAI.NumberTheory.Transcendence.Arith.Geometry.Minima
 # Gauges over number fields
 
 * `Place K` as a Gauge system.
-* Interface (`MinkowskiLaws`) for adelic minima and counts.
+* Adelic minima, balls and field-dependent error terms.
 -/
 
 @[expose] public section
@@ -82,44 +82,5 @@ variable {K}
 /-- Error per dimension. -/
 def loss (n : ℕ) (E : Place K → ℝ) : ℝ :=
   fieldLoss K + mean E + 4 * log ((n : ℝ) + 1)
-
-/-- Inhomogeneous scalar approximation (assembly interface). -/
-class ScalarCover : Prop where
-  cover {K : Type u} [Field K] [NumberField K] {R : Place K → ℝ} (hR : Light R)
-    (hfinite : ∀ w : Place K, ¬ w.IsInf → ∃ a : K, w.abv a = exp (R w))
-    (hmean : fieldLoss K ≤ mean R) (c : Place K → K) (hc : Function.HasFiniteSupport c) :
-    ∃ a : K, a ≠ 0 ∧ ∀ w, w.abv (a - c w) ≤ exp (R w)
-
-/-- Number-field minima and counts (assembly interface). -/
-class MinkowskiLaws : Prop where
-  finite {K : Type u} [Field K] [NumberField K]
-    {V : Type v} [AddCommGroup V] [Module K V] [FiniteDimensional K V]
-    {g : Place K → V → ℝ} (hg : Good g) (t : ℝ) :
-    (ball g t).Finite
-  height_le {K : Type u} [Field K] [NumberField K]
-    {V : Type v} [AddCommGroup V] [Module K V] [FiniteDimensional K V]
-    {g : Place K → V → ℝ} (hg : Good g) {t : ℝ} {x : V}
-    (hx : x ∈ ball g t) (hne : x ≠ 0) : height g x ≤ t
-  represent {K : Type u} [Field K] [NumberField K]
-    {V : Type v} [AddCommGroup V] [Module K V] [FiniteDimensional K V]
-    {g : Place K → V → ℝ} (hg : Good g) {E : Place K → ℝ} (hE : Rounds g E)
-    (x : V) :
-    ∃ a : K, a ≠ 0 ∧ a • x ∈ ball g (height g x + fieldLoss K + mean E)
-  discrete {K : Type u} [Field K] [NumberField K]
-    {V : Type v} [AddCommGroup V] [Module K V] [FiniteDimensional K V]
-    {g : Place K → V → ℝ} (hg : Good g) :
-    DiscreteCost K Set.univ (height g)
-  sum_minHeight {K : Type u} [Field K] [NumberField K]
-    {V : Type v} [AddCommGroup V] [Module K V] [FiniteDimensional K V]
-    {g : Place K → V → ℝ} (hg : Good g) {E : Place K → ℝ} (hE : Rounds g E) :
-    (∑ i ∈ Finset.range (finrank K V), minHeight g i) - cost g ∈
-      Set.Icc 0 (finrank K V * loss (finrank K V) E)
-  log_count {K : Type u} [Field K] [NumberField K]
-    {V : Type v} [AddCommGroup V] [Module K V] [FiniteDimensional K V]
-    {g : Place K → V → ℝ} (hg : Good g) {E : Place K → ℝ} (hE : Rounds g E)
-    (t : ℝ) :
-    |log (ball g t).ncard / finrank ℚ K -
-        ∑ i ∈ Finset.range (finrank K V), max 0 (t - minHeight g i)| ≤
-      finrank K V * loss (finrank K V) E
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

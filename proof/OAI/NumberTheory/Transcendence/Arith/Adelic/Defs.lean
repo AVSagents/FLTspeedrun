@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import Mathlib.NumberTheory.Padics.Complex
@@ -11,9 +11,8 @@ import Mathlib.LinearAlgebra.Basis.VectorSpace
 
 For algebraic K/ℚ, `Emb K` indexes places with multiplicities: all embeddings at
 infinity and at each rational prime. We use embeddings rather than places so one
-may work in a fixed normed, algebraically closed field (`closureAt`; also its completion
-`completedAt`) for each rational place. In particular finite restriction only
-needs counting embeddings.
+may work in a fixed normed, algebraically closed field (`closureAt`) for each rational
+place. In particular finite restriction only needs counting embeddings.
 
 `Emb.mean K` integrates real place costs with the usual height normalization,
 without having to keep track of number field of definition. It is positive on data
@@ -40,29 +39,14 @@ abbrev closureAt : Option Nat.Primes → Type
   | none => ℂ
   | some p => PadicAlgCl p.val
 
-/-- Completed algebraic closure; reduces to `ℂ`/`PadicComplex`.
-As usual with Mathlib's completion, watch out for diamonds for `SMul ℚ` and
-`Algebra ℤ`. E.g., `eval₂` with `Int.castRingHom` may work better than `aeval`
-for integer coefficients. -/
-abbrev completedAt : Option Nat.Primes → Type
-  | none => ℂ
-  | some p => ℂ_[p.val]
-
 section
 variable (p : Option Nat.Primes)
 
 instance : NontriviallyNormedField (closureAt p) := by cases p <;> infer_instance
-instance : NontriviallyNormedField (completedAt p) := by cases p <;> infer_instance
 
 instance : CharZero (closureAt p) := by cases p <;> infer_instance
-instance : CharZero (completedAt p) := by cases p <;> infer_instance
 
 instance : IsAlgClosed (closureAt p) := by cases p <;> infer_instance
-instance : IsAlgClosed (completedAt p) := by cases p <;> infer_instance
-
-instance : CompleteSpace (completedAt p) := by cases p <;> infer_instance
-
-instance : NormedAlgebra (closureAt p) (completedAt p) := by cases p <;> infer_instance
 
 end
 

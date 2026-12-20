@@ -1,8 +1,8 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.Raise
 public import OAI.NumberTheory.Beal.Cone.Costs
-import OAI.NumberTheory.Beal.ProbeCalculus.TensorAction
+import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
 /-! Further rules for raising readings. -/
 

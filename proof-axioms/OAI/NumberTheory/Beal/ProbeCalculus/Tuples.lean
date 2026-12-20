@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 import OAI.NumberTheory.Beal.Cone.Geometry
@@ -57,11 +57,6 @@ theorem Read.prod_tap_id (a : Plane) :
   · intro h
     obtain ⟨h₁, h₂⟩ := World.assigns_prod.mp hz
     exact ⟨⟨h₁, h.2.map (fun _ => Prod.fst)⟩, ⟨h₂, h.2.map (fun _ => Prod.snd)⟩⟩
-
-theorem Read.cost_tap_id_prod (a : Plane) :
-    (tap a (fun _ => id) : Read L (fun i => (A i).prod (B i))).cost =
-      (tap a (fun _ => id) : Read L A).cost + (tap a (fun _ => id) : Read L B).cost := by
-  rw [← prod_tap_id, prod_cost]
 
 end Prod
 section Pi

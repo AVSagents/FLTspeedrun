@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Kernel
 public import Mathlib.Data.List.InsertIdx
@@ -83,7 +83,7 @@ section -- Fermion/WickCommutator
 
 /-! # The finite supercommutator as a single sum over matchings
 
-Reversing the second Wick expansion matches its terms with those of the first.
+The two Wick expansions use the same matchings.
 The unmatched normal matrix entry is common to both terms, leaving the difference
 of their scalar kernel products.
 -/
@@ -101,11 +101,10 @@ theorem supercommutator_apply_eq_sum (N : ℕ) (l r : List FieldLabel) (α β : 
   let n := normal (LaurentPolynomial ℤ) (creationField N) (annihilationField N)
   have h lr rr : n lr * n rr = wickSum (contractionPolynomial N) n lr rr :=
     finite_normal_mul_normal N lr rr
-  have hrev := wickSum_reverse _ _ (creationField_anticommute N) (annihilationField_anticommute N)
-    (contractionPolynomial N) r l
-  rw [Nat.mul_comm r.length l.length] at hrev
+  have hrev := wickSum_reverse _ _ (contractionPolynomial N)
+    (annihilationField_creationField N) (creationField_anticommute N) l r
   change (n l * n r - _ • (n r * n l)) α β = _
-  rw [h, h, ← hrev]
+  rw [h l r, ← hrev]
   simp only [wickSum, Matrix.sub_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul,
     ← Finset.sum_sub_distrib]
   apply Finset.sum_congr rfl

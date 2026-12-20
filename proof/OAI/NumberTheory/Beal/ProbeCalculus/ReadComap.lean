@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadBounds
 
 @[expose] public section
@@ -65,11 +65,6 @@ theorem Ctx.eval_comap (hx : Γ.Assigns A x)
 namespace Read
 open World
 
-theorem comap_id (R : Read L A) : R.comap (fun _ => id) = R := by
-  refine ext fun W x hx => ?_
-  rw [sees_comap (Eventually.of_forall fun _ => Env.local_id), and_iff_right hx]
-  rfl
-
 section
 
 variable {f : ∀ i, Y i → X i}
@@ -90,11 +85,6 @@ theorem comap_sup (R S : Read L A) :
   refine ext fun W x hx => ?_
   simp [sees_comap hf, hx]
 
-theorem comap_finset_sup {κ : Type*} (d : Finset κ) (R : κ → Read L A) :
-    ((d.sup R).comap f : Read L B) = d.sup (fun j => (R j).comap f) := by
-  refine ext fun W x hx => ?_
-  simp [sees_comap hf, sees_finset_sup, hx, hx.map hf]
-
 theorem comap_comap [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)]
     {g : ∀ i, Z i → Y i} (hg : ∀ᶠ i in u, (C i).Local (B i) (g i))
     (R : Read L A) :
@@ -109,15 +99,6 @@ theorem comap_mono (h : R ≤ S) : (R.comap f : Read L B) ≤ S.comap f := by
   intro W x
   rw [sees_comap hf, sees_comap hf]
   exact fun hx => ⟨hx.1, hx.2.mono h⟩
-
-theorem comap_congr {g : ∀ i, Y i → X i} (h : ∀ᶠ i in u, f i = g i)
-    (R : Read L A) :
-    (R.comap f : Read L B) = R.comap g := by
-  have hg : ∀ᶠ i in u, (B i).Local (A i) (g i) := by
-    filter_upwards [hf,h] with i hi ki using ki ▸ hi
-  refine ext fun W x hx => ?_
-  simp only [sees_comap hf, sees_comap hg, hx, true_and]
-  constructor <;> exact fun k => k.congr (h.mono fun _ hi => by rw [hi])
 
 theorem UB.comap (h : R.UB S d) :
     (R.comap f : Read L B).UB (S.comap f) d := by

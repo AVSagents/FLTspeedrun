@@ -1,5 +1,5 @@
-module
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
+module -- Simplified for ShortFLT3, adapted from OpenAI.
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
 
 /-!
 # DSL bookkeeping with coarse grades
@@ -42,7 +42,7 @@ structure Query (S : Source σ) (n : ℕ) (P : σ → Prop) : Prop where
 
 structure Amount (S : Source σ) (n : ℕ) (x : σ → ℕ) : Prop where
   bound : ∀ s, x s ≤ 2 ^ S.b.fuel n
-  digits : Digits S.b.w S.inputs (S.b.fuel n) (fun s => (x s : ℤ))
+  digits : NDigits S.b.w S.inputs (S.b.fuel n) x
 
 namespace Budget
 variable (b : Budget) {n m : ℕ}
@@ -80,18 +80,21 @@ theorem add_three (n m l) :
   have := b.big n
   omega
 
-theorem square (n) : 4096 * b.fuel n ≤ b.fuel n ^ 2 := by
-  rw [pow_two]
-  exact Nat.mul_le_mul_right _ (b.big n)
-
-theorem repeat_cost {n k l} (hk : k ≤ b.fuel n) (hl : l ≤ b.fuel n ^ 2) :
-    k * l ≤ b.fuel (n+1) := calc
-  _ ≤ b.fuel n ^ (2+1) := by rw [pow_succ, mul_comm _ (b.fuel n)]; exact Nat.mul_le_mul hk hl
-  _ ≤ _ := b.pow' n (by decide)
+theorem cost (n : ℕ) {x y : ℕ}
+    (hx : 4096 ≤ b.fuel n → x ≤ 32 * b.fuel n)
+    (hy : 4096 ≤ b.fuel n → y ≤ 32 * b.fuel n) :
+    x * y < b.fuel (n+1) := by
+  have big := b.big n
+  have lt : 32 * b.fuel n < b.fuel n ^ 2 := lt_of_lt_of_le (by omega)
+      (show 4096 * b.fuel n ≤ b.fuel n ^ 2 by rw [sq]; exact Nat.mul_le_mul_right _ big)
+  apply lt_of_lt_of_le (Nat.mul_lt_mul_of_lt_of_lt
+    ((hx big).trans_lt lt) ((hy big).trans_lt lt))
+  rw [←pow_add]
+  exact b.pow' n (by decide)
 
 theorem repeats (n) {k} (hk : k ≤ b.fuel 0) :
     k * (b.fuel n + 1) ≤ b.fuel (n+1) :=
-  b.repeat_cost (hk.trans (b.base n)) (by have := b.big n; have := b.square n; omega)
+  (b.cost n (by have := b.base n; omega) (by omega)).le
 
 end Budget
 
@@ -180,19 +183,14 @@ theorem get [Finite I] {z : σ → I → α}
 
 theorem eq (h : Access S n c x) (g : Access S m c y) :
     Query S (max n m + 1) (fun s => x s = y s) := by
-  refine ⟨(h.easy.eq g.easy).mono (S.b.repeat_cost (h.len.trans (S.b.left n m)) ?_)⟩
   have := S.b.left n m
   have := S.b.right n m
-  have := S.b.big n
-  have := S.b.square (max n m)
-  omega
+  have := h.len
+  exact ⟨(h.easy.eq g.easy).mono (S.b.cost _ (by omega) (by omega)).le⟩
 
 theorem eq_const (h : Access S n c x) (a : α) :
-    Query S (n+1) (fun s => x s = a) := by
-  refine ⟨(h.easy.eq_const a).mono (S.b.repeat_cost h.len ?_)⟩
-  have := S.b.big n
-  have := S.b.square n
-  omega
+    Query S (n+1) (fun s => x s = a) :=
+  ⟨(h.easy.eq_const a).mono (S.b.cost _ (by have := h.len; omega) (by omega)).le⟩
 
 theorem ite [DecidablePred P] (h : Query S n P) (g : Access S m c x) (f : Access S l c y) :
     Access S (max n (max m l) + 1) c (fun s => if P s then x s else y s) :=
@@ -220,56 +218,66 @@ theorem ite [DecidablePred P] (h : Query S n P) (g : Amount S m x) (f : Amount S
   · split
     · exact (g.mono (by omega)).bound s
     · exact (f.mono (by omega)).bound s
-  · exact ((Digits.ite h.test g.digits f.digits).mono (S.b.add_three ..)).congr
+  · unfold NDigits
+    exact ((Digits.ite h.test g.digits.cast f.digits.cast).mono (S.b.add_three ..)).congr
       (fun s => by cases Decidable.em (P s) <;> simp [*])
 
 end Amount
 
-class Numeric : Prop where
-  fin (b : Budget) (k : ℕ) (hk : k ≤ 2 ^ b.fuel 0) :
-    Recognize b 1 (Codec.fin k)
-  val {σ : Type} {S : Source σ} {n k : ℕ} {x : σ → Fin k} (h : Access S n (Codec.fin k) x) :
-    Amount S n (fun s => (x s).val)
-  add {σ : Type} {S : Source σ} {n : ℕ} {x y : σ → ℕ} (h : Amount S n x) (g : Amount S n y) :
-    Amount S (n+1) (fun s => x s + y s)
-  scale {σ : Type} {S : Source σ} {n : ℕ} {x : σ → ℕ} (h : Amount S n x) {k : ℕ}
-      (hk : k ≤ 2 ^ S.b.fuel 0) :
-    Amount S (n+1) (fun s => k * x s)
-  lt {σ : Type} {S : Source σ} {n : ℕ} {x y : σ → ℕ} (h : Amount S n x) (g : Amount S n y) :
-    Query S (n+1) (fun s => x s < y s)
-  le {σ : Type} {S : Source σ} {n : ℕ} {x y : σ → ℕ} (h : Amount S n x) (g : Amount S n y) :
-    Query S (n+1) (fun s => x s ≤ y s)
-  eq {σ : Type} {S : Source σ} {n : ℕ} {x y : σ → ℕ} (h : Amount S n x) (g : Amount S n y) :
-    Query S (n+1) (fun s => x s = y s)
-
-variable [Numeric]
+theorem Recognize.fin (b : Budget) (k : ℕ) (hk : k ≤ 2 ^ b.fuel 0) :
+    Recognize b 1 (Codec.fin k) := by
+  have := (Nat.clog_le_iff_le_pow (by decide)).mpr hk
+  have := b.big 0
+  have : 4096 * b.fuel 0 ≤ b.fuel 1 := b.jump 0
+  exact ⟨(Codec.fast_fin k).mono (by omega)⟩
 
 theorem Access.val {k} {x : σ → Fin k} (h : Access S n (Codec.fin k) x) :
-    Amount S n (fun s => (x s).val) :=
-  Numeric.val h
+    Amount S n (fun s => (x s).val) := by
+  have len := h.len
+  rw [Codec.len_fin, Nat.clog_le_iff_le_pow (by decide)] at len
+  exact ⟨fun s => (x s).isLt.le.trans len, h.easy.fin_val⟩
 
 namespace Amount
 variable {x y : σ → ℕ}
 
 theorem scale (h : Amount S n x) {k : ℕ} (hk : k ≤ 2 ^ S.b.fuel 0) :
-    Amount S (n+1) (fun s => k * x s) :=
-  Numeric.scale h hk
+    Amount S (n+1) (fun s => k * x s) := by
+  have bd (s) : k * x s ≤ 2 ^ (S.b.fuel n + S.b.fuel n) := by
+    rw [pow_add]
+    exact Nat.mul_le_mul (hk.trans (Nat.pow_le_pow_right (by decide) (S.b.base n))) (h.bound s)
+  have := S.b.jump n
+  exact ⟨fun s => (bd s).trans (Nat.pow_le_pow_right (by decide) (by omega)),
+    ((NDigits.const (k := 0) k).mul h.digits _ bd).mono (S.b.cost _ (by omega) (by omega)).le⟩
 
 theorem add (h : Amount S n x) (g : Amount S m y) :
-    Amount S (max n m + 1) (fun s => x s + y s) :=
-  Numeric.add (h.mono (le_max_left ..)) (g.mono (le_max_right ..))
+    Amount S (max n m + 1) (fun s => x s + y s) := by
+  replace h := h.mono (le_max_left n m)
+  replace g := g.mono (le_max_right n m)
+  have bd (s) : x s + y s ≤ 2 ^ (S.b.fuel (max n m) + 1) := by
+    rw [pow_succ, mul_two]
+    exact Nat.add_le_add (h.bound s) (g.bound s)
+  have := S.b.big (max n m)
+  have := S.b.jump (max n m)
+  exact ⟨fun s => (bd s).trans (Nat.pow_le_pow_right (by decide) (by omega)),
+    (h.digits.add g.digits _ bd).mono (S.b.cost _ (by omega) (by omega)).le⟩
 
 theorem lt (h : Amount S n x) (g : Amount S m y) :
-    Query S (max n m + 1) (fun s => x s < y s) :=
-  Numeric.lt (h.mono (le_max_left ..)) (g.mono (le_max_right ..))
+    Query S (max n m + 1) (fun s => x s < y s) := by
+  replace h := h.mono (le_max_left n m)
+  replace g := g.mono (le_max_right n m)
+  exact ⟨(h.digits.lt g.digits _ h.bound g.bound).mono (S.b.cost _ (by omega) (by omega)).le⟩
 
 theorem le (h : Amount S n x) (g : Amount S m y) :
-    Query S (max n m + 1) (fun s => x s ≤ y s) :=
-  Numeric.le (h.mono (le_max_left ..)) (g.mono (le_max_right ..))
+    Query S (max n m + 1) (fun s => x s ≤ y s) := by
+  replace h := h.mono (le_max_left n m)
+  replace g := g.mono (le_max_right n m)
+  exact ⟨(h.digits.le g.digits _ h.bound g.bound).mono (S.b.cost _ (by omega) (by omega))⟩
 
 theorem eq (h : Amount S n x) (g : Amount S m y) :
-    Query S (max n m + 1) (fun s => x s = y s) :=
-  Numeric.eq (h.mono (le_max_left ..)) (g.mono (le_max_right ..))
+    Query S (max n m + 1) (fun s => x s = y s) := by
+  replace h := h.mono (le_max_left n m)
+  replace g := g.mono (le_max_right n m)
+  exact ⟨(h.digits.eq g.digits _ h.bound g.bound).mono (S.b.cost _ (by omega) (by omega)).le⟩
 
 end Amount
 end Graded

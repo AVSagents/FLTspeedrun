@@ -1,4 +1,4 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.WindowPrice.Price
 import Mathlib.Analysis.Convex.Continuous
@@ -59,17 +59,7 @@ theorem refl (x : Test K A) (s : ℝ) : Mix (1-s) s x x x := by
 theorem pad_left (x : Test K A) : Mix 1 1 (x.scale 0) x x := by
   simpa using scale (a := 1) (b := 1) (r := 0) (s := 1) (t := 1) x (by ring)
 
-theorem pad_right (x : Test K A) : Mix 1 1 x (x.scale 0) x := by
-  simpa using scale (a := 1) (b := 1) (r := 1) (s := 0) (t := 1) x (by ring)
-
 variable {x y z : Test K A}
-
-theorem pull {Y : Type} {B : Env Y} {f : Y → X} (h : Mix a b x y z)
-    (hf : B.Local A f) : Mix a b (x.pull hf) (y.pull hf) (z.pull hf) := by
-  induction h with
-  | zero => rw [map_zero]; exact .zero
-  | run h => simp only [pull_run]; exact .run h
-  | add _ _ hx hy => simp only [map_add]; exact hx.add hy
 
 theorem rescale (h : Mix a b x y z) {a' b' i j : ℝ} (hi : a = a'*i) (hj : b = b'*j) :
     Mix a' b' (x.scale i) (y.scale j) z := by
@@ -158,16 +148,6 @@ theorem C_mix (ha : 0 ≤ a) (hs : 0 ≤ s) (h : Test.Mix a s x y z) :
 theorem C_add_scale_zero (x y : Test K A) :
     P.C.cost (x + y.scale 0) = P.C.cost x :=
   P.C_transfer.cost_congr (by intro L; rw [Test.read_add, y.read_scale_zero, sup_bot_eq])
-
-theorem C_scale_zero_add (x y : Test K A) :
-    P.C.cost (x.scale 0 + y) = P.C.cost y := by
-  rw [add_comm, P.C_add_scale_zero]
-
-theorem C_add_le (x y : Test K A) :
-    P.C.cost (x+y) ≤ P.C.cost x + P.C.cost y := by
-  simpa only [one_mul, C_add_scale_zero, C_scale_zero_add] using
-    P.C_mix zero_le_one zero_le_one
-      ((Test.Mix.pad_right x).add (Test.Mix.pad_left y))
 
 end System
 end WindowPrice

@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeFocus
 
 @[expose] public section
@@ -84,18 +84,6 @@ theorem pack_pull (a : Plane) (f : ∀ i j, Y i j →+ X i j) :
   simp_rw [pull]
   rw [pack_ask, pack_tap]
 
-theorem pack_transfer (R : ∀ i, Probe (L i) I (Y i)) (f : ∀ i j, Y i j →+ X i j) :
-    pack u (fun i => (P i).transfer (f i) (R i)) =
-      (pack u P).transfer (fun z => f z.1 z.2) (pack u R) := by
-  show pack u (fun i => mk I ((R i).rep.tr I (P i).rep (f i))) =
-    (mk I _).tr (mk I _) _
-  rw [← mk_pack, ← mk_tr _ _ _ le_rfl]
-
-theorem pack_prod (R : ∀ i, Probe (L i) I (Y i)) :
-    pack u (fun i => (P i).prod (R i)) = (pack u P).prod (pack u R) := by
-  show pack u (fun i => mk I ((P i).rep.prod (R i).rep)) = (mk I _).prod (mk I _)
-  rw [← mk_pack, ← mk_prod]
-
 theorem pack_res (h : J ≤ I) :
     pack u (fun i => (P i).res J) = (pack u P).res J := by
   show pack u (fun i => mk J (P i).rep) = (mk I _).res J
@@ -103,18 +91,6 @@ theorem pack_res (h : J ≤ I) :
 
 theorem pack_sup : pack u (fun i => P i ⊔ Q i) = pack u P ⊔ pack u Q :=
   pack_ask u P Q (fun _ _ => .id _)
-
-theorem pack_inf : pack u (fun i => P i ⊓ Q i) = pack u P ⊓ pack u Q :=
-  pack_transfer u Q P (fun _ _ => .id _)
-
-theorem pack_pi {μ : Type} [Finite μ] {X : μ → ι → κ → Type}
-    [∀ k i j, Finite (X k i j)] [∀ k i j, AddCommGroup (X k i j)]
-    (P : ∀ k i, Probe (L i) I (X k i)) :
-    pack u (fun i => pi (fun k => P k i)) = pi (fun k => pack u (P k)) := by
-  let := Fintype.ofFinite μ
-  show pack u (fun i => mk I (Raw.pi fun k => (P k i).rep)) =
-    pi (fun k => mk I (Raw.pack u (fun i => (P k i).rep)))
-  rw [← mk_pack, ← mk_pi]
 
 theorem pack_focus (a : Plane) (h : I ≤ J) :
     pack u (fun i => (P i).focus J a) = (pack u P).focus J a := by
@@ -125,10 +101,6 @@ theorem pack_focus (a : Plane) (h : I ≤ J) :
     rw [← pack_res _ _ k]
     simp only [res_focus_apart _ _ h k ha, pack_tap]
 
-theorem pack_mask (a b : Plane) (h : J ≤ I) :
-    pack u (fun i => (mask J a b : Probe (L i) I (X i))) = mask J a b := by
-  simp only [mask, pack_focus _ _ _ h, pack_tap]
-
 variable {u P Q}
 
 theorem pack_mono (h : ∀ᶠ i in u, P i ≤ Q i) : pack u P ≤ pack u Q := by
@@ -137,26 +109,6 @@ theorem pack_mono (h : ∀ᶠ i in u, P i ≤ Q i) : pack u P ≤ pack u Q := by
 
 theorem pack_congr (h : ∀ᶠ i in u, P i = Q i) : pack u P = pack u Q :=
   le_antisymm (pack_mono (h.mono fun _ hi => hi.le)) (pack_mono (h.mono fun _ hi => hi.ge))
-
-theorem pack_ofBody (I : Sector) {b : ∀ i j, Body ((L i).lab j) (X i j)}
-    (h : ∀ᶠ i in u, Valid (L i) (b i)) :
-    pack u (fun i => ofBody (L i) I (b i)) =
-      ofBody (Series.pack u L) I (fun z => b z.1 z.2) := by
-  let b' (i) : ∀ j, Body ((L i).lab j) (X i j) :=
-    if Valid (L i) (b i) then b i else fun _ => Body.tap _ 0 id
-  have hv (i) : Valid (L i) (b' i) := by
-    unfold b'
-    split
-    · assumption
-    · exact valid_tap _
-  have he : ∀ᶠ i in u, b' i = b i := h.mono fun _ hi => ite_eq_left hi
-  refine Eq.trans (pack_congr (Q := fun i => ofBody (L i) I (b' i))
-    (he.mono fun _ hi => by rw [hi])) ?_
-  have hp := valid_pack (u := u) (.of_forall hv)
-  rw [← ofBody_congr I hp ((eventually_tensor ..).mpr
-    (he.mono fun i hi => .of_forall fun j => congrFun hi j)), ← mk_ofBody hp]
-  simp_rw [← mk_ofBody (hv _)]
-  rw [← mk_pack]
 
 end Probe
 end OAI.NumberTheory.Beal.ProbeCalculus

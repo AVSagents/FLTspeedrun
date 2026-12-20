@@ -1,4 +1,4 @@
-module
+module -- Square frame for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Directions
 public import OAI.NumberTheory.Beal.Cyclic.LocalInactive
@@ -59,14 +59,14 @@ theorem slope (h : s.TargetRow w x b F M) (hw : s.Root w)
 end TargetRow
 
 private theorem active_slope (hw : s.Root w)
-    {m : ℝ} (hz : JBound (z ^ s.n - ε b) m (m - 1))
+    {m : ℝ} (hz : JExact (z ^ s.n - ε b) m (m - 1))
     (ht : s.vd p < m - s.wild p) (hne : z ^ s.n ≠ ε b) :
     s.corr w z = s.vf p b * log p ∧ ‖z ^ s.n - ε b‖ < 1 ∧
     ∃ F : Flag, s.penalty F = s.weightLog b ∧
       F.pivot (s.row w z) ≠ 0 ∧ F.cross (s.row w z) ≠ 0 ∧
       JBound (F.slope (s.row w z)) (s.depth p b m) (s.depth p b m - 1) := by
   have ht' := (s.vd_nonneg p).trans_lt ht
-  obtain ⟨x', F', M', h, hx⟩ := exists_near_target hw hz (sub_pos.mp ht')
+  obtain ⟨x', F', M', h, hx⟩ := exists_near_target hw hz ht
   have hs := h.slope hw hx ht
   have hp := h.content.jet.val.add_of_lt (h.pivot_err hw hx).val ((s.vf_le p b).trans_lt ht)
   have hu := (exact_target h.pow).val.add_of_lt hx.val ht'
@@ -75,7 +75,7 @@ private theorem active_slope (hw : s.Root w)
   · have hc := (hs.val.mono (s.depth_pos p b ht).le).mul hp.bound
     rw [Flag.slope, div_mul_cancel₀ _ hp.ne, zero_add] at hc
     simpa using corr_eq hu hp hc
-  · simpa using VExact.one.norm_lt hz.val (by linarith [s.wild_nonneg p])
+  · simpa using VExact.one.norm_lt hz.val.bound (by linarith [s.wild_nonneg p])
   · intro he
     have he' := h.cross_eq z
     rw [he, mul_zero] at he'
@@ -97,10 +97,5 @@ theorem localBridge : LocalBridge := by
     rw [← hσ] at hg
     exact Witness.mark hq hcorr (s.vf_le p.val b) F hp hne
       (hσ.ge.trans' (s.weightLog_nonneg b)) hd₀ hdc (hs.mono hc hd) hg b hcl
-  | light b hz ht hg =>
-    obtain ⟨hcorr, _, F, _, hp, _, hs⟩ := active_slope hw hz ht (hn b)
-    rw [← sub_le_iff_le_add', le_min_iff] at hg
-    exact Witness.zero hq hcorr (s.vf_le p.val b) F hp hg.1
-      (hs.mono (s.depth_pos p.val b ht).le hg.2)
 
 end OAI.NumberTheory.Beal.Cyclic

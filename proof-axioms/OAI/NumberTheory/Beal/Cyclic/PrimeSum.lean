@@ -47,10 +47,6 @@ lemma const_mul (r : ℝ) (h : HasPrimeSum f x) :
   rw [← h.eq]
   simp only [primeSum, mul_assoc, ← mul_finsum]
 
-lemma div_const (h : HasPrimeSum f x) (r : ℝ) :
-    HasPrimeSum (fun p => f p / r) (x / r) := by
-  simpa only [div_eq_inv_mul] using h.const_mul r⁻¹
-
 lemma factorization (n : ℕ) :
     HasPrimeSum (fun p => (n.factorization p.val : ℝ)) (log n) := by
   constructor
@@ -83,9 +79,6 @@ lemma one {p : ℕ} (hp : p.Prime) :
 
 lemma two : HasPrimeSum (fun q => if q.val = 2 then 1 else 0) (log 2) := by
   simpa only [Nat.cast_ofNat] using one Nat.prime_two
-
-lemma three : HasPrimeSum (fun q => if q.val = 3 then 1 else 0) (log 3) := by
-  simpa only [Nat.cast_ofNat] using one Nat.prime_three
 
 end HasPrimeSum
 

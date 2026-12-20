@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.MesoSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorGraded
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorFast
@@ -20,7 +20,6 @@ open Graded
 set_option exponentiation.threshold 6000
 
 namespace Separator.Fast
-variable [Numeric]
 
 theorem cheap {M Q t : ℕ} (b : Budget)
     (room : 4*M+1 ≤ 2 ^ b.fuel 0)
@@ -35,9 +34,9 @@ theorem cheap {M Q t : ℕ} (b : Budget)
   · let src := (input M t).env.src
     have easy : (input M t).env.Easy b.w src (b.fuel 9) id := .id _
 
-    have recInput := (Numeric.fin b M (by omega)).prod abc
+    have recInput := (Recognize.fin b M (by omega)).prod abc
     have len := recInput.fast.len_le
-    have short := ((Numeric.fin b 4 four).mono (by decide : 1 ≤ 9)).fast.len_le
+    have short := ((Recognize.fin b 4 four).mono (by decide : 1 ≤ 9)).fast.len_le
     have info : Info ⟨b, src⟩ 9 (input M t) id :=
       ⟨⟨len, easy.self⟩, fun i => ⟨len, (easy.nbr i).fst⟩, fun i => ⟨short, (easy.nbr i).snd⟩⟩
     exact (test info room' (Nat.le_of_lt time)).test.mono fuel
@@ -55,7 +54,6 @@ def budget : Budget where
     exact (show 4096 ≤ s.B base by diag_bound s).trans (s.B_mono this)
   pow n := by rw [pow_succ (32:ℕ), ←s.B_mul, mul_assoc]
 
-omit [Numeric] in
 theorem fuel_low : (budget s).fuel 0 = s.B base := by
   change s.B (base * 32^0) = _
   rw [pow_zero, mul_one]
@@ -78,5 +76,5 @@ theorem meso : Nonempty (MesoScheme s) := by
 
 end Separator.Fast
 
-public theorem HasMeso.assemblyStep [Numeric] : HasMeso := ⟨Separator.Fast.meso⟩
+public theorem HasMeso.assemblyStep : HasMeso := ⟨Separator.Fast.meso⟩
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Data.Finset.Max
@@ -156,11 +156,9 @@ theorem exists_valid [Finite V] (hm : Nat.card V ≤ M) (hg : G.Preconn)
       (root v = false → d v = d (G.flip (v, i)).1 + 1 ∧
         ∀ j, d v = d (G.flip (v, j)).1 + 1 → i ≤ j) := by
     cases e : root v
-    · let s := Finset.univ.filter fun i => d v = d (G.flip (v, i)).1 + 1
-      have h : s.Nonempty := by simpa [s, Finset.Nonempty] using down v e
-      refine ⟨s.min' h, by simp, fun _ => ⟨?_, fun j hj => ?_⟩⟩
-      · exact (Finset.mem_filter.mp (s.min'_mem h)).2
-      · exact s.min'_le j (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hj⟩)
+    · obtain ⟨i,hi,hmin⟩ := wellFounded_lt.has_min
+        {i | d v = d (G.flip (v, i)).1 + 1} (down v e)
+      exact ⟨i, by simp, fun _ => ⟨hi,fun j hj => not_lt.mp (hmin j hj)⟩⟩
     · exact ⟨0, by simp⟩
   choose slot hs using slot
   exact ⟨fun v => (⟨d v, bound v⟩, slot v), fun v =>
@@ -300,19 +298,20 @@ theorem Prefix.unique (hn : Prefix G root p s n) (hp : Valid G root p)
     (fun v e => by rw [(hn v).1 e, (hn' v).1 e])
     (fun v i hc ih => by rw [(hn v).2 i hc, (hn' v).2 i hc, ih]) v
 
-theorem four (a : ℕ) (f : Port → ℕ) (x : ℕ)
-    (lo : a < x) (hi : x < a + (1 + ∑ j, f j)) :
-    ∃ i : Port, (let b := a + (1 + ∑ j, if j < i then f j else 0)
-      b ≤ x ∧ x < b + f i) := by
-  by_contra hn
-  have h (i) := not_exists.mp hn i
-  have h0 := h 0
-  have h1 := h 1
-  have h2 := h 2
-  have h3 := h 3
-  simp only [Fin.sum_univ_four] at hi h0 h1 h2 h3
-  simp +decide only [↓reduceIte] at h0 h1 h2 h3
-  omega
+/-- Select a point of a weighted finite sequence by its cumulative mass. -/
+theorem window (w : Fin M → ℕ) (x : ℕ) (h : x < ∑ i, w i) :
+    ∃ i, (∑ j, if j < i then w j else 0) ≤ x ∧
+         x < (∑ j, if j < i then w j else 0) + w i := by
+  induction M generalizing x with
+  | zero => simp at h
+  | succ m ih =>
+    rw [Fin.sum_univ_succ] at h
+    by_cases hx : x < w 0
+    · exact ⟨0, by simp [hx]⟩
+    obtain ⟨i, lo, hi⟩ := ih (fun j => w j.succ) (x - w 0) (by omega)
+    refine ⟨i.succ, ?_⟩
+    simp only [Fin.sum_univ_succ, Fin.succ_pos, ↓reduceIte, Fin.succ_lt_succ_iff]
+    omega
 
 theorem Prefix.window (hn : Prefix G root p s n) (ht : Totals G p (fun _ => 1) s)
     (x) (v : V) (lo : n v ≤ x) (hi : x < n v + s v) :
@@ -322,9 +321,12 @@ theorem Prefix.window (hn : Prefix G root p s n) (ht : Totals G p (fun _ => 1) s
     rcases lo.eq_or_lt with e | h
     · exact ⟨v, e⟩
     rw [ht v] at hi
-    obtain ⟨i, lo', hi'⟩ := four (n v) (subpay G p s v) x h hi
-    change n v + start G p s v i ≤ x at lo'
-    change x < n v + start G p s v i + subpay G p s v i at hi'
+    have enough : x - n v - 1 < ∑ i, subpay G p s v i := by dsimp only at hi; omega
+    obtain ⟨i, hlo, hhi⟩ := Parent.window (subpay G p s v) (x - n v - 1) enough
+    change (∑ j : Port, if j < i then subpay G p s v j else 0) ≤ _ at hlo
+    change _ < (∑ j : Port, if j < i then subpay G p s v j else 0) + _ at hhi
+    have lo' : n v + start G p s v i ≤ x := by unfold start; omega
+    have hi' : x < n v + start G p s v i + subpay G p s v i := by unfold start; omega
     have hc : child G p v i := by
       by_contra hc
       rw [subpay, ite_eq_right hc] at hi'

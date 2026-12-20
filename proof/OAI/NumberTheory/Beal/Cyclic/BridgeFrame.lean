@@ -1,8 +1,7 @@
-module
+module -- Square frame for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.BridgeMetric
 public import OAI.NumberTheory.Beal.Weighted
-import OAI.NumberTheory.Beal.Cyclic.BridgeInterpolate
 
 @[expose] public section
 noncomputable section
@@ -51,22 +50,18 @@ lemma ht_smul {a : K} (ha : a ≠ 0) {y : Fin 2 → K} (hy : y ≠ 0) :
   simp only [he, Finset.expect_add_distrib, ← Finset.mul_expect]
   ring
 
-/-- A row included, together with all conjugates up to scale, in a
-family of rows forming a tight frame in each complex embedding. -/
-def Framed (y : Fin 2 → K) (L : ℝ) : Prop :=
-  0 < L ∧ ∃ (ι : Type) (_ : Fintype ι) (z : ι → Fin 2 → K),
-    (∃ i, y = z i) ∧
-    (∀ i, z i 0 ≠ 0) ∧
-    (∀ τ : Gal(K/ℚ), ∃ i, τ (y 1 / y 0) = z i 1 / z i 0) ∧
-    ∀ (σ : K →+* ℂ) r t,
-      ∑ i, conj (σ (z i r)) * σ (z i t) / (size s σ (z i) : ℂ) =
-        L * s.target r t
+open Shape
+open scoped nonZeroDivisors
+
+/-- For rational fourth powers, all the possible conjugates have the same norm. -/
+structure Framed (y : Fin 2 → K) (L : ℝ) : Prop where
+  ne_zero : y ≠ 0
+  square_case : s = square
+  factor : L = 4.001
+  data : ∃ w z : K, square.Root w ∧ y = square.row w z ∧
+    ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4
 
 variable {s}
-
-lemma Framed.ne_zero {y : Fin 2 → K} {L : ℝ} (h : Framed s y L) : y ≠ 0 := by
-  obtain ⟨-, ι, _, _, ⟨i, rfl⟩, hz, -⟩ := h
-  exact Function.ne_iff.mpr ⟨0, hz i⟩
 
 variable {ι : Type} [Fintype ι]
 
@@ -76,93 +71,102 @@ private def lift (x : Fin 2 → 𝓞 K) : Fin 2 → K :=
 private def orbit (v : ι → Fin 2 → 𝓞 K) (i : ι) : Prop :=
   ∀ τ : Gal(K/ℚ), ∃ j, ∀ k, (v j k : K) = τ (v i k)
 
-private lemma exists_balanced (s : Shape) (z : ι → Fin 2 → K)
-    (hz : ∀ j, z j 0 ≠ 0) (i : ι)
-    (hor : ∀ τ : Gal(K/ℚ), ∃ j, τ (z i 1 / z i 0) = z j 1 / z j 0) :
-    ∃ v : ℕ → ι → Fin 2 → 𝓞 K, (∀ n, orbit (v n) i) ∧
-      (∀ n j, ∃ a : K, lift (v n j) = a • z j) ∧
-      ∀ j (σ : K →+* ℂ), Tendsto (fun n : ℕ ↦ size s σ (lift (v n j)) / (n:ℝ)^2)
-        atTop (𝓝 1) := by
-  let t (j : ι) := z j 1 / z j 0
-  let u (j : ι) := ![1, t j]
-  let f (x : ℂ) := (sqrt (s.Q ![1, x]))⁻¹
-  have hf (x : ℂ) : f (conj x) = f x := by
-    have h : ![1, conj x] = fun k ↦ conj (![1, x] k) := by
-      funext k; fin_cases k <;> simp
-    simp only [f, h, Shape.Q_conj]
-  obtain ⟨h, v, hv, hm, hc⟩ := exists_balancing t u f hf
-  have he (n : ℕ) (j : ι) : lift (v n j) = h n (t j) • u j := funext (hv n j)
-  refine ⟨v, ?_, ?_, ?_⟩
-  · intro n τ
-    obtain ⟨j, hj : τ (t i) = t j⟩ := hor τ
-    refine ⟨j, fun k ↦ ?_⟩
-    rw [hv, hv, map_mul, hm, hj]
-    fin_cases k <;> simp [u, hj]
-  · intro n j
-    use h n (t j) * (z j 0)⁻¹
-    rw [he, mul_smul]
-    congr 1
-    funext k
-    fin_cases k <;> simp [u, t, hz, div_eq_inv_mul]
-  · intro j σ
-    let B := size s σ (u j)
-    have hp : 0 < B := size_pos _ _ (Function.ne_iff.mpr ⟨0, one_ne_zero⟩)
-    have hf' : f (σ (t j)) = (sqrt B)⁻¹ := by
-      have hu : ![1, σ (t j)] = fun k ↦ σ (u j k) := by
-        funext k; fin_cases k <;> simp [u]
-      dsimp only [f]; rw [hu]
-      rfl
-    have h' := ((hc j σ).norm.pow 2).mul_const B
-    rw [Complex.norm_real, Real.norm_eq_abs, sq_abs, hf', inv_pow,
-      sq_sqrt hp.le, inv_mul_cancel₀ hp.ne'] at h'
-    refine h'.congr fun n ↦ ?_
-    rw [norm_mul, norm_inv, Complex.norm_natCast, he, size_smul]
-    dsimp only [B]
-    ring
+private theorem clear_denoms {κ : Type} [Finite κ] (u : κ → K) :
+    ∃ d : ℤ, d ≠ 0 ∧ ∃ v : κ → 𝓞 K, ∀ i, v i = d * u i := by
+  obtain ⟨⟨b, d, hd, hb⟩, hi⟩ := IsLocalization.exist_integer_multiples_of_finite
+    (Algebra.algebraMapSubmonoid (𝓞 K) ℤ⁰) u
+  subst b
+  choose v hv using hi
+  refine ⟨d, nonZeroDivisors.ne_zero hd, v, fun i ↦ ?_⟩
+  simpa [Algebra.smul_def] using hv i
 
 private def outer (σ : K →+* ℂ) (y : Fin 2 → K) (r t : Fin 2) : ℂ :=
   conj (σ (y r)) * σ (y t)
 
-omit [NumberField K] in
-private lemma outer_eq (s : Shape) (σ : K →+* ℂ) {y z : Fin 2 → K} (hy : y ≠ 0)
-    (h : ∃ a : K, z = a • y) (r t : Fin 2) :
-    outer σ z r t = (size s σ z:ℂ) * (outer σ y r t / (size s σ y:ℂ)) := by
-  obtain ⟨a, rfl⟩ := h
-  have hn : (size s σ y:ℂ) ≠ 0 := by exact_mod_cast (size_pos s σ hy).ne'
-  rw [size_smul, Complex.ofReal_mul, mul_assoc, mul_div_cancel₀ _ hn,
-    Complex.ofReal_pow, ← Complex.conj_mul']
-  simp only [outer, Pi.smul_apply, smul_eq_mul, map_mul]
-  ring
-
 private def gram (σ : K →+* ℂ) (v : ι → Fin 2 → 𝓞 K) : Matrix (Fin 2) (Fin 2) ℂ :=
   1 + Matrix.of (fun r t ↦ ∑ j, outer σ (lift (v j)) r t)
 
-private def scale (L : ℝ) (n : ℕ) := L⁻¹ * ((n:ℝ)^2)⁻¹
+
+private abbrev J := Bool × Bool × Bool
+
+private def rows (w z : K) (j : J) :=
+  let a := bif j.2.2 then w*z else z
+  square.row (bif j.1 then -w else w) (bif j.2.1 then -a else a)
+
+private def base : J := (false, false, false)
+
+private lemma closed {w z : K} (hw : square.Root w)
+    (hz : ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4) (τ : Gal(K/ℚ)) :
+    ∃ j, ∀ k, rows w z j k = τ (square.row w z k) := by
+  have h₁ : ∃ b : Bool, (bif b then -w else w) = τ w := by
+    rcases hw.cases (hw.map τ.toRingHom) with h|h
+    · exact ⟨false,h.symm⟩
+    · exact ⟨true,by simpa [e] using h.symm⟩
+  have h₂ : ∃ c : Bool, (bif c then w*z else z)^2 = (τ z)^2 := by
+    have h := hz τ
+    rw [show 4 = 2*2 by decide, pow_mul, pow_mul, sq_eq_sq_iff_eq_or_eq_neg] at h
+    rcases h with h|h
+    · exact ⟨false,h.symm⟩
+    · refine ⟨true, ?_⟩
+      have hw' : w^2 = -1 := by simpa [Root, e, eq_neg_iff_add_eq_zero] using hw
+      simp [mul_pow, hw', h]
+  obtain ⟨b,hb⟩ := h₁
+  obtain ⟨c,hc⟩ := h₂
+  obtain ⟨d,hd⟩ : ∃ d : Bool,
+      (bif d then -(bif c then w*z else z) else (bif c then w*z else z)) = τ z := by
+    rcases sq_eq_sq_iff_eq_or_eq_neg.mp hc with h|h
+    · exact ⟨false,h⟩
+    · exact ⟨true,neg_eq_iff_eq_neg.mpr h⟩
+  exact ⟨(b,d,c),
+      fun k ↦ by simp only [rows, hb, hd]; exact (square.map_row τ.toRingHom _ _ _).symm⟩
 
 omit [NumberField K] in
-private lemma tendsto_gram (σ : K →+* ℂ) {L : ℝ} (hL : 0 < L)
-    {z : ι → Fin 2 → K} {v : ℕ → ι → Fin 2 → 𝓞 K} (hz : ∀ j, z j ≠ 0)
-    (hs : ∀ r t, ∑ j, outer σ (z j) r t / (size s σ (z j):ℂ) = L * s.target r t)
-    (hv : ∀ n j, ∃ a : K, lift (v n j) = a • z j)
-    (hc : ∀ j, Tendsto (fun n : ℕ ↦ size s σ (lift (v n j)) / (n:ℝ)^2) atTop (𝓝 1)) :
-    Tendsto (fun n ↦ (scale L n:ℂ) • gram σ (v n)) atTop (𝓝 s.target) := by
-  refine tendsto_pi_nhds.mpr fun r ↦ tendsto_pi_nhds.mpr fun t ↦ ?_
-  have hi : Tendsto (fun n : ℕ ↦ ((n:ℂ)^2)⁻¹) atTop (𝓝 0) := by
-    have h := tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop (R := ℝ))
-    simpa [Function.comp_def] using (h.pow 2).ofReal
-  have ho (j : ι) :
-      Tendsto (fun n : ℕ ↦ ((n:ℂ)^2)⁻¹ * outer σ (lift (v n j)) r t) atTop
-        (𝓝 (outer σ (z j) r t / (size s σ (z j):ℂ))) := by
-    rw [← one_mul (_ / _), ← Complex.ofReal_one]
-    refine (((hc j).ofReal).mul_const _).congr fun n ↦ ?_
-    rw [outer_eq s σ (hz j) (hv n j)]
-    push_cast; ring
-  have h := ((hi.mul_const ((1 : Matrix (Fin 2) (Fin 2) ℂ) r t)).add
-    (tendsto_finsetSum Finset.univ (fun j _ ↦ ho j))).const_mul (L:ℂ)⁻¹
-  rw [zero_mul, zero_add, hs, inv_mul_cancel_left₀ (by exact_mod_cast hL.ne')] at h
-  simpa only [← Finset.mul_sum, ← mul_add, Matrix.smul_apply, scale, gram, Matrix.add_apply,
-    Matrix.of_apply, smul_eq_mul, Complex.ofReal_mul, Complex.ofReal_inv, Complex.ofReal_pow,
-    Complex.ofReal_natCast, mul_assoc] using h
+private lemma sum_rows (σ : K →+* ℂ) {w : K} (hw : square.Root w) (z : K) (r t : Fin 2) :
+    ∑ j, outer σ (rows w z j) r t =
+      4 * (size square σ (square.row w z) : ℂ) * (1 : Matrix (Fin 2) (Fin 2) ℂ) r t := by
+  have hc : conj (σ w) = -σ w := by simpa [e] using (hw.map σ).conj
+  have he : σ w ^ 2 = -1 := by simpa [Root, e, eq_neg_iff_add_eq_zero] using hw.map σ
+  simp only [size, map_row, Q_row square (hw.map σ), square_D, Complex.ofReal_mul,
+    Complex.ofReal_ofNat, Complex.ofReal_add, Complex.ofReal_one, Complex.ofReal_pow,
+    ← Complex.conj_mul', Fintype.sum_prod_type, Fintype.sum_bool]
+  fin_cases r <;> fin_cases t <;>
+    simp [outer, rows, row, e, hc] <;> ring_nf <;>
+    simp [he, show σ w ^ 4 = 1 by linear_combination (σ w ^ 2 - 1) * he] <;> ring
+
+/-- A single common denominator preserves the exact Gram identity. -/
+private lemma frame {w : K} (hw : square.Root w) (z : K)
+    (hz : ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4) :
+    ∃ u : J → Fin 2 → 𝓞 K, orbit u base ∧
+      (∃ a : K, a ≠ 0 ∧ lift (u base) = a • square.row w z) ∧
+      ∀ σ : K →+* ℂ, let H := size square σ (lift (u base))
+                     1000 ≤ H ∧ gram σ u = ((1 + 4*H : ℝ) : ℂ) • 1 := by
+  obtain ⟨d,hd,v,hv⟩ := clear_denoms (K := K) (fun i : J × Fin 2 ↦ rows w z i.1 i.2)
+  let a := 32 * (d:K)
+  let u (j : J) (k : Fin 2) : 𝓞 K := 32 * v (j,k)
+  have hu (j : J) (k : Fin 2) : (u j k : K) = a * rows w z j k := by
+    simp [u, hv, a, mul_assoc, map_ofNat]
+  have hb : lift (u base) = a • square.row w z := funext (hu base)
+  refine ⟨u, ?_, ⟨a, by simp [a,hd], hb⟩, fun σ ↦ ?_⟩
+  · intro τ
+    obtain ⟨j,hj⟩ := closed hw hz τ
+    exact ⟨j, fun k ↦ by rw [hu, hu, hj, map_mul]; simp [a, map_ofNat, rows, base]⟩
+  dsimp only
+  rw [hb, size_smul]
+  constructor
+  · simp only [a, size, map_row, Q_row square (hw.map σ), square_D, map_mul, map_intCast,
+      map_ofNat, norm_mul, Complex.norm_ofNat, Complex.norm_intCast, mul_pow]
+    have hd' : (1 : ℝ) ≤ |(d:ℝ)| := by exact_mod_cast Int.one_le_abs hd
+    nlinarith [sq_nonneg ‖σ z‖, mul_nonneg (sq_nonneg |(d:ℝ)|) (sq_nonneg ‖σ z‖)]
+  · ext r t
+    have h (j : J) : outer σ (lift (u j)) r t =
+        (‖σ a‖:ℂ)^2 * outer σ (rows w z j) r t := by
+      rw [← Complex.conj_mul']
+      simp only [outer, lift, hu, map_mul]
+      ring
+    simp only [gram, Matrix.add_apply, Matrix.of_apply, h, ← Finset.mul_sum,
+      sum_rows σ hw, Matrix.smul_apply, smul_eq_mul]
+    push_cast
+    ring
 
 private def rebate (s : Shape) (y : Fin 2 → K) (σ : K →+* ℂ)
     (M : Matrix (Fin 2) (Fin 2) ℂ) : ℝ :=
@@ -170,9 +174,6 @@ private def rebate (s : Shape) (y : Fin 2 → K) (σ : K →+* ℂ)
 
 private def charge (band : Band) (F : Flag) (c : ℝ) : ℝ :=
   F.psi band - F.w * c
-
-private lemma charge_null {F : Flag} (h : F.Null) (band : Band) (c : ℝ) :
-    charge band F c = 0 := by simp [charge, h.psi_eq_zero, h.1]
 
 private lemma input_le (s : Shape) (b : Input K) (hb : b.Bound) :
     wsum (fun v ↦ charge b.band (b.flag v) (b.S v)) ≤
@@ -228,36 +229,6 @@ private lemma padded_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralIne
     simpa [b, L, outer, lift] using e.symm.sum_comp (fun i ↦ outer σ (lift (u i)) r t)
   simpa only [Input.S, hXi] using input_le s b (hsi b)
 
-omit [NumberField K] in
-private lemma tendsto_rebate {L : ℝ} (hL : 0 < L) (σ : K →+* ℂ)
-    {y : ℕ → Fin 2 → K} {M : ℕ → Matrix (Fin 2) (Fin 2) ℂ}
-    (h : Tendsto (fun n ↦ log ‖(M n).det‖ / 2 + log (scale L n)) atTop (𝓝 0))
-    (hy : Tendsto (fun n ↦ size s σ (y n) / (n:ℝ)^2) atTop (𝓝 1)) :
-    Tendsto (fun n ↦ rebate s (y n) σ (M n)) atTop (𝓝 (log L)) := by
-  have h' := (h.sub (hy.log one_ne_zero)).add_const (log L)
-  rw [log_one, sub_zero, zero_add] at h'
-  refine h'.congr' ?_
-  filter_upwards [hy.eventually_ne one_ne_zero] with n hn
-  rw [div_ne_zero_iff] at hn
-  rw [rebate, scale, log_div hn.1 hn.2, log_mul (inv_ne_zero hL.ne') (inv_ne_zero hn.2),
-    log_inv, log_inv]
-  ring
-
-private lemma tendsto_mean {ι : Type} [Fintype ι] [Nonempty ι] {f : ℕ → ι → ℝ} {a : ℝ}
-    (h : ∀ i, Tendsto (fun n ↦ f n i) atTop (𝓝 a)) :
-    Tendsto (fun n ↦ 𝔼 i, f n i) atTop (𝓝 a) := by
-  suffices Tendsto (fun n ↦ 𝔼 i, f n i) atTop (𝓝 (𝔼 _i : ι, a)) by
-    rwa [Finset.expect_const Finset.univ_nonempty] at this
-  simp only [Finset.expect_eq_sum_div_card]
-  exact (tendsto_finsetSum _ (fun i _ ↦ h i)).div_const _
-
-private lemma eventually_ne {y : ℕ → Fin 2 → K}
-    (h : ∀ σ : K →+* ℂ, Tendsto (fun n ↦ size s σ (y n) / (n:ℝ)^2) atTop (𝓝 1)) :
-    ∀ᶠ n in atTop, y n ≠ 0 := by
-  obtain ⟨σ⟩ : Nonempty (K →+* ℂ) := inferInstance
-  filter_upwards [(h σ).eventually_ne one_ne_zero] with n hn he
-  exact hn (by simp [he, size, Shape.Q])
-
 /-- Stable frame bound. -/
 theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequality)
     (band : Band) (F : FinPlace K → Flag) {y : Fin 2 → K} {L : ℝ}
@@ -266,33 +237,31 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
     (hfits : ∀ v, (F v).Fits v y) :
     wsum (fun v ↦ (F v).psi band - (F v).w * s.penalty (F v)) ≤
       band.width * (ht s y + log L + 2 * band.len + 4 * theta band) := by
-  obtain ⟨hL, ι, _, z, ⟨i, rfl⟩, hz, hor, hs⟩ := hy
-  have hz' (j) : z j ≠ 0 := Function.ne_iff.mpr ⟨0, hz j⟩
-  obtain ⟨u, hor', hu, hc⟩ := exists_balanced s z hz i hor
-  have hpos : ∀ᶠ n in atTop, 0 < scale L n := by
-    filter_upwards [eventually_gt_atTop 0] with n hn
-    unfold scale; positivity
-  have hh (σ) := s.tendsto_fees hpos
-    (tendsto_gram σ hL hz' (hs σ) hu (fun j ↦ hc j σ))
-  have hl :
-      Tendsto (fun n ↦ wsum (fun v ↦ charge band (F v) (𝔼 σ, (F v).fee (gram σ (u n)))))
-        atTop (𝓝 (wsum fun v ↦ charge band (F v) (s.penalty (F v)))) := by
-    refine tendsto_wsum (fun v ↦ ?_) ?_
-    · exact tendsto_const_nhds.sub ((tendsto_mean (fun σ ↦ (hh σ).2 (F v))).const_mul _)
-    filter_upwards [hf] with v hv
-    simp [charge_null hv]
-  have hr :
-      Tendsto (fun n ↦ 𝔼 σ, rebate s (lift (u n i)) σ (gram σ (u n))) atTop (𝓝 (log L)) :=
-    tendsto_mean (fun σ ↦ tendsto_rebate hL σ (hh σ).1 (hc i σ))
-  refine le_of_tendsto_of_tendsto hl
-    ((((hr.const_add _).add_const _).add_const _).const_mul _) ?_
-  filter_upwards [eventually_ne (hc i)] with n hn
-  obtain ⟨a, ha⟩ := hu n i
-  have ha' : a ≠ 0 := fun he ↦ hn (by rw [ha, he, zero_smul])
-  have hht : ht s (lift (u n i)) = ht s (z i) := by rw [ha, ht_smul s ha' (hz' i)]
-  rw [← hht]
-  apply padded_le hsi s band F _ _ hstable hf (hor' n) hn
-  rw [ha]
-  exact fun v ↦ (hfits v).smul ha'
+
+  obtain ⟨hne,rfl,rfl,w,z,hw,rfl,hz⟩ := hy
+  obtain ⟨u,ho,⟨a,ha,hu⟩,hg⟩ := frame hw z hz
+  have hn : lift (u base) ≠ 0 := by rw [hu]; exact smul_ne_zero ha hne
+  have h := padded_le hsi square band F u base hstable hf ho hn (by
+    rw [hu]; exact fun v ↦ (hfits v).smul ha)
+  have fee (v : FinPlace K) (σ : K →+* ℂ) :
+      (F v).fee (gram σ u) = square.penalty (F v) := by
+    rw [(hg σ).2, scalar_fee _ (by linarith only [(hg σ).1])]
+  simp only [fee, Finset.expect_const Finset.univ_nonempty, hu, ht_smul square ha hne] at h
+  apply h.trans
+  have hb := band.width_pos
+  have hreb : (𝔼 σ, rebate square (a • square.row w z) σ (gram σ u)) ≤ log 4.001 := by
+    apply Finset.expect_le Finset.univ_nonempty
+    intro σ _
+    let H := size square σ (lift (u base))
+    have hH : 1000 ≤ H := (hg σ).1
+    have hp : 0 < H := by linarith
+    have hp' : 0 < 1 + 4*H := by positivity
+    rw [rebate, ← hu, (hg σ).2, Matrix.det_smul, Matrix.det_one, mul_one, norm_pow,
+      log_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hp', Fintype.card_fin]
+    change (↑(2:ℕ) : ℝ) * log (1+4*H) / 2 - log H ≤ _
+    rw [Nat.cast_ofNat, mul_div_cancel_left₀ _ (by norm_num : (2:ℝ) ≠ 0),
+      ← log_div hp'.ne' hp.ne']
+    exact log_le_log (by positivity) ((div_le_iff₀ hp).mpr (by linarith))
+  gcongr
 
 end OAI.NumberTheory.Beal.Cyclic.Bridge

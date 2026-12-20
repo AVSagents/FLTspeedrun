@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeSplice
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbePull
 
@@ -93,14 +93,6 @@ theorem focus_sup (P Q : Probe L J X) (a : Plane) (h : J ≤ I) :
   · rw [res_sup _ _ h, res_focus _ _ h, res_focus _ _ h]
   · intro K k ha
     rw [res_sup _ _ k, res_focus_apart _ _ h k ha, res_focus_apart _ _ h k ha, sup_idem]
-
-theorem focus_inf (P Q : Probe L J X) (a : Plane) (h : J ≤ I) :
-    (P ⊓ Q).focus I a = P.focus I a ⊓ Q.focus I a := by
-  symm
-  apply eq_focus h
-  · rw [res_inf _ _ h, res_focus _ _ h, res_focus _ _ h]
-  · intro K k ha
-    rw [res_inf _ _ k, res_focus_apart _ _ h k ha, res_focus_apart _ _ h k ha, inf_idem]
 
 theorem shift_focus (P : Probe L J X) (a b : Plane) (h : J ≤ I) :
     (P.focus I a).shift b = (P.shift b).focus I (a+b) := by

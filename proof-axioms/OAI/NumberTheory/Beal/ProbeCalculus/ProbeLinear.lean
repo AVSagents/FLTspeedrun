@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeElementary
 
 @[expose] public section
@@ -153,10 +153,6 @@ open World
 theorem mk_ask (P : Raw L X) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) (h : I ≤ J) :
     mk I (P.ask Q f) = (mk I P).ask (mk J Q) f :=
   ext fun _ _ => (has_mk_ask h).trans (has_ask h).symm
-
-theorem mk_tr (P : Raw L X) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) (h : I ≤ J) :
-    mk J (P.tr I Q f) = (mk I P).tr (mk J Q) f :=
-  ext fun _ _ => (has_mk_tr h).trans (has_tr_add h).symm
 
 end Probe
 end OAI.NumberTheory.Beal.ProbeCalculus

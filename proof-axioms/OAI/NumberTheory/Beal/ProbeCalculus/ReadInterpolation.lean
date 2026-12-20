@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadModel
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadRaise
 
@@ -147,16 +147,6 @@ theorem interp_finset_sup {κ : Type*} {d : Finset κ} {R₀ R₁ Rm : κ → Re
   | @insert j d hj ih =>
     simp only [Finset.sup_insert]
     exact (h j (by simp)).sup (ih fun k hk => h k (by simp [hk]))
-
-theorem Interp.comap [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
-    (h : Interp t R₀ R₁ Rm)
-    {f : ∀ i, Y i → X i} (hf : ∀ᶠ i in u, (B i).Local (A i) (f i)) :
-    Interp t (R₀.comap f : Read L B) (R₁.comap f) (Rm.comap f) := by
-  intro ε hε
-  obtain ⟨_,_,_,⟨bh⟩,h₀,h₁,hm⟩ := h ε hε
-  refine ⟨_,_,_, ?_, h₀.comap hf, h₁.comap hf, hm.comap hf⟩
-  exact ⟨⟨_, _, _, _, _, bh.h₀.comap hf, bh.h₁.comap hf, bh.hm.comap hf,
-    bh.slide.mono (fun _ hi => hi.comap _), bh.fee⟩⟩
 
 omit [Costs] in
 theorem interp_of_approx (h : ∀ ε : ℝ, 0 < ε →

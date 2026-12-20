@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
@@ -30,9 +30,6 @@ theorem Probe.ScalarStable.focus {P : Res J} (h : P.ScalarStable) (hle : J ≤ I
 
 namespace World
 variable {P Q : Probe L I (fun _ => ModO K N)} {x y : W.Val (fun _ => 𝓞 K)}
-
-theorem HasResidue.mono (hx : W.HasResidue P x) (h : Q ≤ P) : W.HasResidue Q x :=
-  Has.mono hx h
 
 @[simp] theorem hasResidue_zero : W.HasResidue P 0 := by
   change W.Has P (fun _ _ => modO N 0)

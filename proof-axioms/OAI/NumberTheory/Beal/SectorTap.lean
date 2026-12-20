@@ -1,10 +1,10 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Exact
 public import OAI.NumberTheory.Beal.SectorTap.Interpolation
 
 import OAI.NumberTheory.Beal.SectorTap.Box
-import OAI.NumberTheory.Beal.ProbeCalculus.Identities
+import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
 public section
 noncomputable section

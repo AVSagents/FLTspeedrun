@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Det
 public import OAI.NumberTheory.Transcendence.Arith.Gauge.Operations
@@ -8,12 +8,7 @@ public import Mathlib.Algebra.Exact.Basic
 # Cost and exact sequences
 
 For induced gauges (restriction and quotient), the cost of the middle term
-is at most the sum of costs, and conversely up to a dimension loss at infinity
-(affecting only the archimedean places). The latter uses a pivot exchange argument.
-
-Applications include the `Detect` lower bound and its stability under tensor product.
-
-We also prove the cost formulas for tensor product, dual and copies.
+is at most the sum of costs.
 -/
 
 @[expose] public section
@@ -144,35 +139,6 @@ theorem le_cost_submodule_quotient (S : Submodule K V) :
   hg.le_cost_exact (i := S.subtype) (p := S.mkQ) S.subtype_injective S.mkQ_surjective
     (LinearMap.exact_subtype_mkQ S)
 
-variable {h : P → W → ℝ} {r : P → U → ℝ} {E F : P → ℝ}
-
 end Good
-
-/-! ## Detection -/
-
-variable {g : P → V → ℝ} {h : P → W → ℝ} {E F : P → ℝ}
-
-namespace Detect
-
-variable (d : Detect g E)
-include d
-
-end Detect
-
-namespace Detect
-
-variable [FiniteDimensional K V]
-
-open scoped QuotientGroup
-
-end Detect
-
-/-! ## Tensor detection -/
-
-/-! ## Tensor and related cost formulas -/
-
-variable [Fintype ι] [DecidableEq ι]
-
-variable [Fintype κ] [DecidableEq κ]
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

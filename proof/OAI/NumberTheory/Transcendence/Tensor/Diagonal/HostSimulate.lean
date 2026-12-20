@@ -1,4 +1,4 @@
-module
+module -- Simplified for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostVerify
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Jobs
@@ -139,9 +139,9 @@ def cap : Amt s := ⟨-(A.cap : ℤ), by
   rw [Int.natAbs_neg, Int.natAbs_natCast]
   exact le_trans S.small (by diag_bound s)⟩
 
-def pin (i : s.Pin) : Amt s := ⟨i.val, by
+def pin (i : s.Pin) : Amt s := ⟨i.1.val, by
   rw [Int.natAbs_natCast]
-  exact i.isLt.le.trans (by diag_bound s)⟩
+  exact i.1.isLt.le.trans (by diag_bound s)⟩
 
 def exterior (h : s.Header) : Payload s where
   label _ := false
@@ -176,7 +176,7 @@ theorem easy_exterior :
   have hh := Easy.id s.headerCodec (w := arityGate s) (k := 0)
   refine easy_payload_iff.mpr ⟨.const _, .const _, fun j => ?_, ?_⟩
   · have hv := easy_three S.cap (v := fun h : s.Header => pin h.2.2)
-      (hh.snd.snd.fin_val.cast.mono (Nat.zero_le _)) j
+      (hh.snd.snd.fst.fin_val.cast.mono (Nat.zero_le _)) j
     exact (Easy.ite (hh.fst.eq_const (base s)) hv (.const (k := 0) zeroAmt)).mono (by
       diag_bound s [s.pid_len.le])
   · exact ((S.easy_notes S.extEm).comp (c := Soup.inputCodec s)
@@ -369,13 +369,13 @@ theorem tally_eq (j : Fin 3) :
 
 theorem tally_spec :
     (∀ j, J.tally i a j ≤ 0) ↔
-      (contents a).card ≤ A.cap ∧ A.exponent (contents a) = -(i.val : ℤ) := by
+      (contents a).card ≤ A.cap ∧ A.exponent (contents a) = -(i.1.val : ℤ) := by
   have h0 : J.tally i a 0 = (contents a).card + -(A.cap : ℤ) := by
     rw [tally_eq]
     change ((contents a).map (fun _ => (1 : ℤ))).sum + -(A.cap : ℤ) = _
     simp
-  have h1 : J.tally i a 1 = A.exponent (contents a) + i.val := J.tally_eq i a 1
-  have h2 : J.tally i a 2 = -A.exponent (contents a) + -(i.val : ℤ) :=
+  have h1 : J.tally i a 1 = A.exponent (contents a) + i.1.val := J.tally_eq i a 1
+  have h2 : J.tally i a 2 = -A.exponent (contents a) + -(i.1.val : ℤ) :=
     (J.tally_eq i a 2).trans (congrArg₂ (· + ·) (Multiset.sum_map_neg (f := A.exp)) rfl)
   constructor
   · intro h
@@ -387,7 +387,7 @@ theorem tally_spec :
     rcases show j = 0 ∨ j = 1 ∨ j = 2 by omega with rfl|rfl|rfl <;> omega
 
 def Pinned (m : Multiset A.Row) : Prop :=
-  A.Valid J.input m ∧ A.exponent m = -(i.val : ℤ)
+  A.Valid J.input m ∧ A.exponent m = -(i.1.val : ℤ)
 
 theorem admissible_plans :
     Admissible J.input i (J.plans i a) ↔
@@ -422,7 +422,7 @@ theorem score_eq :
   obtain ⟨a, rfl⟩ := J.plans_surj i hv.permitted
   exact ⟨⟨a, (J.admissible_plans ..).mp hv⟩, rfl⟩
 
-theorem score_pinCounts : score J.input i = A.pinCounts J.input i.val := by
+theorem score_pinCounts : score J.input i = A.pinCounts J.input i.1.val := by
   let : LinearOrder (Option A.Row) := LinearOrder.lift' J.ord J.ord_injective
   rw [score_eq, Soup.pinCounts]
   symm
@@ -434,7 +434,7 @@ theorem score_pinCounts : score J.input i = A.pinCounts J.input i.val := by
   · intro a
     exact ite_eq_left a.property.2.2
   · rintro ⟨m, hm⟩ hn
-    have he : A.exponent m = -(i.val : ℤ) := of_not_not (fun h => hn (ite_eq_right h))
+    have he : A.exponent m = -(i.1.val : ℤ) := of_not_not (fun h => hn (ite_eq_right h))
     have h : m.card ≤ Fintype.card (Pos (s.L + qh s)) := by
       rw [Fintype.card_fin, pow_add, pow_qh]
       exact hm.size.trans S.small

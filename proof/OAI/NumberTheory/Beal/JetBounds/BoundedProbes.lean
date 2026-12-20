@@ -1,4 +1,4 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Descent
 public import OAI.NumberTheory.Beal.Cone.Geometry
@@ -183,10 +183,6 @@ theorem cap_sub_le_defect (P Q : BProbe L I X) :
     P.cap - Q.cap ≤ P.defect Q :=
   sub_le_sub_right (cap_mono le_sup_left) _
 
-theorem defect_le_cap (P Q : BProbe L I X) : P.defect Q ≤ P.cap := by
-  rw [defect_inf]
-  exact sub_le_self _ (cap_nonneg _)
-
 @[simp] theorem defect_bot (P : BProbe L I X) : P.defect ⊥ = P.cap := by simp [defect]
 
 theorem defect_triangle (P Q R : BProbe L I X) :
@@ -343,9 +339,6 @@ def Ceil (P : BProbe L I X) (t : ℝ) : Prop := P.raw ≤ Probe.tap (up t)
 
 variable {t t' : ℝ}
 
-theorem Ceil.mono (h : P.Ceil t) (ht : t ≤ t') : P.Ceil t' :=
-  h.trans (Probe.tap_mono fun _ _ => by simpa)
-
 theorem Ceil.of_le (h : Q.Ceil t) (hp : P ≤ Q) : P.Ceil t :=
   (raw_mono hp).trans h
 
@@ -381,21 +374,12 @@ def tap (t : ℝ) : BProbe L I (fun _ => A) :=
   ⟨Probe.tap (up (max t 0)), Probe.tap_mono fun _ _ => by simp,
     by rw [len_up, scale_apply]; exact ⟨_, le_rfl⟩⟩
 
-theorem tap_mono (h : t ≤ t') : (tap t : BProbe L I (fun _ => A)) ≤ tap t' :=
-  Probe.tap_mono fun _ _ => by simpa using (max_le_max h (le_refl 0))
-
 theorem raw_tap (h : 0 ≤ t) :
     (tap t : BProbe L I (fun _ => A)).raw = Probe.tap (up t) :=
   congrArg (Probe.tap ∘ up) (max_eq_left h)
 
 theorem le_tap {P : BProbe L I (fun _ => A)} (h : 0 ≤ t) :
     P ≤ tap t ↔ P.Ceil t := by rw [← raw_le, raw_tap h, Ceil]
-
-theorem ceil_tap (h : 0 ≤ t) : (tap t : BProbe L I (fun _ => A)).Ceil t :=
-  (le_tap h).mp le_rfl
-
-@[simp] theorem tap_zero : (tap 0 : BProbe L I (fun _ => A)) = ⊥ :=
-  raw_injective (by rw [raw_tap le_rfl, up_zero, raw_bot])
 
 theorem cap_tap (h : 0 ≤ t) :
     (tap t : BProbe L I (fun _ => A)).cap = t * Real.log (Nat.card A) := by

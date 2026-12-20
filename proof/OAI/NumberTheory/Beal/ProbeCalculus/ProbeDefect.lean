@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeValuation
 
 @[expose] public section
@@ -56,12 +56,6 @@ theorem defect_sup_right (P Q R : Probe L I X) :
     (P ⊔ R).defect (Q ⊔ R) ≤ P.defect Q := by
   convert defect_mono (P := P) le_rfl (show Q ≤ Q ⊔ R from le_sup_left) using 1
   rw [defect, defect, sup_assoc, sup_eq_right.mpr le_sup_right]
-
-theorem defect_inf_right (P Q R : Probe L I X) :
-    (P ⊓ R).defect (Q ⊓ R) ≤ P.defect Q := by
-  convert defect_mono (show P ⊓ R ≤ P from inf_le_left) (Q := Q) le_rfl using 1
-  rw [defect_eq_sub_inf, defect_eq_sub_inf, inf_assoc,
-    inf_eq_right.mpr inf_le_right, @inf_comm _ _ Q R, inf_assoc]
 
 theorem cap_nonneg (h : tap a ≤ P) : 0 ≤ P.cap a :=
   sub_nonneg.mpr (len_mono h)

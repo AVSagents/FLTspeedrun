@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.FreeProbes
 public import OAI.NumberTheory.Beal.ProbeCalculus.Constructors
 
@@ -104,11 +104,6 @@ theorem Occurs.ext (h : Γ.Occurs P x) (k : Γ.Ext Δ f) :
   obtain ⟨y,hy,hf⟩ := h
   refine ⟨_,hy.ext k,?_⟩
   simpa only [Body.comap_comap, Function.comp_def] using hf.ext k
-
-theorem Occurs.congr (h : Γ.Occurs P x) (k : ∀ᶠ i in u, x i = x' i) :
-    Γ.Occurs P x' := by
-  obtain ⟨y,hy,hf⟩ := h
-  exact ⟨y,hy,hf.congr (k.mono fun _ hi => by rw [hi])⟩
 
 theorem Iso.supplies (h : Γ.Iso Δ e) :
     Δ.Supplies P (fun i d => x i (e i d)) ↔ Γ.Supplies P x := by

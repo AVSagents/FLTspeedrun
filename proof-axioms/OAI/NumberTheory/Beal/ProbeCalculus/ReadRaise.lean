@@ -1,4 +1,4 @@
-module -- Unified probe API for ShortFLT, adapted from OpenAI.
+module -- Simplified for ShortFLT, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadTap
 
 @[expose] public section
@@ -56,10 +56,6 @@ end World
 namespace Read
 open Ctx World
 
-theorem raise_mk {t : ℝ} (ht : 0 ≤ t) (p : ProbeRequest L X) :
-    (mk A p).raise t = tap (up t) (fun _ => id) ⊔ mk A (p.shift (fun _ => up t)) :=
-  ext fun _ _ _ => (sees_raise ht).trans (sees_tap_sup_shift ht p).symm
-
 theorem cost_raise (R : Read L A) {t : ℝ} (ht : 0 ≤ t) :
     (R.raise t).cost = R.cost + (tap (up t) (fun _ => id) : Read L A).cost := by
   let Γ := base L A
@@ -78,10 +74,6 @@ theorem cost_raise (R : Read L A) {t : ℝ} (ht : 0 ≤ t) :
   refine congrArg₂ _ ?_ rfl
   rw [eval_mk hy, he, hf.charge]
   exact Γ.inc_shift R.rep.P R.rep.f s
-
-theorem cost_raise_sub (R S : Read L A) {t : ℝ} (ht : 0 ≤ t) :
-    (R.raise t).cost - (S.raise t).cost = R.cost - S.cost := by
-  rw [cost_raise R ht, cost_raise S ht, add_sub_add_right_eq_sub]
 
 end Read
 

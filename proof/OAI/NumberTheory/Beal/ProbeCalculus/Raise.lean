@@ -1,7 +1,7 @@
-module
+module -- Simplified for ShortFLT, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
-public import OAI.NumberTheory.Beal.ProbeCalculus.Shift
+public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
 public section
 noncomputable section
@@ -18,24 +18,10 @@ theorem raise_bot (ht : 0 ≤ t) :
     neg_neg, World.sees_tap, and_iff_right ha]
   rfl
 
-theorem raise_mono {R S : Read L A} (ht : 0 ≤ t) (h : R ≤ S) :
-    R.raise t ≤ S.raise t := by
-  refine le_iff.mpr fun W x => ?_
-  rw [World.sees_raise ht, World.sees_raise ht]
-  exact fun hx => hx.mono h
-
 theorem raise_sup (R S : Read L A) (ht : 0 ≤ t) :
     (R ⊔ S).raise t = R.raise t ⊔ S.raise t := by
   refine Read.ext fun W x _ => ?_
   rw [World.sees_raise ht, World.sees_sup, World.sees_sup, World.sees_raise ht, World.sees_raise ht]
-
-theorem raise_finset_sup {κ : Type*} (s : Finset κ) (R : κ → Read L A) (ht : 0 ≤ t) :
-    (s.sup R).raise t = raise ⊥ t ⊔ s.sup (fun i => (R i).raise t) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s _ ih =>
-    rw [Finset.sup_insert, raise_sup _ _ ht, ih, Finset.sup_insert, sup_left_comm]
 
 theorem raise_tap {Y : ι → Type} (a : Plane) (f : ∀ i, X i → Y i) (ht : 0 ≤ t) :
     (tap a f : Read L A).raise t = raise ⊥ t ⊔ tap (a+up t) f := by

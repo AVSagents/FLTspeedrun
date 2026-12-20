@@ -1,4 +1,4 @@
-module
+module -- Square frame for ShortFLT, adapted from OpenAI.
 
 public import Mathlib.Data.Fin.VecNotation
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -13,18 +13,15 @@ scoped instance (p : Nat.Primes) : Fact p.val.Prime := ⟨p.property⟩
 
 inductive Shape
   | square
-  | hex
   deriving DecidableEq
 
 namespace Shape
 
 def n : Shape → ℕ
   | .square => 2
-  | .hex => 3
 
 def e : Shape → ℕ
   | .square => 0
-  | .hex => 1
 
 /-- The cyclotomic identity α² + e α + 1 = 0. -/
 def Root (s : Shape) {K : Type*} [Field K] (w : K) : Prop :=
@@ -40,8 +37,6 @@ def delta (s : Shape) : ℝ :=
 def weightLog : Shape → (short : Bool) → ℝ
   | .square, true => 0
   | .square, false => Real.log 2 / 2
-  | .hex, true => Real.log (4/3) / 4
-  | .hex, false => Real.log 12 / 4
 
 end Shape
 

@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Specialized for ShortFLT3, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Local.Basic
 public import Mathlib.RingTheory.Henselian
@@ -44,16 +44,6 @@ theorem isAdic_of_le_span (hI : I ≠ ⊥) (hx : ‖x‖ < 1) (h : I ≤ Ideal.s
   refine ⟨n, Set.Subset.trans (Ideal.pow_right_mono h n) ?_⟩
   rw [Ideal.span_singleton_pow, coe_span_eq_closedBall, norm_pow]
   exact (Metric.closedBall_subset_closedBall hn.le).trans hs
-
-theorem isAdic_span (hx0 : x ≠ 0) (hx : ‖x‖ < 1) :
-    IsAdic (Ideal.span {x}) :=
-  isAdic_of_le_span (by simpa using hx0) hx le_rfl
-
-theorem isAdic_maximalIdeal [IsDiscreteValuationRing (integers K)] :
-    IsAdic (maximalIdeal (integers K)) := by
-  obtain ⟨x, hx⟩ := (inferInstance : (maximalIdeal (integers K)).IsPrincipal).principal
-  exact isAdic_of_le_span (IsDiscreteValuationRing.not_a_field _)
-    (mem_maximalIdeal_iff_norm.mp ((Ideal.span_singleton_le_iff_mem ..).mp hx.ge)) hx.le
 
 variable [CompleteSpace K]
 
