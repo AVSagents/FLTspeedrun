@@ -37,7 +37,8 @@ with those packages; the modules are listed in
 The judge publishes a table giving a digest of every base declaration. That table, not any file in
 a submission, decides what belongs to the base. A declaration in a submitted proof is a base
 declaration only if it is identical, together with everything it depends on, to the base
-declaration of the same name. Every other declaration is *new*.
+declaration of the same name. Every other declaration is *new*, and a new declaration may not have
+the name of a base declaration.
 
 A submission may import modules of the base and its own modules, and nothing else. The files
 `proof/lakefile.toml`, `proof/lake-manifest.json` and `proof/lean-toolchain` belong to the judge
@@ -60,8 +61,9 @@ leaderboard.
 - Every file must be needed: it must be `proof/FLT.lean` or be imported, directly or indirectly,
   by it.
 - Files are UTF-8 text with Unix line endings and a final newline. No line may be longer than 100
-  characters.
-- At most 2,000 files, at most 1 MB per file and at most 16 MB in total.
+  characters (Unicode code points).
+- At most 2,000 files, at most 1 MB (1,048,576 bytes) per file and at most 16 MB in total.
+- Only regular files: no symbolic links, and no two paths that differ only in the case of letters.
 
 Record 0 of each leaderboard is OpenAI's proof exactly as published. It predates these rules and is
 exempt from the limits on line length and on the size of a file.
@@ -77,7 +79,8 @@ exempt from the limits on line length and on the size of a file.
 ```
 
 `submitter` is at most 80 characters, each entry of `models` at most 60 (at most 8 entries; the
-list may be empty), and `summary` at most 300. They are shown on the leaderboard as plain text.
+list may be empty), and `summary` at most 300. They must be non-empty plain text without control
+characters, and are shown on the leaderboard exactly as submitted.
 
 **License.** Submissions are released under the Apache License 2.0, like the rest of this
 repository. Keep the copyright and attribution notices already present in the files you modify.
@@ -91,12 +94,14 @@ everything it depends on. All checks below are made on that export and on nothin
    whose type is the constant `FermatLastTheorem`, and that constant is a base declaration in the
    sense of section 2.
 2. **Declarations.** Every new declaration is a theorem, a definition, an opaque definition with a
-   body, or an inductive type with its constructors and recursors. New axioms are not allowed, and
-   no new declaration may be marked unsafe or partial.
-3. **Axioms.** The only axioms on which the theorem depends, through base and new declarations
-   alike, are `propext`, `Classical.choice` and `Quot.sound`. Nothing in the export may refer to
-   `Lean.ofReduceBool`, `Lean.ofReduceNat`, `Lean.reduceBool`, `Lean.reduceNat` or
-   `Lean.trustCompiler`, so `native_decide` and anything else that trusts the compiler is excluded.
+   body, or an inductive type with its constructors and recursors. New axioms and new quotient
+   declarations are not allowed, and no new declaration may be marked unsafe or partial. The
+   export may not contain a new declaration that the theorem does not depend on.
+3. **Axioms.** The export contains no axioms other than `propext`, `Classical.choice` and
+   `Quot.sound`, so these are the only axioms on which the theorem can depend, through base and
+   new declarations alike. Nothing in the export may refer to `Lean.ofReduceBool`,
+   `Lean.ofReduceNat`, `Lean.reduceBool`, `Lean.reduceNat` or `Lean.trustCompiler`, so
+   `native_decide` and anything else that trusts the compiler is excluded.
 4. **Kernels.** The export is accepted by the Lean kernel and by each of the independent kernels
    named in section 6, within the limits given there.
 
@@ -165,8 +170,10 @@ memory), and each must finish within its limit:
 | con-leche (as bundled with Lean `v4.36.0`) | 90 minutes |
 | con-ron (as bundled with Lean `v4.36.0`) | 90 minutes |
 
-The export may be at most 4 GB. A step that exceeds its limit or runs out of memory fails, and the
-submission is not accepted. The judge's run is final; a submission that passes only some of the
+The export may be at most 4 GB (4,294,967,296 bytes), and each step may use at most 14,000 MB of
+memory. A step that exceeds a limit fails, and the submission is not accepted. The independent
+kernels also have limits of their own on long computations; a proof that one of them refuses for
+that reason is not accepted either. The judge's run is final; a submission that passes only some of the
 time is not accepted.
 
 ## 7. Records
