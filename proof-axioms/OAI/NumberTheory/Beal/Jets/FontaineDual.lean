@@ -53,19 +53,15 @@ private lemma dual_surj [IsDomain S] (f : S →+* K) (u : S) (surj : Function.Su
     have : 1 = u * x := mul_left_cancel₀ hu (by rw [mul_one, ← mul_assoc, ← sq, ← hx])
     simpa [(ker u).mpr dvd_rfl] using congrArg f this
   obtain ⟨φ, hφ⟩ := Module.Projective.exists_dual_eq_one K ne
-  let d (x : S) := φ ((1 : K) ⊗ₜ[S] D ℤ S x)
-  refine ⟨{ toFun := fun x => (⟨f x, -d x⟩ : DualNumber K)
-            map_zero' := ?_
-            map_one' := ?_
-            map_add' := ?_
-            map_mul' := ?_ }, fun _ => rfl, congrArg Neg.neg hφ⟩
-  all_goals
-    intros
-    apply TrivSqZeroExt.ext <;> simp [d, Derivation.leibniz, tmul_add,
-      Algebra.smul_def, RingHom.algebraMap_toAlgebra, add_comm] <;> try rfl
-  rename_i x y
-  rw [← mul_neg, mul_comm (f y), ← neg_mul]
-  rfl
+  -- Pair the universal derivation with the negative functional, so d(u) = -1.
+  let d := ((-φ).restrictScalars S ∘ₗ TensorProduct.mk S K _ 1).compDer (D ℤ S)
+  refine ⟨{ toFun := fun x => (⟨f x, d x⟩ : DualNumber K)
+            map_zero' := TrivSqZeroExt.ext (map_zero f) (map_zero d)
+            map_one' := TrivSqZeroExt.ext (map_one f) d.map_one_eq_zero
+            map_add' := fun x y => TrivSqZeroExt.ext (map_add f x y) (map_add d x y)
+            map_mul' := fun x y => TrivSqZeroExt.ext (map_mul f x y) ?_ },
+            fun _ => rfl, congrArg Neg.neg hφ⟩
+  exact (d.leibniz x y).trans (congrArg (f x * d y + ·) (mul_comm (f y) (d x)))
 
 end
 
@@ -115,10 +111,10 @@ def Fraction (x : DualNumber ℂ_[p]) : Prop :=
   ∃ a ∈ F.T, ∃ b ∈ F.T, F.θ b ≠ 0 ∧ x * F.dual b = F.dual a
 
 lemma frac_mul {x y} (hx : F.Fraction x) (hy : F.Fraction y) : F.Fraction (x*y) := by
-  obtain ⟨a,ha,b,hb,b0,he⟩ := hx
-  obtain ⟨c,hc,d,hd,d0,he'⟩ := hy
-  exact ⟨_, mul_mem ha hc, _, mul_mem hb hd, by rw [map_mul]; exact mul_ne_zero b0 d0,
-    by rw [map_mul, mul_mul_mul_comm, he, he', map_mul]⟩
+  obtain ⟨a, ha, b, hb⟩ := hx
+  obtain ⟨c, hc, d, hd⟩ := hy
+  exact ⟨_, mul_mem ha hc, _, mul_mem hb.1 hd.1, by rw [map_mul]; exact mul_ne_zero hb.2.1 hd.2.1,
+    by rw [map_mul, mul_mul_mul_comm, hb.2.2, hd.2.2, map_mul]⟩
 
 lemma frac_range {x} (hx : F.Fraction x) (h : ‖fst x‖ ≤ 1) : x ∈ F.dual.range := by
   obtain ⟨a,ha,b,hb,b0,he⟩ := hx

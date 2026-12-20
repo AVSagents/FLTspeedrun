@@ -49,7 +49,11 @@ theorem Box.exists_flip (b : Module.Basis S ℤ (𝓞 K)) (j : J) :
   let g (x : Box S r) : Box S r := fun k =>
     if k.1 = j then ⟨-(x k : ℤ), neg_le_neg (x k).property.2,
       neg_le.mp (x k).property.1⟩ else x k
-  have hg : Function.Involutive g := fun _ => funext fun _ => by grind
+  have hg : Function.Involutive g := by
+    intro x
+    funext k
+    apply Subtype.ext
+    by_cases h : k.1 = j <;> simp [g, h]
   refine ⟨⟨g,g,hg,hg⟩, fun x => ?_, fun x k h => ?_⟩
   · change (g x).val b j = _
     simp [val, g, ← map_neg]
@@ -60,13 +64,12 @@ theorem Box.exists_flip (b : Module.Basis S ℤ (𝓞 K)) (j : J) :
 private theorem card_Icc {a b : ℤ} (h : a ≤ b) :
     (Nat.card (Set.Icc a b) : ℝ) = b - (a : ℝ) + 1 := by
   rw [← Finset.coe_Icc, Nat.card_coe_set_eq, Set.ncard_coe_finset,
-    show (b : ℝ) - a + 1 = b + 1 - (a : ℝ) by ring]
-  exact_mod_cast Int.card_Icc_of_le a b (by omega)
+    sub_add_eq_add_sub]
+  exact_mod_cast Int.card_Icc_of_le a b (h.trans (le_add_of_nonneg_right zero_le_one))
 
 private theorem card_interval (r : ℝ) : (Nat.card (interval r) : ℝ) = 2 * ⌊exp r⌋ + 1 := by
   have h := Int.floor_nonneg.mpr (exp_pos r).le
-  rw [interval, card_Icc (by omega), Int.cast_neg]
-  ring
+  rw [interval, card_Icc (neg_le_self h), Int.cast_neg, sub_neg_eq_add, two_mul]
 
 omit [Finite S] in
 private theorem log_card_Box [Fintype J] [Fintype S] (r : J → ℝ) :
@@ -84,7 +87,12 @@ theorem log_card_Box_le [Finite J] {R : ℝ} (hR : 0 ≤ R) (hr : ∀ j, r j ≤
   have h := Int.floor_nonneg.mpr (exp_pos (r k.1)).le
   rw [Real.log_le_iff_le_exp (by positivity), Real.exp_add]
   have h' := (Int.floor_le (exp (r k.1))).trans (exp_le_exp.mpr (hr k.1))
-  nlinarith [one_le_exp_iff.mpr hR, Real.add_one_le_exp (2:ℝ)]
+  calc
+    _ ≤ 2 * exp R + exp R :=
+      add_le_add (mul_le_mul_of_nonneg_left h' two_pos.le) (one_le_exp_iff.mpr hR)
+    _ ≤ _ := by
+      rw [← add_one_mul, mul_comm (exp R)]
+      exact mul_le_mul_of_nonneg_right (Real.add_one_le_exp _) (exp_pos R).le
 
 variable {X : Type} [Finite X] [Nonempty X]
 
@@ -105,26 +113,26 @@ theorem log_range_le {Y : Type} [Fintype J] (f : X → Y) (c : Y → J → ℤ) 
   rw [Nat.card_pi, Nat.cast_prod, Real.log_prod (fun j _ => (hp j).ne')]
   refine Finset.sum_le_sum fun j _ => Real.log_le_log (hp j) ?_
   rw [card_Icc (Set.nonempty_Icc.mp (hn j))]
-  linarith [Int.le_ceil (lo j), Int.floor_le (hi j)]
+  exact add_le_add (sub_le_sub (Int.floor_le _) (Int.le_ceil _)) le_rfl
 
 theorem log_le_log_add {x y δ : ℝ} (hx : 0 < x) (hy : 0 < y) (h : x ≤ y + y * δ) :
     log x ≤ log y + δ := by
   rw [← sub_le_iff_le_add', ← Real.log_div hx.ne' hy.ne']
   refine (Real.log_le_sub_one_of_pos (div_pos hx hy)).trans ?_
-  rw [sub_le_iff_le_add, div_le_iff₀ hy]
-  linarith
+  rw [sub_le_iff_le_add, div_le_iff₀ hy, mul_comm, mul_add, mul_one, add_comm]
+  exact h
 
-private theorem log_widen {r ℓ : ℝ} (hr : 0 ≤ r) (hℓ : 0 ≤ ℓ) :
+private theorem log_widen {r ℓ : ℝ} (hr : 0 ≤ r) (_hℓ : 0 ≤ ℓ) :
     log (2 * (exp r + exp (r+ℓ)) + 1) ≤
       log (2 * ⌊exp (r+ℓ)⌋ + 1 : ℝ) + 4 * exp (-ℓ) := by
   have h₁ := one_le_exp_iff.mpr hr
-  have h₂ := one_le_exp_iff.mpr (add_nonneg hr hℓ)
   have hf := Int.lt_floor_add_one (exp (r+ℓ))
-  have hy : exp (r+ℓ) ≤ 2 * ⌊exp (r+ℓ)⌋ + 1 := by linarith
+  have hy : exp (r+ℓ) ≤ 2 * ⌊exp (r+ℓ)⌋ + 1 := by
+    exact hf.le.trans (add_le_add (le_mul_of_one_le_left (by positivity) one_le_two) le_rfl)
   refine log_le_log_add (by positivity) (lt_of_lt_of_le (exp_pos _) hy) ?_
   have h₃ := mul_le_mul_of_nonneg_right hy (exp_pos (-ℓ)).le
   rw [← exp_add, add_neg_cancel_right] at h₃
-  linarith
+  grind only
 
 theorem log_range_sub [Finite J] (b : Module.Basis S ℤ (𝓞 K)) (f : X → J → 𝓞 K) (hr : ∀ j, 0 ≤ r j)
     (h : ∀ x j i, |(b.equivFun (f x j) i : ℝ)| ≤ exp (r j)) {ℓ : ℝ} (hℓ : 0 ≤ ℓ) :
@@ -166,7 +174,7 @@ theorem exists_bound (b : Module.Basis S ℤ (𝓞 K)) (f : X → 𝓞 K) :
     ∃ R : ℝ, 0 ≤ R ∧ ∀ x i, |(b.equivFun (f x) i : ℝ)| ≤ exp R := by
   obtain ⟨R, hR⟩ := Finite.exists_le (fun p : X × S => |(b.equivFun (f p.1) p.2 : ℝ)|)
   refine ⟨max R 0, le_max_right _ _, fun x i => (hR (x,i)).trans ?_⟩
-  linarith [le_max_left R 0, Real.add_one_le_exp (max R 0)]
+  exact (le_max_left R 0).trans ((le_add_of_nonneg_right zero_le_one).trans (add_one_le_exp _))
 
 end
 
@@ -191,7 +199,9 @@ private theorem width_le_add {p : Plane} (hle : J ≤ I) (hH : 0 ≤ H) (Q : Sec
   · intro r hr
     rcases le_or_gt (temp r p) 0 with hn | hp
     · exact (max_le hn le_rfl).trans (Set.indicator_nonneg (fun _ _ => hH) _)
-    simp_all
+    have hq := h r hr.1 hr.2 hp
+    rw [Set.indicator_of_mem hq.1, max_eq_left hp.le]
+    exact hq.2
   · rw [setIntegral_indicator Q.measurableSet]
     exact setIntegral_mono_set hc.integrableOn (.of_forall fun _ => hH)
       (.of_forall fun _ => And.right)
@@ -202,13 +212,38 @@ private theorem base_line (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
       (∀ r ∈ J, 0 ≤ temp r a) ∧ (∀ r ∈ I, temp r a ≤ D) ∧
       (∀ r ∈ I, r ∉ J → -w < temp r a → r ∈ Q ∧ temp r a ≤ 0) := by
   obtain ⟨hl, hh⟩ := Sector.le_iff.mp hle
+  -- Measure signed distance from the moving endpoint. The outside strip has width w.
   rcases hside with h | h
-  · refine ⟨!₂[-1, J.hi], ⟨J.hi, J.hi + w, by linarith⟩, by dsimp; ring, ?_, ?_, ?_⟩
-    all_goals simp [Sector.mem_iff, temp]
-    all_goals grind
-  · refine ⟨!₂[1, -J.lo], ⟨J.lo - w, J.lo, by linarith⟩, by dsimp; ring, ?_, ?_, ?_⟩
-    all_goals simp [Sector.mem_iff, temp]
-    all_goals grind
+  · have he (r : ℝ) : temp r !₂[-1, J.hi] = J.hi - r := by
+      simp [temp, sub_eq_add_neg, add_comm]
+    refine ⟨!₂[-1, J.hi], ⟨J.hi, J.hi + w, lt_add_of_pos_right _ hw⟩,
+      add_sub_cancel_left .., ?_, ?_, ?_⟩
+    · intro r hr
+      rw [he]
+      exact sub_nonneg.mpr hr.2
+    · intro r hr
+      rw [he]
+      exact (sub_le_sub hh hr.1).trans hD
+    · intro r hr hn hw'
+      rw [he] at hw' ⊢
+      have hl' : J.hi ≤ r := le_of_not_ge fun e => hn ⟨h.le.trans hr.1, e⟩
+      have hu := lt_sub_comm.mp hw'
+      rw [sub_neg_eq_add] at hu
+      exact ⟨⟨hl', hu.le⟩, sub_nonpos.mpr hl'⟩
+  · have he (r : ℝ) : temp r !₂[1, -J.lo] = r - J.lo := by simp [temp, sub_eq_add_neg]
+    refine ⟨!₂[1, -J.lo], ⟨J.lo - w, J.lo, sub_lt_self _ hw⟩,
+      sub_sub_cancel .., ?_, ?_, ?_⟩
+    · intro r hr
+      rw [he]
+      exact sub_nonneg.mpr hr.1
+    · intro r hr
+      rw [he]
+      exact (sub_le_sub hr.2 hl).trans hD
+    · intro r hr hn hw'
+      rw [he] at hw' ⊢
+      have hu : r ≤ J.lo := le_of_not_ge fun e => hn ⟨e, hr.2.trans h.ge⟩
+      have hl' := lt_sub_iff_add_lt'.mp hw'
+      exact ⟨⟨hl'.le, hu⟩, sub_nonpos.mpr hu⟩
 
 theorem exists_site (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
     (hD : I.hi - I.lo ≤ D) (hH : 0 ≤ H) (hs : 0 < s) :
@@ -238,7 +273,8 @@ theorem exists_site (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
       have ht := pos_of_mul_pos_right h hH
       have : -s⁻¹ < temp r a := by
         apply lt_of_mul_lt_mul_left _ hs.le
-        grind
+        rw [mul_neg, mul_inv_cancel₀ hs.ne']
+        exact neg_lt_iff_pos_add'.mpr ht
       obtain ⟨hrq, hre⟩ := hq r hr hn this
       exact ⟨hrq, mul_le_of_le_one_right hH (by simpa using
         (mul_nonpos_of_nonneg_of_nonpos hs.le hre))⟩
@@ -333,9 +369,14 @@ theorem fresh_tap (L : Series u) (J : Sector) (p : Plane) {I : Sector}
       Read.comap_tap (.of_forall fun _ => Env.local_fst)]
     refine Read.le_iff.mpr fun W z => ?_
     simp only [World.sees_sup, World.sees_tap, id_eq]
-    rintro ⟨⟨ha, he⟩, -, hd⟩
-    refine ⟨ha, (he.pair hd).of_factors <| .of_forall fun i w v h => hr (z i w).1 ?_⟩
-    grind
+    intro h
+    refine ⟨h.1.1, (h.1.2.pair h.2.2).of_factors <| .of_forall fun i w v hv => hr (z i w).1 ?_⟩
+    have e := congrArg Prod.snd hv
+    have eq := congrArg Prod.fst hv
+    change (z i w).1 = (z i v).1 at e
+    change g ((z i w).1, (z i w).2) = g ((z i w).1, (z i v).2)
+    rw [Prod.mk.eta, e]
+    exact eq
   exact ⟨Env.local_fst,
     fun h => (Read.ub_fresh he ht h).weaken (add_le_add le_rfl hc),
     fun h => (Read.bound_fresh he.bound ht h).weaken (add_le_add le_rfl hc)⟩
@@ -358,16 +399,25 @@ private theorem absorb {D R ℓ : ℝ} (hD : 0 ≤ D) (hR : 0 ≤ R) (hℓ : 0 �
       (R + 14 + 4*D) * exp (-ℓ/4) := by
   rw [← div_eq_mul_inv, div_le_iff₀ (exp_pos _), mul_assoc, ← exp_add,
     show -ℓ/4 + ℓ/2 = ℓ/4 by ring]
-  nlinarith [Real.add_one_le_exp (ℓ/4)]
+  have hx : 1 ≤ exp (ℓ/4) := one_le_exp_iff.mpr (by positivity)
+  -- Keep the R and D terms fixed and use eight units of slack for the linear cost in ℓ.
+  have h : (R + 6 + 4*D) * 1 + 8 * (ℓ/4 + 1) ≤
+      (R + 6 + 4*D) * exp (ℓ/4) + 8 * exp (ℓ/4) :=
+    add_le_add (mul_le_mul_of_nonneg_left hx (by positivity))
+      (mul_le_mul_of_nonneg_left (add_one_le_exp _) (by norm_num))
+  rw [← add_mul, mul_one] at h
+  grind only
 
 private theorem fee_bound {n H D R ℓ w v x y : ℝ}
     (hn : 0 ≤ n) (hH : 0 ≤ H) (hD : 0 ≤ D) (hR : 0 ≤ R) (hℓ : 0 ≤ ℓ) (hw : 0 ≤ w) (hy : 0 ≤ y)
     (hu : w ≤ H * (1 + exp (ℓ/2) * D)) (hv : w ≤ v + H * (exp (ℓ/2))⁻¹) (hb : y ≤ n * (R+2*ℓ+2))
     (hx : x ≤ y + n * (4 * exp (-ℓ))) : w*x - v*y ≤ fee n H D R ℓ := by
   have hs : 1 ≤ exp (ℓ/2) := one_le_exp_iff.mpr (by positivity)
-  have hu' : w ≤ H * (exp (ℓ/2) * (1+D)) := hu.trans (mul_le_mul_of_nonneg_left (by linarith) hH)
+  have hu' : w ≤ H * (exp (ℓ/2) * (1+D)) := by
+    rw [mul_one_add]
+    exact hu.trans (mul_le_mul_of_nonneg_left (add_le_add hs le_rfl) hH)
   calc
-    _ = w * (x-y) + (w-v)*y := by ring
+    _ = w * (x-y) + (w-v)*y := by rw [mul_sub, sub_mul, sub_add_sub_cancel]
     _ ≤ (H * (exp (ℓ/2) * (1+D))) * (n * (4 * exp (-ℓ)))
         + (H * (exp (ℓ/2))⁻¹) * (n * (R+2*ℓ+2)) := by
       refine add_le_add ?_ (mul_le_mul ((sub_le_iff_le_add').mpr hv) hb hy (by positivity))
@@ -414,6 +464,41 @@ private theorem exists_one (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
       (ha.zero.map (fun _ z => g z j)) (hat.map fun _ y => y j)
       (fun r hr => hp r (hinner hr))
 
+/-- Elimination form of the shadow lemma. This lets each application use the fresh
+box variables and their comparison estimate together. -/
+theorem with_cast (L : Series u) (b : Module.Basis S ℤ (𝓞 K)) (hD : c.I.hi - c.I.lo ≤ D)
+    (hH : 0 ≤ H) (hR : 0 ≤ R) (hℓ : 0 ≤ ℓ)
+    (hf : A.Typed c.I f) (hr : ∀ j, 0 ≤ r j) (hub : ∀ j, r j ≤ R)
+    (hx : ∀ x j i, |(b.equivFun (f x j) i : ℝ)| ≤ exp (r j)) {goal : Prop}
+    (use : ∀ (Y : Type) [Finite Y] [Nonempty Y] (B : Env Y)
+      (e : Read L (fun _ => B.prod (Env.atom c.J (Box S (fun j => r j + ℓ + ℓ)))))
+      (proj : Y × Box S (fun j => r j + ℓ + ℓ) → X),
+      Extension A proj e (2 * fee (Nat.card (J × S)) H D R ℓ) →
+      (∀ (W : World L) z, W.Sees e z → ∀ j, W.HasTapMod c H 0
+        (fun i w => f (proj (z i w)) j - (z i w).2.val b j)) → goal) : goal := by
+  obtain ⟨hl, hh⟩ := Sector.le_iff.mp c.le
+  let T : Sector := ⟨c.J.lo, c.I.hi, c.J.lt.trans_le hh⟩
+  have ho : T ≤ c.I := Sector.le_iff.mpr ⟨hl, le_rfl⟩
+  have hi : c.J ≤ T := Sector.le_iff.mpr ⟨le_rfl, hh⟩
+  obtain ⟨e₁, k₁, s₁⟩ := exists_one (c := c) L b le_rfl ho hi (.inr rfl)
+    hD hH hR hℓ hf hr (fun j => by
+      rw [two_mul]
+      exact add_le_add (hub j) (le_add_of_nonneg_right hℓ)) hx
+  let g (z : X × Box S (fun j => r j + ℓ)) := z.2.val b
+  have hg : (A.prod (Env.atom T _)).Typed T g := fun _ _ h => congrArg (Box.val b) (h.2 le_rfl)
+  obtain ⟨e₂, k₂, s₂⟩ := exists_one (r := fun j => r j + ℓ)
+    L b ho hi le_rfl (.inl rfl) ((sub_le_sub_left hl _).trans hD) hH hR hℓ hg
+    (fun j => add_nonneg (hr j) hℓ) (fun j => by
+      rw [two_mul, add_assoc]
+      exact add_le_add (hub j) le_rfl)
+    (fun z j i => z.2.val_bound b j i)
+  have hk := k₁.comp k₂
+  rw [← two_mul] at hk
+  refine use _ _ _ _ hk (fun W z hz j => ?_)
+  obtain ⟨hz₁,hz₂⟩ := k₂.sees_sup.mp hz
+  refine ((s₁ W _ hz₁ j).add (s₂ W z hz₂ j)).congr <| .of_forall fun _ => funext fun _ => ?_
+  exact sub_add_sub_cancel _ _ _
+
 /-- Shadow lemma. There is an extension with fresh box variables of type
 `c.J`, whose difference from the original vector is supplied exactly on that
 sector to depth `H`. The ambient environment for the extension is a product
@@ -429,23 +514,9 @@ theorem exists_cast (L : Series u) (b : Module.Basis S ℤ (𝓞 K)) (hD : c.I.h
       Extension A proj e (2 * fee (Nat.card (J × S)) H D R ℓ) ∧
       ∀ (W : World L) z, W.Sees e z → ∀ j, W.HasTapMod c H 0
         (fun i w => f (proj (z i w)) j - (z i w).2.val b j) := by
-  obtain ⟨hl, hh⟩ := Sector.le_iff.mp c.le
-  let T : Sector := ⟨c.J.lo, c.I.hi, c.J.lt.trans_le hh⟩
-  have ho : T ≤ c.I := Sector.le_iff.mpr ⟨hl, le_rfl⟩
-  have hi : c.J ≤ T := Sector.le_iff.mpr ⟨le_rfl, hh⟩
-  obtain ⟨e₁, k₁, s₁⟩ := exists_one (c := c) L b le_rfl ho hi (.inr rfl)
-    hD hH hR hℓ hf hr (fun j => by linarith [hub j]) hx
-  let g (z : X × Box S (fun j => r j + ℓ)) := z.2.val b
-  have hg : (A.prod (Env.atom T _)).Typed T g := fun _ _ h => congrArg (Box.val b) (h.2 le_rfl)
-  obtain ⟨e₂, k₂, s₂⟩ := exists_one (r := fun j => r j + ℓ)
-    L b ho hi le_rfl (.inl rfl) ((sub_le_sub_left hl _).trans hD) hH hR hℓ hg
-    (fun j => add_nonneg (hr j) hℓ) (fun j => by linarith [hub j])
-    (fun z j i => z.2.val_bound b j i)
-  rw [two_mul]
-  refine ⟨_, inferInstance, inferInstance, _, _, _, k₁.comp k₂, fun W z hz j => ?_⟩
-  obtain ⟨hz₁,hz₂⟩ := k₂.sees_sup.mp hz
-  refine ((s₁ W _ hz₁ j).add (s₂ W z hz₂ j)).congr <| .of_forall fun _ => funext fun _ => ?_
-  exact sub_add_sub_cancel _ _ _
+  refine with_cast (c := c) L b hD hH hR hℓ hf hr hub hx ?_
+  intro Y _ _ B e proj k hs
+  exact ⟨Y, inferInstance, inferInstance, B, e, proj, k, hs⟩
 
 end OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
 
@@ -467,9 +538,10 @@ private theorem tile_bound (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
       Read L (fun _ => A)).UB ⊥ (Asymptotic.const u
         (c.J.mass * d * (Nat.card S * log (p + 2 * exp (R+ℓ+ℓ))) +
           2 * fee (Nat.card (Unit × S)) d (c.I.hi - c.I.lo) R ℓ)) := by
-  obtain ⟨Y,_,_,B,e,proj,k,hs⟩ := exists_cast (c := c) (r := fun _ : Unit => R)
+  refine with_cast (c := c) (r := fun _ : Unit => R)
     L b le_rfl hd hR hℓ (hf.post (fun x (_ : Unit) => x)) (fun _ => hR)
-    (fun _ => le_rfl) (fun x _ => hb x)
+    (fun _ => le_rfl) (fun x _ => hb x) ?_
+  intro Y _ _ B e proj k hs
   let z (x : X) := ModO.rep b (g x)
   let v (t : Y × Box S (fun _ : Unit => R+ℓ+ℓ)) := t.2.val b () + z (proj t)
   have hz : A.Typed c.J z := hg.post _
@@ -488,10 +560,13 @@ private theorem tile_bound (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
         exact_mod_cast Int.add_one_le_iff.mpr hz2
       obtain ⟨hl,hh⟩ := abs_le.mp (t.2.val_bound b () i)
       simp only [v, map_add, Pi.add_apply, Int.cast_add]
-      exact ⟨by linarith, by linarith⟩
-    · simp [Nat.card_eq_fintype_card]
-      ring_nf
-      exact le_rfl
+      -- The tile ranges from 0 to p − 1. The shadow adds at most one radius on each side.
+      refine ⟨hl.trans (le_add_of_nonneg_right hzlo), ?_⟩
+      rw [le_sub_iff_add_le, add_assoc]
+      exact add_le_add hh hzhi
+    · have span (r : ℝ) : r + p - 1 + r + 1 = p + 2 * r := by
+        rw [add_right_comm, sub_add_cancel, add_comm r, add_assoc, two_mul]
+      simp [Nat.card_eq_fintype_card, span]
   rw [map_add]
   refine k.ub ?_
   have hu := tap_ub (L := L) (up d) 0 (.of_forall fun _ => hv)

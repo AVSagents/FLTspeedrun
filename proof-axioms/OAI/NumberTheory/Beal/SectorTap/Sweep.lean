@@ -110,21 +110,31 @@ private theorem charge_kraft (s : ℝ) (t : Finset ℤ) : ∑ n ∈ t, exp (-cha
     le_sub_iff_add_le, ← mul_add_one]
   exact (mul_le_mul_of_nonneg_left (add_one_le_exp E) hq).trans_eq (by simp [q, ← exp_add])
 
+/-- On either side of the cut, the bin number is at most the distance to zero. -/
+private theorem bin_le (x : ℝ) : (bin ⌊x⌋ : ℝ) ≤ |x| := by
+  cases h : ⌊x⌋ with
+  | ofNat n =>
+    have hu := Int.floor_le x
+    rw [h, Int.ofNat_eq_natCast, Int.cast_natCast] at hu
+    exact hu.trans (le_abs_self _)
+  | negSucc n =>
+    have hl := Int.lt_floor_add_one x
+    rw [h, Int.cast_negSucc, Nat.cast_add_one, neg_add_rev, add_comm, add_neg_cancel_left] at hl
+    exact (le_neg.mpr hl.le).trans (neg_le_abs _)
+
 private theorem charge_le {s : ℝ} (hs : 0 ≤ s) (z : ℂ) :
-    charge s ⌊z.re + z.im⌋ ≤ (s + 5) + ‖z‖^2 * (2 * exp (-s)^2) := by
-  have hf : |(⌊z.re + z.im⌋ : ℝ)| ≤ 2 * ‖z‖ + 1 := by
-    have hr := abs_le.mp (Complex.abs_re_le_norm z)
-    have hi := abs_le.mp (Complex.abs_im_le_norm z)
-    exact abs_le.mpr ⟨by linarith [Int.lt_floor_add_one (z.re + z.im)],
-      by linarith [Int.floor_le (z.re + z.im)]⟩
-  have hb (n : ℤ) : (bin n : ℝ) ≤ |(n : ℝ)| := by
-    cases n <;> simp [bin, Int.negSucc_eq]
-    grind [abs_eq_max_neg]
+    charge s ⌊z.re + z.im⌋ ≤ (s + 3) + ‖z‖^2 * exp (-s)^2 := by
+  have hf : (bin ⌊z.re + z.im⌋ : ℝ) ≤ 2 * ‖z‖ := by
+    rw [two_mul]
+    exact (bin_le _).trans ((abs_add_le ..).trans
+      (add_le_add (Complex.abs_re_le_norm z) (Complex.abs_im_le_norm z)))
   have he : exp (-s) ≤ 1 := exp_le_one_iff.mpr (neg_nonpos.mpr hs)
-  have hl : log 2 ≤ 1 := by linarith [log_le_sub_one_of_pos two_pos]
+  have hl := log_le_sub_one_of_pos (two_pos (α := ℝ))
+  have hz := two_mul_le_add_sq (‖z‖ * exp (-s)) 1
+  rw [mul_one, mul_pow, one_pow] at hz
   unfold charge
-  grw [hb, hf, hl]
-  nlinarith [sq_nonneg (‖z‖ * exp (-s) - 1)]
+  grw [hf]
+  grind only
 
 theorem tap_floor_bound {ι : Type} {u : Ultrafilter ι} (L : Series u)
     {X : Type} [Fintype X] [Nonempty X] {E : Env X} {J : Sector}
@@ -142,8 +152,8 @@ theorem tap_floor_bound {ι : Type} {u : Ultrafilter ι} (L : Series u)
   refine (Finset.expect_le_expect fun x _ => charge_le hs (z x)).trans ?_
   rw [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty, ← Finset.expect_mul]
   grw [hm]
-  rw [mul_left_comm, ← mul_pow, ← exp_add, add_neg_cancel, exp_zero]
-  linarith
+  rw [← mul_pow, ← exp_add, add_neg_cancel, exp_zero, one_pow, add_assoc]
+  exact add_le_add le_rfl (by norm_num)
 
 end
 
@@ -167,8 +177,7 @@ private theorem flip_sum (f : X → A → ℂ) (hf : ∀ a, ∃ e : X ≃ X, (�
     rw [← Finset.expect_neg_distrib]
     exact Fintype.expect_equiv e _ _ fun x => by
       simp only [g, he, h x b hba, inner_neg_left, neg_neg]
-  change (𝔼 x, g x) = 0
-  linarith
+  exact eq_zero_of_neg_eq hz.symm
 
 end Moment
 
@@ -308,7 +317,10 @@ private theorem transfer {f : A → X → 𝓞 K} {proj : Y → X} {y : Y → A 
   refine k.bound ((hb.sup_right e).mono (Read.le_iff.mpr fun W z => ?_)
     (Read.le_iff.mpr fun W z => ?_))
   · rw [World.sees_sup, k.sees, World.sees_finset_sup, World.sees_finset_sup]
-    rintro ⟨⟨hz,hr⟩,he⟩
+    intro hz'
+    have hz := hz'.1.1
+    have hr := hz'.1.2
+    have he := hz'.2
     have hp := hz.map k.loc_ev
     refine ⟨hz,hp,fun a ha => ?_⟩
     have ht' : E.Typed c.I (fun x => ∑ b, B a b * f b x) := fun _ _ hx =>
@@ -323,7 +335,9 @@ private theorem transfer {f : A → X → 𝓞 K} {proj : Y → X} {y : Y → A 
     refine (h2.add h1).congr (.of_forall fun _ => funext fun _ => ?_)
     simp [Matrix.mulVec, dotProduct, mul_sub, Finset.sum_sub_distrib]
   · rw [k.sees_sup, World.sees_sup, World.sees_tap, World.sees_finset_sup]
-    rintro ⟨⟨-,hr⟩,he⟩
+    intro hz
+    have hr := hz.1.2
+    have he := hz.2
     refine ⟨⟨he.assigns, World.at_pi.mpr fun a => ?_⟩, he⟩
     have h1 := ((World.sees_tapMod (hf a)).mp (hr a (Finset.mem_univ a))).2
     have h2 : W.HasTapMod c t 0 (fun i v => y (z i v) a) :=
@@ -334,16 +348,20 @@ end
 
 private theorem fee_small {d R H n m : ℝ} (hd : 50 ≤ d) (hm : 8 * m ≤ d) (hR : d ≤ R) (hH : 0 ≤ H)
     (hn : 0 ≤ n) (hm0 : 0 ≤ m) : 2 * fee (n * m) H 2 (3 * R) d ≤ n * (d * H * R * exp (-d/4)) := by
-  have hR0 : 0 ≤ R := by linarith
+  have hR0 : 0 ≤ R := (show (0:ℝ) ≤ 50 by norm_num).trans (hd.trans hR)
+  have h : 3*R + 14 + 4*2 ≤ 4*R := by grind only
   unfold fee
-  have h : 3*R + 14 + 4*2 ≤ 4*R := by linarith
-  linear_combination 2 * H * n * m * exp (-d/4) * h + n * H * R * exp (-d/4) * hm
+  grw [h]
+  rw [show 2 * (H * (n*m) * (4*R) * exp (-d/4)) = n * (8*m*H*R*exp (-d/4)) by grind only]
+  gcongr
 
 private theorem overhead {d m : ℝ} (hd : 50 ≤ d) (hm : 8 * m ≤ d) (hm0 : 0 ≤ m) :
     m * (5 * d + 7) ≤ d ^ 2 := by
-  have hd0 : 0 ≤ d := by linarith
-  have h : 5*d + 7 ≤ 8*d := by linarith
-  linear_combination m * h + d * hm
+  have hd0 : 0 ≤ d := (show (0:ℝ) ≤ 50 by norm_num).trans hd
+  have h : 5*d + 7 ≤ 8*d := by grind only
+  grw [h]
+  rw [mul_left_comm, ← mul_assoc, sq]
+  exact mul_le_mul_of_nonneg_right hm hd0
 
 /-- Sweep entropy bound for sufficiently large slack. -/
 theorem sweep_entropy (K : Type) [Field K] [NumberField K] : ∀ᶠ d in atTop, SweepEntropy K d := by
@@ -359,8 +377,9 @@ theorem sweep_entropy (K : Type) [Field K] [NumberField K] : ∀ᶠ d in atTop, 
   have hr (a) : 0 ≤ rad a := add_nonneg (add_nonneg (hw a).1 hd0) hd0
   have hr' (a) : rad a ≤ 3 * R := by grind
   have hfv : E.Typed c.I (fun x a => f a x) := fun _ _ hx => funext fun a => hf a hx
-  obtain ⟨Y,_,_,G,e,proj,k,hs⟩ := exists_cast L b hc hH (by positivity) hd0 hfv hr hr'
-    (fun x a => hbin _ _ (fun σ => hn σ a x))
+  refine with_cast L b hc hH (by positivity) hd0 hfv hr hr'
+    (fun x a => hbin _ _ (fun σ => hn σ a x)) ?_
+  intro Y _ _ G e proj k hs
   let Z := Box (K →+* ℂ) (fun a => rad a + d + d)
   let y (x : Y × Z) := Box.val b x.2
   have hy : (G.prod (Env.atom c.J Z)).Typed c.J y :=

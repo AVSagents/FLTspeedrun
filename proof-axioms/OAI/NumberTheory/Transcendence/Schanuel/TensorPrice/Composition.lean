@@ -57,8 +57,8 @@ lemma Elastic.union (h : Elastic A B r) (g : Elastic A C r) (hf : C.Finite) :
   filter_upwards [t,u] with N t u
   intro n hn x hx
   obtain ⟨i,j,rfl,y,hy,z,hz,rfl⟩ := word_union hx
-  have hi : i ≤ N := by omega
-  have hj : j ≤ N := by omega
+  have hi := (Nat.le_add_right i j).trans hn
+  have hj := (Nat.le_add_left j i).trans hn
   specialize t i hi y hy
   specialize u j hj z hz
   rw [add_mul] at t u
@@ -66,7 +66,7 @@ lemma Elastic.union (h : Elastic A B r) (g : Elastic A C r) (hf : C.Finite) :
     (fun _ h => (l _ _ h).mono (by gcongr))).mono ?_ le_rfl ?_
   · rintro _ ⟨_,p,_,q,rfl⟩
     exact word_mul (words_mono Set.subset_union_left p) (words_mono Set.subset_union_right q)
-  · grind
+  · rw [add_add_add_comm, ← add_mul, add_halves, Nat.cast_add, mul_add]
 
 lemma Rate.elastic (h : Rate A m x r) (hc : Complete A)
     (hm : 0 < m) (hr : 0 ≤ r) : Elastic A {(m,x)} r := by
@@ -75,18 +75,23 @@ lemma Rate.elastic (h : Rate A m x r) (hc : Complete A)
   obtain ⟨E,fe,se,e⟩ := u.powers
   obtain ⟨M,hM⟩ := exists_nat_gt (p/ε)
   rw [div_lt_iff₀ he, mul_comm _ ε] at hM
-  have hMp : 0 < M := Nat.pos_of_ne_zero (by rintro rfl; simp at hM; linarith)
+  have hMp : 0 < M := Nat.pos_of_ne_zero (by
+    rintro rfl
+    rw [Nat.cast_zero, mul_zero] at hM
+    exact hp.not_gt hM)
   obtain ⟨D,fd,sd,d⟩ := h (c*M) (by positivity) ε he
   obtain ⟨N₀,d'⟩ := eventually_atTop.1 d
   refine ⟨D ∪ E,fd.union fe,Set.union_subset sd se,?_⟩
   filter_upwards [eventually_ge_atTop (M*N₀)] with N hN
   intro n hn y hy
   obtain ⟨k,hk,rfl,rfl⟩ := word_singleton hy
+  -- For a short word, the complete alphabet fits in the slack ε·N.
+  -- For longer words k is big enough to apply the asymptotic estimate.
   rcases le_total (M*k) N with z|z
   · refine (e k _).mono (words_mono Set.subset_union_right) le_rfl ?_
     calc
       _ ≤ ε * M * k := by gcongr
-      _ = ε * (M*k : ℕ) := by push_cast; ring
+      _ = ε * (M*k : ℕ) := by rw [Nat.cast_mul, mul_assoc]
       _ ≤ ε * N := by gcongr
       _ ≤ _ := le_add_of_nonneg_left (by positivity)
   · have big := Nat.le_of_mul_le_mul_left (hN.trans z) hMp
@@ -151,7 +156,7 @@ lemma rate_multiples (hc : Complete A) (hm : 0 < m) (h : ∀ c : ℝ, 0 < c → 
       (mul_le_mul_of_nonneg_left (Nat.cast_le.mpr hi.le) hp).trans
         (hM.trans (mul_le_mul_of_nonneg_left (Nat.cast_le.mpr h₂) (by positivity)))
     have cost : ε/2 * (m * (J*n) : ℕ) ≤ ε/2 * L := by gcongr
-    linarith only [cost, hb]
+    exact (add_le_add cost hb).trans_eq (by rw [← add_mul, add_halves])
 
 lemma rate_splice (hc : Complete A) (hm : 0 < m) (h : ∀ c : ℝ, 0 < c → ∀ ε : ℝ, 0 < ε →
       ∃ J : ℕ, 0 < J ∧ ∃ B : Alpha K S, B.Finite ∧
@@ -160,14 +165,17 @@ lemma rate_splice (hc : Complete A) (hm : 0 < m) (h : ∀ c : ℝ, 0 < c → ∀
           DualBound (Words B (m*(J*n))) (c * (m*(J*n) : ℕ)) (ε * (m*(J*n) : ℕ)) (x^(J*n))) :
     Rate A m x 0 := by
   refine rate_multiples hc hm fun c hpos ε he => ?_
-  obtain ⟨J,hJ,B,fb,g,t⟩ := h c hpos (ε/3) (by positivity)
-  obtain ⟨D,fd,sd,u⟩ := elastic_of hc (by positivity : 0 ≤ ε/3) fb g c hpos (ε/3) (by positivity)
+  -- Split ε into the block charge, replacement rate, and replacement slack.
+  have quarter := half_pos (half_pos he)
+  obtain ⟨J,hJ,B,fb,g,t⟩ := h c hpos _ quarter
+  obtain ⟨D,fd,sd,u⟩ := elastic_of hc quarter.le fb g c hpos _ (half_pos he)
   have big : Tendsto (fun n => m*(J*n)) atTop atTop :=
     tendsto_atTop_mono (fun n => (Nat.le_mul_of_pos_left n hJ).trans
       (Nat.le_mul_of_pos_left _ hm)) tendsto_id
   refine ⟨J,hJ,D,fd,sd,?_⟩
   filter_upwards [t,big.eventually u] with n tn un
-  exact (tn.trans (un _ le_rfl)).mono Set.Subset.rfl le_rfl (by apply le_of_eq; ring)
+  refine (tn.trans (un _ le_rfl)).mono Set.Subset.rfl le_rfl ?_
+  rw [← add_assoc, ← add_mul, add_halves, ← add_mul, add_halves]
 
 lemma Rate.mono {s : ℝ} (h : Rate A m x r) (f : A ⊆ B) (g : r ≤ s) : Rate B m x s := by
   intro c hc ε he
@@ -180,8 +188,7 @@ lemma Single.rate (h : Single A m x (r*m)) : Rate A m x r := by
   refine ⟨D,fd,sd,Eventually.of_forall fun n =>
     (t _ _).mono Set.Subset.rfl le_rfl ?_⟩
   rw [mul_assoc,Nat.cast_mul]
-  gcongr
-  linarith
+  exact mul_le_mul_of_nonneg_right (le_add_of_nonneg_right he.le) (by positivity)
 
 lemma rate_zero (A : Alpha K S) (m : ℕ) : Rate A m 0 0 := (Single.zero _ _ _).rate
 
@@ -372,9 +379,9 @@ lemma mem_union_pow (h : x ∈ (U ∪ V)^m) : ∃ i j, i+j=m ∧ x ∈ U^i * V^j
     obtain ⟨i,j,rfl,u,hu,v,hv,rfl⟩ := ih a
     dsimp only
     rcases b with b|b
-    · refine ⟨i+1,j,by omega,?_⟩
+    · refine ⟨i+1,j,add_right_comm ..,?_⟩
       simpa only [pow_succ,mul_right_comm u v y] using Set.mul_mem_mul (Set.mul_mem_mul hu b) hv
-    · refine ⟨i,j+1,by omega,?_⟩
+    · refine ⟨i,j+1,rfl,?_⟩
       simpa only [pow_succ,mul_assoc u v y] using Set.mul_mem_mul hu (Set.mul_mem_mul hv b)
 
 lemma AsymptoticOrder.union (h : AsymptoticOrder U W) (g : AsymptoticOrder V W)
@@ -424,10 +431,11 @@ lemma pow (h : Supplied x U p) (m : ℕ) : Supplied (x^m) (U^m) (p*m) := by
     exact of_mem rfl
   | succ m ih => simpa only [pow_succ,pow_succ,Nat.cast_succ,mul_add,mul_one] using ih.mul h
 
-lemma map (h : Supplied x U p) (f : S → S') : Supplied (Obj.map f x) (Obj.map f '' U) p :=
-  let ⟨r,e,I,i,n,b,t,d,g⟩ := h
-  ⟨r.map f,congrArg (Obj.map f) e,I,i,n,b,t,d,fun j =>
-    let ⟨_,m,z⟩ := g j; ⟨_,⟨_,m,rfl⟩,z.map f⟩⟩
+lemma map (h : Supplied x U p) (f : S → S') : Supplied (Obj.map f x) (Obj.map f '' U) p := by
+  obtain ⟨r, e, I, i, n, b, t, d, g⟩ := h
+  refine ⟨r.map f, congrArg (Obj.map f) e, I, i, n, b, t, d, fun j => ?_⟩
+  obtain ⟨_, m, z⟩ := g j
+  exact ⟨_, ⟨_, m, rfl⟩, z.map f⟩
 
 lemma res (h : Supplied x U p) (z : x.Res y) : Supplied y U p := by
   obtain ⟨r,rfl,I,_,_,b,t,d,g⟩ := h
@@ -487,8 +495,8 @@ lemma tx_of_exact {x : Obj K S} (l : Live V)
   refine ((c.res (r.pow n)).single hn).mono Set.Subset.rfl ?_
   rw [mul_right_comm]
   have : ε / (m+1) * m ≤ ε := by
-    field_simp
-    linarith
+    rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
+    exact mul_le_mul_of_nonneg_left (le_add_of_nonneg_right zero_le_one) he.le
   gcongr
 
 /-! ### Clearing a catalyst -/
@@ -508,6 +516,8 @@ lemma AsymptoticOrder.of_iterates {g : Obj K S} (l : Live V) (h : ∀ d : ℕ, 0
   change AsymptoticSpan z W
   rw [buy_iff]
   refine rate_splice lw.complete one_pos fun c hc ε he => ?_
+  -- A block of d·j copies uses j·m catalysts. Taking d large makes their
+  -- total cost R·j·m fit in the allowance ε·d·j, independently of j.
   obtain ⟨d,hd,bd⟩ : ∃ d : ℕ, 0 < d ∧ R*m ≤ ε*d := by
     obtain ⟨d,g⟩ := exists_nat_gt (max 0 (R*m/ε))
     rw [max_lt_iff,div_lt_iff₀ he,mul_comm _ ε] at g
@@ -516,12 +526,12 @@ lemma AsymptoticOrder.of_iterates {g : Obj K S} (l : Live V) (h : ∀ d : ℕ, 0
   let k := d*j
   have hk : 0 < k := Nat.mul_pos hd hj
   have a : AsymptoticSpan (z^k) (W^k * ({g'} : Set _)^(j*m)) := by
-    specialize t T f m
-    rw [Set.image_pow,Set.image_mul,Set.image_pow,Set.image_pow,Set.image_singleton,
-      mul_pow,pow_right_comm _ _ m,pow_right_comm (Obj.map f '' V) _ m] at t
+    have purchase := (t.map f).pow m
+    rw [Set.image_pow, Set.image_mul, Set.image_pow, Set.image_pow, Set.image_singleton,
+      mul_pow, pow_right_comm _ _ m, pow_right_comm (Obj.map f '' V) _ m] at purchase
     unfold W g'
     rw [mul_pow,Set.singleton_pow,pow_mul _ j, mul_assoc]
-    exact t _ (Set.pow_mem_pow hx) _ _ (by rw [← mul_pow]; exact r.pow _)
+    exact purchase.run (Set.pow_mem_pow hx) (by rw [← mul_pow]; exact r.pow _)
   obtain ⟨D,fd,sd,t⟩ := a (c*k) (ε*k) (by positivity)
   refine ⟨k,hk,pad k D,fd.image _,?_,?_⟩
   · rintro n y ⟨⟨i,v⟩,hv,e⟩ hn
@@ -538,9 +548,9 @@ lemma AsymptoticOrder.of_iterates {g : Obj K S} (l : Live V) (h : ∀ d : ℕ, 0
     unfold k
     push_cast
     calc
-      _ = (R*m) * j * i := by ring
+      _ = (R*m) * j * i := by rw [mul_comm (j:ℝ), ← mul_assoc, ← mul_assoc]
       _ ≤ (ε*d) * j * i := by gcongr
-      _ = _ := by ring
+      _ = _ := by rw [mul_assoc ε, mul_assoc ε]
   · filter_upwards [t] with n tn
     rw [one_mul,pow_mul]
     exact tn.mono (words_pad hk) (by rw [Nat.cast_mul,mul_assoc]) (by rw [mul_assoc,← Nat.cast_mul])

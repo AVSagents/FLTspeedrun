@@ -101,7 +101,7 @@ theorem rebate_le [IsGalois ℚ K] (h : 0 < H) (i : Fin q) (hd : 0 ≤ d) :
   rw [J.joint _ (fun _ => top₁ a H i) (fun _ => top₂ a H i) (fun _ _ => tops a h i) hd]
   rw [Asymptotic.const_le, Finset.sum_const, Finset.card_univ, ← Nat.card_eq_fintype_card,
     IsGalois.card_aut_eq_finrank, nsmul_eq_mul, rebate,
-    show top₁ a H i + top₂ a H i - 2 * d = (top₁ a H i - d) + (top₂ a H i - d) by ring,
+    show top₁ a H i + top₂ a H i - 2 * d = (top₁ a H i - d) + (top₂ a H i - d) by grind only,
     mul_comm (Module.finrank ℚ K : ℝ) D.len, mul_assoc D.len, ← mul_assoc a.ω]
   have hω := a.omega_pos
   have hD := D.len_pos
@@ -203,7 +203,7 @@ theorem tint_ub [IsGalois ℚ K] (H : ℝ) :
       Fintype.card Gal(K/ℚ) * (Fintype.card Bool *
         (S.P.angle.ω * (S.P.angle.leaf S.band).len * max (ramp H j.2 - S.top) 0)) by
     rw [charge, Fintype.card_bool, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
-    norm_num; ring]
+    norm_num; grind only]
   refine collect_const fun τ => collect_const fun b => ?_
   rw [show S.P.angle.ω = (tintWin S j τ b).cut.J.mass from (S.P.angle.mass_side b).symm]
   refine ((tintWin _ _ _ _).read_ub_top L (le_max_right ..) ?_).mono le_rfl (low_le S L j τ b)
@@ -349,6 +349,8 @@ variable {v : FinPlace K} {H : ℝ}
 
 variable [Nonempty A]
 
+-- Sum over batch indices first. The ramp estimate then leaves only an
+-- average over packets, which explains the mean depth in gain.
 private theorem total (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (t : ℝ) :
     (∑ j : A × Fin q, S.P.angle.ω *
       charge S.P.angle S.band (Module.finrank ℚ K) H S.top j.2) -
@@ -398,6 +400,6 @@ theorem thermal (L : ScaledModel v (H * S.κ)) [L.WindowLaws]
   · simp only [State.marks, Test.read_add, R]
     grind
   · rw [← map_add, Asymptotic.const_le, sub_add, mul_sub]
-    linear_combination total S h hq hm t
+    linear_combination (norm := grind only) total S h hq hm t
 
 end OAI.NumberTheory.Beal.Calibration.Taper

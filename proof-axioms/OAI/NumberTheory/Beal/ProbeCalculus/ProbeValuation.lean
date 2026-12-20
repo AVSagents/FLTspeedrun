@@ -49,12 +49,16 @@ theorem port_swap (P Q : Raw L X) {Γ : Ctx L C} {x : ∀ i, C i → X i} (hx : 
       ((Γ.prod (Q.port I)).att P (fun i z => x i z.1 + z.2.1))
       (fun i => portSwap (x i)) where
   env := by
+    -- Keep the context and exchange the seeds. Translate the port by x to go forward
+    -- and by −x to go back.
     refine hx.mono fun i hi => Env.isIso_iff.mpr ⟨?_,?_⟩
-    · rintro J _ _ ⟨⟨hc,hy,hv⟩,hu⟩
-      exact ⟨⟨hc,(additiveEnv_atom I).add (Env.local_atom.mpr hi hc) hy,hu⟩,hv⟩
-    · rintro J _ _ ⟨⟨hc,hy,hu⟩,hv⟩
+    · intro J _ _ h
+      have hx' := Env.local_atom.mpr hi h.1.1
+      exact ⟨⟨h.1.1, (additiveEnv_atom I).add hx' h.1.2.1, h.2⟩, h.1.2.2⟩
+    · intro J _ _ h
+      have hx' := Env.local_atom.mpr hi h.1.1
       have ha := additiveEnv_atom (X := X i) I
-      exact ⟨⟨hc,ha.add (ha.neg (Env.local_atom.mpr hi hc)) hy,hv⟩,hu⟩
+      exact ⟨⟨h.1.1, ha.add (ha.neg hx') h.1.2.1, h.2⟩, h.1.2.2⟩
   body := .of_forall fun i => by
     simp only [prod_b, att_b, Raw.port_b, Body.comap_add, Body.comap_comap,
       Function.comp_def, portSwap, Equiv.coe_fn_mk, neg_add_cancel_left]
@@ -70,8 +74,11 @@ theorem port_mixed (P : Raw L X) {Q : Raw L X} (hx : Γ.Typed I x) (hq : Γ.Supp
     ((hq.neg.ext (Γ.prod_ext_left (P.port I))).inc_add (fun _ z => z.2.1)).trans
       (inc_prod_right Γ (P.port I) Q (fun _ => Prod.fst))
   rw [← h, inc, inc, (port_swap P Q hx).price, price_prod, price_prod]
-  unfold Raw.len
-  abel
+  -- Each port price cancels with the same term in its length.
+  have cancel (a b c d e : Asymptotic u) :
+      a - (b+c) - d + (c-e) = a - b - (d+e) := by
+    rw [sub_add_sub_comm, sub_add_eq_sub_sub a b c, sub_add_cancel]
+  rw [Raw.len, Raw.len, cancel, cancel, add_comm P.seed.price]
 
 theorem port_reciprocity (P Q : Raw L X) (I : Sector) :
     (Q.port I).inc P (fun _ => Prod.fst) + Q.len I =
@@ -162,27 +169,30 @@ def trEquiv (i : ι) : Y i × X i × (P.Y i × Q.Y i) ≃ (X i × P.Y i) × (Y i
   left_inv _ := by simp
   right_inv _ := by simp
 
+/-- Reorder (y, x, p, q) as ((x, p), (y + f x, q)). The inverse subtracts f x. -/
 theorem port_tr (h : I ≤ J) :
     ((P.port I).prod (Q.port J)).Iso ((P.tr I Q f).port J) (trEquiv P Q f) where
   env := .of_forall fun i => Env.isIso_iff.mpr ⟨by
-    rintro _ _ _ ⟨hy,hx,hp,hq⟩
-    exact ⟨⟨hx,hp⟩, fun k => congrArg₂ (·+·) (hy k) (congrArg (f i) (hx (h.trans k))), hq⟩, by
-    rintro _ _ _ ⟨⟨hx,hp⟩,hy,hq⟩
-    exact ⟨fun k => congrArg₂ (·-·) (hy k) (congrArg (f i) (hx (h.trans k))),hx,hp,hq⟩⟩
+    intro _ _ _ hz
+    have he k := congrArg (f i) (hz.2.1 (h.trans k))
+    exact ⟨⟨hz.2.1, hz.2.2.1⟩, fun k => congrArg₂ (·+·) (hz.1 k) (he k), hz.2.2.2⟩, by
+    intro _ _ _ hz
+    have he k := congrArg (f i) (hz.1.1 (h.trans k))
+    exact ⟨fun k => congrArg₂ (·-·) (hz.2.1 k) (he k), hz.1.1, hz.1.2, hz.2.2⟩⟩
   body := .of_forall fun i => by
     simp only [Ctx.prod_b, port_b, tr, prod, Body.comap_add, Body.comap_comap]
     rfl
 
 theorem len_ask (I : Sector) :
     (P.ask Q f).len I = P.len I + (P.port I).inc Q (fun i z => f i z.1) := by
-  rw [len, len, Ctx.inc, ← (port_ask P Q f I).price, seed_ask, seed_price_prod]
-  abel
+  rw [len, len, Ctx.inc, ← (port_ask P Q f I).price, seed_ask, seed_price_prod,
+    sub_add_sub_comm, add_sub_cancel]
 
 theorem len_ask_add_tr (h : I ≤ J) :
     (P.ask Q f).len I + (P.tr I Q f).len J = P.len I + Q.len J := by
   unfold len
-  rw [seed_tr, (port_tr P Q f h).price, Ctx.price_prod, seed_ask, seed_price_prod]
-  abel
+  rw [seed_tr, (port_tr P Q f h).price, Ctx.price_prod, seed_ask, seed_price_prod,
+    sub_add_sub_cancel', sub_add_sub_comm]
 
 end Raw
 

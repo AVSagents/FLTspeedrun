@@ -210,8 +210,14 @@ abbrev tr (P : Raw L X) (I : Sector) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) : R
     · intro i a b
       refine Prod.ext (Prod.ext rfl ?_) rfl
       simp_all [Prod.fst_add, Prod.snd_add, map_add, add_add_add_comm]
-    · rintro i ⟨y,x,z⟩ ⟨y',x',z'⟩ e
-      grind only
+    · intro i a b e
+      have hx := congrArg (fun p => p.1.1) e
+      have hy := congrArg (fun p => p.1.2) e
+      have hz := congrArg Prod.snd e
+      change a.2.1 = b.2.1 at hx
+      change a.1 + f i a.2.1 = b.1 + f i b.2.1 at hy
+      rw [hx] at hy
+      exact Prod.ext (add_right_cancel hy) (Prod.ext hx hz)
 
 end Raw
 
@@ -248,31 +254,32 @@ theorem has_mk_ask (h : I ≤ J) :
       W.Has (Probe.mk I P) x ∧ W.Has (Probe.mk J Q) (W.send f x) := by
   simp only [has_mk]
   constructor
-  · rintro ⟨hx,hs⟩
-    obtain ⟨z,hz,hf⟩ := supplies_iff.mp hs
-    obtain ⟨hp,hq⟩ := supplies_prod.mp (supplies_iff.mpr ⟨z,hz,(free_comap.mp hf).2⟩)
-    exact ⟨⟨hx,hp⟩,(hx.mono h).send f,hq⟩
-  · rintro ⟨⟨hx,hp⟩,_,hq⟩
-    obtain ⟨z,hz,hf⟩ := supplies_iff.mp (supplies_prod.mpr ⟨hp,hq⟩)
-    exact ⟨hx,supplies_iff.mpr ⟨z,hz,free_comap.mpr ⟨hx.1.pair hz.1, hf⟩⟩⟩
+  · intro hx
+    obtain ⟨z,hz,hf⟩ := supplies_iff.mp hx.2
+    have both := supplies_prod.mp (supplies_iff.mpr ⟨z,hz,(free_comap.mp hf).2⟩)
+    exact ⟨⟨hx.1,both.1⟩,(hx.1.mono h).send f,both.2⟩
+  · intro both
+    obtain ⟨z,hz,hf⟩ := supplies_iff.mp (supplies_prod.mpr ⟨both.1.2,both.2.2⟩)
+    exact ⟨both.1.1,supplies_iff.mpr ⟨z,hz,free_comap.mpr ⟨both.1.1.1.pair hz.1, hf⟩⟩⟩
 
 theorem has_mk_tr (h : I ≤ J) :
     W.Has (Probe.mk J (P.tr I Q f)) y ↔
       ∃ x, W.Has (Probe.mk I P) x ∧ W.Has (Probe.mk J Q) (y + W.send f x) := by
   simp only [has_mk]
   constructor
-  · rintro ⟨hy,hs⟩
-    obtain ⟨xz,hxz,hf⟩ := supplies_iff.mp hs
-    obtain ⟨hx,hz⟩ := local_prod.mp hxz
-    have ht := local_atom.mp hx
-    obtain ⟨hp,hq⟩ := supplies_prod.mp (supplies_iff.mpr ⟨_,hz,(free_comap.mp hf).2⟩)
-    exact ⟨_, ⟨ht,hp⟩, hy.add ((ht.mono h).send _), hq⟩
-  · rintro ⟨x, ⟨hx,hp⟩, hy, hq⟩
-    have ht := hy.sub ((hx.mono h).send f)
+  · intro hy
+    -- The first component of the seed supplies the existential witness x.
+    obtain ⟨xz,hxz,hf⟩ := supplies_iff.mp hy.2
+    have ht := local_atom.mp (local_prod.mp hxz).1
+    have hz := (local_prod.mp hxz).2
+    have both := supplies_prod.mp (supplies_iff.mpr ⟨_,hz,(free_comap.mp hf).2⟩)
+    exact ⟨_, ⟨ht,both.1⟩, hy.1.add ((ht.mono h).send _), both.2⟩
+  · rintro ⟨x,hx,hy⟩
+    have ht := hy.1.sub ((hx.1.mono h).send f)
     rw [add_sub_cancel_right] at ht
-    obtain ⟨z,hz,hf⟩ := supplies_iff.mp (supplies_prod.mpr ⟨hp,hq⟩)
-    exact ⟨ht,supplies_iff.mpr ⟨_, local_prod.mpr ⟨local_atom.mpr hx,hz⟩,
-      free_comap.mpr ⟨ht.1.pair (hx.1.pair hz.1),hf⟩⟩⟩
+    obtain ⟨z,hz,hf⟩ := supplies_iff.mp (supplies_prod.mpr ⟨hx.2,hy.2⟩)
+    exact ⟨ht,supplies_iff.mpr ⟨_, local_prod.mpr ⟨local_atom.mpr hx.1,hz⟩,
+      free_comap.mpr ⟨ht.1.pair (hx.1.1.pair hz.1),hf⟩⟩⟩
 
 end
 

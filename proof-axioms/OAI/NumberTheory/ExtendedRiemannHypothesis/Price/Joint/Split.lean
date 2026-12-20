@@ -87,7 +87,8 @@ public lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
   have h' := h b x a (flipWire V)
   rw [real_flipWire, real_flipWire] at h'
   rw [Finset.pair_comm z b]
-  linarith only [h', h x z b V]
+  rw [add_mul, ← sub_le_iff_le_add']
+  exact (sub_add_sub_cancel ..).symm.le.trans (add_le_add h' (h x z b V))
 
 variable {a b : S} {c : ℝ}
 
@@ -109,12 +110,22 @@ lemma HasCut.pull (L : Layout S Y) (hT : T ≠ 0) (hU : U ≠ 0)
   dsimp only
   dsimp [Between] at hx
   constructor
-  · have := key x
-    rw [self p, hx.1, hx.2] at this
-    linarith only [this]
-  · have := key b
-    rw [hx.1, hx.2, self p] at this
-    linarith only [this, mul_le_mul_of_nonneg_left hB (sub_nonneg.mpr ht)]
+  · -- At x the entire wire charge cancels.
+    have := key x
+    rw [self p, zero_mul, add_zero, hx.1, hx.2, ← add_mul, add_sub_cancel, one_mul] at this
+    exact sub_le_iff_le_add.mpr this
+  · -- Moving to b replaces a fraction (1-t) of the wire by the cut alphabet.
+    have := key b
+    rw [hx.1, hx.2, self p, add_zero] at this
+    refine sub_le_iff_le_add.mpr ?_
+    apply this.trans
+    rw [add_assoc, add_assoc]
+    apply add_le_add le_rfl
+    refine le_trans ?_ (add_le_add (mul_le_mul_of_nonneg_left hB (sub_nonneg.mpr ht)) le_rfl)
+    have e : (1 - t) * W {a,b} * log (Nat.card R) =
+        W {a,b} * log (Nat.card R) - t * W {a,b} * log (Nat.card R) := by
+      rw [sub_mul, one_mul, sub_mul]
+    rw [← mul_assoc, mul_sub, e, sub_sub_eq_add_sub, sub_add_cancel]
 
 variable {M : Type}
 open Function
@@ -159,17 +170,24 @@ lemma HasCut.expensive (hk : 0 < k) (hT : T ≠ 0) (hi : Sum.inr i ∉ L.supp)
     change p.val (L' z) U = _
     rw [p.val_eq_real _ hU, hg]
   · rw [p.val_eq_real _ hU, WithBot.coe_le_coe] at he
-    apply (mul_le_mul_iff_right₀ hk).mp
-    grind
+    change _ ≤ p.real (L' z₀) U at he
+    rw [hg, add_assoc] at he
+    exact sub_le_iff_le_add.mp ((mul_le_mul_iff_right₀ hk).mp (le_of_add_le_add_right he))
   · intro z t ht hbt
     have h₁ := hc.pull p (placed L z) hT hU ht.2 hbt
     have h₂ := hf (update z i b)
     rw [placed_update hi, update_self] at h₂
     dsimp only at h₁
     rw [hf, h₂] at h₁
-    have := hg z
-    unfold L' r' at this
-    constructor <;> apply (mul_le_mul_iff_right₀ hk).mp <;> linarith only [h₁.1,h₁.2,this]
+    -- Subtracting the auxiliary wire charge restores the common offset r.
+    have e := hg z
+    unfold L' r' at e
+    rw [e, ← add_assoc, add_sub_cancel_right] at h₁
+    constructor
+    · exact (mul_le_mul_iff_right₀ hk).mp (le_of_add_le_add_right h₁.1)
+    · apply (mul_le_mul_iff_right₀ hk).mp
+      rw [mul_add, mul_left_comm k]
+      exact le_of_add_le_add_right ((h₁.2).trans_eq (add_right_comm ..))
 
 lemma pull_self (hk : 0 < k) (hi : Sum.inr i ∉ L.supp)
     (hf : ∀ z, p.real ((atom (z i) A).prod (placed L z)) T = k * f z + r)
@@ -181,7 +199,9 @@ lemma pull_self (hk : 0 < k) (hi : Sum.inr i ∉ L.supp)
   have h₂ := hf (update z i b)
   rw [placed_update hi, update_self] at h₂
   rw [hf, h₂, hx.2] at h₁
-  linarith only [h₁, mul_le_mul_of_nonneg_left hc (sub_nonneg.mpr ht.2)]
+  rw [add_sub_add_right_eq_sub, mul_assoc] at h₁
+  rw [mul_add, mul_left_comm k]
+  exact sub_le_iff_le_add'.mp (h₁.trans (mul_le_mul_of_nonneg_left hc (sub_nonneg.mpr ht.2)))
 
 lemma split_step [Nonempty A] (hb : Billable p f) (hε : 0 < ε)
     (hk : 0 < k) (hi : Sum.inr i ∉ L.supp)
@@ -208,7 +228,10 @@ lemma split_step [Nonempty A] (hb : Billable p f) (hε : 0 < ε)
   rw [he, p.val_tmul, hf, p.val_wire, ← WithBot.coe_add, val_flipWire] at h₁
   have h₂ := WithBot.coe_le_coe.mpr (show
       (k * (f z₀ - ε) + r + W {a,b} * log (Nat.card R)) + W s * log 2 ≤
-      k * f z₀ + r + W {a,b} * log (Nat.card R) from by linarith only [hl])
+      k * f z₀ + r + W {a,b} * log (Nat.card R) from by
+        rw [add_right_comm, add_right_comm _ r, mul_sub]
+        exact add_le_add (add_le_add ((add_le_add le_rfl hl).trans_eq
+          (sub_add_cancel ..)) le_rfl) le_rfl)
   rw [WithBot.coe_add] at h₂
   rcases le_max_iff.mp (WithBot.le_of_add_le_add_right WithBot.coe_ne_bot (h₂.trans h₁))
     with h₃ | h₃

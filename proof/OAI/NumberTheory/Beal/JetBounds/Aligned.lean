@@ -123,10 +123,11 @@ private theorem dvd_choose {q d n i : ℕ} (hi : i < d) (hd : d ≤ n) (h : q^(d
   | zero => simp
   | succ i =>
     rcases n with _|n
-    · omega
+    · exact False.elim (Nat.not_lt_zero _ (hi.trans_le hd))
     rw [← mul_dvd_mul_iff_right (Nat.succ_ne_zero i), ← Nat.add_one_mul_choose_eq]
     exact dvd_mul_of_dvd_left
-      ((mul_dvd_mul (pow_dvd_pow q (by omega)) (Nat.dvd_factorial (by omega) hi.le)).trans h) _
+      ((mul_dvd_mul (pow_dvd_pow q (Nat.le_sub_one_of_lt hi))
+        (Nat.dvd_factorial (Nat.succ_pos _) hi.le)).trans h) _
 
 theorem nilp (hm : m ≤ b.shifts) (g : Strip b) : T.C.star (P.xi m ^ b.n) (T.F I g) = ⊥ := by
   obtain ⟨d, hd, he, hdvd⟩ := b.enough
@@ -159,7 +160,7 @@ variable {D : Band} {t : ℝ}
 theorem lit_xi_pow (hd : Period p D) (hf : g.Flat D t) (hl : g.Low (threshold p m))
     (i j : ℕ) (h : b.n = i + j) :
     (T.C.star (P.xi m ^ i) (T.F I g)).pull T.lit =
-      (tap t).pull (down (pow_dvd_pow p.val (by omega : j ≤ b.n))) := by
+      (tap t).pull (down (pow_dvd_pow p.val (h ▸ Nat.le_add_left j i : j ≤ b.n))) := by
   have hp : T.C.star ((p.val : P.R)^i) (T.F I g) = _ :=
     T.C.star_congr (T.C.kill_dvd (T.kill_p_sub_xi I hl) (sub_dvd_pow_sub_pow ..))
   have he : (T.F I g).pull T.lit = tap t := T.saturate I _ hd hf
@@ -181,7 +182,7 @@ theorem cap_star_xi (hm : m ≤ b.shifts) (g : Strip b) :
     exact T.C.loss_pow (T.stable_F I g) _ _
   · intro g D t hd hf hl
     have hb : 1 ≤ b.n := le_trans (by decide) b.big
-    have he := T.lit_xi_pow I hd hf hl 1 (b.n-1) (by omega)
+    have he := T.lit_xi_pow I hd hf hl 1 (b.n-1) (Nat.add_sub_of_le hb).symm
     rw [pow_one] at he
     refine le_trans ?_ (cap_pull_le T.lit _)
     rw [he, cap_pull _ _ (surj_down _), cap_tap_prime K p _ hf.1, hf.area,
@@ -240,11 +241,13 @@ theorem block_mono (m j : ℕ) : Monotone (T.block I m j) :=
   fun _ _ h => T.C.star_mono _ (T.F_mono I h)
 
 theorem block_one_le_two (m : ℕ) (g : Strip b) : T.block I m 1 g ≤ T.block I m 2 g :=
-  T.C.star_anti (T.stable_F I g) (pow_dvd_pow _ (by omega))
+  T.C.star_anti (T.stable_F I g) (pow_dvd_pow _ (Nat.sub_le_sub_left (by decide) _))
 
 theorem cancel_block (m : ℕ) (g : Strip b) :
     T.C.star (P.xi m) (T.block I m 2 g) = T.block I m 1 g := by
-  rw [block, ← Coeff.star_mul, ← pow_succ, show b.n-2+1 = b.n-1 by have := b.big; omega, block]
+  have h : b.n-2+1 = b.n-1 := by
+    rw [← Nat.sub_sub b.n 1 1, Nat.sub_add_cancel (Nat.le_sub_one_of_lt b.big)]
+  rw [block, ← Coeff.star_mul, ← pow_succ, h, block]
 
 theorem block_teich (m j : ℕ) (s : Slot p K) {z : P.R} (hz : P.isTeich z) (hn : z ≠ 0)
     (g : Strip b) : T.C.star z (T.block I m j g) = T.block I m j (g.tilt (P.w s z)) := by
@@ -482,7 +485,9 @@ theorem contacts_insert (σ : α → Slot p K) {x : α} (h : ∀ i ∈ S, x < i)
     P.contacts (insert x S) σ =
       P.contacts S σ + ∑ i ∈ S, P.w (σ i) (P.eta (σ x)) := by
   have hx : x ∉ S := fun hx => lt_irrefl _ (h x hx)
-  have he : (insert x S).filter (· < x) = ∅ := by grind
+  have he : (insert x S).filter (· < x) = ∅ := by
+    rw [Finset.filter_insert, ite_eq_right (lt_irrefl x)]
+    exact Finset.filter_eq_empty_iff.mpr fun i hi => (h i hi).not_gt
   rw [contacts, Finset.sum_insert hx, he, Finset.sum_empty, zero_add, contacts,
     ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun i hi => ?_
@@ -530,7 +535,7 @@ theorem exists_complement (hs : ∀ i ∈ S, (σ i).1 ≤ b.shifts) (hj₀ : 1 �
     (pow_dvd_pow_of_dvd (Finset.dvd_prod_of_mem (fun i => P.eta (σ i)) hi) j).trans hd
   have eq i (hi : i ∈ S) : P.ev (σ i) z = P.ev (σ i) (a*c) := by
     rw [← sub_eq_zero, ← map_sub, P.ker]
-    exact (dvd_pow_self _ (by omega : j ≠ 0)).trans (dvd i hi)
+    exact (dvd_pow_self _ (Nat.ne_of_gt hj₀)).trans (dvd i hi)
   have hc i (hi : i ∈ S) : P.ev (σ i) c ≠ 0 := by
     have := P.teich_ne hz hn (σ i)
     rw [eq i hi, map_mul] at this
@@ -564,7 +569,7 @@ theorem loss_joint_of (hs : ∀ i ∈ S, (σ i).1 ≤ b.shifts) (hj₀ : 1 ≤ j
         cap _ (hg.mono (le_add_of_nonneg_right hn)), cap _ (hg.tilt hn),
         sub_sub_sub_cancel_right, ← mul_sub, ← mul_sub,
         Strip.area_sub_tilt_eq (hg.mono (le_add_of_nonneg_left ht)) hn]
-      ring
+      rw [mul_left_comm D.width, mul_left_comm D.width, mul_comm D.width]
     _ ≤ _ := (T.C.loss_mul (stable_finset_sup fun _ _ => T.stable_jet I _ _ _) ..).trans
       (add_le_add le_rfl (T.loss_joint_le I hs hj hc hg.1))
 
@@ -595,7 +600,7 @@ theorem cap_joint (hs : ∀ i ∈ S, (σ i).1 ≤ b.shifts) (inj : Set.InjOn σ 
       T.loss_joint_of I shifts hj₀ hj pos ih' nz hg,
       ih' _ (hg.mono (le_add_of_nonneg_right (P.charge_nonneg ..))),
       Finset.card_insert_of_notMem nx, Nat.cast_add, Nat.cast_one]
-    ring
+    rw [add_mul, one_mul, mul_add, mul_add, ← sub_sub, sub_add_eq_add_sub, sub_add_eq_add_sub]
 
 /-- Joint capacity including scalar pull. -/
 theorem cap_star_joint (hs : ∀ i ∈ S, (σ i).1 ≤ b.shifts) (inj : Set.InjOn σ S)

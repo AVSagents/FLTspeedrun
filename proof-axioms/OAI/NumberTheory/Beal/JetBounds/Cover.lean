@@ -55,7 +55,9 @@ theorem exists_budget (p : Nat.Primes) (E : ℝ) (s n : ℕ) :
   rw [div_lt_iff₀ (log_prime_pos p)] at hd
   refine ⟨⟨max E 1, lt_max_of_lt_right one_pos, s, m*l, ?_,
     d, ?_, hd.le, dvd_mul_right _ l⟩, le_max_left .., le_rfl, ?_⟩
-  all_goals exact le_trans (by dsimp [l]; omega) hl
+  · exact ((Nat.le_add_right 2 n).trans (Nat.le_add_right ..)).trans hl
+  · exact (Nat.le_add_left d _).trans hl
+  · exact ((Nat.le_add_left n 2).trans (Nat.le_add_right ..)).trans hl
 
 /-- Our interface with realized frames. -/
 structure Ready (T : Frame L.series P b) : Prop where
@@ -196,7 +198,12 @@ def Wants (g : Strip b) (q : ℝ) (D : Band) (t : ℝ) : Prop :=
 def leaf (b : Budget p) (hq : 0 < q) (a : Angle) (D : Band) (t : ℝ) : Strip b :=
   clip b _ (((a.leaf D).window_up 0 t).dilate hq)
 
-theorem ratio_pos (a : Angle) : 0 < (1-a.η)/2 := by linarith [a.small]
+-- Each input frequency receives at least one quarter of the output radius.
+private theorem quarter_le (a : Angle) : (1 : ℝ)/4 ≤ (1-a.η)/2 :=
+  le_trans (by norm_num) (div_le_div_of_nonneg_right (sub_le_sub_left a.small _) zero_le_two)
+
+theorem ratio_pos (a : Angle) : 0 < (1-a.η)/2 :=
+  lt_of_lt_of_le (by norm_num) (quarter_le a)
 
 def Lit (a : Angle) (f : Strip b) (q : ℝ) (D : Band) (t : ℝ) : Prop :=
   ∀ {r r' : ℝ}, 0 < r → q*r ∈ D →
@@ -213,7 +220,8 @@ theorem lit_leaf (hq : 0 < q) (ht : 0 ≤ t) : Lit a (leaf b hq a D t) q D t := 
         ((mul_left_comm ..).trans_le (mul_le_mul_of_nonneg_left h.1 hq.le))
     · rw [Angle.leaf_hi]
       refine (mul_le_mul_of_nonneg_left h.2 hq.le).trans_lt ?_
-      simpa only [mul_left_comm] using mul_lt_mul_of_pos_left hd.2 (by linarith [a.pos])
+      simpa only [mul_left_comm] using
+        mul_lt_mul_of_pos_left hd.2 (half_pos (add_pos one_pos a.pos))
   rw [leaf, clip_apply hr', (a.leaf D).up_of_mem _ _ hleaf, max_eq_right ht,
     mul_min_of_nonneg _ _ hr'.le, mul_div_cancel₀ _ hr'.ne',
     mul_left_comm r, ← mul_assoc]
@@ -289,8 +297,9 @@ theorem feeds (hm : m ≤ b.shifts) {c : Cut} {s : OAI.NumberTheory.Beal.Slot K}
     have hu : 0 ≤ u := le_trans (mul_nonneg (by norm_num) hg.1.nonneg) ht
     apply h.mul_two hm hx hy hu hu hg
     rw [min_self]
-    refine le_trans ?_ (mul_le_mul_of_nonneg_right (by linarith [a.small] : (1:ℝ)/4 ≤ _) hu)
-    linarith
+    refine le_trans ?_ (mul_le_mul_of_nonneg_right (Strip.quarter_le a) hu)
+    rw [one_div, le_inv_mul_iff₀ (by norm_num : (0:ℝ) < 4)]
+    exact ht
 
 end Ready
 
@@ -323,7 +332,8 @@ theorem frame_one (av : Available v P) (L : ScaledModel v κ) (hk : 0 < κ) (hf 
   exact (mul_le_mul (high ⟨h, hn⟩).2 (hM _ h) (w.le h) (hp.trans hu).le).trans he
 
 theorem freq_step (v : FinPlace K) (κ r : ℝ) :
-    v.resPrime.val * (freq v κ 0 * r) = freq v κ 1 * r := by grind [freq, pow_one]
+    v.resPrime.val * (freq v κ 0 * r) = freq v κ 1 * r := by
+  rw [freq_zero, freq, pow_one, mul_left_comm, mul_assoc]
 
 theorem step_threshold {r d C : ℝ} (hk : 0 < κ)
     (h : freq v κ 1 * r * d ≤ κ * C) : r * d ≤ C / v.resPrime.val := by
@@ -474,9 +484,9 @@ theorem period_at (lower : Lower K) (hk : 0 < κ) (hu : v.abv (discr K) = 1)
     have hm : r ∈ (R : Set ℝ) ↔ κ*r ∈ (D : Set ℝ) := by
       change r ∈ D.scale _ (inv_pos.mpr hk) ↔ κ*r ∈ D
       rw [Band.mem_scale, div_inv_eq_mul, mul_comm]
-    by_cases h : r ∈ R
-    · rw [R.up_of_mem _ _ h, D.up_of_mem _ _ (hm.mp h)]
-    · rw [R.up_of_notMem _ _ h, D.up_of_notMem _ _ (mt hm.mpr h)]
+    classical
+    unfold Band.up rise
+    exact le_of_eq (ite_congr (propext hm) (fun _ => rfl) (fun _ => rfl))
   have one τ := h.of_realizesProfile (Nat.zero_le _) (hx τ⁻¹) (D.window_up ..) hw
   have joint : W.SuppliesAtCut (.full I) (T.block I 0 1 g) (T.push W x) := by
     rw [← T.joint_unram ((discr_norm v).trans hu) (Nat.zero_le _) le_rfl (by decide)]

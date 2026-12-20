@@ -220,7 +220,11 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
   refine ⟨Finset.univ.biUnion R, ?_, ?_, ?_⟩
   · refine count_union R (card_le_rpow_bits _) fun t => le_trans ?_ (hi t)
     exact_mod_cast (Finset.card_image_le.trans (U t).card_le_univ)
-  · grind
+  · intro z hz
+    obtain ⟨t, _, h⟩ := Finset.mem_biUnion.mp hz
+    obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp h
+    obtain ⟨_, pos, live⟩ := Finset.mem_filter.mp hi
+    exact hw _ _ ((g t i).2 live) live pos
   · intro f hf hz
     have hf' : IntegralEntries f := fun x => (hf x inferInstance).1
     have eq (t) : ∑ x, f x * v x = ∑ i, ∑ x, f x * w t i x := by
@@ -237,7 +241,7 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
           ⟨Finset.mem_univ _, h, hne⟩)⟩)
     apply exit_zero (fun t => u t + (b+c+bits X)) _ (solid_dot hf' hv)
     · rw [tax_add, tax_const]
-      linarith only [hu, hneg]
+      exact (add_le_add_left hu _).trans_lt hneg
     rintro (w'|σ)
     · rw [eq (.inl w')]
       refine finite_sum _ fun i => ?_
@@ -268,17 +272,25 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
         _ ≤ (2:ℝ)^b * (2^(bits X) * (2^c * 2^(u t))) := by
           rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
           exact mul_le_mul_of_nonneg_right (hi _) (by positivity)
-        _ = _ := by rw [two_add, two_add, two_add]; dsimp [t]; ring
+        _ = _ := by
+          rw [two_add, two_add, two_add]
+          dsimp only [t]
+          ac_rfl
 
 theorem SpanBound.exit (h : SpanBound L v a b W) (hb : 0 ≤ b) (hc : 0 ≤ c)
     (hneg : a + b + c + 2 * bits X < 0) (hw : ∀ r j, W r j → r ≠ 0 → 0 ≤ j → r ∈ A) :
     Tests A c (b + (bits (LocalIndex K) + b)) L v := by
   obtain ⟨I, tI, hi, d, y, e, g⟩ := h
-  choose R small inA test using
-    (fun i => (g i).exit hb hc (by linarith only [hneg]) hw)
+  -- The first copy of bits X pays for the span and the second for the local test.
+  have room : a + bits X + (b + c + bits X) < 0 := by
+    rw [add_add_add_comm, ← two_mul, ← add_assoc]
+    exact hneg
+  choose R small inA test using (fun i => (g i).exit hb hc room hw)
   refine ⟨Finset.univ.biUnion R, ?_, ?_, ?_⟩
   · exact count_union R hi small
-  · grind
+  · intro z hz
+    obtain ⟨i, _, h⟩ := Finset.mem_biUnion.mp hz
+    exact inA i _ h
   · intro f hf hz
     simp_rw [e, Finset.mul_sum]
     rw [Finset.sum_comm]

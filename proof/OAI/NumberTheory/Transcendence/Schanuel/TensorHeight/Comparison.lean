@@ -61,14 +61,18 @@ lemma pow (h : Finance D Y) {n : ℕ} (hn : 0 < n) : Finance (D^n) (Y^n) := by
 lemma credit (s : Menu K S)
     (h : PriceComparison (fun p => p.pay D - p.pay s) (fun p => p.pay Y - p.pay s)) :
     Finance D Y := by
+  -- Reserve mass b for each copy of the credit menu and finance the difference.
   obtain ⟨b, crude⟩ := crude.{1} s
   intro a
   obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h (a-b)
   refine ⟨J, hj, T, ft, i, hi, P, ext, (Menu.map i s)^J * U,
-    (((crude P i).pow J).mul fund).mono (by linarith only) ?_, fun q => ?_⟩
-  · grind
-  · rw [q.pay_mul, q.pay_pow, ← q.pay_pull]
-    linarith only [low q]
+    (((crude P i).pow J).mul fund).mono ?_ ?_, fun q => ?_⟩
+  · rw [← mul_add, add_sub_cancel]
+  · intro p
+    dsimp only
+    rw [ext p, ← mul_add, add_sub_cancel]
+  · rw [q.pay_mul, q.pay_pow, ← q.pay_pull, ← sub_le_iff_le_add', ← mul_sub]
+    exact low q
 
 lemma spectator (h : Finance D Y) (s : Menu K S) : Finance (s*D) (s*Y) := by
   apply credit s

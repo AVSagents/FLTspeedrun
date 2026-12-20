@@ -60,7 +60,7 @@ private theorem band_bound (ht : s.base ≤ s.top)
   have hw := mul_le_mul_of_nonneg_right (hL (s.band j)) (sub_nonneg.mpr ht)
   have hf := mul_le_mul_of_nonneg_left
     (show (s.reb j).f a ≤ s.level a j from le_max_right ..) (s.band j).len_pos.le
-  linear_combination 2 * hw + 2 * hf
+  linear_combination (norm := grind only) 2 * hw + 2 * hf
 
 private theorem vol_bound (hs : s.Valid g) (a : A) : s.vol a ≤ finrank ℚ K * g.r 600000 := by
   unfold vol
@@ -68,6 +68,8 @@ private theorem vol_bound (hs : s.Valid g) (a : A) : s.vol a ≤ finrank ℚ K *
   simp only [Finset.sum_const, Finset.card_univ, Embeddings.card, nsmul_eq_mul, le_refl]
 
 omit [Fintype A] [DecidableEq A] [Fintype J] in
+-- Raising a depth to the common floor inserts just its positive shortfall.
+-- The tail bound in Valid controls the mean of that extra term.
 private theorem depth_id (s : SweepData K q A J) (a : A) :
     s.depth a = s.h a + max (s.base - s.h a) 0 := by
   simp_all [add_max, add_sub_cancel, add_zero, depth]
@@ -78,7 +80,7 @@ private theorem leaf_bound (hs : s.Valid g) (a : A) (c : ℝ) :
         (s.depth a - s.base) * c := by
   have h := mul_le_mul_of_nonneg_left (vol_bound hs a) (le_max_right (s.base - s.h a) 0)
   rw [leafTerm, depth_id]
-  linear_combination h
+  linear_combination (norm := grind only) h
 
 variable [Nonempty A]
 
@@ -86,7 +88,7 @@ private theorem depth_mean (hs : s.Valid g) :
     (𝔼 a, (s.depth a - s.base)) ≤ g.r 6000 + g.r (-9_000_000) := by
   simp only [depth_id, Finset.expect_sub_distrib, Finset.expect_add_distrib,
     Finset.expect_const Finset.univ_nonempty]
-  linear_combination hs.mean + hs.tail
+  linear_combination (norm := grind only) hs.mean + hs.tail
 
 private theorem cost_norm (hs : s.Valid g) (H c e : ℝ) :
     (s.leafCost + s.markerCost + s.entropy c e + s.padding H - s.reward H) /
@@ -104,9 +106,12 @@ private theorem cost_norm (hs : s.Valid g) (H c e : ℝ) :
       (q*w*l + 2*q*w*m + (q*(w*c) + q*n*e) + q*w*p - q*w*r)/(q*w*n) =
         (l+c)/n + (2*m+p-r)/n + e/w from
     this _ _ _ _ _ _ _ _ hq hω (by positivity)
-  intros
-  field_simp
-  ring
+  -- The packet terms share the denominator n. Only the noise term divides by w.
+  intro q w n l m c p r hq hw hn
+  rw [div_eq_iff (by positivity), add_mul, ← add_div,
+    mul_left_comm _ (q*w), div_mul_cancel₀ _ hn.ne',
+    ← mul_assoc (e/w), mul_left_comm (e/w), div_mul_cancel₀ _ hw.ne']
+  grind only
 
 /-- Bill the dither inequality. -/
 theorem dither_testPrice (hs : s.Valid g) (ht : s.base ≤ s.top)

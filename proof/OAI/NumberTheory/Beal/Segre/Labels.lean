@@ -79,29 +79,34 @@ lemma labels [CharP F p.val] :
   obtain ⟨x,hx⟩ := root (Classical.choice L.hasQbar) g hd
   have hxO : x ∈ L.O := L.mem_O_of_isIntegral ⟨g,hm,hx⟩
   let l (y) := aeval x (s y)
+  -- Evaluate the same representative polynomials in every subring containing x.
+  let lift (A : Subring B) (h : x ∈ A) (y : F) := aeval (⟨x,h⟩ : A) (s y)
+  have hl (A : Subring B) (h : x ∈ A) (y : F) : l y = (lift A h y : B) :=
+    (map_int_eval A.subtype ⟨x,h⟩ _).symm
   have special (A : Subring B) (hxA : x ∈ A) (R : Type) [CommRing R] (f : A →+* R) :
-      ∃ (r : F → A) (φ : F →+* Modp p R),
-        (∀ y, l y = (r y : B)) ∧ ∀ y, modp p (f (r y)) = φ y := by
+      ∃ φ : F →+* Modp p R, ∀ y, modp p (f (lift A hxA y)) = φ y := by
     let a : A := ⟨x,hxA⟩
     have hg : aeval a g = 0 := Subtype.ext ((map_int_eval A.subtype a g).trans hx)
     have hp : (p.val : Modp p R) = 0 :=
       (map_natCast (modp (R := R) p) _).symm.trans (modp_eq_zero.mpr dvd_rfl)
     let t := (modp p).comp f
     obtain ⟨φ,hφ⟩ := rep _ (t a) hp ((map_int_eval t a g).symm.trans (by rw [hg, map_zero]))
-    exact ⟨fun y => aeval a (s y), φ, fun y => (map_int_eval A.subtype a _).symm,
-      fun y => (map_int_eval t a _).trans (hφ y)⟩
+    exact ⟨φ, fun y => (map_int_eval t a _).trans (hφ y)⟩
   refine ⟨l,?_,?_⟩
-  · obtain ⟨r,φ,hr,hφ⟩ := special L.O hxO _ (.id _)
+  · -- In the ring of integers this gives the two absolute-value estimates.
+    let r := lift L.O hxO
+    obtain ⟨φ,hφ⟩ := special L.O hxO _ (.id _)
     change ∀ y, modp p (r y) = φ y at hφ
-    simp only [hr]
+    simp only [hl L.O hxO]
     refine ⟨fun y => (r y).prop, fun y => ?_, fun y z hyz => ?_⟩
     · let := Fintype.ofFinite F
       refine small L (r y ^ Nat.card F - r y) ?_
       rw [map_sub, map_pow, hφ, ← map_pow, Nat.card_eq_fintype_card, FiniteField.pow_card, sub_self]
     · refine large L (r y - r z) (r (y-z)⁻¹) ?_
       rw [map_sub, hφ, hφ, hφ, ← map_sub, ← map_mul, mul_inv_cancel₀ (sub_ne_zero.mpr hyz), map_one]
-  · filter_upwards [L.eventually_mem_S hxO] with i hi
-    obtain ⟨r,φ,hr,hφ⟩ := special _ hi _ (L.π i)
-    exact ⟨φ, by simpa only [hr, LocalModel.red_coe] using hφ⟩
+  · -- Applying the same argument in each sufficiently late stage gives compatibility.
+    filter_upwards [L.eventually_mem_S hxO] with i hi
+    obtain ⟨φ,hφ⟩ := special _ hi _ (L.π i)
+    exact ⟨φ, fun y => by rw [hl _ hi, LocalModel.red_coe, hφ]⟩
 
 end OAI.NumberTheory.Beal.Segre

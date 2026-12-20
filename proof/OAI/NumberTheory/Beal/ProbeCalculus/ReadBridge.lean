@@ -45,8 +45,11 @@ theorem Slices.charge (h : Γ.Slices Δ) (p : ∀ i, ProbeRequest (L i) (X i))
     .of_forall fun _ _ => ⟨rfl,rfl⟩
   have hr : (Γ.request (ProbeRequest.pack u p) x).Slices
       (fun i => (Δ i).request (p i) (fun j => x (i,j))) := by
-    filter_upwards [h] with i hi
-    simp_all [Ctx.request, att_A, att_b]
+    -- The request has the same seed and wiring in every slice.
+    refine h.mono fun i hi j => ?_
+    let g (y : D (i,j) × (p i).P.Y j) := ((p i).f j (x (i,j) y.1), y.2)
+    exact ⟨congrArg (fun A => Env.prod A ((p i).P.B j)) (hi j).1,
+      congrArg (fun b => Body.comap b Prod.fst + ((p i).P.b j).comap g) (hi j).2⟩
   simp only [Ctx.charge, inc, Asymptotic.pack_sub]
   exact congrArg₂ _ (congrArg₂ _ hr.price h.price) hs.price
 

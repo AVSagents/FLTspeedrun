@@ -112,7 +112,10 @@ lemma cooling_budget (hδ : 0 < δ) (hp : p ∈ denominators I D) {u : ℝ} (hu 
     _ ≤ 2 * log p.val / (p.val * I.lo) :=
       div_le_div_of_nonneg_left (mul_nonneg zero_le_two (prime_log_pos p).le)
         (by positivity) ((mem_denominators.mp hp).1.trans hu.1)
-    _ = _ := by unfold cooling; field_simp
+    _ = _ := by
+      unfold cooling
+      rw [← div_div, mul_comm (2 / _), mul_assoc, ← div_div, div_mul_cancel₀ _ hδ.ne',
+        ← mul_div_assoc, mul_comm _ 2, ← mul_div_assoc]
 
 private lemma cooling_sum_band (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0 < δ) :
     ∃ C > (0 : ℝ), ∃ B : ℝ, ∀ D : Band, B ≤ D.lo →
@@ -125,7 +128,10 @@ private lemma cooling_sum_band (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0
   refine ((finitePart_mean V _).le (primePart_mean K (denominators I D) (cooling I δ)) ?_).trans ?_
   · rintro (v | v)
     · exact le_rfl
-    · grind [finitePart, primePart, le_rfl, cooling_pos]
+    · rw [finitePart, primePart]
+      split
+      · exact le_rfl
+      · exact ite_nonneg (cooling_pos hδ).le le_rfl
   · unfold cooling
     simpa only [← Finset.mul_sum] using mul_le_mul_of_nonneg_left (h D hD) ha.le
 
@@ -261,10 +267,16 @@ def star (hd : 0 ≤ d) (hκ : 0 < κ) : Test K A :=
 lemma star_discount (hκ : 0 < κ) :
     (Y.star a hd hκ).discount κ = ∑ i, ∑ k, ∑ j, ∑ σ,
       Test.win (Y.auxWin a hd i k j σ) ((a.D i).scale κ hκ) (Y.t j - d) := by
-  have h (i : Fin m) : κ * ((a.D i).hi * d / (κ * (a.D i).hi)) = d := by
-    have := (a.D i).hi_pos
-    field_simp
-  simp [star, Test.win, auxWin, rowWin, h]
+  -- Each individual discount recovers d by cancellation of both scale factors.
+  simp only [star, map_sum]
+  refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun k _ =>
+    Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun σ _ => ?_
+  rw [Test.win, Test.discount_run]
+  have h : κ * ((a.D i).hi * d / (κ * (a.D i).hi)) = d := by
+    rw [mul_comm κ (a.D i).hi, mul_div_mul_left _ _ (a.D i).hi_pos.ne',
+      mul_div_cancel₀ _ hκ.ne']
+  exact congrArg (fun x => Test.win (Y.auxWin a hd i k j σ)
+    ((a.D i).scale κ hκ) (Y.t j - x)) h
 
 variable (s φ S p m)
 open scoped Topology
@@ -297,12 +309,13 @@ lemma star_fee [Finite X] [Nonempty X] (hκ : 0 < κ) (z : ℝ) {ε : ℝ} (hε 
     _ = (a.D i).width *
         (Y.cut.I.mass * (WindowPrice.psi z + (Y.auxWin a hd i k j σ).rms)) := by
           rw [show (Y.auxWin a hd i k j σ).cut = Y.cut from rfl]
-          field_simp
+          rw [← mul_assoc, mul_left_comm κ, mul_div_cancel₀ _ hκ.ne',
+            mul_comm _ (a.D i).width, mul_assoc]
     _ ≤ B⁻¹ * M :=
       mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
         ((add_le_add_right hrms _).trans (le_abs_self _)) hmass) (a.D i).width_pos.le
       |>.trans (mul_le_mul_of_nonneg_right hw (mul_nonneg hmass (abs_nonneg _)))
-    _ = M / B := by ring
+    _ = M / B := by rw [mul_comm, div_eq_mul_inv]
 
 end Signals
 
@@ -351,8 +364,9 @@ def charge (S H : Finset ι) (C : ℝ) : ℝ := 2 + (∑ v ∈ S, n v) + (∑ v 
 
 lemma charge_pos (hn : ∀ v, 0 ≤ n v) (S H : Finset ι) {C : ℝ} (hC : 0 ≤ C) :
     0 < charge n S H C := by
-  unfold charge
-  linarith [S.sum_nonneg (fun v _ => hn v), H.sum_nonneg (fun v _ => hn v)]
+  exact add_pos_of_pos_of_nonneg (add_pos_of_pos_of_nonneg
+    (add_pos_of_pos_of_nonneg zero_lt_two (S.sum_nonneg fun v _ => hn v))
+    (H.sum_nonneg fun v _ => hn v)) hC
 
 /-- The summation step in neutral substitution. `c` is cold cost, `w`
 thermal cost; unadorned letters refer to the auxiliary test; `0` suffix
@@ -373,23 +387,31 @@ lemma balance (hn : ∀ v, 0 ≤ n v) {S H V : Finset ι}
       ∑ v ∈ A, n v * (c0 - f v) ≤ (∑ v ∈ A, g v) + (∑ v ∈ A, n v) * ε := by
     rw [Finset.sum_mul, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun v hv => ?_
-    simpa only [g, ← mul_add] using mul_le_mul_of_nonneg_left (by linarith [hf v hv]) (hn _)
+    unfold g
+    rw [← mul_add, sub_add_eq_add_sub]
+    exact mul_le_mul_of_nonneg_left
+      (sub_le_sub (sub_le_iff_le_add'.mp hδ') (hf v hv)) (hn _)
   let W := V \ (S ∪ H)
   have outside : -(∑ v ∈ W, g v) ≤ C * ε := calc
     _ ≤ (∑ v ∈ W, n v * r v) * (ε / L) := by
       rw [← Finset.sum_neg_distrib, Finset.sum_mul]
       refine Finset.sum_le_sum fun v hv => ?_
-      have hout' := hout v (by grind) (by grind)
+      have h := Finset.mem_sdiff.mp hv
+      have hv' := hout v (fun e => h.2 (Finset.mem_union_left _ e))
+        (fun e => h.2 (Finset.mem_union_right _ e))
       unfold g
-      rw [← mul_neg, mul_assoc]
-      exact mul_le_mul_of_nonneg_left (by
-        linarith [mul_le_mul_of_nonneg_left hδ (hr v)]) (hn _)
+      rw [← mul_neg, mul_assoc, neg_sub]
+      refine mul_le_mul_of_nonneg_left (le_trans ?_
+        (mul_le_mul_of_nonneg_left hδ (hr v))) (hn v)
+      rw [sub_le_iff_le_add, mul_sub, sub_add_eq_add_sub, add_sub_assoc]
+      simpa only [sub_mul, one_mul] using hv'
     _ ≤ C * L * (ε / L) := mul_le_mul_of_nonneg_right (hC W) (by positivity)
-    _ = C * ε := by field_simp
+    _ = C * ε := by
+      rw [mul_assoc, mul_div_cancel₀ _ (zero_lt_one.trans_le hL).ne']
   change ∑ v ∈ V, g v ≤ _ at hpf
   rw [← Finset.sum_sdiff (Finset.union_subset hSV hHV), Finset.sum_union hSH] at hpf
   unfold charge
-  linarith [inside S wf hS, inside H w0 hH]
+  linarith only [inside S wf hS, inside H w0 hH, hpf, hδ', outside]
 
 end
 

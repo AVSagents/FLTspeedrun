@@ -130,17 +130,20 @@ theorem cap_pull_of_surjective (h : tap a ≤ F) (hf : ∀ᶠ i in u, Function.S
 theorem defect_pull_interval (h : (G.pull a f).len - (F.pull a f).len = G.len - F.len)
     {U V : Probe L I Y} (hu₀ : F ≤ U) (hu₁ : U ≤ G) (hv₀ : F ≤ V) (hv₁ : V ≤ G) :
     (U.pull a f).defect (V.pull a f) = U.defect V := by
+  -- The length change is antitone, so equality at the endpoints forces constancy.
+  have swap {a b c d : Asymptotic u} (k : a - b ≤ c - d) : a - c ≤ b - d := by
+    rw [le_sub_iff_add_le, sub_add_eq_add_sub, sub_le_iff_le_add, add_comm b]
+    rwa [le_sub_iff_add_le, sub_add_eq_add_sub, sub_le_iff_le_add] at k
   have constant {T} (h₀ : F ≤ T) (h₁ : T ≤ G) :
       (T.pull a f).len - T.len = (F.pull a f).len - F.len := by
     have lo := defect_pull_le f T F a
     have hi := defect_pull_le f G T a
     rw [defect_of_ge (pull_mono f h₀), defect_of_ge h₀] at lo
     rw [defect_of_ge (pull_mono f h₁), defect_of_ge h₁] at hi
-    grind only
+    exact le_antisymm (swap lo) ((sub_eq_sub_iff_sub_eq_sub.mp h).ge.trans (swap hi))
   rw [defect, ← pull_sup, defect]
-  have := constant (hu₀.trans le_sup_left) (sup_le hu₁ hv₁)
-  have := constant hv₀ hv₁
-  grind only
+  exact sub_eq_sub_iff_sub_eq_sub.mp
+    ((constant (hu₀.trans le_sup_left) (sup_le hu₁ hv₁)).trans (constant hv₀ hv₁).symm)
 
 end
 
@@ -218,14 +221,15 @@ private theorem separator_point (h : I.Split J K) (p q M ε : ℝ) (hε : 0 < ε
       rw [Real.norm_of_nonneg (le_max_right ..), ht]
       have hb : 0 ≤ (n:ℝ) * (r-K.lo) :=
         mul_nonneg (Nat.cast_nonneg _) (sub_nonneg.mpr hr.1)
-      exact max_le_max (by linarith) le_rfl
+      exact max_le_max (sub_le_sub le_rfl (le_add_of_nonneg_right hb)) le_rfl
     · have he : ∀ᵐ r ∂slopeVol, r ≠ K.lo := by simp [ae_iff]
       filter_upwards [ae_restrict_mem K.measurableSet, ae_restrict_of_ae he] with r hr ne
       apply tendsto_const_nhds.congr'
       filter_upwards [(tendsto_natCast_atTop_atTop.atTop_mul_const
         (sub_pos.mpr (lt_of_le_of_ne hr.1 ne.symm))).eventually (eventually_ge_atTop (q-p))]
         with n hn
-      grind
+      unfold f
+      rw [ht, max_eq_right (sub_nonpos.mpr (sub_le_iff_le_add'.mp hn))]
   obtain ⟨n,hn⟩ := ((hd.mul_const M).eventually (ge_mem_nhds (by simpa using hε))).exists
   refine ⟨a n, fun r hr => ?_,hn⟩
   rw [ht]
@@ -258,7 +262,8 @@ theorem defect_two_stage (hle : P ≤ Q) (s : ι → Plane) :
   rw [sup_left_comm Q, sup_eq_left.mpr hle, sup_left_comm (Q.shiftSeq s),
     sup_eq_left.mpr (shiftSeq_le_shiftSeq_iff.mpr hle),
     sup_comm (P.shiftSeq s) Q, sup_comm Q (Q.shiftSeq s)]
-  linear_combination (norm := abel) -h
+  rw [sub_add_sub_cancel']
+  exact (sub_eq_sub_iff_sub_eq_sub.mp h).symm
 
 /-- Use the separator to charge the J-cost and K-cost to successive stages. -/
 theorem add_defect_le (hle : P ≤ Q) (h : I.Split J K) :
@@ -285,7 +290,9 @@ theorem len_split (P : Probe L I X) (h : I.Split J K) : P.len = (P.res J).len + 
     have hadd := add_defect_le hle h
     rw [defect_of_ge hle, defect_of_ge (res_mono h.left_le hle),
       defect_of_ge (res_mono h.right_le hle)] at hadd
-    linear_combination (norm := (abel_nf; exact le_rfl)) hadd
+    rw [sub_add_sub_comm, le_sub_iff_add_le, sub_add_eq_add_sub] at hadd
+    rw [le_sub_iff_add_le, sub_add_eq_add_sub, add_comm P.len]
+    exact hadd
   have hz s : d (tapSeq s) = 0 := by
     unfold d
     rw [sub_eq_zero, res_tapSeq _ h.left_le, res_tapSeq _ h.right_le]
@@ -365,7 +372,9 @@ theorem res_patch_bisect (P : Probe L J X) (Q : Probe L I X) (h : I.Bisect J K) 
   apply eq_of_len (res_mono h.right_le le)
   have add := len_ask_add_tr P Q (fun _ => .id _) h.left_le
   rw [ha, ← patch, len_bisect _ h, len_bisect Q h, res_patch _ _ h.left_le] at add
-  linear_combination (norm := abel) add - len_sup_add_len_inf P (Q.res J)
+  -- The two J contributions cancel by modularity.
+  rw [← add_assoc, len_sup_add_len_inf, ← add_assoc] at add
+  exact add_left_cancel add
 
 theorem splice (P : Probe L J X) (Q : Probe L K X) (h : I.Bisect J K) :
     ∃ R : Probe L I X, R.res J = P ∧ R.res K = Q := by

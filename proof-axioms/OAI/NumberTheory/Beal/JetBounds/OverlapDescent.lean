@@ -294,7 +294,7 @@ def rows : Coord s b →+ (s.Rows → b.alphabet K) := AddMonoidHom.pi entry
 def cipher (r : s.Rows) : Coord s b →+ b.alphabet K where
   toFun x := x (.inl r) - ∑ i, modO _ (s.L r i) * x (.inr i)
   map_zero' := by simp
-  map_add' x y := by simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]; abel
+  map_add' x y := by simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib, sub_add_sub_comm]
 
 def flag (f : Fin 2 → ℤ) : Coord s b →+ b.alphabet K where
   toFun x := ∑ i, (f i : b.alphabet K) * x (.inr i)
@@ -378,7 +378,8 @@ theorem defect_marker (hA : (s.flag v).w/2 ≤ A) (hu : 0 ≤ U)
   rw [sup_comm, defect, sup_right_idem, ← defect]
   apply h T
   · apply covers
-    · linarith only [hA, (s.flag v).w_nonneg]
+    · have hw := div_nonneg (s.flag v).w_nonneg zero_le_two
+      exact add_nonneg (hw.trans hA) hw
     · exact le_sup_of_le_right le_sup_left
   · exact covers T _ (sub_nonneg.mpr hA) (le_sup_of_le_right le_sup_right)
 

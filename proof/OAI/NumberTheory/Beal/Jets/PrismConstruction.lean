@@ -176,7 +176,7 @@ def prism : Prism p K where
     simpa [ev_incl] using F.atShift_T_ne _ hy (fun h => hn (by rw [h, map_zero]))
   teich_consistent := by
     rintro _ ⟨y,hy,rfl⟩ s n σ τ
-    simp_all [ev_incl, F.atShift_add_T]
+    rw [ev_incl, ev_incl, F.atShift_add_T _ _ hy]
   teich := F.teich K
   isTeich_teich s x := ⟨_, F.br_mem s x, rfl⟩
   ev_teich s σ x hx := (F.ev_incl ..).trans (F.br_spec s hx)
@@ -190,12 +190,14 @@ def prism : Prism p K where
   D_add := F.D_add
   D_mul := F.D_mul
   clear i a b x z hx hz h he := by
+    -- In dual coordinates the correction ξ·[z D x] cancels the term z D x
+    -- from the product rule, leaving only x D z.
     apply F.dualSq
     rw [map_sub, map_mul, map_mul, map_add, map_mul, map_mul]
     apply TrivSqZeroExt.ext <;>
       simp only [fst_sub, snd_sub, fst_add, snd_add, fst_mul, DualNumber.snd_mul] <;>
       simp [dualEv_teich _ _ _ hz, dualEv_teich _ _ _ hx, dualEv_teich _ _ _ h,
-        dualEv_const, dualEv_xi, he] <;> ring
+        dualEv_const, dualEv_xi, he, ← sub_eq_add_neg, mul_left_comm, mul_comm, mul_assoc]
   contact_discr := F.contact_discr K
   contact_unram := F.contact_unram
   contact_frob := F.contact_frob

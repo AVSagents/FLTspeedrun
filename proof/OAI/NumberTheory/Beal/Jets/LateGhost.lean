@@ -68,7 +68,11 @@ private lemma ker_late (h : n ≤ m+1) :
   · have hh := congrArg (fun y => y.slot (⟨_,hi⟩ : Fin n)) hx
     rw [slot_map, slot_trunc, slot_zero, Red.mk_eq_zero] at hh
     have hl : m - i.val < p ^ (m - i.val) := Nat.lt_pow_self (Fact.out (p := p.Prime)).one_lt
-    refine (pow_dvd_pow _ (show n ≤ i.val + p ^ (m - i.val) by omega)).trans ?_
+    -- The i-th ghost summand supplies i powers of p from its coefficient
+    -- and at least m-i+1 more from the Witt coordinate.
+    have bound : m < i.val + p ^ (m - i.val) :=
+      (Nat.add_sub_of_le (Nat.le_of_lt_succ i.isLt)).symm.trans_lt (Nat.add_lt_add_left hl _)
+    refine (pow_dvd_pow _ (h.trans bound)).trans ?_
     simpa [pow_add] using mul_dvd_mul_left _ (pow_dvd_pow_of_dvd hh _)
   · exact dvd_mul_of_dvd_left (pow_dvd_pow _ (le_of_not_gt hi)) _
 

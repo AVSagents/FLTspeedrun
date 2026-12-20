@@ -43,7 +43,9 @@ theorem sweepUpper (K : Type) [Field K] [NumberField K] [IsGalois ℚ K]
     (e := g.r 11 * g.r 12000 * g.r 510001 * Real.exp (-g.r 11 / 4))
     (sq_nonneg (g.r 11)) ?_).trans
     (add_le_add le_rfl ?_)
-  · exact fun D => (s.P.angle.leaf_len_le D).trans (by linarith [s.P.angle.pos])
+  · intro D
+    have := s.P.angle.pos
+    exact (s.P.angle.leaf_len_le D).trans (by grind only)
   · have hw := Tags.dither hs (tags_valid (s := s) (L := L) (g := g) r hs) hb le_rfl
     have raw_eq : (s.P.taps s.B s.h).read L = s.raw L.series := by
       simp only [Packet.taps, Packet.tap, Test.read_sum, Test.read_tap]

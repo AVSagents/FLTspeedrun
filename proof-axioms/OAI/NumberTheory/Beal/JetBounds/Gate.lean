@@ -107,7 +107,10 @@ theorem gate_F (h : Strip.Gate a f g k) (hx : W.Has (T.F a.left f).raw x)
   T.gate a h hx hy
 
 private theorem mul_expand {d x' y' e z : W.Val T.X} (hx : x = x' + d*e) (hy : y = y' + d*z) :
-    x*y = x'*y' + d*(e*y + x'*z) := by rw [hx, hy]; ring
+    x*y = x'*y' + d*(e*y + x'*z) := by
+  -- Expand one factor at a time so the first correction still contains y.
+  rw [hx, add_mul, mul_assoc, hy, mul_add x', mul_left_comm x' d z, add_assoc,
+    add_comm (d * (x' * z)), mul_add d]
 
 theorem gate_one (hs : s.1 ≤ b.shifts) (h : Strip.Gate a f g k)
     (hx : W.Has (T.jet a.left s 1 f).raw x) (hy : W.Has (T.jet a.right s 1 g).raw y) :

@@ -52,7 +52,7 @@ private lemma angle_ok (hd : Small g D d) {x y z r₁ r₂ r : ℝ}
       sub_le_sub (hy₂.trans g.all_hi) (g.all_lo.trans hx₁)⟩
   have herr : |r * (2*z-(x+y))| ≤ 12*d := by
     have hId : r * (2*z-(x+y)) = (r₁-r₂)*(x-y) := by linear_combination (x+y)*he - 2*hz
-    rw [hId, abs_mul, show 12*d = 6*d*2 by ring]
+    rw [hId, abs_mul, show 12*d = 6*d*2 by rw [mul_right_comm]; norm_num]
     exact mul_le_mul h hxy (abs_nonneg _) (le_trans (abs_nonneg _) h)
   rw [abs_mul, abs_of_pos hr'] at herr
   have hm := (mul_le_mul_of_nonneg_right hr (abs_nonneg _)).trans herr
@@ -128,9 +128,14 @@ private abbrev mesh : Mesh where
 
 private lemma challenge (j k : G.net) {r : ℝ} (hr : 0 ≤ r) :
     G.C * ((r-j.val)^2 - (r-k.val)^2) ≤ G.mesh.gap j r := by
-  have h : 0 ≤ r * G.mesh.G r - (r * (2*G.C*k.val) - G.C * k.val^2) := G.mesh.gap_nonneg k hr
-  change _ ≤ r * G.mesh.G r - (r * (2*G.C*j.val) - G.C * j.val^2)
-  linear_combination h
+  -- Subtract two squared distances. Their common quadratic term cancels,
+  -- leaving the difference between the two affine scores.
+  have line (u : ℝ) :
+      G.C * (r-u)^2 = G.C*r^2 - (r*(2*G.C*u) - G.C*u^2) := by
+    rw [sub_sq, mul_add, mul_sub, sub_add_eq_add_sub, sub_sub_eq_add_sub,
+      ← mul_assoc G.C, ← mul_assoc G.C, mul_comm G.C 2, mul_comm _ r, mul_assoc r]
+  rw [mul_sub, line, line, sub_sub_sub_cancel_left]
+  exact sub_le_sub_right (sub_nonneg.mp (G.mesh.gap_nonneg k hr)) _
 
 private lemma closer (j : G.net) (hp : G.paid j) {r : ℝ} (h : 3*d ≤ |r - j.val|) :
     ∃ k : G.net, |r - k.val| + d ≤ |r - j.val| := by

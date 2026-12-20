@@ -111,7 +111,8 @@ lemma atShift_ξ_ne {s t} (hne : t ≠ s) : F.atShift t (F.ξ s) ≠ 0 := by
       (hi : F.atShift i x = p.val) (hj : F.atShift j x = p.val) : False := by
     obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le h.le
     rw [F.atShift_add_T _ _ hx, hi] at hj
-    exact (normP_pow_lt (one_lt_pow₀ p.prop.one_lt (by omega))).ne (congrArg norm hj)
+    have hn : n ≠ 0 := fun e => (ne_of_lt h) (by rw [e, add_zero])
+    exact (normP_pow_lt (one_lt_pow₀ p.prop.one_lt hn)).ne (congrArg norm hj)
   rcases hne.lt_or_gt with h|h
   · exact H (F.br_mem ..) h ht hs
   · exact H (F.br_mem ..) h hs ht

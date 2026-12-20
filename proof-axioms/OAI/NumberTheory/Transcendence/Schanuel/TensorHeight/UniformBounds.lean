@@ -88,7 +88,8 @@ theorem engine [Finite S] [Nonempty S] (x : Obj K S) (V : Set (Obj K S)) (b : Pr
   obtain ⟨J, hj, T, _, f, hf, P, ext, U, fund, buy⟩ := finance a
   obtain ⟨g, hg⟩ := hf.hasLeftInverse
   obtain ⟨A, fa, hb, tickets⟩ := UniformBound.pad hj fund buy c (half_pos he)
-  have room : a + ε/2 + c + 2 * bits r.X ≤ 0 := by unfold a; linarith only
+  have room : a + ε/2 + c + 2 * bits r.X ≤ 0 := by
+    rw [add_assoc a, add_assoc a, neg_add_cancel]
   obtain ⟨B, fb, cheap, upgrade⟩ := redeem fa hb (r.map f) hc he room
   refine ⟨J, hj, B.pre f, Alpha.finite_pre fb hg, fun m y hy _ => ?_, ?_⟩
   · refine buy_of_prices _ _ (finite m) (live.pow m) (fun i => ?_)

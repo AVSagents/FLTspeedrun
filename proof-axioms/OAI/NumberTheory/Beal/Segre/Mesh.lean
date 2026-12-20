@@ -32,7 +32,8 @@ variable (M : Mesh)
 def so (j : M.J) : ℝ := 2 * M.s j - M.e j
 
 lemma sopos (j : M.J) : 0 < M.so j := by
-  unfold so; linarith [M.spos j, M.ele j]
+  rw [so, two_mul, add_sub_assoc]
+  exact add_pos_of_pos_of_nonneg (M.spos j) (sub_nonneg.mpr (M.ele j))
 
 def G : ℝ → ℝ := roof M.h M.s
 def F : ℝ → ℝ := roof M.h M.so
@@ -54,7 +55,9 @@ lemma radial_residual {w : ℝ → ℝ} (hw : Radial 0 w) : Radial 0 (M.residual
     (fun _ hr => max_le (h.le hr) (sub_le_self _ (hw.le hr)))
 
 lemma residual_mid (w : ℝ → ℝ) (r : ℝ) : M.F r ≤ (1 - 1/2)*w r + (1/2)*M.residual w r := by
-  linarith [show 2*M.F r - w r ≤ M.residual w r from le_max_right ..]
+  rw [show (1:ℝ) - 1/2 = 1/2 by norm_num, ← mul_add, one_div_mul_eq_div,
+    le_div_iff₀' two_pos, ← sub_le_iff_le_add']
+  exact le_max_right ..
 
 /-- Integrated exposure before multiplying by sector mass. -/
 def exposure (j : M.J) : ℝ := ∫ r, load M.h M.s j r ∂logHaar
@@ -100,7 +103,8 @@ lemma Fits.energy (h : M.Fits g D t) (K : Sector) {w : ℝ → ℝ} (hw : Radial
   unfold F
   have hw0 : 0 ≤ r * w r := mul_nonneg hr.le (hw.le hr)
   rcases roof_choice M.h M.so r with he | ⟨j,he⟩
-  · nlinarith
+  · rw [he, mul_zero, zero_sub, mul_neg]
+    exact (neg_nonpos.mpr hw0).trans hn
   have hh : 2 * M.e j ≤ 2 * (M.gap j r₁ + M.gap j r₂) + r * w r := by
     rcases lt_or_ge (M.gap j r₁ + M.gap j r₂) (M.e j) with ha | ha
     · obtain ⟨hz',hr',he'⟩ := h x hx y hy z _ _ _ h₁ h₂ hr hadd hs j ha
@@ -109,8 +113,10 @@ lemma Fits.energy (h : M.Fits g D t) (K : Sector) {w : ℝ → ℝ} (hw : Radial
           (add_nonneg (M.gap_nonneg j h₁) (M.gap_nonneg j h₂)))))
     · exact (mul_le_mul_of_nonneg_left ha zero_le_two).trans (le_add_of_nonneg_right hw0)
   rw [he, mul_sub, mul_left_comm, mul_sub, mul_div_cancel₀ _ hr.ne', so]
+  -- The two affine terms combine at the total radius r.
   unfold gap at hh
-  subst r
+  rw [sub_add_sub_comm, sub_add_sub_comm, ← add_mul, hadd, ← two_mul] at hh
+  rw [mul_left_comm r₁, mul_left_comm r₂, ← mul_add]
   linear_combination hh
 
 /-- Lower bound on gain from one paying line active at each r in a band. -/
@@ -138,7 +144,8 @@ lemma gain_ge (M : Mesh) (A : Band) (c : ℝ)
             unfold p
             rw [indicator_of_mem hr', load, ite_eq_left hj, ← div_eq_mul_inv]
             exact (le_div_iff₀ hr).mpr hc
-          · simp_all [Finset.sum_nonneg]
+          · rw [indicator_of_notMem hr']
+            exact Finset.sum_nonneg fun j _ => hn j hr
     _ = _ := by
         rw [integral_finsetSum _ (fun j _ => hp j)]
         simp only [p, integral_const_mul, gain, exposure]

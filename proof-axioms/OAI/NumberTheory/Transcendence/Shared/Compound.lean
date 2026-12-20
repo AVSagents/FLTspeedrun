@@ -38,4 +38,3 @@ public theorem det_mul_eq_sum_principal_minors (A : Matrix n m R) (B : Matrix m 
     Matrix.coeff_det_one_add_X_smul_eq_sum_minors]
 
 end OAI.NumberTheory.Transcendence.CauchyBinet
-

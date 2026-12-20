@@ -67,12 +67,11 @@ theorem noiseBound (hs : s.Valid g) (hp : PrimeOK g v)
       hs.base_nonneg hs.base.2 (fun a => ⟨s.base_le_depth a, hs.depth_le a⟩)
       hdr ?_ _ (fun _ => s.context_typed _ _) ?_
     · change s.P.angle.all.hi - s.P.angle.all.lo ≤ 2
-      linarith only [s.P.angle.all_hi, s.P.angle.all_lo]
+      exact (sub_le_sub s.P.angle.all_hi s.P.angle.all_lo).trans (by norm_num)
     · intro a
       obtain ⟨ha, hb⟩ := hs.width a
-      constructor
-      · linarith only [ha, g.r_pos 490000]
-      · linarith only [hb, hr]
+      exact ⟨mul_nonneg zero_le_two ((g.r_pos _).le.trans ha),
+        (mul_le_mul_of_nonneg_left hb zero_le_two).trans hr⟩
     · exact fun σ a x => (hs.mix_norm hp σ i x a).trans (exp_le_exp.mpr (add_le_add le_rfl hd))
 
 end SweepData

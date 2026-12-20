@@ -77,7 +77,9 @@ lemma Tests.of_family {J : Type*} [Fintype X] {L : Layout S X} {t : X → K}
     Tests A c b L t := by
   refine ⟨u.image w,(Nat.cast_le.mpr Finset.card_image_le).trans hb,
     ?_,fun f ht g => h f ht fun _ hi => g _ (Finset.mem_image_of_mem _ hi)⟩
-  grind
+  intro z hz
+  obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hz
+  exact hw i hi
 
 lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
     (h : Tests A c b L t) : DualBound A c b (Raw.of L t).obj := by
@@ -93,7 +95,8 @@ lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
   · intro w hwi
     have eq : (Raw.of M (fun y => w (e y))).obj = (Raw.of L w).obj :=
       Raw.obj_eq.mpr (.inl ⟨e,hl,fun _ => rfl⟩)
-    grind
+    rw [eq]
+    exact hw _ hwi
   · intro f ht g
     simp_rw [hv]
     rw [← e.symm.sum_comp]
@@ -127,7 +130,9 @@ lemma Tests.trans [Fintype X] {L : Layout S X} {t : X → K} (h : Tests A c b L 
     refine (Finset.sum_le_card_nsmul _ _ _ (fun w _ => hw' w)).trans ?_
     simpa [nsmul_eq_mul] using mul_le_mul_of_nonneg_right hw
       (Real.rpow_nonneg (by norm_num : (0:ℝ) ≤ 2) b')
-  · grind
+  · intro z hz
+    obtain ⟨w, _, hw⟩ := Finset.mem_biUnion.mp hz
+    exact hB w _ hw
   · intro w hm
     exact hg ⟨w,hm⟩ f ht fun z hz => r z (Finset.mem_biUnion.mpr ⟨_,Finset.mem_univ _,hz⟩)
 
@@ -277,11 +282,13 @@ private lemma pierce [Fintype X] (t : X → K) (W : Finset (X → K))
   let F i := ∑ j, f i j * (d * r.val j)
   have eq (w : X → K) : ∑ i, F i * w i = d * ∑ i, ∑ j, f i j * (w i * r.val j) := by
     simp only [F,Finset.sum_mul,Finset.mul_sum]
-    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
+    rw [mul_left_comm (f i j) d, mul_assoc d, mul_assoc (f i j), mul_comm (r.val j)]
   apply (mul_eq_zero.mp (show d * _ = 0 from ?_)).resolve_left hd
   rw [← eq]
   refine h F (fun i => ?_) (fun w hm => by rw [eq,hw _ hm,mul_zero])
-  exact (ShortEntry.sum _ (fun j => (hf i j).mul (g j))).mono (by linarith)
+  exact (ShortEntry.sum _ (fun j => (hf i j).mul (g j))).mono (by
+    rw [add_left_comm, add_sub_cancel])
 
 lemma DualBound.mul {A B : Set (Obj K S)} {p q : ℝ}
     (h : DualBound A (c+a) p x) (g : DualBound B (c+b) q y)

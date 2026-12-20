@@ -169,6 +169,9 @@ def slope (a : A) : ℝ :=
 
 def pred (top : ℝ) : ℝ := 𝔼 a, x.row top a
 
+/-- Adding depths and lengths produces two cross terms. For each active
+marker, the depth of the other factor reduces the rebate by a linear term.
+The two effective slopes account for these corrections. -/
 theorem row_tensor (top : ℝ) (a : A × A') :
     (x.tensor y).row top a = x.row top a.1 + y.row top a.2 +
       (x.slope a.1 * y.h a.2 + x.h a.1 * y.slope a.2) := by
@@ -178,9 +181,9 @@ theorem row_tensor (top : ℝ) (a : A × A') :
   have shift (p : Prop) [Decidable p] (b f h : ℝ) :
       (if p then b * (top - (f + h)) else 0) =
       (if p then b * (top - f) else 0) - (if p then b else 0) * h := by
-    split <;> ring
+    split <;> grind only
   simp only [add_comm (x.h a.1), shift, Finset.sum_sub_distrib, ← Finset.sum_mul]
-  ring
+  grind only
 
 theorem pred_tensor [Nonempty A] (top : ℝ) :
     Fintype.card A' * ((x.tensor y).pred top - x.pred top) =
@@ -194,7 +197,7 @@ theorem pred_tensor [Nonempty A] (top : ℝ) :
     Finset.card_univ, nsmul_eq_mul, ← Finset.mul_sum, Finset.expect_add_distrib]
   rw [Fintype.expect_const]
   simp only [← Finset.mul_expect, ← Finset.expect_mul]
-  ring
+  grind only
 
 omit [Fintype A] in
 theorem active_const (a : A) (c : ℝ) :
@@ -283,7 +286,7 @@ def shift (D : ℕ) (i : Letter m) : ℝ := 2 * (inc i * log D)
 
 theorem shift_eq (D : ℕ) (i : Letter m) : shift D i = 4 * log D + Act.logScale (-2 * log D) i := by
   cases i <;> simp only [shift, inc, Act.logScale, Sum.elim_inl, Sum.elim_inr] <;>
-    push_cast <;> ring
+    push_cast <;> grind only
 
 /-- A move producing a sound frame. One may ask for marker
 credit at increment `t` if the X rows of the inverse matrix
@@ -377,7 +380,7 @@ theorem sum_row (top : ℝ) :
     refine Finset.sum_congr rfl fun i _ => ?_
     simp only [frame, Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul, Finset.card_univ,
       Embeddings.card]
-    ring
+    grind only
   · change (∑ i, ∑ j, if i ∈ ((a.frame b).reb j).active then 2 * b.len * (top - a.t) else 0) = _
     simp only [Frame.active_const, ← Finset.mul_sum, ← Nat.cast_sum, a.count]
     split <;> simp

@@ -135,8 +135,8 @@ private lemma triangle (hd : B.UnitDet v) {E : ℝ} (he : E = log v.step ∨ (E 
   have lift (c d : K) (hc : v.abv c ≤ 1) (hd : v.abv d ≤ 1) : B.Contains v (c • a 0 + d • a 1) := by
     refine ⟨fun i => ![c,d] i * u i, fun i => ?_, ?_⟩
     · rw [map_mul]
-      exact (mul_le_of_le_one_left (v.abv.nonneg _) (by fin_cases i; exact hc; exact hd)).trans
-        (hu i)
+      have hcd : ∀ i : Fin 2, v.abv (![c,d] i) ≤ 1 := Fin.forall_fin_two.mpr ⟨hc,hd⟩
+      exact (mul_le_of_le_one_left (v.abv.nonneg _) (hcd i)).trans (hu i)
     · simp [Fin.sum_univ_two, a, mul_smul]
   have tri : ∃ l t z : K, v.abv (l * t) = v.abv D ∧
       ∀ x : Row K, v.abv (x 0) ≤ v.abv l → v.abv (x 1 - z * x 0) ≤ v.abv t → B.Contains v x := by
@@ -203,12 +203,11 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
   -- If the second mean is large enough, use the vertical axis alone.
   by_cases hle : mean (away l) ≤ mean (away t)
   · refine ⟨![0,b], fun h => hb0 (congrFun h 1), fun v => hbox v _
-      (by simpa using (exp_pos (l v)).le) (by simpa using hb v), fun w i => ?_⟩
-    fin_cases i
-    · simpa using (exp_pos _).le
-    · have hspan := abs_nonneg (spanLoss K)
-      refine (hb' w).trans (exp_le_exp.mpr ?_)
-      grind => linarith
+      (by simpa using (exp_pos (l v)).le) (by simpa using hb v), fun w => ?_⟩
+    refine Fin.forall_fin_two.mpr
+      ⟨by simpa using (exp_pos _).le, (hb' w).trans (exp_le_exp.mpr ?_)⟩
+    have hspan := abs_nonneg (spanLoss K)
+    grind => linarith
   -- Otherwise transfer half the gap between the two means using the grid.
   have habs := le_abs_self (spanLoss K)
   obtain ⟨a,ha0,ha,ha'⟩ := scaled hl0 hl

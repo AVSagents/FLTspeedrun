@@ -182,17 +182,23 @@ theorem mono (hx : j.Proxy x dx a) (h : b ≤ a) : j.Proxy x dx b := ⟨hx.val.m
 
 theorem one : j.Proxy 1 0 0 := ⟨VExact.one.bound, by rw [sub_zero]; exact j.D_one⟩
 
+-- The errors in the two linear terms can be added before using the jet error.
+private theorem combine {s u v du dv : ℂ_[p]} (h : VBound p (s - u - v) a)
+    (hu : VBound p (u - du) a) (hv : VBound p (v - dv) a) :
+    VBound p (s - (du + dv)) a := by
+  have e := h.add (hu.add hv)
+  rwa [sub_sub, sub_add_sub_comm u, sub_add_sub_cancel] at e
+
 theorem add (hx : j.Proxy x dx a) (hy : j.Proxy y dy a) : j.Proxy (x+y) (dx+dy) a := by
   refine ⟨hx.val.add hy.val, ?_⟩
-  apply (((j.add_err hx.val hy.val).add hx.err).add hy.err).congr
-  ring
+  exact combine (j.add_err hx.val hy.val) hx.err hy.err
 
 theorem neg (hx : j.Proxy x dx a) : j.Proxy (-x) (-dx) a := by
   refine ⟨hx.val.neg, ?_⟩
   have h := j.add_err hx.val.neg hx.val
   rw [neg_add_cancel, D_zero] at h
   apply ((h.add hx.err).neg).congr
-  ring
+  rw [zero_sub, sub_add_sub_cancel, neg_sub, sub_neg_eq_add, sub_neg_eq_add, add_comm]
 
 theorem sub (hx : j.Proxy x dx a) (hy : j.Proxy y dy a) : j.Proxy (x-y) (dx-dy) a := by
   rw [sub_eq_add_neg, sub_eq_add_neg]
@@ -203,8 +209,8 @@ theorem mul (hx : j.Proxy x dx a) (hy : j.Proxy y dy b) : j.Proxy (x*y) (x*dy+y*
   have h := j.mul x y
   rw [← norm_mul] at h
   have err : VBound p _ (a+b) := h.trans (hx.val.mul hy.val)
-  apply ((err.add (hx.val.coe.mul hy.err)).add (hx.err.mul hy.val.coe)).congr
-  ring
+  exact combine err (by rw [← mul_sub]; exact hx.val.coe.mul hy.err)
+    (by rw [← mul_sub, mul_comm]; exact hx.err.mul hy.val.coe)
 
 theorem der_iff (hx : j.Proxy x dx a) (h : b ≤ a) : VBound p (j.D x) b ↔ VBound p dx b := by
   constructor
@@ -222,8 +228,8 @@ theorem inv (hx : j.Proxy x dx a) (he : VExact p x a) :
   apply he.coe.cancel_left
   rw [add_neg_cancel]
   apply ((h.der_iff le_rfl).mp j.D_one).congr
-  simp only [PadicComplex.coe_eq, map_inv₀]
-  grind
+  rw [PadicComplex.coe_eq, PadicComplex.coe_eq, map_inv₀, mul_sub, ← mul_assoc, mul_neg, sq,
+    mul_inv_cancel_left₀ ((map_ne_zero _).mpr he.ne), neg_mul, sub_neg_eq_add]
 
 end Proxy
 
@@ -361,7 +367,7 @@ theorem JExact.intCast {n : ℤ} (hn : n ≠ 0) :
     JExact (n : PadicAlgCl p) (padicValInt p n) (padicValInt p n - 1 : ℝ) := by
   cases n with
   | ofNat n => simpa [padicValInt] using (natCast (p:=p) (n:=n) (by simpa using hn))
-  | negSucc n => simpa [padicValInt] using (natCast (p:=p) (n:=n+1) (by omega)).neg
+  | negSucc n => simpa [padicValInt] using (natCast (p:=p) (Nat.succ_ne_zero n)).neg
 
 end
 
@@ -383,7 +389,8 @@ private theorem peel_sq_aux (hx : JExact (x^2 - y^2) m (m-1))
     (hy : JExact y 0 (0-1)) (ht : VExact p (2 : PadicAlgCl p) w) (hm : w < m) (hm' : w ≤ m-w)
     (hl : ‖x-y‖ ≤ ‖x+y‖) : JExact (x-y) (m-w) (m-w-1) := by
   have he : JExact (2*y) w (w-1) := by simpa only [add_zero] using (JExact.two_of ht).mul_loss hy
-  have eq : x+y - (x-y) = 2*y := by ring
+  have eq : x+y - (x-y) = 2*y := by
+    rw [sub_sub_eq_add_sub, add_assoc, add_sub_cancel_left, two_mul]
   have hle : ‖2*y‖ ≤ ‖x+y‖ := by
     rw [← eq, sub_eq_add_neg]
     apply (IsUltrametricDist.norm_add_le_max _ _).trans
@@ -400,15 +407,16 @@ private theorem peel_sq_aux (hx : JExact (x^2 - y^2) m (m-1))
     refine ⟨near, fun j => ?_⟩
     have unit : VExact p x 0 := by simpa using hy.val.add_of_lt near (sub_pos.mpr hm)
     have h := (j.proxy near).mul (((j.proxy near).mono hm').add (j.proxy he.val.bound))
-    rw [show (x-y)*(x-y + 2*y) = x^2-y^2 by ring, sub_add_cancel] at h
+    have factor : x-y + 2*y = x+y := by rw [← eq, add_sub_cancel]
+    rw [factor, mul_comm _ (x+y), ← sq_sub_sq, sub_add_cancel] at h
     have low := (h.der_iff (sub_le_self m zero_le_one)).mp (hx.der j)
     have rem := near.coe.mul (he.der j)
-    rw [show m-w + (w-1) = m-1 by ring] at rem
+    rw [← add_sub_assoc, sub_add_cancel] at rem
     apply (ht.coe.mul unit.coe).cancel_left
-    rw [show w + 0 + (m-w-1) = m-1 by ring]
+    rw [add_zero, ← add_sub_assoc, add_sub_cancel]
     apply (low.sub rem).congr
-    simp only [PadicComplex.coe_eq, map_add, map_sub, map_mul, map_ofNat]
-    ring
+    rw [mul_add, add_right_comm, add_sub_cancel_right, ← add_mul]
+    simp only [PadicComplex.coe_eq, map_add, map_sub, map_ofNat, sub_add_add_cancel, two_mul]
   have h₂v : VExact p (x+y) w := by
     refine le_antisymm ?_ (by rwa [← he.val])
     rw [← sub_add_cancel (x+y) (x-y), eq]

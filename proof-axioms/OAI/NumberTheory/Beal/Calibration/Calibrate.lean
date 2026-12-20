@@ -211,9 +211,9 @@ lemma interp_mid : Read.Interp (1 / 2) (r.endpt r.fwd r.m) (r.path r.bwd) (r.mid
     (Finset.sup_le fun i _ => r.bundle_fwd i)
     (Finset.sup_le fun i _ => r.bundle_bwd i) le_rfl
   intro i _
-  exact ((Read.interp_tapMod (r.typed_hybrid _) (by rw [r.bwd_h]; ring)).sup
-    (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, hi]; ring))).sup
-    (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, lo]; ring))
+  exact ((Read.interp_tapMod (r.typed_hybrid _) (by rw [r.bwd_h]; grind only)).sup
+    (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, hi]; grind only))).sup
+    (Read.interp_tapMod (r.typed_ans _ _) (by rw [r.bwd_h, lo]; grind only))
 
 omit [Fact (¬ CountableInterFilter u.toFilter)] in
 lemma bundle_le_mid (i : Letter s.m) : r.bundle i r.d (r.hi i) (r.lo i) ≤ r.mid (L := L) :=
@@ -248,12 +248,14 @@ lemma ub_letter (i : Letter s.m) :
   · have hmid := r.bundle_le_mid (L := L) i
     rw [bundle, sup_le_iff, sup_le_iff] at hmid
     exact sup_le (sup_le (r.base_le_mid _ _ _) hmid.2) hmid.1.2
+  -- Split the logarithm of the product. Each precision now contributes
+  -- its logarithm times the length of the interval where it is used.
   have hn : (r.m : ℝ) * r.mult i ≠ 0 := by exact_mod_cast ne_zero_of_dvd_ne_zero r.hM hd
   rw [← map_add, ← map_add, Asymptotic.const_le,
     Nat.cast_mul, Real.log_mul (left_ne_zero_of_mul hn) (right_ne_zero_of_mul hn)]
   apply le_of_eq
   unfold lo hi testPrice
-  ring
+  grind only
 
 lemma ub_mid :
     (r.endpt .idle r.M).UB (r.mid (L := L)) (Asymptotic.const u (∑ i, r.testPrice i)) := by
@@ -282,7 +284,7 @@ lemma sum_testPrice :
   congr 3
   rw [Fintype.sum_sum_type, Fintype.sum_sum_type]
   simp [mult, fwd, Act.pure, Act.xOnly, pureH]
-  ring
+  grind only
 
 /-- Row form of the polar estimate, with an interpolation witness to
 permit summing over the rows. -/
@@ -331,8 +333,9 @@ lemma aggregate {ι : Type} {u : Ultrafilter ι} {L : Series u}
 lemma normalize {x y z p q d b : ℝ} (hd : 0 < d)
     (h : x ≤ (1 / 2) * y + (1 / 2) * z + (d * p - (d * q + d * b) / 2)) :
     2 * (x / d - p) + b ≤ (y / d - q) + z / d := by
-  field_simp
-  linarith
+  apply (mul_le_mul_iff_left₀ hd).mp
+  simp only [add_mul, mul_assoc, sub_mul, div_mul_cancel₀ _ hd.ne']
+  linear_combination (norm := grind only) 2 * h
 
 lemma polar_lab (s : Input K) (L : ScaledModel v κ) [L.WindowLaws] : Polar s L.testPrice := by
   intro q hq A _ _ S U t T m M H ht hU hH hM hm

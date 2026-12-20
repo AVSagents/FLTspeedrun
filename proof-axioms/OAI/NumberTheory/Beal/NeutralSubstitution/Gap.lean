@@ -55,8 +55,10 @@ lemma RealizesRow.of_linearCombination {ι : Type} [Fintype ι] (x : ι → W.Va
   · rw [D.lid_of_mem _ _ _ hD] at h ⊢
     rw [max_eq_right ((lt_max_iff.mp h).resolve_left (lt_irrefl _)).le,
       map_mul, log_mul (v.abv.pos hd).ne' (v.abv.pos ha).ne']
-    field_simp
-    linarith [hle i ha r hD]
+    rw [neg_add_rev, mul_add, add_div, ← add_assoc, add_le_add_iff_right, mul_neg, neg_div,
+      ← sub_eq_add_neg, le_sub_iff_add_le, ← mul_le_mul_iff_left₀ hr,
+      add_mul, div_mul_cancel₀ _ hr.ne']
+    exact hle i ha r hD
   simp [D.lid_of_notMem _ _ _ hD] at h
 
 lemma RealizesRow.of_taps (σ : Gal(K/ℚ)) (hy : ∀ k, W.HasTapMod c t 0 (y k))
@@ -82,17 +84,23 @@ lemma RealizesRow.of_flag {F : Flag} (hk : 0 < κ) (σ : Gal(K/ℚ)) (hy : ∀ i
   · intro j ω
     have e (z : ℤ) : σ • (z : 𝓞 K) = z := by
       exact RingOfIntegers.ext (by change σ ((z : 𝓞 K) : K) = _; simp)
-    simp [flagBox, Fin.sum_univ_two, e]
-    ring!
+    -- The endomorphism fixes the integer matrix. Compose by interchanging the sums.
+    simp [flagBox, Finset.sum_apply, Finset.sum_mul, Finset.mul_sum, Finset.smul_sum,
+      e, mul_assoc, -Fin.sum_univ_two]
+    rw [Finset.sum_comm]
   intro i hai r hr
   rw [(D.scale κ hk).up_of_mem _ _ hr]
   apply le_trans _ (mul_le_mul_of_nonneg_right (le_max_right ..) ((D.scale κ hk).pos.le.trans hr.1))
   have hlog := mul_le_mul_of_nonneg_left ((log_le_iff_le_exp (v.abv.pos hai)).mpr (ha i)) hk.le
   simp only [flagBox, flagRate] at hlog
   have hw := div_nonneg F.w_nonneg zero_le_two
-  split_ifs at hlog ⊢
-  · linarith [mul_le_mul_of_nonneg_right (show κ * D.lo ≤ r from hr.1) hw]
-  · linarith [mul_le_mul_of_nonneg_right (show r ≤ κ * D.hi from hr.2.le) hw]
+  rw [add_mul, mul_comm _ r]
+  refine add_le_add le_rfl (hlog.trans ?_)
+  split_ifs
+  · rw [← mul_assoc, mul_comm _ r]
+    exact mul_le_mul_of_nonneg_right hr.1 hw
+  · rw [neg_mul, mul_neg, neg_mul, ← mul_assoc, mul_comm _ r]
+    exact neg_le_neg (mul_le_mul_of_nonneg_right hr.2.le hw)
 
 /-- At zero temperature, realization on a basis of rows gives realization on each coordinate. -/
 lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K))
@@ -112,13 +120,14 @@ lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K)
       refine Finset.sum_congr rfl fun l _ => ?_
       have ha : ∑ i, a i * b i l = (Pi.single k 1 : Row K) l := by
         simpa using congrFun (b.sum_repr (Pi.single k 1)) l
-      grind [Finset.sum_mul]
+      rw [← ha, Finset.sum_mul]
+      exact Finset.sum_congr rfl fun i _ => mul_assoc ..
     _ = _ := by
       rw [Finset.sum_comm]
       refine Finset.sum_congr rfl fun i _ => ?_
       have hd : ((clearRow (b i)).d : K) ≠ 0 := by exact_mod_cast (clearRow (b i)).ne
       rw [clear_eq, ← Finset.mul_sum]
-      field_simp
+      rw [← mul_assoc, div_mul_cancel₀ _ hd]
 
 end
 
@@ -191,8 +200,8 @@ lemma RealizesRow.of_loose [IsGalois ℚ K] [JetAPI K] [L.WindowLaws]
     · exact ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ (hy i)) _
   · intro j ω
     rw [Fintype.sum_option]
-    simp [x, heq]
-    ring!
+    -- Split off the single Frobenius row and leave the two errors as a sum.
+    simp [x, heq, add_mul, Finset.sum_add_distrib, Finset.mul_sum, mul_assoc, -Fin.sum_univ_two]
   · rintro (_ | i) hi r hr
     · change _ + κ * log (v.abv b) ≤ g r * r
       have hr0 := (D.scale κ hk).pos.trans_le hr.1
@@ -253,7 +262,7 @@ private lemma tile_lower [Profiles] [IsGalois ℚ K] [JetAPI K] (P : System K) (
   have he : I.mass * t * Module.finrank ℚ K * log v.resPrime.val =
       I.mass * t * log (Nat.card (ModO K v.resPrime.val)) := by
     rw [ModO.card, Nat.cast_pow, log_pow]
-    ring
+    exact mul_assoc ..
   rw [← Asymptotic.const_le (u := L.U), he, L.const_testPrice, ← Read.cost_tap_id_atom_up ht]
   refine Read.cost_mono (Read.le_iff.mpr fun W x hx => ?_)
   rw [World.sees_tap]
@@ -280,22 +289,28 @@ private lemma decouple [L.WindowLaws] (hf : A.Typed c.I f) (hw : HasWindows c L 
       ((T.read L).left (fun _ => Env.atom c.J (ModO K n)) ⊔
         Read.tapMod c t 0 (fun x => f x.1 + play x.2)).cost := by
   refine Read.cost_decouple ?_ (Read.tapMod c t 0 play) ?_
-  · refine Read.le_iff.mpr fun W x => ?_
-    rw [World.sees_sup, World.sees_left, World.sees_tapMod (sum_typed c hf n), World.sees_right]
-    rintro ⟨⟨ha, ht⟩, -, hs⟩
-    have hy := (World.assigns_prod.mp ha).2
-    refine ⟨ha, (sees_tile hy).mpr fun σ i => ?_⟩
+  · -- Subtract the first signal from the sum to recover the tile.
+    refine Read.le_iff.mpr fun W x hx => ?_
+    have h := World.sees_sup.mp hx
+    have ht := (World.sees_left.mp h.1).2
+    have hs := ((World.sees_tapMod (sum_typed c hf n)).mp h.2).2
+    have hy := (World.assigns_prod.mp hx.assigns).2
+    refine World.sees_right.mpr ⟨hx.assigns, (sees_tile hy).mpr fun σ i => ?_⟩
     refine refocus ?_ ((World.assigns_atom.mp hy).1.map fun _ y => σ • play y)
     have hprofile := ScaledModel.RealizesProfile.up_of_exact (tapped_conj σ hs) (D i)
     exact (hprofile.sub (hw W _ ht σ i)).congr (.of_forall fun j => funext fun ω => by simp)
-  · refine Read.le_iff.mpr fun W x => ?_
-    rw [World.sees_sup, World.sees_sup, World.sees_left,
-      World.sees_tapMod (sum_typed c hf n), World.sees_right,
-      World.sees_tapMod (Env.typed_atom.mono c.le), World.sees_left, Test.read_add,
-      World.sees_sup, Test.read_tap, Tap.sees_read]
-    rintro ⟨⟨⟨ha, ht⟩, -, hs⟩, -, -, hy⟩
-    exact ⟨ha, ht, (World.assigns_prod.mp ha).1,
-      (hs.sub hy).congr (.of_forall fun j => funext fun ω => by simp)⟩
+  · -- Conversely, subtract a tap of the tile to recover a tap of the signal.
+    refine Read.le_iff.mpr fun W x hx => ?_
+    have h := World.sees_sup.mp hx
+    have h₁ := World.sees_sup.mp h.1
+    have ht := (World.sees_left.mp h₁.1).2
+    have hs := ((World.sees_tapMod (sum_typed c hf n)).mp h₁.2).2
+    have hy := ((World.sees_tapMod (Env.typed_atom.mono c.le)).mp
+      (World.sees_right.mp h.2).2).2
+    refine World.sees_left.mpr ⟨hx.assigns, ?_⟩
+    rw [Test.read_add, World.sees_sup, Test.read_tap]
+    exact ⟨ht, Tap.sees_read.mpr ⟨ht.assigns,
+      (hs.sub hy).congr (.of_forall fun j => funext fun ω => by simp)⟩⟩
 
 /-- Adding a tap is cheap under window coverage. -/
 lemma increment [Profiles] [IsGalois ℚ K] [JetAPI K]
@@ -311,7 +326,9 @@ lemma increment [Profiles] [IsGalois ℚ K] [JetAPI K]
   let cap := c.J.mass * t * Module.finrank ℚ K * log v.resPrime.val
   have lo : cap ≤ P.C.cost (tile c.J t D v.resPrime.val) := tile_lower P ht hu hc
   suffices P.C.cost (T + Test.tap ⟨c, f, hf, 0⟩ t) + P.C.cost (tile c.J t D v.resPrime.val)
-      ≤ P.C.cost T + (cap + ε / log v.resPrime.val) by linarith
+      ≤ P.C.cost T + (cap + ε / log v.resPrime.val) by
+    rw [← add_assoc, add_right_comm _ cap] at this
+    exact le_of_add_le_add_right ((add_le_add le_rfl lo).trans this)
   refine P.C_transfer.le (.add (.cost _) (.cost _)) (.add (.cost T) (.const _)) fun L => ?_
   rw [← Asymptotic.const_le (u := L.U), map_add, map_add]
   simp only [L.const_testPrice]
@@ -418,13 +435,13 @@ lemma cooled [IsGalois ℚ K] [JetAPI K] (hv : v ∉ S) (ht : ∀ j, 0 ≤ Y.t j
   apply le_trans _ (P.dom v hk hp)
   refine (P.W_transfer v hk).cost_le fun L => Read.le_iff.mpr fun W x hx => ?_
   have h := hx
-  rw [map_add, Test.read_add, World.sees_sup] at h
-  obtain ⟨h₁, h₂⟩ := h
+  rw [map_add, Test.read_add] at h
   rw [map_add, Test.read_add]
-  refine World.sees_sup.mpr ⟨h₁, ?_⟩
+  have hh := World.sees_sup.mp h
+  refine World.sees_sup.mpr ⟨hh.1, ?_⟩
   simp only [Signals.star, map_sum, Test.win, Test.scale_run]
   refine (sees_aux Y a hd hk hx.assigns (fun j => r * Y.t j)).mpr fun i k j σ => ?_
-  have hy := (sees_taps_scale Y hx.assigns r).mp h₂ j
+  have hy := (sees_taps_scale Y hx.assigns r).mp hh.2 j
   have hfin := (a.admits i k).fin v
   by_cases hi : v.resPrime ∈ denominators s.band (a.D i)
   · obtain ⟨⟨hu, hsupp⟩, he⟩ := hs i hi
@@ -488,7 +505,10 @@ private lemma total (ht : ∀ j, 0 ≤ Y.t j) :
     refine ⟨max R R', fun p hp m a T => ?_⟩
     have h₁ := hx p (le_trans (le_max_left ..) hp) a T
     have h₂ := hy p (le_trans (le_max_right ..) hp) a (T+x)
-    grind
+    rw [add_right_comm T x] at h₂
+    rw [← add_assoc]
+    refine h₂.trans ((add_le_add h₁ le_rfl).trans ?_)
+    rw [add_assoc, ← add_div, add_halves]
 
 lemma gap (T : Test K A) (ht : ∀ j, 0 ≤ Y.t j) {ε : ℝ} (hε : 0 < ε) :
     ∃ R : ℝ, ∀ (p : Nat.Primes), R ≤ log p.val → ∀ {m} (a : Aux s frob S d p m),

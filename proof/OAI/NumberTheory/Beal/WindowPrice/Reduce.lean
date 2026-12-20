@@ -82,8 +82,7 @@ public lemma grow_mask (R : Read L (fun _ => A)) {f : X → G} (hf : A.Typed I f
     have mass : J'.mass = J.mass + T.mass :=
       hs.elim (fun h => h.mass) fun h => h.mass.trans (add_comm ..)
     rw [Probe.defect_of_ge hle, len hi, len hl, mass, ← map_sub]
-    congr 1
-    ring
+    rw [add_mul, add_mul, add_sub_cancel_left]
   rw [← cost]
   refine fresh R hf hr hle (Probe.res_mask_apart _ _ hl hr hs.apart) ?_
   rw [cost, hon hs.right_le, Probe.defect_of_ge (Probe.tap_mono (by simp [ht]))]
@@ -195,7 +194,7 @@ private lemma ok_grow (t : Test K A) (a : Tap K A) (h : ℝ) [NeZero a.m]
       mul_zero, sub_zero, Test.scale_run, discount_pull, ← Test.pull_scale]
     rw [grow_cost a s hi hb]
     have e : g * max h 0 = max (g*h) 0 := by rw [mul_max_of_nonneg _ _ hg.le, mul_zero]
-    grind
+    rw [← e, mul_left_comm T.mass, mul_assoc g]
 
 /-- Approximate an exact tap by residue taps with fixed moduli.
 Here we need the uniform approximation to work beyond individual labs. -/

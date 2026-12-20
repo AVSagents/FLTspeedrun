@@ -85,15 +85,17 @@ theorem Valid.mix_norm (hs : s.Valid g) (hp : PrimeOK g v)
       exp (2 * (s.P.leaf a).width + (g.r 10 + 1)) := by
   set M := 2 * (s.P.leaf a).width + g.r 10
   have h : g.r 490000 ≤ M := by
-    unfold M
-    linarith [(hs.width a).1, g.r_pos 490000, g.r_pos 10]
+    refine ((hs.width a).1.trans ?_).trans (le_add_of_nonneg_right (g.r_pos 10).le)
+    rw [two_mul]
+    exact le_add_of_nonneg_right ((g.r_pos _).le.trans (hs.width a).1)
   change ‖σ ((s.output i y.1 a : K) + ((tile v).vec i y.2 a : K))‖ ≤ _
   rw [map_add, ← add_assoc]
   refine (norm_add_le ..).trans ((add_le_add ((hs.tame a).output ..)
     ((hp.small ..).trans (exp_le_exp.mpr h))).trans ?_)
   change exp M + exp M ≤ exp (M + 1)
   rw [exp_add M 1, ← mul_two]
-  exact mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp (1 : ℝ)]) (exp_pos M).le
+  exact mul_le_mul_of_nonneg_left (one_add_one_eq_two.symm.trans_le
+    (Real.add_one_le_exp (1 : ℝ))) (exp_pos M).le
 
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

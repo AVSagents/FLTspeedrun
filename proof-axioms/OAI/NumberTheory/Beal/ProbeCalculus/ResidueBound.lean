@@ -51,8 +51,11 @@ lemma Probe.mask_upgrade (h : J ≤ I) (hg : ∀ᶠ i in u, (A i).Typed I (g i))
   refine hu.mono le_rfl (Read.le_iff.mpr fun W z => ?_)
   rw [World.sees_sup, World.sees_read hg, World.sees_read hg,
     World.sees_read (by exact hg.mono fun i hi => hi.post _)]
-  rintro ⟨⟨ha, hx⟩, -, hy⟩
-  exact ⟨ha, World.has_focus_pull_of h f (World.has_tap.mpr ⟨hx.typed, ha.zero.map _⟩) hx hy⟩
+  intro reads
+  have ha := reads.1.1
+  have hx := reads.1.2
+  exact ⟨ha, World.has_focus_pull_of h f
+    (World.has_tap.mpr ⟨hx.typed, ha.zero.map _⟩) hx reads.2.2⟩
 
 end
 
@@ -65,8 +68,7 @@ lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
     (Probe.tap (up b) : Probe L I (fun _ => ModO K M)).cap (up a) =
       Asymptotic.const u (I.mass * (b - a) * (finrank ℚ K * log M)) := by
   rw [cap, len_tap, len_tap, Asymptotic.mk_const, Asymptotic.mk_const, ← map_sub,
-      ModO.card, Nat.cast_pow, Real.log_pow, I.dot_up, I.dot_up]
-  grind
+      ModO.card, Nat.cast_pow, Real.log_pow, I.dot_up, I.dot_up, ← sub_mul, ← mul_sub]
 
 open Read (tapMod) in
 /-- Cost to upgrade residue height, given auxiliary quotient precision. -/

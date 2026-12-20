@@ -43,7 +43,8 @@ theorem rule [IsGalois ℚ K] [Profiles] [JetAPI K]
   have hc : Continuous (fun d => P.C.cost (T + Y.taps d)) :=
     P.C_transfer.continuous_cost fun x y t _ =>
       (Test.Mix.refl T t).add (Test.Mix.sum fun _ _ => Test.Mix.sum fun _ _ =>
-        .run (le_of_eq (by ring)))
+        .run (le_of_eq (by
+          rw [mul_sub, mul_sub, sub_add_sub_comm, ← add_mul, sub_add_cancel, one_mul])))
   have htt := hc.continuousWithinAt (x := s.band.width) (s := Set.Iio s.band.width)
   apply ge_of_tendsto ((htt.tendsto.sub_const _).add_const _)
   have hgood := (discr_unit.and hs).and (show ∀ᶠ v in cofinite, v ∉ H by simp [eventually_cofinite])

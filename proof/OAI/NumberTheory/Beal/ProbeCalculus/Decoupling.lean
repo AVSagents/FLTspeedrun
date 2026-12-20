@@ -125,8 +125,10 @@ theorem inc_shift (Γ : Ctx L C) (P : Raw L X) (x : ∀ i, C i → X i) (s : ι 
       fun i => (Γ.A i).drift (s i) + (P.seed.A i).drift (s i) :=
     funext fun i => drift_prod (L.lab i) _ _ _
   unfold inc
-  rw [← shift_att, Raw.seed_shift, price_shift, price_shift, price_shift, h, Asymptotic.mk_add]
-  abel
+  -- Both new drift terms cancel against the corresponding context and seed.
+  rw [← shift_att, Raw.seed_shift, price_shift, price_shift, price_shift, h,
+    Asymptotic.mk_add, ← sub_add_eq_sub_sub, add_add_add_comm Γ.price,
+    add_sub_add_right_eq_sub, sub_add_eq_sub_sub]
 
 theorem supplies_shift : (Γ.shift s).Supplies (P.shift s) x ↔ Γ.Supplies P x := by
   constructor
@@ -152,8 +154,7 @@ theorem inc_prod_right (Γ : Ctx L C) (Δ : Ctx L D) (P : Raw L X)
     (x : ∀ i, D i → X i) :
     (Γ.prod Δ).inc P (fun i p => x i p.2) = Δ.inc P x := by
   unfold inc
-  rw [(Γ.prod_att_right Δ P x).price, price_prod, price_prod]
-  abel
+  rw [(Γ.prod_att_right Δ P x).price, price_prod, price_prod, add_sub_add_left_eq_sub]
 
 theorem inc_prod_left (Γ : Ctx L C) (Δ : Ctx L D) (P : Raw L X) (x : ∀ i, C i → X i) :
     (Γ.prod Δ).inc P (fun i p => x i p.1) = Γ.inc P x :=
@@ -166,8 +167,8 @@ theorem inc_swap (Γ : Ctx L C)
     Γ.inc P x + (Γ.att P x).inc Q (fun i p => y i p.1) =
       Γ.inc Q y + (Γ.att Q y).inc P (fun i p => x i p.1) := by
   unfold inc
-  rw [(Γ.att_swap P Q x y).price]
-  abel
+  rw [(Γ.att_swap P Q x y).price, sub_add_sub_comm, sub_add_sub_cancel',
+    sub_add_sub_comm, sub_add_sub_cancel', add_comm P.seed.price]
 
 theorem Supplies.inc_att (h : Γ.Supplies P x) (Q : Raw L Y) (y : ∀ i, C i → Y i) :
     (Γ.att P x).inc Q (fun i p => y i p.1) = Γ.inc Q y := by
@@ -337,9 +338,13 @@ theorem ray_bound {F : (ι → ℝ) → Asymptotic u}
       (fun t ht => hs t ht ε hε)] with i h k
   change f i (t i) ≤ f i 0 + ε
   rw [← sub_nonpos]
-  refine ray_growth (fun t => f i t - (f i 0 + ε)) ?_ (by linarith) (c := c i - f i 0) ?_ (ht i)
-  · intro t ht; linarith [h t ht]
-  · filter_upwards [eventually_ge_atTop (s i)] with t ht; linarith [k t ht]
+  refine ray_growth (fun t => f i t - (f i 0 + ε)) ?_
+    (sub_nonpos.mpr (le_add_of_nonneg_right hε.le)) (c := c i - f i 0) ?_ (ht i)
+  · intro t ht
+    rw [two_mul, sub_add_sub_comm, sub_add_eq_sub_sub]
+    exact sub_le_sub (sub_le_iff_le_add'.mpr (by rw [add_right_comm]; exact h t ht)) le_rfl
+  · filter_upwards [eventually_ge_atTop (s i)] with t ht
+    exact (sub_le_sub (k t ht) le_rfl).trans_eq (add_sub_add_right_eq_sub ..)
 
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
@@ -349,7 +354,9 @@ theorem Ctx.price_mid (Γ₀ Γ₁ Γm : Ctx L C) (e₀ : Γ₀.A = Γm.A) (e₁
   simp only [price,e₀,e₁,← Asymptotic.mk_add]
   apply Asymptotic.mk_mono
   filter_upwards [Γ₀.sep, Γ₁.sep, Γm.sep, h] with i h₀ h₁ hm hi
-  linarith [Costs.cost_slide (Γm.A i) hi ⟨by norm_num, by norm_num⟩ h₀ h₁ hm]
+  have hs := Costs.cost_slide (Γm.A i) hi ⟨by norm_num, by norm_num⟩ h₀ h₁ hm
+  rw [show (1:ℝ) - 1/2 = 1/2 by norm_num, ← mul_add, one_div, inv_mul_eq_div] at hs
+  exact (add_le_add hs hs).trans_eq (add_halves _)
 
 theorem slide_mid_shift {K : PriceModel} {X : Type} (b : Body K X) (s : Plane) :
     Body.Slide (1/2) b (b.shift (s+s)) (b.shift s) := by
@@ -360,7 +367,7 @@ theorem Ctx.price_shift_double (Γ : Ctx L C) (s : ι → Plane) :
       Γ.price + (Γ.shift (s+s)).price := by
   rw [← shift_shift, price_shift (Γ.shift s), price_shift]
   simp only [shift_A]
-  abel
+  rw [add_assoc Γ.price, add_left_comm _ Γ.price, add_assoc Γ.price]
 
 /-! ### Saturation high up -/
 
@@ -436,7 +443,8 @@ private theorem inc_prod_bdd (Γ : Ctx L C) (Δ : Ctx L D) (P : Raw L X) (z : �
   rw [inc]
   refine (sub_le_sub (sub_le_sub hm le_rfl) le_rfl).trans ?_
   rw [← zero_add (Γ'.price - _), ← he.inc, inc, price_prod, price_prod]
-  exact le_of_eq (by abel)
+  rw [sub_right_comm, sub_right_comm _ (_ + Δ'.price),
+    ← add_sub_add_right_eq_sub Γ'.price Γ.price Δ'.price, sub_add_sub_cancel]
 
 private theorem inc_prod_mid (Γ : Ctx L C) (Δ : Ctx L D)
     (P : Raw L X) (z : ∀ i, C i × D i → X i) (s : ι → Plane) :
@@ -569,8 +577,7 @@ theorem Ctx.inc_prod (Γ : Ctx L C) (P : Raw L X) (Q : Raw L Y)
        simp only [att_b, Raw.prod, Body.comap_add, Body.comap_comap]
        exact add_assoc ..⟩
   unfold inc
-  rw [he.price, Raw.seed_price_prod]
-  abel
+  rw [he.price, Raw.seed_price_prod, sub_add_sub_comm, sub_add_sub_cancel']
 
 theorem Ctx.supplies_prod {P : Raw L X} {Q : Raw L Y} :
     Γ.Supplies (P.prod Q) (fun i c => (x i c,y i c)) ↔

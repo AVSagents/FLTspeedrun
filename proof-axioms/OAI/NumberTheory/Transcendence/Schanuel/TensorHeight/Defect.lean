@@ -57,8 +57,13 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   have lx : x ≠ 0 := fun e => live (by rw [e, map_zero])
   apply (low k x (Finset.mem_insert_of_mem (Finset.mem_image.mpr
     ⟨(t,i), Finset.mem_univ _, rfl⟩))).trans
-  rw [sl]
-  linarith only [width, mul_le_mul_of_nonneg_left ((h t i).2 lx) (nn k)]
+  -- Reserve one copy of the error for the term and one for its width.
+  rw [sl, le_sub_iff_add_le, add_right_comm, mul_assoc (scale k) r, ← mul_add,
+    le_sub_iff_add_le]
+  have term := mul_le_mul_of_nonneg_left
+    (le_sub_iff_add_le.mp ((h t i).2 lx)) (nn k)
+  refine (add_le_add (add_le_add_left term _) width).trans_eq ?_
+  rw [add_add_add_comm, ← mul_add, sub_add_cancel, two_mul]
 
 omit [NumberField K] [Places K] in
 private lemma cost_other (e : X → K) (h : AtMost p (Raw.of L (v-e)).obj (p (Raw.of L v).obj)) :
@@ -100,8 +105,7 @@ private theorem fits_shift (hv : IntegralEntries v) (a : LocalIndex K → ℝ) :
   obtain ⟨m, hm⟩ := (Set.finite_range (fun t => b - a t)).bddAbove
   obtain ⟨C, hc⟩ := exists_nat_gt (max m 0)
   exact ⟨C, (le_max_right ..).trans_lt hc, fun t => (hb t).mono
-    (by have h : b - a t ≤ m := hm ⟨t,rfl⟩
-        linarith only [h, (le_max_left ..).trans hc.le])⟩
+    (sub_le_iff_le_add'.mp ((hm ⟨t,rfl⟩).trans ((le_max_left ..).trans hc.le)))⟩
 
 /-- If a discount tile is impossible, the height obstruction holds. -/
 theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction K S p := by
@@ -112,15 +116,18 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
   have rC : r * C = δ / 2 := div_mul_cancel₀ _ hc.ne'
   obtain ⟨M, hM⟩ := (eventually_large hr (20 + 2 * p.width id)).exists
   obtain ⟨n, choose, taxroom, room⟩ := (fail.and_eventually
-    ((eventually_large (neg_pos.mpr ha) (M+3)).and
+    ((eventually_large (neg_pos.mpr ha) ((M:ℝ)+1+1+1)).and
     (eventually_large (half_pos hd) (20 + p.width id)))).exists
   have block : (Raw.of (L.pow n) (tpow v n)).obj = (Raw.of L v).obj ^ n := (Raw.of L v).power_obj n
   have live : (Raw.of (L.pow n) (tpow v n)).obj ≠ 0 :=
     block.symm ▸ pow_ne_zero n (mt Raw.obj_zero.mp hn)
-  let u := fun t => n * a t + ((M:ℝ)+2)
+  -- Spend one bit on addition and one on the binary split.
+  let u := fun t => n * a t + ((M:ℝ)+1+1)
   have hu : tax u ≤ -1 := by
     rw [tax_add, tax_const, tax_scale]
-    linarith only [taxroom]
+    rw [mul_neg] at taxroom
+    rw [le_neg_iff_add_nonpos_right, add_assoc]
+    exact le_neg_iff_add_nonpos_left.mp taxroom
   refine ng (Classical.choice ?_)
   refine discount_binary live (hv.pow n) hu hr.le fun t => ?_
   obtain ⟨e, he, low⟩ := choose t
@@ -131,21 +138,32 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
   cases i with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, Int.cast_neg, Int.cast_natCast]
-    refine ⟨he.mono (by unfold u; linarith only), fun _ => ?_⟩
+    refine ⟨he.mono ?_, fun _ => ?_⟩
+    · unfold u
+      rw [add_sub_assoc, add_sub_cancel_right, add_assoc, add_right_comm _ 1, add_neg_cancel,
+        zero_add]
+      exact le_add_of_nonneg_right zero_le_one
     have weak : AtMost p (Raw.of (L.pow n) (tpow v n - e)).obj
         (p (Raw.of (L.pow n) (tpow v n)).obj) := by
       refine low.mono ?_
       rw [block, p.pow]
       exact mul_le_mul_of_nonneg_left (sub_le_self _ hd.le) (Nat.cast_nonneg _)
-    exact (cost_other e weak).trans (by linarith only [hM])
+    refine (cost_other e weak).trans ?_
+    rw [mul_neg, sub_neg_eq_add, mul_comm r]
+    refine (le_of_eq ?_).trans (add_le_add_right hM _)
+    rw [two_mul, ← add_assoc (20:ℝ), ← add_assoc, sub_sub, sub_add_cancel]
   | true =>
     simp only [↓reduceIte, Int.cast_mul, Int.cast_natCast]
     refine ⟨?_, low.mono ?_⟩
     · rw [sub_eq_add_neg (tpow v n)]
       refine (((fit t).pow n).add (he.neg.mono ?_)).mono ?_
       · simp [mul_le_mul_of_nonneg_left]
-      · grind
+      · unfold u
+        rw [mul_add, add_sub_assoc, add_sub_cancel_right, add_right_comm]
+        exact add_le_add_left (add_le_add_right (le_add_of_nonneg_left (Nat.cast_nonneg _)) _) _
     · rw [block, p.pow, mul_left_comm r, rC]
-      linarith only [room]
+      rw [mul_sub, sub_sub, sub_sub, ← add_assoc (20:ℝ)]
+      exact sub_le_sub_left ((add_le_add_left room _).trans_eq
+        (by rw [← mul_add, add_halves])) _
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

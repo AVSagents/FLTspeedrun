@@ -84,7 +84,11 @@ private lemma lower (h : Good w s z L d) (hz : z ≠ 0) (q : Price K (w.B ⊕ d.
   rcases off with ⟨t, ht, mem, low, _⟩ | ⟨low, _⟩
   · have g := h.lower (q.scale t ht.le) mem
     rw [← grid_price d hz, q.scale_apply] at g
-    nlinarith
+    -- Compare the two estimates at the scale chosen by the coupons.
+    apply (mul_le_mul_iff_right₀ ht).mp
+    rw [mul_left_comm, mul_sub]
+    exact (mul_le_mul_of_nonneg_left (sub_le_iff_le_add'.mpr low)
+      (Nat.cast_nonneg _)).trans g
   · exact (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg _)
       (sub_nonpos.mpr low)).trans (q.nonneg _)
 
@@ -137,14 +141,21 @@ private lemma upper (h : Good w s z L d)
       rw [mul_add, mul_inv_cancel_left₀ ht.ne']
       refine (add_le_add sp (rates d.card d.Npos ht he _)).trans ?_
       rw [← mul_add, mul_left_comm t]
-      exact mul_le_mul_of_nonneg_left (by linarith only [yield]) jp
+      -- Each placement saves 18 units and the scaffold costs one extra.
+      refine mul_le_mul_of_nonneg_left ?_ jp
+      rw [mul_sub]
+      refine le_trans ?_ (le_sub_iff_add_le'.mpr yield)
+      rw [← add_sub_assoc, add_right_comm, add_sub_assoc, sub_eq_add_neg]
+      exact add_le_add_right (by norm_num) _
   · obtain ⟨q', ext, sp, low⟩ := h.rough f p
     refine ⟨q', 0, (fun _ => 0), ext, le_rfl, ?_⟩
     dsimp only
     refine ⟨fun i x _ => by rw [low, zero_mul, add_zero], ?_⟩
     simp only [zero_mul, mul_zero, add_zero, Finset.sum_const_zero]
     rw [Price.width_pull, Function.comp_id] at yield
-    nlinarith
+    refine sp.trans ?_
+    rw [mul_comm _ (d.J:ℝ), mul_assoc]
+    exact mul_le_mul_of_nonneg_left (le_sub_iff_add_le'.mpr yield) jp
 
 end Square
 
@@ -169,7 +180,9 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
   have live : Obj.map F (grid d sale.tile) ≠ 0 := by simpa using grid_live d sale.live
   refine ⟨d.J, d.Jpos, _, inferInstance, Sum.inl, Sum.inl_injective, P, ext,
     Menu.single _ live, UniformBound.singleton ?_, fun q' => ?_⟩
-  · have tiles (i : d.Tile) :
+  · -- Each tile contributes mass −1. With N·J tiles and scaffold mass C·J,
+    -- the total is J·(C−N), at most J·a by our choice of the device.
+    have tiles (i : d.Tile) :
         PowerBound P (Obj.map F (d.place i sale.tile)) (-1)
           (fun p => scale p * (H.pull s sale.tile - 20) + 2 * err p i) := by
       rw [Device.place, Obj.map_map]
@@ -183,7 +196,8 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
     rw [grid, map_mul, map_prod]
     refine (scaf.mul (PowerBound.prod _ _ _ _ (fun i _ => tiles i))).mono ?_ (fun p => ?_)
     · rw [Finset.sum_const, Finset.card_univ, d.card, nsmul_eq_mul, Nat.cast_mul, Nat.cast_mul]
-      linarith only [mul_le_mul_of_nonneg_left ha (Nat.cast_nonneg d.J)]
+      rw [mul_neg_one, ← sub_eq_add_neg, ← sub_mul, mul_comm]
+      exact mul_le_mul_of_nonneg_left ha (Nat.cast_nonneg _)
     · dsimp only
       rw [← p.pay_pull, ← p.pay_pull]
       exact hi p

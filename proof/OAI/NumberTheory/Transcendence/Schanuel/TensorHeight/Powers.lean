@@ -5,6 +5,16 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Signs
 
 /-!
 # Span bounds for restrictions of tensor powers
+
+A local expansion can use different summands at different places. To restrict
+a tensor by a kernel, we need a single decomposition of the kernel that works
+at every place. At the finite places integrality suffices. For the infinite
+places we scale all local summands to norm at most one, then stack them as
+the rows of one matrix. The sign construction applies to this whole matrix.
+
+The price cut below is compatible with multiplication because both the
+integer weight and the budget add. The same calculation underlies the
+submonoid construction in `Weights`.
 -/
 
 @[expose] public noncomputable section
@@ -84,6 +94,7 @@ private theorem liquid_power [Fintype S] [Nonempty X] (res : L.Res v M z) :
   let r := bits (InfinitePlace K) + b
   let extra := bits (Fin n → Y) + r
   have he : 0 ≤ extra := add_nonneg (bits_nonneg _) (add_nonneg (bits_nonneg _) hb)
+  -- Each row costs at most one, and each place contributes at most 2^b rows.
   have cost : ∑ e, ∑ x, ‖f e x‖ ^ 2 ≤ (2:ℝ) ^ r := by
     have little (e : E) : ∑ x, ‖f e x‖ ^ 2 ≤ 1 := by
       have a := (fits_scaled (σ:=e.1) (wt e) 0 (v:=w (.inr e.1) e.2))
@@ -109,12 +120,14 @@ private theorem liquid_power [Fintype S] [Nonempty X] (res : L.Res v M z) :
     simp_rw [hz, Fintype.prod_sum, Finset.prod_mul_distrib, em, Finset.mul_sum]
     rw [Finset.sum_comm]
     simp_rw [act, Finset.mul_sum, tpow_apply]
-    grind
+    -- Exchange the kernel coefficient and the corresponding input entry.
+    exact Finset.sum_congr rfl fun i _ =>
+      Finset.sum_congr rfl fun x _ => mul_left_comm _ _ _
   refine ⟨fun y => IsIntegral.sum _ (fun x _ => (hv x).mul (isIntegral_intCast _)),
     (fun t => extra + u t), ?_, fun t => ?_⟩
   · rw [tax_add, tax_const]
-    unfold extra r
-    linarith only [hu]
+    rw [add_comm, show extra = r + bits (Fin n → Y) from add_comm .., ← add_assoc]
+    exact add_le_add_left (add_le_add_left hu _) _
   refine ⟨I t, tI t, (hi t).trans (two_mono (le_add_of_nonneg_right (charge_nonneg ..))),
     (fun k => act (d i) (w t k)), j t, fun y => ?_, fun k => ⟨?_, fun hn => ?_⟩⟩
   · simpa only [act, eq t, Finset.sum_mul] using Finset.sum_comm
@@ -152,6 +165,17 @@ variable {I : Type u}
 /-- Price cut: allowable given a bill at each price. -/
 def WeightedPrices.within (P : WeightedPrices K S I) (b : I → ℝ) : WeightTest K S :=
   fun x j => ∀ i, P.price i x + P.slope i * j ≤ b i
+
+omit [NumberField K] [Places K] in
+/-- The weighted bill is subadditive when tensors are multiplied. -/
+lemma WeightedPrices.add_bills (P : WeightedPrices K S I) {i : I}
+    {x y : Obj K S} {j k : ℤ} {a b : ℝ}
+    (hx : P.price i x + P.slope i * j ≤ a) (hy : P.price i y + P.slope i * k ≤ b) :
+    P.price i (x*y) + P.slope i * (j + (k:ℝ)) ≤ a+b := by
+  rw [mul_add]
+  refine (add_le_add_left ((P.price i).mul_le x y) _).trans ?_
+  rw [add_add_add_comm]
+  exact add_le_add hx hy
 
 /-- A bond: if nonzero, comes by restriction from a tensor with vaults
 for its powers, at mass per copy `a`, logarithmic overhead and bill
@@ -199,8 +223,9 @@ lemma mul (hx : PowerBound P x a b) (hy : PowerBound P y a' b') :
   · change ((((Raw.of L v).prod (Raw.of M z)).power n)).obj ≠ 0
     simpa [Raw.power_obj, Raw.prod_obj] using pow_ne_zero _ ((r.mul s).ne hn)
   · intro x j y k hx hy _ i
-    rw [Int.cast_add]
-    linarith only [hx i, hy i, (P.price i).mul_le x y]
+    dsimp only
+    rw [mul_add, Int.cast_add]
+    exact P.add_bills (hx i) (hy i)
 
 lemma of_fits (hv : IntegralEntries v) (g : ∀ t, LocalBound t v a) :
     PowerBound P (Raw.of L v).obj a (fun i => P.price i (Raw.of L v).obj) := by
@@ -261,7 +286,7 @@ private theorem liquidity_core [Fintype S] (h : PowerBound P x a b) (hx : x ≠ 
     fun _ _ _ rs hr _ i => (add_le_add_left ((P.price i).res rs) _).trans (hr i)
   refine (p n _ _ _ (charge_nonneg ..) transfer (g n)).mono
     ?_ (le_add_of_nonneg_left (bits_nonneg _)) (fun _ _ => id)
-  linarith only [charge_nonneg d n]
+  exact add_le_add_right (add_le_add_right (le_add_of_nonneg_right (charge_nonneg d n)) _) _
 
 open Filter in
 /-- One witness at finite cost and a positive power meeting a given rate. -/
@@ -280,7 +305,8 @@ lemma liquid [Finite S] (h : PowerBound P x a b) {ε : ℝ} (he : 0 < ε) :
   obtain ⟨n, np, hn, cn⟩ := ((eventually_gt_atTop 0).and
     (big.and (eventually_charge_le d (half_pos he)))).exists
   have le : bits (InfinitePlace K) + charge d n ≤ ε*n := by
-    linarith only [(div_le_iff₀ (half_pos he)).mp hn, cn]
+    rw [← add_halves ε, add_mul]
+    exact add_le_add ((div_le_iff₀ (half_pos he)).mp hn |>.trans_eq (mul_comm ..)) cn
   exact ⟨n, np, (g n).mono (by gcongr) le (fun _ _ => id)⟩
 
 end PowerBound

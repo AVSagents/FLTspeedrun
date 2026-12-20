@@ -158,7 +158,7 @@ lemma corr_norm :
       = exp (2 * (w - toll w c)) := by
   rw [mul_sub, exp_sub, exp_toll, corr]
   field_simp
-  ring
+  grind only
 
 variable (O : Orth r A)
 
@@ -180,7 +180,7 @@ lemma norm_lifted (ha : A.det = 1) (i : Letter m) :
   | inl i =>
     simp [Act.logScale, lengths, mul_pow, -Fintype.sum_sum_type]
     rw [← Finset.sum_mul, ← Finset.mul_sum, O.norm, mul_add, exp_add, exp_toll]
-    ring
+    grind only
   | inr i =>
     simpa [Act.logScale, lengths, Matrix.one_apply, -Complex.ofReal_add, -Complex.ofReal_mul,
       apply_ite, ite_mul] using corr_norm w c
@@ -372,7 +372,7 @@ public lemma exists_pure (U t : ℝ) (htu : t ≤ U) (w : ℝ) :
     rw [Fintype.sum_sum_type]
     simp only [pureH, Sum.elim_inl, Sum.elim_inr, ← Finset.mul_sum,
       ← head_len s σ O (by rw [rows_cipher]; rfl)]
-    linear_combination t * h
+    linear_combination (norm := grind only) t * h
 
 variable (v : FinPlace K) (σ : K →+* ℂ)
 
@@ -435,21 +435,26 @@ lemma pred_flag (U t : ℝ) (O : Orth front (basisA s v σ)) :
   rw [vol_zero (basisA_det s v σ), Fintype.sum_sum_type, Fin.sum_univ_two] at h
   rw [Fintype.sum_sum_type, Fin.sum_univ_two]
   simp only [flagH, Sum.elim_inl, Sum.elim_inr, cons_val_zero, cons_val_one, ← Finset.mul_sum]
-  linear_combination
+  -- Telescope the total volume, the cipher prefix and the first flag prefix.
+  linear_combination (norm := grind only)
     (t - (s.flag v).w / 2) * h +
     (U - t - (s.flag v).w / 2) * head_len s σ O (basisA_head s v σ) +
     (s.flag v).w * seg_len s v σ O
 
 lemma flagH_front {U t : ℝ} (h : t + (s.flag v).w / 2 ≤ U)
     (i j : Coord s.m) (hij : front j < front i) : flagH s U t v i ≤ flagH s U t v j := by
+  -- The heights along the ordered rows are U, then t + w/2, then t - w/2.
+  have hw := div_nonneg (s.flag v).w_nonneg zero_le_two
+  have hle := (sub_le_self t hw).trans (le_add_of_nonneg_right hw)
   rcases i with i | i <;> rcases j with j | j
   · exact le_rfl
   · exact (front_lt i j).not_gt hij |>.elim
-  · fin_cases i <;> simp [flagH] <;> linarith [(s.flag v).w_nonneg]
+  · fin_cases i
+    · exact h
+    · exact hle.trans h
   · have hji : j < i := Nat.lt_of_add_lt_add_left hij
-    rw [show i = 1 by omega, show j = 0 by omega]
-    simp [flagH]
-    linarith [(s.flag v).w_nonneg]
+    obtain ⟨rfl,rfl⟩ := (show ∀ i j : Fin 2, j < i → i = 1 ∧ j = 0 by decide) i j hji
+    exact hle
 
 lemma exists_mix (U t : ℝ) (ht : 0 ≤ t - (s.flag v).w / 2) (hu : t + (s.flag v).w / 2 ≤ U) (w : ℝ) :
     ∃ V : (Act.mix s U t v).Vol w,
@@ -543,7 +548,7 @@ lemma pred_negative (U t : ℝ) (O : Orth back ((backward s n B).map (emb σ))) 
   rw [vol_zero (det_map _ (backward_det s n B) σ), Fintype.sum_sum_type] at h
   rw [sent, ← O.initial Sum.inr Sum.inr_injective, Fintype.sum_sum_type]
   · simp only [pureH, Sum.elim_inl, Sum.elim_inr, ← Finset.mul_sum]
-    linear_combination -U * h
+    linear_combination (norm := grind only) -U * h
   · rintro i (j | j) hj
     · exact back_lt j i
     · exact (hj ⟨j, rfl⟩).elim
@@ -596,7 +601,7 @@ lemma vol_smul {i j : Type*} [Fintype i] [Fintype j] [DecidableEq i]
     log_mul (pow_ne_zero _ (pow_ne_zero _ (norm_ne_zero_iff.mpr hz)))
       (norm_ne_zero_iff.mpr h), log_pow, log_pow, vol]
   push_cast
-  ring
+  grind only
 
 lemma exists_sent_le (u ε : ℝ) (he : 0 < ε) :
     ∃ n : ℕ, 0 < n ∧ ∃ B,
@@ -620,7 +625,7 @@ lemma exists_sent_le (u ε : ℝ) (he : 0 < ε) :
   rw [Finset.sum_sub_distrib, Finset.sum_neg_distrib, sum_localJ, Finset.sum_const,
     Finset.card_univ, Embeddings.card, nsmul_eq_mul] at hk
   rw [← Finset.mul_sum]
-  linear_combination hk
+  linear_combination (norm := grind only) hk
 
 /-- Archimedean cost of the negative move. -/
 public lemma exists_neg (U t ε : ℝ) (htu : t ≤ U) (he : 0 < ε) :

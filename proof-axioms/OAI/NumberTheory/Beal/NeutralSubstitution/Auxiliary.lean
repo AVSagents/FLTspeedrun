@@ -114,7 +114,10 @@ lemma flagBox_cross {F : Flag} {D : Band} {v : FinPlace K} {x : Row K}
   have : F.cross x = c 1 := by
     have hd := flagBox_det (K := K) F D
     simp [hx, Flag.cross, flagBox, Fin.sum_univ_two, Flag.α, Box.det] at hd ⊢
-    linear_combination c 1 * hd
+    -- The first row pairs to zero with itself, and the second pairs to det F.
+    rw [mul_add, mul_add, add_sub_add_comm, mul_left_comm _ (c 0), mul_left_comm _ (c 0),
+      mul_comm _ (F.mat 0 0 : K), sub_self, zero_add, mul_left_comm _ (c 1),
+      mul_left_comm _ (c 1), ← mul_sub, hd, mul_one]
   rw [this]
   exact hc 1
 
@@ -151,11 +154,9 @@ lemma eventually_loose_box :
       w := ![2 * log v.resPrime.val, 0] }
   refine ⟨B, ?_, ?_, by simp [B, Box.vol, Fin.sum_univ_two], ?_⟩
   · fin_cases i <;> simpa [Box.UnitDet, Box.det, B] using hv (φ v)
-  · intro j
-    fin_cases j
-    · refine ⟨((v.resPrime.val : K)⁻¹)^2, ?_⟩
-      simp [v.abv_resPrime, B, two_mul, exp_add, sq, exp_log (prime_pos _)]
-    · exact ⟨1, by simp [B]⟩
+  · refine Fin.forall_fin_two.mpr
+      ⟨⟨((v.resPrime.val : K)⁻¹)^2, ?_⟩, ⟨1, by simp [B]⟩⟩
+    simp [v.abv_resPrime, B, two_mul, exp_add, sq, exp_log (prime_pos _)]
   · rintro x ⟨c, hc, rfl⟩
     refine ⟨c 0, c 1 • B.b 1, hc 0, ?_, fun j => by rw [Fin.sum_univ_two]; rfl⟩
     intro j
@@ -260,8 +261,7 @@ lemma admits_one (hpnt : PrimeEstimate.Result) {d : ℝ} (hd : d < s.band.width)
       0 - (2 * (1 / s.band.lo - exp g / s.band.hi) +
         (1 - exp g) * flagTotal s S) / 2 < -exp g * d := by
     refine ContinuousAt.eventually_lt (by fun_prop) (by fun_prop) ?_
-    simp [Band.width] at hd ⊢
-    linarith
+    simpa [Band.width, neg_mul, mul_div_cancel_left₀] using neg_lt_neg hd
   filter_upwards [eventually_nhdsWithin_of_eventually_nhds
     (hnear.and (gt_mem_nhds s.band.len_pos))]
     with g hg'
@@ -272,9 +272,12 @@ lemma admits_one (hpnt : PrimeEstimate.Result) {d : ℝ} (hd : d < s.band.width)
   filter_upwards [hlim.eventually_le_const hg'.1,
     tendsto_exp_atTop.eventually (eventually_ge_atTop B)] with t ht hB
   refine h _ hB _ ?_
-  rw [logBand_lo, logBand_hi]
-  field_simp at ht ⊢
-  linarith
+  -- Normalize the bound by the lower endpoint. The flag cost depends only on g.
+  rw [← div_le_div_iff_of_pos_right (exp_pos t), logBand_lo, logBand_hi, sub_div,
+    div_right_comm _ 2, add_div, mul_div_assoc, mul_div_right_comm (_ - _), sub_div,
+    div_self (exp_pos t).ne', mul_div_cancel_right₀ _ (exp_pos t).ne', neg_mul, neg_div,
+    mul_div_right_comm _ d, mul_div_cancel_right₀ _ (exp_pos t).ne', ← neg_mul]
+  exact ht
 
 end
 
@@ -335,7 +338,9 @@ lemma Admits.rowHeight_upper (hx : Admits s φ S d D x) (hd : 0 ≤ d)
   refine (hx.height_estimate _ hx.flag_sup).trans ?_
   rw [mul_add, flagTotal, Finset.mul_sum]
   apply add_le_add
-  · linarith [mul_nonneg D.hi_pos.le hd]
+  · rw [mul_left_comm D.lo]
+    exact (add_le_of_nonpos_left (mul_nonpos_of_nonpos_of_nonneg
+      (neg_nonpos.mpr D.hi_pos.le) hd)).trans (mul_le_mul_of_nonneg_left hden zero_le_two)
   · exact Finset.sum_le_sum fun _ _ => (mul_left_comm ..).le
 
 /-- The height controls local proximity to any fixed flag not on the row's line. -/
@@ -397,7 +402,8 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     intro v hv
     dsimp only [f, signed]
     split
-    · refine (hx.flag_sup v hv).trans (le_add_of_le_of_nonneg (by linarith) ?_)
+    · rw [neg_div, neg_mul_neg]
+      refine (hx.flag_sup v hv).trans (le_add_of_nonneg_right ?_)
       exact div_nonneg (add_nonneg hn (hc v)) v.place.weight_pos.le
     · rename_i hne
       refine (hc' v x hne).trans (add_le_add_left ?_ _)
@@ -410,7 +416,8 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     dsimp only [f]
     rw [mul_add, mul_div_cancel₀ _ v.place.weight_pos.ne', mul_left_comm]
   simp only [hfv, Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, nsmul_eq_mul] at hh
-  linarith [mul_le_mul_of_nonneg_left hrx D.pos.le, mul_le_mul_of_nonneg_right D.lt.le hd]
+  linarith only [hh, hn, hden, mul_le_mul_of_nonneg_left hrx D.pos.le,
+    mul_le_mul_of_nonneg_right D.lt.le hd]
 
 /-- A good band: there is a basis of admissible rows. -/
 def HasBasis (d : ℝ) (D : Band) : Prop :=
@@ -424,11 +431,9 @@ lemma hasBasis_of_ne {y : Row K} (hx : Admits s φ S d D x) (hy : Admits s φ S 
     rintro a rfl
     have ha : a ≠ 0 := by rintro rfl; exact hy.ne (zero_smul ..)
     exact hne (rowHeight_smul ha hx.ne).symm
-  refine ⟨basisOfLinearIndependentOfCardEqFinrank h (by simp [Row]), fun i => ?_⟩
+  refine ⟨basisOfLinearIndependentOfCardEqFinrank h (by simp [Row]), ?_⟩
   rw [coe_basisOfLinearIndependentOfCardEqFinrank]
-  fin_cases i
-  · exact hx
-  · exact hy
+  exact Fin.forall_fin_two.mpr ⟨hx, hy⟩
 
 variable {s φ S} in
 private lemma overlap {y : Row K} (hd : 0 ≤ d) {g : ℝ} (hg : 0 < g) {b : ℝ} (hb : 0 < b)
@@ -438,7 +443,9 @@ private lemma overlap {y : Row K} (hd : 0 ≤ d) {g : ℝ} (hg : 0 < g) {b : ℝ
   apply hasBasis_of_ne (hx.restrict hd _) (hy.restrict hd _) hne
   all_goals
     simp only [Band.le_iff, logBand_lo, logBand_hi, ← exp_add, exp_le_exp]
-    constructor <;> linarith
+  · refine ⟨le_add_of_nonneg_right hg.le, ?_⟩
+    rw [add_left_comm g t, hbg, add_comm]
+  · exact ⟨le_rfl, add_le_add_left ((le_add_of_nonneg_right hg.le).trans_eq hbg) _⟩
 
 lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     ∀ᶠ d in 𝓝[<] s.band.width,
@@ -448,12 +455,14 @@ lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v)
   filter_upwards [self_mem_nhdsWithin,
     mem_nhdsWithin_of_mem_nhds (lt_mem_nhds s.band.width_pos),
     mem_nhdsWithin_of_mem_nhds (lt_mem_nhds
-      (show 2 * s.band.width - ρ < s.band.width by linarith))]
+      (show 2 * s.band.width - ρ < s.band.width by
+        rw [sub_lt_iff_lt_add, two_mul]
+        exact add_lt_add_right hr _))]
     with d hd hd₀ hd'
   change 0 < d at hd₀
   change 2 * s.band.width - ρ < d at hd'
   let a := ρ + d - 2 * s.band.width
-  have ha : 0 < a := by unfold a; linarith
+  have ha : 0 < a := sub_pos.mpr (sub_lt_iff_lt_add'.mp hd')
   obtain ⟨b, hb, hb', had⟩ : ∃ b : ℝ, ∃ hb : 0 < b, b < s.band.len ∧
       ∀ᶠ t in atTop, ∃ x, Admits s φ S d (logBand hb t) x := by
     obtain ⟨b, hb, hb'⟩ := ((admits_one s φ S hpnt hd).and
@@ -479,17 +488,19 @@ lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v)
   have ht₁ n := ht₀ (t' n) (ht.trans (le_add_of_nonneg_right (by positivity)))
   choose x hx using (fun n => (ht₁ n).1)
   by_contra! hbad
+  -- If every overlap failed, adjacent rows would all have equal height.
   have heq (n : ℕ) (hn : n ≤ N) : rowHeight (x 0) = rowHeight (x n) := by
     induction n with
     | zero => rfl
     | succ n ih =>
-      apply (ih (by omega)).trans
+      apply (ih (Nat.le_of_succ_le hn)).trans
       by_contra hne
       have hn' : t' (n+1) = t' n + g := by simp [t', add_mul, add_assoc]
       have hy := hx (n+1)
       rw [hn'] at hy
       apply hbad ⟨n, hn⟩
       simpa only [t', add_assoc] using overlap hd₀.le hg hb (add_halves _) (hx n) hy hne
+  -- Compare the first upper bound with the exponentially growing lower bound.
   have hhi := (hx 0).rowHeight_upper hd₀.le (ht₁ 0).2
   apply (mul_lt_mul_of_pos_left hN (exp_pos t)).not_ge
   calc
@@ -500,7 +511,7 @@ lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v)
       rw [← heq N le_rfl]
       exact add_le_add (mul_le_mul_of_nonneg_left hhi (by positivity))
         ((le_abs_self _).trans (le_mul_of_one_le_left (abs_nonneg _) (one_le_exp_iff.mpr ht')))
-    _ = exp t * U := by simp [U, t']; ring
+    _ = exp t * U := by simp [U, t', mul_add, mul_left_comm]
 
 end
 
@@ -534,6 +545,6 @@ theorem auxiliary (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w 
   refine ⟨⟨_, hc, χ, hχ⟩, fun i => (ht i).1.trans
     ((lt_add_one _).le.trans (add_one_le_exp _)), fun i => ?_⟩
   change exp _ / (exp g * exp (t i)) = _
-  field_simp
+  rw [← div_div, div_right_comm, div_self (exp_pos _).ne', one_div]
 
 end OAI.NumberTheory.Beal.NeutralSubstitution

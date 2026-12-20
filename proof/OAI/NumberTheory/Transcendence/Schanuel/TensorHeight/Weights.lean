@@ -36,7 +36,8 @@ def WeightedPrices.bank (P : WeightedPrices K S I) (b : I → ℝ) : Submonoid (
     rintro ⟨⟨n, x⟩, j⟩ ⟨⟨m, y⟩, k⟩ ⟨h, hx⟩ ⟨g, hy⟩
     refine ⟨fun i => ?_, ?_⟩
     · simp only [Prod.fst_mul, Prod.snd_mul, toAdd_mul, Int.cast_add, Nat.cast_add]
-      linarith only [h i, g i, (P.price i).mul_le x y]
+      rw [add_mul]
+      exact P.add_bills (h i) (g i)
     · simp_all
 
 /-- Payouts from an inventory, at a given length. -/
@@ -100,7 +101,7 @@ theorem stock [Finite S] {A : Alpha K S} (hf : A.Finite)
     obtain ⟨s, fs, t⟩ := cash (δ:=δ) (c:=c) hn h (le_add_of_nonneg_left (by positivity))
     simp only [← mul_assoc (m:ℝ), ← Nat.cast_mul] at g
     obtain ⟨u, fu, k⟩ := cash (δ:=δ) (c:=0) (Nat.mul_pos hm hn) g
-      (by rw [Nat.cast_mul, add_zero]; exact le_of_eq (by ring))
+      (by rw [Nat.cast_mul, add_zero, mul_comm _ (m:ℝ), ← mul_assoc])
     have B := batch P b a δ
     refine ⟨s ∪ u, fs.union fu, B.allpowers (B.mono t Set.subset_union_left le_rfl) hm ?_⟩
     exact B.mono k Set.subset_union_right le_rfl
@@ -144,27 +145,40 @@ theorem redeem [Finite S] {A : Alpha K S} (hf : A.Finite)
       ∀ᶠ n in atTop,
         DualBound (Words A n) (c*n) (ε/2*n) (r.obj ^ n) →
         DualBound (Words B n) (c*n) (ε*n) (r.obj ^ n) := by
-  have hd : 0 < ε/8 := by positivity
+  have hd := half_pos (half_pos (half_pos he))
   obtain ⟨M, fg, ok, d, stock⟩ := stock hf hb hd
   obtain ⟨B, fb, cheap, bank⟩ := withdraw fg ok
   refine ⟨B, fb, cheap, ?_⟩
-  have large (x : ℝ) : ∀ᶠ n : ℕ in atTop, x < n*(ε/8) :=
+  have large (x : ℝ) : ∀ᶠ n : ℕ in atTop, x < n*(ε/2/2/2) :=
     (tendsto_natCast_atTop_atTop.atTop_mul_const hd).eventually (eventually_gt_atTop _)
   filter_upwards [large (-d), large (d + bits (LocalIndex K))] with n h1 h2
+  -- Half the budget goes to the original ticket. Each of the two additional
+  -- charges, even with the cost of specifying a place, fits in one quarter.
+  let fee := n * (ε/2/2/2) + d
+  have full : fee + bits (LocalIndex K) < n * (ε/2/2) := by
+    unfold fee
+    rw [add_assoc]
+    exact (add_lt_add_right h2 _).trans_eq (by rw [← mul_add, add_halves])
+  have small : fee < n * (ε/2/2) :=
+    (le_add_of_nonneg_right (bits_nonneg _)).trans_lt full
+  have two : fee + fee < n * (ε/2) :=
+    (add_lt_add small small).trans_eq (by rw [← mul_add, add_halves])
   let := Fintype.ofFinite r.X
   rw [← r.power_obj]
   intro t
   apply Tests.ticket (L := r.lay.pow n) (t := tpow r.val n)
-  rw [show ε*n = ε/2*n + ε/2*n by ring]
+  rw [show ε*n = ε/2*n + ε/2*n by rw [← add_mul, add_halves]]
   refine (t _ _ _ rfl).trans (fun w hw => ?_)
   have g := stock n _ hw (r.lay.pow n) w rfl
-  refine (g.exit (by linarith only [h1])
+  refine (g.exit (neg_le_iff_add_nonneg.mp h1.le)
     (mul_nonneg hc.le (Nat.cast_nonneg n)) ?_
     (fun y j hy _ hj => bank n y j hy hj)).mono
     Set.Subset.rfl le_rfl ?_
-  · rw [bits_fun, Nat.card_fin]
-    linarith only [mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg n) room,
-      h2, bits_nonneg (LocalIndex K)]
-  · linarith only [h2, bits_nonneg (LocalIndex K)]
+  · rw [bits_fun, Nat.card_fin, add_assoc ((n:ℝ)*a), mul_comm c, mul_left_comm (2:ℝ)]
+    have total := mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg n) room
+    rw [mul_add, mul_add, mul_add] at total
+    exact (add_lt_add_left (add_lt_add_left (add_lt_add_right two _) _) _).trans_le total
+  · rw [add_comm (bits (LocalIndex K)), mul_comm (ε/2)]
+    exact ((add_lt_add small full).trans_eq (by rw [← mul_add, add_halves])).le
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

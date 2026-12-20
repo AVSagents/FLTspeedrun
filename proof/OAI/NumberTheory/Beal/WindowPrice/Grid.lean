@@ -184,7 +184,7 @@ lemma gridOffset_line (i : D) (f : Fiber n i) (j : Fin (n+1)) :
     gridOffset (line i (j, f)) = gridOffset (line i (0, f)) - j.val := by
   simp only [gridOffset, Fintype.sum_eq_add_sum_subtype_ne _ i, coord, other, Fin.val_zero,
     Nat.cast_zero]
-  ring
+  rw [sub_zero, sub_add_eq_add_sub, ← add_sub_assoc]
 
 variable (g : Factor)
 
@@ -199,7 +199,7 @@ private lemma factor_line (i : D) (f : Fiber n i) (j : Fin (n+1)) :
       (P.factor g (line i (0, f))).val * ratio (P.base i) ^ j.val := by
   simp only [factor, Positive.val_mul, ratioProd, Fintype.prod_eq_mul_prod_subtype_ne _ i,
     coord, other, Fin.val_zero, pow_zero, one_mul]
-  ring
+  rw [mul_comm (ratio _ ^ _), mul_assoc]
 
 /-- Dilated solo (also stretches bands inversely). -/
 def stretch : Mux K A Unit D 1 := P.scale g.val g.val⁻¹ (inv_pos.mpr g.property)
@@ -263,8 +263,7 @@ lemma fee_grid (n : ℕ) :
   have pos : 0 < ∑ j : Fin (n+1), ratio (P.base i) ^ j.val :=
     Finset.sum_pos (fun _ _ => pow_pos (ratio_pos _) _) Finset.univ_nonempty
   rw [eq, ← Finset.mul_sum, mul_assoc, mul_div_cancel₀ _ pos.ne']
-  simp [grid, stretch, weight, div_eq_mul_inv]
-  ring
+  simp [grid, stretch, weight, div_eq_mul_inv, mul_assoc, mul_left_comm, mul_comm]
 
 omit [DecidableEq D] in
 lemma Match.limit_gridFee [Nonempty X] {t : Test K A} (hm : P.Match t) :
@@ -281,7 +280,8 @@ lemma Match.limit_gridFee [Nonempty X] {t : Test K A} (hm : P.Match t) :
       div_right_comm (P.base i).lo, div_self (P.base i).pos.ne']
   rw [show (Cmd.win (P.win i) (P.base i)).fee =
       P.weight i * (psi q + (P.win i).rms) / (1-q)⁻¹ by
-        simp only [Cmd.fee, width, weight, div_inv_eq_mul, q, ratio]; ring]
+        simp only [Cmd.fee, width, weight, div_inv_eq_mul, q, ratio]
+        rw [← mul_div_assoc, mul_div_right_comm, mul_right_comm]]
   exact tendsto_const_nhds.div lim (inv_ne_zero (sub_pos.mpr (ratio_lt _)).ne')
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux

@@ -59,18 +59,20 @@ private def derivation {p : Nat.Primes} (P : Prism p K) : Jet p.val where
     rw [show ((x*y:PadicAlgCl p):ℂ_[p]) = _ from map_mul (algebraMap _ ℂ_[p]) x y]
     simpa using! P.D_mul x y
 
-private theorem row (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) :
-    ∃ r x : ℂ_[v.resPrime], r ≠ 0 ∧ ‖r‖ ≤ 1 ∧ -log ‖r‖ = s.δ v ∧
-      ‖x‖ ≤ exp (-(s.flag v).c) ∧ ‖P.D x‖ ≤ exp (-(s.flag v).d) ∧
-      (∀ τ, emb v τ (hot s v τ) = r) ∧
-      ∀ τ, emb v τ (cold s v τ) = r*x := by
+/-- Work in the common coordinates of the row. The hot coefficient is the
+pivot r and the cold coefficient is the product of r and the slope x. -/
+private theorem withRow (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) {Q : Prop}
+    (step : ∀ r x : ℂ_[v.resPrime], r ≠ 0 → ‖r‖ ≤ 1 → -log ‖r‖ = s.δ v →
+      ‖x‖ ≤ exp (-(s.flag v).c) → ‖P.D x‖ ≤ exp (-(s.flag v).d) →
+      (∀ τ, emb v τ (hot s v τ) = r) →
+      (∀ τ, emb v τ (cold s v τ) = r*x) → Q) : Q := by
   let y : Fin 2 → K := fun i => s.x i
   let f := s.flag v
   let e := emb v 1
   have norm_e (x : K) : ‖e x‖ = v.abv x := by simp [e, emb_apply]
   have ne : f.pivot y ≠ 0 := (s.fits v).1
   have k (τ) (i) : emb v τ (s.L (s.slot τ) i) = e (y i) := by simp [s.slot_eq, emb_apply, e, y]
-  refine ⟨e (f.pivot y), e (f.slope y), (map_ne_zero e).mpr ne, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine step (e (f.pivot y)) (e (f.slope y)) ((map_ne_zero e).mpr ne) ?_ ?_ ?_ ?_ ?_ ?_
   · rw [norm_e]; exact (f.abv_pivot_le ..).trans (max_le (v.abv_le_one _) (v.abv_le_one _))
   · rw [norm_e]; exact (s.fits v).delta_eq.symm
   · rw [norm_e]; exact (s.fits v).abv_slope
@@ -91,7 +93,8 @@ private theorem atLeast {p : Nat.Primes} (P : Prism p K) {t : P.R} (ht : P.isTei
 
 theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) :
     Nonempty (Clearing s v P) := by
-  obtain ⟨r, x, nr, hr, wr, hx, hdx, er, ex⟩ := row s v P
+  refine withRow s v P fun r x nr hr wr hx hdx er ex => ?_
+  -- Choose y small enough to clear both derivative values simultaneously.
   have hx' : ‖x‖ ≤ 1 := hx.trans (exp_le_one_iff.mpr (neg_nonpos.mpr (s.flag v).c_nonneg))
   obtain ⟨y, hp, hy⟩ := NormedField.exists_norm_lt ℂ_[v.resPrime]
     (lt_min (exp_pos (s.flag v).d) (one_div_pos.mpr (show 0 < 1 + ‖P.D r‖ from by positivity)))
@@ -100,7 +103,7 @@ theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) 
   have hy' : ‖y‖ ≤ 1 := hyr.trans (div_le_self zero_le_one (by simp))
   have ey : ‖y‖ = exp (-Z) := by rw [show -Z = log ‖y‖ from neg_neg _, exp_log hp]
   rw [ey, exp_le_exp] at hys
-  have shift : 0 ≤ Z + (s.flag v).d := by linarith only [hys]
+  have shift : 0 ≤ Z + (s.flag v).d := neg_le_iff_add_nonneg'.mp hys
   have sm {a : ℂ_[v.resPrime]} {c : ℝ} (ha : ‖a‖ ≤ exp (-c)) : ‖y*a‖ ≤ exp (-(Z+c)) := by
     simpa only [norm_mul, neg_add, exp_add, ← ey] using mul_le_mul_of_nonneg_left ha hp.le
   have hxy : ‖y * P.D x‖ ≤ 1 := (sm hdx).trans (exp_le_one_iff.mpr (neg_nonpos.mpr shift))
@@ -142,6 +145,7 @@ theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) 
   · intro τ
     simpa [sq z, mul_assoc, mul_comm a, ← mul_sub] using dvd_mul_of_dvd_right (dv τ) _
   · intro τ
+    -- Multiply the slope congruence by z and substitute the cleared pivot a.
     let t := t₀ + P.xi 0 * t₁
     have h : P.eta (branch v 0 τ)^2 ∣ z * P.of (cold s v τ) - P.of (hot s v τ) * t :=
       P.clear _ _ _ x y hx' hy' hxy ((ex τ).trans (by rw [← er τ]; rfl))

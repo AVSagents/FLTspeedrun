@@ -77,13 +77,17 @@ theorem valid_root (r : Run s C D g ε) : r.Valid 0 r.root where
   rebate j := Empty.elim j
   moment := by simp [mgf, root, Frame.root]
 
+-- Each edge adds at most one unit of error on the scale g.r 1.
 private theorem deviation {x y b : ℝ} (hx : |x - b| ≤ l * g.r 1)
-    (hy : |y| ≤ g.r 1) : |x + y - b| ≤ (↑(l+1 : ℕ) : ℝ) * g.r 1 := by grind
+    (hy : |y| ≤ g.r 1) : |x + y - b| ≤ (↑(l+1 : ℕ) : ℝ) * g.r 1 := by
+  rw [add_sub_right_comm, Nat.cast_succ, add_mul, one_mul]
+  exact (abs_add_le ..).trans (add_le_add hx hy)
 
 lemma ix_step {n : ℕ} (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l)) {m : ℕ} (i : Letter m) :
     n + inc i ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * (l+1)) := by
-  have : inc i ≤ 2 := by cases i <;> simp [inc]
-  grind
+  have hi : inc i ≤ 2 := by cases i <;> simp [inc]
+  rw [Nat.mul_add, Nat.mul_one, ← Nat.add_assoc]
+  exact ⟨hn.1.trans (Nat.le_add_right ..), Nat.add_le_add hn.2 hi⟩
 
 variable {r : Run s C D g ε} {x : Node K A J} [Fintype A] [DecidableEq A]
 

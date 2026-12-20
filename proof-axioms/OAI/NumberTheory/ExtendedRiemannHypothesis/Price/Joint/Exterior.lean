@@ -76,20 +76,31 @@ lemma exists_level (Q : ℕ) (hq : 0 < Q) {d c : ℝ} (h : |c| < d * log Q) :
   obtain ⟨k, hk, hm⟩ := Finset.exists_max_image (Finset.range (Q + 1))
     (fun k => d * log (Q.choose k) - c * k) (by simp)
   rw [Finset.mem_range] at hk
+  -- At a maximum each change in log dimension is bounded by c times the step.
+  have step (m : ℕ) (hmQ : m ≤ Q) :
+      d * (log (Q.choose m) - log (Q.choose k)) ≤ c * ((m : ℝ) - k) := by
+    rw [mul_sub, mul_sub, sub_le_iff_le_add, sub_add_eq_add_sub, add_comm (c * _),
+      ← sub_add_eq_add_sub, ← sub_le_iff_le_add]
+    exact hm m (Finset.mem_range.mpr (Nat.lt_succ_of_le hmQ))
   have h₁ : k ≠ 0 := by
     rintro rfl
-    exact (abs_lt.mp h).2.not_ge (by simpa [sub_nonpos] using hm 1 (by simp [hq]))
+    exact (abs_lt.mp h).2.not_ge (by simpa using step 1 hq)
   have h₂ : k ≠ Q := by
-    intro hkQ; subst k
-    have := hm (Q - 1) (by rw [Finset.mem_range]; omega)
-    rw [Nat.choose_symm (by omega : 1 ≤ Q), Nat.choose_one_right, Nat.choose_self,
-      Nat.cast_sub (by omega : 1 ≤ Q), Nat.cast_one, log_one] at this
-    linarith only [this, (abs_lt.mp h).1]
+    intro hQ; subst k
+    have hlast := step (Q - 1) (Nat.sub_le ..)
+    rw [Nat.choose_symm hq, Nat.choose_one_right, Nat.choose_self, Nat.cast_sub hq,
+      Nat.cast_one, log_one, sub_zero, sub_right_comm, sub_self, zero_sub, mul_neg,
+      mul_one] at hlast
+    exact (neg_lt.mp (abs_lt.mp h).1).not_ge hlast
   obtain ⟨b,rfl⟩ := Nat.exists_eq_succ_of_ne_zero h₁
-  have u := hm (b+2) (by rw [Finset.mem_range]; omega)
-  have l := hm b (by rw [Finset.mem_range]; omega)
-  push_cast at u l
+  have hb : b + 2 ≤ Q := lt_of_le_of_ne (Nat.le_of_lt_succ hk) h₂
   simp only [Nat.card_eq_fintype_card, card_level]
-  exact ⟨b, by omega, by linarith only [u], by linarith only [l]⟩
+  refine ⟨b, hb, ?_, ?_⟩
+  · have := step ((b+1).succ) hb
+    rw [Nat.cast_succ, add_sub_cancel_left, mul_one] at this
+    exact this
+  · have := step b (Nat.le_of_succ_le (Nat.le_of_succ_le hb))
+    rw [Nat.cast_succ, ← sub_sub, sub_self, zero_sub, mul_neg, mul_one] at this
+    exact this
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

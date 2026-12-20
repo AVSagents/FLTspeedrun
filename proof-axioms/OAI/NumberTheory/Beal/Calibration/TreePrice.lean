@@ -22,7 +22,7 @@ lemma denom_pos (A : Type) [Fintype A] [Nonempty A] : 0 < r.denom A :=
   mul_pos (mul_pos r.fam.angle.omega_pos (Nat.cast_pos.mpr r.q_pos)) (by positivity)
 
 lemma width_add (n k : ℕ) : (r.fam.leaf (n + k)).width = (r.fam.leaf n).width + k * log D := by
-  rw [r.good.width_eq, r.good.width_eq n, Nat.cast_add]; ring
+  rw [r.good.width_eq, r.good.width_eq n, Nat.cast_add]; grind only
 
 lemma root_gap : -g.r (-10000) ≤ r.gap r.root := by
   rw [gap, le_sub_iff_add_le, price, le_div_iff₀ (r.denom_pos Unit)]
@@ -33,7 +33,7 @@ lemma root_gap : -g.r (-10000) ≤ r.gap r.root := by
   rw [SweepData.test, hs, Packet.markers_zero, zero_add]
   refine Eq.trans_le ?_ hx
   simp only [root, Frame.pred_root, denom, Fintype.card_unit, Nat.cast_one]
-  ring
+  grind only
 
 variable [Fintype A] [DecidableEq A] [Fintype J]
 
@@ -68,7 +68,7 @@ private lemma step (w : A → ℕ) (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r
   rw [net, le_sub_iff_add_le, ← Finset.expect_mul, Finset.expect_sub_distrib, Fintype.expect_const]
   refine Eq.trans_le ?_ h
   rw [basic, Nat.cast_pow, log_pow]
-  ring
+  grind only
 
 private lemma div_transfer' {a b c d : ℝ} (hd : 0 < d) (h : a ≤ b + d * c) : a / d - c ≤ b / d := by
   rw [sub_le_iff_le_add]
@@ -82,6 +82,8 @@ private lemma net_le_basic (w : A → ℕ) (hh : ∀ i, x.f.h i ≤ g.r 500000) 
   rw [denom, mul_assoc (_ * _) (Fintype.card A : ℝ), Fintype.card_mul_expect]
   exact r.width.reserve _ _ _ _ _ hh _ (pow_ne_zero _ hD)
 
+-- An X letter takes two width steps. At the intermediate width,
+-- dropping the reserve takes the net price to a basic price at least as large.
 private lemma net_lower (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) (i : Letter s.m) :
     r.price x + ((𝔼 a, x.f.h a) * finrank ℚ K * shift D i - 2 * g.r (-10000)) ≤
       r.net x (fun a => x.ix a + inc i) := by
@@ -91,11 +93,11 @@ private lemma net_lower (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) (i
   | inl _ =>
     refine le_trans ?_ (r.step x (fun a => x.ix a + 1) hx hh)
     simp only [shift, inc, Sum.elim_inl, Nat.cast_ofNat]
-    linear_combination h₁.trans (r.net_le_basic x _ hh)
+    linear_combination (norm := grind only) h₁.trans (r.net_le_basic x _ hh)
   | inr _ =>
     refine le_trans ?_ h₁
     simp only [shift, inc, Sum.elim_inr, Nat.cast_one]
-    linear_combination g.r_pos (-10000)
+    linear_combination (norm := grind only) g.r_pos (-10000)
 
 lemma idle_lower (l : ℕ) (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) :
     r.refPrice x - Fintype.card (Letter s.m) * (2 * g.r (-10000)) ≤
@@ -138,10 +140,12 @@ private lemma slope_b (hx : r.Valid l x) :
   simp only [snap, Width.Family.packet_leaf, inc, Sum.elim_inl, r.width_add,
     Finset.expect_add_distrib, Fintype.expect_const, hx.scale, ← Finset.mul_expect,
     Nat.cast_ofNat]
-  ring
+  grind only
 
 variable (a : Move s D)
 
+-- The 4 log D correction in slope_b cancels the same term in sum_row.
+-- What remains is the price at the parent plus the charge of this move.
 private theorem pred_bridge [IsGalois ℚ K] (hx : r.Valid l x) :
     Fintype.card (Letter s.m) *
       ((r.child l x a).f.pred (g.r 200000) + r.gap x) =
@@ -151,7 +155,7 @@ private theorem pred_bridge [IsGalois ℚ K] (hx : r.Valid l x) :
   rw [Frame.pred_tensor, slope_b hx, a.sum_row, a.sum_slope]
   rw [refPrice, Move.charge, State.band, Band.len_scale]
   simp only [Move.frame, snap]
-  split <;> ring
+  split <;> grind only
 
 variable (r l x)
 
@@ -231,7 +235,7 @@ theorem bare_exact (hx : r.Chosen l x) (hm : a.mark = true) (hy : r.Valid (l+1) 
   refine le_trans (mul_le_mul_of_nonneg_left (h.trans (add_le_add hp le_rfl)) (by positivity)) ?_
   apply le_of_eq
   rw [show (r.snap l x).top = g.r 200000 from rfl]
-  ring
+  grind only
 
 end Run
 end OAI.NumberTheory.Beal.Calibration.Tree

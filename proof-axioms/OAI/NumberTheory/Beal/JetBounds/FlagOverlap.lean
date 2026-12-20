@@ -39,9 +39,9 @@ theorem gets_all {α : Type*} {S : Finset α} {f : α → BProbe L c.J X}
   classical
   induction S using Finset.induction_on with
   | empty => simpa
-  | insert _ _ _ ih =>
+  | insert i S _ ih =>
     rw [Finset.sup_insert, gets_sup]
-    grind
+    exact ⟨h _ (Finset.mem_insert_self i S), ih fun j hj => h j (Finset.mem_insert_of_mem hj)⟩
 
 theorem gets_pull (hd : 0 ≤ d) {f : ∀ i, X i →+ Y i} (hx : Gets W c d ⊥ x) :
     Gets W c d (G.pull f) x ↔ Gets W c d G (fun i w => f i (x i w)) := by
@@ -107,11 +107,16 @@ theorem by_taps (hd : 0 ≤ d) (hu : 0 ≤ U) (hA : (s.flag v).w/2 ≤ A)
   rw [meet]
   refine Gets.mono ?_ inf_le_right
   rw [taps, gets_sup, gets_sup]
-  refine ⟨?_, gets_listen hd hx (by linarith only [hA, (s.flag v).w_nonneg]) _ ha ?_,
-    gets_listen hd hx (sub_nonneg.mpr hA) _ hb ?_⟩
+  have hw := div_nonneg (s.flag v).w_nonneg zero_le_two
+  -- Reduction commutes with either of the two integral linear forms.
+  have comm (f : Fin 2 → ℤ) (i) (w) :
+      flag (b := b) (s := s) f (reduceTuple _ W x i w) =
+        modO _ ((∑ j, f j • x (.inr j)) i w) := by
+    simp [flag, reduceTuple, zsmul_eq_mul]
+  refine ⟨?_, gets_listen hd hx (add_nonneg (hw.trans hA) hw) _ ha (comm _),
+    gets_listen hd hx (sub_nonneg.mpr hA) _ hb (comm _)⟩
   · refine gets_all (basal hx _) fun i _ => gets_listen hd hx hu _ (hc i) fun _ _ => ?_
     simp [cipher, reduceTuple]
-  all_goals simp [flag, reduceTuple, zsmul_eq_mul]
 
 /-! ## Markers -/
 
@@ -165,8 +170,7 @@ theorem Ready.leafPack [IsGalois ℚ K] {g : Strip b} {t : ℝ}
     rw [a.flat.2 r hr, freq_zero]
     have eq : r ∈ s.band.scale (1/2) (by norm_num) ↔ κ*r ∈ D := by
       rw [Band.mem_scale, Band.mem_scale]
-      have := h.pos
-      rw [show κ*r / (κ/2) = r / (1/2) by field_simp]
+      rw [← mul_one_div κ 2, mul_div_mul_left _ _ h.pos.ne']
     by_cases hm : κ*r ∈ D
     · rw [D.up_of_mem _ _ hm, Band.up_of_mem _ _ _ (eq.mpr hm)]
     rw [D.up_of_notMem _ _ hm, Band.up_of_notMem _ _ _ (mt eq.mp hm)]
@@ -203,10 +207,10 @@ theorem flagOverlap [IsGalois ℚ K] (lower : Lower K)
   refine ⟨v.resPrime.val ^ (e*2), pow_pos v.resPrime.prop.pos _, ?_⟩
   intro κ L hk N _ dvd c d hd
   have sized := ample_rect v.resPrime s.band (add_nonneg hd hu)
-  obtain ⟨b, price, size, _, _, big⟩ := (hg.and (sized.and (ample_ge _ 0 0 (e*2)))).exists
+  obtain ⟨b, price, size, room⟩ := (hg.and (sized.and (ample_ge _ 0 0 (e*2)))).exists
   obtain ⟨T, hr⟩ := hp L hk b
   -- Descend the marker/tap meet to the fixed precision, then raise the floor.
-  have bd := pow_dvd_pow v.resPrime.val big
+  have bd := pow_dvd_pow v.resPrime.val room.2.2
   obtain ⟨Q, hq, ceil⟩ := descend (A := A) (I := c.J) T hu he.le bd
   let R := Q.pull (FlagOverlap.lower dvd)
   have hc : gain s v A (Marker.loss s P) ≤ R.cap := by

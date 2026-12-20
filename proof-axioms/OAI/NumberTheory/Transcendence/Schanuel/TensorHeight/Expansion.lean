@@ -107,7 +107,9 @@ theorem PowerBound.binary [NumberField K] [Places K]
       simpa only [Finset.sum_add_distrib, wt_eq f,
         Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
         using LocalBound.pi (fun i => (e (f.val i)).1)
-    exact (LocalBound.sum each).mono (by linarith only [low])
+    refine (LocalBound.sum each).mono ?_
+    rw [add_right_comm, mul_sub, mul_one]
+    exact add_le_add_left ((add_le_add_right low _).trans_eq (sub_add_cancel ..)) _
   · intro hn k
     have each (f : F) : AtMost (P.price k) (Raw.of (L.pow n) (word f.val)).obj
         (n * (b k - (P.price k).width g) - P.slope k * wt r) := by
@@ -115,6 +117,12 @@ theorem PowerBound.binary [NumberField K] [Places K]
         Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
         mul_sub] using AtMost.pi (fun i => (e (f.val i)).2 k)
     have est := AtMost.sum ((L.supp_pow n).trans hg) each hn
-    linarith only [est, mul_le_mul_of_nonneg_left low ((P.price k).width_nonneg g)]
+    -- Summing a histogram fiber costs at most one bit of width per factor.
+    apply (add_le_add_left est _).trans
+    rw [add_right_comm, sub_add_cancel, mul_sub]
+    exact (add_le_add_right
+      ((mul_le_mul_of_nonneg_left low ((P.price k).width_nonneg g)).trans_eq
+        (mul_comm ..)) _).trans_eq
+      (sub_add_cancel ..)
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

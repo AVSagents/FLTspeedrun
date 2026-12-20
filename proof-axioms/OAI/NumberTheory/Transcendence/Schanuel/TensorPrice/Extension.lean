@@ -32,6 +32,19 @@ lemma AsymptoticSpan.unmap {x : Obj K S} {i : S → S'} {f : S' → S}
   rw [← map_pow] at tn
   exact tn.word_unmap hi
 
+/-- Each packet of length n contains n copies of the spectator and a single
+supply word of length m*n. Exposing this word lets us choose a retraction. -/
+private lemma supply_word {s u : Obj K S'} {f : S → S'} {V : Set (Obj K S)} {m n : ℕ} :
+    (n, u) ∈ Packets ({s} * (Obj.map f '' V)^m) ↔
+      ∃ y ∈ V^(m*n), (s^n * Obj.map f y).Res u := by
+  change (∃ w ∈ ({s} * (Obj.map f '' V)^m)^n, w.Res u) ↔ _
+  rw [mul_pow, Set.singleton_pow, ← pow_mul, ← Set.image_pow]
+  constructor
+  · rintro ⟨_, ⟨_, rfl, _, ⟨y, hy, rfl⟩, rfl⟩, k⟩
+    exact ⟨y, hy, k⟩
+  · rintro ⟨y, hy, k⟩
+    exact ⟨_, Set.mul_mem_mul rfl ⟨_, hy, rfl⟩, k⟩
+
 /-- Pull a transaction back to the original sites.
 The retraction on the supply may depend on the supply word. -/
 lemma AsymptoticOrder.retract {i : S → S'} {A Z : Set (Obj K S)} {Y : Set (Obj K S')}
@@ -52,19 +65,16 @@ lemma AsymptoticOrder.retract {i : S → S'} {A Z : Set (Obj K S)} {Y : Set (Obj
       show b ∘ i = d ∘ r from funext (fun _ => funext (fun j => congrArg r (hf j _)))]
   have hr' := hr.map d
   rw [map_mul] at hr'
-  refine (h _ b m _ hx' _ _ hr').unmap (hed Classical.ofNonempty) fun ⟨n,u⟩ ⟨w,hw,k⟩ => ?_
-  change w.Res (Obj.map d u) at k
-  rw [mul_pow, Set.singleton_pow, ← pow_mul, ← Set.image_pow] at hw
-  obtain ⟨_,rfl,_,⟨y,hy,rfl⟩,rfl⟩ := hw
+  refine (h _ b m _ hx' _ _ hr').unmap (hed Classical.ofNonempty) fun ⟨n,u⟩ packet => ?_
+  change (n, Obj.map d u) ∈ Packets _ at packet
+  obtain ⟨y, hy, k⟩ := supply_word.mp packet
   obtain ⟨j,hj⟩ := g _ _ hy
   have mvd : Obj.map (e j) (Obj.map b y) = Obj.map r (Obj.map (f j) y) := by
     rw [Obj.map_map,Obj.map_map]
     rfl
   have k' := k.map (e j)
   rw [map_mul,map_pow,mvd,Obj.leftInverse_map (hed j),Obj.leftInverse_map (hed j)] at k'
-  refine ⟨_,?_,k'⟩
-  rw [mul_pow,Set.singleton_pow, ← pow_mul, ← Set.image_pow]
-  exact Set.mul_mem_mul rfl ⟨_,hj,rfl⟩
+  exact supply_word.mpr ⟨_, hj, k'⟩
 
 /-- Round-robin balancing. -/
 lemma balance {k m : ℕ} (hk : 0 < k) (w : Fin (k*m) → ℝ) (b M : ℝ) (hw : ∀ i, w i ∈ Set.Icc 0 M)
@@ -80,7 +90,8 @@ lemma balance {k m : ℕ} (hk : 0 < k) (w : Fin (k*m) → ℝ) (b M : ℝ) (hw :
     refine Tuple.monotone_sort w (a := finProdFinEquiv (j.castSucc,i))
       (b := finProdFinEquiv (j.succ,i')) ?_
     change i.val + m*j.val ≤ i'.val + m*(j.val + 1)
-    rw [Nat.mul_add,Nat.mul_one];omega
+    rw [Nat.mul_add, Nat.mul_one, add_comm (m * j.val)]
+    exact (Nat.add_le_add_right i.isLt.le _).trans (Nat.le_add_left _ _)
   have sum : ∑ i', ∑ j, w (e (i',j)) = ∑ a, w a :=
     (Fintype.sum_prod_type (fun p => w (e p))).symm.trans (e.sum_comp _)
   have hm : 0 < (m : ℝ) := Nat.cast_pos.mpr (Nat.zero_lt_of_lt i.isLt)
@@ -142,7 +153,9 @@ lemma stretch_bound (A : Menu K S) (Y : Menu K S') (b : ℝ)
   have tot : ∑ l, p (x l) ≤ m*(k*b) := by
     calc
       _ ≤ ∑ _l : Fin (k*m), b := hj.trans (Finset.sum_le_sum (fun _ _ => hb _ (hw _)))
-      _ = _ := by simp; ring
+      _ = _ := by
+        rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
+          Nat.cast_mul, mul_comm (k:ℝ), mul_assoc]
   obtain ⟨e,he⟩ := balance hk (fun l => p (x l)) _ M (fun l => ⟨p.nonneg _,p.le_pay (hx l)⟩) tot
   -- split into cheap k-bundles
   refine ⟨j,Set.mem_pow_iff_prod.mpr ⟨fun u => ∏ l, x (e (u,l)), fun u =>

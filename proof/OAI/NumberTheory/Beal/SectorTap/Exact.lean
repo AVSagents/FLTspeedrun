@@ -58,9 +58,10 @@ private theorem mask_ub_any (hf : A.Typed c.I f) (d ε : ℝ) (hε : 0 < ε) :
   let g (y : Box S (fun _ : Unit => R+ℓ+ℓ)) := y.val b ()
   refine ⟨Set.range g, Set.finite_range _, ?_⟩
   intro ι u L G _ _ φ hi H _ _ ψ
-  obtain ⟨Y,_,_,B,e,p,k,hs⟩ := exists_cast (c := c) (r := fun _ : Unit => R)
+  refine with_cast (c := c) (r := fun _ : Unit => R)
     L b le_rfl (le_max_right d 0) hR hℓ
-    (hf.post (fun x (_ : Unit) => x)) (fun _ => hR) (fun _ => le_rfl) (fun x _ => hx x)
+    (hf.post (fun x (_ : Unit) => x)) (fun _ => hR) (fun _ => le_rfl) (fun x _ => hx x) ?_
+  intro Y _ _ B e p k hs
   refine (k.ub_of_le fun W z hz => ?_).weaken (Asymptotic.const_le.mpr
     (by rw [mul_comm]; exact (le_div_iff₀ (by norm_num)).mp hsmall))
   rw [World.sees_read (by exact .of_forall fun _ => hf.post _),

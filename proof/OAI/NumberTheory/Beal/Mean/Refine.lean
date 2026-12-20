@@ -30,6 +30,8 @@ public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
     add_mem' := Bdd.add
     smul_mem' := fun c _ h => Bdd.smul h c
   }
+  -- Close the tests under positive real scaling, allowing one fixed error
+  -- for all scales. Dividing by the scale will remove that error.
   let C : PointedCone ℝ V := {
     carrier := {g | ∃ d : ℝ, ∀ t : ℝ, 0 ≤ t → ∃ f ∈ S, ∀ y, f y ≤ t * g.val y + d}
     zero_mem' := ⟨0, fun _ _ => ⟨0, hz, by simp⟩⟩
@@ -41,14 +43,16 @@ public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
       obtain ⟨h,hh,hhh⟩ := ha f hf g hg
       refine ⟨h, hh, fun y => (hhh y).trans ?_⟩
       change _ ≤ t * (a.val y + b.val y) + _
-      linarith only [hfa y, hgb y]
+      rw [mul_add, add_add_add_comm]
+      exact add_le_add (hfa y) (hgb y)
     smul_mem' := by
       rintro ⟨r,hr⟩ g ⟨d,hd⟩
       refine ⟨d, fun t ht => ?_⟩
       obtain ⟨f,hf,hfg⟩ := hd (t*r) (mul_nonneg ht hr)
       refine ⟨f,hf,fun y => ?_⟩
       change _ ≤ t * (r * g.val y) + _
-      grind only
+      rw [← mul_assoc]
+      exact hfg y
   }
   let p : V →ₗ.[ℝ] ℝ := {
     domain := {
@@ -73,7 +77,10 @@ public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
     specialize hfg y
     rw [hg y] at hfg
     rw [div_lt_iff₀ (by simpa using h)] at ht
-    linarith only [hy, ht, hfg]
+    rw [mul_neg, lt_neg] at ht
+    exact ht.not_ge (by
+      rw [add_comm d, neg_add, ← sub_eq_add_neg, sub_le_iff_le_add]
+      exact (neg_le_iff_add_nonneg.mpr hy).trans hfg)
   have hc : ∀ g : V, (∀ y, 0 ≤ g.val y) → g ∈ C := by
     exact fun g hg => ⟨0, fun t ht => ⟨0,hz, fun y => add_nonneg (mul_nonneg ht (hg y)) le_rfl⟩⟩
   have hdense : ∀ g : V, ∃ z : p.domain, z.val + g ∈ C := by
@@ -92,6 +99,8 @@ public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
   }
   refine ⟨m, fun f hf => ?_⟩
   refine (hC _ ?_).trans (eM ⟨f,hb f hf⟩).ge
+  -- Integer multiples follow by addition. For a real scale t, rounding down
+  -- leaves less than one copy of f to absorb into the uniform error d.
   have pow (n : ℕ) : ∃ g ∈ S, ∀ y, g y ≤ n * f y := by
     induction n with
     | zero => exact ⟨0,hz,by simp⟩
@@ -108,9 +117,10 @@ public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
     (mul_le_mul_of_nonneg_left ((neg_le_abs _).trans (hd y))
         (sub_nonneg.mpr (Nat.floor_le ht))).trans
       (mul_le_of_le_one_left ((abs_nonneg _).trans (hd y))
-        (by linarith only [Nat.lt_floor_add_one t]))
+        ((sub_lt_iff_lt_add'.mpr (Nat.lt_floor_add_one t)).le))
   change _ ≤ t * f y + _
-  linarith only [h₁]
+  rw [mul_neg, sub_mul, neg_sub] at h₁
+  exact (sub_le_iff_le_add').mp h₁
 
 end
 
@@ -229,19 +239,25 @@ private theorem barrier (m : ∀ i, Mean (X i)) (B : ∀ i, X i → ℝ) (hb : �
       exact (add_le_add hi hi').trans (add_add_add_comm ..).le
   have hw : ∀ h ∈ S, ∀ ε : ℝ, 0 < ε → ∃ z, 0 ≤ h z + ε := by
     rintro h ⟨-,f,c,b,n,l,r⟩ ε hε
+    -- Choose a point costing less than the mean plus half the error.
+    -- The barrier mean eventually fits in the other half.
     have pick (i) : ∃ x, f i x + B i x < m i (f i) + m i (B i) + ε/2 := by
       by_contra! h
       have hle := (m i).const_le ((b i).add (hb i)) h
       rw [map_add] at hle
-      linarith only [hle,hε]
+      exact (lt_add_of_pos_right _ (half_pos hε)).not_ge hle
     choose x hx using pick
     have bd : ∀ᶠ i in U, f i (x i) + B i (x i) ≤ c+ε := by
       filter_upwards [l, h0.eventually (ge_mem_nhds (half_pos hε))] with i hi hb
-      linarith only [hx i, hi, show m i (B i) ≤ ε/2 from hb]
+      refine (hx i).le.trans ((add_le_add_left (add_le_add hi hb) _).trans_eq ?_)
+      rw [add_assoc, add_halves]
     let z : Space U B := ⟨x,c+ε,bd.mono fun i h =>
       (le_add_of_nonneg_left (n i _)).trans h⟩
     obtain ⟨i,hi,ri⟩ := (bd.and (r z)).exists
-    grind
+    have hf : f i (z.val i) ≤ c + ε := (le_add_of_nonneg_right (hn i _)).trans hi
+    have aux := ri.trans (add_le_add_right hf _)
+    rw [add_left_comm] at aux
+    exact ⟨z, by simpa using aux⟩
   obtain ⟨M,hM⟩ := solve S hz (fun _ h _ h' => ⟨_,ha _ h _ h',fun _ => le_rfl⟩) hw (fun _ h => h.1)
   refine ⟨M, fun f b n g bg r ε hε => ?_⟩
   by_contra h
@@ -252,10 +268,11 @@ private theorem barrier (m : ∀ i, Mean (X i)) (B : ∀ i, X i → ℝ) (hb : �
   have hh : (fun z => (M g - ε/2) - g z) ∈ S := by
     refine ⟨(Bdd.const _).sub bg, f, M g - ε, b, n, low, fun z => ?_⟩
     filter_upwards [r z _ (half_pos hε)] with i hi
-    linarith only [hi]
+    rw [sub_add, sub_sub, sub_le_sub_iff_left]
+    grind_linarith
   have hle := hM _ hh
   rw [M.sub, M.const] at hle
-  linarith only [hle,hε]
+  exact (sub_lt_self _ (half_pos hε)).not_ge (sub_nonneg.mp hle)
 
 end Barrier
 

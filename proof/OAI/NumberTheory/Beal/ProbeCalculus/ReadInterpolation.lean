@@ -63,7 +63,7 @@ theorem Realizes.eval_sup (h : R.Realizes b) (hx : Γ.Assigns A x) (S : Read L A
   simp only [← Function.comp_def, ← Body.comap_comap, ← request_more]
   change ((Γ.request S.rep x).price - _ - _) + _ =
     (Γ.more c).price - _ + (((Γ.more c).request S.rep x).price - _ - _)
-  abel
+  rw [sub_add_eq_add_sub, sub_add_sub_cancel', ← add_sub_assoc, sub_add_sub_cancel']
 
 theorem realizes_bot : (⊥ : Read L A).Realizes (fun _ => 0) := by
   intro D _ _ Γ x hx
@@ -446,10 +446,20 @@ theorem Blend.eval (h : Blend t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) (hx
   refine sub_le_sub (sub_le_sub ?_ le_rfl) le_rfl
   exact Ctx.price_slide ht rfl rfl (h.slide.mono fun _ hi => (Body.Slide.refl _).add (hi.comap _))
 
+/-- Open an approximation at the requested precision. Its blend and the three
+error bounds use the same pair of endpoints and the same interpolant. -/
+private theorem Interp.with_blend (h : Interp t R₀ R₁ Rm) {ε : ℝ} (hε : 0 < ε)
+    {goal : Prop} (use : ∀ {S₀ S₁ Sm : Read L A}, Blend t S₀ S₁ Sm →
+      S₀.UB R₀ (Asymptotic.const u ε) → S₁.UB R₁ (Asymptotic.const u ε) →
+      Rm.UB Sm (Asymptotic.const u ε) → goal) : goal := by
+  obtain ⟨_,_,_,blend,bounds⟩ := h ε hε
+  exact use blend.some bounds.1 bounds.2.1 bounds.2.2
+
 theorem Interp.eval (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) (hx : Γ.Assigns A x) :
     Γ.eval Rm x ≤ (1 - t) • Γ.eval R₀ x + t • Γ.eval R₁ x := by
   refine Asymptotic.le_of_forall_le_add_const fun ε hε => ?_
-  obtain ⟨S₀,S₁,Sm,⟨k⟩,h₀,h₁,hm⟩ := h _ (half_pos hε)
+  refine h.with_blend (half_pos hε) ?_
+  intro S₀ S₁ Sm k h₀ h₁ hm
   refine (hm hx).trans ?_
   have hk := (k.eval ht hx).trans (add_le_add
     (smul_le_smul_of_nonneg_left (h₀ hx) (sub_nonneg.mpr ht.2))
@@ -472,9 +482,9 @@ theorem Blend.sup (h : Blend t R₀ R₁ Rm) (k : Blend t S₀ S₁ Sm) :
   let q := (h.p.rebody h.v₁).join (k.p.rebody k.v₁)
   let m := (h.p.rebody h.vm).join (k.p.rebody k.vm)
   refine ⟨⟨p, _, _, q.P.valid, m.P.valid, ?_, ?_, ?_, ?_, ?_⟩⟩
-  · rw [h.e₀, k.e₀, ← mk_join]
-  · rw [h.e₁, k.e₁, ← mk_join]
-  · rw [h.em, k.em, ← mk_join]
+  · exact (congrArg₂ (· ⊔ ·) h.e₀ k.e₀).trans mk_join.symm
+  · exact (congrArg₂ (· ⊔ ·) h.e₁ k.e₁).trans mk_join.symm
+  · exact (congrArg₂ (· ⊔ ·) h.em k.em).trans mk_join.symm
   · filter_upwards [h.slide, k.slide] with i hi ki
     exact (hi.comap _).add (ki.comap _)
   · change m.P.seed.price = (1-t) • p.P.seed.price + t • q.P.seed.price
@@ -487,8 +497,9 @@ theorem Interp.cost (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) :
 theorem Interp.mono (h : Interp t R₀ R₁ Rm) (h₀ : R₀ ≤ S₀) (h₁ : R₁ ≤ S₁) (hm : Sm ≤ Rm) :
     Interp t S₀ S₁ Sm := by
   intro ε hε
-  obtain ⟨_,_,_,k,k₀,k₁,km⟩ := h ε hε
-  exact ⟨_,_,_, k, k₀.mono le_rfl h₀, k₁.mono le_rfl h₁, km.mono hm le_rfl⟩
+  refine h.with_blend hε ?_
+  intro _ _ _ k k₀ k₁ km
+  exact ⟨_,_,_, ⟨k⟩, k₀.mono le_rfl h₀, k₁.mono le_rfl h₁, km.mono hm le_rfl⟩
 
 theorem Interp.le_sup (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc (0:ℝ) 1) : Rm ≤ R₀ ⊔ R₁ := by
   refine le_of_eval fun D _ _ Γ x hx he => ?_
@@ -500,8 +511,10 @@ theorem interp_refl (t : ℝ) (R : Read L A) : Interp t R R R := (blend_refl t R
 theorem Interp.sup (h : Interp t R₀ R₁ Rm) (k : Interp t S₀ S₁ Sm) :
     Interp t (R₀ ⊔ S₀) (R₁ ⊔ S₁) (Rm ⊔ Sm) := by
   intro ε hε
-  obtain ⟨_,_,_,⟨bh⟩,h₀,h₁,hm⟩ := h _ (half_pos hε)
-  obtain ⟨_,_,_,⟨bk⟩,k₀,k₁,km⟩ := k _ (half_pos hε)
+  refine h.with_blend (half_pos hε) ?_
+  intro _ _ _ bh h₀ h₁ hm
+  refine k.with_blend (half_pos hε) ?_
+  intro _ _ _ bk k₀ k₁ km
   rw [← add_halves ε, map_add]
   exact ⟨_,_,_, bh.sup bk, h₀.sup k₀, h₁.sup k₁, hm.sup km⟩
 
@@ -520,9 +533,10 @@ theorem interp_of_approx (h : ∀ ε : ℝ, 0 < ε →
     Interp t R₀ R₁ Rm := by
   intro ε hε
   obtain ⟨_,_,_,k,h₀,h₁,hm⟩ := h _ (half_pos hε)
-  obtain ⟨_,_,_,bk,k₀,k₁,km⟩ := k _ (half_pos hε)
+  refine k.with_blend (half_pos hε) ?_
+  intro _ _ _ bk k₀ k₁ km
   rw [← add_halves ε, map_add]
-  exact ⟨_,_,_, bk, k₀.trans h₀, k₁.trans h₁, hm.trans km⟩
+  exact ⟨_,_,_, ⟨bk⟩, k₀.trans h₀, k₁.trans h₁, hm.trans km⟩
 
 theorem interp_ofBody [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
     {p q m : ∀ i, Body (L.lab i) (Y i)} (f : ∀ i, X i → Y i)

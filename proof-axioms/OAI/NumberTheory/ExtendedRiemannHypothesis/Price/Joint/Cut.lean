@@ -71,7 +71,7 @@ public theorem cut [Nonempty A] (T : A × Y → K) {d c : ℝ} (h : |c| < d * lo
     ∑ j, T (j,y) * (contract (b:=b+1) K (e j) * create (b:=b+1) K (e i)) t s
   let V : (A × Y) × (R × R) → K := fun ((i,y),s,t) =>
     ∑ j, T (j,y) * (create (b:=b) K (e i) * contract (b:=b) K (e j)) s t
-  refine ⟨R, inferInstance, nonempty_Level (by omega), U, V, ?_, ?_, ?_⟩
+  refine ⟨R, inferInstance, nonempty_Level (Nat.le_of_succ_le hb), U, V, ?_, ?_, ?_⟩
   · funext ⟨⟨i,y⟩,s,t⟩
     dsimp [flipWire, U, V]
     simp only [← Finset.sum_add_distrib, ← mul_add]
@@ -88,7 +88,8 @@ public theorem cut [Nonempty A] (T : A × Y → K) {d c : ℝ} (h : |c| < d * lo
     intro i y s t
     refine Finset.sum_congr rfl fun j _ => congrArg (T (j,y) * ·) ?_
     simpa [Matrix.mul_apply] using Finset.sum_congr rfl fun k _ => mul_comm _ _
-  · exact ⟨Level Q b, inferInstance, nonempty_Level (by omega),
+  · exact ⟨Level Q b, inferInstance,
+      nonempty_Level (Nat.le_of_succ_le (Nat.le_of_succ_le hb)),
       (fun i s k => create K (e i) s k), (fun j t k => contract K (e j) k t),
       (fun _ _ _ => v_create ..), (fun _ _ _ => v_contract ..), h₂, fun _ _ _ _ => rfl⟩
 

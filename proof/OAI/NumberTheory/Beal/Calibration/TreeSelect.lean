@@ -79,7 +79,7 @@ private theorem cold (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (hv : Aux s v y
   have p := S.denom_pos hq
   rw [div_le_iff₀ p, add_mul, add_mul, div_mul_cancel₀ _ p.ne',
     mul_assoc (H / _), div_mul_cancel₀ _ p.ne']
-  linear_combination hp + hw + O.dom v hk hM
+  linear_combination (norm := grind only) hp + hw + O.dom v hk hM
 
 end Taper
 
@@ -107,7 +107,7 @@ theorem taper (s : Input K) : Taper s O.C.cost := by
     rates [hr.top, hr.q_lo, hr.eta, hold S hr hε]
   have est := cold O S (g.r_pos 500000) hr.q_pos hr.top_pos.le hv hpδ (pow_dvd_pow_of_dvd hp 2) hd
   dsimp only [gain] at est
-  linear_combination est + err
+  linear_combination (norm := grind only) est + err
 
 end OAI.NumberTheory.Beal.Calibration
 
@@ -148,6 +148,8 @@ private def target (S : State s q A) (U t : ℝ) : ℝ :=
   S.b * (Fintype.card (XCoord s.m) * U + 2 * t) +
   (U-t) * finrank ℚ K * s.j + markers S t
 
+/-- The negative move and the idle lower estimate turn polarity into a lower
+bound for the pure move. Attaching the markers costs the taper error. -/
 private theorem lower [Nonempty A] (h : Sharp S C D g ε base)
     (pol : Polar s C) (T : Trans s) (m : ℕ) (hD : (D^2) ≠ 0) (hdvd : m * T.N ∣ D^2)
     (ht : 0 ≤ t) (htu : t ≤ U) (hU : g.r 12000 + U ≤ g.r 500000)
@@ -165,7 +167,8 @@ private theorem lower [Nonempty A] (h : Sharp S C D g ε base)
     Finset.sum_neg_distrib, Act.pure_h_sum] at hn
   have e : g.r (-10000) ≤ g.r (-1500) := g.r_strictMono.monotone (by decide)
   unfold target
-  linear_combination 2*h.lower + hpol + hn + hp + htaper + 4*he + e
+  linear_combination (norm := grind only)
+    2 * h.lower + hpol + hn + hp + htaper + 4 * he + e
 
 private theorem pure_charge (htu : t ≤ U) (V : (Act.pure s U t).Vol (-2 * log D))
     (hp : V.pred = (U-t) * finrank ℚ K * s.j) : (Move.pure htu V).charge S = target S U t := by
@@ -182,7 +185,7 @@ private theorem minus (h : Sharp S C D g ε base)
   rw [pure_charge _ V hp] at hh
   change S.cost C (S.pureTest U (t - w)) ≤ _ at hh
   unfold target markers at hh hl
-  linear_combination hh + hl + 2*he + (g.r_pos (-1500)).le
+  linear_combination (norm := grind only) hh + hl + 2 * he + (g.r_pos (-1500)).le
 
 private theorem pureBare (h : Sharp S C D g ε base)
     (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7)) (htu : t ≤ U)
@@ -193,7 +196,7 @@ private theorem pureBare (h : Sharp S C D g ε base)
   have hh := h.bare _ hm rfl
   rw [pure_charge _ V hp] at hh
   change S.cost C (S.taps (.pure s U t)) ≤ _ at hh
-  linear_combination hh + hl + hg
+  linear_combination (norm := grind only) hh + hl + hg
 
 private theorem idle (h : Sharp S C D g ε base) (he : g.r (-1500) ≤ ε / 7)
     (hm : (Move.idle s D).Small g) :
@@ -208,7 +211,7 @@ private theorem idle (h : Sharp S C D g ε base) (he : g.r (-1500) ≤ ε / 7)
   rw [hid] at hh
   change S.cost C (S.oldMarks + S.taps .idle) ≤ _ at hh
   unfold State.resNet at hl
-  linear_combination hh + hl + 7*he + 5*(g.r_pos (-1500)).le
+  linear_combination (norm := grind only) hh + hl + 7 * he + 5 * (g.r_pos (-1500)).le
 
 private theorem mixed (h : Sharp S C D g ε base)
     (hl : base + target S U t ≤ S.cost C (S.pureTest U t) + 5 * (ε / 7)) (he : g.r (-1500) ≤ ε / 7)
@@ -221,14 +224,14 @@ private theorem mixed (h : Sharp S C D g ε base)
     S.cost C (S.taps (.mix s U t v)) ≤ S.cost C (S.pureTest U t) - S.budget + g.r 40000 := by
   have hv : (Move.mix ht htu V).charge S ≤ target S U t + gap s t v + ε / 7 := by
     simp only [target, markers, gap, Move.charge, Move.mix, Act.mix_h_sum, ite_true]
-    linear_combination hp
+    linear_combination (norm := grind only) hp
   constructor
   · have hh := h.upper _ hm
     change S.cost C (S.mixTest U t v) ≤ _ at hh
-    linear_combination hh + hv + hl + he
+    linear_combination (norm := grind only) hh + hv + hl + he
   · have hh := h.bare _ hm rfl
     change S.cost C (S.taps (.mix s U t v)) ≤ _ at hh
-    linear_combination hh + hv + hl + hg
+    linear_combination (norm := grind only) hh + hv + hl + hg
 
 end Algebra
 
@@ -240,6 +243,8 @@ private theorem multiple {P : ℕ → Prop} {m : ℕ} (hm : 0 < m) (h : ∀ᶠ d
     ((eventually_gt_atTop 1).and ((hl.eventually (eventually_ge_atTop 1)).and h))
   exact ⟨m*d, dvd_mul_right .., hd (m*d) (Nat.le_mul_of_pos_left _ hm)⟩
 
+/-- Calibrate all the requested places at one state. First choose the common
+modulus and the moves, then take the rate large enough for all of them. -/
 theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
     (tap : Taper s C.cost) : Calibrated s C := by
   intro U t hwt htu hv hva small M hM
@@ -252,7 +257,7 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
   have hε : 0 < ε := r.r_pos _
   have hε' : ε ≤ 1 := r.r_zero ▸ r.r_strictMono.monotone (by decide)
   have he : 0 < ε / 7 := by positivity
-  -- Choose a negative move and a taper modulus; then the width step.
+  -- Choose a negative move and a taper modulus, then the width step.
   obtain ⟨T,hT⟩ := GS.exists_neg s U t _ htu.le he
   obtain ⟨p,hp,htap⟩ := tap
   obtain ⟨D,hD,hD1,hDl,hMix⟩ := multiple
@@ -262,15 +267,16 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
   obtain ⟨N,hN⟩ := hT (-2 * log D)
   obtain ⟨P,hP⟩ := GS.exists_pure s U t htu.le (-2 * log D)
   obtain ⟨B,hB⟩ := GS.exists_pure s U _ hw (-2 * log D)
-  -- All required moves are fixed before g.
-  filter_upwards [sel D hD1 hDl ε hε, htap, Rate.small he, Rate.big_r U,
-    (Move.idle s D).small_eventually, (Move.neg N).small_eventually,
-    (Move.pure htu.le P).small_eventually, (Move.pure hw B).small_eventually,
-    Rate.big_r (5 * (ε / 7)),
-    eventually_all.mpr (fun v : ↥small =>
-      ((Move.mix (h₁ v) (h₂ v) (V v)).small_eventually).and
-       (Rate.big_r (gap s t v + 6 * (ε / 7))))]
-    with g hs htap' he' hU i n p' b hb m
+  -- The mixed moves range over the finite set of requested places.
+  have mixedReady := eventually_all.mpr (fun v : ↥small =>
+    ((Move.mix (h₁ v) (h₂ v) (V v)).small_eventually).and
+      (Rate.big_r (gap s t v + 6 * (ε / 7))))
+  have fixedMoves := (Move.idle s D).small_eventually.and (Move.neg N).small_eventually
+  have pureMoves := (Move.pure htu.le P).small_eventually.and (Move.pure hw B).small_eventually
+  have bounds := ((Rate.small he).and (Rate.big_r U)).and (Rate.big_r (5 * (ε / 7)))
+  filter_upwards [sel D hD1 hDl ε hε, htap, bounds, fixedMoves, pureMoves, mixedReady]
+    with g hs htap' hb fixed pureSmall m
+  obtain ⟨⟨he',hU⟩,hbig⟩ := hb
   have herr : g.r (-1500) ≤ ε / 7 := (g.r_strictMono.monotone (by decide)).trans he'
   have hpos : 0 < D^2 := pow_pos (Nat.zero_lt_one.trans hD1) _
   have hdvd : p^2 * T.N ∣ D := (dvd_mul_left ..).trans hD
@@ -283,11 +289,12 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
   have hl := lower h pol T (p^2) hpos.ne' (dvd_pow hdvd (by decide)) ht htu.le (by rates)
     (htap' p hp dvd_rfl S hε' h.toRegular hδ ht htu.le
       (hU.trans (g.r_strictMono.monotone (by decide))))
-    N hN n herr
+    N hN fixed.2 herr
   have hm := fun v : ↥small =>
     mixed h hl herr v (h₁ v) (h₂ v) (V v) (hV v) (m v).1 (by rates [(m v).2])
-  exact ⟨h.toRegular, minus h hl herr _ hw B hB b, fun v hv => (hm ⟨v,hv⟩).1,
-    pureBare h hl htu.le P hP p' (by rates), fun v hv => (hm ⟨v,hv⟩).2, idle h herr i⟩
+  exact ⟨h.toRegular, minus h hl herr _ hw B hB pureSmall.2, fun v hv => (hm ⟨v,hv⟩).1,
+    pureBare h hl htu.le P hP pureSmall.1 (by rates), fun v hv => (hm ⟨v,hv⟩).2,
+    idle h herr fixed.1⟩
 
 end
 
@@ -304,12 +311,12 @@ private lemma level_r (hl : l ≤ g.n 10000) : (l:ℝ) ≤ g.r 10000 :=
 
 private lemma depth (hl : l ≤ g.n 10000) (h : |x - g.r 11000| ≤ l * g.r 1) :
     x ∈ Set.Icc (g.r 6000) (g.r 12000) := by
-  rw [show x = x - g.r 11000 + g.r 11000 by ring]
+  rw [show x = x - g.r 11000 + g.r 11000 from (sub_add_cancel ..).symm]
   constructor <;> rates
 
 private lemma length (hl : l ≤ g.n 10000) (h : |x - 2*y| ≤ l * g.r 1)
     (hy : y ∈ Set.Icc (g.r 490000) (g.r 510000)) : x ∈ Set.Icc 0 (g.r 600000) := by
-  rw [show x = x - 2*y + 2*y by ring]
+  rw [show x = x - 2*y + 2*y from (sub_add_cancel ..).symm]
   constructor <;> rates
 
 variable (r : Run s C D g ε)
@@ -343,14 +350,14 @@ omit r in
 private lemma separation {t : ℕ} (ht : t < l) :
     (g.r 10000 - l) * g.r 50000 + g.r 50000 ≤ (g.r 10000 - t) * g.r 50000 := by
   have h : (t:ℝ) + 1 ≤ l := by exact_mod_cast ht
-  linear_combination (g.r 50000) * h
+  linear_combination (norm := grind only) (g.r 50000) * h
 
 private lemma band_apart {t : ℕ} (ht : t < l) : (band s g l).hi ≤ (band s g t).lo := by
   rw [← log_le_log_iff (band s g l).hi_pos (band s g t).pos]
   simp only [band, Band.scale, log_freq s.band.hi_pos, log_freq s.band.pos]
   have h : s.band.len ≤ g.r 50000 := by rates [r.bounds.band_len]
   rw [s.band.len_eq] at h
-  linear_combination h + separation (g := g) ht
+  linear_combination (norm := grind only) h + separation (g := g) ht
 
 private lemma freq_bounds {t : ℕ} (ht : t < l) (hl : l ≤ g.n 10000) :
     (band s g t).lo / freq g l ∈ Set.Icc (exp (g.r 49000)) (exp (g.r 70000)) := by
@@ -358,7 +365,8 @@ private lemma freq_bounds {t : ℕ} (ht : t < l) (hl : l ≤ g.n 10000) :
   · rw [freq, le_div_iff₀ (exp_pos _), ← exp_add, ← le_log_iff_exp_le (band s g t).pos]
     simp only [band, Band.scale, log_freq s.band.pos]
     have h : g.r 49000 + g.r 1 ≤ g.r 50000 := by rates
-    linear_combination separation (g := g) ht + h + (abs_le.mp r.bounds.band_lo).1
+    linear_combination (norm := grind only)
+      separation (g := g) ht + h + (abs_le.mp r.bounds.band_lo).1
   · have hp : 1 ≤ freq g l := one_le_exp (mul_nonneg (sub_nonneg.mpr (level_r hl)) (g.r_pos _).le)
     exact (div_le_self (band s g t).pos.le hp).trans ((band s g t).lt.le.trans (r.band_hi))
 
@@ -465,13 +473,20 @@ private theorem Chosen.sharp (hx : r.Chosen l x) : Sharp (r.snap l x) C D g ε (
     exact add_le_add le_rfl (by
       rates [r.bounds.letters, r.bounds.band_len, s.band.len_pos, r.bounds.degree])
 
+/-- If every point admitted a step gaining more than τ, iteration would
+reach level n above the prescribed upper bound. -/
 private theorem bottleneck (s : ℕ → Set ℝ) (b τ : ℝ) (n : ℕ) (h₀ : ∃ x ∈ s 0, b ≤ x)
     (hn : ∀ x ∈ s n, x < b + n * τ) : ∃ l < n, ∃ x ∈ s l, ∀ y ∈ s (l+1), y ≤ x + τ := by
   by_contra! h
   have go (l : ℕ) (hl : l ≤ n) : ∃ x ∈ s l, b + l * τ ≤ x := by
     induction l with
     | zero => simpa using h₀
-    | succ l ih => grind
+    | succ l ih =>
+      obtain ⟨x,hx,hb⟩ := ih (Nat.le_of_succ_le hl)
+      obtain ⟨y,hy,hs⟩ := h l hl x hx
+      refine ⟨y,hy,?_⟩
+      rw [Nat.cast_succ, add_mul, one_mul, ← add_assoc]
+      exact (add_le_add hb le_rfl).trans hs.le
   obtain ⟨x,hx,hx'⟩ := go n le_rfl
   exact (hn x hx).not_ge hx'
 

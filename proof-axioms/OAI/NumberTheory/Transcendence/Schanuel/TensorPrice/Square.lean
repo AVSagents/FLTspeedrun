@@ -61,16 +61,11 @@ lemma pair_power {a b c d : S} (n : ℕ) :
 
 private lemma stock_split {x : Obj K S} {n : ℕ} (h : x ∈ stock K ^ n) :
     ∃ u v, u + v = n ∧ x = Side₁ K ^ u * Side₂ K ^ v := by
-  induction n generalizing x with
-  | zero => exact ⟨0,0,rfl, by simpa using h⟩
-  | succ n ih =>
-    rw [pow_succ] at h
-    obtain ⟨a,ha,b,hb,rfl⟩ := h
-    obtain ⟨u,v,rfl,rfl⟩ := ih ha
-    rcases hb with rfl | hb
-    · exact ⟨u+1,v,by omega,by rw [pow_succ, mul_right_comm]⟩
-    · obtain rfl : b = Side₂ K := hb
-      exact ⟨u,v+1,by omega,by simp [pow_succ,mul_assoc]⟩
+  -- Group the factors by pairing and count each side separately.
+  rw [stock, ← Set.singleton_union] at h
+  obtain ⟨u, v, huv, hv⟩ := mem_union_pow h
+  rw [Set.singleton_pow, Set.singleton_pow, Set.singleton_mul_singleton] at hv
+  exact ⟨u, v, huv, hv⟩
 
 abbrev X (n : ℕ) := (Label n × Label n) × Label n × Label n
 
@@ -166,10 +161,14 @@ private lemma small_card {n D N : ℕ} (hD : 0 < D) (hn : 2*D ≤ n)
     rw [Real.rpow_natCast] at this
     exact_mod_cast this
   rw [one_div, inv_mul_eq_div, div_le_iff₀ (by positivity)]
-  have x := Nat.mod_lt n hD
-  have y := Nat.mod_add_div n D
+  -- As soon as a whole block fits, the remainder is bounded by the complete blocks.
+  have pos := Nat.div_pos ((Nat.le_mul_of_pos_left D (by decide : 0 < 2)).trans hn) hD
+  have rem := (Nat.mod_lt n hD).le.trans (Nat.le_mul_of_pos_right D pos)
+  have bound : n ≤ 2 * (D * (n / D)) :=
+    (Nat.mod_add_div n D).symm.trans_le
+      ((Nat.add_le_add_right rem _).trans_eq (two_mul _).symm)
   rw [← mul_assoc, mul_comm _ (2:ℝ), mul_assoc, mul_comm _ (D:ℝ)]
-  exact_mod_cast (show n ≤ 2 * (D * (n / D)) by omega)
+  exact_mod_cast bound
 
 variable [CharZero K]
 
@@ -197,8 +196,8 @@ private lemma to_rule (h : AsymptoticSpan (cross K) (stock K)) : CrossingRule :=
     refine ShortEntry.int _ (le_trans (show |(g x:ℝ)| ≤ 2^(A*n) by exact_mod_cast hbound) ?_)
     rw [← Real.rpow_natCast]
     apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
-    push_cast
-    nlinarith
+    rw [Nat.cast_mul]
+    exact mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) (Nat.cast_nonneg _)
   have annih (i : W) : ∑ x, g x * rel (t i) x = 0 := by
     obtain ⟨j,rfl⟩ := e.surjective i
     rw [pairSum]

@@ -254,7 +254,7 @@ private lemma low_enough (hk : k ≤ b.n) : κ / p^(2*b.n) * b.energy ≤ κ * (
       have := log_prime_pos v.resPrime
       gcongr
       exact he.trans (by gcongr)
-    _ = _ := by ring
+    _ = _ := by rw [mul_comm _ (Real.log _), mul_assoc]
 
 /-- Before coefficient extension: main frame at an intermediate precision k. -/
 lemma deep (hk : k ≤ b.n) :
@@ -284,15 +284,17 @@ lemma has_late (hs : s ≤ b.shifts) (g : Strip b) {x} (hx : Ω.Has (base Z hκ 
     simpa only [div_eq_inv_mul] using g.win.dilate (inv_pos.mpr (deep Z hκ b le_rfl).pos)
   rw [← Z.view_full] at hy
   obtain ⟨z,hz,rfl⟩ := Z.has_trunc_lift hw.toRadial hw.logIntegrable hy
-    (show b.n ≤ 2*b.n+s+1 by omega)
+    (show b.n ≤ 2*b.n+s+1 by
+      rw [two_mul]
+      exact (Nat.le_add_right ..).trans ((Nat.le_add_right ..).trans (Nat.le_add_right ..)))
   refine (high Z hκ b hs).has.mpr
     ⟨fun j ω => W.ghost (z j ω), ?_, funext fun _ => funext fun _ => (W.late_trunc ..).symm⟩
   rw [← Z.view_full]
   apply Z.has_view_ghost (radial_strip (high Z hκ b hs).pos g)
   have hp := one_pos.trans (prime_gt v.resPrime)
   have e (r : ℝ) : (p:ℝ)^(2*b.n+s) * r / (κ * p^s) = r / (κ / p^(2*b.n)) := by
-    rw [pow_add]
-    field_simp
+    rw [pow_add, mul_right_comm, mul_div_mul_right _ _ (pow_ne_zero _ hp.ne'),
+      mul_comm, div_div_eq_mul_div]
   simpa only [Nat.cast_pow, e]
 
 lemma base_teich (I : Sector) {z : ℂ_[p]} (hz : ‖z‖ ≤ 1) (hne : z ≠ 0) {f g : Strip b}
@@ -320,7 +322,8 @@ lemma base_teich (I : Sector) {z : ℂ_[p]} (hz : ‖z‖ ≤ 1) (hne : z ≠ 0)
   rw [hg _ (div_pos hr M.pos)]
   congr 2
   have hp := one_pos.trans (prime_gt v.resPrime)
-  field_simp
+  rw [div_div_eq_mul_div, mul_right_comm _ _ (κ / _),
+    mul_div_cancel₀ _ (pow_ne_zero _ hp.ne')]
 
 end
 
@@ -368,7 +371,7 @@ include hκ
 
 private lemma deep_trunc (hk : k+1 ≤ b.n) (g : Strip b) (x : Ω.Val (fun _ => ℕ))
     (hx : Ω.Has ((deep Z hκ b hk).heights I g).raw (fun j ω => (x j ω : T Z (k+1) j))) :
-    Ω.Has ((deep Z hκ b (show k ≤ b.n by omega)).heights I g).raw
+    Ω.Has ((deep Z hκ b (k.le_succ.trans hk)).heights I g).raw
       (fun j ω => (x j ω : T Z k j)) := by
   obtain ⟨y,hy,he⟩ := Project.has _ |>.mp hx
   rw [← Z.view_full] at hy
@@ -386,7 +389,7 @@ private lemma deep_at (hD : Period v.resPrime D) {g : Strip b} (hg : g.Flat D t)
   induction k with
   | zero => simpa [Nat.mod_one] using Ω.at_const (up t) (fun _ => (0:ℕ))
   | succ k ih =>
-    have hy := ih (by omega) (deep_trunc Z hκ b hk g x hx)
+    have hy := ih (k.le_succ.trans hk) (deep_trunc Z hκ b hk g x hx)
     let d (m : ℕ) : ZMod p := ((m / p^k : ℕ) : ZMod p)
     have he (m : ℕ) : m % p^(k+1) = m % p^k + p^k * (d m).val := by
       simp [pow_succ, Nat.mod_mul, d, ZMod.val_natCast]

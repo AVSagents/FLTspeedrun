@@ -4,6 +4,20 @@ public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 public import Mathlib.Analysis.InnerProductSpace.Basic
 import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
 
+/-!
+# Sign decompositions for tensor powers
+
+The parallelogram identity gives a choice of signs that controls the total
+squared norm over all test vectors. To recover an indicator function, flip
+all the signs if necessary so that the negative signs occupy at most half
+the support. Adding twice the indicator of this smaller set corrects the
+negative signs. Repeating the construction gives logarithmically many terms.
+
+Products transport this estimate to general layouts. In `benign_power`,
+the sites stay fixed while the leg sizes grow exponentially, so the number
+of terms grows only polynomially in the exponent.
+-/
+
 @[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
@@ -35,6 +49,7 @@ private theorem tintSign (f : I → X → ℂ) (s : Finset X) :
     let z (i) := ∑ y ∈ s, σ y * f i y
     obtain ⟨e, he, h'⟩ : ∃ e : ℤ, (e = 1 ∨ e = -1) ∧
         ∑ i, ‖z i + e * f i x‖ ^ 2 ≤ ∑ i, ‖z i‖ ^ 2 + ∑ i, ‖f i x‖ ^ 2 := by
+      -- The two candidate totals have average equal to the right hand side.
       by_contra! bad
       have p := bad 1 (Or.inl rfl)
       have m := bad (-1) (Or.inr rfl)
@@ -42,13 +57,16 @@ private theorem tintSign (f : I → X → ℂ) (s : Finset X) :
       have a := Finset.sum_congr (s₁ := Finset.univ) rfl
         (fun i _ => parallelogram_law_with_norm ℂ (z i) (f i x))
       rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_add_distrib] at a
-      linarith only [p, m, a]
-    refine ⟨fun y => if y = x then e else σ y, fun y => by grind, ?_⟩
+      rw [two_mul] at a
+      exact (add_lt_add p m).ne a.symm
+    refine ⟨fun y => if y = x then e else σ y,
+      fun y => by dsimp only; split; exact he; exact hσ _, ?_⟩
     simp only [Finset.sum_insert hx, ↓reduceIte, Finset.sum_add_distrib]
     have eq (i) : ∑ y ∈ s, ((if y = x then e else σ y : ℤ) : ℂ) * f i y = z i :=
-      Finset.sum_congr rfl fun y hy => by rw [ite_eq_right (by grind)]
+      Finset.sum_congr rfl fun y hy => by rw [ite_eq_right (ne_of_mem_of_not_mem hy hx)]
     simp_rw [eq, add_comm ((e : ℂ) * _)]
-    grind
+    rw [add_comm (∑ i, ‖f i x‖ ^ 2)]
+    exact h'.trans (add_le_add_left h _)
 
 private theorem tintMask [DecidableEq X] (f : I → X → ℂ)
     (n : ℕ) (s : Finset X) (hs : s.card < 2 ^ n) :
@@ -69,7 +87,10 @@ private theorem tintMask [DecidableEq X] (f : I → X → ℂ)
       by_cases b : (s.filter fun x => σ x = 1).card < 2 ^ n
       · refine ⟨-1, _, b, fun x => ?_⟩
         by_cases hx : x ∈ s <;> rcases hσ x with u|u <;> simp [d₀, hx, u]
-      refine ⟨1, s.filter fun x => ¬ σ x = 1, by omega, fun x => ?_⟩
+      -- At least one of the two sign classes has fewer than 2^n elements.
+      rw [← a, mul_two] at hs
+      have small := lt_of_not_ge fun h => hs.not_ge (Nat.add_le_add (le_of_not_gt b) h)
+      refine ⟨1, s.filter fun x => ¬ σ x = 1, small, fun x => ?_⟩
       by_cases hx : x ∈ s <;> rcases hσ x with u|u <;> simp [d₀, hx, u]
     obtain ⟨c, d, hc, hd⟩ := ih t ht
     refine ⟨Fin.cons e (fun j => 2 * c j), Fin.cons d₀ d, fun x => ?_, ?_⟩
@@ -104,7 +125,7 @@ theorem SignExpansion.prod {a b} (h : SignExpansion L a) (k : SignExpansion M b)
     simp only [Equiv.symm_apply_apply]
     have row (m n) : C (m, n) * D (m, n) (x, y) = (c m * d m y) * (u m n * v m n x) := by
       unfold C D tmul
-      ring
+      rw [mul_comm _ (d m y), mul_mul_mul_comm]
     simpa only [row, ← Finset.mul_sum, hu, mul_one] using hc y
   · rintro j
     obtain ⟨⟨m,n⟩, rfl⟩ := e.surjective j
@@ -141,7 +162,7 @@ theorem tint_pi {A : I → Type} [∀ i, Fintype (A i)] [DecidableEq I]
     simp_all [pow_zero, tint_subsingleton]
   | succ n ih =>
     rw [pow_succ]
-    obtain ⟨i⟩ := Fintype.card_pos_iff.mp (show 0 < Fintype.card I by omega)
+    obtain ⟨i⟩ := Fintype.card_pos_iff.mp (show 0 < Fintype.card I by rw [hn]; exact Nat.succ_pos _)
     have hc : Fintype.card {j // j ≠ i} = n := by simp [Fintype.card_subtype_compl, hn]
     apply ((h i).prod (ih (fun j : {j // j ≠ i} => D j.val) (fun j => h _) hc)).pull
       (Equiv.piSplitAt i A)
@@ -211,7 +232,7 @@ private theorem tint_pow [Nonempty X] (L : Layout S X) (n : ℕ) :
     _ < _ := by
       apply Nat.pow_lt_pow_right (by decide)
       rw [← Nat.succ_le_iff, Nat.succ_eq_add_one, add_comm _ 1, add_comm n 1]
-      exact_mod_cast one_add_mul_le_pow (a := (n : ℤ)) (by omega) (Fintype.card X)
+      exact_mod_cast one_add_mul_le_pow (a := (n : ℤ)) (by simp) (Fintype.card X)
 
 /-- Decompose a restriction kernel at a power into a linear combination
 of few digit kernels benign on a given stack: Frobenius cost at most
@@ -247,7 +268,7 @@ theorem benign_power [Nonempty X] {m : X × Y → K}
   · exact ((h a.1 a.2).1.pull ((L.pow n).local_fst (M.pow n))).mul
       ((hpur a.1).pull (fun s _ _ e j => ⟨e.1 j, e.2 j⟩))
   · have act (i y x) : f i x * D a (x, y) = d a.1 a.2 x * g a.1 (i, y) x := by
-      simp only [D, g, Int.cast_mul]; ring
+      simp only [D, g, Int.cast_mul, mul_left_comm (f i x)]
     simp_rw [act]
     have cost := (h a.1 a.2).2
     simp only [Fintype.sum_prod_type] at cost

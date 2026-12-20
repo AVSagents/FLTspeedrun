@@ -234,7 +234,10 @@ theorem read_ub_excess {a b : ℝ} (h₀ : ∀ r ∈ D, 0 ≤ a + b/r)
   refine integral_mono hi (D.window_lid ..).logIntegrable fun r => ?_
   by_cases hr : r ∈ D
   · simp only [f, g, sub_zero, D.lid_of_mem _ _ _ hr]
-    grind
+    -- Taking the positive part preserves the one-sided excess bound.
+    refine max_le (sub_le_iff_le_add'.mpr (max_le ?_ ?_)) (le_max_left ..)
+    · exact add_nonneg (le_max_left ..) (le_max_left ..)
+    · exact (ht r hr).trans (add_le_add (le_max_right ..) (le_max_right ..))
   · simp [f, g, D.lid_of_notMem _ _ _ hr]
 
 theorem read_ub_top {a : ℝ} (ha : 0 ≤ a) (ht : ∀ r ∈ D, h + s/r ≤ (h' + s'/r) + a) :
@@ -246,7 +249,8 @@ theorem read_ub_top {a : ℝ} (ha : 0 ≤ a) (ht : ∀ r ∈ D, h + s/r ≤ (h' 
 theorem read_ub (hh : h' ≤ h) :
     (w.read L D h s).UB (w.read L D h' s)
       (Asymptotic.const L.U (w.cut.J.mass * D.len * (h-h'))) :=
-  w.read_ub_top L (sub_nonneg.mpr hh) (fun _ _ => (by ring : _ = _).le)
+  w.read_ub_top L (sub_nonneg.mpr hh) (fun _ _ => by
+    rw [add_right_comm h', add_sub_cancel])
 
 theorem read_ub_bot (hh : 0 ≤ h) (hs : 0 ≤ s) :
     (w.read L D h s).UB ⊥
@@ -270,7 +274,8 @@ theorem interp_read_top {t H S : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1)
 
 theorem interp_read {t H : ℝ} (ht : t ∈ Set.Icc (0 : ℝ) 1) (hle : H ≤ (1-t)*h + t*h') :
     Read.Interp t (w.read L D h s) (w.read L D h' s) (w.read L D H s) :=
-  w.interp_read_top L ht fun _ _ => (add_le_add_left hle _).trans_eq (by ring)
+  w.interp_read_top L ht fun _ _ => (add_le_add_left hle _).trans_eq (by
+    rw [mul_add, mul_add, add_add_add_comm, ← add_mul, sub_add_cancel, one_mul])
 
 end Win
 

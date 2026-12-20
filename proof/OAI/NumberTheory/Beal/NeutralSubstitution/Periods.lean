@@ -150,17 +150,22 @@ private lemma add_period (hpnt : PrimeEstimate.Result) {δ : ℝ} (hδ : 0 < δ)
   have hi := (norm_le_pi_norm _ i).trans hn.le
   simp only [Pi.smul_apply, a, ← AddCircle.coe_nsmul] at hi
   rw [AddCircle.norm_eq, nsmul_eq_mul, mul_one] at hi
-  exact ⟨round ((L i)⁻¹ * n), abs_le.mpr (by constructor <;> linarith [(abs_le.mp hi).1,
-    (abs_le.mp hi).2])⟩
+  -- Split the error equally between the prime interval and recurrence on the torus.
+  refine ⟨round ((L i)⁻¹ * n), ?_⟩
+  have err : |log p.val - (n + d)| ≤ δ/2 := by
+    rw [abs_of_pos (sub_pos.mpr hp), sub_le_iff_le_add']
+    exact hp'.le.trans (add_le_add le_rfl he)
+  rw [← sub_add_sub_cancel (log p.val - d) (n : ℝ), sub_sub, add_comm d]
+  exact (abs_add_le _ _).trans ((add_le_add err hi).trans_eq (add_halves _))
 
 private lemma mesh {x d : ℝ} (hx : 0 ≤ x) (hd : 0 < d) :
     ∃ n : ℕ, (n : ℝ) ≤ x/d ∧ |n*d - x| ≤ d := by
   have hlo := Nat.floor_le (div_nonneg hx hd.le)
   have hhi := Nat.lt_floor_add_one (x/d)
-  exact ⟨_, hlo, abs_le.mpr (by
-    constructor
-    · linarith [(div_lt_iff₀ hd).mp hhi]
-    · linarith [(le_div_iff₀ hd).mp hlo])⟩
+  refine ⟨_, hlo, ?_⟩
+  rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.mpr ((le_div_iff₀ hd).mp hlo)),
+    sub_le_iff_le_add']
+  simpa only [add_mul, one_mul] using ((div_lt_iff₀ hd).mp hhi).le
 
 private lemma tune {d δ L y t x D : ℝ} {n : ℕ} (hx : Close d L x (y - t)) (hD : Close δ L D d)
     (hδ : n * δ ≤ d) (hn : |n*d - x| ≤ d) : Close (3*d) L (t + n*D) y := by
@@ -174,7 +179,9 @@ private lemma tune {d δ L y t x D : ℝ} {n : ℕ} (hx : Close d L x (y - t)) (
       (abs_add_le _ _).trans (add_le_add_left (abs_add_le ..) _)
     _ ≤ _ := by
       rw [abs_mul, Nat.abs_cast]
-      linarith [mul_le_mul_of_nonneg_left hm (Nat.cast_nonneg (α := ℝ) n)]
+      rw [show (3 : ℝ) = 2 + 1 by norm_num, add_mul, one_mul, two_mul]
+      exact add_le_add (add_le_add hk
+        ((mul_le_mul_of_nonneg_left hm (Nat.cast_nonneg n)).trans hδ)) hn
 
 private lemma approx_crt (hpnt : PrimeEstimate.Result) (R : ℝ) (N : ℕ) {ε : ℝ} (hε : 0 < ε) :
     ∃ P : Fin N → Nat.Primes, (∀ i, R ≤ log (P i).val) ∧
@@ -214,8 +221,8 @@ private lemma approx_crt (hpnt : PrimeEstimate.Result) (R : ℝ) (N : ℕ) {ε :
     · refine ⟨k + n, ?_⟩
       dsimp [t, D]
       push_cast
-      ring_nf
-      simpa using hε.le
+      rw [add_mul, add_assoc, add_sub_cancel_left, sub_self, abs_zero]
+      exact hε.le
     · intro i
       simpa only [show ε = 3 * d by unfold d; ring] using tune (hxy i) (hq' i) hδ hn'
 
@@ -285,6 +292,15 @@ lemma covering (hpnt : PrimeEstimate.Result) {N : ℕ} (f : Fin N → ℝ)
   rw [Band.mem_iff, logBand_lo, logBand_hi, ← exp_add, ← le_log_iff_exp_le hpos,
     ← log_lt_iff_lt_exp hpos, log_mul (zpow_pos (prime_pos p) _).ne' hu.ne',
     log_zpow, Int.cast_add]
-  grind
+  -- Each approximation contributes at most g/8, leaving a strict margin.
+  change |t i - (n * d - g/2) - j * L| ≤ d at hj
+  rw [add_mul]
+  obtain ⟨ha, hb⟩ := abs_le.mp hj
+  obtain ⟨hc, hd⟩ := abs_le.mp hn'
+  change t i ≤ k * L + j * L + log u ∧ k * L + j * L + log u < g + t i
+  unfold d at *
+  constructor
+  · linarith only [hb, hd, hg]
+  · linarith only [ha, hc, hg]
 
 end OAI.NumberTheory.Beal.NeutralSubstitution

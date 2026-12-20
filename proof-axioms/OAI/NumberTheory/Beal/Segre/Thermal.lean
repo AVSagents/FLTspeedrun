@@ -24,7 +24,7 @@ private lemma length_loss (hq : 2 ≤ q) : log ((1+g.η)/(1-g.η)) ≤ 6*g.η * 
     _ ≤ log 2 := one_sub_inv_le_log_of_pos (by norm_num)
     _ ≤ _ := log_le_log (by norm_num) hq
   have hp := g.pos
-  have hm : 0 < 1 - g.η := by linarith [g.small]
+  have hm : 0 < 1 - g.η := sub_pos.mpr (g.small.trans_lt (by norm_num))
   calc
     _ ≤ (1+g.η)/(1-g.η) - 1 := log_le_sub_one_of_pos (div_pos (by positivity) hm)
     _ ≤ 6*g.η * (1/2) := by
@@ -39,33 +39,41 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
       (∀ r, 0 < r → r * (D.up 0 t r - 0) ≤ k) ∧
       ∀ b : Bool, EnergyLe (g.side b) (g.side (!b)) g.wide
         (E.up 0 (3*t)) (fun _ => 0) (D.up 0 t) := by
-  have hq1 : 1 < q := by linarith
+  have hq1 : 1 < q := one_lt_two.trans_le hq
   have hq0 : 0 < q := zero_lt_one.trans hq1
   let c := (1-g.η)/2
   let d := (1+g.η)/2
   have hc3 : 1/3 ≤ c := by unfold c; linarith [g.small]
-  have hc : 0 < c := by linarith
-  have hd : 0 < d := by unfold d; linarith [g.pos]
+  have hc : 0 < c := lt_of_lt_of_le (by norm_num) hc3
+  have hd : 0 < d := half_pos (add_pos zero_lt_one g.pos)
   have hcd : d < c*q := lt_of_lt_of_le (by unfold c d; linarith [g.small])
     (mul_le_mul_of_nonneg_left hq hc.le)
   let a := k/(t+1)
-  have ha : 0 < a := div_pos hk (by linarith)
+  have ha : 0 < a := div_pos hk (add_pos_of_nonneg_of_pos ht zero_lt_one)
   let E : Band := ⟨d*a/q, d*a, by positivity, div_lt_self (mul_pos hd ha) hq1⟩
   let D : Band :=
     ⟨E.lo/c, a, div_pos E.pos hc, (div_lt_iff₀ hc).mpr <|
-      (div_lt_iff₀ hq0).mpr (by linear_combination mul_lt_mul_of_pos_right hcd ha)⟩
+      (div_lt_iff₀ hq0).mpr (by
+        rw [mul_assoc, mul_comm a]
+        exact mul_lt_mul_of_pos_right hcd ha)⟩
   refine ⟨D,E,E.covers hq1 (mul_div_cancel₀ _ hq0.ne').le,?_,?_,?_,?_⟩
-  · exact congrArg log (show d*a/(d*a/q) = q by field_simp)
-  · have hratio : D.hi/D.lo = q/(d/c) := by grind
+  · exact congrArg log (div_div_cancel₀ (mul_pos hd ha).ne')
+  · -- The common scale a cancels, leaving only the radial distortion d/c.
+    have hratio : D.hi/D.lo = q/(d/c) := by
+      change a / (d*a/q/c) = q/(d/c)
+      rw [div_div_eq_mul_div, div_div_eq_mul_div, mul_assoc, mul_comm d a,
+        mul_div_mul_left _ _ ha.ne', mul_comm c q, ← div_div_eq_mul_div]
     rw [Band.len, hratio, log_div hq0.ne' (div_pos hd hc).ne']
     unfold d c
     rw [div_div_div_cancel_right₀ (show (2:ℝ) ≠ 0 by norm_num)]
-    linarith only [length_loss g hq]
+    rw [sub_mul, one_mul]
+    exact sub_le_sub_left (length_loss g hq) _
   · intro r hr
     rw [sub_zero]
     by_cases h : r ∈ D
     · rw [D.up_of_mem _ _ h, max_eq_right ht]
-      linarith only [((lt_div_iff₀ (by positivity : 0 < t+1)).mp h.2), hr]
+      exact (mul_le_mul_of_nonneg_left (lt_add_one t).le hr.le).trans
+        ((lt_div_iff₀ (add_pos_of_nonneg_of_pos ht zero_lt_one)).mp h.2).le
     · simpa [D.up_of_notMem _ _ h] using hk.le
   · intro b x hx y hy z hz r₁ r₂ r h₁ _ hr hadd hs
     rw [mul_zero, add_zero]
@@ -81,7 +89,8 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
       rw [D.up_of_mem _ _ h, E.up_of_mem _ _ he, max_eq_right ht,
         max_eq_right (by positivity), ← mul_assoc]
       refine mul_le_mul_of_nonneg_right ?_ ht
-      linarith only [hrad.1, mul_le_mul_of_nonneg_right hc3 hr.le]
+      rw [← div_le_iff₀ (by norm_num : (0:ℝ) < 3), ← one_div_mul_eq_div]
+      exact (mul_le_mul_of_nonneg_right hc3 hr.le).trans hrad.1
     · rw [D.up_of_notMem _ _ h, mul_zero]
       rcases h₁.eq_or_lt with e | h₁
       · rw [← e, zero_mul]
@@ -141,7 +150,7 @@ private lemma bonus_at_line [Finite X] (x : Bool × Fin n → X → L.K)
     apply L.shrink _ (has_power_term L (fun j : Fin (2*n-1) => coeff x j) (fun _ => hc _) ho j)
     rw [map_mul, map_pow, L.av_scl, L.av_scl, L.av_scl, ← exp_nat_mul, ← exp_add, exp_le_exp, he]
     push_cast
-    exact le_of_eq (by ring)
+    rw [neg_neg, mul_neg, ← sub_eq_add_neg, neg_sub]
 
 end
 
@@ -253,9 +262,10 @@ private lemma exposed [DecidableEq M.J] (I : Sector) :
   refine ⟨_,hd,?_⟩
   filter_upwards [lt_mem_nhds (neg_lt_zero.mpr (M.spos j))] with t ht
   have hs (i) : 0 < (M.s + Pi.single j t : M.J → ℝ) i := by
-    have := M.spos i
-    simp only [Pi.add_apply, Pi.single_apply]
-    grind
+    by_cases e : i = j
+    · subst i
+      simpa [add_comm] using neg_lt_iff_pos_add.mp ht
+    · simpa [Pi.single_apply, e] using M.spos i
   have h₁ := radial_roof M.h _ hs
   have h₂ := radial_roof M.h M.s M.spos
   have hi := h₁.logIntegrable_sub h₂ |t| fun _ hr => by
@@ -330,8 +340,9 @@ public lemma mainTerm_nonneg : 0 ≤ mainTerm n := by
   rcases n with _ | n
   · simp [mainTerm]
   · refine sub_nonneg.mpr ((sqrt_le_left (by positivity)).mpr ?_)
-    push_cast
-    nlinarith [Nat.cast_nonneg (α := ℝ) n]
+    rw [sq]
+    exact le_mul_of_one_le_right (by positivity)
+      (one_le_mul_of_one_le_of_one_le one_le_two (by exact_mod_cast Nat.succ_pos n))
 
 /-! ## Gluing a condition (joint interpolation) across a cut -/
 
@@ -376,7 +387,8 @@ private lemma fresh_interp (M : Mesh) :
   refine Read.interp_finset_sup fun i _ => ?_
   simpa only [win_const, up_zero] using!
     (Z.interp_win (S := .id) (.const 0) M.radial_G2 M.radial_G half_mem
-      (fun _ _ => by unfold G2; exact le_of_eq (by ring)) (typed_input i))
+      (fun _ _ => by rw [G2, mul_zero, zero_add, ← mul_assoc, one_div_mul_cancel two_ne_zero,
+        one_mul]) (typed_input i))
 
 variable {g D t} {M : Mesh}
 
@@ -584,7 +596,7 @@ private lemma loss (ht : 0 ≤ t) :
     rw [len _ g.wide_le, len _ g.mid_le, g.mass_mid, ← map_sub, Asymptotic.const_le,
       ← sub_mul, ← sub_mul]
     exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
-      (by linarith only [g.mass_wide_le]) ht) hq
+      (sub_le_iff_le_add'.mpr (by simpa [add_mul] using g.mass_wide_le)) ht) hq
   refine (outputs_cost_le P Q).trans (add_le_add le_rfl ?_)
   refine (nsmul_le_nsmul_left (P.defect_nonneg Q) (Nat.sub_le _ _)).trans ?_
   refine (nsmul_le_nsmul_right hd _).trans ?_
@@ -606,11 +618,22 @@ public lemma thermal [Bose] [SegreTheory] [CharP F v.resPrime.val] (hk : 0 < κ)
     (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hD ht) g.omega_pos.le)
     (mainTerm_nonneg n))
   have hlog : 0 ≤ log (Nat.card F) := log_nonneg (one_le_two.trans hq)
-  have hpos : 0 ≤ (6*n + 6*√(2*(n:ℝ))) * g.η * (t * g.ω * log (Nat.card F)) := by
-    have := g.pos
-    have := g.omega_pos
-    positivity
-  unfold mainTerm
-  linear_combination hpos
+  -- Factor out the full window cost. The radial loss is at most 6η of
+  -- the main term, and the passage to the narrower mask costs another η.
+  let a := t * g.ω * log (Nat.card F)
+  have ha : 0 ≤ a := mul_nonneg (mul_nonneg ht g.omega_pos.le) hlog
+  have loss_eq : g.η * g.ω * t * log (Nat.card F) = g.η * a := by
+    rw [mul_assoc g.η, mul_comm g.ω t, mul_assoc g.η]
+  have width_eq : g.ω * ((1 - 6 * g.η) * log (Nat.card F) * t) = (1 - 6 * g.η) * a := by
+    rw [mul_comm _ t, ← mul_assoc g.ω, mul_comm g.ω, mul_left_comm]
+  rw [loss_eq, width_eq, ← mul_assoc _ g.η, mul_comm _ a, ← mul_add,
+    ← mul_assoc (mainTerm n), mul_comm _ a]
+  apply mul_le_mul_of_nonneg_left _ ha
+  rw [mul_sub, mul_one, sub_right_comm, sub_add_eq_add_sub, ← sub_sub_eq_add_sub, ← mul_sub,
+    mul_sub (mainTerm n), mul_one]
+  refine sub_le_sub le_rfl (mul_le_mul (sub_le_self _ (sqrt_nonneg _)) ?_
+    (mul_nonneg (by norm_num) g.pos.le) (by positivity))
+  rw [← sub_one_mul]
+  exact mul_le_mul_of_nonneg_right (by norm_num) g.pos.le
 
 end OAI.NumberTheory.Beal.Segre

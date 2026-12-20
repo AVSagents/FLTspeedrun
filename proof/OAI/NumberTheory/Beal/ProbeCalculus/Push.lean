@@ -65,21 +65,23 @@ lemma pull_push_le (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) :
 lemma pull_push_exact (g : ∀ i, Z i →+ X i)
     (hf : ∀ i, Function.Surjective (f i)) (h : ∀ i, Function.Exact (g i) (f i)) (hp : tap a ≤ P) :
     (P.push f).pull a f = P.transfer g (tap a) := by
-  apply le_antisymm <;> refine le_iff.mpr ?_ <;> intro W x <;>
-    rw [World.has_transfer, World.has_pull, World.has_push hf]
-  · rintro ⟨z,hz,hx⟩
-    refine ⟨?_, _, hx, ?_⟩
-    · apply ((hx.mono hp).add (hz.post_tap (fun i => g i))).congr
-      exact Eventually.of_forall fun i => funext fun _ => sub_add_cancel ..
-    · funext i ω
-      rw [map_sub, (h i _).mpr ⟨_, rfl⟩, sub_zero]
+  refine ext fun W x => ?_
+  rw [World.has_transfer, World.has_pull, World.has_push hf]
+  constructor
   · rintro ⟨hx,b,hb,hbe⟩
+    -- The discrepancy between x and the lift b lies in the kernel of f.
     refine ⟨_, (hx.sub (hb.mono hp)).post_tap (fun i => Function.invFun (g i)), ?_⟩
     apply hb.congr
     refine Eventually.of_forall fun i => funext fun ω => ?_
     have hr : x i ω - b i ω ∈ Set.range (g i) :=
       (h i _).mp (by rw [map_sub, sub_eq_zero]; exact congrFun (congrFun hbe.symm i) ω)
     rw [Pi.sub_apply, Pi.sub_apply, Function.invFun_eq hr, sub_sub_cancel]
+  · rintro ⟨z,hz,hx⟩
+    refine ⟨?_, _, hx, ?_⟩
+    · apply ((hx.mono hp).add (hz.post_tap (fun i => g i))).congr
+      exact Eventually.of_forall fun i => funext fun _ => sub_add_cancel ..
+    · funext i ω
+      rw [map_sub, (h i _).mpr ⟨_, rfl⟩, sub_zero]
 
 lemma cap_push (g : ∀ i, Z i →+ X i)
     (hf : ∀ i, Function.Surjective (f i)) (h : ∀ i, Function.Exact (g i) (f i)) (hp : tap a ≤ P) :

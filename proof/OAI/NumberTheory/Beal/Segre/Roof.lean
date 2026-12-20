@@ -28,7 +28,9 @@ lemma roof_choice (r : ℝ) : roof h s r = 0 ∨ ∃ j, roof h s r = h j - s j /
   unfold roof
   obtain ⟨j, _, hj⟩ :=
     Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => max 0 (h j - s j / r))
-  grind
+  rcases max_choice 0 (h j - s j / r) with h₀ | h₁
+  · exact .inl (hj.trans h₀)
+  · exact .inr ⟨j, hj.trans h₁⟩
 
 lemma roof_le {r c : ℝ} (hc : 0 ≤ c) (he : ∀ j, h j - s j / r ≤ c) : roof h s r ≤ c :=
   Finset.sup'_le _ _ fun j _ => max_le hc (he j)
@@ -53,8 +55,7 @@ lemma measurable_load (j : J) : Measurable (load h s j) :=
     measurable_inv measurable_const
 
 lemma load_nonneg (j : J) {r : ℝ} (hr : 0 < r) : 0 ≤ load h s j r := by
-  unfold load
-  split <;> positivity
+  exact ite_nonneg (inv_nonneg.mpr hr.le) le_rfl
 
 section exposure
 variable [DecidableEq J]
@@ -90,17 +91,25 @@ private lemma ae_no_tie_aux (a b c d : ℝ) (h : a ≠ c) : ∀ᵐ r ∂logHaar,
   have hn : ∀ᵐ r ∂logHaar, r ≠ (b-d)/(a-c) := by
     rw [ae_iff]; simp
   filter_upwards [hn, logHaar_ae_pos] with r hr hr'
-  grind
+  -- Two lines of different heights can agree at just one positive radius.
+  intro e
+  rw [sub_eq_sub_iff_sub_eq_sub, ← sub_div, eq_div_iff hr'.ne'] at e
+  exact hr ((eq_div_iff (sub_ne_zero.mpr h)).mpr ((mul_comm ..).trans e))
 
 private lemma ae_no_tie (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
     ∀ᵐ r ∂logHaar, h j - s j / r ≠ rest h s j r := by
   have H : ∀ᵐ r ∂logHaar, ∀ i,
       h j - s j / r ≠ Function.update h j 0 i - Function.update s j 0 i / r := by
-    exact ae_all_iff.mpr fun i => ae_no_tie_aux _ _ _ _ (by grind)
+    refine ae_all_iff.mpr fun i => ae_no_tie_aux _ _ _ _ ?_
+    by_cases e : i = j
+    · simpa [e] using hp.ne'
+    · simpa [e] using hh.ne (Ne.symm e)
   filter_upwards [H] with r hr
   have hn : h j - s j / r ≠ 0 := by simpa using hr j
   unfold rest
-  grind [roof_choice]
+  rcases roof_choice (Function.update h j 0) (Function.update s j 0) r with e | ⟨i,e⟩
+  · exact hn.trans_eq e.symm
+  · exact (hr i).trans_eq e.symm
 
 private lemma deriv_roof (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
     ∀ᵐ r ∂logHaar,
@@ -147,7 +156,10 @@ lemma exposure (hh : Function.Injective h) (j : J) (hp : 0 < h j) (hs : 0 < s j)
     · have he (v) (hv : -(s j/2) ≤ v) : roof h (s + Pi.single j v) r = rest h s j r := by
         rw [roof_single, max_eq_left]
         refine le_trans (sub_nonpos.mpr ((le_div_iff₀ hr).mpr ?_)) (roof_nonneg ..)
-        linarith only [(lt_div_iff₀ hp).mp hr', hv]
+        rw [mul_comm]
+        refine ((lt_div_iff₀ hp).mp hr').le.trans ?_
+        rw [← sub_le_iff_le_add', ← neg_sub, sub_half]
+        exact hv
       simpa only [he _ ht, he _ hu, dist_self] using mul_nonneg (abs_nonneg _) dist_nonneg
     · rw [indicator_of_mem (mem_Ici.mpr hr')]
       rw [abs_of_pos (inv_pos.mpr hr), Real.dist_eq, Real.dist_eq, mul_comm, ← div_eq_mul_inv]

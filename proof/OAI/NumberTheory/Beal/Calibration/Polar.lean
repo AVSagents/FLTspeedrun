@@ -315,7 +315,7 @@ lemma pure_h_sum : ∑ i, (Act.pure s U t).h i = Fintype.card (XCoord s.m) * U +
 lemma mix_h_sum : ∑ i, (Act.mix s U t v).h i = Fintype.card (XCoord s.m) * U + 2 * t := by
   rw [Fintype.sum_sum_type, Fintype.sum_sum_type, Fin.sum_univ_two]
   simp [Act.mix, flagH]
-  ring
+  grind only
 
 lemma neg_h (i : Letter s.m) : (Act.neg s U t T).h i = -(Act.pure s U t).h i := by
   rcases i with ((i|i)|i) <;> simp [Act.neg, Act.pure, xOnly, pureH]

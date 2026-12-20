@@ -88,7 +88,9 @@ lemma d_width (g : I → S) (i j : I) : p.d (g i) (g j) ≤ p.width g := by
   rw [d,Raw.edge_label]
   refine p.width_mono ?_
   rintro _ ⟨b,rfl⟩
-  grind
+  cases b
+  · exact ⟨i, rfl⟩
+  · exact ⟨j, rfl⟩
 
 lemma d_symm (a b) : p.d a b = p.d b a := by rw [d,d,Raw.edge_symm]
 
@@ -109,9 +111,12 @@ lemma label [Nonempty X] (g : I → S) : p (Raw.label K g X).obj = p.width g * b
     exact p.res (by simp_all [bits_fun, bits_two, Raw.label_le_bits])
   push_cast at h2
   apply hn.not_ge
-  rw [abs_le]
-  constructor <;> linarith only [h1, h2, mul_le_mul_of_nonneg_right lo (p.width_nonneg g),
-    mul_le_mul_of_nonneg_right hi (p.width_nonneg g)]
+  -- Both costs lie between the same consecutive multiples of the width.
+  rw [mul_sub, mul_comm (p.width g), ← mul_assoc, abs_sub_le_iff]
+  have gap : ((m:ℝ)+1) * p.width g - m * p.width g = p.width g := by
+    rw [add_mul, one_mul, add_sub_cancel_left]
+  exact ⟨(sub_le_sub h2 (mul_le_mul_of_nonneg_right lo (p.width_nonneg g))).trans_eq gap,
+    (sub_le_sub (mul_le_mul_of_nonneg_right hi (p.width_nonneg g)) h1).trans_eq gap⟩
 
 lemma edge [Nonempty X] (a b : S) : p (Raw.edge K a b X).obj = p.d a b * bits X := by
   rw [d,Raw.edge_label,Raw.edge_label,p.label]
@@ -269,7 +274,10 @@ lemma add_le (L : Layout S X) (t u : X → K) (g : I → S) (h : L.supp ⊆ Set.
     p (Raw.of L (t + u)).obj ≤ max (p (Raw.of L t).obj) (p (Raw.of L u).obj) + p.width g := by
   obtain ⟨j,b⟩ := p.summation L (fun b : Bool => if b then t else u) g h
   simp only [bits_bool,mul_one,Fintype.sum_bool,↓reduceIte,Bool.false_eq_true] at b
-  grind
+  refine b.trans (add_le_add_left ?_ _)
+  cases j
+  · exact le_max_right _ _
+  · exact le_max_left _ _
 
 end Price
 
@@ -535,7 +543,7 @@ private lemma mask_mul {a b r s : Raw K S} (h : Mask a r) (g : Mask b s) :
       finsum_eq_sum_of_fintype, Fintype.sum_prod_type, Finset.sum_mul]
     exact Finset.sum_congr rfl fun u _ => by
       rw [Finset.mul_sum]
-      exact Finset.sum_congr rfl fun v _ => by rw [Int.cast_mul]; ring
+      exact Finset.sum_congr rfl fun v _ => by rw [Int.cast_mul, mul_mul_mul_comm]
 
 /-- All contractions of words in `V` by zero-one masks. -/
 def MaskedPackets (V : Set (Obj K S)) : Alpha K S :=

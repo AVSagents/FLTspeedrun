@@ -22,8 +22,8 @@ public theorem convexOn_real (L : Layout M X) (T : X → K) :
   classical
   refine ⟨convex_univ, ?_⟩
   rintro h - k - a b ha hb hab
-  obtain rfl : a = 1 - b := by linarith
-  refine p.real_between L T h k _ ⟨hb, by linarith⟩ fun i _ => ?_
+  obtain rfl : a = 1 - b := eq_sub_iff_add_eq.mpr hab
+  refine p.real_between L T h k _ ⟨hb, sub_nonneg.mp ha⟩ fun i _ => ?_
   simp only [Flat.Cap.width_pair, dist_eq_norm, Pi.add_apply, Pi.smul_apply]
   rw [show h i - ((1 - b) • h i + b • k i) = b • (h i - k i) by module,
     show (1 - b) • h i + b • k i - k i = (1 - b) • (h i - k i) by module,
@@ -51,7 +51,8 @@ lemma translation_le (L : Layout Plane X) (T : X → K) (z : Plane) :
   have h₂ : p.real (Layout.atom (t⁻¹ • z) X) T ≤ p.real L T := by
     rw [← WithBot.coe_le_coe, ← p.val_eq_real _ hT, ← p.val_eq_real _ hT, p.val_atom _ T x hx]
     exact p.entry_le_val ..
-  linarith only [h₁, mul_le_mul_of_nonneg_left h₂ ht.1.le]
+  refine h₁.trans ((add_le_add le_rfl (mul_le_mul_of_nonneg_left h₂ ht.1.le)).trans_eq ?_)
+  rw [← add_mul, sub_add_cancel, one_mul]
 
 /-- Translation invariance. -/
 public theorem translation (L : Layout Plane X) (T : X → K) (z : Plane) :

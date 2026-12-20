@@ -251,8 +251,9 @@ theorem loss_mul_eq_of_dvd (hn : 2 ≤ n) (hd : a*b ∣ x) :
     C.loss (a*b) P = C.loss a P + C.loss b P := by
   apply C.loss_mul_of_le h.stable
   refine (C.ker_dvd (dvd_of_mul_left_dvd hd) _).trans ?_
-  rw [← pow_one x, h.ker_pow (by omega : 1 ≤ n)]
-  exact C.star_anti h.stable ((dvd_of_mul_right_dvd hd).trans (dvd_pow_self x (by omega)))
+  rw [← pow_one x, h.ker_pow (one_le_two.trans hn)]
+  exact C.star_anti h.stable ((dvd_of_mul_right_dvd hd).trans
+    (dvd_pow_self x (Nat.ne_of_gt (Nat.le_sub_one_of_lt hn))))
 
 theorem loss_prod_eq_of_dvd (hn : 2 ≤ n) (s : Finset κ) (f : κ → R) (hd : (∏ i ∈ s, f i) ∣ x) :
     C.loss (∏ i ∈ s, f i) P = ∑ i ∈ s, C.loss (f i) P := by
@@ -377,7 +378,7 @@ theorem cost_sat {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)]
         (smul_lt_smul_of_pos_left lt ht)
     _ = _ := by
       rw [← map_smul, ← map_smul, ← map_add, hc.area, smul_eq_mul, smul_eq_mul]
-      grind
+      rw [mul_left_comm _ c, mul_left_comm t c, mul_add c]
 
 end Curved
 
@@ -388,7 +389,7 @@ theorem cap_tap_prime (K : Type) [Field K] [NumberField K] (p : Nat.Primes) (m :
     (tap t : BProbe L I (fun _ => ModO K (p.val ^ m))).cap =
       m * (Module.finrank ℚ K * (Real.log p.val * t)) := by
   rw [cap_tap ht, ModO.card, Nat.cast_pow, Nat.cast_pow, Real.log_pow, Real.log_pow]
-  ring
+  rw [mul_comm t, mul_assoc, mul_assoc, mul_left_comm]
 
 namespace Frame
 

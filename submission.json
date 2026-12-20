@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Revises 39 files: shorter tour and wire-label arguments, angular estimates by symmetry, and a pairing of signs that cancels the off-diagonal Gram entries."
+  "summary": "Replaces a limit in the joint splitting argument by descent through a fixed positive decrement, exchanges finite sums, and pairs n with -(n+1) in the floor bins."
 }

@@ -15,17 +15,17 @@ endpoint alone suffices; the shift can be prescribed, the endpoint need not be.
 Importantly, `g` is as favorable as the old landscape (up to arbitrarily small
 loss) at a prescribed target point.
 
-Coupling follows the paper at `r:jointplacement` in its general-`t` form (not only
-midpoints); cf. also the two-leg proof in `Crossing`. Balance the two branches
-at the target to get separate convexity. To add a moving leg to the induction,
-first combine separately to get a four-corner bound. Iterate: splitting (at the
-same target) halves each off-diagonal coefficient of any such universal bound,
-redistributing to the diagonal. Thus the bound with synchronized endpoints follows.
+To add a leg to the induction, hold the diagonal prices below ceilings P and Q.
+Write A and B for the two mixed corners. Choose the shift so pulling to the
+second endpoint gives the desired estimate to within ε. Pulling the other way
+lowers the price at B by at least ε without raising the price at A. After
+finitely many such steps the sum at A and B is at most P + Q, at which point
+either branch gives the estimate.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
 
-open Function Filter Topology
+open Function
 open scoped Classical
 
 variable {S M : Type} {d : S → S → ℝ} {a b x : S} {t : ℝ}
@@ -54,15 +54,6 @@ lemma Between.swap (dsymm : ∀ x y, d x y = d y x) (h : Between d a b x t) :
 variable {F : ((M → S) → ℝ) → Prop} {f g : (M → S) → ℝ} {i : M} {z : M → S}
 variable (splitter : Splits d F) (dself : ∀ x, d x x = 0) (dsymm : ∀ x y, d x y = d y x)
 
-include splitter dsymm in
-lemma single (hf : F f) (ht : t ∈ Set.Icc (0 : ℝ) 1) (hz : Between d a b (z i) t) :
-    f z ≤ (1 - t) * f (update z i a) + t * f (update z i b) := by
-  refine le_of_forall_pos_le_add fun ε hε => ?_
-  obtain ⟨g, _, h, hp|hp⟩ := splitter hf i a b z (f (update z i a) - f (update z i b)) hε
-  · linarith only [h, (hp z t ht hz).2]
-  · have ht' : 1 - t ∈ Set.Icc (0 : ℝ) 1 := ⟨sub_nonneg.mpr ht.2, sub_le_self _ ht.1⟩
-    linarith only [h, (hp z _ ht' (hz.swap dsymm)).2]
-
 include dself in
 lemma Pull.start {c : ℝ} (h : Pull d i a b c f g) (hz : z i = a) :
     g z ≤ f z ∧ g z ≤ f (update z i b) + c := by
@@ -72,25 +63,6 @@ lemma Pull.start {c : ℝ} (h : Pull d i a b c f g) (hz : z i = a) :
 include dself in
 lemma Pull.stop {c : ℝ} (h : Pull d i a b c f g) (hz : z i = b) : g z ≤ f z :=
   (h z 1 (Set.right_mem_Icc.mpr zero_le_one) (by simp [Between, hz, dself])).1
-
-include splitter dself in
-lemma couple (hf : F f) (i : M) (p q z : M → S) {ε : ℝ} (hε : 0 < ε) :
-    ∃ g, F g ∧ f z ≤ g z + ε ∧
-      g p ≤ f p ∧ g q ≤ f q ∧
-      g (update q i (p i)) + g (update p i (q i)) ≤
-        (f p + f q + f (update q i (p i)) + f (update p i (q i))) / 2 := by
-  have e₁ := update_self i (p i) q
-  have e₂ := update_self i (q i) p
-  obtain ⟨g,hg,h,hp|hp⟩ := splitter hf i (p i) (q i) z
-    ((f p - f (update p i (q i)) + f (update q i (p i)) - f q) / 2) hε
-  · refine ⟨_, hg, h, (hp.start dself rfl).1, hp.stop dself rfl, ?_⟩
-    have h₁ := (hp.start dself e₁).2
-    rw [update_idem, update_eq_self] at h₁
-    linarith only [h₁, hp.stop dself e₂]
-  · refine ⟨_, hg, h, hp.stop dself rfl, (hp.start dself rfl).1, ?_⟩
-    have h₂ := (hp.start dself e₂).2
-    rw [update_idem, update_eq_self] at h₂
-    linarith only [h₂, hp.stop dself e₁]
 
 include splitter dself dsymm
 
@@ -102,46 +74,77 @@ public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1) {p q
   | empty =>
     have hp : p = z := funext fun i => (hstatic i (by simp)).1
     have hq : q = z := funext fun i => (hstatic i (by simp)).2
-    grind only
+    rw [hp, hq, ← add_mul, sub_add_cancel, one_mul]
   | @insert i s _ ih =>
-    let u := fun n : ℕ => (1 - t) * t * (1 / 2 : ℝ) ^ n
-    let avg := fun (r : ℝ) (f : (M → S) → ℝ) =>
-      (1 - t - r) * f p + (t - r) * f q + r * (f (update q i (p i)) + f (update p i (q i)))
-    suffices h : ∀ n, f z ≤ avg (u n) f by
-      have hu : Tendsto u atTop (𝓝 0) := by
-        simpa only [mul_zero] using (tendsto_pow_atTop_nhds_zero_of_lt_one
-          (show 0 ≤ (1 / 2 : ℝ) by norm_num) (by norm_num)).const_mul ((1 - t) * t)
-      have hc : Continuous (fun r => avg r f) := by unfold avg; fun_prop
-      simpa [avg] using ge_of_tendsto (hc.continuousAt.tendsto.comp hu) (Eventually.of_forall h)
+    let A := update q i (p i)
+    let B := update p i (q i)
     have ht' := sub_nonneg.mpr ht.2
-    intro n
-    induction n generalizing f with
-    | zero =>
+    generalize hP : f p = P, hQ : f q = Q
+    replace hP := hP.le
+    replace hQ := hQ.le
+    refine le_of_forall_pos_le_add fun ε hε => ?_
+    obtain ⟨n, hn⟩ := exists_nat_gt ((f A + f B - (P + Q)) / ε)
+    have hAB : f A + f B ≤ P + Q + n * ε :=
+      sub_le_iff_le_add'.mp ((div_lt_iff₀ hε).mp hn).le
+    clear hn
+    -- Each unsuccessful split uses up at least one ε-unit of excess.
+    induction n using Nat.strong_induction_on generalizing f with
+    | h n hn =>
       have rest (a : S) : f (update z i a) ≤ (1 - t) * f (update p i a) + t * f (update q i a) := by
         refine ih ?_ ?_ hf
         · intro j
           by_cases h : j = i
           · simp [Between, h, dself]
           · simpa only [update_of_ne h] using hz j
-        · grind
-      have rp := rest (p i)
-      have rq := rest (q i)
-      rw [update_eq_self] at rp rq
-      unfold avg u
-      linarith only [single splitter dsymm hf ht (hz i),
-        mul_le_mul_of_nonneg_left rp ht', mul_le_mul_of_nonneg_left rq ht.1]
-    | succ n hn =>
-      have h0 : 0 ≤ u n := mul_nonneg (mul_nonneg ht' ht.1) (by positivity)
-      have hu : u n ≤ (1 - t) * t := mul_le_of_le_one_right (mul_nonneg ht' ht.1)
-        (pow_le_one₀ (by norm_num) (by norm_num))
-      have hl : 0 ≤ 1 - t - u n := sub_nonneg.mpr (hu.trans (mul_le_of_le_one_right ht' ht.2))
-      have hr : 0 ≤ t - u n := by linarith only [hu, sq_nonneg t]
-      refine le_of_forall_pos_le_add fun ε hε => ?_
-      obtain ⟨g, hg, h, hp, hq, hc⟩ := couple splitter dself hf i p q z hε
-      rw [show u (n+1) = u n * (1 / 2) by simp only [u, pow_succ, mul_assoc]]
-      have hi := hn hg
-      unfold avg at hi ⊢
-      linarith only [h, hi, mul_le_mul_of_nonneg_left hp hl, mul_le_mul_of_nonneg_left hq hr,
-        mul_le_mul_of_nonneg_left hc h0]
+        · intro j hj
+          by_cases h : j = i
+          · simp [h]
+          · simp only [update_of_ne h]
+            exact hstatic j (by simp [h,hj])
+      -- The preservation loss δ is arbitrary, independent of the descent step ε.
+      refine le_of_forall_pos_le_add fun δ hδ => ?_
+      obtain ⟨g, hg, h, hp|hp⟩ := splitter hf i (p i) (q i) z (P - f B + ε) hδ
+      · -- The shift cancels the price at B.
+        apply h.trans
+        refine add_le_add ((hp z t ht (hz i)).2.trans ?_) le_rfl
+        have rq := rest (q i)
+        rw [update_eq_self] at rq
+        apply (add_le_add rq le_rfl).trans
+        -- (1-t) f(B) + (1-t) c = (1-t)(P + ε).
+        change (1 - t) * f B + t * f q + _ ≤ _
+        rw [add_right_comm, ← mul_add, ← add_assoc (f B), add_comm (f B), sub_add_cancel,
+          mul_add, add_right_comm]
+        exact add_le_add (add_le_add le_rfl (mul_le_mul_of_nonneg_left hQ ht.1))
+          (mul_le_of_le_one_left hε.le (sub_le_self 1 ht.1))
+      · apply h.trans
+        refine add_le_add ?_ le_rfl
+        cases n with
+        | zero =>
+          -- Here the sum at the mixed corners is already small enough.
+          have ht'' : 1 - t ∈ Set.Icc (0 : ℝ) 1 := ⟨ht', sub_le_self _ ht.1⟩
+          apply (hp z _ ht'' ((hz i).swap dsymm)).2.trans
+          have rp := rest (p i)
+          rw [update_eq_self] at rp
+          rw [Nat.cast_zero, zero_mul, add_zero] at hAB
+          apply (add_le_add rp le_rfl).trans
+          rw [sub_sub_cancel, add_assoc, ← mul_add, ← sub_eq_add_neg]
+          refine le_add_of_le_of_nonneg (add_le_add (mul_le_mul_of_nonneg_left hP ht')
+            (mul_le_mul_of_nonneg_left ?_ ht.1)) hε.le
+          -- f(A) + f(B) ≤ P + Q gives f(A) - c ≤ Q - ε.
+          change f A - (P - f B + ε) ≤ Q
+          rw [sub_le_iff_le_add, ← add_assoc, ← add_sub_assoc, add_comm Q P]
+          exact le_add_of_le_of_nonneg (le_sub_iff_add_le.mpr hAB) hε.le
+        | succ n =>
+          -- B falls by at least ε and the other three corner prices do not rise.
+          refine hn n (Nat.lt_succ_self _) hg ((hp.stop dself rfl).trans hP)
+            ((hp.start dself rfl).1.trans hQ) ?_
+          have hB := (hp.start dself (update_self i (q i) p)).2
+          rw [update_idem, update_eq_self] at hB
+          replace hB := hB.trans (add_le_add hP le_rfl)
+          rw [← sub_eq_add_neg, ← sub_sub, sub_sub_cancel] at hB
+          apply (add_le_add (hp.stop dself (update_self i (p i) q)) hB).trans
+          rw [Nat.cast_succ, add_mul, one_mul, ← add_assoc] at hAB
+          rw [← add_sub_assoc]
+          exact sub_le_iff_le_add.mpr hAB
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

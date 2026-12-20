@@ -147,18 +147,16 @@ left-right products. -/
 lemma has_coeff_diff (h : ∀ i j, W.Has P
       (get W x (false,i) * get W x (true,j) - get W y (false,i) * get W y (true,j))) (k : ℕ) :
     W.Has P (prodCoeff W x k - prodCoeff W y k) := by
-  let p (x : Vector W n R) (i j) := get W x (false,i) * get W x (true,j)
-  let q (x : Vector W n R) (i j : Fin n) := if i.val+j.val=k then p x i j else 0
-  have he (x : Vector W n R) : prodCoeff W x k = ∑ i, ∑ j, q x i j := by
+  -- Computing a convolution coefficient commutes with evaluation at a site.
+  have he (x : Vector W n R) : prodCoeff W x k = coeff (get W x) k := by
     funext z w
-    simp only [prodCoeff, coeff, Finset.sum_apply]
-    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by
-      unfold q; split <;> rfl
-  rw [he, he, ← Finset.sum_sub_distrib]
+    change coeff (x z w) k = Pi.evalRingHom _ w (Pi.evalRingHom _ z (coeff (get W x) k))
+    rw [map_coeff, map_coeff]
+    rfl
+  rw [he, he, coeff, coeff, ← Finset.sum_sub_distrib]
   refine World.has_sum fun i _ => ?_
   rw [← Finset.sum_sub_distrib]
   refine World.has_sum fun j _ => ?_
-  unfold q
   split
   · exact h i j
   · simp
@@ -231,7 +229,9 @@ private lemma see_output {W : World L} {x : Vector W n R} {y : Vector W n S}
   rw [← sub_add_cancel (prodCoeff W x k) (prodCoeff W z k)]
   refine World.Has.add ?_ hm
   refine has_coeff_diff (fun i j => ?_) k
-  have hid (a b c d : W.Val R) : a*b-c*d = (a-c)*b+(b-d)*c := by ring
+  -- Change the left input first and then the right, passing through c*b.
+  have hid (a b c d : W.Val R) : a*b-c*d = (a-c)*b+(b-d)*c := by
+    rw [sub_mul, mul_comm _ c, mul_sub, sub_add_sub_cancel]
   rw [hid]
   exact (h.mul W false _ _ (H (false,i)) (assigns_iff.mp hx (true,j))).add
     (h.mul W true _ _ (H (true,j)) (base_map (assigns_iff.mp hy.assigns (false,i)) label))

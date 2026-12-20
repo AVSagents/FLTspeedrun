@@ -245,14 +245,14 @@ theorem scale (x : Test K A) {r s t : ℝ} (h : t = a*r + b*s) :
   | zero => simpa using (Mix.zero (K := K) (A := A) (a := a) (b := b))
   | run =>
     simp only [scale_run, h]
-    exact .run (le_of_eq (by ring))
+    exact .run (by rw [add_mul, mul_assoc, mul_assoc b])
   | add x y hx hy => simpa using hx.add hy
 
 theorem refl (x : Test K A) (s : ℝ) : Mix (1-s) s x x x := by
-  simpa using scale (a := 1-s) (b := s) (r := 1) (s := 1) (t := 1) x (by ring)
+  simpa using scale (a := 1-s) (b := s) (r := 1) (s := 1) (t := 1) x (by simp)
 
 theorem pad_left (x : Test K A) : Mix 1 1 (x.scale 0) x x := by
-  simpa using scale (a := 1) (b := 1) (r := 0) (s := 1) (t := 1) x (by ring)
+  simpa using scale (a := 1) (b := 1) (r := 0) (s := 1) (t := 1) x (by simp)
 
 end Mix
 end Test
@@ -279,8 +279,8 @@ theorem continuous_cost {t : ℝ → Test K A} (ht : ∀ x y s, s ∈ Set.Icc (0
   suffices h : ConvexOn ℝ Set.univ (fun x => b.cost (t x)) from
     continuousOn_univ.mp (h.continuousOn isOpen_univ)
   refine ⟨convex_univ, fun x _ y _ a s ha hs h => ?_⟩
-  have hs' : s ∈ Set.Icc (0 : ℝ) 1 := ⟨hs, by linarith⟩
-  obtain rfl : a = 1-s := by linarith
+  obtain rfl : a = 1-s := eq_sub_iff_add_eq.mpr h
+  have hs' : s ∈ Set.Icc (0 : ℝ) 1 := ⟨hs, sub_nonneg.mp ha⟩
   exact hb.mix hs' (ht x y s hs')
 
 end TestPrice.At
@@ -311,6 +311,23 @@ theorem C_add_scale_zero (x y : Test K A) : P.C.cost (x + y.scale 0) = P.C.cost 
 
 variable (v)
 
+-- Both kinds of command use the same two scalar identities. The first
+-- moves the increment b into a term of weight t. The second realizes the
+-- resulting height by averaging two doubled heights.
+omit [Profiles] in
+private lemma raise_top {a b H q t : ℝ} (ht : 0 < t) (h : H ≤ a + b) (ha : a ≤ q) :
+    H ≤ (1-t)*a + t*(q+t⁻¹*b) := by
+  rw [mul_add t, mul_inv_cancel_left₀ ht.ne', ← add_assoc]
+  refine h.trans (add_le_add ?_ le_rfl)
+  refine le_trans ?_ (add_le_add le_rfl (mul_le_mul_of_nonneg_left ha ht.le))
+  rw [← add_mul, sub_add_cancel, one_mul]
+
+omit [Profiles] in
+private lemma cold_midpoint (q t b : ℝ) :
+    q + t⁻¹*b = (1-1/2)*(2*q) + 1/2*(2*t⁻¹*b) := by
+  rw [mul_assoc 2, show (1-1/2 : ℝ) = 1/2 by norm_num, one_div,
+    inv_mul_cancel_left₀ two_ne_zero, inv_mul_cancel_left₀ two_ne_zero]
+
 /-- Extrapolate with a pure test by absorbing the entire slope into the
 top at the lower end of each band. The fixed additional height vanishes
 after multiplication by the interpolation weight. -/
@@ -324,17 +341,16 @@ private theorem extrapolate {x y z : Test K A} (h : Test.Mix 1 1 x y z) (κ : �
     exact ⟨0, fun _ _ => ⟨0, by simp, fun _ => Read.interp_refl _ _,
       fun _ => by rw [map_zero]; exact Read.interp_refl _ _⟩⟩
   | @run c a b H hab =>
+    rw [one_mul, one_mul] at hab
     cases c with
     | tap u =>
       refine ⟨Test.tap u (2*a), fun t ht => ⟨Test.tap u (a+t⁻¹*b), by simp, ?_, ?_⟩⟩
       · intro L
         simp only [Test.tap, Test.read_run, Cmd.read]
-        apply u.interp_read
-        rw [mul_add, mul_inv_cancel_left₀ ht.1.ne']
-        linarith
+        exact u.interp_read L (raise_top ht.1 hab le_rfl)
       · intro L
         simp only [Test.tap, Test.scale_run, Test.read_run, Cmd.read]
-        exact u.interp_read L (by linarith)
+        exact u.interp_read L (cold_midpoint ..).le
     | win w D =>
       let u := {w with d := 1, ne := one_ne_zero, tau := 0, nonneg := le_rfl}
       let q := a + w.slope v κ / D.lo
@@ -345,12 +361,12 @@ private theorem extrapolate {x y z : Test K A} (h : Test.Mix 1 1 x y z) (κ : �
         refine w.interp_read_top L ⟨ht.1.le, ht.2⟩ fun r hr => ?_
         have hs : w.slope v κ / r ≤ w.slope v κ / D.lo :=
           div_le_div_of_nonneg_left (L.val_glob w.ne).nonneg D.pos hr.1
-        rw [zero_div, add_zero, mul_add t, mul_inv_cancel_left₀ ht.1.ne']
-        unfold q
-        linarith [mul_le_mul_of_nonneg_left hs ht.1.le]
+        rw [zero_div, add_zero]
+        exact raise_top ht.1 ((add_le_add hab le_rfl).trans_eq (add_right_comm ..))
+          (add_le_add le_rfl hs)
       · intro L
         simp only [Test.win, Test.scale_run, Test.read_run, Cmd.read, Win.slope_zero]
-        exact w.interp_read L (by constructor <;> norm_num) (by linarith)
+        exact w.interp_read L (by constructor <;> norm_num) (cold_midpoint ..).le
   | add _ _ i j =>
     obtain ⟨m, h⟩ := i
     obtain ⟨n, k⟩ := j
@@ -375,16 +391,20 @@ theorem recession {x y z : Test K A} (h : Test.Mix 1 1 x y z) :
   obtain ⟨r, hr, hw, hc⟩ := hm t ht
   have ht' := ht.1
   have h' := (P.dom v hκ hr).trans (P.C_transfer.cost_interp (by constructor <;> norm_num) hc)
-  rw [P.C_scale (by positivity)] at h'
+  -- The fixed height contributes only t times half its cold price.
+  rw [P.C_scale (by positivity),
+    show P.C.cost m = 2 * (P.C.cost m / 2) from (mul_div_cancel₀ _ two_ne_zero).symm,
+    ← cold_midpoint] at h'
   refine ((P.W_transfer v hκ).cost_interp ⟨ht.1.le, ht.2⟩ hw).trans ?_
   refine (add_le_add_right (mul_le_mul_of_nonneg_left h' ht.1.le) _).trans_eq ?_
-  grind
+  unfold f
+  rw [mul_add, mul_inv_cancel_left₀ ht'.ne', add_comm (t * _), add_assoc]
 
 theorem recession_scale {s : ℝ} (hs : s ≤ 1) (t : Test K A) :
     (P.W v κ).cost t ≤ (P.W v κ).cost (t.scale s) + (1-s)*P.C.cost t := by
   rw [← P.C_scale_nonneg (sub_nonneg.mpr hs)]
   apply P.recession v hκ
-  simpa using (Test.Mix.scale (r := s) (s := 1-s) (t := 1) (a := 1) (b := 1) t (by ring))
+  simpa using (Test.Mix.scale (r := s) (s := 1-s) (t := 1) (a := 1) (b := 1) t (by simp))
 
 /-- Retain smaller tops on one part of the test (e.g. markers).
 Only need purity on the other part. -/
@@ -393,7 +413,7 @@ theorem recession_add {s : ℝ} (hs : s ∈ Set.Icc (0 : ℝ) 1) {t : Test K A} 
     (P.W v κ).cost (t+m) ≤
       (P.W v κ).cost (m.scale s) + (1-s)*P.C.cost (t+m) + s*P.C.cost t := by
   have h : Test.Mix 1 1 (m.scale s) (m.scale (1-s)) m := by
-    simpa using (Test.Mix.scale (r := s) (s := 1-s) (t := 1) (a := 1) (b := 1) m (by ring))
+    simpa using (Test.Mix.scale (r := s) (s := 1-s) (t := 1) (a := 1) (b := 1) m (by simp))
   refine (P.recession v hκ ((Test.Mix.pad_left t).add h)).trans ?_
   have e : (P.W v κ).cost (t.scale 0 + m.scale s) = (P.W v κ).cost (m.scale s) :=
     (P.W_transfer v hκ).cost_congr (fun L => by
@@ -403,7 +423,7 @@ theorem recession_add {s : ℝ} (hs : s ∈ Set.Icc (0 : ℝ) 1) {t : Test K A} 
   rw [← P.C_add_scale_zero t m]
   apply P.C_transfer.mix hs
   refine (Test.Mix.refl t s).add ?_
-  simpa using (Test.Mix.scale (r := 1) (s := 0) (t := 1-s) (a := 1-s) (b := s) m (by ring))
+  simpa using (Test.Mix.scale (r := 1) (s := 0) (t := 1-s) (a := 1-s) (b := s) m (by simp))
 
 end System
 end WindowPrice

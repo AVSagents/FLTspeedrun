@@ -27,6 +27,8 @@ theorem WindowPrice.psi_mono_Ioo : MonotoneOn psi (Set.Ioo 0 1) := by
     exact div_nonneg (div_nonneg (neg_nonneg.mpr (log_nonpos a.le b.le))
       (sq_nonneg _)) (by norm_num)
 
+/-- Express the band correction using the reciprocal endpoint ratio.
+The remaining logarithmic term is independent of the band. -/
 theorem Spectral.theta_eq_psi (D : Band) :
     theta D = psi (D.lo / D.hi) - log (2 * π * exp 1) / 2 := by
   unfold theta psi
@@ -36,9 +38,15 @@ theorem Spectral.theta_eq_psi (D : Band) :
   have p : 0 < q := zero_lt_one.trans h
   have p' := sub_pos.mpr h
   rw [← show q⁻¹ = D.lo / D.hi from inv_div ..]
-  rw [show 1-q⁻¹ = (q-1)/q by field_simp, log_div p'.ne' p.ne', log_inv]
-  field_simp
-  ring
+  -- Write both logarithms in terms of q and q-1.
+  have shift : 1 - q⁻¹ = (q-1)/q := by rw [sub_div, div_self p.ne', one_div]
+  have ratio : q / (q-1) = 1 + 1 / (q-1) := by
+    calc
+      _ = (q - 1 + 1) / (q - 1) := by rw [sub_add_cancel]
+      _ = _ := by rw [add_div, div_self p'.ne']
+  rw [shift, log_div p'.ne' p.ne', log_inv, inv_mul_eq_div,
+    div_div_div_cancel_right₀ p.ne', ratio, add_mul, one_mul, div_mul_eq_mul_div, one_mul]
+  grind only
 
 theorem WindowPrice.psi_le_of_len {D E : Band} (h : D.len ≤ E.len) :
     psi (E.lo / E.hi) ≤ psi (D.lo / D.hi) := by
@@ -58,24 +66,35 @@ theorem leaf_width_crude : (a.leaf D).width ≤ 3 / D.lo := by
       rw [div_le_div_iff₀ (a.leaf D).pos D.pos, leaf_lo, ← mul_assoc]
       gcongr
       · exact D.pos.le
-      · linarith [a.small]
+      · have := a.small
+        grind only
 
 theorem leaf_width_sub : (a.leaf D).width - 2 * D.width ∈ Set.Icc 0 (6 * a.η / D.lo) := by
   have d := D.pos
   have e := D.hi_pos
   have ha := a.pos
-  have hm : 0 < 1-a.η := by linarith [a.small]
+  have small := a.small
+  have hm : 0 < 1-a.η := by grind only
+  -- Each endpoint contributes a positive correction to twice the original width.
+  have lo : 2 / (1-a.η) - 2 = 2 / (1-a.η) * a.η := by
+    have := div_mul_cancel₀ (2:ℝ) hm.ne'
+    grind only
+  have hi : 2 - 2 / (1+a.η) = 2 / (1+a.η) * a.η := by
+    have := div_mul_cancel₀ (2:ℝ) (show 1+a.η ≠ 0 by positivity)
+    grind only
   rw [show (a.leaf D).width - 2 * D.width =
       2/(1-a.η) * a.η / D.lo + 2/(1+a.η) * a.η / D.hi by
-        rw [Band.width, Band.width, leaf_lo, leaf_hi]; field_simp; ring]
+        rw [Band.width, Band.width, leaf_lo, leaf_hi, ← div_div, ← div_div, one_div_div,
+          one_div_div, ← lo, ← hi, sub_div, sub_div]
+        grind only]
   refine ⟨by positivity, ?_⟩
   calc
     _ ≤ 3 * a.η / D.lo + 3 * a.η / D.lo := by
       gcongr
-      · rw [div_le_iff₀ hm]; linarith [a.small]
-      · rw [div_le_iff₀ (by positivity)]; linarith
+      · rw [div_le_iff₀ hm]; grind only
+      · rw [div_le_iff₀ (by positivity)]; grind only
       · exact D.lt.le
-    _ = _ := by ring
+    _ = _ := by grind only
 
 end Angle
 
@@ -99,7 +118,7 @@ private theorem fee_marker (i : A × Letter s.m) (z : Slot K) (hlen : z.band.len
   have hw := S.P.angle.omega_pos
   have hd := D.width_pos
   refine (mul_le_mul_of_nonneg_left (S.P.fee_marker_le i z S.top (hr.shaped i)) hk.le).trans ?_
-  linear_combination (S.κ * 2 * S.P.angle.ω * q * D.width) * hpsi
+  linear_combination (norm := grind only) (S.κ * 2 * S.P.angle.ω * q * D.width) * hpsi
 
 variable [Nonempty A]
 
@@ -190,6 +209,6 @@ theorem eventually_fee [IsGalois ℚ K] :
         (2 * ((S.P.angle.leaf s.band).width - 2 * s.band.width) *
           (S.width + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) ≤
       g.r (-9000000) := by rates [S.P.angle.leaf_width_sub s.band, hr.eta, hr.avg_width_le]
-  linear_combination err
+  linear_combination (norm := grind only) err
 
 end OAI.NumberTheory.Beal.Calibration.State

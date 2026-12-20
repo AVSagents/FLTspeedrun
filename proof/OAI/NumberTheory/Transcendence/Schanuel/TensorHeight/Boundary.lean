@@ -55,11 +55,16 @@ theorem penalty (p : Price K S) (base : Menu K S) (pos : 0 < p.pay base)
     ∃ x y : Menu K S, p.pay x = p.pay y ∧ (∀ q : Price K S, q.pay x ≤ q.pay y) ∧
       ∀ q ∈ s, f q ≤ q.pay y - q.pay x) ?_ ?_ ?_ ?_
   · exact ⟨1, 1, rfl, fun _ => le_rfl, by simp⟩
-  · grind
+  · rintro s t h ⟨x, y, e, g, k⟩
+    exact ⟨x, y, e, g, fun q hq => k q (h hq)⟩
   · rintro s t ⟨x,y,h,g,k⟩ ⟨x',y',h',g',k'⟩
     refine ⟨x*x', y*y', by simp [h,h'], fun q => ?_, fun q hq => ?_⟩
-    · simp_all [q.pay_mul, add_le_add]
-    · grind [q.pay_mul]
+    · rw [q.pay_mul, q.pay_mul]
+      exact add_le_add (g q) (g' q)
+    · rw [q.pay_mul, q.pay_mul, add_sub_add_comm]
+      rcases hq with hq | hq
+      · exact (k q hq).trans (le_add_of_nonneg_right (sub_nonneg.mpr (g' q)))
+      · exact (k' q hq).trans (le_add_of_nonneg_left (sub_nonneg.mpr (g q)))
   · intro q hq
     obtain ⟨y,x,h,g⟩ := separate base (norm q hq).symm pos (by rintro rfl; contradiction)
     obtain ⟨n, hn⟩ := exists_nat_gt (f q / (q.pay y - q.pay x))
@@ -138,8 +143,14 @@ private lemma seed_coupon (p : Price K S) {γ : ℝ} (hg : 0 ≤ γ) {a b : S} (
   have anchor : p.pay A = 1 := (p.pay_single _).trans one
   refine ⟨A^(⌊γ⌋₊+1), A^4, A^⌊γ⌋₊, ?_⟩
   simp only [p.pay_pow, anchor, mul_one, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat]
-  exact ⟨lt_add_one _, by linarith only [Nat.floor_le hg],
-    by linarith only [Nat.lt_floor_add_one γ]⟩
+  -- Rounding γ down loses less than one unit, well within the chosen margins.
+  refine ⟨lt_add_one _, ?_, ?_⟩
+  · rw [← add_sub_assoc, add_comm (4:ℝ), add_sub_assoc]
+    exact add_lt_add_of_le_of_lt (Nat.floor_le hg) (by norm_num)
+  · rw [← add_sub_assoc, add_comm (4:ℝ), add_sub_assoc]
+    refine (add_lt_add_left (Nat.lt_floor_add_one γ) _).trans ?_
+    rw [add_assoc]
+    exact add_lt_of_neg_right _ (by norm_num)
 
 theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1) {U : Set (Price K S)} (mem : U ∈ 𝓝 p)
     {γ : ℝ} (hg : 0 ≤ γ) (R : ℝ) :
@@ -171,12 +182,20 @@ theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1) {U : Set (Price K 
       have e : q.scale 1 zero_le_one = q := by ext; simp
       refine ⟨1, zero_lt_one, by rwa [e], ?_, ?_⟩
       · simp only [q.pay_mul, one_mul]
-        linarith only [low, mono q]
+        rw [add_right_comm _ (q.pay z), add_right_comm _ (q.pay x) (γ - 1)]
+        exact add_le_add (add_le_add_left low.le _) (mono q)
       · simp only [q.pay_mul, one_mul]
-        linarith only [high, mono q]
+        rw [add_right_comm _ (q.pay z), add_right_comm _ (q.pay x) (γ - 10)]
+        exact add_le_add_left (add_le_add high.le (mono q)) _
     · obtain ⟨low, high⟩ := max_le_iff.mp (big q ⟨norm,h⟩)
       right
       simp only [q.pay_mul]
-      exact ⟨by linarith only [low], by linarith only [high]⟩
+      -- One copy of the penalty on either side absorbs the larger deficit.
+      rw [le_sub_iff_add_le, sub_add_eq_add_sub, sub_le_iff_le_add'] at low high
+      constructor
+      · rw [add_right_comm (q.pay c)]
+        exact add_le_add_left low _
+      · rw [add_right_comm _ (q.pay z), add_right_comm _ (q.pay x) (R * _)]
+        exact add_le_add_left high _
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

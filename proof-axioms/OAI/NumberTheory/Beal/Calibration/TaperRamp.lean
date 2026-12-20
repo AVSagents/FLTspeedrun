@@ -43,10 +43,11 @@ theorem ramp_le (h : 0 < H) (i : Fin q) : ramp H i ≤ H := sub_le_self _ (by po
 theorem tops (a : Angle) (h : 0 < H) (i : Fin q) :
     0 ≤ top₂ a H i ∧ top₂ a H i ≤ top₁ a H i ∧ top₁ a H i ≤ H := by
   have hl := ramp_nonneg h i
-  have hm : 0 ≤ 1 - a.η := by linarith [a.small]
+  have := a.small
+  have hm : 0 ≤ 1 - a.η := by grind only
   unfold top₁ top₂
   refine ⟨by positivity, mul_le_mul_of_nonneg_left (le_add_of_nonneg_left h.le) (by positivity), ?_⟩
-  linear_combination (ramp_le h i) / 2 + (H + ramp H i) * a.pos.le / 2
+  linear_combination (norm := grind only) (ramp_le h i) / 2 + (H + ramp H i) * a.pos.le / 2
 
 variable {i j k : Fin q}
 
@@ -54,10 +55,13 @@ theorem tops_feed (a : Angle) (h : 0 < H) (hk : i.val + j.val = k.val) :
     top₁ a H k ≤ (1-a.η) / 2 * (ramp H i + ramp H j) ∧
     top₂ a H k ≤ (1-a.η) / 2 * min (ramp H i) (ramp H j) := by
   have eq : ramp H i + ramp H j = H + ramp H k := by
-    rw [ramp, ramp, ramp, ← hk, Nat.cast_add]; ring
+    rw [ramp, ramp, ramp, ← hk, Nat.cast_add]; grind only
   rw [top₁, eq]
-  exact ⟨le_rfl, mul_le_mul_of_nonneg_left
-    (le_min (by linarith [ramp_le h j]) (by linarith [ramp_le h i])) (by linarith [a.small])⟩
+  have hi := ramp_le h i
+  have hj := ramp_le h j
+  have := a.small
+  exact ⟨le_rfl, mul_le_mul_of_nonneg_left (le_min (by grind only) (by grind only))
+    (by grind only)⟩
 
 theorem tops_wrap (a : Angle) (hk : i.val + j.val = k.val + q) :
     top₂ a H k ≤ (1-a.η) / 2 * (ramp H i + ramp H j) := by
@@ -67,6 +71,7 @@ theorem tops_wrap (a : Angle) (hk : i.val + j.val = k.val + q) :
     grind [ramp]
   rw [top₂, eq]
 
+-- The quadratic part accounts for the ramp. Below M the square pays the shortfall.
 private def quad (H M z : ℝ) : ℝ := z * (H-z) / 2 + max (M-z) 0 ^ 2
 
 private theorem quad_step (M z : ℝ) {u : ℝ} (hu : 0 < u) :
@@ -76,14 +81,15 @@ private theorem quad_step (M z : ℝ) {u : ℝ} (hu : 0 < u) :
   unfold quad
   rcases le_total (M-z) 0 with hx|hx
   · rw [max_eq_right hx]
-    linear_combination sq_nonneg (max (M-(z-u)) 0)
-  · rw [max_eq_left hx, max_eq_left (by linarith)]
-    linear_combination sq_nonneg u
+    linear_combination (norm := grind only) sq_nonneg (max (M-(z-u)) 0)
+  · rw [max_eq_left hx, max_eq_left (by grind only)]
+    linear_combination (norm := grind only) sq_nonneg u
 
 private theorem ramp_sum (h : 0 < H) (hq : 0 < q) {M : ℝ} (hM : 0 ≤ M) :
     ∑ i : Fin q, (ramp H i - H / 2 + 2 * max (M - ramp H i) 0) ≤
       q * (H / q / 2 + M^2 / H) := by
   let u := H / q
+  -- Differences of this potential telescope to just the two endpoint values.
   let f (k : ℕ) := quad H M (H - u * k)
   have hu : 0 < u := by unfold u; positivity
   have hends : f q - f 0 ≤ M^2 := by
@@ -97,7 +103,7 @@ private theorem ramp_sum (h : 0 < H) (hq : 0 < q) {M : ℝ} (hM : 0 ≤ M) :
         nsmul_eq_mul, ← Finset.sum_div, Fin.sum_univ_eq_sum_range (fun k => f (k+1) - f k),
         Finset.sum_range_sub]
     _ ≤ q * (u/2) + M^2 / u := by gcongr
-    _ = _ := by unfold u; rw [div_div_eq_mul_div]; ring
+    _ = _ := by unfold u; rw [div_div_eq_mul_div]; grind only
 
 /-- Accounting for one packet index, all slots and all batch coordinates. -/
 theorem ramp_account (a : Angle) (D : Band) (h : 0 < H) (hq : 0 < q) {M e : ℝ}
@@ -114,7 +120,8 @@ theorem ramp_account (a : Angle) (D : Band) (h : 0 < H) (hq : 0 < q) {M e : ℝ}
         rw [add_max, sub_add_sub_cancel, sub_self, add_zero, max_comm]
       have hu : max (ramp H i - M) 0 ≤ H := max_le ((sub_le_self _ hM).trans (ramp_le h i)) h.le
       unfold charge rebate top₁ top₂ C
-      linear_combination
+      -- Replace the leaf length by D.len and collect the angular error in C.
+      linear_combination (norm := grind only)
         (2 * e * max (ramp H i - M) 0) * (a.leaf_len_le D)
         + (2 * e * D.len) * ht + (6 * e * a.η) * hu
         + (e * D.len * a.η) * (ramp_le h i) + (e * D.len * a.η) * h.le / 2
@@ -122,6 +129,6 @@ theorem ramp_account (a : Angle) (D : Band) (h : 0 < H) (hq : 0 < q) {M e : ℝ}
       rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
         Fintype.card_fin, nsmul_eq_mul]
       unfold C waste
-      linear_combination (e * D.len) * (ramp_sum h hq hM)
+      linear_combination (norm := grind only) (e * D.len) * (ramp_sum h hq hM)
 
 end OAI.NumberTheory.Beal.Calibration.Taper

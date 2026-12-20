@@ -103,7 +103,7 @@ lemma teich_w {x} (hx : P.isTeich x) (i j : Slot p E) : P.w i x = P.w j x := by
   rw [← zero_add s, ← zero_add n, P.teich_consistent hx _ _ σ, P.teich_consistent hx _ _ σ]
   simp
   have hp : (p.val : ℝ) ≠ 0 := by exact_mod_cast p.prop.ne_zero
-  field_simp
+  simp only [← mul_neg, mul_div_cancel_left₀ _ (pow_ne_zero _ hp)]
 
 lemma eta_dvd_xi (i : Slot p E) : P.eta i ∣ P.xi i.1 := by
   simpa only [P.xi_eq_prod] using Finset.dvd_prod_of_mem _ (Finset.mem_univ i.2)
@@ -129,8 +129,8 @@ lemma common_teich {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) 
   have tt i : P.isTeich (t i) := P.isTeich_teich ..
   have et i : P.ev (f i) (t i) = P.ev (f i) c := P.ev_teich _ (f i).2 _ (P.norm_ev_le_one ..)
   have nt j i (hi : i ∈ s) : P.ev j (t i) ≠ 0 := by
-    apply P.teich_ne (tt i)
-    grind
+    refine P.teich_ne (tt i) (fun h₀ => h i hi ?_) j
+    rw [← et, h₀, map_zero]
   obtain ⟨b, hb⟩ : c ∣ (∏ i ∈ s, t i) ^ n - (∏ i ∈ s, (t i - c)) ^ n := by
     simp [← Ideal.Quotient.eq_zero_iff_dvd, map_prod]
   refine ⟨(∏ i ∈ s, t i) ^ n, b, pow_mem (prod_mem (fun i _ => tt i)) _, ?_, ?_, ?_⟩
