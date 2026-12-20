@@ -1,9 +1,14 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+
 @[expose] public noncomputable section
+
 open Real Filter
 open scoped Classical
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 lemma finite_log_le (x : ℝ) : {p : Nat.Primes | log p.val ≤ x}.Finite := by
   refine ((Set.finite_Iic ⌊exp x⌋₊).preimage Nat.Primes.coe_nat_injective.injOn).subset ?_
   intro p (hp : log p.val ≤ x)
@@ -11,6 +16,7 @@ lemma finite_log_le (x : ℝ) : {p : Nat.Primes | log p.val ≤ x}.Finite := by
 
 /-- Primes with log ≤ x. -/
 def primes (x : ℝ) : Finset Nat.Primes := (finite_log_le x).toFinset
+
 lemma mem_primes {x : ℝ} {p : Nat.Primes} : p ∈ primes x ↔ log p.val ≤ x := by simp [primes]
 
 /-- PNT estimates. Endpoint-flexible convention in `mertens`: `s` the primes
@@ -25,4 +31,5 @@ structure Result : Prop where
       |(∑ p ∈ s, log p.val / p.val) - (y - x)| ≤ exp (-c * √x)
   exists_prime : ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop,
     ∃ p : Nat.Primes, x < log p.val ∧ log p.val < x + exp (-c * √x)
+
 end OAI.NumberTheory.Beal.PrimeEstimate

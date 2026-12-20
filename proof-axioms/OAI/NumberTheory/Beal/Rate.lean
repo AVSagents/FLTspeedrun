@@ -16,12 +16,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro, Heather Macbeth, Yaël Dillies
 -/
 module
+
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+
 @[expose] public section
+
 namespace OAI.NumberTheory.Beal
+
 open Filter
 open scoped Topology
+
 noncomputable section
+
 /-- A large integer, together with its powers (opaque to protect large exponents). -/
 structure Rate where
   /-- Integer parameter. Prefer `s.r 1` (real) or `s.n 1` (natural). -/
@@ -36,13 +42,18 @@ structure Rate where
   n_eq (k) : n k = base ^ k
 
 namespace Rate
+
 variable (s : Rate)
+
 theorem base_pos : 0 < s.base := lt_trans Nat.zero_lt_one s.one_lt_base
 theorem one_lt_cast_base : (1 : ℝ) < s.base := by exact_mod_cast s.one_lt_base
 theorem cast_base_pos : (0 : ℝ) < s.base := Nat.cast_pos.2 s.base_pos
+
 theorem r_pos (k) : 0 < s.r k := by rw [r_eq]; exact zpow_pos s.cast_base_pos k
 theorem r_pos' (k) : s.r k ≠ 0 := (s.r_pos k).ne'
+
 instance (k) : NeZero (s.r k) := ⟨s.r_pos' k⟩
+
 theorem r_strictMono : StrictMono s.r := by
   intro i j h
   rw [r_eq, r_eq]
@@ -57,14 +68,18 @@ theorem r_sub (i j) : s.r (i-j) = s.r i / s.r j := by
   rw [sub_eq_add_neg, r_add, r_neg, div_eq_mul_inv]
 theorem r_mul (i j) : s.r (i*j) = s.r i ^ j := by simp only [r_eq, zpow_mul]
 theorem r_pow (i) (k : ℕ) : (s.r i) ^ k = s.r (i*k) := by rw [r_mul, zpow_natCast]
+
 theorem log_r (k) : Real.log (s.r k) = k * Real.log (s.r 1) := by rw [r_one, r_eq, Real.log_zpow]
 theorem log_big' : 10^30 ≤ Real.log (s.r 1) := s.r_one ▸ s.log_big
+
 theorem big : 10^30 < s.r 1 :=
   s.log_big'.trans_lt <|
     (Real.log_le_sub_one_of_pos (s.r_pos 1)).trans_lt (sub_lt_self _ zero_lt_one)
 
 theorem n_pos (k) : 0 < s.n k := by rw [n_eq]; exact pow_pos s.base_pos k
+
 instance (k) : NeZero (s.n k) := ⟨(s.n_pos k).ne'⟩
+
 theorem n_strictMono : StrictMono s.n := by
   intro i j h
   rw [n_eq, n_eq]
@@ -73,6 +88,7 @@ theorem n_strictMono : StrictMono s.n := by
 theorem n_one : s.n 1 = s.base := by rw [n_eq, pow_one]
 theorem n_add (i j) : s.n (i+j) = s.n i * s.n j := by simp only [n_eq, pow_add]
 @[simp] theorem cast_n (k) : (s.n k : ℝ) = s.r k := by rw [n_eq, r_eq, Nat.cast_pow, zpow_natCast]
+
 theorem injective_base : Function.Injective base := by
   rintro ⟨b, _, _, r, hr, n, hn⟩ ⟨b', _, _, r', hr', n', hn'⟩ h
   change b = b' at h
@@ -82,6 +98,7 @@ theorem injective_base : Function.Injective base := by
   rfl
 
 instance : LinearOrder Rate := LinearOrder.lift' base injective_base
+
 theorem exists_lt_base (k : ℕ) : ∃ s : Rate, k < s.base := by
   have h : Tendsto (fun b : ℕ => Real.log b) atTop atTop :=
     Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
@@ -90,7 +107,9 @@ theorem exists_lt_base (k : ℕ) : ∃ s : Rate, k < s.base := by
   exact ⟨⟨b, h1, h2, _, fun _ => rfl, _, fun _ => rfl⟩, hk⟩
 
 instance : Nonempty Rate := by obtain ⟨s,_⟩ := exists_lt_base 0; exact ⟨s⟩
+
 instance : NoMaxOrder Rate := ⟨fun s => exists_lt_base s.base⟩
+
 theorem tendsto_base : Tendsto base atTop atTop :=
   tendsto_atTop.mpr fun k => by
     obtain ⟨s,h⟩ := exists_lt_base k
@@ -111,18 +130,26 @@ theorem tendsto_zero {k : ℤ} (h : k < 0) : Tendsto (fun s : Rate => s.r k) atT
 
 theorem big_r (x : ℝ) : ∀ᶠ s : Rate in atTop, x ≤ s.r 1 :=
   (Rate.tendsto_atTop zero_lt_one).eventually (eventually_ge_atTop x)
+
 theorem big_n (x : ℕ) : ∀ᶠ s : Rate in atTop, x ≤ s.n 1 :=
   (tendsto_n Nat.zero_lt_one).eventually (eventually_ge_atTop x)
+
 theorem small {x : ℝ} (h : 0 < x) : ∀ᶠ s : Rate in atTop, s.r (-1) ≤ x :=
   (Rate.tendsto_zero (neg_neg_of_pos zero_lt_one)).eventually (ge_mem_nhds h)
+
 theorem both {x : ℝ} (h : 0 < x) : ∀ᶠ s : Rate in atTop, s.r (-1) ≤ x ∧ x ≤ s.r 1 :=
   (small h).and (big_r x)
+
 end Rate
+
 end
+
 end OAI.NumberTheory.Beal
 
 namespace OAI.NumberTheory.Beal.Rate
+
 open Lean Qq Mathlib.Meta.Positivity
+
 /-- Positivity on rate powers. -/
 @[positivity Rate.r _ _, Rate.n _ _]
 meta def evalRate : PositivityExt where
@@ -137,4 +164,5 @@ meta def evalRate : PositivityExt where
         assertInstancesCommute
         return .positive q(Rate.n_pos $s $k)
       | _, _, _ => pure .none
+
 end OAI.NumberTheory.Beal.Rate

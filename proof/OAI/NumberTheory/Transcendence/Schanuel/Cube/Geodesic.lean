@@ -1,13 +1,19 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Extension
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Comparison
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Split
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
+
 open Tensor Tensor.WireGeometry TensorPrice Set Filter Topology
 open scoped Classical unitInterval
+
 variable {K S T : Type} [Field K]
+
 lemma pull_id (p : Price K S) : p.pull id = p := by
   ext; rw [Price.pull_apply, Obj.map_id]
 
@@ -72,6 +78,7 @@ inductive Term (S : Type)
 | join (a b : Term S) (t : I)
 
 open Term
+
 def Term.height : Term S → ℕ
   | .leaf _ => 0
   | .join a b _ => max a.height b.height + 1
@@ -249,4 +256,5 @@ theorem chord [MetricSpace T] [CAT.Space T] (p : Price K T) (e : p.d = dist)
   refine joint p a b _ t.2 (fun i => ?_) x
   rw [e]
   exact CAT.between _ _ _
+
 end OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic

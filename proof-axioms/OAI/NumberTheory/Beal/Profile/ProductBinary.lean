@@ -1,8 +1,13 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.ProductUnary
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Profile
+
 open Cone
+
 /-- If two momenta in sectors `I` and `J` sum to one in `K`, the output
 energy is at most the sum of input energies.
 
@@ -13,6 +18,7 @@ def EnergyLe (I J K : Sector) (f g h : ℝ → ℝ) : Prop :=
       r * h r ≤ r₁ * f r₁ + r₂ * g r₂
 
 variable {I J K : Sector} {f g h f' g' h' : ℝ → ℝ}
+
 lemma weight_mono {r : ℝ} (hr : 0 ≤ r) (h : ∀ r, 0 < r → f r ≤ g r) : r * f r ≤ r * g r := by
   rcases hr.eq_or_lt with rfl|hr
   · simp
@@ -37,16 +43,21 @@ lemma EnergyLe.dilate (e : EnergyLe I J K f g h) {t : ℝ} (ht : 0 < t) :
   apply e x hx y hy z hz _ _ _ (mul_nonneg ht.le h₁) (mul_nonneg ht.le h₂) (mul_pos ht hr)
   · rw [← mul_add, hadd]
   · rw [mul_assoc, mul_assoc, mul_assoc, ← mul_add, hs]
+
 end OAI.NumberTheory.Beal.Profile
 
 namespace OAI.NumberTheory.Beal.LocalModel.H
+
 open OAI.NumberTheory.Beal.LocalModel.G Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
+
 section
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {a : ℝ} {f : ℝ → ℝ}
 variable {D : Type} [Finite D]
+
 /-- A finite menu lattice rule. If at each radius satisfying
 all demands under the target at that radius forces `good`,
 the target itself is good.
@@ -96,6 +107,7 @@ structure Demand where
 /-- A demand is eligible at a radius if the target energy strictly
 exceeds the affine energy. This includes the test at zero. -/
 def Demand.eligible (d : Demand) (f : ℝ → ℝ) (r : ℝ) : Prop := r * (d.height - f r) < d.score
+
 abbrev Val (W : World L.series) (S : Shape) := W.Val (fun i => S.X (L.R i))
 
 /-- `x` is ready at radius `r` if it has all eligible queries,
@@ -106,6 +118,7 @@ def Ready (W : World L.series) (I : Sector) (S : Shape) (f : ℝ → ℝ)
     0 < (d j).score + k ∧ W.Has (q L I S b (d j).height ((d j).score + k)) x
 
 variable [Bose]
+
 /-- To prove an additive property of a value satisfying profile `f`,
 it suffices to check on scaled values that are ready (before scaling)
 at a single radius. -/
@@ -170,11 +183,14 @@ theorem localize (hf : Radial a f) (d : D → Demand) (W : World L.series) (I : 
     unfold Demand.eligible at hj
     rw [add_div, ← sub_sub]
     exact sub_le_sub_right (sub_le_comm.mpr ((le_div_iff₀' hr).mpr hj.le)) _
+
 end
 
 section
+
 open scoped Pointwise
 variable {I J K : Sector} {f g h : ℝ → ℝ} {r t u v : ℝ}
+
 /-- A simultaneous pair of demands, and separating site. -/
 structure Pair (I J K : Sector) where
   site : Plane
@@ -245,6 +261,7 @@ lemma Demand.eventual (d : Demand) (hf : LowerSemicontinuous f) (h : d.eligible 
 /-- Low vertical site for tails. -/
 def Pair.vertical (I J K : Sector) (a b c : ℝ) : Pair I J K :=
   ⟨up a, ⟨a, b⟩, ⟨a, c⟩, a, by simp, by simp, by simp⟩
+
 lemma low_eligible {a b w : ℝ} (hf : Radial w f) (ha : a ≤ w) (hu : 0 ≤ u) (hb : -u < b) :
     Demand.eligible ⟨a - 1, b⟩ f u := by
   rw [← mul_neg_one] at hb
@@ -295,18 +312,21 @@ lemma finite_menu (he : EnergyLe I J K f g h) (hf : Radial u f) (hg : Radial v g
       low_eligible hg (min_le_right ..) hy (neg_lt_neg h)⟩
   obtain ⟨z, hz, h⟩ := mem_iUnion₂.mp (hcov (a := (x, y)) ⟨⟨hx, hx'⟩, hy, hy'⟩)
   exact ⟨z, Or.inr (Or.inr hz), interior_subset h hx hy⟩
+
 end
 
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable [Bose] {T V : Shape} {D : Cut} {W : World L.series}
 variable {a b u v t : ℝ} {f g h : ℝ → ℝ} {s : Set ℝ}
+
 abbrev scale (c : B) (x : Val W S) : Val W S := fun i w => sc L S c i (x i w)
 abbrev product (β : Shape.Bilin S T V) (x : Val W S) (y : Val W T) : Val W V :=
   fun i w => β.f (x i w) (y i w)
 
 variable (β : Shape.Bilin S T V)
 variable {x : Val W S} {y : Val W T}
+
 lemma input (hI : I ≤ J) {j : Plane} (ht : 0 ≤ t) (hu : ∀ r ∈ I, temp r j ≤ u)
     (hx : W.Has (q L I S b u t) x) : W.Has (L.query J S (up b) j t) x := by
   refine ((World.has_res hI).mp (hx.mono ?_)).2
@@ -427,4 +447,5 @@ theorem read_product_le (hf : Radial u f) (hg : Radial v g) (hh : Radial a h)
       (add_le_add (weight_mono h₁ l₁) (weight_mono h₂ l₂))
   · rw [raster_defect h₁ hf, raster_defect h₂ hg, zero_add, ← map_add, Asymptotic.const_le]
     exact (add_le_add n₁ n₂).trans_eq (add_halves _)
+
 end OAI.NumberTheory.Beal.LocalModel.H

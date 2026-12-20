@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 import Mathlib.Tactic.IntervalCases
@@ -10,6 +11,7 @@ Part of the shifted crossing proof.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
+
 -- EnergyStates
 
 /-! # Finite fermionic energy states and their partition function
@@ -20,11 +22,13 @@ product over modes gives the sum of Boltzmann weights over finite states.
 
 open Finset Filter Real
 open scoped Topology
+
 /-- Energy of a state with occupied modes `s`. -/
 def fermionEnergy (s : Finset ℕ) : ℝ := ∑ i ∈ s, (2 * i + 1 : ℝ)
 
 /-- All the states of energy at most the real threshold `H`. -/
 def fermionStates (H : ℝ) : Finset (Finset ℕ) := Fermion.states ⌊H⌋
+
 @[simp] theorem mem_fermionStates {s : Finset ℕ} {H : ℝ} :
     s ∈ fermionStates H ↔ fermionEnergy s ≤ H := by
   simp [fermionStates, Int.le_floor, Fermion.weight, fermionEnergy]
@@ -34,6 +38,7 @@ theorem Fermion.states_eq_fermionStates (B : ℤ) : states B = fermionStates B :
 
 /-- The cumulative state count `D(H)` of the crossing construction. -/
 def fermionCount (H : ℝ) : ℕ := (fermionStates H).card
+
 theorem fermionCount_pos {H : ℝ} (hH : 0 ≤ H) : 0 < fermionCount H :=
   Finset.card_pos.mpr ⟨∅, mem_fermionStates.mpr (by simpa [fermionEnergy] using hH)⟩
 
@@ -57,6 +62,7 @@ private def stride (k : ℕ) (b : Bool) : (Σ _ : Fin k, ℕ) ↪ ℕ where
     grind only
 
 private def weave {k : ℕ} (b : Bool) (x : Fin k → Finset ℕ) := (univ.sigma x).map (stride k b)
+
 private theorem weave_inj {k : ℕ} (b : Bool) : Function.Injective (weave (k := k) b) := by
   intro x y h
   have h' := Finset.map_injective (stride k b) h
@@ -138,7 +144,9 @@ private theorem count_le (x : ℝ) (hx : 0 < x) : log (fermionCount (x^2)) / x �
   exact (div_le_iff₀ hx).mpr (by linarith)
 
 private def rates := {r : ℝ | ∃ x : ℝ, 0 < x ∧ log (fermionCount (x^2)) / x = r}
+
 private theorem rates_bdd : BddAbove rates := ⟨2, by rintro _ ⟨x,hx,rfl⟩; exact count_le x hx⟩
+
 private theorem sup_pos : 0 < sSup rates := by
   have h : 1 < fermionCount (1^2) := by
     apply Finset.one_lt_card.mpr
@@ -179,6 +187,7 @@ private theorem tendsto_logb_fermionCount_div_sqrt :
   simp [Function.comp_apply, sq_sqrt hH, logb, div_right_comm]
 
 namespace Fermion
+
 -- Fermion/FermionOverhead
 /-! # Subexponential corrections to the fermionic state count
 
@@ -248,8 +257,10 @@ gives the two different square-root rates.
 -/
 
 private abbrev countCoefficient : ℝ := sSup rates / log 2
+
 private theorem countCoefficient_pos : 0 < countCoefficient :=
   div_pos sup_pos (log_pos (by norm_num))
+
 private theorem tendsto_natCast_sq : Tendsto (fun n : ℕ ↦ (n : ℝ) ^ 2) atTop atTop :=
   (tendsto_pow_atTop (by norm_num : 2 ≠ 0)).comp tendsto_natCast_atTop_atTop
 
@@ -278,6 +289,7 @@ private theorem tendsto_states_log {B : ℕ → ℤ} {w : ℝ} (hw : 0 < w)
   grind [states_eq_fermionStates, fermionCount]
 
 private def cut (x : ℝ) (n : ℕ) := ⌊(x / countCoefficient^2) * (n:ℝ)^2⌋₊
+
 private lemma cut_limit (x : ℝ) (hx : 0 ≤ x) :
     Tendsto (fun n : ℕ => (cut x n : ℝ) / (n:ℝ)^2) atTop (𝓝 (x / countCoefficient^2)) :=
   (tendsto_nat_floor_mul_div_atTop (div_nonneg hx (sq_nonneg _))).comp tendsto_natCast_sq
@@ -334,5 +346,7 @@ theorem exists_scaled_dimensions (t u δ : ℝ) (ht : 0 < t) (hu : 0 < u)
   · convert h.sub (d.const_mul 2) using 1
     · funext n; unfold H E s; push_cast; ring
     · congr 1; ring
+
 end Fermion
+
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks

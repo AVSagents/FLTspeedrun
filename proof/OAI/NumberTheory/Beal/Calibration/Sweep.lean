@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.SweepDefinitions
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
@@ -8,10 +9,12 @@ import OAI.NumberTheory.Beal.Calibration.SweepDither
 import OAI.NumberTheory.Beal.Calibration.SweepBookkeeping
 import OAI.NumberTheory.Beal.Packet.Laws
 import OAI.NumberTheory.Beal.Rate.Tactic
+
 public section
 namespace OAI.NumberTheory.Beal.Calibration
 open Filter SweepData WindowPrice ProbeCalculus
 open scoped Topology
+
 /-- Price the noisy test in a warm lab at an auxiliary prime. This bound
 is uniform in the temperature, so the single-place fee vanishes at zero. -/
 theorem sweepUpper (K : Type) [Field K] [NumberField K] [IsGalois ℚ K]
@@ -49,4 +52,5 @@ theorem sweepUpper (K : Type) [Field K] [NumberField K] [IsGalois ℚ K]
   · rw [s.P.angle.omega_eq]
     have : Real.exp (-g.r 11 / 4) ≤ g.r (-10000000000) := g.exp_le_r (by rates)
     rates [hs.angle, hs.top, hs.count, hs.base, Real.exp_pos (-g.r 11 / 4)]
+
 end OAI.NumberTheory.Beal.Calibration

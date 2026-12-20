@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import Mathlib.Data.Set.Finite.Range
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBRows
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Final
@@ -23,26 +24,38 @@ we finally deduce phase B.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut
+
 open Classical
+
 set_option exponentiation.threshold 6000
+
 /-! ### Row statistics -/
 
 private theorem total_at {X C : Type} (q : X → C → ℤ) (m : Multiset X) (c : C) :
     Jobs.total q m c = Jobs.total (fun r => q r c) m := by simp [Jobs.total, Pi.multiset_sum_apply]
 
 namespace Stage
+
 variable {s : Scale} {A : Starter s} (E : Stage A)
+
 def post (r : E.Row) : A.Public → ℤ :=
   if E.Anchor (E.tile r) then postAt (E.packet r).1 (E.packet r).2.val else 0
+
 def unitCharge (r : E.Row) : ℤ :=
   if E.Anchor (E.tile r) then 1 else 0
+
 def fee (t : E.Tile) := (E.kit t.1).charge t.2
+
 def score (t : E.Tile) := (E.kit t.1).wt t.2
+
 def mix (r : E.Row) (d : E.C.D) (a : ℤ) := E.fee (E.tile r) d + a * E.post r A.hot
+
 abbrev aggregate := Jobs.aggregate E.emit
 
 variable (p : A.Profile) (v : Jobs.Choices E.State p)
+
 theorem total_post (c : A.Public) :
     Jobs.total (fun r => E.post r c) (E.aggregate p v) = A.net p c := by
   rw [← total_at, aggregate, Jobs.aggregate, map_sum]
@@ -68,12 +81,17 @@ theorem total_blend (d : E.C.D) (a : ℤ) :
 /-! ### The soup -/
 
 local instance colorFinite : Finite E.Color := Set.finite_range _
+
 abbrev Small := Option E.C.D
 abbrev Coord := A.Public ⊕ E.Small ⊕ A.Key ⊕ (A.Worker × E.Local)
+
 def tax (r : E.Row) (d : E.Small) : ℤ :=
   d.elim (E.unitCharge r) (fun a => E.mix r a (E.gate.slope a))
+
 def offset (d : E.Small) : ℤ := - d.elim (quota s : ℤ) E.gate.limit
+
 def perKey (r : E.Row) := postAt (E.key r) (E.root (E.tile r))
+
 def perWorker (r : E.Row) (u : A.Worker × E.Local) :=
   if u.1 = E.tag r then E.check r u.2 else 0
 
@@ -215,11 +233,16 @@ budget, but they interact simply with the local fields.
 -/
 
 open Codec
+
 abbrev w (s : Scale) := s.B 30000
 abbrev budget (s : Scale) := s.B (10^600)
+
 abbrev rawCodec : Codec E.Raw := (A.data.key.prod (tiny E.Tile)).prod A.packetCodec
+
 abbrev rowCodec : Codec E.Row := E.rawCodec.subtype E.Allowed
+
 abbrev workerCodec (A : Starter s) := A.data.key.prod (tiny (Index s))
+
 abbrev localCodec : Codec E.Local :=
   ((tiny E.Color).prod (tiny E.Color)).sum
     ((tiny (Index s)).prod (tiny (Query s)))
@@ -241,7 +264,9 @@ private theorem tile_card : Nat.card E.Tile ≤ 2 ^ s.B 19999 := by
 
 private theorem tile_fast : (tiny E.Tile).Fast (w s) (s.B 21000) :=
   short (by diag_bound s [E.tile_card])
+
 private theorem tile_len : (tiny E.Tile).len ≤ max 4 (w s) := by diag_bound s [E.tile_fast.len_le]
+
 private theorem small_card : Nat.card E.Small ≤ s.B 2 := by
   let := Fintype.ofFinite E.C.D
   rw [Nat.card_eq_fintype_card, Fintype.card_option, ← Nat.card_eq_fintype_card]
@@ -252,6 +277,7 @@ private theorem query_card : Fintype.card (Query s) ≤ s.B (10^240) := by
   diag_bound s
 
 private theorem widen : width s ≤ w s := by diag_bound s
+
 private theorem coord_fast : E.coordCodec.Fast (w s) (budget s) := by
   have C : (tiny E.Color).Fast (w s) (s.B 21000) := by
     refine short ((Nat.card_le_card_of_surjective _ Set.rangeFactorization_surjective).trans ?_)
@@ -267,10 +293,13 @@ private theorem coord_fast : E.coordCodec.Fast (w s) (budget s) := by
 
 private theorem key_easy {k} : A.data.key.Easy (w s) E.rowCodec.src k E.key :=
   (Easy.id E.rowCodec).val.fst.fst
+
 private theorem packet_easy {k} : A.packetCodec.Easy (w s) E.rowCodec.src k E.packet :=
   (Easy.id E.rowCodec).val.snd
+
 private theorem tile_easy : (tiny E.Tile).Easy (w s) E.rowCodec.src 0 E.tile :=
   (Easy.id E.rowCodec).val.fst.snd
+
 private theorem anchor_easy : Test (w s) E.rowCodec.src 1 (fun r => E.Anchor (E.tile r)) := by
   simpa only [Nat.mul_zero] using E.tile_easy.gate_test E.tile_len E.Anchor
 
@@ -418,6 +447,7 @@ theorem fast : E.output.FastB := by
       (E.key_emits.sumElim E.worker_emits))).mono (by diag_bound s)
     ext_emits := E.ext_emits
   }⟩
+
 end Stage
 
 /-- Second cut completed. -/
@@ -430,4 +460,5 @@ theorem assemblyStep : CompressionImpliesPhaseB := by
   · change volume s * s.B 1 ≤ _
     diag_bound s
   simp only [E.value_eq, E.value_near]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut

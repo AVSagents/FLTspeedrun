@@ -1,10 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.Existence
 public import OAI.NumberTheory.Beal.SectorTap.Basic
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.ScaledModel
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
+
 /-- The value `x` realizes profile `f` in world `W` across cut `c` at floor zero.
 It is typed on the input sector and admits a tap at zero. -/
 structure RealizesProfile (W : World L.series) (c : Cut) (f : ℝ → ℝ)
@@ -12,15 +18,20 @@ structure RealizesProfile (W : World L.series) (c : Cut) (f : ℝ → ℝ)
   typed : W.Typed c.I x
   floor : W.At 0 x
   has : W.Has (L.view c Shape.id 0 f) (fun j ω => L.glob j (x j ω))
+
 end OAI.NumberTheory.Beal.ScaledModel
 
 namespace OAI.NumberTheory.Beal
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
 open Filter
+
 namespace ScaledModel.RealizesProfile
 variable {L} {W : World L.series} {c : Cut}
 variable {x y : W.Val (fun _ => 𝓞 K)} {f g : ℝ → ℝ}
+
 theorem congr (hx : L.RealizesProfile W c f x) (h : ∀ᶠ j in L.U, x j = y j) :
     L.RealizesProfile W c f y :=
   ⟨hx.typed.congr h, hx.floor.congr h,
@@ -28,7 +39,9 @@ theorem congr (hx : L.RealizesProfile W c f x) (h : ∀ᶠ j in L.U, x j = y j) 
 
 theorem const (a : L.ι → 𝓞 K) : L.RealizesProfile W c f (fun j _ => a j) :=
   ⟨W.typed_const _ _, W.at_const _ _, W.has_const _ _⟩
+
 @[simp] theorem zero : L.RealizesProfile W c f 0 := const _
+
 theorem add (hx : L.RealizesProfile W c f x) (hy : L.RealizesProfile W c f y) :
     L.RealizesProfile W c f (x+y) :=
   ⟨hx.typed.add hy.typed, hx.floor.add hy.floor,
@@ -40,11 +53,13 @@ theorem neg (hx : L.RealizesProfile W c f x) : L.RealizesProfile W c f (-x) :=
 
 theorem sub (hx : L.RealizesProfile W c f x) (hy : L.RealizesProfile W c f y) :
     L.RealizesProfile W c f (x-y) := sub_eq_add_neg x y ▸ hx.add hy.neg
+
 theorem sum {ι : Type*} {s : Finset ι} {x : ι → W.Val (fun _ => 𝓞 K)}
     (hx : ∀ i ∈ s, L.RealizesProfile W c f (x i)) : L.RealizesProfile W c f (∑ i ∈ s, x i) := by
   exact Finset.sum_induction _ _ (fun _ _ => RealizesProfile.add) zero hx
 
 variable [WindowLaws L]
+
 theorem mono (hx : L.RealizesProfile W c f x) (hf : Radial 0 f) (hg : Radial 0 g)
     (h : ∀ r, 0 < r → g r ≤ f r) : L.RealizesProfile W c g x :=
   ⟨hx.typed, hx.floor, hx.has.mono (view_mono hg hf h)⟩
@@ -179,5 +194,7 @@ theorem of_cover {ι : Type*} {s : Finset ι} {f : ι → ℝ → ℝ}
     obtain ⟨f', hf', hx', h'⟩ := ih hx.2 hf.2
     exact ⟨_, hf.1.sup hf', hx.1.sup hx' hf.1 hf', fun _ => le_max_left ..,
       fun _ hj r => le_max_of_le_right (h' _ hj r)⟩
+
 end ScaledModel.RealizesProfile
+
 end OAI.NumberTheory.Beal

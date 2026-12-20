@@ -1,16 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open Cone Filter
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
+
 section Prod
+
 variable {X Y : ι → Type}
 variable {A : ∀ i, Env (X i)} {B : ∀ i, Env (Y i)}
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
 variable {z : W.Val (fun i => X i × Y i)}
+
 theorem World.sees_left {R : Read L A} :
     W.Sees (R.left B) z ↔
       W.Assigns (fun i => (A i).prod (B i)) z ∧ W.Sees R (fun i w => (z i w).1) :=
@@ -31,6 +36,7 @@ theorem World.sees_prod {R : Read L A} {S : Read L B} :
 
 theorem Read.prod_cost (R : Read L A) (S : Read L B) : (R.prod S).cost = R.cost + S.cost :=
   cost_prod R S
+
 theorem Read.prod_tap_id (a : Plane) :
     (tap a (fun _ => id) : Read L A).prod (tap a (fun _ => id) : Read L B) =
       tap a (fun _ => id) := by
@@ -41,11 +47,14 @@ theorem Read.prod_tap_id (a : Plane) :
   · intro h
     obtain ⟨h₁, h₂⟩ := World.assigns_prod.mp hz
     exact ⟨⟨h₁, h.2.map (fun _ => Prod.fst)⟩, ⟨h₂, h.2.map (fun _ => Prod.snd)⟩⟩
+
 end Prod
 section Pi
+
 variable {κ : Type} [Fintype κ] {X : κ → ι → Type}
 variable [∀ j i, Finite (X j i)] [∀ j i, Nonempty (X j i)]
 variable {A : ∀ j i, Env (X j i)}
+
 @[expose] def Read.pi (R : ∀ j, Read L (A j)) : Read L (fun i => Env.pi (fun j => A j i)) :=
   Finset.univ.sup (fun j => (R j).comap (fun _ x => x j))
 
@@ -58,6 +67,7 @@ theorem World.sees_pi {R : ∀ j, Read L (A j)} {x : W.Val (fun i => ∀ j, X j 
   rw [forall_and]
 
 theorem Read.pi_cost (R : ∀ j, Read L (A j)) : (pi R).cost = ∑ j, (R j).cost := cost_pi R
+
 theorem Read.pi_tap_id (a : Plane) :
     pi (fun j => (tap a (fun _ => id) : Read L (A j))) = tap a (fun _ => id) := by
   refine Read.ext fun W x hx => ?_
@@ -67,6 +77,7 @@ theorem Read.pi_tap_id (a : Plane) :
 theorem Read.cost_tap_id_pi (a : Plane) :
     (tap a (fun _ => id) : Read L (fun i => Env.pi (fun j => A j i))).cost =
       ∑ j, (tap a (fun _ => id) : Read L (A j)).cost := by rw [← pi_tap_id, pi_cost]
+
 end Pi
 
 theorem Read.cost_tap_id_atom_up {I : Sector} {X : Type} [Finite X] [Nonempty X]
@@ -74,4 +85,5 @@ theorem Read.cost_tap_id_atom_up {I : Sector} {X : Type} [Finite X] [Nonempty X]
     (tap (up h) (fun _ => id) : Read L (fun _ => Env.atom I X)).cost =
       Asymptotic.const u (I.mass * h * Real.log (Nat.card X)) := by
   simp [cost_tap_atom, Asymptotic.mk_const, hh]
+
 end OAI.NumberTheory.Beal.ProbeCalculus

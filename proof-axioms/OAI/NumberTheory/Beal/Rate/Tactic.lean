@@ -7,6 +7,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura
 -/
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Rate.Pair
 public meta import OAI.NumberTheory.Beal.Rate.Pair
 public meta import Lean.Elab.Tactic.ElabTerm
@@ -24,13 +25,18 @@ one-sided estimates `Rate.r_le_exp` and `Rate.exp_le_r` below.
 -/
 
 set_option autoImplicit false
+
 namespace OAI.NumberTheory.Beal.Rate.Ladder
+
 meta section
 
 open Lean Elab Tactic
+
 private def ap (n : Name) (args : Array Expr) := mkAppN (mkConst n) args
+
 private def truth : Expr :=
   mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+
 private def intExpr : Int → Expr
   | .ofNat n => ap ``Int.ofNat #[mkRawNatLit n]
   | .negSucc n => ap ``Int.negSucc #[mkRawNatLit n]
@@ -67,6 +73,7 @@ private structure Cert where
   deriving Inhabited
 
 private def Cert.be (a : Cert) := boxExpr a.b
+
 private inductive Ty
   | nat
   | real
@@ -102,6 +109,7 @@ private structure Graph where
   rules : Array Rule := #[]
 
 private abbrev Build := StateM Graph
+
 private def node (s : Expr) (ty : Ty) (e : Expr) : Build Ref := do
   let x := ty.embed e
   let init : Cert := match ty with
@@ -113,6 +121,7 @@ private def node (s : Expr) (ty : Ty) (e : Expr) : Build Ref := do
 
 private def addRule (r : Ref) (f : Table → Cert) : Build Unit :=
   modify fun g => { g with rules := g.rules.push ⟨r, f⟩ }
+
 private def propagateLe (s : Expr) (x y : Ref) (h : Expr) : Build Unit := do
   unless x.idx == y.idx do
     addRule x fun t =>
@@ -148,6 +157,7 @@ private def Binary.insert (s : Expr) (u : Binary) (r x y : Ref) : Build Unit :=
 
 private def negU : Unary := ⟨Box.neg, ``Fits.neg, none⟩
 private def absU : Unary := ⟨Box.abs, ``Fits.abs, some (fun a => ⟨a.u, a.u⟩, ``Fits.abs_back)⟩
+
 private def lit? (e : Expr) : Option Nat := e.nat? <|> e.rawNatLit?
 
 /-- Closed indices in calibration are literals and sums or products from r_add and r_pow. -/
@@ -181,6 +191,7 @@ private inductive Op where
 
 private def natLit (s : Expr) (n : Nat) : Op :=
   .known ⟨Box.lit n, ap ``Fits.lit #[s, mkRawNatLit n]⟩
+
 private def Config.opReal (cfg : Config) (e : Expr) : Option Op := do
   if let some n := lit? e then
     return match n with
@@ -256,6 +267,7 @@ private def Config.parse (cfg : Config) : Nat → Ty → Expr → Build Ref
 
 private inductive Rel
   | le | lt | eq
+
 private structure Ineq where
   α : Expr
   rel : Rel
@@ -361,10 +373,12 @@ private def solve (cfg : Config) (hs : Array Hint) (ty : Ty) (goal : Ineq) : Opt
     if let some pr := finish cfg.s ty goal.rel x y t then return pr
     unless changed do break
   none
+
 end
 
 public meta section
 open Lean Elab Tactic
+
 syntax rate_hints := " [" term,* "]"
 
 /-- Compare two real expressions or prove a strict natural inequality at a single rate.
@@ -402,11 +416,13 @@ elab (name := rates) &"rates" only:(&" only")? arg:(ppSpace colGt ident)?
     for s in scales.reverse do
       if let some pr := solve ⟨s, Γ⟩ hs ty g then return pr
     throwError "rates could not bound the goal"
+
 end
 end OAI.NumberTheory.Beal.Rate.Ladder
 
 namespace OAI.NumberTheory.Beal.Rate
 open Real
+
 /-- Outside the polynomial scale a single coarse estimate suffices. -/
 public theorem r_le_exp (g : Rate) {x : ℝ} (hx : g.r 2 ≤ x) : g.r 10000000000 ≤ exp x := by
   rw [← log_le_log_iff (g.r_pos _) (exp_pos _), log_exp, g.log_r]
@@ -416,4 +432,5 @@ public theorem r_le_exp (g : Rate) {x : ℝ} (hx : g.r 2 ≤ x) : g.r 1000000000
 public theorem exp_le_r (g : Rate) {x : ℝ} (hx : x ≤ -g.r 2) : exp x ≤ g.r (-10000000000) := by
   rw [g.r_neg, ← inv_inv (exp x), ← exp_neg]
   exact inv_anti₀ (g.r_pos _) (g.r_le_exp (le_neg.mpr hx))
+
 end OAI.NumberTheory.Beal.Rate

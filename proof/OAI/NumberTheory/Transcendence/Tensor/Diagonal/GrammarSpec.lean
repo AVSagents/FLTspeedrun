@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSocket
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
@@ -17,6 +18,7 @@ See the compression statement below for its use.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 /-- A knit on `b` terminals with an auxiliary index set `D`.
 Graphs can be assembled from its records by pairing sockets. In
 every nonempty such assembly having at most one root (terminal 0),
@@ -40,9 +42,13 @@ structure Knit (b : ℕ) (D : Type) where
   /-- A temperature for the compression algorithm; to users of compression,
   this field is just some unknown function. -/
   heat : R → ℕ
+
 attribute [instance] Knit.finite
+
 namespace Knit
+
 variable {b : ℕ} {D : Type} (L : Knit b D)
+
 /-- Number of roots (terminal 0). -/
 def roots (m : Multiset L.R) : ℕ := (m.map L.terminal).count (some ⟨0, L.pos⟩)
 
@@ -65,6 +71,7 @@ structure Valid (x : Fin b → Bool) (m : Multiset L.R) : Prop where
 def cost (m : Multiset L.R) : D → ℤ := (m.map L.charge).sum
 
 variable {L} {x : Fin b → Bool} {m : Multiset L.R} {V : Type} [Finite V]
+
 @[simp] theorem exposes_tab {f : V → L.R} :
     L.Exposes x (Multiset.tab f) ↔ ∀ v i, L.terminal (f v) = some i → L.bit (f v) = x i := by
   simp [Exposes]
@@ -130,6 +137,7 @@ theorem existsUnique_valid (hb : Bal L.sock m) (hroot : L.roots m ≤ 1) (hne : 
   · intro x hx
     funext i
     exact (exposes_tab.mp hx.exposes _ i (hp.terminal_root i)).symm
+
 end Knit
 
 /-- Kit = knit with sign weights. -/
@@ -146,9 +154,13 @@ structure CostGate (D : Type) where
   τ : D
 
 namespace CostGate
+
 variable {D : Type}
+
 def Accept (C : CostGate D) (j : ℤ) (cost : D → ℤ) : Prop := ∀ d, cost d + C.slope d * j ≤ C.limit d
+
 def exponent (C : CostGate D) (j : ℤ) (cost : D → ℤ) : ℤ := j + cost C.τ
+
 end CostGate
 
 variable {D I : Type} [Fintype I] {b : I → ℕ}
@@ -192,9 +204,13 @@ structure Slab (b : ℕ) where
   panel : G.Panel terminal
   rule : V → LocalRule
   bit : (v : V) → (rule v).state → Bool
+
 attribute [instance] Slab.finite
+
 namespace Slab
+
 variable {b : ℕ} (s : Slab b)
+
 structure Small (n w : ℕ) : Prop where
   size : Nat.card s.V ≤ n
   small (v : s.V) : (s.rule v).Small w
@@ -210,9 +226,11 @@ def value (x : Fin b → Bool) : ℤ :=
         (∀ v i, s.terminal v = some i → s.bit v (u v) = x i)
     then ∏ᶠ v, (s.rule v).wt (u v)
     else 0
+
 end Slab
 
 namespace Grammar
+
 /-- Record and charge encodability. -/
 structure Tiny {b : ℕ} {D : Type} (L : Kit b D) (width height : ℕ) : Prop where
   records : Nat.card L.R ≤ 2^width
@@ -240,7 +258,9 @@ structure Compression (s : Scale) (z t : ℕ) {A : Type} {b : A → ℕ} (S : �
       costGate.Accept j cost →
         (∑ i, (c i).rows.card ≤ s.N * s.B z * s.B 1) ∧
         -(s.D:ℤ) ≤ costGate.exponent j cost ∧ costGate.exponent j cost ≤ 0
+
 attribute [instance] Compression.finite
+
 end Grammar
 
 /-- For small slabs (size `B p`, width `B t`), compress into a kit whose records
@@ -257,4 +277,5 @@ def HasCompression : Prop :=
 
 /-- Assembly node. -/
 def PatchImpliesCompression : Prop := PatchRule → HasCompression
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

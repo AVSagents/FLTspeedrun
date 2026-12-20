@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLift
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
@@ -13,7 +14,9 @@ the two copies, and each other cell tests a two-column projection.
 
 noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open scoped Classical
+
 structure RealizationLoom {α : Type} {b : ℕ} (lab : α → Fin b → Bool) (wt : α → ℤ) (n m : ℕ) where
   le : b ≤ m+1
   Word : Type
@@ -29,8 +32,11 @@ structure RealizationLoom {α : Type} {b : ℕ} (lab : α → Fin b → Bool) (w
   onto : ∀ u v, (∀ i j, ok i j (u i) (v j)) → ∃ a, row a = u ∧ col a = v
   score_col : ∀ a j, score (col a j) = wt a
   bit_col : ∀ a j, bit (col a (Fin.castLE le j)) = lab a j
+
 attribute [instance] RealizationLoom.finite
+
 private abbrev Cell (w : ℕ) := (Fin (max 4 w) → Bool) × Bool × Bool × Signed 0
+
 private theorem card_cell (w : ℕ) : Nat.card (Cell w) ≤ 2^(max 4 w + 4) := by
   have h : Nat.card (Signed 0) ≤ 4 := by
     refine (Nat.card_le_card_of_injective _ (Codec.signed 0).inj).trans ?_
@@ -38,7 +44,7 @@ private theorem card_cell (w : ℕ) : Nat.card (Cell w) ≤ 2^(max 4 w + 4) := b
     simp [Nat.card_eq_fintype_card]
   rw [Cell, Nat.card_prod, Nat.card_prod, Nat.card_prod, Nat.card_fun, Nat.card_fin,
     show Nat.card Bool = 2 from by simp, pow_add]
-  exact Nat.mul_le_mul_left _ (by omega)
+  exact Nat.mul_le_mul_left _ (by lia)
 
 open Codec in
 theorem Codec.Fast.loom {α : Type} {c : Codec α} {w k b m : ℕ} (h : c.Fast w k)
@@ -47,7 +53,7 @@ theorem Codec.Fast.loom {α : Type} {c : Codec α} {w k b m : ℕ} (h : c.Fast w
     (hb : b ≤ m+1) (hm : k + (2+b)*k ≤ m+1) :
     ∃ L : RealizationLoom lab wt m m, Nat.card L.Word ≤ 2^(max 4 w + 4) := by
   let J := Fin (m+1)
-  let e := c.intoFin (show c.len ≤ m+1 by have := h.len_le; omega)
+  let e := c.intoFin (show c.len ≤ m+1 by have := h.len_le; lia)
   let f := Fin.castLEEmb hb
   let z (a : α) : Signed 0 := ⟨wt a, hs a⟩
   let out (a : α) : Fin 2 ⊕ Fin b → Bool := Sum.elim ((signed 0).val (z a)) (lab a)
@@ -134,7 +140,9 @@ theorem Codec.Fast.loom {α : Type} {c : Codec α} {w k b m : ℕ} (h : c.Fast w
 /-! ## Realizing the pairwise checks on a rectangular grid  -/
 
 namespace LoomGrid
+
 variable {n m b : ℕ}
+
 abbrev V (n m : ℕ) := Fin (n+1) × Fin (m+1)
 
 /-- Horizontal and vertical edges. -/
@@ -143,7 +151,9 @@ def turn : Dart (V n m) → Dart (V n m)
   | ((i,j),1) => Fin.lastCases ((i,Fin.last m),1) (fun j => ((i,j.succ),3)) j
   | ((i,j),2) => Fin.lastCases ((Fin.last n,j),2) (fun i => ((i.succ,j),0)) i
   | ((i,j),3) => Fin.cases ((i,0),3) (fun j => ((i,j.castSucc),1)) j
+
 attribute [local simp] turn
+
 def grid (n m : ℕ) : Map (V n m) where
   flip := turn
   involutive := by
@@ -155,6 +165,7 @@ def grid (n m : ℕ) : Map (V n m) where
     · cases j using Fin.cases <;> simp
 
 @[simp] theorem flip : (grid n m).flip = turn := rfl
+
 theorem connected : (grid n m).Preconn := by
   have h (i j) : (grid n m).Reach (0,0) (i,j) := by
     induction i using Fin.induction with
@@ -172,7 +183,9 @@ theorem connected : (grid n m).Preconn := by
 /-! ### Disk calculation by sweeping rows  -/
 
 section
+
 open Map
+
 theorem cell_glue (u r d l : Plane) (closed : u + r + d + l = 0) (X : List Plane) (h : X.sum = r) :
     (u :: (X ++ [d])).sum + l = 0 ∧
     area [u,r,d,l] + area X = area (u :: (X ++ [d])) := by
@@ -202,6 +215,7 @@ theorem area_prefix {t : ℕ} (f : Fin t → Plane) (hb : b ≤ t) (h : ∀ j, b
   simp [List.ofFn_add, he, area_append]
 
 def start (hb : b ≤ m+1) (k : Fin b) : V n m := (0, Fin.castLE hb k)
+
 theorem disk (hb : b ≤ m+1) : (grid n m).Disk (List.ofFn fun k : Fin b => (start hb k,0)) := by
   intro u hu
   let A (i) (p) := area (List.ofFn fun j => u ((i,j),p))
@@ -241,12 +255,15 @@ theorem disk (hb : b ≤ m+1) : (grid n m).Disk (List.ofFn fun k : Fin b => (sta
   obtain ⟨k,he⟩ := List.mem_ofFn.mp he
   have hj' : Fin.castLE hb k = j := congrArg (fun x => x.1.2) he
   grind
+
 end
 
 def terminal (b : ℕ) (v : V n m) : Option (Fin b) :=
   if h : v.1 = 0 ∧ v.2.val < b then some ⟨v.2,h.2⟩ else none
+
 theorem terminal_iff (hb : b ≤ m+1) (v : V n m) (k : Fin b) :
     terminal b v = some k ↔ v = start hb k := by grind [terminal, start, Prod.ext]
+
 theorem panel (hb : b ≤ m+1) : (grid n m).Panel (terminal b) where
   preconn := connected
   each k := by simp [terminal_iff hb]
@@ -263,12 +280,14 @@ variable {α : Type} {lab : α → Fin b → Bool} {wt : α → ℤ}
   (L : RealizationLoom lab wt n m)
 
 abbrev State (v : V n m) := {q : L.Word × L.Word // L.ok v.1 v.2 q.1 q.2}
+
 def name {X : Type} [Finite X] : X ↪ ℕ :=
   (Finite.equivFin X).toEmbedding.trans Fin.valEmbedding
 
 /-- Carry column word on vertical edges, row word on horizontal edges. -/
 def label {v : V n m} (s : State L v) (p : Port) : ℕ :=
   if p = 0 ∨ p = 2 then name s.val.2 else name s.val.1
+
 def rule (v : V n m) : LocalRule where
   state := State L v
   msg := fun s p => (label L s p, label L s p)
@@ -283,7 +302,9 @@ def slab : Slab b where
   bit := fun _ s => L.bit s.val.2
 
 def run (a : α) : ∀ v, State L v := fun v => ⟨(L.row a v.1, L.col a v.2), L.valid a _ _⟩
+
 def valid (u : ∀ v, State L v) : Prop := (grid n m).Match (LocalRule.messages (rule L) u)
+
 theorem valid_run (a : α) : valid L (run L a) := by
   rintro ⟨⟨i,j⟩,p⟩
   rw [flip]
@@ -358,6 +379,7 @@ theorem small {w : ℕ} (h : Nat.card L.Word ≤ 2^w) : (slab L).Small ((n+1)*(m
       change |if v = (0,0) then L.score s.val.2 else 1| ≤ 1
       have := L.small s.val.2
       grind
+
 end LoomGrid
 
 open LoomGrid in
@@ -370,17 +392,18 @@ public theorem Codec.Fast.slab {α : Type} {c : Codec α} {w k b : ℕ} (h : c.F
       ∀ x, s.value x = ∑ᶠ a, if lab a = x then wt a else 0 := by
   have hs' (a) : (wt a).natAbs ≤ 1 := by grind
   let m := (2+b+1)*(k+1)
-  have hb : b ≤ m+1 := by unfold m; rw [Nat.mul_succ]; omega
-  have hm : k + (2+b)*k ≤ m+1 := by unfold m; rw [Nat.mul_succ, Nat.succ_mul (2+b)]; omega
+  have hb : b ≤ m+1 := by unfold m; rw [Nat.mul_succ]; lia
+  have hm : k + (2+b)*k ≤ m+1 := by unfold m; rw [Nat.mul_succ, Nat.succ_mul (2+b)]; lia
   obtain ⟨L,hL⟩ := h.loom hl hw hs' hb hm
-  refine ⟨_, (small L hL).mono ?_ (by omega), value L⟩
+  refine ⟨_, (small L hL).mono ?_ (by lia), value L⟩
   have hn : m+1 ≤ (b+k+6)^2 :=
     calc
       _ ≤ (2+b+2)*(k+2) := by
         unfold m
         rw [Nat.mul_succ _ (k+1), Nat.succ_mul (2+b+1)]
-        omega
-      _ ≤ _ := by rw [pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
+        lia
+      _ ≤ _ := by rw [pow_two]; exact Nat.mul_le_mul (by lia) (by lia)
   rw [show 4 = 2+2 from rfl, pow_add]
   exact Nat.mul_le_mul hn hn
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

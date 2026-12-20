@@ -1,12 +1,18 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ABC.Witt.Basic
 public import OAI.NumberTheory.Beal.Profile.Shape
 import Mathlib.RingTheory.WittVector.Identities
+
 @[expose] public noncomputable section
+
 open OAI.NumberTheory.Beal.Profile
+
 namespace OAI.NumberTheory.ABC.Witt.W
+
 variable {R T : Type} [CommRing R] [CommRing T]
 variable {p : ℕ} [Fact p.Prime] {m n : ℕ}
+
 /-! ## Truncated operations -/
 
 lemma trunc_surjective (h : m ≤ n) : Function.Surjective (trunc (p := p) (R := R) h) := by
@@ -38,6 +44,7 @@ def final : R →+ W p (n+1) R where
 
 @[simp] lemma slot_final (x : R) (j : Fin (n+1)) :
     (final (p := p) x).slot j = if j.val = n then x else 0 := rfl
+
 @[simp] lemma map_final (f : R →+* T) (x : R) :
     map (p := p) (s := n+1) f (final x) = final (f x) := by
   ext; simp [apply_ite f]
@@ -58,6 +65,7 @@ lemma exact_final : Function.Exact final (trunc (p := p) (R := R) (n.le_succ)) :
 
 private def ghostFun (x : W p (n+1) R) :=
   ∑ j : Fin (n+1), (p : R) ^ j.val * x.slot j ^ (p ^ (n - j.val))
+
 private lemma ghostFun_ofFull (x : WittVector p R) :
     ghostFun (n := n) (ofFull x) = WittVector.ghostComponent n x := by
   rw [WittVector.ghostComponent_apply, aeval_wittPolynomial, ← Fin.sum_univ_eq_sum_range]
@@ -66,11 +74,15 @@ private lemma ghostFun_ofFull (x : WittVector p R) :
 /-- The final ghost map. -/
 @[no_expose] def ghost : W p (n+1) R →+* R :=
   ofDesc ghostFun (WittVector.ghostComponent _) ghostFun_ofFull
+
 lemma ghost_ofFull (x : WittVector p R) :
     ghost (n := n) (ofFull x) = WittVector.ghostComponent n x := ghostFun_ofFull _
+
 private lemma ghost_def' (x : W p (n+1) R) : ghost x = ghostFun x := rfl
+
 lemma ghost_def (x : W p (n+1) R) :
     ghost x = ∑ j : Fin (n+1), (p : R) ^ j.val * x.slot j ^ (p ^ (n - j.val)) := ghost_def' x
+
 @[simp] lemma ghost_teich (x : R) : ghost (n := n) (p := p) (teich x) = x ^ (p ^ n) := by
   change ghost (n := n) (ofFull (WittVector.teichmuller p x)) = _
   rw [ghost_ofFull, WittVector.ghostComponent_teichmuller]
@@ -88,6 +100,7 @@ instance [Finite R] : Finite (W p n R) := Finite.of_equiv _ slotEquiv.symm
 /-! ## Weighted shape -/
 
 variable (p n)
+
 /-- W with the usual positive grading. -/
 abbrev shape : Shape where
   X := W p n
@@ -125,8 +138,10 @@ abbrev mul_op : Shape.Bilin (shape p n) (shape p n) (shape p n) where
   scale_r c x := mul_left_comm x (teich c)
 
 variable {n}
+
 abbrev trunc_op (h : m ≤ n) : Shape.Unary 1 1 (shape p n) (shape p m) where
   f := (trunc h).toAddMonoidHom
   map_f _ _ := rfl
   f_scale c x := map_mul (trunc h) (teich (c ^ 1)) x
+
 end OAI.NumberTheory.ABC.Witt.W

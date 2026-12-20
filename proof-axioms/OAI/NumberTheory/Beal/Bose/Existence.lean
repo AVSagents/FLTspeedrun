@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Bose.SeedTest
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import Mathlib.MeasureTheory.Function.ContinuousMapDense
@@ -9,11 +10,17 @@ import OAI.NumberTheory.Beal.Bose.Universality
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
+
 section
+
 open Cone ProbeCalculus Profile Filter
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
 open Seed Real Topology
+
 variable [Costs] (L : LocalModel B p) (I : Sector) {m : ℕ} {h s : ℝ}
+
 /-- Elementary branch fee: Vandermonde. -/
 private theorem testPrice_vandermonde [NeZero m] (hh : 0 < h) (hs : 0 < s) {f : ∀ i, Fin m → L.R i}
     (hf : ∀ᶠ i in U B, Pairwise fun j k => L.av (L.lift i (f i j) - L.lift i (f i k)) = 1) :
@@ -89,6 +96,7 @@ private theorem good_int (k : ℕ) : L.av ((p.val*k+1 : ℕ) : B) = 1 := by
   exact lt_of_le_of_lt (mul_le_of_le_one_right (L.av.nonneg _) hk) L.av_p_lt
 
 private def corr (h s : ℝ) := L.pot I h s + I.mass*h*log s
+
 private theorem corr_mul (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
     corr L I h s - 2*(m*s) ≤ corr L I h (m*s) ∧
     corr L I h (m*s) ≤ corr L I h s + m*s := by
@@ -141,14 +149,19 @@ theorem ratio_bound {t : ℝ} (hh : 0 < h) (hs : 0 < s) (ht : 0 < t) :
     _ ≤ corr L I h (r i) := add_le_add (pot_anti L I h (hr i) hi.2) le_rfl
     _ ≤ corr L I h (a i) + r i := (corr_mul L I hh (ha i) (hn _) (good_int L _)).2
     _ ≤ _ := add_le_add (sub_le_iff_le_add.mp hlow) hi.2
+
 end
 
 section
+
 open Set Filter Real
 open scoped Topology
+
 open MeasureTheory
 open scoped ENNReal
+
 variable {Z : Type*} {l : Filter Z} {ν : Z → Measure ℝ} {ρ : Measure ℝ} {f : ℝ → ℝ}
+
 private theorem cell (hf : Integrable f) (hρ : ρ ≤ volume)
     {a b ε : ℝ} (hab : a ≤ b) (he : 0 ≤ ε) (hm : ∀ x ∈ Ioc a b, dist (f x) (f a) ≤ ε) :
     dist (∫ x in a..b, f x ∂ρ) (ρ.real (Ioc a b) * f a) ≤ ε * (b - a) := by
@@ -167,6 +180,7 @@ variable (hν : ∀ᶠ i in l, ν i ≤ volume) (hρ : ρ ≤ volume)
       Tendsto (fun i => (ν i).real (Ioc a b)) l (𝓝 (ρ.real (Ioc a b))))
 
 include hν hρ h
+
 private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
     {a b ε : ℝ} (hab : a < b) (he : 0 < ε) :
     ∀ᶠ i in l, dist (∫ x in a..b, f x ∂(ν i)) (∫ x in a..b, f x ∂ρ) < ε * (b-a) := by
@@ -188,8 +202,8 @@ private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
     let m := (a+b)/2
     rw [pow_succ] at hn
     filter_upwards [hν,
-      ih (show a < m by dsimp [m]; linarith) (by dsimp [m]; linarith),
-      ih (show m < b by dsimp [m]; linarith) (by dsimp [m]; linarith)]
+      ih (show a < m by dsimp [m]; grind => linarith) (by dsimp [m]; grind => linarith),
+      ih (show m < b by dsimp [m]; grind => linarith) (by dsimp [m]; grind => linarith)]
       with i hi hi₁ hi₂
     have add {μ : Measure ℝ} (hμ : μ ≤ volume) :=
       intervalIntegral.integral_add_adjacent_intervals (a := a) (b := m) (c := b)
@@ -227,17 +241,22 @@ theorem weak_of_Ioc (hf : Integrable f) :
   apply (dist_triangle4 _ (∫ x, g x ∂(ν i)) (∫ x, g x ∂ρ) _).trans_lt
   rw [dist_comm _ (∫ x, f x ∂ρ)]
   linarith [err hi, err hρ]
+
 end
 
 open Cone ProbeCalculus Profile Filter Real MeasureTheory
 open scoped Topology
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
 variable [Costs] (L : LocalModel B p) (I : Sector)
+
 private def F (x : ℝ) := L.pot I x 1
+
 private theorem convex_pot {s : ℝ} (hs : 0 < s) : ConvexOn ℝ Set.univ (fun x => L.pot I x s) := by
   refine ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
   rw [show a = 1-b by linarith]
-  exact pot_convex L I x y hs ⟨hb, by linarith⟩
+  exact pot_convex L I x y hs ⟨hb, by grind => linarith⟩
 
 private theorem regular : Radial (F L I) := by
   unfold F
@@ -245,10 +264,11 @@ private theorem regular : Radial (F L I) := by
     (convex_pot L I one_pos) ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
   rw [show a = 1-b by linarith]
   simp only [smul_eq_mul]
-  linarith [pot_curvature L I x y one_pos ⟨hb, by linarith⟩]
+  linarith [pot_curvature L I x y one_pos ⟨hb, by grind => linarith⟩]
 
 omit [Costs] in
 private theorem μ_eq : L.μ I = BoseDist.zoom (F L I) := L.μ_def I
+
 theorem boseLaws : L.BoseLaws where
   toQueryLaws := queryLaws L
   μ_le_logHaar I b := by
@@ -269,6 +289,7 @@ theorem boseLaws : L.BoseLaws where
   ask_seed I h b _ _ _ _ _ emb hs := ask_seed L I emb h b hs
 
 private def shape (b x : ℝ) := L.pot I x b⁻¹ - x * L.pot I 1 b⁻¹
+
 private theorem shape_c1 {b : ℝ} (hb : 0 < b) (x : ℝ) :
     ConvexOn ℝ Set.univ (shape L I b) ∧
     HasDerivAt (shape L I b) (deriv (F L I) (b*x) - L.pot I 1 b⁻¹) x := by
@@ -288,6 +309,7 @@ private theorem shape_c1 {b : ℝ} (hb : 0 < b) (x : ℝ) :
     · simpa using! (hasDerivAt_id' x).mul_const (L.pot I 1 b⁻¹)
 
 variable {Z : Type} {l : Filter Z} {b : Z → ℝ} (M : Z → LocalModel B p)
+
 private theorem tends_shape (hb : Tendsto b l atTop) {x : ℝ} (hx : 0 < x) :
     Tendsto (fun i => shape (M i) I (b i) x) l (𝓝 (I.mass * (x * log x))) := by
   have hlim := (tendsto_inv_atTop_zero.comp hb).const_mul (2 * (1+x))
@@ -302,7 +324,7 @@ private theorem tends_shape (hb : Tendsto b l atTop) {x : ℝ} (hx : 0 < x) :
   rw [mul_one] at e
   rw [e, log_mul hx.ne' hs.ne'] at up lo
   simp only [shape, Function.comp_apply, Real.dist_eq, Real.norm_eq_abs, abs_abs]
-  exact abs_le.mpr ⟨by linarith, by linarith⟩
+  exact abs_le.mpr ⟨by grind => linarith, by grind => linarith⟩
 
 private theorem tends_d (hb : Tendsto b l atTop) (y : ℝ) :
     Tendsto (fun i => deriv (F (M i) I) (b i * exp y) - (M i).pot I 1 (b i)⁻¹) l
@@ -316,6 +338,7 @@ private theorem tends_d (hb : Tendsto b l atTop) (y : ℝ) :
   · filter_upwards [lt_mem_nhds (exp_pos y)] with x hx using tends_shape I M hb hx
 
 open Radial
+
 private theorem tends_log (hb : Tendsto b l atTop) {f : ℝ → ℝ} (hf : Integrable f) :
     Tendsto (fun i => ∫ x, f x ∂ν (F (M i) I) (b i)) l
       (𝓝 (I.mass * ∫ x, f x)) := by
@@ -344,14 +367,18 @@ theorem tends_μ (hb : Tendsto b l atTop) {f : ℝ → ℝ} (hf : Integrable f l
   apply (tends_log I M hb hf).congr'
   filter_upwards [hb.eventually (eventually_gt_atTop 0)] with i hi
   simp [μ_eq, (regular (M i) I).zoom_eq hi, negExp_me.integral_map]
+
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl
 
 namespace OAI.NumberTheory.Beal
+
 open LocalModel.BoseImpl
+
 theorem bose [Cone.Costs] : Bose where
   laws := boseLaws
   tends_μ L I hb _ hf := tends_μ I L hb hf
   tends_seed_loss := tends_seed_loss
 
 theorem univBose [Cone.Costs] : UnivBose := universality
+
 end OAI.NumberTheory.Beal

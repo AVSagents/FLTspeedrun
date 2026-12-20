@@ -1,17 +1,23 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Jets.StageRings
 public import OAI.NumberTheory.Beal.ScaledModel.Padic
 import OAI.NumberTheory.Beal.Jets.WittGerm
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets.Build
+
 open OAI.NumberTheory.Transcendence.Arith NumberField Filter OAI.NumberTheory.ABC.Witt
+
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ) (b : Budget v.resPrime) {P : Prism v.resPrime K}
+
 local notation "p" => v.resPrime.val
 local notation "u" => Z.U.toFilter
 local notation "G" => GermRing u
 local notation "mk" => GermRing.mk u
+
 /-- Properties of the placement needed in building the frame. -/
 public structure Placed (C : Coeff Z.U P.R (X Z b)) : Prop where
   compatibility (x : 𝓞 K) :
@@ -43,6 +49,7 @@ private def sectionRed {k : ℕ} (hk : k ∣ p^b.n) : OC v.resPrime →+* G (fun
 
 private lemma sectionRed_def {k : ℕ} (hk : k ∣ p^b.n) (x : OC v.resPrime) :
     sectionRed Z b hk x = mk (fun j => Red.mk k (Z.sec b.n x j)) := rfl
+
 private structure PlacedGerm (φ : P.R →+* G (X Z b)) : Prop where
   of (x : 𝓞 K) : φ (P.of x) = mk (fun _ => Over.r x)
   teich {x} (hx : P.isTeich x) :
@@ -63,6 +70,7 @@ private theorem exists_germ (h : P.Lifts) : ∃ φ, PlacedGerm (P := P) Z b φ :
 
 private def evalHom (i : Slot v.resPrime K) : P.R →+* G (Q Z b) :=
   (sectionRed Z b dvd_rfl).comp ((P.ev i).codRestrict (OC v.resPrime) (P.norm_ev_le_one i))
+
 private lemma evalHom_def (i : Slot v.resPrime K) (x : P.R) :
     evalHom Z b i x = mk (fun j => Red.mk _ (Z.sec b.n (P.ev i x) j)) :=
   sectionRed_def Z b dvd_rfl _
@@ -113,4 +121,5 @@ public theorem place (h : P.Lifts) : ∃ C, Placed (P := P) Z b C := by
     have := DFunLike.congr_fun (eval_germ Z b h hφ s τ) (P.eta (s, emb v τ))
     rw [RingHom.comp_apply, ← hf, GermRing.map_mk, evalHom_def, P.ev_eta_self, GermRing.eq] at this
     simpa using this
+
 end OAI.NumberTheory.Beal.Jets.Build

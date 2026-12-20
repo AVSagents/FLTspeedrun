@@ -1,18 +1,24 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeValuation
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type}
 variable {A : ∀ i, Env (X i)} {B : ∀ i, Env (Y i)}
 variable {C : ι → Type} [∀ i, Finite (C i)] [∀ i, Nonempty (C i)]
 variable {I J K : Sector} {a b c : Plane} {s t : ι → Plane}
 variable {x x' : W.Val X} {y : W.Val Y} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
+
 section
+
 namespace Raw
+
 variable {b : ∀ i, Body (L.lab i) (X i)}
+
 /-- Seedless port context. -/
 def naked (I : Sector) (h : Valid L b) : Ctx L X where
   A i := Env.atom I (X i)
@@ -24,11 +30,13 @@ theorem naked_iso (I : Sector) (h : Valid L b) :
   env := .of_forall fun _ _ _ _ =>
     ⟨fun k => k.1, fun k => ⟨k, Env.rel_refl⟩⟩
   body := .of_forall fun _ => rfl
+
 end Raw
 
 namespace Probe
 section
 variable {b : ∀ i, Body (L.lab i) (X i)}
+
 theorem len_ofBody (I : Sector) (h : Valid L b) :
     (ofBody L I b).len = Asymptotic.mk u (fun i => (b i).cost (Env.atom I (X i))) := by
   rw [← mk_ofBody h, len_mk, Raw.len, (Raw.naked_iso I h).price, Raw.seed_price_ofBody, sub_zero]
@@ -40,6 +48,7 @@ theorem res_ofBody (h : Valid L b) (hji : J ≤ I) : (ofBody L I b).res J = ofBo
 theorem shiftSeq_ofBody (I : Sector) (h : Valid L b) (s : ι → Plane) :
     (ofBody L I b).shiftSeq s = ofBody L I (fun i => (b i).shift (s i)) := by
   simp [← mk_ofBody h, ← mk_ofBody (valid_shift h s), ← mk_shift, Raw.ofBody, Raw.shift]
+
 end
 
 abbrev tapPort (L : Series u) (I : Sector) (X : ι → Type)
@@ -56,7 +65,9 @@ theorem defect_mk_tap (I : Sector) (P : Raw L X) (s : ι → Plane) :
   exact (Raw.naked_iso I (valid_tap s)).inc P (fun _ => id)
 
 section
+
 variable {a b : ι → Plane}
+
 theorem len_tapSeq (a : ι → Plane) :
     (tapSeq a : Probe L I X).len =
       Asymptotic.mk u (fun i => I.dot (a i) * Real.log (Nat.card (X i))) := by
@@ -84,6 +95,7 @@ theorem tapSeq_mono (h : ∀ᶠ i in u, ∀ r ∈ I, temp r (a i) ≤ temp r (b 
   intro W x
   rw [World.has_tapSeq, World.has_tapSeq]
   exact fun k => ⟨k.1, k.2.cool_on k.1 h⟩
+
 end
 
 theorem len_tap (a : Plane) :
@@ -98,11 +110,13 @@ theorem defect_tap (a b : Plane) :
 
 theorem tap_mono (h : ∀ r ∈ I, temp r a ≤ temp r b) : (tap a : Probe L I X) ≤ tap b :=
   tapSeq_mono (.of_forall fun _ => h)
+
 @[simp] theorem len_tap_zero : (tap 0 : Probe L I X).len = 0 := by
   simp [len_tap]
   exact map_zero (Asymptotic.mk u)
 
 @[simp] theorem cap_zero (P : Probe L I X) : P.cap 0 = P.len := by simp [cap]
+
 theorem exists_tapSeq_le (P : Probe L I X) : ∃ t : ι → ℝ, tapSeq (fun i => up (t i)) ≤ P := by
   obtain ⟨P,rfl⟩ := mk_surjective P
   obtain ⟨t,ht⟩ := (P.port I).exists_at
@@ -113,20 +127,27 @@ theorem exists_le_tapSeq (P : Probe L I X) : ∃ t : ι → ℝ, P ≤ tapSeq (f
   obtain ⟨P,rfl⟩ := mk_surjective P
   obtain ⟨t,ht⟩ := P.exists_high I
   exact ⟨t, (mk_le_mk (Q := Raw.tap _)).mpr (fun _ _ _ _ _ hx hs => ht hx (Ctx.supplies_tap.mp hs))⟩
+
 end Probe
 
 namespace World
+
 omit [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
+
 theorem assigns_shift_iff (hx : W.Assigns A x) : (W.shift a).Assigns A x ↔ W.At (-a) x :=
   (assigns_shift (s := fun _ => a)).trans (and_iff_right hx.loc)
+
 end World
+
 end
 
 /-! ### Shift identities -/
 
 variable {P Q : Probe L I X}
 namespace Probe
+
 open World
+
 /-- Compare against a shifted probe in the shifted world. -/
 theorem eq_shiftSeq (h : ∀ (W : World L) (x : W.Val X),
     (W.shiftSeq s).Has P x ↔ W.Has Q x) :
@@ -137,6 +158,7 @@ theorem eq_shiftSeq (h : ∀ (W : World L) (x : W.Val X),
 
 section
 variable {a b : ι → Plane}
+
 @[simp] theorem shiftSeq_zero (P : Probe L I X) : P.shiftSeq 0 = P := by
   obtain ⟨P,rfl⟩ := mk_surjective P
   rw [← mk_shift, Raw.shift_zero]
@@ -162,12 +184,16 @@ theorem shiftSeq_tapSeq (a b : ι → Plane) : (tapSeq a : Probe L I X).shiftSeq
 
 theorem defect_sub_defect (P Q : Probe L I X) : P.defect Q - Q.defect P = P.len - Q.len := by
   simp [defect, sup_comm]
+
 end
 
 @[simp] theorem shift_zero (P : Probe L I X) : P.shift 0 = P := shiftSeq_zero P
+
 theorem shift_shift (P : Probe L I X) (a b : Plane) : (P.shift a).shift b = P.shift (a+b) :=
   shiftSeq_shiftSeq _ _ _
+
 theorem shift_tap (a b : Plane) : (tap a : Probe L I X).shift b = tap (a+b) := shiftSeq_tapSeq _ _
+
 theorem len_shift (P : Probe L I X) (a : Plane) :
     (P.shift a).len = P.len + (tap a : Probe L I X).len := by
   rw [← zero_add a, ← shift_tap, zero_add, ← sub_eq_iff_eq_add, ← defect_sub_defect]
@@ -175,7 +201,9 @@ theorem len_shift (P : Probe L I X) (a : Plane) :
 
 @[simp] theorem defect_shift (P Q : Probe L I X) (a : Plane) :
     (P.shift a).defect (Q.shift a) = P.defect Q := defect_shiftSeq _ _ _
+
 @[simp] theorem shift_le_shift_iff : P.shift a ≤ Q.shift a ↔ P ≤ Q := shiftSeq_le_shiftSeq_iff
+
 theorem shift_sup (P Q : Probe L I X) (a : Plane) : (P ⊔ Q).shift a = P.shift a ⊔ Q.shift a := by
   refine (eq_shiftSeq (s := fun _ => a) ?_).symm
   simp_all [shift, has_sup, has_shiftSeq]
@@ -183,20 +211,24 @@ theorem shift_sup (P Q : Probe L I X) (a : Plane) : (P ⊔ Q).shift a = P.shift 
 theorem shift_inf (P Q : Probe L I X) (a : Plane) : (P ⊓ Q).shift a = P.shift a ⊓ Q.shift a := by
   refine (eq_shiftSeq (s := fun _ => a) ?_).symm
   simp_all [shift, has_inf, has_shiftSeq]
+
 end Probe
 
 /-! ### Displacement -/
 
 namespace Raw
+
 /-- Data at one index suffice for this pointwise representative of defect. -/
 def defectAt (I : Sector) (P Q : Raw L X) (i : ι) : ℝ :=
   let A := (Env.atom I (X i)).prod (Q.B i)
   ((Q.b i).comap Prod.fst + (P.b i).comap
     (fun z : (X i × Q.Y i) × P.Y i => (z.1.1,z.2))).cost (A.prod (P.B i)) -
     (Q.b i).cost A - ((P.b i).comap (fun y => (0,y))).cost (P.B i)
+
 end Raw
 
 namespace Probe
+
 theorem defect_eq_mk (I : Sector) (P Q : Raw L X) :
     (mk I P).defect (mk I Q) = Asymptotic.mk u (Raw.defectAt I P Q) := by
   rw [defect_mk, Ctx.inc, Ctx.price, Ctx.price, Ctx.price, ← Asymptotic.mk_sub, ← Asymptotic.mk_sub]
@@ -248,6 +280,7 @@ theorem shiftSeq_mono (P : Probe L I X) {a b : ι → Plane}
 
 theorem shift_mono (P : Probe L I X) (h : ∀ r ∈ I, temp r a ≤ temp r b) : P.shift a ≤ P.shift b :=
   P.shiftSeq_mono (.of_forall fun _ => h)
+
 end Probe
 
 /-! ### Completeness -/
@@ -269,6 +302,7 @@ theorem diagonal (hu : ∃ n : ι → ℕ, Tendsto n u atTop)
   exact (show q i (m i) from Nat.findGreatest_spec hni hi) ⟨j, Nat.le_findGreatest hni hi⟩
 
 namespace Probe
+
 theorem exists_limit (hu : ∃ n : ι → ℕ, Tendsto n u atTop) (F : ℕ → Probe L I X)
     (h : ∀ ε : ℝ, 0 < ε → ∃ N : ℕ, ∀ m ≥ N, ∀ n ≥ N, (F m).defect (F n) ≤ Asymptotic.const u ε) :
     ∃ P, ∀ ε : ℝ, 0 < ε → ∀ᶠ n in atTop, (F n).Close P (Asymptotic.const u ε) := by
@@ -312,5 +346,7 @@ theorem exists_limit (hu : ∃ n : ι → ℕ, Tendsto n u atTop) (F : ℕ → P
   have hb := hk (q,m)
   exact ⟨Asymptotic.mk_mono (hb.mono fun _ hi => ((hi hq).2 hm).1.trans h2),
     Asymptotic.mk_mono (hb.mono fun _ hi => ((hi hq).2 hm).2.trans h2)⟩
+
 end Probe
+
 end OAI.NumberTheory.Beal.ProbeCalculus

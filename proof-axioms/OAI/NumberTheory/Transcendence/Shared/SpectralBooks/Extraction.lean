@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Kernel
 public import Mathlib.Data.List.InsertIdx
 
@@ -8,8 +9,11 @@ Part of the shifted crossing proof.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
+
 open Finset Filter LaurentPolynomial
+
 -- Fermion/WickNormalMatrix
 /-! # Stabilization of normal products on finite Fock spaces -/
 
@@ -90,9 +94,11 @@ The signs from moving past fields of the left block total a triangular number.
 -/
 
 variable {α k : Type*} [CommRing k]
+
 /-- Scalar contribution of the Wick matchings with no unmatched fields. -/
 def fullContractions (κ : α → α → k) (l r : List α) : k :=
   ∑ p : Matching l r, if p.residual.isEmpty then p.weight κ else 0
+
 theorem fullContractions_cons (κ : α → α → k) (x : α) (l r : List α) :
     fullContractions κ (x :: l) r =
       ∑ j : Fin r.length, ((-1 : k) ^ l.length * ((-1 : k) ^ j.val * κ x r[j.val])) *
@@ -106,7 +112,7 @@ private theorem eraseIdx_ofFn {n : ℕ} (r : Fin (n+1) → α) (j : Fin (n+1)) :
     (List.ofFn r).eraseIdx j.val = List.ofFn (fun t ↦ r (j.succAbove t)) := by
   have hj : j.val < (List.ofFn r).length := by simpa using j.isLt
   apply List.ext_getElem
-  · rw [List.length_eraseIdx_of_lt hj, List.length_ofFn, List.length_ofFn]; omega
+  · rw [List.length_eraseIdx_of_lt hj, List.length_ofFn, List.length_ofFn]; lia
   · intro i hi hi'
     have hin : i < n := by simpa using hi'
     let t : Fin n := ⟨i,hin⟩
@@ -238,7 +244,7 @@ theorem coeff_field_pair {N : ℕ} (i j : State) (α β γ δ : FockState N) (L 
   rw [ha, ← single_eq_C, AddMonoidAlgebra.coeff_single_mul_apply, neg_zero, zero_add,
     fieldMatrix, normal_matrix_apply, fieldWord, mixedNormal_coeff, listWeight_sort]
   simp only [fieldExponent, ite_true, blockMode]
-  split_ifs <;> first | rfl | omega
+  split_ifs <;> first | rfl | lia
 
 -- Fermion/FermionExtract
 /-! # Extracting the two shifted integer matrix products -/
@@ -267,14 +273,14 @@ private theorem coeff_supercomm {N : ℕ} (i j : State) (hi : i.Nonempty)
   congr 1
   · trans ∑ k : FockState N, blockMode i (-s-1-L+a) α.val k.val * blockMode j (s-a) k.val β.val
     · refine sum_congr rfl fun k _ => ?_
-      rw [coeff_field_pair i j α k k β L (s-a) (by omega) hL, hb]
+      rw [coeff_field_pair i j α k k β L (s-a) (by lia) hL, hb]
     · grind [sum_coe_sort]
   · congr 1
     trans ∑ k : FockState N, blockMode j (s-a) α.val k.val *
       blockMode i (-s-1-L+a) k.val β.val
     · refine sum_congr rfl fun k _ => ?_
       rw [mul_comm (fieldMatrix N true j α k),
-        coeff_field_pair i j k β α k L (s-a) (by omega) hL, hb, mul_comm]
+        coeff_field_pair i j k β α k L (s-a) (by lia) hL, hb, mul_comm]
     · grind [sum_coe_sort]
 
 private theorem eventually_fits (a : State) : ∀ᶠ N : ℕ in atTop, a ∈ (range N).powerset := by
@@ -292,4 +298,5 @@ theorem truncatedIdentity_of_laurent (h : LaurentCrossingIdentity) : TruncatedId
   · exact Eventually.of_forall fun N ↦ by
       rw [ite_eq_right (show a ≠ b from fun he ↦ hab (congrArg weight he)), mul_zero]
       exact (truncatedRhs_eq_zero_of_weight_ne hi hij hab s N).symm
+
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion

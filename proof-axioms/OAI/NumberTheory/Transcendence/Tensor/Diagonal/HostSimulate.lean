@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostPacket
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBProfile
@@ -15,20 +16,28 @@ compute the score because of the uniqueness of trace certificates.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
+
 set_option exponentiation.threshold 6000
+
 open Codec
+
 variable (s : Scale)
+
 /-! ## Computing the score by a local check with state  -/
 
 abbrev queueNet := sorter (s.L + qh s) (Packet s)
+
 abbrev State := Plan s × (queueNet s).Trace × Cargo.Cert s
 abbrev stateCodec : Codec (State s) :=
   (planCodec s).prod (((queueNet s).traceCodec (packetCodec s)).prod (Cargo.certCodec s))
+
 abbrev Star := Dir s → State s
+
 abbrev Site := s.Header × Star s
 abbrev siteCodec : Codec (Site s) := s.headerCodec.prod (pi fun _ => stateCodec s)
 
 variable {s}
+
 /-- Site compatibility. -/
 def Check (h : s.Header) (z : Star s) : Prop :=
   CheckSorted h.1 (ordinary (z none).1) (fun d => (z d).2.1) ∧
@@ -37,13 +46,17 @@ def Check (h : s.Header) (z : Star s) : Prop :=
 open Classical in
 def sign (a : Site s) : ℤ :=
   if Check a.1 a.2 then weight (a.2 none).1 else 0
+
 abbrev States (s : Scale) := s.pid → State s
 
 section
 variable (x : s.Input) (i : s.Pin)
+
 def Passed (z : States s) : Prop := ∀ p, Check (header x i p) (star z p)
+
 def certify (v : Plans s) : States s :=
   fun p => (v p, (queueNet s).trace (ordinary ∘ v) p, Cargo.cert (cargo x i v) p)
+
 theorem passed_iff (z : States s) :
     Passed x i z ↔ Admissible x i (Prod.fst ∘ z) ∧ z = certify x i (Prod.fst ∘ z) := by
   let v := Prod.fst ∘ z
@@ -63,14 +76,19 @@ theorem transport {α β : Type} [Finite α] [Finite β] {f : α → ℤ} {g : �
     (hs : ∀ b, g b ≠ 0 → b ∈ Set.range e) : ∑ᶠ b, g b = ∑ᶠ a, f a := by
   let := Fintype.ofFinite α
   let := Fintype.ofFinite β
-  grind [finsum_eq_sum_of_fintype, Fintype.sum_of_injective]
+  rw [finsum_eq_sum_of_fintype, finsum_eq_sum_of_fintype]
+  exact (Fintype.sum_of_injective e hi f g
+    (fun b h => by_contradiction fun ne => h (hs b ne)) (fun a => (he a).symm)).symm
+
 end
 
 /-! ## Complexity of the local check  -/
 
 section
 variable (s) (w : ℕ)
+
 theorem queue_depth : (queueNet s).depth ≤ (s.L + qh s)^2 := sorter_depth ..
+
 theorem fast_state : (stateCodec s).Fast w (s.B (peak-gap/40)) :=
   ((fast_plan s w).prod (((queueNet s).fast_trace (fast_packet s w)).prod
     (Cargo.fast_cert s w))).mono (by
@@ -83,6 +101,7 @@ theorem fast_site : (siteCodec s).Fast w (s.B (peak-gap/50)) :=
     diag_bound s)
 
 theorem length_ok : 2 * (stateCodec s).len < s.n := by diag_bound s [(fast_state s 0).len_le]
+
 theorem test_pass : Test w (siteCodec s).src (s.B (10^1030)) (fun a => Check a.1 a.2) := by
   have hu := Easy.id (siteCodec s) (w := w) (k := 0)
   have hp := hu.fst.fst
@@ -102,6 +121,7 @@ theorem digits_sign : Digits w (siteCodec s).src (s.B (10^1100)) sign := by
   exact (Digits.ite (test_pass s w)
     (digits_weight (((Easy.id (siteCodec s)).snd.apply none).fst))
     (.const (k := 0) 0)).mono (by diag_bound s)
+
 end
 
 /-! ## Cable packing
@@ -118,10 +138,20 @@ def pair (a b : State s) (j : Fin s.n) : Bool :=
   else false
 
 theorem pair_rev (a b : State s) (j : Fin s.n) : pair a b j = pair b a j.rev := by
-  grind [pair, Fin.rev_rev, length_ok]
+  -- The two end blocks do not overlap. Reversal exchanges them.
+  have disjoint (h : j.val < (stateCodec s).len) : ¬ j.rev.val < (stateCodec s).len := by
+    have := length_ok s
+    rw [Fin.val_rev]
+    omega
+  simp only [pair, Fin.rev_rev]
+  by_cases h : j.val < (stateCodec s).len
+  · rw [dite_eq_left h, dite_eq_right (disjoint h), dite_eq_left h]
+  · simp only [dite_eq_right h]
 
 def index (k : (stateCodec s).idx) : Fin s.n :=
-  ⟨((stateCodec s).pos k).val, by have := length_ok s; omega⟩
+  ⟨((stateCodec s).pos k).val, ((stateCodec s).pos k).isLt.trans
+    ((Nat.le_mul_of_pos_left _ (by decide : 0 < 2)).trans_lt (length_ok s))⟩
+
 theorem pair_index (a b : State s) (k) : pair a b (index k) = (stateCodec s).val a k := by
   simp only [pair, index, dite_eq_left (Fin.isLt _), Fin.eta, Equiv.symm_apply_apply]
 
@@ -129,7 +159,9 @@ theorem pair_rev_index (a b : State s) (k) : pair a b (index k).rev = (stateCode
   rw [← pair_rev, pair_index]
 
 def pack (z : Star s) : s.Cables := fun d => pair (z none) (z (some d))
+
 def encode (a : Site s) : s.Invoc := (a.1, pack a.2)
+
 theorem easy_encode (s : Scale) (w : ℕ) : s.invocCodec.Easy w (siteCodec s).src 0 encode := by
   have ha := Easy.id (siteCodec s) (w := w) (k := 0)
   refine easy_prod_iff.mpr ⟨ha.fst, easy_pi_iff.mpr fun d j => ?_⟩
@@ -149,6 +181,7 @@ theorem easy_decode (s : Scale) (w : ℕ) : (siteCodec s).Easy w (s.invocCodec.o
   · exact (ha.snd.apply d (index k).rev).congr fun _ => pair_rev_index ..
 
 def emptyWire (s : Scale) : s.Wiring := ⟨fun _ _ _ => false, fun _ _ _ => rfl⟩
+
 def normal : s.Invoc → ℤ := Function.extend encode sign (fun _ => 0)
 
 open Classical in
@@ -263,7 +296,9 @@ It remains to show the score universal. Fix a small, simple soup to simulate.
 -/
 
 open Recut
+
 variable {s : Scale}
+
 /-- The soup satisfies the simulation budgets. -/
 structure Sim (A : Soup s) where
   small : A.SmallB
@@ -271,15 +306,19 @@ structure Sim (A : Soup s) where
 
 namespace Sim
 variable {A : Soup s} (S : Sim A)
+
 /-! ## Soup charges in notes  -/
 
 abbrev publicCodec := S.data.coord.sum Codec.bool.option
+
 theorem public_len : S.publicCodec.len ≤ span s :=
   (S.data.coord_fast.sum fast_bool.option).len_le.trans (by diag_bound s)
+
 def box (c : A.Public) : Box s :=
   (A.publicThreshold c, S.publicCodec.patch (S.publicCodec.intoFin S.public_len) c)
 
 section
+
 variable {σ : Type} {D : Signals σ} {q : σ → A.Public → ℤ}
   (r : S.publicCodec.Emissions (arityGate s) D (noteSlots s) q (Fin (noteSlots s)))
 
@@ -296,6 +335,7 @@ theorem notes_box (a : σ) (c : A.Public) : notesAmt (S.notes r a) (S.box c) = q
 
 theorem notes_outside (a : σ) {b} (hb : b ∉ Set.range S.box) : notesAmt (S.notes r a) b = 0 :=
   Finset.sum_eq_zero fun _ _ => ite_eq_right (fun h => hb ⟨_, h.symm⟩)
+
 theorem easy_notes : (notesCodec s).Easy (arityGate s) D (s.B (10^615)) (S.notes r) := by
   refine easy_pi_iff.mpr fun j => easy_prod_iff.mpr ⟨?_, easy_signed_iff.mpr ?_⟩
   · refine easy_prod_iff.mpr ⟨easy_bool_iff.mpr ?_, ?_⟩
@@ -304,6 +344,7 @@ theorem easy_notes : (notesCodec s).Easy (arityGate s) D (s.B (10^615)) (S.notes
       exact (ht.comp (r.dst_easy j)).mono (by diag_bound s [S.public_len])
     · exact ((r.dst_easy j).patch _).mono (by diag_bound s)
   · exact (r.amount_easy j).mono (by diag_bound s)
+
 end
 
 def fromHeader (h : s.Header) : A.Public → ℤ :=
@@ -330,8 +371,10 @@ def extEm : S.publicCodec.Emissions (arityGate s) s.headerCodec.src (noteSlots s
 /-! ## Legal payloads  -/
 
 def unit : Weight := ⟨1, le_rfl⟩
+
 def blank (s : Scale) : Payload s :=
   (fun _ => false, unit, fun _ => ((false, fun _ => false), zeroAmt))
+
 theorem blank_notes (b : Box s) : notesAmt (blank s).notes b = 0 := by
   simp [notesAmt, blank, zeroAmt, Payload.notes]
 
@@ -340,7 +383,9 @@ def row (r : A.Row) : Payload s :=
     ⟨A.weight r, by have := abs_le.mp (A.weight_bound r); omega⟩, S.notes S.rowEm r)
 
 def padded (a : Option A.Row) : Payload s := a.elim (blank s) S.row
+
 def exterior (h : s.Header) : Payload s := (fun _ => false, unit, S.notes S.extEm h)
+
 def Legal : Data s → Prop
   | (none, b) => b ∈ Set.range S.padded
   | (some h, b) => S.exterior h = b
@@ -378,9 +423,13 @@ structure Session where
     Allowed input t u ↔ S.Legal (t, u.body) ∧ scripts (t, u.body) = u.script
 
 namespace Session
+
 variable {S} (J : S.Session)
+
 def ord (a : Option A.Row) : Packet s := ⟨S.padded a, J.scripts (none, S.padded a)⟩
+
 def ext (h : s.Header) : Packet s := ⟨S.exterior h, J.scripts (some h, S.exterior h)⟩
+
 theorem allowed_none (u) : Allowed J.input none u ↔ ∃ a, J.ord a = u := by
   rw [J.ok]
   rcases u with ⟨b, y⟩
@@ -413,12 +462,14 @@ theorem ord_injective : Function.Injective J.ord := by
   · exact congrArg some (patch_injective _ (congrArg Payload.label e))
 
 abbrev Tape (A : Soup s) := Block (s.L + qh s) (Option A.Row)
+
 def plans (i : s.Pin) (a : Tape A) : Plans s :=
   fun p => fun
     | none => J.ext (header J.input i p)
     | some j => J.ord (a (slot s _ (p, j)))
 
 variable (i : s.Pin)
+
 theorem queue_plans (a) : queue (J.plans i a) = J.ord ∘ a := by
   funext k
   obtain ⟨⟨p, j⟩, rfl⟩ := (slot s _).surjective k
@@ -428,6 +479,7 @@ theorem queue_plans (a) : queue (J.plans i a) = J.ord ∘ a := by
 /-! ## Checking the count  -/
 
 variable (a : Tape A)
+
 theorem prod_plans {M : Type} [CommMonoid M] (f : Payload s → M) (h : f (blank s) = 1) :
     (∏ p, ∏ k, f (J.plans i a p k).body) =
       ((contents a).map (f ∘ S.row)).prod *
@@ -458,6 +510,7 @@ theorem box_plans (c : A.Public) :
   · exact Finset.sum_congr rfl fun p _ => S.notes_box S.extEm _ c
 
 def Pinned (m : Multiset A.Row) : Prop := A.Valid J.input m ∧ A.exponent m = -(i.1.val : ℤ)
+
 theorem admissible_plans :
     Admissible J.input i (J.plans i a) ↔
       Monotone (J.ord ∘ a) ∧ J.Pinned i (contents a) := by
@@ -492,6 +545,7 @@ theorem admissible_plans :
 /-! ## Matching counts  -/
 
 abbrev Good := {a : Tape A // Monotone (J.ord ∘ a) ∧ J.Pinned i (contents a)}
+
 theorem score_eq : score J.input i = ∑ᶠ a : J.Good i, A.weights (contents a.val) := by
   unfold score
   refine transport (fun a => ⟨J.plans i a.val, (J.admissible_plans ..).mpr a.property⟩) ?_ ?_ ?_
@@ -530,6 +584,7 @@ theorem score_pinCounts : score J.input i = A.pinCounts J.input i.1.val := by
       exact hm.size.trans S.small
     obtain ⟨a, ha, rfl⟩ := exists_contents_eq m h
     exact ⟨⟨a, ha, hm, he⟩, rfl⟩
+
 end Session
 end Sim
 
@@ -542,4 +597,5 @@ theorem assemblyStep : HostDiagonal := by
   let J : S.Session := ⟨x, y, fun t u => hy (t, u.body) u.script⟩
   refine ⟨J.input, val_eq_one_add _ _ _ ?_⟩
   simp [verifier_count, J.score_pinCounts]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

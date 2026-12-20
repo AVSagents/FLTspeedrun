@@ -1,19 +1,26 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Periods
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Minkowski
 public import OAI.NumberTheory.Transcendence.Arith.Place.Budget
 import OAI.NumberTheory.Beal.WeightedSum
 import OAI.NumberTheory.Beal.Spectral.Basic
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
+
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
 variable {K : Type} [Field K] [NumberField K]
+
 section
+
 /-! ### Local conditions on rows -/
 
 open OAI.NumberTheory.Transcendence.Arith.Gauge Spectral
+
 section mean
+
 /-- A function supported at finite places in `S`. -/
 def finitePart (S : Finset (FinPlace K)) (f : FinPlace K → ℝ) : Place K → ℝ
   | .inf _ => 0
@@ -55,11 +62,13 @@ lemma denominators_eventually (I : Band) {Q : FinPlace K → Prop} (h : ∀ᶠ v
   refine ⟨B, fun D hD v hv => ?_⟩
   by_contra hq
   exact (hB D hD _ hv).not_gt ((ha ⟨v, hq, rfl⟩).trans_lt (lt_add_one _))
+
 end mean
 
 /-- Flag coefficient budgets (in log units). -/
 def flagRate (F : Flag) (D : Band) (i : Fin 2) : ℝ :=
   if i = 0 then D.lo * (F.w / 2) else -D.hi * (F.w / 2)
+
 def flagBox (F : Flag) (D : Band) : Box K := ⟨fun i j => (F.mat i j : K), flagRate F D⟩
 
 omit [NumberField K] in
@@ -110,6 +119,7 @@ lemma flagBox_cross {F : Flag} {D : Band} {v : FinPlace K} {x : Row K}
   exact hc 1
 
 variable (s : Input K) (φ : FinPlace K → Gal(K/ℚ))
+
 /-- Local permitted row at a denominator place. -/
 def Loose (v : FinPlace K) (x : Row K) : Prop :=
   ∃ (a : K) (b : Row K), v.abv a ≤ exp (2 * log v.resPrime.val) ∧
@@ -117,6 +127,7 @@ def Loose (v : FinPlace K) (x : Row K) : Prop :=
 
 lemma loose_of_integral {v : FinPlace K} {x : Row K} (h : ∀ i, v.abv (x i) ≤ 1) : Loose s φ v x :=
   ⟨0, x, by simpa using (exp_pos _).le, h, by simp⟩
+
 lemma Loose.bound {v : FinPlace K} {x : Row K} {s : Input K} {φ} (hx : Loose s φ v x) (i) :
     v.abv (x i) ≤ exp (2 * log v.resPrime.val) := by
   obtain ⟨a, b, ha, hb, hx⟩ := hx
@@ -153,6 +164,7 @@ lemma eventually_loose_box :
     · simp [B, hj]
 
 variable (S : Finset (FinPlace K)) (D : Band)
+
 /-- The local requirements on an auxiliary row at a finite place. -/
 structure Local (v : FinPlace K) (x : Row K) : Prop where
   flag : v ∈ S → (flagBox (s.flag v) D).Contains v x
@@ -177,6 +189,7 @@ lemma Admits.restrict {d : ℝ} {D' : Band} {x : Row K} (h : Admits s φ S d D x
     loose := (h.fin v).loose }
 
 def denRate : Place K → ℝ := primePart (denominators s.band D) (fun p => 2 * log p.val)
+
 lemma denRate_mean : HasMean (denRate s D) (2 * denLog s.band D) := by
   rw [denLog, Finset.mul_sum]
   exact primePart_mean K _ _
@@ -196,8 +209,11 @@ lemma Local.bound {v : FinPlace K} {x : Row K} (h : Local s φ S D v x) (hv : v 
   · simpa [exp_zero] using h.integral hv ‹_› _
 
 def flagTotal : ℝ := ∑ v ∈ S, v.place.weight * ((s.flag v).w / 2)
+
 def flagPart : Place K → ℝ := finitePart S (fun v => (s.flag v).w / 2)
+
 lemma flagPart_mean : HasMean (flagPart s S) (flagTotal s S) := finitePart_mean S _
+
 lemma one_box_bound :
     ∃ C B : ℝ, ∀ (D : Band), B ≤ D.lo → ∀ (d : ℝ),
       C - (2 * denLog s.band D + (D.lo - D.hi) * flagTotal s S) / 2 ≤ -D.hi * d →
@@ -233,6 +249,7 @@ lemma one_box_bound :
   exact ⟨x, hx, fun v i => (hi v i).trans (exp_le_exp.mpr hd), fun v => hl v _ (hf v)⟩
 
 open scoped Topology
+
 /-- For any discount strictly below the width, we get an auxiliary row on
 every sufficiently narrow and high band. -/
 lemma admits_one (hpnt : PrimeEstimate.Result) {d : ℝ} (hd : d < s.band.width) :
@@ -258,13 +275,17 @@ lemma admits_one (hpnt : PrimeEstimate.Result) {d : ℝ} (hd : d < s.band.width)
   rw [logBand_lo, logBand_hi]
   field_simp at ht ⊢
   linarith
+
 end
 
 section
+
 open OAI.NumberTheory.Transcendence.Arith.Gauge Spectral
 open scoped Topology
+
 /-- The projective row height is the weighted sum of local log sup norms. -/
 def rowHeight (x : Row K) : ℝ := mean fun v : Place K => log (v.abvMax x)
+
 private lemma rowMean {x : Row K} (hx : x ≠ 0) :
     HasMean (fun v : Place K => log (v.abvMax x)) (rowHeight x) := by
   refine ⟨light_iff_eventually.mpr ?_, rfl⟩
@@ -356,6 +377,7 @@ private def signed (F : Flag) (x : Row K) : ℝ :=
   if F.cross x = 0 then -F.w/2 else F.w/2
 
 variable (s φ S)
+
 /-- Stability gives coercivity of the height. -/
 lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     ∃ ρ > s.band.width, ∃ C : ℝ, ∀ {d : ℝ} {D : Band} {x}, Admits s φ S d D x →
@@ -479,13 +501,16 @@ lemma hasBasis_often (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v)
       exact add_le_add (mul_le_mul_of_nonneg_left hhi (by positivity))
         ((le_abs_self _).trans (le_mul_of_one_le_left (abs_nonneg _) (one_le_exp_iff.mpr ht')))
     _ = exp t * U := by simp [U, t']; ring
+
 end
 
 /-! ### Choosing auxiliary bands -/
 
 open Spectral
 open scoped Topology
+
 variable (s : Input K) (φ : FinPlace K → Gal(K/ℚ)) (S : Finset (FinPlace K))
+
 /-- Auxiliary bands and rows for discount `d`, covering a period. -/
 structure Aux (d : ℝ) (p : Nat.Primes) (m : ℕ) where
   D : Fin m → Band
@@ -510,4 +535,5 @@ theorem auxiliary (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w 
     ((lt_add_one _).le.trans (add_one_le_exp _)), fun i => ?_⟩
   change exp _ / (exp g * exp (t i)) = _
   field_simp
+
 end OAI.NumberTheory.Beal.NeutralSubstitution

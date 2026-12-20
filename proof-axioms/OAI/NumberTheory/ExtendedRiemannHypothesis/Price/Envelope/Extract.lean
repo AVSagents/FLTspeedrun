@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
@@ -20,9 +21,13 @@ all coordinates. Each new extraction preserves the earlier equalities.
 -/
 
 @[expose] public section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope
+
 open Filter Topology
+
 variable {M : Type*} [CommMonoid M] {p q : M → ℝ}
+
 /-- `q` satisfies all homogeneous linear inequalities satisfied by
 all shifts of `p`. -/
 def OrbitCone (p q : M → ℝ) : Prop :=
@@ -31,8 +36,10 @@ def OrbitCone (p q : M → ℝ) : Prop :=
       a * q x ≤ ∑ i, b i * q (y i)
 
 namespace OrbitCone
+
 lemma coeff_le (h : OrbitCone p q) {a b : ℝ} {x y : M} (hh : ∀ t, a * p (x * t) ≤ b * p (y * t)) :
     a * q x ≤ b * q y := by simpa using h a (fun _ : Unit => b) x (fun _ => y) (by simpa using hh)
+
 lemma le_mul (h : OrbitCone p q) {b : ℝ} {x y : M} (hh : ∀ t, p (x * t) ≤ b * p (y * t)) :
     q x ≤ b * q y := by
   rw [← one_mul (q x)]
@@ -65,7 +72,9 @@ lemma shift (h : OrbitCone p q) (z) : OrbitCone p (fun y => q (y * z)) :=
 
 lemma trans {r} (h : OrbitCone p q) (g : OrbitCone q r) : OrbitCone p r :=
   fun a b x y hh => g a b x y fun z => h.shift z a b x y hh
+
 private def slice (p : M → ℝ) := {q | OrbitCone p q ∧ q 1 = 1}
+
 private lemma compact (hn : ∀ x, 0 ≤ p x)
     (hb : ∀ x, ∃ C, ∀ t, p (x * t) ≤ C * p t) : IsCompact (slice p) := by
   choose C h using hb
@@ -215,5 +224,6 @@ theorem extract (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     have f := inherit_eq h (Set.mem_iInter₂.mp old z hz)
     have eq : u z = r z := by simpa [h1] using f 1
     exact fun w => by rw [f,eq]
+
 end OrbitCone
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

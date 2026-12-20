@@ -11,16 +11,23 @@ import Mathlib.MeasureTheory.Integral.DominatedConvergence
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Sensor
+
 open MeasureTheory Profile Set Filter Topology
+
 section
+
 variable (B : Band)
+
 /-- Slope per unit large step. -/
 def rate (n : ℕ) : ℝ := (bandAt B n).lo / (1 - ratio B)
 
 /-- Varying part of the leading coefficient of the costs. -/
 def lead (n : ℕ) (r : ℝ) : ℝ := rate B n / r - n
+
 theorem rate_pos (n : ℕ) : 0 < rate B n := div_pos (bandAt _ _).pos (sub_pos.mpr (ratio_lt _))
+
 theorem lo_succ (n : ℕ) : (bandAt B (n+1)).lo = (bandAt B n).hi := by
   rw [bandAt_lo, bandAt_hi, pow_succ, div_mul_eq_div_div_swap]
   rw [show B.lo / ratio B = B.hi by
@@ -28,7 +35,9 @@ theorem lo_succ (n : ℕ) : (bandAt B (n+1)).lo = (bandAt B n).hi := by
 
 theorem lo_mono : Monotone (fun n => (bandAt B n).lo) :=
   monotone_nat_of_le_succ fun n => (bandAt B n).lt.le.trans_eq (lo_succ ..).symm
+
 theorem lo_base (n : ℕ) : B.lo ≤ (bandAt B n).lo := by simpa using lo_mono B (Nat.zero_le n)
+
 theorem lead_succ (n : ℕ) (r : ℝ) : lead B (n+1) r - lead B n r = (bandAt B n).hi / r - 1 := by
   have h : (bandAt B n).lo = ratio B * (bandAt B n).hi :=
     (div_eq_iff (bandAt B n).hi_pos.ne').mp (ratio_bandAt B n)
@@ -40,11 +49,13 @@ theorem lead_succ (n : ℕ) (r : ℝ) : lead B (n+1) r - lead B n r = (bandAt B 
   grind [lead, add_div]
 
 variable {N : ℕ}
+
 /-- Region of activity (up to endpoints). -/
 def region (j : Fin (N+1)) : Set ℝ :=
   if j = Fin.last N then Ici (bandAt B j.val).lo else (bandAt B j.val : Set ℝ)
 
 variable {B}
+
 theorem mem_region {j : Fin (N+1)} {r : ℝ} :
     r ∈ region B j ↔
       (bandAt B j.val).lo ≤ r ∧ (j ≠ Fin.last N → r < (bandAt B j.val).hi) := by
@@ -52,6 +63,7 @@ theorem mem_region {j : Fin (N+1)} {r : ℝ} :
 
 theorem region_subset (B : Band) (j : Fin (N+1)) :
     region B j ⊆ Ici B.lo := fun _ h => (lo_base ..).trans (mem_region.mp h).1
+
 theorem region_unique {j k : Fin (N+1)} {r : ℝ}
     (hj : r ∈ region B j) (hk : r ∈ region B k) : j = k := by
   wlog h : j ≤ k
@@ -79,6 +91,7 @@ private theorem mem_region_of_min {r : ℝ} (hr : B.lo < r) (he : ∀ n, r ≠ (
     | cast j => simpa [← one_le_div hp, ← sub_nonneg, ← lead_succ] using sub_nonneg.mpr (hj j.succ)
 
 variable (B)
+
 structure Winner (j : Fin (N+1)) (r : ℝ) : Prop where
   gt : B.lo < r
   mem : r ∈ region B j
@@ -104,6 +117,7 @@ theorem integral_region_inv (j : Fin (N+1)) :
   · rw [Band.integral_inv, Band.width, ← lo_succ, one_div, one_div,
       bandAt_lo, bandAt_lo, inv_div, inv_div, pow_succ]
     ring
+
 end
 
 /-!
@@ -125,7 +139,9 @@ structure Trajectory (N : ℕ) where
   last : top (Fin.last N) = 0
 
 namespace Trajectory
+
 variable {N : ℕ} (z : Trajectory N)
+
 /-- Noise curve on one sector piece. -/
 def curve (γ : Fin (N+1) → ℝ) (T : ℝ) : Curve N where
   H := z.h*T^2
@@ -144,6 +160,7 @@ theorem eventually_step {a : ℝ} (ha : 0 < a) (b : ℝ) : ∀ᶠ T in atTop, b 
 
 private theorem eventually_nonneg {a : ℝ} (ha : 0 < a) (b : ℝ) :
     ∀ᶠ T in atTop, 0 ≤ a * (z.h*T) + b := (z.eventually_step ha (-b)).mono fun _ h => by linarith
+
 private theorem eventually_affine {a a' : ℝ} (ha : a < a') (b b' : ℝ) :
     ∀ᶠ T in atTop, a * (z.h*T) + b ≤ a' * (z.h*T) + b' := by
   filter_upwards [z.eventually_step (sub_pos.mpr ha) (b-b')] with T h
@@ -182,6 +199,7 @@ theorem eventually_port {d : ℝ} (hd : z.off ≤ d) (σ : Fin N → ℝ) :
     (mul_nonneg z.pos.le h)
 
 variable (γ : Fin (N+1) → ℝ) (σ : Fin N → ℝ)
+
 theorem curve_line (T : ℝ) (j : Fin (N+1)) (r : ℝ) :
     (z.curve γ T).line j r =
       (z.off + lead z.B j.val r) * (z.h*T) + (z.top j + γ j / r) := by
@@ -203,6 +221,7 @@ theorem full (T r : ℝ) : (z.curve γ T).full r = max 0 ((1 - z.B.lo / r) * (z.
   grind [curve, Curve.full]
 
 variable {r : ℝ}
+
 theorem cap_zero {T : ℝ} (hc : (z.curve γ T).Valid) (hr : 0 < r) (hb : r ≤ z.B.lo) :
     (z.curve γ T).cap r = 0 := by
   refine ((Curve.cap_le_full ..).trans ?_).antisymm (hc.radial_cap.le hr)
@@ -241,8 +260,10 @@ signal depth.
 -/
 
 variable (lower : Bool) (j : Fin N)
+
 private theorem div_bound {r : ℝ} (hb : z.B.lo ≤ r) (x : ℝ) : x / r ≤ |x| / z.B.lo :=
   div_le_div₀ (abs_nonneg _) (le_abs_self _) z.B.pos hb
+
 private theorem cheap {r T d : ℝ} (hc : (z.curve γ T).Valid)
     (hp : (z.port d σ T).Valid) (hr : 0 < r) (hb : r ≤ z.B.lo) :
     (z.curve γ T).cap r ≤ (z.port d σ T).line j r :=
@@ -265,6 +286,7 @@ abbrev sent (T : ℝ) : ℝ → ℝ := (z.port z.off σ T).depth (z.curve γ T) 
 
 /-- Target depth there. -/
 abbrev target : ℝ → ℝ := (bandAt z.B j.val).lid 0 (z.top j.castSucc) (γ j.castSucc - σ j)
+
 private theorem ae_sent_eq :
     ∀ᵐ r ∂logHaar, ∀ᶠ T in atTop, z.sent γ σ lower j T r = z.target γ σ j r := by
   filter_upwards [logHaar_ae_pos, ae_winner z.B N] with r hr he
@@ -366,6 +388,7 @@ need be integrable for the limiting measure).
 
 /-- Reduction of the residual when we turn on the slope perturbation. -/
 def reduction (T r : ℝ) : ℝ := (z.curve 0 T).resid r - (z.curve γ T).resid r
+
 theorem reduction_eq (T r : ℝ) : z.reduction γ T r = (z.curve γ T).cap r - (z.curve 0 T).cap r := by
   simp_all [reduction, Curve.resid, full]
 
@@ -394,6 +417,7 @@ theorem integrable_reduction {T : ℝ} (h₀ : (z.curve 0 T).Valid) (h : (z.curv
   exact h₀.radial_resid.logIntegrable_sub h.radial_resid _ (fun _ => z.reduction_le γ hj T)
 
 private def limiting (r : ℝ) : ℝ := ∑ j, (region z.B j).indicator (fun r => γ j * r⁻¹) r
+
 private theorem ae_limit :
     ∀ᵐ r ∂logHaar, Tendsto (fun T => z.reduction γ T r) atTop (𝓝 (z.limiting γ r)) := by
   filter_upwards [logHaar_ae_pos, ae_winner z.B N] with r hr he
@@ -440,5 +464,7 @@ theorem tends_reduction :
   · intro j _
     exact (integrable_indicator_iff (hm _)).mpr
       (((logHaar_integrableOn_Ici_inv z.B.pos).mono_set (region_subset ..)).const_mul _)
+
 end Trajectory
+
 end OAI.NumberTheory.Beal.Sensor

@@ -1,11 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.Rate
+
 @[expose] public noncomputable section
+
 open NumberField Real Matrix
 open scoped BigOperators
+
 namespace OAI.NumberTheory.Beal.Calibration
 open WindowPrice
+
 /-- Data witnessing that row taps should receive rebates associated to a slot.
 
 The slot is active on some subset of packets, and `C` describes a change
@@ -23,6 +28,7 @@ structure Rebate (K : Type) [Field K] [CharZero K] (A : Type) where
 
 variable {K : Type} [Field K] [NumberField K]
 variable {q : ℕ} {A : Type} {J : Type} [Fintype A] [DecidableEq A] [Fintype J]
+
 /-- Certificate requirements for a rebate. -/
 structure Rebate.Valid (r : Rebate K A) (B : Matrix A A (𝓞 K)) (h : A → ℝ) : Prop where
   factor : r.F * B = r.C
@@ -46,7 +52,9 @@ structure SweepData (K : Type) [Field K] [NumberField K] (q : ℕ) (A J : Type) 
   base : ℝ
 
 namespace SweepData
+
 variable (s : SweepData K q A J)
+
 /-- Costed test. -/
 def test : Test K s.P.env := s.P.markers s.slots s.top + s.P.taps s.B s.h
 
@@ -86,6 +94,7 @@ structure Valid (g : Rate) : Prop where
   len : ∀ σ a, s.len σ a ∈ Set.Icc 0 (g.r 600000)
   mean : (𝔼 a, s.h a) ≤ s.base + g.r 6000
   tail : (𝔼 a, max (s.base - s.h a) 0) ≤ g.r (-9_000_000)
+
 end SweepData
 
 /-- Interface for the sweep upper bound at a fixed rate. -/
@@ -94,4 +103,5 @@ def SweepUpper (K : Type) [Field K] [NumberField K] (g : Rate)
   ∀ {q : ℕ} {A J : Type} [Fintype A] [DecidableEq A] [Nonempty A] [Fintype J]
     (s : SweepData K q A J), s.Valid g →
       cost s.test / (q * s.P.angle.ω * Fintype.card A) ≤ s.pred + g.r 7500
+
 end OAI.NumberTheory.Beal.Calibration

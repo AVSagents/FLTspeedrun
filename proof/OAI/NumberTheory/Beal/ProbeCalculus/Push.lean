@@ -1,10 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open Cone Filter
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
@@ -12,6 +14,7 @@ variable [∀ i, Finite (Z i)] [∀ i, AddCommGroup (Z i)]
 variable {I : Sector} {a : Plane}
 variable {P P' : Probe L I X} {Q : Probe L I Y}
 variable {x : W.Val X} {y : W.Val Y} {f : ∀ i, X i →+ Y i}
+
 lemma World.Has.post_tapSeq {s} (hx : W.Has (Probe.tapSeq s : Probe L I X) x) (g : ∀ i, X i → Y i) :
     W.Has (Probe.tapSeq s : Probe L I Y) (fun i ω => g i (x i ω)) := by
   rw [World.has_tapSeq] at hx ⊢
@@ -23,6 +26,7 @@ lemma World.Has.post_tap (hx : W.Has (Probe.tap a : Probe L I X) x) (g : ∀ i, 
 /-- Quotient probe; intended for surjective `f`. -/
 def Probe.push (P : Probe L I X) (f : ∀ i, X i →+ Y i) : Probe L I Y :=
   (Probe.tapSeq (fun i => up (P.exists_le_tapSeq.choose i))).transfer f P
+
 lemma World.Has.post_push (hx : W.Has P x) (f : ∀ i, X i →+ Y i) :
     W.Has (P.push f) (fun i ω => f i (x i ω)) := by
   rw [Probe.push, World.has_transfer]
@@ -39,6 +43,7 @@ lemma World.has_push (hf : ∀ i, Function.Surjective (f i)) :
   simp [Function.surjInv_eq]
 
 namespace Probe
+
 lemma le_push_iff (hf : ∀ i, Function.Surjective (f i)) :
     Q ≤ P.push f ↔ ∀ (W : World L) (x : W.Val X), W.Has P x → W.Has Q (fun i ω => f i (x i ω)) := by
   refine ⟨fun h W x hx => (hx.post_push f).mono h, fun h => le_iff.mpr fun W y hy => ?_⟩
@@ -56,6 +61,7 @@ lemma tap_le_push (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) : t
 
 lemma pull_push_le (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) :
     (P.push f).pull a f ≤ P := (pull_le_iff_le_push hf hp).mpr le_rfl
+
 lemma pull_push_exact (g : ∀ i, Z i →+ X i)
     (hf : ∀ i, Function.Surjective (f i)) (h : ∀ i, Function.Exact (g i) (f i)) (hp : tap a ≤ P) :
     (P.push f).pull a f = P.transfer g (tap a) := by
@@ -89,5 +95,6 @@ lemma push_eq_of_exact (g : ∀ i, Z i →+ X i)
     P.push f = Q := by
   have : (P.push f).cap a = Q.cap a := by rw [cap_push g hf h hp, hc, add_sub_cancel_right]
   exact (eq_of_len ((pull_le_iff_le_push hf hp).mp hq) (sub_left_inj.mp this.symm)).symm
+
 end Probe
 end OAI.NumberTheory.Beal.ProbeCalculus

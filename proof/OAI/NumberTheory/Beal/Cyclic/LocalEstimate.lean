@@ -1,8 +1,13 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cyclic.Directions
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal
+
 variable {p : ℕ} [Fact p.Prime]
+
 /-- Slope estimate from the jet Wronskian. -/
 theorem JBound.of_wronskian {x y : PadicAlgCl p} {b d : ℝ} (hx : VExact p x b) (hy : VBound p y b)
     (hd : d ≤ 0) (h : ∀ j : Jet p, VBound p (x * j.D y - y * j.D x) (2*b+d)) :
@@ -20,8 +25,11 @@ theorem JBound.of_wronskian {x y : PadicAlgCl p} {b d : ℝ} (hx : VExact p x b)
 
 namespace Cyclic
 namespace Shape
+
 open Spectral
+
 variable {w z : PadicAlgCl p} {t D g : ℝ}
+
 private theorem wronskian (hw : Root w) (hz : JExact z t (t - D))
     (hg : g ≤ -wild p) (hg' : g ≤ wild p - D + |t|) (j : Jet p) :
     VBound p (row w z 0 * j.D (row w z 1) -
@@ -102,7 +110,9 @@ theorem witness_inactive {q m : ℝ} (hq : 1 < q) (hw : Root w) (hne : z ^ 2 ≠
 
 open Real
 variable {b : Bool} {x M : PadicAlgCl p} {F : Flag}
+
 namespace TargetRow
+
 theorem cross_eq (h : TargetRow w x b F M) (z : PadicAlgCl p) :
     M * F.cross (row w z) = det w * (z - x) := by
   rw [Flag.cross, row_zero, row_one, det, mul_sub, ← mul_assoc, ← mul_assoc M, ← h.left, ← h.right]
@@ -134,6 +144,7 @@ theorem slope (h : TargetRow w x b F M) (hw : Root w)
   have hd := denom h.content (h.pivot_err hw hz) (vf_le p b) ht
   rw [Flag.slope, ← mul_div_mul_left _ _ h.content.jet.val.ne, h.cross_eq, mul_comm (det w)]
   simpa only [depth, sub_add_cancel] using (hz.mul_loss hw.jet_det.bound).div_loss hd
+
 end TargetRow
 
 private theorem active_slope (hw : Root w) {m : ℝ} (hz : JExact (z ^ 2 - ε b) m (m - 1))
@@ -157,9 +168,11 @@ private theorem active_slope (hw : Root w) {m : ℝ} (hz : JExact (z ^ 2 - ε b)
     have he' := h.cross_eq z
     rw [he, mul_zero] at he'
     exact (mul_ne_zero hw.val_det.ne (sub_ne_zero.mpr (by rintro rfl; exact hne h.pow))) he'.symm
+
 end Shape
 
 open Shape
+
 theorem localBridge : LocalBridge := by
   intro p q hq w z t g hw he h₁ h₂ h
   subst t
@@ -171,5 +184,6 @@ theorem localBridge : LocalBridge := by
     rw [← hσ] at hg
     exact Witness.mark hq hcorr (vf_le p.val b) F hp hne
       (hσ.ge.trans' (weightLog_nonneg b)) hd₀ hdc (hs.mono hc hd) hg b hcl
+
 end Cyclic
 end OAI.NumberTheory.Beal

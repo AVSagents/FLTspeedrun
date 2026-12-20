@@ -1,15 +1,20 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.RawProbes
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {X Y Z : ι → Type}
+
 section
 variable {b c d b' c' : ∀ i, Body (L.lab i) (X i)}
+
 /-- Frame upper bound with vanishing error. -/
 def FLE (L : Series u) (b c : ∀ i, Body (L.lab i) (X i)) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∀ᶠ i in u, (b i).FrameLE (c i) ε
+
 theorem fle_eq (h : ∀ᶠ i in u, b i = c i) : FLE L b c := by
   intro ε hε
   filter_upwards [h] with i hi
@@ -44,6 +49,7 @@ theorem Ctx.price_le_of_fle [∀ i, Finite (X i)] [∀ i, Nonempty (X i)] {Γ Δ
 /-! ### Weak validity -/
 
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
+
 /-- Validity sans separation. -/
 structure Weak (L : Series u) (b : ∀ i, Body (L.lab i) (X i)) : Prop where
   taps : ∀ᶠ i in u, ∃ s, b i ≤ Body.taps (L.lab i) s id
@@ -119,12 +125,14 @@ theorem weak_sum {κ : Type*} (p : Finset κ) {b : κ → ∀ i, Body (L.lab i) 
     (h : ∀ j, Weak L (b j)) : Weak L (fun i => ∑ j ∈ p, b j i) := by
   simp_rw [← Finset.sum_apply]
   exact Finset.sum_induction _ (Weak L) (fun _ _ => Weak.add) weak_zero fun j _ => h j
+
 end
 
 /-! ### Building valid probes -/
 
 section
 variable {X Y : Type} [AddCommGroup X] [AddCommGroup Y] {A : Env X} {B : Env Y}
+
 theorem AdditiveEnv.prod (ha : AdditiveEnv A) (hb : AdditiveEnv B) : AdditiveEnv (A.prod B) where
   add _ _ _ _ _ hx hy := ⟨ha.add hx.1 hy.1, hb.add hx.2 hy.2⟩
   neg _ _ _ hx := ⟨ha.neg hx.1, hb.neg hx.2⟩
@@ -132,14 +140,17 @@ theorem AdditiveEnv.prod (ha : AdditiveEnv A) (hb : AdditiveEnv B) : AdditiveEnv
 theorem additiveEnv_atom (I : Sector) : AdditiveEnv (Env.atom I X) where
   add _ _ _ _ _ hx hy h := congrArg₂ _ (hx h) (hy h)
   neg _ _ _ hx h := congrArg _ (hx h)
+
 end
 
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
 variable [∀ i, Finite (Z i)] [∀ i, AddCommGroup (Z i)]
 variable {b : ∀ i, Body (L.lab i) (X i)} {b' : ∀ i, Body (L.lab i) (Y i)}
+
 theorem good_mono {K : PriceModel} {X : Type} [Finite X] [AddCommGroup X]
     {b : Body K X} {d e : ℝ} (h : Good b d) (k : d ≤ e) : Good b e := ⟨h.sep,h.taps,h.shear.mono k⟩
+
 theorem valid_comap (hb : Valid L b) {f : ∀ i, Z i → X i}
     (add : ∀ i x y, f i (x+y) = f i x + f i y) (inj : ∀ i, Function.Injective (f i)) :
     Valid L (fun i => (b i).comap (f i)) :=
@@ -171,6 +182,7 @@ theorem valid_shift (hb : Valid L b) (s : ι → Plane) : Valid L (fun i => (b i
     simpa only [Body.comap_shift, Body.add_shift] using hi.shear.shift (s i)⟩
 
 namespace Raw
+
 abbrev ofBody (hb : Valid L b) : Raw L X where
   Y _ := Unit
   B _ := Env.atom default Unit
@@ -180,8 +192,10 @@ abbrev ofBody (hb : Valid L b) : Raw L X where
     (fun _ _ _ e => Prod.ext e (Subsingleton.elim ..))
 
 abbrev tap (s : ι → Plane) : Raw L X := ofBody (valid_tap s)
+
 abbrev shift (P : Raw L X) (s : ι → Plane) : Raw L X :=
   { P with b := fun i => (P.b i).shift (s i), valid := valid_shift P.valid s }
+
 abbrev prod (P : Raw L X) (Q : Raw L Y) : Raw L (fun i => X i × Y i) where
   Y i := P.Y i × Q.Y i
   B i := (P.B i).prod (Q.B i)
@@ -215,5 +229,7 @@ abbrev pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
         (funext fun j => (Prod.mk.inj (congrFun e j)).2)
     simpa only [Body.comap_sum, Body.comap_comap, Function.comp_def, g]
       using (Body.sep_pi hi).comap hg
+
 end Raw
+
 end OAI.NumberTheory.Beal.ProbeCalculus

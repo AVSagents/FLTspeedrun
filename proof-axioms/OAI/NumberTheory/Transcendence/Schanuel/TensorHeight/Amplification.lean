@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Comparison
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Boundary
@@ -13,11 +14,16 @@ This proves the height obstruction on all finite sets of sites.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice Cube Arith
 open scoped Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S B : Type} [Field K]
+
 private lemma bond_sparse [NumberField K] [Places K] (r : Raw K S)
     (ind : ∀ x, r.val x = 0 ∨ r.val x = 1) {n : ℕ} (sp : (Function.support r.val).ncard ≤ 2 ^ n)
     {I : Type*} (P : WeightedPrices K S I) : PowerBound P r.obj n (fun i => P.price i r.obj) := by
@@ -54,10 +60,13 @@ private lemma bond_sparse [NumberField K] [Places K] (r : Raw K S)
 
 private def grid (d : Device K S B) (z : Obj K S) : Obj K (B ⊕ d.X) :=
   d.scaffold.obj * ∏ i, d.place i z
+
 private lemma placed {d : Device K S B} {z : Obj K S} (hz : z ≠ 0) (i) :
     d.place i z ≠ 0 := by simpa [Device.place] using hz
+
 private lemma grid_live (d : Device K S B) {z : Obj K S} (hz : z ≠ 0) : grid d z ≠ 0 :=
   mul_ne_zero d.live (Finset.prod_ne_zero_iff.mpr fun i _ => placed hz i)
+
 private lemma grid_price (d : Device K S B) {z : Obj K S} (hz : z ≠ 0) (q : Price K (B ⊕ d.X)) :
     q (grid d z) = q d.scaffold.obj + ∑ i, q (d.place i z) := by
   have live := grid_live d hz
@@ -136,6 +145,7 @@ private lemma upper (h : Good w s z L d)
     simp only [zero_mul, mul_zero, add_zero, Finset.sum_const_zero]
     rw [Price.width_pull, Function.comp_id] at yield
     nlinarith
+
 end Square
 
 variable [NumberField K] [Places K]
@@ -198,4 +208,5 @@ theorem fence_square (H : Price K Plane) (metric : H.d = dist)
   apply Finance.tx
   intro T _ _ f
   exact grid_finance sale supply off f
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

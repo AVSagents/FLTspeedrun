@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -12,10 +13,14 @@ Case splits combine potentially partial witnesses (`by_cases`, `cover`).
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open scoped Classical
+
 variable {σ τ α β I : Type}
 variable {S : Signals σ} {w k l m : ℕ}
+
 /-! ### Parallel derivations -/
 
 theorem Makes.range [Finite I] {a : I → σ → Bool} (h : ∀ i, Bit w S k (a i)) :
@@ -31,6 +36,7 @@ theorem Makes.range [Finite I] {a : I → σ → Bool} (h : ∀ i, Bit w S k (a 
 
 theorem Codec.Easy.make {c : Codec α} {x : σ → α} (h : c.Easy w S k x) :
     Makes w S (c.len * k) (c.ofFn x) := Makes.range h
+
 theorem Makes.gateFin {D : Signals σ} (h : Makes w S k D) {n : ℕ} (hn : n ≤ max 4 w)
     (a : Fin n → σ → Bool) (ha : ∀ i, a i ∈ D) (f : (Fin n → Bool) → Bool) :
     Bit w S (k+1) (fun s => f (a · s)) :=
@@ -38,6 +44,7 @@ theorem Makes.gateFin {D : Signals σ} (h : Makes w S k D) {n : ℕ} (hn : n ≤
     (.stop (Set.singleton_subset_iff.mpr (.inl (Set.mem_insert ..)))))
 
 namespace Bit
+
 theorem gate [Finite I] {a : I → σ → Bool}
     (h : ∀ i, Bit w S k (a i)) (hw : Nat.card I ≤ max 4 w) (f : (I → Bool) → Bool) :
     Bit w S (Nat.card I * k + 1) (fun s => f (a · s)) := by
@@ -46,38 +53,48 @@ theorem gate [Finite I] {a : I → σ → Bool}
     (fun i => ⟨_, rfl⟩) (fun u => f fun i => u (e i))
 
 variable {a b c : σ → Bool}
+
 theorem map (h : Bit w S k a) (f : Bool → Bool) : Bit w S (k+1) (fun s => f (a s)) :=
-  Makes.gateFin h (n:=1) (by omega) (fun _ => a) (by simp) (fun x => f (x 0))
+  Makes.gateFin h (n:=1) (by lia) (fun _ => a) (by simp) (fun x => f (x 0))
+
 theorem map₂ (h : Bit w S k a) (g : Bit w S l b) (f : Bool → Bool → Bool) :
     Bit w S (k+l+1) (fun s => f (a s) (b s)) :=
-  (Makes.union h g).gateFin (n:=2) (by omega) ![a, b]
+  (Makes.union h g).gateFin (n:=2) (by lia) ![a, b]
     (by simp [Fin.forall_fin_two]) (fun x => f (x 0) (x 1))
 
 theorem map₃ (h : Bit w S k a) (g : Bit w S l b) (i : Bit w S m c) (f : Bool → Bool → Bool → Bool) :
     Bit w S (k+l+m+1) (fun s => f (a s) (b s) (c s)) :=
-  ((Makes.union h g).union i).gateFin (n:=3) (by omega) ![a, b, c]
+  ((Makes.union h g).union i).gateFin (n:=3) (by lia) ![a, b, c]
     (by simp [Fin.forall_fin_succ]) (fun x => f (x 0) (x 1) (x 2))
 
 theorem not (h : Bit w S k a) : Bit w S (k+1) (fun s => !(a s)) := h.map _
+
 theorem eq (h : Bit w S k a) (g : Bit w S l b) : Test w S (k+l+1) (fun s => a s = b s) :=
   (h.map₂ g (· == ·)).test.congr (by simp)
+
 end Bit
 
 namespace Test
 variable {P Q : σ → Prop}
+
 theorem map₂ (h : Test w S k P) (g : Test w S l Q) (f : Prop → Prop → Prop) :
     Test w S (k+l+1) (fun s => f (P s) (Q s)) :=
   (h.bit.map₂ g.bit (fun b c => decide (f (b = true) (c = true)))).test.congr (by simp)
 
 theorem not (h : Test w S k P) : Test w S (k+1) (fun s => ¬ P s) := h.bit.not.test.congr (by simp)
+
 theorem and (h : Test w S k P) (g : Test w S l Q) :
     Test w S (k+l+1) (fun s => P s ∧ Q s) := h.map₂ g (· ∧ ·)
+
 theorem or (h : Test w S k P) (g : Test w S l Q) :
     Test w S (k+l+1) (fun s => P s ∨ Q s) := h.map₂ g (· ∨ ·)
+
 theorem imp (h : Test w S k P) (g : Test w S l Q) :
     Test w S (k+l+1) (fun s => P s → Q s) := h.map₂ g (· → ·)
+
 theorem iff (h : Test w S k P) (g : Test w S l Q) :
     Test w S (k+l+1) (fun s => P s ↔ Q s) := h.map₂ g (· ↔ ·)
+
 theorem all [Finite I] {R : I → σ → Prop} (h : ∀ i, Test w S k (R i)) :
     Test w S (Nat.card I * (k+1)) (fun s => ∀ i, R i s) := by
   let := Fintype.ofFinite I
@@ -97,19 +114,25 @@ theorem ex [Finite I] {R : I → σ → Prop} (h : ∀ i, Test w S k (R i)) :
   induction t using Finset.induction_on with
   | empty => simpa using (const False : Test w S 0 _)
   | @insert i t hi ih => have := (h i).or ih; grind
+
 end Test
 
 /-! ### Change of indexing set -/
 
 /-- Regulations for situations in `σ` reindexed along `f : τ → σ`. -/
 def Signals.pull (S : Signals σ) (f : τ → σ) : Signals τ := (fun b => b ∘ f) '' S
+
 theorem Signals.pull_insert (a : σ → Bool) (f : τ → σ) :
     Signals.pull (insert a S) f = insert (a ∘ f) (S.pull f) := Set.image_insert_eq
+
 theorem Signals.available_pull (S : Signals σ) (f : τ → σ) :
     available (S.pull f) = (available S).pull f := by simp [pull, available]
+
 theorem Signals.pull_range (a : I → σ → Bool) (f : τ → σ) :
     Signals.pull (Set.range a) f = Set.range (fun i => a i ∘ f) := by grind [pull]
+
 theorem Codec.pull_src (c : Codec σ) (f : τ → σ) : c.src.pull f = c.ofFn f := Signals.pull_range ..
+
 theorem Makes.pull {D : Signals σ} (h : Makes w S k D) (f : τ → σ) :
     Makes w (S.pull f) k (D.pull f) := by
   induction h with
@@ -124,13 +147,16 @@ theorem Makes.pull {D : Signals σ} (h : Makes w S k D) (f : τ → σ) :
 
 theorem Bit.pull {b : σ → Bool} (h : Bit w S k b) (f : τ → σ) :
     Bit w (S.pull f) k (fun t => b (f t)) := (Makes.pull h f).bit ⟨b, rfl, rfl⟩
+
 theorem Digits.pull {z : σ → ℤ} (h : Digits w S k z) (f : τ → σ) :
     Digits w (S.pull f) k (fun t => z (f t)) := fun i => (h i).pull f
+
 theorem Codec.Easy.pull {c : Codec α} {x : σ → α} (h : c.Easy w S k x) (f : τ → σ) :
     c.Easy w (S.pull f) k (fun t => x (f t)) := fun i => (h i).pull f
 
 section Comp
 variable {c : Codec τ} {y : σ → τ}
+
 /-- Composition. -/
 theorem Bit.comp {b : τ → Bool} (h : Bit w c.src k b) (g : c.Easy w S l y) :
     Bit w S (c.len*l + k) (fun s => b (y s)) := by
@@ -140,14 +166,18 @@ theorem Bit.comp {b : τ → Bool} (h : Bit w c.src k b) (g : c.Easy w S l y) :
 
 theorem Test.comp {P : τ → Prop} (h : Test w c.src k P) (g : c.Easy w S l y) :
     Test w S (c.len*l + k) (fun s => P (y s)) := Bit.comp h g
+
 theorem Digits.comp {z : τ → ℤ} (h : Digits w c.src k z) (g : c.Easy w S l y) :
     Digits w S (c.len*l + k) (fun s => z (y s)) := fun i => (h i).comp g
+
 theorem Codec.Easy.comp {d : Codec α} {x : τ → α} (h : d.Easy w c.src k x) (g : c.Easy w S l y) :
     d.Easy w S (c.len*l + k) (fun s => x (y s)) := fun i => (h i).comp g
+
 end Comp
 
 section CompWord
 variable [Finite I] {u : σ → I → Bool}
+
 theorem Bit.comp_word {b : (I → Bool) → Bool} (h : Bit w (coords I) k b)
     (g : ∀ i, Bit w S l (u · i)) :
     Bit w S (Nat.card I*l + k) (fun s => b (u s)) := Bit.comp (c := Codec.word I) h g
@@ -155,6 +185,7 @@ theorem Bit.comp_word {b : (I → Bool) → Bool} (h : Bit w (coords I) k b)
 theorem Test.rewire {P : (I → Bool) → Prop} (h : Test w (coords I) k P)
     (g : ∀ i, Bit w S 0 (u · i)) : Test w S k (fun s => P (u s)) := by
   simpa using Test.comp (c := Codec.word I) h g
+
 end CompWord
 
 /-- Derivations on an image can be performed without a promise; some
@@ -182,6 +213,7 @@ theorem Bit.extend {f : τ → σ} {b : τ → Bool} (h : Bit w (S.pull f) k b) 
   exact ⟨a, hE.bit ha, congrFun he⟩
 
 theorem coords_pull_val (c : Codec α) : (coords c.idx).pull c.val = c.src := Signals.pull_range ..
+
 theorem Bit.extend_src {c : Codec α} {b : α → Bool} (h : Bit w c.src k b) :
     ∃ a, Bit w (coords c.idx) k a ∧ ∀ x, a (c.val x) = b x := Bit.extend (by rwa [coords_pull_val])
 
@@ -227,7 +259,9 @@ theorem Codec.Easy.by_cases {c : Codec α} {P : σ → Prop} {x : σ → α} (h 
 /-! ### Structured labels -/
 
 namespace Codec
+
 variable {c : Codec α} {d : Codec β} {x y : σ → α}
+
 theorem Easy.eq (h : c.Easy w S k x) (g : c.Easy w S l y) :
     Test w S (c.len * (k+l+2)) (fun s => x s = y s) :=
   (Test.all (fun i => (h i).eq (g i))).congr
@@ -244,12 +278,15 @@ theorem Easy.gate (h : c.Easy w S k x) (hw : c.len ≤ max 4 w) (f : α → Bool
 
 theorem Easy.gate_test (h : c.Easy w S k x) (hw : c.len ≤ max 4 w) (P : α → Prop) :
     Test w S (c.len*k+1) (fun s => P (x s)) := h.gate hw (fun a => decide (P a))
+
 theorem Easy.gate_digits (h : c.Easy w S k x) (hw : c.len ≤ max 4 w) (f : α → ℤ) :
     Digits w S (c.len*k+1) (fun s => f (x s)) := fun j => h.gate hw (fun a => (f a).testBit j)
+
 theorem Easy.gate_easy (h : c.Easy w S k x) (hw : c.len ≤ max 4 w) (f : α → β) :
     d.Easy w S (c.len*k+1) (fun s => f (x s)) := fun j => h.gate hw (fun a => d.val (f a) j)
+
 theorem fast_short (hw : c.len ≤ max 4 w) : c.Fast w (c.len+1) where
-  len_le := by omega
+  len_le := by lia
   test := by
     have h := Bit.gate (I:=c.idx) (fun i => Bit.coord (k:=0) i) hw
       (fun u => decide (u ∈ Set.range c.val))
@@ -264,7 +301,9 @@ theorem Fast.test_exists (h : c.Fast w k) {R : α → Prop} (g : Test w c.src l 
 
 theorem Fast.check_input (h : c.Fast w k) (u : σ → c.idx → Bool) (hu : ∀ i, Bit w S 0 (u · i)) :
     Test w S k (fun s => u s ∈ Set.range c.val) := h.test.rewire hu
+
 @[simp] theorem len_word [Finite I] : (word I).len = Nat.card I := rfl
+
 theorem fast_word (I : Type) [Finite I] : (word I).Fast w (Nat.card I) where
   len_le := le_rfl
   test := (Test.const True).congr (fun u => (iff_true_intro ⟨u,rfl⟩).symm)
@@ -275,6 +314,7 @@ theorem fast_word (I : Type) [Finite I] : (word I).Fast w (Nat.card I) where
 
 theorem easy_bool_iff {a : σ → Bool} : bool.Easy w S k a ↔ Bit w S k a :=
   ⟨fun h => h (), fun h _ => h⟩
+
 theorem fast_bool : bool.Fast w 1 where
   len_le := len_bool.le
   test := (Test.const True).congr
@@ -284,16 +324,20 @@ theorem fast_bool : bool.Fast w 1 where
 
 @[simp] theorem len_equiv (e : β ≃ α) : (c.equiv e).len = c.len := rfl
 @[simp] theorem len_subtype (p : α → Prop) : (c.subtype p).len = c.len := rfl
+
 theorem easy_restrict_iff {f : β → α} {hf} {z : σ → β} :
     (c.restrict f hf).Easy w S k z ↔ c.Easy w S k (fun s => f (z s)) := Iff.rfl
+
 theorem easy_equiv_iff {e : β ≃ α} {z : σ → β} :
     (c.equiv e).Easy w S k z ↔ c.Easy w S k (fun s => e (z s)) := Iff.rfl
+
 theorem Easy.val {p : α → Prop} {z : σ → {a // p a}} (h : (c.subtype p).Easy w S k z) :
     c.Easy w S k (fun s => (z s).val) := h
+
 theorem Fast.restrict (h : c.Fast w k) {f : β → α} {hf : Function.Injective f}
     (g : Test w c.src l (fun x => x ∈ Set.range f)) :
     (c.restrict f hf).Fast w (k+l+1) where
-  len_le := h.len_le.trans (by omega)
+  len_le := h.len_le.trans (by lia)
   test := (h.test_exists g).congr (fun _ =>
     ⟨by rintro ⟨_,ha,⟨b,rfl⟩⟩; exact ⟨b,ha⟩,
       fun ⟨b,hb⟩ => ⟨_,hb,⟨b,rfl⟩⟩⟩)
@@ -327,12 +371,15 @@ theorem easy_prod_iff {z : σ → α × β} :
 
 theorem Easy.fst {z : σ → α × β} (h : (c.prod d).Easy w S k z) :
     c.Easy w S k (fun s => (z s).1) := (easy_prod_iff.mp h).1
+
 theorem Easy.snd {z : σ → α × β} (h : (c.prod d).Easy w S k z) :
     d.Easy w S k (fun s => (z s).2) := (easy_prod_iff.mp h).2
+
 theorem Easy.prod {z : σ → β} (h : c.Easy w S k x) (g : d.Easy w S k z) :
     (c.prod d).Easy w S k (fun s => (x s, z s)) := easy_prod_iff.mpr ⟨h,g⟩
+
 theorem Fast.prod (h : c.Fast w k) (g : d.Fast w l) : (c.prod d).Fast w (k+l+1) where
-  len_le := by rw [len_prod]; exact (Nat.add_le_add h.len_le g.len_le).trans (by omega)
+  len_le := by rw [len_prod]; exact (Nat.add_le_add h.len_le g.len_le).trans (by lia)
   test := by
     apply ((h.check_input (fun u i => u (.inl i)) (fun _ => .coord _)).and
       (g.check_input (fun u j => u (.inr j)) (fun _ => .coord _))).congr
@@ -347,24 +394,27 @@ theorem Fast.prod (h : c.Fast w k) (g : d.Fast w l) : (c.prod d).Fast w (k+l+1) 
 
 section Pi
 variable {A : I → Type} {e : ∀ i, Codec (A i)}
+
 @[simp] theorem len_pi [Fintype I] : (pi e).len = ∑ i, (e i).len := by
   change Nat.card (Σ i, (e i).idx) = _
   rw [Nat.card_sigma]
   rfl
 
 variable [Finite I]
+
 theorem easy_pi_iff {z : σ → ∀ i, A i} :
     (pi e).Easy w S k z ↔ ∀ i, (e i).Easy w S k (fun s => z s i) :=
   ⟨fun h i j => h ⟨i,j⟩, fun h ⟨i,j⟩ => h i j⟩
 
 theorem Easy.apply {z : σ → ∀ i, A i} (h : (Codec.pi e).Easy w S k z) (i : I) :
     (e i).Easy w S k (fun s => z s i) := easy_pi_iff.mp h i
+
 theorem Fast.pi (h : ∀ i, (e i).Fast w k) : (Codec.pi e).Fast w (Nat.card I * (k+1)) where
   len_le := by
     let := Fintype.ofFinite I
     rw [len_pi]
     calc
-      _ ≤ ∑ _ : I, (k+1) := Finset.sum_le_sum fun i _ => (h i).len_le.trans (by omega)
+      _ ≤ ∑ _ : I, (k+1) := Finset.sum_le_sum fun i _ => (h i).len_le.trans (by lia)
       _ = _ := by simp [Nat.card_eq_fintype_card]
   test := by
     apply (Test.all (fun i => (h i).check_input (fun u j => u ⟨i,j⟩) (fun _ => .coord _))).congr
@@ -375,6 +425,7 @@ theorem Fast.pi (h : ∀ i, (e i).Fast w k) : (Codec.pi e).Fast w (Nat.card I * 
       exact ⟨a, funext (fun ⟨i,j⟩ => congrFun (he i) j)⟩
     · rintro ⟨a,rfl⟩ i
       exact ⟨a i,rfl⟩
+
 end Pi
 
 /-! ### Option -/
@@ -390,12 +441,15 @@ theorem Easy.some (h : c.Easy w S k x) : c.option.Easy w S k (fun s => some (x s
 
 theorem Easy.isSome {z : σ → Option α} (h : c.option.Easy w S k z) :
     Bit w S k (fun s => (z s).isSome) := h (.inl ())
+
 theorem Easy.of_some (h : c.option.Easy w S k (fun s => Option.some (x s))) :
     c.Easy w S k x := fun i => h (.inr i)
+
 theorem Easy.get {z : σ → Option α} (h : c.option.Easy w S k z) (g : ∀ s, (z s).isSome) :
     c.Easy w S k (fun s => (z s).get (g s)) := of_some (h.congr (by simp))
+
 theorem Fast.option (h : c.Fast w k) : c.option.Fast w (3*k+1) where
-  len_le := by rw [len_option]; have := h.len_le; omega
+  len_le := by rw [len_option]; have := h.len_le; lia
   test := by
     let v (u : c.option.idx → Bool) (i : c.idx) := u (.inr i)
     have hv : ∀ i, Bit w (coords c.option.idx) 0 (v · i) := fun _ => Bit.coord _
@@ -411,33 +465,42 @@ theorem Fast.option (h : c.Fast w k) : c.option.Fast w (3*k+1) where
         exact Sum.rec (fun _ => e) h j
       cases hu : u (.inl ()) <;> simp [Set.mem_range, Option.exists, eq, funext_iff, v, hu]
     · have : Nat.card c.idx ≤ k := h.len_le
-      omega
+      lia
 
 /-! ### Tagged sum -/
 
 theorem Easy.inl (h : c.Easy w S k x) : (c.sum d).Easy w S k (fun s => Sum.inl (x s)) :=
   h.some.prod (.const none : d.option.Easy ..)
+
 theorem Easy.inr {z : σ → β} (h : d.Easy w S k z) : (c.sum d).Easy w S k (fun s => Sum.inr (z s)) :=
   (.const none : c.option.Easy w S k _).prod h.some
 
 namespace Easy
 variable {z : σ → α ⊕ β}
+
 theorem getLeft? (h : (c.sum d).Easy w S k z) : c.option.Easy w S k (fun s => (z s).getLeft?) :=
   ((easy_restrict_iff.mp h).fst).congr (by intro s; cases z s <;> rfl)
+
 theorem getRight? (h : (c.sum d).Easy w S k z) : d.option.Easy w S k (fun s => (z s).getRight?) :=
   ((easy_restrict_iff.mp h).snd).congr (by intro s; cases z s <;> rfl)
+
 theorem isLeft (h : (c.sum d).Easy w S k z) : Bit w S k (fun s => (z s).isLeft) :=
   h.getLeft?.isSome.congr (by intro s; cases z s <;> rfl)
+
 theorem getLeft (h : (c.sum d).Easy w S k z) (g : ∀ s, (z s).isLeft) :
     c.Easy w S k (fun s => (z s).getLeft (g s)) := of_some (h.getLeft?.congr (by simp))
+
 theorem getRight (h : (c.sum d).Easy w S k z) (g : ∀ s, (z s).isRight) :
     d.Easy w S k (fun s => (z s).getRight (g s)) := of_some (h.getRight?.congr (by simp))
+
 end Easy
 
 theorem Fast.sum (h : c.Fast w k) (g : d.Fast w l) : (c.sum d).Fast w (3*(k+l)+5) := by
-  refine ((h.option.prod g.option).restrict (l:=1) ?_).mono (by omega)
+  refine ((h.option.prod g.option).restrict (l:=1) ?_).mono (by lia)
   have hd := Easy.id (w:=w) (k:=0) (c.option.prod d.option)
   refine ((hd.fst.isSome.map₂ hd.snd.isSome (· != ·)).test).congr ?_
   rintro ⟨(_|a),(_|b)⟩ <;> simp [Set.mem_range]
+
 end Codec
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

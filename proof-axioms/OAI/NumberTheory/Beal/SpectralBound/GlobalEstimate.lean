@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.PrimedEval
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 public import OAI.NumberTheory.Beal.SpectralBound.PrimeErrors
@@ -6,10 +7,14 @@ public import OAI.NumberTheory.Beal.Spectral.Basic
 public import OAI.NumberTheory.Beal.WeightedSum
 import OAI.NumberTheory.Beal.Calibration.Fee
 import OAI.NumberTheory.Beal.Rate.Tactic
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Calibration.State
+
 open WindowPrice Spectral NumberField OAI.NumberTheory.Transcendence.Arith
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type}
   [Fintype A] (S : State s q A)
 
@@ -36,6 +41,7 @@ def archive : Test K S.P.env := S.oldMarks + S.taps .idle
 
 /-- Archive with reserve. -/
 def archivePlus (m : ℕ) (H : ℝ) : Test K S.P.env := S.archive + S.reserve .idle m H
+
 theorem neutralTest_add (U t c : ℝ) :
     S.neutralTest U + (S.signals t).taps c = S.pureTest U (t-c) := by
   rw [neutralTest, pureTest, add_assoc]
@@ -61,21 +67,27 @@ theorem flagTaps_eq (U t : ℝ) (v : FinPlace K) :
   fin_cases i <;> simp [signals, flagH] <;> ring
 
 theorem lockTest_taps (U : ℝ) : (S.lockTest U).Taps := by simp [lockTest, ask, Test.Taps]
+
 theorem neutralTest_pure (U : ℝ) : (S.neutralTest U).Pure :=
   (Test.all_add ..).mpr ⟨S.marks_pure, (S.lockTest_taps U).pure⟩
+
 theorem fee_neutralTest (U : ℝ) : (S.neutralTest U).fee = S.marks.fee := by
   rw [neutralTest, map_add, (S.lockTest_taps U).fee, add_zero]
 
 theorem archive_pure : S.archive.Pure :=
   (Test.all_add ..).mpr ⟨S.oldMarks_pure, (S.taps_taps _).pure⟩
+
 theorem archivePlus_pure (m : ℕ) (H : ℝ) : (S.archivePlus m H).Pure :=
   (Test.all_add ..).mpr ⟨S.archive_pure, (S.reserve_taps _ _ _).pure⟩
+
 theorem fee_archivePlus (m : ℕ) (H : ℝ) : (S.archivePlus m H).fee = S.oldMarks.fee := by
   rw [archivePlus, archive, map_add, map_add, (S.taps_taps _).fee,
     (S.reserve_taps _ _ _).fee, add_zero, add_zero]
 
 section Splice
+
 open Cone
+
 /-- Take X-side from the first assignment and Z-side from the second. -/
 def splice (x y : S.P.Assign) : S.P.Assign
   | (a, .inl i) => x (a,.inl i)
@@ -103,13 +115,19 @@ theorem splice_rel {I : Sector} {x x' y y' : S.P.Assign}
 theorem swapZ_isIso : (S.P.env.prod S.P.env).IsIso (S.P.env.prod S.P.env) S.swapZ := by
   rw [Env.isIso_iff]
   constructor <;> exact fun _ _ _ h => ⟨S.splice_rel h.1 h.2, S.splice_rel h.2 h.1⟩
+
 end Splice
+
 end OAI.NumberTheory.Beal.Calibration.State
 
 namespace OAI.NumberTheory.Beal.SpectralBound
+
 section
+
 open WindowPrice Spectral Calibration NumberField Real OAI.NumberTheory.Transcendence.Arith
+
 variable {K : Type} [Field K] [NumberField K]
+
 /-- Off the distinguished set there is no contribution to the spectral bound,
 and no ramification. -/
 structure Covers (s : Input K) (small : Finset (FinPlace K)) : Prop where
@@ -137,6 +155,7 @@ structure Scene (s : Input K) where
   M_pos : 0 < M
 
 variable {s : Input K}
+
 def Scene.gain (z : Scene s) (v : FinPlace K) : ℝ :=
   Module.finrank ℚ K *
     (2 * s.band.len * z.t + (s.flag v).psi s.band + 2 * s.band.width * s.δ v) -
@@ -144,6 +163,7 @@ def Scene.gain (z : Scene s) (v : FinPlace K) : ℝ :=
     4 * z.loss v
 
 variable {q : ℕ} {A : Type}
+
 /-- Conditions on a snapshot to record comparisons. -/
 structure Ready (z : Scene s) (S : State s q A) (m : ℕ) (H : ℝ) : Prop where
   q_pos : 0 < q
@@ -157,6 +177,7 @@ structure Ready (z : Scene s) (S : State s q A) (m : ℕ) (H : ℝ) : Prop where
   far_le : 2 / s.band.lo ≤ S.top
 
 variable [Fintype A]
+
 /-- Either marker budget or a slight overestimate, allowing the band enlargement. -/
 def capAt (S : State s q A) (l : ℝ) : ℝ :=
   2 * (s.band.len + 3 * S.P.angle.η) * l *
@@ -197,12 +218,16 @@ def Source (s : Input K) (C : TestPrice K) : Prop :=
   ∃ z : Scene s,
     ∀ {q : ℕ} {A : Type} [Fintype A] [Nonempty A] (S : State s q A) (m : ℕ) (H : ℝ),
       Ready z S m H → ∃ W, Record z S m H C W
+
 end
 
 section
+
 open WindowPrice Spectral Calibration Weighted
 open NumberField Real OAI.NumberTheory.Transcendence.Arith Filter
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K}
+
 theorem exists_covers (s : Input K) : ∃ small, Covers s small := by
   let P (v : FinPlace K) := (s.flag v).Null ∧ s.δ v = 0 ∧ v.abv (discr K) = 1
   have hd : (discr K : K) ≠ 0 := by exact_mod_cast discr_ne_zero K
@@ -215,14 +240,18 @@ theorem exists_covers (s : Input K) : ∃ small, Covers s small := by
   exact ⟨small, fun v hv => (h v hv).1, fun v hv => (h v hv).2.1, fun v hv => (h v hv).2.2⟩
 
 theorem Scene.t_pos (z : Scene s) : 0 < z.t := s.band.width_pos.trans z.width_lt
+
 theorem Scene.U_pos (z : Scene s) : 0 < z.U := z.t_pos.trans z.t_lt
 
 variable {z : Scene s} {q : ℕ} {A : Type} {S : State s q A} {m : ℕ} {H : ℝ}
+
 theorem Ready.top_pos (h : Ready z S m H) : 0 < S.top := z.low_pos.trans_le h.low_le
+
 theorem Ready.denom_pos [Fintype A] [Nonempty A] (h : Ready z S m H) : 0 < S.denom :=
   S.denom_pos h.q_pos
 
 variable (s)
+
 /-- Local contribution to target spectral inequality. -/
 def summand (v : FinPlace K) : ℝ :=
   (s.flag v).psi s.band + 2 * s.band.width * s.δ v - (s.flag v).w * s.S v
@@ -246,6 +275,7 @@ theorem bound_iff : s.Bound ↔ targetL s ≤ targetR s := by
   rfl
 
 variable {s}
+
 private theorem total_disc (K : Type) [Field K] [NumberField K] :
     Total (fun v : FinPlace K => log (v.abv (discr K)))
       (-(Module.finrank ℚ K * OAI.NumberTheory.ABC.logRootDiscriminant K)) := by
@@ -264,12 +294,16 @@ theorem Scene.sum_charge (z : Scene s) :
     simpa only [targetL, mul_neg, sub_neg_eq_add] using!
       (ht.mul (Module.finrank ℚ K)).sub ((total_disc K).mul (2 * s.band.width))
   exact (hc.eq_sum z.small (fun v hv => by simp [charge, hs v hv, z.covers.disc v hv])).symm
+
 end
 
 section
+
 open Calibration Spectral Cone ProbeCalculus
 open NumberField OAI.NumberTheory.Transcendence.Arith Filter
+
 variable {K : Type} [Field K] [NumberField K] (s : Input K)
+
 def LeafReady (v : FinPlace K) (l loss : ℝ) : Prop :=
   ∀ {κ} (L : ScaledModel v κ) (hk : 0 < κ) (I : Sector),
     Nonempty (L.LeafPack hk s I l loss)
@@ -301,16 +335,19 @@ theorem exists_prepared [IsGalois ℚ K] [JetAPI K] : ∃ z : Scene s, Prepared 
   refine ⟨⟨S,hS,t,U,hwt,htu,ht,fun v => by linarith [hb v],l,hlpos,loss,
     ∏ v ∈ S, q v, Finset.prod_pos hq⟩, hleaf, ?_⟩
   exact fun v hv κ L hk m _ dvd => hp v hv L hk m ((Finset.dvd_prod_of_mem q hv).trans dvd)
+
 end
 
 open WindowPrice Calibration Spectral Weighted
 open NumberField Real OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K}
   {q : ℕ} {A : Type} [Fintype A] (z : Scene s) (S : State s q A)
 
 def Scene.change (v : FinPlace K) : ℝ :=
   Module.finrank ℚ K * (2 * s.band.len * z.t + (s.flag v).w * s.S v)
+
 theorem Scene.charge_eq (v : FinPlace K) : charge s v = z.gain v + 4 * z.loss v - z.change v := by
   unfold charge summand gain change
   ring
@@ -353,9 +390,11 @@ private theorem margin_identity (g : Rate) (l : ℝ) (h : 0 < S.top) :
   ring
 
 namespace Settled
+
 variable {z S} {g : Rate} {ε : ℝ} {m : ℕ} {C : TestPrice K} {W : FinPlace K → TestPrice K}
   (h : Settled z S g ε m C W)
 include h
+
 /-- Recede from shallow marker depth to full depth with move taps. -/
 private theorem recede (v : FinPlace K) (T : Test K S.P.env) (ht : T.Taps) {anchor change : ℝ}
     (moved : S.cost C (S.marks + T) ≤ anchor + change)
@@ -421,6 +460,7 @@ theorem bound : targetL s ≤ targetR s + z.penalty * ε := by
     exact fun hv' => Finset.disjoint_left.mp hd hv' hv
   unfold Scene.penalty
   linear_combination (add_le_add small large).trans ((h.record.neutral _ hd).trans h.neutral_rhs)
+
 end Settled
 
 
@@ -452,6 +492,7 @@ private theorem eventually_margin (s : Input K) :
 
 /-- Logarithmic resonance range. -/
 private def rangeOf (g : Rate) := Echo.primes (g.r 48000) (g.r 71000)
+
 private theorem eventually_disjoint :
     ∀ᶠ g : Rate in atTop, Disjoint z.small (overPrimes K (rangeOf g)) := by
   simp only [Finset.disjoint_left, mem_overPrimes]
@@ -488,6 +529,7 @@ private theorem eventually_solvent (hp : PrimeEstimate.Result) (s : Input K) :
   linear_combination hr' + herr
 
 variable [IsGalois ℚ K]
+
 private theorem eventually_balanced (hp : PrimeEstimate.Result) :
     ∀ᶠ g : Rate in atTop, ∀ {q : ℕ} {A : Type} [Fintype A] [Nonempty A]
       (S : State s q A) {ε : ℝ}, ε ∈ Set.Icc (g.r (-1)) 1 → S.Regular g ε →
@@ -522,4 +564,5 @@ theorem bound (hp : PrimeEstimate.Result) {C : TestPrice K}
   have h : Settled z S g (r.r (-500)) m C W :=
     ⟨hready, hrecord, hgood, hbal S ⟨hε, by rates r⟩ hgood.toRegular⟩
   exact h.bound
+
 end OAI.NumberTheory.Beal.SpectralBound

@@ -1,6 +1,9 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.Normed.Module.Seminorm.Basic
+
 public import Mathlib.Analysis.Normed.Module.Basic
+
 public import Mathlib.Analysis.Convex.Topology
 import Mathlib.Tactic.Module
 public import Mathlib.Algebra.Order.Algebra
@@ -17,9 +20,12 @@ See `sectorMap_triangle_seminorm`.
 -/
 
 @[expose] public section
+
 namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
 
+
 section -- OAI/Geometry/HyperbolicGroups/Basic
+
 /-- A constant-speed metric segment, parametrized on [0,1]. -/
 def IsSegment {X : Type*} [MetricSpace X] (γ : ℝ → X) (x y : X) : Prop :=
   γ 0 = x ∧ γ 1 = y ∧
@@ -27,11 +33,15 @@ def IsSegment {X : Type*} [MetricSpace X] (γ : ℝ → X) (x y : X) : Prop :=
     dist (γ s) (γ t) = |s - t| * dist x y
 
 def IsGeodesic (X : Type*) [MetricSpace X] : Prop := ∀ x y : X, ∃ γ, IsSegment γ x y
+
 end
 
 section -- Sector
+
 open Set
+
 variable {X : Type*} [MetricSpace X]
+
 /-- Metric characterization of the point at parameter `t` on a segment. -/
 def SectorFraction (a b z : X) (t : ℝ) : Prop :=
   dist a z = t * dist a b ∧ dist z b = (1-t) * dist a b
@@ -44,6 +54,7 @@ def SectorBusemann (X : Type*) [MetricSpace X] : Prop :=
 
 /-- Choose a metric segment in the geodesic space. -/
 noncomputable def sectorSegment (g : IsGeodesic X) (a b : X) : ℝ → X := (g a b).choose
+
 theorem sectorSegment_fraction (g : IsGeodesic X) (a b : X) {t : ℝ} (ht : t ∈ Icc 0 1) :
     SectorFraction a b (sectorSegment g a b t) t := by
   have h : IsSegment (sectorSegment g a b) a b := (g a b).choose_spec
@@ -61,6 +72,7 @@ theorem SectorBusemann.fraction_unique (hB : SectorBusemann X) {a b z w : X} {t 
 
 /-- Parameter domain of the sector with allowable radii `D`. -/
 def sectorDomain (D : Set ℝ) : Set (ℝ × ℝ) := {p | 0 ≤ p.1 ∧ 0 ≤ p.2 ∧ p.1 + p.2 ∈ D}
+
 private theorem sectorRatio_mem {u v : ℝ} (hu : 0 ≤ u) (hv : 0 ≤ v) : v / (u+v) ∈ Icc 0 1 := by
   rcases eq_or_lt_of_le (add_nonneg hu hv) with h | h
   · simp [← h]
@@ -145,9 +157,11 @@ theorem sectorMap_axes (g : IsGeodesic X) {a b : ℝ → X} {D : Set ℝ} {c r :
   have h₁ := (sectorMap_boundary_dist g hsep (p := (r,0)) ⟨hr, le_rfl, by simpa⟩).1
   have h₂ := (sectorMap_boundary_dist g hsep (p := (0,r)) ⟨le_rfl, hr, by simpa⟩).2
   simp_all
+
 end
 
 section -- SectorChord
+
 /-!
 # Comparing affine chords with parallel displacements
 
@@ -158,6 +172,7 @@ lies in the parameter domain, so Busemann convexity compares the two speeds.
 
 open Set Filter
 open scoped Topology
+
 variable {X E : Type*} [PseudoMetricSpace X] [NormedAddCommGroup E] [NormedSpace ℝ E]
 variable {C : Set E} (H : E → X)
     (hseg : ∀ p ∈ C, ∀ q ∈ C, ∀ t : ℝ, t ∈ Icc 0 1 →
@@ -166,6 +181,7 @@ variable {C : Set E} (H : E → X)
       dist (H ((1-t) • z + t • p)) (H ((1-t) • z + t • q)) ≤ t * dist (H p) (H q))
 
 include hseg hcon
+
 /-- Comparing proportional chords when the chord on the left starts in the interior. -/
 theorem convex_chord_dist_le {p q r s : E} (hp : p ∈ interior C)
     (hq : q ∈ C) (hr : r ∈ C) (hs : s ∈ C) {c : ℝ} (hc : 0 < c)
@@ -253,12 +269,15 @@ theorem convex_seminorm_of_affine (hC : Convex ℝ C) (hI : (interior C).Nonempt
     hC.openSegment_self_interior_subset_interior hx ho
       ⟨1-t, t, sub_pos.mpr ht.2, ht.1, sub_add_cancel _ _, rfl⟩
   exact (rep (hint q hq) (hint p hp) (sub_pos.mpr ht.2) (p-q) (by unfold chord; module)).symm
+
 end
 
 section -- SectorTriangle
+
 /-! # The seminorm on the parameter triangle of a bounded sector -/
 
 open Set
+
 /-- Convex radius ranges give convex sector domains. -/
 theorem convex_sectorDomain {D : Set ℝ} (hD : Convex ℝ D) : Convex ℝ (sectorDomain D) := by
   intro p hp q hq a b ha hb hab
@@ -280,6 +299,7 @@ theorem sectorDomain_Icc_interior_nonempty {R : ℝ} (hR : 0 < R) :
   grind
 
 variable {X : Type*} [MetricSpace X]
+
 /-- Distances in the bounded sector, including its edges, are given by a single seminorm. -/
 theorem sectorMap_triangle_seminorm (g : IsGeodesic X) (hB : SectorBusemann X)
     {a b : ℝ → X} {A B c R : ℝ} (hR : 0 < R)
@@ -300,5 +320,7 @@ theorem sectorMap_triangle_seminorm (g : IsGeodesic X) (hB : SectorBusemann X)
   · exact fun _ hp _ hq _ ht ↦ (hfrac hp hq ht).1
   · intro z hz p hp q hq t ht
     simpa using hB _ _ _ _ _ _ t ht (hfrac hz hp ht) (hfrac hz hq ht)
+
 end
+
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks

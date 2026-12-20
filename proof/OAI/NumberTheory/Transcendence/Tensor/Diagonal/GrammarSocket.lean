@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Basic.Finite.Sigma
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 import Mathlib.Data.Multiset.Fintype
@@ -21,9 +22,13 @@ This file gives:
 -/
 
 @[expose] public section
+
 noncomputable section
+
 namespace Multiset
+
 variable {I J X Y : Type*}
+
 /-- Tabulate a family as a multiset. Uses `Finite` rather than `Fintype`. -/
 def tab [Finite I] (f : I → X) : Multiset X :=
   let _ := Fintype.ofFinite I
@@ -44,6 +49,7 @@ theorem prod_tab [Fintype I] [CommMonoid X] (f : I → X) : (tab f).prod = ∏ i
   rw [tab_def]; rfl
 
 variable [Finite I] [Finite J]
+
 @[simp]
 theorem map_tab (f : I → X) (g : X → Y) : (tab f).map g = tab (fun i => g (f i)) := map_map ..
 
@@ -83,6 +89,7 @@ theorem tab_eq_iff {f : I → X} {g : J → X} : tab f = tab g ↔ ∃ e : I ≃
     rw [funext h, tab_reindex]
 
 universe u
+
 theorem exists_tab {Z : Type u} (m : Multiset Z) :
     ∃ (I : Type u) (_ : Fintype I) (f : I → Z), tab f = m := by
   classical
@@ -143,12 +150,15 @@ theorem tab_involutive {s : X → X} (hs : Function.Involutive s) {f : I → X}
   refine ⟨(e.symm <| flip <| e ·), ?_, fun i => ?_⟩
   · simp [Function.Involutive, flip2 _]
   · grind
+
 end Multiset
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 abbrev Socket (K : Type*) := K × K
 
 variable {K K' X : Type*} {V W : Type}
+
 /-- Swap-invariance of a multiset of sockets. -/
 def InBal (s : Multiset (Socket K)) : Prop := s.map Prod.swap = s
 
@@ -164,6 +174,7 @@ abbrev onPorts (sock : X → Port → K) (f : V → X) (d : Dart V) : K := sock 
 
 /-- Realization of the sockets by a graph. -/
 def Map.Match (G : Map V) (s : Dart V → Socket K) : Prop := ∀ d, s (G.flip d) = (s d).swap
+
 theorem InBal.map {s : Multiset (Socket K)} (hs : InBal s)
     (f : Socket K → Socket K') (hf : ∀ k, f (Prod.swap k) = (f k).swap) : InBal (s.map f) := by
   have : Prod.swap ∘ f = f ∘ Prod.swap := funext fun k => (hf k).symm
@@ -221,6 +232,7 @@ theorem Map.Match.rename {s : Dart V → Socket K} {G : Map V} (h : G.Match s) (
   simpa [Map.rename_flip, onDart] using h (onDart e.symm d)
 
 variable {A : Type}
+
 /-- Read-only overlap of local environments. -/
 def Env.sock (e : Env A) (i : Port) : Socket (Dart A) := ((e.self,i), e.nbr i)
 
@@ -240,4 +252,5 @@ theorem Map.match_env {G : Map V} {e : V → Env A} :
 
 theorem Map.match_env_of (G : Map V) (f : V → A) : G.Match (onPorts Env.sock (G.env f)) :=
   match_env.mpr fun _ => rfl
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

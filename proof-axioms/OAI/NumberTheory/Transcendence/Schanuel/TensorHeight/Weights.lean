@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.FiniteGeneration
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
@@ -8,14 +9,19 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice
 open scoped Classical
 open Filter Multiplicative
+
 set_option maxHeartbeats 50000
+
 abbrev GradedTensor (K S : Type) [Field K] := (Multiplicative ℕ × Obj K S) × Multiplicative ℤ
 
 variable {K S : Type} [Field K] {I : Type*}
+
 abbrev issue (n : ℕ) (x : Obj K S) (j : ℤ) : GradedTensor K S := ((ofAdd n, x), ofAdd j)
 
 /-- Tokens meeting the price cut; only unit object at zero length. -/
@@ -37,8 +43,10 @@ def WeightedPrices.bank (P : WeightedPrices K S I) (b : I → ℝ) : Submonoid (
 def issues (M : Submonoid (GradedTensor K S)) (n : ℕ) : WeightTest K S := fun x j => issue n x j ∈ M
 
 variable [NumberField K] [Places K]
+
 private def reserve (P : WeightedPrices K S I) (b : I → ℝ)
     (s : Set (GradedTensor K S)) : Submonoid (GradedTensor K S) := Submonoid.closure (s ∩ P.bank b)
+
 private def Cashable (P : WeightedPrices K S I) (b : I → ℝ) (a δ : ℝ)
     (t : Multiplicative ℕ × Obj K S) (s : Set (GradedTensor K S)) (c : ℝ) : Prop :=
   let n := toAdd t.1
@@ -59,6 +67,7 @@ private lemma batch (P : WeightedPrices K S I) (b : I → ℝ) (a δ : ℝ) :
     exact hx.mul hy (fun _ _ _ _ hr hs _ => Submonoid.mul_mem _ hr hs)
 
 variable {P : WeightedPrices K S I} {b : I → ℝ} {a δ : ℝ}
+
 private lemma cash {n : ℕ} {x : Obj K S} {e c : ℝ} (hn : 0 < n)
     (h : HasSpanBound x (n*a + e) e (P.within (fun i => n * b i))) (le : e ≤ n*δ + c) :
     ∃ s, s.Finite ∧ Cashable P b a δ (ofAdd n, x) s c := by
@@ -157,4 +166,5 @@ theorem redeem [Finite S] {A : Alpha K S} (hf : A.Finite)
     linarith only [mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg n) room,
       h2, bits_nonneg (LocalIndex K)]
   · linarith only [h2, bits_nonneg (LocalIndex K)]
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

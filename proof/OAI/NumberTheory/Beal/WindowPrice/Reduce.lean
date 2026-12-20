@@ -1,9 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
+
 noncomputable section
+
 namespace OAI.NumberTheory.Beal.WindowPrice
+
 section
+
 open Filter Cone ProbeCalculus Asymptotic
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
   {X : Type} [Finite X] [Nonempty X] {A : Env X} {G : Type} [AddCommGroup G] [Finite G]
   {I J J' T : Sector}
@@ -82,6 +88,7 @@ public lemma grow_mask (R : Read L (fun _ => A)) {f : X → G} (hf : A.Typed I f
   refine fresh R hf hr hle (Probe.res_mask_apart _ _ hl hr hs.apart) ?_
   rw [cost, hon hs.right_le, Probe.defect_of_ge (Probe.tap_mono (by simp [ht]))]
   simp [Probe.len_tap, mk_const]
+
 end
 
 /-!
@@ -99,11 +106,17 @@ results.
 
 open Cone Filter ProbeCalculus OAI.NumberTheory.Transcendence.Arith Topology
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
+
 @[expose] public def Tap.Literal (a : Tap K A) : Prop := a.m ≠ 0 ∧ a.cut.J = a.cut.I
+
 @[expose] public def Test.Literal (t : Test K A) : Prop := ∀ a h, (.tap a, h) ∈ t → a.Literal
+
 section Grow
+
 variable {J' T : Sector} (a : Tap K A) (s : J'.Bisect a.cut.J T) (hi : J' ≤ a.cut.I)
+
 /-- Add a new noise atom to the value. -/
 private def grow : Tap K (A.prod (Env.atom T (ModO K a.m))) :=
   ⟨⟨a.cut.I, J', hi⟩, fun z => (modO_surjective (modO a.m (a.x z.1) + z.2)).choose,
@@ -114,6 +127,7 @@ private def grow : Tap K (A.prod (Env.atom T (ModO K a.m))) :=
     a.m⟩
 
 variable [Profiles] [Finite X] [Nonempty X]
+
 private theorem grow_cost [NeZero a.m]
     {v : FinPlace K} {κ} {b : TestPrice K} (hb : b.At v κ) (t : Test K A) (h : ℝ) :
     b.cost (t.pull Env.local_fst + Test.tap (grow a s hi) h) =
@@ -130,10 +144,12 @@ private theorem grow_cost [NeZero a.m]
   rw [Read.tapMod_ne_zero, Read.tapMod_ne_zero]
   simp only [(modO_surjective _).choose_spec]
   exact grow_mask _ (a.typed.post (modO a.m)) s hi hh
+
 end Grow
 
 section Pull
 variable {Y : Type} {E : Env Y} (t : Test K A)
+
 omit [NumberField K] in
 private lemma all_pull {f} (hf : E.Local A f) (p : Win K E → Prop) :
     (t.pull hf).All p ↔ t.All (fun w => p (w.pull hf)) := by
@@ -145,6 +161,7 @@ private lemma discount_pull {f} (hf : E.Local A f) (d : ℝ) :
   induction t using Test.induct2 <;> simp_all
 
 variable [Finite X] [Finite Y] [Nonempty Y]
+
 private lemma rms_left (w : Win K A) : (w.pull (Env.local_fst (B := E))).rms = w.rms := by
   let := Fintype.ofFinite X
   let := Fintype.ofFinite Y
@@ -155,10 +172,13 @@ private lemma rms_left (w : Win K A) : (w.pull (Env.local_fst (B := E))).rms = w
 
 private lemma fee_left : (t.pull (Env.local_fst (B := E))).fee = t.fee := by
   induction t using Test.induct2 <;> simp_all [rms_left]
+
 end Pull
 
 section Steps
+
 variable [Profiles] [Finite X] [Nonempty X] (F : Frame K)
+
 private lemma ok_grow (t : Test K A) (a : Tap K A) (h : ℝ) [NeZero a.m]
     {J' T : Sector} (s : J'.Bisect a.cut.J T) (hi : J' ≤ a.cut.I)
     (ih : F.OK (t.pull Env.local_fst + Test.tap (grow a s hi) h)) : F.OK (t + Test.tap a h) := by
@@ -204,9 +224,11 @@ private lemma ok_exact (t : Test K A) (a : Tap K A) (h : ℝ) (ha : a.m = 0)
   simp only [map_add, Test.tap, Test.discount_run, Cmd.discount,
     mul_zero, sub_zero, Test.scale_run, add_zero]
   exact tap_limit hb _ a _ ha
+
 end Steps
 
 private def gaps (I J : Sector) : ℕ := (if J.lo = I.lo then 0 else 1) + if J.hi = I.hi then 0 else 1
+
 private lemma grow_sector {I J : Sector} (h : J ≤ I) (hne : J ≠ I) :
     ∃ J' T : Sector, J'.Bisect J T ∧ J' ≤ I ∧ gaps I J' < gaps I J := by
   obtain ⟨hl, hu⟩ := Sector.le_iff.mp h
@@ -259,4 +281,5 @@ public lemma Frame.reduce [Profiles] (F : Frame K)
       obtain ⟨J', T, s, hi, hg⟩ := grow_sector a.cut.le (fun e => hbad ⟨ha, e⟩)
       refine ok_grow F t' a d s hi (ih _ ?_ _ rfl)
       simpa [← he, fuel_run, weight, fuel_pull, grow] using hg
+
 end OAI.NumberTheory.Beal.WindowPrice

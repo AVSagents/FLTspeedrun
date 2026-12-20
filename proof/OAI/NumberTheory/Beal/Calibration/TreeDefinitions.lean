@@ -1,14 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.SweepDefinitions
 public import OAI.NumberTheory.Beal.Calibration.Polar
 public import OAI.NumberTheory.Beal.Width.Laws
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Calibration.Tree
+
 open Real NumberField
 open scoped BigOperators Classical Kronecker
 variable {K : Type} [Field K] [NumberField K]
+
 section
+
 variable {A A' J J' : Type}
+
 /-- A matrix, increments in depth and log-scale, residual length
 certificates, and marker rebates. -/
 structure Frame (K : Type) [Field K] [NumberField K] (A J : Type) where
@@ -22,8 +29,10 @@ structure Frame (K : Type) [Field K] [NumberField K] (A J : Type) where
   reb : J → Rebate K A
 
 namespace Frame
+
 variable [Fintype A] [Fintype A'] [DecidableEq A] [DecidableEq A']
 variable (x : Frame K A J) (y : Frame K A' J')
+
 /-- Purely algebraic/archimedean certificate. -/
 structure Sound : Prop where
   unit : IsUnit x.mat
@@ -66,6 +75,7 @@ def tensor : Frame K (A × A') (J ⊕ J') where
     (fun j => tensorReb (x.passive (y.reb j).slot) (y.reb j))
 
 variable {x y}
+
 private theorem valid_passive (hx : x.Sound) (z : Slot K) : (x.passive z).Valid x.mat x.h where
   factor := one_mul _
   inv := Matrix.nonsing_inv_mul _ ((Matrix.isUnit_iff_isUnit_det _).mp hx.unit)
@@ -125,8 +135,10 @@ theorem sound_tensor (hx : x.Sound) (hy : y.Sound) : (x.tensor y).Sound where
     exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => mul_mul_mul_comm ..
 
 variable (x y) [Fintype J] [Fintype J']
+
 /-- Marker slots on a packet. -/
 def slots (a : A) : Multiset (Slot K) := ∑ j, if a ∈ (x.reb j).active then {(x.reb j).slot} else 0
+
 theorem slots_tensor (a : A × A') : (x.tensor y).slots a = x.slots a.1 + y.slots a.2 := by
   simp only [slots, tensor, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr,
     tensorReb, passive, Finset.mem_product, Finset.mem_univ, and_true, true_and]
@@ -156,6 +168,7 @@ def slope (a : A) : ℝ :=
   ∑ j, if a ∈ (x.reb j).active then 2 * (x.reb j).slot.band.len else 0
 
 def pred (top : ℝ) : ℝ := 𝔼 a, x.row top a
+
 theorem row_tensor (top : ℝ) (a : A × A') :
     (x.tensor y).row top a = x.row top a.1 + y.row top a.2 +
       (x.slope a.1 * y.h a.2 + x.h a.1 * y.slope a.2) := by
@@ -245,7 +258,9 @@ theorem sound_root (H w : ℝ) : (root (K := K) H w).Sound where
 
 theorem pred_root (top H w : ℝ) : (root (K := K) H w).pred top = H * (Module.finrank ℚ K * w) := by
   simp [pred, row, root, Embeddings.card]
+
 end Frame
+
 end
 
 /-!
@@ -256,13 +271,16 @@ a frame, with optional markers. See `TreeFrame.lean` for context.
 -/
 
 section
+
 open Spectral Filter
 variable {m : ℕ}
+
 /-- Width increment: X packets expand twice, Z packets once. -/
 def inc : Letter m → ℕ := Sum.elim (fun _ => 2) (fun _ => 1)
 
 /-- Corresponding increment of output scale. -/
 def shift (D : ℕ) (i : Letter m) : ℝ := 2 * (inc i * log D)
+
 theorem shift_eq (D : ℕ) (i : Letter m) : shift D i = 4 * log D + Act.logScale (-2 * log D) i := by
   cases i <;> simp only [shift, inc, Act.logScale, Sum.elim_inl, Sum.elim_inr] <;>
     push_cast <;> ring
@@ -280,8 +298,10 @@ structure Move (s : Input K) (D : ℕ) where
   cover : mark = true → ∀ i j, act.mat⁻¹ (.inl i) j ≠ 0 → t ≤ act.h j
 
 namespace Move
+
 variable {s : Input K} {D : ℕ}
 variable (a : Move s D) (b : Band)
+
 def active (τ : Gal(K/ℚ)) : Finset (Letter s.m) :=
   if a.mark then {.inl (.inl (s.slot τ))} else ∅
 
@@ -337,6 +357,7 @@ theorem slots (i : Letter s.m) :
 
 section Galois
 variable [IsGalois ℚ K]
+
 theorem count :
     (∑ i, ((a.frame b).slots i).card) =
       if a.mark then Module.finrank ℚ K else 0 := by
@@ -369,6 +390,7 @@ theorem sum_slope :
     mul_sub, mul_left_comm _ (Module.finrank ℚ K : ℝ), mul_left_comm _ (2 * b.len)]
   simp only [Fintype.card_mul_expect, ← Nat.cast_sum, a.count]
   simp [frame, mul_ite]
+
 end Galois
 
 /-- Size invariant for appending a move. -/
@@ -427,10 +449,13 @@ def mix {U t : ℝ} {v : OAI.NumberTheory.Transcendence.Arith.FinPlace K}
   t := 0
   unit := Act.mix_unit ..
   cover := fun _ _ j _ => (Act.mix_h_mem s v ht htu j).1
+
 end Move
+
 end
 
 open Spectral WindowPrice
+
 /-- Bounds for data fixed while choosing `g`. -/
 structure Bounds (s : Input K) (D : ℕ) (g : Rate) : Prop where
   letters : (Fintype.card (Letter s.m) : ℝ) ≤ g.r 1
@@ -456,22 +481,29 @@ structure Node (K : Type) [Field K] [NumberField K] (A J : Type) where
   ix : A → ℕ
 
 variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
+
 variable {A J : Type}
+
 def Node.erase (x : Node K A J) : Node K A Empty := ⟨x.f.erase, x.ix⟩
 
 /-- Band multiplier at a level. -/
 def freq (g : Rate) (l : ℕ) : ℝ := exp ((g.r 10000 - l) * g.r 50000)
+
 def band (s : Input K) (g : Rate) (l : ℕ) : Band := s.band.scale (freq g l) (exp_pos _)
+
 def mgf (g : Rate) [Fintype A] (h : A → ℝ) : ℝ := 𝔼 i, exp (g.r (-5200) * ((𝔼 j, h j) - h i))
 
 namespace Run
+
 variable (r : Run s C D g ε)
+
 def root : Node K Unit Empty where
   ix _ := g.n 500000
   f := .root (g.r 11000) (2 * (r.fam.leaf (g.n 500000)).width)
 
 variable (l : ℕ) [Fintype A] [DecidableEq A] [Fintype J]
 variable (x : Node K A J)
+
 /-- Test priced at a node. Levels don't enter directly here.
 Slots and widths have already been chosen. -/
 def data : SweepData K r.fam.q A J where
@@ -487,7 +519,9 @@ def data : SweepData K r.fam.q A J where
   base := (𝔼 a, x.f.h a) - g.r 6000
 
 def denom (A : Type) [Fintype A] : ℝ := r.fam.angle.ω * r.fam.q * Fintype.card A
+
 def price : ℝ := C.cost (r.data x).test / r.denom A
+
 def gap : ℝ := r.price x - x.f.pred (g.r 200000)
 
 /-- Invariant. `tags` witnesses each label is for a particular band
@@ -534,11 +568,13 @@ def heights : Set ℝ :=
 structure Chosen : Prop extends r.Valid l x where
   room : l < g.n 10000
   next (y : ℝ) : y ∈ r.heights (l+1) → y ≤ r.gap x + g.r (-2000)
+
 end Run
 
 /-! Selection target, without parent-node data. -/
 
 variable [Fintype A] {q : ℕ} (S : State s q A)
+
 def Move.test (a : Move s D) : Test K S.P.env :=
   (if a.mark then S.marks else S.oldMarks) + S.taps a.act
 
@@ -556,4 +592,5 @@ structure Sharp (C : TestPrice K) (D : ℕ) (g : Rate) (ε base : ℝ) : Prop ex
     S.cost C (a.test S) ≤ base + a.charge S + g.r (-1500)
   bare (a : Move s D) (ha : a.Small g) (hm : a.mark = true) :
     S.cost C (S.taps a.act) ≤ base + a.charge S - S.budget + g.r 30000
+
 end OAI.NumberTheory.Beal.Calibration.Tree

@@ -1,10 +1,13 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Direct
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Minorant
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height.Spec
+
 @[expose] public noncomputable section
+
 /-!
 # The cost
 
@@ -14,13 +17,18 @@ It is a flexible price for v.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope
+
 section
+
 open OAI.NumberTheory.Transcendence.Tensor
+
 variable {K S X Y : Type} [Field K] (v : AbsoluteValue K ℝ)
+
 /-- Logarithm of supremal absolute value among entries (finite format). -/
 def logSup (T : X → K) : WithBot ℝ := ⨆ x, logBot (v (T x))
 
 variable [Finite X] [Finite Y]
+
 lemma entry_le_logSup (T : X → K) (x : X) : logBot (v (T x)) ≤ logSup v T :=
   Finite.le_ciSup (fun x => logBot (v (T x))) x
 
@@ -31,6 +39,7 @@ lemma logSup_le {T : X → K} {a : WithBot ℝ} (h : ∀ x, logBot (v (T x)) ≤
 omit [Finite X] in
 lemma logSup_nonpos {T : X → K} (h : ∀ x, v (T x) ≤ 1) : logSup v T ≤ 0 :=
   logSup_le v fun x => (logBot_mono (v.nonneg _) (h x)).trans_eq logBot_one
+
 lemma logSup_eq_bot (T : X → K) : logSup v T = ⊥ ↔ T = 0 := by
   constructor
   · intro h
@@ -69,6 +78,7 @@ lemma logSup_smul (c : K) (T : X → K) : logSup v (c • T) = logBot (v c) + lo
 
 variable {v} (hv : IsNonarchimedean v)
 include hv
+
 lemma logBot_sum_le {I : Type*} [Fintype I] {t : I → K} {a : WithBot ℝ}
     (h : ∀ i, logBot (v (t i)) ≤ a) : logBot (v (∑ i, t i)) ≤ a := by
   rcases isEmpty_or_nonempty I with he | hn
@@ -101,6 +111,7 @@ def cost (H : FlexPrice S (trivAV K)) : FlexPrice S v where
     rw [map_mul]
     exact (logBot_mono (mul_nonneg (v.nonneg _) (v.nonneg _))
       (mul_le_of_le_one_right (v.nonneg _) (hi _))).trans (entry_le_logSup ..)
+
 end
 
 /-!
@@ -120,8 +131,11 @@ plus error at most exp(n*(p(T)-H(T)+2δ)).
 -/
 
 section
+
 open OAI.NumberTheory.Transcendence.Tensor Flat Filter
+
 variable {K : Type} [Field K] (H : ColdPrice K) {v : AbsoluteValue K ℝ}
+
 /-- Below the raw cost associated to H, on every tensor. -/
 def BelowCost (p : FlexPrice Plane v) : Prop :=
   ∀ {X : Type} [Finite X] (L : Layout Plane X) (T : X → K),
@@ -133,6 +147,7 @@ def Admissible (p : FlexPrice Plane v) : Prop :=
 
 /-- Space of admissible flexible prices. -/
 abbrev Points (v : AbsoluteValue K ℝ) := {p : FlexPrice Plane v // Admissible H p}
+
 instance : CompactSpace (Points H v) := by
   refine isCompact_iff_compactSpace.mp <| FlexPrice.isCompact_of_bddAbove ?_
     (fun L T => ⟨_, fun p hp => hp.1 L T⟩)
@@ -234,6 +249,7 @@ theorem exists_approx (hv : IsNonarchimedean v) (L : Layout Plane X) {T : X → 
   rw [← WithBot.coe_nsmul, nsmul_eq_mul]
   congr 1
   ring
+
 end
 
 /-!
@@ -259,6 +275,7 @@ Some code for the rescaled absolute value adapted from
 -/
 
 open OAI.NumberTheory.Transcendence Tensor Arith Filter Topology
+
 /-- Parameters setting the stage for the product formula inequality at a number field:
 a cold price with the height property, a finite set of finite places,
 and a positive thermal parameter. -/
@@ -270,10 +287,14 @@ structure Setting (K : Type) [Field K] [NumberField K] where
   pos : 0 < t
 
 variable {K : Type} [Field K] [NumberField K]
+
 namespace Setting
+
 variable (C : Setting K)
+
 section
 variable (v : C.s)
+
 lemma ultra_aux : IsNonarchimedean (fun x => v.val.abv x ^ C.t) := by
   intro x y
   rcases le_max_iff.mp (v.val.isNonarchimedean x y) with h | h
@@ -289,18 +310,22 @@ def av : AbsoluteValue K ℝ where
   add_le' _ _ := (C.ultra_aux v).add_le (fun _ => Real.rpow_nonneg (v.val.abv.nonneg _) _)
 
 lemma av_apply (x : K) : C.av v x = v.val.abv x ^ C.t := rfl
+
 lemma ultra : IsNonarchimedean (C.av v) := C.ultra_aux v
+
 private lemma av_bound {x : K} {b : ℝ} (h : logBot (C.av v x) ≤ ↑b) :
     v.val.abv x ≤ Real.exp (b / C.t) := by
   rw [← Real.rpow_le_rpow_iff (v.val.abv.nonneg _) (Real.exp_pos _).le C.pos,
     ← Real.exp_mul, div_mul_cancel₀ _ C.pos.ne', ← C.av_apply]
   rwa [← logBot_le_logBot ((C.av v).nonneg _) (Real.exp_pos _).le, logBot_exp]
+
 end
 
 /-- Our compact point space. -/
 abbrev Space := (v : C.s) → Points C.H (C.av v)
 
 variable {X Y : Type} [Finite X] [Finite Y]
+
 /-- The gap between a local price and H on a test tensor.
 Nonpositive for integral tests; we will use this on wires. -/
 def gap (L : Layout Plane X) (T : X → K) (v : C.s) (p : C.Space) :=
@@ -321,6 +346,7 @@ lemma continuous_balance (L : Layout Plane X) (T) : Continuous (C.balance L T) :
 @[fun_prop]
 lemma continuous_score (L : Layout Plane X) (T) : Continuous (C.score L T) :=
   (C.continuous_balance ..).add continuous_const
+
 lemma score_tmul (L : Layout Plane X) (M : Layout Plane Y)
     {T : X → K} {U : Y → K} (hT : T ≠ 0) (hU : U ≠ 0) :
     C.score (L.prod M) (tmul T U) = C.score L T + C.score M U := by
@@ -379,5 +405,7 @@ theorem win {f : C.Space → ℝ} (hf : f ∈ C.scores) : ∃ p, 0 ≤ f p := by
   dsimp only [a]
   rw [← mul_div_assoc]
   exact C.av_bound v ((entry_le_logSup ..).trans he)
+
 end Setting
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

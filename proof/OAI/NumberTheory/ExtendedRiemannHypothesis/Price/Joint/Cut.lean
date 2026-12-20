@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Price
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
@@ -15,9 +16,13 @@ arguments with charged cuts.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
+
 open OAI.NumberTheory.Transcendence.Tensor Real
+
 variable {A Y R K : Type} [Field K] [Fintype A]
+
 @[expose] public section
+
 /-- Relative to input tensor `T`, the output `U` has the following diagram.
 Its legs `i` and `s` attach to one vertex, and leg `t` to another. Also at
 this second vertex: the `j` leg of tensor `T`. The wire connecting the two
@@ -32,10 +37,13 @@ def HasCut (v : AbsoluteValue K ℝ) (T : A × Y → K) (U : (A × Y) × (R × R
 
 /-- Swap the legs of the additional wire. -/
 def flipWire {X : Type} (U : X × (R × R) → K) : X × (R × R) → K := fun z => U (z.1,z.2.swap)
+
 end
 
 variable (v : AbsoluteValue K ℝ)
+
 open OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
+
 lemma v_create {Q b : ℕ} (i : Fin Q) (u : Level Q (b+1)) (s : Level Q b) :
     v (create K i u s) ≤ 1 := by
   simp only [create, creation_apply]
@@ -83,4 +91,5 @@ public theorem cut [Nonempty A] (T : A × Y → K) {d c : ℝ} (h : |c| < d * lo
   · exact ⟨Level Q b, inferInstance, nonempty_Level (by omega),
       (fun i s k => create K (e i) s k), (fun j t k => contract K (e j) k t),
       (fun _ _ _ => v_create ..), (fun _ _ _ => v_contract ..), h₂, fun _ _ _ _ => rfl⟩
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

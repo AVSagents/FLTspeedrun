@@ -1,17 +1,26 @@
 module -- Revised for ShortFLT6, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Transcendence.Arith.Place.FixedEmbedding
 import OAI.NumberTheory.Beal.Gauss.PriceAt
+
 noncomputable section
 open NumberField OAI.NumberTheory.Transcendence.Arith Filter
+
 namespace OAI.NumberTheory.Beal.ScaledModel
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K}
+
 namespace CPLift
+
 variable {p : ℕ} [Fact p.Prime] {F : Type}
+
 section
+
 variable [NormedField F] [IsAlgClosed F] [CompleteSpace F]
 variable (w : PPlace K p) (e : K →+* F) (he : ∀ x, ‖e x‖ = w.place.abv x)
 include he
+
 lemma algCl : ∃ f : PadicAlgCl p →+* F, (∀ x, ‖f x‖ = ‖x‖) ∧ ∀ x, f (w.embedding x) = e x := by
   -- The closure of K inside the algebraic closure contains ℚp, by density of ℚ.
   let S := w.embedding.fieldRange
@@ -62,7 +71,9 @@ lemma complex : ∃ f : ℂ_[p] →+* F, (∀ x, ‖f x‖ = ‖x‖) ∧ ∀ x,
 end
 
 section
+
 variable {A B : Type} [Field A] [CharZero A] [Field B] [CharZero B]
+
 lemma mem_range [IsAlgClosed A] (g : A →+* B) {x} (hx : IsAlgebraic ℚ x) : x ∈ g.range := by
   let := g.toAlgebra
   have h : x ∈ algebraicClosure A B := mem_algebraicClosure_iff.mpr (hx.tower_top A)
@@ -72,13 +83,16 @@ lemma mem_range [IsAlgClosed A] (g : A →+* B) {x} (hx : IsAlgebraic ℚ x) : x
 
 lemma map_alg (g : A →+* B) [Algebra.IsAlgebraic ℚ A] (x : A) : IsAlgebraic ℚ (g x) :=
   (Algebra.IsAlgebraic.isAlgebraic (R := ℚ) x).algHom g.toRatAlgHom
+
 lemma factor [IsAlgClosed A] (g : A →+* B) (f : K →+* B) : ∃ e : K →+* A, ∀ x, g (e x) = f x := by
   let f₁ := f.codRestrict g.range fun x => mem_range _ (map_alg f x)
   let h := RingEquiv.ofLeftInverse (Function.leftInverse_invFun g.injective)
   exact ⟨h.symm.toRingHom.comp f₁, fun x => congrArg Subtype.val (h.apply_symm_apply (f₁ x))⟩
 
 open IsUltrametricDist
+
 variable [NormedField F] [IsUltrametricDist F]
+
 lemma add_error {r : ℝ} {x y x' y' z : F} (hx : ‖x - x'‖ ≤ r) (hy : ‖y - y'‖ ≤ r)
     (hz : ‖x + y - z‖ ≤ r) : ‖z - (x' + y')‖ ≤ r := by
   rw [show z - (x' + y') = -(x + y - z) + ((x - x') + (y - y')) by abel]
@@ -105,9 +119,11 @@ lemma approx {A : Type} [Field A] (g : A →+* F) (hg : DenseRange g) {ε : ℝ}
   have : ‖x‖ = ‖-g y‖ :=
     norm_eq_of_add_norm_lt_max (by rw [← sub_eq_add_neg]; exact hy.2.trans_le (le_max_left ..))
   simpa using this.symm
+
 end
 
 section
+
 variable {A : Type} [NormedField A] [IsUltrametricDist A]
   [IsAlgClosed A] [CharZero A]
 
@@ -137,9 +153,11 @@ lemma approx_complex (w : PPlace K p) (e : K →+* A)
     apply mul_error (err x) (err y) (by rw [← map_mul]; exact err _)
     · rwa [val, hi]
     · rwa [hi]
+
 end
 
 variable {κ : ℝ}
+
 structure Spec (L : ScaledModel v κ) (i : L.I) (n : ℕ) (c : ℂ_[v.resPrime] → L.B) : Prop where
   alg (x) : IsAlgebraic ℚ (c x)
   emb (x : K) : c (v.embedding x) = L.emb x
@@ -177,19 +195,28 @@ lemma exists_spec (L : ScaledModel v κ) (i : L.I) (n : ℕ) : ∃ c, Spec L i n
   all_goals apply (Real.rpow_le_rpow_iff ((L.lab i).av.nonneg _) hp.le ht).mp
   · simpa only [gn, map_add, map_sub] using! ha x y
   · simpa only [gn, map_mul, map_sub] using! hm x y hx hy
+
 end CPLift
 
 variable {κ : ℝ} (L : ScaledModel v κ)
+
 section
 variable (i : L.I) (n : ℕ)
+
 /-- A copy of `ℂ_[p]` in the lab, accurate to precision `n`. -/
 public def cp : ℂ_[v.resPrime] → L.B := (CPLift.exists_spec L i n).choose
+
 theorem cp_spec : CPLift.Spec L i n (L.cp i n) := (CPLift.exists_spec L i n).choose_spec
+
 public theorem cp_alg (x) : IsAlgebraic ℚ (L.cp i n x) := (L.cp_spec ..).alg x
+
 @[simp] public theorem cp_embedding (x : K) :
     L.cp i n (v.embedding x) = L.emb x := (L.cp_spec ..).emb x
+
 @[simp] public theorem av_cp (x) : (L.lab i).av (L.cp i n x) = ‖x‖ ^ L.t i := (L.cp_spec ..).val x
+
 @[simp] public theorem cp_zero : L.cp i n 0 = 0 := by simpa using L.cp_embedding i n 0
+
 @[simp] public theorem cp_one : L.cp i n 1 = 1 := by
   simpa [PadicComplex.coe_eq] using L.cp_embedding i n 1
 
@@ -197,18 +224,23 @@ public theorem cp_mem_O {x} (hx : ‖x‖ ≤ 1) : L.cp i n x ∈ (L.lab i).O :=
   apply (L.lab i).mem_O_of_alg _ ((L.cp_spec ..).alg _)
   rw [av_cp]
   exact Real.rpow_le_one (norm_nonneg _) hx (L.t_pos i).le
+
 end
 
 @[expose] public section
+
 /-- p-adic shadows in the stage rings. Used within the closed unit ball.
 At fixed precision n, ring operations are respected modulo p^n. -/
 def sec (n : ℕ) (x : ℂ_[v.resPrime]) (j : L.ι) : L.R j := L.red j (L.cp j.1 n x)
 
 variable {x y : ℂ_[v.resPrime]} (n : ℕ)
+
 @[simp] theorem sec_zero (j : L.ι) : L.sec n 0 j = 0 := by simp [sec]
 @[simp] theorem sec_one (j : L.ι) : L.sec n 1 j = 1 := by simp [sec]
+
 @[simp] theorem sec_embedding (x : 𝓞 K) (j : L.ι) :
     L.sec n (v.embedding x) j = L.glob j x := by simp [sec]
+
 theorem dvd_red (i : L.I) {a b : L.B} (ha : a ∈ (L.lab i).O) (hn : a ≠ 0)
     (alg : IsAlgebraic ℚ (b / a)) (h : (L.lab i).av b ≤ (L.lab i).av a) :
     ∀ᶠ j in LocalModel.U L.B, (L.lab i).red j a ∣ (L.lab i).red j b := by
@@ -219,6 +251,7 @@ theorem dvd_red (i : L.I) {a b : L.B} (ha : a ∈ (L.lab i).O) (hn : a ≠ 0)
   exact ⟨_, by rw [← LocalModel.red_mul _ hx hy, mul_div_cancel₀ _ hn]⟩
 
 local notation "p" => v.resPrime.val
+
 private theorem dvd_error (i : L.I) {b : L.B} (hb : IsAlgebraic ℚ b)
     (h : (L.lab i).av b ≤ (L.lab i).av p ^ n) :
     ∀ᶠ j in LocalModel.U L.B, (p : (L.lab i).R j)^n ∣ (L.lab i).red j b := by
@@ -248,5 +281,6 @@ theorem sec_mul (hx : ‖x‖ ≤ 1) (hy : ‖y‖ ≤ 1) :
     (L.lab i).eventually_mem_S (L.cp_mem_O i n hx), (L.lab i).eventually_mem_S (L.cp_mem_O i n hy),
     (L.lab i).eventually_mem_S (L.cp_mem_O i n hz)] with j hd h1 h2 h3
   rwa [LocalModel.red_sub _ h3 (mul_mem h1 h2), LocalModel.red_mul _ h1 h2] at hd
+
 end
 end OAI.NumberTheory.Beal.ScaledModel

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.MesoSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorConstruction
@@ -13,13 +14,17 @@ DSL infer the total cost of a test directly from its constituents.
 
 noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 namespace Graded
+
 structure Source (σ : Type) where
   scale : Scale
   inputs : Signals σ
 
 variable {σ α β I : Type}
+
 abbrev Query (S : Source σ) := Test S.scale.mesoWidth S.inputs
+
 structure Access (S : Source σ) (n : ℕ) (c : Codec α) (x : σ → α) : Prop where
   len : c.len ≤ n
   easy : c.Easy S.scale.mesoWidth S.inputs n x
@@ -30,18 +35,23 @@ structure Amount (S : Source σ) (n : ℕ) (x : σ → ℕ) : Prop where
 
 variable {S : Source σ} {n m l : ℕ} {P : σ → Prop}
 variable {c : Codec α} {d : Codec β}
+
 namespace Access
 variable {x y : σ → α}
+
 theorem mono (h : Access S n c x) (le : n ≤ m) : Access S m c x := ⟨h.len.trans le, h.easy.mono le⟩
+
 theorem prod {z : σ → β} (h : Access S n c x) (g : Access S m d z) :
     Access S (n+m) (c.prod d) (fun s => (x s, z s)) :=
   ⟨by rw [Codec.len_prod]; exact Nat.add_le_add h.len g.len,
-    (h.easy.mono (by omega)).prod (g.easy.mono (by omega))⟩
+    (h.easy.mono (by lia)).prod (g.easy.mono (by lia))⟩
 
 theorem fst {z : σ → α × β} (h : Access S n (c.prod d) z) : Access S n c (fun s => (z s).1) :=
-  ⟨(by rw [Codec.len_prod]; omega : _ ≤ (c.prod d).len).trans h.len, h.easy.fst⟩
+  ⟨(by rw [Codec.len_prod]; lia : _ ≤ (c.prod d).len).trans h.len, h.easy.fst⟩
+
 theorem snd {z : σ → α × β} (h : Access S n (c.prod d) z) : Access S n d (fun s => (z s).2) :=
-  ⟨(by rw [Codec.len_prod]; omega : _ ≤ (c.prod d).len).trans h.len, h.easy.snd⟩
+  ⟨(by rw [Codec.len_prod]; lia : _ ≤ (c.prod d).len).trans h.len, h.easy.snd⟩
+
 theorem get [Finite I] {z : σ → I → α} (h : Access S n (Codec.pi fun _ : I => c) z) (i : I) :
     Access S n c (fun s => z s i) := by
   refine ⟨le_trans ?_ h.len, h.easy.apply i⟩
@@ -49,31 +59,37 @@ theorem get [Finite I] {z : σ → I → α} (h : Access S n (Codec.pi fun _ : I
 
 theorem eq (h : Access S n c x) (g : Access S m c y) : Query S (n*(n+m+2)) (fun s => x s = y s) :=
   (h.easy.eq g.easy).mono (Nat.mul_le_mul_right _ h.len)
+
 theorem eq_const (h : Access S n c x) (a : α) : Query S (n*(n+2)) (fun s => x s = a) :=
   (h.easy.eq_const a).mono (Nat.mul_le_mul_right _ h.len)
+
 theorem ite [DecidablePred P] (h : Query S n P) (g : Access S m c x) (f : Access S l c y) :
     Access S (n+m+l+1) c (fun s => if P s then x s else y s) :=
-  ⟨g.len.trans (by omega), Codec.Easy.ite h g.easy f.easy⟩
+  ⟨g.len.trans (by lia), Codec.Easy.ite h g.easy f.easy⟩
 
 theorem val {k} {x : σ → Fin k} (h : Access S n (Codec.fin k) x) :
     Amount S n (fun s => (x s).val) := by
   have len := h.len
   rw [Codec.len_fin, Nat.clog_le_iff_le_pow (by decide)] at len
   exact ⟨fun s => (x s).isLt.le.trans len, h.easy.fin_val⟩
+
 end Access
 
 namespace Amount
 variable {x y : σ → ℕ}
+
 theorem tiny (k : ℕ) (hk : k ≤ 2 := by decide) : Amount S 1 (fun _ => k) :=
   ⟨fun _ => by simpa, .const _⟩
+
 theorem mono (h : Amount S n x) (le : n ≤ m) : Amount S m x :=
   ⟨fun s => (h.bound s).trans (Nat.pow_le_pow_right (by decide) le), h.digits.mono le⟩
+
 theorem ite [DecidablePred P] (h : Query S n P) (g : Amount S m x) (f : Amount S l y) :
     Amount S (n+m+l+1) (fun s => if P s then x s else y s) := by
   refine ⟨fun s => ?_, ?_⟩
   · split
-    · exact (g.mono (by omega)).bound s
-    · exact (f.mono (by omega)).bound s
+    · exact (g.mono (by lia)).bound s
+    · exact (f.mono (by lia)).bound s
   · unfold NDigits
     exact (Digits.ite h g.digits.cast f.digits.cast).congr
       (fun s => by cases Decidable.em (P s) <;> simp [*])
@@ -82,27 +98,30 @@ theorem scale (h : Amount S n x) {k : ℕ} (hk : k ≤ 2 ^ m) :
     Amount S ((m+n+2)*(0+n+3*(m+n+2))) (fun s => k * x s) := by
   have bd (s) : k * x s ≤ 2 ^ (m+n) := by simpa only [pow_add] using Nat.mul_le_mul hk (h.bound s)
   exact ⟨fun s => (bd s).trans (Nat.pow_le_pow_right (by decide)
-    (le_trans (by omega : m+n ≤ m+n+2) (Nat.le_mul_of_pos_right _ (by omega)))),
+    (le_trans (by lia : m+n ≤ m+n+2) (Nat.le_mul_of_pos_right _ (by lia)))),
     (NDigits.const (k := 0) k).mul h.digits _ bd⟩
 
 theorem add (h : Amount S n x) (g : Amount S m y) :
     Amount S ((n+m+1+2)*(n+m+2)) (fun s => x s + y s) := by
   have bd (s) : x s + y s ≤ 2 ^ (n+m+1) := by
     rw [pow_succ, mul_two]
-    exact Nat.add_le_add ((h.mono (by omega)).bound s) ((g.mono (by omega)).bound s)
+    exact Nat.add_le_add ((h.mono (by lia)).bound s) ((g.mono (by lia)).bound s)
   exact ⟨fun s => (bd s).trans (Nat.pow_le_pow_right (by decide)
-    (le_trans (by omega : n+m+1 ≤ n+m+1+2) (Nat.le_mul_of_pos_right _ (by omega)))),
+    (le_trans (by lia : n+m+1 ≤ n+m+1+2) (Nat.le_mul_of_pos_right _ (by lia)))),
     h.digits.add g.digits _ bd⟩
 
 theorem lt (h : Amount S n x) (g : Amount S m y) : Query S ((n+m+3)*(n+m+3)) (fun s => x s < y s) :=
-  h.digits.lt g.digits (n+m) (h.mono (by omega)).bound (g.mono (by omega)).bound
+  h.digits.lt g.digits (n+m) (h.mono (by lia)).bound (g.mono (by lia)).bound
+
 theorem le (h : Amount S n x) (g : Amount S m y) :
     Query S ((n+m+3)*(n+m+3)+1) (fun s => x s ≤ y s) :=
-  h.digits.le g.digits (n+m) (h.mono (by omega)).bound (g.mono (by omega)).bound
+  h.digits.le g.digits (n+m) (h.mono (by lia)).bound (g.mono (by lia)).bound
 
 theorem eq (h : Amount S n x) (g : Amount S m y) : Query S ((n+m+2)*(n+m+2)) (fun s => x s = y s) :=
-  h.digits.eq g.digits (n+m) (h.mono (by omega)).bound (g.mono (by omega)).bound
+  h.digits.eq g.digits (n+m) (h.mono (by lia)).bound (g.mono (by lia)).bound
+
 end Amount
+
 end Graded
 
 /-!
@@ -115,18 +134,24 @@ here.
 
 namespace Separator.Fast
 open Graded
+
 variable {M Q t : ℕ} {σ : Type} {S : Source σ}
+
 abbrev port := Codec.fin 4
+
 structure Info (S : Source σ) (n : ℕ) {α : Type} (c : Codec α) (e : σ → Env α) : Prop where
   self : Access S n c (fun s => (e s).self)
   nbr i : Access S n c (fun s => ((e s).nbr i).1)
   side i : Access S n port (fun s => ((e s).nbr i).2)
 
 set_option exponentiation.threshold 6000
+
 abbrev cost (s : Scale) (n : ℕ) := s.B (10^(24+n))
 local notation "C" => cost S.scale
+
 /-- Codec for sum labels. -/
 abbrev label (M : ℕ) := (Codec.fin M).prod port
+
 abbrev sumRow (M : ℕ) : Codec (Round.sums M).alphabet :=
   let total := Codec.fin (M*4+1)
   (label M).prod (total.prod total)
@@ -137,20 +162,23 @@ abbrev header (M : ℕ) : Codec (Round.Header M) :=
 
 abbrev round (M : ℕ) : Codec (Round.Label M) :=
   (header M).prod (Codec.pi fun _ : Round.Stat => sumRow M)
+
 abbrev roundInput (M : ℕ) := (Codec.fin M).prod ((Codec.fin M).prod (round M))
+
 abbrev alphabet (M t : ℕ) : Codec (Label M t) :=
   (Codec.pi fun _ : Fin (t+1) => Codec.fin M).prod
     (Codec.pi fun _ : Fin t => round M)
 
 abbrev input (M t : ℕ) := (Codec.fin M).prod (alphabet M t)
+
 theorem recognize {s : Scale} (room : 4*M+1 ≤ 2 ^ cost s 0) (time : t+1 ≤ cost s 0) :
     (alphabet M t).Fast s.mesoWidth (cost s 8) := by
   have fin (m : ℕ) (hk : m ≤ 2 ^ cost s 0) : (Codec.fin m).Fast s.mesoWidth (cost s 1) := by
     exact (Codec.fast_fin m).mono (by diag_bound s [((Nat.clog_le_iff_le_pow (by decide)).mpr hk)])
-  have name := fin M (by omega)
-  have tot := fin (M*4+1) (by omega)
+  have name := fin M (by lia)
+  have tot := fin (M*4+1) (by lia)
   have rows := (name.prod Codec.fast_port).prod (tot.prod tot)
-  have head := name.prod ((fin (M+1) (by omega)).prod
+  have head := name.prod ((fin (M+1) (by lia)).prod
     ((fin (4*M+1) room).prod (Codec.Fast.pi (fun _ : Trial => name))))
   have one := head.prod (Codec.Fast.pi (fun _ : Round.Stat => rows))
   have a := Codec.Fast.pi (fun _ : Fin (t+1) => name)
@@ -160,6 +188,7 @@ theorem recognize {s : Scale} (room : 4*M+1 ≤ 2 ^ cost s 0) (time : t+1 ≤ co
     diag_bound s [time, Nat.le_of_lt time])
 
 abbrev addPair (n : ℕ) := (n+n+1+2)*(n+n+2)
+
 theorem add4 {n} {x : Port → σ → ℕ} (h : ∀ i, Amount S n (x i)) :
     Amount S (addPair (addPair n)) (fun s => ∑ i, x i s) := by
   simp only [Fin.sum_univ_four]
@@ -168,6 +197,7 @@ theorem add4 {n} {x : Port → σ → ℕ} (h : ∀ i, Amount S n (x i)) :
 /-! ## Tree checks  -/
 
 theorem port_const (i : Port) : Access S 2 port (fun _ => i) := ⟨Codec.len_port.le, .const _⟩
+
 theorem parentTest {e : σ → Env (Parent.Label M)} (h : Info S (C 14) (label M) e)
     {r : σ → Bool} (hr : Query S (C 14) (fun s => r s = true)) :
     Query S (C 23) (fun s => Parent.Test (e s) (r s)) := by
@@ -217,7 +247,7 @@ theorem mask {α : Type} {c : Codec α} {e : σ → Env (Fin M × α)}
 
 theorem load {a} (h : Access S (C 12) (header M) a) (room : 1024*Q ≤ 2 ^ C 0) :
     Amount S (C 14) (fun s => Round.loadOf Q (a s)) :=
-  (((h.snd.snd.fst.val.scale (by omega : Q ≤ 2 ^ C 0))).add h.snd.fst.val).mono
+  (((h.snd.snd.fst.val.scale (by lia : Q ≤ 2 ^ C 0))).add h.snd.fst.val).mono
     (by diag_bound S.scale)
 
 theorem counts {i j a b} (hi : Access S (C 12) (Codec.fin M) i)
@@ -342,13 +372,15 @@ theorem meso (s : Scale) : Nonempty (MesoScheme s) := by
   · exact (Codec.Easy.id (alphabet M t)).fst.apply (Fin.last t)
   · let src := (input M t).env.src
     have easy : (input M t).env.Easy s.mesoWidth src (cost s 9) id := .id _
-    have h := (Nat.clog_le_iff_le_pow (by decide)).mpr (show M ≤ 2 ^ cost s 0 by omega)
+    have h := (Nat.clog_le_iff_le_pow (by decide)).mpr (show M ≤ 2 ^ cost s 0 by lia)
     have len := (((Codec.fast_fin M).prod abc).mono (k' := cost s 9) (by diag_bound s [h])).len_le
     have short : port.len ≤ cost s 9 := Codec.len_port.le.trans (by diag_bound s)
     have info : Info ⟨s, src⟩ (cost s 9) (input M t) id :=
       ⟨⟨len, easy.self⟩, fun i => ⟨len, (easy.nbr i).fst⟩, fun i => ⟨short, (easy.nbr i).snd⟩⟩
     exact (test info room' (Nat.le_of_lt time)).mono (by diag_bound s)
+
 end Separator.Fast
 
 public theorem HasMeso.assemblyStep : HasMeso := ⟨Separator.Fast.meso⟩
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

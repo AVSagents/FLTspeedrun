@@ -2,20 +2,27 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.LinearAlgebra.FreeModule.IdealQuotient
 public import OAI.NumberTheory.Beal.Width.Sphere
 public import OAI.NumberTheory.Beal.Packet
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Width
+
 open NumberField Module OAI.NumberTheory.Transcendence.Arith Real Matrix Filter
 open scoped BigOperators
+
 /-! ### Projecting the candidate set -/
 
 section Project
 open scoped Classical
+
 section
+
 variable {X Y : Type} [Fintype X] [Nonempty X] [Fintype Y]
+
 private def miss (p : X → Y) (y : Y) : ℝ := @ite _ (y ∈ Set.range p) (Classical.propDecidable _) 0 1
 
 /-- Centered collision kernel. -/
 private def ker (x y : Y) : ℝ := (if x = y then (Fintype.card Y : ℝ) else 0) - 1
+
 private theorem expect_ker (x : Y) : 𝔼 y, ker x y = 0 := by
   simp [Fintype.expect_eq_sum_div_card, ker, Finset.sum_sub_distrib]
 
@@ -64,6 +71,7 @@ private theorem exists_pair [AddCommGroup Y] {p : X → Y} (h : 𝔼 y, miss p y
     exact (add_lt_add h h).trans_eq (add_halves _)
   obtain ⟨y, -, hy⟩ := Finset.exists_lt_of_expect_lt Finset.univ_nonempty h₁
   grind [miss]
+
 end
 
 private theorem expect_ker_zero {I Y : Type} [Fintype I] [AddCommGroup I]
@@ -98,31 +106,45 @@ private theorem matrix_project {X F : Type} [Fintype X] [Nonempty X] [Field F] [
   refine ⟨T, fun M => ?_⟩
   simp only [← mulVec_sub]
   rw [add_mulVec, hT]
+
 end Project
 
 /-! ### Auxiliary prime -/
 
 variable {K : Type} [Field K] [NumberField K]
+
 local notation "eK" => finrank ℚ K
 local notation "ΣK" => K →+* ℂ
+
 @[expose] public section
+
 /-- Residue field. -/
 def Res (v : FinPlace K) : Type := 𝓞 K ⧸ v.asIdeal
 
 namespace Res
+
 variable (v : FinPlace K)
+
 instance : Field (Res v) := Ideal.Quotient.field _
+
 instance : Fintype (Res v) := @Fintype.ofFinite _ (Ideal.finiteQuotientOfFreeOfNeBot _ v.ne_bot)
+
 theorem card : Fintype.card (Res v) = Ideal.absNorm v.asIdeal :=
   (Nat.card_eq_fintype_card (α := Res v)).symm
+
 def red : 𝓞 K →+* Res v := Ideal.Quotient.mk v.asIdeal
+
 theorem red_surjective : Function.Surjective (red v) := Ideal.Quotient.mk_surjective
+
 theorem red_eq_zero {x : 𝓞 K} : red v x = 0 ↔ x ∈ v.asIdeal := Ideal.Quotient.eq_zero_iff_mem
+
 end Res
+
 end
 
 /-- Width at the auxiliary prime. -/
 @[expose] public def start (v : FinPlace K) : ℝ := log (Fintype.card (Res v)) / (2 * eK)
+
 private theorem start_pow (v : FinPlace K) : exp (start v) ^ (2 * eK) = Fintype.card (Res v) := by
   have he : 0 < eK := Module.finrank_pos
   rw [← exp_nat_mul, Nat.cast_mul, Nat.cast_ofNat, start, mul_div_cancel₀ _ (by positivity),
@@ -169,14 +191,17 @@ private theorem vanish_short {v : FinPlace K} {x : 𝓞 K} (hx : Res.red v x = 0
 /-! ### Candidates -/
 
 variable {q : ℕ}
+
 /-- Embedding on integers. -/
 @[expose] public def embO (σ : ΣK) : 𝓞 K →+* ℂ := σ.comp (algebraMap _ _)
+
 /-- Mean-square size with margin. -/
 @[expose] public def power (B : ℝ) (x : Fin q → 𝓞 K) : ℝ :=
   𝔼 i, 𝔼 σ : ΣK, (1 + (‖embO σ (x i)‖ + B) ^ 2)
 
 /-- Coordinate size. -/
 @[expose] public def Small (C : ℝ) (x : Fin q → 𝓞 K) : Prop := ∀ i, ∀ σ : ΣK, ‖embO σ (x i)‖ ≤ C
+
 omit [NumberField K] in
 private theorem Small.sub {C : ℝ} {x y : Fin q → 𝓞 K}
     (hx : Small C x) (hy : Small C y) : Small (2 * C) (x - y) := by
@@ -230,7 +255,9 @@ private structure Candidates (v : FinPlace K) (B L W C : ℝ) (q d : ℕ) where
   size : L * (Fintype.card (Res v) : ℝ) ^ d ≤ Fintype.card X
   small x : Small C (vec x)
   bound x : power B (vec x) ≤ W ^ 2
+
 attribute [instance] Candidates.fin
+
 private theorem exists_candidates {D : ℕ} (hD : 0 < D) {B L ε : ℝ} (hB : 0 ≤ B) (hL : 0 ≤ L)
     (hε : 0 < ε) :
     ∃ (v : FinPlace K), (D : 𝓞 K) ∉ v.asIdeal ∧
@@ -259,6 +286,7 @@ private theorem exists_candidates {D : ℕ} (hD : 0 < D) {B L ε : ℝ} (hB : 0 
 
 section
 variable {v : FinPlace K} {B L W C : ℝ} {d : ℕ}
+
 private theorem Candidates.repeatBlock (s : Candidates v B L W C q d)
     (hL : 1 ≤ L) {m : ℕ} (hm : 0 < m) : Nonempty (Candidates v B L W C (m * q) (m * d)) := by
   let e : Fin (m * q) ≃ Fin m × Fin q := finProdFinEquiv.symm
@@ -324,11 +352,13 @@ private theorem Candidates.encode (s : Candidates v B L W C q d)
   refine ⟨T, f, hf, hsmall, (Finset.expect_le_expect (fun y _ => hpow y)).trans ?_⟩
   rw [← Finset.expect_mul, Finset.expect_add_distrib, Fintype.expect_const, ← Finset.mul_expect]
   gcongr
+
 end
 
 /-! ### Shape and existence -/
 
 variable {v : FinPlace K} {D : ℕ}
+
 /-- Initial leaf and pre-matrix data. -/
 public structure Shape (v : FinPlace K) (D q : ℕ) where
   d : ℕ
@@ -340,8 +370,11 @@ public structure Shape (v : FinPlace K) (D q : ℕ) where
   sub_dvd x i : (D : 𝓞 K) ^ 2 ∣ (M *ᵥ x) i - x i
 
 namespace Shape
+
 variable (S : Shape v D q)
+
 @[expose] public def leaf : Leaf K q := ⟨_, S.sig⟩
+
 public theorem width (hq : 0 < q) : S.leaf.width = start v := by
   have hd : 0 < S.d := Nat.pos_of_mul_pos_left (S.len ▸ hq)
   have he : 0 < eK := Module.finrank_pos
@@ -354,6 +387,7 @@ public structure Bounds (B ε C : ℝ) : Prop where
   mat i : Small C (S.M i)
   signal x : Small C (S.sig x)
   power_le : 𝔼 x, power B (S.sig x) ≤ exp (start v + sphereTerm K + ε) ^ 2
+
 end Shape
 
 private theorem lift_matrix (h : (D : 𝓞 K) ∉ v.asIdeal) :
@@ -410,4 +444,5 @@ public theorem exists_shapes (hD : 0 < D) {B ε : ℝ} (hB : 0 ≤ B) (hε : 0 <
     hp.trans ((mul_le_mul_of_nonneg_right hLe (sq_nonneg _)).trans_eq ?_)⟩
   rw [← exp_add, ← exp_nat_mul, ← exp_nat_mul, ← exp_add]
   grind
+
 end OAI.NumberTheory.Beal.Width

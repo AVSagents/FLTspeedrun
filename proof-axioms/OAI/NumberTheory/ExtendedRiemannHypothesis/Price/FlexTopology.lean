@@ -1,7 +1,10 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Tensor
+
 @[expose] public noncomputable section
+
 /-!
 # Sum rules and labels
 
@@ -12,9 +15,12 @@ equalities that work for thermal as well as cold prices.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
+
 section
+
 open OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
+
 variable {S K X Y I : Type} [Field K] {W : Finset S → ℝ} {v : AbsoluteValue K ℝ}
     [Finite X] [Finite Y] [Fintype I] (P : Price W v) {L : Layout S X} {s : Finset S}
 
@@ -137,10 +143,13 @@ lemma val_le_of_entry_le (hs : s.Nonempty) (hL : L.supp ⊆ s)
   have hsum : T = ∑ x, E x := funext fun y => by simp [E]
   rw [hsum, Nat.card_eq_fintype_card]
   exact P.val_sum_le hs hL (fun x => (by simpa [E, P.val_smul, P.val_delta] using h x))
+
 end
 
 open OAI.NumberTheory.Transcendence.Tensor Filter Topology
+
 variable {A : Type} [Field A] {I : Type*} {F : I → Type} [∀ i, Field (F i)]
+
 /-- The ring laws hold eventually for each pair of elements. -/
 structure Model (l : Filter I) (φ : ∀ i, A → F i) : Prop where
   zero : ∀ᶠ i in l, φ i 0 = 0
@@ -150,9 +159,12 @@ structure Model (l : Filter I) (φ : ∀ i, A → F i) : Prop where
 
 variable {l : Filter I} {φ : ∀ i, A → F i}
 variable {S X Y : Type} {W : Finset S → ℝ}
+
 namespace Model
+
 variable (m : Model l φ)
 include m
+
 lemma sum {J : Type*} (s : Finset J) (f : J → A) :
     ∀ᶠ i in l, φ i (∑ j ∈ s, f j) = ∑ j ∈ s, φ i (f j) := by
   classical
@@ -178,6 +190,7 @@ lemma eq_zero (x : A) : ∀ᶠ i in l, φ i x = 0 ↔ x = 0 := by
   grind
 
 lemma comp_zero : ∀ᶠ i in l, φ i ∘ (0 : X → A) = 0 := m.zero.mono fun _ h => funext fun _ => h
+
 lemma pure [Finite X] {L : Layout S X} {T : X → A} (h : L.Pure T) :
     ∀ᶠ i in l, L.Pure (φ i ∘ T) := by
   obtain ⟨s, c, f, hf, h⟩ := h
@@ -195,6 +208,7 @@ lemma transfer [Fintype X] [Finite Y] {T : X → A} {U : Y → A} {f : X × Y �
   filter_upwards [m.sum Finset.univ (fun x => T x * f (x, y)),
     eventually_all.mpr fun x => m.mul (T x) (f (x, y))] with i h₁ h₂
   simp only [h, h₁, h₂]
+
 end Model
 
 /-- The limiting absolute value is correct eventually, on each element. -/
@@ -203,10 +217,12 @@ def Tracks (l : Filter I) (φ : ∀ i, A → F i)
   ∀ x, ∀ᶠ i in l, w i (φ i x) = v x
 
 variable {v : AbsoluteValue A ℝ} {w : ∀ i, AbsoluteValue (F i) ℝ}
+
 lemma Tracks.all (h : Tracks l φ w v) [Finite X] (T : X → A) :
     ∀ᶠ i in l, ∀ x, w i (φ i (T x)) = v (T x) := eventually_all.mpr fun x => h (T x)
 
 namespace Model
+
 lemma tracks_triv (m : Model l φ) : Tracks l φ (fun _ => trivAV _) (trivAV A) := by
   intro x
   filter_upwards [m.eq_zero x] with i h
@@ -311,6 +327,7 @@ def flexPriceOfTendsto [l.NeBot] (m : Model l φ)
         (fun z => (continuous_logBot.tendsto _).comp (tr (f z)))))) ?_
     filter_upwards [m.pure hf, m.transfer h] with i hi h'
     exact kernel (P i) hi h'
+
 end Model
 
 /-- Pointwise convergence of prices, via a family of coefficient maps. -/
@@ -330,6 +347,7 @@ lemma Converges.real {P : ∀ i, FlexPrice S (w i)} {Q : FlexPrice S v}
   exact Function.ne_iff.mpr ⟨x, hi.not.mpr hx⟩
 
 namespace Model
+
 /-- Pointwise compactness (for nonempty site space) when absolute values converge. -/
 theorem price_limit_of_tendsto [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
     (tr : ∀ x, Tendsto (fun i => w i (φ i x)) u (𝓝 (v x))) (P : ∀ i, Price W (w i)) :
@@ -386,7 +404,9 @@ theorem cold_limit {u : Ultrafilter I} (m : Model u φ) (P : ∀ i, ColdPrice (F
   exact tendsto_nhds_unique_of_eventuallyEq (hQ _ T)
     (((continuous_scaleBot ha).tendsto _).comp (hQ L T))
     (.of_forall fun i => (P i).hom _ _ ha)
+
 end Model
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price
 
 /-!
@@ -397,11 +417,16 @@ used just as an index set of placed tensors.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice
+
 open OAI.NumberTheory.Transcendence Tensor Schanuel.TensorPrice Set Topology
+
 variable {S K X : Type} [Field K] {v : AbsoluteValue K ℝ}
+
 /-- A flexible price viewed as a function on placed tensors. -/
 def pointwise (P : FlexPrice S v) (T : Raw K S) : WithBot ℝ := P.val T.lay T.val
+
 instance : TopologicalSpace (FlexPrice S v) := .induced pointwise inferInstance
+
 lemma isEmbedding_pointwise : IsEmbedding (pointwise (S := S) (v := v)) :=
   ⟨⟨rfl⟩, by
     rintro ⟨f, _⟩ ⟨g, _⟩ h
@@ -425,6 +450,7 @@ lemma continuous_real [Finite X] (L : Layout S X) (T : X → K) :
     (continuous_val L T) fun P => mt P.val_eq_bot.1 h
 
 open Filter
+
 lemma isClosedEmbedding_pointwise : IsClosedEmbedding (pointwise (S := S) (v := v)) where
   toIsEmbedding := isEmbedding_pointwise
   isClosed_range := by
@@ -446,4 +472,5 @@ lemma isCompact_of_bddAbove {C : Set (FlexPrice S v)} (hc : IsClosed C)
   exact (isClosedEmbedding_pointwise.isCompact_preimage
     (isCompact_univ_pi fun T => isCompact_Icc (a := ⊥) (b := hi T))).of_isClosed_subset hc
       (fun p hp T _ => ⟨bot_le, bdd T p hp⟩)
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice

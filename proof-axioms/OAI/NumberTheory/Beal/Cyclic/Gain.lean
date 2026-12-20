@@ -1,10 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cyclic.PrimeSum
 public import OAI.NumberTheory.Beal.Spectral
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Cyclic.Shape
+
 open Real
+
 /-- Valuation of the row determinant, equal to the loss in extracting square roots. -/
 def wild (p : ℕ) : ℝ := if p = 2 then 1 else 0
 
@@ -40,11 +45,15 @@ theorem score_scale (q σ c d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
 
 theorem score_scale_one (q σ d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
     score q σ t (t*d) = t * score q σ 1 d := by simpa using score_scale q σ 1 d ht
+
 end OAI.NumberTheory.Beal.Cyclic.Shape
 
 namespace OAI.NumberTheory.Beal.Cyclic
+
 section
+
 open Real Spectral Shape
+
 def freq (q : ℝ) (hq : 1 < q) : Band where
   lo := q⁻¹
   hi := 1
@@ -64,6 +73,7 @@ def Shape.penalty (F : Flag) : ℝ := log ((F.α 0 : ℝ)^2 + (F.α 1 : ℝ)^2) 
 /-- Height correction at a finite place. -/
 def Shape.corr {p : ℕ} [Fact p.Prime] (w z : PadicAlgCl p) : ℝ :=
   log (max 1 ‖z‖) - log (max ‖row w z 0‖ ‖row w z 1‖)
+
 def Shape.Witness {p : ℕ} [Fact p.Prime] {q : ℝ} (hq : 1 < q) (w z : PadicAlgCl p) (g : ℝ) : Prop :=
   corr w z ≤ wild p * log p ∧
     ∃ F : Flag,
@@ -76,10 +86,13 @@ def Shape.Witness {p : ℕ} [Fact p.Prime] {q : ℝ} (hq : 1 < q) (w z : PadicAl
 def LocalBridge : Prop :=
   ∀ (p : Nat.Primes) (q : ℝ) (hq : 1 < q) (w z t : PadicAlgCl p.val) (d : ℝ),
     Root w → z ^ 2 = t → t ≠ 1 → t ≠ -1 → Local p q t d → Witness hq w z d
+
 end
 
 open Real Spectral MeasureTheory Set
+
 variable {q : ℝ}
+
 /-- Use logarithmic frequency `t = log u`. -/
 theorem psi_freq (F : Flag) (hq : 1 < q) :
     F.psi (freq q hq) = ∫ t in -log q..0,
@@ -162,6 +175,7 @@ private theorem psi_split (F : Flag) (hq : 1 < q) :
   grind
 
 def chosenW (q σ c d : ℝ) : ℝ := exp (-σ / 2) * sqrt q * sqrt (d * (2*c-d))
+
 theorem chosenW_nonneg (q σ c d : ℝ) : 0 ≤ chosenW q σ c d := by
   unfold chosenW; positivity
 
@@ -198,4 +212,5 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
       exact hupper.trans (mul_le_mul_of_nonneg_right (mul_le_of_le_one_right (by positivity)
         (exp_le_one_iff.mpr (by linarith))) hc)
     linear_combination 2 * hlow
+
 end OAI.NumberTheory.Beal.Cyclic

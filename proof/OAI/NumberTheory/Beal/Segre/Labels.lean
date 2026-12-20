@@ -2,16 +2,23 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 import Mathlib.FieldTheory.PrimitiveElement
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Algebra.Order.Ring.IsNonarchimedean
+
 public import OAI.NumberTheory.Beal.LocalModel
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
 open Filter Polynomial
+
 abbrev Modp (p : Nat.Primes) (R : Type) [CommRing R] := R ⧸ Ideal.span {(p.val : R)}
+
 abbrev modp (p : Nat.Primes) {R : Type} [CommRing R] : R →+* Modp p R := Ideal.Quotient.mk _
+
 lemma modp_eq_zero {p : Nat.Primes} {R : Type} [CommRing R] {x : R} :
     modp p x = 0 ↔ (p.val : R) ∣ x := Ideal.Quotient.eq_zero_iff_mem.trans Ideal.mem_span_singleton
+
 private lemma map_int_eval {A R : Type} [CommRing A] [CommRing R] (f : A →+* R) (x : A) (g : ℤ[X]) :
     f (aeval x g) = aeval (f x) g := (aeval_algHom_apply f.toIntAlgHom x g).symm
+
 private lemma exists_model (p : Nat.Primes) (F : Type) [Field F] [Finite F] [CharP F p.val] :
     ∃ (g : ℤ[X]) (s : F → ℤ[X]), g.Monic ∧ 0 < g.natDegree ∧
       ∀ (R : Type) [CommRing R] (x : R), (p.val : R) = 0 → aeval x g = 0 →
@@ -38,6 +45,7 @@ private lemma exists_model (p : Nat.Primes) (F : Type) [Field F] [Finite F] [Cha
 
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes} (L : LocalModel B p)
 variable (F : Type) [Field F] [Finite F]
+
 private lemma small (z : L.O) (hz : modp p z = 0) : L.av z < 1 := by
   obtain ⟨z',rfl⟩ := modp_eq_zero.mp hz
   rw [Subring.coe_mul, Subring.coe_natCast, map_mul]
@@ -95,4 +103,5 @@ lemma labels [CharP F p.val] :
   · filter_upwards [L.eventually_mem_S hxO] with i hi
     obtain ⟨r,φ,hr,hφ⟩ := special _ hi _ (L.π i)
     exact ⟨φ, by simpa only [hr, LocalModel.red_coe] using hφ⟩
+
 end OAI.NumberTheory.Beal.Segre

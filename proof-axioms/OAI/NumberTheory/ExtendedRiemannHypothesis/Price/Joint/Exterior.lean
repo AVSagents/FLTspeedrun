@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Wick
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
@@ -10,10 +11,14 @@ in the middle of either matrix product.
 -/
 
 @[expose] public section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
+
 open OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 open Finset
+
 abbrev Level (Q b : ℕ) := {S : FockState Q // S.val.card = b}
+
 theorem card_level (Q b : ℕ) : Fintype.card (Level Q b) = Q.choose b := by
   let e : Level Q b ≃ ↥((range Q).powersetCard b) :=
     (Equiv.subtypeSubtypeEquivSubtypeInter (· ∈ (range Q).powerset) (·.card = b)).trans
@@ -21,10 +26,13 @@ theorem card_level (Q b : ℕ) : Fintype.card (Level Q b) = Q.choose b := by
   rw [Fintype.card_congr e, Fintype.card_coe, card_powersetCard, card_range]
 
 variable (K : Type*) [CommRing K] {Q b : ℕ}
+
 def create (i : Fin Q) : Matrix (Level Q (b + 1)) (Level Q b) K :=
   fun U S => creation K i U.val S.val
+
 def contract (j : Fin Q) : Matrix (Level Q b) (Level Q (b + 1)) K :=
   fun R S => annihilation K j R.val S.val
+
 private lemma degree {i : Fin Q} {x y : FockState Q} (h : creation K i x y ≠ 0) :
     x.val.card = y.val.card + 1 := by
   rw [creation_apply] at h
@@ -83,4 +91,5 @@ lemma exists_level (Q : ℕ) (hq : 0 < Q) {d c : ℝ} (h : |c| < d * log Q) :
   push_cast at u l
   simp only [Nat.card_eq_fintype_card, card_level]
   exact ⟨b, by omega, by linarith only [u], by linarith only [l]⟩
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

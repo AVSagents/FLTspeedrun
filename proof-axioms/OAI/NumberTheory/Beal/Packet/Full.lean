@@ -1,12 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.Packet
 open NumberField Cone ProbeCalculus
+
 variable {ι : Type} {u : Ultrafilter ι} (L : Series u)
 variable {K : Type} [Field K] {q : ℕ} {A : Type} [Fintype A]
+
 theorem cost_tap_id (P : Packet K q A) {h : ℝ} (hh : 0 ≤ h) :
     (Read.tap (up h) (fun _ => id) : Read L (fun _ => P.env)).cost =
       Asymptotic.const u
@@ -16,4 +19,5 @@ theorem cost_tap_id (P : Packet K q A) {h : ℝ} (hh : 0 ≤ h) :
   simp only [← map_sum, Finset.sum_const, Finset.card_univ, Fintype.card_bool,
     nsmul_eq_mul, Nat.cast_ofNat, ← Finset.mul_sum, Asymptotic.const_inj]
   ring
+
 end OAI.NumberTheory.Beal.Packet

@@ -18,17 +18,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: María Inés de Frutos-Fernández
 -/
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.LinearAlgebra.Matrix.Swap
 import Mathlib.LinearAlgebra.Matrix.SchurComplement
+
 @[expose] public section
 noncomputable section
+
 namespace OAI.NumberTheory.Beal.Degree
+
 open Real Matrix
+
 variable {K n : Type} [Field K]
+
 /-- Finite sum version of the ultrametric bound. -/
 theorem av_sum_le {v : AbsoluteValue K ℝ} (hv : IsNonarchimedean v)
     {s : Finset n} {f : n → K} {r : ℝ} (hr : 0 ≤ r) (h : ∀ i ∈ s, v (f i) ≤ r) :
@@ -38,16 +44,22 @@ theorem av_sum_le {v : AbsoluteValue K ℝ} (hv : IsNonarchimedean v)
   · exact (hv.apply_sum_le_sup hs).trans (Finset.sup'_le _ _ h)
 
 variable (v : AbsoluteValue K ℝ)
+
 section log
+
 def sp (x : Kˣ) : ℝ := log (v x)
+
 theorem exp_sp (x : Kˣ) : exp (sp v x) = v x := exp_log (v.pos x.ne_zero)
+
 @[simp] theorem sp_one : sp v 1 = 0 := by simp [sp]
+
 theorem sp_mul (x y : Kˣ) : sp v (x*y) = sp v x + sp v y := by
   apply exp_injective
   rw [exp_add, exp_sp, exp_sp, exp_sp, Units.val_mul, map_mul]
 
 theorem sp_inv (x : Kˣ) : sp v x⁻¹ = -sp v x :=
   eq_neg_of_add_eq_zero_left (by rw [← sp_mul, inv_mul_cancel, sp_one])
+
 theorem sp_prod (s : Finset n) (d : n → Kˣ) : sp v (∏ i ∈ s, d i) = ∑ i ∈ s, sp v (d i) := by
   simpa only [sp, Units.coe_prod, map_prod] using log_prod fun i _ => (v.pos (d i).ne_zero).ne'
 
@@ -55,11 +67,15 @@ theorem sp_surjective (h : ∀ x : ℝ, 0 < x → ∃ a, v a = x) : Function.Sur
   intro x
   obtain ⟨a, ha⟩ := h _ (exp_pos x)
   exact ⟨Units.mk0 a (v.pos_iff.mp <| ha.symm ▸ exp_pos x), exp_injective ((exp_sp ..).trans ha)⟩
+
 end log
 
 variable [DecidableEq n] [Fintype n]
+
 def lcd (A : GL n K) : ℝ := sp v (GeneralLinearGroup.det A)
+
 theorem exp_lcd (A : GL n K) : exp (lcd v A) = v A.val.det := exp_sp ..
+
 theorem lcd_mul (A B : GL n K) : lcd v (A*B) = lcd v A + lcd v B := by
   unfold lcd
   rw [map_mul, sp_mul]
@@ -79,10 +95,13 @@ def dia : (n → Kˣ) →* GL n K where
   map_mul' _ _ := Units.ext (diagonal_mul_diagonal _ _).symm
 
 theorem dia_val (d : n → Kˣ) : (dia d).val = diagonal (fun i => (d i : K)) := rfl
+
 theorem dia_mul (d : n → Kˣ) (A : GL n K) (i j : n) : (dia d * A) i j = d i * A i j :=
   diagonal_mul ..
+
 theorem mul_dia (A : GL n K) (d : n → Kˣ) (i j : n) : (A * dia d) i j = A i j * d j :=
   mul_diagonal ..
+
 theorem lcd_dia (d : n → Kˣ) : lcd v (dia d) = ∑ i, sp v (d i) := by
   apply exp_injective
   simp [exp_lcd, dia_val, det_diagonal, exp_sum, exp_sp]
@@ -102,6 +121,7 @@ theorem av_det_le (hv : IsNonarchimedean v) (A : Matrix n n K)
   exact Finset.prod_le_prod₀ (fun i _ => v.nonneg _) fun i _ => h _ _
 
 variable {v} {A B : GL n K} {a b : ℝ}
+
 theorem Size.det_le (hA : Size v A a) (hv : IsNonarchimedean v) :
     exp (lcd v A) ≤ a ^ Fintype.card n := by
   rw [exp_lcd]
@@ -127,8 +147,11 @@ theorem size_dia (d : n → Kˣ) (h : ∀ i, sp v (d i) ≤ b) : Size v (dia d) 
 
 /-- Isometry for the standard sup norm. -/
 def Iso (v : AbsoluteValue K ℝ) (A : GL n K) : Prop := Size v A 1 ∧ Size v A⁻¹ 1
+
 theorem iso_one : Iso v (1 : GL n K) := ⟨size_one, inv_one (G := GL n K) ▸ size_one⟩
+
 theorem Iso.inv (hA : Iso v A) : Iso v A⁻¹ := ⟨hA.2, inv_inv A ▸ hA.1⟩
+
 theorem Iso.mul (hA : Iso v A) (hv : IsNonarchimedean v) (hB : Iso v B) : Iso v (A * B) := by
   constructor
   · simpa only [one_mul] using hA.1.mul hv hB.1
@@ -156,6 +179,7 @@ theorem Iso.mk (hv : IsNonarchimedean v) (hA : Size v A 1) (h : v A.val.det = 1)
 which uses only supported off-diagonal entries has to be the identity.
 Allowing arbitrary diagonal entries keeps this stable under row replacement. -/
 def Tri (M : Matrix n n K) : Prop := ∀ σ : Equiv.Perm n, (∀ i, σ i ≠ i → M (σ i) i ≠ 0) → σ = 1
+
 theorem Tri.det {M : Matrix n n K} (h : Tri M) : M.det = ∏ i, M i i := by
   rw [det_apply', Finset.sum_eq_single_of_mem (1 : Equiv.Perm n) (Finset.mem_univ _) ?_]
   · simp
@@ -165,6 +189,7 @@ theorem Tri.det {M : Matrix n n K} (h : Tri M) : M.det = ∏ i, M i i := by
   exact hσ (h σ fun i _ => Finset.prod_ne_zero_iff.mp hn i (Finset.mem_univ _))
 
 section echelon
+
 private theorem mul_swap_col (A : GL n K) (i j k l : n) :
     (A * GeneralLinearGroup.swap K i j) k l = A k (Equiv.swap i j l) :=
   congrFun (vecMul_swap i j (A k)) l
@@ -263,6 +288,7 @@ private theorem echelon (hv : IsNonarchimedean v) (A : GL n K)
   · have fixed := zt σ fun k hk => hn k (Finset.mem_of_mem_erase hk)
     have inj := σ.injective
     grind [Function.Injective]
+
 end echelon
 
 /-- Specified singular values: isometries on both sides of a diagonal. -/
@@ -272,6 +298,7 @@ def Sing (v : AbsoluteValue K ℝ) (A : GL n K) (d : n → Kˣ) : Prop :=
 /-- Specified triangular diagonal after isometry on the right only. -/
 def TDiag (v : AbsoluteValue K ℝ) (A : GL n K) (e : n → Kˣ) : Prop :=
   ∃ Q, Iso v Q ∧ Tri (A*Q).val ∧ ∀ i, (A*Q) i i = (e i : K)
+
 theorem exists_sing_tri (hv : IsNonarchimedean v) (A : GL n K) : ∃ d, Sing v A d ∧ TDiag v A d := by
   obtain ⟨Q,iq,_,hb,ht⟩ := echelon hv A Finset.univ (by simp)
   let B := A*Q
@@ -297,8 +324,10 @@ theorem exists_sing_tri (hv : IsNonarchimedean v) (A : GL n K) : ∃ d, Sing v A
     exact (mul_inv_cancel_right A Q).symm
 
 variable {d : n → Kˣ}
+
 theorem exists_sing (hv : IsNonarchimedean v) (A : GL n K) : ∃ d, Sing v A d :=
   (exists_sing_tri hv A).imp fun _ h => h.1
+
 theorem Sing.sum (h : Sing v A d) (hv : IsNonarchimedean v) : ∑ i, sp v (d i) = lcd v A := by
   obtain ⟨P,Q,hp,hq,rfl⟩ := h
   rw [lcd_mul, lcd_mul, hp.lcd_zero hv, hq.lcd_zero hv, add_zero, zero_add, lcd_dia]
@@ -323,4 +352,5 @@ theorem TDiag.left (h : TDiag v A d) (e : n → Kˣ) : TDiag v (dia e * A) (e*d)
     simp [mul_assoc, dia_mul] at hn
     exact t σ hn
   · simp [mul_assoc, dia_mul, hd]
+
 end OAI.NumberTheory.Beal.Degree

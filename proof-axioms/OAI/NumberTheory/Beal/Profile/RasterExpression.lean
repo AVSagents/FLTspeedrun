@@ -1,9 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterBasic
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.LocalModel.G
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {a b h k s t : ℝ} {f g : ℝ → ℝ} {c : B}
@@ -11,6 +14,7 @@ variable {P R : L.Screen I S}
 local notation "Q" => q L I S
 local notation "C" => Asymptotic.const (U B)
 local notation "ν" => L.μShape I S 1
+
 lemma le_const_of_tendsto {α β : Type*} {u : Ultrafilter α} {x : Asymptotic u}
     {l : Filter β} [l.NeBot] {y : β → ℝ} (hy : Tendsto y l (𝓝 a))
     (h : ∀ᶠ i in l, x ≤ Asymptotic.const u (y i)) : x ≤ Asymptotic.const u a := by
@@ -41,14 +45,17 @@ inductive Span (a : ℝ) : (ℝ → ℝ) → L.Screen I S → Prop
   | lo {f g : _} {P R : _} : Span a f P → Span a g R → Span a (f ⊓ g) (P ⊓ R)
 
 def clip (a : ℝ) (f : ℝ → ℝ) : ℝ → ℝ := fun r => max a (f r⁻¹)
+
 lemma clip_hi : clip a (f ⊔ g) = clip a f ⊔ clip a g := by
   funext r; simp only [Pi.sup_apply, clip]; ac_rfl
 
 lemma clip_lo : clip a (f ⊓ g) = clip a f ⊓ clip a g := funext fun _ => sup_inf_left ..
+
 lemma clip_atom : clip a (fun u => b - s * u) = line a b s :=
   funext fun r => by rw [clip, line, bend, div_eq_mul_inv]
 
 namespace Span
+
 lemma radial (hf : Span a f P) : Radial h (clip h f) := by
   induction hf with
   | atom hs => rw [clip_atom]; exact radial_line hs
@@ -92,6 +99,7 @@ lemma lipschitz (hf : Span a f P) : ∀ᶠ s in atTop, Monotone (fun u => f u + 
     simpa only [Pi.inf_apply, ← min_add_add_right] using x.min y
 
 variable [Bose]
+
 lemma tap_le (hf : Span a f P) : Probe.tap (up a) ≤ P := by
   induction hf with
   | atom hs => exact tap_le_q hs.le
@@ -106,6 +114,7 @@ lemma res (hf : Span a f P) (h : J ≤ I) : Span a f (P.res J) := by
 
 omit [Bose] in
 lemma adjust (hf : Span a f P) (h : ∀ r, f r = g r) : Span a g P := funext h ▸ hf
+
 lemma shift (hf : Span a f P) (t : ℝ) : Span (a + t) (fun u => f u + t) (P.shift (up t)) := by
   induction hf with
   | atom hs => simpa [shift_q hs.le] using (atom hs).adjust fun u => add_sub_right_comm ..
@@ -290,6 +299,7 @@ lemma pull (hf : Span a f P) (hh : a ≤ h) (hc : Score L c k) :
     ← integral_sub (integrable_base ν (hq'.radial (h := h)))
       (integrable_base ν (hg.radial (h := h)))]
   exact congrArg _ <| integral_congr _ fun _ => through hh hc.nonneg hg.anti hx hs rfl
+
 end Span
 
 /-- Clipped representation by a lattice expression. -/
@@ -297,12 +307,14 @@ def Rep (a : ℝ) (f : ℝ → ℝ) (P : L.Screen I S) : Prop :=
   ∃ e, Span a e P ∧ ∀ r, 0 < r → clip a e r = f r
 
 namespace Rep
+
 lemma congr (hf : Rep a f P) (h : ∀ r, 0 < r → f r = g r) : Rep a g P := by
   obtain ⟨e, he, he'⟩ := hf
   exact ⟨e, he, fun r hr => (he' r hr).trans (h r hr)⟩
 
 lemma atom (hs : 0 < s) : Rep a (line a b s) (Q a b s) :=
   ⟨_, .atom hs, fun _ _ => congrFun clip_atom _⟩
+
 lemma sup (hf : Rep a f P) (hg : Rep a g R) : Rep a (f ⊔ g) (P ⊔ R) := by
   obtain ⟨_, he, he'⟩ := hf
   obtain ⟨_, hj, hj'⟩ := hg
@@ -314,6 +326,7 @@ lemma inf (hf : Rep a f P) (hg : Rep a g R) : Rep a (f ⊓ g) (P ⊓ R) := by
   exact ⟨_, .lo he hj, fun r hr => by rw [clip_lo, Pi.inf_apply, Pi.inf_apply, he' r hr, hj' r hr]⟩
 
 variable [Bose]
+
 lemma defect (hf : Rep a f P) (hg : Rep a g R) : P.defect R = C (cost ν f g) := by
   obtain ⟨_, he, he'⟩ := hf
   obtain ⟨_, hj, hj'⟩ := hg
@@ -342,5 +355,6 @@ lemma raise (hf : Rep a f P) (hh : a ≤ h) :
     Rep h (fun r => max h (f r)) (P ⊔ Probe.tap (up h)) := by
   rw [← pull_one]
   exact (hf.pull hh score_one).congr (by intros; simp [bend])
+
 end Rep
 end OAI.NumberTheory.Beal.LocalModel.G

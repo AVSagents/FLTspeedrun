@@ -1,40 +1,57 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.SweepSetup
 public import OAI.NumberTheory.Beal.ProbeCalculus.Residue
+
 @[expose] public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
+
 namespace OAI.NumberTheory.Beal.Calibration
 open Cone ProbeCalculus
+
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A J : Type}
+
 namespace SweepData
+
 /-- Alphabet of noise symbols. -/
 structure Noise (K : Type) [Field K] where
   α : Type
   [fin : Finite α] [ne : Nonempty α]
   play : α → 𝓞 K
+
 attribute [instance] Noise.fin Noise.ne
+
 variable [Fintype A] (s : SweepData K q A J) (n : Noise K)
+
 /-- Independent noise on every coordinate. -/
 abbrev noise : Env (Fin q × A → n.α) := .pi fun _ => .atom s.P.angle.mid n.α
+
 abbrev Assign := s.P.Assign × (Fin q × A → n.α)
+
 abbrev context : Env (s.Assign n) := s.P.env.prod (s.noise n)
 
 /-- Vector of pure outputs. -/
 def output (i : Fin q) (x : s.P.Assign) (a : A) : 𝓞 K := s.P.out a i x
+
 def Noise.vec (i : Fin q) (z : Fin q × A → n.α) (a : A) : 𝓞 K := n.play (z (i, a))
 
 /-- Vector of noisy outputs. -/
 def mix (i : Fin q) (y : s.Assign n) : A → 𝓞 K := s.output i y.1 + n.vec i y.2
+
 theorem noise_typed {Y : Type} (f : (Fin q × A → n.α) → Y) : (s.noise n).Typed s.P.angle.mid f :=
   fun _ _ h => congrArg f (funext fun ia => h ia le_rfl)
+
 theorem context_typed {Y : Type} (f : s.Assign n → Y) : (s.context n).Typed s.P.angle.all f :=
   fun _ _ h => congrArg f (Prod.ext (s.P.typed id h.1)
     ((s.noise_typed n id).mono s.P.angle.mid_le h.2))
 
 variable {ι : Type} {u : Ultrafilter ι} (L : Series u)
+
 abbrev OnPacket := Read L (fun _ => s.P.env)
+
 abbrev OnNoise := Read L (fun _ => s.noise n)
+
 abbrev OnBoth := Read L (fun _ => s.context n)
 
 /-- Taps on combinations of pure outputs, at the originally requested depths. -/
@@ -70,8 +87,11 @@ structure Tags where
   N : ℕ
   [ne : NeZero N]
   probe : J → ℝ → Probe L s.P.angle.mid (fun _ => ModO K N)
+
 attribute [instance] Tags.ne
+
 variable {s L} (t : s.Tags L) [DecidableEq A] [Fintype J]
+
 abbrev OnAtom (s : SweepData K q A J) (n : Noise K) (L : Series u) :=
   Read L (fun _ => Env.atom s.P.angle.mid n.α)
 
@@ -110,5 +130,6 @@ structure Tags.Valid (H : ℝ) : Prop where
     t.probe j d ≤ Probe.tap (up d)
   stable (j : J) {d : ℝ} (hd : d ∈ Set.Icc s.base H) :
     (t.probe j d).ScalarStable
+
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

@@ -1,13 +1,20 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Displacement
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
+
 section
+
 open Tensor TensorPrice Set Filter Topology
 open scoped Classical
+
 variable {K S : Type} [Field K]
+
 /-- Planar and minimal among such. -/
 structure Base (H : Price K Plane) : Prop where
   dist : H.d = dist
@@ -32,6 +39,7 @@ private lemma minimal {D : Set (Price K S)} (h : IsCompact D) (hne : D.Nonempty)
 
 lemma compact_plane : IsCompact {p : Price K Plane | p.d = dist} :=
   Geodesic.proper.isCompact_preimage (isCompact_singleton (x := dist))
+
 lemma base (ex : ∃ H : Price K Plane, H.d = dist) : ∃ H : Price K Plane, Base H :=
   let ⟨H, h, m⟩ := minimal compact_plane ex
   ⟨H, h, m⟩
@@ -43,6 +51,7 @@ lemma Homog.place {p : Price K Plane} (h : Homog p) {t : ℝ} (ht : 0 ≤ t)
 
 private def zoom (p : Price K Plane) {t : ℝ} (ht : 0 < t) :=
   (p.pull (t • ·)).scale t⁻¹ (by positivity)
+
 private lemma zoom_d {p : Price K Plane} (h : p.d = dist) {t : ℝ} (ht : 0 < t) :
     (zoom p ht).d = dist := by
   funext x y
@@ -51,6 +60,7 @@ private lemma zoom_d {p : Price K Plane} (h : p.d = dist) {t : ℝ} (ht : 0 < t)
 
 section
 variable {p : Price K Plane}
+
 private lemma convex (h : p.d = dist) (f g : S → Plane) {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) (x) :
     p.pull (fun i => (1-t) • f i + t • g i) x ≤
       (1-t) * p.pull f x + t * p.pull g x := by
@@ -83,6 +93,7 @@ private lemma homogeneous (h : ∀ {t : ℝ} (ht : 0 < t), t ≤ 1 → zoom p ht
 
 lemma Base.homog (h : Base p) : Homog p :=
   homogeneous fun ht hle => h.minimal _ (zoom_d h.dist ht) (zoom_le h.dist ht hle)
+
 end
 
 /-! ### Finite test for minimality -/
@@ -163,10 +174,13 @@ lemma Base.certified {H : Price K Plane} (h : Base H) [Finite S] (s : S → Plan
 /-! ### Reduction to certified placement -/
 
 variable {ι B : Type}
+
 abbrev Device.reindex (d : Device K ι B) (k : S → ι) : Device K S B :=
   { d with tile := fun i => d.tile i ∘ k }
+
 lemma Device.place_map (d : Device K ι B) (k : S → ι) (i) (T) :
     d.place i (Obj.map k T) = (d.reindex k).place i T := Obj.map_map ..
+
 lemma Good.reindex {H : Price K Plane} {w : Outline H}
     {v : ι → Plane} {k : S → ι} {T : Obj K S} {L : Finset (Obj K S)}
     {L' : Finset (Obj K ι)} {d : Device K ι w.B} (g : Good w v (Obj.map k T) L' d)
@@ -204,6 +218,7 @@ structure Challenge (K ι : Type) [Field K] where
 
 def Challenge.Won (c : Challenge K ι) : Prop :=
   ∃ w : Outline c.H, ∀ t : ℕ, ∃ d : Device K ι w.B, t ≤ d.N ∧ Good w c.v c.T c.L d
+
 lemma reduction (win : ∀ {ι : Type} [Fintype ι] [Nonempty ι] (c : Challenge K ι), c.Won)
     {H : Price K Plane} (h : Base H) : Square H := by
   intro S _ _ s T L
@@ -218,6 +233,7 @@ lemma reduction (win : ∀ {ι : Type} [Fintype ι] [Nonempty ι] (c : Challenge
   obtain ⟨d, large, good⟩ := p t
   exact ⟨d.reindex k, large, good.reindex fun x hx => Finset.mem_insert_of_mem
     (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hx))⟩
+
 end
 
 /-!
@@ -234,13 +250,17 @@ Also here: preparation of the neighborhood and device.
 
 open Tensor TensorPrice Finset Filter Topology
 open scoped Classical
+
 variable {K ι : Type} [Field K] [Fintype ι] (r b : Batch)
+
 /-- Surface scale. -/
 def J (ι : Type) [Fintype ι] (r b : Batch) := N r b ^ (Fintype.card ι - 1)
 
 /-- Total label count divided by J. -/
 def budget (ι : Type) [Fintype ι] (r : Batch) := Fintype.card (Cell ι r) * r.side
+
 lemma J_pos (ι : Type) [Fintype ι] (r b : Batch) : 0 < J ι r b := pow_pos (N_pos ..) _
+
 lemma tiles [Nonempty ι] : Fintype.card (Tile ι r b) = N r b * J ι r b := by
   unfold Tile
   rw [Fintype.card_coe, card_grid, J, ← pow_succ', Nat.sub_add_cancel Fintype.card_pos]
@@ -248,8 +268,10 @@ lemma tiles [Nonempty ι] : Fintype.card (Tile ι r b) = N r b * J ι r b := by
 abbrev Slots (ι : Type) [Fintype ι] (r b : Batch) := Cell ι r × Fin (r.side * J ι r b)
 
 variable (K ι)
+
 abbrev scaffold : Raw K (Sites ι r b) :=
   Raw.pi fun s : Slots ι r b => Raw.label K (span b s.1) (Fin 2)
+
 lemma support (x : (scaffold K ι r b).X) (h : (scaffold K ι r b).val x ≠ 0) :
     (scaffold K ι r b).val x = 1 ∧
       ∃ f : Slots ι r b → Fin 2, x = fun s _ => f s := by
@@ -286,12 +308,16 @@ abbrev device [Nonempty ι] : Device K ι (Boundary ι r) where
   indicator x := or_iff_not_imp_left.mpr fun h => (support _ _ _ _ x h).1
 
 variable {K ι r b}
+
 /-- Baseline expense from corners (divided by J). -/
 def baseline (p : Price K (Boundary ι r)) : ℝ := r.side * ∑ c, p.width (pins c)
+
 lemma baseline_nonneg (p : Price K (Boundary ι r)) : 0 ≤ baseline p :=
   mul_nonneg (by positivity) (sum_nonneg fun _ _ => p.width_nonneg _)
+
 lemma continuous_baseline : Continuous (baseline : Price K (Boundary ι r) → _) :=
   continuous_const.mul (continuous_finsetSum _ fun _ _ => Price.continuous_eval _)
+
 lemma expense (q : Price K (Sites ι r b)) :
     q (scaffold K ι r b).obj =
       J ι r b * (r.side * ∑ c, q.width (span b c)) := by
@@ -359,8 +385,11 @@ lemma rough [Nonempty ι] {B' : Type} (f : Boundary ι r → B') (p : Price K B'
     exact Price.colocate p W (f a)
 
 namespace Challenge
+
 variable (c : Challenge K ι)
+
 def price : Price K ι := c.H.pull c.v
+
 def ref (r) := c.H.pull (refPos r c.v)
 
 /-- Boundary price close to reference tests. -/
@@ -406,12 +435,14 @@ abbrev outline (r : Batch) : Outline c.H where
 
 /-- Coefficient of allowed distance to designated anchor, in bin units. -/
 def allowance : ℝ := Fintype.card (Corner ι) * (extent c.v + 1) + c.price c.T
+
 lemma allowance_nonneg : 0 ≤ c.allowance := by
   have := extent_nonneg c.v
   have := c.price.nonneg c.T
   unfold allowance; positivity
 
 variable {c}
+
 lemma Near.pins_bound {p : Price K (Boundary ι r)} (h : c.Near p) (i) :
     p.width (pins i) ≤ r.h^2 * (Fintype.card (Corner ι) * (extent c.v + 1)) := by
   refine (Price.width_star p _ (anchor r i.val)).trans ?_
@@ -439,6 +470,7 @@ lemma Near.net {X : Type} [MetricSpace X] {p : Price K X} (e : p.d = dist)
   intro a b
   rw [← e, ← Price.d_pull]
   exact h.pairs ..
+
 end Challenge
 
 /-! ### Smoothing controls prices -/
@@ -446,9 +478,11 @@ end Challenge
 def stencil {ι X : Type} (g : Mesh ι X) (x : ι → ℕ) : ι → X := fun i => g (x + step i 1)
 
 variable {X : Type}
+
 /-- Fill in hidden positions. -/
 def fill (b) (A : Boundary ι r → X) (g : Mesh ι X) : Sites ι r b → X :=
   Sum.elim A (fun x => g x.val)
+
 lemma tile_fill [Nonempty ι] (p : Price K X)
     (A : Boundary ι r → X) (g : Mesh ι X) (x : Tile ι r b) (T) :
     p.pull (fill b A g) ((device K ι r b).place x T) =
@@ -457,7 +491,9 @@ lemma tile_fill [Nonempty ι] (p : Price K X)
   rfl
 
 open CAT
+
 variable [MetricSpace X] [Space X] {p : Price K X}
+
 lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     (h : Smooth l f g) (hm : m+l ≤ n) (T) :
     ∑ x ∈ grid ι m, p.pull (stencil g x) T ≤
@@ -485,6 +521,7 @@ lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
 omit [MetricSpace X] [Space X] in
 lemma boundary_fill (b) (A : Boundary ι r → X) (g : Mesh ι X) :
     (p.pull (fill b A g)).pull Sum.inl = p.pull A := (Price.pull_comp ..).symm
+
 lemma Smooth.expense (e : p.d = dist) {A : Boundary ι r → X} {g} (h : Smooth b.n (A ∘ mark r b) g) :
     p.pull (fill b A g) (scaffold K ι r b).obj ≤
       J ι r b * baseline (p.pull A) := by
@@ -511,4 +548,5 @@ lemma Smooth.expense (e : p.d = dist) {A : Boundary ι r → X} {g} (h : Smooth 
     refine (Geodesic.chord p e ..).trans ?_
     rw [coe_halfTime]
     linarith only [hu, hv]
+
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

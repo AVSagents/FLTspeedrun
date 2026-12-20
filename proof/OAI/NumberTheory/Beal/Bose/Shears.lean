@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.LocalModel
 public import OAI.NumberTheory.Beal.Profile.Shape
 public import OAI.NumberTheory.Beal.Degree.PowerBody
@@ -8,9 +9,12 @@ public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel
+
 open Cone ProbeCalculus Profile
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable (L : LocalModel B p)
+
 /-- Inner laboratory series. -/
 abbrev series : Series (U B) := ⟨fun _ => L.lab⟩
 
@@ -30,6 +34,7 @@ abbrev series : Series (U B) := ⟨fun _ => L.lab⟩
 /-- Query from `a` to `c`. Use with `0 ≤ s`. -/
 def query (I : Sector) (S : Shape) (a c : Plane) (s : ℝ) :
     Probe L.series I (fun i => S.X (L.R i)) := Probe.ofBody L.series I (L.queryBody S a c s)
+
 theorem query_def (I : Sector) (S : Shape) (a c : Plane) (s : ℝ) :
     L.query I S a c s = Probe.ofBody L.series I (L.queryBody S a c s) := by rw [query]
 
@@ -38,32 +43,41 @@ abbrev ask (I : Sector) (a c : Plane) (s : ℝ) : Probe L.series I L.R := L.quer
 
 /-- Scalar capacity along a vertical line (for positive score). -/
 @[expose] def pot (I : Sector) (h s : ℝ) : ℝ := Asymptotic.st ((L.ask I 0 (up h) s).cap 0)
+
 end OAI.NumberTheory.Beal.LocalModel
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
+
 open Cone ProbeCalculus Profile Filter
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
 section
+
 variable {L : LocalModel B p} {i : ι B} {u v : B}
 variable {E F : Type} [Finite E]
 variable (S T V : Shape)
+
 /-- Chosen lift coordinatewise. -/
 def select (x : S.X (L.R i)) : S.X (L.S i) :=
   S.coord.symm (fun d => ⟨L.lift i (S.coord x d), L.lift_mem _⟩)
+
 theorem coord_select (x : S.X (L.R i)) (d : S.D) :
     (S.coord (select S x) d).val = L.lift i (S.coord x d) := by simp [select]
+
 @[simp] theorem π_select (x : S.X (L.R i)) : S.map (L.π i) (select S x) = x := by
   refine S.ext fun d => ?_
   rw [S.coord_map, ← red_coe, coord_select, red_lift]
 
 /-- Scaled observation, one coordinate. -/
 @[expose] def obs (u : B) (x : S.X (L.S i)) (d : S.D) : B := u ^ S.w d * (S.coord x d).val
+
 theorem int_obs (hu : L.av u ≤ 1) (x : S.X (L.S i)) (d : S.D) : L.av (obs S u x d) ≤ 1 :=
   L.int.mul_mem (L.int.pow_mem hu _) (L.av_le_one_of_mem (S.coord x d).property)
 
 /-- Power leg of chosen lifts. -/
 def weighted (u : B) (x : E → S.X (L.S i)) : Leg L.lab E :=
   L.powerLeg S u (fun d e => (S.coord (x e) d).val)
+
 theorem weighted_eq [Fintype S.D] (u : B) (x : E → S.X (L.S i)) :
     weighted S u x = ∑ d, Leg.power L.lab (fun e => obs S u (x e) d) := by
   cases Subsingleton.elim (inferInstance : Fintype S.D) (Fintype.ofFinite S.D)
@@ -80,6 +94,7 @@ theorem weighted_id (u : B) (x : E → L.S i) :
   simp [Shape.id, obs]
 
 local instance (S : Shape) : Fintype S.D := Fintype.ofFinite S.D
+
 theorem closed_weighted (u : B) (x : E → S.X (L.S i)) : (weighted S u x).Closed := by
   simp_all [weighted_eq, Leg.Closed.sum]
 
@@ -117,10 +132,13 @@ theorem component_le (u : B) (x : E → S.X (L.S i)) (d : S.D) :
 
 section witness
 variable {M : Leg L.lab E} (hM : M.Closed)
+
 private def eval (e : E) : hM.subring →+* B :=
   (Pi.evalRingHom (fun _ => B) e).comp hM.subring.subtype
+
 private def Presents (u : B) (x : E → S.X (L.S i)) (x' : S.X hM.subring) : Prop :=
   ∀ e, S.map (eval hM e) x' = S.scale u (S.map (L.S i).subtype (x e))
+
 private theorem le_of_presents {x : E → S.X (L.S i)}
     (x' : S.X hM.subring) (hx : Presents S hM u x x') : weighted S u x ≤ M := by
   rw [weighted_eq]
@@ -138,6 +156,7 @@ private theorem presents_of_le (hu : L.av u ≤ 1) {x : E → S.X (L.S i)} (h : 
       (Leg.mem_power (fun e => int_obs S hu (x e) d)))⟩
   exact ⟨S.coord.symm f, fun e => S.ext fun d => by
     simp [f, eval, obs]⟩
+
 end witness
 
 theorem weighted_sub_le (hu : L.av u ≤ 1) (x y : E → S.X (L.S i)) :
@@ -150,6 +169,7 @@ theorem weighted_sub_le (hu : L.av u ≤ 1) (x y : E → S.X (L.S i)) :
 
 variable {S T V}
 variable {m n : ℕ}
+
 theorem weighted_unary_le (g : Shape.Unary m n S T) (hu : L.av u ≤ 1) (x : E → S.X (L.S i)) :
     weighted T (u ^ n) (fun e => g.f (x e)) ≤ weighted S (u ^ m) x := by
   have h := closed_weighted S (u ^ m) x
@@ -173,19 +193,25 @@ theorem le_weighted_unary {g : Shape.Unary m n S T}
   refine (closed_weighted T _ _).sum_le (fun d _ => ?_)
   obtain ⟨j, hw, hj⟩ := hg d
   simpa only [obs, ← pow_mul, hj, hw] using component_le T (u ^ n) (fun e => g.f (x e)) j
+
 end
 
 variable {L : LocalModel B p} {i : ι B} {u : B} {s : ℝ}
 variable {a c : Plane} {S : Shape} {I : Sector}
+
 theorem int_scl (L : LocalModel B p) (hs : 0 ≤ s) : L.av (L.lab.scl s) ≤ 1 :=
   L.lab.scl_mem_int.mpr hs
+
 theorem av_scl (L : LocalModel B p) (s : ℝ) : L.av (L.lab.scl s) = Real.exp (-s) := L.lab.av_scl s
 
 section
+
 open Real Filter Topology
 variable {E F : Type} [Finite E]
+
 private def fee (L : LocalModel B p) (S : Shape) (a c : Plane) (i : ι B) : ℝ :=
   Nat.card S.D * boseCost (dist a c) (-log (L.threshold i))
+
 private theorem tends_fee (L : LocalModel B p) (S : Shape) (a c : Plane) :
     Tendsto (fee L S a c) (U B) (𝓝 0) := by
   have h : Tendsto L.threshold (U B) (𝓝[>] 0) :=
@@ -251,9 +277,11 @@ private theorem good [Costs] (hs : 0 ≤ s) {ε : ℝ} (he : fee L S a c i ≤ �
       refine add_le_add le_rfl (Leg.atSite_mono ?_ _)
       exact ((closed_weighted ..).add (closed_weighted ..)).add_le
         (Leg.le_add_left ..) (weighted_sub_le S (int_scl L hs) _ _)
+
 end
 
 variable [Costs]
+
 theorem valid_query (hs : 0 ≤ s) : Valid L.series (L.queryBody S a c s) := by
   intro ε he
   filter_upwards [(tends_fee L S a c).eventually (gt_mem_nhds he)] with i hi using good hs hi.le
@@ -270,12 +298,14 @@ theorem res_query {J : Sector} (hs : 0 ≤ s) (h : J ≤ I) :
 
 variable {X : ι B → Type} [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable {A : ∀ i, Env (X i)} {f : ∀ i, X i → S.X (L.R i)}
+
 theorem realizes_query_body (hs : 0 ≤ s) (hf : ∀ᶠ i in U B, (A i).Typed I (f i)) :
     ((L.query I S a c s).read f : Read L.series A).Realizes
       (fun i => (L.queryBody S a c s i).comap (f i)) := by
   exact Probe.realizes_read_ofBody (valid_query hs) hf
 
 variable {x : ∀ i, X i → S.X (L.S i)}
+
 theorem realizes_tap_query (hs : 0 ≤ s) (hu : L.av u = Real.exp (-s))
     (hf : ∀ᶠ i in U B, (A i).Typed I (f i)) (hx : ∀ᶠ i in U B, ∀ z, S.map (L.π i) (x i z) = f i z)
     {Y : ι B → Type} {v : ∀ i, X i → Y i} (hv : ∀ᶠ i in U B, ∀ z w, v i z = v i w → x i z = x i w) :
@@ -341,4 +371,5 @@ theorem realizes_read_ask {x : ∀ i, X i → B}
       (fun i => (Leg.power L.lab (fun z => u * x i z)).atSite c) := by
   rw [← Read.realizes_add_tap_zero_iff x, ← bot_sup_eq ((L.ask I 0 c s).read _), ← Read.tap_zero x]
   exact realizes_tap_sup_read_ask hx hu hs
+
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

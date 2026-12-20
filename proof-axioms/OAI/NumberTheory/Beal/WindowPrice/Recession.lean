@@ -1,9 +1,14 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowPrice.Standard
 import Mathlib.Analysis.Convex.Continuous
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.WindowPrice
+
 open Cone OAI.NumberTheory.Transcendence.Arith
+
 /-- Affine simulation by labs at a given place and temperature. -/
 abbrev TestPrice.At {K : Type} [Field K] [NumberField K] (b : TestPrice K)
     (v : FinPlace K) (κ : ℝ) : Prop := b.Transfer (fun L : ScaledModel v κ => L.testPrice)
@@ -36,13 +41,16 @@ structure System (K : Type) [Field K] [NumberField K] where
       C.cost (t.discount κ) - C.cost t + κ * t.fee
 
 variable {K : Type} [Field K] [NumberField K] {κ : ℝ}
+
 theorem _root_.OAI.NumberTheory.Beal.ScaledModel.testPrice_at {v : FinPlace K}
     (L : ScaledModel v κ) : L.testPrice.At v κ :=
   TestPrice.transfer_of_eq L rfl
 
 namespace System
 variable (P : System K) {X : Type} [Finite X] [Nonempty X] {A : Env X} {t : Test K A}
+
 theorem C_transfer : P.C.At P.v₀ 0 := P.C_transfer'.reindex Subtype.val (fun _ => rfl)
+
 theorem pf_pure (h : 0 < κ) (s : Finset (FinPlace K)) (ht : t.Pure) :
     ∑ v ∈ s, v.place.weight * (P.C.cost t - (P.W v κ).cost t) ≤ κ * t.fee := by
   simpa [ht.discount] using P.pf h (ht.covered s)
@@ -55,9 +63,11 @@ theorem pf_single (v : FinPlace K) (h : 0 < κ) (ht : t.Pure) :
 theorem taps (v : FinPlace K) (h : 0 < κ) (ht : t.Taps) : (P.W v κ).cost t = P.C.cost t := by
   refine le_antisymm (P.dom v h ht.pure) ?_
   simpa [ht.fee] using P.pf_single v h ht.pure
+
 end System
 
 open Filter Topology
+
 /-- Candidate data for constructing a system. -/
 structure Frame (K : Type) [Field K] [NumberField K] where
   C : TestPrice K
@@ -70,6 +80,7 @@ structure Frame (K : Type) [Field K] [NumberField K] where
 
 namespace Frame
 variable (F : Frame K)
+
 lemma cold : F.C.At F.v₀ 0 := F.ice.reindex F.lab (fun _ => rfl)
 
 /-- The system properties at a single test. -/
@@ -94,6 +105,7 @@ lemma assemble (h : ∀ {X : Type} [Finite X] [Nonempty X] {A : Env X}
      pf := fun hk _ _ ht => (h _).pf hk ht }⟩
 
 variable {X Y : Type} [Finite X] [Nonempty X] [Finite Y] [Nonempty Y] {A : Env X} {E : Env Y}
+
 omit [NumberField K] [Finite X] [Nonempty X] in
 private lemma discount_zero (t : Test K A) : t.discount 0 = t := by
   induction t using Test.induct <;> simp_all
@@ -129,25 +141,35 @@ lemma ok_limit (t : Test K A) (t' : ℕ → Test K E) (h : ∀ n, F.OK (t' n)) (
     simpa using le_of_tendsto_of_tendsto' lhs
       ((hx.sub (price F.cold)).add_const (κ * t.fee)) fun n => by
         simpa only [← hfee n] using (h n).pf hk (hcov n s ht)
+
 end Frame
+
 end OAI.NumberTheory.Beal.WindowPrice
 
 namespace OAI.NumberTheory.Beal
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
+
 namespace WindowPrice
 open Filter
+
 variable {X : Type} {A : Env X}
+
 namespace TestPrice.At
+
 variable [Finite X] [Nonempty X] {b : TestPrice K} (hb : b.At v κ)
 include hb
+
 theorem cost_congr {t t' : Test K A} (h : ∀ L : ScaledModel v κ, t.read L = t'.read L) :
     b.cost t = b.cost t' := hb.eq (.cost t) (.cost t') fun L => L.testPrice_congr (h L)
 
 variable [pr : Profiles]
 include pr
+
 theorem cost_le {t t' : Test K A} (h : ∀ L : ScaledModel v κ, t.read L ≤ t'.read L) :
     b.cost t ≤ b.cost t' := hb.le (.cost t) (.cost t') fun L => L.testPrice_le (h L)
+
 theorem cost_le_of_ub {t t' : Test K A} {c : ℝ}
     (h : ∀ L : ScaledModel v κ, (t.read L).UB (t'.read L) (Asymptotic.const L.U c)) :
     b.cost t ≤ b.cost t' + c := by
@@ -158,6 +180,7 @@ theorem cost_zero : b.cost (0 : Test K A) = 0 := by
   simp [← Asymptotic.const_inj (u := L.U), L.const_testPrice]
 
 theorem cost_nonneg (t : Test K A) : 0 ≤ b.cost t := hb.cost_zero (A := A) ▸ hb.cost_le (by simp)
+
 theorem cost_mono {t t' : Test K A} (h : t ≤ t') : b.cost t ≤ b.cost t' := by
   obtain ⟨x, rfl⟩ := exists_add_of_le h
   exact hb.cost_le (by simp)
@@ -179,14 +202,17 @@ theorem cost_pi {ι : Type} [Fintype ι] {X : ι → Type}
   simp_all [map_sum, L.const_testPrice, Test.read_sum, Test.read_pull, Read.cost_pi]
 
 variable {Y : Type} [Finite Y] [Nonempty Y] {E : Env Y}
+
 theorem cost_iso {f : Y ≃ X} (hf : E.IsIso A f) (t : Test K A) :
     b.cost (t.pull hf.local) = b.cost t := by
   refine hb.eq (.cost (t.pull hf.local)) (.cost t) fun L => ?_
   rw [← Asymptotic.const_inj (u := L.U), L.const_testPrice, L.const_testPrice, Test.read_pull]
   exact Read.cost_comap (.of_forall fun _ => hf) _
+
 end TestPrice.At
 
 namespace Test
+
 /-- Keep commands and combine tops (or lower the tops).
 
 Typically `a` and `b` are weights summing to one, for convexity.
@@ -201,7 +227,9 @@ inductive Mix (a b : ℝ) : Test K A → Test K A → Test K A → Prop
 
 namespace Mix
 omit [NumberField K]
+
 variable {a b : ℝ}
+
 theorem sum {ι : Type*} {s : Finset ι} {x y z : ι → Test K A}
     (h : ∀ i ∈ s, Mix a b (x i) (y i) (z i)) :
     Mix a b (∑ i ∈ s, x i) (∑ i ∈ s, y i) (∑ i ∈ s, z i) := by
@@ -225,10 +253,12 @@ theorem refl (x : Test K A) (s : ℝ) : Mix (1-s) s x x x := by
 
 theorem pad_left (x : Test K A) : Mix 1 1 (x.scale 0) x x := by
   simpa using scale (a := 1) (b := 1) (r := 0) (s := 1) (t := 1) x (by ring)
+
 end Mix
 end Test
 
 variable [Finite X] [Nonempty X] {x y z : Test K A} {a s : ℝ}
+
 theorem Test.Mix.interp [L.WindowLaws] (h : Test.Mix (1-s) s x y z) (hs : s ∈ Set.Icc (0 : ℝ) 1) :
     Read.Interp s (x.read L) (y.read L) (z.read L) := by
   induction h with
@@ -239,8 +269,10 @@ theorem Test.Mix.interp [L.WindowLaws] (h : Test.Mix (1-s) s x y z) (hs : s ∈ 
 namespace TestPrice.At
 variable [Profiles] {b : TestPrice K} (hb : b.At v κ)
 include hb
+
 theorem mix (hs : s ∈ Set.Icc (0 : ℝ) 1) (h : Test.Mix (1-s) s x y z) :
     b.cost z ≤ (1-s)*b.cost x + s*b.cost y := hb.cost_interp hs fun L => h.interp L hs
+
 theorem continuous_cost {t : ℝ → Test K A} (ht : ∀ x y s, s ∈ Set.Icc (0 : ℝ) 1 →
       Test.Mix (1-s) s (t x) (t y) (t ((1-s)*x + s*y))) :
     Continuous (fun x => b.cost (t x)) := by
@@ -250,6 +282,7 @@ theorem continuous_cost {t : ℝ → Test K A} (ht : ∀ x y s, s ∈ Set.Icc (0
   have hs' : s ∈ Set.Icc (0 : ℝ) 1 := ⟨hs, by linarith⟩
   obtain rfl : a = 1-s := by linarith
   exact hb.mix hs' (ht x y s hs')
+
 end TestPrice.At
 
 theorem Test.read_scale_zero_of [L.WindowLaws] (hx : x.All (fun w => w.slope v κ = 0)) :
@@ -258,11 +291,14 @@ theorem Test.read_scale_zero_of [L.WindowLaws] (hx : x.All (fun w => w.slope v �
 
 theorem Test.Pure.read_scale_zero [L.WindowLaws] (hx : x.Pure) : (x.scale 0).read L = ⊥ :=
   Test.read_scale_zero_of L fun _ _ _ h => Win.slope_one (hx _ _ _ h).1
+
 theorem Test.read_scale_zero (L : ScaledModel v 0) [L.WindowLaws] (x : Test K A) :
     (x.scale 0).read L = ⊥ := Test.read_scale_zero_of L fun _ _ _ _ => Win.slope_zero _
 
 namespace System
+
 variable [Profiles] (P : System K)
+
 theorem C_scale_nonneg (ha : 0 ≤ a) (x : Test K A) : P.C.cost (x.scale a) = a * P.C.cost x := by
   rcases ha.eq_or_lt with rfl | h
   · rw [zero_mul]
@@ -274,6 +310,7 @@ theorem C_add_scale_zero (x y : Test K A) : P.C.cost (x + y.scale 0) = P.C.cost 
   P.C_transfer.cost_congr (by intro L; rw [Test.read_add, y.read_scale_zero, sup_bot_eq])
 
 variable (v)
+
 /-- Extrapolate with a pure test by absorbing the entire slope into the
 top at the lower end of each band. The fixed additional height vanishes
 after multiplication by the interpolation weight. -/
@@ -325,6 +362,7 @@ private theorem extrapolate {x y z : Test K A} (h : Test.Mix 1 1 x y z) (κ : �
 
 variable (hκ : 0 < κ)
 include hκ
+
 open scoped Topology in
 theorem recession {x y z : Test K A} (h : Test.Mix 1 1 x y z) :
     (P.W v κ).cost z ≤ (P.W v κ).cost x + P.C.cost y := by
@@ -366,6 +404,8 @@ theorem recession_add {s : ℝ} (hs : s ∈ Set.Icc (0 : ℝ) 1) {t : Test K A} 
   apply P.C_transfer.mix hs
   refine (Test.Mix.refl t s).add ?_
   simpa using (Test.Mix.scale (r := 1) (s := 0) (t := 1-s) (a := 1-s) (b := s) m (by ring))
+
 end System
 end WindowPrice
+
 end OAI.NumberTheory.Beal

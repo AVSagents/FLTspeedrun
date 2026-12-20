@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.Convex.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
@@ -8,10 +9,14 @@ import Mathlib.MeasureTheory.Integral.Layercake
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
+
 open Set Filter Real
 open scoped Topology
+
 section
+
 variable {F G : ℝ → ℝ} {x : ℝ}
+
 private theorem diff_of_sum (hF : ConvexOn ℝ univ F) (hG : ConvexOn ℝ univ G)
     (h : Differentiable ℝ (F + G)) : Differentiable ℝ F := by
   intro x
@@ -67,6 +72,7 @@ structure Radial (F : ℝ → ℝ) : Prop where
 
 theorem Radial.mono_deriv (h : Radial F) : Monotone (deriv F) :=
   fun _ _ => h.convex.monotoneOn_deriv (fun x _ => h.diff x) trivial trivial
+
 theorem Radial.cont_deriv (h : Radial F) : Continuous (deriv F) :=
   continuous_iff_continuousAt.mpr fun x =>
     deriv_limit (f := fun _ => F)
@@ -83,8 +89,10 @@ theorem Radial.deriv_zero (h : Radial F) (hx : x ≤ 0) : deriv F x = 0 :=
 private def cost (x : ℝ) := boseCost x 1
 private def q (x : ℝ) := exp (-x⁻¹)
 private def d (x : ℝ) := - log (1 - q x) + q x / (x * (1 - q x))
+
 private theorem gap (hx : 0 < x) : 0 < 1 - q x :=
   sub_pos.mpr (exp_lt_one_iff.mpr (neg_neg_of_pos (inv_pos.mpr hx)))
+
 private theorem dq (hx : 0 < x) : HasDerivAt q (q x * x⁻¹ ^ 2) x := by
   unfold q
   simpa using (hasDerivAt_inv hx.ne').neg.exp
@@ -165,12 +173,16 @@ theorem radial_of_convex (hz : ∀ x ≤ 0, F x = 0) (hF : ConvexOn ℝ univ F)
     (exp_le_exp.mpr hab)
   rw [r, r] at k
   linarith [mono_d hab]
+
 end
 
 open BoseDist Profile MeasureTheory
 open scoped ENNReal
+
 variable {F : ℝ → ℝ} {b s : ℝ}
+
 namespace Radial
+
 private theorem cdf_eq (h : Radial F) (x : ℝ) : cdf F x = deriv F x := by
   rw [cdf, dite_eq_left h.mono_deriv, Monotone.stieltjesFunction_eq]
   exact h.cont_deriv.continuousAt.continuousWithinAt.rightLim_eq
@@ -280,6 +292,7 @@ theorem integral_hinge (h : Radial F) (a : ℝ) (hb : 0 < b) (hs : 0 < s) :
 
 /-- Radial measure in the negative log frequency coordinate. For positive b. -/
 def ν (F : ℝ → ℝ) (b : ℝ) : Measure ℝ := (cdf F).measure.map (fun x => log (x / b))
+
 theorem zoom_eq (h : Radial F) (hb : 0 < b) : zoom F b = (ν F b).map (fun x => exp (-x)) := by
   rw [zoom, ite_eq_left hb, ν, Measure.map_map (by fun_prop) (by fun_prop)]
   apply Measure.map_congr
@@ -337,5 +350,7 @@ theorem zoom_le (h : Radial F) (b : ℝ) : zoom F b ≤ logHaar := by
     exact Measure.map_mono (h.ν_le hb) negExp_me.measurable
   · rw [zoom, ite_eq_right hb]
     exact bot_le
+
 end Radial
+
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

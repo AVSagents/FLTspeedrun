@@ -1,11 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Topology.Algebra.Ring.Real
 import Mathlib.Order.Zorn
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Tropical
+
 variable {A : Type*} [CommMonoid A] [SemilatticeSup A]
+
 class SupDistrib (A : Type*) [CommMonoid A] [SemilatticeSup A] : Prop where
   sup_mul (a b c : A) : (a ⊔ b) * c = a * c ⊔ b * c
+
 lemma SupDistrib.mul_sup [SupDistrib A] (a b c : A) : a * (b ⊔ c) = a * b ⊔ a * c := by
   rw [mul_comm, SupDistrib.sup_mul, mul_comm b, mul_comm c]
 
@@ -29,17 +35,22 @@ def IsPowerUnit (R : A → A → Prop) (u : A) : Prop := ∀ x, ∃ n : ℕ, R x
 def catalytic (R : A → A → Prop) (x y : A) : Prop := ∃ c, R (x * c) (y * c)
 
 variable {R : A → A → Prop} {u x y z a b : A}
+
 namespace Compatible
 variable (hR : Compatible R)
 include hR
+
 lemma refl (x) : R x x := hR.of_le le_rfl
+
 lemma mul_left (z) (h : R x y) : R (z * x) (z * y) := by
   rw [mul_comm z, mul_comm z]
   exact hR.mul_right _ h
 
 lemma mul (h : R x a) (g : R y b) : R (x * y) (a * b) :=
   hR.trans (hR.mul_right _ h) (hR.mul_left _ g)
+
 lemma le_mul_right (x y) : R x (x * y) := by simpa only [mul_one] using hR.mul_left x (hR.one_le y)
+
 lemma pow (n : ℕ) (h : R x y) : R (x ^ n) (y ^ n) := by
   induction n with
   | zero => rw [pow_zero, pow_zero]; exact hR.refl _
@@ -63,13 +74,17 @@ lemma powers_of_catalytic (hu : IsPowerUnit R u) (h : catalytic R x y) :
   obtain ⟨c, hc⟩ := h
   obtain ⟨k, hk⟩ := hu c
   exact ⟨k, fun n => hR.trans (hR.le_mul_right _ _) (hR.trans (hR.reuse hc n) (hR.mul_left _ hk))⟩
+
 end Compatible
 
 namespace IsPrice
 variable {v : A → ℝ} (hv : IsPrice R v)
 include hv
+
 lemma one : v 1 = 0 := by simpa using (hv.mul 1 1).symm
+
 lemma nonneg (hR : Compatible R) (x) : 0 ≤ v x := hv.one ▸ hv.mono (hR.one_le x)
+
 lemma pow (x) (n : ℕ) : v (x ^ n) = n * v x := by
   induction n with
   | zero => simp [hv.one]
@@ -77,10 +92,12 @@ lemma pow (x) (n : ℕ) : v (x ^ n) = n * v x := by
 
 lemma weaken {S : A → A → Prop} (h : S ≤ R) : IsPrice S v :=
   ⟨fun g => hv.mono (h _ _ g), hv.mul, hv.sup⟩
+
 lemma scale {c : ℝ} (hc : 0 ≤ c) : IsPrice R (fun x => c * v x) where
   mono h := mul_le_mul_of_nonneg_left (hv.mono h) hc
   mul x y := by rw [hv.mul, mul_add]
   sup x y := by rw [hv.sup, mul_max_of_nonneg _ _ hc]
+
 end IsPrice
 
 lemma isPrice_zero : IsPrice R (fun _ => 0) where
@@ -92,6 +109,7 @@ lemma isPrice_zero : IsPrice R (fun _ => 0) where
 
 structure CancelOrder (R : A → A → Prop) : Prop extends Compatible R where
   cancel {x y c : A} : R (x * c) (y * c) → R x y
+
 structure TotalOrder (R : A → A → Prop) : Prop extends CancelOrder R where
   total (x y : A) : R x y ∨ R y x
 
@@ -132,7 +150,9 @@ lemma Compatible.catalytic_cancelOrder [SupDistrib A] (hR : Compatible R) :
 
 /-- Impose comparison `a ≤ b`. -/
 def impose (R : A → A → Prop) (a b x y : A) : Prop := ∃ n : ℕ, R (x * b ^ n) (y * (a ⊔ b) ^ n)
+
 lemma le_impose : R ≤ impose R a b := fun _ _ h => ⟨0, by simpa⟩
+
 lemma Compatible.impose_self (hR : Compatible R) (a b) : impose R a b a b := by
   refine ⟨1, ?_⟩
   rw [pow_one, pow_one, mul_comm]
@@ -140,6 +160,7 @@ lemma Compatible.impose_self (hR : Compatible R) (a b) : impose R a b a b := by
 
 section Impose
 variable [SupDistrib A]
+
 lemma CancelOrder.imposed (hR : CancelOrder R) (a b) : CancelOrder (impose R a b) where
   toCompatible := hR.relax (fun n : ℕ => b^n) (fun n => (a ⊔ b)^n)
     (fun n => hR.pow n (hR.of_le le_sup_right)) ⟨0,pow_zero _,pow_zero _⟩
@@ -170,6 +191,7 @@ lemma CancelOrder.of_both (hR : CancelOrder R)
           hR.mul hn (hR.of_le (le_sup_left : a ≤ a ⊔ b))
       · simpa only [pow_succ', mul_comm, mul_assoc, mul_left_comm] using
           hR.mul hm (hR.of_le (le_sup_right : b ≤ a ⊔ b))
+
 end Impose
 
 /-- Forbidden comparisons are directed in the following sense: for any two there
@@ -240,6 +262,7 @@ lemma IsPowerUnit.mono {S} (hu : IsPowerUnit R u) (h : R ≤ S) : IsPowerUnit S 
 namespace TotalOrder
 variable (hR : TotalOrder R) (hu : IsPowerUnit R u) (hn : ¬ R u 1)
 include hR
+
 lemma bracket (hu : IsPowerUnit R u) (x) : ∃ m : ℕ, R (u ^ m) x ∧ R x (u ^ (m + 1)) := by
   obtain ⟨k, hk⟩ := hu x
   induction k with
@@ -251,12 +274,14 @@ lemma bracket (hu : IsPowerUnit R u) (x) : ∃ m : ℕ, R (u ^ m) x ∧ R x (u ^
     · exact ⟨k, h, hk⟩
 
 include hn
+
 lemma pow_reflect {m n : ℕ} (h : R (u ^ m) (u ^ n)) : m ≤ n := by
   by_contra! hnm
   have g := hR.trans (hR.pow_mono _ (show n + 1 ≤ m from hnm)) h
   exact hn (hR.cancel (c := u ^ n) (by rwa [one_mul, ← pow_succ']))
 
 include hu
+
 lemma slope (x) : ∃ p : ℝ, ∀ n : ℕ, 0 < n → ∀ m : ℕ,
     (R (u ^ m) (x ^ n) → m ≤ n * p) ∧ (R (x ^ n) (u ^ m) → n * p ≤ m) := by
   let s := {a : ℝ | ∃ n : ℕ, 0 < n ∧ ∃ m : ℕ, R (u ^ m) (x ^ n) ∧ a = m / (n:ℝ)}
@@ -306,6 +331,7 @@ lemma normalize : ∃ v, IsPrice R v ∧ v u = 1 := by
     · exact le_max_of_le_left (mono (hR.sup_le (hR.refl _) h))
   · obtain ⟨l, r⟩ := hv u 1 Nat.one_pos 1
     simpa using le_antisymm (r (hR.refl _)) (l (hR.refl _))
+
 end TotalOrder
 
 /-! ### Comparison -/
@@ -358,6 +384,7 @@ def Consistent (R : A → A → Prop) (L U : A → ℝ → Prop) : Prop :=
   ∀ ⦃x y p q⦄, L x p → U y q → R x y → p ≤ q
 
 variable {L U : A → ℝ → Prop} {c p : ℝ}
+
 lemma Constraints.pow (hC : Constraints L U) (h : L x p) (n : ℕ) : L (x ^ n) (n * p) := by
   induction n with
   | zero => simpa using hC.one
@@ -425,4 +452,5 @@ theorem Compatible.extend [SupDistrib A] (hR : Compatible R)
   refine (g (hC.pow hx n) (hC.upper (hC.pow hw _)) hr).trans ?_
   rw [Nat.cast_succ, add_mul, one_mul, ← hvw, ← hv.pow, ← hv.pow]
   exact add_le_add_left (hv.mono hl) _
+
 end OAI.NumberTheory.Transcendence.Tensor.Tropical

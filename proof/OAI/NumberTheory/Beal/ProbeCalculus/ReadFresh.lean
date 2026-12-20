@@ -1,8 +1,10 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadLogic
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type}
 variable {A : ∀ i, Env (X i)} {B : ∀ i, Env (Y i)} {C : ∀ i, Env (Z i)}
@@ -10,7 +12,9 @@ variable {I J K : Sector} {a b c : Plane} {s t : ι → Plane}
 variable {D : ι → Type} [∀ i, Finite (D i)] [∀ i, Nonempty (D i)]
 variable {H : ι → Type} [∀ i, Finite (H i)] [∀ i, Nonempty (H i)]
 variable {Γ : Ctx L D} {Δ : Ctx L H}
+
 abbrev grid (x : ∀ i, D i → X i) (y : ∀ i, H i → Y i) (i) (z : D i × H i) := (x i z.1, y i z.2)
+
 theorem Ctx.Assigns.prod {x : ∀ i, D i → X i} {y : ∀ i, H i → Y i}
     (hx : Γ.Assigns A x) (hy : Δ.Assigns B y) :
     (Γ.prod Δ).Assigns (fun i => (A i).prod (B i)) (grid x y) := by
@@ -21,13 +25,18 @@ theorem Ctx.Assigns.prod {x : ∀ i, D i → X i} {y : ∀ i, H i → Y i}
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable {R S T R' S' : Read L A} {d e : Asymptotic u}
 variable {x : ∀ i, D i → X i}
+
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
 variable {y : ∀ i, H i → Y i}
+
 namespace Read
+
 abbrev left (B : ∀ i, Env (Y i)) (R : Read L A) : Read L (fun i => (A i).prod (B i)) :=
   R.comap fun _ => Prod.fst
+
 abbrev right (A : ∀ i, Env (X i)) (S : Read L B) : Read L (fun i => (A i).prod (B i)) :=
   S.comap fun _ => Prod.snd
+
 end Read
 
 theorem Ctx.base_prod (L : Series u) (A : ∀ i, Env (X i)) (B : ∀ i, Env (Y i)) :
@@ -39,6 +48,7 @@ theorem Ctx.base_prod (L : Series u) (A : ∀ i, Env (X i)) (B : ∀ i, Env (Y i
 
 namespace Ctx
 open Read
+
 theorem eval_left (hx : Γ.Assigns A x) (hy : Δ.Assigns B y) (S : Read L A) :
     (Γ.prod Δ).eval (S.left B) (grid x y) = Γ.eval S x := by
   rw [left, eval_comap (hx.prod hy)]
@@ -57,10 +67,12 @@ theorem eval_sup_right (hx : Γ.Assigns A x) (hy : Δ.Assigns B y)
   let r i z := T.rep.f i (y i z)
   exact congrArg₂ _ (inc_prod_right _ _ _ r)
     ((Γ.prod_att_right Δ _ r).eval R (grid x (fun i z => y i z.1)))
+
 end Ctx
 
 namespace Read
 open Ctx
+
 theorem cost_on_prod (R : Read L (fun i => (A i).prod (B i))) :
     R.cost = ((base L A).prod (base L B)).eval R (grid (fun _ => id) (fun _ => id)) := by
   rw [cost, base_prod]; rfl
@@ -80,14 +92,18 @@ theorem cost_right (A : ∀ i, Env (X i)) (S : Read L B) : (S.right A).cost = S.
   have h := cost_prod (⊥ : Read L A) S
   rwa [left, comap_bot (Eventually.of_forall fun _ => Env.local_fst),
     bot_sup_eq, cost_bot, zero_add] at h
+
 end Read
 
 section Pi
+
 variable {κ : Type} [Fintype κ] {X : κ → ι → Type}
 variable [∀ j i, Finite (X j i)] [∀ j i, Nonempty (X j i)]
 variable {A : ∀ j i, Env (X j i)}
+
 abbrev ProbeRequest.pi (p : ∀ j, ProbeRequest L (X j)) : ProbeRequest L (fun i => ∀ j, X j i) :=
   ⟨_, Raw.pi (fun j => (p j).P), fun i x j => (p j).f i (x j)⟩
+
 theorem Ctx.base_pi (L : Series u) (A : ∀ j i, Env (X j i)) :
     base L (fun i => Env.pi (fun j => A j i)) =
       pi (fun j => base L (A j)) := by
@@ -97,6 +113,7 @@ theorem Ctx.base_pi (L : Series u) (A : ∀ j i, Env (X j i)) :
   exact tap_pi ..
 
 open World
+
 theorem Read.sup_pi (R : ∀ j, Read L (A j)) :
     (Finset.univ.sup (fun j => (R j).comap (fun _ x => x j)) :
       Read L (fun i => Env.pi (fun j => A j i))) =
@@ -116,12 +133,15 @@ theorem Read.cost_pi (R : ∀ j, Read L (A j)) :
         ∑ j, (R j).cost := by
   rw [sup_pi, cost, Ctx.eval_mk (Ctx.assigns_base ..), Ctx.base_pi]
   exact Ctx.inc_pi (fun j => Ctx.base L (A j)) (fun j => (R j).rep.P) (fun j => (R j).rep.f)
+
 end Pi
 
 /-! ### Decoupling and fresh variables -/
 
 namespace Ctx
+
 variable {R : Read L (fun i => (A i).prod (B i))} {S : Read L A} {T : Read L B}
+
 theorem eval_unlock (hx : Γ.Assigns A x) (hy : Δ.Assigns B y)
     (U : Read L B) (hs : S.left B ≤ R ⊔ U.right A) : Γ.eval S x ≤ (Γ.prod Δ).eval R (grid x y) := by
   -- Go high enough on the right that the advice is supplied.
@@ -166,10 +186,12 @@ theorem eval_decouple' (hx : Γ.Assigns A x) (hy : Δ.Assigns B y)
       Read.comap_comap (Eventually.of_forall fun _ => Env.local_fst) hf,
       Read.comap_comap (Eventually.of_forall fun _ => Env.local_snd) hf] at h
     exact h
+
 end Ctx
 
 namespace Read
 open Ctx
+
 theorem cost_decouple {S : Read L A} {T : Read L B} {R : Read L (fun i => (A i).prod (B i))}
     (ht : T.right A ≤ R) (D : Read L B) (hs : S.left B ≤ R ⊔ D.right A) :
     S.cost + T.cost ≤ R.cost := by
@@ -210,5 +232,7 @@ theorem bound_fresh {D : Read L A} {T : Read L B} {E : Read L (fun i => (A i).pr
     comap_sup (Eventually.of_forall fun _ => Env.local_fst) _ _
   rw [sup_right_comm, ← left_sup, ← left_sup, cost_left] at k
   exact le_trans (cost_decouple' le_sup_left D (ht.trans (sup_le_sup le_sup_right le_rfl))) k
+
 end Read
+
 end OAI.NumberTheory.Beal.ProbeCalculus

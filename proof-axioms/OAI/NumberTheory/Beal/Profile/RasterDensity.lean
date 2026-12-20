@@ -1,17 +1,24 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.RasterExpression
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.LocalModel.G
+
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {a b h k s t : ℝ} {f g : ℝ → ℝ} {c : B}
 variable {P R : L.Screen I S}
+
 section
+
 local notation "Q" => q L I S
 local notation "C" => Asymptotic.const (U B)
 local notation "ν" => L.μShape I S 1
+
 lemma bend_line : bend b k (line a h s) = line b a k ⊔ line b h (s + k) := by
   funext r
   rw [Pi.sup_apply]
@@ -60,6 +67,7 @@ structure Cert (a : ℝ) (f : ℝ → ℝ) (P : L.Screen I S) : Prop where
     ∀ᶠ b in atBot, Test a f P h s c k b
 
 variable [Bose]
+
 /-- At the low floor, the zero-score query has the same effect
 on the interval length as the tap at `a`. Approximate the former
 from below by small positive scores. -/
@@ -254,11 +262,14 @@ lemma Cert.pull (hf : Cert a f P)
     rw [Pi.sup_apply, bend_bend le_rfl hd.nonneg hr, add_comm k t]
     simp only [bend, add_div]
     grind
+
 end
 
 local notation "ν" => L.μShape I S 1
+
 section
 variable (μ : Measure ℝ) [Spectrum μ] {ε : ℝ}
+
 /-- If countably many witnesses cover a target profile from below in
 the pointwise-sup sense (overshooting is allowed), some finite supremum
 approximates it from below in defect. -/
@@ -379,6 +390,7 @@ lemma exists_lsc (hf : Radial a f) (hε : 0 < ε) :
     exact min_le_left ..
   · refine Spectrum.positive.mono fun r hr hlo => ?_
     rw [show g r = a from ite_eq_right hlo, he r hr ((not_lt.mp hlo).trans_lt hl'), sub_self]
+
 end
 
 lemma radial_tent (hs : 0 < s) : Radial a (line a b s ⊓ line a h (-s)) := by
@@ -389,6 +401,7 @@ lemma radial_tent (hs : 0 < s) : Radial a (line a b s ⊓ line a h (-s)) := by
   · exact fun _ _ => min_le_left ..
 
 variable [Bose]
+
 /-- Tent functions in inverse-frequency coordinates. -/
 lemma cert_tent (hs : 0 < s) : ∃ P : L.Screen I S, Cert a (line a b s ⊓ line a h (-s)) P := by
   obtain ⟨k, hk⟩ := exists_gt s
@@ -448,4 +461,5 @@ lemma cert_dense (hf : Radial a f) {ε : ℝ} (hε : 0 < ε) :
   obtain ⟨j, hj, ⟨c, h⟩, k⟩ := hp
   refine ⟨_, c, k, (cost_triangle ν hj hg hf).trans ?_⟩
   rwa [cost_of_le _ h, zero_add]
+
 end OAI.NumberTheory.Beal.LocalModel.G

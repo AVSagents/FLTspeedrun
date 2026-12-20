@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Sector
 import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Rigidity
@@ -13,9 +14,13 @@ the intermediate points trace geodesics.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.WireGeometry
+
 section
+
 open Set OAI.NumberTheory.Transcendence.Shared.SpectralBooks
+
 variable {I J : Type}
+
 public theorem IsPseudo.nonneg {d : Distance I} (h : IsPseudo d) (x y : I) : 0 ≤ d x y := by
   let := h.space
   exact @dist_nonneg I _ x y
@@ -28,6 +33,7 @@ public theorem Distance.of_pull_eq {d : Distance J} {e : Distance I} {f : I → 
   ∀ {J : Type} [Fintype J] [Nonempty J] (p : J → I), F.good (d.pull p)
 
 variable {F : Family}
+
 public theorem Local.laws {d : Distance I} (h : Local F d) : WireLaws d where
   self x := (F.laws (h ![x])).self 0
   comm x y := (F.laws (h ![x, y])).comm 0 1
@@ -48,6 +54,7 @@ public class Realizable (F : Family) : Prop where
       ∀ x y : X, ∀ t ∈ Icc (0 : ℝ) 1, ∃ z, Between dist x y z t
 
 variable [Fintype I] [Nonempty I]
+
 /-- In a Busemann space with fractions, they trace out geodesics. -/
 theorem geodesic_of_fraction {X : Type} [MetricSpace X] (hb : SectorBusemann X)
     (h : ∀ x y : X, ∀ t ∈ Icc (0 : ℝ) 1, ∃ z, SectorFraction x y z t) : IsGeodesic X := by
@@ -79,6 +86,7 @@ public theorem Family.realize (F : Family) [Realizable F] {d : Distance I} (hd :
       Local F (dist : Distance X) ∧ (∀ x y, dist (f x) (f y) = d x y) ∧ IsGeodesic X := by
   obtain ⟨X, _, f, hX, e, seg⟩ := Realizable.embed hd
   exact ⟨X, inferInstance, f, hX, e, geodesic_of_fraction hX.busemann seg⟩
+
 end
 
 /-!
@@ -96,13 +104,17 @@ The sector-to-linear-space argument follows in part the release's
 -/
 
 open Set Filter Topology OAI.NumberTheory.Transcendence.Shared.SpectralBooks
+
 variable {F : Family}
+
 def HasPlane (F : Family) : Prop := Local F (dist : Distance (EuclideanSpace ℝ (Fin 2)))
 
 /-! ## Sector geometry -/
 
 section Linear
+
 variable {E : Type} [NormedAddCommGroup E]
+
 theorem Local.shifted [NormedSpace ℝ E] (h : Local F (dist : Distance E)) :
     ShiftedCrossingCost E := by
   intro x y hx hy t u δ ht hu hl hr p m
@@ -115,6 +127,7 @@ theorem Local.shifted [NormedSpace ℝ E] (h : Local F (dist : Distance E)) :
   grind
 
 variable [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+
 theorem isometry_of_dim {E' : Type} [NormedAddCommGroup E'] [InnerProductSpace ℝ E']
     [FiniteDimensional ℝ E'] (h : Module.finrank ℝ E ≤ Module.finrank ℝ E') :
     Nonempty (E →ₗᵢ[ℝ] E') := by
@@ -147,6 +160,7 @@ theorem Local.acute (h : Local F (dist : Distance E)) (hn : ¬HasPlane F) (x y :
   have hp : 0 < e x * e y := by grind
   simp only [sq_abs]
   linarith only [hp]
+
 end Linear
 
 /-- Two consequences of realizing the lengths in a Euclidean sector. -/
@@ -189,6 +203,7 @@ theorem sector_N {E : Type} [AddCommGroup E] [Module ℝ E] [FiniteDimensional �
   · rw [hD t ht, hn, map_sub, map_smul]
 
 variable {X : Type} [MetricSpace X]
+
 theorem patch (h : Local F (dist : Distance X)) {C : Set (ℝ × ℝ)} (hc : (interior C).Nonempty)
     (H : ℝ × ℝ → X) (N : Seminorm ℝ (ℝ × ℝ)) (hN : ∀ x ∈ C, ∀ y ∈ C, dist (H x) (H y) = N (x-y)) :
     Local F (fun x y => N (x-y)) := by
@@ -232,9 +247,11 @@ theorem sector (h : Local F (dist : Distance X)) (g : IsGeodesic X)
 /-! ## Tightening a finite configuration -/
 
 variable {I : Type} [Fintype I] [Nonempty I] {d : Distance I}
+
 /-- Cannot shrink the metric preserving distances from o and the edge xy. -/
 def Tight (F : Family) (o x y : I) (d : Distance I) : Prop :=
   ∀ e : Distance I, F.good e → e ≤ d → e o = d o → e x y = d x y → e = d
+
 theorem tighten (hd : F.good d) (o x y : I) :
     ∃ e : Distance I, F.good e ∧ e ≤ d ∧ e o = d o ∧ e x y = d x y ∧ Tight F o x y e := by
   let K := Icc 0 d ∩ {e | F.good e ∧ e o = d o ∧ e x y = d x y}
@@ -252,6 +269,7 @@ theorem tighten (hd : F.good d) (o x y : I) :
   exact Finset.sum_lt_sum (fun _ _ => hle _ _) ⟨(i,j), Finset.mem_univ _, (hle i j).lt_of_ne hne⟩
 
 variable {o x y : I}
+
 /-- Tightness plus a saturated triangle forces exact radial scaling. -/
 theorem Tight.scaling (htg : Tight F o x y d) (hs : d o x + d o y = d x y)
     (h : Local F (dist : Distance X)) {p : I → X} (hp : ∀ i j, dist (p i) (p j) = d i j)
@@ -374,4 +392,5 @@ public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : N
   have hzw := hLe.triangle (some z) none (some w)
   rw [heq, hLe.comm (some z)] at hzw
   grind
+
 end OAI.NumberTheory.Transcendence.Tensor.WireGeometry

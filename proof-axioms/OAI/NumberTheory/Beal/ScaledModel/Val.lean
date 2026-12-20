@@ -1,12 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ScaledModel
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ScaledModel
 open OAI.NumberTheory.Transcendence.Arith NumberField Filter
 open scoped Topology
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ)
+
 /-- Zoomed valuation of a sequence lifted from the labs (depending on outer index). -/
 def Val (x : ∀ j, Z.R j) (d : ℝ) : Prop :=
   ∃ c : Z.I → Z.B,
@@ -30,6 +33,7 @@ lemma val_p : Z.Val (fun _ => v.resPrime.val) (κ * Real.log v.resPrime.val) := 
 lemma val_one : Z.Val (fun _ => 1) 0 := by simpa using Z.val_glob one_ne_zero
 
 variable {Z} {x y : ∀ j, Z.R j} {d e : ℝ}
+
 lemma Val.nonneg (hx : Z.Val x d) : 0 ≤ d := by
   obtain ⟨c, hc, _, ht⟩ := hx
   exact ge_of_tendsto ht (hc.mono fun i hi => mul_nonneg (Z.b_pos i).le <|
@@ -55,4 +59,5 @@ lemma Val.pow (hx : Z.Val x d) (n : ℕ) : Z.Val (fun j => x j ^ n) (n * d) := b
   induction n with
   | zero => simpa using Z.val_one
   | succ n ih => simpa [pow_succ, add_mul] using ih.mul hx
+
 end OAI.NumberTheory.Beal.ScaledModel

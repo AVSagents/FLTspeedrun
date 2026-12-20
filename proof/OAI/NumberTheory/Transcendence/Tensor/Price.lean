@@ -1,11 +1,14 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Algebra.BigOperators.Finprod
 public import Mathlib.Algebra.Ring.Defs
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
+
 @[expose] public noncomputable section
+
 /-!
 # Layouts for finite tensors
 
@@ -29,7 +32,9 @@ This file gives the definitions including restrictions and some basic API.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor
+
 section
+
 structure Layout (S X : Type) where
   rel : S → X → X → Prop
   equivalence (s : S) : Equivalence (rel s)
@@ -37,7 +42,9 @@ structure Layout (S X : Type) where
   glue : ∀ (_ : X) (f : S → X), ∃ x, ∀ s, rel s x (f s)
 
 variable {S S' X Y Z I K : Type}
+
 namespace Layout
+
 @[ext]
 theorem ext {L M : Layout S X} (h : ∀ s x y, L.rel s x y ↔ M.rel s x y) : L = M := by
   have : L.rel = M.rel := by funext s x y; exact propext (h s x y)
@@ -45,8 +52,10 @@ theorem ext {L M : Layout S X} (h : ∀ s x y, L.rel s x y ↔ M.rel s x y) : L 
 
 @[simp, refl]
 theorem refl (L : Layout S X) (s : S) (x : X) : L.rel s x x := (L.equivalence s).refl x
+
 theorem symm (L : Layout S X) {s : S} {x y : X} (h : L.rel s x y) : L.rel s y x :=
   (L.equivalence s).symm h
+
 theorem trans (L : Layout S X) {s : S} {x y z : X}
     (h : L.rel s x y) (k : L.rel s y z) : L.rel s x z := (L.equivalence s).trans h k
 
@@ -112,11 +121,15 @@ def map (L : Layout S X) (f : S → S') : Layout S' X where
     exact ⟨y, fun t s e => e ▸ hy s⟩
 
 abbrev pow (L : Layout S X) (n : ℕ) : Layout S (Fin n → X) := pi (fun _ => L)
+
 abbrev wire (s t : S) (X : Type) := (atom s X).prod (atom t X)
+
 abbrev triple (s t u : S) (X : Type) := (atom s X).prod (wire t u X)
+
 abbrev shared (f : I → S) (X : Type) := pi (fun i => atom (f i) X)
 
 variable (L : Layout S X) (M : Layout S Y)
+
 @[simp]
 theorem rel_prod (s : S) (a b : X × Y) :
     (L.prod M).rel s a b ↔ L.rel s a.1 b.1 ∧ M.rel s a.2 b.2 := Iff.rfl
@@ -132,7 +145,9 @@ theorem rel_comap (e : Y ≃ X) (s : S) (a b : Y) :
 @[simp]
 theorem rel_map (f : S → S') (t : S') (x y : X) :
     (L.map f).rel t x y ↔ ∀ s, f s = t → L.rel s x y := Iff.rfl
+
 def supp : Set S := {s | ∃ x y, ¬ L.rel s x y}
+
 theorem rel_of_notMem {s : S} (h : s ∉ L.supp) (x y : X) : L.rel s x y :=
   Classical.byContradiction fun hn => h ⟨x,y,hn⟩
 
@@ -153,33 +168,42 @@ linear maps to `T`. For finite formats (as intended) `∑ᶠ` is just `∑`.
 Using `∑ᶠ` keeps this definition independent of choices of `Fintype`s. -/
 def Res (L : Layout S X) [CommSemiring K] (T : X → K) (M : Layout S Y) (U : Y → K) : Prop :=
   ∃ f : X × Y → K, (L.prod M).Pure f ∧ ∀ y, U y = ∑ᶠ x, T x * f (x,y)
+
 theorem res_iff [Fintype X] [CommSemiring K] (T : X → K) (U : Y → K) :
     L.Res T M U ↔ ∃ f : X × Y → K, (L.prod M).Pure f ∧ ∀ y, U y = ∑ x, T x * f (x,y) := by
   simp only [Res, finsum_eq_sum_of_fintype]
+
 end Layout
 
 /-! ## Tensor products -/
 
 def tmul [Mul K] (T : X → K) (U : Y → K) : X × Y → K := fun p => T p.1 * U p.2
+
 def tpi [Fintype I] {A : I → Type} [CommMonoid K] (T : ∀ i, A i → K) : (∀ i, A i) → K :=
   fun x => ∏ i, T i (x i)
+
 abbrev tpow [CommMonoid K] (T : X → K) (n : ℕ) : (Fin n → X) → K := tpi (fun _ => T)
+
 @[simp] theorem tmul_apply [Mul K] (T : X → K) (U : Y → K) (p : X × Y) :
     tmul T U p = T p.1 * U p.2 := rfl
+
 @[simp] theorem tpi_apply [Fintype I] {A : I → Type} [CommMonoid K]
     (T : ∀ i, A i → K) (x : ∀ i, A i) : tpi T x = ∏ i, T i (x i) := rfl
+
 theorem tpow_apply [CommMonoid K] (T : X → K) (n : ℕ) (x : Fin n → X) :
     tpow T n x = ∏ i, T (x i) := rfl
 
 /-! ## Shared labels -/
 
 open Classical
+
 def wire (X K : Type) [Zero K] [One K] : X × X → K := fun p => if p.1 = p.2 then 1 else 0
 
 /-- Diagonal across the indices `I`. For empty `I` we set this to 1
 (even when the label set is empty). -/
 def shared (I X K : Type) [Zero K] [One K] : (I → X) → K :=
   fun p => if ∀ i j, p i = p j then 1 else 0
+
 end
 
 /-!
@@ -193,9 +217,11 @@ proved directly for flat profiles.
 abbrev Plane := EuclideanSpace ℝ (Fin 2)
 
 variable {S X : Type}
+
 /-- Format size in bits. For empty (or infinite) types this defaults to 0. -/
 def bits (X : Type) : ℝ := Real.logb 2 (Nat.card X)
 
 /-- Half the perimeter. -/
 def perim3 [Dist S] (a b c : S) := (dist a b + dist b c + dist c a)/2
+
 end OAI.NumberTheory.Transcendence.Tensor

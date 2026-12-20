@@ -23,7 +23,9 @@ the routing and its area formula.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
+
 variable {V : Type} {G : Map V}
+
 theorem list_sum_pair {α : Type} (l : List α) (x y : α → ℚ) :
     (l.map (pair x y)).sum = ((l.map x).sum, (l.map y).sum) := by
   induction l with
@@ -59,6 +61,7 @@ theorem Routing.openLift {l : List (Dart V)} (r : G.Routing l) (hl : l.Nodup) : 
     r.area_eq _ _ hx hy⟩
 
 open Equiv Equiv.Perm Euler
+
 private theorem tour [Fintype V] (conn : G.Preconn) (a : Dart V) :
     ∃ (n : ℕ) (e : Fin (n+1) ≃ Dart V) (σ : Perm (Dart V)),
       (∀ i, e (i+1) = σ (e i)) ∧ ∀ d,
@@ -76,8 +79,12 @@ private theorem tour [Fintype V] (conn : G.Preconn) (a : Dart V) :
     have hd := hσ d
     have hf := hσ (G.flip d)
     rw [G.flip_flip] at hf
-    have := σ.injective.ne (a₁ := d) (a₂ := G.flip d)
-    grind
+    -- The two images cannot coincide unless the dart is fixed by the flip.
+    rcases hd with left | right
+    · refine .inl ⟨left, hf.elim id fun h => ?_⟩
+      exact h.trans (congrArg rot (σ.injective (left.trans h.symm)))
+    · refine .inr ⟨right, hf.elim (fun h => ?_) id⟩
+      exact h.trans (congrArg rot (σ.injective (h.trans right.symm)))
   have closed d (hd : σ.SameCycle a d) : σ.SameCycle a (G.flip d) := by
     by_contra he
     let τ := σ * swap d (G.flip d)
@@ -199,7 +206,12 @@ theorem exists_routing [Finite V] (conn : G.Preconn)
       simpa only [hσ.1,hσ.2,grad x hx,z,ite_eq_right h,ite_eq_right h'] using
         And.intro (delta x hx d) (delta x hx (G.flip d))
     · right; intro x hx
-      grind
+      -- Off the boundary the potential is constant along each tour step.
+      have step d (hd : ¬p d) : c (σ d) x = c d x := by
+        apply sub_eq_zero.mp
+        rw [delta x hx, z, ite_eq_right hd]
+      rw [← grad x hx, ← grad x hx, ← hσ.2, ← hσ.1, step _ h', step _ h]
+      exact ⟨rfl, rfl⟩
   have flow x (hx : (l.map x).sum = 0) : G.Flow l (R x) := by
     constructor
     · intro v
@@ -225,15 +237,18 @@ theorem exists_routing [Finite V] (conn : G.Preconn)
   by_cases h : p (e i)
   · simp [g, z, h, agree x _ h, agree y _ h]
   · simp [z,h]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 theorem HasOpenLift.assemblyStep : HasOpenLift where
   order G h S fixed := by
     obtain ⟨l,hl,mem,⟨r⟩⟩ := Map.exists_routing h S fixed
     refine ⟨l.length, l.get, hl.injective_get, ?_, ?_⟩
     · simp [mem]
     · simpa only [List.ofFn_get] using r.openLift hl
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
 /-! ## Contraction lemma
@@ -244,9 +259,12 @@ bound (`Limited`) passes to the contracted graph with an appropriate choice
 of cyclic words. -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
+
 variable {V I : Type}
+
 def Skew (x : I → I → ℚ) : Prop := ∀ i j, x j i = -(x i j)
 def Balanced (l : I → List I) (x : I → I → ℚ) : Prop := ∀ i, ((l i).map (x i)).sum = 0
+
 def LowRank [Fintype I] (l : I → List I) (k : ℕ) : Prop :=
   ∃ r : (I → I → ℚ) →ₗ[ℚ] (Fin k → ℚ), ∀ (x y : I → I → ℚ),
     Skew x → Skew y → Balanced l x → Balanced l y → r x = 0 →
@@ -291,7 +309,7 @@ theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited
   let tgt (i) (d : Dart (W i)) := p (G.flip (emb i d)).1
   have src (i) (d) : p (emb i d).1 = i := d.1.property
   have arc (i d) (hd : use (emb i d)) : (i, tgt i d) ∈ G.arcs p s := by
-    grind
+    simpa only [src] using hu _ hd
   have ne (i d) (hd : use (emb i d)) : tgt i d ≠ i :=
     ((mem_arcs ..).mp (arc _ _ hd)).2.2.1.symm
   have fixed (i d) (nd : tgt i d ≠ i) : (H i).flip d = d :=
@@ -310,7 +328,9 @@ theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited
     exact Prod.ext (Subtype.ext (congrArg Prod.fst same)) (congrArg (fun d : Dart V => d.2) same)
   · intro i j
     constructor
-    · grind
+    · intro h
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp h
+      exact arc i d ((mem i d).mp hd)
     · intro h
       obtain ⟨d,⟨hd,eq,eq'⟩,_⟩ := he i j h
       exact List.mem_map.mpr ⟨(⟨d.1,eq⟩, d.2), (mem _ _).mpr hd, eq'⟩
@@ -360,6 +380,7 @@ theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited
       funext d
       simp [pair,restrict]
     _ = _ := totalArea_eq _
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
 
 /-! ## Simple minor edge bound
@@ -383,7 +404,9 @@ length after averaging over colors.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
+
 variable {I : Type}
+
 private def slots (c : I → Fin 3) (i : I) : List I → ℕ
   | [] => 0
   | [_] => 0
@@ -398,8 +421,10 @@ private theorem slots_vanish (c : I → Fin 3) (i : I) (h : c i ≠ 0) :
 
 
 section
+
 variable [Fintype I] [DecidableEq I]
 open Finset
+
 private theorem colors_count (i a b : I) (ia : i ≠ a) (ib : i ≠ b) (ab : a ≠ b) :
     Fintype.card (I → Fin 3) ≤
       27 * (∑ c : I → Fin 3, if c i = 0 ∧ c a = 1 ∧ c b = 2 then 1 else 0) := by
@@ -428,6 +453,7 @@ private theorem slots_many (i : I) : ∀ l : List I, l.Nodup → i ∉ l →
     have prev := slots_many i l nod.2.2 hi.2.2
     simp only [List.length_cons, slots, sum_add_distrib]
     linarith [colors_count i a b hi.1 hi.2.1 nod.1.1]
+
 end
 
 private structure RowOk (c : I → Fin 3) (l : List I) {n : ℕ}
@@ -510,6 +536,7 @@ private def checks (s : Finset I) (l : I → List I) : (I → I → ℚ) →ₗ[
   map_smul' _ _ := funext fun _ => List.sum_map_mul_left ..
 
 variable [Fintype I]
+
 private theorem slot_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).Nodup)
     (off : ∀ i ∉ s, l i = []) (k : ℕ) (low : LowRank l k) (c : I → Fin 3) :
     ∑ i, slots c i (l i) ≤ s.card + s.card + k := by
@@ -568,6 +595,7 @@ private theorem slot_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).
     (fun _ _ => sq_nonneg _)).mp hi j (Finset.mem_univ _))
 
 open Finset
+
 theorem length_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).Nodup) (hloop : ∀ i, i ∉ l i)
     (off : ∀ i ∉ s, l i = []) (k : ℕ) (low : LowRank l k) :
     ∑ i, (l i).length ≤ 200*(s.card + k) := by
@@ -580,10 +608,13 @@ theorem length_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).Nodup)
     (sum_le_sum_of_subset s.subset_univ).trans (slot_bound s l hn off k low c)
   rw [sum_const, card_univ, smul_eq_mul] at hi
   grind only
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Finset Map
+
 theorem SparseGenus.assemblyStep : SparseGenus where
   sparse := by
     intro V _ G k hg I _ p hp s
@@ -603,4 +634,5 @@ theorem SparseGenus.assemblyStep : SparseGenus where
             ext j; simpa only [mem_filter, mem_univ, true_and, List.mem_toFinset]
               using (mem i j).symm,
           List.toFinset_card_of_nodup (nod i), Nat.cast_id]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

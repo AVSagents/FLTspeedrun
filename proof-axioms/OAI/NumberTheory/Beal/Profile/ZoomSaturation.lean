@@ -1,12 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.Definitions
 public import OAI.NumberTheory.Beal.ScaledModel.Val
 public import OAI.NumberTheory.Beal.Profile.Saturation
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal
+
 /-- Profile rules are derived directly from Bose, uniformly in the scaled model. -/
 class Profiles : Prop where
   bose : Bose
+
 abbrev ScaledModel.WindowLaws {K : Type} [Field K] [NumberField K]
     {v : OAI.NumberTheory.Transcendence.Arith.FinPlace K} {κ : ℝ} (_Z : ScaledModel v κ) := Profiles
 
@@ -15,25 +20,32 @@ open OAI.NumberTheory.Beal.LocalModel.G LocalModel Cone Profile ProbeCalculus Me
 open Set
 open OAI.NumberTheory.Transcendence.Arith
 open scoped Topology ENNReal
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ)
 variable {I J : Sector} {S : Shape} {a b : ℝ} {f g : ℝ → ℝ}
+
 /-- Profile in physical frequencies. -/
 abbrev phys (i : Z.I) (f : ℝ → ℝ) (r : ℝ) : ℝ := f (Z.b i * r)
+
 lemma radial (hf : Radial a f) (i : Z.I) : Radial a (phys Z i f) := hf.dilate (Z.b_pos i)
 
 /-- The inner stage. -/
 abbrev frame (i : Z.I) (I : Sector) (S : Shape) (a : ℝ) (f : ℝ → ℝ) : (Z.lab i).Screen I S :=
   (Z.lab i).raster I S a (phys Z i f)
+
 lemma win : Z.win I S a f = Probe.pack Z.u (fun i => frame Z i I S a f) := Z.win_def ..
+
 lemma view {D : Cut} :
     Z.view D S a f =
       Probe.pack Z.u (fun i => (Z.lab i).layer D S a (phys Z i f)) := by
   rw [ScaledModel.view, win, ← Probe.pack_focus _ _ _ D.le]
 
 abbrev ν (i : Z.I) (I : Sector) (S : Shape) : Measure ℝ := (Z.lab i).μShape I S (Z.b i)
+
 attribute [local instance] Profiles.bose
 variable [Profiles]
+
 lemma map (i : Z.I) : Measure.map (fun r => Z.b i * r) ((Z.lab i).μShape I S 1) = ν Z i I S := by
   rw [ν, μShape, Measure.map_sum (by fun_prop)]
   congr 1; ext1
@@ -58,6 +70,7 @@ lemma tendsto_ν (I : Sector) (S : Shape) (hf : Integrable f logHaar) :
   exact Bose.tends_μ _ _ (Z.tendsto_b.atTop_div_const (by exact_mod_cast S.pos d)) hf
 
 variable {Z}
+
 lemma win_const : Z.win I S a (fun _ => a) = Probe.tap (up a) := by
   simp [win, frame, raster_const, Probe.pack_tap]
 
@@ -124,10 +137,13 @@ lemma win_hinge {s : ℝ} (hs : 0 < s) :
       Probe.pack Z.u (fun i => (Z.lab i).query I S (up a) (up b) (s / Z.b i)) := by
   simp_rw [Z.win_def, ← div_div]
   exact Probe.pack_congr (.of_forall fun i => raster_line (div_pos hs (Z.b_pos i)))
+
 end ScaledModel.Zooming
+
 end OAI.NumberTheory.Beal
 
 namespace OAI.NumberTheory.Beal.ScaledModel.Zooming
+
 open OAI.NumberTheory.Beal.LocalModel.G LocalModel Cone Profile ProbeCalculus MeasureTheory Filter
 open Set
 open OAI.NumberTheory.Transcendence.Arith
@@ -135,15 +151,20 @@ open scoped Topology ENNReal
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ)
 variable {I J : Sector} {S : Shape} {a b : ℝ} {f g : ℝ → ℝ}
+
 section
+
 lemma phys_dilate (i : Z.I) (d : ℝ) :
     phys Z i (fun r => f (d * r)) = fun r => phys Z i f (d * r) := by grind
+
 lemma pull (T : Shape) (g : ∀ j, T.X (Z.R j) →+ S.X (Z.R j)) :
     (Z.win I S a f).pull (up a) g =
       Probe.pack Z.u (fun i => (frame Z i I S a f).pull (up a) (fun j => g (i, j))) := by
   rw [win, Probe.pack_pull]
+
 attribute [local instance] Profiles.bose
 variable {Z} [Profiles] {T V : Shape} {m n : ℕ}
+
 lemma win_pull_unary_le (hf : Radial a f) (g : Shape.Unary m n S T) (hm : 0 < m) (hn : 0 < n) :
     (Z.win I T a f).pull (up a) (fun _ => g.f) ≤
       Z.win I S a (fun r => f ((n : ℝ) / m * r)) := by
@@ -166,6 +187,7 @@ lemma win_pull_bilin_le (hf : Radial a f) (g : Shape.Bilin S T V) (c : ∀ j, S.
   exact Probe.pack_mono (.of_forall fun i => H.raster_pull_bilin_le (radial Z hf i) g _)
 
 variable (Z)
+
 /-- Continuity of tilt: the test function `1/r`, restricted away from zero,
 is log-integrable, so we can directly use convergence of measures to
 bound the defect. -/
@@ -208,6 +230,7 @@ lemma pack_bend_le (hf : Radial a f) {k l : Z.I → ℝ}
     exact max_le (sub_nonpos.mpr (le_max_left ..)) le_rfl
 
 variable {Z}
+
 lemma win_pull_scale (hf : Radial a f) {c d} (hc : Z.Val c d) :
     (Z.win I S a f).pull (up a) (fun j => S.scale (c j)) =
       Z.win I S a (fun r => max a (f r - d / r)) := by
@@ -236,9 +259,11 @@ lemma win_pull_scale (hf : Radial a f) {c d} (hc : Z.Val c d) :
   intro _
   exact ⟨fun h => h.congr (hi.mono fun j hj => by rw [sc, ← hj]),
     fun h => h.congr (hi.mono fun j hj => by rw [sc, ← hj])⟩
+
 end
 
 section
+
 variable {D : Cut} {h : ℝ → ℝ} {T V : Shape}
 variable {X : Z.ι → Type} [∀ j, Finite (X j)] [∀ j, Nonempty (X j)]
     {A : ∀ j, Env (X j)} {x : ∀ j, X j → S.X (Z.R j)}
@@ -252,9 +277,12 @@ lemma read_view (hx : ∀ᶠ j in Z.U, (A j).Typed D.I (x j)) :
     ((Z.view D S a f).read x : Read Z.series A) =
       Read.pack Z.u (fun i => (((Z.lab i).layer D S a (phys Z i f)).read (fun j => x (i, j)) :
         Read _ (fun j => A (i, j)))) := by rw [view, Read.pack_read _ (Z.eventually_iff.mp hx)]
+
 attribute [local instance] Profiles.bose
 variable [Profiles]
+
 variable {Z}
+
 /-- Joint price convexity through pointwise profile interpolation. -/
 lemma interp_view {c : Cut} {m t : ℝ} (hf : Radial a f) (hg : Radial b g) (hh : Radial m h)
     (_ht : t ∈ Set.Icc 0 1) (hle : ∀ r, 0 < r → h r ≤ (1 - t) * f r + t * g r)
@@ -267,6 +295,7 @@ lemma interp_view {c : Cut} {m t : ℝ} (hf : Radial a f) (hg : Radial b g) (hh 
       (fun _ hr => hle _ (mul_pos (Z.b_pos i) hr)) hi)
 
 variable (Z)
+
 /-!
 To transport a rule `Has input → Has output` (or binary variant),
 pack a Reading inequality, then infer the rule in the zoomed world
@@ -276,6 +305,7 @@ inputs be at nonnegative temperature.
 -/
 
 variable {W : World Z.series}
+
 lemma assign (hf : Radial a f) (ha : 0 ≤ a) {x : W.Val (fun j => S.X (Z.R j))}
     (hx : W.Has (Z.win I S a f) x) : W.Assigns (fun _ => Env.atom I _) x := by
   rw [World.assigns_atom, ← World.has_tap, ← up_zero]
@@ -286,6 +316,7 @@ variable {u v' : ℝ} (hf : Radial u f) (hg : Radial v' g) (hh : Radial a h)
     (hu : a ≤ u) (hv : a ≤ v') (hI : I ≤ D.I) (hJ : J ≤ D.I) (he : EnergyLe I J D.J f g h)
     (β : Shape.Bilin S T V)
 include hf hg hh hu hv hI hJ he
+
 lemma has_bilin (ha : 0 ≤ a) {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fun j => T.X (Z.R j))}
     (hx : W.Has (Z.win I S u f) x) (hy : W.Has (Z.win J T v' g) y) :
     W.Has (Z.view D V a h) (fun j ω => β.f (x j ω) (y j ω)) := by
@@ -309,6 +340,7 @@ lemma has_bilin (ha : 0 ≤ a) {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fu
   exact (hr ⟨⟨ht, hx⟩, ht, hy⟩).2
 
 variable {Z}
+
 /-- Profile product rule. -/
 lemma has_view_bilin_mixed {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fun j => T.X (Z.R j))}
     (hx : W.Has (Z.win I S u f) x) (hy : W.Has (Z.win J T v' g) y) :
@@ -320,15 +352,19 @@ lemma has_view_bilin_mixed {x : W.Val (fun j => S.X (Z.R j))} {y : W.Val (fun j 
   exact has_bilin Z (hf.shift _) (hg.shift _) (hh.shift _)
     (by gcongr) (by gcongr) hI hJ (he.add (.const _)) β (by simp) hx hy
 end
+
 end
 
 open Saturation
+
 variable {F : Type} [Finite F] [Nonempty F] {s : Set ℝ} {q : ℕ} {t : ℝ}
+
 attribute [local instance] Profiles.bose
 variable [Profiles]
 variable (hs : IsBand s) (hq : ∃ n : ℕ, 0 < n ∧ q = v.resPrime.val ^ n)
     (hc : Covers q s) (l : Z.I → F → Z.B)
 include hs hq hc
+
 theorem read_sat (hl : ∀ᶠ i in Z.u, Labels (Z.lab i) q (l i)) :
     (Read.tap (up t) (fun _ => id) : Read Z.series (fun _ => Env.atom I F)) ≤
       (Z.win I .id 0 (rise 0 t s)).read (fun j x => Z.red j (l j.1 x)) := by
@@ -355,6 +391,7 @@ theorem read_sat (hl : ∀ᶠ i in Z.u, Labels (Z.lab i) q (l i)) :
   exact ⟨n, mem_preimage.mpr (by rwa [← mul_div_assoc])⟩
 
 variable {Z}
+
 /-- Reading one logarithmic period taps residue labels. -/
 theorem at_of_win (hl : ∀ᶠ i in Z.u,
       (∀ x, l i x ∈ (Z.lab i).O) ∧
@@ -372,4 +409,5 @@ theorem at_of_win (hl : ∀ᶠ i in Z.u,
   rw [World.sees_tap, World.sees_read (Eventually.of_forall fun _ => Env.typed_atom),
     World.assigns_atom] at hw
   exact (hw ⟨⟨hy.of_factors hi, hz.of_factors hi⟩, hx⟩).2
+
 end OAI.NumberTheory.Beal.ScaledModel.Zooming

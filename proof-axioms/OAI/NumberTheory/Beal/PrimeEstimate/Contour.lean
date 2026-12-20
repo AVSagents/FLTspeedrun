@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.PrimeEstimate.Inversion
 public import OAI.NumberTheory.Beal.PrimeEstimate.Strip
 import Mathlib.Analysis.Complex.CauchyIntegral
@@ -9,13 +10,15 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 
 noncomputable section
 open Complex MeasureTheory Set
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 lemma shifted {a b T M : ℝ} (hab : a ≤ b) (hw : b-a ≤ T) (hM : 0 ≤ M) (f : ℂ → ℂ)
     (hd : ∀ s : ℂ, s.re ∈ Icc a b → |s.im| ≤ T → DifferentiableAt ℂ f s)
     (hb : ∀ s : ℂ, s.re ∈ Icc a b → |s.im| ≤ T → (s.re = a ∨ |s.im| = T) → ‖f s‖ ≤ M) :
     ‖∫ t in Ioc (-T) T, f ⟨b,t⟩‖ ≤ 4 * T * M := by
-  have hT : 0 ≤ T := by linarith
-  have ht : -T ≤ T := by linarith
+  have hT : 0 ≤ T := by grind => linarith
+  have ht : -T ≤ T := by grind => linarith
   let h (y : ℝ) := ∫ x in a..b, f ⟨x,y⟩
   let v (x : ℝ) := ∫ y in -T..T, f ⟨x,y⟩
   have he : h (-T) - h T + I * v b - I * v a = 0 := by
@@ -53,13 +56,14 @@ lemma tail {T B : ℝ} (hT : 0 < T) (hB : 0 ≤ B) (f : ℝ → ℂ) (hf : ∀ v
   rw [integral_const_mul, mul_comm 2, mul_div_assoc]
   apply mul_le_mul_of_nonneg_left _ hB
   have he := integral_add_compl (s := Ioc (-T) T) measurableSet_Ioc integrable_inv_one_add_sq
-  rw [integral_univ_inv_one_add_sq,← intervalIntegral.integral_of_le (by linarith),
+  rw [integral_univ_inv_one_add_sq,← intervalIntegral.integral_of_le (by grind => linarith),
     integral_inv_one_add_sq,Real.arctan_neg] at he
   have h := Real.arctan_le_self (inv_pos.mpr hT).le
   rw [Real.arctan_inv_of_pos hT] at h
   grind
 
 variable {L x b : ℝ}
+
 lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
     (hb' : b ≤ 1 + width L) (hr : (b-1)*x ≤ 1) (hl : 100*L ≤ width L*x) :
     ‖∫ t in Ioc (-height L) (height L), integrand x ⟨b,t⟩‖ ≤
@@ -67,7 +71,7 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
   have hw := h.width_pos
   have hw' := h.width_le
   have hL := h.one
-  apply shifted (a := 1 - width L) (by linarith) (by linarith [h.height]) (by positivity)
+  apply shifted (a := 1 - width L) (by grind => linarith) (by linarith [h.height]) (by positivity)
   · intro s hs hi
     have hd := (D_strip h hs.1 (hs.2.trans hb') hi).1
     have hn : s ^ 2 ≠ 0 := pow_ne_zero _ (line_ne (by linarith [hs.1]))
@@ -77,7 +81,7 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
   have hD := (D_strip h hs.1 (hs.2.trans hb') hi).2
   have hn : 1/2 ≤ ‖s‖ := by linarith [hs.1,re_le_norm s]
   rw [integrand_norm,kernel,norm_div,norm_pow, ← mul_div_assoc,
-    div_le_iff₀ (pow_pos (by linarith) _)]
+    div_le_iff₀ (pow_pos (by grind => linarith) _)]
   apply (mul_le_mul_of_nonneg_left hD (Real.exp_pos _).le).trans
   rw [← Real.exp_add]
   rcases he with he|he
@@ -85,7 +89,7 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
       simpa only [Real.exp_neg] using (inv_anti₀ (by norm_num) h.exp).trans (by nlinarith)
     apply le_trans _ (mul_le_mul_of_nonneg_left hh (Real.exp_pos _).le)
     rw [← Real.exp_add,Real.exp_le_exp,he]
-    linarith
+    grind => linarith
   · have hh : height L ^ 2 ≤ ‖s‖ ^ 2 := by
       rw [← he]
       gcongr
@@ -103,13 +107,13 @@ public theorem smooth_bound (h : Large L) (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 
   have hb' : b ≤ 1 + width L :=
     add_le_add le_rfl (by
       rw [width,one_div]
-      exact inv_anti₀ (by linarith) (by nlinarith [h.big]))
+      exact inv_anti₀ (by grind => linarith) (by nlinarith [h.big]))
   have hb₂ : b ≤ 2 := by linarith [h.width_le]
   have hr : (b-1)*x ≤ 1 := by
     rw [he, inv_mul_le_iff₀ (by positivity)]
     nlinarith [h.big]
   have hl : 100*L ≤ width L*x := by
-    rw [width,one_div, le_inv_mul_iff₀ (by linarith)]
+    rw [width,one_div, le_inv_mul_iff₀ (by grind => linarith)]
     linarith
   have hx₀ : 0 < x := by nlinarith
   have hright (v : ℝ) : ‖integrand x ⟨b,v⟩‖ ≤ 60 * Real.exp L / (1+v^2) := by
@@ -138,4 +142,5 @@ public theorem smooth_bound (h : Large L) (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 
       gcongr
       linarith [h.exp]
     _ ≤ _ := by rw [← Real.exp_add,Real.exp_le_exp]; linarith
+
 end OAI.NumberTheory.Beal.PrimeEstimate

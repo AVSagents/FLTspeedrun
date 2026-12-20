@@ -1,14 +1,22 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Degree.Rear
 import OAI.NumberTheory.Beal.Degree.ExposedDeterminant
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Degree
+
 open OAI.Combinatorics
+
 open Filter Cone Real
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
 variable (L : LocalModel B p)
+
 private abbrev model (s : ℝ) (i : LocalModel.ι B) (v : Unit → L.R i) : B :=
   L.lab.scl s * L.lift i (v ())
+
 private theorem model_av {s : ℝ} (hs : 0 ≤ s) (i) (v) : L.lab.av (model L s i v) ≤ 1 :=
   L.lab.int.mul_mem (L.lab.scl_mem_int.mpr hs) (L.lift_av _)
 
@@ -35,6 +43,7 @@ private theorem perm {s : ℝ} (hs : 0 ≤ s) (b : ℝ)
     L.red_sub (L.lift_mem _) (hi x), L.red_lift, L.red_lift]
 
 variable {Ω : Type} {u : Ultrafilter Ω}
+
 omit [Field B] [CharZero B] in
 private theorem conclude {c d : Ω → ℝ} {a b : Ω × LocalModel.ι B → ℝ} {t : ℝ}
     (model : Asymptotic.const (flat B u) (-t) ≤ Asymptotic.mk _ a - Asymptotic.mk _ b)
@@ -72,36 +81,46 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
     let M : Legs Unit Unit L := fun q _ => Leg.series _ (y q.1 q.2) (pen q.1)
     let g (ω : Ω) (_ : Unit) (k : Unit → ℕ) := -pen ω (k ())
     let gmin (q : ℝ × (Unit → ℝ)) := -G (q.1, q.2 ())
+    -- The single model direction contributes a negated penalty. The general
+    -- determinant estimate compares this gain with the cost of the raw leg.
+    have penalty_ok := ok.mono fun _ hw => hw.2.2.2
     have gain : Asymptotic.const _ (-G (0,t)) ≤ T.cost M - T.cost T.raw := by
       refine le_trans ?_ (T.gain M g (fun _ => gmin) ?_ ?_ ?_)
       · rw [Fintype.sum_unique]
       · fun_prop
       · apply (eventually_tensor ..).mpr
-        filter_upwards [ok,large] with ω hw hb
-        obtain ⟨_,_,_,h0,hm,_⟩ := hw
+        filter_upwards [penalty_ok,large] with ω hw hb
         refine .of_forall fun i _ k => ?_
         simp only [g, neg_neg, Fintype.prod_unique]
-        exact (Leg.gen_series (model_av _ (div_nonneg hs.le hb.le) i) h0 hm).mem (k ())
-      · filter_upwards [ok,large] with ω hw hb
-        obtain ⟨_,_,_,_,hm,hw⟩ := hw
+        exact (Leg.gen_series (model_av _ (div_nonneg hs.le hb.le) i)
+          hw.1 hw.2.1).mem (k ())
+      · filter_upwards [penalty_ok,large] with ω hw hb
+        have hm := hw.2.1
+        have hmean := hw.2.2
         intro j
         constructor
         · intro k k' h
-          simp only [net, Trial.scores, T, Fintype.sum_unique, g]
+          -- For a single direction the net score is a linear term plus
+          -- the penalty, both monotone in its index.
+          simp only [net, Fintype.sum_unique]
           exact sub_le_sub (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr (h _))
             (div_nonneg hs.le hb.le)) (neg_le_neg (hm (h _)))
         · intro d n _
-          apply le_trans (neg_le_neg (hw n (d ())))
+          apply le_trans (neg_le_neg (hmean n (d ())))
           rw [← Finset.expect_neg_distrib, mean]
           exact (Fintype.expect_equiv (Equiv.piUnique (fun i => WeakComposition n (d i)))
             (fun m : Keys n d => g ω j (parts m 0)) (fun w => -pen ω (w.val 0)) (fun _ => rfl)).ge
+    -- The approximate translation action transports the comparison back
+    -- from the model to the original body.
     refine conclude gain ((boseCost_tendsto_atTop (dist (up d) (up h))).comp rate.1) ?_
     filter_upwards [ok,large] with ω hw hb
-    obtain ⟨hc,ht,hz,h0,hm,_⟩ := hw
+    have hz := hw.2.2.1
+    have hpen := hw.2.2.2
     have hs := div_nonneg hs.le hb.le
     filter_upwards [perm (L ω) hs (b ω) (Z ω) hz] with i hi
     obtain ⟨σ,hσ⟩ := hi
     simp only [Trial.raw, plain, Fintype.sum_unique, T, env]
-    exact Penalty.transfer _ S hc (fun x => (hz x).le.trans (by simpa using hs)) ht
-      (model_av _ hs i) h0 hm hb σ hσ (up d) h
+    exact Penalty.transfer _ S hw.1 (fun x => (hz x).le.trans (by simpa using hs)) hw.2.1
+      (model_av _ hs i) hpen.1 hpen.2.1 hb σ hσ (up d) h
+
 end OAI.NumberTheory.Beal.Degree

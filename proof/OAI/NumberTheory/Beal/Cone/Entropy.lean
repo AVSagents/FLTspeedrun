@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import OAI.NumberTheory.Beal.Cone.Back
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
@@ -6,13 +7,17 @@ import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone.Proof
+
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
 open Filter Topology
+
 section
+
 variable [Costs]
 variable {L : PriceModel} {X Y : Type} [Finite X] [Nonempty X]
 variable {b c : Body L X}
+
 /-- The corrected stage is convex and bounded above on the positive ray,
 so it is antitone. -/
 private theorem stage_anti (R : Rows X) (b : Body L X) : Antitone (stage b R) := by
@@ -182,13 +187,17 @@ theorem cost_pi {ι : Type} [Fintype ι] {X : ι → Type}
   have hbase : (Rows.pi R).base = ∑ i, (R i).base := Fintype.sum_sigma (α := fun i => (R i).ι) _
   simp only [stage,backed_pi,ord_pi (fun i => (b i).sep_backed (R i) r),Finset.sum_sub_distrib,
     hbase,Finset.mul_sum]
+
 end
 
 variable {L : PriceModel} {X Y Z : Type}
+
 section
 variable {b c : Body L X}
+
 /-- Body on words. -/
 @[expose] def power (b : Body L X) (n : ℕ) : Body L (Fin n → X) := ∑ i, b.comap (fun x => x i)
+
 theorem power_add (b c : Body L X) (n : ℕ) : power (b+c) n = power b n + power c n := by
   simp only [power,comap_add,Finset.sum_add_distrib]
 
@@ -205,9 +214,11 @@ theorem Holds.power (h : Holds b c) (n : ℕ) : Holds (power b n) (power c n) :=
   rw [Holds, ← power_add, h.eq]
 
 abbrev word (f : X → Y) (n : ℕ) (x : Fin n → X) := f ∘ x
+
 abbrev words (R : Rows X) (n : ℕ) := Rows.pi (fun _ : Fin n => R)
 
 variable [Finite X]
+
 theorem power_taps (L : PriceModel) (S : Finset Plane) (f : X → Y) (n : ℕ) :
     power (taps L S f) n = taps L S (word f n) := by
   simp only [power,comap_taps]
@@ -220,18 +231,21 @@ theorem power_tap (L : PriceModel) (X : Type) [Finite X] (p : Plane) (n : ℕ) :
 
 theorem power_backed (b : Body L X) (R : Rows X) (r : ℝ) (n : ℕ) :
     power (b.backed R r) n = (power b n).backed (words R n) r := (backed_pi ..).symm
+
 theorem holds_common (L : PriceModel) (R : Rows X) (r : ℝ) :
     Holds (view L (R.backs r)) (tap L (up (-r)) id) :=
   holds_view.mono (view_mono _ (R.backs_has r).copy_le)
 
 private theorem full_gen (a : Plane) : (tap L a (id : X → X)).Gen (Fam.basis (.atom a X) id) :=
   view_gen_basis _ _ _ _ (by ext; simp)
+
 private theorem full_total (a : Plane) (t : Fam L.K X) (x : X) (j : t.idx) :
     ((Fam.basis (.atom a X) id).tmul t).total (x,j) = t.coeff x j := by
   let := Fintype.ofFinite X
   simp [Fam.total_apply, Fam.tmul,Fam.basis]
 
 variable [Nonempty X]
+
 theorem ord_power (hb : b.Sep) (n : ℕ) : (power b n).ord = n * b.ord := by
   rw [power, ord_pi (fun _ => hb)]; simp
 
@@ -293,6 +307,7 @@ theorem monochromatic {J : Type} [Fintype J] (hb : b.Sep)
   linear_combination h + ((div_lt_iff₀ hε).mp hcost).le
 
 variable [Finite Y] [Nonempty Y]
+
 private theorem log_rows (R : Rows X) :
     Real.log (Nat.card X) = ∑ i, Real.log (Nat.card (R.α i)) := by
   rw [Nat.card_congr R.equiv, Nat.card_pi,Nat.cast_prod]
@@ -362,10 +377,12 @@ theorem deficit {b : Body L X} (R : Rows X) (hb : b.Sep) :
   rw [Nat.card_fun,Nat.card_fin,Nat.cast_pow,Real.log_pow,
     ← power_backed,ord_power (sep_backed ..)] at p
   rwa [batch_power,mul_add _ u]
+
 end
 
 section
 variable {n : ℕ} [Fintype X]
+
 /-- If a collection `Z` of words has cost at most `B` per word,
 its log size is bounded in terms of `B` and the single-letter Kraft sum. -/
 theorem kraft {Z : Type} [Finite Z] [Nonempty Z] {e : Z → Fin n → X} (he : Function.Injective e)
@@ -389,8 +406,10 @@ theorem kraft {Z : Type} [Finite Z] [Nonempty Z] {e : Z → Fin n → X} (he : F
 /-! ### A large color class must have good payoff control -/
 
 private def ind (x y : X) : ℝ := if y = x then 1 else 0
+
 private def Bad (ε : ℝ) (w : Fin n → X) (x : X) : Prop :=
   n * ((1+ε) / Nat.card X) < ∑ i, ind x (w i)
+
 private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 0 < ε) :
     ∃ δ : ℝ, 0 < δ ∧ ∀ {n : ℕ} (s : Finset (Fin n → X)), s.Nonempty → ∀ x : X,
       (∀ w ∈ s, Bad ε w x) →
@@ -423,6 +442,7 @@ private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 
 /-! ### Concentration -/
 
 variable [Nonempty X]
+
 theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε : 0 < ε) :
     ∀ᶠ r : ℝ in atTop, ∃ (n : ℕ) (s : Finset (Fin n → X)),
       0 < n ∧ s.Nonempty ∧
@@ -455,12 +475,15 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
       rw [← Finset.sum_mul]
       exact mul_le_mul_of_nonneg_right (le_of_not_gt (hgood w hw x)) (hf x)
     _ = _ := by rw [← Finset.mul_sum]; ring
+
 end
 
 variable {I : Sector} {S : Finset Plane} {f : X → Y}
 variable {r : ℝ} {R : Rows X} {b : Body L X} {n : ℕ}
+
 private def diff (I : Sector) (S T : Finset Plane) (r : ℝ) :=
   Flat.width (S ∪ T ∪ tail I r) - Flat.width (S ∪ tail I r)
+
 private theorem diff_nonneg (I : Sector) (S T : Finset Plane) (r : ℝ) : 0 ≤ diff I S T r :=
   sub_nonneg.mpr (width_mono ((tail_ne ..).mono Finset.subset_union_right)
     (Finset.union_subset_union Finset.subset_union_left Finset.Subset.rfl))
@@ -491,6 +514,7 @@ private theorem ord_diff [Finite X] [Finite Z] [Nonempty Z] {e : Z → X}
     (k.trans (add_le_add hfree le_rfl))
 
 variable [Costs]
+
 theorem cost_taps_eq [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)
     (hf : A.Typed I f) (hs : S.Nonempty) (htap : b + taps L S f ≤ b) (T : Finset Plane)
     (ht : ∀ s ∈ I, ∀ a ∈ T, temp s a ≤ topTemp S s) : (b + taps L T f).cost A = b.cost A := by
@@ -605,4 +629,5 @@ theorem free_low [Finite X] (hb : b.Sep) (I : Sector) :
   rw [comap_taps] at hhold
   refine (cost_taps_eq (hc.add_right d) (hf.post _) (Finset.singleton_nonempty _) hhold T ?_).le
   exact fun s hs a ha => (hT a ha s hs).trans ((hh p).trans (ht p ⟨s,hs,rfl⟩))
+
 end OAI.NumberTheory.Beal.Cone.Proof

@@ -1,8 +1,11 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Algebra.Ring.Hom.Defs
 public import Mathlib.Basic.Finite.Prod
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Profile
+
 /-- A positively graded additive group functor whose elements have
 unrestricted coordinates over every ring. -/
 structure Shape where
@@ -19,11 +22,16 @@ structure Shape where
     (f : R →+* A) (x : X R) (d : D) : coord (map f x) d = f (coord x d)
   coord_scale {R : Type} [CommRing R] (c : R) (x : X R) (d : D) :
     coord (scale c x) d = c ^ w d * coord x d
+
 attribute [instance] Shape.group Shape.finite
 attribute [simp] Shape.coord_map Shape.coord_scale
+
 namespace Shape
+
 variable {R A : Type} [CommRing R] [CommRing A] (S : Shape)
+
 instance [Finite R] : Finite (S.X R) := Finite.of_equiv _ S.coord.symm
+
 lemma ext {x y : S.X R} (h : ∀ d, S.coord x d = S.coord y d) : x = y :=
   S.coord.injective <| funext h
 
@@ -33,10 +41,13 @@ lemma coord_zero (d : S.D) : S.coord (0 : S.X R) d = 0 := by
 
 @[simp]
 lemma scale_one_apply (x : S.X R) : S.scale (1 : R) x = x := S.ext (by simp)
+
 lemma scale_mul_apply (a b : R) (x : S.X R) : S.scale (a * b) x = S.scale a (S.scale b x) :=
   S.ext (by simp [mul_pow, mul_assoc])
+
 lemma map_scale (f : R →+* A) (a : R) (x : S.X R) :
     S.map f (S.scale a x) = S.scale (f a) (S.map f x) := S.ext (by simp)
+
 abbrev id : Shape where
   X R := R
   group := by intros; infer_instance
@@ -78,5 +89,6 @@ each input coordinate occurs as some output coordinate with matching weights. -/
 def Unary.Reflects {m n : ℕ} {S T : Shape} (g : Unary m n S T) : Prop :=
   ∀ i, ∃ j, m * S.w i = n * T.w j ∧
     ∀ {R : Type} [CommRing R] (x : S.X R), T.coord (g.f x) j = S.coord x i
+
 end Shape
 end OAI.NumberTheory.Beal.Profile

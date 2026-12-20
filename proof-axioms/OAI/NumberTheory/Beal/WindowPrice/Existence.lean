@@ -1,19 +1,25 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowPrice.Grid
 public import OAI.NumberTheory.Beal.WindowProtocol.Main
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice
 open Cone OAI.NumberTheory.Transcendence.Arith Mean
+
 variable {K : Type} [Field K]
+
 /-! ## Averaging prices and transferring affine bounds -/
 
 namespace TestPrice
 variable {ι : Type*} (p : Mean ι) (b : ι → TestPrice K)
+
 def mean : TestPrice K where
   cost t := p (fun i => (b i).cost t)
 
 variable [pr : Profiles] [NumberField K] {v : FinPlace K} {κ : ℝ} {b}
 include pr
+
 lemma cost_bdd (h : ∀ i, (b i).At v κ)
     {X : Type} [Finite X] [Nonempty X] {A : Env X} (t : Test K A) :
     Bdd (fun i => (b i).cost t) := by
@@ -39,12 +45,14 @@ lemma mean_transfer (h : ∀ i, (b i).At v κ) : (mean p b).Transfer b := by
   exact p.mono bf bg he
 
 lemma mean_at (h : ∀ i, (b i).At v κ) : (mean p b).At v κ := (mean_transfer p h).trans h
+
 end TestPrice
 
 namespace Pool
 variable [NumberField K] {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
 variable {e : K →+* F} {S : Gauss.System e} (Z : Gauss.Zoom S)
 variable (v₀ : FinPlace K) {κ : ℝ}
+
 /-- Cold lab at given scale. -/
 def frozen (g : Factor) : ScaledModel v₀ 0 := (Z.coldLab v₀).scale g.val g.property
 
@@ -55,11 +63,13 @@ def scaledWarm (v : FinPlace K) (hk : 0 < κ) (g : Factor) (z : Z.Z v κ) : Scal
 /-- Thermal bill at given scale. -/
 def thermal (v : FinPlace K) (hk : 0 < κ) (g : Factor) : TestPrice K :=
   TestPrice.mean (Z.mean v κ) fun z => (scaledWarm Z v hk g z).testPrice
+
 lemma thermal_at [Profiles] (v : FinPlace K) (hk : 0 < κ) (g : Factor) :
     (thermal Z v hk g).At v κ := TestPrice.mean_at _ fun _ => ScaledModel.testPrice_at _
 
 section
 variable [pr : Profiles]
+
 def frame : Frame K where
   C := TestPrice.mean factorMean fun g => (frozen Z v₀ g).testPrice
   W v k := if hk : 0 < k then TestPrice.mean factorMean
@@ -71,12 +81,14 @@ def frame : Frame K where
   warm v k hk := by rw [dite_eq_left hk]; exact TestPrice.mean_at _ (thermal_at Z v hk)
 
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X} (t : Test K A)
+
 /-- product formula gap for a test, before fee. -/
 def gap (s : Finset (FinPlace K)) (hk : 0 < κ) (g : Factor) : ℝ :=
   ∑ v ∈ s, v.place.weight * ((frozen Z v₀ g).testPrice.cost t - (thermal Z v hk g).cost t)
     - ((frozen Z v₀ g).testPrice.cost (t.discount κ) - (frozen Z v₀ g).testPrice.cost t)
 
 include pr
+
 lemma gap_bdd (s : Finset (FinPlace K)) (hk : 0 < κ) : Bdd (gap Z v₀ t s hk) :=
   (Bdd.sum s _ (fun v _ =>
     ((TestPrice.cost_bdd (fun g => (frozen Z v₀ g).testPrice_at) t).sub
@@ -86,14 +98,17 @@ lemma gap_bdd (s : Finset (FinPlace K)) (hk : 0 < κ) : Bdd (gap Z v₀ t s hk) 
 
 private lemma C_cost :
     (frame Z v₀).C.cost t = factorMean (fun g => (frozen Z v₀ g).testPrice.cost t) := rfl
+
 private lemma W_cost (v : FinPlace K) (hk : 0 < κ) :
     ((frame Z v₀).W v κ).cost t = factorMean (fun g => (thermal Z v hk g).cost t) := by
   simp [frame, hk, TestPrice.mean]
+
 end
 
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
 variable {D : Type} [Fintype D] (P : Mux K A Unit D 1)
 variable [Costs] [Bose] [Profiles] (hs : S.Valid)
+
 /-! ## Single-scale properties -/
 
 private lemma stretch (g : Factor) (δ : D → ℝ) :
@@ -113,6 +128,7 @@ private lemma stretch_v (g : Factor) (v : FinPlace K) (hk : 0 < κ) (z : Z.Z v �
 include hs
 variable {t : Test K A} (m : P.Match t)
 include m
+
 private lemma same (ht : t.Taps) (g : Factor) :
     (frozen Z v₀ g).testPrice.cost t = (Z.coldLab v₀).testPrice.cost t := by
   apply mul_left_cancel₀ g.property.ne'
@@ -140,6 +156,7 @@ scale factor.
 
 section
 variable [DecidableEq D] (g : Factor) (n : ℕ) [UnivBose] [Degree.PenaltyTheory]
+
 /-- Weighted product formula for the grid's scale template times arbitrary g. -/
 private lemma gap_grid (V : Finset (FinPlace K)) (hc : t.Covered V) (hk : 0 < κ) :
     ∑ s : Mux.WindowProtocol D n, (P.factor g s).val * gap Z v₀ t V hk (P.factor g s) ≤
@@ -161,6 +178,7 @@ private lemma gap_grid (V : Finset (FinPlace K)) (hc : t.Covered V) (hk : 0 < κ
   simp only [gap, mul_sub, Finset.mul_sum, Finset.sum_sub_distrib]
   congr 2
   all_goals rw [Finset.sum_comm]; simp only [mul_left_comm, thermal, TestPrice.mean]
+
 end
 
 variable [UnivBose] [Degree.PenaltyTheory]
@@ -194,6 +212,7 @@ private theorem literal (ht : t.Literal) : (frame Z v₀).OK t := by
     have hg := final_gap Z v₀ P hs m V ht hk
     unfold gap at hg
     simpa only [C_cost, W_cost _ _ _ _ hk, Mean.sub, Mean.sum, Mean.mul] using hg
+
 end Pool
 
 public theorem from_inputs [Cone.Costs] [Degree.PenaltyTheory] [UnivBose] [Profiles]
@@ -203,4 +222,5 @@ public theorem from_inputs [Cone.Costs] [Degree.PenaltyTheory] [UnivBose] [Profi
   obtain ⟨Z⟩ := Gauss.exists_zoom S
   let v : PPlace K 2 := Classical.ofNonempty
   exact (Pool.frame Z v.val).reduce fun _ => Pool.literal Z v.val hs
+
 end OAI.NumberTheory.Beal.WindowPrice

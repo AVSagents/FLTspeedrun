@@ -1,11 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Algebra.BigOperators.Fin
 public import OAI.NumberTheory.Beal.Angle
 public import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Segre
+
 section
+
 variable {n : ℕ} {F : Type*} [NonUnitalNonAssocSemiring F]
+
 /-- Coefficients of the product of the two short polynomials. -/
 def coeff (x : Bool × Fin n → F) (k : ℕ) : F :=
   ∑ i : Fin n, ∑ j : Fin n,
@@ -15,17 +21,22 @@ lemma map_coeff {F' : Type*} [NonUnitalNonAssocSemiring F']
     {G : Type*} [FunLike G F F'] [AddMonoidHomClass G F F'] [MulHomClass G F F']
     (f : G) (x : Bool × Fin n → F) (k : ℕ) : f (coeff x k) = coeff (fun i => f (x i)) k := by
   simp only [coeff, map_sum, apply_ite f, map_mul, map_zero]
+
 end
 
 section
+
 open ProbeCalculus Cone Real
+
 /-- Independent inputs in left/right sectors. -/
 abbrev env (g : Angle) (n : ℕ) (R : Type) : Env (Bool × Fin n → R) :=
   Env.pi fun i => Env.atom (g.side i.1) R
+
 lemma typed {g : Angle} {n : ℕ} {R Y : Type} (f : (Bool × Fin n → R) → Y) :
     (env g n R).Typed g.all f := fun _ _ he => congrArg f <| funext fun i => he i (g.side_le i.1)
 
 variable {ι : Type} {u : Ultrafilter ι}
+
 /-- Read probe on each output coordinate. -/
 def outputs {L : Series u} (g : Angle) (n : ℕ) {R : ι → Type}
     [∀ i, CommRing (R i)] [∀ i, Finite (R i)]
@@ -42,13 +53,18 @@ def Saturated (L : Series u) : Prop :=
     Asymptotic.const u (h * g.ω * log (Nat.card F) *
         (2*(n:ℝ) * (1 - 10*g.η) - √(2*(n:ℝ)))) ≤
       (taps L g n F h).cost
+
 end
 
 open Cone ProbeCalculus Filter
+
 section
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable (g : Angle) (n : ℕ) {R : ι → Type} [∀ i, CommRing (R i)] [∀ i, Finite (R i)]
+
 abbrev envs (g : Angle) (n : ℕ) (R : ι → Type) := fun i => env g n (R i)
+
 abbrev Sides (L : Series u) (g : Angle) (R : ι → Type) [∀ i, CommRing (R i)] [∀ i, Finite (R i)] :=
   ∀ b, Probe L (g.side b) R
 
@@ -57,8 +73,11 @@ def inputs (A : Sides L g R) : Read L (envs g n R) :=
   Finset.univ.sup fun i : Bool × Fin n => (A i.1).read fun _ x => x i
 
 variable {g n}
+
 abbrev Vector (W : World L) (n : ℕ) (R : ι → Type) := W.Val fun i => Bool × Fin n → R i
+
 abbrev get (W : World L) (x : Vector W n R) (i : Bool × Fin n) : W.Val R := fun z w => x z w i
+
 abbrev prodCoeff (W : World L) (x : Vector W n R) (k : ℕ) : W.Val R := fun z w => coeff (x z w) k
 
 omit [∀ i, CommRing (R i)] [∀ i, Finite (R i)] in
@@ -71,6 +90,7 @@ lemma typed_output (k : ℕ) : ∀ᶠ z in u, (env g n (R z)).Typed g.all (fun x
   Eventually.of_forall fun _ => typed _
 
 variable {x y : Vector W n R} {P Q : Probe L g.all R}
+
 lemma sees_outputs :
     W.Sees (outputs g n P) x ↔ W.Assigns (envs g n R) x ∧
       ∀ k : Fin (2*n-1), W.Has P (prodCoeff W x k) := by
@@ -166,14 +186,18 @@ lemma outputs_le_inputs (A : Sides L g R) (h : ∀ (W : World L) (x y : W.Val R)
 lemma inputs_ub (A : Sides L g R) : (inputs g n A).UB ⊥ (inputs g n A).cost := by
   rw [inputs_cost, ← inputs_tap_zero g n]
   exact Read.ub_finset_sup fun i _ => Probe.read_ub (typed_input i) _ _
+
 end
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {g : Angle} {R S : ι → Type} [∀ i, CommRing (R i)] [∀ i, Finite (R i)]
 variable [∀ i, CommRing (S i)] [∀ i, Finite (S i)]
+
 abbrev Base (W : World L) (J : Sector) (x : W.Val R) := W.Has (Probe.tap 0 : Probe L J R) x
+
 abbrev labelAll (W : World L) {n : ℕ} (label : ∀ i, S i → R i) (y : Vector W n S) : Vector W n R :=
   fun z w i => label z (y z w i)
+
 structure Twin (n : ℕ) (A : Sides L g R) (B : Sides L g S)
     (P : Probe L g.all R) (Q : Probe L g.all S) (label : ∀ i, S i → R i) : Prop where
   match_cap (b : Bool) : (A b).defect (Probe.tap 0) ≤ (B b).defect (Probe.tap 0)
@@ -192,9 +216,11 @@ lemma base_map {W : World L} {J : Sector} {y : W.Val S} (h : Base W J y) (f : �
   exact World.has_tap.mpr ⟨ht.map f, ha.map f⟩
 
 namespace Twin
+
 variable {n : ℕ} {A : Sides L g R} {B : Sides L g S}
   {P : Probe L g.all R} {Q : Probe L g.all S} {label : ∀ i, S i → R i} (h : Twin n A B P Q label)
 include h
+
 private lemma see_output {W : World L} {x : Vector W n R} {y : Vector W n S}
     (hx : W.Assigns (envs g n R) x) (hy : W.Sees (outputs g n Q) y)
     (he : W.Sees (inputs g n A) (x - labelAll W label y)) : W.Sees (outputs g n P) x := by
@@ -245,5 +271,7 @@ theorem compare : (outputs g n P).cost ≤ (outputs g n Q).cost := by
   refine (Read.cost_decouple' hp _ hb).trans ((hd.bound Q').trans ?_)
   rw [bot_sup_eq, show Q'.cost = _ from Read.cost_right .., inputs_cost, inputs_cost]
   exact add_le_add le_rfl (Finset.sum_le_sum fun _ _ => h.match_cap _)
+
 end Twin
+
 end OAI.NumberTheory.Beal.Segre

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
 /-! # Multiplexing local reindexings
@@ -13,6 +14,7 @@ public noncomputable section
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice
 open OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
+
 variable {X I J S K : Type} [Field K] {v : AbsoluteValue K ℝ} (p : FlexPrice S v)
   [Finite X] [Fintype I] [Fintype J] {s : Finset S} {L : Layout S X}
 
@@ -101,4 +103,5 @@ lemma extract_pull (hs : s.Nonempty) (hL : L.supp ⊆ s) {T : I → X → K} {U 
       by_contra hn
       exact hb fun c d => he ((uniq i hn hp c).symm.trans (uniq i hn hp d))
     · rw [mul_zero]
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice

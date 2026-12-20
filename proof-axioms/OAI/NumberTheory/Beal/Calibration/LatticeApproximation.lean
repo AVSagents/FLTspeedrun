@@ -1,11 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.NumberTheory.NumberField.CanonicalEmbedding.Basic
 public import Mathlib.Analysis.SpecificLimits.Basic
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.ArchApprox
 open NumberField Module Filter
 open scoped ComplexConjugate Topology
+
 variable {K : Type*} [Field K] [NumberField K]
+
 /-- Round the real lattice coordinates termwise after scaling by `n`. -/
 lemma approximate (v : (K →+* ℂ) → ℂ) (hv : ∀ σ, v (star σ) = conj (v σ)) :
     ∃ x : ℕ → 𝓞 K, ∀ σ : K →+* ℂ,
@@ -31,4 +35,5 @@ lemma approximate (v : (K →+* ℂ) → ℂ) (hv : ∀ σ, v (star σ) = conj (
     (tendsto_nat_floor_mul_div_atTop (negPart_nonneg (a i)))
   simpa [Function.comp_def, k, div_eq_inv_mul, mul_sub] using
     Complex.continuous_ofReal.continuousAt.tendsto.comp (h.comp tendsto_natCast_atTop_atTop)
+
 end OAI.NumberTheory.Beal.ArchApprox

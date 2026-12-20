@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 
 /-!
@@ -6,7 +7,9 @@ Lemmas for the `diag_bound` tactic. Internal use only.
 -/
 
 public section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore
+
 structure G where
   n : ℕ
   b : ℕ
@@ -26,13 +29,18 @@ def dom (a b : G) : Bool :=
           a.t = b.t ∧ a.c < b.c))))
 
 noncomputable section
+
 variable (s : Scale)
+
 /-- The monomial denoted by a grade. Irreducible, to prevent attempts
 to evaluate enormous powers during definitional equality checks. -/
 opaque evalBundle : {f : G → ℕ // ∀ g, f g = g.c * s.T^g.t * s.B g.b * s.N^g.n} :=
   ⟨_, fun _ => rfl⟩
+
 def v (g : G) : ℕ := (evalBundle s).val g
+
 theorem v_eq (g : G) : v s g = g.c * s.T^g.t * s.B g.b * s.N^g.n := (evalBundle s).property g
+
 private theorem jump {x y z i j : ℕ} (h : x < z) (hy : 0 < y) (hij : i < j) :
     x * z^i < y * z^j := by
   have hz : 0 < z := Nat.zero_le _ |>.trans_lt h
@@ -84,18 +92,22 @@ theorem v_B (b : ℕ) : s.B b = v s ⟨0,b,0,1⟩ := by simp [v_eq]
 theorem v_N : s.N = v s ⟨1,0,0,1⟩ := by simp [v_eq, s.B_zero]
 
 @[expose] def G.mul (a b : G) : G := ⟨a.n + b.n, a.b + b.b, a.t + b.t, a.c * b.c⟩
+
 theorem v_mul (a b : G) : v s (a.mul b) = v s a * v s b := by
   grind [v_eq, G.mul, s.B_add, Nat.pow_add]
 
 @[expose] def G.pow (a : G) (k : ℕ) : G := ⟨a.n * k, a.b * k, a.t * k, a.c ^ k⟩
+
 theorem v_pow (a : G) (k : ℕ) : v s (a.pow k) = v s a ^ k := by
   simp only [v_eq, G.pow, s.B_mul, Nat.pow_mul, Nat.mul_pow]
 
 @[expose] def G.coef (a : G) (c : ℕ) : G := ⟨a.n,a.b,a.t,c⟩
+
 theorem v_add (a : G) (p q : ℕ) : v s (a.coef (p+q)) = v s (a.coef p) + v s (a.coef q) := by
   simp only [v_eq, G.coef, Nat.add_mul]
 
 @[expose] def R (up : Bool) (x y : ℕ) : Prop := cond up (x ≤ y) (y ≤ x)
+
 theorem R_of_eq (up : Bool) (x y : ℕ) (h : x = y) : R up x y := by
   cases up
   · exact Nat.le_of_eq h.symm
@@ -122,6 +134,7 @@ theorem R_add (up : Bool) (x y : ℕ) (a : G) (p q : ℕ)
   cases up <;> exact Nat.add_le_add h h'
 
 theorem v_zero (a : G) : 0 = v s (a.coef 0) := by simp [v_eq,G.coef]
+
 theorem R_two (up : Bool) (x y : ℕ) (h : R up x y) : R up (2^x) (2^y) := by
   cases up <;> exact Nat.pow_le_pow_right (by decide) h
 
@@ -141,6 +154,7 @@ theorem L_pow (up : Bool) (x y : ℕ) (a b : G) (h : R up x (2^(v s a))) (h' : R
 
 /-- Upper log estimate for a sum, with a common grade bound for both summands. -/
 theorem L_add (x y p : ℕ) (h : x ≤ 2^p) (h' : y ≤ 2^p) : x+y ≤ 2^(p+1) := by omega
+
 theorem L_N : s.N = 2^(v s ⟨0,1000000,0,1⟩) := by
   rw [← v_B]
   rfl
@@ -152,10 +166,13 @@ theorem L_T : s.T ≤ 2^(v s ⟨0,0,1,1⟩) := by
   simpa only [← v_T] using Nat.le_of_lt Nat.lt_two_pow_self
 
 theorem L_two : 2 = 2^(v s ⟨0,0,0,1⟩) := by rw [← v_lit, Nat.pow_one]
+
 theorem L_lit (x : ℕ) : x ≤ 2^(v s ⟨0,0,0,x⟩) := by
   simpa only [← v_lit] using Nat.lt_two_pow_self.le
 
 theorem le_of_zeros (a b : G) : v s (a.coef 0) ≤ v s (b.coef 0) := by rw [← v_zero, ← v_zero]
+
 theorem two_lt {a b : ℕ} : a < b → 2^a < (2:ℕ)^b := Nat.pow_lt_pow_right (by decide)
+
 end
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore

@@ -1,18 +1,25 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Setup
 public import OAI.NumberTheory.Beal.Segre.Twin
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Width
+
 open NumberField Matrix
+
 variable {K : Type} [Field K] {q : ℕ}
+
 def twist (S : Stage K q) (k i j : Fin q) : 𝓞 K :=
   if i.val + j.val = k.val then 1 else if i.val + j.val = k.val + q then S.δ else 0
+
 theorem mul_sum (S : Stage K q) (x y) (k) :
     S.mul x y k = ∑ i, ∑ j, twist S k i j * (x i * y j) := by simp [Stage.mul, twist, ite_mul]
 
 variable [NumberField K] {D : ℕ}
+
 namespace Setup
 variable (P : Setup K D)
+
 theorem gate_mix (x y z w k) :
     P.stage.gate (P.mix x z) (P.mix y w) k =
       D ^ 2 * P.stage.gate x y k +
@@ -43,6 +50,7 @@ theorem launch_red (x : Bool × Fin P.S.d → Res P.aux) (k : Fin P.q) :
 /-! ### Carry expansion of pre-gate inputs -/
 
 def slot (a : ℕ) : Fin P.q := ⟨a % P.q, Nat.mod_lt _ P.pos⟩
+
 private theorem twist_slot (r a b : ℕ) :
     ∃ c : ℕ, (a + b) / P.q = a / P.q + b / P.q + c ∧
       twist P.stage (P.slot r) (P.slot a) (P.slot b) =
@@ -57,12 +65,15 @@ private theorem twist_slot (r a b : ℕ) :
     split <;> simp_all
 
 abbrev N (i : P.L.ι) := P.L.len P.q i
+
 abbrev Idx (i : P.L.ι) := Fin (P.N i) ⊕ Fin P.q
+
 def deg {i : P.L.ι} : P.Idx i → ℕ
   | .inl a => a.val
   | .inr j => P.N i + j.val
 
 variable (i : P.L.ι)
+
 /-- Terms: one per low digit, plus a remainder per coordinate. -/
 def term (x : Fin P.q → 𝓞 K) (z : P.L.Digits P.q) : P.Idx i → 𝓞 K
   | .inl a => P.L.δ ^ (a.val / P.q) * P.L.rep i (z i a)
@@ -139,6 +150,7 @@ private theorem contrib_head (x y) (z w) (r : ℕ) (a b : Fin (P.N i)) (h : a.va
   rw [contrib, deg, deg, term, term, ht, ite_eq_left (by rw [h])]
   conv_rhs => rw [← P.L.red_rep i (z i a), ← P.L.red_rep i (w i b), ← map_mul, Low.insertLast_red]
   grind only
+
 end Setup
 
 /-- Gradient weights for inputs to a length-`n` convolution. -/
@@ -148,6 +160,7 @@ def wo (n r : ℕ) := 2 * n - 1 - r
 
 namespace Setup
 variable (P : Setup K D) (i : P.L.ι)
+
 /-- Reading a gate through output digit of degree `r`. This equals the
 pure convolution of low digits plus terms whose combined input weights
 strictly exceed the output threshold. (The high remainder terms have
@@ -190,41 +203,69 @@ theorem carry (x : Bool → Fin P.q → 𝓞 K) (z : Bool → P.L.Digits P.q)
   · exact (sub_self _).symm
   rw [sub_zero]
   exact (P.contrib_high i _ _ _ _ _ _ _ (by rw [deg, deg]; omega)).symm
+
 end Setup
 
 open Real
+
 def ig (n : ℕ) (s : ℝ) (a : ℕ) := 2 * s * wi n a
+
 def og (n : ℕ) (s H : ℝ) (r : ℕ) := 2 * s * wo n r + H
+
 def widen (g : Angle) (x : ℝ) := (1 + 2 * g.η) * x
+
 def cap (g : Angle) (n : ℕ) (H : ℝ) (a : ℕ) := widen g (ig n (2 * H) a + H)
 
 /-- Height at middle degree. -/
 def center (n : ℕ) (s : ℝ) := 2 * s * n
 
 variable {n : ℕ} {s H : ℝ}
+
 theorem ig_nonneg (hs : 0 ≤ s) (n a : ℕ) : 0 ≤ ig n s a := by
   unfold ig; positivity
 
 theorem ig_lb (hs : 0 ≤ s) (a : Fin n) : 2 * s ≤ ig n s a :=
   le_mul_of_one_le_right (by positivity) (by exact_mod_cast (show 1 ≤ wi n a by unfold wi; omega))
+
 theorem ig_high {a : ℕ} (ha : n ≤ a) : ig n s a = 0 := by
   rw [ig, show wi n a = 0 by unfold wi; omega, Nat.cast_zero, mul_zero]
 
 theorem center_nonneg (hs : 0 ≤ s) (n : ℕ) : 0 ≤ center n s := by
   unfold center; positivity
 
+-- Reversing a zero-based index complements it to the last index.
+private lemma rev_sum (a : Fin n) : a.val + a.rev.val + 1 = n := by
+  rw [Fin.val_rev, Nat.add_right_comm, Nat.add_sub_of_le a.isLt]
+
+-- The two input weights reproduce twice the output weight at their combined degree.
+private lemma input_weights (a b : Fin n) :
+    wi n a + wi n b = 2 * wo n (a.val + b.val) := by
+  unfold wi wo
+  omega
+
 theorem ig_rev (s) (a : Fin n) : ig n s a + ig n s a.rev = 2 * center n s := by
-  have h : wi n a + wi n a.rev = 2 * n := by unfold wi; rw [Fin.val_rev]; omega
+  have h : wi n a + wi n a.rev = 2 * n := by
+    rw [input_weights, wo]
+    congr 1
+    rw [Nat.sub_sub, Nat.add_comm 1, rev_sum, two_mul, Nat.add_sub_cancel]
   rw [ig, ig, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat, center]
-  ring
+  ac_rfl
 
 theorem og_rev (s H) (r : Fin (2 * n - 1)) :
     og n s H r + og n s H r.rev = 2 * (center n s + H) := by
-  have h : wo n r + wo n r.rev = 2 * n := by unfold wo; rw [Fin.val_rev]; omega
-  rw [og, og, add_add_add_comm, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat, center]
-  ring
+  have h : wo n r + wo n r.rev = 2 * n := by
+    have weight (i : Fin (2 * n - 1)) : wo n i = i.rev.val + 1 := by
+      apply Nat.sub_eq_of_eq_add
+      rw [Nat.add_comm _ i.val, ← Nat.add_assoc]
+      exact (rev_sum i).symm
+    rw [weight, weight, Fin.rev_rev, ← Nat.add_assoc, Nat.add_comm _ r.val,
+      ← Nat.add_assoc, rev_sum, Nat.sub_add_cancel (by have := r.isLt; omega)]
+  rw [og, og, add_add_add_comm, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat, center,
+    mul_add, two_mul H]
+  ac_rfl
 
 @[simp] theorem og_zero (n : ℕ) (H : ℝ) (r : ℕ) : og n 0 H r = H := by simp [og]
+
 @[simp] theorem ig_zero (n a : ℕ) : ig n 0 a = 0 := by simp [ig]
 
 /-- Correction terms at scale `s ≥ H` are covered by input gradients. -/
@@ -238,14 +279,18 @@ theorem correction_le (hs : 0 ≤ s) (hs' : H ≤ s) {a b r : ℕ} (h : 2 * wo n
 the output height also on the leading terms. -/
 theorem leading_eq (s H) (a b : Fin n) :
     2 * og n s H (a.val + b.val) = (ig n s a + H) + (ig n s b + H) := by
-  have h : wi n a + wi n b = 2 * wo n (a.val + b.val) := by unfold wi wo; omega
-  rw [og, ig, ig, add_add_add_comm _ H, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat]
-  ring
+  have h := input_weights a b
+  rw [og, ig, ig, add_add_add_comm _ H, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat,
+    mul_add, two_mul H]
+  ac_rfl
 
 variable (g : Angle)
+
 @[simp] theorem widen_zero : widen g 0 = 0 := mul_zero _
+
 theorem widen_mono : Monotone (widen g) :=
   fun _ _ h => mul_le_mul_of_nonneg_left h (by have := g.pos; positivity)
+
 theorem le_widen (hx : 0 ≤ s) : s ≤ widen g s := le_mul_of_one_le_left hx (by linarith [g.pos])
 
 /-- Widening compensates for angular loss. -/
@@ -256,6 +301,7 @@ theorem widen_compensates (hx : 0 ≤ s) : s ≤ (1 - g.η) * widen g s := by
 
 theorem le_cap (hH : 0 ≤ H) (n a : ℕ) : widen g (ig n (2 * H) a) ≤ cap g n H a :=
   widen_mono g (le_add_of_nonneg_right hH)
+
 theorem cap_nonneg (hH : 0 ≤ H) (n a : ℕ) : 0 ≤ cap g n H a := by
   rw [← widen_zero g]
   exact (widen_mono g (ig_nonneg (by positivity) n a)).trans (le_cap g hH n a)
@@ -283,6 +329,7 @@ def spent (n : ℕ) (H h : ℝ) := ∑ v : Bool × Fin n, cap g n H v.2 * g.ω *
 
 /-- Gain after interpolation, per prime in the low digits. -/
 def gain (n : ℕ) (H h : ℝ) := 2 * val g n H h - spent g n H h
+
 private theorem sum_ig (n : ℕ) (s : ℝ) : ∑ a : Fin n, ig n s a = n * center n s := by
   apply mul_left_cancel₀ (show (2 : ℝ) ≠ 0 from two_ne_zero)
   calc
@@ -305,6 +352,7 @@ theorem spent_eq (n : ℕ) (H h : ℝ) :
 
 /-- The two losses, square-root and angular. -/
 def loss (u : ℝ) := (22 * g.η + 4 * (g.η * u)) * u + 2 * √u
+
 theorem gain_eq (n : ℕ) (H h : ℝ) :
     gain g n H h =
       g.ω * h * (2 * n * H - H * loss g (2 * n)) := by
@@ -324,6 +372,7 @@ theorem gain_le_seg (n : ℕ) {H h : ℝ} (hH : 0 ≤ H) (hh : 0 ≤ h) : gain g
 
 open NumberField WindowPrice
 
+
 def Setup.totalGain (P : Setup K D) (H : ℝ) :=
   ∑ i, gain P.angle (P.N i) H (log (Nat.card (P.L.k i)))
 
@@ -341,11 +390,16 @@ structure Run (P : Setup K D) (A : Type) [Fintype A] [DecidableEq A] where
   top_le : top ≤ H
 
 namespace Run
+
 variable {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] (r : Run P A)
+
 def old := P.packet r.l
 def large := P.packet (fun a => P.expand (r.l a))
+
 def base := r.old.markers r.s r.top + r.old.taps r.B r.h
 def core := r.large.markers r.s r.top + r.large.taps r.B r.h
 def reserve := r.large.taps r.B (fun _ => r.H) (D ^ 2)
+
 end Run
+
 end OAI.NumberTheory.Beal.Width

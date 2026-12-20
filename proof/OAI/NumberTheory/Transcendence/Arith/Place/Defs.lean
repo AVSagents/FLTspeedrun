@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Topology.Algebra.Group.Units
 public import Mathlib.NumberTheory.NumberField.Completion.FinitePlace
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Ramification
@@ -22,11 +23,15 @@ Common API for all six papers.
 -/
 
 @[expose] public noncomputable section
+
 -- APIs intended for uniform use over number fields
 open NumberField IsDedekindDomain
 open scoped Classical
+
 namespace OAI.NumberTheory.Transcendence.Arith
+
 variable (K : Type*) [Field K] [NumberField K]
+
 /-- Finite places, represented as prime ideals. Use the abbrev to
 enable dot notation. -/
 abbrev FinPlace := HeightOneSpectrum (𝓞 K)
@@ -38,13 +43,19 @@ inductive Place where
 
 variable {K}
 variable {L : Type*} [Field L] [NumberField L]
+
 namespace FinPlace
+
 variable (v : FinPlace K)
+
 /-- The rational prime below a prime. -/
 def resPrime : Nat.Primes := ⟨Ideal.absNorm (v.asIdeal.under ℤ), Nat.absNorm_under_prime _⟩
+
 lemma resPrime_mem : (v.resPrime.val : 𝓞 K) ∈ v.asIdeal := Int.absNorm_under_mem _
+
 lemma intCast_mem (n : ℤ) : (n : 𝓞 K) ∈ v.asIdeal ↔ (v.resPrime.val : ℤ) ∣ n :=
   Int.cast_mem_ideal_iff
+
 lemma natCast_mem (n : ℕ) : (n : 𝓞 K) ∈ v.asIdeal ↔ v.resPrime.val ∣ n := by
   rw [← Int.cast_natCast, v.intCast_mem, Int.natCast_dvd_natCast]
 
@@ -53,6 +64,7 @@ lemma prime_mem_iff (n : ℕ) (hn : n.Prime) : (n : 𝓞 K) ∈ v.asIdeal ↔ v.
 
 lemma under_int : v.asIdeal.under ℤ = Ideal.span {(v.resPrime.val : ℤ)} :=
   (Int.ideal_span_absNorm_eq_self _).symm
+
 abbrev place : Place K := .fin v
 
 /-- Absolute ramification index. -/
@@ -60,16 +72,22 @@ def e : ℕ := v.asIdeal.ramificationIdx ℤ
 
 /-- Absolute inertia degree. -/
 def f : ℕ := v.asIdeal.inertiaDeg ℤ
+
 def deg : ℕ := v.e * v.f
+
 local instance : AddMonoid.FG (𝓞 K) := AddMonoid.fg_of_addGroup_fg
+
 lemma e_pos : 0 < v.e := Ideal.ramificationIdx_pos ..
 lemma f_pos : 0 < v.f := Ideal.inertiaDeg_pos ..
+
 lemma deg_pos : 0 < v.deg := Nat.mul_pos v.e_pos v.f_pos
 
 /-- The Mathlib finite place (alternative absolute value normalization). -/
 def mathlib : FinitePlace K := FinitePlace.equivHeightOneSpectrum.symm v
+
 lemma absNorm_eq : Ideal.absNorm v.asIdeal = v.resPrime.val ^ v.f :=
   (Ideal.absNorm_pow_inertiaDeg (v.asIdeal.under ℤ) v.asIdeal).symm
+
 lemma isNonarchimedean' : IsNonarchimedean (fun x => v.mathlib.val x ^ (v.deg : ℝ)⁻¹) := by
   intro x y
   rcases le_max_iff.mp (v.mathlib.add_le x y) with h | h
@@ -90,6 +108,7 @@ def abv : AbsoluteValue K ℝ where
     (fun x => Real.rpow_nonneg (v.mathlib.val.nonneg x) _)
 
 lemma isNonarchimedean : IsNonarchimedean v.abv := v.isNonarchimedean'
+
 lemma abv_pow_deg (x : K) : v.abv x ^ v.deg = v.mathlib x :=
   Real.rpow_inv_natCast_pow (v.mathlib.val.nonneg _) v.deg_pos.ne'
 
@@ -101,10 +120,12 @@ def comap (g : K →+* L) (w : FinPlace L) : FinPlace K :=
 omit [NumberField K] [NumberField L] in
 @[simp] lemma mem_comap_asIdeal (g : K →+* L) (w : FinPlace L) (x : 𝓞 K) :
     x ∈ (w.comap g).asIdeal ↔ RingOfIntegers.mapRingHom g x ∈ w.asIdeal := Iff.rfl
+
 @[simp] lemma resPrime_comap (g : K →+* L) (w : FinPlace L) :
     (w.comap g).resPrime = w.resPrime := by
   refine Subtype.ext ((w.prime_mem_iff _ (w.comap g).resPrime.property).mp ?_).symm
   simpa [mem_comap_asIdeal] using (w.comap g).resPrime_mem
+
 end FinPlace
 
 /-- A finite place of specified residue characteristic `p`. -/
@@ -112,10 +133,13 @@ abbrev PPlace (K : Type*) [Field K] [NumberField K] (p : ℕ) :=
   {v : FinPlace K // v.resPrime.val = p}
 
 variable {p : ℕ}
+
 def PPlace.place (v : PPlace K p) : Place K := .fin v.val
 
 namespace Place
+
 variable (v : Place K)
+
 /-- Normalized to extend the usual absolute values on ℚ. -/
 def abv : AbsoluteValue K ℝ := match v with
   | .inf w => w.val
@@ -131,10 +155,12 @@ def base : Option Nat.Primes := match v with
   | .fin w => some w.resPrime
 
 def IsInf : Prop := v.base = none
+
 def weight : ℝ := v.deg / (Module.finrank ℚ K : ℝ)
 
 section
 variable (w : InfinitePlace K) (z : FinPlace K)
+
 @[simp] lemma abv_fin : (fin z).abv = z.abv := rfl
 omit [NumberField K] in
 @[simp] lemma deg_inf : (inf w).deg = w.mult := rfl
@@ -146,6 +172,7 @@ omit [NumberField K] in
 @[simp] lemma not_isInf_fin : ¬(fin z).IsInf := Option.some_ne_none _
 omit [NumberField K] in
 @[simp] lemma _root_.OAI.NumberTheory.Transcendence.Arith.FinPlace.place_eq : z.place = fin z := rfl
+
 end
 
 lemma deg_pos : 0 < v.deg := by
@@ -163,6 +190,7 @@ def comap (f : K →+* L) (w : Place L) : Place K := match w with
 
 @[simp] lemma base_comap (f : K →+* L) (w : Place L) : (w.comap f).base = w.base := by
   cases w <;> simp [comap]
+
 end Place
 
 lemma FinPlace.abv_lt_one_iff (v : FinPlace K) (x : 𝓞 K) : v.abv (x:K) < 1 ↔ x ∈ v.asIdeal := by
@@ -172,8 +200,11 @@ lemma FinPlace.abv_lt_one_iff (v : FinPlace K) (x : 𝓞 K) : v.abv (x:K) < 1 �
 
 namespace PPlace
 variable (v : PPlace K p)
+
 @[simp] lemma deg_place : v.place.deg = v.val.deg := rfl
 @[simp] lemma base_place : v.place.base = some v.val.resPrime := rfl
 @[simp] lemma not_isInf : ¬v.place.IsInf := Option.some_ne_none _
+
 end PPlace
+
 end OAI.NumberTheory.Transcendence.Arith

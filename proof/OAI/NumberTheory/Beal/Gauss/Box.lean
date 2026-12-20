@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Gauss.Core
 import OAI.NumberTheory.Beal.Gauss.Limit
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
@@ -15,7 +16,9 @@ noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
 open Filter Topology OAI.NumberTheory.ExtendedRiemannHypothesis Cone
 open OAI.NumberTheory.Transcendence.Arith OAI.NumberTheory.Transcendence.Tensor
+
 variable {A B K X : Type} [Field A] [Field B] [Field K] [NumberField K]
+
 public structure Box (H : ColdPrice A) (a : Arena A B) where
   Ω : Type
   [top : TopologicalSpace Ω] [compact : CompactSpace Ω]
@@ -27,8 +30,11 @@ public structure Box (H : ColdPrice A) (a : Arena A B) where
   continuous_av (x : B) : Continuous (fun s => (lab s).av x)
   continuous_price {X : Type} [Finite X] (L : Layout Plane X) (T : X → B) :
     Continuous (fun s => (lab s).price.real L T)
+
 attribute [instance] Box.top Box.compact
+
 variable {H : ColdPrice A} {a : Arena A B} {i : K →+* A} {t : ℝ} {v : FinPlace K}
+
 @[expose] public def Box.Covers (b : Box H a) (i : K →+* A) (v : FinPlace K) (t : ℝ) :=
   ∀ p : H.Sample i t v,
     ∃ s : b.Ω, (∀ x, (b.lab s).av (a.emb x) = p.av x) ∧
@@ -43,11 +49,15 @@ private structure Valid (H : ColdPrice A) (a : Arena A B) (g : B → ℝ) (p : P
     p.price.real L (a.emb ∘ T) ≤ H.real L T
 
 private abbrev Code (B : Type) := (B → ℝ) × ((n : ℕ) → Layout Plane (Fin n) → (Fin n → B) → ℝ)
+
 private def code (p : PriceAt B) : Code B := (p.av, fun _ => p.price.real)
+
 private def rd [Finite X] (L : Layout Plane X) (T : X → B) (c : Code B) :=
   c.2 _ (L.comap (Finite.equivFin X).symm) (T ∘ (Finite.equivFin X).symm)
+
 private theorem rd_code [Finite X] (L : Layout Plane X) (T : X → B) (p : PriceAt B) :
     rd L T (code p) = p.price.real L T := p.price.real_comap _ _ _
+
 private theorem existsValidBox (H : ColdPrice A) (a : Arena A B) (g : B → ℝ) :
     ∃ b : Box H a, ∀ p, Valid H a g p → ∃ s : b.Ω, code (b.lab s) = code p := by
   let S := code '' {p | Valid H a g p}
@@ -108,6 +118,7 @@ private theorem sample_dense [IsAlgClosed A] (ht : 0 < t) (p : H.Sample i t v) :
   field_simp
 
 variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
+
 private theorem sample_bdd (H : ColdPrice A) (i : K →+* A) (v : FinPlace K)
     (d : ℝ) (x : A) : ∃ c : ℝ, ∀ t, 0 < t → t ≤ d → ∀ p : H.Sample i t v, p.av x ≤ c := by
   obtain ⟨z,hz,h⟩ := ((IsFractionRing.isAlgebraic_iff ℤ ℚ A).mpr
@@ -141,4 +152,5 @@ public theorem exists_box [IsAlgClosed A]
   refine ⟨s,fun x => (congrArg (fun c => c.1 (a.emb x)) hs).trans (hav x),?_⟩
   intro X _ L T
   rw [← rd_code,hs,rd_code,hpr]
+
 end OAI.NumberTheory.Beal.Gauss

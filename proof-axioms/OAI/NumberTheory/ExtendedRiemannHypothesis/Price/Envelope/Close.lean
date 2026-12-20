@@ -1,7 +1,10 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Wire
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Upgrade
+
 noncomputable section
+
 /-!
 # From wire tightness to shared-label tightness
 
@@ -13,12 +16,16 @@ then converts wire tightness to a lower bound on every label.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope
+
 section
+
 open OAI.NumberTheory.Transcendence.Tensor Flat Flat.Cap
+
 variable {K : Type} [Field K] [CharZero K] {H : ColdPrice K}
     {v : AbsoluteValue K ℝ} {p : FlexPrice Plane v}
 
 variable (I : Type) [Fintype I] [Nonempty I] {s : Finset Plane}
+
 /-- Wire tightness and cost domination give the shared-label lower bound. -/
 public theorem le_shared (hp : BelowCost H p) (hw : WireTight H p) (hs : s.Nonempty) :
     ↑(width s * Real.log (Fintype.card I)) ≤
@@ -29,6 +36,7 @@ public theorem le_shared (hp : BelowCost H p) (hw : WireTight H p) (hs : s.Nonem
       (tp H.toPrice width_pair)
   · intro a b J _ _
     rw [hw, val_wire]
+
 end
 
 /-!
@@ -40,7 +48,9 @@ price).
 -/
 
 open OAI.NumberTheory.Transcendence.Tensor
+
 variable {K : Type} [Field K] [NumberField K]
+
 /-- Wire-tight admissible prices have the full direct sum law. -/
 private def upgrade {H : ColdPrice K} {v : AbsoluteValue K ℝ}
     (p : Points H v) (hw : WireTight H p.val) : PlanePrice v where
@@ -75,4 +85,5 @@ public theorem localProductFormula_of_height (h : Price.HeightInput) :
   intro K _ _
   obtain ⟨H, height⟩ := h K
   exact ⟨H, thermalize H height⟩
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

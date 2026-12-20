@@ -1,10 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Algebra.Order.BigOperators.Expect
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
+
 open Finset
 open scoped Classical BigOperators
+
 abbrev Vec := EuclideanSpace ℝ (Fin 2)
 
 /-- Half-open grid. -/
@@ -17,8 +22,11 @@ def box (ι : Type) [Fintype ι] (n : ℕ) : Finset (ι → ℕ) := grid ι (n+1
 def step {ι : Type} (i : ι) (k : ℕ) : ι → ℕ := fun j => if j = i then k else 0
 
 variable {ι : Type}
+
 @[simp] lemma step_self (i : ι) (k : ℕ) : step i k i = k := ite_eq_left rfl
+
 lemma step_of_ne {j i : ι} (h : j ≠ i) (k : ℕ) : step i k j = 0 := ite_eq_right h
+
 lemma step_le (i : ι) (k : ℕ) (j : ι) : step i k j ≤ k := by
   unfold step; split <;> simp
 
@@ -27,20 +35,31 @@ lemma step_add (i : ι) (k l : ℕ) : step i (k+l) = step i k + step i l := by
   by_cases h : j = i <;> simp [step, h]
 
 variable [Fintype ι] {m n : ℕ} {x y : ι → ℕ}
+
 lemma mem_grid : x ∈ grid ι n ↔ ∀ i, x i < n := by simp [grid]
+
 lemma mem_box : x ∈ box ι n ↔ ∀ i, x i ≤ n := by simp [box, mem_grid]
+
 lemma zero_grid (hn : 0 < n) : (0 : ι → ℕ) ∈ grid ι n := mem_grid.mpr fun _ => hn
+
 lemma grid_nonempty (hn : 0 < n) : (grid ι n).Nonempty := ⟨0, zero_grid hn⟩
+
 lemma zero_box (n : ℕ) : (0 : ι → ℕ) ∈ box ι n := zero_grid n.succ_pos
+
 lemma card_grid (ι : Type) [Fintype ι] (n : ℕ) : #(grid ι n) = n ^ Fintype.card ι := by simp [grid]
+
 lemma grid_box (hx : x ∈ grid ι n) : x ∈ box ι n := mem_box.mpr fun i => (mem_grid.mp hx i).le
+
 lemma grid_unit_step (hx : x ∈ grid ι n) (i : ι) : x + step i 1 ∈ box ι n :=
   mem_box.mpr fun j => (Nat.add_le_add_left (step_le i 1 j) _).trans (mem_grid.mp hx j)
+
 lemma box_add (hx : x ∈ box ι m) (hy : y ∈ box ι n) : x+y ∈ box ι (m+n) :=
   mem_box.mpr fun i => Nat.add_le_add (mem_box.mp hx i) (mem_box.mp hy i)
 
 section Telescoping
+
 open Function
+
 lemma expect_reset (hn : 0 < n) (f : (ι → ℕ) → ℝ) (i : ι) :
     (𝔼 x ∈ grid ι n, f x) = 𝔼 x ∈ grid ι n, 𝔼 k ∈ range n, f (update x i k) := by
   symm
@@ -81,14 +100,20 @@ lemma expect_derivative_bound (hm : 0 < m) (hn : n ≤ 2*m) (i : ι)
         ((abs_sub ..).trans (add_le_add (hf _ (hx' _ (by omega))) (hf _ (hx' _ le_rfl))))
         (by positivity) (by positivity)
     _ = _ := by ring
+
 end Telescoping
 
 section Positions
+
 variable (v : ι → Vec)
+
 /-- Position for a grid with `n` steps per axis. -/
 def pos (n : ℕ) (x : ι → ℕ) : Vec := ∑ i, ((x i : ℝ) / n) • v i
+
 def extent : ℝ := ∑ i, ‖v i‖
+
 lemma extent_nonneg : 0 ≤ extent v := sum_nonneg fun _ _ => norm_nonneg _
+
 lemma pos_add (n : ℕ) (x y : ι → ℕ) : pos v n (x+y) = pos v n x + pos v n y := by
   simp [pos, add_div, add_smul, sum_add_distrib]
 
@@ -119,12 +144,16 @@ lemma dist_pos_add (x : ι → ℕ) (hy : y ∈ box ι m) (n : ℕ) :
     dist (pos v n x) (pos v n (x+y)) ≤ ((m : ℝ)/n) * extent v := by
   rw [dist_comm, pos_add, dist_eq_norm, add_sub_cancel_left]
   exact norm_pos v hy n
+
 end Positions
 
 section Cells
+
 variable {b : ℕ}
+
 /-- Cell index with bin length `b`. -/
 def cell (b : ℕ) (x : ι → ℕ) : ι → ℕ := fun i => x i / b
+
 lemma cell_box (hb : 0 < b) (hx : x ∈ box ι (n*b)) : cell b x ∈ box ι n :=
   mem_box.mpr fun i => (Nat.div_le_div_right (mem_box.mp hx i)).trans (Nat.mul_div_cancel _ hb).le
 
@@ -162,6 +191,7 @@ lemma cell_dist (hb : 0 < b) (v : ι → Vec) (n : ℕ) (x : ι → ℕ) :
   have := dist_pos_add v y hz (n*b)
   rw [e, Nat.cast_mul, div_mul_eq_div_div_swap, div_self (by positivity), one_div] at this
   exact this
+
 end Cells
 
 /-! ### Parameters for the two meshes -/
@@ -173,6 +203,7 @@ structure Batch where
   two_le : 2 ≤ n
 
 variable (r b : Batch)
+
 /-- Reciprocal length. -/
 def Batch.h : ℝ := (r.n:ℝ)⁻¹
 
@@ -187,29 +218,44 @@ def L : ℕ := r.n * b.n
 
 /-- Trimmed side, after removing a strip to allow smoothing. -/
 def core : ℕ := N r b - L r b
+
 lemma Batch.pos : 0 < r.n := by have := r.two_le; omega
+
 lemma Batch.pos_real : 0 < (r.n:ℝ) := Nat.cast_pos.mpr r.pos
+
 lemma Batch.one_le : 1 ≤ (r.n:ℝ) := by exact_mod_cast r.pos
+
 lemma Batch.hpos : 0 < r.h := inv_pos.mpr r.pos_real
+
 lemma Batch.h_le : r.h ≤ 1 := inv_le_one_of_one_le₀ r.one_le
+
 lemma Batch.side_pos : 0 < r.side := Nat.mul_pos r.pos r.pos
+
 lemma Batch.inv_side : (r.side:ℝ)⁻¹ = r.h^2 := by simp [Batch.side, Batch.h, sq]
+
 lemma Batch.n_mul_h : (r.n:ℝ) * r.h = 1 := mul_inv_cancel₀ r.pos_real.ne'
+
 lemma N_pos : 0 < N r b := Nat.mul_pos r.side_pos b.pos
+
 lemma L_pow : ∃ k : ℕ, L r b = 2^k := by
   obtain ⟨i, hi⟩ := r.pow
   obtain ⟨j, hj⟩ := b.pow
   exact ⟨i+j, by rw [L, hi, hj, pow_add]⟩
 
 lemma L_pos : 0 < L r b := Nat.mul_pos r.pos b.pos
+
 lemma n_le_N : b.n ≤ N r b := Nat.le_mul_of_pos_left _ r.side_pos
+
 lemma twice_L_le : 2 * L r b ≤ N r b := by
   rw [L, N, Batch.side, mul_assoc]
   exact Nat.mul_le_mul_right _ r.two_le
 
 lemma core_le : core r b ≤ N r b := Nat.sub_le ..
+
 lemma core_twice : N r b ≤ 2*core r b := by grind [twice_L_le, core]
+
 lemma core_L : core r b + L r b = N r b := by grind [twice_L_le, core]
+
 lemma L_div_N : (L r b : ℝ)/(N r b) = r.h := by
   have hn : N r b = r.n * L r b := mul_assoc ..
   rw [hn, Nat.cast_mul, div_mul_eq_div_div_swap,
@@ -233,6 +279,7 @@ lemma Batch.exists_ge (k : ℕ) : ∃ b : Batch, k ≤ b.n :=
   ⟨of k, le_trans (Nat.le_succ _) (Nat.lt_two_pow_self).le⟩
 
 open Filter Topology
+
 lemma Batch.tendsto_h : Tendsto (fun k => (of k).h) atTop (𝓝 0) := by
   unfold h
   apply Tendsto.inv_tendsto_atTop
@@ -245,11 +292,16 @@ The boundary (anchors plus remote test points) depends only on `r` and
 will be fixed before `b` gets large. -/
 
 abbrev BP (ι : Type) [Fintype ι] (n : ℕ) := ↥(box ι n)
+
 def boxZero : BP ι n := ⟨0, zero_box _⟩
+
 instance boxPointNonempty : Nonempty ↥(box ι n) := ⟨boxZero⟩
+
 def clip (n : ℕ) (x : ι → ℕ) : BP ι n :=
   if h : x ∈ box ι n then ⟨x,h⟩ else boxZero
+
 lemma val_clip (hx : x ∈ box ι n) : (clip n x).val = x := by simp [clip, hx]
+
 @[simp] lemma clip_val (x : BP ι n) : clip n x.val = x := Subtype.ext (val_clip x.property)
 
 variable (ι)
@@ -260,7 +312,9 @@ abbrev Hidden (r b : Batch) := BP ι (N r b)
 abbrev Tile (r b : Batch) := ↥(grid ι (N r b))
 abbrev Sites (r b : Batch) := Boundary ι r ⊕ Hidden ι r b
 variable {ι}
+
 def anchor (x : ι → ℕ) : Boundary ι r := .inl (clip _ x)
+
 def far (i : ι) : Boundary ι r := .inr (some i)
 
 /-- Reference placement. -/
@@ -270,19 +324,25 @@ def refPos (v : ι → Vec) : Boundary ι r → Vec
   | .inr none => EuclideanSpace.single 0 1
 
 variable {r b}
+
 lemma ref_anchor (v : ι → Vec) (hx : x ∈ box ι (r.side+1)) :
     refPos r v (anchor r x) = pos v r.side x := by simp [anchor, refPos, val_clip hx]
+
 lemma ref_unit (r) (v : ι → Vec) : dist (refPos r v (anchor r 0)) (refPos r v (.inr none)) = 1 := by
   rw [ref_anchor _ (zero_box ..)]
   simp [pos, refPos]
 
 /-- Legs of the corner label. -/
 def pins (c : Cell ι r) (z : Corner ι) : Boundary ι r := anchor r (c.val + z.val)
+
 lemma pins_zero (c : Cell ι r) : pins c boxZero = anchor r c.val := by simp [pins, boxZero]
+
 lemma pins_mem (c : Cell ι r) (z : Corner ι) :
     c.val + z.val ∈ box ι (r.side+1) := box_add c.property z.property
+
 lemma cell_plus (c : Cell ι r) : c.val ∈ box ι (r.side+1) :=
   mem_box.mpr fun i => Nat.le_succ_of_le (mem_box.mp c.property i)
+
 lemma ref_pins (v : ι → Vec) (c : Cell ι r) (z : Corner ι) :
     dist (refPos r v (anchor r c.val)) (refPos r v (pins c z)) ≤ r.h^2 * extent v := by
   rw [ref_anchor _ (cell_plus c), pins, ref_anchor _ (pins_mem c z), ← r.inv_side]
@@ -297,4 +357,5 @@ def span (b) (c : Cell ι r) : Posts b c → Sites ι r b
 
 /-- The grid stencil. -/
 def place (x : Tile ι r b) (i : ι) : Hidden ι r b := ⟨x.val + step i 1, grid_unit_step x.property i⟩
+
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

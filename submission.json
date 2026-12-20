@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Replaces one omega call, whose generated helper was unusually large, by an explicit four-prime pigeonhole argument."
+  "summary": "Revises 39 files: shorter tour and wire-label arguments, angular estimates by symmetry, and a pairing of signs that cancels the off-diagonal Gram entries."
 }

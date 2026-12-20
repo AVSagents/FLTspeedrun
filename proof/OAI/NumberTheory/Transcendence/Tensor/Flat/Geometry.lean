@@ -1,17 +1,24 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Price
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 import OAI.NumberTheory.Transcendence.Shared.GaussianAbsolute
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Flat
+
 section
+
 open MeasureTheory ProbabilityTheory
 open scoped RealInnerProductSpace Classical
+
 /-- Gaussian mean width in the normalization of EP. -/
 def width (S : Finset Plane) : ℝ :=
   if h : S.Nonempty then Real.sqrt (2 * Real.pi) *
     (∫ g, S.sup' h (fun x => ⟪g, x⟫) ∂stdGaussian Plane)
   else 0
+
 end
 
 /-!
@@ -29,10 +36,14 @@ existing hull to the new point, tracking which off-line neighbor works.
 
 open MeasureTheory ProbabilityTheory Filter Topology
 open scoped RealInnerProductSpace Classical
+
 namespace Cap
+
 abbrev μ := stdGaussian Plane
+
 lemma integ (x : Plane) : Integrable (fun g => ⟪x, g⟫) μ :=
   IsGaussian.integrable_dual μ (InnerProductSpace.toDual ℝ _ x)
+
 lemma marginal (x : Plane) : μ.map (fun g => ⟪x, g⟫) = gaussianReal 0 (‖x‖^2).toNNReal := by
   simpa only [LinearIsometryEquiv.norm_map, variance_dual_stdGaussian,
     integral_strongDual_stdGaussian] using!
@@ -58,8 +69,10 @@ lemma projection_ae {x : Plane} (hx : x ≠ 0) : ∀ᵐ g ∂μ, ⟪x, g⟫ ≠ 
   simp [marginal, ae_iff]
 
 variable {s : Finset Plane}
+
 def support (s : Finset Plane) (g : Plane) :=
   if h : s.Nonempty then s.sup' h (fun x => ⟪x, g⟫) else 0
+
 lemma width_eq (s : Finset Plane) : width s = √(2 * Real.pi) * ∫ g, support s g ∂μ := by
   by_cases h : s.Nonempty
   · simp only [width, support, dite_eq_left h]
@@ -68,6 +81,7 @@ lemma width_eq (s : Finset Plane) : width s = √(2 * Real.pi) * ∫ g, support 
   · simp [width, support, h]
 
 lemma support_one (x g : Plane) : support {x} g = ⟪x, g⟫ := by simp [support]
+
 lemma ins (hs : s.Nonempty) (x g : Plane) : support (insert x s) g = max ⟪x, g⟫ (support s g) := by
   rw [support, dite_eq_left (Finset.insert_nonempty ..), Finset.sup'_insert hs,
     support, dite_eq_left hs]
@@ -85,9 +99,33 @@ lemma integrable (s : Finset Plane) : Integrable (support s) μ := by
     rw [Finset.cons_eq_insert, funext (ins hs x)]
     exact (integ x).sup ih
 
+/-- A trip through three real points and back covers the interval between the
+extremes twice. This is the one-dimensional calculation behind `width_triangle`. -/
 lemma range_three (a b c : ℝ) :
     max a (max b c) + max (-a) (max (-b) (-c)) =
-      (|a-b|+|b-c|+|c-a|) / 2 := by grind [abs_eq_max_neg]
+      (|a-b|+|b-c|+|c-a|) / 2 := by
+  -- When x is the largest point, the two shorter intervals telescope.
+  have top {x y z : ℝ} (hy : y ≤ x) (hz : z ≤ x) :
+      x + max (-y) (-z) = (|x-y| + |y-z| + |z-x|) / 2 := by
+    rw [abs_of_nonneg (sub_nonneg.mpr hy), abs_sub_comm z x, abs_of_nonneg (sub_nonneg.mpr hz)]
+    rcases le_total y z with h | h
+    · rw [max_eq_left (neg_le_neg h), abs_sub_comm y z, abs_of_nonneg (sub_nonneg.mpr h),
+        add_assoc, add_comm (z-y), sub_add_sub_cancel, add_self_div_two, sub_eq_add_neg]
+    · rw [max_eq_right (neg_le_neg h), abs_of_nonneg (sub_nonneg.mpr h),
+        sub_add_sub_cancel, add_self_div_two, sub_eq_add_neg]
+
+  -- Rotate the cycle so it starts at the largest point.
+  rcases le_total (max b c) a with ha | ha
+  · obtain ⟨hb, hc⟩ := max_le_iff.mp ha
+    rw [max_eq_left ha, max_eq_right (le_max_of_le_left (neg_le_neg hb))]
+    exact top hb hc
+  rw [max_eq_right ha]
+  rcases le_total c b with h | h
+  · rw [max_eq_left h] at ha ⊢
+    rw [max_eq_right (neg_le_neg h), max_comm (-a), top h ha,
+      add_assoc |a-b|, add_comm |a-b|]
+  · rw [max_eq_right h] at ha ⊢
+    rw [max_eq_left (neg_le_neg h), top ha h, add_assoc |c-a|, add_comm |c-a|]
 
 lemma width_triangle (a b c : Plane) : width {a, b, c} = perim3 a b c := by
   let s : Finset Plane := {a, b, c}
@@ -108,9 +146,11 @@ lemma width_triangle (a b c : Plane) : width {a, b, c} = perim3 a b c := by
     integral_add (integ _).abs (integ _).abs] at heq
 
   have hlin := congrArg (√(2 * Real.pi) * ·) heq
+  -- The integral over opposite directions counts the same width twice.
+  rw [mul_add, ← mul_div_assoc, mul_add, mul_add, abs_projection, abs_projection,
+    abs_projection, ← mul_add 2, ← mul_add 2, mul_div_cancel_left₀ _ two_ne_zero] at hlin
   change width s = _
-  rw [width_eq, perim3, dist_eq_norm, dist_eq_norm, dist_eq_norm]
-  linarith only [hlin, abs_projection (a-b), abs_projection (b-c), abs_projection (c-a)]
+  rw [width_eq, perim3, dist_eq_norm, dist_eq_norm, dist_eq_norm, ← hlin, add_self_div_two]
 
 lemma width_pair (a b : Plane) : width {a, b} = dist a b := by
   simpa [perim3, dist_comm b a] using width_triangle a b b
@@ -126,7 +166,8 @@ lemma far (hs : s.Nonempty) {ε : ℝ} (he : 0 < ε) :
     unfold D
     rw [ins (Finset.insert_nonempty ..), ins hs, ins (Finset.singleton_nonempty _),
       support_one, inner_neg_left, real_inner_smul_left]
-    grind [abs_eq_max_neg]
+    -- Adding the two opposite points clips the excess support at zero.
+    rw [← max_assoc, ← max_sub_sub_right, sub_self, max_comm (-_), ← abs_eq_max_neg]
   have lim : Tendsto (fun r => ∫ g, D r g ∂μ) atTop (𝓝 0) := by
     rw [← show (∫ _g : Plane, (0:ℝ) ∂μ) = 0 from integral_zero ..]
     refine tendsto_integral_filter_of_dominated_convergence (fun g => |support s g|) ?_ ?_
@@ -170,6 +211,7 @@ structure Frame (s : Finset Plane) where
   nearest (v) : v ∈ s → y v = 0 → h v ≤ start
 
 def orth (z : Plane) : Plane := !₂[-(z 1), z 0]
+
 lemma projection (v g z : Plane) :
     ⟪v, g⟫ * ‖z‖^2 = ⟪z, g⟫ * ⟪v, z⟫ + ⟪orth z, g⟫ * ⟪v, orth z⟫ := by
   rw [← real_inner_self_eq_norm_sq]
@@ -186,8 +228,12 @@ lemma frame {z : Plane} (hs : s.Nonempty) (hz : z ∉ s)
     have hpos : 0 < ‖v-z‖^2 := by positivity
     unfold h
     rw [inner_sub_left, real_inner_self_eq_norm_sq]
-    rw [norm_sub_sq_real] at hpos
-    linarith only [hpos, pow_le_pow_left₀ (norm_nonneg v) (hm _ hv) 2]
+    rw [norm_sub_sq_real, sub_add_eq_add_sub, sub_pos] at hpos
+    apply sub_neg.mpr
+    apply (mul_lt_mul_iff_right₀ two_pos).mp
+    refine hpos.trans_le ?_
+    rw [two_mul]
+    exact add_le_add (pow_le_pow_left₀ (norm_nonneg v) (hm _ hv) 2) le_rfl
   obtain ⟨u, hu, hslope⟩ := Finset.exists_min_image s (fun v => j v / -h v) hs
   let m := j u / -h u
   let y (v) := j v - m * (-h v)
@@ -210,23 +256,32 @@ lemma frame {z : Plane} (hs : s.Nonempty) (hz : z ∉ s)
     unfold y j h
     have e := projection (v-z) g z
     rw [inner_sub_left] at e
-    field_simp
-    linarith only [e]
+    -- In the tilted frame the two terms involving the slope m cancel.
+    rw [← sub_add_cancel ⟪v, g⟫ ⟪z, g⟫]
+    congr 1
+    rw [div_mul_eq_mul_div, div_mul_eq_mul_div ⟪orth z, g⟫, ← add_div,
+      eq_div_iff (pow_ne_zero _ nz), e]
+    rw [sub_mul, mul_sub, mul_neg, mul_neg, sub_neg_eq_add, mul_left_comm _ m, ← mul_assoc m,
+      ← add_assoc, add_right_comm, sub_add_cancel]
   · intro t
     have eq : y (x t) = t / h a * y a := by
       unfold y j h x
-      rw [add_sub_cancel_right, real_inner_smul_left, real_inner_smul_left]
-      ring
+      rw [add_sub_cancel_right, real_inner_smul_left, real_inner_smul_left,
+        mul_sub, mul_left_comm _ m, mul_neg (t / h a)]
     rw [eq, hya, mul_zero]
   · simpa [x, (hn a has).ne]
   · exact fun v hv => sub_nonneg.mpr ((le_div_iff₀ (neg_pos.mpr (hn _ hv))).mp (hslope _ hv))
   · exact fun v hv e => ha' v (Finset.mem_filter.mpr ⟨hv, e⟩)
 
 namespace Frame
+
 variable (k : Frame s)
+
 def slope (b : Plane) (t : ℝ) := (k.h b - t) / k.y b
+
 def win (b : Plane) : Set ℝ :=
   {t | ∀ c ∈ s, 0 < k.y c → 0 < k.y b ∧ k.slope c t ≤ k.slope b t}
+
 lemma closed_win (b : Plane) : IsClosed (k.win b) := by
   simp only [win, Set.ofPred_forall]
   refine isClosed_iInter (fun c => isClosed_iInter (fun _ => isClosed_iInter (fun _ => ?_)))
@@ -242,7 +297,19 @@ lemma cover (t : ℝ) : ∃ b ∈ s, t ∈ k.win b := by
   · exact ⟨_, k.contact, fun c hc hg => (h ⟨c, Finset.mem_filter.mpr ⟨hc, hg⟩⟩).elim⟩
 
 lemma max_diff {a b c m : ℝ} (hm : b ≤ m) (hc : a ≤ max c m) (h : a < c → b < c → m ≤ max a b) :
-    max c m - max a m = max a (max b c) - max a b := by grind
+    max c m - max a m = max a (max b c) - max a b := by
+  rw [← max_assoc]
+  have hmono := max_le_max_left a hm
+  rcases lt_or_ge (max a b) c with hlt | hle
+  · -- A genuine gain forces the old maximum to agree with the two-point support.
+    have hm' := h ((le_max_left ..).trans_lt hlt) ((le_max_right ..).trans_lt hlt)
+    rw [max_eq_right hlt.le, max_eq_left (hm'.trans hlt.le),
+      le_antisymm (max_le (le_max_left a b) hm') hmono]
+  · -- Otherwise neither support increases.
+    have heq := le_antisymm (max_le (hle.trans hmono) (le_max_right ..))
+      (max_le hc (le_max_right ..))
+    rw [heq, sub_self, max_eq_left hle, sub_self]
+
 lemma increment {t u : ℝ} (ht : k.start ≤ t) (hu : t ≤ u)
     {b : Plane} (hb : b ∈ s) (htb : t ∈ k.win b) (hub : u ∈ k.win b) (g : Plane) :
     support (insert (k.x u) s) g - support (insert (k.x t) s) g =
@@ -257,32 +324,40 @@ lemma increment {t u : ℝ} (ht : k.start ≤ t) (hu : t ≤ u)
     · simpa only [he, he] using le_max_of_le_left (by gcongr)
     · refine le_max_of_le_right (le_trans ?_ (le_support k.contact g))
       rw [he, he]
-      linarith only [mul_le_mul_of_nonpos_left ht hr]
+      exact add_le_add (mul_le_mul_of_nonpos_left ht hr) le_rfl
   intro htu hbu
   have hr : 0 ≤ r := by
     rw [he, he] at htu
     by_contra! hr
-    linarith only [htu, mul_le_mul_of_nonpos_left hu hr.le]
+    exact htu.not_ge (add_le_add (mul_le_mul_of_nonpos_left hu hr.le) le_rfl)
   rw [support, dite_eq_left hs]
   refine Finset.sup'_le _ _ (fun c hc => ?_)
 
   rcases (k.above c hc).eq_or_lt with hz|hp
   · refine le_max_of_le_left ?_
-    rw [he, hg, ← hz]
-    linarith only [mul_le_mul_of_nonneg_left ((k.nearest _ hc hz.symm).trans ht) hr]
+    rw [he, hg, ← hz, mul_zero, add_zero]
+    exact add_le_add (mul_le_mul_of_nonneg_left ((k.nearest _ hc hz.symm).trans ht) hr) le_rfl
   have hb' := (htb _ hc hp).1
   have proj {z : ℝ} (hz : z ∈ k.win b) :
       (⟪c, g⟫ - ⟪k.x z, g⟫) * k.y b ≤ (⟪b, g⟫ - ⟪k.x z, g⟫) * k.y c := by
-    rw [he, hg, hg]
-    linarith only [mul_le_mul_of_nonneg_left
-      ((div_le_div_iff₀ hp hb').mp (hz _ hc hp).2) hr]
+    -- Cross multiplication makes the q-terms agree, leaving the winning slope inequality.
+    rw [he, hg, hg, add_sub_add_right_eq_sub, add_sub_add_right_eq_sub]
+    simp only [add_sub_right_comm, ← mul_sub, add_mul, mul_assoc]
+    rw [mul_comm (k.y b) (k.y c)]
+    exact add_le_add (mul_le_mul_of_nonneg_left
+      ((div_le_div_iff₀ hp hb').mp (hz _ hc hp).2) hr) le_rfl
   rcases le_total ⟪b, g⟫ ⟪k.x t, g⟫ with h|h
-  · refine le_max_of_le_left ((mul_le_mul_iff_left₀ hb').mp ?_)
-    linarith only [proj htb, mul_le_mul_of_nonneg_right h hp.le]
-  · refine le_max_of_le_right ((mul_le_mul_iff_left₀ hb').mp ?_)
-    rcases le_total (k.y b) (k.y c) with h'|h'
-    · linarith only [proj hub, mul_le_mul_of_nonpos_left h' (sub_nonpos.mpr hbu.le)]
-    · linarith only [proj htb, mul_le_mul_of_nonneg_left h' (sub_nonneg.mpr h)]
+  · refine le_max_of_le_left (sub_nonpos.mp ?_)
+    rw [← mul_le_mul_iff_left₀ hb', zero_mul]
+    exact (proj htb).trans (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr h) hp.le)
+  · -- Compare at the endpoint where the sign of the projection offsets the height order.
+    refine le_max_of_le_right ?_
+    rcases le_total (k.y b) (k.y c) with h' | h'
+    · rw [← sub_le_sub_iff_right ⟪k.x u, g⟫, ← mul_le_mul_iff_left₀ hb']
+      exact (proj hub).trans (mul_le_mul_of_nonpos_left h' (sub_nonpos.mpr hbu.le))
+    · rw [← sub_le_sub_iff_right ⟪k.x t, g⟫, ← mul_le_mul_iff_left₀ hb']
+      exact (proj htb).trans (mul_le_mul_of_nonneg_left h' (sub_nonneg.mpr h))
+
 end Frame
 
 /-- A single cap, exact for the width increment. -/
@@ -294,8 +369,11 @@ structure Step (s t : Finset Plane) (a b c : Plane) : Prop where
   exact_gain : width t - width s = perim3 a b c - dist a b
 
 namespace Frame
+
 variable (k : Frame s)
+
 def stage (t : ℝ) := insert (k.x t) s
+
 lemma step {t u : ℝ} (ht : k.start ≤ t) (hu : t ≤ u)
     {b : Plane} (hb : b ∈ s) (htb : t ∈ k.win b) (hub : u ∈ k.win b) :
     Step (k.stage t) (k.stage u) (k.x t) b (k.x u) where
@@ -307,6 +385,7 @@ lemma step {t u : ℝ} (ht : k.start ≤ t) (hu : t ≤ u)
     rw [← width_triangle, ← width_pair]
     simp only [width_eq, ← mul_sub, ← integral_sub (integrable _) (integrable _)]
     exact congrArg _ (integral_congr_ae (.of_forall (k.increment ht hu hb htb hub)))
+
 end Frame
 
 /-- Any quantity decreasing under cap steps decreases when we add an exposed point.
@@ -339,5 +418,7 @@ theorem chain (q : Finset Plane → ℝ) {z : Plane} (hs : s.Nonempty)
   obtain ⟨c, hc, hc'⟩ := k.cover v
   exact h₂.not_ge (csInf_le ⟨_, hb⟩
     ⟨h₁.le, hq.trans_le (h (k.step h₁.le h₂.le hc hc' (hv c hc hc')))⟩)
+
 end Cap
+
 end OAI.NumberTheory.Transcendence.Tensor.Flat

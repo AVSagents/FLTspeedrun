@@ -3,9 +3,11 @@ public import OAI.NumberTheory.Beal.Width.Gradient
 public import OAI.NumberTheory.Beal.WindowPrice.Standard
 import OAI.NumberTheory.Beal.Packet.Bounds
 import OAI.NumberTheory.Beal.ProbeCalculus.TapMatrix
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Width
 open ProbeCalculus Cone NumberField OAI.NumberTheory.Transcendence.Arith WindowPrice Filter
+
 private theorem weight_lb (g : Angle) {x y r : ℝ}
     (hx : x ∈ g.left) (hy : y ∈ g.right) (hr : r ∈ g.mid) :
     (1 - g.η) / 2 ≤ (y-r)/(y-x) ∧ (1 - g.η) / 2 ≤ (r-x)/(y-x) := by
@@ -49,6 +51,7 @@ theorem exists_site (g : Angle) {s t h : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) (hh 
 
 section
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {X Y : Type}
+
 /-- Side value tapped at widened height. -/
 structure Side (W : World L) (g : Angle) (b : Bool) (s : ℝ) (x : W.Val (fun _ => X)) : Prop where
   nonneg : 0 ≤ s
@@ -56,12 +59,15 @@ structure Side (W : World L) (g : Angle) (b : Bool) (s : ℝ) (x : W.Val (fun _ 
   high : W.At (up (widen g s)) x
 
 namespace Side
+
 variable {W : World L} {g : Angle} {b : Bool} {s t h : ℝ}
   {x : W.Val (fun _ => X)} {y : W.Val (fun _ => Y)}
 
 theorem floor (hx : Side W g b s x) : W.At 0 x :=
   hx.high.cool (by simpa using hx.nonneg.trans (le_widen g hx.nonneg))
+
 theorem all (hx : Side W g b s x) : W.Typed g.all x := hx.typed.mono (g.side_le b)
+
 theorem combine (hx : Side W g false s x) (hy : Side W g true t y)
     (hh : 2 * h ≤ s + t) {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
     (f : ∀ i, X → Y → G i) :
@@ -76,22 +82,27 @@ theorem combine (hx : Side W g false s x) (hy : Side W g true t y)
     (Probe.mask_mono g.mid_le (by simpa using hc))
 
 open NumberField
+
 theorem combine_exact (hx : Side W g false s x) (hy : Side W g true t y)
     (hh : 2 * h ≤ s + t) {K : Type} [Field K] (f : X → Y → 𝓞 K) :
     W.HasTapMod g.cut h 0 (fun i w => f (x i w) (y i w)) where
   typed := hx.all.map₂ hy.all (fun _ => f)
   floor := hx.floor.map₂ hy.floor (fun _ => f)
   send φ _ := hx.combine hy hh (fun i a b => φ i (f a b))
+
 end Side
 
 variable {W : World L}
+
 theorem up_mid {a b c : ℝ} (h : a + b = 2 * c) :
     up c = (1 - (1:ℝ)/2) • up a + ((1:ℝ)/2) • up b := by
   rw [← up_mul, ← up_mul, ← up_add]
   grind only
 
 namespace Pure
+
 variable (L) (g : Angle) (n : ℕ) (F : Type) [Field F] [Finite F]
+
 abbrev Reading := Read L (fun _ => Segre.env g n F)
 
 /-- Read the input digits. -/
@@ -123,6 +134,7 @@ theorem sees_pair (hx : W.Assigns (fun _ => Segre.env g n F) x) :
     forall_true_left, World.sees_read (Segre.typed_output _), hx, true_and]
 
 variable (L g n F)
+
 theorem cost_digits (hh : ∀ i, 0 ≤ h i) :
     (digits L g n F h).cost =
       Asymptotic.const u (∑ i : Bool × Fin n, h i.2 * g.ω * Real.log (Nat.card F)) := by
@@ -169,6 +181,7 @@ private theorem cost_rev_le (h : Fin n → ℝ) (k : Fin (2*n-1) → ℝ) :
 
 /-- Pure (digit, convolution) gradients on both sides. -/
 def plus (H : ℝ) : Reading L g n F := pair L g n F (fun i => ig n H i) (fun r => og n H H r)
+
 theorem val_le (sat : Segre.Saturated L) {H : ℝ} (hH : 0 ≤ H) :
     Asymptotic.const u (val g n H (Real.log (Nat.card F))) ≤ (plus L g n F H).cost := by
   let p (i : Fin n) := ig n H i
@@ -194,20 +207,28 @@ theorem val_le (sat : Segre.Saturated L) {H : ℝ} (hH : 0 ≤ H) :
     Finset.card_univ, Fintype.card_prod, Fintype.card_bool, Fintype.card_fin, nsmul_eq_mul,
     Nat.cast_mul, Nat.cast_ofNat, c]
   grind
+
 end Pure
+
 end
 
 section
 variable {K : Type} [Field K] [NumberField K] {D : ℕ}
 variable {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] (r : Run P A)
+
 namespace Setup
 variable (P)
+
 abbrev CO (i : P.L.ι) := Fin (2 * P.N i - 1)
+
 def inp (s : ℝ) (i : P.L.ι) (j : Fin (P.N i)) := widen P.angle (ig (P.N i) s j)
+
 def bump (H : ℝ) (i : P.L.ι) (j : Fin (P.N i)) := cap P.angle (P.N i) H j
+
 end Setup
 
 namespace Run
+
 /-- Unexpanded part of the assignment. -/
 def ori (z : r.large.Assign) : r.old.Assign := fun a b => (z a b).1
 
@@ -220,22 +241,26 @@ def pfx (a : A) (i : P.L.ι) (k : P.CO i) (z : r.large.Assign) :=
   P.L.clip i (k.val / P.q) (r.large.out a (P.slot k) z)
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
+
 def mask {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
     (s : ℝ) (i : P.L.ι) (k : P.CO i) : Probe L P.angle.all G :=
   Probe.mask P.angle.mid 0 (up (og (P.N i) s r.H k))
 
 variable (W : World L) (x : W.Val (fun _ => r.large.Assign))
+
 def Given (h : ∀ i, Fin (P.N i) → ℝ) : Prop :=
   ∀ a i (j : Bool × Fin (P.N i)),
     W.At (up (h i j.2)) (fun z w => r.digits a i (x z w) j)
 
 def Prefixes (s : ℝ) : Prop := ∀ a i k, W.Has (r.mask s i k) (fun z w => r.pfx a i k (x z w))
+
 structure Loaded (s : ℝ) : Prop where
   ax : W.Assigns (fun _ => r.large.env) x
   high : r.H ≤ s
   given : r.Given W x (P.inp s)
 
 variable {r W x} {s : ℝ}
+
 private theorem typed (hx : W.Assigns (fun _ => r.large.env) x)
     (a : A) (b : Bool) {Y : Type} (f : (r.large.leaf a).α → Y) :
     W.Typed (P.angle.side b) (fun z w => f (x z w a b)) :=
@@ -253,6 +278,7 @@ private theorem has_iff_of_sub {Y : Type} [Finite Y] [AddCommGroup Y]
 namespace Loaded
 variable (h : r.Loaded W x s)
 include h
+
 theorem nonneg : 0 ≤ s := r.nonneg.trans h.high
 
 /-- A side function is tapped at zero. -/
@@ -318,6 +344,7 @@ theorem prefix_iff (a : A) (i : P.L.ι) (k : P.CO i) :
       (fun _ u v => P.L.clip _ _ (twist P.stage (P.slot k) (P.slot (P.deg d))
         (P.slot (P.deg e)) * (u * v)))
   · exact World.has_zero
+
 end Loaded
 
 theorem of_bump (hx : W.Assigns (fun _ => r.large.env) x) (hb : r.Given W x (P.bump r.H)) :
@@ -338,16 +365,22 @@ theorem of_bump (hx : W.Assigns (fun _ => r.large.env) x) (hb : r.Given W x (P.b
   · rename_i he
     exact (side false d).combine (side true e) (by rw [← he, leading_eq]) (fun _ => (· * ·))
   · exact World.has_zero
+
 end Run
+
 end
 
 namespace Run
+
 variable {K : Type} [Field K] [NumberField K] {D : ℕ}
 variable {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] (r : Run P A)
+
 variable {v : FinPlace K} (L : ScaledModel v 0) {W : World L.series}
 variable {x : W.Val (fun _ => r.large.Assign)}
+
 section
 variable {r L}
+
 /-- Reserve taps supply prefixes at the flat gradient. -/
 theorem prefixes_zero (hx : W.Sees (r.reserve.read L) x) : r.Prefixes W x 0 := by
   intro a i k
@@ -368,6 +401,7 @@ private theorem D_ne : (D : 𝓞 K) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_zero_o
 namespace Loaded
 variable {s : ℝ} (h : r.Loaded W x s)
 include h
+
 /-- The cross terms are tapped by the input gradients. -/
 private theorem out_sub {t : ℝ} (ht : t ≤ r.H) (a : A) (j : Fin P.q) :
     W.HasTapMod P.angle.cut t 0 (fun z w =>
@@ -398,6 +432,7 @@ private theorem row_iff {t : ℝ} (ht : t ≤ r.H) (u : A → 𝓞 K) (j : Fin P
   exact ⟨fun hp => by simpa using hp.sub hs, fun hq => by simpa using hs.add hq⟩
 
 variable [L.WindowLaws]
+
 set_option maxHeartbeats 800000 in
 private theorem realizesProfile_iff (a : A) (b : Bool) (j : Fin P.q) (σ : K ≃ₐ[ℚ] K) (I : Band) :
     L.RealizesProfile W (.full (P.angle.side b)) (I.up 0 r.top)
@@ -445,7 +480,9 @@ theorem core_iff :
       forall_congr' fun b => forall_congr' fun j => h.realizesProfile_iff a b j _ _
   · rw [Packet.sees_taps, Packet.sees_taps, and_iff_right h.ax, and_iff_right hx]
     exact forall_congr' fun a => forall_congr' fun j => h.row_iff (r.depth_le a) _ j
+
 end Loaded
+
 end
 
 abbrev Request := Read L.series (fun _ => r.large.env)
@@ -462,6 +499,7 @@ def path (s : ℝ) : r.Request L :=
 
 theorem pfx_typed (a i k) : ∀ᶠ _ : L.ι in L.U, r.large.env.Typed P.angle.all (r.pfx a i k) :=
   .of_forall fun _ => r.large.typed _
+
 theorem interp_path : Read.Interp (1/2) (r.path L 0) (r.path L (2 * r.H)) (r.path L r.H) := by
   refine (Read.interp_refl _ _).sup (.sup ?_ ?_)
   · exact Read.interp_finset_sup fun _ _ => Read.interp_finset_sup fun _ _ =>
@@ -488,6 +526,7 @@ def separate : r.large.Assign ≃ r.old.Assign × (A → ∀ i, Bool × Fin (P.N
 
 abbrev sepEnv := r.old.env.prod (Env.pi fun _ : A =>
   Env.pi fun i => Segre.env P.angle (P.N i) (P.L.k i))
+
 theorem iso : r.large.env.IsIso r.sepEnv r.separate := by
   intro I x y
   refine ⟨fun h => ⟨fun a b hr => congrArg Prod.fst (h a b hr),
@@ -502,6 +541,7 @@ theorem assigns_digits (hx : W.Assigns (fun _ => r.large.env) x) (a i) :
 /-- Read base together with independent digit tests on all fresh variables. -/
 def independent (T : ∀ i, Pure.Reading L.series P.angle (P.N i) (P.L.k i)) : r.Request L :=
   ((r.base.read L).prod (Read.pi fun _ : A => Read.pi T)).comap (fun _ => r.separate)
+
 theorem cost_independent (T) :
     (r.independent L T).cost =
       (r.base.read L).cost + ∑ _a : A, ∑ i, (T i).cost := by
@@ -528,6 +568,7 @@ theorem left : r.path L 0 ≤ (r.core + r.reserve).read L := by
   exact hx.assigns.zero.map (fun _ x => r.digits a i x j)
 
 variable [L.WindowLaws]
+
 theorem middle : r.independent L (fun _ => Pure.plus L.series _ _ _ r.H) ≤ r.path L r.H := by
   refine Read.le_iff.mpr fun W x hx => ?_
   have hxa := hx.assigns
@@ -574,5 +615,7 @@ public theorem step (sat : Segre.Saturated L.series) :
   have hp := Pure.val_le L.series P.angle (P.N i) (P.L.k i) sat r.nonneg
   exact sub_le_sub (add_le_add hp hp) (Pure.cost_digits _ _ _ _
     (h := P.bump r.H i) (fun j => cap_nonneg _ r.nonneg _ j)).le
+
 end Run
+
 end OAI.NumberTheory.Beal.Width

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.UniformBounds
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
@@ -7,11 +8,16 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice
 open scoped Pointwise Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S : Type} [Field K] [NumberField K] [Places K]
+
 /-- Finance a lower target via an upper budget at arbitrarily
 negative mass, via an extended menu. -/
 def PriceComparison (lo hi : Price K S → ℝ) : Prop :=
@@ -25,6 +31,7 @@ def PriceComparison (lo hi : Price K S → ℝ) : Prop :=
 def Finance (D Y : Menu K S) : Prop := PriceComparison (fun p => p.pay D) (fun p => p.pay Y)
 
 universe u
+
 /-- Crude finance of a menu, with no discount. -/
 theorem crude (d : Menu K S) :
     ∃ a, ∀ {T} {I : Type u} (P : WeightedPrices K T I) (i : S → T),
@@ -36,7 +43,9 @@ theorem crude (d : Menu K S) :
   exact (h ⟨x,hx⟩ P i).mono (hy _) (fun p => ((P.price p).pull i).le_pay hx)
 
 namespace Finance
+
 variable {D Y : Menu K S}
+
 lemma pow (h : Finance D Y) {n : ℕ} (hn : 0 < n) : Finance (D^n) (Y^n) := by
   intro a
   obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h (a/n)
@@ -93,5 +102,7 @@ lemma tx (h : ∀ {T} [Finite T] [Nonempty T] (f : S → T),
   have hs := left_ne_zero_of_mul (rel.ne hz)
   exact (((h f).pow pos).spectator (Menu.single s hs)).buy
     (Menu.mul_mem (Menu.mem_single hs |>.mpr rfl) hx) rel
+
 end Finance
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

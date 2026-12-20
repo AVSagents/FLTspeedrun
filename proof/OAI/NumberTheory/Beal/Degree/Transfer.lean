@@ -1,13 +1,20 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import OAI.NumberTheory.Beal.Gauss.Sign
 public import OAI.NumberTheory.Beal.Degree.PowerBody
 public import OAI.NumberTheory.Beal.Degree.Span
 public import OAI.NumberTheory.Beal.Degree.LegSum
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Degree
+
 section
+
 open Cone Body Real
+
 section
+
 /-- Fixed one-copy scene. The context normally includes the rear. -/
 structure Scene (L : PriceModel) (X I J : Type) where
   c : Body L X
@@ -17,20 +24,30 @@ structure Scene (L : PriceModel) (X I J : Type) where
   int : ∀ i x, L.av (z i x) ≤ 1
 
 variable {L : PriceModel} {X I J : Type} {n : ℕ}
+
 def copies (b : Body L X) (n : ℕ) : Body L (Fin n → X) := ∑ r, b.comap (fun x => x r)
+
 def copiesLeg (M : Leg L X) (n : ℕ) : Leg L (Fin n → X) := ∑ r, M.comap (fun x => x r)
+
 abbrev Data (L : PriceModel) (X I : Type) (n : ℕ) := (Fin n → X) → I → Fin n → L.K
 
 namespace Scene
 variable [Finite X] (C : Scene L X I J)
+
 def base : Body L X := C.c + tap L C.d id
+
 theorem sep_base : C.base.Sep := (sep_tap _).add_left _
+
 def stage (n : ℕ) : Stage L (Fin n → X) J :=
   ⟨Fam.tpi (fun r => C.base.out.comap (fun x => x r)), C.h⟩
+
 theorem stage_gen (n : ℕ) : (copies C.base n).Gen (C.stage n).c :=
   gen_sum fun _ => C.base.out_gen.comap _
+
 theorem copies_sep (n : ℕ) : (copies C.base n).Sep := sep_pi fun _ => C.sep_base
+
 def data (n : ℕ) : Data L X I n := fun x i r => C.z i (x r)
+
 def input (s : I → J → ℝ) (j : J) (i : I) : X → L.K := L.scl (s i j) • C.z i
 
 omit [Finite X] in
@@ -39,7 +56,9 @@ theorem input_int {s : I → J → ℝ} (hs : 0 ≤ s) (j i x) : L.av (C.input s
 
 section
 variable [Fintype J]
+
 def body (M : J → Leg L X) : Body L X := C.base + ∑ j, (M j).atSite (C.h j)
+
 theorem ord_copies [Costs] [Nonempty X] (n : ℕ) (M : J → Leg L X) :
     (copies C.base n + ∑ j, (copiesLeg (M j) n).atSite (C.h j)).ord =
       n * (C.body M).ord := by
@@ -48,30 +67,40 @@ theorem ord_copies [Costs] [Nonempty X] (n : ℕ) (M : J → Leg L X) :
   simp only [copiesLeg, Leg.place_sum]
   rw [Finset.sum_comm]
   simpa [body, copies, Finset.sum_add_distrib] using e
+
 end
 
 variable [Fintype I]
+
 def raw (s : I → J → ℝ) (j : J) : Leg L X := ∑ i, Leg.power L (C.input s j i)
+
 end Scene
 
 section
 variable [Fintype I]
+
 def entry (s : I → J → ℝ) (j : J) (w : Data L X I n) (k : Fin n → I → ℕ) (x : Fin n → X) : L.K :=
   ∏ r, ∏ i, (L.scl (s i j) * w x i r) ^ k r i
+
 def parts {d : I → ℕ} (m : Keys n d) (r : Fin n) (i : I) : ℕ := (m i).val r
+
 def block (s : I → J → ℝ) (d : J → I → ℕ) (w : Data L X I n) :
     Lines L (Fin n → X) (fun j => Keys n (d j)) := fun j x m => entry s j w (parts m) x
+
 theorem block_eq (s : I → J → ℝ) (d : J → I → ℕ) (w : Data L X I n) (j : J) (x : Fin n → X) :
     block s d w j x = blockMon (d j) (fun i => L.scl (s i j) • w x i) :=
   by
     funext m
     rw [block, entry, blockMon, Finset.prod_comm]
     rfl
+
 end
 
 namespace Scene
+
 variable [Finite X] [Fintype I] (C : Scene L X I J)
 variable {s : I → J → ℝ}
+
 private theorem gen_raw {D : Type} (n : ℕ) (j : J) (e : D → ℕ)
     (h : ∀ i, (Leg.power L (C.input s j i)).Gen (fun k => C.input s j i ^ e k)) :
     (copiesLeg (C.raw s j) n).Gen
@@ -83,6 +112,7 @@ private theorem gen_raw {D : Type} (n : ℕ) (j : J) (e : D → ℕ)
   simp [entry, data, input, Finset.prod_apply]
 
 variable [Fintype J] [Nonempty X]
+
 theorem block_le [Costs] (hs : 0 ≤ s) (d : J → I → ℕ) (n : ℕ) :
     (C.stage n).val (block s d (C.data n)) ≤ ↑(n * (C.body (C.raw s)).ord) := by
   rw [← C.ord_copies]
@@ -94,6 +124,7 @@ def Good (s : I → J → ℝ) (ε : ℝ) (n : ℕ) (d : J → I → ℕ) : Prop
   ↑(n * ((C.body (C.raw s)).ord - ε)) ≤ (C.stage n).val (block s d (C.data n))
 
 open Filter OAI.NumberTheory.Transcendence.Tensor OAI.NumberTheory.ExtendedRiemannHypothesis
+
 private theorem choose_n (w : ℝ) (m : ℕ) {ε : ℝ} (hε : 0 < ε) :
     ∃ n : ℕ, 0 < n ∧ w * log (Nat.card (J → I → Fin (n*m+1))) ≤ n * ε := by
   classical
@@ -138,6 +169,7 @@ theorem good [Costs] (hs : 0 ≤ s) {ε : ℝ} (hε : 0 < ε) : ∃ n : ℕ, 0 <
   · exact Submodule.zero_mem _
 
 variable {C}
+
 /-- The block degrees per copy give approximate negative subgradients in score. -/
 theorem Good.perturb [Costs] [NeZero n] {d : J → I → ℕ} {ε : ℝ} {t : I → J → ℝ}
     (h : C.Good s ε n d) (ht : 0 ≤ t) :
@@ -166,16 +198,21 @@ theorem Good.perturb [Costs] [NeZero n] {d : J → I → ℕ} {ε : ℝ} {t : I 
   apply le_trans _ (C.block_le ht d n)
   rw [(C.stage n).val_scale _ _ a na be]
   exact add_le_add h le_rfl
+
 end Scene
+
 end
 
 variable {L : PriceModel} {X I J : Type} {n : ℕ}
+
 /-- Available scaled monomials. `pen` is the total penalty. -/
 def Load [Fintype I] (M : Leg L X) (z : I → X → L.K) (pen : (I → ℕ) → ℝ) : Prop :=
   ∀ k, L.scl (pen k) • ∏ i, z i ^ k i ∈ M.space
 
 namespace Load
+
 variable [Fintype I] {M : Leg L X} {z : I → X → L.K} {pen : (I → ℕ) → ℝ}
+
 theorem comap (h : Load M z pen) {Y : Type} (p : Y → X) :
     Load (M.comap p) (fun i => z i ∘ p) pen := by
   intro k
@@ -199,10 +236,12 @@ theorem translate (h : Load M z pen) (hm : Monotone pen) {E : Leg L X}
     (L.shrink_scl (hm (show (fun i => (m i).val) ≤ k from
       fun i => Nat.lt_succ_iff.mp (m i).isLt)) (h _)) ?_
   exact hc.subring.prod_mem (fun i _ => hc.mul_mem (hc.pow_mem (hy i) _) (natCast_mem hc.subring _))
+
 end Load
 
 def net [Fintype I] (s : I → J → ℝ) (g : J → (I → ℕ) → ℝ) (j : J) (k : I → ℕ) : ℝ :=
   (∑ i, (k i:ℝ) * s i j) - g j k
+
 theorem load_net [Fintype I] (M : Leg L X) (z : I → X → L.K)
     (s : I → J → ℝ) (g : J → (I → ℕ) → ℝ) (j : J) :
     Load M z (net s g j) ↔
@@ -223,22 +262,29 @@ theorem tap_pi (L : PriceModel) {Y : I → Type} [Fintype I] [∀ i, Finite (Y i
     ⟨fun h ha => funext fun i => h i ha, fun h i ha => congrFun (h ha) i⟩))
 
 namespace Scene
+
 variable (C : Scene L X I J)
+
 /-- All the lifts: error coordinatewise at most `exp (-q)`. -/
 def Near (q : ℝ) (w : Data L X I n) : Prop := ∀ x i r, L.av (w x i r - C.z i (x r)) ≤ exp (-q)
+
 def err (w : Data L X I n) (r : Fin n) (i : I) : (Fin n → X) → L.K := fun x => w x i r - C.z i (x r)
 
 variable [Finite X]
+
 theorem copies_base (n : ℕ) : copies C.base n = copies C.c n + tap L C.d id := by
   simp [copies, base, Finset.sum_add_distrib, tap_pi]
 
 variable [Fintype I]
+
 def plus (M : Leg L X) (w : Data L X I n) : Leg L (Fin n → X) :=
   copiesLeg M n + ∑ r, ∑ i, Leg.power L (C.err w r i)
 
 variable {C} {s : I → J → ℝ} {g : J → (I → ℕ) → ℝ} {q : ℝ} {w : Data L X I n}
+
 def factor (L : PriceModel) (g : J → (I → ℕ) → ℝ) (j : J) (k : Fin n → I → ℕ) : L.Kˣ :=
   ∏ r, Units.mk0 (L.scl (-g j (k r))) (L.scl_ne_zero _)
+
 theorem Near.mem_plus (hw : C.Near q w) (hq : 0 < q) (j : J) (M : Leg L X)
     (h : Load M C.z (net s g j)) (hm : Monotone (net s g j)) (k : Fin n → I → ℕ) :
     (fun x => (factor L g j k : L.K) * entry s j w k x) ∈ (C.plus M w).space := by
@@ -256,12 +302,15 @@ theorem Near.mem_plus (hw : C.Near q w) (hq : 0 < q) (j : J) (M : Leg L X)
   exact hl (Leg.mem_power fun x => (hw x i r).trans (by simpa using hq.le))
 
 open Matrix
+
 variable [Fintype J]
+
 /-- Lift error budget per copy. -/
 def budget (I : Type) [Fintype I] (d : Plane) (h : J → Plane) (q : ℝ) : ℝ :=
   ∑ j, ∑ _ : I, boseCost (dist d (h j)) q
 
 variable [Costs] [Nonempty X]
+
 theorem Near.plus_bound (hw : C.Near q w) (hq : 0 < q) (M : J → Leg L X) :
     (copies C.base n + ∑ j, (C.plus (M j) w).atSite (C.h j)).ord ≤
       n * ((C.body M).ord + budget I C.d C.h q) := by
@@ -282,8 +331,10 @@ theorem Near.plus_bound (hw : C.Near q w) (hq : 0 < q) (M : J → Leg L X) :
   simpa [B, budget, Finset.mul_sum] using h
 
 variable [DecidableEq I]
+
 def mat (L : PriceModel) (g : J → (I → ℕ) → ℝ) (n : ℕ) (d : J → I → ℕ) (j : J) :
     GL (Keys n (d j)) L.K := dia (fun m => factor L g j (parts m))
+
 theorem Near.val_bound (hw : C.Near q w) (hq : 0 < q) (M : J → Leg L X)
     (h : ∀ j, Load (M j) C.z (net s g j)) (hm : ∀ j, Monotone (net s g j)) (d : J → I → ℕ) :
     (C.stage n).val ((block s d w).act (mat L g n d)) ≤
@@ -294,12 +345,16 @@ theorem Near.val_bound (hw : C.Near q w) (hq : 0 < q) (M : J → Leg L X)
   unfold mat
   simp only [Lines.act_dia]
   exact hw.mem_plus hq j _ (h j) (hm j) (parts m)
+
 end Scene
+
 end
 
 open Cone Real Matrix
 open scoped BigOperators
+
 variable {L : PriceModel} {X I J : Type} {n : ℕ}
+
 /-- Isometries are nonexpanding. -/
 theorem close_mul {K : Type} [Field K] {v : AbsoluteValue K ℝ} (hv : IsNonarchimedean v)
     {M : GL (Fin n) K} (hm : Iso v M) {x y : Fin n → K} {t : ℝ}
@@ -313,6 +368,7 @@ theorem close_mul {K : Type} [Field K] {v : AbsoluteValue K ℝ} (hv : IsNonarch
 
 namespace Scene
 variable [Finite X] (C : Scene L X I J)
+
 /-- Any mixer induces an approximate symmetry on assignments. -/
 def Symmetry (q : ℝ) (S : Subring L.K) : Prop :=
   ∀ (n : ℕ) (G : Mixers L.av S I n),
@@ -320,6 +376,7 @@ def Symmetry (q : ℝ) (S : Subring L.K) : Prop :=
       ∀ x i r, L.av (((G.val i).val *ᵥ C.data n x i) r - C.data n (e x) i r) ≤ exp (-q)
 
 variable {C} {q : ℝ} {S : Subring L.K} {w : Data L X I n} [Fintype I] [DecidableEq I]
+
 theorem Symmetry.act (h : C.Symmetry q S) (hw : C.Near q w)
     (s : I → J → ℝ) (d : J → I → ℕ) (G : Mixers L.av S I n) :
     ∃ w' : {w : Data L X I n // C.Near q w}, ∃ e : Equiv.Perm (Fin n → X),
@@ -339,11 +396,14 @@ theorem Symmetry.act (h : C.Symmetry q S) (hw : C.Near q w)
   have g := C.stage_gen n
   refine ⟨⟨w',ne⟩,e,(g.le_iff (g.comap e)).mp he,fun j x => ?_⟩
   simp [Lines.act, block_eq, rep_action, w', m, mulVec_smul]
+
 end Scene
 
 variable [Fintype I] [DecidableEq I] [NeZero n]
+
 /-- Uniform-composition expected gain. -/
 def mean (d : I → ℕ) (n : ℕ) [NeZero n] (g : (I → ℕ) → ℝ) : ℝ := 𝔼 m : Keys n d, g (parts m 0)
+
 theorem expect_gain (d : I → ℕ) (g : (I → ℕ) → ℝ) (r : Fin n) :
     (𝔼 m : Keys n d, g (parts m r)) = mean d n g := by
   let σ := Equiv.swap 0 r
@@ -356,6 +416,7 @@ theorem expect_gain (d : I → ℕ) (g : (I → ℕ) → ℝ) (r : Fin n) :
   rw [Equiv.swap_apply_left]
 
 namespace Scene
+
 theorem lcd_mat (d : J → I → ℕ) (g : J → (I → ℕ) → ℝ) (j : J) :
     lcd L.av (mat L g n d j) / Fintype.card (Keys n (d j)) = n * mean (d j) n (g j) := by
   rw [mat, lcd_dia, ← Fintype.expect_eq_sum_div_card]
@@ -364,7 +425,9 @@ theorem lcd_mat (d : J → I → ℕ) (g : J → (I → ℕ) → ℝ) (j : J) :
 
 variable [Finite X] [Nonempty X] [Fintype J] [Costs] [CharZero L.K]
 variable {C : Scene L X I J} {s : I → J → ℝ} {d : J → I → ℕ}
+
 def loss (n : ℕ) (d : I → ℕ) (a t w : ℝ) : ℝ := (∑ i, (3*a*d i - (n*t + d i / t) * w)) / n
+
 theorem Good.gain {q ε a t : ℝ} (h : C.Good s ε n d) (hq : 0 < q) {S : Subring L.K} (hs : S ≤ L.int)
     (sym : C.Symmetry q S) (ha : 0 < a) (hu : ∃ x ∈ S, L.av x = exp (-a))
     {p : ℕ} (hp : p.Prime) (hl : L.av p < 1) (ht : 0 < t) (M : J → Leg L X) (g : J → (I → ℕ) → ℝ)
@@ -387,16 +450,21 @@ theorem Good.gain {q ε a t : ℝ} (h : C.Good s ε n d) (hq : 0 < q) {S : Subri
   have pn : 0 < (n:ℝ) := Nat.cast_pos.mpr (NeZero.pos _)
   rw [← mul_le_mul_iff_right₀ pn, mul_add, Finset.mul_sum]
   simpa only [mul_sub (n:ℝ) (mean _ n _), loss, mul_div_cancel₀ _ pn.ne'] using b
+
 end Scene
+
 end OAI.NumberTheory.Beal.Degree
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Degree.Penalty
+
 open Cone Body Real
 open Prod (fst snd)
+
 variable {L : PriceModel} {X Y : Type} [Finite X] [Finite Y]
+
 theorem sep {r : Body L (X × Y)} (hr : r.Encodes fst) {c : Body L Y} (hc : c.Sep) :
     (r + c.comap snd).Sep := (hr.add_right _).pair ((hc.encodes_comap snd).add_left _)
 
@@ -436,6 +504,7 @@ theorem decouple [Costs] [Nonempty X] [Nonempty Y] (A : Env X) (B : Env Y)
 private abbrev Integral (z : X → L.K) := ∀ x, L.av (z x) ≤ 1
 
 variable {pen : ℕ → ℝ}
+
 /-- Translating the penalized series to `y` when raw powers of `y-z` are present. -/
 private theorem translate {z y : X → L.K} (hz : Integral z) (hy : Integral y)
     (h0 : pen 0 = 0) (hm : Monotone pen) :
@@ -527,4 +596,5 @@ theorem transfer [Costs] [Nonempty X] [Nonempty Y]
   refine (translate iz iy h0 hm).trans (add_le_add le_rfl ?_)
   rw [show y ∘ snd - z ∘ fst = err + y' from (sub_add_cancel ..).symm]
   exact Leg.power_add_le (fun u => (err_small u).trans (by simpa using hb.le)) (fun _ => hy _)
+
 end OAI.NumberTheory.Beal.Degree.Penalty

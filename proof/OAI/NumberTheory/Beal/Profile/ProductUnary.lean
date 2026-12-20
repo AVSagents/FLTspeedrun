@@ -1,26 +1,37 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.RasterComplete
 public import OAI.NumberTheory.Beal.Cut
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.LocalModel
+
 section
+
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 open G
+
 section
+
 abbrev layer (L : LocalModel B p) (D : Cut) (S : Shape) (a : ℝ) (f : ℝ → ℝ) : L.Screen D.I S :=
   (L.raster D.J S a f).focus D.I (up a)
 
 variable {a b k s t : ℝ} {f g : ℝ → ℝ} {c : B} {D : Cut} [Bose]
+
 local notation "P" => L.raster I S
 local notation "ν" => L.μShape I S 1
 local notation "V" => L.layer D S
+
 lemma raster_const : P a (fun _ => a) = Probe.tap (up a) :=
   (raster_completion (.const _)).uniq (.of_cert .const)
+
 lemma raster_line (hs : 0 < s) : P a (line a b s) = q L I S a b s :=
   (raster_completion (radial_line hs)).uniq (.of_cert (.line hs))
+
 lemma raster_defect (hf : Radial a f) (hg : Radial a g) :
     (P a f).defect (P a g) = Asymptotic.const (U B) (cost ν f g) :=
   (raster_completion hf).defect (raster_completion hg)
@@ -31,6 +42,7 @@ lemma raster_pull (hf : Radial a f) (hab : a ≤ b) (hc : Score L c k) :
 
 lemma raster_res (hf : Radial a f) (h : J ≤ I) : (P a f).res J = L.raster J S a f :=
   ((raster_completion hf).res h).uniq (raster_completion hf)
+
 lemma raster_shift (hf : Radial a f) (t : ℝ) :
     (P a f).shift (up t) = P (a + t) (fun r => f r + t) :=
   ((raster_completion hf).shift t).uniq (raster_completion (hf.shift _))
@@ -57,6 +69,7 @@ lemma floor_le (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r ≤
 
 lemma raster_mono (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r ≤ g r) :
     P a f ≤ P b g := raster_mono_ae hf hg (floor_le hf hg h) (Spectrum.positive.mono h)
+
 lemma raster_congr (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r = g r) :
     P a f = P b g :=
   le_antisymm (raster_mono hf hg fun _ hr => (h _ hr).le)
@@ -127,9 +140,11 @@ lemma layer_pull (hf : Radial a f) (hab : a ≤ b) (hc : Score L c k) :
   unfold layer
   rw [pull_sc_raise hab, Probe.pull_focus _ _ _ D.le, Probe.focus_raise _ D.le (up_le hab),
     ← pull_sc_raise hab, raster_pull hf hab hc]
+
 end
 
 variable [Bose]
+
 lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
     (hf : Radial a f) (hg : Radial b g) (hh : Radial m h)
     (hle : ∀ r, 0 < r → h r ≤ (1 - t) * f r + t * g r)
@@ -198,14 +213,18 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
   refine ⟨_, _, _, hp, (Read.ub_refl _).weaken he', (Read.ub_refl _).weaken he',
     (Probe.read_ub hx ..).weaken ?_⟩
   rwa [layer_defect hh hj, Asymptotic.const_le]
+
 end
 
 open OAI.NumberTheory.Beal.LocalModel.G Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {a b h k s t : ℝ} {c : B} {f g : ℝ → ℝ} [Bose]
+
 namespace H
+
 def transferred (k : ℝ) (f g : ℝ → ℝ) (r : ℝ) := min (f r) (g r + k / r)
 
 omit [Bose] in
@@ -215,9 +234,12 @@ lemma radial_transferred (hk : 0 ≤ k) (hf : Radial a f) (hg : Radial a g) :
     (fun _ hr => le_min (hf.le hr)
       ((hg.le hr).trans (le_add_of_nonneg_right (div_nonneg hk hr.le))))
     (fun _ _ => min_le_left ..)
+
 end H
 open H
+
 local notation "P" => L.raster I S
+
 /-- Profile formula for transfer. -/
 lemma raster_transfer (hf : Radial a f) (hg : Radial a g) (hc : Score L c k) :
     (P a f).transfer (sc L S c) (P a g) = P a (transferred k f g) := by
@@ -281,15 +303,20 @@ lemma eventual_transfer_lines (hc : Score L c k) (hs : 0 < s) (ht : 0 < t + k) {
   simpa only [he] using!
     eventual_transfer (I := I) (S := S) (a := a) (h := h) (f := f) hc hs (by fun_prop)
       (fun b => (he b).symm ▸ radial_line ht)
+
 end OAI.NumberTheory.Beal.LocalModel
 
 namespace OAI.NumberTheory.Beal.LocalModel.H
+
 open OAI.NumberTheory.Beal.LocalModel.G Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I J : Sector} {S : Shape}
 variable {T : Shape} {a d : ℝ} {f : ℝ → ℝ}
+
 def re (d : ℝ) (f : ℝ → ℝ) (r : ℝ) := f (d * r)
+
 lemma re_line (a b s d : ℝ) : re d (line a b s) = line a b (s / d) := by
   funext r
   simp only [re, line, bend, div_eq_mul_inv, mul_inv, mul_assoc]
@@ -297,6 +324,7 @@ lemma re_line (a b s d : ℝ) : re d (line a b s) = line a b (s / d) := by
 variable (φ : ∀ i, S.X (L.R i) →+ T.X (L.R i))
 local notation "P" => L.raster I S
 local notation "Q" => L.raster I T
+
 /-- Rescale degree `d`. -/
 structure Law (I : Sector) (d : ℝ) (φ : ∀ i, S.X (L.R i) →+ T.X (L.R i)) : Prop where
   pos : 0 < d
@@ -307,9 +335,11 @@ structure Law (I : Sector) (d : ℝ) (φ : ∀ i, S.X (L.R i) →+ T.X (L.R i)) 
       ∀ᶠ i in U B, ∀ x, φ i (sc L S c' i x) = sc L T c i (φ i x)
 
 variable {φ} [Bose]
+
 namespace Law
 variable (law : Law I d φ)
 include law
+
 lemma has_line {s b : ℝ} (hs : 0 < s) {W : World L.series} {x}
     (hx : W.Has (P a (line a b (s / d))) x) :
     W.Has (Q a (line a b s)) (fun i w => φ i (x i w)) := by
@@ -454,9 +484,11 @@ lemma eq (hf : Radial a f) (ex : ∀ b, (q L I T a b 1).pull (up a) φ = q L I S
     unfold re g
     rw [piecewise_eq_of_mem _ _ _ hx]
     exact (le_sub_iff_add_le.mpr hb.le).trans (le_max_right ..)
+
 end Law
 
 variable {m n : ℕ} (hm : 0 < m) (hn : 0 < n)
+
 omit [Bose] in
 lemma score_pow {c : B} {k : ℝ} (hc : Score L c k) (n : ℕ) : Score L (c ^ n) (n * k) :=
   ⟨L.O.pow_mem hc.mem _, by rw [map_pow, hc.av, ← Real.exp_nat_mul, mul_neg]⟩
@@ -508,4 +540,5 @@ lemma raster_pull_bilin_le {V : Shape} (hf : Radial a f) (g : Shape.Bilin V S T)
     obtain ⟨_, h⟩ := exists_score L hk
     rw [div_one]
     exact ⟨_, _, h, h, Eventually.of_forall fun _ _ => g.scale_r ..⟩
+
 end OAI.NumberTheory.Beal.LocalModel.H

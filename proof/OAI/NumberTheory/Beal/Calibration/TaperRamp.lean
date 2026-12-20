@@ -1,8 +1,13 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Packet.Laws
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Calibration.Taper
+
 variable {q : ℕ}
+
 /-- Depth to try to reach for a leaf. -/
 def ramp (H : ℝ) (i : Fin q) : ℝ := H - H / q * i.val
 
@@ -26,6 +31,7 @@ def waste (a : Angle) (D : Band) (e H M : ℝ) (q : ℕ) : ℝ :=
   e * (D.len * (H / q / 2 + M^2 / H + 2 * a.η * H) + 6 * a.η * H)
 
 variable {H : ℝ}
+
 theorem ramp_nonneg (h : 0 < H) (i : Fin q) : 0 ≤ ramp H i := by
   have hq : 0 < (q : ℝ) := Nat.cast_pos.mpr (Fin.pos i)
   rw [ramp, sub_nonneg]
@@ -33,6 +39,7 @@ theorem ramp_nonneg (h : 0 < H) (i : Fin q) : 0 ≤ ramp H i := by
     (div_pos h hq).le).trans_eq (div_mul_cancel₀ H hq.ne')
 
 theorem ramp_le (h : 0 < H) (i : Fin q) : ramp H i ≤ H := sub_le_self _ (by positivity)
+
 theorem tops (a : Angle) (h : 0 < H) (i : Fin q) :
     0 ≤ top₂ a H i ∧ top₂ a H i ≤ top₁ a H i ∧ top₁ a H i ≤ H := by
   have hl := ramp_nonneg h i
@@ -42,6 +49,7 @@ theorem tops (a : Angle) (h : 0 < H) (i : Fin q) :
   linear_combination (ramp_le h i) / 2 + (H + ramp H i) * a.pos.le / 2
 
 variable {i j k : Fin q}
+
 theorem tops_feed (a : Angle) (h : 0 < H) (hk : i.val + j.val = k.val) :
     top₁ a H k ≤ (1-a.η) / 2 * (ramp H i + ramp H j) ∧
     top₂ a H k ≤ (1-a.η) / 2 * min (ramp H i) (ramp H j) := by
@@ -60,6 +68,7 @@ theorem tops_wrap (a : Angle) (hk : i.val + j.val = k.val + q) :
   rw [top₂, eq]
 
 private def quad (H M z : ℝ) : ℝ := z * (H-z) / 2 + max (M-z) 0 ^ 2
+
 private theorem quad_step (M z : ℝ) {u : ℝ} (hu : 0 < u) :
     z - H / 2 + 2 * max (M-z) 0 ≤
       u/2 + (quad H M (z-u) - quad H M z) / u := by
@@ -114,4 +123,5 @@ theorem ramp_account (a : Angle) (D : Band) (h : 0 < H) (hq : 0 < q) {M e : ℝ}
         Fintype.card_fin, nsmul_eq_mul]
       unfold C waste
       linear_combination (e * D.len) * (ramp_sum h hq hM)
+
 end OAI.NumberTheory.Beal.Calibration.Taper

@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Bracket
 public import OAI.NumberTheory.Beal.WindowProtocol.Near
+
 import OAI.NumberTheory.Beal.Sensor.Trajectory
 import OAI.NumberTheory.Beal.Sensor.Toll
 
@@ -13,14 +14,18 @@ bracket estimate.
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
+
 open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile Asymptotic Filter
 open Topology
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
   {J D : Type} {N : ℕ} {P : Mux K A J D N}
 
 namespace Schedule
+
 variable {v : FinPlace K} {κ : ℝ} (S : Schedule P v κ)
+
 def path (i : D) (a : P.Piece i) : Trajectory N where
   B := P.base i
   h := S.h
@@ -41,6 +46,7 @@ theorem path_curve (T : ℝ) (g : Fin (N+1) → ℝ) (i : D) (a : P.Piece i) :
 
 omit [NumberField K] in
 theorem off_core (i : D) : (S.path i (P.core i)).off = P.start i := by simp [path, core]
+
 theorem sent_core (T : ℝ) (lower : Bool) (i : D) (j : Fin N) :
     S.depth T lower i j =
       (S.path i (P.core i)).sent (S.γ i) (S.η i) lower j T := by
@@ -87,6 +93,7 @@ public theorem tends_error [Fintype D] [Fintype J] (lower : Bool) :
     ((S.path i (P.core i)).tends_sent (S.γ i) (S.η i) lower j).const_mul (P.win i).cut.J.mass
 
 variable [Fintype D]
+
 /-- Exact residual reduction, across sensors and pieces. -/
 public def adjustment (T : ℝ) : ℝ :=
   ∑ i, ∑ a : P.Piece i, a.val.mass *
@@ -105,7 +112,9 @@ public theorem tends_adjustment : Tendsto S.adjustment atTop (𝓝 (P.correction
     ((S.path i a).tends_reduction (S.γ i)).const_mul a.val.mass
 
 variable {S} [Bose] {T : ℝ} {L : ScaledModel v κ}
+
 variable [Fintype J]
+
 theorem Run.adjustment_eq (R : S.Run T L) :
     P.baseline S.h T L R.b - R.backing = const L.u (S.adjustment T) := by
   unfold baseline backing baseCost
@@ -127,5 +136,7 @@ public theorem Run.final_bound [Finite X] [Nonempty X] (R : S.Run T L) (h : R.Br
   apply Near.diff (b := R.backing)
   · exact abs_le.mpr ⟨(neg_le_neg (const_le.mpr (he _))).trans h.1, h.2.trans (const_le.mpr (he _))⟩
   · rwa [Near, R.adjustment_eq, ← map_sub, ← const_abs, const_le]
+
 end Schedule
+
 end OAI.NumberTheory.Beal.WindowPrice.Mux

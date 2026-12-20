@@ -1,9 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.RingTheory.WittVector.Truncated
 public import Mathlib.RingTheory.WittVector.Teichmuller
 import Mathlib.Algebra.Ring.TransferInstance
 public import Mathlib.FieldTheory.Perfect
+
 @[expose] public noncomputable section
+
 /-!
 # A wrapper around truncated Witt vectors
 
@@ -16,12 +19,15 @@ and a ring equivalence back to Mathlib's type.
 -/
 
 namespace OAI.NumberTheory.ABC.Witt
+
 /-- Truncated Witt vectors of length `s`. -/
 structure W (p s : ℕ) (R : Type*) where
   slot : Fin s → R
 
 namespace W
+
 variable {p s : ℕ} {R S : Type*}
+
 @[ext] theorem ext {x y : W p s R} (h : ∀ j, x.slot j = y.slot j) : x = y := by
   cases x; cases y; exact congrArg mk (funext h)
 
@@ -33,6 +39,7 @@ def mathEquiv : W p s R ≃ TruncatedWittVector p s R :=
   ⟨fun x => .mk p x.slot, fun x => mk fun j => x.coeff j, fun _ => rfl, fun _ => rfl⟩
 
 variable [Fact p.Prime] [CommRing R] [CommRing S]
+
 /-- Opaque implementation to avoid unfolding Witt operations. -/
 opaque setup : { _c : CommRing (W p s R) //
     letI := _c
@@ -50,7 +57,9 @@ def mathRingEquiv : W p s R ≃+* TruncatedWittVector p s R where
 
 /-- Quotient map from full Witt vectors. -/
 def ofFull : WittVector p R →+* W p s R := mathRingEquiv.symm.toRingHom.comp (WittVector.truncate s)
+
 @[simp] theorem slot_ofFull (x : WittVector p R) (j : Fin s) : (ofFull x).slot j = x.coeff j := rfl
+
 theorem ofFull_surjective : Function.Surjective (ofFull (p := p) (R := R) (s := s)) :=
   mathRingEquiv.symm.surjective.comp (WittVector.truncate_surjective _ _ _)
 
@@ -84,21 +93,27 @@ def teich : R →*₀ W p s R := {
 /-- Truncate to shorter length. -/
 def trunc {t : ℕ} (h : t ≤ s) : W p s R →+* W p t R :=
   ofDesc (fun x => mk fun j => x.slot (Fin.castLE h j)) ofFull (fun _ => rfl)
+
 @[simp] theorem slot_zero (j : Fin s) : (0 : W p s R).slot j = 0 := by
   rw [← map_zero ofFull, slot_ofFull, WittVector.zero_coeff]
 
 @[simp] theorem slot_map {F : Type*} [FunLike F R S] [RingHomClass F R S]
     (f : F) (x : W p s R) (j : Fin s) : (map f x).slot j = f (x.slot j) := rfl
+
 theorem base_apply [NeZero s] (x : W p s R) : base x = x.slot 0 := rfl
+
 @[simp] theorem slot_teich (r : R) (j : Fin s) :
     (teich (p := p) r).slot j = if j.val = 0 then r else 0 := by rfl
+
 @[simp] theorem slot_trunc {t : ℕ} (h : t ≤ s) (x : W p s R) (j : Fin t) :
     (trunc h x).slot j = x.slot (Fin.castLE h j) := rfl
+
 @[simp] theorem map_teich {F : Type*} [FunLike F R S] [RingHomClass F R S] (f : F) (x : R) :
     map (p := p) (s := s) f (teich x) = teich (f x) := by
   ext; simp [apply_ite f]
 
 open WittVector MvPolynomial
+
 /-- Compare the ghost components of two polynomial maps over an arbitrary
 ring. Multiplying each slot by the indicated power scales all terms in
 ghost component n by the same factor, r^(p^n). -/
@@ -131,5 +146,6 @@ theorem slot_teich_mul (r : R) (x : W p s R) (j : Fin s) :
   change (ofFull (teichmuller p r) * _).slot _ = _
   rw [← map_mul, scale_full]
   rfl
+
 end W
 end OAI.NumberTheory.ABC.Witt

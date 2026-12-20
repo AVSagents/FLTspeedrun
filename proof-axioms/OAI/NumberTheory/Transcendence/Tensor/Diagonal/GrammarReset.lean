@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReplace
 public import Mathlib.Data.Int.Interval
 
@@ -21,10 +22,15 @@ We also give initialization from a slab here.
 -/
 
 @[expose] public section
+
 noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar
+
 open Function
+
 variable {b : ℕ} {D : Type} {rate K w Z n : ℕ}
+
 /-- Per-kit invariant.
 
 In particular, a record with temperature `h` is allowed width `(h+1)*w` in bits. -/
@@ -61,7 +67,9 @@ def overhead (K e n Z d : ℕ) : ℕ :=
   (label * (label * 4)^4 + 2)^K
 
 section
+
 variable [NeZero b] {U : Kit b D}
+
 structure Reset (U : Kit b D) (rate K w Z n : ℕ) where
   well : Well U K w Z n
   cert : PanelCert n b
@@ -74,35 +82,48 @@ structure Reset (U : Kit b D) (rate K w Z n : ℕ) where
     max (send r p).1 (send r p).2 < 2^(2*w)
 
 namespace Reset
+
 variable (p : Reset U rate K w Z n)
+
 /-- Structural data retained from the record. -/
 abbrev Profile (b : ℕ) (D : Type) (K Z : ℕ) :=
   Option (Fin b) × Bool × Fin (K+1) × (D → (Finset.Icc (-(Z:ℤ)) (Z:ℤ)))
+
 def profile (r : U.R) : Profile b D K Z :=
   (U.terminal r, U.bit r, ⟨_,Nat.lt_succ_of_le (p.well.heat r)⟩, fun d =>
     ⟨_, Finset.mem_Icc.mpr (abs_le.mp (p.well.charge r d))⟩)
 
 abbrev Label := Profile b D K Z × p.cert.alphabet × p.sep.alphabet
+
 def test (e : Env p.Label) : Prop :=
   p.cert.test (e.map fun l => (l.1.1,l.2.1)) ∧
   p.sep.test (e.map fun l => (p.cert.name l.2.1,l.2.2))
 
 abbrev Tile := {e // p.test e}
+
 abbrev data (r : p.Tile) : Profile b D K Z := r.1.self.1
+
 def terminal (r : p.Tile) := (p.data r).1
+
 def name (r : p.Tile) := p.cert.name r.1.self.2.1
+
 def part (r : p.Tile) := p.sep.key r.1.self.2.2
+
 abbrev sock (r : p.Tile) := r.1.sock
+
 def rule (r : p.Tile) : LocalRule where
   state := {s : U.R // p.profile s = p.data r}
   msg s := p.send s.1
   wt s := U.wt s.1
 
 variable {V : Type}
+
 theorem realize {G : Map V} {f : V → p.Tile} (hm : G.Match (onPorts p.sock f)) (v : V) :
     (f v).1 = G.env (fun u => (f u).1.self) v := (Map.match_env (e := fun u => (f u).1)).mp hm v
+
 theorem pass {G : Map V} {f : V → p.Tile} (hm : G.Match (onPorts p.sock f)) (v : V) :
     p.test (G.env (fun u => (f u).1.self) v) := p.realize hm v ▸ (f v).2
+
 theorem sound [Finite V] (hne : Nonempty V) {G : Map V} {f : V → p.Tile}
     (hm : G.Match (onPorts p.sock f)) (hr : ((Multiset.tab f).map p.terminal).count (some 0) ≤ 1) :
     (Injective (onPorts p.sock f) ∧ G.Panel (p.terminal ∘ f)) ∧
@@ -144,6 +165,7 @@ theorem unique_lift [Finite V] {G : Map V} (a : V → Profile b D K Z)
   exact funext fun v => Subtype.ext ((p.realize hm v).trans (by rw [this]))
 
 variable [Finite D]
+
 def deck : CutDeck b D rate K where
   R := p.Tile
   terminal := p.terminal
@@ -194,6 +216,7 @@ def refines : p.deck.full.Refines U where
     exact congrArg (Sigma.mk (g v).1) (Subtype.ext (hf v))
 
 theorem deck_heat (r : p.deck.R) : p.deck.heat r ≤ K := Nat.le_of_lt_succ (p.data r).2.2.1.isLt
+
 theorem states (r : p.deck.R) : Nat.card (p.deck.rule r).state ≤ 2^((p.deck.heat r + 1)*w) := by
   refine le_trans ?_ (p.well.records _)
   exact Nat.card_le_card_of_injective (fun s => ⟨s.1, (p.proj.heat ⟨r,s⟩).le⟩)
@@ -237,18 +260,19 @@ theorem ready {e : ℕ} (hb : b ≤ n) (hsep : Nat.card p.sep.alphabet ≤ (n+2)
   small r := {
     card := (p.states r).trans (by
       have := p.deck_heat r
-      exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul (by omega) (by omega)))
+      exact Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul (by lia) (by lia)))
     fst s i := (le_max_left ..).trans_lt (p.max_send s.1 i)
     snd s i := (le_max_right ..).trans_lt (p.max_send s.1 i)
     wt := p.deck.cheap r
   }
   clean r h := {
     card := (p.states r).trans (by
-      rw [h]; exact Nat.pow_le_pow_right (by decide) (by omega))
+      rw [h]; exact Nat.pow_le_pow_right (by decide) (by lia))
     fst s i := (le_max_left ..).trans_lt (p.max_clean s.1 ((p.proj.heat ⟨r,s⟩).trans h) i)
     snd s i := (le_max_right ..).trans_lt (p.max_clean s.1 ((p.proj.heat ⟨r,s⟩).trans h) i)
     wt := p.deck.cheap r
   }
+
 end Reset
 end
 
@@ -276,7 +300,7 @@ theorem reset [Finite D] [HasPanelCert] {U : Kit b D} (h : Well U K w Z n)
       intro r hr i
       refine (h₂ r hr.le i).trans_le ((Nat.mul_le_mul_right _ (h.records 0)).trans ?_)
       rw [show 8 = 2^3 by decide, ← pow_add]
-      exact Nat.pow_le_pow_right (by decide) (by omega)
+      exact Nat.pow_le_pow_right (by decide) (by lia)
   }
   exact ⟨p.deck, ⟨p.refines⟩, p.ready hb hsep hc⟩
 
@@ -293,13 +317,17 @@ theorem card_semidirect {X : Type} [Finite X] {Y : X → Type} [∀ i, Finite (Y
     _ ≤ _ := by simpa [Nat.card_eq_fintype_card] using Nat.mul_le_mul_right n hm
 
 namespace Init
+
 variable (S : Slab b)
+
 def socket (v : S.V) (i : Port) : Socket (Dart S.V) := ((v,i), S.G.flip (v,i))
+
 theorem socket_match : S.G.Match (onPorts (socket S) id) := by
   intro d
   simp [socket, onPorts]
 
 theorem socket_inj : Injective (onPorts (socket S) id) := fun _ _ h => congrArg Prod.fst h
+
 theorem canonical (r : Fin b) {m : Multiset S.V} (hne : m ≠ 0)
     (hm : Bal (socket S) m) (hr : (m.map S.terminal).count (some r) ≤ 1) : m = Multiset.tab id := by
   classical
@@ -320,9 +348,11 @@ theorem canonical (r : Fin b) {m : Multiset S.V} (hne : m ≠ 0)
   simp [this, Multiset.count_tab]
 
 abbrev R := (v : S.V) × (S.rule v).state
+
 def sock (r : R S) (i : Port) := Socket.pair (socket S r.1 i) ((S.rule r.1).msg r.2 i)
 
 variable {V : Type}
+
 theorem canonical_of [Finite V] (hne : Nonempty V) (r : Fin b) {G : Map V} {f : V → R S}
     (hm : G.Match (onPorts (sock S) f))
     (hr : ((Multiset.tab f).map (fun r => S.terminal r.1)).count (some r) ≤ 1) :
@@ -334,6 +364,7 @@ theorem canonical_of [Finite V] (hne : Nonempty V) (r : Fin b) {G : Map V} {f : 
   · simpa using hr
 
 variable (hb : 0 < b) {n u : ℕ} (hs : S.Small n u)
+
 def kit : Kit b Unit where
   R := R S
   terminal r := S.terminal r.1
@@ -363,7 +394,9 @@ theorem rows_map {x : Fin b → Bool} (c : (kit S hb hs).Cfg x) :
   exact canonical_of S (hv.nonempty rfl) ⟨0,hb⟩ hm hv.roots.le
 
 abbrev Assignment := (v : S.V) → (S.rule v).state
+
 abbrev tile (a : Assignment S) (v : S.V) : R S := ⟨v,a v⟩
+
 def Good (x : Fin b → Bool) (a : Assignment S) : Prop :=
   S.G.Match (LocalRule.messages S.rule a) ∧
     ∀ v i, S.terminal v = some i → S.bit v (a v) = x i
@@ -422,24 +455,30 @@ theorem well (h : n * 2^u ≤ 2^w) : Well (kit S hb hs) K w Z n where
       _ ≤ Nat.card (kit S hb hs).R := Nat.card_le_card_of_injective _ Subtype.val_injective
       _ ≤ n * 2^u := card_semidirect hs.size (fun v => (hs.small v).card)
       _ ≤ 2^w := h
-      _ ≤ _ := Nat.pow_le_pow_right (by decide) (Nat.le_mul_of_pos_left _ (by omega))
+      _ ≤ _ := Nat.pow_le_pow_right (by decide) (Nat.le_mul_of_pos_left _ (by lia))
 
 def gate : CostGate Unit := ⟨fun _ => 1, fun _ => 0, ()⟩
+
 end Init
 
 /-! ## Accounting across bundles -/
 
 variable {I : Type} [Fintype I] {b : I → ℕ} {x : ∀ i, Fin (b i) → Bool}
+
 def volume {L : ∀ i, Knit (b i) D} (q : ℕ) (c : ∀ i, (L i).Cfg (x i)) : ℕ :=
   ∑ i, (L i).mass q (c i).rows
+
 def bill {L : ∀ i, Knit (b i) D} (c : ∀ i, (L i).Cfg (x i)) : D → ℤ := ∑ i, (L i).cost (c i).rows
+
 theorem size_le_volume {L : ∀ i, Knit (b i) D} {q : ℕ} (hq : 0 < q) (c : ∀ i, (L i).Cfg (x i)) :
     ∑ i, (c i).rows.card ≤ volume q c := Finset.sum_le_sum fun _ _ => Knit.card_le_mass _ hq _
 
 section
 variable {U L : ∀ i, Knit (b i) D} (p : ∀ i, (U i).Proj (L i))
+
 theorem volume_proj (q : ℕ) (u : ∀ i, (U i).Cfg (x i)) :
     volume q (fun i => (p i).cfg (u i)) = volume q u := by simp [volume]
+
 theorem bill_proj (u : ∀ i, (U i).Cfg (x i)) :
     bill (fun i => (p i).cfg (u i)) = bill u := by simp [bill]
 end
@@ -452,6 +491,7 @@ def Budgeted (U : ∀ i, Kit (b i) D) (G : CostGate D) (x : ∀ i, Fin (b i) →
     volume q c ≤ N ∧ P (G.exponent j (bill c))
 
 variable {G : CostGate D} {j : ℤ} {q N : ℕ} {P : ℤ → Prop}
+
 theorem Budgeted.of_proj {U L : ∀ i, Kit (b i) D} (h : Budgeted L G x j q N P)
     (p : ∀ i, (U i).toKnit.Proj (L i).toKnit) : Budgeted U G x j q N P := by
   intro u
@@ -470,6 +510,7 @@ theorem Budgeted.on_deck {L : ∀ i, Deck (b i) D}
   exact (h u hc).1
 
 namespace Init
+
 variable {u : ℕ} (S : ∀ i, Slab (b i)) (hb : ∀ i, 0 < b i)
     (hs : ∀ i, (S i).Small n u)
 
@@ -493,6 +534,7 @@ theorem budgeted (h : (∑ i, b i) * n ≤ N) (hP : ∀ e, P e) :
   rw [Finset.sum_mul]
   refine Finset.sum_le_sum fun i _ => le_trans ?_ (Nat.le_mul_of_pos_left _ (hb i))
   exact le_trans (by simp [Knit.mass, kit]) (size _ _ _ (c i))
+
 end Init
 
 /-- Count configurations under a volume cap. -/
@@ -520,4 +562,5 @@ theorem Well.tiny {b : ℕ} {U : Kit b D} (h : Well U K w Z n)
     Tiny U width height where
   records := h.card.trans (Nat.pow_le_pow_right (by decide) hr)
   charge r d := (h.charge r d).trans (by exact_mod_cast hz)
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar

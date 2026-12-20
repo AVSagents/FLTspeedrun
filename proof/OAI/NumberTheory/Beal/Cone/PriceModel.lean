@@ -1,8 +1,11 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Cone
 open OAI.NumberTheory.ExtendedRiemannHypothesis
+
 structure PriceAt (K : Type) [Field K] where
   av : AbsoluteValue K ℝ
   price : PlanePrice av
@@ -12,9 +15,12 @@ structure PriceModel where
   K : Type
   [field : Field K]
   core : PriceAt K
+
 attribute [instance] PriceModel.field
+
 namespace PriceAt
 variable {K : Type} [Field K] (p : PriceAt K)
+
 theorem ultra : IsNonarchimedean p.av := p.price.ultra
 
 /-- The subring of integers. -/
@@ -28,16 +34,21 @@ def int : Subring K where
   neg_mem' {a} ha := (p.av.map_neg a).le.trans ha
 
 theorem mem_int {a : K} : a ∈ p.int ↔ p.av a ≤ 1 := Iff.rfl
+
 abbrev lab : PriceModel := ⟨K, p⟩
+
 end PriceAt
 
 namespace PriceModel
 variable (L : PriceModel)
+
 abbrev av : AbsoluteValue L.K ℝ := L.core.av
 abbrev price : PlanePrice L.av := L.core.price
 abbrev int : Subring L.K := L.core.int
+
 theorem onto : ∀ x : ℝ, 0 < x → ∃ a, L.av a = x := L.core.onto
 theorem ultra : IsNonarchimedean L.av := L.core.ultra
 theorem mem_int {a : L.K} : a ∈ L.int ↔ L.av a ≤ 1 := Iff.rfl
+
 end PriceModel
 end OAI.NumberTheory.Beal.Cone

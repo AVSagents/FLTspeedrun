@@ -1,27 +1,36 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
+
 section
+
 open Real NumberField
+
 variable {K J S : Type}
+
 private def interval (r : ℝ) : Set ℤ := Set.Icc (-⌊exp r⌋) ⌊exp r⌋
 
 /-- Centered integral box indexed by `J × S`, row log-radii `r`. -/
 def Box (S : Type) (r : J → ℝ) := ∀ k : J × S, interval (r k.1)
+
 instance (r : J → ℝ) : Nonempty (Box S r) :=
   ⟨fun _ => ⟨0, by constructor <;> simpa using Int.floor_nonneg.mpr (exp_pos _).le⟩⟩
+
 instance [Finite J] [Finite S] (r : J → ℝ) : Finite (Box S r) := by
   unfold Box interval
   infer_instance
 
 variable [Field K] [Finite S] {r : J → ℝ}
+
 /-- Decode each row of a box in an integral basis. -/
 def Box.val (b : Module.Basis S ℤ (𝓞 K)) (x : Box S r) (j : J) : 𝓞 K :=
   b.equivFun.symm fun i => x (j, i)
+
 theorem Box.val_injective (b : Module.Basis S ℤ (𝓞 K)) :
     Function.Injective (Box.val (r := r) b) := by
   intro x y h
@@ -78,6 +87,7 @@ theorem log_card_Box_le [Finite J] {R : ℝ} (hR : 0 ≤ R) (hr : ∀ j, r j ≤
   nlinarith [one_le_exp_iff.mpr hR, Real.add_one_le_exp (2:ℝ)]
 
 variable {X : Type} [Finite X] [Nonempty X]
+
 theorem log_range_le {Y : Type} [Fintype J] (f : X → Y) (c : Y → J → ℤ) (hc : Function.Injective c)
     (lo hi : J → ℝ) (h : ∀ x j, (c (f x) j : ℝ) ∈ Set.Icc (lo j) (hi j)) :
     log (Set.range f).ncard ≤ ∑ j, log (hi j - lo j + 1) := by
@@ -137,6 +147,7 @@ theorem log_range_sub [Finite J] (b : Module.Basis S ℤ (𝓞 K)) (f : X → J 
     simpa [sub_neg_eq_add, ← two_mul] using log_widen (hr _) hℓ
 
 open Filter
+
 theorem eventually_injOn_modO [NumberField K] {s : Set (𝓞 K)} (hs : s.Finite) :
     ∀ᶠ m : ℕ in atTop, Set.InjOn (modO m) s := by
   let b := NumberField.RingOfIntegers.basis K
@@ -156,12 +167,15 @@ theorem exists_bound (b : Module.Basis S ℤ (𝓞 K)) (f : X → 𝓞 K) :
   obtain ⟨R, hR⟩ := Finite.exists_le (fun p : X × S => |(b.equivFun (f p.1) p.2 : ℝ)|)
   refine ⟨max R 0, le_max_right _ _, fun x i => (hR (x,i)).trans ?_⟩
   linarith [le_max_left R 0, Real.add_one_le_exp (max R 0)]
+
 end
 
 open Cone Filter NumberField Real
+
 section
 open MeasureTheory
 variable {I J : Sector} {H s D : ℝ}
+
 private theorem width_le_add {p : Plane} (hle : J ≤ I) (hH : 0 ≤ H) (Q : Sector)
     (h : ∀ r ∈ I, r ∉ J → 0 < temp r p → r ∈ Q ∧ temp r p ≤ H) :
     I.width (fun r => max (temp r p) 0)
@@ -229,12 +243,15 @@ theorem exists_site (hle : J ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
       exact ⟨hrq, mul_le_of_le_one_right hH (by simpa using
         (mul_nonpos_of_nonneg_of_nonpos hs.le hre))⟩
     · simpa only [mul_comm Q.mass] using mul_le_mul_of_nonneg_left (Q.mass_le_sub.trans hw.le) hH
+
 end
 
 variable {ι : Type} {u : Ultrafilter ι} {X : Type} [Finite X] [Nonempty X]
+
 section
 variable {L : Series u} {Y Z : Type} [Finite Y] [Nonempty Y]
 variable {A : Env X} {B : Env Y}
+
 /-- Extend an environment, with auxiliary readings `e` in the extension.
 A comparison of original readings may be carried out upstairs given `e`,
 paying error `δ`. -/
@@ -248,10 +265,13 @@ structure Extension (A : Env X) (f : Y → X) (e : Read L (fun _ => B)) (δ : �
     r.Bound s (d + Asymptotic.const u δ)
 
 namespace Extension
+
 variable {f : Y → X} {e : Read L (fun _ => B)} {δ : ℝ}
 variable {W : World L} {y : W.Val (fun _ => Y)}
+
 theorem loc_ev (h : Extension A f e δ) : ∀ᶠ _ in (u : Filter ι), B.Local A f :=
   .of_forall fun _ => h.loc
+
 theorem sees (h : Extension A f e δ) {r : Read L (fun _ => A)} :
     W.Sees (r.comap (B := fun _ => B) (fun _ => f)) y ↔
       W.Assigns (fun _ => B) y ∧ W.Sees r (fun i w => f (y i w)) :=
@@ -319,12 +339,14 @@ theorem fresh_tap (L : Series u) (J : Sector) (p : Plane) {I : Sector}
   exact ⟨Env.local_fst,
     fun h => (Read.ub_fresh he ht h).weaken (add_le_add le_rfl hc),
     fun h => (Read.bound_fresh he.bound ht h).weaken (add_le_add le_rfl hc)⟩
+
 end Extension
 end
 
 /-- Single-cut fee. `n` counts integer coordinates, `H` is depth,
 `D` bounds sector length, `R` bounds initial log-radius, `ℓ` is slack. -/
 @[expose] def fee (n H D R ℓ : ℝ) : ℝ := H * n * (R + 14 + 4*D) * exp (-ℓ/4)
+
 theorem fee_tendsto (n H D R : ℝ) : Tendsto (fee n H D R) atTop (nhds 0) := by
   have ht : Tendsto (fun ℓ : ℝ => -ℓ/4) atTop atBot :=
     tendsto_neg_atTop_atBot.atBot_div_const (by norm_num)
@@ -363,6 +385,7 @@ private theorem fee_bound {n H D R ℓ w v x y : ℝ}
 variable {K J S : Type} [Field K] [Finite J] [Finite S]
 variable {A : Env X} {c : Cut} {H D R ℓ : ℝ} {r : J → ℝ}
 variable {f : X → J → 𝓞 K}
+
 private theorem exists_one (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
     {I T : Sector} (houter : I ≤ c.I) (hle : T ≤ I) (hinner : c.J ≤ T)
     (hside : T.lo = I.lo ∨ T.hi = I.hi) (hD : I.hi - I.lo ≤ D)
@@ -423,14 +446,18 @@ theorem exists_cast (L : Series u) (b : Module.Basis S ℤ (𝓞 K)) (hD : c.I.h
   obtain ⟨hz₁,hz₂⟩ := k₂.sees_sup.mp hz
   refine ((s₁ W _ hz₁ j).add (s₂ W z hz₂ j)).congr <| .of_forall fun _ => funext fun _ => ?_
   exact sub_add_sub_cancel _ _ _
+
 end OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus.Read
+
 open Cone SectorTap NumberField Filter Real
+
 variable {ι : Type} {u : Ultrafilter ι}
 variable {K S : Type} [Field K] [NumberField K] [Finite S]
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
 variable {c : Cut} {d R ℓ : ℝ} {f : X → 𝓞 K}
+
 -- Cost estimate before choosing the slack parameter.
 private theorem tile_bound (L : Series u) (b : Module.Basis S ℤ (𝓞 K))
     (hd : 0 ≤ d) (hR : 0 ≤ R) (hℓ : 0 ≤ ℓ) (hf : A.Typed c.I f)
@@ -533,4 +560,5 @@ theorem tile_ub (b : Module.Basis S ℤ (𝓞 K))
   refine (tile_bound L b hd hR hℓ (hf.comp Env.local_fst) (fun x => hb x.1) p
     (Env.local_atom.mp Env.local_snd)).weaken (Asymptotic.const_le.mpr ?_)
   simpa [Nat.card_prod, hcard] using h
+
 end OAI.NumberTheory.Beal.ProbeCalculus.Read

@@ -7,13 +7,19 @@ import OAI.NumberTheory.Beal.Angle.Small
 import OAI.NumberTheory.Beal.Rate.Tactic
 import OAI.NumberTheory.Beal.Packet.Bounds
 import OAI.NumberTheory.Beal.ProbeCalculus.ResidueBound
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Width
 open ProbeCalculus Cone NumberField OAI.NumberTheory.Transcendence.Arith WindowPrice
+
 variable {K : Type} [Field K] [NumberField K]
+
 namespace Setup
+
 variable {D : ℕ} (P : Setup K D)
+
 def solo := P.packet (fun _ : Unit => P.S.leaf)
+
 def reshape : P.solo.Assign ≃ (Bool × Fin P.S.d → Res P.aux) where
   toFun x i := x () i.1 i.2
   invFun y _ b j := y (b,j)
@@ -44,9 +50,11 @@ theorem launch [Profiles] (C : WindowPrice.System K)
     (.of_forall fun z => funext fun w => by
       simp [Packet.row]
       exact P.launch_red (P.reshape (x z w)) j)
+
 end Setup
 
 variable {q : ℕ} {A : Type} [Fintype A]
+
 /-! ### Reserve and pricing -/
 
 theorem reserve [Profiles] (C : WindowPrice.System K) (P : Packet K q A) (base : Test K P.env)
@@ -76,8 +84,10 @@ theorem reserve [Profiles] (C : WindowPrice.System K) (P : Packet K q A) (base :
 
 namespace Slices
 open scoped Kronecker
+
 variable {J : Type} [Fintype J]
 variable (P : Packet K q (A × J))
+
 def assemble : (∀ j, (P.slice j).Assign) ≃ P.Assign where
   toFun x a := x a.2 a.1
   invFun x j a := x (a,j)
@@ -91,6 +101,7 @@ theorem iso : (Env.pi fun j => (P.slice j).env).IsIso P.env (assemble P) :=
 omit [NumberField K] in
 theorem proj (j) : (Env.pi fun j => (P.slice j).env).Local (P.slice j).env (fun x => x j) :=
   fun _ _ _ h => h j
+
 theorem markers (s : A → Multiset (Slot K)) (top : ℝ) :
     (P.markers (fun a => s a.1) top).pull (iso P).local =
       ∑ j, ((P.slice j).markers s top).pull (proj P j) := by
@@ -119,15 +130,19 @@ theorem price [Profiles] (C : WindowPrice.System K)
     (e : t.pull (iso P).local = ∑ j, (s j).pull (proj P j)) : C.C.cost t = ∑ j, C.C.cost (s j) := by
   rw [← C.C_transfer.cost_iso (iso P) t, e]
   exact C.C_transfer.cost_pi s
+
 end Slices
 
 /-! ### Effective bounds for the family -/
 
 open Real Filter NumberField Module
+
 variable {g : Rate}
+
 /-- We can absorb the two losses by deducting this absolute amount from
 the output height in all price lower bounds. -/
 private def ρ (g : Rate) := g.r (-2000000)
+
 private theorem gain_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
     (hH : 0 ≤ H) (hh : H ≤ g.r 500000) {n : ℕ} (lo : g.r 9000000 ≤ 2 * n)
     (hi : 2 * n ≤ g.r 200000000) (F : Type) [Finite F] [Nonempty F] :
@@ -150,10 +165,13 @@ private theorem gain_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
   rates
 
 variable {D : ℕ}
+
 local notation "eK" => finrank ℚ K
+
 section
 variable (P : Setup K D) {ε : ℝ} (hs : P.Static g ε)
 include hs
+
 omit hs in
 private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
     t * 2 * eK * w - g.r (-10000) ≤ 2 * eK * w * (t - ρ g) := by
@@ -164,6 +182,7 @@ private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
 
 variable (ha : P.angle.η = g.r (-1000000000))
 include ha
+
 private theorem total {H : ℝ} (hH : 0 ≤ H) (hh : H ≤ g.r 500000) :
     P.angle.ω * P.q * (2 * eK * log D * (H - ρ g)) ≤ P.totalGain H := by
   rw [mul_assoc (2 : ℝ) (eK : ℝ), ← P.L.log_sum, Finset.mul_sum, Finset.sum_mul, Finset.mul_sum]
@@ -174,12 +193,14 @@ private theorem total {H : ℝ} (hH : 0 ≤ H) (hh : H ≤ g.r 500000) :
     rates [hs.q_lo, show 1 ≤ P.L.m i from P.L.pos i]
   · rw [Setup.N, Low.len, Nat.cast_mul]
     rates [hs.q_hi, hs.m_le i]
+
 end
 
 section
 variable [Profiles] (C : WindowPrice.System K)
   (sat : ∀ L : ScaledModel C.v₀ 0, L.testPrice.SameTaps C.C → Segre.Saturated L.series)
 include sat
+
 private theorem coldStep {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] (r : Run P A) :
     C.C.cost r.base + Fintype.card A * P.totalGain r.H ≤ C.C.cost (r.core + r.reserve) := by
   refine C.C_transfer'.le (.add (.cost r.base) (.const _)) (.cost _) fun ⟨L, hL⟩ => ?_
@@ -187,6 +208,7 @@ private theorem coldStep {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] 
   exact r.step L (sat L hL)
 
 variable (P : Setup K D)
+
 private def solo (n : ℕ) (t : ℝ) := (P.packet (fun _ : Unit => P.leaf n)).taps 1 (fun _ => t)
 
 /-- At full exact-tap depth the reserve is free, so we get
@@ -204,6 +226,7 @@ private theorem solo_gain (n) {t} (ht : 0 ≤ t) :
 
 variable {ε : ℝ} (hs : P.Static g ε) (ha : P.angle.η = g.r (-1000000000))
 include hs ha
+
 private theorem solo_bound (t) (ht : 0 ≤ t) (hh : t ≤ g.r 500000) (n) :
     P.angle.ω * P.q * (2 * eK * (P.leaf n).width * (t - ρ g)) ≤ C.C.cost (solo P n t) := by
   induction n with
@@ -248,6 +271,7 @@ private theorem good : P.family.Good C.C.cost g D ε := by
       exact (mul_le_mul_of_nonneg_left (absorb H _ (by rates [hs.degree, hs.log_le])) hω).trans
         (total P hs ha r.nonneg le_rfl)
   }
+
 end
 
 /-- Width API from Segre saturation in matching cold labs. -/
@@ -266,4 +290,5 @@ public theorem of_saturated [Profiles] (C : WindowPrice.System K)
       ((g.r_strictMono.monotone (by decide)).trans hs)
     obtain ⟨P, rfl, hP⟩ := h a
     exact ⟨_, good C sat P hP ha⟩
+
 end OAI.NumberTheory.Beal.Width

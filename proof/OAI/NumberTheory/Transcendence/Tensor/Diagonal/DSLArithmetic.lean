@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -18,8 +19,11 @@ ripple step on `Int.bit`; raw finite words and signed values are linked too.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open scoped Classical
+
 variable {σ τ α β I : Type}
 variable {S : Signals σ} {w k l m : ℕ}
  {n : ℕ}
@@ -30,17 +34,26 @@ def lowBits (n : ℕ) (x : σ → ℤ) : Signals σ := Set.range (fun i : Fin n 
 def Low (w : ℕ) (S : Signals σ) (k n : ℕ) (x : σ → ℤ) : Prop := Makes w S k (lowBits n x)
 
 namespace Low
+
 variable {x y : σ → ℤ}
+
 theorem mono (h : Low w S k n x) (hk : k ≤ l) : Low w S l n x := Makes.mono h hk
+
 theorem after (h : Low w S k n x) {T : Signals σ} (g : Makes w T l S) : Low w T (l+k) n x :=
   Makes.trans g h
+
 theorem congr (h : Low w S k n x) (he : ∀ s, x s = y s) : Low w S k n y := (funext he : x = y) ▸ h
+
 theorem empty : Low w S k 0 x := Makes.stop (by rintro _ ⟨i,_⟩; exact i.elim0)
+
 theorem input (hx : lowBits n x ⊆ S) : Low w S k n x := Makes.stop (hx.trans Set.subset_union_left)
+
 theorem const (a : ℤ) : Low w S k n (fun _ => a) :=
   Makes.stop (by rintro _ ⟨i,rfl⟩; exact .inr ⟨_,rfl⟩)
+
 theorem bit (h : Low w S k n x) {i : ℕ} (hi : i < n) : Bit w S k (fun s => (x s).testBit i) :=
   Makes.bit h ⟨⟨i,hi⟩,rfl⟩
+
 theorem of_bit (h : ∀ i < n, Bit w S k (fun s => (x s).testBit i)) : Low w S (n*k) n x := by
   simpa [Low, lowBits] using Makes.range (fun i : Fin n => h i i.isLt)
 
@@ -64,7 +77,7 @@ theorem div2 (h : Low w S k (n+1) x) : Low w S k n (fun s => (x s).div2) := by
 theorem mask {a : σ → Bool} (h : Low w S k n x) (ha : Bit w S l a) :
     Low w S (k+l+n) n (fun s => if a s then x s else 0) := by
   apply after _ (Makes.union h ha)
-  refine (of_bit (n:=n) (k:=1) ?_).mono (by omega)
+  refine (of_bit (n:=n) (k:=1) ?_).mono (by lia)
   intro i hi
   exact ((Bit.input (k:=0) (.inr (Set.mem_singleton a))).map₂
     (.input (k:=0) (.inl ⟨⟨i,hi⟩,rfl⟩)) (fun b t => if b then t else Int.testBit 0 i)).congr
@@ -72,6 +85,7 @@ theorem mask {a : σ → Bool} (h : Low w S k n x) (ha : Bit w S l a) :
 
 private def carry (a b c : Bool) : Bool := (a && b) || ((a || b) && c)
 private def parity (a b c : Bool) : Bool := xor (xor a b) c
+
 private theorem ripple (u v : ℤ) (c : Bool) :
     Int.bit (parity u.bodd v.bodd c)
       (u.div2 + v.div2 + (carry u.bodd v.bodd c).toNat)
@@ -79,7 +93,7 @@ private theorem ripple (u v : ℤ) (c : Bool) :
   have h := Int.bodd_add_div2 u
   have g := Int.bodd_add_div2 v
   cases hu : u.bodd <;> cases hv : v.bodd <;> cases c <;>
-    simp [hu, hv, Int.bit_val, parity, carry] at * <;> omega
+    simp [hu, hv, Int.bit_val, parity, carry] at * <;> lia
 
 theorem add_carry (h : Low w S k n x) (g : Low w S l n y) {a : σ → Bool} (ha : Bit w S m a) :
     Low w S (k+l+m+2*n) n (fun s => x s + y s + (a s).toNat) := by
@@ -93,7 +107,7 @@ theorem add_carry (h : Low w S k n x) (g : Low w S l n y) {a : σ → Bool} (ha 
     apply after _ ((Makes.union h g).union ha)
     exact ((cons (h'.bodd.map₃ g'.bodd ha' parity)
       (ih h'.div2 g'.div2 (h'.bodd.map₃ g'.bodd ha' carry))).congr
-        (fun _ => ripple ..)).mono (by omega)
+        (fun _ => ripple ..)).mono (by lia)
 
 theorem add (h : Low w S k n x) (g : Low w S l n y) : Low w S (k+l+2*n) n (fun s => x s + y s) := by
   simpa using h.add_carry g (.const (k:=0) false)
@@ -102,11 +116,11 @@ theorem lnot (h : Low w S k n x) : Low w S (k+n) n (fun s => (x s).lnot) := by
   have h' : Low w (lowBits n x) 0 n x := input Set.Subset.rfl
   apply after _ h
   exact (of_bit (fun _ hi => (h'.bit hi).not.congr
-    (fun _ => (Int.testBit_lnot ..).symm))).mono (by omega)
+    (fun _ => (Int.testBit_lnot ..).symm))).mono (by lia)
 
 theorem sub (h : Low w S k n x) (g : Low w S l n y) : Low w S (k+l+3*n) n (fun s => x s - y s) :=
   ((h.add_carry g.lnot (.const (k:=0) true)).congr
-    (by intro s; cases y s <;> simp [Int.lnot] <;> omega)).mono (by omega)
+    (by intro s; cases y s <;> simp [Int.lnot] <;> lia)).mono (by lia)
 
 private theorem partial_mul (u v : ℤ) :
     Int.bit false (u * v.div2) + (if v.bodd then u else 0) = u * v := by
@@ -127,7 +141,7 @@ theorem mul (h : Low w S k n x) (g : Low w S l n y) :
     exact (((cons (.const (k:=0) false) (ih short g'.div2)).add
       (h'.mask g'.bodd)).congr (fun _ => partial_mul ..)).mono (by
         rw [Nat.mul_succ _ n, Nat.mul_succ, Nat.mul_succ, Nat.add_mul]
-        omega)
+        lia)
 
 theorem sum (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n (z i)) :
     Low w S (t.card * (k + 2*n)) n (fun s => ∑ i ∈ t, z i s) := by
@@ -136,7 +150,7 @@ theorem sum (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n 
   | @insert i t hi ih =>
     simp only [Finset.sum_insert hi, Finset.card_insert_of_notMem hi]
     rw [Nat.succ_mul]
-    exact ((h i (by simp)).add (ih (fun j hj => h j (by simp [hj])))).mono (by omega)
+    exact ((h i (by simp)).add (ih (fun j hj => h j (by simp [hj])))).mono (by lia)
 
 theorem prod (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n (z i)) :
     Low w S (t.card * (k + 3*n*n)) n (fun s => ∏ i ∈ t, z i s) := by
@@ -145,24 +159,29 @@ theorem prod (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Low w S k n
   | @insert i t hi ih =>
     simp only [Finset.prod_insert hi, Finset.card_insert_of_notMem hi]
     rw [Nat.succ_mul]
-    exact ((h i (by simp)).mul (ih (fun j hj => h j (by simp [hj])))).mono (by omega)
+    exact ((h i (by simp)).mul (ih (fun j hj => h j (by simp [hj])))).mono (by lia)
+
 end Low
 
 /-! ### Signed arithmetic -/
 
 namespace Digits
+
 variable {x y : σ → ℤ}
+
 theorem low (h : Digits w S k x) (n : ℕ) : Low w S (n*k) n x := .of_bit (fun i _ => h i)
+
 theorem of_small (h : ∀ i < n+2, Bit w S k (fun s => (x s).testBit i))
     (hx : ∀ s, (x s).natAbs ≤ 2^n) : Digits w S k x := by
   intro i
   by_cases hi : i < n+2
   · exact h i hi
-  refine (h (n+1) (by omega)).congr fun s => ?_
-  rw [testBit_hi (hx s) (by omega), testBit_hi (hx s) (by omega)]
+  refine (h (n+1) (by lia)).congr fun s => ?_
+  rw [testBit_hi (hx s) (by lia), testBit_hi (hx s) (by lia)]
 
 theorem of_low (h : Low w S k (n+2) x) (hx : ∀ s, (x s).natAbs ≤ 2^n) : Digits w S k x :=
   of_small (fun _ => h.bit) hx
+
 theorem add (h : Digits w S k x) (g : Digits w S l y) (n : ℕ) (bd : ∀ s, (x s + y s).natAbs ≤ 2^n) :
     Digits w S ((n+2)*(k+l+2)) (fun s => x s + y s) := by
   rw [Nat.mul_add, Nat.mul_add _ k l, Nat.mul_comm (n+2) (2)]
@@ -186,9 +205,9 @@ theorem lt (h : Digits w S k x) (g : Digits w S l y) (n : ℕ)
     (hx : ∀ s, (x s).natAbs ≤ 2^n) (hy : ∀ s, (y s).natAbs ≤ 2^n) :
     Test w S ((n+3)*(k+l+3)) (fun s => x s < y s) := by
   have bd (s) : (x s - y s).natAbs ≤ 2^(n+1) :=
-    (Int.natAbs_sub_le ..).trans ((Nat.add_le_add (hx s) (hy s)).trans (by rw [pow_succ]; omega))
+    (Int.natAbs_sub_le ..).trans ((Nat.add_le_add (hx s) (hy s)).trans (by rw [pow_succ]; lia))
   refine ((h.sub g _ bd) (n+2)).test.congr fun s => ?_
-  rw [testBit_hi (bd s) (by omega)]
+  rw [testBit_hi (bd s) (by lia)]
   simp [sub_neg]
 
 theorem le (h : Digits w S k x) (g : Digits w S l y) (n : ℕ)
@@ -212,9 +231,11 @@ theorem prod_sign (t : Finset I) {z : I → σ → ℤ} (h : ∀ i ∈ t, Digits
   change Int.natAbsHom (∏ i ∈ t, z i s) ≤ 1
   rw [map_prod]
   exact Finset.prod_le_one (fun i hi => bd i hi s)
+
 end Digits
 
 namespace Codec
+
 @[simp] theorem len_signed (n : ℕ) : (signed n).len = n+2 := by
   change Nat.card (Fin _) = _
   simp
@@ -226,6 +247,7 @@ theorem easy_signed_iff {x : σ → Signed n} :
 
 theorem Easy.signed_val {x : σ → Signed n} (h : (signed n).Easy w S k x) :
     Digits w S k (fun s => (x s).val) := easy_signed_iff.mp h
+
 end Codec
 
 theorem Digits.eq {x y : σ → ℤ} (h : Digits w S k x) (g : Digits w S l y) (n : ℕ)
@@ -240,11 +262,17 @@ theorem Digits.eq {x y : σ → ℤ} (h : Digits w S k x) (g : Digits w S l y) (
 def NDigits (w : ℕ) (S : Signals σ) (k : ℕ) (x : σ → ℕ) : Prop := Digits w S k (fun s => x s)
 
 namespace NDigits
+
 variable {x y : σ → ℕ}
+
 theorem cast (h : NDigits w S k x) : Digits w S k (fun s => x s) := h
+
 theorem testBit (h : NDigits w S k x) (i : ℕ) : Bit w S k (fun s => (x s).testBit i) := h i
+
 theorem mono (h : NDigits w S k x) (hk : k ≤ l) : NDigits w S l x := h.cast.mono hk
+
 theorem const (a : ℕ) : NDigits w S k (fun _ => a) := Digits.const _
+
 theorem add (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ) (bd : ∀ s, x s + y s ≤ 2^n) :
     NDigits w S ((n+2)*(k+l+2)) (fun s => x s + y s) := by
   simpa [NDigits] using h.cast.add g.cast n (by grind)
@@ -267,16 +295,19 @@ theorem eq (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ)
     (hx : ∀ s, x s ≤ 2^n) (hy : ∀ s, y s ≤ 2^n) :
     Test w S ((n+2)*(k+l+2)) (fun s => x s = y s) := by
   simpa using h.cast.eq g.cast n (by simpa) (by simpa)
+
 end NDigits
 
 /-! ### Unsigned words -/
 
 namespace Codec
+
 @[simp] theorem len_fin (m : ℕ) : (fin m).len = Nat.clog 2 m := by
   change Nat.card (Fin _) = _
   simp
 
 @[simp] theorem len_tiny (α : Type) [Finite α] : (tiny α).len = Nat.clog 2 (Nat.card α) := len_fin _
+
 theorem easy_fin_iff {x : σ → Fin m} :
     (fin m).Easy w S k x ↔ NDigits w S k (fun s => (x s).val) := by
   refine ⟨fun h i => ?_, fun h i => h i.val⟩
@@ -286,6 +317,7 @@ theorem easy_fin_iff {x : σ → Fin m} :
 
 theorem Easy.fin_val {x : σ → Fin m} (h : (fin m).Easy w S k x) :
     NDigits w S k (fun s => (x s).val) := easy_fin_iff.mp h
+
 end Codec
 
 theorem testBit_ofBits_fin (u : Fin n → Bool) (i : Fin n) : (Nat.ofBits u).testBit i = u i := by
@@ -301,6 +333,7 @@ theorem NDigits.ofBits_iff {a : σ → Fin n → Bool} :
   · simpa [Nat.testBit_ofBits, hi] using (Bit.const false : Bit w S k _)
 
 namespace Codec
+
 theorem range_fin (u : Fin (Nat.clog 2 m) → Bool) : u ∈ Set.range (fin m).val ↔ Nat.ofBits u < m :=
   ⟨by
      rintro ⟨x,rfl⟩
@@ -308,7 +341,7 @@ theorem range_fin (u : Fin (Nat.clog 2 m) → Bool) : u ∈ Set.range (fin m).va
     fun h => ⟨⟨_,h⟩,funext (testBit_ofBits_fin u)⟩⟩
 
 theorem fast_fin (m : ℕ) : (fin m).Fast w ((Nat.clog 2 m + 3)*3) where
-  len_le := by rw [len_fin]; omega
+  len_le := by rw [len_fin]; lia
   test := by
     have hu : NDigits w (coords (Fin (Nat.clog 2 m))) 0 Nat.ofBits :=
       NDigits.ofBits_iff.mpr (fun i => .coord i)
@@ -338,23 +371,25 @@ theorem range_signed (u : Fin (n+2) → Bool) :
       rw [testBit_ofBits_fin, Bool.not_not]
 
 theorem fast_signed (n : ℕ) : (signed n).Fast w (7*n+37) where
-  len_le := by rw [len_signed]; omega
+  len_le := by rw [len_signed]; lia
   test := by
     have hu : NDigits w (coords (Fin (n+2))) 0 Nat.ofBits :=
       NDigits.ofBits_iff.mpr (fun i => .coord i)
     have hv : NDigits w (coords (Fin (n+2))) 1 (fun u => Nat.ofBits (fun i => !(u i))) :=
       NDigits.ofBits_iff.mpr (fun i => (Bit.coord (k:=0) i).not)
-    have h : (2:ℕ)^n ≤ 2^(n+2) := Nat.pow_le_pow_right (by decide) (by omega)
+    have h : (2:ℕ)^n ≤ 2^(n+2) := Nat.pow_le_pow_right (by decide) (by lia)
     have hy := hu.le (.const (k:=0) (2^n)) (n+2)
       (fun _ => (Nat.ofBits_lt_two_pow _).le) (fun _ => h)
     have hn := hv.lt (.const (k:=0) (2^n)) (n+2)
       (fun _ => (Nat.ofBits_lt_two_pow _).le) (fun _ => h)
-    exact ((hy.or hn).congr (fun u => (range_signed u).symm)).mono (by omega)
+    exact ((hy.or hn).congr (fun u => (range_signed u).symm)).mono (by lia)
 
 /-! ### Packing and ordering -/
 
 variable (c : Codec α)
+
 def pos : c.idx ≃ Fin c.len := Finite.equivFin _
+
 def encNat : α ↪ Fin (2^c.len) where
   toFun a := ⟨Nat.ofBits (fun i => c.val a (c.pos.symm i)), Nat.ofBits_lt_two_pow _⟩
   inj' a b e := by
@@ -364,9 +399,11 @@ def encNat : α ↪ Fin (2^c.len) where
     simpa [testBit_ofBits_fin] using h
 
 def embedFin (hm : 2^c.len ≤ m) : α ↪ Fin m := c.encNat.trans (Fin.castLEEmb hm)
+
 abbrev order : LinearOrder α := LinearOrder.lift' c.encNat c.encNat.injective
 
 variable {c} {x y : σ → α}
+
 theorem easy_encNat_iff :
     (fin (2^c.len)).Easy w S k (fun s => c.encNat (x s)) ↔ c.Easy w S k x := by
   rw [easy_fin_iff]
@@ -376,6 +413,7 @@ theorem easy_encNat_iff :
 
 theorem Easy.encNat (h : c.Easy w S k x) :
     (fin (2^c.len)).Easy w S k (fun s => c.encNat (x s)) := easy_encNat_iff.mpr h
+
 theorem easy_embedFin_iff (hm : 2^c.len ≤ m) :
     (fin m).Easy w S k (fun s => c.embedFin hm (x s)) ↔ c.Easy w S k x := by
   rw [easy_fin_iff]
@@ -390,5 +428,7 @@ theorem Easy.order_le (h : c.Easy w S k x) (g : c.Easy w S l y) :
     Test w S ((c.len+3)*(k+l+3)+1) (fun s => c.order.le (x s) (y s)) :=
   h.encNat.fin_val.le g.encNat.fin_val _
     (fun _ => (c.encNat _).isLt.le) (fun _ => (c.encNat _).isLt.le)
+
 end Codec
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

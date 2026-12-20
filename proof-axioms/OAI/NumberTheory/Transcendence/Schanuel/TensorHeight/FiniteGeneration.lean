@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.GroupTheory.Finiteness
 public import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Fintype.Option
@@ -10,9 +11,12 @@ import Mathlib.Algebra.Order.Monoid.TypeTags
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Multiplicative
 variable {M : Type*} [CommMonoid M]
+
 /-- Nonnegative-weight lines of a finitely generated inventory. -/
 def cut (w : M →* Multiplicative ℤ) (P : Submonoid M) : Submonoid M where
   carrier := {x ∈ P | 0 ≤ toAdd (w x)}
@@ -61,6 +65,7 @@ theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) : (
     exact Int.natCast_nonneg _
 
 variable {A : Type*}
+
 /-- A scheme for extending evidence from letters to words, with two
 parameters: available tokens (of type A), and a bit overhead.
 The same tokens may be reused; the bit overhead adds. -/
@@ -70,8 +75,10 @@ structure Batch (P : M → Set A → ℝ → Prop) : Prop where
   mul {s x y b c} : P x s b → P y s c → P (x*y) s (b+c)
 
 namespace Batch
+
 variable {P : M → Set A → ℝ → Prop} (h : Batch P)
 include h
+
 theorem pow {x s b} (hx : P x s b) (n : ℕ) : P (x ^ n) s (n*b) := by
   induction n with
   | zero => simpa [pow_zero, Nat.cast_zero, zero_mul] using h.mono h.one (Set.empty_subset s) le_rfl
@@ -109,5 +116,7 @@ theorem uniformly {U : Set M} (hf : U.Finite)
     exact h.mul (h.mono (p _) Set.subset_union_left le_rfl)
       (h.mono (q _ (Submonoid.prod_mem _ fun y hy =>
         pow_mem (Submonoid.subset_closure hy) _)) Set.subset_union_right le_rfl)
+
 end Batch
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

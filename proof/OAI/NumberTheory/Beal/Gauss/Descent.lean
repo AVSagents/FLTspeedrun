@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Gauss.Core
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sampling
 import OAI.NumberTheory.Transcendence.Arith.Place.RelativeLemmas
@@ -16,6 +17,7 @@ namespace OAI.NumberTheory.Beal.Gauss
 open OAI.NumberTheory.ExtendedRiemannHypothesis NumberField OAI.NumberTheory.Transcendence.Arith
 open OAI.NumberTheory.Transcendence.Tensor
 open scoped BigOperators
+
 variable {A K E X : Type} [Field K] [NumberField K] [Field E] [NumberField E]
   [Field A] [CharZero A] [Algebra.IsAlgebraic ℚ A]
 
@@ -42,6 +44,7 @@ public theorem exists_arch (i : K →+* A) [Fintype X] (T : X → A) : ∃ M, Ar
     hb x ⟨_,⟨σ,rfl⟩,rfl⟩) (Real.add_one_le_exp _ |>.trans' (le_add_of_nonneg_right zero_le_one))⟩
 
 variable [Fintype X]
+
 private theorem arch_le (j : K →+* E) (k : E →+* A) {U : X → E} (hn : U ≠ 0)
     {M} (h : Arch (k.comp j) (k ∘ U) M) : Price.arch U ≤ 𝔼 σ, M σ := by
   classical
@@ -92,4 +95,5 @@ public theorem descend {H : ColdPrice A} (pf : H.ProductFormula)
     show p v.val = q v from dite_eq_left v.property]
   exact Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left
     (sub_le_sub (hw v z) le_rfl) z.val.place.weight_pos.le
+
 end OAI.NumberTheory.Beal.Gauss

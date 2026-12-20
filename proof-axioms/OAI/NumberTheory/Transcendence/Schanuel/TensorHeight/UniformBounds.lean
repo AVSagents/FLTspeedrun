@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Weights
 import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
@@ -7,26 +8,35 @@ import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice
 open scoped Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S T : Type} [Field K] [NumberField K] [Places K] {I : Type*}
+
 open Filter
 open scoped Pointwise
+
 /-- Bonds uniformly across a menu. -/
 def UniformBound (P : WeightedPrices K S I) (U : Set (Obj K S)) (a : ℝ) (b : I → ℝ) : Prop :=
   ∀ x ∈ U, PowerBound P x a b
 
 namespace UniformBound
+
 variable {P : WeightedPrices K S I} {U V : Set (Obj K S)}
 variable {a a' : ℝ} {b b' : I → ℝ}
+
 lemma singleton {x : Obj K S} (h : PowerBound P x a b) : UniformBound P {x} a b := by
   rintro _ rfl
   exact h
 
 lemma mono (h : UniformBound P U a b) (ha : a ≤ a') (hb : ∀ i, b i ≤ b' i) :
     UniformBound P U a' b' := fun _ hx => (h _ hx).mono ha hb
+
 lemma mul (h : UniformBound P U a b) (k : UniformBound P V a' b') :
     UniformBound P (U*V) (a+a') (fun i => b i + b' i) := by
   rintro _ ⟨x, hx, y, hy, rfl⟩
@@ -54,6 +64,7 @@ private lemma pad {x : Obj K S} {J : ℕ} (hj : 0 < J) (h : UniformBound P U (J*
   · intro n t
     rw [pow_mul, Nat.cast_mul, ← mul_assoc, ← mul_assoc ε]
     exact t.mono (words_pad hj) le_rfl le_rfl
+
 end UniformBound
 
 /-- ThermalSystem principle. It suffices to finance a purchase with
@@ -91,4 +102,5 @@ theorem engine [Finite S] [Nonempty S] (x : Obj K S) (V : Set (Obj K S)) (b : Pr
     filter_upwards [tickets, tend.eventually upgrade] with n t u
     apply DualBound.word_unmap hg
     simpa [map_pow] using u t
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

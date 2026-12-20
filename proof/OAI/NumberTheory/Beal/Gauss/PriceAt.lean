@@ -1,12 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
+
 noncomputable section
 namespace OAI.NumberTheory.Beal
 open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
+
 variable {K : Type} [Field K]
+
 section
 variable (v : AbsoluteValue K ℝ) (hv : IsNonarchimedean v) {a : ℝ} (ha : 0 < a)
+
 include hv ha in
 private theorem ultraPow : IsNonarchimedean (fun x => v x ^ a) := by
   intro x y
@@ -25,7 +30,9 @@ public def powAbs (v : AbsoluteValue K ℝ) (hv : IsNonarchimedean v)
     (le_add_of_nonneg_left (Real.rpow_nonneg (v.nonneg _) _)))
 
 public theorem powAbs_apply (x : K) : powAbs v hv ha x = v x ^ a := by unfold powAbs; rfl
+
 public theorem powAbs_ultra : IsNonarchimedean (powAbs v hv ha) := ultraPow v hv ha
+
 end
 
 public theorem soft_scale {I : Type*} [Fintype I] (w : ℝ) (f : I → WithBot ℝ) {a : ℝ} (ha : 0 < a) :
@@ -78,6 +85,7 @@ private def priceScale {v : AbsoluteValue K ℝ} (P : PlanePrice v) {g : ℝ} (h
 
 namespace Cone.PriceAt
 variable (p : PriceAt K) {g : ℝ} (hg : 0 < g)
+
 /-- Use bigger units for both valuation and price. -/
 public def scale (p : PriceAt K) {g : ℝ} (hg : 0 < g) : PriceAt K where
   av := powAbs p.av p.ultra (inv_pos.mpr hg)
@@ -91,8 +99,10 @@ public theorem scale_av (x : K) :
     (p.scale hg).av x = p.av x ^ g⁻¹ := powAbs_apply _ p.ultra (inv_pos.mpr hg) x
 
 variable {X : Type} [Finite X] (L : Layout Plane X) (T : X → K)
+
 public theorem scale_real : (p.scale hg).price.real L T = g⁻¹ * p.price.real (L.map (g • ·)) T := by
   simp only [FlexPrice.real, scale, priceScale]
   cases p.price.val _ T <;> simp [scaleBot_coe]
+
 end Cone.PriceAt
 end OAI.NumberTheory.Beal

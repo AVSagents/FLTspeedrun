@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 public import OAI.NumberTheory.Beal.WindowPrice.LocalLaws
 import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
@@ -7,12 +8,16 @@ import OAI.NumberTheory.Beal.SectorTap.Tile
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
+
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open Cone ProbeCalculus WindowPrice Profile Spectral
 open scoped Classical
 variable {K : Type} [Field K] [NumberField K]
+
 section
+
 section
+
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ}
   {W : World L.series} {c : Cut}
 
@@ -31,6 +36,7 @@ lemma tapped_conj (σ : Gal(K/ℚ)) {y : W.Val (fun _ => 𝓞 K)} {t : ℝ}
     (fun j ω => ∑ i, (clearRow χ).num i * y i j ω)
 
 variable {y : Fin 2 → W.Val (fun _ => 𝓞 K)} {D : Band} {t : ℝ} {χ : Row K} [L.WindowLaws]
+
 lemma RealizesRow.of_linearCombination {ι : Type} [Fintype ι] (x : ι → W.Val (fun _ => 𝓞 K))
     (a : ι → K) (f : ι → ℝ → ℝ) (hf : ∀ i, Window 0 (f i))
     (hx : ∀ i, L.RealizesProfile W c (f i) (x i))
@@ -113,6 +119,7 @@ lemma realizesProfile_of_basis (hk : κ = 0) (b : Module.Basis (Fin 2) K (Row K)
       have hd : ((clearRow (b i)).d : K) ≠ 0 := by exact_mod_cast (clearRow (b i)).ne
       rw [clear_eq, ← Finset.mul_sum]
       field_simp
+
 end
 
 /-! ### The cost of denominator places -/
@@ -199,10 +206,13 @@ lemma RealizesRow.of_loose [IsGalois ℚ K] [JetAPI K] [L.WindowLaws]
       exact (add_le_of_nonpos_right (mul_nonpos_of_nonneg_of_nonpos hk.le
         (log_nonpos (v.abv.nonneg _) (he i)))).trans
         (by gcongr; exact (D.scale κ hk).pos.le.trans hr.1; exact le_max_right ..)
+
 end
 
 section
+
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ}
+
 private lemma refocus {W : World L.series} {c : Cut} {g : ℝ → ℝ} {x : W.Val (fun _ => 𝓞 K)}
     (hx : L.RealizesProfile W c g x) (ht : W.Typed c.J x) :
     L.RealizesProfile W (.full c.J) g x := by
@@ -213,11 +223,13 @@ private lemma refocus {W : World L.series} {c : Cut} {g : ℝ → ℝ} {x : W.Va
 private abbrev play {n : ℕ} : ModO K n → 𝓞 K := ModO.rep (RingOfIntegers.basis K)
 
 variable {ι : Type} [Fintype ι]
+
 private def tile (I : Sector) (t : ℝ) (D : ι → Band) (n : ℕ) : Test K (Env.atom I (ModO K n)) :=
   ∑ σ : Gal(K/ℚ), ∑ i, Test.win
     (.marker I (fun x => σ • play x) Env.typed_atom) (D i) t
 
 variable {I : Sector} {t : ℝ} {D : ι → Band} {n : ℕ} [NeZero n]
+
 private lemma sees_tile {W : World L.series} {x : W.Val (fun _ => ModO K n)}
     (ha : W.Assigns (fun _ => Env.atom I (ModO K n)) x) :
     W.Sees ((tile I t D n).read L) x ↔ ∀ σ : Gal(K/ℚ), ∀ i,
@@ -306,6 +318,7 @@ lemma increment [Profiles] [IsGalois ℚ K] [JetAPI K]
   refine (decouple c hf (hw L)).trans ?_
   simpa only [sup_bot_eq, Read.cost_left] using
     ((hN _ hp L.series).sup_left ((T.read L).left _)).cost
+
 end
 
 /-! ### Transmission through the auxiliary rows -/
@@ -317,10 +330,13 @@ variable {s : Input K} {S : Finset (FinPlace K)} {d : ℝ} {p : Nat.Primes} {m :
   (a : Aux s frob S d p m) (hd : 0 ≤ d) {κ : ℝ} (hk : 0 < κ) {v : FinPlace K}
 
 section
+
 section
 variable {κ₀ : ℝ} {L : ScaledModel v κ₀} {W : World L.series} {x : W.Val (fun _ => X)}
+
 @[expose] def signal (x : W.Val (fun _ => X)) (j : J) (k : Fin 2) : W.Val (fun _ => 𝓞 K) :=
   fun n ω => Y.y j (x n ω) k
+
 attribute [local simp] Test.read_sum World.sees_finset_sup Tap.sees_read Win.sees_read
 private lemma sees_taps (ha : W.Assigns (fun _ => A) x) (d : ℝ) :
     W.Sees ((Y.taps d).read L) x ↔
@@ -350,6 +366,7 @@ lemma sees_star (ha : W.Assigns (fun _ => A) x) :
     W.Sees ((Y.star a hd hk).read L) x ↔
       ∀ i k j σ, RealizesRow W Y.cut ((a.D i).scale κ hk) (Y.t j) (a.χ i k)
         ((σ : Gal(K/ℚ)) • signal Y x j) := sees_aux Y a hd hk ha _
+
 end
 
 lemma extract {L : ScaledModel v 0} [L.WindowLaws] {W : World L.series} {x : W.Val (fun _ => X)}
@@ -358,6 +375,7 @@ lemma extract {L : ScaledModel v 0} [L.WindowLaws] {W : World L.series} {x : W.V
   realizesProfile_of_basis rfl (a.χ i) (fun l => (sees_star Y a hd hk hx.assigns).mp hx i l j σ) k
 
 variable [Profiles] (P : System K) (T : Test K A)
+
 lemma discount (hT : T.Pure) :
     P.C.cost ((T + Y.star a hd hk).discount κ) ≤ P.C.cost (T + Y.taps d) := by
   rw [map_add, hT.discount, Y.star_discount]
@@ -413,12 +431,14 @@ lemma cooled [IsGalois ℚ K] [JetAPI K] (hv : v ∉ S) (ht : ∀ j, 0 ≤ Y.t j
     exact RealizesRow.of_loose hk hu hi hδ (ht j) he σ hy
       (hsupp r (he ▸ cooling_pos hδ) hr.2 L W x hx j) (hfin.loose hv)
   exact RealizesRow.of_taps σ hy (.inr (hfin.integral hv hi))
+
 end
 
 /-! ### Cost of the neutral taps -/
 
 lemma discr_unit : ∀ᶠ v : FinPlace K in cofinite, v.abv (discr K) = 1 :=
   Place.eventually_iff_fin.mp (Place.eventually_one (Int.cast_ne_zero.mpr (discr_ne_zero K)))
+
 private lemma good_place :
     ∃ R : ℝ, ∀ p : Nat.Primes, R ≤ log p.val →
       ∃ v : FinPlace K, v.resPrime = p ∧ v.abv (discr K) = 1 := by
@@ -478,4 +498,5 @@ lemma gap (T : Test K A) (ht : ∀ j, 0 ≤ Y.t j) {ε : ℝ} (hε : 0 < ε) :
   rw [sub_le_iff_le_add']
   apply le_trans _ (hR p hp a T)
   exact P.C_transfer.cost_mono (by gcongr; exact le_self_add)
+
 end OAI.NumberTheory.Beal.NeutralSubstitution

@@ -6,14 +6,20 @@ public noncomputable section
 namespace OAI.NumberTheory.Beal.Cone.Proof
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 open scoped Classical
+
 open MeasureTheory Filter Topology
 variable {I J : Sector} {S T : Finset Plane} {r : ℝ}
+
 /-- Rear sites at scale r. -/
 @[expose] def tail (I : Sector) (r : ℝ) := I.rear.image (r • ·)
+
 theorem mem_tail (I : Sector) (r : ℝ) : up (-r) ∈ tail I r :=
   Finset.mem_image.mpr ⟨_,Finset.mem_insert_self ..,by rw [← up_mul]; simp⟩
+
 private theorem rear_ne (I : Sector) : I.rear.Nonempty := Finset.insert_nonempty ..
+
 theorem tail_ne (I : Sector) (r : ℝ) : (tail I r).Nonempty := ⟨_,mem_tail I r⟩
+
 private theorem top_union (hs : S.Nonempty) (ht : T.Nonempty) (s) :
     topTemp (S ∪ T) s = max (topTemp S s) (topTemp T s) := by
   simp only [topTemp,dite_eq_left hs,dite_eq_left ht,dite_eq_left (hs.mono (Finset.subset_union_left
@@ -49,7 +55,9 @@ theorem width_mono (hs : S.Nonempty) (h : S ⊆ T) : Flat.width S ≤ Flat.width
 /-! ### Rear support values -/
 
 private def x (u : ℝ) := (1 + max u 0)⁻¹
+
 private theorem xpos (u : ℝ) : 0 < x u := by unfold x; positivity
+
 private def high (s u : ℝ) := (s-u) * x u
 private def low (s u : ℝ) := -(s+1) * x u + 1
 
@@ -158,4 +166,5 @@ theorem width_tail_sub (I : Sector) (hs : S.Nonempty) (ht : T.Nonempty) :
   refine h.congr (fun r => ?_)
   rw [width_eq_integral_add,width_eq_integral_add,Finset.image_union,Finset.image_union,
     tail, neg_smul, add_sub_add_comm]
+
 end OAI.NumberTheory.Beal.Cone.Proof

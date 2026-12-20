@@ -1,11 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Degree.Rear
 import Mathlib.Analysis.Calculus.Deriv.Slope
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Degree
+
 open Filter Topology Cone Real
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {Ω I J : Type} [Fintype I] [Fintype J]
+
 theorem cost_plain [Costs] (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
     (rate : Rate u L b) (S : I → Sector) (d : Plane) (h : J → Plane) (s : I → J → ℝ) (hs : 0 ≤ s) :
     multiCost u L S d h (plain L b s) =
@@ -57,30 +62,43 @@ structure Trial (B : Type) [Field B] [CharZero B] (p : Nat.Primes)
   ex : ∀ i, Exposed u L b (S i) d h (s i) (a i)
 
 namespace Trial
+
 abbrev Sample (B Ω : Type) := (Ω × LocalModel.ι B) × ℝ
 abbrev rear : Ultrafilter ℝ := Ultrafilter.of atTop
 
 variable [DecidableEq J] (T : Trial B p Ω I J)
+
 section
 omit [Fintype I]
 abbrev full : Ultrafilter (Sample B Ω) := tensor (flat B T.u) rear
+
 theorem tendsto_flat : Tendsto (fun z : Sample B Ω => z.1) T.full (flat B T.u) :=
   tendsto_fst.mono_left curry_le_prod
+
 theorem tendsto_outer : Tendsto (fun z : Sample B Ω => z.1.1) T.full T.u :=
   (tendsto_fst.mono_left curry_le_prod).comp T.tendsto_flat
+
 abbrev zoom (z : Sample B Ω) := T.b z.1.1
+
 theorem large : Tendsto T.zoom T.full atTop := T.rate.1.comp T.tendsto_outer
+
 theorem pos : ∀ᶠ z in T.full, 0 < T.zoom z := T.large.eventually (eventually_gt_atTop 0)
+
 abbrev scores (ω : Ω) : I → J → ℝ := fun i j => T.s i j / T.b ω
+
 end
 
 abbrev scene (z : Sample B Ω) := Rear.scene (T.L z.1.1) z.1.2 T.S T.d T.h z.2
+
 abbrev raw := plain T.L T.b T.s
+
 abbrev cost (M : Legs J I T.L) := multiCost T.u T.L T.S T.d T.h M
+
 def diff (M : Legs J I T.L) (z : Sample B Ω) :=
   ((T.scene z).body (M z.1)).ord - ((T.scene z).body (T.raw z.1)).ord
 
 variable [Costs]
+
 theorem diff_outer (M : Legs J I T.L) :
     Asymptotic.outer _ rear (T.cost M - T.cost T.raw) = Asymptotic.mk T.full (T.diff M) := by
   unfold cost multiCost
@@ -98,10 +116,14 @@ structure Report (I J : Type) where
   n : ℕ
   [nz : NeZero n]
   D : J → I → ℕ
+
 attribute [instance] Report.nz
+
 instance : Nonempty (Report I J) := ⟨⟨1,0⟩⟩
+
 def Valid (r : Sample B Ω → Report I J) : Prop :=
   ∀ᶠ z in T.full, (T.scene z).Good (T.scores z.1.1) (1/T.zoom z) (r z).n (r z).D
+
 theorem valid : ∃ r, T.Valid r := by
   have e : ∀ᶠ z in T.full, ∃ r : Report I J,
       (T.scene z).Good (T.scores z.1.1) (1/T.zoom z) r.n r.D := by
@@ -113,7 +135,9 @@ theorem valid : ∃ r, T.Valid r := by
   refine ⟨fun z => Classical.epsilon _, e.mono fun z hz => Classical.epsilon_spec hz⟩
 
 variable {T} {r : Sample B Ω → Report I J}
+
 def Report.frac (r : Report I J) (b : ℝ) (j : J) (i : I) : ℝ := (r.D j i : ℝ)/r.n/b
+
 theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
     Tendsto (fun z => (r z).frac (T.zoom z) j i) T.full (𝓝 (T.a i j)) := by
   classical
@@ -151,8 +175,10 @@ theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
   exact le_of_eq (by ring)
 
 variable (T)
+
 abbrev cut (z : Sample B Ω) := 1 / (T.zoom z)^2
 abbrev logp (z : Sample B Ω) := log ((T.L z.1.1).av p.val)
+
 def loss (r : Sample B Ω → Report I J) (j : J) (z : Sample B Ω) :=
   Scene.loss (r z).n ((r z).D j) (T.cut z) √(T.zoom z) (T.logp z)
 
@@ -250,5 +276,6 @@ theorem gain [DecidableEq I] (M : Legs J I T.L)
     (fun j => (load_net ..).mpr (bonus j)) (fun j => (ok j).1)
   exact le_trans (add_le_add le_rfl (Finset.sum_le_sum fun j _ => sub_le_sub ((ok j).2 ..)
     le_rfl)) bound
+
 end Trial
 end OAI.NumberTheory.Beal.Degree

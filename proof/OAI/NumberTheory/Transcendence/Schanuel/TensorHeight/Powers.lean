@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Span
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Signs
 
@@ -7,14 +8,21 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Signs
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice Arith NumberField
 open scoped Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
+
 /-- Overhead for polynomially many terms. -/
 def charge (d n : ℕ) : ℝ := d * bits (Fin (n+1))
+
 theorem charge_nonneg (d n) : 0 ≤ charge d n := mul_nonneg (Nat.cast_nonneg _) (bits_nonneg _)
+
 theorem charge_add (d e n) : charge (d+e) n = charge d n + charge e n := by
   rw [charge, charge, charge, Nat.cast_add, add_mul]
 
@@ -29,6 +37,7 @@ theorem eventually_charge_le (d) {ε : ℝ} (hε : 0 < ε) : ∀ᶠ n in atTop, 
 private def act (d : X × Y → ℤ) (v : X → K) (y : Y) : K := ∑ x, v x * d (x, y)
 
 variable {σ : InfinitePlace K}
+
 omit [NumberField K] [Places K] [Fintype Y] in
 private theorem entry_act (d : X × Y → ℤ) (v : X → K) (z : ℂ) (y) :
     z * σ.embedding (act d v y) = ∑ x, (z * σ.embedding (v x)) * d (x, y) := by
@@ -54,6 +63,7 @@ private theorem fits_scaled {v : X → K} (a g : ℝ) :
 
 variable {L : Layout S X} {M : Layout S Y} {v : X → K} {z : Y → K}
 variable {W : WeightTest K S}
+
 private theorem liquid_power [Fintype S] [Nonempty X] (res : L.Res v M z) :
     ∃ d, ∀ (n : ℕ) (a b : ℝ) (W : WeightTest K S),
       0 ≤ b →
@@ -130,6 +140,7 @@ private theorem liquid_power [Fintype S] [Nonempty X] (res : L.Res v M z) :
 /-! ### Bonds and their liquidity -/
 
 universe u
+
 /-- Prices on the working site set, with slopes. -/
 structure WeightedPrices (K S : Type) [Field K] (I : Type u) where
   price : I → Price K S
@@ -137,6 +148,7 @@ structure WeightedPrices (K S : Type) [Field K] (I : Type u) where
   nonneg : ∀ i, 0 ≤ slope i
 
 variable {I : Type u}
+
 /-- Price cut: allowable given a bill at each price. -/
 def WeightedPrices.within (P : WeightedPrices K S I) (b : I → ℝ) : WeightTest K S :=
   fun x j => ∀ i, P.price i x + P.slope i * j ≤ b i
@@ -152,7 +164,9 @@ def PowerBound (P : WeightedPrices K S I) (x : Obj K S) (a : ℝ) (b : I → ℝ
       (P.within (fun i => n * b i))
 
 namespace PowerBound
+
 variable {P : WeightedPrices K S I} {x y : Obj K S} {a a' : ℝ} {b b' : I → ℝ}
+
 lemma mono (h : PowerBound P x a b) (ha : a ≤ a') (hb : ∀ i, b i ≤ b' i) :
     PowerBound P x a' b' := by
   intro hx
@@ -268,5 +282,7 @@ lemma liquid [Finite S] (h : PowerBound P x a b) {ε : ℝ} (he : 0 < ε) :
   have le : bits (InfinitePlace K) + charge d n ≤ ε*n := by
     linarith only [(div_le_iff₀ (half_pos he)).mp hn, cn]
   exact ⟨n, np, (g n).mono (by gcongr) le (fun _ _ => id)⟩
+
 end PowerBound
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

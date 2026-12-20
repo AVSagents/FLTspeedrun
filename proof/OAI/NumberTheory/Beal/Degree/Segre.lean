@@ -1,13 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Degree.ExposedDeterminant
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Degree.Segre
+
 open OAI.Combinatorics
+
 open Finset Real
 open scoped BigOperators
+
 section
+
 variable {I : Type} [Fintype I] [DecidableEq I]
 variable {X : I → Type} [∀ i, Fintype (X i)] [∀ i, Nonempty (X i)]
+
 -- Variant/extension of the split calculation in Beal/Packet/API `expect_pi_eval`.
 omit [∀ i, Nonempty (X i)] in
 private theorem split (i : I) (f : X i → ℝ) (g : (∀ j : {j // j ≠ i}, X j) → ℝ) :
@@ -39,11 +47,15 @@ private theorem deviation (μ v : I → ℝ) (f : ∀ i, X i → ℝ) (h : ∀ i
     rw [sub_eq_zero]
     refine (split i (f i) (fun z => f j (z k))).trans ?_
     rw [h, marginal (X := fun (j : {j // j ≠ i}) => X j) k (f j), h]
+
 end
 
 variable {K : ℕ}
+
 abbrev Inputs (K : ℕ) := Bool × Fin K
+
 def sign (i : Inputs K) : ℝ := if i.1 then -1 else 1
+
 theorem count_lip {k k' : Inputs K → ℕ} (h : k ≤ k') :
     (segreCount k' : ℝ) - segreCount k ≤
       (∑ i, (k' i : ℝ)) - ∑ i, (k i : ℝ) := by
@@ -73,6 +85,7 @@ theorem continuous_bound (K : ℕ) (e : ℝ) : Continuous (bound (K := K) e) := 
   fun_prop
 
 variable {e b : ℝ}
+
 theorem bound_le_mean (he : 0 ≤ e) (hb : 0 < b) (d : Inputs K → ℕ) (n : ℕ) [NeZero n] :
     bound e (1/b, fun i => (d i:ℝ)/n/b) ≤ mean d n (fun k => e/b * segreCount k) := by
   let μ i := (d i:ℝ)/n/b
@@ -113,10 +126,13 @@ theorem bound_zero (e a : ℝ) (ha : 0 ≤ a) :
   simp [bound,h]
   rw [sqrt_mul_self ha]
   ring
+
 end OAI.NumberTheory.Beal.Degree.Segre
 
 namespace OAI.NumberTheory.Beal.Degree
+
 open Segre Cone Filter
+
 theorem segreTheory [Costs] : SegreTheory where
   bound {B} _ _ {p} {Ω} u L b rate {J} _ _ {K} S d h s a e M hs hes he ha ex bonus := by
     let T : Trial B p Ω (Inputs K) J := ⟨u,L,b,rate,S,d,h,fun _ => s,fun _ => hs,fun _ => a,ex⟩
@@ -135,4 +151,5 @@ theorem segreTheory [Costs] : SegreTheory where
     have he0 := he j
     linear_combination e j / (b ω) * count_lip hkl +
       mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right (hes j) hb.le) hsum
+
 end OAI.NumberTheory.Beal.Degree

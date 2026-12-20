@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT6, adapted from OpenAI.
+
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.Algebra.BigOperators.Expect
@@ -15,11 +16,15 @@ for place weights uses only these finite averages at each rational place.
 -/
 
 noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Arith
+
 @[expose] public section
+
 -- Kept local; one may re-enable in client code.
 lemma primes_fact (p : Nat.Primes) : Fact p.val.Prime := ⟨p.2⟩
 attribute [local instance] primes_fact
+
 /-- Algebraic closure of the corresponding completion of ℚ.
 Reduces to `ℂ`/`PadicAlgCl` when the place has constructor form. -/
 abbrev closureAt : Option Nat.Primes → Type
@@ -28,18 +33,27 @@ abbrev closureAt : Option Nat.Primes → Type
 
 section
 variable (p : Option Nat.Primes)
+
 instance : NontriviallyNormedField (closureAt p) := by cases p <;> infer_instance
+
 instance : CharZero (closureAt p) := by cases p <;> infer_instance
+
 instance : IsAlgClosed (closureAt p) := by cases p <;> infer_instance
+
 end
+
 end
 
 namespace Emb
+
 /-! ## Restricting embeddings -/
 
 open scoped BigOperators
+
 section
+
 variable {E F A : Type*} [Field E] [Field F] [Field A]
+
 /-- An embedding into an algebraically closed field extends across an algebraic extension. -/
 public lemma exists_comp_eq [CharZero E] [CharZero F] [Algebra.IsAlgebraic ℚ F] [IsAlgClosed A]
     (i : E →+* F) (σ : E →+* A) : ∃ τ : F →+* A, τ.comp i = σ := by
@@ -60,6 +74,7 @@ public lemma card_fiber_comp [CharZero E] [Algebra E F] [FiniteDimensional E F] 
   rw [Nat.card_congr e, Nat.card_eq_fintype_card, AlgHom.card]
 
 variable [NumberField E] [NumberField F] [CharZero A] [IsAlgClosed A]
+
 public lemma expect_comp (i : E →+* F) (f : (E →+* A) → ℝ) :
     𝔼 τ : F →+* A, f (τ.comp i) = 𝔼 σ, f σ := by
   classical
@@ -74,6 +89,8 @@ public lemma expect_comp (i : E →+* F) (f : (E →+* A) → ℝ) :
   rw [NumberField.Embeddings.card, NumberField.Embeddings.card,
     ← Module.finrank_mul_finrank ℚ E F, Nat.cast_mul,
     ← mul_assoc, mul_comm (Module.finrank E F : ℝ)]
+
 end
+
 end Emb
 end OAI.NumberTheory.Transcendence.Arith

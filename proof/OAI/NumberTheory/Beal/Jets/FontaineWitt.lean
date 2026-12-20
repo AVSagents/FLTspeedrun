@@ -7,22 +7,32 @@ This construction uses Jiedong Jiang's implementation of Fontaine's theta map in
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 import Mathlib.RingTheory.Perfectoid.FontaineTheta
 import Mathlib.RingTheory.WittVector.DiscreteValuationRing
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
+
 namespace WittBuild
+
 open OAI.NumberTheory.Transcendence.Arith.Local
+
 variable (p : Nat.Primes)
+
 local instance : Fact (¬IsUnit (p.val : OC p)) := ⟨p_mem_maximalIdeal _ _⟩
+
 abbrev B := PreTilt (OC p) p
 abbrev W := WittVector p (B p)
+
 local instance : IsDomain (B p) := PreTilt.isDomain _ _ _ valuation_integers _
 
 open Perfection
+
 def seq : B p ≃* Perfection (OC p) p := (quotientMulEquiv p (Ideal.span {(p.val : OC p)})).symm
 
 variable {p}
+
 lemma seq_zero (x : B p) : coeffMonoidHom _ _ 0 (seq p x) = x.untilt :=
   coeff_zero_symm_quotientMulEquiv _
+
 lemma seq_dvd {x y : Perfection (OC p) p}
     (h : ‖coeffMonoidHom _ _ 0 y‖ ≤ ‖coeffMonoidHom _ _ 0 x‖) : x ∣ y := by
   let c := coeffMonoidHom (OC p) p
@@ -77,9 +87,12 @@ lemma adic_dvd {R} [CommRing R] (c : R) [IsAdicComplete (Ideal.span {c}) R]
   exact ⟨a, (show y = a * x from congrArg Subtype.val ha.symm).trans (mul_comm ..)⟩
 
 open WittVector
+
 def θ (p : Nat.Primes) : W p →+* ℂ_[p] := (algebraMap (OC p) _).comp (fontaineTheta (OC p) p)
+
 lemma θ_t (x : B p) : θ p (WittVector.teichmuller p x) = x.untilt :=
   congrArg Subtype.val (fontaineTheta_teichmuller x)
+
 lemma diff (x : W p) : ‖θ p x - ((constantCoeff x).untilt : ℂ_[p])‖ ≤ ‖(p.val : ℂ_[p])‖ := by
   have h : (p.val : OC p) ∣ fontaineTheta (OC p) p x - (constantCoeff x).untilt := by
     rw [← Ideal.Quotient.eq_zero_iff_dvd, map_sub, mk_fontaineTheta,
@@ -108,15 +121,20 @@ lemma ker {u : B p} (hu : (u.untilt : ℂ_[p]) = p.val) (x : W p) (hx : θ p x =
   exact (mul_eq_zero.mp this).resolve_left (norm_ne_zero_iff.mp (Fontaine.normP_pos p).ne')
 
 variable (p)
+
 abbrev φ (s) := iterateFrobeniusEquiv (B p) p s
+
 def Φ (s : ℕ) : W p ≃+* W p :=
   RingEquiv.ofBijective (WittVector.map (φ p s).toRingHom)
     ⟨map_injective _ (φ p s).injective, map_surjective _ (φ p s).surjective⟩
 
 abbrev t : B p →* W p := WittVector.teichmuller p
+
 lemma Φ_t (s) (x) : Φ p s (t p x) = t p (φ p s x) := map_teichmuller p (φ p s).toRingHom x
+
 def flat (x : ℂ_[p]) : B p :=
   if h : ‖x‖ ≤ 1 then (surj_untilt (p := p) ⟨x,h⟩).choose else 0
+
 lemma untilt_flat (x) (hx : ‖x‖ ≤ 1) : ((flat p x).untilt : ℂ_[p]) = x := by
   rw [flat, dite_eq_left hx]
   exact congrArg Subtype.val (surj_untilt _).choose_spec
@@ -166,7 +184,9 @@ def model : Fontaine p where
     · exact congrArg Subtype.val (show x.untilt = y.untilt ^ (p.val ^ m) from
         (congrArg PreTilt.untilt ((φ p m).apply_symm_apply x).symm).trans (map_pow _ y _))
   hom_ext hp f g h := eq_of_apply_teichmuller_eq f g hp (fun x => h _ ⟨x,rfl⟩)
+
 end WittBuild
 
 public theorem nonempty_fontaine (p : Nat.Primes) : Nonempty (Fontaine p) := ⟨WittBuild.model p⟩
+
 end OAI.NumberTheory.Beal.Jets

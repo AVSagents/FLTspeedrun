@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Split
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Movement
 
@@ -9,7 +10,9 @@ Consequences of the general `real_between`.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
+
 open OAI.NumberTheory.Transcendence.Tensor Filter Topology
+
 variable {K M X : Type} [Field K] [Finite X] {v : AbsoluteValue K ℝ}
   (p : PlanePrice v)
 
@@ -62,4 +65,5 @@ public theorem val_translation (L : Layout Plane X) (T : X → K) (z : Plane) :
   by_cases h : T = 0
   · simp [h]
   rw [p.val_eq_real _ h, p.val_eq_real _ h, p.translation]
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

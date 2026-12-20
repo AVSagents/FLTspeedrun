@@ -1,17 +1,22 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Jets.WittScale
 public import OAI.NumberTheory.Beal.Jets.Place
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Jets.Build
+
 section
+
 open Cone ProbeCalculus Profile Filter
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {I : Sector}
 variable {p : Nat.Primes} {b : Budget p}
 variable {A X Y : ι → Type} [∀ i, Finite (A i)] [∀ i, Nonempty (A i)]
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
+
 structure Tracks (P : Strip b → BProbe L I X) : Prop where
   ceil {t g} : g.Ceil t → (P g).Ceil t
   sup {f g h} : (∀ r, 0 < r → h r = max (f r) (g r)) → P h = P f ⊔ P g
@@ -19,6 +24,7 @@ structure Tracks (P : Strip b → BProbe L I X) : Prop where
   curved : Curved P
 
 variable {P : Strip b → BProbe L I Y}
+
 lemma Tracks.pull (hp : Tracks P) (f : ∀ i, X i →+ Y i) : Tracks (fun g => (P g).pull f) where
   ceil hc := (hp.ceil hc).pull hc.nonneg f
   sup hs := by rw [hp.sup hs, BProbe.pull_sup]
@@ -61,12 +67,16 @@ lemma tracks_finset_sup {D : Type*} (s : Finset D) {F : D → Strip b → BProbe
     · intro _ _ _ _ hc _ _ _ x
       simp only [BProbe.raw_sup, Probe.read_sup (Eventually.of_forall fun _ => Env.typed_atom)]
       exact ((h d).curved hc x).sup (ih.curved hc x)
+
 end
 
 section
+
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter
+
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ a : ℝ} {Z : ScaledModel v κ} {b : Budget v.resPrime}
+
 /-- Stage writable as quotient of a shape, supporting all strips. -/
 structure Project (Z : ScaledModel v κ) (b : Budget v.resPrime) (a : ℝ) (S : Shape)
     {Y : Z.ι → Type} [∀ j, CommRing (Y j)] (q : ∀ j, S.X (Z.R j) →+ Y j) : Prop where
@@ -88,10 +98,12 @@ lemma energy_strip (ha : 0 < a) {g : Strip b} {E E' : ℝ}
     mul_le_mul_of_nonneg_left (hg _ (div_pos hr ha)) ha.le
 
 namespace Project
+
 variable [Z.WindowLaws]
 variable {I : Sector} {S : Shape}
 variable {Y : Z.ι → Type} [∀ j, CommRing (Y j)] [∀ j, Finite (Y j)]
 variable {q : ∀ j, S.X (Z.R j) →+ Y j} (P : Project Z b a S q)
+
 private lemma tracks_win (ha : 0 < a) {F : Strip b → BProbe Z.series I (fun j => S.X (Z.R j))}
     (h : ∀ g, (F g).raw = Z.win I S 0 (fun r => g (r/a))) : Tracks F where
   ceil {t g} hc := by
@@ -149,10 +161,12 @@ lemma cap (I : Sector) (g : Strip b) : (P.heights I g).cap = Nat.card S.D * g.ar
 
 lemma pull (I : Sector) (g : Strip b) :
     ((P.heights I g).pull q).raw = Z.win I S 0 (fun r => g (r/a)) := P.pull_push I g
+
 lemma tracks (I : Sector) : Tracks (P.heights I) :=
   tracks_of_pull P.surj (tracks_win P.pos (P.pull I))
 
 variable {W : World Z.series} {g : Strip b}
+
 lemma has {x : W.Val Y} :
     W.Has (P.heights I g).raw x ↔
     ∃ x', W.Has (Z.win I S 0 (fun r => g (r/a))) x' ∧ (fun j ω => q j (x' j ω)) = x :=
@@ -190,7 +204,9 @@ lemma gate (d : Angle) {f g h : Strip b} (he : Strip.Gate d f g h)
     (by simpa only [div_eq_inv_mul] using he'.dilate (inv_pos.mpr P.pos))
     β hx' hy'
   exact ((P.has_focus _ _ _).mp hz).2.congr (Eventually.of_forall fun _ => funext fun _ => hβ ..)
+
 end Project
+
 end
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter
@@ -199,8 +215,11 @@ variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ) [Z.WindowLaws] (hκ : 0 < κ) (b : Budget v.resPrime)
 variable {k s : ℕ}
+
 section
+
 local notation "p" => v.resPrime.val
+
 private lemma enough (hs : s ≤ b.shifts) : (p:ℝ)^s * b.energy ≤ b.n * Real.log p := by
   obtain ⟨d,hd,h,_⟩ := b.enough
   exact (mul_le_mul_of_nonneg_right
@@ -208,6 +227,7 @@ private lemma enough (hs : s ≤ b.shifts) : (p:ℝ)^s * b.energy ≤ b.n * Real
     (mul_le_mul_of_nonneg_right (by exact_mod_cast hd) (log_prime_pos _).le))
 
 include hκ
+
 /-- The ghost stage looks at higher frequencies than the main stage. -/
 lemma high (hs : s ≤ b.shifts) :
     Project Z b (κ * p^s) .id (Y := Q Z b) (fun _ => (Red.mk (p^b.n)).toAddMonoidHom) := by
@@ -254,6 +274,7 @@ abbrev base (I : Sector) (g : Strip b) : BProbe Z.series I (T Z b.n) :=
   (deep Z hκ b le_rfl).heights I g
 
 variable {I : Sector} {Ω : World Z.series}
+
 /-- A main reading supplies a ghost reading. Lift to raw Witt vectors with
 enough slots, then apply the homogeneous ghost map. -/
 lemma has_late (hs : s ≤ b.shifts) (g : Strip b) {x} (hx : Ω.Has (base Z hκ b I g).raw x) :
@@ -300,12 +321,16 @@ lemma base_teich (I : Sector) {z : ℂ_[p]} (hz : ‖z‖ ≤ 1) (hne : z ≠ 0)
   congr 2
   have hp := one_pos.trans (prime_gt v.resPrime)
   field_simp
+
 end
 
 section
+
 local notation "p" => v.resPrime.val
+
 variable {I : Sector} {Ω : World Z.series}
 variable {D : Band} {t : ℝ}
+
 omit [Z.WindowLaws] in
 private lemma small_int (i : Z.I) (z : ℤ) : (Z.lab i).av z < 1 ↔ (z : ZMod p) = 0 := by
   rw [← map_intCast Z.emb, Z.av_emb, ← v.norm_embedding, map_intCast,
@@ -340,6 +365,7 @@ private lemma final_eq (k : ℕ) (j : Z.ι) (x : ℕ) :
   simpa using map_nsmul (W.final («p» := p) (n := k)) x (1 : Red p (Z.R j))
 
 include hκ
+
 private lemma deep_trunc (hk : k+1 ≤ b.n) (g : Strip b) (x : Ω.Val (fun _ => ℕ))
     (hx : Ω.Has ((deep Z hκ b hk).heights I g).raw (fun j ω => (x j ω : T Z (k+1) j))) :
     Ω.Has ((deep Z hκ b (show k ≤ b.n by omega)).heights I g).raw
@@ -420,20 +446,26 @@ lemma le_cap_high (hs : s ≤ b.shifts) (I : Sector)
     ha.map (fun j z => (z.val : Z.R j))⟩, ?_⟩
   exact (BProbe.has_pull.mp hx).2.congr (Eventually.of_forall fun j => funext fun ω =>
     (map_natCast (f j) _).trans (map_natCast (Red.mk _) _).symm)
+
 end
 
 local notation "p" => v.resPrime.val
+
 open Over
+
 /-- Main profile at the frame. -/
 def mainProbe (I : Sector) (g : Strip b) : BProbe Z.series I (X Z b) :=
   Finset.univ.sup (fun i => (base Z hκ b I g).pull (fun _ => proj i))
 
 variable {Z b hκ} {I J : Sector} {Ω : World Z.series} {g : Strip b}
 variable {x y : Ω.Val (X Z b)}
+
 local notation "F" => mainProbe Z hκ b
 local notation "B" => base Z hκ b
 local notation "M" => deep Z hκ b le_rfl
+
 lemma tracks_main : Tracks (F I) := tracks_finset_sup _ (fun _ => ((M).tracks I).pull _)
+
 lemma has_focus_main (h : J ≤ I) :
     Ω.Has ((F J g).raw.focus I 0) x ↔
       Ω.Has (Probe.tap 0 : Probe Z.series I _) x ∧
@@ -524,4 +556,5 @@ lemma teich_main {P : Prism v.resPrime K} {C : Coeff Z.U P.R (X Z b)} (hC : Plac
   refine BProbe.pull_congr _ (he.mono fun j hj x => ?_)
   change proj i (C.rep c j * x) = _
   simp [hj, proj_l_mul]
+
 end OAI.NumberTheory.Beal.Jets.Build

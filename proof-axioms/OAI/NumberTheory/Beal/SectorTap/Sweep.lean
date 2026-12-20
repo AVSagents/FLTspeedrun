@@ -1,12 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.SectorTap
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 import OAI.NumberTheory.Beal.Residue.Norm
 import Mathlib.NumberTheory.NumberField.House
 import OAI.NumberTheory.Beal.SectorTap.Tile
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
+
 open Cone Filter NumberField Real
+
 /-- A residual length certificate. -/
 structure Residual {K : Type} [Field K] [NumberField K] {A : Type} [Fintype A]
     (B : Matrix A A (𝓞 K)) (h w : A → ℝ) (len : (K →+* ℂ) → A → ℝ) where
@@ -41,6 +46,7 @@ def SweepEntropy (K : Type) [Field K] [NumberField K] (d : ℝ) : Prop :=
         + Fintype.card A * (d * H * R * exp (-d/4))))
 
 open scoped BigOperators Matrix
+
 section
 /-
 Compare Mathlib.NumberTheory.NumberField.House.
@@ -52,6 +58,7 @@ Authors: Michail Karatarakis
 -/
 open Module
 variable (K : Type) [Field K] [NumberField K]
+
 /-- For large enough `d`, switching between sup norm on embeddings and
 sup norm on integral coordinates costs at most `exp d`. -/
 theorem sweep_basis : ∀ᶠ d in atTop, ∃ b : Basis (K →+* ℂ) ℤ (𝓞 K),
@@ -77,12 +84,15 @@ theorem sweep_basis : ∀ᶠ d in atTop, ∃ b : Basis (K →+* ℂ) ℤ (𝓞 K
   · rw [add_comm, exp_add]
     exact (ModO.norm_le b x σ (exp_pos _).le h).trans
       (mul_le_mul_of_nonneg_right hd' (exp_pos _).le)
+
 end
 
 section
 /-- Pair the two integers k and −(k+1) at each distance from the central cut. -/
 private def bin : ℤ → ℕ := Int.rec id id
+
 private def charge (s : ℝ) (n : ℤ) : ℝ := s + log 2 + (bin n + 1) * exp (-s)
+
 private theorem charge_kraft (s : ℝ) (t : Finset ℤ) : ∑ n ∈ t, exp (-charge s n) ≤ 1 := by
   let E := exp (-s)
   let q := exp (-E)
@@ -134,12 +144,16 @@ theorem tap_floor_bound {ι : Type} {u : Ultrafilter ι} (L : Series u)
   grw [hm]
   rw [mul_left_comm, ← mul_pow, ← exp_add, add_neg_cancel, exp_zero]
   linarith
+
 end
 
 namespace Residual
+
 variable {X A : Type}
+
 section Moment
 variable [Fintype X]
+
 open scoped RealInnerProductSpace in
 /-- Flipping one summand cancels each off-diagonal expectation in the square. -/
 private theorem flip_sum (f : X → A → ℂ) (hf : ∀ a, ∃ e : X ≃ X, (∀ x, f (e x) a = -f x a) ∧
@@ -155,13 +169,16 @@ private theorem flip_sum (f : X → A → ℂ) (hf : ∀ a, ∃ e : X ≃ X, (�
       simp only [g, he, h x b hba, inner_neg_left, neg_neg]
   change (𝔼 x, g x) = 0
   linarith
+
 end Moment
 
 variable {K : Type} [Field K] [NumberField K] [Fintype A]
 variable {B : Matrix A A (𝓞 K)} {h w : A → ℝ} {len : (K →+* ℂ) → A → ℝ}
 variable (r : Residual B h w len)
+
 /-- Residual value. -/
 @[no_expose] def value (a : A) (σ : K →+* ℂ) (y : A → 𝓞 K) : ℂ := ∑ b, r.lo σ a b * σ ((B *ᵥ y) b)
+
 theorem value_eq_sum (a : A) (σ : K →+* ℂ) (y : A → 𝓞 K) :
     r.value a σ y = ∑ b, (r.lo σ * B.map (fun x => σ x)) a b * σ (y b) := by
   simp [value, Matrix.mulVec, dotProduct, Matrix.mul_apply, Finset.sum_mul, Finset.mul_sum,
@@ -170,6 +187,7 @@ theorem value_eq_sum (a : A) (σ : K →+* ℂ) (y : A → 𝓞 K) :
 
 /-- Integer sent at each embedding. -/
 def code (a : A) (σ : K →+* ℂ) (y : A → 𝓞 K) : ℤ := ⌊(r.value a σ y).re + (r.value a σ y).im⌋
+
 private theorem lattice {x : 𝓞 K} (hx : ∀ σ : K →+* ℂ, |(σ x).re + (σ x).im| < 1) : x = 0 := by
   by_contra hn
   obtain ⟨σ,hσ⟩ := exists_conjugate_one_le_norm hn
@@ -208,6 +226,7 @@ theorem recover {ι : Type} {u : Ultrafilter ι} {L : Series u}
     r.inject (fun b hb σ => congrFun (congrFun he ⟨b,hb⟩) σ) a le_rfl)
 
 variable [Nonempty X]
+
 private theorem moment [Fintype X] (y : X → A → 𝓞 K) (q : ℝ)
     (hy : ∀ a, ∃ e : X ≃ X, (∀ x, y (e x) a = -y x a) ∧
       (∀ x b, b ≠ a → y (e x) b = y x b))
@@ -229,6 +248,7 @@ private theorem moment [Fintype X] (y : X → A → 𝓞 K) (q : ℝ)
 
 variable {ι : Type} {u : Ultrafilter ι} [Finite X]
 include r
+
 /-- Sweep cost bound for literal taps on sign-symmetric input. -/
 theorem literal_bound (L : Series u) {E : Env X} {J : Sector}
     {t q : ℝ} (ht : ∀ a, t ≤ h a) (hq : 0 ≤ q) {y : X → A → 𝓞 K} (hy : E.Typed J y)
@@ -264,6 +284,7 @@ theorem literal_bound (L : Series u) {E : Env X} {J : Sector}
   · refine Finset.sup_le fun a _ => Finset.sup_le fun σ _ =>
       Read.le_iff.mpr fun W x => ?_
     simpa only [R, World.sees_tap] using fun ⟨hx,hy⟩ => ⟨hx, hy.map _⟩
+
 end Residual
 
 section
@@ -272,6 +293,7 @@ variable {B : Matrix A A (𝓞 K)} {h : A → ℝ}
 variable {ι : Type} {u : Ultrafilter ι} [Fact (¬ CountableInterFilter u.toFilter)] {L : Series u}
 variable {X Y : Type} [Finite X] [Nonempty X] [Finite Y] [Nonempty Y]
 variable {c : Cut} {t H δ : ℝ} {E : Env X} {F : Env Y}
+
 private theorem transfer {f : A → X → 𝓞 K} {proj : Y → X} {y : Y → A → 𝓞 K}
     {e : Read L (fun _ => F)} {p : ℝ} (ht : t ≤ H) (hh : ∀ a, h a ≤ H)
     (hf : ∀ a, E.Typed c.I (f a)) (hy : F.Typed c.J y) (k : Extension E proj e δ)
@@ -307,6 +329,7 @@ private theorem transfer {f : A → X → 𝓞 K} {proj : Y → X} {y : Y → A 
     have h2 : W.HasTapMod c t 0 (fun i v => y (z i v) a) :=
       (h1.sub ((hs W z he a).mono ht)).congr (.of_forall fun _ => funext fun _ => by simp)
     exact h2.at_exact (he.assigns.typed (.of_forall fun _ => hy.post (fun v => v a)))
+
 end
 
 private theorem fee_small {d R H n m : ℝ} (hd : 50 ≤ d) (hm : 8 * m ≤ d) (hR : d ≤ R) (hH : 0 ≤ H)
@@ -359,4 +382,5 @@ theorem sweep_entropy (K : Type) [Field K] [NumberField K] : ∀ᶠ d in atTop, 
         (sub_nonneg.mpr (hh a).1)) c.J.mass_pos.le
   · rw [Nat.card_eq_fintype_card, Fintype.card_prod, Embeddings.card, Nat.cast_mul]
     exact fee_small hd hm hR hH (by positivity) (by positivity)
+
 end OAI.NumberTheory.Beal.ProbeCalculus.SectorTap

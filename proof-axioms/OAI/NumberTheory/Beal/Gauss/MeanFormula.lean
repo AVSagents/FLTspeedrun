@@ -3,11 +3,13 @@ public import OAI.NumberTheory.Beal.Gauss.Box
 import OAI.NumberTheory.Beal.Gauss.Descent
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 import OAI.NumberTheory.Transcendence.Arith.Place.Product
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
 open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Arith
 open OAI.NumberTheory.Transcendence.Tensor Filter Topology
 open scoped BigOperators
+
 variable {A B K : Type} [Field A] [Field B] [Field K] [NumberField K]
   {H : ColdPrice A} {a : Arena A B} {i : K →+* A}
 
@@ -20,7 +22,9 @@ private structure Test (i : K →+* A) where
   int : ∀ x, IsIntegral ℤ (T x)
   M : (K →+* ℂ) → ℝ
   arch : Arch i T M
+
 attribute [instance] Test.fin
+
 private def unitTest (i : K →+* A) : Test i :=
   ⟨Unit, Layout.atom 0 _, fun _ => 1, fun h => one_ne_zero (congrFun h ()),
     fun _ => isIntegral_one, fun _ => 0, fun _ => by simp⟩
@@ -33,14 +37,19 @@ private def Test.prod (r q : Test i) : Test i :=
       exact mul_le_mul (r.arch _) (q.arch _) (by positivity) (Real.exp_pos _).le⟩
 
 namespace Box
+
 section
 omit [NumberField K]
+
 private def loss (b : Box H a) (r : Test i) (s : b.Ω) : ℝ :=
   H.real r.L r.T - (b.lab s).price.real r.L (a.emb ∘ r.T)
+
 private theorem nonneg (b : Box H a) (r : Test i) (s : b.Ω) : 0 ≤ b.loss r s :=
   sub_nonneg.mpr (b.upper s r.L r.int)
+
 private theorem continuous_loss (b : Box H a) (r : Test i) : Continuous (b.loss r) :=
   continuous_const.sub (b.continuous_price _ _)
+
 private theorem loss_prod (b : Box H a) (r q : Test i) (s : b.Ω) :
     b.loss (r.prod q) s = b.loss r s + b.loss q s := by
   have ne (r : Test i) : a.emb ∘ r.T ≠ 0 := by simpa [funext_iff] using r.ne
@@ -49,10 +58,12 @@ private theorem loss_prod (b : Box H a) (r q : Test i) (s : b.Ω) :
       from funext fun _ => map_mul _ _ _,
     H.real_tmul _ _ r.ne q.ne, (b.lab s).price.real_tmul _ _ (ne r) (ne q)]
   ring
+
 end
 
 private def Base (b : Box H a) (i : K →+* A) (v : FinPlace K) (t : ℝ) :=
   ∀ (s : b.Ω) (x : K), (b.lab s).av (a.emb (i x)) = v.abv x ^ t
+
 private theorem slice {b : Box H a} {v t} (h : b.Covers i v t) :
     ∃ b' : Box H a, b'.Covers i v t ∧ b'.Base i v t := by
   let S := {s : b.Ω | ∀ x, (b.lab s).av (a.emb (i x)) = v.abv x ^ t}
@@ -68,6 +79,7 @@ private theorem slice {b : Box H a} {v t} (h : b.Covers i v t) :
   intro p
   obtain ⟨s,ha,hq⟩ := h p
   exact ⟨⟨s,fun x => (ha (i x)).trans (p.av_map x)⟩,ha,hq⟩
+
 end Box
 
 private def charge (t : ℝ) (b : FinPlace K → Box H a) (r : Test i)
@@ -75,6 +87,7 @@ private def charge (t : ℝ) (b : FinPlace K → Box H a) (r : Test i)
   t * (𝔼 σ, r.M σ) - ∑ v ∈ V, v.place.weight * (b v).loss r (s v)
 
 variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
+
 private theorem charge_witness (pf : H.ProductFormula)
     {t} (ht : 0 < t) (b : FinPlace K → Box H a) (hb : ∀ v, (b v).Covers i v t)
     (r : Test i) (V : Finset (FinPlace K)) : ∃ s, 0 ≤ charge t b r V s := by
@@ -83,6 +96,7 @@ private theorem charge_witness (pf : H.ProductFormula)
   exact ⟨s,sub_nonneg.mpr (by simpa only [Box.loss, hs])⟩
 
 variable [IsAlgClosed A]
+
 private theorem thermal (pf : H.ProductFormula) (he : Extending a) (i : K →+* A) (t : ℝ) :
     ∃ b : FinPlace K → Box H a, ∃ M : ∀ v, Mean (b v).Ω, (∀ v, (M v).Regular) ∧
       (0 < t → (∀ v, (b v).Base i v t) ∧ ∀ (r : Test i) (V : Finset (FinPlace K)),
@@ -205,4 +219,5 @@ public theorem core_of_prices [CharZero B] (pf : H.ProductFormula)
         p.price.real L (a.emb ∘ T) - ((b t v).lab s).price.real L (a.emb ∘ T)) ≤ _
     rw [eq _ hi]
     exact (hm _ ht).2 ⟨X,L,T,hn,hi,m,h⟩ V
+
 end OAI.NumberTheory.Beal.Gauss

@@ -8,6 +8,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michael Stoll
 -/
 module
+
 public import OAI.NumberTheory.Beal.Segre.Twin
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.Profile.Existence
@@ -15,14 +16,19 @@ public import OAI.NumberTheory.Beal.Degree.Rear
 import OAI.NumberTheory.Beal.Segre.Thermal
 import OAI.NumberTheory.Beal.Segre.Twin
 import OAI.NumberTheory.Transcendence.Arith.Place.Below
+
 noncomputable section
 set_option autoImplicit false
+
 namespace OAI.NumberTheory.Beal.Segre
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Degree WindowPrice Filter
 open Real
+
 variable (K : Type) [Field K] [NumberField K]
+
 section
 variable (F : Type) [Field F] [Finite F]
+
 private lemma encode (p : ℕ) [Fact p.Prime] [CharP F p] :
     ∃ (n : ℕ) (e : F →+ (Fin n → ModO K p)), Function.Injective e := by
   have : Nontrivial (ModO K p) := by
@@ -92,9 +98,11 @@ private lemma test (p : ℕ) [Fact p.Prime] [CharP F p] (g : Angle) (n : ℕ) (t
   rw [Test.read_sum]
   simp_rw [hr]
   exact standard ..
+
 end
 
 variable {K}
+
 /-- Finite-field Segre saturation for any lab whose bill agrees with
 the system's cold bill on pure tap tests. -/
 public theorem saturated [Profiles] [Bose] [SegreTheory] (P : WindowPrice.System K)
@@ -109,4 +117,5 @@ public theorem saturated [Profiles] [Bose] [SegreTheory] (P : WindowPrice.System
   refine (P.W_transfer w one_pos).le (.const _) (.cost τ) fun L => ?_
   rw [← Asymptotic.const_le (u := L.U), hr]
   exact thermal L g n F one_pos ht
+
 end OAI.NumberTheory.Beal.Segre

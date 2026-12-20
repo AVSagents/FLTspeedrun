@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Basic
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Expansion
 
@@ -14,9 +15,13 @@ the intended scalar type.
 -/
 
 @[expose] public section
+
 open OAI.NumberTheory.Transcendence.Tensor
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.View
+
 variable {S S' X Y K : Type} {V : View S X} {W : View S Y}
+
 /-! ## Extending a local function -/
 
 /-- If a signal is held in a comap, extend it to a signal on the original view. -/
@@ -34,13 +39,16 @@ theorem Has.exists_extend {A : Type*} [Nonempty A] {s : S}
 
 section Monoid
 variable [CommMonoid K] {T U : X → K}
+
 theorem pure_const (V : View S X) (c : K) : V.Pure (fun _ => c) :=
   ⟨∅, c, fun _ _ => 1, fun _ => has_const .., by simp⟩
+
 theorem Pure.exists_extend {f : X → Y} (h : (W.comap f).Pure T) :
     ∃ T', W.Pure T' ∧ ∀ x, T' (f x) = T x := by
   obtain ⟨s, c, g, hg, e⟩ := h
   obtain ⟨g', hg'⟩ := Classical.axiomOfChoice fun i => (hg i).exists_extend
   exact ⟨fun y => c * ∏ i ∈ s, g' i y, ⟨s, c, g', fun i => (hg' i).1, fun _ => rfl⟩, (by grind)⟩
+
 end Monoid
 
 /-- Equality between quantities computable locally in each component. -/
@@ -61,4 +69,5 @@ theorem pure_eq [CommMonoidWithZero K] [DecidableEq Y] (hs : W.Separates)
       exact Classical.byCases (fun hi => h i hi)
         (fun hi => W.rel_of_notMem (by simpa [s] using hi) _ _)
     simp only [one_mul, Finset.prod_boole, he]
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.View

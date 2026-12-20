@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 
 /-!
@@ -6,9 +7,13 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice Filter
+
 set_option maxHeartbeats 50000
+
 theorem fence_plane {K} [Field K] [NumberField K] [Places K] (H : Price K Plane)
     (h : ∀ {S} [Finite S] [Nonempty S] (f : S → Plane), FiniteObstruction K S (H.pull f)) :
     FiniteObstruction K Plane H := by
@@ -37,4 +42,5 @@ theorem fence_plane {K} [Field K] [NumberField K] [Places K] (H : Price K Plane)
   have mapnz : Obj.map f (Raw.of (M.pow n) (tpow v n - w)).obj ≠ 0 := by simpa using nz
   rw [← en] at g
   exact g mapnz
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

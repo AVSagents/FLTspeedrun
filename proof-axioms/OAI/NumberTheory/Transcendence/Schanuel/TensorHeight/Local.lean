@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
@@ -17,23 +18,30 @@ places therefore forces that pairing to vanish.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor Arith NumberField OAI.NumberTheory.ExtendedRiemannHypothesis.Price
 open scoped Classical
+
 /-- The finite places under consideration for the current height estimate. -/
 class Places (K : Type) [Field K] [NumberField K] where
   selected : Finset (FinPlace K)
+
 abbrev LocalIndex (K : Type) [Field K] [NumberField K] [p : Places K] :=
   (↥p.selected) ⊕ InfinitePlace K
 
 variable {K : Type} [Field K] [NumberField K] [p : Places K]
+
 def place : LocalIndex K → Place K := Sum.elim (fun v => v.val.place) Place.inf
 
 /-- Weighted mean on the selected places. -/
 def tax (u : LocalIndex K → ℝ) : ℝ :=
   (∑ t, (place t).weight * u t) / ∑ t : LocalIndex K, (place t).weight
+
 private lemma total_pos : 0 < ∑ t : LocalIndex K, (place t).weight :=
   Finset.sum_pos (fun t _ => (place t).weight_pos) Finset.univ_nonempty
+
 theorem tax_const (x : ℝ) : tax (K:=K) (fun _ => x) = x := by
   rw [tax, ← Finset.sum_mul, mul_comm, mul_div_cancel_right₀ _ total_pos.ne']
 
@@ -77,7 +85,9 @@ theorem exit_zero (u : LocalIndex K → ℝ) (x : K) (hi : IsIntegral ℤ x)
   exact mul_le_mul_of_nonneg_left b (place t).weight_pos.le
 
 variable {X Y : Type} [Fintype X] [Fintype Y]
+
 theorem two_add (a b : ℝ) : (2:ℝ) ^ (a+b) = 2 ^ a * 2 ^ b := Real.rpow_add (by norm_num) ..
+
 theorem two_mono {a b : ℝ} (h : a ≤ b) : (2:ℝ) ^ a ≤ 2 ^ b :=
   Real.rpow_le_rpow_of_exponent_le (by norm_num) h
 
@@ -96,7 +106,9 @@ def LocalBound (t : LocalIndex K) (v : X → K) (a : ℝ) : Prop :=
   | .inr σ => archEu σ v ≤ (2:ℝ) ^ a
 
 namespace LocalBound
+
 variable {t : LocalIndex K} {a b : ℝ} {v w : X → K}
+
 theorem arch_iff (σ : InfinitePlace K) :
     LocalBound (.inr σ) v a ↔ ∑ x, ‖σ.embedding (v x)‖ ^ 2 ≤ ((2:ℝ) ^ a) ^ 2 := by
   simp only [LocalBound, archEu, finsum_eq_sum_of_fintype, InfinitePlace.norm_embedding_eq]
@@ -163,16 +175,19 @@ theorem pi [DecidableEq Y] {u : Y → X → K} {b : Y → ℝ}
   | inr σ =>
     rw [LocalBound, archEu_tpi, Real.rpow_sum_of_pos (by norm_num : (0:ℝ)<2)]
     exact Finset.prod_le_prod₀ (fun _ _ => archEu_nonneg _ _) (fun y _ => h y)
+
 end LocalBound
 
 section
 omit [NumberField K] p
+
 /-- Integral throughout. -/
 def IntegralEntries (v : X → K) := ∀ x, IsIntegral ℤ (v x)
 
 omit [Fintype X] [Fintype Y] in
 lemma IntegralEntries.prod {v : X → K} {u : Y → K} (h : IntegralEntries v) (k : IntegralEntries u) :
     IntegralEntries (tmul v u) := fun _ => (h _).mul (k _)
+
 lemma solid_dot {v w : X → K} (h : IntegralEntries v) (k : IntegralEntries w) :
     IsIntegral ℤ (∑ x, v x * w x) := IsIntegral.sum _ (fun x _ => (h x).mul (k x))
 
@@ -190,6 +205,7 @@ theorem clear [NumberField K] (v : X → K) : ∃ z : K, z ≠ 0 ∧ IntegralEnt
 omit [Fintype X] in
 theorem IntegralEntries.pow {v : X → K} (h : IntegralEntries v) (n) :
     IntegralEntries (tpow v n) := fun _ => IsIntegral.prod _ (fun _ _ => h _)
+
 end
 
 omit [Fintype X] in
@@ -212,4 +228,5 @@ theorem LocalBound.unit [Unique X] (t : LocalIndex K) : LocalBound t (fun _ : X 
 theorem LocalBound.pow {t : LocalIndex K} {v : X → K} {a} (h : LocalBound t v a) (n : ℕ) :
     LocalBound t (tpow v n) (n * a) := by
   simpa [tpow] using LocalBound.pi (Y := Fin n) (u := fun _ => v) (b := fun _ => a) (fun _ => h)
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

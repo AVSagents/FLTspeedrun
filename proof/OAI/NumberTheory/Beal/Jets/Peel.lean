@@ -1,20 +1,33 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Spectral
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal
+
 section
+
 open Real
+
 variable {p : ℕ} {a b c : ℝ}
+
 variable {K : Type*} [NormedField K] {x y : K}
+
 theorem VBound.zero : VBound p (0 : K) a := by
   rw [VBound, norm_zero]
   positivity
 
 theorem VExact.one : VExact p (1 : K) 0 := by simp [VExact]
+
 theorem VBound.of_norm_le (hx : VBound p x a) (h : ‖y‖ ≤ ‖x‖) : VBound p y a := h.trans hx
+
 theorem VExact.bound (hx : VExact p x a) : VBound p x a := le_of_eq hx
+
 theorem VBound.neg (hx : VBound p x a) : VBound p (-x) a := by rwa [VBound, norm_neg]
+
 theorem VExact.neg (hx : VExact p x a) : VExact p (-x) a := by rwa [VExact, norm_neg]
+
 theorem VBound.add [IsUltrametricDist K]
     (hx : VBound p x a) (hy : VBound p y a) : VBound p (x + y) a :=
   (IsUltrametricDist.norm_add_le_max x y).trans (max_le hx hy)
@@ -25,10 +38,14 @@ theorem VBound.sub [IsUltrametricDist K]
   exact hx.add hy.neg
 
 variable [hp : Fact p.Prime]
+
 private theorem p_one : 1 < (p : ℝ) := by exact_mod_cast hp.out.one_lt
+
 private theorem p_pos : 0 < (p : ℝ) := zero_lt_one.trans p_one
+
 theorem VBound.mono (hx : VBound p x a) (h : b ≤ a) : VBound p x b :=
   le_trans hx ((Real.rpow_le_rpow_left_iff p_one).2 (neg_le_neg h))
+
 theorem VBound.add_min [IsUltrametricDist K]
     (hx : VBound p x a) (hy : VBound p y b) : VBound p (x + y) (min a b) :=
   (hx.mono (min_le_left ..)).add (hy.mono (min_le_right ..))
@@ -42,6 +59,7 @@ theorem VExact.bound_iff (hx : VExact p x a) : VBound p x b ↔ b ≤ a := by
 
 theorem VExact.unique (hx : VExact p x a) (hx' : VExact p x b) : a = b :=
   le_antisymm (hx'.bound_iff.mp hx.bound) (hx.bound_iff.mp hx'.bound)
+
 theorem VExact.norm_lt (hx : VExact p x a) (hy : VBound p y b) (h : a < b) : ‖y‖ < ‖x‖ := by
   rw [hx]
   exact lt_of_le_of_lt hy ((Real.rpow_lt_rpow_left_iff p_one).mpr (neg_lt_neg h))
@@ -105,8 +123,10 @@ theorem VExact.of_pow {n : ℕ} (hx : VExact p (x^n) a) (hn : n ≠ 0) : VExact 
 
 theorem VBound.coe {x : PadicAlgCl p} (h : VBound p x a) :
     VBound p (x : ℂ_[p]) a := by simpa [VBound] using h
+
 theorem VExact.coe {x : PadicAlgCl p} (h : VExact p x a) :
     VExact p (x : ℂ_[p]) a := by simpa [VExact] using h
+
 theorem VExact.natCast {n : ℕ} (hn : n ≠ 0) : VExact p (n : PadicAlgCl p) (padicValNat p n) := by
   rw [VExact, ← map_natCast (algebraMap ℚ_[p] (PadicAlgCl p)), norm_algebraMap',
     Padic.norm_eq_zpow_neg_valuation (by exact_mod_cast hn),
@@ -124,34 +144,44 @@ theorem VExact.prime {q : ℕ} (hq : Nat.Prime q) :
     have hv : padicValNat p q = 0 := padicValNat.eq_zero_of_not_dvd
       ((Nat.prime_dvd_prime_iff_eq hp.out hq).not.mpr h)
     simpa only [hv, Nat.cast_zero] using VExact.natCast (p:=p) hq.ne_zero
+
 end
 
 section
+
 variable {p : ℕ} [Fact p.Prime] {x y : PadicAlgCl p} {a b c d e f : ℝ}
+
 /-! ## Fixed jet, linear proxy for the derivative -/
 
 theorem VBound.congr {K : Type*} [Norm K] {x y : K} {p : ℕ}
     (hx : VBound p x a) (h : y = x) : VBound p y a := h.symm ▸ hx
 
 namespace Jet
+
 /-- Value and linear proxy for its jet at a given precision. -/
 structure Proxy (j : Jet p) (x : PadicAlgCl p) (dx : ℂ_[p]) (a : ℝ) : Prop where
   val : VBound p x a
   err : VBound p (j.D x - dx) a
 
 theorem D_zero (j : Jet p) : j.D 0 = 0 := by simpa using j.add 0 0
+
 theorem D_one (j : Jet p) : VBound p (j.D 1) 0 := by
   simpa [VBound, PadicComplex.coe_eq] using j.mul 1 1
 
 theorem add_err (j : Jet p) (hx : VBound p x a) (hy : VBound p y a) :
     VBound p (j.D (x + y) - j.D x - j.D y) a := (j.add x y).trans (max_le hx hy)
+
 theorem proxy (j : Jet p) (hx : VBound p x a) : j.Proxy x (j.D x) a :=
   ⟨hx, by rw [sub_self]; exact VBound.zero⟩
 
 namespace Proxy
+
 variable {j : Jet p} {dx dy : ℂ_[p]}
+
 theorem mono (hx : j.Proxy x dx a) (h : b ≤ a) : j.Proxy x dx b := ⟨hx.val.mono h, hx.err.mono h⟩
+
 theorem one : j.Proxy 1 0 0 := ⟨VExact.one.bound, by rw [sub_zero]; exact j.D_one⟩
+
 theorem add (hx : j.Proxy x dx a) (hy : j.Proxy y dy a) : j.Proxy (x+y) (dx+dy) a := by
   refine ⟨hx.val.add hy.val, ?_⟩
   apply (((j.add_err hx.val hy.val).add hx.err).add hy.err).congr
@@ -194,17 +224,23 @@ theorem inv (hx : j.Proxy x dx a) (he : VExact p x a) :
   apply ((h.der_iff le_rfl).mp j.D_one).congr
   simp only [PadicComplex.coe_eq, map_inv₀]
   grind
+
 end Proxy
+
 end Jet
 
 /-! ## Rules for uniform bounds -/
 
 theorem JExact.bound (hx : JExact x a d) : JBound x a d := ⟨hx.val.bound, hx.der⟩
+
 theorem JBound.exact (hx : JBound x a d) (h : VExact p x b) : JExact x b d := ⟨h, hx.der⟩
+
 theorem JBound.mono (hx : JBound x a d) (h : b ≤ a) (h' : e ≤ d) : JBound x b e :=
   ⟨hx.val.mono h, fun j => (hx.der j).mono h'⟩
+
 theorem JExact.mono (hx : JExact x a d) (h : e ≤ d) : JExact x a e :=
   ⟨hx.val, fun j => (hx.der j).mono h⟩
+
 theorem JBound.der_val (hx : JBound x a d) : VBound p x d := by
   let j : Jet p := {
     D := fun x => (x : ℂ_[p])
@@ -218,9 +254,12 @@ theorem JBound.der_val (hx : JBound x a d) : VBound p x d := by
   simpa [VBound, j] using hx.der j
 
 theorem JExact.le (hx : JExact x a d) : d ≤ a := hx.val.bound_iff.mp hx.bound.der_val
+
 theorem JBound.zero : JBound (0 : PadicAlgCl p) a d :=
   ⟨VBound.zero, fun j => by rw [j.D_zero]; exact VBound.zero⟩
+
 theorem JExact.one : JExact (1 : PadicAlgCl p) 0 0 := ⟨VExact.one, Jet.D_one⟩
+
 theorem JBound.add (hx : JBound x a d) (hy : JBound y a d) : JBound (x+y) a d := by
   refine ⟨hx.val.add hy.val, fun j => ?_⟩
   have h := (j.proxy hx.der_val).add (j.proxy hy.der_val)
@@ -231,6 +270,7 @@ theorem JBound.neg (hx : JBound x a d) : JBound (-x) a d :=
     ((j.proxy hx.der_val).neg.der_iff le_rfl).mpr (hx.der j).neg⟩
 
 theorem JExact.neg (hx : JExact x a d) : JExact (-x) a d := hx.bound.neg.exact hx.val.neg
+
 theorem JBound.sub (hx : JBound x a d) (hy : JBound y a d) : JBound (x-y) a d := by
   rw [sub_eq_add_neg]
   exact hx.add hy.neg
@@ -249,6 +289,7 @@ theorem JBound.mul (hx : JBound x a d) (hy : JBound y b e) :
 
 theorem JExact.mul (hx : JExact x a d) (hy : JExact y b e) : JExact (x*y) (a+b) (min (a+e) (b+d)) :=
   (hx.bound.mul hy.bound).exact (hx.val.mul hy.val)
+
 theorem JExact.inv (hx : JExact x a d) : JExact x⁻¹ (-a) (d - 2*a) := by
   refine ⟨hx.val.inv, fun j => ?_⟩
   rw [((j.proxy hx.val.bound).inv hx.val).der_iff (by linarith [hx.le])]
@@ -256,6 +297,7 @@ theorem JExact.inv (hx : JExact x a d) : JExact x⁻¹ (-a) (d - 2*a) := by
 
 theorem JBound.mul_loss (hx : JBound x a (a-d)) (hy : JBound y b (b-d)) :
     JBound (x*y) (a+b) (a+b-d) := (hx.mul hy).mono le_rfl (le_min (by linarith) (by linarith))
+
 theorem JBound.div_loss (hx : JBound x a (a-d)) (hy : JExact y b (b-d)) :
     JBound (x/y) (a-b) (a-b-d) := by
   rw [div_eq_mul_inv, sub_eq_add_neg a b]
@@ -263,6 +305,7 @@ theorem JBound.div_loss (hx : JBound x a (a-d)) (hy : JExact y b (b-d)) :
 
 theorem JExact.mul_loss (hx : JExact x a (a-d)) (hy : JExact y b (b-d)) :
     JExact (x*y) (a+b) (a+b-d) := (hx.mul hy).mono (le_min (by linarith) (by linarith))
+
 theorem JExact.div_loss (hx : JExact x a (a-d)) (hy : JExact y b (b-d)) :
     JExact (x/y) (a-b) (a-b-d) := by
   rw [div_eq_mul_inv, sub_eq_add_neg a b]
@@ -282,10 +325,13 @@ theorem JExact.of_sq (hx : JExact (x^2) a (a-d)) (ht : VExact p (2 : PadicAlgCl 
   rw [← sq, ← two_mul, ← mul_assoc, add_halves] at h
   rw [PadicComplex.coe_eq, map_ofNat]
   exact ((h.der_iff hx.le).mp (hx.der j)).mono (by linarith)
+
 end
 
 section
+
 variable {p : ℕ} [Fact p.Prime]
+
 theorem JBound.natCast (n : ℕ) : JBound (n : PadicAlgCl p) 0 0 := by
   induction n with
   | zero => rw [Nat.cast_zero]; exact zero
@@ -316,9 +362,11 @@ theorem JExact.intCast {n : ℤ} (hn : n ≠ 0) :
   cases n with
   | ofNat n => simpa [padicValInt] using (natCast (p:=p) (n:=n) (by simpa using hn))
   | negSucc n => simpa [padicValInt] using (natCast (p:=p) (n:=n+1) (by omega)).neg
+
 end
 
 variable {p : ℕ} [Fact p.Prime] {x y : PadicAlgCl p} {h m w : ℝ}
+
 theorem VExact.two : VExact p (2 : PadicAlgCl p) (if p = 2 then 1 else 0) := by
   simpa only [Nat.cast_ofNat] using VExact.prime (p:=p) Nat.prime_two
 
@@ -382,4 +430,5 @@ theorem JExact.peel_sq_one (hx : JExact (x^2 - 1) m (m-1)) (ht : VExact p (2 : P
     (hm : w < m) (hm' : w ≤ m-w) :
     JExact (x-1) (m-w) (m-w-1) ∨ JExact (x+1) (m-w) (m-w-1) :=
   peel_sq (by rwa [one_pow]) (one.mono (by norm_num)) ht hm hm'
+
 end OAI.NumberTheory.Beal

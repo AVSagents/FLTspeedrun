@@ -1,17 +1,25 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Data.Fin.Tuple.NatAntidiagonal
 public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
+
 import Mathlib.Tactic.LinearCombination
+
 @[expose] public noncomputable section
+
 open Finset Real
 open scoped BigOperators
+
 namespace OAI.Combinatorics
+
 /-- Weak compositions of `d` into `n` parts. -/
 abbrev WeakComposition (n d : ℕ) := {f : Fin n → ℕ // ∑ i, f i = d}
 
 namespace WeakComposition
+
 variable {n d : ℕ}
+
 lemma le (k : WeakComposition n d) (i : Fin n) : k.val i ≤ d :=
   (single_le_sum (f := k.val) (by intros; omega) (mem_univ i)).trans_eq k.property
 
@@ -19,12 +27,15 @@ lemma le (k : WeakComposition n d) (i : Fin n) : k.val i ≤ d :=
 as the subtype property. -/
 instance : Fintype (WeakComposition n d) :=
   Fintype.subtype (Finset.Nat.antidiagonalTuple n d) fun _ => Finset.Nat.mem_antidiagonalTuple
+
 private lemma sum_single (j : Fin n) (v : ℕ) : ∑ i, (Pi.single j v : Fin n → ℕ) i = v := by
   simp [Pi.single_apply]
 
 instance [NeZero n] : Nonempty (WeakComposition n d) := ⟨⟨Pi.single 0 d, sum_single ..⟩⟩
+
 def more (j : Fin n) (k : WeakComposition n d) : WeakComposition n (d+1) :=
   ⟨k.1 + Pi.single j 1, by simp only [Pi.add_apply, sum_add_distrib, k.2, sum_single]⟩
+
 lemma more_injective (j : Fin n) : Function.Injective (more (d := d) j) := by
   intro k l h
   apply Subtype.ext
@@ -43,6 +54,7 @@ lemma more_range (j : Fin n) (k : WeakComposition n (d+1)) (h : k.val j ≠ 0) :
   exact ⟨⟨f, add_right_cancel hd⟩, Subtype.ext hf.symm⟩
 
 lemma sum_val (k : WeakComposition n d) : ∑ j, (k.val j : ℝ) = d := by exact_mod_cast k.property
+
 lemma sum_val_add_one (k : WeakComposition n d) : ∑ j, ((k.val j : ℝ) + 1) = d + n := by
   simp [sum_add_distrib, sum_val]
 
@@ -148,6 +160,7 @@ lemma harmonic_sub_le (d : ℕ) (i : Fin n) :
       rw [add_sub_cancel_left, mul_inv_cancel₀ (by positivity)]
 
 private def fee (x : ℕ) : ℝ := (x + 1) * harmonic x - x
+
 private lemma expect_fee (d : ℕ) (i : Fin n) :
     𝔼 k : WeakComposition n d, fee (k.val i) =
       (d / n + 1) * ((harmonic (d+n) : ℝ) - harmonic n) := by
@@ -205,5 +218,6 @@ lemma expect_mul_log_le (d : ℕ) (i : Fin n) :
     _ ≤ _ := by
       rw [expect_sub_distrib, ← expect_mul _ _ eulerMascheroniConstant, expect_val, mul_sub]
       exact sub_le_sub_right (expect_mul_harmonic_le d i) _
+
 end WeakComposition
 end OAI.Combinatorics

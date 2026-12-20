@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.SetTheory.Cardinal.NatCard
 public import Mathlib.Basic.Finite.Prod
 public import Mathlib.Basic.Finite.Sum
@@ -28,9 +29,13 @@ programs would not give the same rules unchanged.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open scoped Classical
+
 variable {σ α : Type}
+
 abbrev Signals (σ : Type) := Set (σ → Bool)
 
 /-- Available bits (constants are available free of charge). -/
@@ -45,7 +50,9 @@ inductive Makes (w : ℕ) : Signals σ → ℕ → Signals σ → Prop
       (h : Makes w (insert (fun x => f (A · x)) S) k D) : Makes w S (k+1) D
 
 def Bit (w : ℕ) (S : Signals σ) (k : ℕ) (b : σ → Bool) : Prop := Makes w S k {b}
+
 def Test (w : ℕ) (S : Signals σ) (k : ℕ) (P : σ → Prop) : Prop := Bit w S k (fun x => decide (P x))
+
 def Digits (w : ℕ) (S : Signals σ) (k : ℕ) (z : σ → ℤ) : Prop :=
   ∀ i, Bit w S k (fun x => (z x).testBit i)
 
@@ -55,16 +62,21 @@ structure Codec (α : Type) where
   [finite : Finite idx]
   val : α → idx → Bool
   inj : Function.Injective val
+
 attribute [instance] Codec.finite
+
 /-- Raw bits. -/
 def coords (I : Type) : Signals (I → Bool) := Set.range fun i u => u i
 
 namespace Codec
+
 variable {β : Type} (c : Codec α)
+
 def len : ℕ := Nat.card c.idx
 
 /-- Encoder outputs. -/
 def ofFn (x : σ → α) : Signals σ := Set.range fun i s => c.val (x s) i
+
 def src : Signals α := c.ofFn id
 
 /-- Cost per encoded bit of a label-valued function. -/
@@ -94,7 +106,9 @@ def restrict (f : β → α) (hf : Function.Injective f) : Codec β where
   inj := c.inj.comp hf
 
 def equiv (e : β ≃ α) : Codec β := c.restrict _ e.injective
+
 def subtype (p : α → Prop) : Codec {a // p a} := c.restrict _ Subtype.val_injective
+
 def prod (d : Codec β) : Codec (α × β) where
   idx := c.idx ⊕ d.idx
   val p := Sum.elim (c.val p.1) (d.val p.2)
@@ -122,10 +136,12 @@ def sum (d : Codec β) : Codec (α ⊕ β) :=
   (c.option.prod d.option).restrict
     (Sum.elim (fun x => (some x, none)) (fun x => (none, some x))) (by
       rintro (x|x) (y|y) <;> simp)
+
 end Codec
 
 theorem finBit_hi {m i : ℕ} (x : Fin m) (hi : Nat.clog 2 m ≤ i) : x.val.testBit i = false :=
   Nat.testBit_lt_two_pow (x.isLt.trans_le ((Nat.clog_le_iff_le_pow (by decide)).mp hi))
+
 def Codec.fin (m : ℕ) : Codec (Fin m) where
   idx := Fin (Nat.clog 2 m)
   val x i := x.val.testBit i
@@ -137,7 +153,9 @@ def Codec.fin (m : ℕ) : Codec (Fin m) where
     | inr hi => rw [finBit_hi x hi, finBit_hi y hi]
 
 def Codec.tiny (α : Type) [Finite α] : Codec α := (Codec.fin (Nat.card α)).equiv (Finite.equivFin α)
+
 abbrev Signed (n : ℕ) := {z : ℤ // z.natAbs ≤ 2^n}
+
 theorem testBit_hi {x : ℤ} {n i : ℕ} (hx : x.natAbs ≤ 2^n) (hi : n < i) :
     x.testBit i = decide (x < 0) := by
   have h := hx.trans_lt (Nat.pow_lt_pow_right (by decide) hi)
@@ -165,11 +183,13 @@ def Codec.signed (n : ℕ) : Codec (Signed n) where
     exact fun x y h => Subtype.ext ((left x).symm.trans ((congrArg decode h).trans (left y)))
 
 theorem Codec.finite_dom (c : Codec α) : Finite α := Finite.of_injective c.val c.inj
+
 instance (n : ℕ) : Finite (Signed n) := (Codec.signed n).finite_dom
 
 /-! ### Monotonicity and composition -/
 
 variable {S D E : Signals σ} {w k : ℕ}
+
 theorem available_sup (h : S ⊆ available D) : available S ⊆ available D := by
   rintro b (hb|hb)
   · exact h hb
@@ -181,6 +201,7 @@ theorem available_insert (A : Signals σ) (b : σ → Bool) :
   simp only [available, Set.mem_union, Set.mem_insert_iff, or_assoc]
 
 namespace Makes
+
 theorem weaken (h : Makes w S k D) {w' k' : ℕ} {S' D' : Signals σ}
     (hw : w ≤ w') (hs : S ⊆ available S') (hk : k ≤ k')
     (hd : D' ⊆ D ∪ available S') : Makes w' S' k' D' := by
@@ -197,10 +218,13 @@ theorem weaken (h : Makes w S k D) {w' k' : ℕ} {S' D' : Signals σ}
 
 theorem mono (h : Makes w S k D) {k' : ℕ} (hk : k ≤ k') : Makes w S k' D :=
   h.weaken le_rfl Set.subset_union_left hk Set.subset_union_left
+
 theorem more (h : Makes w S k D) {S' : Signals σ} (hs : S ⊆ S') : Makes w S' k D :=
   h.weaken le_rfl (hs.trans Set.subset_union_left) le_rfl Set.subset_union_left
+
 theorem sub (h : Makes w S k D) (he : E ⊆ D) : Makes w S k E :=
   h.weaken le_rfl Set.subset_union_left le_rfl (he.trans Set.subset_union_left)
+
 theorem keep (h : Makes w S k D) : Makes w S k (S ∪ D) :=
   h.weaken le_rfl Set.subset_union_left le_rfl
     (Set.union_subset (Set.subset_union_left.trans Set.subset_union_right) Set.subset_union_left)
@@ -216,6 +240,7 @@ theorem union (h : Makes w S k D) {k' : ℕ} (g : Makes w S k' E) : Makes w S (k
 
 theorem bit (h : Makes w S k D) {b : σ → Bool} (hb : b ∈ D) : Bit w S k b :=
   h.sub (Set.singleton_subset_iff.mpr hb)
+
 end Makes
 
 /-! ### Monotonicity for per-bit forms
@@ -224,64 +249,96 @@ For per-bit forms, weaken cost or arity, change inputs, and introduce constants.
 
 namespace Bit
 variable {b : σ → Bool}
+
 theorem mono (h : Bit w S k b) {k' : ℕ} (hk : k ≤ k') : Bit w S k' b := Makes.mono h hk
+
 theorem widen (h : Bit w S k b) {w' : ℕ} (hw : w ≤ w') : Bit w' S k b :=
   Makes.weaken h hw Set.subset_union_left le_rfl Set.subset_union_left
+
 theorem more (h : Bit w S k b) (hs : S ⊆ D) : Bit w D k b := Makes.more h hs
+
 theorem const (a : Bool) : Bit w S k (fun _ => a) :=
   Makes.stop (Set.singleton_subset_iff.mpr (.inr ⟨a, rfl⟩))
+
 theorem congr (h : Bit w S k b) {b' : σ → Bool} (he : ∀ s, b s = b' s) : Bit w S k b' :=
   (funext he : b = b') ▸ h
+
 theorem after (h : Bit w D k b) {j : ℕ} (g : Makes w S j D) : Bit w S (j+k) b := g.trans h
+
 theorem input (hb : b ∈ S) : Bit w S k b := Makes.stop (Set.singleton_subset_iff.mpr (.inl hb))
+
 theorem coord {I : Type} (i : I) : Bit w (coords I) k (fun u => u i) := input ⟨i, rfl⟩
+
 theorem src (c : Codec α) (i : c.idx) : Bit w c.src k (fun a => c.val a i) := input ⟨i, rfl⟩
+
 end Bit
 
 namespace Test
 variable {P : σ → Prop}
+
 theorem mono (h : Test w S k P) {k' : ℕ} (hk : k ≤ k') : Test w S k' P := Bit.mono h hk
+
 theorem const (p : Prop) : Test w S k (fun _ => p) := Bit.const _
+
 theorem congr (h : Test w S k P) {Q : σ → Prop} (he : ∀ s, P s ↔ Q s) : Test w S k Q :=
   (funext (fun s => propext (he s)) : P = Q) ▸ h
+
 theorem after (h : Test w D k P) {j : ℕ} (g : Makes w S j D) : Test w S (j+k) P := Bit.after h g
+
 theorem bit (h : Test w S k P) [DecidablePred P] : Bit w S k (fun s => decide (P s)) :=
   Bit.congr h (by intro; exact decide_eq_decide.mpr Iff.rfl)
+
 end Test
 
 theorem Bit.test {b : σ → Bool} (h : Bit w S k b) : Test w S k (fun s => b s = true) :=
   h.congr (by intro s; simp)
+
 theorem test_bit_iff {b : σ → Bool} : Test w S k (fun s => b s = true) ↔ Bit w S k b :=
   ⟨fun h => h.bit.congr (by simp), Bit.test⟩
 
 namespace Digits
 variable {x : σ → ℤ}
+
 theorem mono (h : Digits w S k x) {k' : ℕ} (hk : k ≤ k') : Digits w S k' x := fun i => (h i).mono hk
+
 theorem widen (h : Digits w S k x) {w' : ℕ} (hw : w ≤ w') : Digits w' S k x :=
   fun i => (h i).widen hw
+
 theorem const (a : ℤ) : Digits w S k (fun _ => a) := fun _ => Bit.const _
+
 theorem congr (h : Digits w S k x) {y : σ → ℤ} (he : ∀ s, x s = y s) : Digits w S k y :=
   (funext he : x = y) ▸ h
+
 end Digits
 
 namespace Codec.Easy
 variable {c : Codec α} {x : σ → α}
+
 theorem mono (h : c.Easy w S k x) {k' : ℕ} (hk : k ≤ k') : c.Easy w S k' x := fun i => (h i).mono hk
+
 theorem widen (h : c.Easy w S k x) {w' : ℕ} (hw : w ≤ w') : c.Easy w' S k x :=
   fun i => (h i).widen hw
+
 theorem more (h : c.Easy w S k x) (hs : S ⊆ D) : c.Easy w D k x := fun i => (h i).more hs
+
 theorem const (a : α) : c.Easy w S k (fun _ => a) := fun _ => Bit.const _
+
 theorem congr (h : c.Easy w S k x) {y : σ → α} (he : ∀ s, x s = y s) : c.Easy w S k y :=
   (funext he : x = y) ▸ h
+
 end Codec.Easy
 
 theorem Codec.Easy.id (c : Codec α) : c.Easy w c.src k id := Bit.src c
 
 namespace Codec.Fast
 variable {c : Codec α}
+
 theorem mono (h : c.Fast w k) {k' : ℕ} (hk : k ≤ k') : c.Fast w k' :=
   ⟨h.len_le.trans hk, h.test.mono hk⟩
+
 theorem widen (h : c.Fast w k) {w' : ℕ} (hw : w ≤ w') : c.Fast w' k :=
   ⟨h.len_le, Bit.widen h.test hw⟩
+
 end Codec.Fast
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Algebra.Order.Positive.Ring
 public import OAI.NumberTheory.Beal.Mean.Basic
 import OAI.NumberTheory.Beal.Mean.Refine
@@ -22,7 +23,9 @@ ultrafilter limit.
 noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice
 open Mean
+
 public abbrev Factor := {x : ℝ // 0 < x}
+
 private def targets : Set (Factor → ℝ) :=
   {f | Bdd f ∧ ∃ (J : Type) (_ : Fintype J) (_ : Nonempty J) (w : J → Factor),
     ∀ g : Factor, 0 ≤ ∑ j, (g * w j).val * f (g * w j)}
@@ -49,6 +52,7 @@ private lemma exists_targets : ∃ m : Mean Factor, ∀ f ∈ targets, 0 ≤ m f
   exact mul_neg_of_pos_of_neg (1 * w j).2 ((lt_add_of_pos_right _ hε).trans (bad _))
 
 public def factorMean : Mean Factor := exists_targets.choose
+
 public lemma factorMean_le {f : Factor → ℝ} {c : ℝ} (hf : Bdd f)
     {J : Type} [Fintype J] [Nonempty J] (w : J → Factor)
     (h : ∀ g : Factor, ∑ j, (g * w j).val * f (g * w j) ≤
@@ -57,4 +61,5 @@ public lemma factorMean_le {f : Factor → ℝ} {c : ℝ} (hf : Bdd f)
   refine exists_targets.choose_spec _ ⟨(Bdd.const c).sub hf,
     J, inferInstance, inferInstance, w, fun g => ?_⟩
   simpa only [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul] using sub_nonneg.mpr (h g)
+
 end OAI.NumberTheory.Beal.WindowPrice

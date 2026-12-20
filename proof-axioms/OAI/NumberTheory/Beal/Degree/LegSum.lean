@@ -1,8 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cone.AtSite
+
 public section
 namespace OAI.NumberTheory.Beal.Cone.Leg
+
 variable {L : PriceModel} {X : Type} {ι : Type*}
+
 theorem space_sum (s : Finset ι) (M : ι → Leg L X) :
     (∑ i ∈ s, M i).space = ∏ i ∈ s, (M i).space := by
   classical
@@ -35,4 +39,5 @@ theorem gen_sum {I : Type} [Fintype I] {M : I → Leg L X} {D : I → Type} {f :
   · rintro ⟨g,hg,rfl⟩
     choose k hk using fun i => Set.mem_range.mp (hg (Finset.mem_univ i))
     exact ⟨k, Finset.prod_congr rfl (fun i _ => hk i)⟩
+
 end OAI.NumberTheory.Beal.Cone.Leg

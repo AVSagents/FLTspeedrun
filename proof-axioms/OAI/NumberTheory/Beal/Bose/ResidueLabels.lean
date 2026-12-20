@@ -2,14 +2,19 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.LocalModel
 public import OAI.NumberTheory.Beal.Bose.SeedBasic
 import Mathlib.Algebra.Group.TransferInstance
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.LocalModel
 open Filter Polynomial
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable (L : LocalModel B p)
+
 section split
+
 open Finset
 variable {D : Type} [Fintype D] {x : D → B} {P : Polynomial B}
+
 private structure Good (P : Polynomial B) (x : D → B) : Prop where
   monic : P.Monic
   deg : P.natDegree = Fintype.card D
@@ -21,6 +26,7 @@ private structure Good (P : Polynomial B) (x : D → B) : Prop where
 namespace Good
 variable {L} (h : Good L P x)
 include h
+
 private theorem split : P = ∏ i, (X - C (x i)) := by
   refine eq_of_monic_of_dvd_of_natDegree_le
     (monic_prod_of_monic _ _ fun _ _ => monic_X_sub_C _) h.monic
@@ -55,13 +61,16 @@ private theorem close {z : B} (hz : L.av (P.eval z) < 1) :
       L.ultra.add_eq_right_of_lt (AbsoluteValue.map_neg _) (by rwa [h.sep hji.symm]),
         h.sep hji.symm]
   · simp
+
 end Good
 end split
 
 section Teich
+
 open Seed
 variable {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
 variable (emb : A →+* B) (n : ℕ)
+
 omit [CharZero B] in
 private theorem teich_integral' (i : Fin (q p n)) : IsIntegral ℤ (emb (teich A i)) :=
   (teich_integral A i).map emb.toIntAlgHom
@@ -91,6 +100,7 @@ private theorem teich_good : Good L (X ^ q p n - X) (fun i : Fin (q p n) => emb 
       exact lt_of_le_of_lt (mul_le_of_le_one_right (L.av.nonneg _) h) hq
 
 public theorem teich_mem (i : Fin (q p n)) : emb (teich A i) ∈ L.O := (L.teich_good emb n).mem i
+
 public theorem teich_sep :
     Pairwise fun i j : Fin (q p n) => L.av (emb (teich A i) - emb (teich A j)) = 1 :=
   (L.teich_good emb n).sep
@@ -126,6 +136,7 @@ public theorem teich_add (i j : Fin (q p n)) :
     exact (((ha i).add (ha j)).sub (ha k)).mul (isIntegral_natCast (R := ℚ) _).isAlgebraic.inv
   · rw [mul_div_cancel₀ _ (L.av.pos_iff.mp L.av_p_pos)]
     exact (add_sub_cancel (c k) _).symm
+
 end Teich
 
 /-- Residue-separated roots for the power-root branching argument. -/
@@ -152,7 +163,9 @@ public theorem branches {m : ℕ} (hm : 0 < m) (h : L.av m = 1) :
   exact ⟨x, g.mem, hx, g.sep⟩
 
 public section
+
 variable {m : ℕ}
+
 /-- A group law on the product of a label and its small-noise coordinate,
 together with the additive evaluation in the stage ring. -/
 structure Extn (R X : Type) [AddCommGroup R] where
@@ -160,6 +173,7 @@ structure Extn (R X : Type) [AddCommGroup R] where
   f : X →+ R
 
 instance (R X : Type) [AddCommGroup R] [AddCommGroup X] : Nonempty (Extn R X) := ⟨{ f := 0 }⟩
+
 private theorem extn_aux {i : ι B} {c : Fin m → L.R i} {Z : AddSubgroup (L.R i)} (hz : ∃ j, c j = 0)
     (hadd : ∀ x y, ∃ z, c x + c y - c z ∈ Z) (hinj : Pairwise (fun x y => c x - c y ∉ Z)) :
     ∃ e : Extn (L.R i) (Fin m × Z), ∀ j y, e.f (j, y) = c j + y.val := by
@@ -218,6 +232,7 @@ theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i) (h :
     L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
 
 open Seed
+
 abbrev Noise (i : ι B) := (AddMonoidHom.mulLeft (p.val : L.R i)).range
 
 /-- Extend Teichmüller labels by a small noise coordinate. -/
@@ -243,5 +258,6 @@ theorem teich_extn {A : Type} [Field A] [CharZero A] [IsAlgClosed A] (emb : A �
       L.red_mul (natCast_mem _ _) (he j l), red_natCast]
     rfl
   · exact fun j l h => L.not_red_sub_mem_p (hc j) (hc l) (L.teich_sep emb n h)
+
 end
 end OAI.NumberTheory.Beal.LocalModel

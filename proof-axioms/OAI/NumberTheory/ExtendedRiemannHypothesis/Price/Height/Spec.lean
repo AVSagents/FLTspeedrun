@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
 /-!
@@ -12,8 +13,11 @@ infinite places of the field).
 -/
 
 @[expose] public section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis
+
 open OAI.NumberTheory.Transcendence Tensor Arith Filter
+
 /-- Height obstruction at finite places. `a v` bounds, per tensor
 factor, log size of the given tensor power at `v` modulo cheaper
 tensors, with a saving `δ` per factor in price. -/
@@ -30,4 +34,5 @@ def ColdPrice.height {K : Type} [Field K] [NumberField K] (H : ColdPrice K) : Pr
 def Price.HeightInput : Prop :=
   ∀ (K : Type) [Field K] [NumberField K],
     ∃ H : ColdPrice K, H.height
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis

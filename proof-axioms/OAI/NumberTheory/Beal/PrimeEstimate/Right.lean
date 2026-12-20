@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.PrimeEstimate.Laplace
 public import Mathlib.Analysis.Calculus.LogDeriv
 public import Mathlib.NumberTheory.LSeries.Dirichlet
@@ -7,11 +8,16 @@ public import Mathlib.NumberTheory.Chebyshev
 /-! # Right half-plane ingredients for the zero-free strip -/
 
 @[expose] public noncomputable section
+
 open Complex Filter ArithmeticFunction Chebyshev
 open scoped ArithmeticFunction.Moebius
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 variable {s : ℂ}
+
 def A (x : ℝ) : ℝ := ⌊Real.exp x⌋₊
+
 lemma growth_A : Growth A 1 1 := by
   unfold A
   refine ⟨by fun_prop, fun x _ => ?_⟩
@@ -29,6 +35,7 @@ lemma A_series (hs : 1 < s.re) : LSeries 1 s = s * lap A s :=
 
 /-- Pole-canceled zeta function from the partial sums. -/
 def F (s : ℂ) := s * (1 + (s-1) * lap (fun x => A x - Real.exp x) s)
+
 lemma F_diff (hs : 0 < s.re) : DifferentiableAt ℂ F s :=
   differentiableAt_id.mul (differentiableAt_const _ |>.add
     ((differentiableAt_id.sub_const _).mul (growth_floorErr.differentiable hs)))
@@ -44,6 +51,7 @@ lemma F_bound (hs : 1/2 ≤ s.re) : ‖F s‖ ≤ ‖s‖ * (1 + (‖s‖ + 1) *
       ((div_le_iff₀ (by linarith)).mpr (by linarith))
 
 lemma sub_one_ne (hs : 1 < s.re) : s-1 ≠ 0 := by grind [one_re, lt_irrefl]
+
 lemma F_eq (hs : 1 < s.re) : F s = (s-1) * riemannZeta s := by
   rw [← LSeries_one_eq_riemannZeta hs, A_series hs, F, lap_sub_exp growth_A hs]
   grind [sub_one_ne]
@@ -52,6 +60,7 @@ lemma F_ne (hs : 1 < s.re) : F s ≠ 0 := by
   simpa only [F_eq hs] using mul_ne_zero (sub_one_ne hs) (riemannZeta_ne_zero_of_one_lt_re hs)
 
 def W (s : ℂ) := LSeries (fun n => (Λ n : ℂ)) s
+
 lemma W_eq (hs : 1 < s.re) : W s = 1/(s-1) - logDeriv F s := by
   have he : F =ᶠ[nhds s] (fun z => (z-1)*riemannZeta z) :=
     Eventually.mono ((isOpen_lt continuous_const continuous_re).mem_nhds hs) (fun _ h => F_eq h)
@@ -72,12 +81,16 @@ lemma growth_psi : Growth (fun x => ψ (Real.exp x)) 1 (Real.log 4 + 4) := by
 
 lemma W_lap (hs : 1 < s.re) : W s = s * lap (fun x => ψ (Real.exp x)) s :=
   lseries_lap _ (fun _ => vonMangoldt_nonneg) growth_psi (fun _ => rfl) hs
+
 def error (x : ℝ) := ψ (Real.exp x) - Real.exp x
+
 lemma growth_error : Growth error 1 (Real.log 4 + 4 + 1) := growth_psi.sub growth_exp
 
 /-- The important transform numerator. -/
 def D (s : ℂ) := -1 - logDeriv F s
+
 lemma D_eq (hs : 1 < s.re) : D s = W s - 1/(s-1) - 1 := by rw [W_eq hs,D]; ring
+
 lemma D_lap (hs : 1 < s.re) : D s = s * lap error s := by
   unfold error
   rw [D_eq hs,W_lap hs,lap_sub_exp growth_psi hs]
@@ -178,4 +191,5 @@ lemma three_four_one {σ : ℝ} (hs : 1 < σ) (t : ℝ) :
     have hnn : 0 ≤ Λ n / (n : ℝ)^σ := div_nonneg vonMangoldt_nonneg (by positivity)
     exact (show 0 ≤ Λ n / (n : ℝ)^σ * (2 * (1 + Real.cos (Real.log n*t))^2)
       from mul_nonneg hnn (by positivity)).trans (by apply le_of_eq; ring)
+
 end OAI.NumberTheory.Beal.PrimeEstimate

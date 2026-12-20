@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
 public import Mathlib.Algebra.FiniteSupport.Basic
@@ -14,11 +15,16 @@ import Mathlib.NumberTheory.NumberField.ProductFormula
 
 @[expose] public noncomputable section
 
+
 open NumberField
 open scoped Classical BigOperators
+
 namespace OAI.NumberTheory.Transcendence.Arith
+
 variable {K L : Type*} [Field K] [NumberField K] [Field L] [NumberField L]
+
 namespace Place
+
 omit [NumberField K] in
 lemma inf_injective : Function.Injective (inf (K := K)) := fun _ _ => inf.inj
 omit [NumberField K] in
@@ -60,12 +66,15 @@ lemma product_formula (x : K) : ∑ᶠ v : Place K, v.weight * Real.log (v.abv x
           rw [finsum_mul]
           grind [weight, Real.log_pow, finsum_congr]
     _ = 0 := by rw [h, zero_mul]
+
 end Place
 
 open Function
+
 section
 variable {α β M : Type*} [DecidableEq β] [AddCommMonoid M]
 variable (p : α → β) {f : α → M}
+
 lemma finsum_fiber (hf : HasFiniteSupport f) :
     ∑ᶠ b, ∑ᶠ a, (if p a = b then f a else 0) = ∑ᶠ a, f a := by
   rw [finsum_eq_sum f hf, ← finsum_sum_filter p]
@@ -75,10 +84,13 @@ lemma finsum_fiber (hf : HasFiniteSupport f) :
   intro a h
   change (if p a = b then f a else 0) ≠ 0 at h
   exact (Set.Finite.mem_toFinset hf).mpr (fun h0 => h (by simp [h0]))
+
 end
 
 namespace Emb
+
 attribute [local instance] primes_fact
+
 /-- Place induced by an embedding. -/
 def place : (b : Option Nat.Primes) → (K →+* closureAt b) → Place K
   | none, σ => .inf (.mk σ)
@@ -131,9 +143,11 @@ lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
     rw [Finset.sum_eq_zero, zero_mul]
     intro σ hσ
     exact (h ((congrArg Place.base (Finset.mem_filter.mp hσ).2.symm).trans (base_place _))).elim
+
 end Emb
 
 namespace Place
+
 lemma hasFiniteSupport_comap (i : K →+* L) {M : Type*} [Zero M] {f : Place K → M}
     (hf : HasFiniteSupport f) : HasFiniteSupport (fun w : Place L => f (w.comap i)) :=
   hf.preimage' fun v _ => finite_comap i v
@@ -184,5 +198,7 @@ lemma weighted_base (K : Type*) [Field K] [NumberField K]
   refine finsum_congr fun b => ?_
   calc _ = (∑ᶠ v : Place K, if v.base = b then v.weight else 0) * f b := by simp_all [finsum_mul]
        _ = _ := by rw [sum_weight_base, one_mul]
+
 end Place
+
 end OAI.NumberTheory.Transcendence.Arith

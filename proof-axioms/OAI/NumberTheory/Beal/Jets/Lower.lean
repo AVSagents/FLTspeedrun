@@ -1,18 +1,26 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.JetBounds.Cover
 public import OAI.NumberTheory.Beal.Jets.PrismLift
 import OAI.NumberTheory.Beal.Jets.Main
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
+
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Filter NumberField Build
+
 namespace Build
+
 variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
 variable {v : FinPlace K} {κ : ℝ}
+
 local notation "p" => v.resPrime.val
+
 private def reindex (v : FinPlace K) : Gal(K/ℚ) ≃ (K →+* ℂ_[v.resPrime]) :=
   Equiv.ofBijective (emb v) ⟨emb_inj v, emb_surj v⟩
 
 variable (Z : ScaledModel v κ) [Z.WindowLaws] (hκ : 0 < κ) (b : Budget v.resPrime)
+
 private def ghost (s : Slot v.resPrime K) (I : Sector) (g : Strip b) : BProbe Z.series I (X Z b) :=
   if hs : s.1 ≤ b.shifts then
     ((high Z hκ b hs).heights I g).pull
@@ -21,13 +29,17 @@ private def ghost (s : Slot v.resPrime K) (I : Sector) (g : Strip b) : BProbe Z.
 
 variable {Z hκ b}
 variable {s : Slot v.resPrime K}
+
 local notation "G" => ghost Z hκ b
+
 private lemma ghost_tracks (hs : s.1 ≤ b.shifts) (I : Sector) : Tracks (G s I) := by
   unfold ghost
   simpa only [dite_eq_left hs] using ((high Z hκ b hs).tracks I).pull _
 
 variable {P : Prism v.resPrime K} {C : Coeff Z.U P.R (X Z b)}
+
 variable (hκ)
+
 private def assemble (hC : Placed Z b C) : Frame Z.series P b where
   X := X Z b
   literal := lit Z b
@@ -96,6 +108,7 @@ private lemma realized (hC : Placed Z b C) : Realized (assemble hκ hC) := by
   rw [and_iff_right (World.has_tap.mpr ⟨ty.map _,ay.map _⟩)] at hp
   rw [e, ← hp]
   exact ⟨fun h => ⟨ty,ay,h⟩, fun h => h.has⟩
+
 end Build
 
 /-- The lower jet theorem. The hypotheses are two other components:
@@ -108,4 +121,5 @@ public theorem lower [Profiles] (K : Type) [Field K] [NumberField K] [IsGalois �
   intro κ Z hκ b
   obtain ⟨_,hC⟩ := place Z b hP
   exact ⟨_, realized hκ hC⟩
+
 end OAI.NumberTheory.Beal.Jets

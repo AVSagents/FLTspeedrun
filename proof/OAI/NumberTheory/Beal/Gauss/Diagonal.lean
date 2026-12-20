@@ -1,15 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.Transcendence.PeriodRelations.Score.Sectors
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Convex
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.Beal.Gauss.Sign
+
 open OAI.NumberTheory.Transcendence Tensor PeriodRelations.Score
 open OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
+
 variable {K X : Type} [Field K] [Finite X]
+
 namespace OAI.NumberTheory.Beal.Gauss.Diagonal
+
 variable {S : Type} {L : Layout S X} {n : ℕ}
+
 /-- Products of pure weights are constant on sectors, since every local
 factor is evaluated on two permutations of the same word. -/
 theorem pure_same {d : X → K} (hd : L.Pure d) {x y : Fin n → X}
@@ -26,6 +32,7 @@ theorem pure_same {d : X → K} (hd : L.Pure d) {x y : Fin n → X}
   exact Fintype.prod_equiv σ _ _ fun i => hf a _ _ ((L.coord_eq_iff ..).mp (hσ i).symm)
 
 variable {v : AbsoluteValue K ℝ} (p : PlanePrice v) [Nonempty X]
+
 theorem piece_bound {T d : X → K} (hT : T ≠ 0) (hd : L.Pure d) (hn : ∀ x, d x ≠ 0)
     (f : S → Plane) (q : Sector L n) (hq : piece q T ≠ 0) :
     (∑ i, Real.log (v (d (sample q i)))) + p.real ((L.pow n).map f) (piece q T) ≤
@@ -87,9 +94,11 @@ theorem bound (L : Layout S X) (f g : S → Plane) (T d₀ d₁ : X → K) {t : 
       (mul_le_mul_of_nonneg_left (piece_bound p hT hd₀ n₀ f q hq) ht') +
       (mul_le_mul_of_nonneg_left (piece_bound p hT hd₁ n₁ g q hq) ht.1) - he
   · simp [Sector, Real.log_pow, mul_assoc]
+
 end OAI.NumberTheory.Beal.Gauss.Diagonal
 
 namespace OAI.NumberTheory.Beal.Cone.PriceAt
+
 /-- Joint convexity including diagonal (local multiplicative) penalties. -/
 public theorem diag (p : PriceAt K) (D : Layout (Plane × Plane) X)
     (T d₀ d₁ : X → K) {t : ℝ} (ht : t ∈ Set.Icc 0 1) (hd₀ : D.Pure d₀) (hd₁ : D.Pure d₁)
@@ -99,4 +108,5 @@ public theorem diag (p : PriceAt K) (D : Layout (Plane × Plane) X)
     (1-t)*p.price.real (D.map Prod.fst) (T*d₀) +
     t*p.price.real (D.map Prod.snd) (T*d₁) :=
   Gauss.Diagonal.bound p.price D Prod.fst Prod.snd T d₀ d₁ ht hd₀ hd₁ n₀ n₁ hn
+
 end OAI.NumberTheory.Beal.Cone.PriceAt

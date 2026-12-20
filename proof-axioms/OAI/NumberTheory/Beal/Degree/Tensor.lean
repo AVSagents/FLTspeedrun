@@ -1,18 +1,26 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Degree.SingularValues
 import Mathlib.Algebra.BigOperators.Field
 public import OAI.NumberTheory.Beal.Cone.Convexity
 import OAI.NumberTheory.Beal.Cone.Ordinary
 import OAI.NumberTheory.Beal.Gauss.Diagonal
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Degree
+
 section
+
 open Real Matrix
+
 section hinge
+
 variable {K n : Type} [Field K] [Fintype n] [DecidableEq n]
 variable {v : AbsoluteValue K ℝ}
 variable {A B : GL n K} {d e : n → Kˣ}
+
 /--
 The diagonal of a triangular representative is majorized (in log-price) by the
 singular values. Replace low-price rows with diagonal rows at a price threshold
@@ -89,11 +97,14 @@ private theorem mid_energy (hv : IsNonarchimedean v)
       rw [Finset.sum_comm]
       exact Finset.sum_le_sum fun j _ =>
         le_trans (Finset.sum_le_sum fun i _ => by rw [max_comm]; exact (low (d j) i).1) (high (d j))
+
 end hinge
 
 section SAT
+
 variable {J K : Type} [Fintype J] [Field K]
 variable {D : J → Type} [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
+
 /--
 Sublevel sets of a matrix price. Left multiplication adds the sum
 of entry bounds to the threshold. Row scalings preserve the sublevel
@@ -107,11 +118,13 @@ structure MatrixPrice (v : AbsoluteValue K ℝ) (f : (∀ j, GL (D j) K) → ℝ
     f A t → f (fun j => dia (r j) * A j) t → f (fun j => dia (m j) * A j) t
 
 variable {v : AbsoluteValue K ℝ} {f : (∀ j, GL (D j) K) → ℝ → Prop} {t : ℝ}
+
 theorem MatrixPrice.iso (hf : MatrixPrice v f) (A B : ∀ j, GL (D j) K) (ha : ∀ j, Iso v (A j)) :
     f B t → f (A * B) t := by
   simpa using hf.left A B (t := t) (fun _ => 0) (fun j => exp_zero ▸ (ha j).1)
 
 private def total (v : AbsoluteValue K ℝ) (d : ∀ j, D j → Kˣ) : ℝ := ∑ j, energy v (d j)
+
 private theorem min_energy (hv : IsNonarchimedean v)
     (A : ∀ j, GL (D j) K) (hA : f A t) {δ : ℝ} (hδ : 0 < δ) :
     ∃ B d, f B t ∧ (∀ j, lcd v (B j) = lcd v (A j)) ∧
@@ -206,6 +219,7 @@ private theorem inv_of_span {n Γ : Type} [Fintype n] [DecidableEq n] [Nonempty 
   simp only [Units.val_mul, Matrix.mul_apply, Finset.mul_sum, mul_comm, mul_left_comm]
 
 open Filter Topology
+
 theorem det_bound [∀ j, Nonempty (D j)]
     (hv : IsNonarchimedean v) (ho : Function.Surjective (sp v)) (hf : MatrixPrice v f)
     {Γ : Type} (U : Γ → ∀ j, GL (D j) K)
@@ -231,42 +245,56 @@ theorem det_bound [∀ j, Nonempty (D j)]
   have atZero : r ≤ bound 0 := ge_of_tendsto clim (eventually_nhdsWithin_of_forall pos)
   rw [← le_sub_iff_add_le, sub_eq_add_neg, ← Finset.sum_neg_distrib]
   simpa only [bound, fees, mul_zero, zero_add, neg_sub] using atZero
+
 end SAT
+
 end
 
 open Cone Real Matrix OAI.NumberTheory.ExtendedRiemannHypothesis
 open OAI.NumberTheory.Transcendence.Tensor
+
 structure Stage (L : PriceModel) (X J : Type) where
   c : Fam L.K X
   h : J → Plane
 
 variable {L : PriceModel} {X J : Type} {D E : J → Type}
+
 abbrev Lines (L : PriceModel) (X : Type) {J : Type} (D : J → Type) := ∀ j, X → D j → L.K
+
 def Lines.act [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
     (f : Lines L X D) (A : ∀ j, GL (D j) L.K) : Lines L X D := fun j x => (A j).val *ᵥ f j x
 
 section
 variable [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)] (f : Lines L X D)
+
 @[simp] theorem Lines.act_one : f.act 1 = f := by funext j x; simp [act]
+
 theorem Lines.act_mul (A B : ∀ j, GL (D j) L.K) : f.act (A*B) = (f.act B).act A := by
   funext j x
   simp [act]
 
 theorem Lines.act_dia (r : ∀ j, D j → L.Kˣ) (j : J) (x : X) (k : D j) :
     f.act (fun j => dia (r j)) j x k = r j k * f j x k := by simp [act, dia, mulVec_diagonal]
+
 end
 
 namespace Stage
+
 variable [Fintype J] (S : Stage L X J)
+
 section basic
 variable [∀ j, Finite (D j)]
+
 abbrev fam (f : Lines L X D) : Fam L.K X :=
   S.c.tmul (Fam.tpi (fun j => Fam.atom (S.h j) (fun k x => f j x k)))
+
 def val (f : Lines L X D) : WithBot ℝ := L.price.val (S.fam f).lay (S.fam f).total
+
 theorem total_apply [Fintype X] (f : Lines L X D) (p : S.c.idx × (∀ j, D j)) :
     (S.fam f).total p = ∑ x, S.c.coeff x p.1 * ∏ j, f j x (p.2 j) := Fam.total_apply _ _
 
 variable [Finite X] {f : Lines L X D}
+
 theorem val_scale (f g : Lines L X D) (a : J → L.K) (ha : ∀ j, a j ≠ 0)
     (he : ∀ j x k, g j x k = a j * f j x k) : S.val g = S.val f + ↑(∑ j, log (L.av (a j))) := by
   let := Fintype.ofFinite X
@@ -316,11 +344,14 @@ theorem val_le_reindex {g : Lines L X D} (e : Equiv.Perm X) (hc : (S.c.comap e).
     exact Fintype.sum_equiv e _ _ fun _ => rfl
   rw [val, val, ← ht]
   exact Proof.val_le_of_sim hs
+
 end basic
 
 section proj
+
 variable [Finite X] [∀ j, Finite (D j)]
 variable {A : Type} [Fintype A] [DecidableEq A] [Nonempty A]
+
 /-- Find a high-priced block among those indexed by the per-line labels. -/
 theorem proj {s : Finset Plane} (hs : s.Nonempty) (hc : S.c.lay.supp ⊆ s) (hh : ∀ j, S.h j ∈ s)
     (label : ∀ j, D j → A) (f : Lines L X D) :
@@ -345,9 +376,11 @@ theorem proj {s : Finset Plane} (hs : s.Nonempty) (hc : S.c.lay.supp ⊆ s) (hh 
       (fun j a => if label j (p.2 j) = a then f j x (p.2 j) else 0)]
   rw [Nat.card_eq_fintype_card, val, ← hsum]
   exact L.price.exists_term hs hL _
+
 end proj
 
 variable [Finite X] [∀ j, Fintype (D j)] [∀ j, DecidableEq (D j)]
+
 theorem val_act_le (f : Lines L X D) (A : ∀ j, GL (D j) L.K) (b : J → ℝ)
     (hb : ∀ j, Size L.av (A j) (exp (b j))) : S.val (f.act A) ≤ S.val f + ↑(∑ j, b j) := by
   choose a ha using fun j => L.onto _ (exp_pos (b j))
@@ -424,6 +457,7 @@ theorem val_mid (f : Lines L X D) (r m : ∀ j, D j → L.Kˣ)
   exact h
 
 variable {W : Type} (f : W → Lines L X D)
+
 /--
 Determinant price inequality with exact equivariance of a *set*
 of tensors. Use their common sublevel sets directly.
@@ -454,5 +488,7 @@ theorem det [∀ j, Nonempty (D j)] {Γ : Type} (U : Γ → ∀ j, GL (D j) L.K)
   obtain ⟨w', e, he, hf⟩ := hsymm w g
   rw [Lines.act_mul]
   exact (S.val_le_reindex e he (fun j x => congrArg ((B j).val.mulVec ·) (hf j x))).trans (hx w')
+
 end Stage
+
 end OAI.NumberTheory.Beal.Degree

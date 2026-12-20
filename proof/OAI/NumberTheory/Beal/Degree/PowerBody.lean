@@ -1,26 +1,37 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import Mathlib.RingTheory.IntegralClosure.IsIntegral.Basic
 public import OAI.NumberTheory.Beal.Cone.Costs
 public import OAI.NumberTheory.Beal.Bose.Cost
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Cone
+
 open Real
 open scoped Classical
+
 namespace PriceModel
+
 variable (L : PriceModel)
+
 /-- A scalar with specified valuation. -/
 def scl (t : ℝ) : L.K :=
   if t = 0 then 1 else (L.onto _ (exp_pos (-t))).choose
+
 @[simp] theorem scl_zero : L.scl 0 = 1 := by simp [scl]
+
 @[simp] theorem av_scl (t : ℝ) : L.av (L.scl t) = exp (-t) := by
   by_cases h : t = 0
   · simp [h]
   · simpa only [scl, ite_eq_right h] using (L.onto _ (exp_pos (-t))).choose_spec
 
 @[simp] theorem scl_ne_zero (t : ℝ) : L.scl t ≠ 0 := L.av.pos_iff.mp ((L.av_scl t).symm ▸ exp_pos _)
+
 theorem scl_mem_int {t} : L.scl t ∈ L.int ↔ 0 ≤ t := by simp [L.mem_int]
 
 variable {X : Type} {M : Submodule L.int (X → L.K)} {f : X → L.K}
+
 /-- Multiply by an integral scalar. -/
 theorem smul_mem {a} (ha : L.av a ≤ 1) (hf : f ∈ M) : a • f ∈ M := M.smul_mem ⟨a, ha⟩ hf
 
@@ -39,7 +50,9 @@ theorem shrink_scl {s t} (hst : s ≤ t) (h : L.scl s • f ∈ M) : L.scl t •
 /-! ## Monic reduction -/
 
 section
+
 open Polynomial
+
 private theorem pow_span [Finite X] {f : X → L.K} (hf : ∀ x, L.av (f x) ≤ 1)
     (i : ℕ) : f ^ i ∈ Submodule.span L.int
       (Set.range (fun j : Fin (Nat.card X) => f ^ (j : ℕ))) := by
@@ -63,6 +76,7 @@ private theorem pow_span [Finite X] {f : X → L.K} (hf : ∀ x, L.av (f x) ≤ 
     obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hy
     exact ⟨⟨j,Finset.mem_range.mp hj⟩,rfl⟩
   exact le ((Algebra.adjoin ..).pow_mem (Algebra.self_mem_adjoin_singleton _ _) _)
+
 end
 
 /-- High powers follow from the first `Nat.card X`, also with a prefactor. -/
@@ -75,33 +89,46 @@ theorem pow_mem [Finite X] (hf : ∀ x, L.av (f x) ≤ 1) {h : X → L.K} (i : �
     Submodule.span_le.mpr <| Set.range_subset_iff.mpr fun j =>
       hmem j.val (j.isLt.le.trans (not_lt.mp hi)) j.isLt
   exact le (L.pow_span hf i)
+
 end PriceModel
 
 namespace Leg
+
 variable {L : PriceModel} {X Y I : Type}
+
 /-- Closure under multiplication, expressed as idempotence. -/
 def Closed (M : Leg L X) : Prop := M + M = M
 
 variable {M N : Leg L X} {f g : X → L.K}
+
 theorem Closed.mul_mem (h : M.Closed) (hf : f ∈ M.space) (hg : g ∈ M.space) : f * g ∈ M.space :=
   (congrArg space h).le (Submodule.mul_mem_mul hf hg)
+
 theorem le_add_left (M N : Leg L X) : M ≤ M + N := le_add_of_nonneg_right N.nonneg
+
 theorem le_add_right (M N : Leg L X) : N ≤ M + N := le_add_of_nonneg_left M.nonneg
+
 theorem Closed.of_le (h : M + M ≤ M) : M.Closed := le_antisymm h (le_add_left ..)
+
 theorem Closed.of_mul (h : ∀ f ∈ M.space, ∀ g ∈ M.space, f*g ∈ M.space) : M.Closed :=
   .of_le (Submodule.mul_le.mpr h)
+
 theorem Closed.pow_mem (h : M.Closed) (hf : f ∈ M.space) (n : ℕ) : f ^ n ∈ M.space := by
   induction n with
   | zero => rw [pow_zero]; exact M.one
   | succ n ih => rw [pow_succ]; exact h.mul_mem ih hf
 
 @[simp] theorem closed_zero : Closed (0 : Leg L X) := zero_add _
+
 theorem Closed.add (h : M.Closed) (k : N.Closed) : (M+N).Closed :=
   (add_add_add_comm M N M N).trans (congrArg₂ (· + ·) h k)
+
 theorem Closed.add_le (h : M.Closed) {A B : Leg L X} (ha : A ≤ M) (hb : B ≤ M) :
     A + B ≤ M := (add_le_add ha hb).trans h.le
+
 theorem Closed.sum {s : Finset I} {A : I → Leg L X} (h : ∀ i ∈ s, (A i).Closed) :
     (∑ i ∈ s, A i).Closed := Finset.sum_induction _ _ (fun _ _ => Closed.add) closed_zero h
+
 theorem Closed.sum_le (h : M.Closed) {s : Finset I} {A : I → Leg L X}
     (hle : ∀ i ∈ s, A i ≤ M) : ∑ i ∈ s, A i ≤ M :=
   Finset.sum_induction _ (· ≤ M) (fun _ _ => h.add_le) M.nonneg hle
@@ -118,6 +145,7 @@ def Closed.subalgebra (h : M.Closed) : Subalgebra L.int (X → L.K) where
   algebraMap_mem' a := M.const_mem a.val a.2
 
 def Closed.subring (h : M.Closed) : Subring (X → L.K) := h.subalgebra.toSubring
+
 @[simp] theorem closed_tap [Finite X] (p : X → Y) : (tap L p).Closed := by
   refine Closed.of_mul fun f hf g hg => ?_
   exact ⟨fun x => L.int.mul_mem (hf.1 x) (hg.1 x),
@@ -126,6 +154,7 @@ def Closed.subring (h : M.Closed) : Subring (X → L.K) := h.subalgebra.toSubrin
 /-! ## Series and powers -/
 
 variable [Finite X] {pen : ℕ → ℝ}
+
 theorem series_one (L : PriceModel) (f : X → L.K) (h : pen 0 = 0) :
     1 ∈ Submodule.span L.int
       (Set.range (fun i : Fin (Nat.card X) => L.scl (pen i.val) • f ^ i.val)) := by
@@ -137,6 +166,7 @@ theorem series_one (L : PriceModel) (f : X → L.K) (h : pen 0 = 0) :
 number of assignments. Dummy zero if the initial penalty is not zero. -/
 def series (L : PriceModel) (f : X → L.K) (pen : ℕ → ℝ) : Leg L X :=
   if h : pen 0 = 0 then span L _ (series_one L f h) else 0
+
 theorem gen_series_card (L : PriceModel) (f : X → L.K) (h : pen 0 = 0) :
     (series L f pen).Gen (fun i : Fin (Nat.card X) => L.scl (pen i.val) • f ^ i.val) := by
   simp_all [series, gen_span]
@@ -170,8 +200,10 @@ theorem comap_series [Finite Y] (hf : ∀ x, L.av (f x) ≤ 1) (h : pen 0 = 0)
 /-- The power leg, for an integral observation. Dummy zero otherwise. -/
 def power (L : PriceModel) (f : X → L.K) : Leg L X :=
   if ∀ x, L.av (f x) ≤ 1 then series L f 0 else 0
+
 theorem series_zero_pen (hf : ∀ x, L.av (f x) ≤ 1) :
     series L f 0 = power L f := (ite_eq_left hf).symm
+
 theorem gen_power_card (hf : ∀ x, L.av (f x) ≤ 1) :
     (power L f).Gen (fun i : Fin (Nat.card X) => f ^ i.val) := by
   simpa only [Pi.zero_apply, PriceModel.scl_zero, one_smul, series_zero_pen hf]
@@ -220,15 +252,20 @@ theorem power_le_tap {p : X → Y} (hp : ∀ x y, p x = p y → f x = f y) : pow
   by_cases hf : ∀ x, L.av (f x) ≤ 1
   · exact (closed_tap p).power_le ⟨hf,hp⟩
   · rw [power, ite_eq_right hf]; exact nonneg _
+
 end Leg
+
 end OAI.NumberTheory.Beal.Cone
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone.Body
+
 open Real
+
 variable {L : PriceModel} {X Y : Type} [Finite X] {f : X → L.K}
+
 /-- Simultaneous movement of the site and score. -/
 theorem slide_power_scl {s₀ s₁ sm t : ℝ} {a₀ a₁ am : Plane} (hs : sm = (1-t)*s₀ + t*s₁)
     (ha : am = (1-t) • a₀ + t • a₁) (h₀ : ∀ x, L.av (f x) ≤ exp s₀) (h₁ : ∀ x, L.av (f x) ≤ exp s₁)
@@ -271,6 +308,7 @@ theorem wire_power [Costs] {v : X → Y} {s : ℝ} (hv : ∀ x y, v x = v y → 
 
 section
 omit [Finite X]
+
 /-- Simultaneous summation under common context, each estimate assuming that context. -/
 theorem frameLE_context_sum {I : Type*} (S : Finset I) (b : Body L X)
     {f g : I → Body L X} {e : I → ℝ} (h : ∀ i ∈ S, (b + f i).FrameLE (b + g i) (e i)) :
@@ -293,7 +331,10 @@ theorem frameLE_pay_sum {I : Type*} (S : Finset I) (b : Body L X) {f : I → Bod
   simpa using frameLE_context_sum S b (f := f) (e := e) (g := fun _ => 0)
     (fun i hi => (add_zero b).symm ▸ h i hi)
 variable {a b c d : Body L X} {e : ℝ}
+
 theorem FrameLE.sandwich (h : b.FrameLE c e) (hab : a ≤ b) (hcd : c ≤ d) : a.FrameLE d e := by
   simpa using ((frameLE_of_le hab).trans h).trans (frameLE_of_le hcd)
+
 end
+
 end OAI.NumberTheory.Beal.Cone.Body

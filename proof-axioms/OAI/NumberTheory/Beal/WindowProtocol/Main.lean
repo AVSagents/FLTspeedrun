@@ -1,20 +1,25 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowProtocol.Fee
 public import OAI.NumberTheory.Beal.Gauss.LocalModel
 public import OAI.NumberTheory.Beal.Bose.Gauss
 public import OAI.NumberTheory.Beal.Sensor.Main
 public import OAI.NumberTheory.Beal.Degree.Rear
+
 import OAI.NumberTheory.Beal.WindowProtocol.Transmit
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss.Zoom
 open Cone WindowPrice OAI.NumberTheory.Transcendence.Arith Asymptotic Filter Topology
 open scoped BigOperators
+
 variable {K : Type} [Field K] [NumberField K]
 variable {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
 variable {e : K →+* F} {S : System e} (Z : Zoom S)
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
 variable {J D : Type} [Fintype J] [Fintype D] {N : ℕ} (P : Mux K A J D N)
 variable {v : FinPlace K} {κ h : ℝ} [Costs] [Bose] [Profiles]
+
 private lemma net (e : K →+* F) (L : ScaledModel v κ) (a : Arena F L.B)
     (he : a.emb.comp e = L.emb) (ha : ∀ k, a.Generic (L.lab k).toPriceAt)
     (b : L.I → ℝ) (hb : ∃ g > 0, ∀ k, L.b k = g * b k) (hh : 0 < h) (δ : D → ℝ) :
@@ -40,6 +45,7 @@ public lemma covary (e : K →+* F) (L : ScaledModel v κ) (a : Arena F L.B)
 
 variable (hs : S.Valid)
 include hs
+
 private lemma ice_net (v : FinPlace K) (hh : 0 < h) (δ : D → ℝ) :
     Tracks (fun T => P.frozen h δ 0 true Z T - P.frozen h δ 0 false Z T)
       (P.cost (Z.coldLab v) δ) := by
@@ -57,6 +63,7 @@ public lemma homogeneous (v : FinPlace K) {g : ℝ} (hg : 0 < g) :
 /-- Baseline in a particular cold laboratory. -/
 private def bench (v : FinPlace K) (T : ℝ) : Asymptotic Z.U :=
   P.baseline 1 T (Z.coldLab v) (fun k => Z.b k)
+
 private lemma ice (v : FinPlace K) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) :
     Tracks (fun T => P.frozen 1 δ β true Z T - bench Z P v T)
       (P.cost (Z.coldLab v) δ - P.correction v 0 β) := by
@@ -71,6 +78,7 @@ private lemma ice₀ (v : FinPlace K) (δ : D → ℝ) :
       (P.cost (Z.coldLab v) δ) := by simpa [Mux.correction] using ice Z P hs v δ 0
 
 variable [UnivBose]
+
 private lemma melt (v₀ v : FinPlace K) (hk : 0 < κ) (δ : D → ℝ) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ T in atTop, ∀ z : Z.Z v κ,
       Near (P.warm 1 δ 0 true Z z T - bench Z P v₀ T)
@@ -96,6 +104,7 @@ public lemma dominance (v₀ : FinPlace K) (hd : ∀ i, (P.win i).d = 1)
   exact ht.le (ice₀ Z P hs v₀ δ) (fun T => sub_le_sub (PowerPrice.warm_le Z _ _ hs hk z) le_rfl)
 
 variable [Degree.PenaltyTheory]
+
 public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)} (hc : P.Covered V) (hk : 0 < κ) :
     ∑ v ∈ V, v.place.weight *
         (P.cost (Z.coldLab v₀) 0 - Z.mean v κ (fun z => P.cost (Z.thermalLab hk z) 0)) ≤
@@ -136,4 +145,5 @@ public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)} (hc : P.Cover
       exact ((hσ σ).diff h₀).upper)
   simpa only [g, C, H, Mean.add, Mean.sub, Mean.const, Finset.expect_add_distrib,
     Fintype.expect_const] using h
+
 end OAI.NumberTheory.Beal.Gauss.Zoom

@@ -5,8 +5,11 @@ public import OAI.NumberTheory.Beal.Profile.Existence
 /-! Capacities used in the cost proof. -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Sensor
+
 open Cone OAI.NumberTheory.Transcendence.Arith ProbeCalculus Profile Asymptotic MeasureTheory
+
 /-! Integrability for the stage radial measures. -/
 
 section
@@ -15,8 +18,10 @@ variable [Bose] {B : Type} [Field B] [CharZero B] {p : Nat.Primes} (L : LocalMod
 
 theorem μ_ae_pos : ∀ᵐ r ∂(L.μ I b), 0 < r :=
   Filter.Eventually.filter_mono (ae_mono (L.bose.μ_le_logHaar I b)) logHaar_ae_pos
+
 theorem integral_ready {f : ℝ → ℝ} (hf : Radial 0 f) : Integrable f (L.μ I b) := by
   simpa using hf.integrable (μ_ae_pos L I b) (fun _ => L.bose.μ_Ici_lt_top I b)
+
 end
 
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
@@ -25,6 +30,7 @@ variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 /-- Space taken up by a scalar profile. -/
 def toll (I : Sector) (f : ℝ → ℝ) : Asymptotic L.U :=
   Asymptotic.mk L.U fun k => ∫ r, f r ∂(L.lab k.1).μ I (L.b k.1)
+
 theorem len_win [L.WindowLaws] (I : Sector) (hf : Radial 0 f) :
     (L.win I .id 0 f).len = toll L I f := by
   simpa only [up_zero, Probe.cap_zero, sub_zero, LocalModel.μShape_id, toll] using
@@ -37,7 +43,9 @@ theorem toll_sub [Bose] (I : Sector) (hf : Radial 0 f) (hg : Radial 0 g) :
     (integral_sub (integral_ready _ _ _ hf) (integral_ready _ _ _ hg)).symm)
 
 section Curve
+
 variable [Bose] {N : ℕ} {c : Curve N}
+
 theorem toll_resid [L.WindowLaws] (p : Cut) (hc : c.Valid) :
     (L.view p .id 0 c.full).defect (L.view p .id 0 c.cap) = toll L p.J c.resid := by
   rw [ScaledModel.view, ScaledModel.view, Probe.defect_focus _ _ _ p.le,
@@ -61,6 +69,7 @@ theorem toll_savings (I : Sector) (hc : c.Valid) :
   rw [← integral_finsetSum]
   · exact integral_congr_ae ((μ_ae_pos _ _ _).mono fun _ hr => hc.sum_savings hr)
   · exact fun j _ => (integral_ready _ _ _ (hf j)).sub (integral_ready _ _ _ (hg j))
+
 end Curve
 
 theorem slot_defect [L.WindowLaws] (p : Cut) (hf : Window 0 f) (hg : Window 0 g) :
@@ -72,6 +81,7 @@ theorem slot_defect [L.WindowLaws] (p : Cut) (hf : Window 0 f) (hg : Window 0 g)
   rw [L.view_defect hf.toRadial hg.toRadial hp, Shape.card_id, Nat.cast_one, one_mul, const_le]
   refine mul_le_mul_of_nonneg_left (integral_mono hp hi.abs ?_) measureReal_nonneg
   exact fun _ => max_le (le_abs_self _) (abs_nonneg _)
+
 end OAI.NumberTheory.Beal.Sensor
 
 /-!
@@ -83,13 +93,18 @@ The only error, the seed shortfall, vanishes under zoom.
 -/
 
 namespace OAI.NumberTheory.Beal.ScaledModel
+
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Asymptotic Filter Topology
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
     (L : ScaledModel v κ) [Bose]
 
 variable {b : L.I → ℝ} (hb : ∃ g > 0, ∀ i, L.b i = g * b i)
+
 include hb
+
 variable [L.WindowLaws]
+
 theorem win_seed (I : Sector) {F : Type} [Field F] [CharZero F] [IsAlgClosed F] (σ : F →+* L.B)
     (h : ℝ) {s : ℝ} (hs : 0 < s) :
     let P := L.win I .id 0 (fun r => max 0 (h - s / r))
@@ -116,4 +131,5 @@ theorem win_seed (I : Sector) {F : Type} [Field F] [CharZero F] [IsAlgClosed F] 
     Probe.len_pack, Read.cost_pack, ← pack_add]
   refine monotone_pack fun i => ?_
   simpa only [Probe.cap_zero] using (L.lab i).bose.ask_seed I h (b i) σ (div_pos hs (L.b_pos i))
+
 end OAI.NumberTheory.Beal.ScaledModel

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSocket
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
 
@@ -8,13 +9,18 @@ public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Classical
+
 variable {K X : Type}
+
 def pulse (k : Socket K) : Socket K → ℤ := postAt k 1 + postAt k.swap (-1)
 
 /-- Charges contributed by a row of sockets. -/
 def socketCharge (sock : X → Port → Socket K) (x : X) : Socket K → ℤ := ∑ p, pulse (sock x p)
+
 theorem pulse_swap (k : Socket K) : pulse k.swap = - pulse k := by
   ext a; simp only [pulse, Prod.swap_swap, Pi.add_apply, Pi.neg_apply, postAt_apply]
   split_ifs <;> decide
@@ -40,6 +46,7 @@ theorem socketCharge_le_iff (sock : X → Port → Socket K) (m : Multiset X) :
   exact ⟨fun h k => le_antisymm (by simpa using h k.swap) (h k), fun h k => (h k).ge⟩
 
 variable {c : Codec K} {w : ℕ} {S : Signals X} {k : ℕ}
+
 theorem emits_socketCharge {sock : X → Port → Socket K}
     (hs : ∀ p, (c.prod c).Easy w S k (fun x => sock x p)) (hk : 1 ≤ k) :
     (c.prod c).Emits w S (4*(k+k)) (socketCharge sock) := by
@@ -67,8 +74,10 @@ private theorem sum_zero_of_flip {D A : Type} [Fintype D]
   exact funext fun a => neg_eq_self.mp (congrFun he a)
 
 variable {V Y : Type} [Finite K] [Finite V] {G : Map V}
+
 theorem load_pulse (a : Socket K) : load (pulse a) ≤ 2 :=
   (load_add_le ..).trans (Nat.add_le_add (load_postAt_le ..) (load_postAt_le ..))
+
 theorem socketCharge_sparse [Fintype Y] {sock : X → Port → Socket K}
     {f : V → X} (key : X → Y) (h : G.Match (onPorts sock f)) :
     (∑ y, load ((((Multiset.tab f).filter (fun x => key x = y)).map
@@ -109,4 +118,5 @@ theorem socketCharge_sparse [Fintype Y] {sock : X → Port → Socket K}
     _ = _ := by
       rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul,
         Nat.card_eq_fintype_card, Fintype.card_subtype]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

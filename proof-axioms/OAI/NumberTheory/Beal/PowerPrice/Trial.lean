@@ -1,10 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.PowerPrice.PowerSensors
 public import OAI.NumberTheory.Beal.Gauss.Trial
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.PowerPrice
 open Cone Gauss OAI.NumberTheory.ExtendedRiemannHypothesis
+
 variable {S : Type} {ι : S → Type} {A X B : Type} [Field A] [Field B]
+
 abbrev Var (X : Type) (ι : S → Type) := Sigma ι ⊕ S × Fin (Nat.card X)
 
 /-- Extract signal variables. -/
@@ -17,18 +22,23 @@ def mark {C : Type} [One C] (z : Var X ι → C) (s : S) (k : Fin (Nat.card X)) 
 /-- Combine the two sets of weights. -/
 def extend (X : Type) (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ) : Var X ι → ℝ :=
   Sum.elim (fun p => w p.1 p.2) (fun p => f p.1 p.2.val)
+
 lemma smul_extend (w : ∀ s, ι s → ℝ) (g : ℝ) : g • extend X w 0 = extend X (g • w) 0 := by
   ext (p|p)
   · rfl
   · simp [extend]
 
 variable [Fintype S] [∀ s, Fintype (ι s)]
+
 def vars (X : Type) (a : Arena A B) (w : ∀ s, ι s → ℝ) := sig (a.x (extend X w 0))
+
 lemma av_vars {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)
     (w : ∀ s, ι s → ℝ) (s : S) (i : ι s) : p.av (vars X a w s i) = Real.exp (-w s i) := ha _ _
 
 namespace Rig
+
 variable (R : Rig A X ι) [Finite X] [Nonempty X]
+
 def trial : Trial A (Var X ι) X where
   env := R.env
   tap := R.tap
@@ -76,5 +86,6 @@ lemma av_mark {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)
   · rename_i h
     rw [map_one, h, hf, neg_zero, Real.exp_zero]
   exact ha _ _
+
 end Rig
 end OAI.NumberTheory.Beal.PowerPrice

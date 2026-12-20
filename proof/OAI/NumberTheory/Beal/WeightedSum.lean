@@ -1,15 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
+
 @[expose] public noncomputable section
+
 /-!
 A small API for bookkeeping sums over finite places; product formula in
 this notation. Wraps `OAI.NumberTheory.Transcendence.Arith.Place.Product`.
 -/
 
 namespace OAI.NumberTheory.Beal.Weighted
+
 open Function Filter Topology Real OAI.NumberTheory.Transcendence.Arith
 open scoped BigOperators
+
 variable {K : Type*} [Field K] [NumberField K]
+
 /-- Weighted `finsum` over finite places. -/
 def wsum (f : FinPlace K → ℝ) : ℝ := ∑ᶠ v, v.place.weight * f v
 
@@ -19,16 +25,23 @@ structure Total (f : FinPlace K → ℝ) (a : ℝ) : Prop where
   eq : wsum f = a
 
 variable {f g : FinPlace K → ℝ} {a b : ℝ}
+
 lemma total_wsum (h : f.HasFiniteSupport) : Total f (wsum f) := ⟨h, rfl⟩
+
 lemma total_wsum' (h : ∀ᶠ v in cofinite, f v = 0) : Total f (wsum f) :=
   total_wsum (eventually_cofinite.mp h)
+
 lemma total_zero : Total (fun _ : FinPlace K ↦ 0) 0 := ⟨hasFiniteSupport_zero, by simp [wsum]⟩
 
 namespace Total
+
 lemma eventually (h : Total f a) : ∀ᶠ v in cofinite, f v = 0 := eventually_cofinite.mpr h.finite
+
 lemma finite' (h : Total f a) : HasFiniteSupport (fun v ↦ v.place.weight * f v) :=
   h.finite.mul_right (fun v ↦ v.place.weight)
+
 lemma congr (h : Total f a) (he : ∀ v, f v = g v) : Total g a := funext he ▸ h
+
 lemma le (hf : Total f a) (hg : Total g b) (h : ∀ v, f v ≤ g v) : a ≤ b := by
   rw [← hf.eq, ← hg.eq]
   exact finsum_le_finsum hf.finite' hg.finite' fun v ↦
@@ -45,6 +58,7 @@ lemma mul (c : ℝ) (hf : Total f a) : Total (fun v ↦ c * f v) (c * a) := by
   exact finsum_congr fun v ↦ mul_left_comm ..
 
 lemma neg (hf : Total f a) : Total (fun v ↦ -f v) (-a) := by simpa using hf.mul (-1)
+
 lemma sub (hf : Total f a) (hg : Total g b) : Total (fun v ↦ f v - g v) (a - b) := by
   simpa only [sub_eq_add_neg] using hf.add hg.neg
 
@@ -59,6 +73,7 @@ lemma sum {ι : Type*} {s : Finset ι} {f : ι → FinPlace K → ℝ} {a : ι �
   | @insert i s hi ih =>
     simp only [Finset.sum_insert hi]
     exact (h i (Finset.mem_insert_self ..)).add (ih fun j hj ↦ h j (Finset.mem_insert_of_mem hj))
+
 end Total
 
 lemma total_resPrime (K : Type*) [Field K] [NumberField K]
@@ -96,6 +111,7 @@ Cf. also `OAI.NumberTheory.Beal.NeutralSubstitution.LocalBoxes` for analogous ga
 -/
 
 open scoped Classical
+
 theorem Total.eq_sum {f : FinPlace K → ℝ} {c : ℝ} (hf : Total f c)
     (s : Finset (FinPlace K)) (hs : ∀ v ∉ s, f v = 0) : c = ∑ v ∈ s, v.place.weight * f v := by
   rw [← hf.eq]
@@ -110,6 +126,7 @@ theorem finite_preimage (s : Finset Nat.Primes) : {v : FinPlace K | v.resPrime �
 variable (K) in
 /-- Finite places over s. -/
 def overPrimes (s : Finset Nat.Primes) : Finset (FinPlace K) := (finite_preimage s).toFinset
+
 @[simp] theorem mem_overPrimes {s : Finset Nat.Primes} {v : FinPlace K} :
     v ∈ overPrimes K s ↔ v.resPrime ∈ s := Set.Finite.mem_toFinset _
 
@@ -123,4 +140,5 @@ theorem sum_overPrimes (s : Finset Nat.Primes) (f : Nat.Primes → ℝ) :
   refine (Finset.sum_congr rfl fun v hv =>
     congrArg _ (Set.indicator_of_mem (mem_overPrimes.mp hv) _).symm).trans (he.symm.trans ?_)
   exact Finset.sum_congr rfl fun p hp => Set.indicator_of_mem hp _
+
 end OAI.NumberTheory.Beal.Weighted

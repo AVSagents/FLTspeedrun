@@ -3,6 +3,7 @@ import Mathlib.Topology.Algebra.Group.ContinuousDiv
 public import Mathlib.Algebra.Order.Module.Field
 public import Mathlib.Topology.Algebra.Ring.Real
 public import Mathlib.LinearAlgebra.Pi
+
 import Mathlib.LinearAlgebra.Quotient.Defs
 import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.Tactic.Linarith
@@ -18,8 +19,11 @@ possibly divergent quantities up to errors going to zero along the ultrafilter
 public noncomputable section
 
 open Filter Topology
+
 namespace OAI.NumberTheory.Beal
+
 variable {ι : Type*} (u : Ultrafilter ι)
+
 private def vanishing : Submodule ℝ (ι → ℝ) where
   carrier := {f | Tendsto f u (𝓝 0)}
   zero_mem' := tendsto_const_nhds
@@ -34,6 +38,7 @@ private def vanishing : Submodule ℝ (ι → ℝ) where
 def Asymptotic := (ι → ℝ) ⧸ vanishing u
 
 namespace Asymptotic
+
 @[no_expose]
 instance : AddCommGroup (Asymptotic u) := inferInstanceAs (AddCommGroup (_ ⧸ vanishing u))
 @[no_expose]
@@ -41,15 +46,19 @@ instance : Module ℝ (Asymptotic u) := inferInstanceAs (Module ℝ (_ ⧸ vanis
 
 /-- Pass to the asymptotic class. -/
 def mk : (ι → ℝ) →ₗ[ℝ] Asymptotic u := (vanishing u).mkQ
+
 theorem mk_surjective : Function.Surjective (mk u) := (vanishing u).mkQ_surjective
 
 /-- The class of a constant sequence. -/
 def const : ℝ →ₗ[ℝ] Asymptotic u := (mk u).comp (LinearMap.pi fun _ => .id)
+
 theorem mk_const (a : ℝ) : mk u (fun _ => a) = const u a := by rw [const]; rfl
 
 variable {u} {f g : ι → ℝ} {a b : ℝ}
+
 theorem mk_eq : mk u f = mk u g ↔ Tendsto (fun i => f i - g i) u (𝓝 0) :=
   Submodule.Quotient.eq _ (x := f) (y := g)
+
 theorem mk_eq_const : mk u f = const u a ↔ Tendsto f u (𝓝 a) := by
   rw [← mk_const, mk_eq, tendsto_sub_nhds_zero_iff]
 
@@ -73,14 +82,17 @@ def rep (x : Asymptotic u) : ι → ℝ := (mk_surjective u x).choose
 
 @[simp]
 theorem mk_rep (x : Asymptotic u) : mk u x.rep = x := (mk_surjective u x).choose_spec
+
 private def Pre (u : Ultrafilter ι) (f g : ι → ℝ) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∀ᶠ i in u, f i ≤ g i + ε
+
 private theorem pre_eq (h : mk u f = mk u g) : Pre u f g :=
   fun _ hε => ((mk_eq.mp h).eventually (ge_mem_nhds hε)).mono fun _ hi =>
     sub_le_iff_le_add'.mp hi
 
 private theorem pre_ev (h : f ≤ᶠ[u] g) : Pre u f g :=
   fun _ hε => h.mono fun _ hi => hi.trans (le_add_of_nonneg_right hε.le)
+
 private theorem Pre.trans {k : ι → ℝ} (h : Pre u f g) (h' : Pre u g k) : Pre u f k := by
   intro ε hε
   filter_upwards [h _ (half_pos hε), h' _ (half_pos hε)] with i hi hi'
@@ -108,7 +120,9 @@ theorem mk_le : mk u f ≤ mk u g ↔ ∀ ε : ℝ, 0 < ε → ∀ᶠ i in u, f 
     fun h => ((pre_eq (mk_rep _)).trans h).trans (pre_eq (mk_rep _).symm)⟩
 
 theorem mk_mono (h : f ≤ᶠ[u] g) : mk u f ≤ mk u g := mk_le.mpr (pre_ev h)
+
 theorem monotone_mk : Monotone (mk u) := fun _ _ h => mk_mono (Eventually.of_forall h)
+
 theorem mk_lt : mk u f < mk u g ↔ ∃ ε : ℝ, 0 < ε ∧ ∀ᶠ i in u, f i + ε < g i := by
   simp [← not_le, mk_le]
 
@@ -149,13 +163,17 @@ theorem const_nonneg : 0 ≤ const u a ↔ 0 ≤ a := by rw [← map_zero (const
 
 @[simp]
 theorem const_pos : 0 < const u a ↔ 0 < a := by rw [← map_zero (const u), const_lt]
+
 instance : Nontrivial (Asymptotic u) := ⟨⟨_, _, (const_pos.mpr one_pos).ne⟩⟩
+
 theorem const_max (x y : ℝ) : const u (max x y) = max (const u x) (const u y) :=
   const_strictMono.monotone.map_max
+
 theorem const_abs (x : ℝ) : const u |x| = |const u x| := by
   simp only [abs_eq_max_neg, const_max, map_neg]
 
 variable {x y : Asymptotic u}
+
 /-- Real perturbations detect weak order. -/
 theorem le_of_forall_le_add_const (h : ∀ ε : ℝ, 0 < ε → x ≤ y + const u ε) : x ≤ y := by
   rw [← mk_rep x, ← mk_rep y] at *
@@ -187,19 +205,27 @@ def st : Asymptotic u →ₗ[ℝ] ℝ := (const u).leftInverse
 @[simp]
 theorem st_const (a : ℝ) : st (const u a) = a :=
   LinearMap.leftInverse_apply_of_inj (LinearMap.ker_eq_bot.mpr const_strictMono.injective) _
+
 theorem const_st (hx : const u a ≤ x) (hx' : x ≤ const u b) : const u (st x) = x := by
   obtain ⟨c, rfl⟩ := exists_eq_const hx hx'
   simp
 
 theorem const_st_of_nonneg (hx : 0 ≤ x) (hx' : x ≤ const u b) :
     const u (st x) = x := const_st (a := 0) (by simpa using hx) hx'
+
 theorem const_mul (a b : ℝ) : const u (a*b) = a • const u b := map_smul (const u) a b
+
 theorem mk_add (f g : ι → ℝ) : mk u (fun i => f i + g i) = mk u f + mk u g := map_add (mk u) f g
+
 theorem mk_sub (f g : ι → ℝ) : mk u (fun i => f i - g i) = mk u f - mk u g := map_sub (mk u) f g
+
 theorem mk_const_mul (a : ℝ) (f : ι → ℝ) :
     mk u (fun i => a * f i) = a • mk u f := map_smul (mk u) a f
+
 theorem mk_sum {J : Type*} (s : Finset J) (f : J → ι → ℝ) :
     mk u (fun i => ∑ j ∈ s, f j i) = ∑ j ∈ s, mk u (f j) := by
   simp only [← map_sum, ← Finset.sum_apply]
+
 end Asymptotic
+
 end OAI.NumberTheory.Beal

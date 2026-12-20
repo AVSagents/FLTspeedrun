@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
@@ -25,15 +26,21 @@ The proof uses the orbit-cone extraction lemma `OrbitCone.extract`.
 -/
 
 noncomputable section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope
+
 open OAI.NumberTheory.Transcendence Tensor Schanuel.TensorPrice Filter
+
 -- Convert from log units to exponential units (at some positive width).
 private def expW (w : ℝ) (x : WithBot ℝ) := expBot (scaleBot w⁻¹ x)
+
 private lemma expW_add (w x y) : expW w (x + y) = expW w x * expW w y := by
   simp only [expW, scaleBot_add, expBot_add]
 
 private lemma expW_zero (w) : expW w 0 = 1 := by simp [expW]
+
 private lemma expW_bot (w) : expW w ⊥ = 0 := by simp [expW]
+
 private lemma expW_nsmul (w) (n : ℕ) (x) : expW w (n • x) = expW w x ^ n := by
   induction n with
   | zero => rw [zero_smul, expW_zero, pow_zero]
@@ -41,7 +48,9 @@ private lemma expW_nsmul (w) (n : ℕ) (x) : expW w (n • x) = expW w x ^ n := 
 
 private lemma expW_soft {w} (hw : 0 < w) {I : Type} [Fintype I] (f : I → WithBot ℝ) :
     expW w (soft w f) = ∑ i, expW w (f i) := expBot_soft hw.ne' _
+
 private lemma expW_nonneg (w x) : 0 ≤ expW w x := expBot_nonneg _
+
 private lemma expW_strictMono {w : ℝ} (hw : 0 < w) : StrictMono (expW w) :=
   expBot_strictMono.comp (scaleBot_strictMono (inv_pos.mpr hw))
 
@@ -51,19 +60,26 @@ variable {K S X Y : Type} [Field K] {v : AbsoluteValue K ℝ}
 /-! ## Envelope -/
 
 private abbrev chip [Finite X] (L : Layout S X) (T : X → K) := (Raw.of L T).obj
+
 private lemma mul_chip [Finite X] [Finite Y] (L : Layout S X) (M : Layout S Y)
     (T : X → K) (U : Y → K) : chip L T * chip M U = chip (L.prod M) (tmul T U) := rfl
+
 private def rate (w : ℝ) [Finite X] (L : Layout S X) : (X → K) → ℝ :=
   hull (fun T => expW w (p.val L T))
+
 private lemma rate_nonneg (w) [Finite X] (L : Layout S X) (T) : 0 ≤ rate p w L T :=
   hull_nonneg (fun _ => expW_nonneg ..) _
+
 private lemma rate_zero (w) [Finite X] (L : Layout S X) : rate p w L 0 = 0 :=
   hull_zero (fun _ => expW_nonneg ..)
 
 variable {w : ℝ} (hw : 0 < w)
 include hw
+
 section
+
 variable [Finite X] [Finite Y] {L : Layout S X} {M : Layout S Y}
+
 private lemma rate_map (e : (X → K) →+ (Y → K)) (h : ∀ T, p.val M (e T) ≤ p.val L T) (T : X → K) :
     rate p w M (e T) ≤ rate p w L T :=
   hull_map_le (fun _ => expW_nonneg ..) (fun _ => expW_nonneg ..) e
@@ -97,6 +113,7 @@ private lemma rate_smul (L : Layout S X) (c : K) (T : X → K) :
   have hh := mul_le_mul_of_nonneg_left (h c⁻¹ (c • T)) (expW_nonneg w (logBot (v c)))
   rwa [inv_smul_smul₀ hc, ← mul_assoc, ← expW_add, ← logBot_mul, ← map_mul,
     mul_inv_cancel₀ hc, map_one, logBot_one, expW_zero, one_mul] at hh
+
 end
 
 private lemma rate_le_rel {r s : Raw K S} (h : r.Rel s) :
@@ -112,6 +129,7 @@ private def envelope : Obj K S → ℝ :=
 
 private lemma envelope_chip [Finite X] (L : Layout S X) (T) :
     envelope p hw (chip L T) = rate p w L T := rfl
+
 private lemma envelope_nonneg (x) : 0 ≤ envelope p hw x := by
   induction x using Obj.induct
   exact rate_nonneg ..
@@ -144,11 +162,15 @@ private lemma envelope_bound [Finite X] (L : Layout S X) (T) (t : Obj K S) :
 /-! ## The multiplicative minorant -/
 
 section
+
 variable {p} {hw} {q : Obj K S →* ℝ} (hq : OrbitCone (envelope p hw) q)
 include hq
+
 private lemma q_nonneg (x) : 0 ≤ q x := hq.nonneg (envelope_nonneg p hw) _
+
 private lemma q_upper [Finite X] (L : Layout S X) (T) : q (chip L T) ≤ expW w (p.val L T) :=
   hq.bound (map_one q) (envelope_bound p hw L T)
+
 private lemma q_eq_zero [Finite X] (L : Layout S X) (T) : q (chip L T) = 0 ↔ T = 0 := by
   constructor
   · intro h
@@ -221,6 +243,7 @@ private lemma expW_minorant [Finite X] (L : Layout S X) (T) :
     expW w ((minorant hq).val L T) = q (chip L T) := by
   simp only [minorant, expW, scaleBot_scaleBot, inv_mul_cancel₀ hw.ne',
     scaleBot_one, expBot_logBot (q_nonneg hq _)]
+
 end
 
 /-- For a given target tensor, there is a flexible price minorizing
@@ -250,4 +273,5 @@ public theorem exists_minorant [Finite X] (L : Layout S X) (T : X → K) :
   rw [← expW_nsmul, ← he, envelope_chip, rate, hull] at hn
   obtain ⟨_, ⟨I, _, U, hU, rfl⟩, h⟩ := exists_lt_of_csInf_lt (offers_nonempty ..) hn
   exact ⟨I, inferInstance, U, hU, (by rwa [← (expW_strictMono hw).lt_iff_lt, expW_soft hw])⟩
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

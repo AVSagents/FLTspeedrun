@@ -1,8 +1,11 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Beal.Degree.Rear
+
 namespace OAI.NumberTheory.Beal
 open OAI.NumberTheory.Transcendence.Arith Filter Topology Real
+
 public theorem ScaledModel.rate {K : Type} [Field K] [NumberField K]
     {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ) : Degree.Rate L.u L.lab L.b := by
   have ht := L.tendsto_bt.mul_const (-log (v.abv v.resPrime.val))
@@ -11,4 +14,5 @@ public theorem ScaledModel.rate {K : Type} [Field K] [NumberField K]
   refine ⟨L.tendsto_b, C, ?_⟩
   filter_upwards [ht.eventually (ge_mem_nhds hC)] with i hi
   rwa [← map_natCast L.emb, L.av_emb, log_rpow hp, ← mul_neg, ← mul_assoc]
+
 end OAI.NumberTheory.Beal

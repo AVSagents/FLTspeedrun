@@ -1,13 +1,20 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Residue
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
+
 @[expose] public noncomputable section
+
 open NumberField Module
+
 namespace OAI.NumberTheory.Beal.ModO
+
 variable {K : Type*} [Field K] [NumberField K]
 variable {ι : Type*} [Fintype ι]
+
 /-- Norm loss bound for an integral basis. -/
 def repConstant (b : Basis ι ℤ (𝓞 K)) : ℝ := ∑ σ : K →+* ℂ, ∑ i, ‖σ (b i)‖
+
 theorem repConstant_nonneg (b : Basis ι ℤ (𝓞 K)) : 0 ≤ repConstant b := by
   unfold repConstant
   positivity
@@ -30,4 +37,5 @@ theorem norm_rep_le {n : ℕ} [NeZero n] (b : Basis ι ℤ (𝓞 K)) (x : ModO K
   obtain ⟨h₁, h₂⟩ := rep_bound b x i
   rw [abs_of_nonneg (Int.cast_nonneg h₁)]
   exact_mod_cast h₂.le
+
 end OAI.NumberTheory.Beal.ModO

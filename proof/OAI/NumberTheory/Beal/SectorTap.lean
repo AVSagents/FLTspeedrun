@@ -1,16 +1,23 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.SectorTap.Exact
 public import OAI.NumberTheory.Beal.SectorTap.Interpolation
+
 import OAI.NumberTheory.Beal.SectorTap.Tile
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus
+
 open Cone Filter NumberField
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {K : Type} [Field K] [NumberField K] {c : Cut} {d : ℝ}
+
 namespace World
+
 variable {W : World L} {x : W.Val (fun _ => 𝓞 K)}
+
 theorem HasTapMod.at_exact (hx : W.HasTapMod c d 0 x) (ht : W.Typed c.J x) : W.At (up d) x := by
   have hex (i : ι) : ∃ m : ℕ, 0 < m ∧
       ((Set.range (x i)).Finite → Set.InjOn (modO m) (Set.range (x i))) := by
@@ -28,5 +35,7 @@ theorem hasTapMod_iff_at (ht : W.Typed c.J x) (hf : W.At 0 x) :
     W.HasTapMod c d 0 x ↔ W.At (up d) x :=
   ⟨fun hx => hx.at_exact ht,
    fun ha => hasTapMod_of_at (ht.mono c.le) hf ha (by simp)⟩
+
 end World
+
 end OAI.NumberTheory.Beal.ProbeCalculus

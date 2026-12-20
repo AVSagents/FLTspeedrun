@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Bose.Shears
 public import OAI.NumberTheory.Beal.Bose.SeedBasic
 public import OAI.NumberTheory.Beal.Profile.Covers
@@ -7,21 +8,28 @@ public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal
+
 open Cone ProbeCalculus Profile Filter MeasureTheory
 open scoped ENNReal Topology
+
 namespace Seed
+
 /-- Binary entropy of the bit revealing the duplicate. -/
 @[expose] def bitFee (q : ℕ) : ℝ := Real.negMulLog (q : ℝ)⁻¹ + Real.negMulLog (1 - (q : ℝ)⁻¹)
+
 /-- Upper bound for the shortfall when testing a power query on the common seed. -/
 @[expose] def loss (p : Nat.Primes) (h b s : ℝ) : ℝ :=
   if p.val < cutoff b then
     boseCost h (q p (cutoff b) * s) + max h 0 * bitFee (q p (cutoff b))
   else
     boseCost h s
+
 end Seed
 
 namespace BoseDist
+
 open scoped Classical
+
 /-- For a convex C¹ function, the Stieltjes function given by its derivative.
 We will use this in the height coordinate at score 1. -/
 @[expose] def cdf (F : ℝ → ℝ) : StieltjesFunction ℝ :=
@@ -30,12 +38,16 @@ We will use this in the height coordinate at score 1. -/
 /-- Change to zoomed frequency, height `x` corresponding to `b / x`. -/
 @[expose] def zoom (F : ℝ → ℝ) (b : ℝ) : Measure ℝ :=
   if 0 < b then (cdf F).measure.map (fun x => b / x) else 0
+
 end BoseDist
 
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
 namespace LocalModel
+
 /-- Radial Bose measure in a sector, at zoom parameter `b`. -/
 def μ (L : LocalModel B p) (I : Sector) : ℝ → Measure ℝ := BoseDist.zoom (fun h => L.pot I h 1)
+
 theorem μ_def (L : LocalModel B p) (I : Sector) : L.μ I = BoseDist.zoom (fun h => L.pot I h 1) := by
   rw [μ]
 
@@ -110,6 +122,7 @@ structure BoseLaws (L : LocalModel B p) : Prop extends QueryLaws L where
       ((L.ask I 0 (up h) s).read (fun i x => L.red i (emb (Seed.value A x))) :
         Read L.series (fun _ => Env.atom I (Seed b))).cost +
           Asymptotic.const (U B) (Seed.loss p h b s)
+
 end LocalModel
 
 /-- Law class: query principles, radial measure and common seed. -/
@@ -125,4 +138,5 @@ class Bose : Prop where
     Tendsto (fun i => Seed.loss p h (b i) (s i)) z (𝓝 0)
 
 theorem LocalModel.bose [Bose] (L : LocalModel B p) : L.BoseLaws := Bose.laws L
+
 end OAI.NumberTheory.Beal

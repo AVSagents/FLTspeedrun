@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
 
 /-!
@@ -9,13 +10,19 @@ and develops properties of transactions preparing for separation.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
+
 open Tensor
 open scoped Classical
+
 open Filter Topology
 open scoped Pointwise
+
 variable {K S S' I X : Type} [Field K]
+
 variable {A B C : Alpha K S} {r : ℝ} {m : ℕ} {x : Obj K S}
+
 def Rate (A : Alpha K S) (m : ℕ) (x : Obj K S) (r : ℝ) : Prop :=
   ∀ c : ℝ, 0 < c → ∀ ε : ℝ, 0 < ε →
     ∃ D : Alpha K S, D.Finite ∧ D ⊆ A ∧
@@ -177,6 +184,7 @@ lemma Single.rate (h : Single A m x (r*m)) : Rate A m x r := by
   linarith
 
 lemma rate_zero (A : Alpha K S) (m : ℕ) : Rate A m 0 0 := (Single.zero _ _ _).rate
+
 lemma rate_of_exact (hc : Complete A) (hm : 0 < m) (h : ∀ ε : ℝ, 0 < ε → ∃ J : ℕ, 0 < J ∧
       Single A (m*J) (x^J) (ε * (m*J : ℕ))) :
     Rate A m x 0 := by
@@ -196,6 +204,7 @@ lemma Rate.substitute (h : Rate B m x 0) (hc : Complete A) (hm : 0 < m)
     by simpa only [one_mul,zero_add] using t⟩
 
 variable {U V W : Set (Obj K S)}
+
 lemma buy_iff : AsymptoticSpan x V ↔ Rate (Packets V) 1 x 0 := by
   constructor
   · intro h c _ ε he
@@ -207,8 +216,10 @@ lemma buy_iff : AsymptoticSpan x V ↔ Rate (Packets V) 1 x 0 := by
       (mul_le_mul_of_nonneg_right (le_max_right ..) (by positivity)) le_rfl⟩
 
 lemma AsymptoticSpan.zero (V : Set (Obj K S)) : AsymptoticSpan 0 V := buy_iff.mpr (rate_zero _ _)
+
 lemma AsymptoticSpan.mono (h : AsymptoticSpan x U) (g : U ⊆ V) : AsymptoticSpan x V :=
   buy_iff.mpr ((buy_iff.mp h).mono (Packets.mono g) le_rfl)
+
 lemma AsymptoticSpan.res (h : ∃ y ∈ V, y.Res x) : AsymptoticSpan x V := by
   rw [buy_iff]
   apply Single.rate
@@ -218,6 +229,7 @@ lemma AsymptoticSpan.res (h : ∃ y ∈ V, y.Res x) : AsymptoticSpan x V := by
 
 /-- Scale lengths in an alphabet. -/
 def pad (k : ℕ) (A : Alpha K S) : Alpha K S := (fun p => (k*p.1,p.2)) '' A
+
 lemma words_pad {k : ℕ} (hk : 0 < k) : Words A m ⊆ Words (pad k A) (k*m) := by
   intro x hx
   refine word_induction hx (by rw [mul_zero]; exact word_one) ?_ ?_
@@ -262,12 +274,17 @@ lemma splice (x : Obj K S) (V : Set (Obj K S)) (hl : Live V) (h : ∀ c : ℝ, 0
 
 lemma Live.mono (h : Live U) (g : U ⊆ V) : Live V :=
   let ⟨_,a,b⟩ := h; ⟨_,g a,b⟩
+
 lemma Live.singleton (h : x ≠ 0) : Live ({x} : Set (Obj K S)) := ⟨_,rfl,h⟩
+
 lemma Live.mul (h : Live U) (g : Live V) : Live (U*V) :=
   let ⟨_,a,b⟩ := h; let ⟨_,c,d⟩ := g; ⟨_,Set.mul_mem_mul a c,mul_ne_zero b d⟩
+
 lemma Live.pow (h : Live U) (n : ℕ) : Live (U^n) :=
   let ⟨_,a,b⟩ := h; ⟨_,Set.pow_mem_pow a,pow_ne_zero n b⟩
+
 def Dominated (U V : Set (Obj K S)) : Prop := ∀ ⦃x⦄, x ∈ U → ∃ y ∈ V, y.Res x
+
 lemma Dominated.map (h : Dominated U V) (f : S → S') :
     Dominated (Obj.map f '' U) (Obj.map f '' V) := by
   rintro _ ⟨x,hx,rfl⟩
@@ -275,6 +292,7 @@ lemma Dominated.map (h : Dominated U V) (f : S → S') :
   exact ⟨_,⟨_,hy,rfl⟩,g.map _⟩
 
 lemma Dominated.of_sub (h : U ⊆ V) : Dominated U V := fun _ a => ⟨_,h a,.refl _⟩
+
 lemma Dominated.pow (h : Dominated U V) (n : ℕ) : Dominated (U^n) (V^n) := by
   induction n with
   | zero => rw [pow_zero,pow_zero]; exact Dominated.of_sub Set.Subset.rfl
@@ -292,6 +310,7 @@ lemma Dominated.tx (h : Dominated U V) : AsymptoticOrder U V := by
     ((Obj.Res.refl _).mul r).trans g⟩
 
 lemma AsymptoticOrder.of_sub (h : U ⊆ V) : AsymptoticOrder U V := (Dominated.of_sub h).tx
+
 lemma AsymptoticOrder.smaller {U' : Set (Obj K S)} (h : AsymptoticOrder U V)
     (g : U' ⊆ U) : AsymptoticOrder U' V :=
   fun _ _ _ f n x hx => h _ f n x (Set.pow_subset_pow_left (Set.image_mono g) hx)
@@ -376,7 +395,9 @@ def Supplied (x : Obj K S) (V : Set (Obj K S)) (p : ℝ) : Prop :=
         ∀ j, ∃ y ∈ V, y.Res (Raw.of r.lay (t j)).obj
 
 namespace Supplied
+
 variable {p q : ℝ} {y : Obj K S}
+
 lemma of_mem (h : x ∈ U) : Supplied x U 0 := by
   obtain ⟨r,rfl⟩ := x.exists_rep
   exact ⟨r,rfl,Unit,inferInstance,inferInstance,(bits_subsingleton _).le,
@@ -442,6 +463,7 @@ lemma overhead (x : Obj K S) : ∃ R : ℝ, 0 ≤ R ∧ Supplied x 1 R := by
     fun j => ⟨1,rfl,Obj.Res.pure one_ne_zero
       ((r.lay.pure_const _).mul
         (Layout.pure_eq (M := r.lay) r.lay.local_id (fun _ _ _ _ => r.lay.refl _ _)))⟩⟩
+
 end Supplied
 
 lemma tx_of_exact {x : Obj K S} (l : Live V)
@@ -522,4 +544,5 @@ lemma AsymptoticOrder.of_iterates {g : Obj K S} (l : Live V) (h : ∀ d : ℕ, 0
   · filter_upwards [t] with n tn
     rw [one_mul,pow_mul]
     exact tn.mono (words_pad hk) (by rw [Nat.cast_mul,mul_assoc]) (by rw [mul_assoc,← Nat.cast_mul])
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

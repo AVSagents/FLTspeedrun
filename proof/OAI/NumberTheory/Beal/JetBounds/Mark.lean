@@ -1,22 +1,30 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.JetBounds.Optimization
 public import OAI.NumberTheory.Beal.JetBounds.Cover
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Jets
+
 open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 open OAI.NumberTheory.Transcendence.Arith Spectral
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {P : Prism v.resPrime K} {s : Input K}
 variable {b : Budget v.resPrime}
+
 /-- Hot and cold coefficients in the row of the slot. -/
 def hot (s : Input K) (v : FinPlace K) (τ : Gal(K/ℚ)) : 𝓞 K := (s.flag v).pivot (s.L (s.slot τ))
+
 def cold (s : Input K) (v : FinPlace K) (τ : Gal(K/ℚ)) : 𝓞 K := (s.flag v).cross (s.L (s.slot τ))
 
 /-- Slot in prism for frequency shift m. -/
 def branch (v : FinPlace K) (m : ℕ) (τ : Gal(K/ℚ)) : Slot v.resPrime K := (m, emb v τ)
+
 def Prism.AtLeast {p : Nat.Primes} (P : Prism p K) (x : P.R) (c : ℝ) : Prop :=
   P.isTeich x ∧ (x ≠ 0 → ∀ i, c ≤ P.w i x)
+
 structure Clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) where
   Z : ℝ
   nonneg : 0 ≤ Z
@@ -41,6 +49,7 @@ structure Clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) where
 
 namespace Clearing
 open Real
+
 private def derivation {p : Nat.Primes} (P : Prism p K) : Jet p.val where
   D x := P.D x
   add x y := by
@@ -140,6 +149,7 @@ theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) 
     rw [mul_sub, sub_mul, mul_assoc z (P.of (hot s v τ)), sub_add_sub_cancel,
       ← mul_assoc, ← sq] at this
     exact this
+
 end Clearing
 
 /-! ## Preliminaries -/
@@ -151,6 +161,7 @@ instance ample_neBot (p : Nat.Primes) : (ample p).NeBot :=
     exact ⟨b, h _ hb⟩
 
 variable {I : Sector}
+
 abbrev Budget.alphabet {p : Nat.Primes} (b : Budget p) (K : Type) [Field K] := ModO K (p.val ^ b.n)
 
 
@@ -161,8 +172,10 @@ fits into a single fundamental period. Only conjugates using the same row
 can incur contact loss. -/
 
 namespace Marker
+
 def group (s : Input K) (i : s.Rows) : Finset Gal(K/ℚ) :=
   Finset.univ.filter (fun τ => s.slot τ = i)
+
 theorem group_card [IsGalois ℚ K] :
     ∑ i, ((group s i).card : ℝ) = Module.finrank ℚ K := by
   simpa [group, ← Nat.card_eq_fintype_card, IsGalois.card_aut_eq_finrank] using
@@ -173,6 +186,7 @@ def collisions (s : Input K) (P : Prism v.resPrime K) (i : s.Rows) : ℝ :=
   P.contacts (group s i) (branch v 0)
 
 def loss (s : Input K) (P : Prism v.resPrime K) : ℝ := s.band.width * ∑ i, collisions s P i
+
 theorem loss_nonneg (s : Input K) (P : Prism v.resPrime K) : 0 ≤ loss s P := by
   let : LinearOrder Gal(K/ℚ) := IsWellOrder.linearOrder WellOrderingRel
   exact mul_nonneg s.band.width_pos.le
@@ -194,13 +208,18 @@ theorem eventually_active (s : Input K) (P : Prism v.resPrime K) (j : ℕ) (x : 
   refine ⟨hf, fun i => ⟨hf.onBand, fun r hr => ?_⟩⟩
   rw [hf.of_mem hr]
   exact ((div_le_iff₀' D.pos).mp (h i)).trans (mul_le_mul_of_nonneg_right hr.1 ht)
+
 end Marker
 
 namespace Frame
+
 open Marker
+
 variable (T : Frame L P b)
+
 def entry (i : s.Rows) (k) : (s.Rows → b.alphabet K) →+ T.X k :=
   (T.lit k).comp (Pi.evalAddMonoidHom _ i)
+
 def mark (s : Input K) (I : Sector) (j : ℕ) (g : Strip b) :
     BProbe L I (fun _ => s.Rows → b.alphabet K) :=
   Finset.univ.sup fun τ => (T.jet I (branch v 0 τ) j g).pull (T.entry (s.slot τ))
@@ -237,5 +256,7 @@ theorem cap_mark [IsGalois ℚ K] {j : ℕ} {g : Strip b} {t x : ℝ} {hx : 0 < 
     ← Finset.mul_sum, ← Finset.mul_sum, loss]
   unfold collisions
   ring
+
 end Frame
+
 end OAI.NumberTheory.Beal.Jets

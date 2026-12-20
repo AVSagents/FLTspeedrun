@@ -1,12 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Degree.PowerBody
 import OAI.NumberTheory.Beal.Degree.LegSum
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.BoseSlice
+
 open Real Filter Topology
+
 variable {m n : ℕ}
+
 /-- Total degree of a word. -/
 @[expose] def degree (w : Fin n → Fin m) : Fin (n*m+1) :=
   ⟨∑ i, (w i).val, Nat.lt_add_one_of_le (by
@@ -14,7 +18,9 @@ variable {m n : ℕ}
 
 /-- Fixed-total-degree slice. -/
 abbrev Slice (m n : ℕ) (D : Fin (n*m+1)) := {w : Fin n → Fin m // degree w = D}
+
 theorem sum_val {D} (w : Slice m n D) : ∑ i, (w.val i).val = D.val := congrArg Fin.val w.property
+
 theorem descent {D} {v w : Slice m n D} (h : v ≠ w) : ∃ i, v.val i < w.val i := by
   by_contra! hn
   have e := (Finset.sum_eq_sum_iff_of_le (s := Finset.univ) fun i _ =>
@@ -69,8 +75,10 @@ theorem lower {d s t : ℝ} (hd : 0 < d) (hs : 0 < s) (hm : 0 < m)
     _ = _ := by simp
 
 open Cone Finset
+
 variable {L : PriceModel} {X D : Type} {M : Leg L X}
 variable {s : ℝ}
+
 private theorem rescue_of_spikes [Costs] [Finite X] (c : Plane)
     (h : ∀ w : X, ∃ g ∈ M.space, L.av (g w) = exp (-s) ∧ ∀ v ≠ w, g v = 0) :
     (Body.tap L c id).FrameLE (M.atSite c) s := by
@@ -94,6 +102,7 @@ private theorem rescue_of_spikes [Costs] [Finite X] (c : Plane)
   exact M.space.sum_mem (fun w _ => L.smul_mem (ha w) (hg w))
 
 variable {u : L.K}
+
 /-- A spike built from as many factors as the degree. -/
 private theorem spike (hM : M.Closed) (w : X) [Fintype D] (hu : L.av u = exp (-s)) (t : D → X → L.K)
     (ht : ∀ d, u • t d ∈ M.space) (hnorm : ∀ d, L.av (t d w) = 1) (hk : ∀ v ≠ w, ∃ d, t d v = 0) :
@@ -116,6 +125,7 @@ private theorem int_mul (hs : 0 ≤ s) (hu : L.av u = exp (-s))
   exact (mul_le_of_le_one_left (L.av.nonneg _) (by simpa using hs)).trans hz
 
 variable [Costs]
+
 private theorem rescue_label_id [Finite X] (c : Plane)
     (hs : 0 ≤ s) (hu : L.av u = exp (-s)) {x : X → L.K}
     (hx : ∀ i, L.av (x i) ≤ 1) (hsep : Pairwise fun i j => L.av (x i - x j) = 1) :
@@ -171,4 +181,5 @@ theorem rescue_slice (c : Plane) (hs : 0 ≤ s) (hu : L.av u = exp (-s)) {x : Fi
   · intro v hv
     obtain ⟨i, hi⟩ := descent hv
     exact ⟨⟨i, ⟨_, hi⟩⟩, sub_self _⟩
+
 end OAI.NumberTheory.Beal.BoseSlice

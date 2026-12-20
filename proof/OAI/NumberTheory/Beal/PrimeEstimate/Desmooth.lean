@@ -1,12 +1,16 @@
 module
+
 public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
 import OAI.NumberTheory.Beal.PrimeEstimate.Contour
 
 /-! # Desmoothing and removing prime powers -/
 
 open Real Filter Chebyshev MeasureTheory
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 variable {L x : ℝ}
+
 lemma error_change {s t : ℝ} (h : s ≤ t) : error s ≤ error t + (t-s)*exp t := by
   unfold error
   have he : (s-t+1)*exp t ≤ exp s := by
@@ -73,6 +77,7 @@ lemma theta_estimate (h : Large L) (hx : x = 10^12 * L^2) : |θ (exp x) - exp x|
     _ = _ := by rw [← exp_add]; congr 1; ring
 
 @[expose] public noncomputable def th (x : ℝ) := ∑ p ∈ primes x, log p.val
+
 lemma th_eq (x : ℝ) : th x = θ (exp x) := by
   rw [th, theta]
   refine Finset.sum_bij (fun p _ => p.val) ?_ (fun _ _ _ _ e => Subtype.ext e) ?_ (fun _ _ => rfl)
@@ -88,6 +93,7 @@ lemma th_eq (x : ℝ) : th x = θ (exp x) := by
 
 public lemma th_mono : Monotone th :=
   fun _ _ h => by rw [th_eq, th_eq]; exact theta_mono (exp_le_exp.mpr h)
+
 public theorem pnt : ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop, |th x - exp x| ≤ exp (x - c * √x) := by
   have hc : (0:ℝ) < 1/10^6 := by norm_num
   refine ⟨_, hc, ?_⟩
@@ -95,4 +101,5 @@ public theorem pnt : ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop, |th x - exp
     eventually_ge_atTop 0] with x h hx
   rw [th_eq]
   exact theta_estimate h (by rw [mul_pow, sq_sqrt hx]; ring)
+
 end OAI.NumberTheory.Beal.PrimeEstimate

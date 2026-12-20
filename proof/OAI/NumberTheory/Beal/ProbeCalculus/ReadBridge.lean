@@ -1,25 +1,37 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadInterpolation
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeAngular
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.ProbeCalculus
+
 open OAI.NumberTheory.Beal.Cone Filter
+
 section
+
 open scoped Classical
+
 variable {ι κ : Type} (u : Ultrafilter ι) {v : Ultrafilter κ} {L : ι → Series v}
 variable {X Y : ι → κ → Type} {A : ∀ i j, Env (X i j)} {B : ∀ i j, Env (Y i j)}
+
 section
+
 abbrev ProbeRequest.pack (p : ∀ i, ProbeRequest (L i) (X i)) :
     ProbeRequest (Series.pack u L) (fun z => X z.1 z.2) :=
   ⟨_, Raw.pack u (fun i => (p i).P), fun z => (p z.1).f z.2⟩
 
 namespace Ctx
+
 variable {u}
 variable {D : ι × κ → Type} [∀ z, Finite (D z)] [∀ z, Nonempty (D z)]
 variable {Γ : Ctx (Series.pack u L) D} {Δ : ∀ i, Ctx (L i) (fun j => D (i,j))}
 variable {x : ∀ z, D z → X z.1 z.2}
+
 def Slices (Γ : Ctx (Series.pack u L) D) (Δ : ∀ i, Ctx (L i) (fun j => D (i,j))) : Prop :=
   ∀ᶠ i in u, ∀ j, Γ.A (i,j) = (Δ i).A j ∧ Γ.b (i,j) = (Δ i).b j
+
 theorem Slices.price (h : Γ.Slices Δ) : Γ.price = Asymptotic.pack u v (fun i => (Δ i).price) := by
   simp only [Ctx.price, Asymptotic.pack_mk]
   exact Asymptotic.mk_congr ((eventually_tensor ..).mpr (h.mono fun i hi =>
@@ -60,21 +72,27 @@ theorem Assigns.slices_exists (hx : Γ.Assigns (fun z => A z.1 z.2) x) :
   filter_upwards [hs, (eventually_tensor ..).mp hx.1] with i hi hx
   simp only [Δ, dite_eq_left hi]
   exact ⟨hx, at_body (.of_forall fun j => by simp [b, add_assoc])⟩
+
 end Ctx
+
 end
 
 /-! ### Packing reads -/
 
 section
+
 namespace Read
+
 variable [∀ i j, Finite (X i j)] [∀ i j, Nonempty (X i j)]
 variable (R S : ∀ i, Read (L i) (A i))
+
 @[no_expose] def pack (R : ∀ i, Read (L i) (A i)) : Read (Series.pack u L) (fun z => A z.1 z.2) :=
   mk _ (ProbeRequest.pack u (fun i => (R i).rep))
 
 section
 variable {u R S}
 variable {p q : ∀ i, ProbeRequest (L i) (X i)}
+
 theorem ub_mk_pack {d : ι → Asymptotic v}
     (h : ∀ᶠ i in u, (mk (A i) (p i)).UB (mk (A i) (q i)) (d i)) :
     (mk (fun z => A z.1 z.2) (ProbeRequest.pack u p)).UB
@@ -95,8 +113,10 @@ theorem mk_pack_mono (h : ∀ᶠ i in u, mk (A i) (p i) ≤ mk (A i) (q i)) :
 
 theorem ub_pack {d : ι → Asymptotic v} (h : ∀ᶠ i in u, (R i).UB (S i) (d i)) :
     (pack u R).UB (pack u S) (Asymptotic.pack u v d) := by simp_all [pack, ub_mk_pack]
+
 theorem pack_mono (h : ∀ᶠ i in u, R i ≤ S i) : pack u R ≤ pack u S := by
   simp_all [pack, mk_pack_mono]
+
 end
 
 /-- Representative rule. -/
@@ -125,7 +145,9 @@ theorem pack_tap (a : Plane) (f : ∀ i j, X i j → Y i j) :
   pack_eq_mk (p := fun i => ProbeRequest.tap (fun _ => a) (f i)) _ (.of_forall fun _ => rfl)
 
 variable {u}
+
 variable {R S}
+
 theorem realizes_pack {b : ∀ i j, Body ((L i).lab j) (X i j)}
     (h : ∀ᶠ i in u, (R i).Realizes (b i)) : (pack u R).Realizes (fun z => b z.1 z.2) := by
   intro D _ _ Γ x hx
@@ -173,18 +195,24 @@ theorem interp_pack {Rm : ∀ i, Read (L i) (A i)} {t : ℝ}
     ub_pack (h.mono fun i k => (hq i k).1),
     ub_pack (h.mono fun i k => (hq i k).2.1),
     ub_pack (h.mono fun i k => (hq i k).2.2)⟩
+
 end Read
+
 end
 
 /-! ### Packing probes -/
 variable {L : ι → Series v}
 variable {I J : Sector}
+
 namespace Probe
+
 variable [∀ i j, Finite (X i j)] [∀ i j, AddCommGroup (X i j)]
     [∀ i j, Finite (Y i j)] [∀ i j, AddCommGroup (Y i j)]
 variable (P Q : ∀ i, Probe (L i) I (X i))
+
 def pack (P : ∀ i, Probe (L i) I (X i)) : Probe (Series.pack u L) I (fun z => X z.1 z.2) :=
   mk I (Raw.pack u (fun i => (P i).rep))
+
 theorem defect_pack_raw (I : Sector) (P Q : ∀ i, Raw (L i) (X i)) :
     (mk I (Raw.pack u P)).defect (mk I (Raw.pack u Q)) =
       Asymptotic.pack u v (fun i => (mk I (P i)).defect (mk I (Q i))) := by
@@ -230,6 +258,7 @@ theorem pack_res (h : J ≤ I) : pack u (fun i => (P i).res J) = (pack u P).res 
 
 theorem pack_sup : pack u (fun i => P i ⊔ Q i) = pack u P ⊔ pack u Q :=
   pack_ask u P Q (fun _ _ => .id _)
+
 theorem pack_focus (a : Plane) (h : I ≤ J) :
     pack u (fun i => (P i).focus J a) = (pack u P).focus J a := by
   apply eq_focus h
@@ -240,13 +269,16 @@ theorem pack_focus (a : Plane) (h : I ≤ J) :
     simp only [res_focus_apart _ _ h k ha, pack_tap]
 
 variable {u P Q}
+
 theorem pack_mono (h : ∀ᶠ i in u, P i ≤ Q i) : pack u P ≤ pack u Q := by
   rw [← defect_eq_zero, defect_pack, ← map_zero (Asymptotic.pack u v)]
   exact Asymptotic.pack_congr (h.mono fun _ hi => defect_eq_zero.mpr hi)
 
 theorem pack_congr (h : ∀ᶠ i in u, P i = Q i) : pack u P = pack u Q :=
   le_antisymm (pack_mono (h.mono fun _ hi => hi.le)) (pack_mono (h.mono fun _ hi => hi.ge))
+
 end Probe
+
 end
 
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
@@ -256,30 +288,39 @@ variable {I J K : Sector} {a b c : Plane} {s t : ι → Plane}
 variable {D : ι → Type} [∀ i, Finite (D i)] [∀ i, Nonempty (D i)]
 variable {H : ι → Type} [∀ i, Finite (H i)] [∀ i, Nonempty (H i)]
 variable {Γ : Ctx L D} {Δ : Ctx L H}
+
 section
+
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
+
 @[no_expose] def Probe.read (P : Probe L I Y) (f : ∀ i, X i → Y i) : Read L A :=
   Read.mk A ⟨_,P.rep,f⟩
 
 namespace World
+
 variable {x : W.Val X}
+
 theorem sees_read {f : ∀ i, X i → Y i} (hf : ∀ᶠ i in u, (A i).Typed I (f i)) {P : Probe L I Y} :
     W.Sees (P.read f : Read L A) x ↔
       W.Assigns A x ∧ W.Has P (fun i w => f i (x i w)) := by
   rw [Probe.read, sees_mk, has_iff]
   exact and_congr_right fun hx => (and_iff_right (hx.typed hf)).symm
+
 end World
 
 theorem Probe.read_mk (p : Raw L Y) {f : ∀ i, X i → Y i} (hf : ∀ᶠ i in u, (A i).Typed I (f i)) :
     (mk I p).read f = Read.mk A ⟨_,p,f⟩ :=
   Read.ext fun _ _ hx => by
     rw [World.sees_read hf, World.has_mk, World.sees_mk, and_iff_right (hx.typed hf)]
+
 end
 
 namespace Probe
 open World
+
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
+
 theorem cost_read_id (P : Probe L I Y) :
     (P.read (fun _ => id) : Read L (fun i => Env.atom I (Y i))).cost =
       P.defect (tap 0) := by
@@ -291,6 +332,7 @@ variable {f : ∀ i, X i → Y i}
     (hf : ∀ᶠ i in u, (A i).Typed I (f i))
 
 include hf
+
 /-- Defect bound. -/
 theorem read_ub (P Q : Probe L I Y) : (P.read f : Read L A).UB (Q.read f) (P.defect Q) := by
   intro D _ _ Γ x hx
@@ -304,8 +346,10 @@ theorem read_mono {P Q : Probe L I Y} (h : P ≤ Q) : (P.read f : Read L A) ≤ 
 
 theorem read_sup (P Q : Probe L I Y) : ((P ⊔ Q).read f : Read L A) = P.read f ⊔ Q.read f :=
   Read.ext fun _ _ hx => by simp [sees_read hf, hx]
+
 theorem read_tap (a : Plane) : ((tap a : Probe L I Y).read f : Read L A) = Read.tap a f :=
   Read.ext fun _ _ hx => by simp [sees_read hf, sees_tap, has_tap, hx.typed hf]
+
 theorem read_congr {g : ∀ i, X i → Y i} (h : ∀ᶠ i in u, f i = g i) (P : Probe L I Y) :
     (P.read f : Read L A) = P.read g := by
   have hg : ∀ᶠ i in u, (A i).Typed I (g i) := by filter_upwards [hf,h] with i hi ki using ki ▸ hi
@@ -315,10 +359,13 @@ theorem read_congr {g : ∀ i, X i → Y i} (h : ∀ᶠ i in u, f i = g i) (P : 
 
 theorem read_ub_bot (P : Probe L I Y) : (P.read f : Read L A).UB ⊥ (P.defect (tap 0)) := by
   simpa [read_tap hf] using read_ub hf P (tap 0)
+
 end Probe
 
 namespace Read
+
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)] {t : ℝ}
+
 theorem interp_read_shift [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
     {f : ∀ i, X i → Y i} (hf : ∀ᶠ i in u, (A i).Typed I (f i))
     (P : Probe L I Y) (h : c = (1 - t) • a + t • b) :
@@ -327,9 +374,11 @@ theorem interp_read_shift [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
   simpa [Probe.shift, Probe.shiftSeq, Probe.read_mk _ hf] using interp_ticket_shift ⟨_,P.rep,f⟩ h
 
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
+
 variable {f : ∀ i, Y i → X i}
     (hf : ∀ᶠ i in u, (B i).Local (A i) (f i))
 include hf
+
 theorem comap_read [∀ i, Finite (Z i)] [∀ i, AddCommGroup (Z i)]
     {g : ∀ i, X i → Z i} (hg : ∀ᶠ i in u, (A i).Typed I (g i)) (P : Probe L I Z) :
     ((P.read g : Read L A).comap f : Read L B) =
@@ -338,9 +387,11 @@ theorem comap_read [∀ i, Finite (Z i)] [∀ i, AddCommGroup (Z i)]
     filter_upwards [hg,hf] with i hi ki using hi.comp ki
   exact ext fun _ _ hx => by
     simp [World.sees_comap hf, World.sees_read hg, World.sees_read h, hx, hx.map hf]
+
 end Read
 
 namespace Probe
+
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
     {b : ∀ i, Body (L.lab i) (X i)}
 
@@ -349,12 +400,15 @@ theorem realizes_read_ofBody [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)] (h : 
     ((ofBody L I b).read f : Read L B).Realizes (fun i => (b i).comap (f i)) := by
   rw [← mk_ofBody h, read_mk _ hf]
   exact Read.realizes_mk_ofBody h f
+
 end Probe
 
 namespace Read
+
 variable {κ : Type} {v : Ultrafilter κ}
 variable {L : ι → Series v} {X Y : ι → κ → Type} {A : ∀ i j, Env (X i j)}
 variable [∀ i j, Finite (X i j)] [∀ i j, Nonempty (X i j)]
+
 theorem pack_read [∀ i j, Finite (Y i j)] [∀ i j, AddCommGroup (Y i j)]
     (P : ∀ i, Probe (L i) I (Y i)) {f : ∀ i j, X i j → Y i j}
     (hf : ∀ᶠ i in u, ∀ᶠ j in v, (A i j).Typed I (f i j)) :
@@ -362,5 +416,7 @@ theorem pack_read [∀ i j, Finite (Y i j)] [∀ i j, AddCommGroup (Y i j)]
       (Probe.pack u P).read (fun z => f z.1 z.2) := by
   rw [Probe.pack, Probe.read_mk _ ((eventually_tensor ..).mpr hf)]
   exact pack_eq_mk (p := fun i => ⟨_,(P i).rep,f i⟩) _ (.of_forall fun _ => rfl)
+
 end Read
+
 end OAI.NumberTheory.Beal.ProbeCalculus

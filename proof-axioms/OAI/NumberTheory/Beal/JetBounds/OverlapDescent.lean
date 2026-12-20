@@ -1,24 +1,35 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.JetBounds.Mark
 public import OAI.NumberTheory.Beal.JetBounds.Taper
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Jets
+
 open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 open OAI.NumberTheory.Transcendence.Arith Spectral
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {P : Prism v.resPrime K} {s : Input K}
 variable {b : Budget v.resPrime}
+
 section
+
 variable (c : Clearing s v P)
 variable (T : Frame L P b) (I : Sector)
+
 namespace Frame
+
 def envelope (g : Strip b) : BProbe L I T.X :=
   T.C.star c.a (T.joint I 2 Finset.univ (fun σ => (0,σ)) g)
+
 theorem le_envelope (g : Strip b) (σ) : T.C.star c.a (T.jet I (0,σ) 2 g) ≤ T.envelope c I g :=
   T.C.star_mono _ (Finset.le_sup (f := fun σ => T.jet I (0,σ) 2 g) (Finset.mem_univ _))
+
 end Frame
 namespace Clearing
+
 /-- The envelope dominates a block profile. -/
 theorem contains :
     ∃ B : ℝ, 0 ≤ B ∧
@@ -61,18 +72,24 @@ theorem discount :
     exact neg_le_neg (P.contact_discr 0)
   have := D.width_pos
   linear_combination (2*D.width) * he
+
 end Clearing
+
 end
 
 section
+
 variable {Y : ι → Type} [∀ i, AddCommGroup (Y i)] [∀ i, Finite (Y i)]
 variable {I : Sector}
+
 /-! ## Linear combinations with coefficients -/
 
 namespace Coeff
+
 variable {X : ι → Type} [∀ i, CommRing (X i)]
 variable {R : Type} [CommRing R] (C : Coeff u R X)
 variable (f g : ∀ i, Y i →+ X i)
+
 /-- Linear combination. -/
 def row (x y : R) (i) : Y i →+ X i := (C.act x i).comp (f i) + (C.act y i).comp (g i)
 
@@ -81,6 +98,7 @@ theorem row_apply (x y : R) (i) (a) :
     C.row f g x y i a = C.rep x i * f i a + C.rep y i * g i a := rfl
 
 variable [∀ i, Finite (X i)] (Q : BProbe L I X)
+
 theorem row_le (x y : R) : Q.pull (C.row f g x y) ≤ (C.star x Q).pull f ⊔ (C.star y Q).pull g := by
   simp only [star, pull_pull]
   exact pull_add_le _ _ _
@@ -104,12 +122,16 @@ theorem row_mod {x y x' y' a : R} (h : C.star a Q = ⊥) (hx : a ∣ x-x') (hy :
     simp only [Pi.add_apply, AddMonoidHom.add_apply, row_apply, h, k, add_mul]
     exact add_add_add_comm ..
   rwa [hb, bot_sup_eq] at h
+
 end Coeff
 
 namespace Frame
+
 variable (T : Frame L P b)
+
 section Blocks
 variable (I) {m : ℕ} {g h : Strip b}
+
 theorem cap_blocks (hm : m ≤ b.shifts) (hle : h ≤ g) :
     (T.block I m 1 g ⊔ T.block I m 2 h).cap = Module.finrank ℚ K * (g.area + h.area) := by
   have hj : 1 ≤ b.n := le_trans (by decide) b.big
@@ -131,11 +153,13 @@ theorem tilt_block (m j : ℕ) (g : Strip b) {x : P.R} {t : ℝ} (h : P.AtLeast 
 
 theorem ceil_block (m j : ℕ) {t : ℝ} (h : g.Ceil t) : (T.block I m j g).Ceil t :=
   (T.ceil_F I g h).of_le (T.block_le _ _ _ _)
+
 end Blocks
 
 /-! ## Band requests -/
 
 variable (α β : ∀ i, Y i →+ T.X i)
+
 /-- Requests on the linear rows of the slots. -/
 def requests (I : Sector) (s : Input K) (D : Band) (U : ℝ) : BProbe L I Y :=
   Finset.univ.sup fun τ =>
@@ -143,8 +167,10 @@ def requests (I : Sector) (s : Input K) (D : Band) (U : ℝ) : BProbe L I Y :=
       (T.C.row α β (P.of (hot s v τ)) (P.of (cold s v τ)))
 
 variable {D : Band} {A U H B : ℝ} (c : Clearing s v P)
+
 /-- Common argument. -/
 def common := T.C.row α β c.z (c.t₀ + P.xi 0 * c.t₁)
+
 theorem cleared (R : Design b D (s.flag v) A U c.Z H B) :
     T.requests α β I s D U ≤
       (T.envelope c I R.g).pull (T.common α β c) := by
@@ -167,11 +193,13 @@ def Covers (G : BProbe L I Y) (t : ℝ) : Prop := ∀ Q : BProbe L I T.X, Q.Ceil
 
 variable {α β} {G : BProbe L I Y}
 variable (R : Design b D (s.flag v) A U c.Z H B)
+
 /-- Extra first-layer request on β. -/
 def extra (β : ∀ i, Y i →+ T.X i) : BProbe L I Y := (T.block I 0 1 R.extra).pull β
 
 /-- Two shorter profiles. -/
 def shorter : BProbe L I T.X := T.block I 0 1 R.h₁ ⊔ T.block I 0 2 R.h₂
+
 theorem shorter_pull (ha : T.Covers α G (A+(s.flag v).w/2))
     (hb : T.Covers β G (A-(s.flag v).w/2)) :
     (T.shorter c R).pull (T.common α β c) ≤ T.extra c R β ⊔ G := by
@@ -213,6 +241,7 @@ theorem savings (ha : T.Covers α G (A+(s.flag v).w/2))
     refine (defect_mono le_rfl free).trans ((defect_pull_le ..).trans ?_)
     rw [defect_of_ge (T.block_mono I _ _ R.free_le), T.cap_block I (Nat.zero_le _) hj,
       T.cap_block I (Nat.zero_le _) hj, Nat.cast_one, one_mul, one_mul, mul_sub]
+
 end Frame
 
 /-! ## Net band price -/
@@ -246,16 +275,22 @@ theorem eventually_priced (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K
   refine (add_le_add (sub_le_sub_right (discount T I R.high) _) le_rfl).trans_eq ?_
   rw [remainder]
   linear_combination (Module.finrank ℚ K : ℝ) * R.net
+
 end
 
 namespace FlagOverlap
 open ScaledModel (overlapCoords)
+
 variable {I : Sector} {A U : ℝ}
+
 /-! ## Coordinates and taps -/
 
 abbrev Coord (s : Input K) (b : Budget v.resPrime) := overlapCoords s → b.alphabet K
+
 def entry (r : s.Rows) : Coord s b →+ b.alphabet K := Pi.evalAddMonoidHom _ (.inl r)
+
 def rows : Coord s b →+ (s.Rows → b.alphabet K) := AddMonoidHom.pi entry
+
 def cipher (r : s.Rows) : Coord s b →+ b.alphabet K where
   toFun x := x (.inl r) - ∑ i, modO _ (s.L r i) * x (.inr i)
   map_zero' := by simp
@@ -267,7 +302,9 @@ def flag (f : Fin 2 → ℤ) : Coord s b →+ b.alphabet K where
   map_add' x y := by simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]
 
 abbrev alpha (s : Input K) (b : Budget v.resPrime) : Coord s b →+ b.alphabet K := flag (s.flag v).α
+
 abbrev beta (s : Input K) (b : Budget v.resPrime) : Coord s b →+ b.alphabet K := flag (s.flag v).β
+
 theorem slot_eq (τ : Gal(K/ℚ)) (x : Coord s b) :
     entry (s.slot τ) x = cipher (s.slot τ) x +
       (modO _ (hot s v τ) * alpha s b x + modO _ (cold s v τ) * beta s b x) := by
@@ -281,6 +318,7 @@ theorem slot_eq (τ : Gal(K/ℚ)) (x : Coord s b) :
 
 def listen (t : ℝ) (f : Coord s b →+ b.alphabet K) : BProbe L I (fun _ => Coord s b) :=
   (tap t).pull (fun _ => f)
+
 def taps (A U : ℝ) : BProbe L I (fun _ => Coord s b) :=
   Finset.univ.sup (fun r => listen U (cipher r)) ⊔
   (listen (A + (s.flag v).w/2) (alpha s b) ⊔ listen (A - (s.flag v).w/2) (beta s b))
@@ -288,7 +326,9 @@ def taps (A U : ℝ) : BProbe L I (fun _ => Coord s b) :=
 /-! ## Markers -/
 
 variable (T : Frame L P b)
+
 def lit (f : Coord s b →+ b.alphabet K) (i) : Coord s b →+ T.X i := (T.lit i).comp f
+
 theorem covers {Q : BProbe L I (fun _ => Coord s b)} (f) {t : ℝ} (ht : 0 ≤ t) (h : listen t f ≤ Q) :
     T.Covers (lit T f) Q t := by
   intro R hr
@@ -298,8 +338,10 @@ theorem covers {Q : BProbe L I (fun _ => Coord s b)} (f) {t : ℝ} (ht : 0 ≤ t
 
 def want (I : Sector) (U : ℝ) (D : Band) (τ : Gal(K/ℚ)) : BProbe L I (fun _ => Coord s b) :=
   (T.jet I (branch v 0 τ) 2 (Strip.rect b D U)).pull (lit T (entry (s.slot τ)))
+
 def marker (s : Input K) (I : Sector) (U : ℝ) :=
   Finset.univ.sup (want (s := s) T I U s.band)
+
 theorem cap_marker : (marker T s I U).cap = (T.mark s I 2 (Strip.rect b s.band U)).cap := by
   rw [← cap_pull (fun _ => rows) (T.mark s I 2 _)
     (Eventually.of_forall fun _ x => ⟨Sum.elim x 0, rfl⟩)]
@@ -365,20 +407,24 @@ theorem eventually_gain [IsGalois ℚ K] (P : Prism v.resPrime K)
 
 section
 omit [NumberField K]
+
 def lower {n n' : ℕ} {α : Type} (h : n ∣ n') (i : ι) : (α → ModO K n') →+ (α → ModO K n) :=
   AddMonoidHom.pi (fun k => (down h i).comp (Pi.evalAddMonoidHom _ k))
+
 theorem surj_lower {n n' : ℕ} (α : Type) (h : n ∣ n') :
     ∀ᶠ (i : ι) in u, Function.Surjective (lower (K := K) (α := α) h i) :=
   Eventually.of_forall fun _ => (surj_reduce h).comp_left
 
 theorem lower_modO {n n' : ℕ} {α : Type} (h : n ∣ n') (i : ι) (x : α → 𝓞 K) :
     lower h i (fun k => modO _ (x k)) = fun k => modO _ (x k) := funext (fun _ => down_modO h i _)
+
 end
 
 def mulAll (n : ℕ) (i : ι) : Coord s b →+ Coord s b :=
   AddMonoidHom.pi (fun k => (mulBy (n : 𝓞 K) i).comp (Pi.evalAddMonoidHom _ k))
 
 variable (T : Frame L P b)
+
 theorem kill_jet {i : Slot v.resPrime K} (hi : i.1 ≤ b.shifts)
     {g : Strip b} {e : ℕ} (hl : g.Low (e * threshold v.resPrime i.1)) :
     T.C.star ((v.resPrime.val ^ (e*2) : ℕ) : P.R) (T.jet I i 2 g) = ⊥ := by
@@ -422,5 +468,7 @@ theorem descend (hu : 0 ≤ U)
   simp only [pull_pull, pull_bot] at he
   rw [want, pull_pull]
   exact he.le
+
 end FlagOverlap
+
 end OAI.NumberTheory.Beal.Jets

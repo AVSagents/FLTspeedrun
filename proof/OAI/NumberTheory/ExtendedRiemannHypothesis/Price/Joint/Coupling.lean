@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
@@ -23,10 +24,14 @@ redistributing to the diagonal. Thus the bound with synchronized endpoints follo
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
+
 open Function Filter Topology
 open scoped Classical
+
 variable {S M : Type} {d : S → S → ℝ} {a b x : S} {t : ℝ}
+
 @[expose] public section
+
 /-- Between-ness at fraction `t`. -/
 def Between (d : S → S → ℝ) (a b x : S) (t : ℝ) := d a x = t * d a b ∧ d x b = (1 - t) * d a b
 
@@ -40,6 +45,7 @@ price at the target placement. -/
 def Splits (d : S → S → ℝ) (F : ((M → S) → ℝ) → Prop) :=
   ∀ ⦃f⦄, F f → ∀ (i : M) (a b : S) (z : M → S) (c : ℝ) ⦃ε : ℝ⦄, 0 < ε →
     ∃ g, F g ∧ f z ≤ g z + ε ∧ (Pull d i a b c f g ∨ Pull d i b a (-c) f g)
+
 end
 
 lemma Between.swap (dsymm : ∀ x y, d x y = d y x) (h : Between d a b x t) :
@@ -47,6 +53,7 @@ lemma Between.swap (dsymm : ∀ x y, d x y = d y x) (h : Between d a b x t) :
 
 variable {F : ((M → S) → ℝ) → Prop} {f g : (M → S) → ℝ} {i : M} {z : M → S}
 variable (splitter : Splits d F) (dself : ∀ x, d x x = 0) (dsymm : ∀ x y, d x y = d y x)
+
 include splitter dsymm in
 lemma single (hf : F f) (ht : t ∈ Set.Icc (0 : ℝ) 1) (hz : Between d a b (z i) t) :
     f z ≤ (1 - t) * f (update z i a) + t * f (update z i b) := by
@@ -86,6 +93,7 @@ lemma couple (hf : F f) (i : M) (p q z : M → S) {ε : ℝ} (hε : 0 < ε) :
     linarith only [h₂, hp.stop dself e₁]
 
 include splitter dself dsymm
+
 /-- Joint convexity along simultaneous motion of any finite set of legs. -/
 public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1) {p q z : M → S}
     (hz : ∀ i, Between d (p i) (q i) (z i) t) (hstatic : ∀ i ∉ s, p i = z i ∧ q i = z i)
@@ -135,4 +143,5 @@ public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1) {p q
       unfold avg at hi ⊢
       linarith only [h, hi, mul_le_mul_of_nonneg_left hp hl, mul_le_mul_of_nonneg_left hq hr,
         mul_le_mul_of_nonneg_left hc h0]
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

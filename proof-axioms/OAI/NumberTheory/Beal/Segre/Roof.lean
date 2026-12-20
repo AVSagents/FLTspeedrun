@@ -1,20 +1,29 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.Covers
 import Mathlib.Analysis.Calculus.ParametricIntegral
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
+
 open Profile Filter MeasureTheory Set
 open scoped Topology
+
 variable {J : Type*} [Fintype J] [Nonempty J]
 variable (h s : J → ℝ)
+
 /-- Profile given by queries (heights `h`, scores `s`). -/
 def roof (r : ℝ) : ℝ := Finset.univ.sup' Finset.univ_nonempty fun j => max 0 (h j - s j / r)
+
 lemma hinge_le_roof (j : J) (r : ℝ) : max 0 (h j - s j / r) ≤ roof h s r :=
   Finset.le_sup' (fun j => max 0 (h j - s j / r)) (Finset.mem_univ j)
+
 lemma line_le_roof (j : J) (r : ℝ) : h j - s j / r ≤ roof h s r :=
   (le_max_right ..).trans (hinge_le_roof h s j r)
+
 lemma roof_nonneg (r : ℝ) : 0 ≤ roof h s r :=
   (le_max_left ..).trans (hinge_le_roof h s (Classical.ofNonempty) r)
+
 lemma roof_choice (r : ℝ) : roof h s r = 0 ∨ ∃ j, roof h s r = h j - s j / r := by
   unfold roof
   obtain ⟨j, _, hj⟩ :=
@@ -23,6 +32,7 @@ lemma roof_choice (r : ℝ) : roof h s r = 0 ∨ ∃ j, roof h s r = h j - s j /
 
 lemma roof_le {r c : ℝ} (hc : 0 ≤ c) (he : ∀ j, h j - s j / r ≤ c) : roof h s r ≤ c :=
   Finset.sup'_le _ _ fun j _ => max_le hc (he j)
+
 lemma roof_as_sup : roof h s =
     Finset.univ.sup' Finset.univ_nonempty (fun j r => max 0 (h j - s j / r)) :=
   funext fun _ => by rw [Finset.sup'_apply]; rfl
@@ -37,6 +47,7 @@ lemma measurable_roof : Measurable (roof h s) := by
 
 /-- Weight on an active line. -/
 def load (j : J) (r : ℝ) : ℝ := if roof h s r = h j - s j / r then r⁻¹ else 0
+
 lemma measurable_load (j : J) : Measurable (load h s j) :=
   Measurable.ite (measurableSet_eq_fun (measurable_roof ..) (by fun_prop))
     measurable_inv measurable_const
@@ -47,7 +58,9 @@ lemma load_nonneg (j : J) {r : ℝ} (hr : 0 < r) : 0 ≤ load h s j r := by
 
 section exposure
 variable [DecidableEq J]
+
 private def rest (j : J) := roof (Function.update h j 0) (Function.update s j 0)
+
 private lemma roof_single (j : J) (t r : ℝ) :
     roof h (s + Pi.single j t) r =
       max (rest h s j r) (h j - (s j + t)/r) := by
@@ -142,5 +155,7 @@ lemma exposure (hh : Function.Injective h) (j : J) (hp : 0 < h j) (hs : 0 < s j)
   · exact (integrable_indicator_iff measurableSet_Ici).mpr (logHaar_integrableOn_Ici_inv hl)
   · filter_upwards [deriv_roof h s hh j hp] with r hr
     exact hr.sub_const _
+
 end exposure
+
 end OAI.NumberTheory.Beal.Segre

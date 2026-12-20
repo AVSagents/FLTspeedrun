@@ -1,7 +1,11 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cone.Geometry
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Cone.Sector
+
 /-- Sectors with disjoint interiors. -/
 def Apart (I J : Sector) : Prop := I.hi ≤ J.lo ∨ J.hi ≤ I.lo
 
@@ -15,12 +19,17 @@ structure Partition (I : Sector) (p : Finset Sector) : Prop where
   cover : ∀ r ∈ I, ∃ J ∈ p, r ∈ J
 
 variable {I J K : Sector}
+
 theorem Apart.symm (h : I.Apart J) : J.Apart I := or_comm.mp h
+
 theorem Split.left_le (h : I.Split J K) : J ≤ I :=
   le_iff.mpr ⟨h.1.le, h.2.1.le.trans (K.lt.le.trans h.2.2.le)⟩
+
 theorem Split.right_le (h : I.Split J K) : K ≤ I :=
   le_iff.mpr ⟨h.1.le.trans (J.lt.le.trans h.2.1.le), h.2.2.le⟩
+
 theorem Split.apart (h : I.Split J K) : J.Apart K := .inl h.2.1.le
+
 end OAI.NumberTheory.Beal.Cone.Sector
 end
 
@@ -40,12 +49,16 @@ Further properties of sectors and their partitions. In particular:
 -/
 
 namespace OAI.NumberTheory.Beal.Cone.Sector
+
 variable {I J K I' J' : Sector} {p : Finset Sector}
+
 theorem Apart.mono (h : I.Apart J) (hi : I' ≤ I) (hj : J' ≤ J) : I'.Apart J' := by
   grind only [le_iff, Apart]
 
 theorem Apart.not_le (h : I.Apart J) : ¬ I ≤ J := by grind only [le_iff, Apart, I.lt]
+
 theorem Apart.ne (h : I.Apart J) : I ≠ J := fun e => h.not_le e.le
+
 theorem Split.mem (h : I.Split J K) (r : ℝ) : r ∈ I ↔ r ∈ J ∨ r ∈ K := by
   grind only [Split, mem_iff, J.lt, K.lt]
 
@@ -54,16 +67,23 @@ theorem Split.eq_sup (h : I.Split J K) : I = J ⊔ K := by
 
 theorem split_of_left (hl : I.lo = J.lo) (hh : J.hi < I.hi) : ∃ K, I.Split J K :=
   ⟨⟨_,_,hh⟩, hl, rfl, rfl⟩
+
 theorem split_of_right (hl : I.lo < K.lo) (hh : K.hi = I.hi) : ∃ J, I.Split J K :=
   ⟨⟨_,_,hl⟩, rfl, rfl, hh⟩
 
 /-- Like Split without regard to order. -/
 @[expose] def Bisect (I J K : Sector) : Prop := I.Split J K ∨ I.Split K J
+
 theorem Split.bisect (h : I.Split J K) : I.Bisect J K := .inl h
+
 theorem Bisect.symm (h : I.Bisect J K) : I.Bisect K J := or_comm.mp h
+
 theorem Bisect.left_le (h : I.Bisect J K) : J ≤ I := h.elim Split.left_le Split.right_le
+
 theorem Bisect.right_le (h : I.Bisect J K) : K ≤ I := h.symm.left_le
+
 theorem Bisect.apart (h : I.Bisect J K) : J.Apart K := h.elim Split.apart fun e => e.apart.symm
+
 theorem Bisect.mem (h : I.Bisect J K) (r : ℝ) : r ∈ I ↔ r ∈ J ∨ r ∈ K :=
   h.elim (fun e => e.mem r) fun e => (e.mem r).trans or_comm
 
@@ -98,6 +118,7 @@ theorem subsector_induction {motive : ∀ I : Sector, J ≤ I → Prop} (h : J �
 
 section
 variable [DecidableEq Sector]
+
 theorem Bisect.pair (h : I.Bisect J K) : I.Partition {J,K} where
   le := by simp [h.left_le, h.right_le]
   apart := by simp [h.apart, h.apart.symm]
@@ -123,6 +144,7 @@ theorem Partition.split_off (hp : I.Partition p) (s : I.Split J K)
     obtain ⟨U,hu,e⟩ := hp.cover t (s.right_le ⟨ht.1.le, ht.2⟩)
     exact Set.mem_iUnion₂.mpr ⟨U, Finset.mem_erase.mpr
       ⟨fun eq => ht.1.not_ge ((eq ▸ e : t ∈ J).2.trans s.2.1.le), hu⟩, e⟩
+
 end
 
 /-- Additive induction by splitting off the leftmost piece. -/
@@ -150,6 +172,8 @@ theorem Split.width (h : I.Split J K) (f : ℝ → ℝ) (hf : Continuous f := by
 
 theorem Split.dot (h : I.Split J K) (a : Plane) : I.dot a = J.dot a + K.dot a :=
   h.width _ (continuous_temp a)
+
 theorem Partition.mass (h : I.Partition p) : I.mass = ∑ J ∈ p, J.mass :=
   h.sum _ fun _ _ _ s => s.mass
+
 end OAI.NumberTheory.Beal.Cone.Sector

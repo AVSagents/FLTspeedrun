@@ -13,8 +13,10 @@ tie-breaking. Certify sums with subtree totals. Tools for local separator labels
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 namespace Separator
 open Function
+
 variable {I V : Type}
 /-- Unique solution of a triangular recursion. -/
 theorem triangular {I A : Type} [Nonempty A] {r : I → I → Prop} (h : WellFounded r)
@@ -31,10 +33,14 @@ theorem triangular {I A : Type} [Nonempty A] {r : I → I → Prop} (h : WellFou
   | h i ih => exact (hg i).trans ((tri i g f ih).trans (hf i).symm)
 
 namespace Parent
+
 variable {M : ℕ}
+
 /-- Distance and uphill port. -/
 abbrev Label (M : ℕ) := Fin M × Port
+
 def depth (c : Label M) : ℕ := c.1.val
+
 def Test (e : Env (Label M)) (root : Bool) : Prop :=
   (∀ i, depth e.self ≤ depth (e.nbr i).1 + 1) ∧
   (root = true → depth e.self = 0 ∧ e.self.2 = 0) ∧
@@ -44,6 +50,7 @@ def Test (e : Env (Label M)) (root : Bool) : Prop :=
 def Valid (G : Map V) (root : V → Bool) (p : V → Label M) := ∀ v, Test (G.env p v) (root v)
 
 variable {G : Map V} {root : V → Bool} {p : V → Label M}
+
 inductive Path (G : Map V) (root : V → Bool) : V → ℕ → Prop
   | nil (x : V) : root x = true → Path G root x 0
   | step {x y : V} {n : ℕ} : G.Adj x y → Path G root y n → Path G root x (n+1)
@@ -56,11 +63,15 @@ theorem Valid.root_iff (h : Valid G root p) (v : V) : root v = true ↔ depth (p
 
 /-- Uphill along port `i`. -/
 abbrev sends (p : Label M) (i : Port) := depth p ≠ 0 ∧ i = p.2
+
 def child (G : Map V) (p : V → Label M) (v : V) (i : Port) :=
   sends (p (G.flip (v, i)).1) (G.flip (v, i)).2
+
 instance {v : V} {i : Port} : Decidable (child G p v i) := by unfold child; infer_instance
+
 theorem child_flip (G : Map V) (p : V → Label M) (d : Dart V) :
     child G p (G.flip d).1 (G.flip d).2 ↔ sends (p d.1) d.2 := by simp [child]
+
 theorem Valid.send_eq (h : Valid G root p) (d : Dart V) (hs : sends (p d.1) d.2) :
     depth (p (G.flip d).1) + 1 = depth (p d.1) := by
   rcases d with ⟨v, i⟩
@@ -117,6 +128,7 @@ theorem Valid.le (h : Valid G root p) {q : V → Label M} (hq : Valid G root q) 
 
 theorem Valid.unique (h : Valid G root p) {q : V → Label M} (hq : Valid G root q) :
     p = q := le_antisymm (h.le hq) (hq.le h)
+
 theorem exists_valid [Finite V] (hm : Nat.card V ≤ M) (hg : G.Preconn)
     (hr : ∃! x, root x = true) : ∃ p : V → Label M, Valid G root p := by
   classical
@@ -166,10 +178,12 @@ theorem exists_valid [Finite V] (hm : Nat.card V ≤ M) (hg : G.Preconn)
 
 def subpay (G : Map V) (p : V → Label M) (s : V → ℕ) (v : V) (i : Port) : ℕ :=
   if child G p v i then s (G.flip (v, i)).1 else 0
+
 def Totals (G : Map V) (p : V → Label M) (wt s : V → ℕ) : Prop :=
   ∀ v, s v = wt v + ∑ i, subpay G p s v i
 
 variable {s wt : V → ℕ}
+
 theorem totals (h : Valid G root p) (wt : V → ℕ) : ∃! s, Totals G p wt s := by
   apply triangular (measure (fun v => M - depth (p v))).wf (fun f v => wt v + ∑ i, subpay G p f v i)
   intro v a b hab
@@ -221,6 +235,7 @@ theorem Totals.bound [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
 
 def start (G : Map V) (p : V → Label M) (s : V → ℕ) (v : V) (i : Port) : ℕ :=
   1 + ∑ j, if j < i then subpay G p s v j else 0
+
 def Prefix (G : Map V) (root : V → Bool) (p : V → Label M) (s n : V → ℕ) : Prop :=
   ∀ v, (root v = true → n v = 0) ∧
     ∀ i, child G p v i → n (G.flip (v, i)).1 = n v + start G p s v i
@@ -242,6 +257,7 @@ theorem prefix_exists (hp : Valid G root p) (s : V → ℕ) : ∃ n, Prefix G ro
   exact hn _ |>.trans (by simp [Φ, hr, he])
 
 variable {n : V → ℕ}
+
 theorem Prefix.unique (hn : Prefix G root p s n) (hp : Valid G root p)
     {n' : V → ℕ} (hn' : Prefix G root p s n') : n = n' := by
   funext v
@@ -305,6 +321,7 @@ theorem Prefix.numbering [Fintype V] (hn : Prefix G root p s n)
 /-! ## Packaging the local certificates -/
 
 abbrev Row (M t u : ℕ) := Label M × Fin (t+1) × Fin u
+
 theorem row_card (M t u X : ℕ) (hX : 2 ≤ X) (h : M ≤ X) (ht : t + 1 ≤ X^2) (hu : u ≤ X^2) :
     Nat.card (Row M t u) ≤ X^10 := by
   simp only [Row, Label, Port, Nat.card_prod, Nat.card_fin]
@@ -316,10 +333,13 @@ theorem row_card (M t u X : ℕ) (hX : 2 ≤ X) (h : M ≤ X) (ht : t + 1 ≤ X^
     _ ≤ X^10 := Nat.pow_le_pow_right (by omega) (by decide)
 
 variable {t u : ℕ}
+
 def read (e : Env (Row M t u)) (i : Port) : ℕ :=
   if sends (e.nbr i).1.1 (e.nbr i).2 then (e.nbr i).1.2.1.val else 0
+
 def Check (e : Env (Row M t u)) (r : Bool) (w : ℕ) : Prop :=
   Test (e.map Prod.fst) r ∧ e.self.2.1.val = w + ∑ i, read e i
+
 def CountCheck (e : Env (Row M t u)) (r : Bool) (w : ℕ) : Prop :=
   Check e r w ∧
   (r = true → e.self.2.2.val = e.self.2.1.val) ∧
@@ -415,9 +435,11 @@ def nameScheme (M : ℕ) : NameScheme M where
   rooted G root c hc v := by
     obtain ⟨r, er, _⟩ := ((checked (wt := fun _ => 1) c fun v => (hc v).1).1.reached v)
     exact ⟨r, er⟩
+
 end Parent
 end Separator
 
 theorem HasNames.assemblyStep : HasNames :=
   ⟨fun M => ⟨Separator.Parent.nameScheme M⟩, fun M B => ⟨Separator.Parent.sumScheme M B⟩⟩
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

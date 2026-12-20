@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sampling
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
@@ -26,6 +27,7 @@ limit, all sums being finite.
 -/
 
 noncomputable section
+
 /-!
 ## Finite descent of the product formula property
 
@@ -42,9 +44,13 @@ test tensor.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis
+
 open OAI.NumberTheory.Transcendence Tensor Arith NumberField
+
 variable {K F X : Type} [Field K] [NumberField K] [Field F] [NumberField F]
+
 namespace Price
+
 private def logArch (T : X → K) : Place K → ℝ
   | .inf v => Real.log (archEu v T)
   | .fin _ => 0
@@ -65,10 +71,13 @@ private lemma arch_eq (T : X → K) : arch T = ∑ᶠ v, v.weight * logArch T v 
 public lemma arch_map (i : K →+* F) (T : X → K) : arch (i ∘ T) = arch T := by
   rw [arch_eq, arch_eq, ← Place.weighted_comap i (finite_arch T)]
   exact finsum_congr fun w => by cases w <;> rfl
+
 end Price
 
 namespace ColdPrice
+
 variable [Finite X] {A : Type} [Field A]
+
 private lemma weight_above (i : K →+* F) (v : FinPlace K) :
     ∑ w : FinPlace.Above i v, w.val.place.weight = v.place.weight := by
   rw [← Place.sum_weight_above i v.place, ← (FinPlace.aboveEquiv i v).sum_comp]
@@ -100,22 +109,29 @@ public theorem ProductFormulaAt.from_subfield {H : ColdPrice A} {j : F →+* A}
     rw [← weight_above i v, Finset.sum_mul]
     exact Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left
       (sub_le_sub (hw v z) le_rfl) z.val.place.weight_pos.le
+
 end ColdPrice
 end OAI.NumberTheory.ExtendedRiemannHypothesis
 
 /-! ## Global model -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
+
 open OAI.NumberTheory.Transcendence Tensor Arith Filter Topology IntermediateField
+
 variable {A : Type} [Field A] [CharZero A] [Algebra.IsAlgebraic ℚ A]
+
 namespace Tower
+
 variable {I : Type} {F : I → Type} [∀ i, Field (F i)]
+
 /-- Every number field in A embeds eventually. -/
 def Grows (u : Ultrafilter I) (φ : ∀ i, A → F i) : Prop :=
   ∀ {K : Type} [Field K] [NumberField K] (j : K →+* A),
     ∀ᶠ i in u, ∃ e : K →+* F i, φ i ∘ j = e
 
 variable {u : Ultrafilter I} {φ : ∀ i, A → F i}
+
 lemma in_number_field (x y : A) :
     ∃ (K : Type) (_ : Field K) (_ : NumberField K) (j : K →+* A) (a b : K),
       x = j a ∧ y = j b := by
@@ -141,6 +157,7 @@ lemma Grows.model (g : Grows u φ) : Model u φ := by
     fun x y => (aux x y).mono fun _ h => h.2.2.2⟩
 
 variable {K : Type} [Field K] [NumberField K]
+
 lemma finite_range (x : K) : (Set.range (fun v : Place K => v.abv x)).Finite := by
   rcases eq_or_ne x 0 with rfl | hx
   · exact (Set.finite_singleton 0).subset (by rintro _ ⟨v, rfl⟩; simp)
@@ -150,6 +167,7 @@ lemma finite_range (x : K) : (Set.range (fun v : Place K => v.abv x)).Finite := 
   exact (eq_or_ne (v.abv x) 1).imp id (fun h => ⟨v, h, rfl⟩)
 
 variable [∀ i, NumberField (F i)]
+
 lemma Grows.stable (g : Grows u φ) (w : ∀ i, FinPlace (F i)) (x : A) :
     ∃ b, ∀ᶠ i in u, (w i).abv (φ i x) = b := by
   obtain ⟨E, _, _, j, a, _, rfl, _⟩ := in_number_field x 0
@@ -164,6 +182,7 @@ lemma Grows.stable (g : Grows u φ) (w : ∀ i, FinPlace (F i)) (x : A) :
 
 /-- Stagewise thermal sample, place included. -/
 abbrev Local (p : ColdPrice K) (t : ℝ) := Σ w, p.Sample (.id K) t w
+
 lemma local_nonempty (p : ColdPrice K) (hp : p.ProductFormulaAt (.id K)) {t : ℝ} (ht : 0 < t) :
     Nonempty (Local p t) := by
   obtain ⟨w, h⟩ := Place.base_surjective (K := K) (some ⟨2, Nat.prime_two⟩)
@@ -172,6 +191,7 @@ lemma local_nonempty (p : ColdPrice K) (hp : p.ProductFormulaAt (.id K)) {t : �
   | fin w => exact ⟨⟨w, (hp.sample_nonempty ht w).some⟩⟩
 
 variable {p : ∀ i, ColdPrice (F i)} {H : ColdPrice A} {j : K →+* A} {t : ℝ}
+
 lemma Grows.sample (g : Grows u φ) (hH : Converges u φ (fun i => (p i).toFlexPrice) H.toFlexPrice)
     (P : ∀ i, Local (p i) t) {v : FinPlace K}
     (hv : ∀ᶠ i in u, ∀ x : K, (P i).2.av (φ i (j x)) = v.abv x ^ t) :
@@ -220,7 +240,9 @@ lemma Grows.pf (g : Grows u φ) (h : ∀ i, ∃ q : ColdPrice (F i), q.ProductFo
     (mem_of_superset hB fun i hi => (hP i hi).2)⟩
 
 open scoped Classical
+
 abbrev stage (s : Finset A) := adjoin ℚ (s : Set A)
+
 instance (s : Finset A) : NumberField (stage s) :=
   letI : FiniteDimensional ℚ (stage s) :=
     finiteDimensional_adjoin (fun z _ => Algebra.IsIntegral.isIntegral z)
@@ -238,10 +260,12 @@ lemma grows_project : Grows (Ultrafilter.of atTop) (project (A := A)) := by
   rw [ha] at h
   have he (x : K) : j x ∈ stage s := h (IntermediateField.mem_top)
   exact ⟨j.codRestrict _ he, funext fun x => dite_eq_left (he x)⟩
+
 end Tower
 
 /-- Existence of an arithmetic price satisfying the product formula. -/
 public theorem LocalProductFormula.global (h : LocalProductFormula) : ∃ H : ColdPrice A,
     H.ProductFormula :=
   Tower.grows_project.pf fun _ => h _
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

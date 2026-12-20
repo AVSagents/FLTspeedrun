@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 import OAI.NumberTheory.Beal.Calibration.TaperThermal
@@ -6,11 +7,16 @@ import OAI.NumberTheory.Beal.Calibration.Fee
 import OAI.NumberTheory.Beal.Rate.Tactic
 import OAI.NumberTheory.Beal.Calibration.MoveCosts
 public import OAI.NumberTheory.Beal.Calibration.TreeValidity
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Calibration
+
 open Spectral WindowPrice NumberField Filter
 open scoped BigOperators
+
 variable {K : Type} [Field K] [NumberField K]
+
 /-- Marker-attachment inequality. Here the unmarked+reserve test and the marked test
 both keep any *old* markers; only today's markers are toggled. -/
 def Taper (s : Input K)
@@ -27,18 +33,22 @@ def Taper (s : Input K)
         + (2:ℝ) * Module.finrank ℚ K * s.band.len * (S.top - (𝔼 x, S.d x) - t)
         - g.r (-10000)
       ≤ cost (S.marks + S.taps a) / S.denom
+
 end OAI.NumberTheory.Beal.Calibration
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Calibration
+
 open NumberField Filter OAI.NumberTheory.Transcendence.Arith Spectral WindowPrice
 open scoped BigOperators
+
 variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K] [Profiles] [JetAPI K]
   (O : WindowPrice.System K)
 
 namespace Taper
+
 variable {s : Input K} {q : ℕ} {A : Type} [Fintype A] [Nonempty A]
     (S : State s q A) {v : FinPlace K} {y : Fin 2} {U t H : ℝ}
 
@@ -70,9 +80,11 @@ private theorem cold (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (hv : Aux s v y
   rw [div_le_iff₀ p, add_mul, add_mul, div_mul_cancel₀ _ p.ne',
     mul_assoc (H / _), div_mul_cancel₀ _ p.ne']
   linear_combination hp + hw + O.dom v hk hM
+
 end Taper
 
 open Taper
+
 theorem taper (s : Input K) : Taper s O.C.cost := by
   obtain ⟨v, y, hv⟩ := exists_aux s
   refine ⟨v.resPrime.val, v.resPrime.property.ne_zero, ?_⟩
@@ -96,16 +108,22 @@ theorem taper (s : Input K) : Taper s O.C.cost := by
   have est := cold O S (g.r_pos 500000) hr.q_pos hr.top_pos.le hv hpδ (pow_dvd_pow_of_dvd hp 2) hd
   dsimp only [gain] at est
   linear_combination est + err
+
 end OAI.NumberTheory.Beal.Calibration
 
 namespace OAI.NumberTheory.Beal.Calibration.Tree
+
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
 variable {K : Type} [Field K] [NumberField K]
 variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
+
 section
+
 variable {A : Type}
+
 open Filter OAI.NumberTheory.Transcendence.Arith
+
 /-- Sharp selection target. -/
 @[expose] def Selection (s : Input K) (C : TestPrice K) : Prop :=
   ∀ (D : ℕ), 1 < D → 1 ≤ log D → ∀ (ε : ℝ), 0 < ε →
@@ -113,11 +131,14 @@ open Filter OAI.NumberTheory.Transcendence.Arith
       (S : State s q A) (base : ℝ), Sharp S C D g ε base
 
 variable {U t : ℝ}
+
 private def gap (s : Input K) (t : ℝ) (v : FinPlace K) : ℝ :=
   finrank ℚ K * (2 * s.band.len * t + (s.flag v).w * s.S v)
 
 section Algebra
+
 variable {q : ℕ} [Fintype A] {S : State s q A} {base : ℝ}
+
 /-- Rebate-adjusted cost of new markers. -/
 private def markers (S : State s q A) (t : ℝ) : ℝ :=
   2 * finrank ℚ K * s.band.len * (S.top - (𝔼 x, S.d x) - t)
@@ -208,6 +229,7 @@ private theorem mixed (h : Sharp S C D g ε base)
   · have hh := h.bare _ hm rfl
     change S.cost C (S.taps (.mix s U t v)) ≤ _ at hh
     linear_combination hh + hv + hl + hg
+
 end Algebra
 
 private theorem multiple {P : ℕ → Prop} {m : ℕ} (hm : 0 < m) (h : ∀ᶠ d in atTop, P d) :
@@ -266,14 +288,20 @@ theorem calibration_of_selection (sel : Selection s C) (pol : Polar s C)
     mixed h hl herr v (h₁ v) (h₂ v) (V v) (hV v) (m v).1 (by rates [(m v).2])
   exact ⟨h.toRegular, minus h hl herr _ hw B hB b, fun v hv => (hm ⟨v,hv⟩).1,
     pureBare h hl htu.le P hP p' (by rates), fun v hv => (hm ⟨v,hv⟩).2, idle h herr i⟩
+
 end
 
 variable {A J : Type} {l : ℕ}
+
 namespace Run
+
 section Estimates
+
 variable {x y : ℝ}
+
 private lemma level_r (hl : l ≤ g.n 10000) : (l:ℝ) ≤ g.r 10000 :=
   (Nat.cast_le.mpr hl).trans_eq (g.cast_n _)
+
 private lemma depth (hl : l ≤ g.n 10000) (h : |x - g.r 11000| ≤ l * g.r 1) :
     x ∈ Set.Icc (g.r 6000) (g.r 12000) := by
   rw [show x = x - g.r 11000 + g.r 11000 by ring]
@@ -285,6 +313,7 @@ private lemma length (hl : l ≤ g.n 10000) (h : |x - 2*y| ≤ l * g.r 1)
   constructor <;> rates
 
 variable (r : Run s C D g ε)
+
 private lemma width_bounds {n : ℕ} (hl : l ≤ g.n 10000)
     (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l)) :
     (r.fam.leaf n).width ∈ Set.Icc (g.r 490000) (g.r 510000) := by
@@ -299,6 +328,7 @@ private lemma log_freq {a : ℝ} (ha : 0 < a) :
   rw [freq, log_mul (exp_pos _).ne' ha.ne', log_exp]
 
 include r
+
 private lemma band_lo (hl : l ≤ g.n 10000) : exp (-g.r 70000) ≤ (band s g l).lo := by
   rw [← le_log_iff_exp_le (band s g l).pos]
   simp only [band, Band.scale, log_freq s.band.pos]
@@ -331,10 +361,12 @@ private lemma freq_bounds {t : ℕ} (ht : t < l) (hl : l ≤ g.n 10000) :
     linear_combination separation (g := g) ht + h + (abs_le.mp r.bounds.band_lo).1
   · have hp : 1 ≤ freq g l := one_le_exp (mul_nonneg (sub_nonneg.mpr (level_r hl)) (g.r_pos _).le)
     exact (div_le_self (band s g t).pos.le hp).trans ((band s g t).lt.le.trans (r.band_hi))
+
 end Estimates
 
 variable {r : Run s C D g ε} {x : Node K A J}
 variable [Fintype A] [DecidableEq A] [Fintype J] [IsGalois ℚ K]
+
 private lemma Valid.count (hx : r.Valid l x) : Fintype.card J ≤ g.n 12000 := by
   obtain ⟨tag,h,hi⟩ := hx.tags
   let f : J → Fin l × Gal(K/ℚ) := fun j => (⟨tag j, (h j).1⟩, (x.f.reb j).slot.σ)
@@ -347,6 +379,7 @@ private lemma Valid.count (hx : r.Valid l x) : Fintype.card J ≤ g.n 12000 := b
     (by rates)
 
 variable [Nonempty A]
+
 /-- Sweep hypotheses. -/
 private theorem Valid.data_valid (hx : r.Valid l x) : (r.data x).Valid g where
   q_pos := r.q_pos
@@ -456,9 +489,11 @@ private theorem exists_sharp (r : Run s C D g ε) :
   obtain ⟨l,hl,_,⟨A,J,f,d,ne,fj,x,hx,rfl⟩,h⟩ := bottleneck _ _ _ _ h₀ hn
   have hc : r.Chosen l x := ⟨hx,hl,h⟩
   exact ⟨_,A,f,ne,_,_,hc.sharp⟩
+
 end Run
 
 open Filter
+
 private theorem eventual_bounds (s : Input K) (D : ℕ) : ∀ᶠ g in atTop, Bounds s D g := by
   filter_upwards [Rate.big_r (Fintype.card (Letter s.m)), Rate.big_r (finrank ℚ K),
     Rate.big_r |log s.band.lo|, Rate.big_r |log s.band.hi|,
@@ -472,4 +507,5 @@ theorem selection [IsGalois ℚ K] (s : Input K) (width : Width.API C.cost)
     with g b sw f
   obtain ⟨F,hF⟩ := f
   exact Run.exists_sharp ⟨F,hF,hD,hL,b,width,sw⟩
+
 end OAI.NumberTheory.Beal.Calibration.Tree

@@ -1,29 +1,42 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBProfile
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLGrid
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 import Mathlib.Tactic.NormNum
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SocketCharge
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut
+
 open Classical
+
 set_option exponentiation.threshold 6000
+
 variable {s : Scale}
+
 namespace Starter
+
 variable (A : Starter s)
+
 /-! ## Slab inputs  -/
 
 abbrev Field (n : Index s) := A.Key × (Slots n → A.Packet)
 abbrev Guess (n : Index s) := A.Field n × A.Vec
 
 variable (n : Index s)
+
 abbrev codec : Codec (A.Guess n) :=
   (A.data.key.prod (.pi fun _ => A.packetCodec)).prod (.pi fun _ => A.data.row.option)
+
 def job (g : A.Guess n) : A.Job := ⟨g.1.1, n, g.1.2⟩
+
 def lab (g : A.Guess n) : Terminals n → Bool := A.bits (A.job n g)
+
 def wt (g : A.Guess n) : ℤ :=
   if A.Pass (A.job n g) g.2 then A.weights (contents g.2) else 0
+
 private theorem slots_card : Nat.card (Slots n) ≤ packetLimit s := by
   rw [Nat.card_fin]; exact n.isLt
 
@@ -35,6 +48,7 @@ private theorem codec_fast : (A.codec n).Fast (width s) (s.B (10^1100)) := by
 
 private theorem guess_key : A.data.key.Easy (width s) (A.codec n).src 0 (fun g => g.1.1) :=
   (Codec.Easy.id (A.codec n)).fst.fst
+
 private theorem guess_packet (i : Slots n) :
     A.packetCodec.Easy (width s) (A.codec n).src 0 (fun g => g.1.2 i) :=
   (Codec.Easy.id (A.codec n)).fst.snd.apply i
@@ -175,6 +189,7 @@ theorem slabs :
     refine Finset.sum_eq_zero fun v _ => ite_eq_right fun e => ?_
     obtain ⟨h₁, h₂⟩ := A.bits_inj _ (k := k) (f := f) (k' := j.key) (f' := j.packets) e
     exact h (Prod.ext h₁ h₂)
+
 end Starter
 
 /-! ## The compressed stage  -/
@@ -185,6 +200,7 @@ structure Stage (A : Starter s) where
   C : Grammar.Compression s recutIndex 10000 S
 
 namespace Stage
+
 theorem obtain_stage (h : HasCompression) :
     ∃ T, ∀ (s : Scale), T ≤ s.T → ∀ A : Starter s, Nonempty (Stage A) := by
   obtain ⟨T, hT⟩ := h (10^1400) recutIndex 10000 (by decide)
@@ -194,8 +210,10 @@ theorem obtain_stage (h : HasCompression) :
   exact ⟨⟨S, spec, C⟩⟩
 
 variable {A : Starter s} (E : Stage A)
+
 abbrev kit (n : Index s) := E.C.kit n
 abbrev gate := E.C.costGate
+
 def bundle (p : A.Profile) : ℝ :=
   bundleValue (fun j : p => E.kit j.val.index) E.gate
     (fun j => A.bits j.val) (A.temperature p)
@@ -218,12 +236,16 @@ theorem value_near (x : s.Input) : Near (1/4) (A.val x) (E.value x) := by
 /-! ## Exposing the grammar executions inward of bundle value  -/
 
 abbrev State (j : A.Job) := (E.kit j.index).Cfg (A.bits j)
+
 def cost (p : A.Profile) (v : Jobs.Choices E.State p) :=
   ∑ j : p, (E.kit j.val.index).cost (v j).rows
+
 def Accept (p : A.Profile) (v : Jobs.Choices E.State p) :=
   E.gate.Accept (A.temperature p) (E.cost p v)
+
 def exponent (p : A.Profile) (v : Jobs.Choices E.State p) :=
   E.gate.exponent (A.temperature p) (E.cost p v)
+
 def term (p : A.Profile) (v : Jobs.Choices E.State p) : ℝ :=
   (2:ℝ) ^ E.exponent p v *
     ((∏ j : p, (E.kit j.val.index).weight (v j).rows : ℤ) : ℝ)
@@ -239,6 +261,7 @@ theorem bundle_eq (p : A.Profile) : E.bundle p = ∑ᶠ v : {v // E.Accept p v},
   simp only [bundle, bundleValue]
   rw [Starter.sum_mask]
   rfl
+
 end Stage
 
 /-!
@@ -264,20 +287,31 @@ libraries, with a huge number of workers, will still have fast
 def first (s : Scale) : Fin (tape s) := ⟨0, s.B_pos _⟩
 
 namespace Starter
+
 variable (A : Starter s)
+
 abbrev Worker := A.Key × Index s
 def worker (j : A.Job) : A.Worker := (j.key, j.index)
+
 def blank : A.Packet := (A.hot, ⟨0, Nat.zero_le _⟩)
+
 end Starter
 
 namespace Stage
+
 variable {A : Starter s} (E : Stage A)
+
 abbrev Tile := Σ n, (E.kit n).R
 abbrev ColorSpace := Σ n, (E.kit n).K
+
 def tileBit (t : E.Tile) := (E.kit t.1).bit t.2
+
 def label (t : E.Tile) := ((E.kit t.1).terminal t.2).map (terminal _).symm
+
 def slot (t : E.Tile) : Slots t.1 := (E.label t).elim 0 Prod.fst
+
 def position (t : E.Tile) := (E.label t).map Prod.snd
+
 theorem slot_position (t : E.Tile) (i : Slots t.1) (b : Fin (tape s)) :
     E.slot t = i ∧ E.position t = some b ↔
       (E.kit t.1).terminal t.2 = some (terminal _ (i, b)) := by
@@ -291,16 +325,20 @@ def Anchor (t : E.Tile) := E.position t = some (first s)
 /-- Flattened row codec domain, before checking decoration off anchor. -/
 abbrev Raw := (A.Key × E.Tile) × A.Packet
 def Allowed (r : E.Raw) := ¬ E.Anchor r.1.2 → r.2 = A.blank
+
 abbrev Row := {r // E.Allowed r}
+
 def key (r : E.Row) := r.val.1.1
 def tile (r : E.Row) := r.val.1.2
 def packet (r : E.Row) := r.val.2
 def tag (r : E.Row) : A.Worker := (E.key r, (E.tile r).1)
+
 def decorate (j : A.Job) (r : (E.kit j.index).R) : E.Row :=
   let t : E.Tile := ⟨j.index, r⟩
   ⟨((j.key, t), if E.Anchor t then j.packets (E.slot t) else A.blank), fun h => ite_eq_right h⟩
 
 def emit (j : A.Job) (v : E.State j) : Multiset E.Row := v.rows.map (E.decorate j)
+
 theorem emit_tagged (j : A.Job) (v : E.State j) : ∀ r ∈ E.emit j v, E.tag r = A.worker j := by
   intro r hr
   obtain ⟨_, _, rfl⟩ := Multiset.mem_map.mp hr
@@ -340,6 +378,7 @@ theorem faithful : Jobs.Faithful A.worker E.tag E.emit where
 /-! ## Reading fields off terminal records  -/
 
 variable {n : Index s}
+
 private theorem each {x : Terminals n → Bool} {V : Type} [Finite V] (f : V → (E.kit n).R)
     (h : (E.kit n).Valid x (Multiset.tab f)) (i : Slots n) (b : Fin (tape s)) :
     ∃! a : V, E.slot ⟨n, f a⟩ = i ∧ E.position ⟨n, f a⟩ = some b := by
@@ -390,15 +429,20 @@ After knitting, this enforces equality of all exposed and expected bits.
 
 abbrev Query (s : Scale) := Fin (tape s) × Bool
 abbrev Token (s : Scale) := Index s × Query s
+
 def addressEmb (n : Index s) : Slots n ↪ Index s := Fin.castLEEmb n.isLt
+
 def address (t : E.Tile) := addressEmb _ (E.slot t)
+
 def vote (z a : Bool) : ℤ := if z = a then 1 else 0
+
 def ballot (r : E.Row) (q : Query s) : ℤ :=
   (if E.position (E.tile r) = some q.1 then vote q.2 (E.tileBit (E.tile r)) else 0) -
   (if E.Anchor (E.tile r) then vote q.2 (A.word (E.key r) (E.packet r) q.1) else 0)
 
 def token (r : E.Row) (q : Token s) : ℤ :=
   if q.1 = E.address (E.tile r) then E.ballot r q.2 else 0
+
 private theorem token_jobs (j : A.Job)
     {x : Terminals j.index → Bool} {m : Multiset (E.kit j.index).R} (h : (E.kit j.index).Valid x m)
     (k : Index s) (b : Fin (tape s)) (z : Bool) :
@@ -421,6 +465,7 @@ private theorem token_jobs (j : A.Job)
     exact Finset.sum_congr rfl fun _ _ => by split <;> simp
 
 def TokensPass (m : Multiset E.Row) := ∀ q, Jobs.total (fun r => E.token r q) m ≤ 0
+
 theorem tokens_iff (j : A.Job) {x : Terminals j.index → Bool} {m : Multiset (E.kit j.index).R}
     (h : (E.kit j.index).Valid x m) : E.TokensPass (m.map (E.decorate j)) ↔ x = A.bits j := by
   constructor
@@ -446,17 +491,22 @@ def paint (d : E.Tile × Port × Bool) : E.ColorSpace :=
   if d.2.2 then c.1 else c.2
 
 abbrev Color := Set.range E.paint
+
 def socket (t : E.Tile) (p : Port) : Socket E.Color :=
   (Set.rangeFactorization E.paint (t,p,true), Set.rangeFactorization E.paint (t,p,false))
+
 def root (t : E.Tile) : ℤ :=
   if (E.kit t.1).terminal t.2 = some ⟨0, (E.kit t.1).pos⟩ then 1 else 0
+
 theorem root_nonneg (t : E.Tile) : 0 ≤ E.root t := by
   unfold root; split <;> decide
 
 abbrev roots := Jobs.total (fun r => E.root (E.tile r))
+
 abbrev Balanced := Bal (E.socket ∘ E.tile)
 
 variable {V : Type} [Fintype V]
+
 theorem bal_iff (g : V → E.Row) (f : V → (E.kit n).R) (he : ∀ a, E.tile (g a) = ⟨n, f a⟩) :
     E.Balanced (Multiset.tab g) ↔ Bal (E.kit n).sock (Multiset.tab f) := by
   rw [Balanced, Bal, Bal, sockets_tab, sockets_tab,
@@ -488,8 +538,11 @@ theorem structural (j : A.Job) (v : E.State j) :
 /-! ## Combining local checks  -/
 
 abbrev Local := Socket E.Color ⊕ Token s
+
 def check (r : E.Row) : E.Local → ℤ := Sum.elim (socketCharge (E.socket ∘ E.tile) r) (E.token r)
+
 def Good (m : Multiset E.Row) := ∀ c : E.Local, Jobs.total (fun r => E.check r c) m ≤ 0
+
 theorem good_iff (m : Multiset E.Row) : E.Good m ↔ E.Balanced m ∧ E.TokensPass m := by
   rw [Balanced, ← socketCharge_le_iff]
   simp [Good, Sum.forall, check, TokensPass, Jobs.total, Pi.multiset_sum_apply, Function.comp_def]
@@ -534,5 +587,7 @@ theorem decode (w : A.Worker) (m : Multiset E.Row) (hne : m ≠ 0)
   have bits := (E.tokens_iff j hx).mp (by rw [decorated]; exact ht)
   subst x
   exact ⟨j, rfl, ⟨_, hx⟩, decorated⟩
+
 end Stage
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut

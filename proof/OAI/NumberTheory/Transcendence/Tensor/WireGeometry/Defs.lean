@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 /-! # Geometry interface for finite wire metrics
@@ -13,12 +14,15 @@ ordinary and modular spectra.
 -/
 
 @[expose] public section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.WireGeometry
+
 /-- We work with closed sets of distance matrices and therefore state
 conditions as predicates on arbitrary matrices of reals. -/
 abbrev Distance (I : Type) := I → I → ℝ
 
 variable {I J : Type}
+
 /-- Pull a distance matrix back to an arbitrary list of sites. -/
 def Distance.pull (d : Distance J) (f : I → J) : Distance I := fun x y => d (f x) (f y)
 
@@ -70,4 +74,5 @@ structure Family where
     ∃ d' : Distance (Option I), good d' ∧ d'.pull some = d ∧
       Between d' (some a) (some b) none t
   laws : ∀ {I : Type} [Fintype I] [Nonempty I] {d : Distance I}, good d → WireLaws d
+
 end OAI.NumberTheory.Transcendence.Tensor.WireGeometry

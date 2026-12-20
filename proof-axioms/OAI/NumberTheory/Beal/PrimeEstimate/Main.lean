@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.PrimeEstimate.Desmooth
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.Analysis.SpecialFunctions.Sqrt
@@ -30,14 +31,19 @@ Roadmap (`OAI/NumberTheory/Beal/PrimeEstimate`):
 noncomputable section
 open Real Filter MeasureTheory Set
 open scoped Topology
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 abbrev P := Nat.Primes
 def lp (p : P) := log p.val
 def wt (p : P) := lp p / p.val
+
 lemma pp (p : P) : (0 : ℝ) < p.val := by exact_mod_cast p.property.pos
 lemma lp_pos (p : P) : 0 < lp p := log_pos (by exact_mod_cast p.property.one_lt)
 lemma wt_nonneg (p : P) : 0 ≤ wt p := div_nonneg (lp_pos p).le (pp p).le
+
 def e (t : ℝ) := th t * exp (-t) - 1
+
 lemma e_ii (a b : ℝ) : IntervalIntegrable e volume a b :=
   ((th_mono.intervalIntegrable.mul_continuousOn
     (continuous_id'.neg.rexp.continuousOn)).sub intervalIntegrable_const)
@@ -77,7 +83,9 @@ lemma cum {x : ℝ} (hx : 0 ≤ x) : ∑ p ∈ primes x, wt p = x + 1 + e x + �
 
 def δ (d t : ℝ) := exp (-d * √t)
 def major (d t : ℝ) := δ d t * (d / (4 * √t))
+
 lemma delta_cont (d : ℝ) : Continuous (δ d) := by unfold δ; fun_prop
+
 lemma majorant :
     ∃ d, 0 < d ∧ ∀ᶠ t in atTop,
       0 < t ∧ |e t| ≤ major d t ∧ |e t| ≤ δ d t / 2 := by
@@ -108,6 +116,7 @@ lemma majorant :
   linarith
 
 def interval (x y : ℝ) := primes y \ primes x
+
 lemma interval_mem {x y : ℝ} {p : P} : p ∈ interval x y ↔ lp p ≤ y ∧ x < lp p := by
   rw [interval,Finset.mem_sdiff,mem_primes,mem_primes,not_le]
   rfl
@@ -143,6 +152,7 @@ lemma mertens_interval :
 
 lemma wt_mono {s t : Finset P} (h : s ⊆ t) : ∑ p ∈ s, wt p ≤ ∑ p ∈ t, wt p :=
   Finset.sum_le_sum_of_subset_of_nonneg h (fun p _ _ => wt_nonneg p)
+
 lemma mertens :
     ∃ d, 0 < d ∧ ∀ᶠ x : ℝ in atTop, ∀ y : ℝ, x ≤ y → ∀ s : Finset P,
       (∀ p, x < lp p → lp p < y → p ∈ s) →
@@ -184,4 +194,5 @@ public theorem result : Result where
       (fun p hp hq => (hq.not_ge (hn p hp)).elim) (by simp))).1
     simp [y, δ] at he
     nlinarith [sqrt_pos.2 hx]
+
 end OAI.NumberTheory.Beal.PrimeEstimate

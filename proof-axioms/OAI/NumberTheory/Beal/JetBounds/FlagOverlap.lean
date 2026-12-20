@@ -1,22 +1,32 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.JetBounds.OverlapDescent
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Jets
+
 namespace FlagOverlap
 open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
 open ScaledModel (overlapCoords)
+
 variable {c : Cut} {d : ℝ}
+
 /-! ## Supply above the basal height -/
 
 section
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y : ι → Type} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
 variable {P Q : BProbe L c.J X} {G : BProbe L c.J Y} {x : W.Val X}
+
 def Gets (W : World L) (c : Cut) (d : ℝ) (P : BProbe L c.J X) (x : W.Val X) : Prop :=
   W.Has ((P.raw.shift (up d)).focus c.I 0) x
+
 theorem Gets.mono (hx : Gets W c d P x) (h : Q ≤ P) : Gets W c d Q x :=
   World.Has.mono hx (Probe.focus_mono c.le (Probe.shift_le_shift_iff.mpr h))
+
 theorem gets_sup : Gets W c d (P ⊔ Q) x ↔ Gets W c d P x ∧ Gets W c d Q x := by
   unfold Gets
   rw [raw_sup, Probe.shift_sup, Probe.focus_sup _ _ _ c.le, World.has_sup]
@@ -49,8 +59,10 @@ theorem gets_cool (hd : 0 ≤ d) (hx : Gets W c d ⊥ x)
 
 variable {K : Type} [Field K] [NumberField K]
 variable {α : Type} {x : α → W.Val (fun _ => 𝓞 K)}
+
 def reduceTuple (n : ℕ) (W : World L) (x : α → W.Val (fun _ => 𝓞 K)) :
     W.Val (fun _ => α → ModO K n) := fun i w j => modO n (x j i w)
+
 theorem basal [Finite α] (hx : ∀ i, W.HasTapMod c d 0 (x i)) (n : ℕ) [NeZero n] :
     Gets W c d ⊥ (reduceTuple n W x) :=
   gets_bot.mpr ((World.has_mask_pi (X := (fun _ _ => ModO K n)) c.le _).mpr fun i =>
@@ -63,15 +75,19 @@ theorem gets_lower [Finite α] {n m : ℕ} [NeZero m] [NeZero n]
   rw [gets_pull hd (basal hx n)]
   exact iff_of_eq (congrArg (Gets W c d P)
     (funext fun i => funext fun w => lower_modO h i (fun j => x j i w)))
+
 end
 
 open OAI.NumberTheory.Transcendence.Arith Profile
+
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 variable {P : Prism v.resPrime K} {b : Budget v.resPrime}
 variable {T : Frame L.series P b}
+
 variable {s : Spectral.Input K}
 variable {A U : ℝ} {x : overlapCoords s → W.Val (fun _ => 𝓞 K)}
+
 /-! ## Taps -/
 
 theorem gets_listen (hd : 0 ≤ d) (hx : ∀ i, W.HasTapMod c d 0 (x i)) {t : ℝ} (ht : 0 ≤ t)
@@ -119,6 +135,7 @@ theorem by_marker [Profiles] (h : Ready T) (hd : 0 ≤ d) (hu : 0 ≤ U)
   obtain ⟨ho,hc⟩ := (Strip.le_rect (b := b) (D := s.band) hu).mp le_rfl
   refine T.jet_mono _ _ _ (ho.le fun r hr => (hc r (s.band.mem_pos hr)).trans ?_)
   simp [Strip.cool_apply, hd, hs.of_mem, hr, add_sub_cancel_left]
+
 end FlagOverlap
 
 open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
@@ -127,8 +144,11 @@ variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 variable {P : Prism v.resPrime K} {b : Budget v.resPrime}
 variable {T : Frame L.series P b} {x y : W.Val (fun _ => 𝓞 K)}
+
 section
+
 variable [Profiles] {s : Spectral.Input K}
+
 set_option maxHeartbeats 800000 in
 theorem Ready.leafPack [IsGalois ℚ K] {g : Strip b} {t : ℝ}
     (h : Ready T) (a : Marker.Active s P 1 g t (1/2) (by norm_num)) (I : Sector) :
@@ -153,11 +173,14 @@ theorem Ready.leafPack [IsGalois ℚ K] {g : Strip b} {t : ℝ}
   · have hle := Finset.le_sup (f := fun σ => (T.jet I (branch v 0 σ) 1 g).pull
       (T.entry (s.slot σ))) (Finset.mem_univ τ)
     exact (has_pull.mp (hp.mono (raw_mono hle))).2
+
 end
 
 variable [Profiles] {s : Spectral.Input K}
+
 open ScaledModel (overlapCoords)
 open FlagOverlap
+
 theorem flagOverlap [IsGalois ℚ K] (lower : Lower K)
     (s : Spectral.Input K) (v : FinPlace K) (A : ℝ) (hA : (s.flag v).w/2 ≤ A) :
     ∃ loss : ℝ, 0 ≤ loss ∧
@@ -205,4 +228,5 @@ theorem flagOverlap [IsGalois ℚ K] (lower : Lower K)
     exact (via hx).mpr (by_marker (T := T) ⟨hk, hr⟩ hd hu size hx hf)
   · intro W x hx hc ha hb
     exact (via hx).mpr (by_taps hd hu hA hx hc ha hb)
+
 end OAI.NumberTheory.Beal.Jets

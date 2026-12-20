@@ -1,11 +1,14 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
+
 import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
 public noncomputable section
 open NumberField
 open scoped BigOperators
+
 namespace OAI.NumberTheory.Beal
 open Cone WindowPrice
+
 lemma expect_pi_eval {ι : Type*} [Fintype ι] {X : ι → Type*}
     [∀ i, Fintype (X i)] [∀ i, Nonempty (X i)] [Fintype (∀ i, X i)] (i : ι) (f : X i → ℝ) :
     𝔼 x : (∀ i, X i), f (x i) = 𝔼 y, f y := by
@@ -25,6 +28,7 @@ lemma expect_log_le {ι : Type*} [Fintype ι] [Nonempty ι] {f : ι → ℝ} (hf
 
 namespace Angle
 variable (g : Angle) (D : Band)
+
 lemma leaf_scale (c : ℝ) (hc : 0 < c) : g.leaf (D.scale c hc) = (g.leaf D).scale c hc := by
   ext <;> simp <;> ring
 
@@ -41,14 +45,17 @@ lemma leaf_len_le : (g.leaf D).len ≤ D.len + 3 * g.η := by
   apply (Real.log_le_sub_one_of_pos (div_pos h l)).trans
   rw [sub_le_iff_le_add, div_le_iff₀ l]
   nlinarith [g.small, g.pos]
+
 end Angle
 
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A : Type}
+
 lemma Leaf.width_nonneg (R : Leaf K q) : 0 ≤ R.width := by
   exact div_nonneg (Real.log_nonneg (by exact_mod_cast Fintype.card_pos)) (by positivity)
 
 namespace Packet
 variable (P : Packet K q A) [Fintype A]
+
 lemma marker_pure (a : A) (s : Slot K) (h : ℝ) : (P.marker a s h).Pure := by
   simp [marker, Test.Pure, markerWin, Win.marker]
 
@@ -67,7 +74,9 @@ lemma taps_taps (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ) : (P.taps B 
 
 lemma markers_add (s t : A → Multiset (Slot K)) (h : ℝ) :
     P.markers (s+t) h = P.markers s h + P.markers t h := by simp [markers, Finset.sum_add_distrib]
+
 @[simp] lemma markers_zero (h : ℝ) : P.markers 0 h = 0 := by simp [markers]
+
 @[simp] lemma scale_marker (a : A) (s : Slot K) (h : ℝ) (g : ℝ) :
     (P.marker a s h).scale g = P.marker a s (g*h) := by simp [marker, Test.win]
 
@@ -118,5 +127,6 @@ lemma fee_marker_le (a : A) (s : Slot K) (h : ℝ) {ε : ℝ} (sh : (P.leaf a).S
   refine (div_le_div_of_nonneg_right (expect_log_le hW) (by norm_num)).trans ?_
   unfold W
   rwa [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty]
+
 end Packet
 end OAI.NumberTheory.Beal

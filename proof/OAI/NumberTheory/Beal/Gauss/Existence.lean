@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
@@ -13,10 +14,15 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Global
 public import OAI.NumberTheory.Beal.Gauss.Mirror
 import OAI.NumberTheory.Beal.Gauss.Dominance
 import OAI.NumberTheory.Beal.Gauss.Descent
+
 noncomputable section
+
 namespace OAI.NumberTheory.Beal.Gauss
+
 section
+
 open Filter Topology Set
+
 private theorem generic {X I : Type} [TopologicalSpace X] {f : I → X} (hf : DenseRange f) (x : X) :
     ∃ u : Ultrafilter I, Tendsto f u (𝓝 x) ∧
       ∀ s, IsOpen s → Dense s → ∀ᶠ i in u, f i ∈ s := by
@@ -41,6 +47,7 @@ private theorem generic {X I : Type} [TopologicalSpace X] {f : I → X} (hf : De
     (hu ⟨s, ho, hd⟩).eventually eventually_mem_nhdsWithin⟩
 
 variable {ν ι : Type}
+
 private theorem dense_neq {d d' : ν →₀ ℕ} (hne : d ≠ d') (c c' : ℝ)
     {e : ν → ι} (he : Function.Injective e) :
     Dense {x | wt d (x ∘ e) + c ≠ wt d' (x ∘ e) + c'} := by
@@ -64,6 +71,7 @@ private theorem dense_neq {d d' : ν →₀ ℕ} (hne : d ≠ d') (c c' : ℝ)
   exact ⟨x,hx,h⟩
 
 variable {A : Type} [Field A] {I : Type}
+
 public structure Orthogonal (v : AbsoluteValue A ℝ) (u : Filter I)
     (x : I → ν → A) (w : ν → ℝ) : Prop where
   variable_lim (j : ν) : Tendsto (fun i => v (x i j)) u (𝓝 (Real.exp (w j)))
@@ -118,13 +126,18 @@ public theorem orthogonal_eval (v : AbsoluteValue A ℝ) (hv : IsNonarchimedean 
   rw [hv.apply_sum_eq_of_lt (term i) v.map_neg (Finset.mem_univ t)
     (fun s _ h => lt_of_le_of_ne (ht s) (hdist t s h.symm hp).symm)]
   exact hi.trans_le (ht d)
+
 end
 
 section
+
 open Filter Topology Matrix
+
 variable {A : Type} [Field A] {v : AbsoluteValue A ℝ}
+
 section
 variable {D : Type} [Fintype D] [DecidableEq D]
+
 private theorem det_row {M : Matrix D D A} (h : IsUnit M.det) (d : D) (x : D → A) :
     (M.updateRow d x).det = (∑ k, x k * M⁻¹ k d) * M.det := by
   let c := x ᵥ* M⁻¹
@@ -180,10 +193,12 @@ private theorem matrix {S : Set (D → A)} {r : D → ℝ} (hr : ∀ d, 0 < r d)
   rw [det_row hd, map_mul] at hle
   exact ((div_lt_iff₀' ht0).mp hm).not_ge
     ((mul_le_mul_of_nonneg_right hpos.le (v.nonneg _)).trans hle)
+
 end
 
 open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 variable {ν I X : Type} {u : Filter I} {x : I → ν → A} {w : ν → ℝ}
+
 public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
     (h : Orthogonal v u x w) (p : PlanePrice v)
     {L : Layout Plane X} {s : Finset Plane} (hs : s.Nonempty) (hL : L.supp ⊆ s)
@@ -230,12 +245,16 @@ public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
     exact logBot_mono (v.nonneg _) ((le_div_iff₀' (Real.exp_pos _)).mpr (hinv d' j))
   rw [Fintype.card_coe] at bound
   linarith only [bound]
+
 end
 
 section
+
 open Filter Topology Cone OAI.NumberTheory.ExtendedRiemannHypothesis
 open OAI.NumberTheory.Transcendence.Tensor
+
 variable {ν A B : Type} [Field A] [Field B]
+
 /-- Compose a ring model with passage to fractions. -/
 private theorem model_fraction {I R : Type} [CommRing R] [IsDomain R]
     [Algebra R B] [IsFractionRing R B] (u : Ultrafilter I) (eval : I → R →+* A)
@@ -263,6 +282,7 @@ private theorem model_fraction {I R : Type} [CommRing R] [IsDomain R]
 
 open MvPolynomial
 section
+
 private theorem poly_upper (w : ν → ℝ) (f : A → ℝ) (P : MvPolynomial ν A) :
     ∃ b : ℝ, ∀ {v : AbsoluteValue A ℝ} (_h : ∀ c, v c ≤ f c)
       {I : Type} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
@@ -301,6 +321,7 @@ private theorem poly_lower (w : ν → ℝ) (f : A → ℝ) {P : MvPolynomial ν
   rwa [expand (P := P) (D := P.support) (fun _ => id)]
 
 variable [Algebra (MvPolynomial ν A) B] [IsFractionRing (MvPolynomial ν A) B]
+
 private theorem fraction_upper (w : ν → ℝ) (f : A → ℝ) (y : B) :
     ∃ b : ℝ, ∀ {v : AbsoluteValue A ℝ} (_h : ∀ c, v c ≤ f c)
       {I : Type} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
@@ -320,20 +341,25 @@ private theorem fraction_upper (w : ν → ℝ) (f : A → ℝ) (y : B) :
   rw [rel,hp,hq] at hk
   rw [hk,map_mul] at hi
   exact (le_div_iff₀ hc0).mpr ((mul_le_mul_of_nonneg_left hj.le (v.nonneg _)).trans hi)
+
 end
 
 private abbrev Vars := ℝ × ℕ
+
 private def radius : Vars → ℝ := fun j => -j.1
 
 section
 variable [Algebra (MvPolynomial Vars A) B]
+
 private def arena : Arena A B :=
   ⟨(algebraMap (MvPolynomial Vars A) B).comp C,
    fun s n => algebraMap (MvPolynomial Vars A) B (X (s,n))⟩
 
 private def label [Finite ν] (w : ν → ℝ) (j : ν) : Vars := (w j, Arena.num ν j)
+
 private theorem label_inj [Finite ν] (w : ν → ℝ) : Function.Injective (label w) :=
   fun _ _ h => (Arena.num ν).injective (congrArg Prod.snd h)
+
 private theorem arena_eval [Finite ν] (w : ν → ℝ) (P : MvPolynomial ν A) :
     arena.eval w P = algebraMap _ B (rename (label w) P) := by
   have : arena.eval w = (algebraMap _ B).comp (rename (R := A) (label w)).toRingHom := by
@@ -343,6 +369,7 @@ private theorem arena_eval [Finite ν] (w : ν → ℝ) (P : MvPolynomial ν A) 
   rw [this]; rfl
 
 variable [IsFractionRing (MvPolynomial Vars A) B]
+
 private theorem extending : Extending (arena : Arena A B) := by
   let a : Arena A B := arena
   intro f
@@ -389,15 +416,18 @@ private theorem extending : Extending (arena : Arena A B) := by
   change Q.real L (a.emb ∘ _) - _ ≤ _
   rw [eq]
   simpa only [map_neg,sub_eq_add_neg] using hxe.interpolate P hs hL hD hd conv
+
 end
 
 public theorem exists_extending (A : Type) [Field A] [CharZero A] :
     ∃ (B : Type) (_ : Field B) (_ : CharZero B) (a : Arena A B), Extending a :=
   ⟨FractionRing (MvPolynomial Vars A), inferInstance, inferInstance, arena, extending⟩
+
 end
 
 open Cone OAI.NumberTheory.Transcendence.Arith Filter Topology
 open scoped BigOperators
+
 variable {K A ν X : Type} [Field K] [NumberField K] [Field A]
     {i : K →+* A} {S : System i} [Fintype X] [Nonempty X] {T : Trial A ν X}
 
@@ -406,6 +436,7 @@ variable [Costs] (hs : Core S) [Finite ν]
   {J : Type} [Fintype J] [Nonempty J] {sign : J → ν → Bool} {d : Params K ν} {M : (K →+* ℂ) → ℝ}
 
 include hs
+
 private theorem empirical_pf (h : T.Arch i d.radius M sign) :
     PolynomialFormula S d (fun σ => M σ + T.dim) (T.price S.arena) (S.coldPrice T d.w) := by
   refine pf_eps (fun ε σ => (1+ε) * M σ + T.dim) (fun σ => ?_) ?_
@@ -435,6 +466,7 @@ end
 
 section
 variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
+
 private theorem torus_bound (P : MvPolynomial ν A) :
     ∃ c, ∀ σ : A →+* ℂ, ∀ z : ν → ℂ, (∀ j, ‖z j‖ = 1) →
       ‖MvPolynomial.eval₂Hom σ z P‖ ≤ Real.exp c := by
@@ -457,6 +489,7 @@ private theorem uniform (i : K →+* A) (T : Trial A ν X) :
   exact (hB (x,k) σ z (by simpa using hz)).trans (Real.exp_le_exp.mpr (hc ⟨_,rfl⟩))
 
 variable [Costs]
+
 private theorem bound [Finite ν] (hs : Core S) (T : Trial A ν X) (v : FinPlace K) :
     ∃ C, ∀ w t, 0 < t → S.mean v t (S.loss T w) ≤ t * C := by
   obtain ⟨c,hc⟩ := uniform i T
@@ -479,6 +512,7 @@ private theorem valid (hs : Core S) : S.Valid where
   pf := by
     intro ν X _ _ _ T w V t ht M w₁ w₂ q hq J _ _ sign h
     exact empirical_pf (d := ⟨V,_,ht,w,w₁,w₂,q,hq⟩) hs h
+
 end
 
 public theorem existence (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.NoCrossing)
@@ -488,4 +522,5 @@ public theorem existence (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.No
   obtain ⟨B,_,_,a,e⟩ := exists_extending A
   obtain ⟨S,hs⟩ := core_of_prices h e i
   exact ⟨S, valid hs⟩
+
 end OAI.NumberTheory.Beal.Gauss

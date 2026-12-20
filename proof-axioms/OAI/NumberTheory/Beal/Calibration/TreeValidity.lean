@@ -3,19 +3,27 @@
 The one-letter increment uses Mathlib's quadratic estimate for the exponential.
 -/
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.TreePrice
+
 import OAI.NumberTheory.Beal.Rate.Tactic
+
 public section
 noncomputable section
 set_option autoImplicit false
+
 namespace OAI.NumberTheory.Beal.Calibration.Tree
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
+
 variable {K : Type} [Field K] [NumberField K]
 variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
 variable {A J : Type} {l : ℕ}
+
 section Moment
+
 variable {A' : Type} [Fintype A] [Nonempty A] [Fintype A'] [Nonempty A']
+
 private theorem mgf_product (f : A → ℝ) (h : A' → ℝ) :
     mgf g (fun i : A × A' => f i.1 + h i.2) = mgf g f * mgf g h := by
   unfold mgf
@@ -53,9 +61,11 @@ theorem mgf_tail {f : A → ℝ} (hl : (l:ℝ) ≤ g.r 10000) (h : mgf g f ≤ e
   refine le_trans (mul_le_mul_of_nonneg_left h (exp_pos _).le) ?_
   rw [← exp_add]
   exact (g.exp_le_r (by rates)).trans (by rates)
+
 end Moment
 
 namespace Run
+
 theorem valid_root (r : Run s C D g ε) : r.Valid 0 r.root where
   level := Nat.zero_le _
   sound := Frame.sound_root ..
@@ -69,12 +79,14 @@ theorem valid_root (r : Run s C D g ε) : r.Valid 0 r.root where
 
 private theorem deviation {x y b : ℝ} (hx : |x - b| ≤ l * g.r 1)
     (hy : |y| ≤ g.r 1) : |x + y - b| ≤ (↑(l+1 : ℕ) : ℝ) * g.r 1 := by grind
+
 lemma ix_step {n : ℕ} (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l)) {m : ℕ} (i : Letter m) :
     n + inc i ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * (l+1)) := by
   have : inc i ≤ 2 := by cases i <;> simp [inc]
   grind
 
 variable {r : Run s C D g ε} {x : Node K A J} [Fintype A] [DecidableEq A]
+
 theorem Valid.erase (hx : r.Valid l x) : r.Valid l x.erase := {
   hx with
   sound := x.f.sound_erase hx.sound
@@ -113,5 +125,6 @@ theorem Valid.child [Fintype J] [Nonempty A] (hx : r.Valid l x)
       · exact ((hb j).1.ne (congrArg Prod.fst h)).elim
       · exact ((hb k).1.ne (congrArg Prod.fst h.symm)).elim
       · exact congrArg Sum.inr (congrArg Prod.snd h)
+
 end Run
 end OAI.NumberTheory.Beal.Calibration.Tree

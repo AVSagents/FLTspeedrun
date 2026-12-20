@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Wick
 public import Mathlib.RingTheory.PowerSeries.WellKnown
 public import Mathlib.Order.Filter.Finite
@@ -10,10 +11,13 @@ Part of the shifted crossing proof.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
+
 open Finset Filter LaurentPolynomial
 open PowerSeries hiding C
 open scoped Polynomial PowerSeries
+
 -- Fermion/WickKernel
 /-! # Integral expansions of the fermionic contraction kernel
 
@@ -33,6 +37,7 @@ def forwardKernel (k : ℕ) : ℤ → ℤ
 
 /-- The expansion at infinity of the same rational function. -/
 def reverseKernel (k : ℕ) (s : ℤ) : ℤ := (-1)^k * forwardKernel k (-s-k)
+
 theorem forwardKernel_succ_nat (k n : ℕ) : forwardKernel (k+1) n = ((k+n).choose k : ℤ) := by
   simp [forwardKernel, invOneSubPow_val_succ_eq_mk_add_choose]
 
@@ -44,14 +49,14 @@ theorem differentiated_kernel (r i j : ℕ) :
   by_cases h : j ≤ r
   · obtain ⟨t,rfl⟩ := Nat.exists_eq_add_of_le h
     rw [Nat.cast_add, add_sub_cancel_left, forwardKernel_succ_nat]
-    have hn := Nat.choose_mul (n := i+j+t) (k := i+j) (s := i) (by omega)
-    rw [show i+j+t-i = j+t by omega, Nat.add_sub_cancel_left] at hn
+    have hn := Nat.choose_mul (n := i+j+t) (k := i+j) (s := i) (by lia)
+    rw [show i+j+t-i = j+t by lia, Nat.add_sub_cancel_left] at hn
     rw [negativeChoose,kernelNumerator,mul_assoc,mul_assoc]
     congr 1
     exact_mod_cast (by simpa [add_assoc, add_comm, add_left_comm, mul_comm] using hn.symm :
       (j+t+i).choose i * (j+t).choose j = (i+j).choose i * (i+j+t).choose (i+j))
-  · rw [Nat.choose_eq_zero_of_lt (by omega : r < j)]
-    have he : (r : ℤ)-j = .negSucc (j-r-1) := by omega
+  · rw [Nat.choose_eq_zero_of_lt (by lia : r < j)]
+    have he : (r : ℤ)-j = .negSucc (j-r-1) := by lia
     simp [he, forwardKernel]
 
 theorem kernel_zero_equal : forwardKernel 0 = reverseKernel 0 := by
@@ -63,7 +68,7 @@ theorem kernel_unit (s : ℤ) : forwardKernel 1 s - reverseKernel 1 s = 1 := by
   have h (t : ℤ) : forwardKernel 1 t = if t < 0 then 0 else 1 := by
     cases t <;> simp [forwardKernel, invOneSubPow]
   rw [reverseKernel, h, h]
-  split_ifs <;> omega
+  split_ifs <;> lia
 
 -- Fermion/WickApproximation
 /-! # Stabilization of products of truncated fermionic kernels
@@ -92,6 +97,7 @@ def PoleApprox (rev : Bool) (k : ℕ) (c : ℤ) (p : ℕ → LaurentPolynomial �
     ∀ n : ℕ, ∀ᶠ N in atTop, (P N).coeff n = c * forwardKernel k n
 
 namespace PoleApprox
+
 theorem constant (rev : Bool) (c : ℤ) : PoleApprox rev 0 c (fun _ ↦ LaurentPolynomial.C c) := by
   refine ⟨fun _ ↦ Polynomial.C c, fun N ↦ ?_, fun n ↦ Eventually.of_forall fun N ↦ ?_⟩
   · cases rev <;> simp [poleEmbed]
@@ -111,6 +117,7 @@ theorem mul {rev : Bool} {k l : ℕ} {c d : ℤ} {p q : ℕ → LaurentPolynomia
   change _ = (c*d)*coeff n (invOneSubPow ℤ (k+l)).val
   rw [invOneSubPow_add, Units.val_mul, PowerSeries.coeff_mul, Finset.mul_sum]
   grind [Finset.sum_congr, forwardKernel]
+
 end PoleApprox
 
 /-- Clearing lowers the pole order in either chart. The witness in both cases is
@@ -186,7 +193,7 @@ theorem poleApprox_contractionPolynomial (rev : Bool) (i j : ℕ) :
   let d := if rev then i else j
   let u (r : ℕ) := kernelNumerator i j * forwardKernel (i+j+1) ((r:ℤ)-d)
   have hu (r : ℕ) (h : r < d) : u r = 0 := by
-    have ht : (r:ℤ)-d = .negSucc (d-r-1) := by omega
+    have ht : (r:ℤ)-d = .negSucc (d-r-1) := by lia
     simp [u, ht, forwardKernel]
   refine ⟨fun N ↦ ∑ r ∈ range N, Polynomial.monomial (r-d) (u r), fun N ↦ ?_, fun n ↦ ?_⟩
   · dsimp only
@@ -221,7 +228,7 @@ theorem poleApprox_contractionPolynomial (rev : Bool) (i j : ℕ) :
     · intro r hr hne
       by_cases h : r < d
       · simp [hu r h]
-      · simp [Polynomial.coeff_monomial, show r-d ≠ n by omega]
+      · simp [Polynomial.coeff_monomial, show r-d ≠ n by lia]
 
 -- Fermion/WickMatchingApprox
 /-! # Laurent approximations for individual Wick matchings
@@ -234,6 +241,7 @@ Unmatched fields retain their positive doubled energy.
 
 /-- Doubled energy of a word of differentiated fields. -/
 def wordWeight (l : List FieldLabel) : ℕ := (l.map (fun x ↦ 2 * x.2 + 1)).sum
+
 private theorem wordWeight_erase (r : List FieldLabel) (j : Fin r.length) :
     wordWeight (r.eraseIdx j.val) + (2 * r[j.val].2 + 1) = wordWeight r := by
   rw [add_comm]
@@ -241,6 +249,7 @@ private theorem wordWeight_erase (r : List FieldLabel) (j : Fin r.length) :
     ((List.getElem_cons_eraseIdx_perm j.isLt).map (fun x ↦ 2 * x.2 + 1)).sum_eq
 
 namespace Matching
+
 theorem weightPoleApprox (l r : List FieldLabel) (p : Matching l r)
     (hl : ∀ f ∈ l, f.1 = false) (hr : ∀ g ∈ r, g.1 = true) :
     ∃ k, 2 * k + wordWeight p.residual = wordWeight l + wordWeight r ∧
@@ -257,18 +266,19 @@ theorem weightPoleApprox (l r : List FieldLabel) (p : Matching l r)
     · obtain ⟨k, hk, h⟩ := ih r p ht hr
       refine ⟨k, ?_, h⟩
       simp only [residual, wordWeight, List.map_cons, List.sum_cons] at *
-      omega
+      lia
     · obtain ⟨k, hk, h⟩ := ih _ p ht (fun y hy ↦ hr y (List.mem_of_mem_eraseIdx hy))
       refine ⟨x.2 + r[j.val].2 + 1 + k, ?_, fun rev => ?_⟩
       · have h' := wordWeight_erase r j
         simp only [residual, wordWeight, List.map_cons, List.sum_cons] at *
-        omega
+        lia
       have hpair := poleApprox_contractionPolynomial rev x.2 r[j.val].2
       rw [show (false, x.2) = x by rw [← hl _ List.mem_cons_self],
           show (true, r[j.val].2) = r[j.val] by rw [← hr _ (List.getElem_mem j.isLt)]] at hpair
       have hs := PoleApprox.constant rev (((-1:ℤ)^l.length) * ((-1:ℤ)^j.val))
       simpa only [weight, Nat.zero_add, map_mul, map_pow, map_neg, map_one, mul_assoc]
         using (hs.mul hpair).mul (h rev)
+
 end Matching
 
 /-- Once the cleared difference vanishes coefficientwise, each fixed residual
@@ -298,7 +308,7 @@ theorem Matching.eventually_clear_term {l r : List FieldLabel} (p : Matching l r
   simp only [Bool.false_eq_true, ↓reduceIte] at hf hg
   by_cases hp : p.residual = []
   · rw [hp, show wordWeight [] = 0 from rfl] at hk
-    rw [show k = 1+L by omega] at hf hg
+    rw [show k = 1+L by lia] at hf hg
     filter_upwards [(hf.clear 1 _).coeff s, (hg.clear 1 _).coeff s] with N h₁ h₂
     by_cases h : α = β
     · simp [hp, mixedNormal, h, h₁, h₂, ← mul_sub, kernel_unit]
@@ -307,7 +317,7 @@ theorem Matching.eventually_clear_term {l r : List FieldLabel} (p : Matching l r
       cases he : p.residual
       · exact (hp he).elim
       · simp [wordWeight]
-    obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le (show k ≤ L by omega)
+    obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le (show k ≤ L by lia)
     simp only [List.isEmpty_iff, hp, ↓reduceIte, zero_mul, hn, add_comm k n, pow_add]
     have hc (t : ℤ) : ∀ᶠ N in atTop, ((1-T 1)^k * (p.weight (contractionPolynomial N) -
         p.weight (fun x y ↦ -contractionPolynomial N y x))).coeff t = 0 := by
@@ -343,4 +353,5 @@ theorem coeff_clear_pow_multiplier (f : LaurentPolynomial ℤ) (L : ℕ) (s : �
   change (AddMonoidAlgebra.single 0 (multiplier L a) * (AddMonoidAlgebra.single (a:ℤ) 1 * f)).coeff
     s = _
   simp only [AddMonoidAlgebra.coeff_single_mul_apply, one_mul, neg_zero, zero_add, sub_eq_neg_add]
+
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion

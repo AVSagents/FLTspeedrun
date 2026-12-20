@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
@@ -9,12 +10,17 @@ average cost for two ways of moving the sites back.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
+
 open Tensor
 open scoped Classical
+
 open Filter Topology
 open scoped Pointwise
+
 variable {K S S' I X : Type} [Field K]
+
 lemma AsymptoticSpan.unmap {x : Obj K S} {i : S → S'} {f : S' → S}
     {Y : Set (Obj K S')} {Z : Set (Obj K S)}
     (h : AsymptoticSpan (Obj.map i x) Y) (hi : Function.LeftInverse f i)
@@ -85,6 +91,7 @@ lemma balance {k m : ℕ} (hk : 0 < k) (w : Fin (k*m) → ℝ) (b M : ℝ) (hw :
   exact d.trans (add_le_add h le_rfl)
 
 section
+
 variable [Fintype I] [Nonempty I] (p : Price K S)
   (i : S → S') (f : I → S' → S) (hf : ∀ j, Function.LeftInverse (f j) i)
   (t : I → ℝ) (ht : ∀ j, 0 ≤ t j) (hone : ∑ j, t j = 1)
@@ -97,6 +104,7 @@ lemma some_le_average (c : I → ℝ) : ∃ j, c j ≤ ∑ l, t l * c l := by
     _ ≤ _ := Finset.sum_le_sum (fun _ _ => mul_le_mul_of_nonneg_left (hj _) (ht _))⟩
 
 include hf ht hone
+
 /-- Core consistency proof. -/
 lemma stretch_bound (A : Menu K S) (Y : Menu K S') (b : ℝ)
     (hb : ∀ y ∈ Y, ∑ j, t j * p (Obj.map (f j) y) ≤ b) (h : Menu.R (Menu.map i A) Y) :
@@ -180,6 +188,7 @@ lemma stretch_finite [Finite S'] :
   · simp [z]
   rw [← q.pay_single z]
   exact hb _ _ (up z)
+
 end
 
 lemma stretch [Finite S'] (p : Price K S) (i : S → S') (f g : S' → S)
@@ -190,4 +199,5 @@ lemma stretch [Finite S'] (p : Price K S) (i : S → S') (f g : S' → S)
   simpa [Fintype.sum_bool] using stretch_finite p i (fun b : Bool => cond b f g)
     (by rintro (_|_); exact hg; exact hf) (fun b => cond b (1-t) t)
     (by rintro (_|_); exact ht.1; exact sub_nonneg.mpr ht.2) (by simp)
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

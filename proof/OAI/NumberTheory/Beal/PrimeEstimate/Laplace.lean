@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.NumberTheory.LSeries.SumCoeff
 import Mathlib.Analysis.Calculus.ParametricIntegral
 
@@ -10,14 +11,19 @@ its logarithmic derivative somewhat in parallel.
 -/
 
 @[expose] public noncomputable section
+
 open MeasureTheory Complex Set Filter Asymptotics
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 def lap (f : ℝ → ℝ) (s : ℂ) : ℂ := ∫ x : ℝ in Ioi 0, (f x : ℂ) * exp (-s*x)
+
 structure Growth (f : ℝ → ℝ) (a C : ℝ) : Prop where
   meas : Measurable f
   bound : ∀ x, 0 ≤ x → |f x| ≤ C * Real.exp (a*x)
 
 variable {f g : ℝ → ℝ} {a C D : ℝ} {s : ℂ}
+
 lemma Growth.nonneg (h : Growth f a C) : 0 ≤ C := by
   simpa using (abs_nonneg _).trans (h.bound 0 le_rfl)
 
@@ -77,6 +83,7 @@ lemma Growth.sub (hf : Growth f a C) (hg : Growth g a D) : Growth (fun x => f x 
 
 lemma growth_exp : Growth Real.exp 1 1 :=
   ⟨Real.measurable_exp, fun x _ => by rw [abs_of_pos (Real.exp_pos _), one_mul, one_mul]⟩
+
 lemma lap_sub_exp (hf : Growth f 1 C) (hs : 1 < s.re) :
     lap (fun x => f x - Real.exp x) s = lap f s - 1/(s-1) := by
   have he : lap Real.exp s = 1/(s-1) := by
@@ -110,4 +117,5 @@ lemma lseries_lap (c : ℕ → ℝ) (hc : ∀ n, 0 ≤ c n) (hf : Growth f 1 C)
     have h := hf.bound _ (Real.log_nonneg hn')
     rw [he,one_mul,Real.exp_log (by linarith), Nat.floor_natCast] at h
     simpa [Real.norm_eq_abs] using h
+
 end OAI.NumberTheory.Beal.PrimeEstimate

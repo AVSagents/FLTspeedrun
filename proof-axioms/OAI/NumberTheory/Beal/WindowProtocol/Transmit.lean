@@ -1,12 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowProtocol.Balance
 public import OAI.NumberTheory.Beal.Sensor.Bracket
 public import OAI.NumberTheory.Beal.PowerPrice.Loss
 public import OAI.NumberTheory.Beal.Gauss.LocalModel
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 open Cone Gauss OAI.NumberTheory.Transcendence.Arith Filter Topology Asymptotic
 open scoped BigOperators
+
 variable {K X J D : Type} [Field K] [NumberField K] [Finite X] [Nonempty X]
 variable [Fintype J] [Fintype D] {A : Env X} {N : ℕ} (P : Mux K A J D N)
 variable {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
@@ -14,8 +18,10 @@ variable {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
 
 variable {v : FinPlace K} {κ : ℝ}
 variable (h : ℝ) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (live : Bool)
+
 section
 variable (e : K →+* F) (L : ScaledModel v κ) (a : Arena F L.B)
+
 lemma bid_scale [Costs] {g : ℝ} (hg : 0 < g) (b : L.I → ℝ) (T : ℝ) :
     P.bid h δ β live e (L.scale g hg) (a.scale g) b T =
       g⁻¹ • (P.scale g g⁻¹ (inv_pos.mpr hg)).bid (g*h) δ β live e L a b T := by
@@ -36,13 +42,17 @@ lemma bid_scale [Costs] {g : ℝ} (hg : 0 < g) (b : L.I → ℝ) (T : ℝ) :
     rw [div_mul_eq_div_div_swap, mul_div_cancel₀ _ hg.ne']
   rw [hwt]
   rfl
+
 end
 
 variable {e : K →+* F} {S : Gauss.System e} (Z : Zoom S)
+
 def frozen (T : ℝ) : Asymptotic Z.U :=
   PowerPrice.frozen Z (fun n => P.rig e h T live n) (P.score h T δ β)
+
 def warm (z : Z.Z v κ) (T : ℝ) : Asymptotic Z.U :=
   PowerPrice.warm Z (fun n => P.rig e h T live n) (P.score h T δ β) z
+
 lemma frozen_eq (hs : S.Valid) (v : FinPlace K) :
     P.frozen h δ β live Z =
       P.bid h δ β live e (Z.coldLab v) S.arena (fun i => Z.b i) :=
@@ -59,6 +69,7 @@ lemma frozen_scale (hs : S.Valid) {g : ℝ} (hg : 0 < g) (T : ℝ) :
 /-! ## Passing to the limiting prices in the product formula -/
 
 variable [Degree.PenaltyTheory]
+
 lemma eventually_payable (v : FinPlace K) (hs : S.Valid) :
     ∀ᶠ T in atTop,
       PowerPrice.Payable Z (fun n => P.rig e 1 T true n) (P.score 1 T 0 0) P.weight := by
@@ -67,4 +78,5 @@ lemma eventually_payable (v : FinPlace K) (hs : S.Valid) :
     (fun _ => height_pos one_pos hT) (fun _ => rfl)
     (P.floorScore_pos one_pos hT) P.weight_pos (fun i => ?_) he
   exact mul_div_mul_left _ _ (height_pos one_pos hT).ne'
+
 end OAI.NumberTheory.Beal.WindowPrice.Mux

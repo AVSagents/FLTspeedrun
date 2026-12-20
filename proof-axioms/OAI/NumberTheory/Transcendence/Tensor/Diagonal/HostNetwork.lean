@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Shared.Batcher
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -30,15 +31,21 @@ or squared-logarithmic layers and direct checks of each update.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
+
 open Codec Batcher
 variable {s : Scale} {α : Type} {b h : ℕ}
+
 /-! ## Layout -/
 
 abbrev Pos (b : ℕ) := Fin (2 ^ b)
+
 abbrev Block (h : ℕ) (α : Type) := Pos h → α
+
 abbrev blockCodec (h : ℕ) (c : Codec α) : Codec (Block h α) := pi fun _ => c
+
 theorem testBit_hi (i : Pos b) {j : ℕ} (hj : b ≤ j) : i.val.testBit j = false :=
   Nat.testBit_lt_two_pow (i.isLt.trans_le <| Nat.pow_le_pow_right (by decide) hj)
+
 theorem pos_ext {i i' : Pos b} (e : ∀ j, j < b → i.val.testBit j = i'.val.testBit j) : i = i' :=
   Fin.ext (Nat.eq_of_testBit_eq (fun j => (lt_or_ge j b).elim (e j)
     fun hj => by rw [testBit_hi i hj, testBit_hi i' hj]))
@@ -49,8 +56,10 @@ def bitEquiv (b : ℕ) : Pos b ≃ (Fin b → Bool) :=
       ⟨fun _ _ e => pos_ext (fun j hj => congrFun e ⟨j, hj⟩), by simp [Pos]⟩)
 
 def site (s : Scale) : s.pid ≃ Pos s.L := (bitEquiv _).symm
+
 theorem site_testBit (p : s.pid) (j : ℕ) (hj : j < s.L) : (site s p).val.testBit j = p ⟨j, hj⟩ :=
   congrFun ((site s).symm_apply_apply p) ⟨j, hj⟩
+
 theorem xorBit_bit (j : Fin b) (i : Pos b) (t : ℕ) :
     (xorBit j i).val.testBit t = (i.val.testBit t ^^ decide (j.val = t)) := by
   simp [xorBit, partner, Nat.testBit_two_pow]
@@ -63,6 +72,7 @@ theorem site_neighbor (p : s.pid) (j : Fin s.L) :
 
 def slot (s : Scale) (h : ℕ) : (s.pid × Pos h) ≃ Pos (s.L+h) :=
   (((site s).prodCongr (.refl _)).trans finProdFinEquiv).trans (finCongr (pow_add ..).symm)
+
 theorem slot_val (p : s.pid) (i : Pos h) :
     (slot s h (p, i)).val = (site s p).val * 2^h + i.val := by
   rw [mul_comm, add_comm _ i.val]
@@ -70,11 +80,13 @@ theorem slot_val (p : s.pid) (i : Pos h) :
 
 def flatten (s : Scale) (h : ℕ) : (s.pid → Block h α) ≃ Block (s.L+h) α :=
   (Equiv.curry ..).symm.trans ((slot s h).arrowCongr (.refl _))
+
 theorem flatten_slot (x : s.pid → Block h α) (p : s.pid) (i : Pos h) :
     flatten s h x (slot s h (p, i)) = x p i :=
   congrFun (congrFun ((flatten s h).symm_apply_apply x) p) i
 
 variable {σ : Type} {w k : ℕ} {S : Signals σ}
+
 theorem bit_slot {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Pos h) (j : ℕ) :
     Bit w S k (fun x => (slot s h (p x, i)).val.testBit j) := by
   simp only [slot_val, mul_comm _ (2^h), Nat.testBit_two_pow_mul_add _ i.isLt]
@@ -90,8 +102,11 @@ abbrev Dir (s : Scale) := Option (Fin s.L)
 
 /-- Direction `none` looks at own processor. -/
 def look (p : s.pid) : Dir s → s.pid := fun d => Option.elim d p (s.neighbor p)
+
 theorem look_none (p : s.pid) : look p none = p := rfl
+
 abbrev star (x : s.pid → α) (p : s.pid) : Dir s → α := x ∘ look p
+
 def partnerIndex (s : Scale) (h : ℕ) (j : Fin (s.L+h)) (i : Pos h) : Dir s × Pos h :=
   if hj : j.val < h then (none, xorBit ⟨_, hj⟩ i)
   else (some ⟨j.val-h, by omega⟩, i)
@@ -112,6 +127,7 @@ theorem xorBit_slot (p : s.pid) (i : Pos h) (j : Fin (s.L+h)) :
 
 theorem test_all_fin {n : ℕ} {R : Fin n → σ → Prop} (h : ∀ i, Test w S k (R i)) :
     Test w S (n*(k+1)) (fun x => ∀ i, R i x) := by simpa only [Nat.card_fin] using Test.all h
+
 theorem fast_pi_fin {c : Codec α} (n : ℕ) (h : c.Fast w k) :
     (pi (fun _ : Fin n => c)).Fast w (n * (k+1)) := by
   simpa only [Nat.card_fin] using Fast.pi (fun _ : Fin n => h)
@@ -128,10 +144,13 @@ structure Net (b : ℕ) (α : Type) where
     run x t.succ i = upd t i (run x t.castSucc i) (run x t.castSucc (xorBit (dir t) i))
 
 namespace Net
+
 def output (N : Net b α) (x : Block b α) : Block b α := N.run x (Fin.last _)
 
 variable (N : Net (s.L+h) α)
+
 abbrev Trace := Fin (N.depth+1) → Block h α
+
 abbrev traceCodec (c : Codec α) : Codec N.Trace := pi (fun _ => blockCodec h c)
 
 /-- The mathematically correct trace. -/
@@ -164,6 +183,7 @@ theorem check_iff (x : s.pid → Block h α) (v : s.pid → N.Trace) :
       exact congrArg₂ _ (ih _ _) (ih _ _)
 
 def last (v : N.Trace) : Block h α := v (Fin.last _)
+
 theorem last_trace (x : s.pid → Block h α) (p : s.pid) (i : Pos h) :
     N.last (N.trace x p) i = N.output (flatten s h x) (slot s h (p, i)) := rfl
 
@@ -177,6 +197,7 @@ def testCost (c : Codec α) (k j : ℕ) :=
   2^h * (c.len * (k+k+2) + 1) + N.depth * (2^h * (c.len * (k+j+2)+1) + 1) + 1
 
 variable {c : Codec α}
+
 theorem fast_trace (hc : c.Fast w k) : (N.traceCodec c).Fast w ((N.depth+1) * (2^h * (k+1) + 1)) :=
   fast_pi_fin _ (fast_pi_fin _ hc)
 
@@ -192,6 +213,7 @@ theorem test {p : σ → s.pid} {x : σ → Block h α} {v : σ → Dir s → N.
   have he (d t i) : c.Easy w S k (fun a => v a d t i) := ((hv d).apply t).apply i
   exact (test_all_fin fun i => (he none 0 i).eq (hx.apply i)).and (test_all_fin fun t =>
     test_all_fin fun i => (he _ _ _).eq (hu t i _ _ (he _ _ _) (he _ _ _)))
+
 end Net
 
 /-! ## Sorting -/
@@ -206,9 +228,12 @@ end Net
 
 section
 variable [LinearOrder α]
+
 private theorem sorter_output (x : Block b α) : (sorter b α).output x = sort x := logbook_last x
+
 theorem sorter_depth (b : ℕ) (α : Type) [LinearOrder α] : (sorter b α).depth ≤ b ^ 2 :=
   length_layers _
+
 theorem sorter_monotone (x : Block b α) : Monotone ((sorter b α).output x) := by
   simp_all [sorter_output, sort_monotone]
 
@@ -242,6 +267,7 @@ theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ} (hp : s.pidCode
 /-- Local certificate that a distributed array is sorted. -/
 def CheckSorted (p : s.pid) (x : Block h α) (v : Dir s → (sorter (s.L+h) α).Trace) : Prop :=
   (sorter (s.L+h) α).Check p x v ∧ ∀ i, (sorter (s.L+h) α).last (v none) i = x i
+
 theorem checkSorted_iff (x : s.pid → Block h α) (v : s.pid → (sorter (s.L+h) α).Trace) :
     (∀ p, CheckSorted p (x p) (star v p)) ↔
       v = (sorter (s.L+h) α).trace x ∧ Monotone (flatten s h x) := by
@@ -261,6 +287,7 @@ theorem test_sorted {p : σ → s.pid} {x : σ → Block h α}
       (fun a => CheckSorted (p a) (x a) (v a)) :=
   (Net.test _ hu hx hv).and (test_all_fin fun i =>
     (((hv none).apply (Fin.last _)).apply i).eq (hx.apply i))
+
 end
 
 /-! ## Cyclic shift -/
@@ -269,9 +296,12 @@ end
 def prev {n : ℕ} (i : Fin n) : Fin n := ⟨if i.val = 0 then n - 1 else i.val - 1, by split <;> omega⟩
 
 namespace Shift
+
 open Classical
+
 /-- A borrow enters bit `j` when all lower bits are zero. -/
 private def Owe (x j : ℕ) : Prop := ∀ t < j, x.testBit t = false
+
 private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
     (x-1).testBit j = (x.testBit j ^^ decide (Owe x j)) := by
   have ho : Owe x j ↔ 2 ^ j ∣ x := by
@@ -288,6 +318,7 @@ private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
 
 private def source (t : ℕ) (i : Pos b) : Pos b :=
   (bitEquiv b).symm fun j => i.val.testBit j.val ^^ decide (j.val < t ∧ Owe i j.val)
+
 private theorem source_test (t : ℕ) (i : Pos b) {j : ℕ} (hj : j < b) :
     (source t i).val.testBit j = (i.val.testBit j ^^ decide (j < t ∧ Owe i j)) :=
   congrFun ((bitEquiv b).apply_symm_apply _) ⟨j, hj⟩
@@ -312,9 +343,11 @@ private theorem source_succ (t : Fin b) (i : Pos b) :
   · split <;> simp_all [source_test _ _ hj, xorBit_bit]
   · split <;> simp
       [source_test _ _ hj, xorBit_bit, h.ne, not_lt_of_ge h.le, show ¬ j < t.val+1 by omega]
+
 end Shift
 
 open Shift
+
 open Classical in
 @[no_expose] def shift (b : ℕ) (α : Type) : Net b α where
   depth := b
@@ -327,8 +360,10 @@ open Classical in
   succ x t i := by grind [source_succ]
 
 theorem shift_depth (b : ℕ) (α : Type) : (shift b α).depth = b := by unfold shift; rfl
+
 theorem shift_output (x : Block b α) (i : Pos b) : (shift b α).output x i = x (prev i) :=
   congrArg x (source_last i)
+
 private theorem test_owe {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Pos h) (t : ℕ) :
     Test w S (t*(k+2)) (fun a => Owe (slot s h (p a, i)) t) := by
   have hm (j : Fin t) := (bit_slot hp i j.val).eq (Bit.const (k := 0) false)
@@ -348,4 +383,5 @@ theorem test_slot_zero {p : σ → s.pid} (hp : s.pidCodec.Easy w S k p) (i : Po
     exact (Nat.zero_testBit _).symm
   · intro e _ _
     rw [e, Nat.zero_testBit]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

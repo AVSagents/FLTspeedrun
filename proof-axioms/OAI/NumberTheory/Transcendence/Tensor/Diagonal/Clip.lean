@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Linarith
@@ -16,12 +17,17 @@ For the two-phase numerical diagonal in the crossing obstruction.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 /-- Closeness modulo 2 with given absolute error. -/
 def Near (ε x y : ℝ) : Prop := ∃ z : ℤ, |x - y - 2*z| ≤ ε
+
 def err (n : ℕ) : ℝ := ((2 : ℝ)^n)⁻¹
+
 theorem err_nonneg (n : ℕ) : 0 ≤ err n := by unfold err; positivity
+
 theorem err_anti : Antitone err :=
   fun _ _ h => inv_anti₀ (by positivity) (pow_le_pow_right₀ (by norm_num) h)
+
 theorem two_pow_mul_err_add (m n : ℕ) : 2^m * err (m + n) = err n := by
   rw [err, pow_add, mul_inv, ← mul_assoc, mul_inv_cancel₀, one_mul]
   · rfl
@@ -34,15 +40,22 @@ theorem mul_err_budget {n m k c : ℕ} (hc : c ≤ 2^k) (hcost : k + m ≤ n) : 
     (two_pow_mul_err_add k m).le
 
 namespace Near
+
 variable {ε δ x y z : ℝ}
+
 theorem of_abs (h : |x - y| ≤ ε) : Near ε x y := ⟨0, by simpa using h⟩
+
 theorem refl (x : ℝ) : Near 0 x x := of_abs (by simp)
+
 theorem mono (h : Near ε x y) (he : ε ≤ δ) : Near δ x y := ⟨h.choose, h.choose_spec.trans he⟩
+
 theorem trans (h : Near ε x y) (j : Near δ y z) : Near (ε + δ) x z := by
   obtain ⟨a,ha⟩ := h
   obtain ⟨b,hb⟩ := j
   refine ⟨a+b, ?_⟩
-  grind
+  -- Add the witnesses for the two even shifts and use the triangle inequality.
+  rw [Int.cast_add, mul_add, ← sub_add_sub_cancel x y z, add_sub_add_comm]
+  exact (abs_add_le ..).trans (add_le_add ha hb)
 
 theorem trans_budget {m n k : ℕ} (h : Near (err m) x y) (j : Near (err n) y z)
     (hm : k < m) (hn : k < n) : Near (err k) x z := by
@@ -50,6 +63,7 @@ theorem trans_budget {m n k : ℕ} (h : Near (err m) x y) (j : Near (err n) y z)
   simpa [two_mul, Nat.add_comm 1 k] using (two_pow_mul_err_add 1 k).le
 
 variable {ι : Type*} {s : Finset ι} {e f g : ι → ℝ}
+
 
 theorem sum (h : ∀ i ∈ s, Near (e i) (f i) (g i)) :
     Near (∑ i ∈ s, e i) (∑ i ∈ s, f i) (∑ i ∈ s, g i) := by
@@ -67,6 +81,7 @@ theorem diag (h : Near ε x y) (hd : x = 1 + y) : 1 ≤ ε := by
   rw [hd, add_sub_cancel_right] at hi
   suffices j : 1 ≤ |1 - 2*i| from le_trans (by exact_mod_cast j) hi
   grind
+
 end Near
 
 /-!
@@ -87,7 +102,9 @@ See `clip_prod` and `Clip.high_bound`.
 -/
 
 variable {I : Type} [Fintype I]
+
 open Finset
+
 omit [Fintype I] in
 theorem prod_two_zpow (s : Finset I) (e : I → ℤ) : ∏ i ∈ s, (2 : ℝ) ^ e i = 2 ^ ∑ i ∈ s, e i := by
   classical
@@ -144,7 +161,9 @@ private theorem abs_sum_product_tail [DecidableEq I] {J : I → Type} [∀ i, Fi
     have cost : ∑ i, (a - if i ∈ S then fee else 0) ≤ b - Fintype.card I := by
       rw [sum_sub_distrib, ← sum_filter]
       simpa using show (Fintype.card I : ℤ)*a - S.card*fee ≤ b - Fintype.card I by
-        linarith [hcost S hs]
+        have h := hcost S hs
+        rw [mul_add, mul_one, add_sub_right_comm] at h
+        exact le_sub_iff_add_le.mpr h
     apply le_trans _ (zpow_le_zpow_right₀ (by norm_num : (1:ℝ) ≤ 2) cost)
     rw [← expand, ← prod_two_zpow]
     apply le_trans (map_prod absHom (fun i => ∑ j with (low i j ↔ i ∈ S), f i j) _).le
@@ -153,40 +172,54 @@ private theorem abs_sum_product_tail [DecidableEq I] {J : I → Type} [∀ i, Fi
     · simpa [hi, absHom] using hlo i
     · simpa [hi, absHom] using hrest i
   · simpa using card_le_card (filter_subset omitSet univ)
-  · omega
+  · exact (add_sub_cancel ..).le
 
 /-- Keep an expansion term if the input exponent wasn't too deep, not too many
 factors are low, and the final exponent is nonpositive. -/
 def Clip (B L w N : ℕ) (d : ℤ) (e : I → ℤ) : Prop :=
   -(L : ℤ)*w*N ≤ d ∧ B * #{i | 2*e i ≤ -(L : ℤ)*w} ≤ N ∧ d + ∑ i, e i ≤ 0
+
 instance (B L w N : ℕ) (d : ℤ) (e : I → ℤ) : Decidable (Clip B L w N d e) :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+
 theorem Clip.high_bound {B L w N : ℕ} {d : ℤ} {e : I → ℤ} (h : Clip B L w N d e)
     (he : ∀ i, -(L : ℤ)*w ≤ e i) (hc : Fintype.card I ≤ N) (hL : 0 < L) (hw : 0 < w) :
     -2*(L : ℤ)*w*N ≤ d + ∑ i, e i ∧ B * #{i | 2*(B : ℤ)*L*w ≤ e i} ≤ N := by
   let bit := 2*(B : ℤ)*L*w
   have p : 0 ≤ (L : ℤ)*w := by positivity
   have s : ∑ i, (if bit ≤ e i then bit else 0) ≤ ∑ i, (e i + (L : ℤ)*w) := by
-    apply sum_le_sum
-    grind only
+    refine sum_le_sum fun i _ => ?_
+    split
+    · exact le_trans ‹bit ≤ e i› (le_add_of_nonneg_right p)
+    · rw [← neg_le_iff_add_nonneg]
+      simpa only [neg_mul] using he i
   rw [← sum_filter, sum_add_distrib, sum_const, sum_const, card_univ,
     nsmul_eq_mul, nsmul_eq_mul] at s
-  have c := mul_le_mul_of_nonneg_left (show (Fintype.card I : ℤ) ≤ N by exact_mod_cast hc) p
+  have c := mul_le_mul_of_nonneg_right (show (Fintype.card I : ℤ) ≤ N by exact_mod_cast hc) p
+  -- The input and the entire factor list each contribute at worst −LwN.
+  have input := h.1
+  rw [neg_mul, neg_mul] at input
+  have cost := s.trans (add_le_add le_rfl (c.trans_eq (mul_comm ..)))
   constructor
   · have hz : 0 ≤ (#{i | bit ≤ e i} : ℤ)*bit := by unfold bit; positivity
-    linarith [h.1]
+    rw [neg_mul, neg_mul, neg_mul, mul_assoc (2:ℤ), mul_assoc (2:ℤ), two_mul]
+    omega
+  -- Every high factor costs at least 2BLw, and the total budget is 2LwN.
+  have total : (#{i | bit ≤ e i} : ℤ)*bit ≤ 2*((L:ℤ)*w*N) := by
+    have := h.2.2
+    rw [two_mul]
+    omega
   rw [← Int.ofNat_le, Int.natCast_mul]
   apply le_of_mul_le_mul_left _ (show 0 < 2*(L : ℤ)*w by positivity)
-  unfold bit at s
-  linarith [h.1, h.2.2]
-
+  unfold bit at total
+  convert total using 1 <;> ac_rfl
 
 theorem Near.omit_pos {d : ℤ} (hd : 0 < d) (v : ℤ) : Near 0 (2 ^ d * v) 0 := by
   obtain ⟨n,hn⟩ : ∃ n : ℕ, d = n + 1 := ⟨(d - 1).toNat, by omega⟩
   refine ⟨2 ^ n * v, ?_⟩
   rw [hn, zpow_add_one₀ (by norm_num : (2:ℝ) ≠ 0), zpow_natCast]
   push_cast
-  grind
+  rw [sub_zero, mul_comm _ (2:ℝ), mul_assoc, sub_self, abs_zero]
 
 omit [Fintype I] in
 theorem Near.omit_pos_sum (s : Finset I) (e v : I → ℤ) :
@@ -194,8 +227,10 @@ theorem Near.omit_pos_sum (s : Finset I) (e v : I → ℤ) :
   rw [sum_filter]
   have zero : (0 : ℝ) = ∑ _i ∈ s, 0 := by simp
   nth_rw 1 [zero]
-  apply Near.sum
-  grind [Near.refl, Near.omit_pos]
+  refine Near.sum fun i _ => ?_
+  split
+  · exact Near.refl _
+  · exact Near.omit_pos (lt_of_not_ge ‹¬e i ≤ 0›) _
 
 
 private theorem factor_bounds (B C L w : ℕ) (hB : 0 < B) (hL : 8*B*(C+2) ≤ L) (e v : I → ℤ) (x : ℝ)
@@ -223,7 +258,7 @@ private theorem factor_bounds (B C L w : ℕ) (hB : 0 < B) (hL : 8*B*(C+2) ≤ L
     · grind
   constructor
   · apply le_trans low (zpow_le_zpow_right₀ (by norm_num) _)
-    linarith [show 0 ≤ (C:ℤ)*w by positivity]
+    linarith only [show 0 ≤ (C:ℤ)*w by positivity]
   · rw [← sum_filter_add_sum_filter_not univ (fun j => 2*e j ≤ -(L:ℤ)*w)] at he
     rw [← sub_eq_of_eq_add' he, zpow_add_one₀ (by norm_num : (2:ℝ) ≠ 0), mul_two]
     rw [← zpow_natCast, Int.natCast_mul] at hx
@@ -262,13 +297,32 @@ theorem clip_prod [DecidableEq I] {J : I → Type} [∀ i, Fintype (J i)] (B C L
     _ _ (fun i => (factors i).1) (fun i => (factors i).2)
   intro S hS
   have c := mul_le_mul_of_nonneg_right hI' (show 0 ≤ ((C:ℤ)*w+1+1) by positivity)
-  have p := mul_le_mul_of_nonneg_right (show (1:ℤ) ≤ w by omega) (show 0 ≤ (N:ℤ) by positivity)
+  -- The total exponent cost plus the required precision fits one budget.
+  let budget := 2*((C:ℤ)+2)*w*N
+  have charge : (Fintype.card I:ℤ)*(C*(w:ℤ)+1+1) + C*(w:ℤ)*N ≤ budget := by
+    refine (add_le_add c le_rfl).trans ?_
+    unfold budget
+    rw [mul_comm (N:ℤ), ← add_mul, mul_assoc (2:ℤ), two_mul]
+    refine mul_le_mul_of_nonneg_right ?_ (Int.natCast_nonneg _)
+    rw [add_mul]
+    omega
+  -- Either the low factors or the negative input exponent cover that budget.
+  have cover : budget ≤ (S.card:ℤ)*(2*B*(C+2)*w) - d := by
+    by_cases deep : -(L:ℤ)*w*N ≤ d
+    · have s : (N:ℤ) ≤ B*S.card := by exact_mod_cast (not_le.mp (fun h => hS ⟨deep,h⟩)).le
+      have payment := mul_le_mul_of_nonneg_left s (show 0 ≤ 2*((C:ℤ)+2)*w by positivity)
+      refine payment.trans ((le_of_eq ?_).trans
+        (le_sub_iff_add_le.mpr (add_le_of_nonpos_right hd)))
+      ac_rfl
+    · have h2 : 2*(C+2) ≤ L := (Nat.mul_le_mul_right _ (by omega : 2 ≤ 8*B)).trans hL
+      have bound : budget ≤ L*(w:ℤ)*N := by
+        unfold budget
+        exact_mod_cast Nat.mul_le_mul_right N (Nat.mul_le_mul_right w h2)
+      rw [neg_mul, neg_mul] at deep
+      have fee : 0 ≤ (S.card:ℤ)*(2*B*(C+2)*w) := by positivity
+      omega
   push_cast
-  by_cases deep : -(L:ℤ)*w*N ≤ d
-  · have s : (N:ℤ) ≤ B*S.card := by exact_mod_cast (not_le.mp (fun h => hS ⟨deep,h⟩)).le
-    linarith [mul_le_mul_of_nonneg_right s (show 0 ≤ ((C:ℤ)+2)*w by positivity)]
-  · have h2 : 2*(C+2) ≤ L := (Nat.mul_le_mul_right _ (by omega : 2 ≤ 8*B)).trans hL
-    have h : 2*((C:ℤ)+2)*w*N ≤ L*w*N := by
-      exact_mod_cast Nat.mul_le_mul_right N (Nat.mul_le_mul_right w h2)
-    linarith [show 0 ≤ (S.card:ℤ)*(2*B*(C+2)*w) by positivity]
+  have paid := charge.trans cover
+  omega
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

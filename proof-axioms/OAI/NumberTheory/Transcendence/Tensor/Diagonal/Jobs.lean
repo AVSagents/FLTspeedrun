@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Data.Fin.Tuple.Sort
@@ -24,12 +25,18 @@ while ensuring correctness of multiplicities.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Classical
 open scoped BigOperators
+
 namespace Jobs
+
 variable {Key Row Job : Type*}
+
 section grouping
+
 /-- Multiset fiber at a tag. -/
 def fiber (tag : Row → Key) : Multiset Row →+ Key → Multiset Row where
   toFun s k := s.filter (tag · = k)
@@ -43,12 +50,15 @@ def total {A : Type*} [AddCommMonoid A] (f : Row → A) : Multiset Row →+ A wh
   map_add' := by simp
 
 variable (tag : Row → Key)
+
 theorem mem_fiber {r : Row} {s : Multiset Row} {k : Key} :
     r ∈ fiber tag s k ↔ r ∈ s ∧ tag r = k := Multiset.mem_filter
+
 theorem fiber_injective : Function.Injective (fiber tag) := by
   intro x y h
   ext r
   simpa [fiber, Multiset.count_filter] using (congrArg (Multiset.count r) (congrFun h (tag r)))
+
 end grouping
 
 /-!
@@ -59,11 +69,14 @@ parameters. `Distinct` enforces key uniqueness on a finite set of jobs.
 
 def Distinct (key : Job → Key) (p : Finset Job) : Prop :=
   Function.Injective (fun i : p => key i.val)
+
 abbrev Choices (State : Job → Type*) (p : Finset Job) := (j : p) → State j.val
+
 def aggregate {State : Job → Type*} (emit : (j : Job) → State j → Multiset Row)
     (p : Finset Job) (c : Choices State p) : Multiset Row := ∑ j : p, emit j.val (c j)
 
 variable {State : Job → Type*}
+
 structure Faithful (key : Job → Key) (tag : Row → Key)
     (emit : (j : Job) → State j → Multiset Row) : Prop where
   tagged : ∀ j s r, r ∈ emit j s → tag r = key j
@@ -72,10 +85,12 @@ structure Faithful (key : Job → Key) (tag : Row → Key)
   inj : ∀ j, Function.Injective (emit j)
 
 namespace Faithful
+
 variable {key : Job → Key} {tag : Row → Key}
   {emit : (j : Job) → State j → Multiset Row}
 variable (h : Faithful key tag emit)
 include h
+
 /-- A fiber of the aggregate contains exactly the jobs of its key. -/
 private theorem grouped (p : Finset Job) (c : Choices State p) (k : Key) :
     fiber tag (aggregate emit p c) k = ∑ j : p, if key j.val = k then emit _ (c j) else 0 := by
@@ -92,6 +107,7 @@ theorem read {p : Finset Job} (hp : Distinct key p) (c : Choices State p) (j : p
 
 theorem read_miss (p : Finset Job) (c : Choices State p) (k : Key) (hk : ∀ j : p, key j.val ≠ k) :
     fiber tag (aggregate emit p c) k = 0 := by simp [h.grouped, hk]
+
 theorem detects {p : Finset Job} (hp : Distinct key p) (c : Choices State p) (j : Job) :
     j ∈ p ↔ ∃ s, fiber tag (aggregate emit p c) (key j) = emit j s := by
   refine ⟨fun hj => ⟨_, h.read hp c ⟨j,hj⟩⟩, fun ⟨s,hs⟩ => ?_⟩
@@ -171,12 +187,15 @@ theorem tally [Finite Job] [∀ j, Finite (State j)] {R : Type*} [AddCommMonoid 
   simp only [finsum_eq_sum_of_fintype]
   rw [Fintype.sum_sigma]
   rfl
+
 end Faithful
+
 end Jobs
 
 /-! ## Profiles of capsules -/
 
 namespace Recut
+
 /--
 A key and its nonempty bounded-length sequence of packets.
 In Phase B the profile will be given by capsules, at most one per key.
@@ -187,10 +206,15 @@ In Phase B the profile will be given by capsules, at most one per key.
   packets : Fin (index.val+1) → Packet
 
 namespace Capsule
+
 variable {Key Packet : Type*} {b : ℕ}
+
 abbrev Slots (C : Capsule Key Packet b) := Fin (C.index.val+1)
+
 abbrev length (C : Capsule Key Packet b) := C.index.val+1
+
 abbrev volume (p : Finset (Capsule Key Packet b)) := ∑ j : p, j.val.length
+
 instance [Finite Key] [Finite Packet] : Finite (Capsule Key Packet b) :=
   Finite.of_injective
     (β := Key × Σ i : Fin b, Fin (i.val+1) → Packet)
@@ -236,6 +260,7 @@ theorem profile_bound [Finite Key] [Finite Packet]
   refine (Nat.card_le_card_of_injective enc hi).trans ?_
   simpa only [R, Nat.card_prod, Nat.card_fin] using
     (Multiset.card_of_cardBound (α := R) t (P := fun m => m.card ≤ t) (fun _ h => h))
+
 end Capsule
 
 /-! ## Canonical presentation of bounded multisets
@@ -246,6 +271,7 @@ including padding so, e.g., client code can compare encoded symbols.
 -/
 
 variable {I α : Type*} [Fintype I]
+
 export Multiset (contents)
 
 theorem mem_contents (v : I → Option α) (a : α) : a ∈ contents v ↔ ∃ i, v i = some a := by
@@ -265,6 +291,7 @@ theorem total_contents {A : Type*} [AddCommMonoid A] (f : α → A) (v : I → O
 
 theorem prod_contents {A : Type*} [CommMonoid A] (f : α → A) (v : I → Option α) :
     ((contents v).map f).prod = ∏ i, (v i).elim 1 f := total_contents (A := Additive A) f v
+
 theorem sum_eq_of_contents_eq {v w : I → Option α} (he : contents v = contents w)
     {A : Type*} [AddCommGroup A] (f : Option α → A) : ∑ i, f (v i) = ∑ i, f (w i) := by
   let g (x : α) := f (some x) - f none
@@ -275,6 +302,7 @@ theorem sum_eq_of_contents_eq {v w : I → Option α} (he : contents v = content
   exact sub_left_inj.mp ((h v).trans (by rw [he, h]))
 
 variable [LinearOrder I] [LinearOrder (Option α)]
+
 theorem contents_inj_aux {v w : I → Option α} (hv : Monotone v) (hw : Monotone w)
     (he : contents v = contents w) (i : I) : w i ≤ v i := by
   by_contra! hi
@@ -298,5 +326,6 @@ theorem exists_contents_eq (m : Multiset α) (h : m.card ≤ Fintype.card I) :
   let e := (Fintype.orderIsoFinOfCardEq I rfl).symm
   refine ⟨(v ∘ (Tuple.sort v)) ∘ e.toEquiv, (Tuple.monotone_sort v).comp e.monotone, ?_⟩
   rw [contents_equiv, contents_equiv, hv]
+
 end Recut
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

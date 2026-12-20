@@ -1,7 +1,10 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Width
 import Mathlib.LinearAlgebra.Vandermonde
+
 @[expose] public noncomputable section
+
 /-!
 # The diagonal mask
 
@@ -24,11 +27,16 @@ by taking wide digits, so the asymptotic cost remains the triangle bound.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Flat
+
 open OAI.NumberTheory.ExtendedRiemannHypothesis Filter
 open scoped Classical
+
 namespace Cap
+
 open Code
+
 variable {K : Type} [Field K] [CharZero K]
+
 /-- A cyclic zero-sum test only depends on the ordinary integer sum
 of three representatives, an exponent strictly below `3*n`. -/
 private lemma cyclic (n : ℕ) [NeZero n] :
@@ -117,7 +125,9 @@ structure Mask (a b c : Plane) (I : Type) (p : ℝ) where
     ProfileBound (K := K) L (fun x => if test (h₁ x) (u x) (h₂ x) (v x) (g x) then 1 else 0) p
 
 namespace Code
+
 variable {k m : ℕ}
+
 lemma exists_mask (a b c : Plane) [NeZero m] {I : Type} (e : I ↪ Vec k m)
     {p : ℝ} (hp : perim3 a b c * bits (Terms k m) ≤ p) : Nonempty (Mask a b c I p) := by
   refine ⟨{ test := fun h u h' v g => left (e h) (e u) + right (e h') (e v) + top (e g) = 0
@@ -131,6 +141,7 @@ lemma exists_mask (a b c : Plane) [NeZero m] {I : Type} (e : I ↪ Vec k m)
   convert! (bound_zero_sum hl hr (hg.then_apply (fun z => top (e z))) P hw).trans
     (WithBot.coe_le_coe.mpr (mul_le_mul_of_nonneg_right hp log_two.le)) using 3
   congr 1
+
 end Code
 
 theorem exists_mask (a b c : Plane) (I : Type) [Finite I] [Nonempty I] {ε : ℝ} (he : 0 < ε) :
@@ -139,6 +150,7 @@ theorem exists_mask (a b c : Plane) (I : Type) [Finite I] [Nonempty I] {ε : ℝ
     (by unfold perim3; positivity) he
   let : NeZero m := ⟨hm.ne'⟩
   exact ⟨n,hn,Code.exists_mask a b c e.toEmbedding hp⟩
+
 end Cap
 
 /-!
@@ -152,7 +164,9 @@ the original sites. The surviving wire has almost the full width.
 -/
 
 namespace Cap
+
 variable {s t : Finset Plane} {a b c : Plane} {I : Type}
+
 /-- The new label and the independent wire. -/
 abbrev output (s : Finset Plane) (a b : Plane) (I : Type) := (sh s I).prod (Layout.wire a b I)
 
@@ -202,6 +216,7 @@ def Pays (I : Type) (q : Finset Plane → ℝ) : Prop :=
     (q t + dist a b * bits I) * n ≤ q s * n + r
 
 variable [Finite I] [Nonempty I] {q : Finset Plane → ℝ}
+
 lemma Pays.insert_le (h : Pays I q) {z : Plane} (hs : s.Nonempty)
     (hm : ∀ v ∈ s, ‖v‖ ≤ ‖z‖) :
     q (insert z s) - width (insert z s) * bits I ≤ q s - width s * bits I := by
@@ -236,6 +251,7 @@ lemma Pays.lower (h : Pays I q) (drop : ∀ ⦃u a b⦄, a ∈ u → b ∈ u →
 
 section
 variable {K : Type} [Field K] {v : AbsoluteValue K ℝ} {p : FlexPrice Plane v}
+
 /-- Wire costs realized by the flexible price. -/
 def Wires (p : FlexPrice Plane v) : Prop :=
   ∀ a b (J : Type) [Finite J] [Nonempty J],
@@ -254,8 +270,10 @@ private lemma push_le (p : FlexPrice Plane v) {X Y : Type} [Fintype X] [Fintype 
   exact p.val_le_of_push hf (fun y => by simpa only [mul_ite, mul_one, mul_zero] using e y)
 
 variable (I : Type) [Fintype I] [Nonempty I]
+
 def price (p : FlexPrice Plane v) (s : Finset Plane) : ℝ :=
   p.real (sh s I) (shared s I K) / Real.log 2
+
 private lemma price_val (p : FlexPrice Plane v) (s : Finset Plane) :
     p.val (sh s I) (shared s I K) = ↑(price I p s * Real.log 2) := by
   rw [price, div_mul_cancel₀ _ log_two.ne']
@@ -284,6 +302,7 @@ private lemma edge_price (hw : Wires p) (a b : Plane) :
 
 variable [CharZero K] (hp : Masks p) (hw : Wires p)
 include hp hw
+
 lemma pays : Pays I (price I p) := by
   intro s t a b c h n r m
   obtain ⟨d, k, hd, hi, tp, e⟩ := h.attach (K := K) m
@@ -309,10 +328,13 @@ theorem le_shared (hs : s.Nonempty) :
   have g := push_le p (Push.sh_wire (I := I) ha hb)
   rwa [edge_price _ hw, price_val, WithBot.coe_le_coe, mul_le_mul_iff_left₀ log_two] at g
 
+
 end
+
 end Cap
 
 open Cap
+
 /-- The wire distances determine all nonempty label prices. -/
 theorem Tight.overhead {K : Type} [Field K] [CharZero K] {W : Finset Plane → ℝ} (hw : Tight W)
     (P : Price W (trivAV K)) {s : Finset Plane} (hs : s.Nonempty) : W s = width s := by
@@ -339,4 +361,5 @@ theorem Tight.overhead {K : Type} [Field K] [CharZero K] {W : Finset Plane → �
       (fun x hx => hm x (Finset.mem_of_mem_erase hx))
     rw [coeff _ (Finset.insert_nonempty ..), coeff _ hne, bits_bool, mul_one, mul_one] at hu
     exact sub_nonpos.mp (hu.trans (sub_nonpos.mpr (ih _ (Finset.erase_ssubset hz) hne)))
+
 end OAI.NumberTheory.Transcendence.Tensor.Flat

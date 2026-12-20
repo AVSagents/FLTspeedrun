@@ -1,17 +1,24 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ProbeCalculus.Constructors
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.ProbeCalculus
+
 open OAI.NumberTheory.Beal.Cone Filter
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {X Y Z : ι → Type}
 variable {C : ι → Type} [∀ i, Finite (C i)] [∀ i, Nonempty (C i)]
 variable {D : ι → Type} [∀ i, Finite (D i)] [∀ i, Nonempty (D i)]
+
 section
+
 variable {Γ : Ctx L C} {Δ : Ctx L D}
 variable {s t : ι → Plane}
 variable {f : ∀ i, D i → C i} {e : ∀ i, D i ≃ C i}
 variable {x x' : ∀ i, C i → X i} {y : ∀ i, C i → Y i}
+
 /-- Swap the last two factors. -/
 def swap3 (A B C : Type) : (A × B) × C ≃ (A × C) × B where
   toFun x := ((x.1.1,x.2),x.1.2)
@@ -22,7 +29,9 @@ def swap3 (A B C : Type) : (A × B) × C ≃ (A × C) × B where
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
 variable {P : Raw L X} {Q : Raw L Y}
+
 theorem Raw.shift_zero (P : Raw L X) : P.shift 0 = P := by simp [shift]
+
 theorem Raw.shift_shift (P : Raw L X) (s t : ι → Plane) : (P.shift s).shift t = P.shift (s+t) := by
   simp [shift]
 
@@ -30,6 +39,7 @@ theorem Raw.seed_shift (P : Raw L X) (s : ι → Plane) : (P.shift s).seed = P.s
   Ctx.ext rfl (funext fun _ => Body.comap_shift ..)
 
 namespace Ctx
+
 theorem att_ext (Γ : Ctx L C) (P : Raw L X) (x : ∀ i, C i → X i) :
     Γ.Ext (Γ.att P x) (fun _ => Prod.fst) :=
   ⟨Eventually.of_forall fun _ => Env.local_fst,
@@ -72,8 +82,10 @@ theorem inc_congr (Γ : Ctx L C) (P : Raw L X) (k : ∀ᶠ i in u, x i = x' i) :
   rw [this]
 
 theorem Supplies.inc (h : Γ.Supplies P x) : Γ.inc P x = 0 := h (ext_refl Γ)
+
 theorem Supplies.ext (h : Γ.Supplies P x) (k : Γ.Ext Δ f) : Δ.Supplies P (fun i d => x i (f i d)) :=
   fun _ _ _ _ _ e => h (k.trans e)
+
 theorem Supplies.congr (h : Γ.Supplies P x) (k : ∀ᶠ i in u, x i = x' i) : Γ.Supplies P x' := by
   exact fun D _ _ Δ f he => (inc_congr _ _ (k.mono fun _ hi => by simp only [hi])).trans (h he)
 
@@ -148,6 +160,7 @@ theorem inc_prod_left (Γ : Ctx L C) (Δ : Ctx L D) (P : Raw L X) (x : ∀ i, C 
   ((Δ.iso_swap Γ).inc P (fun i p => x i p.2)).trans (inc_prod_right Δ Γ P x)
 
 theorem inc_zero (Γ : Ctx L C) (P : Raw L X) : Γ.inc P 0 = 0 := by simp [inc, att_zero, price_prod]
+
 theorem inc_swap (Γ : Ctx L C)
     (P : Raw L X) (Q : Raw L Y) (x : ∀ i, C i → X i) (y : ∀ i, C i → Y i) :
     Γ.inc P x + (Γ.att P x).inc Q (fun i p => y i p.1) =
@@ -167,6 +180,7 @@ theorem Supplies.att (h : Γ.Supplies P x) :
   intro k D _ _ Δ f he
   have hh := k (he.att P x)
   exact ((h.ext he).inc_att Q (fun i d => y i (f i d))).symm.trans hh
+
 end Ctx
 
 /-! ### Occurrence and supply -/
@@ -185,6 +199,7 @@ theorem isIso_shearEquiv {U V : Type} [AddCommGroup V]
   exact Env.isIso_iff.mpr ⟨k,k⟩
 
 namespace Ctx
+
 /-- A valid body is free once present. -/
 theorem free_valid {b : ∀ i, Body (L.lab i) (X i)} (hv : Valid L b)
     (h : ∀ᶠ i in u, ∃ d, Γ.b i = d + (b i).comap (x i)) : Γ.Free (fun i => (b i).comap (x i)) := by
@@ -237,12 +252,14 @@ theorem Occurs.inc_sub_le (h : Γ.Occurs P x) (x' : ∀ i, C i → X i) :
 
 theorem Occurs.inc_sub (h : Γ.Occurs P x) (x' : ∀ i, C i → X i) : Γ.inc P (x-x') = Γ.inc P x' :=
   le_antisymm (h.inc_sub_le x') (by simpa only [sub_sub_cancel] using h.inc_sub_le (x-x'))
+
 theorem Occurs.supplies (h : Γ.Occurs P x) : Γ.Supplies P x := by
   intro D _ _ Δ f e
   simpa only [sub_zero,inc_zero] using (h.ext e).inc_sub 0
 
 theorem supplies_att (Γ : Ctx L C) (P : Raw L X) (x : ∀ i, C i → X i) :
     (Γ.att P x).Supplies P (fun i p => x i p.1) := (Γ.occurs_att P x).supplies
+
 theorem Supplies.inc_sub (h : Γ.Supplies P x) (x' : ∀ i, C i → X i) :
     Γ.inc P (x-x') = Γ.inc P x' := by
   rw [← h.inc_att P (x-x'), ← h.inc_att P x']
@@ -266,12 +283,15 @@ theorem Supplies.neg (h : Γ.Supplies P x) : Γ.Supplies P (-x) := by
   have eq := (h.ext e).inc_add (-(fun i d => x i (f i d)))
   rw [add_neg_cancel,inc_zero] at eq
   exact eq.symm
+
 end Ctx
+
 end
 
 variable {Γ : Ctx L C}
 variable {s : ι → Plane}
 variable {x x' : ∀ i, C i → X i} {y : ∀ i, C i → Y i}
+
 /-- Adversarial choice along a sequence of tails. -/
 private theorem ray_uniform (s : ι → ℝ) (p : ι → ℝ → Prop)
     (h : ∀ t : ι → ℝ, s ≤ t → ∀ᶠ i in u, p i (t i)) : ∀ᶠ i in u, ∀ t, s i ≤ t → p i t := by
@@ -370,6 +390,7 @@ theorem Raw.exists_high (P : Raw L X) (I : Sector) :
       Γ.At (fun i => up (t i)) x → Γ.Supplies P x := P.exists_high_var (fun _ => I)
 
 namespace Ctx
+
 theorem at_shift_up (Γ : Ctx L C) (s : ι → ℝ) :
     ∀ᶠ t : ι → ℝ in atTop,
       (Γ.shift (fun i => up (t i))).At (fun i => up (s i)) (fun _ => id) := by
@@ -476,6 +497,7 @@ def pi {κ : Type} [Fintype κ] {C : κ → ι → Type} [∀ j i, Finite (C j i
   sep := by
     have h : ∀ᶠ i in u, ∀ j, ((Γ j).b i).Sep := eventually_all.mpr fun j => (Γ j).sep
     exact h.mono fun _ h => Body.sep_pi h
+
 end Ctx
 
 theorem Ctx.price_pi {κ : Type} [Fintype κ] {C : κ → ι → Type}
@@ -488,7 +510,9 @@ theorem Ctx.price_pi {κ : Type} [Fintype κ] {C : κ → ι → Type}
   exact Asymptotic.mk_congr (h.mono fun _ h => Costs.cost_pi _ h)
 
 section
+
 variable {b : ∀ i, Body (L.lab i) (X i)}
+
 theorem Raw.seed_price_ofBody (h : Valid L b) : (Raw.ofBody h).seed.price = 0 := by
   rw [Ctx.price, ← map_zero (Asymptotic.mk u)]
   apply Asymptotic.mk_congr
@@ -513,6 +537,7 @@ theorem Ctx.inc_ofBody (Γ : Ctx L C) (h : Valid L b) (x : ∀ i, C i → X i) :
 theorem Ctx.supplies_ofBody (h : Valid L b) :
     Γ.Supplies (Raw.ofBody h) x ↔ Γ.Free (fun i => (b i).comap (x i)) := by
   simp only [Supplies, inc_ofBody, Free, sub_eq_zero, Body.comap_comap, Function.comp_def]
+
 end
 
 theorem Ctx.inc_tap (Γ : Ctx L C) (s : ι → Plane) (x : ∀ i, C i → X i) :
@@ -565,6 +590,7 @@ theorem Ctx.supplies_prod {P : Raw L X} {Q : Raw L Y} :
       (h.1.ext e).inc, (h.1.ext e).inc_att _ (fun i d => y i (f i d)), (h.2.ext e).inc, add_zero]
 
 section
+
 variable {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]
 
@@ -592,5 +618,7 @@ theorem Ctx.inc_pi {C : κ → ι → Type} [∀ j i, Finite (C j i)] [∀ j i, 
   unfold inc
   rw [← he.price, price_pi, price_pi, Raw.seed_price_pi, Finset.sum_sub_distrib,
     Finset.sum_sub_distrib]
+
 end
+
 end OAI.NumberTheory.Beal.ProbeCalculus

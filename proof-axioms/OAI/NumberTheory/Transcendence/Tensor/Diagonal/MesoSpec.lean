@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
@@ -15,15 +16,20 @@ with the test and key functions themselves of low bit complexity.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 /-! ### Environment codec -/
 
 namespace Codec
+
 def port : Codec Port := Codec.fin 4
+
 def env {α : Type} (c : Codec α) : Codec (Env α) :=
   (c.prod (Codec.pi fun _ => c.prod port)).equiv Env.equiv
 
 variable {σ α β : Type} {c : Codec α} {w k : ℕ} {S : Signals σ} {z : σ → Env α}
+
 @[simp] theorem len_port : port.len = 2 := by
   change Nat.card (Fin (Nat.clog 2 4)) = _
   rw [Nat.card_fin]
@@ -40,15 +46,19 @@ theorem easy_env_iff :
 
 theorem Easy.self (h : c.env.Easy w S k z) : c.Easy w S k (fun x => (z x).self) :=
   (easy_env_iff.mp h).1
+
 theorem Easy.nbr (h : c.env.Easy w S k z) (i : Port) :
     (c.prod port).Easy w S k (fun x => (z x).nbr i) := (easy_env_iff.mp h).2 i
+
 theorem Fast.env (h : c.Fast w k) : c.env.Fast w (5*k+24) :=
   ((h.prod (.pi fun _ => h.prod fast_port)).equiv Env.equiv).mono (by rw [Nat.card_fin]; omega)
+
 end Codec
 
 /-! ### Specification -/
 
 namespace Scale
+
 /-- Name space. -/
 abbrev mesoNames (s : Scale) := 2 ^ s.B (10^20)
 /-- Shrink goal. -/
@@ -59,6 +69,7 @@ abbrev mesoSize (s : Scale) := s.B (10^950)
 abbrev mesoBudget (s : Scale) := s.B (10^100)
 /-- Bit-combination width for Phase A certificates. -/
 abbrev mesoWidth (s : Scale) := s.B 1000
+
 end Scale
 
 structure MesoScheme (s : Scale) extends SepScheme s.mesoNames s.mesoShrink s.mesoSize where
@@ -69,4 +80,5 @@ structure MesoScheme (s : Scale) extends SepScheme s.mesoNames s.mesoShrink s.me
 
 class HasMeso : Prop where
   scheme (s : Scale) : Nonempty (MesoScheme s)
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

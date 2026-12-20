@@ -1,14 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationSupplies
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type}
 variable {I J K : Sector} {a b c : Plane} {s t : ι → Plane}
 variable {x x' : W.Val X} {y : W.Val Y} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
+
 structure Probe (L : Series u) (I : Sector) (X : ι → Type)
     [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)] where
   ofPred ::
@@ -18,9 +21,12 @@ structure Probe (L : Series u) (I : Sector) (X : ι → Type)
 def World.Has (W : World L) (P : Probe L I X) (x : W.Val X) : Prop := P.pred W x
 
 variable {P Q : Probe L I X}
+
 namespace Probe
+
 /-- Project raw probe to probe on sector I. -/
 def mk (I : Sector) (P : Raw L X) : Probe L I X := ⟨_,P,rfl⟩
+
 theorem ext (h : ∀ (W : World L) (x : W.Val X), W.Has P x ↔ W.Has Q x) : P = Q := by
   have he : P.pred = Q.pred := by funext W x; exact propext (h W x)
   cases P; cases Q; cases he; rfl
@@ -32,26 +38,35 @@ instance : PartialOrder (Probe L I X) where
   le_antisymm _ _ h k := ext fun W x => ⟨k W x, h W x⟩
 
 def rep (P : Probe L I X) : Raw L X := P.repr.choose
+
 @[simp] theorem mk_rep (P : Probe L I X) : mk I P.rep = P := by
   exact ext fun W x => (iff_of_eq (congrFun (congrFun P.repr.choose_spec W) x).symm)
 
 theorem mk_surjective : Function.Surjective (mk I : Raw L X → _) := fun P => ⟨_,mk_rep P⟩
+
 end Probe
 
 theorem Probe.le_iff : P ≤ Q ↔ ∀ (W : World L) (x : W.Val X), W.Has Q x → W.Has P x := Iff.rfl
 
 namespace World
+
 theorem Has.mono (hx : W.Has Q x) (h : P ≤ Q) : W.Has P x := Probe.le_iff.mp h W x hx
+
 theorem has_mk {P : Raw L X} : W.Has (Probe.mk I P) x ↔ W.Typed I x ∧ W.Supplies P x := Iff.rfl
+
 theorem has_iff : W.Has P x ↔ W.Typed I x ∧ W.Supplies P.rep x := by rw [← has_mk, Probe.mk_rep]
+
 theorem Has.typed (hx : W.Has P x) : W.Typed I x := (has_iff.mp hx).1
+
 theorem Has.congr (hx : W.Has P x) (h : ∀ᶠ i in u, x i = x' i) : W.Has P x' := by
   rw [has_iff] at hx ⊢
   exact ⟨hx.1.congr h, hx.2.congr h⟩
 
 theorem has_const (W : World L) (P : Probe L I X) (f : ∀ i, X i) : W.Has P (fun i _ => f i) :=
   has_iff.mpr ⟨typed_const .., supplies_const ..⟩
+
 @[simp] theorem has_zero : W.Has P 0 := W.has_const _ (fun _ => 0)
+
 theorem Has.add (hx : W.Has P x) (hx' : W.Has P x') : W.Has P (x + x') := by
   rw [has_iff] at hx hx' ⊢
   exact ⟨hx.1.add hx'.1, hx.2.add hx'.2⟩
@@ -62,8 +77,10 @@ theorem Has.neg (hx : W.Has P x) : W.Has P (-x) := by
 
 theorem Has.sub (hx : W.Has P x) (hx' : W.Has P x') :
     W.Has P (x - x') := by rw [sub_eq_add_neg]; exact hx.add hx'.neg
+
 theorem has_sum {κ : Type*} {x : κ → W.Val X} {d : Finset κ} (h : ∀ j ∈ d, W.Has P (x j)) :
     W.Has P (∑ j ∈ d, x j) := Finset.sum_induction x (W.Has P) (fun _ _ => Has.add) has_zero h
+
 end World
 
 theorem Probe.mk_le_mk {P Q : Raw L X} :
@@ -81,9 +98,13 @@ theorem Probe.mk_le_mk {P Q : Raw L X} :
 /-! ### Taps, restrictions, products and shifts -/
 
 namespace Probe
+
 def tapSeq (s : ι → Plane) : Probe L I X := mk I (Raw.tap s)
+
 def tap (a : Plane) : Probe L I X := tapSeq (fun _ => a)
+
 def res (P : Probe L I X) (J : Sector) : Probe L J X := mk J P.rep
+
 def pi {κ : Type} [Finite κ] {Y : κ → ι → Type}
     [∀ j i, Finite (Y j i)] [∀ j i, AddCommGroup (Y j i)]
     (Q : ∀ j, Probe L I (Y j)) : Probe L I (fun i => ∀ j, Y j i) :=
@@ -95,16 +116,22 @@ def ofBody (L : Series u) (I : Sector) {X : ι → Type} [∀ i, Finite (X i)] [
   if h : Valid L b then mk I (Raw.ofBody h) else tap 0
 
 def shiftSeq (P : Probe L I X) (s : ι → Plane) : Probe L I X := mk I (P.rep.shift s)
+
 def shift (P : Probe L I X) (a : Plane) : Probe L I X := P.shiftSeq (fun _ => a)
+
 theorem mk_tap (s : ι → Plane) : mk I (Raw.tap s) = (tapSeq s : Probe L I X) := rfl
+
 theorem mk_ofBody {b : ∀ i, Body (L.lab i) (X i)} (h : Valid L b) :
     mk I (Raw.ofBody h) = ofBody L I b := by rw [ofBody, dite_eq_left h]
+
 end Probe
 
 namespace World
+
 theorem has_res (h : J ≤ I) : W.Has (P.res J) x ↔ W.Typed J x ∧ W.Has P x := by
   rw [Probe.res, has_mk, has_iff (P := P)]
   exact ⟨fun hx => ⟨hx.1,hx.1.mono h,hx.2⟩, fun hx => ⟨hx.1,hx.2.2⟩⟩
+
 end World
 
 theorem Probe.mk_res (P : Raw L X) (h : J ≤ I) : mk J P = (mk I P).res J := by
@@ -117,15 +144,18 @@ theorem World.shiftSeq_surjective (s : ι → Plane) :
   fun W => ⟨W.shiftSeq (-s), by simp [shiftSeq_shiftSeq]⟩
 
 namespace World
+
 theorem has_tapSeq : W.Has (Probe.tapSeq s : Probe L I X) x ↔ W.Typed I x ∧ W.AtSeq s x := by
   rw [Probe.tapSeq, has_mk, supplies_tap]
 
 theorem has_tap : W.Has (Probe.tap a : Probe L I X) x ↔ W.Typed I x ∧ W.At a x := has_tapSeq
+
 theorem has_shiftSeq : (W.shiftSeq s).Has (P.shiftSeq s) x ↔ W.Has P x := by
   rw [Probe.shiftSeq, has_mk, shiftSeq_typed, supplies_shift]
   exact has_iff.symm
 
 theorem has_shift : (W.shift a).Has (P.shift a) x ↔ W.Has P x := has_shiftSeq
+
 theorem has_mk_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]
     {P : ∀ j, Raw L (X j)} {x : W.Val (fun i => ∀ j, X j i)} :
@@ -138,10 +168,13 @@ theorem has_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
     {P : ∀ j, Probe L I (X j)} {x : W.Val (fun i => ∀ j, X j i)} :
     W.Has (Probe.pi P) x ↔ ∀ j, W.Has (P j) (fun i w => x i w j) := by
   simp only [Probe.pi, has_mk_pi, Probe.mk_rep]
+
 end World
 
 namespace Probe
+
 open World
+
 theorem mk_shift (P : Raw L X) (s : ι → Plane) : mk I (P.shift s) = (mk I P).shiftSeq s := by
   refine ext fun W x => ?_
   obtain ⟨W,rfl⟩ := shiftSeq_surjective s W
@@ -150,11 +183,13 @@ theorem mk_shift (P : Raw L X) (s : ι → Plane) : mk I (P.shift s) = (mk I P).
 theorem mk_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)] (P : ∀ j, Raw L (X j)) :
     mk I (Raw.pi P) = pi (fun j => mk I (P j)) := ext fun _ _ => has_mk_pi.trans has_pi.symm
+
 end Probe
 
 /-! ### Linear maps -/
 
 namespace Raw
+
 /-- Ask for P on x and Q on fx. -/
 abbrev ask (P : Raw L X) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) : Raw L X :=
   { P.prod Q with
@@ -177,15 +212,21 @@ abbrev tr (P : Raw L X) (I : Sector) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) : R
       simp_all [Prod.fst_add, Prod.snd_add, map_add, add_add_add_comm]
     · rintro i ⟨y,x,z⟩ ⟨y',x',z'⟩ e
       grind only
+
 end Raw
 
 namespace Probe
+
 def ask (P : Probe L I X) (Q : Probe L J Y) (f : ∀ i, X i →+ Y i) : Probe L I X :=
   mk I (P.rep.ask Q.rep f)
+
 def tr (P : Probe L I X) (Q : Probe L J Y) (f : ∀ i, X i →+ Y i) : Probe L J Y :=
   mk J (P.rep.tr I Q.rep f)
+
 def pull (P : Probe L I Y) (a : Plane) (f : ∀ i, X i →+ Y i) : Probe L I X := (tap a).ask P f
+
 def transfer (Q : Probe L I Y) (f : ∀ i, X i →+ Y i) (P : Probe L I X) : Probe L I Y := P.tr Q f
+
 end Probe
 
 def World.send (W : World L) (f : ∀ i, X i →+ Y i) : W.Val X →+ W.Val Y where
@@ -198,8 +239,10 @@ theorem World.Typed.send (hx : W.Typed I x) (f : ∀ i, X i →+ Y i) : W.Typed 
   hx.map _
 
 namespace World
+
 section
 variable {P : Raw L X} {Q : Raw L Y} {f : ∀ i, X i →+ Y i}
+
 theorem has_mk_ask (h : I ≤ J) :
     W.Has (Probe.mk I (P.ask Q f)) x ↔
       W.Has (Probe.mk I P) x ∧ W.Has (Probe.mk J Q) (W.send f x) := by
@@ -230,9 +273,11 @@ theorem has_mk_tr (h : I ≤ J) :
     obtain ⟨z,hz,hf⟩ := supplies_iff.mp (supplies_prod.mpr ⟨hp,hq⟩)
     exact ⟨ht,supplies_iff.mpr ⟨_, local_prod.mpr ⟨local_atom.mpr hx,hz⟩,
       free_comap.mpr ⟨ht.1.pair (hx.1.pair hz.1),hf⟩⟩⟩
+
 end
 
 variable {P : Probe L I X} {Q : Probe L J Y}
+
 theorem has_ask {f : ∀ i, X i →+ Y i} (h : I ≤ J) :
     W.Has (P.ask Q f) x ↔ W.Has P x ∧ W.Has Q (W.send f x) := by
   rw [Probe.ask, has_mk_ask h, Probe.mk_rep, Probe.mk_rep]
@@ -251,13 +296,17 @@ theorem has_pull {P : Probe L I Y} {f : ∀ i, X i →+ Y i} :
 theorem has_transfer {Q : Probe L I Y} {f : ∀ i, X i →+ Y i} :
     W.Has (Q.transfer f P) y ↔
       ∃ x : W.Val X, W.Has P x ∧ W.Has Q (fun i w => y i w - f i (x i w)) := has_tr le_rfl
+
 end World
 
 namespace Probe
+
 open World
+
 theorem mk_ask (P : Raw L X) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) (h : I ≤ J) :
     mk I (P.ask Q f) = (mk I P).ask (mk J Q) f :=
   ext fun _ _ => (has_mk_ask h).trans (has_ask h).symm
+
 end Probe
 
 /-! ### Lattice operations -/
@@ -265,14 +314,18 @@ end Probe
 def Probe.patch (P : Probe L I X) (Q : Probe L J X) : Probe L J X := P.tr Q (fun _ => .id _)
 
 namespace World
+
 theorem has_ask_id {Q : Probe L J X} (h : I ≤ J) :
     W.Has (P.ask Q (fun _ => .id _)) x ↔ W.Has P x ∧ W.Has Q x := has_ask h
+
 theorem has_patch {Q : Probe L J X} (h : I ≤ J) :
     W.Has (P.patch Q) x ↔ ∃ y, W.Has P y ∧ W.Has Q (x-y) := has_tr h
+
 end World
 
 namespace Probe
 open World
+
 instance : Lattice (Probe L I X) where
   sup P Q := P.ask Q (fun _ => .id _)
   inf P Q := P.patch Q
@@ -284,21 +337,29 @@ instance : Lattice (Probe L I X) where
   le_inf _ _ _ h k _ _ hx := by
     obtain ⟨y,hy,hz⟩ := (has_patch le_rfl).mp hx
     simpa using (hz.mono k).add (hy.mono h)
+
 end Probe
 
 namespace World
+
 @[simp] theorem has_sup : W.Has (P ⊔ Q) x ↔ W.Has P x ∧ W.Has Q x := has_ask_id le_rfl
+
 theorem has_inf : W.Has (P ⊓ Q) x ↔ ∃ y, W.Has P y ∧ W.Has Q (x-y) := has_patch le_rfl
+
 theorem has_sup' {κ : Type*} {d : Finset κ} {hd : d.Nonempty} {P : κ → Probe L I X} :
     W.Has (d.sup' hd P) x ↔ ∀ j ∈ d, W.Has (P j) x := by
   induction hd using Finset.Nonempty.cons_induction with
   | singleton => simp
   | cons j d hj hd ih => rw [Finset.sup'_cons hd, has_sup, ih]; simp
+
 end World
 
 namespace Probe
+
 open World
+
 variable {R : Probe L I X}
+
 theorem modular (Q : Probe L I X) (h : P ≤ R) : P ⊔ (Q ⊓ R) = (P ⊔ Q) ⊓ R := by
   refine le_antisymm (le_inf (sup_le_sup_left inf_le_left _) (sup_le h inf_le_right)) ?_
   intro W x hx
@@ -306,5 +367,7 @@ theorem modular (Q : Probe L I X) (h : P ≤ R) : P ⊔ (Q ⊓ R) = (P ⊔ Q) �
   exact has_inf.mpr ⟨y, has_sup.mpr ⟨by simpa using hp.sub (hz.mono h), hy⟩, hz⟩
 
 theorem ask_id (P Q : Probe L I X) : P.ask Q (fun _ => .id _) = P ⊔ Q := rfl
+
 end Probe
+
 end OAI.NumberTheory.Beal.ProbeCalculus

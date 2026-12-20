@@ -1,11 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
+
 open Tensor TensorPrice CAT Finset Filter Topology
 open scoped Classical BigOperators
+
 namespace Challenge
+
 variable {K ι : Type} [Field K] [Fintype ι]
+
 /-- Requirements on coefficient A and coarse grid r. -/
 structure Ready (c : Challenge K ι) (A : ℝ) (r : Batch) : Prop where
   nn : 0 ≤ A
@@ -38,6 +44,7 @@ lemma prep (c : Challenge K ι) : ∃ A r, Ready c A r := by
     exact le_max_right ..
 
 variable {c : Challenge K ι} {A : ℝ} {r b : Batch}
+
 /-- Microscopic prices on a regularized stencil, with small mean error. -/
 lemma Ready.frame (ok : Ready c A r)
     {X : Type} [MetricSpace X] [Space X] {p : Price K X} (e : p.d = dist)
@@ -85,6 +92,7 @@ lemma Ready.frame (ok : Ready c A r)
     linarith only [ok.motion q f g hW, up W hW, c.le, bill]
 
 variable [Nonempty ι]
+
 lemma tiles_real (r b : Batch) : (#(grid ι (N r b)):ℝ) = N r b * (J ι r b:ℝ) := by
   rw [← Fintype.card_coe]
   exact_mod_cast tiles (ι := ι) r b
@@ -194,6 +202,7 @@ lemma wins (c : Challenge K ι) : c.Won := by
   refine ⟨c.outline r, fun t => ?_⟩
   obtain ⟨b, hb⟩ := Batch.exists_ge t
   exact ⟨device K ι r b, hb.trans (n_le_N ..), ok.good b⟩
+
 end Challenge
 
 /-- Assembly step: cube amplifier. -/
@@ -203,4 +212,5 @@ public theorem of_estimates
   intro K _ _
   obtain ⟨H, h⟩ := base (ex K)
   exact ⟨H, h.dist, h.homog, reduction Challenge.wins h⟩
+
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.ProductUnary
 public import OAI.NumberTheory.ABC.Witt.Shape
 public import OAI.NumberTheory.Beal.ProbeCalculus.Push
@@ -6,14 +7,19 @@ public import OAI.NumberTheory.Beal.ProbeCalculus.Push
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.H
+
 open Cone Profile ProbeCalculus G Filter MeasureTheory OAI.NumberTheory.ABC.Witt
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {I : Sector} {a d : ℝ} {f : ℝ → ℝ} [Bose]
 variable {Ω : World L.series}
+
 omit [Bose] in
 @[expose] def Low (a d : ℝ) (f : ℝ → ℝ) : Prop := ∀ r, 0 < r → r * (f r - a) ≤ d
+
 local notation "T" => (Probe.tap (up a) : L.Screen I Shape.id)
 local notation "P" => L.raster I Shape.id a f
+
 lemma has_low_congr (hf : Radial a f) {c} (hc : Score L c d) (he : Low a d f)
     {x y} (hx : Ω.Has P x) (hy : Ω.Has T y) (hd : ∀ᶠ i in U B, ∀ w, L.red i c ∣ y i w - x i w) :
     Ω.Has P y := by
@@ -31,6 +37,7 @@ lemma has_low_congr (hf : Radial a f) {c} (hc : Score L c d) (he : Low a d f)
 /-! ### Truncation lifts -/
 
 variable {m n : ℕ}
+
 local instance : Fact (Nat.Prime p) := ⟨p.prop⟩
 
 omit [Bose] in
@@ -94,21 +101,27 @@ theorem has_raster_frob (hf : Radial a f) (he : Low a (-Real.log (L.av p.val)) f
     ((hx.mono (tap_le_raster (hf.dilate ht))).post_tap (fun _ x => x ^ (p ^ n : ℕ))) ?_
   simp only [red_natCast]
   exact Eventually.of_forall fun _ _ => W.ghost_dvd _
+
 end OAI.NumberTheory.Beal.LocalModel.H
 
 namespace OAI.NumberTheory.Beal.LocalModel.Saturation
+
 open Cone Profile ProbeCalculus G H Filter Set MeasureTheory
 open scoped Topology
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable {L : LocalModel B p} {F : Type} [Finite F] {q : ℕ}
+
 structure Labels (L : LocalModel B p) (q : ℕ) (l : F → B) : Prop where
   mem : ∀ x, l x ∈ L.O
   fixed : ∀ x, L.av (l x ^ q - l x) < 1
   sep : ∀ x y, x ≠ y → L.av (l x - l y) = 1
 
 variable {l : F → B}
+
 @[expose] def code (L : LocalModel B p) (l : F → B) (i : ι B) (x : F) := L.red i (l x)
 local notation "X" => code L l
+
 lemma Labels.sep_code (hl : Labels L q l) :
     ∀ᶠ i in U B, Pairwise (fun x y => L.av (L.lift i (X i x) - L.lift i (X i y)) = 1) := by
   filter_upwards [eventually_all.mpr fun x => L.eventually_mem_S (hl.mem x)] with i hi x y hxy
@@ -169,8 +182,11 @@ lemma Labels.margin (hl : Labels L q l) : ∃ k, Margin L q l k := by
     exact dvd_add h (dvd_trans ih (sub_dvd_pow_sub_pow ..))
 
 variable [Bose] {I : Sector} {k A D a b t : ℝ} {s : Set ℝ}
+
 @[expose] def Cover (q : ℕ) (s : Set ℝ) (A : ℝ) : Prop := ∀ r, A ≤ r → ∃ n : ℕ, r / (q : ℝ) ^ n ∈ s
+
 local notation "P" => L.raster I Shape.id
+
 omit [Bose] in
 lemma radial (hs : IsBand s) : Radial a (rise a b s) := (hs.window_rise a b).toRadial
 
@@ -248,9 +264,11 @@ local notation "R" => Read L.series (fun _ => Env.atom I F)
 local notation "T(" a ")" => (Read.tap (up a) (fun _ => id) : R)
 local notation "S" => (Probe.read (P 0 (rise 0 t s)) X : R)
 local notation "μ" => L.μShape I Shape.id 1
+
 local notation "tail" => (Measure.real μ (Ici D))
 local notation "fee" => (((Nat.card F : ℝ) - 1) * A)
 local notation "C" => Asymptotic.const (U B)
+
 lemma step (hl : Labels L q l) (hq : ∃ m : ℕ, q = p.val ^ m) (hk : Margin L q l k)
     (hs : IsBand s) (hA : 0 < A) (h : Cover q s A) (hD : 0 < D)
     (ha : 0 ≤ a) (hab : a < b) (hb : b ≤ t) (hd : D * (b - a) ≤ k) :
@@ -332,4 +350,5 @@ theorem bound (hl : Labels L q l) (hq : ∃ m : ℕ, q = p.val ^ m)
   refine (finite_bound hl hq hk hs hA h hD ht).weaken ?_
   rw [← map_add, Asymptotic.const_le, add_mul]
   exact add_le_add le_rfl ((le_div_iff₀ ht).mp hD')
+
 end OAI.NumberTheory.Beal.LocalModel.Saturation

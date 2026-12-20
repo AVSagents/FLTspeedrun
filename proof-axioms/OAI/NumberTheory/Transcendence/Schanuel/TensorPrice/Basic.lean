@@ -1,15 +1,22 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Tensor
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
 public import Mathlib.NumberTheory.NumberField.Basic
 public import Mathlib.Algebra.Group.Pointwise.Set.BigOperators
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
+
 open Tensor
 open scoped Classical
+
 variable {K S S' S'' I X Y : Type} [Field K]
+
 open Filter Topology
 open scoped Pointwise
+
 /-- Entry test for an obstruction vector to be short. Precision in bits. -/
 def ShortEntry (c : ℝ) (x : K) : Prop :=
   NumberField K → IsIntegral ℤ x ∧ ∀ σ : K →+* ℂ, ‖σ x‖ ≤ 2 ^ c
@@ -35,6 +42,7 @@ abbrev Alpha (K S : Type) [Field K] := Set (ℕ × Obj K S)
 /-- Words are products of positive-length packets, graded by total length. -/
 def Alpha.generators (A : Alpha K S) : Set (Multiplicative ℕ × Obj K S) :=
   (fun p => (Multiplicative.ofAdd p.1,p.2)) '' (A ∩ {p | 0 < p.1})
+
 def Words (A : Alpha K S) (n : ℕ) : Set (Obj K S) :=
   {x | (Multiplicative.ofAdd n, x) ∈ Submonoid.closure A.generators}
 
@@ -68,19 +76,29 @@ structure IsPrice (p : Obj K S → ℝ) : Prop where
 
 /-- Log prices, as subtype. -/
 def Price (K S : Type) [Field K] := {p : Obj K S → ℝ // IsPrice p}
+
 instance : CoeFun (Price K S) fun _ => Obj K S → ℝ := ⟨Subtype.val⟩
 instance : TopologicalSpace (Price K S) := by unfold Price; infer_instance
 
 namespace Price
+
 variable (p : Price K S)
+
 @[ext]
 lemma ext {p q : Price K S} (h : ∀ x, p x = q x) : p = q := Subtype.ext (funext h)
+
 lemma spec : IsPrice (p : Obj K S → ℝ) := p.2
+
 @[simp] lemma zero : p 0 = 0 := p.spec.zero
+
 lemma nonneg (x) : 0 ≤ p x := p.spec.nonneg x
+
 lemma mul {x y} : x ≠ 0 → y ≠ 0 → p (x*y) = p x + p y := p.spec.mul
+
 lemma res {x y} : x.Res y → p y ≤ p x := p.spec.res
+
 lemma tx {x V} : V.Finite → Live V → AsymptoticOrder {x} V → ∃ y ∈ V, p x ≤ p y := p.spec.tx
+
 @[simp] lemma one : p 1 = 0 := by
   have := p.mul (x := 1) (y := 1) one_ne_zero one_ne_zero
   rwa [one_mul, eq_comm, add_eq_left] at this
@@ -120,6 +138,7 @@ def d (a b : S) := p (Raw.edge K a b (Fin 2)).obj
 
 /-- Width. -/
 def width [Finite I] (g : I → S) := p (Raw.label K g (Fin 2)).obj
+
 end Price
 
 /-! ### Changing the sites and scale -/
@@ -152,13 +171,16 @@ def Price.pull (p : Price K S') (f : S → S') : Price K S :=
 
 @[simp] lemma Price.pull_apply (p : Price K S') (f : S → S') (x) :
     p.pull f x = p (Obj.map f x) := rfl
+
 lemma Price.pull_comp (p : Price K S'') (f : S → S') (g : S' → S'') :
     p.pull (g ∘ f) = (p.pull g).pull f := by
   ext x
   simp [Obj.map_map]
 
 namespace Price
+
 variable (p : Price K S)
+
 @[simp] lemma d_pull (f : S' → S) (a b) : (p.pull f).d a b = p.d (f a) (f b) := by
   simp only [d,pull_apply]
   rw [← Raw.map_obj,Raw.map_edge]
@@ -181,9 +203,12 @@ def scale (c : ℝ) (h : 0 ≤ c) : Price K S :=
   }⟩
 
 @[simp] lemma scale_apply (c h x) : p.scale c h x = c * p x := rfl
+
 @[simp] lemma d_scale (c h a b) : (p.scale c h).d a b = c * p.d a b := rfl
+
 @[simp] lemma width_scale [Finite I] (c h) (g : I → S) :
     (p.scale c h).width g = c * p.width g := rfl
+
 instance : Zero (Price K S) := ⟨⟨fun _ => 0, {
   zero := rfl
   nonneg := fun _ => le_rfl
@@ -195,21 +220,27 @@ instance : Zero (Price K S) := ⟨⟨fun _ => 0, {
 }⟩⟩
 
 @[simp] lemma zero_apply (x) : (0 : Price K S) x = 0 := rfl
+
 instance : Nonempty (Price K S) := ⟨0⟩
 
 /-! ### Pointwise topology -/
 
 lemma continuous_val : Continuous (fun p : Price K S => (p : Obj K S → ℝ)) := continuous_subtype_val
+
 lemma continuous_eval (x) : Continuous (fun p : Price K S => p x) :=
   (continuous_apply x).comp continuous_val
+
 lemma continuous_of {A : Type*} [TopologicalSpace A] {f : A → Price K S}
     (h : ∀ x, Continuous (fun a => f a x)) : Continuous f :=
   IsInducing.subtypeVal.continuous_iff.mpr (continuous_pi h)
 
 lemma continuous_pull (f : S → S') : Continuous (fun p : Price K S' => p.pull f) :=
   continuous_of (fun _ => continuous_eval _)
+
 lemma continuous_d (a b : S) : Continuous (fun p : Price K S => p.d a b) := continuous_eval _
+
 instance : T2Space (Price K S) := inferInstanceAs (T2Space {p : Obj K S → ℝ // IsPrice p})
+
 lemma closed : IsClosed {p : Obj K S → ℝ | IsPrice p} := by
   rw [← closure_subset_iff_isClosed]
   intro q h
@@ -249,6 +280,9 @@ lemma compact_of (E : Set (Price K S)) (he : IsClosed E)
   exact ⟨p.nonneg _, h x _ hp⟩
 
 lemma d_nonneg (a b) : 0 ≤ p.d a b := p.nonneg _
+
 lemma width_nonneg [Finite I] (g : I → S) : 0 ≤ p.width g := p.nonneg _
+
 end Price
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

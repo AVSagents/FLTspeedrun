@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Mean.Basic
 import Mathlib.Analysis.Convex.Cone.Extension
 import Mathlib.LinearAlgebra.Basis.VectorSpace
@@ -7,10 +8,15 @@ import Mathlib.Topology.Algebra.Group.ContinuousDiv
 public import Mathlib.Topology.Algebra.Ring.Real
 public import Mathlib.Order.Filter.Ultrafilter.Basic
 import Mathlib.Order.Filter.Curry
+
 noncomputable section
+
 namespace OAI.NumberTheory.Beal.Mean
+
 section
+
 variable {X : Type*}
+
 /-- A mean can satisfy any additive family of bounded-cost inequalities
 which is weakly feasible one inequality at a time. -/
 public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
@@ -105,9 +111,11 @@ public theorem solve (S : Set (X → ℝ)) (hz : 0 ∈ S)
         (by linarith only [Nat.lt_floor_add_one t]))
   change _ ≤ t * f y + _
   linarith only [h₁]
+
 end
 
 open Filter Topology
+
 /-!
 ## Regular means
 
@@ -117,13 +125,16 @@ convergence step with rear prices.
 -/
 
 section
+
 variable {X : Type*} [TopologicalSpace X]
+
 @[expose] public def Regular (m : Mean X) :=
   ∀ g : ℝ → X → ℝ, (∀ t, Continuous (g t)) → Antitone g →
     ∀ f : X → ℝ, Bdd f → (∀ x, Tendsto (fun t => g t x) atTop (𝓝 (f x))) →
     Tendsto (fun t => m (g t)) atTop (𝓝 (m f))
 
 variable [CompactSpace X]
+
 public theorem bdd_of_continuous {f : X → ℝ} (hf : Continuous f) : Bdd f := by
   obtain ⟨c,hc⟩ := (isCompact_range hf.abs).bddAbove
   exact ⟨c,fun x => hc ⟨x,rfl⟩⟩
@@ -182,11 +193,15 @@ public theorem exists_regular (m : Mean X) :
       simpa only [n.sub,n.const,sub_nonneg] using hn _ mem
     exact (eventually_ge_atTop t).mono fun s hs =>
       lt_of_le_of_lt (n.mono (bg s) (bg t) (a hs)) ht
+
 end
 
 section Barrier
+
 variable {I : Type} (U : Ultrafilter I) {X : I → Type}
+
 private abbrev Space (B : ∀ i, X i → ℝ) := {x : ∀ i, X i // ∃ c, ∀ᶠ i in U, B i (x i) ≤ c}
+
 private theorem barrier (m : ∀ i, Mean (X i)) (B : ∀ i, X i → ℝ) (hb : ∀ i, Bdd (B i))
     (hn : ∀ i x, 0 ≤ B i x) (h0 : Tendsto (fun i => m i (B i)) U (𝓝 0)) :
     ∃ M : Mean (Space U B),
@@ -241,9 +256,11 @@ private theorem barrier (m : ∀ i, Mean (X i)) (B : ∀ i, X i → ℝ) (hb : �
   have hle := hM _ hh
   rw [M.sub, M.const] at hle
   linarith only [hle,hε]
+
 end Barrier
 
 variable {J P : Type} {Y : P → J → Type}
+
 /-- A refinement of the index filter, sample sequences and means for a family of
 mean spaces at each index. -/
 public structure Refinement (F : Filter J) (m : ∀ p j, Mean (Y p j)) where
@@ -318,4 +335,5 @@ public theorem exists_refinement (F : Filter J) (m : ∀ p j, Mean (Y p j)) [F.N
   have hgi := hi p
   rw [show q p = g from Function.update_self ..] at hgi
   exact lt_of_mul_lt_mul_left (((hgi i.2 (z i)).trans he).trans_lt hac) ha.le
+
 end OAI.NumberTheory.Beal.Mean

@@ -1,13 +1,20 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+
 @[expose] public section
+
 noncomputable section
+
 open NumberField
+
 namespace OAI.NumberTheory.Beal.Jets
+
 variable (p : Nat.Primes) (E : Type) [Field E] [NumberField E]
+
 scoped instance : Fact (Nat.Prime p) := ⟨p.prop⟩
 
 /-- Shift and branch labels. -/
@@ -60,14 +67,20 @@ structure Prism where
   contact_frob (hu : ‖(discr E : ℂ_[p])‖ = 1)
       (s) (σ τ : E →+* ℂ_[p]) (hf : ∀ x : 𝓞 E, ‖τ x - σ x ^ p.val‖ < 1) :
     ‖ev (s + 1, τ) (eta (s, σ))‖ = ‖(p.val : ℂ_[p])‖
+
 attribute [instance] Prism.ring
+
 namespace Prism
+
 variable {p E} (P : Prism p E)
+
 abbrev isTeich (x : P.R) := x ∈ P.T
+
 lemma teich_mul {x y} : P.isTeich x → P.isTeich y → P.isTeich (x * y) := mul_mem
 
 /-- The normalized valuation at a given slot. Defined as 0 at the kernel by convention. -/
 def w (i : Slot p E) (x : P.R) : ℝ := -Real.log ‖P.ev i x‖ / p.val ^ i.1
+
 lemma w_nonneg (i : Slot p E) (x : P.R) : 0 ≤ P.w i x :=
   div_nonneg (neg_nonneg.mpr (Real.log_nonpos (norm_nonneg _) (P.norm_ev_le_one ..)))
     (by positivity)
@@ -96,7 +109,9 @@ lemma eta_dvd_xi (i : Slot p E) : P.eta i ∣ P.xi i.1 := by
   simpa only [P.xi_eq_prod] using Finset.dvd_prod_of_mem _ (Finset.mem_univ i.2)
 
 @[simp] lemma ev_eta_self (i : Slot p E) : P.ev i (P.eta i) = 0 := (P.ker ..).mpr dvd_rfl
+
 lemma teich_pow {x} (hx : P.isTeich x) (n : ℕ) : P.isTeich (x ^ n) := pow_mem hx _
+
 lemma w_prod {ι : Type*} (s : Finset ι) (x : ι → P.R) (i) (h : ∀ j ∈ s, P.ev i (x j) ≠ 0) :
     P.w i (∏ j ∈ s, x j) = ∑ j ∈ s, P.w i (x j) := by
   unfold w
@@ -135,8 +150,10 @@ lemma common_teich {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) 
     rw [← P.ker, map_sub, et, sub_self]
 
 open scoped Classical
+
 /-- Product of all shifted branch parameters at that shift except one. -/
 def coeta (i : Slot p E) : P.R := ∏ τ ∈ Finset.univ.erase i.2, P.eta (i.1, τ)
+
 lemma coeta_mul (i) : P.coeta i * P.eta i = P.xi i.1 := by
   rw [mul_comm, P.xi_eq_prod]
   exact Finset.mul_prod_erase _ (fun τ => P.eta (i.1, τ)) (Finset.mem_univ i.2)
@@ -164,5 +181,6 @@ lemma bezout (s : ℕ) (c : P.R) (hc : ∀ σ, P.ev (s, σ) c ≠ 0) (n : ℕ) (
     P.common_teich Finset.univ (fun σ => (s, σ)) n x (fun σ _ => hx σ)
   refine ⟨z, b, hz, hnz, ?_⟩
   rwa [P.xi_eq_prod, ← Finset.sum_mul]
+
 end Prism
 end OAI.NumberTheory.Beal.Jets

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.NumberTheory.Padics.RingHoms
 public import Mathlib.RingTheory.AdicCompletion.Topology
@@ -7,24 +8,31 @@ import Mathlib.Topology.Algebra.Valued.LocallyCompact
 /-! # Valuation ring of p-adic integers for the Fontaine argument -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Arith.Local
 open IsLocalRing
+
 /-- Ring of integers, determined just by the norm (no choice of valuation). -/
 def integers (K : Type*) [NormedField K] [IsUltrametricDist K] : ValuationSubring K :=
   NormedField.valuation.valuationSubring
 
 variable (p : ℕ) [Fact p.Prime] {K : Type*} [NormedField K] [IsUltrametricDist K]
+
 /-! ### The valuation ring and its topology -/
 
 theorem valuation_integers : Valuation.Integers (R := K) NormedField.valuation (integers K) :=
   Valuation.integer.integers _
+
 theorem dvd_iff_norm_le {x y : integers K} : x ∣ y ↔ ‖y‖ ≤ ‖x‖ := valuation_integers.dvd_iff_le
+
 theorem isUnit_iff_norm {x : integers K} : IsUnit x ↔ ‖x‖ = 1 :=
   valuation_integers.isUnit_iff_valuation_eq_one.trans NNReal.coe_inj.symm
+
 theorem mem_maximalIdeal_iff_norm {x : integers K} : x ∈ maximalIdeal (integers K) ↔ ‖x‖ < 1 :=
   (not_congr isUnit_iff_norm).trans ⟨lt_of_le_of_ne x.prop, ne_of_lt⟩
 
 variable (K) [NormedAlgebra ℚ_[p] K]
+
 omit [IsUltrametricDist K] in
 theorem norm_p : ‖(p : K)‖ = (p : ℝ)⁻¹ := by
   rw [← map_natCast (algebraMap ℚ_[p] K), norm_algebraMap', Padic.norm_p]
@@ -67,4 +75,5 @@ instance [CompleteSpace K] : IsAdicComplete (Ideal.span {(p : integers K)}) (int
       obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one hr (norm_p_lt_one p K)
       exact ⟨n, by rw [ball]; exact (Metric.closedBall_subset_closedBall hn.le).trans hs⟩
   exact ha.isAdicComplete_iff.mpr ⟨inferInstance, inferInstance⟩
+
 end OAI.NumberTheory.Transcendence.Arith.Local

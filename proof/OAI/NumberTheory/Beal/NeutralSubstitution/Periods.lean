@@ -3,11 +3,16 @@ public import OAI.NumberTheory.Beal.Spectral
 public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
 import Mathlib.Analysis.Normed.Group.AddCircle
 import Mathlib.Topology.Algebra.Group.SubmonoidClosure
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
+
 open Real Filter
 open scoped Topology
+
 section
+
 /-- Denominator primes. -/
 def denominators (I D : Band) : Finset Nat.Primes :=
   PrimeEstimate.primes (log (D.lo / I.lo)) \ PrimeEstimate.primes (log (D.hi / I.hi))
@@ -16,9 +21,13 @@ def denominators (I D : Band) : Finset Nat.Primes :=
 def denLog (I D : Band) : ℝ := ∑ p ∈ denominators I D, log p.val
 
 variable {I D : Band} {p : Nat.Primes}
+
 lemma prime_one_lt (p : Nat.Primes) : 1 < (p.val : ℝ) := by exact_mod_cast p.property.one_lt
+
 lemma prime_pos (p : Nat.Primes) : 0 < (p.val : ℝ) := zero_lt_one.trans (prime_one_lt p)
+
 lemma prime_log_pos (p : Nat.Primes) : 0 < log p.val := log_pos (prime_one_lt p)
+
 lemma mem_denominators :
     p ∈ denominators I D ↔
       p.val * I.lo ≤ D.lo ∧ D.hi < p.val * I.hi := by
@@ -28,6 +37,7 @@ lemma mem_denominators :
 
 lemma denominators_band (hp : p ∈ denominators I D) : D ≤ I.scale _ (prime_pos p) :=
   Band.le_iff.mpr ⟨(mem_denominators.mp hp).1, (mem_denominators.mp hp).2.le⟩
+
 lemma denominators_anti (I : Band) : Antitone (denominators I) := by
   intro D D' h p hp
   exact mem_denominators.mpr
@@ -41,6 +51,7 @@ lemma denominators_large (I : Band) (A : ℝ) :
 
 variable (h : PrimeEstimate.Result)
 include h
+
 private lemma theta_limit :
     Tendsto (fun x => (∑ p ∈ PrimeEstimate.primes (log x), log p.val) / x) atTop (𝓝 1) := by
   obtain ⟨c, hc, hc'⟩ := h.theta
@@ -65,6 +76,7 @@ omit h in
 
 omit h in
 @[simp] lemma logBand_hi {g : ℝ} (hg : 0 < g) (t : ℝ) : (logBand hg t).hi = exp g * exp t := rfl
+
 private lemma scale_limit {a : ℝ} (ha : 0 < a) :
     Tendsto (fun t => (∑ p ∈ PrimeEstimate.primes (log (a * exp t)), log p.val) / exp t)
       atTop (𝓝 a) := by
@@ -110,12 +122,14 @@ lemma denominators_sum_bound (I : Band) :
       (Finset.sum_le_sum_of_subset_of_nonneg Finset.sdiff_subset
         (fun p _ _ => (prime_log_pos p).le)).trans h'
     _ = _ := by field_simp
+
 end
 
 /-! ### Periods and coverings -/
 
 /-- Two phases agree to within `δ`, modulo `L`. -/
 private def Close (δ L x y : ℝ) : Prop := ∃ n : ℤ, |x - y - n * L| ≤ δ
+
 private lemma add_period (hpnt : PrimeEstimate.Result) {δ : ℝ} (hδ : 0 < δ)
     {ι : Type} [Fintype ι] (L : ι → ℝ) (hL : ∀ i, 0 < L i) (d R : ℝ) :
     ∃ p : Nat.Primes, R ≤ log p.val ∧ ∀ i, Close δ (L i) (log p.val) d := by
@@ -229,6 +243,7 @@ private lemma dense_period (hpnt : PrimeEstimate.Result) (R : ℝ) {N : ℕ} (f 
 /-- Coverage of positive frequencies by shifts by powers of a prime. -/
 def Covers (p : Nat.Primes) {ι : Type} (D : ι → Band) : Prop :=
   ∀ u : ℝ, 0 < u → ∃ (i : ι) (n : ℤ), (p.val : ℝ)^n * u ∈ D i
+
 lemma Covers.scale {p : Nat.Primes} {ι : Type} {D : ι → Band}
     (h : Covers p D) {c : ℝ} (hc : 0 < c) : Covers p (fun i => (D i).scale c hc) := by
   intro u hu
@@ -271,4 +286,5 @@ lemma covering (hpnt : PrimeEstimate.Result) {N : ℕ} (f : Fin N → ℝ)
     ← log_lt_iff_lt_exp hpos, log_mul (zpow_pos (prime_pos p) _).ne' hu.ne',
     log_zpow, Int.cast_add]
   grind
+
 end OAI.NumberTheory.Beal.NeutralSubstitution

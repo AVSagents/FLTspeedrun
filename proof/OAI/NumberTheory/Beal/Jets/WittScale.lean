@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.Existence
 public import OAI.NumberTheory.Beal.Jets.LateGhost
 public import OAI.NumberTheory.Beal.ScaledModel.Padic
@@ -7,13 +8,17 @@ import OAI.NumberTheory.Transcendence.Arith.Local.Basic
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel
+
 section
+
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter MeasureTheory
 open OAI.NumberTheory.ABC.Witt
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable {Z : ScaledModel v κ} [WindowLaws Z] {Ω : World Z.series}
 variable {c : Cut} {a : ℝ} {f : ℝ → ℝ}
 variable {p : ℕ} [Fact p.Prime] {m n : ℕ}
+
 lemma view_cap_of_integrable {S} (hf : Radial a f) (hi : Integrable (fun r => f r - a) logHaar) :
     (Z.view c S a f).cap (up a) =
       Asymptotic.const Z.U (Nat.card S.D * c.J.mass * ∫ r, f r - a ∂logHaar) := by
@@ -64,14 +69,17 @@ lemma has_view_ghost (hf : Radial a f)
   have h := Z.view_pull_unary_le (c := c) hf (W.ghost_op p n) one_pos (by positivity)
   simp only [Nat.cast_one, div_one] at h
   exact (World.has_pull.mp (hx.mono h)).2
+
 end
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter
 open OAI.NumberTheory.ABC.Witt Jets
+
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
 variable (L : ScaledModel v κ)
 local notation "p" => v.resPrime.val
 variable {x : ℂ_[v.resPrime.val]}
+
 /-- A fixed-precision section lifts its valuation from a single lab element. -/
 private lemma cp_ne (h : x ≠ 0) (i n) : L.cp i n x ≠ 0 := by
   intro h0
@@ -87,6 +95,7 @@ lemma val_sec (m : ℕ) (hx : ‖x‖ ≤ 1) (h : x ≠ 0) : L.Val (L.sec m x) (
 variable {L} [WindowLaws L]
 variable {c : Cut} {a : ℝ} {f : ℝ → ℝ}
 variable {n : ℕ} {Ω : World L.series}
+
 omit [WindowLaws L] in
 private lemma pow_root (L : ScaledModel v κ) (n : ℕ) :
     ∃ y, L.Val y (κ * (Real.log p / (p : ℝ)^n)) ∧
@@ -139,4 +148,5 @@ lemma has_view_scalar_kernel (hf : Radial a f)
   refine has_view_of_dvd hf (L.val_p.pow n) (by rwa [mul_left_comm]) ht ha
     (Eventually.of_forall fun j ω => ?_)
   simpa only [Nat.cast_pow] using Red.mk_eq_zero.mp (hk j ω)
+
 end OAI.NumberTheory.Beal.ScaledModel

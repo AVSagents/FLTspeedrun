@@ -1,15 +1,19 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.Rate
+
 @[expose] public noncomputable section
 open NumberField Filter
 open scoped Kronecker
+
 namespace OAI.NumberTheory.Beal
 open Cone WindowPrice
+
 def Packet.slice {K : Type} [Field K] {q : ℕ} {A L : Type} (P : Packet K q (A × L))
     (l : L) : Packet K q A := ⟨P.angle, P.stage, fun a => P.leaf (a,l)⟩
 
 namespace Width
+
 /-- Prices on tests over `K`. -/
 abbrev Cost (K : Type) [Field K] : Type 1 :=
   ∀ {X : Type} [Finite X] [Nonempty X] {A : Env X}, Test K A → ℝ
@@ -22,13 +26,17 @@ structure Family (K : Type) [Field K] where
   leaf : ℕ → Leaf K q
 
 variable {K : Type} [Field K]
+
 namespace Family
 variable (F : Family K) {A : Type}
+
 def packet (n : A → ℕ) : Packet K F.q A := ⟨F.angle, F.stage, fun a => F.leaf (n a)⟩
+
 @[simp] theorem packet_stage (n : A → ℕ) : (F.packet n).stage = F.stage := rfl
 @[simp] theorem packet_leaf (n : A → ℕ) (a : A) : (F.packet n).leaf a = F.leaf (n a) := rfl
 
 variable [NumberField K]
+
 /-- Properties required at parameter `g` of the construction, for cold price `c`,
 width step `log D`, and shaping slack `ε`. -/
 structure Good (c : Cost K) (g : Rate) (D : ℕ) (ε : ℝ) : Prop where
@@ -61,6 +69,7 @@ structure Good (c : Cost K) (g : Rate) (D : ℕ) (ε : ℝ) : Prop where
         F.angle.ω * F.q * Fintype.card A *
           (H * 2 * Module.finrank ℚ K * Real.log D - g.r (-10000)) ≤
       c (P'.markers s top + P'.taps B h + P'.taps B (fun _ => H) (D^2))
+
 end Family
 
 /-- API required of cold prices on tests. -/
@@ -80,5 +89,6 @@ structure API [NumberField K] (c : Cost K) : Prop where
 
   eventual (D : ℕ) (hD : 1 < D) (ε : ℝ) (hε : 0 < ε) :
     ∀ᶠ g in atTop, ∃ F : Family K, F.Good c g D ε
+
 end Width
 end OAI.NumberTheory.Beal

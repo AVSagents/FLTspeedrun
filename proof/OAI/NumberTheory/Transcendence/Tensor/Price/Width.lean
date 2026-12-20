@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
 /-!
@@ -17,10 +18,14 @@ of three codewords to add a new site and extract an independent wire.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Flat
+
 open OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
+
 namespace Cap.Code
+
 abbrev Vec (k m : ℕ) := Fin k → Fin m
 abbrev Group' (k m : ℕ) := (Fin k → ZMod (4 * m)) × ZMod (k * m ^ 2 + 1)
 
@@ -28,13 +33,17 @@ abbrev Group' (k m : ℕ) := (Fin k → ZMod (4 * m)) × ZMod (k * m ^ 2 + 1)
 abbrev Terms (k m : ℕ) := (Fin k → Fin (3 * (4 * m))) × Fin (3 * (k * m ^ 2 + 1))
 
 variable {k m : ℕ}
+
 def entry (x : Vec k m) (i : Fin k) : ℤ := x i
+
 def left (h u : Vec k m) : Group' k m :=
   (fun i => ↑(-entry h i - entry u i),
     ↑(∑ i, (-(entry h i) ^ 2 - 2 * entry h i * entry u i) : ℤ))
 
 def right (h v : Vec k m) : Group' k m := (fun i => ↑(entry v i), ↑(∑ i, 2 * entry h i * entry v i))
+
 def top (g : Vec k m) : Group' k m := (fun i => ↑(entry g i), ↑(∑ i, (entry g i) ^ 2))
+
 lemma diag (h u v g : Vec k m) : left h u + right h v + top g = 0 ↔ g = h ∧ u = v := by
   rw [left, right, top, Prod.ext_iff]
   simp only [Prod.fst_add, Prod.snd_add, Prod.fst_zero, Prod.snd_zero,
@@ -141,12 +150,17 @@ lemma triangle (x y z : Vec k m × Vec k m)
   subst j w
   obtain rfl : u = v := ((diag h u v h).mp (by rw [hbc, diag]; simp)).2
   exact ⟨rfl,rfl⟩
+
 end Cap.Code
 
 open Cap.Code
+
 variable {s : Finset Plane} (a b c : s)
+
 variable {K : Type} [Field K] {W : Finset Plane → ℝ} (P : Price W (trivAV K)) (hw : Tight W)
+
 include P hw
+
 private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c) (k m : ℕ) [NeZero m] :
     W s * bits (Vec k m) ≤ perim3 a.val b.val c.val * bits (Group' k m) := by
   let X := Vec k m × Vec k m
@@ -198,4 +212,5 @@ theorem Tight.triangle (a b c : Plane) : W {a,b,c} ≤ perim3 a b c := by
     ((mul_le_mul_of_nonneg_left bits_group (by unfold perim3; positivity)).trans hp)
   rwa [← bits_congr e, bits_fun, Nat.card_fin, bits_bool, mul_one, mul_one,
     mul_le_mul_iff_left₀ (Nat.cast_pos.mpr hn)] at h
+
 end OAI.NumberTheory.Transcendence.Tensor.Flat

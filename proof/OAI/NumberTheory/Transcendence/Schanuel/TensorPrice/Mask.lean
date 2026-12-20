@@ -1,23 +1,34 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Crossing
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Direct
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Movement
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Menu
 import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Signs
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
+
 open Tensor
 open scoped Classical
 open Filter Topology
 open scoped Pointwise
+
 section
+
 variable {K S S' I X : Type} [Field K]
+
 variable {Y J : Type}
+
 section
+
 variable [Finite I] [Finite J] [Finite X] [Finite Y]
+
 namespace Raw
 variable (K)
+
 /-- Forgetting sites; as in Price.Width. -/
 lemma label_drop {f : I → S} {g : J → S} (hs : Set.range g ⊆ Set.range f) [Nonempty X] :
     (label K f X).obj.Res (label K g X).obj := by
@@ -60,15 +71,19 @@ lemma edge_label (a b : S) :
 lemma edge_symm (a b : S) : (edge K a b X).obj = (edge K b a X).obj := by
   refine obj_eq.mpr (.inl ⟨Equiv.prodComm _ _, fun _ _ _ h => ⟨h.2,h.1⟩, ?_⟩)
   simp_all [wire, eq_comm]
+
 end Raw
 end
 
 lemma bits_two : bits (Fin 2) = 1 := by norm_num [bits]
 
 namespace Price
+
 variable [Finite I] [Finite J] [Finite X] (p : Price K S)
+
 lemma width_mono {f : I → S} {g : J → S} (h : Set.range f ⊆ Set.range g) : p.width f ≤ p.width g :=
   p.res (Raw.label_drop _ h)
+
 lemma d_width (g : I → S) (i j : I) : p.d (g i) (g j) ≤ p.width g := by
   rw [d,Raw.edge_label]
   refine p.width_mono ?_
@@ -101,6 +116,7 @@ lemma label [Nonempty X] (g : I → S) : p (Raw.label K g X).obj = p.width g * b
 lemma edge [Nonempty X] (a b : S) : p (Raw.edge K a b X).obj = p.d a b * bits X := by
   rw [d,Raw.edge_label,Raw.edge_label,p.label]
   rfl
+
 end Price
 
 /-! ### Shared selection -/
@@ -146,8 +162,11 @@ lemma Price.cost [Finite I] (p : Price K S) (r : Raw K S) (g : I → S)
 def coin (K S : Type) [Field K] [Finite S] : Obj K S := (Raw.label K id (Fin 2)).obj
 
 section Compare
+
 variable [Finite S]
+
 lemma coin_ne : coin K S ≠ 0 := Raw.label_ne _ _ _
+
 lemma coin_large (x : Obj K S) : ∀ᶠ n in atTop, ((coin K S)^n).Res x := by
   obtain ⟨r,rfl⟩ := x.exists_rep
   by_cases z : r.obj = 0
@@ -179,12 +198,14 @@ lemma buy_of_prices [Nonempty S] (x : Obj K S) (V : Set (Obj K S))
   · exact hx.symm ▸ AsymptoticSpan.zero _
   exact (AsymptoticOrder.of_prices {x} V (Set.finite_singleton _) (.singleton hx) hV hl
     (by rintro p _ rfl; exact h p)).buy rfl
+
 end Compare
 
 /-! ### Sharp shared-label summation -/
 
 section Sum
 variable [Finite I] [Finite X] [Fintype J] [Nonempty J]
+
 /-- A sum is transactionally attainable, paying a shared label. -/
 lemma tx_sum (L : Layout S X) (t : J → X → K) (g : I → S) (h : L.supp ⊆ Set.range g)
     (V : Set (Obj K S)) (hl : Live V) (hV : ∀ j, (Raw.of L (t j)).obj * (Raw.label K g J).obj ∈ V) :
@@ -221,6 +242,7 @@ lemma tx_sum (L : Layout S X) (t : J → X → K) (g : I → S) (h : L.supp ⊆ 
 
 namespace Price
 variable (p : Price K S)
+
 lemma sum_hit (L : Layout S X) (t : J → X → K) (g : I → S) (h : L.supp ⊆ Set.range g)
     (z : (Raw.of L (∑ j, t j)).obj ≠ 0) :
     ∃ j, (Raw.of L (t j)).obj ≠ 0 ∧
@@ -248,7 +270,9 @@ lemma add_le (L : Layout S X) (t u : X → K) (g : I → S) (h : L.supp ⊆ Set.
   obtain ⟨j,b⟩ := p.summation L (fun b : Bool => if b then t else u) g h
   simp only [bits_bool,mul_one,Fintype.sum_bool,↓reduceIte,Bool.false_eq_true] at b
   grind
+
 end Price
+
 end Sum
 
 /-! ### Log prices over arbitrary fields
@@ -259,12 +283,16 @@ upgrades the bound on the cost of summation to an equality on blocks.
 -/
 
 namespace Price
+
 open OAI.NumberTheory.ExtendedRiemannHypothesis hiding Price
 open WireGeometry
+
 variable (p : Price K S)
+
 /-- Convert from bits to natural logarithms, pricing the zero tensor at bottom. -/
 def logVal (x : Obj K S) : WithBot ℝ :=
   if x = 0 then ⊥ else ↑(p x * Real.log 2)
+
 lemma logVal_res {x y : Obj K S} (h : x.Res y) : p.logVal y ≤ p.logVal x := by
   by_cases z : y = 0
   · simp [logVal, z]
@@ -300,6 +328,7 @@ def flex : FlexPrice S (trivAV K) where
 
 lemma pure_cost (r : Raw K S) (h : r.lay.Pure r.val) : p r.obj = 0 :=
   le_antisymm ((p.res (Obj.Res.pure one_ne_zero h)).trans p.one.le) (p.nonneg _)
+
 lemma colocate (x : Obj K S') (a : S) : p (Obj.map (fun _ => a) x) = 0 := by
   obtain ⟨r,rfl⟩ := x.exists_rep
   rw [← Raw.map_obj]
@@ -307,6 +336,7 @@ lemma colocate (x : Obj K S') (a : S) : p (Obj.map (fun _ => a) x) = 0 := by
     (fun _ _ e => congrArg r.val (r.lay.separate (fun i => e i rfl))))
 
 def overhead (s : Finset S) := p.width (Subtype.val : s → S)
+
 lemma overhead_pair [DecidableEq S] (a b : S) : p.overhead {a,b} = p.d a b := by
   rw [d, Raw.edge_label]
   apply le_antisymm <;> apply p.width_mono <;> simp [Set.subset_def, eq_comm]
@@ -450,6 +480,7 @@ lemma ultralimit {A : Type*} (D : S → S → ℝ) (f : A → Price K S) (l : Ul
   have t : Tendsto (fun i => (f i : Obj K S → ℝ)) (l : Filter A) (𝓝 v) := tendsto_pi_nhds.mpr hv
   exact ⟨⟨v,closed.mem_of_tendsto t (Eventually.of_forall (fun i => (f i).spec))⟩,
     tendsto_subtype_rng.mpr t⟩
+
 end Price
 
 lemma obj_motion [Fintype S] (x : Obj K S) :
@@ -457,6 +488,7 @@ lemma obj_motion [Fintype S] (x : Obj K S) :
       p (Obj.map f x) ≤ p (Obj.map g x) + (∑ i, p.d (f i) (g i)) * C := by
   obtain ⟨r,rfl⟩ := x.exists_rep
   exact ⟨bits r.X, bits_nonneg _, fun p => Price.move _ r _ (by simp)⟩
+
 end
 
 /-!
@@ -467,6 +499,7 @@ to be zero-one masks. This makes each square packet an integer contraction.
 -/
 
 variable {K S X : Type} [Field K]
+
 /-- Mask restriction, given by a pure integer 0/1 kernel. -/
 def Mask (r s : Raw K S) : Prop :=
   ∃ k : r.X × s.X → ℤ, (r.lay.prod s.lay).Pure k ∧
@@ -509,6 +542,7 @@ def MaskedPackets (V : Set (Obj K S)) : Alpha K S :=
   {p | ∃ a b : Raw K S, a.obj ∈ V ^ p.1 ∧ b.obj = p.2 ∧ Mask a b}
 
 variable {V : Set (Obj K S)}
+
 lemma masked_word {n : ℕ} {x : Obj K S} (h : x ∈ Words (MaskedPackets V) n) :
     (n, x) ∈ MaskedPackets V := by
   refine word_induction h ?_ (fun _ _ _ e => e) ?_
@@ -526,6 +560,7 @@ lemma masked_complete (hl : Live V) : Complete (MaskedPackets V) := by
   exact ⟨d,hd,r,_,hx,rfl,k⟩
 
 variable [Finite S]
+
 lemma rate_mask (hc : Complete (MaskedPackets V)) {m : ℕ} (hm : 0 < m)
     (r s : Raw K S) (h : r.obj.Res s.obj) (hr : r.obj ∈ V ^ m) :
     Rate (MaskedPackets V) m s.obj 0 := by
@@ -569,4 +604,5 @@ lemma AsymptoticSpan.mask {x : Obj K S} (buy : AsymptoticSpan x V) (hl : Live V)
   obtain ⟨r,rfl⟩ := y.exists_rep
   obtain ⟨s,rfl⟩ := z.exists_rep
   exact rate_mask hc hm _ _ k hy
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

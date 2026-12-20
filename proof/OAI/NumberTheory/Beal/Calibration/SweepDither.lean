@@ -1,19 +1,26 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.SweepProtocol
 import OAI.NumberTheory.Beal.Packet.Full
 
 public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
+
 namespace OAI.NumberTheory.Beal.Calibration
 open Cone ProbeCalculus
+
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A J : Type}
+
 namespace SweepData
+
 variable [Fintype A] [DecidableEq A] [Fintype J]
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {s : SweepData K q A J}
 variable (n : Noise K) (t : s.Tags L)
+
 namespace Tags
+
 private def initial : s.OnBoth n L :=
   s.noisy n L ⊔ (t.markers ⊔ s.basal L).prod (s.noiseTap n L s.base)
 
@@ -29,7 +36,9 @@ private def winnings (H : ℝ) : s.OnNoise n L :=
 
 variable {n t} {g : Rate} {c e H : ℝ}
 variable {y : W.Val (fun _ => s.Assign n)} {z : W.Val (fun _ => Fin q × A → n.α)}
+
 open ProbeCalculus.World
+
 private theorem sees_encoded (d : A → J → ℝ) (hz : W.Assigns (fun _ => s.noise n) z) :
     W.Sees (t.encoded n d) z ↔ ∀ i a, ∀ j ∈ s.labels a,
       W.HasResidue (t.probe j (d a j)) (fun k w => ((s.reb j).C *ᵥ n.vec i (z k w)) a) := by
@@ -136,6 +145,7 @@ private theorem recover (hs : s.Valid g) (hb : s.NoiseBound n L c e) (hH : g.r 1
 
 private def padded (n : Noise K) (t : s.Tags L) (H : ℝ) : s.OnBoth n L :=
   t.initial n ⊔ (t.encoded n (fun _ _ => H)).right (fun _ => s.P.env)
+
 private theorem lower (hs : s.Valid g) (ht : t.Valid n H)
     (hb : s.NoiseBound n L c e) (hH : g.r 12000 ≤ H) :
     (t.markers ⊔ s.raw L).cost + (t.winnings n H).cost ≤ (t.padded n H).cost := by
@@ -198,6 +208,7 @@ theorem dither (hs : s.Valid g) (ht : t.Valid n H)
     (padded_upper hs ht hb hH).trans (add_le_add (initial_upper hs ht hb) le_rfl)
   rw [winnings_cost ht] at h
   grind
+
 end Tags
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

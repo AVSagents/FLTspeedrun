@@ -1,6 +1,8 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Data.Set.Finite.Range
 import Mathlib.Logic.Equiv.Fin.Basic
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
 
 /-!
@@ -15,10 +17,15 @@ numerical states.
 -/
 
 @[expose] public section
+
 noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 variable {b : ℕ} {D : Type}
+
 namespace Knit
+
 /-- Area potential, additively summed over records (temperature is its log). -/
 def mass (L : Knit b D) (base : ℕ) (m : Multiset L.R) : ℕ := (m.map fun r => base ^ L.heat r).sum
 
@@ -34,11 +41,14 @@ structure Proj (U L : Knit b D) where
     L.sock (forget r) i = (L.sock (forget s) j).swap
 
 namespace Proj
+
 variable {U L : Knit b D} {V : Type} (p : U.Proj L)
+
 theorem matches_of {G : Map V} {f : V → U.R} (h : G.Match (onPorts U.sock f)) :
     G.Match (onPorts L.sock (fun v => p.forget (f v))) := fun d => p.compatible (h d)
 
 variable {x : Fin b → Bool}
+
 theorem bal_of {m : Multiset U.R} (h : Bal U.sock m) : Bal L.sock (m.map p.forget) := by
   obtain ⟨W, _, f, rfl⟩ := Multiset.exists_tab m
   obtain ⟨_, hG⟩ := bal_tab.mp h
@@ -50,6 +60,7 @@ theorem bal_of {m : Multiset U.R} (h : Bal U.sock m) : Bal L.sock (m.map p.forge
 
 @[simp] theorem mass_map (base : ℕ) (m : Multiset U.R) :
     L.mass base (m.map p.forget) = U.mass base m := by simp [mass, p.heat]
+
 theorem valid_iff {m : Multiset U.R} : U.Valid x m ↔ Bal U.sock m ∧ L.Valid x (m.map p.forget) := by
   constructor
   · rintro ⟨h, hr, he⟩
@@ -58,6 +69,7 @@ theorem valid_iff {m : Multiset U.R} : U.Valid x m ↔ Bal U.sock m ∧ L.Valid 
     exact ⟨h, by simpa [roots, p.terminal] using hr, by simpa [Exposes, p.terminal, p.bit] using he⟩
 
 def cfg (c : U.Cfg x) : L.Cfg x := ⟨c.rows.map p.forget, (p.valid_iff.mp c.valid).2⟩
+
 @[simp] theorem rows_cfg (c : U.Cfg x) : (p.cfg c).rows = c.rows.map p.forget := rfl
 
 /-- Lift assignments over one graph realization correspond bijectively
@@ -103,17 +115,21 @@ theorem bijective_cfg (h : ∀ (W : Type) [Finite W] (G : Map W) (f : W → L.R)
   refine ⟨(e ⟨g,hg⟩).1, (e ⟨g,hg⟩).2, fun u hu => ?_⟩
   obtain ⟨g',hg'⟩ := e.surjective ⟨u,hu⟩
   exact congrArg Subtype.val (hg'.symm.trans (congrArg e (Subtype.ext (huniq _ g'.2))))
+
 end Proj
 end Knit
 
 namespace Kit
+
 /-- A value-preserving refinement of a kit. -/
 structure Refines (U L : Kit b D) extends U.toKnit.Proj L.toKnit where
   wt (r : U.R) : L.wt (forget r) = U.wt r
   bijective (x : Fin b → Bool) : Function.Bijective (toProj.cfg (x := x))
 
 namespace Refines
+
 variable {I : Type} [Fintype I] {b : I → ℕ} {U L : ∀ i, Kit (b i) D}
+
 theorem value (p : ∀ i, (U i).Refines (L i)) (C : CostGate D) (x : ∀ i, Fin (b i) → Bool) (j : ℤ) :
     bundleValue U C x j = bundleValue L C x j := by
   classical
@@ -121,7 +137,9 @@ theorem value (p : ∀ i, (U i).Refines (L i)) (C : CostGate D) (x : ∀ i, Fin 
   refine Fintype.sum_equiv (Equiv.piCongrRight fun i =>
     Equiv.ofBijective _ ((p i).bijective (x i))) _ _ (fun c => ?_)
   simp [weight, Refines.wt]
+
 end Refines
+
 end Kit
 
 /-! ## Economical coding of sockets -/
@@ -185,6 +203,7 @@ theorem SameMatches.match_iff {X K K' V : Type} {s : X → Port → Socket K}
 
 def Socket.pair {K L : Type} (s : Socket K) (t : Socket L) : Socket (K × L) :=
   ((s.1, t.1), (s.2, t.2))
+
 theorem Socket.pair_swap {K L : Type} {a c : Socket K} {b d : Socket L} :
     pair a b = (pair c d).swap ↔ a = c.swap ∧ b = d.swap := by
   simp [pair, Prod.ext_iff]
@@ -197,7 +216,9 @@ structure Deck (b : ℕ) (D : Type) extends Knit b D where
   cheap (r : R) (s : (rule r).state) : |(rule r).wt s| ≤ 1
 
 namespace Deck
+
 variable (L : Deck b D)
+
 def full : Kit b D where
   R := (r : L.R) × (L.rule r).state
   terminal w := L.terminal w.1
@@ -225,6 +246,7 @@ def proj : L.full.toKnit.Proj L.toKnit where
   compatible h := (Socket.pair_swap.mp h).1
 
 variable {V : Type}
+
 theorem match_full {G : Map V} {f : V → L.full.R} :
     G.Match (onPorts L.full.sock f) ↔
       G.Match (onPorts L.sock fun v => (f v).1) ∧
@@ -234,8 +256,10 @@ theorem match_full {G : Map V} {f : V → L.full.R} :
   exact forall_congr' fun d => Socket.pair_swap
 
 variable {x : Fin b → Bool}
+
 /-- Aggregate weight at a structural configuration. -/
 def weight (c : L.Cfg x) : ℤ := ∑ᶠ u : {u // L.proj.cfg u = c}, L.full.weight u.1.rows
+
 theorem lift_weight {c : L.Cfg x} (h : L.weight c ≠ 0) : ∃ u, L.proj.cfg u = c := by
   by_contra! hnone
   have : IsEmpty {u // L.proj.cfg u = c} := ⟨fun u => hnone u.1 u.2⟩
@@ -275,13 +299,17 @@ theorem weight_eq [Finite V] (c : L.Cfg x) {f : V → L.R}
   change L.full.weight (e (lift s)).1.rows = ∏ᶠ v, _
   rw [he, Kit.weight, Multiset.map_tab, Multiset.prod_tab, finprod_eq_prod_of_fintype]
   rfl
+
 end Deck
 
 /-! ## Disintegration over projected configurations -/
 
 open Classical
+
 variable {I : Type} [Fintype I]
+
 variable {X Y : I → Type} [∀ i, Fintype (X i)] [∀ i, Fintype (Y i)]
+
 theorem Grammar.sum_pi_fiber {R : Type*} [AddCommMonoid R]
     (π : ∀ i, Y i → X i) (g : (∀ i, Y i) → R) :
     ∑ y, g y = ∑ x : ∀ i, X i, ∑ y : ∀ i, {y // π i y = x i}, g (fun i => (y i).1) := by
@@ -310,4 +338,5 @@ theorem Deck.bundle_eq {b : I → ℕ} (L : ∀ i, Deck (b i) D) (C : CostGate D
   have hc (i : I) : (L i).cost (c i).rows = (L i).full.cost (u i).1.rows := by
     simpa using (congrArg (fun c => (L i).cost c.rows) (u i).2.symm)
   simp only [hc, CostGate.coeff, ite_mul, zero_mul]
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

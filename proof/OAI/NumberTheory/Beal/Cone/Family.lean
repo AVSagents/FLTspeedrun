@@ -1,10 +1,14 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cone.Geometry
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Expansion
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Cone
+
 open OAI.NumberTheory.Transcendence.Tensor OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
+
 /-- A family of placed tensors, indexed by assignments `X`,
 sharing a single layout. -/
 structure Fam (K X : Type) where
@@ -12,9 +16,12 @@ structure Fam (K X : Type) where
   [finite : Finite idx]
   lay : Layout Plane idx
   coeff : X → idx → K
+
 attribute [instance] Fam.finite
+
 namespace Fam
 variable {K K' X Y I : Type}
+
 /-- Pull back in assignments. -/
 abbrev comap (t : Fam K X) (f : Y → X) : Fam K Y := ⟨t.idx, t.lay, fun y => t.coeff (f y)⟩
 
@@ -23,10 +30,12 @@ abbrev map (t : Fam K X) (f : Plane → Plane) : Fam K X := ⟨t.idx, t.lay.map 
 
 /-- Change coefficients. -/
 abbrev mapCoeff (t : Fam K X) (f : K → K') : Fam K' X := ⟨t.idx, t.lay, fun x i => f (t.coeff x i)⟩
+
 abbrev unit (K X : Type) [One K] : Fam K X := ⟨Unit, .subsingle .., fun _ _ => 1⟩
 
 /-- Place a list of observations, indexed by `I`, at a single site. -/
 abbrev atom [Finite I] (a : Plane) (f : I → X → K) : Fam K X := ⟨I, .atom a I, fun x i => f i x⟩
+
 abbrev basis [Zero K] [One K] [Finite I] (D : Layout Plane I) (e : X → I) : Fam K X :=
   ⟨I, D, fun x i => if e x = i then 1 else 0⟩
 
@@ -37,15 +46,18 @@ abbrev view (K : Type) [Zero K] [One K] [Finite X] (V : View Plane X) : Fam K X 
 /-- Juxtapose two families, sharing assignments. -/
 abbrev tmul [Mul K] (t u : Fam K X) : Fam K X :=
   ⟨_, t.lay.prod u.lay, fun x p => t.coeff x p.1 * u.coeff x p.2⟩
+
 abbrev tpi [Fintype I] [CommMonoid K] (t : I → Fam K X) : Fam K X :=
   ⟨_, Layout.pi (fun i => (t i).lay), fun x p => ∏ i, (t i).coeff x (p i)⟩
 
 /-- The total, intended for finite `X`. -/
 def total [AddCommMonoid K] (t : Fam K X) : t.idx → K := fun i => ∑ᶠ x, t.coeff x i
+
 theorem total_apply [AddCommMonoid K] [Fintype X] (t : Fam K X) (i) :
     t.total i = ∑ x, t.coeff x i := finsum_eq_sum_of_fintype _
 
 variable [CommRing K] {R : Subring K} {t u v : Fam K X}
+
 /-- Simultaneous local simulation over `R`. -/
 def Sim (R : Subring K) (t u : Fam K X) : Prop :=
   ∃ f : t.idx × u.idx → R, (t.lay.prod u.lay).Pure f ∧
@@ -82,6 +94,7 @@ theorem sim_pull (e : u.idx → t.idx) (hl : u.lay.Local t.lay e)
 
 @[refl] theorem sim_refl (t : Fam K X) : t.Sim R t :=
   sim_pull id (fun _ _ _ h => h) (fun _ _ => rfl)
+
 theorem Sim.comap (h : t.Sim R u) (f : Y → X) : (t.comap f).Sim R (u.comap f) := by
   obtain ⟨k,hk,e⟩ := h
   exact ⟨k,hk,fun y => e (f y)⟩
@@ -107,12 +120,17 @@ theorem Sim.tmul {v w : Fam K X} (h : t.Sim R u) (k : v.Sim R w) : (t.tmul v).Si
 
 /-- The body is allowed to be dropped: can simulate the constant 1. -/
 def Init (R : Subring K) (t : Fam K X) : Prop := t.Sim R (unit K X)
+
 theorem init_unit : (unit K X).Init R := sim_refl _
+
 theorem init_coord (i : t.idx) (h : ∀ x, t.coeff x i = 1) : t.Init R :=
   sim_pull (fun _ => i) (fun _ _ _ _ => t.lay.refl ..) (fun x _ => (h x).symm)
+
 theorem Init.tmul (h : t.Init R) (k : u.Init R) : (t.tmul u).Init R :=
   (Sim.tmul h k).trans (init_coord ((),()) (fun _ => mul_one _))
+
 theorem Init.comap (h : t.Init R) (f : Y → X) : (t.comap f).Init R := Sim.comap h f
+
 theorem Init.map (h : t.Init R) (f : Plane → Plane) : (t.map f).Init R :=
   (Sim.map h f).trans (init_coord () (fun _ => rfl))
 
@@ -123,5 +141,6 @@ theorem sim_equiv (e : t.idx ≃ u.idx) (hl : ∀ a i j, t.lay.rel a i j ↔ u.l
   · intro a i j
     grind
   · grind
+
 end Fam
 end OAI.NumberTheory.Beal.Cone

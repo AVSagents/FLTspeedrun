@@ -5,8 +5,10 @@ public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel
 open Profile Cone ProbeCalculus MeasureTheory Filter
+
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 variable (L : LocalModel B p)
+
 /-- Weighted Bose measure, the sum over coordinates with individual frequency
 scalings. -/
 @[expose] def μShape (I : Sector) (S : Shape) (b : ℝ) : Measure ℝ :=
@@ -16,4 +18,5 @@ scalings. -/
   simp [μShape, Shape.id]
 
 abbrev Screen (I : Sector) (S : Shape) : Type 1 := Probe L.series I (fun i => S.X (L.R i))
+
 end OAI.NumberTheory.Beal.LocalModel

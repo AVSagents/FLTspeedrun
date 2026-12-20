@@ -1,22 +1,31 @@
 module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Field.GeomSum
+
 @[expose] public section
+
 namespace OAI.NumberTheory.Beal
 noncomputable section
+
 open Real Filter Topology
+
 /-- Geometric wire cost at distance (or positive part of displacement) `d`.
 For score `s>0`. -/
 def boseCost (d s : ℝ) : ℝ := -(max d 0) * log (1 - exp (-s / max d 0))
 
 variable {d d' s s' t : ℝ}
+
 theorem boseCost_of_nonneg (hd : 0 ≤ d) (s : ℝ) : boseCost d s = -d * log (1 - exp (-s / d)) := by
   simp [boseCost, hd]
 
 theorem boseCost_of_nonpos (hd : d ≤ 0) (s : ℝ) : boseCost d s = 0 := by simp [boseCost, hd]
+
 @[simp] theorem boseCost_zero_left (s : ℝ) : boseCost 0 s = 0 := boseCost_of_nonpos le_rfl _
+
 private theorem aux (hd : 0 < d) (hs : 0 < s) : exp (-s / d) < 1 :=
   exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (neg_neg_of_pos hs) hd)
+
 theorem boseCost_nonneg (d : ℝ) (hs : 0 < s) : 0 ≤ boseCost d s := by
   unfold boseCost
   refine mul_nonneg_of_nonpos_of_nonpos (neg_nonpos.mpr (le_max_right ..))
@@ -49,6 +58,7 @@ theorem tendsto_boseCost {X : Type*} {l : Filter X} {f g : X → ℝ}
     (sub_pos.mpr (aux hd hs)).ne')
 
 open Finset
+
 theorem boseCost_sub_nat (hd : 0 ≤ d) (hs : 0 < s) {n : ℕ} (hn : 0 < n) :
     boseCost d s - boseCost d (n * s) = d * log (∑ i ∈ range n, exp (-((i : ℝ) * s) / d)) := by
   rcases hd.eq_or_lt with h | h
@@ -77,5 +87,6 @@ theorem boseCost_sub_nat_le (hd : 0 ≤ d) (hs : 0 < s) {n : ℕ} (hn : 0 < n) :
   simpa using sum_le_sum (s := range n) fun i _ =>
     exp_le_one_iff.mpr (div_nonpos_of_nonpos_of_nonneg
       (neg_nonpos.mpr (mul_nonneg (Nat.cast_nonneg i) hs.le)) hd)
+
 end
 end OAI.NumberTheory.Beal

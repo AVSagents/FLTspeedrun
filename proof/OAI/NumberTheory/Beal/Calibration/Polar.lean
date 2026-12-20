@@ -1,15 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.Move
 public import OAI.NumberTheory.Beal.Rate
 public import Mathlib.LinearAlgebra.Matrix.Kronecker
 public import OAI.NumberTheory.Beal.Packet.Laws
 public import Mathlib.Data.Multiset.Fintype
 public import OAI.NumberTheory.Beal.WindowPrice.Standard
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Calibration
+
 open WindowPrice Spectral Real NumberField
 open scoped Kronecker Classical BigOperators
+
 variable {K : Type} [Field K] [NumberField K]
+
 /-- A calibration snapshot with past data and a current band. The index
 `A` carries the other tensor factors (outside the current level). -/
 structure State (s : Input K) (q : ℕ) (A : Type) where
@@ -28,24 +34,33 @@ structure State (s : Input K) (q : ℕ) (A : Type) where
   top : ℝ
 
 variable {s : Input K}
+
 /-- Current slots assign marker τ to the `slot τ` row in the first block
 of packets ("X"). -/
 def currentSlots (s : Input K) (D : Band) (i : Letter s.m) : Multiset (Slot K) :=
   (Finset.univ.filter (fun τ => i = .inl (.inl (s.slot τ)))).val.map fun τ => ⟨τ, D⟩
 
 namespace State
+
 variable {q : ℕ} {A : Type} (S : State s q A)
+
 /-- Current band (target, actual frequencies). -/
 def band : Band := s.band.scale S.κ S.κ_pos
+
 def oldSlots (j : A × Letter s.m) : Multiset (Slot K) := S.old j.1
+
 def newSlots (j : A × Letter s.m) : Multiset (Slot K) := currentSlots s S.band j.2
 
 variable [Fintype A]
+
 /-- Normalize system costs by the output sector mass times batch size
 times #A. Costs for different letters are summed, not averaged. -/
 def denom : ℝ := S.P.angle.ω * q * Fintype.card A
+
 def oldMarks : Test K S.P.env := S.P.markers S.oldSlots S.top
+
 def newMarks : Test K S.P.env := S.P.markers S.newSlots S.top
+
 def marks : Test K S.P.env := S.oldMarks + S.newMarks
 
 /-- Exact taps after priming basis and current move. -/
@@ -89,16 +104,21 @@ structure Regular (g : Rate) (ε : ℝ) : Prop where
   len (x : A) (z : Slot K) : z ∈ S.old x → z.band.len = s.band.len
   freq (x : A) (z : Slot K) : z ∈ S.old x →
     z.band.lo / S.κ ∈ Set.Icc (exp (g.r 49000)) (exp (g.r 70000))
+
 end State
+
 end OAI.NumberTheory.Beal.Calibration
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Calibration
+
 open WindowPrice Spectral Real NumberField
 open scoped Kronecker Classical BigOperators
+
 variable {K : Type} [Field K] [NumberField K]
+
 theorem sum_currentSlots (s : Input K) (D : Band)
     {M : Type*} [AddCommMonoid M] (f : Letter s.m → Slot K → M) :
     ∑ i, ((currentSlots s D i).map (f i)).sum =
@@ -108,9 +128,12 @@ theorem sum_currentSlots (s : Input K) (D : Band)
   simp [Finset.sum_filter, Finset.sum_comm]
 
 namespace State
+
 variable {s : Input K} {q : ℕ} {A : Type} [Fintype A] (S : State s q A)
+
 theorem denom_pos [Nonempty A] (hq : 0 < q) : 0 < S.denom :=
   mul_pos (mul_pos S.P.angle.omega_pos (by positivity)) (by positivity)
+
 theorem newMarks_eq_sum :
     S.newMarks = ∑ x : A, ∑ τ : Gal(K/ℚ),
       S.P.marker (x, .inl (.inl (s.slot τ))) ⟨τ,S.band⟩ S.top := by
@@ -130,6 +153,7 @@ theorem oldMarks_eq_sum :
 theorem oldMarks_pure : S.oldMarks.Pure := S.P.markers_pure _ _
 theorem newMarks_pure : S.newMarks.Pure := S.P.markers_pure _ _
 theorem marks_pure : S.marks.Pure := (Test.all_add ..).mpr ⟨S.oldMarks_pure,S.newMarks_pure⟩
+
 theorem taps_taps (a : Act K s.m) : (S.taps a).Taps := S.P.taps_taps _ _ _
 theorem reserve_taps (a : Act K s.m) (m : ℕ) (H : ℝ) : (S.reserve a m H).Taps := S.P.taps_taps _ _ _
 
@@ -141,32 +165,44 @@ theorem sum_eq_denom (f : A → ℝ) : (∑ x, S.P.angle.ω * q * f x) = S.denom
 theorem h_nonneg : 0 ≤ S.h := Finset.expect_nonneg fun _ _ => Nat.cast_nonneg _
 
 namespace Regular
+
 variable {S} {g : Rate} {ε : ℝ} (hr : S.Regular g ε)
 include hr
+
 omit [Fintype A] in
 theorem q_pos : 0 < q := (g.n_pos _).trans_le hr.q_lo
 omit [Fintype A] in
 theorem top_pos : 0 < S.top := hr.top ▸ g.r_pos _
 theorem denom_pos [Nonempty A] : 0 < S.denom := S.denom_pos hr.q_pos
+
 theorem h_le [Nonempty A] : S.h ≤ g.r 12000 :=
   Finset.expect_le Finset.univ_nonempty fun x _ =>
     (Nat.cast_le.mpr (hr.count x)).trans_eq (g.cast_n _)
 
 theorem avg_width_le [Nonempty A] : S.width ≤ g.r 510000 :=
   Finset.expect_le Finset.univ_nonempty fun _ _ => hr.width_le _
+
 end Regular
+
 end State
 end OAI.NumberTheory.Beal.Calibration
 end
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Calibration
+
 section
+
 open WindowPrice Spectral NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K}
+
 namespace State
+
 variable {q : ℕ} {A : Type} [Fintype A] (S : State s q A)
+
 /-- System-normalized cost. -/
 def cost (C : TestPrice K) (T : Test K S.P.env) : ℝ := C.cost T / S.denom
 
@@ -203,6 +239,7 @@ structure Good (C : TestPrice K) (U t : ℝ) (small : Finset (FinPlace K))
     S.cost C (S.oldMarks + S.taps .idle) +
         S.resCost .idle m (g.r 500000) ≤
       S.cost C (S.oldMarks + S.taps .idle + S.reserve .idle m (g.r 500000)) + ε
+
 end State
 
 /--
@@ -218,11 +255,15 @@ def Calibrated (s : Input K) (C : TestPrice K) : Prop :=
     ∃ (q : ℕ) (A : Type) (_ : Fintype A) (_ : Nonempty A)
       (S : State s q A) (m : ℕ),
       0 < m ∧ M ∣ m ∧ S.Good C U t small g (r.r (-500)) m
+
 end
 
 open Matrix NumberField Real Spectral OAI.NumberTheory.Transcendence.Arith
+
 section
+
 variable {K : Type} [Field K] [NumberField K] {m : ℕ}
+
 /-- The last two rows transmit a multiple of y plus a linear combination of the ciphers.
 The other rows allow completion to a unimodular matrix. -/
 structure Trans (s : Input K) where
@@ -238,6 +279,7 @@ structure Trans (s : Input K) where
 def Act.neg (s : Input K) (U t : ℝ) (T : Trans s) : Act K s.m := .xOnly T.mat (pureH s (-U) (-t))
 
 variable (s : Input K) (U t : ℝ) (v : FinPlace K) (T : Trans s)
+
 lemma cipher_det : (cipher s).det = 1 := by
   rw [cipher, det_fromBlocks_zero₂₁, det_one, det_one, mul_one]
 
@@ -247,9 +289,11 @@ lemma cipherFlag_det : (cipherFlag s v).det = 1 := by
   rw [← RingHom.map_det, (s.flag v).det, _root_.map_one]
 
 lemma cipher_unit : IsUnit (cipher s) := by rw [isUnit_iff_isUnit_det, cipher_det]; exact isUnit_one
+
 lemma cipherFlag_unit : IsUnit (cipherFlag s v) := by simp [isUnit_iff_isUnit_det, cipherFlag_det]
 
 namespace Act
+
 omit [NumberField K] in
 lemma idle_unit : IsUnit (idle : Act K m).mat := isUnit_one
 
@@ -259,7 +303,9 @@ lemma xOnly_unit {M : Matrix (Coord m) (Coord m) (𝓞 K)} (hM : IsUnit M) (h : 
   simpa [isUnit_iff_isUnit_det, xOnly, det_fromBlocks_zero₂₁] using hM
 
 lemma pure_unit : IsUnit (Act.pure s U t).mat := xOnly_unit (cipher_unit s) _
+
 lemma neg_unit : IsUnit (Act.neg s U t T).mat := xOnly_unit T.unit _
+
 lemma mix_unit : IsUnit (Act.mix s U t v).mat := by
   simp [isUnit_iff_isUnit_det, mix, cipherFlag_det]
 
@@ -302,11 +348,14 @@ def idleVol (w : ℝ) : (idle : Act K m).Vol w where
   total _ := rfl
 
 lemma idle_pred (w : ℝ) : (idleVol (K := K) (m := m) w).pred = 0 := by simp [Vol.pred, idle]
+
 end Act
+
 end
 
 variable {K : Type} [Field K] [NumberField K]
 open WindowPrice
+
 /-- Price of an unmarked move (retaining older marks) including a reserve,
 minus capacity budget for that reserve. -/
 def State.resNet {s : Input K} {q : ℕ} {A : Type} [Fintype A]
@@ -319,4 +368,5 @@ def Polar (s : Input K) (C : TestPrice K) : Prop :=
     0 ≤ t → t ≤ U → (∀ x, S.d x + U ≤ H) → M ≠ 0 → m * T.N ∣ M →
     2 * S.resNet C .idle M H + (U-t) * 2 * Module.finrank ℚ K * log T.N ≤
       S.resNet C (.pure s U t) m H + S.cost C (S.oldMarks + S.taps (.neg s U t T))
+
 end OAI.NumberTheory.Beal.Calibration

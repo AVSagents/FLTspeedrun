@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Ring
@@ -7,11 +8,15 @@ import Mathlib.Tactic.Ring
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 namespace Map
+
 /-! ## Signed area  -/
 
 section Area
+
 variable (x y z : Plane)
+
 @[simp] theorem wedge_zero : wedge x 0 = 0 := by simp [wedge]
 @[simp] theorem zero_wedge : wedge 0 x = 0 := by simp [wedge]
 @[simp] theorem wedge_self : wedge x x = 0 := by simp [wedge, mul_comm]
@@ -22,10 +27,12 @@ theorem wedge_add : wedge x (y + z) = wedge x y + wedge x z := by simp [wedge]; 
 theorem add_wedge : wedge (x + y) z = wedge x z + wedge y z := by simp [wedge]; ring
 
 variable (a b : List Plane)
+
 @[simp] theorem area_nil : area [] = 0 := rfl
 theorem area_cons : area (x::a) = area a + wedge x a.sum := rfl
 @[simp] theorem area_singleton : area [x] = 0 := by simp [area_cons]
 @[simp] theorem area_cons_zero : area (0::a) = area a := by simp [area_cons]
+
 theorem area_append : area (a ++ b) = area a + area b + wedge a.sum b.sum := by
   induction a with
   | nil => simp
@@ -58,14 +65,18 @@ theorem area_cons_closed (h : x + a.sum = 0) : area (x::a) = area a := by
   induction n with
   | zero => rfl
   | succ n ih => simpa [List.replicate_succ] using ih
+
 end Area
 
 /-! ## Flow identities  -/
 
 section Flow
+
 variable {V A : Type} [AddCommGroup A] {G : Map V} {b : List (Dart V)} {u : Dart V → A}
+
 /-- Bundle two scalar flows. -/
 abbrev pair {α : Type} (x y : α → ℚ) (a : α) : Plane := (x a,y a)
+
 theorem Flow.pair {l : List (Dart V)} {x y : Dart V → ℚ}
     (hx : G.Flow l x) (hy : G.Flow l y) : G.Flow l (Map.pair x y) := by
   constructor
@@ -75,8 +86,10 @@ theorem Flow.pair {l : List (Dart V)} {x y : Dart V → ℚ}
     simp [Map.pair, hx.neg d hd, hy.neg d hd]
 
 variable [IsAddTorsionFree A]
+
 theorem Flow.zero (h : G.Flow b u) (d : Dart V) (hd : d ∉ b) (hs : G.flip d = d) : u d = 0 :=
   neg_eq_self.mp (by simpa [hs] using (h.neg d hd).symm)
+
 theorem sum_internal_zero [DecidableEq V] [Fintype V] (hs : ∀ d ∈ b, G.flip d = d)
     (hn : ∀ d ∉ b, u (G.flip d) = - u d) : ∑ d ∈ b.toFinsetᶜ, u d = 0 := by
   refine Finset.sum_involution (fun d _ => G.flip d) ?_ ?_ ?_ (fun _ _ => G.flip_flip _)
@@ -108,14 +121,18 @@ theorem Disk.closed (h : G.Disk b) (hs : ∀ d ∈ b, G.flip d = d) : G.Disk [] 
     exact hu.zero _ (by simp) (hs d hd)
   rw [h u ⟨hu.sum, fun d _ => hu.neg d (by simp)⟩, hb, area_replicate_zero]
   rfl
+
 end Flow
 
 /-! ## Change of names  -/
 
 section Rename
+
 variable {V W : Type} {G : Map V} {b : List (Dart V)} (e : V ≃ W)
+
 theorem totalArea_eq [Fintype V] (u : Dart V → Plane) : totalArea u = ∑ v, vertexArea u v :=
   finsum_eq_sum_of_fintype _
+
 theorem Disk.rename (h : G.Disk b) : (G.rename e).Disk (b.map (onDart e)) := by
   intro u hu
   have eq : totalArea (u ∘ onDart e) = totalArea u := finsum_comp_equiv e (f := vertexArea u)
@@ -136,6 +153,7 @@ theorem Panel.rename {n : ℕ} {terminal : V → Option (Fin n)}
     simp [rename_flip, onDart, h.stub (e.symm w) hw]
   · intro r hr
     simpa [List.map_ofFn, Function.comp_def, onDart] using ((h.disk_of (e.symm ∘ r) hr).rename e)
+
 end Rename
 
 /-! ## Join
@@ -145,13 +163,16 @@ involution of the combined stub set, again with fixed points allowed), join
 the maps to a single map by connecting as indicated. -/
 
 section Join
+
 variable {I : Type} {V B : I → Type}
     (G : (i : I) → Map (V i)) (stub : (i : I) → B i → Dart (V i))
     (hinj : ∀ i, Function.Injective (stub i)) (hfix : ∀ i s, (G i).flip (stub i s) = stub i s)
     (φ : Sigma B → Sigma B) (hinv : Function.Involutive φ)
 
 abbrev embedDart (i : I) : Dart (V i) → Dart (Sigma V) := onDart (Sigma.mk i)
+
 def embedStub (s : Sigma B) : Dart (Sigma V) := embedDart s.1 (stub s.1 s.2)
+
 def joinFlip (d : Dart (Sigma V)) : Dart (Sigma V) := by
   classical
   exact if h : (d.1.2,d.2) ∈ Set.range (stub d.1.1) then embedStub stub (φ ⟨d.1.1,h.choose⟩)
@@ -171,6 +192,7 @@ private theorem joinFlip_stub (s : Sigma B) :
 
 private theorem joinFlip_other (i : I) (d : Dart (V i)) (hd : d ∉ Set.range (stub i)) :
     joinFlip G stub φ (embedDart i d) = embedDart i ((G i).flip d) := dite_eq_right hd
+
 theorem stub_cases {P : Dart (Sigma V) → Prop} (hs : ∀ s, P (embedStub stub s))
     (ho : ∀ i d, d ∉ Set.range (stub i) → P (embedDart i d)) : ∀ d, P d := by
     rintro ⟨⟨i,v⟩,p⟩
@@ -191,10 +213,13 @@ def join : Map (Sigma V) where
       rw [joinFlip_other _ _ _ _ _ hd, joinFlip_other _ _ _ _ _ he, flip_flip]
 
 local notation "J" => join G stub hinj hfix φ hinv
+
 theorem join_flip_stub (s : Sigma B) : (J).flip (embedStub stub s) = embedStub stub (φ s) :=
   joinFlip_stub G stub hinj φ s
+
 theorem join_flip_other (i : I) (d : Dart (V i)) (hd : d ∉ Set.range (stub i)) :
     (J).flip (embedDart i d) = embedDart i ((G i).flip d) := joinFlip_other G stub φ i d hd
+
 theorem join_inner (i : I) {x y : V i} (h : (G i).Reach x y) : (J).Reach ⟨i,x⟩ ⟨i,y⟩ := by
   refine h.map _ fun d => ?_
   by_cases hd : d ∈ Set.range (stub i)
@@ -203,6 +228,7 @@ theorem join_inner (i : I) {x y : V i} (h : (G i).Reach x y) : (J).Reach ⟨i,x�
   · simpa only [join_flip_other _ _ _ _ _ _ _ _ hd] using ((J).reach_flip (embedDart i d))
 
 def WiringReach : I → I → Prop := Relation.ReflTransGen fun i j => ∃ s, (φ ⟨i,s⟩).1 = j
+
 theorem join_reach_iff (conn : ∀ i, (G i).Preconn) (x y : Sigma V) :
     (J).Reach x y ↔ WiringReach φ x.1 y.1 := by
   constructor
@@ -240,7 +266,9 @@ theorem totalArea_sigma [Fintype I] [∀ i, Finite (V i)] (u : Dart (Sigma V) �
   let : ∀ i, Fintype (V i) := fun _ => Fintype.ofFinite _
   simp only [totalArea_eq]
   exact Fintype.sum_sigma _
+
 end Join
+
 end Map
 
 /-!
@@ -281,7 +309,9 @@ structure PanelCert (M b : ℕ) [NeZero b] where
   rooted {V : Type} [Finite V] (G : Map V) (terminal : V → Option (Fin b))
       (c : V → alphabet) (hc : ∀ v, test (G.env (fun x => (terminal x,c x)) v)) (v : V) :
     ∃ w, terminal w = some 0
+
 attribute [instance] PanelCert.finite
+
 class HasPanelCert : Prop where
   scheme (M b : ℕ) [NeZero b] : Nonempty (PanelCert M b)
 
@@ -310,10 +340,14 @@ structure Window (b k : ℕ) where
 
 namespace Window
 open Map
+
 attribute [instance] finite nonempty
+
 variable {b : ℕ}
+
 section
 variable {k : ℕ}
+
 inductive Subs (old : Window b k) : Window b k → Prop
   | refl : Subs old old
   | replace (newW : Window b k)
@@ -367,6 +401,7 @@ theorem Subs.unique {old newW : Window b k} (h : Subs old newW) {t : Fin b}
   cases h with
   | refl => exact ht
   | replace _ _ h₂ => simp [h₂]
+
 end
 
 
@@ -379,9 +414,12 @@ def glue : Map (Σ i, (W i).V) :=
     (fun i => (W i).inj) (fun i => (W i).fixed) φ hinv
 
 def terminals (v : Σ i, (W i).V) : Option (Fin b) := (W v.1).terminal v.2
+
 abbrev embedStub := Map.embedStub fun i => (W i).stub
+
 theorem flip_stub (s : Σ i, Fin (k i)) : (glue W φ hinv).flip (embedStub W s) = embedStub W (φ s) :=
   Map.join_flip_stub ..
+
 theorem flip_other (i : I) (d : Dart (W i).V) (hd : d ∉ Set.range (W i).stub) :
     (glue W φ hinv).flip (embedDart i d) = embedDart i ((W i).G.flip d) :=
   Map.join_flip_other _ _ _ _ _ _ _ _ hd
@@ -393,6 +431,7 @@ theorem flip_term (v : Σ i, (W i).V) (hv : terminals W v ≠ none) :
 
 theorem glue_preconn_iff : (glue W φ hinv).Preconn ↔ ∀ i j, WiringReach φ i j :=
   Map.join_preconn_iff _ _ _ _ _ _ (fun i => (W i).conn)
+
 private theorem flow_iff (r : Fin b → Σ i, (W i).V)
     (each : ∀ t, ∃! v, terminals W v = some t) (hr : ∀ t, terminals W (r t) = some t)
     (u : Dart (Σ i, (W i).V) → Plane) (x : Fin b → Plane) :
@@ -444,6 +483,7 @@ private theorem flow_iff (r : Fin b → Σ i, (W i).V)
       simpa [flip_other W φ hinv i d hd] using (h i).neg _ hd ((not_mem i d).mp hm)
 
 variable {W φ hinv}
+
 /-- Simultaneously replacing windows preserves the panel condition. -/
 theorem glue_subs [Finite I] {W' : ∀ i, Window b (k i)} (h : ∀ i, (W i).Subs (W' i))
     (hp : (glue W φ hinv).Panel (terminals W)) : (glue W' φ hinv).Panel (terminals W') := by
@@ -476,5 +516,7 @@ theorem glue_subs [Finite I] {W' : ∀ i, Window b (k i)} (h : ∀ i, (W i).Subs
     _ = _ := by
       rw [hp.disk u' hu', List.map_ofFn, List.map_ofFn, Function.comp_def, hx]
       rfl
+
 end Window
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

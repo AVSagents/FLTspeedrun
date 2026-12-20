@@ -1,17 +1,24 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
+
 open Cone Filter MeasureTheory Topology
+
 /-- Sector additivity. -/
 @[expose] def Angular (f : Sector → ℝ) : Prop := ∀ ⦃I J K : Sector⦄, I.Split J K → f I = f J + f K
+
 theorem Angular.sub {f g : Sector → ℝ} (hf : Angular f) (hg : Angular g) :
     Angular (fun I => f I - g I) := fun _ _ _ h => by dsimp only; rw [hf h, hg h]; abel
+
 theorem Angular.add {f g : Sector → ℝ} (hf : Angular f) (hg : Angular g) :
     Angular (fun I => f I + g I) := fun _ _ _ h => by dsimp only; rw [hf h, hg h]; abel
+
 theorem Angular.mul {f : Sector → ℝ} (hf : Angular f) (c : ℝ) : Angular (fun I => c * f I) :=
   fun _ _ _ h => by dsimp only; rw [hf h, mul_add]
+
 theorem angular_mass : Angular Sector.mass := by
   intro I J K h
   have e : J ⊔ K = I :=
@@ -55,4 +62,5 @@ theorem tends_mass : Tendsto Sector.mass atTop (𝓝 1) := by
   rw [full] at lim
   rw [← ENNReal.toReal_one]
   exact (ENNReal.tendsto_toReal (by simp)).comp lim
+
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

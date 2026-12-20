@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Local
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
 
@@ -7,11 +8,16 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice Arith NumberField
 open scoped Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
+
 /-- Payout eligibility (on a tensor and an integer weight). -/
 abbrev WeightTest (K S : Type) [Field K] := Obj K S → ℤ → Prop
 
@@ -41,7 +47,9 @@ def HasSpanBound (r : Obj K S) (a b : ℝ) (W : WeightTest K S) : Prop :=
 
 variable {L : Layout S X} {M : Layout S Y} {v : X → K} {z : Y → K}
 variable {a b a' b' : ℝ} {W W' W'' : WeightTest K S}
+
 namespace LocalExpansion
+
 theorem mono (h : LocalExpansion L v a b W) (ea : a ≤ a') (eb : b ≤ b')
     (ew : ∀ r j, W r j → W' r j) : LocalExpansion L v a' b' W' := by
   obtain ⟨hv, u, hu, h⟩ := h
@@ -85,9 +93,11 @@ theorem comap (h : LocalExpansion L v a b W) (e : Y ≃ X) (he : M.Local L e) :
   have eq : (Raw.of M (w k ∘ e)).obj = (Raw.of L (w k)).obj :=
     Raw.obj_eq.mpr (.inl ⟨e, he, fun _ => rfl⟩)
   simpa only [eq] using (g k).2
+
 end LocalExpansion
 
 namespace SpanBound
+
 theorem zero : SpanBound L (0 : X → K) a b W :=
   ⟨Empty, inferInstance, by simp; positivity, Empty.elim, Empty.elim,
     by simp, fun i => i.elim⟩
@@ -122,10 +132,13 @@ theorem liquid (h : SpanBound L v a b W) : HasSpanBound (Raw.of L v).obj a b W :
   rcases Raw.obj_eq.mp eq with ⟨e, he, hz⟩|⟨hz, _⟩
   · exact (show z = v ∘ e from funext hz).symm ▸ h.comap e he
   · exact (show z = 0 from hz).symm ▸ zero
+
 end SpanBound
 
 namespace HasSpanBound
+
 variable {x y : Obj K S}
+
 theorem mono (h : HasSpanBound x a b W) (ea : a ≤ a') (eb : b ≤ b')
     (ew : ∀ r j, W r j → W' r j) : HasSpanBound x a' b' W' :=
   fun ⦃_⦄ _ L v e => (h L v e).mono ea eb ew
@@ -152,11 +165,15 @@ theorem mul (hx : HasSpanBound x a b W) (hy : HasSpanBound y a' b' W')
   have : Nonempty r.X := ⟨(Raw.exists_ne (left_ne_zero_of_mul e)).choose⟩
   have : Nonempty s.X := ⟨(Raw.exists_ne (right_ne_zero_of_mul e)).choose⟩
   exact ((hx r.lay r.val rfl).prod (hy s.lay s.val rfl) hw).liquid
+
 end HasSpanBound
 
 section LocalFinite
+
 open Filter
+
 variable {I : Type*} {V : I → WeightTest K S} {l : Filter I}
+
 /-- Payout eligibility is only needed for finitely many payouts. -/
 theorem LocalExpansion.finite_mono (h : LocalExpansion L v a b W)
     (ew : ∀ r j, r ≠ 0 → W r j → ∀ᶠ i in l, V i r j) : ∀ᶠ i in l, LocalExpansion L v a b (V i) := by
@@ -174,10 +191,13 @@ theorem HasSpanBound.finite_mono {x : Obj K S} (h : HasSpanBound x a b W)
   obtain ⟨J, tJ, hi, c, y, e, g⟩ := h r.lay r.val rfl
   filter_upwards [eventually_all.mpr fun j => (g j).finite_mono ew] with i gi
   exact SpanBound.liquid (L:=r.lay) (v:=r.val) ⟨J, tJ, hi, c, y, e, gi⟩
+
 end LocalFinite
 
 section DiskExit
+
 variable {c : ℝ} {A : Set (Obj K S)}
+
 private lemma count_union {I Z : Type} [Fintype I] [DecidableEq Z] (R : I → Finset Z)
     (hi : Fintype.card I ≤ (2:ℝ)^a) (small : ∀ i, (R i).card ≤ (2:ℝ)^b) :
     (Finset.univ.biUnion R).card ≤ (2:ℝ)^(a+b) := by
@@ -266,5 +286,7 @@ theorem SpanBound.exit (h : SpanBound L v a b W) (hb : 0 ≤ b) (hc : 0 ≤ c)
     simp_rw [mul_left_comm _ (d i), ← Finset.mul_sum]
     rw [test i f hf _, mul_zero]
     exact fun z h => hz z (Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ _, h⟩)
+
 end DiskExit
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

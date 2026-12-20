@@ -1,11 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 public import Mathlib.Analysis.InnerProductSpace.Basic
 import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor
+
 variable {S X Y : Type} [Fintype X] [Fintype Y]
+
 /-- Span the constant-one tensor by `n` pure integral tensors,
 each contracting on a given stack. -/
 def SignExpansion (L : Layout S X) (n : ℕ) : Prop :=
@@ -16,6 +22,7 @@ def SignExpansion (L : Layout S X) (n : ℕ) : Prop :=
         ∑ i, ‖∑ x, d j x * f i x‖ ^ 2 ≤ ∑ i, ∑ x, ‖f i x‖ ^ 2
 
 variable {I : Type} [Fintype I]
+
 omit [Fintype X] in
 private theorem tintSign (f : I → X → ℂ) (s : Finset X) :
     ∃ σ : X → ℤ, (∀ x, σ x = 1 ∨ σ x = -1) ∧
@@ -80,6 +87,7 @@ theorem tint_atom (s : S) (n) (h : Fintype.card X < 2 ^ n) : SignExpansion (Layo
   exact ⟨c, d, by simpa using hc, fun j => ⟨(Layout.at_atom s _).pure, hd j⟩⟩
 
 variable {L : Layout S X} {M : Layout S Y}
+
 /-- Sequential tinting. -/
 theorem SignExpansion.prod {a b} (h : SignExpansion L a) (k : SignExpansion M b) :
     SignExpansion (L.prod M) (b * a) := by
@@ -148,6 +156,7 @@ theorem tint [Fintype S] [Nonempty X] (L : Layout S X) (n) (h : Fintype.card X <
   exact (tint_pi _ (fun s => tint_atom s n (h' s))).pull L.legEquiv L.local_legEquiv
 
 variable {K : Type} [Field K] [Fintype S]
+
 /-- Decompose the power of a pure tensor into polynomially many pure
 indicator tensors. -/
 theorem mask_pow {m : X → K} (hm : L.Pure m) (n : ℕ) :
@@ -250,4 +259,5 @@ theorem benign_power [Nonempty X] {m : X × Y → K}
     rcases hd a.1 (fun j => (x j, y j)) with e|e
     · simp [g, e]
     · simp [g, e]
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

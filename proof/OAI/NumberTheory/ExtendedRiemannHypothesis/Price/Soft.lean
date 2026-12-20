@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 public import Mathlib.Topology.Order.WithTop
 
@@ -25,13 +26,19 @@ Highlights:
 -/
 
 public section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis
+
 open Function
+
 /-! ## Exponential -/
 
 @[simp] lemma expBot_bot : expBot ⊥ = 0 := rfl
+
 @[simp] lemma expBot_coe (x : ℝ) : expBot x = Real.exp x := rfl
+
 @[simp] lemma expBot_zero : expBot 0 = 1 := Real.exp_zero
+
 lemma expBot_add (x y : WithBot ℝ) : expBot (x + y) = expBot x * expBot y := by
   induction x <;> induction y <;> simp [← WithBot.coe_add, Real.exp_add]
 
@@ -47,20 +54,31 @@ lemma expBot_strictMono : StrictMono expBot := by
 lemma expBot_injective : Injective expBot := expBot_strictMono.injective
 
 variable {x y : WithBot ℝ}
+
 @[simp] lemma expBot_le_expBot : expBot x ≤ expBot y ↔ x ≤ y := expBot_strictMono.le_iff_le
+
 @[simp] lemma expBot_eq_expBot : expBot x = expBot y ↔ x = y := expBot_injective.eq_iff
+
 @[simp] lemma expBot_nonneg (x) : 0 ≤ expBot x := expBot_le_expBot.mpr (show ⊥ ≤ x from bot_le)
+
 @[simp] lemma expBot_eq_zero : expBot x = 0 ↔ x = ⊥ := by rw [← expBot_bot, expBot_eq_expBot]
 
 /-! ## Logarithm -/
 
 variable {a b : ℝ}
+
 @[simp] lemma logBot_zero : logBot 0 = ⊥ := by simp [logBot]
+
 lemma logBot_of_ne_zero (ha : a ≠ 0) : logBot a = Real.log a := ite_eq_right ha
+
 @[simp] lemma logBot_eq_bot : logBot a = ⊥ ↔ a = 0 := by simp [logBot]
+
 @[simp] lemma logBot_one : logBot 1 = 0 := by simp [logBot]
+
 @[simp] lemma logBot_exp (a : ℝ) : logBot (Real.exp a) = a := by simp [logBot]
+
 @[simp] lemma logBot_expBot (x) : logBot (expBot x) = x := by induction x <;> simp
+
 lemma expBot_logBot (ha : 0 ≤ a) : expBot (logBot a) = a := by
   rcases ha.eq_or_lt with h | h
   · simp [← h]
@@ -71,6 +89,7 @@ lemma logBot_le_logBot (ha : 0 ≤ a) (hb : 0 ≤ b) : logBot a ≤ logBot b ↔
 
 lemma logBot_mono (ha : 0 ≤ a) (hab : a ≤ b) : logBot a ≤ logBot b :=
   (logBot_le_logBot ha (ha.trans hab)).mpr hab
+
 lemma logBot_mul (a b : ℝ) : logBot (a * b) = logBot a + logBot b := by
   by_cases ha : a = 0
   · simp [ha]
@@ -89,12 +108,16 @@ lemma logBot_prod {ι : Type*} (s : Finset ι) (f : ι → ℝ) :
 
 /-- Not simp, to avoid introducing multiplication on `WithBot ℝ` via `WithBot.coe_mul`. -/
 lemma scaleBot_coe (a b : ℝ) : scaleBot a b = ↑(a * b) := rfl
+
 attribute [local simp] scaleBot_coe
+
 @[simp] lemma scaleBot_eq_bot : scaleBot a x = ⊥ ↔ x = ⊥ := by
   induction x <;> simp [-WithBot.coe_mul]
 
 @[simp] lemma scaleBot_one (x) : scaleBot 1 x = x := by induction x <;> simp
+
 @[simp] lemma scaleBot_zero (a) : scaleBot a 0 = 0 := by simpa using scaleBot_coe a 0
+
 lemma scaleBot_add (a x y) : scaleBot a (x + y) = scaleBot a x + scaleBot a y := by
   induction x <;> induction y <;> simp [← WithBot.coe_add, -WithBot.coe_mul, mul_add]
 
@@ -108,6 +131,7 @@ lemma scaleBot_sum {ι : Type*} (s : Finset ι) (a) (f : ι → WithBot ℝ) :
 
 lemma scaleBot_injective (ha : a ≠ 0) : Injective (scaleBot a) :=
   WithBot.map_injective (mul_right_injective₀ ha)
+
 lemma scaleBot_mono (ha : 0 ≤ a) : Monotone (scaleBot a) := by
   intro x y
   induction x <;> induction y <;> simp [-WithBot.coe_mul]
@@ -115,12 +139,14 @@ lemma scaleBot_mono (ha : 0 ≤ a) : Monotone (scaleBot a) := by
 
 lemma scaleBot_strictMono (ha : 0 < a) : StrictMono (scaleBot a) :=
   (scaleBot_mono ha.le).strictMono_of_injective (scaleBot_injective ha.ne')
+
 lemma scaleBot_le_scaleBot (ha : 0 < a) : scaleBot a x ≤ scaleBot a y ↔ x ≤ y :=
   (scaleBot_strictMono ha).le_iff_le
 
 /-! ## Basic soft maximum identities -/
 
 variable {I J : Type*} [Fintype I] [Fintype J] {w : ℝ}
+
 lemma soft_zero (c : I → WithBot ℝ) : soft 0 c = Finset.univ.sup c := ite_eq_left rfl
 
 /-- Exponential transform of a soft maximum at nonzero width. -/
@@ -136,7 +162,9 @@ lemma expBot_soft (hw : w ≠ 0) (c : I → WithBot ℝ) :
   simp
 
 @[simp] lemma soft_bot (w : ℝ) : soft w (fun _ : I => ⊥) = ⊥ := by simp
+
 @[simp] lemma soft_empty [IsEmpty I] (w : ℝ) (c : I → WithBot ℝ) : soft w c = ⊥ := by simp
+
 lemma soft_equiv (w : ℝ) (e : I ≃ J) (c : J → WithBot ℝ) :
     soft w (fun i => c (e i)) = soft w c := by
   by_cases h : w = 0
@@ -192,6 +220,7 @@ lemma soft_le_add_log_card (hw : 0 ≤ w) {c : I → WithBot ℝ} (h : ∀ i, c 
 /-! ## Iterated soft maximum -/
 
 variable {K : I → Type*} [∀ i, Fintype (K i)]
+
 lemma soft_sigma (w : ℝ) (c : (Σ i, K i) → WithBot ℝ) :
     soft w c = soft w (fun i => soft w (fun j => c ⟨i, j⟩)) := by
   by_cases h : w = 0
@@ -240,6 +269,7 @@ private noncomputable def expIso : WithBot ℝ ≃o NNReal where
 
 @[fun_prop] lemma continuous_expBot : Continuous expBot :=
   NNReal.continuous_coe.comp expIso.continuous
+
 @[fun_prop] lemma continuous_logBot : Continuous logBot := by
   have habs : Continuous (fun x : ℝ => (⟨|x|, abs_nonneg _⟩ : NNReal)) :=
     continuous_id.abs.subtype_mk _
@@ -273,4 +303,5 @@ lemma continuous_soft (hw : 0 ≤ w) : Continuous (soft (I := I) w) := by
   simp only [ite_eq_right hp.ne']
   exact (continuous_scaleBot hp).comp (continuous_logBot.comp (continuous_finsetSum _ fun i _ =>
     continuous_expBot.comp ((continuous_scaleBot (inv_pos.mpr hp)).comp (continuous_apply i))))
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis

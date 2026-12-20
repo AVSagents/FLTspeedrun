@@ -1,11 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.BlockRestrictions
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
+
 noncomputable section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice
+
 open OAI.NumberTheory.Transcendence.Tensor
+
 variable {S K : Type} [Field K] {v : AbsoluteValue K ℝ} (p : FlexPrice S v)
+
 /-- A crude sum bound (on tensors placed on sites in `s`):
 there exists `c` such that a sum costs at most the maximum price plus
 `c` times log of the number of terms. -/
@@ -30,6 +36,7 @@ variable {s : Finset S} {w : ℝ} {X I : Type} [Finite X] [Fintype I]
   {n : ℕ}
 
 open Filter Topology
+
 open scoped Classical in
 private lemma le_of_log_types (I : Type) [Fintype I] {x y : WithBot ℝ} {c : ℝ} (hc : 0 ≤ c)
     (h : ∀ n : ℕ, n • x ≤ n • y + ↑(c * Real.log (Fintype.card (I → Fin (n + 1))))) : x ≤ y := by
@@ -147,4 +154,5 @@ public lemma le_block_of_shared (hs : s.Nonempty) (hw : 0 ≤ w)
   have hLn := (L.supp_pow n).trans hL
   exact p.extract_pull hs hLn (word_block hb n) Subtype.val Subtype.val_injective
     fun g => word_pull L T (g.property.trans f.property.symm)
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.FlexPrice

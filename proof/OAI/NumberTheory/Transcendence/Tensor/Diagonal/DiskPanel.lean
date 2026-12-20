@@ -11,11 +11,16 @@ two sums for the Euler relation. All the checks are radius-one.
 
 noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Map Map.Euler Function
+
 namespace PanelChecker
+
 open scoped Classical
 variable {M b : ℕ} {V : Type}
+
 def mark (t : Option (Fin b)) (p : Port) := if p = 0 then t else none
+
 def key (n : Fin M) (t : Option (Fin b)) (p : Port) : Fin (8*M) :=
   ⟨4*n.val + p.val + (if mark t p = none then 4*M else 0), by
     have : p.val < 4 := p.isLt; split <;> omega⟩
@@ -36,8 +41,10 @@ def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injec
 
 
 section Criterion
+
 variable (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injective name)
 local notation "R" => runs G t name hi
+
 def CountEq (r : Runs (Dart V) (8*M) b) :=
   Nat.card {d // r.root d = d} + Nat.card V =
     Nat.card {d // r.mark d ≠ none ∨ r.key d < r.key (G.flip d)} + 1
@@ -66,9 +73,11 @@ theorem criterion [NeZero b] [Fintype V] (hr : ∃! v, t v = some 0) (conn : G.P
     have each : ∀ i, ∃! v, t v = some i := by
       simpa [ExistsUnique, runs, mark] using ord.each (by simpa [ExistsUnique, runs, mark] using hr)
     exact ⟨conn, each, stub, fun f hf => (aux each stub f hf).mpr ⟨num,ord⟩⟩
+
 end Criterion
 
 def count (P : Port → Prop) := Nat.card (Subtype P)
+
 theorem count_le (P : Port → Prop) : count P ≤ 4 := by
   simpa [count,Port] using Nat.card_le_card_of_injective _ (Subtype.val_injective (p := P))
 
@@ -79,25 +88,35 @@ theorem sum_count [Fintype V] (P : Dart V → Prop) :
 
 abbrev Tags (M b : ℕ) := Port → Runs.Label (8*M) b
 abbrev Data (M b : ℕ) := Option (Fin b) × Fin M × Tags M b
+
 def code (d : Dart (Data M b)) := key d.1.2.1 d.1.1 d.2
+
 def nextLabel (e : Env (Data M b)) (p : Port) := (e.nbr p).1.2.2 ((e.nbr p).2+1)
+
 def Generate (e : Env (Data M b)) :=
   ∀ p, Runs.Check (code (e.self,p)) (mark e.self.1 p) (e.self.2.2 p) (nextLabel e p)
+
 def left (e : Env (Data M b)) := count (fun p => (e.self.2.2 p).1 = code (e.self,p)) + 1
+
 def right (e : Env (Data M b)) :=
   count fun p => mark e.self.1 p ≠ none ∨ code (e.self,p) < code (e.nbr p)
+
 def Verify [NeZero b] (e : Env (Data M b)) :=
   (e.self.1 ≠ none → code (e.nbr 0) = code (e.self,0)) ∧
   (∀ p i, mark e.self.1 p = some i → (nextLabel e p).2.2 = some (i+1))
 
 section Data
+
 variable (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M)
+
 def view (c : V → Tags M b) (v : V) : Env (Data M b) := G.env (fun x => (t x,name x,c x)) v
 
 variable (hi : Injective name)
 local notation "R" => runs G t name hi
 local notation "E" => view G t name
+
 include hi
+
 theorem generate_iff (c : V → Tags M b) :
     (∀ v, Generate (E c v)) ↔ c = fun v p => (R).label (v,p) := by
   constructor
@@ -127,9 +146,11 @@ theorem verify [Fintype V] [NeZero b] (hr : ∃! v, t v = some 0) (conn : G.Prec
     rfl
   rw [criterion G t name hi hr conn, test, cnt]
   tauto
+
 end Data
 
 variable (N : NameScheme M) (S : SumScheme M 5)
+
 abbrev alphabet (b : ℕ) := N.alphabet × Tags M b × S.alphabet × S.alphabet
 
 set_option exponentiation.threshold 1100 in
@@ -149,10 +170,13 @@ theorem card : Nat.card (alphabet N S b) ≤ (M+b+2)^1000 := by
   simpa only [← pow_add, ← pow_mul] using Nat.pow_le_pow_right (by omega) (by decide)
 
 variable [NeZero b]
+
 def root (t : Option (Fin b)) := decide (t = some 0)
 
 local notation "Local" => Env (Option (Fin b) × alphabet N S b)
+
 def project (e : Local) : Env (Data M b) := e.map fun x => (x.1,N.name x.2.1,x.2.2.1)
+
 structure Fill (e : Local) : Prop where
   names : N.test (e.map fun x => x.2.1) (root e.self.1)
   tags : Generate (project N S e)
@@ -164,11 +188,15 @@ def Accept (e : Local) :=
   S.total e.self.2.2.2.1 = S.total e.self.2.2.2.2 + 1
 
 section Proof
+
 variable [Fintype V] (G : Map V) (t : V → Option (Fin b)) (hr : ∃! v, t v = some 0)
+
 def loc (c : V → alphabet N S b) (v : V) : Local := G.env (fun x => (t x,c x)) v
 
 include hr
+
 local notation "L" => loc N S G t
+
 theorem fill_unique (hm : Nat.card V ≤ M) (conn : G.Preconn) : ∃! c, ∀ v, Fill N S (L c v) := by
   have hu : ∃! v, (root ∘ t) v = true := by simpa [root] using hr
   obtain ⟨n, hn, un⟩ := N.valid G _ hm hu conn
@@ -204,6 +232,7 @@ theorem fill_sound (c : V → alphabet N S b) (hc : ∀ v, Fill N S (L c v)) :
   have : Nonempty V := ⟨hr.exists.choose⟩
   simp only [ha,hb,comp_apply,forall_and,forall_const]
   rfl
+
 end Proof
 
 def cert : PanelCert M b where
@@ -226,8 +255,10 @@ def cert : PanelCert M b where
   rooted := by
     intro V _ G t c hc v
     simpa [root] using (N.rooted G (root ∘ t) (fun w => (c w).1) (fun w => (hc w).1.names) v)
+
 end PanelChecker
 
 public theorem HasPanelCert.assemblyStep [HasNames] : HasPanelCert :=
   ⟨fun M _ _ => ⟨PanelChecker.cert (HasNames.names M).some (HasNames.sums M 5).some⟩⟩
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

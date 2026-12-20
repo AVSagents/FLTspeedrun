@@ -1,14 +1,19 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 import OAI.NumberTheory.Beal.NeutralSubstitution.Gap
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
+
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open Cone ProbeCalculus WindowPrice Profile Spectral
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K]
+
 open scoped Topology
+
 private lemma covered {X : Type} {A : Env X} (T : Test K A) :
     ∀ᶠ V : Finset (FinPlace K) in atTop, T.Covered V := by
   induction T using Test.induct2 with
@@ -67,4 +72,5 @@ theorem rule [IsGalois ℚ K] [Profiles] [JetAPI K]
       (fun i hi => (r.hits v i hi).1.2 hv)
   · exact fun v hv _ => cooled Y a hd hk P T hv ht hT hδ (r.range v)
       (fun i hi => ⟨(r.hits v i hi).1.1, (r.hits v i hi).2⟩)
+
 end OAI.NumberTheory.Beal.NeutralSubstitution

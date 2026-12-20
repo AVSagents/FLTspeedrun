@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 public import Mathlib.RingTheory.Discriminant
 public import Mathlib.LinearAlgebra.Matrix.Nondegenerate
@@ -11,26 +12,35 @@ public import OAI.NumberTheory.Beal.JetBounds.Cover
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Jets
+
 open NumberField
 open scoped TensorProduct
+
 variable (K : Type) [Field K] [NumberField K] (A : Type) [CommRing A]
+
 /-- Extension of coefficients by the ring of integers of K. -/
 def Over := A ⊗[ℤ] 𝓞 K
 deriving CommRing
 
 namespace Over
+
 variable {K A}
+
 def l : A →+* Over K A := algebraMap A (A ⊗[ℤ] 𝓞 K)
 def r : 𝓞 K →+* Over K A := Algebra.TensorProduct.includeRight.toRingHom
+
 abbrev Ix (K : Type) [Field K] [NumberField K] := Fin (Module.finrank ℚ K)
+
 def basis (K : Type) [Field K] [NumberField K] : Module.Basis (Ix K) ℤ (𝓞 K) :=
   (Module.finBasis ℤ (𝓞 K)).reindex (finCongr (RingOfIntegers.rank K))
+
 def equiv : Over K A ≃+ (Ix K → A) := ((basis K).baseChange A).equivFun.toAddEquiv
 
 @[expose] def proj (i : Ix K) : Over K A →+ A :=
   (Pi.evalAddMonoidHom (fun _ => A) i).comp equiv.toAddMonoidHom
 
 instance [Finite A] : Finite (Over K A) := Finite.of_equiv _ equiv.symm.toEquiv
+
 lemma proj_l_mul (i : Ix K) (a : A) (x : Over K A) : proj i (l a * x) = a * proj i x := by
   unfold Over at x
   change ((basis K).baseChange A).repr (algebraMap A _ a * x) i = _
@@ -48,8 +58,10 @@ lemma proj_mul_left (i : Ix K) (x y : Over K A) :
   simp_rw [mul_left_comm x, proj_l_mul]
 
 section
+
 omit [NumberField K]
 variable {B : Type} [CommRing B] (f : A →+* B) (g : 𝓞 K →+* B)
+
 /-- Lift a pair of ring homomorphisms, for either stage or prism coefficients. -/
 @[expose] def pair : A ⊗[ℤ] 𝓞 K →+* B :=
   (Algebra.TensorProduct.lift f.toIntAlgHom g.toIntAlgHom (fun _ _ => Commute.all ..)).toRingHom
@@ -61,31 +73,41 @@ lemma pair_l (x : A) : pair f g (algebraMap A _ x) = f x := by
 lemma pair_r (x : 𝓞 K) : pair f g (Algebra.TensorProduct.includeRight x) = g x := by
   change f 1 * g x = _
   simp
+
 end
 
 variable {n : ℕ}
+
 def literal (hn : (n : A) = 0) : ModO K n →+* Over K A :=
   ModO.lift r (by rw [← map_natCast l, hn, map_zero])
 
 omit [NumberField K] in
 lemma literal_modO (hn : (n : A) = 0) (x : 𝓞 K) : literal hn (modO n x) = r x := ModO.lift_modO ..
+
 lemma literal_proj (hn : (n : A) = 0) (f : ZMod n →+* A) (x : ModO K n) (i : Ix K) :
     proj i (literal hn x) = f (ModO.equiv (basis K) n x i) := by
   obtain ⟨x,rfl⟩ := modO_surjective x
   rw [literal_modO, ModO.equiv_modO, map_intCast]
   change ((basis K).baseChange A).repr (1 ⊗ₜ[ℤ] x) i = _
   simp
+
 end Over
+
 end OAI.NumberTheory.Beal.Jets
 end
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Jets
+
 namespace Fontaine
+
 open NumberField Module OAI.NumberTheory.Transcendence Arith
+
 abbrev Branch (p : Nat.Primes) (K : Type) [Field K] := K →+* ℂ_[p]
 
 variable {p : Nat.Primes} {K : Type} [Field K] [NumberField K]
+
 /-! ## Arithmetic embeddings -/
 
 lemma branch_norm (σ : Branch p K) (x : 𝓞 K) : ‖σ x‖ ≤ 1 := by
@@ -94,6 +116,7 @@ lemma branch_norm (σ : Branch p K) (x : 𝓞 K) : ‖σ x‖ ≤ 1 := by
 
 omit [NumberField K] in
 def restriction (σ : Branch p K) : 𝓞 K →+* ℂ_[p] := σ.comp (algebraMap (𝓞 K) K)
+
 lemma branch_ext {σ τ : Branch p K} (h : ∀ x : 𝓞 K, σ x = τ x) : σ = τ :=
   IsFractionRing.ringHom_ext (A := 𝓞 K) h
 
@@ -104,6 +127,7 @@ def arithBasis : Basis (Branch p K) ℤ (𝓞 K) :=
 
 variable (p K) in
 def evaluation := Matrix.of fun σ τ : Branch p K => σ (arithBasis p K τ)
+
 lemma branch_det [DecidableEq (Branch p K)] : (evaluation p K).det ^ 2 = (discr K : ℂ_[p]) := by
   have h := Algebra.discr_eq_det_embeddingsMatrixReindex_pow_two ℚ ℂ_[p]
     ((arithBasis p K).localizationLocalization ℚ (nonZeroDivisors ℤ) K)
@@ -145,9 +169,12 @@ lemma unram_ext (hd : ‖(discr K : ℂ_[p])‖ = 1)
 /-! ## Tensor extension -/
 
 open scoped TensorProduct
+
 variable (F : Fontaine p)
+
 section
 omit [NumberField K]
+
 variable (K) in
 abbrev R := F.A ⊗[ℤ] 𝓞 K
 
@@ -158,14 +185,18 @@ variable (K) in
 def const : 𝓞 K →+* F.R K := Algebra.TensorProduct.includeRight.toRingHom
 
 variable {S : Type} [CommRing S]
+
 lemma pair_ext {f g : F.R K →+* S} (hi : ∀ x, f (F.incl K x) = g (F.incl K x))
     (hc : ∀ x, f (F.const K x) = g (F.const K x)) : f = g :=
   Algebra.TensorProduct.ringHom_ext (RingHom.ext hi) (RingHom.ext hc)
 
 def ev (s : ℕ) (σ : Branch p K) : F.R K →+* ℂ_[p] := Over.pair (F.atShift s) (restriction σ)
+
 @[simp] lemma ev_incl (s) (σ : Branch p K) (x) :
     F.ev s σ (F.incl K x) = F.atShift s x := Over.pair_l ..
+
 @[simp] lemma ev_const (s) (σ : Branch p K) (x) : F.ev s σ (F.const K x) = σ x := Over.pair_r ..
+
 end
 
 lemma norm_ev_le (s) (σ : Branch p K) (x) : ‖F.ev s σ x‖ ≤ 1 := by
@@ -184,10 +215,12 @@ lemma norm_ev_le_of_dvd (s) (σ : Branch p K) {x y} (h : x ∣ y) : ‖F.ev s σ
 
 variable (K) in
 def basis : Basis (Branch p K) F.A (F.R K) := (arithBasis p K).baseChange F.A
+
 lemma basis_apply (τ : Branch p K) : F.basis K τ = F.const K (arithBasis p K τ) :=
   Basis.baseChange_apply ..
 
 open scoped Matrix
+
 lemma ev_repr (s) (x : F.R K) :
     evaluation p K *ᵥ (fun j => F.atShift s ((F.basis K).repr x j)) =
       fun σ => F.ev s σ x := by
@@ -262,11 +295,15 @@ lemma ev_det_bound [DecidableEq (Branch p K)] (s) (x : Branch p K → F.R K) :
   have he : E.det ^ 2 = discr K := branch_det
   rw [h, Matrix.det_mul, ← RingHom.map_det, norm_mul, mul_pow, ← norm_pow E.det, he]
   exact mul_le_of_le_one_right (norm_nonneg _) (pow_le_one₀ (norm_nonneg _) (F.norm_atShift_le ..))
+
 end Fontaine
 
 namespace Fontaine
+
 open NumberField OAI.NumberTheory.Transcendence.Arith
+
 variable {p : Nat.Primes} {K : Type} [Field K] [NumberField K]
+
 def Match (σ τ : Branch p K) := ∀ x : 𝓞 K, ‖τ x - σ x ^ p.val‖ < 1
 
 omit [NumberField K] in
@@ -277,7 +314,9 @@ lemma Match.overlap {σ τ υ : Branch p K} (ht : Match σ τ) (hu : Match σ υ
     (max_lt (ht x) ((norm_sub_rev ..).trans_lt (hu x)))
 
 private def v (σ : Branch p K) : FinPlace K := (PPlace.ofHom p σ).val
+
 @[simp] private lemma v_abv (σ : Branch p K) x : (v σ).abv x = ‖σ x‖ := PPlace.abv_ofHom ..
+
 private lemma Match.place {σ τ : Branch p K} (h : Match σ τ) : v σ = v τ := by
   apply IsDedekindDomain.HeightOneSpectrum.ext
   refine Ideal.IsMaximal.eq_of_le inferInstance (v τ).isPrime.ne_top (fun x hx => ?_)
@@ -288,7 +327,9 @@ private lemma Match.place {σ τ : Branch p K} (h : Match σ τ) : v σ = v τ :
   exact (IsUltrametricDist.norm_add_le_max ..).trans_lt (max_lt (h x) hlt)
 
 section Inertia
+
 variable [IsGalois ℚ K]
+
 private lemma card_match (σ : Branch p K) : Nat.card {τ // Match σ τ} ≤ (v σ).e := by
   rcases isEmpty_or_nonempty {τ // Match σ τ} with h|⟨⟨τ,ht⟩⟩
   · simp
@@ -309,20 +350,26 @@ private lemma card_match (σ : Branch p K) : Nat.card {τ // Match σ τ} ≤ (v
     simpa only [map_sub, he] using hu.overlap ht x
   exact Nat.card_le_card_of_injective (fun υ => ⟨_, hm υ υ.property⟩)
     (fun _ _ h => Subtype.ext (e.injective (congrArg Subtype.val h)))
+
 end Inertia
 
 private def radius (σ : Branch p K) := (v σ).step⁻¹
+
 private lemma rad_pos (σ : Branch p K) : 0 < radius σ := inv_pos.mpr (v σ).step_pos
+
 private lemma rad_lt (σ : Branch p K) : radius σ < 1 := inv_lt_one_of_one_lt₀ (v σ).one_lt_step
 
 variable (F : Fontaine p)
+
 /-- vanishing test element -/
 def test (s : ℕ) (σ : Branch p K) (x : 𝓞 K) : F.R K := F.const K x - F.incl K (F.br s (σ x))
+
 lemma ev_test (s) (σ τ : Branch p K) (x) : F.ev s τ (F.test s σ x) = τ x - σ x := by
   rw [test, map_sub, ev_const, ev_incl, F.br_spec _ (branch_norm ..)]
 
 lemma ev_test_self (s) (σ : Branch p K) (x) :
     F.ev s σ (F.test s σ x) = 0 := by rw [ev_test, sub_self]
+
 lemma ev_succ_test (s) (σ τ : Branch p K) (x) :
     F.ev (s+1) τ (F.test s σ x) = τ x - σ x ^ p.val := by
   rw [test, map_sub, ev_const, ev_incl, F.br_succ _ (branch_norm ..)]
@@ -377,6 +424,7 @@ private lemma separate (s) (σ : Branch p K) (T : Finset (Branch p K)) (h : ∀ 
       simpa only [hxm _ hu] using (F.norm_ev_le_of_dvd _ _ (dvd_mul_left ..)).trans_lt (hym _ hu)
 
 variable [IsGalois ℚ K]
+
 private lemma candidate (s) (σ : Branch p K) :
     ∃ x, F.ev s σ x = 0 ∧ (∏ τ, ‖F.ev (s+1) τ x‖) = ‖(p.val : ℂ_[p])‖ := by
   classical
@@ -419,23 +467,34 @@ lemma factor (s) : ∃ e : Branch p K → F.R K, F.xi K s = ∏ σ, e σ ∧ ∀
   let τ : Branch p K := Classical.ofNonempty
   refine ⟨fun σ => e σ * (if σ = τ then z else 1), ?_, fun σ => by rw [map_mul, he, zero_mul]⟩
   rw [Finset.prod_mul_distrib, hu, mul_assoc, Fintype.prod_ite_eq', ← hz, mul_one]
+
 end Fontaine
+
 end OAI.NumberTheory.Beal.Jets
 end
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Jets.Build
+
 open OAI.NumberTheory.Transcendence.Arith NumberField OAI.NumberTheory.ABC.Witt
+
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
 variable (Z : ScaledModel v κ) (b : Budget v.resPrime)
+
 local notation "p" => v.resPrime.val
+
 abbrev T (n : ℕ) (j : Z.ι) := W p n (Red p (Z.R j))
+
 abbrev X (j : Z.ι) := Over K (T Z b.n j)
+
 abbrev Q (j : Z.ι) := Red (p^b.n) (Z.R j)
+
 lemma t_cast (n : ℕ) (j : Z.ι) : ((p^n : ℕ) : T Z n j) = 0 := W.cast_p_pow Red.cast_self
+
 def lit (j : Z.ι) : ModO K (p^b.n) →+* X Z b j := Over.literal (t_cast Z b.n j)
+
 lemma lit_modO (j : Z.ι) (x : 𝓞 K) : lit Z b j (modO _ x) = Over.r x := Over.literal_modO ..
 
 /-- Scalar ghost map. -/
@@ -445,6 +504,7 @@ lemma lit_modO (j : Z.ι) (x : 𝓞 K) : lit Z b j (modO _ x) = Over.r x := Over
 /-- Evaluation on global literals at a given stage. -/
 def branch (τ : Gal(K/ℚ)) (j : Z.ι) : 𝓞 K →+* Q Z b j :=
   (Red.mk _).comp ((Z.glob j).comp (MulSemiringAction.toRingHom _ _ τ⁻¹))
+
 lemma branch_def (τ : Gal(K/ℚ)) (j : Z.ι) (x : 𝓞 K) :
     branch Z b τ j x = Red.mk _ (Z.glob j (τ⁻¹ • x)) := by rfl
 
@@ -452,13 +512,17 @@ lemma branch_def (τ : Gal(K/ℚ)) (j : Z.ι) (x : 𝓞 K) :
 the ghost probe. -/
 def listen (s : ℕ) (τ : Gal(K/ℚ)) (j : Z.ι) : X Z b j →+* Q Z b j :=
   Over.pair (late Z b s j) (branch Z b τ j)
+
 @[simp] lemma listen_l (s : ℕ) (τ : Gal(K/ℚ)) (j : Z.ι) (x : T Z b.n j) :
     listen Z b s τ j (Over.l x) = late Z b s j x := Over.pair_l ..
+
 @[simp] lemma listen_r (s : ℕ) (τ : Gal(K/ℚ)) (j : Z.ι) (x : 𝓞 K) :
     listen Z b s τ j (Over.r x) = branch Z b τ j x := Over.pair_r ..
+
 lemma listen_sum (s : ℕ) (τ : Gal(K/ℚ)) (j : Z.ι) (x : X Z b j) :
     listen Z b s τ j x =
       ∑ i, late Z b s j (Over.proj i x) * branch Z b τ j (Over.basis K i) := by
   conv_lhs => rw [← Over.sum x, map_sum]
   simp
+
 end OAI.NumberTheory.Beal.Jets.Build

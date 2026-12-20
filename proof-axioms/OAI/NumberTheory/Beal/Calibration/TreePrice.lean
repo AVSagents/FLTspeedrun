@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.TreeDefinitions
 import Mathlib.Tactic.LinearCombination
 
@@ -6,14 +7,20 @@ public noncomputable section
 namespace OAI.NumberTheory.Beal.Calibration.Tree
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
+
 variable {K : Type} [Field K] [NumberField K]
 variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
 variable {A J : Type} {l : ℕ}
+
 namespace Run
+
 variable (r : Run s C D g ε)
+
 lemma q_pos : 0 < r.fam.q := lt_of_lt_of_le (g.n_pos _) r.good.q_lo
+
 lemma denom_pos (A : Type) [Fintype A] [Nonempty A] : 0 < r.denom A :=
   mul_pos (mul_pos r.fam.angle.omega_pos (Nat.cast_pos.mpr r.q_pos)) (by positivity)
+
 lemma width_add (n k : ℕ) : (r.fam.leaf (n + k)).width = (r.fam.leaf n).width + k * log D := by
   rw [r.good.width_eq, r.good.width_eq n, Nat.cast_add]; ring
 
@@ -29,10 +36,13 @@ lemma root_gap : -g.r (-10000) ≤ r.gap r.root := by
   ring
 
 variable [Fintype A] [DecidableEq A] [Fintype J]
+
 /-! ### Across one width step -/
 
 section Widen
+
 variable (x : Node K A J)
+
 -- Cost on width variants, with or without reserve, minus the
 -- capacity budget in the former case.
 private def basic (w : A → ℕ) : ℝ :=
@@ -49,6 +59,7 @@ private lemma div_transfer {a b c d : ℝ} (hd : 0 < d) (h : a + d * c ≤ b) : 
   simpa only [add_div, mul_div_cancel_left₀ _ hd.ne'] using (div_le_div_of_nonneg_right h hd.le)
 
 variable [Nonempty A]
+
 private lemma step (w : A → ℕ) (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) :
     r.basic x w + ((𝔼 i, x.f.h i) * finrank ℚ K * (2 * log D) - g.r (-10000)) ≤
       r.net x (fun i => w i + 1) := by
@@ -100,11 +111,13 @@ lemma idle_lower (l : ℕ) (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000)
   unfold State.oldSlots
   rw [r.width.slice_reserve, Finset.sum_div, Finset.expect_sum_comm, ← Finset.sum_sub_distrib]
   rfl
+
 end Widen
 
 /-! ### Prediction along an edge -/
 
 variable {r} {x : Node K A J}
+
 omit [Fintype J] in
 lemma Valid.band_of_label (hx : r.Valid l x) (j : J) :
     ∃ t < l, (x.f.reb j).slot.band = band s g t := by
@@ -118,6 +131,7 @@ lemma Valid.band_len (hx : r.Valid l x) (j : J) : (x.f.reb j).slot.band.len = s.
   exact Band.len_scale ..
 
 variable [Nonempty A]
+
 private lemma slope_b (hx : r.Valid l x) :
     (𝔼 i, x.f.slope i) = (r.snap l x).b - finrank ℚ K * (4 * log D) := by
   rw [x.f.mean_slope hx.sound _ hx.band_len, State.b, State.width, State.h]
@@ -127,6 +141,7 @@ private lemma slope_b (hx : r.Valid l x) :
   ring
 
 variable (a : Move s D)
+
 private theorem pred_bridge [IsGalois ℚ K] (hx : r.Valid l x) :
     Fintype.card (Letter s.m) *
       ((r.child l x a).f.pred (g.r 200000) + r.gap x) =
@@ -139,6 +154,7 @@ private theorem pred_bridge [IsGalois ℚ K] (hx : r.Valid l x) :
   split <;> ring
 
 variable (r l x)
+
 omit [Nonempty A] [DecidableEq A] in
 private lemma price_scale_aux (z : ℝ) :
     z / r.denom A = Fintype.card (Letter s.m) * (z / r.denom (A × Letter s.m)) := by
@@ -188,6 +204,7 @@ private theorem child_count [IsGalois ℚ K] (hm : a.mark = true) :
   rfl
 
 variable {r l x} [IsGalois ℚ K]
+
 theorem upper_exact (hx : r.Chosen l x) (hy : r.Valid (l+1) (r.child l x a)) :
     (r.snap l x).cost C (a.test (r.snap l x)) ≤
       r.refPrice x + a.charge (r.snap l x) +
@@ -215,5 +232,6 @@ theorem bare_exact (hx : r.Chosen l x) (hm : a.mark = true) (hy : r.Valid (l+1) 
   apply le_of_eq
   rw [show (r.snap l x).top = g.r 200000 from rfl]
   ring
+
 end Run
 end OAI.NumberTheory.Beal.Calibration.Tree

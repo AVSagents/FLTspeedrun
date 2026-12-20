@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
@@ -12,10 +13,15 @@ Contrast also `Tensor/Flat/Compact` on probes.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open TensorPrice Filter Topology
+
 set_option maxHeartbeats 50000
+
 variable {K S : Type} [Field K]
+
 private lemma separate_of_lt {p q : Price K S} (base : Menu K S)
     (same : p.pay base = q.pay base) (pos : 0 < p.pay base)
     (x : Menu K S) (lt : p.pay x < q.pay x) :
@@ -69,8 +75,11 @@ theorem penalty (p : Price K S) (base : Menu K S) (pos : 0 < p.pay base)
     exact (max_eq_left (mul_le_mul_of_nonneg_left h.le (Nat.cast_nonneg n))).symm
 
 variable [Finite S]
+
 private def ruler : Menu K S := Menu.single (Raw.label K id (Fin 2)).obj (Raw.label_ne _ _ _)
+
 private lemma ruler_pay (p : Price K S) : p.pay ruler = p.width id := p.pay_single _
+
 private lemma width_cont : Continuous (fun p : Price K S => p.width id) := Price.continuous_eval _
 
 /-- Inner/outer alternative on a boundary price, in terms of
@@ -82,7 +91,9 @@ def BoundaryBound (U : Set (Price K S)) (γ R : ℝ) (D C Y : Menu K S) (q : Pri
     ∨ (q.pay D ≤ q.pay C ∧ q.pay C + R * q.width id ≤ q.pay Y)
 
 namespace BoundaryBound
+
 variable {p : Price K S} {U : Set (Price K S)} {γ R : ℝ} {D C Y : Menu K S}
+
 lemma unscale {t : ℝ} (ht : 0 < t) (h : BoundaryBound U γ R D C Y (p.scale t ht.le)) :
     BoundaryBound U γ R D C Y p := by
   rcases h with ⟨u, hu, mem, d, y⟩ | ⟨d,y⟩
@@ -111,6 +122,7 @@ lemma all {w : ℝ} (hw : 0 < w) (h : ∀ q : Price K S, q.width id = w → Boun
     rw [← he, zero]
     simp
   · exact unscale (div_pos hw hp) (h _ (by rw [Price.width_scale, div_mul_cancel₀ _ hp.ne']))
+
 end BoundaryBound
 
 private lemma compact_slice (w : ℝ) : IsCompact {p : Price K S | p.width id = w} :=
@@ -166,4 +178,5 @@ theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1) {U : Set (Price K 
       right
       simp only [q.pay_mul]
       exact ⟨by linarith only [low], by linarith only [high]⟩
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

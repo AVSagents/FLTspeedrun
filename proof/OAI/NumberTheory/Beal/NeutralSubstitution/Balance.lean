@@ -1,11 +1,17 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Auxiliary
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
+
 section
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone WindowPrice
+
 /-- A family of signal pairs with depths, for neutral substitution. -/
 structure Signals (K : Type) [Field K] [NumberField K] {X : Type} (A : Env X) (J : Type) where
   cut : Cut
@@ -14,10 +20,12 @@ structure Signals (K : Type) [Field K] [NumberField K] {X : Type} (A : Env X) (J
   t : J → ℝ
 
 namespace Signals
+
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
   {J : Type} (Y : Signals K A J) (s : Spectral.Input K)
 
 def Large : Prop := (∀ j, s.band.width ≤ Y.t j) ∧ (∀ j v, (s.flag v).w / 2 ≤ Y.t j)
+
 @[simps] def arg (j : J) (i : Fin 2) : Tap K A where
   cut := Y.cut
   x a := Y.y j a i
@@ -31,6 +39,7 @@ def Large : Prop := (∀ j, s.band.width ≤ Y.t j) ∧ (∀ j v, (s.flag v).w /
   m := 0
 
 variable [Fintype J]
+
 /-- The exact taps, lowered by a common offset `d`. -/
 def taps (d : ℝ) : Test K A := ∑ j, ∑ i, Test.tap (Y.arg j i) (Y.t j - d)
 
@@ -40,12 +49,17 @@ def flagTaps (F : Spectral.Flag) : Test K A :=
     (Y.t j + if i = 0 then F.w / 2 else -(F.w / 2))
 
 lemma only_taps (d : ℝ) : (Y.taps d).Taps := by simp [Test.Taps, taps]
+
 end Signals
+
 end
 
 section
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone WindowPrice ProbeCalculus Filter
+
 variable {K : Type} [Field K] [NumberField K]
+
 def Supply (s : Spectral.Input K) {X J : Type} [Finite X] [Nonempty X] [Fintype J]
     {A : Env X} (Y : Signals K A J) (T : Test K A) {κ : ℝ} (hk : 0 < κ)
     (δ : ℝ) (v : FinPlace K) : Prop :=
@@ -69,17 +83,23 @@ def Rule (P : System K) (s : Spectral.Input K) : Prop :=
     ∑ v ∈ H, v.place.weight *
       (P.C.cost (T + Y.taps 0) - (P.W v κ).cost (T + Y.taps 0)) ≤
     P.C.cost (T + Y.taps s.band.width) - P.C.cost (T + Y.taps 0) + κ * T.fee
+
 end
 
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
+
 variable {K : Type} [Field K] [NumberField K]
+
 section
+
 open Spectral Gauge
+
 /-- Scale if the prime occurs as denominator. -/
 def cooling (I : Band) (δ : ℝ) (p : Nat.Primes) : ℝ := (2 / (I.lo * δ)) * (log p.val / p.val)
 
 variable {I D : Band} {δ : ℝ} {p : Nat.Primes}
+
 lemma cooling_pos (hδ : 0 < δ) : 0 < cooling I δ p :=
   mul_pos (div_pos zero_lt_two (mul_pos I.pos hδ))
     (div_pos (prime_log_pos _) (prime_pos _))
@@ -150,12 +170,15 @@ lemma cooling_plan (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0 < δ)
       exact le_trans (by rw [ite_eq_left hi]) (Finset.single_le_sum
         (fun _ _ => ite_nonneg (cooling_pos hδ).le le_rfl) (Finset.mem_univ i))
     · exact Finset.sum_nonneg fun _ _ => ite_nonneg (cooling_pos hδ).le le_rfl
+
 end
 
 /-! ### Auxiliary signals -/
 
 section
+
 open Cone WindowPrice Spectral
+
 /-- Clearing denominators. -/
 structure Cleared (x : Row K) where
   d : 𝓞 K
@@ -171,7 +194,9 @@ lemma cleared_nonempty (x : Row K) : Nonempty (Cleared x) := by
 def clearRow (x : Row K) : Cleared x := Classical.choice (cleared_nonempty x)
 
 namespace Signals
+
 variable {X : Type} {A : Env X} {J : Type} (Y : Signals K A J)
+
 /-- Reading on an auxiliary row; `τ` controls the drop at infinity. -/
 def rowWin (j : J) (σ : Gal(K/ℚ)) (χ : Row K) (τ : ℝ) (hτ : 0 ≤ τ) : Win K A where
   cut := Y.cut
@@ -227,6 +252,7 @@ def auxWin (hd : 0 ≤ d) (i : Fin m) (k : Fin 2) (j : J) (σ : Gal(K/ℚ)) : Wi
   Y.rowWin j σ (a.χ i k) ((a.D i).hi * d) (mul_nonneg (a.D i).hi_pos.le hd)
 
 variable [Fintype J]
+
 /-- The readings on auxiliary rows. -/
 def star (hd : 0 ≤ d) (hκ : 0 < κ) : Test K A :=
   ∑ i, ∑ k, ∑ j, ∑ σ,
@@ -242,6 +268,7 @@ lemma star_discount (hκ : 0 < κ) :
 
 variable (s φ S p m)
 open scoped Topology
+
 /-- For fixed number of bands and frequency ratio, this fee tends to zero. -/
 lemma star_fee [Finite X] [Nonempty X] (hκ : 0 < κ) (z : ℝ) {ε : ℝ} (hε : 0 < ε) :
     ∃ B : ℝ, ∀ a : Aux s φ S d p m, (∀ i, B ≤ (a.D i).lo) →
@@ -276,13 +303,16 @@ lemma star_fee [Finite X] [Nonempty X] (hκ : 0 < κ) (z : ℝ) {ε : ℝ} (hε 
         ((add_le_add_right hrms _).trans (le_abs_self _)) hmass) (a.D i).width_pos.le
       |>.trans (mul_le_mul_of_nonneg_right hw (mul_nonneg hmass (abs_nonneg _)))
     _ = M / B := by ring
+
 end Signals
+
 end
 
 /-! ### Selection and cost balance -/
 
 open Cone Spectral WindowPrice
 open scoped Topology
+
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
   {J : Type} [Fintype J] (Y : Signals K A J)
   (s : Input K) (φ : FinPlace K → Gal(K/ℚ)) (S : Finset (FinPlace K))
@@ -313,9 +343,12 @@ lemma selection (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w = 
   exact mul_le_mul_of_nonneg_left hm hc.le
 
 section
+
 variable {ι : Type} (n : ι → ℝ)
+
 /-- Error factor including the cooling expense coefficient `C`. -/
 def charge (S H : Finset ι) (C : ℝ) : ℝ := 2 + (∑ v ∈ S, n v) + (∑ v ∈ H, n v) + C
+
 lemma charge_pos (hn : ∀ v, 0 ≤ n v) (S H : Finset ι) {C : ℝ} (hC : 0 ≤ C) :
     0 < charge n S H C := by
   unfold charge
@@ -357,5 +390,7 @@ lemma balance (hn : ∀ v, 0 ≤ n v) {S H V : Finset ι}
   rw [← Finset.sum_sdiff (Finset.union_subset hSV hHV), Finset.sum_union hSH] at hpf
   unfold charge
   linarith [inside S wf hS, inside H w0 hH]
+
 end
+
 end OAI.NumberTheory.Beal.NeutralSubstitution

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.SetTheory.Cardinal.Finite
@@ -21,14 +22,18 @@ formats are given separately.
 -/
 
 @[expose] public noncomputable section
+
 namespace Multiset
+
 /-! Convenience lemmas: at most `(Nat.card α+1)^n` multisets of
 cardinality ≤ n. -/
 
 variable {α : Type*}
+
 /-- Multiset of the non-padding symbols. -/
 def contents {I : Type*} [Fintype I] (v : I → Option α) : Multiset α := ∑ i,
     (v i).elim 0 (fun a => {a})
+
 theorem exists_contents (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
     ∃ v : Fin n → Option α, contents v = m := by
   induction m using Multiset.induction_on generalizing n with
@@ -48,16 +53,20 @@ def encoderOfCardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → 
   exact ⟨v, fun a b e => Subtype.ext (by rw [← hv a, e, hv])⟩
 
 variable [Finite α]
+
 theorem finite_of_cardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
     Finite {m // P m} := Finite.of_injective _ (encoderOfCardBound n h).injective
+
 theorem card_of_cardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
     Nat.card {m // P m} ≤ (Nat.card α + 1)^n := by
   refine (Nat.card_le_card_of_injective _ (encoderOfCardBound n h).injective).trans_eq ?_
   let := Fintype.ofFinite α
   simp
+
 end Multiset
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 /-- See file header. -/
 structure Soup (s : Scale) where
   Row : Type
@@ -79,11 +88,15 @@ structure Soup (s : Scale) where
   key : Row → Key
 
 namespace Soup
+
 attribute [instance] row_fin coord_fin coord_ne key_fin
+
 variable {s : Scale} (S : Soup s)
+
 def charges (m : Multiset S.Row) : S.Coord → ℤ := (m.map S.charge).sum
 def exponent (m : Multiset S.Row) : ℤ := (m.map S.exp).sum
 def weights (m : Multiset S.Row) : ℤ := (m.map S.weight).prod
+
 structure Valid (x : s.Input) (m : Multiset S.Row) : Prop where
   size : m.card ≤ S.cap
   lo : -(s.D : ℤ) ≤ S.exponent m
@@ -91,9 +104,12 @@ structure Valid (x : s.Input) (m : Multiset S.Row) : Prop where
   charges : ∀ c, S.charges m c + ∑ p, S.extCharge p (x p) c ≤ (S.threshold c).toNat
 
 abbrev Config (x : s.Input) := {m // S.Valid x m}
+
 instance (x : s.Input) : Finite (S.Config x) :=
   Multiset.finite_of_cardBound S.cap (fun _ h => h.size)
+
 def term (m : Multiset S.Row) : ℝ := (2 : ℝ) ^ (S.exponent m) * S.weights m
+
 def val (x : s.Input) : ℝ := ∑ᶠ m : S.Config x, S.term m.val
 
 /-- `pinCounts x i` collects coefficients (net signed counts) at exponent `-i`. -/
@@ -119,6 +135,7 @@ structure SmallA : Prop where
 
 /-- Final size budget is below host bandwidth even allowing large overheads. -/
 def SmallB : Prop := S.cap ≤ s.N * s.B (peak - gap/10)
+
 theorem val_by_pin (x : s.Input) :
     S.val x = ∑ i : Fin (s.D+1), (2 : ℝ) ^ (-(i.val : ℤ)) * S.pinCounts x i.val := by
   let := Fintype.ofFinite (S.Config x)
@@ -135,31 +152,41 @@ theorem val_by_pin (x : s.Input) :
   · rw [ite_eq_left hi, term, hi]
   · intro j _ hj
     rw [ite_eq_right (by omega), Int.cast_zero, mul_zero]
+
 end Soup
 
 namespace Scale
+
 variable (s : Scale)
+
 /-- A weighted pin with one extra selector bit for the constant summand. -/
 abbrev Pin := Fin (s.D+1) × Bool
+
 abbrev Cables := Fin s.L → Fin s.n → Bool
 
 /-- Flip pid in one hypercube dimension. -/
 def neighbor (p : s.pid) (i : Fin s.L) : s.pid := fun j => if j = i then !(p j) else p j
+
 theorem neighbor_neighbor (p : s.pid) (i : Fin s.L) : s.neighbor (s.neighbor p i) i = p := by
   funext j
   by_cases h : j = i <;> simp [neighbor, h]
 
 /-- Each cable is shared by its two processors in reverse order. -/
 def Paired (c : s.pid → s.Cables) : Prop := ∀ p i j, c p i j = c (s.neighbor p i) i j.rev
+
 abbrev Wiring := {c : s.pid → s.Cables // s.Paired c}
+
 end Scale
 
 /-- See file header. -/
 abbrev Host (s : Scale) := s.pid → Bool → s.Pin → s.Cables → ℤ
 
 namespace Host
+
 variable {s : Scale} (F : Host s)
+
 def pinCounts (x : s.Input) (i : s.Pin) : ℤ := ∑ᶠ c : s.Wiring, ∏ p, F p (x p) i (c.val p)
+
 def val (x : s.Input) : ℝ := ∑ i : s.Pin, (2 : ℝ) ^ (-(i.1.val : ℤ)) * F.pinCounts x i
 
 /-- To show `F.val x = 1 + S.val x` (for diagonalization), it suffices to check
@@ -171,5 +198,6 @@ theorem val_eq_one_add (S : Soup s) (x : s.Input)
   rw [val, S.val_by_pin]
   simp only [Fintype.sum_prod_type, Fintype.sum_bool, ← mul_add, ← Int.cast_add, h]
   simp_all [Int.cast_add, mul_add, Finset.sum_add_distrib]
+
 end Host
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

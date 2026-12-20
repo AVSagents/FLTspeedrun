@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
@@ -14,11 +15,16 @@ summation along each fiber; weights are consistent by histogram.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice
 open scoped Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S X Y : Type} [Field K] [Fintype X] [Fintype Y]
+
 /-- Price bound, required only on nonzero tensors. -/
 def AtMost (p : Price K S) (x : Obj K S) (b : ℝ) : Prop := x ≠ 0 → p x ≤ b
 
@@ -26,6 +32,7 @@ variable {p : Price K S} {x : Obj K S} {b b' : ℝ}
   {I : Type} [Finite I] {L : Layout S X} {g : I → S}
 
 lemma AtMost.mono (h : AtMost p x b) (le : b ≤ b') : AtMost p x b' := fun hx => (h hx).trans le
+
 lemma AtMost.prod {x : Y → Obj K S} {b : Y → ℝ} (h : ∀ i, AtMost p (x i) (b i)) :
     AtMost p (∏ i, x i) (∑ i, b i) := by
   intro hn
@@ -109,4 +116,5 @@ theorem PowerBound.binary [NumberField K] [Places K]
         mul_sub] using AtMost.pi (fun i => (e (f.val i)).2 k)
     have est := AtMost.sum ((L.supp_pow n).trans hg) each hn
     linarith only [est, mul_le_mul_of_nonneg_left low ((P.price k).width_nonneg g)]
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

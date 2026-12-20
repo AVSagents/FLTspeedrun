@@ -2,11 +2,16 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 import Mathlib.Data.Nat.Prime.Int
 import Mathlib.Algebra.Field.ZMod
 public import OAI.NumberTheory.Beal.LocalModel
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.LocalModel
+
 open Cone Filter Polynomial
 open scoped Classical
+
 namespace Construction
+
 private theorem primitive {B : Type} [Field B] [CharZero B] {x : B} (hx : IsAlgebraic ℚ x) :
     ∃ f : ℤ[X], f.IsPrimitive ∧ aeval x f = 0 := by
   let := IsLocalization.isAlgebraic ℚ (nonZeroDivisors ℤ)
@@ -30,8 +35,10 @@ private theorem integral_of_primitive {R : Type} [CommRing R] {p : ℕ}
   exact isIntegral_trans x hx.isIntegral
 
 section
+
 variable {B : Type} [Field B] (p : Nat.Primes) (P : PriceAt B)
 variable {S : Subring B}
+
 private def ball (hS : S ≤ P.int) (n : ℕ) : Ideal S where
   carrier := {x | P.av x ≤ P.av p.val ^ n}
   add_mem' {x y} hx hy := (P.ultra (x : B) y).trans (max_le hx hy)
@@ -40,8 +47,10 @@ private def ball (hS : S ≤ P.int) (n : ℕ) : Ideal S where
     (mul_le_of_le_one_left (P.av.nonneg _) (hS r.property)).trans hx
 
 private abbrev RingAt (hS : S ≤ P.int) (n : ℕ) := S ⧸ ball p P hS n
+
 private abbrev π (hS : S ≤ P.int) (n : ℕ) : S →+* RingAt p P hS n :=
   Ideal.Quotient.mk (ball p P hS n)
+
 private theorem aeval_zero (hS : S ≤ P.int) (n : ℕ) (x : S) (f : ℤ[X]) :
     aeval (π p P hS n x) f = 0 ↔ P.av (aeval (x : B) f) ≤ P.av p.val ^ n := by
   change aeval ((π p P hS n).toIntAlgHom x) f = 0 ↔ P.av (aeval (S.subtype.toIntAlgHom x) f) ≤ _
@@ -106,7 +115,9 @@ end
 end Construction
 
 open Construction
+
 variable {B : Type} [Field B] [CharZero B]
+
 theorem exists_of_price (p : Nat.Primes) (P : PriceAt B) (hp : P.av p.val < 1)
     (halg : Nonempty (AlgebraicClosure ℚ →+* B)) (base : Finset B) :
     ∃ L : LocalModel B p, L.toPriceAt = P ∧ ∀ x ∈ base, x ∈ L.O → ∀ i, x ∈ L.S i := by
@@ -158,4 +169,5 @@ theorem mem_make {p : Nat.Primes} {P : PriceAt B} {hp : P.av p.val < 1}
     {halg : Nonempty (AlgebraicClosure ℚ →+* B)} {base : Finset B} {x : B} (hx : x ∈ base)
     (ho : x ∈ (make p P hp halg base).O) (i : ι B) : x ∈ (make p P hp halg base).S i :=
   (exists_of_price p P hp halg base).choose_spec.2 _ hx ho i
+
 end OAI.NumberTheory.Beal.LocalModel

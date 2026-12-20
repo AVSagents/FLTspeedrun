@@ -11,15 +11,19 @@ import Mathlib.Analysis.BoxIntegral.UnitPartition
 import Mathlib.Analysis.Convex.Measure
 import Mathlib.NumberTheory.NumberField.Discriminant.Basic
 import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
+
 noncomputable section
 set_option autoImplicit false
+
 namespace OAI.NumberTheory.Beal.Width
 open NumberField Module Matrix Filter MeasureTheory Real
 open scoped Topology Pointwise Kronecker
+
 /-! ### Integer vectors counted for a real matrix -/
 
 section Ellipsoid
 variable {ι : Type} [Fintype ι]
+
 private theorem count_convex {s : Set (ι → ℝ)} (hk : IsCompact s) (hc : Convex ℝ s)
     (hz : 0 ∈ s) {L : ℝ} (hL : 0 ≤ L) (hv : L < volume.real s) :
     ∀ᶠ t : ℝ in atTop, ∃ S : Finset (ι → ℤ),
@@ -50,6 +54,7 @@ private theorem count_convex {s : Set (ι → ℝ)} (hk : IsCompact s) (hc : Con
   exact ⟨x, x.2.1, (funext (he x)).symm⟩
 
 variable [Nonempty ι] [DecidableEq ι]
+
 private theorem count_ellipsoid {M : Matrix ι ι ℝ} (hM : M.det ≠ 0)
     {k : ℕ} (hk : Fintype.card ι = 2 * k) {r : ℝ} (hr : 0 ≤ r) {L : ℝ} (hL : 0 ≤ L)
     (hv : L < |M.det|⁻¹ * (r ^ (2 * k) * (π ^ k / k.factorial))) :
@@ -87,14 +92,18 @@ private theorem count_ellipsoid {M : Matrix ι ι ℝ} (hM : M.det ≠ 0)
   apply pow_le_pow_left₀ (norm_nonneg _)
   rw [← he, map_smul, norm_smul, Real.norm_of_nonneg ht.le]
   exact mul_le_mul_of_nonneg_left (mem_closedBall_zero_iff.mp hx) ht.le
+
 end Ellipsoid
 
 /-! ### Real domain coordinates on algebraic integers -/
 
 variable (K : Type) [Field K] [NumberField K]
 local notation "ΣK" => K →+* ℂ
+
 open scoped ComplexConjugate
+
 private def fold (z : ℂ) : ℝ := z.re + z.im
+
 private theorem sum_fold (x y : K) :
     ((∑ σ : ΣK, fold (σ x) * fold (σ y) : ℝ) : ℂ) =
       ∑ σ : ΣK, conj (σ x) * σ y := by
@@ -115,12 +124,14 @@ private theorem sum_fold_sq (x : K) : ∑ σ : ΣK, fold (σ x) ^ 2 = ∑ σ : �
     using sum_fold K x x
 
 private def base : Basis ΣK ℤ (𝓞 K) := (RingOfIntegers.basis K).reindex (equivReindex K).symm
+
 private theorem basis_apply (i σ : ΣK) : basisMatrix K i σ = σ (base K i) := by
   rw [basisMatrix, of_apply, canonicalEmbedding.latticeBasis_apply, integralBasis_apply,
     base, Basis.reindex_apply]
   rfl
 
 private def Rmat : Matrix ΣK ΣK ℝ := of fun σ i => fold (σ (base K i))
+
 private theorem Rmat_gram [DecidableEq ΣK] :
     Complex.ofRealHom.mapMatrix ((Rmat K)ᵀ * Rmat K) =
       (basisMatrix K)ᵀᴴ * (basisMatrix K)ᵀ := by
@@ -151,6 +162,7 @@ private def pack (n : ℕ) : (Fin n × ΣK → ℤ) ↪ (Fin n → 𝓞 K) where
     congrFun ((base K).equivFun.symm.injective (congrFun h i)) j
 
 private def block (n : ℕ) : Matrix (Fin n × ΣK) (Fin n × ΣK) ℝ := 1 ⊗ₖ Rmat K
+
 private theorem block_det [DecidableEq ΣK] (k : ℕ) :
     |(block K (2 * k)).det| = |(discr K : ℝ)| ^ k := by
   rw [block, det_kronecker, det_one, one_pow, one_mul, abs_pow, Fintype.card_fin, pow_mul, Rmat_det]
@@ -161,6 +173,7 @@ private theorem block_det [DecidableEq ΣK] (k : ℕ) :
   OAI.NumberTheory.ABC.logRootDiscriminant K / 2 - log (2 * π * exp 1) / 2
 
 private def normalizedVol (ε : ℝ) (n : ℕ) : ℝ := (exp (2 * ε - 1) * n) ^ n / n.factorial
+
 private theorem tendsto_normalizedVol {ε : ℝ} (hε : 0 < ε) :
     Tendsto (normalizedVol ε) atTop atTop := by
   have pos (n : ℕ) (hn : 0 < n) : 0 < normalizedVol ε n := by
@@ -186,9 +199,12 @@ private theorem tendsto_normalizedVol {ε : ℝ} (hε : 0 < ε) :
   grind
 
 local notation "eK" => finrank ℚ K
+
 private theorem abs_discr_pos : 0 < |(discr K : ℝ)| :=
   abs_pos.mpr (by exact_mod_cast discr_ne_zero K)
+
 private def radius (ε : ℝ) (n : ℕ) : ℝ := exp (sphereTerm K + ε) * √(2 * (n : ℝ))
+
 private theorem volume_eq [DecidableEq ΣK] (k : ℕ) (ε : ℝ) :
     |(block K (2 * k)).det|⁻¹ * (radius K ε (k * eK) ^ (2 * (k * eK)) *
       (π ^ (k * eK) / (k * eK).factorial)) =
@@ -211,6 +227,7 @@ private theorem volume_eq [DecidableEq ΣK] (k : ℕ) (ε : ℝ) :
 /-! ### Conclusion -/
 
 open scoped BigOperators
+
 /-- Mean square size, over coordinate and embedding. -/
 @[expose] public def ms {K : Type} [Field K] [NumberField K] {n : ℕ} (x : Fin n → 𝓞 K) : ℝ :=
   𝔼 i, 𝔼 σ : K →+* ℂ, ‖σ (x i)‖ ^ 2
@@ -258,4 +275,5 @@ public theorem exists_sphere_block {ε L : ℝ} (hε : 0 < ε) (hL : 0 ≤ L) :
     refine hs.trans_eq ?_
     rw [radius, ← mul_assoc, mul_pow, sq_sqrt (by positivity)]
     simp only [Nat.cast_mul, Nat.cast_ofNat, mul_assoc]
+
 end OAI.NumberTheory.Beal.Width

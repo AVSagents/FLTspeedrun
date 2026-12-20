@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Bose.RadialBounds
 public import OAI.NumberTheory.Beal.Bose.ResidueLabels
 import OAI.NumberTheory.Beal.Bose.Newton
@@ -6,13 +7,17 @@ import OAI.NumberTheory.Beal.Bose.Newton
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
+
 open Cone ProbeCalculus Profile Filter
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
 section
+
 variable {L : LocalModel B p} {I : Sector} {h s t : ℝ}
 variable {X Y : ι B → Type} [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
 variable {f g : ∀ i, X i → L.R i} {r : ∀ i, Y i → L.R i}
+
 theorem request_congr (he : ∀ᶠ i in U B, ∀ z, f i z = g i z) :
     request L I f h s = request L I g h s :=
   Probe.read_congr etype (he.mono fun _ hi => funext hi) _
@@ -37,6 +42,7 @@ theorem request_add (f g : ∀ i, X i → L.R i) :
   exact fun hx => ⟨hx.1.1, hx.1.2.add hx.2.2⟩
 
 variable [Costs]
+
 theorem request_mul (f g : ∀ i, X i → L.R i) (hs : 0 ≤ s) (ht : 0 ≤ t) :
     request L I (fun i z => f i z * g i z) h (s+t) ≤ request L I f h s ⊔ request L I g h t := by
   refine Read.le_iff.mpr fun W x => ?_
@@ -86,9 +92,11 @@ theorem cost_request_fst (f : ∀ i, X i → L.R i) :
     (request L I (fun i (z : X i × Y i) => f i z.1) h s).cost = (request L I f h s).cost := by
   rw [← comap_request _ _ _ _ _ (fun _ => Prod.fst), atom_prod]
   exact Read.cost_left ..
+
 end
 
 variable {q : ∀ i, X i × Y i → L.R i}
+
 /-- Joint lower bound. Product letter queries recover a second-letter query;
 and after adjoining the query on a factor depending on that second letter,
 they recover a first-letter query via multiplication. -/
@@ -130,21 +138,27 @@ theorem testPrice_noise (hs : 0 < s) (ht : 0 < t) (g : ∀ i, X i × Y i → L.R
     cost_request _ _ _ _ hs, ← map_add, Asymptotic.const_le] at hc
   exact hc.trans (add_le_add le_rfl ((pot_anti L I h ht (le_add_of_nonneg_left hs.le)).trans
     (pot_le _ _ _ ht)))
+
 end
 
 section
+
 open Real Topology
 variable [Costs] (L : LocalModel B p) {h s : ℝ}
 variable {G : ι B → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
 variable {m : ℕ}
+
 section Lower
+
 open BoseSlice Finset
+
 variable (I : Sector) (f : ∀ i, G i →+ L.R i)
 variable {x : ∀ i, Fin m → L.R i}
 variable (hx : ∀ᶠ i in U B, ∀ j, x i j ∈ Set.range (f i))
 variable (hsep : ∀ᶠ i in U B,
   Pairwise fun j k => L.av (L.lift i (x i j) - L.lift i (x i k)) = 1)
 include hx hsep
+
 theorem testPrice_lower (hm : 0 < m) (hh : 0 < h) (hs : 0 < s) :
     boseCost (I.mass*h) s - boseCost (I.mass*h) (m*s) ≤ testPrice L I (fun i => f i) h s := by
   refine lower (mul_pos I.mass_pos hh) hs hm (fun n D _ => ?_)
@@ -163,9 +177,11 @@ theorem testPrice_lower (hm : 0 < m) (hh : 0 < h) (hs : 0 < s) :
   rw [cost_tap L hh.le, sum_const, ← map_nsmul, ← map_add] at hfin
   rw [← Asymptotic.const_le (u := U B)]
   simpa [add_comm] using hfin
+
 end Lower
 
 open Seed
+
 omit [Costs] in
 theorem eventually_sep {x : Fin m → B} (hx : ∀ j, x j ∈ L.O)
     (hsep : Pairwise fun j k => L.av (x j - x k) = 1) :
@@ -241,18 +257,24 @@ theorem testPrice_gap (I : Sector) (f : ∀ i, G i →+ L.R i) {x : ∀ i, Fin m
   exact ((angular_pot L h hs).sub (angular_testPrice L f h hs)).le_of_tendsto
     (fun J => sub_nonneg.mpr (testPrice_le L J _ _ hs))
     (fun J => sub_le_sub le_rfl (testPrice_lower L J f hx hsep hm hh hs)) hlim I
+
 end
 
 open Real Topology Seed
+
 /-! ## Teichmüller labels on a finite slot -/
 
 variable (L : LocalModel B p) (I : Sector) {h s : ℝ}
 variable {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
 variable (emb : A →+* B)
+
 section Slot
 variable [Costs] (n : ℕ)
+
 abbrev teichLabel (i : ι B) (z : Fin (q p n)) : L.R i := L.red i (emb (teich A z))
+
 abbrev slotLabel (i : ι B) (z : Fin (q p n)) : L.R i := L.red i (emb (slot A z))
+
 private theorem teich_aux (hh : 0 < h) (hs : 0 < s) :
     L.pot I h s - boseCost h (q p n * s) ≤
       testPrice L I (teichLabel L emb n) h s + boseCost h (-log (L.av p.val)) := by
@@ -293,7 +315,9 @@ theorem teich_bound (hh : 0 < h) (hs : 0 < s) :
 
 section Bit
 variable {m : ℕ} [NeZero m]
+
 private def bit (z : Fin m) : Bool := decide (z = 0)
+
 private def fee (m : ℕ) (b : Bool) : ℝ := -log (if b then (m : ℝ)⁻¹ else 1 - (m : ℝ)⁻¹)
 
 section
@@ -329,6 +353,7 @@ private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
     (negMulLog_nonneg (sub_nonneg.mpr hm') (sub_le_self _ h₀))
   exact ha.weaken (Asymptotic.const_le.mpr (mul_le_mul_of_nonneg_right
     (mul_le_of_le_one_left hh I.mass_le_one) hb))
+
 end
 end Bit
 
@@ -373,11 +398,13 @@ theorem tends_slot (hh : 0 < h) (hs : 0 < s) :
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le ht tendsto_const_nhds
     (fun n => sub_le_iff_le_add.mpr (slot_bound _ _ emb n hh hs))
     (fun _ => testPrice_le _ _ _ _ hs)
+
 end Slot
 
 /-! ## Passing from one slot to the product seed -/
 
 variable {b : ℝ}
+
 omit [CharZero A] [IsAlgClosed A] in
 theorem eventually_root {x : A} (hx : IsOfFinOrder x) : ∀ᶠ i in U B, emb x ∈ L.S i := by
   obtain ⟨n,hn,h⟩ := hx.exists_pow_eq_one
@@ -390,6 +417,7 @@ theorem inv_finOrder {x : A} (hx : IsOfFinOrder x) : IsOfFinOrder x⁻¹ := by
   exact isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hn, by rw [inv_pow, he, inv_one]⟩
 
 abbrev seedLabel (b : ℝ) (i : ι B) (x : Seed b) : L.R i := L.red i (emb (Seed.value A x))
+
 private theorem seed_slot [Costs] (hp : p.val < cutoff b) (h : ℝ) (hs : 0 < s) :
     testPrice L I (slotLabel L emb (cutoff b)) h s ≤ testPrice L I (seedLabel L emb b) h s := by
   classical
@@ -458,4 +486,5 @@ theorem tends_seed_loss {Z : Type} {z : Filter Z} (p : Nat.Primes) (h : ℝ)
   filter_upwards [hcut.eventually (eventually_gt_atTop p.val)] with i hi
   rw [Seed.loss, ite_eq_left (show p.val < cutoff (b i) from hi)]
   rfl
+
 end OAI.NumberTheory.Beal.LocalModel.BoseImpl

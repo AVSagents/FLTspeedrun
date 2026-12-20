@@ -1,14 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.JetBounds.Cover
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal
+
 open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {p : Nat.Primes} {K : Type} [Field K]
 variable {I : Sector} {t : ℝ}
+
 namespace ProbeCalculus.BProbe
+
 variable {X Y : ι → Type} [∀ i, AddCommGroup (X i)] [∀ i, Finite (X i)]
 variable [∀ i, AddCommGroup (Y i)] [∀ i, Finite (Y i)]
+
 theorem exists_descend {P : BProbe L I X} (hp : P.Ceil t)
     (f : ∀ i, X i →+ Y i) (hf : ∀ i, Function.Surjective (f i))
     (d : ∀ i, X i →+ X i) (kill : P.pull d = ⊥) (hk : ∀ i x, f i x = 0 → ∃ z, d i z = x) :
@@ -26,11 +33,14 @@ theorem exists_descend {P : BProbe L I X} (hp : P.Ceil t)
   refine ⟨⟨_, hF, r, eq.symm.trans_le hr⟩, raw_injective he, Probe.le_iff.mpr fun W y hy => ?_⟩
   exact (World.has_push hf).mpr ⟨_, (hy.post_tap (fun i => Function.surjInv (hf i))).mono hp,
     funext fun _ => funext fun _ => Function.surjInv_eq ..⟩
+
 end ProbeCalculus.BProbe
 
 namespace Jets
+
 /-- Multiplication by a global integer on residue alphabets. -/
 def mulBy (a : 𝓞 K) {n : ℕ} (_ : ι) : ModO K n →+ ModO K n := .mulLeft (modO n a)
+
 theorem down_ker {m n : ℕ} (h : m ∣ n) (i : ι) (x : ModO K n) (hx : down h i x = 0) :
     ∃ z, mulBy (m : 𝓞 K) i z = x := by
   obtain ⟨x, rfl⟩ := modO_surjective x
@@ -39,10 +49,14 @@ theorem down_ker {m n : ℕ} (h : m ∣ n) (i : ι) (x : ModO K n) (hx : down h 
   exact ⟨modO n y, (map_mul (modO n) _ y).symm⟩
 
 variable [NumberField K]
+
 namespace Frame
+
 variable {b : Budget p} {P : Prism p K} {T : Frame L P b} {A : BProbe L I T.X}
+
 theorem lit_mulBy (A : BProbe L I T.X) (a : 𝓞 K) :
     (A.pull T.lit).pull (mulBy a) = (T.C.star (P.of a) A).pull T.lit := (T.lit_star a A).symm
+
 end Frame
 
 theorem down_mulBy {m n : ℕ} [NeZero m] [NeZero n] (hd : m ∣ n)
@@ -52,12 +66,15 @@ theorem down_mulBy {m n : ℕ} [NeZero m] [NeZero n] (hd : m ∣ n)
   refine pull_congr _ (Eventually.of_forall fun i x => ?_)
   change reduce hd (modO n a * x) = modO m a * reduce hd x
   rw [map_mul, reduce_modO]
+
 end Jets
 
 namespace ProbeCalculus.BProbe
+
 variable {X Y : ι → Type} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
 variable (g : ∀ i, Y i → X i)
+
 theorem read_finset_sup {α : Type*} (S : Finset α) (p : α → BProbe L I X) :
     (S.sup p).read g = S.sup (fun i => (p i).read g) :=
   through_sup (fun p => read p g) (fun _ _ => Probe.read_sup atom_typed ..) (read_bot g) ..
@@ -73,18 +90,26 @@ theorem raise_cool (P : BProbe L I X) (ht : 0 ≤ t) :
     and_iff_right yt, World.shift_at, zero_sub, neg_neg, raw_cool P ht, World.has_sup,
     World.has_shift, World.has_tap, World.shift_typed, World.shift_at, zero_sub, neg_neg]
   exact ⟨fun h => ⟨h.1, h.2.1⟩, fun h => ⟨h.1, h.2, yt.map g, h.1.map g⟩⟩
+
 end ProbeCalculus.BProbe
+
 end OAI.NumberTheory.Beal
 
 namespace OAI.NumberTheory.Beal.Jets
+
 open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
+
 section
+
 section
+
 variable {p : Nat.Primes}
+
 /-! ## Rectangles -/
 
 variable {κ : ℝ} {D B : Band} {t u H : ℝ}
 variable {b : Budget p} {g : Strip b}
+
 theorem Strip.Flat.cool (hf : g.Flat D t) {d : ℝ} (hd : 0 ≤ d) :
     (g.cool d).Flat D (max (t-d) 0) := by
   refine ⟨le_max_right .., fun r _ => ?_⟩
@@ -105,21 +130,28 @@ structure Chart (b : Budget p) (κ : ℝ) (B : Band) (H : ℝ) : Prop where
 
 namespace Chart
 variable (C : Chart b κ B H)
+
 def rel (C : Chart b κ B H) (D : Band) : Band := D.scale _ (inv_pos.mpr C.pos)
+
 theorem mem {r : ℝ} : r ∈ C.rel D ↔ κ*r ∈ D := by rw [rel, Band.mem_scale, div_inv_eq_mul, mul_comm]
+
 theorem rel_mono : Monotone C.rel := fun _ _ h _ hr => C.mem.mpr (h (C.mem.mp hr))
+
 theorem simple (h : g.On (C.rel B)) : g.Simple :=
   h.simple (by
     rw [rel, Band.hi_scale, Band.lo_scale, mul_left_comm (p.val:ℝ)]
     exact mul_le_mul_of_nonneg_left C.short (inv_pos.mpr C.pos).le)
 
 @[simp] theorem len : (C.rel D).len = D.len := Band.len_scale ..
+
 def rect (C : Chart b κ B H) (D : Band) (t : ℝ) : Strip b := Strip.rect b (C.rel D) t
+
 theorem flat (hd : D ≤ B) (ht : 0 ≤ t) (ht' : t ≤ H) : (C.rect D t).Flat (C.rel D) t :=
   Strip.rect_flat ht ((mul_le_mul (Band.le_iff.mp (C.rel_mono hd)).2 ht' ht
     (C.rel B).hi_pos.le).trans C.room)
 
 theorem full : (C.rect B H).Simple := C.simple (C.flat le_rfl C.height le_rfl).onBand
+
 theorem mono {D' : Band} (h : D ≤ D') (ht : 0 ≤ t) (hle : t ≤ u) : C.rect D t ≤ C.rect D' u :=
   let ⟨ho, hc⟩ := (Strip.le_rect ht).mp (le_refl (C.rect D t))
   (Strip.le_rect (ht.trans hle)).mpr ⟨ho.mono (C.rel_mono h), hc.mono hle⟩
@@ -131,24 +163,31 @@ theorem wants (ht : 0 ≤ t) : (C.rect D t).Wants κ D t :=
 theorem area_cool (hd : D ≤ B) (ht : 0 ≤ t) (ht' : t ≤ H) {d : ℝ} (hd' : 0 ≤ d) :
     ((C.rect D t).cool d).area = D.len * max (t-d) 0 := by
   rw [((C.flat hd ht ht').cool hd').area, C.len]
+
 end Chart
+
 end
 
 /-! ## Sweep pack -/
 
 open OAI.NumberTheory.Transcendence.Arith
+
 namespace Sweep
+
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 variable {P : Prism v.resPrime K} {b : Budget v.resPrime}
 variable (T : Frame L.series P b) {x y : W.Val (fun _ => 𝓞 K)}
+
 variable {B : Band} {H : ℝ} (C : Chart b κ B H) (c : Cut)
 variable {i : OAI.NumberTheory.Beal.Slot K} {t d : ℝ}
+
 def jet (i : OAI.NumberTheory.Beal.Slot K) (t : ℝ) : BProbe L.series c.J T.X :=
   T.jet c.J (0,emb v i.σ) 2 (C.rect i.band t)
 
 /-- On literals. -/
 def probe (i : OAI.NumberTheory.Beal.Slot K) (t : ℝ) := (jet T C c i t).pull T.lit
+
 theorem cap (hi : i.band ≤ B) (ht : 0 ≤ t) (ht' : t ≤ H) :
     (probe T C c i t).cap = 2 * (i.band.len * t) := by
   rw [probe, T.cap_lit C.full, jet, T.cap_two _ (s := (0,_)) (Nat.zero_le _),
@@ -156,6 +195,7 @@ theorem cap (hi : i.band ≤ B) (ht : 0 ≤ t) (ht' : t ≤ H) :
   exact (T.jet_le _ _ _ _).trans (T.F_mono _ (C.mono hi ht ht'))
 
 variable {s : Finset (OAI.NumberTheory.Beal.Slot K)}
+
 def cooled (s : Finset (OAI.NumberTheory.Beal.Slot K)) (d : ℝ) : BProbe L.series c.J T.X :=
   s.sup fun i => (jet T C c i H).cool d
 
@@ -166,6 +206,7 @@ variable (apart : (s : Set (OAI.NumberTheory.Beal.Slot K)).Pairwise fun i j => i
   Disjoint (i.band : Set ℝ) (j.band : Set ℝ))
 variable (hd : 0 ≤ d) (hd' : d ≤ H)
 include hu inB apart hd hd'
+
 theorem cap_cooled : (cooled T C c s d).cap = 2 * ((∑ i ∈ s, i.band.len) * (H-d)) := by
   rw [cooled, T.additive_slots ((discr_norm v).trans hu) (Nat.zero_le _)
     (by decide : 1 ≤ 2) le_rfl (fun i => emb v i.σ) (fun i => C.rect i.band H)]
@@ -195,6 +236,7 @@ theorem joint (y : ScaledModel.sweepTile v → 𝓞 K) (hy : ∀ z, modO _ (y z)
   · simp only [mul_assoc]
   · exact Finset.sup_le fun i hi => (cool_le _ _).trans <|
       (T.jet_le_block _ _ _ _).trans (T.block_mono _ _ _ (C.mono (inB i hi) C.height le_rfl))
+
 end
 
 def pack [Profiles] (C : Chart b κ B H) (c : Cut) (h : Ready T)
@@ -212,19 +254,23 @@ def pack [Profiles] (C : Chart b κ B H) (c : Cut) (h : Ready T)
     · ring_nf
     · exact pull_mono _ (T.jet_mono _ _ _ (C.mono le_rfl hd ht))
   joint y hy inB apart hd hd' := joint T C c hu inB apart hd hd' y hy
+
 end Sweep
 
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ}
+
 theorem sweep [Profiles] (lower : Lower K) (L : ScaledModel v κ) (hk : 0 < κ)
     (hu : v.abv (discr K) = 1) (c : Cut) (B : Band) (simple : B.hi ≤ v.resPrime.val * B.lo)
     (H : ℝ) (pos : 0 < H) : Nonempty (L.SweepPack c B H) := by
   obtain ⟨P, av⟩ := lower v
   obtain ⟨b, T, h, room, _, _⟩ := available av L hk (need κ B H) 0 0
   exact ⟨Sweep.pack T ⟨hk, simple, pos.le, room⟩ c h hu⟩
+
 end
 
 open OAI.NumberTheory.Transcendence.Arith Profile
+
 -- Kept abstract to help kernel replay performance.
 private theorem Coeff.star_merge {ι : Type} {u : Ultrafilter ι} {L : Series u}
     {R : Type} [CommRing R] {X : ι → Type} [∀ i, CommRing (X i)] [∀ i, Finite (X i)]
@@ -236,6 +282,7 @@ variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 variable {P : Prism v.resPrime K} {b : Budget v.resPrime}
 variable {T : Frame L.series P b} {x y : W.Val (fun _ => 𝓞 K)}
+
 structure Taper (T : Frame L.series P b) (a : Angle) (D : Band) (H : ℝ) (N : ℕ) : Prop where
   ready : Ready T
   C : Chart b κ D H
@@ -244,16 +291,21 @@ structure Taper (T : Frame L.series P b) (a : Angle) (D : Band) (H : ℝ) (N : �
   good : v.abv (discr K) = 1
 
 namespace Taper
+
 variable {a : Angle} {D : Band} {H : ℝ} {N : ℕ}
 variable (S : Taper T a D H N)
 variable (τ : Gal(K/ℚ)) {t u : ℝ}
+
 abbrev Fits (H t u : ℝ) := 0 ≤ u ∧ u ≤ t ∧ t ≤ H
+
 def layer (j : ℕ) (t : ℝ) := T.jet a.mid (0,emb v τ) j (S.C.rect D t)
 
 /-- Request height t in the first jet, u in both. -/
 def mixed (t u : ℝ) : BProbe L.series a.mid T.X := S.layer τ 1 t ⊔ S.layer τ 2 u
+
 theorem stable (t u : ℝ) : (S.mixed τ t u).Stable :=
   (T.stable_jet _ _ _ _).sup (T.stable_jet _ _ _ _)
+
 theorem mixed_le (fit : Fits H t u) : S.mixed τ t u ≤ S.layer τ 2 H :=
   sup_le
     ((T.one_le_two _ _ _).trans (T.jet_mono _ _ _
@@ -278,6 +330,7 @@ theorem unit (c : 𝓞 K) (hc : v.abv (τ⁻¹ (c:K)) = 1) (t u : ℝ) :
 /-! ## Literal probes -/
 
 variable [NeZero N]
+
 def probe (t u : ℝ) := ((S.mixed τ t u).pull T.lit).pull (down S.dvd)
 
 /-! ## Gate supply -/
@@ -312,6 +365,7 @@ theorem supply [Profiles] {l r : ℝ} (c : 𝓞 K)
 /-! ## Joint capacities -/
 
 variable {s : Finset Gal(K/ℚ)} {d : ℝ}
+
 omit [NeZero N] in
 theorem cap_cool (fit : Fits H t u) (hd : 0 ≤ d) :
     ((S.mixed τ t u).cool d).cap = D.len * (max (t-d) 0 + max (u-d) 0) := by
@@ -349,6 +403,7 @@ def pack [Profiles] (S : Taper T a D H N) : L.TaperPack a D H N where
     · exact fun _ _ _ _ h eq => False.elim (h (emb_inj v eq))
     · exact Finset.sup_le fun τ h => (cool_le _ _).trans
         ((S.mixed_le τ (fit τ h)).trans (T.jet_le _ _ _ _))
+
 end Taper
 
 theorem taper [Profiles] (lower : Lower K) (L : ScaledModel v κ) (hk : 0 < κ)
@@ -362,4 +417,5 @@ theorem taper [Profiles] (lower : Lower K) (L : ScaledModel v κ) (hk : 0 < κ)
   obtain ⟨T, h⟩ := av L hk b
   have room : need κ D H ≤ b.energy := by rwa [need, mul_assoc, inv_mul_le_iff₀ hk, mul_comm D.hi]
   exact ⟨Taper.pack (T := T) ⟨⟨hk, h⟩, ⟨hk, simple, pos.le, room⟩, le_rfl, dvd, hu⟩⟩
+
 end OAI.NumberTheory.Beal.Jets

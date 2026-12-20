@@ -1,15 +1,23 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 public import Mathlib.Algebra.DualNumber
 import Mathlib.RingTheory.Smooth.Field
 import Mathlib.LinearAlgebra.Dual.Lemmas
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
+
 namespace Fontaine
+
 open DualNumber TrivSqZeroExt
+
 section
+
 variable {K : Type} [Field K] [CharZero K] {S : Type} [CommRing S]
+
 open KaehlerDifferential TensorProduct
+
 -- Smoothness of K splits the conormal map, so the differential of the kernel
 -- generator survives in the fiber. Pair it with a functional taking value one.
 set_option maxHeartbeats 500000 in
@@ -58,9 +66,11 @@ private lemma dual_surj [IsDomain S] (f : S →+* K) (u : S) (surj : Function.Su
   rename_i x y
   rw [← mul_neg, mul_comm (f y), ← neg_mul]
   rfl
+
 end
 
 variable {p : Nat.Primes} (F : Fontaine p)
+
 lemma exists_dual :
     ∃ g : F.A →+* DualNumber ℂ_[p], (∀ x, fst (g x) = F.θ x) ∧ snd (g F.param) = -1 := by
   let P := RingHom.ker F.θ
@@ -95,12 +105,15 @@ lemma exists_dual :
   exact ⟨g.comp i, fun x => (hg (i x)).trans (hf x), hgu⟩
 
 def dual := F.exists_dual.choose
+
 @[simp] lemma fst_dual x : fst (F.dual x) = F.θ x := F.exists_dual.choose_spec.1 x
+
 @[simp] lemma snd_dual_param : snd (F.dual F.param) = -1 := F.exists_dual.choose_spec.2
 
 /-- Teichmüller fractions, as a subset of the dual numbers. -/
 def Fraction (x : DualNumber ℂ_[p]) : Prop :=
   ∃ a ∈ F.T, ∃ b ∈ F.T, F.θ b ≠ 0 ∧ x * F.dual b = F.dual a
+
 lemma frac_mul {x y} (hx : F.Fraction x) (hy : F.Fraction y) : F.Fraction (x*y) := by
   obtain ⟨a,ha,b,hb,b0,he⟩ := hx
   obtain ⟨c,hc,d,hd,d0,he'⟩ := hy
@@ -118,6 +131,7 @@ lemma frac_range {x} (hx : F.Fraction x) (h : ‖fst x‖ ≤ 1) : x ∈ F.dual.
 
 def jet (x : ℂ_[p]) : DualNumber ℂ_[p] :=
   if ‖x‖ ≤ 1 then F.dual (F.bracket x) else (F.dual (F.bracket x⁻¹))⁻¹
+
 lemma jet_spec x : fst (F.jet x) = x ∧ F.Fraction (F.jet x) := by
   unfold jet
   split
@@ -134,9 +148,13 @@ lemma jet_spec x : fst (F.jet x) = x ∧ F.Fraction (F.jet x) := by
     simp_all [map_one, F.fst_dual, TrivSqZeroExt.inv_mul_cancel]
 
 @[simp] lemma fst_jet x : fst (F.jet x) = x := (F.jet_spec x).1
+
 def D (x : ℂ_[p]) := snd (F.jet x)
+
 lemma D_of {x} (hx : ‖x‖ ≤ 1) : snd (F.dual (F.bracket x)) = F.D x := by rw [D, jet, ite_eq_left hx]
+
 @[simp] lemma D_zero : F.D 0 = 0 := by rw [← F.D_of (by simp)]; simp
+
 lemma range_bound {x} (hx : x ∈ F.dual.range) (h0 : fst x = 0) : ‖snd x‖ ≤ 1 := by
   obtain ⟨a,rfl⟩ := hx
   rw [F.fst_dual] at h0
@@ -184,5 +202,6 @@ lemma D_mul x y : ‖F.D (x*y) - x * F.D y - y * F.D x‖ ≤ ‖x‖ * ‖y‖ 
       (F.scale_mem _ (F.frac_mul (F.jet_spec _).2 (F.jet_spec _).2) (by simp))
   rw [snd_sub, DualNumber.snd_mul, F.fst_jet, F.fst_jet, norm_mul] at h
   rwa [sub_sub, mul_comm y]
+
 end Fontaine
 end OAI.NumberTheory.Beal.Jets

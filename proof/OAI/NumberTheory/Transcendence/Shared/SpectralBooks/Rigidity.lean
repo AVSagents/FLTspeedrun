@@ -1,11 +1,11 @@
 module -- Revised for ShortFLT6, adapted from OpenAI.
+
 import Mathlib.Analysis.Calculus.Deriv.Slope
 import Mathlib.Analysis.Calculus.FDeriv.Norm
 import Mathlib.Analysis.Calculus.LineDeriv.Basic
 import Mathlib.Analysis.Calculus.Rademacher
 public import Mathlib.Analysis.InnerProductSpace.OfNorm
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
-import Mathlib.Tactic.Linarith
 
 /-! # Inner product rigidity
 
@@ -15,7 +15,6 @@ See `ShiftedCrossingCost.innerProductSpace`.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Shared.SpectralBooks
--- Shorten
 
 /-! # Moving the two crossing centers at smooth unit vectors
 
@@ -26,7 +25,9 @@ then balance these two gains with a single shift.
 
 noncomputable section
 open Filter Topology
+
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
 /-- The limiting cost inequality for two shifted crossing factorizations, with arbitrary
 centers on the two cuts. Each displayed cost accounts for one half of its symmetric placement. -/
 @[expose] public def ShiftedCrossingCost (E : Type*) [NormedAddCommGroup E] : Prop :=
@@ -47,16 +48,19 @@ private theorem eventually_cost_lt {x y z : E} {f g : E →L[ℝ] ℝ} {t u r : 
   have hd : HasDerivAt cost (t * -f z + u * -g z + ‖z‖ * r) 0 := by
     simpa [cost, Pi.add_def] using (((along hf).const_mul t).add ((along hg).const_mul u)).add
       ((hasDerivAt_id' (0 : ℝ)).mul_const (‖z‖ * r))
+  have decrease : t * -f z + u * -g z + ‖z‖ * r < 0 := by
+    rw [mul_neg, mul_neg, ← neg_add, ← sub_eq_neg_add, sub_lt_zero, mul_comm ‖z‖]
+    exact hz
   have hs := hd.hasDerivWithinAt (s := Set.Ioi (0 : ℝ)) |>.limsup_slope_le'
-    (Set.notMem_Ioi.mpr le_rfl) (show t * -f z + u * -g z + ‖z‖ * r < 0 by linarith)
+    (Set.notMem_Ioi.mpr le_rfl) decrease
   filter_upwards [hs, self_mem_nhdsWithin] with ε hε hpos
   have hp : 0 < ε := hpos
   rw [slope_def_field, sub_zero, div_lt_iff₀ hp, zero_mul, sub_lt_zero] at hε
   simpa [cost, norm_smul, Real.norm_eq_abs, abs_of_pos hp, mul_assoc, hx, hy] using hε
 
 /-- Twice the directional gain minus the squared distance is bounded on
-each cut by twice the total budget. If their sum exceeded the same bound,
-the shift equal to half their difference would improve both costs. -/
+each cut by twice the total budget. If their sum exceeded this bound,
+there would be a shift that improves both costs. -/
 private theorem ShiftedCrossingCost.pair {x y : E} {f g : E →L[ℝ] ℝ}
     (cost : ShiftedCrossingCost E) (hx : ‖x‖ = 1) (hy : ‖y‖ = 1)
     (hf : HasFDerivAt (‖·‖) f x) (hg : HasFDerivAt (‖·‖) g y)
@@ -70,24 +74,42 @@ private theorem ShiftedCrossingCost.pair {x y : E} {f g : E →L[ℝ] ℝ}
   have bound {a z : E} {v : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) v a) : v z ≤ ‖z‖ := by
     simpa using (le_abs_self (v z)).trans (v.le_of_opNorm_le
       (h.le_of_lipschitz lipschitzWith_one_norm) z)
-  have cap {a : E} {v : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) v a) (z : E) : gain v z ≤ 2 * S := by
-    dsimp [gain, S]
-    linarith [mul_le_mul_of_nonneg_left (bound (z := z) hf) ht.le,
-      mul_le_mul_of_nonneg_left (bound (z := z) h) hu.le,
-      sq_nonneg (t-u), sq_nonneg (t+u-‖z‖)]
-  change gain g p + gain (-g) m ≤ 2 * S
+  -- Bound each gain by completing the square, then compare the
+  -- arithmetic mean of the two weights with their quadratic mean.
+  have cap {a : E} {v : E →L[ℝ] ℝ} (h : HasFDerivAt (‖·‖) v a) (z : E) : gain v z ≤ S + S := by
+    have hz : t * f z + u * v z ≤ (t + u) * ‖z‖ := by
+      rw [add_mul]
+      exact add_le_add (mul_le_mul_of_nonneg_left (bound hf) ht.le)
+        (mul_le_mul_of_nonneg_left (bound h) hu.le)
+    apply sub_le_iff_le_add.mpr
+    refine (mul_le_mul_of_nonneg_left hz zero_le_two).trans ?_
+    rw [← mul_assoc, ← two_mul S]
+    exact (two_mul_le_add_sq _ _).trans (add_le_add_left add_sq_le _)
+  rw [two_mul S]
+  change gain g p + gain (-g) m ≤ S + S
   by_contra! hfail
-  let δ := (gain g p - gain (-g) m) / 2
-  have hmin : -S < δ := by dsimp [δ]; linarith [cap hg' m]
-  have hmax : δ < S := by dsimp [δ]; linarith [cap hg p]
+
+  -- A violation leaves an open interval of shifts that improve both cuts.
+  obtain ⟨δ, hl, hr⟩ := exists_between
+    (show S - gain (-g) m < gain g p - S by
+      rw [lt_sub_iff_add_lt, sub_add_eq_add_sub, sub_lt_iff_lt_add]
+      exact hfail)
+  have hmin : -S < δ := by
+    refine lt_of_le_of_lt ?_ hl
+    rw [← neg_sub (gain (-g) m) S, neg_le_neg_iff]
+    exact sub_le_iff_le_add.mpr (cap hg' m)
+  have hmax : δ < S := hr.trans_le (sub_le_iff_le_add.mpr (cap hg p))
   have dir {r : ℝ} {v : E →L[ℝ] ℝ} {z : E} (hr : 0 ≤ r) (hz : r < gain v z) :
       Real.sqrt r * ‖z‖ < t * f z + u * v z := by
-    dsimp [gain] at hz
-    linarith [sq_nonneg (Real.sqrt r - ‖z‖), Real.sq_sqrt hr]
+    apply lt_of_mul_lt_mul_left _ (zero_le_two : (0 : ℝ) ≤ 2)
+    rw [← mul_assoc]
+    have hh := two_mul_le_add_sq (Real.sqrt r) ‖z‖
+    rw [Real.sq_sqrt hr] at hh
+    exact hh.trans_lt (lt_sub_iff_add_lt.mp hz)
   have ep := eventually_cost_lt hx hy hf hg (t := t) (u := u) (z := p)
-    (dir (show 0 ≤ S + δ by linarith) (by dsimp [δ]; linarith))
+    (dir (neg_lt_iff_pos_add'.mp hmin).le (lt_sub_iff_add_lt'.mp hr))
   have em := eventually_cost_lt hx (norm_neg y ▸ hy) hf hg' (t := t) (u := u) (z := m)
-    (dir (show 0 ≤ S - δ by linarith) (by dsimp [δ]; linarith))
+    (dir (sub_nonneg.mpr hmax.le) (sub_lt_comm.mp hl))
   obtain ⟨ε, h₁, h₂⟩ := (ep.and em).exists
   exact (not_lt_of_ge (cost x y hx hy t u δ ht hu hmin hmax (ε • p) (ε • m))) (max_lt h₁ h₂)
 
@@ -106,7 +128,15 @@ private theorem ShiftedCrossingCost.lower [Nontrivial E] (cost : ShiftedCrossing
     (hx.hasFDerivAt.hasFDerivAt_norm_smul_pos (inv_pos.mpr hp))
     (hy.hasFDerivAt.hasFDerivAt_norm_smul_pos (inv_pos.mpr hq)) hp hq (x+y) (x-y)
   simp only [neg_apply, map_add, map_sub, hx.fderiv_norm_self, hy.fderiv_norm_self] at h
-  linarith only [h]
+  -- Sum the two gains by derivative, so that the mixed terms cancel.
+  have cancel (a b : ℝ) : a * (a + b) + a * (a - b) = a ^ 2 + a ^ 2 := by
+    rw [← mul_add, add_add_sub_cancel, mul_add, sq]
+  rw [sub_add_sub_comm, ← mul_add, add_add_add_comm (_ * _) (_ * _) (_ * _) (_ * _),
+    neg_sub_neg, add_comm _ ‖y‖, cancel, cancel] at h
+  -- The paired gains are twice the budget. Move one copy to the other side.
+  rw [add_add_add_comm (_ ^ 2) (_ ^ 2) (_ ^ 2) (_ ^ 2), mul_add,
+    sub_le_comm, add_sub_cancel_left] at h
+  exact h
 
 /-- The two crossed placements force the norm to come from a real inner product. -/
 public theorem ShiftedCrossingCost.innerProductSpace [FiniteDimensional ℝ E]
@@ -119,11 +149,16 @@ public theorem ShiftedCrossingCost.innerProductSpace [FiniteDimensional ℝ E]
     have lower : ∀ p : E × E, 2 * (‖p.1‖ ^ 2 + ‖p.2‖ ^ 2) ≤ ‖p.1 + p.2‖ ^ 2 + ‖p.1 - p.2‖ ^ 2 :=
       (dense.prod dense).induction (fun _ hp => cost.lower hp.1 hp.2)
         (isClosed_le (by fun_prop) (by fun_prop))
+    -- Apply the lower bound again on the diagonals for the reverse inequality.
     have h' := lower (x + y, x - y)
-    have hp : x + y + (x - y) = (2 : ℝ) • x := by rw [two_smul]; abel
-    have hm : x + y - (x - y) = (2 : ℝ) • y := by rw [two_smul]; abel
+    have hp : x + y + (x - y) = (2 : ℝ) • x := by rw [two_smul, add_add_sub_cancel]
+    have hm : x + y - (x - y) = (2 : ℝ) • y := by
+      rw [two_smul, sub_sub_eq_add_sub, add_assoc, add_sub_cancel_left]
     dsimp only at h'
     rw [hp, hm, norm_smul, norm_smul, Real.norm_ofNat] at h'
-    linarith [lower (x, y)]
+    rw [mul_pow, mul_pow, ← mul_add, sq (2 : ℝ), mul_assoc, mul_le_mul_iff_right₀ zero_lt_two] at h'
+    simpa only [sq] using le_antisymm h' (lower (x, y))
+
 end
+
 end OAI.NumberTheory.Transcendence.Shared.SpectralBooks

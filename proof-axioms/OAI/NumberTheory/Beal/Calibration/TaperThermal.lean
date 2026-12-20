@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import Mathlib.NumberTheory.NumberField.Discriminant.Different
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 public import OAI.NumberTheory.Beal.Calibration.TaperRamp
@@ -11,8 +12,11 @@ import OAI.NumberTheory.Beal.ProbeCalculus.ResidueBound
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Calibration.Taper
+
 open NumberField Filter OAI.NumberTheory.Transcendence.Arith Spectral
+
 variable {K : Type} [Field K] [NumberField K]
+
 theorem radical_of_unramified {p : ℕ} (hp : p.Prime)
     (hu : ¬(p : ℤ) ∣ discr K) : IsRadical (p : 𝓞 K) := by
   have hun := (not_dvd_discr_iff_isUnramifiedIn K (𝓞 K) (Nat.prime_iff_prime_int.mp hp)).mp hu
@@ -66,12 +70,15 @@ theorem exists_aux (s : Input K) : ∃ v y, Aux s v y := by
     (Real.le_log_iff_exp_le (lt_trans (Real.exp_pos _) h.2.2)).mpr h.2.2.le,hg.2⟩
 
 section
+
 open ProbeCalculus Cone
+
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
   {q : ℕ} {a : Angle} {D : Band} {H : ℝ} {N : ℕ} [NeZero N] (J : L.TaperPack a D H N)
 
 /-- The taper jet in slot τ at batch coordinate i. -/
 @[expose] def piece (i : Fin q) (τ : Gal(K/ℚ)) := J.jet τ (top₁ a H i) (top₂ a H i)
+
 /-- Combine all slots and add floor d. -/
 @[expose] def crop (i : Fin q) (d : ℝ) :=
   (Finset.univ.sup' Finset.univ_nonempty (piece J i)) ⊔ Probe.tap (up d)
@@ -81,6 +88,7 @@ theorem piece_le (h : 0 < H) (i : Fin q) (τ : Gal(K/ℚ)) : piece J i τ ≤ Pr
   exact (J.ceil τ h₁ h₂ h₃).trans (Probe.tap_mono (by simp [h₃]))
 
 variable {d : ℝ}
+
 theorem crop_le (h : 0 < H) (i : Fin q) (hd : d ≤ H) : crop J i d ≤ Probe.tap (up H) :=
   sup_le ((Finset.sup'_le_iff _ _).mpr fun τ _ => piece_le J h i τ)
     (Probe.tap_mono (by simp [hd]))
@@ -100,6 +108,7 @@ theorem rebate_le [IsGalois ℚ K] (h : 0 < H) (i : Fin q) (hd : 0 ≤ d) :
   gcongr <;> exact le_max_left ..
 
 variable {x : W.Val (fun _ => 𝓞 K)}
+
 theorem has_piece_of_unit (h : 0 < H) (i : Fin q) (τ : Gal(K/ℚ)) (c : 𝓞 K)
     (hc : v.abv (τ⁻¹ (c:K)) = 1) (hx : W.HasTapMod a.cut d 0 x)
     (hx' : W.HasResidue ((piece J i τ).focus a.all 0) (c • x)) :
@@ -118,16 +127,20 @@ theorem has_crop (i : Fin q) (hx : W.HasTapMod a.cut d 0 x)
       (fun P Q => Probe.focus_sup P Q 0 a.mid_le),
     World.has_sup, World.has_sup']
   exact ⟨fun τ _ => hx' τ, hx.hasResidue_exact le_rfl⟩
+
 end
 
 open ProbeCalculus Cone WindowPrice
 open scoped BigOperators
+
 variable {s : Input K} {q : ℕ} {A : Type} [Fintype A]
   (S : State s q A)
 
 section
 variable {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
+
 open scoped Matrix
+
 /-- Packet carrying slot τ at index x. -/
 @[expose] def packet (s : Input K) (x : A) (τ : Gal(K/ℚ)) : A × Letter s.m :=
   (x, .inl (.inl (s.slot τ)))
@@ -148,6 +161,7 @@ open scoped Matrix
     (tintWin S j τ b).read L (S.P.angle.leaf S.band) (ramp H j.2) 0
 
 variable {L} {W : World L.series} {z : W.Val (fun _ => S.P.Assign)}
+
 theorem realizesProfile_signal {H : ℝ} (ht : W.Sees (tint S L H) z)
     (j : A × Fin q) (τ : Gal(K/ℚ)) (b : Bool) :
     L.RealizesProfile W (.full (S.P.angle.side b))
@@ -158,6 +172,7 @@ theorem realizesProfile_signal {H : ℝ} (ht : W.Sees (tint S L H) z)
   exact (((ht.2 j).2 τ).2 b).2
 
 variable (L) [L.WindowLaws]
+
 /-- The transformed readings at the original height cost nothing extra. -/
 private theorem low_le (j : A × Fin q) (τ : Gal(K/ℚ)) (b : Bool) :
     (tintWin S j τ b).read L (S.P.angle.leaf S.band) S.top 0 ≤ S.newMarks.read L := by
@@ -193,6 +208,7 @@ theorem tint_ub [IsGalois ℚ K] (H : ℝ) :
   rw [show S.P.angle.ω = (tintWin S j τ b).cut.J.mass from (S.P.angle.mass_side b).symm]
   refine ((tintWin _ _ _ _).read_ub_top L (le_max_right ..) ?_).mono le_rfl (low_le S L j τ b)
   grind
+
 end
 
 section
@@ -204,6 +220,7 @@ variable {W : World L.series} {z : W.Val (fun _ => S.P.Assign)}
 variable (h : 0 < H) (hδ : (v.resPrime.val : 𝓞 K) ∣ S.P.stage.δ)
   (ht : W.Sees (tint S L H) z)
 include h hδ ht
+
 theorem out (x : A) (k : Fin q) (τ : Gal(K/ℚ)) :
     W.HasResidue ((piece J k τ).focus S.P.angle.all 0)
       (fun n w => S.P.out (packet s x τ) k (z n w)) := by
@@ -230,7 +247,9 @@ theorem primed (j : A × Fin q) (τ : Gal(K/ℚ)) :
 
 /-- The reserve row to fill in last. -/
 @[expose] def endpoint (s : Input K) (y : Fin 2) : Letter s.m := .inl (.inr y)
+
 variable {U t : ℝ}
+
 omit [NeZero N] h hδ ht in
 /-- Rearrange the cipher row to isolate the endpoint coefficient. -/
 private theorem cipher_gap (j : A × Fin q) (y : Fin 2) (reserve : ∀ i, i ≠ endpoint s y →
@@ -269,10 +288,12 @@ theorem harvest (j : A × Fin q) {y : Fin 2} (hv : Aux s v y) {d : ℝ}
   have hp : W.HasResidue ((piece J j.2 τ).focus S.P.angle.all 0) (x (.inl (s.slot τ))) :=
     primed S J h hδ ht j τ
   simpa only [sub_sub_cancel] using hp.sub hx
+
 end
 
 variable {y : Fin 2} {U t : ℝ}
 include J
+
 /-- After the move taps and taper requests, buying the reserve costs at
 most nominal capacity minus the rebate. -/
 theorem reserve_ub [IsGalois ℚ K]
@@ -316,15 +337,18 @@ theorem reserve_ub [IsGalois ℚ K]
       (sup_le ((free k).trans hR) qfree)).weaken (sub_le_sub ?_ ?_)
   · rw [cm, mul_assoc]
   · exact rebate_le J h _ (hd j.1 k).1
+
 end
 
 variable {v : FinPlace K} {H : ℝ}
+
 /-- Total normalized rebate minus charge, conservatively. -/
 @[expose] def gain (H t : ℝ) : ℝ :=
   2 * Module.finrank ℚ K * s.band.len * (S.top - (𝔼 x, S.d x) - t) -
     waste S.P.angle s.band (Module.finrank ℚ K) H S.top q
 
 variable [Nonempty A]
+
 private theorem total (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (t : ℝ) :
     (∑ j : A × Fin q, S.P.angle.ω *
       charge S.P.angle S.band (Module.finrank ℚ K) H S.top j.2) -
@@ -346,6 +370,7 @@ private theorem total (h : 0 < H) (hq : 0 < q) (hm : 0 ≤ S.top) (t : ℝ) :
     S.P.angle.omega_pos.le
 
 variable [IsGalois ℚ K] [JetAPI K] {y : Fin 2} {U t : ℝ}
+
 omit [Fintype A] [Nonempty A] in
 private theorem pack (L : ScaledModel v (H * S.κ)) (h : 0 < H) (hv : Aux s v y)
     {N : ℕ} [NeZero N] (hN : v.resPrime.val ^ 2 ∣ N) :
@@ -374,4 +399,5 @@ theorem thermal (L : ScaledModel v (H * S.κ)) [L.WindowLaws]
     grind
   · rw [← map_add, Asymptotic.const_le, sub_add, mul_sub]
     linear_combination total S h hq hm t
+
 end OAI.NumberTheory.Beal.Calibration.Taper

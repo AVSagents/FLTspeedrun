@@ -1,11 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Rate.Ladder
 
 /-! Internal ladder rounding lemmas for the rates tactic: signed upper bounds. -/
 
 namespace OAI.NumberTheory.Beal.Rate.Ladder
+
 open Real
+
 @[expose] public section
+
 /-- A signed ladder rung, zero or positive infinity. -/
 inductive U where
   | pos (i : ℤ)
@@ -15,6 +19,7 @@ inductive U where
   deriving BEq, Repr, Inhabited
 
 namespace U
+
 /-- Upper bound denoted. -/
 def B (s : Rate) (x : ℝ) : U → Prop
   | pos i => x ≤ L s i
@@ -23,6 +28,7 @@ def B (s : Rate) (x : ℝ) : U → Prop
   | any => True
 
 variable {s : Rate} {x y : ℝ}
+
 theorem B.mono {u : U} (hy : u.B s y) (h : x ≤ y) : u.B s x := by
   cases u <;> simp [B] at * <;> exact h.trans hy
 
@@ -39,6 +45,7 @@ def le : U → U → Bool
 
 def max (u v : U) := if u.le v then v else u
 def min (u v : U) := if u.le v then u else v
+
 theorem B.weaken {u v : U} (h : u.B s x) (hl : u.le v = true) : v.B s x := by
   cases u <;> cases v <;> simp [le, B] at *
   all_goals first | exact h.trans ((L_strictMono s).monotone hl)
@@ -46,6 +53,7 @@ theorem B.weaken {u v : U} (h : u.B s x) (hl : u.le v = true) : v.B s x := by
                   | grind [L_pos]
 
 variable {u v : U}
+
 theorem B.min_same (hu : u.B s x) (hv : v.B s x) : (u.min v).B s x := by
   unfold min; split <;> assumption
 
@@ -65,6 +73,7 @@ theorem B.max_right (hv : v.B s x) : (u.max v).B s x := by
 
 def addMixed (i j : ℤ) : U :=
   if i < j then neg (j - 1) else if j < i then pos i else zero
+
 theorem addMixed_B (s : Rate) (i j : ℤ) : B s (L s i + -L s j) (addMixed i j) := by
   unfold addMixed
   split
@@ -175,8 +184,10 @@ theorem inv_B {l u : U} (h : l.B s (-x)) (h' : u.B s x) : (inv l u).B s x⁻¹ :
 /-- Nonpositive difference test. For bounds `u` on x and `v` on −y.
 Must avoid addition rounding loss; add nonpositive iff sum. -/
 def nonpos (u v : U) : Bool := (u.add v).le zero
+
 theorem B.nonpos (hx : u.B s x) (hy : v.B s (-y)) (h : nonpos u v) : x ≤ y :=
   sub_nonpos.mp ((hx.add hy).weaken h)
+
 def negative (u : U) : Bool :=
   match u with
   | neg _ => true
@@ -185,6 +196,8 @@ def negative (u : U) : Bool :=
 theorem B.negative (hx : u.B s x) (h : u.negative) : x < 0 := by
   cases u <;> simp [U.negative] at h
   exact lt_of_le_of_lt hx (neg_neg_of_pos (L_pos ..))
+
 end U
 end
+
 end OAI.NumberTheory.Beal.Rate.Ladder

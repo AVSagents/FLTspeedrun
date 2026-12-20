@@ -12,9 +12,12 @@ to bound the polarization of two chords. No completeness or properness is used.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.CAT
+
 open Tensor.WireGeometry
 open scoped unitInterval
+
 /-- The hull carries the original wire laws together with CAT(0) comparison. -/
 class Space (X : Type) [MetricSpace X] : Prop where
   wires : WireLaws (dist : Distance X)
@@ -23,10 +26,13 @@ class Space (X : Type) [MetricSpace X] : Prop where
       (1 - (t : ℝ)) * t * dist a b ^ 2
 
 variable {X : Type} [MetricSpace X] [Space X]
+
 /-- Constant speed geodesic parametrization. -/
 def chord (a b : X) (t : I) : X := (Space.segment a b t).choose
+
 theorem between (a b : X) (t : I) : Between dist a b (chord a b t) t :=
   (Space.segment a b t).choose_spec.1
+
 theorem cn (a b : X) (t : I) (z : X) :
     dist z (chord a b t) ^ 2 ≤
       (1 - (t : ℝ)) * dist z a ^ 2 + t * dist z b ^ 2 - (1 - (t : ℝ)) * t * dist a b ^ 2 :=
@@ -43,7 +49,9 @@ theorem dist_chord_tip (a b c : X) (t : I) : dist (chord a b t) (chord a c t) �
   simpa using dist_chord_le a b a c t
 
 def halfTime : I := ⟨1 / 2, by constructor <;> norm_num⟩
+
 @[simp] theorem coe_halfTime : (halfTime : ℝ) = 1 / 2 := rfl
+
 theorem chord_halfTime_symm (a b : X) : chord a b halfTime = chord b a halfTime := by
   apply dist_le_zero.mp
   refine le_of_sq_le_sq ((cn _ _ _ _).trans ?_) le_rfl
@@ -99,4 +107,5 @@ theorem cross_le (a b c d : X) : cross a b c d ≤ dist a b * dist c d := by
   refine polar (dist_pos.mpr hab) (dist_pos.mpr hcd) fun t => ?_
   rw [dist_comm c d, ← cross_neg]
   exact (sq_nonneg _).trans (cn_joint _ _ _ _ _)
+
 end OAI.NumberTheory.Transcendence.Schanuel.CAT

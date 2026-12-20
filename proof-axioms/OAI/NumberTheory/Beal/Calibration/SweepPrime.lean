@@ -1,19 +1,26 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.SweepSetup
 public import OAI.NumberTheory.Beal.Residue
 import OAI.NumberTheory.Beal.Residue.Norm
 import Mathlib.NumberTheory.Bertrand
+
 import OAI.NumberTheory.Beal.Rate.Tactic
 
 public noncomputable section
 
 open NumberField Real Module Matrix
 open scoped BigOperators
+
 namespace OAI.NumberTheory.Beal.Calibration
 open WindowPrice
+
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A J : Type}
+
 open OAI.NumberTheory.Transcendence.Arith Filter
+
 namespace Sweep
+
 /-- Desired properties of a sweep place. -/
 structure PrimeOK (g : Rate) (v : FinPlace K) : Prop where
   large : exp (2 * g.r 70000) ≤ v.resPrime.val
@@ -21,6 +28,7 @@ structure PrimeOK (g : Rate) (v : FinPlace K) : Prop where
     ‖σ (ModO.rep (RingOfIntegers.basis K) z)‖ ≤ exp (g.r 490000)
 
 variable {g : Rate} {v : FinPlace K}
+
 theorem PrimeOK.hi (hp : PrimeOK g v) : exp (g.r 70000) ≤ exp (-(g.r 70000)) * v.resPrime.val := by
   rw [exp_neg, ← mul_le_mul_iff_right₀ (exp_pos (g.r 70000)), mul_inv_cancel_left₀ (exp_pos _).ne',
     ← exp_add, ← two_mul]
@@ -58,5 +66,6 @@ theorem prime_exists (K : Type) [Field K] [NumberField K] (N : ℕ) :
         rw [pow_succ, sq, ← exp_add, ← exp_add]; congr 1; ring]
       linear_combination exp (2 * g.r 70000) ^ 2 * hc
     _ ≤ exp (g.r 490000) := exp_le_exp.mpr (by rates)
+
 end Sweep
 end OAI.NumberTheory.Beal.Calibration

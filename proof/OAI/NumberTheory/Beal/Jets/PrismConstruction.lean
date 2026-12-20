@@ -1,22 +1,30 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Jets.PrismLift
 import OAI.NumberTheory.Beal.Jets.FontaineWitt
 import OAI.NumberTheory.Beal.Jets.FontaineDual
 import OAI.NumberTheory.Beal.Jets.StageRings
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
+
 open NumberField
+
 namespace Fontaine
+
 variable {p : Nat.Primes} (F : Fontaine p)
 variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
+
 def eta (s : ℕ) : Branch p K → F.R K := (F.factor K s).choose
 
 variable (K) in
 lemma xi_eq (s) : F.xi K s = ∏ σ, F.eta s σ := (F.factor K s).choose_spec.1
+
 lemma eta_dvd (s) (σ : Branch p K) : F.eta s σ ∣ F.xi K s := by
   simp_all [F.xi_eq, Finset.dvd_prod_of_mem]
 
 lemma ev_eta (s) (σ : Branch p K) : F.ev s σ (F.eta s σ) = 0 := (F.factor K s).choose_spec.2 σ
+
 lemma kernel (s) (σ : Branch p K) (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x := by
   classical
   constructor
@@ -41,6 +49,7 @@ lemma kernel (s) (σ : Branch p K) (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x :=
 
 lemma test_dvd (s) (σ : Branch p K) (x) : F.eta s σ ∣ F.test s σ x :=
   (F.kernel ..).mp (F.ev_test_self ..)
+
 lemma ev_eta_ne {s t} {σ τ : Branch p K} (hne : (s,σ) ≠ (t,τ)) : F.ev s σ (F.eta t τ) ≠ 0 := by
   intro h
   have vanish {x} (hx : F.eta t τ ∣ x) : F.ev s σ x = 0 := by
@@ -105,6 +114,7 @@ lemma contact_discr [LinearOrder (Branch p K)] (s) :
 /-! ## First-order formula -/
 
 open DualNumber TrivSqZeroExt
+
 omit [NumberField K] [IsGalois ℚ K] in
 def dualEv (s : ℕ) (σ : Branch p K) : F.R K →+* DualNumber ℂ_[p] :=
   Over.pair (F.dual.comp (F.frob s).toRingHom)
@@ -112,10 +122,13 @@ def dualEv (s : ℕ) (σ : Branch p K) : F.R K →+* DualNumber ℂ_[p] :=
 
 section
 omit [NumberField K] [IsGalois ℚ K]
+
 lemma dualEv_incl (s) (σ : Branch p K) (x) :
     F.dualEv s σ (F.incl K x) = F.dual (F.frob s x) := Over.pair_l ..
+
 lemma dualEv_const (s) (σ : Branch p K) (x) :
     F.dualEv s σ (F.const K x) = ⟨σ x, 0⟩ := Over.pair_r ..
+
 lemma fst_dualEv (s) (σ : Branch p K) (x) : fst (F.dualEv s σ x) = F.ev s σ x := by
   let r := (fstHom ℂ_[p] ℂ_[p] ℂ_[p]).toRingHom
   have : r.comp (F.dualEv s σ) = F.ev s σ := by
@@ -131,10 +144,12 @@ lemma dualEv_xi (s) (σ : Branch p K) : F.dualEv s σ (F.xi K s) = ⟨0,-1⟩ :=
 
 variable (K) in
 def teich (s) (x) := F.incl K (F.br s x)
+
 lemma dualEv_teich (s) (σ : Branch p K) {x} (hx : ‖x‖ ≤ 1) :
     F.dualEv s σ (F.teich K s x) = ⟨x, F.D x⟩ := by
   rw [teich, dualEv_incl, F.frob_br]
   exact TrivSqZeroExt.ext ((F.fst_dual _).trans (F.bracket_spec hx)) (F.D_of hx)
+
 end
 
 lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) : F.eta s σ ^ 2 ∣ x := by
@@ -148,6 +163,7 @@ lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) : F.eta s σ ^ 
 /-! ## Prism -/
 
 variable (K)
+
 def prism : Prism p K where
   R := F.R K
   of := F.const K
@@ -196,6 +212,7 @@ lemma lifts : (F.prism K).Lifts where
     have h := F.hom_ext hp (f.comp (F.incl K)) (g.comp (F.incl K)) (fun x hx =>
       ht _ ⟨x,hx,rfl⟩)
     exact F.pair_ext (RingHom.congr_fun h) ho
+
 end Fontaine
 
 /-- The coefficient prisms for the local jet construction. -/
@@ -203,4 +220,5 @@ public theorem prisms (K : Type) [Field K] [NumberField K] [IsGalois ℚ K] : Pr
   intro p
   obtain ⟨F⟩ := nonempty_fontaine p
   exact ⟨_, F.lifts K⟩
+
 end OAI.NumberTheory.Beal.Jets

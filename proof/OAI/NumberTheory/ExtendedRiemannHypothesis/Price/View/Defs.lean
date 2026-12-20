@@ -1,8 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Data.Set.Finite.Lattice
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
+
 @[expose] public section
+
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis
+
 /-- A system of site-local views, specified by the equivalence relation
 of having the same local data. -/
 structure View (S X : Type) where
@@ -12,14 +16,18 @@ structure View (S X : Type) where
   fin : Set.Finite {s | ∃ x y, ¬ rel s x y}
 
 namespace View
+
 variable {S S' X Y : Type} {A : Type*}
+
 @[ext]
 theorem ext {V W : View S X} (h : ∀ s x y, V.rel s x y ↔ W.rel s x y) : V = W := by
   cases V; cases W; congr; funext; exact propext (h ..)
 
 /-- Sites with some information. -/
 def supp (V : View S X) : Set S := {s | ∃ x y, ¬ V.rel s x y}
+
 theorem finite_supp (V : View S X) : V.supp.Finite := V.fin
+
 theorem rel_of_notMem (V : View S X) {s : S} (h : s ∉ V.supp) (x y : X) : V.rel s x y :=
   Classical.byContradiction fun hn => h ⟨x, y, hn⟩
 
@@ -29,6 +37,7 @@ theorem refl (V : View S X) (s : S) (x : X) : V.rel s x x := (V.equivalence s).r
 @[symm]
 theorem symm (V : View S X) {s : S} {x y : X} (h : V.rel s x y) : V.rel s y x :=
   (V.equivalence s).symm h
+
 theorem trans (V : View S X) {s : S} {x y z : X}
     (h : V.rel s x y) (k : V.rel s y z) : V.rel s x z := (V.equivalence s).trans h k
 
@@ -54,6 +63,7 @@ instance : OrderBot (View S X) where
   bot_le _ _ _ _ _ := trivial
 
 @[simp] theorem rel_bot (s : S) (x y : X) : (⊥ : View S X).rel s x y := trivial
+
 instance : Inhabited (View S X) := ⟨⊥⟩
 
 /-- Supremum: combined information. -/
@@ -96,9 +106,12 @@ def signal {s : Set S} (h : s.Finite) (f : X → A) : View S X where
   fin := h.subset fun _ ⟨_,_,k⟩ => (Classical.not_imp.mp k).1
 
 def copy (s : S) (f : X → A) : View S X := signal (Set.finite_singleton s) f
+
 def copies (s : Finset S) (f : X → A) : View S X := signal s.finite_toSet f
+
 @[simp] theorem rel_copy (s : S) (f : X → A) (t : S) (x y : X) :
     (copy s f).rel t x y ↔ (t = s → f x = f y) := Iff.rfl
+
 @[simp] theorem rel_copies (s : Finset S) (f : X → A) (t : S) (x y : X) :
     (copies s f).rel t x y ↔ (t ∈ s → f x = f y) := Iff.rfl
 
@@ -133,11 +146,14 @@ def prod (V : View S X) (W : View S Y) : View S (X × Y) := V.comap Prod.fst ⊔
 def Pure (V : View S X) {K : Type} [CommMonoid K] (T : X → K) : Prop :=
   ∃ (s : Finset S) (c : K) (f : S → X → K),
     (∀ i, V.Has i (f i)) ∧ ∀ x, T x = c * ∏ i ∈ s, f i x
+
 end View
 end OAI.NumberTheory.ExtendedRiemannHypothesis
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Layout
+
 variable {S X : Type}
+
 /-- Every finite layout gives a view. -/
 def view [Finite X] (L : Layout S X) : OAI.NumberTheory.ExtendedRiemannHypothesis.View S X where
   rel := L.rel
@@ -146,4 +162,5 @@ def view [Finite X] (L : Layout S X) : OAI.NumberTheory.ExtendedRiemannHypothesi
 
 @[simp] theorem rel_view [Finite X] (L : Layout S X) (s : S) (x y : X) :
     L.view.rel s x y ↔ L.rel s x y := Iff.rfl
+
 end OAI.NumberTheory.Transcendence.Tensor.Layout

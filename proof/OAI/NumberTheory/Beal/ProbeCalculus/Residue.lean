@@ -1,14 +1,18 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open NumberField Cone Filter Matrix
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {I J : Sector}
 variable {K : Type} [Field K] [NumberField K] {N : ℕ} [NeZero N]
+
 local notation "Res" I:arg => Probe L I (fun _ => ModO K N)
 local notation "OVal" W:arg => World.Val W (fun _ => 𝓞 K)
+
 @[expose] def World.HasResidue (W : World L) (P : Res I) (x : OVal W) : Prop :=
   W.Has P (fun i w => modO N (x i w))
 
@@ -23,6 +27,7 @@ theorem Probe.ScalarStable.focus {P : Res J} (h : P.ScalarStable) (hle : J ≤ I
 
 namespace World
 variable {P Q : Probe L I (fun _ => ModO K N)} {x y : W.Val (fun _ => 𝓞 K)}
+
 @[simp] theorem hasResidue_zero : W.HasResidue P 0 := by
   change W.Has P (fun _ _ => modO N 0)
   exact has_const ..
@@ -65,5 +70,7 @@ theorem HasTapMod.hasResidue {c : Cut} {d : ℝ} {m : ℕ} {P : Res c.J}
 theorem HasTapMod.hasResidue_exact {c : Cut} {d : ℝ} {P : Res c.J}
     (hx : W.HasTapMod c d 0 x) (hp : P ≤ Probe.tap (up d)) : W.HasResidue (P.focus c.I 0) x :=
   hx.hasResidue (dvd_zero _) hp
+
 end World
+
 end OAI.NumberTheory.Beal.ProbeCalculus

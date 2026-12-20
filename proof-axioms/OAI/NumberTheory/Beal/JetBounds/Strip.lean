@@ -9,18 +9,25 @@ Authors: Yury Kudryashov
 -/
 
 public import OAI.NumberTheory.Beal.JetBounds.Frame
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open Profile MeasureTheory Filter
+
 variable {p : Nat.Primes}
 variable {b : Budget p} {D D' : Band} {t r : ℝ}
+
 theorem prime_gt (p : Nat.Primes) : (1 : ℝ) < p.val := by exact_mod_cast p.prop.one_lt
+
 theorem log_prime_pos (p : Nat.Primes) : 0 < Real.log p.val := Real.log_pos (prime_gt _)
+
 theorem Period.len (h : Period p D) : D.len = Real.log p.val := by
   rw [Band.len, h, mul_div_cancel_right₀ _ D.pos.ne']
 
 namespace Strip
+
 variable {f g k : Strip b}
+
 theorem ext_pos (h : ∀ r, 0 < r → f r = g r) : f = g := by
   refine Strip.ext (funext fun r => ?_)
   rcases lt_or_ge 0 r with hr | hr
@@ -38,9 +45,12 @@ theorem measurable (g : Strip b) : Measurable g := g.win.measurable
 
 /-- Supported on a band. -/
 def On (g : Strip b) (D : Band) : Prop := ∀ ⦃r⦄, r ∉ D → g r = 0
+
 theorem on_of_pos (h : ∀ r, 0 < r → r ∉ D → g r = 0) : g.On D :=
   fun {r} hr => (lt_or_ge 0 r).elim (fun hp => h r hp hr) g.off
+
 theorem On.mono (h : g.On D) (hle : D ≤ D') : g.On D' := fun _ hr => h (mt (@hle _) hr)
+
 theorem exists_on (g : Strip b) : ∃ D, g.On D := by
   obtain ⟨l, u, hl, hlu, hu⟩ := g.win.band.compactRange
   refine ⟨⟨l, u+1, hl, hlu.trans (lt_add_one _)⟩, on_of_pos fun r hr hd => ?_⟩
@@ -50,10 +60,14 @@ theorem exists_on (g : Strip b) : ∃ D, g.On D := by
 
 /-- Height bound. -/
 def Ceil (g : Strip b) (t : ℝ) : Prop := ∀ r, 0 < r → g r ≤ t
+
 theorem Ceil.nonneg (h : g.Ceil t) : 0 ≤ t := (g.nonneg 1).trans (h _ one_pos)
+
 theorem Ceil.mono {u : ℝ} (h : g.Ceil t) (hle : t ≤ u) : g.Ceil u := fun r hr => (h r hr).trans hle
+
 theorem Low.mono {E E' : ℝ} (h : g.Low E) (hle : E ≤ E') : g.Low E' :=
   fun r hr => (h r hr).trans hle
+
 theorem On.low (h : g.On D) (hc : g.Ceil t) : g.Low (D.hi * t) := by
   intro r hr
   by_cases hd : r ∈ D
@@ -62,6 +76,7 @@ theorem On.low (h : g.On D) (hc : g.Ceil t) : g.Low (D.hi * t) := by
 
 theorem Flat.onBand (h : g.Flat D t) : g.On D :=
   on_of_pos fun r hr hd => (h.2 r hr).trans (D.up_of_notMem _ _ hd)
+
 theorem Flat.of_mem (h : g.Flat D t) (hr : r ∈ D) : g r = t := by
   rw [h.2 r (D.mem_pos hr), D.up_of_mem _ _ hr, max_eq_right h.1]
 
@@ -74,7 +89,9 @@ theorem Flat.ceil (h : g.Flat D t) : g.Ceil t := by
 /-! ## Lattice -/
 
 instance : PartialOrder (Strip b) := PartialOrder.lift val (fun _ _ => Strip.ext)
+
 theorem le_def : f ≤ g ↔ ∀ r, f r ≤ g r := .rfl
+
 theorem le_of_pos (h : ∀ r, 0 < r → f r ≤ g r) : f ≤ g := by
   refine le_def.mpr fun r => ?_
   rcases lt_or_ge 0 r with hr | hr
@@ -83,12 +100,14 @@ theorem le_of_pos (h : ∀ r, 0 < r → f r ≤ g r) : f ≤ g := by
 
 theorem On.of_le (h : g.On D) (hle : f ≤ g) : f.On D :=
   fun {r} hr => ((hle r).trans_eq (h hr)).antisymm (f.nonneg r)
+
 instance : OrderBot (Strip b) where
   bot := ⟨fun _ => 0, Window.const 0,
           fun _ => by simpa using b.pos.le, fun _ => rfl⟩
   bot_le g := g.nonneg
 
 @[simp] theorem bot_apply (r : ℝ) : (⊥ : Strip b) r = 0 := rfl
+
 instance : Max (Strip b) where
   max f g :=
     ⟨fun r => max (f r) (g r), f.win.sup g.win, by
@@ -108,7 +127,9 @@ instance : Lattice (Strip b) :=
     .rfl .rfl (fun _ _ => rfl) (fun _ _ => rfl)
 
 @[simp] theorem sup_apply (f g : Strip b) (r : ℝ) : (f ⊔ g) r = max (f r) (g r) := rfl
+
 @[simp] theorem inf_apply (f g : Strip b) (r : ℝ) : (f ⊓ g) r = min (f r) (g r) := rfl
+
 theorem disjoint_iff : Disjoint f g ↔ ∀ r, f r = 0 ∨ g r = 0 := by
   rw [disjoint_iff_inf_le, le_def]
   exact forall_congr' fun r => by
@@ -138,11 +159,13 @@ def clip (b : Budget p) (φ : ℝ → ℝ) (hφ : Window 0 φ) : Strip b where
 
 theorem clip_apply {φ : ℝ → ℝ} {hφ : Window 0 φ} (hr : 0 < r) :
     clip b φ hφ r = min (φ r) (b.energy / r) := ite_eq_left hr
+
 theorem clip_of_low {φ : ℝ → ℝ} {hφ : Window 0 φ} (hr : 0 < r) (h : r * φ r ≤ b.energy) :
     clip b φ hφ r = φ r := by rw [clip_apply hr, min_eq_left ((le_div_iff₀' hr).mpr h)]
 
 /-- Rectangle on a band, with clipping. -/
 def rect (b : Budget p) (D : Band) (t : ℝ) : Strip b := clip b (D.up 0 t) (D.window_up ..)
+
 theorem le_rect (ht : 0 ≤ t) : g ≤ rect b D t ↔ g.On D ∧ g.Ceil t := by
   constructor
   · intro h
@@ -202,6 +225,7 @@ theorem tilt_apply (g : Strip b) (ht : 0 ≤ t) (hr : 0 < r) : g.tilt t r = max 
 
 theorem tilt_le (g : Strip b) (t : ℝ) : g.tilt t ≤ g :=
   fun r => max_le (g.nonneg r) (sub_le_self _ (le_max_right ..))
+
 @[simp] theorem tilt_zero (g : Strip b) : g.tilt 0 = g := by
   refine ext_pos fun r hr => ?_
   rw [tilt_apply g le_rfl hr, zero_div, sub_zero, max_eq_right (g.nonneg _)]
@@ -223,8 +247,10 @@ def cut (g : Strip b) (D : Band) : Strip b :=
     (fun r hr => Set.indicator_of_notMem (fun hd => hr.not_gt (D.mem_pos hd)) _)
 
 theorem cut_on (g : Strip b) (D : Band) : (g.cut D).On D := fun _ hd => Set.indicator_of_notMem hd _
+
 theorem cut_of_mem (g : Strip b) (hr : r ∈ D) : g.cut D r = g r :=
   Set.indicator_of_mem (show r ∈ (D : Set ℝ) from hr) _
+
 theorem cut_le (g : Strip b) (D : Band) : g.cut D ≤ g := by
   intro r
   by_cases hd : r ∈ D
@@ -233,8 +259,10 @@ theorem cut_le (g : Strip b) (D : Band) : g.cut D ≤ g := by
 
 /-- Supported on a fundamental period. -/
 def Simple (g : Strip b) : Prop := ∃ D, Period p D ∧ g.On D
+
 def period (p : Nat.Primes) (l : ℝ) (hl : 0 < l) : Band :=
   ⟨l, p.val*l, hl, lt_mul_of_one_lt_left hl (prime_gt _)⟩
+
 theorem On.simple (h : g.On D) (hD : D.hi ≤ p.val * D.lo) : g.Simple :=
   ⟨period p _ D.pos, rfl, h.mono (by exact Band.le_iff.mpr ⟨le_rfl, hD⟩)⟩
 
@@ -274,6 +302,7 @@ theorem integral (g : Strip b) : Integrable g logHaar := by
   simpa only [sub_zero] using g.win.logIntegrable
 
 @[simp] theorem area_bot : area (⊥ : Strip b) = 0 := integral_zero _ _
+
 theorem Chord.area (h : Chord t f g k) : k.area = (1-t) * f.area + t * g.area := by
   unfold Strip.area
   rw [← integral_const_mul, ← integral_const_mul,
@@ -334,5 +363,6 @@ theorem reflect (h : g.On D) {E : ℝ} (hE : 0 < E) :
   · rw [hk.of_mem hd, hr.of_mem hd]
     grind
   · simp [hk.onBand hd, hr.onBand hd, h hd]
+
 end Strip
 end OAI.NumberTheory.Beal.Jets

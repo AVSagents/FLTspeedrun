@@ -1,20 +1,29 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.MeasureTheory.Function.JacobianOneDim
 public import OAI.NumberTheory.Beal.Spectral
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Profile
+
 section
+
 open MeasureTheory Set Filter Real
 open scoped ENNReal
+
 /-- Logarithmic measure on positive reals, as a measure on `ℝ`. -/
 def logHaar : Measure ℝ := volume.map exp
 
 variable {a b : ℝ}
+
 lemma exp_measurableEmbedding : MeasurableEmbedding exp :=
   continuous_exp.measurableEmbedding exp_injective
+
 lemma logHaar_apply (s : Set ℝ) : logHaar s = volume (exp ⁻¹' s) :=
   exp_measurableEmbedding.map_apply _ _
+
 lemma logHaar_ae_pos : ∀ᵐ r ∂logHaar, 0 < r := by
   rw [logHaar, ae_map_iff exp_measurableEmbedding.measurable.aemeasurable measurableSet_Ioi]
   exact Eventually.of_forall exp_pos
@@ -25,6 +34,7 @@ instance : NullSingletonClass logHaar where
     exact (Set.subsingleton_singleton.preimage exp_injective).countable.measure_zero _
 
 instance : SigmaFinite logHaar := exp_measurableEmbedding.sigmaFinite_map
+
 lemma logHaar_Icc (ha : 0 < a) (hb : 0 < b) :
     logHaar (Icc a b) = ENNReal.ofReal (log b - log a) := by
   rw [logHaar_apply, show exp ⁻¹' Icc a b = Icc (log a) (log b) from by
@@ -45,6 +55,7 @@ lemma mul_me (ha : 0 < a) : MeasurableEmbedding (fun r => a * r) :=
 
 lemma logHaar_integral_mul (ha : 0 < a) (f : ℝ → ℝ) : ∫ r, f (a * r) ∂logHaar = ∫ r, f r ∂logHaar :=
   (logHaar_mul ha).integral_comp (mul_me ha) _
+
 lemma logHaar_integrable_mul (ha : 0 < a) (f : ℝ → ℝ) :
     Integrable (fun r => f (a * r)) logHaar ↔ Integrable f logHaar :=
   (logHaar_mul ha).integrable_comp_emb (mul_me ha)
@@ -65,10 +76,12 @@ lemma logHaar_integral_Ioi_inv (ha : 0 < a) : ∫ r in Ioi a, r⁻¹ ∂logHaar 
 lemma logHaar_integrableOn_Ici_inv (ha : 0 < a) : IntegrableOn (fun r => r⁻¹) (Ici a) logHaar := by
   rw [IntegrableOn, ← Measure.restrict_congr_set Ioi_ae_eq_Ici]
   exact logHaar_integrableOn_Ioi_inv ha
+
 end
 
 open MeasureTheory Set Filter
 open scoped Topology ENNReal
+
 /-- Radial profile at floor `a`. -/
 structure Radial (a : ℝ) (f : ℝ → ℝ) : Prop where
   measurable : Measurable f
@@ -87,10 +100,13 @@ structure IsBand (s : Set ℝ) : Prop where
   upper : ∃ b : ℝ, s ⊆ Iic b
 
 variable {a b t : ℝ} {f g : ℝ → ℝ} {s : Set ℝ}
+
 lemma Radial.const (a : ℝ) : Radial a (fun _ => a) :=
   ⟨measurable_const, fun _ _ => le_rfl, ⟨a, fun _ _ => le_rfl⟩, Eventually.of_forall (fun _ => rfl)⟩
+
 lemma Window.const (a : ℝ) : Window a (fun _ => a) :=
   ⟨.const _, Eventually.of_forall (fun _ => rfl)⟩
+
 lemma Radial.lower (hf : Radial a f) : ∃ l : ℝ, 0 < l ∧ ∀ r, 0 < r → r < l → f r = a := by
   obtain ⟨l, hl, h⟩ := mem_nhdsGT_iff_exists_Ioo_subset.mp hf.near
   exact ⟨l, hl, fun _ hp hq => h ⟨hp, hq⟩⟩
@@ -134,21 +150,26 @@ lemma Radial.sup₂ (hf : Radial a f) (hg : Radial b g) :
 
 lemma Radial.sup (hf : Radial a f) (hg : Radial a g) : Radial a (fun r => max (f r) (g r)) :=
   max_self a ▸ hf.sup₂ hg
+
 lemma Radial.inf₂ (hf : Radial a f) (hg : Radial b g) :
     Radial (min a b) (fun r => min (f r) (g r)) :=
   hf.map₂ hg (measurable_fst.min measurable_snd) min_le_min
 
 lemma Radial.inf (hf : Radial a f) (hg : Radial a g) : Radial a (fun r => min (f r) (g r)) :=
   min_self a ▸ hf.inf₂ hg
+
 lemma Window.sup (hf : Window a f) (hg : Window a g) : Window a (fun r => max (f r) (g r)) :=
   max_self a ▸ hf.map₂ hg (measurable_fst.max measurable_snd) max_le_max
+
 lemma Window.inf (hf : Window a f) (hg : Window a g) : Window a (fun r => min (f r) (g r)) :=
   min_self a ▸ hf.map₂ hg (measurable_fst.min measurable_snd) min_le_min
+
 lemma Radial.raise (hf : Radial a f) (h : a ≤ b) : Radial b (fun r => max b (f r)) := by
   simpa only [max_eq_left h] using (Radial.const b).sup₂ hf
 
 lemma Radial.shift (hf : Radial a f) (t : ℝ) : Radial (a + t) (fun r => f r + t) :=
   hf.map₂ (φ := (· + ·)) (.const t) (measurable_fst.add measurable_snd) add_le_add
+
 lemma Radial.const_mul (hf : Radial a f) (ht : 0 ≤ t) : Radial (t * a) (fun r => t * f r) :=
   hf.map₂ (φ := fun x _ => t * x) hf (measurable_const.mul measurable_fst)
     (fun h _ => mul_le_mul_of_nonneg_left h ht)
@@ -185,6 +206,7 @@ open Classical in
 /-- Height `t` on `s`, clipped below at `a`; height `a` elsewhere. -/
 def rise (a t : ℝ) (s : Set ℝ) (r : ℝ) : ℝ :=
   if r ∈ s then max a t else a
+
 lemma radial_rise (a t : ℝ) (hs : MeasurableSet s)
     (h : ∀ᶠ r in 𝓝[>] (0 : ℝ), r ∉ s) : Radial a (rise a t s) := by
   classical
@@ -194,7 +216,9 @@ lemma radial_rise (a t : ℝ) (hs : MeasurableSet s)
   · filter_upwards [h] with r hr using ite_eq_right hr
 
 lemma rise_of_mem (a t : ℝ) {r : ℝ} (h : r ∈ s) : rise a t s r = max a t := ite_eq_left h
+
 lemma rise_of_notMem (a t : ℝ) {r : ℝ} (h : r ∉ s) : rise a t s r = a := ite_eq_right h
+
 lemma integral_rise {μ : Measure ℝ} (hs : MeasurableSet s) :
     ∫ r, rise a t s r - a ∂μ = μ.real s * (max a t - a) := by
   have e : (fun r => rise a t s r - a) = s.indicator (fun _ => max a t - a) := by
@@ -225,6 +249,7 @@ lemma IsBand.subset {s' : Set ℝ} (h : IsBand s) (hs : s' ⊆ s)
 
 lemma isBand_Icc (ha : 0 < a) (b : ℝ) : IsBand (Icc a b) :=
   ⟨measurableSet_Icc, ⟨a, ha, fun _ h => h.1⟩, ⟨b, fun _ h => h.2⟩⟩
+
 lemma IsBand.dilate (h : IsBand s) (ht : 0 < t) : IsBand ((fun r => t * r) ⁻¹' s) := by
   obtain ⟨l, hl, hls⟩ := h.lower
   obtain ⟨u, hus⟩ := h.upper
@@ -293,20 +318,28 @@ lemma Radial.logIntegrable_sub (hf : Radial a f) (hg : Radial a g)
   · obtain ⟨hf', hg'⟩ := h ⟨hr, hlo⟩
     rw [indicator_of_notMem (show r ∉ Ici l from hlo.not_ge), hf', hg', sub_self, abs_zero]
   · simpa [indicator_of_mem (mem_Ici.mpr hhi)] using hk r hr
+
 end OAI.NumberTheory.Beal.Profile
 
 namespace OAI.NumberTheory.Beal.Band
+
 open Profile MeasureTheory
+
 variable (I : Band)
+
 lemma isBand : IsBand I := (isBand_Icc I.pos I.hi).subset Set.Ico_subset_Icc_self measurableSet_Ico
+
 lemma measurableSet : MeasurableSet (I : Set ℝ) := I.isBand.measurable
+
 lemma logHaar_lt_top : logHaar I < ⊤ := I.isBand.mass_lt_top
+
 lemma logHaar_real : logHaar.real I = I.len := by
   rw [Measure.real, coe_eq, measure_congr Ico_ae_eq_Icc, logHaar_Icc I.pos (I.pos.trans I.lt),
     ENNReal.toReal_ofReal (sub_nonneg.mpr (Real.log_le_log I.pos I.lt.le)), I.len_eq]
 
 lemma integrable_inv : IntegrableOn (fun r => r⁻¹) I logHaar :=
   (logHaar_integrableOn_Ici_inv I.pos).mono_set Set.Ico_subset_Ici_self
+
 lemma integral_inv : ∫ r in I, r⁻¹ ∂logHaar = I.width := by
   rw [coe_eq, Measure.restrict_congr_set Ico_ae_eq_Icc, ← Measure.restrict_congr_set Ioc_ae_eq_Icc,
     ← Set.Ioi_sdiff_Ioi, setIntegral_sdiff measurableSet_Ioi (logHaar_integrableOn_Ioi_inv I.pos)
@@ -323,14 +356,20 @@ def lid (a t c : ℝ) (r : ℝ) : ℝ :=
   if r ∈ I then max a (t + c / r) else a
 
 variable (a t c : ℝ) {r : ℝ}
+
 lemma up_of_mem (h : r ∈ I) : I.up a t r = max a t := rise_of_mem a t h
+
 lemma up_of_notMem (h : r ∉ I) : I.up a t r = a := rise_of_notMem a t h
+
 lemma window_up : Window a (I.up a t) := I.isBand.window_rise ..
+
 lemma integral_up : ∫ r, I.up a t r - a ∂logHaar = I.len * (max a t - a) := by
   rw [up, integral_rise I.measurableSet, logHaar_real]
 
 lemma lid_of_mem (h : r ∈ I) : I.lid a t c r = max a (t + c / r) := ite_eq_left h
+
 lemma lid_of_notMem (h : r ∉ I) : I.lid a t c r = a := ite_eq_right h
+
 lemma lid_le (r : ℝ) : I.lid a t c r ≤ max a (t + |c| / I.lo) := by
   by_cases h : r ∈ I
   · rw [I.lid_of_mem _ _ _ h]
@@ -366,16 +405,21 @@ lemma integral_lid (ht : ∀ r ∈ I, a ≤ t + c / r) :
     smul_eq_mul, logHaar_real, integral_const_mul, integral_inv]
   · exact integrableOn_const I.logHaar_lt_top.ne
   · exact I.integrable_inv.const_mul _
+
 end OAI.NumberTheory.Beal.Band
 
 namespace OAI.NumberTheory.Beal.Profile
+
 open Set
+
 /-- Every positive frequency is in the set up to a power of `q`. -/
 def Covers (q : ℝ) (s : Set ℝ) : Prop := ∀ r : ℝ, 0 < r → ∃ k : ℤ, q ^ k * r ∈ s
 
 variable {q a : ℝ} {s s' : Set ℝ}
+
 lemma Covers.dilate (h : Covers q s) (ha : 0 < a) : Covers q ((fun r => a * r) ⁻¹' s) := fun r hr =>
   (h (a * r) (mul_pos ha hr)).imp fun _ h => mem_preimage.mpr (mul_left_comm a _ r ▸ h)
+
 lemma _root_.OAI.NumberTheory.Beal.Band.covers (I : Band) (hq : 1 < q) (h : q * I.lo ≤ I.hi) :
     Covers q I := by
   intro r hr
@@ -413,4 +457,5 @@ lemma Covers.finite_tail (h : Covers q s) (hq : 1 < q) (hs : IsBand s) :
   by_contra! hn
   exact hN.not_ge ((mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hq.le hn) hl.le).trans
     (h₁.trans hr.2))
+
 end OAI.NumberTheory.Beal.Profile

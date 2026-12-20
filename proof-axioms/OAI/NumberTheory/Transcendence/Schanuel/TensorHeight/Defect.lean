@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Expansion
 
 /-!
@@ -6,11 +7,16 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Expansion
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+
 open Tensor TensorPrice
 open scoped Classical
+
 set_option maxHeartbeats 50000
+
 variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
+
 /-- One tile paying a discounted bill. -/
 structure PriceDefect (p : Price K S) where
   tile : Obj K S
@@ -27,6 +33,7 @@ structure PriceDefect (p : Price K S) where
       (fun i => scale i * (p tile - 20) + 2 * err i)
 
 variable [Finite S] {p : Price K S} {L : Layout S X} {v : X → K}
+
 private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
     (hv : IntegralEntries v) {u : LocalIndex K → ℝ} (hu : tax u ≤ -1) {r : ℝ} (hr : 0 ≤ r)
     (split : ∀ t, ∃ (w : Bool → X → K) (j : Bool → ℤ),
@@ -71,6 +78,7 @@ private lemma cost_other (e : X → K) (h : AtMost p (Raw.of L (v-e)).obj (p (Ra
       · exact h n
 
 open Filter
+
 /-- Height obstruction on a finite site set. -/
 def FiniteObstruction (K S : Type) [Field K] [NumberField K] [Places K] (p : Price K S) : Prop :=
   ∀ {X} [Fintype X] (L : Layout S X) (v : X → K),
@@ -139,4 +147,5 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
       · grind
     · rw [block, p.pow, mul_left_comm r, rC]
       linarith only [room]
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

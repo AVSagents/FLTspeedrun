@@ -1,20 +1,27 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeShift
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {X Y Z : ι → Type}
 variable {I J K : Sector} {a b c : Plane} {s t : ι → Plane}
 variable {x x' : W.Val X} {y : W.Val Y} [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
+
 namespace Probe
 open World
+
 variable {P Q R : Probe L I X}
+
 section
 variable (f : ∀ i, X i →+ Y i) (F G : Probe L I Y)
+
 theorem tap_le_pull (a : Plane) : tap a ≤ F.pull a f := le_iff.mpr fun _ _ h => (has_pull.mp h).1
+
 theorem pull_tap (a : Plane) : (tap a : Probe L I Y).pull a f = tap a := by
   refine le_antisymm ?_ (tap_le_pull f _ a)
   intro W x hx
@@ -134,11 +141,13 @@ theorem defect_pull_interval (h : (G.pull a f).len - (F.pull a f).len = G.len - 
   have := constant (hu₀.trans le_sup_left) (sup_le hu₁ hv₁)
   have := constant hv₀ hv₁
   grind only
+
 end
 
 /-! ### Restriction to a subsector -/
 
 @[simp] theorem res_self (P : Probe L I X) : P.res I = P := mk_rep P
+
 theorem res_res (P : Probe L I X) (h : J ≤ I) (k : K ≤ J) : (P.res J).res K = P.res K := by
   refine ext fun _ _ => ?_
   rw [has_res k, has_res h, has_res (k.trans h)]
@@ -152,7 +161,9 @@ theorem res_mono (h : J ≤ I) (hle : P ≤ Q) : P.res J ≤ Q.res J := by
 
 theorem res_tapSeq (s : ι → Plane) (h : J ≤ I) : (tapSeq s : Probe L I X).res J = tapSeq s :=
   (mk_res (Raw.tap s) h).symm
+
 theorem res_tap (a : Plane) (h : J ≤ I) : (tap a : Probe L I X).res J = tap a := res_tapSeq _ h
+
 theorem defect_res_le (P Q : Probe L I X) (h : J ≤ I) :
     (P.res J).defect (Q.res J) ≤ P.defect Q := by
   obtain ⟨P,rfl⟩ := mk_surjective P
@@ -172,6 +183,7 @@ theorem res_shiftSeq (P : Probe L I X) (s : ι → Plane) (h : J ≤ I) :
 
 theorem res_shift (P : Probe L I X) (a : Plane) (h : J ≤ I) :
     (P.shift a).res J = (P.res J).shift a := res_shiftSeq P _ h
+
 theorem res_ask (P : Probe L I X) (Q : Probe L I Y) (f : ∀ i, X i →+ Y i) (h : J ≤ I) :
     (P.ask Q f).res J = (P.res J).ask (Q.res J) f := by
   refine ext fun W x => ?_
@@ -184,6 +196,7 @@ theorem res_pull (Q : Probe L I Y) (a : Plane) (f : ∀ i, X i →+ Y i) (h : J 
 /-! ### Additivity on sectors -/
 
 open MeasureTheory Topology
+
 private theorem separator_point (h : I.Split J K) (p q M ε : ℝ) (hε : 0 < ε) :
     ∃ a, (∀ r ∈ J, temp r a ≤ 0) ∧
       K.width (fun r => max (q - (p + temp r a)) 0) * M ≤ ε := by
@@ -283,6 +296,7 @@ theorem len_split (P : Probe L I X) (h : I.Split J K) : P.len = (P.res J).len + 
 
 theorem len_bisect (P : Probe L I X) (h : I.Bisect J K) : P.len = (P.res J).len + (P.res K).len :=
   h.elim (len_split _) fun s => (len_split P s).trans (add_comm ..)
+
 theorem len_partition (P : Probe L I X) {p : Finset Sector} (h : I.Partition p) :
     P.len = ∑ J ∈ p, (P.res J).len := by
   obtain ⟨P,rfl⟩ := mk_surjective P
@@ -394,6 +408,7 @@ theorem res_inf (P Q : Probe L I X) (h : J ≤ I) : (P ⊓ Q).res J = P.res J �
 @[no_expose]
 def focus (P : Probe L J X) (I : Sector) (a : Plane) : Probe L I X :=
   if h : J ≤ I then (surgery P (tap a) h).choose else tap a
+
 theorem res_focus (P : Probe L J X) (a : Plane) (h : J ≤ I) : (P.focus I a).res J = P := by
   rw [focus, dite_eq_left h]
   exact (surgery P _ h).choose_spec.1
@@ -405,6 +420,7 @@ theorem res_focus_apart (P : Probe L J X) (a : Plane) (h : J ≤ I) (k : K ≤ I
 
 @[simp] theorem focus_self (P : Probe L I X) (a : Plane) : P.focus I a = P :=
   (res_self _).symm.trans (res_focus _ _ le_rfl)
+
 theorem eq_focus {P : Probe L J X} (h : J ≤ I)
     (hj : Q.res J = P) (hk : ∀ K ≤ I, J.Apart K → Q.res K = tap a) : Q = P.focus I a :=
   eq_of_res h (hj.trans (res_focus _ _ h).symm) (fun K k ha =>
@@ -436,6 +452,7 @@ theorem focus_le_iff {P : Probe L J X} (h : J ≤ I) (hq : tap a ≤ Q) :
 
 theorem focus_tap (a : Plane) (h : J ≤ I) : (tap a : Probe L J X).focus I a = tap a :=
   (eq_focus h (res_tap _ h) (fun _ k _ => res_tap _ k)).symm
+
 theorem cap_focus (P : Probe L J X) (a : Plane) (h : J ≤ I) : (P.focus I a).cap a = P.cap a := by
   rw [cap, ← focus_tap _ h, ← defect_sub_defect, defect_focus _ _ _ h,
     defect_focus _ _ _ h, defect_sub_defect]
@@ -474,26 +491,35 @@ theorem focus_raise (P : Probe L J X) (h : J ≤ I) (hab : ∀ r ∈ I, temp r a
 /-! ## Masks -/
 
 def mask (J : Sector) (a b : Plane) : Probe L I X := (tap b : Probe L J X).focus I a
+
 @[simp] theorem mask_self (a b : Plane) : (mask I a b : Probe L I X) = tap b := focus_self _ _
+
 theorem res_mask (a b : Plane) (h : J ≤ I) :
     (mask J a b : Probe L I X).res J = tap b := res_focus _ _ h
+
 theorem res_mask_apart (a b : Plane) (h : J ≤ I) (k : K ≤ I) (hk : J.Apart K) :
     (mask J a b : Probe L I X).res K = tap a := res_focus_apart _ _ h k hk
+
 theorem mask_mono (h : J ≤ I) (hbc : ∀ r ∈ J, temp r b ≤ temp r c) :
     (mask J a b : Probe L I X) ≤ mask J a c := focus_mono h (tap_mono hbc)
+
 theorem tap_le_mask (h : J ≤ I) (hab : ∀ r ∈ J, temp r a ≤ temp r b) :
     (tap a : Probe L I X) ≤ mask J a b := (focus_tap _ h).ge.trans (focus_mono h (tap_mono hab))
+
 theorem mask_le_tap (h : J ≤ I) (hab : ∀ r ∈ I, temp r a ≤ temp r b) :
     (mask J a b : Probe L I X) ≤ tap b := (focus_le_iff h (tap_mono hab)).mpr (res_tap _ h).ge
+
 theorem shift_mask (a b c : Plane) (h : J ≤ I) :
     (mask J a b : Probe L I X).shift c = mask J (a+c) (b+c) := by
   rw [mask, mask, shift_focus _ _ _ h, shift_tap]
+
 end Probe
 
 /-! ### Testing masks -/
 
 namespace World
 open Probe
+
 theorem Has.mask_map (hx : W.Has (Probe.mask J a b : Probe L I X) x)
     (h : J ≤ I) (f : ∀ i, X i →+ Y i) :
     W.Has (Probe.mask J a b : Probe L I Y) (fun i w => f i (x i w)) := by
@@ -541,5 +567,7 @@ theorem has_mask_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
       rw [Finset.sum_apply, Finset.sum_apply, Finset.univ_sum_single]
     rw [e]
     exact has_sum fun j _ => (hx j).mask_map h (fun i => AddMonoidHom.single (X · i) j)
+
 end World
+
 end OAI.NumberTheory.Beal.ProbeCalculus

@@ -1,17 +1,23 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Basic.Finite.Prod
 public import OAI.NumberTheory.Transcendence.Tensor.Price
 public import Mathlib.Data.Set.Finite.Basic
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Algebra.BigOperators.Ring.Finset
+
 @[expose] public noncomputable section
+
 /-! # Layout operations, locality and product decomposition -/
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Layout
+
 section
+
 variable {S S' S'' X Y Z I K : Type}
 variable {A : I → Type}
 variable (L : Layout S X) (M : Layout S Y) (N : Layout S Z) (D : ∀ i, Layout S (A i))
+
 /-! ## Supports -/
 
 theorem supp_atom (s : S) (X : Type) : (atom s X).supp ⊆ {s} := by
@@ -96,11 +102,17 @@ theorem map_congr {f g : S → S'} (h : Set.EqOn f g L.supp) : L.map f = L.map g
 /-! ## Local maps -/
 
 theorem local_id : L.Local L id := fun _ _ _ => id
+
 theorem local_const (y : Y) : L.Local M (fun _ => y) := fun s _ _ _ => M.refl s y
+
 theorem local_fst : (L.prod M).Local L Prod.fst := fun _ _ _ h => h.1
+
 theorem local_snd : (L.prod M).Local M Prod.snd := fun _ _ _ h => h.2
+
 theorem local_eval (i : I) : (pi D).Local (D i) (fun x => x i) := fun _ _ _ h => h i
+
 theorem local_comap (e : Y ≃ X) : (L.comap e).Local L e := fun _ _ _ => id
+
 theorem local_atom_iff (s : S) (f : X → Y) : L.Local (atom s Y) f ↔ L.At s f := by
   constructor
   · exact fun h x y e => h s e rfl
@@ -111,20 +123,28 @@ theorem at_atom (s : S) (f : X → Y) : (atom s X).At s f := fun _ _ e => congrA
 
 section
 variable {L M N D}
+
 theorem At.local_atom {s : S} {f : X → Y} (h : L.At s f) : L.Local (atom s Y) f :=
   (L.local_atom_iff s f).mpr h
+
 theorem Local.comp {g : Y → Z} {f : X → Y} (hg : M.Local N g) (hf : L.Local M f) :
     L.Local N (fun x => g (f x)) := fun s _ _ e => hg s (hf s e)
+
 theorem At.pull {s : S} {g : Y → K} {f : X → Y} (hg : M.At s g) (hf : L.Local M f) :
     L.At s (fun x => g (f x)) := fun _ _ e => hg _ _ (hf s e)
+
 theorem At.then_apply {s : S} {f : X → Y} (hf : L.At s f) (g : Y → Z) :
     L.At s (fun x => g (f x)) := fun _ _ e => congrArg g (hf _ _ e)
+
 theorem Local.prod {f : X → Y} {g : X → Z} (hf : L.Local M f) (hg : L.Local N g) :
     L.Local (M.prod N) (fun x => (f x, g x)) := fun s _ _ e => ⟨hf s e, hg s e⟩
+
 theorem local_pi {f : X → ∀ i, A i} (h : ∀ i, L.Local (D i) (fun x => f x i)) : L.Local (pi D) f :=
   fun s _ _ e i => h i s e
+
 theorem Local.map {f : X → Y} (h : L.Local M f) (g : S → S') :
     (L.map g).Local (M.map g) f := fun _ _ _ e s es => h s (e s es)
+
 theorem At.map {s : S} {f : X → K} (h : L.At s f) (g : S → S') :
     (L.map g).At (g s) f := fun _ _ e => h _ _ (e s rfl)
 
@@ -155,6 +175,7 @@ theorem local_equiv_iff (e : X ≃ Y) : L.Local M e ↔ L = M.comap e := by
     ext s x y
     exact (h.rel_iff e.injective s x y).symm
   · simp_all [M.local_comap]
+
 end
 
 /-! ## Decomposition into site indices -/
@@ -163,12 +184,15 @@ def setoid (s : S) : Setoid X := ⟨_, L.equivalence s⟩
 
 /-- The actual index at one site: quotient by agreement there. -/
 abbrev Leg (s : S) := Quotient (L.setoid s)
+
 def coord (s : S) (x : X) : L.Leg s := Quotient.mk _ x
 
 @[simp]
 theorem coord_eq_iff (s : S) (x y : X) : L.coord s x = L.coord s y ↔ L.rel s x y :=
   ⟨Quotient.exact, @Quotient.sound _ (L.setoid s) x y⟩
+
 theorem coord_surjective (s : S) : Function.Surjective (L.coord s) := Quotient.mk_surjective
+
 theorem at_coord (s : S) : L.At s (L.coord s) := fun x y => (L.coord_eq_iff s x y).mpr
 
 variable {L} in
@@ -177,7 +201,9 @@ def At.lift {s : S} {f : X → K} (h : L.At s f) : L.Leg s → K := Quotient.lif
 variable {L} in
 @[simp]
 theorem At.lift_coord {s : S} {f : X → K} (h : L.At s f) (x : X) : h.lift (L.coord s x) = f x := rfl
+
 theorem coord_out (s : S) (x : L.Leg s) : L.coord s x.out = x := Quotient.out_eq _
+
 instance [Nonempty X] (s : S) : Nonempty (L.Leg s) := ⟨L.coord s (Classical.arbitrary X)⟩
 
 /-- Product decomposition, explicit when the format is nonempty. -/
@@ -209,6 +235,7 @@ def legEquivOn [Nonempty X] (B : Set S) (hB : L.supp ⊆ B) : X ≃ ∀ s : B, L
 
 theorem local_legEquiv [Nonempty X] : L.Local (pi fun s => atom s (L.Leg s)) L.legEquiv :=
   local_pi (fun s => (L.at_coord s).local_atom)
+
 end
 
 /-!
@@ -222,11 +249,15 @@ calculus of restrictions on finite formats.
 variable {S S' X Y Z X' Y' I K K' : Type}
 variable {L : Layout S X} {M : Layout S Y} {N : Layout S Z}
 variable {T T' : X → K} {U : Y → K} {V : Z → K}
+
 section Monoid
 variable [CommMonoid K]
+
 theorem Pure.congr (h : L.Pure T) (e : ∀ x, T x = T' x) : L.Pure T' := funext e ▸ h
+
 theorem pure_const (L : Layout S X) (c : K) : L.Pure (fun _ => c) :=
   ⟨∅, c, fun _ _ => 1, fun _ _ _ _ => rfl, by simp⟩
+
 theorem At.pure {s : S} (h : L.At s T) : L.Pure T := by
   classical
   refine ⟨{s}, 1, fun i x => if i = s then T x else 1, ?_, by simp⟩
@@ -264,6 +295,7 @@ theorem Pure.pull {f : Y → X} (h : L.Pure T) (hf : M.Local L f) : M.Pure (fun 
 
 theorem Pure.tmul (h : L.Pure T) (k : M.Pure U) : (L.prod M).Pure (tmul T U) :=
   (h.pull (L.local_fst M)).mul (k.pull (L.local_snd M))
+
 theorem pure_tpi {A : I → Type} [Fintype I] {D : ∀ i, Layout S (A i)}
     {T : ∀ i, A i → K} (h : ∀ i, (D i).Pure (T i)) : (pi D).Pure (tpi T) :=
   pure_prod (fun i _ => (h i).pull (local_eval D i))
@@ -316,6 +348,7 @@ theorem Pure.factor_nonempty (h : L.Pure T) (s : Finset S) (hne : s.Nonempty) (h
 theorem Pure.factor_all [Fintype S] [Nonempty S] (h : L.Pure T) :
     ∃ f : S → X → K, (∀ i, L.At i (f i)) ∧ ∀ x, T x = ∏ i, f i x :=
   h.factor_nonempty _ Finset.univ_nonempty (by simp)
+
 end Monoid
 
 /-- Equality tests between indices computed locally are themselves pure. -/
@@ -340,6 +373,7 @@ theorem pure_eq [CommMonoidWithZero K] [Finite Y] [DecidableEq Y]
     simp only [one_mul, Finset.prod_boole, he]
 
 variable [CommSemiring K]
+
 /-- Sum over a finite tensor index factors into sums over leg indices. -/
 theorem sum_factor [Fintype X] [Nonempty X] (s : Finset S) (hs : L.supp ⊆ s)
     (f : S → X → K) (hf : ∀ i, L.At i (f i)) :
@@ -381,6 +415,7 @@ theorem Pure.contract [Fintype Y] {T : X × Y → K} (h : (L.prod M).Pure T) :
 
 theorem res_kernel [Fintype X] (T : X → K) {f : X × Y → K} (hf : (L.prod M).Pure f) :
     L.Res T M (fun y => ∑ x, T x * f (x,y)) := (L.res_iff M ..).mpr ⟨f, hf, fun _ => rfl⟩
+
 theorem Res.trans [Finite X] [Finite Y] (h : L.Res T M U) (k : M.Res U N V) : L.Res T N V := by
   let := Fintype.ofFinite X
   let := Fintype.ofFinite Y
@@ -419,9 +454,12 @@ theorem res_pull_mul [Finite X] (T : X → K) {f : Y → X} {g : Y → K}
 
 theorem res_pull [Finite X] (T : X → K) {f : Y → X} (hf : M.Local L f) :
     L.Res T M (fun y => T (f y)) := by simpa using res_pull_mul T hf (M.pure_const (1 : K))
+
 theorem res_refl [Finite X] (L : Layout S X) (T : X → K) : L.Res T L T := res_pull T L.local_id
+
 theorem res_mul [Finite X] (T : X → K) (h : L.Pure T') : L.Res T L (fun x => T x * T' x) :=
   res_pull_mul T L.local_id h
+
 theorem Res.map (h : L.Res T M U) (f : S → S') : (L.map f).Res T (M.map f) U := by
   obtain ⟨g,hg,e⟩ := h
   exact ⟨g, by rw [← map_prod]; exact hg.map f, e⟩
@@ -511,4 +549,5 @@ theorem res_sum_shared [Finite X] [Fintype I] {U : I → Y → K} (s : Finset S)
     (hL : L.supp ⊆ s) (hM : M.supp ⊆ s) (h : ∀ i, L.Res T M (U i)) :
     (L.prod (shared (fun a : s => (a:S)) I)).Res (tmul T (Tensor.shared s I K)) M
       (fun y => ∑ i, U i y) := sum_shared_kernel (RingHom.id K) s hL hM h
+
 end OAI.NumberTheory.Transcendence.Tensor.Layout

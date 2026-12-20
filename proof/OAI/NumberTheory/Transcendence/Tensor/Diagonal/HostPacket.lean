@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostCargo
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLift
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
@@ -34,9 +35,13 @@ We define a universal signed count for the diagonalizing host.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
+
 set_option exponentiation.threshold 6000
+
 open Codec
+
 variable (s : Scale)
+
 /-- Weight in -1, 0, 1. -/
 abbrev Weight := Signed 0
 
@@ -45,14 +50,17 @@ abbrev arity := s.B (10^600)
 abbrev noteSlots := s.B (10^605)
 abbrev Notes := Fin (noteSlots s) → Box s × Amt s
 abbrev notesCodec : Codec (Notes s) := pi fun _ => (boxCodec s).prod (amtCodec s)
+
 abbrev Payload := Label s × Weight × Notes s
 abbrev Payload.label {s} (p : Payload s) := p.1
 abbrev Payload.wt {s} (p : Payload s) := p.2.1
 abbrev Payload.notes {s} (p : Payload s) := p.2.2
+
 abbrev payloadCodec : Codec (Payload s) := (labelCodec s).prod ((signed 0).prod (notesCodec s))
 
 /-- Data to be tested by permissions. -/
 abbrev Data := Option s.Header × Payload s
+
 abbrev dataCodec : Codec (Data s) := s.headerCodec.option.prod (payloadCodec s)
 
 /-- Test cost (also length of script). -/
@@ -60,6 +68,7 @@ abbrev testBudget := s.B (10^700)
 
 /-- Width for the permission test. -/
 abbrev arityGate := s.B 30000
+
 abbrev Script := JointPairs.Script (testBudget s) (arityGate s)
 abbrev scriptCodec : Codec (Script s) := JointPairs.scriptCodec _ _
 
@@ -68,8 +77,10 @@ def Packet := Payload s × Script s
 abbrev Packet.body {s} (u : Packet s) := u.1
 abbrev Packet.script {s} (u : Packet s) := u.2
 abbrev packetCodec : Codec (Packet s) := (payloadCodec s).prod (scriptCodec s)
+
 instance : Finite (Packet s) := (packetCodec s).finite_dom
 instance : LinearOrder (Packet s) := (packetCodec s).order
+
 theorem fast_payload (w : ℕ) : (payloadCodec s).Fast w (s.B (10^615)) :=
   let hn := fast_pi_fin (noteSlots s) ((fast_box s w).prod (fast_amt s w))
   let hh := (fast_label s w).prod ((fast_signed 0).prod hn)
@@ -81,7 +92,9 @@ theorem fast_packet (w : ℕ) : (packetCodec s).Fast w (s.B (10^710)) :=
 
 theorem fast_data (w : ℕ) : (dataCodec s).Fast w (s.B (10^620)) :=
   (s.fast_headerCodec.option.prod (fast_payload s w)).mono (by diag_bound s)
+
 def requests := JointPairs.count (dataCodec s) (testBudget s)
+
 theorem requests_le : requests s ≤ s.B (10^710) := by
   rw [requests, JointPairs.count_eq]
   diag_bound s [(fast_data s 0).len_le]
@@ -95,37 +108,53 @@ theorem width_le : JointPairs.width (dataCodec s) (testBudget s) (arityGate s) �
 
 /-- Log ordinary packets per site. -/
 def qh := (peak-gap/10) * s.T
+
 theorem pow_qh : 2 ^ qh s = s.B (peak-gap/10) := (s.B_eq _).symm
 
 /-- One exterior (+ many ordinary) slots per site. -/
 abbrev Seat := Option (Pos (qh s))
+
 theorem seat_card : Fintype.card (Seat s) = s.B (peak-gap/10) + 1 := by simp [Seat, Pos, pow_qh]
+
 abbrev Plan := Seat s → Packet s
+
 abbrev Plans := s.pid → Plan s
+
 abbrev planCodec : Codec (Plan s) := pi fun _ => packetCodec s
+
 theorem fast_plan (w : ℕ) : (planCodec s).Fast w (s.B (peak-gap/15)) :=
   (Fast.pi fun _ => fast_packet s w).mono (by
     rw [Nat.card_eq_fintype_card, seat_card]
     diag_bound s)
 
 variable {s}
+
 def request (h : Option s.Header) (u : Packet s) (i : Fin (requests s)) : s.pid :=
   JointPairs.request (width_le s) (h, u.body) u.script i
+
 def Allowed (x : s.Input) (h : Option s.Header) (u : Packet s) : Prop :=
   ∀ i, x (request h u i) = true
+
 def notesAmt (t : Notes s) (b : Box s) : ℤ := ∑ j, postAt (t j).1 (t j).2.val b
+
 def header (x : s.Input) (i : s.Pin) (p : s.pid) : s.Header := (p, x p, i)
+
 def tag (h : s.Header) : Seat s → Option s.Header
   | none => some h
   | some _ => none
 
 /-- The ordinary packets. -/
 def ordinary (u : Plan s) : Block (qh s) (Packet s) := fun j => u (some j)
+
 def queue (v : Plans s) := flatten s _ (ordinary ∘ v)
+
 def weight (u : Plan s) : ℤ := ∏ a, (u a).body.wt.val
+
 def weights (v : Plans s) : ℤ := ∏ p, weight (v p)
+
 def Permitted (x : s.Input) (i : s.Pin) (v : Plans s) : Prop :=
   ∀ p a, Allowed x (tag (header x i p) a) (v p a)
+
 structure Admissible (x : s.Input) (i : s.Pin) (v : Plans s) : Prop where
   permitted : Permitted x i v
   sorted : Monotone (queue v)
@@ -133,6 +162,7 @@ structure Admissible (x : s.Input) (i : s.Pin) (v : Plans s) : Prop where
 
 /-- Our universal signed count. -/
 def score (x : s.Input) (i : s.Pin) : ℤ := ∑ᶠ v : {v // Admissible x i v}, weights v.val
+
 theorem weight_abs (u : Plan s) : |weight u| ≤ 1 := by
   refine (map_prod absHom (fun a => (u a).body.wt.val) Finset.univ).le.trans ?_
   exact Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) fun a _ => by
@@ -144,6 +174,7 @@ theorem weight_abs (u : Plan s) : |weight u| ≤ 1 := by
 def zeroAmt : Amt s := ⟨0, Nat.zero_le _⟩
 def oneAmt : Amt s := ⟨1, Nat.one_le_two_pow⟩
 def credit : Amt s := ⟨-((2 ^ span s : ℕ) : ℤ), by rw [Int.natAbs_neg, Int.natAbs_natCast]⟩
+
 abbrev Posts (s : Scale) := Fin (noteSlots s) ⊕ Fin (requests s)
 
 /-- Notes and requests. -/
@@ -153,7 +184,9 @@ def post (t : Option s.Header) (u : Packet s) : Posts s → Letter s
 
 /-- If our input bit is true, credit it enough to pay for any requests. -/
 def give (h : s.Header) : Letter s := ⟨.inr h.1, if h.2.1 then credit else zeroAmt⟩
+
 abbrev AllPosts (s : Scale) := Option (Seat s × Posts s)
+
 def raw (h : s.Header) (u : Plan s) : AllPosts s → Letter s
   | none => give h
   | some (a, j) => post (tag h a) (u a) j
@@ -167,9 +200,12 @@ def allot (s : Scale) : AllPosts s ↪ Pos (ch s) :=
 /-- The letters at one site. -/
 def letters (h : s.Header) (u : Plan s) : Cargo.CargoBlock s :=
   Function.extend (allot s) (raw h u) (fun _ => ⟨.inr (fun _ => false), zeroAmt⟩)
+
 def cargo (x : s.Input) (i : s.Pin) (v : Plans s) (p : s.pid) := letters (header x i p) (v p)
+
 def balance (x : s.Input) (i : s.Pin) (v : Plans s) (d : Addr s) : ℤ :=
   ∑ p, ∑ k, charge (cargo x i v p k) d
+
 theorem sum_letters (h : s.Header) (u : Plan s) (d : Addr s) :
     ∑ k, charge (letters h u k) d =
       charge (give h) d + ∑ a, ∑ j, charge (post (tag h a) (u a) j) d := by
@@ -184,15 +220,20 @@ theorem sum_letters (h : s.Header) (u : Plan s) (d : Addr s) :
     rfl
 
 section
+
 variable (x : s.Input) (i : s.Pin) (v : Plans s)
+
 theorem balance_box (b) : balance x i v (.inl b) = ∑ p, ∑ a, notesAmt (v p a).body.notes b := by
   simp only [balance, cargo, sum_letters, Fintype.sum_sum_type]
   simp [give, post, charge, postAt_apply, notesAmt, -Fintype.sum_option]
   grind
 
 abbrev Reqs (s : Scale) := s.pid × Seat s × Fin (requests s)
+
 def req (r : Reqs s) : s.pid := request (tag (header x i r.1) r.2.1) (v r.1 r.2.1) r.2.2
+
 def hits (q : s.pid) : Finset (Reqs s) := Finset.univ.filter (fun r => q = req x i v r)
+
 theorem balance_pid (q : s.pid) :
     balance x i v (.inr q) =
       (if x q then -((2 ^ span s : ℕ) : ℤ) else 0) + (hits x i v q).card := by
@@ -225,12 +266,15 @@ theorem admissible_iff : Admissible x i v ↔ Monotone (queue v) ∧ Fits (cargo
   simp only [Sum.forall, balance_box]
   exact ⟨fun h => ⟨h.sorted, h.box, (permitted_iff ..).mp h.permitted⟩,
     fun ⟨hs, hb, hq⟩ => ⟨(permitted_iff ..).mpr hq, hs, hb⟩⟩
+
 end
 
 /-! ## Complexity -/
 
 variable {σ : Type} {w k : ℕ} {S : Signals σ}
+
 variable {h : σ → s.Header} {u : σ → Plan s}
+
 theorem easy_letters (hh : s.headerCodec.Easy w S k h) (hu : (planCodec s).Easy w S k u) :
     (blockCodec _ (letterCodec s)).Easy w S (k+1) (fun a => letters (h a) (u a)) := by
   refine easy_pi_iff.mpr fun i => ?_
@@ -267,4 +311,5 @@ theorem digits_weight (hu : (planCodec s).Easy w S 0 u) :
     (fun j _ a => ((u a) j).body.wt.property)).mono (by
       rw [Finset.card_univ, seat_card]
       diag_bound s)
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

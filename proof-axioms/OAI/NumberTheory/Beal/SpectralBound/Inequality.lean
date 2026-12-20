@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.SpectralBound.GlobalEstimate
 import OAI.NumberTheory.Beal.JetBounds.MarkerReadings
 import OAI.NumberTheory.Beal.SpectralBound.Markers
@@ -10,14 +11,19 @@ import OAI.NumberTheory.Beal.NeutralSubstitution
 import OAI.NumberTheory.Beal.PrimeEstimate.Main
 import OAI.NumberTheory.Beal.JetBounds.LocalJets
 import OAI.NumberTheory.Beal.Calibration.Calibrate
+
 noncomputable section
+
 namespace OAI.NumberTheory.Beal.SpectralBound
+
 open Calibration Spectral ProbeCalculus WindowPrice Cone Profile
 open NumberField OAI.NumberTheory.Transcendence.Arith
 open scoped Classical BigOperators
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type} [Fintype A]
 variable {S : State s q A} {v : FinPlace K}
 variable {z : Scene s} {m : ℕ} {H : ℝ}
+
 private theorem slot_request (hr : Ready z S m H) {L : ScaledModel v S.κ} {W : World L.series}
     {x : W.Val (fun _ => S.P.Assign)} {r : ℝ} (hr0 : 0 < r)
     (hx : W.Sees (((S.neutralTest z.U).scale r).read L) x) (j : A × Fin q) (τ : Gal(K/ℚ)) :
@@ -45,6 +51,7 @@ private theorem supply (hr : Ready z S m H) (v : FinPlace K) :
   exact hs.sub (.exact ht)
 
 variable [IsGalois ℚ K] [JetAPI K] [Profiles]
+
 private theorem record [Nonempty A] (P : System K) (hz : Prepared z) (hr : Ready z S m H)
     (rule : NeutralSubstitution.Rule P s) :
     Record z S m H P.C (fun v => P.W v S.κ) where
@@ -88,9 +95,11 @@ public theorem source (P : System K) (s : Input K) (rule : NeutralSubstitution.R
     Source s P.C := by
   obtain ⟨z,hz⟩ := exists_prepared s
   exact ⟨z, fun S m H hr => ⟨_, record P hz hr rule⟩⟩
+
 end OAI.NumberTheory.Beal.SpectralBound
 
 namespace OAI.NumberTheory.Beal.Spectral
+
 public theorem inequality (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.NoCrossing) :
     SpectralInequality := by
   intro K _ _ _ _ s
@@ -103,4 +112,5 @@ public theorem inequality (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.N
   have := Jets.jets K
   have h := SpectralBound.source P s (NeutralSubstitution.rule PrimeEstimate.result P s)
   exact SpectralBound.bound PrimeEstimate.result h (Calibration.calibrate s P)
+
 end OAI.NumberTheory.Beal.Spectral

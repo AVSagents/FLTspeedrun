@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Spectral
 
 /-!
@@ -7,24 +8,35 @@ Basic lemmas on spectral input data (`OAI.NumberTheory.Beal.Spectral`).
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Spectral
+
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter Function
 open scoped Matrix
+
 variable {K : Type} [Field K] [NumberField K]
+
 namespace Flag
+
 variable (F : Flag)
+
 section Map
 variable {R S : Type*}
+
 theorem map_pivot [Ring R] [Ring S] (f : R →+* S) (z : Fin 2 → R) :
     f (F.pivot z) = F.pivot (fun i ↦ f (z i)) := by simp [pivot]
+
 theorem map_cross [Ring R] [Ring S] (f : R →+* S) (z : Fin 2 → R) :
     f (F.cross z) = F.cross (fun i ↦ f (z i)) := by simp [cross]
+
 theorem map_slope [Field R] [Field S] (f : R →+* S) (z : Fin 2 → R) :
     f (F.slope z) = F.slope (fun i ↦ f (z i)) := by
   rw [slope, map_div₀, map_cross, map_pivot, slope]
+
 end Map
 
 section Coords
+
 variable {R : Type*} [CommRing R] (a b : R)
+
 theorem det_cast : (F.α 0 : R) * F.β 1 - F.α 1 * F.β 0 = 1 := by
   have h := F.det
   rw [Matrix.det_fin_two] at h
@@ -48,6 +60,7 @@ theorem pivot_smul (z : Fin 2 → R) : F.pivot (a • z) = a * F.pivot z := by
 theorem cross_smul (z : Fin 2 → R) : F.cross (a • z) = a * F.cross z := by
   simp only [cross, Pi.smul_apply, smul_eq_mul]
   ring
+
 end Coords
 
 theorem slope_smul {E : Type*} [Field E] (z : Fin 2 → E) {a : E} (ha : a ≠ 0) :
@@ -65,6 +78,7 @@ theorem Fits.smul {v : FinPlace K} {z : Fin 2 → K} {F : Flag}
 
 theorem Null.psi_eq_zero {F : Flag} (h : F.Null) (band : Band) :
     F.psi band = 0 := by simp [psi, h.1, h.2.1, h.2.2]
+
 end Flag
 
 theorem max_abv_pos (v : FinPlace K) {z : Fin 2 → K} (hz : z ≠ 0) :
@@ -92,6 +106,7 @@ theorem finite_delta (z : Fin 2 → K) : HasFiniteSupport (fun v ↦ delta v z) 
   eventually_cofinite.mp (eventually_delta z)
 
 namespace Flag
+
 private theorem abv_int_mul_le (v : FinPlace K) (x : K) (i : ℤ) : v.abv (x * i) ≤ v.abv x := by
   rw [map_mul]
   exact mul_le_of_le_one_right (v.abv.nonneg _)
@@ -119,6 +134,7 @@ theorem max_abv_eq (F : Flag) (v : FinPlace K) (z : Fin 2 → K) :
   exact le_antisymm (max_le (h 0) (h 1)) (max_le (F.abv_pivot_le ..) (F.abv_cross_le ..))
 
 variable {F : Flag} {v : FinPlace K} {z : Fin 2 → K}
+
 private theorem vBound_iff {p : Nat.Primes} {E : Type*} [Norm E] {x : E} {e : ℝ} :
     VBound p.val x (e / log p.val) ↔ ‖x‖ ≤ exp (-e) := by
   have hp : 1 < (p.val : ℝ) := by exact_mod_cast p.property.one_lt
@@ -130,25 +146,34 @@ theorem Fits.abv_slope (h : F.Fits v z) : v.abv (F.slope z) ≤ exp (-F.c) := by
 
 theorem Fits.der_slope (h : F.Fits v z) (j : Jet v.resPrime.val) :
     ‖j.D (v.embedding (F.slope z))‖ ≤ exp (-F.d) := (vBound_iff (p := v.resPrime)).mp (h.2.der _)
+
 theorem Fits.abv_cross (h : F.Fits v z) : v.abv (F.cross z) ≤ exp (-F.c) * v.abv (F.pivot z) :=
   (div_le_iff₀ (v.abv.pos h.1)).mp (by simpa [slope] using h.abv_slope)
+
 theorem Fits.delta_eq (h : F.Fits v z) : delta v z = -log (v.abv (F.pivot z)) := by
   rw [delta, F.max_abv_eq, max_eq_left]
   exact h.abv_cross.trans (mul_le_of_le_one_left (v.abv.nonneg _)
     (exp_le_one_iff.mpr (neg_nonpos.mpr F.c_nonneg)))
+
 end Flag
 
 namespace Input
+
 variable (s : Input K)
+
 theorem finite_δ : HasFiniteSupport s.δ := finite_delta _
+
 theorem finite_w : HasFiniteSupport (fun v ↦ (s.flag v).w) := s.finite.subset fun _ hv hn ↦ hv hn.1
+
 theorem finite_psi : HasFiniteSupport (fun v ↦ (s.flag v).psi s.band) :=
   s.finite.subset fun _ hv hn ↦ hv (hn.psi_eq_zero s.band)
+
 theorem exists_bound_w : ∃ t, ∀ v, (s.flag v).w ≤ t := by
   obtain ⟨t, ht⟩ := ((s.finite.image (fun v ↦ (s.flag v).w)).insert 0).bddAbove
   refine ⟨t, fun v ↦ ht ?_⟩
   by_cases hv : (s.flag v).Null
   · exact Or.inl hv.1
   · exact Or.inr ⟨v, hv, rfl⟩
+
 end Input
 end OAI.NumberTheory.Beal.Spectral

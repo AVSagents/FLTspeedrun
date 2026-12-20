@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cut
 public import OAI.SetTheory.CountableIncompleteness
 public import OAI.NumberTheory.Beal.Residue
@@ -8,10 +9,13 @@ public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus
+
 open Cone Filter NumberField
 open OAI.SetTheory (not_countableInterFilter_iff_exists_tendsto_atTop)
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 variable {K : Type} [Field K]
+
 /-- Supply predicate for a residue or exact sector tap: all finite additive
 images killing the modulus have the corresponding mask. Includes typing
 and tap at zero. Modulus zero denotes an exact tap. -/
@@ -24,6 +28,7 @@ structure World.HasTapMod (W : World L) (c : Cut) (d : ℝ) (m : ℕ)
     W.Has (Probe.mask (I := c.I) c.J 0 (up d)) (fun i w => φ i (x i w))
 
 namespace SectorTap
+
 /-- Positive moduli to realize exact taps. -/
 def seq (u : Ultrafilter ι) (i : ι) : ℕ := by
   classical
@@ -41,11 +46,14 @@ theorem seq_tendsto [Fact (¬ CountableInterFilter u.toFilter)] : Tendsto (seq u
   have hf := (not_countableInterFilter_iff_exists_tendsto_atTop u).mp h
   refine tendsto_atTop_mono ?_ hf.choose_spec
   simp [seq, h]
+
 end SectorTap
 
 namespace Read
+
 variable [NumberField K]
 variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
+
 /-- Tap `x` across `c.J` at depth `d`, modulo `m`; `m = 0` denotes an exact tap.
 The specification assumes `A.Typed c.I x` (and countable incompleteness of `u` for exact taps). -/
 def tapMod (c : Cut) (d : ℝ) (m : ℕ) (x : X → 𝓞 K) : Read L (fun _ => A) :=
@@ -64,15 +72,20 @@ theorem tapMod_exact (c : Cut) (d : ℝ) (x : X → 𝓞 K) :
     (tapMod c d 0 x : Read L (fun _ => A)) =
       (Probe.mask (I := c.I) c.J 0 (up d)).read (fun i y => modO (SectorTap.seq u i) (x y)) := by
   rw [tapMod, dite_eq_left rfl]
+
 end Read
+
 end OAI.NumberTheory.Beal.ProbeCalculus
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus.World
+
 open Cone Filter NumberField
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {W : World L}
 variable {K : Type} [Field K]
 variable {c : Cut} {d e : ℝ} {m n : ℕ}
 variable {x y : W.Val (fun _ => 𝓞 K)}
+
 theorem hasTapMod_const (W : World L) (c : Cut) (d : ℝ) (m : ℕ) (x : ι → 𝓞 K) :
     W.HasTapMod c d m (fun i _ => x i) where
   typed := typed_const ..
@@ -81,6 +94,7 @@ theorem hasTapMod_const (W : World L) (c : Cut) (d : ℝ) (m : ℕ) (x : ι → 
 
 @[simp] theorem hasTapMod_zero : W.HasTapMod c d m (0 : W.Val (fun _ => 𝓞 K)) :=
   hasTapMod_const _ _ _ _ 0
+
 theorem HasTapMod.congr (hx : W.HasTapMod c d m x) (h : ∀ᶠ i in u, x i = y i) :
     W.HasTapMod c d m y where
   typed := hx.typed.congr h
@@ -122,10 +136,13 @@ theorem HasTapMod.map {K' : Type} [Field K'] (hx : W.HasTapMod c d m x) (f : ι 
 
 theorem HasTapMod.neg (hx : W.HasTapMod c d m x) : W.HasTapMod c d m (-x) :=
   hx.map fun _ => -AddMonoidHom.id _
+
 theorem HasTapMod.sub (hx : W.HasTapMod c d m x) (hy : W.HasTapMod c d m y) :
     W.HasTapMod c d m (x - y) := sub_eq_add_neg x y ▸ hx.add hy.neg
+
 theorem HasTapMod.mul_left (hx : W.HasTapMod c d m x) (a : 𝓞 K) :
     W.HasTapMod c d m (fun i w => a * x i w) := hx.map fun _ => AddMonoidHom.mulLeft a
+
 theorem hasTapMod_sum {κ : Type*} {x : κ → W.Val (fun _ => 𝓞 K)} {s : Finset κ}
     (h : ∀ j ∈ s, W.HasTapMod c d m (x j)) : W.HasTapMod c d m (∑ j ∈ s, x j) := by
   classical
@@ -178,7 +195,9 @@ theorem HasTapMod.of_mul [NumberField K] {a : 𝓞 K}
     rw [← nsmul_eq_mul, map_nsmul, card_nsmul_eq_zero']
 
 section
+
 variable [NumberField K] [NeZero m]
+
 theorem HasTapMod.send_mod (hx : W.HasTapMod c d m x) :
     W.Has (Probe.mask (I := c.I) c.J 0 (up d)) (fun i w => modO m (x i w)) :=
   hx.send (fun _ => (modO m).toAddMonoidHom) (by simp)
@@ -191,6 +210,7 @@ theorem hasTapMod_iff_mod (ht : W.Typed c.I x) (hf : W.At 0 x) :
   intro i z hz
   obtain ⟨t, rfl⟩ := modO_eq_zero.mp hz
   rw [← nsmul_eq_mul, hφ]
+
 end
 
 theorem hasTapMod_of_at (ht : W.Typed c.I x) (hf : W.At 0 x)
@@ -207,6 +227,7 @@ theorem hasTapMod_of_at (ht : W.Typed c.I x) (hf : W.At 0 x)
 
 theorem hasTapMod_of_nonpos (ht : W.Typed c.I x) (hf : W.At 0 x) (hd : d ≤ 0) :
     W.HasTapMod c d m x := hasTapMod_of_at ht hf hf (by simp [hd])
+
 theorem at_of_mask {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddCommGroup (G i)]
     {x : W.Val G} {I J : Sector} {a b : Plane} (h : J ≤ I) (ht : W.Typed J x)
     (hx : W.Has (Probe.mask (I := I) J a b) x) : W.At b x := by
@@ -223,8 +244,10 @@ theorem Has.change_focus {G : ι → Type} [∀ i, Finite (G i)] [∀ i, AddComm
   exact le_sup_left
 
 section
+
 variable [NumberField K] {X : Type} [Finite X] [Nonempty X] {A : Env X}
 variable {z : W.Val (fun _ => X)} {f : X → 𝓞 K}
+
 theorem sees_tapMod_ne_zero [NeZero m] (hf : A.Typed c.I f) :
     W.Sees (Read.tapMod (A := A) c d m f) z ↔
       W.Assigns (fun _ => A) z ∧ W.HasTapMod c d m (fun i w => f (z i w)) := by
@@ -240,5 +263,7 @@ theorem sees_tapMod_of (hf : A.Typed c.I f)
     exact ⟨hz, h.send_exact fun i => (modO (SectorTap.seq u i)).toAddMonoidHom⟩
   · have : NeZero m := ⟨hm⟩
     exact (sees_tapMod_ne_zero hf).mpr ⟨hz, h⟩
+
 end
+
 end OAI.NumberTheory.Beal.ProbeCalculus.World

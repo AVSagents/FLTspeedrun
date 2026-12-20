@@ -1,14 +1,20 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cyclic.Directions
 public import OAI.NumberTheory.Beal.WeightedSum
 import Mathlib.Analysis.Real.Pi.Bounds
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.Cyclic.Bridge
+
 open Spectral Weighted NumberField OAI.NumberTheory.Transcendence.Arith
 open Filter Topology Real Shape
 open scoped ComplexConjugate Matrix BigOperators
 variable {K : Type} [Field K] [NumberField K]
+
 section
+
 def size (σ : K →+* ℂ) (y : Fin 2 → K) : ℝ := Q (fun i ↦ σ (y i))
 
 omit [NumberField K] in
@@ -25,6 +31,7 @@ lemma size_smul (σ : K →+* ℂ) (a : K) (y : Fin 2 → K) : size σ (a • y)
 /-- Double logarithmic height with chosen metric. -/
 def ht (y : Fin 2 → K) : ℝ :=
   (𝔼 σ : K →+* ℂ, log (size σ y)) - 2 * wsum (fun v ↦ delta v y)
+
 lemma ht_smul {a : K} (ha : a ≠ 0) {y : Fin 2 → K} (hy : y ≠ 0) :
     ht (a • y) = ht y := by
   have he (σ : K →+* ℂ) : log (size σ (a • y)) =
@@ -36,9 +43,10 @@ lemma ht_smul {a : K} (ha : a ≠ 0) {y : Fin 2 → K} (hy : y ≠ 0) :
   unfold ht
   rw [(hd.congr (fun v ↦ (delta_smul v hy ha).symm)).eq]
   simp only [he, Finset.expect_add_distrib, ← Finset.mul_expect]
-  ring
+  rw [mul_add, add_sub_add_left_eq_sub]
 
 open scoped nonZeroDivisors
+
 /-- For rational fourth powers, all the possible conjugates have the same norm. -/
 structure Framed (y : Fin 2 → K) (L : ℝ) : Prop where
   ne_zero : y ≠ 0
@@ -47,9 +55,12 @@ structure Framed (y : Fin 2 → K) (L : ℝ) : Prop where
     ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4
 
 variable {ι : Type} [Fintype ι]
+
 private def lift (x : Fin 2 → 𝓞 K) : Fin 2 → K := fun i ↦ x i
+
 private def orbit (v : ι → Fin 2 → 𝓞 K) (i : ι) : Prop :=
   ∀ τ : Gal(K/ℚ), ∃ j, ∀ k, (v j k : K) = τ (v i k)
+
 private theorem clear_denoms {κ : Type} [Finite κ] (u : κ → K) :
     ∃ d : ℤ, d ≠ 0 ∧ ∃ v : κ → 𝓞 K, ∀ i, v i = d * u i := by
   obtain ⟨⟨b, d, hd, hb⟩, hi⟩ := IsLocalization.exist_integer_multiples_of_finite
@@ -60,14 +71,20 @@ private theorem clear_denoms {κ : Type} [Finite κ] (u : κ → K) :
   simpa [Algebra.smul_def] using hv i
 
 private def outer (σ : K →+* ℂ) (y : Fin 2 → K) (r t : Fin 2) : ℂ := conj (σ (y r)) * σ (y t)
+
 private def gram (σ : K →+* ℂ) (v : ι → Fin 2 → 𝓞 K) : Matrix (Fin 2) (Fin 2) ℂ :=
   1 + Matrix.of (fun r t ↦ ∑ j, outer σ (lift (v j)) r t)
+
 private abbrev J := Bool × Bool × Bool
+
+-- Enumerate the rotation of z first, then the sign of z, then the sign of w.
+-- This order makes the cancellations in sum_rows occur in consecutive pairs.
 private def rows (w z : K) (j : J) :=
-  let a := bif j.2.2 then w*z else z
-  row (bif j.1 then -w else w) (bif j.2.1 then -a else a)
+  let a := bif j.1 then w*z else z
+  row (bif j.2.2 then -w else w) (bif j.2.1 then -a else a)
 
 private def base : J := (false, false, false)
+
 private lemma closed {w z : K} (hw : Root w) (hz : ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4) (τ : Gal(K/ℚ)) :
     ∃ j, ∀ k, rows w z j k = τ (row w z k) := by
   have sign (x t : K) (h : x^2 = t^2) : ∃ b : Bool, (bif b then -x else x) = t :=
@@ -79,20 +96,40 @@ private lemma closed {w z : K} (hw : Root w) (hz : ∀ τ : Gal(K/ℚ), (τ z)^4
   obtain ⟨c,hc⟩ : ∃ c : Bool, (bif c then w*z else z)^2 = (τ z)^2 :=
     Bool.exists_bool.mpr (h.imp Eq.symm fun he ↦ by simp [mul_pow, hw', he])
   obtain ⟨d,hd⟩ := sign _ _ hc
-  exact ⟨(b,d,c), fun k ↦ by simp only [rows, hb, hd]; exact (map_row τ.toRingHom _ _ _).symm⟩
+  exact ⟨(c,d,b), fun k ↦ by simp only [rows, hb, hd]; exact (map_row τ.toRingHom _ _ _).symm⟩
 
 omit [NumberField K] in
 private lemma sum_rows (σ : K →+* ℂ) {w : K} (hw : Root w) (z : K) (r t : Fin 2) :
     ∑ j, outer σ (rows w z j) r t =
       4 * (size σ (row w z) : ℂ) * (1 : Matrix (Fin 2) (Fin 2) ℂ) r t := by
-  have hc : conj (σ w) = -σ w := (hw.map σ).conj
-  have he : σ w ^ 2 = -1 := hw.map σ
-  simp only [size, map_row, Q_row (hw.map σ), Complex.ofReal_mul,
-    Complex.ofReal_ofNat, Complex.ofReal_add, Complex.ofReal_one, Complex.ofReal_pow,
-    ← Complex.conj_mul', Fintype.sum_prod_type, Fintype.sum_bool]
-  fin_cases r <;> fin_cases t <;>
-    simp [outer, rows, row, hc] <;> ring_nf <;>
-    simp [he, show σ w ^ 4 = 1 by linear_combination (σ w ^ 2 - 1) * he] <;> ring
+  have hw' : ‖σ w‖^2 = 1 := by
+    rw [← norm_pow, show σ w ^ 2 = -1 from hw.map σ, norm_neg, norm_one]
+
+  -- Changing the sign of w negates exactly one coordinate. Thus the two
+  -- outer products cancel off the diagonal and add on it.
+  have signs (x : K) :
+      outer σ (row (-w) x) r t + outer σ (row w x) r t =
+      2 * ((‖σ (row w x r)‖^2 : ℝ) : ℂ) * (1 : Matrix (Fin 2) (Fin 2) ℂ) r t := by
+    have first : row (-w) x 0 = row w x 0 := rfl
+    have second : row (-w) x 1 = -row w x 1 := by simp [row, add_comm]
+    fin_cases r <;> fin_cases t <;> simp [outer, first, second, Complex.conj_mul', two_mul]
+
+  -- Changing the sign of x swaps the squared coordinate norms.
+  have diag (x : K) : ‖σ (row w (-x) r)‖^2 + ‖σ (row w x r)‖^2 = size σ (row w x) := by
+    fin_cases r <;>
+      simp only [size, Q, row, Matrix.cons_val_zero, Matrix.cons_val_one, ← mul_one_add] <;>
+      simp [mul_pow, hw', ← sub_eq_add_neg, add_comm]
+
+  have pair (x : K) :
+      outer σ (row (-w) (-x)) r t + outer σ (row w (-x)) r t +
+        (outer σ (row (-w) x) r t + outer σ (row w x) r t) =
+      2 * (size σ (row w x) : ℂ) * (1 : Matrix (Fin 2) (Fin 2) ℂ) r t := by
+    rw [signs, signs, ← add_mul, ← mul_add, ← Complex.ofReal_add, diag]
+
+  have rot : size σ (row w (w*z)) = size σ (row w z) := by
+    simp only [size, map_row, Q_row (hw.map σ), map_mul, norm_mul, mul_pow, hw', one_mul]
+  simp only [Fintype.sum_prod_type, Fintype.sum_bool, rows, Bool.cond_true, Bool.cond_false]
+  rw [pair, pair, rot, ← add_mul, ← add_mul, show (2:ℂ) + 2 = 4 by norm_num]
 
 /-- A single common denominator preserves the exact Gram identity. -/
 private lemma frame {w : K} (hw : Root w) (z : K) (hz : ∀ τ : Gal(K/ℚ), (τ z)^4 = z^4) :
@@ -116,20 +153,26 @@ private lemma frame {w : K} (hw : Root w) (z : K) (hz : ∀ τ : Gal(K/ℚ), (τ
   · simp only [a, size, map_row, Q_row (hw.map σ), map_mul, map_intCast,
       map_ofNat, norm_mul, Complex.norm_ofNat, Complex.norm_intCast, mul_pow]
     have hd' : (1 : ℝ) ≤ |(d:ℝ)| := by exact_mod_cast Int.one_le_abs hd
-    nlinarith [sq_nonneg ‖σ z‖, mul_nonneg (sq_nonneg |(d:ℝ)|) (sq_nonneg ‖σ z‖)]
+    -- The factor 32 alone more than covers the required norm threshold.
+    refine (show (1000:ℝ) ≤ 32^2 * 1 * (2 * (1 + 0)) by norm_num).trans ?_
+    gcongr
+    · exact one_le_pow₀ hd'
+    · exact sq_nonneg _
   · ext r t
     have h (j : J) : outer σ (lift (u j)) r t = (‖σ a‖:ℂ)^2 * outer σ (rows w z j) r t := by
       rw [← Complex.conj_mul']
       simp only [outer, lift, hu, map_mul]
-      ring
+      exact mul_mul_mul_comm _ _ _ _
     simp only [gram, Matrix.add_apply, Matrix.of_apply, h, ← Finset.mul_sum,
       sum_rows σ hw, Matrix.smul_apply, smul_eq_mul]
     push_cast
-    ring
+    rw [add_mul, one_mul, mul_assoc (4:ℂ), mul_left_comm _ 4, mul_assoc, mul_assoc]
 
 private def rebate (y : Fin 2 → K) (σ : K →+* ℂ) (M : Matrix (Fin 2) (Fin 2) ℂ) : ℝ :=
   log ‖M.det‖ / 2 - log (size σ y)
+
 private def charge (band : Band) (F : Flag) (c : ℝ) : ℝ := F.psi band - F.w * c
+
 private lemma input_le (b : Input K) (hb : b.Bound) :
     wsum (fun v ↦ charge b.band (b.flag v) (b.S v)) ≤
       b.band.width * (ht (lift b.x) + (𝔼 σ, rebate (lift b.x) σ (b.Xi σ))
@@ -139,7 +182,7 @@ private lemma input_le (b : Input K) (hb : b.Bound) :
   have h := hc.add ((total_wsum b.finite_δ).mul (2 * b.band.width))
   have he (v) : charge b.band (b.flag v) (b.S v) + 2 * b.band.width * b.δ v =
       (b.flag v).psi b.band + 2 * b.band.width * b.δ v - (b.flag v).w * b.S v := by
-    unfold charge; ring
+    exact sub_add_eq_add_sub _ _ _
   have he' := (h.congr he).eq
   rw [wsum] at he'
   rw [Input.Bound, he'] at hb
@@ -197,7 +240,8 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
   have h := padded_le hsi band narrow F u base hstable hf ho hn (by
     rw [hu]; exact fun v ↦ (hfits v).smul ha)
   have fee (v : FinPlace K) (σ : K →+* ℂ) : (F v).fee (gram σ u) = penalty (F v) := by
-    rw [(hg σ).2, scalar_fee _ (by linarith only [(hg σ).1])]
+    have hp := size_pos σ hn
+    rw [(hg σ).2, scalar_fee _ (by positivity)]
   simp only [fee, Finset.expect_const Finset.univ_nonempty, hu, ht_smul ha hne] at h
   apply h.trans
   have hb := band.width_pos
@@ -205,7 +249,7 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
     refine Finset.expect_le Finset.univ_nonempty fun σ _ => ?_
     let H := size σ (lift (u base))
     have hH : 1000 ≤ H := (hg σ).1
-    have hp : 0 < H := by linarith
+    have hp : 0 < H := size_pos σ hn
     have hp' : 0 < 1 + 4*H := by positivity
     rw [rebate, ← hu, (hg σ).2, Matrix.det_smul, Matrix.det_one, mul_one, norm_pow,
       log_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hp', Fintype.card_fin]
@@ -213,14 +257,18 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
     rw [Nat.cast_ofNat, mul_div_cancel_left₀ _ (by norm_num : (2:ℝ) ≠ 0), ← log_div hp'.ne' hp.ne']
     exact log_le_log (by positivity) ((div_le_iff₀ hp).mpr (by linarith))
   gcongr
+
 end
 
 section
+
 private lemma log_lower : 3.65 ≤ 2 * log (2 * π) := by
   have cmp := log_le_sub_one_of_pos (show (0:ℝ) < 2^5 / (2*π)^2 by positivity)
   have bound : (2:ℝ)^5 / (2*π)^2 ≤ 0.812 := by
     rw [div_le_iff₀ (by positivity)]
-    nlinarith [pi_gt_d2]
+    refine (show (2:ℝ)^5 ≤ 0.812 * (2 * 3.14)^2 by norm_num).trans ?_
+    gcongr
+    exact pi_gt_d2.le
   rw [log_div (by positivity) (by positivity), log_pow, log_pow] at cmp
   linarith only [cmp, bound, log_two_gt_d9]
 
@@ -237,6 +285,7 @@ private def depth (A : Flag) (y : Fin 2 → K) (v : FinPlace K) : ℝ :=
   -log (v.abv (A.cross y)) - delta v y
 
 variable {y : Fin 2 → K}
+
 private lemma total_depth (A : Flag) (hA : A.cross y ≠ 0) (hy : y ≠ 0) :
     ∃ D, Weighted.Total (depth A y) D ∧ D ≤ ht y / 2 + penalty A := by
   refine ⟨_, (total_log (A.cross y)).neg.sub (total_wsum (finite_delta y)), ?_⟩
@@ -246,12 +295,15 @@ private lemma total_depth (A : Flag) (hA : A.cross y ≠ 0) (hy : y ≠ 0) :
       exact wedge_le (fun i ↦ A.α i) (fun i ↦ σ (y i))
     have hl := log_le_log (pow_pos (norm_pos_iff.mpr ((map_ne_zero σ).mpr hA)) 2) hw
     rw [log_pow, log_mul (Q_pos A.α_ne_zero).ne' (size_pos σ hy).ne'] at hl
-    grind [penalty_eq, Nat.cast_ofNat]
+    rw [Nat.cast_ofNat] at hl
+    rw [penalty_eq, ← add_div, le_div_iff₀ zero_lt_two, mul_comm, add_comm]
+    exact hl
   have he := Finset.expect_le_expect (s := Finset.univ) (fun σ _ ↦ h σ)
   rw [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty,
     ← Finset.expect_div] at he
-  unfold ht
-  linarith only [he]
+  rw [ht, neg_neg, sub_div, mul_div_cancel_left₀ _ (two_ne_zero : (2:ℝ) ≠ 0),
+    sub_add_eq_add_sub]
+  exact sub_le_sub_right he _
 
 private lemma depth_ge (A B : Flag) (hA : A.cross y ≠ 0)
     {z : Fin 2 → K} (hz : z ≠ 0) (ha : A.cross z = 0) (hb : B.cross z = 0)
@@ -283,15 +335,18 @@ structure Admissible (q : ℝ) (hq : 1 < q)
   finite : ∀ᶠ v in cofinite, (F v).Null
 
 namespace Admissible
+
 variable {q : ℝ} {hq : 1 < q} {F : FinPlace K → Flag} {g : FinPlace K → ℝ}
+
 private lemma exp_factor {H σ : ℝ} (hH : 8 ≤ H) (hσ : 0 ≤ σ) :
     exp (-σ / 2) * (H / 2 + σ) ≤ H / 2 := by
-  have hH' : 4 ≤ H := by linarith
-  have hH'' : 0 ≤ H := by linarith
+  have hH' : 4 ≤ H := le_trans (by norm_num) hH
+  have hH'' : 0 ≤ H := le_trans (by norm_num) hH
   rw [neg_div, exp_neg, inv_mul_le_iff₀ (exp_pos _)]
   linear_combination (σ / 4) * hH' + (H / 2) * add_one_le_exp (σ / 2)
 
 open scoped Classical
+
 private lemma line_le (h : Admissible q hq y F g) (hy : y ≠ 0) {H : ℝ} (hH : 8 ≤ H) (hh : ht y ≤ H)
     (z : Fin 2 → K) (hz : z ≠ 0) :
     ∃ l ≤ sqrt q * (H / 2), Weighted.Total
@@ -304,7 +359,7 @@ private lemma line_le (h : Admissible q hq y F g) (hy : y ≠ 0) {H : ℝ} (hH :
   let S : Set (FinPlace K) := {v | (F v).cross z = 0 ∧ 0 < (F v).w}
   have ho (v) (hv : v ∉ S) : f v ≤ 0 := by grind
   by_cases hem : ¬S.Nonempty
-  · have hH' : 0 ≤ H := by linarith
+  · have hH' : 0 ≤ H := le_trans (by norm_num) hH
     exact (ht.le total_zero (fun v ↦ ho v (fun hv ↦ hem ⟨v, hv⟩))).trans (by positivity)
   have hf : S.Finite := (eventually_cofinite.mp h.finite).subset (fun v hv hn ↦ hv.2.ne' hn.1)
   obtain ⟨w, ⟨hw, hp⟩, hw'⟩ := Set.exists_min_image S (fun v ↦ penalty (F v)) hf (not_not.mp hem)
@@ -330,7 +385,10 @@ private lemma stable_of_large (h : Admissible q hq y F g) (hy : y ≠ 0)
     {H W : ℝ} (hH : 8 ≤ H) (hh : ht y ≤ H) (hw : Weighted.Total (fun v ↦ (F v).w) W)
     (hl : sqrt q * H + 2 * (q - 1) < W) : Stable (freq q hq) F := by
   refine ⟨W / 2 - sqrt q * (H / 2), ?_, fun z hz ↦ ?_⟩
-  · rw [width_eq]; linarith only [hl]
+  · rw [width_eq, ← mul_div_assoc, ← sub_div, gt_iff_lt,
+      lt_div_iff₀ (show (0:ℝ) < 2 by norm_num), lt_sub_iff_add_lt,
+      mul_comm (q - 1), add_comm]
+    exact hl
   obtain ⟨l, hle, ht⟩ := h.line_le hy hH hh z hz
   apply (sub_le_sub_left hle (W / 2)).trans
   apply le_of_eq
@@ -340,11 +398,12 @@ private lemma stable_of_large (h : Admissible q hq y F g) (hy : y ≠ 0)
 private lemma small_bound {q H W : ℝ} (hq : 1 < q) (hH : 8 ≤ H)
     (hW : W ≤ sqrt q * H + 2 * (q - 1)) : 2 * (1 - 1 / sqrt q) * W ≤ (q - 1) * H := by
   obtain ⟨r, hr, hr', hrq⟩ : ∃ r : ℝ, r = sqrt q ∧ 1 < r ∧ q = r^2 :=
-    ⟨_, rfl, (lt_sqrt zero_le_one).mpr (by linarith), (sq_sqrt (by linarith)).symm⟩
-  have hr0 : 0 < r := by linarith
+    ⟨_, rfl, (lt_sqrt zero_le_one).mpr (by simpa using hq),
+      (sq_sqrt (zero_le_one.trans hq.le)).symm⟩
+  have hr0 : 0 < r := zero_lt_one.trans hr'
   rw [← hr, hrq] at hW ⊢
   rw [one_sub_div hr0.ne', ← mul_div_assoc, div_mul_eq_mul_div, div_le_iff₀ hr0]
-  have : 0 < r - 1 := by linarith
+  have : 0 < r - 1 := sub_pos.mpr hr'
   linear_combination 2 * (r - 1) * hW + (r - 1)^2 * r * hH + 4 * (r - 1)^2 * hr'.le
 
 /-- Global bound for admissible frame data with no stability hypothesis. -/
@@ -372,19 +431,25 @@ theorem bound [IsGalois ℚ K] [IsTotallyComplex K]
   · filter_upwards [h.finite] with v hv
     simp [hv.1, hv.psi_eq_zero]
   · apply mul_le_mul_of_nonneg_left _ hq'.le
-    linear_combination hh + budget_lower hq + le_max_right 0 (log L + budget q)
+    rw [add_assoc (ht y + log L), add_assoc]
+    exact add_le_add hh ((add_le_add le_rfl (budget_lower hq)).trans (le_max_right ..))
+
 end Admissible
+
 end
 
 private def lp (v : FinPlace K) := log v.resPrime.val
+
 private lemma lp_pos (v : FinPlace K) : 0 < lp v :=
   log_pos (by exact_mod_cast v.resPrime.property.one_lt)
+
 private lemma total_primes (K : Type) [Field K] [NumberField K]
     {g : Nat.Primes → ℝ} (hg : g.HasFiniteSupport) :
     Weighted.Total (fun v : FinPlace K ↦ g v.resPrime * lp v) (primeSum g) :=
   total_resPrime K (hg.mul_left (fun p ↦ log p.val))
 
 variable {w z : K} {X Y : ℤ} {A q : ℝ}
+
 private def corr (w z : K) (v : FinPlace K) : ℝ := Shape.corr (v.embedding w) (v.embedding z)
 
 /-- For the primitive pair X,Y, the height correction at every finite place
@@ -404,7 +469,9 @@ private lemma finite_eq (hy : Y ≠ 0) (hz : z^4 * Y = (X:K))
     log_one, Nat.cast_ofNat] at hl
   rw [corr, Shape.corr, ← map_row, ← map_row]
   simp only [v.norm_embedding, Spectral.delta]
-  linear_combination -hl / 2
+  rw [eq_neg_of_add_eq_zero_right hl, neg_div, sub_neg_eq_add,
+    show (4:ℝ) = 2 * 2 by norm_num, mul_assoc, mul_div_cancel_left₀ _ (by norm_num : (2:ℝ) ≠ 0),
+    ← mul_add, add_comm, sub_eq_add_neg]
 
 private lemma total_correction (hw : Root w) (hy : Y ≠ 0) (hz : z^4 * Y = (X:K))
     (hp : ∀ v : FinPlace K, max ‖v.embedding X‖ ‖v.embedding Y‖ = 1)
@@ -424,8 +491,9 @@ private lemma total_correction (hw : Root w) (hy : Y ≠ 0) (hz : z^4 * Y = (X:K
       log_sqrt hp'.le, add_comm (‖σ z‖^2), add_assoc]
   have h := Finset.expect_le Finset.univ_nonempty (fun σ _ ↦ he σ)
   rw [Finset.expect_add_distrib, ← Finset.expect_div] at h
-  unfold ht
-  linear_combination h
+  rw [ht, neg_div, sub_neg_eq_add, ← sub_sub, sub_right_comm (A + _),
+    sub_le_sub_iff_right, le_sub_iff_add_le, add_comm A]
+  exact h
 
 private lemma eventually_norm (x : K) (hx : x ≠ 0) :
     ∀ᶠ v : FinPlace K in cofinite, ‖v.embedding x‖ = 1 := by
@@ -450,6 +518,7 @@ private lemma single_bound [IsGalois ℚ K] [IsTotallyComplex K]
       (hw.map _) (by rw [map_pow])
       (by simpa using v.embedding.injective.ne h₁.1)
       (by simpa using v.embedding.injective.ne h₁.2) (hd v)
+  -- Choose a flag at each place, retaining the four conclusions of the local bridge.
   choose F hfits hc hn he using fun v ↦ (hh v).2
   have hf : ∀ᶠ v in cofinite, d v = 0 ∧ (F v).Null := by
     have ht : ∀ᶠ v : FinPlace K in cofinite, v.resPrime.val ≠ 2 := by
@@ -477,10 +546,17 @@ private lemma single_bound [IsGalois ℚ K] [IsTotallyComplex K]
   have hcle := hC.le ((total_primes K HasPrimeSum.two.fin).mul 2) fun v ↦
     mul_le_mul_of_nonneg_left (hh v).1 (by norm_num)
   rw [HasPrimeSum.two.eq] at hcle
-  have hH : 8 ≤ A + log 2 - C := by linarith only [hcle,hbig,log_two_lt_d9]
+  -- At most twice log 2 is deducted, leaving at least 9 - log 2.
+  have hH : 8 ≤ A + log 2 - C := by
+    have hlog : log 2 ≤ 1 := log_two_lt_d9.le.trans (by norm_num)
+    refine le_trans ?_ (sub_le_sub (add_le_add_left hbig _) hcle)
+    rw [two_mul, ← sub_sub, add_sub_cancel_right]
+    exact (show (8:ℝ) ≤ 9 - 1 by norm_num).trans (sub_le_sub_left hlog _)
   have hG := total_wsum' (f := fun v ↦ d v * lp v) (he'.mono fun v h ↦ by rw [h,zero_mul])
   refine ⟨_, hG, ?_⟩
-  linear_combination hF.bound hsi htop hfr hH hht (hG.sub hC)
+  have hbound := hF.bound hsi htop hfr hH hht (hG.sub hC)
+  rw [sub_add_eq_add_sub] at hbound
+  exact (sub_le_sub_iff_right C).mp hbound
 
 /-- A single fourth root and its rotation supply the two local tests. -/
 theorem field_bound [IsGalois ℚ K] [IsTotallyComplex K]
@@ -505,5 +581,8 @@ theorem field_bound [IsGalois ℚ K] [IsTotallyComplex K]
     (d := b) (fun v ↦ by rw [mul_pow, hw', neg_one_mul, map_neg]; exact hb v)
   have ht := ((total_primes K hg).mul 2).le (h₁.add h₂)
     (fun v ↦ by rw [← add_mul, ← mul_assoc]; exact mul_le_mul_of_nonneg_right (hs v) (lp_pos v).le)
-  linarith only [ht, ha, hb]
+  apply le_of_mul_le_mul_left _ (zero_lt_two : (0 : ℝ) < 2)
+  rw [two_mul (A + _ + _)]
+  exact ht.trans (add_le_add ha hb)
+
 end OAI.NumberTheory.Beal.Cyclic.Bridge

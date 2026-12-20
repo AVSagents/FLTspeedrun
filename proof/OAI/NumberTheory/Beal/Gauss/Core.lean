@@ -1,15 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.SpecialFunctions.Exp
 public import OAI.NumberTheory.Beal.Gauss.System
 public import OAI.NumberTheory.Beal.Mean.Refine
+
 @[expose] public noncomputable section
+
 /-!
 ## Monomials
 -/
 
 namespace OAI.NumberTheory.Beal.Gauss
+
 section
+
 variable {ν A B : Type}
+
 /-- Pairing of an exponent vector with weights or log radii. -/
 def wt (d : ν →₀ ℕ) : (ν → ℝ) →ₗ[ℝ] ℝ where
   toFun w := d.sum fun j n => n * w j
@@ -23,6 +29,7 @@ def wt (d : ν →₀ ℕ) : (ν → ℝ) →ₗ[ℝ] ℝ where
   fun_prop
 
 def mon [CommMonoid A] (d : ν →₀ ℕ) (x : ν → A) : A := d.prod fun j n => x j ^ n
+
 theorem mon_mul [CommMonoid A] (d : ν →₀ ℕ) (x y : ν → A) : mon d (x*y) = mon d x * mon d y := by
   simp only [mon, Finsupp.prod, Pi.mul_apply, mul_pow, Finset.prod_mul_distrib]
 
@@ -33,6 +40,7 @@ theorem mon_radius [CommMonoid A] {F : Type*} [FunLike F A ℝ] [MonoidHomClass 
 
 open MvPolynomial
 variable [CommSemiring A] [CommSemiring B]
+
 theorem expand {P : MvPolynomial ν A} {D : Finset (ν →₀ ℕ)}
     (h : P.support ⊆ D) (f : A →+* B) (x : ν → B) :
     eval₂Hom f x P = ∑ d : D, mon d.val x * f (P.coeff d.val) := by
@@ -40,12 +48,16 @@ theorem expand {P : MvPolynomial ν A} {D : Finset (ν →₀ ℕ)}
   rw [eval₂_eq, Finset.sum_subset h _, ← Finset.sum_attach]
   · exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
   · grind
+
 end
 
 section
+
 open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
+
 variable {A B : Type} [Field A] [Field B]
 variable {ν X : Type}
+
 def coeff (P : X → MvPolynomial ν A) (d : ν →₀ ℕ) : X → A := fun x => (P x).coeff d
 
 /-- A price on the arena is good if variables have the desired valuations
@@ -81,6 +93,7 @@ def Extending (a : Arena A B) : Prop :=
         (∀ x, p.av (a.emb x) = v x) ∧
         ∀ {X : Type} [Finite X] (L : Layout Plane X) (T : X → A),
           p.price.real L (a.emb ∘ T) = P.real L T
+
 end
 
 /-!
@@ -91,7 +104,9 @@ A Gauss system satisfying the product formula inequality for constant tensors.
 
 open Cone OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
 open OAI.NumberTheory.Transcendence.Arith
+
 variable {A B K : Type} [Field A] [Field B] [Field K] [NumberField K]
+
 /-- ℓ¹ archimedean bound for an ordinary tensor. -/
 def Arch {X : Type} [Fintype X] (i : K →+* A) (T : X → A) (M : (K →+* ℂ) → ℝ) :=
   ∀ σ : A →+* ℂ, ∑ x, ‖σ (T x)‖ ≤ Real.exp (M (σ.comp i))
@@ -103,6 +118,7 @@ def Dominates (a : Arena A B) (p : PriceAt B) (b : Arena A B) (q : PriceAt B) :=
     q.price.real L (b.emb ∘ T) ≤ p.price.real L (a.emb ∘ T)
 
 open scoped BigOperators
+
 structure Core {i : K →+* A} (S : System i) : Prop where
   cold_good : Good S.arena S.cold
   good {v t} (s : S.Ω v t) : Good S.arena (S.lab s)
@@ -121,4 +137,5 @@ structure Core {i : K →+* A} (S : System i) : Prop where
     ∑ v ∈ V, v.place.weight * S.mean v t (fun s =>
       S.cold.price.real L (S.arena.emb ∘ T) - (S.lab s).price.real L (S.arena.emb ∘ T)) ≤
       t * 𝔼 σ, M σ
+
 end OAI.NumberTheory.Beal.Gauss

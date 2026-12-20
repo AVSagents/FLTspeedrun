@@ -1,9 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 import OAI.NumberTheory.Transcendence.Arith.Place.Approx
 import Mathlib.NumberTheory.NumberField.Discriminant.Basic
+
 @[expose] public noncomputable section
+
 /-!
 # Weighted means over the places of a number field
 
@@ -12,22 +15,32 @@ We use the normalization in which every rational place has total weight one.
 -/
 
 namespace OAI.NumberTheory.Transcendence.Arith.Gauge
+
 section
+
 open Real Filter
 open scoped Classical
+
 variable {K : Type*} [Field K] [NumberField K]
+
 /-- A cost paid at infinity only. -/
 def arch (v : Place K) (c : ℝ) : ℝ := if v.IsInf then c else 0
+
 lemma arch_eq {v : Place K} (h : v.IsInf) (c : ℝ) : arch v c = c := ite_eq_left h
 lemma arch_eq_zero {v : Place K} (h : ¬v.IsInf) (c : ℝ) : arch v c = 0 := ite_eq_right h
+
 def mean (f : Place K → ℝ) : ℝ := ∑ᶠ v, v.weight * f v
+
 theorem mean_place (f : Place K → ℝ) : mean f = ∑ᶠ v, v.weight * f v := rfl
+
 def Light (f : Place K → ℝ) : Prop := Function.HasFiniteSupport f
+
 structure HasMean (f : Place K → ℝ) (m : ℝ) : Prop where
   light : Light f
   eq : mean f = m
 
 variable {f g : Place K → ℝ} {a b : ℝ}
+
 omit [NumberField K] in
 theorem light_iff_eventually : Light f ↔ ∀ᶠ v in cofinite, f v = 0 := Iff.rfl
 
@@ -36,11 +49,13 @@ theorem Light.hasFiniteSupport (hf : Light f) : Function.HasFiniteSupport f := h
 
 omit [NumberField K] in
 theorem Light.eventually (hf : Light f) : ∀ᶠ v in cofinite, f v = 0 := hf
+
 theorem Light.hasMean (hf : Light f) : HasMean f (mean f) := ⟨hf, rfl⟩
 
 omit [NumberField K] in
 theorem Light.neg (hf : Light f) : Light (fun v => -f v) :=
   hf.eventually.mono fun _ h => neg_eq_zero.mpr h
+
 theorem mean_neg (_hf : Light f) : mean (fun v => -f v) = -mean f := by
   simp only [mean, mul_neg, finsum_neg_distrib]
 
@@ -59,6 +74,7 @@ theorem hasMean_arch (c : ℝ) : HasMean (fun v : Place K => arch v c) c := by
 
 theorem hasMean_log (x : K) : HasMean (fun v : Place K => log (v.abv x)) 0 :=
   ⟨Place.hasFiniteSupport_log _, Place.product_formula _⟩
+
 theorem HasMean.add (hf : HasMean f a) (hg : HasMean g b) :
     HasMean (fun v => f v + g v) (a + b) := by
   refine ⟨hf.light.hasFiniteSupport.add hg.light.hasFiniteSupport, ?_⟩
@@ -68,10 +84,12 @@ theorem HasMean.add (hf : HasMean f a) (hg : HasMean g b) :
 
 theorem HasMean.sub (hf : HasMean f a) (hg : HasMean g b) :
     HasMean (fun v => f v - g v) (a - b) := hf.add ⟨hg.light.neg, by rw [mean_neg hg.light, hg.eq]⟩
+
 theorem HasMean.const_mul (c : ℝ) (hf : HasMean f a) : HasMean (fun v => c * f v) (c * a) := by
   refine ⟨hf.light.hasFiniteSupport.mul_right (fun _ => c), ?_⟩
   rw [← hf.eq, mean, mean, mul_finsum]
   exact finsum_congr fun _ => mul_left_comm ..
+
 end
 
 /-!
@@ -88,9 +106,13 @@ simultaneous approximation in the integral basis.
 open Real
 open Module (Basis finrank)
 open scoped Classical
+
 open Filter NumberField
+
 variable {K : Type*} [Field K] [NumberField K]
+
 theorem finrank_pos : (0 : ℝ) < finrank ℚ K := Nat.cast_pos.mpr Module.finrank_pos
+
 theorem finrank_mul_mean {R : Place K → ℝ} (hR : Light R) :
     finrank ℚ K * mean R = (∑ w : InfinitePlace K, w.mult * R (.inf w)) +
       ∑ᶠ w : FinPlace K, w.deg * R (.fin w) := by
@@ -102,6 +124,7 @@ theorem finrank_mul_mean {R : Place K → ℝ} (hR : Light R) :
 
 open mixedEmbedding MeasureTheory
 open scoped NNReal ENNReal
+
 private theorem minkowskiBound_le (I : (FracIdeal K)ˣ) :
     (minkowskiBound K I).toReal ≤
       exp (log (FractionalIdeal.absNorm I.val) +
@@ -155,6 +178,7 @@ theorem exists_small_scalar {R : Place K → ℝ} (hR : Light R)
 /-- The prescribed integral basis gives an explicit error term for counting. -/
 def spanLoss (K : Type*) [Field K] [NumberField K] : ℝ :=
   log (⨆ w : InfinitePlace K, ∑ i, w (integralBasis K i))
+
 def fieldLoss (K : Type*) [Field K] [NumberField K] : ℝ :=
   2 + |log (discr K)| / finrank ℚ K + spanLoss K
 
@@ -165,6 +189,7 @@ def away (f : FinPlace K → ℝ) : Place K → ℝ
 
 lemma light_away {l : FinPlace K → ℝ} (hl : ∀ᶠ v in cofinite, l v = 0) :
     Light (away l) := Place.eventually_iff_fin.mpr hl
+
 theorem scaled {l : FinPlace K → ℝ} (hl : ∀ᶠ v in cofinite, l v = 0)
     (he : ∀ v, ∃ a, v.abv a = exp (l v)) :
     ∃ a : K, a ≠ 0 ∧ (∀ v : FinPlace K, v.abv a ≤ exp (l v)) ∧
@@ -251,4 +276,5 @@ theorem grid (c : K) {s : ℝ} (hs : 0 ≤ s) :
     convert h' using 2
     unfold g Int.fract
     ring
+
 end OAI.NumberTheory.Transcendence.Arith.Gauge

@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Coupling
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Movement
@@ -27,9 +28,11 @@ fixed sites (`S`) and moving sites (`M`).
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
+
 open OAI.NumberTheory.Transcendence.Tensor Real
 open Layout (atom)
 open scoped Classical
+
 variable {S K A B R Y : Type} [Field K] {W : Finset S → ℝ} {v : AbsoluteValue K ℝ}
   (p : Price W v)
 variable [Fintype A] [Fintype B] [Finite R] [Finite Y]
@@ -55,6 +58,7 @@ lemma diagram (L : Layout S Y) (x z : S) {f g : A → R → B → K}
   · simp [h, Fintype.sum_prod_type, wire, Finset.mul_sum]
 
 variable {X : Type} [Finite X]
+
 lemma val_flipWire (L : Layout S X) (a b : S) (V : X × R × R → K) :
     p.val (L.prod (Layout.wire a b R)) (flipWire V) =
       p.val (L.prod (Layout.wire b a R)) V :=
@@ -66,8 +70,10 @@ lemma real_flipWire (L : Layout S X) (a b : S) (V : X × R × R → K) :
       p.real (L.prod (Layout.wire b a R)) V := by simp only [FlexPrice.real, val_flipWire]
 
 variable [DecidableEq S]
+
 include p in
 private lemma self (a : S) : W {a,a} = 0 := by simpa using p.width_singleton a
+
 public lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
     p.real (L.prod (Layout.wire a b R)) V ≤
       p.real (L.prod (Layout.wire x z R)) V + (W {a,x} + W {z,b}) * log (Nat.card R) := by
@@ -84,6 +90,7 @@ public lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
   linarith only [h', h x z b V]
 
 variable {a b : S} {c : ℝ}
+
 lemma HasCut.pull (L : Layout S Y) (hT : T ≠ 0) (hU : U ≠ 0)
     (hc : HasCut v T U (W {a,b}) c) {x : S} {t : ℝ} (ht : t ≤ 1)
     (hx : Between (fun a b => W {a,b}) a b x t) :
@@ -111,6 +118,7 @@ lemma HasCut.pull (L : Layout S Y) (hT : T ≠ 0) (hU : U ≠ 0)
 
 variable {M : Type}
 open Function
+
 noncomputable def placed (L : Layout (S ⊕ M) X) (z : M → S) := L.map (Sum.elim id z)
 
 /-- A landscape realizable up to shift and scale; these are closed under splitting. -/
@@ -238,10 +246,13 @@ theorem splits : Splits (fun a b => W {a,b}) (Billable (M := M) p) := by
   · rw [← Layout.supp_comap _ e, ← he]
     intro x hx
     simp [s, ((placed L z₀).supp_pow n hx)]
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
+
 open OAI.NumberTheory.Transcendence.Tensor Joint
+
 variable {S M K X : Type} [DecidableEq S] [Field K] [Finite X] {W : Finset S → ℝ}
   {v : AbsoluteValue K ℝ} (p : Price W v)
 
@@ -268,4 +279,5 @@ public theorem real_between (L : Layout M X) (T : X → K) (a b z : M → S)
   · intro i hi
     simp only [Set.Finite.mem_toFinset] at hi
     simp [modify, hi]
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

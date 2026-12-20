@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarZipper
 
 /-!
@@ -33,9 +34,13 @@ is uniquely an old configuration with one choice per part.
 -/
 
 @[expose] public section
+
 noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar
+
 open Function Window Classical
+
 /-- Deck decorated with a good partition. -/
 structure CutDeck (b : ℕ) (D : Type) (rate cap : ℕ) extends Deck b D where
   Id : Type
@@ -48,10 +53,12 @@ structure CutDeck (b : ℕ) (D : Type) (rate cap : ℕ) extends Deck b D where
     Injective (name ∘ f) ∧ Cut G (name ∘ f) (part ∘ f) rate cap
 
 namespace CutDeck
+
 variable {b : ℕ} {D : Type} {rate cap : ℕ} {x : Fin b → Bool}
     (L : CutDeck b D rate cap)
 
 def outer (s : Socket L.K) : Prop := L.peer s.1 ≠ L.peer s.2
+
 theorem outer_iff {V : Type} {G : Map V} {f : V → L.R} (hm : G.Match (onPorts L.sock f))
     (d : Dart V) : L.outer (onPorts L.sock f d) ↔ L.part (f d.1) ≠ L.part (f (G.flip d).1) := by
   have : (onPorts L.sock f d).2 = (onPorts L.sock f (G.flip d)).1 := congrArg Prod.fst (hm d).symm
@@ -77,36 +84,49 @@ structure Layout where
   spec : ∃ a : L.Layout, Multiset.tab a.row = rows
 
 variable {L}
+
 namespace Desc
+
 variable (d : L.Desc)
+
 def layout : L.Layout := d.spec.choose
+
 abbrev k := d.layout.k
 abbrev W : Window b d.k := d.layout.W
 abbrev row (v : d.W.V) : L.R := d.layout.row v
+
 theorem tab_row : Multiset.tab d.row = d.rows := d.spec.choose_spec
 
 /-- Boundary sockets. -/
 def edge (s : Fin d.k) := onPorts L.sock d.row (d.W.stub s)
+
 abbrev rule (v : d.W.V) : LocalRule := L.rule (d.row v)
+
 abbrev size := d.rows.card
 abbrev terms := L.terms d.rows
 abbrev mass (q : ℕ) := L.mass q d.rows
 abbrev cost := L.cost d.rows
+
 theorem card : Nat.card d.W.V = d.size := by rw [size, ← d.tab_row, Multiset.card_tab]
+
 theorem small : d.size ≤ cap := d.card ▸ d.layout.small
+
 theorem k_le : d.k ≤ 4 * d.size := by
   simpa [Nat.card_prod, d.card, mul_comm] using Nat.card_le_card_of_injective _ d.W.inj
 
 theorem size_pos : 0 < d.size := d.card ▸ Nat.card_pos
+
 theorem terms_zero : d.terms = 0 ↔ ∀ v, d.W.terminal v = none := by
   simp [terms, Knit.terms_zero, ← d.tab_row, W, row, d.layout.term]
 
 theorem k_pos (h : d.terms = 0) : 0 < d.k := d.layout.pos (d.terms_zero.mp h)
+
 end Desc
 
 variable (L) in
 theorem card_desc : Nat.card L.Desc ≤ (Nat.card L.R + 1)^cap :=
   (finite_card_soup (fun _ _ => Desc.ext) Desc.small).2
+
 instance : Finite L.Desc := (finite_card_soup (fun _ _ => Desc.ext) Desc.small).1
 
 /-! ### Existence of decomposition -/
@@ -182,6 +202,7 @@ theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
 
 /-- Flatten a multiset of descriptors. -/
 def flat (p : Multiset L.Desc) := p.bind Desc.rows
+
 theorem cover [HasOpenLift] (c : L.Cfg x) : ∃ p : Multiset L.Desc, flat p = c.rows := by
   obtain ⟨m,hv⟩ := c
   obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
@@ -201,15 +222,21 @@ theorem cover [HasOpenLift] (c : L.Cfg x) : ∃ p : Multiset L.Desc, flat p = c.
 /-! ### Presenting an assembly -/
 
 section
+
 variable {I : Type} (d : I → L.Desc)
+
 abbrev arity (i : I) := (d i).k
+
 abbrev windows (i : I) : Window b (arity d i) := (d i).W
+
 abbrev present (v : Vert (windows d)) : L.R := (d v.1).row v.2
+
 theorem tab_present [Finite I] : Multiset.tab (present d) = flat (Multiset.tab d) := by
   rw [Multiset.tab_sigma, flat, Multiset.bind, Multiset.map_tab, ← funext (fun i => (d i).tab_row)]
   rfl
 
 abbrev stubs (s : Stubs (arity d)) := (d s.1).edge s.2
+
 theorem cross (i : I) (p : Dart (windows d i).V) :
     L.outer (onPorts L.sock (present d) (inc (windows d) i p)) ↔
       p ∈ Set.range (windows d i).stub := (d i).layout.cross p
@@ -219,6 +246,7 @@ theorem glue_match {φ : Stubs (arity d) → Stubs (arity d)} (hinv : Involutive
   (match_glue_iff ..).mpr ⟨fun i => (d i).layout.inside, hφ⟩
 
 variable [Finite I]
+
 theorem bal_flat : Bal L.sock (flat (Multiset.tab d)) ↔ InBal (Multiset.tab (stubs d)) := by
   rw [← tab_present]
   constructor
@@ -259,6 +287,7 @@ private theorem filter_flat (hv : L.Valid x (flat (Multiset.tab d))) (i : I) :
     have : j = i := id_injective d hv (((d j).layout.part v).symm.trans he)
     subst j
     exact ⟨v,rfl⟩
+
 end
 
 open Classical in
@@ -288,7 +317,9 @@ structure Exhibit (L : CutDeck b D rate cap) (c : L.Cfg x) where
   φ : Stubs (arity d) → Stubs (arity d)
   inv : Involutive φ
   fits : Fits φ (stubs d)
+
 attribute [instance] Exhibit.finite
+
 theorem exhibit [HasOpenLift] (c : L.Cfg x) : Nonempty (L.Exhibit c) := by
   obtain ⟨p,hp⟩ := cover c
   obtain ⟨I,_,d,rfl⟩ := Multiset.exists_tab p
@@ -296,10 +327,15 @@ theorem exhibit [HasOpenLift] (c : L.Cfg x) : Nonempty (L.Exhibit c) := by
   exact ⟨⟨I,d,hp,φ,hinv,hφ⟩⟩
 
 namespace Exhibit
+
 variable {c : L.Cfg x} (P : L.Exhibit c)
+
 theorem valid : L.Valid x (flat (Multiset.tab P.d)) := P.rows.symm ▸ c.valid
+
 theorem inj : Injective P.d := desc_injective P.d P.valid
+
 theorem tab : Multiset.tab (present P.d) = c.rows := (tab_present _).trans P.rows
+
 theorem tab_unique {p : Multiset L.Desc} (hp : flat p = c.rows) : p = Multiset.tab P.d := by
   have hv : L.Valid x (flat p) := hp.symm ▸ c.valid
   obtain ⟨I,_,d,rfl⟩ := Multiset.exists_tab p
@@ -309,7 +345,9 @@ theorem tab_unique {p : Multiset L.Desc} (hp : flat p = c.rows) : p = Multiset.t
   rw [mem_flat hv, mem_flat P.valid, hp, P.rows]
 
 abbrev disk : Map (Vert (windows P.d)) := glue (windows P.d) P.φ P.inv
+
 theorem realized : P.disk.Match (onPorts L.sock (present P.d)) := glue_match P.d P.inv P.fits
+
 theorem panel : P.disk.Panel (terminals (windows P.d)) := by
   have h : terminals (windows P.d) = L.terminal ∘ present P.d :=
     funext fun v => (Desc.layout (P.d v.1)).term v.2
@@ -347,10 +385,13 @@ theorem bound [SparseGenus] : rate * ∑ i, (P.d i).k ≤ c.rows.card := by
   simp [arity]
 
 abbrev Data (l : ℕ) := Boundary P.φ l
+
 theorem data_card (l : ℕ) : Fintype.card (P.Data l) = 2^(l * ∑ i, (P.d i).k) := Boundary.card ..
+
 end Exhibit
 
 def Desc.value (d : L.Desc) : (Fin d.k → Socket ℕ) → ℤ := d.W.part d.rule
+
 theorem Exhibit.weight {c : L.Cfg x} (P : L.Exhibit c) {l : ℕ} (hs : ∀ r, (L.rule r).Small l) :
     L.weight c = ∑ y : P.Data l, ∏ i, (P.d i).value (y.get i) :=
   deck_factor (windows P.d) L.toDeck P.inv c P.tab P.realized (fun v => hs (present P.d v))
@@ -381,10 +422,15 @@ structure Alt (d : L.Desc) where
   e : ℤ
 
 namespace Alt
+
 variable {d : L.Desc} (a : Alt d)
+
 def size := Nat.card a.W.V
+
 def mass (q : ℕ) := (Multiset.tab fun v => q ^ a.heat v).sum
+
 def value : (Fin d.k → Socket ℕ) → ℤ := a.W.part a.rule
+
 end Alt
 
 structure Catalog (L : CutDeck b D rate cap) (E : Type) where
@@ -393,14 +439,23 @@ structure Catalog (L : CutDeck b D rate cap) (E : Type) where
   charge : (d : L.Desc) → Fin (count d) → (E → ℤ)
 
 namespace Catalog
+
 variable {E : Type} (C : L.Catalog E)
+
 abbrev J (d : L.Desc) := Fin (C.count d)
+
 abbrev Tag := (d : L.Desc) × C.J d
+
 abbrev win (t : C.Tag) : Window b t.1.k := (C.alt t.1 t.2).W
+
 abbrev edge (t : C.Tag) := t.1.edge
+
 abbrev R := Vert C.win
+
 def bit (r : C.R) := (C.alt r.1.1 r.1.2).bit r.2
+
 def terminal (r : C.R) := (C.win r.1).terminal r.2
+
 abbrev sock := Zipper.sock C.win C.edge
 
 /-- Input expansion of a multiset of tags. -/
@@ -411,6 +466,7 @@ def after (p : Multiset C.Tag) := p.bind (Zipper.rows C.win)
 
 /-- Repackaging map (inverse of `after` on balanced records). -/
 abbrev pack := Zipper.pack C.win
+
 theorem bal_after (p : Multiset C.Tag) : Bal C.sock (C.after p) ↔ Bal L.sock (C.before p) := by
   obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
   rw [after, sock, Zipper.balanced, before, Multiset.map_tab, bal_flat]
@@ -425,6 +481,7 @@ theorem roots_after (p : Multiset C.Tag) :
   exact (C.alt _ _).roots
 
 theorem pack_after (p : Multiset C.Tag) : C.pack (C.after p) = p := Zipper.pack_flat ..
+
 theorem after_pack {m : Multiset C.R} (h : Bal C.sock m) : C.after (C.pack m) = m :=
   Zipper.flat_pack _ _ h
 
@@ -497,10 +554,15 @@ def back (u : C.output.Cfg x) : L.Cfg x :=
   ⟨C.before (C.pack u.rows), (C.valid_after _).mp ((C.after_pack u.valid.bal).symm ▸ u.valid)⟩
 
 section
+
 variable {c : L.Cfg x} (P : L.Exhibit c)
+
 abbrev Choices := (i : P.I) → C.J (P.d i)
+
 abbrev tag (j : C.Choices P) (i : P.I) : C.Tag := ⟨P.d i,j i⟩
+
 abbrev tags (j : C.Choices P) := Multiset.tab (C.tag P j)
+
 theorem before_tags (j : C.Choices P) : C.before (C.tags P j) = c.rows := by
   simp_all [before, tags, Multiset.map_tab, P.rows]
 
@@ -533,6 +595,7 @@ def equiv : C.Choices P ≃ {u // C.back u = c} := by
   have ht : C.tag P j = C.tag P k :=
     Multiset.tab_ext P.inj (p := Sigma.fst) (fun _ => rfl) (fun _ => rfl) he
   exact funext fun i => eq_of_heq (Sigma.mk.inj (congrFun ht i)).2
+
 end
 
 /-! ### Accounting identities -/
@@ -541,6 +604,7 @@ theorem charge_cases (t : C.Tag) (v : (C.win t).V) :
     C.output.charge ⟨t,v⟩ = C.charge t.1 t.2 ∨ C.output.charge ⟨t,v⟩ = 0 := by grind [output]
 
 variable {c : L.Cfg x} (P : L.Exhibit c)
+
 theorem size (j : C.Choices P) : (C.expand P j).rows.card = ∑ i, (C.alt (P.d i) (j i)).size := by
   change (C.after _).card = _
   rw [after, tags, Multiset.card_bind, Multiset.map_tab, Multiset.sum_tab]
@@ -575,6 +639,8 @@ theorem weight {l : ℕ} (hs : ∀ d j v, ((C.alt d j).rule v).Small l) (j : C.C
     (Zipper.tab_present ..)
     (Zipper.matches_glue C.win C.edge (C.tag P j) P.inv P.fits)
     (fun v => hs (P.d v.1) (j v.1) v.2)
+
 end Catalog
 end CutDeck
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar

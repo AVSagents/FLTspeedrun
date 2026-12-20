@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Data.Fin.Tuple.Basic
 public import Mathlib.Order.MinMax
 public import Mathlib.Data.List.OfFn
@@ -20,7 +21,9 @@ We also include an explicit layer API at the end.
 -/
 
 @[expose] public section
+
 namespace OAI.NumberTheory.Transcendence.Batcher
+
 /-!
 # Batcher's bitonic sorting network
 
@@ -34,13 +37,16 @@ begins with an ascending left half and a descending right half.
 
 /-- A contiguous block of records in the network. -/
 abbrev Wires (b : ℕ) (α : Type*) := Fin (2 ^ b) → α
+
 def partner (j x : ℕ) : ℕ := x ^^^ 2 ^ j
+
 @[simp] theorem partner_partner (j x : ℕ) : partner j (partner j x) = x :=
   Nat.xor_xor_cancel_right x (2 ^ j)
 
 /-- A comparator partner is a valid position in the same power-of-two array. -/
 theorem partner_lt {b j x : ℕ} (hx : x < 2 ^ b) (hj : j < b) : partner j x < 2 ^ b :=
   Nat.xor_lt_two_pow hx (Nat.pow_lt_pow_right (by decide) hj)
+
 private theorem partner_split (j site h : ℕ) {off : ℕ} (ho : off < 2 ^ h) :
     partner j (site * 2 ^ h + off) =
       (site ^^^ 2 ^ j / 2 ^ h) * 2 ^ h + (off ^^^ 2 ^ j % 2 ^ h) := by
@@ -72,14 +78,18 @@ theorem partner_hi {j i : ℕ} (hi : i < 2 ^ j) : partner j (i + 2 ^ j) = i := b
   rw [← partner_lo hi, partner_partner]
 
 variable {α : Type*} [LinearOrder α]
+
 structure Layer (b : ℕ) where
   j : Fin b
   a : ℕ
   lt : j.val < a
 
 variable {b : ℕ}
+
 def xorBit (j : Fin b) (i : Fin (2 ^ b)) : Fin (2 ^ b) := ⟨partner j i, partner_lt i.isLt j.isLt⟩
+
 def Layer.minSel (l : Layer b) (i : ℕ) : Bool := (i.testBit l.j == i.testBit l.a)
+
 def advance (x : Wires b α) (l : Layer b) : Wires b α :=
   fun i =>
     let a := x i
@@ -105,7 +115,9 @@ theorem length_phases (a : ℕ) (h : a ≤ b) : (phases b a h).length ≤ a ^ 2 
 
 def act (x : ℕ → α) (l : Layer b) (i : ℕ) : α :=
   if l.minSel i then min (x i) (x (partner l.j i)) else max (x i) (x (partner l.j i))
+
 def layers (b : ℕ) : List (Layer b) := phases b b le_rfl
+
 theorem length_layers (b : ℕ) : (layers b).length ≤ b ^ 2 := length_phases _ _
 
 
@@ -135,6 +147,7 @@ private theorem permute (l : Layer b) (x : Wires b α) :
   exact hf.toPerm.ofFn_comp_perm x
 
 def sort (x : Wires b α) := (layers b).foldl advance x
+
 theorem sort_perm (x : Wires b α) : (List.ofFn (sort x)).Perm (List.ofFn x) := by
   unfold sort
   generalize layers b = l
@@ -151,8 +164,10 @@ shorter blocks, independently of its starting position.
 -/
 
 section Pulse
+
 /-- A periodic sequence whose first `ones` positions after shifting are true. -/
 def pulse (width shift ones i : ℕ) : Bool := decide ((i + shift) % width < ones)
+
 private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
     (x % (2 * n) = x % n ∧ (x + n) % (2 * n) = x % n + n) ∨
     (x % (2 * n) = x % n + n ∧ (x + n) % (2 * n) = x % n) := by
@@ -172,6 +187,7 @@ private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
       rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
       omega
     omega
+
 end Pulse
 
 private theorem width_succ (b : ℕ) : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
@@ -179,6 +195,7 @@ private theorem width_succ (b : ℕ) : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow
 
 private def ordered (b : ℕ) (up : Bool) (k i : ℕ) : Bool :=
   if up then decide (2 ^ b - k ≤ i) else decide (i < k)
+
 private theorem min_bool (x y : Bool) : min x y = (x && y) := by cases x <;> cases y <;> rfl
 private theorem max_bool (x y : Bool) : max x y = (x || y) := by cases x <;> cases y <;> rfl
 
@@ -194,6 +211,7 @@ private theorem split_pulse (b s k i : ℕ) :
     rw [h₁, h₂] <;> omega
 
 private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by grind
+
 private theorem rightBase (k site : ℕ) : (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
   rw [Nat.add_mul, Nat.one_mul, leftBase]
 
@@ -303,12 +321,16 @@ theorem sort_monotone (x : Wires b α) : Monotone (sort x) := by
 
 def logbook (x : Wires b α) (i : Fin ((layers b).length + 1)) : Wires b α :=
   ((layers b).take i).foldl advance x
+
 @[simp] theorem logbook_first (x : Wires b α) : logbook x 0 = x := by simp [logbook]
+
 @[simp] theorem logbook_last (x : Wires b α) :
     logbook x (Fin.last _) = sort x := by simp [logbook, sort]
+
 theorem logbook_succ (x : Wires b α) (i : Fin (layers b).length) :
     logbook x i.succ = advance (logbook x i.castSucc) ((layers b).get i) := by
   simp only [logbook, Fin.val_succ, Fin.val_castSucc,
     List.take_succ_eq_append_getElem i.isLt, List.foldl_append]
   rfl
+
 end OAI.NumberTheory.Transcendence.Batcher

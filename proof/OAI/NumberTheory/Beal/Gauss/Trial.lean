@@ -1,11 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Cone.AtSite
 public import OAI.NumberTheory.Beal.Cone.Environment
 public import OAI.NumberTheory.Beal.Gauss.Sign
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
+
 open OAI.NumberTheory.Transcendence.Arith Cone OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped BigOperators
+
 structure Trial (A ν X : Type) [Field A] where
   env : Env X
   tap : View Plane X
@@ -19,10 +23,14 @@ structure Trial (A ν X : Type) [Field A] where
   integral : ∀ s k x, coeff s k x ∈ intPoly ν A
 
 namespace Trial
+
 attribute [instance] finS finIdx
+
 variable {A B K ν X : Type} [Field A] [Field B] [Field K]
 variable (T : Trial A ν X)
+
 instance (s : T.S) : Nonempty (T.idx s) := (T.unit s).nonempty
+
 def scale (g : ℝ) : Trial A ν X :=
   { T with
     site := fun s => g • T.site s
@@ -44,6 +52,7 @@ def Arch [Fintype X] (i : K →+* A) (radius : (K →+* ℂ) → ν → ℝ) (M 
       (𝔼 j, 𝔼 x, b j x) ≤ M (σ.comp i)
 
 variable [Finite ν] (a : Arena A B) (p : PriceAt B) (w : ν → ℝ) (s : T.S)
+
 def leg : Leg p.lab X :=
   Leg.span _ (fun k x => a.eval w (T.coeff s k x)) (by
     obtain ⟨k,hk⟩ := T.unit s
@@ -51,5 +60,6 @@ def leg : Leg p.lab X :=
     exact ⟨k, funext fun x => by dsimp only; rw [hk, map_one]; rfl⟩)
 
 theorem gen_leg : (T.leg a p w s).Gen (fun k x => a.eval w (T.coeff s k x)) := rfl
+
 end Trial
 end OAI.NumberTheory.Beal.Gauss

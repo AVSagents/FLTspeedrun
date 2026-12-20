@@ -28,8 +28,11 @@ integral the `load` definition is scaled by Q throughout.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 namespace Separator
+
 open Finset
+
 variable {V I : Type}
 structure Led (G : Map V) (n p : V → I) : Prop where
   part : G.Part p
@@ -52,11 +55,14 @@ theorem flood {G : Map V} {s t : V → Prop} (hs : (G.induce s).Preconn) (h : �
   · rw [G.induce_flip_of_neg s d ha]
 
 variable [DecidableEq I] [Fintype V]
+
 def vol (p : V → I) (i : I) : ℕ := ∑ v, if p v = i then 1 else 0
+
 def wt (G : Map V) (p : V → I) (i j : I) : ℕ :=
   ∑ d : Dart V, if p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j then 1 else 0
 
 variable {G : Map V} {n p : V → I}
+
 theorem vol_card (p : V → I) (i) : vol p i = Nat.card {v // p v = i} := by
   simp [vol, Nat.card_eq_fintype_card, Fintype.card_subtype]
 
@@ -69,7 +75,9 @@ theorem dart_of_pos {i j} (h : 0 < wt G p i j) : ∃ d, p d.1 = i ∧ i ≠ j �
   simpa [wt, ← sum_filter, Finset.card_pos, Finset.Nonempty] using h
 
 variable [Fintype I]
+
 def degree (G : Map V) (p : V → I) (i) := ∑ j, wt G p i j
+
 def load (G : Map V) (p : V → I) (Q : ℕ) (i) := Q * degree G p i + vol p i
 
 /-- Predicate isolating the sufficient properties of a round. -/
@@ -79,6 +87,7 @@ structure Step (G : Map V) (p : V → I) (Q : ℕ) (f : I → I) : Prop where
   light : ∀ i j, f i = i → f j = j → (1024 * Q) * wt G p i j ≤ load G p Q i
 
 variable {f : I → I} {Q : ℕ}
+
 theorem Step.led (h : Step G p Q f) (hp : Led G n p) : Led G n (fun v => f (p v)) := by
   have toCenter (i) (x : {v // f (p v) = i}) : ∃ y : {v // f (p v) = i},
       (G.induce (fun v => f (p v) = i)).Reach x y ∧ p y = i := by
@@ -163,7 +172,7 @@ theorem load_coarsen_le (G : Map V) (p : V → I) (f : I → I) (Q : ℕ) (i) :
 
   · rw [degree_coarsen, ← sum_filter]
     exact Nat.mul_le_mul_left Q (sum_le_sum fun _ _ =>
-      sum_le_sum fun _ _ => by split <;> omega)
+      sum_le_sum fun _ _ => by split <;> lia)
   · simp only [vol]
     conv_rhs => rw [sum_comm]
     simp
@@ -218,7 +227,7 @@ theorem Step.centers (h : Step G p Q f) (hp : G.Part p) {m}
         refine ⟨hij.trans_le (h.light i j e.1 e.2), ?_, ne, d, hi, hj⟩
         rw [wt_symm] at hij
         exact hij.trans_le (h.light j i e.2 e.1)
-    · omega
+    · lia
   rw [←sum_load, layer m b hm]
   simpa only [←mul_sum, sum_add_distrib, sum_const, card_range, nsmul_eq_mul, Nat.cast_id] using
     sum_le_sum (s := range m) (fun t _ => hb t)
@@ -275,8 +284,8 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
     induction i with
     | zero => simp
     | succ i ih =>
-      have step := hy (j+i) (by omega)
-      have mono := Nat.mul_le_mul_left i (show y (j+i+1) ≤ y (j+i) by omega)
+      have step := hy (j+i) (by lia)
+      have mono := Nat.mul_le_mul_left i (show y (j+i+1) ≤ y (j+i) by lia)
       grind only
   suffices ∀ b' ≤ b, 2^b' * y (4096*b') ≤ x 0 from this b le_rfl
   intro b' hb'
@@ -284,9 +293,9 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
   | zero => simp [y]
   | succ b' ih =>
     rw [pow_succ, mul_assoc, Nat.mul_succ]
-    refine le_trans (Nat.mul_le_mul_left _ ?_) (ih (by omega))
-    have := iter (4096*b') 4096 (by omega)
-    omega
+    refine le_trans (Nat.mul_le_mul_left _ ?_) (ih (by lia))
+    have := iter (4096*b') 4096 (by lia)
+    lia
 
 theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
     (p : ℕ → V → I) (p0 : p 0 = n) {b Q}
@@ -301,10 +310,10 @@ theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
       have h : vol n i ≤ 1 := by
         simp only [vol, ← sum_filter, sum_const, smul_eq_mul, mul_one, card_le_one_iff]
         grind [Function.Injective]
-      exact Nat.add_le_add (Nat.mul_le_mul_left Q ((degree_le G n i).trans (by omega))) h
+      exact Nat.add_le_add (Nat.mul_le_mul_left Q ((degree_le G n i).trans (by lia))) h
     | succ t ih =>
-      obtain ⟨ihg, ih⟩ := ih (by omega)
-      obtain ⟨f, hf, e⟩ := hs t (by omega)
+      obtain ⟨ihg, ih⟩ := ih (by lia)
+      obtain ⟨f, hf, e⟩ := hs t (by lia)
       rw [e, pow_succ', mul_assoc]
       exact ⟨hf.led ihg, fun i => le_trans (hf.load_le i) (Nat.mul_le_mul_left _ (ih i))⟩
   have reach (t) (ht : t ≤ 4096*b) (i) : load G (p t) Q i ≤ K :=
@@ -332,5 +341,6 @@ theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
         _ ≤ 2^b * Nat.card V := Nat.mul_le_mul_right _ hb)
     have := Nat.mul_le_mul_right (G.cross (p (4096*b))) ha
     grind
+
 end Separator
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

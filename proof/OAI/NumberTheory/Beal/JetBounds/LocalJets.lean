@@ -1,9 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 import OAI.NumberTheory.Beal.Jets.PrismConstruction
 import OAI.NumberTheory.Beal.Jets.Lower
 import OAI.NumberTheory.Beal.JetBounds.FlagOverlap
+
 namespace OAI.NumberTheory.Beal.Jets
+
 public theorem jets [Profiles] (K : Type) [Field K] [NumberField K] [IsGalois â„š K] : JetAPI K := by
   have h := lower K (prisms K)
   exact {
@@ -16,4 +19,5 @@ public theorem jets [Profiles] (K : Type) [Field K] [NumberField K] [IsGalois â„
       feeds_frob h hk hu hw ha ht hl le hx hy
     covers := fun hk hu _ _ _ _ ht hc hl _ _ _ hx => covers h hk hu ht hc hl hx
   }
+
 end OAI.NumberTheory.Beal.Jets

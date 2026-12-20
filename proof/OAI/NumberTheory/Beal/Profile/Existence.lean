@@ -1,9 +1,11 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.ZoomSaturation
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel
+
 export Zooming
     (tap_le_win view_shift win_const win_mono_ae win_sup win_raise win_res win_shift win_len_sub
   win_cap_μ win_hinge
@@ -12,29 +14,38 @@ export Zooming
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter MeasureTheory
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
+
 section
+
 variable {Z : ScaledModel v κ} [WindowLaws Z] {W : World Z.series}
 variable {I J : Sector} {c : Cut} {S T V : Shape}
 variable {a b t : ℝ} {f g h : ℝ → ℝ}
+
 omit [WindowLaws Z] in
 lemma view_full : Z.view (.full I) S a f = Z.win I S a f := Probe.focus_self ..
+
 lemma win_mono₂ (hf : Radial a f) (hg : Radial b g) (hab : a ≤ b) (h : ∀ r, 0 < r → f r ≤ g r) :
     Z.win I S a f ≤ Z.win I S b g := win_mono_ae hf hg hab (logHaar_ae_pos.mono h)
+
 lemma win_mono (hf : Radial a f) (hg : Radial a g) (h : ∀ r, 0 < r → f r ≤ g r) :
     Z.win I S a f ≤ Z.win I S a g := win_mono₂ hf hg le_rfl h
+
 lemma win_congr (hf : Radial a f) (hg : Radial a g) (h : ∀ r, 0 < r → f r = g r) :
     Z.win I S a f = Z.win I S a g := by
   have he : f =ᵐ[logHaar] g := logHaar_ae_pos.mono h
   exact le_antisymm (win_mono_ae hf hg le_rfl he.le) (win_mono_ae hg hf le_rfl he.ge)
 
 lemma tap_le_win_zero (hf : Radial 0 f) : Probe.tap 0 ≤ Z.win I S 0 f := up_zero ▸ tap_le_win hf
+
 lemma win_le_tap (hf : Radial a f) (h : ∀ r, 0 < r → f r ≤ t) : Z.win I S a f ≤ Probe.tap (up t) :=
   (win_mono₂ hf (.const _) ((hf.le one_pos).trans (h _ one_pos)) h).trans win_const.le
+
 lemma view_const : Z.view c S a (fun _ => a) = Probe.tap (up a) := by
   rw [view, win_const, Probe.focus_tap _ c.le]
 
 omit [WindowLaws Z] in
 lemma view_res : (Z.view c S a f).res c.J = Z.win c.J S a f := Probe.res_focus _ _ c.le
+
 lemma tap_le_view (hf : Radial a f) : Probe.tap (up a) ≤ Z.view c S a f := by
   rw [view, ← Probe.focus_tap (up a) c.le]
   exact Probe.focus_mono c.le (tap_le_win hf)
@@ -44,8 +55,10 @@ lemma view_le_win (hf : Radial a f) : Z.view c S a f ≤ Z.win c.I S a f := by
 
 lemma view_le_mask (hf : Radial a f) (h : ∀ r, 0 < r → f r ≤ t) :
     Z.view c S a f ≤ Probe.mask c.J (up a) (up t) := Probe.focus_mono c.le (win_le_tap hf h)
+
 lemma view_le_tap (hf : Radial a f) (h : ∀ r, 0 < r → f r ≤ t) :
     Z.view c S a f ≤ Probe.tap (up t) := (view_le_win hf).trans (win_le_tap hf h)
+
 lemma view_mono_ae (hf : Radial a f) (hg : Radial b g) (hab : a ≤ b)
     (h : ∀ᵐ r ∂logHaar, f r ≤ g r) : Z.view c S a f ≤ Z.view c S b g := by
   apply (Probe.focus_le_iff c.le ((Probe.tap_mono ?_).trans (tap_le_view hg))).mpr
@@ -54,6 +67,7 @@ lemma view_mono_ae (hf : Radial a f) (hg : Radial b g) (hab : a ≤ b)
 
 lemma view_mono (hf : Radial a f) (hg : Radial a g) (h : ∀ r, 0 < r → f r ≤ g r) :
     Z.view c S a f ≤ Z.view c S a g := view_mono_ae hf hg le_rfl (logHaar_ae_pos.mono h)
+
 lemma view_congr (hf : Radial a f) (hg : Radial a g) (h : ∀ r, 0 < r → f r = g r) :
     Z.view c S a f = Z.view c S a g := by
   have he : f =ᵐ[logHaar] g := logHaar_ae_pos.mono h
@@ -192,10 +206,13 @@ lemma interp_win {m : ℝ} (hf : Radial a f) (hg : Radial b g) (hh : Radial m h)
     Read.Interp t ((Z.win I S a f).read x : Read Z.series A)
       ((Z.win I S b g).read x) ((Z.win I S m h).read x) := by
   simpa only [view_full] using! (interp_view (c := Cut.full I) hf hg hh ht hle hx)
+
 end
 
 variable {Z : ScaledModel v κ} [WindowLaws Z] [Bose]
+
 variable {I : Sector} {t s : ℝ}
+
 lemma realizes_hinge (hs : 0 < s)
     {u : Z.I → Z.B} (hu : ∀ᶠ i in Z.u, (Z.lab i).av (u i) = Real.exp (-(s / Z.b i)))
     {X : Z.ι → Type} [∀ j, Finite (X j)] [∀ j, Nonempty (X j)] {A : ∀ j, Env (X j)}
@@ -216,8 +233,11 @@ lemma realizes_hinge (hs : 0 < s)
   · filter_upwards [Z.eventually_iff.mp hx] with i hx
     filter_upwards [hx] with k hx
     exact fun z z' h => congrArg _ (hx.1 h)
+
 end OAI.NumberTheory.Beal.ScaledModel
 
 namespace OAI.NumberTheory.Beal
+
 theorem profiles [Bose] : Profiles := ⟨‹Bose›⟩
+
 end OAI.NumberTheory.Beal

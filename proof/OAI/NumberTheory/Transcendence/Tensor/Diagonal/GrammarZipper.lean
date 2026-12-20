@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarProject
 
@@ -26,10 +27,15 @@ See `Replace` for application to windows substituting for others in a disk.
 -/
 
 @[expose] public section
+
 noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Function
+
 variable {K X V W I : Type} {b : ℕ}
+
 /-- Transfer soundness across presentations. -/
 theorem Map.Match.transfer [Finite V] [Finite W] {G : Map V} {H : Map W}
     {sock : X → Port → Socket K} {f : V → X} {g : W → X}
@@ -73,14 +79,17 @@ theorem Bal.count_eq [DecidableEq X] {sock : X → Port → Socket K}
 def Fits (φ : I → I) (s : I → Socket K) : Prop := ∀ i, s (φ i) = (s i).swap
 
 namespace Window
+
 variable {k : I → ℕ}
 open Map (embedDart)
+
 def Inside {n : ℕ} (w : Window b n) (s : Dart w.V → Socket K) : Prop :=
   ∀ d, d ∉ Set.range w.stub → s (w.G.flip d) = (s d).swap
 
 /-- Case analysis on a dart. -/
 theorem dart_cases {n : ℕ} (w : Window b n) {P : Dart w.V → Prop}
     (hs : ∀ i, P (w.stub i)) (ho : ∀ d, d ∉ Set.range w.stub → P d) (d) : P d := by grind
+
 theorem flip_out {n : ℕ} (w : Window b n) {d : Dart w.V}
     (hd : d ∉ Set.range w.stub) : w.G.flip d ∉ Set.range w.stub := by
   exact fun ⟨s,h⟩ => hd ⟨s, by simpa [w.fixed] using congrArg w.G.flip h⟩
@@ -89,9 +98,11 @@ theorem flip_out {n : ℕ} (w : Window b n) {d : Dart w.V}
 abbrev Stubs (k : I → ℕ) := (i : I) × Fin (k i)
 
 variable (w : ∀ i, Window b (k i))
+
 /-- Vertices of a family of windows. -/
 abbrev Vert := (i : I) × (w i).V
 abbrev inc (i : I) : Dart (w i).V → Dart (Vert w) := embedDart (V := fun i => (w i).V) i
+
 theorem embedStub_injective : Injective (embedStub w) := by
   rintro ⟨i,s⟩ ⟨j,t⟩ h
   have : i = j := congrArg (fun d => d.1.1) h
@@ -137,17 +148,23 @@ theorem match_glue_iff (φ : Stubs k → Stubs k) (hinv : Involutive φ)
       simpa [flip_stub] using hf p
     · intro i d hd
       simpa [flip_other _ _ _ _ _ hd] using hi i d hd
+
 end Window
 
 namespace Grammar.Zipper
+
 open Window
+
 variable {T : Type} {k : T → ℕ} (w : ∀ t, Window b (k t))
   (edge : ∀ t, Fin (k t) → Socket K)
 
 /-- All records of a given window type. A record *is* a type-vertex pair. -/
 def rows (t : T) : Multiset (Vert w) := Multiset.tab (Sigma.mk t)
+
 abbrev Key (K : Type) := Dart (Vert w) ⊕ K
+
 def external (s : Socket K) : Socket (Key w K) := (.inr s.1, .inr s.2)
+
 theorem external_injective : Injective (external w (K := K)) := by simp [Injective, external]
 
 open Classical in
@@ -158,6 +175,7 @@ def socket (t : T) (d : Dart (w t).V) : Socket (Key w K) :=
     (.inl (inc w t d), .inl (inc w t ((w t).G.flip d)))
 
 def sock (r : Vert w) (p : Port) : Socket (Key w K) := socket w edge r.1 (r.2,p)
+
 theorem socket_stub (t : T) (i : Fin (k t)) :
     socket w edge t ((w t).stub i) = external w (edge t i) := by
   have h : (w t).stub i ∈ Set.range (w t).stub := ⟨_,rfl⟩
@@ -188,6 +206,7 @@ def pack (m : Multiset (Vert w)) : Multiset T :=
 
 section
 open Classical
+
 private theorem count_pack (m : Multiset (Vert w)) (t : T) :
     (pack w m).count t = m.count (leader w t) := by
   rw [pack, Multiset.count_map, Multiset.filter_filter, Multiset.count_eq_card_filter_eq]
@@ -223,18 +242,23 @@ theorem flat_pack {m : Multiset (Vert w)} (h : Bal (sock w edge) m) :
   rintro ⟨t,v⟩
   rw [count_flat, count_pack]
   exact count_eq w edge h t _ _
+
 end
 
 /-! ### Presenting a family -/
 
 variable (f : I → T)
+
 abbrev windows (i : I) : Window b (k (f i)) := w (f i)
+
 abbrev present (v : Vert (windows w f)) : Vert w := ⟨f v.1,v.2⟩
+
 theorem tab_present [Finite I] : Multiset.tab (present w f) = (Multiset.tab f).bind (rows w) := by
   rw [Multiset.tab_sigma, Multiset.bind, Multiset.map_tab]
   rfl
 
 abbrev stubs (s : Stubs (fun i => k (f i))) := edge (f s.1) s.2
+
 theorem sock_stub (s) :
     onPorts (sock w edge) (present w f) (embedStub (windows w f) s) =
       external w (stubs edge f s) := socket_stub ..
@@ -286,18 +310,24 @@ theorem injective_sock (hf : Injective f) (hs : Injective (stubs edge f)) :
   intro y he
   rw [sock_stub, sock_stub] at he
   rw [hs (external_injective w he)]
+
 end Grammar.Zipper
 
 /-! ### Factorization of numerical values -/
 
 namespace Window
+
 variable {k : I → ℕ} (w : ∀ i, Window b (k i))
+
 open Classical
+
 /-- One outgoing symbol per stub suffices. The incoming symbol is read
 from the other end of the wire, even when the wire is a loop. -/
 abbrev Boundary (_φ : Stubs k → Stubs k) (l : ℕ) := Stubs k → Fin (2^l)
+
 def Boundary.get {φ : Stubs k → Stubs k} {l : ℕ} (y : Boundary φ l)
     (i : I) (s : Fin (k i)) : Socket ℕ := (y ⟨i,s⟩, y (φ ⟨i,s⟩))
+
 theorem Boundary.card [Fintype I] (φ : Stubs k → Stubs k) (l : ℕ) :
     Fintype.card (Boundary φ l) = 2^(l * ∑ i, k i) := by
   simp [Boundary, Stubs, Fintype.card_sigma, pow_mul]
@@ -330,6 +360,7 @@ def part {n : ℕ} (W : Window b n) (r : W.V → LocalRule) : (Fin n → Socket 
   W.G.partition r W.stub
 
 variable [Fintype I]
+
 theorem factor {φ : Stubs k → Stubs k} (hinv : Involutive φ) {l : ℕ} (r : Vert w → LocalRule)
     (h : ∀ v, (r v).Small l) :
     (∑ᶠ s : (v : Vert w) → (r v).state,
@@ -357,15 +388,20 @@ theorem deck_factor {D : Type} (L : Deck b D) {φ : Stubs k → Stubs k} (hinv :
     L.weight c = ∑ y : Boundary φ l, ∏ i, (w i).part (fun v => L.rule (f ⟨i,v⟩)) (y.get i) := by
   rw [L.weight_eq c hf hm]
   exact factor w hinv (fun v => L.rule (f v)) h
+
 end Window
 
 /-! ### Terminal and cost statistics on assemblies -/
 
 variable {Y D : Type}
+
 namespace Knit
+
 variable (L : Knit b D) {x : Fin b → Bool}
+
 /-- Count terminal occurrences, regardless of their input bits. -/
 def terms (m : Multiset L.R) := ∑ i : Fin b, (m.map L.terminal).count (some i)
+
 theorem terms_zero (m : Multiset L.R) : L.terms m = 0 ↔ ∀ r ∈ m, L.terminal r = none := by
   simp [terms, Finset.sum_eq_zero_iff, Multiset.mem_map]
   constructor
@@ -392,6 +428,7 @@ theorem terms_bind (m : Multiset X) (f : X → Multiset L.R) :
 
 theorem exposes_bind (m : Multiset X) (f : X → Multiset L.R) :
     L.Exposes x (m.bind f) ↔ ∀ i ∈ m, L.Exposes x (f i) := by grind [Exposes, Multiset.mem_bind]
+
 theorem mass_bind (q : ℕ) (m : Multiset X) (f : X → Multiset L.R) :
     L.mass q (m.bind f) = (m.map (fun x => L.mass q (f x))).sum := by
   simp [mass, Multiset.map_bind, Multiset.sum_bind]
@@ -406,11 +443,13 @@ theorem card_le_mass {q : ℕ} (hq : 0 < q) (m : Multiset L.R) : m.card ≤ L.ma
   | empty => simp
   | cons x m ih =>
     grind [Multiset.card_cons, Multiset.map_cons, Multiset.sum_cons, add_comm, Nat.add_le_add]
+
 end Knit
 
 /-! ### Counting soups and tuples of soups -/
 
 namespace Grammar
+
 theorem finite_card_list [Finite X] {f : Y → List X} (hf : Injective f)
     {n : ℕ} (hn : ∀ y, (f y).length ≤ n) : Finite Y ∧ Nat.card Y ≤ (Nat.card X + 1)^n := by
   let read (y : Y) (i : Fin n) := (f y)[i.val]?
@@ -469,5 +508,7 @@ theorem card_soups [Fintype I] {Z : I → Type} [∀ i, Finite (Z i)]
     refine hf (funext fun i => Multiset.map_injective (key i).injective ?_)
     simpa using congrArg (fun l : List (Fin m) => (l : Multiset (Fin m))) (congrFun h i)
   simpa using card_lists inj (n := n) (fun y => by simpa using hn y)
+
 end Grammar
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

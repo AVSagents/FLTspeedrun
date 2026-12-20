@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Gauss.System
 import OAI.NumberTheory.Beal.Mean.Refine
 import Mathlib.Order.Filter.Curry
@@ -12,6 +13,7 @@ simultaneously, over an iterated-limit filter.
 
 namespace OAI.NumberTheory.Beal.Gauss
 open OAI.NumberTheory.Transcendence.Arith Filter Topology
+
 public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
     {i : K →+* A} (S : System i) : Nonempty (Zoom S) := by
   let F : Filter (ℕ × ℕ) := atTop.curry atTop
@@ -56,4 +58,5 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
       (fun x => hn _ (Nat.succ_pos _) _ (tp _)) ?_
     intro s hs
     exact mem_curry_iff.mpr (Eventually.of_forall fun n => ((h _ (Nat.succ_pos n)).comp tt') hs)
+
 end OAI.NumberTheory.Beal.Gauss

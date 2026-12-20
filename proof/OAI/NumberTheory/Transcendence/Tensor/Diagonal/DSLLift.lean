@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 
 /-! # Lifting predicates
@@ -18,11 +19,15 @@ functions at a given arity.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 variable {σ α β : Type} {w k : ℕ}
+
 /-! ## Testing images -/
 
 namespace Codec
+
 variable {c : Codec α} {d : Codec β} {f : α → β} {p q : ℕ}
+
 theorem Easy.from_input (c : Codec α) (g : σ → α) : c.Easy w (c.ofFn g) k g :=
   fun i => Bit.input ⟨i, rfl⟩
 
@@ -79,20 +84,26 @@ theorem Fast.digits_extend (hc : c.Fast w k) (hf : d.Easy w c.src p f)
 /-! ### Wiring into a larger word -/
 
 variable {I : Type}
+
 /-- Zero-padded wiring. -/
 def patch (c : Codec α) (e : c.idx ↪ I) (x : α) : I → Bool :=
   Function.extend e (c.val x) (fun _ => false)
+
 theorem patch_apply (e : c.idx ↪ I) (x : α) (i : c.idx) : c.patch e x (e i) = c.val x i :=
   e.injective.extend_apply ..
+
 theorem patch_outside (e : c.idx ↪ I) (x : α) {j : I} (hj : j ∉ Set.range e) :
     c.patch e x j = false := Function.extend_apply' _ _ _ hj
+
 theorem patch_injective (e : c.idx ↪ I) : Function.Injective (c.patch e) :=
   fun _ _ h => c.inj (funext fun i => by rw [← patch_apply e, h, patch_apply])
+
 def intoFin (c : Codec α) {n : ℕ} (h : c.len ≤ n) : c.idx ↪ Fin n :=
   (Finite.equivFin c.idx).toEmbedding.trans (Fin.castLEEmb h)
 
 variable [Finite I]
 variable {S : Signals σ} {x : σ → α}
+
 theorem Easy.patch (h : c.Easy w S k x) (e : c.idx ↪ I) :
     (word _).Easy w S k (fun s => c.patch e (x s)) := by
   intro j
@@ -104,6 +115,7 @@ theorem Easy.patch (h : c.Easy w S k x) (e : c.idx ↪ I) :
 theorem Easy.of_patch {e : c.idx ↪ I}
     (h : (word _).Easy w S k (fun s => c.patch e (x s))) : c.Easy w S k x :=
   fun i => (h (e i)).congr (fun _ => patch_apply ..)
+
 end Codec
 
 /-! ## Pairwise projections -/
@@ -114,6 +126,7 @@ function of input. Pairwise agreement for the offered row `x`: in each pair of c
 it agrees with some accepted row. We want to force it to actually be accepted.
 -/
 namespace JointPairs
+
 /-! Argument: one helper column records the inputs of each gate. If each individual
 input has a column forcing correctness, pairwise agreement forces the entire tuple
 correct, and this column in turn forces correctness of this gate's output.
@@ -124,7 +137,9 @@ each column.) The value of each forced signal is known on one such set.
 -/
 
 variable {S D : Signals σ} {q : ℕ}
+
 abbrev Script (k q : ℕ) := Fin k → Fin q → Bool
+
 theorem helpers (hq : max 4 w ≤ q) (h : Makes w S k D) (I : Type) :
     ∃ H : σ → Script k q,
       ∀ (E : I → Set σ), (∀ i j, (E i ∩ E j).Nonempty) →
@@ -171,22 +186,30 @@ def view (c : Codec σ) (x : σ) (y : Script k q) : c.idx ⊕ Fin k → Fin q �
 /-! ### Short-address challenges -/
 
 section
+
 open Codec
+
 abbrev scriptCodec (k q : ℕ) : Codec (Script k q) := pi fun _ => word _
+
 def count (c : Codec σ) (k : ℕ) := Nat.card ((c.idx ⊕ Fin k) × (c.idx ⊕ Fin k))
+
 theorem count_eq (c : Codec σ) (k : ℕ) : count c k = (c.len + k) ^ 2 := by
   simp [count, Nat.card_prod, Nat.card_sum, len, pow_two]
 
 def width (c : Codec σ) (k q : ℕ) := Nat.clog 2 (count c k) + (q + q)
+
 private def pair (c : Codec σ) (k : ℕ) : Fin (count c k) ≃ (c.idx ⊕ Fin k) × (c.idx ⊕ Fin k) :=
   (Finite.equivFin _).symm
+
 private abbrev queryCodec (c : Codec σ) (k q : ℕ) :=
   (fin (count c k)).prod ((word (Fin q)).prod (word (Fin q)))
+
 private theorem len_query (c : Codec σ) (k q : ℕ) : (queryCodec c k q).len = width c k q := by
   have e (m) : (fin m).len = Nat.clog 2 m := Nat.card_fin _
   simp [queryCodec, e, width]
 
 variable {c : Codec σ} {n : ℕ}
+
 /-- The tests: one short-address request per pair of columns. -/
 @[no_expose] def request (hn : width c k q ≤ n) (x : σ) (y : Script k q)
     (i : Fin (count c k)) : Fin n → Bool :=
@@ -224,6 +247,7 @@ theorem realize (hn : width c k q ≤ n) (hq : max 4 w ≤ q) (hk : 0 < k)
     obtain ⟨t, ht, _⟩ := hE i i
     exact ⟨(decide_eq_decide.mp (hi t ht)).mp ht.1, he⟩
   · exact fun ⟨hx, rfl⟩ i => decide_eq_true ⟨x, i, hx, rfl⟩
+
 end
 end JointPairs
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

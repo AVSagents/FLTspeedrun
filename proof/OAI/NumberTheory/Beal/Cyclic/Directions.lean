@@ -1,17 +1,23 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.FieldTheory.IsAlgClosed.Basic
 public import Mathlib.Tactic.LinearCombination
 public import OAI.NumberTheory.Beal.Cyclic.Gain
 public import OAI.NumberTheory.Beal.Spectral.Basic
 public import OAI.NumberTheory.Beal.Jets.Peel
+
 @[expose] public noncomputable section
+
 /-!
 Basic identities for fourth roots of unity.
 -/
 
 namespace OAI.NumberTheory.Beal.Cyclic.Shape
+
 section
+
 variable {K L : Type*} [Field K] [Field L]
+
 lemma map_row (σ : K →+* L) (w z : K) (i : Fin 2) : σ (row w z i) = row (σ w) (σ z) i := by
   rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;> simp [row]
 
@@ -19,11 +25,15 @@ lemma exists_root (K : Type*) [Field K] [CharZero K] [IsAlgClosed K] :
     ∃ w : K, Root w := IsAlgClosed.exists_pow_nat_eq (-1 : K) (show 0 < 2 by decide)
 
 namespace Root
+
 variable {w z : K}
+
 lemma map (h : Root w) (σ : K →+* L) : Root (σ w) := by simpa [Root] using congrArg σ h
+
 lemma cases (h : Root w) (hz : Root z) : z = w ∨ z = -w := by grind [Root]
 
 open scoped ComplexConjugate
+
 lemma conj_ne {w : ℂ} (h : Root w) : conj w ≠ w := by
   intro he
   obtain ⟨x, rfl⟩ := Complex.conj_eq_iff_real.mp he
@@ -33,12 +43,16 @@ lemma conj_ne {w : ℂ} (h : Root w) : conj w ≠ w := by
 
 lemma «conj» {w : ℂ} (h : Root w) : conj w = -w :=
   (h.cases (h.map (starRingEnd ℂ))).resolve_left h.conj_ne
+
 end Root
+
 end
 
 open Real Spectral
 open scoped ComplexConjugate Matrix
+
 def Q (y : Fin 2 → ℂ) : ℝ := ‖y 0‖^2 + ‖y 1‖^2
+
 lemma Q_pos {y : Fin 2 → ℂ} (hy : y ≠ 0) : 0 < Q y := by
   obtain ⟨i, hi⟩ := Function.ne_iff.mp hy
   have h := norm_pos_iff.mpr (show y i ≠ 0 from hi)
@@ -46,6 +60,7 @@ lemma Q_pos {y : Fin 2 → ℂ} (hy : y ≠ 0) : 0 < Q y := by
   fin_cases i <;> simp at h <;> positivity
 
 lemma Q_smul (a : ℂ) (y : Fin 2 → ℂ) : Q (a • y) = ‖a‖^2 * Q y := by simp [Q, mul_pow, mul_add]
+
 lemma Q_row {w : ℂ} (hw : Root w) (z : ℂ) : Q (row w z) = 2 * (1 + ‖z‖^2) := by
   have hn : ‖w‖^2 = 1 := by rw [← norm_pow, show w^2 = -1 from hw, norm_neg, norm_one]
   simp [Q, row, ← mul_one_add, mul_pow, hn]
@@ -53,7 +68,9 @@ lemma Q_row {w : ℂ} (hw : Root w) (z : ℂ) : Q (row w z) = 2 * (1 + ‖z‖^2
   ring
 
 lemma Q_alpha (F : Flag) : Q (fun i ↦ F.α i) = (F.α 0 : ℝ)^2 + (F.α 1 : ℝ)^2 := by simp [Q]
+
 lemma penalty_eq (F : Flag) : penalty F = log (Q (fun i ↦ F.α i)) / 2 := by rw [Q_alpha, penalty]
+
 lemma wedge_le (x y : Fin 2 → ℂ) : ‖x 0 * y 1 - x 1 * y 0‖^2 ≤ Q x * Q y := by
   refine (pow_le_pow_left₀ (norm_nonneg _) (norm_sub_le _ _) 2).trans ?_
   rw [norm_mul, norm_mul, Q, Q]
@@ -82,8 +99,11 @@ lemma scalar_fee (F : Flag) {r : ℝ} (hr : 0 < r) :
 
 section
 variable (p : ℕ)
+
 theorem wild_nonneg : 0 ≤ wild p := by unfold wild; split <;> norm_num
+
 theorem wild_le : wild p ≤ 1 := by unfold wild; split <;> norm_num
+
 theorem vf_le (b : Bool) : vf p b ≤ wild p := by
   unfold vf
   split_ifs <;> linarith [wild_nonneg p]
@@ -92,27 +112,36 @@ theorem depth_pos (b : Bool) {m : ℝ} (h : wild p < m - wild p) :
     0 < depth p b m := by unfold depth; linarith [vf_le p b]
 
 variable [Fact p.Prime]
+
 /-- Determinant of the rows at 0 and infinity. -/
 def det {K : Type*} [Field K] (w : K) : K := w + w
+
 theorem row_zero {K : Type*} [Field K] (w z : K) : row w z 0 = 1 - z := rfl
+
 theorem row_one {K : Type*} [Field K] (w z : K) : row w z 1 = w + w * z := rfl
 
 variable {p} {w : PadicAlgCl p}
+
 theorem Root.sq (hw : Root w) : w ^ 2 = -1 := hw
+
 theorem Root.jet (hw : Root w) : JExact w 0 (-wild p) := by
   have h : JExact (w^2) 0 (0-0) := by rw [hw.sq, sub_self]; exact JExact.one.neg
   simpa only [zero_div, sub_zero, zero_sub] using h.of_sq (b := wild p) VExact.two
 
 theorem Root.loss (hw : Root w) : JExact w 0 (0-1) := hw.jet.mono (by linarith [wild_le p])
+
 theorem Root.jet_det (hw : Root w) : JExact (det w) (wild p) (wild p - 1) := by
   rw [det, ← two_mul]
   simpa only [add_zero] using! (JExact.two_of VExact.two).mul_loss hw.loss
 
 theorem Root.val_det (hw : Root w) : VExact p (det w) (wild p) := hw.jet_det.val
+
 end
 
 variable {p : ℕ} [Fact p.Prime]
+
 section
+
 /-- A spectral flag with only its matrix specified. -/
 def bare (M : Matrix (Fin 2) (Fin 2) ℤ) (hM : M.det = 1) : Flag where
   mat := M
@@ -144,6 +173,7 @@ private theorem norm_pivot (F : Flag) (z : Fin 2 → PadicAlgCl p) (h : ‖F.cro
   exact max_le_max (aux ..) (aux ..)
 
 variable {q : ℝ} {w z : PadicAlgCl p} {g a : ℝ}
+
 theorem corr_eq {t b : ℝ} {F : Flag} (hz : VExact p z t) (hp : VExact p (F.pivot (row w z)) b)
     (hc : VBound p (F.cross (row w z)) b) : corr w z = (b - min 0 t) * log p := by
   have h := hp.log_eq
@@ -195,6 +225,7 @@ theorem Witness.mark (hq : 1 < q) (hcorr : corr w z = a * log p) (ha : a ≤ wil
     linear_combination (log p) * hg
   · intro _ h₁ h₂
     exact (hclose.ne (by cases b <;> simpa [ε])).elim
+
 end
 
 /-- Square of the content has good jet bounds even at a square long
@@ -217,6 +248,7 @@ structure TargetRow (w x : PadicAlgCl p) (b : Bool) (F : Flag) (M : PadicAlgCl p
   content : Content M (vf p b) (wild p)
 
 variable {w : PadicAlgCl p} {b : Bool}
+
 private theorem long_content (hw : Root w) : Content (1 - w) (wild p / 2) (wild p) := by
   have hi : (1-w)^2 = -(det w) := by unfold det; linear_combination hw.sq
   have hs : JExact ((1-w)^2) (wild p) (wild p - 1) := hi.symm ▸ hw.jet_det.neg
@@ -256,4 +288,5 @@ theorem exists_near_target {z : PadicAlgCl p} (hw : Root w)
 theorem weightLog_nonneg (b : Bool) : 0 ≤ weightLog b := by
   cases b <;> simp only [weightLog] <;>
     first | exact le_rfl | exact div_nonneg (log_nonneg (by norm_num)) (by norm_num)
+
 end OAI.NumberTheory.Beal.Cyclic.Shape

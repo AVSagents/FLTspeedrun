@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height.Spec
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Existence
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Upgrade
@@ -13,9 +14,13 @@ The tensor price uses bits, so divide the natural logarithms by log 2.
 -/
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height
+
 noncomputable section
+
 open OAI.NumberTheory.Transcendence Tensor Flat Schanuel
+
 open TensorHeight TensorPrice Arith NumberField
+
 /-- The arithmetic price is already a price with the trivial absolute value.
 The cap argument recovers its label widths over the number field itself. -/
 public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
@@ -75,5 +80,7 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
     · simp [LocalBound, unit, archEu_tpow, Real.exp_nat_mul, r, Real.exp_log (archEu_pos σ hT)]
     · rw [sub_self]
       exact fun nz => (nz (Raw.obj_zero.mpr rfl)).elim
+
 end
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Height

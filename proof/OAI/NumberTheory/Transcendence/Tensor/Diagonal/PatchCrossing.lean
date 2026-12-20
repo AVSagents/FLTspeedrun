@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT4, adapted from OpenAI.
+
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.Fintype.Basic
 public import Mathlib.Basic.Real.Basic
@@ -20,10 +21,15 @@ Lower Bounds for Arithmetic Circuits*.
 -/
 
 @[expose] public section
+
 noncomputable section
+
 open Filter
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 namespace Crossing
+
 /-- Colors of a wire of bit width `w`. -/
 abbrev Label (w : ℕ) := Fin (2 ^ w)
 
@@ -48,9 +54,11 @@ structure Term (w : ℕ) where
 def Term.contract {w} (t : Term w) (x₁ x₂ x₃ x₄ : Label w) : ℤ :=
   ∑ i, ∑ j, ∑ a, ∑ b,
     t.t₁ x₁ i b * t.t₂ x₂ i a * t.t₃ x₃ j a * t.t₄ x₄ j b
+
 end Crossing
 
 open Crossing
+
 /-- The test on an arbitrary finite domain allows a crossing to be
 substituted inside a larger contraction by summing over all other labels. -/
 def CrossingRule : Prop :=
@@ -64,4 +72,5 @@ def CrossingRule : Prop :=
 
 class NoCrossing : Prop where
   impossible : ¬ CrossingRule
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

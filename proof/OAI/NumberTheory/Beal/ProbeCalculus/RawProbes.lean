@@ -2,13 +2,17 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Asymptotic.Iteration
 public import OAI.NumberTheory.Beal.Cone
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 /- Use the implementation directly, with the cone laws already established. -/
 attribute [scoped instance 1] Cone.costs
+
 namespace ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
+
 variable {ι : Type} {u : Ultrafilter ι}
+
 /-- An ultralimit laboratory for the reading calculus. -/
 structure Series (u : Ultrafilter ι) where
   lab : ι → PriceModel
@@ -38,10 +42,12 @@ def Valid (L : Series u) {X : ι → Type} [∀ i, Finite (X i)] [∀ i, AddComm
 
 section
 variable {κ : Type} (u : Ultrafilter ι) {v : Ultrafilter κ}
+
 abbrev Series.pack (L : ι → Series v) : Series (tensor u v) := ⟨fun z => (L z.1).lab z.2⟩
 
 variable {L : ι → Series v}
 variable {X : ι → κ → Type}
+
 end
 
 /-! ### Contexts and raw probes -/
@@ -52,6 +58,7 @@ variable {A : ∀ i, Env (X i)} {B : ∀ i, Env (Y i)}
 variable {C : ι → Type} [∀ i, Finite (C i)] [∀ i, Nonempty (C i)]
 variable {D : ι → Type} [∀ i, Finite (D i)] [∀ i, Nonempty (D i)]
 variable {E : ι → Type} [∀ i, Finite (E i)] [∀ i, Nonempty (E i)]
+
 /-- A context with assignment sequence `C`. -/
 @[ext] structure Ctx (L : Series u) (C : ι → Type) [∀ i, Finite (C i)] [∀ i, Nonempty (C i)] where
   A : ∀ i, Env (C i)
@@ -59,6 +66,7 @@ variable {E : ι → Type} [∀ i, Finite (E i)] [∀ i, Nonempty (E i)]
   sep : ∀ᶠ i in u, (b i).Sep
 
 namespace Ctx
+
 def price (Γ : Ctx L C) : Asymptotic u := Asymptotic.mk u fun i => (Γ.b i).cost (Γ.A i)
 
 @[simps]
@@ -80,8 +88,10 @@ def shift (Γ : Ctx L C) (s : ι → Plane) : Ctx L C where
   sep := Γ.sep.mono fun _ h => h.shift _
 
 def Typed (Γ : Ctx L C) (I : Sector) (x : ∀ i, C i → X i) : Prop := ∀ᶠ i in u, (Γ.A i).Typed I (x i)
+
 def Local (Γ : Ctx L C) (A : ∀ i, Env (X i)) (x : ∀ i, C i → X i) : Prop :=
   ∀ᶠ i in u, (Γ.A i).Local (A i) (x i)
+
 structure Ext (Γ : Ctx L C) (Δ : Ctx L D) (f : ∀ i, D i → C i) : Prop where
   local' : Δ.Local Γ.A f
   more : ∀ᶠ i in u, ∃ b', Δ.b i = (Γ.b i).comap (f i) + b'
@@ -98,7 +108,9 @@ def Free (Γ : Ctx L C) (b : ∀ i, Body (L.lab i) (C i)) : Prop :=
 
 def At (Γ : Ctx L C) (s : ι → Plane) (x : ∀ i, C i → X i) : Prop :=
   Γ.Free (fun i => Body.tap (L.lab i) (s i) (x i))
+
 def Assigns (Γ : Ctx L C) (A : ∀ i, Env (X i)) (x : ∀ i, C i → X i) : Prop := Γ.Local A x ∧ Γ.At 0 x
+
 end Ctx
 
 structure AdditiveEnv {X : Type} [AddCommGroup X] (A : Env X) : Prop where
@@ -116,11 +128,15 @@ structure Raw (L : Series u) (X : ι → Type) [∀ i, Finite (X i)] [∀ i, Add
   addB : ∀ i, AdditiveEnv (B i)
   b : ∀ i, Body (L.lab i) (X i × Y i)
   valid : Valid L b
+
 attribute [instance] Raw.fin Raw.grp
+
 section
 variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
+
 theorem valid_sep {b : ∀ i, Body (L.lab i) (X i)} (h : Valid L b) : ∀ᶠ i in u, (b i).Sep :=
   (h _ one_pos).mono fun _ g => g.sep
+
 theorem Raw.sep (P : Raw L X) : ∀ᶠ i in u, (P.b i).Sep := valid_sep P.valid
 
 /-- Seed context: attach on port zero. -/
@@ -131,6 +147,7 @@ def Raw.seed (P : Raw L X) : Ctx L P.Y where
   sep := P.sep.mono fun _ h => h.comap (fun _ _ e => congrArg Prod.snd e)
 
 namespace Ctx
+
 /-- Attach a probe on a value (with no sector typing requirement). -/
 @[simps]
 def att (Γ : Ctx L C) (P : Raw L X) (x : ∀ i, C i → X i) : Ctx L (fun i => C i × P.Y i) where
@@ -157,10 +174,13 @@ the context. -/
 def Occurs (Γ : Ctx L C) (P : Raw L X) (x : ∀ i, C i → X i) : Prop :=
   ∃ y : ∀ i, C i → P.Y i, Γ.Local P.B y ∧
     Γ.Free (fun i => (P.b i).comap fun c => (x i c, y i c))
+
 end Ctx
 
 namespace Raw
+
 variable {κ : Type} {v : Ultrafilter κ}
+
 /-- Pack. -/
 abbrev pack (u : Ultrafilter ι) {L : ι → Series v} {X : ι → κ → Type}
     [∀ i j, Finite (X i j)] [∀ i j, AddCommGroup (X i j)] (P : ∀ i, Raw (L i) (X i)) :
@@ -171,14 +191,18 @@ abbrev pack (u : Ultrafilter ι) {L : ι → Series v} {X : ι → κ → Type}
   b z := (P z.1).b z.2
   valid ε hε := (Eventually.of_forall fun i => (P i).valid ε hε :
     ∀ᶠ i in u, ∀ᶠ j in v, Good ((P i).b j) ε)
+
 end Raw
+
 end
 
 variable {Γ : Ctx L C} {Δ : Ctx L D} {Θ : Ctx L E}
 variable {I J : Sector} {s t : ι → Plane}
 variable {f : ∀ i, D i → C i} {e : ∀ i, D i ≃ C i}
 variable {x x' : ∀ i, C i → X i} {y : ∀ i, C i → Y i}
+
 namespace Ctx
+
 /-! ### Extension and isomorphism -/
 
 theorem ext_refl (Γ : Ctx L C) : Γ.Ext Γ (fun _ => id) :=
@@ -206,6 +230,7 @@ theorem Iso.ext (h : Γ.Iso Δ e) : Γ.Ext Δ (fun i => e i) :=
 
 theorem prod_ext_left (Γ : Ctx L C) (Δ : Ctx L D) : Γ.Ext (Γ.prod Δ) (fun _ => Prod.fst) :=
   ⟨Eventually.of_forall fun _ => Env.local_fst, Eventually.of_forall fun _ => ⟨_, rfl⟩⟩
+
 theorem prod_ext_right (Γ : Ctx L C) (Δ : Ctx L D) : Δ.Ext (Γ.prod Δ) (fun _ => Prod.snd) :=
   ⟨Eventually.of_forall fun _ => Env.local_snd,
     Eventually.of_forall fun _ => ⟨_, (add_comm _ _)⟩⟩
@@ -224,8 +249,10 @@ theorem more_ext (Γ : Ctx L C) (b : ∀ i, Body (L.lab i) (C i)) : Γ.Ext (Γ.m
 /-! ### Shifting -/
 
 @[simp] theorem shift_zero (Γ : Ctx L C) : Γ.shift 0 = Γ := Ctx.ext rfl (funext fun _ => by simp)
+
 theorem shift_shift (Γ : Ctx L C) (s t : ι → Plane) : (Γ.shift s).shift t = Γ.shift (s+t) :=
   Ctx.ext rfl (funext fun _ => by simp)
+
 theorem Ext.shift (h : Γ.Ext Δ f) (s : ι → Plane) : (Γ.shift s).Ext (Δ.shift s) f where
   local' := h.local'
   more := by
@@ -265,15 +292,18 @@ theorem price_shift (Γ : Ctx L C) (s : ι → Plane) :
   unfold price
   rw [← Asymptotic.mk_add]
   exact Asymptotic.mk_congr (Γ.sep.mono fun _ h => Costs.cost_shift _ h _)
+
 end Ctx
 
 /-! ### Drift -/
 
 section
+
 variable (K : PriceModel)
   {X Y : Type} [Finite X] [Nonempty X] [Finite Y] [Nonempty Y]
 
 include K
+
 theorem drift_prod (A : Env X) (B : Env Y) (a : Plane) :
     (A.prod B).drift a = A.drift a + B.drift a := by
   obtain ⟨R,rfl⟩ := A.rows_exists
@@ -288,6 +318,7 @@ theorem drift_atom (I : Sector) (a : Plane) :
   simp [Rows.drift, Rows.atom]
   convert one_mul _ using 2
   exact_mod_cast Fintype.card_unique (α := Unit)
+
 end
 
 /-! ### Free bodies and temperature tests -/
@@ -304,11 +335,15 @@ theorem env_i_exists (A : ∀ i, Env (X i)) : ∃ I : ι → Sector, ∀ i, (A i
   Classical.axiomOfChoice fun i => (A i).typed_exists
 
 namespace Ctx
+
 variable {b c : ∀ i, Body (L.lab i) (C i)}
+
 theorem price_congr {Δ : Ctx L C} (e : Γ.A = Δ.A) (h : ∀ᶠ i in u, Γ.b i = Δ.b i) :
     Γ.price = Δ.price := Asymptotic.mk_congr <| h.mono fun _ hi => by simp only [e,hi]
+
 theorem more_more (Γ : Ctx L C) (b c : ∀ i, Body (L.lab i) (C i)) :
     (Γ.more b).more c = Γ.more (fun i => b i + c i) := Ctx.ext rfl (funext fun _ => add_assoc ..)
+
 theorem shift_more (Γ : Ctx L C) (b : ∀ i, Body (L.lab i) (C i)) (s : ι → Plane) :
     (Γ.more b).shift s = (Γ.shift s).more (fun i => (b i).shift (s i)) :=
   Ctx.ext rfl (funext fun _ => Body.add_shift ..)
@@ -329,6 +364,7 @@ theorem At.ext (h : Γ.At s x) (k : Γ.Ext Δ f) : Δ.At s (fun i d => x i (f i 
 
 theorem Assigns.ext (h : Γ.Assigns A x) (k : Γ.Ext Δ f) : Δ.Assigns A (fun i d => x i (f i d)) :=
   ⟨h.1.ext k, h.2.ext k⟩
+
 theorem at_const (Γ : Ctx L C) (s : ι → Plane) (x : ∀ i, X i) : Γ.At s (fun i _ => x i) := by
   simpa only [At,Body.tap_const] using free_zero Γ
 
@@ -341,6 +377,7 @@ theorem price_mono {Δ : Ctx L C} (e : Γ.A = Δ.A) (h : ∀ᶠ i in u, Γ.b i �
 
 theorem price_le_more (Γ : Ctx L C) (b : ∀ i, Body (L.lab i) (C i)) : Γ.price ≤ (Γ.more b).price :=
   price_mono rfl (Eventually.of_forall fun _ => Body.le_add ..)
+
 theorem Free.mono (h : Γ.Free b) (k : ∀ᶠ i in u, c i ≤ b i) : Γ.Free c := by
   intro D _ _ Δ f e
   refine le_antisymm (le_trans ?_ (h e).le) (price_le_more ..)
@@ -348,6 +385,7 @@ theorem Free.mono (h : Γ.Free b) (k : ∀ᶠ i in u, c i ≤ b i) : Γ.Free c :
 
 theorem Free.congr (h : Γ.Free b) (k : ∀ᶠ i in u, b i = c i) : Γ.Free c :=
   h.mono (k.mono fun _ hi => hi.ge)
+
 theorem free_add : Γ.Free (fun i => b i + c i) ↔ Γ.Free b ∧ Γ.Free c := by
   refine ⟨fun h => ⟨h.mono (.of_forall fun _ => Body.le_add ..),
     h.mono (.of_forall fun _ => le_add_of_nonneg_left (Body.nonneg _))⟩, ?_⟩
@@ -373,10 +411,13 @@ theorem free_shift : (Γ.shift s).Free (fun i => (b i).shift (s i)) ↔ Γ.Free 
   simpa [shift_shift]
 
 theorem at_shift : (Γ.shift t).At s x ↔ Γ.At (s-t) x := by simp [At, ← free_shift (Γ := Γ) (s := t)]
+
 theorem At.of_factors (hx : Γ.At s x) (h : ∀ᶠ i in u, ∀ a b, x i a = x i b → y i a = y i b) :
     Γ.At s y := Free.mono hx <| h.mono fun _ hi => Body.tap_mono _ _ hi
+
 theorem At.map (hx : Γ.At s x) (f : ∀ i, X i → Y i) : Γ.At s (fun i c => f i (x i c)) :=
   hx.of_factors (Eventually.of_forall fun _ _ _ h => congrArg _ h)
+
 theorem At.pair (hx : Γ.At s x) (hy : Γ.At s y) : Γ.At s (fun i c => (x i c, y i c)) := by
   simpa only [At, Body.tap_pair, free_add] using And.intro hx hy
 
@@ -441,6 +482,8 @@ theorem exists_at (Γ : Ctx L C) : ∃ t : ι → ℝ, Γ.At (fun i => up (t i))
   rw [more_A,more_b,hc,Body.comap_tap,Function.id_comp, ← Body.taps_singleton]
   apply (Costs.free_low hg (I i)).choose_spec ((hI i).comp he) _ hd
   simp [t,hg]
+
 end Ctx
+
 end ProbeCalculus
 end OAI.NumberTheory.Beal

@@ -1,18 +1,27 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.SpectralBound.Exchange
 import OAI.NumberTheory.Beal.Packet.Bounds
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal.SpectralBound
+
 open Calibration Spectral ProbeCalculus WindowPrice Cone Profile
 open NumberField OAI.NumberTheory.Transcendence.Arith
 open scoped Classical BigOperators
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type} [Fintype A]
 variable {S : State s q A} {v : FinPlace K}
+
 namespace Cell
+
 variable (L : ScaledModel v S.κ) (l : ℝ) (j : A × Fin q) (b : Bool)
+
 /-- One leaf window. -/
 def win (i : Letter s.m) (o : Slot K) : Read L.series (fun _ => S.P.env) :=
   (S.P.markerWin (j.1,i) o b j.2).read L (S.P.angle.leaf o.band) l 0
+
 def live : Read L.series (fun _ => S.P.env) :=
   Finset.univ.sup fun τ : Gal(K/ℚ) =>
     win L l j b (.inl (.inl (s.slot τ))) ⟨τ, S.band⟩
@@ -39,6 +48,7 @@ theorem shallow_le (ht : 0 < S.top) :
 
 /-- Allowed capacity of each window after dividing by side mass. -/
 def limit (S : State s q A) (l : ℝ) := (s.band.len + 3 * S.P.angle.η) * l
+
 structure Plan (d : ℝ) (coupon : Slot K → ℝ) : Prop where
   live_cost (j : A × Fin q) (b : Bool) :
     Afford (live L l j b) ⊥ (S.P.angle.ω * (Module.finrank ℚ K * limit S l - d))
@@ -65,6 +75,7 @@ theorem win_save [L.WindowLaws] (hl : 0 ≤ l) (i : Letter s.m) (o : Slot K)
     (sub_le_sub_right (length_limit l hl o hlen) _) S.P.angle.omega_pos.le
 
 variable [L.WindowLaws]
+
 theorem win_full (hl : 0 ≤ l) (i : Letter s.m) (o : Slot K) (hlen : o.band.len = s.band.len) :
     Afford (win L l j b i o) ⊥ (S.P.angle.ω * limit S l) := by
   refine Afford.weaken (Win.read_ub_bot L _ hl le_rfl) ?_
@@ -72,9 +83,11 @@ theorem win_full (hl : 0 ≤ l) (i : Letter s.m) (o : Slot K) (hlen : o.band.len
   exact mul_le_mul_of_nonneg_left (length_limit l hl o hlen) S.P.angle.omega_pos.le
 
 namespace Plan
+
 variable {L l} {z : Scene s} {m : ℕ} {H : ℝ} {d : ℝ} {coupon : Slot K → ℝ}
 variable (h : Plan L l d coupon) (hl : 0 ≤ l) (hr : Ready z S m H)
 include h hl hr
+
 private theorem old_cost (o : S.old j.1) :
     Afford (Finset.univ.sup fun i => win L l j b i o) (live L l j b)
       (S.P.angle.ω * (Fintype.card (Letter s.m) * limit S l - coupon o)) := by
@@ -110,13 +123,17 @@ theorem bound [Nonempty A] :
     Finset.expect_const Finset.univ_nonempty, ← Finset.expect_mul, ← State.h]
   unfold capAt limit
   ring
+
 end Plan
 end Cell
 
 open Cell
+
 variable {z : Scene s} {m : ℕ} {H : ℝ} [IsGalois ℚ K] (L : ScaledModel v S.κ) [L.WindowLaws]
+
 section Far
 variable [JetAPI K]
+
 private theorem far_plan (hu : v.abv (discr K) = 1) :
     Plan L (Echo.depth s.band v.resPrime) 0
       (fun o => Echo.amount s.band S.κ o.band v.resPrime) := by
@@ -143,10 +160,13 @@ theorem far_lab [Nonempty A] (hv : v ∉ z.small) (hr : Ready z S m H) :
       capAt S (Echo.depth s.band v.resPrime) - S.rebate v.resPrime := by
   simpa only [State.rebate, mul_zero, sub_zero] using
     (far_plan L (z.covers.disc v hv)).bound (Echo.depth_pos ..).le hr
+
 end Far
 
 section Near
+
 open MeasureTheory
+
 private theorem live_near (hz : Prepared z) (hv : v ∈ z.small) (j : A × Fin q) (b : Bool) :
     Afford (live L z.low j b) ⊥
       (S.P.angle.ω * (Module.finrank ℚ K * limit S z.low - 2*z.loss v)) := by
@@ -189,5 +209,7 @@ theorem near_lab [Nonempty A] (hz : Prepared z) (hv : v ∈ z.small) (hr : Ready
     exact ⟨.inl (.inr 0), (win_full L _ _ _ z.low_pos.le _ _ hlen).mono le_rfl bot_le⟩
   rw [show 4*z.loss v = 2*(2*z.loss v) by ring]
   simpa using plan.bound z.low_pos.le hr
+
 end Near
+
 end OAI.NumberTheory.Beal.SpectralBound

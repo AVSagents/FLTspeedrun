@@ -1,11 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 import Mathlib.FieldTheory.Galois.GaloisClosure
+
 public import OAI.NumberTheory.Beal.Cyclic.Gain
 import OAI.NumberTheory.Beal.Cyclic.BridgeBounds
+
 noncomputable section
 namespace OAI.NumberTheory.Beal.Cyclic
+
 open Bridge Spectral Real OAI.NumberTheory.Transcendence.Arith NumberField
+
 open Shape
+
 private lemma exists_field {S : Set Qbar} (h : S.Finite) :
     ∃ (K : Type) (_ : Field K) (_ : NumberField K) (_ : IsGalois ℚ K)
       (f : K →+* Qbar), S ⊆ Set.range f := by
@@ -36,4 +41,5 @@ public theorem global_of_spectral (hsi : SpectralInequality) (hlb : LocalBridge)
     apply f.injective
     rw [map_mul, map_pow, map_intCast, map_intCast, hz, div_mul_cancel₀ _ (by exact_mod_cast hy)]
   exact field_bound hsi hlb hq htop hy hne hw' hz' hg hA hl hbig
+
 end OAI.NumberTheory.Beal.Cyclic

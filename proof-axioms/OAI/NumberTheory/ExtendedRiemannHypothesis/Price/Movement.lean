@@ -1,8 +1,12 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
+
 public section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Layout
+
 /-- Present a finite, nonempty layout splitting off the leg at `i`. -/
 lemma exists_split {S X : Type} [Finite X] [Nonempty X] (L : Layout S X) (i : S) :
     ∃ (A Y : Type) (_ : Finite A) (_ : Finite Y) (_ : Nonempty A)
@@ -21,11 +25,14 @@ lemma exists_split {S X : Type} [Finite X] [Nonempty X] (L : Layout S X) (i : S)
 lemma map_const {S I X : Type} (L : Layout S X) (a : I) : L.map (fun _ => a) = atom a X := by
   ext b x y
   exact ⟨fun h e => L.separate fun s => h s e.symm, fun h _ e => by rw [h e.symm]⟩
+
 end OAI.NumberTheory.Transcendence.Tensor.Layout
 
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Price
+
 open OAI.NumberTheory.Transcendence.Tensor
 open Layout (atom)
+
 variable {S I K X Y : Type} [Field K] [Finite X] [Finite Y]
   {W : Finset S → ℝ} {v : AbsoluteValue K ℝ} (p : Price W v)
 
@@ -47,7 +54,9 @@ lemma real_on_comap (L : Layout S X) (e : Y ≃ X) (T : Y → K) :
 private lemma log_card_nonneg (X : Type) : 0 ≤ Real.log (Nat.card X) := by positivity
 
 section general
+
 variable [DecidableEq S]
+
 lemma move_leg_left (L : Layout S Y) (T : X × Y → K) (a b : S) :
     |p.real ((atom a X).prod L) T - p.real ((atom b X).prod L) T| ≤
       W {a,b} * Real.log (Nat.card X) := by
@@ -109,6 +118,7 @@ lemma move (L : Layout I X) (T : X → K) (f g : I → S) :
       ∑ i ∈ L.finite_supp.toFinset, W {f i,g i} * Real.log (Nat.card (L.Leg i)) :=
   p.move_on L T f g _ fun _ hi hn =>
     (hn (L.finite_supp.mem_toFinset.mpr hi)).elim
+
 end general
 
 /-- Continuity as placement varies. -/
@@ -123,4 +133,5 @@ lemma continuous_real_map (p : PlanePrice v) (L : Layout I X) (T : X → K) :
   have h : Continuous fun f : I → Plane =>
       ∑ i ∈ L.finite_supp.toFinset, dist (f i) (g i) * Real.log (Nat.card (L.Leg i)) := by fun_prop
   simpa using h.tendsto g
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

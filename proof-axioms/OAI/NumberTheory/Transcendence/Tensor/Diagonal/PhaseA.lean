@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseABus
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Final
@@ -16,15 +17,21 @@ the costs.
 
 noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Codec
+
 set_option exponentiation.threshold 6000
+
 abbrev Scale.loomBudget (s : Scale) := s.B (10^20)
 
 namespace Loom
+
 variable {s : Scale}
+
 local notation "w" => s.mesoWidth
 local notation "k" => s.loomBudget
 local notation "cap" => s.B (10^200)
+
 structure Fast (L : Loom s) (row : Codec L.R) : Prop where
   dim : Nat.card L.D ≤ s.B 1
   row_fast : row.Fast w k
@@ -38,8 +45,10 @@ structure Fast (L : Loom s) (row : Codec L.R) : Prop where
   charge_small (r d) : (L.charge r d).natAbs ≤ 2^k
 
 variable {L : Loom s} {row : Codec L.R}
+
 local notation "receipt" => bool.prod (Soup.inputCodec s)
 local notation "names" => Codec.fin s.mesoNames
+
 private theorem row_fast (h : L.Fast row) (P : L.CutParams)
     (hn : ∀ {σ : Type} {S : Signals σ} {f : σ → L.R}, row.Easy w S 0 f →
       (names).Easy w S 0 (fun i => P.name (f i))) :
@@ -131,6 +140,7 @@ theorem exists_soup [HasMeso] (h : L.Fast row) (hr : L.Regular) :
   obtain ⟨sep⟩ := HasMeso.scheme s
   let P : L.CutParams := ⟨sep, row.embedFin hm⟩
   exact ⟨P.soup, P.smallA hr h.dim, fastA h P ((easy_embedFin_iff hm).mpr), P.soup_val hr⟩
+
 end Loom
 
 /-!
@@ -148,7 +158,9 @@ of the kits needed). We check local operations on bits:
 -/
 
 namespace Bus
+
 variable {s : Scale}
+
 /-- The required Kit size bounds. -/
 structure Small (B : Bus s) : Prop where
   dim : Nat.card B.D ≤ s.B 1
@@ -158,14 +170,17 @@ structure Small (B : Bus s) : Prop where
   limit (d : B.D) : |B.gate.limit d| ≤ s.D
 
 variable {B : Bus s}
+
 abbrev recordCodec (B : Bus s) : Codec B.Record := s.headerCodec.prod (tiny _)
 
 namespace Small
+
 local notation "W" => s.mesoWidth
 local notation "K" => s.loomBudget
 local notation "Q" => s.B (10^9)
 local notation "R" => s.B (10^10)
 local notation "Z" => s.B (10^12)
+
 theorem tile_len (h : B.Small) : (tiny B.kit.R).len ≤ s.B 200 := by
   rw [len_tiny, Nat.clog_le_iff_le_pow (by decide)]
   exact h.rows
@@ -174,6 +189,7 @@ theorem narrow (h : B.Small) : (tiny B.kit.R).len ≤ max 4 W :=
   le_trans (by diag_bound s [h.tile_len]) (le_max_right _ W)
 
 variable {σ : Type} {S : Signals σ}
+
 theorem preamble (h : B.Small) {r : σ → B.Record} (hr : B.recordCodec.Easy W S 0 r) :
     Test W S Q (fun x => B.Preamble (r x)) := by
   have first (a) : Bit W S 0 (fun x => s.headerBit (r x).1 a) := hr.fst _
@@ -286,6 +302,7 @@ theorem fast (h : B.Small) : B.loom.Fast B.recordCodec := by
   have bonus : Digits W src (Q+Z+0+1) (fun t => B.bonus B.offset t d) :=
     (Digits.ite anchor (offset d) zero).congr (by intro t; rw [Bus.bonus]; split <;> rfl)
   exact ((tile d).add bonus Q (fun t => h.charge_bound t d)).mono (by diag_bound s)
+
 end Small
 end Bus
 
@@ -298,11 +315,16 @@ a soup with mesoscopic grouping sparsity.
 -/
 
 namespace PhaseA
+
 open Classical
+
 variable {s : Scale}
+
 abbrev p := (10:ℕ)^1300
 abbrev z := peak + 10^10
+
 theorem arity_bound (s : Scale) : s.arity ≤ s.B z := by diag_bound s [s.header_len]
+
 theorem total (s : Scale) : ∑ _ : s.pid, s.arity ≤ s.N * s.B z := by
   rw [Finset.sum_const, Finset.card_univ, smul_eq_mul,
     show Fintype.card s.pid = s.N by simp [Scale.pid, Scale.N]]
@@ -317,6 +339,7 @@ theorem calls (s : Scale) : Fintype.card s.Call ≤ 2^(s.N * s.B z) := by
 abbrev Comp (slab : Slab s.arity) := Grammar.Compression s z 100 (fun _ : Unit => slab)
 
 variable {slab : Slab s.arity} (c : Comp slab)
+
 abbrev bus : Bus s where
   D := c.D
   kit := c.kit ()
@@ -324,12 +347,14 @@ abbrev bus : Bus s where
 
 theorem small : (bus c).Small :=
   ⟨c.dim, (c.tiny _).records, (c.tiny _).charge, c.slope, c.limit⟩
+
 theorem bounded : (bus c).Bounded := by
   intro x t ht
   obtain ⟨size,lo,hi⟩ := c.bounds _ (total s) _ _ (s.shift_nonpos t.1.1) t.2 ht
   exact ⟨size.trans (by diag_bound s), lo, hi⟩
 
 def Works (slab : Slab s.arity) (F : Host s) : Prop := ∀ u, slab.value (s.ask u) = F.run u
+
 theorem sum_host {F : Host s} (h : Works slab F) (x : s.Input) :
     F.val x = ∑ a : s.Call, (2 : ℝ) ^ s.shift a.1 *
       ((∏ p, slab.value (s.query x a p) : ℤ) : ℝ) := by
@@ -364,6 +389,7 @@ theorem host_slab {F : Host s} (h : F.Fast) :
     (ask_easy _ _) h.digits (fun _ => h.bound ..)
   refine ⟨a, hs.mono (by diag_bound s [arity_bound s]) (by diag_bound s), fun u => ?_⟩
   simp [hv, finsum_eq_sum_of_fintype, s.ask_inj.eq_iff]
+
 end PhaseA
 
 open PhaseA in
@@ -378,4 +404,5 @@ public theorem CompressionImpliesPhaseA.assemblyStep [SparseGenus] [HasMeso] :
   obtain ⟨c⟩ : Nonempty (Comp a) := h s hs _ (fun _ => pos) (fun _ => small_a)
   obtain ⟨A,sa,fa,v⟩ := Loom.exists_soup ((small c).fast) ((bus c).regular (bus c).correct)
   exact ⟨A,sa,fa,fun x => by rw [v]; exact near c ha x⟩
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

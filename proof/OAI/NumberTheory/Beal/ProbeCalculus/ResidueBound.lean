@@ -1,11 +1,16 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
 public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
+
 open Probe Cone Real NumberField
+
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
+
 section
+
 variable {X Y : ι → Type}
   [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
   [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)] {I J : Sector} {W : World L} {p a : Plane}
@@ -26,6 +31,7 @@ variable {b : Plane}
   {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)] {A : ∀ i, Env (Z i)} {g : ∀ i, Z i → X i}
 
 open Filter
+
 /-- Upgrade ambient-sector floor to a ceiling. If an auxiliary
 quotient of the signal is already read by a probe `Q` in the interval,
 then the cost is reduced by the capacity of `Q`. -/
@@ -47,12 +53,14 @@ lemma Probe.mask_upgrade (h : J ≤ I) (hg : ∀ᶠ i in u, (A i).Typed I (g i))
     World.sees_read (by exact hg.mono fun i hi => hi.post _)]
   rintro ⟨⟨ha, hx⟩, -, hy⟩
   exact ⟨ha, World.has_focus_pull_of h f (World.has_tap.mpr ⟨hx.typed, ha.zero.map _⟩) hx hy⟩
+
 end
 
 variable {K : Type} [Field K] [NumberField K]
   {c : Cut} {Z : Type} [Finite Z] [Nonempty Z] {A : Env Z} {g : Z → 𝓞 K} {a b : ℝ} {M m : ℕ}
 
 open Module
+
 lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
     (Probe.tap (up b) : Probe L I (fun _ => ModO K M)).cap (up a) =
       Asymptotic.const u (I.mass * (b - a) * (finrank ℚ K * log M)) := by
@@ -84,6 +92,7 @@ lemma Read.tapMod_upgrade_probe (hg : A.Typed c.I g) (hab : a ≤ b)
       (fun _ => f) (.of_forall fun _ => hs) h₀ h₁)
 
 namespace Read
+
 /-- Cost of raising residue height when a coarser precision is supplied. -/
 lemma tapMod_upgrade (hg : A.Typed c.I g) (hab : a ≤ b) (hM : M ≠ 0) (hm : m ∣ M) :
     (tapMod c b M g : Read L (fun _ => A)).UB
@@ -103,5 +112,7 @@ lemma tapMod_grow (hg : A.Typed c.I g) (hab : a ≤ b) (hM : M ≠ 0) :
   rw [cap_modO, sub_self, mul_zero, zero_mul, map_zero, sub_zero,
       ← mask, ← tapMod_ne_zero, sup_idem] at h
   exact h
+
 end Read
+
 end OAI.NumberTheory.Beal.ProbeCalculus

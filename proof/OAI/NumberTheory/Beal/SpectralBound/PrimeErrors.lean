@@ -1,15 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.Polar
 public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
+
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Beal
+
 open Real MeasureTheory Profile OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
+
 theorem Angle.mem_leaf_of_double (a : Angle) {D : Band} {r : ℝ} (h : 2*r ∈ D) : r ∈ a.leaf D := by
   rw [Band.mem_iff, leaf_lo, leaf_hi]
   constructor <;> linarith [h.1, h.2, mul_pos a.pos D.pos, mul_pos a.pos D.hi_pos]
 
 namespace Echo
+
 /-- Common marker depth required for resonance. -/
 def depth (D : Band) (p : Nat.Primes) : ℝ := 2 / D.lo * (log p.val / p.val)
 
@@ -20,18 +26,22 @@ def profile (D : Band) (κ : ℝ) (E : Band) (p : Nat.Primes) (r : ℝ) : ℝ :=
 
 /-- Amount saved. -/
 def amount (D : Band) (κ : ℝ) (E : Band) (p : Nat.Primes) : ℝ := ∫ r, profile D κ E p r ∂logHaar
+
 theorem p_pos (p : Nat.Primes) : 0 < (p.val : ℝ) := by exact_mod_cast p.property.pos
 theorem logp_pos (p : Nat.Primes) : 0 < log p.val := log_pos (by exact_mod_cast p.property.one_lt)
 
 section
 variable (D : Band) {κ : ℝ} (hk : 0 < κ) (E : Band) (p : Nat.Primes)
+
 theorem depth_pos : 0 < depth D p :=
   mul_pos (div_pos zero_lt_two D.pos) (div_pos (logp_pos p) (p_pos p))
+
 theorem depth_le : depth D p ≤ 2 / D.lo :=
   mul_le_of_le_one_right (div_pos zero_lt_two D.pos).le ((div_le_one (p_pos p)).mpr
     ((log_le_sub_one_of_pos (p_pos p)).trans (sub_le_self _ zero_le_one)))
 
 include hk
+
 theorem profile_nonneg (r : ℝ) : 0 ≤ profile D κ E p r := by
   unfold profile
   split <;> [rename_i h; exact le_rfl]
@@ -112,11 +122,13 @@ theorem sum_amount (s : Finset Nat.Primes) (B : ℝ)
     _ = _ := by
       rw [integral_finsetSum s hi]
       exact Finset.sum_congr rfl fun p _ => logHaar_integral_mul (hc p) (profile D κ E p)
+
 end
 
 /-- Primes in a half-open range, logarithmic units. -/
 def primes (u w : ℝ) : Finset Nat.Primes :=
   (PrimeEstimate.primes w).filter (fun p => u ≤ log p.val ∧ log p.val < w)
+
 theorem mem_primes {u w : ℝ} {p : Nat.Primes} : p ∈ primes u w ↔ u ≤ log p.val ∧ log p.val < w := by
   rw [primes, Finset.mem_filter, PrimeEstimate.mem_primes]
   exact ⟨And.right, fun h => ⟨h.2.le,h⟩⟩
@@ -138,6 +150,7 @@ theorem eventually_clear (hp : PrimeEstimate.Result) :
     (neg_nonpos.mpr hc.le))).trans he
 
 variable {u w ε : ℝ} (D : Band)
+
 theorem Clear.sum_depth (h : Clear u ε) (hle : u ≤ w) :
     ∑ p ∈ primes u w, depth D p ≤ (2 / D.lo) * (w-u+ε) := by
   simp only [depth, ← Finset.mul_sum]
@@ -171,11 +184,14 @@ theorem Clear.sum_amount (h : Clear u ε) {κ : ℝ} (hk : 0 < κ) (E : Band)
     exact ⟨And.right, fun H => ⟨⟨hx.trans H.1, H.2.trans_le hy⟩,H⟩⟩, ← he]
   have hxy : x ≤ y := sub_nonneg.mp (he.ge.trans' E.len_pos.le)
   exact sub_le_comm.mp (le_of_abs_le (by rw [abs_sub_comm]; exact h x y hx hxy))
+
 end Echo
 
 namespace Calibration.State
+
 open Spectral
 open scoped BigOperators
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K}
   {q : ℕ} {A : Type} [Fintype A] (S : State s q A)
 
@@ -183,6 +199,7 @@ variable {K : Type} [Field K] [NumberField K] {s : Input K}
 Each old slot saves its resonance amount on exactly one chosen packet
 letter, on each of its two leaves. -/
 def rebate (p : Nat.Primes) : ℝ := 2 * 𝔼 x : A, ∑ z : S.old x, Echo.amount s.band S.κ z.1.band p
+
 theorem Regular.sum_rebate {S : State s q A} {g : Rate} {δ : ℝ}
     (hr : S.Regular g δ) {u w ε : ℝ} (hc : Echo.Clear u ε) (hlo : u ≤ g.r 49000 - log s.band.hi)
     (hhi : g.r 70000 - log s.band.lo + s.band.len ≤ w) :
@@ -204,5 +221,7 @@ theorem Regular.sum_rebate {S : State s q A} {g : Rate} {δ : ℝ}
   rw [show m = (z.1.band.len - ε) * (2 * s.band.width) by rw [hl]]
   refine hc.sum_amount _ S.κ_pos _ (hlo.trans (sub_le_sub_right ha _)) ?_
   grind
+
 end Calibration.State
+
 end OAI.NumberTheory.Beal

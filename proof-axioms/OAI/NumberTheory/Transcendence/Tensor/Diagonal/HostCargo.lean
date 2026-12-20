@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostNetwork
 public import Mathlib.Data.Prod.Lex
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
@@ -27,15 +28,20 @@ in the signed count computed by our host.
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
+
 set_option exponentiation.threshold 6000
+
 open Codec
 variable (s : Scale)
+
 /-- Bit length for amounts and labels. -/
 def span := s.B (10^610)
 
 /-- Log letters per site. -/
 def ch := (peak-gap/20) * s.T
+
 theorem pow_ch : 2 ^ ch s = s.B (peak-gap/20) := (s.B_eq _).symm
+
 abbrev Label := Fin (span s) → Bool
 abbrev labelCodec : Codec (Label s) := word _
 
@@ -46,8 +52,10 @@ abbrev boxCodec : Codec (Box s) := bool.prod (labelCodec s)
 /-- Boxes carry all soup constraints. The remaining addresses count requests. -/
 abbrev Addr := Box s ⊕ s.pid
 abbrev addrCodec : Codec (Addr s) := (boxCodec s).sum s.pidCodec
+
 abbrev Amt := Signed (span s)
 abbrev amtCodec : Codec (Amt s) := signed _
+
 structure Letter where
   addr : Addr s
   amt : Amt s
@@ -61,17 +69,21 @@ def letterEquiv : Letter s ≃ Addr s × Amt s where
 abbrev letterCodec := ((addrCodec s).prod (amtCodec s)).equiv (letterEquiv s)
 
 variable {s}
+
 def threshold : Addr s → Bool
   | .inl p => p.1
   | .inr _ => false
 
 def limit (d : Addr s) : ℤ := (threshold d).toNat
+
 theorem limit_nonneg (d : Addr s) : 0 ≤ limit d := Int.natCast_nonneg _
+
 theorem limit_small (d : Addr s) : (limit d).natAbs ≤ 1 := by
   unfold limit
   cases threshold d <;> decide
 
 def charge (l : Letter s) (d : Addr s) : ℤ := postAt l.addr l.amt.val d
+
 theorem charge_self (l : Letter s) : charge l l.addr = l.amt.val := by simp [charge, postAt_apply]
 theorem charge_eq_zero (l : Letter s) {d} (h : d ≠ l.addr) : charge l d = 0 := ite_eq_right h
 
@@ -79,7 +91,9 @@ theorem charge_eq_zero (l : Letter s) {d} (h : d ≠ l.addr) : charge l d = 0 :=
 def Fits (x : s.pid → Block (ch s) (Letter s)) : Prop := ∀ d, ∑ p, ∑ i, charge (x p i) d ≤ limit d
 
 namespace Letter
+
 def rank (l : Letter s) := toLex ((addrCodec s).encNat l.addr, (amtCodec s).encNat l.amt)
+
 instance : LinearOrder (Letter s) :=
   LinearOrder.lift' rank (fun _ _ h =>
     let h1 := Prod.mk.inj (toLex.injective h)
@@ -91,16 +105,19 @@ theorem addr_middle {l m n : Letter s} (hl : l ≤ m) (hn : m ≤ n) (e : l.addr
     l.addr = m.addr :=
   (addrCodec s).encNat.injective (le_antisymm (Prod.Lex.monotone_fst _ _ hl)
     (by rw [e]; exact Prod.Lex.monotone_fst _ _ hn))
+
 end Letter
 
 instance (s : Scale) : Finite (Letter s) := (letterCodec s).finite_dom
 
 
 namespace Cargo
+
 abbrev b (s : Scale) := s.L + ch s
 def accBits (s : Scale) := b s + span s
 abbrev Acc (s : Scale) := Signed (accBits s)
 abbrev accCodec (s : Scale) : Codec (Acc s) := signed _
+
 abbrev Bundle (s : Scale) := Letter s × Acc s
 abbrev bundleCodec (s : Scale) : Codec (Bundle s) := (letterCodec s).prod (accCodec s)
 
@@ -108,6 +125,7 @@ abbrev bundleCodec (s : Scale) : Codec (Bundle s) := (letterCodec s).prod (accCo
 def Cut (i : Pos (b s)) (l m : Letter s) : Prop := i.val = 0 ∨ l.addr ≠ m.addr
 
 open Classical
+
 /-- The accumulator recurrence plus the test at segment end. -/
 def Step (i : Pos (b s)) (curr before : Bundle s) : Prop :=
   curr.2.val = curr.1.amt.val + (if Cut i curr.1 before.1 then 0 else before.2.val) ∧
@@ -115,6 +133,7 @@ def Step (i : Pos (b s)) (curr before : Bundle s) : Prop :=
 
 section Running
 variable (a : Block (b s) (Letter s))
+
 /-- Correct accumulator value on a sorted array. -/
 def running (i : Pos (b s)) : Acc s :=
   ⟨∑ j ∈ Finset.Iic i, charge (a j) (a i).addr, by
@@ -199,21 +218,26 @@ theorem steps_iff (ha : Monotone a) (z : Block (b s) (Acc s)) :
       exact limit_nonneg _
   · rintro ⟨rfl, h⟩ i
     exact ⟨recurrence a ha i, fun hc => (total_at_cut a ha hc).le.trans (h _)⟩
+
 end Running
 
 /-! ## Certificate -/
 
 abbrev sortNet (s : Scale) := sorter (s.L + ch s) (Letter s)
 abbrev shiftNet (s : Scale) := shift (s.L + ch s) (Bundle s)
+
 abbrev CargoBlock (s : Scale) := Block (ch s) (Letter s)
 abbrev AccBlock (s : Scale) := Block (ch s) (Acc s)
+
 abbrev Cert (s : Scale) := (sortNet s).Trace × AccBlock s × (shiftNet s).Trace
+
 abbrev certCodec (s : Scale) : Codec (Cert s) :=
   ((sortNet s).traceCodec (letterCodec s)).prod <|
     (blockCodec _ (accCodec s)).prod ((shiftNet s).traceCodec (bundleCodec s))
 
 def bundle (t : (sortNet s).Trace) (z : AccBlock s) : Block (ch s) (Bundle s) :=
   fun i => ((sortNet s).last t i, z i)
+
 def Check (p : s.pid) (x : CargoBlock s) (v : Dir s → Cert s) : Prop :=
   let y := bundle (v none).1 (v none).2.1
   (sortNet s).Check p x (fun d => (v d).1) ∧
@@ -222,11 +246,16 @@ def Check (p : s.pid) (x : CargoBlock s) (v : Dir s → Cert s) : Prop :=
 
 section
 variable (x : s.pid → CargoBlock s)
+
 def sorted := (sortNet s).output (flatten s _ x)
+
 def totals := (flatten s _).symm (running (sorted x))
+
 def message (z : s.pid → AccBlock s) (p : s.pid) := bundle ((sortNet s).trace x p) (z p)
+
 def cert (p : s.pid) : Cert s :=
   ((sortNet s).trace x p, totals x p, (shiftNet s).trace (message x (totals x)) p)
+
 theorem pass_iff (z : s.pid → AccBlock s) :
     (∀ p i, Step (slot s _ (p, i)) (message x z p i)
       ((shiftNet s).last ((shiftNet s).trace (message x z) p) i)) ↔
@@ -264,6 +293,7 @@ theorem check_iff (v : s.pid → Cert s) : (∀ p, Check p (x p) (star v p)) ↔
   · rintro ⟨rfl, hf⟩ p
     exact ⟨(sortNet s).trace_check x p, (shiftNet s).trace_check (message x (totals x)) p,
       (pass_iff x _).mpr ⟨rfl, hf⟩ p⟩
+
 end
 end Cargo
 
@@ -273,33 +303,45 @@ theorem fast_word_fin (w n : ℕ) : (word (Fin n)).Fast w n := by
   simpa only [Nat.card_fin] using fast_word (Fin n) (w := w)
 
 section
+
 variable (s) (w : ℕ)
+
 theorem fast_label : (labelCodec s).Fast w (span s) := fast_word_fin ..
+
 theorem fast_box : (boxCodec s).Fast w (s.B (10^611)) :=
   (fast_bool.prod (fast_label s w)).mono (by diag_bound s)
+
 theorem fast_addr : (addrCodec s).Fast w (s.B (10^612)) :=
   ((fast_box s w).sum (fast_word_fin w s.L)).mono (by diag_bound s)
+
 theorem fast_amt : (amtCodec s).Fast w (s.B (10^612)) :=
   (fast_signed (span s)).mono (by diag_bound s)
+
 theorem fast_letter : (letterCodec s).Fast w (s.B (10^613)) :=
   (((fast_addr s w).prod (fast_amt s w)).equiv _).mono (by diag_bound s)
 
 namespace Cargo
+
 theorem fast_acc : (accCodec s).Fast w (s.B (10^613)) :=
   (fast_signed (accBits s)).mono (by diag_bound s)
+
 theorem fast_bundle : (bundleCodec s).Fast w (s.B (10^614)) :=
   ((fast_letter s w).prod (fast_acc s w)).mono (by diag_bound s)
+
 theorem sort_depth : (sortNet s).depth ≤ (b s)^2 := sorter_depth ..
 theorem sh_depth : (shiftNet s).depth ≤ b s := (shift_depth ..).le
+
 theorem fast_cert : (certCodec s).Fast w (s.B (peak-gap/30)) :=
   (((sortNet s).fast_trace (fast_letter s w)).prod
     ((fast_pi_fin _ (fast_acc s w)).prod ((shiftNet s).fast_trace (fast_bundle s w)))).mono (by
       rw [pow_ch]
       diag_bound s [sort_depth s, sh_depth s])
+
 end Cargo
 end
 
 variable {σ : Type} {w k : ℕ} {S : Signals σ}
+
 theorem digits_limit {d : σ → Addr s} (hd : (addrCodec s).Easy w S k d) :
     Digits w S (k+1) (fun a => limit (d a)) := by
   have ht : Bit w S k (fun a => threshold (d a)) :=
@@ -312,6 +354,7 @@ theorem easy_letter_iff {f : σ → Letter s} :
       (amtCodec s).Easy w S k (fun a => (f a).amt) := easy_equiv_iff.trans easy_prod_iff
 
 namespace Cargo
+
 theorem test_letter_le {f g : σ → Letter s}
     (hf : (letterCodec s).Easy w S 1 f) (hg : (letterCodec s).Easy w S 1 g) :
     Test w S (s.B (10^615)) (fun a => f a ≤ g a) := by
@@ -326,7 +369,9 @@ theorem test_letter_le {f g : σ → Letter s}
   rfl
 
 variable {p : σ → s.pid}
+
 open Classical
+
 theorem test_step {x y : σ → Bundle s} (hp : s.pidCodec.Easy w S 1 p)
     (hx : (bundleCodec s).Easy w S 1 x) (hy : (bundleCodec s).Easy w S 1 y) (i : Pos (ch s)) :
     Test w S (s.B (10^620)) (fun a => Step (slot s _ (p a, i)) (x a) (y a)) := by
@@ -365,5 +410,7 @@ theorem test {x : σ → CargoBlock s} {v : σ → Dir s → Cert s} (hp : s.pid
   exact (hsort.and (hshift.and (test_all_fin hstep))).mono (by
     rw [Net.testCost, pow_ch]
     diag_bound s [sort_depth s, sh_depth s, (fast_letter s w).len_le, (fast_bundle s w).len_le])
+
 end Cargo
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

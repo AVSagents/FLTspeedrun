@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.PrimeEstimate.Right
 import Mathlib.Analysis.Fourier.Convolution
 import Mathlib.Analysis.Fourier.Inversion
@@ -6,20 +7,28 @@ import Mathlib.Analysis.Fourier.Inversion
 /-! # smoothed Perron on log scale, via Fourier inversion -/
 
 @[expose] public noncomputable section
+
 open MeasureTheory FourierTransform Convolution Complex Filter Set
 open scoped Real
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 def kernel (s : ℂ) : ℂ := D s / s ^ 2
+
 def integrand (x : ℝ) (s : ℂ) : ℂ := exp ((s-1)*x) * kernel s
+
 lemma error_ii (a b : ℝ) : IntervalIntegrable error volume a b :=
   (Chebyshev.psi_mono.comp Real.exp_monotone).intervalIntegrable.sub
     (Real.continuous_exp.intervalIntegrable _ _)
 
 def smooth (x : ℝ) : ℝ := ∫ t in 0..x, error t
+
 lemma smooth_cont : Continuous smooth := intervalIntegral.continuous_primitive error_ii 0
 
 variable {σ : ℝ}
+
 private def weight (f : ℝ → ℝ) (σ : ℝ) : ℝ → ℂ := (Ioi 0).indicator fun x => f x * exp (-(σ : ℂ)*x)
+
 private lemma weight_transform (f : ℝ → ℝ) (σ t : ℝ) : 𝓕 (weight f σ) t = lap f ⟨σ,2*π*t⟩ := by
   rw [Real.fourier_eq', lap, ← integral_indicator measurableSet_Ioi]
   congr 1
@@ -34,13 +43,16 @@ private lemma weight_transform (f : ℝ → ℝ) (σ t : ℝ) : 𝓕 (weight f �
 
 private lemma weight_int_error (h : 1 < σ) : Integrable (weight error σ) :=
   (integrable_indicator_iff measurableSet_Ioi).mpr (growth_error.integrable h)
+
 private lemma weight_int_one (h : 1 < σ) : Integrable (weight (fun _ => 1) σ) := by
   have hone : Growth (fun _ => 1) 0 1 := ⟨measurable_const, by simp⟩
   exact (integrable_indicator_iff measurableSet_Ioi).mpr (hone.integrable (show 0 < σ by linarith))
 
 private def u (σ : ℝ) : ℝ → ℂ := weight error σ ⋆[ContinuousLinearMap.mul ℂ ℂ] weight (fun _ => 1) σ
+
 private lemma u_int (h : 1 < σ) : Integrable (u σ) :=
   (weight_int_error h).integrable_convolution _ (weight_int_one h)
+
 private lemma u_apply {x : ℝ} (σ : ℝ) (hx : 0 ≤ x) : u σ x = smooth x * exp (-(σ : ℂ)*x) := by
   rw [u,convolution_def,smooth,intervalIntegral.integral_of_le hx,
     integral_Ioc_eq_integral_Ioo,← integral_complex_ofReal,← integral_mul_const,
@@ -124,4 +136,5 @@ lemma inversion {x : ℝ} (hx : 0 < x) (h : 1 < σ) (h₂ : σ ≤ 2) :
   rw [Real.inner_apply,mk_eq_add_mul_I]
   push_cast
   ring
+
 end OAI.NumberTheory.Beal.PrimeEstimate

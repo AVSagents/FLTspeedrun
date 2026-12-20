@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 public import Mathlib.Logic.Equiv.Fin.Basic
 import Mathlib.Algebra.BigOperators.Fin
@@ -15,10 +16,15 @@ Genus control when gluing panels along the cables of the host architecture
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Classical
+
 namespace Scale
+
 open Map
+
 variable (s : Scale)
+
 
 theorem neighbor_induct {P : s.pid → Prop} (p : s.pid) (base : P p)
     (step : ∀ q i, P q → P (s.neighbor q i)) (q : s.pid) : P q := by
@@ -36,8 +42,10 @@ theorem neighbor_induct {P : s.pid → Prop} (p : s.pid) (base : P p)
 
 def cableTerm (a : ℕ) (i : Fin s.L) (j : Fin s.n) : Fin (a + s.L*s.n) :=
   Fin.natAdd a (finProdFinEquiv (i,j))
+
 theorem cableTerm_injective (a : ℕ) : Function.Injective (Function.uncurry (s.cableTerm a)) :=
   (Fin.natAdd_injective ..).comp finProdFinEquiv.injective
+
 def cableFlip (x : Σ _p : s.pid, Fin s.L × Fin s.n) : Σ _p : s.pid, Fin s.L × Fin s.n :=
   ⟨s.neighbor x.1 x.2.1, x.2.1, x.2.2.rev⟩
 
@@ -47,8 +55,10 @@ variable {a : ℕ} {V : s.pid → Type}
 
 def cableStub (p : s.pid) (ij : Fin s.L × Fin s.n) : Dart (V p) :=
   ((hp p).root (s.cableTerm a ij.1 ij.2),0)
+
 theorem cableStub_injective (p : s.pid) : Function.Injective (s.cableStub hp p) :=
   fun _ _ e => s.cableTerm_injective a ((hp p).root_injective (congrArg Prod.fst e))
+
 def joinCables : Map (Sigma V) :=
   Map.join G (s.cableStub hp) (s.cableStub_injective hp) (fun p _ => (hp p).flip_root _)
     s.cableFlip (by intro x; simp [cableFlip, neighbor_neighbor])
@@ -188,16 +198,21 @@ abbrev headerLen := s.headerCodec.len
 
 /-- Number of terminals each processor. -/
 abbrev arity := s.headerLen + s.L*s.n
+
 def headerBit (h : s.Header) (i : Fin s.headerLen) : Bool :=
   s.headerCodec.val h ((Finite.equivFin _).symm i)
+
 def early (i : Fin s.headerLen) : Fin s.arity := Fin.castAdd _ i
+
 abbrev cable (i : Fin s.L) (j : Fin s.n) : Fin s.arity := s.cableTerm s.headerLen i j
+
 def ask (u : s.Invoc) : Fin s.arity → Bool :=
   Fin.addCases (s.headerBit u.1)
     (fun t => u.2 (finProdFinEquiv.symm t).1 (finProdFinEquiv.symm t).2)
 
 @[simp] theorem ask_early (u : s.Invoc) (i : Fin s.headerLen) :
     s.ask u (s.early i) = s.headerBit u.1 i := by simp [ask, early]
+
 @[simp] theorem ask_cable (u : s.Invoc) (i : Fin s.L) (j : Fin s.n) :
     s.ask u (s.cable i j) = u.2 i j := by
   rw [ask, cable, cableTerm, Fin.addCases_right, Equiv.symm_apply_apply]
@@ -219,12 +234,16 @@ theorem ask_inj : Function.Injective s.ask := by
 
 /-- Joint pin, wiring. -/
 abbrev Call := s.Pin × s.Wiring
+
 def header (x : s.Input) (c : s.Call) (p : s.pid) : s.Header := (p, x p, c.1)
 
 /-- Invocation at one processor. -/
 def invoke (x : s.Input) (c : s.Call) (p : s.pid) : s.Invoc := (s.header x c p, c.2.val p)
+
 def query (x : s.Input) (c : s.Call) (p : s.pid) : Fin s.arity → Bool := s.ask (s.invoke x c p)
+
 def origin : s.pid := fun _ => false
+
 theorem query_inj (x : s.Input) : Function.Injective (s.query x) := by
   intro c d h
   have h' (p : s.pid) : s.invoke x c p = s.invoke x d p := s.ask_inj (congrFun h p)
@@ -234,7 +253,9 @@ theorem query_inj (x : s.Input) : Function.Injective (s.query x) := by
 
 /-- Exponent from the pin. -/
 def shift (i : s.Pin) : ℤ := -(i.1.val : ℤ)
+
 theorem shift_nonpos (i : s.Pin) : s.shift i ≤ 0 := by simp [shift]
+
 end Scale
 
 structure Bus (s : Scale) where
@@ -244,29 +265,43 @@ structure Bus (s : Scale) where
   gate : CostGate D
 
 namespace Bus
+
 attribute [instance] finite
+
 variable {s : Scale} (B : Bus s)
+
 /-! ## Loom definition  -/
 
 abbrev Record := s.Header × B.kit.R
+
 def root : Fin s.arity := ⟨0,B.kit.pos⟩
+
 def marked (t : B.kit.R) : Bool := decide (B.kit.terminal t = some B.root)
+
 theorem marked_iff (t : B.kit.R) : B.marked t = true ↔ B.kit.terminal t = some B.root :=
   decide_eq_true_iff
+
 def bonus {α : Type} [Zero α] (f : s.Pin → α) (r : B.Record) : α :=
   if B.marked r.2 ∧ r.1.1 = s.origin then f r.1.2.2 else 0
+
 def offset (i : s.Pin) (d : B.D) := B.gate.slope d * s.shift i - B.gate.limit d
+
 def Preamble (r : B.Record) : Prop :=
   ∀ a, B.kit.terminal r.2 = some (s.early a) → B.kit.bit r.2 = s.headerBit r.1 a
+
 def Slot (d : Dart B.kit.R) (i : Fin s.L) (j : Fin s.n) : Prop :=
   B.kit.terminal d.1 = some (s.cable i j) ∧ d.2 = 0
+
 def Fits (d d' : Dart B.kit.R) : Prop := B.kit.sock d'.1 d'.2 = (B.kit.sock d.1 d.2).swap
+
 def Internal (d d' : Dart B.kit.R) : Prop := (¬∃ i j, B.Slot d i j) ∧ B.Fits d d'
+
 def Bridge (d d' : Dart B.kit.R) (i : Fin s.L) : Prop :=
   (∃ j, B.Slot d i j ∧ B.Slot d' i j.rev) ∧
     B.kit.bit d.1 = B.kit.bit d'.1 ∧ B.Fits d d
 
 abbrev forget (d : Dart B.Record) : Dart B.kit.R := (d.1.2, d.2)
+
 def Linked (d d' : Dart B.Record) : Prop :=
   (B.Internal (B.forget d) (B.forget d') ∧ d'.1.1 = d.1.1) ∨
     ∃ i, B.Bridge (B.forget d) (B.forget d') i ∧
@@ -289,10 +324,15 @@ abbrev loom : Loom s where
 abbrev Deal (x : s.Input) := Σ c : s.Call, ∀ p, B.kit.Cfg (s.query x c p)
 
 variable {x : s.Input}
+
 def records (t : B.Deal x) : Multiset B.Record := ∑ p, (t.2 p).rows.map (Prod.mk (s.header x t.1 p))
+
 def cost (t : B.Deal x) := ∑ p, B.kit.cost (t.2 p).rows
+
 def Accepted (t : B.Deal x) : Prop := B.gate.Accept (s.shift t.1.1) (B.cost t)
+
 def exponent (t : B.Deal x) := B.gate.exponent (s.shift t.1.1) (B.cost t)
+
 def Bounded : Prop :=
   ∀ x (t : B.Deal x), B.Accepted t →
     (∑ p, (t.2 p).rows.card) ≤ s.loomCap ∧
@@ -300,6 +340,7 @@ def Bounded : Prop :=
 
 private theorem mmap_sum {I A C : Type} (S : Finset I) (m : I → Multiset A) (f : A → C) :
     (∑ i ∈ S, m i).map f = ∑ i ∈ S, (m i).map f := map_sum (Multiset.mapAddMonoidHom f) _ _
+
 private theorem filter_sum {I A : Type} (S : Finset I) (m : I → Multiset A)
     (p : A → Prop) [DecidablePred p] : (∑ i ∈ S, m i).filter p = ∑ i ∈ S, (m i).filter p := by
   induction S using Finset.induction_on with
@@ -438,8 +479,10 @@ the weaving is unique and regular, with genus bound given by the cables.
 -/
 
 variable {B}
+
 theorem linked {V : Type} {G : Map V} {f : V → B.Record} (h : B.loom.Woven G f) (d : Dart V) :
     B.Linked (onDart f d) (onDart f (G.flip d)) := (h d.1).2 d.2
+
 theorem Linked.slot {d d' : Dart B.Record}
     (h : B.Linked d d') {i j} (hd : B.Slot (B.forget d) i j) :
     d'.1.1.1 = s.neighbor d.1.1.1 i ∧
@@ -462,13 +505,17 @@ structure Snapshot (B : Bus s) (x : s.Input) where
   inputs : B.loom.Inputs x (Multiset.tab f)
 
 namespace Snapshot
+
 attribute [instance] finite
+
 variable {x : s.Input} (S : Snapshot B x) (p : s.pid)
+
 abbrev Local := {v : S.V // (S.f v).1.1 = p}
 abbrev head (v : S.Local p) := (S.f v).1
 abbrev tile (v : S.Local p) := (S.f v).2
 def inner : Map (S.Local p) := S.G.induce _
 abbrev terminal (v : S.Local p) := B.kit.terminal (S.tile p v)
+
 theorem inner_flip (d : Dart (S.Local p)) :
     let d' := (S.inner p).flip d
     S.head p d'.1 = S.head p d.1 ∧ B.Fits (onDart (S.tile p) d) (onDart (S.tile p) d') := by
@@ -489,7 +536,9 @@ theorem inner_flip (d : Dart (S.Local p)) :
 
 theorem inner_match : (S.inner p).Match (onPorts B.kit.sock (S.tile p)) :=
   fun d => (S.inner_flip p d).2
+
 abbrev Rooted (v : S.Local p) := S.terminal p v = some B.root
+
 theorem rooted :
     ∃ v : S.Local p, S.Rooted p v ∧ (S.head p v).2.1 = x p ∧
       ∀ w, S.Rooted p w → w = v := by
@@ -519,6 +568,7 @@ theorem panel : (S.inner p).Panel (S.terminal p) := by
   exact (B.kit.toKnit.sound ⟨v⟩ _ _ (S.inner_match p) (S.roots p).le).2
 
 def pin := (S.head p ((S.panel p).root B.root)).2.2
+
 theorem head_eq (v : S.Local p) : S.head p v = (p, x p, S.pin p) := by
   have hc (w : S.Local p) : S.head p v = S.head p w :=
     ((S.panel p).preconn v w).const _ (fun d => (S.inner_flip p d).1.symm)
@@ -528,6 +578,7 @@ theorem head_eq (v : S.Local p) : S.head p v = (p, x p, S.pin p) := by
     (congrArg (fun h => h.2.2) (hc _)))
 
 def line : s.Cables := fun i j => B.kit.bit (S.tile p ((S.panel p).root (s.cable i j)))
+
 theorem pair (i : Fin s.L) (j : Fin s.n) :
     S.line p i j = S.line (s.neighbor p i) i j.rev ∧ S.pin (s.neighbor p i) = S.pin p := by
   let v := (S.panel p).root (s.cable i j)
@@ -544,6 +595,7 @@ theorem pair (i : Fin s.L) (j : Fin s.n) :
     simpa only [S.head_eq, S.head_eq] using hpin
 
 def call : s.Call := ⟨S.pin s.origin, S.line, fun p i j => (S.pair p i j).1⟩
+
 theorem head_call (v : S.Local p) : S.head p v = s.header x S.call p := by
   have e : S.pin p = S.pin s.origin :=
     s.neighbor_induct (P := fun q => S.pin p = S.pin q) p rfl
@@ -561,6 +613,7 @@ theorem valid : B.kit.Valid (s.query x S.call p) (Multiset.tab (S.tile p)) := by
     rfl
 
 def deal : B.Deal x := ⟨S.call, fun p => ⟨_, S.valid p⟩⟩
+
 theorem deal_records : B.records S.deal = Multiset.tab S.f := by
   let e : Sigma S.Local ≃ S.V := Equiv.sigmaFiberEquiv _
   rw [← Multiset.tab_reindex e S.f, Multiset.tab_sigma, Multiset.sum_tab, records]
@@ -571,11 +624,13 @@ theorem deal_records : B.records S.deal = Multiset.tab S.f := by
   apply congrArg
   funext v
   rw [← S.head_call p v]
+
 end Snapshot
 
 /-! ## Building  -/
 
 variable {x : s.Input}
+
 structure Run (t : B.Deal x) where
   V : s.pid → Type
   [finite (p : s.pid) : Finite (V p)]
@@ -585,13 +640,20 @@ structure Run (t : B.Deal x) where
   tab (p : s.pid) : Multiset.tab (tile p) = (t.2 p).rows
 
 namespace Run
+
 attribute [instance] finite
+
 open Map
+
 variable {t : B.Deal x} (r : Run t) (p : s.pid)
+
 def f (v : Sigma r.V) : B.Record := (s.header x t.1 v.1, r.tile v.1 v.2)
+
 theorem panel : (r.G p).Panel (B.kit.terminal ∘ r.tile p) :=
   ((t.2 p).valid.sound (r.tab p) (r.fits p)).2
+
 abbrev map : Map (Sigma r.V) := s.joinCables r.panel
+
 theorem bit {v : r.V p} {a} (hv : B.kit.terminal (r.tile p v) = some a) :
     B.kit.bit (r.tile p v) = s.ask (s.invoke x t.1 p) a := by
   apply (t.2 p).valid.exposes _ _ a hv
@@ -599,13 +661,18 @@ theorem bit {v : r.V p} {a} (hv : B.kit.terminal (r.tile p v) = some a) :
   exact Multiset.mem_tab.mpr ⟨v,rfl⟩
 
 abbrev plug (d : Dart (r.V p)) := onDart r.f (embedDart p d)
+
 abbrev stub := s.cableStub r.panel p
+
 theorem slot (i j) : B.Slot (B.forget (r.plug p (r.stub p (i,j)))) i j :=
   ⟨(r.panel p).terminal_root _, rfl⟩
+
 theorem eq_stub {d : Dart (r.V p)} {i j} (hs : B.Slot (B.forget (r.plug p d)) i j) :
     d = r.stub p (i,j) := Prod.ext ((r.panel p).eq_root hs.1) hs.2
+
 theorem bit_stub (i j) : B.kit.bit (r.plug p (r.stub p (i,j))).1.2 = t.1.2.val p i j :=
   (r.bit _ (r.slot p i j).1).trans (s.ask_cable ..)
+
 theorem link_forward (d : Dart (r.V p)) :
     B.Linked (r.plug p d) (onDart r.f (r.map.flip (embedDart p d))) := by
   by_cases hd : d ∈ Set.range (r.stub p)
@@ -653,6 +720,7 @@ theorem neat [SparseGenus] : B.loom.Neat r.map r.f where
     exact r.link_back p (d := (v,i)) q (d' := (w,j)) hl
   preconn := s.joinCables_preconn _
   sparse := SparseGenus.sparse (s.joinCables_limited _)
+
 end Run
 
 theorem correct [SparseGenus] (B : Bus s) : B.Correct where
@@ -668,5 +736,7 @@ theorem correct [SparseGenus] (B : Bus s) : B.Correct where
     obtain ⟨V,_,f,G,rfl,h⟩ := hm.weavable
     let S : Snapshot B x := ⟨V,G,f,h,hm.inputs⟩
     exact ⟨S.deal, S.deal_records⟩
+
 end Bus
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

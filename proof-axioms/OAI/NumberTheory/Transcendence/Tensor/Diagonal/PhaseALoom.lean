@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.MesoSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SocketCharge
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
@@ -26,9 +27,13 @@ and certifying them independently of the host.
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
 open Classical
+
 abbrev Scale.loomCap (s : Scale) := s.N * s.B (peak + 10^20)
+
 structure Loom (s : Scale) where
   /-- Vertex label alphabet. -/
   R : Type
@@ -45,15 +50,20 @@ structure Loom (s : Scale) where
   weight_bound : ∀ r, |weight r| ≤ 1
 
 namespace Loom
+
 attribute [instance] finite finiteD
+
 variable {s : Scale} (L : Loom s) {V : Type}
+
 def Woven (G : Map V) (f : V → L.R) : Prop := ∀ v, L.test (G.env f v)
+
 def Weavable (m : Multiset L.R) : Prop :=
   ∃ (V : Type) (_ : Finite V) (f : V → L.R) (G : Map V),
     Multiset.tab f = m ∧ L.Woven G f
 
 def Inputs (x : s.Input) (m : Multiset L.R) : Prop :=
   ((m.filter fun r => L.mark r).map L.label) = Multiset.tab fun p => (p, x p)
+
 structure Checks (x : s.Input) (m : Multiset L.R) : Prop where
   inputs : L.Inputs x m
   charges : ∀ d, (m.map L.charge).sum d ≤ 0
@@ -63,11 +73,16 @@ structure Checks (x : s.Input) (m : Multiset L.R) : Prop where
 
 structure Valid (x : s.Input) (m : Multiset L.R) : Prop extends L.Checks x m where
   weavable : L.Weavable m
+
 abbrev Config (x : s.Input) := {m // L.Valid x m}
+
 instance (x : s.Input) : Finite (L.Config x) :=
   Multiset.finite_of_cardBound s.loomCap (fun _ h => h.size)
+
 def term (m : Multiset L.R) : ℝ := (2 : ℝ) ^ (m.map L.exp).sum * (m.map L.weight).prod
+
 def val (x : s.Input) : ℝ := ∑ᶠ m : L.Config x, L.term m.val
+
 structure Neat (G : Map V) (f : V → L.R) : Prop where
   woven : L.Woven G f
   inj : Function.Injective f
@@ -90,26 +105,37 @@ structure CutParams where
   name : L.R ↪ Fin s.mesoNames
 
 namespace CutParams
+
 variable {L} (P : CutParams L)
+
 abbrev Alphabet := P.sep.alphabet
+
 abbrev Color := L.R × P.Alphabet
+
 def good (e : Env P.Color) : Prop :=
   L.test (e.map Prod.fst) ∧
     P.sep.test (e.map fun a => (P.name a.1, a.2))
 
 abbrev Row := {e : Env P.Color // P.good e}
+
 def base (r : P.Row) : L.R := r.val.self.1
+
 def key (r : P.Row) : Fin s.mesoNames := P.sep.key r.val.self.2
+
 def sock (r : P.Row) := r.val.sock
+
 end CutParams
 abbrev Receipt (s : Scale) := Bool × (s.pid × Bool)
 
 /-- One charge in each direction to enforce equality. -/
 def ticket (j : ℤ) (a : s.pid × Bool) : Receipt s → ℤ := postAt (true,a) j + postAt (false,a) (-j)
+
 def money (r : L.R) : Receipt s → ℤ := ticket (if L.mark r then 1 else 0) (L.label r)
 
 namespace CutParams
+
 variable {L} (P : CutParams L)
+
 abbrev soup : Soup s where
   Row := P.Row
   Coord := Receipt s ⊕ (L.D ⊕ Socket (Dart P.Color))
@@ -122,6 +148,7 @@ abbrev soup : Soup s where
   weight_bound _ := L.weight_bound _
   cap := s.loomCap
   key := P.key
+
 end CutParams
 
 /-! ## Charges -/
@@ -159,7 +186,9 @@ theorem money_le_iff (x : s.Input) (m : Multiset L.R) :
   · rintro h (_|_) a <;> rw [h] <;> simp
 
 namespace CutParams
+
 variable {L} (P : CutParams L)
+
 theorem soup_charges (m : Multiset P.Row) :
     P.soup.charges m =
       Sum.elim ((m.map P.base).map L.money).sum
@@ -193,10 +222,12 @@ theorem soup_valid_iff (x : s.Input) (m : Multiset P.Row) :
 /-! ## Correspondence of configurations -/
 
 def label (r : P.Row) : P.Alphabet := r.val.self.2
+
 def Certified (G : Map V) (f : V → L.R) (c : V → P.Alphabet) : Prop :=
   ∀ v, P.sep.test (G.env (fun u => (P.name (f u), c u)) v)
 
 variable {P} {r : V → P.Row} {G : Map V} {f : V → L.R}
+
 theorem of_match (hg : G.Match (onPorts P.sock r)) (hf : ∀ v, P.base (r v) = f v) :
     (∀ v, (r v).val = G.env (fun u => (f u, P.label (r u))) v) ∧
       L.Woven G f ∧ P.Certified G f (P.label ∘ r) := by
@@ -206,6 +237,7 @@ theorem of_match (hg : G.Match (onPorts P.sock r)) (hf : ∀ v, P.base (r v) = f
   exact ⟨he, fun v => (hb v).1, fun v => (hb v).2⟩
 
 variable {x : s.Input}
+
 theorem flatten_valid {m : Multiset P.Row} (h : P.soup.Valid x m) : L.Valid x (m.map P.base) := by
   obtain ⟨W,_,g,rfl⟩ := Multiset.exists_tab m
   obtain ⟨checks,bal⟩ := (P.soup_valid_iff ..).mp h
@@ -214,6 +246,7 @@ theorem flatten_valid {m : Multiset P.Row} (h : P.soup.Valid x m) : L.Valid x (m
 
 def flatten (P : CutParams L) (m : P.soup.Config x) : L.Config x :=
   ⟨m.val.map P.base, flatten_valid m.property⟩
+
 theorem lift_neat (P : CutParams L) [Finite V]
     (h : L.Neat G f) (hchecks : L.Checks x (Multiset.tab f)) :
     ∃ r : V → P.Row,
@@ -241,6 +274,7 @@ theorem lift_neat (P : CutParams L) [Finite V]
   exact Subtype.ext (by simp only [he, hgc]; rfl)
 
 variable (P)
+
 theorem soup_val (hL : L.Regular) (x : s.Input) : P.soup.val x = L.val x := by
   have bij : Function.Bijective (P.flatten (x := x)) := by
     rw [Function.bijective_iff_existsUnique]
@@ -254,6 +288,7 @@ theorem soup_val (hL : L.Regular) (x : s.Input) : P.soup.val x = L.val x := by
   change P.soup.term m.val = L.term (m.val.map P.base)
   rw [term, Multiset.map_map, Multiset.map_map]
   rfl
+
 end CutParams
 
 /-! ## Sparsity -/
@@ -280,7 +315,9 @@ theorem money_sparse {x : s.Input} {m : Multiset L.R} (hm : L.Inputs x m) :
       simp [Scale.pid, Scale.N]
 
 namespace CutParams
+
 variable {L} (P : CutParams L) [Finite V] {x : s.Input}
+
 theorem sparsity_le {G : Map V} {r : V → P.Row}
     (hg : G.Match (onPorts P.sock r)) (hconn : G.Preconn) (hv : P.soup.Valid x (Multiset.tab r)) :
     P.soup.sparsity (Multiset.tab r) ≤
@@ -323,6 +360,7 @@ theorem sparsity_le {G : Map V} {r : V → P.Row}
       _ = _ := by ac_rfl
 
 set_option exponentiation.threshold 6000
+
 theorem sparse_result (hL : L.Regular) (hd : Nat.card L.D ≤ s.B 1)
     {m : Multiset P.Row} (hv : P.soup.Valid x m) :
     P.soup.sparsity m ≤ s.N * s.B (peak-gap) ∧
@@ -348,6 +386,8 @@ theorem smallA (hL : L.Regular) (hd : Nat.card L.D ≤ s.B 1) : P.soup.SmallA wh
   cap := le_rfl
   sparse _ _ h := (P.sparse_result hL hd h).1
   group _ _ h := (P.sparse_result hL hd h).2
+
 end CutParams
 end Loom
+
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

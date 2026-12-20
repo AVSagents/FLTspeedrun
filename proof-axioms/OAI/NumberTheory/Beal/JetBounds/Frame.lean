@@ -1,12 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Profile.Covers
 public import OAI.NumberTheory.Beal.Residue
 public import OAI.NumberTheory.Beal.Angle
 public import OAI.NumberTheory.Beal.JetBounds.BoundedProbes
 public import OAI.NumberTheory.Beal.Jets.Prism
+
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open Cone ProbeCalculus Profile Filter NumberField
+
 /-- A budget: how much energy (relative frequency × profile height),
 how many shifts by p, and what precision (as a power of p). Divisibility
 of this last integer simplifies an exact nilpotence argument. -/
@@ -20,6 +23,7 @@ structure Budget (p : Nat.Primes) where
     p.val ^ (d-1) * d.factorial ∣ n
 
 variable {p : Nat.Primes}
+
 /-- Rectangular fundamental band for log-period log p. -/
 def Period (p : Nat.Primes) (D : Band) : Prop := D.hi = p.val * D.lo
 
@@ -33,6 +37,7 @@ structure Strip (b : Budget p) where
   off {r : ℝ} : r ≤ 0 → val r = 0
 
 namespace Strip
+
 variable {b : Budget p}
 instance : CoeFun (Strip b) (fun _ => ℝ → ℝ) := ⟨val⟩
 
@@ -53,9 +58,11 @@ def Gate (a : Angle) (g₁ g₂ g : Strip b) : Prop :=
     r * g r ≤ r₁ * g₁ r₁ + r₂ * g₂ r₂
 
 def Chord (t : ℝ) (f g h : Strip b) : Prop := t ∈ Set.Icc 0 1 ∧ ∀ r, 0 < r → h r = (1-t)*f r + t*g r
+
 end Strip
 
 variable {ι : Type}
+
 /-- A map inducing a ring hom on germs. -/
 structure Coeff (u : Ultrafilter ι) (R : Type) (X : ι → Type)
     [CommRing R] [∀ i, CommRing (X i)] where
@@ -65,6 +72,7 @@ structure Coeff (u : Ultrafilter ι) (R : Type) (X : ι → Type)
   mul (a b) : ∀ᶠ i in u, rep (a*b) i = rep a i * rep b i
 
 variable {u : Ultrafilter ι}
+
 /-- Multiplier action. -/
 def Coeff.act {R : Type} {X : ι → Type} [CommRing R] [∀ i, CommRing (X i)]
     (C : Coeff u R X) (a : R) (i) : X i →+ X i := .mulLeft (C.rep a i)
@@ -79,6 +87,7 @@ def Curved {b : Budget p} {L : Series u} {I : Sector} {X : ι → Type}
         ((P g).raw.read x) ((P h).raw.read x)
 
 variable {K : Type} [Field K] [NumberField K]
+
 /-- A frame: finite ring sequence with a literal map (global integers),
 coefficient action (prism), main and ghost profile probes. -/
 structure Frame (L : Series u) (P : Prism p K) (b : Budget p) where
@@ -127,5 +136,7 @@ structure Frame (L : Series u) (P : Prism p K) (b : Budget p) where
     (ghost s I g).cap ≤ g.area
   le_cap_ghost {s : Slot p K} (hs : s.1 ≤ b.shifts) I (g : Strip b) {D : Band} {t} :
     Period p D → g.Flat D t → g.area ≤ (ghost s I g).cap
+
 attribute [instance] Frame.ring Frame.finite
+
 end OAI.NumberTheory.Beal.Jets

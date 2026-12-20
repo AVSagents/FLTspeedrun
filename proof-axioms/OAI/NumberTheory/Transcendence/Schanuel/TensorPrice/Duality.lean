@@ -1,4 +1,5 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
 
@@ -7,14 +8,21 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
 -/
 
 @[expose] public noncomputable section
+
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
+
 open Tensor
 open scoped Classical
+
 open Filter Topology
 open scoped Pointwise
+
 variable {K S S' I X : Type} [Field K]
+
 section ShortEntry
+
 variable {x y : K} {a b : ℝ}
+
 lemma ShortEntry.mono (h : ShortEntry a x) (g : a ≤ b) : ShortEntry b x :=
   fun k => ⟨(h k).1, fun σ => ((h k).2 σ).trans
     (Real.rpow_le_rpow_of_exponent_le (by norm_num) g)⟩
@@ -25,10 +33,13 @@ lemma ShortEntry.mul (h : ShortEntry a x) (g : ShortEntry b y) : ShortEntry (a+b
     exact mul_le_mul ((h k).2 σ) ((g k).2 σ) (norm_nonneg _) (by positivity)⟩
 
 lemma ShortEntry.one : ShortEntry 0 (1 : K) := fun _ => ⟨isIntegral_one,by simp⟩
+
 lemma ShortEntry.zero (a) : ShortEntry a (0 : K) :=
   fun _ => ⟨isIntegral_zero,fun _ => by simp only [map_zero,norm_zero]; positivity⟩
+
 lemma ShortEntry.int (n : ℤ) (h : |(n:ℝ)| ≤ 2^a) : ShortEntry a (n : K) :=
   fun _ => ⟨isIntegral_intCast _,fun _ => by simpa using h⟩
+
 lemma ShortEntry.sum [Fintype I] (f : I → K) (h : ∀ i, ShortEntry a (f i)) :
     ShortEntry (bits I + a) (∑ i, f i) := by
   intro k
@@ -38,13 +49,17 @@ lemma ShortEntry.sum [Fintype I] (f : I → K) (h : ∀ i, ShortEntry a (f i)) :
     _ ≤ ∑ _ : I, (2:ℝ)^a := (norm_sum_le ..).trans (Finset.sum_le_sum fun i _ => (h i k).2 σ)
     _ = _ * _ := by rw [Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
     _ ≤ _ := mul_le_mul_of_nonneg_right (card_le_rpow_bits I) (by positivity)
+
 end ShortEntry
 
 section DualBound
+
 variable {A B : Set (Obj K S)} {c b c' b' : ℝ}
 variable {x : Obj K S}
+
 lemma DualBound.tests (h : DualBound A c b x) (r : Raw K S) [Fintype r.X]
     (he : r.obj = x) : Tests A c b r.lay r.val := h _ _ _ he
+
 lemma Tests.zero (A : Set (Obj K S)) (c b : ℝ) [Fintype X] (L : Layout S X) :
     Tests A c b L (0 : X → K) :=
   ⟨∅,by simpa using Real.rpow_nonneg (by norm_num : (0:ℝ)≤2) b,by simp,by simp⟩
@@ -89,6 +104,7 @@ lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
 
 lemma DualBound.refl (h : x ∈ A) (c : ℝ) : DualBound A c 0 x :=
   fun _ _ _ t e => ⟨{t},by simp,by simpa [e],fun _ _ g => g _ (by simp)⟩
+
 lemma DualBound.mono (h : DualBound A c b x) (hab : A ⊆ B) (hc : c' ≤ c) (hb : b ≤ b') :
     DualBound B c' b' x := by
   intro X _ L t e
@@ -131,17 +147,23 @@ lemma Tests.of_sum {I : Type*} [Fintype X] (L : Layout S X) (t : X → K)
   refine Finset.sum_eq_zero fun j hj => ?_
   simp_rw [mul_left_comm (f _) (d j)]
   rw [← Finset.mul_sum,g _ hj,mul_zero]
+
 end DualBound
 
 /-! ### Alphabet combinatorics -/
 
 section
+
 variable {A B : Alpha K S} {x y : Obj K S} {m n : ℕ}
+
 lemma word_single (h : (m,x) ∈ A) (hm : 0 < m) : x ∈ Words A m :=
   Submonoid.subset_closure ⟨(m,x), ⟨h,hm⟩, rfl⟩
+
 lemma word_mul (h : x ∈ Words A m) (g : y ∈ Words A n) : x*y ∈ Words A (m+n) :=
   (Submonoid.closure A.generators).mul_mem h g
+
 lemma word_one : (1 : Obj K S) ∈ Words A 0 := Submonoid.one_mem (Submonoid.closure A.generators)
+
 lemma words_mul (A : Alpha K S) (m n : ℕ) : Words A m * Words A n ⊆ Words A (m+n) := by
   rintro _ ⟨_,h,_,g,rfl⟩; exact word_mul h g
 
@@ -177,17 +199,21 @@ lemma word_singleton (h : x ∈ Words {(n,y)} m) : ∃ k ≤ m, m = n*k ∧ x = 
 
 lemma Packets.mono {U V : Set (Obj K S)} (h : U ⊆ V) : Packets U ⊆ Packets V :=
   fun _ ⟨x,hx,g⟩ => ⟨x, Set.pow_subset_pow_left h hx,g⟩
+
 end
 
 /-! ### Product of tickets -/
 
 section
+
 /-- Our weight bound. For the zero object any weight works. -/
 def Raw.Light (r : Raw K S) (c : ℝ) : Prop :=
   ∃ d : K, d ≠ 0 ∧ ∀ i, ShortEntry (c - bits r.X) (d * r.val i)
+
 def Obj.Light (x : Obj K S) (c : ℝ) : Prop := ∃ r : Raw K S, r.obj = x ∧ r.Light c
 
 variable {x y : Obj K S} {a b c : ℝ}
+
 lemma Obj.light_obj {r : Raw K S} : r.obj.Light c ↔ r.Light c := by
   refine ⟨fun ⟨s,e,d,hd,h⟩ => ?_,fun h => ⟨r,rfl,h⟩⟩
   refine ⟨d,hd,fun i => ?_⟩
@@ -299,6 +325,7 @@ lemma words_light {A : Alpha K S} (h : A.Finite) :
       (le_mul_of_one_le_right hR (by exact_mod_cast hm)))
   · intro _ _ _ _ a b
     simpa only [Nat.cast_add,mul_add] using a.mul b
+
 end
 
 /-! ### Exact-cost tickets -/
@@ -312,13 +339,16 @@ def Single (A : Alpha K S) (m : ℕ) (x : Obj K S) (p : ℝ) : Prop :=
 def Complete (A : Alpha K S) : Prop := ∀ m, 0 < m → ∀ x, ∃ p, 0 ≤ p ∧ Single A m x p
 
 namespace Single
+
 variable {A B : Alpha K S} {m n : ℕ} {x y : Obj K S} {p q : ℝ}
+
 lemma mono (h : Single A m x p) (g : A ⊆ B) (l : p ≤ q) : Single B m x q :=
   let ⟨D,f,s,t⟩ := h
   ⟨D,f,s.trans g,fun c => (t c).mono (by rfl) le_rfl l⟩
 
 lemma zero (A : Alpha K S) (m : ℕ) (p : ℝ) : Single A m 0 p :=
   ⟨∅,Set.finite_empty,Set.empty_subset _, fun _ => DualBound.zero _ _ _⟩
+
 lemma atom (h : (m,x) ∈ A) (hm : 0 < m) : Single A m x 0 :=
   ⟨{(m,x)},Set.finite_singleton _,Set.singleton_subset_iff.mpr h,
     DualBound.refl (word_single rfl hm)⟩
@@ -352,6 +382,7 @@ lemma of_sum [Finite X] (L : Layout S X) (t : X → K) [Fintype I] (w : I → X 
   exact of_finite (Set.finite_range (fun j => (Raw.of L (w j)).obj)) (fun c =>
     Tests.ticket (Tests.of_sum L t Finset.univ w d (by simpa using card_le_rpow_bits I)
       e (fun j _ => Set.mem_range_self j))) (by rintro _ ⟨j,rfl⟩; exact h j)
+
 end Single
 
 lemma complete_of_basis {A : Alpha K S} (h : ∀ m, 0 < m → ∀ {X} [Finite X] (L : Layout S X) i,
@@ -380,6 +411,7 @@ lemma Obj.leftInverse_map {f : S → S'} {g : S' → S} (h : Function.LeftInvers
   fun x => by rw [Obj.map_map, h.id, Obj.map_id]
 
 def Alpha.pre (A : Alpha K S') (f : S → S') : Alpha K S := {p | (p.1,Obj.map f p.2) ∈ A}
+
 lemma Alpha.finite_pre {A : Alpha K S'} {f : S → S'} {g : S' → S}
     (ha : A.Finite) (h : Function.LeftInverse g f) : (A.pre f).Finite := by
   refine (ha.image (fun p => (p.1,Obj.map g p.2))).subset fun ⟨n,x⟩ hx => ?_
@@ -423,4 +455,5 @@ lemma DualBound.word_unmap {f : S → S'} {g : S' → S} (h : Function.LeftInver
     by_cases hz : w = 0
     · simp [hz]
     exact r w (Finset.mem_filter.mpr ⟨hm,hz⟩)
+
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

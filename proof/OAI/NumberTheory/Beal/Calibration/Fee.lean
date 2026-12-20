@@ -1,12 +1,15 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Calibration.Polar
 import OAI.NumberTheory.Beal.Rate.Tactic
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal
+
 open WindowPrice Spectral Real NumberField
 open scoped Classical BigOperators
+
 theorem WindowPrice.psi_mono_Ioo : MonotoneOn psi (Set.Ioo 0 1) := by
   have h (x : ℝ) (hx : x ∈ Set.Ioo (0:ℝ) 1) : HasDerivAt psi (-log x / (1-x)^2 / 2) x := by
     have hx0 := hx.1
@@ -47,6 +50,7 @@ theorem WindowPrice.psi_le_of_len {D E : Band} (h : D.len ≤ E.len) :
 
 namespace Angle
 variable (a : Angle) (D : Band)
+
 theorem leaf_width_crude : (a.leaf D).width ≤ 3 / D.lo := by
   calc
     _ ≤ 1 / (a.leaf D).lo := sub_le_self _ (one_div_nonneg.mpr (a.leaf D).hi_pos.le)
@@ -72,12 +76,15 @@ theorem leaf_width_sub : (a.leaf D).width - 2 * D.width ∈ Set.Icc 0 (6 * a.η 
       · rw [div_le_iff₀ (by positivity)]; linarith
       · exact D.lt.le
     _ = _ := by ring
+
 end Angle
 
 namespace Calibration.State.Regular
+
 variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type}
   [Fintype A] {S : State s q A} {g : Rate} {ε : ℝ} (hr : S.Regular g ε)
 include hr
+
 private theorem fee_marker (i : A × Letter s.m) (z : Slot K) (hlen : z.band.len = s.band.len) :
     S.κ * (S.P.marker i z S.top).fee ≤
       S.P.angle.ω * q *
@@ -95,6 +102,7 @@ private theorem fee_marker (i : A × Letter s.m) (z : Slot K) (hlen : z.band.len
   linear_combination (S.κ * 2 * S.P.angle.ω * q * D.width) * hpsi
 
 variable [Nonempty A]
+
 theorem fee_old_le :
     S.κ * S.oldMarks.fee / S.denom ≤
       S.h * (Fintype.card (Letter s.m) *
@@ -142,12 +150,17 @@ theorem fee_new_le [IsGalois ℚ K] :
   rw [hr.width_flat x _ (.inr 0)]
   dsimp only
   rw [band, S.P.angle.leaf_scale, Band.width_scale, mul_div_cancel₀ _ S.κ_pos.ne']
+
 end Calibration.State.Regular
+
 end OAI.NumberTheory.Beal
 
 namespace OAI.NumberTheory.Beal.Calibration.State
+
 open WindowPrice Spectral Real NumberField Filter
+
 variable {K : Type} [Field K] [NumberField K] (s : Input K)
+
 theorem eventually_old_fee :
     ∀ᶠ g : Rate in atTop, ∀ {q : ℕ} {A : Type} [Fintype A] [Nonempty A]
       (S : State s q A) {ε : ℝ}, S.Regular g ε → ε ≤ 1 →
@@ -178,4 +191,5 @@ theorem eventually_fee [IsGalois ℚ K] :
           (S.width + (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + theta s.band + ε))) ≤
       g.r (-9000000) := by rates [S.P.angle.leaf_width_sub s.band, hr.eta, hr.avg_width_le]
   linear_combination err
+
 end OAI.NumberTheory.Beal.Calibration.State

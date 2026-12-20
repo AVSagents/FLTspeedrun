@@ -7,6 +7,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Stefan Kebekus
 -/
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import Mathlib.Analysis.Calculus.LogDeriv
 public import Mathlib.Analysis.Complex.BorelCaratheodory
 import Mathlib.Analysis.Complex.HasPrimitives
@@ -20,9 +21,13 @@ When there are no zeros nearby, just use Borel–Carathéodory on a log.
 -/
 
 noncomputable section
+
 open Complex Metric
+
 namespace OAI.NumberTheory.Beal.PrimeEstimate
+
 variable {f : ℂ → ℂ} {c : ℂ} {R L : ℝ}
+
 /-- Full derivative bound in the zero-free case. -/
 public theorem disk_free (hR : 0 < R) (hL : 0 < L)
     (hf : DifferentiableOn ℂ f (ball c R)) (hn : ∀ z ∈ ball c R, f z ≠ 0)
@@ -140,4 +145,5 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
       suffices 0 ≤ (1 / (c-ρ)).re by linarith
       rw [one_div,inv_re,sub_re]
       exact div_nonneg (sub_nonneg.mpr (hl ρ (hsub hr) h0)) (normSq_nonneg _)
+
 end OAI.NumberTheory.Beal.PrimeEstimate

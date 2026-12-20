@@ -1,16 +1,21 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.WindowPrice.Standard
 
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Packet
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus WindowPrice
 variable {K : Type} [Field K] [NumberField K] {q : ℕ} {A : Type} [Fintype A]
+
 section
+
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 variable (P : Packet K q A) {x : W.Val (fun _ => P.Assign)}
 variable {a : A} {s : Slot K} {u : A → 𝓞 K} {h : ℝ} {m : ℕ}
+
 theorem sees_tap :
     W.Sees ((P.tap u h m).read L) x ↔ W.Assigns (fun _ => P.env) x ∧
       ∀ i, W.HasTapMod P.angle.cut h m (fun k w => P.row u i (x k w)) := by
@@ -59,11 +64,13 @@ theorem sees_markers {slots : A → Multiset (Slot K)} :
         (fun k w => s.σ⁻¹ • P.sig a b i (x k w)) := by
   rw [P.sees_markers_iff]
   exact and_congr_right fun hx => by simp only [P.sees_marker, hx, true_and]
+
 end
 
 variable {v : FinPlace K} {κ : ℝ}
 variable (P : Packet K q A) (L : ScaledModel v κ) [L.WindowLaws]
 variable (a : A) (s : Slot K) {g h : ℝ}
+
 theorem read_marker_le_tap : (P.marker a s h).read L ≤ Read.tap (up h) (fun _ => id) := by
   rw [P.read_marker]
   refine Finset.sup_le fun b _ => Finset.sup_le fun i _ => ?_
@@ -88,4 +95,5 @@ theorem read_markers_le_tap (slots : A → Multiset (Slot K)) :
     (P.markers slots h).read L ≤ Read.tap (up h) (fun _ => id) := by
   refine Read.le_iff.mpr fun _ _ hx => P.sees_markers_iff.mpr ⟨hx.assigns,
     fun _ _ _ => hx.mono (P.read_marker_le_tap ..)⟩
+
 end OAI.NumberTheory.Beal.Packet

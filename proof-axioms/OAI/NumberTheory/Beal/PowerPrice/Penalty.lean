@@ -1,13 +1,22 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
+
 public import OAI.Combinatorics.WeakComposition
+
 import Mathlib.Tactic.LinearCombination
+
 @[expose] public noncomputable section
+
 open Real Finset
 open scoped BigOperators
+
 namespace OAI.NumberTheory.Beal.PowerPrice
+
 open OAI.Combinatorics
+
 def pen (r b : ℝ) (k : ℕ) : ℝ := k * (max 0 (log k - log (b*r) - 1)) / (2*b)
+
 @[simp] lemma pen_zero (r b : ℝ) : pen r b 0 = 0 := by simp [pen]
+
 lemma pen_mono (r : ℝ) {b : ℝ} (hb : 0 < b) : Monotone (pen r b) := by
   intro k l h
   unfold pen
@@ -42,6 +51,7 @@ lemma pow_le {r b : ℝ} (hr : 0 < r) (hb : 0 < b) (k : ℕ) {z : ℝ} (hz : 0 �
 /-- Expectation envelope. -/
 def G (r : ℝ) (p : ℝ × ℝ) : ℝ :=
   p.2 / 2 * (log (p.2 + p.1) - log r - eulerMascheroniConstant) + r / 2
+
 lemma G_continuousAt (r : ℝ) {m : ℝ} (hm : 0 < m) : ContinuousAt (G r) (0,m) := by
   unfold G
   fun_prop (disch := simp; positivity)
@@ -71,4 +81,5 @@ lemma expect_pen_le {r b : ℝ} (hr : 0 < r) (hb : 0 < b) {n : ℕ} (d : ℕ) (i
   simp only [G]
   rw [← add_div, log_div (by positivity) hb.ne', log_mul hb.ne' hr.ne']
   linear_combination WeakComposition.expect_mul_log_le d i / (2*b) + r/2 * mul_inv_cancel₀ hb.ne'
+
 end OAI.NumberTheory.Beal.PowerPrice
