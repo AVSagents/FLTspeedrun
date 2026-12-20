@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Mathematical revisions in 56 files, among them the remainder argument for sorting blocks, polygon reconstruction, and row and column interpolation."
+  "summary": "Adds a pass over the finished proof terms that inlines lemmas used only once; the kernel rechecks every rewritten declaration."
 }
