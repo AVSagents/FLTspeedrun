@@ -1,3 +1,4 @@
+import OAI.Proofs
 import Endgame
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskPanel
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskRouting
@@ -11,8 +12,9 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
 /-!
 # Fermat's Last Theorem
 
-Read the last line first. The arithmetic argument in `Endgame` reduces FLT to
-`NoCrossing`. This file supplies its proof, so the final theorem has no hypotheses.
+Start at the theorem `sourceFLT`. The arithmetic argument in `Endgame` reduces
+FLT to `NoCrossing`. This file proves the obstruction, so the final theorem has
+no hypotheses.
 
 The crossing rule asks whether a family of square contractions can replace two
 crossing wires while preserving every bounded integer test. A hypothetical rule
@@ -36,6 +38,13 @@ theorem noCrossing : NoCrossing := by
     compression phaseA Recut.assemblyStep
 
 /-- Fermat's Last Theorem for all natural exponents greater than two. -/
-theorem _root_.fermatLastTheorem : FermatLastTheorem := flt_of_noCrossing noCrossing
+theorem sourceFLT : FermatLastTheorem := flt_of_noCrossing noCrossing
 
 end OAI.NumberTheory.Beal
+
+-- Recheck the same statement after simplifying proof terms and inlining lemmas.
+-- Every mathematical step is available above, independently of this command.
+set_option Elab.async false in
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 16384 in
+compact_proof fermatLastTheorem from OAI.NumberTheory.Beal.sourceFLT

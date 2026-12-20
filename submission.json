@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Revises 77 modules, among them the two-slope argument modulo 11 and the low-bit carry truth tables; scored without the proof-term pass."
+  "summary": "Applies a stronger proof-term pass to the previous record: simplifies equality transports and shares rechecked definitions."
 }
