@@ -40,15 +40,47 @@ private theorem table : ∀ i : Fin 75, 11 ≤ i.val → i.val.Prime →
     (p*n+1).Prime ∧ (∀ a : Fin (p*n+1), (a.val^p+1)^n % (p*n+1) = 1 → a.val = 0) ∧
       2^75 ≤ (p*n+1)^p := by decide +kernel
 
-/- Any two of the four auxiliary primes have product greater than 1680. -/
+/- There are four auxiliary primes and just three bases. Two primes must divide
+the same base, although even the smallest possible product is 29 · 71 > 1680. -/
 set_option maxRecDepth 5000 in
 private theorem seventh {x y z : ℕ} (hx : 0 < x) (hy : 0 < y) (xz : x < z) (yz : y < z)
     (eq : x^7+y^7=z^7) (hz : z < 1681) : False := by
-  have := auxiliary eq 4 (by decide) (by decide +kernel)
-  have := auxiliary eq 10 (by decide) (by decide +kernel)
-  have := auxiliary eq 16 (by decide) (by decide +kernel)
-  have := auxiliary eq 70 (by decide) (by decide +kernel)
-  omega
+  let base : Fin 3 → ℕ := fun i => if i = 0 then x else if i = 1 then y else z
+
+  -- Place each prime in a box labelled by a base it divides.
+  have place {q : ℕ} (h : q ∣ x ∨ q ∣ y ∨ q ∣ z) : ∃ i, q ∣ base i := by
+    rcases h with h | h | h
+    · exact ⟨0, h⟩
+    · exact ⟨1, h⟩
+    · exact ⟨2, h⟩
+
+  obtain ⟨i, hi⟩ := place (auxiliary eq 4 (by decide) (by decide +kernel))
+  obtain ⟨j, hj⟩ := place (auxiliary eq 10 (by decide) (by decide +kernel))
+  obtain ⟨k, hk⟩ := place (auxiliary eq 16 (by decide) (by decide +kernel))
+  obtain ⟨l, hl⟩ := place (auxiliary eq 70 (by decide) (by decide +kernel))
+
+  -- A common box would contain a positive multiple of the product.
+  have clash {a b : Fin 3} {p q : ℕ} (ha : p ∣ base a) (hb : q ∣ base b)
+      (same : a = b) (cop : p.Coprime q) (big : 1681 ≤ p*q) : False := by
+    subst b
+    have bounds : 0 < base a ∧ base a < 1681 := by
+      unfold base
+      split
+      · exact ⟨hx, xz.trans hz⟩
+      split
+      · exact ⟨hy, yz.trans hz⟩
+      · exact ⟨hx.trans xz, hz⟩
+    exact bounds.2.not_ge (big.trans (Nat.le_of_dvd bounds.1 (cop.mul_dvd_of_dvd_of_dvd ha hb)))
+
+  have pigeonhole : ∀ a b c d : Fin 3, a = b ∨ a = c ∨ a = d ∨ b = c ∨ b = d ∨ c = d :=
+    by decide +kernel
+  rcases pigeonhole i j k l with h | h | h | h | h | h
+  · exact clash hi hj h (by decide) (by decide)
+  · exact clash hi hk h (by decide) (by decide)
+  · exact clash hi hl h (by decide) (by decide)
+  · exact clash hj hk h (by decide) (by decide)
+  · exact clash hj hl h (by decide) (by decide)
+  · exact clash hk hl h (by decide) (by decide)
 
 private theorem separate {a b : ℤ} (h : 101^5 ∣ a*b) :
     101^5 ∣ a ∨ 101^5 ∣ b ∨ 101 ∣ a ∧ 101 ∣ b := by

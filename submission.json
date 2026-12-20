@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Specializes the local estimates to the square and fixes the ratio at 2 throughout, making up for the weaker cutoff with a determinant and a fifth-power sieve modulo 101^5."
+  "summary": "Replaces one omega call, whose generated helper was unusually large, by an explicit four-prime pigeonhole argument."
 }
