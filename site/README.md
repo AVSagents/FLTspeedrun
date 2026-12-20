@@ -1,0 +1,178 @@
+# site/: the FLTspeedrun page
+
+`build.py` turns the records in `records/` into the public page: one self-contained
+`index.html` (styles, script, charts and data inline; no external requests of any kind) and a
+machine-readable `records.json`. GitHub Pages serves the output directory.
+
+    python3 site/build.py                         # records/ -> _site/
+    python3 site/build.py --records DIR --out DIR
+    python3 site/build.py --check --strict        # validate only; warnings are errors
+    python3 site/test_build.py                    # tests
+
+Python 3.11 or later, standard library only. The output is a pure function of the records and
+of the four files below (no clock, locale, environment or network), so the same input gives
+byte-identical output.
+
+| File | Role |
+| --- | --- |
+| `build.py` | validation, charts, tables, page assembly |
+| `content.toml` | every piece of fixed prose, every label, the repository URL, the frozen base |
+| `style.css`, `site.js` | inlined into the page; the script only adds chart tooltips |
+| `test_build.py`, `tests/hostile/` | tests, and the hostile records they build from |
+
+Options: `--chart-x record|date` overrides `chart.x` in `content.toml`; `--notice TEXT` puts a
+plain-text banner at the top of the page (used for sample builds); `--content FILE` selects
+another content file (`style.css` and `site.js` are read from beside it).
+
+## Two leaderboards
+
+There are two leaderboards, and the records directory has one subdirectory for each:
+
+    records/main/NNNN.json      ranked by canonical bytes above the frozen base ("score")
+    records/axioms/NNNN.json    ranked by canonical bytes from the axioms ("total.score")
+
+Each board numbers its records from `0000` (its baseline) without gaps, and each is checked
+for strict improvement on its own ranked number. A record on one board need not be a record
+on the other, but every record carries both measurements: the page ranks a board by its own
+number and shows the other one as an informational column. Both directories must exist and
+hold at least record 0; a `.json` file directly in `records/` is an error.
+
+The page shows the main board first: the current-record panel (main record as the large
+figure, the record from the axioms as a smaller second one), then for each board a chart and a
+table.
+
+## Record schema
+
+Every key is required except `label`, and no other key is allowed.
+
+| Key | Type | Constraints |
+| --- | --- | --- |
+| `board` | string | `"main"` or `"axioms"`; equals the name of the directory the file is in |
+| `record` | integer | equals the `NNNN` of the file name |
+| `label` | string, untrusted, optional | short name of the entry; shown up to 40 characters; may be absent or `null`, and is then left out of the page |
+| `date` | string | `YYYY-MM-DD`, a real date, not earlier than the previous record's on the same board |
+| `submitter` | string, untrusted | shown up to 80 characters |
+| `models` | list of strings, untrusted | may be empty (shown as "none"); each shown up to 60 characters; up to 8 shown |
+| `summary` | string, untrusted | one line on what changed; shown up to 300 characters |
+| `score` | integer | canonical bytes above the frozen base; at least 1; equal to `declBytes + exprBytes + levelBytes` of `fields` |
+| `fields` | object | the parts of `score`: `closure`, `expressions`, `levels`, `declBytes`, `exprBytes`, `levelBytes` (integers, 0 or more) |
+| `total` | object | the same measurement from the axioms: the six keys of `fields` plus `score`, which equals the sum of its three byte counts and is at least the top-level `score` |
+| `source` | object | `commit` (40 lowercase hex digits), `dir` (`"proof"` or `"proof-axioms"`, the list `site.proof_dirs` in `content.toml`), `modules`, `lines`, `code_lines` (at most `lines`), `bytes` (integers, 1 or more) |
+| `export` | object | `sha256` (64 lowercase hex digits), `bytes`, `zst_bytes` (integers, 1 or more), `url` (string or `null`) |
+| `verification` | object | `build_seconds` (number, 0 or more) and `kernels`: a list of 1 to 8 objects `{name, result, seconds}` with distinct names of letters, digits, spaces and `. _ + -`, and `result` equal to `"pass"` |
+| `pr` | integer or `null` | pull request number |
+
+The ranked number of a record is `score` on the main board and `total.score` on the axioms
+board; it must be strictly smaller than that of the previous record of the same board. All
+integers are at most 2^53 - 1; a record file is at most 64 KiB of UTF-8 JSON without duplicate
+keys.
+
+The page derives everything else: change from the previous record, percent of baseline, and
+the links. The release tag of a record is its board and number, `main-0017` or `axioms-0004`.
+Source and diff links are built from the tags and `source.dir`
+(`REPO/tree/main-0017/proof`, `REPO/compare/main-0016...main-0017`) and the pull-request link
+from `pr`, so a record cannot choose where they point. `source.commit` is recorded but not
+used for links. `export.url` is the only URL a record supplies; it is used only if it is an
+`https://github.com/OWNER/REPO/...` link into this repository with a plain path (no query,
+fragment, `..`, `%` escapes or unusual characters).
+
+`records.json` repeats the validated records (text already sanitized, a rejected
+`export.url` replaced by `null`) as
+`{"schema": 2, "repository": ..., "boards": {"main": [...], "axioms": [...]}}`.
+
+## What fails and what warns
+
+Anything wrong with the structure is fatal: the build prints `error: BOARD/FILE: KEY: reason`,
+exits with status 1 and writes nothing. That covers a missing, unknown or duplicate key, a
+wrong type, a number out of range, a score that is not the sum of its parts, a total smaller
+than the score, a record that does not improve on the previous record of its board, dates out
+of order, a gap in the numbering, a file in the wrong directory or with the wrong name,
+invalid JSON, an oversized file, and a kernel result other than `pass`.
+
+Two things are warnings, because they concern only how contestant text is displayed and the
+page must stay buildable whatever a contestant typed:
+
+* a text field that had to be sanitized or shortened (control and format characters such as
+  bidirectional overrides are removed, whitespace is collapsed, long runs of combining marks
+  and over-long strings are cut);
+* an `export.url` that is not a link into this repository (the link is left out).
+
+With `--strict` both are fatal as well. The intended use: the workflow that *writes* a record
+runs `build.py --check --strict` on it (or imports `clean_text` and `repo_link` from
+`build.py` to normalize the fields first), so nothing that warns is ever merged; the workflow
+that *publishes* the page runs without `--strict`.
+
+## How untrusted text is handled
+
+`label`, `submitter`, `models` and `summary` come from contestants.
+
+* Every string is HTML-escaped where it is emitted. In `build.py` a plain `str` is always
+  escaped on its way into the page; only the `Markup` type, which the module alone
+  constructs, is emitted as it is.
+* Record text only ever becomes text content: never an attribute value, a URL, a class or an
+  id. `board` and `source.dir`, which do reach URLs and ids, must equal one of two fixed
+  strings.
+* The one place record text meets a script is the tooltip data, a
+  `<script type="application/json">` block serialized as ASCII JSON with `<`, `>` and `&`
+  escaped. `site.js` reads it with `JSON.parse` and writes it with `textContent` only.
+* The page carries a Content-Security-Policy (`default-src 'none'`, with the SHA-256 of the
+  inline style and script as the only allowed sources). Markup that somehow got through
+  could load nothing and run nothing. Because of the policy, `style.css` must be the only
+  styling: no `style=` attributes in `content.toml`.
+* After assembling the page the build parses it again and fails unless every tag is balanced
+  and every `id` is unique.
+
+`test_build.py` builds from `tests/hostile/` (on both boards: script and markup injection in
+every text field, placeholder injection, `javascript:` and `data:` URLs, a look-alike host, a
+`..` path, 20,000-character names, fifty models, control characters, stacked combining marks)
+and checks the parsed result: only the expected elements and attributes, no event handlers,
+record-derived links only into this repository, the script and style byte-identical to the
+files here, and the hostile strings present as text.
+
+## Editing the page
+
+All wording is in `content.toml`. The values under `[html]` are HTML fragments, one per
+section, emitted in the order of `page.sections` (`masthead` first and `footer` last are
+outside `<main>`). `[boards.main]` and `[boards.axioms]` hold the column headings and chart
+title of each board. Everything outside `[html]` is plain text and is escaped. Fragments may
+use these placeholders, where `BOARD` is `main` or `axioms`:
+
+| Placeholder | Value |
+| --- | --- |
+| `{{BOARD_chart}}`, `{{BOARD_table}}` | the progress chart and the table of that board |
+| `{{BOARD_score}}`, `{{BOARD_other_score}}` | the ranked number of the board's current record, and its other measurement |
+| `{{BOARD_record_no}}`, `{{BOARD_record_name}}` | its number; "No. 17" or, with a label, "No. 17 (label)" |
+| `{{BOARD_submitter}}`, `{{BOARD_models}}`, `{{BOARD_who}}` | who set it; `who` is both on one line |
+| `{{BOARD_date_iso}}`, `{{BOARD_date_long}}` | its date |
+| `{{BOARD_baseline_score}}`, `{{BOARD_baseline_submitter}}`, `{{BOARD_baseline_date_iso}}`, `{{BOARD_baseline_date_long}}` | record 0 of the board |
+| `{{BOARD_reduction_pct}}`, `{{BOARD_record_count}}` | percent below the board's baseline; number of records |
+| `{{repo_url}}`, `{{rules_url}}`, `{{readme_url}}`, `{{records_json}}` | links |
+| `{{lean_version}}`, `{{lean_url}}`, `{{mathlib_rev}}`, `{{mathlib_url}}` | the frozen base, from `[base]` |
+
+The heading of each board's section must have the id `main-h` or `axioms-h`: the generated
+table refers to it. An unknown placeholder or an unclosed tag stops the build.
+
+## The charts
+
+Each chart is inline SVG drawn at build time, in two sizes (the narrow one is shown below
+640 px) so that text stays legible on a phone. It is complete without JavaScript; the script
+adds a crosshair and tooltip on hover or touch, and arrow-key stepping when a chart has
+keyboard focus. The table that follows each chart is its text alternative.
+
+`chart.x = "record"` (the default) spaces the records evenly in the order they were set and
+shows their dates in a second row underneath, grouped by day, then by month, then by year as
+the history grows. Every record stays visible and reachable however unevenly records arrive.
+`chart.x = "date"` draws a step line against time, which shows how long each record stood
+but compresses any burst of records, such as the seed records of December 2026, into a
+vertical cliff. The vertical axis starts at zero in both, so that height is proportional to
+size; the two boards have separate charts because their scales differ.
+
+Colors and marks follow one palette for both color schemes (series blue `#257de0` on white,
+`#338ced` on `#191919`; both pass the lightness, chroma and 3:1 contrast checks of the
+palette validator used when the chart was designed).
+
+## Known limits
+
+The whole history of both boards is on one page, about 2.5 kB of HTML per record; nothing is
+paginated. Markers shrink once records are closer than 10 px apart and the date row drops
+labels that would collide.

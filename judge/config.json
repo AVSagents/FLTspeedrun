@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "season": 1,
+  "repository": "https://github.com/AndrewVSutherland2/FLTspeedrun",
+  "boards": {
+    "main": {
+      "proof_dir": "proof",
+      "release_tag_prefix": "main-",
+      "ranked": "result",
+      "description": "canonical bytes of the declarations that are not in the frozen base"
+    },
+    "axioms": {
+      "proof_dir": "proof-axioms",
+      "release_tag_prefix": "axioms-",
+      "ranked": "total",
+      "description": "canonical bytes of every declaration the theorem depends on; only the permitted axioms and the quotient primitives are free"
+    }
+  },
+  "entry_module": "FLT",
+  "theorem": "fermatLastTheorem",
+  "statement": "FermatLastTheorem",
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "quotient_primitives": [
+    "Quot",
+    "Quot.mk",
+    "Quot.lift",
+    "Quot.ind"
+  ],
+  "forbidden_constants": [
+    "Lean.ofReduceBool",
+    "Lean.ofReduceNat",
+    "Lean.reduceBool",
+    "Lean.reduceNat",
+    "Lean.trustCompiler"
+  ],
+  "build": {
+    "toolchain": "leanprover/lean4:v4.34.1",
+    "lean_version": "4.34.1",
+    "lean_githash": "5045d0056413266e57c625dcd7c365b10e377c52",
+    "command": [
+      "lake",
+      "build",
+      "+FLT"
+    ],
+    "project_files": [
+      "lean-toolchain",
+      "lake-manifest.json",
+      "lakefile.toml"
+    ],
+    "packages": [
+      {
+        "name": "mathlib",
+        "url": "https://github.com/leanprover-community/mathlib4.git",
+        "rev": "d13f23b723b8a846827a245b89c10fc7d3f11612"
+      },
+      {
+        "name": "plausible",
+        "url": "https://github.com/leanprover-community/plausible",
+        "rev": "118aa17ee84656b8bd727fef7c458ee8c833385c"
+      },
+      {
+        "name": "LeanSearchClient",
+        "url": "https://github.com/leanprover-community/LeanSearchClient",
+        "rev": "ddf04cf3949fa556442341e87d47f9f6e6074707"
+      },
+      {
+        "name": "importGraph",
+        "url": "https://github.com/leanprover-community/import-graph",
+        "rev": "e928b72544873815af278d38681b31c0293588e3"
+      },
+      {
+        "name": "proofwidgets",
+        "url": "https://github.com/leanprover-community/ProofWidgets4",
+        "rev": "106ff4fafc74ef4ac99d81dbf3ab399118f497a5"
+      },
+      {
+        "name": "aesop",
+        "url": "https://github.com/leanprover-community/aesop",
+        "rev": "355695d523e41d0554926416cba2a2b3544fbbc9"
+      },
+      {
+        "name": "Qq",
+        "url": "https://github.com/leanprover-community/quote4",
+        "rev": "6a489d9af5d0c47e5b259e2e8bcdfc1811b5a259"
+      },
+      {
+        "name": "batteries",
+        "url": "https://github.com/leanprover-community/batteries",
+        "rev": "f2effa3d803fda822b1f97b806c47cf2adfbcbc2"
+      },
+      {
+        "name": "Cli",
+        "url": "https://github.com/leanprover/lean4-cli",
+        "rev": "e92c9f15fdfacc8536f31cfb3b7ad26c3c8cd204"
+      }
+    ]
+  },
+  "export": {
+    "repository": "https://github.com/leanprover/lean4export",
+    "tag": "v4.34.0",
+    "commit": "076e8e57707e813375e8f9da8bf989799ace9680",
+    "format": "3.1.0",
+    "targets_before": [
+      "Quot",
+      "Quot.mk",
+      "Quot.lift",
+      "Quot.ind"
+    ],
+    "targets_after": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice",
+      "Nat.add",
+      "Nat.sub",
+      "Nat.mul",
+      "Nat.pow",
+      "Nat.gcd",
+      "Nat.div",
+      "Nat.mod",
+      "Nat.beq",
+      "Nat.ble",
+      "Nat.land",
+      "Nat.lor",
+      "Nat.xor",
+      "Nat.shiftLeft",
+      "Nat.shiftRight",
+      "String.ofList",
+      "Char.ofNat",
+      "List",
+      "eagerReduce",
+      "Nat",
+      "String",
+      "String.mk",
+      "Char",
+      "optParam",
+      "autoParam",
+      "semiOutParam",
+      "outParam"
+    ],
+    "max_bytes": 4294967296,
+    "binary_sha256_linux_x86_64": "8c5d64ba68f4d3a68b3bcb7e1c5f188e35ae573b29470b8d4530a62324c9ddd1"
+  },
+  "judging": {
+    "toolchain": "leanprover/lean4:v4.36.0",
+    "lean_version": "4.36.0",
+    "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "kernels": [
+      {
+        "id": "lean",
+        "name": "Lean kernel",
+        "threads": 1
+      },
+      {
+        "id": "con-leche",
+        "name": "con-leche",
+        "threads": 4
+      },
+      {
+        "id": "con-ron",
+        "name": "con-ron",
+        "threads": 4
+      }
+    ],
+    "optional_kernels": [
+      {
+        "id": "nanoda",
+        "name": "nanoda",
+        "threads": 4
+      }
+    ]
+  },
+  "source_limits": {
+    "max_line_chars": 100,
+    "max_files": 2000,
+    "max_file_bytes": 1048576,
+    "max_total_bytes": 16777216,
+    "module_prefixes": [
+      "FLT",
+      "OAI"
+    ],
+    "single_modules": [
+      "Endgame",
+      "Height",
+      "Factor"
+    ],
+    "submitter_max_chars": 80,
+    "model_max_chars": 60,
+    "models_max": 8,
+    "summary_max_chars": 300
+  },
+  "limits": {
+    "build_export_seconds": 5400,
+    "score_seconds": 1200,
+    "kernel_seconds": 5400,
+    "memory_mb": 14000,
+    "score_cap_factor": 2,
+    "scorer": {
+      "max_line_bytes": 16777216,
+      "max_names": 20000000,
+      "max_levels": 20000000,
+      "max_expressions": 150000000,
+      "max_declarations": 5000000,
+      "max_nat_digits": 100000,
+      "max_universe_params": 64,
+      "max_memory_mb": 12000
+    }
+  },
+  "base_table": {
+    "name": "base.table",
+    "url": "https://github.com/AndrewVSutherland2/FLTspeedrun/releases/download/base-v1/base.table.zst",
+    "sha256": "1f08b96ea43f7400704ae4d3198637baf39c11edb0f376cb7ca5c3cebb6fa7fd",
+    "bytes": 94303936,
+    "entries": 812876,
+    "zst_sha256": "ba02425700e18853b94c22ca06b3a64a33c641e14f9b39d3368cec8a155c9594",
+    "zst_bytes": 33602024,
+    "modules": 11424,
+    "modules_sha256": "ff4edfd01df62c7de2054219db23bc75c726fd93b707ba823032b372a0c41704",
+    "base_export_sha256": "1911b71b1352b09e651c87108bd0b758c4b72a21903ee08c5dce17d2c91b93c7"
+  },
+  "challenge": {
+    "module": "Challenge",
+    "export": "challenge/challenge.ndjson",
+    "sha256": "45f4b34097a6397ce418b852a5ad12a7652be77f068288d1e000420469b066bb",
+    "bytes": 1356024
+  }
+}

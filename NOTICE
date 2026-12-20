@@ -1,0 +1,16 @@
+FLTspeedrun
+https://github.com/AndrewVSutherland2/FLTspeedrun
+
+The Lean files under proof/ and proof-axioms/ derive from the Lean sources published by OpenAI in
+the repository https://github.com/openai/math at commit
+d8a83e95f2784780115951f4e26343f0de305676 (directory lean/), which are licensed under the Apache
+License, Version 2.0.
+
+Record 0 of each leaderboard (git tags main-0000 and axioms-0000) contains those files unchanged,
+together with one added file, FLT.lean. Every later record modifies them. The modifications made
+for each record are the differences between consecutive record tags in the history of this
+repository. Copyright and attribution notices present in the original files have been kept in the
+files that still contain the corresponding material.
+
+The contest software under judge/, site/ and .github/ was written for this repository and is
+licensed under the Apache License, Version 2.0.

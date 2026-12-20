@@ -1,0 +1,61 @@
+{
+  "board": "main",
+  "record": 0,
+  "date": "2026-12-14",
+  "submitter": "\"><img src=x onerror=alert(document.domain)>",
+  "models": [
+    "</script><script>alert(2)</script>",
+    "<svg/onload=alert(3)>",
+    "{{main_chart}}{{axioms_table}}"
+  ],
+  "summary": "<!-- --><style>*{display:none}</style><a href=\"javascript:alert(4)\">x</a> ]]> &lt;b&gt; &amp; ' \" ` ${alert(5)} `\\u003cscript\\u003ealert(9)\\u003c/script\\u003e",
+  "score": 900000,
+  "fields": {
+    "closure": 50,
+    "expressions": 5000,
+    "levels": 3,
+    "declBytes": 1000,
+    "exprBytes": 898990,
+    "levelBytes": 10
+  },
+  "total": {
+    "closure": 900,
+    "expressions": 90000,
+    "levels": 40,
+    "declBytes": 20000,
+    "exprBytes": 1979700,
+    "levelBytes": 300,
+    "score": 2000000
+  },
+  "source": {
+    "commit": "4a337013d5ec931429617893009504c679a88166",
+    "dir": "proof",
+    "modules": 3,
+    "lines": 120,
+    "code_lines": 100,
+    "bytes": 4000
+  },
+  "export": {
+    "sha256": "2df49fc910be86a3005fdfdc3d7494cb13a5308fe389182edae7b8911b6a54e9",
+    "bytes": 90000,
+    "zst_bytes": 9000,
+    "url": "javascript:alert(document.cookie)"
+  },
+  "verification": {
+    "build_seconds": 12.5,
+    "kernels": [
+      {
+        "name": "lean4 kernel",
+        "result": "pass",
+        "seconds": 3
+      },
+      {
+        "name": "lean4lean",
+        "result": "pass",
+        "seconds": 4.25
+      }
+    ]
+  },
+  "pr": null,
+  "label": "<script>alert(1)</script>"
+}

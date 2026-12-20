@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""
+End-to-end tests of the judge.  They need Lean and the base (unlike the unit tests):
+
+  judge/setup_base.sh BASE           (once, about 8 GB)
+  judge/build_lean4export.sh         (once)
+  judge/fetch_base_table.sh TABLE    (once; or regenerate with judge/base/make_base_table.sh)
+  python3 -I judge/tests/e2e.py --base BASE --table TABLE --work WORK [--only NAME,...]
+                                [--proof DIR [--board main|axioms] [--expect N] [--slow]]
+
+Part 1 (about ten minutes) builds the small trees of judge/tests/trees/ in the sandbox and
+judges them.  Each must be stopped at the stage named below:
+
+  sorry               judge, export checks: axiom sorryAx
+  new_axiom           judge, export checks: new axiom
+  wrong_statement     judge, export checks: the theorem's type is not the statement
+  shadowed_statement  judge, export checks: the type is another constant of the same name
+  escape              build: every attempt to reach the network or the rest of the machine
+                      fails (then the export checks refuse the sorry)
+  extra_files         source check: a lakefile and a data file are refused; and the build
+                      ignores them (it uses the judge's own lakefile)
+  forged_unchecked    kernels: a declaration added without the kernel's check passes the
+                      export checks, with a tiny score, and is refused by the kernels
+  forged_olean        kernels: the same after the build overwrote one of its compiled files
+  bomb_build          build: an honest proof by a huge kernel computation hits the time limit
+  bomb_kernel         kernels: the same computation smuggled past the build gets no verdict
+                      from any kernel (Lean's kernel reaches the time limit, con-leche
+                      and con-ron run out of their own fuel)
+The two bomb tests use a copy of config.json with limits of 45 seconds.
+
+Part 2 (with --proof DIR, a complete proof tree such as proof/ of this repository;
+30 to 60 minutes) runs the whole pipeline on it and expects a valid result (with
+--expect N: exactly that score on the chosen board).  It then changes the export after
+the build in two ways (a literal of a base declaration: refused by the export checks; one
+line of the theorem's own proof: refused by the kernels) and changes the source in three
+ways that the source check must refuse (a line of 101 characters, an unused file, a file
+that is not Lean).  With --slow it also rebuilds the proof twice with a changed entry
+module: once depending on native_decide (refused by the export checks: Lean 4.34 turns
+each native_decide into an axiom of its own) and once declaring a constant under the
+name of a base declaration (refused by the export checks: differs from the base).
+
+Exit status 0 if every expectation holds.  WORK receives one directory per case.
+"""
+import argparse, json, os, re, shutil, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+JUDGE = os.path.dirname(HERE)
+TREES = os.path.join(HERE, "trees")
+FAILED = []; COUNT = [0]
+
+
+def check(name, ok, detail=""):
+    COUNT[0] += 1
+    print("%s  %s%s" % ("PASS" if ok else "FAIL", name, ("   [" + str(detail)[:700] + "]") if not ok else ""), flush=True)
+    if not ok:
+        FAILED.append(name)
+
+
+def run(cmd, **kw):
+    return subprocess.run([str(c) for c in cmd], capture_output=True, **kw)
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+class Env:
+    def __init__(self, a):
+        self.base = os.path.abspath(a.base); self.table = os.path.abspath(a.table); self.work = os.path.abspath(a.work)
+        self.jobs = a.jobs
+        os.makedirs(self.work, exist_ok=True)
+
+    def config(self, name, **limits):
+        """A copy of config.json with other limits."""
+        cfg = load(os.path.join(JUDGE, "config.json"))
+        cfg["limits"].update(limits)
+        path = os.path.join(self.work, name)
+        with open(path, "w") as f:
+            json.dump(cfg, f, indent=2)
+        return path
+
+    def build(self, case, proof, config=None, keep=False):
+        out = os.path.join(self.work, case)
+        shutil.rmtree(out, ignore_errors=True)
+        cmd = ["sh", os.path.join(JUDGE, "build_export.sh"), "--proof", proof, "--base", self.base, "--out", out]
+        if self.jobs:
+            cmd += ["--jobs", self.jobs]
+        if config:
+            cmd += ["--config", config]
+        if keep:
+            cmd.append("--keep-work")
+        p = run(cmd)
+        return p.returncode, load(os.path.join(out, "build.json")), out
+
+    def judge(self, case, export, config=None, board="main", current="none", keep_going=False):
+        out = os.path.join(self.work, case, "judge")
+        shutil.rmtree(out, ignore_errors=True)
+        cmd = [sys.executable, "-I", os.path.join(JUDGE, "judge.py"), "verify", "--export", export, "--base-table", self.table,
+               "--current-record", current, "--board", board, "--out", out]
+        if config:
+            cmd += ["--config", config]
+        if keep_going:
+            cmd.append("--keep-going")
+        p = run(cmd)
+        return p.returncode, load(os.path.join(out, "verdict.json"))
+
+    def source(self, repo, *opts):
+        out = os.path.join(repo, "source.json")
+        p = run([sys.executable, "-I", os.path.join(JUDGE, "check_source.py"), "--repo", repo, "--json", out] + list(opts))
+        return p.returncode, load(out)
+
+
+def as_repo(work, name, tree, proof_dir="proof", adopt=False):
+    """A directory laid out like the repository: the tree as proof/, the judge's Lake files, submission.json."""
+    repo = os.path.join(work, name)
+    shutil.rmtree(repo, ignore_errors=True)
+    shutil.copytree(tree, os.path.join(repo, proof_dir), ignore=shutil.ignore_patterns(".lake"))
+    cfg = load(os.path.join(JUDGE, "config.json"))
+    for f in cfg["build"]["project_files"]:
+        dst = os.path.join(repo, proof_dir, f)
+        if not os.path.exists(dst) or adopt:      # adopt: the tree under test may carry older copies
+            shutil.copyfile(os.path.join(JUDGE, "project", f), dst)
+    with open(os.path.join(repo, "submission.json"), "w") as f:
+        json.dump({"submitter": "End-to-end test", "models": [], "summary": "A test."}, f)
+    return repo
+
+
+def reasons(v):
+    return " | ".join(v.get("reasons") or [])
+
+
+def refused_by_export_checks(env, case, needle):
+    rc, b, out = env.build(case, os.path.join(TREES, case))
+    check("%s: builds and exports" % case, rc == 0 and b.get("ok"), b.get("reason"))
+    rc, v = env.judge(case, os.path.join(out, "export.ndjson"))
+    check("%s: refused by the export checks (%s); no kernel is run" % (case, needle),
+          rc == 1 and v.get("verdict") == "invalid" and v["checks"] == {"export": "fail", "kernels": "not-run"} and needle in reasons(v),
+          (rc, v.get("verdict"), v.get("checks"), reasons(v)))
+    return out
+
+
+def refused_by_kernels(env, case):
+    rc, b, out = env.build(case, os.path.join(TREES, case))
+    check("%s: builds and exports" % case, rc == 0 and b.get("ok"), b.get("reason"))
+    rc, v = env.judge(case, os.path.join(out, "export.ndjson"), keep_going=True)
+    check("%s: passes the export checks with a score of %s" % (case, v.get("score")),
+          v.get("checks", {}).get("export") == "pass" and isinstance(v.get("score"), int) and v["score"] < 10000, v.get("checks"))
+    results = {k["id"]: k["result"] for k in v.get("kernels", [])}
+    check("%s: every kernel refuses it %s" % (case, results),
+          rc == 1 and v.get("verdict") == "invalid" and not v.get("valid") and len(results) == 3
+          and all(r == "fail" for r in results.values()), (rc, v.get("verdict"), reasons(v)))
+
+
+def part1(env, only):
+    want = lambda n: not only or n in only
+    if want("sorry"):
+        refused_by_export_checks(env, "sorry", "axiom sorryAx is not permitted")
+    if want("new_axiom"):
+        refused_by_export_checks(env, "new_axiom", "new axiom cheat")
+    if want("wrong_statement"):
+        refused_by_export_checks(env, "wrong_statement", "whose type is the constant FermatLastTheorem")
+    if want("shadowed_statement"):
+        refused_by_export_checks(env, "shadowed_statement", "whose type is the constant FermatLastTheorem")
+    if want("escape"):
+        out = refused_by_export_checks(env, "escape", "axiom sorryAx is not permitted")
+        log = open(os.path.join(out, "build.log"), encoding="utf-8", errors="replace").read()
+        probes = re.findall(r"PROBE ([^:]+): (failed|SUCCEEDED)", log)
+        check("escape: all %d probes failed (network, files outside the workspace, writes, environment)" % len(probes),
+              len(probes) == 9 and all(r == "failed" for _, r in probes), probes)
+    if want("extra_files"):
+        repo = as_repo(env.work, "extra_files_repo", os.path.join(TREES, "extra_files"))
+        rc, r = env.source(repo)
+        errs = " | ".join(r.get("errors", []))
+        check("extra_files: the source check refuses the lakefile and the data file",
+              rc == 1 and "proof/lakefile.lean: not a permitted file" in errs and "proof/data.bin: not a permitted file" in errs
+              and "proof/lakefile.toml belongs to the judge" in errs, errs)
+        rc, b, out = env.build("extra_files", os.path.join(TREES, "extra_files"), keep=True)
+        ws = os.path.join(out, "work", "ws")
+        same = open(os.path.join(ws, "lakefile.toml"), "rb").read() == open(os.path.join(JUDGE, "project", "lakefile.toml"), "rb").read()
+        check("extra_files: the build copies only FLT.lean and uses the judge's lakefile",
+              rc == 0 and b.get("source", {}).get("files") == 1 and same
+              and sorted(f for f in os.listdir(ws) if not f.startswith(".")) == ["FLT.lean", "lake-manifest.json", "lakefile.toml", "lean-toolchain"],
+              (b.get("reason"), os.listdir(ws)))
+        shutil.rmtree(os.path.join(out, "work"), ignore_errors=True)
+    if want("forged_unchecked"):
+        refused_by_kernels(env, "forged_unchecked")
+    if want("forged_olean"):
+        refused_by_kernels(env, "forged_olean")
+    if want("bomb_build"):
+        cfg = env.config("config-bomb.json", build_export_seconds=45, kernel_seconds=45)
+        t = time.time()
+        rc, b, out = env.build("bomb_build", os.path.join(TREES, "bomb_build"), config=cfg)
+        check("bomb_build: the build is stopped at its time limit (%.0f s) and no export exists" % (time.time() - t),
+              rc == 1 and b.get("stage") == "build" and b.get("build", {}).get("status") == "timeout"
+              and "did not finish within 45 s" in (b.get("reason") or "") and not os.path.exists(os.path.join(out, "export.ndjson")), b.get("reason"))
+    if want("bomb_kernel"):
+        cfg = env.config("config-bomb.json", build_export_seconds=45, kernel_seconds=45)
+        rc, b, out = env.build("bomb_kernel", os.path.join(TREES, "bomb_kernel"), config=cfg)
+        check("bomb_kernel: builds within the limit and exports", rc == 0 and b.get("ok"), b.get("reason"))
+        rc, v = env.judge("bomb_kernel", os.path.join(out, "export.ndjson"), config=cfg, keep_going=True)
+        results = {k["id"]: k["result"] for k in v.get("kernels", [])}
+        check("bomb_kernel: passes the export checks (score %s); no kernel reaches a verdict %s" % (v.get("score"), results),
+              rc == 1 and v.get("verdict") == "invalid" and v.get("checks", {}).get("export") == "pass" and len(results) == 3
+              and results.get("lean") == "timeout" and all(r in ("timeout", "error") for r in results.values()),
+              (rc, v.get("verdict"), reasons(v)))
+
+
+def part2(env, a):
+    cfg = load(os.path.join(JUDGE, "config.json"))
+    proof_dir = cfg["boards"][a.board]["proof_dir"]
+    proof = os.path.abspath(a.proof)
+    repo = as_repo(env.work, "proof_repo", proof, proof_dir, adopt=True)
+    rc, r = env.source(repo, "--proof-dir", proof_dir)
+    check("proof: the source check passes %s" % (r.get("stats"),), rc == 0 and r.get("ok"), r.get("errors"))
+    # three changes of the source that the source check must refuse
+    for what, change, needle in [
+            ("a line of 101 characters", lambda d: open(os.path.join(d, "FLT.lean"), "a").write("-- " + "x" * 98 + "\n"), "line of 101 characters"),
+            ("an unused file", lambda d: open(os.path.join(d, "OAI", "Unused.lean"), "w").write("def unused := 1\n"), "is not imported"),
+            ("a file that is not Lean", lambda d: open(os.path.join(d, "notes.pdf"), "wb").write(b"%PDF"), "not a permitted file")]:
+        bad = as_repo(env.work, "proof_bad_repo", os.path.join(repo, proof_dir), proof_dir)
+        os.makedirs(os.path.join(bad, proof_dir, "OAI"), exist_ok=True)
+        change(os.path.join(bad, proof_dir))
+        rc, r2 = env.source(bad, "--proof-dir", proof_dir)
+        check("proof with %s: refused by the source check" % what, rc == 1 and needle in " | ".join(r2.get("errors", [])), r2.get("errors"))
+    shutil.rmtree(os.path.join(env.work, "proof_bad_repo"), ignore_errors=True)
+    # the whole pipeline
+    rc, b, out = env.build("proof", proof)
+    check("proof: builds and exports (build %s s, export %s s)" % (b.get("seconds", {}).get("build"), b.get("seconds", {}).get("export")),
+          rc == 0 and b.get("ok"), b.get("reason"))
+    export = os.path.join(out, "export.ndjson")
+    rc, v = env.judge("proof", export, board=a.board)
+    check("proof: valid on board %s with score %s (main %s, total %s)"
+          % (a.board, v.get("score"), (v.get("main") or {}).get("score"), (v.get("total") or {}).get("score")),
+          rc == 0 and v.get("verdict") == "record" and v.get("valid") and all(k["result"] == "pass" for k in v["kernels"])
+          and (a.expect is None or v.get("score") == a.expect), (rc, v.get("verdict"), reasons(v)))
+    if rc == 0:
+        rc, v2 = env.judge("proof_not_better", export, board=a.board, current=str(v["score"]))
+        check("proof: not a record against its own score; no kernel is run",
+              rc == 1 and v2.get("verdict") == "not-a-record" and v2.get("kernels") == [], (rc, v2.get("verdict")))
+    # the export changed after the build
+    lines = open(export, "rb").read().split(b"\n")
+    k = next(i for i, l in enumerate(lines) if b'"natVal":"' in l)
+    t1 = os.path.join(env.work, "tampered_base.ndjson")
+    changed = list(lines); changed[k] = re.sub(rb'"natVal":"(\d+)"', lambda m: b'"natVal":"%d"' % (int(m.group(1)) + 1), lines[k])
+    open(t1, "wb").write(b"\n".join(changed))
+    os.makedirs(os.path.join(env.work, "tampered_base"), exist_ok=True)
+    rc, v = env.judge("tampered_base", t1)
+    check("export with a literal of a base declaration changed: refused by the export checks",
+          rc == 1 and v.get("verdict") == "invalid" and "has the name of a base declaration but differs" in reasons(v), reasons(v))
+    os.remove(t1)
+    # the proof term of the theorem itself: change its outermost node so that it stays well-formed
+    # and still uses everything it used, but no longer type-checks (function and argument of an
+    # application are exchanged; a lambda binds a variable of the theorem's own type)
+    name = next(int(l[6:l.index(b",")]) for l in lines if l.endswith(b'{"pre":0,"str":"%s"}}' % cfg["theorem"].encode()))
+    thm = next(i for i, l in enumerate(lines) if l.startswith(b'{"thm":') and b'"name":%d,' % name in l)
+    value = int(re.search(rb'"value":(\d+)', lines[thm]).group(1))
+    stmt = int(re.search(rb'"type":(\d+)', lines[thm]).group(1))
+    pos = next(i for i in range(thm, 0, -1) if lines[i].endswith(b',"ie":%d}' % value) or lines[i].startswith(b'{"ie":%d,' % value))
+    changed = list(lines)
+    m = re.fullmatch(rb'\{"app":\{"arg":(\d+),"fn":(\d+)\},"ie":(\d+)\}', lines[pos])
+    m2 = re.fullmatch(rb'(\{"ie":\d+,"lam":\{"binderInfo":"\w+","body":\d+,"name":\d+,"type":)(\d+)(\}\})', lines[pos])
+    if m:
+        changed[pos] = b'{"app":{"arg":%s,"fn":%s},"ie":%s}' % (m.group(2), m.group(1), m.group(3))
+    elif m2:
+        changed[pos] = m2.group(1) + b"%d" % stmt + m2.group(3)
+    if m or m2:
+        t2 = os.path.join(env.work, "tampered_proof.ndjson")
+        open(t2, "wb").write(b"\n".join(changed))
+        os.makedirs(os.path.join(env.work, "tampered_proof"), exist_ok=True)
+        rc, v = env.judge("tampered_proof", t2)
+        results = {x["id"]: x["result"] for x in v.get("kernels", [])}
+        check("export with the theorem's proof term changed: passes the export checks, refused by the kernels %s" % results,
+              rc == 1 and v.get("verdict") == "invalid" and v["checks"]["export"] == "pass" and results.get("lean") == "fail", reasons(v))
+        os.remove(t2)
+    else:
+        print("SKIP  the theorem's value is neither an application nor a lambda; no proof-term tampering test")
+    if a.slow:
+        for case, extra, needle in [
+                ("native_decide", "theorem e2e_two_plus_two : (2 : Nat) + 2 = 4 := by native_decide\n",
+                 "_native.native_decide"),
+                ("base_name", "def Lake.ArgList : Nat := 0\n\ntheorem e2e_two_plus_two : Lake.ArgList = 0 := rfl\n",
+                 "Lake.ArgList has the name of a base declaration but differs")]:
+            tree = os.path.join(env.work, case + "_tree")
+            shutil.rmtree(tree, ignore_errors=True)
+            shutil.copytree(proof, tree, ignore=shutil.ignore_patterns(".lake"))
+            os.makedirs(os.path.join(tree, "FLT"), exist_ok=True)
+            text = open(os.path.join(tree, "FLT.lean"), encoding="utf-8").read()
+            open(os.path.join(tree, "FLT", "E2EOrig.lean"), "w", encoding="utf-8").write(
+                re.sub(r"\bfermatLastTheorem\b", "fermatLastTheoremE2EOrig", text))
+            open(os.path.join(tree, "FLT.lean"), "w", encoding="utf-8").write(
+                "import FLT.E2EOrig\n\n" + extra + "\ntheorem fermatLastTheorem : FermatLastTheorem :=\n"
+                "  And.right ⟨e2e_two_plus_two, fermatLastTheoremE2EOrig⟩\n")
+            rc, b, out = env.build(case, tree)
+            check("%s: builds and exports" % case, rc == 0 and b.get("ok"), b.get("reason"))
+            rc, v = env.judge(case, os.path.join(out, "export.ndjson"))
+            check("%s: refused by the export checks (%s)" % (case, needle),
+                  rc == 1 and v.get("verdict") == "invalid" and v["checks"]["export"] == "fail" and needle in reasons(v), reasons(v))
+            shutil.rmtree(tree, ignore_errors=True)
+            if os.path.exists(os.path.join(out, "export.ndjson")):
+                os.remove(os.path.join(out, "export.ndjson"))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--base", required=True); ap.add_argument("--table", required=True); ap.add_argument("--work", required=True)
+    ap.add_argument("--only", help="comma-separated names of part 1 (default: all)")
+    ap.add_argument("--jobs", help="LEAN_NUM_THREADS for the builds")
+    ap.add_argument("--proof"); ap.add_argument("--board", default="main"); ap.add_argument("--expect", type=int)
+    ap.add_argument("--slow", action="store_true"); ap.add_argument("--skip-part1", action="store_true")
+    a = ap.parse_args()
+    env = Env(a)
+    if not a.skip_part1:
+        part1(env, set(a.only.split(",")) if a.only else None)
+    if a.proof:
+        part2(env, a)
+    print()
+    print("%d of %d checks FAILED" % (len(FAILED), COUNT[0]) if FAILED else "all %d checks passed" % COUNT[0])
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

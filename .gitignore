@@ -1,0 +1,5 @@
+# build products
+.lake/
+_site/
+__pycache__/
+*.pyc

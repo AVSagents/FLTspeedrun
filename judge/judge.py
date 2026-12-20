@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""
+judge.py -- the judge: from an export to a verdict.
+
+  judge.py verify --export FILE --base-table TABLE --current-record N --out DIR
+                  [--board main|axioms] [--build-json FILE] [--keep-going]
+                  [--reuse-kernels VERDICT] [--optional-kernels IDS] [--config FILE]
+
+  --export FILE         the export, as NDJSON or zstd-compressed (name ending in .zst)
+  --base-table TABLE    the published base table (uncompressed; see fetch_base_table.sh)
+  --board NAME          main (default): the score counts the declarations that are not
+                        in the frozen base; axioms: it counts every declaration the
+                        theorem depends on.  Both numbers are always computed and
+                        reported; the board says which one is compared with N.
+  --current-record N    the score to beat on that board, or "none" when there is no record yet
+  --out DIR             receives verdict.json, verdict.md, score.json, kernels/
+  --build-json FILE     build.json of the build that made the export (informational:
+                        its timings are copied into the verdict, nothing is trusted)
+  --keep-going          run every kernel even after one did not pass
+  --reuse-kernels FILE  verdict.json of an earlier run of this judge (typically for the
+                        other board).  If it was made with the same config.json, for an
+                        export with the same SHA-256, and every required kernel reached a
+                        result in it, those results are taken over and the kernels are not
+                        run again.  Otherwise the option is ignored and they run.
+  --optional-kernels IDS  also run the optional kernels named (config.json,
+                        judging.optional_kernels; for example nanoda).  Their results are
+                        reported under "optional_kernels" and never affect the verdict.
+
+Steps, cheapest first; the first that fails ends the run:
+  1. fltscore.py: strict parse of the export, statement, base identity, axioms,
+     forbidden constants, both scores (RULES.md 4.1 to 4.3 and 5).
+  2. If the board's score is not strictly below N the verdict is "not-a-record": no
+     kernel runs.
+  3. run_kernels.py: Lean's kernel with statement comparison and axiom walk
+     (lake comparator), con-leche, con-ron (RULES.md 4.4 and 6).
+
+The export is data.  Nothing in it is executed, and no file produced by a build other
+than the export is read (build.json only for display).  The scorer and the kernels are
+given the same file; its SHA-256 is taken by both and must agree.
+
+verdict.json (schema in judge/README.md) has "verdict": "record", "not-a-record",
+"invalid" or "error".  Exit status: 0 record; 1 not-a-record or invalid; 2 error (the
+judge could not complete: not a statement about the submission).
+"""
+import argparse, hashlib, json, os, platform, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from textclean import md_safe
+
+FIELDS = ("closure", "expressions", "levels", "declBytes", "exprBytes", "levelBytes", "score")
+
+
+class JudgeError(Exception):
+    pass
+
+
+def unzstd(src, dst, cap):
+    """Decompress with a hard cap on the output size.  zstd's default window limit
+    (128 MB) bounds its memory; a frame that asks for more is refused."""
+    try:
+        p = subprocess.Popen(["zstd", "-d", "-c", "--", src], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        raise JudgeError("cannot run zstd: %s" % e)
+    n = 0
+    with open(dst, "wb") as f:
+        while True:
+            chunk = p.stdout.read(1 << 20)
+            if not chunk:
+                break
+            n += len(chunk)
+            if n > cap:
+                p.kill(); p.wait()
+                return "the export is larger than %d bytes when decompressed" % cap
+            f.write(chunk)
+    if p.wait() != 0:
+        return "the export is not a valid zstd file (or needs a window above 128 MB)"
+    return None
+
+
+def sha256_file(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def fmt(n):
+    return "{:,}".format(n)
+
+
+BOARD_TEXT = {"main": "above the frozen base", "axioms": "from the axioms"}
+
+
+def render(v, cfg):
+    """verdict.md.  Every string that can come from a submission goes through md_safe."""
+    title = {"record": "new record" if v["current_record"] is not None else "valid",
+             "not-a-record": "not a record", "invalid": "not valid", "error": "the judge could not complete"}[v["verdict"]]
+    out = ["## FLTspeedrun judge, board ¶%s¶: %s" % (v["board"], title), ""]
+    if v["score"] is not None:
+        out.append("**Score on this board: %s canonical bytes (%s).**" % (fmt(v["score"]), BOARD_TEXT[v["board"]]))
+        if v["current_record"] is not None:
+            d = v["score"] - v["current_record"]
+            out.append("Current record: %s (%s%s, %+.3f%%)." % (fmt(v["current_record"]), "+" if d >= 0 else "-",
+                                                             fmt(abs(d)), 100.0 * d / v["current_record"]))
+    elif v["current_record"] is not None:
+        out.append("Current record on this board: %s." % fmt(v["current_record"]))
+    if v["main"] or v["total"]:
+        out += ["", "| Board | Score | Declarations | Expression nodes | Universe levels | Declaration bytes | Expression bytes | Level bytes |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|"]
+        for board, key in (("main", "main"), ("axioms", "total")):
+            f = v[key]
+            if f:
+                out.append("| %s%s | %s | %s |" % (board, " (ranked here)" if board == v["board"] else "", fmt(f["score"]),
+                                                  " | ".join(fmt(f[k]) for k in FIELDS[:-1])))
+    if v["reasons"]:
+        out += ["", "**Why:**", ""]
+        out += ["- `%s`" % md_safe(r, 300) for r in v["reasons"][:20]]
+    out += ["", "| Check | Result | Time | Memory |", "|---|---|---:|---:|"]
+    s = v["checks"]["export"]
+    out.append("| Statement, base, axioms and score (fltscore) | %s | %s | %s |"
+               % (s, "%.0f s" % v["seconds"]["score"] if v["seconds"].get("score") is not None else "",
+                  "%s MB" % fmt(v["score_peak_memory_mb"]) if v.get("score_peak_memory_mb") else ""))
+    optional = v.get("optional_kernels") or []
+    for k in v["kernels"] + optional:
+        res = k["result"] if k["result"] in ("pass", "not-run") else "%s: `%s`" % (k["result"], md_safe(k["detail"], 200))
+        name = md_safe(k["name"], 40) + (" (optional, not binding)" if any(k is o for o in optional) else "")
+        out.append("| %s | %s | %s | %s |" % (name, res,
+                                             "%.0f s" % k["seconds"] if k["result"] != "not-run" else "",
+                                             "%s MB" % fmt(k["peak_memory_mb"]) if k["result"] != "not-run" else ""))
+    if not v["kernels"]:
+        out.append("| Kernels | not run | | |")
+    if v.get("kernels_reused_from"):
+        out += ["", "The kernel results are those of an earlier run of the judge on the same export (board %s)."
+                % md_safe(v["kernels_reused_from"].get("board"), 20)]
+    e = v["export"]
+    out += [""]
+    if e.get("sha256"):
+        out.append("Export: %s bytes, SHA-256 `%s`." % (fmt(e["bytes"]), md_safe(e["sha256"], 64)))
+    t = v["tools"]
+    out.append("Judge: configuration `%s`, base table `%s`, kernels of %s."
+               % (t["config_sha256"][:12], (v["base_table"].get("sha256") or "?")[:12], md_safe(cfg["judging"]["toolchain"], 60)))
+    if v["verdict"] == "record":
+        out += ["", "This is the judge's report on the export.  A record is entered when a maintainer merges the pull request."]
+    return "\n".join(out) + "\n"
+
+
+def verify(a):
+    with open(a.config, "rb") as f:
+        raw = f.read()
+    cfg = json.loads(raw.decode("utf-8"))
+    out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
+    current = None if a.current_record.lower() == "none" else int(a.current_record)
+    if current is not None and current <= 0:
+        raise JudgeError("--current-record must be a positive integer or 'none'")
+    if a.board not in cfg["boards"]:
+        raise JudgeError("--board must be one of: %s" % ", ".join(sorted(cfg["boards"])))
+    ranked = cfg["boards"][a.board]["ranked"]    # "result" or "total": the field of the scorer's report that is ranked
+    t0 = time.time()
+    v = {"schema": 2, "board": a.board, "verdict": "error", "valid": False, "record": False, "current_record": current,
+         "score": None, "main": None, "total": None, "reasons": [], "checks": {"export": "not-run", "kernels": "not-run"},
+         "kernels": [], "export": {}, "base_table": {}, "build": None, "seconds": {},
+         "tools": {"config_sha256": hashlib.sha256(raw).hexdigest(), "python": platform.python_version(),
+                   "judging_toolchain": cfg["judging"]["toolchain"], "build_toolchain": cfg["build"]["toolchain"],
+                   "lean4export": cfg["export"]["commit"]},
+         "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+    def finish(verdict, reasons=()):
+        v["verdict"] = verdict
+        v["reasons"] = list(v["reasons"]) + list(reasons)
+        v["valid"] = verdict == "record"
+        v["record"] = verdict == "record"
+        v["seconds"]["total"] = round(time.time() - t0, 1)
+        v["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        with open(os.path.join(out, "verdict.json"), "w", encoding="utf-8") as f:
+            json.dump(v, f, indent=1, ensure_ascii=True); f.write("\n")
+        with open(os.path.join(out, "verdict.md"), "w", encoding="utf-8") as f:
+            f.write(render(v, cfg))
+        print("judge: board %s: %s%s" % (v["board"], verdict, (" (score %d)" % v["score"]) if v["score"] is not None else ""))
+        for r in v["reasons"][:10]:
+            print("judge:   " + ascii(r)[1:-1][:300])
+        return {"record": 0, "not-a-record": 1, "invalid": 1, "error": 2}[verdict]
+
+    if a.build_json:                              # informational only
+        b = read_json(a.build_json)
+        if isinstance(b, dict) and isinstance(b.get("seconds"), dict):
+            num = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x < 1e7 else None
+            step = lambda k: b.get(k) if isinstance(b.get(k), dict) else {}
+            v["build"] = {"seconds": num(b["seconds"].get("build")), "export_seconds": num(b["seconds"].get("export")),
+                          "peak_memory_mb": num(step("build").get("peak_memory_mb")),
+                          "export_peak_memory_mb": num(step("export_step").get("peak_memory_mb"))}
+
+    # ---- the export file
+    export = os.path.abspath(a.export)
+    if not os.path.isfile(export):
+        return finish("error", ["no export at %s" % export])
+    if export.endswith(".zst"):
+        v["export"].update(zst_bytes=os.path.getsize(export), zst_sha256=sha256_file(export))
+        plain = os.path.join(out, "export.ndjson")
+        problem = unzstd(export, plain, cfg["export"]["max_bytes"])
+        if problem:
+            if os.path.exists(plain):
+                os.remove(plain)
+            v["checks"]["export"] = "fail"
+            return finish("invalid", [problem])
+        export = plain
+
+    # ---- 1. the scorer (an isolated interpreter with its own time and memory limits)
+    score_json = os.path.join(out, "score.json")
+    if os.path.exists(score_json):
+        os.remove(score_json)
+    cmd = [sys.executable, "-I", os.path.join(HERE, "fltscore.py"), "--config", a.config, "score", export,
+           "--base-table", os.path.abspath(a.base_table), "--json", score_json, "-q"]
+    if current is not None:                       # far above the record: no need for the exact number
+        cmd += ["--max-score" if ranked == "result" else "--max-total", str(cfg["limits"]["score_cap_factor"] * current)]
+    if a.unpinned_table:
+        cmd.append("--unpinned-table")
+    t1 = time.time()
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=cfg["limits"]["score_seconds"] + 300)
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        rc = None
+    v["seconds"]["score"] = round(time.time() - t1, 1)
+    r = read_json(score_json)
+    if rc not in (0, 1, 2) or not isinstance(r, dict):
+        v["checks"]["export"] = "error"
+        return finish("error", ["fltscore did not complete (exit status %s)" % rc])
+    v["base_table"] = r.get("baseTable") or {}
+    v["tools"]["fltscore"] = (r.get("tool") or {}).get("version")
+    v["score_peak_memory_mb"] = (r.get("cost") or {}).get("peakRssMB")
+    if r.get("export"):
+        v["export"].update(sha256=r["export"]["sha256"], bytes=r["export"]["bytes"], lines=r["export"]["lines"])
+    for key, src in (("main", "result"), ("total", "total")):
+        if r.get(src):
+            v[key] = {k: r[src][k] for k in FIELDS}
+    if r.get(ranked):
+        v["score"] = r[ranked]["score"]
+    if rc != 0:
+        v["checks"]["export"] = "fail"
+        over = [x for x in r["problems"] if x.startswith("the score exceeds") or x.startswith("the total exceeds")]
+        if over and len(r["problems"]) == 1:      # valid as far as checked, but far above the record
+            return finish("not-a-record", over)
+        return finish("invalid", r["problems"])
+    v["checks"]["export"] = "pass"
+    if not a.unpinned_table and not v["base_table"].get("pinned"):
+        return finish("error", ["the base table is not the pinned one"])
+    if v["score"] is None or v["main"] is None or v["total"] is None:
+        return finish("error", ["fltscore accepted the export without reporting both scores"])
+
+    # ---- 2. is it a record?
+    if current is not None and v["score"] >= current:
+        return finish("not-a-record", ["the score %d is not strictly below the current record %d of board %s; the kernels "
+                                       "were not run" % (v["score"], current, a.board)])
+
+    # ---- 3. the kernels
+    KEYS = ("id", "name", "threads", "result", "detail", "seconds", "cpu_seconds", "peak_memory_mb", "max_process_rss_mb")
+    required = [x["id"] for x in cfg["judging"]["kernels"]]
+    prev = read_json(a.reuse_kernels) if a.reuse_kernels else None
+    if (isinstance(prev, dict) and isinstance(prev.get("kernels"), list) and isinstance(prev.get("export"), dict)
+            and isinstance(prev.get("tools"), dict)
+            # the same judge configuration (kernels, thread counts, limits) ...
+            and prev["tools"].get("config_sha256") == v["tools"]["config_sha256"]
+            # ... the byte-identical export (the hash is the one the scorer took just now) ...
+            and prev["export"].get("sha256") == v["export"]["sha256"]
+            # ... and a result for every required kernel: all passed, or the run stopped at one that did not
+            and all(isinstance(e, dict) for e in prev["kernels"])
+            and [e.get("id") for e in prev["kernels"]] == required
+            and all(e.get("result") in ("pass", "fail", "timeout", "error", "not-run") for e in prev["kernels"])
+            and (all(e["result"] == "pass" for e in prev["kernels"])
+                 or any(e["result"] in ("fail", "timeout", "error") for e in prev["kernels"]))):
+        v["kernels"] = [{f: e.get(f) for f in KEYS} for e in prev["kernels"]]
+        v["kernels_reused_from"] = {"board": prev.get("board"), "started": prev.get("started")}
+        for key in ("lean", "nanoda"):
+            if key in prev["tools"]:
+                v["tools"][key] = prev["tools"][key]
+        v["seconds"]["kernels"] = 0
+        all_pass = all(e["result"] == "pass" for e in v["kernels"])
+    else:
+        kdir = os.path.join(out, "kernels")
+        cmd = [sys.executable, "-I", os.path.join(HERE, "run_kernels.py"), "--config", a.config, "--export", export, "--out", kdir]
+        if a.keep_going:
+            cmd.append("--keep-going")
+        if a.optional_kernels:
+            cmd += ["--also", a.optional_kernels]
+        t2 = time.time()
+        rc = subprocess.run(cmd, stdin=subprocess.DEVNULL).returncode
+        v["seconds"]["kernels"] = round(time.time() - t2, 1)
+        k = read_json(os.path.join(kdir, "kernels.json"))
+        if rc not in (0, 1) or not isinstance(k, dict) or k.get("error"):
+            v["checks"]["kernels"] = "error"
+            return finish("error", ["the kernels could not be run: %s" % ((k or {}).get("error") or "exit status %s" % rc)])
+        v["kernels"] = [{f: e[f] for f in KEYS} for e in k["kernels"]]
+        if k.get("optional"):
+            v["optional_kernels"] = [{f: e[f] for f in KEYS} for e in k["optional"]]
+        v["tools"]["lean"] = k["toolchain"]["lean"]; v["tools"]["nanoda"] = k["toolchain"]["nanoda"]
+        if k["export"]["sha256"] != v["export"]["sha256"]:
+            v["checks"]["kernels"] = "error"
+            return finish("error", ["the kernels and the scorer did not read the same file"])
+        all_pass = rc == 0 and k["all_pass"]
+    if all_pass and [e["id"] for e in v["kernels"]] == required:
+        v["checks"]["kernels"] = "pass"
+        return finish("record")
+    v["checks"]["kernels"] = "fail"
+    return finish("invalid", ["%s: %s (%s)" % (e["name"], e["result"], e["detail"]) for e in v["kernels"]
+                              if e["result"] not in ("pass", "not-run")])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("verify")
+    s.add_argument("--export", required=True); s.add_argument("--base-table", required=True)
+    s.add_argument("--current-record", required=True); s.add_argument("--out", required=True)
+    s.add_argument("--board", default="main")
+    s.add_argument("--build-json"); s.add_argument("--keep-going", action="store_true")
+    s.add_argument("--reuse-kernels", metavar="VERDICT"); s.add_argument("--optional-kernels", metavar="IDS")
+    s.add_argument("--unpinned-table", action="store_true", help="TESTING: accept another base table")
+    s.add_argument("--config", default=os.environ.get("FLT_JUDGE_CONFIG") or os.path.join(HERE, "config.json"))
+    a = ap.parse_args()
+    try:
+        return verify(a)
+    except (JudgeError, ValueError, OSError) as e:
+        print("judge: error: %s" % e, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

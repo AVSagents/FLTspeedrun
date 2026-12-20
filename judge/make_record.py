@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""
+make_record.py -- write the record file that the site generator reads (site/README.md).
+
+  make_record.py --verdict FILE --source-stats FILE --submission FILE --record N
+                 --date YYYY-MM-DD --commit SHA [--board main|axioms] [--label TEXT] [--pr N]
+                 [--export-url URL] [--export-zst FILE | --zst-bytes N]
+                 [--build-json FILE] --out FILE
+
+  --verdict       verdict.json written by judge.py; its verdict must be "record"
+  --source-stats  the JSON written by check_source.py --json for the same tree
+  --submission    submission.json of the same tree
+  --board         the board the record belongs to (default main); it must be the board of
+                  the verdict and of the source statistics.  Records are numbered
+                  separately on each board.
+  --record N      number of the record on its board (0 is the baseline)
+  --commit SHA    the commit that holds the proof (40 hexadecimal digits)
+  --label         short name of the entry (optional; left out of the record if not given)
+  --export-zst    the compressed export that is published with the record (for its size)
+
+The record has these keys (site/README.md is the authority on the schema):
+  "board"         "main" or "axioms"
+  "record"        N
+  "label"         only if --label was given
+  "date", "submitter", "models", "summary"
+  "score"         canonical bytes above the frozen base (the number of board "main")
+  "fields"        closure, expressions, levels, declBytes, exprBytes, levelBytes of "score"
+  "total"         the same proof measured from the axioms (the number of board "axioms"):
+                  an object with score, closure, expressions, levels, declBytes, exprBytes,
+                  levelBytes
+  "source"        commit, dir (proof or proof-axioms), modules, lines, code_lines, bytes
+  "export"        sha256, bytes, zst_bytes, url
+  "verification"  build_seconds, kernels: [{name, result: "pass", seconds}]
+  "pr"            number or null
+"score" and "fields" are the main-board numbers on both boards.  The number that is
+ranked is "score" on board "main" and "total"."score" on board "axioms".
+
+Refuses to write anything unless the verdict is a record with every kernel passed, and
+unless the result satisfies the constraints of the site's schema.  Standard library only.
+"""
+import argparse, datetime, json, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from textclean import clean_text
+
+MAX_INT = 2**53 - 1
+LIMITS = {"label": 40, "submitter": 80, "model": 60, "summary": 300}
+MAX_MODELS = 8
+RE_KERNEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,39}")
+FIELD_KEYS = ("closure", "expressions", "levels", "declBytes", "exprBytes", "levelBytes")
+
+
+class Refuse(Exception):
+    pass
+
+
+def load(path, what):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Refuse("cannot read %s: %s" % (what, e))
+    if not isinstance(data, dict):
+        raise Refuse("%s is not a JSON object" % what)
+    return data
+
+
+def integer(x, what, lo=0):
+    if type(x) is not int or not lo <= x <= MAX_INT:
+        raise Refuse("%s must be an integer of at least %d, got %r" % (what, lo, x))
+    return x
+
+
+def text(x, kind, what):
+    if not isinstance(x, str) or not x:
+        raise Refuse("%s must be a non-empty string" % what)
+    cleaned = clean_text(x, LIMITS[kind])
+    if not cleaned:
+        raise Refuse("%s is empty once cleaned" % what)
+    return cleaned
+
+
+def build(a):
+    v = load(a.verdict, "the verdict"); st = load(a.source_stats, "the source statistics")
+    sub = load(a.submission, "submission.json")
+    if v.get("verdict") != "record" or v.get("valid") is not True or v.get("record") is not True:
+        raise Refuse("the verdict is %r, not a record" % v.get("verdict"))
+    boards = load(os.path.join(HERE, "config.json"), "config.json")["boards"]
+    if a.board not in boards or v.get("board") != a.board:
+        raise Refuse("the verdict is for board %r, not %r" % (v.get("board"), a.board))
+    proof_dir = boards[a.board]["proof_dir"]
+    if st.get("board") != a.board or st.get("proof_dir") != proof_dir:
+        raise Refuse("the source statistics are for board %r, not %r" % (st.get("board"), a.board))
+    if not (v.get("base_table") or {}).get("pinned"):
+        raise Refuse("the verdict was made with a base table other than the published one")
+    if st.get("ok") is not True or st.get("mode") != "tree":
+        raise Refuse("the source check did not pass")
+    fields = v.get("main") or {}
+    out_fields = {k: integer(fields.get(k), "main." + k) for k in FIELD_KEYS}
+    score = integer(fields.get("score"), "main.score", 1)
+    if score != out_fields["declBytes"] + out_fields["exprBytes"] + out_fields["levelBytes"]:
+        raise Refuse("the score is not the sum of its parts")
+    t = v.get("total") or {}
+    total = {"score": integer(t.get("score"), "total.score", 1)}
+    total.update((k, integer(t.get(k), "total." + k)) for k in FIELD_KEYS)
+    if total["score"] != total["declBytes"] + total["exprBytes"] + total["levelBytes"] or total["score"] < score:
+        raise Refuse("the total is not the sum of its parts, or is below the score")
+    if v.get("score") != (score if a.board == "main" else total["score"]):
+        raise Refuse("the verdict's ranked score does not match its board")
+    kernels = []
+    for k in v.get("kernels") or []:
+        if k.get("result") != "pass":
+            raise Refuse("kernel %r did not pass" % k.get("name"))
+        if not isinstance(k.get("name"), str) or not RE_KERNEL.fullmatch(k["name"]):
+            raise Refuse("bad kernel name %r" % k.get("name"))
+        kernels.append({"name": k["name"], "result": "pass", "seconds": round(float(k["seconds"]), 1)})
+    if not 1 <= len(kernels) <= 8 or len(set(k["name"] for k in kernels)) != len(kernels):
+        raise Refuse("the verdict must list between 1 and 8 distinct kernels")
+    stats = st.get("stats") or {}
+    source = {"commit": a.commit, "dir": proof_dir, "modules": integer(stats.get("modules"), "modules", 1),
+              "lines": integer(stats.get("lines"), "lines", 1),
+              "code_lines": integer(stats.get("code_lines"), "code_lines", 1),
+              "bytes": integer(stats.get("bytes"), "bytes", 1)}
+    if not re.fullmatch(r"[0-9a-f]{40}", a.commit):
+        raise Refuse("--commit must be 40 lowercase hexadecimal digits")
+    if source["code_lines"] > source["lines"]:
+        raise Refuse("more code lines than lines")
+    e = v.get("export") or {}
+    if not isinstance(e.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
+        raise Refuse("the verdict has no export hash")
+    if a.export_zst:
+        zst = os.path.getsize(a.export_zst)
+    elif a.zst_bytes is not None:
+        zst = a.zst_bytes
+    else:
+        zst = e.get("zst_bytes")
+    if zst is None:
+        raise Refuse("the size of the compressed export is unknown: give --export-zst or --zst-bytes")
+    build_seconds = 0
+    b = load(a.build_json, "build.json") if a.build_json else (v.get("build") or {})
+    s = (b.get("seconds") if a.build_json else b) or {}
+    if isinstance(s, dict):
+        x = s.get("build") if a.build_json else s.get("seconds")
+        if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 10**7:
+            build_seconds = round(float(x), 1)
+    try:
+        datetime.date.fromisoformat(a.date)
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.date):
+            raise ValueError
+    except ValueError:
+        raise Refuse("--date must be a calendar date YYYY-MM-DD")
+    models = sub.get("models")
+    if not isinstance(models, list) or len(models) > MAX_MODELS:
+        raise Refuse("submission.json: models must be a list of at most %d strings" % MAX_MODELS)
+    n = integer(a.record, "--record")
+    record = {"board": a.board, "record": n}
+    if a.label is not None:
+        record["label"] = text(a.label, "label", "--label")
+    record.update({
+        "date": a.date,
+        "submitter": text(sub.get("submitter"), "submitter", "submitter"),
+        "models": [text(m, "model", "models") for m in models],
+        "summary": text(sub.get("summary"), "summary", "summary"),
+        "score": score,
+        "fields": out_fields,
+        "total": total,
+        "source": source,
+        "export": {"sha256": e["sha256"], "bytes": integer(e.get("bytes"), "export.bytes", 1),
+                   "zst_bytes": integer(zst, "export.zst_bytes", 1), "url": a.export_url},
+        "verification": {"build_seconds": build_seconds, "kernels": kernels},
+        "pr": integer(a.pr, "--pr", 1) if a.pr is not None else None,
+    })
+    if a.export_url is not None and (not isinstance(a.export_url, str) or len(a.export_url) > 300
+                                     or not a.export_url.startswith("https://github.com/")):
+        raise Refuse("--export-url must be an https://github.com/ link of at most 300 characters")
+    return record
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--verdict", required=True); ap.add_argument("--source-stats", required=True)
+    ap.add_argument("--submission", required=True); ap.add_argument("--record", type=int, required=True)
+    ap.add_argument("--date", required=True); ap.add_argument("--commit", required=True)
+    ap.add_argument("--board", default="main")
+    ap.add_argument("--label"); ap.add_argument("--pr", type=int); ap.add_argument("--export-url")
+    ap.add_argument("--export-zst"); ap.add_argument("--zst-bytes", type=int); ap.add_argument("--build-json")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    try:
+        record = build(a)
+    except Refuse as e:
+        print("make_record: refused: %s" % e, file=sys.stderr)
+        return 1
+    data = json.dumps(record, indent=2, ensure_ascii=False) + "\n"
+    if len(data.encode("utf-8")) > 64 * 1024:
+        print("make_record: refused: the record is larger than 64 KiB", file=sys.stderr)
+        return 1
+    with open(a.out, "w", encoding="utf-8") as f:
+        f.write(data)
+    print("make_record: wrote %s (board %s, record %d, score %d, total %d)"
+          % (a.out, record["board"], record["record"], record["score"], record["total"]["score"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

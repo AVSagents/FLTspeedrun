@@ -1,0 +1,5 @@
+name = "evil"
+defaultTargets = ["FLT"]
+[[lean_lib]]
+name = "FLT"
+moreLeanArgs = ["-DautoImplicit=true"]
