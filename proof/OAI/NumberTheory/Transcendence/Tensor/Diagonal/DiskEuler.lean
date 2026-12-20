@@ -240,7 +240,7 @@ theorem outerFormula [NeZero b] (x y : Dart V → ℚ) (z : Fin b → ℚ)
 
 private def discrepancy (a : Dart V → ℚ) (w : Fin b → ℚ) : n.A →ₗ[ℚ] ℚ where
   toFun y := ∑ d, a d * y.val d - ∑ i, w i * y.val (n.t i)
-  map_add' _ _ := by simp [mul_add, Finset.sum_add_distrib]; ring
+  map_add' _ _ := by simp [mul_add, Finset.sum_add_distrib]; grind only
   map_smul' r _ := by simp [mul_left_comm _ r, mul_sub, Finset.mul_sum]
 
 variable [NeZero b]
@@ -285,16 +285,16 @@ theorem integrate (h : n.g.Disk n.boundary) (x : Dart V → ℚ) (hx : n.g.Flow 
     rw [face_apply]
     have hr (d : Dart V) : (rot d).1 = d.1 := rfl
     simp only [c', hr]
-    linear_combination hc' (n.g.flip d) - he d / 2 + hx.neg d hnot / 2
+    linear_combination (norm := grind only) hc' (n.g.flip d) - he d / 2 + hx.neg d hnot / 2
   have trace (i : Fin b) : c' (n.t i) = z i + (r-z 0) := by
-    dsimp [c']; linear_combination hs i / 2
+    dsimp [c']; linear_combination (norm := grind only) hs i / 2
   have gradient (d : Dart V) : c' (rot d) - c' d = x d := by simpa [c', rot_apply] using hc' d
   refine ⟨⟨c',mem⟩, funext gradient, ?_, ?_⟩
   · grind
   · intro i
     rw [face_apply, n.fixed]
     change c' (rot (n.t i)) = c' (n.t (i+1))
-    linear_combination gradient (n.t i) + trace i - trace (i+1) - hz i
+    linear_combination (norm := grind only) gradient (n.t i) + trace i - trace (i+1) - hz i
 
 theorem integrated_area (c : n.C) (hf : n.Follows c.val)
     {y : Dart V → ℚ} (hy : n.g.Flow n.boundary y) :
@@ -307,7 +307,7 @@ theorem integrated_area (c : n.C) (hf : n.Follows c.val)
   have hn (d : Dart V) (hd : d ∉ n.boundary) : f (n.g.flip d) = - f d := by
     have h : c.val (rot (n.g.flip d)) = c.val d := c.property d hd
     simp only [f, hy.neg d hd, deriv, h, n.cross c hd]
-    ring
+    grind only
   have hs := sum_boundary_eq n.nodup n.fixed_of_mem hn
   rw [← Fintype.sum_prod_type, boundary, List.map_ofFn, List.sum_ofFn] at hs
   exact hs.symm

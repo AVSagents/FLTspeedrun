@@ -46,7 +46,7 @@ lemma pow_le {r b : ℝ} (hr : 0 < r) (hb : 0 < b) (k : ℕ) {z : ℝ} (hz : 0 �
   have l : (k : ℝ) * (log k - log (b*r) - 1) ≤ pen r b k * (2*b) := by
     rw [pen, div_mul_cancel₀ _ (by positivity)]
     exact mul_le_mul_of_nonneg_left (le_max_right ..) (by positivity)
-  linear_combination t / 2 + l / 2
+  linear_combination (norm := grind only) t / 2 + l / 2
 
 /-- Expectation envelope. -/
 def G (r : ℝ) (p : ℝ × ℝ) : ℝ :=
@@ -61,7 +61,7 @@ lemma G_limit {m : ℝ} (hm : 0 < m) (α : ℝ) :
       m * (α - eulerMascheroniConstant/2 + exp (-2*α)/2) := by
   simp only [G, add_zero]
   rw [log_mul hm.ne' (by positivity), log_exp]
-  ring
+  grind only
 
 private lemma pen_le {r b : ℝ} (hr : 0 < r) (hb : 0 < b) (k : ℕ) :
     pen r b k ≤ ((k : ℝ) * log k - k * (log (b*r) + 1) + b*r) / (2*b) := by
@@ -70,7 +70,7 @@ private lemma pen_le {r b : ℝ} (hr : 0 < r) (hb : 0 < b) (k : ℕ) :
   rw [mul_max_of_nonneg _ _ (by positivity)]
   apply max_le
   · linear_combination tangent (Nat.cast_nonneg (α := ℝ) k) (show 0 < b*r by positivity)
-  · linear_combination mul_nonneg hb.le hr.le
+  · linear_combination (norm := grind only) mul_nonneg hb.le hr.le
 
 lemma expect_pen_le {r b : ℝ} (hr : 0 < r) (hb : 0 < b) {n : ℕ} (d : ℕ) (i : Fin n) :
     𝔼 k : WeakComposition n d, pen r b (k.val i) ≤ G r (1/b, d/n/b) := by

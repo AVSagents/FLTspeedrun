@@ -11,6 +11,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.Analysis.Calculus.LogDeriv
 public import Mathlib.Analysis.Complex.BorelCaratheodory
 import Mathlib.Analysis.Complex.HasPrimitives
+import OAI.Arithmetic
 
 /-! # Local logarithmic derivative bounds
 
@@ -52,26 +53,26 @@ public theorem disk_free (hR : 0 < R) (hL : 0 < L)
     rw [mul_comm (Real.exp L)] at h
     exact Real.exp_le_exp.mp ((mul_le_mul_iff_right₀ (norm_pos_iff.mpr ha)).mp h)
   have hsub : ball z (R/4) ⊆ ball c R :=
-    fun w hw => mem_ball.mpr (by linarith [mem_ball.mp hw,dist_triangle w z c])
+    fun w hw => mem_ball.mpr (by linarith_grobner [mem_ball.mp hw,dist_triangle w z c])
   have hz' : z ∈ ball z (R/4) := mem_ball_self (by positivity)
   have hnorm (w : ℂ) (hw : w ∈ ball z (R/4)) : ‖g w‖ ≤ 2*L := by
     have hw' : ‖w-c‖ < R/2 := by
       rw [← dist_eq_norm_sub]
-      linarith [mem_ball.mp hw,dist_triangle w z c]
+      linarith_grobner [mem_ball.mp hw,dist_triangle w z c]
     have hm : Set.MapsTo (· + c) (ball 0 R) (ball c R) := by
       intro u hu
       simpa [mem_ball,dist_eq_norm_sub] using hu
     have hh := borelCaratheodory_zero hL
       (hgd.comp (by fun_prop) hm) (fun u hu => hre _ (hm hu)) hR
-      (show w-c ∈ ball 0 R from mem_ball_zero_iff.mpr (by linarith)) (by simpa)
+      (show w-c ∈ ball 0 R from mem_ball_zero_iff.mpr (by linarith_grobner)) (by simpa)
     rw [Function.comp_apply,sub_add_cancel] at hh
-    exact hh.trans ((div_le_iff₀ (by linarith)).mpr
-      (mul_le_mul_of_nonneg_left (by linarith) (by positivity)))
-  rw [← (hg z (hsub hz')).deriv, show 16 * L / R = 4 * L / (R/4) by field_simp; ring]
+    exact hh.trans ((div_le_iff₀ (by linarith_grobner)).mpr
+      (mul_le_mul_of_nonneg_left (by linarith_grobner) (by positivity)))
+  rw [← (hg z (hsub hz')).deriv, show 16 * L / R = 4 * L / (R/4) by field_simp; grobner]
   apply norm_deriv_le_div_of_mapsTo_ball (hgd.mono hsub) _ (by positivity)
   intro w hw
   rw [mem_closedBall, dist_eq_norm_sub]
-  linarith [hnorm z hz', hnorm w hw, norm_sub_le (g w) (g z)]
+  linarith_grobner [hnorm z hz', hnorm w hw, norm_sub_le (g w) (g z)]
 
 lemma peel_bound (hR : 0 < R) (hf : DifferentiableOn ℂ f (ball c R))
     {m : ℝ} (hm : 0 < m) (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ m * ‖f c‖)
@@ -85,7 +86,7 @@ lemma peel_bound (hR : 0 < R) (hf : DifferentiableOn ℂ f (ball c R))
     _ ≤ m * ‖f c‖ / (R/2) := by
       by_cases h : z ∈ ball ρ (R/2)
       · have hsub : ball ρ (R/2) ⊆ ball c R :=
-          fun w hw => mem_ball.mpr (by linarith [mem_ball.mp hw,dist_triangle w ρ c])
+          fun w hw => mem_ball.mpr (by linarith_grobner [mem_ball.mp hw,dist_triangle w ρ c])
         refine norm_dslope_le_div_of_mapsTo_ball (hf.mono hsub) ?_ h
         intro w hw
         simpa only [mem_closedBall,h0,dist_zero_right] using hb w (hsub hw)
@@ -95,7 +96,7 @@ lemma peel_bound (hR : 0 < R) (hf : DifferentiableOn ℂ f (ball c R))
     _ ≤ m * ((R/4) * ‖dslope f ρ c‖) / (R/2) := by
       rw [hn,dist_comm]
       gcongr
-    _ = _ := by field_simp; ring
+    _ = _ := by field_simp; grobner
 
 /-- The real part bound, with a saving for any given nearby zero. -/
 public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
@@ -108,7 +109,7 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
   have hm : 0 < Real.exp L := Real.exp_pos _
   generalize he : Real.exp L = m at hn hb hm
   replace he := he.symm.le
-  have hsub : ball c (R/4) ⊆ ball c R := ball_subset_ball (by linarith)
+  have hsub : ball c (R/4) ⊆ ball c R := ball_subset_ball (by linarith_grobner)
   induction n generalizing f m with
   | zero =>
     have hh := hb c (mem_ball_self hR)
@@ -125,8 +126,8 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
       have hgl (z) (hz : z ∈ ball c R) (h : g z = 0) : z.re ≤ c.re :=
         hl z hz (by rw [← hprod,h,mul_zero])
       rw [pow_succ] at hn
-      have hg' := (ih hg hc₂ hgl (m/2) (by linarith)
-        (peel_bound hR hf hm hb hr h0) (by positivity) (by linarith)).1
+      have hg' := (ih hg hc₂ hgl (m/2) (by linarith_grobner)
+        (peel_bound hR hf hm hb hr h0) (by positivity) (by linarith_grobner)).1
       have heq := logDeriv_mul (f := fun w => w-ρ) c hc₁ hc₂ (by fun_prop)
         (hg.differentiableAt (ball_mem_nhds c hR))
       rw [show (fun w => w - ρ) * g = f from funext hprod] at heq
@@ -137,12 +138,12 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
     · have h := disk_free (by positivity) hL (hf.mono hsub) hnz
         (fun z hz => (hb z (hsub hz)).trans (mul_le_mul_of_nonneg_right he (norm_nonneg _)))
         (z := c) (by rw [dist_self]; positivity)
-      rw [show 64*L/R = 16*L/(R/4) by field_simp; ring]
+      rw [show 64*L/R = 16*L/(R/4) by field_simp; grobner]
       exact (abs_le.mp ((abs_re_le_norm _).trans h)).1
     · push Not at hnz
       obtain ⟨ρ,hr,h0⟩ := hnz
       refine le_trans ?_ (bonus ρ hr h0)
-      suffices 0 ≤ (1 / (c-ρ)).re by linarith
+      suffices 0 ≤ (1 / (c-ρ)).re by linarith_grobner
       rw [one_div,inv_re,sub_re]
       exact div_nonneg (sub_nonneg.mpr (hl ρ (hsub hr) h0)) (normSq_nonneg _)
 

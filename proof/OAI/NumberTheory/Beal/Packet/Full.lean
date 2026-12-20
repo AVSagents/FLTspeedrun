@@ -18,6 +18,6 @@ theorem cost_tap_id (P : Packet K q A) {h : ℝ} (hh : 0 ≤ h) :
     Read.cost_tap_id_atom_up hh, Angle.mass_side, Nat.card_eq_fintype_card]
   simp only [← map_sum, Finset.sum_const, Finset.card_univ, Fintype.card_bool,
     nsmul_eq_mul, Nat.cast_ofNat, ← Finset.mul_sum, Asymptotic.const_inj]
-  ring
+  grobner
 
 end OAI.NumberTheory.Beal.Packet

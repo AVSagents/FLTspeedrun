@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Price.Width
 import Mathlib.LinearAlgebra.Vandermonde
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -78,7 +79,7 @@ private lemma decompose (k m : ℕ) [NeZero m] :
   rw [Finset.mul_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
   simp only [Finset.prod_mul_distrib]
-  ring
+  grind only
 
 lemma bound_zero_sum {X : Type} [Finite X] [Nonempty X] {k m : ℕ} [NeZero m]
     {L : Layout Plane X} {a b c : Plane} {f g h : X → Group' k m}
@@ -225,7 +226,7 @@ lemma Pays.insert_le (h : Pays I q) {z : Plane} (hs : s.Nonempty)
   obtain ⟨n, hn, m⟩ := exists_mask a b c I he
   have hb := h step m.some
   rw [← add_mul, mul_le_mul_iff_left₀ (Nat.cast_pos.mpr hn)] at hb
-  linear_combination hb - bits I * step.exact_gain
+  linear_combination (norm := grind only) hb - bits I * step.exact_gain
 
 /-- Add distant antipodes, then delete the original sites. A surviving
 wire already costs nearly the full width. -/
@@ -244,7 +245,7 @@ lemma Pays.lower (h : Pays I q) (drop : ∀ ⦃u a b⦄, a ∈ u → b ∈ u →
     (by simp [t]; exact fun x hx => (hz x hx).le)
   change width u ≤ _ at hw
   have hl : dist (-z) z * bits I ≤ q u := drop (by simp [u]) (by simp [u,t])
-  linarith only [c1, c2, mul_le_mul_of_nonneg_right hw hb, hl, he, hm]
+  linarith_grobner only [c1, c2, mul_le_mul_of_nonneg_right hw hb, hl, he, hm]
 
 
 /-! ### A common bound for arithmetic and local prices -/

@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Right
 import OAI.NumberTheory.Beal.PrimeEstimate.Disk
+import OAI.Arithmetic
 
 /-! # Zero-free strip
 
@@ -39,7 +40,7 @@ public lemma Large.width_le (h : Large L) : width L ≤ 1 / 10^9 :=
   one_div_le_one_div_of_le (by norm_num) (le_mul_of_one_le_right (by norm_num) h.one)
 
 public lemma Large.height (h : Large L) : 1 ≤ OAI.NumberTheory.Beal.PrimeEstimate.height L :=
-  Real.one_le_exp (by linarith [h.one])
+  Real.one_le_exp (by linarith_grobner [h.one])
 
 public lemma eventually_large : ∀ᶠ L in atTop, Large L := by
   filter_upwards [eventually_ge_atTop (1:ℝ),
@@ -51,16 +52,16 @@ variable {c : ℂ}
 lemma disk_re {z : ℂ} {r : ℝ} (hz : z ∈ ball c r) : c.re - r < z.re := by
   have := re_le_norm (c-z)
   rw [sub_re, ← dist_eq, dist_comm] at this
-  linarith [mem_ball.mp hz]
+  linarith_grobner [mem_ball.mp hz]
 
 lemma disk_Fdiff (hc : 1 < c.re) : DifferentiableOn ℂ F (ball c (1/2)) :=
-  fun _ hz => (F_diff (by linarith [disk_re hz])).differentiableWithinAt
+  fun _ hz => (F_diff (by linarith_grobner [disk_re hz])).differentiableWithinAt
 
 lemma ratio_bound (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
     (hi : |c.im| ≤ 4 * height L) : ∀ z ∈ ball c (1/2), ‖F z‖ ≤ Real.exp (21*L) * ‖F c‖ := by
   intro z hz
   have hc' : 1 < c.re := (lt_add_of_pos_right 1 h.width_pos).trans_le hc
-  have hz' : 1/2 ≤ z.re := by linarith [disk_re hz]
+  have hz' : 1/2 ≤ z.re := by linarith_grobner [disk_re hz]
   have ht := h.height
   have hzsmall : ‖z‖ ≤ 7 * height L := by
     rw [← dist_zero_right]
@@ -68,12 +69,12 @@ lemma ratio_bound (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
     rw [dist_zero_right]
     have hn := norm_le_abs_re_add_abs_im c
     rw [abs_of_pos (zero_lt_one.trans hc')] at hn
-    linarith [mem_ball.mp hz, dist_comm c z]
+    linarith_grobner [mem_ball.mp hz, dist_comm c z]
   have hcenter : 140 ≤ Real.exp L * ‖F c‖ := by
     have hlow : (width L)^2 / 2 ≤ ‖F c‖ := by
       have hh : (width L)^2 ≤ (c.re-1)^2 := pow_le_pow_left₀ h.width_pos.le (le_sub_iff_add_le.mpr
         ((add_comm _ _).trans_le hc)) 2
-      linarith [F_lower hc' hc₂]
+      linarith_grobner [F_lower hc' hc₂]
     calc
       _ ≤ 10^24 * L^2 * ((width L)^2 / 2) := by
         have := h.pos
@@ -85,11 +86,11 @@ lemma ratio_bound (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
   calc
     _ ≤ (7 * height L) * (20 * height L) :=
       mul_le_mul hzsmall (by grind => linarith) (by positivity) (by grind => linarith)
-    _ = (height L)^2 * 140 := by ring
+    _ = (height L)^2 * 140 := by grobner
     _ ≤ (height L)^2 * (Real.exp L * ‖F c‖) := by gcongr
     _ = _ := by
       rw [height, sq, ← mul_assoc, ← Real.exp_add, ← Real.exp_add,
-        show 10*L + 10*L + L = 21*L by ring]
+        show 10*L + 10*L + L = 21*L by grobner]
 
 lemma W_strip (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
     (hi : |c.im| ≤ 4 * height L) :
@@ -99,7 +100,7 @@ lemma W_strip (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
   have hc' : 1 < c.re := (lt_add_of_pos_right 1 h.width_pos).trans_le hc
   have hl (z) (_hz : z ∈ ball c (1/2)) (he : F z = 0) : z.re ≤ c.re :=
     le_of_not_gt fun hg => F_ne (hc'.trans hg) he
-  obtain ⟨h₁,h₂⟩ := disk_lower (by norm_num) (by linarith [h.one])
+  obtain ⟨h₁,h₂⟩ := disk_lower (by norm_num) (by linarith_grobner [h.one])
     (disk_Fdiff hc') (F_ne hc') hl (ratio_bound h hc hc₂ hi)
   have hp := re_le_norm (1/(c-1))
   rw [norm_div, norm_one, one_div ‖c-1‖] at hp
@@ -116,7 +117,7 @@ lemma zero_far {z : ℂ} (hz : 1/2 ≤ z.re) (h : F z = 0) : 1/2 ≤ ‖z-1‖ :
   have hb₂ := hb.trans (show 1 / (z.re - 0) ≤ 2 by
     rw [sub_zero]
     exact (one_div_le_one_div_of_le (by norm_num) hz).trans (by norm_num))
-  linarith [mul_le_mul_of_nonneg_left hb₂ (norm_nonneg (z-1))]
+  linarith_grobner [mul_le_mul_of_nonneg_left hb₂ (norm_nonneg (z-1))]
 
 lemma pole_high (σ t : ℝ) (ht : 1/4 ≤ |t|) : ‖(⟨σ,t⟩ : ℂ) - 1‖⁻¹ ≤ 4 := by
   have h : 1/4 ≤ ‖(⟨σ,t⟩ : ℂ) - 1‖ := ht.trans (by simpa using abs_im_le_norm ((⟨σ,t⟩ : ℂ) - 1))
@@ -132,7 +133,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
   let t := ρ.im
   have ht' : 1/4 ≤ |t| := by
     have hn := norm_le_abs_re_add_abs_im (ρ-1)
-    rw [sub_re,one_re,abs_of_nonpos (by linarith),sub_im,one_im,sub_zero] at hn
+    rw [sub_re,one_re,abs_of_nonpos (by linarith_grobner),sub_im,one_im,sub_zero] at hn
     unfold t
     linarith [zero_far (by grind => linarith) he]
   let σ := 1 + 1000 * width L
@@ -155,7 +156,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
     unfold σ width
     grind
   have hp : 0 < σ - ρ.re := sub_pos.mpr (hr'.trans_lt hs)
-  have hp' : σ - ρ.re ≤ 1100 * width L := by unfold σ; linarith
+  have hp' : σ - ρ.re ≤ 1100 * width L := by unfold σ; linarith_grobner
   have e : (⟨σ,t⟩ : ℂ) - ρ = ((σ - ρ.re : ℝ) : ℂ) := by apply Complex.ext <;> simp [t]
   have dist' : dist ρ ⟨σ,t⟩ < 1/8 := by
     rw [dist_comm,dist_eq,e,norm_real,Real.norm_of_nonneg hp.le]
@@ -169,7 +170,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
     field_simp
     norm_num
   have ht₂ : 1/4 ≤ |2*t| := by grind
-  linarith only [hpos,h₁,h₂,h₃,e₁,hinv,h.one,pole_high σ t ht',pole_high σ _ ht₂]
+  linarith_grobner only [hpos,h₁,h₂,h₃,e₁,hinv,h.one,pole_high σ t ht',pole_high σ _ ht₂]
 
 /-- Logarithmic derivative (with pole subtracted and constant adjusted)
 holomorphic and controlled through the strip. -/
@@ -186,13 +187,13 @@ public theorem D_strip (h : Large L) {z : ℂ} (hl : 1 - width L ≤ z.re)
     rw [dist_eq]
     apply (norm_le_abs_re_add_abs_im _).trans
     rw [sub_re,sub_im,hc,show z.im - c.im = 0 by simp [c],
-      abs_zero,add_zero,abs_of_nonpos (by linarith)]
-    linarith
+      abs_zero,add_zero,abs_of_nonpos (by linarith_grobner)]
+    linarith_grobner
   have hn (w : ℂ) (hw : w ∈ ball c (8 * width L)) : F w ≠ 0 := by
-    apply zero_free h (by linarith [disk_re hw])
+    apply zero_free h (by linarith_grobner [disk_re hw])
     have hi' := abs_im_le_norm (w-c)
     rw [sub_im, ← dist_eq, show c.im = z.im from rfl] at hi'
-    linarith [abs_sub_abs_le_abs_sub w.im z.im,mem_ball.mp hw]
+    linarith_grobner [abs_sub_abs_le_abs_sub w.im z.im,mem_ball.mp hw]
   refine ⟨D_diff (by grind => linarith) (hn z (mem_ball.mpr (by grind => linarith))), ?_⟩
   have hsub : ball c (8*width L) ⊆ ball c (1/2) := ball_subset_ball (by grind => linarith)
   have hb := ratio_bound h hc.ge (by grind => linarith) (show |z.im| ≤ _ by grind => linarith)
@@ -207,6 +208,6 @@ public theorem D_strip (h : Large L) {z : ℂ} (hl : 1 - width L ≤ z.re)
     unfold width
     field_simp
     ring]
-  linarith [one_le_pow₀ (n := 2) h.one]
+  linarith_grobner [one_le_pow₀ (n := 2) h.one]
 
 end OAI.NumberTheory.Beal.PrimeEstimate

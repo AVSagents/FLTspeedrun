@@ -6,7 +6,7 @@ public import Mathlib.LinearAlgebra.Pi
 
 import Mathlib.LinearAlgebra.Quotient.Defs
 import Mathlib.LinearAlgebra.Basis.VectorSpace
-import Mathlib.Tactic.Linarith
+import OAI.Arithmetic
 
 /-!
 # Prices modulo vanishing errors
@@ -96,7 +96,7 @@ private theorem pre_ev (h : f ≤ᶠ[u] g) : Pre u f g :=
 private theorem Pre.trans {k : ι → ℝ} (h : Pre u f g) (h' : Pre u g k) : Pre u f k := by
   intro ε hε
   filter_upwards [h _ (half_pos hε), h' _ (half_pos hε)] with i hi hi'
-  linarith
+  linarith_grobner
 
 @[no_expose]
 instance : LinearOrder (Asymptotic u) where
@@ -194,7 +194,7 @@ theorem exists_eq_const (hx : const u a ≤ x) (hx' : x ≤ const u b) : ∃ c :
     rw [le_principal_iff]
     change ∀ᶠ i in u, f i ∈ Set.Icc (a-1) (b+1)
     filter_upwards [hx _ one_pos, hx' _ one_pos] with i hi hi'
-    exact ⟨by linarith, hi'⟩
+    exact ⟨by linarith_grobner, hi'⟩
   obtain ⟨c, -, hc⟩ := isCompact_iff_ultrafilter_le_nhds.mp isCompact_Icc (u.map f) this
   exact ⟨c, mk_eq_const.mpr hc⟩
 

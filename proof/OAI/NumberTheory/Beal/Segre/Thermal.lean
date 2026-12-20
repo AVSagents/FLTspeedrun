@@ -7,6 +7,7 @@ import OAI.NumberTheory.Beal.ScaledModel.Rate
 import OAI.NumberTheory.Beal.Segre.Content
 import OAI.NumberTheory.Beal.Segre.Grid
 import OAI.NumberTheory.Beal.Segre.Labels
+import OAI.Arithmetic
 
 noncomputable section
 
@@ -29,7 +30,7 @@ private lemma length_loss (hq : 2 ≤ q) : log ((1+g.η)/(1-g.η)) ≤ 6*g.η * 
     _ ≤ (1+g.η)/(1-g.η) - 1 := log_le_sub_one_of_pos (div_pos (by positivity) hm)
     _ ≤ 6*g.η * (1/2) := by
       rw [sub_le_iff_le_add, div_le_iff₀ hm]
-      nlinarith [g.small]
+      nlinarith_grobner [g.small]
     _ ≤ _ := mul_le_mul_of_nonneg_left lq (by positivity)
 
 public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
@@ -43,10 +44,10 @@ public lemma periods (hq : 2 ≤ q) (hk : 0 < k) (ht : 0 ≤ t) :
   have hq0 : 0 < q := zero_lt_one.trans hq1
   let c := (1-g.η)/2
   let d := (1+g.η)/2
-  have hc3 : 1/3 ≤ c := by unfold c; linarith [g.small]
+  have hc3 : 1/3 ≤ c := by unfold c; linarith_grobner [g.small]
   have hc : 0 < c := lt_of_lt_of_le (by norm_num) hc3
   have hd : 0 < d := half_pos (add_pos zero_lt_one g.pos)
-  have hcd : d < c*q := lt_of_lt_of_le (by unfold c d; linarith [g.small])
+  have hcd : d < c*q := lt_of_lt_of_le (by unfold c d; linarith_grobner [g.small])
     (mul_le_mul_of_nonneg_left hq hc.le)
   let a := k/(t+1)
   have ha : 0 < a := div_pos hk (add_pos_of_nonneg_of_pos ht zero_lt_one)

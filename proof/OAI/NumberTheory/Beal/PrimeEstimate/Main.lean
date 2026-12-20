@@ -5,6 +5,7 @@ import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.Analysis.SpecialFunctions.Sqrt
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import OAI.Arithmetic
 
 /-! # Prime number theorem estimates for Beal (partial summation and completion)
 
@@ -74,7 +75,7 @@ lemma cum {x : ℝ} (hx : 0 ≤ x) : ∑ p ∈ primes x, wt p = x + 1 + e x + �
       integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hl,
       intervalIntegral.integral_comp_neg, integral_exp, exp_neg (lp p), lp, exp_log (pp p)]
     unfold wt lp
-    ring
+    grind only
   unfold e
   rw [intervalIntegral.integral_sub (f := fun t => th t * exp (-t))
     (th_mono.intervalIntegrable.mul_continuousOn continuous_id'.neg.rexp.continuousOn)
@@ -100,7 +101,7 @@ lemma majorant :
   rw [rpow_one] at hb
   have hmain : |e t| ≤ δ d t / exp (d * √t) := by
     rw [← mul_le_mul_iff_left₀ (exp_pos t), δ, ← exp_sub, ← exp_add,
-      show -d * √t - d * √t + t = t - c * √t by dsimp [d]; ring]
+      show -d * √t - d * √t + t = t - c * √t by dsimp [d]; grind only]
     rw [← abs_of_pos (exp_pos t), ← abs_mul, e, sub_mul, one_mul, mul_assoc, ← exp_add,
       neg_add_cancel, exp_zero, mul_one]
     exact he
@@ -108,12 +109,12 @@ lemma majorant :
     rw [major, div_eq_mul_one_div]
     refine mul_le_mul_of_nonneg_left ?_ (exp_pos _).le
     field_simp at hb ⊢
-    linarith)
+    linarith_grobner)
   refine ⟨ht₀, hm, hm.trans ?_⟩
   rw [major, div_eq_mul_one_div (δ d t)]
   apply mul_le_mul_of_nonneg_left _ (exp_pos _).le
   rw [div_le_iff₀ (by positivity)]
-  linarith
+  linarith_grobner
 
 def interval (x y : ℝ) := primes y \ primes x
 
@@ -142,13 +143,13 @@ lemma mertens_interval :
     rw [interval, Finset.sum_sdiff_eq_sub hs, cum hx₀.le, cum (hx₀.le.trans hy), abs_le]
     have := intervalIntegral.integral_add_adjacent_intervals (e_ii 0 x) (e_ii x y)
     rw [abs_le] at hx' hy' hi
-    constructor <;> linarith
+    constructor <;> linarith_grobner
   · rw [uIcc_of_le hy]
     intro t ht
     have hn := (hx₀.trans_le ht.1).ne'
     convert! ((((hasDerivAt_sqrt hn).const_mul (-d)).exp).div_const 2).neg using 1
     unfold major δ
-    ring
+    grind only
 
 lemma wt_mono {s t : Finset P} (h : s ⊆ t) : ∑ p ∈ s, wt p ≤ ∑ p ∈ t, wt p :=
   Finset.sum_le_sum_of_subset_of_nonneg h (fun p _ _ => wt_nonneg p)
@@ -193,6 +194,6 @@ public theorem result : Result where
     have he := (abs_le.mp (h y (le_add_of_nonneg_right (exp_pos _).le) ∅
       (fun p hp hq => (hq.not_ge (hn p hp)).elim) (by simp))).1
     simp [y, δ] at he
-    nlinarith [sqrt_pos.2 hx]
+    nlinarith_grobner [sqrt_pos.2 hx]
 
 end OAI.NumberTheory.Beal.PrimeEstimate

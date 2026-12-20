@@ -3,7 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReset
 public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Linarith
+import OAI.Arithmetic
 import Mathlib.Tactic.Ring
 
 /-!
@@ -306,7 +306,7 @@ private theorem mild {e : ℤ} (h : p.low w e + p.high w e = 0) :
   have hL : 2*(p.M:ℤ) * patchBits w ≤ (p.L:ℤ)*patchBits w := by
     exact_mod_cast Nat.mul_le_mul_right (patchBits w) p.ML.le
   simp_all [H]
-  linarith
+  linarith_grobner
 
 private theorem fresh_size : Nat.card t.V ≤ 12 * d.size := by
   have := t.size
@@ -333,14 +333,14 @@ private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
     split
     · rw [pow_zero, mul_one]
       refine le_trans (Nat.mul_le_mul_left _ t.size) ?_
-      have : 4*p.a*(3*d.k) = p.rate*d.k := by unfold rate; ring
+      have : 4*p.a*(3*d.k) = p.rate*d.k := by unfold rate; grobner
       lia
     · rename_i he
       have := (fresh_size p d t).trans (Nat.mul_le_mul_left _ d.small)
       refine le_trans ?_ (Nat.le_add_left ..)
       refine le_trans ?_ (Nat.le_mul_of_pos_right p.damage (Nat.pos_of_ne_zero he))
       refine (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ this)).trans ?_
-      exact le_of_eq (by unfold damage; ring)
+      exact le_of_eq (by unfold damage; grobner)
 
 end
 

@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Setup
 public import OAI.NumberTheory.Beal.Segre.Twin
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Width
@@ -28,7 +29,7 @@ theorem gate_mix (x y z w k) :
   have h (x z) : P.mix x z = (D : 𝓞 K) • x + P.L.signal z := rfl
   simp only [Stage.gate, mul_sum, h, mulVec_add, mulVec_smul, Pi.add_apply, Pi.smul_apply,
     smul_eq_mul, Finset.mul_sum, ← Finset.sum_add_distrib]
-  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by grobner
 
 /-- Exact ordinary convolution at launch. -/
 theorem launch_red (x : Bool × Fin P.S.d → Res P.aux) (k : Fin P.q) :
@@ -273,7 +274,7 @@ theorem correction_le (hs : 0 ≤ s) (hs' : H ≤ s) {a b r : ℕ} (h : 2 * wo n
     2 * og n s H r ≤ ig n s a + ig n s b := by
   have h' : (2 : ℝ) * wo n r + 1 ≤ wi n a + (wi n b : ℝ) := by exact_mod_cast h
   unfold og ig
-  linarith only [hs', mul_le_mul_of_nonneg_left h' hs]
+  linarith_grobner only [hs', mul_le_mul_of_nonneg_left h' hs]
 
 /-- If the input gradients are bumped up by `H`, they cover
 the output height also on the leading terms. -/
@@ -297,7 +298,7 @@ theorem le_widen (hx : 0 ≤ s) : s ≤ widen g s := le_mul_of_one_le_left hx (b
 theorem widen_compensates (hx : 0 ≤ s) : s ≤ (1 - g.η) * widen g s := by
   rw [widen, ← mul_assoc]
   apply le_mul_of_one_le_left hx
-  linarith only [mul_nonneg g.pos.le (show 0 ≤ 1 - 2 * g.η by linarith [g.small])]
+  linarith_grobner only [mul_nonneg g.pos.le (show 0 ≤ 1 - 2 * g.η by linarith_grobner [g.small])]
 
 theorem le_cap (hH : 0 ≤ H) (n a : ℕ) : widen g (ig n (2 * H) a) ≤ cap g n H a :=
   widen_mono g (le_add_of_nonneg_right hH)
@@ -339,7 +340,7 @@ private theorem sum_ig (n : ℕ) (s : ℝ) : ∑ a : Fin n, ig n s a = n * cente
     _ = _ := by
       simp only [← Finset.sum_add_distrib, ig_rev, Finset.sum_const, Finset.card_univ,
         Fintype.card_fin, nsmul_eq_mul]
-      ring
+      grobner
 
 theorem spent_eq (n : ℕ) (H h : ℝ) :
     spent g n H h = 2 * n * H * (4 * n + 1) * (1 + 2 * g.η) * g.ω * h := by
@@ -357,13 +358,13 @@ theorem gain_eq (n : ℕ) (H h : ℝ) :
     gain g n H h =
       g.ω * h * (2 * n * H - H * loss g (2 * n)) := by
   rw [gain, val, seg, center, spent_eq, loss]
-  ring
+  grobner
 
 theorem gain_le_seg (n : ℕ) {H h : ℝ} (hH : 0 ≤ H) (hh : 0 ≤ h) : gain g n H h ≤ seg g n H h := by
   have e : 2 * (n : ℝ) - loss g (2 * n) ≤ 2 * n * (1 - 10 * g.η) - √(2 * (n : ℝ)) := by
     have hp := g.pos
     unfold loss
-    linarith only [show 0 ≤ (12 * g.η + 4 * (g.η * (2 * n))) * (2 * n) + √(2 * (n : ℝ))
+    linarith_grobner only [show 0 ≤ (12 * g.η + 4 * (g.η * (2 * n))) * (2 * n) + √(2 * (n : ℝ))
       by positivity]
   rw [gain_eq, mul_comm _ H, ← mul_sub, ← mul_assoc, mul_comm _ H, ← mul_assoc, seg]
   exact mul_le_mul_of_nonneg_left e (by have := g.omega_pos; positivity)

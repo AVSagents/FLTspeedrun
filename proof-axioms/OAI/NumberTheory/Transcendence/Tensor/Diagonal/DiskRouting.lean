@@ -4,7 +4,7 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskEuler
 import Mathlib.GroupTheory.Perm.Cycle.Basic
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Abel
-import Mathlib.Tactic.Linarith
+import OAI.Arithmetic
 import Mathlib.LinearAlgebra.Dimension.Constructions
 
 /-!
@@ -224,7 +224,7 @@ theorem exists_routing [Finite V] (conn : G.Preconn)
   let g d := (2*c d x + R x d)*R y d
   have neg d (hd : d ∉ l) : g (G.flip d) = -g d := by
     rcases edge d hd with h|h <;>
-      simp only [g,(h x hx).1,(h x hx).2,(h y hy).1,(h y hy).2] <;> ring
+      simp only [g,(h x hx).1,(h x hx).2,(h y hy).1,(h y hy).2] <;> grobner
   rw [Net.totalFormula _ _ (fun d => c d x) (funext (grad x hx)) (flow y hy), Fintype.sum_prod_type]
   refine (sum_boundary_eq hl (fun d hd => fixed d ((mem d).mp hd)) neg).symm.trans ?_
   have xy : (fun d => if p d then pair x y d else 0) = fun d => (Z d x, Z d y) := by
@@ -452,7 +452,7 @@ private theorem slots_many (i : I) : ∀ l : List I, l.Nodup → i ∉ l →
     simp only [List.nodup_cons, List.mem_cons, not_or] at nod hi
     have prev := slots_many i l nod.2.2 hi.2.2
     simp only [List.length_cons, slots, sum_add_distrib]
-    linarith [colors_count i a b hi.1 hi.2.1 nod.1.1]
+    linarith_grobner [colors_count i a b hi.1 hi.2.1 nod.1.1]
 
 end
 
@@ -506,7 +506,7 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ} {r : (Fin n �
     rw [map_eq, area_cons, area_cons, h.area_sq, Fin.sum_univ_succ]
     have : ∀ j, t (Fin.succ j) = tail t j := fun _ => rfl
     simp [this, wedge, h.diagonal]
-    ring
+    grobner
 
 private theorem rows (c : I → Fin 3) (i : I) : ∀ l : List I, l.Nodup →
     ∃ r : (Fin (slots c i l) → ℚ) →ₗ[ℚ] (I → Plane), RowOk c l r

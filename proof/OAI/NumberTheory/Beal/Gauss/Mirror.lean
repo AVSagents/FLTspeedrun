@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.Trial
 public import OAI.NumberTheory.Beal.Gauss.Zoom
 public import OAI.NumberTheory.Beal.Cone.Costs
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -242,6 +243,6 @@ theorem Trial.mirror : - (T.scale (-1)).price a p w ≤ T.price a p w := by
   refine (neg_le_neg ((T.scale (-1)).view_le_price a p w)).trans
     (le_trans ?_ (T.view_le_price a p w))
   rw [show (T.scale (-1)).env = T.env from rfl]
-  linarith only [h]
+  linarith_grobner only [h]
 
 end OAI.NumberTheory.Beal.Gauss

@@ -44,7 +44,7 @@ private theorem supply (hr : Ready z S m H) (v : FinPlace K) :
     NeutralSubstitution.Supply s (S.signals z.t) (S.neutralTest z.U) S.κ_pos (z.U - z.t) v := by
   intro a ha _ L W x hx j τ
   rw [show (S.signals z.t).t j + (z.U - z.t) = S.d j.1 + z.U by
-    simp only [State.signals]; ring]
+    simp only [State.signals]; grobner]
   rw [map_add, Test.read_add, World.sees_sup] at hx
   obtain ⟨slot, hs, ht⟩ := slot_request hr ha hx.1 j τ
   rw [← sub_sub_cancel slot (fun i w => ∑ k, s.L (s.slot τ) k * (S.signals z.t).y j (x i w) k)]

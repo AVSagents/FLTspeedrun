@@ -139,7 +139,7 @@ public lemma arch_exists [NumberField K] [Fintype S] [Fintype X] [Nonempty X]
     cases j <;>
       simp only [radius, extend, wt, shift, charges, Sum.elim_inl, Sum.elim_inr,
         Pi.zero_apply, sub_self, mul_zero, add_zero] <;>
-      field_simp <;> ring
+      field_simp <;> grobner
   refine ⟨fun d x => ∑ s, b * (m s * exp (-2*α)) / 2 *
     ‖R.signal σ (sig (signed z d)) s x‖ ^ 2, ?_, ?_⟩
   · intro d x k

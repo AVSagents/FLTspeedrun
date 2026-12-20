@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 
 import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
+import OAI.Arithmetic
 public noncomputable section
 open NumberField
 open scoped BigOperators
@@ -30,21 +31,21 @@ namespace Angle
 variable (g : Angle) (D : Band)
 
 lemma leaf_scale (c : ℝ) (hc : 0 < c) : g.leaf (D.scale c hc) = (g.leaf D).scale c hc := by
-  ext <;> simp <;> ring
+  ext <;> simp <;> grobner
 
 lemma leaf_len_ge : D.len ≤ (g.leaf D).len := by
   apply Real.log_le_log (div_pos D.hi_pos D.pos)
   rw [div_le_div_iff₀ D.pos (g.leaf D).pos, leaf_lo, leaf_hi]
-  nlinarith [mul_pos (mul_pos g.pos D.pos) D.hi_pos]
+  nlinarith_grobner [mul_pos (mul_pos g.pos D.pos) D.hi_pos]
 
 lemma leaf_len_le : (g.leaf D).len ≤ D.len + 3 * g.η := by
-  have l : 0 < (1 - g.η) / 2 := by linarith [g.small]
-  have h : 0 < (1 + g.η) / 2 := by linarith [g.pos]
+  have l : 0 < (1 - g.η) / 2 := by linarith_grobner [g.small]
+  have h : 0 < (1 + g.η) / 2 := by linarith_grobner [g.pos]
   rw [Band.len, leaf_hi, leaf_lo, mul_div_mul_comm, Real.log_mul (div_pos h l).ne'
     (div_pos D.hi_pos D.pos).ne', Band.len, add_comm, add_le_add_iff_left]
   apply (Real.log_le_sub_one_of_pos (div_pos h l)).trans
   rw [sub_le_iff_le_add, div_le_iff₀ l]
-  nlinarith [g.small, g.pos]
+  nlinarith_grobner [g.small, g.pos]
 
 end Angle
 

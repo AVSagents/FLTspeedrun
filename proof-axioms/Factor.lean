@@ -97,7 +97,7 @@ private lemma distinct {a b x y u v : ℤ} (nb : ¬ 101 ∣ b) (h : 101 ∣ x*a+
   apply nb
   refine (hp.dvd_mul.mp ?_).resolve_left det
   convert dvd_sub (dvd_mul_of_dvd_right k x) (dvd_mul_of_dvd_right h u) using 1
-  ring
+  grobner
 
 /- The five linear factors have distinct projective roots modulo 101.
 Expressing their slopes as small rational numbers makes all factors
@@ -112,7 +112,7 @@ private theorem roots {a b : ℤ} (h : 101^5 ∣ a^5-b^5) (cop : ¬(101 ∣ a �
     convert dvd_add (dvd_mul_of_dvd_right h 74331945498931848)
       (dvd_mul_right (101^5) (35318763*a^4*b - 285346685*a^3*b^2 +
         285346685*a^2*b^3 - 35318763*a*b^4)) using 1
-    ring
+    grobner
   have nb (hb : 101 ∣ b) : False := by
     apply cop
     refine ⟨hp.dvd_of_dvd_pow (n := 5) ?_, hb⟩
@@ -122,7 +122,7 @@ private theorem roots {a b : ℤ} (h : 101^5 ∣ a^5-b^5) (cop : ¬(101 ∣ a �
   all_goals try simp only [hp.dvd_mul] at hh
   all_goals try solve | repeat' first | exact hh | exact Or.inl hh | right
   all_goals
-    rw [show a-b = 1*a+(-1)*b by ring] at hh
+    rw [show a-b = 1*a+(-1)*b by grobner] at hh
     simp only [sub_eq_add_neg, ← neg_mul] at hh
     obtain ⟨left,right⟩ := hh
     repeat' (refine Or.elim left ?_ ?_ <;> clear left <;> intro left)

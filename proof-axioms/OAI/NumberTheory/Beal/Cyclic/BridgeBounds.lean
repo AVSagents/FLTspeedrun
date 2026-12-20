@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cyclic.Directions
 public import OAI.NumberTheory.Beal.WeightedSum
 import Mathlib.Analysis.Real.Pi.Bounds
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -255,7 +256,7 @@ theorem stable_le [IsGalois ℚ K] [IsTotallyComplex K] (hsi : SpectralInequalit
       log_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hp', Fintype.card_fin]
     change (↑(2:ℕ) : ℝ) * log (1+4*H) / 2 - log H ≤ _
     rw [Nat.cast_ofNat, mul_div_cancel_left₀ _ (by norm_num : (2:ℝ) ≠ 0), ← log_div hp'.ne' hp.ne']
-    exact log_le_log (by positivity) ((div_le_iff₀ hp).mpr (by linarith))
+    exact log_le_log (by positivity) ((div_le_iff₀ hp).mpr (by linarith_grobner))
   gcongr
 
 end
@@ -270,13 +271,13 @@ private lemma log_lower : 3.65 ≤ 2 * log (2 * π) := by
     gcongr
     exact pi_gt_d2.le
   rw [log_div (by positivity) (by positivity), log_pow, log_pow] at cmp
-  linarith only [cmp, bound, log_two_gt_d9]
+  linarith_grobner only [cmp, bound, log_two_gt_d9]
 
 private lemma budget_lower {q : ℝ} (hq : 1 < q) :
     2 * (freq q hq).len + 4 * theta (freq q hq) ≤ budget q := by
   simp [freq, Band.len, theta, budget]
   rw [log_mul (by positivity) (by positivity), log_exp]
-  linarith only [log_lower, one_half_lt_eulerMascheroniConstant]
+  linarith_grobner only [log_lower, one_half_lt_eulerMascheroniConstant]
 
 private lemma width_eq {q : ℝ} (hq : 1 < q) : (freq q hq).width = q - 1 := by
   simp [freq, Band.width]
@@ -343,7 +344,7 @@ private lemma exp_factor {H σ : ℝ} (hH : 8 ≤ H) (hσ : 0 ≤ σ) :
   have hH' : 4 ≤ H := le_trans (by norm_num) hH
   have hH'' : 0 ≤ H := le_trans (by norm_num) hH
   rw [neg_div, exp_neg, inv_mul_le_iff₀ (exp_pos _)]
-  linear_combination (σ / 4) * hH' + (H / 2) * add_one_le_exp (σ / 2)
+  linear_combination (norm := grind only) (σ / 4) * hH' + (H / 2) * add_one_le_exp (σ / 2)
 
 open scoped Classical
 
@@ -393,7 +394,7 @@ private lemma stable_of_large (h : Admissible q hq y F g) (hy : y ≠ 0)
   apply (sub_le_sub_left hle (W / 2)).trans
   apply le_of_eq
   rw [← ((hw.div 2).sub ht).eq]
-  exact finsum_congr fun v ↦ by dsimp only; split <;> ring
+  exact finsum_congr fun v ↦ by dsimp only; split <;> grind only
 
 private lemma small_bound {q H W : ℝ} (hq : 1 < q) (hH : 8 ≤ H)
     (hW : W ≤ sqrt q * H + 2 * (q - 1)) : 2 * (1 - 1 / sqrt q) * W ≤ (q - 1) * H := by
@@ -404,7 +405,8 @@ private lemma small_bound {q H W : ℝ} (hq : 1 < q) (hH : 8 ≤ H)
   rw [← hr, hrq] at hW ⊢
   rw [one_sub_div hr0.ne', ← mul_div_assoc, div_mul_eq_mul_div, div_le_iff₀ hr0]
   have : 0 < r - 1 := sub_pos.mpr hr'
-  linear_combination 2 * (r - 1) * hW + (r - 1)^2 * r * hH + 4 * (r - 1)^2 * hr'.le
+  linear_combination (norm := grind only)
+    2 * (r - 1) * hW + (r - 1)^2 * r * hH + 4 * (r - 1)^2 * hr'.le
 
 /-- Global bound for admissible frame data with no stability hypothesis. -/
 theorem bound [IsGalois ℚ K] [IsTotallyComplex K]

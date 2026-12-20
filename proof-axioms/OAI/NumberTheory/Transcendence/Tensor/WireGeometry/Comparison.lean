@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Sector
 import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Rigidity
+import OAI.Arithmetic
 
 /-! # Realization in geodesic metric spaces
 
@@ -73,7 +74,7 @@ theorem geodesic_of_fraction {X : Type} [MetricSpace X] (hb : SectorBusemann X)
     rw [(hf t ht).1, ← mul_assoc, div_mul_cancel₀ _ htp.ne'] at hz
     rw [(hf t ht).1, ← mul_assoc, sub_mul, one_mul, div_mul_cancel₀ _ htp.ne'] at hz'
     have he : f s = z := hb.fraction_unique hs (hf s hs) ⟨hz, by
-      linarith only [hz, hz', (hf t ht).2, dist_triangle z (f t) y, dist_triangle x z y]⟩
+      linarith_grobner only [hz, hz', (hf t ht).2, dist_triangle z (f t) y, dist_triangle x z y]⟩
     rwa [he]
   intro s hs t ht
   rcases lt_trichotomy s t with hst | rfl | hts
@@ -159,7 +160,7 @@ theorem Local.acute (h : Local F (dist : Distance E)) (hn : ¬HasPlane F) (x y :
   rw [sq_abs, add_sq, sq_abs, sq_abs, mul_assoc, ← abs_mul] at hh
   have hp : 0 < e x * e y := by grind
   simp only [sq_abs]
-  linarith only [hp]
+  linarith_grobner only [hp]
 
 end Linear
 
@@ -180,7 +181,7 @@ theorem sector_E {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
   refine ⟨fun t ht => ?_, fun hn => h.acute hn x y⟩
   rw [hD t ht, norm_sub_sq_real, norm_sub_sq_real,
     real_inner_smul_right, norm_smul, Real.norm_of_nonneg ht.1]
-  ring
+  grind only
 
 theorem sector_N {E : Type} [AddCommGroup E] [Module ℝ E] [FiniteDimensional ℝ E]
     (N : Seminorm ℝ E) (h : Local F (fun x y => N (x-y)))
@@ -293,7 +294,7 @@ theorem Tight.scaling (htg : Tight F o x y d) (hs : d o x + d o y = d x y)
     have hy := dist_triangle (q x) (q y) (p y)
     rw [(hq y).2, hp] at hy
     rw [← hs] at hx ⊢
-    linarith only [hx, hy]
+    linarith_grobner only [hx, hy]
   rw [← htg e (F.smul (h q) _ (inv_pos.mpr ht0)) hed hor hxy]
   exact (mul_inv_cancel_left₀ ht0.ne' _).symm
 
@@ -312,11 +313,11 @@ theorem glue {t L c dx dy : ℝ} {D E : ℝ → ℝ} (ht : t ∈ Icc (0 : ℝ) 1
     have hev : ∀ᶠ s in 𝓝[>] (0 : ℝ), (1-s)*c^2 ≤ (1-t)*dx^2 + t*dy^2 - t*(1-t)*L^2 := by
       filter_upwards [Ioc_mem_nhdsGT zero_lt_one] with s hs
       have hw : t*(1-t)*L^2 ≤ (1-t)*D s^2 + t*E s^2 := by
-        linear_combination t*(1-t) * (pow_le_pow_left₀ hL (hsum s) 2)
+        linear_combination (norm := grind only) t*(1-t) * (pow_le_pow_left₀ hL (hsum s) 2)
           + sq_nonneg ((1-t)*D s - t*E s)
       rw [hx.quadratic s ⟨hs.1.le,hs.2⟩, hy.quadratic s ⟨hs.1.le,hs.2⟩] at hw
       apply le_of_mul_le_mul_left _ hs.1
-      linear_combination hw
+      linear_combination (norm := grind only) hw
     have hcont : ContinuousAt (fun s : ℝ => (1-s)*c^2) 0 := by fun_prop
     simpa using le_of_tendsto hcont.continuousWithinAt hev
   refine ⟨he, fun hn => ?_⟩
@@ -324,8 +325,8 @@ theorem glue {t L c dx dy : ℝ} {D E : ℝ → ℝ} (ht : t ∈ Icc (0 : ℝ) 1
   have hxa := hx.acute hn hh.1
   have hya := hy.acute hn hh.2
   rcases h0.eq_or_lt with h | h
-  · nlinarith
-  · linarith only [he, mul_le_mul_of_nonneg_left hxa.le h1, mul_lt_mul_of_pos_left hya h]
+  · nlinarith_grobner
+  · linarith_grobner only [he, mul_le_mul_of_nonneg_left hxa.le h1, mul_lt_mul_of_pos_left hya h]
 
 theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1)
     (ho : Between d x y o t) (z : I) :
@@ -333,7 +334,7 @@ theorem comparisons [Realizable F] (hd : F.good d) {t : ℝ} (ht : t ∈ Icc (0 
       (¬HasPlane F → d o x + d o z ≤ d x z ∨ d o y + d o z ≤ d y z) := by
   obtain ⟨e, he, hle, hor, hxy, htg⟩ := tighten hd o x y
   have hx : d o x = t * d x y := ((F.laws hd).comm o x).trans ho.1
-  have hs : e o x + e o y = e x y := by rw [hor, hx, ho.2, hxy]; ring
+  have hs : e o x + e o y = e x y := by rw [hor, hx, ho.2, hxy]; grind only
   obtain ⟨X, _, p, hX, hp, g⟩ := F.realize he
   let f (i : I) := sectorSegment g (p o) (p i)
   have hf (i : I) : IsSegment (f i) (p o) (p i) := (g (p o) (p i)).choose_spec
@@ -377,7 +378,7 @@ public theorem Family.plane (F : Family) [Realizable F] (hd : F.good d) (hnt : N
   let a := (d x z - d y z + d x y)/2
   have ha : a ∈ Icc 0 (d x y) := by
     unfold a
-    constructor <;> linarith only [hL.triangle x y z, hL.triangle y x z, hL.comm x y]
+    constructor <;> linarith_grobner only [hL.triangle x y z, hL.triangle y x z, hL.comm x y]
   have ht : a / d x y ∈ Icc (0 : ℝ) 1 := ⟨div_nonneg ha.1 hp.le, (div_le_one hp).mpr ha.2⟩
   obtain ⟨e, he, hef, ho⟩ := F.insert hd x y _ ht
   by_contra hn

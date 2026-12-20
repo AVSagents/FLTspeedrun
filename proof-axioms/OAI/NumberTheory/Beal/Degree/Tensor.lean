@@ -413,7 +413,7 @@ private theorem val_half {Y : Type} [Finite Y] (M : Layout Plane Y) (T d₀ d₁
     ← WithBot.coe_max, WithBot.coe_le_coe]
   have k := L.core.diag (M.map (fun a => (a,a))) T d₀ d₁
     (t := 1/2) (by constructor <;> norm_num) (h₀.map _) (h₁.map _) n₀ n₁
-    (fun y => by linear_combination hn y / 2)
+    (fun y => by linear_combination (norm := grind only) hn y / 2)
   simp only [← Layout.map_comp, Function.comp_def, ← add_smul,
     sub_add_cancel, one_smul, show M.map (fun x => x) = M from M.map_id] at k
   grind
@@ -447,7 +447,7 @@ theorem val_mid (f : Lines L X D) (r m : ∀ j, D j → L.Kˣ)
   have h := S.val_mid_aux (f.act (fun j => dia (m j))) m⁻¹ (r*m⁻¹) (by
     intro j i
     simp only [Pi.inv_apply, Pi.mul_apply, sp_inv, sp_mul, hm]
-    ring)
+    grind only)
   rw [← Lines.act_mul, ← Lines.act_mul] at h
   rw [show (fun j => dia (m⁻¹ j)) * (fun j => dia (m j)) = 1 by
         funext; simp,

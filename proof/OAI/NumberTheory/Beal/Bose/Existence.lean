@@ -6,6 +6,7 @@ import Mathlib.MeasureTheory.Function.ContinuousMapDense
 public import OAI.NumberTheory.Beal.Bose.Measure
 public import OAI.NumberTheory.Beal.Bose.Gauss
 import OAI.NumberTheory.Beal.Bose.Universality
+import OAI.Arithmetic
 
 public noncomputable section
 
@@ -85,7 +86,7 @@ theorem ratio_upper (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1) :
   obtain ⟨J,K,E,h₁,h₂⟩ := hD
   dsimp only [g]
   rw [hd h₁, hd h₂, angular_mass h₁, angular_mass h₂]
-  linarith [hlo J, hlo K]
+  linarith_grobner [hlo J, hlo K]
 
 omit [Costs] in
 private theorem good_int (k : ℕ) : L.av ((p.val*k+1 : ℕ) : B) = 1 := by
@@ -102,7 +103,7 @@ private theorem corr_mul (hh : 0 < h) (hs : 0 < s) (hm : 0 < m) (ha : L.av m = 1
     corr L I h (m*s) ≤ corr L I h s + m*s := by
   unfold corr
   rw [log_mul (by positivity) hs.ne']
-  constructor <;> linarith [ratio_upper L I hh hs hm ha, ratio_lower L I hh hs hm ha]
+  constructor <;> linarith_grobner [ratio_upper L I hh hs hm ha, ratio_lower L I hh hs hm ha]
 
 omit [Costs] in
 private theorem bounds (a t : ℝ) (ha : 0 < a) (hat : a ≤ t) :
@@ -197,7 +198,7 @@ private theorem interval (hf : Integrable f) (hc : UniformContinuous f)
       (mul_pos he3 (sub_pos.mpr hab))] with i hi hsmall
     apply (dist_triangle4 _ ((ν i).real (Ioc a b) * f a) (ρ.real (Ioc a b) * f a) _).trans_lt
     rw [dist_comm _ (∫ x in a..b, f x ∂ρ)]
-    linarith [cell hf hi hab.le he3.le hm, cell hf hρ hab.le he3.le hm]
+    linarith_grobner [cell hf hi hab.le he3.le hm, cell hf hρ hab.le he3.le hm]
   | succ n ih =>
     let m := (a+b)/2
     rw [pow_succ] at hn
@@ -240,7 +241,7 @@ theorem weak_of_Ioc (hf : Integrable f) :
   filter_upwards [hν, compact hν hρ h hg hc hk he3] with i hi hsmall
   apply (dist_triangle4 _ (∫ x, g x ∂(ν i)) (∫ x, g x ∂ρ) _).trans_lt
   rw [dist_comm _ (∫ x, f x ∂ρ)]
-  linarith [err hi, err hρ]
+  linarith_grobner [err hi, err hρ]
 
 end
 
@@ -255,14 +256,14 @@ private def F (x : ℝ) := L.pot I x 1
 
 private theorem convex_pot {s : ℝ} (hs : 0 < s) : ConvexOn ℝ Set.univ (fun x => L.pot I x s) := by
   refine ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
-  rw [show a = 1-b by linarith]
+  rw [show a = 1-b by linarith_grobner]
   exact pot_convex L I x y hs ⟨hb, by grind => linarith⟩
 
 private theorem regular : Radial (F L I) := by
   unfold F
   refine radial_of_convex (fun _ hx => pot_of_nonpos L I hx one_pos)
     (convex_pot L I one_pos) ⟨convex_univ, fun x _ y _ a b ha hb hab => ?_⟩
-  rw [show a = 1-b by linarith]
+  rw [show a = 1-b by linarith_grobner]
   simp only [smul_eq_mul]
   linarith [pot_curvature L I x y one_pos ⟨hb, by grind => linarith⟩]
 

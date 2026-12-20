@@ -357,7 +357,7 @@ private theorem tame {B ε C c : ℝ} (hB : 0 ≤ B) (hlo : ∀ z : P.L.Digits P
     refine P.sum_le hq (by positivity) (fun j => ?_)
     rw [map_mul, norm_mul]
     exact mul_le_mul (hM i j) (hz j σ) (norm_nonneg _) hR₀
-  rw [Stage.gate, Stage.mul, show R ^ 9 * u ^ 2 = R * (R * (R * (V * V))) by unfold V; ring]
+  rw [Stage.gate, Stage.mul, show R ^ 9 * u ^ 2 = R * (R * (R * (V * V))) by unfold V; grobner]
   refine P.sum_le hq (by positivity) (fun i =>
     P.sum_le hq (by positivity) (fun j => ?_))
   have h := mul_le_mul (hv _ (hx x) i) (hv _ (hx y) j) (norm_nonneg _) hV

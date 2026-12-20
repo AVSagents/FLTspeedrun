@@ -113,7 +113,7 @@ private theorem sum_fold (x y : K) :
   rw [Complex.ofReal_sum]
   have h : ∑ σ, (f σ + f (e σ)) = ∑ σ, (g σ + g (e σ)) :=
     Finset.sum_congr rfl fun σ _ => by
-      apply Complex.ext <;> simp [e, f, g, fold, ComplexEmbedding.conjugate] <;> ring
+      apply Complex.ext <;> simp [e, f, g, fold, ComplexEmbedding.conjugate] <;> grobner
   rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Equiv.sum_comp e, Equiv.sum_comp e,
     ← two_mul, ← two_mul] at h
   exact mul_left_cancel₀ two_ne_zero h
@@ -220,7 +220,7 @@ private theorem volume_eq [DecidableEq ΣK] (k : ℕ) (ε : ℝ) :
   rw [radius, mul_pow, sq_sqrt (by positivity), ← exp_nat_mul,
     show ((2 : ℕ) : ℝ) * (sphereTerm K + ε) =
       OAI.NumberTheory.ABC.logRootDiscriminant K + (2 * ε - 1) - log (2 * π) by
-        rw [sphereTerm, log_mul (by positivity) (exp_ne_zero _), log_exp]; push_cast; ring,
+        rw [sphereTerm, log_mul (by positivity) (exp_ne_zero _), log_exp]; push_cast; grobner,
     exp_sub, exp_add, exp_log (by positivity)]
   field_simp
 

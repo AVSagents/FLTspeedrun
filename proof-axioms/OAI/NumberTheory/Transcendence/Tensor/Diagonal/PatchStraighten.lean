@@ -1,7 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
-import Mathlib.Tactic.Linarith
+import OAI.Arithmetic
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 import Mathlib.Order.Filter.AtTopBot.Archimedean
@@ -66,11 +66,11 @@ lemma drop {u v : ℕ} (h : u+v ≤ k) :
   have horiz : q.horiz potential < q.cross potential := by
     rw [← Int.ofNat_lt]
     simp only [Quad.horiz, cross, Nat.cast_add, potential_cast, e12, e34, e13, e24]
-    linarith only [mul_pos (gap q.bc) wrap]
+    linarith_grobner only [mul_pos (gap q.bc) wrap]
   have vert : q.vert potential < q.cross potential := by
     rw [← Int.ofNat_lt]
     simp only [Quad.vert, cross, Nat.cast_add, potential_cast, e23, e14, e13, e24]
-    linarith only [mul_pos (gap q.ab) (gap q.cd)]
+    linarith_grobner only [mul_pos (gap q.ab) (gap q.cd)]
   -- Each resolved strand saves at least one unit, as does every unused strand.
   obtain ⟨r,rfl⟩ := Nat.exists_eq_add_of_le h
   rw [← add_assoc, add_add_add_comm (u * _) _ u v, add_mul, add_mul u,
@@ -411,7 +411,7 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
       apply pow_le_pow_right₀ (by decide)
       change _ ≤ R*k
       rw [show R*k = (2*N+C+A+C)*(2*J*k) from mul_assoc ..]
-      exact le_trans (le_of_eq (by ring)) (Nat.mul_le_mul_left _ (div_lower w J hJ ge))
+      exact le_trans (le_of_eq (by grobner)) (Nat.mul_le_mul_left _ (div_lower w J hJ ge))
     · intro i
       have h := htest i f hf (fun j => zero ⟨i,j⟩)
       simp_rw [eq] at h

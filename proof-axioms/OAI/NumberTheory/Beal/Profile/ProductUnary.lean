@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Profile.RasterComplete
 public import OAI.NumberTheory.Beal.Cut
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -165,7 +166,7 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
       p (L.layer D S n j) := by
     have e : (0 : Plane) = (1 - t) • up (-(t * d)) + t • up (-((t - 1) * d)) := by
       rw [← up_mul, ← up_mul, ← up_add,
-        show (1 - t) * (-(t * d)) + t * (-((t - 1) * d)) = 0 by ring, up_zero]
+        show (1 - t) * (-(t * d)) + t * (-((t - 1) * d)) = 0 by grobner, up_zero]
     have h := Read.interp_read_shift hx (L.layer D S n j) e
     rw [Probe.shift_zero, layer_shift hj, layer_shift hj] at h
     exact h.mono
@@ -179,8 +180,8 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
     have hm := hle r hr
     rw [ea, eb, em] at hm
     rw [← layer_const (L := L) (D := D) (S := S)]
-    exact fit (.const _) (b - a) (fun r hr => by linarith only [hf.le hr, hm])
-      (fun r hr => by linarith only [hg.le hr, hm])
+    exact fit (.const _) (b - a) (fun r hr => by linarith_grobner only [hf.le hr, hm])
+      (fun r hr => by linarith_grobner only [hg.le hr, hm])
   -- Place a profile under the endpoints for any prescribed shift difference.
   let j (d r : ℝ) := min (h r) (min (f r + t * d) (g r + (t - 1) * d))
   let j' d r := max m (j d r)
@@ -198,7 +199,7 @@ lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
     have hs : IsOpen {d | y < j' d r} := isOpen_lt continuous_const (by unfold j' j; fun_prop)
     obtain ⟨d, hd⟩ := Rat.denseRange_cast.exists_mem_open hs
       ⟨g r - f r, lt_max_of_lt_right <| lt_min hy (lt_min
-        (by linarith only [hy, hle r hr]) (by linarith only [hy, hle r hr]))⟩
+        (by linarith_grobner only [hy, hle r hr]) (by linarith_grobner only [hy, hle r hr]))⟩
     exact ⟨d, le_of_lt hd⟩
 
   refine Read.interp_of_approx fun ε hε => ?_
@@ -354,7 +355,7 @@ lemma tent_le {s b h : ℝ} (hs : 0 < s) :
   rw [re_line, re_line]
   obtain ⟨k, hk⟩ := exists_gt s
   obtain ⟨c, c', hc, hc', scale⟩ := law.homogeneous (hs.trans hk)
-  have hk : 0 < -s + k := by linarith
+  have hk : 0 < -s + k := by linarith_grobner
   obtain ⟨e, h₁, h₂⟩ :=
     ((eventual_transfer_lines (I := I) (S := T) (a := a) (h := b) (j := h) hc hs hk).and
      (eventual_transfer_lines (I := I) (S := S) (a := a) (h := b) (j := h) (t := -s / d)

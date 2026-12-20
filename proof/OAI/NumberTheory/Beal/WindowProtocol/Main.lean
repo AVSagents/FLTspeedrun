@@ -136,7 +136,7 @@ public theorem sheet (v₀ : FinPlace K) {V : Finset (FinPlace K)} (hc : P.Cover
       obtain ⟨M,h⟩ := P.bounded 0 v κ
       exact (((Mean.Bdd.const _).sub ⟨M,fun _ => h _⟩).add (.const _)).sub (.const _))
     (fun v h z => by
-      rw [show g v z = C - (P.cost (Z.thermalLab hk z) 0 - P.dues κ v) by unfold g; ring]
+      rw [show g v z = C - (P.cost (Z.thermalLab hk z) 0 - P.dues κ v) by unfold g; grobner]
       exact (h₀.diff (hv v h z)).lower)
     (fun σ => H σ + ε) (fun σ => by
       rw [P.shift, show H σ = (P.cost (Z.coldLab v₀) (P.discount κ) -

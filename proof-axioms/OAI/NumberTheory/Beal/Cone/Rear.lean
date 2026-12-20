@@ -1,5 +1,6 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.Convexity
+import OAI.Arithmetic
 
 public noncomputable section
 
@@ -71,10 +72,10 @@ private theorem top_both (I : Sector) (s : ℝ) :
       topTemp ((Sector.rearSide d u).image (-·)) s = low (d*s) u := by
     have h : x u - 1 ≤ -u * x u := by
       have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
-      linarith [mul_le_mul_of_nonneg_right (le_max_left u 0) (xpos u).le]
+      linarith_grobner [mul_le_mul_of_nonneg_right (le_max_left u 0) (xpos u).le]
     simp [Sector.rearSide, temp, show (1 + max u 0)⁻¹ = x u from rfl, high, low]
-    rw [max_eq_right (by linarith), max_eq_left (by linarith)]
-    constructor <;> ring
+    rw [max_eq_right (by linarith_grobner), max_eq_left (by linarith_grobner)]
+    constructor <;> grobner
   have h (d u : ℝ) : (Sector.rearSide d u).Nonempty := Finset.insert_nonempty ..
   simp only [Sector.rear, Finset.image_insert, Finset.image_union,
     topTemp_insert ((h ..).mono Finset.subset_union_left),
@@ -90,7 +91,7 @@ private theorem nested {u v : ℝ} (h : u ≤ v) (s : ℝ) :
   have e (u) : high s u = (s+1 + max 0 (-u)) * x u + (-1) := by
     rw [show max 0 (-u) = max u 0 - u by rw [← max_sub_sub_right]; simp]
     have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
-    unfold high; linear_combination -k
+    unfold high; linear_combination (norm := grind only) -k
   have aux {a b c : ℝ} (hab : a ≤ b) : a * x v + c ≤ max c (b * x u + c) := by
     rcases le_total a 0 with t|t
     · exact le_max_of_le_left (add_le_of_nonpos_left (mul_nonpos_of_nonpos_of_nonneg t (xpos v).le))

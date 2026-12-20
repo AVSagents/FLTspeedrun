@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Normed.Group.Basic
 public import Mathlib.Data.EReal.Operations
 public import Mathlib.Topology.Algebra.InfiniteSum.Order
 public import Mathlib.Topology.MetricSpace.Bounded
+import OAI.Arithmetic
 
 /-! # Busemann convex sectors
 
@@ -76,7 +77,7 @@ def sectorDomain (D : Set ℝ) : Set (ℝ × ℝ) := {p | 0 ≤ p.1 ∧ 0 ≤ p.
 private theorem sectorRatio_mem {u v : ℝ} (hu : 0 ≤ u) (hv : 0 ≤ v) : v / (u+v) ∈ Icc 0 1 := by
   rcases eq_or_lt_of_le (add_nonneg hu hv) with h | h
   · simp [← h]
-  exact ⟨div_nonneg hv h.le, (div_le_one h).mpr (by linarith)⟩
+  exact ⟨div_nonneg hv h.le, (div_le_one h).mpr (by linarith_grobner)⟩
 
 /-- The manuscript's sector map. At the origin the parameter `0/0` is zero. -/
 noncomputable def sectorMap (g : IsGeodesic X) (a b : ℝ → X) (p : ℝ × ℝ) : X :=
@@ -93,7 +94,7 @@ theorem sectorMap_boundary_dist (g : IsGeodesic X) {a b : ℝ → X} {D : Set �
   change dist (sectorMap g a b p) _ = _ at hb
   rw [hsep _ hD] at ha hb
   rcases eq_or_lt_of_le (add_nonneg hu hv) with h | h
-  · have hu0 : p.1 = 0 := by linarith
+  · have hu0 : p.1 = 0 := by linarith_grobner
     grind only
   · grind
 
@@ -103,12 +104,12 @@ private theorem radial_fraction {a : ℝ → X} {D : Set ℝ} {A : ℝ}
     {r s t : ℝ} (hr : r ∈ D) (hs : s ∈ D) (ht : t ∈ Icc 0 1) (hi : (1-t)*r+t*s ∈ D) :
     SectorFraction (a r) (a s) (a ((1-t)*r+t*s)) t := by
   constructor
-  · rw [ha _ hr _ hi, ha _ hr _ hs, show r-((1-t)*r+t*s) = t*(r-s) by ring,
+  · rw [ha _ hr _ hi, ha _ hr _ hs, show r-((1-t)*r+t*s) = t*(r-s) by grind only,
       abs_mul, abs_of_nonneg ht.1]
-    ring
-  · rw [ha _ hi _ hs, ha _ hr _ hs, show (1-t)*r+t*s-s = (1-t)*(r-s) by ring,
+    grind only
+  · rw [ha _ hi _ hs, ha _ hr _ hs, show (1-t)*r+t*s-s = (1-t)*(r-s) by grind only,
       abs_mul, abs_of_nonneg (sub_nonneg.mpr ht.2)]
-    ring
+    grind only
 
 /-- The sector map intertwines affine interpolation with geodesic interpolation. -/
 theorem sectorMap_affine (g : IsGeodesic X) (hB : SectorBusemann X)
@@ -124,9 +125,9 @@ theorem sectorMap_affine (g : IsGeodesic X) (hB : SectorBusemann X)
     sectorSegment_fraction g _ _ ht
   have hk₁ : k.1 = (1-t)*p.1+t*q.1 := rfl
   have hk₂ : k.2 = (1-t)*p.2+t*q.2 := rfl
-  have hr : k.1+k.2 = (1-t)*(p.1+p.2)+t*(q.1+q.2) := by rw [hk₁, hk₂]; ring
+  have hr : k.1+k.2 = (1-t)*(p.1+p.2)+t*(q.1+q.2) := by rw [hk₁, hk₂]; grind only
   have ht' := sub_nonneg.mpr ht.2
-  have hsum : (1-t)*(p.1+p.2)+t*(q.1+q.2) ∈ D := hD hp.2.2 hq.2.2 ht' ht.1 (by ring)
+  have hsum : (1-t)*(p.1+p.2)+t*(q.1+q.2) ∈ D := hD hp.2.2 hq.2.2 ht' ht.1 (by grind only)
   have hk : k ∈ sectorDomain D := ⟨add_nonneg (mul_nonneg ht' hp.1) (mul_nonneg ht.1 hq.1),
     add_nonneg (mul_nonneg ht' hp.2.1) (mul_nonneg ht.1 hq.2.1), hr ▸ hsum⟩
   have hp' := sectorMap_boundary_dist g hsep hp
@@ -135,8 +136,8 @@ theorem sectorMap_affine (g : IsGeodesic X) (hB : SectorBusemann X)
   have hright := hB _ _ _ _ _ _ t ht hw (radial_fraction hb hp.2.2 hq.2.2 ht hsum)
   rw [←hr, hp'.1, hq'.1] at hleft
   rw [←hr, hp'.2, hq'.2] at hright
-  rw [show (1-t)*(c*p.2)+t*(c*q.2) = c*k.2 by rw [hk₂]; ring] at hleft
-  rw [show (1-t)*(c*p.1)+t*(c*q.1) = c*k.1 by rw [hk₁]; ring] at hright
+  rw [show (1-t)*(c*p.2)+t*(c*q.2) = c*k.2 by rw [hk₂]; grind only] at hleft
+  rw [show (1-t)*(c*p.1)+t*(c*q.1) = c*k.1 by rw [hk₁]; grind only] at hright
   have htr := dist_triangle (a (k.1+k.2)) w (b (k.1+k.2))
   rw [hsep _ hk.2.2] at htr
   have hval := sectorMap_boundary_dist g hsep hk
@@ -223,7 +224,7 @@ theorem convex_seminorm_of_affine (hC : Convex ℝ C) (hI : (interior C).Nonempt
   let f (v : E) := dist (H o) (H (o + k v • v)) / k v
   have rep {p q : E} (hp : p ∈ interior C) (hq : q ∈ interior C)
       {c : ℝ} (hc : 0 < c) (v : E) (he : q-p = c • v) : dist (H p) (H q) = c * f v := by
-    rw [show c * f v = c / k v * dist (H o) (H (o + k v • v)) by dsimp [f]; ring]
+    rw [show c * f v = c / k v * dist (H o) (H (o + k v • v)) by dsimp [f]; grind only]
     have eq : q-p = (c / k v) • ((o + k v • v)-o) := by
       rw [add_sub_cancel_left, smul_smul, div_mul_cancel₀ _ (hk v).ne', he]
     have ht := div_pos hc (hk v)
@@ -284,7 +285,7 @@ theorem convex_sectorDomain {D : Set ℝ} (hD : Convex ℝ D) : Convex ℝ (sect
   refine ⟨add_nonneg (mul_nonneg ha hp.1) (mul_nonneg hb hq.1),
     add_nonneg (mul_nonneg ha hp.2.1) (mul_nonneg hb hq.2.1), ?_⟩
   change (a*p.1+b*q.1)+(a*p.2+b*q.2) ∈ D
-  rw [show (a*p.1+b*q.1)+(a*p.2+b*q.2) = a*(p.1+p.2)+b*(q.1+q.2) by ring]
+  rw [show (a*p.1+b*q.1)+(a*p.2+b*q.2) = a*(p.1+p.2)+b*(q.1+q.2) by grind only]
   exact hD hp.2.2 hq.2.2 ha hb hab
 
 /-- Every positive-radius sector triangle contains an open rectangle. -/
@@ -294,7 +295,7 @@ theorem sectorDomain_Icc_interior_nonempty {R : ℝ} (hR : 0 < R) :
   have hU : IsOpen U := isOpen_Ioo.prod isOpen_Ioo
   have hsub : U ⊆ sectorDomain (Icc 0 R) := by
     rintro p ⟨⟨hx,hx'⟩,hy,hy'⟩
-    exact ⟨hx.le, hy.le, add_nonneg hx.le hy.le, by linarith⟩
+    exact ⟨hx.le, hy.le, add_nonneg hx.le hy.le, by linarith_grobner⟩
   refine ⟨(R/4,R/4), interior_maximal hsub hU ?_⟩
   grind
 

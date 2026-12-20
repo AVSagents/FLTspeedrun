@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cyclic.PrimeSum
 public import OAI.NumberTheory.Beal.Spectral
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -39,9 +40,9 @@ inductive Local (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (gain : ℝ) :
 theorem score_scale (q σ c d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
     score q σ (t*c) (t*d) = t * score q σ c d := by
   unfold score
-  rw [show t*d * (2*(t*c)-t*d) = t^2 * (d * (2*c-d)) by ring,
+  rw [show t*d * (2*(t*c)-t*d) = t^2 * (d * (2*c-d)) by grind only,
     Real.sqrt_mul (sq_nonneg t), Real.sqrt_sq ht]
-  ring
+  grind only
 
 theorem score_scale_one (q σ d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
     score q σ t (t*d) = t * score q σ 1 d := by simpa using score_scale q σ 1 d ht
@@ -104,7 +105,7 @@ theorem psi_freq (F : Flag) (hq : 1 < q) :
       exp_neg, exp_log (zero_lt_one.trans hq), exp_zero]
   rw [Flag.psi, setIntegral_map (by rw [Band.coe_eq]; exact measurableSet_Ico)
     (by fun_prop) (by fun_prop), hpre, integral_Ico_eq_integral_Ioc,
-    intervalIntegral.integral_of_le (by linarith [log_pos hq])]
+    intervalIntegral.integral_of_le (by linarith_grobner [log_pos hq])]
   simp only [div_eq_mul_inv, exp_neg]
 
 private theorem integral_exp_neg (x a b : ℝ) :
@@ -139,7 +140,7 @@ private theorem integral_min (a : ℝ) {x w : ℝ} (hx : 0 < x) (hw : 0 < w) :
   rw [intervalIntegral.integral_const, smul_eq_mul] at h₁
   rw [integral_exp_neg, mul_sub, hcross, neg_zero, exp_zero, mul_one] at h₂
   change (b - a)*w + w - x ≤ ∫ t in a..0, f t
-  linear_combination h₁ + h₂ -
+  linear_combination (norm := grind only) h₁ + h₂ -
     intervalIntegral.integral_add_adjacent_intervals (μ := volume)
       (hf.intervalIntegrable a 0) (hf.intervalIntegrable 0 b)
 
@@ -153,11 +154,11 @@ theorem Credible.zero {F : Flag} (hq : 1 < q) (σ : ℝ) (hw : F.w = 0) (hd : F.
       rw [sub_zero, min_eq_right (hn.trans (by positivity)), min_eq_right hn]
     simp_rw [h]
     rw [integral_exp_neg, neg_neg, exp_log (zero_lt_one.trans hq), neg_zero, exp_zero, mul_comm F.d]
-    exact mul_le_mul_of_nonneg_left hg (by linarith)
+    exact mul_le_mul_of_nonneg_left hg (by linarith_grobner)
   · grind
   · rw [hw]
     positivity
-  · simpa [hw, mul_zero] using mul_nonpos_of_nonneg_of_nonpos (by linarith) (hg.trans hd)
+  · simpa [hw, mul_zero] using mul_nonpos_of_nonneg_of_nonpos (by linarith_grobner) (hg.trans hd)
 
 private theorem psi_split (F : Flag) (hq : 1 < q) :
     F.psi (freq q hq) = ((∫ t in -log q..0, min F.w (F.d * exp (-t))) +
@@ -188,14 +189,14 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
   have hc := F.c_nonneg
   rcases hd.eq_or_lt with hd | hd
   · have hw' : F.w = 0 := by simp [hw, chosenW, ← hd]
-    exact Credible.zero hq σ hw' hd.ge (by nlinarith)
-  have hd' : 0 < 2 * F.c - F.d := by linarith [F.d_le]
+    exact Credible.zero hq σ hw' hd.ge (by nlinarith_grobner)
+  have hd' : 0 < 2 * F.c - F.d := by linarith_grobner [F.d_le]
   have hw' : 0 < F.w := by rw [hw]; unfold chosenW; positivity
   have hupper : F.w ≤ sqrt q * exp (-σ / 2) * F.c := by
     rw [hw, chosenW, mul_comm (sqrt q)]
     gcongr
     rw [Real.sqrt_le_left hc]
-    nlinarith [sq_nonneg (F.c - F.d)]
+    nlinarith_grobner [sq_nonneg (F.c - F.d)]
   constructor
   · apply hg.trans
     have hlog : log F.w = -σ / 2 + log q / 2 + (log F.d + log (2 * F.c - F.d)) / 2 := by
@@ -203,14 +204,15 @@ theorem Credible.chosen {F : Flag} (hq : 1 < q) {σ : ℝ} (hσ : 0 ≤ σ)
         log_mul (by positivity) (by positivity), log_exp, log_sqrt hq'.le,
         log_sqrt (by positivity), log_mul hd.ne' hd'.ne']
     rw [psi_split]
-    linear_combination integral_min (-log q) hd hw' + integral_min (-log q) hd' hw' + 2 * F.w * hlog
+    linear_combination (norm := grind only)
+      integral_min (-log q) hd hw' + integral_min (-log q) hd' hw' + 2 * F.w * hlog
   · exact fun _ ↦ hσ
   · exact hupper
   · apply hg.trans
     have hlow : (1 / sqrt q) * F.w ≤ F.c := by
       rw [one_div, inv_mul_le_iff₀ (by positivity)]
       exact hupper.trans (mul_le_mul_of_nonneg_right (mul_le_of_le_one_right (by positivity)
-        (exp_le_one_iff.mpr (by linarith))) hc)
-    linear_combination 2 * hlow
+        (exp_le_one_iff.mpr (by linarith_grobner))) hc)
+    linear_combination (norm := grind only) 2 * hlow
 
 end OAI.NumberTheory.Beal.Cyclic

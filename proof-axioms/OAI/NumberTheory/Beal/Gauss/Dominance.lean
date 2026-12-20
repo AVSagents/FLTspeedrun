@@ -186,7 +186,7 @@ theorem Arch.batch (R : Rows X) (r : ℝ) [Fintype (T.batchTape R r s).idx]
   rw [← Real.exp_sum, Real.exp_le_exp, Finset.sum_add_distrib, Finset.sum_const,
     nsmul_eq_mul, ← Finset.mul_sum, ← Finset.card_mul_expect, Finset.card_univ]
   grw [hm]
-  exact le_of_eq (by ring)
+  exact le_of_eq (by grobner)
 
 end OAI.NumberTheory.Beal.Gauss.Trial
 end

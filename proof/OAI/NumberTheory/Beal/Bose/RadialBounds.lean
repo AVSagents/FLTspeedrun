@@ -154,7 +154,7 @@ theorem score_mul {u v : B} (hu : L.av u = exp (-s)) (hv : L.av v = exp (-t)) :
     L.av (u * v) = exp (-(s+t)) := by
   rw [map_mul, hu, hv, ← exp_add]
   congr 1
-  ring
+  grobner
 
 theorem score_pow {u : B} (hu : L.av u = exp (-s)) (m : ℕ) : L.av (u ^ m) = exp (-(m*s)) := by
   rw [map_pow, hu, ← mul_neg, exp_nat_mul]
@@ -360,7 +360,7 @@ private theorem interp_test (hs : 0 ≤ s) (hs' : 0 ≤ s') (ht : t ∈ Set.Icc 
   unfold test
   rw [read_coord hs etype, read_coord hs' etype, read_coord (mix_nonneg hs hs' ht) etype]
   refine Read.interp_finset_sup (fun j _ => ?_)
-  have eq (w : ℝ) : w*((1-t)*s + t*s') = (1-t)*(w*s) + t*(w*s') := by ring
+  have eq (w : ℝ) : w*((1-t)*s + t*s') = (1-t)*(w*s) + t*(w*s') := by grobner
   rw [eq]
   exact interp_ask (by positivity) (by positivity) ht etype
 
@@ -533,7 +533,7 @@ theorem pot_convex (h k : ℝ) (hs : 0 < s) (ht : t ∈ Set.Icc (0 : ℝ) 1) :
     L.pot I ((1-t)*h+t*k) s ≤ (1-t)*L.pot I h s + t*L.pot I k s := by
   have hh := (interp_ask (L := L) (I := I) (c := up h) (d := up k)
     (f := fun _ => id) hs.le hs.le ht etype).cost ht
-  rw [← up_mul, ← up_mul, ← up_add, show (1-t)*s+t*s=s by ring] at hh
+  rw [← up_mul, ← up_mul, ← up_add, show (1-t)*s+t*s=s by grobner] at hh
   have eq (x : ℝ) : ((L.ask I 0 (up x) s).read (fun _ => id) : Test _ I L.R).cost =
       Asymptotic.const (U B) (L.pot I x s) :=
     (cost_test (tap_le_ask hs.le)).trans (len_radial _ _ _ hs)

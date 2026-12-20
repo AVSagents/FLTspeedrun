@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -90,10 +91,10 @@ theorem up_mul (c h : ℝ) : up (c*h) = c • up h := by
   ext i; simp [up, PiLp.single_apply]
 
 @[simp] theorem temp_zero : temp s 0 = 0 := by simp [temp]
-@[simp] theorem temp_add : temp s (a + b) = temp s a + temp s b := by simp [temp]; ring
-@[simp] theorem temp_neg : temp s (-a) = -temp s a := by simp [temp]; ring
+@[simp] theorem temp_add : temp s (a + b) = temp s a + temp s b := by simp [temp]; grind only
+@[simp] theorem temp_neg : temp s (-a) = -temp s a := by simp [temp]; grind only
 @[simp] theorem temp_sub : temp s (a - b) = temp s a - temp s b := by simp [sub_eq_add_neg]
-@[simp] theorem temp_smul : temp s (c • a) = c * temp s a := by simp [temp]; ring
+@[simp] theorem temp_smul : temp s (c • a) = c * temp s a := by simp [temp]; grind only
 
 end OAI.NumberTheory.Beal.Cone
 end
@@ -236,7 +237,7 @@ private lemma cdf_aux (u : ℝ) {B : Set ℝ} (m : MeasurableSet B) (lo : Set.Ii
     have i : Integrable f slopeVol := (integrable_const _).indicator m
     have e : k*(x-u) = ∫ s, f s - (x-u) ∂slopeVol := by
       rw [integral_sub i (integrable_const _), integral_indicator m]
-      simp [k]; ring
+      simp [k]; grind only
 
     have j : Integrable (fun s => f s - (x-u)) slopeVol := i.sub (integrable_const _)
     rw [e, ← integral_abs_sub, ← integral_abs_sub, ← integral_add (integrable_slope_sub u).abs j]
@@ -246,7 +247,7 @@ private lemma cdf_aux (u : ℝ) {B : Set ℝ} (m : MeasurableSet B) (lo : Set.Ii
     simp only [Set.subset_def, Set.mem_Iic, Set.mem_Iio] at lo hi
     grind [Set.indicator]
   have h : IsLocalMin (fun x => √(1+x^2) - k*x) u :=
-    .of_forall (fun x => by dsimp; linarith [bound x])
+    .of_forall (fun x => by dsimp; linarith_grobner [bound x])
   have := h.hasDerivAt_eq_zero ((normDeriv u).sub ((hasDerivAt_id' u).const_mul k))
   grind
 
@@ -255,7 +256,7 @@ theorem slopeVol_Icc {l h : ℝ} (le : l ≤ h) :
   rw [← Set.Iic_sdiff_Iio, measureReal_sdiff (Set.Iio_subset_Iic_iff.mpr le) measurableSet_Iio,
     cdf_aux h measurableSet_Iic Set.Iio_subset_Iic_self (le_refl _),
     cdf_aux l measurableSet_Iio (le_refl _) Set.Iio_subset_Iic_self]
-  ring
+  grind only
 
 instance : NullSingletonClass slopeVol where
   measure_singleton x := by simpa [measureReal_eq_zero_iff] using slopeVol_Icc (le_refl x)
@@ -270,12 +271,12 @@ theorem mass_mvt (I : Sector) : ∃ s ∈ I, I.mass = (I.hi-I.lo)/(2*√(1+s^2)^
     have sq : √(1+x^2)^2 = 1+x^2 := Real.sq_sqrt (by positivity)
     convert! (hasDerivAt_id' x).fun_div (normDeriv x) (by positivity) using 1
     field_simp
-    linarith
+    linarith_grobner
   obtain ⟨s, hs, he⟩ := exists_hasDerivAt_eq_slope _ _ I.lt
     (fun x _ => (d x).continuousAt.continuousWithinAt) (fun x _ => d x)
   refine ⟨s, ⟨hs.1.le, hs.2.le⟩, ?_⟩
   rw [mass_eq, ← (eq_div_iff (sub_ne_zero.mpr I.lt.ne')).mp he]
-  ring
+  grind only
 
 lemma mass_pos (I : Sector) : 0 < I.mass := by
   obtain ⟨s, _, he⟩ := I.mass_mvt
@@ -287,7 +288,7 @@ lemma mass_le_sub (I : Sector) : I.mass ≤ I.hi-I.lo := by
   obtain ⟨s, _, he⟩ := I.mass_mvt
   rw [he]
   exact div_le_self (sub_nonneg.mpr I.lt.le) (one_le_mul_of_one_le_of_one_le
-    (by norm_num) (one_le_pow₀ (Real.one_le_sqrt.mpr (by nlinarith))))
+    (by norm_num) (one_le_pow₀ (Real.one_le_sqrt.mpr (by nlinarith_grobner))))
 
 lemma mass_le_one (I : Sector) : I.mass ≤ 1 := measureReal_le_one
 
@@ -306,7 +307,7 @@ lemma measurableSet (I : Sector) : MeasurableSet (I : Set ℝ) := measurableSet_
 lemma mass_add (h : I.hi = J.lo) : (I ⊔ J).mass = I.mass + J.mass := by
   rw [mass_eq, mass_eq, mass_eq, lo_sup, hi_sup, min_eq_left (h ▸ I.lt.le),
     max_eq_right (h ▸ J.lt.le), h]
-  ring
+  grind only
 
 variable {f g : ℝ → ℝ}
 

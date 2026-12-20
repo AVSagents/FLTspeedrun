@@ -5,6 +5,7 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import OAI.NumberTheory.Beal.Bose
 import Mathlib.MeasureTheory.Integral.Layercake
+import OAI.Arithmetic
 
 public noncomputable section
 
@@ -30,7 +31,7 @@ private theorem diff_of_sum (hF : ConvexOn ℝ univ F) (hG : ConvexOn ℝ univ G
     ((h x).hasDerivAt.hasDerivWithinAt)
     (r.add (hG.hasDerivWithinAt_rightDeriv_of_mem_interior hx))
   have e : derivWithin F (Iio x) x = derivWithin F (Ioi x) x := by
-    linarith [hF.leftDeriv_le_rightDeriv_of_mem_interior hx,
+    linarith_grobner [hF.leftDeriv_le_rightDeriv_of_mem_interior hx,
       hG.leftDeriv_le_rightDeriv_of_mem_interior hx]
   refine HasDerivAt.differentiableAt (hasDerivAt_iff_tendsto_slope_left_right.mpr
     ⟨(hasDerivWithinAt_iff_tendsto_slope' (by simp)).mp l, ?_⟩)
@@ -113,20 +114,20 @@ private theorem dd (hx : 0 < x) : HasDerivAt d (q x / (x ^ 3 * (1 - q x)^2)) x :
     ((dq hx).div ((hasDerivAt_id' x).mul q') (mul_pos hx this).ne')).congr_deriv ?_
   dsimp
   field_simp
-  ring
+  grobner
 
 private theorem bound_dd (hx : 0 < x) : q x / (x ^ 3 * (1 - q x)^2) * x ≤ 1 := by
   let t := x⁻¹ / 2
   have h := self_le_sinh_iff.mpr (show 0 ≤ t by unfold t; positivity)
   have id : exp (-t) ^ 2 = q x := by
-    rw [sq, ← exp_add, q]; congr 1; unfold t; ring
+    rw [sq, ← exp_add, q]; congr 1; unfold t; grobner
   have h' : exp (-t) ≤ x * (1 - q x) := by
     rw [sinh_eq] at h
     rw [← id]
     calc
       exp (-t) = x * exp (-t) * (2*t) := by unfold t; field_simp
       _ ≤ x * exp (-t) * (exp t - exp (-t)) :=
-        mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+        mul_le_mul_of_nonneg_left (by linarith_grobner) (by positivity)
       _ = _ := by rw [mul_assoc, mul_sub (exp (-t)), ← exp_add, neg_add_cancel, exp_zero, sq]
   have h2 := pow_le_pow_left₀ (exp_pos _).le h' 2
   rw [id, mul_pow] at h2
@@ -172,7 +173,7 @@ theorem radial_of_convex (hz : ∀ x ≤ 0, F x = 0) (hF : ConvexOn ℝ univ F)
   have k := hG.monotoneOn_deriv (fun x _ => (cost_diff x).sub (df x)) trivial trivial
     (exp_le_exp.mpr hab)
   rw [r, r] at k
-  linarith [mono_d hab]
+  linarith_grobner [mono_d hab]
 
 end
 

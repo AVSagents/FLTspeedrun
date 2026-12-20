@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.Polar
 public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -12,7 +13,7 @@ open scoped Classical
 
 theorem Angle.mem_leaf_of_double (a : Angle) {D : Band} {r : ℝ} (h : 2*r ∈ D) : r ∈ a.leaf D := by
   rw [Band.mem_iff, leaf_lo, leaf_hi]
-  constructor <;> linarith [h.1, h.2, mul_pos a.pos D.pos, mul_pos a.pos D.hi_pos]
+  constructor <;> linarith_grobner [h.1, h.2, mul_pos a.pos D.pos, mul_pos a.pos D.hi_pos]
 
 namespace Echo
 
@@ -54,7 +55,7 @@ theorem le_depth (r : ℝ) : profile D κ E p r ≤ depth D p := by
   have hr : 0 < r := pos_of_mul_pos_right (E.mem_pos h.1) zero_lt_two.le
   rw [depth, div_mul_div_comm, div_le_div_iff₀ hr (mul_pos D.pos hp)]
   have := logp_pos p
-  linear_combination log p.val * (le_div_iff₀ (mul_pos hk hp)).mp h.2.1
+  linear_combination (norm := grind only) log p.val * (le_div_iff₀ (mul_pos hk hp)).mp h.2.1
 
 theorem le_old (a : Angle) (r : ℝ) : profile D κ E p r ≤ (a.leaf E).up 0 (depth D p) r := by
   by_cases h : r ∈ a.leaf E
@@ -91,7 +92,7 @@ private theorem rescale (u : ℝ) :
       if p.val*(κ*u) ∈ E ∧ u ∈ D then log p.val / p.val * (2 * u⁻¹) else 0 := by
   have := p_pos p
   rw [profile, show 2*(κ*p.val/2*u)/(κ*p.val) = u by field_simp,
-    show 2*(κ*p.val/2*u) = p.val*(κ*u) by ring]
+    show 2*(κ*p.val/2*u) = p.val*(κ*u) by grind only]
   grind
 
 /-- Collect echoes over rational primes by testing each frequency. -/
@@ -172,12 +173,12 @@ theorem Clear.sum_amount (h : Clear u ε) {κ : ℝ} (hk : 0 < κ) (E : Band)
   intro t ht
   let x := log E.lo - (log κ + log t)
   let y := log E.hi - (log κ + log t)
-  have he : y-x = E.len := by rw [E.len_eq]; dsimp [x,y]; ring
+  have he : y-x = E.len := by rw [E.len_eq]; dsimp [x,y]; grind only
   have ht0 := D.mem_pos ht
   rw [log_div E.pos.ne' hk.ne'] at hlo hhi
   rw [E.len_eq] at hhi
-  have hx : u ≤ x := by dsimp [x]; linarith [log_le_log ht0 ht.2.le]
-  have hy : y ≤ w := by dsimp [y]; linarith [log_le_log D.pos ht.1]
+  have hx : u ≤ x := by dsimp [x]; linarith_grobner [log_le_log ht0 ht.2.le]
+  have hy : y ≤ w := by dsimp [y]; linarith_grobner [log_le_log D.pos ht.1]
   rw [show ((primes u w).filter (fun p => p.val * (κ*t) ∈ E)) = primes x y by
     ext p
     rw [Finset.mem_filter, mem_log p hk ht0, mem_primes, mem_primes]
@@ -206,7 +207,7 @@ theorem Regular.sum_rebate {S : State s q A} {g : Rate} {δ : ℝ}
     4 * s.band.width * (s.band.len - ε) * S.h ≤
       ∑ p ∈ Echo.primes u w, S.rebate p := by
   let m := (s.band.len - ε) * (2 * s.band.width)
-  rw [show 4 * s.band.width * (s.band.len - ε) * S.h = 2 * (S.h * m) by dsimp [m]; ring]
+  rw [show 4 * s.band.width * (s.band.len - ε) * S.h = 2 * (S.h * m) by dsimp [m]; grind only]
   simp only [rebate, ← Finset.mul_sum]
   apply mul_le_mul_of_nonneg_left _ (by norm_num)
   rw [h, Finset.expect_mul, ← Finset.expect_sum_comm]

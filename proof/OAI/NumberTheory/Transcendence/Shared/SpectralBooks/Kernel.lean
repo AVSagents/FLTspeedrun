@@ -88,7 +88,7 @@ private theorem poleEmbed_mul (rev : Bool) (k l : ℕ) (P Q : Polynomial ℤ) :
   cases rev
   · simp [poleEmbed]
   · simp only [poleEmbed, ite_true, pow_add, map_mul, Nat.cast_add, neg_add, T_add]
-    ring
+    grind only
 
 /-- Coefficientwise approximation of the order-`k` pole with numerator `c`.
 The polynomial witnesses use the ordinary variable even in the reverse chart. -/
@@ -135,7 +135,7 @@ private theorem PoleApprox.clear {rev : Bool} {a : ℤ} {p : ℕ → LaurentPoly
       simp only [hP, poleEmbed, ite_true, map_mul, map_pow, map_sub, map_one, map_neg,
         Polynomial.toLaurent_X, invert_T, Nat.cast_add, neg_add, T_add, ht, pow_add,
         ← he, mul_pow]
-      ring
+      grind only
   · filter_upwards [(eventually_all_finset (Finset.antidiagonal n)).mpr
         (fun (t : ℕ × ℕ) _ ↦ cp t.2)] with N hN
     rw [Polynomial.coeff_mul]
@@ -146,7 +146,7 @@ private theorem PoleApprox.clear {rev : Bool} {a : ℤ} {p : ℕ → LaurentPoly
     rw [hN t ht, ← Polynomial.coeff_coe]
     simp only [Polynomial.coe_pow, Polynomial.coe_sub, Polynomial.coe_one, Polynomial.coe_X,
       forwardKernel]
-    ring
+    grind only
 
 private theorem coeff_toLaurent_nat (P : Polynomial ℤ) (n : ℕ) :
     P.toLaurent.coeff n = P.coeff n := by
@@ -181,7 +181,7 @@ private theorem reverse_kernelNumerator (i j : ℕ) :
   have hsign : (-1 : ℤ)^i * (-1)^i = 1 := by rw [← mul_pow]; simp
   unfold kernelNumerator
   rw [add_comm j i, ← Nat.choose_symm_add (a := i) (b := j), pow_succ, pow_add]
-  linear_combination ((-1 : ℤ)^j * ((i+j).choose i : ℤ)) * hsign
+  linear_combination (norm := grind only) ((-1 : ℤ)^j * ((i+j).choose i : ℤ)) * hsign
 
 /-- Both orientations of the finite-mode contraction approximate the pole
 of order `i+j+1` and numerator `kernelNumerator i j`. -/
@@ -348,7 +348,7 @@ theorem coeff_clear_pow_multiplier (f : LaurentPolynomial ℤ) (L : ℕ) (s : �
     rw [← neg_one_mul (T 1 : LaurentPolynomial ℤ), mul_pow]
     simp only [multiplier, map_mul, map_pow, map_neg, map_one, map_natCast, T_pow,
       mul_one, one_pow]
-    ring
+    grind only
   rw [h, mul_assoc]
   change (AddMonoidAlgebra.single 0 (multiplier L a) * (AddMonoidAlgebra.single (a:ℤ) 1 * f)).coeff
     s = _

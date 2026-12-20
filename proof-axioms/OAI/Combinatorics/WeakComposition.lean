@@ -5,6 +5,7 @@ public import Mathlib.Data.Fin.Tuple.NatAntidiagonal
 public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
 
 import Mathlib.Tactic.LinearCombination
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -80,7 +81,7 @@ lemma expect_more [NeZero n] (F : WeakComposition n (d+1) → ℝ) :
   simp [sum_val_add_one] at hc
   rw [Fintype.expect_eq_sum_div_card, Fintype.expect_eq_sum_div_card, sum_more, ← mul_div_assoc]
   rw [div_eq_div_iff (by positivity) (by positivity)]
-  linear_combination - (∑ k, F k) * hc
+  linear_combination (norm := grind only) - (∑ k, F k) * hc
 
 lemma expect_step (d : ℕ) (i : Fin n) (F G : ℕ → ℝ)
     (h : ∀ k : ℕ, (k+1 : ℝ) * (F (k+1) - F k) = G k) :
@@ -116,7 +117,7 @@ lemma expect_val (d : ℕ) (i : Fin n) : 𝔼 k : WeakComposition n d, (k.val i 
     · rw [expect_add_distrib, ih, Fintype.expect_const]
       push_cast
       field_simp
-    · intro k; push_cast; ring
+    · intro k; push_cast; grind only
 
 /-- The second moment of one part of a uniform weak composition. -/
 lemma expect_sq (d : ℕ) (i : Fin n) :
@@ -131,8 +132,8 @@ lemma expect_sq (d : ℕ) (i : Fin n) :
         expect_val, Fintype.expect_const, ih]
       push_cast
       field_simp
-      ring
-    · intro k; push_cast; ring
+      grind only
+    · intro k; push_cast; grind only
 
 /-- The second moment is at most `μ + 2 μ²`, where `μ = d / n`. -/
 lemma expect_sq_le (d : ℕ) (i : Fin n) :
@@ -140,7 +141,7 @@ lemma expect_sq_le (d : ℕ) (i : Fin n) :
   have hn : (0 : ℝ) < n := Nat.cast_pos.mpr i.pos
   rw [expect_sq]
   field_simp
-  nlinarith [show (0 : ℝ) ≤ d * n by positivity]
+  nlinarith_grobner [show (0 : ℝ) ≤ d * n by positivity]
 
 lemma harmonic_sub_le (d : ℕ) (i : Fin n) :
     (harmonic (d+n) : ℝ) - harmonic n ≤ 𝔼 k : WeakComposition n d, (harmonic (k.val i) : ℝ) := by
@@ -153,7 +154,7 @@ lemma harmonic_sub_le (d : ℕ) (i : Fin n) :
     · rw [Fintype.expect_const, Nat.succ_add, harmonic_succ]
       push_cast
       rw [add_sub_right_comm, ← one_div]
-      exact add_le_add ih (one_div_le_one_div_of_le (by positivity) (by linarith))
+      exact add_le_add ih (one_div_le_one_div_of_le (by positivity) (by linarith_grobner))
     · intro k
       rw [harmonic_succ]
       push_cast
@@ -176,19 +177,19 @@ private lemma expect_fee (d : ℕ) (i : Fin n) :
         ih, Nat.succ_add, harmonic_succ]
       push_cast
       field_simp
-      ring
+      grind only
     · intro k
       unfold fee
       rw [harmonic_succ]
       push_cast
       field_simp
-      ring
+      grind only
 
 lemma expect_mul_harmonic_le (d : ℕ) (i : Fin n) :
     𝔼 k : WeakComposition n d, (k.val i : ℝ) * harmonic (k.val i) ≤
       (d / n) * (log (d / n + 1) + 1) := by
   have h (x : ℕ) : (x : ℝ) * harmonic x = fee x - harmonic x + x := by
-    unfold fee; ring
+    unfold fee; grind only
   simp_rw [h]
   rw [expect_add_distrib, expect_sub_distrib, expect_fee, expect_val]
   have hn : (0 : ℝ) < n := Nat.cast_pos.mpr i.pos
@@ -198,8 +199,8 @@ lemma expect_mul_harmonic_le (d : ℕ) (i : Fin n) :
     rw [eulerMascheroniSeq', eulerMascheroniSeq', ite_eq_right hn', ite_eq_right i.pos.ne'] at A
     push_cast at A
     rw [div_add_one hn.ne', log_div (by positivity) hn.ne']
-    linear_combination A
-  linear_combination harmonic_sub_le d i + ((d : ℝ) / n) * hH
+    linear_combination (norm := grind only) A
+  linear_combination (norm := grind only) harmonic_sub_le d i + ((d : ℝ) / n) * hH
 
 /-- Bound the expectation of `k log k` for one part of a uniform weak composition. -/
 lemma expect_mul_log_le (d : ℕ) (i : Fin n) :

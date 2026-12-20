@@ -99,7 +99,7 @@ lemma expect_derivative_bound (hm : 0 < m) (hn : n ≤ 2*m) (i : ι)
       mul_le_mul (by exact_mod_cast hn)
         ((abs_sub ..).trans (add_le_add (hf _ (hx' _ (by omega))) (hf _ (hx' _ le_rfl))))
         (by positivity) (by positivity)
-    _ = _ := by ring
+    _ = _ := by grobner
 
 end Telescoping
 

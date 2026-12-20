@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Rate
+import OAI.Arithmetic
 
 namespace OAI.NumberTheory.Beal.Rate.Ladder
 
@@ -42,7 +43,7 @@ theorem L_add (i j) : L s (i+j) = L s i * L s j := by
 theorem L_one_big : 10^30 ≤ L s 1 := by
   rw [L, Int.cast_one, one_mul]
   have h := step_big s
-  nlinarith [quadratic_le_exp_of_nonneg (show 0 ≤ step s by linarith)]
+  nlinarith_grobner [quadratic_le_exp_of_nonneg (show 0 ≤ step s by linarith_grobner)]
 
 theorem L_gap {i j} (h : i < j) : 2 * L s i ≤ L s j := by
   refine le_trans ?_ ((L_strictMono s).monotone (show 1 + i ≤ j by omega))

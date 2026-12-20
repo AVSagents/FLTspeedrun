@@ -232,7 +232,7 @@ theorem score_scale (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (i : D) (t :
 
 theorem level_scale (u : P.Noise) : (P.scale g d hd).level (g*h) T u = g * P.level h T u := by
   rcases u with ⟨i, j, a⟩
-  cases j using Fin.lastCases <;> simp [level] <;> split <;> ring
+  cases j using Fin.lastCases <;> simp [level] <;> split <;> grobner
 
 variable [Fintype J] [Fintype D] (live : Bool) (b : ℝ)
 

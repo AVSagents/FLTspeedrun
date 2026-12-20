@@ -86,7 +86,7 @@ public theorem tends_error [Fintype D] [Fintype J] (lower : Bool) :
     simpa using tendsto_finsetSum Finset.univ (fun j _ => h j)
   refine zero _ fun _ => zero _ fun i => zero _ fun j => ?_
   have e : S.γ i j.castSucc - S.η i j = S.δ i + (P.win i).slope v κ := by
-    unfold γ η; ring
+    unfold γ η; grobner
   simp_rw [slotErr, sent_core]
   simpa only [mul_zero, Trajectory.target, e, target, path, band, core, ↓reduceIte,
     Fin.lastCases_castSucc] using

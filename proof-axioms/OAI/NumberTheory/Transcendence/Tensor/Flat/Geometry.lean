@@ -217,7 +217,7 @@ lemma projection (v g z : Plane) :
   rw [← real_inner_self_eq_norm_sq]
   simp only [PiLp.inner_apply, orth, Fin.sum_univ_two, Real.inner_apply]
   simp
-  ring
+  grobner
 
 lemma frame {z : Plane} (hs : s.Nonempty) (hz : z ∉ s)
     (hm : ∀ v ∈ s, ‖v‖ ≤ ‖z‖) : ∃ k : Frame s, k.start < 0 ∧ k.x 0 = z := by

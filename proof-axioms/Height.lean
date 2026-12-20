@@ -6,6 +6,7 @@ and exploit the stronger order hypotheses available in Fermat's equation.
 import Mathlib.Data.Nat.Factorization.Basic
 import OAI.NumberTheory.Beal.Cyclic.FiberGlobal
 import Mathlib.Analysis.Complex.ExponentialBounds
+import OAI.Arithmetic
 
 noncomputable section
 set_option autoImplicit false
@@ -18,12 +19,12 @@ private lemma expense_two : expense ≤ 2.283 := by
   have h := log_le_sub_one_of_pos (show (0:ℝ) < 4.001 / 2^2 by norm_num)
   rw [log_div (by positivity) (by positivity), log_pow] at h
   norm_num [expense, budget, q, max_def] at *
-  split <;> linarith only [h, log_two_lt_d9]
+  split <;> linarith_grobner only [h, log_two_lt_d9]
 
 private lemma gain : 2 * 0.5507 ≤ unitGain true + unitGain false := by
   have he : 0.84089 ≤ exp (-(log 2 / 2) / 2) := by
     apply (pow_le_pow_iff_left₀ (by norm_num) (exp_pos _).le (by decide : 4 ≠ 0)).mp
-    rw [← exp_nat_mul, show ((4:ℕ):ℝ) * (-(log 2/2)/2) = -log 2 by push_cast; ring,
+    rw [← exp_nat_mul, show ((4:ℕ):ℝ) * (-(log 2/2)/2) = -log 2 by push_cast; grobner,
         exp_neg, exp_log (by norm_num)]
     norm_num
   have h := le_sqrt_of_sq_le (show (1.38563:ℝ)^2 ≤ 2 * (4/5*(2-4/5)) by norm_num)
@@ -60,7 +61,7 @@ private lemma pays_int (p : Nat.Primes) (pos : 0 < U) {X : ℤ} (absEq : X.natAb
   refine ⟨Nat.cast_nonneg _, one, ?_⟩
   rcases full with e | large
   · simpa [e] using (JBound.intCast X).exact one.val
-  · exact one.mono (by push_cast at large; linarith)
+  · exact one.mono (by push_cast at large; linarith_grobner)
 
 /-- At a putative large solution the square construction charges at most
 half the log height plus a constant, against the stronger local slope. -/
@@ -101,7 +102,7 @@ theorem fermat_bound (global : Global Shape.Local)
     have hy : Y ≠ 0 := neg_ne_zero.mpr (Int.ofNat_ne_zero.mpr hv.ne')
     have hxy : X ≠ Y := sub_ne_zero.mp (diff.symm ▸ Int.ofNat_ne_zero.mpr tp.ne')
     refine global X Y q _ _ hy hxy one_lt_q le_rfl net.fin ?_ ?_
-      (by linarith only [low, log_two_gt_d9])
+      (by linarith_grobner only [low, log_two_gt_d9])
     · have norm (z : ℤ) : ‖(z:ℂ)‖ = z.natAbs := by simp
       rwa [norm, norm, absX, absY]
     · intro p
@@ -113,6 +114,6 @@ theorem fermat_bound (global : Global Shape.Local)
         exact .natCast tp.ne'
       exact ⟨inp.primitive, fun r hr => inp.gain gain hr⟩
   -- The slope difference 0.5507 − 1/2 already absorbs the losses at T = 2^75.
-  linarith only [estimate, expense_two, low, log_two_gt_d9]
+  linarith_grobner only [estimate, expense_two, low, log_two_gt_d9]
 
 end OAI.NumberTheory.Beal.Cyclic.Fiber

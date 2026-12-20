@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Replaces a limit in the joint splitting argument by descent through a fixed positive decrement, exchanges finite sums, and pairs n with -(n+1) in the floor bins."
+  "summary": "Adds variants of linarith and nlinarith that close the final polynomial identity differently, used where they give smaller proof terms."
 }

@@ -108,7 +108,7 @@ private lemma extension [Finite S] [Nonempty S] (p : Price K S) (a b : S) (t : I
       rw [Price.d_pull, Price.d_pull]
       exact add_le_add (mul_le_mul_of_nonneg_left (hd ..) (sub_nonneg.mpr t.2.2))
         (mul_le_mul_of_nonneg_left (hd ..) t.2.1)
-    _ = M := by ring
+    _ = M := by grobner
 
 private lemma finiteRequests [Finite S] [Nonempty S] (p : Price K S) {M : ℝ}
     (hd : ∀ x y, p.d x y ≤ M) (s : Finset (Term S)) :

@@ -5,6 +5,7 @@ public import OAI.NumberTheory.Beal.Sensor.PowerSensors
 public import OAI.NumberTheory.Beal.PowerPrice.Zoom
 import OAI.NumberTheory.Beal.WeightedSum
 import OAI.NumberTheory.Beal.Packet.Laws
+import OAI.Arithmetic
 noncomputable section
 
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
@@ -110,7 +111,7 @@ private lemma slotNoise (σ : F →+* ℂ) (i : D) (j : Fin (N+1)) :
     change _ ≤ prob (P.base i) j * mass w τ
     apply le_of_eq
     rw [hs, mass, ← mul_div_assoc, mul_div_right_comm, ← hr]
-    ring
+    grind only
 
 public lemma rms_rig (h T : ℝ) : (P.rig e h T true b).RMS e P.radius := by
   refine ⟨fun σ i => mass (P.win i) σ, ?_, fun i => (mean_mass _).le⟩
@@ -132,7 +133,7 @@ private lemma entropy_trunc (B : Band) (N : ℕ) :
   change log (1-q) + q * log q / (1-q) ≤ _
   induction N with
   | zero =>
-    simpa [prob] using add_nonpos (log_nonpos hp.le (by linarith))
+    simpa [prob] using add_nonpos (log_nonpos hp.le (by linarith_grobner))
       (div_nonpos_of_nonpos_of_nonneg
         (mul_nonpos_of_nonneg_of_nonpos hq.le (log_nonpos hq.le hq'.le)) hp.le)
   | succ N ih =>
@@ -141,7 +142,7 @@ private lemma entropy_trunc (B : Band) (N : ℕ) :
       mul_add, sum_add_distrib]
     rw [← sum_mul, sum_prob]
     simp only [← show q = ratio B from rfl]
-    linear_combination (norm := (apply le_of_eq; field_simp; ring)) q * ih
+    linear_combination (norm := (apply le_of_eq; field_simp; grind only)) q * ih
 
 section
 variable [Finite X]
@@ -153,7 +154,7 @@ public lemma shift (h T κ α : ℝ) (σ : K →+* ℂ) :
       P.score h T (P.discount κ) (P.beta κ α σ) := by
   funext i t
   simp only [PowerPrice.shift, score, radius, beta, discount, Pi.zero_apply]
-  split <;> ring
+  split <;> grind only
 
 private lemma sensor_balance (B : Band) (N : ℕ) (c d : ℝ) {κ : ℝ} (hk : 0 < κ) (α : ℝ) :
     κ * PowerPrice.rate α -
@@ -165,7 +166,7 @@ private lemma sensor_balance (B : Band) (N : ℕ) (c d : ℝ) {κ : ℝ} (hk : 0
   simp only [mul_add, mul_sub, ← mul_div_assoc, sum_add_distrib, sum_sub_distrib,
     ← sum_mul, ← sum_div, sum_prob]
   unfold psi PowerPrice.rate
-  linear_combination (entropy_trunc B N) / 2
+  linear_combination (norm := grind only) (entropy_trunc B N) / 2
 
 end
 variable [Fintype D]
@@ -199,7 +200,7 @@ private lemma balance (σ : K →+* ℂ) {κ : ℝ} (hk : 0 < κ) (α : ℝ) :
   refine (mul_le_mul_of_nonneg_left
     (sensor_balance (P.base i) N (P.win i).rms (log ‖σ (P.win i).d‖) hk α)
     (P.weight_pos i).le).trans_eq ?_
-  ring
+  grind only
 
 open Filter Topology
 
@@ -220,6 +221,6 @@ public lemma payable {V : Finset (FinPlace K)} (hc : P.Covered V)
   rw [expect_sub_distrib, Fintype.expect_const, expect_add_distrib, Fintype.expect_const] at hb
   specialize h α
   simp_rw [mul_add, sum_add_distrib, P.dues_eq hc, expect_sub_distrib, Fintype.expect_const] at h
-  linear_combination hb + h
+  linear_combination (norm := grind only) hb + h
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux

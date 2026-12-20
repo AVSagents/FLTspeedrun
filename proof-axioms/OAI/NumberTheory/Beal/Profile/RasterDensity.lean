@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Profile.RasterExpression
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -413,7 +414,7 @@ lemma cert_tent (hs : 0 < s) : ∃ P : L.Screen I S, Cert a (line a b s ⊓ line
       grind [bend, Pi.inf_apply, sup_inf_left]
     rw [be, bend_line, bend_line]
     exact ⟨_, ((Rep.atom hk').sup (.atom (add_pos hs hk'))).inf
-      ((Rep.atom hk').sup (.atom (show 0 < -s + k by linarith)))⟩
+      ((Rep.atom hk').sup (.atom (show 0 < -s + k by linarith_grobner)))⟩
 
 omit [Bose] in
 lemma local_tent (hf : Radial a f) (hf' : LowerSemicontinuous f)

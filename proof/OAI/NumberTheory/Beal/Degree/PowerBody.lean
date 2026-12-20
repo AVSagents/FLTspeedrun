@@ -283,7 +283,7 @@ theorem slide_power_scl {s₀ s₁ sm t : ℝ} {a₀ a₁ am : Plane} (hs : sm =
     (Leg.gen_power_smul_card (int h₁)) (Leg.gen_power_smul_card (int hm)) ?_
   intro i
   simp only [c, map_pow, L.av_scl, log_pow, log_exp, hs]
-  ring
+  grobner
 
 /-- Sending powers, frame form. -/
 theorem wire_power [Costs] {v : X → Y} {s : ℝ} (hv : ∀ x y, v x = v y → f x = f y)

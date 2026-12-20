@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Multiplexing
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
+import OAI.Arithmetic
 
 /-!
 # Limiting regions for noise
@@ -45,7 +46,7 @@ theorem lead_succ (n : ℕ) (r : ℝ) : lead B (n+1) r - lead B n r = (bandAt B 
   have e : rate B (n+1) = rate B n + (bandAt B n).hi := by
     rw [rate, lo_succ, rate, h]
     field_simp
-    ring
+    grind only
   grind [lead, add_div]
 
 variable {N : ℕ}
@@ -116,7 +117,7 @@ theorem integral_region_inv (j : Fin (N+1)) :
       logHaar_integral_Ioi_inv (bandAt _ _).pos, bandAt_lo, inv_div, mul_one]
   · rw [Band.integral_inv, Band.width, ← lo_succ, one_div, one_div,
       bandAt_lo, bandAt_lo, inv_div, inv_div, pow_succ]
-    ring
+    grind only
 
 end
 
@@ -164,7 +165,7 @@ private theorem eventually_nonneg {a : ℝ} (ha : 0 < a) (b : ℝ) :
 private theorem eventually_affine {a a' : ℝ} (ha : a < a') (b b' : ℝ) :
     ∀ᶠ T in atTop, a * (z.h*T) + b ≤ a' * (z.h*T) + b' := by
   filter_upwards [z.eventually_step (sub_pos.mpr ha) (b-b')] with T h
-  linarith
+  linarith_grobner
 
 private theorem eventually_quadratic {a : ℝ} (ha : 0 < a) (b c : ℝ) :
     ∀ᶠ T in atTop, b * (z.h*T) + c ≤ a * (z.h*T^2) := by
@@ -172,7 +173,7 @@ private theorem eventually_quadratic {a : ℝ} (ha : 0 < a) (b c : ℝ) :
     (tendsto_id.const_mul_atTop ha).eventually (eventually_ge_atTop (b+1))] with T h h'
   change b + 1 ≤ a * T at h'
   rw [one_mul, max_le_iff] at h
-  linarith [mul_le_mul_of_nonneg_right h' h.2]
+  linarith_grobner [mul_le_mul_of_nonneg_right h' h.2]
 
 theorem eventually_curve (γ : Fin (N+1) → ℝ) : ∀ᶠ T in atTop, (z.curve γ T).Valid := by
   have hl : ∀ᶠ T in atTop, ∀ j, 0 ≤ (z.curve γ T).level j := by
@@ -204,13 +205,13 @@ theorem curve_line (T : ℝ) (j : Fin (N+1)) (r : ℝ) :
     (z.curve γ T).line j r =
       (z.off + lead z.B j.val r) * (z.h*T) + (z.top j + γ j / r) := by
   simp only [curve, Curve.line, lead]
-  ring
+  grind only
 
 theorem port_line (d T : ℝ) (j : Fin N) (r : ℝ) :
     (z.port d σ T).line j r =
       (d + lead z.B j.val r) * (z.h*T) + σ j / r := by
   simp only [port, Port.line, lead]
-  ring
+  grind only
 
 theorem line_gap (d T : ℝ) (j : Fin N) (r : ℝ) :
     (z.curve γ T).line j.castSucc r - (z.port d σ T).line j r =
@@ -320,13 +321,13 @@ private theorem eventually_tail :
   refine ((z.curve γ T).cap_le_line r j.succ).trans ?_
   rw [curve_line, port_line]
   have hdiv : (bandAt z.B j.val).hi / r ≤ 1 / 2 :=
-    (div_le_iff₀ (z.B.pos.trans_le hb)).mpr (by linarith)
+    (div_le_iff₀ (z.B.pos.trans_le hb)).mpr (by linarith_grobner)
   have hgap : lead z.B j.succ.val r - lead z.B j.val r ≤ -(1 / 2) := by
     rw [Fin.val_succ, lead_succ]
-    linarith
+    linarith_grobner
   have hb' := z.div_bound hb (γ j.succ - σ j)
   rw [sub_div] at hb'
-  linarith [mul_le_mul_of_nonneg_right hgap (mul_nonneg z.pos.le hT)]
+  linarith_grobner [mul_le_mul_of_nonneg_right hgap (mul_nonneg z.pos.le hT)]
 
 private theorem eventually_bounded :
     ∃ f : ℝ → ℝ, Window 0 f ∧ ∀ᶠ T in atTop,
@@ -460,7 +461,7 @@ theorem tends_reduction :
   rw [integral_finsetSum, Finset.sum_div]
   · refine Finset.sum_congr rfl fun j _ => ?_
     rw [integral_indicator (hm _), integral_const_mul, integral_region_inv]
-    ring
+    grind only
   · intro j _
     exact (integrable_indicator_iff (hm _)).mpr
       (((logHaar_integrableOn_Ici_inv z.B.pos).mono_set (region_subset ..)).const_mul _)

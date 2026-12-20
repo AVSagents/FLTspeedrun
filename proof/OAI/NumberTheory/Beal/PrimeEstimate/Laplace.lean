@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.LSeries.SumCoeff
 import Mathlib.Analysis.Calculus.ParametricIntegral
+import OAI.Arithmetic
 
 /-! # Laplace transforms used for PNT
 
@@ -50,10 +51,10 @@ lemma Growth.norm_lap (h : Growth f a C) (hs : a < s.re) : ‖lap f s‖ ≤ C /
 lemma Growth.differentiable (h : Growth f a C) (hs : a < s.re) : DifferentiableAt ℂ (lap f) s := by
   have hm := h.meas
   let b := (s.re-a)/4
-  have hb : 0 < b := by unfold b; linarith
+  have hb : 0 < b := by unfold b; linarith_grobner
   have hn : {z : ℂ | a + 2*b < z.re} ∈ nhds s :=
     (isOpen_lt continuous_const continuous_re).mem_nhds
-      (show a + 2*b < s.re by unfold b; linarith)
+      (show a + 2*b < s.re by unfold b; linarith_grobner)
   refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
     (F := fun z x => (f x : ℂ) * exp (-z*x)) hn
     (Eventually.of_forall fun _ => ?_) (h.integrable hs)
@@ -68,12 +69,12 @@ lemma Growth.differentiable (h : Growth f a C) (hs : a < s.re) : DifferentiableA
     have hc := h.nonneg
     rw [norm_mul, norm_neg, norm_real, Real.norm_of_nonneg hx.le]
     have hx' : x ≤ b⁻¹ * Real.exp (b*x) :=
-      (le_inv_mul_iff₀ hb).mpr (by linarith [Real.add_one_le_exp (b*x)])
+      (le_inv_mul_iff₀ hb).mpr (by linarith_grobner [Real.add_one_le_exp (b*x)])
     calc
       _ ≤ (C * Real.exp ((a-z.re)*x)) * (b⁻¹ * Real.exp (b*x)) :=
         mul_le_mul (h.bound_mul z x hx.le) hx' hx.le (by positivity)
-      _ = C/b * Real.exp ((a-z.re+b)*x) := by rw [add_mul, Real.exp_add]; ring
-      _ ≤ C/b * Real.exp (-b*x) := by gcongr; linarith
+      _ = C/b * Real.exp ((a-z.re+b)*x) := by rw [add_mul, Real.exp_add]; grobner
+      _ ≤ C/b * Real.exp (-b*x) := by gcongr; linarith_grobner
   · refine Eventually.of_forall fun x z _ => ?_
     simpa [← mul_assoc] using (((hasDerivAt_id' z).neg.mul_const (x : ℂ)).cexp.const_mul (f x : ℂ))
 
@@ -90,7 +91,7 @@ lemma lap_sub_exp (hf : Growth f 1 C) (hs : 1 < s.re) :
     have he (x : ℝ) : (Real.exp x : ℂ) * exp (-s * x) = exp ((1-s)*x) := by
       rw [ofReal_exp, ← exp_add]
       congr 1
-      ring
+      grobner
     simp_rw [lap, he]
     rw [integral_exp_mul_complex_Ioi (by simpa using hs), ← neg_sub s 1]
     simp only [ofReal_zero, mul_zero, exp_zero, neg_div_neg_eq]
@@ -110,12 +111,12 @@ lemma lseries_lap (c : ℕ → ℝ) (hc : ∀ n, 0 ≤ c n) (hf : Growth f 1 C)
     rw [abs_of_pos (Real.exp_pos _), real_smul, he, ofReal_sum, mul_left_comm,
       cpow_def_of_ne_zero (ofReal_ne_zero.mpr (Real.exp_pos x).ne'),
       ← ofReal_log (Real.exp_pos x).le, Real.log_exp, ofReal_exp, ← exp_add]
-    rw [show (x : ℂ) + (x : ℂ)* -(s+1) = -s*x by ring]
+    rw [show (x : ℂ) + (x : ℂ)* -(s+1) = -s*x by grobner]
   · refine isBigO_iff.mpr ⟨C, ?_⟩
     filter_upwards [eventually_ge_atTop 1] with n hn
     have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
     have h := hf.bound _ (Real.log_nonneg hn')
-    rw [he,one_mul,Real.exp_log (by linarith), Nat.floor_natCast] at h
+    rw [he,one_mul,Real.exp_log (by linarith_grobner), Nat.floor_natCast] at h
     simpa [Real.norm_eq_abs] using h
 
 end OAI.NumberTheory.Beal.PrimeEstimate

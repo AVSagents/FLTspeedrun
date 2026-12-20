@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Displacement
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -324,7 +325,7 @@ lemma expense (q : Price K (Sites ι r b)) :
   rw [scaffold, Raw.pi_obj, q.prod, Fintype.sum_prod_type]
   change (∑ c, ∑ _ : Fin (r.side * J ι r b), q.width (span b c)) = _
   simp only [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_mul, ← mul_sum]
-  ring
+  grobner
   exact fun _ _ => Raw.label_ne _ _ _
 
 lemma expense_le (q : Price K (Sites ι r b))
@@ -379,7 +380,7 @@ lemma rough [Nonempty ι] {B' : Type} (f : Boundary ι r → B') (p : Price K B'
     calc
       _ ≤ J ι r b * (r.side * ∑ _ : Cell ι r, p.width f) := by
         gcongr with c; exact hw c
-      _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul, budget, Nat.cast_mul]; ring
+      _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul, budget, Nat.cast_mul]; grobner
   · intro i W
     rw [Price.pull_apply, Device.place, Obj.map_map]
     exact Price.colocate p W (f a)
@@ -452,7 +453,7 @@ lemma Near.pins_bound {p : Price K (Boundary ι r)} (h : c.Near p) (i) :
       refine (sub_le_iff_le_add'.mp (abs_le.mp (h.pairs _ _)).2).trans ?_
       exact add_le_add (ref_pins c.v i z)
         (pow_le_pow_of_le_one r.hpos.le r.h_le (by decide : 2 ≤ 3))
-    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; ring
+    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; grobner
 
 lemma Near.close {q : Price K (Sites ι r b)} (h : c.Near (q.pull Sum.inl))
     (low : q (scaffold K ι r b).obj ≤
@@ -516,7 +517,7 @@ lemma Smooth.sum (e : p.d = dist) {l m n : ℕ} {f g : Mesh ι X}
     refine (sum_le_sum (fun x _ =>
       Geodesic.chord p e (stencil u x) (stencil v x) halfTime T)).trans ?_
     rw [sum_add_distrib, ← mul_sum, ← mul_sum, coe_halfTime]
-    linarith only [hu, hv]
+    linarith_grobner only [hu, hv]
 
 omit [MetricSpace X] [Space X] in
 lemma boundary_fill (b) (A : Boundary ι r → X) (g : Mesh ι X) :
@@ -547,6 +548,6 @@ lemma Smooth.expense (e : p.d = dist) {A : Boundary ι r → X} {g} (h : Smooth 
     rw [eq]
     refine (Geodesic.chord p e ..).trans ?_
     rw [coe_halfTime]
-    linarith only [hu, hv]
+    linarith_grobner only [hu, hv]
 
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

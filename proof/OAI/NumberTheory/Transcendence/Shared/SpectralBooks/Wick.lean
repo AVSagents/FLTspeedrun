@@ -226,10 +226,10 @@ theorem wickSum_reverse (hac : ∀ x y, A x * C y + C y * A x = algebraMap k E (
       have hc := congrArg (l.length * ·) h
       rw [Nat.mul_succ] at hc
       rw [hc, pow_add]
-      ring
+      grobner
     · rw [mul_smul_comm, ← mul_assoc, smul_mul_assoc, smul_smul, smul_smul]
       congr 1
-      ring
+      grobner
 
 end
 
@@ -371,7 +371,7 @@ theorem creation_mul_creation (i j : Fin N) :
       simp [hi, hj, hval, hij, hji, herase i j]
     split
     · rw [wedgeSign_erase _ hi, wedgeSign_erase _ hj]
-      rcases lt_or_gt_of_ne hij with h | h <;> simp [h, not_lt.mpr h.le] <;> ring
+      rcases lt_or_gt_of_ne hij with h | h <;> simp [h, not_lt.mpr h.le] <;> grobner
     · simp
 
 /-- Two annihilations anticommute. -/

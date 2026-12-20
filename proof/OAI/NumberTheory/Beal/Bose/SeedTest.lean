@@ -337,7 +337,7 @@ private theorem fee_mean (hm : 1 < m) : (∑' z : Fin m, fee m (bit z)) / m = bi
     rw [tsum_fintype, Fin.sum_univ_succ]
     simp [fee, bit, bitFee, negMulLog]
     field_simp
-    ring
+    grobner
 
 private theorem fee_bound (hm : 1 < m) (hh : 0 ≤ h) :
     (Read.tap (up h) (fun _ => bit) : Test L.series I (fun _ => Fin m)).Bound ⊥

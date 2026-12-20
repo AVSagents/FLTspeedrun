@@ -4,6 +4,7 @@ public import OAI.NumberTheory.Beal.Bose.Gauss
 import OAI.NumberTheory.Beal.Bose.SeedTest
 import OAI.NumberTheory.Beal.PowerPrice.Zoom
 import OAI.NumberTheory.Beal.Gauss.LocalModel
+import OAI.Arithmetic
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
@@ -104,7 +105,7 @@ theorem compare {v'' : FinPlace K} {t' : ℝ} (ht' : 0 < t')
   have ub := le_of_tendsto' (tb.add (ta.add tc)) (b := boseCost h 1) fun j => by
     refine (add_le_add (hb j) (add_le_add (ha j) (hc j))).trans ?_
     simpa [← angular_pot _ _ one_pos h₂, ← angular_pot _ _ one_pos h₁] using pot_le _ _ _ one_pos
-  linarith [angular_pot L' h one_pos h₁, angular_pot L' h one_pos h₂]
+  linarith_grobner [angular_pot L' h one_pos h₁, angular_pot L' h one_pos h₂]
 
 end
 

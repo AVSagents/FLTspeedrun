@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.PrimeEstimate.Right
 import Mathlib.Analysis.Fourier.Convolution
 import Mathlib.Analysis.Fourier.Inversion
+import OAI.Arithmetic
 
 /-! # smoothed Perron on log scale, via Fourier inversion -/
 
@@ -38,7 +39,7 @@ private lemma weight_transform (f : ℝ → ℝ) (σ t : ℝ) : 𝓕 (weight f �
   · rw [indicator_of_mem h,indicator_of_mem h,mul_left_comm,← exp_add,mk_eq_add_mul_I]
     congr 2
     push_cast
-    ring
+    grobner
   · rw [indicator_of_notMem h,indicator_of_notMem h,mul_zero]
 
 private lemma weight_int_error (h : 1 < σ) : Integrable (weight error σ) :=
@@ -79,19 +80,19 @@ private lemma lap_one {s : ℂ} (hs : 0 < s.re) : lap (fun _ => 1) s = 1/s := by
     ofReal_zero,mul_zero,exp_zero,neg_div_neg_eq]
 
 private lemma transform (h : 1 < σ) (t : ℝ) : 𝓕 (u σ) t = kernel ⟨σ,2*π*t⟩ := by
-  have hs : 0 < (⟨σ,2*π*t⟩ : ℂ).re := (show 0 < σ by linarith)
+  have hs : 0 < (⟨σ,2*π*t⟩ : ℂ).re := (show 0 < σ by linarith_grobner)
   rw [u,Real.fourier_mul_convolution_eq (weight_int_error h) (weight_int_one h),
     weight_transform,weight_transform,kernel,D_lap h,lap_one hs]
   grind
 
 lemma norm_sq_mk (x y : ℝ) : ‖(⟨x,y⟩ : ℂ)‖ ^ 2 = x ^ 2 + y ^ 2 := by
   rw [← normSq_eq_norm_sq,normSq_apply]
-  ring
+  grobner
 
 lemma kernel_right (h : 1 < σ) (h₂ : σ ≤ 2) (v : ℝ) : ‖kernel ⟨σ,v⟩‖ ≤ (20/(σ-1)) / (1+v^2) := by
   rw [kernel,norm_div,norm_pow,norm_sq_mk]
-  exact div_le_div₀ (div_nonneg (by norm_num) (by linarith)) (D_bound h h₂) (by positivity)
-    (add_le_add (by nlinarith) le_rfl)
+  exact div_le_div₀ (div_nonneg (by norm_num) (by linarith_grobner)) (D_bound h h₂) (by positivity)
+    (add_le_add (by nlinarith_grobner) le_rfl)
 
 lemma line_cont (σ : ℝ) : Continuous (fun v : ℝ => (⟨σ,v⟩ : ℂ)) := by
   simp only [mk_eq_add_mul_I]
@@ -135,6 +136,6 @@ lemma inversion {x : ℝ} (hx : 0 < x) (h : 1 < σ) (h₂ : σ ≤ 2) :
   congr 2
   rw [Real.inner_apply,mk_eq_add_mul_I]
   push_cast
-  ring
+  grobner
 
 end OAI.NumberTheory.Beal.PrimeEstimate

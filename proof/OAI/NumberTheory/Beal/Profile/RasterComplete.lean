@@ -51,7 +51,7 @@ lemma defect (hf : Completion a f P) (hg : Completion a g R) : P.defect R = C (c
   refine Asymptotic.eq_of_forall_abs_sub_le_const fun ε hε => ?_
   let d := ε / 4
   have hd : 0 < d := by dsimp [d]; positivity
-  have he : d + d + d + d = ε := by dsimp [d]; ring
+  have he : d + d + d + d = ε := by dsimp [d]; grobner
   obtain ⟨f', P', cf, ff, ff', pf, pf'⟩ := hf.step d hd
   obtain ⟨g', R', cg, gg, gg', pg, pg'⟩ := hg.step d hd
   have cc {x y x' y' : ℝ → ℝ} (hx : Radial a x) (hy : Radial a y)

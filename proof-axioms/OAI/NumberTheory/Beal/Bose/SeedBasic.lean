@@ -4,6 +4,7 @@ public import Mathlib.RingTheory.RootsOfUnity.AlgebraicallyClosed
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Data.Nat.Prime.Defs
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -146,12 +147,12 @@ private theorem log_card_le (hb : 1 ≤ cutoff b) :
   rw [Nat.card_pi, Nat.cast_prod, log_prod (fun _ _ => Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
   refine le_trans (b := ∑ _ : Index b, 2 * d * d) (Finset.sum_le_sum fun i _ => ?_) ?_
   · rw [Nat.card_fin, q, Nat.cast_pow, log_pow, Nat.cast_add, Nat.cast_one]
-    exact mul_le_mul_of_nonneg (by change d + 1 ≤ 2 * d; linarith)
+    exact mul_le_mul_of_nonneg (by change d + 1 ≤ 2 * d; linarith_grobner)
       ((log_le_self (Nat.cast_nonneg _)).trans (by unfold d; exact_mod_cast i.property.le))
       (by positivity) hpos
   · rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
     exact (mul_le_mul_of_nonneg_right hc (by positivity : 0 ≤ 2*d*d)).trans_eq
-      (by change _ = 2 * d ^ 3; ring)
+      (by change _ = 2 * d ^ 3; grind only)
 
 theorem tends_log_card : Tendsto (fun b => log (Nat.card (Seed b)) / b) atTop (𝓝 0) := by
   have hu : Tendsto (fun b => 2 / (cutoff b : ℝ)) atTop (𝓝 0) :=
@@ -165,7 +166,7 @@ theorem tends_log_card : Tendsto (fun b => log (Nat.card (Seed b)) / b) atTop (�
     rw [div_le_div_iff₀ hb hd']
     have bound := (pow_le_pow_left₀ hd'.le (Nat.floor_le (sqrt_nonneg _)) 4).trans_eq
       (sqrt_sqrt_pow hb.le)
-    linear_combination (cutoff b : ℝ) * (log_card_le hd) + 2 * bound
+    linear_combination (norm := grind only) (cutoff b : ℝ) * (log_card_le hd) + 2 * bound
 
 theorem tends_q (p : Nat.Primes) : Tendsto (q p) atTop atTop :=
   (tendsto_pow_atTop_atTop_of_one_lt p.property.one_lt).comp

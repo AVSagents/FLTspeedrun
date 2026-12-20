@@ -172,7 +172,7 @@ theorem Valid.scale (hr : T.Valid r) (i : I) (j : J) :
     (fun i j => div_nonneg (hs i j) hp.le))
   rw [Finset.sum_comm]
   simp [scores, zoom, s, Pi.single_apply, ite_apply, add_div, ite_div, mul_ite, Report.frac]
-  exact le_of_eq (by ring)
+  exact le_of_eq (by grobner)
 
 variable (T)
 

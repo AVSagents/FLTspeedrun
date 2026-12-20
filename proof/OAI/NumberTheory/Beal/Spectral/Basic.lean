@@ -51,15 +51,15 @@ theorem α_ne_zero [Nontrivial R] : (fun i ↦ (F.α i : R)) ≠ 0 := by
 theorem coords (z : Fin 2 → R) (i : Fin 2) : z i = F.pivot z * F.α i + F.cross z * F.β i := by
   rw [pivot, cross]
   rcases show i = 0 ∨ i = 1 by omega with rfl | rfl
-  · linear_combination -z 0 * F.det_cast (R := R)
-  · linear_combination -z 1 * F.det_cast (R := R)
+  · linear_combination (norm := grind only) -z 0 * F.det_cast (R := R)
+  · linear_combination (norm := grind only) -z 1 * F.det_cast (R := R)
 
 theorem pivot_smul (z : Fin 2 → R) : F.pivot (a • z) = a * F.pivot z := by
   simp [pivot, mul_assoc, mul_sub]
 
 theorem cross_smul (z : Fin 2 → R) : F.cross (a • z) = a * F.cross z := by
   simp only [cross, Pi.smul_apply, smul_eq_mul]
-  ring
+  grind only
 
 end Coords
 
@@ -92,7 +92,7 @@ theorem delta_smul (v : FinPlace K) {z : Fin 2 → K} (hz : z ≠ 0) {a : K} (ha
     delta v (a • z) = -log (v.abv a) + delta v z := by
   simp only [delta, Pi.smul_apply, smul_eq_mul, map_mul]
   rw [← mul_max_of_nonneg _ _ (v.abv.nonneg _), log_mul (v.abv.pos ha).ne' (max_abv_pos v hz).ne']
-  ring
+  grind only
 
 theorem eventually_delta (z : Fin 2 → K) : ∀ᶠ v in cofinite, delta v z = 0 := by
   filter_upwards [Place.eventually_iff_fin.mp (Place.eventually_log (z 0)),

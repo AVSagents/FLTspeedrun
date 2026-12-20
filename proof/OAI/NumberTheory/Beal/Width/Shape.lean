@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import Mathlib.LinearAlgebra.FreeModule.IdealQuotient
 public import OAI.NumberTheory.Beal.Width.Sphere
 public import OAI.NumberTheory.Beal.Packet
+import OAI.Arithmetic
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Width
@@ -214,8 +215,8 @@ private theorem power_sub {B : ℝ} (hB : 0 ≤ B) (x y : Fin q → 𝓞 K) :
   simp only [power, ← Finset.expect_add_distrib, Finset.mul_expect, Pi.sub_apply, map_sub]
   refine Finset.expect_le_expect fun i _ => Finset.expect_le_expect fun σ _ => ?_
   have e : ‖embO σ (x i) - embO σ (y i)‖ + B ≤ (‖embO σ (x i)‖ + B) + (‖embO σ (y i)‖ + B) := by
-    linarith [norm_sub_le (embO σ (x i)) (embO σ (y i))]
-  linarith only [(pow_le_pow_left₀ (by positivity) e 2).trans add_sq_le]
+    linarith_grobner [norm_sub_le (embO σ (x i)) (embO σ (y i))]
+  linarith_grobner only [(pow_le_pow_left₀ (by positivity) e 2).trans add_sq_le]
 
 private theorem small_of_ms {W : ℝ} (hW : 0 ≤ W) {x : Fin q → 𝓞 K}
     (hx : ms x ≤ W ^ 2) : Small (W * √((q : ℝ) * eK)) x := by
@@ -236,7 +237,7 @@ private theorem power_bound [NeZero q] {C B : ℝ} (hB : 0 ≤ B) {x : Fin q →
     _ ≤ 𝔼 i, 𝔼 σ : ΣK, (‖embO σ (x i)‖ ^ 2 + (1 + B ^ 2 + 2 * C * B)) := by
       unfold power
       refine Finset.expect_le_expect fun i _ => Finset.expect_le_expect fun σ _ => ?_
-      linarith only [mul_le_mul_of_nonneg_right (h i σ) hB]
+      linarith_grobner only [mul_le_mul_of_nonneg_right (h i σ) hB]
     _ = _ := by simp only [Finset.expect_add_distrib, Fintype.expect_const]; rfl
 
 private theorem enlarge {A A' : ℝ} (hA : 0 < A) (h : A < A') (B C : ℝ) :
@@ -245,7 +246,7 @@ private theorem enlarge {A A' : ℝ} (hA : 0 < A) (h : A < A') (B C : ℝ) :
   filter_upwards [eventually_ge_atTop (1 : ℝ),
     eventually_ge_atTop ((1 + B ^ 2 + 2 * C * B) / (A' ^ 2 - A ^ 2))] with t ht h
   have ht' := zero_le_one.trans ht
-  linarith only [mul_le_mul_of_nonneg_left ((div_le_iff₀ hp).mp h) ht',
+  linarith_grobner only [mul_le_mul_of_nonneg_left ((div_le_iff₀ hp).mp h) ht',
     le_mul_of_one_le_left (show 0 ≤ 1 + B ^ 2 by positivity) ht]
 
 private structure Candidates (v : FinPlace K) (B L W C : ℝ) (q d : ℕ) where
@@ -267,7 +268,7 @@ private theorem exists_candidates {D : ℕ} (hD : 0 < D) {B L ε : ℝ} (hB : 0 
   obtain ⟨k, hk, hs⟩ := exists_sphere_block K (half_pos hε) hL
   let A := exp (sphereTerm K + ε / 2)
   let C := A * √(((2 * k : ℕ) : ℝ) * eK)
-  have hA : A < exp (sphereTerm K + ε) := exp_lt_exp.mpr (by linarith)
+  have hA : A < exp (sphereTerm K + ε) := exp_lt_exp.mpr (by linarith_grobner)
   obtain ⟨v, hv, ht, he, S, hS, hms⟩ := choose_prime (K := K) hD
     ((eventually_gt_atTop (2 * C)).and ((enlarge (exp_pos _) hA B C).and hs))
   let t := exp (start v)
@@ -347,7 +348,7 @@ private theorem Candidates.encode (s : Candidates v B L W C q d)
       refine ⟨_, ?_, (s.small a).sub (s.small b), ?_⟩
       · simp only [P, p, Pi.sub_apply, map_sub, ← mulVec_sub]
         rfl
-      · exact (power_sub hB _ _).trans (by linarith only [s.bound a, s.bound b])
+      · exact (power_sub hB _ _).trans (by linarith_grobner only [s.bound a, s.bound b])
   choose f hf hsmall hpow using e
   refine ⟨T, f, hf, hsmall, (Finset.expect_le_expect (fun y _ => hpow y)).trans ?_⟩
   rw [← Finset.expect_mul, Finset.expect_add_distrib, Fintype.expect_const, ← Finset.mul_expect]

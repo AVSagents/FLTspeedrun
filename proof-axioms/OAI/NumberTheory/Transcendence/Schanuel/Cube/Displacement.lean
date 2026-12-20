@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Grid
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -63,7 +64,7 @@ lemma reach_and_pot (hx : x ∈ box ι D.m) :
       rw [← Real.norm_of_nonneg (show 0 ≤ (r.n:ℝ) from r.pos_real.le), ← norm_smul]
       exact dist_le_norm_add_norm ..
     have e : r.h * ‖u‖ ≤ t * extent v := mul_le_mul D.tol hu (norm_nonneg _) ht.le
-    linear_combination e + r.h*h + ‖v i‖ * r.n_mul_h
+    linear_combination (norm := grind only) e + r.h*h + ‖v i‖ * r.n_mul_h
   have ha'' : r.h*a ≤ reach v i t := ha'.trans (le_add_of_nonneg_right (by positivity))
   have hd' : r.h * d ≤ reach v i t := by
     have e : r.h*(d-a) ≤ t*t :=
@@ -73,13 +74,13 @@ lemma reach_and_pot (hx : x ∈ box ι D.m) :
   refine ⟨hd', ?_⟩
   refine (abs_sub_le _ (r.h * a^2) _).trans (add_le_add ?_ ?_)
   · change |r.h * d^2 - _| ≤ _
-    rw [show r.h * d^2 - r.h * a^2 = (d-a)*(r.h*d+r.h*a) by ring,
+    rw [show r.h * d^2 - r.h * a^2 = (d-a)*(r.h*d+r.h*a) by grind only,
       abs_mul, abs_of_nonneg (show 0 ≤ r.h*d+r.h*a by positivity)]
     exact mul_le_mul diff (add_le_add hd' ha'') (by positivity) ht.le
   · have e : r.h * a^2 - trend v r b i x = r.h * ‖u‖^2 := by
       unfold a trend
       rw [dist_eq_norm, norm_sub_sq_real, real_inner_smul_right]
-      linear_combination -2 * ⟪u, v i⟫ * r.n_mul_h
+      linear_combination (norm := grind only) -2 * ⟪u, v i⟫ * r.n_mul_h
     rw [e, abs_of_nonneg (by positivity)]
     exact mul_le_mul D.tol (pow_le_pow_left₀ (norm_nonneg _) hu 2) (by positivity) ht.le
 
@@ -96,7 +97,7 @@ lemma mean_progress : |(𝔼 x ∈ grid ι D.m, D.progress i j x) - 2*⟪v i, v 
   unfold progress trend
   rw [pos_add, pos_step, inner_add_left, real_inner_smul_left, Nat.cast_one]
   have hN : (N r b : ℝ) ≠ 0 := by exact_mod_cast (N_pos ..).ne'
-  linear_combination 2 * ⟪v i, v j⟫ * (mul_inv_cancel₀ hN)
+  linear_combination (norm := grind only) 2 * ⟪v i, v j⟫ * (mul_inv_cancel₀ hN)
 
 def time (r b : Batch) : I :=
   ⟨r.h / N r b, by
@@ -141,7 +142,7 @@ lemma loss_step (hx : x ∈ grid ι D.m) :
       (N r b * dist (D.g (x+step i 1)) (D.g x)) ^ 2 := by positivity
   unfold loss y progress pot
   rw [← n_mul_time r b]
-  linear_combination (N r b : ℝ)^2 *
+  linear_combination (norm := grind only) (N r b : ℝ)^2 *
     cn (D.g x) (D.F i) (time r b) (D.g (x+step i 1)) + ha + hb + hc
 
 def lossBound (v : ι → Vec) (i : ι) (t : ℝ) : ℝ :=
@@ -177,13 +178,13 @@ lemma skew_le (x : ι → ℕ) :
   let c := D.g (x + step j 1)
   have he : D.skew i j x / 2 = N r b * r.h * cross a c (D.F i) (D.F j) := by
     unfold skew progress pot cross a c
-    ring
+    grind only
   have ht := D.tol_pos
   have hr := r.hpos
   calc
     _ ≤ N r b * r.h * (dist a c * dist (D.F i) (D.F j)) :=
       he.trans_le (mul_le_mul_of_nonneg_left (cross_le ..) (by positivity))
-    _ = (N r b * dist a c) * (r.h * dist (D.F i) (D.F j)) := by ring
+    _ = (N r b * dist a c) * (r.h * dist (D.F i) (D.F j)) := by grind only
     _ ≤ _ := by
       refine mul_le_mul ?_ (D.span ..) (by positivity) ?_
       · simp only [loss, pair, ← mul_add]
@@ -205,13 +206,14 @@ lemma pair_avg : (𝔼 x ∈ grid ι D.m, (D.pair x i j - dist (v i) (v j))^2) �
       ((d+t)^2 + d^2 + 2*t*(d+t)) + 2*(d+t) * (D.loss x i + D.loss x j) := by
     dsimp [d]
     have h := D.pair_le x i j
-    linear_combination 2 * D.skew_le i j x + pow_le_pow_left₀ (D.pair_nonneg ..) h 2 + 2*t*h
+    linear_combination (norm := grind only)
+      2 * D.skew_le i j x + pow_le_pow_left₀ (D.pair_nonneg ..) h 2 + 2*t*h
   have h := expect_le_expect pt
   rw [expect_add_distrib, expect_add_distrib, expect_const (grid_nonempty D.m_pos),
     ← mul_expect, expect_add_distrib] at h
   dsimp only [d] at h
   dsimp only [pairBound]
-  linear_combination h + D.skew_avg i j +
+  linear_combination (norm := grind only) h + D.skew_avg i j +
     2*(dist (v i) (v j) + t) * D.loss_avg i + 2*(dist (v i) (v j) + t) * D.loss_avg j
 
 /-- Geometric error budget for the stencil at x. -/
@@ -301,7 +303,7 @@ private lemma halve {m n : ℕ} {p : ι → ℝ} {h : ι → ℕ} (k : ι) {g : 
     rw [coe_halfTime]
     specialize hg bound
     push_cast at hg
-    linear_combination hg / 2
+    linear_combination (norm := grind only) hg / 2
 
   · specialize hg i
     simp only [Pi.add_apply h _ i, step_of_ne hik, add_zero] at hg
@@ -310,7 +312,7 @@ private lemma halve {m n : ℕ} {p : ι → ℝ} {h : ι → ℕ} (k : ι) {g : 
     have h1 := hg (x+s)
     rw [add_right_comm] at h1
     rw [coe_halfTime]
-    linear_combination h0/2 + h1 bound /2
+    linear_combination (norm := grind only) h0/2 + h1 bound /2
 
 private lemma descent {l : ℕ} (hl : ∃ k : ℕ, l = 2^k) (P : (ι → ℕ) → Prop) (base : P (fun _ => l))
     (move : ∀ h i, P (h + step i (h i)) → P h) : P (fun _ => 1) := by
@@ -384,7 +386,7 @@ lemma Net.bound (h : Net v A) (a b) :
 
 lemma le_tol {C : ℝ} (hc : 0 ≤ C) (v : ι → Vec) (r : Batch) : r.h ≤ tol v C r.h := by
   have hw := extent_nonneg v
-  exact le_mul_of_one_le_right r.hpos.le (by linarith)
+  exact le_mul_of_one_le_right r.hpos.le (by linarith_grobner)
 
 private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ} (hm : m ≤ N r b) (hm2 : N r b ≤ 2*m)
     (hl : ∃ k : ℕ, l = 2^k) (hd : ∃ d, l = d*b.n) (pad : m+l ≤ N r b + b.n)
@@ -428,7 +430,7 @@ private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ} (hm : m ≤ N r 
     have slack : 0 ≤ q*r.h*(1+4*extent v) := by positivity
     change ∀ x ∈ _, _ ≤ q * _ at hf
     change _ ≤ q at vlo
-    linear_combination hf x hx0 + hh + hf y hy + r.h*vlo + slack
+    linear_combination (norm := grind only) hf x hx0 + hh + hf y hy + r.h*vlo + slack
   obtain ⟨g,hg,hs⟩ := smooth hl hax
   refine ⟨⟨m,hm,hm2,g, A ∘ far r, le_tol hc .., hg.fine, ?_, ?_⟩,rfl,rfl,hs⟩
   · intro x hx i
@@ -447,7 +449,7 @@ private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ} (hm : m ≤ N r 
       rw [dist_comm] at dz
       have hxy := dist_triangle4 (refPos r v (mark r b x)) (pos v (N r b) x)
         (pos v (N r b) (x+y)) (refPos r v (mark r b (x+y)))
-      linear_combination hf _ hz + (C*r.h)*(vhi.trans r.h_le) +
+      linear_combination (norm := grind only) hf _ hz + (C*r.h)*(vhi.trans r.h_le) +
         h.bound (mark r b x) (mark r b (x+y)) + r.cube_le +
         hxy + ha _ hx' + dz + dist_pos_add v x hy (N r b) + (extent v)*vhi
 
@@ -457,7 +459,7 @@ private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ} (hm : m ≤ N r 
           ((abs_dist_sub_le ..).trans hg0) ?_)
         exact (abs_sub_le _ (dist (refPos r v (mark r b x)) (refPos r v (far r i))) _).trans
           (add_le_add (h ..) ((abs_dist_sub_le ..).trans (ha _ hx')))
-      _ ≤ _ := by unfold tol; linear_combination r.cube_le + r.h*hc
+      _ ≤ _ := by unfold tol; linear_combination (norm := grind only) r.cube_le + r.h*hc
   · intro i j
     refine (mul_le_mul_of_nonneg_left (h.bound (far r i) (far r j)) hr.le).trans ?_
     simp only [far, refPos, dist_smul₀, Real.norm_of_nonneg r.pos_real.le]
@@ -478,7 +480,7 @@ lemma Net.lower [Space X] (h : Net v A) {C : ℝ} (hc : 0 ≤ C) {f : Mesh ι X}
     ⟨r.n,rfl⟩ (by rw [core_L]; omega) (by rw [L_div_N]; exact r.sq_le)
     (L_div_N ..).le hc ?_
   rw [core_L, L_div_N]
-  exact fun x hx => (hf x hx).trans_eq (by ring)
+  exact fun x hx => (hf x hx).trans_eq (by grind only)
 
 /-- Frame for the upper price estimate. Interpolate directly on the
 anchors by smoothing with a step of one cell. -/

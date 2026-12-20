@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Segre.Mesh
+import OAI.Arithmetic
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
@@ -38,7 +39,7 @@ private lemma eventually_small (g : Angle) (D : Band) : ∀ᶠ d in 𝓝[>] 0, S
     H 8 _ D.pos, H 16 _ (sub_pos.mpr D.lt),
     H 12 _ (mul_pos D.pos (margin_lo g)),
     H 12 _ (mul_pos D.pos (margin_hi g))] with d h1 h2 h3 h4 h5
-  exact ⟨h1,h2,by linarith only [h3],h4,h5⟩
+  exact ⟨h1,h2,by linarith_grobner only [h3],h4,h5⟩
 
 private lemma angle_ok (hd : Small g D d) {x y z r₁ r₂ r : ℝ}
     (hx : x ∈ g.left) (hy : y ∈ g.right) (hr : D.lo ≤ r) (he : r₁+r₂=r) (hz : r₁*x+r₂*y=r*z)

@@ -5,6 +5,7 @@ public import OAI.NumberTheory.Beal.NeutralSubstitution.Minkowski
 public import OAI.NumberTheory.Transcendence.Arith.Place.Budget
 import OAI.NumberTheory.Beal.WeightedSum
 import OAI.NumberTheory.Beal.Spectral.Basic
+import OAI.Arithmetic
 @[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
@@ -416,7 +417,7 @@ lemma rowHeight_lower (hS : ∀ v ∉ S, (s.flag v).w = 0) :
     dsimp only [f]
     rw [mul_add, mul_div_cancel₀ _ v.place.weight_pos.ne', mul_left_comm]
   simp only [hfv, Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, nsmul_eq_mul] at hh
-  linarith only [hh, hn, hden, mul_le_mul_of_nonneg_left hrx D.pos.le,
+  linarith_grobner only [hh, hn, hden, mul_le_mul_of_nonneg_left hrx D.pos.le,
     mul_le_mul_of_nonneg_right D.lt.le hd]
 
 /-- A good band: there is a basis of admissible rows. -/

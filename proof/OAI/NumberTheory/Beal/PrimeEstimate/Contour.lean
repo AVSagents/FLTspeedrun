@@ -5,6 +5,7 @@ public import OAI.NumberTheory.Beal.PrimeEstimate.Strip
 import Mathlib.Analysis.Complex.CauchyIntegral
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import OAI.Arithmetic
 
 /-! # Contour shift to estimate the smoothed error -/
 
@@ -36,16 +37,16 @@ lemma shifted {a b T M : ℝ} (hab : a ≤ b) (hw : b-a ≤ T) (hM : 0 ≤ M) (f
     apply intervalIntegral.norm_integral_le_of_norm_le_const
     rw [uIoc_of_le ht]
     exact fun y hy => hb _ ⟨le_rfl,hab⟩ (abs_le.mpr ⟨hy.1.le,hy.2⟩) (.inl rfl)
-  rw [abs_of_nonneg (by linarith)] at hv
+  rw [abs_of_nonneg (by linarith_grobner)] at hv
   rw [← intervalIntegral.integral_of_le ht]
   calc
     ‖v b‖ = ‖I * v b‖ := by simp
     _ ≤ ‖I * v a‖ + ‖h (-T) - h T‖ := by
-      rw [show I * v b = I * v a - (h (-T) - h T) by linear_combination he]
+      rw [show I * v b = I * v a - (h (-T) - h T) by linear_combination (norm := grind only) he]
       exact norm_sub_le ..
     _ ≤ _ := by
       rw [norm_mul,norm_I]
-      linarith [hh T (abs_of_nonneg hT), hh (-T) (by simp [abs_of_nonneg hT]),
+      linarith_grobner [hh T (abs_of_nonneg hT), hh (-T) (by simp [abs_of_nonneg hT]),
         norm_sub_le (h (-T)) (h T)]
 
 lemma tail {T B : ℝ} (hT : 0 < T) (hB : 0 ≤ B) (f : ℝ → ℂ) (hf : ∀ v, ‖f v‖ ≤ B / (1+v^2)) :
@@ -74,19 +75,19 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
   apply shifted (a := 1 - width L) (by grind => linarith) (by linarith [h.height]) (by positivity)
   · intro s hs hi
     have hd := (D_strip h hs.1 (hs.2.trans hb') hi).1
-    have hn : s ^ 2 ≠ 0 := pow_ne_zero _ (line_ne (by linarith [hs.1]))
+    have hn : s ^ 2 ≠ 0 := pow_ne_zero _ (line_ne (by linarith_grobner [hs.1]))
     unfold integrand kernel
     fun_prop
   intro s hs hi he
   have hD := (D_strip h hs.1 (hs.2.trans hb') hi).2
-  have hn : 1/2 ≤ ‖s‖ := by linarith [hs.1,re_le_norm s]
+  have hn : 1/2 ≤ ‖s‖ := by linarith_grobner [hs.1,re_le_norm s]
   rw [integrand_norm,kernel,norm_div,norm_pow, ← mul_div_assoc,
     div_le_iff₀ (pow_pos (by grind => linarith) _)]
   apply (mul_le_mul_of_nonneg_left hD (Real.exp_pos _).le).trans
   rw [← Real.exp_add]
   rcases he with he|he
   · have hh : Real.exp (-L) ≤ ‖s‖ ^ 2 := by
-      simpa only [Real.exp_neg] using (inv_anti₀ (by norm_num) h.exp).trans (by nlinarith)
+      simpa only [Real.exp_neg] using (inv_anti₀ (by norm_num) h.exp).trans (by nlinarith_grobner)
     apply le_trans _ (mul_le_mul_of_nonneg_left hh (Real.exp_pos _).le)
     rw [← Real.exp_add,Real.exp_le_exp,he]
     grind => linarith
@@ -96,26 +97,26 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
       exact abs_im_le_norm s
     apply le_trans _ (mul_le_mul_of_nonneg_left hh (Real.exp_pos _).le)
     rw [height,sq,← Real.exp_add,← Real.exp_add,Real.exp_le_exp]
-    linarith [mul_le_mul_of_nonneg_right hs.2 hx]
+    linarith_grobner [mul_le_mul_of_nonneg_right hs.2 hx]
 
 public theorem smooth_bound (h : Large L) (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 10^13 * L^2) :
     |smooth x| ≤ Real.exp (x - 6*L) := by
   let b := 1 + (Real.exp L)⁻¹
-  have he : b - 1 = (Real.exp L)⁻¹ := by dsimp [b]; ring
+  have he : b - 1 = (Real.exp L)⁻¹ := by dsimp [b]; grind only
   have hb : 1 < b := by rw [← sub_pos, he]; positivity
   have hL := h.one
   have hb' : b ≤ 1 + width L :=
     add_le_add le_rfl (by
       rw [width,one_div]
       exact inv_anti₀ (by grind => linarith) (by nlinarith [h.big]))
-  have hb₂ : b ≤ 2 := by linarith [h.width_le]
+  have hb₂ : b ≤ 2 := by linarith_grobner [h.width_le]
   have hr : (b-1)*x ≤ 1 := by
     rw [he, inv_mul_le_iff₀ (by positivity)]
-    nlinarith [h.big]
+    nlinarith_grobner [h.big]
   have hl : 100*L ≤ width L*x := by
     rw [width,one_div, le_inv_mul_iff₀ (by grind => linarith)]
-    linarith
-  have hx₀ : 0 < x := by nlinarith
+    linarith_grobner
+  have hx₀ : 0 < x := by nlinarith_grobner
   have hright (v : ℝ) : ‖integrand x ⟨b,v⟩‖ ≤ 60 * Real.exp L / (1+v^2) := by
     rw [integrand_norm]
     apply (mul_le_mul ((Real.exp_le_exp.mpr hr).trans Real.exp_one_lt_three.le)
@@ -127,7 +128,7 @@ public theorem smooth_bound (h : Large L) (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 
     ← norm_real, inversion hx₀ hb hb₂,norm_smul]
   apply (mul_le_of_le_one_left (norm_nonneg _) (by
     rw [Real.norm_eq_abs, abs_abs, abs_of_pos (by positivity)]
-    exact inv_le_one_of_one_le₀ (by linarith [Real.two_le_pi]))).trans
+    exact inv_le_one_of_one_le₀ (by linarith_grobner [Real.two_le_pi]))).trans
   rw [← integral_add_compl (s := Ioc (-height L) (height L))
     measurableSet_Ioc (integrand_int hb hb₂ x)]
   apply ((norm_add_le ..).trans (add_le_add
@@ -136,11 +137,11 @@ public theorem smooth_bound (h : Large L) (hx : 10^11 * L^2 ≤ x) (hx' : x ≤ 
   rw [height,mul_assoc,← Real.exp_add, mul_div_assoc,mul_div_assoc,← Real.exp_sub]
   calc
     _ ≤ 4 * Real.exp (-8*L) + 2 * (60 * Real.exp (-8*L)) := by
-      gcongr <;> linarith
-    _ = 124 * Real.exp (-8*L) := by ring
+      gcongr <;> linarith_grobner
+    _ = 124 * Real.exp (-8*L) := by grind only
     _ ≤ Real.exp L * Real.exp (-8*L) := by
       gcongr
-      linarith [h.exp]
-    _ ≤ _ := by rw [← Real.exp_add,Real.exp_le_exp]; linarith
+      linarith_grobner [h.exp]
+    _ ≤ _ := by rw [← Real.exp_add,Real.exp_le_exp]; linarith_grobner
 
 end OAI.NumberTheory.Beal.PrimeEstimate

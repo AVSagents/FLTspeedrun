@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Profile.ProductUnary
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -132,7 +133,7 @@ theorem localize (hf : Radial a f) (d : D → Demand) (W : World L.series) (I : 
   -- Choose a score shift making every score positive.
   have : ∀ᶠ k in (atTop : Filter ℝ), ∀ j, 0 < (d j).score + k := by
     rw [eventually_all]
-    exact fun j => (eventually_gt_atTop (-(d j).score)).mono fun _ h => by linarith
+    exact fun j => (eventually_gt_atTop (-(d j).score)).mono fun _ h => by linarith_grobner
   obtain ⟨k, hk, hk'⟩ := ((eventually_gt_atTop 0).and this).exists
   obtain ⟨c, hc⟩ := exists_score L hk
   -- Choose a single query dominating all positive-score demands.
@@ -224,9 +225,9 @@ lemma separate (he : EnergyLe I J K f g h) (hr : 0 < r) (ht : t < h r) (hu : 0 �
     have hscale : ok ((n : ℝ) • S) (n * c) (n * a) (n * b) := by
       simp only [ok, temp_smul]
       exact ⟨fun x hx => hm (h.1 x hx), fun x hx => hm (h.2.1 x hx), fun x hx => hm (h.2.2 x hx)⟩
-    linarith only [hn, hfail _ _ _ _ hscale]
+    linarith_grobner only [hn, hfail _ _ _ _ hscale]
   have hup (c) : ok (up c) c c c := by simp [ok]
-  have hadd : u + v = r := by linarith only [test _ _ _ _ (hup 1), test _ _ _ _ (hup (-1))]
+  have hadd : u + v = r := by linarith_grobner only [test _ _ _ _ (hup 1), test _ _ _ _ (hup (-1))]
   let S : Plane := PiLp.single 2 0 1
   have hS (x) : temp x S = x := by simp [S, temp]
   have hpos : ok S K.lo I.hi J.hi := by
@@ -243,10 +244,10 @@ lemma separate (he : EnergyLe I J K f g h) (hr : 0 < r) (ht : t < h r) (hu : 0 �
     rw [image_mul_left_Icc hu I.lt.le, image_mul_left_Icc hv J.lt.le,
       image_mul_left_Icc hr.le K.lt.le,
       Icc_add_Icc hI hJ, Icc_inter_Icc, nonempty_Icc]
-    exact max_le (le_min (add_le_add hI hJ) (by linarith only [test _ _ _ _ hneg]))
+    exact max_le (le_min (add_le_add hI hJ) (by linarith_grobner only [test _ _ _ _ hneg]))
       (le_min (test _ _ _ _ hpos) hK)
   obtain ⟨_, ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩, z, hz, e⟩ := hes
-  linarith only [mul_lt_mul_of_pos_left ht hr, he x hx y hy z hz _ _ _ hu hv hr hadd e.symm,
+  linarith_grobner only [mul_lt_mul_of_pos_left ht hr, he x hx y hy z hz _ _ _ hu hv hr hadd e.symm,
     hfail _ _ _ _ (hup 0)]
 
 lemma Demand.eventual (d : Demand) (hf : LowerSemicontinuous f) (h : d.eligible f u) :
@@ -266,7 +267,7 @@ lemma low_eligible {a b w : ℝ} (hf : Radial w f) (ha : a ≤ w) (hu : 0 ≤ u)
     Demand.eligible ⟨a - 1, b⟩ f u := by
   rw [← mul_neg_one] at hb
   refine lt_of_le_of_lt (weight_mono (f := fun r => a - 1 - f r) (g := fun _ => -1) hu ?_) hb
-  exact fun r hr => by linarith [hf.le hr]
+  exact fun r hr => by linarith_grobner [hf.le hr]
 
 lemma finite_menu (he : EnergyLe I J K f g h) (hf : Radial u f) (hg : Radial v g)
     (hf' : LowerSemicontinuous f) (hg' : LowerSemicontinuous g) (hr : 0 < r) (ht : t < h r) :
@@ -293,8 +294,8 @@ lemma finite_menu (he : EnergyLe I J K f g h) (hf : Radial u f) (hg : Radial v g
   let E := insert p (insert q D)
   have hE : E.Finite := (hD.insert _).insert _
   have hEB : E ⊆ B :=
-    insert_subset (show -M + 1 < r * (a - 1 - t) by linarith only [hM])
-      (insert_subset (show 1 + -M < r * (a - 1 - t) by linarith only [hM]) hDB)
+    insert_subset (show -M + 1 < r * (a - 1 - t) by linarith_grobner only [hM])
+      (insert_subset (show 1 + -M < r * (a - 1 - t) by linarith_grobner only [hM]) hDB)
   have hreach : ∀ᶠ x in 𝓝 r, ∀ p ∈ E, p.reaches x t := by
     rw [hE.eventually_all]
     exact fun p hp => (tendsto_id.mul_const (p.height - t)).eventually (lt_mem_nhds (hEB hp))

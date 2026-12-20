@@ -14,6 +14,7 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Global
 public import OAI.NumberTheory.Beal.Gauss.Mirror
 import OAI.NumberTheory.Beal.Gauss.Dominance
 import OAI.NumberTheory.Beal.Gauss.Descent
+import OAI.Arithmetic
 
 noncomputable section
 
@@ -244,7 +245,7 @@ public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
     rw [← logBot_exp, Real.exp_sub]
     exact logBot_mono (v.nonneg _) ((le_div_iff₀' (Real.exp_pos _)).mpr (hinv d' j))
   rw [Fintype.card_coe] at bound
-  linarith only [bound]
+  linarith_grobner only [bound]
 
 end
 
@@ -461,7 +462,7 @@ private theorem empirical_pf (h : T.Arch i d.radius M sign) :
     (hs.bounded_poly _) (hs.bounded_stage T R r) ?_
   intro p _ w
   simp only [System.polyProf, ← T.batchTape_ord, Trial.stage]
-  exact (sub_le_sub (Costs.ord_batch_le _ _ _ hne) hcold).trans (le_of_eq (by ring))
+  exact (sub_le_sub (Costs.ord_batch_le _ _ _ hne) hcold).trans (le_of_eq (by grobner))
 end
 
 section

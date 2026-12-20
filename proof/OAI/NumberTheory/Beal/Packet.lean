@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Test
 public import OAI.NumberTheory.ABC.LogRootDiscriminant
 public import OAI.NumberTheory.Beal.Angle
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -18,10 +19,10 @@ jets on band `D`. -/
 def leaf (g : Angle) (D : Band) : Band where
   lo := (1 - g.η) / 2 * D.lo
   hi := (1 + g.η) / 2 * D.hi
-  pos := mul_pos (by linarith [g.small]) D.pos
+  pos := mul_pos (by linarith_grobner [g.small]) D.pos
   lt := by
     have := g.pos
-    exact mul_lt_mul'' (by linarith) D.lt (by linarith [g.small]) D.pos.le
+    exact mul_lt_mul'' (by linarith_grobner) D.lt (by linarith_grobner [g.small]) D.pos.le
 
 variable (g : Angle)
 

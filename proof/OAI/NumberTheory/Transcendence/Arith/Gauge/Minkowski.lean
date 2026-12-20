@@ -4,6 +4,7 @@ public import OAI.NumberTheory.Transcendence.Arith.Place.Product
 public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 import OAI.NumberTheory.Transcendence.Arith.Place.Approx
 import Mathlib.NumberTheory.NumberField.Discriminant.Basic
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -141,9 +142,9 @@ private theorem minkowskiBound_le (I : (FracIdeal K)ˣ) :
       (pow_le_one₀ (by norm_num) (by norm_num))).trans ?_
     refine (le_exp_log _).trans (exp_le_exp.mpr ?_)
     rw [log_sqrt (abs_nonneg _), log_abs]
-    linarith [le_abs_self (log (discr K)), abs_nonneg (log (discr K))]
+    linarith_grobner [le_abs_self (log (discr K)), abs_nonneg (log (discr K))]
   · rw [← mul_one (finrank ℚ K : ℝ), exp_nat_mul]
-    exact pow_le_pow_left₀ zero_le_two (by linarith [add_one_le_exp (1:ℝ)]) _
+    exact pow_le_pow_left₀ zero_le_two (by linarith_grobner [add_one_le_exp (1:ℝ)]) _
 
 private theorem exp_le_volume (f : InfinitePlace K → ℝ) :
     exp (∑ w, w.mult * f w) ≤
@@ -166,7 +167,7 @@ theorem exists_small_scalar {R : Place K → ℝ} (hR : Light R)
     refine (minkowskiBound_le I).trans_lt (exp_lt_exp.mpr ?_)
     rw [hlog, finsum_neg_distrib]
     have hpos := finrank_pos (K := K)
-    linear_combination ↑(finrank ℚ K) * hm + finrank_mul_mean hR -
+    linear_combination (norm := grind only) ↑(finrank ℚ K) * hm + finrank_mul_mean hR -
       mul_div_cancel₀ |log (discr K)| hpos.ne'
   obtain ⟨x, hx, hx0, hx'⟩ := exists_ne_zero_mem_ideal_lt K I
     (lt_of_not_ge (fun he => h.not_ge (ENNReal.toReal_mono (minkowskiBound_lt_top K I).ne he)))
@@ -199,7 +200,7 @@ theorem scaled {l : FinPlace K → ℝ} (hl : ∀ᶠ v in cofinite, l v = 0)
       rw [arch_eq_zero hv, add_zero]
       cases v with
       | inf _ => exact (hv rfl).elim
-      | fin v => exact he v) (by rw [h.eq]; unfold fieldLoss; linarith)
+      | fin v => exact he v) (by rw [h.eq]; unfold fieldLoss; linarith_grobner)
   exact ⟨a, ha0, fun v => by simpa [away, arch] using ha (.fin v),
     fun w => by simpa [away, arch, InfinitePlace.coe_apply] using! ha (.inf w)⟩
 
@@ -235,7 +236,7 @@ theorem grid (c : K) {s : ℝ} (hs : 0 ≤ s) :
   have hl : exp s ≤ N := by simpa [N] using (Nat.lt_floor_add_one (exp s)).le
   have hu : (N:ℝ) ≤ exp (s + log 2) := by
     simp only [N, Nat.cast_add, Nat.cast_one, exp_add, exp_log zero_lt_two]
-    linarith [Nat.floor_le (exp_pos s).le, one_le_exp hs]
+    linarith_grobner [Nat.floor_le (exp_pos s).le, one_le_exp hs]
   let v (u : I → Fin (N+1)) (i : I) : ℤ := (u i).val
   let f (u) (i : I) : ℝ := b.repr (c*z (v u)) i
   let g (u) (i) := Int.fract (f u i) * N
@@ -269,12 +270,12 @@ theorem grid (c : K) {s : ℝ} (hs : 0 ≤ s) :
     have h' : |g u i - g t i| ≤ 1 := by
       rw [abs_sub_le_iff]
       have he := congrArg (Nat.cast : ℕ → ℝ) eq
-      constructor <;> linarith [h u,h t,k u,k t]
+      constructor <;> linarith_grobner [h u,h t,k u,k t]
     rw [exp_neg, ← one_div, le_div_iff₀ (exp_pos s)]
     refine (mul_le_mul_of_nonneg_left hl (abs_nonneg _)).trans ?_
     rw [← abs_of_nonneg (Nat.cast_nonneg (α := ℝ) N), ← abs_mul]
     convert h' using 2
     unfold g Int.fract
-    ring
+    grobner
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

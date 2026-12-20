@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import OAI.NumberTheory.Beal.Cone.Back
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
+import OAI.Arithmetic
 
 public noncomputable section
 
@@ -72,7 +73,7 @@ theorem cost_slide {t : ℝ} {b₀ b₁ bm : Body L X}
   refine le_of_tendsto_of_tendsto' (tendsto_cost R hm)
     (((tendsto_cost R h₀).const_mul _).add ((tendsto_cost R h₁).const_mul _)) (fun r => ?_)
   simp only [stage, backed]
-  linear_combination Costs.ord_slide (h.add (.refl (view L (R.backs r)))) ht
+  linear_combination (norm := grind only) Costs.ord_slide (h.add (.refl (view L (R.backs r)))) ht
 
 theorem cost_taps (L : PriceModel) (R : Rows X) {S : Finset Plane} (hs : S.Nonempty) :
     (taps L S id).cost R.env = ∑ i, (R.tag i).w S * Real.log (Nat.card (R.α i)) := by
@@ -115,11 +116,11 @@ private theorem cost_shift_le (R : Rows X) (hb : b.Sep) (a : Plane) :
   let F (x : ℝ) := (b.shift (x • a)).cost R.env
   have hc : ConvexOn ℝ Set.univ (fun x => F x - x * R.drift a) := by
     refine ⟨convex_univ, fun x _ y _ s t hs ht e => ?_⟩
-    have : s = 1-t := by linarith
+    have : s = 1-t := by linarith_grobner
     subst s
     simp only [smul_eq_mul,F,add_smul,mul_smul]
-    linear_combination cost_slide R.env ((Slide.refl b).shift (x • a) (y • a))
-      ⟨ht,by linarith⟩ (hb.shift _) (hb.shift _) (hb.shift _)
+    linear_combination (norm := grind only) cost_slide R.env ((Slide.refl b).shift (x • a) (y • a))
+      ⟨ht,by linarith_grobner⟩ (hb.shift _) (hb.shift _) (hb.shift _)
   obtain ⟨d,hd⟩ := exists_frame (sep_tap 0) b
   have hbound (x : ℝ) : F x - x * R.drift a ≤ d := by
     have h := frame_shift hd (x • a)
@@ -304,7 +305,7 @@ theorem monochromatic {J : Type} [Fintype J] (hb : b.Sep)
     (U := U) (Finset.insert_nonempty ..) ((b.out.lay.supp_pow n).trans (by simp [U])) (c n)
   rw [ord_power hb,← batch_power] at h
   refine ⟨n,s,j,Nat.cast_pos.mp hn,hs,hj,?_⟩
-  linear_combination h + ((div_lt_iff₀ hε).mp hcost).le
+  linear_combination (norm := grind only) h + ((div_lt_iff₀ hε).mp hcost).le
 
 variable [Finite Y] [Nonempty Y]
 
@@ -336,7 +337,7 @@ private theorem deficit_full (L : PriceModel) (R : Rows X)
     have e' : taps L S e = taps L S id := taps_congr (fun _ _ => he.eq_iff)
     simp only [backed,comap_add,back_sum,comap_sum,comap_taps,Function.id_comp,e',T,f]
   rw [eq,ord_backed_taps]
-  linear_combination k
+  linear_combination (norm := grind only) k
 
 private theorem deficit_std (L : PriceModel) (R : Rows X) {r : ℝ} (hr : 0 ≤ r)
     {e : Y → X} (he : Function.Injective e) :
@@ -357,7 +358,7 @@ private theorem deficit_frame (R : Rows X) {b : Body L X} {u v : ℝ}
   have p : ((b.backed R r).comap e).ord ≤ (((tap L 0 id).backed R r).comap e).ord + u := by
     rw [backed,backed,comap_add,comap_add,add_comm (b.comap e),add_comm ((tap ..).comap e)]
     exact h _ _ ((sep_view (R.backs_separates r)).comap he)
-  linear_combination deficit_std L R hr he + p + k.stage R r
+  linear_combination (norm := grind only) deficit_std L R hr he + p + k.stage R r
 
 /-- Log-size loss on power batches translates to price loss with coefficient r,
 up to an O(n) error uniform in r. -/
@@ -417,11 +418,11 @@ private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 
   let N : ℝ := Nat.card X
   have hN : 0 < N := Nat.cast_pos.mpr Nat.card_pos
   let t := Real.log (1+ε)
-  have ht : 0 < t := Real.log_pos (by linarith)
+  have ht : 0 < t := Real.log_pos (by linarith_grobner)
   have et : Real.exp t = 1+ε := Real.exp_log (by positivity)
   refine ⟨(t*(1+ε) - ε)/N,div_pos ?_ hN, ?_⟩
   · simpa [t, sub_pos, mul_comm] using
-      Real.self_sub_one_lt_mul_log (x := 1+ε) (by positivity) (by linarith)
+      Real.self_sub_one_lt_mul_log (x := 1+ε) (by positivity) (by linarith_grobner)
   intro n s hs x hx
   have := hs.to_subtype
   let c (y : X) := -t * ind x y
@@ -437,7 +438,7 @@ private theorem small_bad {ε : ℝ} (X : Type) [Fintype X] [Nonempty X] (hε : 
     simp only [c, ← Finset.mul_sum]
     exact mul_le_mul_of_nonpos_left (le_of_lt (hx w w.2)) (neg_nonpos.mpr ht.le)
   change (n:ℝ) * _ ≤ n * Real.log N - _
-  linear_combination kraft Subtype.val_injective c hc hc'
+  linear_combination (norm := grind only) kraft Subtype.val_injective c hc hc'
 
 /-! ### Concentration -/
 
@@ -465,7 +466,8 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
     have h := mul_lt_mul_of_pos_left ((div_lt_iff₀ hδ).mp hlarge)
       (show (0:ℝ) < n from Nat.cast_pos.mpr hn)
     apply lt_irrefl (0:ℝ)
-    linear_combination h + mul_le_mul_of_nonneg_left (hbad s hs _ hb) hr + hK hr hs + hnear
+    linear_combination (norm := grind only)
+      h + mul_le_mul_of_nonneg_left (hbad s hs _ hb) hr + hK hr hs + hnear
   refine ⟨n,s,hn,hs,hnear,fun w hw f hf => ?_⟩
   calc
     _ = ∑ i, ∑ x, ind x (w i) * f x := by simp [ind]
@@ -474,7 +476,7 @@ theorem concentration {b : Body L X} (R : Rows X) (hb : b.Sep) (ε : ℝ) (hε :
       refine Finset.sum_le_sum (fun x _ => ?_)
       rw [← Finset.sum_mul]
       exact mul_le_mul_of_nonneg_right (le_of_not_gt (hgood w hw x)) (hf x)
-    _ = _ := by rw [← Finset.mul_sum]; ring
+    _ = _ := by rw [← Finset.mul_sum]; grind only
 
 end
 
@@ -579,7 +581,8 @@ private theorem cost_entropy [Fintype X] [Nonempty X] [Fintype Y] (hb : b.Sep)
       (B := n * (1+ε)*C) ?_).trans (by rw [mul_zero,add_zero])
     exact fun ⟨_,w,rfl⟩ => hpay w.val w.2 (fun x => c (f x)) (fun _ => hc0 _)
   apply le_of_mul_le_mul_left _ (show (0:ℝ) < n from Nat.cast_pos.mpr hn)
-  linear_combination hnear + batch_diff hf htap T hr hs' + ord_batch_le b R r hs' +
+  linear_combination (norm := grind only)
+    hnear + batch_diff hf htap T hr hs' + ord_batch_le b R r hs' +
     mul_le_mul_of_nonneg_left hbnd (diff_nonneg I S T r)
 
 theorem cost_taps_le [Finite X] [Nonempty X] {A : Env X} (hb : b.Sep)

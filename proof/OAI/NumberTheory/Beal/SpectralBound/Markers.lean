@@ -122,7 +122,7 @@ theorem bound [Nonempty A] :
   rw [Finset.expect_add_distrib, Finset.expect_sub_distrib,
     Finset.expect_const Finset.univ_nonempty, ← Finset.expect_mul, ← State.h]
   unfold capAt limit
-  ring
+  grobner
 
 end Plan
 end Cell
@@ -199,7 +199,7 @@ private theorem live_near (hz : Prepared z) (hv : v ∈ z.small) (j : A × Fin q
     exact p.supply (fun i n w => f i (x n w))
       (fun _ => ha.typed (.of_forall fun _ => S.P.typed_sig ..))
       (fun i => ha.zero.map (fun _ => f i)) hp τ
-  exact (over.trans base).weaken (le_of_eq (by ring))
+  exact (over.trans base).weaken (le_of_eq (by grobner))
 
 theorem near_lab [Nonempty A] (hz : Prepared z) (hv : v ∈ z.small) (hr : Ready z S m H) :
     S.cost L.testPrice (shallow S z.low) ≤ capAt S z.low - 4*z.loss v := by
@@ -207,7 +207,7 @@ theorem near_lab [Nonempty A] (hz : Prepared z) (hv : v ∈ z.small) (hr : Ready
     refine ⟨live_near L hz hv, fun j b o hlen => ?_⟩
     simp only [sub_zero]
     exact ⟨.inl (.inr 0), (win_full L _ _ _ z.low_pos.le _ _ hlen).mono le_rfl bot_le⟩
-  rw [show 4*z.loss v = 2*(2*z.loss v) by ring]
+  rw [show 4*z.loss v = 2*(2*z.loss v) by grobner]
   simpa using plan.bound z.low_pos.le hr
 
 end Near

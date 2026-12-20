@@ -155,7 +155,7 @@ theorem fullContractions_eq_det (κ : α → α → k) (n : ℕ) (l r : Fin n �
     simp only [Nat.choose_one_right, pow_add, Matrix.of_apply]
     rw [show (Matrix.of (fun i j ↦ κ (l i) (r j))).submatrix Fin.succ j.succAbove =
       Matrix.of (fun i s ↦ κ (l i.succ) (r (j.succAbove s))) from rfl]
-    ring
+    grobner
 
 private theorem sorted_ofFn (S : Finset ℕ) {n : ℕ} (h : S.card = n) :
     S.sort (· ≤ ·) = List.ofFn (S.orderEmbOfFin h) := by
@@ -269,7 +269,7 @@ private theorem coeff_supercomm {N : ℕ} (i j : State) (hi : i.Nonempty)
     AddMonoidAlgebra.coeff_sum, Finset.sum_apply']
   let L := order (weight i) (weight j)
   have hL := two_mul_order_add hi hij
-  have hb : -1-(L : ℤ)-(s-a) = -s-1-L+a := by ring
+  have hb : -1-(L : ℤ)-(s-a) = -s-1-L+a := by grobner
   congr 1
   · trans ∑ k : FockState N, blockMode i (-s-1-L+a) α.val k.val * blockMode j (s-a) k.val β.val
     · refine sum_congr rfl fun k _ => ?_

@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Cone.AtSite
 public import OAI.NumberTheory.Beal.Cone.Environment
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Push
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -401,12 +402,12 @@ theorem Body.slide_backed (b : Body L X) (R : Rows X) (t x y : ℝ) :
 theorem Body.stage_convex [Costs] (b : Body L X) (R : Rows X) :
     ConvexOn ℝ Set.univ (fun r => (b.backed R r).ord - r * R.base) := by
   refine ⟨convex_univ, fun x _ y _ s t hs ht he => ?_⟩
-  have hst : s = 1-t := by linarith only [he]
+  have hst : s = 1-t := by linarith_grobner only [he]
   subst s
   dsimp only [smul_eq_mul]
   refine (sub_le_sub_right (Costs.ord_slide (b.slide_backed R t x y)
-    ⟨ht,by linarith only [hs]⟩) _).trans ?_
-  exact le_of_eq (by ring)
+    ⟨ht,by linarith_grobner only [hs]⟩) _).trans ?_
+  exact le_of_eq (by grobner)
 
 variable [Nonempty X] {b c : Body L X}
 theorem Body.FrameLE.stage {d : ℝ} (h : b.FrameLE c d) (R : Rows X) (r : ℝ) :

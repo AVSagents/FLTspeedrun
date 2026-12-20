@@ -4,6 +4,7 @@ import OAI.NumberTheory.Beal.Gauss.Sign
 public import OAI.NumberTheory.Beal.Degree.PowerBody
 public import OAI.NumberTheory.Beal.Degree.Span
 public import OAI.NumberTheory.Beal.Degree.LegSum
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -484,7 +485,7 @@ theorem decouple [Costs] [Nonempty X] [Nonempty Y] (A : Env X) (B : Env Y)
   have affine t (ht : t ≤ d-h) :
       (r.shift (up t) + c.comap snd).cost (A.prod B) = b.cost A + A.drift (up t) + c.cost B := by
     have free w hs := hd (show (A.prod B).Typed I snd from hI.post _) w hs {up (h+t)}
-      (by simpa [temp_up] using (show ∀ _s ∈ I, h+t ≤ d from fun _ _ => by linarith))
+      (by simpa [temp_up] using (show ∀ _s ∈ I, h+t ≤ d from fun _ _ => by linarith_grobner))
     rw [← Costs.cost_shift _ hb, ← Costs.cost_prod _ _ (hb.shift _) hc,
       ← free _ (sep' _), ← free _ ((hb.shift _).prod hc), taps_singleton,
       up_add, ← shift_tap, comap_shift, add_right_comm, ← add_shift, eq, add_shift,
@@ -496,10 +497,10 @@ theorem decouple [Costs] [Nonempty X] [Nonempty Y] (A : Env X) (B : Env Y)
     (sep' _) (sep' _) (sep' _)
   have drift : A.drift (up (t+t)) = A.drift (up t) + A.drift (up t) := by
     simpa only [one_smul, one_mul, up_add] using Costs.drift_mix A 1 1 (up t) (up t)
-  rw [smul_zero, zero_add, ← up_mul, show 1/2*(t+t) = t by ring, shift_zero,
+  rw [smul_zero, zero_add, ← up_mul, show 1/2*(t+t) = t by grobner, shift_zero,
     affine t (min_le_left ..), affine (t+t) (add_le_of_nonpos_of_le (min_le_right ..)
       (min_le_left ..)), drift] at slide
-  linarith only [slide]
+  linarith_grobner only [slide]
 
 private abbrev Integral (z : X → L.K) := ∀ x, L.av (z x) ≤ 1
 

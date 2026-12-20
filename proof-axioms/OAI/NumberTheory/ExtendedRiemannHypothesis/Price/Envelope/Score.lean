@@ -248,7 +248,7 @@ theorem exists_approx (hv : IsNonarchimedean v) (L : Layout Plane X) {T : X → 
   refine hU.le.trans_eq ?_
   rw [← WithBot.coe_nsmul, nsmul_eq_mul]
   congr 1
-  ring
+  grobner
 
 end
 

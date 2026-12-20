@@ -159,7 +159,7 @@ private lemma estimate {ι' : Type} [Fintype ι'] [Nonempty ι']
   rw [expect_sub_distrib, Fintype.expect_const]
   have ub : κ/b * (𝔼 i, M i) ≤ κ*a :=
     (mul_le_mul_of_nonneg_left hM (div_nonneg hk.le hb.le)).trans_eq (by field_simp)
-  linear_combination ht + hpf + ub
+  linear_combination (norm := grind only) ht + hpf + ub
 
 lemma empirical [Costs] [Fintype X] [Nonempty X] (h : P.Valid)
     (V : Finset (FinPlace K)) (Q : ∀ s, ι s → ℝ) (α : ℝ)
@@ -271,7 +271,7 @@ private lemma close {a c κ W x y : ℝ} (h : ∀ q : ℝ, 0 ≤ q → a ≤ c +
     simpa using ((ht.mul_const y).const_mul W).const_add (c + κ*(x+y))
   refine ge_of_tendsto ht' ?_
   filter_upwards [eventually_ge_atTop 0] with q hq
-  exact (h q hq).trans_eq (by field_simp; ring)
+  exact (h q hq).trans_eq (by field_simp; grind only)
 variable [∀ n, Fintype (X n)]
 
 private lemma dim_vanish
@@ -297,7 +297,7 @@ theorem pf [Costs] (h : P.Valid) {m : S → ℝ} (hm : ∀ s, 0 < m s) (hp : Pay
     rw [← sum_add_distrib]
     refine sum_congr rfl fun s _ => ?_
     unfold rate lossRate
-    ring
+    grind only
   rw [split]
   refine close (W := ∑ v ∈ V, v.place.weight) fun q hq => ?_
   apply (const_le (u := Z.U)).mp

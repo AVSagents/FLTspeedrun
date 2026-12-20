@@ -1,5 +1,6 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeValuation
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
@@ -339,7 +340,7 @@ theorem exists_limit (hu : ∃ n : ι → ℕ, Tendsto n u atTop) (F : ℕ → P
   }
   refine ⟨mk I P, fun ε hε => ?_⟩
   obtain ⟨q,hq,hqe⟩ := exists_rat_btwn (half_pos hε)
-  have h2 : (q : ℝ) + q ≤ ε := by linarith
+  have h2 : (q : ℝ) + q ≤ ε := by linarith_grobner
   filter_upwards [eventually_ge_atTop (N q hq)] with m hm
   have hmk : mk I (G m) = F m := mk_rep _
   rw [← hmk, Close, defect_eq_mk, defect_eq_mk, ← Asymptotic.mk_const]

@@ -5,6 +5,7 @@ public import Mathlib.Tactic.LinearCombination
 public import OAI.NumberTheory.Beal.Cyclic.Gain
 public import OAI.NumberTheory.Beal.Spectral.Basic
 public import OAI.NumberTheory.Beal.Jets.Peel
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -39,7 +40,7 @@ lemma conj_ne {w : ℂ} (h : Root w) : conj w ≠ w := by
   obtain ⟨x, rfl⟩ := Complex.conj_eq_iff_real.mp he
   unfold Root at h
   have hx : x^2 = -1 := by exact_mod_cast h
-  nlinarith [sq_nonneg x]
+  nlinarith_grobner [sq_nonneg x]
 
 lemma «conj» {w : ℂ} (h : Root w) : conj w = -w :=
   (h.cases (h.map (starRingEnd ℂ))).resolve_left h.conj_ne
@@ -65,7 +66,7 @@ lemma Q_row {w : ℂ} (hw : Root w) (z : ℂ) : Q (row w z) = 2 * (1 + ‖z‖^2
   have hn : ‖w‖^2 = 1 := by rw [← norm_pow, show w^2 = -1 from hw, norm_neg, norm_one]
   simp [Q, row, ← mul_one_add, mul_pow, hn]
   simp only [← Complex.normSq_eq_norm_sq, Complex.normSq_sub, Complex.normSq_add, map_one]
-  ring
+  grind only
 
 lemma Q_alpha (F : Flag) : Q (fun i ↦ F.α i) = (F.α 0 : ℝ)^2 + (F.α 1 : ℝ)^2 := by simp [Q]
 
@@ -74,7 +75,7 @@ lemma penalty_eq (F : Flag) : penalty F = log (Q (fun i ↦ F.α i)) / 2 := by r
 lemma wedge_le (x y : Fin 2 → ℂ) : ‖x 0 * y 1 - x 1 * y 0‖^2 ≤ Q x * Q y := by
   refine (pow_le_pow_left₀ (norm_nonneg _) (norm_sub_le _ _) 2).trans ?_
   rw [norm_mul, norm_mul, Q, Q]
-  linear_combination sq_nonneg (‖x 0‖ * ‖y 0‖ - ‖x 1‖ * ‖y 1‖)
+  linear_combination (norm := grind only) sq_nonneg (‖x 0‖ * ‖y 0‖ - ‖x 1‖ * ‖y 1‖)
 
 lemma scalar_fee (F : Flag) {r : ℝ} (hr : 0 < r) :
     F.fee ((r:ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ)) = penalty F := by
@@ -83,7 +84,7 @@ lemma scalar_fee (F : Flag) {r : ℝ} (hr : 0 < r) :
   have ha : a ⬝ᵥ a = (Q a : ℂ) := by
     rw [Q_alpha]
     simp [dotProduct, Fin.sum_univ_two, a]
-    ring
+    grind only
   rw [penalty_eq]
   let := invertibleOfNonzero (show (r:ℂ) ≠ 0 by exact_mod_cast hr.ne')
   change log ‖((r:ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ)).det‖ / 4 +
@@ -95,7 +96,7 @@ lemma scalar_fee (F : Flag) {r : ℝ} (hr : 0 < r) :
     norm_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hr, log_pow, Fintype.card_fin]
   change _ = log (Q a) / 2
   push_cast
-  ring
+  grind only
 
 section
 variable (p : ℕ)
@@ -106,10 +107,10 @@ theorem wild_le : wild p ≤ 1 := by unfold wild; split <;> norm_num
 
 theorem vf_le (b : Bool) : vf p b ≤ wild p := by
   unfold vf
-  split_ifs <;> linarith [wild_nonneg p]
+  split_ifs <;> linarith_grobner [wild_nonneg p]
 
 theorem depth_pos (b : Bool) {m : ℝ} (h : wild p < m - wild p) :
-    0 < depth p b m := by unfold depth; linarith [vf_le p b]
+    0 < depth p b m := by unfold depth; linarith_grobner [vf_le p b]
 
 variable [Fact p.Prime]
 
@@ -128,7 +129,7 @@ theorem Root.jet (hw : Root w) : JExact w 0 (-wild p) := by
   have h : JExact (w^2) 0 (0-0) := by rw [hw.sq, sub_self]; exact JExact.one.neg
   simpa only [zero_div, sub_zero, zero_sub] using h.of_sq (b := wild p) VExact.two
 
-theorem Root.loss (hw : Root w) : JExact w 0 (0-1) := hw.jet.mono (by linarith [wild_le p])
+theorem Root.loss (hw : Root w) : JExact w 0 (0-1) := hw.jet.mono (by linarith_grobner [wild_le p])
 
 theorem Root.jet_det (hw : Root w) : JExact (det w) (wild p) (wild p - 1) := by
   rw [det, ← two_mul]
@@ -198,10 +199,10 @@ theorem Witness.zero (hq : 1 < q) (hg : g = -wild p) (hcorr : corr w z = a * log
   refine ⟨by rw [hcorr]; gcongr, F', ⟨hp, ?_⟩, ?_, fun h ↦ (lt_irrefl 0 h).elim, ?_⟩
   · change JBound (F.slope _) (0 / _) ((g - 2*a) * _ / _)
     rwa [zero_div, mul_div_cancel_right₀ _ hl.ne']
-  · exact Credible.zero hq _ rfl F'.d_le (by rw [hcorr]; dsimp [F']; exact le_of_eq (by ring))
+  · exact Credible.zero hq _ rfl F'.d_le (by rw [hcorr]; dsimp [F']; exact le_of_eq (by grind only))
   · intro hn _ _
     have h : wild p = 0 := by simp [wild, hn]
-    exact ⟨by linarith, ⟨rfl, rfl, mul_eq_zero_of_left (by linarith) _⟩⟩
+    exact ⟨by linarith_grobner, ⟨rfl, rfl, mul_eq_zero_of_left (by linarith_grobner) _⟩⟩
 
 theorem Witness.mark (hq : 1 < q) (hcorr : corr w z = a * log p) (ha : a ≤ wild p)
     (F : Flag) (hp : F.pivot (row w z) ≠ 0) (hn : F.cross (row w z) ≠ 0) (hσ : 0 ≤ penalty F)
@@ -222,7 +223,7 @@ theorem Witness.mark (hq : 1 < q) (hcorr : corr w z = a * log p) (ha : a ≤ wil
   · apply Credible.chosen hq hσ rfl (mul_nonneg hl.le hd)
     change _ ≤ score q (penalty F) (log p * c) (log p * d)
     rw [hcorr, score_scale _ _ _ _ hl.le]
-    linear_combination (log p) * hg
+    linear_combination (norm := grind only) (log p) * hg
   · intro _ h₁ h₂
     exact (hclose.ne (by cases b <;> simpa [ε])).elim
 
@@ -236,7 +237,7 @@ structure Content (M : PadicAlgCl p) (r δ : ℝ) : Prop where
 
 theorem Content.of_loss {M : PadicAlgCl p} {r δ : ℝ}
     (h : JExact M r (r - 1)) (hr : r ≤ δ) : Content M r δ := by
-  refine ⟨h.mono (by linarith), ?_⟩
+  refine ⟨h.mono (by linarith_grobner), ?_⟩
   exact_mod_cast h.pow_loss 2
 
 structure TargetRow (w x : PadicAlgCl p) (b : Bool) (F : Flag) (M : PadicAlgCl p) : Prop where
@@ -250,7 +251,7 @@ structure TargetRow (w x : PadicAlgCl p) (b : Bool) (F : Flag) (M : PadicAlgCl p
 variable {w : PadicAlgCl p} {b : Bool}
 
 private theorem long_content (hw : Root w) : Content (1 - w) (wild p / 2) (wild p) := by
-  have hi : (1-w)^2 = -(det w) := by unfold det; linear_combination hw.sq
+  have hi : (1-w)^2 = -(det w) := by unfold det; linear_combination (norm := grind only) hw.sq
   have hs : JExact ((1-w)^2) (wild p) (wild p - 1) := hi.symm ▸ hw.jet_det.neg
   constructor
   · rw [mul_div_cancel₀ _ (by norm_num : (2:ℝ) ≠ 0), sub_self]
@@ -270,12 +271,12 @@ theorem exists_near_target {z : PadicAlgCl p} (hw : Root w)
     · refine ⟨w, bare !![1,-1;0,1] (by simp [Matrix.det_fin_two]), 1-w,
         ⟨hw.sq, hw.jet.val, ?_, ?_, ?_, long_content hw⟩, h.bound⟩
       all_goals norm_num [penalty, Flag.α, bare, weightLog]
-      linear_combination hw.sq
+      linear_combination (norm := grind only) hw.sq
     · have hn : Root (-w) := by simpa [Root] using hw
       refine ⟨-w, bare !![1,1;0,1] (by simp [Matrix.det_fin_two]), 1-(-w),
         ⟨hn.sq, hn.jet.val, ?_, ?_, ?_, long_content hn⟩, by rw [sub_neg_eq_add]; exact h.bound⟩
       all_goals norm_num [penalty, Flag.α, bare, weightLog]
-      linear_combination -hw.sq
+      linear_combination (norm := grind only) -hw.sq
   · rcases hz.peel_sq_one VExact.two H hm.le with h | h
     · refine ⟨1, bare !![0,1;-1,0] (by simp [Matrix.det_fin_two]), det w,
         ⟨one_pow _, VExact.one, ?_, ?_, ?_, Content.of_loss hw.jet_det le_rfl⟩, h.bound⟩

@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cyclic.Directions
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -42,14 +43,14 @@ private theorem wronskian (hw : Root w) (hz : JExact z t (t - D))
     ⟨hw.jet.bound.der_val, by rw [sub_zero]; exact hw.jet.der j⟩
   have hz' := j.proxy hz.val.bound
   have hx := (Jet.Proxy.one.mono hmin).sub (hz'.mono hmin')
-  have hy := (hwlock.mono (show -wild p + min 0 t ≤ _ by linarith)).add
+  have hy := (hwlock.mono (show -wild p + min 0 t ≤ _ by linarith_grobner)).add
     (hwlock.mul (hz'.mono hmin'))
   have herr := (hx.val.coe.mul hy.err).sub_min (hy.val.coe.mul hx.err)
   have hmain := hw.val_det.coe.bound.mul (hz.der j)
   apply ((herr.mono (show 2 * min 0 t + g ≤ _ from le_min (by linarith) (by linarith))).add
     (hmain.mono ?_)).congr
   · simp only [det, PadicComplex.coe_eq, map_sub, map_add, map_mul, map_one]
-    ring
+    grind only
   · grind
 
 private theorem row_depth (hw : Root w) (hz : VExact p z t) (hne : z ^ 2 ≠ 1) :
@@ -81,9 +82,9 @@ private theorem inactive_aux {q : ℝ} (hq : 1 < q) (hw : Root w)
     (hz : JExact z t (t - D)) (hne : z ^ 2 ≠ 1) (hg : g = -wild p) (hg' : g ≤ wild p - D + |t|) :
     Witness hq w z g := by
   obtain ⟨b, blo, bhi, hx, hy, he⟩ := row_depth hw hz.val hne
-  have hd : g - 2*(b - min 0 t) ≤ 0 := by linarith [wild_nonneg p]
+  have hd : g - 2*(b - min 0 t) ≤ 0 := by linarith_grobner [wild_nonneg p]
   have h (j : Jet p) := (wronskian hw hz hg.le hg' j).mono
-    (show 2*b + (g - 2*(b - min 0 t)) ≤ _ by linarith)
+    (show 2*b + (g - 2*(b - min 0 t)) ≤ _ by linarith_grobner)
   rcases he with he | he
   · let F := bare !![1, 0; 0, 1] (by simp [Matrix.det_fin_two])
     have hp : F.pivot (row w z) = row w z 0 := by simp [F, bare, Flag.pivot, Flag.β]
@@ -106,7 +107,7 @@ theorem witness_inactive {q m : ℝ} (hq : 1 < q) (hw : Root w) (hne : z ^ 2 ≠
   rw [sub_sub] at h
   apply inactive_aux hq hw h hne hg
   rw [abs_div, abs_of_pos (by norm_num : (0:ℝ) < 2)]
-  linarith
+  linarith_grobner
 
 open Real
 variable {b : Bool} {x M : PadicAlgCl p} {F : Flag}
@@ -116,13 +117,14 @@ namespace TargetRow
 theorem cross_eq (h : TargetRow w x b F M) (z : PadicAlgCl p) :
     M * F.cross (row w z) = det w * (z - x) := by
   rw [Flag.cross, row_zero, row_one, det, mul_sub, ← mul_assoc, ← mul_assoc M, ← h.left, ← h.right]
-  ring
+  grind only
 
 theorem pivot_err (h : TargetRow w x b F M) (hw : Root w) {t : ℝ} (hz : JBound (z - x) t (t - 1)) :
     JBound (F.pivot (row w z) - M) t (t - 1) := by
   have he : F.pivot (row w z) - M = (z - x) * (-(F.β 1 : PadicAlgCl p) - w * F.β 0) := by
     rw [Flag.pivot, row_zero, row_one]
-    linear_combination (F.β 1 : PadicAlgCl p)*h.left - (F.β 0 : PadicAlgCl p)*h.right +
+    linear_combination (norm := grind only)
+      (F.β 1 : PadicAlgCl p)*h.left - (F.β 0 : PadicAlgCl p)*h.right +
       M * F.det_cast (R := PadicAlgCl p)
   have hi (i) : JBound (F.β i : PadicAlgCl p) 0 (0 - 1) :=
     (JBound.intCast _).mono le_rfl (by norm_num)
@@ -134,9 +136,9 @@ theorem pivot_err (h : TargetRow w x b F M) (hw : Root w) {t : ℝ} (hz : JBound
 private theorem denom {P : PadicAlgCl p} {t r δ : ℝ}
     (h : Content M r δ) (he : JBound (P - M) t (t - 1)) (hr : r ≤ δ) (ht : δ < t) :
     JExact (M * P) (2*r) (2*r - 1) := by
-  rw [show M * P = M^2 + M * (P - M) by ring]
-  exact (h.sq.add_of_lt (h.jet.bound.mul he) (by linarith)).mono
-    (le_min le_rfl (le_min (by linarith) (by linarith)))
+  rw [show M * P = M^2 + M * (P - M) by grind only]
+  exact (h.sq.add_of_lt (h.jet.bound.mul he) (by linarith_grobner)).mono
+    (le_min le_rfl (le_min (by linarith_grobner) (by linarith_grobner)))
 
 theorem slope (h : TargetRow w x b F M) (hw : Root w)
     {m : ℝ} (hz : JBound (z - x) (m - wild p) (m - wild p - 1)) (ht : wild p < m - wild p) :
@@ -163,7 +165,7 @@ private theorem active_slope (hw : Root w) {m : ℝ} (hz : JExact (z ^ 2 - ε b)
   · have hc := (hs.val.mono (depth_pos p b ht).le).mul hp.bound
     rw [Flag.slope, div_mul_cancel₀ _ hp.ne, zero_add] at hc
     simpa using corr_eq hu hp hc
-  · simpa using VExact.one.norm_lt hz.val.bound (by linarith [wild_nonneg p])
+  · simpa using VExact.one.norm_lt hz.val.bound (by linarith_grobner [wild_nonneg p])
   · intro he
     have he' := h.cross_eq z
     rw [he, mul_zero] at he'

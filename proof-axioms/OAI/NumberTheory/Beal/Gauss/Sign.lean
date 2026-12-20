@@ -4,6 +4,7 @@ public import Mathlib.RingTheory.IntegralClosure.Algebra.Basic
 public import OAI.NumberTheory.Beal.Gauss.Core
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.Transcendence.Shared.MvPolynomial.Support
+import OAI.Arithmetic
 
 public noncomputable section
 
@@ -184,7 +185,7 @@ theorem Dominates.eval (h : Dominates a p b q) (hg : Good a p) (L : Layout Plane
   refine le_of_forall_pos_le_add fun ε hε => ?_
   obtain ⟨n,d,e,h₁⟩ := extract_eval _ _ _ _ hz L hne (half_pos hε)
   apply le_of_mul_le_mul_left _ (Nat.cast_pos (α := ℝ) |>.mpr e.pos)
-  linarith only [h₁, h (L.pow n) (int_coeff_pow hi n d), e.le hg w]
+  linarith_grobner only [h₁, h (L.pow n) (int_coeff_pow hi n d), e.le hg w]
 
 theorem Dominates.poly_le (h : Dominates a p b q) (hp : Good a p) (hq : Good b q)
     (L : Layout Plane X) (hP : P ≠ 0) (hi : ∀ x, P x ∈ intPoly ν A) (w : ν → ℝ) :
@@ -270,7 +271,7 @@ private theorem cauchy_aux [Fintype X] (r : ν → ℝ) (d : ν →₀ ℕ) (s :
           mon d g * ∑ m ∈ s, mon m z * a m x + ∑ m ∈ s, mon m (g*z) * a m x := by
       rw [Finset.sum_erase_eq_sub he, show b e x = 0 by simp [b, hge], mul_zero, sub_zero,
         Finset.mul_sum, ← Finset.sum_add_distrib]
-      exact Finset.sum_congr rfl fun m _ => by rw [mon_mul]; dsimp only [b]; ring
+      exact Finset.sum_congr rfl fun m _ => by rw [mon_mul]; dsimp only [b]; grobner
     simpa [calc1] using (norm_add_le _ _).trans_eq (by rw [norm_mul, ng, one_mul])
   · push Not at hs
     have : s = {d} := by ext; simp; exact ⟨hs _, by rintro rfl; exact hd⟩
@@ -449,7 +450,7 @@ theorem pf_mon (hne : T ≠ 0) (hi : ∀ x, IsIntegral ℤ (T x))
     funext j; simp [Params.radius, mul_div_cancel₀ _ d.ht.ne']
   rw [mul_sub, ← smul_eq_mul d.t (wt m _), ← map_smul, hr,
     map_add, map_sub, map_smul, map_sub, smul_eq_mul]
-  ring
+  grobner
 
 theorem pf_poly [Finite ν] (hne : P ≠ 0) (hi : ∀ x, P x ∈ intPoly ν A)
     (ha : PolyArch i P d.radius M) :
@@ -464,7 +465,7 @@ theorem pf_poly [Finite ν] (hne : P ≠ 0) (hi : ∀ x, P x ∈ intPoly ν A)
   intro p hp w
   have h' := e.le hp w
   dsimp only [System.monProf, System.polyProf, poly, Arena.eval] at h' ⊢
-  linarith only [h, h']
+  linarith_grobner only [h, h']
 
 end Core
 

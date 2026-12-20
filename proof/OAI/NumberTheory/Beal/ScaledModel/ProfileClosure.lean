@@ -174,7 +174,7 @@ theorem linearCombination {ι : Type*} (s : Finset ι) (a : ι → K)
   split
   · next pos =>
     rw [hn _ hi, map_mul, Real.log_mul (v.abv.pos b_ne').ne' (v.abv.pos ai_ne).ne']
-    linear_combination h i hi ai_ne r hr pos
+    linear_combination (norm := grind only) h i hi ai_ne r hr pos
   · next hn => simp [hn] at hp
 
 /-- Piece together windows. -/

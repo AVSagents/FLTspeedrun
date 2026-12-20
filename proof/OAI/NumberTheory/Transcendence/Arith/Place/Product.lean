@@ -137,7 +137,7 @@ lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
     have h := card_place_fiber v
     rw [Nat.card_eq_fintype_card, Fintype.card_subtype] at h
     rw [Finset.sum_congr rfl (g := fun _ => f v), Finset.sum_const, h, nsmul_eq_mul, Place.weight]
-    · ring
+    · grobner
     · grind
   · rename_i h
     rw [Finset.sum_eq_zero, zero_mul]

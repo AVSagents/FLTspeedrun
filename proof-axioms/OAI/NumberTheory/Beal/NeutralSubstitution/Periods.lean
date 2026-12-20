@@ -3,6 +3,7 @@ public import OAI.NumberTheory.Beal.Spectral
 public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
 import Mathlib.Analysis.Normed.Group.AddCircle
 import Mathlib.Topology.Algebra.Group.SubmonoidClosure
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -300,7 +301,7 @@ lemma covering (hpnt : PrimeEstimate.Result) {N : ℕ} (f : Fin N → ℝ)
   change t i ≤ k * L + j * L + log u ∧ k * L + j * L + log u < g + t i
   unfold d at *
   constructor
-  · linarith only [hb, hd, hg]
-  · linarith only [ha, hc, hg]
+  · linarith_grobner only [hb, hd, hg]
+  · linarith_grobner only [ha, hc, hg]
 
 end OAI.NumberTheory.Beal.NeutralSubstitution

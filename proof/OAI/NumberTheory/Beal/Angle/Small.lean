@@ -37,18 +37,18 @@ private lemma density_bound {u : ℝ} (he : 0 < η) (hs : η ≤ 1/10)
   calc
     _ ≤ Real.sqrt (1 + u^2)^(2 * 2) := pow_le_pow_right₀ ht (by decide)
     _ = (1 + u^2)^2 := by rw [pow_mul, Real.sq_sqrt (by positivity)]
-    _ = 1 + (u^2 + u^2 + (u^2)^2) := by ring
+    _ = 1 + (u^2 + u^2 + (u^2)^2) := by grind only
     _ ≤ 1 + (η/6 + η/6 + η/6) := add_le_add_right
       (add_le_add (add_le_add sq sq) ((sq_le (sq_nonneg _) (sq.trans small)).trans sq)) 1
-    _ = 1 + η/2 := by ring
+    _ = 1 + η/2 := by grind only
     _ < 1 + η := add_lt_add_right (half_lt_self he) 1
 
 -- The whole search interval about η/8 lies between η/12 and η/6.
 private lemma inner (h : R ≤ η/24) : η/12 ≤ η/8 - R :=
-  (show η/12 = η/8 - η/24 by ring).trans_le (sub_le_sub_left h _)
+  (show η/12 = η/8 - η/24 by grind only).trans_le (sub_le_sub_left h _)
 
 private lemma outer (h : R ≤ η/24) : η/8 + R ≤ η/6 :=
-  (add_le_add_right h _).trans_eq (by ring)
+  (add_le_add_right h _).trans_eq (by grind only)
 
 /-- A sector of the prescribed mass fits strictly inside the search interval. -/
 private lemma interval (he : 0 < η) (hs : η ≤ 1/10)
@@ -103,7 +103,7 @@ private lemma share {x y z r₁ r₂ r : ℝ} (he : 0 < η) (hR : R ≤ η/24) (
       exact x₂
     refine le_trans ?_ (sub_le_sub y₁ hx)
     rw [sub_neg_eq_add]
-    exact (show η/6 = η/12 + η/12 by ring).trans_le (add_le_add (inner hR) (inner hR))
+    exact (show η/6 = η/12 + η/12 by grind only).trans_le (add_le_add (inner hR) (inner hR))
   have pos : 0 < y - x := lt_of_lt_of_le (by positivity) hy
 
   -- The deviation |x + y - 2z| is at most 4R, hence at most η times the gap.
@@ -137,7 +137,7 @@ private lemma share {x y z r₁ r₂ r : ℝ} (he : 0 < η) (hR : R ≤ η/24) (
     calc
       _ ≤ 2 * (2 * (η^2/24)) :=
         mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hR' zero_le_two) zero_le_two
-      _ = η * (η/6) := by ring
+      _ = η * (η/6) := by grind only
 
   -- Recover either summand from the sum and signed difference.
   have radius {a b : ℝ} (sum : a + b = r) (diff : |a - b| ≤ r * η) :
@@ -164,7 +164,7 @@ theorem exists_angle (he : 0 < η) (he' : η ≤ 1/10) : ∃ g : Angle, g.η = �
         ((add_le_add_right small 1).trans_eq one_add_one_eq_two)
         (div_le_div_of_nonneg_left (sq_nonneg η) (by norm_num) (by norm_num))
         (by positivity) zero_le_two
-      _ = _ := by ring
+      _ = _ := by grind only
   have hR : R ≤ η/24 :=
     hR'.trans (div_le_div_of_nonneg_right (sq_le he.le small) (by positivity))
   have hc : 0 ≤ η/8 := by positivity

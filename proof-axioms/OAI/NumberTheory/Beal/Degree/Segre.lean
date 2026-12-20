@@ -99,7 +99,7 @@ theorem bound_le_mean (he : 0 ≤ e) (hb : 0 < b) (d : Inputs K → ℕ) (n : �
     rw [← expect_div, sub_le_iff_le_add]
     apply (div_le_div_of_nonneg_right (WeakComposition.expect_sq_le (d i) (0 : Fin n))
       (sq_nonneg _)).trans
-    exact le_of_eq (by ring)
+    exact le_of_eq (by grind only)
   have dev := deviation (fun i => sign i * μ i) v (fun i w => sign i * y i w)
     (fun i => by rw [← mul_expect, hy]) hv
   calc
@@ -118,14 +118,14 @@ theorem bound_le_mean (he : 0 ≤ e) (hb : 0 < b) (d : Inputs K → ℕ) (n : �
       rw [mul_div_assoc]
       apply le_trans (mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right (count_ge k) hb.le)
         (div_nonneg he (by norm_num)))
-      exact le_of_eq (by dsimp [k]; ring)
+      exact le_of_eq (by dsimp [k]; grind only)
 
 theorem bound_zero (e a : ℝ) (ha : 0 ≤ a) :
     bound (K := K) e (0, fun _ => a) = (2*(K:ℝ) - √(2*(K:ℝ)))/2 * (e*a) := by
   have h : ∑ i : Inputs K, sign i * a = 0 := by simp [Fintype.sum_prod_type, sign]
   simp [bound,h]
   rw [sqrt_mul_self ha]
-  ring
+  grind only
 
 end OAI.NumberTheory.Beal.Degree.Segre
 
@@ -149,7 +149,7 @@ theorem segreTheory [Costs] : SegreTheory where
     have hsum : 0 ≤ (∑ i, (l i:ℝ)) - ∑ i, (k i:ℝ) :=
       sub_nonneg.mpr (Finset.sum_le_sum (fun i _ => Nat.cast_le.mpr (hkl i)))
     have he0 := he j
-    linear_combination e j / (b ω) * count_lip hkl +
+    linear_combination (norm := grind only) e j / (b ω) * count_lip hkl +
       mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right (hes j) hb.le) hsum
 
 end OAI.NumberTheory.Beal.Degree

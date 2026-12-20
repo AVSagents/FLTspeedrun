@@ -3,6 +3,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Recession
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
 public import OAI.NumberTheory.Beal.NeutralSubstitution.Auxiliary
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -411,7 +412,7 @@ lemma balance (hn : ∀ v, 0 ≤ n v) {S H V : Finset ι}
   change ∑ v ∈ V, g v ≤ _ at hpf
   rw [← Finset.sum_sdiff (Finset.union_subset hSV hHV), Finset.sum_union hSH] at hpf
   unfold charge
-  linarith only [inside S wf hS, inside H w0 hH, hpf, hδ', outside]
+  linarith_grobner only [inside S wf hS, inside H w0 hH, hpf, hδ', outside]
 
 end
 

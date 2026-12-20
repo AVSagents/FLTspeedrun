@@ -4,6 +4,7 @@ public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchStraighten
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Algebra.BigOperators.Field
+import OAI.Arithmetic
 
 /-!
 # Initial polygon
@@ -179,10 +180,10 @@ private lemma pha_near (x : ℝ) : |x - round x| ≤ ‖phase x - 1‖ := by
     abs_of_pos (by norm_num : (0:ℝ)<2),Real.abs_sin_eq_sin_abs_of_abs_le_pi]
   · rw [show |2 * π * (x - round x) / 2| = π/2 * (2 * |x - round x|) by
       rw [abs_div, abs_mul, abs_of_pos (by positivity : 0 < 2*π),abs_of_pos (by norm_num : (0:ℝ)<2)]
-      ring]
-    linarith [abs_nonneg (x - round x)]
+      grind only]
+    linarith_grobner [abs_nonneg (x - round x)]
   · rw [abs_div, abs_mul, abs_of_pos (by positivity : 0 < 2*π),abs_of_pos (by norm_num : (0:ℝ)<2)]
-    nlinarith [abs_sub_round x, Real.pi_pos]
+    nlinarith_grobner [abs_sub_round x, Real.pi_pos]
 
 /-- Unnormalized Fejér kernel for a phase measured in turns. -/
 private def ker (T : ℕ) (t : ℝ) : ℝ := ‖∑ i ∈ range T, phase t ^ i‖^2
@@ -191,7 +192,7 @@ private lemma ker_le (T : ℕ) (t : ℝ) : ker T t * ‖phase t - 1‖ ^ 2 ≤ 4
   rw [ker, ← mul_pow, ← norm_mul, geom_sum_mul]
   have h := norm_sub_le (phase t ^ T) 1
   rw [norm_pow, pha_norm,one_pow,norm_one] at h
-  nlinarith [norm_nonneg (phase t ^ T - 1)]
+  nlinarith_grobner [norm_nonneg (phase t ^ T - 1)]
 
 private lemma ker_expand (T : ℕ) (t u : ℝ) :
     ker T t * (phase u).re =
@@ -279,7 +280,7 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
       ∑ _ : X, ∑ c, p univ c := sum_le_sum fun x _ => by
     simpa using growth (univ.erase x) x (by simp)
   exact (mul_le_mul_of_nonneg_left a (show (0:ℝ) ≤ 4 * (Q:ℝ)^2 by positivity)).trans_eq
-    (by simp; ring)
+    (by simp; grind only)
 
 private lemma phase_sum {S : Type} [Fintype S] (f : S → ℝ) :
     phase (∑ x, f x) = ∏ x, phase (f x) := by simp [phase,Complex.exp_sum,Finset.sum_mul]
@@ -336,8 +337,8 @@ private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : 
       rw [Finset.sum_comm (s := (univ : Finset I)) (t := (univ : Finset X))]
       simp only [sub_eq_add_neg, mul_neg, ← sum_neg_distrib]
       congr 1
-      · exact sum_congr rfl fun x _ => by ring
-      · exact sum_congr rfl fun x _ => sum_congr rfl fun i _ => by ring
+      · exact sum_congr rfl fun x _ => by grind only
+      · exact sum_congr rfl fun x _ => sum_congr rfl fun i _ => by grind only
     simp only [← Complex.re_sum,expand, pha_add,phase_sum (S:=I),pha_nat,
       ← mul_sum, ← Fintype.prod_sum (fun (i : I) (j : Fin N) =>
         phase (-(a i:ℝ) / N) ^ j.val)]
@@ -368,20 +369,20 @@ private theorem quantize (w : I → X → ℤ) (Y : X → ℤ) {Q T : ℕ} (r : 
     have hL : |L c x| ≤ M + M := (abs_sub ..).trans (add_le_add ht hs)
     have hr := abs_sub_round (L c x)
     rw [abs_le] at hL hr ⊢
-    constructor <;> linarith
+    constructor <;> linarith_grobner
   · have h := (mul_le_mul_of_nonneg_left ((pha_near _).trans (hc x)) (show 0 ≤ (Q:ℝ) by positivity))
     rw [mul_inv_cancel₀ (by positivity : (Q:ℝ) ≠ 0)] at h
     have err : |∑ i, (Q*d i - ⌊Q*d i⌋) * w i x| ≤ M := by
       refine (abs_sum_le_sum_abs ..).trans ((sum_le_sum (fun i _ => ?_)).trans (size x))
       rw [abs_mul,abs_of_nonneg (sub_nonneg.mpr (Int.floor_le _))]
       exact mul_le_of_le_one_left (abs_nonneg _) (Int.fract_lt_one _).le
-    refine le_trans ?_ ((add_le_add h err).trans (show 1+M ≤ 4*M by linarith))
+    refine le_trans ?_ ((add_le_add h err).trans (show 1+M ≤ 4*M by linarith_grobner))
     rw [← abs_of_pos (show 0 < (Q:ℝ) by positivity), ← abs_mul]
     refine le_trans (le_of_eq ?_) (abs_add_le ..)
     congr 1
     simp only [L,d,sub_mul,sum_sub_distrib,mul_assoc,← mul_sum,mul_sub,
       mul_div_cancel₀ _ (show (Q:ℝ) ≠ 0 by positivity),abs_of_pos (show 0 < (Q:ℝ) by positivity)]
-    ring
+    grind only
 
 end
 

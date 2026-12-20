@@ -115,7 +115,7 @@ private theorem teich_add_aux (i j : Fin (q p n)) :
   obtain ⟨r, hr⟩ := exists_add_pow_prime_pow_eq p.property x y (n+1)
   have h : (x + y) ^ q p n - (x + y) = p.val * (x * y * r) := by
     unfold q at *
-    rw [hr, hx, hy]; ring
+    rw [hr, hx, hy]; grobner
   dsimp only
   rw [eval_sub, eval_pow, eval_X]
   change L.av ((((x + y) ^ q p n - (x + y)) : L.O) : B) ≤ _
@@ -228,7 +228,7 @@ theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i) (h :
     exact (L.ultra _ _).trans_lt (by
       rw [L.av.map_neg]
       exact lt_of_le_of_lt (max_le (L.lift_red_sub hx) (L.lift_red_sub hy)) (L.threshold_lt i))
-  rw [show a-b = x-y + ((a-x) - (b-y)) by ring,
+  rw [show a-b = x-y + ((a-x) - (b-y)) by grobner,
     L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
 
 open Seed

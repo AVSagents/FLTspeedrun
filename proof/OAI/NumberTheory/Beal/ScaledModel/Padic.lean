@@ -101,7 +101,7 @@ lemma add_error {r : ℝ} {x y x' y' z : F} (hx : ‖x - x'‖ ≤ r) (hy : ‖y
 
 lemma mul_error {r : ℝ} {x y x' y' z : F} (hx : ‖x - x'‖ ≤ r) (hy : ‖y - y'‖ ≤ r)
     (hz : ‖x * y - z‖ ≤ r) (hx' : ‖x'‖ ≤ 1) (hy' : ‖y‖ ≤ 1) : ‖z - x' * y'‖ ≤ r := by
-  rw [show z - x' * y' = -(x * y - z) + ((x - x') * y + x' * (y - y')) by ring]
+  rw [show z - x' * y' = -(x * y - z) + ((x - x') * y + x' * (y - y')) by grobner]
   refine (norm_add_le_max ..).trans (max_le ((norm_neg _).le.trans hz)
     ((norm_add_le_max ..).trans (max_le ?_ ?_))) <;> rw [norm_mul]
   · exact (mul_le_of_le_one_right (norm_nonneg _) hy').trans hx

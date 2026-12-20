@@ -20,11 +20,11 @@ variable (x y z : Plane)
 @[simp] theorem wedge_zero : wedge x 0 = 0 := by simp [wedge]
 @[simp] theorem zero_wedge : wedge 0 x = 0 := by simp [wedge]
 @[simp] theorem wedge_self : wedge x x = 0 := by simp [wedge, mul_comm]
-@[simp] theorem wedge_neg : wedge x (-y) = -wedge x y := by simp [wedge]; ring
-@[simp] theorem neg_wedge : wedge (-x) y = -wedge x y := by simp [wedge]; ring
-theorem wedge_flip : wedge y x = -wedge x y := by unfold wedge; ring
-theorem wedge_add : wedge x (y + z) = wedge x y + wedge x z := by simp [wedge]; ring
-theorem add_wedge : wedge (x + y) z = wedge x z + wedge y z := by simp [wedge]; ring
+@[simp] theorem wedge_neg : wedge x (-y) = -wedge x y := by simp [wedge]; grind only
+@[simp] theorem neg_wedge : wedge (-x) y = -wedge x y := by simp [wedge]; grind only
+theorem wedge_flip : wedge y x = -wedge x y := by unfold wedge; grind only
+theorem wedge_add : wedge x (y + z) = wedge x y + wedge x z := by simp [wedge]; grind only
+theorem add_wedge : wedge (x + y) z = wedge x z + wedge y z := by simp [wedge]; grind only
 
 variable (a b : List Plane)
 
@@ -39,7 +39,7 @@ theorem area_append : area (a ++ b) = area a + area b + wedge a.sum b.sum := by
   | cons _ _ ih =>
     simp only [List.cons_append, area_cons, ih, List.sum_append, wedge_add,
       List.sum_cons, add_wedge]
-    ring
+    grind only
 
 
 theorem area_append_closed (h : a.sum + b.sum = 0) : area (a ++ b) = area a + area b := by
@@ -54,7 +54,7 @@ theorem area_cons_closed (h : x + a.sum = 0) : area (x::a) = area a := by
   | cons _ _ ih =>
     rw [List.reverse_cons, area_append, ih, area_singleton, area_cons,
       List.sum_reverse, List.sum_singleton, wedge_flip]
-    ring
+    grind only
 
 @[simp] theorem area_map_neg : area (a.map (-·)) = area a := by
   induction a with

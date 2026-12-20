@@ -1,5 +1,6 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterBasic
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -90,7 +91,7 @@ lemma lipschitz (hf : Span a f P) : ∀ᶠ s in atTop, Monotone (fun u => f u + 
   | @atom b t _ =>
     filter_upwards [eventually_ge_atTop t] with s hs x y h
     dsimp only
-    linarith only [mul_nonneg (sub_nonneg.mpr hs) (sub_nonneg.mpr h)]
+    linarith_grobner only [mul_nonneg (sub_nonneg.mpr hs) (sub_nonneg.mpr h)]
   | hi _ _ x y =>
     filter_upwards [x, y] with s x y
     simpa only [Pi.sup_apply, ← max_add_add_right] using x.max y

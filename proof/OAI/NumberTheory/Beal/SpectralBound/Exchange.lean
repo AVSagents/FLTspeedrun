@@ -474,7 +474,7 @@ theorem exchange_lab [Nonempty A] [L.WindowLaws]
   have : NeZero m := ⟨hr.m_pos.ne'⟩
   let P : Doors z L m := fun j =>
     (hz.flagOverlap v hv L S.κ_pos m hr.dvd S.P.angle.cut _ (hr.basal j.1)).some
-  rw [show ∀ a b c : ℝ, a-b+c = a-(b-c) by intros; ring, sub_le_iff_le_add]
+  rw [show ∀ a b c : ℝ, a-b+c = a-(b-c) by intros; grobner, sub_le_iff_le_add]
   unfold State.cost
   rw [← add_div, ← add_div, div_le_iff₀' hr.denom_pos, mul_add, mul_div_cancel₀ _ hr.denom_pos.ne',
     ← Asymptotic.const_le (u := L.U)]

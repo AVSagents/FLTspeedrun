@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
+import OAI.Arithmetic
 
 /-!
 # One code for triangles and cap masks
@@ -60,7 +61,7 @@ lemma diag (h u v g : Vec k m) : left h u + right h v + top g = 0 ↔ g = h ∧ 
       omega
     have eq (i) : -(entry h i) ^ 2 - 2 * entry h i * entry u i +
         2 * entry h i * entry v i + (entry g i) ^ 2 = (entry g i - entry h i) ^ 2 := by
-      linear_combination 2 * entry h i * e i
+      linear_combination (norm := grind only) 2 * entry h i * e i
     simp only [eq] at quad
     have eq0 : ∑ i, (entry g i - entry h i) ^ 2 = 0 := by
       refine Int.eq_zero_of_dvd_of_nonneg_of_lt (Finset.sum_nonneg (fun _ _ => sq_nonneg _)) ?_ quad
@@ -132,7 +133,7 @@ lemma efficient (I : Type) [Finite I] [Nonempty I] {w ε : ℝ} (hw : 0 ≤ w) (
   rw [b]
   change w * (C + _) ≤ _
   push_cast
-  linarith only [(div_lt_iff₀ hr).mp hd, hr]
+  linarith_grobner only [(div_lt_iff₀ hr).mp hd, hr]
 
 /-- On the cycle, the three comparisons yield a zero sum by taking
 each term at the opposite vertex. The top codeword determines its
@@ -192,7 +193,7 @@ private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c) (k m : ℕ) [NeZ
   unfold X G at h
   rw [bits_prod] at h
   unfold perim3
-  linarith only [h]
+  linarith_grobner only [h]
 
 theorem Tight.triangle (a b c : Plane) : W {a,b,c} ≤ perim3 a b c := by
   let s : Finset Plane := {a,b,c}

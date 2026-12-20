@@ -68,7 +68,7 @@ theorem reserve [Profiles] (C : WindowPrice.System K) (P : Packet K q A) (base :
     rw [Finset.mul_sum]
     simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       c, Angle.cut_J, Angle.mass_mid]
-    exact Finset.sum_congr rfl fun _ _ => by ring
+    exact Finset.sum_congr rfl fun _ _ => by grind only
   rw [Test.read_add, Test.read_add, e]
   have grow : ((P.taps B (fun _ => H) m).read L).UB ((P.taps B h m).read L)
       (Asymptotic.const L.U (∑ a, ∑ _i : Fin q, c a)) := by
@@ -157,7 +157,7 @@ private theorem gain_bound {a : Angle} (ha : a.η = g.r (-1000000000)) {H : ℝ}
   have e : loss a u = u * ((22 * a.η + 4 * (a.η * u)) + 2 / √u) := by
     unfold loss
     field_simp
-    linear_combination 2 * sq_sqrt hu.le
+    linear_combination (norm := grind only) 2 * sq_sqrt hu.le
   rw [e, mul_left_comm]
   apply mul_le_mul_of_nonneg_left _ hu.le
   rw [ha, ρ]
@@ -175,7 +175,7 @@ include hs
 omit hs in
 private theorem absorb (t w : ℝ) (hw : 2 * eK * w ≤ g.r 600000) :
     t * 2 * eK * w - g.r (-10000) ≤ 2 * eK * w * (t - ρ g) := by
-  rw [mul_sub, show t * 2 * (eK : ℝ) * w = 2 * eK * w * t by ring]
+  rw [mul_sub, show t * 2 * (eK : ℝ) * w = 2 * eK * w * t by grind only]
   apply sub_le_sub_left
   unfold ρ
   rates
@@ -239,7 +239,7 @@ private theorem solo_bound (t) (ht : 0 ≤ t) (hh : t ≤ g.r 500000) (n) :
     have he : 0 < eK := Module.finrank_pos
     rw [hd, P.leaf_zero, P.S.width P.pos, start, mul_div_cancel₀ _ (by positivity),
       Nat.card_eq_fintype_card]
-    exact le_of_eq (by ring)
+    exact le_of_eq (by grind only)
   | succ n ih =>
     refine le_trans ?_ ((add_le_add ih (total P hs ha ht hh)).trans (solo_gain C sat P n ht))
     rw [P.leaf_succ, P.width_expand, ← mul_add, ← add_mul, ← mul_add]

@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
+import OAI.Arithmetic
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
 
@@ -58,7 +59,7 @@ lemma Ready.frame (ok : Ready c A r)
   refine ⟨fun x => 1/4 + D.bill x * A, fun x => add_nonneg (by norm_num)
     (mul_nonneg (D.bill_nonneg x) ok.nn), ?_, ?_⟩
   · rw [expect_add_distrib, expect_const (grid_nonempty D.m_pos), ← expect_mul]
-    linarith only [((mul_le_mul_of_nonneg_right D.bill_avg ok.nn).trans ok.small)]
+    linarith_grobner only [((mul_le_mul_of_nonneg_right D.bill_avg ok.nn).trans ok.small)]
   intro x
   let q := p.scale (N r b) (by positivity)
   let f := stencil D.g x
@@ -83,13 +84,13 @@ lemma Ready.frame (ok : Ready c A r)
         exact le_of_sq_le_sq (by rw [sq_abs]; exact (D.pair_le_bill x i j).trans small) c.pos.le
       have h := ok.motion q g f c.target
       simp_rw [show ∀ i, q.d (g i) (f i) = q.d (f i) (g i) from fun _ => q.wirelaws.comm ..] at h
-      linarith only [bill, l, h]
+      linarith_grobner only [bill, l, h]
     · -- Outlier; charge the entire target.
-      linarith only [ok.pay.trans (mul_le_mul_of_nonneg_right big ok.nn),
+      linarith_grobner only [ok.pay.trans (mul_le_mul_of_nonneg_right big ok.nn),
         (q.pull f).nonneg c.T]
   · intro W hW
     change q.pull f W ≤ _
-    linarith only [ok.motion q f g hW, up W hW, c.le, bill]
+    linarith_grobner only [ok.motion q f g hW, up W hW, c.le, bill]
 
 variable [Nonempty ι]
 
@@ -147,7 +148,7 @@ lemma Ready.tile_bound (ok : Ready c A r) (q : Price K (Sites ι r b)) (h : c.Ne
         (mul_le_mul_of_nonneg_left lo (pow_nonneg (sub_nonneg.mpr r.h_le) _))) (by positivity)
     _ = ∑ x ∈ grid ι D.m, price x := by
       rw [← card_mul_expect, hm, core_real]
-      ring
+      grobner
     _ ≤ ∑ x ∈ grid ι (N r b), p.pull (stencil f x) c.T := smooth.sum e (by rw [hm, core_L]) c.T
     _ = _ := by
       rw [← sum_attach]
@@ -162,7 +163,7 @@ lemma Ready.lower (ok : Ready c A r) (q : Price K (Sites ι r b)) (h : c.Near (q
   · refine le_trans ?_ (add_le_add (expense_ge q) (ok.tile_bound q h cheap))
     simpa [← mul_add] using mul_le_mul_of_nonneg_left (by linarith only [est]) (by positivity)
   · refine le_add_of_le_of_nonneg (le_trans ?_ expensive) (sum_nonneg fun _ _ => q.nonneg _)
-    exact mul_le_mul_of_nonneg_left (by linarith only [est]) (by positivity)
+    exact mul_le_mul_of_nonneg_left (by linarith_grobner only [est]) (by positivity)
 
 lemma Ready.good (ok : Ready c A r) (b) : Good (c.outline r) c.v c.T c.L (device K ι r b) where
   sparse := sparse ..
@@ -188,7 +189,7 @@ lemma Ready.good (ok : Ready c A r) (b) : Good (c.outline r) c.v c.T c.L (device
     refine ⟨?_, fun x : Tile ι r b => err x.val, fun x => nn _, ?_, ?_⟩
     · refine (smooth.expense e).trans (mul_le_mul_of_nonneg_left ?_ (by positivity))
       change _ ≤ baseline (c.ref r) + 1
-      linarith only [(abs_le.mp h.estimate).2]
+      linarith_grobner only [(abs_le.mp h.estimate).2]
     · refine le_trans (sum_attach (grid ι (N r b)) err).le ?_
       change _ ≤ (N r b : ℝ) * (J ι r b:ℝ)
       rw [← tiles_real, ← hm, ← card_mul_expect]

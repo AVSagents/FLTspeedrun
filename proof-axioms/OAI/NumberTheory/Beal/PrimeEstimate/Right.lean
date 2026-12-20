@@ -4,6 +4,7 @@ public import OAI.NumberTheory.Beal.PrimeEstimate.Laplace
 public import Mathlib.Analysis.Calculus.LogDeriv
 public import Mathlib.NumberTheory.LSeries.Dirichlet
 public import Mathlib.NumberTheory.Chebyshev
+import OAI.Arithmetic
 
 /-! # Right half-plane ingredients for the zero-free strip -/
 
@@ -27,8 +28,8 @@ lemma growth_A : Growth A 1 1 := by
 lemma growth_floorErr : Growth (fun x => A x - Real.exp x) 0 1 := by
   refine ⟨growth_A.meas.sub Real.measurable_exp, fun x _ => ?_⟩
   rw [zero_mul,Real.exp_zero,one_mul,A]
-  exact abs_le.mpr ⟨by linarith [Nat.lt_floor_add_one (Real.exp x)],
-    by linarith [Nat.floor_le (Real.exp_pos x).le]⟩
+  exact abs_le.mpr ⟨by linarith_grobner [Nat.lt_floor_add_one (Real.exp x)],
+    by linarith_grobner [Nat.floor_le (Real.exp_pos x).le]⟩
 
 lemma A_series (hs : 1 < s.re) : LSeries 1 s = s * lap A s :=
   lseries_lap (fun _ => 1) (fun _ => zero_le_one) growth_A (by simp [A]) hs
@@ -47,8 +48,8 @@ lemma F_bound (hs : 1/2 ≤ s.re) : ‖F s‖ ≤ ‖s‖ * (1 + (‖s‖ + 1) *
   rw [norm_one,norm_mul]
   gcongr
   · simpa using norm_sub_le s 1
-  · exact (growth_floorErr.norm_lap (by linarith)).trans
-      ((div_le_iff₀ (by linarith)).mpr (by linarith))
+  · exact (growth_floorErr.norm_lap (by linarith_grobner)).trans
+      ((div_le_iff₀ (by linarith_grobner)).mpr (by linarith_grobner))
 
 lemma sub_one_ne (hs : 1 < s.re) : s-1 ≠ 0 := by grind [one_re, lt_irrefl]
 
@@ -72,7 +73,7 @@ lemma W_eq (hs : 1 < s.re) : W s = 1/(s-1) - logDeriv F s := by
       (riemannZeta_ne_zero_of_one_lt_re hs) (by fun_prop)
       (differentiableAt_riemannZeta (sub_ne_zero.mp (sub_one_ne hs))),
     logDeriv_apply,logDeriv_apply,deriv_sub_const,deriv_id'']
-  ring
+  grind only
 
 lemma growth_psi : Growth (fun x => ψ (Real.exp x)) 1 (Real.log 4 + 4) := by
   refine ⟨psi_mono.measurable.comp Real.measurable_exp, fun x _ => ?_⟩
@@ -89,7 +90,7 @@ lemma growth_error : Growth error 1 (Real.log 4 + 4 + 1) := growth_psi.sub growt
 /-- The important transform numerator. -/
 def D (s : ℂ) := -1 - logDeriv F s
 
-lemma D_eq (hs : 1 < s.re) : D s = W s - 1/(s-1) - 1 := by rw [W_eq hs,D]; ring
+lemma D_eq (hs : 1 < s.re) : D s = W s - 1/(s-1) - 1 := by rw [W_eq hs,D]; grind only
 
 lemma D_lap (hs : 1 < s.re) : D s = s * lap error s := by
   unfold error
@@ -114,7 +115,7 @@ lemma term_re (g : ℕ → ℝ) (s : ℂ) (n : ℕ) :
       ofReal_re, ofReal_im, zero_mul, sub_zero, exp_re, ← ofReal_natCast,
       ← ofReal_log hn'.le, Real.rpow_def_of_pos hn', neg_re, neg_im, Real.cos_neg,
       Real.exp_neg, mul_re,mul_im,ofReal_re,ofReal_im,zero_mul,zero_mul,sub_zero,add_zero]
-    ring
+    grind only
 
 /-- Bound a complex series by a nonnegative majorant on the real line,
 using the exponential growth estimate on its cumulative coefficients. -/
@@ -134,7 +135,7 @@ lemma norm_series_le (hs : 1 < s.re) (hs₂ : s.re ≤ 2)
     split
     · exact le_rfl
     · exact div_le_div_of_nonneg_right (hfg n) (by positivity)
-  rw [he,norm_mul,norm_real,Real.norm_of_nonneg (by linarith),mul_div_assoc]
+  rw [he,norm_mul,norm_real,Real.norm_of_nonneg (by linarith_grobner),mul_div_assoc]
   exact mul_le_mul hs₂ (hG.norm_lap hs) (norm_nonneg _) (by norm_num)
 
 lemma D_bound (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : ‖D s‖ ≤ 20 / (s.re - 1) := by
@@ -143,17 +144,17 @@ lemma D_bound (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : ‖D s‖ ≤ 20 / (s.re - 
       (LSeriesSummable_vonMangoldt hs) (LSeriesSummable_vonMangoldt hs)
       growth_psi (W_lap hs)).trans ?_
     exact div_le_div_of_nonneg_right (by
-      linarith [Real.log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4)]) (by linarith)
+      linarith_grobner [Real.log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4)]) (by linarith_grobner)
   have h₁ : ‖1/(s-1)‖ ≤ 1 / (s.re - 1) := by
     rw [norm_div,norm_one]
-    exact one_div_le_one_div_of_le (by linarith) (by simpa using re_le_norm (s-1))
+    exact one_div_le_one_div_of_le (by linarith_grobner) (by simpa using re_le_norm (s-1))
   rw [D_eq hs]
   apply (norm_sub_le ..).trans
   rw [norm_one]
   apply (add_le_add ((norm_sub_le ..).trans (add_le_add hW h₁)) le_rfl).trans
-  have h : 0 < s.re - 1 := by linarith
+  have h : 0 < s.re - 1 := by linarith_grobner
   field_simp
-  linarith
+  linarith_grobner
 
 lemma F_lower (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : (s.re - 1)^2 ≤ 2 * ‖F s‖ := by
   let f (n : ℕ) := (μ n : ℂ)
@@ -172,7 +173,7 @@ lemma F_lower (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : (s.re - 1)^2 ≤ 2 * ‖F s
   calc
     _ ≤ ‖s-1‖ * (s.re-1) := by
       rw [sq]; exact mul_le_mul_of_nonneg_right (by simpa using re_le_norm (s-1)) hpos.le
-    _ = (‖LSeries f s‖ * (s.re-1)) * ‖F s‖ := by rw [← he,norm_mul]; ring
+    _ = (‖LSeries f s‖ * (s.re-1)) * ‖F s‖ := by rw [← he,norm_mul]; grind only
     _ ≤ _ := mul_le_mul_of_nonneg_right h₂ (by positivity)
 
 /-- de la Vallée Poussin positivity. -/
@@ -190,6 +191,6 @@ lemma three_four_one {σ : ℝ} (hs : 1 < σ) (t : ℝ) :
   · rw [mul_left_comm _ 2, Real.cos_two_mul]
     have hnn : 0 ≤ Λ n / (n : ℝ)^σ := div_nonneg vonMangoldt_nonneg (by positivity)
     exact (show 0 ≤ Λ n / (n : ℝ)^σ * (2 * (1 + Real.cos (Real.log n*t))^2)
-      from mul_nonneg hnn (by positivity)).trans (by apply le_of_eq; ring)
+      from mul_nonneg hnn (by positivity)).trans (by apply le_of_eq; grind only)
 
 end OAI.NumberTheory.Beal.PrimeEstimate

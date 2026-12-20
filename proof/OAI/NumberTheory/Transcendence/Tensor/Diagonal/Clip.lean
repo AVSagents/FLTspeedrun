@@ -2,7 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Tactic.Linarith
+import OAI.Arithmetic
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
@@ -258,7 +258,7 @@ private theorem factor_bounds (B C L w : ℕ) (hB : 0 < B) (hL : 8*B*(C+2) ≤ L
     · grind
   constructor
   · apply le_trans low (zpow_le_zpow_right₀ (by norm_num) _)
-    linarith only [show 0 ≤ (C:ℤ)*w by positivity]
+    linarith_grobner only [show 0 ≤ (C:ℤ)*w by positivity]
   · rw [← sum_filter_add_sum_filter_not univ (fun j => 2*e j ≤ -(L:ℤ)*w)] at he
     rw [← sub_eq_of_eq_add' he, zpow_add_one₀ (by norm_num : (2:ℝ) ≠ 0), mul_two]
     rw [← zpow_natCast, Int.natCast_mul] at hx

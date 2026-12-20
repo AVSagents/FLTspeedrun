@@ -1,7 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import Mathlib.Topology.Algebra.InfiniteSum.Real
-public import Mathlib.Tactic.Linarith
+public import OAI.Arithmetic
 
 /-!
 ## A simultaneous selection trick with no measures
@@ -58,7 +58,7 @@ lemma add {f g} (hf : E.ScoreApprox f) (hg : E.ScoreApprox g) : E.ScoreApprox (f
   rw [← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun j _ => ?_
   rw [← E.compose, ← E.compose, add_comm (b j) (a i)]
-  exact le_of_eq (by ring)
+  exact le_of_eq (by grobner)
 
 variable [TopologicalSpace X] [CompactSpace X]
 
@@ -67,12 +67,12 @@ lemma pick {f} (cf : Continuous f) (hf : E.ScoreApprox f) : ∃ x, 0 ≤ f x := 
   obtain ⟨x,_,hx⟩ := isCompact_univ.exists_isMaxOn ⟨y,trivial⟩ cf.continuousOn
   refine ⟨x, ?_⟩
   by_contra! h
-  obtain ⟨I,_,_,a,g,hg,hgf⟩ := hf (-f x / 2) (by linarith)
+  obtain ⟨I,_,_,a,g,hg,hgf⟩ := hf (-f x / 2) (by linarith_grobner)
   obtain ⟨z,hz⟩ := E.win hg
   apply not_lt_of_ge (hz.trans (hgf z))
   refine Finset.sum_neg (fun i _ => ?_) Finset.univ_nonempty
   have : f (E.shift (a i) z) ≤ f x := hx trivial
-  linarith
+  linarith_grobner
 
 /-- Spendable, continuous, nonpositive. -/
 def penalties (E : ScoreSystem A X) : AddSubmonoid (X → ℝ) where
@@ -89,7 +89,7 @@ theorem saturate {f} (cf : Continuous f) (hf : E.ScoreApprox f) :
     intro p q
     refine ⟨p+q, ?_, ?_⟩ <;> intro x h <;>
       change 0 ≤ f x + (p.1 x + q.1 x) at h <;> change 0 ≤ f x + _ <;>
-      linarith [p.property.2.2 x, q.property.2.2 x]
+      linarith_grobner [p.property.2.2 x, q.property.2.2 x]
   obtain ⟨x,hx⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed t hd
     (fun p => E.pick (cf.add p.property.2.1) (E.add hf p.property.1))
     (fun p => (htc p).isCompact) htc
@@ -100,7 +100,7 @@ theorem saturate {f} (cf : Continuous f) (hf : E.ScoreApprox f) :
   rw [div_lt_iff₀ (neg_pos.mpr ((hg.2.2 x).lt_of_ne he))] at hn
   have := h _ (E.penalties.nsmul_mem hg n)
   rw [Pi.smul_apply, nsmul_eq_mul] at this
-  linarith
+  linarith_grobner
 
 end ScoreSystem
 

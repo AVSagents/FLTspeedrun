@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Profile.Covers
 public import OAI.NumberTheory.Beal.WindowPrice.Test
+import OAI.Arithmetic
 
 @[expose] public noncomputable section
 
@@ -51,7 +52,7 @@ def prob (B : Band) (j : Fin (N+1)) : ℝ :=
   ratio B ^ j.val * (if j = Fin.last N then 1 else 1 - ratio B)
 
 theorem prob_pos (B : Band) (j : Fin (N+1)) : 0 < prob B j := by
-  exact mul_pos (pow_pos (ratio_pos B) _) (by split <;> linarith [ratio_lt B])
+  exact mul_pos (pow_pos (ratio_pos B) _) (by split <;> linarith_grobner [ratio_lt B])
 
 theorem prob_zero (B : Band) : prob B (0 : Fin (N+2)) = 1 - ratio B := by simp [prob]
 
