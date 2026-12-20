@@ -1,15 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Cone.Leg
+public import OAI.NumberTheory.Beal.Cone.AtSite
 public import OAI.NumberTheory.Beal.Cone.Environment
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
-public import OAI.NumberTheory.Beal.Gauss.System
-public import OAI.NumberTheory.Beal.Gauss.Integral
+public import OAI.NumberTheory.Beal.Gauss.Sign
 
-set_option autoImplicit false
-
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
 
 open OAI.NumberTheory.Transcendence.Arith Cone OAI.NumberTheory.ExtendedRiemannHypothesis

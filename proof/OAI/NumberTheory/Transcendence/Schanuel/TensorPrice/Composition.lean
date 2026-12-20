@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Duality
 
@@ -9,8 +9,7 @@ This file proves the general purchase rule `splice`,
 and develops properties of transactions preparing for separation.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
 
@@ -42,15 +41,11 @@ lemma Elastic.empty (A : Alpha K S) (r : ℝ) : Elastic A ∅ r := by
   intro c _ ε he
   refine ⟨∅,Set.finite_empty,Set.empty_subset _,Eventually.of_forall ?_⟩
   intro N n _ x h
-  cases n with
-  | succ n =>
-    rw [words_empty (Nat.succ_pos _)] at h
-    exact h.elim
-  | zero =>
-    simp only [words_zero,Set.mem_singleton_iff] at h
-    subst x
-    rw [Nat.cast_zero,mul_zero,zero_add]
-    exact (DualBound.refl word_one _).mono Set.Subset.rfl le_rfl (by positivity)
+  have eq : n = 0 ∧ x = 1 := by
+    change (Multiplicative.ofAdd n,x) ∈ Submonoid.closure _ at h
+    simpa [Alpha.generators] using h
+  rw [eq.1,eq.2,Nat.cast_zero,mul_zero,zero_add]
+  exact (DualBound.refl word_one _).mono Set.Subset.rfl le_rfl (by positivity)
 
 lemma Elastic.union (h : Elastic A B r) (g : Elastic A C r) (hf : C.Finite) :
     Elastic A (B ∪ C) r := by
@@ -73,8 +68,7 @@ lemma Elastic.union (h : Elastic A B r) (g : Elastic A C r) (hf : C.Finite) :
   · rintro _ ⟨_,p,_,q,rfl⟩
     exact word_mul (words_mono Set.subset_union_left p)
       (words_mono Set.subset_union_right q)
-  · rw [Nat.cast_add]
-    apply le_of_eq; ring
+  · grind
 
 lemma Rate.elastic (h : Rate A m x r) (hc : Complete A)
     (hm : 0 < m) (hr : 0 ≤ r) : Elastic A {(m,x)} r := by
@@ -118,11 +112,12 @@ lemma elastic_of (hc : Complete A) (hr : 0 ≤ r)
       obtain ⟨D,f,s,t⟩ := ih c hc ε he
       refine ⟨D,f,s,?_⟩
       filter_upwards [t] with N t
-      rintro n hn y ⟨I,fi,l,w,hl,hw,rfl,rfl⟩
-      refine t _ hn _ ⟨I,fi,l,w,hl,fun i => ?_,rfl,rfl⟩
-      rcases hw i with e|e
-      · exact ((hl i).ne' (Prod.mk.inj e).1).elim
-      · exact e
+      intro n hn y hy
+      refine t _ hn _ ?_
+      refine word_induction hy word_one ?_ (fun _ _ _ _ => word_mul)
+      rintro n y hn (e|e)
+      · exact ((hn.ne' (Prod.mk.inj e).1).elim)
+      · exact word_single e hn
     · rw [← Set.singleton_union]
       exact ((h _ _ (Set.mem_insert _ _) hm).elastic hc hm hr).union ih hf
 
@@ -268,9 +263,11 @@ def pad (k : ℕ) (A : Alpha K S) : Alpha K S :=
   (fun p => (k*p.1,p.2)) '' A
 
 lemma words_pad {k : ℕ} (hk : 0 < k) : Words A m ⊆ Words (pad k A) (k*m) := by
-  rintro x ⟨I,_,l,w,hl,hw,rfl,rfl⟩
-  exact ⟨I,inferInstance,fun i => k*l i,w,fun i => Nat.mul_pos hk (hl i),
-    fun i => ⟨_,hw i,rfl⟩,(Finset.mul_sum ..).symm,rfl⟩
+  intro x hx
+  refine word_induction hx (by rw [mul_zero]; exact word_one) ?_ ?_
+  · exact fun m y hm hy => word_single ⟨_,hy,rfl⟩ (Nat.mul_pos hk hm)
+  · intro m x n y hx hy
+    simpa only [mul_add] using word_mul hx hy
 
 lemma AsymptoticSpan.padded (h : AsymptoticSpan x (V ^ m)) (hm : 0 < m) :
     Rate (Packets V) m x 0 := by
@@ -417,11 +414,9 @@ lemma mem_union_pow (h : x ∈ (U ∪ V)^m) :
     dsimp only
     rcases b with b|b
     · refine ⟨i+1,j,by omega,?_⟩
-      rw [pow_succ,mul_right_comm u v y]
-      exact Set.mul_mem_mul (Set.mul_mem_mul hu b) hv
+      simpa only [pow_succ,mul_right_comm u v y] using Set.mul_mem_mul (Set.mul_mem_mul hu b) hv
     · refine ⟨i,j+1,by omega,?_⟩
-      rw [pow_succ,mul_assoc u v y]
-      exact Set.mul_mem_mul hu (Set.mul_mem_mul hv b)
+      simpa only [pow_succ,mul_assoc u v y] using Set.mul_mem_mul hu (Set.mul_mem_mul hv b)
 
 lemma AsymptoticOrder.union (h : AsymptoticOrder U W) (g : AsymptoticOrder V W) (l : Live W) :
     AsymptoticOrder (U ∪ V) W := by
@@ -471,8 +466,7 @@ lemma pow (h : Supplied x U p) (m : ℕ) : Supplied (x^m) (U^m) (p*m) := by
     rw [pow_zero,pow_zero,Nat.cast_zero,mul_zero]
     exact of_mem rfl
   | succ m ih =>
-    rw [pow_succ,pow_succ,Nat.cast_succ,mul_add,mul_one]
-    exact ih.mul h
+    simpa only [pow_succ,pow_succ,Nat.cast_succ,mul_add,mul_one] using ih.mul h
 
 lemma map (h : Supplied x U p) (f : S → S') : Supplied (Obj.map f x) (Obj.map f '' U) p :=
   let ⟨r,e,I,i,n,b,t,d,g⟩ := h

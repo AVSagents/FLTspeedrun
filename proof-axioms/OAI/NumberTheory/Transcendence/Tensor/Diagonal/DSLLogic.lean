@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
 import Mathlib.Data.Fin.VecNotation
@@ -12,8 +12,7 @@ a finite type (or finset), and the indexing rules (`pull`, `comp`, `extend`).
 Case splits combine potentially partial witnesses (`by_cases`, `cover`).
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
@@ -30,8 +29,7 @@ theorem Makes.iUnion [Finite I] {D : I → Signals σ} (h : ∀ i, Makes w S k (
   have aux (a : Finset I) : Makes w S (a.card * k) (⋃ i ∈ a, D i) := by
     induction a using Finset.induction_on with
     | empty =>
-      simp only [Finset.notMem_empty, Set.iUnion_of_empty, Set.iUnion_empty]
-      exact Makes.stop (Set.empty_subset _)
+      simp_all [Finset.notMem_empty, Set.iUnion_of_empty, Set.iUnion_empty, Makes.stop]
     | @insert i a hi ih =>
       rw [Finset.card_insert_of_notMem hi, Nat.add_mul, Nat.one_mul, Nat.add_comm]
       simpa using (h i).union ih
@@ -117,9 +115,7 @@ theorem ball (t : Finset I) {R : I → σ → Prop}
     simpa using (const True : Test w S 0 _)
   | @insert i t hi ih =>
     have g := (h i (by simp)).and (ih (fun j hj => h j (by simp [hj])))
-    refine (g.congr (by simp)).mono ?_
-    rw [Finset.card_insert_of_notMem hi, Nat.add_mul, one_mul]
-    omega
+    grind
 
 theorem bex (t : Finset I) {R : I → σ → Prop}
     (h : ∀ i ∈ t, Test w S k (R i)) :
@@ -129,9 +125,7 @@ theorem bex (t : Finset I) {R : I → σ → Prop}
     simpa using (const False : Test w S 0 _)
   | @insert i t hi ih =>
     have g := (h i (by simp)).or (ih (fun j hj => h j (by simp [hj])))
-    refine (g.congr (by simp)).mono ?_
-    rw [Finset.card_insert_of_notMem hi, Nat.add_mul, one_mul]
-    omega
+    grind
 
 theorem all [Finite I] {R : I → σ → Prop} (h : ∀ i, Test w S k (R i)) :
     Test w S (Nat.card I * (k+1)) (fun s => ∀ i, R i s) := by
@@ -157,14 +151,11 @@ theorem Signals.pull_insert (a : σ → Bool) (f : τ → σ) :
 theorem Signals.available_pull (S : Signals σ) (f : τ → σ) :
     available (S.pull f) = (available S).pull f := by
   unfold pull available
-  rw [Set.image_union, ← Set.range_comp]
-  rfl
+  simp
 
 theorem Signals.pull_range (a : I → σ → Bool) (f : τ → σ) :
     Signals.pull (Set.range a) f = Set.range (fun i => a i ∘ f) := by
-  unfold pull
-  rw [← Set.range_comp]
-  rfl
+  grind [pull]
 
 theorem Codec.pull_src (c : Codec σ) (f : τ → σ) :
     c.src.pull f = c.ofFn f := Signals.pull_range ..
@@ -331,12 +322,6 @@ theorem Codec.Easy.by_cases {c : Codec α} {P : σ → Prop} {x : σ → α}
     c.Easy w S (k+l+m+1) x :=
   fun j => Bit.by_cases h (yes j) (no j)
 
-section Cover
-
-variable [Finite I] {P : I → σ → Prop}
-
-end Cover
-
 /-! ### Structured labels -/
 
 namespace Codec
@@ -383,11 +368,7 @@ theorem Fast.test_exists (h : c.Fast w k) {R : α → Prop} (g : Test w c.src l 
   obtain ⟨Q,hQ,he⟩ := g.extend_src
   refine (h.test.and hQ).congr ?_
   rintro u
-  constructor
-  · rintro ⟨⟨a,rfl⟩,ha⟩
-    exact ⟨a,rfl,(he a).mp ha⟩
-  · rintro ⟨a,rfl,ha⟩
-    exact ⟨⟨a,rfl⟩,(he a).mpr ha⟩
+  grind
 
 theorem Fast.check (h : c.Fast w k) (u : σ → c.idx → Bool)
     (hu : ∀ i, Bit w S l (u · i)) :
@@ -643,11 +624,5 @@ theorem Fast.sum (h : c.Fast w k) (g : d.Fast w l) :
 end Codec
 
 /-! ### Array indexing on derived values -/
-
-section Lookup
-
-variable [Finite I] {c : Codec I} {i : σ → I}
-
-end Lookup
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

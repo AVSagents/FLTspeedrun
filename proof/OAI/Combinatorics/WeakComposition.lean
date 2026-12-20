@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Data.Fin.Tuple.NatAntidiagonal
@@ -6,8 +6,7 @@ public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
 
 import Mathlib.Tactic.LinearCombination
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open Finset Real
 open scoped BigOperators
@@ -49,11 +48,7 @@ lemma more_range (j : Fin n) (k : WeakComposition n (d+1)) (h : k.val j ≠ 0) :
     k ∈ Set.range (more j) := by
   have hle : Pi.single j 1 ≤ k.1 := by
     intro i
-    by_cases hi : i = j
-    · subst i
-      rw [Pi.single_eq_same]
-      exact Nat.pos_of_ne_zero h
-    simp [hi]
+    grind
   obtain ⟨f, hf⟩ := exists_add_of_le hle
   rw [add_comm _ f] at hf
   have hd := k.property
@@ -76,8 +71,7 @@ lemma sum_more (F : WeakComposition n (d+1) → ℝ) :
     · intro k hk
       have hk' : k.val j = 0 := not_ne_iff.mp fun h => hk (more_range _ _ h)
       simp [hk']
-    · intro k
-      simp [more]
+    · simp [more]
   rw [sum_comm]
   simp_rw [h]
   rw [sum_comm]
@@ -236,8 +230,7 @@ lemma expect_mul_log_le (d : ℕ) (i : Fin n) :
       · rw [← mul_sub]
         apply mul_le_mul_of_nonneg_left _ (by positivity)
         have A := eulerMascheroniConstant_lt_eulerMascheroniSeq' (k.val i)
-        rw [eulerMascheroniSeq', ite_eq_right h] at A
-        linear_combination A.le
+        grind [eulerMascheroniSeq']
     _ ≤ _ := by
       rw [expect_sub_distrib, ← expect_mul _ _ eulerMascheroniConstant, expect_val,
         mul_sub]

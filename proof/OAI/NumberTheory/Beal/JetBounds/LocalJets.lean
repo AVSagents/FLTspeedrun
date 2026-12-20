@@ -1,15 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
-public import OAI.NumberTheory.Beal.Profile.Rules
 import OAI.NumberTheory.Beal.Jets.PrismConstruction
 import OAI.NumberTheory.Beal.Jets.Lower
-import OAI.NumberTheory.Beal.JetBounds.Taper
-import OAI.NumberTheory.Beal.JetBounds.Sweep
 import OAI.NumberTheory.Beal.JetBounds.FlagOverlap
-import OAI.NumberTheory.Beal.JetBounds.Cover
-
-set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.Jets
 

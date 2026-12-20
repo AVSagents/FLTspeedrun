@@ -1,13 +1,10 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.StageRings
-public import OAI.NumberTheory.Beal.Jets.PrismLift
 public import OAI.NumberTheory.Beal.ScaledModel.Padic
 import OAI.NumberTheory.Beal.Jets.WittGerm
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Jets.Build
 
 open OAI.NumberTheory.Transcendence.Arith NumberField Filter OAI.NumberTheory.ABC.Witt
@@ -70,8 +67,7 @@ private theorem exists_germ (h : P.Lifts) : ∃ φ, PlacedGerm (P := P) Z b φ :
   refine ⟨φ, ho, fun {x} hx => ?_⟩
   obtain ⟨z,hz,he⟩ := ht x hx
   refine ⟨z,?_,he⟩
-  unfold f at hz
-  rw [hz, sectionRed_def, RingHom.comp_apply, GermRing.witt_teich, GermRing.map_mk]
+  simp [hz, sectionRed_def, RingHom.comp_apply, GermRing.witt_teich, GermRing.map_mk, f]
 
 private def evalHom (i : Slot v.resPrime K) : P.R →+* G (Q Z b) :=
   (sectionRed Z b dvd_rfl).comp ((P.ev i).codRestrict (OC v.resPrime) (P.norm_ev_le_one i))

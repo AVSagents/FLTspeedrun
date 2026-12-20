@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
@@ -7,8 +7,7 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
 # Dual bounds for words of tensors
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
 
@@ -70,8 +69,7 @@ lemma Tests.zero (A : Set (Obj K S)) (c b : ℝ) [Fintype X] (L : Layout S X) :
 lemma DualBound.zero (A : Set (Obj K S)) (c b : ℝ) : DualBound A c b 0 := by
   intro X _ L t e
   have : t = 0 := Raw.obj_zero.mp e
-  rw [this]
-  exact Tests.zero ..
+  simp_all [Tests.zero]
 
 lemma Tests.of_family {J : Type*} [Fintype X] {L : Layout S X} {t : X → K}
     (u : Finset J) (w : J → X → K)
@@ -82,9 +80,7 @@ lemma Tests.of_family {J : Type*} [Fintype X] {L : Layout S X} {t : X → K}
     Tests A c b L t := by
   refine ⟨u.image w,(Nat.cast_le.mpr Finset.card_image_le).trans hb,
     ?_,fun f ht g => h f ht fun _ hi => g _ (Finset.mem_image_of_mem _ hi)⟩
-  intro z hz
-  obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hz
-  exact hw _ hi
+  grind
 
 lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
     (h : Tests A c b L t) : DualBound A c b (Raw.of L t).obj := by
@@ -100,8 +96,7 @@ lemma Tests.ticket [Fintype X] {L : Layout S X} {t : X → K}
   · intro w hwi
     have eq : (Raw.of M (fun y => w (e y))).obj = (Raw.of L w).obj :=
       Raw.obj_eq.mpr (.inl ⟨e,hl,fun _ => rfl⟩)
-    rw [eq]
-    exact hw _ hwi
+    grind
   · intro f ht g
     simp_rw [hv]
     rw [← e.symm.sum_comp]
@@ -122,27 +117,6 @@ lemma DualBound.mono (h : DualBound A c b x)
   exact ⟨W,hw.trans (Real.rpow_le_rpow_of_exponent_le (by norm_num) hb),
     fun _ hw => hab (hA _ hw), fun f ht => g f (fun x => (ht x).mono hc)⟩
 
-lemma DualBound.prune (h : DualBound A c b x)
-    (g : ∀ y ∈ A, y ≠ 0 → y.supp ⊆ x.supp → y ∈ B) :
-    DualBound B c b x := by
-  by_cases z : x = 0
-  · exact z.symm ▸ DualBound.zero B c b
-  intro X _ L t e
-  obtain ⟨W,hw,hA,h⟩ := h _ _ _ e
-  refine ⟨W.filter (· ≠ 0),
-    (Nat.cast_le.mpr (Finset.card_filter_le ..)).trans hw,
-    ?_,fun f ht r => h f ht ?_⟩
-  · intro w hwi
-    obtain ⟨hm,hz⟩ := Finset.mem_filter.mp hwi
-    refine g _ (hA _ hm) (Raw.obj_ne.mpr hz) ?_
-    subst x
-    rw [Obj.supp_obj z]
-    exact Obj.supp_obj_le _
-  · intro w hm
-    by_cases hz : w = 0
-    · simp [hz]
-    · exact r w (Finset.mem_filter.mpr ⟨hm,hz⟩)
-
 lemma Tests.mono [Fintype X] {L : Layout S X} {t : X → K}
     (h : Tests A c b L t) (hab : A ⊆ B) (hc : c' ≤ c) (hb : b ≤ b') :
     Tests B c' b' L t :=
@@ -161,9 +135,7 @@ lemma Tests.trans [Fintype X] {L : Layout S X} {t : X → K}
     refine (Finset.sum_le_card_nsmul _ _ _ (fun w _ => hw' w)).trans ?_
     simpa [nsmul_eq_mul] using mul_le_mul_of_nonneg_right hw
       (Real.rpow_nonneg (by norm_num : (0:ℝ) ≤ 2) b')
-  · intro z hz
-    obtain ⟨w,_,h⟩ := Finset.mem_biUnion.mp hz
-    exact hB w _ h
+  · grind
   · intro w hm
     exact hg ⟨w,hm⟩ f ht fun z hz => r z (Finset.mem_biUnion.mpr ⟨_,Finset.mem_univ _,hz⟩)
 
@@ -196,74 +168,32 @@ section
 variable {A B : Alpha K S} {x y : Obj K S} {m n : ℕ}
 
 lemma word_single (h : (m,x) ∈ A) (hm : 0 < m) : x ∈ Words A m :=
-  ⟨Unit, inferInstance, fun _ => m, fun _ => x, fun _ => hm, fun _ => h, by simp, by simp⟩
+  Submonoid.subset_closure ⟨(m,x), ⟨h,hm⟩, rfl⟩
 
 lemma word_mul (h : x ∈ Words A m) (g : y ∈ Words A n) :
-    x*y ∈ Words A (m+n) := by
-  obtain ⟨I,_,l,w,hl,hw,rfl,rfl⟩ := h
-  obtain ⟨J,_,l',w',hl',hw',rfl,rfl⟩ := g
-  exact ⟨I ⊕ J,inferInstance,Sum.elim l l',Sum.elim w w',
-    Sum.rec hl hl',Sum.rec hw hw',by simp,by simp⟩
+    x*y ∈ Words A (m+n) :=
+  (Submonoid.closure A.generators).mul_mem h g
 
 lemma word_one : (1 : Obj K S) ∈ Words A 0 :=
-  ⟨Empty,inferInstance,Empty.elim,Empty.elim,fun i => i.elim,fun i => i.elim,by simp,by simp⟩
+  Submonoid.one_mem (Submonoid.closure A.generators)
 
 lemma words_mul (A : Alpha K S) (m n : ℕ) :
     Words A m * Words A n ⊆ Words A (m+n) := by
   rintro _ ⟨_,h,_,g,rfl⟩; exact word_mul h g
 
 lemma words_mono (h : A ⊆ B) : Words A n ⊆ Words B n :=
-  fun _ ⟨I,_,l,w,hl,hw,h1,h2⟩ =>
-    ⟨I,inferInstance,l,w,hl,fun i => h (hw i),h1,h2⟩
+  fun _ hx => Submonoid.closure_mono
+    (Set.image_mono (Set.inter_subset_inter_left _ h)) hx
 
 @[elab_as_elim]
 lemma word_induction {p : ℕ → Obj K S → Prop} (h : x ∈ Words A n)
     (one : p 0 1)
     (atom : ∀ m x, 0 < m → (m,x) ∈ A → p m x)
     (mul : ∀ m x n y, p m x → p n y → p (m+n) (x*y)) : p n x := by
-  obtain ⟨I,_,l,w,hl,hw,rfl,rfl⟩ := h
-  generalize (Finset.univ : Finset I) = s
-  induction s using Finset.induction_on with
-  | empty => simpa
-  | insert i s hi ih =>
-    rw [Finset.sum_insert hi,Finset.prod_insert hi]
-    exact mul _ _ _ _ (atom _ _ (hl i) (hw i)) ih
-
-/-- The positive part as generators for the word monoid. -/
-def Alpha.generators (A : Alpha K S) : Set (Multiplicative ℕ × Obj K S) :=
-  (fun p => (Multiplicative.ofAdd p.1,p.2)) '' (A ∩ {p | 0 < p.1})
-
-lemma Alpha.generators_finite (h : A.Finite) : A.generators.Finite :=
-  (h.inter_of_left _).image _
-
-lemma words_iff :
-    x ∈ Words A m ↔ (Multiplicative.ofAdd m,x) ∈ Submonoid.closure A.generators := by
-  constructor
-  · intro h
-    refine word_induction h ?_ ?_ ?_
-    · exact Submonoid.one_mem _
-    · exact fun i x hi hx => Submonoid.subset_closure ⟨(i,x),⟨hx,hi⟩,rfl⟩
-    · exact fun _ _ _ _ h g => Submonoid.mul_mem _ h g
-  · intro h
-    refine Submonoid.closure_induction (motive := fun i _ => i.2 ∈ Words A i.1.toAdd) ?_ ?_ ?_ h
-    · rintro _ ⟨⟨i,x⟩,⟨hx,hi⟩,rfl⟩
-      exact word_single hx hi
-    · exact word_one
-    · exact fun _ _ _ _ h g => word_mul h g
-
-lemma words_zero (A : Alpha K S) : Words A 0 = {1} := by
-  refine Set.Subset.antisymm ?_ (Set.singleton_subset_iff.mpr word_one)
-  rintro x ⟨I,_,l,w,hl,_,h,rfl⟩
-  have : IsEmpty I :=
-    ⟨fun i => (hl i).ne' (Finset.sum_eq_zero_iff_of_nonneg
-      (fun _ _ => Nat.zero_le _)|>.mp h i (Finset.mem_univ _))⟩
-  simp
-
-lemma words_empty (hm : 0 < m) : Words (∅ : Alpha K S) m = ∅ := by
-  apply Set.eq_empty_of_forall_notMem
-  rintro x ⟨I,_,l,w,_,hw,rfl,rfl⟩
-  have : IsEmpty I := ⟨hw⟩
-  simp at hm
+  refine Submonoid.closure_induction (motive := fun i _ => p i.1.toAdd i.2)
+    ?_ one (fun _ _ _ _ => mul _ _ _ _) h
+  rintro _ ⟨⟨m,y⟩,⟨hy,hm⟩,rfl⟩
+  exact atom m y hm hy
 
 lemma word_union (h : x ∈ Words (A ∪ B) m) :
     ∃ i j, i+j=m ∧ x ∈ Words A i * Words B j := by
@@ -339,8 +269,7 @@ lemma Obj.Light.pow (h : x.Light a) (n : ℕ) : (x^n).Light (a*n) := by
   induction n with
   | zero => simpa using (Obj.Light.one (K:=K) (S:=S))
   | succ n ih =>
-    rw [pow_succ,Nat.cast_succ,mul_add,mul_one]
-    exact ih.mul h
+    simpa only [pow_succ,Nat.cast_succ,mul_add,mul_one] using ih.mul h
 
 open NumberField in
 lemma Obj.exists_light (x : Obj K S) : ∃ a : ℝ, 0 ≤ a ∧ x.Light a := by
@@ -429,8 +358,7 @@ lemma words_light {A : Alpha K S} (h : A.Finite) :
     exact (ha x).mono (((hC ⟨(m,x),hx,rfl⟩).trans (le_max_right _ _)).trans
       (le_mul_of_one_le_right hR (by exact_mod_cast hm)))
   · intro _ _ _ _ a b
-    rw [Nat.cast_add,mul_add]
-    exact a.mul b
+    simpa only [Nat.cast_add,mul_add] using a.mul b
 
 end
 
@@ -510,7 +438,6 @@ lemma complete_of_basis {A : Alpha K S}
   refine ⟨bits r.X + 0,add_nonneg (bits_nonneg _) le_rfl,
     Single.of_sum r.lay r.val _ (fun i => r.val i / d i) ?_
       (fun i => Single.atom (hmem i) hm)⟩
-  intro i
   simp [hd]
 
 lemma Live.complete {V : Set (Obj K S)} (h : Live V) :
@@ -542,37 +469,44 @@ lemma word_unmap {f : S → S'} {g : S' → S}
     (h : Function.LeftInverse g f)
     {x : Obj K S} (hx : x ≠ 0) {A : Alpha K S'} {m : ℕ}
     (w : Obj.map f x ∈ Words A m) : x ∈ Words (A.pre f) m := by
-  obtain ⟨I,_,l,o,hl,ho,len,e⟩ := w
-  refine ⟨I,inferInstance,l,fun i => Obj.map g (o i),hl,?_,len,
-    by rw [← map_prod,e]; exact Obj.leftInverse_map h _⟩
-  intro i
-  have sup : (o i).supp ⊆ (Obj.map f x).supp :=
-    Obj.supp_of_dvd (by simpa using hx)
-      (by rw [← e]; exact Finset.dvd_prod_of_mem _ (Finset.mem_univ _))
-  rw [Obj.supp_map] at sup
-  have fi : Set.EqOn (f ∘ g) id (o i).supp := by
-    intro a ha
-    obtain ⟨_,_,rfl⟩ := sup ha
-    exact congrArg f (h _)
-  change (l i,Obj.map f (Obj.map g (o i))) ∈ A
-  rw [Obj.map_map,Obj.map_congr fi,Obj.map_id]
-  exact ho _
+  suffices Obj.map g (Obj.map f x) ∈ Words (A.pre f) m by
+    rwa [Obj.leftInverse_map h] at this
+  have go (n) (y) (hy : y ∈ Words A n) :
+      y ∣ Obj.map f x → Obj.map g y ∈ Words (A.pre f) n := by
+    refine word_induction hy ?_ ?_ ?_
+    · intro _
+      rw [map_one]
+      exact word_one
+    · intro n z hn hz dvd
+      have fi : Set.EqOn (f ∘ g) id z.supp := by
+        intro a ha
+        obtain ⟨_,rfl⟩ := Obj.supp_of_dvd_map hx dvd ha
+        exact congrArg f (h _)
+      refine word_single ?_ hn
+      change (n,Obj.map f (Obj.map g z)) ∈ A
+      rwa [Obj.map_map,Obj.map_congr fi,Obj.map_id]
+    · intro m a n b ha hb dvd
+      rw [map_mul]
+      exact word_mul (ha (dvd_mul_right _ _ |>.trans dvd)) (hb (dvd_mul_left _ _ |>.trans dvd))
+  exact go m _ w dvd_rfl
 
-lemma DualBound.unmap {A : Set (Obj K S')} {B : Set (Obj K S)}
-    {x : Obj K S} {f : S → S'} {c b : ℝ}
-    (t : DualBound A c b (Obj.map f x))
-    (g : ∀ y : Obj K S, y ≠ 0 → Obj.map f y ∈ A → y ∈ B) :
-    DualBound B c b x := by
-  let D := {y | Obj.map f y ∈ A}
-  have u : DualBound D c b x :=
-    fun _ _ L w e => t _ (L.map f) w (congrArg (Obj.map f) e)
-  exact u.prune fun y h z _ => g y z h
-
+/-- A ticket descends along a site embedding. Discard zero witnesses,
+then each remaining word and all its factors use only the embedded sites. -/
 lemma DualBound.word_unmap {f : S → S'} {g : S' → S}
     (h : Function.LeftInverse g f)
     {x : Obj K S} {A : Alpha K S'} {m : ℕ} {c b : ℝ}
     (t : DualBound (Words A m) c b (Obj.map f x)) :
-    DualBound (Words (A.pre f) m) c b x :=
-  t.unmap (fun _ z => TensorPrice.word_unmap h z)
+    DualBound (Words (A.pre f) m) c b x := by
+  intro X _ L u e
+  obtain ⟨W,hw,hA,H⟩ := t _ (L.map f) u (congrArg (Obj.map f) e)
+  refine ⟨W.filter (· ≠ 0), (Nat.cast_le.mpr (Finset.card_filter_le ..)).trans hw,
+    ?_, fun v hv r => H v hv ?_⟩
+  · intro w hwi
+    obtain ⟨hm,hz⟩ := Finset.mem_filter.mp hwi
+    exact TensorPrice.word_unmap h (Raw.obj_ne.mpr hz) (hA _ hm)
+  · intro w hm
+    by_cases hz : w = 0
+    · simp [hz]
+    exact r w (Finset.mem_filter.mpr ⟨hm,hz⟩)
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

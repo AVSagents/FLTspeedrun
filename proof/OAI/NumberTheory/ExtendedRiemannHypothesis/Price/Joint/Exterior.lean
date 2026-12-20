@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Data.Matrix.Basic
 public import Mathlib.Data.Fintype.Powerset
@@ -47,13 +47,7 @@ theorem sign_cancel {i j : Fin Q} {S : Finset (Fin Q)} (hij : i ≠ j)
   have he := sign_insert K j i (S.erase j) (Finset.notMem_erase j S)
   rw [Finset.insert_erase hj] at he
   rw [sign_insert K i j S hi]
-  rcases lt_or_gt_of_ne hij with h | h
-  · simp only [h, not_lt_of_gt h, ite_true, ite_false] at he ⊢
-    rw [he]
-    ring
-  · simp only [h, not_lt_of_gt h, ite_true, ite_false] at he ⊢
-    rw [he]
-    ring
+  grind
 end Signs
 
 open scoped BigOperators

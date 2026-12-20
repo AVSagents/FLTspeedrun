@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.MesoSpec
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SocketCharge
@@ -26,8 +26,7 @@ and certifying them independently of the host.
 
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
@@ -256,8 +255,7 @@ theorem of_match (hg : G.Match (onPorts P.sock r))
   have he (v : V) : (r v).val = G.env (fun u => (f u, P.label (r u))) v := by
     simpa only [← hf] using! (Map.match_env (e := fun u => (r u).val)).mp hg v
   have hb (v : V) : P.good (G.env (fun u => (f u, P.label (r u))) v) := by
-    rw [← he]
-    exact (r v).property
+    grind
   exact ⟨he, fun v => (hb v).1, fun v => (hb v).2⟩
 
 variable {x : s.Input}
@@ -371,9 +369,7 @@ theorem sparsity_le {G : Map V} {r : V → P.Row}
       _ = Nat.card (Set.range q) * (1 + Nat.card L.D) := by
         unfold active
         rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul]
-        congr 1
-        change _ = Nat.card {k // k ∈ Set.range q}
-        rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
+        simp
       _ ≤ _ := Nat.mul_le_mul_right _ (G.card_range_le_cross_add_one hconn _)
   refine le_trans ?_ (Nat.add_le_add hactive (Nat.add_le_add hmoney hsocket))
   rw [Soup.sparsity, finsum_eq_sum_of_fintype, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]

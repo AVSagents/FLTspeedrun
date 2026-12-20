@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationSupplies
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
@@ -199,8 +198,7 @@ theorem has_mk_pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     {P : ∀ j, Raw L (X j)} {x : W.Val (fun i => ∀ j, X j i)} :
     W.Has (Probe.mk I (Raw.pi P)) x ↔
       ∀ j, W.Has (Probe.mk I (P j)) (fun i w => x i w j) := by
-  simp only [has_mk]
-  rw [typed_pi, supplies_pi, forall_and]
+  simp_all [has_mk, typed_pi, supplies_pi, forall_and]
 
 theorem has_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]
@@ -252,12 +250,9 @@ abbrev tr (P : Raw L X) (I : Sector) (Q : Raw L Y) (f : ∀ i, X i →+ Y i) :
     apply valid_comap (P.prod Q).valid
     · intro i a b
       refine Prod.ext (Prod.ext rfl ?_) rfl
-      simp only [Prod.fst_add, Prod.snd_add, map_add]
-      exact add_add_add_comm ..
+      simp_all [Prod.fst_add, Prod.snd_add, map_add, add_add_add_comm]
     · rintro i ⟨y,x,z⟩ ⟨y',x',z'⟩ e
-      simp only [Prod.mk.injEq] at e
-      obtain ⟨⟨rfl,h⟩,rfl⟩ := e
-      rw [add_right_cancel h]
+      grind only
 
 end Raw
 

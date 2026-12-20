@@ -1,11 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.Combinatorics.WeakComposition
 
 import Mathlib.Tactic.LinearCombination
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open Real Finset
 open scoped BigOperators

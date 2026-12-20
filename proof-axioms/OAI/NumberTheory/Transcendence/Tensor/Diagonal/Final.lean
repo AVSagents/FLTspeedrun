@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
@@ -14,8 +14,7 @@ both phases we can set the input by diagonalization.
 
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 

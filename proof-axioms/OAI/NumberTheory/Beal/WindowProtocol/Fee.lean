@@ -1,7 +1,6 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Sensor.Multiplexing
-import OAI.NumberTheory.Beal.Cone.Geometry
 
 set_option autoImplicit false
 

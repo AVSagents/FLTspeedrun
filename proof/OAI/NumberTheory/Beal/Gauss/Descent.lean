@@ -1,11 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.Core
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.ProductFormula
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sampling
 import OAI.NumberTheory.Transcendence.Arith.Place.RelativeLemmas
-import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
 
 /-!
 ## Descent for product formula
@@ -14,8 +11,6 @@ Test at a prescribed finite set of places of the base field, although
 coefficients needn't belong to it. Weight-descent code adapted from
 `OAI.NumberTheory.ExtendedRiemannHypothesis/Price/Descent.lean`.
 -/
-
-set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
@@ -94,10 +89,7 @@ public theorem descend {H : ColdPrice A} (pf : H.ProductFormula)
   have inj : Function.Injective
       (fun z : (Σ v : V, FinPlace.Above j v) => z.2.val) := by
     rintro ⟨v,w⟩ ⟨v',w'⟩ (e : w.val = w'.val)
-    have ev : v = v' := Subtype.ext (by rw [← w.property, ← w'.property, e])
-    subst v'
-    cases Subtype.ext e
-    rfl
+    grind
   have hun : U ≠ 0 := by rintro rfl; exact hn (funext fun _ => map_zero k)
   have hui (x) := (isIntegral_algHom_iff k.toIntAlgHom k.injective (x := U x)).mp (hi x)
   obtain ⟨P,hP⟩ := ColdPrice.ProductFormulaAt.query (pf k) L hun hui inj ht

@@ -1,8 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
-import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 
 noncomputable section
 namespace OAI.NumberTheory.Beal

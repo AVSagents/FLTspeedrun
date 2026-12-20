@@ -1,6 +1,6 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
+public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
 # Boundary coupons
@@ -60,16 +60,11 @@ theorem penalty (p : Price K S) (base : Menu K S) (pos : 0 < p.pay base)
     ∃ x y : Menu K S, p.pay x = p.pay y ∧ (∀ q : Price K S, q.pay x ≤ q.pay y) ∧
       ∀ q ∈ s, f q ≤ q.pay y - q.pay x) ?_ ?_ ?_ ?_
   · exact ⟨1, 1, rfl, fun _ => le_rfl, by simp⟩
-  · rintro s t le ⟨x,y,h,g,k⟩
-    exact ⟨x,y,h,g, fun _ hq => k _ (le hq)⟩
+  · grind
   · rintro s t ⟨x,y,h,g,k⟩ ⟨x',y',h',g',k'⟩
     refine ⟨x*x', y*y', by simp [h,h'], fun q => ?_, fun q hq => ?_⟩
-    · rw [q.pay_mul, q.pay_mul]
-      exact add_le_add (g _) (g' _)
-    · rw [q.pay_mul, q.pay_mul]
-      rcases hq with hq | hq
-      · linarith only [k _ hq, g' q]
-      · linarith only [k' _ hq, g q]
+    · simp_all [q.pay_mul, add_le_add]
+    · grind [q.pay_mul]
   · intro q hq
     obtain ⟨y,x,h,g⟩ := separate base (norm q hq).symm pos (by rintro rfl; contradiction)
     obtain ⟨n, hn⟩ := exists_nat_gt (f q / (q.pay y - q.pay x))
@@ -183,8 +178,7 @@ theorem coupons (p : Price K S) {a b : S} (one : p.d a b = 1)
     ((compact_slice (p.width id)).diff opn)
     (fun _ h => by rw [ruler_pay, ruler_pay]; exact h.1) (fun h => h.2 pin) cont
   refine ⟨d*x*x, c*x*z, y*z*z, ?_, BoundaryBound.all pos (fun q norm => ?_)⟩
-  · simp only [p.pay_mul, eq]
-    linarith only [gap]
+  · simp [p.pay_mul, eq, gap]
   · by_cases h : q ∈ N
     · obtain ⟨mem, low, high⟩ := sub h
       left

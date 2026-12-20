@@ -1,6 +1,6 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Limit
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 
 /-!
 ## Compactness of price sets
@@ -8,8 +8,6 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Limit
 For prices with bounded absolute values, take the pointwise limit of those
 absolute values first, then apply the general convergence result in Price.Limit.
 -/
-
-set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
@@ -35,8 +33,7 @@ public theorem price_limit [Nonempty S] {u : Ultrafilter I} (m : Model u φ)
   choose f hf using ha
   obtain ⟨v, hv⟩ := m.av_of_tendsto hf
   have tr (x : A) : Tendsto (fun i => w i (φ i x)) u (𝓝 (v x)) := by
-    rw [hv]
-    exact hf x
+    grind
   obtain ⟨Q, hQ⟩ := m.price_limit_of_tendsto tr P
   exact ⟨v, Q, tr, hQ⟩
 

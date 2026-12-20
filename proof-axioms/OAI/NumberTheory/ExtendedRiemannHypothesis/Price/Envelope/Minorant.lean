@@ -1,8 +1,7 @@
-module -- Explicit imports for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Hull
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Extract
@@ -23,7 +22,7 @@ a multiplicative eigenvector in its orbit cone for tensor product. The
 required inequalities work because they hold throughout the orbit (not
 just for the envelope itself).
 
-The proof uses the Schanuel extraction lemma `OrbitCone.extract`.
+The proof uses the orbit-cone extraction lemma `OrbitCone.extract`.
 -/
 
 noncomputable section

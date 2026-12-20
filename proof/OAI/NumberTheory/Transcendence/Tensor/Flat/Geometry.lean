@@ -1,7 +1,25 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Tensor.Flat.Defs
+public import OAI.NumberTheory.Transcendence.Tensor.Price
+public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 import OAI.NumberTheory.Transcendence.Shared.GaussianAbsolute
+
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Transcendence.Tensor.Flat
+
+section
+
+open MeasureTheory ProbabilityTheory
+open scoped RealInnerProductSpace Classical
+
+/-- Gaussian mean width in the normalization of EP. -/
+def width (S : Finset Plane) : ℝ :=
+  if h : S.Nonempty then Real.sqrt (2 * Real.pi) *
+    (∫ g, S.sup' h (fun x => ⟪g, x⟫) ∂stdGaussian Plane)
+  else 0
+
+end
 
 /-!
 # Width geometry for the polygon argument
@@ -16,11 +34,6 @@ in a controlled number of steps. Argue by a supporting line through
 the new point; move along that line from first contact with the
 existing hull to the new point, tracking which off-line neighbor works.
 -/
-
-@[expose] public section
-noncomputable section
-
-namespace OAI.NumberTheory.Transcendence.Tensor.Flat
 
 open MeasureTheory ProbabilityTheory Filter Topology
 open scoped RealInnerProductSpace Classical
@@ -56,8 +69,7 @@ lemma projection_ae {x : Plane} (hx : x ≠ 0) : ∀ᵐ g ∂μ, ⟪x, g⟫ ≠ 
   have := nullSingletonClass_gaussianReal (μ := 0) h
   refine (ae_map_iff (f := fun g => ⟪x, g⟫) (p := (· ≠ 0))
     (by fun_prop) (measurableSet_singleton _).compl).mp ?_
-  rw [marginal, ae_iff]
-  simp
+  simp [marginal, ae_iff]
 
 variable {s : Finset Plane}
 
@@ -341,8 +353,7 @@ lemma step {t u : ℝ} (ht : k.start ≤ t) (hu : t < u)
     rcases Finset.mem_insert.mp h with he|hm
     · exact hu.ne' (by simpa only [k.hx] using congrArg k.h he)
     · have hn := k.nearest _ hm (k.yx _)
-      rw [k.hx] at hn
-      exact hu.not_ge (hn.trans ht)
+      grind [k.hx]
   ne := Finset.insert_nonempty ..
   sub := Finset.insert_subset_insert _ (Finset.subset_insert ..)
   exact_gain := by

@@ -1,7 +1,6 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Degree.Exposed
-import OAI.NumberTheory.Beal.Degree.Transfer
+public import OAI.NumberTheory.Beal.Degree.Rear
 import OAI.NumberTheory.Beal.Degree.ExposedDeterminant
 
 noncomputable section
@@ -87,10 +86,7 @@ public theorem penaltyTheory [Costs] [Bose] : PenaltyTheory where
     have gain : Asymptotic.const _ (-G (0,t)) ≤ T.cost M - T.cost T.raw := by
       refine le_trans ?_ (T.gain M g (fun _ => gmin) ?_ ?_ ?_)
       · rw [Fintype.sum_unique]
-      · intro _
-        have f : ContinuousAt (fun q : ℝ × (Unit → ℝ) => (q.1, q.2 ()))
-            (0, fun _ => t) := by fun_prop
-        exact (ct.tendsto.comp f).neg
+      · fun_prop
       · apply (eventually_tensor ..).mpr
         filter_upwards [ok,large] with ω hw hb
         obtain ⟨_,_,_,h0,hm,_⟩ := hw

@@ -1,15 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Packet
-public import OAI.NumberTheory.Beal.Spectral
 public import OAI.NumberTheory.Beal.Frobenius
-public import OAI.NumberTheory.Beal.ScaledModel.ProfileRealization
-public import OAI.NumberTheory.Beal.SectorTap.Definitions
+public import OAI.NumberTheory.Beal.ScaledModel.ProfileClosure
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 open NumberField OAI.NumberTheory.Transcendence.Arith ProbeCalculus Cone Filter Profile
 open scoped Classical

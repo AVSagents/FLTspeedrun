@@ -1,9 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.Rate
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 open NumberField Filter
 open scoped Kronecker
 
@@ -77,12 +76,6 @@ end Family
 
 /-- API required of cold prices on tests. -/
 structure API [NumberField K] (c : Cost K) : Prop where
-  slice {q : ℕ} {A L : Type} [Fintype A] [Fintype L] [DecidableEq L]
-      (P : Packet K q (A × L)) (s : A → Multiset (Slot K)) (top : ℝ)
-      (B : Matrix A A (𝓞 K)) (h : A → ℝ) :
-    c (P.markers (fun a => s a.1) top + P.taps (B ⊗ₖ 1) (fun a => h a.1)) =
-      ∑ l, c ((P.slice l).markers s top + (P.slice l).taps B h)
-
   slice_reserve {q : ℕ} {A L : Type} [Fintype A] [Fintype L] [DecidableEq L]
       (P : Packet K q (A × L)) (s : A → Multiset (Slot K)) (top : ℝ)
       (B : Matrix A A (𝓞 K)) (h : A → ℝ) (H : ℝ) (m : ℕ) :

@@ -1,11 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Asymptotic
 
-public section
-noncomputable section
-
-set_option autoImplicit false
+public noncomputable section
 
 open Filter
 
@@ -40,13 +37,11 @@ def pack : (ι → Asymptotic v) →ₗ[ℝ] Asymptotic (tensor u v) where
   map_add' x y := by
     rw [← map_add]
     apply iterEq
-    intro i
-    simp [mk_add]
+    simp_all [mk_add]
   map_smul' c x := by
     simp only [RingHom.id_apply]
     rw [← map_smul]
     apply iterEq
-    intro i
     simp [mk_const_mul]
 
 theorem pack_mk (f : ι → κ → ℝ) :
@@ -105,8 +100,7 @@ private def outerFn (z : Asymptotic u) : Asymptotic (tensor u v) :=
 private theorem outerFn_mk (f : ι → ℝ) :
     outerFn u v (mk u f) = mk (tensor u v) (fun ik => f ik.1) := by
   have : outerFn u v (mk u f) = pack u v (fun i => const v (f i)) := by
-    rw [outerFn, le_antisymm_iff, pack_const_le, pack_const_le, mk_rep]
-    exact ⟨le_rfl, le_rfl⟩
+    simp [outerFn, le_antisymm_iff, pack_const_le, mk_rep]
   simp_rw [this, ← mk_const, pack_mk]
 
 /-- Embed the prices indexed by the outer variable alone. -/

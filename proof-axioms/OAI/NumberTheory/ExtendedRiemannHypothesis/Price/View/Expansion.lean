@@ -1,6 +1,6 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IRes
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IResAPI
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
 
 /-!

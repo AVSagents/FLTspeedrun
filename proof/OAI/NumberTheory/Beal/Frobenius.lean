@@ -1,13 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 import Mathlib.RingTheory.Invariant.Galois
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 import Mathlib.RingTheory.Frobenius
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 open NumberField OAI.NumberTheory.Transcendence.Arith
 
 namespace OAI.NumberTheory.Beal

@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Topology.Algebra.Group.Units
 public import Mathlib.NumberTheory.NumberField.Completion.FinitePlace
@@ -22,8 +22,7 @@ Common API for all six papers.
   degree over global degree).
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 -- APIs intended for uniform use over number fields
 

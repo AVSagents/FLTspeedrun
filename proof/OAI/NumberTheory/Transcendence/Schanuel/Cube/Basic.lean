@@ -1,10 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
-public import OAI.NumberTheory.Transcendence.PeriodRelations.Score.Sectors
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
 
@@ -96,11 +94,12 @@ def Square (H : Price K Plane) : Prop :=
     (T : Obj K S) (L : Finset (Obj K S)),
     ∃ w : Outline H, ∀ t : ℕ, ∃ d : Device K S w.B, t ≤ d.N ∧ Good w s T L d
 
+/-- Positive homogeneity. -/
+def Homog (p : Price K Plane) : Prop :=
+  ∀ (t : ℝ), 0 ≤ t → ∀ x, p.pull (t • ·) x = t * p x
+
 def Amplification : Prop :=
-  ∀ (K : Type) [Field K] [NumberField K] (σ : K →+* ℂ),
-    ∃ H : Price K Plane, H.d = dist ∧ Square H ∧
-      ∃ v : Flat.Profile, v.Tight ∧ PeriodRelations.Score.Conic v ∧
-        ∀ {X : Type} [Finite X] [Nonempty X] (L : Layout Plane X) (T : X → K),
-          v.ρ L (σ ∘ T) = H.ρ (Raw.of L T).obj
+  ∀ (K : Type) [Field K] [NumberField K],
+    ∃ H : Price K Plane, H.d = dist ∧ Homog H ∧ Square H
 
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

@@ -1,12 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PowerPrice.PowerSensors
 public import OAI.NumberTheory.Beal.Gauss.Trial
 
-set_option autoImplicit false
-
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.PowerPrice
 open Cone Gauss OAI.NumberTheory.ExtendedRiemannHypothesis
@@ -86,12 +83,6 @@ lemma trial_eval (σ : A →+* B) (z : Var X ι → B) (s : S) (k : Fin (Nat.car
   · unfold mark
     split <;> simp
   simp [signal, sig]
-
-lemma trial_eval_gauss (a : Arena A B) (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ)
-    (s : S) (k : Fin (Nat.card X)) (x : X) :
-    a.eval (extend X w f) (R.trial.coeff s k x) =
-      mark (a.x (extend X w f)) s k * R.signal a.emb (vars X a w) s x ^ k.val :=
-  R.trial_eval _ (a.x (extend X w f)) s k x
 
 omit [Finite X] [Nonempty X] in
 lemma av_mark {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)

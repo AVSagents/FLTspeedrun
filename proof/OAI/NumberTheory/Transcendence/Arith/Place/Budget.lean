@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
 public import Mathlib.NumberTheory.Height.NumberField
@@ -9,8 +9,7 @@ For a finite-range tuple, the local sup norm is attained. At all but
 finitely many places it is at most one, with equality for nonzero tuples.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 
 open NumberField Function Filter
@@ -39,11 +38,6 @@ lemma abvMax_le {r : ℝ} (hr : 0 ≤ r) (h : ∀ i, v.abv (x i) ≤ r) : v.abvM
 lemma abvMax_pos (hx : (Set.range x).Finite) (hx0 : x ≠ 0) : 0 < v.abvMax x := by
   obtain ⟨i, hi⟩ := Function.ne_iff.mp hx0
   exact (v.abv.pos hi).trans_le (v.le_abvMax hx i)
-
-lemma exists_eq_abvMax [Nonempty ι] (hx : (Set.range x).Finite) :
-    ∃ i, v.abv (x i) = v.abvMax x := by
-  obtain ⟨_, ⟨i, rfl⟩, h⟩ := Set.exists_max_image _ v.abv hx (Set.range_nonempty x)
-  exact ⟨i, (v.le_abvMax hx i).antisymm (v.abvMax_le (v.abv.nonneg _) (fun j => h _ ⟨j,rfl⟩))⟩
 
 lemma eventually_abvMax_le_one (hx : (Set.range x).Finite) :
     ∀ᶠ v : Place K in cofinite, v.abvMax x ≤ 1 := by

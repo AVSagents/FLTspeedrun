@@ -1,13 +1,11 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Tensor
-public import OAI.NumberTheory.Transcendence.Tensor.Price.Basic
-public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
+public import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
 public import Mathlib.NumberTheory.NumberField.Basic
 public import Mathlib.Algebra.Group.Pointwise.Set.BigOperators
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
 
@@ -42,10 +40,12 @@ def DualBound (A : Set (Obj K S)) (c b : ℝ) (x : Obj K S) : Prop :=
 /-- Alphabet of packets, tagged by length. -/
 abbrev Alpha (K S : Type) [Field K] := Set (ℕ × Obj K S)
 
-/-- Words of total length n using positive-length packets. -/
+/-- Words are products of positive-length packets, graded by total length. -/
+def Alpha.generators (A : Alpha K S) : Set (Multiplicative ℕ × Obj K S) :=
+  (fun p => (Multiplicative.ofAdd p.1,p.2)) '' (A ∩ {p | 0 < p.1})
+
 def Words (A : Alpha K S) (n : ℕ) : Set (Obj K S) :=
-  {x | ∃ (I : Type) (_ : Fintype I) (l : I → ℕ) (w : I → Obj K S),
-    (∀ i, 0 < l i) ∧ (∀ i, (l i, w i) ∈ A) ∧ ∑ i, l i = n ∧ ∏ i, w i = x}
+  {x | (Multiplicative.ofAdd n, x) ∈ Submonoid.closure A.generators}
 
 /-- Primitive packets. -/
 def Packets (U : Set (Obj K S)) : Alpha K S :=
@@ -142,35 +142,6 @@ def d (a b : S) := p (Raw.edge K a b (Fin 2)).obj
 /-- Width. -/
 def width [Finite I] (g : I → S) := p (Raw.label K g (Fin 2)).obj
 
-/-- Exponential units. -/
-def ρ (x : Obj K S) : ℝ := if x = 0 then 0 else 2 ^ p x
-
-lemma nonneg_ρ (x) : 0 ≤ p.ρ x := by unfold ρ; split <;> positivity
-
-@[simp] lemma ρ_zero : p.ρ 0 = 0 := by simp [ρ]
-
-lemma ρ_of {x} (h : x ≠ 0) : p.ρ x = 2 ^ p x := ite_eq_right h
-
-@[simp] lemma ρ_mul (x y) : p.ρ (x*y) = p.ρ x * p.ρ y := by
-  by_cases hx : x = 0
-  · simp [hx]
-  by_cases hy : y = 0
-  · simp [hy]
-  rw [p.ρ_of (mul_ne_zero hx hy), p.ρ_of hx, p.ρ_of hy, p.mul hx hy,
-    Real.rpow_add (by norm_num : (0:ℝ)<2)]
-
-lemma ρ_res {x y} (h : x.Res y) : p.ρ y ≤ p.ρ x := by
-  by_cases hy : y = 0
-  · simpa [hy] using p.nonneg_ρ x
-  rw [p.ρ_of hy, p.ρ_of (h.ne hy)]
-  exact Real.rpow_le_rpow_of_exponent_le (by norm_num) (p.res h)
-
-@[simp] lemma ρ_one : p.ρ 1 = 1 := by simp [ρ]
-
-lemma ρ_prod {J : Type*} (s : Finset J) (f : J → Obj K S) :
-    p.ρ (∏ i ∈ s, f i) = ∏ i ∈ s, p.ρ (f i) :=
-  map_prod (⟨⟨p.ρ,p.ρ_one⟩,p.ρ_mul⟩ : Obj K S →* ℝ) _ _
-
 end Price
 
 /-! ### Changing the sites and scale -/
@@ -193,8 +164,7 @@ def Price.pull (p : Price K S') (f : S → S') : Price K S :=
     nonneg := fun _ => p.nonneg _
     mul := by
       intro x y hx hy
-      rw [map_mul]
-      exact p.mul (by simpa using hx) (by simpa using hy)
+      simpa only [map_mul] using p.mul (by simpa using hx) (by simpa using hy)
     res := fun h => p.res (h.map _)
     tx := by
       intro x V hf hl h
@@ -322,16 +292,5 @@ lemma d_nonneg (a b) : 0 ≤ p.d a b := p.nonneg _
 lemma width_nonneg [Finite I] (g : I → S) : 0 ≤ p.width g := p.nonneg _
 
 end Price
-
-/-- The only inputs to amplification that require the geometric
-estimates. All quantitative price bounds hold for every field. -/
-class Laws : Prop where
-  /-- Wire geometry, also on infinite site sets. -/
-  wirelaws {K S : Type} [Field K] (σ : K →+* ℂ) (p : Price K S) :
-    WireGeometry.WireLaws p.d
-
-  /-- Planar prices exist despite dual obstruction tests only asking about
-  small functionals. -/
-  plane (K : Type) [Field K] [NumberField K] : ∃ p : Price K Plane, p.d = dist
 
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

@@ -1,10 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Residue
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open NumberField Module
 

@@ -1,9 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open Real Filter
 open scoped Classical

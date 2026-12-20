@@ -1,6 +1,6 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
+public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
 # TensorPrice: stretching sites, price extension.
@@ -9,8 +9,7 @@ We can insert sites and bound the extended price by the
 average cost for two ways of moving the sites back.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
 

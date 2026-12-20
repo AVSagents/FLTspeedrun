@@ -1,10 +1,9 @@
-module -- Adapted from OpenAI for ShortFLT4.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Data.Set.Finite.Range
 import Mathlib.Logic.Equiv.Fin.Basic
 
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarKnit
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchLocal
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
 
 /-!
 # Projections of soup languages
@@ -208,10 +207,7 @@ theorem Socket.recode {X K : Type} [Finite X] (s : X → Port → Socket K) (P :
   refine ⟨fun x i => (enc (s x i).1, enc (s x i).2), ?_, ?_, ?_⟩
   · intro x i y j
     constructor
-    · intro h
-      dsimp only
-      rw [h]
-      rfl
+    · grind
     · intro h
       apply Prod.ext
       · exact hi ⟨(x,i,true), rfl⟩ ⟨(y,j,false), rfl⟩ (congrArg Prod.fst h)

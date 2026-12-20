@@ -1,12 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PowerPrice.Zoom
 public import OAI.NumberTheory.Beal.ScaledModel.Rate
 
-import OAI.NumberTheory.Beal.Gauss.Calm
 import OAI.NumberTheory.Beal.Gauss.LocalModel
-
-set_option autoImplicit false
 
 noncomputable section
 
@@ -61,58 +58,11 @@ private lemma restore (h : ∀ t, t ≠ s → b t = a t)
   rw [rest, body, add_assoc, ← ht, ← hg,
     ← sum_erase_add _ (fun t => (R.leg p e z t (b t)).atSite _) (mem_univ s)]
   congr 2
-  refine sum_congr rfl fun t ht => ?_
-  rw [h t (mem_erase.mp ht).1]
+  grind [sum_congr]
 
 end Rig
 
 variable [PenaltyTheory]
-
-private lemma loss [CharZero B] {p : Nat.Primes} {Ω : Type} (U : Ultrafilter Ω)
-    (L : Ω → LocalModel B p) (b : Ω → ℝ) (hb : ∀ j, 0 < b j) (hr : Rate U L b)
-    {X : Ω → Type} [∀ j, Finite (X j)] [∀ j, Nonempty (X j)] (R : ∀ j, Rig A (X j) ι)
-    (I : S → Sector) (ht : ∀ j, (R j).Typed I)
-    {H : S → ℝ} (hH : ∀ s, 0 < H s) (htop : ∀ j, (R j).top = H)
-    {a m : S → ℝ} (ha : ∀ s, 0 < a s) (hm : ∀ s, 0 < m s)
-    (hme : ∀ s, H s * (I s).mass / a s = m s)
-    (e : A →+* B) (z : Ω → ∀ s, ι s → B)
-    (hz : ∀ j s i, (L j).av (z j s i) < exp (-(a s / b j)))
-    (α : ℝ) {ε : ℝ} (hε : 0 < ε) :
-    mk U (fun j => (R j).charge (L j).toPriceAt e (z j) 0)
-     - mk U (fun j => (R j).charge (L j).toPriceAt e (z j) (charges m α (b j) ε)) ≤
-       const U (ε * ∑ s, m s * lossRate α) := by
-  classical
-  rw [mul_sum, map_sum]
-  refine telescope (fun f => mk U fun j => (R j).charge (L j).toPriceAt e (z j) (f j))
-    (fun j => charges m α (b j) ε) _ ?_
-  intro s f g hf hg hgf
-  have htop' (j) : (R j).top s = H s := congrFun (htop j) s
-  have h := PenaltyTheory.bound U L b hr (fun j => (R j).env)
-    (fun j => (R j).rest (L j).toPriceAt e (z j) s (f j))
-    (I s) (fun j => (R j).signal e (z j) s)
-    0 (H s) (a s) (hH s) (ha s) (fun j => charges m α (b j) ε s)
-    (fun x => ε * G (m s * exp (-2*α)) x)
-    (by rw [sub_zero, hme]; exact (G_continuousAt _ (hm s)).const_mul ε)
-    (Eventually.of_forall fun j =>
-      ⟨Rig.sep_rest ..,
-       (R j).signal_typed (ht j) _ _ _,
-       (R j).av_signal_lt (L j).toPriceAt e (z j) s (exp_pos _) (hz j s),
-       charges_zero .., charges_mono _ _ (hb j) hε.le _,
-       fun n _ k => by
-         unfold charges
-         rw [← mul_expect]
-         exact mul_le_mul_of_nonneg_left
-           (expect_pen_le (mul_pos (hm s) (exp_pos _)) (hb j) k 0) hε.le⟩)
-  rw [sub_zero, hme, G_limit (hm s)] at h
-  refine Eq.trans_le ?_ (h.trans_eq (congrArg (· + _) ?_))
-  · apply congrArg
-    funext j
-    rw [(R j).restore _ _ _ s _ _ (fun _ _ => rfl) (htop' j) (hf j)]
-    rfl
-  · apply congrArg
-    funext j
-    rw [(R j).restore _ _ _ s _ _ (hgf j) (htop' j) (hg j), (R j).absorb]
-    rfl
 
 variable {K : Type} [Field K] [NumberField K]
 variable {e : K →+* A} {P : System e} (Z : Zoom P)
@@ -143,12 +93,44 @@ public theorem payable [CharZero A] [IsAlgClosed A] (v : FinPlace K) (h : P.Vali
       mk_sub,
       price_charge Z R Q v h (fun _ => 0) (fun _ _ => rfl),
       price_charge Z R Q v h (fun n => charges m α n ε) (fun _ _ => charges_zero ..)]
-  refine loss Z.U (Z.coldLab v).lab (fun j => Z.b j) Z.b_pos_real (Z.coldLab v).rate
-    (fun j => R (Z.b j)) I (fun _ => ht _) hH (fun _ => htop _) ha hm hme
-    P.arena.emb (fun j => vars (X (Z.b j)) P.arena (wt Q (Z.b j))) ?_ α hε
-  intro j s i
-  change (P.lab (Z.cold v j)).av _ < _
-  erw [av_vars (P.generic_lab _), exp_lt_exp, neg_lt_neg_iff]
-  exact div_lt_div_of_pos_right (hQ ..) (Z.b_pos_real j)
+  let L : Z.I → LocalModel P.B v.resPrime := (Z.coldLab v).lab
+  let z (j) := vars (X (Z.b j)) P.arena (wt Q (Z.b j))
+  have hz (j s i) : (L j).av (z j s i) < exp (-(a s / Z.b j)) := by
+    change (P.lab (Z.cold v j)).av _ < _
+    erw [av_vars (P.generic_lab _), exp_lt_exp, neg_lt_neg_iff]
+    exact div_lt_div_of_pos_right (hQ ..) (Z.b_pos_real j)
+  classical
+  rw [mul_sum, map_sum]
+  refine telescope
+      (fun f => mk Z.U fun j => (R (Z.b j)).charge (L j).toPriceAt P.arena.emb (z j) (f j))
+    (fun j => charges m α (Z.b j) ε) _ ?_
+  intro s f g hf hg hgf
+  have htop' (j) : (R (Z.b j)).top s = H s := congrFun (htop _) s
+  have h := PenaltyTheory.bound Z.U L (fun j => Z.b j) (Z.coldLab v).rate (fun j => (R (Z.b j)).env)
+    (fun j => (R (Z.b j)).rest (L j).toPriceAt P.arena.emb (z j) s (f j))
+    (I s) (fun j => (R (Z.b j)).signal P.arena.emb (z j) s)
+    0 (H s) (a s) (hH s) (ha s) (fun j => charges m α (Z.b j) ε s)
+    (fun x => ε * G (m s * exp (-2*α)) x)
+    (by rw [sub_zero, hme]; exact (G_continuousAt _ (hm s)).const_mul ε)
+    (Eventually.of_forall fun j =>
+      ⟨Rig.sep_rest ..,
+       (R (Z.b j)).signal_typed (ht _) _ _ _,
+       (R (Z.b j)).av_signal_lt (L j).toPriceAt P.arena.emb (z j) s (exp_pos _) (hz j s),
+       charges_zero .., charges_mono _ _ (Z.b_pos_real j) hε.le _,
+       fun n _ k => by
+         unfold charges
+         rw [← mul_expect]
+         exact mul_le_mul_of_nonneg_left
+           (expect_pen_le (mul_pos (hm s) (exp_pos _)) (Z.b_pos_real j) k 0) hε.le⟩)
+  rw [sub_zero, hme, G_limit (hm s)] at h
+  refine Eq.trans_le ?_ (h.trans_eq (congrArg (· + _) ?_))
+  · apply congrArg
+    funext j
+    rw [(R (Z.b j)).restore _ _ _ s _ _ (fun _ _ => rfl) (htop' j) (hf j)]
+    rfl
+  · apply congrArg
+    funext j
+    rw [(R (Z.b j)).restore _ _ _ s _ _ (hgf j) (htop' j) (hg j), (R (Z.b j)).absorb]
+    rfl
 
 end OAI.NumberTheory.Beal.PowerPrice

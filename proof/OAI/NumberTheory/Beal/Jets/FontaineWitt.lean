@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 /-
 This construction uses Jiedong Jiang's implementation of Fontaine's theta map in Mathlib.
@@ -9,8 +9,6 @@ import Mathlib.RingTheory.Perfectoid.FontaineTheta
 import Mathlib.RingTheory.WittVector.DiscreteValuationRing
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Jets
 
 namespace WittBuild
@@ -123,8 +121,7 @@ lemma unit {x : W p} (hx : ‖θ p x‖ = 1) : IsUnit x := by
   have h : ‖(constantCoeff x).untilt‖ = 1 := by
     have hd := (diff x).trans_lt ((norm_p_lt_one _ _).trans_eq hx.symm)
     have := Fontaine.norm_sub_of_lt hd
-    rw [sub_sub_cancel, hx] at this
-    exact this
+    simp_all
   have h₀ : IsUnit (constantCoeff x) := isUnit_iff_dvd_one.mpr
     (dvd_of_untilt (by rw [h, map_one]; exact (1 : OC p).property))
   exact (mkUnit (A := x) (a := h₀.unit) rfl).isUnit
@@ -140,8 +137,7 @@ lemma ker {u : B p} (hu : (u.untilt : ℂ_[p]) = p.val)
   obtain ⟨a,ha⟩ : u ∣ constantCoeff y := by
     apply dvd_of_untilt
     have := diff y
-    rw [hy, zero_sub, norm_neg, ← hu] at this
-    exact this
+    simp_all
   obtain ⟨z,hz⟩ : (p.val : W p) ∣ y - -(WittVector.teichmuller p a) * ξ := by
     rw [← Ideal.mem_span_singleton, ← ker_constantCoeff, RingHom.mem_ker]
     unfold ξ

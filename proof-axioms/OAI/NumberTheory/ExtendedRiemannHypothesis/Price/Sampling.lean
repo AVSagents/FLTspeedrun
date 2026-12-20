@@ -1,6 +1,6 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.ProductFormula
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
 /-!
 # Interface lemmas for the product formula

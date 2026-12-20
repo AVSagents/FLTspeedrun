@@ -1,12 +1,8 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Gauss.Box
 import OAI.NumberTheory.Beal.Gauss.Descent
-import OAI.NumberTheory.Beal.Mean.Solve
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 import OAI.NumberTheory.Transcendence.Arith.Place.Product
-
-set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
@@ -204,8 +200,7 @@ private theorem cold (pf : H.ProductFormula) (he : Extending a) (i : K →+* A) 
   refine ⟨_,(b v).good s, ?_⟩
   intro X _ L T hi
   rcases eq_or_ne T 0 with rfl | hn
-  · rw [show a.emb ∘ (0 : X → A) = 0 from funext (fun _ => map_zero _)]
-    simp
+  · simp
   let := Fintype.ofFinite X
   obtain ⟨M,h⟩ := exists_arch i T
   exact le_antisymm ((b v).upper _ _ hi)

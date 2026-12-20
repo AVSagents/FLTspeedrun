@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Spectral
 
@@ -6,10 +6,7 @@ public import OAI.NumberTheory.Beal.Spectral
 Basic lemmas on spectral input data (`OAI.NumberTheory.Beal.Spectral`).
 -/
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Spectral
 
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter Function

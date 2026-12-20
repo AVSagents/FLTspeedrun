@@ -1,4 +1,4 @@
-module -- Specialized for ShortFLT3, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Approx
 public import OAI.NumberTheory.Transcendence.Arith.Place.Product
@@ -6,8 +6,7 @@ import Mathlib.RingTheory.DedekindDomain.Different
 
 /-! # Basic facts on places in extensions -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 
 open NumberField Function Filter Topology
@@ -32,8 +31,7 @@ instance (i : K →+* L) (v : Place K) : Nonempty (Above i v) := by
 lemma sum_weight_above (i : K →+* L) (v : Place K) :
     ∑ w : Above i v, w.val.weight = v.weight := by
   rw [← finsum_eq_sum_of_fintype, finsum_subtype_eq_finsum_cond]
-  simp only [finsum_eq_if]
-  exact sum_weight_comap i v
+  simp_all [finsum_eq_if, sum_weight_comap]
 
 end Place
 

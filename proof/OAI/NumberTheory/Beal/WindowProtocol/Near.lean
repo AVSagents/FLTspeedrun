@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Asymptotic
 
@@ -49,11 +49,6 @@ def Tracks (f : ℝ → Asymptotic U) (r : ℝ) : Prop :=
 
 namespace Tracks
 variable {f g c : ℝ → Asymptotic U}
-
-lemma diff (h : Tracks (fun t => f t - c t) r) (h' : Tracks (fun t => g t - c t) s) :
-    Tracks (fun t => f t - g t) (r-s) := by
-  intro ε hε
-  exact ((h _ (half_pos hε)).and (h' _ (half_pos hε))).mono fun _ p => p.1.diff p.2
 
 lemma smul {a : ℝ} (h : Tracks f r) (ha : 0 < a) : Tracks (fun t => a • f t) (a*r) :=
   fun _ hε => (h _ (div_pos hε ha)).mono fun _ => Near.smul ha

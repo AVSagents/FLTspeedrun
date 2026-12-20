@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.System
 import OAI.NumberTheory.Beal.Mean.Refine
@@ -10,8 +10,6 @@ import Mathlib.Order.Filter.Curry
 An abstract refinement lemma applied to all laws (thermal and cold-simulating)
 simultaneously, over an iterated-limit filter.
 -/
-
-set_option autoImplicit false
 
 namespace OAI.NumberTheory.Beal.Gauss
 open OAI.NumberTheory.Transcendence.Arith Filter Topology
@@ -53,7 +51,6 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
     Z := fun v κ => R.Z (v,some κ)
     pr := fun {v κ} => R.pr (p := (v,some κ))
     mean := fun v κ => R.mean (v,some κ)
-    calm := ?_
     fatou := fun {v κ} f hb hn {g} hg h =>
       R.fatou (p := (v,some κ)) f hb hn g hg h
   }⟩
@@ -62,11 +59,6 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
       (fun x => hb _ (Nat.succ_pos _) _ (tp _))
       (fun x => hn _ (Nat.succ_pos _) _ (tp _)) ?_
     intro s hs
-    apply mem_curry_iff.mpr
-    exact Eventually.of_forall fun n => ((h _ (Nat.succ_pos n)).comp tt') hs
-  · intro v κ y f hb hn h
-    exact R.calm (p := (v,some κ)) y (fun x => f (b x))
-      (fun x => hb _ (Nat.succ_pos _))
-      (fun x => hn _ (Nat.succ_pos _)) (h.comp tb)
+    exact mem_curry_iff.mpr (Eventually.of_forall fun n => ((h _ (Nat.succ_pos n)).comp tt') hs)
 
 end OAI.NumberTheory.Beal.Gauss

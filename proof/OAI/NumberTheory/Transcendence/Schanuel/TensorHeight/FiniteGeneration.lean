@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.GroupTheory.Finiteness
 public import Mathlib.Basic.Real.Basic
@@ -89,8 +89,7 @@ theorem pow {x s b} (hx : P x s b) (n : ℕ) :
     rw [pow_zero, Nat.cast_zero, zero_mul]
     exact h.mono h.one (Set.empty_subset s) le_rfl
   | succ n ih =>
-    rw [pow_succ, Nat.cast_succ, add_mul, one_mul]
-    exact h.mul ih hx
+    simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using h.mul ih hx
 
 theorem allpowers {x : M} {s : Set A} {b : ℝ} {d : ℕ}
     (hx : P x s b) (hd : 0 < d) (hfree : P (x^d) s 0) :
@@ -102,13 +101,14 @@ theorem allpowers {x : M} {s : Set A} {b : ℝ} {d : ℕ}
   exact mul_le_mul_of_nonneg (Nat.cast_le.mpr (Nat.mod_lt n hd).le)
     (le_max_right _ _) (Nat.cast_nonneg _) (le_max_left _ _)
 
-private theorem uniformly_finset
-    (U : Finset M)
-    (g : ∀ x ∈ U,
-      ∃ (s : Set A) (_ : s.Finite) (b : ℝ), ∀ n : ℕ, P (x^n) s b) :
-    ∃ (s : Set A) (_ : s.Finite) (b : ℝ),
-      ∀ x ∈ Submonoid.closure (U : Set M), P x s b := by
+/-- A uniform bound on all powers of each generator gives a single
+finite stock and a single overhead for every word. -/
+theorem uniformly {U : Set M} (hf : U.Finite)
+    (g : ∀ x ∈ U, ∃ (s : Set A) (_ : s.Finite) (b : ℝ), ∀ n : ℕ, P (x^n) s b) :
+    ∃ (s : Set A) (_ : s.Finite) (b : ℝ), ∀ x ∈ Submonoid.closure U, P x s b := by
   classical
+  rw [← hf.coe_toFinset] at g ⊢
+  generalize hf.toFinset = U at *
   induction U using Finset.induction_on with
   | empty =>
     simp only [Finset.coe_empty, Submonoid.closure_empty]
@@ -124,22 +124,6 @@ private theorem uniformly_finset
     exact h.mul (h.mono (p _) Set.subset_union_left le_rfl)
       (h.mono (q _ (Submonoid.prod_mem _ fun y hy =>
         pow_mem (Submonoid.subset_closure hy) _)) Set.subset_union_right le_rfl)
-
-/-- Given evidence for each generator and cost-free evidence for
-some positive power of each generator, each with some finite stock
-of tokens, get uniform overhead and stock for all words. -/
-theorem uniformly {U : Set M} (hf : U.Finite)
-    (single : ∀ x ∈ U, ∃ (s : Set A) (_ : s.Finite) (b : ℝ), P x s b)
-    (large : ∀ x ∈ U, ∃ (s : Set A) (_ : s.Finite) (n : ℕ), 0 < n ∧ P (x^n) s 0) :
-    ∃ (s : Set A) (_ : s.Finite) (b : ℝ), ∀ x ∈ Submonoid.closure U, P x s b := by
-  rw [← hf.coe_toFinset]
-  refine h.uniformly_finset _ fun x hx => ?_
-  have hx' : x ∈ U := hf.mem_toFinset.mp hx
-  obtain ⟨s, hs, b, p⟩ := single x hx'
-  obtain ⟨t, ht, n, hn, q⟩ := large x hx'
-  exact ⟨s ∪ t, hs.union ht,
-    h.allpowers (h.mono p Set.subset_union_left le_rfl) hn
-      (h.mono q Set.subset_union_right le_rfl)⟩
 
 end Batch
 

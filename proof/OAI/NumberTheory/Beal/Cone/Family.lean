@@ -1,11 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Cone.Sector
+public import OAI.NumberTheory.Beal.Cone.Geometry
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Expansion
-import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Cone
 
 open OAI.NumberTheory.Transcendence.Tensor OAI.NumberTheory.ExtendedRiemannHypothesis
@@ -130,8 +128,7 @@ theorem Sim.tmul {v w : Fam K X} (h : t.Sim R u) (k : v.Sim R w) :
   refine ⟨_, (hf.pull hl).mul (hg.pull hr), ?_⟩
   intro x j
   simp only [Fam.tmul, Fintype.sum_prod_type, e, d, Finset.sum_mul_sum, Subring.coe_mul]
-  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun i' _ =>
-    mul_mul_mul_comm _ _ _ _
+  grind
 
 /-- The body is allowed to be dropped: can simulate the constant 1. -/
 def Init (R : Subring K) (t : Fam K X) : Prop := t.Sim R (unit K X)
@@ -157,10 +154,8 @@ theorem sim_equiv (e : t.idx ≃ u.idx)
     t.Sim R u ∧ u.Sim R t := by
   refine ⟨sim_pull e.symm ?_ ?_, sim_pull e (fun _ _ _ => (hl ..).mp) hc⟩
   · intro a i j
-    rw [hl]
-    simp
-  · intro x i
-    rw [hc, e.apply_symm_apply]
+    grind
+  · grind
 
 end Fam
 end OAI.NumberTheory.Beal.Cone

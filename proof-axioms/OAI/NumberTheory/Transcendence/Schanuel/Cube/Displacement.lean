@@ -1,10 +1,9 @@
-module -- Midpoint smoothing for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Grid
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
 
@@ -35,9 +34,7 @@ include D in
 lemma tol_pos : 0 < t := r.hpos.trans_le D.tol
 
 lemma m_pos : 0 < D.m := by
-  have := D.twice
-  have := N_pos r b
-  omega
+  grind [D.twice, N_pos]
 
 def reach (v : ι → Vec) (i : ι) (t : ℝ) : ℝ :=
   ‖v i‖ + t * extent v + t*t
@@ -78,8 +75,7 @@ lemma reach_and_pot (hx : x ∈ box ι D.m) :
     have e : r.h*(d-a) ≤ t*t :=
       (mul_le_mul_of_nonneg_left (le_trans (le_abs_self _) diff) hr.le).trans
         (mul_le_mul_of_nonneg_right D.tol ht.le)
-    unfold reach
-    linear_combination e + ha'
+    grind [reach]
   refine ⟨hd', ?_⟩
   refine (abs_sub_le _ (r.h * a^2) _).trans (add_le_add ?_ ?_)
   · change |r.h * d^2 - _| ≤ _
@@ -172,8 +168,7 @@ lemma loss_avg : (𝔼 x ∈ grid ι D.m, D.loss x i) ≤ lossBound v i t := by
   have hl := expect_le ne (fun x hx => D.loss_step i hx)
   rw [expect_add_distrib] at hl
   have hp := (abs_le.mp (D.mean_progress i i)).1
-  rw [real_inner_self_eq_norm_sq] at hp
-  linear_combination hl + hp
+  grind [real_inner_self_eq_norm_sq]
 
 def skew (i j : ι) (x : ι → ℕ) : ℝ :=
   D.progress i i x + D.progress j j x - D.progress i j x - D.progress j i x
@@ -187,9 +182,7 @@ lemma skew_avg :
   have jj := (abs_le.mp (D.mean_progress j j)).1
   have ij := (abs_le.mp (D.mean_progress i j)).2
   have ji := (abs_le.mp (D.mean_progress j i)).2
-  rw [real_inner_self_eq_norm_sq] at ii jj
-  rw [real_inner_comm] at ji
-  linear_combination ii + jj + ij + ji
+  grind [real_inner_self_eq_norm_sq, real_inner_comm]
 
 lemma skew_le (x : ι → ℕ) :
     D.skew i j x / 2 ≤ (D.loss x i + D.pair x i j + D.loss x j) * (dist (v i) (v j) + t) := by
@@ -274,9 +267,7 @@ lemma billBound_zero (v : ι → Vec) : billBound v 0 = 0 := by
   have hl (i : ι) : lossBound v i 0 = 0 := by
     unfold lossBound
     rw [herr]
-    unfold reach
-    convert Real.sqrt_zero using 1
-    congr 1; ring
+    grind [reach]
   simp [billBound, pairBound, herr, hl]
 
 end Frame
@@ -348,40 +339,25 @@ private lemma descent {l : ℕ} (hl : ∃ k : ℕ, l = 2^k) (P : (ι → ℕ) �
     (base : P (fun _ => l))
     (move : ∀ h i, P (h + step i (h i)) → P h) :
     P (fun _ => 1) := by
-  obtain ⟨a,ha⟩ := hl
-  have lp : 0 < l := by rw [ha]; positivity
-  by_contra bad
-  let ok (h : ι → ℕ) := ∀ i, ∃ k : ℕ, h i * 2^k = l
-  let s := (box ι l).filter fun h => ok h ∧ ¬ P h
-  have mem (h) : h ∈ s ↔ ok h ∧ ¬ P h := by
-    rw [mem_filter, and_iff_right_iff_imp]
-    intro hh
-    refine mem_box.mpr fun i => ?_
-    obtain ⟨k,e⟩ := hh.1 i
-    exact e ▸ Nat.le_mul_of_pos_right _ (by positivity)
-  obtain ⟨h, hh, hmax⟩ := exists_maximal (s := s)
-    ⟨fun _ => 1, (mem _).mpr ⟨fun i => ⟨a, by rw [one_mul, ha]⟩, bad⟩⟩
-  obtain ⟨okh, nh⟩ := (mem _).mp hh
-  obtain ⟨i, ne⟩ : ∃ i, h i ≠ l := by
-    by_contra! e
-    exact nh (funext e ▸ base)
-  obtain ⟨_ | k,e⟩ := okh i
-  · simp at e; contradiction
-  let h' := h + step i (h i)
-  have ok' : ok h' := by
-    intro j
-    by_cases he : j = i
-    · subst j
-      refine ⟨k, (?_ : _ = _).trans e⟩
-      rw [show h' i = h i + h i by simp [h'], pow_succ]
-      ring
-    · simpa [h', step_of_ne he] using okh j
-  have hle : h ≤ h' := fun _ => Nat.le_add_right ..
-  have hh' : h' ∈ s := (mem _).mpr ⟨ok', mt (move h i) nh⟩
-  have hle' := hmax hh' hle i
-  simp [h'] at hle'
-  rw [hle', zero_mul] at e
-  omega
+  obtain ⟨a,rfl⟩ := hl
+  induction a with
+  | zero => simpa using base
+  | succ k ih =>
+    apply ih
+    -- Halve the axes one by one before the next dyadic scale.
+    have go (s : Finset ι) :
+        P (fun i => if i ∈ s then 2^k else 2^(k+1)) := by
+      induction s using Finset.induction_on with
+      | empty => simpa using base
+      | insert i s hi hs =>
+        apply move _ i
+        convert hs using 1
+        funext j
+        by_cases e : j = i
+        · subst j
+          simp [hi, pow_succ, mul_two]
+        · simp [e, step_of_ne e]
+    simpa using go univ
 
 lemma smooth {m n l : ℕ} {p : ι → ℝ} {f : Mesh ι X}
     (hl : ∃ k : ℕ, l = 2^k) (hf : Axis m n p (fun _ => l) f) :
@@ -502,8 +478,7 @@ private lemma Net.frame_aux [Space X] (h : Net v A) {m l : ℕ}
         dist (refPos r v (mark r b z)) (pos v (N r b) z) ≤ r.h * extent v := by
       rw [er z hz]
       refine (cell_dist b.pos v r.side z).trans ?_
-      rw [r.inv_side]
-      exact mul_le_mul_of_nonneg_right r.sq_le hw
+      grind [r.inv_side, mul_le_mul_of_nonneg_right]
     have hg0 : dist (g x) (A (mark r b x)) ≤ r.h * (C+1+3*extent v) := by
       refine hs (fun g => dist (g x) (A (mark r b x)) ≤ _) (fun y hy => ?_)
         (fun u v hu hv => midpoint_mem hu hv)

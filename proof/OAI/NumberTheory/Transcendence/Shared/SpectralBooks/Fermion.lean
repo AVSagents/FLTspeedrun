@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.LinearAlgebra.Matrix.Block
 import Mathlib.Data.Prod.Lex
@@ -32,8 +32,7 @@ def weight (S : State) : ℕ := ∑ i ∈ S, (2*i + 1)
 
 theorem mode_lt_weight {S : State} {i : ℕ} (hi : i ∈ S) : i < weight S := by
   have h := Finset.single_le_sum (f := fun j : ℕ ↦ 2*j+1) (fun _ _ ↦ Nat.zero_le _) hi
-  unfold weight
-  omega
+  grind [weight]
 
 theorem card_le_weight (S : State) : S.card ≤ weight S := by
   simpa only [weight, sum_const, smul_eq_mul, mul_one] using
@@ -47,8 +46,7 @@ def states (B : ℤ) : Finset State := ((range B.toNat).powerset).filter (fun S 
 @[simp] theorem mem_states {S : State} {B : ℤ} : S ∈ states B ↔ (weight S : ℤ) ≤ B := by
   simp only [states, mem_filter, mem_powerset, and_iff_right_iff_imp]
   intro h i hi
-  apply mem_range.mpr
-  exact (mode_lt_weight hi).trans_le (by omega)
+  exact mem_range.mpr ((mode_lt_weight hi).trans_le (by omega))
 
 abbrev Label (H : ℕ) := ↥((states H).erase ∅)
 
@@ -241,8 +239,7 @@ theorem pascal_gram_entry {N i j : ℕ} (hi : i < N) :
     (∑ k ∈ range N, (i.choose k : ℤ) * (j.choose k : ℤ)) = ((i + j).choose i : ℤ) := by
   have hN : (∑ k ∈ range N, i.choose k * j.choose k) =
       ∑ k ∈ range (i+1), i.choose k * j.choose k := by
-    symm
-    apply sum_subset_zero_on_sdiff (range_mono hi) <;> simp_all [Nat.choose_eq_zero_of_lt]
+    grind [sum_subset_zero_on_sdiff]
   exact_mod_cast hN.trans (by
     rw [Nat.add_comm i j, Nat.add_choose_eq, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
     apply sum_congr rfl
@@ -478,8 +475,7 @@ theorem pairing_left_inverse (H : ℕ) :
   apply (Matrix.isUnit_iff_isUnit_det _).mpr
   rw [gram_pairing, Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose,
     det_pascalMatrix, mul_one, mul_one, Matrix.det_diagonal]
-  apply IsUnit.prod_univ_iff.mpr
-  exact fun i ↦ IsUnit.pow _ (isUnit_one.neg)
+  exact IsUnit.prod_univ_iff.mpr (fun i ↦ IsUnit.pow _ (isUnit_one.neg))
 
 end Fermion
 
@@ -627,8 +623,7 @@ theorem coefficientIdentity_of_truncated (h : TruncatedIdentity) :
   apply Finset.sum_subset_zero_on_sdiff (range_mono (Nat.succ_le_succ hL))
   · intro a ha
     have hla : L < a := by
-      have hn := (mem_sdiff.mp ha).2
-      simpa only [mem_range, not_lt, Nat.succ_le_iff] using hn
+      grind
     simp [term, multiplier, Nat.choose_eq_zero_of_lt hla]
   · intro a ha
     have haL := mem_range_succ_iff.mp ha
@@ -748,8 +743,7 @@ theorem mixedNormal_one_variable (side : Bool) (l : List ℕ) (α β : State) :
   induction l generalizing α β with
   | nil =>
     by_cases he : α = β
-    · subst β
-      simp [modeDegree, listWeight, fieldExponent, mixedNormal, listMode]
+    · simp_all [modeDegree, listWeight, fieldExponent, mixedNormal, listMode]
     · simp [mixedNormal, listMode, he]
   | cons j l ih =>
     rw [List.map_cons, mixedNormal, listMode, map_add, add_mul]

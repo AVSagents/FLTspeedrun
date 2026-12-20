@@ -1,6 +1,5 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Sensor.Curve
-public import OAI.NumberTheory.Beal.Profile.Band
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Sensor.Multiplexing
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
 /-!
@@ -11,10 +10,7 @@ import Mathlib.MeasureTheory.Integral.DominatedConvergence
 `j` on the corresponding band, with the terminal slot taking the tail.
 -/
 
-@[expose] public section
-noncomputable section
-
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Sensor
 
@@ -54,9 +50,7 @@ theorem rate_succ (n : ℕ) : rate B (n+1) = rate B n + (bandAt B n).hi := by
 
 theorem lead_succ (n : ℕ) (r : ℝ) :
     lead B (n+1) r - lead B n r = (bandAt B n).hi / r - 1 := by
-  rw [lead, rate_succ, add_div, lead]
-  push_cast
-  ring
+  grind [lead, rate_succ, add_div]
 
 variable {N : ℕ}
 
@@ -68,9 +62,7 @@ theorem region_cast (j : Fin N) : region B j.castSucc = (bandAt B j.val : Set �
   simp [region]
 
 theorem measurableSet_region (j : Fin (N+1)) : MeasurableSet (region B j) := by
-  unfold region; split
-  · exact measurableSet_Ici
-  · exact Band.measurableSet _
+  grind [region, measurableSet_Ici, Band.measurableSet]
 
 variable {B}
 
@@ -249,14 +241,11 @@ theorem port_line (d T : ℝ) (j : Fin N) (r : ℝ) :
 theorem line_gap (d T : ℝ) (j : Fin N) (r : ℝ) :
     (z.curve γ T).line j.castSucc r - (z.port d σ T).line j r =
       (z.top j.castSucc + (γ j.castSucc - σ j) / r) - (d - z.off) * (z.h*T) := by
-  rw [curve_line, port_line, Fin.val_castSucc]
-  ring
+  grind [curve_line, port_line, Fin.val_castSucc]
 
 theorem full (T r : ℝ) :
     (z.curve γ T).full r = max 0 ((1 - z.B.lo / r) * (z.h*T^2)) := by
-  simp only [curve, Curve.full]
-  congr 1
-  ring
+  grind [curve, Curve.full]
 
 variable {r : ℝ}
 
@@ -442,8 +431,7 @@ def reduction (T r : ℝ) : ℝ :=
 
 theorem reduction_eq (T r : ℝ) :
     z.reduction γ T r = (z.curve γ T).cap r - (z.curve 0 T).cap r := by
-  rw [reduction, Curve.resid, Curve.resid, full, full]
-  abel
+  simp_all [reduction, Curve.resid, full]
 
 theorem measurable_reduction (T : ℝ) : Measurable (z.reduction γ T) :=
   (Curve.measurable_resid _).sub (Curve.measurable_resid _)
@@ -457,8 +445,7 @@ private theorem lid_shift {K : ℝ} (hK : ∀ j, |γ j| ≤ K) (T : ℝ) {r : �
     |(z.curve γ T).lid r - (z.curve 0 T).lid r| ≤ K / r := by
   have h (j : Fin (N+1)) :
       |(z.curve γ T).line j r - (z.curve 0 T).line j r| ≤ K / r := by
-    rw [line_shift, abs_div, abs_of_pos hr]
-    exact div_le_div_of_nonneg_right (hK j) hr.le
+    simpa only [line_shift, abs_div, abs_of_pos hr] using div_le_div_of_nonneg_right (hK j) hr.le
   rw [abs_sub_le_iff]
   constructor
   · rw [(z.curve 0 T).lid_eq r]

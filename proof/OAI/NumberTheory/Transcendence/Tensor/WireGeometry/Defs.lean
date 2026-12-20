@@ -1,4 +1,4 @@
-module -- Mathematical specialization for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
@@ -37,9 +37,6 @@ abbrev IsPseudo.space {d : Distance I} (h : IsPseudo d) : PseudoMetricSpace I wh
   dist_self := h.self
   dist_comm := h.comm
   dist_triangle := h.triangle
-
-theorem isPseudo_dist (I : Type) [PseudoMetricSpace I] : IsPseudo (dist : Distance I) :=
-  ⟨dist_self, dist_comm, dist_triangle⟩
 
 /-- Strict violation of the four-point condition. -/
 def NonTree (d : Distance I) : Prop :=

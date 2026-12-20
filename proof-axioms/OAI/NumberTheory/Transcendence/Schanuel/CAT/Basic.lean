@@ -1,4 +1,4 @@
-module -- Reuse wire convexity for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
 public import Mathlib.Tactic.LinearCombination
 public import Mathlib.Topology.UnitInterval
@@ -11,8 +11,7 @@ the endpoint distances. We combine these data with squared-distance comparison
 to bound the polarization of two chords. No completeness or properness is used.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.CAT
 

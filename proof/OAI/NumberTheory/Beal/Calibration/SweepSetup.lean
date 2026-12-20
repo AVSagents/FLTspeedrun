@@ -1,9 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepDefinitions
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open NumberField Real Module Matrix
 open scoped BigOperators

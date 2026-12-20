@@ -1,13 +1,11 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.FontaineBase
 public import Mathlib.Algebra.DualNumber
 import Mathlib.RingTheory.Smooth.Field
+import Mathlib.LinearAlgebra.Dual.Lemmas
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 
 namespace Fontaine
@@ -18,9 +16,14 @@ section
 
 variable {K : Type} [Field K] [CharZero K] {S : Type} [CommRing S]
 
-private lemma dual_sq_zero (f : S →+* K) (u : S)
+open KaehlerDifferential TensorProduct
+
+-- Smoothness of K splits the conormal map, so the differential of the kernel
+-- generator survives in the fiber. Pair it with a functional taking value one.
+set_option maxHeartbeats 500000 in
+private lemma dual_surj [IsDomain S] (f : S →+* K) (u : S)
     (surj : Function.Surjective f)
-    (ker : ∀ x, f x = 0 ↔ u ∣ x) (hu : u ≠ 0) (hsq : u^2 = 0) :
+    (ker : ∀ x, f x = 0 ↔ u ∣ x) (hu : u ≠ 0) :
     ∃ g : S →+* K[ε], (∀ x, fst (g x) = f x) ∧ snd (g u) = -1 := by
   obtain ⟨s, hs⟩ := exists_isTranscendenceBasis ℚ K
   have := hs.isAlgebraic_field
@@ -28,72 +31,43 @@ private lemma dual_sq_zero (f : S →+* K) (u : S)
     .of_algebraicIndependent_of_isSeparable hs.1
   have : Algebra.FormallySmooth ℤ ℚ := .of_isLocalization (nonZeroDivisors ℤ)
   have : Algebra.FormallySmooth ℤ K := .comp ℤ ℚ K
-  have nil : IsNilpotent (RingHom.ker f.toIntAlgHom) := by
-    have : RingHom.ker f.toIntAlgHom = Ideal.span {u} := by
-      ext x
-      exact (ker x).trans Ideal.mem_span_singleton.symm
-    exact ⟨2, by rw [this, Ideal.span_singleton_pow, hsq, Ideal.span_singleton_eq_bot.mpr rfl]; rfl⟩
-  let a := Algebra.FormallySmooth.liftOfSurjective (AlgHom.id ℤ K) f.toIntAlgHom surj nil
-  have ha x : f (a x) = x :=
-    Algebra.FormallySmooth.liftOfSurjective_apply (AlgHom.id ℤ K) f.toIntAlgHom surj nil x
-  let b := DualNumber.lift ⟨(a,-u), by simpa [sq] using hsq, fun _ => Commute.all ..⟩
-  have hb (x : K[ε]) : b x = a (fst x) + a (snd x) * -u := rfl
-  have hf x : f (b x) = fst x := by simp [hb, ha, (ker _).mpr dvd_rfl]
-  have lift x : u ∣ x - a (f x) := (ker _).mp (by simp [ha])
-  have bij : Function.Bijective b := by
-    constructor
-    · refine (injective_iff_map_eq_zero b).mpr ?_
-      intro x hx
-      have h : fst x = 0 := by rw [← hf, hx, map_zero]
-      refine TrivSqZeroExt.ext h ?_
-      change snd x = 0
-      by_contra hn
-      rw [hb, h, map_zero, zero_add] at hx
-      exact neg_ne_zero.mpr hu (((isUnit_iff_ne_zero.mpr hn).map a).mul_right_eq_zero.mp hx)
-    · intro x
-      obtain ⟨y,hy⟩ := lift x
-      obtain ⟨z,hz⟩ := lift y
-      refine ⟨⟨f x, -f y⟩, (hb _).trans ?_⟩
-      change a (f x) + a (-f y) * -u = x
-      rw [map_neg]
-      linear_combination -hy - u * hz - z * hsq
-  let e := AlgEquiv.ofBijective b bij
-  refine ⟨e.symm.toRingEquiv.toRingHom, fun x => ?_, ?_⟩
-  · exact (hf (e.symm x)).symm.trans (congrArg f (e.apply_symm_apply x))
-  · have : e.symm u = ⟨0,-1⟩ := e.symm_apply_eq.mpr
-      ((hb ⟨0,-1⟩).trans (show a 0 + a (-1) * -u = u from by simp)).symm
-    exact congrArg snd this
-
-private lemma dual_surj [IsDomain S] (f : S →+* K) (u : S)
-    (surj : Function.Surjective f)
-    (ker : ∀ x, f x = 0 ↔ u ∣ x) (hu : u ≠ 0) :
-    ∃ g : S →+* K[ε], (∀ x, fst (g x) = f x) ∧ snd (g u) = -1 := by
-  have h0 := (ker _).mpr dvd_rfl
-  let q := Ideal.Quotient.mk (Ideal.span {u^2})
-  let f' := Ideal.Quotient.lift (Ideal.span {u^2}) f
-    (by
-      intro x hx
-      exact (ker x).mpr ((dvd_pow_self _ two_ne_zero).trans (Ideal.mem_span_singleton.mp hx)))
-  have hne : q u ≠ 0 := by
+  let := f.toAlgebra
+  let g := (IsScalarTower.toAlgHom ℤ S K).kerSquareLift
+  have nil : IsNilpotent (RingHom.ker g.toRingHom) :=
+    ⟨2, by unfold g; rw [AlgHom.ker_kerSquareLift, Ideal.cotangentIdeal_square]; rfl⟩
+  have sg : Function.Surjective g := Function.Surjective.of_comp
+    (g := Ideal.Quotient.mk _) (show Function.Surjective f from surj)
+  obtain ⟨L, hL⟩ := (retractionKerCotangentToTensorEquivSection (R := ℤ)
+    (show Function.Surjective (algebraMap S K) from surj)).symm
+    ⟨Algebra.FormallySmooth.liftOfSurjective (AlgHom.id ℤ K) g sg nil,
+      AlgHom.ext (Algebra.FormallySmooth.liftOfSurjective_apply (AlgHom.id ℤ K) g sg nil)⟩
+  let a : RingHom.ker (algebraMap S K) := ⟨u, (ker u).mpr dvd_rfl⟩
+  have ne : (1 : K) ⊗ₜ[S] D ℤ S u ≠ 0 := by
     intro h
-    unfold q at h
-    rw [Ideal.Quotient.eq_zero_iff_dvd] at h
-    obtain ⟨x,hx⟩ := h
-    have : 1 = u*x := mul_left_cancel₀ hu (by linear_combination hx)
-    have := congrArg f this
-    simp [h0] at this
-  have hk y : f' y = 0 ↔ q u ∣ y := by
-    constructor
-    · obtain ⟨x,rfl⟩ := Ideal.Quotient.mk_surjective y
-      exact fun h => map_dvd q ((ker x).mp h)
-    · rintro ⟨z,rfl⟩
-      rw [map_mul, show f' (q u) = 0 from h0, zero_mul]
-  have hsq : q u ^ 2 = 0 := by
-    unfold q
-    rw [← map_pow, Ideal.Quotient.eq_zero_iff_dvd]
-  obtain ⟨g,hg,hgu⟩ := dual_sq_zero f' (q u)
-    (Ideal.Quotient.lift_surjective_of_surjective _ _ surj) hk hne hsq
-  exact ⟨g.comp q, fun x => hg (q x), hgu⟩
+    have hz := LinearMap.congr_fun hL ((RingHom.ker (algebraMap S K)).toCotangent a)
+    change L ((1 : K) ⊗ₜ[S] D ℤ S u) = _ at hz
+    rw [h, map_zero, LinearMap.id_apply, eq_comm, Ideal.toCotangent_eq_zero] at hz
+    have hk : RingHom.ker (algebraMap S K) = Ideal.span {u} :=
+      Ideal.ext fun x => (ker x).trans Ideal.mem_span_singleton.symm
+    change u ∈ _ at hz
+    rw [hk, Ideal.span_singleton_pow, Ideal.mem_span_singleton] at hz
+    obtain ⟨x, hx⟩ := hz
+    have : 1 = u * x := mul_left_cancel₀ hu (by rw [mul_one, ← mul_assoc, ← sq, ← hx])
+    simpa [(ker u).mpr dvd_rfl] using congrArg f this
+  obtain ⟨φ, hφ⟩ := Module.Projective.exists_dual_eq_one K ne
+  let d (x : S) := φ ((1 : K) ⊗ₜ[S] D ℤ S x)
+  refine ⟨{ toFun := fun x => (⟨f x, -d x⟩ : DualNumber K)
+            map_zero' := ?_
+            map_one' := ?_
+            map_add' := ?_
+            map_mul' := ?_ }, fun _ => rfl, congrArg Neg.neg hφ⟩
+  all_goals
+    intros
+    apply TrivSqZeroExt.ext <;> simp [d, Derivation.leibniz, tmul_add,
+      Algebra.smul_def, RingHom.algebraMap_toAlgebra, add_comm] <;> try rfl
+  rename_i x y
+  rw [← mul_neg, mul_comm (f y), ← neg_mul]
+  rfl
 
 end
 
@@ -173,8 +147,7 @@ lemma jet_spec x : fst (F.jet x) = x ∧ F.Fraction (F.jet x) := by
     rw [fst_inv, F.fst_dual, hs, inv_inv]
     have hne : F.θ (F.bracket x⁻¹) ≠ 0 := by rw [hs]; exact inv_ne_zero hn
     refine ⟨rfl, _, F.T.one_mem, _, F.bracket_mem _, hne, ?_⟩
-    rw [map_one]
-    exact TrivSqZeroExt.inv_mul_cancel (by rwa [F.fst_dual])
+    simp_all [map_one, F.fst_dual, TrivSqZeroExt.inv_mul_cancel]
 
 @[simp] lemma fst_jet x : fst (F.jet x) = x := (F.jet_spec x).1
 
@@ -189,9 +162,7 @@ lemma range_bound {x} (hx : x ∈ F.dual.range) (h0 : fst x = 0) : ‖snd x‖ �
   obtain ⟨a,rfl⟩ := hx
   rw [F.fst_dual] at h0
   obtain ⟨b,rfl⟩ : F.param ∣ a := F.ker _ h0
-  rw [map_mul, DualNumber.snd_mul, F.snd_dual_param, F.fst_dual,
-    F.fst_dual, F.θ_param, zero_mul, zero_add, neg_one_mul, norm_neg]
-  exact F.norm_le _
+  simp_all [F.norm_le]
 
 lemma scale_mem (z : ℂ_[p]) {x} (hx : F.Fraction x) (h : ‖fst x‖ ≤ ‖z‖) :
     F.jet z⁻¹ * x ∈ F.dual.range := by
@@ -235,8 +206,7 @@ lemma D_mul x y : ‖F.D (x*y) - x * F.D y - y * F.D x‖ ≤ ‖x‖ * ‖y‖ 
     exact sub_mem (F.scale_mem _ (F.jet_spec _).2 (by simp))
       (F.scale_mem _ (F.frac_mul (F.jet_spec _).2 (F.jet_spec _).2) (by simp))
   rw [snd_sub, DualNumber.snd_mul, F.fst_jet, F.fst_jet, norm_mul] at h
-  rw [sub_sub, mul_comm y]
-  exact h
+  rwa [sub_sub, mul_comm y]
 
 end Fontaine
 end OAI.NumberTheory.Beal.Jets

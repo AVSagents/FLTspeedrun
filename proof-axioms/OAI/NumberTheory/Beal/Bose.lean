@@ -1,16 +1,12 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Bose.Query
-public import OAI.NumberTheory.Beal.Bose.Cost
+public import OAI.NumberTheory.Beal.Bose.Shears
 public import OAI.NumberTheory.Beal.Bose.SeedBasic
-public import OAI.NumberTheory.Beal.Profile.LogHaar
-public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
+public import OAI.NumberTheory.Beal.Profile.Covers
 public import Mathlib.MeasureTheory.Measure.Stieltjes
+public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal
 
 open Cone ProbeCalculus Profile Filter MeasureTheory
@@ -18,8 +14,9 @@ open scoped ENNReal Topology
 
 namespace Seed
 
-/-- Upper bound on the entropy fee for the bit revealing the duplicate. -/
-@[expose] def bitFee (q : ℕ) : ℝ := (Real.log q + 1) / q
+/-- Binary entropy of the bit revealing the duplicate. -/
+@[expose] def bitFee (q : ℕ) : ℝ :=
+  Real.negMulLog (q : ℝ)⁻¹ + Real.negMulLog (1 - (q : ℝ)⁻¹)
 
 /-- Upper bound for the shortfall when testing a power query on the common seed. -/
 @[expose] def loss (p : Nat.Primes) (h b s : ℝ) : ℝ :=

@@ -1,8 +1,8 @@
-module -- Revised for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Data.Finset.Max
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorSpec
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 
 /-!
 # Local parent trees and aggregation
@@ -11,8 +11,7 @@ Certify a directed tree by breadth-first distances with port-number
 tie-breaking. Certify sums with subtree totals. Tools for local separator labels.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
 namespace Separator
@@ -30,8 +29,7 @@ theorem triangular {I A : Type} [Nonempty A] {r : I → I → Prop} (h : WellFou
   let f := h.fix (C := fun _ => A) Ψ
   have hf : ∀ i, f i = Φ f i := by
     intro i
-    refine (h.fix_eq Ψ i).trans ?_
-    exact tri _ _ _ fun j hj => dite_eq_left hj
+    exact (h.fix_eq Ψ i).trans (tri _ _ _ fun j hj => dite_eq_left hj)
   refine ⟨f, hf, fun g hg => funext fun i => ?_⟩
   induction i using h.induction with
   | h i ih => exact (hg i).trans ((tri i g f ih).trans (hf i).symm)
@@ -245,8 +243,7 @@ theorem Totals.bound [Fintype V] (ht : Totals G p wt s) (hp : Valid G root p)
   rw [ht v] at ih
   have single : subpay G p s v i ≤ ∑ j, subpay G p s v j :=
     Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
-  rw [subpay, ite_eq_left hc] at single
-  exact single.trans ((Nat.le_add_left ..).trans ih)
+  grind [subpay]
 
 /-! ## Names by intervals -/
 
@@ -310,9 +307,7 @@ theorem Prefix.window (hn : Prefix G root p s n) (ht : Totals G p (fun _ => 1) s
     obtain ⟨i, hlo, hhi⟩ := Parent.window (subpay G p s v) (x - n v - 1)
       (show x - n v - 1 < ∑ i, subpay G p s v i by dsimp only at hi; omega)
     have hc : child G p v i := by
-      by_contra hc
-      rw [subpay, ite_eq_right hc] at hhi
-      omega
+      grind [subpay]
     rw [subpay, ite_eq_left hc] at hhi
     change (∑ j : Port, if j < i then subpay G p s v j else 0) ≤ _ at hlo
     change _ < (∑ j : Port, if j < i then subpay G p s v j else 0) + _ at hhi

@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 
@@ -98,8 +98,7 @@ theorem v_N : s.N = v s ⟨1,0,0,1⟩ := by simp [v_eq, s.B_zero]
   ⟨a.n + b.n, a.b + b.b, a.t + b.t, a.c * b.c⟩
 
 theorem v_mul (a b : G) : v s (a.mul b) = v s a * v s b := by
-  simp only [v_eq, G.mul, s.B_add, Nat.pow_add]
-  ac_rfl
+  grind [v_eq, G.mul, s.B_add, Nat.pow_add]
 
 @[expose] def G.pow (a : G) (k : ℕ) : G :=
   ⟨a.n * k, a.b * k, a.t * k, a.c ^ k⟩
@@ -166,8 +165,7 @@ theorem L_pow (up : Bool) (x y : ℕ) (a b : G)
 
 /-- Upper log estimate for a sum, with a common grade bound for both summands. -/
 theorem L_add (x y p : ℕ) (h : x ≤ 2^p) (h' : y ≤ 2^p) : x+y ≤ 2^(p+1) := by
-  rw [Nat.pow_succ, Nat.mul_two]
-  exact Nat.add_le_add h h'
+  omega
 
 theorem L_N : s.N = 2^(v s ⟨0,1000000,0,1⟩) := by
   rw [← v_B]

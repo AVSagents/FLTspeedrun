@@ -3,5 +3,5 @@
   "models": [
     "GPT 6.3 Astra"
   ],
-  "summary": "Removes 117 modules: a pivot in a 2×2 matrix reduces a counting argument to two scalar counts, with further savings in the probe calculus and its dependencies."
+  "summary": "Regroups modules and shares estimates; uses Vandermonde interpolation over the original field and a single height bound, with auxiliary primes 41, 71 and 101 for exponent 5."
 }

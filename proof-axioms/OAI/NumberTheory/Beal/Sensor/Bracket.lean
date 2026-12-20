@@ -1,6 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Sensor.Formula
-public import OAI.NumberTheory.Beal.Sensor.Curve
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Sensor.Read
+public import OAI.NumberTheory.Beal.Sensor.PowerSensors
+public import OAI.NumberTheory.Beal.PowerPrice.Zoom
 
 /-!
 # Bracket estimate (internal interface)
@@ -10,10 +11,7 @@ into the bracket estimate and analytic estimates on profiles as
 `T → ∞`.
 -/
 
-@[expose] public section
-noncomputable section
-
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 
@@ -22,6 +20,42 @@ open scoped Classical
 
 variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
   {J D : Type} {N : ℕ}
+
+section
+variable [Fintype J] [Fintype D] [Finite X] [Nonempty X] (P : Mux K A J D N)
+
+def curve (h T : ℝ) (γ : Fin (N+1) → ℝ) (i : D) (a : P.Piece i) : Curve N where
+  H := height h T
+  Q := P.floorScore h T i
+  level j := P.level h T ⟨i,j,a⟩
+  slope j := P.coeffScore h T i j + γ j
+
+/-- Stage baseline. Depends on seed parameter and radial measures. -/
+def baseCost (h T b : ℝ) (γ : D → Fin (N+1) → ℝ) (μ : Sector → Measure ℝ) : ℝ :=
+  (∑ s, A.drift (up (P.off s * (h*T)))) +
+  (∑ u : P.Noise, (Env.atom u.2.2.val (Seed b)).drift (up (P.level h T u))) +
+  ∑ i, ∑ a, ∫ r, (P.curve h T (γ i) i a).resid r ∂(μ a.val)
+
+variable {v : FinPlace K} {κ : ℝ}
+
+/-- Baseline, possibly unbounded through zoom. -/
+def baseline (h T : ℝ) (L : ScaledModel v κ) (b : L.I → ℝ) : Asymptotic L.u :=
+  Asymptotic.mk L.u fun k => P.baseCost h T (b k) 0 (fun I => (L.lab k).μ I (L.b k))
+
+/-- The amount subtracted from (baseline plus protocol price). Per
+sensor this is proportional to the slope plus a geometrically weighted average. -/
+def correction (v : FinPlace K) (κ : ℝ) (β : D → Fin (N+1) → ℝ) : ℝ :=
+  ∑ i, P.weight i * ((∑ j, prob (P.base i) j * β i j) + (P.win i).slope v κ)
+
+/-- Quote in a lab using a coefficient map and the seed zoom b. -/
+def bid {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
+    (h : ℝ) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (live : Bool)
+    (e : K →+* F) (L : ScaledModel v κ) (a : Gauss.Arena F L.B)
+    (b : L.I → ℝ) (T : ℝ) : Asymptotic L.u :=
+  Asymptotic.mk L.u fun i => (P.rig e h T live (b i)).bid a (L.lab i).toPriceAt
+    (PowerPrice.wt (P.score h T δ β) (L.b i))
+
+end
 
 def core (P : Mux K A J D N) (i : D) : P.Piece i := ⟨_, (P.win i).cut.mem_parts⟩
 
@@ -97,16 +131,16 @@ namespace Run
 variable {S T} {L : ScaledModel v κ} (R : S.Run T L)
   [Finite X] [Nonempty X]
 
-def raw : Asymptotic L.u := P.raw S.h T R.live L R.b R.e R.σ R.z
+def raw : Asymptotic L.u :=
+  Asymptotic.mk L.u fun k =>
+    (P.rig R.e S.h T R.live (R.b k)).cost (L.lab k).toPriceAt R.σ (R.z k)
 
 def protocol : ℝ := if R.live then P.cost L S.δ else 0
 
 /-- Like the baseline, but with actual rather than nominal residual. -/
 def backing : Asymptotic L.u :=
   Asymptotic.mk L.u fun k =>
-    (∑ s, A.drift (up (S.raiseBy T s))) +
-    (∑ u : P.Noise, (Env.atom u.2.2.val (Seed (R.b k))).drift (up (P.level S.h T u))) +
-    ∑ i, ∑ a, ∫ r, (S.curve T i a).resid r ∂((L.lab k).μ a.val (L.b k))
+    P.baseCost S.h T (R.b k) S.γ (fun I => (L.lab k).μ I (L.b k))
 
 /-- Bracket the raw cost using slot errors. -/
 def Bracket : Prop :=

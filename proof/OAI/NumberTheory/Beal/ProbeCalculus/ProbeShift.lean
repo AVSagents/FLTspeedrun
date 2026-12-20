@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeValuation
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
@@ -187,8 +186,7 @@ theorem shiftSeq_shiftSeq (P : Probe L I X) (a b : ι → Plane) :
 theorem shiftSeq_tapSeq (a b : ι → Plane) :
     (tapSeq a : Probe L I X).shiftSeq b = tapSeq (a+b) := by
   refine (eq_shiftSeq ?_).symm
-  intro W x
-  rw [has_tapSeq, has_tapSeq, World.shiftSeq_typed, World.shiftSeq_atSeq, add_sub_cancel_right]
+  simp_all [has_tapSeq, World.shiftSeq_typed, World.shiftSeq_atSeq, add_sub_cancel_right]
 
 @[simp] theorem defect_shiftSeq (P Q : Probe L I X) (a : ι → Plane) :
     (P.shiftSeq a).defect (Q.shiftSeq a) = P.defect Q := by
@@ -202,8 +200,7 @@ theorem shiftSeq_tapSeq (a b : ι → Plane) :
 
 theorem defect_sub_defect (P Q : Probe L I X) :
     P.defect Q - Q.defect P = P.len - Q.len := by
-  rw [defect,defect,sup_comm]
-  abel
+  simp [defect, sup_comm]
 
 end
 
@@ -234,14 +231,12 @@ theorem len_shift (P : Probe L I X) (a : Plane) :
 theorem shift_sup (P Q : Probe L I X) (a : Plane) :
     (P ⊔ Q).shift a = P.shift a ⊔ Q.shift a := by
   refine (eq_shiftSeq (s := fun _ => a) ?_).symm
-  intro W x
-  simp only [shift, has_sup, has_shiftSeq]
+  simp_all [shift, has_sup, has_shiftSeq]
 
 theorem shift_inf (P Q : Probe L I X) (a : Plane) :
     (P ⊓ Q).shift a = P.shift a ⊓ Q.shift a := by
   refine (eq_shiftSeq (s := fun _ => a) ?_).symm
-  intro W x
-  simp only [shift, has_inf, has_shiftSeq]
+  simp_all [shift, has_inf, has_shiftSeq]
 
 end Probe
 
@@ -311,8 +306,7 @@ theorem defect_shiftSeq_eq (P : Probe L I X) (a b : ι → Plane) :
   have h : (Q.shiftSeq (a-b)).defect Q =
       ((tapSeq b).shiftSeq (a-b) : Probe L I X).defect (tapSeq b) :=
     le_antisymm (displacement_le ..) (displacement_le ..)
-  unfold Q at h
-  rwa [shiftSeq_shiftSeq, shiftSeq_tapSeq, add_sub_cancel] at h
+  simp_all [shiftSeq_shiftSeq, shiftSeq_tapSeq, add_sub_cancel, Q]
 
 section
 variable {a b : ι → Plane}

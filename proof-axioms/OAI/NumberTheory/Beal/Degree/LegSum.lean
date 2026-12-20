@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.AtSite
 
@@ -24,9 +24,7 @@ theorem prod_mem_sum (s : Finset ι) {M : ι → Leg L X} {f : ι → X → L.K}
   induction s using Finset.induction_on with
   | empty => rw [Finset.prod_empty]; exact one _
   | @insert a s ha ih =>
-    rw [Finset.prod_insert ha, Finset.sum_insert ha, space_add]
-    exact Submodule.mul_mem_mul (hf a (Finset.mem_insert_self ..))
-      (ih fun i hi => hf i (Finset.mem_insert_of_mem hi))
+    simp_all [space_add, Submodule.mul_mem_mul]
 
 open scoped Pointwise in
 theorem gen_sum {I : Type} [Fintype I] {M : I → Leg L X} {D : I → Type}
@@ -41,8 +39,7 @@ theorem gen_sum {I : Type} [Fintype I] {M : I → Leg L X} {D : I → Type}
   ext u
   rw [Set.mem_finsetProd]
   constructor
-  · rintro ⟨k,rfl⟩
-    exact ⟨fun i => f i (k i), fun _ => ⟨_,rfl⟩, rfl⟩
+  · grind
   · rintro ⟨g,hg,rfl⟩
     choose k hk using fun i => Set.mem_range.mp (hg (Finset.mem_univ i))
     exact ⟨k, Finset.prod_congr rfl (fun i _ => hk i)⟩

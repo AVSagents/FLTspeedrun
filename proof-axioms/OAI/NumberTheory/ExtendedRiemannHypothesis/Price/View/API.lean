@@ -1,12 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Push
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Pure
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IResAPI
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Expansion
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
 /-!
 # Pricing views
@@ -67,26 +64,11 @@ variable (p : Price W v)
 
 /-! ## Basic reindexing -/
 
-section
-variable [Finite X] [Finite Y] {V : View S X} {V' : View S Y}
-
-end
-
 /-! ## Realizations and placement -/
-
-section
-variable [Finite X] [Finite Y]
-
-end
 
 /-! ## Kernels -/
 
 /-! ## Basic values -/
-
-section
-variable [Finite X] {V : View S X}
-
-end
 
 /-! ## Products -/
 

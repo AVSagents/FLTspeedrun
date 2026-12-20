@@ -1,9 +1,8 @@
-module -- Revised for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 public import OAI.NumberTheory.Transcendence.Shared.Batcher
 public import Mathlib.Logic.Equiv.Fin.Basic
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 import Mathlib.Algebra.BigOperators.Fin
 
 /-!
@@ -30,8 +29,7 @@ Thus the traces and their verification can be very simple: logarithmic
 or squared-logarithmic layers and direct checks of each update.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 
 open Codec Batcher
@@ -183,9 +181,7 @@ theorem trace_check (x : s.pid → Block h α) (p : s.pid) :
   · intro i
     change N.run _ 0 (slot s h (p, i)) = _
     rw [N.zero, flatten_slot]
-  · intro t i
-    dsimp only [star, Function.comp_apply, look_none, trace]
-    rw [N.succ, xorBit_slot]
+  · simp_all [star, Function.comp_apply, look_none, trace, N.succ, xorBit_slot]
 
 theorem check_iff (x : s.pid → Block h α) (v : s.pid → N.Trace) :
     (∀ p, N.Check p (x p) (star v p)) ↔ v = N.trace x := by
@@ -256,8 +252,7 @@ theorem sorter_depth (b : ℕ) (α : Type) [LinearOrder α] :
   length_layers _
 
 theorem sorter_monotone (x : Block b α) : Monotone ((sorter b α).output x) := by
-  rw [sorter_output]
-  exact sort_monotone ..
+  simp_all [sorter_output, sort_monotone]
 
 theorem sorter_sum {A : Type*} [AddCommMonoid A] (x : Block b α) (f : α → A) :
     ∑ i, f ((sorter b α).output x i) = ∑ i, f (x i) := by
@@ -285,10 +280,7 @@ theorem sorter_quick {p : σ → s.pid} {c : Codec α} {j : ℕ}
   refine ((Easy.ite ht hf hg).mono (by omega)).congr ?_
   intro a
   change _ = (if l.minSel _ then min _ _ else max _ _)
-  by_cases hl : f a ≤ g a
-  · simp [hl]
-  · simp [hl, min_eq_right (not_le.mp hl).le, max_eq_left (not_le.mp hl).le]
-    cases l.minSel _ <;> simp
+  grind
 
 
 /-- Local certificate that a distributed array is sorted. -/
@@ -348,8 +340,7 @@ private theorem borrow {x : ℕ} (hx : 0 < x) (j : ℕ) :
   obtain ⟨x,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hx.ne'
   rw [Nat.succ_eq_add_one, Nat.add_sub_cancel, Nat.testBit_eq_decide_div_mod_eq,
     Nat.testBit_eq_decide_div_mod_eq, Nat.succ_div]
-  by_cases h : 2^j ∣ x+1 <;> simp [h, ho]
-  rw [Bool.eq_iff_iff]; simp; omega
+  grind
 
 private theorem owe_xor_iff (i : Pos b) (t : Fin b) {j : ℕ} (hj : j ≤ t.val) :
     Owe (xorBit t i) j ↔ Owe i j := by
@@ -398,9 +389,7 @@ open Classical in
   run x t i := x (source t i)
   zero x := by funext i; simp [source_zero]
   succ x t i := by
-    change x (source (t.val+1) i) = _
-    rw [source_succ, apply_ite x]
-    rfl
+    grind [source_succ]
 
 theorem shift_depth (b : ℕ) (α : Type) : (shift b α).depth = b := by unfold shift; rfl
 

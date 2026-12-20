@@ -1,13 +1,10 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cut
-public import OAI.NumberTheory.Beal.Band
+public import OAI.NumberTheory.Beal.Spectral
 public import OAI.NumberTheory.Beal.Cone.Environment
-public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
-public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 open NumberField OAI.NumberTheory.Transcendence.Arith
 open scoped Classical BigOperators
 

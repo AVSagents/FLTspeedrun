@@ -1,7 +1,6 @@
-module -- Simplified for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostNetwork
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
 public import Mathlib.Data.Prod.Lex
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 import Mathlib.Order.Interval.Finset.Fin
@@ -27,8 +26,7 @@ and a cheap local predicate. Later this will check global additive conditions
 in the signed count computed by our host.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 
 set_option exponentiation.threshold 6000
@@ -119,10 +117,9 @@ end Letter
 instance (s : Scale) : Finite (Letter s) := (letterCodec s).finite_dom
 
 
-@[to_additive]
-theorem prod_flatten {α M : Type} [CommMonoid M] {h : ℕ} (x : s.pid → Block h α) (f : α → M) :
-    ∏ i, f (flatten s h x i) = ∏ p, ∏ i, f (x p i) := by
-  rw [← (slot s h).prod_comp, Fintype.prod_prod_type]
+theorem sum_flatten {α M : Type} [AddCommMonoid M] {h : ℕ} (x : s.pid → Block h α) (f : α → M) :
+    ∑ i, f (flatten s h x i) = ∑ p, ∑ i, f (x p i) := by
+  rw [← (slot s h).sum_comp, Fintype.sum_prod_type]
   simp only [flatten_slot]
 
 namespace Cargo
@@ -172,9 +169,7 @@ private theorem recurrence (ha : Monotone a) (i) :
     exact Finset.sum_eq_zero fun j hj => by simp only [Finset.mem_Iio, Fin.lt_def] at hj; omega
   have hp : (prev i).val = i.val - 1 := ite_eq_right hi
   have ep : Finset.Iio i = Finset.Iic (prev i) := by
-    ext j
-    simp only [Finset.mem_Iio, Finset.mem_Iic, Fin.lt_def, Fin.le_def]
-    omega
+    grind
   rw [ep]
   split
   next hc =>
@@ -234,8 +229,7 @@ theorem steps_iff (ha : Monotone a) (z : Block (b s) (Acc s)) :
     intro d
     by_cases hd : ∃ j, d = (a j).addr
     · obtain ⟨i, hc, rfl⟩ := exists_cut a hd
-      rw [← total_at_cut a ha hc]
-      exact (h i).2 hc
+      simpa only [← total_at_cut a ha hc] using (h i).2 hc
     · rw [Finset.sum_eq_zero (fun j _ => charge_eq_zero _ (fun he => hd ⟨j, he⟩))]
       exact limit_nonneg _
   · rintro ⟨rfl, h⟩ i
@@ -422,9 +416,7 @@ theorem test_step {x y : σ → Bundle s}
     apply Nat.add_le_add
     · exact (x a).1.amt.property.trans
         (Nat.pow_le_pow_right (by decide) (Nat.le_add_left ..))
-    · split
-      · exact Nat.zero_le _
-      · exact (y a).2.property
+    · grind
   have he := hx.snd.signed_val.eq (xm.signed_val.add hd _ hbd) _
     (fun a => (x a).2.property.trans
       (Nat.pow_le_pow_right (by decide) (Nat.le_succ _))) hbd

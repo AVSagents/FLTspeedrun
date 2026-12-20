@@ -1,9 +1,7 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PowerPrice.Trial
 public import OAI.NumberTheory.Beal.PowerPrice.Penalty
-
-set_option autoImplicit false
 
 noncomputable section
 

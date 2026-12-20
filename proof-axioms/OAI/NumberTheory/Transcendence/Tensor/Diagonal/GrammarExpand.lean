@@ -1,7 +1,6 @@
-module -- Adapted from OpenAI for ShortFLT5.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReset
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Clip
 public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Linarith
@@ -162,8 +161,7 @@ theorem gate_ok {w N S : ℕ} {G : CostGate D}
     (Nat.le_mul_of_pos_left _ (Nat.mul_pos p.lpos (Nat.mul_pos (by decide) hw))).trans hL
   refine ⟨four_bound h.slope (by simp) (by simp) (by simp) (by simp),
     four_bound h.limit (by simpa) ?_ (by simpa) (by simp), rfl, rfl⟩
-  rw [abs_of_nonneg (by positivity)]
-  exact_mod_cast hL
+  grind
 
 section
 variable {I : Type} [Fintype I] (w N : ℕ) (G : CostGate D) (j : ℤ)
@@ -191,8 +189,7 @@ theorem accept_sum :
     Finset.sum_neg_distrib, Finset.sum_add_distrib, ← Finset.mul_sum,
     CostGate.Accept, Clip, CostGate.exponent, ← sum_low]
   simp only [neg_mul, one_mul, ← Nat.cast_sum, ← Nat.cast_mul, Int.ofNat_le]
-  apply and_congr Iff.rfl
-  omega
+  grind
 
 end
 
@@ -321,9 +318,7 @@ private theorem mild {e : ℤ} (h : p.low w e + p.high w e = 0) :
   · have hL : 2*(p.M:ℤ) * patchBits w ≤ (p.L:ℤ)*patchBits w := by
       exact_mod_cast Nat.mul_le_mul_right (patchBits w) p.ML.le
     linarith
-  · unfold H
-    push_cast
-    omega
+  · simp_all [H]
 
 private theorem fresh_bounds : p.AltBounds w (fresh p d hd t ht) where
   lower := ht.lower
@@ -547,78 +542,6 @@ theorem factor_count (d : U.Desc) : Fintype.card (A.J d) ≤ 2^(p.C * patchBits 
     (Nat.mul_le_mul_right _ (by unfold C; omega)))
 
 end Correct
-
-/-! ## Joint use of local bounds -/
-
-variable {I : Type} [Fintype I]
-    {N S : ℕ} {G : CostGate D} {j : ℤ}
-
-/-- Joint numerical estimate. `I` indexes all parts, `Y` indexes data
-assignments. Both old and new evaluations are expressed as sums over
-data, and factor over parts. Assume the old charge passes and the
-volume is within budget. -/
-theorem joint_value [DecidableEq I] {Y : Type} [Fintype Y]
-    {J : I → Type} [∀ i, Fintype (J i)]
-    (q : I → D → ℤ) (m : I → ℕ) (e : (i : I) → J i → ℤ)
-    (x : Y → I → ℤ) (v : Y → (i : I) → J i → ℤ)
-    (hw : 0 < w) (hg : GateOK G S)
-    (ha : G.Accept j (∑ i, q i))
-    (hm : ∑ i, m i ≤ N)
-    (hc : Fintype.card I ≤ N)
-    (hy : Fintype.card Y ≤ 2^(p.bits w * N))
-    (hj : ∀ i, Fintype.card (J i) ≤ 2^(p.C * patchBits w))
-    (hx : ∀ y i, |x y i| ≤ 2^(p.C * patchBits w))
-    (hv : ∀ y i z, |v y i z| ≤ 2^(p.C * patchBits w))
-    (hex : ∀ y i, (x y i : ℝ) = ∑ z, (2:ℝ) ^ e i z * v y i z) :
-    Near (err (4 * patchBits w * N))
-      (G.coeff j (∑ i, q i) * ((∑ y, ∏ i, x y i : ℤ) : ℝ))
-      (∑ z : ∀ i, J i, (p.gate w N G).coeff j
-        (∑ i, p.tariff w G (q i) (m i) (e i (z i))) *
-        ((∑ y, ∏ i, v y i (z i) : ℤ) : ℝ)) := by
-  classical
-  simp_rw [Int.cast_sum, Finset.mul_sum]
-  rw [Finset.sum_comm]
-  refine Near.sum_budget (n := p.C * patchBits w * N)
-    (k := p.bits w * N) ?_ (by simpa using hy) ?_
-  · intro y _
-    have h := clip_prod p.B p.C p.L (patchBits w) N _ e (v y)
-      (fun i => (x y i : ℝ)) p.bpos (Nat.mul_pos (by decide) hw) (le_max_left ..)
-      (hg.nonpos ha) hc hj (fun i => by exact_mod_cast hx y i) (hv y) (hex y)
-    rw [Finset.sum_filter] at h
-    simp only [CostGate.coeff, accept_sum, exponent_sum,
-      ha, hm, true_and, ↓reduceIte, ite_mul, zero_mul]
-    rw [Int.cast_prod]
-    exact h
-  · unfold C bits
-    ring_nf
-    omega
-
-/-- Joint expense accounting. -/
-theorem joint_shrink (m k t m' : I → ℕ) (d : ℤ) (e : I → ℤ)
-    (hw : 0 < w) (hc : Fintype.card I ≤ N)
-    (hm : ∑ i, m i ≤ N)
-    (hk : p.rate * ∑ i, k i ≤ N)
-    (ht : 4*p.a*p.K * ∑ i, t i ≤ N)
-    (hclip : Clip p.B p.L (patchBits w) N d e)
-    (he : ∀ i, -(p.L:ℤ) * patchBits w ≤ e i)
-    (hlocal : ∀ i, 4*p.a * m' i ≤ m i + 4*p.a*p.K * t i + p.rate*k i +
-      p.damage * (p.low w (e i) + p.high w (e i))) :
-    p.a * ∑ i, m' i ≤ N ∧ -(p.depth w N : ℤ) ≤ d + ∑ i, e i := by
-  constructor
-  · have lo := hclip.2.1
-    have hi := hclip.high_bound he hc p.lpos (Nat.mul_pos (by decide) hw)
-    rw [← sum_low, B, mul_assoc] at lo
-    rw [← sum_high] at hi
-    change (2*p.damage) * (∑ i, p.high w (e i)) ≤ N at hi
-    rw [mul_assoc] at hi
-    have h := Finset.sum_le_sum (s := Finset.univ) fun i _ => hlocal i
-    simp only [Finset.sum_add_distrib, ← Finset.mul_sum] at h
-    rw [mul_add p.damage, mul_assoc] at h
-    omega
-  · have h := hclip.lower he hc
-    unfold depth
-    push_cast
-    simpa only [neg_mul] using h
 
 end Params
 

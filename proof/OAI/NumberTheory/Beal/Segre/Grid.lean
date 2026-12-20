@@ -1,8 +1,7 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Segre.Mesh
 
-set_option autoImplicit false
 noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
 open Real Set Filter
@@ -44,8 +43,7 @@ private lemma angle_ok (hd : Small g D d) {x y z r₁ r₂ r : ℝ}
   have hxy : |x-y| ≤ 2 := by
     obtain ⟨hx₁,hx₂⟩ := g.left_le hx
     obtain ⟨hy₁,hy₂⟩ := g.right_le hy
-    rw [abs_le]
-    constructor <;> linarith [g.all_lo, g.all_hi]
+    grind [abs_le, g.all_lo, g.all_hi]
   have herr : |r * (2*z-(x+y))| ≤ 12*d := by
     have hId : r * (2*z-(x+y)) = (r₁-r₂)*(x-y) := by
       linear_combination (x+y)*he - 2*hz
@@ -137,15 +135,9 @@ private lemma closer (j : G.net) (hp : G.paid j) {r : ℝ} (h : 3*d ≤ |r - j.v
   have := G.small.pos
   rcases le_abs.mp h with h' | h'
   · obtain ⟨k,hk⟩ := G.dense (j.val + 2*d) ⟨by linarith, by linarith⟩
-    obtain ⟨h1,h2⟩ := abs_le.mp hk
-    refine ⟨k, le_trans ?_ (le_abs_self _)⟩
-    rw [abs_of_nonneg (by linarith)]
-    linarith
+    grind
   · obtain ⟨k,hk⟩ := G.dense (j.val - 2*d) ⟨by linarith, by linarith⟩
-    obtain ⟨h1,h2⟩ := abs_le.mp hk
-    refine ⟨k, le_trans ?_ (neg_le_abs _)⟩
-    rw [abs_of_nonpos (by linarith)]
-    linarith
+    grind
 
 private lemma close (j : G.net) {r : ℝ} (hr : 0 ≤ r)
     (hp : G.paid j) (hg : G.mesh.gap j r < G.bonus j) :
@@ -217,8 +209,7 @@ private lemma gain :
     rw [div_mul_eq_mul_div, le_div_iff₀ D.pos]
     have hh := mul_le_mul_of_nonneg_left (show D.lo ≤ 2*r by linarith [G.small.pos]) G.small.pos.le
     linear_combination 4*hh
-  rw [sub_mul]
-  linarith
+  grind
 
 end Grid
 

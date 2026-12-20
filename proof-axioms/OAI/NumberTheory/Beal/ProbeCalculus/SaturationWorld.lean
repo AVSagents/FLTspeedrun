@@ -1,10 +1,9 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.ProbeCalculus.Attachment
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.ProbeCalculus.Decoupling
 public import Mathlib.Data.Fintype.EquivFin
 public import Mathlib.Basic.Countable.Defs
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical

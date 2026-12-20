@@ -1,4 +1,4 @@
-module -- Specialized for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 import Mathlib.Algebra.Order.Floor.Semifield
 public import OAI.NumberTheory.Beal.Rate.Upper
@@ -45,11 +45,6 @@ def div (a b : Box) : Box := mul a (inv b)
 def max (a b : Box) : Box := ⟨a.l.min b.l, a.u.max b.u⟩
 def abs (a : Box) : Box := (a.max a.neg).inter nn
 def sq (a : Box) : Box := (a.mul a).inter nn
-
-def exp (a : Box) : Box := ⟨a.l.expL, a.u.expU⟩
-def logNN (a : Box) : Box := ⟨U.logL a.l a.u, U.logU a.l a.u⟩
-def log (a : Box) : Box := logNN a.abs
-def sqrt (a : Box) : Box := ⟨a.l.sqrtL, a.u.sqrtU⟩
 
 end Box
 
@@ -137,23 +132,6 @@ theorem sq {x a} (hx : Fits s x a) :
     Fits s (x^2) a.sq :=
   inter (by rw [pow_two]; exact hx.mul hx) (nn _ _ (sq_nonneg x))
 
-theorem exp {x a} (hx : Fits s x a) :
-    Fits s (exp x) a.exp :=
-  ⟨hx.1.expL, hx.2.expU⟩
-
-theorem logNN {x a} (hx : Fits s x a) (h : 0 ≤ x) :
-    Fits s (log x) a.logNN :=
-  ⟨U.logL_B h hx.1 hx.2, U.logU_B h hx.1 hx.2⟩
-
-theorem log {x a} (hx : Fits s x a) :
-    Fits s (log x) a.log := by
-  rw [← log_abs]
-  exact hx.abs.logNN (abs_nonneg _)
-
-theorem sqrt {x a} (hx : Fits s x a) :
-    Fits s (√x) a.sqrt :=
-  ⟨hx.1.sqrtL, hx.2.sqrtU⟩
-
 theorem abs_back {x a} (hx : Fits s |x| a) :
     Fits s x ⟨a.u, a.u⟩ :=
   ⟨hx.2.mono (neg_le_abs _), hx.2.mono (le_abs_self _)⟩
@@ -204,16 +182,14 @@ end Fits
 namespace Box
 
 def home (k : ℤ) := rung (k * res)
-def homeOK (k : ℤ) : Bool := decide ((k * res).natAbs ≤ cap.toNat)
 
 end Box
 
 namespace Fits
 
-theorem home (s : Rate) (k : ℤ) (h : Box.homeOK k) :
+theorem home (s : Rate) (k : ℤ) :
     Fits s (s.r k) (.home k) := by
-  simp only [Box.homeOK, decide_eq_true_eq] at h
-  rw [L_rate s k h]
+  rw [L_rate s k]
   exact rung ..
 
 theorem viaN {s t : Rate} {k : ℕ} {a} (h : Fits s (t.r k) a) :

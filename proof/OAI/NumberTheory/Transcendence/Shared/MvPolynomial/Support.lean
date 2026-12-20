@@ -1,109 +1,16 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.MvPolynomial.Coefficient
 
 public import Mathlib.Algebra.MvPolynomial.Monad
 public import Mathlib.Data.Finsupp.Weight
 
-/-!
-# Tracking monomials under polynomial substitution
-
-`MvPolynomial.mem_support_bind₁_rel`: Any output monomial lifts to an input monomial to which
-it is related, for any relation respecting addition and relating each variable to each
-monomial in its image. `mem_support_bind₁_le` and `mem_support_bind₁_eq` specialize to weights.
--/
+/-! # Counting possible exponents of multivariate polynomials -/
 
 public section
+variable {σ : Type*}
 
-namespace MvPolynomial
-
-variable {σ τ R S : Type*} [CommSemiring R] [CommSemiring S]
-
-lemma eq_of_mem_support_monomial {d e : σ →₀ ℕ} {a : R}
-    (h : e ∈ (monomial d a).support) : e = d :=
-  Finset.mem_singleton.mp (support_monomial_subset h)
-
-lemma eq_zero_of_mem_support_C {a : R} {e : σ →₀ ℕ}
-    (h : e ∈ (C a).support) : e = 0 :=
-  eq_of_mem_support_monomial h
-
-lemma mem_support_sum {ι : Type*} {s : Finset ι} {p : ι → MvPolynomial σ R} {e}
-    (h : e ∈ (∑ i ∈ s, p i).support) : ∃ i ∈ s, e ∈ (p i).support := by
-  classical
-  exact Finset.mem_biUnion.mp (support_sum h)
-
-lemma mem_support_mul {p q : MvPolynomial σ R} {e}
-    (h : e ∈ (p * q).support) :
-    ∃ d ∈ p.support, ∃ d' ∈ q.support, d + d' = e := by
-  classical
-  exact Finset.mem_add.mp (support_mul p q h)
-
-/-- Add one variable at a time. -/
-@[elab_as_elim]
-theorem _root_.Finsupp.induction_single_one {motive : (σ →₀ ℕ) → Prop} (d : σ →₀ ℕ)
-    (zero : motive 0) (step : ∀ (d : σ →₀ ℕ) (i : σ), motive d → motive (d + Finsupp.single i 1)) :
-    motive d := by
-  induction d using Finsupp.induction₂ with
-  | zero => exact zero
-  | add_single i n d _ _hn ih =>
-    clear _hn
-    induction n with
-    | zero => simpa
-    | succ n h =>
-      rw [Finsupp.single_add, ← add_assoc]
-      exact step _ _ h
-
-lemma mem_support_eval₂Hom_rel
-    (r : (σ →₀ ℕ) → (τ →₀ ℕ) → Prop)
-    (hadd : ∀ {a b c d}, r a c → r b d → r (a + b) (c + d))
-    {φ : R →+* MvPolynomial τ S} {x : σ → MvPolynomial τ S}
-    (hφ : ∀ a, ∀ e ∈ (φ a).support, r 0 e)
-    (hx : ∀ i, ∀ e ∈ (x i).support, r (Finsupp.single i 1) e)
-    {p : MvPolynomial σ R} {e} (h : e ∈ (eval₂Hom φ x p).support) :
-    ∃ d ∈ p.support, r d e := by
-  rw [p.as_sum, map_sum] at h
-  obtain ⟨d, hd, h⟩ := mem_support_sum h
-  refine ⟨d, hd, ?_⟩
-  revert h
-  clear hd h
-  generalize AddMonoidAlgebra.coeff p d = a
-  induction d using Finsupp.induction_single_one generalizing e with
-  | zero =>
-    change e ∈ (eval₂Hom φ x (C a)).support → _
-    rw [eval₂Hom_C]
-    exact hφ _ _
-  | step d i ih =>
-    rw [monomial_add_single, pow_one, map_mul, eval₂Hom_X']
-    intro h
-    obtain ⟨e₁, h₁, e₂, h₂, rfl⟩ := mem_support_mul h
-    exact hadd (ih h₁) (hx i _ h₂)
-
-/-- Lift an output monomial to a related input monomial. -/
-lemma mem_support_bind₁_rel
-    (r : (σ →₀ ℕ) → (τ →₀ ℕ) → Prop)
-    (h0 : r 0 0)
-    (hadd : ∀ {a b c d}, r a c → r b d → r (a + b) (c + d))
-    {x : σ → MvPolynomial τ R}
-    (hx : ∀ i, ∀ e ∈ (x i).support, r (Finsupp.single i 1) e)
-    {p : MvPolynomial σ R} {e} (h : e ∈ (bind₁ x p).support) :
-    ∃ d ∈ p.support, r d e :=
-  mem_support_eval₂Hom_rel (φ := C) r hadd
-    (fun _ _ he => by rw [eq_zero_of_mem_support_C he]; exact h0) hx h
-
-section Weight
-
-variable {M : Type*} [AddCommMonoid M]
-    (a : (σ →₀ ℕ) →+ M) (b : (τ →₀ ℕ) →+ M)
-    {x : σ → MvPolynomial τ R}
-    {p : MvPolynomial σ R} {e : τ →₀ ℕ}
-
-end Weight
-
-lemma degree_le_totalDegree {p : MvPolynomial σ R} {d : σ →₀ ℕ}
-    (h : d ∈ p.support) : d.degree ≤ p.totalDegree :=
-  le_totalDegree h
-
-lemma _root_.Finsupp.card_le_of_apply_le [Fintype σ] {s : Finset (σ →₀ ℕ)} {b : σ → ℕ}
+lemma Finsupp.card_le_of_apply_le [Fintype σ] {s : Finset (σ →₀ ℕ)} {b : σ → ℕ}
     (h : ∀ d ∈ s, ∀ i, d i ≤ b i) : s.card ≤ ∏ i, (b i + 1) := by
   classical
   let f (d : s) (i : σ) : Fin (b i + 1) := ⟨d.val i, Nat.lt_succ_iff.mpr (h d d.property i)⟩
@@ -113,9 +20,7 @@ lemma _root_.Finsupp.card_le_of_apply_le [Fintype σ] {s : Finset (σ →₀ ℕ
     exact congrArg Fin.val (congrFun hde i)
   simpa [Fintype.card_pi] using Fintype.card_le_of_injective f hf
 
-lemma _root_.Finsupp.card_le_of_degree_le [Fintype σ] {s : Finset (σ →₀ ℕ)} {b : ℕ}
+lemma Finsupp.card_le_of_degree_le [Fintype σ] {s : Finset (σ →₀ ℕ)} {b : ℕ}
     (h : ∀ d ∈ s, d.degree ≤ b) : s.card ≤ (b + 1) ^ Fintype.card σ := by
   simpa using Finsupp.card_le_of_apply_le (b := fun _ => b)
     (fun d hd i => (Finsupp.le_degree i d).trans (h d hd))
-
-end MvPolynomial

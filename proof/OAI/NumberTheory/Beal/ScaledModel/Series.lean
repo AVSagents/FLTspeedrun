@@ -1,9 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel
 

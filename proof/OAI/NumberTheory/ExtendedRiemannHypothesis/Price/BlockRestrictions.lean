@@ -1,8 +1,7 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IRes
-import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.IResAPI
 
 /-!
 # Sharing versus blocks: integral versions
@@ -117,7 +116,4 @@ lemma OAI.NumberTheory.ExtendedRiemannHypothesis.IsBlock.extract
     have heq : f a = f b := hf a b
     rw [ite_eq_left (show P a x (f a) from heq.symm ▸
       (show P a x (f b) from ⟨x, L.refl _ _, hx⟩)), heq]
-  · rename_i hf
-    obtain ⟨a, ha⟩ : ∃ a, f b ≠ f a :=
-      not_forall.mp (fun h => hf (fun i j => (h i).symm.trans (h j)))
-    rw [mul_zero, zero _ a (he.ne ha)]
+  · grind

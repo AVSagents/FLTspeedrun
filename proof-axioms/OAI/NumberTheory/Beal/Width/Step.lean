@@ -1,19 +1,10 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Gradient
-public import OAI.NumberTheory.Beal.Segre.Laws
-public import OAI.NumberTheory.Beal.WindowPrice.Read
-public import OAI.NumberTheory.Beal.Profile.Rules
-import OAI.NumberTheory.Beal.SectorTap.Basic
-import OAI.NumberTheory.Beal.Segre.Read
-import OAI.NumberTheory.Beal.SectorTap.Interpolation
-import OAI.NumberTheory.Beal.Packet.Sees
-import OAI.NumberTheory.Beal.ScaledModel.ProfileClosure
+public import OAI.NumberTheory.Beal.WindowPrice.Standard
+import OAI.NumberTheory.Beal.Packet.Bounds
 import OAI.NumberTheory.Beal.ProbeCalculus.TapMatrix
-import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Width
 open ProbeCalculus Cone NumberField OAI.NumberTheory.Transcendence.Arith WindowPrice Filter
 
@@ -23,8 +14,7 @@ private theorem weight_lb (g : Angle) {x y r : ℝ}
   have hxy : 0 < y - x := sub_pos.mpr <| hx.2.trans_lt (g.left_lt_right.trans_le hy.1)
   have e := g.radii (r₁ := (y-r)/(y-x)) (r₂ := (r-x)/(y-x))
     hx hy hr zero_le_one (by field_simp; ring) (by field_simp; ring)
-  rw [mul_one] at e
-  exact ⟨e.1.1, e.2.1⟩
+  grind
 
 theorem exists_site (g : Angle) {s t h : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t)
     (hh : 2 * h ≤ s + t) :
@@ -116,8 +106,7 @@ variable {W : World L}
 theorem up_mid {a b c : ℝ} (h : a + b = 2 * c) :
     up c = (1 - (1:ℝ)/2) • up a + ((1:ℝ)/2) • up b := by
   rw [← up_mul, ← up_mul, ← up_add]
-  congr 1
-  linarith
+  grind only
 
 namespace Pure
 
@@ -179,8 +168,7 @@ private theorem raise_le (c H : ℝ) (hc : 0 ≤ c) :
   refine Read.le_iff.mpr fun W x hx => ?_
   obtain ⟨hi, ho⟩ := (sees_pair hx.assigns).mp hx
   have hs : (W.shift (-up c)).Assigns (fun _ => Segre.env g n F) x := by
-    rw [World.assigns_shift_iff hx.assigns, neg_neg, World.at_pi]
-    exact hi
+    rwa [World.assigns_shift_iff hx.assigns, neg_neg, World.at_pi]
   rw [World.sees_raise hc, Segre.taps, Segre.sees_outputs]
   refine ⟨hs, fun r => ?_⟩
   have hr := (World.has_shift (a := -up c)).mpr (ho r)
@@ -234,8 +222,7 @@ theorem val_le (sat : Segre.Saturated L) {H : ℝ} (hH : 0 ≤ H) :
   simp only [Read.cost_tap_id_atom_up hc, Angle.mass_side, ← map_sum, Finset.sum_const,
     Finset.card_univ, Fintype.card_prod, Fintype.card_bool, Fintype.card_fin, nsmul_eq_mul,
     Nat.cast_mul, Nat.cast_ofNat, c]
-  congr 1
-  ring
+  grind
 
 end Pure
 

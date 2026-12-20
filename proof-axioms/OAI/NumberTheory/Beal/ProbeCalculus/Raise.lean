@@ -1,10 +1,8 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
-public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
 
-public section
-noncomputable section
+public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus.Read
 open Cone
 

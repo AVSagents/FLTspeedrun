@@ -1,10 +1,8 @@
-module -- Simplified for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Jobs
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLArithmetic
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLift
-import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Finset.Sort
 import Mathlib.Order.Hom.Set
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
@@ -33,8 +31,7 @@ Compression later deals with all profiles (not necessarily preserving
 these zeros).
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut
 
@@ -108,12 +105,10 @@ theorem exists_sorted [Finite C] (q : C → ℤ) (hn : load q = n)
   by_cases ha : q a ≠ 0
   · obtain ⟨i, hi⟩ := e.surjective ⟨a, ha⟩
     have : (e i).val = a := congrArg Subtype.val hi
-    rw [← this]
-    exact hf.read i
+    simpa only [← this] using hf.read i
   · rw [not_ne_iff.mp ha]
     simp only [summary, Finset.sum_apply, postAt_apply]
-    exact Finset.sum_eq_zero fun i _ => ite_eq_right fun (he : a = (e i).val) =>
-      ha (he.symm ▸ (e i).property)
+    grind [Finset.sum_eq_zero]
 
 end Sparse
 
@@ -273,8 +268,7 @@ theorem grouped_bound (x : s.Input) (m : Multiset A.Row) (h : A.Valid x m) :
   split
   · rename_i e; rw [e, map_zero, load_zero]; exact Nat.zero_le _
   · refine (A.load_publicSum _).trans ?_
-    unfold load
-    omega
+    grind [load]
 
 /-! ## Profiles -/
 

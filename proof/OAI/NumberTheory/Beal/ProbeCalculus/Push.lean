@@ -1,9 +1,8 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open Cone Filter
@@ -63,8 +62,7 @@ lemma pull_le_iff_le_push (hf : ∀ i, Function.Surjective (f i)) (hp : tap a �
 
 lemma tap_le_push (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) :
     tap a ≤ P.push f := by
-  rw [← pull_le_iff_le_push hf hp, pull_tap]
-  exact hp
+  rwa [← pull_le_iff_le_push hf hp, pull_tap]
 
 lemma pull_push_le (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P) :
     (P.push f).pull a f ≤ P :=

@@ -1,7 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
-public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
+public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
 # Tile expansion
@@ -25,57 +25,6 @@ set_option maxHeartbeats 50000
 
 variable {K S X Y : Type} [Field K] [Fintype X] [Fintype Y]
 
-variable {t : LocalIndex K}
-
-lemma LocalBound.sum [CharZero K] {v : Y → X → K} {a : ℝ}
-    (h : ∀ y, LocalBound t (v y) a) :
-    LocalBound t (∑ y, v y) (a + bits Y) := by
-  cases t with
-  | none =>
-    intro x
-    rw [Finset.sum_apply]
-    exact (DyadicBound.sum _ _ (fun y _ => h y x)).mono
-      (le_add_of_nonneg_right (bits_nonneg _))
-  | some σ =>
-    have entry (x : X) :
-        ‖σ ((∑ y, v y) x)‖ ^ 2 ≤ 2 ^ bits Y * ∑ y, ‖σ (v y x)‖ ^ 2 := by
-      rw [Finset.sum_apply, map_sum]
-      refine (pow_le_pow_left₀ (norm_nonneg _) (norm_sum_le _ _) 2).trans ?_
-      have cs := Finset.sum_mul_sq_le_sq_mul_sq Finset.univ (fun _ => (1:ℝ))
-        (fun y => ‖σ (v y x)‖)
-      simp only [one_mul, one_pow, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-        mul_one] at cs
-      exact cs.trans (mul_le_mul_of_nonneg_right (card_le_rpow_bits Y) (by positivity))
-    refine (Finset.sum_le_sum (fun x _ => entry x)).trans ?_
-    rw [← Finset.mul_sum, Finset.sum_comm]
-    refine (mul_le_mul_of_nonneg_left
-      (Finset.sum_le_sum (fun y _ => (show ∑ x, ‖σ (v y x)‖ ^ 2 ≤ _ from h y)))
-      (by positivity)).trans ?_
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, add_comm, two_add,
-      mul_pow, pow_two ((2:ℝ)^bits Y), mul_assoc]
-    gcongr
-    exact card_le_rpow_bits _
-
-lemma DyadicBound.prod [CharZero K] {I : Type*} (s : Finset I)
-    (a : I → ℝ) (v : I → K) (h : ∀ i, DyadicBound (a i) (v i)) :
-    DyadicBound (∑ i ∈ s, a i) (∏ i ∈ s, v i) := by
-  induction s using Finset.induction_on with
-  | empty => rw [Finset.sum_empty, Finset.prod_empty]; exact .of_int isIntegral_one
-  | insert i s hi ih =>
-    rw [Finset.sum_insert hi, Finset.prod_insert hi]
-    exact (h i).mul ih
-
-lemma LocalBound.pi [CharZero K] [DecidableEq Y] {v : Y → X → K} {a : Y → ℝ}
-    (h : ∀ y, LocalBound t (v y) (a y)) :
-    LocalBound t (tpi v) (∑ y, a y) := by
-  cases t with
-  | none => exact fun x => .prod _ _ _ (fun y => h y _)
-  | some σ =>
-    simp only [LocalBound, tpi_apply, map_prod, norm_prod,
-      Real.rpow_sum_of_pos (by norm_num : (0:ℝ)<2), ← Finset.prod_pow]
-    rw [← Fintype.prod_sum (fun y x => ‖σ (v y x)‖ ^ 2)]
-    exact Finset.prod_le_prod₀ (fun _ _ => by positivity) (fun y _ => h y)
-
 /-- Price bound, required only on nonzero tensors. -/
 def AtMost (p : Price K S) (x : Obj K S) (b : ℝ) : Prop :=
   x ≠ 0 → p x ≤ b
@@ -96,8 +45,7 @@ lemma AtMost.pi {n : ℕ} {v : Fin n → X → K} {b : Fin n → ℝ}
     (h : ∀ i, AtMost p (Raw.of L (v i)).obj (b i)) :
     AtMost p (Raw.of (L.pow n) (tpi v)).obj (∑ i, b i) := by
   change AtMost p (Raw.pi (fun i => Raw.of L (v i))).obj _
-  rw [Raw.pi_obj]
-  exact prod h
+  simp_all [Raw.pi_obj, prod]
 
 lemma AtMost.sum (hg : L.supp ⊆ Set.range g)
     {v : Y → X → K} (h : ∀ i, AtMost p (Raw.of L (v i)).obj b) :
@@ -134,7 +82,7 @@ private lemma fiber_le {n : ℕ} (a : Bool → Fin (n+1)) :
 /-- Criterion for getting a bond from binary splittings. The hypothesis
 budgets for one bit of summation (width on the pricing side, one on the
 size side) per copy. -/
-theorem PowerBound.binary [NumberField K]
+theorem PowerBound.binary [NumberField K] [Places K]
     {D : Type*} {P : WeightedPrices K S D} {v : X → K} {u : LocalIndex K → ℝ}
     {a : ℝ} {b : D → ℝ}
     (hv : IntegralEntries v) (hg : L.supp ⊆ Set.range g) (hu : tax u ≤ a)

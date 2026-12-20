@@ -1,11 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus.World
 
 open NumberField Matrix

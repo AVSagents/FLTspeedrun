@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Topology.Algebra.InfiniteSum.Real
 public import Mathlib.Tactic.Linarith
@@ -15,8 +15,7 @@ Convolution supplies the additivity trick.
 
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice
 

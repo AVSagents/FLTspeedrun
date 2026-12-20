@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Order.Filter.CountableInter
 public import Mathlib.Order.Filter.Ultrafilter.Defs
@@ -41,8 +41,7 @@ theorem not_countableInterFilter_iff_exists_tendsto_atTop {ι : Type*} (u : Ultr
       (eventually_all_finite hfin).mpr fun s _ => hmem s.val s.property
     have hout : ∀ᶠ x in u, x ∉ ⋂₀ S := Ultrafilter.eventually_not.mpr h
     filter_upwards [he, hout] with x he hx
-    simp only [f, dite_eq_left hx]
-    exact le_of_not_gt fun hlt => (hmiss x hx).choose_spec (he _ hlt)
+    grind
   · rintro ⟨f, hf⟩ h
     let := h
     have he : ∀ᶠ x in u, ∀ n : ℕ, n ≤ f x :=

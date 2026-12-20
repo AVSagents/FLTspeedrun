@@ -1,11 +1,93 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.NeutralSubstitution.Auxiliary
-public import OAI.NumberTheory.Beal.NeutralSubstitution.Syntax
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-@[expose] public section
-noncomputable section
+public import OAI.NumberTheory.Beal.WindowPrice.Recession
+public import OAI.NumberTheory.Beal.JetBounds.JetLaws
+public import OAI.NumberTheory.Beal.NeutralSubstitution.Auxiliary
+
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
+
+section
+
+open NumberField OAI.NumberTheory.Transcendence.Arith Cone WindowPrice
+
+/-- A family of signal pairs with depths, for neutral substitution. -/
+structure Signals (K : Type) [Field K] [NumberField K] {X : Type} (A : Env X)
+    (J : Type) where
+  cut : Cut
+  y : J → X → Fin 2 → 𝓞 K
+  typed : ∀ j, A.Typed cut.I (y j)
+  t : J → ℝ
+
+namespace Signals
+
+variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
+  {J : Type} (Y : Signals K A J) (s : Spectral.Input K)
+
+def Large : Prop :=
+  (∀ j, s.band.width ≤ Y.t j) ∧ (∀ j v, (s.flag v).w / 2 ≤ Y.t j)
+
+@[simps] def arg (j : J) (i : Fin 2) : Tap K A where
+  cut := Y.cut
+  x a := Y.y j a i
+  typed := (Y.typed j).post (fun v => v i)
+  m := 0
+
+@[simps] def flagArg (F : Spectral.Flag) (j : J) (i : Fin 2) : Tap K A where
+  cut := Y.cut
+  x a := ∑ k, (F.mat i k : 𝓞 K) * Y.y j a k
+  typed := (Y.typed j).post (fun v => ∑ k, (F.mat i k : 𝓞 K) * v k)
+  m := 0
+
+variable [Fintype J]
+
+/-- The exact taps, lowered by a common offset `d`. -/
+def taps (d : ℝ) : Test K A :=
+  ∑ j, ∑ i, Test.tap (Y.arg j i) (Y.t j - d)
+
+/-- The flagged exact taps. -/
+def flagTaps (F : Spectral.Flag) : Test K A :=
+  ∑ j, ∑ i, Test.tap (Y.flagArg F j i)
+    (Y.t j + if i = 0 then F.w / 2 else -(F.w / 2))
+
+lemma only_taps (d : ℝ) : (Y.taps d).Taps := by simp [Test.Taps, taps]
+
+end Signals
+
+end
+
+section
+
+open NumberField OAI.NumberTheory.Transcendence.Arith Cone WindowPrice ProbeCalculus Filter
+
+variable {K : Type} [Field K] [NumberField K]
+
+def Supply (s : Spectral.Input K) {X J : Type} [Finite X] [Nonempty X] [Fintype J]
+    {A : Env X} (Y : Signals K A J) (T : Test K A) {κ : ℝ} (hk : 0 < κ)
+    (δ : ℝ) (v : FinPlace K) : Prop :=
+  ∀ (a : ℝ), 0 < a → a ≤ 1 →
+  ∀ (L : ScaledModel v κ) (W : World L.series) (x : W.Val (fun _ => X)),
+    W.Sees (((T + Y.taps 0).scale a).read L) x →
+    ∀ j τ, L.Feeds W Y.cut ⟨τ, s.band.scale κ hk⟩ (a * (Y.t j + δ))
+      (fun i w => ∑ k, s.L (s.slot τ) k * Y.y j (x i w) k)
+
+/-- The product-formula inequality in which the exact taps on `Y` can
+be replaced locally by `flagTaps`, and at cold by discounted exact taps.
+Such a substitution is available given matching jet readings. -/
+def Rule (P : System K) (s : Spectral.Input K) : Prop :=
+  ∀ {X J : Type} [Finite X] [Nonempty X] [Fintype J] {A : Env X}
+    (Y : Signals K A J) (T : Test K A),
+  Y.Large s → T.Pure →
+  ∀ {κ : ℝ} (hk : 0 < κ) {δ : ℝ}, 0 < δ → (∀ᶠ v in cofinite, Supply s Y T hk δ v) →
+  ∀ (S H : Finset (FinPlace K)), (∀ v, (s.flag v).w ≠ 0 → v ∈ S) → Disjoint S H →
+    ∑ v ∈ S, v.place.weight *
+      (P.C.cost (T + Y.taps 0) - (P.W v κ).cost (T + Y.flagTaps (s.flag v))) +
+    ∑ v ∈ H, v.place.weight *
+      (P.C.cost (T + Y.taps 0) - (P.W v κ).cost (T + Y.taps 0)) ≤
+    P.C.cost (T + Y.taps s.band.width) - P.C.cost (T + Y.taps 0) + κ * T.fee
+
+end
 
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter
 open scoped Classical
@@ -48,15 +130,9 @@ private lemma cooling_sum_band (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0
     (primePart_mean K (denominators I D) (cooling I δ)) ?_).trans ?_
   · rintro (v | v)
     · exact le_rfl
-    · rw [finitePart, primePart]
-      split
-      · exact le_rfl
-      · split
-        · exact (cooling_pos hδ).le
-        · exact le_rfl
+    · grind [finitePart, primePart, le_rfl, cooling_pos]
   · unfold cooling
-    rw [← Finset.mul_sum]
-    exact mul_le_mul_of_nonneg_left (h D hD) ha.le
+    simpa only [← Finset.mul_sum] using mul_le_mul_of_nonneg_left (h D hD) ha.le
 
 /-- Cooling plan for a family of auxiliary bands, with cost bound `M`.
 -/

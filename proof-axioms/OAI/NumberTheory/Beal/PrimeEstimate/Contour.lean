@@ -1,9 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Inversion
 public import OAI.NumberTheory.Beal.PrimeEstimate.Strip
 import Mathlib.Analysis.Complex.CauchyIntegral
 import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 
 /-! # Contour shift to estimate the smoothed error -/
 
@@ -58,15 +59,9 @@ lemma tail {T B : ℝ} (hT : 0 < T) (hB : 0 ≤ B) (f : ℝ → ℂ)
   have he := integral_add_compl (s := Ioc (-T) T) measurableSet_Ioc integrable_inv_one_add_sq
   rw [integral_univ_inv_one_add_sq,← intervalIntegral.integral_of_le (by linarith),
     integral_inv_one_add_sq,Real.arctan_neg] at he
-  have h := intervalIntegral.norm_integral_le_of_norm_le_const
-    (a := 0) (b := T⁻¹) (C := 1) (f := fun v => (1+v^2)⁻¹)
-    (fun v _ => by
-      rw [Real.norm_of_nonneg (by positivity)]
-      exact inv_le_one_of_one_le₀ (by nlinarith))
-  rw [integral_inv_one_add_sq,Real.arctan_zero,sub_zero,sub_zero, Real.arctan_inv_of_pos hT,
-    abs_of_pos (by positivity), Real.norm_eq_abs] at h
-  rw [div_eq_mul_inv]
-  linarith [(le_abs_self _).trans h]
+  have h := Real.arctan_le_self (inv_pos.mpr hT).le
+  rw [Real.arctan_inv_of_pos hT] at h
+  grind
 
 variable {L x b : ℝ}
 
@@ -92,8 +87,7 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
   rw [← Real.exp_add]
   rcases he with he|he
   · have hh : Real.exp (-L) ≤ ‖s‖ ^ 2 := by
-      rw [Real.exp_neg]
-      exact (inv_anti₀ (by norm_num) h.exp).trans (by nlinarith)
+      simpa only [Real.exp_neg] using (inv_anti₀ (by norm_num) h.exp).trans (by nlinarith)
     apply le_trans _ (mul_le_mul_of_nonneg_left hh (Real.exp_pos _).le)
     rw [← Real.exp_add,Real.exp_le_exp,he]
     linarith
@@ -129,8 +123,7 @@ public theorem smooth_bound (h : Large L)
     apply (mul_le_mul ((Real.exp_le_exp.mpr hr).trans Real.exp_one_lt_three.le)
       (kernel_right hb hb₂ v) (norm_nonneg _) (by norm_num)).trans
     rw [he, div_inv_eq_mul]
-    apply le_of_eq
-    ring
+    grind only
   rw [← mul_le_mul_iff_right₀ (Real.exp_pos (-x)), ← Real.exp_add,
     ← abs_of_pos (Real.exp_pos (-x)), ← abs_mul, ← Real.norm_eq_abs,
     ← norm_real, inversion hx₀ hb hb₂,norm_smul]

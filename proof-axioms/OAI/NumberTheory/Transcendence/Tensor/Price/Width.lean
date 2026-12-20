@@ -1,161 +1,219 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
 /-!
-# Sharing a label at half the perimeter of a triangle
+# One code for triangles and cap masks
 
-Write a label as a pair of digits. Compare the first digit on edge AB,
-the second on BC, and their sum on CA. A single use of these wires
-allows spurious solutions. On a block of copies we ask the three words
-to have equal histograms. This costs asymptotically nothing because
-there are only polynomially many histograms and each test is local once
-the histogram is specified.
+Encode labels by integer vectors, using a linear and a quadratic
+constraint. The quadratic constraint forces a squared norm to vanish.
+The cost per label of the two constraints together is asymptotically
+one label.
 
-The wires and the histograms now force the words to coincide. Indeed, the
-sum of squares of the discrepancies of the second digits is a difference
-of two pairs of totals, each pair equal by the histogram condition.
-This gives a direct bound for tight profiles without taking a limit of
-Laurent weightings of the tensor.
+The same code does two jobs. At three sites, each holding a pair of
+labels, compare one codeword along each side of the triangle. The three
+edge equalities force agreement on both labels, yielding the bound by
+half the perimeter. In `Tensor.Flat.Mask` we instead test a single sum
+of three codewords to add a new site and extract an independent wire.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Flat
 
+open OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped Classical
 
-namespace Triangle
+namespace Cap.Code
 
-variable {q n : ℕ}
+abbrev Vec (k m : ℕ) := Fin k → Fin m
+abbrev Group' (k m : ℕ) :=
+  (Fin k → ZMod (4 * m)) × ZMod (k * m ^ 2 + 1)
 
-abbrev Label (q : ℕ) := Fin q × Fin q
+/-- Each cyclic zero-sum test on `n` values uses at most `3*n` interpolation terms. -/
+abbrev Terms (k m : ℕ) :=
+  (Fin k → Fin (3 * (4 * m))) × Fin (3 * (k * m ^ 2 + 1))
 
-def packet (x : Label q) : Fin (2*q) := ⟨x.1 + x.2, by omega⟩
+variable {k m : ℕ}
 
-private lemma tally {x y : Fin n → Label q} (h : wordType x = wordType y)
-    (f : Label q → ℤ) : ∑ i, f (x i) = ∑ i, f (y i) := by
-  obtain ⟨e, he⟩ := perm_of_wordType_eq h
-  exact Fintype.sum_equiv e _ _ (fun i => congrArg f (he i).symm)
+def entry (x : Vec k m) (i : Fin k) : ℤ := x i
 
-private lemma forced {x y z : Fin n → Label q}
-    (hy : wordType y = wordType x) (hz : wordType z = wordType x)
-    (ab : ∀ i, (x i).1 = (y i).1) (bc : ∀ i, (y i).2 = (z i).2)
-    (ca : ∀ i, packet (z i) = packet (x i)) :
-    ∀ i, x i = y i ∧ x i = z i := by
-  let sq (w : Label q) : ℤ := (w.1.val : ℤ)^2
-  let cross (w : Label q) : ℤ := 2 * w.1.val * w.2.val
-  have e (i) : ((x i).2.val - ((y i).2.val : ℤ))^2 =
-      sq (z i) - sq (x i) + (cross (y i) - cross (x i)) := by
-    have h := congrArg Fin.val (ca i)
-    simp only [packet] at h
-    have d : ((z i).1.val : ℤ) = (x i).1.val + ((x i).2.val : ℤ) - (y i).2.val := by
-      rw [← bc i] at h
+lemma bounds (x : Vec k m) (i : Fin k) :
+    0 ≤ entry x i ∧ entry x i < m := by
+  unfold entry
+  omega
+
+def left (h u : Vec k m) : Group' k m :=
+  (fun i => ↑(-entry h i - entry u i),
+    ↑(∑ i, (-(entry h i) ^ 2 - 2 * entry h i * entry u i) : ℤ))
+
+def right (h v : Vec k m) : Group' k m :=
+  (fun i => ↑(entry v i), ↑(∑ i, 2 * entry h i * entry v i))
+
+def top (g : Vec k m) : Group' k m :=
+  (fun i => ↑(entry g i), ↑(∑ i, (entry g i) ^ 2))
+
+lemma diag (h u v g : Vec k m) :
+    left h u + right h v + top g = 0 ↔ g = h ∧ u = v := by
+  unfold left right top
+  rw [Prod.ext_iff]
+  simp only [Prod.fst_add, Prod.snd_add, Prod.fst_zero, Prod.snd_zero,
+    funext_iff, Pi.add_apply, Pi.zero_apply, ← Int.cast_add,
+    ZMod.intCast_zmod_eq_zero_iff_dvd, ← Finset.sum_add_distrib]
+
+  constructor
+  · rintro ⟨lin, quad⟩
+    have e (i) : -entry h i - entry u i + entry v i + entry g i = 0 := by
+      apply abs_eq_zero.mp
+      refine Int.eq_zero_of_dvd_of_nonneg_of_lt (abs_nonneg _) ?_ ((dvd_abs _ _).mpr (lin i))
+      have := bounds h i
+      have := bounds u i
+      have := bounds v i
+      have := bounds g i
+      rw [abs_lt]
       omega
-    unfold sq cross
-    rw [← ab i, d]
-    ring
-  have total : ∑ i, ((x i).2.val - ((y i).2.val : ℤ))^2 = 0 := by
-    simp_rw [e]
-    rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_sub_distrib,
-      tally hz sq, tally hy cross, sub_self, sub_self, zero_add]
-  rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)] at total
-  intro i
-  have d := total i (Finset.mem_univ _)
-  rw [sq_eq_zero_iff, sub_eq_zero] at d
-  have eq : (x i).2 = (y i).2 := Fin.ext (by exact_mod_cast d)
-  have h := congrArg Fin.val (ca i)
-  simp only [packet, ← bc i, ← eq] at h
-  exact ⟨Prod.ext (ab i) eq, Prod.ext (Fin.ext (Nat.add_right_cancel h).symm) (eq.trans (bc i))⟩
+    have eq (i) : -(entry h i) ^ 2 - 2 * entry h i * entry u i +
+        2 * entry h i * entry v i + (entry g i) ^ 2 = (entry g i - entry h i) ^ 2 := by
+      linear_combination 2 * entry h i * e i
+    simp only [eq] at quad
+    have eq0 : ∑ i, (entry g i - entry h i) ^ 2 = 0 := by
+      refine Int.eq_zero_of_dvd_of_nonneg_of_lt (Finset.sum_nonneg (fun _ _ => sq_nonneg _)) ?_ quad
+      have b (i) : (entry g i - entry h i) ^ 2 ≤ (m:ℤ) ^ 2 := by
+        rw [← sq_abs]
+        apply pow_le_pow_left₀ (abs_nonneg _)
+        have := bounds g i
+        have := bounds h i
+        rw [abs_le]
+        omega
+      refine (Finset.sum_le_sum (fun i _ => b i)).trans_lt ?_
+      simp
 
+    rw [Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)] at eq0
+    constructor <;> intro i
+    all_goals
+      have hg := eq0 _ (Finset.mem_univ i)
+      rw [sq_eq_zero_iff] at hg
+      have hl := e i
+      unfold entry at hg hl
+      omega
+  · rintro ⟨h1, h2⟩
+    rw [funext h1, funext h2]
+    ring_nf
+    simp
 
-variable {s : Finset Plane} (a b c : s) [NeZero q]
+lemma bits_group [NeZero m] : bits (Group' k m) ≤ bits (Terms k m) := by
+  rw [bits_eq, bits_eq]
+  apply Real.logb_le_logb_of_le (by norm_num) (by positivity)
+  simp only [Terms, Group', Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, ZMod.card]
+  exact Nat.cast_le.mpr (Nat.mul_le_mul (Nat.pow_le_pow_left (by omega) _) (by omega))
 
-private def mask (x : s → Label q) : ℂ :=
-  if (x a).1 = (x b).1 ∧ (x b).2 = (x c).2 ∧ packet (x c) = packet (x a) then 1 else 0
+lemma bits_terms [NeZero m] : bits (Terms k m) ≤
+    Real.logb 2 (12 ^ k * 3 * (k + 1 : ℝ)) + ((k:ℝ) + 2) * Real.logb 2 m := by
+  have hm : 1 ≤ (m:ℝ) := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr (NeZero.ne m)
+  have hmp : (0:ℝ) < m := by positivity
+  rw [bits_eq, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin,
+      Fintype.card_fin,
+    ← show ↑(k + 2 : ℕ) = (k : ℝ) + 2 by simp, ← Real.logb_pow]
 
-private lemma power_shared {I X : Type} (x : Fin n → I → X) :
-    tpow (shared _ _ ℂ) n x = if ∀ i j k, x i j = x i k then 1 else 0 := by
-  simp [shared, Fintype.prod_boole]
+  push_cast
+  rw [← Real.logb_mul (by positivity) (by positivity)]
+  refine Real.logb_le_logb_of_le (by norm_num) (by positivity) ?_
+  rw [pow_add, mul_pow]
+  have h := one_le_pow₀ hm (n := 2)
+  refine le_trans (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
+    (add_le_add_right h _) (by positivity)) (by positivity)) ?_
+  rw [show (12:ℝ) ^ k = 3 ^ k * 4 ^ k by rw [← mul_pow]; norm_num]
+  exact le_of_eq (by ring)
 
-private lemma sharpen (cover : ∀ i, i = a ∨ i = b ∨ i = c) (v : Profile) :
-    v.ρ (sh s (Label q)) (shared _ _ ℂ) ≤ v.ρ (sh s (Label q)) (mask a b c) := by
-  let L := sh s (Label q)
-  let t := L.finite_supp.toFinset
-  refine Profile.le_of_slow (Label q) (v.nonneg ..) (v.overhead_nn t) ?_
-  intro n
-  let word (x : Fin n → ↥s → Label q) (j : s) (i : Fin n) := x i j
-  let F (u : Label q → Fin (n+1)) (j : s) (x : Fin n → ↥s → Label q) :=
-    if wordType (word x j) = u then (1 : ℂ) else 0
-  let block (u : Label q → Fin (n+1)) x :=
-    tpow (mask a b c) n x * (F u a x * F u b x * F u c x)
-  have split : tpow (shared s (Label q) ℂ) n = ∑ u, block u := by
-    funext x
-    rw [Finset.sum_apply, Finset.sum_eq_single (wordType (word x a))]
-    · rw [power_shared]
-      simp only [tpow_apply, block, mask, F, Finset.prod_boole, Finset.mem_univ,
-        forall_const, ite_mul, one_mul, zero_mul, ← ite_and, true_and]
-      congr 1
-      apply propext
-      constructor
-      · intro h
-        have eq (j : s) : word x j = word x a := funext (fun i => h i j a)
-        refine ⟨fun i => ?_, congrArg wordType (eq b), congrArg wordType (eq c)⟩
-        simp [h i b a, h i c a]
-      · rintro ⟨g, hy, hz⟩ i j k
-        have d := forced hy hz (fun i => (g i).1) (fun i => (g i).2.1) (fun i => (g i).2.2) i
-        have e (l) : x i a = x i l := by
-          rcases cover l with rfl|rfl|rfl
-          · rfl
-          · exact d.1
-          · exact d.2
-        exact (e j).symm.trans (e k)
-    · intro u _ hu
-      simp [block, F, Ne.symm hu]
-    · simp
-  rw [← v.pow, ← v.pow, split]
-  have hL : (L.pow n).supp ⊆ t := (L.supp_pow n).trans (by simp [t])
-  obtain ⟨u, hu⟩ := v.sum hL block
-  have localF (j : s) : (L.pow n).At j.val (F u j) := by
-    intro x y h
-    have e : word x j = word y j := funext fun i => h i j rfl
-    simp [F, e]
-  exact hu.trans (mul_le_mul_of_nonneg_right (v.mono (Layout.res_mul _
-    (((localF a).pure.mul (localF b).pure).mul (localF c).pure))) (by positivity))
+/-- Split the block length as `k * d`. First choose enough digits `k`
+to amortize the quadratic constraint. Then enlarge each digit by taking
+`d` copies of the original alphabet, absorbing the fixed overhead. -/
+lemma efficient (I : Type) [Finite I] [Nonempty I] {w ε : ℝ} (hw : 0 ≤ w) (he : 0 < ε) :
+    ∃ n k m : ℕ, 0 < n ∧ 0 < m ∧ Nonempty ((Fin n → I) ≃ Vec k m) ∧
+      w * bits (Terms k m) ≤ (w * bits I + ε) * n := by
+  let := Fintype.ofFinite I
+  have hb := bits_nonneg I
+  obtain ⟨k,hk⟩ := exists_nat_gt (2 * w * bits I / ε)
+  have hk' : 0 < k := Nat.cast_pos (α := ℝ) |>.mp (lt_of_le_of_lt (by positivity) hk)
+  have hr : 0 < k * ε - 2 * w * bits I := sub_pos.mpr ((div_lt_iff₀ he).mp hk)
+  let C := Real.logb 2 (12 ^ k * 3 * (k + 1 : ℝ))
+  obtain ⟨d,hd⟩ := exists_nat_gt (w * C / (k * ε - 2 * w * bits I))
+  let m := Fintype.card I ^ (d+1)
+  have hm : 0 < m := pow_pos Fintype.card_pos _
+  let : NeZero m := ⟨hm.ne'⟩
+  refine ⟨(d+1)*k,k,m,by positivity,hm,⟨Fintype.equivOfCardEq ?_⟩,?_⟩
+  · simp [Vec, m, pow_mul]
+  have b : Real.logb 2 m = (d + 1 : ℝ) * bits I := by simp [m, Real.logb_pow, bits_eq]
+  refine (mul_le_mul_of_nonneg_left bits_terms hw).trans ?_
+  rw [b]
+  change w * (C + _) ≤ _
+  push_cast
+  linarith only [(div_lt_iff₀ hr).mp hd, hr]
 
-private lemma charge {v : Profile} (hv : v.Tight) (cover : ∀ i, i = a ∨ i = b ∨ i = c)
-    (q : ℕ) [NeZero q] :
-    v.overhead s * bits (Label q) ≤ dist a.val b.val * bits (Fin q) +
-      (dist b.val c.val * bits (Fin q) + dist c.val a.val * bits (Fin (2*q))) := by
-  have hf : (sh s (Label q)).Local ((Layout.wire a.val b.val (Fin q)).prod
-      ((Layout.wire b.val c.val (Fin q)).prod (Layout.wire c.val a.val (Fin (2*q)))))
-      (fun x => (((x a).1, (x b).1), ((x b).2, (x c).2), packet (x c), packet (x a))) :=
-    fun _ _ _ h => by
-      refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
-      all_goals intro e; dsimp only
-      · exact congrArg Prod.fst (h a e)
-      · exact congrArg Prod.fst (h b e)
-      · exact congrArg Prod.snd (h b e)
-      · exact congrArg Prod.snd (h c e)
-      · exact congrArg packet (h c e)
-      · exact congrArg packet (h a e)
-  have h := (sharpen (q := q) a b c cover v).trans (v.pull
-    (T := tmul (wire _ ℂ) (tmul (wire _ ℂ) (wire _ ℂ))) hf (fun x => by
-      simp only [tmul_apply, mask, wire, ite_mul, one_mul, zero_mul, ite_and]
-      congr! 3))
-  rw [v.sh_eq_exp, v.mul, v.mul, v.wire_eq, v.wire_eq, v.wire_eq, hv, hv, hv,
-    ← Real.rpow_add (by norm_num : (0:ℝ) < 2),
-    ← Real.rpow_add (by norm_num : (0:ℝ) < 2),
-    Real.rpow_le_rpow_left_iff (by norm_num : (1:ℝ)<2)] at h
-  exact h
+/-- On the cycle, the three comparisons yield a zero sum by taking
+each term at the opposite vertex. The top codeword determines its
+label, so the diagonal test can be used twice. -/
+lemma triangle (x y z : Vec k m × Vec k m)
+    (hab : left x.1 x.2 = left y.1 y.2) (hbc : right y.1 y.2 = right z.1 z.2)
+    (hca : top z.1 = top x.1) : x = y ∧ x = z := by
+  rcases x with ⟨h,u⟩
+  rcases y with ⟨j,v⟩
+  rcases z with ⟨l,w⟩
+  dsimp only at hab hbc hca
+  have h₁ : h = l := ((diag l w w h).mp (by rw [← hca, diag]; simp)).1
+  subst l
+  obtain ⟨h₂,h₃⟩ := (diag h u w j).mp (by rw [hab, ← hbc, diag]; simp)
+  subst j w
+  obtain rfl : u = v := ((diag h u v h).mp (by rw [hbc, diag]; simp)).2
+  exact ⟨rfl,rfl⟩
 
-end Triangle
+end Cap.Code
 
-/-- Comparing two k-bit digits and their sum costs one extra bit
-on the final edge. That bit disappears as k tends to infinity. -/
-theorem Profile.Tight.triangle {v : Profile} (hv : v.Tight) (a b c : Plane) :
-    v.overhead {a,b,c} ≤ perim3 a b c := by
+open Cap.Code
+
+variable {s : Finset Plane} (a b c : s)
+
+variable {K : Type} [Field K] {W : Finset Plane → ℝ} (P : Price W (trivAV K)) (hw : Tight W)
+
+include P hw
+
+private lemma charge (cover : ∀ i, i = a ∨ i = b ∨ i = c)
+    (k m : ℕ) [NeZero m] :
+    W s * bits (Vec k m) ≤ perim3 a.val b.val c.val * bits (Group' k m) := by
+  let X := Vec k m × Vec k m
+  let G := Group' k m
+  let A (x : X) := left x.1 x.2
+  let B (x : X) := right x.1 x.2
+  let C (x : X) := top x.1
+  have hf : (sh s X).Local ((Layout.wire a.val b.val G).prod
+      ((Layout.wire b.val c.val G).prod (Layout.wire c.val a.val G)))
+      (fun x => ((A (x a), A (x b)), (B (x b), B (x c)), C (x c), C (x a))) :=
+    fun _ _ _ h => ⟨⟨fun e => congrArg A (h a e), fun e => congrArg A (h b e)⟩,
+      ⟨fun e => congrArg B (h b e), fun e => congrArg B (h c e)⟩,
+      fun e => congrArg C (h c e), fun e => congrArg C (h a e)⟩
+  have h := P.val_le_of_pull (T := tmul (wire G K) (tmul (wire G K) (wire G K)))
+      (U := shared s X K) hf (by
+    intro x
+    simp only [shared, tmul_apply, wire, ite_mul, one_mul, zero_mul, ← ite_and]
+    congr 1
+    apply propext
+    refine ⟨fun h => by simp [h b a, h c a], ?_⟩
+    rintro ⟨ab,bc,ca⟩
+    obtain ⟨hy,hz⟩ := Cap.Code.triangle (x a) (x b) (x c) ab bc ca
+    have e (i : s) : x a = x i := by rcases cover i with rfl|rfl|rfl <;> first | rfl | assumption
+    exact fun i j => (e i).symm.trans (e j))
+  rw [val_sh P ⟨_,a.property⟩, P.val_tmul, P.val_tmul,
+    P.val_wire, P.val_wire, P.val_wire, hw, hw, hw,
+    ← WithBot.coe_add, ← WithBot.coe_add, WithBot.coe_le_coe,
+    ← bits_log, ← bits_log, ← mul_assoc, ← mul_assoc, ← mul_assoc, ← mul_assoc,
+    ← add_mul, ← add_mul, mul_le_mul_iff_left₀ log_two] at h
+  unfold X G at h
+  rw [bits_prod] at h
+  unfold perim3
+  linarith only [h]
+
+theorem Tight.triangle (a b c : Plane) :
+    W {a,b,c} ≤ perim3 a b c := by
   let s : Finset Plane := {a,b,c}
   let i : s := ⟨a, by simp [s]⟩
   let j : s := ⟨b, by simp [s]⟩
@@ -163,19 +221,15 @@ theorem Profile.Tight.triangle {v : Profile} (hv : v.Tight) (a b c : Plane) :
   have cover (u : s) : u = i ∨ u = j ∨ u = l := by
     simp only [Subtype.ext_iff, i, j, l]
     simpa only [s, Finset.mem_insert, Finset.mem_singleton] using u.property
-  change v.overhead s ≤ _
-  by_contra! h
-  obtain ⟨k, hk⟩ := exists_nat_gt (dist c a / (v.overhead s - perim3 a b c))
-  have bq : bits (Fin (2^k)) = k := by
-    simp [bits, Real.logb_pow]
-  have b2 : bits (Fin (2*2^k)) = 1 + k := by
-    rw [bits_congr finProdFinEquiv.symm, bits_prod, bq]
-    norm_num [bits]
-  have g := Triangle.charge i j l hv cover (2^k)
-  rw [Triangle.Label, bits_prod, bq, b2] at g
-  have d := (div_lt_iff₀ (sub_pos.mpr h)).mp hk
-  dsimp [i,j,l] at g
-  unfold perim3 at d
-  linarith only [g, d, dist_nonneg (x:=c) (y:=a)]
+  change W s ≤ _
+
+  refine le_of_forall_pos_le_add fun ε he => ?_
+  obtain ⟨n,k,m,hn,hm,⟨e⟩,hp⟩ := efficient Bool (w := perim3 a b c)
+    (by unfold perim3; positivity) he
+  let : NeZero m := ⟨hm.ne'⟩
+  have h := (charge i j l P hw cover k m).trans
+    ((mul_le_mul_of_nonneg_left bits_group (by unfold perim3; positivity)).trans hp)
+  rwa [← bits_congr e, bits_fun, Nat.card_fin, bits_bool, mul_one, mul_one,
+    mul_le_mul_iff_left₀ (Nat.cast_pos.mpr hn)] at h
 
 end OAI.NumberTheory.Transcendence.Tensor.Flat

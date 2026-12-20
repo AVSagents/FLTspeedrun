@@ -1,10 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.LocalModel
 public import OAI.NumberTheory.Beal.Bose.SeedBasic
+import Mathlib.Algebra.Group.TransferInstance
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.LocalModel
 open Filter Polynomial
 
@@ -33,8 +32,7 @@ private theorem split : P = ∏ i, (X - C (x i)) := by
     (monic_prod_of_monic _ _ fun _ _ => monic_X_sub_C _) h.monic
     (prod_dvd_of_coprime (Pairwise.set_pairwise (pairwise_coprime_X_sub_C h.inj) _)
       (fun i _ => dvd_iff_isRoot.mpr (h.root i))) ?_
-  rw [natDegree_prod_of_monic _ _ (fun _ _ => monic_X_sub_C _), h.deg]
-  simp
+  simp_all [h.deg]
 
 private theorem sep : Pairwise fun i j => L.av (x i - x j) = 1 := by
   intro i j hij
@@ -178,35 +176,20 @@ public section
 
 variable {m : ℕ}
 
-/-- A test domain for capacity from a finite group. It decomposes as a list
-of labels plus a small-noise coordinate. -/
-structure Extn (R : Type) [AddCommGroup R] (m : ℕ) where
-  X : Type
+/-- A group law on the product of a label and its small-noise coordinate,
+together with the additive evaluation in the stage ring. -/
+structure Extn (R X : Type) [AddCommGroup R] where
   [group : AddCommGroup X]
-  [finite : Finite X]
   f : X →+ R
-  Y : Type
-  [finiteY : Finite Y]
-  [nonemptyY : Nonempty Y]
-  equiv : Fin m × Y ≃ X
-  noise : Y → R
 
-attribute [instance] Extn.group Extn.finite Extn.finiteY Extn.nonemptyY
-
-instance (R : Type) [AddCommGroup R] [NeZero m] : Nonempty (Extn R m) :=
-  ⟨{ X := Fin m
-     f := 0
-     Y := Unit
-     equiv := Equiv.prodPUnit _
-     noise := fun _ => 0 }⟩
+instance (R X : Type) [AddCommGroup R] [AddCommGroup X] : Nonempty (Extn R X) :=
+  ⟨{ f := 0 }⟩
 
 private theorem extn_aux {i : ι B} {c : Fin m → L.R i}
     {Z : AddSubgroup (L.R i)} (hz : ∃ j, c j = 0)
     (hadd : ∀ x y, ∃ z, c x + c y - c z ∈ Z)
-    (hinj : Pairwise (fun x y => c x - c y ∉ Z))
-    (g : Z → L.R i) (hg : ∀ z, p.val * g z = z) :
-    ∃ e : Extn (L.R i) m, (∀ j, c j ∈ Set.range e.f) ∧
-      ∀ j y, e.f (e.equiv (j, y)) = c j + p.val * e.noise y := by
+    (hinj : Pairwise (fun x y => c x - c y ∉ Z)) :
+    ∃ e : Extn (L.R i) (Fin m × Z), ∀ j y, e.f (j, y) = c j + y.val := by
   let r : Fin m × Z → L.R i := fun p => c p.1 + p.2
   have hr : Function.Injective r := by
     rintro ⟨x,a⟩ ⟨y,b⟩ h
@@ -216,8 +199,7 @@ private theorem extn_aux {i : ι B} {c : Fin m → L.R i}
       apply hinj ne
       rw [show c x - c y = b.val - a.val by rw [← add_sub_cancel_right (c x) a.val, h]; abel]
       exact Z.sub_mem b.property a.property
-    subst y
-    exact Prod.ext rfl (Subtype.ext (add_left_cancel h))
+    grind
   let H : AddSubmonoid (L.R i) := {
     carrier := Set.range r
     zero_mem' := by obtain ⟨j,h⟩ := hz; exact ⟨(j,0), by simp [r,h]⟩
@@ -226,20 +208,13 @@ private theorem extn_aux {i : ι B} {c : Fin m → L.R i}
       obtain ⟨z,h⟩ := hadd x y
       exact ⟨(z,(⟨_,h⟩ : Z) + a + b), by simp [r]; abel⟩
   }
-  let G : AddSubgroup (L.R i) := {
-    H with
-    neg_mem' := by
-      intro a ha
-      obtain ⟨b,hb⟩ := Finite.surjective_of_injective
-        (add_right_injective (⟨a,ha⟩ : H)) 0
-      have e : a + (b : L.R i) = 0 := congrArg Subtype.val hb
-      rw [neg_eq_of_add_eq_zero_right e]
-      exact b.property
-  }
-  refine ⟨{ X := G, f := G.subtype, Y := Z, equiv := Equiv.ofInjective r hr, noise := g }, ?_,
-    fun j y => (congrArg (c j + ·) (hg y)).symm⟩
-  intro j
-  exact ⟨⟨c j, ⟨(j,0), by simp [r]⟩⟩, rfl⟩
+  let : AddLeftCancelMonoid H := { (inferInstance : AddMonoid H) with
+    add_left_cancel := fun a => add_right_injective a }
+  let : AddCommGroup H := { AddLeftCancelMonoid.addGroupOfFinite with
+    add_comm := add_comm }
+  let u : Fin m × Z ≃ H := Equiv.ofInjective r hr
+  let : AddCommGroup (Fin m × Z) := u.addCommGroup
+  exact ⟨{ f := H.subtype.comp u.addEquiv.toAddMonoidHom }, fun _ _ => rfl⟩
 
 /-- Distinct residues in the stage subring remain distinct modulo p times the lab. -/
 theorem not_red_sub_mem_p {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
@@ -272,33 +247,27 @@ theorem sep_lift_red {i : ι B} {x y} (hx : x ∈ L.S i) (hy : y ∈ L.S i)
   rw [show a-b =
       x-y + ((a-x) - (b-y)) by ring, L.ultra.add_eq_left_of_lt (AbsoluteValue.map_neg _) lt, h]
 
-private theorem choose_eventually {α : Type*} {u : Filter α} {X : α → Type*}
-    [∀ i, Nonempty (X i)] {P : ∀ i, X i → Prop} (h : ∀ᶠ i in u, ∃ x, P i x) :
-    ∃ x : ∀ i, X i, ∀ᶠ i in u, P i (x i) :=
-  ⟨fun i => Classical.epsilon (P i), h.mono fun _ => Classical.epsilon_spec⟩
-
 open Seed
+
+abbrev Noise (i : ι B) := (AddMonoidHom.mulLeft (p.val : L.R i)).range
 
 /-- Extend Teichmüller labels by a small noise coordinate. -/
 theorem teich_extn {A : Type} [Field A] [CharZero A] [IsAlgClosed A]
     (emb : A →+* B) (n : ℕ) :
-    ∃ e : ∀ i, Extn (L.R i) (q p n), ∀ᶠ i in U B,
-      (∀ j : Fin (q p n), L.red i (emb (teich A j)) ∈ Set.range (e i).f) ∧
-      ∀ j y, (e i).f ((e i).equiv (j, y)) =
-        L.red i (emb (teich A j)) + p.val * (e i).noise y := by
+    ∃ e : ∀ i, Extn (L.R i) (Fin (q p n) × L.Noise i), ∀ᶠ i in U B,
+      ∀ j y, (e i).f (j, y) = L.red i (emb (teich A j)) + y.val := by
   let c (j : Fin (q p n)) := emb (teich A j)
-  apply choose_eventually (P := fun i (e : Extn (L.R i) (q p n)) =>
-    (∀ j, L.red i (c j) ∈ Set.range e.f) ∧
-    ∀ j y, e.f (e.equiv (j, y)) = L.red i (c j) + p.val * e.noise y)
+  let P i (e : Extn (L.R i) (Fin (q p n) × L.Noise i)) :=
+    ∀ j y, e.f (j, y) = L.red i (c j) + y.val
+  refine ⟨fun i => Classical.epsilon (P i), ?_⟩
   choose k z hzo hz using L.teich_add emb n
   have ez : ∀ᶠ i in U B, ∀ j l, z j l ∈ L.S i :=
     eventually_all.mpr fun j => eventually_all.mpr fun l => L.eventually_mem_S (hzo j l)
   have ec : ∀ᶠ i in U B, ∀ j, c j ∈ L.S i :=
     eventually_all.mpr fun j => L.eventually_mem_S (L.teich_mem emb n j)
   filter_upwards [ec, ez] with i hc he
-  let Z := (AddMonoidHom.mulLeft (p.val : L.R i)).range
-  choose g hg using fun z : Z => z.property
-  refine L.extn_aux (c := L.red i ∘ c) ⟨0, by simp [c]⟩ ?_ ?_ g hg
+  apply Classical.epsilon_spec (p := P i)
+  refine L.extn_aux (c := L.red i ∘ c) ⟨0, by simp [c]⟩ ?_ ?_
   · intro j l
     refine ⟨k j l, L.red i (z j l), ?_⟩
     change _ = L.red i (c j) + L.red i (c l) - L.red i (c (k j l))

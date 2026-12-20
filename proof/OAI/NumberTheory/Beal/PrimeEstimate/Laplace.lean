@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.LSeries.SumCoeff
 import Mathlib.Analysis.Calculus.ParametricIntegral
@@ -10,8 +10,7 @@ coefficients and von Mangoldt, this allows us to handle the zeta function and
 its logarithmic derivative somewhat in parallel.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory Complex Set Filter Asymptotics
 
@@ -110,12 +109,7 @@ lemma lseries_lap (c : ℕ → ℝ) (hc : ∀ n, 0 ≤ c n) (hf : Growth f 1 C)
     (he : ∀ x, f x = ∑ k ∈ Finset.Icc 1 ⌊Real.exp x⌋₊, c k) (hs : 1 < s.re) :
     LSeries (fun n => (c n : ℂ)) s = s * lap f s := by
   have hi : Real.exp '' Ioi 0 = Ioi 1 := by
-    ext t
-    constructor
-    · rintro ⟨x,hx,rfl⟩
-      exact Real.one_lt_exp_iff.mpr hx
-    · intro (ht : 1 < t)
-      exact ⟨Real.log t,Real.log_pos ht,Real.exp_log (by linarith)⟩
+    simp
   rw [LSeries_eq_mul_integral_of_nonneg c zero_le_one hs _ hc, ← hi,
     integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi
       (fun x _ => (Real.hasDerivAt_exp x).hasDerivWithinAt) Real.exp_injective.injOn]

@@ -1,19 +1,14 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Sensor.Formula
-public import OAI.NumberTheory.Beal.Cone.Costs
-public import OAI.NumberTheory.Beal.Profile.Rules
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Sensor.Bracket
 
+public import OAI.NumberTheory.Beal.WindowProtocol.Near
 import OAI.NumberTheory.Beal.Sensor.Readings
 import OAI.NumberTheory.Beal.Sensor.FormulaLimit
-import OAI.NumberTheory.Beal.WindowPrice.Local
 import OAI.NumberTheory.Beal.Sensor.Toll
-import OAI.NumberTheory.Beal.Profile.Hinge
 
 /-! Main theorem on sensor costs. -/
 
 noncomputable section
-set_option autoImplicit false
-
 /-! Boundedness of the protocol reading's price. -/
 
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
@@ -37,12 +32,10 @@ private theorem eventually_list (b : TapList X) :
   | zero => simp
   | ask f a =>
     filter_upwards [eventually_ge_atTop a] with t ht L
-    rw [TapList.read_ask]
-    exact tap_le_id _ _ ht f
+    simp_all [TapList.read_ask, tap_le_id]
   | add _ _ hs hr =>
     filter_upwards [hs, hr] with t h₁ h₂ L
-    rw [TapList.read_add]
-    exact sup_le (h₁ L) (h₂ L)
+    simpa only [TapList.read_add] using sup_le (h₁ L) (h₂ L)
 
 variable [Profiles]
 
@@ -82,8 +75,8 @@ theorem cost_eq (L : ScaledModel v κ) :
   obtain ⟨M, h⟩ := P.read_bounded v κ δ s
   exact const_st_of_nonneg (Read.cost_nonneg _) (h L)
 
-theorem bounded : P.Bounded := by
-  intro v κ δ
+public theorem bounded (v : FinPlace K) (κ : ℝ) :
+    ∃ M : ℝ, ∀ L : ScaledModel v κ, |P.cost L δ| ≤ M := by
   choose M hM using P.read_bounded v κ δ
   refine ⟨∑ s, M s, fun L => (const_le (u := L.U)).mp ?_⟩
   rw [const_abs, cost_eq, abs_of_nonneg (Finset.sum_nonneg fun _ _ => Read.cost_nonneg _), map_sum]
@@ -163,18 +156,6 @@ private theorem realize_pi {α : Type} [Fintype α] {X : α → ι → Type}
     (b := fun j k => (b j k).comap (fun x => x j))
     (fun j _ => (h j).comap (.of_forall fun _ _ _ _ hr => hr j))
 
-private theorem realize_prod {X Y : ι → Type}
-    [∀ k, Finite (X k)] [∀ k, Nonempty (X k)]
-    [∀ k, Finite (Y k)] [∀ k, Nonempty (Y k)]
-    {A : ∀ k, Env (X k)} {B : ∀ k, Env (Y k)}
-    {p : Read C A} {q : Read C B}
-    {b : ∀ k, Body (C.lab k) (X k)}
-    {d : ∀ k, Body (C.lab k) (Y k)}
-    (hp : p.Realizes b) (hq : q.Realizes d) :
-    (p.prod q).Realizes (fun k => (b k).comap Prod.fst + (d k).comap Prod.snd) :=
-  (hp.comap (.of_forall fun _ => Env.local_fst)).sup
-    (hq.comap (.of_forall fun _ => Env.local_snd))
-
 end Realize
 
 variable [Fintype J] [Fintype D]
@@ -189,14 +170,14 @@ theorem realizes_base :
       ((R.bare s).raise (S.raiseBy T s)).Realizes
         (fun k => TapList.body (L.series.lab k)
           ((if R.live then P.tap s else 0).raise (S.raiseBy T s))) := by
-    rw [bare, ← TapList.read_raise _ _ _ (R.raise_nonneg s)]
-    exact TapList.realizes ..
+    simpa only [bare, ← TapList.read_raise _ _ _ (R.raise_nonneg s)] using TapList.realizes ..
   have hn u :
       (Read.raise ⊥ (P.level S.h T u) : Read L.series (R.atom u)).Realizes
         (fun k => Body.tap (L.series.lab k) (up (P.level S.h T u)) id) := by
-    rw [Read.raise_bot (R.level_nonneg u)]
-    exact Read.realizes_tap ..
-  refine ((realize_prod (realize_pi hp) (realize_pi hn)).add_tap_zero (fun _ => id)).congr ?_
+    simpa only [Read.raise_bot (R.level_nonneg u)] using Read.realizes_tap ..
+  have base := ((realize_pi hp).comap (.of_forall fun k => Env.local_fst (B := R.seedEnv k))).sup
+    ((realize_pi hn).comap (.of_forall fun k => Env.local_snd (A := R.pageEnv k)))
+  refine (base.add_tap_zero (fun _ => id)).congr ?_
   apply Eventually.of_forall
   intro k
   change _ = TapList.body _ (P.rigTap S.h T R.live (R.b k.1))
@@ -230,12 +211,8 @@ private theorem codes_zero {k : L.ι} : Codes L k 0 0 :=
 
 private theorem codes_sum {k : L.ι} {ι : Type} {x : ι → L.B} {y : ι → L.R k}
     {s : Finset ι} (h : ∀ j, Codes L k (x j) (y j)) :
-    Codes L k (∑ j ∈ s, x j) (∑ j ∈ s, y j) := by
-  induction s using Finset.induction_on with
-  | empty => simpa using (codes_zero (k := k))
-  | insert j s hj ih =>
-    rw [Finset.sum_insert hj, Finset.sum_insert hj]
-    exact (h j).add ih
+    Codes L k (∑ j ∈ s, x j) (∑ j ∈ s, y j) :=
+  Finset.sum_hom_rel codes_zero (fun j _ _ => (h j).add)
 
 private theorem codes_glob (k : L.ι) (x : 𝓞 K) :
     Codes L k (R.σ (R.e x)) (L.glob k x) := by
@@ -305,11 +282,8 @@ theorem lift (i : D) :
     change Codes L k (R.σ (R.e (P.carrier _ _ _ _))) _
     rw [carrier, sig]
     split
-    · rw [Fin.lastCases_castSucc]
-      exact R.codes_glob ..
-    · change Codes L k (R.σ (R.e 0)) _
-      rw [map_zero, map_zero]
-      exact codes_zero
+    · simp [Fin.lastCases_castSucc, R.codes_glob]
+    · simp [map_zero, codes_zero]
   · rw [Finset.sum_comm]
     refine codes_sum fun a => codes_sum fun j => ?_
     change Codes L k (_ * R.σ (R.e (P.win i).d * _)) _
@@ -353,7 +327,7 @@ theorem cost_full :
     (R.transcript R.full).cost = outer L.u (LocalModel.U L.B) R.raw := by
   have h := R.realizes_base.sup (Read.realizes_finset_sup
     (d := Finset.univ) (fun i _ => R.realizes_send i))
-  rw [transcript, h.cost, raw, Mux.raw, outer_mk]
+  rw [transcript, h.cost, raw, outer_mk]
   congr 1
   funext k
   rw [← add_assoc, add_comm (Body.tap ..), PowerPrice.Rig.absorb_tap]
@@ -379,8 +353,7 @@ private theorem at_target (s : J) :
   refine le_bot_iff.mp (Finset.sup_le fun i _ => Finset.sup_le fun j _ => ?_)
   split
   · refine Read.le_iff.mpr fun W x hx => (World.sees_read (R.sig_typed i)).mpr ⟨hx.assigns, ?_⟩
-    simp only [sig, ite_eq_right h]
-    exact W.has_const _ _
+    simp_all [sig, W.has_const]
   · exact le_rfl
 
 variable [Fintype J]
@@ -506,7 +479,8 @@ variable [Fintype J] [Fintype D] [Finite X] [Nonempty X]
 omit [Finite X] [Nonempty X] in
 theorem outer_backing [Costs] :
     outer L.u (LocalModel.U L.B) R.backing = R.pageBill + R.noiseBase.cost + R.excess := by
-  rw [backing, outer_mk, mk_add, mk_add,
+  unfold backing baseCost
+  rw [outer_mk, mk_add, mk_add,
     pageBill, noiseBase, Read.pi_cost, excess]
   rw [mk_const, map_sum, mk_sum, mk_sum]
   simp only [Read.raise_bot (R.level_nonneg _),
@@ -541,8 +515,7 @@ theorem cost_lower :
     (R.pages true).cost + R.noiseBase.cost + R.excess ≤ (R.transcript R.full).cost := by
   have h := R.padded_lower.trans R.padding
   rw [noise_full, ← add_assoc] at h
-  rw [← space_sub, ← add_sub_assoc, sub_le_iff_le_add]
-  exact h
+  rwa [← space_sub, ← add_sub_assoc, sub_le_iff_le_add]
 
 omit [Profiles] [Bose] in
 private theorem subBacking {G : Type} [AddCommGroup G] (p b e a z : G) :
@@ -554,21 +527,38 @@ theorem bracket_of_cost [Costs]
   · rw [← outer_le (v := LocalModel.U L.B), map_neg, map_sub, map_sub,
       outer_const, outer_const, ← h, R.outer_backing]
     refine le_trans ?_ (sub_le_sub (sub_le_sub R.cost_lower le_rfl) le_rfl)
-    rw [subBacking]
-    exact (abs_le.mp (R.pages_cost true)).1
+    simpa only [subBacking] using (abs_le.mp (R.pages_cost true)).1
   · rw [← outer_le (v := LocalModel.U L.B), map_sub, map_sub,
       outer_const, outer_const, ← h, R.outer_backing]
     refine le_trans (sub_le_sub (sub_le_sub R.cost_upper le_rfl) le_rfl) ?_
-    rw [subBacking]
-    exact (abs_le.mp (R.pages_cost false)).2
+    simpa only [subBacking] using (abs_le.mp (R.pages_cost false)).2
+
+/-- At large spacing, each bid is uniformly close to its baseline plus
+the live protocol price less the correction. -/
+public theorem _root_.OAI.NumberTheory.Beal.WindowPrice.Mux.near_bid
+    {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
+    [Costs] (P : Mux K A J D N) (e : K →+* F) (v : FinPlace K) (κ : ℝ)
+    {h : ℝ} (hh : 0 < h) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ T in atTop, ∀ (live : Bool) (L : ScaledModel v κ) (b : L.I → ℝ),
+      (∃ g > 0, ∀ k, L.b k = g * b k) →
+      ∀ a : Gauss.Arena F L.B, a.emb.comp e = L.emb →
+        (∀ k, a.Generic (L.lab k).toPriceAt) →
+        Near (P.bid h δ β live e L a b T - P.baseline h T L b)
+          ((if live then P.cost L δ else 0) - P.correction v κ β) ε := by
+  let S : Schedule P v κ := ⟨h,hh,δ,β⟩
+  have he : ∀ᶠ T in atTop, ∀ lower, S.error T lower ≤ ε / 2 :=
+    eventually_all.mpr fun l => (S.tends_error l).eventually (ge_mem_nhds (half_pos hε))
+  filter_upwards [S.eventually_ok, he,
+    Metric.tendsto_nhds.mp S.tends_adjustment _ (half_pos hε)]
+    with T hok he ha live L b hb a h₁ h₂
+  rw [Real.dist_eq] at ha
+  let R : S.Run T L :=
+    { ok := hok, live, b, scale := hb, F, e, σ := a.emb, emb := h₁,
+      z := fun k => PowerPrice.vars (P.Assign (b k)) a (PowerPrice.wt (P.score h T δ β) (L.b k))
+      av := fun k => PowerPrice.av_vars (h₂ k) _ }
+  unfold Mux.bid
+  simp_rw [PowerPrice.Rig.bid_eq _ (h₂ _)]
+  exact R.final_bound (R.bracket_of_cost R.cost_full) he ha.le
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux.Schedule.Run
-
-namespace OAI.NumberTheory.Beal.WindowPrice
-
-public theorem sensorFormula [Cone.Costs] [Bose] [Profiles] : SensorFormula := by
-  intro K _ _ X _ _ A J D _ _ N P
-  refine ⟨Mux.formula_limit ?_, P.bounded⟩
-  exact fun R => R.bracket_of_cost R.cost_full
-
-end OAI.NumberTheory.Beal.WindowPrice

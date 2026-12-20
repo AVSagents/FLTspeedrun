@@ -1,14 +1,10 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Segre.Roof
 public import OAI.NumberTheory.Beal.Angle
-public import OAI.NumberTheory.Beal.Profile.Band
-public import OAI.NumberTheory.Beal.Profile.Energy
+public import OAI.NumberTheory.Beal.Profile.ProductBinary
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
 
 open Cone Profile MeasureTheory Set
@@ -107,8 +103,7 @@ lemma Fits.energy (h : M.Fits g D t) (K : Sector)
   unfold F
   have hw0 : 0 ≤ r * w r := mul_nonneg hr.le (hw.le hr)
   rcases roof_choice M.h M.so r with he | ⟨j,he⟩
-  · rw [he]
-    linarith only [hw0,hn]
+  · nlinarith
   have hh : 2 * M.e j ≤ 2 * (M.gap j r₁ + M.gap j r₂) + r * w r := by
     rcases lt_or_ge (M.gap j r₁ + M.gap j r₂) (M.e j) with ha | ha
     · obtain ⟨hz',hr',he'⟩ := h x hx y hy z _ _ _ h₁ h₂ hr hadd hs j ha
@@ -147,8 +142,7 @@ lemma gain_ge (M : Mesh) (A : Band) (c : ℝ)
             unfold p
             rw [indicator_of_mem hr', load, ite_eq_left hj, ← div_eq_mul_inv]
             exact (le_div_iff₀ hr).mpr hc
-          · rw [indicator_of_notMem hr']
-            exact Finset.sum_nonneg fun i _ => hn i hr
+          · simp_all [Finset.sum_nonneg]
     _ = _ := by
         rw [integral_finsetSum _ (fun j _ => hp j)]
         simp only [p, integral_const_mul, gain, exposure]

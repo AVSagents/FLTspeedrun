@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Laplace
 public import Mathlib.Analysis.Calculus.LogDeriv
@@ -7,8 +7,7 @@ public import Mathlib.NumberTheory.Chebyshev
 
 /-! # Right half-plane ingredients for the zero-free strip -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open Complex Filter ArithmeticFunction Chebyshev
 open scoped ArithmeticFunction.Moebius
@@ -31,10 +30,8 @@ lemma growth_floorErr : Growth (fun x => A x - Real.exp x) 0 1 := by
   exact abs_le.mpr ⟨by linarith [Nat.lt_floor_add_one (Real.exp x)],
     by linarith [Nat.floor_le (Real.exp_pos x).le]⟩
 
-lemma A_series (hs : 1 < s.re) : LSeries 1 s = s * lap A s := by
-  have h := lseries_lap (fun _ => 1) (fun _ => zero_le_one) growth_A (by simp [A]) hs
-  simp only [ofReal_one] at h
-  exact h
+lemma A_series (hs : 1 < s.re) : LSeries 1 s = s * lap A s :=
+  lseries_lap (fun _ => 1) (fun _ => zero_le_one) growth_A (by simp [A]) hs
 
 /-- Pole-canceled zeta function from the partial sums. -/
 def F (s : ℂ) := s * (1 + (s-1) * lap (fun x => A x - Real.exp x) s)
@@ -54,15 +51,11 @@ lemma F_bound (hs : 1/2 ≤ s.re) : ‖F s‖ ≤ ‖s‖ * (1 + (‖s‖ + 1) *
       ((div_le_iff₀ (by linarith)).mpr (by linarith))
 
 lemma sub_one_ne (hs : 1 < s.re) : s-1 ≠ 0 := by
-  intro h
-  rw [sub_eq_zero.mp h,one_re] at hs
-  exact lt_irrefl _ hs
+  grind [one_re, lt_irrefl]
 
 lemma F_eq (hs : 1 < s.re) : F s = (s-1) * riemannZeta s := by
   rw [← LSeries_one_eq_riemannZeta hs, A_series hs, F, lap_sub_exp growth_A hs]
-  have := sub_one_ne hs
-  field_simp
-  ring
+  grind [sub_one_ne]
 
 lemma F_ne (hs : 1 < s.re) : F s ≠ 0 := by
   rw [F_eq hs]
@@ -89,11 +82,8 @@ lemma growth_psi : Growth (fun x => ψ (Real.exp x)) 1 (Real.log 4 + 4) := by
   rw [abs_of_nonneg (psi_nonneg _),one_mul]
   exact psi_le_const_mul_self (Real.exp_pos x).le
 
-lemma W_lap (hs : 1 < s.re) : W s = s * lap (fun x => ψ (Real.exp x)) s := by
-  apply lseries_lap _ (fun _ => vonMangoldt_nonneg) growth_psi _ hs
-  intro x
-  rw [psi, ← Finset.Icc_succ_left_eq_Ioc]
-  rfl
+lemma W_lap (hs : 1 < s.re) : W s = s * lap (fun x => ψ (Real.exp x)) s :=
+  lseries_lap _ (fun _ => vonMangoldt_nonneg) growth_psi (fun _ => rfl) hs
 
 def error (x : ℝ) := ψ (Real.exp x) - Real.exp x
 
@@ -107,9 +97,7 @@ lemma D_eq (hs : 1 < s.re) : D s = W s - 1/(s-1) - 1 := by rw [W_eq hs,D]; ring
 lemma D_lap (hs : 1 < s.re) : D s = s * lap error s := by
   unfold error
   rw [D_eq hs,W_lap hs,lap_sub_exp growth_psi hs]
-  have := sub_one_ne hs
-  field_simp
-  ring
+  grind [sub_one_ne]
 
 lemma D_diff (hs : 0 < s.re) (hne : F s ≠ 0) : DifferentiableAt ℂ D s := by
   have hd : DifferentiableOn ℂ F {s | 0 < s.re} :=
@@ -132,40 +120,36 @@ lemma term_re (g : ℕ → ℝ) (s : ℂ) (n : ℕ) :
       Real.exp_neg, mul_re,mul_im,ofReal_re,ofReal_im,zero_mul,zero_mul,sub_zero,add_zero]
     ring
 
-lemma norm_series_le (g : ℕ → ℝ) {f : ℕ → ℂ} (hfg : ∀ n, ‖f n‖ ≤ g n)
+/-- Bound a complex series by a nonnegative majorant on the real line,
+using the exponential growth estimate on its cumulative coefficients. -/
+lemma norm_series_le (hs : 1 < s.re) (hs₂ : s.re ≤ 2)
+    (g : ℕ → ℝ) {f : ℕ → ℂ} (hfg : ∀ n, ‖f n‖ ≤ g n)
     (hf : LSeriesSummable f s)
-    (hg : LSeriesSummable (fun n => (g n : ℂ)) s.re) :
-    ‖LSeries f s‖ ≤ ‖LSeries (fun n => (g n : ℂ)) s.re‖ := by
-  unfold LSeriesSummable at hf hg
-  unfold LSeries
-  refine ((norm_tsum_le_tsum_norm hf.norm).trans ?_).trans (re_le_norm _)
-  rw [re_tsum hg]
-  refine hf.norm.tsum_le_tsum (fun n => ?_) (reCLM.summable hg)
-  rw [term_re, LSeries.norm_term_eq]
-  simp only [ofReal_re,ofReal_im,mul_zero,Real.cos_zero,mul_one]
-  split
-  · exact le_rfl
-  · exact div_le_div_of_nonneg_right (hfg n) (by positivity)
-
-lemma W_bound (hs : 1 < s.re) :
-    ‖W s‖ ≤ s.re * ((Real.log 4 + 4) / (s.re - 1)) := by
-  have hs' : 1 < (s.re : ℂ).re := hs
-  have hw : ‖W s‖ ≤ ‖W s.re‖ :=
-    norm_series_le _ (fun n => by simp [abs_of_nonneg vonMangoldt_nonneg])
-      (LSeriesSummable_vonMangoldt hs) (LSeriesSummable_vonMangoldt hs')
-  rw [W_lap hs',norm_mul,norm_real,Real.norm_of_nonneg (by linarith)] at hw
-  exact hw.trans (mul_le_mul_of_nonneg_left (growth_psi.norm_lap hs') (by linarith))
+    (hg : LSeriesSummable (fun n => (g n : ℂ)) s.re)
+    {G : ℝ → ℝ} {C : ℝ} (hG : Growth G 1 C)
+    (he : LSeries (fun n => (g n : ℂ)) s.re = s.re * lap G s.re) :
+    ‖LSeries f s‖ ≤ 2 * C / (s.re - 1) := by
+  refine le_trans (b := ‖LSeries (fun n => (g n : ℂ)) s.re‖) ?_ ?_
+  · unfold LSeriesSummable at hf hg
+    unfold LSeries
+    refine ((norm_tsum_le_tsum_norm hf.norm).trans ?_).trans (re_le_norm _)
+    rw [re_tsum hg]
+    refine hf.norm.tsum_le_tsum (fun n => ?_) (reCLM.summable hg)
+    rw [term_re, LSeries.norm_term_eq]
+    simp only [ofReal_re,ofReal_im,mul_zero,Real.cos_zero,mul_one]
+    split
+    · exact le_rfl
+    · exact div_le_div_of_nonneg_right (hfg n) (by positivity)
+  rw [he,norm_mul,norm_real,Real.norm_of_nonneg (by linarith),mul_div_assoc]
+  exact mul_le_mul hs₂ (hG.norm_lap hs) (norm_nonneg _) (by norm_num)
 
 lemma D_bound (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : ‖D s‖ ≤ 20 / (s.re - 1) := by
   have hW : ‖W s‖ ≤ 16 / (s.re - 1) := by
-    refine (W_bound hs).trans ?_
-    rw [← mul_div_assoc]
-    apply div_le_div_of_nonneg_right _ (by linarith)
-    calc
-       _ ≤ 2 * 8 := mul_le_mul hs₂
-          (by linarith [Real.log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4)])
-          (by positivity) (by norm_num)
-       _ = _ := by norm_num
+    refine (norm_series_le hs hs₂ _ (fun n => by simp [abs_of_nonneg vonMangoldt_nonneg])
+      (LSeriesSummable_vonMangoldt hs) (LSeriesSummable_vonMangoldt hs)
+      growth_psi (W_lap hs)).trans ?_
+    exact div_le_div_of_nonneg_right (by
+      linarith [Real.log_le_sub_one_of_pos (by norm_num : (0:ℝ)<4)]) (by linarith)
   have h₁ : ‖1/(s-1)‖ ≤ 1 / (s.re - 1) := by
     rw [norm_div,norm_one]
     exact one_div_le_one_div_of_le (by linarith) (by simpa using re_le_norm (s-1))
@@ -180,23 +164,14 @@ lemma D_bound (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : ‖D s‖ ≤ 20 / (s.re - 
 lemma F_lower (hs : 1 < s.re) (hs₂ : s.re ≤ 2) :
     (s.re - 1)^2 ≤ 2 * ‖F s‖ := by
   let f (n : ℕ) := (μ n : ℂ)
-  have hs' : 1 < (s.re : ℂ).re := hs
-  have h : ‖LSeries f s‖ ≤ ‖LSeries 1 s.re‖ := by
-    have e : (fun _ : ℕ => ((1 : ℝ) : ℂ)) = 1 := by ext; simp
-    rw [← e]
-    refine norm_series_le _ (fun n => ?_) (LSeriesSummable_moebius_iff.mpr hs) ?_
-    · dsimp [f]
-      norm_cast
-      exact abs_moebius_le_one
-    · rw [e]
-      exact LSeriesSummable_one_iff.mpr hs'
   have hpos : 0 < s.re - 1 := sub_pos.mpr hs
   have h₂ : ‖LSeries f s‖ * (s.re-1) ≤ 2 := by
-    rw [← le_div_iff₀ hpos]
-    apply h.trans
-    rw [A_series hs',norm_mul,norm_real,Real.norm_of_nonneg (by linarith)]
-    simpa [div_eq_mul_inv] using
-      mul_le_mul hs₂ (growth_A.norm_lap hs') (norm_nonneg _) (by norm_num)
+    rw [← le_div_iff₀ hpos, ← mul_one (2:ℝ)]
+    refine norm_series_le hs hs₂ (fun _ => 1) ?_ (LSeriesSummable_moebius_iff.mpr hs)
+      (LSeriesSummable_one_iff.mpr hs) growth_A (A_series hs)
+    intro n
+    norm_cast
+    exact abs_moebius_le_one
   have he : F s * LSeries f s = s-1 := by
     rw [F_eq hs,← LSeries_one_eq_riemannZeta hs,mul_assoc]
     unfold f

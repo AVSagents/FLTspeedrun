@@ -6,7 +6,7 @@ Copyright (c) 2025 Stefan Kebekus. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Stefan Kebekus
 -/
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Analysis.Calculus.LogDeriv
 public import Mathlib.Analysis.Complex.BorelCaratheodory
@@ -91,12 +91,10 @@ lemma peel_bound (hR : 0 < R)
           fun w hw => mem_ball.mpr (by linarith [mem_ball.mp hw,dist_triangle w ρ c])
         refine norm_dslope_le_div_of_mapsTo_ball (hf.mono hsub) ?_ h
         intro w hw
-        rw [mem_closedBall,h0,dist_zero_right]
-        exact hb w (hsub hw)
+        simpa only [mem_closedBall,h0,dist_zero_right] using hb w (hsub hw)
       · rw [le_div_iff₀ (by positivity),mul_comm]
         refine (mul_le_mul_of_nonneg_right (not_lt.mp (mt mem_ball.mpr h)) (norm_nonneg _)).trans ?_
-        rw [← hn]
-        exact hb z hz
+        simpa only [← hn] using hb z hz
     _ ≤ m * ((R/4) * ‖dslope f ρ c‖) / (R/2) := by
       rw [hn,dist_comm]
       gcongr

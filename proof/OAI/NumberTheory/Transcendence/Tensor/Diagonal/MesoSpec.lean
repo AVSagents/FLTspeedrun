@@ -1,6 +1,6 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorSpec
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSL
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
@@ -15,8 +15,7 @@ with the test and key functions themselves of low bit complexity.
 
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 

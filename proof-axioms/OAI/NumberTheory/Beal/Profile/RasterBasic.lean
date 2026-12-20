@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 /-
 Compare Mathlib.MeasureTheory.Integral.Bochner.Basic.
 Integral monotonicity via almost-everywhere inequalities.
@@ -8,10 +8,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zhouhang Zhou, Yury Kudryashov, Sébastien Gouëzel, Rémy Degenne
 -/
 public import OAI.NumberTheory.Beal.Profile.Raster
-public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.G
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
@@ -61,8 +59,7 @@ lemma bend_sup (h k : ℝ) (f g : ℝ → ℝ) :
 
 lemma bend_shift (h k : ℝ) (f : ℝ → ℝ) (t : ℝ) :
     bend (h + t) k (fun r => f r + t) = fun r => bend h k f r + t := by
-  funext r; unfold bend
-  rw [add_sub_right_comm, max_add_add_right]
+  grind [add_sub_right_comm, max_add_add_right, bend]
 
 /-! ### Bose costs -/
 
@@ -256,7 +253,6 @@ lemma defect_q_tap (hs : 0 < s) (hh : a ≤ h) :
   rw [Probe.defect, q_floor hs.le hh, ← Probe.cap, cap_q hs]
   refine congrArg _ (cost_congr _ fun r _ => ?_)
   unfold line bend
-  rw [← max_sub_sub_right, ← max_sub_sub_right]
   grind
 
 end
@@ -277,9 +273,7 @@ lemma probe_ext {P R : Probe s I X}
 lemma pull_id (P : Probe s I X) (a : Plane) :
     P.pull a (fun i => AddMonoidHom.id (X i)) = P ⊔ Probe.tap a := by
   apply probe_ext
-  intro W x
-  rw [World.has_pull, World.has_sup]
-  exact and_comm
+  simp_all [World.has_pull, World.has_sup, and_comm]
 
 lemma pull_comp (P : Probe s I Z) (a : Plane) (g : ∀ i, Y i →+ Z i)
     (f : ∀ i, X i →+ Y i) (j : ∀ i, X i →+ Z i)

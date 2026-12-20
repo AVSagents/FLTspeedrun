@@ -1,26 +1,479 @@
-module -- Adapted probe calls for ShortFLT, based on OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.JetBounds.Frobenius
+public import OAI.NumberTheory.Beal.JetBounds.Gate
+public import OAI.NumberTheory.Beal.JetBounds.MarkerReadings
 public import OAI.NumberTheory.Beal.JetBounds.Separation
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Jets
-open ProbeCalculus Cone Filter NumberField
-open ProbeCalculus.BProbe
 
-open OAI.NumberTheory.Transcendence.Arith Profile
+open Cone ProbeCalculus Filter NumberField
+open ProbeCalculus.BProbe OAI.NumberTheory.Transcendence.Arith Profile
 
 variable {K : Type} [Field K] [NumberField K]
-variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
+
+/-- The embedding for markers that apply τ⁻¹. -/
+def emb (v : FinPlace K) (τ : Gal(K/ℚ)) : K →+* ℂ_[v.resPrime] :=
+  (algebraMap _ _).comp (v.embedding.comp τ.symm.toRingHom)
+
+theorem emb_apply (v : FinPlace K) (τ : Gal(K/ℚ)) (x : K) :
+    emb v τ x = v.embedding (τ⁻¹ x) := rfl
+
+variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ}
 variable {P : Prism v.resPrime K} {b : Budget v.resPrime}
+
+/-- Ghost windows on global literals are the ordinary windows at
+shifted frequencies. -/
+def Realized (F : Frame L.series P b) : Prop :=
+  ∀ {n : ℕ}, n ≤ b.shifts → ∀ (τ : Gal(K/ℚ)) (g : Strip b)
+    {W : World L.series} (c : Cut) (x : W.Val (fun _ => 𝓞 K)),
+    W.Typed c.I x → W.At 0 x →
+    (W.Has ((F.ghost (n, emb v τ) c.J g).raw.focus c.I 0)
+       (fun i w => F.literal i (modO _ (x i w))) ↔
+      L.RealizesProfile W c (fun r => g (r / (κ * v.resPrime.val ^ n))) (τ⁻¹ • x))
+
+/-- Realizations for a fixed place and prism. -/
+def Available (v : FinPlace K) (P : Prism v.resPrime K) : Prop :=
+  ∀ {κ : ℝ} (L : ScaledModel v κ), 0 < κ → ∀ b : Budget v.resPrime,
+    ∃ F : Frame L.series P b, Realized F
+
+/-- Lower jet interface. -/
+def Lower (K : Type) [Field K] [NumberField K] : Prop :=
+  ∀ v : FinPlace K, ∃ P, Available v P
+
+variable {W : World L.series}
 variable {T : Frame L.series P b} {x y : W.Val (fun _ => 𝓞 K)}
 
-variable {c : Cut} {I : Sector}
+/-! ## Choosing the budget -/
 
-variable [IsGalois ℚ K] [Profiles]
+theorem exists_budget (p : Nat.Primes) (E : ℝ) (s n : ℕ) :
+    ∃ b : Budget p, E ≤ b.energy ∧ s ≤ b.shifts ∧ n ≤ b.n := by
+  obtain ⟨d, hd⟩ := exists_nat_gt ((p.val:ℝ)^s * max E 1 / Real.log p.val)
+  let m := p.val^(d-1) * d.factorial
+  have hm : 0 < m := mul_pos (pow_pos p.prop.pos (d-1)) (Nat.factorial_pos d)
+  let l := 2+n+d
+  have hl : l ≤ m*l := Nat.le_mul_of_pos_left l hm
+  rw [div_lt_iff₀ (log_prime_pos p)] at hd
+  refine ⟨⟨max E 1, lt_max_of_lt_right one_pos, s, m*l, ?_,
+    d, ?_, hd.le, dvd_mul_right _ l⟩, le_max_left .., le_rfl, ?_⟩
+  all_goals exact le_trans (by dsimp [l]; omega) hl
+
+/-- Our interface with realized frames. -/
+structure Ready (T : Frame L.series P b) : Prop where
+  pos : 0 < κ
+  real : Realized T
+
+theorem available (h : Available v P) (L : ScaledModel v κ) (hk : 0 < κ)
+    (E : ℝ) (s n : ℕ) :
+    ∃ (b : Budget v.resPrime) (T : Frame L.series P b),
+      Ready T ∧ E ≤ b.energy ∧ s ≤ b.shifts ∧ n ≤ b.n := by
+  obtain ⟨b, he, hs, hn⟩ := exists_budget v.resPrime E s n
+  obtain ⟨T, r⟩ := h L hk b
+  exact ⟨b, T, ⟨hk, r⟩, he, hs, hn⟩
+
+/-! ## Embeddings -/
+
+theorem emb_norm (v : FinPlace K) (τ : Gal(K/ℚ)) (x : K) :
+    ‖emb v τ x‖ = v.abv (τ⁻¹ x) := by simp [emb_apply]
+
+theorem discr_norm (v : FinPlace K) :
+    ‖(discr K : ℂ_[v.resPrime])‖ = v.abv (discr K) := by
+  simpa using emb_norm v 1 (discr K)
+
+theorem emb_inj (v : FinPlace K) : Function.Injective (emb v) := by
+  intro σ τ h
+  rw [← inv_inj]
+  ext x
+  apply (emb v 1).injective
+  simpa [emb_apply] using DFunLike.congr_fun h x
+
+theorem emb_surj (v : FinPlace K) [IsGalois ℚ K] : Function.Surjective (emb v) := by
+  refine (Fintype.bijective_iff_injective_and_card (emb v)).mpr ⟨emb_inj v, ?_⟩ |>.surjective
+  rw [Embeddings.card, ← Nat.card_eq_fintype_card, IsGalois.card_aut_eq_finrank]
+
+/-! ## Global values -/
+
+variable {c : Cut}
+
+section
+variable {A : BProbe L.series c.J T.X}
+
+namespace Frame
+
+def global (T : Frame L.series P b) (i : L.ι) : 𝓞 K →+* T.X i :=
+  (T.literal i).comp (modO _)
+
+def push (T : Frame L.series P b) (W : World L.series) :
+    W.Val (fun _ => 𝓞 K) →+* W.Val T.X where
+  toFun x i w := T.global i (x i w)
+  map_zero' := funext fun i => funext fun _ => map_zero (T.global i)
+  map_one' := funext fun i => funext fun _ => map_one (T.global i)
+  map_mul' _ _ := funext fun i => funext fun _ => map_mul (T.global i) _ _
+  map_add' _ _ := funext fun i => funext fun _ => map_add (T.global i) _ _
+
+theorem push_smul (T : Frame L.series P b) (x : W.Val (fun _ => 𝓞 K)) (a : 𝓞 K) :
+    T.push W (a • x) = fun i w => T.global i a * T.push W x i w :=
+  funext fun i => funext fun _ => map_mul (T.global i) _ _
+
+theorem supply_smul (h : A.Stable) (hx : W.SuppliesAtCut c A (T.push W x)) (a : 𝓞 K) :
+    W.SuppliesAtCut c A (T.push W (a • x)) := by
+  rw [push_smul]
+  exact hx.mul_const h _
+
+theorem supply_star {a : 𝓞 K} (hx : W.SuppliesAtCut c (T.C.star (P.of a) A) (T.push W x)) :
+    W.SuppliesAtCut c A (T.push W (a • x)) := by
+  rw [push_smul]
+  exact hx.image.congr <| (T.compatible a).mono fun i hi =>
+    funext fun w => congrArg (· * T.push W x i w) hi
+
+theorem supply_exact {t : ℝ} (hc : A.Ceil t) (hx : W.HasTapMod c t 0 x) :
+    W.SuppliesAtCut c A (T.push W x) :=
+  (hx.send_exact (fun i => (T.global i).toAddMonoidHom)).mono (Probe.focus_mono c.le hc)
+
+theorem supply_lit (ht : W.Typed c.I x) (hf : W.At 0 x)
+    (hx : W.SuppliesAtCut c A (T.push W x)) :
+    W.SuppliesAtCut c (A.pull T.lit) (fun i w => modO _ (x i w)) :=
+  World.supplies_pull.mpr
+    ⟨World.supplies_bot.mpr (World.has_tap.mpr ⟨ht.map _, hf.map _⟩), hx⟩
+
+end Frame
+
+/-! ## Shifted frequencies -/
+
+def freq (v : FinPlace K) (κ : ℝ) (m : ℕ) : ℝ :=
+  κ * v.resPrime.val ^ m
+
+@[simp] theorem freq_zero : freq v κ 0 = κ := by simp [freq]
+
+theorem freq_pos (hk : 0 < κ) {m : ℕ} : 0 < freq v κ m :=
+  mul_pos hk (pow_pos (one_pos.trans (prime_gt _)) _)
+
+theorem scaled_win (hk : 0 < κ) (m : ℕ) (g : Strip b) :
+    Window 0 (fun r => g (r / freq v κ m)) := by
+  simpa only [div_eq_inv_mul] using g.win.dilate (inv_pos.mpr (freq_pos (v := v) (m := m) hk))
+
+namespace Ready
+
+variable (h : Ready T)
+variable {m : ℕ} {τ : Gal(K/ℚ)} {g : Strip b} {f : ℝ → ℝ}
+include h
+
+theorem iff_realizesProfile (hm : m ≤ b.shifts) (ht : W.Typed c.I x) (hf : W.At 0 x) :
+    W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) ↔
+      L.RealizesProfile W c (fun r => g (r / freq v κ m)) (τ⁻¹ • x) := by
+  rw [T.one_eq_ghost c.J (s := (m,_)) hm]
+  exact h.real hm τ g c x ht hf
+
+variable [Profiles]
+
+theorem of_realizesProfile (hm : m ≤ b.shifts) (hx : L.RealizesProfile W c f (τ⁻¹ • x))
+    (hw : Window 0 f)
+    (le : ∀ r, 0 < r → g r ≤ f (freq v κ m * r)) :
+    W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) := by
+  apply (h.iff_realizesProfile hm hx.untwist.1 hx.untwist.2).mpr
+  apply hx.mono hw.toRadial (scaled_win h.pos m g).toRadial
+  intro r hr
+  refine (le _ (div_pos hr (freq_pos h.pos))).trans ?_
+  rw [mul_div_cancel₀ _ (freq_pos h.pos).ne']
+
+theorem realizesProfile_iff (hm : m ≤ b.shifts) (τ : Gal(K/ℚ))
+    (hf : Window 0 f) (eq : ∀ r, 0 < r → g r = f (freq v κ m * r)) :
+    L.RealizesProfile W c f (τ⁻¹ • x) ↔ W.Typed c.I x ∧ W.At 0 x ∧
+      W.SuppliesAtCut c (T.jet c.J (m,emb v τ) 1 g) (T.push W x) := by
+  refine ⟨fun hx => ⟨hx.untwist.1, hx.untwist.2, h.of_realizesProfile hm hx hf
+    fun r hr => (eq r hr).le⟩, ?_⟩
+  rintro ⟨ht, ha, hx⟩
+  refine ((h.iff_realizesProfile hm ht ha).mp hx).mono
+    (scaled_win h.pos m g).toRadial hf.toRadial ?_
+  intro r hr
+  rw [eq _ (div_pos hr (freq_pos h.pos)), mul_div_cancel₀ _ (freq_pos h.pos).ne']
+
+end Ready
+
+end
+
+section
+variable {q t l u : ℝ} {D : Band} {a : Angle}
+
+namespace Strip
+
+section
+variable {p : Nat.Primes} {b : Budget p} {g f f' : Strip b}
+
+/-- Jet profile on a band through height t (at the given
+relative-to-absolute frequency conversion factor). -/
+def Wants (g : Strip b) (q : ℝ) (D : Band) (t : ℝ) : Prop :=
+  g.Ceil t ∧ ∀ r, 0 < r → q*r ∉ D → g r = 0
+
+theorem Wants.le (h : g.Wants q D t) (r : ℝ) (hr : 0 < r) : g r ≤ D.up 0 t (q*r) := by
+  by_cases hd : q*r ∈ D
+  · rw [D.up_of_mem _ _ hd]
+    exact (h.1 r hr).trans (le_max_right ..)
+  · rw [h.2 r hr hd, D.up_of_notMem _ _ hd]
+
+/-- Maximal leaf request, clipped to the budget. -/
+def leaf (b : Budget p) (hq : 0 < q) (a : Angle) (D : Band) (t : ℝ) : Strip b :=
+  clip b _ (((a.leaf D).window_up 0 t).dilate hq)
+
+theorem leaf_le (hq : 0 < q) (r : ℝ) (hr : 0 < r) :
+    leaf b hq a D t r ≤ (a.leaf D).up 0 t (q*r) := by
+  simp [leaf, clip_apply, hr]
+
+theorem ratio_pos (a : Angle) : 0 < (1-a.η)/2 := by linarith [a.small]
+
+def Lit (a : Angle) (f : Strip b) (q : ℝ) (D : Band) (t : ℝ) : Prop :=
+  ∀ {r r' : ℝ}, 0 < r → q*r ∈ D →
+    r' ∈ Set.Icc ((1-a.η)/2*r) ((1+a.η)/2*r) →
+    min (r * ((1-a.η)/2*t)) b.energy ≤ r' * f r'
+
+theorem lit_bot : Lit a (⊥ : Strip b) q D 0 := by
+  intro r r' _ _ _
+  simp
+
+theorem lit_leaf (hq : 0 < q) (ht : 0 ≤ t) :
+    Lit a (leaf b hq a D t) q D t := by
+  intro r r' hr hd h
+  have hr' := (mul_pos (ratio_pos a) hr).trans_le h.1
+  have hleaf : q*r' ∈ a.leaf D := by
+    constructor
+    · rw [Angle.leaf_lo]
+      exact (mul_le_mul_of_nonneg_left hd.1 (ratio_pos a).le).trans
+        ((mul_left_comm ..).trans_le (mul_le_mul_of_nonneg_left h.1 hq.le))
+    · rw [Angle.leaf_hi]
+      refine (mul_le_mul_of_nonneg_left h.2 hq.le).trans_lt ?_
+      simpa only [mul_left_comm] using mul_lt_mul_of_pos_left hd.2 (by linarith [a.pos])
+  rw [leaf, clip_apply hr', (a.leaf D).up_of_mem _ _ hleaf, max_eq_right ht,
+    mul_min_of_nonneg _ _ hr'.le, mul_div_cancel₀ _ hr'.ne',
+    mul_left_comm r, ← mul_assoc]
+  exact min_le_min (mul_le_mul_of_nonneg_right h.1 ht) le_rfl
+
+theorem Wants.gate (hg : g.Wants q D t) (ht : t ≤ (1-a.η)/2 * (l+u))
+    (hl : Lit a f q D l) (hu : Lit a f' q D u) :
+    Gate a f f' g := by
+  intro r₁ r₂ r hr _ h₁ h₂
+  have n₁ : 0 ≤ r₁ * f r₁ :=
+    mul_nonneg ((mul_pos (ratio_pos a) hr).trans_le h₁.1).le (f.nonneg _)
+  have n₂ : 0 ≤ r₂ * f' r₂ :=
+    mul_nonneg ((mul_pos (ratio_pos a) hr).trans_le h₂.1).le (f'.nonneg _)
+  by_cases hd : q*r ∈ D
+  · rcases min_le_iff.mp (hl hr hd h₁) with h | h
+    · rcases min_le_iff.mp (hu hr hd h₂) with h' | h'
+      · refine le_trans ?_ (add_le_add h h')
+        rw [← mul_add, ← mul_add]
+        exact mul_le_mul_of_nonneg_left ((hg.1 r hr).trans ht) hr.le
+      · exact (g.low hr).trans (h'.trans (le_add_of_nonneg_left n₁))
+    · exact (g.low hr).trans (h.trans (le_add_of_nonneg_right n₂))
+  · rw [hg.2 r hr hd, mul_zero]
+    exact add_nonneg n₁ n₂
+
+end
+end Strip
+
+namespace Ready
+
+variable [Profiles] (h : Ready T)
+variable {m : ℕ} {τ : Gal(K/ℚ)} {g : Strip b}
+
+include h
+
+theorem leaf {I : Sector} (hm : m ≤ b.shifts)
+    (hx : L.RealizesProfile W (.full I) ((a.leaf D).up 0 t) (τ⁻¹ • x)) :
+    W.Has (T.jet I (m,emb v τ) 1
+      (Strip.leaf b (freq_pos (v := v) (m := m) h.pos) a D t)).raw (T.push W x) :=
+  World.supplies_full.mp (h.of_realizesProfile hm hx ((a.leaf D).window_up ..) (Strip.leaf_le _))
+
+section
+variable (hm : m ≤ b.shifts)
+variable (hx : L.RealizesProfile W (.full a.left) ((a.leaf D).up 0 l) (τ⁻¹ • x))
+variable (hy : L.RealizesProfile W (.full a.right) ((a.leaf D).up 0 u) (τ⁻¹ • y))
+variable (hl : 0 ≤ l) (hu : 0 ≤ u) (hg : g.Wants (freq v κ m) D t)
+include hm hx hy hl hu hg
+
+theorem mul_one (ht : t ≤ (1-a.η)/2 * (l+u)) :
+    W.SuppliesAtCut a.cut (T.jet a.mid (m,emb v τ) 1 g) (T.push W (x*y)) := by
+  rw [map_mul]
+  refine T.gate_one (s := (m,_)) hm ?_ (h.leaf hm hx) (h.leaf hm hy)
+  exact hg.gate ht (Strip.lit_leaf _ hl) (Strip.lit_leaf _ hu)
+
+theorem mul_two (ht : t ≤ (1-a.η)/2 * min l u) :
+    W.SuppliesAtCut a.cut (T.jet a.mid (m,emb v τ) 2 g) (T.push W (x*y)) := by
+  rw [map_mul]
+  rw [mul_min_of_nonneg _ _ (Strip.ratio_pos a).le, le_min_iff] at ht
+  refine T.gate_two (s := (m,_)) hm ?_ ?_ (h.leaf hm hx) (h.leaf hm hy)
+  · refine hg.gate ?_ (Strip.lit_leaf _ hl) Strip.lit_bot
+    simpa using ht.1
+  · refine hg.gate ?_ Strip.lit_bot (Strip.lit_leaf _ hu)
+    simpa using ht.2
+
+end
+
+theorem feeds (hm : m ≤ b.shifts) {c : Cut} {s : OAI.NumberTheory.Beal.Slot K}
+    (hx : L.Feeds W c s t x) (hg : g.Wants (freq v κ m) s.band t) :
+    W.SuppliesAtCut c (T.jet c.J (m,emb v s.σ) 2 g) (T.push W x) := by
+  induction hx with
+  | exact hx => exact Frame.supply_exact (T.ceil_jet _ _ _ hg.1) hx
+  | add _ _ ih jh => rw [map_add]; exact (ih hg).add (jh hg)
+  | smul _ z ih => exact Frame.supply_smul (T.stable_jet _ _ _ _) (ih hg) z
+  | @mul a s t u x y ht hx hy =>
+    have hu : 0 ≤ u := le_trans (mul_nonneg (by norm_num) hg.1.nonneg) ht
+    apply h.mul_two hm hx hy hu hu hg
+    rw [min_self]
+    refine le_trans ?_ (mul_le_mul_of_nonneg_right
+      (by linarith [a.small] : (1:ℝ)/4 ≤ _) hu)
+    linarith
+
+end Ready
+
+end
+
+/-! ## Frobenius shift -/
+
+variable {f : ℝ → ℝ}
+
+theorem supply_of_cool {A B : BProbe L.series c.J T.X} {t : ℝ}
+    (ht : 0 ≤ t) (basal : W.HasTapMod c t 0 x)
+    (hx : W.SuppliesAtCut c B (T.push W x)) (hle : A.cool t ≤ B.cool t) :
+    W.SuppliesAtCut c A (T.push W x) := by
+  have h : A.raw ⊔ Probe.tap (up t) ≤ B.raw ⊔ Probe.tap (up t) := by
+    rwa [← shift_cool A ht, ← shift_cool B ht, Probe.shift_le_shift_iff]
+  refine World.Has.mono ?_ (Probe.focus_mono c.le (le_sup_left.trans h))
+  rw [Probe.focus_sup _ _ _ c.le, World.has_sup]
+  exact ⟨hx, basal.send_exact (fun i => (T.global i).toAddMonoidHom)⟩
+
+theorem frame_one (av : Available v P) (L : ScaledModel v κ) (hk : 0 < κ) (hf : Window 0 f) :
+    ∃ (b : Budget v.resPrime) (T : Frame L.series P b) (g : Strip b),
+      Ready T ∧ 1 ≤ b.shifts ∧ ∀ r, 0 < r → g r = f (freq v κ 1 * r) := by
+  have w := hf.dilate (freq_pos (v := v) (m := 1) hk)
+  obtain ⟨M, hM⟩ := w.bdd
+  obtain ⟨_, u, hp, hu, high⟩ := w.band.compactRange
+  obtain ⟨b, T, hr, he, hs, _⟩ := available av L hk (u*M) 1 0
+  refine ⟨b, T, Strip.clip b _ w, hr, hs, fun r h => Strip.clip_of_low h ?_⟩
+  by_cases hn : f (freq v κ 1 * r) = 0
+  · rw [hn, mul_zero]
+    exact b.pos.le
+  exact (mul_le_mul (high ⟨h, hn⟩).2 (hM _ h) (w.le h) (hp.trans hu).le).trans he
+
+theorem freq_step (v : FinPlace K) (κ r : ℝ) :
+    v.resPrime.val * (freq v κ 0 * r) = freq v κ 1 * r := by
+  grind [freq, pow_one]
+
+theorem step_threshold {r d C : ℝ} (hk : 0 < κ)
+    (h : freq v κ 1 * r * d ≤ κ * C) : r * d ≤ C / v.resPrime.val := by
+  rw [le_div_iff₀' (one_pos.trans (prime_gt _))]
+  apply le_of_mul_le_mul_left _ hk
+  rwa [freq, pow_one, mul_assoc, mul_assoc] at h
+
+variable [IsGalois ℚ K]
+
+/-- Twisting the slot to multiply frequency by p. -/
+def twist (v : FinPlace K) (τ : Gal(K/ℚ)) : Gal(K/ℚ) :=
+  τ * (frob v)⁻¹
+
+theorem twist_spec (v : FinPlace K) (τ : Gal(K/ℚ)) (x : 𝓞 K) :
+    ‖emb v (twist v τ) x - emb v τ x ^ v.resPrime.val‖ < 1 := by
+  let y := τ⁻¹ • x
+  let z := (frob v) y - (y:K)^v.resPrime.val
+  have he : emb v (twist v τ) x - emb v τ x ^ v.resPrime.val = emb v 1 z := by
+    rw [map_sub, map_pow]
+    simp [twist, y, emb_apply]
+    rfl
+  rw [he, emb_norm, inv_one, AlgEquiv.one_apply]
+  exact frob_spec v y
+
+namespace Frame
+
+variable (T)
+
+/-- Contact with the next-shift slot moves its first jet inside
+this slot's j-jet, under a j-fold energy bound. -/
+theorem jet_twist (hu : v.abv (discr K) = 1) (hs : 1 ≤ b.shifts)
+    (I : Sector) (τ : Gal(K/ℚ)) {j : ℕ} (hj : j ≤ 2) {g : Strip b}
+    (low : g.Low (j * threshold v.resPrime 1)) :
+    T.jet I (1,emb v (twist v τ)) 1 g ≤ T.jet I (0,emb v τ) j g := by
+  let s : Slot v.resPrime K := (1,emb v (twist v τ))
+  let t : Slot v.resPrime K := (0,emb v τ)
+  have hw : P.w s (P.eta t) = threshold v.resPrime 1 := by
+    have he : ‖P.ev s (P.eta t)‖ = ‖(v.resPrime.val : ℂ_[v.resPrime])‖ :=
+      P.contact_frob ((discr_norm v).trans hu) 0 _ _ (twist_spec v τ)
+    rw [Prism.w, he, cp_norm_p, Real.log_inv, neg_neg]
+    rfl
+  have hn : P.ev s (P.eta t ^ j) ≠ 0 := by
+    rw [map_pow]
+    exact pow_ne_zero _ (P.ev_eta_ne (by simp [s, t]))
+  change T.jet I s 1 g ≤ T.jet I t j g
+  rw [T.jet_eq_ker I (s := t) (Nat.zero_le _) hj]
+  refine T.C.le_ker.mpr ⟨T.jet_le _ _ _ _, ?_⟩
+  rw [T.one_scalar I (s := s) hs hn, P.w_pow, hw, Strip.tilt_eq_bot low, jet_bot]
+
+end Frame
+
+variable [Profiles]
+
+theorem realizesProfile_frob_iff (lower : Lower K) (hk : 0 < κ) (hu : v.abv (discr K) = 1)
+    (hf : Window 0 f) (low : ∀ r, 0 < r → r * f r ≤ κ * Real.log v.resPrime.val) :
+    L.RealizesProfile W c (fun r => f (v.resPrime.val * r)) x ↔
+        L.RealizesProfile W c f (frob v • x) := by
+  obtain ⟨P, av⟩ := lower v
+  obtain ⟨b, T, g, h, hs, hg⟩ := frame_one av L hk hf
+  have he : T.jet c.J (1,emb v (twist v 1)) 1 g = T.jet c.J (0,emb v 1) 1 g := by
+    refine eq_of_cap_le (T.jet_twist hu hs c.J 1 (by decide) ?_) ?_
+    · intro r hr
+      rw [hg _ hr, Nat.cast_one, one_mul, threshold, pow_one]
+      exact step_threshold hk (low _ (mul_pos (freq_pos hk) hr))
+    · rw [T.cap_one c.J (s := (0,_)) (Nat.zero_le _), T.cap_one c.J (s := (1,_)) hs]
+  have h₀ := h.realizesProfile_iff (c := c) (x := x) (g := g) (Nat.zero_le _) 1
+    (hf.dilate (one_pos.trans (prime_gt v.resPrime)))
+    (by intro r hr; rw [freq_step, hg _ hr])
+  rw [inv_one, one_smul] at h₀
+  rw [show frob v = (twist v 1)⁻¹ by simp [twist],
+    h₀, h.realizesProfile_iff hs (twist v 1) hf hg, he]
+
+theorem feeds_frob (lower : Lower K) (hk : 0 < κ) (hu : v.abv (discr K) = 1)
+    (hf : Window 0 f) {s : OAI.NumberTheory.Beal.Slot K} {a t : ℝ} (ha : 0 ≤ a) (ht : a ≤ t)
+    (low : ∀ r, 0 < r → r * (f r - a) ≤ κ * (2 * Real.log v.resPrime.val))
+    (le : ∀ r, 0 < r → f (v.resPrime.val * r) ≤ s.band.up a t r)
+    (hx : L.Feeds W c s t x) (basal : W.HasTapMod c a 0 x) :
+    L.RealizesProfile W c f (frob v • s.σ⁻¹ • x) := by
+  obtain ⟨P, av⟩ := lower v
+  obtain ⟨b, T, g, h, hs, hg⟩ := frame_one av L hk hf
+  have gl (r) (hr : 0 < r) : g r ≤ s.band.up a t (κ*r) := by
+    rw [hg r hr, ← freq_step, freq_zero]
+    exact le _ (mul_pos hk hr)
+  let D := s.band.scale _ (inv_pos.mpr hk)
+  have d (r) : r ∈ D ↔ κ*r ∈ s.band := by
+    rw [Band.mem_scale, div_inv_eq_mul, mul_comm]
+  have hw : (g.cut D).Wants (freq v κ 0) s.band t := by
+    rw [freq_zero]
+    refine ⟨fun r hr => ?_, fun r _ hd => g.cut_on D (mt (d r).mp hd)⟩
+    by_cases hd : r ∈ D
+    · rw [g.cut_of_mem hd]
+      exact (gl r hr).trans_eq (by rw [s.band.up_of_mem _ _ ((d r).mp hd), max_eq_right ht])
+    · rw [g.cut_on D hd]
+      exact ha.trans ht
+  have eq : (g.cut D).cool a = g.cool a := by
+    refine Strip.ext_pos fun r hr => ?_
+    rw [Strip.cool_apply _ ha, Strip.cool_apply _ ha]
+    by_cases hd : r ∈ D
+    · rw [g.cut_of_mem hd]
+    · have := gl r hr
+      rw [s.band.up_of_notMem _ _ (mt (d r).mpr hd)] at this
+      rw [max_eq_left (sub_nonpos.mpr this), g.cut_on D hd, max_eq_left (sub_nonpos.mpr ha)]
+  rw [← mul_smul, show frob v * s.σ⁻¹ = (twist v s.σ)⁻¹ by simp [twist],
+    h.realizesProfile_iff hs _ hf hg]
+  refine ⟨basal.typed, basal.floor,
+    supply_of_cool ha basal (h.feeds (Nat.zero_le _) hx hw) ?_⟩
+  rw [T.jet_cool _ _ _ _ ha, T.jet_cool _ _ _ _ ha, eq]
+  refine T.jet_twist hu hs _ _ le_rfl ?_
+  intro r hr
+  rw [g.cool_apply ha, mul_max_of_nonneg _ _ hr.le, mul_zero, Nat.cast_ofNat]
+  refine max_le (mul_pos (by norm_num) (threshold_pos ..)).le ?_
+  rw [hg _ hr, threshold, pow_one, ← mul_div_assoc]
+  exact step_threshold hk (low _ (mul_pos (freq_pos hk) hr))
+
+/-! ## Covering a period -/
+
+variable {I : Sector}
 
 /-- All conjugates, at an iterated shift. -/
 theorem realizesProfile_iter (lower : Lower K) (hk : 0 < κ) (hu : v.abv (discr K) = 1)

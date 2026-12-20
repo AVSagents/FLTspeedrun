@@ -1,12 +1,10 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Asymptotic.Iteration
 public import OAI.NumberTheory.Beal.LocalModel
-public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 public import OAI.SetTheory.CountableIncompleteness
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open NumberField OAI.NumberTheory.Transcendence.Arith Filter Topology
 
@@ -60,8 +58,7 @@ theorem eventually_iff {P : L.ι → Prop} :
 
 theorem eventually_fst {P : L.I → Prop} :
     (∀ᶠ j in L.U.toFilter, P j.1) ↔ (∀ᶠ i in L.u, P i) := by
-  rw [L.eventually_iff]
-  simp
+  simp [L.eventually_iff]
 
 theorem tendsto_fst : Tendsto Prod.fst L.U.toFilter L.u.toFilter :=
   fun _ => L.eventually_fst.mpr

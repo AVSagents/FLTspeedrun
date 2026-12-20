@@ -1,3 +1,4 @@
+-- Revised for ShortFLT7, adapted from OpenAI.
 /-
 Compare Mathlib.FieldTheory.Finite.Trace.
 The Fact instance.
@@ -8,12 +9,12 @@ Authors: Michael Stoll
 -/
 module
 
-public import OAI.NumberTheory.Beal.Segre.Laws
-public import OAI.NumberTheory.Beal.WindowPrice.System
-public import OAI.NumberTheory.Beal.Profile.Rules
-public import OAI.NumberTheory.Beal.Degree.DegreeBound
+public import OAI.NumberTheory.Beal.Segre.Twin
+public import OAI.NumberTheory.Beal.WindowPrice.Recession
+public import OAI.NumberTheory.Beal.Profile.Existence
+public import OAI.NumberTheory.Beal.Degree.Rear
 import OAI.NumberTheory.Beal.Segre.Thermal
-import OAI.NumberTheory.Beal.Segre.Read
+import OAI.NumberTheory.Beal.Segre.Twin
 import OAI.NumberTheory.Transcendence.Arith.Place.Below
 
 noncomputable section

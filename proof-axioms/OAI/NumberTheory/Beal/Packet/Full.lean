@@ -1,12 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.Packet
 open NumberField Cone ProbeCalculus
 

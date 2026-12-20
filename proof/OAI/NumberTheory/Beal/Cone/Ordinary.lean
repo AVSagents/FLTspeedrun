@@ -1,10 +1,9 @@
-module
-public import OAI.NumberTheory.Beal.Cone.Batch
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Cone.Convexity
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Convex
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone.Proof
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor

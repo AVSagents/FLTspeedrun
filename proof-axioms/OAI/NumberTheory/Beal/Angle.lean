@@ -1,8 +1,7 @@
-module
-public import OAI.NumberTheory.Beal.Cone.Sector
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Cone.Geometry
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal
 open Cone

@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Rate.Ladder
 
@@ -87,8 +87,7 @@ theorem addMixed_B (s : Rate) (i j : ℤ) : B s (L s i + -L s j) (addMixed i j) 
   · next h =>
       have h₁ := (L_strictMono s).monotone (show i ≤ j-1 by omega)
       have h₂ := L_gap s (show j-1 < j by omega)
-      simp only [B]
-      linarith
+      grind [B]
   split
   · exact add_le_of_nonpos_right (neg_nonpos.mpr (L_pos ..).le)
   · rw [show i = j by omega, add_neg_cancel]
@@ -144,11 +143,11 @@ def mulNN (lx ux uy : U) : U :=
   else match uy with
     | any => any
     | pos j => match ux with
-      | pos i => pos (plus i j)
+      | pos i => pos (i+j)
       | _ => any
     | zero => zero
     | neg j => match lx with
-      | neg i => neg (-plus (-i) (-j))
+      | neg i => neg (i+j)
       | _ => zero
 
 theorem mulNN_B {lx ux uy : U} (hx : 0 ≤ x)
@@ -165,7 +164,7 @@ theorem mulNN_B {lx ux uy : U} (hx : 0 ≤ x)
     cases ux
     case pos i =>
       exact ((mul_le_mul_of_nonneg_left v hx).trans
-        (mul_le_mul_of_nonneg_right u (L_pos ..).le)).trans (L_mul ..)
+        (mul_le_mul_of_nonneg_right u (L_pos ..).le)).trans (L_add s _ _).ge
     all_goals trivial
   case zero => exact mul_nonpos_of_nonneg_of_nonpos hx v
   case neg j =>
@@ -175,7 +174,7 @@ theorem mulNN_B {lx ux uy : U} (hx : 0 ≤ x)
     case neg i =>
       have hi : L s i ≤ x := neg_le_neg_iff.mp l
       rw [mul_neg] at h
-      exact h.trans (neg_le_neg ((L_mul_lower s i j).trans
+      exact h.trans (neg_le_neg ((L_add s i j).le.trans
         (mul_le_mul_of_nonneg_right hi hj.le)))
     all_goals exact h.trans (mul_nonpos_of_nonneg_of_nonpos hx (neg_nonpos.mpr hj.le))
 
@@ -248,148 +247,6 @@ def negative (u : U) : Bool :=
 theorem B.negative (hx : u.B s x) (h : u.negative) : x < 0 := by
   cases u <;> simp [U.negative] at h
   exact lt_of_le_of_lt hx (neg_neg_of_pos (L_pos ..))
-
-def sqrtU : U → U
-  | any => any
-  | pos i => pos (half i)
-  | _ => zero
-
-def sqrtL : U → U
-  | neg i => neg (-half (-i))
-  | _ => zero
-
-theorem B.sqrtU (hx : u.B s x) : u.sqrtU.B s (√x) := by
-  cases u
-  case any => trivial
-  case pos i => exact (sqrt_le_sqrt hx).trans (L_sqrt ..)
-  case zero => exact (sqrt_eq_zero_of_nonpos hx).le
-  case neg i =>
-    simp only [B] at hx
-    exact (sqrt_eq_zero_of_nonpos (hx.trans (neg_nonpos.mpr (L_pos ..).le))).le
-
-theorem B.sqrtL (hx : u.B s (-x)) : u.sqrtL.B s (-√x) := by
-  cases u
-  case neg i =>
-    exact neg_le_neg ((L_sqrt_lower ..).trans (sqrt_le_sqrt (neg_le_neg_iff.mp hx)))
-  all_goals exact neg_nonpos.mpr (sqrt_nonneg _)
-
-def expU : U → U
-  | any => any
-  | pos i => pos (if 0 < i then i+cap else 1)
-  | zero => pos 0
-  | neg i => pos (if 0 < i then -(i+cap) else 0)
-
-/-- A lower bound supplied on x encoded as an upper bound on −x.
-Reuse expU(-x) via inversion. -/
-def expL (u : U) : U :=
-  match u.expU with
-  | pos i => neg (-i)
-  | _ => zero
-
-theorem B.expU (hx : u.B s x) : u.expU.B s (exp x) := by
-  cases u
-  case any => trivial
-  case pos i =>
-    simp only [U.expU, B]
-    split
-    · next h => rw [← L_exp s h]; exact exp_le_exp.mpr hx
-    next h =>
-      have hi : L s i ≤ 1 := (L_zero s) ▸ (L_strictMono s).monotone (le_of_not_gt h)
-      -- Prefer inequality via log instead of numerical exp(1).
-      rw [← le_log_iff_exp_le (L_pos ..)]
-      exact le_trans hx (hi.trans (L_log_big s zero_lt_one))
-  case zero =>
-    simp only [U.expU, B, L_zero]
-    exact exp_le_one_iff.mpr hx
-  case neg i =>
-    simp only [U.expU, B] at *
-    split
-    · next h =>
-        rw [L_neg, ← L_exp s h, ← exp_neg]
-        exact exp_le_exp.mpr hx
-    rw [L_zero]
-    exact exp_le_one_iff.mpr (hx.trans (neg_nonpos.mpr (L_pos ..).le))
-
-theorem B.expL (hx : u.B s (-x)) : u.expL.B s (-exp x) := by
-  have h := hx.expU
-  unfold U.expL
-  generalize u.expU = v at *
-  cases v
-  case pos i =>
-    have he := inv_anti₀ (exp_pos _) (show exp (-x) ≤ L s i from h)
-    rw [exp_neg, inv_inv] at he
-    simpa only [B, L_neg] using neg_le_neg he
-  all_goals exact neg_nonpos.mpr (exp_pos _).le
-
-/-- Upper bound of log(L i). -/
-def logPos (i : ℤ) : U :=
-  if cap < i then pos (i-cap)
-  else if cap < -i then neg (-i-cap)
-  else if i < 0 then neg 0
-  else if 0 < i then pos 1
-  else zero
-
-theorem logPos_B (s : Rate) (i : ℤ) : (logPos i).B s (log (L s i)) := by
-  unfold logPos
-  split
-  · next h => exact (L_log s h).le
-  split
-  · next h =>
-      simp only [B, ← L_log s h, L_log_neg, neg_neg, le_refl]
-  split
-  · next h =>
-      have ht := L_log_big s (neg_pos.mpr h)
-      rw [L_log_neg] at ht
-      simpa only [B, L_zero, neg_neg] using neg_le_neg ht
-  split
-  · exact L_log_core s (by omega)
-  rw [show i = 0 by omega, L_zero, log_one]
-  exact le_refl _
-
-def logU (l u : U) : U :=
-  match u with
-  | any => any
-  | pos i => if l.negative then logPos i else (logPos i).max zero
-  | _ => zero
-
-def logL (l u : U) : U :=
-  match l with
-  | neg i => logPos (-i)
-  | _ => if u.le zero then zero else any
-
-theorem logU_B {l u : U} (h0 : 0 ≤ x) (hl : l.B s (-x)) (hu : u.B s x) :
-    (logU l u).B s (log x) := by
-  cases u
-  case any => trivial
-  case zero => rw [le_antisymm hu h0, log_zero]; exact le_refl _
-  case neg i => exact (not_le.mpr (hu.negative rfl) h0).elim
-  case pos i =>
-    simp only [logU]
-    split
-    · next h =>
-        have hx : 0 < x := neg_neg_iff_pos.mp (hl.negative h)
-        exact (logPos_B s i).mono (log_le_log hx hu)
-    rcases h0.eq_or_lt with h0|h0
-    · apply B.max_right
-      rw [← h0, log_zero]
-      exact le_refl _
-    exact ((logPos_B s i).mono (log_le_log h0 hu)).max_left
-
-theorem logL_B {l u : U} (h0 : 0 ≤ x) (hl : l.B s (-x)) (hu : u.B s x) :
-    (logL l u).B s (-log x) := by
-  unfold logL
-  cases l
-  case neg i =>
-    have h := neg_le_neg (log_le_log (L_pos ..) (neg_le_neg_iff.mp hl))
-    rw [← L_log_neg] at h
-    exact (logPos_B s (-i)).mono h
-  all_goals
-    dsimp only
-    split
-    · next h =>
-        rw [le_antisymm (hu.weaken h) h0, log_zero, neg_zero]
-        exact le_refl _
-    trivial
 
 end U
 end

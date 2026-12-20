@@ -1,12 +1,8 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Transcendence.Arith.Gauge.NFLaws
-public import OAI.NumberTheory.Transcendence.Arith.Place.Product
-import OAI.NumberTheory.Transcendence.Arith.Gauge.Minkowski
-import Mathlib.LinearAlgebra.FreeModule.ModN
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Transcendence.Arith.Gauge.Minkowski
 import OAI.NumberTheory.Transcendence.Arith.Place.Approx
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
 
@@ -87,8 +83,7 @@ private lemma pivot (a b : Row K)
   let d := (x 1 - z * x 0) / t
   let c := (x 0 - d * b 0) / a 0
   have hd' : v.abv d ≤ 1 := by
-    rw [map_div₀, div_le_one (v.abv.pos ht')]
-    exact hy
+    rwa [map_div₀, div_le_one (v.abv.pos ht')]
   have hc : v.abv c ≤ 1 := by
     rw [map_div₀, div_le_one (v.abv.pos h), sub_eq_add_neg]
     refine (v.isNonarchimedean ..).trans (max_le hx ?_)
@@ -101,8 +96,7 @@ private lemma pivot (a b : Row K)
   funext i
   change x i = c * a i + d * b i
   fin_cases i
-  · change x 0 = c * a 0 + d * b 0
-    rw [e, sub_add_cancel]
+  · grind
   · change x 1 = c * a 1 + d * b 1
     linear_combination c * g - z * e - f
 
@@ -164,64 +158,12 @@ private lemma triangle (hd : B.UnitDet v) {E : ℝ}
   have hq := pos_of_mul_pos_right hlt (v.abv.nonneg _)
   refine ⟨log (v.abv l), log (v.abv t), z, fun h h' => (hs ⟨h,h'⟩).elim, ?_,
     ⟨l, (exp_log hp).symm⟩, ⟨t, (exp_log hq).symm⟩, by rwa [exp_log hp, exp_log hq]⟩
-  rw [← sub_le_iff_le_add, ← exp_le_exp, exp_add, exp_log hp, exp_log hq, ← map_mul, e]
-  exact hD'
+  rwa [← sub_le_iff_le_add, ← exp_le_exp, exp_add, exp_log hp, exp_log hq, ← map_mul, e]
 
 /-!
-## Returning from a large box to a small one
-
-Two rows in the same class modulo N in their integral span differ by N times
-a row satisfying all the finite-place constraints. At infinity we gain N.
+After triangularization, scale the two coordinates separately. An integral
+basis grid trades excess accuracy on the first coordinate for accuracy on the second.
 -/
-
-private lemma collision {ι : Type} [Fintype ι] (f : ι → Row K)
-    (hf : Function.Injective f) {N : ℕ} (hN : 0 < N)
-    (hc : N ^ (2 * finrank ℚ K) < Fintype.card ι)
-    {F : FinPlace K → Box K} (hfin : ∀ i v, (F v).Contains v (f i))
-    {R : ℝ} (hinf : ∀ i (w : InfinitePlace K) j, w (f i j) ≤ N * exp R) :
-    ∃ x : Row K, x ≠ 0 ∧ (∀ v, (F v).Contains v x) ∧
-      ∀ (w : InfinitePlace K) j, w (x j) ≤ 2 * exp R := by
-  let M := Submodule.span ℤ (Set.range f)
-  have : Module.Finite ℤ M := Module.Finite.span_of_finite ℤ (Set.finite_range f)
-  have : Module.Free ℤ M := by infer_instance
-  have : NeZero N := ⟨hN.ne'⟩
-  have hr : finrank ℤ M ≤ 2 * finrank ℚ K := by
-    have h := (Module.finBasis ℤ M).linearIndependent.map' M.subtype
-      (LinearMap.ker_eq_bot.mpr M.subtype_injective)
-    simpa [Row, Module.finrank_pi_fintype] using
-      ((LinearIndependent.iff_fractionRing ℤ ℚ).mp h).fintype_card_le_finrank
-  let g (i) : M := ⟨_, Submodule.subset_span (Set.mem_range_self (f := f) i)⟩
-  have hbad : ¬ Function.Injective (fun i => ModN.mkQ N (g i)) := by
-    intro hi
-    have h := Nat.card_le_card_of_injective _ hi
-    rw [ModN.natCard_eq, Nat.card_eq_fintype_card] at h
-    exact hc.not_ge (h.trans (Nat.pow_le_pow_right hN hr))
-  obtain ⟨i, j, he, hij⟩ := Function.not_injective_iff.mp hbad
-  obtain ⟨z,hz⟩ := (Submodule.Quotient.eq _).mp he
-  have e : (N : K) • z.val = f i - f j := by
-    rw [← Int.cast_natCast, Int.cast_smul_eq_zsmul]
-    exact congrArg Subtype.val hz
-  refine ⟨z, fun h => hij <| hf <| sub_eq_zero.mp (e.symm.trans (by rw [h, smul_zero])),
-    fun v => ?_, fun w k => ?_⟩
-  · let S := AddSubgroup.ofSub {x | (F v).Contains v x} ⟨_, hfin i v⟩ (by
-      rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩
-      refine ⟨a-b, fun t => ?_, ?_⟩
-      · rw [Pi.sub_apply, sub_eq_add_neg]
-        exact (v.isNonarchimedean ..).trans (max_le (ha t) ((map_neg_eq_map ..).trans_le (hb t)))
-      · simp_rw [Pi.sub_apply, sub_smul, Finset.sum_sub_distrib, sub_eq_add_neg])
-    have h : M ≤ S.toIntSubmodule := Submodule.span_le.mpr (by
-      rintro _ ⟨k,rfl⟩
-      exact hfin k v)
-    exact h z.prop
-  · apply le_of_mul_le_mul_left _ (Nat.cast_pos.mpr hN : 0 < (N : ℝ))
-    change ↑N * w.1 _ ≤ _
-    have hcast : w.1 (N : K) = (N : ℝ) := w.map_natCast N
-    nth_rw 1 [← hcast]
-    rw [← map_mul, show (N : K) * z.val k = f i k - f j k by exact congrFun e k,
-      sub_eq_add_neg]
-    exact (w.1.add_le ..).trans (by
-      rw [map_neg_eq_map, two_mul, mul_add]
-      exact add_le_add (hinf ..) (hinf ..))
 
 /-- Minkowski bound.
 
@@ -241,7 +183,7 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
   let E (v : FinPlace K) := if v ∈ A then log v.step else 0
   have hE : ∀ᶠ v in cofinite, E v = 0 :=
       hA.eventually_cofinite_notMem.mono fun _ h => ite_eq_right h
-  refine ⟨log 2 + (fieldLoss K + mean (away E)), ?_⟩
+  refine ⟨log 2 + |spanLoss K| - spanLoss K + fieldLoss K + mean (away E), ?_⟩
   intro F hc hd he r m hm hf hi
   choose l t z hs hv hl ht hbox using fun v => triangle (F v) v (hd v) (E := E v) (by
     by_cases h : v ∈ A
@@ -256,51 +198,44 @@ lemma minkowski (A : Set (FinPlace K)) (hA : A.Finite) :
     rintro (v|v)
     · simpa [away] using hi v
     · exact (hf v).trans (hv v)
-  let R := fieldLoss K + mean (away E) - m / 2
-  obtain ⟨N, hN, h⟩ := ((eventually_gt_atTop (0:ℕ)).and
-    ((tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).eventually
-      (eventually_ge_atTop (fieldLoss K - R - min (mean (away l)) (mean (away t)))))).exists
-  change _ ≤ log N at h
-  let T := log N + R
-  obtain ⟨X,hX,hx⟩ := scalar_count hl0 hl (T := T) (by
-    unfold T; linarith [min_le_left (mean (away l)) (mean (away t))])
-    (c := fun _ => 0) (Eventually.of_forall fun _ => rfl)
-  choose Y hY hy using fun x : K => scalar_count ht0 ht (T := T) (by
-    unfold T; linarith [min_le_right (mean (away l)) (mean (away t))])
-    (c := fun v => z v * x) (h0.mono fun v h => by rw [h.2.2, zero_mul])
-  let I := (x : X) × ↥(Y x)
-  let f (i : I) : Row K := ![i.1.val, i.2.val]
-  have hinj : Function.Injective f := by
-    rintro ⟨x,y⟩ ⟨u,v⟩ e
-    have h : x = u := Subtype.ext (congrFun e 0)
-    subst u
-    exact congrArg (Sigma.mk x) (Subtype.ext (congrFun e 1))
-  have hcard : N ^ (2 * finrank ℚ K) < Fintype.card I := by
-    let L := mean (away l) + T - fieldLoss K
-    let U := mean (away t) + T - fieldLoss K
-    have hLU : 2 * log N ≤ L + U := by unfold L U T R; linarith
-    rw [← Nat.cast_lt (α := ℝ), Nat.cast_pow, ← exp_log (Nat.cast_pos.mpr hN : 0 < (N : ℝ)),
-      ← exp_nat_mul]
-    calc
-      _ ≤ exp (finrank ℚ K * (L + U)) := by
-        push_cast
-        apply exp_le_exp.mpr
-        linear_combination (finrank ℚ K : ℝ) * hLU
-      _ = exp (finrank ℚ K * L) * exp (finrank ℚ K * U) := by rw [mul_add, exp_add]
-      _ < X.card * exp (finrank ℚ K * U) := mul_lt_mul_of_pos_right hX (exp_pos _)
-      _ = ∑ _x : X, exp (finrank ℚ K * U) := by simp
-      _ ≤ _ := by
-        rw [Fintype.card_sigma, Nat.cast_sum]
-        exact Finset.sum_le_sum fun x _ => by simpa using (hY x).le
-  obtain ⟨x,hx0,hfin,hinf⟩ := collision f hinj hN hcard (F := F) (R := R) (fun i v =>
-    hbox v (f i) (by simpa [f] using (hx i.1 i.1.prop).1 v)
-      ((hy i.1 i.2 i.2.prop).1 v)) (by
-    intro i w j
-    rw [← exp_log (Nat.cast_pos.mpr hN : 0 < (N : ℝ)), ← exp_add]
-    fin_cases j
-    · exact (hx i.1 i.1.prop).2 w
-    · exact (hy i.1 i.2 i.2.prop).2 w)
-  exact ⟨x,hx0,hfin,fun v i => by rw [add_sub_assoc, exp_add, exp_log zero_lt_two]; exact hinf v i⟩
+  obtain ⟨b,hb0,hb,hb'⟩ := scaled ht0 ht
+  by_cases hle : mean (away l) ≤ mean (away t)
+  · refine ⟨![0,b], fun h => hb0 (congrFun h 1), fun v => hbox v _
+      (by simpa using (exp_pos (l v)).le) (by simpa using hb v), fun w i => ?_⟩
+    fin_cases i
+    · simpa using (exp_pos _).le
+    · exact (hb' w).trans
+        (exp_le_exp.mpr (by linarith [abs_nonneg (spanLoss K), log_pos one_lt_two]))
+  obtain ⟨a,ha0,ha,ha'⟩ := scaled hl0 hl
+  let s := (mean (away l) - mean (away t)) / 2
+  obtain ⟨c,hc⟩ := FinPlace.strong_approx (fun v => z v * a / b)
+    (h0.mono fun v h => by rw [h.2.2, zero_mul, zero_div])
+    (fun _ => zero_lt_one) (Eventually.of_forall fun _ => le_rfl)
+  obtain ⟨x,y,hx0,hx,hy,hx',hy'⟩ := grid c (show 0 ≤ s by unfold s; linarith)
+  refine ⟨![a*x,b*(c*x-y)], fun h => mul_ne_zero ha0 hx0 (congrFun h 0), fun v => ?_, ?_⟩
+  · have hx := (FinPlace.isIntegral_iff x).mp hx v
+    apply hbox
+    · rw [Matrix.cons_val_zero, map_mul]
+      exact (mul_le_of_le_one_right (v.abv.nonneg _) hx).trans (ha v)
+    change v.abv (b*(c*x-y) - z v*(a*x)) ≤ _
+    rw [show b*(c*x-y) - z v*(a*x) = b*((c-z v*a/b)*x-y) by field_simp; ring, map_mul]
+    refine (mul_le_of_le_one_right (v.abv.nonneg _) ?_).trans (hb v)
+    rw [sub_eq_add_neg]
+    refine (v.isNonarchimedean ..).trans (max_le ?_ ?_)
+    · rw [map_mul]; exact (mul_le_of_le_one_right (v.abv.nonneg _) hx).trans (hc v)
+    · rw [map_neg_eq_map]; exact (FinPlace.isIntegral_iff y).mp hy v
+  · intro w i
+    fin_cases i
+    · change w (a*x) ≤ _
+      rw [map_mul]
+      apply (mul_le_mul (ha' w) (hx' w) (w.1.nonneg _) (exp_pos _).le).trans
+      rw [← exp_add, exp_le_exp]
+      unfold s; linarith [le_abs_self (spanLoss K)]
+    · change w (b*(c*x-y)) ≤ _
+      rw [map_mul]
+      apply (mul_le_mul (hb' w) (hy' w) (w.1.nonneg _) (exp_pos _).le).trans
+      rw [← exp_add, exp_le_exp]
+      unfold s; linarith [le_abs_self (spanLoss K), log_pos one_lt_two]
 
 end Box
 

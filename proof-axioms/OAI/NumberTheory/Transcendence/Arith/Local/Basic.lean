@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.NumberTheory.Padics.Complex
 public import Mathlib.NumberTheory.Padics.RingHoms
@@ -7,8 +7,7 @@ import Mathlib.Topology.Algebra.Valued.LocallyCompact
 
 /-! # Valuation ring of p-adic integers for the Fontaine argument -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Arith.Local
 open IsLocalRing

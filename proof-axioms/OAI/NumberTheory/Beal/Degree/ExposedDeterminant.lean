@@ -1,11 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Degree.Rear
-public import OAI.NumberTheory.Beal.Asymptotic.Iteration
 import Mathlib.Analysis.Calculus.Deriv.Slope
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Degree
 
 open Filter Topology Cone Real
@@ -224,11 +222,11 @@ variable {T} in
 theorem Valid.loss (hr : T.Valid r) (j : J) :
     Tendsto (T.loss r j) T.full (𝓝 0) := by
   have one (i : I) : Tendsto (fun z =>
-      6 / T.zoom z * (r z).frac (T.zoom z) j i -
+      3 / T.zoom z * (r z).frac (T.zoom z) j i -
         (√(T.zoom z) * T.logp z) * (1 + (r z).frac (T.zoom z) j i))
       T.full (𝓝 0) := by
     simpa only [zero_mul, sub_self] using
-      ((T.large.const_div_atTop 6).mul (hr.scale i j)).sub
+      ((T.large.const_div_atTop 3).mul (hr.scale i j)).sub
         (T.squeeze.mul ((hr.scale i j).const_add 1))
   have h := tendsto_finsetSum Finset.univ (fun i _ => one i)
   rw [Finset.sum_const_zero] at h
@@ -239,10 +237,7 @@ theorem Valid.loss (hr : T.Valid r) (j : J) :
   refine Finset.sum_congr rfl fun i _ => ?_
   unfold cut Report.frac
   field_simp
-  have eq := sq_sqrt hz.le
-  generalize √(T.zoom z) = t at eq ⊢
-  rw [← eq]
-  ring
+  grind
 
 omit [Costs] in
 theorem wire : Tendsto (fun z => Scene.budget I T.d T.h (T.zoom z)) T.full (𝓝 0) := by

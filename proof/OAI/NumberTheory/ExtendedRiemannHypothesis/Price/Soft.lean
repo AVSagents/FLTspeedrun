@@ -1,6 +1,6 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 public import Mathlib.Topology.Order.WithTop
 
 /-!
@@ -152,8 +152,7 @@ lemma soft_zero (c : I → WithBot ℝ) : soft 0 c = Finset.univ.sup c := ite_eq
 /-- Exponential transform of a soft maximum at nonzero width. -/
 lemma expBot_soft (hw : w ≠ 0) (c : I → WithBot ℝ) :
     expBot (scaleBot w⁻¹ (soft w c)) = ∑ i, expBot (scaleBot w⁻¹ (c i)) := by
-  rw [soft, ite_eq_right hw, scaleBot_scaleBot, inv_mul_cancel₀ hw, scaleBot_one, expBot_logBot]
-  exact Finset.sum_nonneg (fun _ _ => expBot_nonneg _)
+  simp_all [soft, scaleBot_scaleBot, scaleBot_one, expBot_logBot, Finset.sum_nonneg]
 
 @[simp] lemma soft_eq_bot {c : I → WithBot ℝ} : soft w c = ⊥ ↔ ∀ i, c i = ⊥ := by
   by_cases h : w = 0
@@ -293,11 +292,9 @@ lemma continuous_scaleBot (ha : 0 < a) : Continuous (scaleBot a) := by
     { toFun := scaleBot a
       invFun := scaleBot a⁻¹
       left_inv := by
-        intro x
-        rw [scaleBot_scaleBot, inv_mul_cancel₀ ha.ne', scaleBot_one]
+        grind [scaleBot_scaleBot, scaleBot_one]
       right_inv := by
-        intro x
-        rw [scaleBot_scaleBot, mul_inv_cancel₀ ha.ne', scaleBot_one]
+        grind [scaleBot_scaleBot, scaleBot_one]
       map_rel_iff' := scaleBot_le_scaleBot ha }
   exact e.continuous
 

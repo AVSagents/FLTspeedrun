@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.ABC.Witt.Basic
 public import OAI.NumberTheory.Beal.Profile.Shape
@@ -131,8 +131,7 @@ abbrev ghost_op : Shape.Unary 1 (p^n) (shape p (n+1)) .id where
   f := ghost.toAddMonoidHom
   map_f f x := (ghost_map f x).symm
   f_scale c x := by
-    change ghost (teich (c ^ 1) * x) = c ^ (p ^ n) * ghost x
-    rw [map_mul, ghost_teich, pow_one]
+    simp
 
 abbrev mul_op : Shape.Bilin (shape p n) (shape p n) (shape p n) where
   f := AddMonoidHom.mul

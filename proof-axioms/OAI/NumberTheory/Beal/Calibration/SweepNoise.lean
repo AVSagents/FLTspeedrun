@@ -1,14 +1,9 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepInstantiate
-public import OAI.NumberTheory.Beal.SectorTap.SweepDefinitions
+public import OAI.NumberTheory.Beal.SectorTap.Sweep
 
-import OAI.NumberTheory.Beal.Rate.Tactic
-
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
 
@@ -50,7 +45,7 @@ private theorem resPrime_ne (v : FinPlace K) : NeZero v.resPrime.val :=
 
 attribute [local instance] resPrime_ne
 
-private theorem testPrice (hs : s.Valid g) (hp : PrimeOK g v)
+theorem noiseBound (hs : s.Valid g) (hp : PrimeOK g v)
     (d R : ℝ) (hd : g.r 10 + 1 ≤ d) (hdr : d ≤ R) (hr : 2 * g.r 510000 ≤ R)
     (hEnt : SweepEntropy K d) :
     s.NoiseBound (tile v) L (d^2) (d * g.r 12000 * R * exp (-d/4)) where
@@ -83,24 +78,6 @@ private theorem testPrice (hs : s.Valid g) (hp : PrimeOK g v)
       · linarith only [hb, hr]
     · exact fun σ a x => (hs.mix_norm hp σ i x a).trans
         (exp_le_exp.mpr (add_le_add le_rfl hd))
-
-private theorem budget (hs : s.Valid g) (hK : (finrank ℚ K : ℝ) ≤ g.r 1) :
-    s.error g ((g.r 11)^2)
-        (g.r 11 * g.r 12000 * g.r 510001 * exp (-g.r 11 / 4)) ≤
-      g.r 7500 := by
-  unfold error
-  rw [s.P.angle.omega_eq]
-  rates [hs.angle, hs.top, hs.count, hs.base]
-
-/-- Eventual noise estimate from sweep entropy inequality. -/
-theorem noiseEstimate (K : Type) [Field K] [NumberField K]
-    (hEnt : ∀ᶠ d in atTop, SweepEntropy K d) :
-    ∀ᶠ g in atTop, NoiseEstimate K g := by
-  filter_upwards [Rate.big_r (finrank ℚ K),
-    (Rate.tendsto_atTop (by decide : (0 : ℤ) < 11)).eventually hEnt] with g hK hent
-  intro q A J _ _ _ s hs v hp ι u _ L
-  exact ⟨_, _, sq_nonneg _, budget hs hK,
-    testPrice L hs hp _ _ (by rates) (by rates) (by rates) hent⟩
 
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

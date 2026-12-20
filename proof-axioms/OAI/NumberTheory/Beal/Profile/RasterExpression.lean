@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterBasic
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.G
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
@@ -153,8 +152,7 @@ lemma majorant (hf : Span a f P) (hh : a ≤ h) {u : ℝ} (hu : f u ≤ h) :
       _ ≤ Q h (h + t * u) t := q_mono (sub_le_iff_le_add.mp hu) ht.le le_rfl
       _ ≤ Q h h 0 ⊔ Q h (h + s * u) s := by
         have he : (1 - t / s) * h + t / s * (h + s * u) = h + t * u := by
-          rw [mul_add, ← mul_assoc _ s u, div_mul_cancel₀ _ hs.ne']
-          ring
+          grind
         have H := L.bose.query_interp (I := I) (S := S) (a := up h)
           (c := up h) (d := up (h + s * u)) le_rfl hs.le hfrac
         rw [← up_mul, ← up_mul, ← up_add, he, mul_zero, zero_add, div_mul_cancel₀ _ hs.ne'] at H
@@ -174,9 +172,7 @@ lemma layer_mono {X Y : L.Screen I S} (h : P ≤ R) (hxy : X ≤ Y) :
     rw [← sup_assoc, sup_eq_left.mpr h, sub_sub_sub_cancel_right]
   have he : R.defect (P ⊔ Y) ≤ R.defect (P ⊔ X) :=
     Probe.defect_mono le_rfl (sup_le_sup_left hxy _)
-  rw [e, e] at he
-  linear_combination (norm := abel_nf) he
-  exact le_rfl
+  grind
 
 omit [Bose] in
 lemma layer_pt {u r δ : ℝ} (hf : Antitone f) (hu : f u = h) (hs : 0 ≤ s) (hd : 0 ≤ δ) :
@@ -226,8 +222,7 @@ lemma cap_le (hf : Span a f P) :
   obtain ⟨b, hb⟩ := exists_lt a
   have he : cost ν (clip a f) (fun _ => a) = cost ν (clip b f) (fun _ => a) := by
     refine cost_congr _ fun _ _ => ?_
-    unfold clip
-    grind
+    grind [clip]
   rw [he, ← Probe.defect_tap_right hf.tap_le]
   have hl : Tendsto (fun δ => a - δ) (𝓝[>] (0 : ℝ)) (𝓝 a) := by
     apply tendsto_nhdsWithin_of_tendsto_nhds
@@ -246,8 +241,7 @@ private lemma cap_step (hf : Span a f P) (hg : Span a g R)
     (P ⊓ R).cap (up a) = C (cost ν (clip a (f ⊓ g)) (fun _ => a)) := by
   apply (add_eq_add_iff_eq_and_eq (hi hf hg).cap_le (lo hf hg).cap_le).mp
   rw [← map_add, clip_hi, clip_lo, cost_sup_add_inf _ hf.radial hg.radial, map_add, ← hp, ← hr]
-  unfold Probe.cap
-  rw [sub_add_sub_comm, Probe.len_sup_add_len_inf, ← sub_add_sub_comm]
+  simp [sub_add_sub_comm, Probe.len_sup_add_len_inf, Probe.cap]
 
 lemma cap (hf : Span a f P) :
     P.cap (up a) = C (cost ν (clip a f) (fun _ => a)) := by

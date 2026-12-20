@@ -1,9 +1,7 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Score
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Convex
-import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
 import OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice.CompactSelection
 
 /-!
@@ -184,9 +182,7 @@ private lemma wire_chain (a d : Plane) (p : C.Space) (n : ℕ) :
       rw [add_mul, one_mul]
     rw [Fin.sum_univ_castSucc]
     refine (C.wire_triangle X h p).trans (add_le_add ih (le_of_eq ?_))
-    unfold wireBal
-    rw [C.balance_shift]
-    simp [Layout.wire, he]
+    simp [C.balance_shift, Layout.wire, he]
 
 private lemma wire_penalty (a b : Plane) :
     C.wireBal X a b ∈ C.scoreSystem.penalties := by
@@ -198,11 +194,7 @@ private lemma wire_penalty (a b : Plane) :
   have : NeZero n := ⟨(show 0 < n from by exact_mod_cast hn).ne'⟩
   refine ⟨Fin n, inferInstance, inferInstance, (fun i => i.val • d), _,
     C.score_mem (Layout.wire a (a + n • d) X) (wire_ne_zero X) ?_, fun p => ?_⟩
-  · intro x
-    unfold wire
-    split
-    · exact isIntegral_one
-    · exact isIntegral_zero
+  · grind [wire, isIntegral_one, isIntegral_zero]
   · rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
     exact add_le_add (C.wire_chain X a d p n) ((div_lt_iff₀ hε).mp h).le
 

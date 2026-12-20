@@ -1,13 +1,10 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.BigOperators.Pi
 public import Mathlib.Algebra.Module.LinearMap.Basic
 
-set_option autoImplicit false
-
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal
 

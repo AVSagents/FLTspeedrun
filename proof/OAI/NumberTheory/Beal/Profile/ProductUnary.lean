@@ -1,10 +1,331 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Profile.ProductTransfer
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-@[expose] public section
-noncomputable section
+public import OAI.NumberTheory.Beal.Profile.RasterComplete
+public import OAI.NumberTheory.Beal.Cut
+
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Beal.LocalModel
+
+section
+
+open Cone Profile ProbeCalculus MeasureTheory Filter Set
+open scoped Topology ENNReal
+variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+variable {L : LocalModel B p} {I J : Sector} {S : Shape}
+open G
+
+section
+
+abbrev layer (L : LocalModel B p) (D : Cut) (S : Shape) (a : ℝ) (f : ℝ → ℝ) : L.Screen D.I S :=
+  (L.raster D.J S a f).focus D.I (up a)
+
+variable {a b k s t : ℝ} {f g : ℝ → ℝ} {c : B} {D : Cut}
+variable [Bose]
+
+local notation "P" => L.raster I S
+local notation "ν" => L.μShape I S 1
+local notation "V" => L.layer D S
+
+lemma raster_const : P a (fun _ => a) = Probe.tap (up a) :=
+  (raster_completion (.const _)).uniq (.of_cert .const)
+
+lemma raster_line (hs : 0 < s) : P a (line a b s) = q L I S a b s :=
+  (raster_completion (radial_line hs)).uniq (.of_cert (.line hs))
+
+lemma raster_defect (hf : Radial a f) (hg : Radial a g) :
+    (P a f).defect (P a g) = Asymptotic.const (U B) (cost ν f g) :=
+  (raster_completion hf).defect (raster_completion hg)
+
+lemma raster_pull (hf : Radial a f) (hab : a ≤ b) (hc : Score L c k) :
+    (P a f).pull (up b) (sc L S c) = P b (bend b k f) :=
+  ((raster_completion hf).pull hab hc).uniq (raster_completion (radial_bend hf hab hc.nonneg))
+
+lemma raster_res (hf : Radial a f) (h : J ≤ I) :
+    (P a f).res J = L.raster J S a f :=
+  ((raster_completion hf).res h).uniq (raster_completion hf)
+
+lemma raster_shift (hf : Radial a f) (t : ℝ) :
+    (P a f).shift (up t) = P (a + t) (fun r => f r + t) :=
+  ((raster_completion hf).shift t).uniq (raster_completion (hf.shift _))
+
+lemma raster_raise (hf : Radial a f) (hab : a ≤ b) :
+    P a f ⊔ Probe.tap (up b) = P b (fun r => max b (f r)) := by
+  rw [← pull_one, raster_pull hf hab score_one]
+  unfold bend
+  simp
+
+lemma raster_mono_ae (hf : Radial a f) (hg : Radial b g)
+    (hab : a ≤ b) (h : ∀ᵐ r ∂ν, f r ≤ g r) :
+    P a f ≤ P b g := by
+  apply (le_sup_left (b := Probe.tap (up b))).trans
+  rw [raster_raise hf hab, ← Probe.defect_eq_zero, raster_defect (hf.raise hab) hg,
+    Asymptotic.const_eq_zero]
+  apply integral_eq_zero_of_ae
+  filter_upwards [h, Spectrum.positive] with r h hr
+  exact max_eq_right (sub_nonpos.mpr (max_le (hg.le hr) h))
+
+omit [Bose] in
+lemma floor_le (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r ≤ g r) :
+    a ≤ b := by
+  obtain ⟨r, e, hr⟩ := (hg.near.and self_mem_nhdsWithin).exists
+  exact (hf.le hr).trans ((h r hr).trans_eq e)
+
+lemma raster_mono (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r ≤ g r) :
+    P a f ≤ P b g :=
+  raster_mono_ae hf hg (floor_le hf hg h) (Spectrum.positive.mono h)
+
+lemma raster_congr (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r = g r) :
+    P a f = P b g :=
+  le_antisymm (raster_mono hf hg fun _ hr => (h _ hr).le)
+    (raster_mono hg hf fun _ hr => (h _ hr).ge)
+
+lemma tap_le_raster (hf : Radial a f) : Probe.tap (up a) ≤ P a f := by
+  rw [← raster_const]
+  exact raster_mono (.const _) hf (fun _ hr => hf.le hr)
+
+lemma raster_le_tap (hf : Radial a f) (h : ∀ r, 0 < r → f r ≤ b) :
+    P a f ≤ Probe.tap (up b) := by
+  rw [← raster_const]
+  exact raster_mono hf (.const _) h
+
+lemma raster_cap' (hf : Radial a f) :
+    (P a f).cap (up a) = Asymptotic.const (U B) (cost ν f (fun _ => a)) := by
+  rw [← Probe.defect_tap_right (tap_le_raster hf), ← raster_const, raster_defect hf (.const _)]
+
+lemma raster_cap (hf : Radial a f) :
+    (P a f).cap (up a) = Asymptotic.const (U B) (∫ r, f r - a ∂ν) := by
+  rw [raster_cap' hf, cost_base ν hf]
+
+lemma raster_sup (hf : Radial a f) (hg : Radial a g) :
+    P a f ⊔ P a g = P a (f ⊔ g) := by
+  have hs : Radial a (f ⊔ g) := hf.sup hg
+  apply Probe.eq_of_len (sup_le
+    (raster_mono hf hs fun _ _ => le_max_left ..)
+    (raster_mono hg hs fun _ _ => le_max_right ..))
+  apply sub_left_inj (a := (P a g).len) |>.mp
+  rw [← Probe.defect, raster_defect hf hg, cost_eq_sub ν hf hg,
+    map_sub, ← raster_cap' hs, ← raster_cap' hg, Probe.cap, Probe.cap, sub_sub_sub_cancel_right]
+
+lemma raster_inf (hf : Radial a f) (hg : Radial a g) :
+    P a f ⊓ P a g = P a (f ⊓ g) := by
+  have hs : Radial a (f ⊓ g) := hf.inf hg
+  have hl : P a (f ⊓ g) ≤ P a f := raster_mono hs hf fun _ _ => min_le_left ..
+  symm
+  apply Probe.eq_of_len (le_inf hl (raster_mono hs hg fun _ _ => min_le_right ..))
+  apply (sub_right_inj (a := (P a f).len)).mp
+  rw [← Probe.defect_of_ge hl, ← Probe.defect_eq_sub_inf, raster_defect hf hs, raster_defect hf hg]
+  exact congrArg _ <| cost_congr _ fun _ _ => by
+    grind [Pi.inf_apply, sub_self, max_assoc, max_self]
+
+lemma layer_const : V a (fun _ => a) = Probe.tap (up a) := by
+  rw [layer, raster_const, Probe.focus_tap _ D.le]
+
+lemma layer_shift (hf : Radial a f) (t : ℝ) :
+    (V a f).shift (up t) = V (a + t) (fun r => f r + t) := by
+  rw [layer, Probe.shift_focus _ _ _ D.le, raster_shift hf, ← up_add]
+
+lemma layer_raise (hf : Radial a f) (hab : a ≤ b) :
+    V a f ⊔ Probe.tap (up b) = V b (fun r => max b (f r)) := by
+  rw [layer, Probe.focus_raise _ D.le (up_le hab), raster_raise hf hab]
+
+lemma layer_mono (hf : Radial a f) (hg : Radial b g) (h : ∀ r, 0 < r → f r ≤ g r) :
+    V a f ≤ V b g := by
+  have hab := floor_le hf hg h
+  apply (le_sup_left (b := Probe.tap (up b))).trans
+  rw [layer_raise hf hab]
+  exact Probe.focus_mono D.le (raster_mono (hf.raise hab) hg fun r hr => max_le (hg.le hr) (h r hr))
+
+lemma layer_sup (hf : Radial a f) (hg : Radial a g) :
+    V a f ⊔ V a g = V a (f ⊔ g) := by
+  unfold layer
+  rw [← Probe.focus_sup _ _ _ D.le, raster_sup hf hg]
+
+lemma layer_defect (hf : Radial a f) (hg : Radial a g) :
+    (V a f).defect (V a g) = Asymptotic.const (U B) (cost (L.μShape D.J S 1) f g) := by
+  unfold layer
+  rw [Probe.defect_focus _ _ _ D.le, raster_defect hf hg]
+
+lemma layer_pull (hf : Radial a f) (hab : a ≤ b) (hc : Score L c k) :
+    (V a f).pull (up b) (sc L S c) = V b (bend b k f) := by
+  unfold layer
+  rw [pull_sc_raise hab, Probe.pull_focus _ _ _ D.le, Probe.focus_raise _ D.le (up_le hab),
+    ← pull_sc_raise hab, raster_pull hf hab hc]
+
+end
+
+variable [Bose]
+
+lemma interp_layer {D : Cut} {a b m : ℝ} {f g h : ℝ → ℝ} {t : ℝ}
+    (hf : Radial a f) (hg : Radial b g) (hh : Radial m h)
+    (hle : ∀ r, 0 < r → h r ≤ (1 - t) * f r + t * g r)
+    {X : ι B → Type} [∀ i, Finite (X i)] [∀ i, Nonempty (X i)]
+    {A : ∀ i, Env (X i)} {x : ∀ i, X i → S.X (L.R i)}
+    (hx : ∀ᶠ i in U B, (A i).Typed D.I (x i)) :
+    Read.Interp t ((L.layer D S a f).read x : Read L.series A)
+      ((L.layer D S b g).read x) ((L.layer D S m h).read x) := by
+  let p (P : L.Screen D.I S) :=
+    Read.Interp t ((L.layer D S a f).read x : Read L.series A)
+      ((L.layer D S b g).read x) (P.read x)
+  have psup {P R} (hp : p P) (hr : p R) : p (P ⊔ R) := by
+    unfold p at *
+    rw [Probe.read_sup hx]
+    simpa only [sup_idem] using hp.sup hr
+  -- Suffices that two balanced shifts fit under the endpoints.
+  have fit {n j} (hj : Radial n j) (d : ℝ)
+      (h₀ : ∀ r, 0 < r → j r ≤ f r + t * d)
+      (h₁ : ∀ r, 0 < r → j r ≤ g r + (t - 1) * d) :
+      p (L.layer D S n j) := by
+    have e : (0 : Plane) = (1 - t) • up (-(t * d)) + t • up (-((t - 1) * d)) := by
+      rw [← up_mul, ← up_mul, ← up_add,
+          show (1 - t) * (-(t * d)) + t * (-((t - 1) * d)) = 0 by ring, up_zero]
+    have h := Read.interp_read_shift hx (L.layer D S n j) e
+    rw [Probe.shift_zero, layer_shift hj, layer_shift hj] at h
+    exact h.mono
+      (Probe.read_mono hx (layer_mono (hj.shift _) hf fun r hr => sub_le_iff_le_add.mpr (h₀ r hr)))
+      (Probe.read_mono hx (layer_mono (hj.shift _) hg fun r hr => sub_le_iff_le_add.mpr (h₁ r hr)))
+      le_rfl
+  -- This gives the tap, since m is also bounded by the combination.
+  have tap : p (Probe.tap (up m)) := by
+    obtain ⟨r, ea, eb, em, hr⟩ :=
+        (hf.near.and (hg.near.and (hh.near.and self_mem_nhdsWithin))).exists
+    have hm := hle r hr
+    rw [ea, eb, em] at hm
+    rw [← layer_const (L := L) (D := D) (S := S)]
+    exact fit (.const _) (b - a) (fun r hr => by linarith only [hf.le hr, hm])
+      (fun r hr => by linarith only [hg.le hr, hm])
+  -- Place a profile under the endpoints for any prescribed shift difference.
+  let j (d r : ℝ) := min (h r) (min (f r + t * d) (g r + (t - 1) * d))
+  let j' d r := max m (j d r)
+  have hj (d : ℝ) : Radial m (j' d) ∧ p (L.layer D S m (j' d)) := by
+    have hj : Radial (min m (min (a + t * d) (b + (t - 1) * d))) (j d) :=
+      hh.inf₂ ((hf.shift _).inf₂ (hg.shift _))
+    refine ⟨hj.raise (min_le_left ..), ?_⟩
+    unfold j'
+    rw [← layer_raise hj (min_le_left ..)]
+    exact psup (fit hj d
+      (fun _ _ => (min_le_right ..).trans (min_le_left ..))
+      (fun _ _ => (min_le_right ..).trans (min_le_right ..))) tap
+  -- Rationals suffice to cover the desired profile.
+  have hcov (r) (hr : 0 < r) (y) (_ : m < y) (hy : y < h r) :
+      ∃ d : ℚ, y ≤ j' d r := by
+    have hs : IsOpen {d | y < j' d r} := isOpen_lt continuous_const (by unfold j' j; fun_prop)
+    obtain ⟨d, hd⟩ := Rat.denseRange_cast.exists_mem_open hs
+      ⟨g r - f r, lt_max_of_lt_right <| lt_min hy (lt_min
+        (by linarith only [hy, hle r hr]) (by linarith only [hy, hle r hr]))⟩
+    exact ⟨d, le_of_lt hd⟩
+
+  apply Read.interp_of_approx
+  intro ε hε
+  obtain ⟨j, hj, hp, he⟩ := approx_of_countable (L.μShape D.J S 1) hh
+    (fun j => p (L.layer D S m j))
+    (by
+      intro f g hf hg p₁ p₂
+      rw [← layer_sup hf hg]
+      exact psup p₁ p₂)
+    (fun d : ℚ => j' d) (fun d => hj d) hcov hε
+  have he' : 0 ≤ Asymptotic.const (U B) ε := Asymptotic.const_nonneg.mpr hε.le
+  refine ⟨_, _, _, hp, (Read.ub_refl _).weaken he', (Read.ub_refl _).weaken he',
+    (Probe.read_ub hx ..).weaken ?_⟩
+  rwa [layer_defect hh hj, Asymptotic.const_le]
+
+end
+
+open OAI.NumberTheory.Beal.LocalModel.G Cone Profile ProbeCalculus MeasureTheory Filter Set
+open scoped Topology ENNReal
+
+variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+variable {L : LocalModel B p} {I J : Sector} {S : Shape}
+variable {a b h k s t : ℝ} {c : B} {f g : ℝ → ℝ}
+variable [Bose]
+
+namespace H
+
+def transferred (k : ℝ) (f g : ℝ → ℝ) (r : ℝ) :=
+  min (f r) (g r + k / r)
+
+omit [Bose] in
+lemma radial_transferred (hk : 0 ≤ k) (hf : Radial a f) (hg : Radial a g) :
+    Radial a (transferred k f g) :=
+  hf.of_le (hf.measurable.min (hg.measurable.add (measurable_const.div measurable_id')))
+    (fun _ hr =>
+        le_min (hf.le hr) ((hg.le hr).trans (le_add_of_nonneg_right (div_nonneg hk hr.le))))
+    (fun _ _ => min_le_left ..)
+
+end H
+open H
+
+local notation "P" => L.raster I S
+
+/-- Profile formula for transfer. -/
+lemma raster_transfer (hf : Radial a f) (hg : Radial a g) (hc : Score L c k) :
+    (P a f).transfer (sc L S c) (P a g) = P a (transferred k f g) := by
+  have h := radial_transferred hc.nonneg hf hg
+  have hl : P a (transferred k f g) ≤ P a f :=
+    raster_mono h hf (fun _ _ => min_le_left ..)
+  symm
+  apply Probe.eq_of_len
+  · rw [Probe.le_transfer_iff _ _ _ (tap_le_raster hg), raster_pull h le_rfl hc]
+    exact ⟨hl, raster_mono (radial_bend h le_rfl hc.nonneg) hg
+      (fun _ hr => max_le (hg.le hr) (sub_le_iff_le_add.mpr (min_le_right ..)))⟩
+  · rw [Probe.len_transfer _ _ (tap_le_raster hg), eq_sub_iff_add_eq, ← eq_sub_iff_add_eq',
+      ← Probe.defect_of_ge hl,
+      raster_pull hf le_rfl hc, raster_defect hf h,
+          raster_defect (radial_bend hf le_rfl hc.nonneg) hg]
+    refine congrArg _ <| cost_congr _ fun r hr => ?_
+    unfold bend transferred
+    have := hg.le hr
+    grind
+
+lemma eventual_transfer (hc : Score L c k) (hs : 0 < s)
+    (hm : Measurable f) (hf : ∀ b, Radial b (bend b k f)) :
+    ∀ᶠ b in atBot,
+      (P b (line b h s)).transfer (sc L S c) (P b (bend b k f)) ⊔ Probe.tap (up a) =
+        P a (line a h s ⊓ fun r => max a (f r)) := by
+  have hd : Radial a (line a h s) := radial_line hs
+  obtain ⟨l, hl, he⟩ := hd.lower
+  filter_upwards [eventually_le_atBot a, eventually_le_atBot (a - k / l)] with b ha hb
+  have he' : Radial b (line b h s) := radial_line hs
+  have hr : Radial a (line a h s ⊓ fun r => max a (f r)) :=
+    hd.of_le (hd.measurable.min (measurable_const.max hm))
+      (fun _ hp => le_min (hd.le hp) (le_max_left ..)) (fun _ _ => min_le_left ..)
+  have ht := radial_transferred hc.nonneg he' (hf b)
+  rw [raster_transfer he' (hf b) hc, raster_raise ht ha]
+  refine raster_congr (ht.raise ha) hr fun r hp => ?_
+  simp only [Pi.inf_apply, transferred, line, bend]
+  rw [← max_add_add_right, sub_add_cancel, sup_inf_left, ← max_assoc a b, max_eq_left ha]
+  rcases lt_or_ge r l with hlt | hrl
+  · have : max a (h - s / r) = a := he r hp hlt
+    rw [this, min_eq_left (le_max_left ..), min_eq_left (le_max_left ..)]
+  · have : b + k / r ≤ a := (add_le_add le_rfl (div_le_div_of_nonneg_left hc.nonneg hl hrl)).trans
+      (le_sub_iff_add_le.mp hb)
+    rw [← max_assoc, max_eq_left this]
+
+lemma eventual_transfer_le (hf : Radial a f) (hc : Score L c k) (hk : 0 < k) (hs : 0 < s) :
+    ∀ᶠ b in atBot, (P b (line b h s)).transfer (sc L S c) (P b (bend b k f)) ≤ P a f := by
+  filter_upwards [eventual_transfer (I := I) (S := S) (a := a) (h := h)
+    hc hs hf.measurable (fun _ => radial_bend_pos hf hk)] with b hb
+  refine (le_sup_left.trans_eq hb).trans (raster_mono ?_ hf ?_)
+  · exact (radial_line hs).inf (hf.raise le_rfl)
+  · exact fun _ hr => (min_le_right ..).trans (max_le (hf.le hr) le_rfl)
+
+lemma eventual_transfer_lines (hc : Score L c k) (hs : 0 < s) (ht : 0 < t + k) {j : ℝ} :
+    ∀ᶠ b in atBot,
+      (P b (line b h s)).transfer (sc L S c) (P b (line b j (t + k))) ⊔ Probe.tap (up a) =
+        P a (line a h s ⊓ line a j t) := by
+  let f := fun r => j - t / r
+  have he : ∀ b, bend b k f = line b j (t + k) := by
+    intro b; funext r
+    dsimp only [f, bend, line]
+    rw [sub_sub, add_div]
+  simpa only [he] using!
+    eventual_transfer (I := I) (S := S) (a := a) (h := h) (f := f) hc hs (by fun_prop)
+      (fun b => (he b).symm ▸ radial_line ht)
+
+end OAI.NumberTheory.Beal.LocalModel
 
 namespace OAI.NumberTheory.Beal.LocalModel.H
+
 open OAI.NumberTheory.Beal.LocalModel.G Cone Profile ProbeCalculus MeasureTheory Filter Set
 open scoped Topology ENNReal
 
@@ -83,8 +404,7 @@ lemma lsc_le (hf : Radial a f) (hf' : LowerSemicontinuous f) :
   suffices ∃ j, Radial a j ∧ p j ∧ cost μ f j ≤ ε by
     obtain ⟨j, hj, hj', hc⟩ := this
     refine ⟨_, hj', ?_⟩
-    rw [raster_defect hf hj, Asymptotic.const_le]
-    exact hc
+    rwa [raster_defect hf hj, Asymptotic.const_le]
   refine approx_of_local μ hf p ?_ ?_ ?_ hε
   · unfold p; rw [raster_const, World.has_tap]
     exact ⟨hx.typed.map _, (World.has_tap.mp ht).2.map _⟩
@@ -116,38 +436,39 @@ lemma le (hf : Radial a f) :
   intro r hr
   simpa only [re, mul_inv_cancel_left₀ law.pos.ne'] using hle _ (mul_pos hd hr)
 
-lemma piece {g h : ℝ → ℝ} (hf : Radial a f) (hg : Radial a g) (hh : Radial a h)
-    (ns : ∀ r, 0 < r → max (g r) (h r) = f r)
-    (ni : ∀ r, 0 < r → min (g r) (h r) = a)
-    (exact : P a (re d f) ≤ (Q a f).pull (up a) φ) :
-    P a (re d g) ≤ (Q a g).pull (up a) φ := by
-  have e : Q a f = Q a g ⊔ Q a h := by
+open Classical in
+/-- An exact pull remains exact on any measurable subset of frequencies.
+Complementary pieces intersect only in the floor tap, so modularity
+recovers each piece from their supremum. -/
+lemma cut (hf : Radial a f) {s : Set ℝ} (hs : MeasurableSet s)
+    (he : (Q a f).pull (up a) φ = P a (re d f)) :
+    let g := s.piecewise f (fun _ => a)
+    Radial a g ∧ (Q a g).pull (up a) φ = P a (re d g) := by
+  let g (u : Set ℝ) := u.piecewise f (fun _ => a)
+  have lo (u : Set ℝ) (r) (hr : 0 < r) : g u r ≤ f r := by
+    by_cases h : r ∈ u <;> simp [g, h, hf.le hr]
+  have rad (u : Set ℝ) (hu : MeasurableSet u) : Radial a (g u) :=
+    hf.of_le (hf.measurable.piecewise hu measurable_const)
+      (fun _ hr => iteInduction (fun _ => hf.le hr) (fun _ => le_rfl)) (lo u)
+  have hg := rad s hs
+  have hh := rad sᶜ hs.compl
+  have part (x) (hx : 0 < x) : max (g s x) (g sᶜ x) = f x ∧ min (g s x) (g sᶜ x) = a := by
+    by_cases h : x ∈ s <;> simp [g, h, hf.le hx]
+  have hs' : Q a (g s) ⊔ Q a (g sᶜ) = Q a f := by
     rw [raster_sup hg hh]
-    exact (raster_congr (hg.sup hh) hf ns).symm
-  rw [e, Probe.pull_sup] at exact
-  have hg' : Radial a (re d g) := hg.dilate law.pos
-  have hh' : Radial a (re d h) := hh.dilate law.pos
-  have hl : P a (re d g) ≤ P a (re d f) :=
-    raster_mono hg' (hf.dilate law.pos) (fun _ hr =>
-      (le_max_left ..).trans_eq (ns _ (mul_pos law.pos hr)))
-  have hu := (hl.trans exact).trans (sup_le_sup le_rfl (law.le hh))
-  have hd : P a (re d g) ⊓ P a (re d h) = Probe.tap (up a) := by
-    rw [raster_inf hg' hh', ← raster_const]
-    exact raster_congr (hg'.inf hh') (.const _) (fun _ hr => ni _ (mul_pos law.pos hr))
-  have he := Probe.modular (P a (re d h)) (law.le hg)
-  rw [inf_comm, hd, sup_eq_left.mpr (Probe.tap_le_pull _ _ _), inf_of_le_right hu] at he
-  exact he.ge
-
-omit law [Bose] in
-lemma radial_piecewise {g : ℝ → ℝ} (hf : Radial a f) (hg : Radial a g)
-    {s : Set ℝ} [DecidablePred (· ∈ s)] (hs : MeasurableSet s) :
-    Radial a (s.piecewise f g) := by
-  apply (hf.sup hg).of_le (hf.measurable.piecewise hs hg.measurable)
-  · intro r hr
-    exact iteInduction (fun _ => hf.le hr) (fun _ => hg.le hr)
-  · intro r hr
-    simp only [Set.piecewise]
-    split <;> simp
+    exact raster_congr (hg.sup hh) hf fun _ hx => (part _ hx).1
+  have hd : P a (re d (g s)) ⊓ P a (re d (g sᶜ)) = Probe.tap (up a) := by
+    unfold re
+    rw [raster_inf (hg.dilate law.pos) (hh.dilate law.pos), ← raster_const]
+    exact raster_congr ((hg.dilate law.pos).inf (hh.dilate law.pos)) (.const _)
+      fun _ hx => (part _ (mul_pos law.pos hx)).2
+  have hl : P a (re d (g s)) ≤ P a (re d f) :=
+    raster_mono (hg.dilate law.pos) (hf.dilate law.pos) (fun _ hr => lo s _ (mul_pos law.pos hr))
+  rw [← he, ← hs', Probe.pull_sup] at hl
+  have hm := Probe.modular (P a (re d (g sᶜ))) (law.le hg)
+  rw [inf_comm, hd, sup_eq_left.mpr (Probe.tap_le_pull _ _ _),
+    inf_of_le_right (hl.trans (sup_le_sup le_rfl (law.le hh)))] at hm
+  exact ⟨hg, le_antisymm (law.le hg) hm.ge⟩
 
 lemma eq (hf : Radial a f)
     (ex : ∀ b, (q L I T a b 1).pull (up a) φ = q L I S a b (1 / d)) :
@@ -172,22 +493,15 @@ lemma eq (hf : Radial a f)
   · intro b
     have hl : Radial a (line' b) := radial_line one_pos
     have hs : MeasurableSet (s b) := measurableSet_le hl.measurable hf.measurable
-    have hg : Radial a (g b) := radial_piecewise hl (.const _) hs
-    have le : Q a (g b) ≤ Q a f := by
-      refine raster_mono hg hf fun r hr => ?_
-      simp only [g, Set.piecewise]
-      split
-      · exact ‹r ∈ s b›
-      · exact hf.le hr
-    have he : P a (re d (line' b)) ≤ (Q a (line' b)).pull (up a) φ := by
+    have he : (Q a (line' b)).pull (up a) φ = P a (re d (line' b)) := by
       unfold line'
       rw [re_line, raster_line one_pos, raster_line (one_div_pos.mpr law.pos), ex]
-    refine ⟨hg.dilate law.pos, (law.piece hl hg
-      (radial_piecewise (.const _) hl hs) ?_ ?_ he).trans (Probe.pull_mono _ le)⟩
-    all_goals
-      intro r hr
-      simp only [g, Set.piecewise]
-      split <;> simp [hl.le hr]
+    obtain ⟨hg, hk⟩ := law.cut hl hs he
+    refine ⟨hg.dilate law.pos, hk.ge.trans (Probe.pull_mono _ (raster_mono hg hf ?_))⟩
+    intro r hr
+    by_cases h : r ∈ s b
+    · simpa only [piecewise_eq_of_mem _ _ _ h] using (show line' b r ≤ f r from h)
+    · simpa only [piecewise_eq_of_notMem _ _ _ h] using hf.le hr
   · intro r hr t _ ht
     obtain ⟨b, hb, hb'⟩ := exists_rat_btwn (add_lt_add_left ht (1 / (d * r)))
     have hx : d * r ∈ s b :=

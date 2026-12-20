@@ -1,14 +1,180 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.JetBounds.Folding
+public import OAI.NumberTheory.Beal.Spectral.Basic
 public import OAI.NumberTheory.Beal.JetBounds.Aligned
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Jets
+
 open Filter MeasureTheory Spectral Profile
+
+section
+
+variable {p : Nat.Primes} {I D : Band} {m : ℕ} {r : ℝ}
+
+/-- Frequency shift factor. -/
+def factor (p : Nat.Primes) (m : ℕ) : ℝ := p.val ^ m
+
+theorem factor_pos (p : Nat.Primes) (m : ℕ) : 0 < factor p m := by
+  exact pow_pos (zero_lt_one.trans (prime_gt p)) _
+
+def tile (p : Nat.Primes) (D : Band) (m : ℕ) : Band := D.scale (factor p m) (factor_pos p m)
+
+def base (p : Nat.Primes) (I : Band) : Band := Strip.period p I.lo I.pos
+
+structure Fold (p : Nat.Primes) (I : Band) where
+  parts : Finset Band
+  sub : ∀ D ∈ parts, D ≤ base p I
+  cover : ∀ r ∈ base p I, ∃ D ∈ parts, r ∈ D
+  disjoint : (parts : Set Band).PairwiseDisjoint (fun D => (D : Set ℝ))
+  shifts : Band → Finset ℕ
+  iff_mem : ∀ D ∈ parts, ∀ r ∈ D, ∀ m, factor p m * r ∈ I ↔ m ∈ shifts D
+
+namespace Fold
+
+private theorem project (p : Nat.Primes) (hr : I.lo ≤ r) :
+    ∃ m, r / factor p m ∈ base p I := by
+  obtain ⟨m, h, h'⟩ := exists_nat_pow_near ((one_le_div I.pos).mpr hr) (prime_gt p)
+  rw [le_div_iff₀ I.pos] at h
+  rw [div_lt_iff₀ I.pos, pow_succ, mul_assoc] at h'
+  exact ⟨m, (le_div_iff₀' (factor_pos ..)).mpr h, (div_lt_iff₀' (factor_pos ..)).mpr h'⟩
+
+private theorem ordered {n : ℕ} {s : ℝ} (hr : r ∈ base p I) (hs : s ∈ base p I)
+    (h : m < n) : factor p m * r < factor p n * s := by
+  refine (mul_lt_mul_of_pos_left hr.2 (factor_pos ..)).trans_le ?_
+  change (p.val : ℝ)^m * (p.val * I.lo) ≤ _
+  rw [← mul_assoc, ← pow_succ]
+  exact mul_le_mul (pow_le_pow_right₀ (prime_gt p).le h) hs.1 I.pos.le (factor_pos ..).le
+
+-- Project the upper endpoint into the base period. The last shift covers
+-- exactly the part of the period strictly below that endpoint.
+theorem exists_fold (p : Nat.Primes) (I : Band) : Nonempty (Fold p I) := by
+  classical
+  obtain ⟨n, hc⟩ := project p I.lt.le
+  let c := I.hi / factor p n
+  have h : factor p n * c = I.hi := mul_div_cancel₀ _ (factor_pos ..).ne'
+  have hit {r} (hr : r ∈ base p I) (m) :
+      factor p m * r ∈ I ↔ m < n ∨ (m = n ∧ r < c) := by
+    have lo : I.lo ≤ factor p m * r :=
+      hr.1.trans (le_mul_of_one_le_left ((base p I).mem_pos hr).le (one_le_pow₀ (prime_gt p).le))
+    rw [Band.mem_iff, and_iff_right lo, ← h]
+    rcases lt_trichotomy m n with hl | rfl | hg
+    · exact iff_of_true (ordered hr hc hl) (.inl hl)
+    · simp [mul_lt_mul_iff_right₀ (factor_pos p m)]
+    · exact iff_of_false (ordered hc hr hg).not_gt (by omega)
+  have upper {D : Band} (sub : D ≤ base p I) (le : c ≤ D.lo) (r) (hr : r ∈ D) (m) :
+      factor p m * r ∈ I ↔ m ∈ Finset.range n := by
+    simp [hit (sub hr), (le.trans hr.1).not_gt]
+  rcases hc.1.eq_or_lt with h' | h'
+  · exact ⟨⟨{base p I}, by simp, fun _ hr => ⟨_, by simp, hr⟩, by simp, fun _ => Finset.range n,
+      by simpa only [Finset.mem_singleton, forall_eq] using upper le_rfl h'.ge⟩⟩
+  let A : Band := ⟨I.lo, c, I.pos, h'⟩
+  let B : Band := ⟨c, _, I.pos.trans h', hc.2⟩
+  have ha : A ≤ base p I := Band.le_iff.mpr ⟨le_rfl, hc.2.le⟩
+  have hb : B ≤ base p I := Band.le_iff.mpr ⟨h'.le, le_rfl⟩
+  have dis : Disjoint (A : Set ℝ) (B : Set ℝ) :=
+    Set.disjoint_left.mpr fun _ x y => x.2.not_ge y.1
+  have ne : B ≠ A := fun e => h'.ne' (congrArg Band.lo e)
+  refine ⟨⟨{A, B}, by simp [ha, hb], ?_, by simp [Set.pairwiseDisjoint_insert, dis],
+    (fun D => if D = A then Finset.range (n+1) else Finset.range n), ?_⟩⟩
+  · intro r hr
+    rcases lt_or_ge r c with h | h
+    · exact ⟨A, by simp, hr.1, h⟩
+    · exact ⟨B, by simp, h, hr.2⟩
+  · simp only [Finset.forall_mem_insert, Finset.mem_singleton, forall_eq, ite_true, ite_eq_right ne]
+    refine ⟨fun _ hr m => ?_, upper hb le_rfl⟩
+    rw [hit (ha hr), and_iff_left (show _ < c from hr.2), Finset.mem_range]
+    omega
+
+variable (F : Fold p I)
+
+theorem tile_le (hd : D ∈ F.parts) (hm : m ∈ F.shifts D) :
+    tile p D m ≤ I := by
+  intro r hr
+  change r ∈ tile p D m at hr
+  rw [tile, Band.mem_scale] at hr
+  have := (F.iff_mem D hd _ hr m).mpr hm
+  rwa [mul_div_cancel₀ _ (factor_pos ..).ne'] at this
+
+theorem tile_cover (hr : r ∈ I) :
+    ∃ D ∈ F.parts, ∃ m ∈ F.shifts D, r ∈ tile p D m := by
+  obtain ⟨m, he⟩ := project p (I := I) hr.1
+  obtain ⟨D, hd, hx⟩ := F.cover _ he
+  refine ⟨D, hd, m, (F.iff_mem D hd _ hx m).mp ?_, (Band.mem_scale ..).mpr hx⟩
+  rwa [mul_div_cancel₀ _ (factor_pos ..).ne']
+
+theorem tile_unique {E : Band} {n : ℕ} (hd : D ∈ F.parts) (he : E ∈ F.parts)
+    (h : r ∈ tile p D m) (k : r ∈ tile p E n) : D = E ∧ m = n := by
+  rw [tile, Band.mem_scale] at h k
+  have aux {m n} (x : r / factor p m ∈ base p I) (y : r / factor p n ∈ base p I) :
+      n ≤ m := by
+    by_contra! hl
+    have := ordered x y hl
+    simp only [mul_div_cancel₀ _ (factor_pos ..).ne', lt_self_iff_false] at this
+  have x := F.sub D hd h
+  have y := F.sub E he k
+  obtain rfl := (aux y x).antisymm (aux x y)
+  exact ⟨by_contra fun hn => Set.disjoint_left.mp (F.disjoint hd he hn) h k, rfl⟩
+
+theorem sum_integral {f : ℝ → ℝ} (h : ∀ D : Band, IntegrableOn f D logHaar) :
+    ∑ D ∈ F.parts, ∑ m ∈ F.shifts D, ∫ r in tile p D m, f r ∂logHaar =
+      ∫ r in I, f r ∂logHaar := by
+  have e : (I : Set ℝ) = ⋃ i ∈ F.parts.sigma F.shifts, (tile p i.1 i.2 : Set ℝ) := by
+    ext r
+    rw [Set.mem_iUnion₂]
+    constructor
+    · intro hr
+      obtain ⟨D, hd, m, hm, hx⟩ := F.tile_cover hr
+      exact ⟨⟨D, m⟩, Finset.mem_sigma.mpr ⟨hd, hm⟩, hx⟩
+    · rintro ⟨i, hi, hx⟩
+      obtain ⟨hd, hm⟩ := Finset.mem_sigma.mp hi
+      exact F.tile_le hd hm hx
+  rw [Finset.sum_sigma', e, integral_biUnion_finset _ (fun _ _ => Band.measurableSet _) ?_
+      (fun _ _ => h _)]
+  rintro ⟨D, m⟩ hi ⟨E, n⟩ hj hn
+  refine Set.disjoint_left.mpr fun r x y => hn ?_
+  have he : D = E ∧ m = n :=
+    F.tile_unique (Finset.mem_sigma.mp hi).1 (Finset.mem_sigma.mp hj).1 x y
+  rw [he.1, he.2]
+
+theorem sum_len :
+    ∑ D ∈ F.parts, ∑ m ∈ F.shifts D, (tile p D m).len = I.len := by
+  simpa only [setIntegral_const, Band.logHaar_real, smul_eq_mul, mul_one] using
+    F.sum_integral (f := fun _ => 1) (fun D => integrableOn_const D.logHaar_lt_top.ne)
+
+theorem sum_len' :
+    ∑ D ∈ F.parts, (F.shifts D).card * D.len = I.len := by
+  simpa [tile] using F.sum_len
+
+theorem sum_width :
+    ∑ D ∈ F.parts, ∑ m ∈ F.shifts D, (tile p D m).width = I.width := by
+  simpa only [Band.integral_inv] using F.sum_integral Band.integrable_inv
+
+end Fold
+
+def density (f : Flag) (u : ℝ) : ℝ :=
+  min f.w (min (2 * f.c / u - f.w) (f.d / u))
+
+theorem density_integrable (f : Flag) (D : Band) : IntegrableOn (density f) D logHaar := by
+  have c (x : ℝ) : IntegrableOn (fun _ => x) D logHaar :=
+    integrableOn_const D.logHaar_lt_top.ne
+  unfold density
+  simp only [div_eq_mul_inv]
+  exact (c _).inf (((D.integrable_inv.const_mul _).sub (c _)).inf (D.integrable_inv.const_mul _))
+
+theorem Fold.sum_psi (F : Fold p I) (f : Flag) :
+    ∑ D ∈ F.parts, ∑ m ∈ F.shifts D, f.psi (tile p D m) = f.psi I :=
+  F.sum_integral (density_integrable f)
+
+theorem psi_scale (f : Flag) (D : Band) {q : ℝ} (hq : 0 < q) :
+    f.psi (D.scale q hq) = ∫ r in D, density f (q*r) ∂logHaar := by
+  change (∫ r in D.scale q hq, density f r ∂logHaar) = _
+  conv_lhs => rw [← (logHaar_mul hq).map_eq, (mul_me hq).setIntegral_map]
+  rw [show (fun r => q * r) ⁻¹' (D.scale q hq : Set ℝ) = D
+    from Set.ext fun _ => D.mul_mem_scale ..]
+
+end
 
 variable {p : Nat.Primes} {D : Band}
 
@@ -54,8 +220,7 @@ theorem On.tilt_le (hg : g.On D) (ht : 0 ≤ t) (hle : ∀ r ∈ D, g r ≤ h r 
 theorem On.le_tilt (hg : g.On D) (ht : 0 ≤ t) (hle : ∀ r ∈ D, g r ≤ h r - t/r) :
     g ≤ h.tilt t :=
   hg.le fun r hr => by
-    rw [tilt_apply h ht (D.mem_pos hr)]
-    exact le_max_of_le_right (hle r hr)
+    simpa only [tilt_apply h ht (D.mem_pos hr)] using le_max_of_le_right (hle r hr)
 
 theorem On.ceil_tilt (hg : g.On D) (ht : 0 ≤ t) {v} (hv : 0 ≤ v)
     (hle : ∀ r ∈ D, g r ≤ v + t/r) : (g.tilt t).Ceil v := by
@@ -182,12 +347,7 @@ theorem eventually (p : Nat.Primes) (D : Band) (m : ℕ) (f : Flag)
     have h₁ : hi ≤ U - B/r :=
       le_sub_iff_add_le.mpr ((add_le_add le_rfl
         (div_le_div_of_nonneg_left hB D.pos hr.1)).trans hgap)
-    unfold hot; rw [add_sub_right_comm]
-    refine add_le_add h₁ ?_
-    have hr' := D.mem_pos hr
-    unfold c
-    gcongr
-    linarith only [hz]
+    grind
   have first_le {r} (hr : r ∈ D) : first r ≤ hot r :=
     (gap hr).trans (sub_le_self _ (div_nonneg hB (D.mem_pos hr).le))
   obtain ⟨h, oh, vh⟩ := create first (by unfold first; fun_prop)
@@ -225,18 +385,14 @@ theorem eventually (p : Nat.Primes) (D : Band) (m : ℕ) (f : Flag)
     rw [hfree.of_mem hr, vu _ hr]; exact le_max_left ..
   · exact oh.ceil_tilt (div_nonneg hz hq.le) hhi (fun _ hr => (vh _ hr).le)
   · apply oh.tilt_le cz; intro r hr
-    rw [vh _ hr, vu _ hr]
-    change hi + Z/q/r ≤ ask r + (Z+f.c)/q/r
-    rw [add_div Z, add_div, add_comm (Z/q/r), ← add_assoc, add_le_add_iff_right]
-    exact sub_le_iff_le_add.mp (le_max_right ..)
+    grind
   · exact ok'.ceil_tilt cz hlo (fun _ hr => (vk _ hr).trans_le (ok hr).2.2.1)
   · apply ok'.tilt_le (div_nonneg hd hq.le); intro r hr
     rw [vk _ hr, vu _ hr]; exact (ok hr).2.2.2
   · apply integrate og oh ok' ou hfree.onBand f hq
     intro r hr
     rw [vg _ hr, vh _ hr, vk _ hr, vu _ hr, hfree.of_mem hr]
-    unfold hot first last hi lo c q
-    ring
+    grind
 
 end Design
 

@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Basic.Finite.Sigma
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
@@ -97,8 +97,7 @@ theorem exists_tab {Z : Type u} (m : Multiset Z) :
     ∃ (I : Type u) (_ : Fintype I) (f : I → Z), tab f = m := by
   classical
   refine ⟨m, inferInstance, (fun a => ↑a), ?_⟩
-  rw [tab_def]
-  exact m.map_univ_coe
+  simp [tab_def]
 
 /-- Re-align a lifted multiset to a chosen presentation. -/
 theorem exists_tab_of_map_eq {p : Y → X} {m : Multiset Y} {f : I → X}
@@ -114,8 +113,7 @@ theorem tab_ext {f : I → X} (hf : Function.Injective f) {p : Y → X}
     (h : tab g = tab k) : g = k := by
   obtain ⟨e,he⟩ := tab_eq_iff.mp h
   funext i
-  have : e i = i := hf <| by rw [← hk, ← he, hg]
-  rw [he, this]
+  grind
 
 theorem tab_sigma {K : I → Type*} [∀ i, Finite (K i)] (f : Sigma K → X) :
     tab f = (tab fun i => tab fun j => f ⟨i,j⟩).sum := by
@@ -157,8 +155,7 @@ theorem tab_involutive {s : X → X} (hs : Function.Involutive s) {f : I → X}
     exact (Fin.heq_ext_iff (congrArg (fun x => Nat.card {i // f i = x}) (hs p.1))).mpr rfl
   refine ⟨(e.symm <| flip <| e ·), ?_, fun i => ?_⟩
   · simp [Function.Involutive, flip2 _]
-  · rw [← fst, Equiv.apply_symm_apply]
-    rfl
+  · grind
 
 end Multiset
 
@@ -217,8 +214,7 @@ theorem inBal_count [DecidableEq K] {s : Multiset (Socket K)} :
     InBal s ↔ ∀ k, s.count k.swap = s.count k := by
   rw [InBal, Multiset.ext]
   have H (k : Socket K) := Multiset.count_map_eq_count' Prod.swap s Prod.swap_injective k.swap
-  simp only [Prod.swap_swap] at H
-  simp_rw [H]
+  grind
 
 theorem inBal_tab {I : Type*} [Finite I] (p : I → Socket K) :
     InBal (Multiset.tab p) ↔ ∃ g : I → I, Function.Involutive g ∧

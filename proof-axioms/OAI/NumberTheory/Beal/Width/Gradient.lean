@@ -1,11 +1,8 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Setup
-public import OAI.NumberTheory.Beal.Segre.Coefficients
+public import OAI.NumberTheory.Beal.Segre.Twin
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Width
 
 open NumberField Matrix
@@ -176,10 +173,7 @@ private theorem contrib_head (x y) (z w) (r : ℕ) (a b : Fin (P.N i)) (h : a.va
   rw [contrib, deg, deg, term, term, ht, ite_eq_left (by rw [h])]
   conv_rhs =>
     rw [← P.L.red_rep i (z i a), ← P.L.red_rep i (w i b), ← map_mul, Low.insertLast_red]
-  rw [h] at hc
-  congr 1
-  rw [hc, pow_add, pow_add]
-  ac_rfl
+  grind only
 
 end Setup
 
@@ -334,10 +328,8 @@ theorem coeff_rev {F : Type} [NonUnitalNonAssocSemiring F] (x : Bool × Fin n �
   refine Fintype.sum_equiv Fin.revPerm _ _ (fun a =>
     Fintype.sum_equiv Fin.revPerm _ _ (fun b => ?_))
   have e : a.val + b.val = r.val ↔ a.rev.val + b.rev.val = r.rev.val := by
-    rw [Fin.val_rev, Fin.val_rev, Fin.val_rev]
-    omega
-  simp only [e]
-  rfl
+    grind
+  simp [e]
 
 /-! ### Budgets -/
 
@@ -377,8 +369,7 @@ theorem spent_eq (n : ℕ) (H h : ℝ) :
   rw [Finset.sum_const, ← Finset.sum_mul, ← Finset.sum_mul]
   simp only [cap, widen, ← Finset.mul_sum, Finset.sum_add_distrib, sum_ig, Finset.sum_const,
     Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Fintype.card_bool, Nat.cast_ofNat]
-  unfold center
-  ring
+  grind [center]
 
 /-- The two losses, square-root and angular. -/
 def loss (u : ℝ) := (22 * g.η + 4 * (g.η * u)) * u + 2 * √u
@@ -433,19 +424,5 @@ def core := r.large.markers r.s r.top + r.large.taps r.B r.h
 def reserve := r.large.taps r.B (fun _ => r.H) (D ^ 2)
 
 end Run
-
-/-- Claims about the genuine cold budgets; the remaining reduction
-to the width API is elementary. -/
-structure Pricing (c : Cost K) : Prop where
-  launch {D : ℕ} (P : Setup K D) (t : ℝ) (ht : 0 ≤ t) :
-    seg P.angle P.S.d t (log (Nat.card (Res P.aux))) ≤
-      c ((P.packet (fun _ : Unit => P.S.leaf)).taps 1 (fun _ => t))
-  step {D : ℕ} {P : Setup K D} {A : Type} [Fintype A] [DecidableEq A] (r : Run P A) :
-    c r.base + Fintype.card A * P.totalGain r.H ≤ c (r.core + r.reserve)
-  reserve {q : ℕ} {A : Type} [Fintype A] (P : Packet K q A) (base : Test K P.env)
-      (B : Matrix A A (𝓞 K)) (h : A → ℝ) (H : ℝ) (hh : ∀ a, h a ≤ H)
-      (m : ℕ) (hm : m ≠ 0) :
-    c (base + P.taps B h + P.taps B (fun _ => H) m) ≤ c (base + P.taps B h) +
-      P.angle.ω * q * ∑ a, ((H - h a) * (Module.finrank ℚ K * Real.log m))
 
 end OAI.NumberTheory.Beal.Width

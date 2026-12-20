@@ -1,8 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Algebra.Order.Positive.Ring
 public import OAI.NumberTheory.Beal.Mean.Basic
-import OAI.NumberTheory.Beal.Mean.Solve
+import OAI.NumberTheory.Beal.Mean.Refine
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
@@ -19,8 +19,6 @@ mean directly. Indeed, two templates have a joint refinement (all pairwise
 products). We use general results on means rather than introducing another
 ultrafilter limit.
 -/
-
-set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice

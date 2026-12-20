@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Basic
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Expansion
@@ -51,8 +51,7 @@ theorem Pure.exists_extend {f : X → Y} (h : (W.comap f).Pure T) :
   obtain ⟨s, c, g, hg, e⟩ := h
   obtain ⟨g', hg'⟩ := Classical.axiomOfChoice fun i => (hg i).exists_extend
   refine ⟨fun y => c * ∏ i ∈ s, g' i y, ⟨s, c, g', fun i => (hg' i).1, fun _ => rfl⟩, ?_⟩
-  intro x
-  simp only [e, fun i => (hg' i).2 x]
+  grind
 
 end Monoid
 

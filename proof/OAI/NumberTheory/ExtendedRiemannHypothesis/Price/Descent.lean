@@ -1,19 +1,18 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.ProductFormula
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sampling
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Limit
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
+import Mathlib.FieldTheory.PrimitiveElement
 import OAI.NumberTheory.Transcendence.Arith.Place.RelativeLemmas
-import Mathlib.Analysis.Complex.IsIntegral
 
 /-!
 # Global price, conditionally on the AH input
 
 This is the ultralimit step of r:input. Choose price data over
-successively larger totally imaginary number fields. Instead of an
-enumeration we index by a directed set of fields; Stage construction
-adapted with modifications from `OAI.NumberTheory.Transcendence.Arith.Adelic.Defs`
-(its private `Stage`).
+successively larger number fields. Index stages by finite sets of
+elements of the algebraic extension and adjoin them to ℚ. Each number
+field already embeds as soon as its primitive element is included.
 
 At each sufficiently large stage, test a fixed tensor over a fixed
 number field, and choose samples for places **above** that field by
@@ -97,10 +96,7 @@ public theorem ProductFormulaAt.from_subfield {H : ColdPrice A} {j : F →+* A}
   have hinj : Function.Injective
       (fun k : (Σ v : s, FinPlace.Above i v) => k.2.val) := by
     rintro ⟨v, w⟩ ⟨v', w'⟩ (e : w.val = w'.val)
-    have ev : v = v' := Subtype.ext (by rw [← w.property, ← w'.property, e])
-    subst v'
-    cases Subtype.ext e
-    rfl
+    grind
   have hn' : i ∘ T ≠ 0 := by simpa [funext_iff] using hn
   have hi' : ∀ x, IsIntegral ℤ ((i ∘ T) x) := fun x =>
     (hi x).map_of_comp_eq (.id ℤ) i (Subsingleton.elim ..)
@@ -252,60 +248,34 @@ lemma Grows.pf (g : Grows u φ)
     ((Converges.real (hQ v) g.model L _).sub (hH.real g.model L _)).const_mul _).add_const _)
     (mem_of_superset hB fun i hi => (hP i hi).2)⟩
 
-end Tower
-
-namespace Tower
-
 open scoped Classical
 
-/-- Similar to `Stage` in `OAI.NumberTheory.Transcendence.Arith.Adelic.Defs`, also keeping i. -/
-structure Stage where
-  field : IntermediateField ℚ ℂ
-  [fd : FiniteDimensional ℚ field]
-  mem : Complex.I ∈ field
+abbrev stage (s : Finset A) := adjoin ℚ (s : Set A)
 
-attribute [local instance] Stage.fd
+instance (s : Finset A) : NumberField (stage s) :=
+  letI : FiniteDimensional ℚ (stage s) :=
+    finiteDimensional_adjoin (fun z _ => Algebra.IsIntegral.isIntegral z)
+  .mk
 
-instance : Nonempty Stage := by
-  have := adjoin.finiteDimensional (Complex.isIntegral_I ℚ)
-  exact ⟨⟨ℚ⟮Complex.I⟯, mem_adjoin_simple_self _ _⟩⟩
+def project (s : Finset A) (x : A) : stage s :=
+  if h : x ∈ stage s then ⟨x, h⟩ else 0
 
-instance : Preorder Stage := Preorder.lift Stage.field
-
-def Stage.enlarge (s : Stage) (E : IntermediateField ℚ ℂ) [FiniteDimensional ℚ E] : Stage :=
-  ⟨s.field ⊔ E, (le_sup_left : s.field ≤ s.field ⊔ E) s.mem⟩
-
-instance : IsDirectedOrder Stage :=
-  ⟨fun s t => ⟨s.enlarge t.field,
-    (le_sup_left : s.field ≤ s.field ⊔ t.field),
-    (le_sup_right : t.field ≤ s.field ⊔ t.field)⟩⟩
-
-def project (σ : A →+* ℂ) (s : Stage) (x : A) : s.field.toSubfield :=
-  if h : σ x ∈ s.field then ⟨σ x, h⟩ else 0
-
-omit [CharZero A] [Algebra.IsAlgebraic ℚ A] in
-lemma grows_project (σ : A →+* ℂ) : Grows (Ultrafilter.of atTop) (project σ) := by
+omit [Algebra.IsAlgebraic ℚ A] in
+lemma grows_project : Grows (Ultrafilter.of atTop) (project (A := A)) := by
   intro K _ _ j
-  let f := (σ.comp j).toRatAlgHom
-  have := f.equivFieldRange.toLinearEquiv.finiteDimensional
-  let s₀ := (Classical.arbitrary Stage).enlarge f.fieldRange
-  filter_upwards [(eventually_ge_atTop s₀).filter_mono (Ultrafilter.of_le _)] with s hs
-  have hr : f.fieldRange ≤ s₀.field := le_sup_right
-  have h (x : K) : σ (j x) ∈ s.field :=
-    (hr.trans hs) (show f x ∈ f.fieldRange from ⟨x, rfl⟩)
-  exact ⟨(σ.comp j).codRestrict _ h, funext fun x => dite_eq_left (h x)⟩
-
-instance (s : Stage) : NumberField s.field.toSubfield :=
-  @NumberField.mk _ _ _ s.fd
+  obtain ⟨a, ha⟩ := Field.exists_primitive_element ℚ K
+  filter_upwards [(eventually_finset_mem_atTop (j a)).filter_mono (Ultrafilter.of_le _)] with s hs
+  have h : ℚ⟮a⟯ ≤ (stage s).comap j.toRatAlgHom :=
+    adjoin_simple_le_iff.mpr (subset_adjoin _ _ hs)
+  rw [ha] at h
+  have he (x : K) : j x ∈ stage s := h (IntermediateField.mem_top)
+  exact ⟨j.codRestrict _ he, funext fun x => dite_eq_left (he x)⟩
 
 end Tower
-
-open Tower
 
 /-- Existence of an arithmetic price satisfying the product formula. -/
 public theorem LocalProductFormula.global (h : LocalProductFormula) :
-    ∃ H : ColdPrice A, H.ProductFormula := by
-  let σ : A →ₐ[ℚ] ℂ := IsAlgClosed.lift
-  exact Grows.pf (grows_project σ.toRingHom) fun s => h _ s.mem
+    ∃ H : ColdPrice A, H.ProductFormula :=
+  Tower.grows_project.pf fun _ => h _
 
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price

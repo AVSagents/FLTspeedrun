@@ -1,10 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.Environment
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open OAI.NumberTheory.Beal.Cone OAI.NumberTheory.ExtendedRiemannHypothesis
 

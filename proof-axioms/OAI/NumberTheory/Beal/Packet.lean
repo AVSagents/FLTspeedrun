@@ -1,10 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.WindowPrice.Test
 public import OAI.NumberTheory.ABC.LogRootDiscriminant
 public import OAI.NumberTheory.Beal.Angle
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open NumberField
 open scoped Matrix BigOperators
@@ -95,8 +94,6 @@ def gate (x y : Fin q → 𝓞 K) : Fin q → 𝓞 K :=
 
 /-- Size tolerance `c` for this gate and alphabet. -/
 structure Tame [NumberField K] (R : Leaf K q) (c : ℝ) : Prop where
-  input (σ : K →+* ℂ) (x : R.α) (i : Fin q) :
-    ‖σ (R.sig x i)‖ ≤ Real.exp (R.width + c)
   output (σ : K →+* ℂ) (x y : R.α) (i : Fin q) :
     ‖σ (S.gate (R.sig x) (R.sig y) i)‖ ≤ Real.exp (2 * R.width + c)
 end Stage

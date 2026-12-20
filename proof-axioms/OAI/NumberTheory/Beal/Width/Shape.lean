@@ -1,12 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import Mathlib.LinearAlgebra.FreeModule.IdealQuotient
 public import OAI.NumberTheory.Beal.Width.Sphere
 public import OAI.NumberTheory.Beal.Packet
-import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Width
 
 open NumberField Module OAI.NumberTheory.Transcendence.Arith Real Matrix Filter
@@ -27,9 +24,7 @@ private def miss (p : X → Y) (y : Y) : ℝ := @ite _ (y ∈ Set.range p) (Clas
 private def ker (x y : Y) : ℝ := (if x = y then (Fintype.card Y : ℝ) else 0) - 1
 
 private theorem expect_ker (x : Y) : 𝔼 y, ker x y = 0 := by
-  have : Nonempty Y := ⟨x⟩
-  rw [Fintype.expect_eq_sum_div_card]
-  simp [ker, Finset.sum_sub_distrib]
+  simp [Fintype.expect_eq_sum_div_card, ker, Finset.sum_sub_distrib]
 
 private theorem correlate_ker (x z : Y) : 𝔼 y, ker x y * ker z y = ker x z := by
   have : Nonempty Y := ⟨x⟩
@@ -53,8 +48,7 @@ private theorem miss_le (p : X → Y) :
       simp_rw [pow_two, Finset.expect_mul, Finset.mul_expect]
       rw [Finset.expect_comm]
       refine Finset.expect_congr rfl (fun x _ => ?_)
-      rw [Finset.expect_comm]
-      simp only [correlate_ker]
+      simp [Finset.expect_comm, correlate_ker]
 
 private theorem exists_projection {I : Type} [Fintype I] [Nonempty I] (p : I → X → Y)
     (h : ∀ x z, x ≠ z → 𝔼 i, ker (p i x) (p i z) = 0) :
@@ -77,11 +71,7 @@ private theorem exists_pair [AddCommGroup Y] {p : X → Y} (h : 𝔼 y, miss p y
       Fintype.expect_equiv (Equiv.addLeft z) (fun i => miss p (z + i)) (miss p) (fun _ => rfl)]
     exact (add_lt_add h h).trans_eq (add_halves _)
   obtain ⟨y, -, hy⟩ := Finset.exists_lt_of_expect_lt Finset.univ_nonempty h₁
-  unfold miss at hy
-  split_ifs at hy with h₁ h₂ <;> try norm_num at hy
-  obtain ⟨y', rfl⟩ := h₂
-  obtain ⟨x, hx⟩ := h₁
-  exact ⟨x, y', sub_eq_iff_eq_add.mpr hx⟩
+  grind [miss]
 
 end
 
@@ -300,8 +290,7 @@ private theorem exists_candidates {D : ℕ} (hD : 0 < D) {B L ε : ℝ} (hB : 0 
   let t := exp (start v)
   have hsmall x (hx : x ∈ S) : Small (t * C) x := by
     unfold C
-    rw [← mul_assoc]
-    exact small_of_ms (by positivity) (hms x hx)
+    simpa only [← mul_assoc] using small_of_ms (by positivity) (hms x hx)
   refine ⟨v, hv, t * C, by positivity, ?_, k, hk, ?_⟩
   · rw [mul_left_comm, pow_two]
     exact mul_lt_mul_of_pos_left ht (exp_pos _)
@@ -481,8 +470,6 @@ public theorem exists_shapes (hD : 0 < D) {B ε : ℝ} (hB : 0 ≤ B) (hε : 0 <
     fun x i σ => le_max_of_le_right (hsmall x i σ),
     hp.trans ((mul_le_mul_of_nonneg_right hLe (sq_nonneg _)).trans_eq ?_)⟩
   rw [← exp_add, ← exp_nat_mul, ← exp_nat_mul, ← exp_add]
-  congr 1
-  push_cast
-  ring
+  grind
 
 end OAI.NumberTheory.Beal.Width

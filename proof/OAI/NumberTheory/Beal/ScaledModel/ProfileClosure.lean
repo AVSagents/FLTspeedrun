@@ -1,13 +1,28 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.ScaledModel.ProfileRealization
-public import OAI.NumberTheory.Beal.Profile.Laws
+public import OAI.NumberTheory.Beal.Profile.Existence
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Beal.ScaledModel
+
+open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
+
+variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
+
+/-- The value `x` realizes profile `f` in world `W` across cut `c` at floor zero.
+It is typed on the input sector and admits a tap at zero. -/
+structure RealizesProfile (W : World L.series) (c : Cut) (f : ℝ → ℝ)
+    (x : W.Val (fun _ => 𝓞 K)) : Prop where
+  typed : W.Typed c.I x
+  floor : W.At 0 x
+  has : W.Has (L.view c Shape.id 0 f) (fun j ω => L.glob j (x j ω))
+
+end OAI.NumberTheory.Beal.ScaledModel
 
 namespace OAI.NumberTheory.Beal
+
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
 
 variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
@@ -170,9 +185,7 @@ theorem linearCombination {ι : Type*} (s : Finset ι) (a : ι → K)
   suffices hs : L.RealizesProfile W c f' (b • y) by
     rw [smul_iff hf' b_ne] at hs
     refine hs.mono (hf'.tilt hd) hg fun r hr => ?_
-    rcases le_or_gt (g r) 0 with hn | hp
-    · exact le_max_of_le_left hn
-    · apply le_max_of_le_right; rw [ef' r hr, ite_eq_left hp, add_sub_cancel_right]
+    grind
   rw [e]
   refine sum fun i hi => (hx i hi).smul_boost (hf i hi) hf' ?_
   intro hn_ne r hr hp
@@ -195,8 +208,7 @@ theorem of_cover {ι : Type*} {s : Finset ι} {f : ι → ℝ → ℝ}
   suffices ∃ f', Radial 0 f' ∧ L.RealizesProfile W c f' x ∧ ∀ i ∈ s, ∀ r, f i r ≤ f' r by
     obtain ⟨f', hf', hx', h'⟩ := this
     refine hx'.mono hf' hg fun r hr => ?_
-    obtain ⟨i, hi, hi'⟩ := h r hr
-    exact hi'.trans (h' i hi r)
+    grind
   have hs : s.Nonempty := (h _ one_pos).imp fun _ hi => hi.1
   clear h
   induction hs using Finset.Nonempty.cons_induction with
@@ -209,4 +221,5 @@ theorem of_cover {ι : Type*} {s : Finset ι} {f : ι → ℝ → ℝ}
       fun _ hj r => le_max_of_le_right (h' _ hj r)⟩
 
 end ScaledModel.RealizesProfile
+
 end OAI.NumberTheory.Beal

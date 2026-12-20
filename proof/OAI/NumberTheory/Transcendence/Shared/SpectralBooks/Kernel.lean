@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Wick
 public import Mathlib.RingTheory.PowerSeries.WellKnown
@@ -147,11 +147,7 @@ theorem mul {rev : Bool} {k l : ℕ} {c d : ℤ} {p q : ℕ → LaurentPolynomia
   rw [Polynomial.coeff_mul]
   change _ = (c*d)*coeff n (invOneSubPow ℤ (k+l)).val
   rw [invOneSubPow_add, Units.val_mul, PowerSeries.coeff_mul, Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro t ht
-  rw [(hN t ht).1, (hN t ht).2]
-  unfold forwardKernel
-  ring
+  grind [Finset.sum_congr, forwardKernel]
 
 end PoleApprox
 
@@ -193,11 +189,7 @@ private theorem coeff_toLaurent_nat (P : Polynomial ℤ) (n : ℕ) :
 
 private theorem coeff_toLaurent_neg (P : Polynomial ℤ) (n : ℕ) :
     P.toLaurent.coeff (.negSucc n) = 0 := by
-  rw [LaurentPolynomial.coeff_toLaurent]
-  apply Finsupp.mapDomain_of_not_mem_image_support
-  rintro ⟨a, _, ha⟩
-  change (a:ℤ) = .negSucc n at ha
-  omega
+  simp_all [LaurentPolynomial.coeff_toLaurent, Finsupp.mapDomain_of_not_mem_image_support]
 
 theorem PoleApprox.coeff {rev : Bool} {k : ℕ} {c : ℤ} {p : ℕ → LaurentPolynomial ℤ}
     (h : PoleApprox rev k c p) (s : ℤ) :
@@ -217,8 +209,7 @@ theorem PoleApprox.coeff {rev : Bool} {k : ℕ} {c : ℤ} {p : ℕ → LaurentPo
       (AddMonoidAlgebra.single (-(k:ℤ)) 1 * invert (P N).toLaurent)).coeff s = _
     simp only [AddMonoidAlgebra.coeff_single_mul_apply, neg_zero, zero_add, neg_neg,
       one_mul, invert_apply]
-    rw [show -((k:ℤ)+s) = -s-k by ring, hN]
-    ring
+    grind
 
 end Fermion
 
@@ -276,10 +267,7 @@ theorem poleApprox_contractionPolynomial (rev : Bool) (i j : ℕ) :
             differentiated_kernel,
           ← neg_mul, reverse_kernelNumerator, add_comm j i]
         rw [mul_left_comm (T _) (C _) (T _), ← T_add, ← mul_assoc, ← map_mul, mul_assoc]
-        unfold u
-        congr 2
-        simp [d]
-        ring
+        grind
   · filter_upwards [eventually_gt_atTop (d+n)] with N hN
     rw [Polynomial.finsetSum_coeff, sum_eq_single_of_mem (d+n) (mem_range.mpr hN)]
     · simp [u]
@@ -357,8 +345,7 @@ private theorem residual_zero (f : ℕ → LaurentPolynomial ℤ)
     ∀ᶠ N in atTop, (f N * P).coeff s = 0 := by
   filter_upwards [(eventually_all_finset P.coeff.support).mpr
     (fun t _ ↦ h (s + -t))] with N hN
-  rw [AddMonoidAlgebra.coeff_mul_apply_right, Finsupp.sum]
-  exact Finset.sum_eq_zero fun t ht ↦ by simp [hN t ht]
+  grind [AddMonoidAlgebra.coeff_mul_apply_right, Finsupp.sum, Finset.sum_eq_zero]
 
 /-- After coefficientwise stabilization and clearing, exactly the full matchings
 remain. Their integral numerators multiply the identity on the input state. -/
@@ -397,8 +384,7 @@ theorem Matching.eventually_clear_term {l r : List FieldLabel} (p : Matching l r
         Bool.false_eq_true, ite_false, kernel_zero_equal, sub_self]
     filter_upwards [residual_zero _ hc ((1-T 1)^n * mixedNormal p.residual α β) s] with N hN
     rw [← Finsupp.sub_apply, ← AddMonoidAlgebra.coeff_sub, ← hN]
-    congr 2
-    ring
+    grind
 
 end Fermion
 

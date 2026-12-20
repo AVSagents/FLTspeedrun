@@ -1,25 +1,157 @@
-module -- Bounded modular coefficients for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchSpec
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchInitial
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchPolygon
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchStraighten
-
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 import Mathlib.Algebra.BigOperators.Field
 
 /-!
-# From bounded integer tests to an exact patch
+# Initial polygon
+
+A patch gives a polygon, with strands imposing edge matches and
+leg signals. Vertex sites may overlap terminal sites; this only helps
+locality. We use s ≤ 4K and a polygon of 4K sites.
+-/
+
+noncomputable section
+namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
+
+namespace Patch
+
+section
+open Crossing
+
+variable {N w : ℕ} {X : Space}
+
+def hit (i : ℕ) (p : ℕ) : ℕ := if i = p then 1 else 0
+
+theorem Web.link (W : Web N X)
+    {i j : ℕ} (hi : i < N) (hj : j < N)
+    {a b : X.el → Msg w} (ha : Local i a) (hb : Local j b) :
+    ∃ V : Web N X,
+      (∀ z, V.Ok z ↔ W.Ok z ∧ send (a z) = send (b z)) ∧
+      (∀ p, V.cost (inc p) = W.cost (inc p) + (w+w) * (hit p i + hit p j)) := by
+  simp only [send_inj.eq_iff]
+  wlog h : i ≤ j generalizing i j a b
+  · obtain ⟨V,ok,cost⟩ := this hj hi hb ha (by omega)
+    exact ⟨V,fun z => by rw [eq_comm]; simpa [send_inj.eq_iff] using ok z,
+      fun p => by rw [add_comm (hit p i)]; exact cost p⟩
+  obtain ⟨V,ok,cost⟩ := W.add (e := ⟨i,j,h,hj⟩)
+    ⟨_,_,_,ha.post (pack ..),hb.post (pack ..)⟩
+  exact ⟨V,by simpa [Strand.Ok] using ok, fun _ => cost _⟩
+
+variable {I : Type}
+
+theorem few_hits {f : I → Dart ℕ} (hf : Function.Injective f)
+    (s : Finset I) (p : ℕ) :
+    ∑ i ∈ s, hit p (f i).1 ≤ 4 := by
+  let t := s.filter (fun i => p = (f i).1)
+  have inj : Function.Injective (fun i : t => (f i).2) := fun i j e =>
+    Subtype.ext <| hf <| Prod.ext
+      (((Finset.mem_filter.mp i.property).2).symm.trans (Finset.mem_filter.mp j.property).2) e
+  unfold hit
+  rw [← Finset.sum_filter]
+  simpa [Port] using Fintype.card_le_of_injective _ inj
+
+theorem Web.links (W : Web N X) (s : Finset I)
+    (f g : I → Dart ℕ) (hf : Function.Injective f) (hg : Function.Injective g)
+    (hfN : ∀ i, (f i).1 < N) (hgN : ∀ i, (g i).1 < N)
+    {a b : I → X.el → Msg w} (ha : ∀ i, Local (f i).1 (a i)) (hb : ∀ i, Local (g i).1 (b i)) :
+    ∃ V : Web N X,
+      (∀ z, V.Ok z ↔ W.Ok z ∧ ∀ i ∈ s, send (a i z) = send (b i z)) ∧
+      (∀ p, V.cost (inc p) ≤ W.cost (inc p) + 16*w) := by
+  classical
+  suffices ∃ V : Web N X,
+      (∀ z, V.Ok z ↔ W.Ok z ∧ ∀ i ∈ s, send (a i z) = send (b i z)) ∧
+      (∀ p, V.cost (inc p) =
+        W.cost (inc p) + (w+w) * ∑ i ∈ s, (hit p (f i).1 + hit p (g i).1)) by
+    obtain ⟨V,ok,cost⟩ := this
+    refine ⟨V,ok,fun p => ?_⟩
+    rw [cost,Finset.sum_add_distrib, show 16*w = (w+w)*(4+4) by omega]
+    exact add_le_add le_rfl (Nat.mul_le_mul_left _
+      (add_le_add (few_hits hf s p) (few_hits hg s p)))
+  induction s using Finset.induction_on with
+  | empty => exact ⟨W, by simp, by simp⟩
+  | @insert i s hi ih =>
+    obtain ⟨V,ok,cost⟩ := ih
+    obtain ⟨V',ok',cost'⟩ := V.link (hfN i) (hgN i) (ha i) (hb i)
+    refine ⟨V',fun z => ?_,fun p => ?_⟩
+    · grind
+    · grind
+
+variable {V : Type} [Finite V] {s K : ℕ}
+
+theorem leg_bound (hK : Nat.card V ≤ K)
+    {leg : Fin s → Dart V} (hinj : Function.Injective leg) : s ≤ 4*K := by
+  have := Nat.card_le_card_of_injective _ hinj
+  grind [Nat.card_prod, Nat.card_fin]
+
+theorem initial (hK : Nat.card V ≤ K)
+    (G : Map V) (r : V → LocalRule) (hr : ∀ v, (r v).Small w)
+    (leg : Fin s → Dart V) (hinj : Function.Injective leg) :
+    ∃ P : Polygon (4*K) w s, P.Small K ∧
+      ∀ x, P.eval x = G.partition r leg (encode x) := by
+  classical
+  let := Fintype.ofFinite V
+  let := Fintype.ofFinite (∀ v, (r v).state)
+  let pos (v) := ((Fintype.equivFin V) v).val
+  have posN (v) : pos v < 4*K :=
+    ((Fintype.equivFin V v).isLt).trans_le (by rw [Fintype.card_eq_nat_card]; omega)
+  let place := onDart pos
+  have place_inj : Function.Injective place :=
+    (Fin.val_injective.comp (Fintype.equivFin V).injective).prodMap Function.injective_id
+  let Ω := Space.family pos (fun v => (r v).state)
+  let Y := Joint w s Ω
+  have local_state (v) : Local (pos v) (fun z : Y.el => z.2 v) := fun _ _ _ => rfl
+  let msg (d : Dart V) (a : (r d.1).state) : Msg w :=
+    (⟨_, (hr d.1).fst a d.2⟩, ⟨_, (hr d.1).snd a d.2⟩)
+  have hm (d : Dart V) := (local_state d.1).post (msg d)
+  have ht (i : Fin s) : Local i.val (fun z : Y.el => z.1 i) := fun _ _ _ => rfl
+  obtain ⟨W₀,ok₀,cost₀⟩ := Web.zero (N := 4*K) (X := Y)
+  obtain ⟨W₁,ok₁,cost₁⟩ := W₀.links (Finset.univ.filter (fun d => d ∉ Set.range leg))
+    (place ∘ G.flip) place (place_inj.comp G.involutive.injective) place_inj
+    (fun _ => posN _) (fun _ => posN _)
+    (fun d => hm (G.flip d)) (fun d => (hm d).post Prod.swap)
+  obtain ⟨W,ok,cost⟩ := W₁.links Finset.univ (place ∘ leg) (fun i => (i.val,0))
+    (place_inj.comp hinj) (fun _ _ e => Fin.ext (congrArg Prod.fst e))
+    (fun _ => posN _) (fun i => i.isLt.trans_le (leg_bound hK hinj))
+    (fun i => hm (leg i)) ht
+  have matched (x : Bdy w s) (y : Ω.el) :
+      W.Ok (x,y) ↔ G.Matched leg (encode x) (LocalRule.messages r y) := by
+    let z : Y.el := (x,y)
+    change W.Ok z ↔ _
+    rw [ok z, ok₁ z]
+    simp only [ok₀ z, true_and, Finset.mem_filter, Finset.mem_univ, forall_const]
+    exact ⟨fun h => ⟨h.1,h.2⟩, fun h => ⟨h.flip,h.leg⟩⟩
+  let g (z : Y.el) := ∏ v, (r v).wt (z.2 v)
+  have sep : Separable g := by
+    intro S z u
+    unfold g
+    rw [← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
+    exact Finset.prod_congr rfl fun v _ => ((local_state v).post (r v).wt).separable S z u
+  let P : Polygon (4*K) w s := ⟨Ω, W, g, sep⟩
+  refine ⟨P, ⟨?_, ?_, ?_⟩, fun x => ?_⟩
+  · rw [Fintype.card_eq_nat_card]
+    refine (LocalRule.card_states hr).trans (Nat.pow_le_pow_right (by decide) ?_)
+    rw [mul_comm K]
+    exact Nat.mul_le_mul_left _ hK
+  · intro z
+    exact (LocalRule.abs_prod_wt hr z.2).trans (one_le_pow₀ (by decide))
+  · grind
+  · change (∑ y : Ω.el, if W.Ok (x,y) then g (x,y) else 0) = _
+    simp only [matched]
+    exact (G.partition_eq ..).symm
+
+end
+
+/-!
+## From bounded integer tests to an exact patch
 
 Average products of Fejér kernels over a complete period to find
 simultaneous modular approximations. Round the coefficients only once,
 after all crossings have been resolved. Both the error and the modular
 carry have bounded height and can be decoded at the two edges.
 -/
-
-noncomputable section
-
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-namespace Patch
 
 section
 open Finset
@@ -107,11 +239,7 @@ private lemma simultaneous [Nonempty G] (L : G → X → ℝ) {T Q : ℕ}
     refine sum_le_sum fun i hi => ?_
     have lower : ∀ j ∈ range T, 0 ≤ m s (g i j) := by
       refine fun j hj => hs _ (fun y => ?_) (fun y hy => ?_)
-      · by_cases h : y=x
-        · simp only [g,h,hz _ (mem_insert_self ..),ite_true,zero_add]
-          rw [mem_range] at hi hj
-          rw [abs_le]; omega
-        · simpa [g,h] using hf y
+      · grind
       · simp [g, hz y (mem_insert_of_mem hy), show y ≠ x from fun h => hx (h ▸ hy)]
     exact le_trans (by simp [show g i i = f by ext; simp [g]] : m s f ≤ m s (g i i))
       (single_le_sum lower hi)
@@ -321,11 +449,8 @@ private theorem Polygon.Spans.digits {P : Polygon (4*K) w s}
     rw [abs_mul,add_mul,pow_add]
     refine mul_le_mul (hbi i) ((hb i x).trans ?_) (abs_nonneg _) (by positivity)
     apply pow_le_pow_right₀ (by decide)
-    simp only [add_mul] at hm
-    omega
-  · intro x
-    dsimp only [y,q]
-    omega
+    grind only
+  · grind
 
 theorem edge_expansion (hs : 0 < s) (hsK : s ≤ 4*K)
     (τ : Bdy w s → ℤ) (b : ∀ x, |τ x| ≤ 2^(M*w))
@@ -338,8 +463,7 @@ theorem edge_expansion (hs : 0 < s) (hsK : s ≤ 4*K)
     have : w*s ≤ 4*(K*w) := calc
       _ ≤ w*(4*K) := Nat.mul_le_mul_left _ hsK
       _ = _ := by ring
-    rw [mul_assoc 2, mul_assoc 1000, add_mul,one_mul]
-    omega
+    grind only
   refine ⟨t,fun i => ?_,eq⟩
   have ilo : 0 ≤ (i.val:ℤ) := by omega
   have ihi : (i.val:ℤ) ≤ (M:ℤ)*w := by exact_mod_cast Nat.le_of_lt_succ i.isLt
@@ -349,10 +473,7 @@ theorem edge_expansion (hs : 0 < s) (hsK : s ≤ 4*K)
   refine ⟨⟨?_, ?_, ((tw i).mono widen).1, ?_⟩, (tw i).2⟩
   · rw [te, neg_mul]; omega
   · rw [te, add_mul]; omega
-  · rw [te, add_mul, neg_mul]
-    intro h₁ h₂
-    exfalso
-    omega
+  · grind
 
 end Patch
 
@@ -370,9 +491,7 @@ public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
   intro V _ hK G r hr s hs leg hinj _
   have hsK := leg_bound hK hinj
   have hm : (B+2*K+1)*w+2 ≤ M*w := by
-    unfold M
-    rw [add_mul (B+2*K+1)]
-    omega
+    grind
   obtain ⟨P,hp,pe⟩ := initial hK G r hr leg hinj
   obtain ⟨I,_,v,y,z,hc,ht,hv,hy,hz,dec⟩ :=
     (straighten s hs hsK P hp).digits (L:=L) (H:=H) hp hsK hw hm
@@ -389,8 +508,7 @@ public theorem CrossingImpliesPatch.assemblyStep : CrossingImpliesPatch := by
       change (t i d).Bounds K M L H w ∧ (t i d).supported w
       refine ⟨⟨?_,?_,wide.1,fun _ _ => narrow.1⟩, narrow.2⟩
       · rw [te,Nat.cast_mul,neg_mul]; omega
-      · have bd : (d.val:ℤ) ≤ ((L:ℤ)+H+M)*w := by exact_mod_cast Nat.le_of_lt_succ d.isLt
-        rw [te,Nat.cast_mul,add_mul (H:ℤ)]; rw [add_mul ((L:ℤ)+H),add_mul (L:ℤ)] at bd; omega
+      · grind
     · exact ba i
     · exact bb i
   let σ := (Fintype.equivFin J).symm

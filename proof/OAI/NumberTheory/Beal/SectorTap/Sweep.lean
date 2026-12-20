@@ -1,14 +1,55 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.SectorTap.SweepDefinitions
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
+public import OAI.NumberTheory.Beal.SectorTap
+public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 import OAI.NumberTheory.Beal.Residue.Norm
-import OAI.NumberTheory.Beal.ProbeCalculus.ReadingLaws
 import Mathlib.NumberTheory.NumberField.House
-import OAI.NumberTheory.Beal.SectorTap.Casting
-import OAI.NumberTheory.Beal.Cone.Geometry
+import OAI.NumberTheory.Beal.SectorTap.Tile
 
-public section
-noncomputable section
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
+
+open Cone NumberField Real
+
+/-- A residual length certificate. -/
+structure Residual {K : Type} [Field K] [NumberField K] {A : Type} [Fintype A]
+    (B : Matrix A A (𝓞 K)) (h w : A → ℝ) (len : (K →+* ℂ) → A → ℝ) where
+  /-- Specifies the earlier rows. -/
+  rank : A → ℕ
+  /-- Lower-triangular operations furnishing small residuals. -/
+  lo : (K →+* ℂ) → Matrix A A ℂ
+  diag : ∀ σ a, lo σ a a = 1
+  tri : ∀ σ a b, lo σ a b ≠ 0 → a = b ∨ rank b < rank a ∧ h a ≤ h b
+  nonneg : ∀ σ a, 0 ≤ len σ a
+  norm_sq : ∀ σ a,
+    ∑ b, ‖(lo σ * B.map (fun x => σ x)) a b‖ ^ 2 * exp (2 * w b) ≤ exp (2 * len σ a)
+
+/-- Sweep entropy bound with slack parameter `d` (sufficiently large depending
+only on the number field). `w` are input log-widths, `len` are residual
+log-length bounds for extracting rows at each embedding after seeing earlier
+rows.
+
+The cost bound has the main term predicted by residual lengths,
+plus `d^2` per row per unit of raising and an exponentially small fee. -/
+def SweepEntropy (K : Type) [Field K] [NumberField K] (d : ℝ) : Prop :=
+  ∀ {ι : Type} {u : Ultrafilter ι} [Fact (¬ CountableInterFilter u.toFilter)] (L : Series u)
+    {A : Type} [Fintype A] {B : Matrix A A (𝓞 K)} {h w : A → ℝ} {len : (K →+* ℂ) → A → ℝ},
+    Residual B h w len →
+    ∀ {c : Cut} {t H R : ℝ}, c.I.hi - c.I.lo ≤ 2 → 0 ≤ t → t ≤ H →
+    (∀ a, h a ∈ Set.Icc t H) → d ≤ R → (∀ a, w a ∈ Set.Icc 0 R) →
+    ∀ {X : Type} [Finite X] [Nonempty X] {E : Env X} (f : A → X → 𝓞 K),
+    (∀ a, E.Typed c.I (f a)) →
+    (∀ (σ : K →+* ℂ) a x, ‖σ (f a x)‖ ≤ exp (w a + d)) →
+    (Finset.univ.sup (fun a => Read.tapMod c (h a) 0 (fun x => ∑ b, B a b * f b x)) :
+      Read L (fun _ => E)).Bound (Finset.univ.sup fun a => Read.tapMod c t 0 (f a))
+      (Asymptotic.const u (c.J.mass * (∑ a, (h a - t) * ((∑ σ, len σ a) + d^2))
+        + Fintype.card A * (d * H * R * exp (-d/4))))
+
+end OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
+end
+
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
 
@@ -58,44 +99,30 @@ theorem sweep_basis : ∀ᶠ d in atTop, ∃ b : Basis (K →+* ℂ) ℤ (𝓞 K
 end
 
 section
-open Equiv
-
-private theorem zig_bound (n : ℤ) : (intEquivNat n : ℝ) ≤ 2 * |(n : ℝ)| := by
-  have h : (intEquivNat n : ℤ) ≤ 2 * |n| := by
-    cases n with
-    | ofNat k =>
-      change ((2 * k : ℕ) : ℤ) ≤ _
-      simp
-    | negSucc k =>
-      change ((2 * k + 1 : ℕ) : ℤ) ≤ _
-      rw [abs_of_neg (Int.negSucc_lt_zero k)]
-      omega
-  exact_mod_cast h
+/-- Pair the two integers k and −(k+1) at each distance from the central cut. -/
+private def bin : ℤ → ℕ := Int.rec id id
 
 private def charge (s : ℝ) (n : ℤ) : ℝ :=
-  s + (intEquivNat n + 1) * exp (-s)
+  s + log 2 + (bin n + 1) * exp (-s)
 
--- We compare to the probability (1-q) q^k for k the zigzag encoding.
 private theorem charge_kraft (s : ℝ) (t : Finset ℤ) :
     ∑ n ∈ t, exp (-charge s n) ≤ 1 := by
   let E := exp (-s)
   let q := exp (-E)
   have hq : 0 ≤ q := (exp_pos _).le
   have hq' : q < 1 := exp_lt_one_iff.mpr (neg_neg_of_pos (exp_pos _))
-  have h1q := sub_pos.mpr hq'
-  have hs := intEquivNat.hasSum_iff.mpr
-    ((hasSum_geometric_of_lt_one hq hq').mul_right (1-q))
-  rw [inv_mul_cancel₀ h1q.ne'] at hs
-  simp only [Function.comp_def] at hs
-  refine le_trans ?_ (sum_le_hasSum t (by intros; positivity) hs)
-  have h : q * E ≤ 1-q := by
-    rw [le_sub_iff_add_le, ← mul_add_one]
-    exact (mul_le_mul_of_nonneg_left (add_one_le_exp E) hq).trans
-      (le_of_eq (by simp [q, ← exp_add]))
-  refine Finset.sum_le_sum fun n _ => le_trans ?_ (mul_le_mul_of_nonneg_left h (pow_nonneg hq _))
-  unfold q
-  rw [show -charge s n = intEquivNat n * -E + (-E + -s) by unfold charge E; ring,
-    exp_add, exp_nat_mul, exp_add]
+  have hs := (hasSum_geometric_of_lt_one hq hq').mul_right (q * E / 2)
+  have h : HasSum (fun n => exp (-charge s n))
+      ((1-q)⁻¹ * (q*E/2) + (1-q)⁻¹ * (q*E/2)) := by
+    convert hs.int_rec hs using 1
+    funext n
+    rw [show -charge s n = bin n * -E + ((-E + -s) - log 2) by unfold charge E; ring,
+      exp_add, exp_nat_mul, exp_sub, exp_log two_pos, exp_add]
+    cases n <;> rfl
+  refine (sum_le_hasSum t (by intros; positivity) h).trans ?_
+  rw [← mul_add, add_halves, inv_mul_le_iff₀ (sub_pos.mpr hq'), mul_one,
+    le_sub_iff_add_le, ← mul_add_one]
+  exact (mul_le_mul_of_nonneg_left (add_one_le_exp E) hq).trans_eq (by simp [q, ← exp_add])
 
 private theorem charge_le {s : ℝ} (hs : 0 ≤ s) (z : ℂ) :
     charge s ⌊z.re + z.im⌋ ≤ (s + 5) + ‖z‖^2 * (2 * exp (-s)^2) := by
@@ -106,13 +133,14 @@ private theorem charge_le {s : ℝ} (hs : 0 ≤ s) (z : ℂ) :
     constructor
     · linarith [Int.lt_floor_add_one (z.re + z.im)]
     · linarith [Int.floor_le (z.re + z.im)]
+  have hb (n : ℤ) : (bin n : ℝ) ≤ |(n : ℝ)| := by
+    cases n <;> simp [bin, Int.negSucc_eq]
+    grind [abs_eq_max_neg]
+  have he : exp (-s) ≤ 1 := exp_le_one_iff.mpr (neg_nonpos.mpr hs)
+  have hl : log 2 ≤ 1 := by linarith [log_le_sub_one_of_pos two_pos]
   unfold charge
-  calc
-    _ ≤ s + (2 * (2 * ‖z‖ + 1) + 1) * exp (-s) := by
-      grw [zig_bound, hf]
-    _ ≤ _ := by
-      have he : exp (-s) ≤ 1 := exp_le_one_iff.mpr (neg_nonpos.mpr hs)
-      linear_combination 3 * he + 2 * (sq_nonneg (‖z‖ * exp (-s) - 1))
+  grw [hb, hf, hl]
+  nlinarith [sq_nonneg (‖z‖ * exp (-s) - 1)]
 
 theorem tap_floor_bound {ι : Type} {u : Ultrafilter ι} (L : Series u)
     {X : Type} [Fintype X] [Nonempty X] {E : Env X} {J : Sector}
@@ -142,32 +170,22 @@ variable {X A : Type}
 section Moment
 variable [Fintype X]
 
-private theorem flip_pair (f g : X → ℂ) (e : X ≃ X)
-    (hf : ∀ x, f (e x) = f x) (hg : ∀ x, g (e x) = -g x) :
-    (𝔼 x, ‖g x + f x‖^2) = (𝔼 x, ‖g x‖^2) + 𝔼 x, ‖f x‖^2 := by
-  simp_rw [add_comm (g _) (f _)]
-  rw [add_comm]
-  have h : (𝔼 x, ‖f x - g x‖^2) = (𝔼 x, ‖f x + g x‖^2) :=
-    Fintype.expect_equiv e _ _ fun x => by rw [hf, hg, sub_eq_add_neg]
-  apply mul_left_cancel₀ (show (2 : ℝ) ≠ 0 by norm_num)
-  rw [two_mul]
-  nth_rw 2 [← h]
-  rw [← Finset.expect_add_distrib, ← Finset.expect_add_distrib, Finset.mul_expect]
-  exact Finset.expect_congr rfl fun x _ => parallelogram_law_with_norm ℝ (f x) (g x)
-
+open scoped RealInnerProductSpace in
+/-- Flipping one summand cancels each off-diagonal expectation in the square. -/
 private theorem flip_sum (f : X → A → ℂ)
     (hf : ∀ a, ∃ e : X ≃ X, (∀ x, f (e x) a = -f x a) ∧
       (∀ x b, b ≠ a → f (e x) b = f x b)) (s : Finset A) :
     (𝔼 x, ‖∑ a ∈ s, f x a‖^2) = ∑ a ∈ s, 𝔼 x, ‖f x a‖^2 := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a s ha ih =>
-    obtain ⟨e,he,h⟩ := hf a
-    simp only [Finset.sum_insert ha]
-    rw [← ih]
-    exact flip_pair _ _ e (fun x => Finset.sum_congr rfl fun b hb =>
-      h x b (ne_of_mem_of_not_mem hb ha)) he
+  simp_rw [← real_inner_self_eq_norm_sq, sum_inner, inner_sum, Finset.expect_sum_comm]
+  refine Finset.sum_congr rfl fun a ha => Finset.sum_eq_single_of_mem a ha (fun b _ hba => ?_)
+  obtain ⟨e, he, h⟩ := hf a
+  let g (x : X) := ⟪f x a, f x b⟫
+  have hz : (𝔼 x, g x) = -(𝔼 x, g x) := by
+    rw [← Finset.expect_neg_distrib]
+    exact Fintype.expect_equiv e _ _ fun x => by
+      simp only [g, he, h x b hba, inner_neg_left, neg_neg]
+  change (𝔼 x, g x) = 0
+  linarith
 
 end Moment
 
@@ -197,9 +215,7 @@ private theorem lattice {x : 𝓞 K} (hx : ∀ σ : K →+* ℂ, |(σ x).re + (�
   have hn := abs_lt.mp (hx ((starRingEnd ℂ).comp σ))
   simp only [RingHom.comp_apply, Complex.conj_re, Complex.conj_im] at hn
   refine (hσ.trans (Complex.norm_le_abs_re_add_abs_im _)).not_gt ?_
-  rw [abs_eq_max_neg, abs_eq_max_neg, max_add, add_max, add_max, max_lt_iff, max_lt_iff,
-    max_lt_iff]
-  exact ⟨⟨hp.2,hn.2⟩,⟨by linarith, by linarith⟩⟩
+  grind
 
 private theorem inject {y z : A → 𝓞 K} {d : ℝ}
     (hc : ∀ a, d ≤ h a → ∀ σ, r.code a σ y = r.code a σ z)
@@ -384,8 +400,7 @@ theorem sweep_entropy (K : Type) [Field K] [NumberField K] :
   let rad (a : A) := w a + d + d
   have hr (a) : 0 ≤ rad a := add_nonneg (add_nonneg (hw a).1 hd0) hd0
   have hr' (a) : rad a ≤ 3 * R := by
-    unfold rad
-    linarith only [(hw a).2, hR]
+    grind
   have hfv : E.Typed c.I (fun x a => f a x) := fun _ _ hx => funext fun a => hf a hx
   obtain ⟨Y,_,_,G,e,proj,k,hs⟩ := exists_cast L b hc hH (by positivity) hd0 hfv hr hr'
     (fun x a => hbin _ _ (fun σ => hn σ a x))

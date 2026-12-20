@@ -1,8 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Basic
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
-import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 
 public section
 
@@ -56,9 +55,7 @@ lemma real_on_comap (L : Layout S X) (e : Y ≃ X) (T : Y → K) :
   simpa [Function.comp_def] using p.real_comap L (T ∘ e.symm) e
 
 private lemma log_card_nonneg (X : Type) : 0 ≤ Real.log (Nat.card X) := by
-  by_cases h : Nat.card X = 0
-  · simp [h]
-  exact Real.log_nonneg (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr h)
+  positivity
 
 section general
 
@@ -116,11 +113,7 @@ lemma move_on (L : Layout I X) (T : X → K) (f g : I → S) (s : Finset I)
     have ki : k i = g i := Function.update_self ..
     have ko : ∀ j ≠ i, f j = k j := fun _ h => (Function.update_of_ne h ..).symm
     have h' : ∀ j ∈ L.supp, j ∉ s → k j = g j := by
-      intro j hj hn
-      obtain rfl|hne := eq_or_ne j i
-      · exact ki
-      rw [← ko _ hne]
-      exact h _ hj (by simpa [hne])
+      grind
     rw [Finset.sum_insert hi]
     refine (abs_sub_le _ (p.real (L.map k) T) _).trans (add_le_add ?_ ?_)
     · rw [← ki]; exact p.move_one L T f k i ko

@@ -1,10 +1,9 @@
-module -- Added an explicit import for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 import Mathlib.Data.Nat.Prime.Int
 import Mathlib.Algebra.Field.ZMod
 public import OAI.NumberTheory.Beal.LocalModel
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel
 
@@ -87,8 +86,7 @@ private theorem alg_mem [CharZero B] {x : B}
   refine ⟨y, integral_of_primitive p.property hzero (x := π p P le_rfl 1 y) hf ?_, rfl⟩
   refine (aeval_zero p P le_rfl 1 y f).mpr ?_
   change P.av (aeval x f) ≤ _
-  rw [he, map_zero]
-  exact pow_nonneg (P.av.nonneg _) _
+  simp [he, map_zero]
 
 private theorem lt_mem [CharZero B] {x : B}
     (hx : P.av x < 1) : x ∈ scalars p P := by
@@ -111,8 +109,7 @@ private theorem integral (hS : S ≤ P.int) (h : S ≤ scalars p P)
   rw [pow_one, he] at hh
   refine ⟨f ^ n, hf.pow _, ?_⟩
   refine (aeval_zero p P hS n x (f ^ n)).mpr ?_
-  rw [map_pow, map_pow]
-  exact pow_le_pow_left₀ (P.av.nonneg _) hh n
+  simp_all [map_pow, pow_le_pow_left₀]
 
 private theorem finite_of_cover {R T : Type} [CommRing R] [CommRing T]
     [Algebra.FiniteType ℤ T] (f : T →+* R) (hf : Function.Surjective f)

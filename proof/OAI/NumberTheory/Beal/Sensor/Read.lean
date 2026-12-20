@@ -1,14 +1,10 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Multiplexing
-public import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
-public import OAI.NumberTheory.Beal.WindowPrice.Read
+public import OAI.NumberTheory.Beal.WindowPrice.Standard
 
 /-! Protocol price. -/
 
-@[expose] public section
-noncomputable section
-
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 /-! Interpretation of bare taps. -/
 

@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.Algebra.BigOperators.Fin
@@ -19,8 +19,7 @@ the possibility of integrating every flow into cut-face potentials
 with prescribed boundary traces.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Euler
 
 open Function Module
@@ -50,9 +49,7 @@ theorem linear_potential [NeZero n] {X : Type} [AddCommMonoid X] [Module ℚ X]
   have : ∑ i, (c (i+1) x - c i x) = ∑ i, z i x := by
     rw [Finset.sum_sub_distrib, h]
     exact sub_eq_zero.mpr (Equiv.sum_comp (Equiv.addRight 1) fun i => c i x)
-  rw [Fin.sum_univ_castSucc, Fin.sum_univ_castSucc (fun i => z i x)] at this
-  simp only [aux] at this
-  exact add_left_cancel this
+  grind [Fin.sum_univ_castSucc]
 
 theorem potential_exists [NeZero n] (x : Fin n → ℚ) (h : ∑ i, x i = 0) :
     ∃ c : Fin n → ℚ, ∀ i, c (i+1) - c i = x i := by
@@ -74,8 +71,7 @@ private theorem area_aux (x y c : Fin (n+1) → ℚ)
     rw [List.ofFn_succ, area_cons, List.sum_ofFn,
       Fin.sum_univ_succ x, Fin.sum_univ_succ y,
       Fin.sum_univ_succ (fun i => (2*c i + x i)*y i)]
-    simp only [wedge, Prod.fst_sum, Prod.snd_sum]
-    linear_combination ht - 2 * (∑ i, y (Fin.succ i)) * hs
+    grind [wedge, Prod.fst_sum, Prod.snd_sum]
 
 theorem area_formula [NeZero n] (x y c : Fin n → ℚ)
     (hc : ∀ i, c (i+1) - c i = x i) (hy : ∑ i, y i = 0) :
@@ -332,8 +328,7 @@ theorem integrate (h : n.g.Disk n.boundary) (x : Dart V → ℚ)
   have gradient (d : Dart V) : c' (rot d) - c' d = x d := by
     simpa [c', rot_apply] using hc' d
   refine ⟨⟨c',mem⟩, funext gradient, ?_, ?_⟩
-  · change c' (n.t 0) = r
-    rw [trace]; ring
+  · grind
   · intro i
     rw [face_apply, n.fixed]
     change c' (rot (n.t i)) = c' (n.t (i+1))
@@ -435,8 +430,7 @@ theorem finrank_A [Fintype V] {K : Type} [LinearOrder K]
         simp [hp, hd, n.other hd]
         exact fun h => h.le
       split_ifs <;> simp_all
-    · funext d
-      exact dite_eq_left d.property
+    · grind
 
 end Net
 
@@ -651,8 +645,7 @@ theorem marked (d : Dart V) : d ∈ n.boundary ↔ r.mark d ≠ none := by
     simp [(mark (n.t i) i).mpr rfl]
   · intro h
     obtain ⟨i,hi⟩ := Option.ne_none_iff_exists'.mp h
-    rw [(mark _ i).mp hi]
-    exact n.mem i
+    simpa only [(mark _ i).mp hi] using n.mem i
 
 include perm
 
@@ -662,8 +655,7 @@ theorem mem_C (c : Dart V → ℚ) :
   · intro hc
     apply r.invariant
     intro d hd
-    rw [perm]
-    exact hc d (by simp [n.marked r mark,hd])
+    simpa only [perm] using hc d (by simp [n.marked r mark,hd])
   · intro hc d hd
     have : r.mark d = none := by simpa [n.marked r mark] using hd
     rw [← perm, ← hc (r.perm d), r.root_next d this, hc]

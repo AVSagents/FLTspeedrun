@@ -1,15 +1,81 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Cyclic.Global
-public import OAI.NumberTheory.Beal.Jets
+public import Mathlib.Data.Fin.VecNotation
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.NumberTheory.Padics.Complex
+public import Mathlib.Algebra.FiniteSupport.Basic
 
-/-! Convenience lemmas for prime sums and valuations. -/
-
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cyclic
+
+section
+
+scoped instance (p : Nat.Primes) : Fact p.val.Prime := ⟨p.property⟩
+
+inductive Shape
+  | square
+  deriving DecidableEq
+
+namespace Shape
+
+def n : Shape → ℕ
+  | .square => 2
+
+def e : Shape → ℕ
+  | .square => 0
+
+/-- The cyclotomic identity α² + e α + 1 = 0. -/
+def Root (s : Shape) {K : Type*} [Field K] (w : K) : Prop :=
+  w^2 + (s.e : K) * w + 1 = 0
+
+def row (s : Shape) {K : Type*} [Field K] (w z : K) : Fin 2 → K :=
+  ![1 - z, w - (-w - s.e)*z]
+
+def delta (s : Shape) : ℝ :=
+  Real.log (Real.sqrt (4 - (s.e : ℝ)^2))
+
+/-- Log norm of flag. Shorter if z^n=1, longer if z^n=-1. -/
+def weightLog : Shape → (short : Bool) → ℝ
+  | .square, true => 0
+  | .square, false => Real.log 2 / 2
+
+end Shape
+
+end
+
+section
+
+open Real
+
+abbrev Qbar := AlgebraicClosure ℚ
+
+def primeSum (g : Nat.Primes → ℝ) : ℝ :=
+  ∑ᶠ p : Nat.Primes, g p * log p.val
+
+/-- Budget, ex δ and frame size. Uses numerical upper bound
+−2γ − 2 log (2π) < −4.65. -/
+def budget (q : ℝ) : ℝ :=
+  2 * log q + 2 * (q / (q-1) * log q - log (q-1)) - 4.65
+
+abbrev LocalPred :=
+  Shape → (p : Nat.Primes) → ℝ → PadicAlgCl p.val → ℝ → Prop
+
+open Shape
+
+/-- A pair of conjugate local tests on the primitive rational ratio X/Y. -/
+def Global (Local : LocalPred) : Prop :=
+  ∀ (X Y : ℤ) (q A : ℝ) (g : Nat.Primes → ℝ),
+    X ≠ 0 → Y ≠ 0 → X ≠ Y → 1 < q → g.HasFiniteSupport →
+    log (√‖(X:ℂ)‖ + √‖(Y:ℂ)‖) ≤ A →
+    (∀ (p : Nat.Primes), max ‖(X : PadicAlgCl p.val)‖ ‖(Y : PadicAlgCl p.val)‖ = 1 ∧
+      ∀ r : PadicAlgCl p.val, r^2 = X / Y →
+        ∃ a b, Local square p q r a ∧ Local square p q (-r) b ∧ 2 * g p ≤ a + b) →
+    9 ≤ A → primeSum g ≤ A + square.delta + max 0 (log 4.001 + budget q)
+
+end
+
+/-! Convenience lemmas for prime sums and valuations. -/
 
 open Real Function
 
@@ -20,9 +86,6 @@ structure HasPrimeSum (f : Nat.Primes → ℝ) (x : ℝ) : Prop where
 namespace HasPrimeSum
 
 variable {f g : Nat.Primes → ℝ} {x y : ℝ}
-
-lemma zero : HasPrimeSum (fun _ => 0) 0 :=
-  ⟨hasFiniteSupport_zero, by simp [primeSum]⟩
 
 lemma add (h : HasPrimeSum f x) (k : HasPrimeSum g y) :
     HasPrimeSum (fun p => f p + g p) (x + y) := by
@@ -81,12 +144,5 @@ lemma two : HasPrimeSum (fun q => if q.val = 2 then 1 else 0) (log 2) := by
   simpa only [Nat.cast_ofNat] using one Nat.prime_two
 
 end HasPrimeSum
-
-variable {p : ℕ} [hp : Fact p.Prime] {x : PadicAlgCl p} {c d : ℝ}
-
-lemma _root_.OAI.NumberTheory.Beal.VExact.padVal (h : VExact p x c) : padVal x = c := by
-  have hp' : 1 < (p : ℝ) := by exact_mod_cast hp.out.one_lt
-  rw [Cyclic.padVal, h, log_rpow (by linarith), neg_mul, neg_neg,
-      mul_div_cancel_right₀ _ (log_pos hp').ne']
 
 end OAI.NumberTheory.Beal.Cyclic

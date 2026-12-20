@@ -1,7 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.UniformBounds
-public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
+public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
 # Asymptotic order from price comparisons after arbitrary site maps
@@ -16,7 +16,7 @@ open scoped Pointwise Classical
 
 set_option maxHeartbeats 50000
 
-variable {K S : Type} [Field K] [NumberField K]
+variable {K S : Type} [Field K] [NumberField K] [Places K]
 
 /-- Finance a lower target via an upper budget at arbitrarily
 negative mass, via an extended menu. -/
@@ -68,9 +68,7 @@ lemma credit (s : Menu K S)
   obtain ⟨J, hj, T, ft, i, hi, P, ext, U, fund, low⟩ := h (a-b)
   refine ⟨J, hj, T, ft, i, hi, P, ext, (Menu.map i s)^J * U,
     (((crude P i).pow J).mul fund).mono (by linarith only) ?_, fun q => ?_⟩
-  · intro p
-    rw [ext]
-    linarith only
+  · grind
   · rw [q.pay_mul, q.pay_pow, ← q.pay_pull]
     linarith only [low q]
 
@@ -105,8 +103,7 @@ lemma tx (h : ∀ {T} [Finite T] [Nonempty T] (f : S → T),
   · rw [pow_zero] at hx ⊢
     exact AsymptoticSpan.res ⟨_, Set.mul_mem_mul (Set.mem_singleton _) hx, rel⟩
   by_cases hz : z = 0
-  · rw [hz]
-    exact AsymptoticSpan.zero _
+  · simp [hz, AsymptoticSpan.zero]
   have hs := left_ne_zero_of_mul (rel.ne hz)
   exact (((h f).pow pos).spectator (Menu.single s hs)).buy
     (Menu.mul_mem (Menu.mem_single hs |>.mpr rfl) hx) rel

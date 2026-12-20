@@ -1,10 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Packet
 public import OAI.NumberTheory.Beal.Rate
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open NumberField Real Matrix
 open scoped BigOperators

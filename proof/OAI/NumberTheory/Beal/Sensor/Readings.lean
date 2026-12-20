@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Bracket
 public import OAI.NumberTheory.Beal.Sensor.Listening
 public import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
-public import OAI.NumberTheory.Beal.Profile.Rules
 
 /-!
 # Readings for the sensor argument
@@ -16,10 +15,7 @@ individual inputs through other profiles, for comparison.
 
 -/
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux.Schedule.Run
 
 open Cone Sensor ProbeCalculus Profile OAI.NumberTheory.Transcendence.Arith Asymptotic Filter

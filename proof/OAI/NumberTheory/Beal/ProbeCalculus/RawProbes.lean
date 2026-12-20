@@ -1,10 +1,9 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Asymptotic.Iteration
 public import OAI.NumberTheory.Beal.Cone
 public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 /- Use the implementation directly, with the cone laws already established. -/
 attribute [scoped instance 1] Cone.costs
@@ -30,9 +29,9 @@ structure Good {K : PriceModel} {X : Type} [Finite X] [AddCommGroup X]
     (b : Body K X) (ε : ℝ) : Prop where
   sep : b.Sep
   taps : ∃ s, b ≤ Body.taps K s id
-  neg : (b.comap (fun x => -x)).FrameLE b ε
+  /-- The involution (x,y) ↦ (x,x−y) specializes to negation at x = 0. -/
   shear :
-    (b.comap Prod.fst + b.comap (fun p : X × X => p.1 + p.2)).FrameLE
+    (b.comap Prod.fst + b.comap (fun p : X × X => p.1 - p.2)).FrameLE
       (b.comap Prod.fst + b.comap Prod.snd) ε
 
 /-- Valid device sequence: arbitrary positive tolerances attained eventually. -/
@@ -489,8 +488,7 @@ theorem at_pi {κ : Type} [Finite κ] {X : κ → ι → Type}
     Γ.At s x ↔ ∀ j, Γ.At s (fun i c => x i c j) := by
   let := Fintype.ofFinite κ
   simp_rw [At, tap_pi _ _ (x _)]
-  rw [free_sum]
-  simp
+  simp_all [free_sum]
 
 theorem free_taps_of_at (hx : Γ.At s x) {I : ι → Sector}
     (hi : ∀ᶠ i in u, (Γ.A i).Typed (I i) (x i)) {T : ι → Finset Plane}

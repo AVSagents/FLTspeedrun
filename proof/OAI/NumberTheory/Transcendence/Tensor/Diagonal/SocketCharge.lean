@@ -1,16 +1,14 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSocket
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupFast
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 
 /-!
 # Socket balance by soup charges
 
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 

@@ -1,12 +1,9 @@
-module -- Adapted probe calls for ShortFLT, based on OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cut
-public import OAI.NumberTheory.Beal.JetBounds.Jet
+public import OAI.NumberTheory.Beal.JetBounds.Aligned
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 open ProbeCalculus Cone Filter NumberField
 open ProbeCalculus.BProbe
@@ -156,8 +153,7 @@ theorem gate_two (hs : s.1 ≤ b.shifts)
   rw [cancel]
   refine (T.gate_one hs hg (by rw [jet_bot]; exact he) hy).add
     ((T.gate_F hf hx' ?_).mono (T.jet_le _ _ _ _))
-  rw [F_bot]
-  exact hz
+  simp [F_bot, hz]
 
 end Frame
 end Jets

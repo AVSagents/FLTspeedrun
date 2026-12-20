@@ -1,12 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Cone.PriceModel
 import OAI.NumberTheory.Transcendence.PeriodRelations.Score.Sectors
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Convex
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
-import OAI.NumberTheory.Beal.Gauss.Power
-
-set_option autoImplicit false
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
+import OAI.NumberTheory.Beal.Gauss.Sign
 
 open OAI.NumberTheory.Transcendence Tensor PeriodRelations.Score
     OAI.NumberTheory.ExtendedRiemannHypothesis
@@ -18,7 +16,8 @@ namespace OAI.NumberTheory.Beal.Gauss.Diagonal
 
 variable {S : Type} {L : Layout S X} {n : ℕ}
 
-/-- Multiplicative counterpart of `IsScore.total_eq` there, with the same proof. -/
+/-- Products of pure weights are constant on sectors, since every local
+factor is evaluated on two permutations of the same word. -/
 theorem pure_same {d : X → K} (hd : L.Pure d) {x y : Fin n → X}
     (h : sect L x = sect L y) : tpow d n x = tpow d n y := by
   obtain ⟨c,f,hf,e⟩ := hd.factor L.finite_supp.toFinset (by simp)

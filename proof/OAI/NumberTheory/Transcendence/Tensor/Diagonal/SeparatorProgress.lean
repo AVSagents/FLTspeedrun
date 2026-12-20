@@ -1,5 +1,5 @@
-module -- Revised for ShortFLT4, adapted from OpenAI.
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorSpec
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 
@@ -26,8 +26,7 @@ Here we prove the requisite estimates for one round. To keep everything
 integral the `load` definition is scaled by Q throughout.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
 namespace Separator
@@ -54,8 +53,7 @@ theorem flood {G : Map V} {s t : V → Prop}
   by_cases ha : s (G.flip (d.1.val, d.2)).1
   · rw [G.induce_flip_of_pos s d ha]
     have hr := (G.induce t).reach_flip (f d.1, d.2)
-    rw [G.induce_flip_of_pos t (f d.1, d.2) (h _ ha)] at hr
-    exact hr
+    simpa only [G.induce_flip_of_pos t (f d.1, d.2) (h _ ha)] using hr
   · rw [G.induce_flip_of_neg s d ha]
 
 variable [DecidableEq I] [Fintype V]
@@ -73,9 +71,7 @@ theorem vol_card (p : V → I) (i) : vol p i = Nat.card {v // p v = i} := by
 theorem wt_symm (G : Map V) (p : V → I) (i j) : wt G p i j = wt G p j i :=
   Fintype.sum_equiv G.involutive.toPerm _ _ fun d => by
     change _ = if p (G.flip d).1 = j ∧ j ≠ i ∧ p (G.flip (G.flip d)).1 = i then _ else _
-    rw [G.flip_flip]
-    congr 1
-    exact propext ⟨fun h => ⟨h.2.2, h.2.1.symm, h.1⟩, fun h => ⟨h.2.2, h.2.1.symm, h.1⟩⟩
+    grind [G.flip_flip]
 
 theorem dart_of_pos {i j} (h : 0 < wt G p i j) :
     ∃ d, p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j := by
@@ -187,14 +183,7 @@ theorem degree_coarsen (G : Map V) (p : V → I) (f : I → I) (i) :
   rw [degree_eq, eq_comm, ←sum_filter, sum_comm]
   refine sum_congr rfl fun v _ => ?_
   rw [sum_ite_eq]
-  simp only [mem_filter, mem_univ, true_and]
-  split
-  · next e =>
-    refine sum_congr rfl fun t _ => ?_
-    apply if_congr _ rfl rfl
-    rw [e, @ne_comm _ i _]
-    apply and_iff_right_of_imp; intro h g; exact h ((congrArg f g.symm).trans e)
-  · rfl
+  grind
 
 theorem load_coarsen_le (G : Map V) (p : V → I) (f : I → I) (Q : ℕ) (i) :
     load G (fun v => f (p v)) Q i ≤ ∑ j, if f j = i then load G p Q j else 0 := by
@@ -225,8 +214,7 @@ theorem Step.load_le (h : Step G p Q f) (i) :
     rw [sum_add_distrib, ←mul_sum, sum_ite_eq' univ]
     simp only [mem_univ, ↓reduceIte]
     rw [mul_assoc, ←degree]
-    unfold load
-    omega
+    grind [load]
 
 omit [DecidableEq I] in
 private theorem layer (m : ℕ) (a : I → ℕ) (ha : ∀ i, a i ≤ m) :
@@ -281,8 +269,7 @@ theorem Step.cross_le (h : Step G p Q f) :
   refine sum_le_sum fun j _ => ?_
   by_cases e : j = f i
   · simp [e, h.idem]
-  · rw [ite_eq_right e, add_zero]
-    split <;> omega
+  · grind
 
 theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
     (hm : ∀ i, load G p Q i ≤ m) {k} (hs : G.Sparse k) :
@@ -314,9 +301,7 @@ theorem Step.progress (h : Step G p Q f) (hp : G.Part p) {m}
       200 * ((Q * G.cross p + Nat.card V) + m * k) := by
     simpa only [mul_sum, c, mul_ite, mul_zero, mul_assoc] using h.centers hp hm hs
   have rem := Nat.mul_le_mul_left Q h.cross_le
-  rw [mul_add] at rem
-  dsimp only
-  omega
+  grind
 
 /-! ## Iterating -/
 
@@ -326,9 +311,7 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
   let y := fun i => x i - F
   have hy (i) (hi : i < 4096 * b) :
       y i + 4096 * y (i+1) ≤ 4096 * y i := by
-    have := h i hi
-    dsimp [y]
-    omega
+    grind
   have iter (j i) (hij : j + i ≤ 4096 * b) :
       i * y (j+i) + 4096 * y (j+i) ≤ 4096 * y j := by
     induction i with
@@ -337,9 +320,7 @@ private theorem decay (x : ℕ → ℕ) (F b : ℕ)
       have step := hy (j+i) (by omega)
       have mono := Nat.mul_le_mul_left i
         (show y (j+i+1) ≤ y (j+i) by omega)
-      specialize ih (by omega)
-      rw [Nat.succ_mul, ← Nat.add_assoc]
-      omega
+      grind only
   suffices ∀ b' ≤ b, 2^b' * y (4096*b') ≤ x 0 from this b le_rfl
   intro b' hb'
   induction b' with
@@ -391,8 +372,7 @@ theorem iterates (G : Map V) (n : V → I) (hn : Function.Injective n)
           rw [Nat.card_prod, Nat.card_fin, mul_comm _ 4, ← mul_assoc, mul_comm Q 4]
         _ ≤ 2^b * Nat.card V := Nat.mul_le_mul_right _ hb)
     have := Nat.mul_le_mul_right (G.cross (p (4096*b))) ha
-    rw [mul_assoc] at this
-    omega
+    grind
 
 end Separator
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

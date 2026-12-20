@@ -1,12 +1,11 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import Mathlib.FieldTheory.IsAlgClosed.Basic
 public import Mathlib.RingTheory.RootsOfUnity.AlgebraicallyClosed
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Data.Nat.Prime.Defs
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal
 open Filter Real
@@ -53,11 +52,8 @@ theorem slot_finOrder (x : Fin (q p n)) : IsOfFinOrder (slot A x) :=
   isOfFinOrder_iff_pow_eq_one.mpr
     ⟨_, Nat.sub_pos_of_lt (one_lt_q p n), slot_pow A x⟩
 
-theorem slot_ne_zero (x : Fin (q p n)) : slot A x ≠ 0 := by
-  intro h
-  have := slot_pow A x
-  rw [h, zero_pow (Nat.sub_pos_of_lt (one_lt_q p n)).ne'] at this
-  exact zero_ne_one this
+theorem slot_ne_zero (x : Fin (q p n)) : slot A x ≠ 0 :=
+  (slot_finOrder A x).isUnit.ne_zero
 
 theorem slot_integral (x : Fin (q p n)) : IsIntegral ℤ (slot A x) :=
   IsIntegral.of_pow (Nat.sub_pos_of_lt (one_lt_q p n)) (by
@@ -70,16 +66,11 @@ theorem teich_pow (x : Fin (q p n)) : teich A x ^ q p n = teich A x := by
   unfold teich
   split
   · exact zero_pow (NeZero.ne _)
-  · calc
-      slot A x ^ q p n = slot A x ^ (q p n - 1 + 1) := by
-        rw [Nat.sub_add_cancel (one_lt_q p n).le]
-      _ = slot A x := by rw [pow_succ, slot_pow, one_mul]
+  · nth_rw 1 [← Nat.sub_add_cancel (one_lt_q p n).le]
+    rw [pow_succ, slot_pow, one_mul]
 
 theorem teich_integral (x : Fin (q p n)) : IsIntegral ℤ (teich A x) := by
-  unfold teich
-  split
-  · exact isIntegral_zero
-  · exact slot_integral A x
+  grind [teich, isIntegral_zero, slot_integral]
 
 theorem teich_injective : Function.Injective (teich A (p := p) (n := n)) := by
   intro x y h
@@ -101,9 +92,12 @@ def cutoff (b : ℝ) : ℕ := ⌊√(√b)⌋₊
 
 abbrev Index (b : ℝ) := {p : Nat.Primes // p.val < cutoff b}
 
+private def embed (b : ℝ) : Index b ↪ Fin (cutoff b) :=
+  ⟨fun x => ⟨x.val.val, x.property⟩, fun _ _ h =>
+    Subtype.ext (Subtype.ext (congrArg Fin.val h))⟩
+
 scoped instance (b : ℝ) : Finite (Index b) :=
-  Finite.of_injective (fun x => (⟨x.val.val, x.property⟩ : Fin (cutoff b)))
-    fun _ _ h => Subtype.ext (Subtype.ext (congrArg Fin.val h))
+  Finite.of_injective _ (embed b).injective
 
 end Seed
 
@@ -139,10 +133,8 @@ theorem value_integral (x : Seed b) : IsIntegral ℤ (value A x) :=
     isIntegral_one (fun _ _ => slot_integral A _)
 
 @[simp] theorem norm_embedding_value (σ : A →+* ℂ) (x : Seed b) :
-    ‖σ (value A x)‖ = 1 := by
-  apply IsOfFinOrder.norm_eq_one
-  obtain ⟨n, hn, h⟩ := (value_finOrder A x).exists_pow_eq_one
-  exact isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hn, by rw [← map_pow, h, map_one]⟩
+    ‖σ (value A x)‖ = 1 :=
+  (σ.toMonoidHom.isOfFinOrder (value_finOrder A x)).norm_eq_one
 
 end Value
 
@@ -158,11 +150,8 @@ private theorem log_card_le (hb : 1 ≤ cutoff b) :
   have hd : 1 ≤ d := by unfold d; exact_mod_cast hb
   have hpos : 0 ≤ d := zero_le_one.trans hd
   have hc : (Fintype.card (Index b) : ℝ) ≤ d := by
-    have h : Fintype.card (Index b) ≤ Fintype.card (Fin (cutoff b)) :=
-      Fintype.card_le_of_injective (fun x => ⟨x.val.val, x.property⟩)
-        (fun _ _ h => Subtype.ext (Subtype.ext (congrArg Fin.val h)))
-    rw [Fintype.card_fin] at h
-    unfold d; exact_mod_cast h
+    have h := Fintype.card_le_of_embedding (embed b)
+    simp_all [Fintype.card_fin, d]
   unfold Seed
   rw [Nat.card_pi, Nat.cast_prod, log_prod (fun _ _ => Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
   refine le_trans (b := ∑ _ : Index b, 2 * d * d) (Finset.sum_le_sum fun i _ => ?_) ?_

@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.SetTheory.Cardinal.NatCard
 public import Mathlib.Basic.Finite.Prod
@@ -28,8 +28,7 @@ inputs directly; existing network libraries about fixed fan-in or explicit addre
 programs would not give the same rules unchanged.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
@@ -237,10 +236,8 @@ theorem weaken (h : Makes w S k D) {w' k' : ℕ} {S' D' : Signals σ}
     · omega
     apply step (hn.trans (max_le_max le_rfl hw)) A (fun i => available_sup hs (hA i)) f
     apply ih _ (Nat.le_of_succ_le_succ hk)
-    · rw [available_insert]
-      exact hd.trans (Set.union_subset_union_right _ (Set.subset_insert _ _))
-    · rw [available_insert]
-      exact Set.insert_subset_insert hs
+    · grind [available_insert]
+    · simp_all [available_insert, Set.insert_subset_insert]
 
 theorem mono (h : Makes w S k D) {k' : ℕ} (hk : k ≤ k') : Makes w S k' D :=
   h.weaken le_rfl Set.subset_union_left hk Set.subset_union_left
@@ -265,8 +262,7 @@ theorem trans {k' : ℕ} (h : Makes w S k D) (g : Makes w D k' E) : Makes w S (k
   | stop hs =>
     exact g.weaken le_rfl hs (Nat.le_add_left ..) Set.subset_union_left
   | step hn A hA f _ ih =>
-    rw [Nat.succ_add]
-    exact step hn A hA f (ih g)
+    simpa only [Nat.succ_add] using step hn A hA f (ih g)
 
 theorem union (h : Makes w S k D) {k' : ℕ} (g : Makes w S k' E) : Makes w S (k + k') (D ∪ E) :=
   h.keep.trans (((g.more Set.subset_union_left).keep).sub

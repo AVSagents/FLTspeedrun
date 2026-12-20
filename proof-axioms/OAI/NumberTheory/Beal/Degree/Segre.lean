@@ -1,9 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Degree.ExposedDeterminant
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Degree.Segre
 
@@ -72,22 +71,17 @@ theorem count_lip {k k' : Inputs K → ℕ} (h : k ≤ k') :
   omega
 
 theorem count_ge (k : Inputs K → ℕ) :
-    (∑ i, (k i:ℝ)) - |∑ i, sign i * k i| - 2*K ≤ 2*(segreCount k : ℝ) := by
-  suffices aux : ∀ a b : ℕ, (b:ℝ) + a - |-(b:ℝ) + a| - 2*K ≤
-      2*(min (a-K) b:ℕ) by
-    simpa [Fintype.sum_prod_type, sign, segreCount] using
-      aux (∑ i, k (false,i)) (∑ i, k (true,i))
-  intro a b
-  rcases le_total (a-K) b with h|h
-  · rw [min_eq_left h]
-    have le : (a:ℝ) ≤ ((a-K:ℕ):ℝ) + K := by exact_mod_cast (show a ≤ a-K+K by omega)
-    linarith only [neg_le_abs (-(b:ℝ)+a), le]
-  · rw [min_eq_right h]
-    linarith only [le_abs_self (-(b:ℝ)+a), Nat.cast_nonneg (α := ℝ) K]
+    (∑ i, (k i:ℝ)) - |∑ i, sign i * k i| - 2*segreLoss K ≤ 2*(segreCount k : ℝ) := by
+  have h : min (∑ i, k (false,i)) (∑ i, k (true,i)) ≤ segreCount k + segreLoss K := by
+    unfold segreCount
+    omega
+  have h' := (Nat.cast_le (α := ℝ)).mpr h
+  simp [Fintype.sum_prod_type, sign] at h' ⊢
+  grind
 
 def bound (e : ℝ) (x : ℝ × (Inputs K → ℝ)) : ℝ :=
   e/2 * ((∑ i, x.2 i) -
-    √((∑ i, sign i * x.2 i)^2 + ∑ i, x.2 i * (x.2 i + x.1)) - 2*K*x.1)
+    √((∑ i, sign i * x.2 i)^2 + ∑ i, x.2 i * (x.2 i + x.1)) - 2*segreLoss K*x.1)
 
 theorem continuous_bound (K : ℕ) (e : ℝ) : Continuous (bound (K := K) e) := by
   unfold bound
@@ -113,7 +107,8 @@ theorem bound_le_mean (he : 0 ≤ e) (hb : 0 < b) (d : Inputs K → ℕ) (n : �
   have dev := deviation (fun i => sign i * μ i) v (fun i w => sign i * y i w)
     (fun i => by rw [← mul_expect, hy]) hv
   calc
-    _ ≤ 𝔼 m : Keys n d, e/2 * ((∑ i, y i (m i)) - |∑ i, sign i * y i (m i)| - 2*K*(1/b)) := by
+    _ ≤ 𝔼 m : Keys n d,
+        e/2 * ((∑ i, y i (m i)) - |∑ i, sign i * y i (m i)| - 2*segreLoss K*(1/b)) := by
       rw [← mul_expect, expect_sub_distrib, Fintype.expect_const, expect_sub_distrib,
         expect_sum_comm]
       unfold bound

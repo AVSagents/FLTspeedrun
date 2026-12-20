@@ -1,9 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Desmooth
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.Analysis.SpecialFunctions.Sqrt
-import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 /-! # Prime number theorem estimates for Beal (partial summation and completion)
@@ -48,61 +48,44 @@ lemma e_ii (a b : ℝ) : IntervalIntegrable e volume a b :=
   ((th_mono.intervalIntegrable.mul_continuousOn
     (continuous_id'.neg.rexp.continuousOn)).sub intervalIntegrable_const)
 
-def step (p : P) : ℝ → ℝ :=
-  (Ici (lp p)).indicator (fun t => lp p * exp (-t))
-
-lemma step_integral {p : P} {x : ℝ} (hp : p ∈ primes x) :
-    ∫ t in Ioc 0 x, step p t = wt p - lp p * exp (-x) := by
-  have hx : lp p ≤ x := mem_primes.mp hp
-  have h : Ioc 0 x ∩ Ici (lp p) = Icc (lp p) x := by
-    ext t
-    simp only [mem_inter_iff,mem_Ioc,mem_Ici,mem_Icc]
-    exact ⟨fun h => ⟨h.2,h.1.2⟩, fun h => ⟨⟨(lp_pos p).trans_le h.1,h.2⟩,h.1⟩⟩
-  rw [step,setIntegral_indicator measurableSet_Ici,h, integral_const_mul,
-    integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hx,
-    intervalIntegral.integral_eq_sub_of_hasDerivAt (f := fun t => -exp (-t))
-        (f' := fun t => exp (-t)) _
-      (continuous_id'.neg.rexp.intervalIntegrable _ _)]
-  · rw [exp_neg (lp p), lp, exp_log (pp p)]
-    unfold wt lp
-    ring
-  · intro t _
-    simpa using! (hasDerivAt_id' t).neg.exp.neg
-
-lemma step_sum {x t : ℝ} (ht : t ≤ x) :
-    th t * exp (-t) = ∑ p ∈ primes x, step p t := by
-  have h : primes t = (primes x).filter (fun p => lp p ≤ t) := by
-    ext p
-    rw [Finset.mem_filter,mem_primes,mem_primes]
-    exact ⟨fun h => ⟨h.trans ht,h⟩, And.right⟩
-  rw [th,h,Finset.sum_mul,Finset.sum_filter]
-  refine Finset.sum_congr rfl fun p _ => ?_
-  rw [step]
-  split
-  · rw [indicator_of_mem (by assumption)]
-    rfl
-  · rw [indicator_of_notMem (by assumption)]
-
+/-- Integrate the finite step function directly. Each prime contributes
+the integral of exp(-t) from its logarithm to x. -/
 lemma cum {x : ℝ} (hx : 0 ≤ x) :
     ∑ p ∈ primes x, wt p = x + 1 + e x + ∫ t in 0..x, e t := by
-  have he : (∫ t in 0..x, e t) + x = (∑ p ∈ primes x, wt p) - th x * exp (-x) := by
-    calc
-      _ = ∫ t in 0..x, e t + 1 := by
-        rw [intervalIntegral.integral_add (e_ii ..) intervalIntegrable_const]
-        simp
-      _ = ∫ t in Ioc 0 x, ∑ p ∈ primes x, step p t := by
-        rw [intervalIntegral.integral_of_le hx]
-        refine setIntegral_congr_fun measurableSet_Ioc fun t ht => ?_
-        rw [e,sub_add_cancel,step_sum ht.2]
-      _ = _ := by
-        rw [integral_finsetSum, th, Finset.sum_mul, ← Finset.sum_sub_distrib]
-        · exact Finset.sum_congr rfl fun _ hp => step_integral hp
-        · exact fun p _ =>
-            ((continuous_const.mul continuous_id'.neg.rexp).intervalIntegrable
-                0 x).1.integrable.indicator
-              measurableSet_Ici
-  rw [show th x * exp (-x) = e x + 1 by rw [e]; ring] at he
-  linarith
+  let f (p : P) := (Ici (lp p)).indicator (fun t => lp p * exp (-t))
+  have eq : ∀ t ∈ Ioc 0 x, th t * exp (-t) = ∑ p ∈ primes x, f p t := by
+    intro t ht
+    have he : primes t = (primes x).filter (fun p => lp p ≤ t) := by
+      ext p
+      rw [Finset.mem_filter, mem_primes, mem_primes]
+      exact ⟨fun h => ⟨h.trans ht.2, h⟩, And.right⟩
+    rw [th, he, Finset.sum_mul, Finset.sum_filter]
+    rfl
+  have int (p : P) (_ : p ∈ primes x) : IntegrableOn (f p) (Ioc 0 x) :=
+    ((continuous_const.mul continuous_id'.neg.rexp).intervalIntegrable 0 x).1.integrable.indicator
+      measurableSet_Ici
+  have he : ∫ t in 0..x, th t * exp (-t) =
+      (∑ p ∈ primes x, wt p) - th x * exp (-x) := by
+    rw [intervalIntegral.integral_of_le hx, setIntegral_congr_fun measurableSet_Ioc eq,
+      integral_finsetSum _ int, th, Finset.sum_mul, ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun p hp => ?_
+    have hl : lp p ≤ x := mem_primes.mp hp
+    have hi : Ioc 0 x ∩ Ici (lp p) = Icc (lp p) x := by
+      ext t
+      simp only [mem_inter_iff, mem_Ioc, mem_Ici, mem_Icc]
+      grind [lp_pos]
+    unfold f
+    rw [setIntegral_indicator measurableSet_Ici, hi, integral_const_mul,
+      integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hl,
+      intervalIntegral.integral_comp_neg, integral_exp, exp_neg (lp p), lp, exp_log (pp p)]
+    unfold wt lp
+    ring
+  unfold e
+  rw [intervalIntegral.integral_sub (f := fun t => th t * exp (-t))
+    (th_mono.intervalIntegrable.mul_continuousOn continuous_id'.neg.rexp.continuousOn)
+    intervalIntegrable_const, he, intervalIntegral.integral_const]
+  simp only [sub_zero, smul_eq_mul]
+  ring
 
 def δ (d t : ℝ) := exp (-d * √t)
 def major (d t : ℝ) := δ d t * (d / (4 * √t))
@@ -121,42 +104,24 @@ lemma majorant :
       ((tendsto_exp_mul_div_rpow_atTop 1 d hd).eventually (eventually_ge_atTop (4/d)))]
     with t he ht ht₀ hb
   rw [rpow_one] at hb
-  have he' : |e t| ≤ major d t := by
-    calc
-      _ = |th t - exp t| * exp (-t) := by
-        rw [← abs_of_pos (exp_pos (-t)), ← abs_mul]
-        rw [sub_mul, ← exp_add, add_neg_cancel, exp_zero,e]
-      _ ≤ exp (t - c * √t) * exp (-t) :=
-        mul_le_mul_of_nonneg_right he (by positivity)
-      _ = δ d t * (1 / exp (d * √t)) := by
-        rw [δ,mul_one_div,← exp_sub,← exp_add]
-        dsimp [d]
-        ring_nf
-      _ ≤ _ := by
-        apply mul_le_mul_of_nonneg_left _ (exp_pos _).le
-        rw [div_le_div_iff₀ hd (by positivity)] at hb
-        rw [div_le_div_iff₀ (by positivity) (by positivity)]
-        linarith
-  refine ⟨ht₀, he', he'.trans ?_⟩
-  rw [major,div_eq_mul_one_div (δ d t)]
+  have hmain : |e t| ≤ δ d t / exp (d * √t) := by
+    rw [← mul_le_mul_iff_left₀ (exp_pos t), δ, ← exp_sub, ← exp_add,
+      show -d * √t - d * √t + t = t - c * √t by dsimp [d]; ring]
+    rw [← abs_of_pos (exp_pos t), ← abs_mul, e, sub_mul, one_mul, mul_assoc, ← exp_add,
+      neg_add_cancel, exp_zero, mul_one]
+    exact he
+  have hm : |e t| ≤ major d t := by
+    apply hmain.trans
+    rw [major, div_eq_mul_one_div]
+    apply mul_le_mul_of_nonneg_left _ (exp_pos _).le
+    rw [div_le_div_iff₀ hd (by positivity)] at hb
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    linarith
+  refine ⟨ht₀, hm, hm.trans ?_⟩
+  rw [major, div_eq_mul_one_div (δ d t)]
   apply mul_le_mul_of_nonneg_left _ (exp_pos _).le
   rw [div_le_iff₀ (by positivity)]
   linarith
-
-lemma major_ii {x y : ℝ} (hx : 0 < x) (hy : x ≤ y) (d : ℝ) :
-    IntervalIntegrable (major d) volume x y := by
-  apply ContinuousOn.intervalIntegrable
-  rw [uIcc_of_le hy]
-  refine (delta_cont d).continuousOn.mul (continuousOn_const.div
-    (continuousOn_const.mul continuousOn_id.sqrt) (fun t ht => ?_))
-  have := hx.trans_le ht.1
-  positivity
-
-lemma major_deriv (d : ℝ) {t : ℝ} (ht : 0 < t) :
-    HasDerivAt (fun t => -(δ d t / 2)) (major d t) t := by
-  convert! ((((hasDerivAt_sqrt ht.ne').const_mul (-d)).exp).div_const 2).neg using 1
-  unfold major δ
-  ring
 
 def interval (x y : ℝ) := primes y \ primes x
 
@@ -173,19 +138,27 @@ lemma mertens_interval :
   refine ⟨d,hd,a, fun x y hx hy => ?_⟩
   obtain ⟨hx₀,_,hx'⟩ := ha x hx
   have hy' := (ha y (hx.trans hy)).2.2
+  have hi' : IntervalIntegrable (major d) volume x y := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hy]
+    exact (delta_cont d).continuousOn.mul (continuousOn_const.div
+      (continuousOn_const.mul continuousOn_id.sqrt) (fun t ht => by grind))
   have hi := intervalIntegral.norm_integral_le_of_norm_le hy (f := e)
-    (Eventually.of_forall fun t ht => (ha t (hx.trans ht.1.le)).2.1)
-    (major_ii hx₀ hy d)
-  rw [Real.norm_eq_abs, intervalIntegral.integral_eq_sub_of_hasDerivAt _
-    (major_ii hx₀ hy d) (f := fun t => -(δ d t / 2))] at hi
+    (Eventually.of_forall fun t ht => (ha t (hx.trans ht.1.le)).2.1) hi'
+  rw [Real.norm_eq_abs, intervalIntegral.integral_eq_sub_of_hasDerivAt _ hi'
+    (f := fun t => -(δ d t / 2))] at hi
   · have hs : primes x ⊆ primes y :=
       fun _ hp => mem_primes.mpr ((mem_primes.mp hp).trans hy)
-    rw [interval,Finset.sum_sdiff_eq_sub hs,cum hx₀.le,cum (hx₀.le.trans hy),abs_le]
+    rw [interval, Finset.sum_sdiff_eq_sub hs, cum hx₀.le, cum (hx₀.le.trans hy), abs_le]
     have := intervalIntegral.integral_add_adjacent_intervals (e_ii 0 x) (e_ii x y)
     rw [abs_le] at hx' hy' hi
     constructor <;> linarith
   · rw [uIcc_of_le hy]
-    exact fun t ht => major_deriv d (hx₀.trans_le ht.1)
+    intro t ht
+    have hn := (hx₀.trans_le ht.1).ne'
+    convert! ((((hasDerivAt_sqrt hn).const_mul (-d)).exp).div_const 2).neg using 1
+    unfold major δ
+    ring
 
 lemma wt_mono {s t : Finset P} (h : s ⊆ t) :
     ∑ p ∈ s, wt p ≤ ∑ p ∈ t, wt p :=

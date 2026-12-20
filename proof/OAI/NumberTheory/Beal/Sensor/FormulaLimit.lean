@@ -1,7 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Bracket
+public import OAI.NumberTheory.Beal.WindowProtocol.Near
 
-import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 import OAI.NumberTheory.Beal.Sensor.Trajectory
 import OAI.NumberTheory.Beal.Sensor.Toll
 
@@ -13,8 +13,6 @@ bracket estimate.
 -/
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 
 open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile
@@ -65,7 +63,7 @@ theorem target_core (i : D) (j : Fin N) :
   rw [Trajectory.target, he, target]
   simp [path, band, core]
 
-theorem eventually_ok [Finite D] : ∀ᶠ T in atTop, S.OK T := by
+public theorem eventually_ok [Finite D] : ∀ᶠ T in atTop, S.OK T := by
   have hcurve (f : D → Fin (N+1) → ℝ) :
       ∀ᶠ T in atTop, ∀ i a, (P.curve S.h T (f i) i a).Valid := by
     simp_rw [S.path_curve]
@@ -103,18 +101,18 @@ private theorem tends_sum_zero {ι : Type} [Fintype ι] (f : ℝ → ι → ℝ)
     Tendsto (fun T => ∑ j, f T j) atTop (𝓝 0) := by
   simpa using tendsto_finsetSum Finset.univ (fun j _ => h j)
 
-theorem tends_error [Fintype D] [Fintype J] (lower : Bool) :
+public theorem tends_error [Fintype D] [Fintype J] (lower : Bool) :
     Tendsto (fun T => S.error T lower) atTop (𝓝 0) :=
   tends_sum_zero _ fun _ => tends_sum_zero _ fun _ => tends_sum_zero _ (S.tends_slotErr lower _)
 
 variable [Fintype D]
 
 /-- Exact residual reduction, across sensors and pieces. -/
-def adjustment (T : ℝ) : ℝ :=
+public def adjustment (T : ℝ) : ℝ :=
   ∑ i, ∑ a : P.Piece i, a.val.mass *
     ∫ r, (S.path i a).reduction (S.γ i) T r ∂logHaar
 
-theorem tends_adjustment :
+public theorem tends_adjustment :
     Tendsto S.adjustment atTop (𝓝 (P.correction v κ S.β)) := by
   unfold adjustment correction
   refine tendsto_finsetSum _ fun i _ => ?_
@@ -154,47 +152,20 @@ theorem Run.adjustment_eq (R : S.Run T L) :
     P.baseline S.h T L R.b - R.backing = const L.u (S.adjustment T) := by
   unfold baseline backing baseCost
   rw [← mk_sub, mk_eq_const]
-  simp only [raiseBy, add_sub_add_left_eq_sub, ← Finset.sum_sub_distrib]
+  simp only [add_sub_add_left_eq_sub, ← Finset.sum_sub_distrib]
   exact tendsto_finsetSum _ (fun _ _ =>
     tendsto_finsetSum _ (fun _ _ => R.ok.zoom_reduction ..))
 
-theorem Run.final_bound [Finite X] [Nonempty X]
+public theorem Run.final_bound [Finite X] [Nonempty X]
     (R : S.Run T L) (h : R.Bracket) {ε : ℝ}
     (he : ∀ lower, S.error T lower ≤ ε / 2)
     (ha : |S.adjustment T - P.correction v κ S.β| ≤ ε / 2) :
-    |R.raw - P.baseline S.h T L R.b - const L.u (R.protocol - P.correction v κ S.β)| ≤
-      const L.u ε := by
-  rw [sub_eq_iff_eq_add.mp R.adjustment_eq]
-  calc
-    _ = |(R.raw - R.backing - const L.u R.protocol) +
-          -const L.u (S.adjustment T - P.correction v κ S.β)| := by
-        simp only [map_sub]
-        congr 1
-        abel
-    _ ≤ const L.u (ε / 2) + const L.u (ε / 2) := by
-      apply (abs_add_le ..).trans
-      apply add_le_add
-      · exact abs_le.mpr
-          ⟨(neg_le_neg (const_le.mpr (he _))).trans h.1, h.2.trans (const_le.mpr (he _))⟩
-      · rwa [abs_neg, ← const_abs, const_le]
-    _ = _ := by rw [← map_add, add_halves]
+    Near (R.raw - P.baseline S.h T L R.b) (R.protocol - P.correction v κ S.β) ε := by
+  apply Near.diff (b := R.backing)
+  · exact abs_le.mpr
+      ⟨(neg_le_neg (const_le.mpr (he _))).trans h.1, h.2.trans (const_le.mpr (he _))⟩
+  · rwa [Near, R.adjustment_eq, ← map_sub, ← const_abs, const_le]
 
 end Schedule
-
-public theorem formula_limit [Bose]
-    [Fintype D] [Fintype J] [Finite X] [Nonempty X]
-    (H : ∀ {v κ} {S : Schedule P v κ} {T L} (R : S.Run T L), R.Bracket) :
-    P.Formula := by
-  intro v κ h hh δ β ε hε
-  let S : Schedule P v κ := ⟨h,hh,δ,β⟩
-  have he : ∀ᶠ T in atTop, ∀ lower, S.error T lower ≤ ε / 2 :=
-    eventually_all.mpr fun l => (S.tends_error l).eventually (ge_mem_nhds (half_pos hε))
-  filter_upwards [S.eventually_ok, he,
-    Metric.tendsto_nhds.mp S.tends_adjustment _ (half_pos hε)]
-    with T hok he ha live L b hb F _ _ _ e σ heσ z hz
-  rw [Real.dist_eq] at ha
-  let R : S.Run T L :=
-    { ok := hok, live, b, scale := hb, F, e, σ, emb := heσ, z, av := hz }
-  exact R.final_bound (H R) he ha.le
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux

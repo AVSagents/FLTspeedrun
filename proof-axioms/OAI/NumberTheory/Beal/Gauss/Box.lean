@@ -1,7 +1,6 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.Core
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.ProductFormula
 import OAI.NumberTheory.Beal.Gauss.Limit
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
 import Mathlib.RingTheory.Algebraic.Integral
@@ -12,8 +11,6 @@ import Mathlib.RingTheory.Algebraic.Integral
 For a bounded range of temperatures, a compact space of good lifts can
 accommodate all samples. This uses a small model in `Type`.
 -/
-
-set_option autoImplicit false
 
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss

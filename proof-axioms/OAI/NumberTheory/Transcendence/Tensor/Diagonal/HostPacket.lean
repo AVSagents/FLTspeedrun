@@ -1,8 +1,7 @@
-module -- Simplified for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostCargo
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLift
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostCodec
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 
@@ -34,8 +33,7 @@ We define a universal signed count for the diagonalizing host.
   To incorporate requests, use additive scores on input bits.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host
 
 set_option exponentiation.threshold 6000
@@ -48,8 +46,7 @@ variable (s : Scale)
 abbrev Weight := Signed 0
 
 theorem wt_abs (u : Weight) : |u.val| ≤ 1 := by
-  have := u.property
-  rw [abs_le]; omega
+  grind
 
 /-- Fixed arity of charge contributions per packet. -/
 abbrev arity := s.B (10^600)
@@ -260,9 +257,7 @@ theorem balance_box (b) :
     balance x i v (.inl b) = ∑ p, ∑ a, notesAmt (v p a).body.notes b := by
   simp only [balance, cargo, sum_letters, Fintype.sum_sum_type]
   simp [give, post, charge, postAt_apply, notesAmt, -Fintype.sum_option]
-  refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ =>
-      Finset.sum_congr rfl fun _ _ => ?_
-  split_ifs <;> rfl
+  grind
 
 abbrev Reqs (s : Scale) := s.pid × Seat s × Fin (requests s)
 
@@ -282,10 +277,9 @@ theorem balance_pid (q : s.pid) :
     split_ifs with h <;> simp [h, credit, zeroAmt]
   · rw [show ((hits x i v q).card : ℤ) = ∑ _ ∈ hits x i v q, (1 : ℤ) by simp]
     rw [hits, Finset.sum_filter]
-    simp [Fintype.sum_prod_type, post, charge, postAt_apply, oneAmt, -Fintype.sum_option]
-    refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ =>
-        Finset.sum_congr rfl fun _ _ => ?_
-    exact if_congr Iff.rfl rfl rfl
+    simp [Fintype.sum_prod_type, post, charge, postAt_apply, oneAmt,
+        -Fintype.sum_option, -Finset.sum_boole]
+    rfl
 
 theorem reqs_card_le (s : Scale) : Fintype.card (Reqs s) ≤ 2 ^ span s := by
   have hp : Fintype.card s.pid = s.N := by simp [Scale.pid, Scale.N]

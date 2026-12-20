@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeBasic
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
@@ -252,8 +251,7 @@ end Probe
 theorem Ctx.inc_le_defect {P Q : Raw L X} {Γ : Ctx L C} {x : ∀ i, C i → X i}
     (hx : Γ.Typed I x) (hq : Γ.Supplies Q x) :
     Γ.inc P x ≤ (Probe.mk I P).defect (Probe.mk I Q) := by
-  rw [Probe.defect_mk]
-  exact inc_le_port P hx hq
+  simp_all [Probe.defect_mk, inc_le_port]
 
 /-! ### Defect and approximation -/
 

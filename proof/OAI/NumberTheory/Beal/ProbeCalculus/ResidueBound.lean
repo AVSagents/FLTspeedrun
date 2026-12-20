@@ -1,12 +1,8 @@
-module -- Adjusted probe arity for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
-import OAI.NumberTheory.Beal.Cone.Geometry
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 
 open Probe Cone Real NumberField
@@ -55,8 +51,7 @@ lemma Probe.mask_upgrade (h : J ≤ I) (hg : ∀ᶠ i in u, (A i).Typed I (g i))
        (Q.focus I 0).read (fun i z => f i (g i z)))
       ((tap b : Probe L J X).cap a - Q.cap a) := by
   have hle : Q.pull a f ≤ tap b := by
-    apply (pull_mono _ h₁).trans
-    exact sup_le_iff.mp (by rw [← pull_raise _ _ hab, pull_tap]) |>.1
+    exact (pull_mono _ h₁).trans (sup_le_iff.mp (by rw [← pull_raise _ _ hab, pull_tap]) |>.1)
   have hu := read_ub hg (mask J 0 b) ((Q.pull a f).focus I 0)
   rw [← cap_pull_of_surjective f Q h₀ hf, cap, cap, sub_sub_sub_cancel_right]
   rw [mask, defect_focus _ _ _ h, defect_of_ge hle] at hu
@@ -80,8 +75,7 @@ lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
       Asymptotic.const u (I.mass * (b - a) * (finrank ℚ K * log M)) := by
   rw [cap, len_tap, len_tap, Asymptotic.mk_const, Asymptotic.mk_const, ← map_sub,
       ModO.card, Nat.cast_pow, Real.log_pow, I.dot_up, I.dot_up]
-  congr 1
-  ring
+  grind
 
 open Read (tapMod) in
 /-- Cost to upgrade residue height, given auxiliary quotient precision. -/

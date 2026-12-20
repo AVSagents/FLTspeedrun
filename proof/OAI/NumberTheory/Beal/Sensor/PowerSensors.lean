@@ -1,8 +1,6 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Sensor.Multiplexing
-public import OAI.NumberTheory.Beal.Cut
-public import OAI.NumberTheory.Beal.ProbeCalculus.Sector
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
+public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Basic
 public import OAI.NumberTheory.Beal.PowerPrice.PowerSensors
 public import OAI.NumberTheory.Beal.Bose.SeedBasic
@@ -15,10 +13,7 @@ and noise coefficients, and the weights for the formal variables.
 
 -/
 
-@[expose] public section
-noncomputable section
-
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 /-! Bare vertical taps as views. -/
 
@@ -114,10 +109,7 @@ theorem partition_parts : c.I.Partition c.parts := by
   · intro J hJ
     rw [c.mem_parts_iff] at hJ
     rw [Sector.le_iff]
-    rcases hJ with rfl|⟨h,h'⟩|⟨h,h'⟩
-    · exact ⟨hl,hr⟩
-    · rw [h,h']; exact ⟨le_rfl,hm.le.trans hr⟩
-    · rw [h,h']; exact ⟨hl.trans hm.le,le_rfl⟩
+    grind only
   · intro J hJ K hK hne
     rw [c.mem_parts_iff] at hJ hK
     unfold Sector.Apart
@@ -141,8 +133,7 @@ theorem partition_parts : c.I.Partition c.parts := by
     · exact ⟨_, c.mem_parts, h, g⟩
 
 theorem cell_card_le (a b : ℝ) : (cell a b).card ≤ 1 := by
-  unfold cell
-  split <;> simp
+  grind [cell]
 
 theorem card_parts_le_three : c.parts.card ≤ 3 :=
   (Finset.card_insert_le ..).trans <| Nat.succ_le_succ <|
@@ -268,13 +259,11 @@ theorem height_scale : height (g*h) T = g * height h T :=
 
 theorem floorScore_scale (i : D) :
     (P.scale g d hd).floorScore (g*h) T i = (g*d) * P.floorScore h T i := by
-  simp only [floorScore, base_scale, Band.lo_scale, height_scale]
-  ring
+  grind [floorScore, base_scale, Band.lo_scale, height_scale]
 
 theorem coeffScore_scale (i : D) (j : Fin (N+1)) :
     (P.scale g d hd).coeffScore (g*h) T i j = (g*d) * P.coeffScore h T i j := by
-  simp only [coeffScore, base_scale, bandAt_scale, Band.lo_scale, ratio_scale]
-  ring
+  grind [coeffScore, base_scale, bandAt_scale, Band.lo_scale, ratio_scale]
 
 theorem score_scale (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (i : D) (t : P.Term i) :
     (P.scale g d hd).score (g*h) T ((g*d) • δ) ((g*d) • β) i t =
@@ -307,8 +296,7 @@ theorem rig_scale :
     (P.scale g d hd).rig e (g*h) T live b = (P.rig e h T live b).scale g := by
   apply PowerPrice.Rig.ext
   · rfl
-  · dsimp only [rig, PowerPrice.Rig.scale]
-    rw [rigTap_scale, TapList.view_scale]
+  · simp_all [rig, PowerPrice.Rig.scale, rigTap_scale, TapList.view_scale]
   · exact funext fun _ => height_scale ..
   · funext i t x
     rcases t with ⟨j, _|a⟩ <;> rfl
@@ -352,7 +340,6 @@ theorem eventually_floorScore_lt [Finite D] {h : ℝ} (hh : 0 < h)
   refine eventually_all.mpr fun i => eventually_all.mpr fun t => ?_
   filter_upwards [(P.tendsto_coeffScore hh i t.1).eventually
     (eventually_gt_atTop ((if t.2.isSome then 0 else δ i) - β i t.1))] with T hT
-  unfold score
-  linarith
+  grind [score]
 
 end OAI.NumberTheory.Beal.WindowPrice.Mux

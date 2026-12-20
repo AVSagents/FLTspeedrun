@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 import Mathlib.Topology.Algebra.Group.ContinuousDiv
 public import Mathlib.Algebra.Order.Module.Field
 public import Mathlib.Topology.Algebra.Ring.Real
@@ -16,8 +16,7 @@ possibly divergent quantities up to errors going to zero along the ultrafilter
 `u`. All elements between real constants are real constants.
 -/
 
-public section
-noncomputable section
+public noncomputable section
 
 open Filter Topology
 
@@ -120,8 +119,7 @@ instance : LinearOrder (Asymptotic u) where
     rw [Metric.tendsto_nhds]
     intro ε hε
     filter_upwards [h _ (half_pos hε), h' _ (half_pos hε)] with i hi hi'
-    rw [Real.dist_eq, sub_zero, abs_lt]
-    constructor <;> linarith
+    grind [Real.dist_eq, sub_zero, abs_lt]
   le_total x y := by
     have : x.rep ≤ᶠ[u] y.rep ∨ y.rep ≤ᶠ[u] x.rep :=
       Ultrafilter.eventually_or.mp (Eventually.of_forall fun _ => le_total _ _)
@@ -213,8 +211,7 @@ theorem le_of_forall_le_add_const (h : ∀ ε : ℝ, 0 < ε → x ≤ y + const 
   specialize h _ (half_pos hε)
   rw [← mk_const, ← map_add, mk_le] at h
   filter_upwards [h _ (half_pos hε)] with i hi
-  simp only [Pi.add_apply] at hi
-  linarith
+  grind [Pi.add_apply]
 
 theorem eq_of_forall_abs_sub_le_const (h : ∀ ε : ℝ, 0 < ε → |x - y| ≤ const u ε) : x = y := by
   have : |x - y| ≤ 0 := le_of_forall_le_add_const fun ε hε => by simpa using h ε hε

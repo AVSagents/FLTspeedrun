@@ -1,14 +1,11 @@
-module -- Added explicit imports for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 import Mathlib.FieldTheory.PrimitiveElement
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 
 public import OAI.NumberTheory.Beal.LocalModel
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
 open Filter Polynomial
 

@@ -1,9 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Coupling
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Movement
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Sum
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.FlexTopology
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Cut
 
 /-!
@@ -56,8 +56,7 @@ lemma diagram (L : Layout S Y) (x z : S) {f g : A → R → B → K}
   · intro q
     rw [map_mul]
     exact (mul_le_of_le_one_left (v.nonneg _) (hf ..)).trans (hg ..)
-  · rintro ⟨⟨i,y⟩,s,t⟩
-    simp [h, Fintype.sum_prod_type, wire, Finset.mul_sum]
+  · simp [h, Fintype.sum_prod_type, wire, Finset.mul_sum]
 
 variable {X : Type} [Finite X]
 
@@ -77,7 +76,7 @@ variable [DecidableEq S]
 include p in
 private lemma self (a : S) : W {a,a} = 0 := by simpa using p.width_singleton a
 
-lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
+public lemma move_wire (L : Layout S X) (V : X × R × R → K) (a b x z : S) :
     p.real (L.prod (Layout.wire a b R)) V ≤
       p.real (L.prod (Layout.wire x z R)) V + (W {a,x} + W {z,b}) * log (Nat.card R) := by
   have h (x z b : S) (V : X × R × R → K) :
@@ -167,9 +166,7 @@ lemma HasCut.expensive (hk : 0 < k) (hT : T ≠ 0) (hi : Sum.inr i ∉ L.supp)
     rw [p.val_eq_real _ hU, hg]
   · rw [p.val_eq_real _ hU, WithBot.coe_le_coe] at he
     apply (mul_le_mul_iff_right₀ hk).mp
-    have := hg z₀
-    unfold L' r' at this
-    linarith only [he, this]
+    grind
   · intro z t ht hbt
     have h₁ := hc.pull p (placed L z) hT hU ht.2 hbt
     have h₂ := hf (update z i b)
@@ -243,8 +240,7 @@ theorem splits : Splits (fun a b => W {a,b}) (Billable (M := M) p) := by
   obtain ⟨n,hn⟩ := exists_nat_gt (W s * log 2 / (k * ε))
   have hn₀ : (0 : ℝ) < n := lt_of_le_of_lt (by positivity) hn
   have hl : W s * log 2 ≤ (n * k) * ε := by
-    rw [mul_assoc]
-    exact ((div_lt_iff₀ (by positivity)).mp hn).le
+    simpa only [mul_assoc] using ((div_lt_iff₀ (by positivity)).mp hn).le
   obtain ⟨A,Y,_,_,_,L',e,_,hi,hL⟩ := (L.pow n).exists_split (.inr i)
   have he z : (placed L z).pow n =
       ((atom (z i) A).prod (placed L' z)).comap e := by

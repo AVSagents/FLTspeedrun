@@ -1,9 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.Raise
-public import OAI.NumberTheory.Beal.Cone.Costs
-import OAI.NumberTheory.Beal.ProbeCalculus.Definitions
-public import OAI.NumberTheory.Beal.Sensor.Curve
-public import OAI.NumberTheory.Beal.Profile.Laws
+public import OAI.NumberTheory.Beal.Sensor.Multiplexing
+public import OAI.NumberTheory.Beal.Profile.Existence
 
 /-!
 # Listening lemmas
@@ -12,10 +10,7 @@ public import OAI.NumberTheory.Beal.Profile.Laws
 listening through a different profile on the input (and conversely).
 -/
 
-public section
-noncomputable section
-
-set_option autoImplicit false
+public noncomputable section
 
 /-! Further rules for raising readings. -/
 
@@ -120,8 +115,7 @@ theorem has_mul_iff (hf : Radial 0 f)
     ext r
     rw [listen, ← max_add_add_right, zero_add,
       ← max_assoc, max_eq_left ha]
-    congr 1
-    ring
+    grind
   have hz : W.At (up 0) x := ht.cool (by simp [ha])
   rw [World.has_shift_neg, L.view_shift (radial_listen ha hu.nonneg hf), zero_add, he,
     ← L.view_raise (hf.tilt hu.nonneg) ha, ← L.view_pull_scale hf hu,

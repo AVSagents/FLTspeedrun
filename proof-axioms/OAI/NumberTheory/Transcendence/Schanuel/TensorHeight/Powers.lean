@@ -1,8 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Span
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Signs
-import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
 
 /-!
 # Span bounds for restrictions of tensor powers
@@ -12,12 +11,12 @@ import OAI.NumberTheory.Transcendence.Tensor.Price.Sums
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
 
-open Tensor TensorPrice
+open Tensor TensorPrice Arith NumberField
 open scoped Classical
 
 set_option maxHeartbeats 50000
 
-variable {K S X Y : Type} [Field K] [NumberField K] [Fintype X] [Fintype Y]
+variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
 
 /-- Overhead for polynomially many terms. -/
 def charge (d n : ℕ) : ℝ :=
@@ -43,24 +42,28 @@ theorem eventually_charge_le (d) {ε : ℝ} (hε : 0 < ε) :
 private def act (d : X × Y → ℤ) (v : X → K) (y : Y) : K :=
   ∑ x, v x * d (x, y)
 
-variable {σ : K →+* ℂ}
+variable {σ : InfinitePlace K}
 
-omit [NumberField K] [Fintype Y] in
+omit [NumberField K] [Places K] [Fintype Y] in
 private theorem entry_act (d : X × Y → ℤ) (v : X → K) (z : ℂ) (y) :
-    z * σ (act d v y) = ∑ x, (z * σ (v x)) * d (x, y) := by
+    z * σ.embedding (act d v y) = ∑ x, (z * σ.embedding (v x)) * d (x, y) := by
   simp [act, map_sum, map_intCast, mul_assoc, Finset.mul_sum]
 
-private theorem fits_act_none (d : X × Y → ℤ) {v : X → K} {a}
-    (h : LocalBound none v a) : LocalBound none (act d v) a := by
+omit [Fintype Y] in
+private theorem fits_act_fin {w : ↥(Places.selected (K:=K))}
+    (d : X × Y → ℤ) {v : X → K} {a}
+    (h : LocalBound (.inl w) v a) : LocalBound (.inl w) (act d v) a := by
   intro y
-  refine DyadicBound.sum _ _ fun x _ => ?_
-  simpa only [add_zero] using (h x).mul (DyadicBound.of_int (isIntegral_intCast (B:=K) (d (x, y))))
+  refine finite_sum w.val (fun x => ?_)
+  rw [map_mul]
+  exact (mul_le_of_le_one_right (w.val.abv.nonneg _)
+    (w.val.abv_le_one ⟨(d (x,y) : K),isIntegral_intCast _⟩)).trans (h x)
 
-omit [NumberField K] in
 private theorem fits_scaled {v : X → K} (a g : ℝ) :
-    LocalBound (some σ) v (g+a) ↔
-      ∑ x, ‖↑((2:ℝ)^(-a)) * σ (v x)‖ ^ 2 ≤ ((2:ℝ)^g) ^ 2 := by
-  simp only [LocalBound, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs,
+    LocalBound (.inr σ) v (g+a) ↔
+      ∑ x, ‖↑((2:ℝ)^(-a)) * σ.embedding (v x)‖ ^ 2 ≤ ((2:ℝ)^g) ^ 2 := by
+  rw [LocalBound.arch_iff]
+  simp only [norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs,
     ← Finset.mul_sum]
   rw [Real.rpow_neg (by norm_num), inv_pow, inv_mul_le_iff₀ (by positivity), two_add,
     mul_pow, mul_comm (((2:ℝ)^g) ^ 2)]
@@ -80,20 +83,20 @@ private theorem liquid_of_tintable {a b c : ℝ}
         ∀ i, (L.prod M).Pure (d i) ∧
           ∑ e, ∑ y, ‖∑ x, f e x * d i (x, y)‖ ^ 2 ≤
             Fintype.card Y * ∑ e, ∑ x, ‖f e x‖ ^ 2) :
-    HasSpanBound (Raw.of M z).obj (a + (bits (K →+* ℂ) + b)) (b+c) W := by
+    HasSpanBound (Raw.of M z).obj (a + (bits (InfinitePlace K) + b)) (b+c) W := by
   obtain ⟨hv, u, hu, h⟩ := h
   choose I tI hi w j eq g using h
-  let E := Σ σ : K →+* ℂ, I (some σ)
-  let wt (e : E) : ℝ := u (some e.1) + j (some e.1) e.2
+  let E := Σ σ : InfinitePlace K, I (.inr σ)
+  let wt (e : E) : ℝ := u (.inr e.1) + j (.inr e.1) e.2
   let f (e : E) (x : X) : ℂ :=
-    ↑((2:ℝ)^(-wt e)) * e.1 (w (some e.1) e.2 x)
+    ↑((2:ℝ)^(-wt e)) * e.1.embedding (w (.inr e.1) e.2 x)
   obtain ⟨B, tB, hB, p, d, ez, h⟩ := tintable E f
-  let r := bits (K →+* ℂ) + b
+  let r := bits (InfinitePlace K) + b
   let extra := bits Y + r
   have he : 0 ≤ extra := add_nonneg (bits_nonneg _) (add_nonneg (bits_nonneg _) hb)
   have cost : ∑ e, ∑ x, ‖f e x‖ ^ 2 ≤ (2:ℝ) ^ r := by
     have little (e : E) : ∑ x, ‖f e x‖ ^ 2 ≤ 1 := by
-      have a := (fits_scaled (σ:=e.1) (wt e) 0 (v:=w (some e.1) e.2))
+      have a := (fits_scaled (σ:=e.1) (wt e) 0 (v:=w (.inr e.1) e.2))
       rw [zero_add, Real.rpow_zero, one_pow] at a
       exact a.mp (g _ _).1
     refine (Finset.sum_le_sum fun e _ => little e).trans ?_
@@ -126,13 +129,13 @@ private theorem liquid_of_tintable {a b c : ℝ}
     exact Finset.sum_comm
   · rw [add_assoc]
     cases t with
-    | none => exact (fits_act_none _ (g _ k).1).mono (le_add_of_nonneg_left he)
-    | some σ =>
+    | inl => exact (fits_act_fin _ (g _ k).1).mono (le_add_of_nonneg_left he)
+    | inr σ =>
       rw [fits_scaled]
       simp_rw [entry_act]
       refine le_trans ?_ ((h i).2.trans cost')
-      have e (x) : ↑((2:ℝ)^(-(u (some σ)+ j (some σ) k))) *
-          σ (w (some σ) k x) = f ⟨σ, k⟩ x := rfl
+      have e (x) : ↑((2:ℝ)^(-(u (.inr σ)+ j (.inr σ) k))) *
+          σ.embedding (w (.inr σ) k x) = f ⟨σ, k⟩ x := rfl
       simp_rw [e]
       exact Finset.single_le_sum (f:=fun e =>
         ∑ y, ‖∑ x, f e x * d i (x, y)‖ ^ 2)
@@ -151,7 +154,7 @@ private theorem liquid_power [Fintype S] [Nonempty X]
       (∀ r s j, Obj.Res r s → W r j → s ≠ 0 → W s j) →
       LocalExpansion (L.pow n) (tpow v n) a b W →
       HasSpanBound ((Raw.of M z).obj ^ n)
-        (a + (bits (K →+* ℂ) + b)) (b + charge d n) W := by
+        (a + (bits (InfinitePlace K) + b)) (b + charge d n) W := by
   obtain ⟨m, hm, hz⟩ := (Layout.res_iff _ _ _ _).mp res
   refine ⟨Fintype.card (X × Y) + Fintype.card X * Fintype.card S,
     fun n a b W hb stable h => ?_⟩
@@ -165,8 +168,7 @@ private theorem liquid_power [Fintype S] [Nonempty X]
   rw [Finset.sum_comm]
   unfold act
   simp_rw [Finset.mul_sum, tpow_apply]
-  exact Finset.sum_congr rfl fun _ _ =>
-    Finset.sum_congr rfl fun _ _ => mul_left_comm ..
+  grind
 
 /-! ### Bonds and their liquidity -/
 
@@ -290,7 +292,7 @@ theorem crude (x : Obj K S) :
 
 private theorem liquidity_core [Fintype S] (h : PowerBound P x a b) (hx : x ≠ 0) :
     ∃ d, ∀ n : ℕ,
-      let e := bits (K →+* ℂ) + charge d n
+      let e := bits (InfinitePlace K) + charge d n
       HasSpanBound (x^n) (n*a + e) e (P.within (fun i => n * b i)) := by
   obtain ⟨r, rfl⟩ := x.exists_rep
   let := Fintype.ofFinite r.X
@@ -307,28 +309,23 @@ private theorem liquidity_core [Fintype S] (h : PowerBound P x a b) (hx : x ≠ 
     ?_ (le_add_of_nonneg_left (bits_nonneg _)) (fun _ _ => id)
   linarith only [charge_nonneg d n]
 
-lemma liquid [Finite S] (h : PowerBound P x a b) :
-    ∃ e, HasSpanBound x (a+e) e (P.within b) := by
-  by_cases hx : x = 0
-  · rw [hx]
-    exact ⟨0, HasSpanBound.zero⟩
-  let := Fintype.ofFinite S
-  obtain ⟨d, g⟩ := h.liquidity_core hx
-  exact ⟨bits (K →+* ℂ) + charge d 1, by simpa using g 1⟩
-
 open Filter in
-lemma liquid_pow [Finite S] (h : PowerBound P x a b) {ε : ℝ} (he : 0 < ε) :
+/-- One witness at finite cost and a positive power meeting a given rate. -/
+lemma liquid [Finite S] (h : PowerBound P x a b) {ε : ℝ} (he : 0 < ε) :
+    (∃ e, HasSpanBound x (a+e) e (P.within b)) ∧
     ∃ n : ℕ, 0 < n ∧
       HasSpanBound (x^n) (n*a + ε*n) (ε*n) (P.within (fun i => n * b i)) := by
   by_cases hx : x = 0
-  · exact ⟨1, by decide, by rw [hx, pow_one]; exact HasSpanBound.zero⟩
+  · rw [hx]
+    exact ⟨⟨0, HasSpanBound.zero⟩, 1, by decide, by rw [pow_one]; exact HasSpanBound.zero⟩
   let := Fintype.ofFinite S
   obtain ⟨d, g⟩ := h.liquidity_core hx
+  refine ⟨⟨bits (InfinitePlace K) + charge d 1, by simpa using g 1⟩, ?_⟩
   have big := (tendsto_natCast_atTop_atTop (R:=ℝ)).eventually
-    (eventually_ge_atTop (bits (K →+* ℂ) / (ε/2)))
+    (eventually_ge_atTop (bits (InfinitePlace K) / (ε/2)))
   obtain ⟨n, np, hn, cn⟩ := ((eventually_gt_atTop 0).and
     (big.and (eventually_charge_le d (half_pos he)))).exists
-  have le : bits (K →+* ℂ) + charge d n ≤ ε*n := by
+  have le : bits (InfinitePlace K) + charge d n ≤ ε*n := by
     linarith only [(div_le_iff₀ (half_pos he)).mp hn, cn]
   exact ⟨n, np, (g n).mono (by gcongr) le (fun _ _ => id)⟩
 

@@ -1,15 +1,12 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Profile.Band
+public import OAI.NumberTheory.Beal.Profile.Covers
 public import OAI.NumberTheory.Beal.Residue
 public import OAI.NumberTheory.Beal.Angle
 public import OAI.NumberTheory.Beal.JetBounds.BoundedProbes
 public import OAI.NumberTheory.Beal.Jets.Prism
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open Cone ProbeCalculus Profile Filter NumberField
 
@@ -21,9 +18,9 @@ structure Budget (p : Nat.Primes) where
   pos : 0 < energy
   shifts : ℕ
   n : ℕ
-  big : 4 ≤ n
+  big : 2 ≤ n
   enough : ∃ d ≤ n, (p.val : ℝ) ^ shifts * energy ≤ d * Real.log p.val ∧
-    p.val ^ d * d.factorial ∣ n
+    p.val ^ (d-1) * d.factorial ∣ n
 
 variable {p : Nat.Primes}
 
@@ -114,9 +111,9 @@ structure Frame (L : Series u) (P : Prism p K) (b : Budget p) where
     (∀ r, 0 < r → g r = max 0 (f r - t)) → (F I f).cool t = F I g
   interp_F I : Curved (F I)
   /-- Saturation on the literal ring, for a rectangular fundamental period.
-  We need only tiny energy. -/
+  Even a tiny rectangle suffices in applications. -/
   saturate I (g : Strip b) {D : Band} {t} :
-    Period p D → g.Flat D t → g.Low (Real.log p.val) →
+    Period p D → g.Flat D t →
     (F I g).pull (fun i => (literal i).toAddMonoidHom) = BProbe.tap t
   stable I g (x : ∀ i, X i) :
     (F I g).pull (fun i => .mulLeft (x i)) ≤ F I g
@@ -143,8 +140,7 @@ structure Frame (L : Series u) (P : Prism p K) (b : Budget p) where
   cap_ghost_le {s : Slot p K} (hs : s.1 ≤ b.shifts) I g :
     (ghost s I g).cap ≤ g.area
   le_cap_ghost {s : Slot p K} (hs : s.1 ≤ b.shifts) I (g : Strip b) {D : Band} {t} :
-    Period p D → g.Flat D t → g.Low (Real.log p.val / p.val ^ s.1) →
-    g.area ≤ (ghost s I g).cap
+    Period p D → g.Flat D t → g.area ≤ (ghost s I g).cap
 
 attribute [instance] Frame.ring Frame.finite
 

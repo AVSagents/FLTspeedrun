@@ -1,5 +1,5 @@
-module
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskEuler
 
 /-!
@@ -32,12 +32,7 @@ def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injec
   key d := key (name d.1) (t d.1) d.2
   inj := by
     rintro ⟨v,p⟩ ⟨w,q⟩ e
-    have h := congrArg Fin.val e
-    simp only [key] at h
-    have : p.val < 4 := p.isLt
-    have : q.val < 4 := q.isLt
-    obtain ⟨h₁,h₂⟩ : name v = name w ∧ p.val = q.val := by split_ifs at h <;> omega
-    exact Prod.ext (hi h₁) (Fin.ext h₂)
+    grind [key]
   priority := by
     intro d e hd he
     rw [Fin.le_def]
@@ -188,8 +183,7 @@ theorem card : Nat.card (alphabet N S b) ≤ (M+b+2)^1000 := by
   let u := M+b+2
   have hu : 2 ≤ u := by omega
   have h8 : 8*u ≤ u^4 := by
-    rw [pow_succ]
-    exact Nat.mul_le_mul_right _ (show 2^3 ≤ _ from Nat.pow_le_pow_left hu _)
+    grind
   have hM : 8*M ≤ u^4 := by omega
   have hb : b+1 ≤ u^1 := by rw [pow_one]; omega
   have hN := N.card.trans (Nat.pow_le_pow_left (show M+2 ≤ u by omega) _)

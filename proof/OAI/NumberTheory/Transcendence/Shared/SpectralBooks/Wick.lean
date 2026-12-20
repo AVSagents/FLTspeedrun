@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 import Mathlib.Tactic.LinearCombination
@@ -53,12 +53,9 @@ private theorem contractions_cons (C A : α → E) (κ : α → α → k) (x f :
   apply Finset.sum_congr rfl
   intro j _
   have hlen : (r.eraseIdx j.val).length + 1 = r.length := by
-    have hj := j.isLt
-    rw [List.length_eraseIdx_of_lt j.isLt]
-    omega
+    grind
   have hsign : (-1 : k) ^ r.length = -((-1 : k) ^ (r.eraseIdx j.val).length) := by
-    conv_lhs => rw [← hlen, pow_succ]
-    simp
+    grind
   simp [hsign, pow_succ, smul_add, smul_smul, mul_comm,
     mul_left_comm]
 
@@ -141,10 +138,8 @@ theorem residual_sign {k : Type*} [CommRing k] (l r : List α) (p : Matching l r
     · rw [residual, ih]
       have h := j.isLt
       have hlen : (r.eraseIdx j.val).length + 1 = r.length := by
-        rw [List.length_eraseIdx_of_lt h]
-        omega
-      rw [List.length_cons, ← congrArg (fun n : ℕ ↦ (-1 : k) ^ n) hlen, pow_succ, pow_succ]
-      ring
+        grind
+      grind
 
 end Matching
 
@@ -292,16 +287,14 @@ private theorem weighted_anticommutator (a c : ι → E) (v w : ι → k) :
 theorem weighted_same_modes (a : ι → E) (h : ∀ i j, a i * a j + a j * a i = 0)
     (v w : ι → k) :
     (∑ i, v i • a i) * (∑ j, w j • a j) + (∑ j, w j • a j) * (∑ i, v i • a i) = 0 := by
-  rw [weighted_anticommutator]
-  simp [h]
+  simp [weighted_anticommutator, h]
 
 /-- The mixed creation–deletion contraction is the scalar pairing of the coefficients. -/
 theorem weighted_mixed_modes [DecidableEq ι] (a c : ι → E)
     (h : ∀ i j, a i * c j + c j * a i = if i = j then 1 else 0) (v w : ι → k) :
     (∑ i, v i • a i) * (∑ j, w j • c j) + (∑ j, w j • c j) * (∑ i, v i • a i) =
       algebraMap k E (∑ i, v i * w i) := by
-  rw [weighted_anticommutator]
-  simp [h, smul_ite, Algebra.algebraMap_eq_smul_one]
+  simp [weighted_anticommutator, h, smul_ite, Algebra.algebraMap_eq_smul_one]
 
 end Fermion
 
@@ -329,8 +322,7 @@ theorem wedgeSign_erase (i : ℕ) {s : State} {j : ℕ} (hj : j ∈ s) :
     wedgeSign i (s.erase j) = (if j < i then -1 else 1) * wedgeSign i s := by
   have h := wedgeSign_insert i (s := s.erase j) (j := j) (notMem_erase _ _)
   rw [insert_erase hj] at h
-  rw [h]
-  split <;> simp
+  grind
 
 theorem wedgeSign_mul_self (i : ℕ) (s : State) : wedgeSign i s * wedgeSign i s = 1 := by
   simp [wedgeSign, ← mul_pow]
@@ -434,9 +426,7 @@ theorem creation_mul_creation (i j : Fin N) :
     Subtype.ext erase_right_comm
   have hval (r : ℕ) : (α.erase r).val = α.val.erase r := rfl
   by_cases hij : i.val = j.val
-  · have h : i = j := Fin.ext hij
-    subst j
-    simp [hval]
+  · grind
   · have hji := Ne.symm hij
     by_cases hi : i.val ∈ α.val <;> by_cases hj : j.val ∈ α.val <;>
       simp [hi, hj, hval, hij, hji, herase i j]

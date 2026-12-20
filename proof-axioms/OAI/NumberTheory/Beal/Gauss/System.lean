@@ -1,14 +1,10 @@
-module -- Adapted interface for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.PriceAt
 public import OAI.NumberTheory.Beal.Mean.Basic
-public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 public import Mathlib.Algebra.MvPolynomial.Eval
 
-set_option autoImplicit false
-
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Gauss
 
@@ -38,7 +34,6 @@ def x (w : ν → ℝ) (j : ν) := a.var (w j) (num ν j)
 
 def eval (w : ν → ℝ) : MvPolynomial ν A →+* B := MvPolynomial.eval₂Hom a.emb (a.x w)
 
-theorem scale_x (g : ℝ) (w : ν → ℝ) : (a.scale g).x w = a.x (g • w) := rfl
 theorem scale_eval (g : ℝ) (w : ν → ℝ) : (a.scale g).eval w = a.eval (g • w) := rfl
 
 @[simp] theorem eval_C (w : ν → ℝ) (c : A) : a.eval w (MvPolynomial.C c) = a.emb c := by
@@ -55,8 +50,7 @@ theorem Generic.scale {a : Arena A B} {p : PriceAt B} (h : a.Generic p)
     {g : ℝ} (hg : 0 < g) : (a.scale g).Generic (p.scale hg) := by
   intro r n
   rw [scale_var, PriceAt.scale_av, h, ← Real.exp_mul]
-  congr 1
-  field_simp
+  grind
 
 end Arena
 
@@ -101,11 +95,6 @@ structure Zoom (S : System i) where
   Z : FinPlace K → ℝ → Type
   pr : ∀ {v κ}, Z v κ → ∀ j, S.Ω v (κ / b j)
   mean : ∀ v κ, Mean (Z v κ)
-  calm {v κ} (z : Z v κ) (f : ∀ n : ℕ, S.Ω v (κ / n) → ℝ)
-      (hb : ∀ n, 0 < n → Mean.Bdd (f n))
-      (h0 : ∀ n, 0 < n → ∀ s, 0 ≤ f n s)
-      (h : Tendsto (fun n => S.mean v _ (f n)) atTop (𝓝 0)) :
-    Tendsto (fun j => f (b j) (pr z j)) U (𝓝 0)
   fatou {v κ} (f : ∀ j, S.Ω v (κ / b j) → ℝ)
       (hb : ∀ j, Mean.Bdd (f j)) (h0 : ∀ j s, 0 ≤ f j s)
       {g : Z v κ → ℝ} (hg : Mean.Bdd g)

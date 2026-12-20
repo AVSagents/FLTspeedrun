@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Right
 import Mathlib.Analysis.Fourier.Convolution
@@ -6,8 +6,7 @@ import Mathlib.Analysis.Fourier.Inversion
 
 /-! # smoothed Perron on log scale, via Fourier inversion -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 open MeasureTheory FourierTransform Convolution Complex Filter Set
 open scoped Real
@@ -91,8 +90,7 @@ private lemma transform (h : 1 < σ) (t : ℝ) :
   have hs : 0 < (⟨σ,2*π*t⟩ : ℂ).re := (show 0 < σ by linarith)
   rw [u,Real.fourier_mul_convolution_eq (weight_int_error h) (weight_int_one h),
     weight_transform,weight_transform,kernel,D_lap h,lap_one hs]
-  have := line_ne hs
-  field_simp
+  grind
 
 lemma norm_sq_mk (x y : ℝ) : ‖(⟨x,y⟩ : ℂ)‖ ^ 2 = x ^ 2 + y ^ 2 := by
   rw [← normSq_eq_norm_sq,normSq_apply]
@@ -135,8 +133,7 @@ lemma inversion {x : ℝ} (hx : 0 < x) (h : 1 < σ) (h₂ : σ ≤ 2) :
     ((Real.exp (-x) * smooth x : ℝ) : ℂ) =
       |(2*π)⁻¹| • ∫ v : ℝ, integrand x ⟨σ,v⟩ := by
   have hi : Integrable (𝓕 (u σ)) := by
-    rw [funext (transform h)]
-    exact (kernel_int h h₂).comp_mul_left' (by positivity)
+    simpa only [funext (transform h)] using (kernel_int h h₂).comp_mul_left' (by positivity)
   have he : ((Real.exp (-x) * smooth x : ℝ) : ℂ) = exp (((σ : ℂ)-1)*x) * u σ x := by
     rw [u_apply σ hx.le, mul_left_comm, ← exp_add]
     push_cast

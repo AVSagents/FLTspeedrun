@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Kernel
 public import Mathlib.Data.List.InsertIdx
@@ -48,12 +48,8 @@ theorem normal_matrix_apply (N : ℕ) (l : List FieldLabel) (α β : FockState N
       creation_mul_apply, mul_annihilation_apply, mul_ite, mul_zero, ih, FockState.erase]
     rw [← sum_fock_modes α, ← sum_fock_modes β]
     congr 1
-    · apply sum_congr rfl
-      intro r _
-      simp [mul_assoc]
-    · apply sum_congr rfl
-      intro r _
-      simp [mul_left_comm, mul_comm]
+    · simp [mul_assoc]
+    · simp [mul_left_comm, mul_comm]
 
 /-- The increasing word of divided derivatives for a single block at one variable. -/
 def fieldWord (side : Bool) (I : State) : List FieldLabel :=
@@ -203,8 +199,7 @@ private theorem sorted_ofFn (S : Finset ℕ) {n : ℕ} (h : S.card = n) :
     S.sort (· ≤ ·) = List.ofFn (S.orderEmbOfFin h) := by
   apply List.ext_getElem
   · simp [h]
-  · intro i hi hi'
-    simp [Finset.orderEmbOfFin_apply]
+  · simp [Finset.orderEmbOfFin_apply]
 
 /-- For two equal-cardinality occupation states, the scalar from the full
 contractions is the manuscript's signed integral Pascal minor. -/
@@ -302,17 +297,8 @@ private lemma coeff_pair (f g : ℤ → ℤ) (d e B w : ℤ)
   rw [← mul_assoc, ← map_mul, ← single_eq_C_mul_T]
   rw [AddMonoidAlgebra.coeff_single, Finsupp.single_apply]
   by_cases he : e = w
-  · subst w
-    rw [ite_eq_left rfl]
-    by_cases hg0 : g e = 0
-    · simp [hg0]
-    by_cases hd : d = B-e
-    · rw [hd]
-    have hfd : f d = 0 := Classical.byContradiction fun h => hd (eq_sub_of_add_eq (hs h hg0))
-    have hfb : f (B-e) = 0 := Classical.byContradiction fun h => hd (hf _ h)
-    simp [hfd, hfb]
-  · have hgw : g w = 0 := Classical.byContradiction fun h => he (hg _ h)
-    simp [he, hgw]
+  · grind only
+  · grind
 
 /-- One block uses the constant field, the other uses the Laurent variable.
 In either multiplication order, equal total energy shift fixes the other
@@ -379,8 +365,7 @@ private theorem coeff_supercomm {N : ℕ} (i j : State) (hi : i.Nonempty)
     · apply sum_congr rfl
       intro k _
       rw [coeff_field_pair i j α k k β L (s-a) (by omega) hL, hb]
-    · exact sum_coe_sort (range N).powerset (fun k ↦
-        blockMode i (-s-1-L+a) α.val k * blockMode j (s-a) k β.val)
+    · grind [sum_coe_sort]
   · congr 1
     trans ∑ k : FockState N, blockMode j (s-a) α.val k.val *
       blockMode i (-s-1-L+a) k.val β.val
@@ -388,8 +373,7 @@ private theorem coeff_supercomm {N : ℕ} (i j : State) (hi : i.Nonempty)
       intro k _
       rw [mul_comm (fieldMatrix N true j α k),
         coeff_field_pair i j k β α k L (s-a) (by omega) hL, hb, mul_comm]
-    · exact sum_coe_sort (range N).powerset (fun k ↦
-        blockMode j (s-a) α.val k * blockMode i (-s-1-L+a) k β.val)
+    · grind [sum_coe_sort]
 
 private theorem eventually_fits (a : State) : ∀ᶠ N : ℕ in atTop, a ∈ (range N).powerset := by
   filter_upwards [eventually_ge_atTop (weight a)] with N hN

@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.LateGhost
 public import Mathlib.Order.Filter.Finite
@@ -10,10 +10,7 @@ Simple infrastructure for local jet coefficient maps. We use dependent
 ring families (the stage ring varies).
 -/
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open OAI.NumberTheory.ABC.Witt Filter
 
@@ -67,38 +64,28 @@ def map (f : ∀ i, X i →+* Y i) : GermRing u X →+* GermRing u Y :=
 
 @[simp] lemma map_mk (f : ∀ i, X i →+* Y i) (x : ∀ i, X i) :
     map f (mk u x) = mk u (fun i => f i (x i)) := by
-  rw [map]
-  exact Ideal.Quotient.lift_mk ..
+  rfl
 
 variable {p : ℕ} [Fact p.Prime] {n : ℕ}
 
-private def rawW : W p n (∀ i, X i) →+* GermRing u (fun i => W p n (X i)) :=
-  (mk u).comp (RingHom.pi fun i => W.map (Pi.evalRingHom X i))
-
-private def descW : W p n (GermRing u X) →+* GermRing u (fun i => W p n (X i)) :=
-  RingHom.liftOfSurjective (W.map (p := p) (s := n) (mk (X := X) u))
-    (W.map_surj (p := p) (n := n) (mk (X := X) u) (surj u (X := X))) ⟨rawW, by
-    intro x hx
-    rw [RingHom.mem_ker] at hx ⊢
-    have h : ∀ᶠ i in u, ∀ j, x.slot j i = 0 := by
-      refine eventually_all.mpr fun j => eq_zero.mp ?_
-      rw [← W.slot_map, hx, W.slot_zero]
-    exact eq_zero.mpr (h.mono fun i hi => W.ext fun j => (hi j).trans (W.slot_zero _).symm)⟩
-
-private lemma descW_map (x : W p n (∀ i, X i)) :
-    descW (W.map (mk u) x) = rawW x :=
-  RingHom.liftOfSurjective_comp_apply ..
-
+-- Lift the full Witt vector before taking the germ. Only finitely many
+-- coordinates are needed to show that the truncated result is independent of the lift.
 def witt : WittVector p (GermRing u X) →+* GermRing u (fun i => W p n (X i)) :=
-  descW.comp W.ofFull
+  RingHom.liftOfSurjective (WittVector.map (mk u))
+    (WittVector.map_surjective _ (surj u))
+    ⟨(mk u).comp (RingHom.pi fun i => (W.map (Pi.evalRingHom X i)).comp W.ofFull), by
+      intro x hx
+      rw [RingHom.mem_ker] at hx ⊢
+      have h : ∀ᶠ i in u, ∀ j : Fin n, x.coeff j i = 0 := by
+        refine eventually_all.mpr fun j => eq_zero.mp ?_
+        rw [← WittVector.map_coeff, hx, WittVector.zero_coeff]
+      exact eq_zero.mpr (h.mono fun i hi => W.ext fun j => (hi j).trans (W.slot_zero _).symm)⟩
 
 lemma witt_teich (x : ∀ i, X i) :
     witt (n := n) (WittVector.teichmuller p (mk u x)) =
       mk u (fun i => W.teich (x i)) := by
-  change descW (W.teich (mk u x)) = _
-  rw [← W.map_teich, descW_map, rawW]
-  simp only [RingHom.comp_apply]
-  refine congrArg (mk u) (funext fun i => W.map_teich (Pi.evalRingHom X i) x)
+  rw [← WittVector.map_teichmuller, witt, RingHom.liftOfSurjective_comp_apply]
+  exact congrArg (mk u) (funext fun i => W.map_teich (Pi.evalRingHom X i) x)
 
 end GermRing
 end OAI.NumberTheory.Beal.Jets

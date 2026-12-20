@@ -1,13 +1,108 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Cyclic.LocalBridge
+public import OAI.NumberTheory.Beal.Cyclic.PrimeSum
+public import OAI.NumberTheory.Beal.Spectral
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Beal.Cyclic.Shape
+
+open Real
+
+/-- Value of discriminating integer n. -/
+def wild (s : Shape) (p : ℕ) : ℝ := if p = s.n then 1 else 0
+
+/-- Value of determinant. -/
+def vd (s : Shape) (p : ℕ) : ℝ :=
+  match s with
+  | .square => s.wild p
+
+/-- Value of content of a flag row (cyclic matrix at flag root). -/
+def vf (s : Shape) (p : ℕ) (short : Bool) : ℝ :=
+  if short then s.vd p else s.vd p / 2
+
+/-- Depth in flag coordinates. -/
+def depth (s : Shape) (p : ℕ) (short : Bool) (m : ℝ) : ℝ :=
+  m - s.wild p + s.vd p - 2 * s.vf p short
+
+/-- Active sign: short flags near +1. -/
+def ε {R : Type*} [One R] [Neg R] (short : Bool) : R :=
+  if short then 1 else -1
+
+/-- Weight estimate per unit in jet parameters c,d. -/
+def score (q σ c d : ℝ) : ℝ :=
+  2 * (exp (-σ / 2) * sqrt q * sqrt (d * (2*c - d)) - c) / (q - 1)
+
+/-- Local estimates available in cyclic height inequality. -/
+inductive Local (s : Shape) (p : Nat.Primes) (q : ℝ) (x : PadicAlgCl p.val) (gain : ℝ) : Prop where
+  | inactive {m D : ℝ} (h : JExact x m (m - D)) (hD : 0 ≤ D)
+      (hg : gain ≤ min (-s.vd p.val)
+        (s.vd p.val - s.wild p.val - D + |m|/s.n))
+  | active (short : Bool) {m : ℝ} (c d : ℝ)
+      (h : JExact (x - ε short) m (m - 1))
+      (hm : s.vd p.val < m - s.wild p.val)
+      (hc : c ≤ s.depth p.val short m)
+      (hd : d ≤ s.depth p.val short m - 1)
+      (hd0 : 0 ≤ d)
+      (hdc : d ≤ c)
+      (hg : gain ≤ 2 * s.vf p.val short + score q (s.weightLog short) c d)
+
+theorem score_scale (q σ c d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
+    score q σ (t*c) (t*d) = t * score q σ c d := by
+  unfold score
+  rw [show t*d * (2*(t*c)-t*d) = t^2 * (d * (2*c-d)) by ring,
+    Real.sqrt_mul (sq_nonneg t), Real.sqrt_sq ht]
+  ring
+
+theorem score_scale_one (q σ d : ℝ) {t : ℝ} (ht : 0 ≤ t) :
+    score q σ t (t*d) = t * score q σ 1 d := by
+  simpa using score_scale q σ 1 d ht
+
+end OAI.NumberTheory.Beal.Cyclic.Shape
 
 namespace OAI.NumberTheory.Beal.Cyclic
+
+section
+
+open Real Spectral
+
+def freq (q : ℝ) (hq : 1 < q) : Band where
+  lo := q⁻¹
+  hi := 1
+  pos := by exact inv_pos.mpr (zero_lt_one.trans hq)
+  lt := inv_lt_one_of_one_lt₀ hq
+
+/-- A guaranteed contribution at a flag. The other inequalities on
+`F.w` and `g` are to handle instability. -/
+structure Credible (F : Flag) (σ q : ℝ) (hq : 1 < q) (g : ℝ) : Prop where
+  gain : (q - 1) * g ≤ F.psi (freq q hq) - F.w * σ
+  nonneg (h : 0 < F.w) : 0 ≤ σ
+  bound_w : F.w ≤ sqrt q * exp (-σ / 2) * F.c
+  bound_g : (q - 1) * g ≤ 2 * (1 - 1 / sqrt q) * F.w
+
+def Shape.penalty (_s : Shape) (F : Flag) : ℝ :=
+  log ((F.α 0 : ℝ)^2 + (F.α 1 : ℝ)^2) / 2
+
+/-- Height correction at a finite place. -/
+def Shape.corr (s : Shape) {p : ℕ} [Fact p.Prime] (w z : PadicAlgCl p) : ℝ :=
+  log (max 1 ‖z‖) - log (max ‖s.row w z 0‖ ‖s.row w z 1‖)
+
+def LocalBridge : Prop :=
+  ∀ (s : Shape) (p : Nat.Primes) (q : ℝ) (hq : 1 < q) (w z t : PadicAlgCl p.val)
+    (d : ℝ),
+    s.Root w →
+    z ^ s.n = t → t ≠ 0 → t ≠ 1 → t ≠ -1 →
+    s.Local p q t d →
+    s.corr w z ≤ s.vd p.val * log p.val ∧
+    ∃ F : Flag,
+      F.FitsLocal (s.row w z) ∧
+      Credible F (s.penalty F) q hq (d * log p.val - 2 * s.corr w z) ∧
+      (0 < F.w → F.cross (s.row w z) ≠ 0) ∧
+      (p.val ≠ s.n → ‖t - 1‖ = 1 → ‖t + 1‖ = 1 →
+        d ≤ 0 ∧ (d = 0 → F.Null))
+
+end
 
 open Real Spectral MeasureTheory Set
 
@@ -80,8 +175,7 @@ theorem Credible.zero {F : Flag} (hq : 1 < q) (σ : ℝ)
     rw [integral_exp_neg, neg_neg, exp_log (zero_lt_one.trans hq), neg_zero, exp_zero,
       mul_comm F.d]
     exact mul_le_mul_of_nonneg_left hg (by linarith)
-  · intro h
-    exact (ne_of_gt h hw).elim
+  · grind
   · rw [hw]
     positivity
   · rw [hw, mul_zero]

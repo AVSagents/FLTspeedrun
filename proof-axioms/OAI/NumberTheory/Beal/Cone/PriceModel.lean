@@ -1,8 +1,7 @@
-module
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone
 open OAI.NumberTheory.ExtendedRiemannHypothesis

@@ -1,7 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Weights
-import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Labels
+import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Mask
 
 /-!
 # Uniform bounds for powers of a family of tensors
@@ -16,7 +16,7 @@ open scoped Classical
 
 set_option maxHeartbeats 50000
 
-variable {K S T : Type} [Field K] [NumberField K] {I : Type*}
+variable {K S T : Type} [Field K] [NumberField K] [Places K] {I : Type*}
 
 open Filter
 open scoped Pointwise

@@ -1,9 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Packet.Laws
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Calibration.Taper
 
@@ -69,8 +68,7 @@ theorem tops_wrap (a : Angle) (hk : i.val + j.val = k.val + q) :
   have pq : 0 < (q : ℝ) := Nat.cast_pos.mpr (Fin.pos i)
   have eq : ramp H i + ramp H j = ramp H k := by
     have hk' : (i.val : ℝ) + j.val = (k.val : ℝ) + q := by exact_mod_cast hk
-    unfold ramp
-    linear_combination -(H / q) * hk' - div_mul_cancel₀ H pq.ne'
+    grind [ramp]
   rw [top₂, eq]
 
 private def quad (H M z : ℝ) : ℝ :=

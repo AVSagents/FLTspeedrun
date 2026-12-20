@@ -1,4 +1,4 @@
-module -- Direct layer proof for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Data.Fin.Tuple.Basic
 public import Mathlib.Order.MinMax
@@ -116,10 +116,7 @@ theorem length_phases (a : ℕ) (h : a ≤ b) :
   induction a with
   | zero => simp [phases]
   | succ a ih =>
-    rw [phases,List.length_append,length_strides]
-    apply (Nat.add_le_add_right (ih (by omega)) _).trans
-    rw [pow_two,pow_two,Nat.add_mul,Nat.one_mul,Nat.mul_add]
-    omega
+    grind [phases, List.length_append, length_strides]
 
 def act (x : ℕ → α) (l : Layer b) (i : ℕ) : α :=
   if l.minSel i then min (x i) (x (partner l.j i)) else max (x i) (x (partner l.j i))
@@ -147,15 +144,11 @@ private theorem permute (l : Layer b) (x : Wires b α) :
       simp_all <;> exact Ne.symm hi
   have hf : Function.Involutive f := by
     intro i
-    by_cases hi : advance x l i = x i
-    · simp [f, hi]
-    · simp [f, hi, (pair i hi).2, pinv]
+    grind
   have he : advance x l = x ∘ hf.toPerm := by
     funext i
     change _ = x (f i)
-    unfold f; split
-    · assumption
-    · exact (pair _ ‹_›).1
+    grind
   rw [he]
   exact hf.toPerm.ofFn_comp_perm x
 
@@ -200,7 +193,6 @@ private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
     have h₂ : (r + n) % (2 * n) = r - n := by
       rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
       omega
-    rw [h₁, h₂]
     omega
 
 end Pulse
@@ -227,8 +219,7 @@ private theorem split_pulse (b s k i : ℕ) :
     rw [h₁, h₂] <;> omega
 
 private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by
-  rw [Nat.pow_succ]
-  ac_rfl
+  grind
 
 private theorem rightBase (k site : ℕ) :
     (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
@@ -339,8 +330,7 @@ theorem sort_monotone (x : Wires b α) : Monotone (sort x) := by
   have hm (t : Fin (2^b)) : cut (sort x t) = decide (2 ^ b - k ≤ t.val) := by
     refine (hmap t).trans ?_
     simpa [layers, ordered] using hbits _ t.isLt
-  exact of_decide_eq_true ((hm j).trans (decide_eq_true ((of_decide_eq_true
-    ((hm i).symm.trans (decide_eq_true le_rfl))).trans hij)))
+  grind
 
 def logbook (x : Wires b α) (i : Fin ((layers b).length + 1)) : Wires b α :=
   ((layers b).take i).foldl advance x

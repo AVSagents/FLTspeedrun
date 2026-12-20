@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale
 public import Mathlib.Basic.Real.Basic
@@ -21,8 +21,7 @@ defines the formats and their semantics; complexity constraints on
 formats are given separately.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace Multiset
 
@@ -46,8 +45,7 @@ theorem exists_contents (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
     | succ n =>
       obtain ⟨v,hv⟩ := ih n (by omega)
       refine ⟨Fin.cons (some a) v, ?_⟩
-      rw [← hv]
-      simp [contents, Fin.sum_univ_succ]
+      simp_all [contents, Fin.sum_univ_succ]
 
 def encoderOfCardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
     {m // P m} ↪ (Fin n → Option α) := by
@@ -63,8 +61,7 @@ theorem card_of_cardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m �
     Nat.card {m // P m} ≤ (Nat.card α + 1)^n := by
   refine (Nat.card_le_card_of_injective _ (encoderOfCardBound n h).injective).trans_eq ?_
   let := Fintype.ofFinite α
-  rw [Nat.card_fun, Nat.card_fin, Nat.card_eq_fintype_card, Nat.card_eq_fintype_card,
-    Fintype.card_option]
+  simp
 
 end Multiset
 
@@ -211,12 +208,7 @@ theorem val_eq_one_add (S : Soup s) (x : s.Input)
     F.val x = 1 + S.val x := by
   rw [val, S.val_by_pin]
   simp only [Fintype.sum_prod_type, Fintype.sum_bool, ← mul_add, ← Int.cast_add, h]
-  simp only [Int.cast_add, mul_add, Finset.sum_add_distrib]
-  congr 1
-  rw [Finset.sum_eq_single_of_mem (0 : Fin (s.D+1)) (Finset.mem_univ _)]
-  · simp
-  · intro i _ hi
-    rw [ite_eq_right (by exact fun e => hi (Fin.ext e)), Int.cast_zero, mul_zero]
+  simp_all [Int.cast_add, mul_add, Finset.sum_add_distrib]
 
 end Host
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

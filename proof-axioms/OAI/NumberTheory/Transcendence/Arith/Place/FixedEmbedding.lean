@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 
@@ -6,10 +6,7 @@ public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 Fixed embedding at a finite place, abbreviating `PPlace.embedding`.
 -/
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Arith
 
 scoped instance (p : Nat.Primes) : Fact p.val.Prime := ⟨p.property⟩

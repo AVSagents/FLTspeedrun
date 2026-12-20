@@ -1,10 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Algebra.Order.BigOperators.Expect
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
 
@@ -70,15 +69,11 @@ lemma expect_reset (hn : 0 < n) (f : (ι → ℕ) → ℝ) (i : ι) :
   let σ : (ι → ℕ) × ℕ → _ := fun ⟨x,k⟩ => (update x i k, x i)
   let t := grid ι n ×ˢ range n
   have inv : ∀ a ∈ t, σ (σ a) = a := by
-    rintro ⟨x,k⟩ -
-    simp [σ]
+    simp_all [σ]
   have mem : ∀ a ∈ t, σ a ∈ t := by
     simp only [σ, t, Prod.forall, mem_product, mem_grid, mem_range]
     rintro x k ⟨hx,hk⟩
-    refine ⟨fun j => ?_, hx _⟩
-    by_cases h : j = i
-    · simpa [h]
-    rw [update_of_ne h]; exact hx j
+    grind
   rw [← expect_product']
   refine (expect_nbij' (g := fun p => f p.1) σ σ mem mem inv inv (fun _ _ => rfl)).trans ?_
   simp [t, expect_product, expect_const (nonempty_range_iff.mpr hn.ne')]
@@ -200,8 +195,7 @@ lemma cell_dist (hb : 0 < b) (v : ι → Vec) (n : ℕ) (x : ι → ℕ) :
   have e : y+z = x := by
     ext i
     change (x i / b) * b + _ = _
-    rw [Nat.mul_comm]
-    exact Nat.div_add_mod ..
+    grind [Nat.mul_comm, Nat.div_add_mod]
   rw [py]
   have := dist_pos_add v y hz (n*b)
   rw [e, Nat.cast_mul, div_mul_eq_div_div_swap, div_self (by positivity), one_div] at this
@@ -268,13 +262,10 @@ lemma twice_L_le : 2 * L r b ≤ N r b := by
 lemma core_le : core r b ≤ N r b := Nat.sub_le ..
 
 lemma core_twice : N r b ≤ 2*core r b := by
-  have := twice_L_le r b
-  unfold core
-  omega
+  grind [twice_L_le, core]
 
 lemma core_L : core r b + L r b = N r b := by
-  have := twice_L_le r b
-  unfold core; omega
+  grind [twice_L_le, core]
 
 lemma L_div_N : (L r b : ℝ)/(N r b) = r.h := by
   have hn : N r b = r.n * L r b := mul_assoc ..

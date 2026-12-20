@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore
 public meta import OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore

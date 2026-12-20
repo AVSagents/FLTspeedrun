@@ -1,13 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ScaledModel.Series
-public import OAI.NumberTheory.Beal.Cut
-public import OAI.NumberTheory.Beal.Profile.Covers
-public import OAI.NumberTheory.Beal.Profile.Energy
-public import OAI.NumberTheory.Beal.Profile.Raster
+public import OAI.NumberTheory.Beal.Profile.ProductBinary
 public import OAI.NumberTheory.Beal.ProbeCalculus.Pack
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ScaledModel
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Filter MeasureTheory

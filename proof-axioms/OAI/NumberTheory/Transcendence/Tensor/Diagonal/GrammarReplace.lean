@@ -1,7 +1,6 @@
-module -- Adapted from OpenAI for ShortFLT5.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarZipper
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
 
 /-!
 # Factorization of configurations through windows
@@ -156,8 +155,7 @@ theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
   obtain ⟨k,stub,inj,range,lift⟩ := HasOpenLift.order H conn S fixed
   have sep (v : Subtype p) (ht : L.terminal (g v) ≠ none) :
       p (G.flip (v,0)).1 := by
-    rw [hp.stub v.1 ht]
-    exact v.2
+    simpa only [hp.stub v.1 ht] using v.2
   obtain ⟨v,hv⟩ := hi
   let W : Window b k := {
     V := Subtype p
@@ -195,8 +193,7 @@ theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
     refine (L.outer_iff hm (u,j)).trans (Iff.trans ?_ (range _).symm)
     change L.part (f u) ≠ _ ↔ L.part (f (G.flip (u,j)).1) ≠ i
     change L.part (f u) = i at hu
-    rw [hu]
-    exact ne_comm
+    grind
   · rintro ⟨u,j⟩ hd
     have hn : p (G.flip (u.1,j)).1 := not_not.mp (fun h => hd ((range _).mpr h))
     dsimp only [W, H]
@@ -559,8 +556,7 @@ theorem sound {V : Type} [Finite V] (hne : Nonempty V) (G : Map V) (g : V → C.
   obtain ⟨p,hp⟩ : ∃ p, C.after p = Multiset.tab g := ⟨_,C.after_pack hb⟩
   have hb' := (C.bal_after p).mp (hp.symm ▸ hb)
   have hr' : L.roots (C.before p) ≤ 1 := by
-    rw [← C.roots_after p, hp]
-    exact hr
+    rwa [← C.roots_after p, hp]
   have hn : C.before p ≠ 0 := by
     obtain ⟨v⟩ := hne
     have : g v ∈ C.after p := hp.symm ▸ Multiset.mem_tab.mpr ⟨_,rfl⟩
@@ -568,9 +564,7 @@ theorem sound {V : Type} [Finite V] (hne : Nonempty V) (G : Map V) (g : V → C.
     obtain ⟨a,ha⟩ := Multiset.card_pos_iff_exists_mem.mp t.1.size_pos
     have : a ∈ C.before p :=
       (Multiset.mem_bind.mpr ⟨t.1,Multiset.mem_map.mpr ⟨t,ht,rfl⟩,ha⟩)
-    intro h
-    rw [h] at this
-    simp at this
+    grind
   obtain ⟨x,hv,_⟩ := Knit.existsUnique_valid hb' hr' hn
   obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
   exact C.sound_valid hm f hp hv
@@ -615,8 +609,7 @@ abbrev tag (j : C.Choices P) (i : P.I) : C.Tag := ⟨P.d i,j i⟩
 abbrev tags (j : C.Choices P) := Multiset.tab (C.tag P j)
 
 theorem before_tags (j : C.Choices P) : C.before (C.tags P j) = c.rows := by
-  rw [before, tags, Multiset.map_tab]
-  exact P.rows
+  simp_all [before, tags, Multiset.map_tab, P.rows]
 
 /-- Expand an exhibit with a tuple of choices. -/
 def expand (j : C.Choices P) : C.output.Cfg x :=
@@ -657,10 +650,7 @@ end
 
 theorem charge_cases (t : C.Tag) (v : (C.win t).V) :
     C.output.charge ⟨t,v⟩ = C.charge t.1 t.2 ∨ C.output.charge ⟨t,v⟩ = 0 := by
-  dsimp only [output]
-  split
-  · exact .inl rfl
-  · exact .inr rfl
+  grind [output]
 
 theorem cost_tag (t : C.Tag) :
     C.output.cost (Zipper.rows C.win t) = C.charge t.1 t.2 := by

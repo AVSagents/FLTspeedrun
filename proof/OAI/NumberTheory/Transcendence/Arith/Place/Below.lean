@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Value
 import OAI.NumberTheory.Transcendence.Arith.Place.Padic
@@ -7,8 +7,7 @@ import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 # Sets of places above finite primes
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Arith
 

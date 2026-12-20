@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Gauss.System
 public import OAI.NumberTheory.Beal.ScaledModel.Construction
@@ -9,10 +9,7 @@ public import OAI.NumberTheory.Beal.ScaledModel.Construction
 Links empirical product formula prices to zoom laboratories.
 -/
 
-set_option autoImplicit false
-
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal
 open OAI.NumberTheory.Transcendence.Arith Filter Topology

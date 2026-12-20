@@ -1,14 +1,10 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Sensor.Curve
-public import OAI.NumberTheory.Beal.Profile.Laws
-public import OAI.NumberTheory.Beal.Profile.Rules
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Sensor.Multiplexing
+public import OAI.NumberTheory.Beal.Profile.Existence
 
 /-! Capacities used in the cost proof. -/
 
-@[expose] public section
-noncomputable section
-
-set_option autoImplicit false
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Sensor
 

@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
@@ -13,8 +13,7 @@ import Mathlib.NumberTheory.NumberField.ProductFormula
 * Computing each rational-place contribution as a finite average.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 
 open NumberField
@@ -41,9 +40,7 @@ lemma finprod_split {M : Type*} [CommMonoid M] {f : Place K → M}
     · exact Or.inl ⟨_,rfl⟩
     · exact Or.inr ⟨_,rfl⟩
   have hd : Disjoint (Set.range (inf (K := K))) (Set.range fin) := by
-    rw [Set.disjoint_left]
-    rintro _ ⟨w,rfl⟩ ⟨u,h⟩
-    cases h
+    grind
   rw [← finprod_mem_univ f, ← he, finprod_mem_union' hd (hf.inter_of_right _)
     (hf.inter_of_right _), finprod_mem_range inf_injective, finprod_mem_range fin_injective,
     finprod_eq_prod_of_fintype]
@@ -70,9 +67,7 @@ lemma product_formula (x : K) :
     _ = (∑ᶠ v : Place K, Real.log (v.abv x ^ v.deg)) *
         (Module.finrank ℚ K : ℝ)⁻¹ := by
           rw [finsum_mul]
-          refine finsum_congr fun v => ?_
-          rw [weight, Real.log_pow]
-          ring
+          grind [weight, Real.log_pow, finsum_congr]
     _ = 0 := by rw [h, zero_mul]
 
 end Place
@@ -118,16 +113,14 @@ lemma place_comap (f : K →+* L) {b : Option Nat.Primes} (σ : L →+* closureA
     refine congrArg Place.fin (FinPlace.abv_injective (AbsoluteValue.ext fun x => ?_))
     change (PPlace.ofHom p.val (σ.comp f)).val.abv x =
       ((PPlace.ofEmb σ).val.comap f).abv x
-    rw [FinPlace.abv_comap, PPlace.abv_ofHom, PPlace.ofEmb, PPlace.abv_ofHom]
-    rfl
+    simp_all
 
 lemma card_place_fiber (v : Place K) :
     Nat.card {σ : K →+* closureAt v.base // place v.base σ = v} = v.deg := by
   cases v with
   | inf w =>
     have h : Nat.card {σ : K →+* ℂ // InfinitePlace.mk σ = w} = w.mult := by
-      rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
-      exact w.card_filter_mk_eq
+      simpa only [Nat.card_eq_fintype_card, Fintype.card_subtype] using w.card_filter_mk_eq
     exact (Nat.card_congr (Equiv.subtypeEquivRight fun σ => Place.inf.injEq _ _ |>.to_iff)).trans h
   | fin w =>
     let u : PPlace K w.resPrime.val := ⟨w,rfl⟩
@@ -150,8 +143,7 @@ lemma expect_place (b : Option Nat.Primes) (f : Place K → ℝ) :
     rw [Finset.sum_congr rfl (g := fun _ => f v), Finset.sum_const, h, nsmul_eq_mul,
       Place.weight]
     · ring
-    · intro σ hσ
-      rw [(Finset.mem_filter.mp hσ).2]
+    · grind
   · rename_i h
     rw [Finset.sum_eq_zero, zero_mul]
     intro σ hσ
@@ -212,10 +204,7 @@ lemma weighted_base (K : Type*) [Field K] [NumberField K]
     ((hasFiniteSupport_base (K := K) hf).mul_right weight)]
   refine finsum_congr fun b => ?_
   calc _ = (∑ᶠ v : Place K, if v.base = b then v.weight else 0) * f b := by
-          rw [finsum_mul]
-          refine finsum_congr fun v => ?_
-          change (if _ then v.weight * _ else _) = _
-          split <;> simp_all
+          simp_all [finsum_mul]
        _ = _ := by rw [sum_weight_base, one_mul]
 
 end Place

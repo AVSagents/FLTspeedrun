@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.Cube.Basic
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
@@ -6,7 +6,6 @@ import OAI.NumberTheory.Transcendence.Schanuel.Cube.Scaffold
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
 
 open Tensor TensorPrice CAT Finset Filter Topology
-open Geodesic (Geometry)
 open scoped Classical BigOperators
 
 namespace Challenge
@@ -45,7 +44,7 @@ lemma prep (c : Challenge K ι) : ∃ A r, Ready c A r := by
   · rw [← div_le_iff₀' (pow_pos c.pos _)]
     exact le_max_right ..
 
-variable [Geometry K] {c : Challenge K ι} {A : ℝ} {r b : Batch}
+variable {c : Challenge K ι} {A : ℝ} {r b : Batch}
 
 /-- Microscopic prices on a regularized stencil, with small mean error. -/
 lemma Ready.frame (ok : Ready c A r)
@@ -88,7 +87,7 @@ lemma Ready.frame (ok : Ready c A r)
         exact le_of_sq_le_sq (by rw [sq_abs]; exact (D.pair_le_bill x i j).trans small) c.pos.le
       have h := ok.motion q g f c.target
       simp_rw [show ∀ i, q.d (g i) (f i) = q.d (f i) (g i)
-        from fun _ => (Geometry.wirelaws q).comm ..] at h
+        from fun _ => q.wirelaws.comm ..] at h
       linarith only [bill, l, h]
     · -- Outlier; charge the entire target.
       linarith only [ok.pay.trans (mul_le_mul_of_nonneg_right big ok.nn),
@@ -219,10 +218,11 @@ lemma wins (c : Challenge K ι) : c.Won := by
 end Challenge
 
 /-- Assembly step: cube amplifier. -/
-public theorem of_estimates [Laws] : Amplification := by
-  intro K _ _ e
-  have := Geodesic.geometry e
-  obtain ⟨H, h⟩ := base (K := K)
-  exact ⟨H, h.dist, reduction Challenge.wins h, h.profile e⟩
+public theorem of_estimates
+    (ex : ∀ (K : Type) [Field K] [NumberField K], ∃ p : Price K Plane, p.d = dist) :
+    Amplification := by
+  intro K _ _
+  obtain ⟨H, h⟩ := base (ex K)
+  exact ⟨H, h.dist, h.homog, reduction Challenge.wins h⟩
 
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

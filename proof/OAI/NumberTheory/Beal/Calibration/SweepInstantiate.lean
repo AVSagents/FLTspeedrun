@@ -1,15 +1,10 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepProtocol
 public import OAI.NumberTheory.Beal.Calibration.SweepPrime
-import OAI.NumberTheory.Transcendence.Arith.Place.Value
-
 import OAI.NumberTheory.Beal.Rate.Tactic
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
 
@@ -104,19 +99,6 @@ theorem Valid.mix_norm (hs : s.Valid g) (hp : PrimeOK g v)
   change exp M + exp M ≤ exp (M + 1)
   rw [exp_add M 1, ← mul_two]
   exact mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp (1 : ℝ)]) (exp_pos M).le
-
-def error (s : SweepData K q A J) (g : Rate) (c e : ℝ) : ℝ :=
-  g.r (-9_000_000) * (finrank ℚ K * g.r 600000) +
-    (g.r 6000 + g.r (-9_000_000)) * c +
-    Fintype.card J * (8 * s.P.angle.η * (s.top - s.base)) +
-    e / s.P.angle.ω
-
-/-- The entropy part of the estimate: noisy taps with acceptable errors. -/
-def NoiseEstimate (K : Type) [Field K] [NumberField K] (g : Rate) : Prop :=
-  ∀ {q : ℕ} {A J : Type} [Fintype A] [DecidableEq A] [Fintype J]
-    (s : SweepData K q A J) (_ : s.Valid g) {v : FinPlace K} (_ : PrimeOK g v)
-    {ι : Type} {u : Ultrafilter ι} [Fact (¬ CountableInterFilter u.toFilter)] (L : Series u),
-    ∃ c e : ℝ, 0 ≤ c ∧ s.error g c e ≤ g.r 7500 ∧ s.NoiseBound (tile v) L c e
 
 end SweepData
 end OAI.NumberTheory.Beal.Calibration

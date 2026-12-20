@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Powers
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.FiniteGeneration
@@ -40,16 +40,13 @@ def WeightedPrices.bank (P : WeightedPrices K S I) (b : I → ℝ) : Submonoid (
     · simp only [Prod.fst_mul, Prod.snd_mul, toAdd_mul, Int.cast_add, Nat.cast_add]
       linarith only [h i, g i, (P.price i).mul_le x y]
     · change toAdd (n*m) = 0 → x * y = 1
-      rw [toAdd_mul]
-      intro e
-      rcases Nat.add_eq_zero_iff.mp e with ⟨a, b⟩
-      exact (congrArg₂ (· * ·) (hx a) (hy b)).trans (one_mul _)
+      simp_all [toAdd_mul]
 
 /-- Payouts from an inventory, at a given length. -/
 def issues (M : Submonoid (GradedTensor K S)) (n : ℕ) : WeightTest K S :=
   fun x j => issue n x j ∈ M
 
-variable [NumberField K]
+variable [NumberField K] [Places K]
 
 private def reserve (P : WeightedPrices K S I) (b : I → ℝ)
     (s : Set (GradedTensor K S)) : Submonoid (GradedTensor K S) :=
@@ -101,32 +98,26 @@ theorem stock [Finite S] {A : Alpha K S} (hf : A.Finite)
       ∃ c : ℝ, ∀ n, ∀ x ∈ Words A n,
         HasSpanBound x (n*a + (n*δ+c)) (n*δ+c) (issues M n) := by
   refine (fun H => ?_) ((batch P b a δ).uniformly
-    (Alpha.generators_finite hf) ?_ ?_)
+    ((hf.inter_of_left _).image _ : A.generators.Finite) ?_)
   · obtain ⟨s, fs, c, g⟩ := H
     refine ⟨reserve P b s, ?_,
       Submonoid.closure_le.mpr Set.inter_subset_right,
-      c, fun n x hx => g (ofAdd n, x) (words_iff.mp hx)⟩
+      c, fun n x hx => g (ofAdd n, x) hx⟩
     have f := fs.inter_of_left (P.bank b)
     exact ⟨f.toFinset, by rw [f.coe_toFinset]; rfl⟩
   · rintro _ ⟨⟨n,x⟩, ⟨hx, hn⟩, rfl⟩
-    obtain ⟨c, h⟩ := (hb n x hx).liquid
-    obtain ⟨s, fs, g⟩ := cash (δ:=δ) (c:=c) hn h
-      (le_add_of_nonneg_left (by positivity))
-    exact ⟨s, fs, c, g⟩
-  · rintro _ ⟨⟨n,x⟩, ⟨hx, hn⟩, rfl⟩
     change 0 < n at hn
-    obtain ⟨m, hm, h⟩ := (hb n x hx).liquid_pow
-      (by positivity : (0:ℝ) < n*δ)
-    simp only [← mul_assoc (m:ℝ), ← Nat.cast_mul] at h
-    obtain ⟨s, fs, g⟩ := cash (δ:=δ) (c:=0) (Nat.mul_pos hm hn) h
+    obtain ⟨⟨c, h⟩, m, hm, g⟩ := (hb n x hx).liquid (by positivity : (0:ℝ) < n*δ)
+    obtain ⟨s, fs, t⟩ := cash (δ:=δ) (c:=c) hn h (le_add_of_nonneg_left (by positivity))
+    simp only [← mul_assoc (m:ℝ), ← Nat.cast_mul] at g
+    obtain ⟨u, fu, k⟩ := cash (δ:=δ) (c:=0) (Nat.mul_pos hm hn) g
       (by rw [Nat.cast_mul, add_zero]; exact le_of_eq (by ring))
-    refine ⟨s, fs, m, hm, ?_⟩
-    have eq : (ofAdd n, x)^m = (ofAdd (m*n), x^m) :=
-      Prod.ext (ofAdd_nsmul m n).symm rfl
-    rw [eq]
-    exact g
+    have B := batch P b a δ
+    refine ⟨s ∪ u, fs.union fu, B.allpowers (B.mono t Set.subset_union_left le_rfl) hm ?_⟩
+    rw [show (ofAdd n, x)^m = (ofAdd (m*n), x^m) from Prod.ext (ofAdd_nsmul m n).symm rfl]
+    exact B.mono k Set.subset_union_right le_rfl
 
-omit [NumberField K] in
+omit [NumberField K] [Places K] in
 /-- Nonnegative-weight payouts from the stock have a uniform finite
 alphabet at the target prices. -/
 theorem withdraw {M : Submonoid (GradedTensor K S)}

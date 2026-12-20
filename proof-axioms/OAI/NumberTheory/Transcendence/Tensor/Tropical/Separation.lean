@@ -1,10 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Topology.Algebra.Ring.Real
 import Mathlib.Order.Zorn
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Tropical
 
@@ -139,8 +138,7 @@ lemma Compatible.catalytic_cancelOrder [SupDistrib A] (hR : Compatible R) :
     refine ⟨c * d, ?_⟩
     rw [← mul_assoc]
     refine hR.trans (hR.mul_right d hc) ?_
-    rw [mul_right_comm, mul_comm c d, ← mul_assoc z]
-    exact hR.mul_right c hd
+    simpa only [mul_right_comm, mul_comm c d, ← mul_assoc z] using hR.mul_right c hd
   sup_le := by
     rintro x y z ⟨c, hc⟩ ⟨d, hd⟩
     refine ⟨c * d, ?_⟩
@@ -292,8 +290,7 @@ lemma le_of_amortized {x y : ℝ} (c : ℝ)
   have hpos : 0 < n := by exact_mod_cast (le_max_left _ _).trans_lt hn
   have hlt : c < n * (x - y) :=
     (div_lt_iff₀ (sub_pos.mpr hy)).mp ((le_max_right _ _).trans_lt hn)
-  rw [mul_sub] at hlt
-  exact (not_le.mpr (lt_sub_iff_add_lt'.mp hlt)) (h n hpos)
+  grind
 
 omit [SemilatticeSup A] in
 lemma IsPowerUnit.mono {S} (hu : IsPowerUnit R u) (h : R ≤ S) : IsPowerUnit S u :=
@@ -322,8 +319,7 @@ lemma pow_reflect {m n : ℕ} (h : R (u ^ m) (u ^ n)) : m ≤ n := by
   by_contra! hnm
   have g := hR.trans (hR.pow_mono _ (show n + 1 ≤ m from hnm)) h
   refine hn (hR.cancel (c := u ^ n) ?_)
-  rw [one_mul, ← pow_succ']
-  exact g
+  rwa [one_mul, ← pow_succ']
 
 include hu
 
@@ -364,13 +360,11 @@ lemma normalize : ∃ v, IsPrice R v ∧ v u = 1 := by
       rw [mul_add]
     · refine ((hv (x * y) n hp ((i + 1) + (j + 1))).2 ?_).trans ?_
       · rw [mul_pow, pow_add]; exact hR.mul hir hjr
-      · rw [add_add_add_comm i, Nat.cast_add, Nat.cast_add, Nat.cast_add, Nat.cast_one]
-        exact add_le_add_left (add_le_add ((hv x n hp i).1 hil) ((hv y n hp j).1 hjl)) _
+      · grind
     · refine (add_le_add ((hv x n hp _).2 hir) ((hv y n hp _).2 hjr)).trans ?_
       rw [Nat.cast_succ, Nat.cast_succ, add_add_add_comm, ← Nat.cast_add]
       refine add_le_add_left ((hv (x * y) n hp _).1 ?_) _
-      rw [pow_add, mul_pow]
-      exact hR.mul hil hjl
+      simpa only [pow_add, mul_pow] using hR.mul hil hjl
   · intro x y
     refine le_antisymm ?_
       (max_le (mono (hR.of_le le_sup_left)) (mono (hR.of_le le_sup_right)))
@@ -501,32 +495,5 @@ theorem Compatible.extend [SupDistrib A] (hR : Compatible R)
   refine (g (hC.pow hx n) (hC.upper (hC.pow hw _)) hr).trans ?_
   rw [Nat.cast_succ, add_mul, one_mul, ← hvw, ← hv.pow, ← hv.pow]
   exact add_le_add_left (hv.mono hl) _
-
-/-! ### Special cases of extension -/
-
-variable {B : Type*} [CommMonoid B] [SemilatticeSup B]
-  {S : B → B → Prop} {v : B → ℝ}
-
-/-- If f preserves product, 1 and join, and reflects preorder, prices extend along f,
-provided the image contains an order unit. -/
-theorem Compatible.extend_image [SupDistrib A] (hR : Compatible R)
-    (hv : IsPrice S v) (f : B →* A)
-    (hf : ∀ x y, f (x ⊔ y) = f x ⊔ f y)
-    (href : ∀ x y, R (f x) (f y) → S x y)
-    {u : B} (hu : IsPowerUnit R (f u)) :
-    ∃ w, IsPrice R w ∧ ∀ x, w (f x) = v x := by
-  let L x p := ∃ b, f b = x ∧ v b = p
-  have hm {x y p q} : L x p → L y q → L (x * y) (p + q) := by
-    rintro ⟨b, rfl, rfl⟩ ⟨c, rfl, rfl⟩
-    exact ⟨b * c, map_mul .., hv.mul ..⟩
-  have hc : Constraints L L :=
-    ⟨⟨1, map_one _, hv.one⟩, fun h => h, hm, hm, by
-      rintro _ _ _ _ ⟨b, rfl, rfl⟩ ⟨c, rfl, rfl⟩
-      exact ⟨b ⊔ c, hf .., hv.sup ..⟩⟩
-  have h : Consistent R L L := by
-    rintro _ _ _ _ ⟨b, rfl, rfl⟩ ⟨c, rfl, rfl⟩ g
-    exact hv.mono (href b c g)
-  obtain ⟨w, hw, he, _⟩ := hR.extend hu ⟨u, rfl, rfl⟩ hc h
-  exact ⟨w, hw, fun x => he _ _ ⟨x, rfl, rfl⟩⟩
 
 end OAI.NumberTheory.Transcendence.Tensor.Tropical

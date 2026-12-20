@@ -1,8 +1,8 @@
--- Revised for ShortFLT6, adapted from OpenAI.
+-- Revised for ShortFLT7, adapted from OpenAI.
 /-
 The one-letter increment uses Mathlib's quadratic estimate for the exponential.
 -/
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.TreePrice
 
@@ -64,7 +64,7 @@ theorem mgf_tail {f : A → ℝ} (hl : (l:ℝ) ≤ g.r 10000)
   rw [← Finset.mul_expect]
   refine le_trans (mul_le_mul_of_nonneg_left h (exp_pos _).le) ?_
   rw [← exp_add]
-  rates
+  exact (g.exp_le_r (by rates)).trans (by rates)
 
 end Moment
 
@@ -83,15 +83,13 @@ theorem valid_root (r : Run s C D g ε) : r.Valid 0 r.root where
 
 private theorem deviation {x y b : ℝ} (hx : |x - b| ≤ l * g.r 1)
     (hy : |y| ≤ g.r 1) : |x + y - b| ≤ (↑(l+1 : ℕ) : ℝ) * g.r 1 := by
-  rw [Nat.cast_add_one, add_mul, one_mul, add_sub_right_comm]
-  exact (abs_add_le ..).trans (add_le_add hx hy)
+  grind
 
 lemma ix_step {n : ℕ} (hn : n ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * l))
     {m : ℕ} (i : Letter m) :
     n + inc i ∈ Set.Icc (g.n 500000) (g.n 500000 + 2 * (l+1)) := by
   have : inc i ≤ 2 := by cases i <;> simp [inc]
-  rw [Set.mem_Icc] at hn ⊢
-  omega
+  grind
 
 variable {r : Run s C D g ε} {x : Node K A J}
 variable [Fintype A] [DecidableEq A]

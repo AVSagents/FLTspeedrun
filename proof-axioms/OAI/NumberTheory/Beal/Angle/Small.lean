@@ -1,6 +1,5 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Angle
-import OAI.NumberTheory.Beal.Cone.Geometry
 
 /-!
 ## Making small equal-mass sectors
@@ -9,8 +8,7 @@ Continuation of `OAI.NumberTheory.Beal.Angle`. Establish the equalities by solvi
 the three endpoint pairs separately by continuity. Keep all three near 0.
 -/
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Angle
 open Cone
@@ -29,8 +27,7 @@ private lemma abs_error (u : ℝ) : |sin u - u| ≤ |u|^3 := by
           abs_of_nonneg (sub_nonneg.mpr hs)]
     _ ≤ |u| * u^2 := mul_le_mul_of_nonneg_left (by nlinarith) (abs_nonneg _)
     _ ≤ |u| ^ 3 * s := by
-        rw [← sq_abs u, ← pow_succ']
-        exact le_mul_of_one_le_right (by positivity) hs
+        simpa only [← sq_abs u, ← pow_succ'] using le_mul_of_one_le_right (by positivity) hs
 
 variable {η R : ℝ}
 
@@ -71,18 +68,15 @@ private lemma share {x y z r₁ r₂ r : ℝ} (he : 0 < η)
     rw [e, abs_mul, abs_of_nonneg hr, mul_assoc]
     refine mul_le_mul_of_nonneg_left ?_ hr
     have ηhy := mul_le_mul_of_nonneg_left hy he.le
-    rw [abs_le]
-    constructor <;> linarith
-  rw [abs_le] at key
-  constructor <;> constructor <;> linarith
+    grind
+  grind
 
 theorem exists_angle (he : 0 < η) (he' : η ≤ 1/10) :
     ∃ g : Angle, g.η = η := by
   obtain ⟨R,hReq⟩ := @exists_eq ℝ ((1+η)*(η^2/100))
   have hR0 : 0 < R := by rw [hReq]; positivity
   have hR' : R ≤ η^2/50 := by
-    rw [hReq]
-    linarith [mul_le_mul_of_nonneg_right he' (sq_nonneg η)]
+    nlinarith
   have hR : R ≤ η/24 := by linarith [mul_le_mul_of_nonneg_left he' he.le]
   obtain ⟨l, l₁, l₂, lm⟩ := interval he hReq hR (-η/8) (by rw [abs_le]; constructor <;> linarith)
   obtain ⟨r, r₁, r₂, rm⟩ := interval he hReq hR (η/8) (by rw [abs_le]; constructor <;> linarith)

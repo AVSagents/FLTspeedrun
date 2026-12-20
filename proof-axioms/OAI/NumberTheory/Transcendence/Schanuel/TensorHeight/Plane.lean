@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 
@@ -15,7 +15,7 @@ open Filter
 
 set_option maxHeartbeats 50000
 
-theorem fence_plane {K} [Field K] [NumberField K] (H : Price K Plane)
+theorem fence_plane {K} [Field K] [NumberField K] [Places K] (H : Price K Plane)
     (h : ∀ {S} [Finite S] [Nonempty S] (f : S → Plane), FiniteObstruction K S (H.pull f)) :
     FiniteObstruction K Plane H := by
   intro X tX L v hn hv a ha δ hd fail
@@ -33,7 +33,7 @@ theorem fence_plane {K} [Field K] [NumberField K] (H : Price K Plane)
     exact (L.map_congr (g:=id) (fun x => eg x)).trans L.map_id
   apply h f M v hn hv a ha δ hd
   have eq : H.pull f (Raw.of M v).obj = H (Raw.of L v).obj := by rw [← e]; rfl
-  filter_upwards [fail] with n h
+  refine fail.mono fun n h => ?_
   have en : (M.pow n).map f = L.pow n := by
     simp only [Layout.pow, Layout.map_pi, e]
   intro t

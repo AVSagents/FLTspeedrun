@@ -1,13 +1,10 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.JetBounds.Lower
+public import OAI.NumberTheory.Beal.JetBounds.Cover
 public import OAI.NumberTheory.Beal.Jets.PrismLift
-public import OAI.NumberTheory.Beal.Profile.Rules
 import OAI.NumberTheory.Beal.Jets.Main
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Jets
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Filter NumberField Build
@@ -20,15 +17,7 @@ variable {v : FinPlace K} {κ : ℝ}
 local notation "p" => v.resPrime.val
 
 private def reindex (v : FinPlace K) : Gal(K/ℚ) ≃ (K →+* ℂ_[v.resPrime]) :=
-  Equiv.ofBijective (emb v) (by
-    classical
-    refine (Fintype.bijective_iff_injective_and_card _).mpr ⟨fun σ τ h => ?_, ?_⟩
-    · apply inv_injective
-      ext x
-      apply v.embedding.injective
-      exact (algebraMap _ ℂ_[v.resPrime]).injective (DFunLike.congr_fun h x)
-    · rw [NumberField.Embeddings.card, ← Nat.card_eq_fintype_card,
-        IsGalois.card_aut_eq_finrank])
+  Equiv.ofBijective (emb v) ⟨emb_inj v, emb_surj v⟩
 
 variable (Z : ScaledModel v κ) [Z.WindowLaws] (hκ : 0 < κ) (b : Budget v.resPrime)
 
@@ -92,7 +81,7 @@ private def assemble (hC : Placed Z b C) : Frame Z.series P b where
   sup_F _ := tracks_main.sup
   cool_F _ := tracks_main.cool
   interp_F _ := tracks_main.curved
-  saturate _ _ _ _ hD hg _ := saturate_main hD hg
+  saturate _ _ _ _ hD hg := saturate_main hD hg
   stable _ _ := stable_main
   teich := teich_main hC
   gate a := gate_main a
@@ -105,7 +94,7 @@ private def assemble (hC : Placed Z b C) : Frame Z.series P b where
     rw [ghost, dite_eq_left hs]
     apply (BProbe.cap_pull_le ..).trans
     simp [Project.cap]
-  le_cap_ghost hs I _ _ _ hD hg _ := by
+  le_cap_ghost hs I _ _ _ hD hg := by
     rw [ghost, dite_eq_left hs]
     exact le_cap_high Z hκ b hs I hD hg _
 

@@ -1,8 +1,7 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Defs
+public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.BlockRestrictions
-import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Soft
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.API
 import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 
@@ -37,21 +36,33 @@ public lemma Fold.crude {p : FlexPrice S v} {s : Finset S} {w : ℝ}
 variable {s : Finset S} {w : ℝ} {X I : Type} [Finite X] [Fintype I]
   {n : ℕ}
 
-private lemma expBot_nsmul (x) (n : ℕ) : expBot (n • x) = expBot x ^ n := by
-  simpa using expBot_sum (Finset.range n) (fun _ => x)
+open Filter Topology
 
 open scoped Classical in
 private lemma le_of_log_types (I : Type) [Fintype I] {x y : WithBot ℝ} {c : ℝ} (hc : 0 ≤ c)
     (h : ∀ n : ℕ, n • x ≤ n • y + ↑(c * Real.log (Fintype.card (I → Fin (n + 1))))) :
     x ≤ y := by
-  rw [← expBot_le_expBot]
-  apply Flat.Profile.le_of_slow I (expBot_nonneg y) hc
-  intro n
-  rw [mul_comm c, Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2), rpow_bits,
-    Real.rpow_def_of_pos (by positivity)]
-  rw [mul_comm (Real.log _) c, ← expBot_coe, ← expBot_nsmul, ← expBot_nsmul,
-    ← expBot_add, expBot_le_expBot]
-  exact h n
+  cases x with
+  | bot => exact bot_le
+  | coe x =>
+    cases y with
+    | bot => simpa using h 1
+    | coe y =>
+      have lim : Tendsto (fun ε : ℝ => y + c * (ε * Real.log 2)) (𝓝[>] 0) (𝓝 y) := by
+        have hε : Tendsto (fun ε : ℝ => ε) (𝓝[>] 0) (𝓝 0) := nhdsWithin_le_nhds
+        simpa using ((hε.mul_const (Real.log 2)).const_mul c).const_add y
+      apply WithBot.coe_le_coe.mpr
+      apply ge_of_tendsto lim
+      filter_upwards [self_mem_nhdsWithin] with ε hε
+      obtain ⟨n, hn, he⟩ := ((eventually_gt_atTop 0).and
+        (eventually_bits_types I (show 0 < ε from hε))).exists
+      specialize h n
+      rw [← WithBot.coe_nsmul, ← WithBot.coe_nsmul, ← WithBot.coe_add, WithBot.coe_le_coe,
+        nsmul_eq_mul, nsmul_eq_mul, ← Nat.card_eq_fintype_card, ← Flat.bits_log] at h
+      apply le_of_mul_le_mul_left _ (Nat.cast_pos.mpr hn)
+      refine h.trans ?_
+      rw [mul_add, mul_left_comm (n : ℝ) c, ← mul_assoc (n : ℝ), mul_comm (n : ℝ) ε]
+      gcongr
 
 private abbrev word (T : I → X → K) (f : Fin n → I) := tpi (fun j => T (f j))
 
@@ -71,8 +82,7 @@ private lemma word_ires (R : Subring K) (L : Layout S X) (T : I → X → K)
   have eq : (fun x => word T f (fun j => x (e j))) = word T g := by
     funext x
     exact Fintype.prod_equiv e _ _ (fun j => by simp only [he])
-  rw [← eq]
-  exact Layout.IRes.pull _ _ hf
+  grind [Layout.IRes.pull]
 
 private abbrev Fiber (a : I → Fin (n + 1)) := {f // wordType f = a}
 
@@ -117,8 +127,7 @@ public lemma Crude.fold_of_shared {p : FlexPrice S v} (h : p.Crude s)
   -- representative plus corresponding shared label can produce its sum.
   refine h hLn _ fun a => le_trans ?_ (le_soft hw _ a)
   rcases isEmpty_or_nonempty (Fiber a) with he | hn
-  · rw [Fintype.sum_empty, p.val_zero]
-    exact bot_le
+  · simp
   let f := Classical.choice hn
   rw [pot_eq _ _ _ _ f]
   refine le_trans ?_ (add_le_add le_rfl (hsh (Fiber a)))
@@ -149,8 +158,7 @@ public lemma le_block_of_shared (hs : s.Nonempty) (hw : 0 ≤ w)
   -- plus corresponding shared label, so covers each type budget.
   refine soft_le_add_log_card hw fun a => ?_
   rcases isEmpty_or_nonempty (Fiber a) with he | hn
-  · rw [pot, soft_empty]
-    exact bot_le
+  · simp [pot, soft_empty]
   let f := Classical.choice hn
   rw [pot_eq _ _ _ _ f]
   refine le_trans (add_le_add le_rfl (hsh (Fiber a))) ?_

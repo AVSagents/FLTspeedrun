@@ -6,7 +6,7 @@ Copyright (c) 2018 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura
 -/
-module -- Specialized for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Rate.Pair
 public meta import OAI.NumberTheory.Beal.Rate.Pair
@@ -17,12 +17,11 @@ public meta import Lean.Elab.Tactic.ElabTerm
 
 For explicit quantitative estimates in the entropy calibration and synthesis.
 See `rates`. Similar goal to the nat slack-bound tactic in
-Transcendence.Tensor.Diagonal.Bound. Here we want to handle real expressions,
-including exp/log as well as arithmetic operations. We use coarse interval
-arithmetic with endpoints on an exponential ladder (`OAI.NumberTheory.Beal.Rate.Ladder`),
-and forward-propagate bounds through a DAG of expressions and through
-provided inequalities. Proof terms consist of interval certificates (`Fits`
-lemmas).
+Transcendence.Tensor.Diagonal.Bound. We enclose real expressions in intervals
+with endpoints on a geometric scale (`OAI.NumberTheory.Beal.Rate.Ladder`).
+The tactic propagates these bounds through expressions and inequalities
+and assembles proofs from the `Fits` lemmas. For exponentials use the
+one-sided estimates `Rate.r_le_exp` and `Rate.exp_le_r` below.
 -/
 
 set_option autoImplicit false
@@ -208,8 +207,8 @@ private structure Config where
 private def Config.rate (cfg : Config) (t : Expr) (i : Int) : Option Cert := do
   let s := cfg.s
   let k := intExpr i
-  guard (Box.homeOK i && wh cfg.Γ t == wh cfg.Γ s)
-  return ⟨Box.home i, ap ``Fits.home #[s, k, truth]⟩
+  guard (wh cfg.Γ t == wh cfg.Γ s)
+  return ⟨Box.home i, ap ``Fits.home #[s, k]⟩
 
 private inductive Op where
   | known (c : Cert)
@@ -244,11 +243,6 @@ private def Config.opReal (cfg : Config) (e : Expr) : Option Op := do
   | Norm.norm α _ x =>
     guard (α.isConstOf ``Real)
     return .un absU .real x
-  | Real.exp x =>
-    return .un ⟨Box.exp, ``Fits.exp, none⟩ .real x
-  | Real.log x =>
-    return .un ⟨Box.log, ``Fits.log, none⟩ .real x
-  | Real.sqrt x => return .un ⟨Box.sqrt, ``Fits.sqrt, none⟩ .real x
   | HPow.hPow α β _ _ x k =>
     guard (α.isConstOf ``Real && β.isConstOf ``Nat && lit? k == some 2)
     return .un ⟨Box.sq, ``Fits.sq, none⟩ .real x
@@ -409,21 +403,17 @@ private def finish (s : Expr) (ty : Ty) (rel : Rel) (x y : Ref)
     some (ap nm #[x.x, y.x, pr])
 
 /-- Error reporting. -/
-private def rungName : Nat → Int → String
-  | 0, i => s!"L({i})"
-  | k+1, i =>
-    if cap < i then s!"exp({rungName k (i-cap)})"
-    else if i < -cap then s!"exp(-{rungName k (-i-cap)})"
-    else if i == 0 then "1"
-    else
-      let d : Int := Nat.gcd i.natAbs res.natAbs
-      if d == res then s!"r({i/d})" else s!"r({i/d}/{res/d})"
+private def rungName (i : Int) : String :=
+  if i == 0 then "1"
+  else
+    let d : Int := Nat.gcd i.natAbs res.natAbs
+    if d == res then s!"r({i/d})" else s!"r({i/d}/{res/d})"
 
 private def boundName (neg : Bool) : U → String
   | .zero => "0"
   | .any => "?"
-  | .pos i => (if neg then "-" else "") ++ rungName 5 i
-  | .neg i => (if neg then "" else "-") ++ rungName 5 i
+  | .pos i => (if neg then "-" else "") ++ rungName i
+  | .neg i => (if neg then "" else "-") ++ rungName i
 
 private def boxName (b : Box) := s!"[{boundName true b.l}, {boundName false b.u}]"
 
@@ -473,17 +463,15 @@ Syntax:
 * `rates?`: more detailed bounds in error messages.
 
 Example: `a ≤ s.r 10`, `|b| ≤ s.r 2` imply
-`a * Real.exp (-(s.r 1)) + b ≤ s.r 3`.
+`a * s.r (-8) + b ≤ s.r 3`.
 
 Arithmetic:
 
 * Bounds on both sides by signed powers (exponent resolution 10⁻⁶).
   E.g., each small literal n ≥ 2 enclosed in [1, s^0.000001].
-  Uses iterated exponentials outside the central region; so also good at
-  proving bounds between well-separated exponentials.
 * Supports a single scale, with closed small exponents in `s.r k` and `s.n k`.
-  Real expressions may use literals, +, *, -, /, max, squares, sqrt, abs,
-  norm, exp, log, inverse and casts from natural numbers.
+  Real expressions may use literals, +, *, -, /, max, squares, abs,
+  norm, inverse and casts from natural numbers.
 
 Propagation:
 
@@ -554,3 +542,20 @@ elab (name := rates) verb:(&"rates" <|> &"rates?") only:(&" only")?
 
 end
 end OAI.NumberTheory.Beal.Rate.Ladder
+
+namespace OAI.NumberTheory.Beal.Rate
+open Real
+
+/-- Outside the polynomial scale a single coarse estimate suffices. -/
+public theorem r_le_exp (g : Rate) {x : ℝ} (hx : g.r 2 ≤ x) :
+    g.r 10000000000 ≤ exp x := by
+  rw [← log_le_log_iff (g.r_pos _) (exp_pos _), log_exp, g.log_r]
+  norm_num
+  rates [log_le_sub_one_of_pos (g.r_pos 1)]
+
+public theorem exp_le_r (g : Rate) {x : ℝ} (hx : x ≤ -g.r 2) :
+    exp x ≤ g.r (-10000000000) := by
+  rw [g.r_neg, ← inv_inv (exp x), ← exp_neg]
+  exact inv_anti₀ (g.r_pos _) (g.r_le_exp (le_neg.mpr hx))
+
+end OAI.NumberTheory.Beal.Rate

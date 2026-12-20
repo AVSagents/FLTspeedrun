@@ -1,13 +1,38 @@
-module -- Simplified for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.JetBounds.Descent
-public import OAI.NumberTheory.Beal.Cone.Geometry
+public import OAI.NumberTheory.Beal.ProbeCalculus.Push
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Beal.ProbeCalculus.Probe
+
+open Cone Filter
+
+variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {I : Sector}
+variable {X Y : ι → Type}
+variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
+variable [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)]
+variable {a b : Plane} {P : Probe L I X} {F G : Probe L I Y}
+variable (f : ∀ i, X i →+ Y i)
+
+/-- A probe free on all floor-tapped assignments in the kernel descends
+along a surjection. The quotient is its pushforward. -/
+theorem pull_push_of_kernel (hf : ∀ i, Function.Surjective (f i)) (hp : tap a ≤ P)
+    (hk : ∀ (W : World L) (x : W.Val X), W.Has (tap a : Probe L I X) x →
+      (∀ i w, f i (x i w) = 0) → W.Has P x) :
+    (P.push f).pull a f = P := by
+  refine le_antisymm (pull_push_le hf hp) (le_iff.mpr fun W x hx => ?_)
+  obtain ⟨ht, hy⟩ := World.has_pull.mp hx
+  obtain ⟨y, hy, he⟩ := (World.has_push hf).mp hy
+  have hd := hk W (x-y) (ht.sub (hy.mono hp)) (fun j ω => by
+    rw [Pi.sub_apply, Pi.sub_apply, map_sub, sub_eq_zero]
+    exact congrFun (congrFun he.symm j) ω)
+  simpa only [sub_add_cancel] using hd.add hy
+
+end OAI.NumberTheory.Beal.ProbeCalculus.Probe
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus
+
 open Cone Filter
 
 /-- Probe with bounded length above floor zero. -/
@@ -148,19 +173,6 @@ theorem cap_modular (P Q : BProbe L I X) :
   apply scale_inj u I
   simp only [map_add, scale_cap, raw_sup, raw_inf, Probe.len_sup_add_len_inf]
 
-theorem cap_sup_le (P Q : BProbe L I X) : (P ⊔ Q).cap ≤ P.cap + Q.cap := by
-  rw [← cap_modular]
-  exact le_add_of_nonneg_right (cap_nonneg _)
-
-theorem cap_finset_sup_le (s : Finset κ) (p : κ → BProbe L I X) :
-    (s.sup p).cap ≤ ∑ i ∈ s, (p i).cap := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert i s hi ih =>
-    rw [Finset.sum_insert hi, Finset.sup_insert]
-    exact (cap_sup_le ..).trans (by gcongr)
-
 /-- Real defect: price for adding `P` given `Q`. -/
 def defect (P Q : BProbe L I X) : ℝ := (P ⊔ Q).cap - Q.cap
 
@@ -203,8 +215,7 @@ theorem defect_sup_right (P Q R : BProbe L I X) :
 theorem defect_sup {P Q P' Q' : BProbe L I X} :
     (P ⊔ P').defect (Q ⊔ Q') ≤ P.defect Q + P'.defect Q' := by
   refine (defect_triangle _ (Q ⊔ P') _).trans (add_le_add (defect_sup_right ..) ?_)
-  rw [sup_comm, sup_comm Q Q']
-  exact defect_sup_right ..
+  grind [sup_comm, defect_sup_right]
 
 theorem defect_finset_sup (s : Finset κ) (p q : κ → BProbe L I X) :
     (s.sup p).defect (s.sup q) ≤ ∑ i ∈ s, (p i).defect (q i) := by
@@ -214,6 +225,10 @@ theorem defect_finset_sup (s : Finset κ) (p q : κ → BProbe L I X) :
   | @insert i s hi ih =>
     rw [Finset.sum_insert hi, Finset.sup_insert, Finset.sup_insert]
     exact defect_sup.trans (by gcongr)
+
+theorem cap_finset_sup_le (s : Finset κ) (p : κ → BProbe L I X) :
+    (s.sup p).cap ≤ ∑ i ∈ s, (p i).cap := by
+  simpa using defect_finset_sup s p (fun _ => ⊥)
 
 /-! ## Pull -/
 
@@ -260,8 +275,12 @@ theorem cap_pull (F : BProbe L I Y)
   simpa only [Probe.cap_zero] using Probe.cap_pull_of_surjective f F.raw F.floor hf
 
 theorem pull_le_iff (hf : ∀ᶠ i in u, Function.Surjective (f i)) :
-    F.pull f ≤ G.pull f ↔ F ≤ G :=
-  Probe.pull_le_iff_of_surjective f G.floor hf
+    F.pull f ≤ G.pull f ↔ F ≤ G := by
+  refine ⟨fun h => ?_, pull_mono f⟩
+  apply sup_eq_right.mp
+  symm
+  refine eq_of_cap_le le_sup_right ?_
+  rw [← cap_pull f _ hf, ← cap_pull f G hf, pull_sup, sup_eq_right.mpr h]
 
 theorem pull_inj (hf : ∀ᶠ i in u, Function.Surjective (f i)) :
     F.pull f = G.pull f ↔ F = G := by
@@ -273,11 +292,6 @@ theorem pull_loss_mono (h : F ≤ G) :
     ← defect_of_ge h, ← defect_of_ge (pull_mono f h)]
   exact defect_pull_le ..
 
-theorem cap_pull_sub (h : F ≤ G) (hs : (G.pull f).cap = G.cap) :
-    (F.pull f).cap = F.cap :=
-  le_antisymm (cap_pull_le ..)
-    (sub_nonpos.mp (by simpa only [hs, sub_self] using pull_loss_mono f h))
-
 variable {f}
 
 theorem has_pull :
@@ -286,6 +300,22 @@ theorem has_pull :
       W.Has F.raw (fun i w => f i (x i w)) := World.has_pull
 
 end Pull
+
+/-- Capacity of a tuple with independent probes on its coordinates. -/
+theorem cap_tuple {α : Type} [Fintype α]
+    (Q : α → BProbe L I X) :
+    (Finset.univ.sup (fun i => (Q i).pull
+      (fun j => Pi.evalAddMonoidHom (fun _ => X j) i))).cap =
+      ∑ i, (Q i).cap := by
+  apply le_antisymm ((cap_finset_sup_le ..).trans (Finset.sum_le_sum fun _ _ => cap_pull_le ..))
+  rw [← scale_le u I, map_sum, scale_cap]
+  simp_rw [scale_cap]
+  rw [← Probe.len_pi (X := fun (_ : α) => X)]
+  apply Probe.len_mono
+  refine Probe.le_iff.mpr fun W x hx => World.has_pi.mpr fun i => ?_
+  exact (has_pull.mp (hx.mono (raw_mono (Finset.le_sup
+    (f := fun i => (Q i).pull (fun j => Pi.evalAddMonoidHom (fun _ => X j) i))
+    (Finset.mem_univ i))))).2
 
 theorem eq_semantic
     (h : ∀ (W : World L) (x : W.Val X), W.Has (Probe.tap 0 : Probe L I X) x →
@@ -303,8 +333,7 @@ theorem tap_map {a : Plane}
 @[simp] theorem pull_id (P : BProbe L I X) :
     P.pull (fun i => .id (X i)) = P := by
   refine eq_semantic fun W x hx => ?_
-  rw [has_pull, and_iff_right hx]
-  rfl
+  simp [has_pull, and_iff_right, hx]
 
 theorem pull_pull (F : BProbe L I Z) (f : ∀ i, Y i →+ Z i)
     (g : ∀ i, X i →+ Y i) :
@@ -425,7 +454,6 @@ theorem cool_pull (F : BProbe L I Y) (f : ∀ i, X i →+ Y i) (t : ℝ) :
   apply raw_injective
   simp only [cool, raw_pull, Probe.pull_sup, Probe.shift_pull, zero_add, Probe.pull_tap]
   rw [← Probe.pull_raise, sup_eq_left.mpr (Probe.tap_le_pull _ _ _)]
-  intro r _
   simp
 
 theorem shift_cool (P : BProbe L I X) (h : 0 ≤ t) :

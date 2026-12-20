@@ -1,13 +1,11 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Jets.PrismLift
 import OAI.NumberTheory.Beal.Jets.FontaineWitt
 import OAI.NumberTheory.Beal.Jets.FontaineDual
-import OAI.NumberTheory.Beal.Jets.PrismSeparation
+import OAI.NumberTheory.Beal.Jets.StageRings
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Jets
 
 open NumberField
@@ -24,8 +22,7 @@ lemma xi_eq (s) : F.xi K s = ∏ σ, F.eta s σ :=
   (F.factor K s).choose_spec.1
 
 lemma eta_dvd (s) (σ : Branch p K) : F.eta s σ ∣ F.xi K s := by
-  rw [F.xi_eq]
-  exact Finset.dvd_prod_of_mem _ (Finset.mem_univ σ)
+  simp_all [F.xi_eq, Finset.dvd_prod_of_mem]
 
 lemma ev_eta (s) (σ : Branch p K) : F.ev s σ (F.eta s σ) = 0 :=
   (F.factor K s).choose_spec.2 σ
@@ -66,8 +63,7 @@ lemma ev_eta_ne {s t} {σ τ : Branch p K} (hne : (s,σ) ≠ (t,τ)) :
   by_cases hs : s = t
   · subst t
     refine hne (Prod.ext rfl (branch_ext (fun x => sub_eq_zero.mp ?_)))
-    rw [← F.ev_test s]
-    exact vanish (F.test_dvd ..)
+    simpa only [← F.ev_test s] using vanish (F.test_dvd ..)
   · have := vanish (F.eta_dvd ..)
     rw [xi, F.ev_incl] at this
     exact F.atShift_ξ_ne hs this
@@ -129,17 +125,17 @@ open DualNumber TrivSqZeroExt
 
 omit [NumberField K] [IsGalois ℚ K] in
 def dualEv (s : ℕ) (σ : Branch p K) : F.R K →+* DualNumber ℂ_[p] :=
-  F.pair (F.dual.comp (F.frob s).toRingHom)
+  Over.pair (F.dual.comp (F.frob s).toRingHom)
     ((algebraMap ℂ_[p] _).comp (restriction σ))
 
 section
 omit [NumberField K] [IsGalois ℚ K]
 
 lemma dualEv_incl (s) (σ : Branch p K) (x) :
-    F.dualEv s σ (F.incl K x) = F.dual (F.frob s x) := F.pair_incl ..
+    F.dualEv s σ (F.incl K x) = F.dual (F.frob s x) := Over.pair_l ..
 
 lemma dualEv_const (s) (σ : Branch p K) (x) :
-    F.dualEv s σ (F.const K x) = ⟨σ x, 0⟩ := F.pair_const ..
+    F.dualEv s σ (F.const K x) = ⟨σ x, 0⟩ := Over.pair_r ..
 
 lemma fst_dualEv (s) (σ : Branch p K) (x) : fst (F.dualEv s σ x) = F.ev s σ x := by
   let r := (fstHom ℂ_[p] ℂ_[p] ℂ_[p]).toRingHom
@@ -170,8 +166,7 @@ lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) :
   obtain ⟨y,rfl⟩ := (F.kernel s σ x).mp (by rw [← fst_dualEv, h]; rfl)
   obtain ⟨z,hz⟩ := F.eta_dvd s σ
   have : snd (F.dualEv s σ (F.xi K s * y)) = 0 := by
-    rw [hz, mul_right_comm, map_mul, h, zero_mul]
-    rfl
+    simp [hz, mul_right_comm, map_mul, h, zero_mul]
   rw [map_mul, DualNumber.snd_mul, dualEv_xi, fst_dualEv] at this
   rw [sq]
   exact mul_dvd_mul_left _ ((F.kernel s σ y).mp (by simpa using this))
@@ -186,20 +181,14 @@ def prism : Prism p K where
   ev i := F.ev i.1 i.2
   ev_of i := F.ev_const i.1 i.2
   norm_ev_le_one i := F.norm_ev_le i.1 i.2
-  isTeich x := ∃ y ∈ F.T, F.incl K y = x
-  teich_zero := ⟨_, F.T_zero, map_zero _⟩
-  teich_one := ⟨_, F.T.one_mem, map_one _⟩
-  teich_mul := by
-    rintro _ _ ⟨_,hx,rfl⟩ ⟨_,hy,rfl⟩
-    exact ⟨_, F.T.mul_mem hx hy, map_mul ..⟩
+  T := F.T.map (F.incl K)
   teich_ne := by
     rintro _ ⟨y,hy,rfl⟩ hn i
     rw [ev_incl]
     exact F.atShift_T_ne _ hy (fun h => hn (by rw [h, map_zero]))
   teich_consistent := by
     rintro _ ⟨y,hy,rfl⟩ s n σ τ
-    rw [ev_incl, ev_incl]
-    exact F.atShift_add_T s n hy
+    simp_all [ev_incl, F.atShift_add_T]
   teich := F.teich K
   isTeich_teich s x := ⟨_, F.br_mem s x, rfl⟩
   ev_teich s σ x hx := (F.ev_incl ..).trans (F.br_spec s hx)
@@ -207,11 +196,9 @@ def prism : Prism p K where
   xi_def s := by rw [xi, ξ, map_sub, map_natCast]; rfl
   eta i := F.eta i.1 i.2
   xi_eq_prod := F.xi_eq K
-  xi_regular := F.xi_regular K
   ker i := F.kernel i.1 i.2
   ev_eta_ne h := F.ev_eta_ne h
   D := F.D
-  D_zero := F.D_zero
   D_add := F.D_add
   D_mul := F.D_mul
   clear i a b x z hx hz h he := by
@@ -228,10 +215,10 @@ def prism : Prism p K where
 lemma lifts : (F.prism K).Lifts where
   lift m A B _ _ hp c o f := by
     obtain ⟨g,hg⟩ := F.lift m hp c
-    refine ⟨F.pair (f.comp g) o, F.pair_const _ _, ?_⟩
+    refine ⟨Over.pair (f.comp g) o, Over.pair_r _ _, ?_⟩
     rintro _ ⟨y,hy,rfl⟩
     obtain ⟨z,hz,hθ⟩ := hg y hy
-    refine ⟨z,(F.pair_incl ..).trans (congrArg f hz), fun σ => (F.ev_incl ..).trans ?_⟩
+    refine ⟨z,(Over.pair_l ..).trans (congrArg f hz), fun σ => (F.ev_incl ..).trans ?_⟩
     rw [F.atShift_T _ hy, hθ, pow_zero, pow_one]
   hom_ext hp f g ho ht := by
     have h := F.hom_ext hp (f.comp (F.incl K)) (g.comp (F.incl K)) (fun x hx =>

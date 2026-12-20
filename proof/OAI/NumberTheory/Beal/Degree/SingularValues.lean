@@ -1,3 +1,4 @@
+-- Revised for ShortFLT7, adapted from OpenAI.
 -- Revised for ShortFLT6, adapted from OpenAI.
 -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 /-
@@ -16,13 +17,14 @@ Copyright (c) 2022 María Inés de Frutos-Fernández. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: María Inés de Frutos-Fernández
 -/
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.LinearAlgebra.Matrix.GeneralLinearGroup.Defs
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.LinearAlgebra.Matrix.Swap
+import Mathlib.LinearAlgebra.Matrix.SchurComplement
 
 @[expose] public section
 noncomputable section
@@ -188,8 +190,7 @@ theorem Iso.mk (hv : IsNonarchimedean v) (hA : Size v A 1) (h : v A.val.det = 1)
   · have hone : (A * A⁻¹) k j = ∑ i, (A⁻¹) i j • A k i := by
       rw [Units.val_mul, Matrix.mul_apply]
       exact Finset.sum_congr rfl (fun _ _ => mul_comm ..)
-    rw [← hone, mul_inv_cancel]
-    exact size_one k j
+    simpa only [← hone, mul_inv_cancel] using size_one k j
   · exact hA k l
 
 /-- Triangular support, expressed without choosing an order. A permutation
@@ -219,30 +220,26 @@ private theorem iso_swap (i j : n) : Iso v (GeneralLinearGroup.swap K i j) := by
     exact size_one k _
   exact ⟨H, H⟩
 
+/-- The matrix determinant lemma certifies both column shears and the small
+rank-one perturbations used for interpolation. -/
+theorem iso_rank_one (hv : IsNonarchimedean v) (x y : n → K)
+    (hx : ∀ i, v (x i) ≤ 1) (hy : ∀ i, v (y i) ≤ 1) (hd : v (1 + y ⬝ᵥ x) = 1) :
+    ∃ U : GL n K, Iso v U ∧ U.val = 1 + vecMulVec x y := by
+  have h : v (1 + vecMulVec x y).det = 1 := by
+    rw [vecMulVec_eq Unit, det_one_add_replicateCol_mul_replicateRow, hd]
+  let U := GeneralLinearGroup.mkOfDetNeZero (1 + vecMulVec x y) (v.pos_iff.mp (h.symm ▸ one_pos))
+  refine ⟨U, Iso.mk hv (fun i j => (hv _ _).trans (max_le (size_one i j) ?_)) h, rfl⟩
+  rw [vecMulVec_apply, map_mul]
+  exact (mul_le_of_le_one_left (v.nonneg _) (hx i)).trans (hy j)
+
 /-- Add multiples of column i to each column. -/
 private theorem shear (hv : IsNonarchimedean v) (i : n) (x : n → K)
     (h : ∀ j, v (x j) ≤ 1) (h0 : x i = 0) :
     ∃ Q : GL n K, Iso v Q ∧ ∀ (A : GL n K) k l, (A*Q) k l = A k l + A k i * x l := by
-  let Y : Matrix n n K := .of fun k l => if k = i then x l else 0
-  have sq : Y * Y = 0 := by
-    ext k l
-    simp [Matrix.mul_apply, Y, mul_ite, h0]
-  let Q : GL n K := ⟨1+Y, 1-Y, by rw [mul_sub, mul_one, add_mul, one_mul, sq]; abel,
-    by rw [sub_mul, one_mul, mul_add, mul_one, sq]; abel⟩
-  have hY k l : v (Y k l) ≤ 1 := by
-    simp only [Y, of_apply]
-    split
-    · exact h _
-    · simp
-  refine ⟨Q, ⟨fun k l => (hv _ _).trans (max_le (size_one k l) (hY k l)), ?_⟩, ?_⟩
-  · intro k l
-    change v ((1 : Matrix n n K) k l - Y k l) ≤ 1
-    rw [sub_eq_add_neg]
-    exact (hv _ _).trans (max_le (size_one k l) (by rw [v.map_neg]; exact hY ..))
-  · intro A k l
-    change (A.val * (1 + Y)) k l = _
-    rw [mul_add, mul_one, Matrix.add_apply, Matrix.mul_apply]
-    simp [Y]
+  obtain ⟨Q,hQ,e⟩ := iso_rank_one hv (Pi.single i 1) x
+    (by intro j; simp [Pi.single_apply]; split <;> simp) h (by simp [h0])
+  refine ⟨Q,hQ,fun A k l => ?_⟩
+  simp [Units.val_mul,e,mul_add,mul_vecMulVec,vecMulVec_apply]
 
 /-- One pivot on a trailing square s, not affecting earlier columns. -/
 private theorem pivot (hv : IsNonarchimedean v) (A : GL n K)
@@ -287,17 +284,14 @@ private theorem pivot (hv : IsNonarchimedean v) (A : GL n K)
     rw [col, this, mul_zero, add_zero, b, Equiv.swap_apply_of_ne_of_ne]
     · exact ne_of_mem_of_not_mem hi hl |>.symm
     · exact ne_of_mem_of_not_mem hj hl |>.symm
-  · intro k l hk hl
-    rw [col, bz _ _ hk hl, bz _ _ hk hi, zero_mul, add_zero]
+  · grind
   · intro l hl hil
     rw [col]
     by_cases h : B i i = 0
     · have hm := bm i l hl
       rw [h, map_zero] at hm
-      rw [h, zero_mul, add_zero]
-      exact not_not.mp fun h' => (v.pos h').not_ge hm
-    · dsimp only [x]
-      rw [ite_eq_left (And.intro hl hil), mul_neg, mul_div_cancel₀ _ h, add_neg_cancel]
+      simpa only [h, zero_mul, add_zero] using not_not.mp fun h' => (v.pos h').not_ge hm
+    · grind
   · intro k
     rw [col, col i, xi, mul_zero, add_zero, mul_zero, add_zero]
     exact bm _ _ hi
@@ -313,10 +307,7 @@ private theorem echelon (hv : IsNonarchimedean v) (A : GL n K)
   · refine ⟨1, iso_one, ?_⟩; simp
   obtain ⟨i,hi,Y,iy,yoff,yz,yz',yi⟩ := pivot hv A s hs hzero
   have hz k l (hk : k ∉ s.erase i) (hl : l ∈ s.erase i) : (A*Y) k l = 0 := by
-    obtain ⟨hli,hls⟩ := Finset.mem_erase.mp hl
-    by_cases e : k = i
-    · subst k; exact yz' _ hls hli.symm
-    · exact yz _ _ (fun h => hk (Finset.mem_erase.mpr ⟨e,h⟩)) hls
+    grind
   obtain ⟨Z,iz,zoff,zb,zt⟩ := ih _ (Finset.erase_ssubset hi) (A*Y) hz
   have ci k := zoff k i (Finset.notMem_erase _ _)
   refine ⟨Y*Z, iy.mul hv iz, ?_⟩
@@ -405,16 +396,6 @@ theorem TDiag.left (h : TDiag v A d) (e : n → Kˣ) : TDiag v (dia e * A) (e*d)
     have ne := hn i hi
     rw [mul_assoc, dia_mul] at ne
     exact right_ne_zero_of_mul ne
-  · intro i
-    rw [mul_assoc, dia_mul, hd]
-    rfl
-
-theorem TDiag.sum (h : TDiag v A d) (hv : IsNonarchimedean v) :
-    ∑ i, sp v (d i) = lcd v A := by
-  obtain ⟨Q,hq,t,hd⟩ := h
-  have : lcd v (A*Q) = lcd v A := by rw [lcd_mul, hq.lcd_zero hv, add_zero]
-  apply exp_injective
-  rw [← this, exp_sum, exp_lcd, t.det, map_prod]
-  exact Finset.prod_congr rfl fun i _ => by rw [exp_sp, hd]
+  · simp [mul_assoc, dia_mul, hd]
 
 end OAI.NumberTheory.Beal.Degree

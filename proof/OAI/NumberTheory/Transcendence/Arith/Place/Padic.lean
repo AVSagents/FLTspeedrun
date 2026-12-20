@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Value
 public import Mathlib.NumberTheory.Padics.Complex
@@ -15,8 +15,7 @@ import Mathlib.NumberTheory.ClassNumber.AdmissibleAbs
   prime ideal.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 
 open NumberField
@@ -36,8 +35,7 @@ lemma exists_place (σ : K →+* F) :
   refine exists_abv_eq ?_ Fact.out ?_
   · intro x y
     change ‖σ (x+y)‖ ≤ max ‖σ x‖ ‖σ y‖
-    rw [map_add]
-    exact IsUltrametricDist.norm_add_le_max ..
+    simpa only [map_add] using IsUltrametricDist.norm_add_le_max ..
   · change ‖σ p‖ = _
     rw [map_natCast, ← map_natCast (algebraMap ℚ_[p] F), norm_algebraMap', Padic.norm_p]
 
@@ -78,8 +76,7 @@ theorem exists_common_principal_pow (K : Type*) [Field K] [NumberField K] :
   have : Submodule.IsPrincipal (w.asIdeal ^ n) := by
     apply (ClassGroup.mk0_eq_one_iff (I ^ n).property).mp
     change ClassGroup.mk0 (I ^ n) = 1
-    rw [map_pow]
-    exact pow_card_eq_one
+    simpa only [map_pow] using pow_card_eq_one
   obtain ⟨x,h⟩ := Submodule.IsPrincipal.principal (w.asIdeal ^ n)
   exact ⟨x,h.symm⟩
 
@@ -119,11 +116,7 @@ lemma card_fiber (F : Type*) [NormedField F] [NormedAlgebra ℚ_[p] F]
   have hq : ‖(v.val.asIdeal.absNorm : F)‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹ := by
     rw [v.val.absNorm_eq, v.property, Nat.cast_pow, Nat.cast_pow, norm_pow, hp, inv_pow]
   have hz (z : ℤ) : ‖(z : F)‖ = ‖(z.natAbs : F)‖ := by
-    rcases Int.natAbs_eq z with h | h
-    · exact congrArg norm (by conv => lhs; rw [h, Int.cast_natCast])
-    · calc ‖(z : F)‖ = ‖-(z.natAbs : F)‖ := congrArg norm (by
-              conv => lhs; rw [h, Int.cast_neg, Int.cast_natCast])
-           _ = _ := norm_neg _
+    simp
   rw [Nat.card_eq_fintype_card]
   refine (pow_right_strictAnti₀ (a := v.val.abv x) ?_ ?_).injective ?_
   · rw [v.val.abv_of_span_eq_pow hx]

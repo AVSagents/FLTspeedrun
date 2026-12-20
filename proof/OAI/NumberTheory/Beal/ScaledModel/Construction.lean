@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.ScaledModel
 public import OAI.NumberTheory.Beal.LocalModel.Construction
@@ -6,8 +6,7 @@ import OAI.NumberTheory.Transcendence.Arith.Place.Value
 
 /-! Constructor for zoom laboratories. -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 open NumberField OAI.NumberTheory.Transcendence.Arith Filter Topology
 open scoped Classical
 

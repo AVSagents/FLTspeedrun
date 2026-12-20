@@ -1,8 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Cone.Sector
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Cone.Geometry
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Cone
 
 /-- An explicit product presentation for an environment. -/
@@ -176,9 +175,6 @@ theorem IsIso.symm (he : A.IsIso B e) : B.IsIso A e.symm := by
   intro I y y'
   rw [he I]
   simp
-
-theorem IsIso.trans (he : A.IsIso B e) (hd : B.IsIso C d) : A.IsIso C (e.trans d) :=
-  fun _ _ _ => (he ..).trans (hd ..)
 
 theorem isIso_iff : A.IsIso B e ↔ A.Local B e ∧ B.Local A e.symm := by
   refine ⟨fun h => ⟨h.local, h.symm.local⟩, fun h I x x' => ⟨fun k => h.1 k, fun k => ?_⟩⟩

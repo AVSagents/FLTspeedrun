@@ -1,7 +1,105 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Cone.Sector
-import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
+public import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
+
+@[expose] public noncomputable section
+
+namespace OAI.NumberTheory.Beal.Cone
+
+export OAI.NumberTheory.Transcendence.Tensor (Plane)
+open MeasureTheory ProbabilityTheory
+
+/-- Closed slope interval of positive length. -/
+@[ext] structure Sector where
+  lo : ℝ
+  hi : ℝ
+  lt : lo < hi
+
+namespace Sector
+
+variable {I J : Sector}
+
+instance : Inhabited Sector := ⟨⟨0,1,zero_lt_one⟩⟩
+
+instance : SetLike Sector ℝ where
+  coe I := Set.Icc I.lo I.hi
+  coe_injective := by
+    intro I J h
+    obtain ⟨hl, hh⟩ := (Set.Icc_eq_Icc_iff I.lt.le).mp h
+    exact Sector.ext hl hh
+
+theorem mem_iff {s : ℝ} : s ∈ I ↔ I.lo ≤ s ∧ s ≤ I.hi := Iff.rfl
+
+instance : PartialOrder Sector := PartialOrder.lift _ SetLike.coe_injective
+
+instance : IsConcreteLE Sector ℝ := ⟨Iff.rfl⟩
+
+theorem le_iff : I ≤ J ↔ J.lo ≤ I.lo ∧ I.hi ≤ J.hi := Set.Icc_subset_Icc_iff I.lt.le
+
+@[simp] theorem lo_mem (I : Sector) : I.lo ∈ I := ⟨le_rfl,I.lt.le⟩
+@[simp] theorem hi_mem (I : Sector) : I.hi ∈ I := ⟨I.lt.le,le_rfl⟩
+
+instance : SemilatticeSup Sector where
+  sup I J := ⟨min I.lo J.lo, max I.hi J.hi,
+    lt_of_le_of_lt (min_le_left _ _) (lt_of_lt_of_le I.lt (le_max_left _ _))⟩
+  le_sup_left _ _ := le_iff.mpr ⟨min_le_left .., le_max_left ..⟩
+  le_sup_right _ _ := le_iff.mpr ⟨min_le_right .., le_max_right ..⟩
+  sup_le _ _ _ hi hj := by
+    simp_all [le_iff]
+
+@[simp] theorem lo_sup : (I ⊔ J).lo = min I.lo J.lo := rfl
+@[simp] theorem hi_sup : (I ⊔ J).hi = max I.hi J.hi := rfl
+
+end Sector
+
+/-- The vertical line. -/
+def up (h : ℝ) : Plane := PiLp.single 2 1 h
+
+/-- Temperature in direction (s, 1). -/
+def temp (s : ℝ) (a : Plane) : ℝ := a 0 * s + a 1
+
+/-- Highest temperature (zero if no sites). -/
+def topTemp (S : Finset Plane) (s : ℝ) : ℝ :=
+  if h : S.Nonempty then S.sup' h (temp s) else 0
+
+/-- Slope measure (probability measure on the line). -/
+def slopeVol : Measure ℝ :=
+  ((stdGaussian Plane).withDensity (fun g => ENNReal.ofReal (Real.sqrt (2 * Real.pi) * g 1))).map
+    fun g => g 0 / g 1
+
+def Sector.mass (I : Sector) : ℝ := slopeVol.real I
+
+def Sector.width (I : Sector) (f : ℝ → ℝ) : ℝ := ∫ s in (I : Set ℝ), f s ∂slopeVol
+
+/-- Sectorial width of a finite set of sites. -/
+def Sector.w (I : Sector) (S : Finset Plane) : ℝ := I.width (topTemp S)
+
+def Sector.dot (I : Sector) (a : Plane) : ℝ := I.width (fun s => temp s a)
+
+variable (s h k c : ℝ) (a b : Plane)
+
+@[simp] theorem temp_up : temp s (up h) = h := by simp [temp, up]
+
+@[simp] theorem up_zero : up 0 = 0 := by simp [up]
+
+theorem up_add : up (h+k) = up h + up k := by
+  ext i; simp [up, PiLp.single_apply]; split <;> simp
+theorem up_neg : up (-h) = -up h := by
+  ext i; simp [up, PiLp.single_apply]; split <;> simp
+theorem up_sub : up (h-k) = up h - up k := by rw [sub_eq_add_neg, up_add, up_neg, sub_eq_add_neg]
+theorem up_mul (c h : ℝ) : up (c*h) = c • up h := by
+  ext i; simp [up, PiLp.single_apply]
+
+@[simp] theorem temp_zero : temp s 0 = 0 := by simp [temp]
+@[simp] theorem temp_add : temp s (a + b) = temp s a + temp s b := by simp [temp]; ring
+@[simp] theorem temp_neg : temp s (-a) = -temp s a := by simp [temp]; ring
+@[simp] theorem temp_sub : temp s (a - b) = temp s a - temp s b := by simp [sub_eq_add_neg]
+@[simp] theorem temp_smul : temp s (c • a) = c * temp s a := by simp [temp]; ring
+
+end OAI.NumberTheory.Beal.Cone
+end
+
+public noncomputable section
 
 /-!
 ## Slope integration and sectorial widths
@@ -11,8 +109,6 @@ deduce an elementary formula for the slope mass of an interval via a test
 two-point width (integral of an absolute value) and its derivative.
 -/
 
-public section
-noncomputable section
 namespace OAI.NumberTheory.Beal.Cone
 
 open MeasureTheory ProbabilityTheory
@@ -42,8 +138,7 @@ theorem topTemp_insert (h : S.Nonempty) (a s) :
   by rw [topTemp_insert (Finset.singleton_nonempty _), topTemp_singleton]
 
 theorem le_topTemp (ha : a ∈ S) (s) : temp s a ≤ topTemp S s := by
-  rw [topTemp, dite_eq_left ⟨_, ha⟩]
-  exact Finset.le_sup' _ ha
+  grind [topTemp, Finset.le_sup']
 
 theorem topTemp_le (h : S.Nonempty) {s c} (hc : ∀ a ∈ S, temp s a ≤ c) :
     topTemp S s ≤ c := by
@@ -95,9 +190,7 @@ private lemma integral_half (S) :
 private lemma half_add (S) : ∀ᵐ g ∂Cap.μ,
     half S g + half (S.image (-·)) (-g) = Cap.support S g := by
   have hu : up 1 ≠ 0 := by
-    intro h
-    have := congrArg (fun x : Plane => x 1) h
-    simp [up] at this
+    simp [up]
   filter_upwards [Cap.projection_ae hu] with g hg
   have h : Cap.support (S.image (-·)) (-g) = Cap.support S g := by
     simp [Cap.support, Finset.sup'_image]
@@ -127,7 +220,6 @@ lemma integrable_temp (a : Plane) : Integrable (fun s => temp s a) slopeVol :=
 lemma integral_abs_temp (a : Plane) : ∫ s, |temp s a| ∂slopeVol = ‖a‖ := by
   rw [← dist_zero_right, ← Cap.width_pair, width_eq_integral_add,
     ← integral_add (integrable_topTemp _) (integrable_topTemp _)]
-  refine integral_congr_ae (.of_forall (fun s => ?_))
   simp
 
 instance : IsProbabilityMeasure slopeVol := by
@@ -147,8 +239,7 @@ lemma integral_abs_sub (u : ℝ) :
 
 private lemma normDeriv (u : ℝ) : HasDerivAt (fun x => √(1+x^2)) (u / √(1+u^2)) u := by
     convert (((hasDerivAt_id' u).fun_pow 2).const_add 1).sqrt (by positivity) using 1
-    norm_num
-    field_simp
+    grind
 
 private lemma cdf_aux (u : ℝ) {B : Set ℝ} (m : MeasurableSet B) (lo : Set.Iio u ⊆ B)
     (hi : B ⊆ Set.Iic u) :
@@ -178,8 +269,7 @@ private lemma cdf_aux (u : ℝ) {B : Set ℝ} (m : MeasurableSet B) (lo : Set.Ii
   have h : IsLocalMin (fun x => √(1+x^2) - k*x) u := by
     exact .of_forall (fun x => by dsimp; linarith [bound x])
   have := h.hasDerivAt_eq_zero ((normDeriv u).sub ((hasDerivAt_id' u).const_mul k))
-  unfold k at this
-  linarith
+  grind
 
 theorem slopeVol_Iic (u : ℝ) :
     slopeVol.real (Set.Iic u) = (1 + u / √(1+u^2)) / 2 :=
@@ -331,4 +421,5 @@ lemma w_pair_sub (a b : Plane) :
   simp [← max_sub_sub_right]
 
 end Sector
+
 end OAI.NumberTheory.Beal.Cone

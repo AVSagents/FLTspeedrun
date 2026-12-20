@@ -1,10 +1,9 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Width.Shape
 public import OAI.NumberTheory.Beal.Width.Laws
+import OAI.NumberTheory.Beal.Rate.Tactic
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Width
 
 open NumberField Module OAI.NumberTheory.Transcendence.Arith Real Filter Matrix
@@ -89,8 +88,7 @@ def δ : 𝓞 K := L.exists_uniformizer.choose
 
 theorem val_delta_pow (i : L.ι) (b : ℕ) :
     (L.v i).intValuation (L.δ ^ b) = WithZero.exp (-(b : ℤ)) := by
-  rw [δ, map_pow, L.exists_uniformizer.choose_spec]
-  simp
+  simp_all [δ, map_pow, L.exists_uniformizer.choose_spec]
 
 theorem delta_pow_mem (i : L.ι) (b : ℕ) : L.δ ^ b ∈ L.prime i ^ b :=
   ((L.v i).intValuation_le_pow_iff_mem ..).mp (L.val_delta_pow i b).le
@@ -253,8 +251,9 @@ theorem width (n) : (P.leaf n).width = start P.aux + n * log D := by
 structure Static (g : Rate) (ε : ℝ) : Prop where
   q_lo : g.n 10000000 ≤ P.q
   q_hi : P.q ≤ g.n 100000000
-  m_le (i : P.L.ι) : 2 * P.L.m i ≤ g.n 1
-  log_le : log (Nat.card (Res P.aux)) + 2 * eK * log D ≤ g.r 1
+  m_le (i : P.L.ι) : P.L.m i ≤ g.n 1
+  degree : eK ≤ g.r 1
+  log_le : log D ≤ g.r 1
   width_zero : (P.leaf 0).width ≤ g.r 10
   shaped (n : ℕ) : (P.leaf n).Shaped ε
   tame (n : ℕ) : P.stage.Tame (P.leaf n) (g.r 10)
@@ -395,10 +394,6 @@ private theorem tame {B ε C c : ℝ} (hB : 0 ≤ B)
     (n : ℕ) : P.stage.Tame (P.leaf n) c := by
   have hx := P.signal_le hB hlo hs (zero_le_one.trans hR) hR' n
   constructor
-  · intro σ x i
-    rw [exp_add, mul_comm]
-    exact (hx x i σ).trans (mul_le_mul_of_nonneg_right
-      ((le_self_pow₀ hR (by decide)).trans hc) (exp_pos _).le)
   · intro σ x y i
     rw [exp_add, two_mul, exp_add, ← pow_two, mul_comm]
     have hM : ∀ i, Small R (P.S.M i) := fun i j τ =>
@@ -410,15 +405,6 @@ end
 
 end Setup
 
-private theorem rate_pow (g : Rate) :
-    g.r 100000000 ^ 9 ≤ exp (g.r 10) := by
-  rw [g.r_pow, ← log_le_iff_le_exp (by positivity), g.log_r]
-  have h1 : ((100000000 * (9 : ℤ) : ℤ) : ℝ) ≤ g.r 1 :=
-    le_trans (by norm_num) g.big.le
-  exact le_trans (mul_le_mul_of_nonneg_left (log_le_self (by positivity)) (by positivity))
-    ((mul_le_mul_of_nonneg_right h1 (by positivity)).trans (by
-      rw [← g.r_add]; exact g.r_strictMono.monotone (by decide)))
-
 /-- Static constraints are achievable, independently of angle. -/
 public theorem exists_setup (hD : 1 < D) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ g in atTop, ∀ a : Angle, ∃ P : Setup K D, P.angle = a ∧ P.Static g ε := by
@@ -427,9 +413,9 @@ public theorem exists_setup (hD : 1 < D) {ε : ℝ} (hε : 0 < ε) :
   obtain ⟨v, C, _hC, b, hb, hs⟩ := exists_shapes (K := K) (one_pos.trans hD) hB hε
   obtain ⟨M, hM⟩ := Finite.exists_le L.m
   obtain ⟨E, hE⟩ := Finite.exists_le fun σ => ‖embO σ L.δ‖
-  filter_upwards [Rate.big_n b, Rate.big_n (2 * M), Rate.big_r E,
+  filter_upwards [Rate.big_n b, Rate.big_n M, Rate.big_r E,
     Rate.big_r (C + B), Rate.big_r (start v),
-    Rate.big_r (log (Nat.card (Res v)) + 2 * finrank ℚ K * log D)] with g hb' hm he hc hw hl a
+    Rate.big_r (log D), Rate.big_r (finrank ℚ K)] with g hb' hm he hc hw hl hd a
   obtain ⟨S, hS⟩ := hs _ (g.n_pos 10000000)
   let P : Setup K D := ⟨a, _, Nat.mul_pos (g.n_pos _) hb, v, L, S⟩
   have hq : P.q ≤ g.n 100000000 := (Nat.mul_le_mul_left _ hb').trans (by
@@ -438,17 +424,18 @@ public theorem exists_setup (hD : 1 < D) {ε : ℝ} (hε : 0 < ε) :
   refine ⟨P, rfl, {
     q_lo := Nat.le_mul_of_pos_right _ hb
     q_hi := hq
-    m_le := fun i => (Nat.mul_le_mul_left 2 (hM i)).trans hm
+    m_le := fun i => (hM i).trans hm
+    degree := hd
     log_le := hl
     width_zero := ?_
     shaped := P.shaped hB hlo hS
     tame := P.tame ?_ ?_ hB hlo hS (hc.trans hr)
-      (fun σ => (hE σ).trans (he.trans hr)) (rate_pow g)
+      (fun σ => (hE σ).trans (he.trans hr))
+      (by rw [g.r_pow]; exact (g.r_strictMono.monotone (by decide)).trans (g.r_le_exp (by rates)))
   }⟩
   · rw [P.leaf_zero, P.S.width P.pos]
-    exact hw.trans (g.r_strictMono.monotone (by decide))
-  · rw [← g.r_zero]
-    exact g.r_strictMono.monotone (by decide)
+    exact hw.trans (by rates only)
+  · rates only
   · exact (Nat.cast_le (α := ℝ)).mpr hq |>.trans_eq (g.cast_n _)
 
 end OAI.NumberTheory.Beal.Width

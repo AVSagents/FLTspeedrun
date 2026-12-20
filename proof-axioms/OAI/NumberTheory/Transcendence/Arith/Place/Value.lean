@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Defs
 import Mathlib.RingTheory.Valuation.Integral
@@ -12,8 +12,7 @@ import Mathlib.RingTheory.Valuation.ValuationSubring
 * Pullback, uniqueness, integral elements, finite support.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 
 open NumberField
@@ -59,8 +58,7 @@ lemma valToReal_strictMono : StrictMono v.valToReal :=
 
 private lemma toNNReal_exp {b : ℝ≥0} (hb : b ≠ 0) (n : ℤ) :
     (WithZeroMulInt.toNNReal hb (exp n) : ℝ) = (b : ℝ) ^ n := by
-  rw [WithZeroMulInt.toNNReal_neg_apply _ (by simp), NNReal.coe_zpow]
-  simp [WithZero.exp]
+  rfl
 
 @[simp] lemma valToReal_zero : v.valToReal 0 = 0 := rfl
 
@@ -125,8 +123,7 @@ lemma valuation_resPrime :
     rw [e, Ideal.IsDedekindDomain.ramificationIdx_eq_multiplicity (v.asIdeal.under ℤ),
       under_int, Ideal.map_span, Set.image_singleton, map_natCast]
     apply Ideal.map_ne_bot_of_ne_bot
-    rw [under_int]
-    simpa
+    simp_all [under_int]
   rw [← map_natCast (algebraMap (𝓞 K) K), HeightOneSpectrum.valuation_of_algebraMap,
     v.intValuation_eq_exp_neg_multiplicity (by exact_mod_cast hp), he]
 
@@ -176,14 +173,11 @@ lemma isEquiv_iff {w : AbsoluteValue K ℝ} (hw : IsNonarchimedean w) :
   change x * (b.val:K) = a at e
   have hb : b.val ∉ v.asIdeal := b.property
   have ha : a ∈ v.asIdeal := by
-    rw [← abv_lt_one_iff, ← e, map_mul, (v.abv_eq_one_iff _).mpr hb, mul_one]
-    exact hx
+    rwa [← abv_lt_one_iff, ← e, map_mul, (v.abv_eq_one_iff _).mpr hb, mul_one]
   have bw : w (b.val:K) = 1 :=
     (abv_le_one_of_isIntegral hw b.val.property).antisymm
       (not_lt.mp ((h _).not.mp hb))
-  have aw := (h _).mp ha
-  rw [← e, map_mul, bw, mul_one] at aw
-  exact aw
+  grind
 
 lemma eq_of_equiv {v v' : FinPlace K} (h : v.abv.IsEquiv v'.abv) : v = v' := by
   apply HeightOneSpectrum.ext
@@ -202,8 +196,7 @@ lemma abv_eq_of_equiv {w : AbsoluteValue K ℝ} (h : v.abv.IsEquiv w)
     rw [Real.rpow_one]
     exact (congrFun e _).trans (hp.trans v.abv_resPrime.symm)
   subst r
-  ext x
-  simpa using congrFun e x
+  simp_all
 
 @[simp] lemma abv_comap (f : K →+* L) (w : FinPlace L) (x : K) :
     (w.comap f).abv x = w.abv (f x) := by
@@ -330,9 +323,7 @@ lemma FinPlace.finite_resPrime (K : Type*) [Field K] [NumberField K] (p : ℕ) :
     apply (Filter.eventually_cofinite.mp hf).subset
     rintro v rfl
     exact v.abv_resPrime_lt_one.ne
-  · apply Set.finite_empty.subset
-    rintro v rfl
-    exact (h v.resPrime.property).elim
+  · grind
 
 instance : Fintype (PPlace K p) :=
   (FinPlace.finite_resPrime K p).fintype

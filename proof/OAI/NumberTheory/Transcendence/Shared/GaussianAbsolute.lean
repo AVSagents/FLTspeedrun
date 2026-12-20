@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 import Mathlib.MeasureTheory.Integral.Gamma
 public import Mathlib.Probability.Distributions.Gaussian.Real
@@ -39,8 +39,7 @@ theorem normalized_integral_abs_gaussianReal :
   ext x
   simp only [gaussianPDFReal, NNReal.coe_one, mul_one, sub_zero, smul_eq_mul]
   rw [← mul_assoc, ← mul_assoc, mul_inv_cancel₀ (by positivity), one_mul, mul_comm]
-  congr 2
-  ring
+  grind
 
 end
 

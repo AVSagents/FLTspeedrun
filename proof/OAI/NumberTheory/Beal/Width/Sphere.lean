@@ -1,7 +1,8 @@
+-- Revised for ShortFLT7, adapted from OpenAI.
 /-
 The lattice point estimate uses Mathlib's tendsto_card_div_pow_atTop_volume'.
 -/
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import OAI.NumberTheory.ABC.LogRootDiscriminant
@@ -48,8 +49,7 @@ private theorem count_convex {s : Set (ι → ℝ)} (hk : IsCompact s) (hc : Con
   choose a he using key
   have inj : Function.Injective a := by
     intro x y h
-    apply Subtype.ext
-    exact smul_right_injective _ ht.ne' (funext fun i => by simp only [← he, h])
+    exact Subtype.ext (smul_right_injective _ ht.ne' (funext fun i => by simp only [← he, h]))
   refine ⟨Finset.univ.map ⟨a, inj⟩, by simpa [Nat.card_eq_fintype_card] using ha, ?_⟩
   intro z hz
   obtain ⟨x, -, rfl⟩ := Finset.mem_map.mp hz
@@ -220,8 +220,7 @@ private theorem tendsto_normalizedVol {ε : ℝ} (hε : 0 < ε) :
   obtain ⟨N, hN⟩ := eventually_atTop.mp ev
   apply (tendsto_add_atTop_iff_nat N).mp
   refine tendsto_atTop_of_geom_le (hN _ (by omega)).1 (one_lt_exp_iff.mpr hε) (fun n => ?_)
-  rw [add_right_comm]
-  exact (hN _ (by omega)).2
+  grind
 
 local notation "eK" => finrank ℚ K
 
@@ -267,8 +266,7 @@ public theorem ms_eq_sum {n : ℕ} (x : Fin n → 𝓞 K) :
 private theorem ms_pack {n : ℕ} (a : Fin n × ΣK → ℤ) :
     ms (pack K n a) =
       (∑ i, ((block K n *ᵥ fun j => (a j : ℝ)) i) ^ 2) / (n * eK) := by
-  rw [ms_eq_sum, Fintype.sum_prod_type]
-  simp only [block_mulVec, sum_fold_sq]
+  simp [ms_eq_sum, Fintype.sum_prod_type, block_mulVec, sum_fold_sq]
 
 /-- With a fixed positive shaping slack, some fixed even block length gives
 arbitrarily prescribed excess factor `L` in sphere count at all large scales. -/

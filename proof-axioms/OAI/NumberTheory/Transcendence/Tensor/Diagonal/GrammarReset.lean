@@ -1,7 +1,6 @@
-module -- Adapted from OpenAI for ShortFLT4.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarReplace
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarSpec
 public import Mathlib.Data.Int.Interval
 
 /-!
@@ -68,13 +67,6 @@ def overhead (K e n Z d : ℕ) : ℕ :=
   let prof := (n+1) * (2 * ((K+1) * (2*Z+1)^d))
   let label := prof * ((n+n+2)^1000 * (n+2)^e)
   (label * (label * 4)^4 + 2)^K
-
-theorem overhead_mono {e n' Z' d d' : ℕ}
-    (hn : n ≤ n') (hZ : Z ≤ Z') (hd : d ≤ d') :
-    overhead K e n Z d ≤ overhead K e n' Z' d' := by
-  unfold overhead
-  dsimp only
-  gcongr <;> omega
 
 section
 
@@ -259,8 +251,7 @@ theorem footprint {e : ℕ} (hb : b ≤ n) (hsep : Nat.card p.sep.alphabet ≤ (
     (n+1) * (2 * ((K+1) * (2*Z+1)^Nat.card D)) *
       ((n+n+2)^1000 * (n+2)^e)
   have c : Nat.card (Finset.Icc (-(Z:ℤ)) (Z:ℤ)) = 2*Z+1 := by
-    rw [Nat.card_eq_fintype_card, Fintype.card_coe, Int.card_Icc]
-    omega
+    grind [Nat.card_eq_fintype_card, Fintype.card_coe, Int.card_Icc]
   have lab : Nat.card p.Label ≤ maxLabel := by
     unfold Label Profile maxLabel
     simp only [Nat.card_prod, show Nat.card (Option (Fin b)) = b+1 by simp,
@@ -327,9 +318,7 @@ theorem reset [Finite D] [HasPanelCert] {U : Kit b D} (h : Well U K w Z n)
       refine (h₁ r i).trans_le ((Nat.mul_le_mul_right _ h.card).trans ?_)
       rw [show 16 = 2^4 by decide, ← pow_add]
       apply Nat.pow_le_pow_right (by decide)
-      rw [two_mul, mul_add]
-      have : w ≤ (K+1)*w := Nat.le_mul_of_pos_left _ (by omega)
-      omega
+      grind
     max_clean := by
       intro r hr i
       refine (h₂ r hr.le i).trans_le ((Nat.mul_le_mul_right _ (h.records 0)).trans ?_)
@@ -388,8 +377,7 @@ theorem canonical (r : Fin b) {m : Multiset S.V} (hne : m ≠ 0)
   have : m.count u = 1 := le_antisymm
     (le_trans (uniform S hm u v).le hup)
     (le_trans (Multiset.count_pos.mpr hw) (uniform S hm w u).le)
-  rw [this, Multiset.count_tab]
-  simp
+  simp [this, Multiset.count_tab]
 
 abbrev R := (v : S.V) × (S.rule v).state
 
@@ -516,10 +504,7 @@ theorem well (h : n * 2^u ≤ 2^w) : Well (kit S hb hs) K w Z n where
 
 theorem cost (m : Multiset (kit S hb hs).R) : (kit S hb hs).cost m = 0 := by
   change Multiset (R S) at m
-  simp only [Knit.cost, kit]
-  induction m using Multiset.induction_on with
-  | empty => rfl
-  | cons a m ih => rw [Multiset.map_cons, Multiset.sum_cons, zero_add, ih]
+  simp_all [Knit.cost, kit]
 
 def gate : CostGate Unit := ⟨fun _ => 1, fun _ => 0, ()⟩
 
@@ -596,8 +581,7 @@ theorem bundle (hj : j ≤ 0) :
   have ha : gate.Accept j 0 := fun _ => by simpa [gate] using hj
   simp only [bundleValue, cost, Finset.sum_const_zero, ha, ↓reduceIte]
   simp_rw [fun i => value (S i) (hb i) (hs i)]
-  rw [Fintype.prod_sum, Int.cast_sum, Finset.mul_sum]
-  simp [CostGate.exponent]
+  simp [Fintype.prod_sum, Int.cast_sum, Finset.mul_sum, CostGate.exponent]
 
 theorem budgeted (h : (∑ i, b i) * n ≤ N) (hP : ∀ e, P e) :
     Budgeted (fun i => kit (S i) (hb i) (hs i)) gate x j q N P := by

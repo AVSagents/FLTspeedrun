@@ -1,9 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ScaledModel
 import OAI.NumberTheory.Transcendence.Arith.Place.Value
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ScaledModel
 open OAI.NumberTheory.Transcendence.Arith NumberField Filter
 open scoped Topology
@@ -53,8 +52,7 @@ lemma Val.mul (hx : Z.Val x d) (hy : Z.Val y e) :
     filter_upwards [ha, hb, hx, hy] with i ha hb hx hy
     filter_upwards [hx, hy, (Z.lab i).eventually_mem_S ha.1, (Z.lab i).eventually_mem_S hb.1]
       with j hx hy ha hb
-    rw [← hx, ← hy]
-    exact (Z.lab i).red_mul ha hb
+    simpa only [← hx, ← hy] using (Z.lab i).red_mul ha hb
   · apply (ht.add ht').congr'
     filter_upwards [ha, hb] with i ha hb
     rw [map_mul, Real.log_mul ((Z.lab i).av.pos ha.2).ne' ((Z.lab i).av.pos hb.2).ne',

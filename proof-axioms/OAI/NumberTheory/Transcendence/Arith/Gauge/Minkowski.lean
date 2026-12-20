@@ -1,9 +1,100 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Arith.Gauge.NFLaws
-import OAI.NumberTheory.Transcendence.Arith.Place.Product
+public import OAI.NumberTheory.Transcendence.Arith.Place.Product
+public import Mathlib.NumberTheory.NumberField.Discriminant.Defs
 import OAI.NumberTheory.Transcendence.Arith.Place.Approx
 import Mathlib.NumberTheory.NumberField.Discriminant.Basic
+
+@[expose] public noncomputable section
+
+/-!
+# Weighted means over the places of a number field
+
+Only finitely supported real functions enter the height and counting arguments.
+We use the normalization in which every rational place has total weight one.
+-/
+
+namespace OAI.NumberTheory.Transcendence.Arith.Gauge
+
+section
+
+open Real Filter
+open scoped Classical
+
+variable {K : Type*} [Field K] [NumberField K]
+
+/-- A cost paid at infinity only. -/
+def arch (v : Place K) (c : ℝ) : ℝ := if v.IsInf then c else 0
+
+lemma arch_eq {v : Place K} (h : v.IsInf) (c : ℝ) : arch v c = c := ite_eq_left h
+lemma arch_eq_zero {v : Place K} (h : ¬v.IsInf) (c : ℝ) : arch v c = 0 := ite_eq_right h
+
+def mean (f : Place K → ℝ) : ℝ := ∑ᶠ v, v.weight * f v
+
+theorem mean_place (f : Place K → ℝ) :
+    mean f = ∑ᶠ v, v.weight * f v := rfl
+
+def Light (f : Place K → ℝ) : Prop := Function.HasFiniteSupport f
+
+structure HasMean (f : Place K → ℝ) (m : ℝ) : Prop where
+  light : Light f
+  eq : mean f = m
+
+variable {f g : Place K → ℝ} {a b : ℝ}
+
+omit [NumberField K] in
+theorem light_iff_eventually : Light f ↔ ∀ᶠ v in cofinite, f v = 0 := Iff.rfl
+
+omit [NumberField K] in
+theorem Light.hasFiniteSupport (hf : Light f) : Function.HasFiniteSupport f := hf
+
+omit [NumberField K] in
+theorem Light.eventually (hf : Light f) : ∀ᶠ v in cofinite, f v = 0 := hf
+
+theorem Light.hasMean (hf : Light f) : HasMean f (mean f) := ⟨hf, rfl⟩
+
+omit [NumberField K] in
+theorem Light.neg (hf : Light f) : Light (fun v => -f v) :=
+  hf.eventually.mono fun _ h => neg_eq_zero.mpr h
+
+theorem mean_neg (_hf : Light f) : mean (fun v => -f v) = -mean f := by
+  simp only [mean, mul_neg, finsum_neg_distrib]
+
+theorem HasMean.le (hf : HasMean f a) (hg : HasMean g b) (h : ∀ v, f v ≤ g v) : a ≤ b := by
+  rw [← hf.eq, ← hg.eq]
+  exact finsum_le_finsum (hf.light.hasFiniteSupport.mul_right Place.weight)
+    (hg.light.hasFiniteSupport.mul_right Place.weight)
+    (fun v => mul_le_mul_of_nonneg_left (h v) v.weight_pos.le)
+
+theorem hasMean_arch (c : ℝ) : HasMean (fun v : Place K => arch v c) c := by
+  refine ⟨Place.finite_isInf.subset fun v hv => of_not_not fun h => hv (arch_eq_zero h c), ?_⟩
+  rw [mean]
+  refine Eq.trans ?_ ((congrArg (· * c) (Place.sum_weight_base K none)).trans (one_mul _))
+  rw [finsum_mul]
+  exact finsum_congr fun v => by by_cases h : v.base = none <;> simp [arch, Place.IsInf, h]
+
+theorem hasMean_log (x : K) : HasMean (fun v : Place K => log (v.abv x)) 0 :=
+  ⟨Place.hasFiniteSupport_log _, Place.product_formula _⟩
+
+theorem HasMean.add (hf : HasMean f a) (hg : HasMean g b) :
+    HasMean (fun v => f v + g v) (a + b) := by
+  refine ⟨hf.light.hasFiniteSupport.add hg.light.hasFiniteSupport, ?_⟩
+  simp only [← hf.eq, ← hg.eq, mean, mul_add]
+  exact finsum_add_distrib (hf.light.hasFiniteSupport.mul_right _)
+      (hg.light.hasFiniteSupport.mul_right _)
+
+theorem HasMean.sub (hf : HasMean f a) (hg : HasMean g b) :
+    HasMean (fun v => f v - g v) (a - b) := by
+  simp only [sub_eq_add_neg]
+  exact hf.add ⟨hg.light.neg, by rw [mean_neg hg.light, hg.eq]⟩
+
+theorem HasMean.const_mul (c : ℝ) (hf : HasMean f a) :
+    HasMean (fun v => c * f v) (c * a) := by
+  refine ⟨hf.light.hasFiniteSupport.mul_right (fun _ => c), ?_⟩
+  rw [← hf.eq, mean, mean, mul_finsum]
+  exact finsum_congr fun _ => mul_left_comm ..
+
+end
 
 /-!
 # Minkowski bounds over a number field
@@ -11,15 +102,10 @@ import Mathlib.NumberTheory.NumberField.Discriminant.Basic
 We work directly over the field (the target centers in the field itself).
 A log-radius will be assumed exact at finite places, not falling strictly
 between two values. The homogeneous problem is Minkowski's theorem on a
-convex body in a fractional ideal. Multiplying one such small element by
-a bounded basis gives the inhomogeneous and counting versions.
+convex body in a fractional ideal. We use one scalar in each coordinate and a
+simultaneous approximation in the integral basis.
 
 -/
-
-@[expose] public section
-noncomputable section
-
-namespace OAI.NumberTheory.Transcendence.Arith.Gauge
 
 open Real
 open Module (Basis finrank)
@@ -101,58 +187,6 @@ def spanLoss (K : Type*) [Field K] [NumberField K] : ℝ :=
 def fieldLoss (K : Type*) [Field K] [NumberField K] : ℝ :=
   2 + |log (discr K)| / finrank ℚ K + spanLoss K
 
-private theorem floor_shift (q : ℚ) {t : ℝ} (ht : 1 ≤ t) (n : Fin (⌊t⌋₊+1)) :
-    ‖((⌊q⌋+n : ℤ) : ℚ) - q‖ ≤ t := by
-  change |((_ : ℚ) : ℝ)| ≤ _
-  push_cast
-  have hl : (⌊q⌋ : ℝ) ≤ q := by exact_mod_cast Int.floor_le q
-  have hu : (q : ℝ) < ⌊q⌋ + 1 := by exact_mod_cast Int.lt_floor_add_one q
-  have hn : (n : ℝ) ≤ t :=
-    (Nat.cast_le.mpr (Nat.le_of_lt_succ n.isLt)).trans (Nat.floor_le (by linarith))
-  exact abs_le.mpr ⟨by linarith, by linarith⟩
-
-private theorem many_integral_near_inf (y : K) {t : ℝ} (ht : 0 ≤ t) :
-    ∃ s : Finset K, exp (finrank ℚ K * t) < s.card ∧
-      ∀ x ∈ s, IsIntegral ℤ x ∧ ∀ w : InfinitePlace K, w (x - y) ≤ exp (t + spanLoss K) := by
-  let b := integralBasis K
-  have hw (w : InfinitePlace K) : (∑ i, w (b i)) ≤ exp (spanLoss K) :=
-    (le_ciSup (f := fun v : InfinitePlace K => ∑ i, v (b i)) (Set.finite_range _).bddAbove w).trans
-      (le_exp_log _)
-  let Grid := Module.Free.ChooseBasisIndex ℤ (𝓞 K) → Fin (⌊exp t⌋₊+1)
-  let z (n : Grid) (i) : ℤ := ⌊b.repr y i⌋ + (n i)
-  let x (n : Grid) := ∑ i, (z n i : ℚ) • b i
-  have repr (n : Grid) (i) : b.repr (x n) i = z n i :=
-    congrFun (b.repr_sum_self _) i
-  have inj : Function.Injective x := by
-    intro n m e
-    funext i
-    have : (z n i : ℚ) = z m i := by rw [← repr, e, repr]
-    apply Fin.ext
-    simpa [z] using this
-  refine ⟨Finset.univ.image x, ?_, ?_⟩
-  · rw [Finset.card_image_of_injective _ inj, Finset.card_univ, Fintype.card_fun,
-      Fintype.card_fin, ← Module.finrank_eq_card_basis b, exp_nat_mul]
-    push_cast
-    exact pow_lt_pow_left₀ (Nat.lt_floor_add_one _) (exp_pos _).le Module.finrank_pos.ne'
-  rintro _ hx
-  obtain ⟨n, _, rfl⟩ := Finset.mem_image.mp hx
-  constructor
-  · apply IsIntegral.sum
-    intro i _
-    rw [Rat.smul_def, Rat.cast_intCast]
-    exact (isIntegral_algebraMap).mul (show IsIntegral ℤ (b i) by
-      rw [show b i = _ from integralBasis_apply K i]
-      exact (RingOfIntegers.basis K i).prop)
-  intro w
-  rw [exp_add, ← b.sum_repr (x n - y)]
-  refine le_trans (b := ∑ i, w _) (w.1.sum_le ..) ?_
-  refine le_trans ?_ (mul_le_mul_of_nonneg_left (hw w) (exp_pos _).le)
-  rw [Finset.mul_sum]
-  refine Finset.sum_le_sum fun i _ => ?_
-  rw [Rat.smul_def, map_mul, InfinitePlace.map_ratCast, map_sub, Finsupp.sub_apply, repr]
-  exact mul_le_mul_of_nonneg_right
-    (floor_shift _ (one_le_exp ht) (n i)) (w.1.nonneg _)
-
 /-- Extend a finite-place budget by zero at infinity. -/
 def away (f : FinPlace K → ℝ) : Place K → ℝ
   | .inf _ => 0
@@ -161,45 +195,92 @@ def away (f : FinPlace K → ℝ) : Place K → ℝ
 lemma light_away {l : FinPlace K → ℝ} (hl : ∀ᶠ v in cofinite, l v = 0) :
     Light (away l) := Place.eventually_iff_fin.mpr hl
 
-/-- Simultaneous scalar counting with arbitrary finite-place centres. Translate by
-a strong approximation, then count in a single scaled copy of the integer ring. -/
-theorem scalar_count {l : FinPlace K → ℝ} (hl : ∀ᶠ v in cofinite, l v = 0)
-    (he : ∀ v, ∃ a, v.abv a = exp (l v)) {T : ℝ}
-    (ht : 0 ≤ mean (away l) + T - fieldLoss K)
-    {c : FinPlace K → K} (hc : ∀ᶠ v in cofinite, c v = 0) :
-    ∃ X : Finset K, exp (finrank ℚ K * (mean (away l) + T - fieldLoss K)) < X.card ∧
-      ∀ x ∈ X, (∀ v : FinPlace K, v.abv (x - c v) ≤ exp (l v)) ∧
-        ∀ w : InfinitePlace K, w x ≤ exp T := by
-  let t := mean (away l) + T - fieldLoss K
-  let C := t + spanLoss K
-  have h := (light_away hl).hasMean.add (hasMean_arch (T-C))
+theorem scaled {l : FinPlace K → ℝ} (hl : ∀ᶠ v in cofinite, l v = 0)
+    (he : ∀ v, ∃ a, v.abv a = exp (l v)) :
+    ∃ a : K, a ≠ 0 ∧ (∀ v : FinPlace K, v.abv a ≤ exp (l v)) ∧
+      ∀ w : InfinitePlace K, w a ≤ exp (fieldLoss K - spanLoss K - mean (away l)) := by
+  have h := (light_away hl).hasMean.add (hasMean_arch (fieldLoss K - spanLoss K - mean (away l)))
   obtain ⟨a, ha0, ha⟩ := exists_small_scalar h.light (fun v hv => by
       rw [arch_eq_zero hv, add_zero]
       cases v with
       | inf _ => exact (hv rfl).elim
-      | fin v => exact he v)
-    (by rw [h.eq]; unfold C t fieldLoss; linarith)
-  obtain ⟨y,hy⟩ := FinPlace.strong_approx c hc
-    (fun v => exp_pos (l v)) (hl.mono fun v hv => one_le_exp hv.ge)
-  obtain ⟨s, hcard, hs⟩ := many_integral_near_inf (-y / a) ht
-  have inj : Function.Injective (fun z => y + a * z) :=
-    fun _ _ e => mul_left_cancel₀ ha0 (add_left_cancel e)
-  refine ⟨s.image (fun z => y + a * z), by rw [Finset.card_image_of_injective _ inj]; exact hcard,
-    fun x hx => ?_⟩
-  obtain ⟨z, hz, rfl⟩ := Finset.mem_image.mp hx
-  constructor
-  · intro v
-    have ha' : v.abv a ≤ exp (l v) := by simpa [away, arch] using ha (.fin v)
-    rw [add_sub_right_comm]
-    refine (v.isNonarchimedean ..).trans (max_le (hy v) ?_)
-    rw [map_mul]
-    exact (mul_le_of_le_one_right (v.abv.nonneg _)
-      ((FinPlace.isIntegral_iff z).mp (hs z hz).1 v)).trans ha'
-  · intro w
-    have ha' : w a ≤ exp (T-C) := by
-      simpa [away, arch, InfinitePlace.coe_apply] using! ha (.inf w)
-    rw [show y + a*z = a * (z - -y/a) by rw [mul_sub, mul_div_cancel₀ _ ha0]; abel, map_mul]
-    refine (mul_le_mul ha' ((hs z hz).2 w) (w.1.nonneg _) (exp_pos _).le).trans ?_
-    rw [← exp_add, sub_add_cancel]
+      | fin v => exact he v) (by rw [h.eq]; unfold fieldLoss; linarith)
+  exact ⟨a, ha0, fun v => by simpa [away, arch] using ha (.fin v),
+    fun w => by simpa [away, arch, InfinitePlace.coe_apply] using! ha (.inf w)⟩
+
+/-- Dirichlet approximation for multiplication by c in an integral basis. -/
+theorem grid (c : K) {s : ℝ} (hs : 0 ≤ s) :
+    ∃ x y : K, x ≠ 0 ∧ IsIntegral ℤ x ∧ IsIntegral ℤ y ∧
+      (∀ w : InfinitePlace K, w x ≤ exp (s + log 2 + spanLoss K)) ∧
+      ∀ w : InfinitePlace K, w (c*x-y) ≤ exp (-s + spanLoss K) := by
+  let b := integralBasis K
+  let I := Module.Free.ChooseBasisIndex ℤ (𝓞 K)
+  let z (u : I → ℤ) := ∑ i, (u i : ℚ) • b i
+  have repr (u : I → ℤ) (i : I) : b.repr (z u) i = u i := congrFun (b.repr_sum_self _) i
+  have int (u : I → ℤ) : IsIntegral ℤ (z u) :=
+    IsIntegral.sum _ fun i _ => by
+      rw [Rat.smul_def, Rat.cast_intCast]
+      exact isIntegral_algebraMap.mul (show IsIntegral ℤ (b i) by
+        rw [show b i = _ from integralBasis_apply K i]
+        exact (RingOfIntegers.basis K i).prop)
+  have norm {x : K} {r : ℝ} (h : ∀ i, |(b.repr x i : ℝ)| ≤ exp r) (w : InfinitePlace K) :
+      w x ≤ exp (r + spanLoss K) := by
+    have hw : (∑ i, w (b i)) ≤ exp (spanLoss K) :=
+      (le_ciSup (f := fun v : InfinitePlace K => ∑ i, v (b i))
+          (Set.finite_range _).bddAbove w).trans
+        (le_exp_log _)
+    rw [exp_add, ← b.sum_repr x]
+    refine le_trans (b := ∑ i, w _) (w.1.sum_le ..) ?_
+    refine le_trans ?_ (mul_le_mul_of_nonneg_left hw (exp_pos _).le)
+    rw [Finset.mul_sum]
+    refine Finset.sum_le_sum fun i _ => ?_
+    rw [Rat.smul_def, map_mul, InfinitePlace.map_ratCast]
+    exact mul_le_mul_of_nonneg_right (h i) (w.1.nonneg _)
+  let N := ⌊exp s⌋₊+1
+  have hl : exp s ≤ N := by simpa [N] using (Nat.lt_floor_add_one (exp s)).le
+  have hu : (N:ℝ) ≤ exp (s + log 2) := by
+    simp only [N, Nat.cast_add, Nat.cast_one, exp_add, exp_log zero_lt_two]
+    linarith [Nat.floor_le (exp_pos s).le, one_le_exp hs]
+  let v (u : I → Fin (N+1)) (i : I) : ℤ := (u i).val
+  let f (u) (i : I) : ℝ := b.repr (c*z (v u)) i
+  let g (u) (i) := Int.fract (f u i) * N
+  let bin (u) (i) : Fin N := ⟨⌊g u i⌋₊,
+    (Nat.floor_lt (mul_nonneg (Int.fract_nonneg _) (by positivity))).mpr
+      (mul_lt_of_lt_one_left (by positivity) (Int.fract_lt_one _))⟩
+  obtain ⟨u,t,ne,e⟩ := Fintype.exists_ne_map_eq_of_card_lt bin (by
+    simp only [Fintype.card_fun, Fintype.card_fin]
+    exact Nat.pow_lt_pow_left (Nat.lt_succ_self N) Fintype.card_pos.ne')
+  refine ⟨z (v u) - z (v t), z (fun i => ⌊f u i⌋ - ⌊f t i⌋), ?_,
+    (int _).sub (int _), int _, norm ?_, norm ?_⟩
+  · intro h
+    apply ne
+    funext i
+    have h := congrArg (fun x => b.repr x i) (sub_eq_zero.mp h)
+    simpa [repr, v, Fin.ext_iff] using h
+  · intro i
+    rw [map_sub, Finsupp.sub_apply, repr, repr]
+    unfold v
+    push_cast
+    refine le_trans ?_ hu
+    have he (a : Fin (N+1)) : (a.val:ℝ) ≤ N := Nat.cast_le.mpr (Nat.le_of_lt_succ a.isLt)
+    exact abs_sub_le_iff.mpr ⟨(sub_le_self _ (by positivity)).trans (he _),
+      (sub_le_self _ (by positivity)).trans (he _)⟩
+  · intro i
+    rw [mul_sub, map_sub, Finsupp.sub_apply, map_sub, Finsupp.sub_apply, repr]
+    push_cast
+    change |f u i - f t i - _| ≤ _
+    have eq : ⌊g u i⌋₊ = ⌊g t i⌋₊ := congrArg Fin.val (congrFun e i)
+    have h (a) := Nat.floor_le (show 0 ≤ g a i from mul_nonneg (Int.fract_nonneg _) (by positivity))
+    have k (a) := Nat.lt_floor_add_one (g a i)
+    have h' : |g u i - g t i| ≤ 1 := by
+      rw [abs_sub_le_iff]
+      have he := congrArg (Nat.cast : ℕ → ℝ) eq
+      constructor <;> linarith [h u,h t,k u,k t]
+    rw [exp_neg, ← one_div, le_div_iff₀ (exp_pos s)]
+    refine (mul_le_mul_of_nonneg_left hl (abs_nonneg _)).trans ?_
+    rw [← abs_of_nonneg (Nat.cast_nonneg (α := ℝ) N), ← abs_mul]
+    convert h' using 2
+    unfold g Int.fract
+    ring
 
 end OAI.NumberTheory.Transcendence.Arith.Gauge

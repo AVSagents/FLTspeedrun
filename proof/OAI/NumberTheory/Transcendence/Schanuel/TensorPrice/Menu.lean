@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Composition
 public import OAI.NumberTheory.Transcendence.Tensor.Tropical.Separation
@@ -11,8 +11,7 @@ of objects (zeros harmless; live = at least one nonzero).
 We connect to the earlier tropical duality.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
 
@@ -183,8 +182,7 @@ lemma pay_mono : Monotone p.pay :=
     exact (p.mul_le x y).trans (add_le_add (p.le_pay hx) (p.le_pay hy))
   · obtain ⟨x,hx,zx,ex⟩ := p.pay_achieve m
     obtain ⟨y,hy,zy,ey⟩ := p.pay_achieve n
-    rw [ex,ey,← p.mul zx zy]
-    exact p.le_pay (Menu.mul_mem hx hy)
+    simpa only [ex,ey,← p.mul zx zy] using p.le_pay (Menu.mul_mem hx hy)
 
 @[simp] lemma pay_sup (m n : Menu K S) : p.pay (m ⊔ n) = max (p.pay m) (p.pay n) := by
   refine le_antisymm (p.pay_le.mpr ?_)
@@ -284,8 +282,7 @@ lemma Price.of_tropical {v : Menu K S → ℝ} (hv : Tropical.IsPrice Menu.R v) 
     zero := z
     nonneg := nn
     mul := by
-      intro x y hx hy
-      rw [s hx,s hy,s (mul_ne_zero hx hy),Menu.single_mul,hv.mul]
+      simp_all [Menu.single_mul, hv.mul]
     res := by
       intro x y h
       by_cases hy : y = 0
@@ -306,8 +303,7 @@ lemma Price.of_tropical {v : Menu K S → ℝ} (hv : Tropical.IsPrice Menu.R v) 
   refine ⟨p, funext (fun m => ?_)⟩
   apply le_antisymm
   · obtain ⟨x,hx,zx,e⟩ := Menu.achieve hv m
-    rw [e,← s zx]
-    exact p.le_pay hx
+    simpa only [e,← s zx] using p.le_pay hx
   · obtain ⟨x,hx,zx,e⟩ := p.pay_achieve m
     exact e.le.trans ((s zx).le.trans (Menu.single_le hv zx hx))
 

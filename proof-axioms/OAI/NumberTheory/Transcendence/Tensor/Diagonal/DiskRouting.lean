@@ -1,5 +1,5 @@
-module -- Simplified for ShortFLT4, adapted from OpenAI.
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskSpec
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskEuler
 import Mathlib.GroupTheory.Perm.Cycle.Basic
 import Mathlib.Algebra.BigOperators.Fin
@@ -21,8 +21,7 @@ the resulting tour to visit every dart. Integrating along that tour gives
 the routing and its area formula.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 
 variable {V : Type} {G : Map V}
@@ -206,10 +205,7 @@ theorem exists_routing [Finite V] (conn : G.Preconn)
       simpa only [hσ.1,hσ.2,grad x hx,z,ite_eq_right h,ite_eq_right h'] using
         And.intro (delta x hx d) (delta x hx (G.flip d))
     · right; intro x hx
-      have aux := And.intro (delta x hx d) (delta x hx (G.flip d))
-      simp only [hσ.1,hσ.2,z,ite_eq_right h,ite_eq_right h',sub_eq_zero] at aux
-      rw [← grad x hx,← grad x hx,aux.1,aux.2]
-      exact ⟨rfl,rfl⟩
+      grind
   have flow x (hx : (l.map x).sum = 0) : G.Flow l (R x) := by
     constructor
     · intro v
@@ -244,9 +240,7 @@ theorem HasOpenLift.assemblyStep : HasOpenLift where
   order G h S fixed := by
     obtain ⟨l,hl,mem,⟨r⟩⟩ := Map.exists_routing h S fixed
     refine ⟨l.length, l.get, hl.injective_get, ?_, ?_⟩
-    · intro d
-      rw [← mem]
-      exact (List.mem_iff_get).symm
+    · simp [mem]
     · rw [List.ofFn_get]
       exact r.openLift hl
 
@@ -311,8 +305,7 @@ private theorem representatives [Finite V] (G : Map V) (p : V → I) (s : Finset
     rintro e ⟨⟨_,he⟩,a,b⟩
     have eq := f.injective (le_antisymm (hm' _ a b) (he _ a.symm b.symm))
     have : e ∈ ({d,G.flip d} : Finset (Dart V)) := by rw [eq]; simp
-    simp only [Finset.mem_insert, Finset.mem_singleton] at this
-    exact this.resolve_right fun he => nne (a.symm.trans (congrArg src he))
+    grind
 
 theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited k)
     (p : V → I) (hp : G.Part p) (s : Finset I) :
@@ -327,8 +320,7 @@ theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited
   let tgt (i) (d : Dart (W i)) := p (G.flip (emb i d)).1
   have src (i) (d) : p (emb i d).1 = i := d.1.property
   have arc (i d) (hd : use (emb i d)) : (i, tgt i d) ∈ G.arcs p s := by
-    have := hu _ hd
-    rwa [src] at this
+    grind
   have ne (i d) (hd : use (emb i d)) : tgt i d ≠ i :=
     ((mem_arcs ..).mp (arc _ _ hd)).2.2.1.symm
   have fixed (i d) (nd : tgt i d ≠ i) : (H i).flip d = d :=
@@ -348,9 +340,7 @@ theorem contraction [Finite V] [Fintype I] {G : Map V} {k : ℕ} (hg : G.Limited
     exact Prod.ext (Subtype.ext (congrArg Prod.fst same)) (congrArg (fun d : Dart V => d.2) same)
   · intro i j
     constructor
-    · intro h
-      obtain ⟨d,hd,rfl⟩ := List.mem_map.mp h
-      exact arc _ _ ((mem _ _).mp hd)
+    · grind
     · intro h
       obtain ⟨d,⟨hd,eq,eq'⟩,_⟩ := he i j h
       exact List.mem_map.mpr ⟨(⟨d.1,eq⟩, d.2), (mem _ _).mpr hd, eq'⟩
@@ -466,7 +456,6 @@ private theorem colors_count (i a b : I) (ia : i ≠ a) (ib : i ≠ b) (ab : a �
       simpa [f] using h
     funext j
     have e := congrFun he j
-    simp only [force] at e
     grind
   simpa [Fintype.card_subtype, success] using Fintype.card_le_of_injective f inj
 
@@ -534,9 +523,7 @@ private theorem row_push {c : I → Fin 3} {l : List I} {n : ℕ}
   · intro t j hj
     simp only [List.mem_cons, not_or] at hj
     simp [at_j,hj.1,hj.2.1,h.outside _ _ hj.2.2]
-  · intro t
-    rw [map_eq]
-    simp [h.diagonal]
+  · simp [map_eq, h.diagonal]
 
   · intro t
     rw [map_eq, area_cons, area_cons, h.area_sq, Fin.sum_univ_succ]
@@ -659,8 +646,7 @@ theorem length_bound (s : Finset I) (l : I → List I) (hn : ∀ i, (l i).Nodup)
   have hi := sum_le_sum (s := univ) fun c _ =>
     (sum_le_sum_of_subset s.subset_univ).trans (slot_bound s l hn off k low c)
   rw [sum_const, card_univ, smul_eq_mul] at hi
-  linarith [Nat.zero_le (Fintype.card (I → Fin 3) * k),
-    Nat.zero_le (Fintype.card (I → Fin 3) * s.card)]
+  grind only
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
 

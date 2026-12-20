@@ -1,4 +1,4 @@
-module -- Shared consistency argument for ShortFLT4, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 
@@ -17,8 +17,7 @@ As above, bit costs depend on arities, not the number of possible
 functions at a given arity.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
 variable {σ α β : Type} {w k : ℕ}
@@ -64,8 +63,7 @@ theorem Fast.test_image_exists (hc : c.Fast w k) (hf : d.Easy w c.src p f)
   constructor
   · rintro ⟨⟨x, hx, h⟩, h'⟩
     exact ⟨x, d.inj (funext fun i => by rw [← he, hx, h']), h⟩
-  · rintro ⟨x, rfl, h⟩
-    exact ⟨⟨x, (hgf x).symm, h⟩, fun i => by rw [hgf, he]⟩
+  · grind
 
 theorem Fast.test_image (hc : c.Fast w k) (hf : d.Easy w c.src p f)
     (hb : c.Easy w (d.ofFn f) q id) :
@@ -80,8 +78,7 @@ theorem Fast.digits_extend (hc : c.Fast w k) (hf : d.Easy w c.src p f)
   apply (hc.test_image_exists hf hb (hz i).test).congr
   intro y
   by_cases hy : ∃ x, f x = y
-  · obtain ⟨x, rfl⟩ := hy
-    simp [hb.injective.eq_iff, hb.injective.extend_apply]
+  · grind [hb.injective.eq_iff, hb.injective.extend_apply]
   · rw [Function.extend_apply' _ _ _ hy]
     simp [show ∀ x, f x ≠ y from not_exists.mp hy]
     exact Nat.zero_testBit _
@@ -280,9 +277,7 @@ theorem realize (hn : width c k q ≤ n) (hq : max 4 w ≤ q) (hk : 0 < k)
     obtain ⟨t, i', ht, he⟩ := of_decide_eq_true (ha i)
     unfold request at he
     have hp := patch_injective _ he
-    simp only [Prod.mk.injEq] at hp
-    obtain ⟨rfl, hp⟩ := hp
-    exact ⟨t, ht, by rwa [hi] at hp⟩
+    grind
   · rintro ⟨hx, rfl⟩ i
     exact decide_eq_true ⟨x, i, hx, rfl⟩
 

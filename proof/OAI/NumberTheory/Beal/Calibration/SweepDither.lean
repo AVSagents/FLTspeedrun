@@ -1,12 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepProtocol
 import OAI.NumberTheory.Beal.Packet.Full
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 open NumberField Real Module Matrix
 open scoped BigOperators
 
@@ -219,8 +216,7 @@ theorem dither (hs : s.Valid g) (ht : t.Valid n H)
   have h := (lower hs ht hb hH).trans <|
     (padded_upper hs ht hb hH).trans (add_le_add (initial_upper hs ht hb) le_rfl)
   rw [winnings_cost ht] at h
-  rw [map_add, map_add _ _ (s.entropy c e)]
-  linear_combination (norm := (abel_nf; exact le_rfl)) h
+  grind
 
 end Tags
 end SweepData

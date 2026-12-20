@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
@@ -39,8 +39,7 @@ def fermionStates (H : ℝ) : Finset (Finset ℕ) := Fermion.states ⌊2 * H⌋
     simp only [Fermion.weight, fermionEnergy, Nat.cast_sum, mul_sum, Nat.cast_add, Nat.cast_mul,
       Nat.cast_ofNat, Nat.cast_one]
     exact sum_congr rfl fun i _ ↦ by ring
-  rw [e]
-  constructor <;> intro h <;> linarith
+  grind only
 
 theorem Fermion.states_eq_fermionStates (B : ℤ) : states B = fermionStates ((B : ℝ) / 2) := by
   rw [fermionStates, show 2 * ((B : ℝ) / 2) = B by ring, Int.floor_intCast]
@@ -71,8 +70,7 @@ private def stride (k : ℕ) (b : Bool) : (Σ _ : Fin k, ℕ) ↪ ℕ where
     simp only [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (Fin.isLt _)] at hm
     simp only [Nat.add_mul_div_left _ _ hk, Nat.div_eq_of_lt (Fin.isLt _), zero_add] at hd
     have hj : j = l := by cases b <;> simpa using Fin.ext hm
-    subst l y
-    rfl
+    grind only
 
 private def weave {k : ℕ} (b : Bool) (x : Fin k → Finset ℕ) :=
   (univ.sigma x).map (stride k b)
@@ -127,8 +125,7 @@ private theorem count_le (x : ℝ) (hx : 0 < x) :
       refine (mul_le_mul_of_nonneg_right (add_one_le_exp u) (exp_pos _).le).trans_eq ?_
       unfold g
       rw [← exp_add]
-      congr 1
-      ring
+      grind
     have h₂ : g (i+1) ≤ f i := by
       apply exp_le_exp.mpr
       push_cast
@@ -191,8 +188,7 @@ private theorem limit_rates :
     filter_upwards [eventually_gt_atTop 0, h.eventually_const_lt hbx] with y hy hly
     let k := ⌊x⁻¹ * y⌋₊
     have hk : (k : ℝ) * x ≤ y := by
-      rw [← le_div_iff₀ hx, ← inv_mul_eq_div]
-      exact Nat.floor_le (by positivity)
+      simpa only [← le_div_iff₀ hx, ← inv_mul_eq_div] using Nat.floor_le (by positivity)
     have e := count_pow_le (H := x^2) (T := y^2) (k := k)
       (by rw [← mul_pow]; gcongr)
     have ep : 0 < (fermionCount (x^2) : ℝ) := by exact_mod_cast fermionCount_pos (sq_nonneg x)
@@ -289,8 +285,7 @@ theorem tendsto_logb_cube_overhead {H : ℕ → ℕ} {q : ℝ} (hq : 0 ≤ q)
     rw [logb_pow]
     push_cast at hm ⊢
     have hh := div_le_div_of_nonneg_right hm (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
-    simpa only [add_div, mul_div_assoc] using
-      mul_le_mul_of_nonneg_left hh (by norm_num : (0 : ℝ) ≤ 3)
+    grind only
 
 end Fermion
 
@@ -357,10 +352,7 @@ private theorem tendsto_states_log {B : ℕ → ℤ} {w : ℝ} (hw : 0 < w)
   refine ha.congr' ?_
   filter_upwards [hX.eventually_gt_atTop 0] with n hn
   change logb 2 (fermionCount (X n)) / √(X n) * (√(X n) / n) = _
-  rw [states_eq_fermionStates]
-  unfold fermionCount
-  field_simp [ne_of_gt (sqrt_pos.mpr hn)]
-  rfl
+  grind [states_eq_fermionStates, fermionCount]
 
 private def scaledCutoff (x : ℝ) (n : ℕ) : ℕ :=
   ⌊(2 * x ^ 2 / countCoefficient ^ 2) * (n : ℝ) ^ 2⌋₊
@@ -378,11 +370,8 @@ private theorem tendsto_scaledCutoff (x : ℝ) :
   have h := ((tendsto_nat_floor_mul_div_atTop
     (show 0 ≤ 2 * x ^ 2 / countCoefficient ^ 2 by positivity)).comp tendsto_natCast_sq).div_const 2
   convert h using 1
-  · funext n
-    dsimp [scaledCutoff]
-    ring
-  · congr 1
-    ring
+  · grind [scaledCutoff]
+  · grind
 
 private theorem tendsto_scaledShift (δ : ℝ) :
     Tendsto (fun n : ℕ ↦ (scaledShift δ n : ℝ) / (n : ℝ)^2) atTop
@@ -402,14 +391,12 @@ private theorem tendsto_shifted_cutoffs (t u δ : ℝ) :
     · funext n
       push_cast
       ring
-    · congr 1
-      ring
+    · grind
   · convert h.sub (tendsto_scaledShift δ) using 1
     · funext n
       push_cast
       ring
-    · congr 1
-      ring
+    · grind
 
 private theorem eventually_dim_pos {D : ℕ → ℕ} {l : ℝ} (hl : 0 < l)
     (h : Tendsto (fun n : ℕ ↦ logb 2 (D n) / n) atTop (𝓝 l)) :

@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Profile.RasterDensity
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel.G
 open Cone Profile ProbeCalculus MeasureTheory Filter Set
@@ -108,25 +107,20 @@ lemma shift (hf : Completion a f P) (t : ℝ) :
 
 end Completion
 
-lemma _root_.OAI.NumberTheory.Beal.LocalModel.raster_laws (L : LocalModel B p) :
-    L.RasterLaws L.raster := by
-  have key (I : Sector) (S : Shape) (a : ℝ) (f : ℝ → ℝ) :
-      ∃ P : L.Screen I S, Radial a f → Completion a f P := by
-    by_cases hf : Radial a f
-    · obtain ⟨P, hp⟩ := Completion.ex (L := L) (I := I) (S := S) hf
-      exact ⟨P, fun _ => hp⟩
-    · exact ⟨Probe.tap (up a), fun h => (hf h).elim⟩
-  choose W hW using key
-  have un {I : Sector} {S : Shape} {a f} {P : L.Screen I S} (c : Completion a f P) :
-      W I S a f = P :=
-    (hW _ _ _ _ c.radial).uniq c
-  exact L.raster_choice ⟨W, {
-    const := un (.of_cert .const)
-    hinge hs := un (.of_cert (.line hs))
-    defect hf hg := (hW _ _ _ _ hf).defect (hW _ _ _ _ hg)
-    tilt hf hh _ _ hc hk := (un ((hW _ _ _ _ hf).pull hh ⟨hc, hk⟩)).symm
-    res hf h := (un ((hW _ _ _ _ hf).res h)).symm
-    shift hf t := (un ((hW _ _ _ _ hf).shift t)).symm
-  }⟩
-
 end OAI.NumberTheory.Beal.LocalModel.G
+
+namespace OAI.NumberTheory.Beal.LocalModel
+open Cone Profile ProbeCalculus G
+
+variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
+
+/-- Interpret a physical profile directly by completion, arbitrary off the radial domain. -/
+def raster (L : LocalModel B p) (I : Sector) (S : Shape) (a : ℝ) (f : ℝ → ℝ) : L.Screen I S :=
+  haveI : Nonempty (L.Screen I S) := ⟨Probe.tap (up a)⟩
+  Classical.epsilon (Completion a f)
+
+lemma raster_completion {L : LocalModel B p} {I : Sector} {S : Shape} {a f} [Bose]
+    (hf : Radial a f) : Completion a f (L.raster I S a f) :=
+  Classical.epsilon_spec (Completion.ex hf)
+
+end OAI.NumberTheory.Beal.LocalModel

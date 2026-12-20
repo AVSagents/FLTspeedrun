@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DSLLogic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -16,8 +16,7 @@ Uses `Int.testBit` (rooted in the natural binary API) throughout, with a
 ripple step on `Int.bit`; raw finite words and signed values are linked too.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
@@ -318,18 +317,14 @@ theorem add (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ)
     NDigits w S ((n+2)*(k+l+2)) (fun s => x s + y s) := by
   simp only [NDigits, Nat.cast_add]
   apply h.cast.add g.cast n
-  intro s
-  rw [← Nat.cast_add, Int.natAbs_natCast]
-  exact bd s
+  grind
 
 theorem mul (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ)
     (bd : ∀ s, x s * y s ≤ 2^n) :
     NDigits w S ((n+2)*(k+l+3*(n+2))) (fun s => x s * y s) := by
   simp only [NDigits, Nat.cast_mul]
   apply h.cast.mul g.cast n
-  intro s
-  rw [← Nat.cast_mul, Int.natAbs_natCast]
-  exact bd s
+  grind
 
 theorem lt (h : NDigits w S k x) (g : NDigits w S l y) (n : ℕ)
     (hx : ∀ s, x s ≤ 2^n) (hy : ∀ s, y s ≤ 2^n) :
@@ -426,8 +421,7 @@ theorem range_signed (u : Fin (n+2) → Bool) :
   · rintro ⟨⟨(a|a),ha⟩,rfl⟩
     · left
       change Nat.ofBits (fun i : Fin (n+2) => a.testBit i) ≤ _
-      rw [Nat.ofBits_testBit, Nat.mod_eq_of_lt ((show a ≤ 2^n from ha).trans_lt h)]
-      exact ha
+      rwa [Nat.ofBits_testBit, Nat.mod_eq_of_lt ((show a ≤ 2^n from ha).trans_lt h)]
     · right
       have ha' : a < 2^n := ha
       change Nat.ofBits (fun i : Fin (n+2) => !!(a.testBit i)) < _

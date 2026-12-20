@@ -1,12 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Cone.Geometry
-public import OAI.NumberTheory.Beal.ProbeCalculus.Sector
+public import OAI.NumberTheory.Beal.ProbeCalculus.Partition
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
 
 open Cone Filter MeasureTheory Topology
@@ -69,8 +65,7 @@ theorem tends_mass : Tendsto Sector.mass atTop (𝓝 1) := by
     intro x
     obtain ⟨n, hn⟩ := exists_nat_gt |x|
     refine Set.mem_iUnion.mpr ⟨n, Sector.mem_iff.mpr ?_⟩
-    simp only [J]
-    constructor <;> linarith [(abs_lt.mp hn).1, (abs_lt.mp hn).2]
+    grind
   have h := tendsto_measure_iUnion_atTop (μ := slopeVol) hm
   rw [hu, measure_univ] at h
   have h' : Tendsto (fun n => (J n).mass) atTop (𝓝 1) := by

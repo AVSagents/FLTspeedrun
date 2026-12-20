@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Local
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
@@ -11,12 +11,13 @@ public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
 
-open Tensor TensorPrice
+open Tensor TensorPrice Arith
+open NumberField
 open scoped Classical
 
 set_option maxHeartbeats 50000
 
-variable {K S X Y : Type} [Field K] [NumberField K] [Fintype X] [Fintype Y]
+variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
 
 /-- Payout eligibility (on a tensor and an integer weight). -/
 abbrev WeightTest (K S : Type) [Field K] := Obj K S → ℤ → Prop
@@ -237,11 +238,7 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
         refine Finset.sum_le_sum fun t _ => le_trans ?_ (hi t)
         exact_mod_cast (Finset.card_image_le.trans (U t).card_le_univ)
       _ = _ := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  · intro y hy
-    obtain ⟨t, _, hy⟩ := Finset.mem_biUnion.mp hy
-    obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hy
-    obtain ⟨_, hj, hne⟩ := Finset.mem_filter.mp hi
-    exact hw _ _ ((g t i).2 hne) hne hj
+  · grind
   · intro f hf hz
     have hf' : IntegralEntries f := fun x => (hf x inferInstance).1
     have eq (t) : ∑ x, f x * v x = ∑ i, ∑ x, f x * w t i x := by
@@ -262,8 +259,20 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
     apply exit_zero (fun t => u t + (b+c+bits X)) _ (solid_dot hf' hv)
     · rw [tax_add, tax_const]
       linarith only [hu, hneg]
-    · intro σ
-      let t := some σ
+    rintro (w'|σ)
+    · rw [eq (.inl w')]
+      apply finite_sum
+      intro i
+      rcases hterm (.inl w') i with h|h
+      · rw [h, map_zero]; positivity
+      refine (finite_sum w'.val (r:=u (.inl w')) (fun x => ?_)).trans
+        (two_mono (le_add_of_nonneg_right (by have := bits_nonneg X; positivity)))
+      rw [map_mul]
+      exact (mul_le_of_le_one_left (w'.val.abv.nonneg _) (w'.val.abv_le_one
+        ⟨f x, hf' x⟩)).trans (h x)
+    · let t : LocalIndex K := .inr σ
+      change σ (∑ x, f x * v x) ≤ _
+      rw [← InfinitePlace.norm_embedding_eq σ]
       rw [eq t, map_sum]
       calc
         _ ≤ ∑ _i : I t, (2:ℝ)^(bits X) * (2^c * 2^(u t)) := by
@@ -277,20 +286,12 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
           rw [← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
           refine (norm_sum_le ..).trans (Finset.sum_le_sum fun x _ => ?_)
           rw [map_mul, norm_mul]
-          exact mul_le_mul ((hf x inferInstance).2 σ) (h.entry x) (by positivity)
+          exact mul_le_mul ((hf x inferInstance).2 σ.embedding) (h.entry x) (by positivity)
             (by positivity)
         _ ≤ (2:ℝ)^b * (2^(bits X) * (2^c * 2^(u t))) := by
           rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
           exact mul_le_mul_of_nonneg_right (hi _) (by positivity)
         _ = _ := by rw [two_add, two_add, two_add]; dsimp [t]; ring
-    · rw [eq none]
-      apply DyadicBound.sum
-      intro i _
-      rcases hterm none i with h|h
-      · rw [h]; exact DyadicBound.zero
-      refine DyadicBound.sum _ _ fun x _ =>
-        ((DyadicBound.of_int (hf' x)).mul (h x)).mono ?_
-      linarith only [hb, hc, bits_nonneg X]
 
 theorem SpanBound.exit (h : SpanBound L v a b W) (hb : 0 ≤ b) (hc : 0 ≤ c)
     (hneg : a + b + c + 2 * bits X < 0)
@@ -309,9 +310,7 @@ theorem SpanBound.exit (h : SpanBound L v a b W) (hb : 0 ≤ b) (hc : 0 ≤ c)
       _ ≤ _ := by
         rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
         exact mul_le_mul_of_nonneg_right hi (by positivity)
-  · intro z hz
-    obtain ⟨i, _, hz⟩ := Finset.mem_biUnion.mp hz
-    exact inA i z hz
+  · grind
   · intro f hf hz
     simp_rw [e, Finset.mul_sum]
     rw [Finset.sum_comm]

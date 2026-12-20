@@ -1,9 +1,8 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.SweepSetup
 
-public section
-noncomputable section
+public noncomputable section
 
 open NumberField Real Module Matrix
 open scoped BigOperators
@@ -76,8 +75,7 @@ private theorem vol_bound (hs : s.Valid g) (a : A) :
 omit [Fintype A] [DecidableEq A] [Fintype J] in
 private theorem depth_id (s : SweepData K q A J) (a : A) :
     s.depth a = s.h a + max (s.base - s.h a) 0 := by
-  unfold depth
-  rw [add_max, add_sub_cancel, add_zero]
+  simp_all [add_max, add_sub_cancel, add_zero, depth]
 
 private theorem leaf_bound (hs : s.Valid g) (a : A) (c : ℝ) :
     s.leafTerm a + (s.depth a - s.base) * (s.vol a + c) ≤

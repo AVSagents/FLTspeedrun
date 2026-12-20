@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.ProbeShift
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 open scoped Classical
@@ -122,8 +121,7 @@ theorem defect_pull_le (a : Plane) :
   have k := len_mono ((le_transfer_iff f F (F ⊓ G) ht).mpr
     ⟨inf_le_left,pull_mono f inf_le_right⟩)
   rw [len_transfer f F ht, le_sub_comm] at k
-  rw [defect_eq_sub_inf F G]
-  exact k
+  rwa [defect_eq_sub_inf F G]
 
 theorem cap_pull_le (h : tap a ≤ F) : (F.pull a f).cap a ≤ F.cap a := by
   rw [← defect_tap_right (tap_le_pull f F a), ← defect_tap_right h, ← pull_tap (Y := Y) f a]
@@ -158,12 +156,10 @@ theorem defect_pull_interval
     intro R S hrs
     have k := defect_pull_le f S R a
     rw [defect_of_ge (pull_mono f hrs), defect_of_ge hrs] at k
-    rw [← sub_nonpos, sub_sub_sub_comm] at k
-    exact sub_nonpos.mp k
+    grind only
   have e (R S : Probe L I Y) :
       (S.pull a f).len - (R.pull a f).len = S.len - R.len ↔ d S = d R := by
-    unfold d
-    rw [sub_eq_sub_iff_add_eq_add, sub_eq_sub_iff_add_eq_add, add_comm S.len]
+    grind only
   have ec {T} (h₀ : F ≤ T) (h₁ : T ≤ G) : d T = d F :=
     le_antisymm (hd h₀) (((e F G).mp h).ge.trans (hd h₁))
   rw [defect, ← pull_sup, defect]
@@ -259,8 +255,7 @@ private theorem separator_point (h : I.Split J K) (p q M ε : ℝ) (hε : 0 < ε
       filter_upwards [(tendsto_natCast_atTop_atTop.atTop_mul_const
         (sub_pos.mpr (lt_of_le_of_ne hr.1 ne.symm))).eventually (eventually_ge_atTop (q-p))]
         with n hn
-      unfold f
-      rw [ht, max_eq_right (by linarith)]
+      grind
   obtain ⟨n,hn⟩ := ((hd.mul_const M).eventually
     (ge_mem_nhds (by simpa using hε))).exists
   refine ⟨a n, fun r hr => ?_,hn⟩

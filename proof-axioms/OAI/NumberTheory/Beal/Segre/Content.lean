@@ -1,197 +1,116 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Segre.Coefficients
+public import OAI.NumberTheory.Beal.Segre.Twin
 public import Mathlib.Algebra.Ring.Subring.Defs
-import Mathlib.Algebra.Algebra.Operations
 
 namespace OAI.NumberTheory.Beal.Segre
 
-open Submodule
+open Finset
+variable {R : Type*} [CommRing R] {n : ℕ}
 
-variable {R : Type*} [CommRing R]
-
-noncomputable section
-variable {m n : ℕ}
-
-private def cont {ι : Type*} (x : ι → R) : Submodule ℤ R :=
-  span ℤ (Set.range x)
-
-private theorem elt {ι : Type*} (x : ι → R) (i : ι) : x i ∈ cont x :=
-  subset_span (Set.mem_range_self i)
-
-private theorem cont_le {ι : Type*} {x : ι → R} {C : Submodule ℤ R}
-    (h : ∀ i, x i ∈ C) : cont x ≤ C :=
-  span_le.mpr (Set.range_subset_iff.mpr h)
-
-private theorem cont_zero (x : Fin 0 → R) : cont x = 0 :=
-  le_antisymm (cont_le fun i => Fin.elim0 i) bot_le
-
-private theorem cont_succ (x : Fin (m+1) → R) :
-    cont x = cont (Fin.tail x) + ℤ ∙ (x 0) := by
-  rw [Submodule.add_eq_sup]
-  apply le_antisymm
-  · refine cont_le <| Fin.cases ?_ ?_
-    · exact mem_sup_right (mem_span_singleton_self _)
-    · exact fun i => mem_sup_left (elt (Fin.tail x) i)
-  · exact sup_le (cont_le fun i => elt x i.succ)
-      ((span_singleton_le_iff_mem ..).mpr (elt x 0))
-
-private def conv0 (x : Fin m → R) (y : Fin n → R) (k : ℕ) : R :=
-  ∑ i : Fin m, ∑ j : Fin n,
-    if (i : ℕ) + (j : ℕ) = k then x i * y j else 0
-
-private theorem conv0_comm (x : Fin m → R) (y : Fin n → R) :
-    conv0 x y = conv0 y x := by
-  ext
-  unfold conv0
-  rw [Finset.sum_comm]
-  simp [add_comm, mul_comm]
-
-private theorem first_term (x : Fin (m+1) → R) (y : Fin (n+1) → R) :
-    (ℤ ∙ (x 0)) * (ℤ ∙ (y 0)) ≤ cont (conv0 x y) := by
-  have he : conv0 x y 0 = x 0*y 0 := by
-    simp [conv0, Fin.sum_univ_succ]
-  rw [span_mul_span, Set.singleton_mul_singleton, span_singleton_le_iff_mem, ← he]
-  exact elt _ _
-
-private theorem tail (x : Fin (m+1) → R) (y : Fin n → R) :
-    cont (conv0 (Fin.tail x) y) ≤ cont (conv0 x y) + (ℤ ∙ (x 0)) * cont y := by
-  refine cont_le fun k => ?_
-  let c := ∑ j : Fin n, if (j:ℕ) = k+1 then x 0 * y j else 0
-  have he : conv0 (Fin.tail x) y k = conv0 x y (k+1) - c := by
-    unfold conv0
-    rw [Fin.sum_univ_succ]
-    simp [c, Fin.tail, add_right_comm _ 1]
-  rw [he, Submodule.add_eq_sup]
-  refine Submodule.sub_mem _ (mem_sup_left <| elt _ _) (mem_sup_right ?_)
-  refine Submodule.sum_mem _ fun j _ => ?_
-  split
-  · exact mul_mem_mul (mem_span_singleton_self _) (elt _ _)
-  · exact Submodule.zero_mem _
-
-section
-variable {S : Type*} [IdemCommSemiring S]
-
-private theorem expand {a A A' : S} (h : A = A' + a) (k : ℕ) :
-    A^(k+1) ≤ A'^(k+1) + a*A^k := by
-  have h' : A' ≤ A := h ▸ le_self_add
-  induction k with
-  | zero => simp [h]
-  | succ k ih =>
-    rw [pow_succ, show A^(k+1)*A = A^(k+1)*A' + a*A^(k+1) by rw [mul_comm a, ← mul_add, h]]
-    apply add_le _ le_add_self
-    refine (mul_le_mul_left ih _).trans ?_
-    rw [add_mul, ← pow_succ, mul_assoc, pow_succ A]
-    exact add_le_add le_rfl (mul_le_mul_right (mul_le_mul_right h' _) _)
-
-private theorem step {A A' B B' C a b : S}
-    (hA : A = A' + a) (hB : B = B' + b) (hab : a*b ≤ C)
-    (ihA : A'^(n+1+1)*B ≤ A'^(n+1)*(C+a*B))
-    (ihB : A^(n+1)*B' ≤ A^n*(C+b*A)) :
-    A^(n+1+1)*B ≤ A^(n+1)*C := by
-  have ha : a ≤ A := hA ▸ le_add_self
-  have h' : A' ≤ A := hA ▸ le_self_add
-  have H : A^(n+1)*(a*B) ≤ A^(n+1)*C := by
-    rw [hB, mul_add, mul_add]
-    apply add_le _ (mul_le_mul_right hab _)
-    rw [mul_left_comm]
-    refine (mul_le_mul_right ihB a).trans ?_
-    rw [mul_left_comm, pow_succ, mul_assoc]
-    apply mul_le_mul_right
-    rw [mul_add, ← mul_assoc _ b, mul_comm (a*b)]
-    exact add_le (mul_le_mul_left ha _) (mul_le_mul_right hab _)
-  refine (mul_le_mul_left (expand hA (n+1)) B).trans ?_
-  rw [add_mul, mul_comm a, mul_assoc]
-  apply add_le _ H
-  refine ihA.trans ((mul_le_mul_left (pow_le_pow_left' h' (n+1)) _).trans ?_)
-  rw [mul_add]
-  exact add_le le_rfl H
-end
-
-private theorem extract (x : Fin m → R) (y : Fin n → R) :
-    cont x ^ (n+1) * cont y ≤ cont x ^ n * cont (conv0 x y) := by
-  induction m generalizing n with
-  | zero =>
-    rw [cont_zero x, pow_succ, mul_zero, zero_mul]
-    exact bot_le
-  | succ m ih =>
-    induction n with
-    | zero =>
-      rw [cont_zero y, mul_zero]
-      exact bot_le
-    | succ n ih' =>
-      apply step (cont_succ x) (cont_succ y) (first_term x y)
-      · exact (ih _ _).trans (mul_le_mul_right (tail x y) _)
-      · refine (ih' _).trans (mul_le_mul_right ?_ _)
-        rw [conv0_comm, conv0_comm x y]
-        exact tail y x
-
-section
-variable {S : Type*} [IdemCommSemiring S]
-
-private theorem extract_all {A B C c D : S} {i j d : ℕ}
-    (h : A^(n+1)*B ≤ A^n*C)
-    (hA : A ≤ D) (hB : B ≤ D) (hC : c*C ≤ D)
-    (h1 : 1 ≤ D) (hm : D*D ≤ D)
-    (hd : d ≤ min (i-n) j) :
-    c^d*(A^i*B^j) ≤ D := by
-  induction d generalizing i j with
-  | zero =>
-    have hp (x : S) (hx : x ≤ D) (l : ℕ) : x^l ≤ D := by
-      induction l with
-      | zero => simpa only [pow_zero]
-      | succ _ ih => rw [pow_succ]; exact (mul_le_mul' ih hx).trans hm
-    rw [pow_zero, one_mul]
-    exact (mul_le_mul' (hp _ hA i) (hp _ hB j)).trans hm
-  | succ d ih =>
-    obtain ⟨u, rfl⟩ := Nat.exists_eq_add_of_le (show n+1 ≤ i by omega)
-    obtain ⟨v, rfl⟩ := Nat.exists_eq_add_of_le (show 1 ≤ j by omega)
-    have hh := ih (i := n+u) (j := v) (by omega)
-    rw [pow_add A] at hh
-    rw [pow_succ c, pow_add A, pow_add B, pow_one, mul_mul_mul_comm _ (A^u)]
-    refine (mul_le_mul_right (mul_le_mul_left h _) _).trans ?_
-    refine le_of_eq_of_le ?_ ((mul_le_mul' hh hC).trans hm)
-    ac_rfl
-
-end
-
-private theorem monomial (x : Fin n → R) (k : Fin n → ℕ) (t : Finset (Fin n)) :
-    ∏ i ∈ t, (x i)^k i ∈ cont x ^ (∑ i ∈ t, k i) := by
-  induction t using Finset.induction_on with
-  | empty =>
-    rw [Finset.prod_empty, Finset.sum_empty, pow_zero]
-    exact Submodule.one_le.mp le_rfl
-  | @insert i t h ih =>
-    rw [Finset.prod_insert h, Finset.sum_insert h, pow_add]
-    exact mul_mem_mul (pow_mem_pow _ (elt _ _) _) ih
-
-/-- If a subring contains the input coordinates and all coefficients
-of their convolution paid at a bonus factor `r`, it contains each
-monomial with many copies of that bonus. -/
+/-- A fixed loss suffices for the limiting Segre bound. Pick a multiplicity
+`t` absent from the two lists and take the first exponent above `t` in each.
+Every other term of the same convolution coefficient then increases some
+exponent below `t`, so its total exponential weight is smaller. -/
 public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
     (hx : ∀ i, x i ∈ D) (r : R) (hc : ∀ i : Fin (2*n-1), r * coeff x i ∈ D)
     (k : Bool × Fin n → ℕ) {d : ℕ}
-    (hd : d ≤ min ((∑ i, k (false,i))-n) (∑ i, k (true,i))) :
+    (hd : d ≤ min (∑ i, k (false,i)) (∑ i, k (true,i)) - n*(2*n)) :
     r^d * ∏ i, (x i)^k i ∈ D := by
-  let f (b : Bool) (i : Fin n) := x (b, i)
-  let D' := AddSubgroup.toIntSubmodule D.toAddSubgroup
-  have hA (b) : cont (f b) ≤ D' := cont_le fun i => hx (b, i)
-  have hC : (ℤ ∙ r) * cont (coeff x) ≤ D' := by
-    rw [cont, span_mul_span, span_le]
-    rintro t ⟨s, hs, _, ⟨i,rfl⟩, rfl⟩
-    have hs' : s = r := hs
-    subst s
-    change r * coeff x i ∈ D
-    rcases lt_or_ge i (2*n-1) with hi | hi
-    · exact hc ⟨i,hi⟩
-    · rw [coeff_of_ge _ hi, mul_zero]
-      exact D.zero_mem
-  rw [Fintype.prod_prod_type, Fintype.prod_bool, mul_comm (∏ i, _)]
-  apply extract_all (extract (f false) (f true)) (hA _) (hA _) hC
-      (Submodule.one_le.mpr D.one_mem)
-      (Submodule.mul_le.mpr fun _ ha _ hb => D.mul_mem ha hb) hd
-  exact mul_mem_mul (pow_mem_pow _ (mem_span_singleton_self _) _)
-    (mul_mem_mul (monomial _ _ _) (monomial _ _ _))
+  induction d generalizing k with
+  | zero => simpa using D.prod_mem fun i (_ : i ∈ univ) => D.pow_mem (hx i) (k i)
+  | succ d ih =>
+  let w (z : ℕ) := 3^(2*n+1-z)
+  let pen (u : Bool × Fin n → ℕ) := ∑ b, ∑ i, w (u (b,i))
+  induction k using (measure pen).wf.induction with
+  | h k rec =>
+  obtain ⟨t, ht, gap⟩ := exists_mem_notMem_of_card_lt_card
+    (show #(univ.image k) < #(range (2*n+1)) from card_image_le.trans_lt (by simp))
+  simp only [mem_range, mem_image, mem_univ, true_and, not_exists] at ht gap
+  have large (b : Bool) : (univ.filter fun i : Fin n => t < k (b,i)).Nonempty := by
+    simp only [Finset.Nonempty,mem_filter,mem_univ,true_and]
+    by_contra! h
+    have hle : (∑ i, k (b,i)) ≤ n*(2*n) := by
+      simpa using sum_le_sum (s := univ) fun i _ => (h i).trans (Nat.lt_succ_iff.mp ht)
+    cases b <;> omega
+  choose a ha hmin using fun b => exists_min_image _ id (large b)
+  simp only [mem_filter, mem_univ, true_and, id_eq] at ha hmin
+  let u (p : Bool × Fin n) := k p - if p.2 = a p.1 then 1 else 0
+  let bump (c : Bool → Fin n) (p : Bool × Fin n) := u p + if p.2 = c p.1 then 1 else 0
+  have hk : bump a = k := by
+    ext ⟨b,i⟩
+    have := ha b
+    simp only [bump,u]
+    split <;> grind
+  have total c b : ∑ i, bump c (b,i) = (∑ i, u (b,i))+1 := by
+    simp [bump, sum_add_distrib]
+  rw [← hk, total, total] at hd
+  have hbase := ih u (by omega)
+  -- Adding one copy drops the weight by L. The two selected drops
+  -- together are smaller than the drop from any earlier index.
+  let L p := w (u p) - w (u p + 1)
+  have drop c : pen (bump c) + ∑ b, L (b,c b) = pen u := by
+    unfold pen
+    rw [← sum_add_distrib]
+    refine sum_congr rfl fun b _ => ?_
+    have eq : L (b,c b) = ∑ i, if i = c b then L (b,i) else 0 := by simp
+    rw [eq, ← sum_add_distrib]
+    refine sum_congr rfl fun i _ => ?_
+    by_cases h : i = c b
+    · rw [show bump c (b,i) = u (b,i) + 1 by simp [bump,h], ite_eq_left h]
+      exact Nat.add_sub_of_le (show w (u (b,i)+1) ≤ w (u (b,i)) from
+        Nat.pow_le_pow_right (by decide) (by omega))
+    · rw [show bump c (b,i) = u (b,i) by simp [bump,h], ite_eq_right h, add_zero]
+  have big b : L (b,a b) < w t := by
+    have high : t ≤ u (b,a b) := by simp [u]; have := ha b; omega
+    refine lt_of_lt_of_le (b := w (u (b,a b))) (Nat.sub_lt ?_ ?_) ?_
+    · unfold w; positivity
+    · unfold w; positivity
+    · exact Nat.pow_le_pow_right (by decide) (by omega)
+  have small b i (hi : i < a b) : 2*w t ≤ L (b,i) := by
+    have low : u (b,i) < t := by
+      exact lt_of_le_of_lt (Nat.sub_le ..) (lt_of_le_of_ne
+        (not_lt.mp (mt (hmin b i) hi.not_ge)) (gap _))
+    have le : w t ≤ w (u (b,i)+1) := Nat.pow_le_pow_right (by decide) (by omega)
+    unfold L
+    unfold w at le ⊢
+    rw [show 2*n+1-u (b,i) = 2*n+1-(u (b,i)+1)+1 by omega, pow_succ]
+    omega
+  -- Subtract the desired monomial from the paid convolution coefficient.
+  let s := (a false : ℕ) + (a true : ℕ)
+  let z := r^d * ∏ i, (x i)^u i
+  have prod (c : Bool → Fin n) : z * (r * (x (false,c false) * x (true,c true))) =
+      r^(d+1) * ∏ i, (x i)^bump c i := by
+    simp only [bump, pow_add, prod_mul_distrib]
+    simp [Fintype.prod_prod_type, apply_ite, z]
+    ring
+  have hmul : z * (r * coeff x s) ∈ D := D.mul_mem hbase (hc ⟨s, by unfold s; omega⟩)
+  suffices z * (r * coeff x s) - r^(d+1) * ∏ i, (x i)^k i ∈ D by
+    simpa using D.sub_mem hmul this
+  rw [← hk, ← prod]
+  generalize htarg : z * (r * (x (false,a false) * x (true,a true))) = y
+  rw [show y = ∑ i, ∑ j, if i = a false ∧ j = a true then y else 0 by
+    simp [ite_and]]
+  simp only [coeff, mul_sum, ← sum_sub_distrib, mul_ite, mul_zero]
+  refine D.sum_mem fun i _ => D.sum_mem fun j _ => ?_
+  by_cases hij : i = a false ∧ j = a true
+  · obtain ⟨rfl,rfl⟩ := hij
+    simp [s, htarg, D.zero_mem]
+  rw [ite_eq_right hij, sub_zero]
+  split_ifs with hsum
+  · let c (b : Bool) := cond b j i
+    change z * (r * (x (false,c false) * x (true,c true))) ∈ D
+    rw [prod]
+    refine rec (bump c) (show pen (bump c) < pen k from ?_) (by rwa [total,total])
+    have dc := drop c
+    have da := drop a
+    simp [show c false = i from rfl, show c true = j from rfl] at dc da
+    have := add_lt_add (big true) (big false)
+    rw [← hk]
+    unfold s at hsum
+    rcases show i < a false ∨ j < a true by omega with h|h
+    · have := small _ _ h; omega
+    · have := small _ _ h; omega
+  · exact D.zero_mem
 
-end
 end OAI.NumberTheory.Beal.Segre

@@ -1,11 +1,9 @@
-module -- Simplified for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 import Mathlib.Data.Set.Finite.Range
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBRows
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Final
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SoupCalculus
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
-import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # Second cut of the tensor diagonal: assembling the smaller soup
@@ -25,8 +23,7 @@ The second half checks fast local description of this smaller soup;
 we finally deduce phase B.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut
 
@@ -156,9 +153,7 @@ theorem total_worker (m : Multiset E.Row) (w : A.Worker) (c : E.Local) :
     Jobs.total (fun r => E.perWorker r (w, c)) m =
       Jobs.total (fun r => E.check r c) (Jobs.fiber E.tag m w) := by
   simp only [Jobs.total, Jobs.fiber, AddMonoidHom.coe_mk, ZeroHom.coe_mk, sum_filter_post]
-  simp only [perWorker, eq_comm (a := w)]
-  congr 2
-  funext r; split_ifs <;> rfl
+  simp [perWorker, eq_comm]
 
 private theorem roots_fiber (m : Multiset E.Row) (w : A.Worker) :
     E.roots (Jobs.fiber E.tag m w) ≤ Jobs.total (fun r => E.perKey r w.1) m := by
@@ -407,9 +402,7 @@ private theorem tax_emits :
   · rintro r (_ | d)
     · change (E.unitCharge r).natAbs ≤ _
       unfold unitCharge
-      split
-      · exact Nat.one_le_pow _ _ (by decide)
-      · exact Nat.zero_le _
+      grind
     · exact ((E.mix_fast d (E.C.slope d)).2 r).trans (by diag_bound s)
   · rw [← Nat.card_eq_fintype_card]; diag_bound s [E.small_card]
 
@@ -418,9 +411,7 @@ private theorem tax_emits :
 private theorem key_emits :
     A.data.key.Emits (w s) E.rowCodec.src 1 E.perKey := by
   refine .single E.key_easy (E.any_amount E.root) ?_ le_rfl
-  intro r
-  unfold root
-  split <;> decide
+  grind [root]
 
 private theorem ballot_emits :
     (tiny (Query s)).Emits (w s) E.rowCodec.src (s.B (10^250)) E.ballot := by
@@ -442,9 +433,7 @@ private theorem token_emits :
     ((tiny (Index s)).prod (tiny (Query s))).Emits
       (w s) E.rowCodec.src (s.B (10^250)) E.token := by
   apply (E.ballot_emits.tag ((E.any_tile E.address).mono (s.B_pos _))).congr
-  intro r q
-  unfold token
-  split <;> simp_all
+  simp_all [token]
 
 private theorem check_emits :
     E.localCodec.Emits (w s) E.rowCodec.src (s.B (10^260)) E.check := by
@@ -456,9 +445,7 @@ private theorem worker_emits :
     ((workerCodec A).prod E.localCodec).Emits (w s) E.rowCodec.src (s.B (10^260)) E.perWorker := by
   apply (E.check_emits.tag (u := E.tag)
     ((E.key_easy.prod (E.any_tile Sigma.fst)).mono (s.B_pos _))).congr
-  intro r u
-  unfold perWorker
-  split <;> simp_all
+  simp_all [perWorker]
 
 private theorem charge_emits :
     E.coordCodec.Emits (w s) E.rowCodec.src (budget s) E.output.charge :=
@@ -531,7 +518,6 @@ theorem assemblyStep : CompressionImpliesPhaseB := by
   rintro s hs A small ⟨f⟩
   obtain ⟨E⟩ := hT s hs ⟨A, small, f⟩
   refine ⟨E.output, E.small, E.fast, fun x => ?_⟩
-  rw [E.value_eq]
-  exact E.value_near x
+  simp only [E.value_eq, E.value_near]
 
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Recut

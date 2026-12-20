@@ -1,15 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.NeutralSubstitution.Rule
-public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
-public import OAI.NumberTheory.Beal.Profile.Rules
+public import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 import OAI.NumberTheory.Beal.NeutralSubstitution.Gap
-import OAI.NumberTheory.Beal.NeutralSubstitution.Balance
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
 
 open Real NumberField OAI.NumberTheory.Transcendence.Arith Filter

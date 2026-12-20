@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.PrimeEstimate.Right
 import OAI.NumberTheory.Beal.PrimeEstimate.Disk
@@ -33,8 +33,7 @@ public lemma Large.exp (h : Large L) : 10^24 ≤ Real.exp L :=
 
 public lemma Large.width_pos (h : Large L) : 0 < width L := by
   have := h.pos
-  unfold width
-  positivity
+  simp_all [width]
 
 public lemma Large.width_le (h : Large L) : width L ≤ 1 / 10^9 :=
   one_div_le_one_div_of_le (by norm_num) (le_mul_of_one_le_right (by norm_num) h.one)
@@ -153,10 +152,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
     change ‖(σ : ℂ) - 1‖⁻¹ = _
     rw [← ofReal_one,← ofReal_sub,norm_real,Real.norm_of_nonneg (by linarith)]
     unfold σ width
-    rw [add_sub_cancel_left]
-    have := h.pos
-    field_simp
-    ring
+    grind
   have hp : 0 < σ - ρ.re := by linarith
   have hp' : σ - ρ.re ≤ 1100 * width L := by unfold σ; linarith
   have e : (⟨σ,t⟩ : ℂ) - ρ = ((σ - ρ.re : ℝ) : ℂ) := by apply Complex.ext <;> simp [t]
@@ -172,8 +168,7 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
     field_simp
     norm_num
   have ht₂ : 1/4 ≤ |2*t| := by
-    rw [abs_mul,abs_of_pos (by norm_num : (0:ℝ)<2)]
-    linarith
+    grind
   linarith only [hpos,h₁,h₂,h₃,e₁,hinv,h.one,pole_high σ t ht',pole_high σ _ ht₂]
 
 /-- Logarithmic derivative (with pole subtracted and constant adjusted)

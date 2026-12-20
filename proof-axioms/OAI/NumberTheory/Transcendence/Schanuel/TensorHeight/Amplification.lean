@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Defect
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Comparison
@@ -17,14 +17,14 @@ This proves the height obstruction on all finite sets of sites.
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
 
-open Tensor TensorPrice Cube
+open Tensor TensorPrice Cube Arith
 open scoped Classical
 
 set_option maxHeartbeats 50000
 
 variable {K S B : Type} [Field K]
 
-private lemma bond_sparse [NumberField K] (r : Raw K S)
+private lemma bond_sparse [NumberField K] [Places K] (r : Raw K S)
     (ind : ∀ x, r.val x = 0 ∨ r.val x = 1) {n : ℕ}
     (sp : (Function.support r.val).ncard ≤ 2 ^ n)
     {I : Type*} (P : WeightedPrices K S I) :
@@ -38,14 +38,16 @@ private lemma bond_sparse [NumberField K] (r : Raw K S)
   refine PowerBound.of_fits (L:=r.lay) solid ?_
   intro t
   cases t with
-  | none =>
-    exact fun x => (DyadicBound.of_int (solid x)).mono (by positivity)
-  | some σ =>
+  | inl w =>
+    exact fun x => (w.val.abv_le_one ⟨r.val x,solid x⟩).trans
+      (Real.one_le_rpow (by norm_num) (Nat.cast_nonneg _))
+  | inr σ =>
+    rw [LocalBound.arch_iff]
     rw [Set.ncard_eq_toFinset_card] at sp
     let s := (Function.support r.val).toFinite.toFinset
     calc
-      ∑ x, ‖σ (r.val x)‖ ^ 2
-        = ∑ x ∈ s, ‖σ (r.val x)‖ ^ 2 := by
+      ∑ x, ‖σ.embedding (r.val x)‖ ^ 2
+        = ∑ x ∈ s, ‖σ.embedding (r.val x)‖ ^ 2 := by
           refine (Finset.sum_subset (Finset.subset_univ s) ?_).symm
           intro x _ hx
           simp [s] at hx
@@ -91,9 +93,7 @@ private lemma lower (h : Good w s z L d) (hz : z ≠ 0)
   rcases off with ⟨t, ht, mem, low, _⟩ | ⟨low, _⟩
   · have g := h.lower (q.scale t ht.le) mem
     rw [← grid_price d hz, q.scale_apply] at g
-    apply (mul_le_mul_iff_right₀ ht).mp
-    rw [mul_left_comm]
-    exact (mul_le_mul_of_nonneg_left (by linarith only [low]) (Nat.cast_nonneg _)).trans g
+    nlinarith
   · exact (mul_nonpos_of_nonneg_of_nonpos (Nat.cast_nonneg _)
       (sub_nonpos.mpr low)).trans (q.nonneg _)
 
@@ -111,10 +111,7 @@ private lemma rates {I : Type} [Fintype I] {N J : ℕ}
     _ ≤ t * ((N:ℝ) * J * (t⁻¹ * (N:ℝ)⁻¹ * (x - 20)) +
         2 * (t⁻¹ * (N:ℝ)⁻¹ * (N*J))) := by gcongr
     _ = _ := by
-      rw [show (N:ℝ) * J * (t⁻¹ * (N:ℝ)⁻¹ * (x - 20)) +
-          2 * (t⁻¹ * (N:ℝ)⁻¹ * (N*J)) =
-          t⁻¹ * ((N:ℝ) * (N:ℝ)⁻¹ * (J * (x - 18))) by ring,
-        mul_inv_cancel₀ np.ne', one_mul, mul_inv_cancel_left₀ ht.ne']
+      grind
 
 /-- Upper estimate / budget of an extending price.
 Its pullback is tested on scaffold and placements.
@@ -160,13 +157,11 @@ private lemma upper (h : Good w s z L d)
     refine ⟨fun i x _ => by rw [low, zero_mul, add_zero], ?_⟩
     simp only [zero_mul, mul_zero, add_zero, Finset.sum_const_zero]
     rw [Price.width_pull, Function.comp_id] at yield
-    refine sp.trans ?_
-    rw [mul_comm (w.C:ℝ), mul_assoc]
-    exact mul_le_mul_of_nonneg_left (by linarith only [yield]) jp
+    nlinarith
 
 end Square
 
-variable [NumberField K]
+variable [NumberField K] [Places K]
 variable {H : Price K Plane} {w : Outline H} {s : S → Plane}
   {D C Y : Menu K w.B}
 

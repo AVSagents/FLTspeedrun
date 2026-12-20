@@ -1,13 +1,9 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.Calibration.TreeDefinitions
-import OAI.NumberTheory.Beal.Packet.Laws
 import Mathlib.Tactic.LinearCombination
 
-public section
-noncomputable section
-set_option autoImplicit false
-
+public noncomputable section
 namespace OAI.NumberTheory.Beal.Calibration.Tree
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
@@ -35,8 +31,7 @@ lemma root_gap : -g.r (-10000) ≤ r.gap r.root := by
     (g.n_strictMono.monotone (by decide)) (g.r 11000) (g.r_pos _).le
     (g.r_strictMono.monotone (by decide))
   have hs : (r.data r.root).slots = 0 := by
-    funext a
-    simp [data, Frame.slots]
+    rfl
   rw [SweepData.test, hs, Packet.markers_zero, zero_add]
   refine Eq.trans_le ?_ hx
   simp only [root, Frame.pred_root, denom, Fintype.card_unit, Nat.cast_one]
@@ -231,9 +226,7 @@ theorem upper_exact (hx : r.Chosen l x)
   rw [price_child, ← pred_bridge a hx.toValid, ← mul_add]
   apply mul_le_mul_of_nonneg_left _ (by positivity)
   have h := hx.next _ ⟨_,_, inferInstance, inferInstance, inferInstance, inferInstance, _, hy, rfl⟩
-  rw [gap, sub_le_iff_le_add'] at h
-  rw [add_assoc]
-  exact h
+  grind [gap, sub_le_iff_le_add']
 
 theorem bare_exact (hx : r.Chosen l x) (hm : a.mark = true)
     (hy : r.Valid (l+1) (r.child l x a))

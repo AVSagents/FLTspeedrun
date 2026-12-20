@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Analysis.Normed.Module.Seminorm.Basic
 
@@ -99,14 +99,8 @@ theorem sectorMap_boundary_dist (g : IsGeodesic X) {a b : ℝ → X} {D : Set �
   rw [hsep _ hD] at ha hb
   rcases eq_or_lt_of_le (add_nonneg hu hv) with h | h
   · have hu0 : p.1 = 0 := by linarith
-    have hv0 : p.2 = 0 := by linarith
-    simpa [hu0, hv0] using And.intro ha hb
-  · constructor
-    · rw [ha]
-      field_simp
-    · rw [hb]
-      field_simp
-      ring
+    grind only
+  · grind
 
 /-- Constant-speed paths parametrized by radius take affine parameters to metric fractions. -/
 private theorem radial_fraction {a : ℝ → X} {D : Set ℝ} {A : ℝ}
@@ -160,12 +154,10 @@ theorem sectorMap_affine (g : IsGeodesic X) (hB : SectorBusemann X)
   constructor
   · rw [←hfra.1]
     change dist _ w = dist _ (sectorMap g a b k)
-    rw [hval.1]
-    linarith only [hleft, hright, htr]
+    grind only
   · rw [←hfra.2]
     change dist w _ = dist (sectorMap g a b k) _
-    rw [hval.2]
-    linarith only [hleft, hright, htr]
+    grind
 
 /-- Restrictions of the sector map to the two coordinate axes. -/
 theorem sectorMap_axes (g : IsGeodesic X) {a b : ℝ → X} {D : Set ℝ} {c r : ℝ}
@@ -173,9 +165,7 @@ theorem sectorMap_axes (g : IsGeodesic X) {a b : ℝ → X} {D : Set ℝ} {c r :
     sectorMap g a b (r,0) = a r ∧ sectorMap g a b (0,r) = b r := by
   have h₁ := (sectorMap_boundary_dist g hsep (p := (r,0)) ⟨hr, le_rfl, by simpa⟩).1
   have h₂ := (sectorMap_boundary_dist g hsep (p := (0,r)) ⟨le_rfl, hr, by simpa⟩).2
-  constructor
-  · exact (dist_eq_zero.mp (by simpa using h₁)).symm
-  · exact dist_eq_zero.mp (by simpa using h₂)
+  simp_all
 
 end
 
@@ -321,8 +311,7 @@ theorem sectorDomain_Icc_interior_nonempty {R : ℝ} (hR : 0 < R) :
     obtain ⟨⟨hx,hx'⟩,hy,hy'⟩ := hp
     exact ⟨hx.le, hy.le, add_nonneg hx.le hy.le, by linarith⟩
   refine ⟨(R/4,R/4), interior_maximal hsub hU ?_⟩
-  have hquarter : R/4 ∈ Ioo 0 (R/2) := ⟨by linarith, by linarith⟩
-  exact ⟨hquarter, hquarter⟩
+  grind
 
 variable {X : Type*} [MetricSpace X]
 

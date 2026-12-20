@@ -1,9 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import Mathlib.Algebra.Ring.Hom.Defs
 public import Mathlib.Basic.Finite.Prod
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Profile
 

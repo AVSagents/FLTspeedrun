@@ -1,6 +1,6 @@
-module -- Adapted from OpenAI for ShortFLT5.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskWindow
+public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarProject
 
 /-!
@@ -92,10 +92,7 @@ def Inside {n : ℕ} (w : Window b n) (s : Dart w.V → Socket K) : Prop :=
 /-- Case analysis on a dart. -/
 theorem dart_cases {n : ℕ} (w : Window b n) {P : Dart w.V → Prop}
     (hs : ∀ i, P (w.stub i)) (ho : ∀ d, d ∉ Set.range w.stub → P d) (d) : P d := by
-  by_cases h : d ∈ Set.range w.stub
-  · obtain ⟨_,rfl⟩ := h
-    exact hs _
-  · exact ho d h
+  grind
 
 theorem flip_out {n : ℕ} (w : Window b n) {d : Dart w.V}
     (hd : d ∉ Set.range w.stub) : w.G.flip d ∉ Set.range w.stub := by
@@ -205,11 +202,7 @@ theorem socket_unique (t : T) (d : Dart (w t).V) (hd : d ∉ Set.range (w t).stu
     (r : Vert w) (p : Port)
     (h : sock w edge r p = socket w edge t d) :
     r = ⟨t,d.1⟩ ∧ p = d.2 := by
-  rw [socket, dite_eq_right hd, sock, socket] at h
-  split at h
-  · simp [external] at h
-  · have he := Sum.inl.inj (congrArg Prod.fst h)
-    exact ⟨congrArg Prod.fst he, congrArg Prod.snd he⟩
+  grind [socket, sock, external]
 
 theorem count_eq [DecidableEq (Vert w)] {m : Multiset (Vert w)}
     (h : Bal (sock w edge) m) (t : T) (v v' : (w t).V) :
@@ -320,9 +313,7 @@ theorem balanced [Finite I] :
 
 theorem injective_present (hf : Injective f) : Injective (present w f) := by
   rintro ⟨i,x⟩ ⟨j,y⟩ h
-  have : i = j := hf (congrArg Sigma.fst h)
-  subst j
-  simpa [present] using h
+  grind
 
 theorem injective_sock (hf : Injective f) (hs : Injective (stubs edge f)) :
     Injective (onPorts (sock w edge) (present w f)) := by
@@ -469,18 +460,15 @@ theorem terms_bind (m : Multiset X) (f : X → Multiset L.R) :
 
 theorem exposes_bind (m : Multiset X) (f : X → Multiset L.R) :
     L.Exposes x (m.bind f) ↔ ∀ i ∈ m, L.Exposes x (f i) := by
-  simp only [Exposes, Multiset.mem_bind]
-  grind
+  grind [Exposes, Multiset.mem_bind]
 
 theorem mass_bind (q : ℕ) (m : Multiset X) (f : X → Multiset L.R) :
     L.mass q (m.bind f) = (m.map (fun x => L.mass q (f x))).sum := by
-  rw [mass, Multiset.map_bind, Multiset.sum_bind]
-  rfl
+  simp [mass, Multiset.map_bind, Multiset.sum_bind]
 
 theorem cost_bind (m : Multiset X) (f : X → Multiset L.R) :
     L.cost (m.bind f) = (m.map (fun x => L.cost (f x))).sum := by
-  rw [cost, Multiset.map_bind, Multiset.sum_bind]
-  rfl
+  simp [cost, Multiset.map_bind, Multiset.sum_bind]
 
 theorem card_le_mass {q : ℕ} (hq : 0 < q) (m : Multiset L.R) :
     m.card ≤ L.mass q m := by
@@ -488,8 +476,7 @@ theorem card_le_mass {q : ℕ} (hq : 0 < q) (m : Multiset L.R) :
   induction m using Multiset.induction_on with
   | empty => simp
   | cons x m ih =>
-    rw [Multiset.card_cons, Multiset.map_cons, Multiset.sum_cons, add_comm]
-    exact Nat.add_le_add (Nat.one_le_pow _ _ hq) ih
+    grind [Multiset.card_cons, Multiset.map_cons, Multiset.sum_cons, add_comm, Nat.add_le_add]
 
 end Knit
 
@@ -507,8 +494,7 @@ theorem finite_card_list [Finite X] {f : Y → List X} (hf : Injective f)
     refine List.ext_getElem? fun i => ?_
     by_cases he : i < n
     · exact congrFun h ⟨i,he⟩
-    · simp [List.getElem?_eq_none ((hn y).trans (not_lt.mp he)),
-        List.getElem?_eq_none ((hn z).trans (not_lt.mp he))]
+    · grind
   exact ⟨Finite.of_injective _ hi, by simpa [Nat.card_fun] using Nat.card_le_card_of_injective _ hi⟩
 
 theorem finite_card_soup [Finite X] {f : Y → Multiset X} (hf : Injective f)
@@ -530,9 +516,7 @@ private theorem read_list {a b : List X} {c d : List (Option X)}
     cases b with
     | nil => simp at h
     | cons y b =>
-      simp at h
-      obtain ⟨rfl,h⟩ := h
-      simpa using ih h
+      grind
 
 theorem card_lists [Fintype I] [Finite X] {f : Y → I → List X} (hf : Injective f)
     {n : ℕ} (hn : ∀ y, ∑ i, (f y i).length ≤ n) :

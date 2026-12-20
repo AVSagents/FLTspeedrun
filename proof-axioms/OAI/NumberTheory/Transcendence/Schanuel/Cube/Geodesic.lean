@@ -1,11 +1,11 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Extension
 public import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Comparison
 public import OAI.NumberTheory.Transcendence.Schanuel.CAT.Basic
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Split
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Schanuel.Cube.Geodesic
 
@@ -14,33 +14,12 @@ open scoped Classical unitInterval
 
 variable {K S T : Type} [Field K]
 
-/-- A subset of the laws for a fixed field. -/
-class Geometry (K : Type) [Field K] : Prop where
-  wirelaws {S : Type} (p : Price K S) : WireLaws p.d
-
-lemma geometry [Laws] (e : K →+* ℂ) : Geometry K where
-  wirelaws := Laws.wirelaws e
-
 lemma pull_id (p : Price K S) : p.pull id = p := by
   ext; rw [Price.pull_apply, Obj.map_id]
 
 lemma dist_pull (p : Price K T) (f : S → T) :
     (p.pull f).d = Distance.pull p.d f :=
   funext fun a => funext fun b => Price.d_pull _ _ a b
-
-lemma lift_obj {A : Type} [Nonempty A] (x : Obj K S) (e : A → S)
-    (h : x.supp ⊆ range e) : ∃ y : Obj K A, Obj.map e y = x := by
-  use Obj.map (Function.invFun e) x
-  rw [Obj.map_map, Obj.map_congr (f := e ∘ Function.invFun e) (g := id)
-      (fun _ hi => Function.invFun_eq (h hi)), Obj.map_id]
-
-lemma finite_source [Nonempty S] (x : Obj K S) :
-    ∃ (A : Type) (_ : Finite A) (_ : Nonempty A) (e : A → S) (y : Obj K A), Obj.map e y = x := by
-  let a := Classical.arbitrary S
-  let s := insert a x.supp
-  have : Nonempty s := ⟨⟨a, mem_insert ..⟩⟩
-  exact ⟨s, x.finite_supp.insert _, this, Subtype.val,
-    lift_obj x _ (fun _ hi => ⟨⟨_, Or.inr hi⟩, rfl⟩)⟩
 
 /-- The distance map is proper even on infinite site sets. -/
 theorem proper : IsProperMap (Price.d : Price K S → Distance S) := by
@@ -50,8 +29,6 @@ theorem proper : IsProperMap (Price.d : Price K S → Distance S) := by
   obtain ⟨p,hp⟩ := Price.ultralimit (fun a b => d a b + 1) id F fun a b =>
     tendsto_pi_nhds.mp (tendsto_pi_nhds.mp hd a) b (ge_mem_nhds (lt_add_one _))
   exact ⟨p, tendsto_id'.mp hp⟩
-
-variable [Geometry K]
 
 /-- Stretch, with incidence conclusion. -/
 theorem stretch [Finite S] [Nonempty S] [Finite T] [Nonempty T]
@@ -69,11 +46,9 @@ theorem stretch [Finite S] [Nonempty S] [Finite T] [Nonempty T]
   have a := d (i (f z)) z
   have b := d z (i (g z))
   have e : q.d (i (f z)) (i (g z)) = p.d (f z) (g z) := by rw [← Price.d_pull, eq]
-  rw [hf, hg, (Geometry.wirelaws p).self] at a b
-  have c := (Geometry.wirelaws q).triangle (i (f z)) z (i (g z))
-  unfold Between
-  rw [e] at c ⊢
-  constructor <;> linarith only [a, b, c]
+  rw [hf, hg, p.wirelaws.self] at a b
+  have c := q.wirelaws.triangle (i (f z)) z (i (g z))
+  grind [Between]
 
 theorem addSite [Finite S] [Nonempty S] (p : Price K S) (a b : S)
     {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1) :
@@ -81,7 +56,7 @@ theorem addSite [Finite S] [Nonempty S] (p : Price K S) (a b : S)
   let ⟨q, e, _, h⟩ := stretch p some (·.getD a) (·.getD b) (fun _ => rfl) (fun _ => rfl) ht
   ⟨q, e, h none⟩
 
-def family (K : Type) [Field K] [Geometry K] : Family where
+def family (K : Type) [Field K] : Family where
   good {S} _ _ d := ∃ p : Price K S, p.d = d
   closed _ _ _ := proper.isClosed_range
   pull := by
@@ -93,7 +68,7 @@ def family (K : Type) [Field K] [Geometry K] : Family where
     obtain ⟨q, e, h⟩ := addSite p a b ht
     exact ⟨q.d, ⟨q, rfl⟩, by rw [← dist_pull, e], h⟩
   laws := by
-    rintro _ _ _ _ ⟨p, rfl⟩; exact Geometry.wirelaws p
+    rintro _ _ _ _ ⟨p, rfl⟩; exact p.wirelaws
 
 /-! ### Compactness construction of geodesic hulls
 
@@ -115,7 +90,6 @@ def request (K : Type) [Field K] : Term S → Set (Price K (Term S))
   | .leaf _ => univ
   | .join a b t => {q | Between q.d a b (join a b t) t}
 
-omit [Geometry K] in
 lemma closed_request (v : Term S) : IsClosed (request K v) := by
   cases v with
   | leaf => exact isClosed_univ
@@ -196,7 +170,6 @@ private lemma terms [Finite S] [Nonempty S] (p : Price K S) :
     exact ⟨_, ⟨fun x y => (q.d_pull f x y).le.trans (hq ..), he⟩, mem_iInter₂.mpr req⟩
   exact ⟨r, hr, mem_iInter.mp h⟩
 
-omit [Geometry K] in
 private lemma pull_le (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0)
     (x : Obj K S) : p.pull f x ≤ p.pull g x := by
   obtain ⟨r, rfl⟩ := x.exists_rep
@@ -205,13 +178,13 @@ private lemma pull_le (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i
 lemma pull_eq (p : Price K T) (f g : S → T) (h : ∀ i, p.d (f i) (g i) = 0) :
     p.pull f = p.pull g :=
   Price.ext fun x => (pull_le p f g h x).antisymm (pull_le _ _ _
-    (fun i => ((Geometry.wirelaws p).comm ..).trans (h i)) _)
+    (fun i => (p.wirelaws.comm ..).trans (h i)) _)
 
 private lemma segments [Finite S] [Nonempty S] (p : Price K S) :
     ∃ (X : Type) (_ : MetricSpace X) (q : Price K X) (f : S → X),
       q.d = dist ∧ q.pull f = p ∧ ∀ (a b : X) (t : I), ∃ z, Between dist a b z t := by
   obtain ⟨q, he, req⟩ := terms p
-  let := (Geometry.wirelaws q).space
+  let := q.wirelaws.space
   let X := SeparationQuotient (Term S)
   let π : Term S → X := SeparationQuotient.mk
   choose g hg using (show Function.Surjective π from SeparationQuotient.surjective_mk)
@@ -253,7 +226,7 @@ theorem plane [Finite S] [Nonempty S] (p : Price K S) (h : NonTree p.d) :
 
 lemma space_of_segments [MetricSpace S] (p : Price K S) (e : p.d = dist)
     (h : ∀ (a b : S) (t : I), ∃ c, Between dist a b c t) : CAT.Space S where
-  wires := e ▸ Geometry.wirelaws p
+  wires := e ▸ p.wirelaws
   segment a b t := by
     obtain ⟨c, hc⟩ := h a b t
     refine ⟨c, hc, fun z => ?_⟩
@@ -273,39 +246,16 @@ theorem realize [Finite S] [Nonempty S] (p : Price K S) :
 
 /-! ### Joint convexity of price -/
 
-private lemma joint_finite [Finite S] [Finite T] [Nonempty T]
-    (p : Price K T) (a b c : S → T) {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1)
-    (hb : ∀ i, Between p.d (a i) (b i) (c i) t) (x : Obj K S) :
-    p.pull c x ≤ (1-t)*p.pull a x + t*p.pull b x := by
-  obtain ⟨q, rfl, h, h'⟩ := stretch p Sum.inl (Sum.elim id a) (Sum.elim id b)
-    (fun _ => rfl) (fun _ => rfl) ht
-  have laws := Geometry.wirelaws q
-  have eq : q.pull (Sum.inl ∘ c) = q.pull Sum.inr := by
-    apply pull_eq
-    intro i
-    have bet : Between q.d (.inl (a i)) (.inl (b i)) (.inl (c i)) t := by
-      simpa only [Between, Price.d_pull] using hb i
-    have bet' : Between q.d (.inl (a i)) (.inl (b i)) (.inr i) t := h' (.inr i)
-    exact le_antisymm
-      ((laws.convex _ _ _ _ _ _ _ ht bet bet').trans (by simp [laws.self]))
-      (q.d_nonneg ..)
-  rw [← Price.pull_comp, eq]
-  specialize h (Obj.map Sum.inr x)
-  rw [Obj.map_map, Obj.map_map] at h
-  exact h
-
 theorem joint (p : Price K T) (a b c : S → T) {t : ℝ} (ht : t ∈ Icc (0:ℝ) 1)
     (hb : ∀ i, Between p.d (a i) (b i) (c i) t) (x : Obj K S) :
     p.pull c x ≤ (1-t)*p.pull a x + t*p.pull b x := by
-  rcases isEmpty_or_nonempty S with he|hne
-  · rw [Subsingleton.elim a c, Subsingleton.elim b c]
-    exact le_of_eq (by ring)
-  obtain ⟨A, _, _, e, y, rfl⟩ := finite_source x
-  let f := Sum.elim (a ∘ e) (Sum.elim (b ∘ e) (c ∘ e))
-  have h := joint_finite (p.pull f) Sum.inl (Sum.inr ∘ Sum.inl) (Sum.inr ∘ Sum.inr)
-    ht (fun i => by simp only [Between, Price.d_pull]; exact hb (e i)) y
-  simp only [Price.pull_apply, Obj.map_map] at h ⊢
-  exact h
+  obtain ⟨r,rfl⟩ := x.exists_rep
+  have h := p.asPrice.real_between r.lay r.val a b c ht (by
+    intro i _
+    simp only [p.overhead_pair]
+    exact hb i)
+  rw [p.real_map, p.real_map, p.real_map, ← mul_assoc, ← mul_assoc, ← add_mul] at h
+  exact le_of_mul_le_mul_right h (Real.log_pos (by norm_num))
 
 theorem chord [MetricSpace T] [CAT.Space T] (p : Price K T) (e : p.d = dist)
     (a b : S → T) (t : I) (x : Obj K S) :

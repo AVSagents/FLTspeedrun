@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 /-
 Compare Mathlib.Dynamics.Circle.RotationNumber.TranslationNumber.
 Boilerplate for sup_apply and inf_apply.
@@ -10,10 +10,7 @@ Authors: Yury Kudryashov
 
 public import OAI.NumberTheory.Beal.JetBounds.Frame
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open Profile MeasureTheory Filter
 
@@ -390,9 +387,7 @@ theorem reflect (h : g.On D) {E : ℝ} (hE : 0 < E) :
   change rect b D u x = (_ - a / _) * (r x - a * g x) + a / _ * g x
   by_cases hd : x ∈ D
   · rw [hk.of_mem hd, hr.of_mem hd]
-    unfold u
-    field_simp
-    ring
+    grind
   · simp [hk.onBand hd, hr.onBand hd, h hd]
 
 end Strip

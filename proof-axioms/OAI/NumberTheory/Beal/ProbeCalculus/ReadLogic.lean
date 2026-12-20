@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.SaturationSupplies
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 
@@ -138,8 +137,7 @@ theorem sees_finset_sup {κ : Type*} {d : Finset κ} {R : κ → Read L A} :
   induction d using Finset.induction with
   | empty => simp
   | @insert j d hj ih =>
-    rw [Finset.sup_insert,sees_sup,ih,Finset.forall_mem_insert]
-    exact and_left_comm
+    simpa only [Finset.sup_insert,sees_sup,ih,Finset.forall_mem_insert] using and_left_comm
 
 end World
 
@@ -305,8 +303,7 @@ theorem cost_nonneg (R : Read L A) : 0 ≤ R.cost :=
 theorem le_iff_ub_zero : R ≤ S ↔ R.UB S 0 := by
   constructor
   · intro h D _ _ Γ x hx
-    rw [add_zero]
-    exact Ctx.eval_mono hx h
+    simp_all [add_zero, Ctx.eval_mono]
   · intro h
     apply le_of_eval
     intro D _ _ Γ x hx k

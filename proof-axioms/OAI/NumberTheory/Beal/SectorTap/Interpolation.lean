@@ -1,9 +1,8 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.SectorTap.Basic
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus.Read
 
@@ -45,10 +44,7 @@ theorem interp_read_focus_shift (P : Probe L J Y) {a b c : Plane}
   rw [read_shift_focus hf hle, read_shift_focus hf hle, read_shift_focus hf hle] at k
   · exact k
   all_goals
-    intro r hr
-    obtain ⟨ha,hb,hc⟩ := hm r hr
-    rw [temp_add, temp_up]
-    linarith
+    simp_all [temp_add, temp_up]
 
 theorem interp_read_mask {a b c : Plane}
     (h : c = (1 - t) • a + t • b) :

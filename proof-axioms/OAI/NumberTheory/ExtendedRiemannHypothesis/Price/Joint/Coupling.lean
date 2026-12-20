@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Analysis.SpecificLimits.Basic
 
@@ -51,8 +51,7 @@ end
 
 lemma Between.swap (dsymm : ∀ x y, d x y = d y x) (h : Between d a b x t) :
     Between d b a x (1 - t) := by
-  rw [Between, dsymm b x, dsymm x a, dsymm b a, sub_sub_cancel]
-  exact ⟨h.2, h.1⟩
+  simp_all [Between, sub_sub_cancel]
 
 variable {F : ((M → S) → ℝ) → Prop} {f g : (M → S) → ℝ} {i : M} {z : M → S}
 variable (splitter : Splits d F) (dself : ∀ x, d x x = 0) (dsymm : ∀ x y, d x y = d y x)
@@ -111,8 +110,7 @@ public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1)
   | empty =>
     have hp : p = z := funext fun i => (hstatic i (by simp)).1
     have hq : q = z := funext fun i => (hstatic i (by simp)).2
-    rw [hp, hq]
-    exact le_of_eq (by ring)
+    grind only
   | @insert i s _ ih =>
     let u := fun n : ℕ => (1 - t) * t * (1 / 2 : ℝ) ^ n
     let avg := fun (r : ℝ) (f : (M → S) → ℝ) =>
@@ -134,10 +132,7 @@ public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1)
           by_cases h : j = i
           · simp [Between, h, dself]
           · simpa only [update_of_ne h] using hz j
-        · intro j hj
-          by_cases h : j = i
-          · simp [h]
-          · simpa only [update_of_ne h] using hstatic j (by simp [h, hj])
+        · grind
       have rp := rest (p i)
       have rq := rest (q i)
       rw [update_eq_self] at rp rq

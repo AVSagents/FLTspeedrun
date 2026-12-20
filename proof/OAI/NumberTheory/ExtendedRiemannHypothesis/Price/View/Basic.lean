@@ -1,4 +1,4 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
 
@@ -58,8 +58,7 @@ theorem Has.copy_le (h : V.Has s f) : copy s f ≤ V :=
 theorem copies_eq_sup (t : Finset S) (f : X → A) :
     copies t f = t.sup (copy · f) := by
   ext s
-  simp only [rel_copies, rel_finset_sup, rel_copy]
-  exact ⟨fun h _ hs e => h (e ▸ hs), fun h hs => h s hs rfl⟩
+  grind [rel_copies, rel_finset_sup, rel_copy]
 
 @[simp]
 theorem copies_empty (f : X → A) : copies (∅ : Finset S) f = ⊥ := by
@@ -104,8 +103,7 @@ theorem map_join [Finite I] (V : I → View S X) (p : S → S') :
 theorem map_finset_sup {J : Type*} (t : Finset J) (V : J → View S X) (p : S → S') :
     (t.sup V).map p = t.sup fun j => (V j).map p := by
   ext
-  simp only [rel_map, rel_finset_sup]
-  exact ⟨fun h _ hj s e => h s e _ hj, fun h s e _ hj => h _ hj s e⟩
+  grind [rel_map, rel_finset_sup]
 
 theorem map_copy (s : S) (f : X → A) (p : S → S') :
     (copy s f).map p = copy (p s) f :=
@@ -133,11 +131,6 @@ theorem map_pow (V : View S X) (n : ℕ) (p : S → S') :
   map_pi _ _
 
 /-! ## Centering -/
-
-section
-variable [Zero S]
-
-end
 
 /-! ## Separation -/
 

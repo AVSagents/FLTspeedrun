@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Expansion
 
@@ -15,7 +15,7 @@ open scoped Classical
 
 set_option maxHeartbeats 50000
 
-variable {K S X Y : Type} [Field K] [NumberField K] [Fintype X] [Fintype Y]
+variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fintype Y]
 
 /-- One tile paying a discounted bill. -/
 structure PriceDefect (p : Price K S) where
@@ -49,13 +49,11 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   refine ⟨⟨_, hn, insert bit (Finset.univ.image F), _, hr, ?_⟩⟩
   intro T I f P scale err nn sl low
   have supp : (L.map f).supp ⊆ Set.range f := by
-    rw [Layout.supp_map]
-    exact Set.image_subset_range _ _
+    simp
   refine PowerBound.binary hv supp hu (fun t => ⟨w t, j t, eq t, fun i =>
     ⟨(h t i).1, fun k live => ?_⟩⟩)
   have width : (P.price k).width f ≤ scale k * p.width id + err k := by
-    refine ((P.price k).width_pull f id).symm.le.trans ?_
-    exact low k bit (Finset.mem_insert_self ..)
+    exact ((P.price k).width_pull f id).symm.le.trans (low k bit (Finset.mem_insert_self ..))
   let x := (Raw.of L (w t i)).obj
   change Obj.map f x ≠ 0 at live
   have lx : x ≠ 0 := fun e => live (by rw [e, map_zero])
@@ -64,7 +62,7 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   rw [sl]
   linarith only [width, mul_le_mul_of_nonneg_left ((h t i).2 lx) (nn k)]
 
-omit [NumberField K] in
+omit [NumberField K] [Places K] in
 private lemma cost_other (e : X → K)
     (h : AtMost p (Raw.of L (v-e)).obj (p (Raw.of L v).obj)) :
     p (Raw.of L e).obj ≤ p (Raw.of L v).obj + p.width id := by
@@ -85,11 +83,11 @@ private lemma cost_other (e : X → K)
 open Filter
 
 /-- Height obstruction on a finite site set. -/
-def FiniteObstruction (K S : Type) [Field K] [NumberField K] (p : Price K S) : Prop :=
+def FiniteObstruction (K S : Type) [Field K] [NumberField K] [Places K] (p : Price K S) : Prop :=
   ∀ {X} [Fintype X] (L : Layout S X) (v : X → K),
     v ≠ 0 → IntegralEntries v →
     ∀ (a : LocalIndex K → ℝ), tax a < 0 → ∀ δ : ℝ, 0 < δ →
-      ¬ ∀ᶠ n : ℕ in atTop, ∀ t, ∃ e, LocalBound t e (n * a t) ∧
+      ¬ ∃ᶠ n : ℕ in atTop, ∀ t, ∃ e, LocalBound t e (n * a t) ∧
         AtMost p (Raw.of (L.pow n) (tpow v n - e)).obj
           (n * (p (Raw.of L v).obj - δ))
 
@@ -99,6 +97,7 @@ lemma eventually_large {c : ℝ} (hc : 0 < c) (a : ℝ) :
     (eventually_ge_atTop (a / c))] with _ hn
   exact (div_le_iff₀ hc).mp hn
 
+omit [Fintype X] in
 private theorem fits_shift (hv : IntegralEntries v) (a : LocalIndex K → ℝ) :
     ∃ C : ℕ, (0:ℝ) < C ∧ ∀ t, LocalBound t v (a t + C) := by
   obtain ⟨b, hb⟩ := hv.fits
@@ -116,7 +115,7 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
   have hr : 0 < r := div_pos (half_pos hd) hc
   have rC : r * C = δ / 2 := div_mul_cancel₀ _ hc.ne'
   obtain ⟨M, hM⟩ := (eventually_large hr (20 + 2 * p.width id)).exists
-  obtain ⟨n, choose, taxroom, room⟩ := (fail.and
+  obtain ⟨n, choose, taxroom, room⟩ := (fail.and_eventually
     ((eventually_large (neg_pos.mpr ha) (M+3)).and
     (eventually_large (half_pos hd) (20 + p.width id)))).exists
   have block : (Raw.of (L.pow n) (tpow v n)).obj = (Raw.of L v).obj ^ n :=
@@ -151,10 +150,8 @@ theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction 
     refine ⟨?_, low.mono ?_⟩
     · rw [sub_eq_add_neg (tpow v n)]
       refine (((fit t).pow n).add (he.neg.mono ?_)).mono ?_
-      · exact mul_le_mul_of_nonneg_left (le_add_of_nonneg_right hc.le)
-          (Nat.cast_nonneg _)
-      · unfold u
-        linarith only [Nat.cast_nonneg (α:=ℝ) M]
+      · simp [mul_le_mul_of_nonneg_left]
+      · grind
     · rw [block, p.pow, mul_left_comm r, rC]
       linarith only [room]
 

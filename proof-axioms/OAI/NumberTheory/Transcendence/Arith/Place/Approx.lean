@@ -1,4 +1,4 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Arith.Place.Padic
 public import Mathlib.RingTheory.FractionalIdeal.Norm
@@ -11,8 +11,7 @@ public import Mathlib.RingTheory.DedekindDomain.Factorization
   absolute norm.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 
 open NumberField Function Filter
@@ -39,21 +38,6 @@ lemma crt {s : Set (FinPlace K)} (hs : s.Finite)
     (fun _ _ _ _ h e => h (HeightOneSpectrum.ext e)) (fun v => a v)
   refine ⟨b, fun v hv => ?_⟩
   exact ((v.mem_pow_iff _ _).mp (hb v (hs.mem_toFinset.mpr hv))).trans_lt (hn v hv)
-
-lemma integral_cutoff {s : Set (FinPlace K)} (hs : s.Finite)
-    {ε : FinPlace K → ℝ} (hε : ∀ v ∈ s, 0 < ε v)
-    {R : FinPlace K → ℝ} (hR : ∀ v, 0 < R v) (hR' : ∀ᶠ v in cofinite, 1 ≤ R v) :
-    ∃ b : 𝓞 K, (∀ v ∈ s, v.abv ((b:K) - 1) < ε v) ∧
-      ∀ v ∉ s, v.abv (b:K) ≤ R v := by
-  let e v := if v ∈ s then ε v else R v
-  obtain ⟨b,hb⟩ := crt (hs.union (eventually_cofinite.mp hR'))
-    (fun v => if v ∈ s then 1 else 0) (ε := e)
-    (by intro v _; dsimp [e]; split; exact hε v ‹_›; exact hR v)
-  refine ⟨b, fun v hv => ?_, fun v hv => ?_⟩
-  · simpa [e, hv] using hb v (Or.inl hv)
-  · by_cases h : 1 ≤ R v
-    · exact (v.abv_le_one b).trans h
-    simpa [e, hv] using (hb v (Or.inr h)).le
 
 /-- Approximate a finitely supported family at every finite place. Clear a
 common denominator and apply the Chinese remainder theorem once. -/
@@ -139,8 +123,7 @@ lemma exists_fracIdeal {R : FinPlace K → ℝ} (hR : HasFiniteSupport R)
     have h := count_mono K v (J := I) (spanSingleton_ne_zero_iff.mpr hx')
       (spanSingleton_le_iff_mem.mpr hx)
     rw [show count K v I = n v from count_finprod K v n hf] at h
-    rw [v.abv_principal hx', ← hn]
-    exact zpow_right_mono₀ v.one_lt_step.le (neg_le_neg h)
+    simpa only [v.abv_principal hx', ← hn] using zpow_right_mono₀ v.one_lt_step.le (neg_le_neg h)
   · let g : FracIdeal K →*₀ ℝ := (Rat.castHom ℝ).toMonoidWithZeroHom.comp absNorm
     have hg (v : FinPlace K) : g (f v) = (exp (R v))⁻¹ ^ v.deg := by
       change (absNorm ((v.asIdeal : FracIdeal K) ^ n v) : ℝ) = _

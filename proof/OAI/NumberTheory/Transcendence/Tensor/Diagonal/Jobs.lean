@@ -1,4 +1,4 @@
-module -- Simplified for ShortFLT5, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
@@ -24,8 +24,7 @@ profile (finite set of jobs) and a product of local state spaces,
 while ensuring correctness of multiplicities.
 -/
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
@@ -275,9 +274,7 @@ theorem profile_bound [Finite Key] [Finite Packet]
       obtain ⟨j, a, e⟩ := mem i
       have : j = ⟨⟨k, n, w⟩, hq⟩ := hd _ q.property e.1.symm
       subst j
-      have : i = a := Fin.ext (congrArg (Fin.val (n := b)) e.2.2.1)
-      subst a
-      exact e.2.2.2
+      grind
     rwa [funext eq]
   let target := {m : Multiset R // m.card ≤ t}
   let : Finite target := Multiset.finite_of_cardBound t (fun _ h => h)

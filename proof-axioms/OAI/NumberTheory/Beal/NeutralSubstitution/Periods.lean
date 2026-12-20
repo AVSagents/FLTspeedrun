@@ -1,11 +1,10 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Band
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Spectral
 public import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
 import Mathlib.Analysis.Normed.Group.AddCircle
 import Mathlib.Topology.Algebra.Group.SubmonoidClosure
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OAI.NumberTheory.Beal.NeutralSubstitution
 
@@ -85,10 +84,7 @@ private lemma scale_limit {a : ℝ} (ha : 0 < a) :
     Tendsto (fun t => (∑ p ∈ PrimeEstimate.primes (log (a * exp t)), log p.val) / exp t)
       atTop (𝓝 a) := by
   have hh := ((theta_limit h).comp (Tendsto.const_mul_atTop ha tendsto_exp_atTop)).mul_const a
-  rw [one_mul] at hh
-  refine Tendsto.congr' (.of_forall fun t => ?_) hh
-  simp only [Function.comp_apply]
-  field_simp
+  grind only
 
 lemma denLog_limit (I : Band) {g : ℝ} (hg : 0 < g) (hg' : g < I.len) :
     Tendsto (fun t => denLog I (logBand hg t) / exp t)
@@ -228,8 +224,7 @@ private lemma approx_crt (hpnt : PrimeEstimate.Result) (R : ℝ) (N : ℕ) {ε :
       ring_nf
       simpa using hε.le
     · intro i
-      rw [show ε = 3 * d by unfold d; ring]
-      exact tune (hxy i) (hq' i) hδ hn'
+      simpa only [show ε = 3 * d by unfold d; ring] using tune (hxy i) (hq' i) hδ hn'
 
 /-- If finitely many translates cover a tail, we can find a period
 (log of a large prime) for which every phase is approximated arbitrarily far out. -/
@@ -300,9 +295,6 @@ lemma covering (hpnt : PrimeEstimate.Result) {N : ℕ} (f : Fin N → ℝ)
   rw [Band.mem_iff, logBand_lo, logBand_hi, ← exp_add, ← le_log_iff_exp_le hpos,
     ← log_lt_iff_lt_exp hpos, log_mul (zpow_pos (prime_pos p) _).ne' hu.ne',
     log_zpow, Int.cast_add]
-  rw [abs_le, show i.val = n from rfl] at hj
-  rw [abs_le] at hn'
-  dsimp [d, L] at hj hn'
-  constructor <;> linarith
+  grind
 
 end OAI.NumberTheory.Beal.NeutralSubstitution

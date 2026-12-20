@@ -1,8 +1,7 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Split
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Movement
-import OAI.NumberTheory.Transcendence.Tensor.Flat.Geometry
 
 /-!
 # Joint convexity and translation invariance on the plane

@@ -1,9 +1,7 @@
-module
-public import OAI.NumberTheory.Beal.Cone.Price
-public import OAI.NumberTheory.Beal.Cone.Geometry
+module -- Revised for ShortFLT7, adapted from OpenAI.
+public import OAI.NumberTheory.Beal.Cone.Convexity
 
-public section
-noncomputable section
+public noncomputable section
 
 namespace OAI.NumberTheory.Beal.Cone.Proof
 open Body OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.Tensor
@@ -63,94 +61,61 @@ private def x (u : ℝ) := (1 + max u 0)⁻¹
 
 private theorem xpos (u : ℝ) : 0 < x u := by unfold x; positivity
 
-private theorem xanti : Antitone x :=
-  fun _ _ h => inv_anti₀ (by positivity) (add_le_add le_rfl (max_le_max h le_rfl))
-
 private def high (s u : ℝ) := (s-u) * x u
 private def low (s u : ℝ) := -(s+1) * x u + 1
 
-private theorem hi_eq (s u : ℝ) :
-    high s u = (s+1 + max 0 (-u)) * x u + (-1) := by
-  have he : max 0 (-u) = max u 0 - u := by rw [← max_sub_sub_right]; simp
-  rw [he]
-  have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
-  unfold high; linear_combination -k
-
-private theorem x_bound (u : ℝ) : x u - 1 ≤ -u * x u := by
-  have k := hi_eq 0 u
-  unfold high at k
-  linear_combination -k + mul_nonneg (le_max_left 0 (-u)) (xpos u).le
-
-/-- Antitonicity up to cutoff. -/
-private theorem clipped {f : ℝ → ℝ} (hf : Antitone f) {u v : ℝ} (h : u ≤ v) (c : ℝ) :
-    f v * x v + c ≤ max c (f u * x u + c) := by
-  rcases le_total (f v) 0 with hn|hp
-  · exact le_max_of_le_left (add_le_of_nonpos_left
-      (mul_nonpos_of_nonpos_of_nonneg hn (xpos v).le))
-  · exact le_max_of_le_right (add_le_add
-      (mul_le_mul (hf h) (xanti h) (xpos v).le (hp.trans (hf h))) le_rfl)
-
-private theorem high_le {u v : ℝ} (h : u ≤ v) (s : ℝ) :
-    high s v ≤ max (-1) (high s u) := by
-  rw [hi_eq,hi_eq]
-  exact clipped (f := fun u => s+1 + max 0 (-u))
-    (fun _ _ e => add_le_add le_rfl (max_le_max le_rfl (neg_le_neg e))) h _
-
-private theorem low_le {u v : ℝ} (h : u ≤ v) (s : ℝ) :
-    low s v ≤ max 1 (low s u) :=
-  clipped (f := fun _ => -(s+1)) (fun _ _ _ => le_rfl) h _
-
-private theorem top_up (I : Sector) (s : ℝ) :
-    topTemp I.rear s = max (-1) (max (high s I.hi) (high (-s) (-I.lo))) := by
-  have e (d u : ℝ) : topTemp (Sector.rearSide d u) s = high (d*s) u := by
-    rw [Sector.rearSide,topTemp_pair]
-    simp [temp, show (1 + max u 0)⁻¹ = x u from rfl]
-    rw [max_eq_right (by linarith [x_bound u])]
-    unfold high; ring
-  have hn (d u : ℝ) : (Sector.rearSide d u).Nonempty := Finset.insert_nonempty ..
-  rw [Sector.rear,topTemp_insert ((hn ..).mono Finset.subset_union_left),
-    top_union (hn ..) (hn ..),e,e,temp_up,one_mul,neg_one_mul]
-
-private theorem top_down (I : Sector) (s : ℝ) :
+/-- Moving a boundary inwards raises the upper support and lowers the lower one.
+Compute both at once, relative to the fixed vertex at height −1. -/
+private theorem top_both (I : Sector) (s : ℝ) :
+    topTemp I.rear s = max (-1) (max (high s I.hi) (high (-s) (-I.lo))) ∧
     topTemp (I.rear.image (-·)) s = max 1 (max (low s I.hi) (low (-s) (-I.lo))) := by
-  have e (d u : ℝ) : topTemp ((Sector.rearSide d u).image (-·)) s = low (d*s) u := by
-    rw [Sector.rearSide,Finset.image_insert,Finset.image_singleton,topTemp_pair,temp_neg,temp_neg]
-    simp [temp, show (1 + max u 0)⁻¹ = x u from rfl]
-    rw [max_eq_left (by linarith [x_bound u])]
-    unfold low; ring
-  have hn (d u : ℝ) : ((Sector.rearSide d u).image (-·)).Nonempty :=
-    Finset.Nonempty.image (Finset.insert_nonempty ..) _
-  rw [Sector.rear, Finset.image_insert, Finset.image_union,
-    topTemp_insert ((hn ..).mono Finset.subset_union_left),
-    top_union (hn ..) (hn ..),e,e,temp_neg,temp_up,neg_neg,one_mul,neg_one_mul]
+  have e (d u : ℝ) :
+      topTemp (Sector.rearSide d u) s = high (d*s) u ∧
+      topTemp ((Sector.rearSide d u).image (-·)) s = low (d*s) u := by
+    have h : x u - 1 ≤ -u * x u := by
+      have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
+      linarith [mul_le_mul_of_nonneg_right (le_max_left u 0) (xpos u).le]
+    simp [Sector.rearSide, temp, show (1 + max u 0)⁻¹ = x u from rfl, high, low]
+    rw [max_eq_right (by linarith), max_eq_left (by linarith)]
+    constructor <;> ring
+  have h (d u : ℝ) : (Sector.rearSide d u).Nonempty := Finset.insert_nonempty ..
+  simp only [Sector.rear, Finset.image_insert, Finset.image_union,
+    topTemp_insert ((h ..).mono Finset.subset_union_left),
+    topTemp_insert (((h ..).image _).mono Finset.subset_union_left),
+    top_union (h ..) (h ..), top_union ((h ..).image _) ((h ..).image _),
+    (e _ _).1, (e _ _).2, temp_neg, temp_up, neg_neg, one_mul, neg_one_mul, and_self]
 
-private theorem packed {c u u' v v' : ℝ} (h : u ≤ max c u') (k : v ≤ max c v') :
-    max c (max u v) ≤ max c (max u' v') :=
-  max_le (le_max_left ..) (max_le
-    (h.trans (max_le_max le_rfl (le_max_left ..)))
-    (k.trans (max_le_max le_rfl (le_max_right ..))))
+/-- The nonnegative excess above the fixed vertex is a product of two
+nonnegative, nonincreasing factors. -/
+private theorem nested {u v : ℝ} (h : u ≤ v) (s : ℝ) :
+    high s v ≤ max (-1) (high s u) ∧ low s v ≤ max 1 (low s u) := by
+  have hx : x v ≤ x u :=
+    inv_anti₀ (by positivity) (add_le_add le_rfl (max_le_max h le_rfl))
+  have e (u) : high s u = (s+1 + max 0 (-u)) * x u + (-1) := by
+    rw [show max 0 (-u) = max u 0 - u by rw [← max_sub_sub_right]; simp]
+    have k : (1 + max u 0) * x u = 1 := mul_inv_cancel₀ (by positivity)
+    unfold high; linear_combination -k
+  have aux {a b c : ℝ} (hab : a ≤ b) :
+      a * x v + c ≤ max c (b * x u + c) := by
+    rcases le_total a 0 with t|t
+    · exact le_max_of_le_left (add_le_of_nonpos_left (mul_nonpos_of_nonpos_of_nonneg t (xpos v).le))
+    · exact le_max_of_le_right (add_le_add (mul_le_mul hab hx (xpos v).le (t.trans hab)) le_rfl)
+  rw [e,e]
+  exact ⟨aux (by gcongr), aux le_rfl⟩
 
-/-- Nested sectors: the larger sector's rear sites add no width to
-the smaller sector's rear sites. -/
 theorem width_tail_union (hr : 0 ≤ r) (h : I ≤ J) :
     Flat.width (tail I r ∪ tail J r) = Flat.width (tail I r) := by
   obtain ⟨l,u⟩ := Sector.le_iff.mp h
-  have v := neg_le_neg l
-  have e : topTemp (tail I r ∪ tail J r) = topTemp (tail I r) := by
-    funext s
-    rw [top_union (tail_ne ..) (tail_ne ..)]
-    apply max_eq_left
-    rw [tail,tail,top_smul hr (rear_ne J),top_smul hr (rear_ne I),top_up,top_up]
-    exact mul_le_mul_of_nonneg_left (packed (high_le u _) (high_le v _)) hr
-  have e' : topTemp ((tail I r ∪ tail J r).image (-·)) =
-      topTemp ((tail I r).image (-·)) := by
-    funext s
-    rw [Finset.image_union, top_union ((tail_ne ..).image _) ((tail_ne ..).image _)]
-    apply max_eq_left
-    rw [neg_tail,neg_tail,top_smul hr ((rear_ne J).image _),top_smul hr ((rear_ne I).image _),
-      top_down,top_down]
-    exact mul_le_mul_of_nonneg_left (packed (low_le u _) (low_le v _)) hr
-  rw [width_eq_integral_add,width_eq_integral_add,e,e']
+  have aux (s : ℝ) := And.intro (nested u s) (nested (neg_le_neg l) (-s))
+  rw [width_eq_integral_add,width_eq_integral_add]
+  congr 1 <;> refine integral_congr_ae (.of_forall fun s => ?_)
+  · rw [top_union (tail_ne ..) (tail_ne ..), tail, tail, top_smul hr (rear_ne J),
+      top_smul hr (rear_ne I), (top_both _ _).1, (top_both _ _).1]
+    exact max_eq_left (mul_le_mul_of_nonneg_left (by grind [aux s]) hr)
+  · rw [Finset.image_union, top_union ((tail_ne ..).image _) ((tail_ne ..).image _),
+      neg_tail, neg_tail, top_smul hr ((rear_ne J).image _), top_smul hr ((rear_ne I).image _),
+      (top_both _ _).2, (top_both _ _).2]
+    exact max_eq_left (mul_le_mul_of_nonneg_left (by grind [aux s]) hr)
 
 /-! ### Width increment -/
 
@@ -158,7 +123,7 @@ private theorem sign_up (I : Sector) : ∀ᵐ s ∂slopeVol,
     (s ∈ I → topTemp I.rear s < 0) ∧ (s ∉ I → 0 < topTemp I.rear s) := by
   have k (u : ℝ) : ∀ᵐ s ∂slopeVol, s ≠ u := by simp [ae_iff]
   filter_upwards [k I.lo,k I.hi] with s l u
-  rw [top_up]
+  rw [(top_both _ _).1]
   unfold high
   constructor
   · rintro ⟨hl,hu⟩
@@ -208,9 +173,7 @@ theorem width_tail_sub (I : Sector) (hs : S.Nonempty) (ht : T.Nonempty) :
       atTop (𝓝 (I.w S - I.w T)) := by
   have k : ∀ᵐ s ∂slopeVol, (s ∈ (∅ : Set ℝ) → topTemp (I.rear.image (-·)) s < 0) ∧
       (s ∉ (∅ : Set ℝ) → 0 < topTemp (I.rear.image (-·)) s) := by
-    refine .of_forall fun s => ⟨fun h => h.elim,fun _ => ?_⟩
-    rw [top_down]
-    exact lt_max_of_lt_left one_pos
+    simp [(top_both _ _).2]
   have h := (top_limit hs ht (rear_ne I) I.measurableSet (sign_up I)).add
     (top_limit (hs.image (-·)) (ht.image (-·)) ((rear_ne I).image _) MeasurableSet.empty k)
   rw [setIntegral_empty,setIntegral_empty,sub_zero,add_zero] at h

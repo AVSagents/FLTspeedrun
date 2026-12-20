@@ -1,8 +1,7 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.ProbeCalculus.RawProbes
 
-@[expose] public section
-noncomputable section
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.ProbeCalculus
 open OAI.NumberTheory.Beal.Cone Filter
 
@@ -66,41 +65,24 @@ variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
 /-- Validity sans separation. -/
 structure Weak (L : Series u) (b : ∀ i, Body (L.lab i) (X i)) : Prop where
   taps : ∀ᶠ i in u, ∃ s, b i ≤ Body.taps (L.lab i) s id
-  neg : FLE L (fun i => (b i).comap (fun x => -x)) b
   shear :
-    FLE L (fun i => (b i).comap Prod.fst + (b i).comap (fun p => p.1 + p.2))
+    FLE L (fun i => (b i).comap Prod.fst + (b i).comap (fun p => p.1 - p.2))
       (fun i => (b i).comap Prod.fst + (b i).comap Prod.snd)
 
 theorem weak (h : Valid L b) : Weak L b where
   taps := (h 1 one_pos).mono fun _ hi => hi.taps
-  neg ε hε := (h ε hε).mono fun _ hi => hi.neg
   shear ε hε := (h ε hε).mono fun _ hi => hi.shear
 
 theorem Weak.valid (h : Weak L b) (hs : ∀ᶠ i in u, (b i).Sep) : Valid L b := by
   intro ε hε
-  filter_upwards [hs, h.taps, h.neg ε hε, h.shear ε hε] with i hs ht hn he
-  exact ⟨hs,ht,hn,he⟩
+  filter_upwards [hs, h.taps, h.shear ε hε] with i hs ht he
+  exact ⟨hs,ht,he⟩
 
-theorem Weak.neg_fst (h : Weak L b) (x : ∀ i, Y i → X i) :
-    FLE L (fun i => (b i).comap (fun c => -x i c)) (fun i => (b i).comap (x i)) := by
-  simpa only [Body.comap_comap, Function.comp_def] using h.neg.comap x
-
-theorem Weak.neg_snd (h : Weak L b) (x : ∀ i, Y i → X i) :
-    FLE L (fun i => (b i).comap (x i)) (fun i => (b i).comap (fun c => -x i c)) := by
-  simpa only [neg_neg] using h.neg_fst (fun i c => -x i c)
-
-theorem Weak.shear_fst (h : Weak L b) (x y : ∀ i, Y i → X i) :
-    FLE L (fun i => (b i).comap (x i) + (b i).comap (fun c => x i c + y i c))
+theorem Weak.diff (h : Weak L b) (x y : ∀ i, Y i → X i) :
+    FLE L (fun i => (b i).comap (x i) + (b i).comap (fun c => x i c - y i c))
       (fun i => (b i).comap (x i) + (b i).comap (y i)) := by
   simpa only [Body.comap_add, Body.comap_comap, Function.comp_def] using
     h.shear.comap (fun i c => (x i c, y i c))
-
-theorem Weak.shear_snd (h : Weak L b) (x y : ∀ i, Y i → X i) :
-    FLE L (fun i => (b i).comap (x i) + (b i).comap (y i))
-      (fun i => (b i).comap (x i) + (b i).comap (fun c => x i c + y i c)) := by
-  have k := h.shear_fst (fun i c => -x i c) (fun i c => x i c + y i c)
-  simp only [neg_add_cancel_left] at k
-  exact ((h.neg_snd x).add_right _).trans (k.trans ((h.neg_fst x).add_right _))
 
 theorem taps_const {K : PriceModel} {X Y : Type} [Finite X]
     (s : Finset Plane) (y : Y) :
@@ -117,8 +99,8 @@ theorem Weak.const (h : Weak L b) [∀ i, Finite (Y i)] (x : ∀ i, X i) :
   rw [Body.comap_taps, Function.id_comp, taps_const]
 
 theorem Weak.idem (h : Weak L b) : FLE L (fun i => b i + b i) b := by
-  have k := h.shear_fst (fun _ => id) (fun _ _ => 0)
-  simp only [add_zero, Body.comap_id] at k
+  have k := h.diff (fun _ => id) (fun _ _ => 0)
+  simp only [sub_zero, Body.comap_id] at k
   refine k.trans (fle_eq ?_)
   filter_upwards [h.const (Y := X) (fun _ => 0)] with i hi
   rw [hi, add_zero]
@@ -134,14 +116,10 @@ theorem Weak.comap (h : Weak L b) [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y 
     refine ⟨s, (Body.comap_mono hs _).trans ?_⟩
     rw [Body.comap_taps]
     exact Body.taps_mono _ (by rfl) (fun x y (e : x = y) => by rw [e])
-  neg := by
-    have neg (i) (y) : f i (-y) = - f i y :=
-      map_neg (AddMonoidHom.mk' (f i) (hf i)) y
-    simp only [Body.comap_comap, Function.comp_def, neg]
-    exact h.neg_fst f
   shear := by
-    simp only [Body.comap_comap, Function.comp_def, hf]
-    exact h.shear_fst _ _
+    have hs (i) (x y) : f i (x-y) = f i x - f i y := map_sub (AddMonoidHom.mk' (f i) (hf i)) x y
+    simp only [Body.comap_comap, Function.comp_def, hs]
+    exact h.diff _ _
 
 theorem Weak.add (h : Weak L b) (k : Weak L c) :
     Weak L (fun i => b i + c i) where
@@ -151,18 +129,13 @@ theorem Weak.add (h : Weak L b) (k : Weak L c) :
     obtain ⟨s,hs⟩ := hi
     obtain ⟨t,ht⟩ := ki
     refine ⟨s ∪ t, ?_⟩
-    rw [Body.taps_union]
-    exact add_le_add hs ht
-  neg := by
-    simp only [Body.comap_add]
-    exact h.neg.add k.neg
+    simp_all [Body.taps_union, add_le_add]
   shear := by
     simp only [Body.comap_add]
     convert h.shear.add k.shear using 1 <;> funext i <;> exact add_add_add_comm ..
 
 theorem weak_zero : Weak L (fun i => (0 : Body (L.lab i) (X i))) where
   taps := Eventually.of_forall fun _ => ⟨∅, Body.nonneg _⟩
-  neg := fle_eq (Eventually.of_forall fun _ => by simp)
   shear := fle_eq (Eventually.of_forall fun _ => by simp)
 
 theorem weak_sum {κ : Type*} (p : Finset κ) {b : κ → ∀ i, Body (L.lab i) (X i)}
@@ -178,20 +151,11 @@ theorem Weak.shift (h : Weak L b) (s : ι → Plane) :
     have k := Body.shift_mono ht (s i)
     rw [Body.shift_taps] at k
     exact ⟨_,k⟩
-  neg := by simpa only [Body.comap_shift] using h.neg.shift s
   shear := by simpa only [Body.comap_shift,Body.add_shift] using h.shear.shift s
 
 theorem weak_tap (s : ι → Plane) :
     Weak L (fun i => Body.tap (L.lab i) (s i) (id : X i → X i)) where
   taps := Eventually.of_forall fun i => ⟨{s i}, by simp⟩
-  neg := by
-    apply fle_eq
-    apply Eventually.of_forall
-    intro i
-    rw [Body.comap_tap, Function.id_comp]
-    apply le_antisymm <;> apply Body.tap_mono
-    · exact fun _ _ h => congrArg Neg.neg h
-    · exact fun _ _ h => neg_injective h
   shear := by
     apply fle_eq
     apply Eventually.of_forall
@@ -202,7 +166,7 @@ theorem weak_tap (s : ι → Plane) :
     · intro x y h
       obtain ⟨h,k⟩ := Prod.mk.inj h
       rw [h] at k
-      exact Prod.ext h (add_left_cancel k)
+      exact Prod.ext h (sub_right_inj.mp k)
 
 end
 
@@ -236,7 +200,7 @@ variable {b : ∀ i, Body (L.lab i) (X i)} {b' : ∀ i, Body (L.lab i) (Y i)}
 
 theorem good_mono {K : PriceModel} {X : Type} [Finite X] [AddCommGroup X]
     {b : Body K X} {d e : ℝ} (h : Good b d) (k : d ≤ e) : Good b e :=
-  ⟨h.sep,h.taps,h.neg.mono k,h.shear.mono k⟩
+  ⟨h.sep,h.taps,h.shear.mono k⟩
 
 theorem valid_comap (hb : Valid L b) {f : ∀ i, Z i → X i}
     (add : ∀ i x y, f i (x+y) = f i x + f i y) (inj : ∀ i, Function.Injective (f i)) :
@@ -305,10 +269,7 @@ abbrev prod (P : Raw L X) (Q : Raw L Y) :
     apply valid_pair P.valid Q.valid
     · intros; rfl
     · intros; rfl
-    · intro i x y h k
-      obtain ⟨h₁,h₂⟩ := Prod.mk.inj h
-      obtain ⟨k₁,k₂⟩ := Prod.mk.inj k
-      exact Prod.ext (Prod.ext h₁ k₁) (Prod.ext h₂ k₂)
+    · grind
 
 abbrev pi {κ : Type} [Fintype κ] {X : κ → ι → Type}
     [∀ j i, Finite (X j i)] [∀ j i, AddCommGroup (X j i)]

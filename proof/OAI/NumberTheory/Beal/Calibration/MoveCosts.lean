@@ -1,14 +1,12 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Calibration.MoveBounds
+public import OAI.NumberTheory.Beal.Calibration.Polar
 import OAI.NumberTheory.Beal.Calibration.LatticeApproximation
 import Mathlib.Analysis.Matrix.LDL
 import Mathlib.LinearAlgebra.Matrix.Block
 import Mathlib.Data.Matrix.ColumnRowPartitioned
 
 noncomputable section
-set_option autoImplicit false
-
 namespace OAI.NumberTheory.Beal.Calibration
 open Matrix NumberField Real Module Filter
 open Spectral OAI.NumberTheory.Transcendence.Arith
@@ -105,8 +103,7 @@ lemma det [DecidableEq i] : O.L.det = 1 := by
 lemma nz (x : i) : 0 < ‖gram (O.L * A) x x‖ := by
   classical
   have u : IsUnit O.L := by
-    rw [isUnit_iff_isUnit_det, O.det]
-    exact isUnit_one
+    simp [isUnit_iff_isUnit_det, O.det]
   rw [gram_mul]
   exact norm_pos_iff.mpr
     (O.pos.mul_mul_conjTranspose_same (vecMul_injective_of_isUnit u)).diag_pos.ne'
@@ -410,7 +407,8 @@ lemma head_len (σ : K →+* ℂ) {A : Matrix (Coord s.m) (Coord s.m) ℂ}
   · exact (hj ⟨_, rfl⟩).elim
   exact front_lt i j
 
-lemma exists_pure (U t : ℝ) (htu : t ≤ U) (w : ℝ) :
+/-- Archimedean cost of the pure move. -/
+public lemma exists_pure (U t : ℝ) (htu : t ≤ U) (w : ℝ) :
     ∃ V : (Act.pure s U t).Vol w, V.pred = (U - t) * finrank ℚ K * s.j := by
   rw [mul_assoc, ← sum_localJ, Finset.mul_sum]
   refine lift_xOnly _ _ w front _ (cipher_det s) ?_ ?_
@@ -480,8 +478,7 @@ lemma seg_len (O : Orth front (basisA s v σ)) :
   refine hlen.trans ?_
   rw [norm_mul, log_mul (norm_ne_zero_iff.mpr ne.1) (norm_ne_zero_iff.mpr ne.2), localJ]
   unfold α
-  simp only [Flag.fee]
-  ring
+  grind [Flag.fee]
 
 lemma pred_flag (U t : ℝ) (O : Orth front (basisA s v σ)) :
     ∑ i, flagH s U t v i * O.len i =
@@ -530,7 +527,8 @@ lemma tendsto_toll : Tendsto (fun D : ℕ => toll (-2 * log D) 1) atTop (𝓝 0)
   have h'' := tendsto_exp_atBot.comp (h'.const_mul_atBot (show (0 : ℝ) < 2 by norm_num))
   simpa [toll, Function.comp_def] using ((h''.const_add 1).log (by simp)).div_const 2
 
-lemma eventually_mix (U t ε : ℝ) (ht : 0 ≤ t - (s.flag v).w / 2)
+/-- Archimedean cost of the mixed move for sufficiently large width steps. -/
+public lemma eventually_mix (U t ε : ℝ) (ht : 0 ≤ t - (s.flag v).w / 2)
     (hu : t + (s.flag v).w / 2 ≤ U) (he : 0 < ε) :
     ∀ᶠ D : ℕ in atTop, ∃ V : (Act.mix s U t v).Vol (-2 * log D),
       V.pred ≤ (U - t) * finrank ℚ K * s.j + finrank ℚ K * (s.flag v).w * s.S v + ε := by
@@ -579,8 +577,7 @@ def negativeMove (hn : 0 < n) : Trans s where
   unit := by rw [isUnit_iff_isUnit_det, backward_det]; exact isUnit_one
   row i := by
     funext j
-    rw [backward, Matrix.mul_apply, Fintype.sum_sum_type, add_comm]
-    simp [one_apply, -Fintype.sum_sum_type, -Fin.sum_univ_two]
+    simp [backward, Matrix.mul_apply, Fintype.sum_sum_type, add_comm, one_apply]
 
 variable (σ : K →+* ℂ)
 
@@ -617,14 +614,12 @@ lemma pred_negative (U t : ℝ) (O : Orth back ((backward s n B).map (emb σ))) 
 lemma H_star :
     H s (star σ) = (H s σ).map conj := by
   have hL : linear s (star σ) = (linear s σ).map conj := rfl
-  have hX : s.Xi (star σ) = (s.Xi σ).map conj := by
-    rw [xi_eq, xi_eq, hL, Matrix.map_add _ (by simp),
-      Matrix.map_one _ (by simp) (by simp), Matrix.map_mul, conjTranspose_map conj (fun _ => rfl)]
-  have hI : (s.Xi (star σ))⁻¹ = ((s.Xi σ)⁻¹).map conj := by
-    apply Matrix.inv_eq_left_inv
-    rw [hX, ← Matrix.map_mul, nonsing_inv_mul _ (isUnit_iff_ne_zero.mpr (xi_ne s σ)),
-      Matrix.map_one _ (by simp) (by simp)]
-  rw [H, H, hL, hI, Matrix.map_mul, conjTranspose_map conj (fun _ => rfl)]
+  have hI (M : Matrix (Fin 2) (Fin 2) ℂ) : (M⁻¹).map conj = (M.map conj)⁻¹ := by
+    change (M⁻¹ᴴ)ᵀ = (Mᴴᵀ)⁻¹
+    rw [conjTranspose_nonsing_inv, transpose_nonsing_inv]
+  simp only [H, xi_eq, hL, Matrix.map_mul, conjTranspose_map conj (fun _ => rfl), hI]
+  rw [Matrix.map_add _ (by simp), Matrix.map_one _ (by simp) (by simp),
+    Matrix.map_mul, conjTranspose_map conj (fun _ => rfl)]
 
 lemma H_dummy (i j : Fin 2) : H s σ i (.inr j) = 0 := by
   simp [H, Matrix.mul_apply, linear, s.Ldummy]
@@ -677,8 +672,7 @@ lemma exists_sent_le (u ε : ℝ) (he : 0 < ε) :
       atTop (𝓝 (-localJ s σ)) := by
     rw [← vol_proj]
     have hne : (gram (proj s σ)).det ≠ 0 := by
-      rw [gram_proj, det_nonsing_inv]
-      simp [xi_ne]
+      simp [gram_proj, det_nonsing_inv, xi_ne]
     refine ((continuousAt_vol hne).tendsto.comp (hb σ)).congr' ?_
     filter_upwards [eventually_gt_atTop 0] with n hn
     rw [Function.comp_apply,
@@ -694,7 +688,8 @@ lemma exists_sent_le (u ε : ℝ) (he : 0 < ε) :
   rw [← Finset.mul_sum]
   linear_combination hk
 
-lemma exists_neg (U t ε : ℝ) (htu : t ≤ U) (he : 0 < ε) :
+/-- Archimedean cost of the negative move. -/
+public lemma exists_neg (U t ε : ℝ) (htu : t ≤ U) (he : 0 < ε) :
     ∃ T : Trans s, ∀ w, ∃ V : (Act.neg s U t T).Vol w,
       V.pred ≤ (U - t) * finrank ℚ K * (2 * log T.N - s.j) + ε := by
   obtain ⟨n, hn, B, hB⟩ := exists_sent_le s (U - t) ε he
@@ -712,10 +707,5 @@ lemma exists_neg (U t ε : ℝ) (htu : t ≤ U) (he : 0 < ε) :
 end MoveBackward
 
 end GS
-
-public theorem movesAPI (s : Input K) : MovesAPI s where
-  pure U t _ := GS.exists_pure s U t
-  mix U t v := GS.eventually_mix s v U t
-  neg U t ε _ := GS.exists_neg s U t ε
 
 end OAI.NumberTheory.Beal.Calibration

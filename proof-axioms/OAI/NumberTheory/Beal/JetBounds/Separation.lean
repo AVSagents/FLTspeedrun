@@ -1,11 +1,8 @@
-module -- Adapted probe calls for ShortFLT, based on OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.Aligned
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 open ProbeCalculus Cone Filter NumberField
 open ProbeCalculus.BProbe
@@ -47,8 +44,7 @@ theorem additive_fiberwise [Fintype β] [DecidableEq β]
   rw [← he, additive_down h, ← Finset.sum_fiberwise S f]
   · exact Finset.sum_congr rfl fun j _ => hf j
   · refine fun j _ => Finset.sup_le fun i hi => ?_
-    obtain ⟨hm, rfl⟩ := Finset.mem_filter.mp hi
-    exact hle i hm
+    grind
 
 end ProbeCalculus.BProbe
 
@@ -113,7 +109,7 @@ theorem joint_unram (I : Sector) (g : Strip b) :
     T.joint I j Finset.univ (fun σ => (m,σ)) g = T.block I m j g := by
   refine eq_of_cap_le ?_ ?_
   · exact Finset.sup_le fun σ _ => T.jet_le_block I (m,σ) j g
-  rw [T.additive_unram hu hm hj₀ hj, T.cap_block I hm hj]
+  rw [T.additive_unram hu hm hj₀ hj, T.cap_block I hm (hj.trans b.big)]
   simp_rw [T.cap_jet I (s := (m,_)) hm hj]
   rw [Finset.sum_const, Finset.card_univ, Embeddings.card, nsmul_eq_mul, mul_left_comm]
 

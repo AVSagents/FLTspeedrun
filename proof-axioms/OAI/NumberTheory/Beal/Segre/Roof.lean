@@ -1,12 +1,9 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Beal.Profile.Radial
+public import OAI.NumberTheory.Beal.Profile.Covers
 import Mathlib.Analysis.Calculus.ParametricIntegral
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Segre
 
 open Profile Filter MeasureTheory Set
@@ -32,10 +29,7 @@ lemma roof_choice (r : ℝ) : roof h s r = 0 ∨ ∃ j, roof h s r = h j - s j /
   unfold roof
   obtain ⟨j, _, hj⟩ :=
       Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => max 0 (h j - s j / r))
-  rw [hj]
-  rcases max_choice (0:ℝ) (h j - s j / r) with ht | ht
-  · exact .inl ht
-  · exact .inr ⟨j,ht⟩
+  grind
 
 lemma roof_le {r c : ℝ} (hc : 0 ≤ c) (he : ∀ j, h j - s j / r ≤ c) : roof h s r ≤ c :=
   Finset.sup'_le _ _ fun j _ => max_le hc (he j)
@@ -50,8 +44,7 @@ lemma radial_roof (hs : ∀ j, 0 < s j) : Radial 0 (roof h s) := by
 
 lemma measurable_roof : Measurable (roof h s) := by
   rw [roof_as_sup]
-  exact Finset.sup'_induction _ _ (fun _ hx _ hy => hx.max hy)
-    (fun _ _ => measurable_const.max (measurable_const.sub (measurable_const.div measurable_id')))
+  fun_prop
 
 /-- Weight on an active line. -/
 def load (j : J) (r : ℝ) : ℝ := if roof h s r = h j - s j / r then r⁻¹ else 0
@@ -105,9 +98,7 @@ private lemma ae_no_tie_aux (a b c d : ℝ) (h : a ≠ c) :
   have hn : ∀ᵐ r ∂logHaar, r ≠ (b-d)/(a-c) := by
     rw [ae_iff]; simp
   filter_upwards [hn, logHaar_ae_pos] with r hr hr'
-  intro he
-  field_simp at he
-  exact hr ((eq_div_iff (sub_ne_zero.mpr h)).mpr (by linear_combination he))
+  grind
 
 private lemma ae_no_tie (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
     ∀ᵐ r ∂logHaar, h j - s j / r ≠ rest h s j r := by
@@ -116,16 +107,13 @@ private lemma ae_no_tie (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
     apply ae_all_iff.mpr
     intro i
     apply ae_no_tie_aux
-    rcases eq_or_ne i j with rfl | hij
-    · simpa using hp.ne'
-    · simpa [hij] using hh.ne hij.symm
+    grind
   filter_upwards [H] with r hr
   unfold rest
   rcases roof_choice (Function.update h j 0) (Function.update s j 0) r with he | ⟨i,he⟩
   · rw [he]
     simpa using hr j
-  · rw [he]
-    exact hr i
+  · grind
 
 private lemma deriv_roof (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
     ∀ᵐ r ∂logHaar,

@@ -1,6 +1,6 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
-public import OAI.NumberTheory.Transcendence.Tensor.Layout
+public import OAI.NumberTheory.Transcendence.Tensor.Price
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Exterior

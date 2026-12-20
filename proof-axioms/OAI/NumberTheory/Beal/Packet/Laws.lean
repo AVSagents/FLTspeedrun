@@ -1,9 +1,8 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Packet
 
 import OAI.NumberTheory.Transcendence.Arith.Adelic.Defs
-public section
-noncomputable section
+public noncomputable section
 open NumberField
 open scoped BigOperators
 
@@ -131,8 +130,7 @@ lemma fee_marker_le (a : A) (s : Slot K) (h : ℝ) {ε : ℝ} (sh : (P.leaf a).S
   have hW (i) : 0 < W i := by unfold W; positivity
   refine (div_le_div_of_nonneg_right (expect_log_le hW) (by norm_num)).trans ?_
   unfold W
-  rw [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty]
-  exact sh
+  rwa [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty]
 
 end Packet
 end OAI.NumberTheory.Beal

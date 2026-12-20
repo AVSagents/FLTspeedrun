@@ -1,18 +1,20 @@
-module -- Revised for ShortFLT6, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Beal.JetBounds.JetLaws
-public import OAI.NumberTheory.Beal.SectorTap.Basic
 
-@[expose] public section
-noncomputable section
-set_option autoImplicit false
-
+@[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal
 open NumberField OAI.NumberTheory.Transcendence.Arith ProbeCalculus Cone Profile Filter
 
 variable {K : Type} [Field K] [NumberField K]
 variable {v : FinPlace K} {κ : ℝ} {L : ScaledModel v κ} {W : World L.series}
 variable {s : Slot K} {t : ℝ}
+
+theorem ScaledModel.RealizesProfile.untwist {c : Cut} {f : ℝ → ℝ}
+    {τ : Gal(K/ℚ)} {x : W.Val (fun _ => 𝓞 K)}
+    (hx : L.RealizesProfile W c f (τ⁻¹ • x)) : W.Typed c.I x ∧ W.At 0 x := by
+  rw [← smul_inv_smul τ x]
+  exact ⟨hx.typed.map fun _ z => τ • z, hx.floor.map fun _ z => τ • z⟩
 
 namespace ScaledModel.Feeds
 
@@ -44,24 +46,14 @@ theorem pointwise_sum (h : ∀ i ∈ d, L.Feeds W c s t (z i)) :
     L.Feeds W c s t (fun j w => ∑ i ∈ d, z i j w) := by
   simpa only [← Finset.sum_apply] using sum h
 
-theorem typed (hx : L.Feeds W c s t x) : W.Typed c.I x := by
+theorem basal (hx : L.Feeds W c s t x) : W.Typed c.I x ∧ W.At 0 x := by
   induction hx with
-  | exact hx => exact hx.typed
-  | add _ _ ih jh => exact ih.add jh
-  | smul _ a ih => exact ih.map fun _ z => a * z
-  | @mul a s _ _ x y _ hx hy =>
-    rw [← smul_inv_smul s.σ x, ← smul_inv_smul s.σ y]
-    exact (World.Typed.mono (hx.typed.map fun _ z => s.σ • z) a.left_le).mul
-          (World.Typed.mono (hy.typed.map fun _ z => s.σ • z) a.right_le)
-
-theorem floor (hx : L.Feeds W c s t x) : W.At 0 x := by
-  induction hx with
-  | exact hx => exact hx.floor
-  | add _ _ ih jh => exact ih.add jh
-  | smul _ a ih => exact ih.map fun _ z => a * z
-  | @mul a s _ _ x y _ hx hy =>
-    rw [← smul_inv_smul s.σ x, ← smul_inv_smul s.σ y]
-    exact (hx.floor.map fun _ z => s.σ • z).mul (hy.floor.map fun _ z => s.σ • z)
+  | exact hx => exact ⟨hx.typed, hx.floor⟩
+  | add _ _ ih jh => exact ⟨ih.1.add jh.1, ih.2.add jh.2⟩
+  | smul _ a ih => exact ⟨ih.1.map fun _ z => a * z, ih.2.map fun _ z => a * z⟩
+  | @mul a _ _ _ _ _ _ hx hy =>
+    exact ⟨(hx.untwist.1.mono a.left_le).mul (hy.untwist.1.mono a.right_le),
+      hx.untwist.2.mul hy.untwist.2⟩
 
 end ScaledModel.Feeds
 

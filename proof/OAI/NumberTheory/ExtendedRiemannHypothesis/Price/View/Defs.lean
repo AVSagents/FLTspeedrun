@@ -1,7 +1,7 @@
-module -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import Mathlib.Data.Set.Finite.Lattice
-public import OAI.NumberTheory.Transcendence.Tensor.Layout.Basic
+public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 
 @[expose] public section
 

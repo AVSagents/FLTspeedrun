@@ -1,4 +1,4 @@
-module
+module -- Revised for ShortFLT7, adapted from OpenAI.
 
 public import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 public import Mathlib.Analysis.InnerProductSpace.Basic
@@ -45,19 +45,15 @@ private theorem tintSign (f : I → X → ℂ) (s : Finset X) :
       linarith only [p, m, a]
     let τ (y) := if y = x then e else σ y
     refine ⟨τ, fun y => ?_, ?_⟩
-    · unfold τ; split
-      · exact he
-      · exact hσ y
+    · grind
     have t (i) : ∑ y ∈ insert x s, τ y * f i y = z i + e * f i x := by
       rw [Finset.sum_insert hx, add_comm]
       congr 1
       · refine Finset.sum_congr rfl fun y hy => ?_
-        have : y ≠ x := by rintro rfl; exact hx hy
-        simp [τ, this]
+        grind
       · simp [τ]
     simp only [t, Finset.sum_insert hx, Finset.sum_add_distrib]
-    rw [add_comm]
-    exact h'.trans (add_le_add_left h _)
+    grind
 
 private theorem tintMask [DecidableEq X] (f : I → X → ℂ)
     (n : ℕ) (s : Finset X) (hs : s.card < 2 ^ n) :
@@ -91,8 +87,7 @@ private theorem tintMask [DecidableEq X] (f : I → X → ℂ)
           simp [d₀, apply_ite Int.cast, ite_mul]
         simp only [a]
         refine h.trans (Finset.sum_le_sum fun i _ => ?_)
-        exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _)
-          fun _ _ _ => sq_nonneg _
+        simp [Finset.sum_le_sum_of_subset_of_nonneg]
       · simpa only [Fin.cons_succ] using hd j
 
 theorem tint_atom (s : S) (n) (h : Fintype.card X < 2 ^ n) :
@@ -157,15 +152,12 @@ theorem tint_pi {A : I → Type} [∀ i, Fintype (A i)] [DecidableEq I]
   induction n generalizing I with
   | zero =>
     have := Fintype.card_eq_zero_iff.mp hn
-    rw [pow_zero]
-    exact tint_subsingleton
+    simp_all [pow_zero, tint_subsingleton]
   | succ n ih =>
     rw [pow_succ]
     obtain ⟨i⟩ := Fintype.card_pos_iff.mp (show 0 < Fintype.card I by omega)
     have hc : Fintype.card {j // j ≠ i} = n := by
-      change Fintype.card {j // ¬ j = i} = n
-      rw [Fintype.card_subtype_compl, hn]
-      simp
+      simp [Fintype.card_subtype_compl, hn]
     apply ((h i).prod (ih (fun j : {j // j ≠ i} => D j.val) (fun j => h _) hc)).pull
       (Equiv.piSplitAt i A)
     exact fun _ _ _ e => ⟨e i, fun j => e j.val⟩
