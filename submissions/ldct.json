@@ -1,5 +1,7 @@
 {
   "submitter": "xuanji",
-  "models": ["Claude Opus 5.6"],
-  "summary": "Replace many more library proofs by shorter ones, among them Goursat's and Cauchy's theorems, the analyticity of holomorphic functions and lattice point counting, and drop detours of the proof itself through the zeta function, ramification theory and Gaussian measures."
+  "models": [
+    "Claude Opus 5.6"
+  ],
+  "summary": "Let the compactor rewrite the p-adic definitions by keeping the predicate of Nat.Primes in the form the statements use, so the kernel no longer unfolds the p-adic fields, and state several p-adic jet constructions as existence results."
 }
