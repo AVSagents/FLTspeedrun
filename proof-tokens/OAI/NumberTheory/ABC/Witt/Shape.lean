@@ -77,7 +77,6 @@ lemma ghost_def (x : «W» p ..) :
   change ghost  F ofFull _ = _
   rw [ghost_ofFull, WittVector.ghostComponent_teichmuller]
 
-
 lemma ghost_dvd (x : «W» p u n «R») : T p «R» ∣ base x ^ p ^ n - ghost x := by
   rw [ghost_def, Fin.sum_univ_succ, base_apply, Fin.val_zero, pow_zero,
     Nat.sub_zero, one_mul, sub_add_cancel_left, dvd_neg]

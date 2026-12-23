@@ -18,10 +18,7 @@ def envelope (g : Strip b)  :=
 theorem le_envelope g σ : T.C.star c.a (T.jet I (0,σ) 2 g) ≤ T.envelope c I g :=
   T.C.star_mono _ <| Finset.le_sup (f := ν σ T.jet ..) <| Finset.mem_univ _
 end Frame
-namespace Clearing
 
-
-end Clearing
 end
 
 section
@@ -73,7 +70,6 @@ variable («T» : Frame L «P» b)
 section Blocks
 variable (I) {m g h}
 
-
 theorem ceil_block m j {t } (h : g.Ceil t) : T.block I m j g |>.Ceil t :=
   T.ceil_F I g h |>.of_le <| T.block_le _ _ _ _
 end Blocks
@@ -90,7 +86,6 @@ variable {D : Band} {A U H «B» : ℝ} (c : Clearing s v «P»)
 /-- Common argument. -/
 def common := T.C.row α β c.z <| c.t₀ + P.xi 0 * c.t₁
 
-
 /-- Supply frame probes on a form up to height t. -/
 def Covers («G» : BProbe L I Y) (t : ℝ)  := ∀ «Q» : BProbe .., Q.Ceil t → Q.pull α ≤ «G»
 
@@ -101,7 +96,6 @@ def extra (β : Q i Y i →+ T.X i)  := T.block I 0 1 R.extra |>.pull β
 
 /-- Two shorter profiles. -/
 def shorter  := T.block I 0 1 R.h₁ ⊔ T.block I 0 2 R.h₂
-
 
 theorem savings: W T.Covers α «G» B A cap V s.flag v «w» 2 →
     W T.Covers β «G» C A cap V s.flag v «w» 2 →
@@ -115,7 +109,7 @@ theorem savings: W T.Covers α «G» B A cap V s.flag v «w» 2 →
     apply Finset.sup_le
     intro τ _
     refine pull_mono _ (by
-      rw [T.jet_teich I _ _ G P.teich_pow c.teich _ <| by
+      rw [T.jet_teich I _ _ G pow_mem c.teich _ <| by
       intro he
       have := congrArg F P.ev W branch v 0 τ he
       rw [map_pow, map_zero] at this
@@ -195,7 +189,6 @@ def Priced («P» : Prism v.resPrime K)
     T.Covers β «G» C A  cap  V s.flag v «w»  2 →
     (T.requests α β I s D U).defect «G» ≤ remainder s v A U D
 
-
 end
 
 namespace FlagOverlap
@@ -221,7 +214,6 @@ variable (s) (b : Budget v.resPrime)
 abbrev alpha : Coord s b →+ b.alphabet K := flag V s.flag v α
 abbrev beta : Coord s b →+ b.alphabet K := flag V s.flag v β
 end
-
 
 def listen (t : ℝ) (f : Coord s b →+ b.alphabet K) : BProbe L I k Coord s b :=
   tap t |>.pull k f
@@ -257,7 +249,6 @@ theorem cap_marker : (marker «T» s I U).«cap» = (T.mark s I 2 <| Strip.rect 
 def meet s I A U := marker «T» s I U ⊓ taps A U
 
 /-! ## Defect -/
-
 
 theorem defect_marker : V s.flag v «w» /2 ≤ A → Z U → Priced s v «P» b A U s.band →
     (marker «T» s I U).defect G taps A U ≤ remainder s v A U s.band :=
@@ -370,7 +361,6 @@ theorem eventually_gain [IsGalois ℚ K] «P» : V s.flag v «w» /2 ≤ A →
   rw [gain, meet]
   linear_combination hd
 
-
 section
 omit [NumberField K]
 variable {n n' }
@@ -388,7 +378,6 @@ def mulAll : ℕ → ι → Coord s b →+ Coord s b :=
   μ n i AddMonoidHom.pi ν «k» mulBy n i |>.comp <| Pi.evalAddMonoidHom _ «k»
 
 variable («T» : Frame L «P» b)
-
 
 /-- Descend to precision fixed from U. -/
 theorem descend (hu : Z U)

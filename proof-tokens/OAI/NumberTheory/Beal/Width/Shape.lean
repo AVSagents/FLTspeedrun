@@ -18,7 +18,6 @@ def ker (x y : Y)  := (if x = y then T F Fintype.card Y ℝ else 0) - 1
 theorem expect_ker (x : Y) : 𝔼 y, ker x y = 0 := by
   simp [Fintype.expect_eq_sum_div_card, ker, Finset.sum_sub_distrib]
 
-
 theorem exists_projection {I : Type} [Fintype I] [Nonempty I] (p : I → «X» → Y)
     (h : R x z x ≠ z → 𝔼 i, ker G p i x G p i z = 0) :
     E i 𝔼 y, miss F p i y ≤ Fintype.card Y / Fintype.card «X» := by
@@ -63,7 +62,6 @@ theorem exists_pair [AddCommGroup Y] {p : «X» → Y} (h : 𝔼 y, miss p y < 1
     exact add_lt_add h h |>.trans_eq <| add_halves _ : 𝔼 y, B Res miss G miss p y < 1)
   grind [miss]
 end
-
 
 theorem matrix_project {«X» «F» } [Fintype «X»] [Nonempty «X»] [Field «F»] [Fintype «F»]
     {q d } (v : «X» → Fin q → «F») : Function.Injective v → ∃ «M» : Matrix F Fin d ..,
@@ -188,7 +186,6 @@ theorem Small.sub {«C» } {x y : Fin q → 𝓞 K} : Small «C» x → Small «
   rw [Pi.sub_apply, map_sub, two_mul]
   exact norm_sub_le .. |>.trans <| add_le_add Res hx <| hy ..
 
-
 theorem small_of_ms {«W» } (hW: Z «W») {x: Fin q → 𝓞 K}: ms x ≤ «W» ^ 2 → Small («W» * √ M q L) x :=
   by
   intro hx i σ
@@ -211,7 +208,6 @@ theorem power_bound [NeZero q] {«C» «B» } (hB : Z «B») {x : Fin q → 𝓞
       refine Finset.expect_le_expect μ i _ Finset.expect_le_expect μ σ _ J
       linarith  [mul_le_mul_of_nonneg_right G h i σ hB]
     _ = _ := by simp  [Finset.expect_add_distrib, Fintype.expect_const]; rfl
-
 
 structure Candidates (v : FinPlace K) «B» «L» «W» «C» q d where
   «X» : Type
@@ -361,7 +357,6 @@ structure Bounds «B» ε «C»  where
   signal x : Small «C» <| S.sig x
   power_le : 𝔼 x, power «B» F S.sig x ≤ exp (start v + sphereTerm K + ε) ^ 2
 end Shape
-
 
 /-- Shapes in every positive multiple of a certain block length, with a fixed
 auxiliary prime and uniform bounds on entries. -/

@@ -42,7 +42,6 @@ def Splits d («F» : ((«M» → «S») → ℝ) → Prop) :=
     E g «F» g ∧ f z ≤ g z + ε ∧ (Pull d i a b c f g ∨ Pull d i b a (-c) f g)
 end
 
-
 variable {«F» f g i} {z : «M» → «S»}
   (splitter : Splits d «F») (dself : Q x d x x = 0) (dsymm : R x y d x y = d y x)
 include splitter dsymm in
@@ -70,7 +69,6 @@ include dself in
 def Pull.stop (hz : z i = b) :=
   (h z 1 F Set.right_mem_Icc.mpr zero_le_one <| by simp [Between, hz, dself]).1
 end
-
 
 include splitter dself dsymm
 /-- Joint convexity along simultaneous motion of any finite set of legs. -/

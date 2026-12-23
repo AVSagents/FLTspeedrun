@@ -78,7 +78,6 @@ variable {s}
 variable {A U x}
 /-! ## Taps -/
 
-
 theorem by_taps : Z d → Z U → V s.flag v «w» /2 ≤ A → (Q i W.HasTapMod c d 0 <| x i) →
     (Q i W.HasTapMod c B d U 0 <| x F .inl i - S j s.L i j • x F .inr j) →
         (W.HasTapMod c B d B A cap V s.flag v «w» 2 0 <| S j V s.flag v α j • x F .inr j) →
@@ -179,7 +178,7 @@ theorem flagOverlap [IsGalois ℚ K] (lower : Lower K)
   exact Ready.leafPack  ⟨hk, hr⟩ hb I
   filter_upwards [eventually_ge_atTop 0, eventually_gain «P» hA] with U hu hg
   obtain ⟨e, he⟩ := exists_nat_gt <| s.band.hi * U / Real.log v.resPrime.val
-  rw [div_lt_iff₀ <| log_prime_pos _] at he
+  rw [div_lt_iff₀ <| prime_log_pos _] at he
   use v.resPrime.val ^ M e 2, pow_pos v.resPrime.prop.pos _
   intro κ L hk N _ dvd c d hd
   obtain ⟨b, price, size, _, _, big⟩ := (hg.and <| (ample_rect v.resPrime s.band <| add_nonneg hd

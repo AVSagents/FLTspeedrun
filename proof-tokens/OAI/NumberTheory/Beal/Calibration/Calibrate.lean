@@ -74,7 +74,6 @@ def mult : Letter s.m → ℕ
   | .inl <| .inr _ => r.T.N
   | _ => 1
 
-
 lemma bwd_h i : r.bwd.h i = -r.fwd.h i := Act.neg_h ..
 lemma fwd_h i : r.fwd.h i ∈ Set.Icc 0 r.U := Act.pure_h_mem _ r.ht r.hU _
 
@@ -137,7 +136,6 @@ lemma sees_taps {a t m } :
   simp [taps, sees_finset_sup, sees_tapMod <| r.typed_ans .., ha]
 end
 
-
 section
 variable (i : Letter s.m)
 /-- Midpoint heights for m. -/
@@ -146,7 +144,6 @@ def hi := r.d + C r.H B r.d F r.fwd.h i / 2
 /-- Midpoint heights for m * mult. -/
 def lo := r.d + C r.U F r.fwd.h i / 2
 def mid : Read L k A := Finset.univ.sup ν i r.bundle i r.d F r.hi i <| r.lo i
-
 
 omit [Fact _] in
 lemma bundle_le_mid i : r.bundle i r.d F r.hi i F r.lo i ≤ r.mid (L := L) :=
@@ -162,7 +159,6 @@ def testPrice :=
   B M r.c.J.mass M C r.H B r.d F r.fwd.h i (finrank ℚ K
       * log r.m) M r.c.J.mass M C r.U F r.fwd.h i M G finrank ℚ K w log r.mult i / 2
 end
-
 
 /-- Row form of the polar estimate, with an interpolation witness to
 permit summing over the rows. -/
@@ -318,7 +314,6 @@ lemma polar_lab s (L : ScaledModel v κ) [L.WindowLaws] : Polar s L.testPrice :=
   rw [map_add, map_add, Asymptotic.const_mul, Asymptotic.const_mul,
     L.const_testPrice, L.const_testPrice, L.const_testPrice, endpt, endpt, Test.read_add, path]
   exact aggregate (r · |>.polar) _
-
 
 end
 

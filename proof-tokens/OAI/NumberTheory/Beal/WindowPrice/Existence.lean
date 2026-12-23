@@ -88,7 +88,6 @@ def gap s (hk : OVal κ) (g : Factor)  :=
 
 include pr
 
-
 lemma C_cost :
     (frame «Z» v₀).C.cost t = factorMean ν g frozen «Z» v₀ g |>.testPrice.cost t := rfl
 lemma W_cost v (hk : OVal κ) :
@@ -142,11 +141,6 @@ lemma dom [UnivBose] (ht : t.Pure) v hk
 On each sheet we use a new unit of measurement given by that sheet's
 scale factor.
 -/
-
-section
-variable [DecidableEq D] (g n) [UnivBose] [Degree.PenaltyTheory]
-
-end
 
 variable [UnivBose] [Degree.PenaltyTheory]
 lemma final_gap «V» (hc : t.Covered «V») (hk : OVal κ) :

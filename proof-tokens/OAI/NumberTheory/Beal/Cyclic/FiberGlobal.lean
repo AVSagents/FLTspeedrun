@@ -42,7 +42,6 @@ lemma inactive: Pays «X» x → Pays Y y → min x y = 0 → r ^ 2 = «X» / Y 
   refine .inactive h rfl J
   grind
 
-
 /-- Mean local gain on the two roots. -/
 lemma Input.gain (h : 2 * 0.5507 ≤ unitGain true + unitGain false) {g } : Input «X» Y g → r ^ 2
     = «X» / Y → ∃ a b, «Local» p q r a ∧ «Local» p q (-r) b ∧

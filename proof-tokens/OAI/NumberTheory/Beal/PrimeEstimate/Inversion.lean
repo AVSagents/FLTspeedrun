@@ -19,10 +19,8 @@ lemma error_ii a b : IntervalIntegrable error volume a b :=
 def smooth := ∫ t in 0..x, error t
 end
 
-
 variable {σ : ℝ}
 def weight (f : ℝ → ℝ) (σ : ℝ) : ℝ → ℂ := V Ioi 0 indicator ν x f x * exp (-σ*x)
-
 
 section
 variable (h : 1 < σ)
@@ -50,16 +48,11 @@ lemma u_apply {x } σ : Z x → «u» σ x = smooth x * exp (-σ*x) := by
   rw [mul_assoc,← exp_add]
   ring_nf
 
-
-lemma line_ne {s : ℂ} : OVal s.re → s ≠ 0 := by
-  grind [zero_re, lt_irrefl]
-
 lemma lap_one {s } : OVal s.re → lap (k 1) s = 1/s := by
   intro hs
   simp only [lap, ofReal_one,one_mul]
   rw [integral_exp_mul_complex_Ioi <| by simp_all,
     ofReal_zero,mul_zero,exp_zero,neg_div_neg_eq]
-
 
 section
 variable (h : 1 < σ) (h₂ : σ ≤ 2)
@@ -82,7 +75,8 @@ lemma kernel_cont : 1 < σ → Continuous (kernel ⟨σ,·⟩) := by
   apply continuous_iff_continuousAt.mpr
   intro v
   have hs : OVal (.«mk» σ v : ℂ).re := zero_lt_one.trans h
-  exact X (D_diff hs <| F_ne h).continuousAt.div F continuousAt_id.pow _ G pow_ne_zero _ F line_ne
+  exact X (D_diff hs <|
+      F_ne h).continuousAt.div F continuousAt_id.pow _ G pow_ne_zero _ F ne_zero_of_re_pos
       hs comp
     V line_cont σ continuousAt
 

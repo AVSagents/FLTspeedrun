@@ -26,9 +26,6 @@ theorem basal_supply n {f : s.Assign n → 𝓞 K} :
   rw [jointBasal, World.sees_tap] at hy
   exact World.sees_tap.mpr mk hy.1 hy.2.map _
 
-theorem resPrime_ne (v : FinPlace K) : NeZero v.resPrime.val :=
-  .«mk» v.resPrime.property.ne_zero
-attribute [local instance] resPrime_ne
 theorem noiseBound (hs : s.Valid g) (hp : PrimeOK g v)
     d «R» (hd : g.r 10 + 1 ≤ d) (hdr : d ≤ «R») (hr : 2 * g.r 510000 ≤ «R»)
     (hEnt : SweepEntropy K d) :

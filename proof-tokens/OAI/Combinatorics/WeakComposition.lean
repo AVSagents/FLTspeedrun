@@ -10,20 +10,16 @@ abbrev WeakComposition n d := {f : Fin n → ℕ // S i f i = d}
 namespace WeakComposition
 variable {n d}
 
-
 /-- Enumerate tuples with Mathlib's antidiagonal, keeping the sum equation available
 as the subtype property. -/
 instance : Fintype <| WeakComposition n d :=
   Fintype.subtype _ k Finset.Nat.mem_antidiagonalTuple
-lemma sum_single j v : S i (Pi.single j v : Fin n → ℕ) i = v := by
-  simp
-
-instance [NeZero n] : Nonempty <| WeakComposition n d := .intro mk G Pi.single 0 d sum_single ..
+instance [NeZero n] : Nonempty <| WeakComposition n d :=
+    .intro mk G Pi.single 0 d Fintype.sum_pi_single' ..
 def more : Fin n → WeakComposition n d → WeakComposition n u d := by
   intro j «k»
   use «k».1 + Pi.single j 1
-  simp only [Pi.add_apply, sum_add_distrib, «k».2, sum_single]
-
+  simp only [Pi.add_apply, sum_add_distrib, «k».2, Fintype.sum_pi_single']
 
 section
 variable («k» : WeakComposition n d)
@@ -42,7 +38,7 @@ lemma sum_more («F» : WeakComposition .. → ℝ) :
     grind : Pi.single j 1 ≤ «k».1)
   rw [add_comm _ f] at hf
   have hd := k.property
-  simp only [hf, Pi.add_apply, sum_add_distrib, sum_single] at hd
+  simp only [hf, Pi.add_apply, sum_add_distrib, Fintype.sum_pi_single'] at hd
   use mk f add_right_cancel hd, Subtype.ext hf.symm
   have h j :
       S «k» u F k.val j * «F» G more j «k»
@@ -55,7 +51,6 @@ lemma sum_more («F» : WeakComposition .. → ℝ) :
   simp [not_ne_iff.mp (hk <| auxLemma _ _ ·)]
   simp [more]
   simp only [h, sum_comm, ← sum_mul, sum_val, mul_sum, Nat.cast_add, Nat.cast_one]
-
 
 variable (d i)
 lemma expect_step («F» «G» : ℕ → ℝ)
@@ -102,7 +97,6 @@ lemma expect_val : 𝔼 «k» : WeakComposition n d, T F k.val i ℝ = d / n := 
     field_simp
     intro ; push_cast; ring
 
-
 /-- The second moment is at most `μ + 2 μ²`, where `μ = d / n`. -/
 lemma expect_sq_le :
     𝔼 «k» : WeakComposition n d, T F k.val i ℝ ^2 ≤ d / n + 2 * cap d n^2 := by
@@ -125,9 +119,7 @@ lemma expect_sq_le :
   field_simp
   nlinarith
 
-
 def «fee» (x : ℕ) : ℝ := u x * harmonic x - x
-
 
 /-- Bound the expectation of `k log k` for one part of a uniform weak composition. -/
 lemma expect_mul_log_le :

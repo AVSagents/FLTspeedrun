@@ -36,6 +36,3 @@ variable (L : PriceModel)
 abbrev av  := L.core.av
 abbrev price : PlanePrice L.av := L.core.price
 abbrev int  := L.core.int
-theorem onto : Q x OVal x → E a L.av a = x := L.core.onto
-theorem ultra : IsNonarchimedean L.av := L.core.ultra
-theorem mem_int {a } : a ∈ L.int ↔ L.av a ≤ 1 := Iff.rfl

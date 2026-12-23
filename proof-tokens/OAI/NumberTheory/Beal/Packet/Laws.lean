@@ -54,7 +54,6 @@ lemma Leaf.width_nonneg («R» : Leaf K q) : Z R.width := by
 namespace Packet
 variable («P» : Packet K q A) [Fintype A]
 
-
 lemma markers_pure s h : P.markers s h |>.Pure := by
   simp only [markers, Test.Pure, Test.all_sum]
   intro a _
@@ -75,7 +74,6 @@ lemma markers_add s t h :
 variable (a s)
 @[simp] lemma scale_marker h g :
     (P.marker a s h).scale g = P.marker a s M g h := by simp [marker, Test.win]
-
 
 lemma markerWin_rms b i :
     (P.markerWin a s b i).rms =

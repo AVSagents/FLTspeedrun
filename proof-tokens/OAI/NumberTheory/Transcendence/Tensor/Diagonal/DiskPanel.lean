@@ -33,7 +33,6 @@ def runs («G» : Map «V») (t : «V» → Option F Fin b) (name : «V» → Fi
     simp [key,hd,he]
     omega
 
-
 section Criterion
 variable («G» : Map «V») (t : «V» → Option F Fin b) (name : «V» → Fin «M») (hi : Injective name)
 local notation "K" => runs «G» t name hi
@@ -41,11 +40,9 @@ def CountEq (r : Runs _ M 8 «M» b) :=
   Nat.card {d // r.root d = d} + Nat.card «V» =
     Nat.card {d // r.mark d ≠ none ∨ r.key d < r.key F G.flip d} + 1
 
-
 end Criterion
 
 def count («P» : Port → Prop) := Nat.card <| Subtype «P»
-
 
 abbrev Tags «M» b := Port → Runs.Label M 8 «M» b
 abbrev Data «M» b := Option F Fin b × Fin «M» × Tags «M» b
@@ -132,7 +129,6 @@ end Data
 
 variable (N : NameScheme «M») («S» : SumScheme «M» 5)
 abbrev alphabet b := N.alphabet × Tags «M» b × S.alphabet × S.alphabet
-
 
 variable [NeZero b]
 def root (t : Option <| Fin b) := decide <| t = some 0

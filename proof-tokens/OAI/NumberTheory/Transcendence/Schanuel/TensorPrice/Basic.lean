@@ -202,15 +202,10 @@ instance : Zero <| Price K «S» := .«mk» ⟨_, rfl,
         rintro x «V» _ ⟨y,h,_⟩ _
         use y⟩
 
-
-instance : Nonempty <| Price K «S» := .intro 0
-
 /-! ### Pointwise topology -/
-
 
 lemma continuous_eval x : Continuous fun p : Price K «S» => p x :=
   continuous_apply x |>.comp continuous_subtype_val
-
 
 lemma continuous_pull (f : «S» → S') : Continuous fun p : Price K S' => p.pull f :=
   IsInducing.subtypeVal.continuous_iff.mpr <| continuous_pi k continuous_eval _

@@ -60,7 +60,6 @@ theorem region_unique {j «k»: Fin <| u N} {r}: r ∈ region «B» j → r ∈ 
   rw [← lo_succ] at hj'
   exact not_lt_of_ge F X lo_mono «B» F Nat.succ_le_iff.mpr hlt trans (mem_region.mp hk).1 hj'
 
-
 variable («B»)
 structure Winner j r  where
   gt : B.lo < r
@@ -148,7 +147,6 @@ theorem eventually_affine {a a' } (ha : a < a') b b' :
     tail «T» atTop a * M z.h «T» + b ≤ a' * M z.h «T» + b' := by
   filter_upwards [z.eventually_step F sub_pos.mpr ha <| b-b'] with «T» h
   linarith
-
 
 theorem eventually_curve γ : tail «T» atTop X z.curve γ «T» Valid := by
   have hl : tail «T» atTop Q j Z X z.curve γ «T» level j
@@ -272,7 +270,6 @@ abbrev sent («T» : ℝ)  := z.port z.off σ «T» |>.depth G z.curve γ «T» 
 
 /-- Target depth there. -/
 abbrev target : ℝ → ℝ := bandAt z.B j.val |>.lid 0 F z.top j.castSucc <| γ j.castSucc - σ j
-
 
 /-- Compact tail cutoff. -/
 theorem eventually_tail :
@@ -403,7 +400,6 @@ theorem integrable_reduction {«T» } : X z.curve 0 «T» Valid → X z.curve γ
   exact h₀.radial_resid.logIntegrable_sub h.radial_resid _ k z.reduction_le γ hj «T»
 
 def limiting (r : ℝ)  := S j X region z.B j indicator (γ j * ·⁻¹) r
-
 
 theorem tends_reduction :
     Tendsto (∫ r, z.reduction γ · r ∂logHaar) atTop

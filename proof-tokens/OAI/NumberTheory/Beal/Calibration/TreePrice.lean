@@ -53,11 +53,9 @@ lemma div_transfer {a b c d : ℝ} : OVal d → a + d * c ≤ b → a / d + c �
 
 variable [Nonempty A]
 
-
 lemma div_transfer' {a b c d : ℝ} : OVal d → a ≤ b + d * c → a / d - c ≤ b / d := by
   intro hd h
   simpa  [add_div, mul_div_cancel_left₀ _ hd.ne'] using div_le_div_of_nonneg_right h hd.le
-
 
 lemma idle_lower l : x.f.Sound → (Q i x.f.h i ≤ g.r 500000) → r.refPrice x - Fintype.card
     F Letter s.m * M 2 F g.r (-10000) ≤
@@ -124,7 +122,6 @@ end
 
 variable [Nonempty A]
 
-
 variable (a : Move s D)
 theorem pred_bridge [IsGalois ℚ K] : r.Valid l x → Fintype.card F Letter s.m *
       B w (r.child l x a).f.pred g.r 200000 F r.gap x =
@@ -176,7 +173,6 @@ lemma price_child_erase :
   rw [price, SweepData.test, (by
     rfl : V r.data _ slots = 0), Packet.markers_zero, zero_add]
   exact r.price_scale_aux _
-
 
 variable {r l x} [IsGalois ℚ K]
 theorem upper_exact : r.Chosen l x → G r.Valid u l W r.child l x a → (r.snap ..).cost «C»

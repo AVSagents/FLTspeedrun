@@ -210,7 +210,6 @@ theorem states r : Nat.card V p.deck.rule r state ≤ eK  M u F p.deck.heat r «
   have e := congrArg Subtype.val h
   exact Subtype.ext e
 
-
 theorem ready {e } (hb : b ≤ n) (hsep : Nat.card p.sep.alphabet ≤ B n 2^e)
     (hc : overhead K e n «Z» F Nat.card D ≤ eK «w») : Ready p.deck «w» «Z» n where
   size := by
@@ -372,7 +371,6 @@ abbrev tile : Assignment «S» → S.V → «R» «S» := μ a v mk v a v
 def Good (x : Fin b → Bool) (a : Assignment «S»)  :=
   S.G.Match G LocalRule.messages S.rule a ∧
     R v i S.terminal v = some i → S.bit v F a v = x i
-
 
 theorem value x :
     S.value x = ∑ c : (kit ..).Cfg x, (kit «S» hb hs).weight c.rows := by

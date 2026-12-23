@@ -93,11 +93,9 @@ theorem charge_witness (pf : H.ProductFormula)
 
 variable [IsAlgClosed A]
 
-
 def Exact (H : ColdPrice A) (a : Arena A «B») (p : PriceAt «B») :=
   ∀ {«X» } [Finite «X»] L {«T» : «X» → A},
     (Q x IsIntegral ℤ <| «T» x) → p.price.real L (a.emb ∘ «T») = H.real L «T»
-
 
 theorem core_of_prices [CharZero «B»] (pf : H.ProductFormula)
     (he : Extending a) (i : K →+* A) :

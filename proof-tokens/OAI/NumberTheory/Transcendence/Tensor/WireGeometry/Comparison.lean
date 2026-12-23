@@ -75,7 +75,6 @@ theorem geodesic_of_fraction {«X» : Type} [MetricSpace «X»] : SectorBusemann
   simp
   rw [abs_of_pos <| sub_pos.mpr hts, dist_comm, hh ht hs hts]
 
-
 end
 
 /-!
@@ -119,7 +118,6 @@ theorem isometry_of_dim {E' : Type} [NormedAddCommGroup E'] [InnerProductSpace �
   exact ⟨f.range.subtypeₗᵢ.comp (stdOrthonormalBasis .. |>.equiv Res stdOrthonormalBasis
     <| finCongr V LinearMap.finrank_range_of_inj hf symm).toLinearIsometry⟩
 
-
 end Linear
 
 /-- Two consequences of realizing the lengths in a Euclidean sector. -/
@@ -160,9 +158,7 @@ theorem sector_E {«E» } [NormedAddCommGroup «E»] [NormedSpace ℝ «E»]
     real_inner_smul_right, norm_smul, Real.norm_of_nonneg ht.1]
   ring
 
-
 variable {«X»} [MetricSpace «X»]
-
 
 theorem sector (h : «Local» «F» T dist F Distance «X») (g : IsGeodesic «X»)
     {o x z } {a b: ℝ → «X»}: IsSegment a o x → IsSegment b o z → (Local t G Icc 0 1 dist F a t F b t
@@ -226,7 +222,6 @@ variable {I} [Fintype I] [Nonempty I] {d : Distance I}
 /-- Cannot shrink the metric preserving distances from o and the edge xy. -/
 def Tight («F» : Family) (o x y : I) (d : Distance I)  :=
   Q e F.good e → e ≤ d → e o = d o → e x y = d x y → e = d
-
 
 variable {o x y : I}
 /-- Tightness plus a saturated triangle forces exact radial scaling. -/

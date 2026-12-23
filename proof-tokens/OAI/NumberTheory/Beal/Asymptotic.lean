@@ -130,14 +130,13 @@ theorem const_strictMono : StrictMono <| const «u» :=
 @[simp]
 theorem const_le : const «u» a ≤ const «u» b ↔ a ≤ b := const_strictMono.le_iff_le
 
-
 @[simp]
 theorem const_nonneg : Z const «u» a ↔ Z a := by rw [← map_zero <| const «u», const_le]
 
 @[simp]
 theorem const_pos : OVal const «u» a ↔ OVal a := by rw [← map_zero
     <| const «u», const_strictMono.lt_iff_lt]
-instance : Nontrivial <| Asymptotic «u» := .«mk» receipt _ _ const_pos.mpr one_pos |>.ne
+
 theorem const_max x y : const «u» G max x y = max G const «u» x G const «u» y :=
   const_strictMono.monotone.map_max
 theorem const_abs x : const «u» |x| = |const «u» x| := by
@@ -155,7 +154,6 @@ theorem le_of_forall_le_add_const (h : Q ε OVal ε → x ≤ y + const «u» ε
 theorem eq_of_forall_abs_sub_le_const (h : Q ε OVal ε → |x - y| ≤ const «u» ε) : x = y := by
   simpa [sub_eq_zero] using (le_of_forall_le_add_const μ ε hε by simpa using h ε hε : |x - y| ≤
     0)
-
 
 /-- Real part. Agrees with the inverse of `const` on bounded elements;
 junk (linear but not monotone) on unbounded elements. -/

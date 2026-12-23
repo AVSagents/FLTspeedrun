@@ -50,13 +50,11 @@ structure PlacedGerm (φ : P.R →+* K G «X» «Z» b)  where
       <| Red.mk p <| Z.sec b.n z j) ∧
       Q σ P.ev (0, σ) x = z ^ p ^ M 2 b.n
 
-
 def evalHom (i : Slot v.resPrime «K») : P.R →+* K G «Q» «Z» b :=
   sectionRed «Z» b dvd_rfl |>.comp <| P.ev i |>.codRestrict _ <| P.norm_ev_le_one i
 lemma evalHom_def i x :
     evalHom «Z» b i x = L (Red.mk _ <| Z.sec b.n G P.ev i x ·) :=
   sectionRed_def «Z» b dvd_rfl _
-
 
 theorem place : P.Lifts → E «C» Placed («P» := «P») «Z» b «C» := by
   intro h

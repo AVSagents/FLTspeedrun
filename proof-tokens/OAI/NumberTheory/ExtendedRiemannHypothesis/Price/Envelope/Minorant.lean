@@ -33,7 +33,6 @@ lemma expW_add «w» x y : expW «w» B x y = expW «w» x * expW «w» y := by
 lemma expW_zero «w» : expW «w» 0 = 1 := by simp [expW]
 lemma expW_bot «w» : expW «w» ⊥ = 0 := by simp [expW]
 
-
 lemma expW_soft {«w»} (hw : OVal «w») {I : Type} [Fintype I] (f : I → WithBot ℝ) :
     expW «w» G soft «w» f = S i expW «w» F f i := expBot_soft hw.ne' _
 lemma expW_nonneg «w» x : Z expW «w» x := expBot_nonneg _
@@ -82,7 +81,6 @@ lemma rate_pull {f } (hf : M.Local L f) «T» :
   rate_map p hw ⟨.«mk» _ rfl, μ _ _ rfl⟩
     (p.val_pull_le · hf) «T»
 
-
 lemma rate_smul L c («T» : «X» → K) :
     rate p «w» L (c • «T») = expW «w» w logBot v c * rate p «w» L «T» := by
   have h d U : rate p «w» L (d • U) ≤ expW .. * rate .. :=
@@ -105,11 +103,9 @@ lemma rate_le_rel {r s : Raw ..} : r.Rel s → rate p «w» r.lay r.val ≤ rate
 def envelope : Obj K «S» → ℝ :=
   Quotient.lift _ names _ _ h le_antisymm W rate_le_rel p hw h <| rate_le_rel p hw <| Raw.Rel.symm h
 
-
 lemma envelope_nonneg x : Z envelope p hw x := by
   induction x using Obj.induct
   exact rate_nonneg ..
-
 
 lemma envelope_bound [Finite «X»] (L : Layout «S» «X») «T» t :
     envelope p hw M G chip L «T» t ≤ expW «w» G p.val L «T» * envelope p hw t := by

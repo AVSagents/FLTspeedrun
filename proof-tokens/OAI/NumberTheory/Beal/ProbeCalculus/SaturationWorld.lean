@@ -145,7 +145,6 @@ instance : Preorder <| Chart L where
   le_refl _ := .refl
   le_trans _ _ _ := Relation.ReflTransGen.trans
 
-
 /-- Attach a supplied probe using a fresh address in the sample space. -/
 theorem exists_att [Q i Finite <| «X» i] [Q i AddCommGroup <| «X» i]
     «P» (x : Q i c.C i → «X» i) : c.ctx.Supplies «P» x → E p c ≤ .«mk» _ G c.ctx.att «P» x p ∧

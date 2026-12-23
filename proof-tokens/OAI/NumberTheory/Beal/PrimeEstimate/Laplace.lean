@@ -18,7 +18,6 @@ structure Growth (f : ℝ → ℝ) a «C»  where
 
 variable {f g a «C» D s}
 
-
 section
 variable (h : Growth f a «C»)
 include h

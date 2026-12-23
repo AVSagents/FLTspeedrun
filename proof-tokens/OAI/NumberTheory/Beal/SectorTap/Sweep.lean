@@ -77,7 +77,6 @@ section
 def bin : ℤ → ℕ := Int.rec id id
 def charge (s : ℝ) (n : ℤ)  := s + log 2 + u F bin n * exp (-s)
 
-
 theorem tap_floor_bound {ι «u» } L
     {«X» } [Fintype «X»] [Nonempty «X»] {«E» «J» a b s } (hab : a ≤ b) (hs : Z s) (z : «X» → ℂ) :
         E.Typed «J» z → 𝔼 x, ‖z x‖^2 ≤ exp s ^ 2 → let f : ι → «X» → ℤ := μ _ x ⌊ V z x re +
@@ -195,14 +194,13 @@ theorem inject {y z d }
 theorem recover {ι } {«u» : Ultrafilter ι} {L : Series «u»}
     {«W» : World L} {y : W.Val _}
     (hc : R a σ W.At w up h a μ i v r.code a σ <| y i v) a :
-    W.At w up h a μ i v («B» *ᵥ y i v) a := (World.at_pi.mpr ν b World.at_pi.mpr ν σ by
+    W.At w up h a μ i v («B» *ᵥ y i v) a := (World.known_pi.mpr ν b World.known_pi.mpr ν σ by
     apply hc .. |>.cool
     simpa using b.property : W.At _ fun i v (b : {b // h a ≤ h b}) σ => r.code b.val σ _).of_factors
       <| .of_forall fun _ _ _ he =>
     r.inject (μ b hb congrFun <| congrFun he mk b hb) a le_rfl
 
 variable [Nonempty «X»]
-
 
   {ι} {«u» : Ultrafilter ι} [Finite «X»]
 include r
@@ -294,7 +292,7 @@ theorem transfer {f : A → «X» → 𝓞 K} {proj } {y : Y → A → 𝓞 K}
   simp [Matrix.mulVec, dotProduct, mul_sub, Finset.sum_sub_distrib]
   rw [k.sees_sup, World.sees_sup, World.sees_tap, World.sees_finset_sup]
   rintro ⟨⟨-,hr⟩,he⟩
-  use mk he.assigns World.at_pi.mpr ν a J
+  use mk he.assigns World.known_pi.mpr ν a J
   exact (((V World.sees_tapMod F hf a mp <| hr a <| Finset.mem_univ a).2.sub
       <| hs «W» z he a |>.mono
     ht).congr <| .of_forall k funext k by simp).at_exact <| he.assigns.typed <|

@@ -55,7 +55,7 @@ def e  := v.asIdeal.ramificationIdx ℤ
 /-- Absolute inertia degree. -/
 def f  := v.asIdeal.inertiaDeg ℤ
 def deg  := v.e * v.f
-local instance : AddMonoid.FG <| 𝓞 K := AddMonoid.fg_of_addGroup_fg
+
 lemma e_pos : OVal v.e := Ideal.ramificationIdx_pos ..
 lemma f_pos : OVal v.f := Ideal.inertiaDeg_pos ..
 lemma deg_pos : OVal v.deg := Nat.mul_pos v.e_pos v.f_pos
@@ -143,7 +143,6 @@ omit [NumberField K] in
 @[simp] lemma _root_.OAI.NumberTheory.Transcendence.Arith.FinPlace.place_eq : z.place = fin z := rfl
 end
 
-
 lemma weight_pos : OVal v.weight :=
   div_pos (Nat.cast_pos.mpr <| by
     cases v with
@@ -164,6 +163,3 @@ lemma FinPlace.abv_lt_one_iff (v : FinPlace K) (x : 𝓞 K) : v.abv x < 1 ↔ x 
   rw [← pow_lt_one_iff_of_nonneg F v.abv.nonneg _ v.deg_pos.ne', v.abv_pow_deg, mathlib,
     FinitePlace.equivHeightOneSpectrum_symm_apply]
   grind [FinitePlace.norm_lt_one_iff_mem]
-
-namespace PPlace
-variable (v : PPlace K p)

@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.Calibration.Polar
 import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
@@ -24,32 +25,26 @@ def profile (r : ℝ)  :=
 /-- Amount saved. -/
 def amount := ∫ r, profile D κ «E» p r ∂logHaar
 end
-section
-variable (p : Nat.Primes)
-theorem p_pos : OVal T p.val ℝ := by exact_mod_cast p.property.pos
-theorem logp_pos : OVal log p.val := by
-  apply log_pos
-  exact_mod_cast p.property.one_lt
-end
 
 section
 variable (D) {κ : ℝ} (hk : OVal κ) («E» p)
 theorem depth_pos : OVal depth D p :=
-  mul_pos G div_pos zero_lt_two D.pos <| div_pos F logp_pos p <| p_pos p
+  mul_pos G div_pos zero_lt_two D.pos <| div_pos F prime_log_pos p <| prime_pos p
 theorem depth_le : depth D p ≤ 2 / D.lo :=
-  mul_le_of_le_one_right X div_pos zero_lt_two D.pos le <| V div_le_one F p_pos p mpr
-    <| V log_le_sub_one_of_pos F p_pos p trans <| by simp
+  mul_le_of_le_one_right X div_pos zero_lt_two D.pos le <| V div_le_one F prime_pos p mpr
+    <| V log_le_sub_one_of_pos F prime_pos p trans <| by simp
 
 include hk
 theorem profile_nonneg r : Z profile D κ «E» p r := by
   unfold profile
   split <;> [rename_i h; exact le_rfl]
-  exact X div_pos G mul_pos hk F logp_pos p G pos_of_mul_pos_right F E.mem_pos h.1 zero_lt_two.le le
+  exact X div_pos G mul_pos hk F prime_log_pos p G pos_of_mul_pos_right F E.mem_pos h.1
+      zero_lt_two.le le
 
 theorem le_depth r : profile D κ «E» p r ≤ depth D p := by
   unfold profile
   split <;> [rename_i h; exact depth_pos .. |>.le]
-  have hp := p_pos p
+  have hp := prime_pos p
   rw [depth, div_mul_div_comm, div_le_div_iff₀ G pos_of_mul_pos_right F E.mem_pos h.1 zero_lt_two.le
     <| mul_pos D.pos hp]
   linear_combination log p.val * (le_div_iff₀ <| by positivity).mp h.2.1
@@ -67,7 +62,7 @@ theorem le_new r :
   simpa [Band.up_of_mem _ _ _ h] using le_max_of_le_right <| le_depth D hk ..
   rw [Band.up_of_notMem _ _ _ h, profile, ite_eq_right]
   intro
-  have := p_pos p
+  have := prime_pos p
   apply h ∘ a.mem_leaf_of_double
   rw [Band.mem_scale]
   grind
@@ -98,7 +93,7 @@ theorem sum_amount s «B»
     (hs : Local «u» D «B» ≤ ∑ p ∈ s.filter ν p p.val*M κ «u» ∈ «E», log p.val / p.val) :
     «B» * M 2 D.width ≤ ∑ p ∈ s, amount D κ «E» p := by
   let f p «u» := profile D κ «E» p <| κ*p.val/2*«u»
-  have hc (p : Nat.Primes)  := div_pos G mul_pos hk F p_pos p zero_lt_two
+  have hc (p : Nat.Primes)  := div_pos G mul_pos hk F prime_pos p zero_lt_two
   have hi p (_ : p ∈ s)  :=
     logHaar_integrable_mul F hc p _ |>.mpr
       <| by simpa   using window D hk «E» p |>.logIntegrable
@@ -156,7 +151,6 @@ theorem Clear.sum_depth (hle : «u» ≤ «w») :
   apply mul_le_mul_of_nonneg_left _ X div_pos zero_lt_two D.pos le
   exact sub_le_iff_le_add'.mp <| le_of_abs_le <| h «u» «w» le_rfl hle
 
-
 theorem Clear.sum_amount {κ } (hk : OVal κ) «E» : «u» ≤ log cap E.lo κ - log D.hi → log
     cap E.lo κ - log D.lo + E.len ≤ «w» → C E.len ε * M 2 D.width
     ≤ ∑ p ∈ primes «u» «w», amount D κ «E» p :=
@@ -178,7 +172,7 @@ theorem Clear.sum_amount {κ } (hk : OVal κ) «E» : «u» ≤ log cap E.lo κ 
   rw [show (primes ..).filter _ = primes x y by
     ext p
     rw [Finset.mem_filter, (by
-      let localVal' := p_pos p
+      let localVal' := prime_pos p
       have hx := mul_pos localVal' <| mul_pos hk ht0
       rw [Band.mem_iff, ← log_le_log_iff E.pos hx, ← log_lt_log_iff hx E.hi_pos,
         log_mul localVal'.ne' <| by positivity, log_mul hk.ne' ht0.ne',

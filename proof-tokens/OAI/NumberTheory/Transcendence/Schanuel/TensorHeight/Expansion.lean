@@ -59,7 +59,6 @@ lemma tally [DecidableEq Y] {n } (f : Fin n → Y) (j : Y → ℤ) :
   rw [Nat.card_eq_fintype_card, ← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
   grind
 
-
 /-- Criterion for getting a bond from binary splittings. The hypothesis
 budgets for one bit of summation (width on the pricing side, one on the
 size side) per copy. -/
@@ -82,7 +81,7 @@ theorem PowerBound.binary [NumberField K] [Places K]
   let word (f : Fin n → Bool) := tpi («w» <| f ·)
   refine ⟨«T», inferInstance, by rw [two_charge]; simp [«T»],
     (∑ f : {f // wordType f = ·}, word f.val), wt, ν x J, ν r J⟩
-  simp only [tpow_apply, eq, Finset.sum_apply]
+  simp only [tpi_apply, eq, Finset.sum_apply]
   exact Fintype.prod_sum _ |>.trans
     (Fintype.sum_fiberwise ..).symm
   let localVal := {f // wordType f = r}

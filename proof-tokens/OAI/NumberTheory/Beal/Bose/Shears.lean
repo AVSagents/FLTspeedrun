@@ -86,7 +86,6 @@ local instance («S» : Shape) : Fintype S.D := Fintype.ofFinite S.D
 theorem closed_weighted «u» (x : «E» → S.X F L.S i) : weighted «S» «u» x |>.Closed := by
   simp_all [weighted_eq, Leg.Closed.sum]
 
-
 theorem comap_weighted [Finite «F»] (hu : L.av «u» ≤ 1) (x : «E» → S.X F L.S i) (f : «F» → «E») :
     (weighted «S» «u» x).comap f = weighted «S» «u» (x ∘ f) := by
   apply (map_sum (AddMonoidHom.mk ⟨(Leg.comap · f), Leg.comap_zero f⟩
@@ -146,7 +145,6 @@ theorem weighted_sub_le (hu : L.av «u» ≤ 1) (x y : «E» → S.X F L.S i) :
   apply le_of_presents «S» h <| x' - y'
   intro e
   rw [map_sub, hx e, hy e, map_sub, map_sub]
-
 
 variable {m n}
 variable {«S» «T»} in
@@ -342,7 +340,6 @@ omit [Costs] in
 theorem π_approxStage : L.π i W approxStage L i y = L.red i y := by
   rw [← red_coe, approxStage_val hy]
 end
-
 
 theorem realizes_read_ask {x : Q i «X» i → «B»} : (tail i F U «B» V A i Typed I F x i
     ∧ Q z x i z ∈ L.S i) → L.av «u» = Real.exp (-s) → Z s →

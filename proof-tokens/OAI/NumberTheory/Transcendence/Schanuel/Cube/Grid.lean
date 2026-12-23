@@ -21,7 +21,6 @@ variable (i : ι)
 @[simp] lemma step_self «k» : step i «k» i = «k» := ite_eq_left rfl
 lemma step_of_ne {j i : ι} (h : j ≠ i) «k» : step i «k» j = 0 := ite_eq_right h
 
-
 lemma step_add «k» l : step i B «k» l = step i «k» + step i l := by
   ext j
   by_cases h : j = i <;> simp [step, h]
@@ -216,7 +215,6 @@ lemma L_pow : E «k» L r b = eK «k» := by
   obtain ⟨j, hj⟩ := b.pow
   use i+j
   simp_all [L, pow_add]
-
 
 lemma n_le_N : b.n ≤ N r b := Nat.le_mul_of_pos_left _ r.side_pos
 lemma twice_L_le : 2 * L r b ≤ N r b := by

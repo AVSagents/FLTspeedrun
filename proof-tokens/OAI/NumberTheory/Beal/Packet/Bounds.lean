@@ -71,7 +71,6 @@ variable {v : FinPlace K} {κ}
   («P» : Packet K q A) (L : ScaledModel v κ) [L.WindowLaws]
 variable (a s) {g h}
 
-
 theorem read_marker_ub (hle : g ≤ h) :
     P.marker a s h |>.read L |>.UB (P.marker a s g |>.read L)
       <| Asymptotic.const L.U <| 2 * q * P.angle.ω * V P.angle.leaf s.band len * C h g := by

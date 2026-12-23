@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.LocalModel
 noncomputable section
@@ -5,17 +6,14 @@ namespace OAI.NumberTheory.Beal.Segre
 open Filter Polynomial
 abbrev Modp (p : Nat.Primes) («R» : Type) [CommRing «R»] := «R» ⧸ Ideal.span {T p.val «R»}
 abbrev modp p {«R» } [CommRing «R»] : «R» →+* Modp p «R» := Ideal.Quotient.mk _
-lemma modp_eq_zero {p «R» } [CommRing «R»] {x } :
-    modp p x = 0 ↔ T p.val «R» ∣ x := Ideal.Quotient.eq_zero_iff_mem.trans Ideal.mem_span_singleton
 lemma map_int_eval {A «R» : Type} [CommRing A] [CommRing «R»] (f : A →+* «R») x (g : ℤ[X]) :
     f G aeval x g = aeval F f x g := aeval_algHom_apply f.toIntAlgHom .. |>.symm
-
 
 variable {«B» : Type} [Field «B»] [CharZero «B»] {p} (L : LocalModel «B» p)
   («F» : Type) [Field «F»] [Finite «F»]
 lemma small (z : L.O) : modp p z = 0 → L.av z < 1 := by
   intro hz
-  obtain ⟨z',rfl⟩ := modp_eq_zero.mp hz
+  obtain ⟨z',rfl⟩ := (Ideal.Quotient.eq_zero_iff_dvd _ _).mp hz
   simp
   exact X mul_le_of_le_one_right F L.av.nonneg _ F L.av_le_one z'.prop trans_lt L.av_p_lt
 
@@ -46,7 +44,6 @@ lemma labels [CharP «F» p.val] :
   obtain ⟨g,s,hm,hd,rep⟩ : ∃ (g : ℤ[X]) (s : «F» → ℤ[X]), g.Monic ∧ OVal g.natDegree ∧
     ∀ («R» : Type) [CommRing «R»] x, T p.val «R» = 0 → aeval x g = 0 →
       ∃ φ : «F» →+* «R», Q y aeval x F s y = φ y
-  have : Fact p.val.Prime := .«mk» p.prop
   let := ZMod.castHom F dvd_refl p.val «F» |>.toAlgebra
   let localVal := ZMod p.val
   let pb := Field.powerBasisOfFiniteOfSeparable localVal «F»
@@ -76,7 +73,8 @@ lemma labels [CharP «F» p.val] :
         (Q y l y = r y) ∧ Q y modp p w f r y = φ y
   let a : A := .«mk» x hxA
   let t := modp p |>.comp f
-  obtain ⟨φ,hφ⟩ := rep _ _ (map_natCast .. |>.symm.trans <| modp_eq_zero.mpr dvd_rfl) <|
+  obtain ⟨φ,hφ⟩ := rep _ _ (map_natCast .. |>.symm.trans <|
+      (Ideal.Quotient.eq_zero_iff_dvd _ _).mpr dvd_rfl) <|
     map_int_eval t .. |>.symm.trans <| by rw [(Subtype.ext
         <| map_int_eval A.subtype .. |>.trans hx :
       aeval a g = 0), map_zero]

@@ -196,7 +196,6 @@ theorem mean_slope (hx : x.Sound) «B» (hb : Q j (x.reb j).slot.band.len = «B�
 /-- Delete all marker slots. -/
 def erase  := { x with reb := Empty.elim }
 
-
 omit [Fintype «J»] in
 theorem sound_erase (hx : x.Sound) : x.erase.Sound where
   unit := hx.unit

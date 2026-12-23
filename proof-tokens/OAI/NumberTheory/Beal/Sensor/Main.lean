@@ -17,9 +17,7 @@ theorem tap_le_id {Y a t } (h : a ≤ t) {L : ScaledModel v κ} (f : «X» → Y
       Read.tap F up t k id := names «W» x hx World.sees_tap.mpr mk hx.assigns World.At.cool
         F (World.sees_tap.mp hx).2.map _ <| by simp [h]
 
-
 variable [Profiles]
-
 
 variable [Fintype D] [Costs]
 theorem read_bounded s : E «M» ∀ L : ScaledModel v κ, (P.read L δ s).cost ≤ const L.U «M» := by
@@ -122,7 +120,6 @@ theorem realize_pi {α } [Fintype α] {«X» : α → ι → Type}
     {p : Q j Read «C» <| A j} {b : R j «k» Body _ <| «X» j «k»} (h : Q j p j |>.Realizes <| b j) :
     Read.pi p |>.Realizes ν «k» S j (b ..).comap (· j) := Read.realizes_finset_sup
 
-
     μ j _ h j |>.comap <| .of_forall fun _ _ _ _ hr => hr j
 end Realize
 
@@ -173,7 +170,6 @@ theorem codes_sum {«k» } {ι : Type} {x : ι → L.B} {y : ι → L.R «k»}
     {s } (h : Q j Codes L «k» F x j <| y j) : Codes L «k» (∑ j ∈ s, x j) <| ∑ j ∈ s, y j :=
   Finset.sum_hom_rel codes_zero names j _ _ h j |>.add
 
-
 /-! ## Sensor polynomials -/
 
 variable [Fintype «J»] [Fintype D]
@@ -184,7 +180,6 @@ def lifted «k» : R.Data «k» → L.B :=
   R.hardware «k».1 |>.signal R.σ (μ j t R.phase j t «k».1) i
 end
 
-
 theorem lift i :
     tail «k» L.U Q x R.lifted i «k» x ∈ V L.lab «k».1 «S» «k».2 ∧ L.red «k» W R.lifted i «k» x
         = R.mix i «k» x:= by
@@ -194,7 +189,7 @@ theorem lift i :
   have auxLemma {α : L.I → Type} [Q m Finite <| α m]
     {g : Q m α m → L.B} (hg : R m t g m t ∈ V L.lab m O) :
     tail «k» L.U Q t Codes L «k» G g «k».1 t <| L.red «k» <| g «k».1 t
-  rw [L.eventually_iff]
+  rw [eventually_tensor]
   apply Eventually.of_forall
   intro m
   dsimp
@@ -236,11 +231,7 @@ theorem send_full i :
     Finset.mem_univ, true_and, forall_true_left]
   exact (has_full_iff (P.win i).cut.partition_parts ⟨P.core i⟩ <| R.radial_full ..).symm
 
-def signalBody (i : D) «k» : Body F L.series.lab «k» <| R.Data «k» :=
-  X Leg.power F L.series.lab «k» G R.sensed i «k».1 atSite <| up <| height S.h «T»
-
 variable [Bose]
-
 
 theorem cost_full : V R.transcript R.full cost = outer L.u _ R.raw := by
   rw [transcript, (R.realizes_base.sup <| Read.realizes_finset_sup
@@ -278,14 +269,10 @@ section PageCost
 open MeasureTheory
 variable [Finite «X»] [Nonempty «X»] [Fintype D]
 
-
 variable [Fintype «J»]
-
 
 /-- Page floor cost. -/
 def pageBill (_R : S.Run «T» L) := S s const L.U w A.drift up G S.raiseBy «T» s
-
-variable [Costs] [Profiles]
 
 end PageCost
 
@@ -314,12 +301,10 @@ theorem noises_ub {f } (hf : Q «u» Radial 0 <| f «u») :
   intro «u» _
   refine Read.UB.comap (.of_forall fun _ _ _ _ h => h «u») J
   have h := Probe.ub_raise_read (L.win «u».2.2.val .id 0 <| R.ear «u» <| f «u») F .tap 0
-    F R.noise_typed «u» <| R.level_nonneg «u»
+    (etype (f := R.noise)) <| R.level_nonneg «u»
   have hr := R.radial_ear «u» <| hf «u»
-  rwa [Probe.read_tap <| R.noise_typed «u», Read.tap_zero,
+  rwa [Probe.read_tap etype, Read.tap_zero,
     Probe.defect_tap_right <| L.tap_le_win_zero hr, Probe.cap_zero, len_win _ _ hr] at h
-
-variable [Bose]
 
 end NoiseCost
 
@@ -359,7 +344,6 @@ theorem cost_lower [Bose] :
     _ |>.mono le_rfl <| sup_le le_rfl <| le_trans  le_sup_right le_sup_left).cost
 
 variable [Bose]
-
 
 theorem bracket_of_cost [Costs] : R.Bracket := by
   have auxLemma'' {«G» : Type} [AddCommGroup «G»] (p b e a z : «G») :

@@ -12,10 +12,6 @@ variable {K} [Field K] [NumberField K] {v : FinPlace K} {κ}
 /-- Radial profile probe (for `Radial a f`). Includes windows and profiles with tails. -/
 def win I («S» : Shape) (a : ℝ) (f : ℝ → ℝ) : Probe Z.series I (S.X <| Z.R ·) :=
   Probe.pack Z.u ν i Z.lab i |>.raster I «S» a (f <| Z.b i * ·)
-lemma win_def I «S» a f :
-    Z.win I «S» a f = Probe.pack Z.u ν i Z.lab i |>.raster I «S» a (f <| Z.b i * ·) := by
-  rw [win]
-
 /-- Radial profile on a subsector, just floor elsewhere. -/
 def view (c : Cut) («S» : Shape) (a : ℝ) (f : ℝ → ℝ) :
     Probe Z.series c.I (S.X <| Z.R ·) := Z.win c.J «S» a f |>.focus _ <| up a

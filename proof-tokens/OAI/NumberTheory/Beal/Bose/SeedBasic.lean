@@ -114,7 +114,6 @@ theorem sqrt_sqrt_pow : Z b → √ √b ^ 4 = b := by
   intro hb
   rw [show 4 = 2 * 2 from rfl, pow_mul, sq_sqrt <| sqrt_nonneg _, sq_sqrt hb]
 
-
 theorem tends_log_card : Tendsto (ν b log w Nat.card Seed b / b) atTop <| 𝓝 0 := by
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (tendsto_const_nhds.div_atTop
     <| tendsto_natCast_atTop_atTop.comp tends_cutoff : Tendsto (ν b 2 / T F cutoff b ℝ) ..)

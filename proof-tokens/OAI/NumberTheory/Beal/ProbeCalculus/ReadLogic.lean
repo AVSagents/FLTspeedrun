@@ -246,8 +246,7 @@ theorem le_iff_ub_zero : «R» ≤ «S» ↔ R.UB «S» 0 :=
   exact ν h le_of_eval fun _ _ _ _ _ hx «k» => by simpa  [«k»] using h hx
 
 theorem UB.cost (h : R.UB «S» d) : R.cost ≤ S.cost + d := h <| Ctx.assigns_base ..
-theorem ub_zero : «R» ≤ «S» → R.UB «S» 0 := le_iff_ub_zero.mp
-theorem ub_refl («R» : Read L A) : R.UB «R» 0 := ub_zero le_rfl
+theorem ub_refl («R» : Read L A) : R.UB «R» 0 := le_iff_ub_zero.mp le_rfl
 section
 variable (h : R.UB «S» d)
 include h
@@ -257,7 +256,7 @@ theorem UB.trans («k» : S.UB «T» e) : R.UB «T» <| d+e := by
   exact h hx |>.trans <| add_le_add F «k» hx le_rfl
 
 theorem UB.mono (hr : R' ≤ «R») (hs : «S» ≤ S') : R'.UB S' d := by
-  simpa using ub_zero hr |>.trans <| h.trans <| ub_zero hs
+  simpa using le_iff_ub_zero.mp hr |>.trans <| h.trans <| le_iff_ub_zero.mp hs
 
 theorem UB.weaken (hd : d ≤ e) : R.UB «S» e :=
   fun _ _ _ _ _ hx => h hx |>.trans <| add_le_add le_rfl hd
@@ -295,7 +294,7 @@ theorem UB.bound (h : R.UB «S» d) : R.Bound «S» d := (h.sup_right · |>.cost
 theorem Bound.cost : R.Bound «S» d → R.cost ≤ S.cost + d := by
   intro h
   simpa using h ⊥
-theorem bound_zero (h : «R» ≤ «S») : R.Bound «S» 0 := ub_zero h |>.bound
+theorem bound_zero (h : «R» ≤ «S») : R.Bound «S» 0 := le_iff_ub_zero.mp h |>.bound
 
 section
 variable (h : R.Bound «S» d)

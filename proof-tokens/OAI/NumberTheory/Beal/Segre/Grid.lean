@@ -14,7 +14,6 @@ structure Small (g : Angle) (D : Band) (d : ℝ)  where
 
 variable {g D d t}
 
-
 structure Grid g D (d t : ℝ) where
   small : Small g D d
   ht : Z t
@@ -24,7 +23,6 @@ structure Grid g D (d t : ℝ) where
   net : Finset ℝ
   subset : T net F Set ℝ ⊆ Icc cap D.lo 2 cap D.hi 2
   dense : Local r G Icc cap D.lo 2 cap D.hi 2 ∃ j : net, |r-j.val| ≤ d
-
 
 namespace Grid
 variable («G» : Grid g D d t)
@@ -69,7 +67,6 @@ lemma challenge (j «k» : G.net) {r } : Z r → G.C * (C r j.val^2 - C r k.val^
   have h : Z r * G.mesh.G r - (r * M M 2 G.C  k.val - G.C * k.val^2) := G.mesh.gap_nonneg «k» hr
   change _ ≤ r * G.mesh.G r - (r * M M 2 G.C  j.val - G.C * j.val^2)
   linarith
-
 
 lemma close j {r } : Z r → G.paid j → G.mesh.gap j r < G.bonus j → |r-j.val| < 3*d := by
   intro hr hp hg

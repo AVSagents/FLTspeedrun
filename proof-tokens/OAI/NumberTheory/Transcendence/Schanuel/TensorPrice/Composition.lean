@@ -28,7 +28,6 @@ def Elastic (A «B» : Alpha K «S») (r : ℝ)  :=
     E D D.Finite ∧ D ⊆ A ∧
       tail N atTop ∀ n ≤ N, Local x G Words «B» n DualBound G Words D n M c N B M r n M ε N x
 
-
 lemma Elastic.union : Elastic A «B» r → Elastic A «C» r → C.Finite → Elastic A («B» ∪ «C») r := by
   intro h g hf
   obtain ⟨a,ha,light⟩ := words_light hf
@@ -55,7 +54,6 @@ lemma Elastic.union : Elastic A «B» r → Elastic A «C» r → C.Finite → E
   rintro _ ⟨_,p,_,q,rfl⟩
   exact word_mul G words_mono Set.subset_union_left p <| words_mono Set.subset_union_right q
   grind
-
 
 lemma elastic_of : Complete A → Z r → B.Finite → (R m x (m,x) ∈ «B» → OVal m → Rate A m x r) →
     Elastic A «B» r :=
@@ -183,7 +181,6 @@ lemma Single.rate (h : Single A m x <| r*m) : Rate A m x r := by
   gcongr
   linarith
 
-
 include hc hm in
 lemma rate_of_exact (h : Q ε OVal ε → E «J» OVal «J» ∧
       Single A M m «J» (x^«J») M ε (m*«J» : )) :
@@ -286,7 +283,6 @@ lemma Live.pow (h : Live U) (n : ℕ) : Live <| U^n :=
   let receipt _ a b := h; receipt _ F Set.pow_mem_pow a pow_ne_zero n b
 def Dominated (U «V» : Set <| Obj K «S»)  := ∀ ⦃x⦄, x ∈ U → ∃ y ∈ «V», y.Res x
 
-
 lemma Dominated.of_sub : U ⊆ «V» → Dominated U «V» := names h _ a receipt _ F h a .refl _
 lemma Dominated.pow (h : Dominated U «V») (n : ℕ) : Dominated (U^n) <| «V»^n := by
   induction n with
@@ -359,7 +355,6 @@ lemma AsymptoticOrder.mul_right «W» :
   rw [mul_comm U,mul_comm «V»]; exact h.mul_left «W»
 end
 
-
 lemma mem_union_pow : x ∈ (U ∪ «V»)^m → ∃ i j, i+j=m ∧ x ∈ U^i * «V»^j := by
   intro h
   induction m generalizing x with
@@ -427,7 +422,6 @@ lemma pow (h : Supplied x U p) (m : ℕ) : Supplied (x^m) (U^m) <| p*m := by
     simp
     exact of_mem rfl
   | succ m ih => simpa  [pow_succ,mul_add] using ih.mul h
-
 
 lemma res : Supplied x U p → x.Res y → Supplied y U p := by
   rintro ⟨r,rfl,I,_,_,b,t,d,g⟩ z

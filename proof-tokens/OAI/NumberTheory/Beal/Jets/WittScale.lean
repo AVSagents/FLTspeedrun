@@ -100,7 +100,6 @@ variable {L} [WindowLaws L]
 variable {c a f}
 variable {n : ℕ} {Ω : World L.series}
 
-
 variable (hf : Radial a f)
 include hf
 lemma has_view_witt_kernel (he : Q r OVal r → r * C F f r a ≤ κ * (Real.log p / p^n))
@@ -124,7 +123,7 @@ lemma has_view_witt_kernel (he : Q r OVal r → r * C F f r a ≤ κ * (Real.log
   rw [div_eq_iff (by exact_mod_cast hp : OVal T p ℝ ^n).ne' |>.mpr <| by rw [neg_mul, mul_comm, he,
     neg_neg]]
   exact L.val_sec _ hx₁ hx₀
-  refine L.eventually_iff.mpr <| Eventually.of_forall ν i J
+  refine eventually_tensor.mpr <| Eventually.of_forall ν i J
   have ha := L.cp_mem_O i 0 hx₁
   have hd := L.dvd_red i (pow_mem ha <| p^n) (pow_ne_zero _ <| cp_ne L hx₀ _ _)
     (b := p) (by

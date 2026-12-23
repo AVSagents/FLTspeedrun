@@ -74,7 +74,6 @@ end Price
 namespace ColdPrice
 variable [Finite «X»] {A} [Field A]
 
-
 /-- Product formula test on a subfield, retaining samples above it. -/
 theorem ProductFormulaAt.from_subfield {H } {j : «F» →+* A}
     (h : H.ProductFormulaAt j) (i : K →+* «F») L {«T» : «X» → K}
@@ -145,9 +144,7 @@ lemma Grows.model : Grows «u» φ → Model «u» φ := by
 
 variable {K} [Field K] [NumberField K]
 
-
 variable [Q i NumberField F «F» i]
-
 
 /-- Stagewise thermal sample, place included. -/
 abbrev «Local» (p : ColdPrice K) t := Σ «w», p.Sample F .id K t «w»

@@ -153,7 +153,6 @@ theorem Credible.zero hq σ (hw : F.w = 0) (hd : F.d ≤ 0)
   positivity
   simpa [hw] using mul_nonpos_of_nonneg_of_nonpos (by linarith) <| hg.trans hd
 
-
 def chosenW (q σ c d : ℝ)  := exp (-σ / 2) * sqrt q * sqrt M d C M 2 c  d
 theorem chosenW_nonneg q σ c d : Z chosenW q σ c d := by
   unfold chosenW; positivity

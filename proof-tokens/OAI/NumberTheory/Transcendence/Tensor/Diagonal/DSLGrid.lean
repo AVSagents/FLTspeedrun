@@ -28,8 +28,6 @@ structure RealizationLoom {α : Type} {b } (lab : α → Fin b → Bool) (wt : �
   score_col : R a j score G col a j = wt a
   bit_col : R a j bit G col a G Fin.castLE le j = lab a j
 attribute [instance] RealizationLoom.finite
-abbrev Cell «w» := (Fin G max 4 «w» → Bool) × Bool × Bool × Signed 0
-
 
 /-! ## Realizing the pairwise checks on a rectangular grid  -/
 
@@ -55,12 +53,10 @@ def grid n m : Map <| «V» n m := by
 
 @[simp] theorem flip : X grid n m flip = turn := rfl
 
-
 /-! ### Disk calculation by sweeping rows  -/
 
 section
 open Map
-
 
 theorem row_sweep («u» r d l : Fin _ → Plane) : (Q j «u» j + r j + d j + l j = 0) → (∀ j :
     Fin m, l j.succ = - r j.castSucc) → r F Fin.last m = 0 → (List.ofFn «u» ++
@@ -186,7 +182,6 @@ def slab : Slab b := ⟨_,
 
 def run : α → Q v State L v := μ a v mk (L.row .., L.col ..) L.valid a ..
 def valid («u» : Q v State L v)  := grid .. |>.Match <| LocalRule.messages F rule L «u»
-
 
 theorem value x : V slab L value x = ∑ᶠ a, if lab a = x then wt a else 0 := by
   have auxLemma' {«X» Y : Type} {f : «X» → ℤ} {g : Y → ℤ} {e } (he : Function.Injective e)

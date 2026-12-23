@@ -10,7 +10,6 @@ variable {«X» Y : ι → Type}
   [Q i Finite F «X» i] [Q i AddCommGroup F «X» i]
   [Q i Finite F Y i] [Q i AddCommGroup F Y i] {I «J» «W» a}
 
-
 variable {b}
   {«Z» : ι → Type} [Q i Finite F «Z» i] [Q i Nonempty F «Z» i] {A} {g : Q i «Z» i → «X» i}
 

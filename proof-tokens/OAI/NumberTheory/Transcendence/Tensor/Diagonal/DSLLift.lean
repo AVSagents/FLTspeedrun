@@ -80,7 +80,7 @@ theorem Fast.digits_extend {z r}: Digits «w» c.src r z →
     Digits «w» d.src B M c.len q B B B «k» r M d.len B p 2 2 (Function.extend f z k 0) :=
   by
   intro hz i
-  apply test_bit_iff.mp
+  refine (Test.bit ?_).congr fun _ => Bool.decide_eq_true
   apply hc.test_image_exists hf hb V hz i test |>.congr
   intro y
   by_cases hy : E x f x = y
@@ -201,7 +201,6 @@ def pair «k» : Fin G count c «k» ≃ (c.idx ⊕ Fin «k») × (c.idx ⊕ Fin
 abbrev queryCodec «k» q :=
   w V fin G count c «k» prod V word F Fin q prod w word Fin q
 end
-
 
 variable {c : Codec σ} {n}
 /-- The tests: one short-address request per pair of columns. -/

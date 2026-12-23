@@ -29,7 +29,6 @@ theorem down [Finite «X»] i «T» :
   exact ⟨«E», inferInstance, NumberField.of_module_finite K _, algebraMap ..,
     E.val.toRingHom, ν x mk _ IntermediateField.subset_adjoin _ _ <| by simp, rfl,rfl⟩
 
-
 omit [NumberField K] in
 theorem exists_arch (i : K →+* A) [Fintype «X»] («T» : «X» → A) : E «M» Arch i «T» «M» := by
   choose b hb using ν x ((by

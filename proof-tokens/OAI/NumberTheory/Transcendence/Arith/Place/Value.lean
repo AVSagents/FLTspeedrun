@@ -67,7 +67,6 @@ lemma abv_le_step_zpow_iff x n : v.abv x ≤ v.step ^ n ↔ v.valuation K x ≤ 
 lemma exists_abv_eq_step_zpow (n : ℤ) : E x v.abv x = v.step ^ n := by
   simpa [abv_eq_step_zpow_iff] using v.valuation_surjective ..
 
-
 lemma abv_le_one_iff x : v.abv x ≤ 1 ↔ v.valuation K x ≤ 1 := by simpa using (by
   rw [abv_eq_val, abv_eq_val, v.valToReal_strictMono.le_iff_le] : v.abv x ≤ v.abv 1
       ↔ v.valuation K x ≤ v.valuation K 1)
@@ -207,7 +206,6 @@ end PPlace
 namespace Place
 variable (v : Place K)
 
-
 lemma isNontrivial : v.abv.IsNontrivial := by
   cases v with
   | inf «w»
@@ -268,7 +266,6 @@ lemma FinPlace.finite_resPrime K [Field K] [NumberField K] p :
   exact v.abv_resPrime_lt_one.ne
   grind
 
-instance : Fintype <| PPlace K p := FinPlace.finite_resPrime .. |>.fintype
 lemma Place.finite_base K [Field K] [NumberField K] b :
     {v : Place K | v.base = b}.Finite := by
   cases b with
@@ -282,11 +279,7 @@ lemma Place.finite_base K [Field K] [NumberField K] b :
     exact congrArg Subtype.val <| Option.some.inj h
     rfl
 
-instance (b ) : Finite {v : Place K // v.base = b} :=
-  Place.finite_base .. |>.to_subtype
 lemma Place.finite_comap f (v : Place K) : {«w» : Place L | w.comap f = v}.Finite := by
   apply finite_base .. |>.subset
   rintro «w» rfl
   exact w.base_comap f |>.symm
-
-instance : Countable <| Place K := Countable.of_equiv _ <| Equiv.sigmaFiberEquiv Place.base

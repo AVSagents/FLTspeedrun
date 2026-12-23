@@ -99,8 +99,6 @@ theorem known_pi :
   exact eventually_all.mpr hc |>.mono fun _ hi _ _ r => funext (hi · r)
   exact Ctx.at_pi.mpr hc
 
-theorem typed_pi :
-    W.Typed I x ↔ Q j W.Typed I μ i «w» x i «w» j := known_pi
 end
 theorem Known.neg [Q i Neg <| «X» i] (hx : W.Known «k» x) : W.Known «k» <| -x := hx.map _
 theorem Known.add [Q i Add <| «X» i] : W.Known «k» x → W.Known «k» x' → W.Known «k» B x x' :=
@@ -245,8 +243,6 @@ theorem AtSeq.cool_on : W.AtSeq s x → W.Typed I x → (tail i «u» Local r I 
 
 theorem At.cool_on (hx : W.At a x) (hi : W.Typed I x) (h : Local r I temp r b ≤ temp r a) :
     W.At b x := AtSeq.cool_on hx hi <| .of_forall k h
-theorem at_pi {κ : Type} [Finite κ] {«X» : κ → ι → Type} {x : W.Val ν i Q j «X» j i} :
-    W.At a x ↔ Q j W.At a μ i «w» x i «w» j := known_pi
 theorem Assigns.map (hx : W.Assigns A x) {f : Q i «X» i → Y i}
     (hf : tail i «u» V A i «Local» F «B» i <| f i) : W.Assigns «B» μ i «w» f i <| x i «w» :=
   assigns_iff.mpr mk F hx.loc.map hf hx.zero.map _
@@ -264,7 +260,7 @@ theorem assigns_pi {κ } [Finite κ] {«X» : κ → ι → Type}
     W.Assigns (ν i Env.pi ν j A ..) x ↔
       Q j W.Assigns F A j μ i «w» x i «w» j := by
   simp_rw [assigns_iff]
-  rw [local_pi, at_pi, forall_and]
+  simp only [local_pi, known_pi, forall_and]
 
 theorem shiftSeq_atSeq : V W.shiftSeq t AtSeq s x ↔ W.AtSeq C s t x := by
   simp  [AtSeq, Known, Sum.elim_inr]

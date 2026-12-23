@@ -37,7 +37,6 @@ theorem sees_encoded d (hz : W.Assigns (k s.noise n) z) :
   simp only [encoded, sees_finset_sup, hz, true_and, Finset.mem_univ,
     forall_true_left, sees_read <| ht _, HasResidue]
 
-
 section
 variable (hs : s.Valid g)
 include hs
@@ -63,16 +62,13 @@ theorem tap_C (hb : s.NoiseBound n L c e)
   intro b h
   exact hb.taps hy .. |>.mono <| hs.level_le_depth a b j ha h
 
-
 theorem level_mem (hH : g.r 12000 ≤ H)
     a j (ha : j ∈ s.labels a) : s.level a j ∈ Set.Icc s.base H :=
   mk Res s.base_le_level hs.level_le a j ha |>.trans hH
 end
 
-
 def padded n (t : s.Tags L) (H : ℝ)  :=
   t.initial n ⊔ (t.encoded n μ _ _ H).right _
-
 
 theorem padded_upper : s.Valid g → t.Valid n H → s.NoiseBound n L c e → g.r 12000 ≤ H →
     X t.padded n H cost ≤ V t.initial n cost + Asymptotic.const «u» F s.padding H :=
@@ -117,7 +113,6 @@ theorem padded_upper : s.Valid g → t.Valid n H → s.NoiseBound n L c e → g.
   apply (hLocal.comap <| .of_forall k Env.local_snd).sup_left
     _ |>.cost.trans
   exact add_le_add (Read.cost_mono <| sup_le le_rfl <| auxLemma hs ht hb hH) le_rfl
-
 
 /-- Dither inequality: the price of markers plus **pure** taps is bounded
 using the noisy estimate, less rebates (winnings net of padding). -/

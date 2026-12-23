@@ -271,7 +271,6 @@ variable (lower : Bool) (j : Fin N) {r : ℝ}
 theorem channel_eq_cap (h : ∀ «k» ≠ j, c.cap r ≤ p.line «k» r) : p.channel c lower j r = c.cap r :=
   ite_eq_left k h
 
-
 variable {c}
 section
 variable (hc : c.Valid)

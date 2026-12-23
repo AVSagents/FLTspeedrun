@@ -39,7 +39,7 @@ theorem exists_budget p «E» s n :
     ∃ b : Budget p, «E» ≤ b.energy ∧ s ≤ b.shifts ∧ n ≤ b.n := by
   obtain ⟨d, hd⟩ := exists_nat_gt <| p.val^s * max .. / Real.log p.val
   let l := 2+n+d
-  rw [div_lt_iff₀ <| log_prime_pos p] at hd
+  rw [div_lt_iff₀ <| prime_log_pos p] at hd
   use ⟨_, lt_max_of_lt_right one_pos, s, _, J,
     d, J, hd.le, dvd_mul_right _ l⟩, le_max_left .., le_rfl
   all_goals apply le_trans _ <| Nat.le_mul_of_pos_left l <| mul_pos G pow_pos p.prop.pos _ <|
@@ -125,7 +125,7 @@ section
 variable (hk : OVal κ)
 include hk
 theorem freq_pos {m } : OVal freq v κ m :=
-  mul_pos hk <| pow_pos w one_pos.trans prime_gt _ _
+  mul_pos hk <| pow_pos w one_pos.trans prime_one_lt _ _
 theorem scaled_win m (g : Strip b) : Window 0 (g <| · / freq v κ m) := by
   simpa  [div_eq_inv_mul] using g.win.dilate <| inv_pos.mpr <| freq_pos   hk
 end
@@ -308,14 +308,13 @@ theorem step_threshold {r d «C»}: OVal κ → freq v κ 1 * r * d ≤ κ * «C
     ≤ «C» / v.resPrime.val :=
   by
   intro hk h
-  rw [le_div_iff₀' <| one_pos.trans <| prime_gt _]
+  rw [le_div_iff₀' <| prime_pos _]
   apply le_of_mul_le_mul_left _ hk
   rwa [freq, pow_one, mul_assoc, mul_assoc] at h
 
 variable [IsGalois ℚ K]
 /-- Twisting the slot to multiply frequency by p. -/
 def twist (v : FinPlace K) (τ : Gal(K/ℚ))  := τ * (frob v)⁻¹
-
 
 namespace Frame
 
@@ -336,7 +335,7 @@ theorem jet_twist (hu : v.abv F discr K = 1) (hs : 1 ≤ b.shifts)
         simp
         rfl : emb v _ x - emb v τ x ^ v.resPrime.val = emb v 1
             (frob v y - y^v.resPrime.val)), emb_norm]
-      exact frob_spec .., cp_norm_p,
+      exact frob_spec .., Transcendence.Arith.Local.norm_p,
       Real.log_inv, neg_neg]
     rfl : P.w .. = threshold ..), Strip.tilt_eq_bot low, jet_bot]
 end Frame
@@ -351,7 +350,7 @@ theorem realizesProfile_frob_iff (low : Q r OVal r → r * f r ≤ κ * Real.log
   obtain ⟨«P», av⟩ := lower v
   obtain ⟨b, «T», g, h, hs, hg⟩ := frame_one av L hk hf
   have h₀ := h.realizesProfile_iff (c := c) (x := x)  F Nat.zero_le _ 1
-    w hf.dilate one_pos.trans F prime_gt v.resPrime
+    w hf.dilate one_pos.trans F prime_one_lt v.resPrime
     <| by intro r hr; rw [freq_step, hg _ hr]
   simp at h₀
   rw [show frob v = (twist v 1)⁻¹ by simp [twist],
@@ -416,7 +415,7 @@ theorem realizesProfile_iter (lower : Lower K) (hk : OVal κ) (hu : v.abv F disc
   | succ n ih =>
     intro
     simp_rw [pow_succ, mul_assoc]
-    have h := prime_gt v.resPrime
+    have h := prime_one_lt v.resPrime
     have hp := pow_pos F one_pos.trans h n
     apply realizesProfile_frob_iff lower hk hu F hf.dilate hp .. |>.mpr
     simpa  [← mul_smul] using ih _
@@ -475,7 +474,7 @@ theorem covers {ι : Type} [Finite ι] {D : ι → Band} : Z t → (Q r OVal r �
   let := Fintype.ofFinite ι
   obtain ⟨a, _, ha⟩ := Finset.univ.exists_min_image (D · |>.lo) Finset.univ_nonempty
   obtain ⟨z, _, hz⟩ := Finset.univ.exists_max_image (D · |>.hi) Finset.univ_nonempty
-  have hp := prime_gt v.resPrime
+  have hp := prime_one_lt v.resPrime
   have pp := one_pos.trans hp
   let localVal := D a
   let «R» := Strip.period v.resPrime _ <| div_pos localVal.pos pp
@@ -495,7 +494,7 @@ theorem covers {ι : Type} [Finite ι] {D : ι → Band} : Z t → (Q r OVal r �
   by_cases hd : r ∈ D i
   rw [D i |>.up_of_mem _ _ hd, max_eq_right ht, mul_comm]
   exact mul_le_mul_of_nonneg_left hd.2.le ht |>.trans <| low i
-  simpa only [D i |>.up_of_notMem _ _ hd, mul_zero] using mul_nonneg hk.le V log_prime_pos _ le
+  simpa only [D i |>.up_of_notMem _ _ hd, mul_zero] using mul_nonneg hk.le V prime_log_pos _ le
   intro r hr
   by_cases hr' : r ∈ «R»
   obtain ⟨i, n, hn⟩ := cover r hr

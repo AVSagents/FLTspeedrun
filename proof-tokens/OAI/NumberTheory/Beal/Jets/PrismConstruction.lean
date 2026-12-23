@@ -65,7 +65,6 @@ lemma contact_unram (hd : ‖(discr K : ℂ_[p])‖ = 1)
   rw [← F.ev_test s]
   exact lt_of_le_of_lt W F.norm_ev_le_of_dvd _ _ Res F.test_dvd h
 
-
 /-! ## First-order formula -/
 
 open DualNumber TrivSqZeroExt

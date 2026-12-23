@@ -23,13 +23,11 @@ A phase on a block of size `2^(b+1)` compares its two halves at stride
 begins with an ascending left half and a descending right half.
 -/
 
-
 /-- A contiguous block of records in the network. -/
 abbrev Wires b (α : Type*) := Fin eK b → α
 def partner (j x : ℕ)  := x ^^^ eK j
 @[simp] theorem partner_partner j x : partner j G partner j x = x :=
   Nat.xor_xor_cancel_right ..
-
 
 theorem partner_split j site h {off } : off < eK h → partner j B M site eK h off =
       (site ^^^ eK j / eK h) * eK h + (off ^^^ eK j % eK h) := by
@@ -59,7 +57,6 @@ end
 /-- The partner of a lower-half index lies at the same offset in the upper half. -/
 theorem partner_lo {j i } (hi : i < eK j) : partner j i = i + eK j := by
   simpa [partner, Nat.add_comm] using partner_cross 0 hi <| le_refl j
-
 
 variable {α} [LinearOrder α]
 structure Layer b where
@@ -96,7 +93,6 @@ def act (x : ℕ → α) (l : Layer b) (i : ℕ)  :=
   if l.minSel i then min F x i <| x <| partner l.j i else max F x i <| x <| partner l.j i
 def layers b  := phases b b le_rfl
 theorem length_layers b : V layers b length ≤ b ^ 2 := length_phases ..
-
 
 section
 variable (x : Wires b α)
@@ -165,14 +161,10 @@ theorem opposite_residues x {n } : OVal n → x % M 2 n = x % n ∧ B x n % M 2 
   omega
 end Pulse
 
-theorem width_succ b : eK u b = 2 * eK b := by rw [Nat.pow_succ, Nat.mul_comm]
-
-
 def ordered (b : ℕ) (up : Bool) («k» i : ℕ)  :=
   if up then decide <| eK b - «k» ≤ i else decide <| i < «k»
 theorem min_bool x y : min x y = (x && y) := rfl
 theorem max_bool x y : max x y = (x || y) := rfl
-
 
 theorem leftBase «k» site : 2 * site * eK «k» = site * eK u «k» := by grind
 theorem rightBase «k» site : u M 2 site * eK «k» = site * eK u «k» + eK «k» := by
@@ -188,7 +180,7 @@ theorem strides_fold a «k» h ha site x
     let x := pulse eK u b s «k» i
     let y := pulse eK u b s «k» <| i+ eK b
     min x y = pulse eK b s C «k»  eK b i ∧ max x y = pulse eK b s G min «k» eK b i
-  simp  [min_bool, max_bool, pulse, width_succ, ← Bool.decide_and,
+  simp  [min_bool, max_bool, pulse, pow_succ', ← Bool.decide_and,
     ← Bool.decide_or, decide_eq_decide, show i + eK b + s = i + s + eK b by omega]
   rcases opposite_residues B i s <| Nat.two_pow_pos b  <;> omega
   intro ht hd hx
@@ -233,7 +225,6 @@ theorem strides_fold a «k» h ha site x
     all_goals cases up <;> simp only [ordered, small, large, Bool.false_eq_true, ite_false,
       ite_true, decide_eq_decide] <;> omega
 
-
 variable (x : Wires b α)
 theorem sort_monotone : Monotone <| sort x := by
   have auxLemma' cut (hc : Monotone cut) (ls : List _)
@@ -270,7 +261,7 @@ theorem sort_monotone : Monotone <| sort x := by
       Nat.mul_add_div _,
       Nat.div_eq_of_lt hi, ← decide_not]
     intro i hi
-    conv => rhs; unfold pulse; rw [width_succ a]
+    conv => rhs; unfold pulse; rw [pow_succ' 2 a]
     by_cases h : i < localVal
     rw [← leftBase, hL i h]
     simp [ordered]

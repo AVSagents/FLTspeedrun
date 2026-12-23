@@ -27,7 +27,8 @@ def radial (hf : Radial a f) i := hf.dilate <| Z.b_pos i
 /-- The inner stage. -/
 abbrev frame i I «S» (a : ℝ) (f : ℝ → ℝ)  :=
   Z.lab i |>.raster I «S» a <| phys «Z» i f
-lemma win : Z.win I «S» a f = Probe.pack Z.u (frame «Z» · I «S» a f) := Z.win_def ..
+lemma win : Z.win I «S» a f = Probe.pack Z.u (frame «Z» · I «S» a f) := by
+  rw [ScaledModel.win]
 lemma view {D } :
     Z.view D «S» a f =
       Probe.pack Z.u ν i Z.lab i |>.layer D «S» a <| phys «Z» i f := by
@@ -129,7 +130,7 @@ lemma win_len_sub : Radial a f → Radial a g → Integrable (ν r f r - g r) lo
 lemma win_hinge {s } : OVal s → Z.win I «S» a (max a <| b - s / ·) =
       Probe.pack Z.u ν i Z.lab i |>.query I «S» F up a F up b <| s / Z.b i := by
   intro hs
-  simp_rw [Z.win_def, ← div_div]
+  simp_rw [ScaledModel.win, ← div_div]
   exact Probe.pack_congr <| .of_forall (raster_line <| div_pos hs <| Z.b_pos ·)
 end ScaledModel.Zooming
 end OAI.NumberTheory.Beal
@@ -176,7 +177,6 @@ lemma win_pull_bilin_le (hf : Radial a f) (g : Shape.Bilin ..) (c : Q j S.X _) :
   exact Probe.pack_mono <| .of_forall ν i H.raster_pull_bilin_le W radial «Z» hf i g _
 
 variable («Z»)
-
 
 variable {«Z»}
 lemma win_pull_scale (hf : Radial a f) {c d} : Z.Val c d → (Z.win I «S» a f).pull F up a
@@ -234,14 +234,14 @@ lemma win_pull_scale (hf : Radial a f) {c d} : Z.Val c d → (Z.win I «S» a f)
     (auxLemma hf hl hd ht tendsto_const_nhds)
     <| auxLemma hf hd hl tendsto_const_nhds ht
   apply Probe.pack_congr
-  filter_upwards [hk, Z.eventually_iff.mp hc] with i hk hi
+  filter_upwards [hk, eventually_tensor.mp hc] with i hk hi
   unfold frame
   rw [(by
     funext
     unfold phys bend
     rw [mul_div_mul_left _ _ V Z.b_pos i ne'] : phys «Z» i W bend a _ f = bend a _ _), ← raster_pull
       W radial «Z» hf i le_rfl hk]
-  apply probe_ext
+  apply Probe.ext
   intro «W» y
   rw [World.has_pull, World.has_pull, and_congr_right_iff]
   intro
@@ -256,12 +256,12 @@ variable {«X» : Z.ι → Type} [Q j Finite F «X» j] [Q j Nonempty F «X» j]
 lemma read_win (hx : tail j Z.U V A j Typed I <| x j) :
     (Z.win I «S» a f |>.read x : Read Z.series A) =
       Read.pack Z.u ν i (frame «Z» i I «S» a f |>.read ν j x _ :
-        Read _ ν j A (i, j)) := by rw [win, Read.pack_read _ <| Z.eventually_iff.mp hx]
+        Read _ ν j A (i, j)) := by rw [win, Read.pack_read _ <| eventually_tensor.mp hx]
 
 lemma read_view (hx : tail j Z.U V A j Typed D.I <| x j) :
     (Z.view D «S» a f |>.read x : Read Z.series A) =
       Read.pack Z.u ν i ((Z.lab i |>.layer D «S» a <| phys «Z» i f).read ν j x _ :
-        Read _ ν j A (i, j)) := by rw [view, Read.pack_read _ <| Z.eventually_iff.mp hx]
+        Read _ ν j A (i, j)) := by rw [view, Read.pack_read _ <| eventually_tensor.mp hx]
 attribute [local instance] Profiles.bose
 variable [Profiles]
 variable {«Z»}
@@ -272,7 +272,7 @@ lemma interp_view {c m t}: Radial a f → Radial b g → Radial m h → t ∈ Se
       (Z.view c «S» b g |>.read x) (Z.view c «S» m h |>.read x) := by
   intro hf hg hh _ht hle hx
   rw [read_view «Z» hx, read_view «Z» hx, read_view «Z» hx]
-  exact Read.interp_pack <| Z.eventually_iff.mp hx |>.mono μ i hi interp_layer W radial «Z» hf i W
+  exact Read.interp_pack <| eventually_tensor.mp hx |>.mono μ i hi interp_layer W radial «Z» hf i W
       radial «Z» hg i W radial «Z» hh i
       (μ _ hr hle _ <| mul_pos F Z.b_pos i hr) hi
 
@@ -312,7 +312,7 @@ lemma has_bilin (ha : Z a) {x y } : W.Has (Z.win I «S» «u» f) x → W.Has (Z
   have hr := Read.le_iff.mp (by
     rw [read_view «Z» h₃, read_win «Z» h₁, read_win «Z» h₂, ← Read.pack_sup]
     apply Read.pack_mono
-    filter_upwards [Z.eventually_iff.mp h₁, Z.eventually_iff.mp h₂, Z.eventually_iff.mp h₃]
+    filter_upwards [eventually_tensor.mp h₁, eventually_tensor.mp h₂, eventually_tensor.mp h₃]
       with i hx hy hz
     exact H.read_product_le β W radial «Z» hf i W radial «Z» hg i W radial «Z» hh i hu hv hI hJ
       w he.dilate Z.b_pos i hx hy hz : (Z.view ..).read _ ≤
@@ -345,7 +345,6 @@ variable (hs : IsBand s) (hq : ∃ n : ℕ, OVal n ∧ q = v.resPrime.val ^ n)
     (hc : Covers q s) (l : Z.I → «F» → Z.B)
 include hs hq hc
 
-
 variable {«Z»}
 /-- Reading one logarithmic period taps residue labels. -/
 theorem at_of_win (hl : tail i Z.u (Q x l i x ∈ V Z.lab i O) ∧
@@ -358,7 +357,7 @@ theorem at_of_win (hl : tail i Z.u (Q x l i x ∈ V Z.lab i O) ∧
   have hl : tail i Z.u Labels _ q <| l i := hl.mono μ _ h receipt h.1 h.2.1 h.2.2
   obtain ⟨hy, hz⟩ := World.assigns_atom.mp <| assign «Z» (hs.window_rise ..).toRadial le_rfl hx
   have hi : tail j Z.U R «w» w' Z.red j G l j.1 G x j «w» = Z.red j G l j.1 G x j w' →
-      x j «w» = x j w' := Z.eventually_iff.mpr <| hl.mono μ _ h h.inj.mono fun _ hi _ _ e => hi e
+      x j «w» = x j w' := eventually_tensor.mpr <| hl.mono μ _ h h.inj.mono fun _ hi _ _ e => hi e
   have hw := Read.le_iff.mp (by
     obtain ⟨A, hA, h⟩ := hc.finite_tail (by
       obtain ⟨n, hn, rfl⟩ := hq

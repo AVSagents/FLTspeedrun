@@ -46,7 +46,6 @@ def ask (f : S.P.Assign → 𝓞 K) (h : ℝ) (m  := 0)  :=
 @[simp] theorem scale_ask f h m b :
     (S.ask f h m).scale b = S.ask f M b h m := Test.scale_run ..
 
-
 theorem packet_taps_eq a h m :
     S.P.taps (S.B ⊗ₖ a.mat) h m =
       S j S i S.ask (S.resp a j · i) F h (j.1,i) m := by

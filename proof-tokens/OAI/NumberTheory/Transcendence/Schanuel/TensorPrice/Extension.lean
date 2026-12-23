@@ -91,9 +91,7 @@ variable [Fintype I] [Nonempty I] (p : Price K «S»)
   (i) (f : I → S' → «S») (hf : Q j Function.LeftInverse F f j i)
   (t : I → ℝ) (ht : Q j Z t j) (hone : S j t j = 1)
 
-
 include hf ht hone
-
 
 lemma stretch_finite [Finite S'] :
     ∃ q : Price .., q.pull i = p ∧

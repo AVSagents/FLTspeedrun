@@ -302,11 +302,6 @@ lemma Match.place {σ τ : Branch p K} (h : Match σ τ) : v σ = v τ := by
     by
     simpa  using pow_lt_one₀ F norm_nonneg _ hx p.prop.ne_zero
 
-section Inertia
-variable [IsGalois ℚ K]
-
-end Inertia
-
 section
 variable (σ : Branch p K)
 def radius := (v σ).step⁻¹

@@ -107,7 +107,6 @@ theorem tends_adjustment : Tendsto S.adjustment atTop <| 𝓝 <| P.correction v 
 variable [Bose] {«T» L}
 variable [Fintype «J»]
 
-
 variable {«S»} in
 theorem Run.final_bound [Finite «X»] [Nonempty «X»] («R» : S.Run «T» L) (h : R.Bracket) {ε } :
     (Q lower S.error «T» lower ≤ ε / 2) → |S.adjustment «T» - P.correction v κ S.β| ≤ ε / 2 → Near

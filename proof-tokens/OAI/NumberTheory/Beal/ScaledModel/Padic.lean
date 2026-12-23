@@ -75,7 +75,6 @@ lemma mem_range [IsAlgClosed A] (g : A →+* «B») {x} : IsAlgebraic ℚ x → 
 def map_alg (g : A →+* «B») [Algebra.IsAlgebraic ℚ A] x :=
   Algebra.IsAlgebraic.isAlgebraic («R» := ℚ) x |>.algHom g.toRatAlgHom
 
-
 open IsUltrametricDist
 variable [NormedField «F»] [IsUltrametricDist «F»]
 section
@@ -242,7 +241,7 @@ theorem sec_add : ‖x‖ ≤ 1 → ‖y‖ ≤ 1 → tail j L.U.toFilter T p F 
     (L.sec n x j + L.sec n y j) :=
   by
   intro hx hy
-  refine L.eventually_iff.mpr <| Eventually.of_forall ν i J
+  refine eventually_tensor.mpr <| Eventually.of_forall ν i J
   filter_upwards [L.dvd_error n i (L.cp_alg .. |>.sub <| L.cp_alg .. |>.add <| L.cp_alg ..) <|
     L.cp_spec .. |>.add ..,
     L.lab i |>.eventually_mem_S <| L.cp_mem_O i n hx, L.lab i |>.eventually_mem_S <| L.cp_mem_O i n
@@ -256,7 +255,7 @@ theorem sec_mul : ‖x‖ ≤ 1 → ‖y‖ ≤ 1 → tail j L.U.toFilter T p F 
     M x y j - L.sec n x j * L.sec n y j :=
   by
   intro hx hy
-  refine L.eventually_iff.mpr <| Eventually.of_forall ν i J
+  refine eventually_tensor.mpr <| Eventually.of_forall ν i J
   filter_upwards [L.dvd_error n i (L.cp_alg .. |>.sub <| L.cp_alg .. |>.mul <| L.cp_alg ..) <|
     L.cp_spec .. |>.mul hx hy,
     L.lab i |>.eventually_mem_S <| L.cp_mem_O i n hx, L.lab i |>.eventually_mem_S <| L.cp_mem_O i n

@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Beal.ProbeCalculus.Tuples
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.Bose
 import OAI.NumberTheory.Beal.Bose.Newton
@@ -15,9 +16,6 @@ variable {ι : Type} {U : Ultrafilter ι} {L : Series U} {I}
   {«X» Y : ι → Type}
 abbrev Test (L : Series U) I («X» : ι → Type) [Q i Finite <| «X» i] [Q i Nonempty <| «X» i] :=
   Read L (Env.atom I <| «X» ·)
-theorem etype {f : Q i «X» i → Y i} : tail i U X Env.atom I _ Typed I <| f i :=
-  .of_forall k Env.typed_atom
-
 variable [Q i Finite F «X» i] [Q i AddCommGroup F «X» i]
   {«P» «Q» : Probe L I «X»}
 /-- Read probe on fresh letter. -/
@@ -107,7 +105,6 @@ theorem query_floor : Z s → (Local r I temp r a ≤ temp r b) → L.query I «
   exact eq_of_realizes (Read.realizes_tap .. |>.sup <| realizes_test_leg hs)
     F realizes_test hs <| .of_forall k rfl
 
-
 theorem query_mono {s' } : Z s' → s' ≤ s → (Local r I temp r c ≤ temp r d) → L.query I «S» a c s
     ≤ L.query I «S» a d s' :=
   by
@@ -127,7 +124,6 @@ theorem query_mono {s' } : Z s' → s' ≤ s → (Local r I temp r c ≤ temp r 
   apply hLocal.trans
   rw [← query_floor hs' ha]
   exact sup_le hh <| tap_le_query hs'
-
 
 theorem has_shift_query {«W» : World L.series} {x} (hs : Z s) :
     W.Has (L.query I «S» a c s) x ↔ (W.shift <| -a).Has (L.query I «S» 0 (c + -a) s) x := by
@@ -218,13 +214,12 @@ theorem cap_eq_len_query : Z s → (L.query I «S» a c s).«cap» a = (L.query 
   intro hs
   rw [← auxLemma hs _, add_neg_cancel, Probe.cap_zero, sub_eq_add_neg]
 
-theorem cap_eq_len_ask : Z s → (L.ask I a c s).«cap» a = (L.ask I 0 C c a s).len := cap_eq_len_query
 theorem cap_query «S» [Fintype S.D] : Z s → (L.query I «S» a c s).«cap» a = S d (L.ask I a c
     <| S.w d * s).«cap» a :=
   by
   intro hs
   rw [cap_eq_len_query hs, len_coord «S» hs]
-  exact Finset.sum_congr rfl μ _ _ (cap_eq_len_ask <| by positivity).symm
+  exact Finset.sum_congr rfl μ _ _ (cap_eq_len_query («S» := Shape.id) <| by positivity).symm
 end
 
 section
@@ -284,7 +279,6 @@ theorem pull_query_unary {g : Shape.Unary m n ..} : g.Reflects → Z s → (L.qu
     G score_pow Res av_scl m etype |>.le G realizes_unary g hs J
   exact .of_forall k Leg.atSite_mono (le_weighted_unary hg ..) _
 end Pull
-
 
 theorem has_query_bilin {«W» : World L.series} {x y} (g : Shape.Bilin ..) : Z s → Z t → W.Has
     (L.query I «S» a c s) x → W.Has (L.query I «T» a c t) y → W.Has (L.query I «V» a c
@@ -348,7 +342,6 @@ theorem interp_ask (hf : tail i F U «B» V A i Typed I <| f i) :
   exact Body.slide_power_scl (L := L.lab)
     rfl rfl F hb hs F hb hs' <| hb hm
 end
-
 
 theorem query_interp : Z s → Z s' → t ∈ Set.Icc 0 1 → L.query I «S» a (C 1 t • c + t • d)
     B M C 1 t s M t s' ≤
@@ -414,7 +407,6 @@ theorem radial_of_nonpos : h ≤ 0 → Z s → radial L I h s = Probe.tap 0 := b
   apply le_antisymm _ <| tap_le_ask hs
   exact query_le_taps      hs |>.trans <| sup_le le_rfl <| Probe.tap_mono <| by simp [hh]
 
-
 theorem len_le h : OVal s → (radial L I h s).len ≤ Asymptotic.const _ G boseCost h s := by
   intro hs
   rcases le_total h 0 with hh|hh
@@ -448,7 +440,7 @@ theorem cap_ask_eq a h : OVal s → (L.ask I a B a F up h s).«cap» a = Asympto
     W L.pot I h s :=
   by
   intro hs
-  rw [cap_eq_len_ask hs.le, add_sub_cancel_left]
+  rw [cap_eq_len_query («S» := Shape.id) hs.le, add_sub_cancel_left]
   exact len_radial _ _ _ hs
 
 variable (f : Q i «X» i → L.R i)
@@ -478,7 +470,6 @@ theorem testPrice_nonneg h : OVal s → Z testPrice L I f h s := by
 
 theorem testPrice_id h (hs : Z s) : testPrice L I (k id) h s = L.pot I h s :=
   congrArg Asymptotic.st <| V cost_test F tap_le_ask hs trans V Probe.cap_zero _ symm
-
 
 theorem pot_of_nonpos : h ≤ 0 → OVal s → L.pot I h s = 0 :=
   μ hh hs le_antisymm (pot_le _ _ _ hs |>.trans_eq <| boseCost_of_nonpos hh _)
@@ -530,11 +521,10 @@ theorem pot_convex h «k»: OVal s → t ∈ Set.Icc 0 1 → L.pot I B M C 1 t h
 end
 
 variable {I «J» : Sector}
-theorem res_radial h : Z s → «J» ≤ I → (radial L I h s).res «J» = radial L «J» h s := res_query
 theorem angular_pot h : OVal s → Angular (L.pot · h s) := by
   intro hs I «J» K hI
   have he := radial L I h s |>.len_split hI
-  rw [res_radial _ _ hs.le hI.left_le, res_radial _ _ hs.le hI.right_le] at he
+  rw [res_query hs.le hI.left_le, res_query hs.le hI.right_le] at he
   simp_rw [len_radial _ _ _ hs] at he
   exact Asymptotic.const_inj.mp he
 
@@ -552,7 +542,7 @@ theorem angular_testPrice h : OVal s → Angular ν I testPrice L I (f ·) h s :
   intro hs I «J» K hI
   have he := radial L I h s |>.pull 0 f |>.len_split hI
   rw [Probe.res_pull _ _ _ hI.left_le, Probe.res_pull _ _ _ hI.right_le,
-    res_radial _ _ hs.le hI.left_le, res_radial _ _ hs.le hI.right_le] at he
+    res_query hs.le hI.left_le, res_query hs.le hI.right_le] at he
   simp_rw [len_pull _ _ _ _ hs] at he
   exact Asymptotic.const_inj.mp he
 
@@ -566,10 +556,3 @@ theorem request_ub_of_range {g : Q i «X» i → L.R i}
       = ν z f i <| x ..),← read_pull _ _ etype,
     ← len_pull _ _ _ _ hs, ← Probe.cap_zero, ← Probe.defect_tap_right <| Probe.tap_le_pull _ _ _]
   exact Probe.read_ub_bot etype _
-
-omit [Costs] in
-theorem cost_tap {Y } [Finite Y] [Nonempty Y] : Z h → (Read.tap F up h k id :
-    Test L.series I k Y).cost =
-      Asymptotic.const _ M M I.mass h   w Real.log Nat.card Y := by
-  intro hh
-  simp [Read.cost_tap_atom, hh, Asymptotic.mk_const]

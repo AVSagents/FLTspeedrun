@@ -58,7 +58,6 @@ lemma val_label_soft [DecidableEq «X»] (hs : s.Nonempty) (hL : L.supp ⊆ s)
   intro
   grind
 
-
 /-- Price of a shared label. -/
 lemma val_shared [DecidableEq «S»] [Nonempty I] f «X» [Finite «X»] [Nonempty «X»] :
     P.val G Layout.shared f «X» W shared I «X» K =
@@ -172,7 +171,6 @@ lemma sum {«J» } s (f : «J» → A) :
     filter_upwards [ih, m.add ..] with i hi h
     rw [Finset.sum_insert ha, Finset.sum_insert ha, h, hi]
 
-
 lemma eq_zero x : tail i l φ i x = 0 ↔ x = 0 := by
   rcases eq_or_ne x 0 with rfl | hx
   simpa using m.zero
@@ -196,7 +194,6 @@ lemma pure [Finite «X»] {L: Layout «S» «X»} {«T» } : L.Pure «T» → ta
   filter_upwards [eventually_all.mpr eqn] with i hi
   use s, φ i c, μ a x φ i <| f a x, fun a x y e => congrArg _ <| hf a x y e, hi
 
-
 end Model
 
 /-- The limiting absolute value is correct eventually, on each element. -/
@@ -209,7 +206,6 @@ lemma Tracks.all (h : Tracks l φ «w» v) [Finite «X»] («T» : «X» → A) 
     tail i l Q x «w» i G φ i F «T» x = v F «T» x := eventually_all.mpr ν x h _
 
 namespace Model
-
 
 section
 variable [l.NeBot] (m : Model l φ)
@@ -428,8 +424,6 @@ lemma isEmbedding_pointwise : IsEmbedding <| pointwise («S» := «S») (v := v)
   suffices @f = @g by cases this; rfl
   funext «X» _ L «T»
   exact congrFun h <| .of ..
-
-instance : T2Space <| FlexPrice «S» v := isEmbedding_pointwise.t2Space
 
 section
 variable [Finite «X»] (L) («T» : «X» → K)

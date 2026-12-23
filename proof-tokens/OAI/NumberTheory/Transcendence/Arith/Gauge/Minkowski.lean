@@ -32,9 +32,6 @@ structure HasMean (f : Place K → ℝ) m  where
   eq : mean f = m
 
 variable {f g : Place K → ℝ} {a b}
-omit [NumberField K] in
-theorem light_iff_eventually : Light f ↔ tail v cofinite f v = 0 := Iff.rfl
-
 section
 variable (hf : Light f)
 include hf
@@ -45,7 +42,6 @@ omit [NumberField K] in
 theorem Light.eventually : tail v cofinite f v = 0 := hf
 theorem Light.hasMean : HasMean f <| mean f := .«mk» hf rfl
 end
-
 
 section
 variable (hf : HasMean f a) (hg : HasMean g b)
@@ -104,10 +100,8 @@ open Filter NumberField
 variable {K} [Field K] [NumberField K]
 theorem finrank_pos : T 0 ℝ < finrank ℚ K := Nat.cast_pos.mpr Module.finrank_pos
 
-
 open mixedEmbedding MeasureTheory
 open scoped NNReal ENNReal
-
 
 theorem exists_small_scalar {«R» } : Light «R» → (Q v ¬ v.IsInf → E a v.abv a = exp F «R» v) →
     (|log <| discr K| / finrank ℚ K + 1 < mean «R») → ∃ a : K, a ≠ 0 ∧ Q v v.abv a ≤ exp F «R» v :=
@@ -121,7 +115,7 @@ theorem exists_small_scalar {«R» } : Light «R» → (Q v ¬ v.IsInf → E a v
   exact le_mul_of_one_le_left (by positivity) <| one_le_convexBodyLTFactor _
   intro hR hf hm
   obtain ⟨I, hI, hlog⟩ := FinPlace.exists_fracIdeal
-    F Place.eventually_iff_fin.mp hR.eventually
+    F Place.eventually_iff_fin.mp hR
     ν v by
     apply hf <| .fin v
     simp

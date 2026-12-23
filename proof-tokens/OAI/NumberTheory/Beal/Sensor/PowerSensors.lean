@@ -35,7 +35,6 @@ variable (t : TapList «X»)
 /-- Raise all taps by a constant, and include a full tap at that height. -/
 def raise (a : ℝ)  := ask id a + t.shift a
 
-
 theorem scale_raise a g :
     (t.raise a).scale g = V t.scale g raise M g a := by
   have auxLemma (t : TapList «X») a g : (t.shift a).scale g = (t.scale g).shift M g a

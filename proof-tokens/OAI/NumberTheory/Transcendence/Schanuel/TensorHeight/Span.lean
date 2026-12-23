@@ -98,7 +98,6 @@ theorem zero : SpanBound L 0 a b «W» :=
   ⟨Empty, inferInstance, by simp; positivity, Empty.elim, Empty.elim,
     by simp, ν i i.elim⟩
 
-
 theorem liquid : SpanBound L v a b «W» → HasSpanBound X Raw.of L v obj a b «W» := by
   intro h Y _ «M» z eq
   rcases Raw.obj_eq.mp eq with ⟨e, he, hz⟩|⟨hz, _⟩

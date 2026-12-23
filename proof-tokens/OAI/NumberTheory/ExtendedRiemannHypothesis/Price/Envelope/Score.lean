@@ -26,7 +26,6 @@ omit [Finite «X»] in
 lemma logSup_le {«T» : «X» → K} {a } (h : Q x logBot w v «T» x ≤ a) : logSup v «T» ≤ a :=
   ciSup_le' h
 
-
 section
 variable («T» : «X» → K)
 lemma logSup_eq_bot : logSup v «T» = ⊥ ↔ «T» = 0 := by
@@ -74,7 +73,6 @@ lemma logBot_sum_le {I } [Fintype I] {t : I → K} {a }
   simp
   obtain ⟨i, -, hi⟩ := hv.finset_image_add_of_nonempty t Finset.univ_nonempty
   exact logBot_mono F v.nonneg _ hi |>.trans <| h i
-
 
 /-- The raw cost. -/
 def cost (H : FlexPrice «S» <| trivAV K) : FlexPrice «S» v where
@@ -333,7 +331,6 @@ lemma continuous_balance «T» : Continuous <| C.balance L «T» := by
 lemma continuous_score «T» : Continuous <| C.score L «T» :=
   C.continuous_balance .. |>.add continuous_const
 end
-
 
 /-- Scores for nonzero integral test tensors, an additive monoid. -/
 def scores : AddSubmonoid <| C.Space → ℝ where

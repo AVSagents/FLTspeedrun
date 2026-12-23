@@ -71,7 +71,7 @@ theorem slot_defect [L.WindowLaws] p : Window 0 f → Window 0 g → (L.view p .
     simpa   using hf.logIntegrable.sub' hg.logIntegrable
   have hp : Integrable (ν r max (f r - g r) 0) logHaar
   fun_prop
-  rw [L.view_defect hf.toRadial hg.toRadial hp, Shape.card_id, Nat.cast_one, one_mul, const_le]
+  rw [L.view_defect hf.toRadial hg.toRadial hp, Nat.card_unique, Nat.cast_one, one_mul, const_le]
   refine mul_le_mul_of_nonneg_left W integral_mono hp hi.abs J measureReal_nonneg
   intro
   grind

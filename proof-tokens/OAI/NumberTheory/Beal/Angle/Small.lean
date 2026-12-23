@@ -83,6 +83,3 @@ theorem exists_angle : OVal η → η ≤ 1/10 → ∃ g : Angle, g.η = η := b
         linarith) (by grind) (by grind) names hx hy hz share he hR hR' F l₁.le.trans hx.1 F
             hx.2.trans l₂.le
         F r₁.le.trans hy.1 F hy.2.trans r₂.le hz.1 hz.2, rfl⟩
-
-/-- Choose an angle with specified parameter. -/
-instance : Nonempty Angle := exists_angle (by norm_num) le_rfl |>.nonempty

@@ -158,8 +158,6 @@ theorem sig_typed : tail j L.U A.Typed (P.win i).cut.I <| R.sig i j := by
   refine .of_forall fun j x y h => J
   rw [sig, sig, P.win i |>.typed h]
 
-theorem noise_typed «u» : tail j L.U X R.atom «u» j Typed «u».2.2.val <| R.noise j :=
-  .of_forall k Env.typed_atom
 section
 variable [Fintype «J»]
 theorem sigMix_typed :
@@ -259,7 +257,6 @@ variable [Profiles]
 def channel : S.Run «T» L → Bool → D → Fin N → ℝ → ℝ :=
   names _R lower i S.port «T» i |>.channel W S.curve «T» i F P.core i lower
 
-
 variable [Fintype D]
 theorem sees_pages lower :
     W.Sees F R.pages lower x ↔ W.Sees R.pageBase x ∧
@@ -316,7 +313,7 @@ variable (hx : W.Sees R.noiseBase x)
 include hx
 theorem nIn_tap «u» :
     W.Typed «u».2.2.val W R.nIn «W» x «u» ∧ W.At F up W P.level S.h «T» «u» W R.nIn «W» x «u» := by
-  use assigns_pi.mp hx.assigns «u» |>.typed <| R.noise_typed «u»
+  use assigns_pi.mp hx.assigns «u» |>.typed <| etype
   have h : W.shift _ |>.At .. := R.sees_noiseBase.mp hx «u» |>.zero.map R.noise
   rwa [shift_at, sub_neg_eq_add, zero_add] at h
 
@@ -355,7 +352,6 @@ def ear_iff i a j
       <| has_piece_iff <| shift_typed.mpr (R.nIn_tap hx receipt i j a).1
 end
 
-
 /-- Recover full individual noise readings by supplementing the mix with
 the complementary readings. -/
 theorem noise_recover : W.Sees F R.noises R.extraMode x → (R i a W.Has (L.view
@@ -365,7 +361,7 @@ theorem noise_recover : W.Sees F R.noises R.extraMode x → (R i a W.Has (L.view
     W.Sees F R.noises f x ↔ W.Sees R.noiseBase x ∧
       ∀ i a j, W.Has (L.view W focus «P» i a .id 0 <| f receipt i j a) <| R.nOut «W» x i a j
   rw [noises, sees_pi]
-  simp only [sees_raise <| R.level_nonneg _, noiseRead, sees_read <| R.noise_typed _]
+  simp only [sees_raise <| R.level_nonneg _, noiseRead, sees_read etype]
   constructor
   intro h
   have hb := R.sees_noiseBase.mpr (h · |>.1)
@@ -451,7 +447,6 @@ theorem pages_lower : V R.pages true left R.seedEnv ≤ R.transcript R.full := b
   exact μ «k» hne has_mul_auto hrad (R.ok.port i |>.level «k»)
     Res R.val_sigCoeff (R.sIn_tap hb ..).1 (R.sIn_tap hb ..).2
     k R.ok.port i |>.listen_other j hne
-
 
 theorem padded_lower : V R.pages true cost + V R.noises R.winMode cost ≤ R.padded.cost :=
   Read.cost_decouple' F R.pages_lower.trans le_sup_left R.side (by

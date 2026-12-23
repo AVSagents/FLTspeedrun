@@ -6,7 +6,6 @@ open Cone Filter Polynomial
 open scoped Classical
 namespace Construction
 
-
 theorem integral_of_primitive {«R» : Type} [CommRing «R»] {p : ℕ}
     (hp : p.Prime) (hr : T p «R» = 0) {x : «R»} {f : ℤ[X]} : f.IsPrimitive → aeval x f = 0 →
         IsIntegral ℤ x :=
@@ -67,7 +66,6 @@ theorem alg_mem [CharZero «B»] {x } : P.av x ≤ 1 → IsAlgebraic ℚ x → x
     rfl⟩
   apply aeval_zero .. |>.mpr
   simp [he, map_zero]
-
 
 theorem finite (h : «S» ≤ scalars p «P»)
     [Algebra.FiniteType ℤ «S»] n : Finite <| RingAt p «P» hS n := by

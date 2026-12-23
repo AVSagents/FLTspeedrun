@@ -8,6 +8,7 @@ namespace OAI.NumberTheory.Beal
 variable {ι κ : Type*} («u» : Ultrafilter ι) (v : Ultrafilter κ)
 /-- Tensor product ultrafilter (first is outer, second inner). -/
 def tensor : Ultrafilter <| ι × κ := u.bind (v.map <| Prod.mk ·)
+variable {«u» v} in
 theorem eventually_tensor {p : ι × κ → Prop} :
     (tail ik G tensor «u» v p ik) ↔ tail i «u» tail «k» v p (i,«k») := Iff.rfl
 

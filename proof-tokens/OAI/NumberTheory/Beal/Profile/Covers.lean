@@ -21,7 +21,6 @@ instance : NullSingletonClass logHaar where
     rw [logHaar_apply]
     exact Set.subsingleton_singleton.preimage exp_injective |>.countable.measure_zero _
 
-instance : SigmaFinite logHaar := exp_measurableEmbedding.sigmaFinite_map
 variable (ha : OVal a)
 include ha
 lemma logHaar_Icc (hb : OVal b) :
@@ -368,7 +367,6 @@ lemma integral_up : ∫ r, I.up a t r - a ∂logHaar = I.len * C G max a t a := 
 
 lemma lid_of_mem (h : r ∈ I) : I.lid a t c r = max a B t cap c r := ite_eq_left h
 lemma lid_of_notMem (h : r ∉ I) : I.lid a t c r = a := ite_eq_right h
-
 
 lemma window_lid : Window a <| I.lid a t c := by
   classical

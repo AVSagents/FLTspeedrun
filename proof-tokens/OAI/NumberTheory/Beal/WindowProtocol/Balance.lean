@@ -27,7 +27,6 @@ end
 
 def partsBound (c : Cut) : ℝ := if c.J = c.I then 1 else 3
 
-
 local instance : Fintype «X» := Fintype.ofFinite «X»
 section
 variable («w» : Win K A)
@@ -47,13 +46,10 @@ lemma mean_mass : 𝔼 σ, mass «w» σ = 1 := by
   rw [mul_div_cancel₀ _ <| by norm_num, exp_log h, mul_inv_cancel₀ h.ne']
 end
 
-
 variable [Nonempty «X»] [Fintype «J»] [Fintype D] {b} [idx : Fintype F P.Assign b]
-
 
 variable {«F»} [Field «F»] [CharZero «F»] [IsAlgClosed «F»]
 variable (e : K →+* «F»)
-
 
 lemma rms_rig h «T» : P.rig e h «T» true b |>.RMS e P.radius := by
   refine ⟨μ σ i mass F P.win i σ, J, ν i mean_mass _ |>.le⟩
@@ -115,7 +111,6 @@ end
 
 /-! ## Entropy and the fee bound -/
 
-
 section
 variable [Finite «X»]
 def beta κ α σ i j := κ * B α W P.rad σ i j
@@ -125,7 +120,6 @@ lemma shift h «T» κ α σ :
   funext
   simp  [PowerPrice.shift, score, radius, beta, discount, Pi.zero_apply]
   grind
-
 
 end
 variable [Fintype D]
@@ -144,7 +138,6 @@ lemma dues_eq {«V» } (hc : P.Covered «V») κ :
 variable [Finite «X»]
 def offset κ α σ :=
   S i P.weight i * S j prob F P.base i j * P.beta κ α σ i j
-
 
 open Filter Topology
 lemma payable {«V» } (hc : P.Covered «V»)

@@ -31,7 +31,6 @@ def forwardKernel («k» : ℕ) : ℤ → ℤ
 /-- The expansion at infinity of the same rational function. -/
 def reverseKernel («k» : ℕ) (s : ℤ)  := (-1)^«k» * forwardKernel «k» (-s-«k»)
 
-
 -- Fermion/WickApproximation
 /-! # Stabilization of products of truncated fermionic kernels
 
@@ -46,7 +45,6 @@ variable (rev : Bool) («k» : ℕ)
 def poleEmbed («P» : Polynomial ℤ)  :=
   if rev then LaurentPolynomial.C ((-1)^«k») * («T» (-«k») * invert P.toLaurent)
   else P.toLaurent
-
 
 /-- Coefficientwise approximation of the order-`k` pole with numerator `c`.
 The polynomial witnesses use the ordinary variable even in the reverse chart. -/
@@ -120,7 +118,6 @@ theorem coeff_toLaurent_nat («P» : Polynomial ℤ) (n : ℕ) :
     P.toLaurent.coeff n = P.coeff n := Finsupp.mapDomain_apply_of_injective
       Nat.castEmbedding.injective ..
 
-
 -- Fermion/WickMatchingApprox
 /-! # Laurent approximations for individual Wick matchings
 
@@ -132,7 +129,6 @@ Unmatched fields retain their positive doubled energy.
 
 /-- Doubled energy of a word of differentiated fields. -/
 def wordWeight (l : List FieldLabel)  := (l.map ν x u M 2 x.2).sum
-
 
 namespace Matching
 theorem weightPoleApprox l r (p : Matching l r)
@@ -233,7 +229,6 @@ theorem weightPoleApprox l r (p : Matching l r)
     simpa only [weight, Nat.zero_add, map_mul, map_pow, map_neg, map_one, mul_assoc]
       using (PoleApprox.constant rev <| (-1)^l.length * (-1)^j.val).mul hpair |>.mul <| h rev
 end Matching
-
 
 /-- After coefficientwise stabilization and clearing, exactly the full matchings
 remain. Their integral numerators multiply the identity on the input state. -/

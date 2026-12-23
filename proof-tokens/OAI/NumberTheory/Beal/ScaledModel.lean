@@ -31,16 +31,13 @@ variable {v : FinPlace K} {κ} (L : ScaledModel v κ)
 include L in
 theorem nonneg : Z κ := ge_of_tendsto' L.tendsto_bt ν i X mul_pos F L.b_pos i F L.t_pos i le
 
-
 /-- Total index type -/
 abbrev ι := L.I × LocalModel.ι L.B
 
 /-- Both ultrafilters in succession -/
 abbrev U : Ultrafilter L.ι := tensor L.u <| LocalModel.U L.B
-theorem eventually_iff {«P» : L.ι → Prop} :
-    (tail j L.U «P» j) ↔ tail i L.u tail «k» F LocalModel.U L.B «P» (i,«k») := Iff.rfl
 theorem eventually_fst {«P» : L.I → Prop} : (tail j L.U.toFilter «P» j.1) ↔ tail i L.u «P» i := by
-  simp [L.eventually_iff]
+  simp [eventually_tensor]
 
 theorem tendsto_fst : Tendsto Prod.fst L.U.toFilter L.u.toFilter := k L.eventually_fst.mpr
 

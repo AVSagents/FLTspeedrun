@@ -31,12 +31,3 @@ theorem diagonal_impossible : HostDiagonal → PhaseA → PhaseB → False := by
   obtain ⟨x,hx⟩ := hdiag «B» Bs Bf
   have := V V f x trans F g x diag hx
   norm_num at this
-
-theorem NoCrossing.assemblyStep : HostDiagonal → CrossingImpliesPatch → PatchImpliesCompression →
-    CompressionImpliesPhaseA → CompressionImpliesPhaseB → NoCrossing :=
-  by
-  intro diag patch compress a b
-  constructor
-  intro crossing
-  have h := compress <| patch crossing
-  exact diagonal_impossible diag F a h <| b h

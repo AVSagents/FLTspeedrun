@@ -87,7 +87,6 @@ theorem quad_step «M» z {«u» } : OVal «u» → z - H / 2 + 2 * max C «M» 
   rw [max_eq_left hx, max_eq_left <| by linarith]
   linear_combination sq_nonneg «u»
 
-
 /-- Accounting for one packet index, all slots and all batch coordinates. -/
 theorem ramp_account a D (h : OVal H) (hq : OVal q) {«M» e }
     (hM : Z «M») (he : Z e) d :

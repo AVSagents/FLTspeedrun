@@ -112,7 +112,6 @@ theorem teich_add_aux (i j : Fin <| q p n) :
       map_mul]
   exact mul_le_of_le_one_right F L.av.nonneg _ <| L.av_le_one (x*y*r).property
 
-
 end Teich
 
 /-- Residue-separated roots for the power-root branching argument. -/
@@ -174,7 +173,6 @@ theorem extn_aux {i } {c : Fin m → L.R i} {«Z» : AddSubgroup _} (hz : E j c 
     grind
   let  := u.addCommGroup
   use ⟨H.subtype.comp u.addEquiv.toAddMonoidHom⟩, μ _ _ rfl
-
 
 theorem sep_lift_red {i x y} : x ∈ L.S i → y ∈ L.S i → L.av C x y = 1 → L.av (L.lift i
     G L.red i x - L.lift i G L.red i y) = 1 :=

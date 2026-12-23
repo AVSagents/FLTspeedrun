@@ -61,7 +61,6 @@ theorem fast_pidCodec : s.pidCodec.Fast «w» s.L := by
   apply fast_word _ |>.mono
   simp
 
-
 theorem fast_headerCodec : s.headerCodec.Fast «w» <| s.B <| 10^9 :=
   by
   apply V s.fast_pidCodec.prod F fast_bool.prod (by

@@ -112,7 +112,6 @@ theorem matches_iff {α : Type} (m : Dart _ → α) {op } (hi : Function.Involut
   have hop := hi <| m <| right q
   grind
 
-
 theorem area_subst a b c {x y } : x = -y → (y::c).sum = 0 → Map.area (a ++ x::b) + Map.area
     (y::c) = Map.area (a ++ c ++ b) :=
   by
@@ -121,7 +120,6 @@ theorem area_subst a b c {x y } : x = -y → (y::c).sum = 0 → Map.area (a ++ x
     Map.area_append, Map.area_append, List.sum_append, (hx.symm ▸ eq_neg_of_add_eq_zero_right hc :
       c.sum = x)]
   ac_rfl
-
 
 theorem good [Finite «V»] [Finite «W»] : J.graft.Good J.legs where
   stub := by
@@ -175,7 +173,6 @@ def split : J.graft.States ≃ A.States × B.States := Equiv.sumPiEquivProdPi _
 theorem msg_left s : J.graft.msg s ∘ left = A.msg (J.split s).1 := rfl
 theorem msg_right s : J.graft.msg s ∘ right = B.msg (J.split s).2 := rfl
 
-
 theorem eval_graft [Finite «V»] [Finite «W»] {I : Type} [Fintype I]
     (label : I → Signal) (inj : Function.Injective label) (hb : Q s B.msg s q ∈ Set.range label)
     {x y } (hx : x.length = l.length) (hy : y.length = t.length) z :
@@ -216,7 +213,6 @@ end Joint
 /-! ## Becoming a piece  -/
 
 variable (A : Network «V»)
-
 
 theorem to_piece [Finite «V»] {s «w» l} (h : A.Good l) (hl : l.length = s)
     (hw : Q v A.rule v |>.Small «w») (hn : Nat.card «V» ≤ 3*s) z :
@@ -304,7 +300,7 @@ def box : Network Unit where
   rule _ := .«mk» α (μ a p (f a)[p.val]?.getD (0,0)) g
 
 theorem good «k» : box f g |>.Good <| legs «k» where
-  preconn := by rintro ⟨⟩ ⟨⟩; exact Map.reach_refl ..
+  preconn := by rintro ⟨⟩ ⟨⟩; exact .refl _
   stub _ _ := rfl
   nodup := (List.nodup_ofFn.mpr μ _ _ congrArg Prod.snd).sublist <| List.take_sublist ..
   disk := by
@@ -488,7 +484,6 @@ end Decoder
 /-! ## Cut compression  -/
 
 def splice (l : List <| Fin s) (x y : Bdy «w» s) : Bdy «w» s := ν i if i ∈ l then x i else y i
-
 
 section
 variable (τ : Bdy «w» s → ℤ) (d : ℕ)

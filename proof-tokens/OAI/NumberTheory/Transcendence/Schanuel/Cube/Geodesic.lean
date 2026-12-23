@@ -87,7 +87,6 @@ def request K [Field K] : Term «S» → Set G Price K F Term «S»
   | .leaf _ => univ
   | .join a b t => {q | Between q.d a b W join a b t t}
 
-
 section
 variable [Finite «S»] [Nonempty «S»]
 lemma extension p a b (t : I)
@@ -105,7 +104,6 @@ lemma extension p a b (t : I)
       exact add_le_add G mul_le_mul_of_nonneg_left Res hd F sub_nonneg.mpr t.2.2
         <| mul_le_mul_of_nonneg_left Res hd t.2.1
     _ = «M» := by ring
-
 
 def pull_eq (p : Price K «T») (f g : «S» → «T») (h : Q i p.d F f i F g i = 0) :=
   Price.ext ν x ((by

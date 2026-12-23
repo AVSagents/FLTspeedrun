@@ -49,7 +49,6 @@ end PPlace
 namespace FinPlace
 open scoped nonZeroDivisors
 
-
 open IsDedekindDomain
 lemma abv_of_span_eq_pow (v : FinPlace K) {x } {n : ℕ} : Ideal.span {x} = v.asIdeal ^ n → v.abv x
     = (v.step ^ n)⁻¹ :=
@@ -114,7 +113,6 @@ lemma card_fiber «F» [NormedField «F»] [NormedAlgebra ℚ_[p] «F»]
       ℝ)⁻¹), inv_pow] : ‖ T v.val.asIdeal.absNorm «F»‖ = (v.val.asIdeal.absNorm : ℝ)⁻¹),
         v.val.abv_of_span_eq_pow hx, inv_pow, inv_pow,
         ← v.val.step_pow_deg, ← pow_mul, ← pow_mul, mul_comm]
-
 
 /-- The norm calculation gives a nonempty fibre without passing through a completion. -/
 theorem has_embedding : ∃ σ : K →+* PadicAlgCl p, ofHom p σ = v :=

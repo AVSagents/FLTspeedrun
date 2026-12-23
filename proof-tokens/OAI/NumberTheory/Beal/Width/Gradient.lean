@@ -88,12 +88,10 @@ theorem term_mem x z a : P.term i x z a ∈ P.L.prime i ^ cap F P.deg a P.q := b
     apply dvd_add <| dvd_trans G dvd_pow_self _ two_ne_zero <| P.S.sub_dvd ..
     rw [mix, add_sub_cancel_right]; exact dvd_mul_right ..
 
-
 /-- Single summand contributed by indices `a,b`, before clipping. -/
 def contrib (x y : Fin P.q → 𝓞 K) (z «w» : P.L.Digits P.q) (r : ℕ) (a b : P.Idx i)  :=
   twist P.stage F P.slot r w P.slot P.deg a w P.slot P.deg b *
     (P.term i x z a * P.term i y «w» b)
-
 
 theorem contrib_high x y z «w» r a b : r < P.deg a + P.deg b → P.L.clip i cap r P.q
     (P.contrib i x y z «w» r a b) = 0 :=
@@ -113,7 +111,6 @@ theorem contrib_high x y z «w» r a b : r < P.deg a + P.deg b → P.L.clip i ca
   exact Ideal.mul_mem_mul Res P.L.delta_pow_mem
     <| Ideal.mul_mem_mul Res P.term_mem <| P.term_mem ..
   simp
-
 
 end Setup
 
@@ -299,7 +296,6 @@ def spent n H h := ∑ v : Bool × Fin n, «cap» g n H v.2 * g.ω * h
 
 /-- Gain after interpolation, per prime in the low digits. -/
 def gain n H h := 2 * val g n H h - spent g n H h
-
 
 theorem spent_eq n H h :
     spent g n H h = 2 * n * H * u M 4 n * B 1 M 2 g.η * g.ω * h := by

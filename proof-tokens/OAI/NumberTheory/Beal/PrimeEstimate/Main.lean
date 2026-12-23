@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.PrimeEstimate.Desmooth
 
@@ -32,12 +33,11 @@ section
 variable (p : «P»)
 def lp := log p.val
 def wt p := lp p / p.val
-lemma pp : T 0 ℝ < p.val := by exact_mod_cast p.property.pos
 end
 lemma lp_pos p : OVal lp p := by
   apply log_pos
   exact_mod_cast p.property.one_lt
-def wt_nonneg p := div_nonneg V lp_pos p le V pp p le
+def wt_nonneg p := div_nonneg V lp_pos p le V prime_pos p le
 def e t := th t * exp (-t) - 1
 lemma e_ii a b : IntervalIntegrable e volume a b :=
   th_mono.intervalIntegrable.mul_continuousOn
@@ -71,7 +71,7 @@ lemma cum {x } : Z x → ∑ p ∈ primes x, wt p = u x + e x + ∫ t in 0..x, e
     rw [setIntegral_indicator measurableSet_Ici, (by
       grind [lp_pos] : Ioc 0 x ∩ Ici _ = Icc F lp p x), integral_const_mul,
       integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hl,
-      intervalIntegral.integral_comp_neg, integral_exp, exp_neg _, lp, exp_log <| pp p]
+      intervalIntegral.integral_comp_neg, integral_exp, exp_neg _, lp, exp_log <| prime_pos p]
     unfold wt lp
     ring : ∫ t in 0..x, th t * exp _ = ∑ p ∈ localVal, wt p - th x * exp _),
       intervalIntegral.integral_const]
@@ -80,12 +80,10 @@ lemma cum {x } : Z x → ∑ p ∈ primes x, wt p = u x + e x + ∫ t in 0..x, e
 def δ d t := exp <| -d * √t
 def major d t := δ d t * cap d (4 * √t)
 
-
 def interval x y := primes y \ primes x
 lemma interval_mem {x y } {p : «P»} : p ∈ interval x y ↔ lp p ≤ y ∧ x < lp p := by
   rw [interval,Finset.mem_sdiff,mem_primes,mem_primes,not_le]
   rfl
-
 
 /-- Prime number theorem estimates used for Beal. -/
 theorem result : Result := by

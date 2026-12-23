@@ -21,7 +21,6 @@ theorem charge_add d e n : charge B d e n = charge d n + charge e n := by
 theorem two_charge d n : T 2 ℝ ^ charge d n = ↑ u n ^ d := by
   rw [charge, mul_comm, Real.rpow_mul_natCast <| by norm_num, rpow_bits, Fintype.card_fin]
 
-
 def act (d : «X» × Y → ℤ) (v : «X» → K) (y : Y)  := S x v x * d (x, y)
 
 variable {σ : InfinitePlace K}
@@ -77,10 +76,10 @@ theorem liquid_power [Fintype «S»] [Nonempty «X»] : L.Res v «M» z → E d 
   apply le_trans _ <| two_mono <| le_add_of_nonneg_left hb
   rw [two_charge]
   exact_mod_cast hB
-  rw [tpow_apply]
+  rw [tpow, tpi_apply]
   simp_rw [hz, Fintype.prod_sum, Finset.prod_mul_distrib, em, Finset.mul_sum]
   rw [Finset.sum_comm]
-  simp_rw [act, Finset.mul_sum, tpow_apply]
+  simp_rw [act, Finset.mul_sum, tpi_apply]
   grind
   refine ⟨ν y IsIntegral.sum _ μ x _ hv x |>.mul <| isIntegral_intCast _,
     ν t extra + «u» t, J, ν t J⟩
@@ -233,7 +232,6 @@ theorem crude x :
   simpa  [Pi.smul_def, mul_comm] using Layout.res_mul «w» <| L.pure_const a
   exact of_fits  h ha |>.res (by simpa  [inv_smul_smul₀ hz] using scale (z • r.val) z⁻¹ : ) |>.mono
     le_rfl ν i P.price i |>.res <| scale ..
-
 
 open Filter in
 /-- One witness at finite cost and a positive power meeting a given rate. -/

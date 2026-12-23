@@ -74,7 +74,6 @@ lemma d_width g (i j : I) : p.d F g i F g j ≤ p.width g := by
   apply p.width_mono
   grind
 
-
 /-- Width is the price per bit for an arbitrary shared label. -/
 lemma label [Nonempty «X»] (g : I → «S») : p (Raw.label K g «X»).obj = p.width g * bits «X» := by
   by_contra hx
@@ -98,7 +97,6 @@ lemma label [Nonempty «X»] (g : I → «S») : p (Raw.label K g «X»).obj = p
   rw [abs_le]
   constructor <;> linarith  [h1, h2, mul_le_mul_of_nonneg_right lo <| p.width_nonneg g,
     mul_le_mul_of_nonneg_right hi <| p.width_nonneg g]
-
 
 end Price
 
@@ -153,7 +151,6 @@ section Compare
 variable [Finite «S»]
 lemma coin_ne : coin K «S» ≠ 0 := Raw.label_ne _ _ _
 
-
 lemma coin_unit : Tropical.IsPowerUnit Menu.R <| Menu.single G coin K «S» coin_ne := by
   have auxLemma x : tail n atTop (coin K «S»^n).«Res» x
   obtain ⟨r,rfl⟩ := x.exists_rep
@@ -194,7 +191,6 @@ end Compare
 
 section Sum
 variable [Finite I] [Finite «X»] [Fintype «J»] [Nonempty «J»]
-
 
 namespace Price
 variable (p : Price K «S»)
@@ -329,7 +325,6 @@ lemma val_of_ne [Finite «X»] L («T» : «X» → K)
     (nz : X Raw.of L «T» obj ≠ 0) :
     p.flex.val L «T» = ↑(p X Raw.of L «T» obj * Real.log 2) := ite_eq_right nz
 
-
 /-- The general price associated to an arithmetic tensor price. -/
 def asPrice : ExtendedRiemannHypothesis.Price p.overhead <| trivAV K where
   toFlexPrice := p.flex
@@ -415,7 +410,6 @@ lemma width_star [Fintype I] (g : I → «S») a : p.width g ≤ S i p.d a F g i
   rw [p.colocate, zero_add, bits_two, mul_one, ← Raw.map_obj, Raw.map_label] at h
   exact h.trans_eq <| Finset.sum_congr rfl μ _ _ by rw [d,d,Raw.edge_symm]
 
-
 section
 variable (D : «S» → «S» → ℝ)
 lemma bound x :
@@ -491,7 +485,6 @@ def Mask (r s : Raw K «S»)  :=
     (Q p «k» p = 0 ∨ «k» p = 1) ∧
     Q j s.val j = ∑ᶠ i, r.val i * «k» (i,j)
 
-
 /-- All contractions of words in `V` by zero-one masks. -/
 def MaskedPackets («V» : Set <| Obj K «S») : Alpha K «S» :=
   {p | ∃ a b , a.obj ∈ «V» ^ p.1 ∧ b.obj = p.2 ∧ Mask a b}
@@ -528,9 +521,7 @@ lemma masked_word {n x } : x ∈ Words F MaskedPackets «V» n → (n, x) ∈ Ma
     simp; ring : Mask F a.prod c <| b.prod d)⟩
   simpa [pow_add] using Set.mul_mem_mul ha hc
 
-
 variable [Finite «S»]
-
 
 /-- Mask normal form. -/
 lemma AsymptoticSpan.mask {x}: AsymptoticSpan x «V» → Live «V» → Rate F MaskedPackets «V» 1 x 0:= by
@@ -567,7 +558,7 @@ lemma AsymptoticSpan.mask {x}: AsymptoticSpan x «V» → Live «V» → Rate F 
     sync _
   let t b y := S x tpow r.val n x * mask b (x,y)
   have sum y : tpow s.val n y = S b c b * t b y
-  simp_rw [tpow_apply,e,Fintype.prod_sum, Finset.prod_mul_distrib, sync', Finset.mul_sum]
+  simp_rw [tpi_apply,e,Fintype.prod_sum, Finset.prod_mul_distrib, sync', Finset.mul_sum]
   rw [Finset.sum_comm]
   simp [t, Finset.mul_sum,mul_left_comm]
   have masks b : (m*n, X Raw.of F s.lay.pow n F t b obj) ∈ MaskedPackets «V»

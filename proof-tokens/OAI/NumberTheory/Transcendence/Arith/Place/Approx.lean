@@ -16,7 +16,6 @@ namespace OAI.NumberTheory.Transcendence.Arith
 variable {K} [Field K] [NumberField K]
 namespace FinPlace
 
-
 lemma crt {s : Set _} (hs : s.Finite)
     (a : FinPlace K → 𝓞 K) {ε : FinPlace K → ℝ} (hε : Local v s OVal ε v) :
     ∃ b : 𝓞 K, Local v s v.abv C b F a v < ε v := by
@@ -68,7 +67,6 @@ abbrev FracIdeal K [Field K] [NumberField K] := FractionalIdeal (𝓞 K)⁰ K
 
 namespace FinPlace
 open Real
-
 
 /-- At exact radii, take the product of the prime powers with the prescribed
 exponents. Membership and norm follow directly from factorization. -/

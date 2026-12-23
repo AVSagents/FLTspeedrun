@@ -33,7 +33,6 @@ lemma eventual_cost_bend «μ» [Spectrum «μ»]: Radial a f → Radial a g →
   rw [max_eq_right <| hb.trans <| sub_le_sub F hf.le hr hd,
     max_eq_right <| hb.trans <| sub_le_sub F hg.le hr hd, sub_sub_sub_cancel_right]
 
-
 /-- Test representing profile `f` by probe `P`. The parameters are the
 bounding line, the scalar and its score, and the auxiliary floor. -/
 def Test (a : ℝ) (f : ℝ → ℝ) («P» : L.Screen I «S») (h s : ℝ) (c : «B») («k» b : ℝ)  :=

@@ -6,7 +6,6 @@ namespace OAI.NumberTheory.Beal.PowerPrice
 open Real Finset
 open scoped BigOperators RealInnerProductSpace
 
-
 open Gauss
 variable {K A «X» «S» : Type} {ι : «S» → Type} [Field K] [Field A]
 def Rig.RMS [Q s Fintype <| ι s] [NumberField K] [Fintype «X»]
@@ -50,7 +49,6 @@ lemma entry [Fintype «S»] [Finite «X»] [Nonempty «X»] d x
   positivity
 
 variable [Fintype (Var «X» ι → Bool)]
-
 
 lemma average [Fintype «X»] s {«B» } : OVal b → OVal m s → (S i exp M 2 G ρ s i * 𝔼 x, ‖σ
     <| R.coeff s i x‖ ^ 2 ≤ «B») → 𝔼 d,𝔼 x,b * (m s * exp (-2*α)) / 2

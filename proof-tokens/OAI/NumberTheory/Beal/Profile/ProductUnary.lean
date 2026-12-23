@@ -223,7 +223,6 @@ end H
 open H
 local notation "K" => L.raster I «S»
 
-
 lemma eventual_transfer : Score «L» c «k» → OVal s → Measurable f → (Q b Radial b <| bend b «k» f) →
     tail b atBot X K b W line b h s transfer W sc «L» «S» c G K b W bend b «k» f ⊔ Probe.tap F up
         a =
@@ -318,7 +317,6 @@ lemma has_line {s b } (hs : OVal s) {«W» : World L.series} {x}
   rw [raster_line hs]
   rw [raster_line <| div_pos hs law.pos] at hx
   exact (World.has_pull.mp <| hx.mono <| law.pull hs).2
-
 
 lemma lsc_le : Radial a f → LowerSemicontinuous f → X L a f pull F up a φ ≤ K a G re d f := by
   have auxLemma {s b h } (hs : OVal s) :

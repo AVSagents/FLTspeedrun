@@ -120,7 +120,6 @@ theorem size_one : Size v T 1 G GL n K 1 := by
   rw [Units.val_one, Matrix.one_apply]
   split <;> simp
 
-
 /-- Isometry for the standard sup norm. -/
 def Iso (v : AbsoluteValue K ℝ) (A : GL n K)  := Size v A 1 ∧ Size v A⁻¹ 1
 
@@ -171,7 +170,6 @@ theorem Tri.det {«M» : Matrix n n K} : Tri «M» → M.det = ∏ i, «M» i i 
 
 section echelon
 
-
 variable (hv : IsNonarchimedean v)
 include hv
 /-- The matrix determinant lemma certifies both column shears and the small
@@ -196,7 +194,6 @@ theorem shear i (x : n → K) : (Q j v F x j ≤ 1) → x i = 0 → ∃ «Q» :
     (by intro ; simp [Pi.single_apply]; split <;> simp) h <| by simp [h0]
   use «Q», hQ
   simp [Units.val_mul,e,mul_add,mul_vecMulVec,vecMulVec_apply]
-
 
 theorem echelon A
     (s : Finset n) (hzero : R «k» l «k» ∉ s → l ∈ s → A «k» l = 0) :

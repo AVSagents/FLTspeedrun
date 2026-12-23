@@ -185,7 +185,6 @@ theorem cap_finset_sup_le s (p : κ → BProbe L I «X») :
 section Pull
 variable (f : Q i «X» i →+ Y i)
 
-
 def pull («F» : BProbe L I Y) (f : Q i «X» i →+ Y i) : BProbe L I «X» :=
   receipt _ W Probe.tap_le_pull _ _ _ let .intro r h := F.bd; mk r (by
       simpa   using Probe.cap_pull_le f F.raw F.floor : X F.raw.pull 0 f len ≤ F.raw.len).trans h

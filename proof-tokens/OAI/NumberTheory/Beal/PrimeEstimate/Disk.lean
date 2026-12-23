@@ -72,7 +72,6 @@ theorem disk_free (hR : OVal «R») (hL : OVal L)
   rw [mem_closedBall, dist_eq_norm_sub]
   linarith [hnorm z hz', hnorm «w» hw, norm_sub_le F g «w» <| g z]
 
-
 /-- The real part bound, with a saving for any given nearby zero. -/
 theorem disk_lower : OVal «R» → OVal L → W DifferentiableOn ℂ f G ball c «R» → f c ≠ 0 →
     (Local z G ball c «R» f z = 0 → z.re ≤ c.re) → (Local z G ball c «R» ‖f z‖ ≤ Real.exp L

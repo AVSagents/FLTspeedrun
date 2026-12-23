@@ -136,7 +136,6 @@ theorem cross (c : n.C) {d } (hd : d ∉ n.boundary) :
     c.val F rot d = c.val F n.g.flip d := by simpa [face_apply] using c.property _ <| n.other hd
 def deriv (c : Dart «V» → ℚ) (d : Dart «V»)  := c F rot d - c d
 
-
 def toFlow {x : Dart «V» → ℚ} (hx : n.g.Flow n.boundary x) : LinearMap.ker n.B :=
   mk G .«mk» x hx.neg n.flow_iff _ |>.mp hx
 def D [NeZero b] : n.C →ₗ[ℚ] LinearMap.ker n.B × ℚ where
@@ -209,7 +208,6 @@ theorem range_single [NeZero b] v : E z n.B z = single v := by
   use z - n.spike («w»,p)
   rw [map_sub, hz, B_spike]; simp
 
-
 section Area
 variable [Fintype «V»]
 theorem totalFormula {«G» : Map «V»} {l }
@@ -257,7 +255,6 @@ theorem exact_discrepancy a «w»
   simpa [discrepancy, spike, single, eq, mul_sub] using e
 
 def Follows (c : Dart «V» → ℚ) := Q i c G face n.g F n.t i = c F n.t u i
-
 
 theorem disk_iff : n.g.Disk n.boundary ↔ Surjective n.D ∧ ∀ c : n.C, n.Follows c.val := by
   have auxLemma' (c : n.C) (hf : n.Follows c.val)
@@ -358,7 +355,6 @@ theorem finrank_restrict [Fintype «V»] («S» : Submodule ℚ <| Dart «V» �
     map_smul' := μ _ _ rfl
   } : «S» →ₗ[ℚ] Subtype «P» → ℚ) h |>.finrank_eq, finrank_pi, Nat.card_eq_fintype_card]
 
-
 end Net
 
 /-! ## Certifying cut-face roots
@@ -403,7 +399,6 @@ theorem mem : E i r.step^[i] d = r.root d := (r.best d).choose_spec.1
 theorem optimal e (h : e ∈ r.orbit d) : r.key F r.root d ≤ r.key e :=
   (r.best d).choose_spec.2 e h
 
-
 theorem root_step : r.root F r.step d = r.root d := by
   apply r.inj
   apply le_antisymm
@@ -444,7 +439,6 @@ theorem invariant {α : Type} (f : D → α) (hf : Q d r.mark d = none → f F r
 
 def root_root := r.invariant r.root r.root_next d
 def distance := Nat.find <| r.mem d
-
 
 theorem bounded : r.distance d < «M» := by
   let f (i : Fin <| r.distance d+1) := r.step^[i.val] d
@@ -543,9 +537,7 @@ theorem mem_C c : c ∈ n.C ↔ Q d c F r.root d = c d := by
   intro hc d hd
   rw [← perm, ← hc _, r.root_next d <| by simpa [n.marked r mark] using hd, hc]
 
-
 variable [NeZero b]
-
 
 theorem criterion_runs [Fintype «V»] :
     n.g.Disk n.boundary ↔

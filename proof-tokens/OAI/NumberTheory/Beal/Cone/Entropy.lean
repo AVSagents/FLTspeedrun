@@ -12,7 +12,6 @@ variable [Costs]
 variable {L «X» Y} [Finite «X»] [Nonempty «X»]
   {b c : Body L «X»}
 
-
 /-- Rear formula with actual limit in every presentation. -/
 theorem tendsto_cost «R» (hb : b.Sep) : Tendsto G stage b «R» atTop <| 𝓝 <| b.cost R.env := by
   obtain ⟨d,hd⟩ := exists_frame hb _
@@ -205,7 +204,6 @@ theorem frame_power {d } (h : b.FrameLE c d) n :
   simpa [power] using frame_sum Finset.univ
     μ i _ h.comap fun x : Fin n → «X» => x i
 
-
 abbrev word (f : «X» → Y) n (x : Fin n → «X») := f ∘ x
 abbrev words («R» : Rows «X») n := Rows.pi fun _ : Fin n => «R»
 
@@ -214,7 +212,6 @@ theorem power_taps L «S» (f : «X» → Y) n :
     power W taps L «S» f n = taps L «S» G word f n := by
   simp only [power,comap_taps]
   exact (taps_split _ μ _ _ funext_iff).symm
-
 
 theorem power_backed (b : Body L «X») «R» r n :
     power G b.backed «R» r n = X power b n backed G words «R» n r := backed_pi .. |>.symm
@@ -298,7 +295,6 @@ theorem monochromatic {«J» : Type} [Fintype «J»] (hb : b.Sep)
 
 variable [Finite Y] [Nonempty Y]
 
-
 /-- Conversion to and from the standard body. -/
 theorem deficit_frame «R» {b «u» v }
     (h : b.FrameLE W tap L 0 id «u») («k» : tap L 0 id |>.FrameLE b v)
@@ -347,7 +343,6 @@ theorem deficit_frame «R» {b «u» v }
     exact h _ _ <| V sep_view F R.backs_separates r comap he : (b.backed .. |>.comap e).ord ≤ (tap
       .. |>.backed .. |>.comap e).ord + «u») + k.stage ..
 
-
 end
 
 section
@@ -380,7 +375,6 @@ theorem kraft {«Z»: Type} [Finite «Z»] [Nonempty «Z»] {e: «Z» → Fin n 
 def ind (x y : «X») : ℝ := if y = x then 1 else 0
 def Bad (ε : ℝ) («w» : Fin n → «X») (x : «X»)  :=
   n * cap B 1 ε F Nat.card «X» < S i ind x F «w» i
-
 
 /-! ### Concentration -/
 

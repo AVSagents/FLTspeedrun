@@ -60,8 +60,7 @@ theorem Adj.symm : G.Adj x y → G.Adj y x := by
   rintro ⟨i, rfl⟩
   simpa using G.adj_flip <| G.flip _
 
-@[refl] theorem Reach.refl x : G.Reach x x := Relation.ReflTransGen.refl
-@[simp] theorem reach_refl («G» : Map «V») x : G.Reach x x := .refl x
+@[refl, simp] theorem Reach.refl x : G.Reach x x := Relation.ReflTransGen.refl
 theorem Reach.trans : G.Reach x y → G.Reach y z → G.Reach x z := Relation.ReflTransGen.trans
 section
 variable (h : G.Reach x y)

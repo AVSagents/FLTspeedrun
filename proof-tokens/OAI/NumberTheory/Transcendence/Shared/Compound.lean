@@ -11,7 +11,6 @@ open Matrix Polynomial
 variable {«R» m n : Type*} [CommRing «R»]
 variable [Fintype m] [Fintype n] [DecidableEq m] [DecidableEq n]
 
-
 theorem det_mul_eq_sum_principal_minors (A : Matrix n m «R») («B» : Matrix m n «R») :
     Matrix.det M A «B» =
       ∑ s ∈ Finset.univ.powersetCard <| Fintype.card n,

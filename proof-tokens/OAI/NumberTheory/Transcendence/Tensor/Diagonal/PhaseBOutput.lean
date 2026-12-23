@@ -129,9 +129,7 @@ theorem total_worker m «w» c :
       Jobs.total (E.check · c) W Jobs.fiber E.tag m «w» := by
   simp  [Jobs.total_apply, Jobs.fiber_apply, sum_filter_post, perWorker, eq_comm]
 
-
 /-! ### Validity of an aggregate -/
-
 
 theorem key_job «k» j t :
     Jobs.total (E.perKey · «k») G E.emit j t =
@@ -149,12 +147,10 @@ theorem key_checks :
     Finset.card_le_one_iff, Finset.mem_filter, Finset.mem_univ, true_and]
   use names h _ _ h _ rfl, fun h _ _ _ e f => h <| e.symm.trans f
 
-
 theorem aggregate_exponent : E.output.exponent G E.aggregate p v = E.exponent p v :=
   by
   apply E.total_blend .. |>.trans
   rw [one_mul, add_comm]; rfl
-
 
 /-- Reassembly, exactly. -/
 theorem value_eq x : E.output.val x = E.value x := by
@@ -222,7 +218,7 @@ open Codec
 section
 variable (s : Scale)
 abbrev «w» := s.B 30000
-abbrev budget := s.B <| 10^600
+
 end
 abbrev rawCodec : Codec E.Raw := V A.data.key.prod F tiny E.Tile prod A.packetCodec
 abbrev rowCodec : Codec E.Row := E.rawCodec.subtype E.Allowed
@@ -262,14 +258,12 @@ theorem query_card : Fintype.card F Query s ≤ s.B (10^240) := by
 
 theorem widen : width s ≤ «w» s := by diag_bound s
 
-
 theorem key_easy {«k»} : A.data.key.Easy F «w» s E.rowCodec.src «k» E.key :=
   Easy.id E.rowCodec |>.val.fst.fst
 theorem packet_easy {«k»} : A.packetCodec.Easy F «w» s E.rowCodec.src «k» E.packet :=
   Easy.id E.rowCodec |>.val.snd
 theorem tile_easy : tiny E.Tile |>.Easy F «w» s E.rowCodec.src 0 E.tile :=
   Easy.id E.rowCodec |>.val.fst.snd
-
 
 theorem any_tile {«X» } {c : Codec «X»} (f : E.Tile → «X») :
     c.Easy F «w» s E.rowCodec.src 1 (f <| E.tile ·) := by
@@ -341,14 +335,12 @@ theorem ballot_emits :
   unfold ballot vote
   split_ifs <;> decide
 
-
 theorem check_emits : E.localCodec.Emits F «w» s E.rowCodec.src (s.B <| 10^260) E.check := by
   apply ((emits_socketCharge
     (ν p E.any_tile (E.socket · p)) le_rfl).sumElim <| by
       apply V E.ballot_emits.tag w V E.any_tile E.address mono s.B_pos _ congr
       simp_all [token]).mono
   diag_bound s
-
 
 /-! ### Exterior charges -/
 
@@ -363,7 +355,6 @@ theorem once_emits {«X» } [Finite «X»] {c : Codec «X»} f : (Q x V f x natA
     <| by rw [← Nat.card_eq_fintype_card]; diag_bound s [hc] : c.Emits _ _ _ k f) <|
       Emits.zero («k» := 0)).mono
   simp; diag_bound s
-
 
 theorem fast : E.output.FastB := by
   let localVal' := «w» s

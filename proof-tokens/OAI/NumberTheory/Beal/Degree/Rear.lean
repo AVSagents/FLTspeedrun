@@ -108,11 +108,9 @@ open Topology Profile MeasureTheory Segre ProbeCalculus
 variable {Ω} («u» : Ultrafilter Ω) (L : Ω → LocalModel «B» p) (b)
     («S») (d h : ℝ) [Costs]
 
-
 omit [Costs] in
 theorem roof_eq s r : roof (k h) s r = max C h cap F s () r 0 := by
   simp [roof, max_comm]
-
 
 /-- Single positive score on a vertical line. -/
 theorem exposed [Bose] (hb : Tendsto b «u» atTop) s : d < h → OVal s () → Exposed «u» L b «S» F up d
@@ -176,7 +174,6 @@ end
 namespace Rear
 open Body Matrix
 variable (L : LocalModel «B» p) («k»)
-
 
   {I «J» : Type} [Fintype I]
 def rows («S» : I → Sector) : Rows <| I → L.R «k» where

@@ -24,7 +24,6 @@ theorem WindowPrice.psi_mono_Ioo : MonotoneOn psi <| Set.Ioo 0 1 := by
     <| sq_nonneg _
   norm_num
 
-
 namespace Angle
 variable (a : Angle) (D)
 theorem leaf_width_crude : V a.leaf D width ≤ 3 / D.lo := by
@@ -119,7 +118,6 @@ theorem fee_old_le :
     _ = _ := by
       simp
       rw [mul_left_comm _ <| S.P.angle.ω * _, mul_left_comm ..]
-
 
 end Calibration.State.Regular
 end OAI.NumberTheory.Beal

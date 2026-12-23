@@ -18,7 +18,6 @@ instance : SetLike Band ℝ where
     exact Band.ext h1 h2
 
 instance : PartialOrder Band := PartialOrder.lift _ SetLike.coe_injective
-instance : IsConcreteLE Band ℝ := .«mk» Iff.rfl
 
 variable {I «J» : Band} {r}
 theorem mem_iff : r ∈ I ↔ I.lo ≤ r ∧ r < I.hi := Iff.rfl

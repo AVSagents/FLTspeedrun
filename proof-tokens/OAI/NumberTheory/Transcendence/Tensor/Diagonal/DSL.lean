@@ -273,14 +273,6 @@ theorem Bit.test {b } : Bit «w» «S» «k» b → Test «w» «S» «k» (b ·
   intro h
   apply h.congr
   simp
-theorem test_bit_iff {b } : Test «w» «S» «k» (b · = true) ↔ Bit «w» «S» «k» b :=
-  by
-  constructor
-  intro h
-  apply h.bit.congr
-  simp
-  exact Bit.test
-
 namespace Digits
 variable {x}
 variable (h : Digits «w» «S» «k» x)

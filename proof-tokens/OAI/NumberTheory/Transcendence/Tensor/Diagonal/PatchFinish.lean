@@ -38,7 +38,6 @@ theorem Web.link («W» : Web N «X») {i j } (hi : i < N) (hj : j < N)
 
 variable {I : Type}
 
-
 theorem Web.links («W» : Web N «X») (s : Finset I)
     (f g : I → Dart ℕ) (hf : Function.Injective f) (hg : Function.Injective g)
     (hfN : Q i (f i).1 < N) (hgN : Q i (g i).1 < N)
@@ -83,7 +82,6 @@ theorem leg_bound (hK : Nat.card «V» ≤ K)
   have := Nat.card_le_card_of_injective _ hinj
   grind [Nat.card_prod, Nat.card_fin]
 
-
 end
 
 /-!
@@ -106,7 +104,6 @@ lemma pha_add x y : phase B x y = phase x * phase y := by
 lemma pha_nat x (n : ℕ) : phase M n x = phase x ^ n := by
   simp [phase,mul_assoc,Complex.exp_nat_mul]
 
-
 lemma pha_near (x : ℝ) : |x - round x| ≤ ‖phase x - 1‖ := by
   have h := Real.le_sin_mul (by positivity : Z 2 * |x - round x|) <| by linarith [abs_sub_round x]
   rw [(by
@@ -126,7 +123,6 @@ lemma pha_near (x : ℝ) : |x - round x| ≤ ‖phase x - 1‖ := by
 
 /-- Unnormalized Fejér kernel for a phase measured in turns. -/
 def ker («T» : ℕ) (t : ℝ)  := ‖∑ i ∈ range «T», phase t ^ i‖^2
-
 
 /-- Nonnegative correlations on a finite frequency box force simultaneous
 approximation to the origin. Each extra Fejér factor increases the total
@@ -212,7 +208,6 @@ lemma simultaneous [Nonempty «G»] (L: «G»→«X»→ℝ)
   apply (mul_le_mul_of_nonneg_left (sum_le_sum μ x _ by
     simpa using growth _ x <| by simp) <| by positivity).trans_eq
   simp; ring
-
 
 lemma ortho (N : ℕ) (hp : OVal N) (a : ℤ) : |T a ℝ| < N → a ≠ 0 → ∑ i : Fin N, phase
     (-a / N) ^ i.val = 0 :=

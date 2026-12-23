@@ -76,7 +76,6 @@ lemma stock_split {x } {n : ℕ} : x ∈ stock K ^ n → ∃ «u» v, «u» + v 
 
 abbrev «X» n := (Label n × Label n) × Label n × Label n
 
-
 variable {«u» v n}
 abbrev diag (i j : Label «u») (a b : Label v) : bdry K «u» v |>.«X» := (((i,i),(j,j)),((b,b),(a,a)))
 abbrev same (t : Label n) : «X» n := ((t,t),(t,t))
@@ -139,9 +138,7 @@ lemma represent {f : «X» n → K} : (n, Raw.of X target K n lay f |>.obj) ∈ 
   apply congrArg₂ _ <| congrArg₂ _ Res congrArg₂ ..
   all_goals apply hg; simp
 
-
 def Y {n } (x : «X» n) : ℤ := if x.1.1 = x.1.2 ∧ x.2.1 = x.2.2 then 1 else 0
-
 
 lemma small_card {n D N: ℕ}: OVal D → 2*D ≤ n → T N ℝ ≤ eK M cap 1 M 2 T D ℝ n → N ≤ eK cap n D:= by
   intro hD hn h

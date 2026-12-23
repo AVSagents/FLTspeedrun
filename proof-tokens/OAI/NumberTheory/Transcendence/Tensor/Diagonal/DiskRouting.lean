@@ -32,7 +32,6 @@ structure Routing («G» : Map «V») (l : List _) where
   area_eq x y : V l.map x sum = 0 → V l.map y sum = 0 → totalArea G pair F route x F route y
       = area F l.map G pair x y
 
-
 theorem Routing.openLift {l } : G.Routing l → l.Nodup → G.OpenLift l := by
   intro r hl «u» hu hb
   obtain ⟨f,rfl⟩ : E f l.map f = «u»
@@ -132,7 +131,6 @@ theorem sum_map_ite_filter {α «M» : Type} [AddMonoid «M»]
   induction l with
   | nil => rfl
   | cons a l ih => by_cases h : p a <;> simp [h, ih]
-
 
 theorem exists_routing [Finite «V»] (conn : G.Preconn)
     (p : Dart «V» → Prop) (fixed : Q d p d → G.flip d = d) :
@@ -243,7 +241,6 @@ def Balanced (l : I → List I) (x : I → I → ℚ)  := Q i V V l i map F x i 
 def LowRank [Fintype I] (l : I → List I) («k» : ℕ)  :=
   ∃ r: (I → I → ℚ) →ₗ[ℚ] Fin «k» → ℚ,R x y Skew x → Skew y → Balanced l x → Balanced l y → r x = 0 →
     S i area (l i |>.map <| pair F x i F y i) = 0
-
 
 theorem contraction [Finite «V»] [Fintype I] {«G» : Map «V»} {«k» } (hg : G.Limited «k»)
     p (hp : G.Part p) s :
@@ -385,7 +382,6 @@ theorem slots_vanish c (i : I) (h : c i ≠ 0) :
   | [_] => rfl
   | a :: b :: l => by simp [slots, h, slots_vanish ..]
 
-
 section
 variable [Fintype I] [DecidableEq I]
 open Finset
@@ -406,7 +402,6 @@ theorem colors_count i a b : i ≠ a → i ≠ b → a ≠ b → Fintype.card (I
     have e := congrFun h.2 j
     grind
 
-
 theorem slots_many i : Q l l.Nodup → i ∉ l →
     Fintype.card (I → Fin 3) * l.length ≤
       54 * ∑ c : I → Fin 3, slots c i l + Fintype.card (I → Fin 3)
@@ -426,7 +421,6 @@ structure RowOk (c : I → Fin 3) (l : List I) {n }
   outside t j : j ∉ l → r t j = 0
   diagonal t : (l.map <| r t).sum.1 = (l.map <| r t).sum.2
   area_sq t : area w l.map r t = S «k» t «k» ^ 2
-
 
 theorem RowOk.skip {c l n } {r : (Fin n → ℚ) →ₗ[ℚ] I → Plane}
     (h : RowOk c l r) a (ha : a ∉ l) : RowOk c (a::l) r where
@@ -481,14 +475,12 @@ theorem rows c i : Q l l.Nodup →
     exact ite_eq_left success ▸ row_push h _ _ (ha <| .«tail» _ ·) hb success.2.1 success.2.2
     exact ite_eq_right success ▸ mk r h.skip b hb |>.skip a ha
 
-
 def checks (s : Finset I) (l : I → List I) : (I → I → ℚ) →ₗ[ℚ] ↥s → ℚ where
   toFun x i := V V l i map F x i sum
   map_add' _ _ := funext k List.sum_map_add
   map_smul' _ _ := funext k List.sum_map_mul_left ..
 
 variable [Fintype I]
-
 
 open Finset
 theorem length_bound (s : Finset I) l (hn : Q i l i |>.Nodup) (hloop : Q i i ∉ l i)

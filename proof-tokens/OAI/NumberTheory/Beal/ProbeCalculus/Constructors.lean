@@ -28,7 +28,6 @@ theorem FLE.comap (f : Q i Y i → «X» i) :
     FLE L (ν i b i |>.comap <| f i) ν i c i |>.comap <| f i :=
   μ ε hε h ε hε |>.mono μ _ hi hi.comap _
 
-
 theorem FLE.add_left (d : Q i Body ..) :
     FLE L (ν i d i + b i) ν i d i + c i :=
   (fle_eq <| Eventually.of_forall k rfl).add h
@@ -114,7 +113,6 @@ theorem Weak.add («k» : Weak L c) : Weak L ν i b i + c i := by
   simp
   convert h.shear.add k.shear using 1 <;> exact add_add_add_comm ..
 end
-
 
 theorem weak_sum {κ } p {b : κ → Q i Body _ <| «X» i}
     (h : Q j Weak L <| b j) : Weak L (∑ j ∈ p, b j ·) := by

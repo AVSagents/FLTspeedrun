@@ -112,7 +112,6 @@ lemma loss_nonneg x i : Z D.loss x i := by unfold loss; positivity
 def pair (i j : ι)  := N r b * dist G D.y x i G D.y x j
 end
 
-
 /-- Deterministic replacement estimate. Compare to the opposite tip
 of the distant chord; write the result in terms of progress. -/
 lemma loss_step : x ∈ grid ι D.m → D.loss x i ^ 2 + D.progress i i x ≤ (‖v i‖ + t)^2
@@ -145,7 +144,6 @@ lemma loss_avg : 𝔼 x ∈ grid ι D.m, D.loss x i ≤ lossBound v i t := by
 
 def skew (i j : ι) (x : ι → ℕ)  :=
   D.progress i i x + D.progress j j x - D.progress i j x - D.progress j i x
-
 
 def pairBound (v : ι → Vec) (i j : ι) (t : ℝ)  :=
   let d := dist F v i <| v j
@@ -261,7 +259,6 @@ def Smooth (l : ℕ) (f g : Mesh ι «X»)  :=
     (R «u» v «P» «u» → «P» v → «P» G mid «u» v) →
     «P» g
 
-
 lemma descent {l } (hl : E «k» l = eK «k») («P» : (ι → ℕ) → Prop) (base : «P» k l)
     (move : R h i «P» B h G step i F h i → «P» h) : «P» k 1 := by
   obtain ⟨a,rfl⟩ := hl
@@ -282,7 +279,6 @@ lemma descent {l } (hl : E «k» l = eK «k») («P» : (ι → ℕ) → Prop) (
       simp [hi, pow_succ, mul_two]
       simp [e, step_of_ne e]
     simpa using go univ
-
 
 end Regularize
 
@@ -312,7 +308,6 @@ end
 
 variable {A : Boundary ι r → «X»}
 def Net.bound (h : Net v A) a b := sub_le_iff_le_add'.mp (abs_le.mp <| h a b).2
-
 
 variable [Space «X»] (h : Net v A)
 include h

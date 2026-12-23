@@ -104,7 +104,6 @@ namespace Codec
 variable {σ «C»} {c : Codec «C»} {«S» : Signals σ}
   {«w» «k» q}
 
-
 namespace Emissions
 variable {I} [Fintype I]
 theorem emits : c.Emissions «w» «S» «k» q I → Fintype.card I ≤ «k» → c.Emits «w» «S» «k» q :=
@@ -278,7 +277,6 @@ theorem inl (d : Codec D) :
   exact μ _ _ rfl
   simp
 
-
 /-- Separate charges on disjoint unions. -/
 theorem sumElim {q' k' } : c.Emits «w» «S» «k» q → d.Emits «w» «S» k' q' → V c.sum d Emits «w» «S»
     B «k» k' ν x Sum.elim F q x <| q' x :=
@@ -301,7 +299,6 @@ theorem tag {«u» } : d.Easy «w» «S» «k» «u» →
   exact k hu.prod
   simp
   grind
-
 
 include h in
 /-- Magnitude bound. -/

@@ -37,7 +37,6 @@ def sect (L : Layout «S» «X») (x : Fin n → «X») : Sector L n :=
 
 variable {L : Layout «S» «X»}
 
-
 variable [Finite «X»]
 def mask (K : Type) [Zero K] [One K] (q : Sector L n) (x : Fin n → «X») : K :=
   if sect L x = q then 1 else 0

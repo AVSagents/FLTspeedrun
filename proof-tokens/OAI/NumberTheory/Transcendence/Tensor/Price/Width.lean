@@ -70,7 +70,6 @@ lemma diag (h «u» v g : Vec «k» m) : left h «u» + right h v + top g = 0 �
   rw [funext h1, funext h2]
   simp
 
-
 /-- Split the block length as `k * d`. First choose enough digits `k`
 to amortize the quadratic constraint. Then enlarge each digit by taking
 `d` copies of the original alphabet, absorbing the fixed overhead. -/

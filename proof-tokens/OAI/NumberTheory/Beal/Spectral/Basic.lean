@@ -49,7 +49,6 @@ theorem cross_smul z : F.cross (a • z) = a * F.cross z := by
   ring
 end Coords
 
-
 theorem fits_iff v (z : Fin 2 → K) :
     F.Fits v z ↔ F.FitsLocal (v.embedding <| z ·) := by
   rw [FitsLocal, ← map_pivot, map_ne_zero_iff _ v.embedding.injective, ← map_slope, Fits]
@@ -66,7 +65,6 @@ theorem Null.psi_eq_zero {«F» : Flag} (h : F.Null) band :
     F.psi band = 0 := by simp [psi, h.1, h.2.1, h.2.2]
 end Flag
 
-
 theorem delta_smul v {z } (hz : z ≠ 0) {a : K} : a ≠ 0 → delta v (a • z) = -log F v.abv a
     + delta v z :=
   by
@@ -79,7 +77,6 @@ theorem delta_smul v {z } (hz : z ≠ 0) {a : K} : a ≠ 0 → delta v (a • z)
   exact v.abv.pos hi |>.trans_le <| le_max_right ..
   rw [← mul_max_of_nonneg _ _ <| v.abv.nonneg _, log_mul V v.abv.pos ha ne' hLocal.ne']
   ring
-
 
 theorem finite_delta (z : Fin 2 → K) : HasFiniteSupport (delta · z) :=
   eventually_cofinite.mp <| (by
@@ -112,7 +109,6 @@ theorem abv_cross_le z :
   rw [v.abv.map_neg, mul_comm _ <| z 0, mul_comm ..]
   exact max_le_max Res abv_int_mul_le <| abv_int_mul_le ..
 end
-
 
 variable {«F» : Flag} {v : FinPlace K} {z}
 theorem vBound_iff {p : Nat.Primes} {«E» } [Norm «E»] {x : «E»} {e } :

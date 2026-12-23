@@ -21,7 +21,6 @@ theorem comap_request (L : LocalModel «B» p) I f h s
       :=
   Read.comap_read (.of_forall k Env.local_atom.mpr Env.typed_atom) etype _
 
-
 theorem request_const (x : Q i L.R i) : request L I (fun i T _ F «X» i => x i) h s = ⊥ := by
   apply Read.ext
   intro «W» y hy
@@ -50,7 +49,6 @@ theorem request_pow (f : Q i «X» i → L.R i) (hs : Z s) (n : ℕ) :
     simp_rw [pow_succ, Nat.cast_succ, add_mul, one_mul]
     exact request_mul _ f (by positivity) hs |>.trans <| sup_le ih le_rfl
 
-
 section
 omit [Costs]
 omit [Field «B»] [CharZero «B»] [Q i Finite <| «X» i] [Q i Nonempty <| «X» i]
@@ -60,7 +58,6 @@ theorem atom_prod :
       ν i X Env.atom I F «X» i prod <| Env.atom I <| Y i := by
   ext
   simp [Prod.ext_iff, imp_and]
-
 
 end
 
@@ -142,7 +139,7 @@ theorem testPrice_lower : OVal m → OVal h → OVal s → boseCost M I.mass h s
     exact hsep.mono μ i hi rescue_slice  _ hs.le F L.lab.av_scl s
        (k L.lift_av _) hi D : Read.tap .. |>.UB _ <| Asymptotic.const _ <| D.val*s).trans <|
          Read.ub_finset_sup  μ j _ hu j).cost
-  rw [cost_tap L hh.le, sum_const, ← map_nsmul] at hfin
+  rw [Read.cost_tap_id_atom_up hh.le, sum_const, ← map_nsmul] at hfin
   rw [← Asymptotic.const_le ]
   simpa [add_comm] using hfin
 end Lower
@@ -159,7 +156,6 @@ theorem eventually_sep {x : Fin m → «B»} (hx : Q j x j ∈ L.O)
 omit [Costs] in
 def tends_tail p d (hs : OVal s) := boseCost_tendsto_atTop d |>.comp
     <| V tendsto_natCast_atTop_atTop.comp F tends_q p atTop_mul_const' hs
-
 
 omit [Costs] in
 def tends_lower (hh : OVal h) (hs : OVal s) :=
@@ -242,7 +238,6 @@ abbrev teichLabel := L.red i <| emb <| teich A z
 abbrev slotLabel := L.red i <| emb <| slot A z
 end
 
-
 /-! ## Revealing the duplicate label -/
 
 section Bit
@@ -252,7 +247,6 @@ def feeB (m : ℕ) (b : Bool)  := -log (if b then m⁻¹ else 1 - (m : ℝ)⁻¹
 
 section
 omit [Costs]
-
 
 theorem fee_bound : 1 < m → Z h → (Read.tap F up h k bit :
     Test L.series I k Fin m).Bound ⊥ G Asymptotic.const _ M h F bitFee m :=
@@ -285,7 +279,6 @@ theorem fee_bound : 1 < m → Z h → (Read.tap F up h k bit :
     <| negMulLog_nonneg F sub_nonneg.mpr hm' <| sub_le_self _ h₀
 end
 end Bit
-
 
 /-- Gap bound for the slot with a duplicate unit. -/
 theorem slot_bound : OVal h → OVal s → L.pot I h s ≤ testPrice L I W slotLabel L emb n h s +
@@ -390,7 +383,6 @@ theorem inv_finOrder {x : A} : IsOfFinOrder x → IsOfFinOrder x⁻¹ := by
   exact isOfFinOrder_iff_pow_eq_one.mpr receipt n hn by rw [inv_pow, he, inv_one]
 
 abbrev seedLabel b i (x : Seed b)  := L.red i <| emb <| Seed.value A x
-
 
 theorem ask_seed [Costs] h b : OVal s → (L.ask I 0 F up h s).«cap» 0 ≤
       (request L I W seedLabel L emb b h s).cost +

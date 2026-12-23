@@ -22,14 +22,12 @@ theorem Stable.pull {Y : ι → Type} [Q i CommRing <| Y i] [Q i Finite <| Y i]
   rw [pull_pull, pull_pull]
   exact (pull_congr _ <| Eventually.of_forall μ i x map_mul F f i ..).le
 
-
 end ProbeCalculus.BProbe
 
 namespace Jets.Coeff
 open ProbeCalculus.BProbe
 variable {«R»} [CommRing «R»] («C» : Coeff «u» «R» «X»)
 variable {a b}
-
 
 omit [Q i Finite _] in
 theorem act_apply a i x : C.act a i x = C.rep a i * x := rfl
@@ -142,7 +140,6 @@ def ker_interval (hl : C.ker a «Q» ≤ «P») (hu : «P» ≤ «Q») :=
   le_antisymm F C.le_ker.mpr ⟨C.ker_le _ _ |>.trans hu, C.kill_ker ..⟩
       <| C.le_ker.mpr mk hl C.kill_ker ..
 
-
 /-! ## Loss -/
 
 def loss (a : «R») («P» : BProbe L I «X»)  := P.cap - X C.star a «P» «cap»
@@ -180,7 +177,6 @@ theorem loss_mul_eq a b («P» : BProbe L I «X») :
 theorem loss_mul (h : P.Stable) a b : C.loss M a b «P» ≤ C.loss a «P» + C.loss b «P» := by
   rw [loss_mul_eq]
   exact add_le_add le_rfl <| pull_loss_mono _ <| C.star_le h _
-
 
 theorem loss_pow (h : P.Stable) a (n : ℕ) : C.loss (a^n) «P» ≤ n * C.loss a «P» := by
   induction n with
@@ -275,13 +271,10 @@ variable [Q i Finite F «Z» i] [Q i Nonempty F «Z» i]
 def read : BProbe L I «X» → (Q i «Z» i → «X» i) → Read L (Env.atom I <| «Z» ·) :=
   ν «P» P.raw.read
 
-omit [Q i Finite <| «X» i] [Q i AddCommGroup _] [Q i Finite _] [Q i Nonempty _] in
-theorem atom_typed {g : Q i «Z» i → «X» i} : tail i «u» X Env.atom I _ Typed I <| g i :=
-  Eventually.of_forall k Env.typed_atom
 theorem sees_read {«W» : World L} {z } {«P» : BProbe L I «X»} {g } :
     W.Sees F P.read g z ↔
       W.Assigns (Env.atom I <| «Z» ·) z ∧ W.Has P.raw μ i «w» g i <| z i «w» :=
-  World.sees_read atom_typed
+  World.sees_read etype
 
 theorem cost_read_id («P» : BProbe L I «X») : (P.read k id).cost = scale «u» I P.cap := by
   simpa  [read, Probe.cost_read_id] using scale_defect «P» ⊥ |>.symm
@@ -296,12 +289,12 @@ theorem read_pull («P» : BProbe L I Y) f (g : Q i «Z» i → «X» i) :
 
 variable (g : Q i «Z» i → «X» i)
 theorem read_bot : (⊥ : BProbe L I «X»).read g = ⊥ := by
-  rw [read, raw_bot, Probe.read_tap atom_typed, Read.tap_zero]
+  rw [read, raw_bot, Probe.read_tap etype, Read.tap_zero]
 
 theorem cost_read_sub («P» «Q» : BProbe L I «X») :
     V P.read g cost - V Q.read g cost ≤ scale «u» I F P.defect «Q» := by
   rw [sub_le_iff_le_add', scale_defect]
-  exact Probe.read_ub atom_typed .. |>.cost
+  exact Probe.read_ub etype .. |>.cost
 
 theorem cost_read_le («P» : BProbe L I «X») : V P.read g cost ≤ scale «u» I P.cap := by
   simpa  [read_bot] using cost_read_sub g «P» ⊥

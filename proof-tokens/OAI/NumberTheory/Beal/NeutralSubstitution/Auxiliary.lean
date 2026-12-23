@@ -22,7 +22,7 @@ def finitePart («S» : Finset <| FinPlace K) (f : FinPlace K → ℝ) : Place K
 lemma finitePart_mean «S» (f : FinPlace K → ℝ) :
     HasMean G finitePart «S» f <| ∑ v ∈ «S», v.place.weight * f v := by
   have hl : Light <| finitePart «S» f
-  rw [light_iff_eventually, Place.eventually_iff_fin]
+  refine Place.eventually_iff_fin.mpr ?_
   filter_upwards [S.finite_toSet.eventually_cofinite_notMem] with v hv
   exact ite_eq_right hv
   use hl
@@ -74,7 +74,6 @@ omit [NumberField K] in
 lemma flagBox_det «F» D : (flagBox (K := K) «F» D).det = 1 := by
   simpa [flagBox, Box.det, Matrix.det_fin_two] using congrArg (Int.cast («R» := K)) F.det
 
-
 lemma flagBox_mono {«F» D D' v } {x : Row K} : X flagBox «F» D Contains v x → D' ≤ D →
     X flagBox «F» D' Contains v x :=
   by
@@ -116,7 +115,6 @@ variable (s : Input K) (φ : FinPlace K → Gal(K/ℚ))
 def Loose (v : FinPlace K) (x : Row K)  :=
   ∃ (a : K) (b : Row K), v.abv a ≤ exp M 2 F log v.resPrime.val ∧
     (Q i v.abv F b i ≤ 1) ∧ Q i x i = a * s.L w s.slot φ v i + b i
-
 
 lemma Loose.bound {v x } {s : Input K} {φ} (hx : Loose s φ v x) i :
     v.abv F x i ≤ exp M 2 F log v.resPrime.val := by
@@ -183,7 +181,6 @@ lemma denRate_mean : HasMean G denRate s D <| 2 * denLog s.band D := by
   rw [denLog, Finset.mul_sum]
   exact primePart_mean ..
 
-
 def flagTotal  := ∑ v ∈ «S», v.place.weight * cap V s.flag v «w» 2
 def flagPart  := finitePart «S» ν v V s.flag v «w» / 2
 
@@ -229,8 +226,6 @@ lemma one_box_bound :
     <| by simp [denRate, primePart, flagPart, finitePart]
   use x, hx, μ v i hi .. |>.trans <| exp_le_exp.mpr hd, ν v hl v _ <| hf v
 
-open scoped Topology
-
 end
 
 section
@@ -240,11 +235,10 @@ open scoped Topology
 def rowHeight (x : Row K)  := mean ν v log <| v.abvMax x
 lemma rowMean {x : Row K} (hx : x ≠ 0) :
     HasMean (log <| ·.abvMax x) <| rowHeight x := by
-  use light_iff_eventually.mpr J
+  use J
   rfl
   filter_upwards [Place.eventually_abvMax F Set.finite_range _ hx] with v hv
-  rw [hv, log_one]
-
+  exact congrArg log hv |>.trans log_one
 
 variable {s : Input K} {φ : FinPlace K → Gal(K/ℚ)} {«S» : Finset F FinPlace K}
   {d : ℝ} {D : Band} {x : Row K}
@@ -290,12 +284,10 @@ lemma Admits.rowHeight_upper (hd : Z d)
   exact Finset.sum_le_sum μ _ _ mul_left_comm .. |>.le
 end
 
-
 def signed («F» : Flag) (x : Row K)  :=
   if F.cross x = 0 then -F.w/2 else F.w/2
 
 variable (s φ «S»)
-
 
 /-- A good band: there is a basis of admissible rows. -/
 def HasBasis (d : ℝ) (D : Band)  :=

@@ -68,7 +68,6 @@ theorem World.sees_pi {«R» : Q j Read L <| A j} {x } :
 theorem Read.pi_cost : V pi «R» cost = S j V «R» j cost := cost_pi «R»
 end
 
-
 theorem Read.cost_tap_id_pi a :
     (tap a k id : Read L ν i Env.pi (A · i)).cost =
       S j (tap a k id : Read L <| A j).cost := by
@@ -77,7 +76,7 @@ theorem Read.cost_tap_id_pi a :
   apply Read.ext
   intro «W» x hx
   simp  [World.sees_pi, World.sees_tap, hx, World.assigns_pi.mp hx,
-    World.at_pi, true_and, id_eq]
+    World.known_pi, true_and, id_eq]
   rw [← auxLemma, pi_cost]
 end Pi
 

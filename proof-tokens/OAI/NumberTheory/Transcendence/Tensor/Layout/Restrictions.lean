@@ -43,7 +43,6 @@ theorem supp_map : V L.map f supp = f '' L.supp := by
   simp only [supp, Set.mem_ofPred_eq, rel_map, not_forall, Set.mem_image]
   grind
 
-
 theorem finite_supp [Finite «X»] : L.supp.Finite :=
   Set.finite_univ.of_injOn (μ _ _ Set.mem_univ _) (by
   classical
@@ -100,7 +99,6 @@ theorem local_fst : L.prod «M» |>.«Local» L Prod.fst := fun _ _ _ h => h.1
 theorem local_snd : L.prod «M» |>.«Local» «M» Prod.snd := fun _ _ _ h => h.2
 
 theorem local_comap (e : Y ≃ «X») : L.comap e |>.«Local» L e := names _ _ _ id
-
 
 theorem at_atom (s : «S») (f : «X» → Y) : atom s «X» |>.At s f := names _ _ e congrArg f <| e rfl
 
@@ -176,15 +174,6 @@ theorem coord_eq_iff s x y : L.coord s x = L.coord s y ↔ L.rel s x y :=
 theorem coord_surjective s : Function.Surjective <| L.coord s := Quotient.mk_surjective
 theorem at_coord s : L.At s <| L.coord s := μ x y L.coord_eq_iff .. |>.mpr
 
-section
-variable {s } {f : «X» → K} (h : L.At s f)
-variable {L} in
-def At.lift : L.Leg s → K := Quotient.lift f h
-
-variable {L} in
-@[simp]
-theorem At.lift_coord x : h.lift G L.coord s x = f x := rfl
-end
 theorem coord_out s x : L.coord s x.out = x := Quotient.out_eq _
 instance [Nonempty «X»] s : Nonempty <| L.Leg s := ⟨L.coord s <| Classical.arbitrary «X»⟩
 
@@ -278,7 +267,6 @@ variable (h : L.Pure «T»)
 include h
 theorem Pure.tmul («k» : M.Pure U) : L.prod «M» |>.Pure <| tmul «T» U :=
   V h.pull F L.local_fst «M» mul <| k.pull <| L.local_snd «M»
-
 
 theorem Pure.map (f : «S» → S') : L.map f |>.Pure «T» := by
   obtain ⟨s,c,g,hg,e⟩ := h
@@ -422,7 +410,6 @@ theorem Res.trans [Finite «X»] [Finite Y] : L.Res «T» «M» U → M.Res U N 
   simp only [e', e, a, b, Finset.sum_mul, Finset.mul_sum, mul_assoc]
   rw [Finset.sum_comm]
 
-
 theorem res_pull_mul [Finite «X»] «T» {f} {g: Y → K}: M.Local L f → M.Pure g → L.Res «T» «M» ν y «T»
     F f y * g y :=
   by
@@ -457,7 +444,6 @@ theorem Res.map (h : L.Res «T» «M» U) (f : «S» → S') : L.map f |>.«Res�
   constructor
   rw [← map_prod]; exact hg.map f
   assumption
-
 
 theorem Res.tmul [Finite «X»] [Finite X']
     {L' M' } {T' : X' → K} {U' : Y' → K} : L.Res «T» «M» U → L'.Res T' M' U' → V L.prod L' «Res»

@@ -27,7 +27,6 @@ end
 theorem slots_card : Nat.card F Slots n ≤ packetLimit s := by
   rw [Nat.card_fin]; exact n.isLt
 
-
 theorem guess_key : A.data.key.Easy F width s V A.codec n src 0 ν g g.1.1 :=
   Codec.Easy.id _ |>.fst.fst
 theorem guess_packet i :
@@ -44,13 +43,11 @@ theorem lab_easy : Codec.word _ |>.Easy F width s V A.codec n src 0 <| A.lab n :
 
 /-! ## Canonical formatting  -/
 
-
 /-! ## Summary check
 
 A zero test on one big collection of sparse emissions:
 those from all rows minus those from all packets.
 -/
-
 
 theorem posting {σ «w» «S» } {p : σ → A.Packet}
     (hp : A.packetCodec.Easy «w» «S» F amountFuel s p) :
@@ -58,9 +55,7 @@ theorem posting {σ «w» «S» } {p : σ → A.Packet}
       ν x postAt (p x).1 (p x).2.val :=
   .single hp.fst hp.snd.signed_val (k (p _).2.property) <| s.B_pos _
 
-
 /-! ## Grid compilation  -/
-
 
 theorem wt_bound g : |A.wt n g| ≤ 1 := by
   have small m : |A.weights m| ≤ 1
@@ -399,7 +394,6 @@ def ballot (q : Query s)  :=
 def token (q : Token s)  :=
   if q.1 = E.address F E.tile r then E.ballot r q.2 else 0
 end
-
 
 def TokensPass m := Q q Jobs.total (E.token · q) m ≤ 0
 theorem tokens_iff (j : A.Job) {x : Terminals j.index → Bool} {m }

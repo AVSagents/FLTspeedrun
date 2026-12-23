@@ -125,7 +125,6 @@ end
 
 variable {chord : ℕ → ℕ → Prop} {a b : ℕ}
 
-
 /-- Boundary list over [a,b). -/
 def interval (s a b : ℕ) : List <| Fin s := List.ofFn id |>.take b |>.drop a
 theorem mem_interval i : i ∈ interval s a b ↔ a ≤ i.val ∧ i.val < b := by
@@ -301,7 +300,6 @@ def pack a b : Label a × Label b ≃ Label B a b :=
   apply Fintype.equivOfCardEq
   simp [Label,pow_add]
 
-
 /-- Web puts a strand (possibly width zero) on every edge. -/
 structure Web N «X» where
   strand : (e : Edge N) → Strand «X» e
@@ -418,7 +416,6 @@ def band (a b : ℕ) : Slice := ν i decide <| a ≤ i ∧ i < b
 /-- Energy per bit on a strand. -/
 def potential (e : Edge N)  := C e.tgt e.src * C N C e.tgt e.src
 
-
 lemma energy_le («W» : Web N «X») {d } (h : Q i W.cost F inc i ≤ d) :
     W.cost potential ≤ N*N*M d M N N := by
   suffices Q e W.d e * potential e ≤ d * M N N by
@@ -452,7 +449,6 @@ open Classical in
 def part (q : P.All.el → Prop) (x : Bdy «w» s)  := S y if q (x,y) then P.g (x,y) else 0
 def eval := P.part P.web.Ok
 
-
 structure Small «C»  where
   card : Fintype.card P.Ω.el ≤ eK  M «C» «w»
   weight : Q z |P.g z| ≤ eK  M «C» «w»
@@ -476,7 +472,6 @@ theorem Small.sum_bound q x :
   exact_mod_cast h.card
 
 theorem Small.eval_bound x : |P.eval x| ≤ eK  M M 2 «C»  «w» := h.sum_bound ..
-
 
 /-- With no fat crossings a polygon has a narrow decoder. -/
 theorem Small.thin {«k» } : N*N*«k» ≤ «w» → OVal s → s ≤ N → 2*«C»*«w» + 100*«w» + 2

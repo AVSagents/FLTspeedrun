@@ -150,7 +150,6 @@ theorem Pure.discount (ht : t.Pure) κ : t.discount κ = t := by
   induction t using induct2 <;> simp_all
 end
 
-
 variable {t} in
 theorem Pure.covered (ht : t.Pure) s : t.Covered s := by
   intro «w» D h hmem v _

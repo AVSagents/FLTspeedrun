@@ -13,7 +13,6 @@ variable («k»)
 def «mk» : «R» →+* Red «k» «R» := Ideal.Quotient.mk _
 lemma surj : Function.Surjective <| «mk» «k» («R» := «R») := Ideal.Quotient.mk_surjective
 
-
 instance [Finite «R»] : Finite <| Red «k» «R» := Finite.of_surjective _ <| surj «k»
 variable {«k»} in
 @[simp] lemma mk_eq_zero {x } : «mk» «k» x = 0 ↔ T «k» «R» ∣ x := Ideal.Quotient.eq_zero_iff_dvd ..

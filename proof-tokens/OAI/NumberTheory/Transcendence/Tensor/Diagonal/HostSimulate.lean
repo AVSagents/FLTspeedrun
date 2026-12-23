@@ -78,9 +78,7 @@ theorem fast_state : stateCodec s |>.Fast «w» <| s.B <| peak-gap/40 :=
   rw [pow_qh]
   diag_bound s [auxLemma]
 
-
 theorem length_ok : 2 * V stateCodec s len < s.n := by diag_bound s [fast_state s 0 |>.len_le]
-
 
 theorem digits_sign : Digits «w» V siteCodec s src (s.B <| 10^1100) sign := by
   classical
@@ -129,7 +127,6 @@ theorem pair_rev_index a b «k» : pair a b V index «k» rev = V stateCodec s v
 
 def pack : Star s → s.Cables := μ z d pair F z none <| z <| some d
 def encode (a : Site s) : s.Invoc := (a.1, pack a.2)
-
 
 theorem easy_decode s «w» : siteCodec s |>.Easy «w» F s.invocCodec.ofFn encode 0 id := by
   have ha := Easy.from_input s.invocCodec encode («w» := «w») («k» := 0)
@@ -190,7 +187,6 @@ def wire : States s → s.Wiring := by
     pair _ F z G s.neighbor _ d j.rev
   rw [s.neighbor_neighbor]
   exact pair_rev ..
-
 
 theorem verifier_count x i :
     V verifier s pinCounts x (i, true) + V verifier s pinCounts x (i, false) =
@@ -298,7 +294,6 @@ theorem notes_box a c : notesAmt G S.notes r a F S.box c = q a c := by
   intro _ _
   exact @if_congr _ _ _ F Classical.propDecidable _ F Classical.propDecidable _ _ _ _ _
     inj.eq_iff rfl rfl
-
 
 theorem easy_notes : notesCodec s |>.Easy F arityGate s D (s.B <| 10^615) <| S.notes r := by
   refine easy_pi_iff.mpr ν j easy_prod_iff.mpr mk J easy_signed_iff.mpr J

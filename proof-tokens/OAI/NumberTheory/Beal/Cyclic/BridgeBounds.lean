@@ -50,7 +50,6 @@ def lift (x : Fin 2 → 𝓞 K) : Fin 2 → K := (x ·)
 def orbit (v : ι → Fin 2 → 𝓞 K) (i : ι)  :=
   ∀ τ : Gal(K/ℚ), E j Q «k» v j «k» = τ G v i «k»
 
-
 section
 variable (σ : K →+* ℂ)
 def outer (y : Fin 2 → K) (r t : Fin 2)  := conj w σ y r * σ F y t
@@ -64,7 +63,6 @@ def rows («w» z : K) (j : «J») :=
 
 def base : «J» := (false, false, false)
 
-
 omit [NumberField K] in
 lemma sum_rows σ {«w» } (hw : Root «w») (z : K) r t :
     S j outer σ W rows «w» z j r t =
@@ -76,7 +74,6 @@ lemma sum_rows σ {«w» } (hw : Root «w») (z : K) r t :
   fin_cases r <;> fin_cases t <;>
     simp [outer, rows, row, hw.map σ |>.conj] <;> ring_nf <;>
     simp [he, show σ «w» ^ 4 = 1 by linear_combination (σ «w» ^ 2 - 1) * he] <;> ring
-
 
 def rebate (y : Fin 2 → K) (σ : K →+* ℂ) («M» : Matrix F Fin 2 F Fin 2 ℂ)  :=
   log ‖M.det‖ / 2 - log G size σ y
@@ -218,7 +215,6 @@ end
 
 section
 
-
 lemma budget_lower {q } hq :
     2 * X freq q hq len + 4 * theta G freq q hq ≤ budget q := by
   simp [freq, Band.len, theta, budget]
@@ -295,7 +291,6 @@ lemma exp_factor {H σ } : 8 ≤ H → Z σ → exp (-σ / 2) * B cap H 2 σ ≤
   linear_combination σ / 4 * (by linarith : 4 ≤ H) + H / 2 * add_one_le_exp _
 
 open scoped Classical
-
 
 lemma small_bound {q H «W» } : 1 < q → 8 ≤ H → «W» ≤ sqrt q * H + 2 * C q 1 → 2 * C 1 cap 1 F sqrt q
     * «W» ≤ C q 1 * H :=
@@ -407,7 +402,6 @@ lemma finite_eq (hy : Y ≠ 0) (hz : z^4 * Y = «X»)
   rw [corr, Shape.corr, ← map_row, ← map_row]
   simp only [v.norm_embedding, Spectral.delta]
   linear_combination -hl / 2
-
 
 lemma single_bound [IsGalois ℚ K] [IsTotallyComplex K]
     (hsi : SpectralInequality) (hlb : LocalBridge) (hq : 1 < q) (htop : q ≤ 2)

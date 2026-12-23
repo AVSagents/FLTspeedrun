@@ -16,14 +16,12 @@ def degree («w» : Fin n → Fin m) : Fin <| u M n m  :=
 abbrev Slice m n D := {«w» : Fin n → Fin m // degree «w» = D}
 theorem sum_val {D} («w» : Slice m n D) : S i V w.val i val = D.val := congrArg Fin.val w.property
 
-
 theorem slow a (h : ∀ n : ℕ, a^n ≤ n*m + T 1 ℝ) : a ≤ 1 := by
   by_contra! ha
   exact not_le_of_gt zero_lt_one <| ge_of_tendsto' (by
     simpa only [add_div, div_mul_eq_mul_div, pow_one, pow_zero, zero_mul, add_zero]
       using tendsto_pow_const_div_const_pow_of_one_lt 1 ha |>.mul_const _ |>.add <|
         tendsto_pow_const_div_const_pow_of_one_lt 0 ha) ν n (one_le_div <| by positivity).mpr <| h n
-
 
 /-- Slice estimate implies sharp lower bound. -/
 theorem lower {d s t } : OVal d → OVal s → OVal m → (∀ n D [Nonempty <| Slice m n D],
@@ -80,7 +78,7 @@ theorem rescue_of_spikes [Costs] [Finite «X»] c
   intro f hf
   let a «w» := L.scl s / g «w» «w» * f «w»
   have ha «w» : L.av F a «w» ≤ 1
-  simpa [a, hnorm] using L.mem_int.mp <| Leg.mem_tap.mp hf |>.1 «w»
+  simpa [a, hnorm] using L.core.mem_int.mp <| Leg.mem_tap.mp hf |>.1 «w»
   let := Fintype.ofFinite «X»
   exact (by
     funext v
@@ -116,7 +114,6 @@ theorem int_mul (hs : Z s) (hu : L.av «u» = exp (-s))
   exact (mul_le_of_le_one_left F L.av.nonneg _ <| by simp_all).trans hz
 
 variable [Costs]
-
 
 /-- Single-coordinate rescue. -/
 theorem rescue_label [Finite «X»] {Y } [Finite Y] c (f : «X» → Y)

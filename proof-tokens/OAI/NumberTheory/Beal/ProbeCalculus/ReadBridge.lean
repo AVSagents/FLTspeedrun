@@ -94,7 +94,7 @@ theorem ub_mk_pack {d }
 theorem mk_pack_mono (h : tail i «u» «mk» _ F p i ≤ «mk» F A i F q i) :
     «mk» (fun z : ι × κ => A ..) G ProbeRequest.pack «u» p ≤ «mk» _ G ProbeRequest.pack «u» q := by
   rw [le_iff_ub_zero, ← map_zero <| Asymptotic.pack ..]
-  exact ub_mk_pack <| h.mono k ub_zero
+  exact ub_mk_pack <| h.mono k le_iff_ub_zero.mp
 
 theorem ub_pack {d } (h : tail i «u» V «R» i UB F «S» i <| d i) :
     pack «u» «R» |>.UB G pack «u» «S» <| Asymptotic.pack «u» v d := by simp_all [pack, ub_mk_pack]
@@ -135,7 +135,6 @@ theorem realizes_pack {b : R i j Body ..}
     hs.charge, hs.more _ |>.price, hs.price, ← Asymptotic.pack_sub]
   apply Asymptotic.pack_congr
   filter_upwards [h, hΔ] with i hi hΔ using hi hΔ
-
 
 theorem blend_pack «u» {Rm t }
     («k» : Q i Blend t F «R» i F «S» i <| Rm i) :

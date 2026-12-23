@@ -24,7 +24,6 @@ lemma Near.upper : x ≤ const U B r ε := by
   simpa only [map_add,  sub_le_iff_le_add'] using le_abs_self _ |>.trans h
 end
 
-
 lemma Near.diff (h : Near C x b r <| ε/2) (h' : Near C y b s <| ε/2) :
     Near C x y C r s ε := by simpa using (by
       rw [Near, map_sub, sub_sub_sub_comm]

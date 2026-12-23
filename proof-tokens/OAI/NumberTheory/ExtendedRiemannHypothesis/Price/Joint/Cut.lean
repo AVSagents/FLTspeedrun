@@ -39,7 +39,6 @@ lemma v_create {«Q» b } i «u» (s : Level «Q» b) :
   simp  [create, creation_apply]
   split_ifs <;> simp [wedgeSign]
 
-
 /-- The two terms sum to `T` times an extra wire. Each term has
 an integral cut diagram; in one, the two legs of the extra wire are
 swapped. -/

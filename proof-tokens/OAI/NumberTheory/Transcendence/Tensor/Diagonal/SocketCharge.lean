@@ -18,7 +18,6 @@ variable (sock : «X» → Port → Socket K)
 /-- Charges contributed by a row of sockets. -/
 def socketCharge (x : «X»)  := S p pulse G sock x p
 
-
 theorem socketCharge_le_iff m :
     (Q «k» V m.map F socketCharge sock sum «k» ≤ 0) ↔ Bal sock m := by
   have auxLemma [DecidableEq K] (s : Multiset _) («k» : Socket K) :
@@ -55,7 +54,6 @@ theorem sum_filter_post {Y «M» } [AddCommMonoid «M»] (m : Multiset Y)
   | empty => simp
   | cons y m ih =>
     by_cases h : p y <;> simp [h, ih]
-
 
 variable {«V» Y : Type} [Finite K] [Finite «V»] {«G» : Map «V»}
 

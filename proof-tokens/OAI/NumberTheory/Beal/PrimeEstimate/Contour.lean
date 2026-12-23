@@ -66,7 +66,7 @@ lemma rectangle : Large L → Z x → 1 < b → b ≤ 1 + width L → C b 1*x �
   apply shifted (a := 1 - width L) (by linarith) (by linarith [h.height]) <| by positivity
   intro s hs hi
   have hd := D_strip h hs.1 F hs.2.trans hb' hi |>.1
-  have hn : s ^ 2 ≠ 0 := pow_ne_zero _ <| line_ne <| by linarith [hs.1]
+  have hn : s ^ 2 ≠ 0 := pow_ne_zero _ <| ne_zero_of_re_pos <| by linarith [hs.1]
   unfold integrand kernel
   fun_prop
   intro s hs hi he

@@ -18,9 +18,6 @@ lemma World.Has.post_tapSeq {s} (hx: W.Has (Probe.tapSeq s: Probe L I «X») x) 
   use hx.1.map _
   exact hx.2.map _
 
-lemma World.Has.post_tap (hx : W.Has (Probe.tap a : Probe L I «X») x) (g : Q i «X» i → Y i) :
-    W.Has (Probe.tap a : Probe L I Y) μ i ω g i <| x i ω := hx.post_tapSeq g
-
 /-- Quotient probe; intended for surjective `f`. -/
 def Probe.push («P» : Probe L I «X») (f : Q i «X» i →+ Y i)  :=
   Probe.tapSeq (up <| P.exists_le_tapSeq.choose ·) |>.transfer f «P»
@@ -41,7 +38,6 @@ lemma World.has_push (hf : Q i Function.Surjective <| f i) :
 
 namespace Probe
 
-
 section
 variable (hf : Q i Function.Surjective <| f i) (hp : tap a ≤ «P»)
 include hf hp
@@ -61,7 +57,6 @@ lemma pull_push_le :
     V P.push f pull a f ≤ «P» := pull_le_iff_le_push hf hp |>.mpr le_rfl
 end
 
-
 variable (g : Q i «Z» i →+ «X» i)
 lemma cap_push : (Q i Function.Surjective <| f i) → (Q i Function.Exact
     F g i <| f i) → tap a ≤ «P» → V P.push f «cap» a = P.cap a - X P.pull a g «cap» a :=
@@ -73,7 +68,7 @@ lemma cap_push : (Q i Function.Surjective <| f i) → (Q i Function.Exact
         rw [World.has_transfer, World.has_pull, World.has_push hf]
       rintro ⟨z,hz,hx⟩
       refine ⟨J, _, hx, J⟩
-      apply (hx.mono hp |>.add <| hz.post_tap (g ·)).congr
+      apply (hx.mono hp |>.add <| hz.post_tapSeq (g ·)).congr
       apply Eventually.of_forall
       intro
       apply funext
@@ -81,7 +76,7 @@ lemma cap_push : (Q i Function.Surjective <| f i) → (Q i Function.Exact
       funext i ω
       rw [map_sub, h .. |>.mpr mk _ rfl, sub_zero]
       rintro ⟨hx,b,hb,hbe⟩
-      refine ⟨_, V hx.sub F hb.mono hp post_tap (Function.invFun <| g ·), J⟩
+      refine ⟨_, V hx.sub F hb.mono hp post_tapSeq (Function.invFun <| g ·), J⟩
       apply hb.congr
       refine Eventually.of_forall ν i funext ν ω J
       have hr : x .. - b .. ∈ Set.range _ :=

@@ -15,7 +15,7 @@ theorem pure_same {d : «X» → K} (hd : L.Pure d) {x y } : sect L x = sect L y
   by
   intro h
   obtain ⟨c,f,hf,e⟩ := hd.factor L.finite_supp.toFinset <| by simp
-  simp only [tpow_apply, e, Finset.prod_mul_distrib]
+  simp only [tpi_apply, e, Finset.prod_mul_distrib]
   congr 1
   rw [Finset.prod_comm]
   conv_rhs => rw [Finset.prod_comm]

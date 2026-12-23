@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.Spectral
 import OAI.NumberTheory.Beal.PrimeEstimate.ErrorTerm
@@ -17,12 +18,7 @@ def denLog := ∑ p ∈ denominators I D, log p.val
 end
 
 variable {I D p}
-section
-variable (p : Nat.Primes)
-lemma prime_one_lt : 1 < T p.val ℝ := by exact_mod_cast p.property.one_lt
-lemma prime_pos : OVal T p.val ℝ := zero_lt_one.trans <| prime_one_lt p
-lemma prime_log_pos : OVal log p.val := log_pos <| prime_one_lt p
-end
+
 lemma mem_denominators :
     p ∈ denominators I D ↔
       p.val * I.lo ≤ D.lo ∧ D.hi < p.val * I.hi := by
@@ -120,7 +116,6 @@ end
 /-- Two phases agree to within `δ`, modulo `L`. -/
 def Close (δ L x y : ℝ)  := ∃ n : ℤ, |x - y - n * L| ≤ δ
 
-
 lemma mesh {x d } : Z x → OVal d → ∃ n : ℕ, T n ℝ ≤ x/d ∧ |n*d - x| ≤ d := by
   intro hx hd
   have hlo := Nat.floor_le <| div_nonneg hx hd.le
@@ -142,7 +137,6 @@ lemma tune {d δ L y t x D } {n : ℕ} : (Close d L x <| y - t) → Close δ L D
     _ ≤ _ := by
       simp
       linarith [mul_le_mul_of_nonneg_left hm <| Nat.cast_nonneg  n]
-
 
 /-- Coverage of positive frequencies by shifts by powers of a prime. -/
 def Covers (p : Nat.Primes) {ι : Type} (D : ι → Band)  :=

@@ -71,7 +71,6 @@ lemma ins (hs : s.Nonempty) x g : support G insert x s g = max ⟪x, g⟫ G supp
   rw [support, dite_eq_left <| Finset.insert_nonempty .., Finset.sup'_insert hs,
     support, dite_eq_left hs]
 
-
 lemma integrable s : Integrable F support s «μ» := by
   rcases s.eq_empty_or_nonempty with rfl|hs
   exact integrable_zero ..
@@ -80,7 +79,6 @@ lemma integrable s : Integrable F support s «μ» := by
   | cons x s h hs ih =>
     rw [Finset.cons_eq_insert, funext <| ins hs x]
     exact integ x |>.sup ih
-
 
 lemma width_triangle a b c : width {a, b, c} = perim3 a b c := by
   have auxLemma (a b c : ℝ) :
@@ -167,7 +165,6 @@ structure Frame (s : Finset Plane) where
   nearest v : v ∈ s → y v = 0 → h v ≤ start
 
 def orth (z : Plane) : Plane := !₂[-z 1, z 0]
-
 
 namespace Frame
 variable («k» : Frame s)

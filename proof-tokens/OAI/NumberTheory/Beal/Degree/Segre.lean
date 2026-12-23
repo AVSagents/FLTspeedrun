@@ -70,7 +70,6 @@ def bound (e : ℝ) (x : ℝ × (Inputs K → ℝ))  :=
   e/2 * (S i x.2 i -
     √((S i sign i * x.2 i)^2 + S i x.2 i * B F x.2 i x.1) - 2*segreLoss K*x.1)
 
-
 variable {e b}
 theorem bound_le_mean (he : Z e) (hb : OVal b) (d : Inputs K → ℕ) (n : ℕ) [NeZero n] :
     bound e (1/b, (d ·/n/b)) ≤ mean d n (e/b * segreCount ·) := by

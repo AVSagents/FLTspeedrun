@@ -31,7 +31,6 @@ abbrev right (A : Q i Env <| «X» i) («S» : Read L «B») : Read L ν i A i |
   S.comap k Prod.snd
 end Read
 
-
 namespace Ctx
 open Read
 variable (hx : Γ.Assigns A x) (hy : Δ.Assigns «B» y)

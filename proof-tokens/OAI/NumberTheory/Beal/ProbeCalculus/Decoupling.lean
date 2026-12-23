@@ -38,7 +38,6 @@ theorem att_ext (Γ : Ctx ..) («P» : Raw L «X») (x : Q i «C» i → «X» i
   ⟨Eventually.of_forall k Env.local_fst,
     Eventually.of_forall k .intro _ rfl⟩
 
-
 theorem Iso.att (h : Γ.Iso Δ e) «P» (x : Q i «C» i → «X» i) :
     Γ.att «P» x |>.Iso (Δ.att «P» μ i d x i <| e i d)
       ν i e i |>.prodCongr <| Equiv.refl _ := ⟨h.env.mono fun _ hi _ _ _ => and_congr Res hi
@@ -72,7 +71,6 @@ theorem Supplies.congr («k» : tail i «u» x i = x' i) : Γ.Supplies «P» x' 
   _ Δ f he => (inc_congr _ _ <| k.mono μ _ hi by simp  [hi]).trans <| h he
 end
 
-
 theorem Iso.supplies (h : Γ.Iso Δ e) : Δ.Supplies «P» (μ i d x i <| e i d) ↔ Γ.Supplies «P» x := by
   refine ⟨ν «k» J, ν «k» k.ext h.ext⟩
   simpa using k.ext h.symm.ext
@@ -83,7 +81,6 @@ theorem prod_att_right (Γ : Ctx L «C») Δ «P» (x : Q i D i → «X» i) :
     Eventually.of_forall k by
         simp
         exact add_assoc ..⟩
-
 
 theorem inc_shift (Γ : Ctx ..) («P» : Raw L «X») (x : Q i «C» i → «X» i) s :
     V Γ.shift s inc F P.shift s x = Γ.inc «P» x := by
@@ -176,7 +173,6 @@ def shearEquiv {U «V» : Type} [AddCommGroup «V»] (f : U → «V») : U × «
   invFun p := (p.1, f p.1 - p.2)
   left_inv _ := Prod.ext rfl <| sub_sub_cancel ..
   right_inv _ := Prod.ext rfl <| sub_sub_cancel ..
-
 
 namespace Ctx
 /-- A valid body is free once present. -/
@@ -280,7 +276,6 @@ variable {Γ : Ctx L «C»}
 variable {s}
   {x : Q i «C» i → «X» i} {y : Q i «C» i → Y i}
 
-
 theorem ray_growth (g : ℝ → ℝ) (h : Q t Z t → 2 * g t ≤ g B t t) (hz : g 0 ≤ 0)
     {c } («k» : tail t atTop g t ≤ c) {t } : Z t → g t ≤ 0 := by
   intro ht
@@ -349,7 +344,6 @@ theorem Ctx.price_shift_double (Γ : Ctx L «C») s :
 
 /-! ### Saturation high up -/
 
-
 theorem Raw.exists_high_var «P» (I : ι → Sector) :
     ∃ t : ι → ℝ, ∀ ⦃«C» ⦄ [Q i Finite <| «C» i] [Q i Nonempty <| «C» i]
       ⦃Γ : Ctx L «C»⦄ ⦃x : Q i «C» i → «X» i ⦄, (tail i «u» V Γ.A i Typed F I i <| x i) →
@@ -395,7 +389,6 @@ theorem supplies_shift_up (Γ : Ctx ..) («P» : Raw L «X») (x : Q i «C» i �
 Translate upward the second of two independent contexts. We claim that
 the increment on any value, involving both assignments, cannot increase.
 -/
-
 
 theorem inc_prod_shift_le (Γ : Ctx ..) Δ («P» : Raw L «X») (z : Q i «C» i × D i → «X» i)
     {t : ι → ℝ} : Z t → (Γ.prod <| Δ.shift (up <| t ·)).inc «P» z ≤ V Γ.prod Δ inc «P» z := by

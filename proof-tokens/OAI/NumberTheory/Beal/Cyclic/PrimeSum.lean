@@ -1,9 +1,9 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import FLT.Terms
 noncomputable section
 namespace OAI.NumberTheory.Beal.Cyclic
 section
-scoped instance (p : Nat.Primes) : Fact p.val.Prime := .«mk» p.property
 
 namespace Shape
 section

@@ -170,9 +170,6 @@ abbrev tpow [CommMonoid K] («T» : «X» → K) n : (Fin n → «X») → K := 
 @[simp] theorem tpi_apply [CommMonoid K]
     («T» : Q i A i → K) x : tpi «T» x = ∏ i, «T» i F x i := rfl
 end
-theorem tpow_apply [CommMonoid K] («T» : «X» → K) n x :
-    tpow «T» n x = ∏ i, «T» F x i := rfl
-
 /-! ## Shared labels -/
 
 open Classical

@@ -62,7 +62,6 @@ instance : OrderBot <| View «S» «X» where
   bot_le _ _ _ _ _ := trivial
 
 @[simp] theorem rel_bot s x y : (⊥ : View «S» «X»).rel s x y := trivial
-instance : Inhabited <| View «S» «X» := ⟨⊥⟩
 
 /-- Supremum: combined information. -/
 instance : SemilatticeSup <| View «S» «X» where

@@ -111,7 +111,6 @@ theorem MatrixPrice.iso (hf : MatrixPrice v f) A «B» (ha : Q j Iso v <| A j) :
 
 def total (v : AbsoluteValue K ℝ) (d : Q j D j → Kˣ)  := S j energy v F d j
 
-
 /-- Quantitative span in dual form: a test on the given matrices controls
 the test on every matrix unit. `loss` is a log-price additive loss. -/
 def SpanTest {n Γ : Type} [Fintype n] [DecidableEq n] (v : AbsoluteValue K ℝ)
@@ -255,16 +254,14 @@ abbrev fam :=
   S.c.tmul <| Fam.tpi ν j Fam.atom F S.h j μ «k» x f j x «k»
 def val := L.price.val V S.fam f lay V S.fam f total
 end
-theorem total_apply [Fintype «X»] f (p : S.c.idx × Q j D j) :
-    V S.fam f total p = S x S.c.coeff x p.1 * ∏ j, f j x F p.2 j := Fam.total_apply ..
-
 variable [Finite «X»] {f : Lines L «X» D}
 theorem val_scale (f g : Lines L «X» D) (a : «J» → L.K) (ha : Q j a j ≠ 0)
     (he : ∀ j x «k», g j x «k» = a j * f j x «k») : S.val g = S.val f + ↑(S j log w L.av a j) := by
   let := Fintype.ofFinite «X»
   rw [val, (by
     funext
-    simp_all [total_apply, Finset.prod_mul_distrib, Finset.mul_sum, mul_left_comm] : V S.fam g total
+    simp_all [Fam.total_apply, Fam.tmul, Fam.tpi, Fam.atom, Finset.prod_mul_distrib,
+        Finset.mul_sum, mul_left_comm] : V S.fam g total
       = (∏ j, a j) • V S.fam f total), FlexPrice.val_smul, add_comm]
   congr
   rw [map_prod, logBot_prod, WithBot.coe_sum]
@@ -334,7 +331,7 @@ theorem proj {s : Finset Plane} (hs : s.Nonempty) (hc : S.c.lay.supp ⊆ s) (hh 
     let := Fintype.ofFinite «X»
     funext p
     apply Finset.sum_apply .. |>.trans
-    simp only [total_apply, «F»]
+    simp only [Fam.total_apply, Fam.tmul, Fam.tpi, Fam.atom, «F»]
     rw [Finset.sum_comm]
     apply Finset.sum_congr rfl
     intro x _
@@ -345,7 +342,6 @@ theorem proj {s : Finset Plane} (hs : s.Nonempty) (hc : S.c.lay.supp ⊆ s) (hh 
 end proj
 
 variable [Finite «X»] [Q j Fintype F D j] [Q j DecidableEq F D j]
-
 
 theorem val_half {Y } [Finite Y] «M» («T» d₀ d₁: Y → L.K) : M.Pure d₀ → M.Pure d₁ → (Q y d₀ y ≠ 0) →
     (Q y d₁ y ≠ 0) → (Q y log w L.av d₀ y + log w L.av d₁ y = 0) → L.price.val «M» «T» ≤ max
@@ -378,7 +374,8 @@ theorem val_mid_aux f (r s : Q j D j → L.Kˣ)
   have e t : (S.fam <| f.act (dia <| t ·)).total = V S.fam f total * d t
   let := Fintype.ofFinite «X»
   funext
-  simp [total_apply, d, Lines.act_dia, Finset.prod_mul_distrib, Finset.sum_mul,
+  simp [Fam.total_apply, Fam.tmul, Fam.tpi, Fam.atom, d, Lines.act_dia, Finset.prod_mul_distrib,
+      Finset.sum_mul,
     mul_assoc, mul_comm]
   unfold val
   rw [e, e]
@@ -418,12 +415,12 @@ theorem det [Q j Nonempty <| D j] {Γ } (U : Γ → Q j GL _ L.K)
   by
   intro lo hi
   let «P» A (x : ℝ) := Q «w» S.val (f «w» |>.act A) ≤ ↑x
-  apply det_bound L.ultra G sp_surjective L.av L.onto (by
+  apply det_bound L.core.ultra G sp_surjective L.av L.core.onto (by
     constructor
     intro A «B» x b hb hx «w»
     rw [Lines.act_mul]
     have hLocal : S.val (f «w» |>.act «B» |>.act A) ≤ S.val (f «w» |>.act «B») + ↑(S j b j)
-    choose a ha using (L.onto _ <| exp_pos <| b ·)
+    choose a ha using (L.core.onto _ <| exp_pos <| b ·)
     have n j : a j ≠ 0
     apply L.av.pos_iff.mp
     rw [ha]; exact exp_pos _
@@ -434,7 +431,7 @@ theorem det [Q j Nonempty <| D j] {Γ } (U : Γ → Q j GL _ L.K)
     apply S.val_mono
     intro j «k»
     have hi i : A j «k» i / a j ∈ L.int
-    simpa  [L.mem_int, ha, div_le_one <| exp_pos _] using hb ..
+    simpa  [L.core.mem_int, ha, div_le_one <| exp_pos _] using hb ..
     apply Submodule.mem_span_range_iff_exists_fun _ |>.mpr
     use (⟨_,hi ·⟩)
     funext

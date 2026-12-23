@@ -177,7 +177,6 @@ lemma lt_gridOffset : (u n : ) < gridOffset s :=
       <| Nat.cast_le.mpr (s i).isLt.le
 end
 
-
 variable (g : Factor)
 section
 variable (s : WindowProtocol D n)

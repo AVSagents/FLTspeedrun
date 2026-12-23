@@ -21,7 +21,6 @@ theorem modO_eq_zero {x } : modO n x = 0 ↔ T n F 𝓞 K ∣ x :=
 
 namespace ModO
 
-
 section
 variable {«G» } [AddGroup «G»] (f : 𝓞 K →+ «G»)
 /-- A homomorphism from the ring of integers into a group killed by `n` descends modulo `n`. -/

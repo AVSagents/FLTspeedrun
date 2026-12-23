@@ -62,7 +62,6 @@ def bid (a: Arena A «B») (p: PriceAt «B») («w»: Q s ι s → ℝ):= R.tria
 
 include ha
 
-
 lemma price_eq {f } (hf : Q s f s 0 = 0) :
     R.trial.price a p W extend «X» «w» f = R.charge p a.emb W vars «X» a «w» f := by
   change Body.cost .. = Body.cost ..
@@ -188,7 +187,6 @@ lemma warm_le (h : P.Valid) {v κ } (hk : OVal κ) (z : Z.Z v κ) :
     warm «Z» «R» «Q» z ≤ frozen «Z» «R» «Q»:= monotone_mk ν j h.dominated _ _ G div_pos hk w
         Nat.cast_pos.mpr Z.b_pos j _
 
-
 open Real
 /-- The fee per unit. -/
 def rate α := α + C 1 eulerMascheroniConstant/2 + exp (-2*α)/2
@@ -209,9 +207,7 @@ lemma arch_expect {I «J» : Type} [Fintype I] U (f : «J» → I → ℝ) («F�
   apply smul_le_smul_of_nonneg_left _ <| by positivity
   simp_all [mk_sum, map_sum, sum_le_sum]
 
-
 variable [Q n Fintype F «X» n]
-
 
 theorem pf [Costs] (h : P.Valid) {m } (hm : Q s OVal m s) (hp : Payable «Z» «R» «Q» m)
     (hX : Tendsto (ν n Real.log w Nat.card «X» n / n) atTop <| 𝓝 0)

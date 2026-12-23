@@ -22,7 +22,6 @@ def tags : s.Tags L.series where
 
 def slotEmb (hs : s.Valid g) : «J» ↪ Slot K := .«mk» _ hs.slot_injective
 
-
 theorem tags_valid [L.WindowLaws] (hs : s.Valid g) : tags r |>.Valid F tile v <| g.r 12000 where
   markers := (by
     refine Read.UB.bound <| Read.UB.mono J le_rfl <| s.P.read_markers_le_tap L s.slots

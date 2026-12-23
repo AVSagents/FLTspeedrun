@@ -64,7 +64,6 @@ theorem arity [SparseGenus] : p.rate * S s X desc «P» s «k» ≤ volume p.q c
   rw [Fintype.sum_sigma, Finset.mul_sum]
   exact (Finset.sum_le_sum μ i _ «P» i |>.bound).trans <| size_le_volume p.qpos c
 
-
 variable {A} (h : Q i p.Correct «w» «Z» n «G» F A i)
 include h
 theorem bill_next z :
@@ -100,7 +99,7 @@ theorem fiber [SparseGenus] : OVal «w» → GateOK «G» «S» → G G.Accept j
   refine Near.sum_budget (n := p.C * patchBits «w» * N)
      J (by simpa using (by
        rw [Fintype.card_pi]
-       simp_rw [Exhibit.data_card]
+       simp_rw [Window.Boundary.card]
        rw [Finset.prod_pow_eq_pow_sum, ← Finset.mul_sum]
        apply Nat.pow_le_pow_right <| by decide
        apply Nat.mul_le_mul_left
@@ -242,12 +241,6 @@ theorem quota_step {r} : r < s.T → p.quota z s r = p.a * p.quota z s u r := by
 
 theorem quota_end : p.quota z s s.T = s.N * s.B z * s.B 1 := by simp [quota, terminals]
 
-namespace Plan
-variable {p m z t s} {e : ℕ} (π : p.Plan m z t s e)
-include π
-
-end Plan
-
 /-! ## Iteration
 
 All schedules depend only on parameters and round. We iterate simultaneously
@@ -276,7 +269,6 @@ attribute [instance] Stage.finite
 namespace Plan
 variable {p m z t s «S»} {e : ℕ} (π : p.Plan m z t s e)
 include π
-
 
 theorem finish («u» : p.Stage m z t s «S» s.T) : Nonempty <| Compression s z t «S» := by
   refine ⟨.«mk» u.D F u.dim_le.trans π.dimensions u.G u.ok.slope u.ok.limit u.U (ν x u.well

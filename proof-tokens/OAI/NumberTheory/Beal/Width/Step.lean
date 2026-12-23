@@ -144,7 +144,6 @@ theorem cost_digits (hh : Q i Z h i) :
   intro i _
   rw [Read.cost_tap_id_atom_up <| hh i.2, Angle.mass_side, mul_comm g.ω]
 
-
 /-- Pure (digit, convolution) gradients on both sides. -/
 def plus (H : ℝ)  := pair L g n «F» (ig n H ·) (og n H H ·)
 theorem val_le (sat : Segre.Saturated L) {H } : Z H → Asymptotic.const «u» (val g n H
@@ -164,7 +163,8 @@ theorem val_le (sat : Segre.Saturated L) {H } : Z H → Asymptotic.const «u» (
     intro «W» x hx
     obtain ⟨hi, ho⟩ := sees_pair hx.assigns |>.mp hx
     have hs : (W.shift <| -up c).Assigns ..
-    rwa [World.assigns_shift_iff hx.assigns, neg_neg, World.at_pi]
+    rw [World.assigns_shift_iff hx.assigns, neg_neg]
+    exact World.known_pi.mpr hi
     rw [World.sees_raise hc, Segre.taps, Segre.sees_outputs]
     use hs
     intro r
@@ -251,7 +251,6 @@ theorem has_sum {Y } [Finite Y] [AddCommGroup Y]
     (hf : Q j W.Has «T» <| f j) : W.Has «T» μ i «w» S j f j i «w» := by
   simpa only [← Finset.sum_apply] using World.has_sum  μ j _ hf j
 
-
 namespace Loaded
 variable (h : r.Loaded «W» x s)
 include h
@@ -268,11 +267,10 @@ theorem low a b {Y } (f : P.L.Digits P.q → Y) :
     Side «W» P.angle b M 2 r.H μ z «w» f (x z «w» a b).2 := by
   use mul_nonneg two_pos.le r.nonneg, typed h.ax a b ν y f y.2
   exact (by
-  refine World.at_pi.mpr ν i World.at_pi.mpr ν j h.given a i (b, j) |>.cool J
+  refine World.known_pi.mpr ν i World.known_pi.mpr ν j h.given a i (b, j) |>.cool J
   simp only [temp_up]
   exact k widen_mono _ <| (by gcongr; exact h.high : 2 * r.H ≤ 2 * s).trans
   <| ig_lb h.nonneg j : W.At ..).map _
-
 
 /-- Carries are supplied by the input taps, so prefixes are equivalent
 to pure coefficients. -/
@@ -353,7 +351,6 @@ variable {x}
 section
 variable {r L}
 
-
 include «P» in
 theorem D_ne : T D F 𝓞 K ≠ 0 := Nat.cast_ne_zero.mpr <| Nat.ne_zero_of_lt P.L.gt
 
@@ -361,9 +358,7 @@ namespace Loaded
 variable {s} (h : r.Loaded «W» x s)
 include h
 
-
 variable [L.WindowLaws]
-
 
 /-- Core at increased width is equivalent to the old request,
 in presence of the gradient digit taps. -/
@@ -460,7 +455,6 @@ def path (s : ℝ) : r.Request L :=
 theorem pfx_typed a i «k» : ∀ᶠ _ : L.ι in L.U, r.large.env.Typed P.angle.all <| r.pfx a i «k» :=
   .of_forall k r.large.typed _
 
-
 theorem sees_path {s } (hx : W.Assigns (k r.large.env) x) :
     W.Sees G r.path L s x ↔ W.Sees F r.core.read L x ∧
       r.Given «W» x F P.inp s ∧ r.Prefixes «W» x s := by
@@ -512,9 +506,7 @@ end
 
 /-! ### Left, middle, right -/
 
-
 variable [L.WindowLaws]
-
 
 omit [L.WindowLaws] in
 theorem twice {x y z: Asymptotic L.U}: y ≤ C 1 cap T 1 ℝ 2 • x + cap T 1 ℝ 2 • z → y + y - z

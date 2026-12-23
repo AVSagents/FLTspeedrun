@@ -162,7 +162,6 @@ theorem read_mono_band : D ≤ «E» → (Local r D h + s/r ≤ h' + s'/r) → w
 theorem read_mono_top (ht : Local r D h + s/r ≤ h' + s'/r) : w.read L D h s ≤ w.read L D h' s' :=
   w.read_mono_band L le_rfl ht
 
-
 theorem read_le_tap_top {d} (ht : Local r D h + s/r ≤ d) :
     w.read L D h s ≤ Read.tap F up d k w.x :=
   (by
@@ -177,7 +176,6 @@ theorem read_le_tap_top {d} (ht : Local r D h + s/r ≤ d) :
 theorem read_le_tap (hs : s ≤ 0) : w.read L D h s ≤ Read.tap F up h k w.x :=
   w.read_le_tap_top L μ _ hr add_le_of_nonpos_right
       <| div_nonpos_of_nonpos_of_nonneg hs V D.mem_pos hr le
-
 
 def read_bot_of_nonpos (hh : h ≤ 0) (hs : s ≤ 0) := le_bot_iff.mp
     <| by simpa using w.read_le_tap_top L μ _ hr add_nonpos hh
@@ -198,7 +196,7 @@ theorem read_ub_excess {a b } (h₀ : Local r D Z a + b/r)
   have hg : Window 0 g := D.window_lid ..
   have hi : Integrable (ν r max (f r - g r) 0) logHaar
   simpa using! hf.logIntegrable.sub hg.logIntegrable |>.sup <| integrable_zero ..
-  rw [L.view_defect hf.toRadial hg.toRadial hi, Shape.card_id, Nat.cast_one, one_mul,
+  rw [L.view_defect hf.toRadial hg.toRadial hi, Nat.card_unique, Nat.cast_one, one_mul,
     Asymptotic.const_le]
   apply mul_le_mul_of_nonneg_left _ measureReal_nonneg
   rw [show D.len * a + b * D.width = ∫ r, D.lid .. - 0 ∂logHaar by
@@ -258,9 +256,7 @@ theorem Tap.read_bot {h } : h ≤ 0 → t.read L h = ⊥ := Read.tapMod_nonpos t
 @[simp] theorem Tap.read_zero : t.read L 0 = ⊥ := t.read_bot L le_rfl
 end
 
-
 variable {Y} [Finite Y] [Nonempty Y] {«E» : Env Y} {f} (hf : E.Local A f)
-
 
 theorem Cmd.read_pull (c : Cmd ..) h :
     Cmd.read L F c.pull hf h = X c.read L h comap k f := by
@@ -279,7 +275,6 @@ theorem Tap.interp_read (x : Tap K A) {t h h' H } (hle : H ≤ C 1 t*h + t*h') :
     Read.Interp t G x.read L h G x.read L h' <| x.read L H :=
   Read.interp_tapMod x.typed rfl |>.mono le_rfl le_rfl (Read.tapMod_mono x.typed hle : x.read L _
       ≤ x.read L _)
-
 
 theorem Cmd.interp_read [L.WindowLaws] (c : Cmd K A) {t h h' H } : t ∈ Set.Icc 0 1 → H ≤ C 1 t*h
     + t*h' → Read.Interp t G c.read L h G c.read L h' G c.read L H :=

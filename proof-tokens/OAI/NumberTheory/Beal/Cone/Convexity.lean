@@ -40,7 +40,6 @@ theorem Encodes.pair : b.Encodes f → b.Encodes g → b.Encodes ν x (f x, g x)
   exact add_le_add hb le_rfl |>.trans hc
 end
 
-
 theorem Encodes.map (h : b.Encodes f) p : b.map p |>.Encodes f := by
   obtain ⟨«V»,hb,hV⟩ := h
   use V.map p
@@ -382,7 +381,6 @@ theorem Rows.view_backs L («R» : Rows «X») r :
   simp
 
 variable {L}
-
 
 theorem Body.stage_convex [Costs] (b : Body L «X») «R» :
     ConvexOn ℝ Set.univ ν r X b.backed «R» r ord - r * R.base := by

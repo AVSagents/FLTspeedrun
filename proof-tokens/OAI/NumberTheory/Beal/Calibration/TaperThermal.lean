@@ -152,9 +152,7 @@ def tint (H : ℝ)  :=
 
 variable {L «W» z}
 
-
 variable (L) [L.WindowLaws]
-
 
 /-- Leaf charge to upgrade from today's markers. -/
 theorem tint_ub [IsGalois ℚ K] H :
@@ -198,11 +196,9 @@ variable (h : OVal H) (hδ : T v.resPrime.val F 𝓞 K ∣ S.P.stage.δ)
   (ht : W.Sees W tint «S» L H z)
 include h hδ ht
 
-
 /-- The reserve row to fill in last. -/
 def endpoint (s : Input K) (y : Fin 2) : Letter s.m := .inl <| .inr y
 variable {U t}
-
 
 /-- The endpoint response gets all taper jets. -/
 theorem harvest j {y } (hv : Aux s v y) {d }
@@ -260,9 +256,6 @@ theorem harvest j {y } (hv : Aux s v y) {d }
   simpa   using hp.sub hx
 end
 
-
-include «J»
-
 end
 
 variable {v H}
@@ -273,9 +266,7 @@ def gain (H t : ℝ)  :=
 
 variable [Nonempty A]
 
-
 variable [IsGalois ℚ K] [JetAPI K] {y U t}
-
 
 theorem thermal (L : ScaledModel v <| H * S.κ) [L.WindowLaws]
     (h : OVal H) (hq : OVal q) (hm : Z S.top) (hv : Aux s v y)

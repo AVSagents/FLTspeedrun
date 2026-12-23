@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import FLT.Terms
 section
@@ -5,7 +6,6 @@ noncomputable section
 open NumberField
 namespace OAI.NumberTheory.Beal.Jets
 variable (p : Nat.Primes) («E» : Type) [Field «E»] [NumberField «E»]
-scoped instance : Fact <| Nat.Prime p := .«mk» p.prop
 
 /-- Shift and branch labels. -/
 abbrev Slot := ℕ × («E» →+* ℂ_[p])
@@ -59,8 +59,6 @@ attribute [instance] Prism.ring
 namespace Prism
 variable {p «E»} («P» : Prism p «E»)
 abbrev isTeich x := x ∈ P.T
-lemma teich_mul {x y} : P.isTeich x → P.isTeich y → P.isTeich M x y := mul_mem
-
 /-- The normalized valuation at a given slot. Defined as 0 at the kernel by convention. -/
 def «w» (i : Slot p «E») (x : P.R)  := -Real.log ‖P.ev i x‖ / p.val ^ i.1
 lemma w_nonneg i x : Z P.w i x :=
@@ -91,7 +89,6 @@ lemma eta_dvd_xi i : P.eta i ∣ P.xi i.1 := by
   simpa only [P.xi_eq_prod] using Finset.dvd_prod_of_mem _ <| Finset.mem_univ i.2
 
 @[simp] lemma ev_eta_self i : P.ev i F P.eta i = 0 := P.ker .. |>.mpr dvd_rfl
-lemma teich_pow {x} (hx : P.isTeich x) n : P.isTeich <| x ^ n := pow_mem hx _
 lemma w_prod {ι } s (x : ι → P.R) i (h : Local j s P.ev i F x j ≠ 0) :
     P.w i (∏ j ∈ s, x j) = ∑ j ∈ s, P.w i F x j := by
   unfold «w»
@@ -136,7 +133,6 @@ def coeta (i : Slot p «E»)  := ∏ τ ∈ Finset.univ.erase i.2, P.eta (i.1, �
 lemma coeta_mul i : P.coeta i * P.eta i = P.xi i.1 := by
   rw [mul_comm, P.xi_eq_prod]
   exact Finset.mul_prod_erase _ (ν τ P.eta (i.1, τ)) <| Finset.mem_univ i.2
-
 
 lemma ev_coeta_other {σ τ : «E» →+* ℂ_[p]} (h : σ ≠ τ) s : P.ev (s, σ) F P.coeta (s, τ) = 0 := by
   rw [P.ker]

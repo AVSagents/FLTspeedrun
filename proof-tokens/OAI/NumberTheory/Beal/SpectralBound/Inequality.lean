@@ -90,7 +90,7 @@ theorem inequality : OAI.NumberTheory.Transcendence.Tensor.Diagonal.NoCrossing �
   by
   intro hc K _ _ _ _ s
   have := bose
-  have := univBose
+  have : UnivBose := LocalModel.BoseImpl.universality
   have := profiles
   have := Degree.penaltyTheory
   obtain ⟨«P»⟩ := WindowPrice.from_inputs F Gauss.existence hc K

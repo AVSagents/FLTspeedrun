@@ -50,9 +50,7 @@ theorem rd_code L («T» : «X» → «B») p :
     rd L «T» F code p = p.price.real L «T» := p.price.real_comap ..
 end
 
-
 variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
-
 
 theorem exists_box [IsAlgClosed A]
     (he : Extending a) H i (v : FinPlace K) d :

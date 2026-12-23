@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.Spectral
 noncomputable section
@@ -27,10 +28,8 @@ theorem VBound.sub : VBound p C x y a := by
 end
 
 variable [hp : Fact p.Prime]
-theorem p_one : 1 < T p ℝ := by exact_mod_cast hp.out.one_lt
-theorem p_pos : OVal T p ℝ := zero_lt_one.trans p_one
 theorem VBound.mono (hx : VBound p x a) (h : b ≤ a) : VBound p x b :=
-  le_trans hx <| Real.rpow_le_rpow_left_iff p_one |>.2 <| neg_le_neg h
+  le_trans hx <| Real.rpow_le_rpow_left_iff (prime_one_lt _) |>.2 <| neg_le_neg h
 section
 variable [IsUltrametricDist K] (hx : VBound p x a) (hy : VBound p y b)
 include hx hy
@@ -45,14 +44,14 @@ section
 variable (hx : VExact p x a)
 include hx in
 theorem VExact.bound_iff : VBound p x b ↔ b ≤ a := by
-  rw [VBound, hx, Real.rpow_le_rpow_left_iff p_one, neg_le_neg_iff]
+  rw [VBound, hx, Real.rpow_le_rpow_left_iff (prime_one_lt _), neg_le_neg_iff]
 
 include hx in
 theorem VExact.unique (hx' : VExact p x b) : a = b :=
   le_antisymm F hx'.bound_iff.mp hx.bound <| hx.bound_iff.mp hx'.bound
 include hx in
 theorem VExact.norm_lt (hy : VBound p y b) (h : a < b) : ‖y‖ < ‖x‖ := hx ▸
-  lt_of_le_of_lt hy w V Real.rpow_lt_rpow_left_iff p_one mpr neg_lt_neg h
+  lt_of_le_of_lt hy w V Real.rpow_lt_rpow_left_iff (prime_one_lt _) mpr neg_lt_neg h
 
 theorem VExact.add_of_lt [IsUltrametricDist K] : VExact p x a → VBound p y b → a < b → VExact p
     B x y a :=
@@ -75,21 +74,20 @@ theorem VExact.sub_of_ne [IsUltrametricDist K] : VExact p x a → VExact p y b �
 include hx in
 theorem VExact.ne : x ≠ 0 := by
   rw [← norm_pos_iff, hx]
-  exact Real.rpow_pos_of_pos p_pos _
+  exact Real.rpow_pos_of_pos (prime_pos _) _
 
 theorem VBound.mul (hx : VBound p x a) (hy : VBound p y b) : VBound p M x y <| a + b := by
-  rw [VBound, norm_mul, neg_add, Real.rpow_add p_pos]
+  rw [VBound, norm_mul, neg_add, Real.rpow_add (prime_pos _)]
   apply mul_le_mul hx hy <| norm_nonneg _
   positivity
 
 include hx in
 theorem VExact.mul (hy : VExact p y b) : VExact p M x y <| a + b := by
-  rw [VExact, norm_mul, neg_add, Real.rpow_add p_pos, hx, hy]
+  rw [VExact, norm_mul, neg_add, Real.rpow_add (prime_pos _), hx, hy]
 
 include hx in
 theorem VExact.inv : VExact p x⁻¹ <| -a := by
-  rw [VExact, norm_inv, hx, ← Real.rpow_neg p_pos.le]
-
+  rw [VExact, norm_inv, hx, ← Real.rpow_neg (prime_pos _).le]
 
 include hx in
 theorem VExact.div (hy : VExact p y b) : VExact p cap x y <| a - b := by
@@ -110,15 +108,15 @@ theorem VExact.pow (n : ℕ) : VExact p (x^n) <| n*a := by
 
 include hx in
 theorem VExact.log_eq : -log ‖x‖ / log p = a := by
-  rw [hx, Real.log_rpow p_pos]
-  field_simp [Real.log_pos p_one |>.ne']
+  rw [hx, Real.log_rpow (prime_pos _)]
+  field_simp [prime_log_pos _ |>.ne']
 end
 
 theorem VExact.exists : x ≠ 0 → E a VExact p x a := by
   intro hx
   use -log ‖x‖ / log p
-  rw [VExact, Real.rpow_def_of_pos p_pos, neg_div, neg_neg, mul_div_cancel₀ _
-    V Real.log_pos p_one ne', Real.exp_log <| norm_pos_iff.mpr hx]
+  rw [VExact, Real.rpow_def_of_pos (prime_pos _), neg_div, neg_neg, mul_div_cancel₀ _
+    V prime_log_pos _ ne', Real.exp_log <| norm_pos_iff.mpr hx]
 
 theorem VExact.of_pow {n : ℕ} : VExact p (x^n) a → n ≠ 0 → VExact p x cap a n := by
   intro hx hn
@@ -289,7 +287,6 @@ theorem JBound.mul (hx : JBound x a d) (hy : JBound y b e) :
   exact w V V V j.proxy hx.val mul F j.proxy hy.der_val der_iff Res min_le_left mpr V
       hx.val.coe.mul F hy.der j add_min w hy.val.coe.mul hx.der j
 
-
 theorem JExact.inv (hx : JExact x a d) : JExact x⁻¹ (-a) <| d - 2*a := by
   use hx.val.inv
   intro j
@@ -348,7 +345,6 @@ theorem JBound.intCast (n : ℤ) : JBound T n F PadicAlgCl p 0 0 := by
   cases n with
   | ofNat n => simpa using natCast ..
   | negSucc n => simpa using V natCast u n neg
-
 
 theorem JExact.natCast {n : ℕ} (hn : n ≠ 0) :
     JExact T n F PadicAlgCl p G padicValNat p n <| padicValNat p n - 1 := by

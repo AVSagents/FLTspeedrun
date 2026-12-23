@@ -9,15 +9,15 @@ namespace PriceModel
 variable (L : PriceModel)
 /-- A scalar with specified valuation. -/
 def scl (t : ℝ)  :=
-  if t = 0 then 1 else (L.onto _ <| exp_pos <| -t).choose
+  if t = 0 then 1 else (L.core.onto _ <| exp_pos <| -t).choose
 @[simp] theorem scl_zero : L.scl 0 = 1 := by simp [scl]
 @[simp] theorem av_scl t : L.av F L.scl t = exp (-t) := by
   by_cases h : t = 0
   simp [h]
-  simpa  [scl, ite_eq_right h] using X L.onto _ F exp_pos _ choose_spec
+  simpa  [scl, ite_eq_right h] using X L.core.onto _ F exp_pos _ choose_spec
 
 @[simp] theorem scl_ne_zero t : L.scl t ≠ 0 := L.av.pos_iff.mp <| V L.av_scl t symm ▸ exp_pos _
-theorem scl_mem_int {t} : L.scl t ∈ L.int ↔ Z t := by simp [L.mem_int]
+theorem scl_mem_int {t} : L.scl t ∈ L.int ↔ Z t := by simp [L.core.mem_int]
 
 variable {«X» : Type} {«M» : Submodule L.int («X» → L.K)} {f}
 /-- Multiply by an integral scalar. -/
@@ -285,7 +285,6 @@ theorem wire_power [Costs] {v : «X» → Y} {s } (hv : R x y v x = v y → f x 
 
 section
 omit [Finite «X»]
-
 
 /-- Summing simultaneous additions under a common context. -/
 theorem frameLE_pay_sum {I } «S» b {f : I → Body L «X»} {e : I → ℝ}

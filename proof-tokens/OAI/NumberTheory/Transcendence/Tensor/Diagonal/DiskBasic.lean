@@ -32,7 +32,6 @@ theorem area_append : area (a ++ b) = area a + area b + wedge a.sum b.sum := by
       List.sum_cons, add_wedge]
     ring
 
-
 theorem area_append_closed : a.sum + b.sum = 0 → area (a ++ b) = area a + area b := by
   intro h
   simp [area_append, eq_neg_of_add_eq_zero_left h]
@@ -79,7 +78,6 @@ theorem Flow.zero (h : G.Flow b «u») d : d ∉ b → G.flip d = d → «u» d 
   intro hd hs
   apply neg_eq_self.mp
   simpa [hs] using h.neg d hd |>.symm
-
 
 theorem sum_boundary_eq [Fintype «V»] : b.Nodup → (Local d b G.flip d = d) → (∀ d ∉ b,«u» F G.flip d
     = - «u» d) → V b.map «u» sum = S v S p «u» (v,p) :=
@@ -331,7 +329,6 @@ inductive Subs old : Window .. → Prop
       (lift : old.G.OpenLift <| List.ofFn old.stub)
       (disk : newW.G.Disk <| List.ofFn newW.stub) : Subs old newW
 
-
 structure Admissible («W» : Window b «k») (x : Fin b → Plane)
     («u» : Dart W.V → Plane)  where
   sum v : S p «u» (v,p) = 0
@@ -347,7 +344,6 @@ theorem admissible_iff {«W» : Window b «k»} (h : Q v W.terminal v = none)
   refine ⟨hu.sum, names d hd _ hu.neg d J, J⟩
   simpa using hd
   simp [h]
-
 
 variable {old newW : Window b «k»} (h : Subs old newW)
 include h
@@ -379,7 +375,6 @@ theorem Subs.unique {t }
   | replace _ _ h₂ => simp [h₂]
 end
 
-
 variable {I : Type} {«k» : I → ℕ}
     («W» : Q i Window b F «k» i)
     (φ hinv)
@@ -395,7 +390,6 @@ theorem flip_stub s : (glue «W» φ hinv).flip G embedStub «W» s = embedStub 
 theorem flip_other i d (hd : d ∉ Set.range V «W» i stub) :
     (glue «W» φ hinv).flip G embedDart i d = embedDart i («W» i |>.G.flip d) :=
   Map.join_flip_other _ _ _ _ _ _ _ _ hd
-
 
 theorem flow_iff (r : Fin b → Σ i, V «W» i «V»)
     (each : Q t ∃! v, terminals «W» v = some t) (hr : Q t terminals «W» F r t = some t)
@@ -446,7 +440,6 @@ theorem flow_iff (r : Fin b → Σ i, V «W» i «V»)
   simpa  [flip_stub] using k1 s
   intro i d hd hm
   simpa [flip_other «W» φ hinv i d hd] using h i |>.neg _ hd <| not_mem .. |>.mp hm
-
 
 variable {«W» φ hinv} in
 /-- Simultaneously replacing windows preserves the panel condition. -/

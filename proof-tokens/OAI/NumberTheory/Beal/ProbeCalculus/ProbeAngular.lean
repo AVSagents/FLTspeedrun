@@ -214,7 +214,6 @@ theorem res_pull («Q» : Probe L I Y) a (f : Q i «X» i →+ Y i) : «J» ≤ 
 
 open MeasureTheory Topology
 
-
 /-- Use the separator to charge the J-cost and K-cost to successive stages. -/
 theorem add_defect_le: «P» ≤ «Q» → I.Split «J» K → V Q.res «J» defect F P.res «J» + V Q.res K defect
     F P.res K ≤ Q.defect «P» :=
@@ -306,7 +305,6 @@ theorem len_split («P»: Probe L I «X»): I.Split «J» K → P.len = V P.res 
 
 def len_bisect («P» : Probe L I «X») (h : I.Bisect «J» K) :=
   h.elim F len_split _ ν s len_split «P» s |>.trans <| add_comm ..
-
 
 theorem defect_partition («P» «Q» : Probe L I «X») {p } (h : I.Partition p) :
     P.defect «Q» = ∑ «J» ∈ p, V P.res «J» defect F Q.res «J» := by

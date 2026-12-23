@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT6, adapted from OpenAI.
 import FLT.Terms
 
@@ -14,8 +15,7 @@ noncomputable section
 namespace OAI.NumberTheory.Transcendence.Arith
 section
 -- Kept local; one may re-enable in client code.
-lemma primes_fact (p : Nat.Primes) : Fact p.val.Prime := ⟨p.2⟩
-attribute [local instance] primes_fact
+
 /-- Algebraic closure of the corresponding completion of ℚ.
 Reduces to `ℂ`/`PadicAlgCl` when the place has constructor form. -/
 abbrev closureAt : Option Nat.Primes → Type
@@ -44,7 +44,6 @@ lemma exists_comp_eq [CharZero «E»] [CharZero «F»] [Algebra.IsAlgebraic ℚ 
   have : Algebra.IsAlgebraic «E» «F» := Algebra.IsAlgebraic.tower_top (K := ℚ) «E»
   let τ : «F» →ₐ[«E»] A := IsAlgClosed.lift
   use τ.toRingHom, τ.comp_algebraMap
-
 
 variable [NumberField «E»] [NumberField «F»] [CharZero A] [IsAlgClosed A]
 lemma expect_comp i (f : («E» →+* A) → ℝ) :

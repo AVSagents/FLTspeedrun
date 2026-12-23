@@ -25,7 +25,7 @@ theorem exists_descend {«P» } (hp : P.Ceil t)
   rw [Probe.cap_zero, Probe.cap_zero, he] at eq
   obtain ⟨r, hr⟩ := P.bd
   use ⟨_, hF, r, eq.symm.trans_le hr⟩, raw_injective he, Probe.le_iff.mpr names «W» y hy J
-  exact World.has_push hf |>.mpr ⟨_, hy.post_tap (Function.surjInv <| hf ·) |>.mono hp,
+  exact World.has_push hf |>.mpr ⟨_, hy.post_tapSeq (Function.surjInv <| hf ·) |>.mono hp,
     funext k funext k Function.surjInv_eq ..⟩
 end ProbeCalculus.BProbe
 
@@ -62,7 +62,7 @@ variable [Q i Finite F Y i] [Q i Nonempty F Y i]
 variable (g : Q i Y i → «X» i)
 theorem read_finset_sup {α } («S» : Finset α) (p : α → BProbe L I «X») :
     V S.sup p read g = S.sup ν i p i |>.read g :=
-  through_sup (read · g) (μ _ _ Probe.read_sup atom_typed ..) F read_bot g ..
+  through_sup (read · g) (μ _ _ Probe.read_sup etype ..) F read_bot g ..
 
 /-- Paying above a tap floor is equivalent to paying for the cooled probe. -/
 theorem raise_cool («P» : BProbe L I «X») : Z t → (P.cool t |>.read g).raise t =
@@ -114,7 +114,6 @@ variable («C» : Chart b κ «B» H)
 def rel (D : Band)  := D.scale _ <| inv_pos.mpr C.pos
 theorem mem {r } : r ∈ C.rel D ↔ κ*r ∈ D := by rw [rel, Band.mem_scale, div_inv_eq_mul, mul_comm]
 theorem rel_mono : Monotone C.rel := fun _ _ h _ hr => C.mem.mpr <| h <| C.mem.mp hr
-
 
 @[simp] theorem len : V C.rel D len = D.len := Band.len_scale ..
 def rect (D : Band) (t : ℝ)  := Strip.rect b F C.rel D t
@@ -178,7 +177,6 @@ variable (apart : (s : Set F OAI.NumberTheory.Beal.Slot K).Pairwise μ i j i.σ 
   Disjoint T i.band F Set ℝ T j.band F Set ℝ)
 variable (hd : Z d) (hd' : d ≤ H)
 include hu inB apart hd hd'
-
 
 theorem joint (y : ScaledModel.sweepTile v → 𝓞 K) (hy : Q z modO _ F y z = z) :
     let tap  :=
@@ -275,7 +273,6 @@ theorem mixed_le (fit : Fits H t «u») : S.mixed τ t «u» ≤ S.layer τ 2 H 
       <| S.C.mono le_rfl F fit.1.trans fit.2.1 fit.2.2)
     <| T.jet_mono _ _ _ <| S.C.mono le_rfl fit.1 <| fit.2.1.trans fit.2.2
 
-
 theorem unit (c : 𝓞 K) (hc : v.abv (τ⁻¹ c) = 1) t «u» :
     T.C.star F P.of c W S.mixed τ t «u» = S.mixed τ t «u» := by
   have he : ‖P.ev (0,emb v τ) <| P.of c‖ = 1
@@ -327,7 +324,6 @@ theorem supply [Profiles] {l r } c
 
 /-! ## Joint capacities -/
 
-
 def pack [Profiles] («S» : Taper «T» a D H N) : L.TaperPack a D H N where
   jet τ t «u» := S.probe .. |>.raw
   floor _ _ _ _ _ _ := floor _
@@ -369,7 +365,7 @@ theorem taper [Profiles] (lower : Lower K) (L : ScaledModel v κ) (hk : OVal κ)
     N [NeZero N] (dvd : v.resPrime.val ^ 2 ∣ N) : Nonempty <| L.TaperPack a D H N := by
   obtain ⟨«P», av⟩ := lower v
   -- A single low-energy layer needs no binomial divisibility. Use precision p² directly.
-  obtain ⟨«T»,h⟩ := av L hk ⟨Real.log v.resPrime.val,log_prime_pos _, 0, 2, le_rfl, 1, by decide, by
+  obtain ⟨«T»,h⟩ := av L hk ⟨Real.log v.resPrime.val,prime_log_pos _, 0, 2, le_rfl, 1, by decide, by
     simp, by simp⟩
   exact ⟨Taper.pack ⟨.«mk» hk h,.«mk» hk simple pos.le <| by rwa [need,mul_assoc,inv_mul_le_iff₀ hk,
     mul_comm D.hi], le_rfl, dvd, hu⟩⟩

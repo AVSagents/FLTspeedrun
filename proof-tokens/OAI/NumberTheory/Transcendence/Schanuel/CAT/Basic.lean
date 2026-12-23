@@ -67,7 +67,6 @@ variable (a b c d : «X»)
 /-- Polarization on two directed chords. -/
 def cross := (dist a d ^ 2 + dist b c ^ 2 - dist a c ^ 2 - dist b d ^ 2) / 2
 
-
 theorem cn_joint t :
     dist W chord a c t W chord b d t ^ 2 ≤
     C 1 t ^ 2 * dist a b ^ 2 + t ^ 2 * dist c d ^ 2 +

@@ -69,7 +69,6 @@ lemma sh_drop : t ⊆ s → t.Nonempty → Push G sh s I W shared _ _ K G sh t I
   rw [Layout.sum_shared_mul _,
     Layout.sum_shared_mul]
 
-
 lemma sh_wire : a ∈ s → b ∈ s → Push G sh s I W shared _ _ K W Layout.wire a b I G wire I K := by
   have auxLemma (g : I × I → K) : S x wire I K x * g x = S i g (i, i)
   simp [Fintype.sum_prod_type, wire]

@@ -17,7 +17,6 @@ open TensorPrice Filter Topology
 set_option maxHeartbeats 50000
 variable {K «S»} [Field K]
 
-
 lemma separate {p q : Price ..} base : p.pay base = q.pay base → OVal p.pay base → p ≠ q → ∃ y z :
     Menu K «S», p.pay y < p.pay z ∧ q.pay z < q.pay y :=
   by
@@ -114,7 +113,6 @@ lemma all {«w» } (hw : OVal «w») (h : Q q q.width id = «w» → BoundaryBou
   simp
   exact unscale G div_pos hw hp <| h _ <| by rw [Price.width_scale, div_mul_cancel₀ _ hp.ne']
 end BoundaryBound
-
 
 theorem coupons p {a b } (one : p.d a b = 1) {U } (mem : U ∈ 𝓝 p)
     {γ } (hg : Z γ) «R» :

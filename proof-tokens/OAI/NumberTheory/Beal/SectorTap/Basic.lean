@@ -120,7 +120,6 @@ theorem HasTapMod.map {K' } [Field K'] (hx : W.HasTapMod c d m x) (f : ι → �
     intro i z
     rw [AddMonoidHom.comp_apply, map_nsmul, hφ]
 
-
 section
 variable (hx : W.HasTapMod c d m x)
 include hx
@@ -130,7 +129,6 @@ theorem HasTapMod.sub (hy : W.HasTapMod c d m y) :
 theorem HasTapMod.mul_left (a : 𝓞 K) :
     W.HasTapMod c d m μ i «w» a * x i «w» := hx.map k AddMonoidHom.mulLeft a
 end
-
 
 theorem hasTapMod_pointwise_sum {κ } {x : κ → W.Val k 𝓞 K} {s }
     (h : Local j s W.HasTapMod c d m <| x j) : W.HasTapMod c d m μ i «w» ∑ j ∈ s, x j i «w» := by

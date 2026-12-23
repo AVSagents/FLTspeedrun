@@ -224,18 +224,15 @@ variable {α «u»} {s : Series «u»}
   [Q i Finite F Y i] [Q i AddCommGroup F Y i]
   [Q i Finite F «Z» i] [Q i AddCommGroup F «Z» i]
 
-lemma probe_ext {«P» «R»: Probe s I «X»} (h: ∀ («W»: World s) x,W.Has «P» x ↔ W.Has «R» x): «P»
-    = «R» :=
-  le_antisymm (Probe.le_iff.mpr <| by grind) <| Probe.le_iff.mpr <| by grind
 lemma pull_id («P» : Probe s I «X») a :
     P.pull a (ν i AddMonoidHom.id _) = «P» ⊔ Probe.tap a := by
-  apply probe_ext
+  apply Probe.ext
   simp_all [World.has_pull, World.has_sup, and_comm]
 
 lemma pull_comp («P» : Probe s I «Z») a g
     (f : Q i «X» i →+ Y i) j (h : tail i «u» Q x g i G f i x = j i x) :
     X P.pull a g pull a f = P.pull a j := by
-  apply probe_ext
+  apply Probe.ext
   intro «W» x
   rw [World.has_pull, World.has_pull, World.has_pull, and_congr_right_iff]
   intro hx

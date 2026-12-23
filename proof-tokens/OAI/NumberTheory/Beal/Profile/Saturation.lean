@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.Profile.ProductUnary
 import OAI.NumberTheory.ABC.Witt.Shape
@@ -21,7 +22,7 @@ lemma has_low_congr (hf : Radial a f) {c} (hc : Score «L» c d) (he : Low a d f
   rw [← sub_add_cancel y x]
   apply World.Has.add _ hx
   apply (World.has_pull.mp
-    <| V hy.sub w hx.mono tap_le_raster hf post_tap _ |>.mono <| raster_pull hf le_rfl hc ▸
+    <| V hy.sub w hx.mono tap_le_raster hf post_tapSeq _ |>.mono <| raster_pull hf le_rfl hc ▸
       raster_le_tap W radial_bend hf le_rfl hc.nonneg
       μ _ hr max_le le_rfl <| sub_le_comm.mpr <| le_div_iff₀' hr |>.mpr <| he _ hr).2.congr
   exact hd.mono μ _ hi funext ν «w» Function.invFun_eq <| hi «w» |>.imp μ _ h h.symm
@@ -29,8 +30,6 @@ lemma has_low_congr (hf : Radial a f) {c} (hc : Score «L» c d) (he : Low a d f
 /-! ### Truncation lifts -/
 
 variable {n}
-local instance : Fact <| Nat.Prime «p» := .«mk» p.prop
-
 
 lemma raster_pull_final : Radial a f → (L.raster I G W.shape «p» u n a f).pull F up a
     (k W.final) =
@@ -90,7 +89,7 @@ theorem has_raster_frob (hf : Radial a f) (he : Low a (-Real.log F L.av p.val) f
   simp only [Nat.cast_one, div_one] at h
   apply has_low_congr hf ⟨natCast_mem .., by rw [neg_neg, Real.exp_log L.av_p_pos]⟩ he
     (World.has_pull.mp <| hy.mono h).2
-        <| V hx.mono w tap_le_raster hf.dilate ht post_tap μ _ x x ^ («p» ^ n: ℕ)
+        <| V hx.mono w tap_le_raster hf.dilate ht post_tapSeq μ _ x x ^ («p» ^ n: ℕ)
   simp [red_natCast, Eventually.of_forall, W.ghost_dvd]
 end OAI.NumberTheory.Beal.LocalModel.H
 
@@ -136,7 +135,6 @@ structure Margin («L» : LocalModel «B» «p») q (l : «F» → «B») («k»
   low : «k» ≤ -Real.log F L.av p.val
   dvd : E c Score «L» c «k» ∧
     tail i F U «B» R x n L.red i c ∣ code «L» l i x - code «L» l i x ^ q ^ n
-
 
 variable [Bose] {I : Sector} {«k» A D a b t : ℝ} {s : Set ℝ}
 def Cover (q : ℕ) (s : Set ℝ) (A : ℝ)  := Q r A ≤ r → E n r / q ^ n ∈ s
@@ -250,7 +248,6 @@ lemma step (ha : Z a) (hab : a < b) (hb : b ≤ t) (hd : D * C b a ≤ «k») :
   rw [raster_defect F radial_line hr <| radial <| isBand_Icc hA _, Asymptotic.const_le]
   apply line_cost <;> assumption
 
-
 lemma finite_bound (ht : OVal t) :
     T(t).UB ΣK S <| ΣK C <| B ΣK fee ΣK tail * t := by
   obtain ⟨n, hn⟩ := exists_lt_nsmul hk.pos _
@@ -266,7 +263,7 @@ lemma finite_bound (ht : OVal t) :
   | zero =>
     simp
     intro
-    apply Read.ub_zero
+    apply Read.le_iff_ub_zero.mp
     simp
   | succ m ih =>
     intro hb
@@ -286,7 +283,8 @@ theorem bound: Labels «L» q l → (E m q = p.val ^ m) → IsBand s → OVal A 
   by
   intro hl hq hs hA h
   rcases le_or_gt t 0 with ht | ht
-  simpa [max_eq_left ht] using Read.ub_zero <| (names «W» x hx World.sees_tap.mpr ⟨hx.assigns,
+  simpa [max_eq_left ht] using Read.le_iff_ub_zero.mp <|
+      (names «W» x hx World.sees_tap.mpr ⟨hx.assigns,
     hx.assigns.zero.cool <| by simpa⟩ : T(t) ≤ G Probe.read (L.raster I Shape.id 0 <| rise 0 t s) K)
   rw [max_eq_right ht.le]
   obtain ⟨«k», hk⟩ : E «k» Margin «L» q l «k»

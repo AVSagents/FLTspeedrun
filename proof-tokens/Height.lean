@@ -14,10 +14,8 @@ lemma expense_two : expense ≤ 2.283 := by
   norm_num [expense, budget, q]
   grind [log_two_lt_d9]
 
-
 variable {U «V» m}
 def «ν» : Nat.Primes → ℕ → ℝ := μ p U U.factorization p.val
-
 
 lemma ν_min p : OVal U → OVal «V» → U.Coprime «V» → min G «ν» p U G «ν» p «V» = 0 := by
   intro hu hv h

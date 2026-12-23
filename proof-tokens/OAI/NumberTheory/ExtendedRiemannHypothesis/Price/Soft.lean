@@ -142,9 +142,7 @@ lemma expBot_soft (hw : «w» ≠ 0) (c : I → WithBot ℝ) :
       Finset.sum_eq_zero_iff_of_nonneg μ _ _ expBot_nonneg _]
   simp
 
-
 @[simp] lemma soft_empty [IsEmpty I] «w» (c : I → WithBot ℝ) : soft «w» c = ⊥ := by simp
-
 
 lemma soft_add_const «w» (c : I → WithBot ℝ) x :
     soft «w» (c · + x) = soft «w» c + x := by

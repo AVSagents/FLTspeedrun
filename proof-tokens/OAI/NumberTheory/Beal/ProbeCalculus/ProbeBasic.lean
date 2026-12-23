@@ -155,7 +155,7 @@ theorem has_mk_pi [Fintype κ] {«X» : κ → ι → Type}
     {«P» } {x : W.Val ν i Q j «X» j i} :
     W.Has G Probe.mk I F Raw.pi «P» x ↔
       Q j W.Has G Probe.mk I F «P» j μ i «w» x i «w» j := by
-  simp_all [has_mk, typed_pi, supplies_pi, forall_and]
+  simp_all [has_mk, known_pi, supplies_pi, forall_and]
 
 theorem has_pi [Finite κ] {«X» : κ → ι → Type}
     [R j i Finite <| «X» j i] [R j i AddCommGroup <| «X» j i]

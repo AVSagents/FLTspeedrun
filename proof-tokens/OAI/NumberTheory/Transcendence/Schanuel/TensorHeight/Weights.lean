@@ -102,7 +102,6 @@ theorem stock (hd : OVal δ) :
   refine receipt _ F fs.union fu B.allpowers W B.mono t Set.subset_union_left le_rfl hm J
   exact B.mono «k» Set.subset_union_right le_rfl
 
-
 /-- Cash a funded ticket using a single finite alphabet (uniform as
 power varies), with small overhead rate. -/
 theorem redeem (r : Raw ..) {c ε } : OVal c → OVal ε → a + ε/2 + c + 2 * bits r.X ≤ 0 → ∃ «B» :

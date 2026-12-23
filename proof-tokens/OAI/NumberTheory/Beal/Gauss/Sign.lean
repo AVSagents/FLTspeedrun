@@ -216,7 +216,6 @@ theorem pow_opp m n : m ≠ n → ∃ z : ℂ, ‖z‖ = 1 ∧ z ^ m = -z ^ n :=
   rw [← norm_pow, e]; simp
   rw [← Nat.sub_add_cancel h'.le, pow_add, e, neg_one_mul]
 
-
 theorem cauchy_aux [Fintype «X»] r d s (hd : d ∈ s)
     «C» (a : («ν» →₀ ℕ) → «X» → ℂ)
     (h : Q z (Q j ‖z j‖ = Real.exp F r j) →
@@ -291,7 +290,6 @@ theorem anorm_tpi {«J» } [Fintype «J»] [DecidableEq «J»] σ
 def PolyArch i («P» : «X» → MvPolynomial «ν» A) (r : (K →+* ℂ) → «ν» → ℝ) («M» : (K →+* ℂ) → ℝ) :=
   R σ z (Q j ‖z j‖ = Real.exp G r F σ.comp i j) →
     anorm σ z «P» ≤ Real.exp w «M» σ.comp i
-
 
 end
 
@@ -398,7 +396,6 @@ theorem bdd_real «T» v t :
     Mean.Bdd fun s : S.Ω v t => S.lab s |>.price.real L «T» := by
   obtain ⟨_,_,_,hc⟩ := hs.regular ..
   exact Mean.bdd_of_continuous <| hc ..
-
 
 theorem bounded_poly [Finite «ν»] : Bounded «S» <| S.polyProf L «P» :=
   names v t _ hs.bdd_real ..

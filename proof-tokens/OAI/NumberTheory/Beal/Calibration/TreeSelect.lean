@@ -147,7 +147,6 @@ theorem pure_charge htu («V» : Act.pure s U t |>.Vol <| -2 * log D) : V.pred =
   intro hp
   simp only [target, markers, Move.charge, Move.pure, ite_true, Act.pure_h_sum, hp]
 
-
 theorem pureBare (h : Sharp «S» «C» D g ε base)
     (hl : base + target «S» U t ≤ S.cost «C» G S.pureTest U t + 5 * cap ε 7) htu
     («V» : Act.pure s U t |>.Vol <| -2 * log D) : V.pred = C U t * finrank ℚ K * s.j →
@@ -159,7 +158,6 @@ theorem pureBare (h : Sharp «S» «C» D g ε base)
   rw [pure_charge _ «V» hp] at hh
   change S.cost «C» F S.taps Res .pure ≤ _ at hh
   linear_combination hh + hl + hg
-
 
 end Algebra
 
@@ -314,7 +312,6 @@ lemma band_apart : (band s g l).hi ≤ (band s g t).lo := by
   rw [s.band.len_eq] at h
   linear_combination h + separation  ht
 
-
 end Estimates
 
 variable {r : Run s «C» D g ε} {x : Node K A «J»}
@@ -424,7 +421,6 @@ theorem Chosen.sharp (hx : r.Chosen l x) : Sharp G r.snap l x «C» D g ε <| r.
     apply add_le_add le_rfl
     rates [r.bounds.letters, r.bounds.band_len, s.band.len_pos, r.bounds.degree]
 
-
 theorem exists_sharp : Run s «C» D g ε → ∃ (q : ℕ) (A : Type) (_ : Fintype A) (_ : Nonempty A)
       («S» : State s q A) (base : ℝ), Sharp «S» «C» D g ε base := by
   have auxLemma (s : ℕ → Set ℝ) b τ n (h₀ : ∃ x ∈ s 0, b ≤ x)
@@ -447,7 +443,6 @@ theorem exists_sharp : Run s «C» D g ε → ∃ (q : ℕ) (A : Type) (_ : Fint
 end Run
 
 open Filter
-
 
 theorem selection [IsGalois ℚ K] s : Width.API C.cost → (tail g atTop SweepUpper K g C.cost) →
     Selection s «C» :=

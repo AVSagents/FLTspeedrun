@@ -399,7 +399,6 @@ def Interp (t : ℝ) (R₀ R₁ Rm : Read L A)  :=
 
 variable {x}
 
-
 theorem Interp.eval : Interp t R₀ R₁ Rm → t ∈ Set.Icc 0 1 → Γ.Assigns A x → Γ.eval Rm x ≤
     C 1 t • Γ.eval R₀ x + t • Γ.eval R₁ x :=
   by
@@ -429,7 +428,6 @@ theorem Blend.interp : Blend t R₀ R₁ Rm → Interp t R₀ R₁ Rm := by
 theorem blend_refl t («R» : Read L A) : Nonempty <| Blend t «R» «R» «R» := .intro ⟨R.rep, _, _,
   R.rep.P.valid, R.rep.P.valid, mk_rep _ |>.symm, mk_rep _ |>.symm,
     mk_rep _ |>.symm, .of_forall k .refl _, mix_eq .. |>.symm⟩
-
 
 section
 variable (h : Interp t R₀ R₁ Rm) (ht : t ∈ Set.Icc 0 1)

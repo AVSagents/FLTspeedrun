@@ -53,7 +53,6 @@ def derivation {p } («P» : Prism p K) : Jet p.val where
     rw [show ((x*y:):ℂ_[p]) = _ from map_mul Res algebraMap x y]
     simpa using! P.D_mul x y
 
-
 theorem exists_clearing s v («P» : Prism v.resPrime K) :
     Nonempty <| Clearing s v «P» := by
   have auxLemma' {p } («P» : Prism p K) {t } (ht : P.isTeich t)
@@ -132,7 +131,7 @@ theorem exists_clearing s v («P» : Prism v.resPrime K) :
   · intro i
     rw [P.teich_w tz i (0,σ)]
     simp only [Prism.w, P.ev_teich _ _ _ hy', pow_zero, div_one, «Z»]
-  · refine auxLemma' _ G P.teich_mul tz Res P.isTeich_teich σ J
+  · refine auxLemma' _ G mul_mem tz Res P.isTeich_teich σ J
     rw [map_mul, ez, P.ev_teich _ _ _ hx']
     exact sm hx
   · refine auxLemma' _ Res P.isTeich_teich σ J
@@ -160,7 +159,6 @@ instance ample_neBot p : ample p |>.NeBot :=
 variable {I}
 abbrev Budget.alphabet {p } (b : Budget p) (K : Type) [Field K] := ModO K <| p.val ^ b.n
 
-
 /-! ## One band per place
 
 The width ratio is at most two. Thus even at the prime two the whole band
@@ -170,7 +168,6 @@ can incur contact loss. -/
 namespace Marker
 def group (s : Input K) (i : s.Rows)  :=
   Finset.univ.filter (s.slot · = i)
-
 
 section
 variable (s : Input K) («P» : Prism v.resPrime K)

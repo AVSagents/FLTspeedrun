@@ -6,7 +6,6 @@ variable {A : Type*} [CommMonoid A] [SemilatticeSup A]
 class SupDistrib A [CommMonoid A] [SemilatticeSup A]  where
   sup_mul (a b c : A) : (a ⊔ b) * c = a * c ⊔ b * c
 
-
 /-- A compatible preorder extending the order from the join operation, with bottom 1. -/
 structure Compatible («R» : A → A → Prop)  where
   of_le {x y} : x ≤ y → «R» x y
@@ -49,7 +48,6 @@ lemma pow_mono x {m n } (h : m ≤ n) : «R» (x ^ m) <| x ^ n := by
   obtain ⟨«k», rfl⟩ := Nat.exists_eq_add_of_le h
   rw [pow_add]
   exact hR.le_mul_right ..
-
 
 lemma powers_of_catalytic : IsPowerUnit «R» «u» → catalytic «R» x y → E «k» Q n «R» (x ^ n) <| y ^ n
     * «u» ^ «k» :=
@@ -131,10 +129,8 @@ lemma Compatible.relax [SupDistrib A] (hR : Compatible «R») {I : Type*}
   apply hR.sup_le <| hR.mul hi <| hl j
   simpa  [mul_comm, mul_left_comm] using hR.mul hj <| hl i
 
-
 /-- Impose comparison `a ≤ b`. -/
 def impose («R» : A → A → Prop) (a b x y : A)  := E n «R» (x * b ^ n) <| y * (a ⊔ b) ^ n
-
 
 section Impose
 variable [SupDistrib A]
@@ -245,7 +241,6 @@ lemma le_of_amortized {x y } (c : ℝ) (h : ∀ n : ℕ, OVal n → n * x ≤ n 
   grind
   grind
 
-
 namespace TotalOrder
 variable (hR : TotalOrder «R») (hu : IsPowerUnit «R» «u») (hn : ¬ «R» «u» 1)
 include hR
@@ -264,9 +259,7 @@ lemma bracket (hu : IsPowerUnit «R» «u») x : E m «R» («u» ^ m) x ∧ «R
 
 include hn
 
-
 include hu
-
 
 lemma normalize : E v IsPrice «R» v ∧ v «u» = 1 := by
   have auxLemma x : ∃ p : ℝ, ∀ n : ℕ, OVal n → ∀ m : ℕ,
@@ -346,7 +339,6 @@ lemma Compatible.weak_separate : Compatible «R» → IsPowerUnit «R» «u» �
     exact hn <| hs.trans W hRS _ _ hm <| hs.trans g <| hs.one_le _
   use v, hv.weaken hRS, hvu, hv.mono <| hs.total .. |>.resolve_left hn
 
-
 /-- Tropical comparison principle. -/
 theorem Compatible.iterates (hR : Compatible «R») (hu : IsPowerUnit «R» «u»)
     (h : Q v IsPrice «R» v → v x ≤ v y) m :
@@ -390,7 +382,6 @@ lemma Constraints.pow_upper (hC : Constraints L U) (h : U x p) (n : ℕ) : U (x 
   induction n with
   | zero => simpa using hC.upper hC.one
   | succ n ih => rw [pow_succ, Nat.cast_succ, add_mul, one_mul]; exact hC.mul_upper ih h
-
 
 /-- Tropical price extension principle. -/
 theorem Compatible.extend [SupDistrib A] : Compatible «R» → IsPowerUnit «R» «u» → U «u» c →

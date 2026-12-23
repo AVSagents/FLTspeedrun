@@ -182,15 +182,12 @@ lemma view_cap_zero : Window 0 f → (Z.view c «S» 0 f).«cap» 0 =
   intro hf
   rw [view, up_zero, Probe.cap_focus _ _ c.le, win_cap_zero hf]
 
-@[simp] lemma _root_.OAI.NumberTheory.Beal.Profile.Shape.card_id : Nat.card Shape.id.D = 1 := by
-  simp
-
 section
 variable (D : Band)
 lemma win_cap_up :
     (Z.win I .id a <| D.up a t).«cap» F up a =
       Asymptotic.const Z.U M M I.mass D.len C G max a t a := by
-  rw [win_cap <| D.window_up .., D.integral_up, Shape.card_id, Nat.cast_one, one_mul, mul_assoc]
+  rw [win_cap <| D.window_up .., D.integral_up, Nat.card_unique, Nat.cast_one, one_mul, mul_assoc]
 
 lemma view_cap_up :
     (Z.view c .id a <| D.up a t).«cap» F up a =
@@ -222,9 +219,9 @@ lemma realizes_hinge (hs : OVal s)
   simp
   apply Read.realizes_pack (b := μ i «k» Leg.power (Z.lab i |>.series.lab «k»)
       («u» i * x _ ·) |>.atSite _)
-  filter_upwards [hu, Z.eventually_iff.mp hx] with i hu hx
+  filter_upwards [hu, eventually_tensor.mp hx] with i hu hx
   exact Z.lab i |>.bose.realizes_read_ask hx hu X div_pos hs F Z.b_pos i le
-  filter_upwards [Z.eventually_iff.mp hx] with i hx
+  filter_upwards [eventually_tensor.mp hx] with i hx
   filter_upwards [hx]
   tauto
 end OAI.NumberTheory.Beal.ScaledModel

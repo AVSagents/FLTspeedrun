@@ -20,7 +20,6 @@ theorem two_pow_mul_err_add m n : eK m * err B m n = err n := by
   rfl
   norm_num
 
-
 namespace Near
 variable {ε δ x y z}
 theorem of_abs : |x - y| ≤ ε → Near ε x y := by
@@ -96,7 +95,6 @@ theorem prod_two_zpow s (e : I → ℤ) : ∏ i ∈ s, T 2 ℝ ^ e i = 2 ^ ∑ i
   | insert i s hi ih =>
     rw [prod_insert hi, ih, sum_insert hi, zpow_add₀ <| by norm_num]
 
-
 omit [Fintype I] in
 theorem abs_sum_le_two_zpow {s } {f : I → ℝ} {e }
     (h : Local i s |f i| ≤ eK e) {b : ℕ} (hc : s.card ≤ eK b) {m : ℤ} : b + e ≤ m → |∑ i ∈ s, f i|
@@ -125,7 +123,6 @@ theorem abs_mul_le_two {x y : ℝ} {a b c : ℤ} : |x| ≤ eK a → |y| ≤ eK b
 theorem abs_two_zpow_le (a : ℤ) : |(2:ℝ) ^ a| ≤ eK a :=
   V abs_of_nonneg G zpow_nonneg (by norm_num) _ le
 
-
 /-- Keep an expansion term if the input exponent wasn't too deep, not too many
 factors are low, and the final exponent is nonpositive. -/
 def Clip («B» L «w» N : ℕ) (d : ℤ) (e : I → ℤ)  :=
@@ -153,7 +150,6 @@ theorem Clip.high_bound {«B» L «w» N d } {e : I → ℤ} : Clip «B» L «w�
   apply le_of_mul_le_mul_left _ <| show OVal 2* T L ℤ *«w» by positivity
   linarith [h.1, h.2.2]
 
-
 theorem Near.omit_pos {d : ℤ} (hd : OVal d) (v : ℤ) : Near 0 M eK d v 0 := by
   obtain ⟨n,hn⟩ : ∃ n : ℕ, d = u n := ⟨d - 1 |>.toNat, by omega⟩
   use eK n * v
@@ -167,7 +163,6 @@ theorem Near.omit_pos_sum s (e v : I → ℤ) :
   nth_rw 1 [(by simp : T 0 ℝ = ∑ _i ∈ s, 0)]
   apply Near.sum
   grind [Near.refl, Near.omit_pos]
-
 
 theorem factor_bounds («B» «C» L «w»: ℕ) (hB: OVal «B») (hL: 8*«B»*B «C» 2 ≤ L) (e v: I →
     ℤ) x: |x| ≤ eK M «C» «w» → (Q j |v j| ≤ eK M «C» «w») → Fintype.card I ≤ eK M «C» «w» → x

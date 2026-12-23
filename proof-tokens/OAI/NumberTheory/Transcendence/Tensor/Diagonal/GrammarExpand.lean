@@ -210,7 +210,6 @@ theorem mass_le (g : d.W.V → ℕ) {«k» } (h : Q v g v ≤ «k») :
   exact Nat.mul_le_mul_right _ d.small
 end
 
-
 theorem cooled_bounds (h : Ready U «w» «Z» n) d
     (hf : OVal d.terms ∨ E v OVal U.heat F d.row v) :
     p.AltBounds «w» <| cooled p d where
@@ -313,7 +312,6 @@ end
 
 def CanPatch «w» := Patch.CanExpand p.K p.M p.L p.H <| patchBits «w»
 
-
 /-- Conditions relating an old deck, its catalog, and the gate. -/
 structure Correct «w» «Z» n «G» (A : U.Catalog _)  where
   ready : Ready U «w» «Z» n
@@ -356,7 +354,6 @@ variable {p «G»} {A : U.Catalog F Extended D}
     (h : p.Correct «w» «Z» n «G» A)
 include h
 
-
 omit h in
 theorem full_records {«E» } {L : Deck b «E»} {t m «k» } : Nat.card L.R ≤ m → (Q r L.heat r ≤ t →
     Nat.card V L.rule r state ≤ «k») → Nat.card {r // L.full.heat r ≤ t} ≤ m*«k» :=
@@ -370,7 +367,6 @@ theorem full_records {«E» } {L : Deck b «E»} {t m «k» } : Nat.card L.R ≤
   exact card_semidirect
     (Nat.card_le_card_of_injective _ Subtype.val_injective |>.trans hc)
     ν r hs _ r.2
-
 
 theorem charge_bound (hz : p.buffer «w» ≤ «Z») d (i : A.J d) f :
     |A.charge d i f| ≤ B p.K 2*«Z» := by

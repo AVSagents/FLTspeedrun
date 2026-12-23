@@ -37,7 +37,6 @@ lemma measurable_roof : Measurable <| roof h s := by
 /-- Weight on an active line. -/
 def load (j : «J») (r : ℝ)  := if roof h s r = h j - s j / r then r⁻¹ else 0
 
-
 lemma load_nonneg j {r } : OVal r → Z load h s j r := by
   intro hr
   unfold load
@@ -72,7 +71,6 @@ lemma roof_lip j t «u» {r}: OVal r → |roof h B s G Pi.single j t r - roof h 
   apply abs_max_sub_max_le_abs .. |>.trans
   rw [abs_sub_comm, sub_sub_sub_cancel_left, ← sub_div, add_sub_add_left_eq_sub,
     abs_div, abs_of_pos hr]
-
 
 /-- Exposure derivative, integrated against logarithmic measure. -/
 lemma exposure (hh: Function.Injective h) j: OVal h j → OVal s j → Integrable W load h s j logHaar ∧

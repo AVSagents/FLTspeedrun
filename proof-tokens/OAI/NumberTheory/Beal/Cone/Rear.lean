@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Beal.Gauss.PriceAt
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.Cone.Convexity
 
@@ -32,17 +33,11 @@ theorem neg_smul («S» : Finset Plane) (r : ℝ) :
     (S.image (r • ·)).image (-·) = (S.image (-·)).image (r • ·) := by
   simp  [Finset.image_image, Function.comp_def, smul_neg]
 
-theorem width_smul : Z r → S.Nonempty → Flat.width (S.image (r • ·)) = r * Flat.width «S» := by
-  intro hr hs
-  rw [width_eq_integral_add,width_eq_integral_add,neg_smul,
-    funext <| top_smul hr hs,funext <| top_smul hr <| hs.image _,
-    integral_const_mul,integral_const_mul,mul_add]
-
 theorem width_zero_tail : Z r → Flat.width G insert 0 G «tail» I r = r * Flat.width
     G insert 0 I.rear :=
   by
   intro hr
-  simpa [«tail»] using width_smul hr <| Finset.insert_nonempty 0 I.rear
+  simpa [«tail»] using width_scale (insert 0 I.rear) hr
 
 theorem width_mono : S.Nonempty → «S» ⊆ «T» → Flat.width «S» ≤ Flat.width «T» := by
   intro hs h
@@ -114,7 +109,6 @@ theorem width_tail_union : Z r → I ≤ «J» → Flat.width («tail» I r ∪ 
   exact max_eq_left G mul_le_mul_of_nonneg_left (by grind [aux s]) hr
 
 /-! ### Width increment -/
-
 
 theorem top_limit {«B» } (hs : S.Nonempty) (ht : T.Nonempty)
     (hb : B.Nonempty) {«W» } (hw : MeasurableSet «W»)

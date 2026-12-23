@@ -59,7 +59,6 @@ theorem card_Icc {a b : ℤ} : a ≤ b → Nat.card G Set.Icc a b = u C b T a �
   rw [← Finset.coe_Icc, Nat.card_coe_set_eq, show u C b a = u b - T a ℝ by ring]
   exact_mod_cast Int.card_Icc_of_le a b <| by omega
 
-
 omit [Finite «S»] in
 theorem log_card_Box [Fintype «J»] [Fintype «S»] r :
     log F Nat.card G Box «S» r = ∑ «k» : «J» × «S», log u (2 * ⌊exp <| r «k».1⌋) := by
@@ -125,7 +124,6 @@ theorem log_widen {r ℓ } : Z r → Z ℓ → log u M 2 (exp r + exp B r ℓ) �
   have h₃ := mul_le_mul_of_nonneg_right (by linarith : exp _ ≤ 2 * ⌊exp _⌋ + 1) (exp_pos <| -ℓ).le
   grind [exp_add, add_neg_cancel_right]
 
-
 open Filter
 theorem eventually_injOn_modO [NumberField K] {s : Set <| 𝓞 K} : s.Finite →
     tail m atTop Set.InjOn F modO m s :=
@@ -153,7 +151,6 @@ open Cone Filter NumberField Real
 section
 open MeasureTheory
 variable {I «J» : Sector} {H s D}
-
 
 theorem base_line (hle : «J» ≤ I) (hside : J.lo = I.lo ∨ J.hi = I.hi)
     (hD : I.hi - I.lo ≤ D) {«w» } : OVal «w» → ∃ (a : Plane) («Q» : Sector), Q.hi - Q.lo = «w» ∧
@@ -262,7 +259,7 @@ theorem ub_of_le {r s : Read L k A}
       W.Sees s (μ i «w» f <| y i «w») → W.Sees r μ i «w» f <| y i «w») :
     r.UB s <| Asymptotic.const «u» δ := by
   rw [← zero_add <| Asymptotic.const ..]
-  refine h.ub <| Read.ub_zero <| Read.le_iff.mpr μ «W» y J
+  refine h.ub <| Read.le_iff_ub_zero.mp <| Read.le_iff.mpr μ «W» y J
   rw [h.sees_sup, h.sees]
   exact fun mk hs he => mk he.assigns hle «W» y he hs
 end
@@ -320,7 +317,6 @@ theorem fee_tendsto n H D «R» : Tendsto («fee» n H D «R») atTop <| nhds 0 
   unfold «fee»
   simpa using (Real.tendsto_exp_atBot.comp <| tendsto_neg_atTop_atBot.atBot_div_const <| by
     norm_num).const_mul _
-
 
 theorem fee_bound {n H D «R» ℓ «w» v x y } : Z n → Z H → Z D → Z «R» → Z ℓ → Z «w» → Z y →
     «w» ≤ H*B 1 M F exp cap ℓ 2 D → («w» ≤ v+H*(exp <| ℓ/2)⁻¹) → y ≤ n*B B «R» M 2 ℓ 2 → x ≤ y+n *
@@ -495,7 +491,6 @@ theorem tile_bound L (b : Module.Basis «S» ℤ _)
     F ha.zero.map _
       hat <| by simp).congr <| .of_forall k funext k J
   simp [v, z, ← add_assoc]
-
 
 /-- Add an independent tile to a fixed integral signal and exact-tap the sum on
 a subsector. This costs at most the price of tapping the tile alone, plus

@@ -31,7 +31,6 @@ theorem mgf_point {x y } : |x| ≤ g.r 1 → |y| ≤ g.r 1 → exp M F g.r (-520
   apply (abs_le.mp <| abs_exp_sub_one_sub_id_le  <| by rates).2.trans
   rates
 
-
 omit [Nonempty A] in
 theorem mgf_tail {f : A → ℝ} : l ≤ g.r 10000 → mgf g f ≤ exp M l F g.r (-10100) → 𝔼 i, max
     (𝔼 j, f j - g.r 6000 - f i) 0 ≤ g.r (-9000000) :=

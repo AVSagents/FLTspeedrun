@@ -45,7 +45,6 @@ def onSites (f : «R» → «S») : FlexPrice «R» v where
   val_smul L c «T» := p.val_smul ..
   mono_kernel hk hi he := p.mono_kernel (by rw [← Layout.map_prod]; exact hk.map f) hi he
 
-
 end FlexPrice
 
 namespace Envelope
@@ -119,7 +118,6 @@ lemma wireBal_nonpos a b p : C.wireBal «X» a b p ≤ 0 :=
   Finset.sum_nonpos μ _ _ mul_nonpos_of_nonneg_of_nonpos
     V Arith.Place.weight_pos _ le <| C.wire_nonpos ..
 
-
 lemma wire_chain a d p n :
     C.wireBal «X» a (a + n • d) p ≤
       ∑ i : Fin n, C.wireBal «X» a B a d G C.shift (i.val • d) p := by
@@ -159,7 +157,6 @@ lemma wire_chain a d p n :
       push_cast
       rw [add_mul, one_mul]) p |>.trans <| add_le_add ih <| le_of_eq J
     simp [C.balance_shift, Layout.wire, he]
-
 
 /-- Win on a test while simultaneously attaining wire prices. -/
 theorem exists_wire_tight {Y } [Finite Y] L

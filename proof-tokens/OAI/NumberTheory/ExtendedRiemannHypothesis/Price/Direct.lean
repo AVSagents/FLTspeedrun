@@ -125,7 +125,6 @@ lemma Crude.fold_of_shared {p: FlexPrice «S» v}: p.Crude s → s.Nonempty → 
   exact p.sum_pull hs hLn ν g word_pull L «T» <| Classical.choice hn |>.property.trans
     g.property.symm
 
-
 /-- Lower bound on direct sums, from the corresponding lower bound on
 shared labels. -/
 lemma le_block_of_shared (hs : s.Nonempty) (hw : Z «w»)

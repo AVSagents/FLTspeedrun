@@ -63,7 +63,6 @@ structure Orthogonal (v : AbsoluteValue A ℝ) «u»
   dom (D : Finset _) (a : D → A) (d : D)
       c : c < Real.exp G wt d «w» * v F a d → tail i «u» c < v (S t mon t.val F x i * a t)
 
-
 end
 
 section
@@ -71,7 +70,6 @@ open Filter Topology Matrix
 variable {A : Type} [Field A] {v : AbsoluteValue A ℝ}
 section
 variable {D : Type} [Fintype D] [DecidableEq D]
-
 
 theorem matrix {«S» : Set _} {r : D → ℝ} (hr : Q d OVal r d)
     {«C» } (hb : Local x «S» Q d v F x d ≤ «C»)
@@ -213,7 +211,6 @@ theorem model_fraction {I «R» : Type} [CommRing «R»] [IsDomain «R»]
 
 open MvPolynomial
 section
-
 
 theorem poly_lower «w» (f : A → ℝ) {«P» } : «P» ≠ 0 → E b OVal b ∧ ∀ {v } (_h : Q c v c ≤ f c)
       {I } {«u» : Ultrafilter I} {x : I → «ν» → A}, Orthogonal v «u» x «w» →
@@ -382,7 +379,6 @@ theorem extending : Extending T arena G Arena A «B» := by
     simp  [Function.comp_apply, a, arena_eval, hi, eval_rename]
 end
 
-
 end
 
 open Cone OAI.NumberTheory.Transcendence.Arith Filter Topology
@@ -436,9 +432,7 @@ theorem torus_bound «P» :
   apply le_trans _ <| hM σ |>.trans <| Real.exp_le_exp.mpr <| hc mk _ rfl
   simp [mon, Finsupp.prod, norm_prod, hz]
 
-
 variable [Costs]
-
 
 theorem valid (hs : Core «S») : S.Valid where
   hom := hs.cold_hom

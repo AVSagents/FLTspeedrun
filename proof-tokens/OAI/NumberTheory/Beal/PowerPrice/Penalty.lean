@@ -54,7 +54,6 @@ lemma G_limit {m } (hm : OVal m) α :
   rw [log_mul hm.ne' <| by positivity, log_exp]
   ring
 
-
 lemma expect_pen_le (hr : OVal r) (hb : OVal b) {n } d i :
     𝔼 «k» : WeakComposition n d, pen r b F k.val i ≤ «G» r (1/b, d/n/b) := by
   have auxLemma {r b } (hr : OVal r) (hb : OVal b) «k» :

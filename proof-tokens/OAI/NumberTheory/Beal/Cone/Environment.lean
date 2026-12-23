@@ -78,7 +78,6 @@ def atom (I : Sector) «X» : Env «X» where
   rel «J» x x' := I ≤ «J» → x = x'
   valid := mk _ funext k funext k funext k propext Rows.atom_rel
 
-instance : Inhabited <| Env «X» := ⟨atom default «X»⟩
 @[simp] theorem atom_rel {x x' } : X atom I «X» rel «J» x x' ↔ I ≤ «J» → x = x' := Iff.rfl
 def prod (A : Env «X») («B» : Env Y) : Env <| «X» × Y where
   rel I x x' := A.rel I x.1 x'.1 ∧ B.rel I x.2 x'.2
@@ -110,7 +109,6 @@ def IsIso (f : «X» ≃ Y)  :=
   ∀ I x x', A.rel I x x' ↔ B.rel I F f x F f x'
 end
 
-
 variable {A : Env «X»} {«B» : Env Y} {«C»}
   {f : «X» → Y} {g : Y → «Z»} {x x'}
 @[simp] theorem rel_refl : A.rel I x x :=
@@ -118,7 +116,6 @@ variable {A : Env «X»} {«B» : Env Y} {«C»}
   obtain ⟨«R»,rfl⟩ := A.rows_exists
   use names _ _ _ rfl, names h i hi h i hi |>.symm, fun h «k» i hi => h i hi |>.trans <| «k» i hi :
       Equivalence <| A.rel I).refl x
-
 
 theorem typed_exists (A : Env «X») : E I A.Typed I id := by
   obtain ⟨«R»,rfl⟩ := A.rows_exists

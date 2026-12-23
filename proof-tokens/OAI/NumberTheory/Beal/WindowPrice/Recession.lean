@@ -243,7 +243,6 @@ end Test
 
 variable [Finite «X»] [Nonempty «X»] {x y z : Test K A} {a s : ℝ}
 
-
 namespace TestPrice.At
 variable [Profiles] {b : TestPrice K} (hb : b.At v κ)
 include hb
@@ -287,9 +286,7 @@ theorem C_scale_nonneg (ha : Z a) (x : Test K A) : P.C.cost F x.scale a = a * P.
   rw [x.read_scale_zero, Test.read_zero]
   exact P.C_scale h x
 
-
 variable (v)
-
 
   (hκ : OVal κ)
 include hκ

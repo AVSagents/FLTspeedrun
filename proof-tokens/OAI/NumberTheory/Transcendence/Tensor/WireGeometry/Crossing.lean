@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Transcendence.Tensor.Flat.Profile
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Transcendence.Tensor.WireGeometry.Defs
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Split
@@ -81,13 +82,8 @@ theorem nonempty_of_bits_eq {x } {n : ℕ} : OVal n → OVal x → bits «X» = 
   rw [bits_subsingleton] at he
   exact (mul_pos hx <| by positivity).ne he
 
-
 open OAI.NumberTheory.ExtendedRiemannHypothesis
 variable {«S»} [DecidableEq «S»] {Ω : Finset «S» → ℝ} («P» : Price Ω F trivAV K)
-lemma log_pos : OVal Real.log 2 := by positivity
-lemma log_card A : Real.log F Nat.card A = bits A * Real.log 2 := by
-  rw [bits, Real.logb, div_mul_cancel₀ _ log_pos.ne']
-
 def cost (Ω : Finset «S» → ℝ) x y z «w» p p' t «u» v :=
   t * (Ω {x,p} + Ω {y,p'}) + «u» * (Ω {z,p} + Ω {«w»,p'}) + v * Ω {p,p'}
 
@@ -122,12 +118,11 @@ lemma cut [Fintype «X»] [Fintype Y] [Fintype «R»] [Nonempty «R»]
   simp
   have hX := Price.Joint.move_wire «P» localVal (f.eval ∘ Prod.swap) x y p p'
   have hY := Price.Joint.move_wire «P» W wl x y «X» f.eval z «w» p p'
-  rw [P.val_eq_real _ hf, P.val_wire, WithBot.coe_le_coe, log_card] at col
-  rw [swap, swap, Finset.pair_comm p' y, log_card] at hX
-  rw [Finset.pair_comm p' «w», log_card] at hY
+  rw [P.val_eq_real _ hf, P.val_wire, WithBot.coe_le_coe, ← Flat.bits_log] at col
+  rw [swap, swap, Finset.pair_comm p' y, ← Flat.bits_log] at hX
+  rw [Finset.pair_comm p' «w», ← Flat.bits_log] at hY
   rw [P.val_eq_real _ hf, WithBot.coe_le_coe, cost]
   linarith
-
 
 lemma real_wire a b : P.real W wl a b Bool G «W» K Bool = Ω {a,b} * Real.log 2 := by
   simp [FlexPrice.real, wl, «W», P.val_wire]
@@ -139,8 +134,8 @@ theorem price_laws : WireLaws μ a b Ω {a,b} where
   triangle := by
     intro a b c
     have h := (abs_sub_le_iff.mp <| P.move_leg_left G .atom c Bool G «W» K Bool a b).1
-    rw [real_wire, real_wire, log_card, bits_bool] at h
-    apply le_of_mul_le_mul_right _ log_pos
+    rw [real_wire, real_wire, ← Flat.bits_log, bits_bool] at h
+    apply le_of_mul_le_mul_right _ Flat.log_two
     grind
   convex := by
     intro a b z a' b' z' t ht h h'
@@ -150,7 +145,7 @@ theorem price_laws : WireLaws μ a b Ω {a,b} where
     have hc := P.real_between W wl false true Bool G «W» K Bool
       G place a a' G place b b' G place z z' ht <| by intro i _; cases i; assumption; assumption
     rw [he, he, he, real_wire, real_wire, real_wire] at hc
-    apply le_of_mul_le_mul_right _ log_pos
+    apply le_of_mul_le_mul_right _ Flat.log_two
     grind
   crossing := fun x y z «w» t «u» δ ht hu hl hr p p' m m' => by
     obtain ⟨t',u',r,s,ht',hu',hr',hs,h⟩ := shifted K t «u» δ ht hu hl hr
@@ -184,9 +179,9 @@ theorem price_laws : WireLaws μ a b Ω {a,b} where
         h => receipt h.1 h.2.2 h.2.1) <| by simp : P.val (wl .. |>.prod <| wl ..) (g.eval ∘ rev) ≤
         P.val (wl .. |>.prod <| wl ..) g.eval).trans <| cut «P» g x y «w» z m m') _
     rw [← hw, P.val_tmul, P.val_wire, P.val_wire, ← WithBot.coe_max, ← WithBot.coe_add,
-      ← WithBot.coe_add, WithBot.coe_le_coe, ← max_mul_of_nonneg _ _ log_pos.le,
-      log_card, log_card, ← mul_assoc, ← mul_assoc, ← add_mul, ← add_mul] at hq
-    have hv := le_of_mul_le_mul_right hq log_pos
+      ← WithBot.coe_add, WithBot.coe_le_coe, ← max_mul_of_nonneg _ _ Flat.log_two.le,
+      ← Flat.bits_log, ← Flat.bits_log, ← mul_assoc, ← mul_assoc, ← add_mul, ← add_mul] at hq
+    have hv := le_of_mul_le_mul_right hq Flat.log_two
     rw [hX,hY] at hv
     have hnp : OVal T n ℝ
     positivity

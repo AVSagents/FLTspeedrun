@@ -19,7 +19,6 @@ variable (K) [Field K] [NumberField K]
 section
 variable («F») [Field «F»] [Finite «F»]
 
-
 lemma standard {ι } {«u» : Ultrafilter ι} L g n t :
     Asymptotic.const «u» F Asymptotic.st (taps L g n «F» t).cost = (taps L g n «F» t).cost := by
   let «P» : Probe L g.all k «F» := Probe.mask g.mid 0 <| up t
@@ -81,7 +80,6 @@ lemma test p [Fact p.Prime] [CharP «F» p] g n t :
   simp_rw [hr]
   exact standard ..
 end
-
 
 variable {K} in
 /-- Finite-field Segre saturation for any lab whose bill agrees with

@@ -58,7 +58,6 @@ def stride «k» (b : Bool) : (Σ _ : Fin «k», ℕ) ↪ ℕ where
 
 def weave {«k» } b x := univ.sigma x |>.map <| stride «k» b
 
-
 theorem count_pow_le {H «T»} {«k»: ℕ}: T «k» ℝ ^2 * H ≤ «T» → fermionCount H^«k» ≤ 2
     * fermionCount «T» :=
   by
@@ -89,7 +88,6 @@ theorem count_pow_le {H «T»} {«k»: ℕ}: T «k» ℝ ^2 * H ≤ «T» → fe
     have ew := congrArg (·.2.val) e
     simp  [f,  show b x = b y from congrArg Prod.fst e] at ew
     exact funext (Subtype.ext <| congrFun G auxLemma' _ ew ·)
-
 
 def rates := {r  | E x OVal x ∧ log (fermionCount <| x^2) / x = r}
 theorem rates_bdd : BddAbove rates := by
@@ -140,7 +138,6 @@ theorem rates_bdd : BddAbove rates := by
     rw [log_mul hp.ne' V exp_pos _ ne', log_exp, log_exp] at h
     apply div_le_iff₀ hx |>.mpr
     linarith
-
 
 /-- The interleaving inequality makes the asymptotic rate equal to the
 supremum of all finite rates. Its numerical value is immaterial here. -/

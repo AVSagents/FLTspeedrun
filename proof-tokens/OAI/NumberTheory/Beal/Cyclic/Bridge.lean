@@ -17,7 +17,6 @@ lemma exists_field {«S» } : S.Finite → ∃ (K : Type) (_ : Field K) (_ : Num
   use mk x FiniteGaloisIntermediateField.subset_adjoin ℚ «S» hx
   rfl
 
-
 theorem global_of_spectral : SpectralInequality → LocalBridge → Global Shape.Local := by
   intro hsi hlb «X» Y q A g hy hne hq htop hg hA hl hbig
   obtain ⟨«w», hw⟩ := exists_root Qbar

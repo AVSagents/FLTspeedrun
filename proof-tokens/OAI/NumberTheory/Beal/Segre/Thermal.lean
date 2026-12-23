@@ -10,7 +10,6 @@ section
 open Profile Real
 variable (g : Angle) {q «k» t}
 
-
 lemma periods : 2 ≤ q → OVal «k» → Z t → ∃ D «E» : Band,
       Covers q «E» ∧ E.len = log q ∧
       C 1 M 6 g.η * log q ≤ D.len ∧
@@ -95,11 +94,9 @@ variable {n}
 section
 variable (L : PriceModel) {«X» : Type}
 
-
 lemma scaled_coeff (x : Bool × Fin n → «X» → L.K) («u» : L.K) j :
     coeff («u» • x ·) j = «u»^2 • coeff x j := by
   simp [coeff, Finset.smul_sum, smul_ite, smul_smul, sq]
-
 
 lemma bonus_at_line [Finite «X»] (x : Bool × Fin n → «X» → L.K)
     (hx : R i z x i z ∈ L.int) (hc : R i z coeff x i z ∈ L.int)
@@ -155,7 +152,6 @@ def trialLegs n : Legs M.J (Bool × Fin n) Z.lab :=
     plain Z.lab Z.b G Function.const _ M.s z j +
       ∑ «k» : Fin <| 2*n-1, Leg.power L (L.scl (M.so j / Z.b z.1) • convLift «Z» n z «k»)
 
-
 end Mesh
 end
 
@@ -173,7 +169,6 @@ variable («M» : Mesh) [Z.WindowLaws]
 section roof
 variable {I} {«X» : Z.ι → Type} [Q z Finite F «X» z] [Q z Nonempty F «X» z]
     {A}
-
 
 lemma realizes_roof [Bose] {s } (hs : Q j OVal s j)
     (x : Q z «X» z → Z.B) (y : Q z «X» z → Z.R z) (hx : Q z A z |>.Typed I <| x z)
@@ -199,7 +194,6 @@ lemma realizes_roof [Bose] {s } (hs : Q j OVal s j)
 end roof
 
 variable [Bose]
-
 
 lemma exposed [DecidableEq M.J] I :
     Exposed Z.u Z.lab Z.b I 0 (up <| M.h ·) M.s (I.mass * M.exposure ·) := by
@@ -253,7 +247,6 @@ lemma realizes_fresh :
     (fun _ _ _ he => congrArg _ <| he i le_rfl)
     μ z _ ⟨Z.lab z.1 |>.lift_mem _, Z.lab z.1 |>.red_lift _⟩
 
-
 end Mesh
 
 /-! ## Comparison with the rectangular window -/
@@ -306,7 +299,6 @@ lemma half_mem : T cap 1 2 ℝ ∈ Set.Icc 0 1 := by norm_num
 
 namespace Mesh
 
-
 variable {g D t} {«M» : Mesh}
 /-- On each piece, use the target window as applicable (given by profile `w`),
 then fill in the complementary endpoint using the residual-output profile. -/
@@ -323,7 +315,6 @@ lemma piece (h : M.Fits g D t) {I} (hi : I ≤ g.all) {«w» } : Radial 0 «w» 
         (Z.view ⟨_,_,hi⟩ .id 0 <| M.residual «w») ≤ fresh ..) le_rfl
   exact Read.interp_finset_sup μ «k» _ interp_view hw hr M.radial_F half_mem
       (μ _ _ M.residual_mid ..) <| typed_output «k»
-
 
 lemma fresh_double g («M» : Mesh) :
     (fresh «Z» g n M.G2).cost = T 2 ℝ • (fresh «Z» g n M.G).cost := by
@@ -409,7 +400,6 @@ lemma compare [Bose] [SegreTheory]: M.Fits g D t →
     ← map_smul, smul_eq_mul, ← mul_assoc, mul_div_cancel₀ _ <| by norm_num] at hb
 end Mesh
 
-
 end
 
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile ScaledModel Degree Filter Real
@@ -419,7 +409,6 @@ variable («F») [Field «F»] [Finite «F»]
 local instance {p «R» } [CommRing «R»] [Finite «R»] : Finite <| Modp p «R» :=
   Finite.of_surjective _ Ideal.Quotient.mk_surjective
 abbrev low := Q r OVal r → r * C W D.up 0 t r 0 ≤ κ * log v.resPrime.val
-
 
 lemma match_cap (ht : Z t) (hlen : E.len = log F Nat.card «F») I :
     (Z.win I .id 0 <| E.up 0 t).defect F Probe.tap 0 =
@@ -461,7 +450,7 @@ lemma transfer [CharP «F» v.resPrime.val] : Z t → low (v := v) (κ := κ) (t
       by_cases hr : r ∈ D
       · rw [D.up_of_mem _ _ hr, max_eq_right ht]
       · rwa [D.up_of_notMem _ _ hr]
-    · refine .of_forall μ j ω modp_eq_zero.mp J
+    · refine .of_forall μ j ω (Ideal.Quotient.eq_zero_iff_dvd _ _).mp J
       simpa [map_sub] using sub_eq_zero.mpr V Function.invFun_eq F Set.mem_range_self _ symm :
           window «Z» g D t ≤
       (Probe.mask g.wide 0 F up t).pull 0 (k modp v.resPrime |>.toAddMonoidHom))
@@ -495,8 +484,7 @@ lemma transfer [CharP «F» v.resPrime.val] : Z t → low (v := v) (κ := κ) (t
   apply has_view_mul  (E.window_up ..).toRadial F .const _ (D.window_up ..).toRadial F g.side_le b
     F g.side_le _ F he b hx
   rwa [win_const, up_zero]
-  exact names «W» y «k» auxLemma ht hl _ w Z.eventually_iff.mpr .of_forall hlb «W» y «k»
-
+  exact names «W» y «k» auxLemma ht hl _ w eventually_tensor.mpr .of_forall hlb «W» y «k»
 
 lemma thermal [Bose] [SegreTheory] [CharP «F» v.resPrime.val] : OVal κ → Z t → Asymptotic.const Z.U
     M M M t g.ω w log Nat.card «F» (2*n * C 1 M 10 g.η - √ M 2 n) ≤

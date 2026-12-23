@@ -64,8 +64,7 @@ structure Checks x m  where
 structure Valid x m  extends L.Checks x m where
   weavable : L.Weavable m
 abbrev Config x := {m // L.Valid x m}
-instance (x ) : Finite <| L.Config x :=
-  Multiset.finite_of_cardBound s.loomCap μ _ h h.size
+
 def term (m : Multiset L.R)  := T 2 ℝ ^ V m.map L.exp sum * V m.map L.weight prod
 def val (x : s.Input)  := ∑ᶠ m : L.Config x, L.term m.val
 structure Neat «G» (f : «V» → L.R)  where
@@ -134,7 +133,6 @@ theorem sum_money (m : Multiset L.R) :
   congr
   funext r
   cases h : L.mark r <;> simp [money, ticket, h]
-
 
 theorem money_le_iff x m :
     (Q r V m.map L.money sum r + S p ticket (-1) (p,x p) r ≤ 0) ↔ L.Inputs x m := by
@@ -252,7 +250,6 @@ theorem lift_neat [Finite «V»]: L.Neat «G» f → G L.Checks x F Multiset.tab
   grind
 end
 
-
 variable («P») in
 theorem soup_val (hL : L.Regular) x : P.soup.val x = L.val x := by
   apply Eq.trans _ <| finsum_comp_equiv <| Equiv.ofBijective _ (by
@@ -271,7 +268,6 @@ theorem soup_val (hL : L.Regular) x : P.soup.val x = L.val x := by
 end CutParams
 
 /-! ## Sparsity -/
-
 
 theorem money_sparse {x m } : L.Inputs x m → (m.map <| load ∘ L.money).sum ≤ s.N * 2 := by
   intro hm

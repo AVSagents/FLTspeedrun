@@ -134,13 +134,11 @@ theorem seed_tr I : (P.tr I «Q» f).seed = X P.ask «Q» f port I := by
   refine Ctx.ext rfl <| funext ν i J
   simp [seed_b, port_b, tr, ask, Body.comap_comap, Function.comp_def, zero_add]
 
-
 def trEquiv i : Y i × «X» i × P.Y i × Q.Y i ≃ («X» i × P.Y i) × Y i × Q.Y i where
   toFun z := ((z.2.1,z.2.2.1),(z.1 + f i z.2.1,z.2.2.2))
   invFun z := (z.2.1 - f i z.1.1,z.1.1,z.1.2,z.2.2)
   left_inv _ := by simp
   right_inv _ := by simp
-
 
 theorem len_ask I :
     X P.ask «Q» f len I = P.len I + V P.port I inc «Q» μ i z f i z.1 := by

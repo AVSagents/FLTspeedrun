@@ -26,7 +26,6 @@ def create : Fin «Q» → Matrix G Level «Q» u b G Level «Q» b K :=
 def contract : Fin «Q» → Matrix G Level «Q» b G Level «Q» u b K :=
   names j «R» «S» annihilation K j R.val S.val
 
-
 theorem anticommutator i j :
     contract K j * create K i + create K i * contract K j =
       (if i = j then 1 else 0 : Matrix Res Level G Level «Q» u b K) := by

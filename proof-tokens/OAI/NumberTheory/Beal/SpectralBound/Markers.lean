@@ -19,7 +19,6 @@ def full  :=
   (Finset.univ.sup fun o : S.old j.1 =>
     Finset.univ.sup (win L l j b · o)) ⊔ live L l j b
 
-
 /-- Allowed capacity of each window after dividing by side mass. -/
 def limit («S» : State s q A) l := B s.band.len M 3 S.P.angle.η * l
 structure Plan d (coupon : Slot K → ℝ)  where
@@ -59,7 +58,6 @@ namespace Plan
 variable {L l z m H d coupon}
 variable (h : Plan L l d coupon) (hl : Z l) (hr : Ready z «S» m H)
 include h hl hr
-
 
 theorem bound [Nonempty A] :
     S.cost L.testPrice G shallow «S» l ≤
@@ -111,7 +109,6 @@ variable {z : Scene s} {m : ℕ} {H : ℝ} [IsGalois ℚ K] (L : ScaledModel v S
 section Far
 variable [JetAPI K]
 
-
 theorem far_lab [Nonempty A]: v ∉ z.small → Ready z «S» m H →
     S.cost L.testPrice G shallow «S» G Echo.depth s.band v.resPrime ≤
       capAt «S» G Echo.depth s.band v.resPrime - S.rebate v.resPrime := by
@@ -134,14 +131,13 @@ theorem far_lab [Nonempty A]: v ∉ z.small → Ready z «S» m H →
   have hw := Echo.window s.band S.κ_pos o.band v.resPrime
   apply JetAPI.realizesProfile_frob S.κ_pos G z.covers.disc v hv hw k Echo.low _ S.κ_pos _ _
   exact h.2.mono (Band.window_up ..).toRadial
-    V hw.dilate F Echo.p_pos _ toRadial μ r _ Echo.le_new _ S.κ_pos ..
+    V hw.dilate F prime_pos _ toRadial μ r _ Echo.le_new _ S.κ_pos ..
   simpa only [State.rebate, mul_zero, sub_zero] using
     hLocal.bound (Echo.depth_pos ..).le hr
 end Far
 
 section Near
 open MeasureTheory
-
 
 theorem near_lab [Nonempty A] : Prepared z → v ∈ z.small → Ready z «S» m H → S.cost L.testPrice
     G shallow «S» z.low ≤ capAt «S» z.low - 4*z.loss v :=

@@ -46,7 +46,6 @@ lemma clip_hi : clip a (f ⊔ g) = clip a f ⊔ clip a g := by
 
 lemma clip_lo : clip a (f ⊓ g) = clip a f ⊓ clip a g := funext k sup_inf_left ..
 
-
 namespace Span
 section
 variable (hf : Span a f «P»)
@@ -96,7 +95,6 @@ end
 
 variable [Bose]
 
-
 section
 variable (hf : Span a f «P»)
 include hf in
@@ -142,7 +140,6 @@ lemma majorant (hh : a ≤ h) {«u» } : f «u» ≤ h → tail s atTop «P» �
         rwa [← up_mul, ← up_mul, ← up_add, (by grind : C 1 cap t s * h + t / s * localVal = h + t
           * «u»), mul_zero, zero_add, div_mul_cancel₀ _ hs.ne'] at H
       _ ≤ _ := by rw [q_eq_tap le_rfl le_rfl]; exact sup_le F tap_le_q hs.le le_rfl
-
 
 omit [Bose] in
 lemma layer_mono {«X» Y : L.Screen ..} : «P» ≤ «R» → «X» ≤ Y → P.defect «X» - P.defect Y
@@ -247,7 +244,6 @@ lemma defect (hg : Span a g «R») :
   unfold Probe.defect Probe.cap
   simp
 end
-
 
 omit [Bose] in
 /-- Comparing with a steep line through a crossing point.

@@ -12,7 +12,6 @@ section
 variable {L «X» t} {b₀ b₁ bm : Body L «X»}
 abbrev mix (t : ℝ) (a : Plane × Plane) := C 1 t • a.1 + t • a.2
 
-
 theorem slide_ord [Finite «X»] : Slide t b₀ b₁ bm → t ∈ Set.Icc 0 1 → bm.ord ≤ C 1 t * b₀.ord + t
     * b₁.ord :=
   by
@@ -148,7 +147,6 @@ section
 variable {I}
   {«M» N : Leg L «X»} {f g : I → «X» → L.K} {a p}
 
-
 /-- Simulate leg M at p if its generators are multiples of
 observables of leg N. Pay just wire cost. -/
 theorem send [Fintype I] (hf : M.Gen f) (d : I → L.K)
@@ -199,9 +197,9 @@ theorem wire [Fintype I] (hg : M.Gen f) (v : «X» → Y)
   suffices h : V M.atSite p FrameLE (Leg.tap L v |>.atSite a)
       _ by
     simpa using h.add_left <| tap L a v
-  choose d hd using ν i L.onto _ <| Real.exp_pos _
+  choose d hd using ν i L.core.onto _ <| Real.exp_pos _
   apply send hg d (g := μ i x f i x / d i)
-  refine ν i ⟨ν x L.mem_int.mpr J, by
+  refine ν i ⟨ν x L.core.mem_int.mpr J, by
     intro x y h
     simp  [hv x y h]⟩
   simpa [hd] using V div_le_one F Real.exp_pos _ mpr <| hs ..
@@ -235,7 +233,6 @@ include h
 theorem Holds.eq : b+c = b := le_antisymm h <| b.le_add c
 theorem Holds.mono (hd : d ≤ c) : Holds b d := add_le_add le_rfl hd |>.trans h
 
-
 theorem Holds.left d : Holds B d b c := by rw [Holds,add_assoc,h.eq]
 theorem Holds.right d : Holds B b d c := by
   rw [add_comm]; exact h.left _
@@ -247,13 +244,11 @@ theorem Holds.shift p : Holds F b.shift p <| c.shift p := by
   rw [Holds,← add_shift,h.eq]
 end
 
-
 variable [Finite «X»] {p «S»} {f : «X» → Y}
 theorem holds_view {«V»: View Plane «X»}: Holds G view L «V» <| view L «V» := view_add_self .. |>.le
 theorem holds_tap : Holds W tap L p f <| tap L p f := holds_view
 theorem holds_taps : Holds W taps L «S» f <| taps L «S» f := holds_view
 theorem Holds.sep : Holds b c → c.Sep → b.Sep := μ h hc h.eq ▸ hc.add_left _
-
 
 theorem Holds.union {«T» } (h : Holds b <| taps L «S» f) («k» : Holds b <| taps L «T» f) :
     Holds b <| taps L («S» ∪ «T») f := by
@@ -414,7 +409,6 @@ theorem ord_taps_image (hb : b.Sep)
   exact ord_taps_le hb hs h «T»
 end
 
-
 section
 variable {«M» : Type*} [AddCommMonoid «M»] (price : «M» → ℝ) (b) {ι } [Fintype ι] {v : ι → «M»}
 /-- Add several increments successively. The hypothesis allows an extra summand
@@ -517,7 +511,6 @@ theorem le_iso : Z r → X b.backed R' r ord ≤
   simpa   using free_rear hr (sep_backed .. |>.add_right s) (by
     simp
     exact holds_view.left _ |>.right s : Holds _ <| view .. |>.comap id) hg
-
 
 /-- The stage at scale r. -/
 def stage (b : Body L «X») «R» r := X b.backed «R» r ord - r * R.base

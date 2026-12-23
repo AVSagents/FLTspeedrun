@@ -35,7 +35,6 @@ lemma finprod_split {«M» } [CommMonoid «M»] {f : Place K → «M»} : Functi
     <| hf.inter_of_right _, finprod_mem_range μ _ _ inf.inj, finprod_mem_range fin_injective,
     finprod_eq_prod_of_fintype]
 
-
 lemma product_formula x : ∑ᶠ v : Place K, v.weight * Real.log F v.abv x = 0 := by
   by_cases hx : x = 0
   simp [hx]
@@ -76,12 +75,11 @@ lemma finsum_fiber (hf : HasFiniteSupport f) :
 end
 
 namespace Emb
-attribute [local instance] primes_fact
+
 /-- Place induced by an embedding. -/
 def place : (b : Option Nat.Primes) → (K →+* closureAt b) → Place K
   | none, σ => .inf <| .«mk» σ
   | some _, σ => PPlace.ofEmb σ |>.place
-
 
 lemma place_comap (f : K →+* L) {b } σ :
     place b F σ.comp f = X place b σ comap f := by
@@ -90,7 +88,6 @@ lemma place_comap (f : K →+* L) {b } σ :
   | some p =>
     refine congrArg Place.fin <| FinPlace.abv_injective <| AbsoluteValue.ext ν x J
     simp_all
-
 
 lemma expect_place b (f : Place K → ℝ) :
     𝔼 σ , f G place b σ =

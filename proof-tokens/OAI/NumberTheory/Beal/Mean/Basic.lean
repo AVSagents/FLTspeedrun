@@ -28,7 +28,6 @@ lemma add {f g : «X» → ℝ} : Bdd f → Bdd g → Bdd B f g := by
     apply abs_add_le .. |>.trans
     grind
 
-
 lemma sub {f g : «X» → ℝ} : Bdd f → Bdd g → Bdd C f g := by
   intro hf hg
   simpa  [sub_eq_add_neg] using hf.add <| by
@@ -74,7 +73,6 @@ lemma le_const (h : Q x f x ≤ c) : m f ≤ c :=
 lemma const_le (h : Q x c ≤ f x) : c ≤ m f :=
   m.const c |>.ge.trans <| m.mono F .const c hf h
 end
-
 
 include m in
 lemma nonempty : Nonempty «X» := by

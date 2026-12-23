@@ -15,7 +15,6 @@ structure Ready (c : Challenge K ι) (A : ℝ) (r : Batch)  where
   core :
     c.price c.T - 3/4 ≤ C 1 r.h ^ Fintype.card ι * C F c.price c.T cap 1 2
 
-
 variable {c : Challenge K ι} {A r b}
 /-- Microscopic prices on a regularized stencil, with small mean error. -/
 lemma Ready.frame (ok : Ready c A r)
@@ -69,7 +68,6 @@ variable [Nonempty ι]
 lemma tiles_real r b : # G grid ι G N r b = N r b * T W «J» ι r b ℝ := by
   rw [← Fintype.card_coe]
   exact_mod_cast tiles ..
-
 
 lemma Ready.lower (ok : Ready c A r) (q : Price K <| Sites ..) (h : c.Near <| q.pull Sum.inl) :
     «J» ι r b * C B w baseline c.ref r F c.price c.T 1 ≤

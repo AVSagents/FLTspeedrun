@@ -342,7 +342,6 @@ theorem fast_bool : bool.Fast «w» 1 := mk len_bool.le Test.const True |>.congr
 
 /-! ### Repacking -/
 
-
 @[simp] theorem len_equiv (e : β ≃ α) : V c.equiv e len = c.len := rfl
 @[simp] theorem len_subtype p : V c.subtype p len = c.len := rfl
 theorem easy_restrict_iff {f hf} {z : σ → β} :

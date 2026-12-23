@@ -98,7 +98,6 @@ theorem radial_fraction {a : ℝ → «X»} {D : Set ℝ} {A }
     abs_mul, abs_of_nonneg <| sub_nonneg.mpr ht.2]
   ring
 
-
 /-- Restrictions of the sector map to the two coordinate axes. -/
 theorem sectorMap_axes {D: Set ℝ} {c r}: (Local s D dist F a s F b s=c*s) → Z r → r∈D →
     sectorMap g a b (r,0)=a r∧sectorMap g a b (0,r)=b r :=
@@ -226,7 +225,6 @@ section -- SectorTriangle
 /-! # The seminorm on the parameter triangle of a bounded sector -/
 
 open Set
-
 
 /-- Every positive-radius sector triangle contains an open rectangle. -/
 theorem sectorDomain_Icc_interior_nonempty

@@ -18,7 +18,6 @@ def makeBase  := Finset.univ.image (emb <| basis K ·)
 
 variable (hq)
 
-
 /-- Zoom lab from any family of prices, given the heated absolute value
 identity and an algebraic closure of the rationals in the arena field. -/
 def ofPrices {I } («u» : Ultrafilter I) («P» : I → PriceAt «B») (b t : I → ℝ)

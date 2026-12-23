@@ -15,7 +15,6 @@ namespace ScaledModel.Feeds
 variable {c x y}
 @[simp] theorem zero : L.Feeds «W» c s t 0 := .exact World.hasTapMod_zero
 
-
 theorem sub : L.Feeds «W» c s t x → L.Feeds «W» c s t y → L.Feeds «W» c s t C x y := by
   intro hx hy
   simpa  [sub_eq_add_neg] using hx.add <| by

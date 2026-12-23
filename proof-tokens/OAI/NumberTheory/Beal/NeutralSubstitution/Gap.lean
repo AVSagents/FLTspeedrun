@@ -228,7 +228,6 @@ lemma sees_tile {«W» x }
     Win.slope_one («w» := Win.marker ..) rfl, Band.lid_zero]
   rfl
 
-
 variable {«X»} [Finite «X»] [Nonempty «X»] {A : Env «X»}
   (c) {f} {«T» : Test K A}
 
@@ -237,7 +236,6 @@ def HasWindows (L : ScaledModel v κ) (D : ι → Band) (t : ℝ)
     (f : «X» → 𝓞 K) («T» : Test K A)  :=
   R «W» x W.Sees F T.read L x → ∀ (σ : Gal(K/ℚ)) i,
     L.RealizesProfile «W» c (D i |>.up 0 t) <| σ • μ j ω f <| x j ω
-
 
 lemma decouple [L.WindowLaws] hf : HasWindows c L D t f «T» → («T»
     + Test.tap ⟨c, f, hf, 0⟩ t |>.read L).cost + (tile c.J t D n |>.read L).cost ≤
@@ -355,7 +353,6 @@ lemma sees_star :
         <| (σ : Gal(K/ℚ)) • signal Y x j := sees_aux Y a hd hk ha _
 end
 
-
 variable [Profiles] («P» : System K) («T»)
 lemma discount: T.Pure → P.C.cost («T» + Y.star a hd hk |>.discount κ)
     ≤ P.C.cost B «T» F Y.taps d :=
@@ -429,10 +426,8 @@ end
 lemma discr_unit : ∀ᶠ v : FinPlace K in cofinite, v.abv F discr K = 1 :=
   w Place.eventually_iff_fin.mp Place.eventually_one w Int.cast_ne_zero.mpr discr_ne_zero K
 
-
 variable [Profiles] [IsGalois ℚ K] [JetAPI K]
    («P» : System K)
-
 
 variable (s «S») in
 lemma gap «T» (ht : Q j Z Y.t j) {ε } : OVal ε → E «R» Q p «R» ≤ log p.val → ∀ {m} (a :

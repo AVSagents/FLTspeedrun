@@ -22,7 +22,7 @@ instance : SetLike Sector ℝ where
 
 theorem mem_iff {s } : s ∈ I ↔ I.lo ≤ s ∧ s ≤ I.hi := Iff.rfl
 instance : PartialOrder Sector := PartialOrder.lift _ SetLike.coe_injective
-instance : IsConcreteLE Sector ℝ := .«mk» Iff.rfl
+
 theorem le_iff : I ≤ «J» ↔ J.lo ≤ I.lo ∧ I.hi ≤ J.hi := Set.Icc_subset_Icc_iff I.lt.le
 section
 variable (I : Sector)
@@ -150,7 +150,6 @@ theorem integrable_topTemp «S» : Integrable F topTemp «S» slopeVol := by
   simp_rw [Function.comp_apply, smul_eq_mul, wt_top]
   exact half_integrable «S» |>.const_mul _
 
-
 theorem width_eq_integral_add «S» :
     OAI.NumberTheory.Transcendence.Tensor.Flat.width «S» =
       ∫ s, topTemp «S» s ∂slopeVol + ∫ s, topTemp (S.image (-·)) s ∂slopeVol := by
@@ -190,7 +189,6 @@ instance : IsProbabilityMeasure slopeVol := by
   simp at h
   simp [up, Measure.real] at h
   exact ⟨ENNReal.toReal_eq_one_iff _ |>.mp h⟩
-
 
 lemma normDeriv «u» : HasDerivAt (ν x √(1+x^2)) («u» / √(1+«u»^2)) «u» := by
     convert (hasDerivAt_id' «u» |>.fun_pow 2 |>.const_add 1).sqrt <| by positivity using 1

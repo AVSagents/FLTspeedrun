@@ -114,10 +114,8 @@ instance : Finite L.Desc := finite_card_soup (μ _ _ Desc.ext) Desc.small |>.1
 
 /-! ### Existence of decomposition -/
 
-
 /-- Flatten a multiset of descriptors. -/
 def flat (p : Multiset L.Desc) := p.bind Desc.rows
-
 
 /-! ### Presenting an assembly -/
 
@@ -182,7 +180,6 @@ theorem filter_flat i :
   subst j
   exact .intro v rfl
 end
-
 
 /-! ### Exhibits -/
 
@@ -321,7 +318,6 @@ theorem bound [SparseGenus] : rate * S i V P.d i «k» ≤ c.rows.card := by
   simp
 
 abbrev Data l := Boundary P.φ l
-theorem data_card l : Fintype.card F P.Data l = eK (l * S i V P.d i «k») := Boundary.card ..
 end Exhibit
 
 def Desc.value (d : L.Desc)  := d.W.part d.rule
@@ -410,7 +406,6 @@ theorem roots_after p :
 theorem pack_after p : C.pack F C.after p = p := Zipper.pack_flat ..
 def after_pack {m : Multiset C.R} (h : Bal C.sock m) := Zipper.flat_pack _ _ h
 
-
 theorem sound {«V»} [Finite «V»] (hne: Nonempty «V») («G»: Map «V») (g: «V» →
     C.R): F G.Match G onPorts C.sock g → (Multiset.tab g |>.map C.terminal).count
     (some mk 0 L.pos) ≤ 1 →
@@ -483,7 +478,6 @@ def expand : C.Choices «P» → C.output.Cfg x := by
   use C.after <| C.tags «P» j
   rw [C.valid_after, C.before_tags]
   exact c.valid
-
 
 theorem surj «u» : C.back «u» = c → E j C.expand «P» j = «u» := by
   intro h

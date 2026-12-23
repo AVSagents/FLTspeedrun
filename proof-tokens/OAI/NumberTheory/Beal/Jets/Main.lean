@@ -204,8 +204,8 @@ lemma enough : s ≤ b.shifts → p^s * b.energy ≤ b.n * Real.log p := by
   intro hs
   obtain ⟨d,hd,h,_⟩ := b.enough
   exact mul_le_mul_of_nonneg_right
-    G pow_le_pow_right₀ V prime_gt _ le hs b.pos.le |>.trans <| h.trans
-    <| mul_le_mul_of_nonneg_right (by exact_mod_cast hd) V log_prime_pos _ le
+    G pow_le_pow_right₀ V prime_one_lt _ le hs b.pos.le |>.trans <| h.trans
+    <| mul_le_mul_of_nonneg_right (by exact_mod_cast hd) V prime_log_pos _ le
 
 include hκ
 /-- The ghost stage looks at higher frequencies than the main stage. -/
@@ -213,7 +213,7 @@ lemma high: s ≤ b.shifts → Project «Z» b (κ * p^s) .id
     (Y:= «Q» «Z» b) k Red.mk _ |>.toAddMonoidHom :=
   by
   intro hs
-  have ha : OVal κ * p^s := mul_pos hκ <| pow_pos w one_pos.trans prime_gt _ _
+  have ha : OVal κ * p^s := mul_pos hκ <| pow_pos w one_pos.trans prime_one_lt _ _
   use ha, k Red.surj _, mk Shape.mul names _ _ _ map_mul F Red.mk _ ..
   intro I g «W» x hx hk
   exact Z.view_full ▸ Z.has_view_scalar_kernel G radial_strip ha g
@@ -221,19 +221,18 @@ lemma high: s ≤ b.shifts → Project «Z» b (κ * p^s) .id
       <| by rw [mul_assoc]; exact mul_le_mul_of_nonneg_left G enough b hs hκ.le)
     (by rwa [up_zero]) hk
 
-
 /-- Before coefficient extension: main frame at an intermediate precision k. -/
 lemma deep : «k» ≤ b.n → Project «Z» b (κ / p^ M 2 b.n) Res W.shape (Y := «T» «Z» «k»)
       k V W.map F Red.mk p toAddMonoidHom := by
   intro hk
-  have ha : OVal κ / p^ M 2 b.n := div_pos hκ <| pow_pos w one_pos.trans prime_gt _ _
+  have ha : OVal κ / p^ M 2 b.n := div_pos hκ <| pow_pos w one_pos.trans prime_one_lt _ _
   use ha, k W.map_surj _ <| Red.surj _, mk Res W.mul_op names _ _ _ map_mul F W.map _ ..
   intro I g Ω x hx hz
   exact Z.view_full ▸ Z.has_view_witt_kernel G radial_strip ha g
     (energy_strip ha (k g.low) <| by
       have hn : b.n ≤ T p ℝ ^b.n
       exact_mod_cast Nat.lt_pow_self v.resPrime.prop.one_lt |>.le
-      have hp := prime_gt v.resPrime
+      have hp := prime_one_lt v.resPrime
       rw [div_mul_eq_mul_div, mul_div_assoc]
       apply mul_le_mul_of_nonneg_left _ hκ.le
       rw [div_le_div_iff₀ (by positivity) <| by positivity]
@@ -269,7 +268,7 @@ lemma has_late (hs : s ≤ b.shifts) g {x} : Ω.Has (base «Z» hκ b I g).raw x
     receipt _ J funext k funext k W.late_trunc .. |>.symm
   rw [← Z.view_full]
   apply Z.has_view_ghost <| radial_strip localVal.pos g
-  have hp := one_pos.trans <| prime_gt v.resPrime
+  have hp := prime_pos v.resPrime
   have e r : p^ B M 2 b.n  s * r / (κ * p^s) = r / (κ / p^ M 2 b.n)
   rw [pow_add]
   field_simp
@@ -298,7 +297,7 @@ lemma base_teich I {z } (hz : ‖z‖ ≤ 1) (hne : z ≠ 0) {f g }
   intro r hr
   rw [hg _ <| div_pos hr M.pos]
   congr 2
-  have hp := one_pos.trans <| prime_gt v.resPrime
+  have hp := prime_pos v.resPrime
   field_simp
 end
 
@@ -319,7 +318,7 @@ lemma digit (hD : Period v.resPrime D) {g : Strip b} (hg : g.Flat D t) {a } (ha 
     (hx : Ω.Has (Z.win I .id 0 (g <| ·/a)) μ j ω x j ω |>.val) : Ω.At F up t x := by
   have hi := D.isBand.dilate <| inv_pos.mpr ha
   refine Z.at_of_win hi ⟨1, one_pos, pow_one _ |>.symm⟩
-    w X D.covers F prime_gt _ hD.ge dilate inv_pos.mpr ha
+    w X D.covers F prime_one_lt _ hD.ge dilate inv_pos.mpr ha
     (μ _ c c.val) (Eventually.of_forall ν i receipt J J J) (I := I) J
   exact k natCast_mem ..
   intro c
@@ -339,7 +338,6 @@ lemma final_eq «k» j (x : ℕ) :
   simpa using map_nsmul (W.final («p» := p) ) x T 1 Res Red
 
 include hκ
-
 
 section
 variable (hD : Period v.resPrime D) {g }
@@ -367,7 +365,7 @@ lemma deep_at (hg : g.Flat D t)
     simp_rw [he]
     apply hy.map₂ _ names _ m z m + p^«k» * (z : ZMod p).val
     let «M» := localVal'
-    apply digit «Z» b hD hg  G mul_pos G pow_pos w one_pos.trans prime_gt v.resPrime _ M.pos  _
+    apply digit «Z» b hD hg  G mul_pos G pow_pos w one_pos.trans prime_one_lt v.resPrime _ M.pos  _
     have e := Z.view_pull_final («p» := p) (c := .full I) (n := «k») <| radial_strip M.pos g
     simp  [← div_eq_inv_mul, div_div, Z.view_full, up_zero] at e
     rw [← e, ← M.pull]
@@ -506,7 +504,7 @@ lemma saturate_main {D t}: Period v.resPrime D → g.Flat D t → X L I g pull
   let e := ModO.equiv F basis «K» <| p^b.n
   exact mk tz (by
     let c j := ZMod.castHom F ringChar.dvd Res t_cast <| «T» «Z» b.n j
-    refine World.at_pi.mpr ν i base_at «Z» hκ b hD hg c _
+    refine World.known_pi.mpr ν i base_at «Z» hκ b hD hg c _
       (tz.map μ _ z e z i) (az.map μ _ z e z i)
       <| has_main.mp hz' |>.2 i |>.congr
         <| Eventually.of_forall ν j funext ν ω by

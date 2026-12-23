@@ -49,7 +49,6 @@ lemma cyclic n [NeZero n] :
   have h : S i q i * x i ^ j.val = if T j.val F ZMod n = 0 then 1 else 0 := congrFun hq j
   simpa [j, pow_add, mul_assoc] using h.symm
 
-
 lemma bound_zero_sum {«X» } [Finite «X»] [Nonempty «X»] {«k» m } [NeZero m]
     {L a b c } {f g h : «X» → Group' «k» m} : L.At a f → L.At b g → L.At c h → ProfileBound (K :=
         K) L (ν x if f x + g x + h x = 0 then 1 else 0) (perim3 a b c * bits G Terms «k» m) :=
@@ -105,11 +104,6 @@ structure Mask a b c I p where
     {L } {h₁ «u» h₂ v g : «X» → I}
       : L.At a h₁ → L.At a «u» → L.At b h₂ → L.At b v → L.At c g → ProfileBound (K := K) L
           (ν x if test F h₁ x F «u» x F h₂ x F v x <| g x then 1 else 0) p
-
-namespace Code
-
-
-end Code
 
 theorem exists_mask a b c I [Finite I] [Nonempty I] {ε } : OVal ε → E n OVal n ∧ Nonempty
     (Mask a b c (Fin n → I) <| (perim3 a b c * bits I + ε) * n) :=
@@ -236,7 +230,6 @@ lemma Pays.lower: Pays I q → (∀ ⦃«u» a b⦄,a ∈ «u» → b ∈ «u» 
         (by simp
  [«u»]) <| by simp [«u»,t]: dist (-z) z * bits I ≤ q «u»),he,(div_mul_cancel₀ _ <| by positivity :
         ε * localVal' = δ)]
-
 
 /-! ### A common bound for arithmetic and local prices -/
 

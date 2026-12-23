@@ -30,7 +30,6 @@ lemma abvMax_pos : V Set.range x Finite → x ≠ 0 → OVal v.abvMax x := by
   obtain ⟨i, hi⟩ := Function.ne_iff.mp hx0
   exact v.abv.pos hi |>.trans_le <| v.le_abvMax hx i
 
-
 lemma eventually_abvMax : V Set.range x Finite → x ≠ 0 → ∀ᶠ v : Place K in cofinite, v.abvMax x
     = 1 :=
   by

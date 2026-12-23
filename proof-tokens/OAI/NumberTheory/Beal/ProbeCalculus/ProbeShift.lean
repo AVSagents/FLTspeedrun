@@ -211,7 +211,6 @@ theorem defect_eq_mk I («P» «Q» : Raw L «X») :
   rw [defect_mk, Ctx.inc, Ctx.price, Ctx.price]
   rfl
 
-
 theorem displacement_le («P» «Q» : Probe L I «X») s :
     V P.shiftSeq s defect «P» ≤ V Q.shiftSeq s defect «Q» := by
   let v (t : ι → ℝ) := ν i t i • s i

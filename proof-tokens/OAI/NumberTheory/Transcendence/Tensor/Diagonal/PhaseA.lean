@@ -39,7 +39,6 @@ variable {«L» : Loom s} {row}
 local notation "ΣK" "receipt" => bool.prod (Soup.inputCodec s)
 local notation "ΣK" "names" => Codec.fin s.mesoNames
 
-
 theorem ticket_easy {σ «S» b } {a : σ → s.pid × Bool}
     (hb : Bit p «S» L b) (ha : Soup.inputCodec s |>.Easy p «S» L a)
     (v : Bool → ℤ) (hv : Q i V v i natAbs ≤ 1) :
@@ -54,7 +53,6 @@ theorem ticket_easy {σ «S» b } {a : σ → s.pid × Bool}
       (by
         intro x
         simpa using bound _) <| Nat.zero_lt_succ _
-
 
 theorem exists_soup [HasMeso] : L.Fast row → L.Regular → ∃ A : Soup s, A.SmallA ∧ A.FastA
     ∧ Q x A.val x = L.val x :=
@@ -201,7 +199,6 @@ theorem link (h: B.Small) {d d' : σ → Dart B.Record} : V B.recordCodec.prod p
   rw [Nat.card_fin]
   diag_bound s [s.header_len, s.pin_len, s.pid_len.le]
 
-
 theorem pin_bound (i : s.Pin) : (i.1.val : ℤ).natAbs ≤ s.D := Nat.le_of_lt_succ i.1.isLt
 
 section
@@ -310,15 +307,12 @@ theorem total : ∑ _ : s.pid, s.arity ≤ s.N * s.B z := by
   exact Nat.mul_le_mul_left _ <| arity_bound s
 end
 
-
 abbrev Comp (slab : Slab s.arity) := Grammar.Compression s z 100 fun _ : Unit => slab
 
 variable {slab : Slab s.arity} (c : Comp slab)
 abbrev bus : Bus s := .«mk» c.D F c.kit () c.costGate
 
-
 def Works (slab : Slab s.arity) («F» : Host s)  := Q «u» slab.value F s.ask «u» = F.run «u»
-
 
 theorem near [SparseGenus] {«F» } (h : Works slab «F») x :
     Near cap 1 4 F F.val x <| bus c |>.loom.val x := by
@@ -341,7 +335,6 @@ theorem near [SparseGenus] {«F» } (h : Works slab «F») x :
     exact h.trans <| Nat.pow_le_pow_right (by decide) <| Nat.mul_le_mul_left _ <| arity_bound s :
         Fintype.card s.Call ≤ eK  M s.N F s.B z)
   diag_bound s
-
 
 theorem host_slab {«F» }: F.Fast → ∃ a: Slab s.arity,a.Small F s.B «p» F s.B 100 ∧ Works a «F» := by
   have auxLemma «w» «k» : Codec.word _ |>.Easy «w» s.invocCodec.src «k» s.ask

@@ -37,7 +37,6 @@ theorem matches_of {«G» : Map «V»} {f } (h : G.Match <| onPorts U.sock f) :
 
 variable {x}
 
-
 @[simp] theorem cost_map m : L.cost F m.map p.forget = U.cost m := by
   simp [cost, p.charge]
 
@@ -128,7 +127,6 @@ end Refines
 end Kit
 
 /-! ## Economical coding of sockets -/
-
 
 /-- Equivalence of socket markings. -/
 def SameMatches {«X» K K' : Type} (s : «X» → Port → Socket K) (t : «X» → Port → Socket K')  :=

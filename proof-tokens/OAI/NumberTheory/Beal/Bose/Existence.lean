@@ -16,9 +16,9 @@ theorem testPrice_vandermonde [NeZero m] (hh : OVal h) (hs : OVal s) {f : Q i Fi
     I.mass*h*log m - C m 1*s ≤ testPrice L I f h s := by
   have he := (ub_tap_read_ask etype hf hs.le : (Read.tap _ k id).UB (request L I f h s)
       _).cost
-  rwa [cost_tap _ hh.le, cost_request _ _ _ _ hs, ← map_add, Asymptotic.const_le, Nat.card_fin,
+  rwa [Read.cost_tap_id_atom_up hh.le, cost_request _ _ _ _ hs, ← map_add, Asymptotic.const_le,
+      Nat.card_fin,
     ← sub_le_iff_le_add] at he
-
 
 theorem ratio_lower : OVal h → OVal s → OVal m → L.av m = 1 → I.mass*h*log m - C m 1*s
     ≤ L.pot I h s - L.pot I h M m s :=
@@ -53,7 +53,6 @@ theorem ratio_lower : OVal h → OVal s → OVal m → L.av m = 1 → I.mass*h*l
         eventually_root L emb <| inv_finOrder <| hyo z.2] with i h₁ h₂
       rw [mul_assoc, ← L.red_mul h₁ h₂, ← map_mul, mul_inv_cancel₀ (hyo z.2).isUnit.ne_zero,
         map_one, red_one, mul_one]
-
 
 omit [Costs] in
 theorem good_int «k» : L.av (u M p.val «k»  : ) = 1 := by
@@ -90,7 +89,6 @@ theorem corr_mul: OVal h → OVal s → OVal m → L.av m = 1 → corr L I h s -
     rw [hd h₁, hd h₂, angular_mass h₁, angular_mass h₂]
     linarith [hlo «J», hlo K] : L.pot I h s - L.pot I h localVal ≤ I.mass*h*log m
         + 2*M C m 1 s), ratio_lower L I hh hs hm ha]
-
 
 /-- A useful uniform quantitative version, comparing two positive
 scores by taking prime-to-p multiples of a much smaller score. -/
@@ -267,7 +265,6 @@ theorem boseLaws : L.BoseLaws where
 
 def shape b x := L.pot I x b⁻¹ - x * L.pot I 1 b⁻¹
 
-
 variable {«Z» : Type} {l b} («M» : «Z» → LocalModel «B» p)
 theorem tends_shape (hb : Tendsto b l atTop) {x } (hx : OVal x) :
     Tendsto (ν i shape F «M» i I F b i x) l <| 𝓝 <| I.mass * M x F log x := by
@@ -311,7 +308,6 @@ theorem tends_d (hb : Tendsto b l atTop) y :
 
 open Radial
 
-
 theorem tends_μ (hb : Tendsto b l atTop) {f } (hf : Integrable f logHaar) :
     Tendsto (ν i ∫ x, f x ∂ V «M» i «μ» I F b i) l
       <| 𝓝 <| I.mass * ∫ x, f x ∂logHaar := by
@@ -345,5 +341,3 @@ theorem bose [Cone.Costs] : Bose where
   laws := boseLaws
   tends_μ L I hb _ hf := tends_μ I L hb hf
   tends_seed_loss
-
-theorem univBose [Cone.Costs] : UnivBose := universality

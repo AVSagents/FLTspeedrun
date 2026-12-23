@@ -36,7 +36,6 @@ theorem below_plus x : below «w» x + «w» x = S j if j ≤ x then «w» j els
   intro
   split_ifs <;> omega
 
-
 theorem hit i «k» : ∃! x, Hit i «k» (S j «w» j) x G below «w» x <| «w» x := by
   have auxLemma {x y } (h : x < y) : below «w» x + «w» x ≤ below «w» y
   rw [below_plus]
@@ -99,7 +98,6 @@ theorem pick i (q : Trial → Fin «M») «P» : ∃! x, Pick i q «P» x := by
 /-- Greater load, then lower name first. -/
 abbrev Before (i j : Fin «M») (h h' : ℕ) := h' < h ∨ h = h' ∧ i < j
 
-
 variable {«V» : Type} [Fintype «V»] («G» : Map «V») (p : «V» → Fin «M») («Q»)
 def targets (i : Fin «M») : Trial → Fin «M» := quantile W wt «G» p i i
 section
@@ -135,7 +133,6 @@ theorem rule : ∃! f, Rule «G» p «Q» f := by
   refine ⟨f, ν i J, μ g hg uniq g ν i J⟩
   grind
   exact pick .. |>.unique F hg i <| hF ..
-
 
 variable {«G» p «Q»} {f : Fin «M» → Fin «M»}
 variable (h : Rule «G» p «Q» f)
@@ -236,7 +233,6 @@ theorem checks_iff «G» n p («w» : «V» → ℕ) a :
 
 variable [Fintype «V»]
 
-
 theorem total (hn : Injective n) (hp : Led «G» n p) «w» {a} (ha : Checks «S» «G» n p «w» a) v :
     S.total F a v = S «u» if p «u» = p v then «w» «u» else 0 := by
   let x : {«u» // p «u» = p v} := .«mk» v rfl
@@ -274,7 +270,6 @@ def Valid («G» : Map «V») (n p : «V» → Fin «M») (c : «V» → Label �
   Q v Test «S» «R» <| G.env (ν «u» (n «u», p «u», c «u»)) v
 
 variable {«S» «R» c}
-
 
 theorem Valid.chk (hc : Valid «S» «R» «G» n p c) s :
     Checks «S» «G» n p (pay «R» «G» p (c · |>.1) s) ν v c v |>.2 s := ν v (hc v).2.1 s
@@ -467,7 +462,6 @@ abbrev sums «M» := Parent.sumScheme «M» 4
 abbrev Label «M» := Block.Label F sums «M» F Header «M» Stat
 def merge (r : Label «M»)  := r.1.1
 def Test : Env (Fin «M» × Fin «M» × Label «M») → Prop := Block.Test _ <| system «M» «Q»
-
 
 def expn := 1028 + 30 * 3074
 theorem card «M» : Nat.card F Label «M» ≤ B «M» 2^expn := by

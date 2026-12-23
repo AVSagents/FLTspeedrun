@@ -330,14 +330,13 @@ variable (v)
 section
 variable («T» : «X» → K)
 lemma archEu_nonneg : Z archEu v «T» := Real.sqrt_nonneg _
-@[simp] lemma archEu_zero : archEu v (0 : «X» → K) = 0 := by simp [archEu]
+
 @[simp] lemma archEu_neg : archEu v (-«T») = archEu v «T» := by
   simp [archEu, InfinitePlace.coe_apply]
 end
 
 lemma archEu_unit [Unique «X»] : archEu v (1 : «X» → K) = 1 := by
   simp [archEu, finsum_eq_sum_of_fintype]
-
 
 variable [Finite «X»]
 lemma archEu_pos {«T» : «X» → K} : «T» ≠ 0 → OVal archEu v «T» := by

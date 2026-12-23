@@ -7,7 +7,6 @@ open Real Filter Chebyshev MeasureTheory
 namespace OAI.NumberTheory.Beal.PrimeEstimate
 variable {L x}
 
-
 lemma desmooth {d «B»}: OVal d → (Local t G Set.Icc C x d B x d |smooth t| ≤ d*«B») → |error x|
     ≤ 2*«B»
     + d*exp B x d :=

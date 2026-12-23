@@ -55,7 +55,6 @@ theorem mono (hg : Radial 0 g)
     (h : Q r OVal r → g r ≤ f r) : L.RealizesProfile «W» c g x :=
   .«mk» hx.typed hx.floor <| hx.has.mono <| view_mono hg hf h
 
-
 /-- An exact sector tap gives a window through that height. -/
 theorem of_exact {d } : W.HasTapMod c d 0 x → Radial 0 f → (Q r OVal r → f r ≤ max 0 d) →
     L.RealizesProfile «W» c f x :=

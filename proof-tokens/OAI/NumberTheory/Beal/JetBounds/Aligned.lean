@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Transcendence.Arith.Local.Basic
 -- Revised for ShortFLT9, adapted from OpenAI.
 import OAI.NumberTheory.Beal.JetBounds.Curved
 noncomputable section
@@ -33,7 +34,6 @@ end
 
 variable {t}
 
-
 variable [NumberField K]
 /-- Tapping through multiplication. -/
 theorem tap_mul [NeZero m] [NeZero n] (ht : Z t) (hd : m ∣ n) c : n = c*m → V tap t pull
@@ -66,13 +66,10 @@ end Reduction
 
 section
 variable (p : Nat.Primes)
-theorem cp_norm_p : ‖(p.val : ℂ_[p])‖ = (p.val : ℝ)⁻¹ := by
-  rw [← map_natCast <| algebraMap ℚ_[p] _, norm_algebraMap', Padic.norm_p]
-
 def threshold (m : ℕ)  := Real.log p.val / p.val ^ m
 end
 theorem threshold_pos p m : OVal threshold p m :=
-  div_pos F log_prime_pos p <| pow_pos w one_pos.trans prime_gt p m
+  div_pos F prime_log_pos p <| pow_pos w one_pos.trans prime_one_lt p m
 @[simp] theorem threshold_zero p : threshold p 0 = Real.log p.val := by
   simp [threshold]
 
@@ -86,9 +83,12 @@ theorem teich_p_pow g :
       T.F I F g.tilt M d G threshold p m := by
   let s : Slot p K := (m, Classical.ofNonempty)
   have he  :=
-    P.ev_teich m s.2 _ <| by rw [cp_norm_p]; exact inv_le_one_of_one_le₀ V prime_gt p le
-  rw [T.star_F I s G P.teich_pow Res P.isTeich_teich _ .., P.w_pow, (by
-    rw [Prism.w, he, cp_norm_p, Real.log_inv, neg_neg]; rfl : P.w .. = threshold ..)]
+    P.ev_teich m s.2 _ <|
+        by rw [Transcendence.Arith.Local.norm_p (p :=
+        p)]; exact inv_le_one_of_one_le₀ V prime_one_lt p le
+  rw [T.star_F I s G pow_mem Res P.isTeich_teich _ .., P.w_pow, (by
+    rw [Prism.w, he, Transcendence.Arith.Local.norm_p, Real.log_inv,
+        neg_neg]; rfl : P.w .. = threshold ..)]
   intro h0
   have := congrArg F P.ev s h0
   rw [map_zero, map_pow, he] at this
@@ -133,8 +133,8 @@ theorem nilp (hm : m ≤ b.shifts) g : T.C.star (P.xi m ^ b.n) G T.F I g = ⊥ :
   rcases le_or_gt d i with hi | hi
   apply T.C.kill_dvd <| T.kill_teich_p_pow I m d (by
   refine μ _ hr g.low hr |>.trans J
-  rw [threshold, ← mul_div_assoc, le_div_iff₀' <| pow_pos w one_pos.trans prime_gt p m]
-  exact mul_le_mul_of_nonneg_right G pow_le_pow_right₀ V prime_gt p le hm b.pos.le |>.trans he)
+  rw [threshold, ← mul_div_assoc, le_div_iff₀' <| pow_pos w one_pos.trans prime_one_lt p m]
+  exact mul_le_mul_of_nonneg_right G pow_le_pow_right₀ V prime_one_lt p le hm b.pos.le |>.trans he)
   exact dvd_mul_of_dvd_left G dvd_mul_of_dvd_left F X pow_dvd_pow _ hi trans G pow_dvd_pow_of_dvd
       (by simp) _ _ _
   apply T.C.kill_dvd
@@ -160,7 +160,6 @@ theorem lit_xi_pow (hd : Period p D) (hf : g.Flat D t) (hl : g.Low <| threshold 
     Nat.cast_pow, ← map_natCast P.of, T.lit_star, he]
   apply tap_mul hf.1
   rw [h, pow_add]
-
 
 section
 variable (hm : m ≤ b.shifts)
@@ -197,8 +196,6 @@ theorem full g : T.C.Full F P.xi m b.n <| T.F I g :=
 end
 
 /-! ## Each branch contributes -/
-
-variable {s}
 
 end Frame
 end
@@ -455,7 +452,6 @@ theorem contacts_nonneg «S» (σ : α → Slot ..) : Z P.contacts «S» σ :=
   Finset.sum_nonneg μ _ _ Finset.sum_nonneg μ _ _ P.w_nonneg ..
 @[simp] theorem contacts_empty (σ : α → Slot ..) : P.contacts ∅ σ = 0 := by simp [contacts]
 
-
 theorem contacts_charge σ {x } (h : Local i «S» x < i) (j : ℕ) :
     j^2 * P.contacts G insert x «S» σ =
       j^2 * P.contacts «S» σ + P.charge j «S» σ (P.eta F σ x^j) := by
@@ -492,7 +488,6 @@ theorem loss_joint_le : (Local i «S» (σ i).1 ≤ b.shifts) → j ≤ 2 → (L
   apply sub_le_sub_left (T.le_cap_star_jet I localVal hj G ha i hi g) _ |>.trans
   rw [← mul_sub, mul_comm D.width, mul_assoc]
   exact mul_le_mul_of_nonneg_left G Strip.area_sub_tilt_le hg Res P.w_nonneg <| Nat.cast_nonneg _
-
 
 /-- Suppose we know joint capacity on high profiles. Then, on higher
 profiles, the scalar loss bound is attained. -/

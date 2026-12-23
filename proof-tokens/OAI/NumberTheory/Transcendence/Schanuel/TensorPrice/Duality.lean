@@ -27,7 +27,6 @@ lemma ShortEntry.mul (h : ShortEntry a x) (g : ShortEntry b y) : ShortEntry B a 
   apply mul_le_mul (h «k» |>.2 σ) (g «k» |>.2 σ) <| norm_nonneg _
   positivity
 
-
 lemma ShortEntry.int (n : ℤ) (h : |(n:ℝ)| ≤ eK a) : ShortEntry a T n K :=
   by
   intro
@@ -128,7 +127,6 @@ lemma DualBound.trans (h : DualBound A c b x)
     (g : Local y A DualBound «B» c b' y) :
     DualBound «B» c B b b' x := fun «X» _ L t e => h _ _ _ e |>.trans μ _ hw g _ hw _ _ _ rfl
 
-
 end DualBound
 
 /-! ### Alphabet combinatorics -/
@@ -140,7 +138,6 @@ lemma word_single (h : (m,x) ∈ A) (hm : OVal m) : x ∈ Words A m :=
 lemma word_mul (h : x ∈ Words A m) (g : y ∈ Words A n) : x*y ∈ Words A B m n :=
   Submonoid.closure A.generators |>.mul_mem h g
 lemma word_one : 1 ∈ Words A 0 := Submonoid.one_mem <| Submonoid.closure A.generators
-
 
 lemma words_mono : A ⊆ «B» → Words A n ⊆ Words «B» n := names h _ hx Submonoid.closure_mono
     F Set.image_mono G Set.inter_subset_inter_left _ h hx

@@ -21,7 +21,6 @@ theorem mode_lt_weight {«S» i } : i ∈ «S» → i < weight «S» := by
   have h := Finset.single_le_sum (f := (2*·+1)) (by simp) hi
   grind [weight]
 
-
 /-- The finite list of all states below an integer bound on doubled energy.
 A negative bound gives the empty list. -/
 def states («B» : ℤ)  := range B.toNat |>.powerset.filter (weight · ≤ «B»)
@@ -30,7 +29,6 @@ def states («B» : ℤ)  := range B.toNat |>.powerset.filter (weight · ≤ «B
   exact names h i hi mem_range.mpr <| mode_lt_weight hi |>.trans_le <| by omega
 
 abbrev Label (H : ℕ) := ↥(states H |>.erase ∅)
-
 
 theorem label_weight_le {H } (i : Label H) : weight i.val ≤ H := by
   exact_mod_cast mem_states.mp <| Finset.mem_of_mem_erase i.property
@@ -212,7 +210,6 @@ theorem stateMinor_of_card f {I «J» «k» }
   subst «k»
   simp_all [stateMinor, dite_eq_left]
 
-
 /-- The fully contracted binomial minor factors through the exterior Pascal matrix.
 The cutoff can be chosen using the largest occupied mode of the left state alone. -/
 theorem pascal_gram_minor {N I «J» } : I ⊆ range N → stateMinor (μ i j i + j |>.choose i) I «J» =
@@ -332,7 +329,6 @@ each row. Equal-energy blocks of the Pascal matrix are identity matrices.
 noncomputable def pascalMatrix H : Matrix F Label H F Label H ℤ :=
   Matrix.of μ i j pascalMinor i.val j.val
 
-
 /-- The finite truncated coefficient pairing admits an integral left inverse
 for all energy cutoffs, including an empty label set. -/
 theorem pairing_left_inverse H :
@@ -434,7 +430,6 @@ on occupied modes. The threshold may depend on the specific coefficients. -/
 def TruncatedIdentity  :=
   ∀ (i j α β : State) (_ : i.Nonempty) (_ : i.card = j.card) s,
     tail N atTop pairing i j * (if α = β then 1 else 0) = truncatedRhs i j α β s N
-
 
 /-- Mode cutoff and intermediate-energy cutoff give the same weighted matrix
 entry. Only modes occupied by the field inputs and outputs can contribute. -/

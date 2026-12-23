@@ -23,16 +23,13 @@ def padTerm (H : ℝ) (a : A)  :=
 def rewardTerm (H : ℝ) (a : A)  :=
   ∑ j ∈ s.labels a, 2 * V s.band j len * C H s.base
 
-
 omit [Fintype A] [DecidableEq A] [Fintype «J»] in
 theorem depth_id a :
     s.depth a = s.h a + max C s.base F s.h a 0 := by
   simp_all [add_max, add_sub_cancel, add_zero, depth]
 end
 
-
 variable [Nonempty A]
-
 
 /-- Bill the dither inequality. -/
 theorem dither_testPrice (hs : s.Valid g) (ht : s.base ≤ s.top)

@@ -26,8 +26,6 @@ namespace Family
 variable («F» : Family K) {A}
 def packet (n : A → ℕ) : Packet K F.q A := .«mk» F.angle F.stage (F.leaf <| n ·)
 
-
-@[simp] theorem packet_stage (n : A → ℕ) : V F.packet n stage = F.stage := rfl
 @[simp] theorem packet_leaf n (a : A) : V F.packet n leaf a = F.leaf F n a := rfl
 variable [NumberField K]
 /-- Properties required at parameter `g` of the construction, for cold price `c`,

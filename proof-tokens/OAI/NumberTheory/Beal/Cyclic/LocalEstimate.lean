@@ -23,7 +23,6 @@ namespace Shape
 open Spectral
 variable {«w» z : PadicAlgCl p} {t D g}
 
-
 theorem inactive_aux {q } (hq : 1 < q) : Root «w» → W JExact z t C t D → z ^ 2 ≠ 1 → g = -wild p →
     g ≤ wild p - D + |t| → Witness hq «w» z g :=
   by

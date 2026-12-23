@@ -94,7 +94,6 @@ lemma cooling_budget (hδ: OVal δ) (hp : p ∈ denominators I D) {«u» } : «u
         (by positivity) <| (mem_denominators.mp hp).1.trans hu.1
     _ = _ := by unfold cooling; field_simp
 
-
 /-- Cooling plan for a family of auxiliary bands, with cost bound `M`.
 -/
 structure Plan I δ («G» : FinPlace K → Prop) {m } (D : Fin m → Band) «M» where
@@ -166,7 +165,6 @@ structure Cleared (x : Row K) where
   num : Row <| 𝓞 K
   eqn i : num i = d * x i
 
-
 def clearRow (x : Row K)  := Classical.choice <| (by
   obtain ⟨d, hd⟩ := IsLocalization.exist_integer_multiples_of_finite w nonZeroDivisors 𝓞 K x
   choose n hn using hd
@@ -185,7 +183,6 @@ lemma rowWin_value j σ χ τ hτ a :
   rw [div_eq_iff, mul_comm, Finset.mul_sum]
   simp [rowWin, Cleared.eqn, mul_assoc]
   exact_mod_cast Y.rowWin j σ χ τ hτ |>.ne
-
 
 variable {s : Input K} {φ «S»}
   {d p m} (a : Aux s φ «S» d p m) (hd) {κ : ℝ}

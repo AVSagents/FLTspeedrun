@@ -142,7 +142,6 @@ theorem sum_degree «G» (p : «V» → I) : S i degree «G» p i = G.cross p :=
   simp only [sum_ite_eq, mem_univ, reduceIte]
   rw [Map.cross, Nat.card_eq_fintype_card, Fintype.card_subtype, card_filter, Fintype.sum_prod_type]
 
-
 theorem degree_coarsen «G» (p : «V» → I) (f : I → I) i :
     degree «G» (f <| p ·) i =
       S j if f j = i then S l if f l ≠ i then wt «G» p j l else 0 else 0 := by
@@ -152,7 +151,6 @@ theorem degree_coarsen «G» (p : «V» → I) (f : I → I) i :
   intro
   rw [sum_ite_eq]
   grind
-
 
 omit [DecidableEq I] in
 theorem layer m (a : I → ℕ) (ha : Q i a i ≤ m) :
@@ -164,7 +162,6 @@ theorem layer m (a : I → ℕ) (ha : Q i a i ≤ m) :
   rw [←card_filter, show (range m).filter _ = range _ by
     ext; simp; exact and_iff_right_of_imp ν e e.trans_le <| ha i,
     card_range]
-
 
 theorem Step.progress (h : Step «G» p «Q» f) (hp : G.Part p) {m}
     (hm : Q i load «G» p «Q» i ≤ m) {«k»} : G.Sparse «k» → let N := Nat.card «V»
@@ -245,7 +242,6 @@ theorem Step.progress (h : Step «G» p «Q» f) (hp : G.Part p) {m}
   grind
 
 /-! ## Iterating -/
-
 
 theorem iterates «G» n (hn : Function.Injective n)
     (p : ℕ → «V» → I) (p0 : p 0 = n) {b «Q»}

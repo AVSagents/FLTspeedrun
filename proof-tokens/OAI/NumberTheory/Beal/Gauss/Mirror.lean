@@ -116,7 +116,6 @@ theorem view («V» : View Plane «X») : MatchBody G Body.view p.lab «V» <| B
 
 variable {g : ℝ} {hg : OVal g}
 
-
 theorem cost_scale [Costs] [Nonempty «X»] {b : Body V p.scale hg lab «X»} {c : Body p.lab «X»}
     (h : MatchBody b c) (hb : b.Sep) (hc : c.Sep) «E» :
     b.cost «E» = g⁻¹ * (c.map (g • ·)).cost «E» := by

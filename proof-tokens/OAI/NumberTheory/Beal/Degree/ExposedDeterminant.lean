@@ -6,7 +6,6 @@ open Filter Topology Cone Real
 variable {«B» : Type} [Field «B»] [CharZero «B»] {p : Nat.Primes}
 variable {Ω I «J» : Type} [Fintype I] [Fintype «J»]
 
-
 theorem expose {«X» : Type} {«u» }
     A {a f } : HasDerivAt f (-a) 0 → f 0 = 0 → (tail t F 𝓝 0 ∃ r : «X» → ℝ,
       Tendsto r «u» w 𝓝 f t ∧ tail x «u» -A x * t ≤ r x) → Tendsto A «u» F 𝓝 a := by
@@ -91,7 +90,6 @@ instance : Nonempty <| Report I «J» := .intro mk 1 0
 def Valid (r : Sample «B» Ω → Report I «J»)  :=
   tail z T.full V T.scene z Good F T.scores z.1.1 cap 1  F T.zoom z V r z n V r z D
 
-
 variable {«T»} {r : Sample «B» Ω → Report I «J»}
 def Report.frac (r : Report I «J») (b : ℝ) (j : «J») (i : I)  := r.D j i/r.n/b
 theorem Valid.scale (hr : T.Valid r) i j :
@@ -154,7 +152,6 @@ theorem squeeze : Tendsto (ν z √ F T.zoom z * T.logp z) T.full <| 𝓝 0 := b
   simpa   using h
   exact Eventually.of_forall ν z mul_nonpos_of_nonneg_of_nonpos
     F sqrt_nonneg _ <| log_nonpos (T.L _).av_p_pos.le (T.L _).av_p_lt.le
-
 
 /--
 Exposed-score determinant estimate. For raw bodies at fixed positive

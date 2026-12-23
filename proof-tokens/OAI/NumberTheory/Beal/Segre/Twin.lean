@@ -168,7 +168,6 @@ lemma outputs_le_inputs A (h : ∀ («W» : World L) x y,
     sees_outputs.mpr mk ha.1 ν «k» has_coeff
       (μ i j h «W» _ _ F ha.2 (false,i) <| ha.2 (true,j)) «k»
 
-
 end
 
 variable {ι : Type} {«u» : Ultrafilter ι} {L : Series «u»}
@@ -192,13 +191,11 @@ structure Twin n (A : Sides L g «R») («B» : Sides L g «S»)
     W.Assigns W envs g n «S» y → W.Has «Q» W prodCoeff «W» y «k» →
     W.Has «P» W prodCoeff «W» W labelAll «W» label y «k»
 
-
 namespace Twin
 variable {n : ℕ} {A : Sides L g «R»} {«B» : Sides L g «S»}
   {«P»: Probe L g.all «R»} {«Q»: Probe L g.all «S»} {label: Q i «S» i → «R» i}
       (h: Twin n A «B» «P» «Q» label)
 include h
-
 
 theorem compare : (outputs g n «P»).cost ≤ (outputs g n «Q»).cost := by
   let localVal := inputs g n A

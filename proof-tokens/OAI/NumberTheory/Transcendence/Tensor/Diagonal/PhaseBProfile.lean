@@ -217,7 +217,6 @@ theorem public_bounds m : m ≠ 0 → m.card ≤ block s → OVal load F A.publi
   simpa
   assumption
 
-
 /-! ## Profiles -/
 
 abbrev Packet := A.Public × Signed F amountFuel s
@@ -301,12 +300,10 @@ theorem faithful : Jobs.Faithful Capsule.key A.key A.emit where
     letI := A.data.row.option.order
     Subtype.ext <| contents_inj v.property.2.1 w.property.2.1 e
 
-
 theorem public_aggregate (p : A.Profile) v :
     A.publicSum W Jobs.aggregate A.emit p v = A.net p := by
   rw [Jobs.aggregate, map_sum]
   exact Finset.sum_congr rfl μ j _ (v j).property.2.2.2
-
 
 /-! ## Factorization of the starting value -/
 
@@ -442,7 +439,6 @@ theorem bits_inj n {«k» k' } {f f' : Slots n → A.Packet} : A.bits ⟨«k», 
     Codec.patch_injective _
       <| funext ν b by simpa [bits, word] using congrFun e <| terminal n (i, b)
   use congrArg Prod.fst <| read 0, funext (congrArg Prod.snd <| read ·)
-
 
 /-- The compression error allows paying for all profiles. -/
 theorem profile_card x : Nat.card {p // A.Allowed x p} ≤ 2 ^ volume s := by

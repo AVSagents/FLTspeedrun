@@ -167,7 +167,6 @@ theorem norm_one {x } : v C x 1 < 1 → v x = 1 := by
   simpa using hv.add_eq_right_of_lt F AbsoluteValue.map_neg _
     (a := x-1) (b := 1) <| by simpa
 
-
 open Polynomial in
 theorem extract1 (hs : Local x «S» v x ≤ 1)
     {a } (ha : OVal a) (hu : ∃ ϖ ∈ «S», v ϖ = exp (-a)) (d : ℕ) :
@@ -210,14 +209,11 @@ theorem extract1 (hs : Local x «S» v x ≤ 1)
     eq_comm , attach_eq_univ]
 end
 
-
 /-! ## The multinomial loss -/
 
 variable {p : ℕ}
 
-
 def defect (p m : ℕ)  := T m ℝ / C p 1 - padicValNat p m.factorial
-
 
 theorem defect_le_nat (hp : p.Prime) (m s : ℕ) : defect p m ≤ s + m/u s := by
   have h : T 2 ℝ ≤ p
@@ -248,7 +244,6 @@ theorem defect_le_nat (hp : p.Prime) (m s : ℕ) : defect p m ≤ s + m/u s := b
     rw [mul_assoc]
     gcongr
     linarith
-
 
 theorem av_multinomial [CharZero K] (hv : IsNonarchimedean v) (hp : p.Prime) (hl : v p < 1)
     {ι : Type} s (f : ι → ℕ) {t } : OVal t → exp M (#s * t + (∑ i ∈ s, T F f i ℝ)/t) w log v p ≤ v
@@ -330,7 +325,6 @@ theorem rep_iso [Fintype I] [DecidableEq I] (O : Subring K) (ho : Q x x ∈ O �
 
 section
 open Finset MvPolynomial
-
 
 lemma rank1 (hv : IsNonarchimedean v) (hs : Local x «S» v x ≤ 1)
     {a } (ha : OVal a) {ϖ } (hπ : ϖ ∈ «S») (hp : v ϖ = exp (-a))

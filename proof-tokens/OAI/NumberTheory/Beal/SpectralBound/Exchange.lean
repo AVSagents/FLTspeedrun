@@ -61,7 +61,6 @@ theorem one {a } (h : Q j Afford F f j «B» d) (h' : E j Afford F f j «B» <| 
 variable {Y : ι → Type} [Q i Finite F Y i] [Q i AddCommGroup F Y i]
     {I g}
 
-
 theorem base (hg : tail i «u» V A i Typed I <| g i)
     («P» : Probe L I Y) : Probe.tap 0 ≤ «P» → P.cap 0 = Asymptotic.const «u» d → Afford (A := A)
         F P.read g ⊥ d :=
@@ -87,7 +86,7 @@ theorem Afford.win {K } [Field K] [NumberField K] {v κ }
   have hc := L.view_cap_up (c := w.cut) (a := 0) (t := h) D
   rw [up_zero, max_eq_right hh, sub_zero, Probe.cap_zero] at hc
   rw [Probe.defect_of_ge <| L.view_mono hg.toRadial (D.window_up ..).toRadial hle,
-    hc, ← Probe.cap_zero, L.view_cap_zero hg, Shape.card_id, Nat.cast_one, one_mul,
+    hc, ← Probe.cap_zero, L.view_cap_zero hg, Nat.card_unique, Nat.cast_one, one_mul,
     ← map_sub, mul_assoc,  mul_sub]
 end
 
@@ -153,7 +152,6 @@ def residue m : («J» → 𝓞 K) →+ «J» → ModO K m where
   map_zero' := funext <| by simp
   map_add' _ _ := funext <| by simp
 
-
 variable [NeZero m]
 theorem tapped_iff [Finite «J»] {x : W.Val k «J» → 𝓞 K} (ht : W.Typed c.I x) (hf : W.At 0 x) :
     Tapped «W» c d m x ↔ W.Has (Probe.mask (I := c.I) c.J 0 <| up d)
@@ -213,7 +211,6 @@ theorem sees_archive :
   simp only [Act.idle, add_zero]
   rfl
 
-
 theorem sees_mix :
     W.Sees (S.mixTest z.U z.t v |>.read L) x ↔
       W.Sees F S.oldMarks.read L x ∧ W.Sees F S.newMarks.read L x ∧
@@ -233,7 +230,6 @@ theorem sees_mix :
   simp only [Act.mix, Sum.elim_inl, Sum.elim_inr, add_zero]
   rfl
 
-
 /-- Splicing recovers archive. -/
 theorem archive_unswap : W.Assigns (k S.P.env) x → (W.Sees
     F S.archive.read L μ n «w» S.splice G x n «w» <| y n «w») → (W.Sees
@@ -245,7 +241,6 @@ theorem archive_unswap : W.Assigns (k S.P.env) x → (W.Sees
   rintro ⟨a,i|i⟩
   tauto
   tauto
-
 
 /-- Current markers give feeds on primed X packets. Works also at any
 changed depth (used in neutral substitution). -/
@@ -329,7 +324,6 @@ def allowance («S» : State s q A) (m : ℕ) d H :=
   ∑ _ : Coord s.m,
     S.P.angle.ω * M C H d (Module.finrank ℚ K * log m)
 
-
 theorem peek_upgrade (hle : «Q» ≤ Probe.tap F up H) {d gain }
     (hc : Asymptotic.const L.U gain ≤ Q.cap F up d) f :
     Afford G peek T w Probe.tap up H G Middle L m f G peek «Q» f <| allowance «S» m d H - gain := by
@@ -354,7 +348,6 @@ variable («P» : Doors z L m)
 def reserveReading  :=
   S.archive.read L ⊔ Finset.univ.sup ν j peek V «P» j probe <| S.Z j
 theorem archive_le_reserveReading : S.archive.read L ≤ reserveReading «P» := le_sup_left
-
 
 theorem afford_sup {«R» «T» «B»: Read L.series k S.P.env} {c d}: Afford «R» «B» c →
     Afford «T» «B» d →
@@ -402,12 +395,10 @@ theorem upgrade [Nonempty A] (hr : Ready z «S» m H) :
           <| le_sup_of_le_right <| Finset.le_sup_of_le F Finset.mem_univ j le_rfl
         simpa only [Angle.cut_J, Angle.mass_mid] using! «P» j |>.le_cap
 
-
 end Eval
 
 open Eval
 variable (L : ScaledModel v S.κ) {z m H}
-
 
 theorem exchange_lab [Nonempty A] [L.WindowLaws] : Prepared z → v ∈ z.small → Ready z «S» m H →
     S.cost L.testPrice W S.flagTest z.U z.t v +

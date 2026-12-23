@@ -33,7 +33,6 @@ variable {«S» K A «B» «R» Y} [Field K] {«W» : Finset «S» → ℝ} {v :
 variable [Fintype A] [Fintype «B»] [Finite «R»] [Finite Y]
   {«T» : A × Y → K} {U}
 
-
 variable {«X»} [Finite «X»]
 section
 variable (L : Layout ..) (a b) («V» : «X» × «R» × «R» → K)

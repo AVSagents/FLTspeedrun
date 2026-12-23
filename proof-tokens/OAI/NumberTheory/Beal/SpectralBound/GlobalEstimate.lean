@@ -206,7 +206,6 @@ open WindowPrice Spectral Calibration Weighted
   NumberField Real OAI.NumberTheory.Transcendence.Arith Filter
 variable {K : Type} [Field K] [NumberField K] {s : Input K}
 
-
 section
 variable (z : Scene s)
 def Scene.t_pos := s.band.width_pos.trans z.width_lt
@@ -243,9 +242,6 @@ theorem bound_iff : s.Bound ↔ targetL s ≤ targetR s := by
   rw [targetL, targetR, add_le_add_iff_right,
     mul_le_mul_iff_right₀ <| Nat.cast_pos.mpr Module.finrank_pos]
   rfl
-
-variable {s}
-
 
 end
 
@@ -344,7 +340,6 @@ structure Settled (g : Rate) ε m «C»
   good : S.Good «C» z.U z.t z.small g ε m
   balanced : Balanced z «S» g ε
 
-
 namespace Settled
 variable {z «S» g ε m «C» «W»}
   (h : Settled z «S» g ε m «C» «W»)
@@ -364,7 +359,6 @@ theorem recede v «T» (ht : T.Taps) {anchor change }
   have hr0 := div_nonneg hn h.ready.top_pos.le
   have hr1 := sub_nonneg.mpr <| div_le_one h.ready.top_pos |>.mpr hl
   nlinarith
-
 
 theorem bound : targetL s ≤ targetR s + z.penalty * ε := by
   let localVal := S.pureTest z.U z.t
@@ -423,7 +417,6 @@ theorem bound : targetL s ≤ targetR s + z.penalty * ε := by
           targetR s + backlog «S» + B 2 M M 4 G Module.finrank ℚ K s.band.width * ε)
 end Settled
 
-
 theorem eventually_margin (s : Input K) :
     tail g atTop ∀ {q A } [Fintype A] [Nonempty A]
       («S» : State s q A) {ε }, S.Regular g ε →
@@ -435,7 +428,6 @@ theorem eventually_margin (s : Input K) :
 
 /-- Logarithmic resonance range. -/
 def rangeOf (g : Rate) := Echo.primes F g.r 48000 <| g.r 71000
-
 
 variable [IsGalois ℚ K]
 theorem eventually_balanced : PrimeEstimate.Result → tail g atTop ∀ {q A } [Fintype A]

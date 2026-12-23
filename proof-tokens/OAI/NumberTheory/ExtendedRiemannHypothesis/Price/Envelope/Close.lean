@@ -59,7 +59,6 @@ def Setting.samples («C» : Setting K)
     C.av_apply v,
     μ L _ upper (p v).property.1 L⟩
 
-
 /-- Existence of a cold price with the product formula inequality,
 for each number field, from the height input. -/
 theorem localProductFormula_of_height : Price.HeightInput → Price.LocalProductFormula := by

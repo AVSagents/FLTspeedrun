@@ -21,7 +21,6 @@ structure Low (K : Type) [Field K] [NumberField K] D where
 attribute [instance] Low.fin
 variable {K} [Field K] [NumberField K] {D}
 
-
 namespace Low
 variable (L : Low K D)
 section
@@ -140,7 +139,6 @@ theorem signal_lead z (j : Fin q) i :
         S «k» L.δ ^ k.val * L.rep i G z i F finProdFinEquiv («k», j) ∈
       L.prime i ^ L.m i := L.crt .. |>.choose_spec i
 
-
 theorem log_sum : S i L.m i * log w Nat.card L.k i = finrank ℚ K * log D := by
   have h := congrArg (fun n : ℕ => log n) L.prod_card
   simp at h
@@ -240,7 +238,6 @@ theorem power_expand l :
 
 variable {«C» ε} (hs : P.S.Bounds «B» ε «C»)
 include hs
-
 
 theorem shaped n : P.leaf n |>.Shaped ε := by
   rw [Leaf.Shaped, div_le_iff₀' two_pos, log_le_iff_le_exp <| by positivity,

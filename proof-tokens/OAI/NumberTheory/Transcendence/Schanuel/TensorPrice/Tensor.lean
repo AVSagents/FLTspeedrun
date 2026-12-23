@@ -23,7 +23,6 @@ lemma Iso.symm (h : Iso r s) : Iso s r :=
     intro x
     rw [hv, e.apply_symm_apply]
 
-
 lemma Iso.zero : Iso r s → s.val = 0 → r.val = 0 := μ h z let receipt _ _ hv := h
   funext ν x by rw [hv, z]; rfl
 
@@ -31,7 +30,6 @@ def Rel (r s : Raw K «S») := Iso r s ∨ r.val = 0 ∧ s.val = 0
 def Rel.zero (h : Rel r s) (z : s.val = 0) := h.elim (·.zero z) And.left
 
 lemma Rel.symm (h : Rel r s) : Rel s r := h.imp Iso.symm And.symm
-
 
 def isoSetoid K «S» [Field K] : Setoid <| Raw K «S» := ⟨Rel, ν r .inl
     <| receipt F Equiv.refl _ r.lay.local_id k rfl, Rel.symm, μ h g by

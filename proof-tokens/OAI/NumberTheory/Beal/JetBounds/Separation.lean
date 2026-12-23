@@ -50,7 +50,6 @@ namespace Frame
 variable [NumberField K] {«P» : Prism p K} («T» : Frame L «P» b)
 variable {m j}
 
-
 theorem additive_split (g : α → Strip b) (A : α → BProbe ..) (hle : Local i «S» A i ≤ T.F I F g i)
     (hd : («S» : Set α).Pairwise μ i «k» Disjoint F g i <| g «k») :
     V S.sup A «cap» = ∑ i ∈ «S», V A i «cap» := by

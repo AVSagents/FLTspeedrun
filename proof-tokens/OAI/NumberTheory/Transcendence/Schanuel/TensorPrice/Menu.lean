@@ -58,8 +58,6 @@ instance : Pow G Menu K «S» ℕ := ⟨μ m n receipt _ G finite_pow m.finite n
 instance : CommMonoid <| Menu K «S» :=
   SetLike.coe_injective.commMonoid _ rfl (μ _ _ rfl) μ _ _ rfl
 instance : Tropical.SupDistrib <| Menu K «S» := ⟨names _ _ _ SetLike.coe_injective Set.union_mul⟩
-def coeHom : Menu K «S» →* Set G Obj K «S» := mk G .«mk» SetLike.coe rfl μ _ _ rfl
-
 
 @[simp] lemma coe_pow (m : Menu K «S») (n : ℕ) :
     ↑(m^n) = T m F Set G Obj K «S» ^ n := rfl

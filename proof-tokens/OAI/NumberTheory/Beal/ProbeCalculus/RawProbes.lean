@@ -40,7 +40,6 @@ section
 variable {κ} («u» : Ultrafilter ι) {v : Ultrafilter κ}
 abbrev Series.pack (L : ι → Series v) : Series <| tensor «u» v := ⟨ν z L z.1 |>.lab z.2⟩
 
-
 end
 
 /-! ### Contexts and raw probes -/
@@ -459,3 +458,6 @@ theorem exists_at (Γ : Ctx L «C») : ∃ t : ι → ℝ, Γ.At (up <| t ·) k 
   rw [more_b,hc,Body.comap_tap,← Body.taps_singleton]
   apply Costs.free_low hg _ |>.choose_spec (hI i |>.comp he) _ hd
   simp [t,hg]
+theorem _root_.OAI.NumberTheory.Beal.etype {ι } {U : Filter ι} {I} {«X» Y : ι → Type}
+    {f : Q i «X» i → Y i} : tail i U (Env.atom I _).Typed I <| f i :=
+  .of_forall fun _ => Env.typed_atom

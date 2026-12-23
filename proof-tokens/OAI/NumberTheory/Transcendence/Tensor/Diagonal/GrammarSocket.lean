@@ -175,7 +175,6 @@ abbrev onPorts (sock : «X» → Port → K) (f : «V» → «X») (d : Dart «V
 /-- Realization of the sockets by a graph. -/
 def Map.Match («G» : Map «V») (s : Dart «V» → Socket K)  := Q d s F G.flip d = V s d swap
 
-
 theorem inBal_map {s }
     (f : Socket K → Socket K') (hf : Q «k» f F Prod.swap «k» = V f «k» swap)
     (hi : Function.Injective f) : InBal F s.map f ↔ InBal s := by

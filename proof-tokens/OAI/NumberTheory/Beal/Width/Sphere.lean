@@ -116,7 +116,6 @@ theorem basis_apply i σ : basisMatrix K i σ = σ G base K i := by
 
 def Rmat : Matrix ΣK ΣK ℝ := of μ σ i fold <| σ <| base K i
 
-
 theorem Rmat_det [DecidableEq ΣK] : |V Rmat K det| ^ 2 = |T F discr K ℝ| := by
   have h := congrArg (‖det ·‖) <| (by
     ext1 i j
@@ -157,14 +156,12 @@ def sphereTerm  :=
 
 def normalizedVol (ε : ℝ) (n : ℕ)  := M F exp C M 2 ε 1 n ^ n / n.factorial
 
-
 local notation "p" => finrank ℚ K
 theorem abs_discr_pos : OVal |T F discr K ℝ| :=
   by
   apply abs_pos.mpr
   exact_mod_cast discr_ne_zero K
 def radius (ε : ℝ) (n : ℕ)  := exp B F sphereTerm K ε * √ M 2 n
-
 
 /-! ### Conclusion -/
 

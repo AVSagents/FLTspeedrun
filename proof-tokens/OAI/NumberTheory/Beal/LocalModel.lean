@@ -71,7 +71,6 @@ open scoped Topology in
 theorem tendsto_threshold : Tendsto L.threshold F U «B» <| 𝓝 0 :=
   tendsto_pow_atTop_nhds_zero_of_lt_one L.av_p_pos.le L.av_p_lt |>.comp tendsto_prec
 
-
 instance (i ) : Nontrivial <| L.R i :=
   nontrivial_of_ne G L.π i 1 0 ν h by
   apply L.threshold_lt i |>.not_ge

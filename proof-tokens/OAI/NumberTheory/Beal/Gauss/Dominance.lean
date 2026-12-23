@@ -52,7 +52,6 @@ theorem tape_coeff_int x i : X T.tape «R» r coeff x i ∈ intPoly .. := by
   exact intPoly .. |>.one_mem
   exact intPoly .. |>.zero_mem
 
-
 theorem batchTape_int i : (T.batchTape «R» r s).total i ∈ intPoly .. := by
   rw [Fam.total_apply]
   apply intPoly .. |>.sum_mem
@@ -62,7 +61,6 @@ theorem batchTape_int i : (T.batchTape «R» r s).total i ∈ intPoly .. := by
 end
 
 variable [Finite «ν»] (a) (p : PriceAt «B») («w»)
-
 
 theorem tape_gen : T.body a p «w» |>.backed «R» r |>.Gen
     <| X Fam.view _ G T.listen «R» r tmul <| T.gears.mapCoeff <| a.eval «w» := by
@@ -96,7 +94,6 @@ open scoped BigOperators
 variable {A K «ν» «X» : Type} [Field A] [Field K] {«T» : Trial A «ν» «X»}
     {i : K →+* A} {n} {s : Finset (Fin n → «X»)}
     [Fintype «X»] [Nonempty «X»]
-
 
 def Typical (s : Finset <| Fin n → «X») ε :=
   Local «w» s ∀ f : «X» → ℝ, (Q x Z f x) →

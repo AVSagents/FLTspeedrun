@@ -104,7 +104,6 @@ open WindowPrice Spectral Real NumberField
 open scoped Kronecker Classical BigOperators
 variable {K} [Field K] [NumberField K]
 
-
 namespace State
 variable {s : Input K} {q A} [Fintype A] («S» : State s q A)
 theorem denom_pos [Nonempty A] : OVal q → OVal S.denom := by

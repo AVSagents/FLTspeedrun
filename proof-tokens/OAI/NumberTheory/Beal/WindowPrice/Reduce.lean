@@ -114,8 +114,6 @@ def grow : Tap K <| A.prod <| Env.atom «T» <| ModO K a.m :=
       rw [a.typed e.1, e.2 <| s.right_le.trans hi],
     a.m⟩
 
-variable [Profiles] [Finite «X»] [Nonempty «X»]
-
 end Grow
 
 section Pull
@@ -134,7 +132,6 @@ lemma discount_pull d :
 end
 
 variable [Finite «X»] [Finite Y] [Nonempty Y]
-
 
 lemma fee_left : (t.pull <| Env.local_fst («B» := «E»)).«fee» = t.fee := by
   have auxLemma («w» : Win K A) : (w.pull <| Env.local_fst («B» := «E»)).rms = w.rms
@@ -183,7 +180,6 @@ lemma ok_grow h [NeZero a.m]
   have e : g * max h 0 = max M g h 0
   rw [mul_max_of_nonneg _ _ hg.le, mul_zero]
   grind
-
 
 lemma ok_exact h (ha : a.m = 0)
     (ih : Q n F.OK <| t + Test.tap {a with m := u n} h) :

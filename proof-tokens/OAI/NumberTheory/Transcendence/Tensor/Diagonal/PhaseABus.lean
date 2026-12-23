@@ -52,7 +52,6 @@ def joinCables  :=
   apply Map.join «G» _ F s.cableStub_injective hp (μ p _ hp p |>.flip_root _) s.cableFlip
   intro ; simp [cableFlip, neighbor_neighbor]
 
-
 theorem joinCables_flip_stub p i j :
     V s.joinCables hp flip G embedDart p W s.cableStub hp p (i,j) =
       embedDart _ W s.cableStub hp G s.neighbor p i (i,j.rev) :=
@@ -62,12 +61,10 @@ theorem joinCables_flip_other p d : d ∉ Set.range G s.cableStub hp p → V s.j
     G embedDart p d = embedDart p («G» p |>.flip d) :=
   join_flip_other «G» _ _ _ _ _ p d
 
-
 /-! A block of vectors summed over the entire width of a cable contributes
 one linear test (on the horizontal component of the flow). With those
 tests zero, the area decouples into contributions from the individual
 cables, which cancel between the two ends. -/
-
 
 theorem blocks {a m n } f (hz : Q t t.val < a → f t = 0)
     (hs : Q i S j (f <| Fin.natAdd a <| finProdFinEquiv (i,j)).1 = 0) :
@@ -98,7 +95,6 @@ theorem blocks {a m n } f (hz : Q t t.val < a → f t = 0)
   intro m hm
   obtain ⟨i,rfl⟩ := List.mem_ofFn.mp hm
   simpa only [List.sum_ofFn, Prod.fst_sum] using hs i
-
 
 theorem joinCables_limited [Q p Finite <| «V» p] : s.joinCables hp |>.Limited <| s.N*s.L := by
   have auxLemma {n } (f g : Fin n → Plane) (h : Q j g j.rev = -f j) :
@@ -372,7 +368,6 @@ theorem sum_exp : (B.records t |>.map B.loom.exp).sum = B.exponent t := by
   rfl
 end
 
-
 /-! ## Correctness condition
 
 If deals always weave uniquely and conversely can be extracted from any
@@ -389,7 +384,6 @@ theorem regular : B.Correct → B.loom.Regular := by
   intro h x m hm
   obtain ⟨t,rfl⟩ := h.extract _ _ hm
   exact h.neat ..
-
 
 theorem loom_val (hb : B.Bounded) (h : B.Correct) x :
     B.loom.val x = S c bundleValue (k B.kit) B.gate G s.query x c F s.shift c.1 := by
@@ -447,7 +441,6 @@ the weaving is unique and regular, with genus bound given by the cables.
 variable {«B»}
 theorem linked {«V» } {«G» } {f : «V» → B.Record} (h : B.loom.Woven «G» f) d :
     B.Linked G onDart f d <| onDart f <| G.flip d := h d.1 |>.2 d.2
-
 
 /-! ## Extraction  -/
 
@@ -551,7 +544,6 @@ theorem head_call v : S.head p v = s.header x S.call p := by
   rw [S.head_eq, s.neighbor_induct («P» := (S.pin p = S.pin ·)) p rfl
       (names q i h h.trans (S.pair q i mk 0 s.n_pos).2.symm) s.origin]
   rfl
-
 
 def deal : B.Deal x := mk S.call ν p mk _ by
   use bal_tab.mpr mk _ S.inner_match p, S.roots p, Knit.exposes_tab.mpr J

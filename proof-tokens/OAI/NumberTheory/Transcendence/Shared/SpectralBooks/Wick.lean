@@ -46,7 +46,6 @@ theorem contractions_cons x f r :
   grind
   simp_all [pow_succ, smul_add, smul_smul, mul_comm, mul_left_comm]
 
-
 end
 
 section -- Fermion/WickOrder
@@ -158,7 +157,6 @@ theorem normal_mul_normal (haa : R x y A x * A y + A y * A x = 0) l r :
       smul_add, Finset.mul_sum, Finset.smul_sum, mul_smul_comm, mul_assoc, add_assoc]
     simp only [mul_smul_comm, smul_smul]
 
-
 /-- The reverse product indexed directly by the original matchings. Induct on
 the same list as in the forward expansion, commuting creators instead of annihilators. -/
 theorem wickSum_reverse (hcc : R x y «C» x * «C» y + «C» y * «C» x = 0) l r :
@@ -261,7 +259,6 @@ theorem wedgeSign_erase i {s j } : j ∈ s → wedgeSign i F s.erase j = (if j <
   have h := wedgeSign_insert i (s := s.erase j) (j := j) <| by simp
   simp_all
 
-
 section -- Fermion/Fock
 /-! # Finite fermion creation and annihilation matrices
 
@@ -342,7 +339,6 @@ theorem creation_mul_creation (i j : Fin N) :
   rcases lt_or_gt_of_ne hij with h | h <;> simp [h, not_lt.mpr h.le] <;> ring
   simp
 
-
 /-- Creating a mode and contracting a mode have anticommutator equal to the
 identity for coincident modes and zero for distinct modes. -/
 theorem annihilation_mul_creation (r s : Fin N) :
@@ -408,7 +404,6 @@ end
 theorem creationField_anticommute N f g :
     creationField N f * creationField N g + creationField N g * creationField N f = 0 :=
   weighted_same_modes _ w creation_mul_creation LaurentPolynomial ℤ ..
-
 
 theorem annihilationField_creationField N f g :
     annihilationField N f * creationField N g + creationField N g * annihilationField N f =

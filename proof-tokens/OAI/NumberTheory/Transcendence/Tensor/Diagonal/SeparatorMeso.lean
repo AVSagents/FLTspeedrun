@@ -161,7 +161,6 @@ abbrev alphabet t : Codec <| Label «M» t :=
 abbrev input t := Codec.fin «M» |>.prod <| alphabet «M» t
 end
 
-
 abbrev addPair n := B u B n n   2*B B n n  2
 theorem add4 {n} {x : Port → σ → ℕ} (h : Q i Amount «S» n <| x i) :
     Amount «S» w addPair addPair n (S i x i ·) := by
@@ -171,7 +170,6 @@ theorem add4 {n} {x : Port → σ → ℕ} (h : Q i Amount «S» n <| x i) :
 /-! ## Tree checks  -/
 
 theorem port_const (i : Port) : Access «S» 2 port k i := mk Codec.len_port.le .const _
-
 
 theorem sumTest {e } (h : Info «S» F K 14 F sumRow «M» e)
     {r : σ → Bool} (hr : Query «S» F K 14 (r · = true)) {«w»} : Amount «S» F K 24 «w» → Query «S»
@@ -213,7 +211,6 @@ theorem sumTest {e } (h : Info «S» F K 14 F sumRow «M» e)
         <| Diagonal.Test.all ν i total.eq (h.nbr i).snd.snd).mono
   simp; diag_bound S.scale
 
-
 /-! ## Header stats and checks  -/
 
 theorem load {a} : Access «S» F K 12 F header «M» a → 1024*«Q» ≤ 2 ^ K 0 → Amount «S»
@@ -222,7 +219,6 @@ theorem load {a} : Access «S» F K 12 F header «M» a → 1024*«Q» ≤ 2 ^ K
   intro h room
   apply h.snd.snd.fst.val.scale (by omega : «Q» ≤ 2 ^ K 0) |>.add h.snd.fst.val |>.mono
   diag_bound S.scale
-
 
 /-! ## Iteration  -/
 

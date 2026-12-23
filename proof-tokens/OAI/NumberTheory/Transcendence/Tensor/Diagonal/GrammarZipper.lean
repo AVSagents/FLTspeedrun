@@ -81,7 +81,6 @@ variable {n } («w» : Window b n)
 def Inside (s : Dart w.V → Socket K)  :=
   ∀ d ∉ Set.range w.stub , s F w.G.flip d = V s d swap
 
-
 theorem flip_out {d } : d ∉ Set.range w.stub →
     w.G.flip d ∉ Set.range w.stub :=
   fun hd mk s h => hd mk s by
@@ -174,7 +173,6 @@ theorem inside t : «w» t |>.Inside <| socket «w» edge t := by
 theorem socket_unique t d (hd : d ∉ Set.range V «w» t stub)
     r p : sock «w» edge r p = socket «w» edge t d → r = ⟨t,d.1⟩ ∧ p = d.2 := by
   grind [socket, sock, external]
-
 
 /-- Leader of a window. -/
 def leader (t : «T») : Vert «w» := .«mk» t Classical.ofNonempty
@@ -279,7 +277,6 @@ theorem balanced [Finite I] :
   obtain ⟨φ,hinv,hφ⟩ := inBal_tab _ |>.mp h
   exact bal_tab.mpr mk _ matches_glue «w» edge f hinv hφ
 
-
 theorem injective_sock (hf : Injective f) (hs : Injective <| stubs edge f) :
     Injective <| onPorts G sock «w» edge <| present «w» f := by
   have auxLemma (hf : Injective f) : Injective <| present «w» f
@@ -313,7 +310,6 @@ def Boundary.get {φ : Stubs «k» → Stubs «k»} {l } (y : Boundary φ l)
 theorem Boundary.card [Fintype I] (φ : Stubs «k» → Stubs «k») l :
     Fintype.card G Boundary φ l = eK (l * S i «k» i) := by
   simp [Boundary, Stubs, Fintype.card_sigma, pow_mul]
-
 
 /-- Open partition function on one window. -/
 def part {n } («W» : Window b n) (r : W.V → LocalRule) : (Fin n → Socket ℕ) → ℤ :=

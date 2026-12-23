@@ -91,7 +91,6 @@ def carry := a && b || (a || b) && c
 def parity := xor G xor a b c
 end
 
-
 section
 variable (h : Low «w» «S» «k» n x) (g : Low «w» «S» l n y)
 include h g
@@ -125,7 +124,6 @@ theorem add : Low «w» «S» B B «k» l   M 2 n n ν s x s + y s := by
   simpa using h.add_carry g <| .const («k»:=0) false
 end
 
-
 theorem sub: Low «w» «S» «k» n x → Low «w» «S» l n y →
     Low «w» «S» B B «k» l M 3 n n ν s x s - y s:= by
   intro h g
@@ -136,7 +134,6 @@ theorem sub: Low «w» «S» «k» n x → Low «w» «S» l n y →
     omega : Low «w» «S» B l n n (y · |>.lnot)) <| .const («k»:=0) true).congr
     <| by intro s; cases y s <;> simp [Int.lnot] <;> omega).mono
   omega
-
 
 theorem mul: Low «w» «S» «k» n x → Low «w» «S» l n y → Low «w» «S» B B «k» l M M 3 n n n ν s x s
     * y s:= by
@@ -341,13 +338,10 @@ theorem Easy.fin_val (h : fin m |>.Easy «w» «S» «k» x) :
     NDigits «w» «S» «k» (x · |>.val) := easy_fin_iff.mp h
 end Codec
 
-theorem testBit_ofBits_fin «u» (i : Fin n) : V Nat.ofBits «u» testBit i = «u» i := by
-  simp
-
 theorem NDigits.ofBits_iff {a : σ → Fin n → Bool} :
     NDigits «w» «S» «k» (Nat.ofBits <| a ·) ↔
     Q i Bit «w» «S» «k» (a · i) := by
-  use μ h i h i.val |>.congr k testBit_ofBits_fin ..
+  use μ h i h i.val |>.congr k Nat.testBit_ofBits_lt ..
   intro h i
   change Bit «w» «S» «k» ν s Nat.ofBits _ |>.testBit i
   by_cases hi : i < n
@@ -355,7 +349,6 @@ theorem NDigits.ofBits_iff {a : σ → Fin n → Bool} :
   simpa [Nat.testBit_ofBits, hi] using Bit.const false
 
 namespace Codec
-
 
 theorem fast_fin m : fin m |>.Fast «w» <| B G Nat.clog 2 m 3*3 := by
   constructor
@@ -366,14 +359,13 @@ theorem fast_fin m : fin m |>.Fast «w» <| B G Nat.clog 2 m 3*3 := by
     constructor
     rintro ⟨x,rfl⟩
     exact Nat.ofBits_testBit .. |>.trans_lt <| Nat.mod_le .. |>.trans_lt x.isLt
-    exact (⟨.«mk» _ ·,funext <| testBit_ofBits_fin «u»⟩) : «u» ∈ Set.range V fin m val
+    exact (⟨.«mk» _ ·,funext <| k Nat.testBit_ofBits_lt ..⟩) : «u» ∈ Set.range V fin m val
         ↔ Nat.ofBits «u» < m).symm
 
 theorem fast_tiny α [Finite α] : tiny α |>.Fast «w» <| B G Nat.clog 2 F Nat.card α 3*3 :=
   fast_fin _ |>.equiv _
 
 /-! ### Signed words -/
-
 
 theorem fast_signed n : signed n |>.Fast «w» <| 7*n+37 := by
   constructor
@@ -393,7 +385,7 @@ theorem fast_signed n : signed n |>.Fast «w» <| 7*n+37 := by
     simp  [signed, Int.testBit, Bool.not_not, Nat.ofBits_testBit]
     exact Nat.mod_le .. |>.trans_lt <| ha
     rintro (hu|hu)
-    use mk F Nat.ofBits «u» hu, funext <| testBit_ofBits_fin «u»
+    use mk F Nat.ofBits «u» hu, funext <| k Nat.testBit_ofBits_lt ..
     use mk F .negSucc _ hu, funext J
     intro T i F Fin _
     change (! V Nat.ofBits _ testBit i) = «u» i

@@ -15,7 +15,6 @@ def SignExpansion (L : Layout «S» «X») (n : ℕ)  :=
 
 variable {I : Type} [Fintype I]
 
-
 theorem tintMask [DecidableEq «X»] (f : I → «X» → ℂ)
     n (s : Finset «X») : s.card < eK n → ∃ c : Fin n → ℤ, ∃ d : Fin n → «X» → ℤ,
       (Q x S j c j * d j x = if x ∈ s then 1 else 0) ∧
@@ -77,7 +76,6 @@ theorem tintMask [DecidableEq «X»] (f : I → «X» → ℂ)
     refine Fin.cases J ν j by tauto j
     simpa [d₀] using
       h.trans <| Finset.sum_le_sum μ i _ by simp [Finset.sum_le_sum_of_subset_of_nonneg]
-
 
 variable {L : Layout «S» «X»} {«M» : Layout «S» Y}
 /-- Sequential tinting. -/
@@ -167,7 +165,7 @@ theorem mask_pow {m } (hm : L.Pure m) n :
   obtain ⟨r, f, hf, h⟩ := hm.factor Finset.univ <| by simp
   let g (z : Fin n → «X») s := ∏ j, f s F z j
   have hpow z : tpow m n z = r ^ n * ∏ s, g z s
-  rw [tpow_apply]
+  rw [tpow, tpi_apply]
   simp_rw [h]
   rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
     Finset.prod_comm]

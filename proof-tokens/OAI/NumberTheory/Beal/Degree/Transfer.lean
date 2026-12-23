@@ -84,7 +84,6 @@ theorem gen_raw {D } n j (e : D → ℕ)
 
 variable [Fintype «J»] [Nonempty «X»]
 
-
 /-- A high-priced block in an `n`-copy scene. -/
 def Good (s : I → «J» → ℝ) (ε : ℝ) (n : ℕ) (d : «J» → I → ℕ)  :=
   ↑ M n C V C.body F C.raw s ord ε ≤ V C.stage n val W block s d F C.data n
@@ -246,7 +245,6 @@ variable {«C» s g q «w»}
 def factor (L : PriceModel) (g : «J» → (I → ℕ) → ℝ) (j : «J») («k» : Fin n → I → ℕ) : L.Kˣ :=
   ∏ r, Units.mk0 (L.scl <| -g j F «k» r) F L.scl_ne_zero _
 
-
 open Matrix
 variable [Fintype «J»]
 /-- Lift error budget per copy. -/
@@ -254,7 +252,6 @@ def budget (I : Type) [Fintype I] (d : Plane) (h : «J» → Plane) (q : ℝ)  :
   S j ∑ _ : I, boseCost G dist d F h j q
 
 variable [Costs] [Nonempty «X»]
-
 
 variable [DecidableEq I]
 def mat (L : PriceModel) (g : «J» → (I → ℕ) → ℝ) n (d : «J» → I → ℕ) j :
@@ -344,8 +341,8 @@ theorem Symmetry.act (h : C.Symmetry q «S») (hw : C.Near q «w»)
     obtain ⟨x,rfl⟩ := e.surjective y
     unfold w'
     rw [e.symm_apply_apply, ← sub_add_sub_cancel ..]
-    exact L.ultra .. |>.trans <| max_le
-      (close_mul L.ultra («G».2 i).1 V exp_pos _ le G hw x i _)
+    exact L.core.ultra .. |>.trans <| max_le
+      (close_mul L.core.ultra («G».2 i).1 V exp_pos _ le G hw x i _)
           <| hg ..,e,V g.le_iff F g.comap e mp he
   simp [Lines.act, block_eq, rep_action, w', m, mulVec_smul]
 end Scene
@@ -354,9 +351,7 @@ variable [Fintype I] [DecidableEq I] [NeZero n]
 /-- Uniform-composition expected gain. -/
 def mean (d : I → ℕ) (n : ℕ) [NeZero n] (g : (I → ℕ) → ℝ)  := 𝔼 m : Keys n d, g G parts m 0
 
-
 namespace Scene
-
 
 variable [Finite «X»] [Nonempty «X»] [Fintype «J»] [Costs] [CharZero L.K]
   {«C» : Scene L «X» I «J»} {s : I → «J» → ℝ} {d : «J» → I → ℕ}
@@ -387,7 +382,7 @@ theorem Good.gain {q ε a t } (h : C.Good s ε n d) (hq : OVal q) {«S» } (hs :
     (fun «G» : Mixers .. => ν j rep _ G.val)
     (μ «G» j rep_iso L.int (k Iff.rfl) _ _ («G».2 · |>.1))
     (sym.act ·.2 s d)
-    _ (ν j rep_span L.ultra (μ _ hx hs hx) ha hu _ hp hl ht)
+    _ (ν j rep_span L.core.ultra (μ _ hx hs hx) ha hu _ hp hl ht)
     _ ⟨_,by
     intro x i r
     simpa  using exp_pos _ |>.le⟩ h
@@ -409,11 +404,9 @@ variable {L : PriceModel} {«X» Y : Type} [Finite «X»] [Finite Y]
 theorem sep {r : Body L <| «X» × Y} (hr : r.Encodes fst) {c : Body ..} (hc : c.Sep) :
     r + c.comap snd |>.Sep := hr.add_right _ |>.pair <| hc.encodes_comap snd |>.add_left _
 
-
 abbrev Integral (z : «X» → L.K) := Q x L.av F z x ≤ 1
 
 variable {pen}
-
 
 /-- With y latched, powers of z are equivalent to powers of y-z. -/
 theorem latch {z y } (hz : Integral z) (hy : Integral y)

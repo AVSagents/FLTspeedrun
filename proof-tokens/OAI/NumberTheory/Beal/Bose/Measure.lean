@@ -109,7 +109,6 @@ theorem dd : HasDerivAt d cap F qE x (x ^ 3 * C 1 F qE x^2) x := by
   ring
 end
 
-
 theorem mono_d : Monotone ν x x - d F exp x :=
   monotone_of_hasDerivAt_nonneg
     (ν x hasDerivAt_id' x |>.sub <| (dd <| exp_pos x).comp x <| hasDerivAt_exp x)
@@ -132,7 +131,6 @@ theorem mono_d : Monotone ν x x - d F exp x :=
       have := gap <| exp_pos x
       field_simp
       assumption
-
 
 theorem radial_of_convex : (∀ x ≤ 0, «F» x = 0) → ConvexOn ℝ univ «F» →
     (ConvexOn ℝ univ ν x boseCost x 1 - «F» x) → Radial «F» :=
@@ -254,7 +252,6 @@ theorem hinge_int a :
   fun_prop
   filter_upwards [h.pos]
   grind
-
 
 theorem hinge_id a x : OVal s / b → max C a cap s cap b x 0 = s/b * max C cap a cap s b x 0 := by
   intro ht

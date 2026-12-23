@@ -43,7 +43,6 @@ def horiz := f q.e12 + f q.e34
 def vert := f q.e23 + f q.e14
 end
 
-
 /-- Strict uncrossing inequalities. -/
 lemma drop {«u» v}: «u»+v ≤ «k» → «u»*q.horiz potential + v*q.vert potential + «k»
     ≤ «k»*q.cross potential :=
@@ -86,7 +85,6 @@ structure Spot («P» : Polygon N «w» s) «k» where
   ok z : P.web.Ok z ↔ core.Ok z ∧ a z = c z ∧ b z = d z
   cost f : P.web.cost f = core.cost f + «k» * q.cross f
 
-
 namespace Spot
 variable (spt : P.Spot «k»)
 section
@@ -126,7 +124,6 @@ def weight (z : P.All.el) (r : Tuple t)  :=
   t.t₃ F spt.c z r.2.2.1.1 r.2.2.1.2 *
   t.t₄ F spt.d z r.2.2.2.1 r.2.2.2.2
 
-
 /-! ## The new polygon  -/
 
 abbrev AuxΩ := P.Ω.prod <| spt.aux t
@@ -147,7 +144,6 @@ theorem aux_local :
 def newKernel :=
   P.g G spt.fst t z * spt.weight t G spt.fst t z G spt.snd t z
 end
-
 
 /-- Polygon after installing one term of the crossing resolution. -/
 theorem child {«C» } : «k» ≤ «w» → P.Small «C» → ∃ «Q» : Polygon N ..,

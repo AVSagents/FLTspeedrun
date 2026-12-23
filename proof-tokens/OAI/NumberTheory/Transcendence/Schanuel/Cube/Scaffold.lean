@@ -33,7 +33,6 @@ lemma minimal {D : Set <| Price K «S»} : IsCompact D → D.Nonempty → ∃ p 
     hp'
     <| eventually_ge_atTop T G .«mk» z hz c |>.mono μ _ g g x
 
-
 lemma base (ex : ∃ H : Price K Plane, H.d = dist) : ∃ H : Price K Plane, Base H :=
   let receipt H h m := minimal F Geodesic.proper.isCompact_preimage isCompact_singleton ex
   receipt H h m
@@ -67,7 +66,6 @@ lemma convex (h : p.d = dist) (f g : «S» → Plane) {t } (ht : t ∈ Icc 0 1) 
   constructor
   rw [dist_left_lineMap, Real.norm_of_nonneg ht.1]
   rw [dist_lineMap_right, Real.norm_of_nonneg <| sub_nonneg.mpr ht.2]
-
 
 lemma Base.homog (h : Base p) : Homog p :=
   (by
@@ -139,7 +137,6 @@ lemma compactness {H } (h : Base H) tgt :
     exact hb i x hi
   have low := le_of_tendsto' F l tgt (hlo · |>.le)
   grind
-
 
 /-! ### Reduction to certified placement -/
 
@@ -329,7 +326,6 @@ lemma expense_ge (q : Price K <| Sites ..) :
   gcongr
   exact pins_le ..
 
-
 lemma rough [Nonempty ι] {B' } f p :
     ∃ q' : Price K <| B' ⊕ Hidden .., q'.pull Sum.inl = p ∧
       let q := q'.pull <| Sum.map f id
@@ -370,11 +366,9 @@ structure Near (p : Price K _)  where
   estimate : |baseline p - baseline F c.ref r| ≤ 1/8
   remote «W» : «W» ∈ c.L → r.h * p.pull F far r «W» ≤ c.price «W» + c.η
 
-
 lemma eventually_abs {A } [TopologicalSpace A] x {f : A → ℝ}
     (hf : Continuous f) {ε } (hε : OVal ε) : tail y F 𝓝 x |f y - f x| ≤ ε :=
   hf.tendsto x |>.eventually <| Metric.closedBall_mem_nhds _ hε
-
 
 abbrev outline (r : Batch) : Outline c.H := ⟨_,
     _,
@@ -413,7 +407,6 @@ lemma allowance_nonneg : Z c.allowance := by
   unfold allowance; positivity
 
 variable {c}
-
 
 lemma Near.close {q : Price K <| Sites ..} (h : c.Near <| q.pull Sum.inl)
     (low : q (scaffold ..).obj ≤

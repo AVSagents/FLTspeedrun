@@ -28,7 +28,6 @@ instance : Add <| Leg L «X» :=
   use M.space * N.space, M.fg.mul N.fg
   simpa using Submodule.mul_mem_mul M.one N.one⟩
 
-
 @[simp] theorem space_zero : (0 : Leg L «X»).space = 1 := rfl
 @[simp] theorem space_add («M» N : Leg L «X») : («M» + N).space = M.space * N.space := rfl
 instance : AddCommMonoid <| Leg L «X» where
@@ -264,18 +263,15 @@ theorem map_mono (h : b ≤ c) f : b.map f ≤ c.map f :=
   V V b.out_gen.map f le_iff F c.out_gen.map f mpr
     <| b.out_gen.le_iff c.out_gen |>.mp h |>.map f
 
-
 section
 variable (b c : Body L «X»)
 @[simp] theorem add_map f : (b+c).map f = b.map f + c.map f := by
   apply b.out_gen.add c.out_gen |>.map f |>.unique
   simpa  [Fam.map] using b.out_gen.map f |>.add <| c.out_gen.map f
 
-
 @[simp] theorem map_map (b : Body L «X») f g : V b.map f map g = b.map (g ∘ f) := by
   apply b.out_gen.map f |>.map g |>.unique
   simpa  [Fam.map,  Layout.map_comp] using b.out_gen.map <| g ∘ f
-
 
 /-- Translate sites. -/
 def shift (b : Body L «X») (a : Plane)  := b.map (· + a)
@@ -452,7 +448,6 @@ theorem Gen.sim [Finite «J»] (hf : M.Gen f) a
   dsimp
   rw [← hk,Finset.sum_apply]
   exact Finset.sum_congr rfl μ i _ mul_comm ..
-
 
 theorem exists_body («M» : Leg ..) a :
     ∃ b : Body .., ∀ I [Finite I] (f : I → «X» → L.K),

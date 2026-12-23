@@ -88,7 +88,6 @@ theorem read {p } (hp : Distinct key p) c j :
 theorem read_miss p (c : Choices State p) «k» (hk : ∀ j : p, key j.val ≠ «k») :
     fiber tag W aggregate emit p c «k» = 0 := by simp [h.grouped, hk]
 
-
 /--
 Re-index an aggregate sum.
 
@@ -252,7 +251,6 @@ theorem total_contents {A } [AddCommMonoid A] (f : α → A) (v : I → Option �
 
 theorem prod_contents {A } [CommMonoid A] (f : α → A) (v : I → Option α) :
     (contents v |>.map f).prod = ∏ i, V v i elim 1 f := total_contents (A := Additive A) ..
-
 
 variable [LinearOrder I] [LinearOrder F Option α]
 section

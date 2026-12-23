@@ -30,12 +30,9 @@ open Layout (atom)
 variable {«S» I K «X» Y} [Field K] [Finite «X»] [Finite Y]
   {«W» : Finset «S» → ℝ} {v : AbsoluteValue K ℝ} (p : Price «W» v)
 
-
 lemma real_on_comap L (e : Y ≃ «X») «T» :
     p.real F L.comap e «T» = p.real L («T» ∘ e.symm) := by
   simpa [Function.comp_def] using p.real_comap L («T» ∘ e.symm) e
-
-lemma log_card_nonneg («X» : Type) : Z Real.log F Nat.card «X» := by positivity
 
 section general
 variable [DecidableEq «S»]
@@ -44,7 +41,7 @@ lemma move_leg_left L («T» : «X» × Y → K) a b :
       «W» {a,b} * Real.log F Nat.card «X» := by
   by_cases hT : «T» = 0
   rw [hT, p.real_zero, p.real_zero, sub_self, abs_zero]
-  exact mul_nonneg (p.width_nonneg _ <| by simp) <| log_card_nonneg _
+  exact mul_nonneg (p.width_nonneg _ <| by simp) <| Real.log_natCast_nonneg _
   have : Nonempty «X» := ⟨(Function.ne_iff.mp hT).choose.1⟩
   have h c d :
       p.real (atom d «X» |>.prod L) «T» - p.real (atom c «X» |>.prod L) «T» ≤
@@ -69,7 +66,6 @@ lemma move_leg («T» : «X» × Y → K) a b :
   rw [h, p.real_on_comap, h, p.real_on_comap]
   exact p.move_leg_left ..
 
-
 lemma move_on («T» : «X» → K) f g (s : Finset I)
     (h : Local i L.supp i ∉ s → f i = g i) :
     |p.real F L.map f «T» - p.real F L.map g «T»| ≤
@@ -88,7 +84,7 @@ lemma move_on («T» : «X» → K) f g (s : Finset I)
       cases isEmpty_or_nonempty «X» with
       | inl  =>
         rw [show «T» = 0 from funext isEmptyElim, p.real_zero, p.real_zero, sub_self, abs_zero]
-        exact mul_nonneg (p.width_nonneg _ <| by simp) <| log_card_nonneg _
+        exact mul_nonneg (p.width_nonneg _ <| by simp) <| Real.log_natCast_nonneg _
       | inr  =>
         obtain ⟨A,Y,_,_,_,«R»,e,hA,hR,hL⟩ := L.exists_split i
         rw [hA, hL]
@@ -98,7 +94,6 @@ lemma move_on («T» : «X» → K) f g (s : Finset I)
         «W» {f i,«k» i} * Real.log w Nat.card L.Leg i)
     exact (ih «k» <| by grind).trans_eq <| Finset.sum_congr rfl μ j hj by rw [ ko _
         <| ne_of_mem_of_not_mem hj hi]
-
 
 end general
 

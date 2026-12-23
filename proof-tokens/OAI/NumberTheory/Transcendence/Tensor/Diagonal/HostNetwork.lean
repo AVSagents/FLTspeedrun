@@ -53,7 +53,6 @@ theorem xorBit_bit j (i : Pos b) t :
     (xorBit j i).val.testBit t = (i.val.testBit t ^^ decide (j.val = t)) := by
   simp [xorBit, partner, Nat.testBit_two_pow]
 
-
 def slot (s : Scale) h : s.pid × Pos h ≃ Pos B s.L h :=
   V V site s prodCongr F .refl _ trans finProdFinEquiv |>.trans <| finCongr (pow_add ..).symm
 theorem slot_val p i :
@@ -91,7 +90,6 @@ abbrev star (x : s.pid → α) (p : s.pid)  := x ∘ look p
 def partnerIndex s h (j : Fin <| s.L+h) (i : Pos h) : Dir s × Pos h :=
   if hj : j.val < h then (none, xorBit ⟨_, hj⟩ i)
   else (some mk C j.val h by omega, i)
-
 
 theorem test_all_fin {n } {«R» : Fin n → σ → Prop} (h : Q i Test «w» «S» «k» <| «R» i) :
     Test «w» «S» M n u «k» ν x Q i «R» i x := by simpa only [Nat.card_fin] using Test.all h
@@ -241,7 +239,6 @@ theorem sorter_quick {p c j}: s.pidCodec.Easy «w» «S» «k» p → (R x y c.E
   intro
   change _ = if l.minSel _ then min .. else max ..
   grind
-
 
 /-- Local certificate that a distributed array is sorted. -/
 def CheckSorted (p : s.pid) (x : Block h α) (v : Dir s → X sorter B s.L h α Trace)  :=

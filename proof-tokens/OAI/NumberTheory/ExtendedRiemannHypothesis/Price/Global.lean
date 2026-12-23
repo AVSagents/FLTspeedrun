@@ -5,7 +5,6 @@ import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Square
 import OAI.NumberTheory.Transcendence.Schanuel.Cube.Amplification
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Envelope.Close
 
-
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis
 open OAI.NumberTheory.Transcendence Tensor.Diagonal Schanuel
 /-- Arithmetic price comparison (`r:input`, finite form).

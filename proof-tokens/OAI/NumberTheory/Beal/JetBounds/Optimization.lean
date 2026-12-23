@@ -98,7 +98,6 @@ theorem optimum {a «w» c d z : ℝ} : Z «w» → «w»/2 ≤ a → Z c → Z 
   -- With each linear bound exposed this is linear arithmetic.
   grind
 
-
 theorem eventually p D f
     {A «Z» } (hA : f.w/2 ≤ A) (hz : Z «Z») (hd : Z «Z»+f.d) H {«B»} : Z «B» →
         tail U atTop tail b F ample p Nonempty <| Design b D f A U «Z» H «B» :=

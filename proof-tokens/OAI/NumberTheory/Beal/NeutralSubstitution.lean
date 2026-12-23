@@ -9,7 +9,6 @@ open scoped Classical
 variable {K} [Field K] [NumberField K]
 open scoped Topology
 
-
 def remove_error c {x y } (hc : OVal c)
     (h : ∀ ε : ℝ, OVal ε → x ≤ y + ε * c) := le_of_forall_pos_le_add μ _ ha by
     simpa [div_mul_cancel₀ _ hc.ne'] using h _ <| div_pos ha hc
@@ -52,7 +51,6 @@ theorem rule [IsGalois ℚ K] [Profiles] [JetAPI K]
     <| eventually_ge_atTop «S» |>.and <| eventually_ge_atTop H).exists
   -- Product formula and local comparisons.
   refine balance n hn hSH hSV hHV («w» := ν v P.W v κ |>.cost <| «T» + Y.star a hd hk)
-
 
     hε hp1 W hR p hpr a J J J (r.range · |>.1) r.cost J
   apply P.pf hk hV |>.trans

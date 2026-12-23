@@ -85,7 +85,6 @@ lemma eventually_large {c } (hc : OVal c) (a : ℝ) : ∀ᶠ n : ℕ in atTop, a
   filter_upwards [w tendsto_natCast_atTop_atTop.eventually eventually_ge_atTop cap a c] with _ hn
   exact div_le_iff₀ hc |>.mp hn
 
-
 /-- If a discount tile is impossible, the height obstruction holds. -/
 theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction K «S» p := by
   intro «X» tX L v hn hv a ha δ hd fail

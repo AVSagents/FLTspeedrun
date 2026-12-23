@@ -1,3 +1,4 @@
+import OAI.NumberTheory.Primes
 -- Revised for ShortFLT9, adapted from OpenAI.
 /-
 Compare Mathlib.Dynamics.Circle.RotationNumber.TranslationNumber.
@@ -14,11 +15,7 @@ namespace OAI.NumberTheory.Beal.Jets
 open Profile MeasureTheory Filter
 variable {p}
   {b : Budget p} {D D' t r}
-section
-variable (p : Nat.Primes)
-theorem prime_gt : T 1 ℝ < p.val := by exact_mod_cast p.prop.one_lt
-theorem log_prime_pos : OVal Real.log p.val := Real.log_pos <| prime_gt _
-end
+
 theorem Period.len : Period p D → D.len = Real.log p.val := by
   intro h
   rw [Band.len, h, mul_div_cancel_right₀ _ D.pos.ne']
@@ -254,12 +251,11 @@ theorem cut_on D : g.cut D |>.On D := μ _ hd Set.indicator_of_notMem hd _
 theorem cut_of_mem (hr : r ∈ D) : g.cut D r = g r :=
   Set.indicator_of_mem hr _
 
-
 /-- Supported on a fundamental period. -/
 def Simple := E D Period p D ∧ g.On D
 end
 def period (p : Nat.Primes) (l : ℝ) (hl : OVal l) : Band :=
-  ⟨l, p.val*l, hl, lt_mul_of_one_lt_left hl <| prime_gt _⟩
+  ⟨l, p.val*l, hl, lt_mul_of_one_lt_left hl <| prime_one_lt _⟩
 theorem On.simple : g.On D → D.hi ≤ p.val * D.lo → g.Simple :=
   μ h hD receipt W period p _ D.pos rfl h.mono <| Band.le_iff.mpr mk le_rfl hD
 
@@ -273,7 +269,7 @@ theorem induction_simple {motive : Strip b → Prop} (base : Q g g.Simple → mo
   exact g.cut_of_mem hd |>.le
   exact g.cut_on D hd |>.trans_le <| g.nonneg _
   obtain ⟨D, hg⟩ := g.exists_on
-  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt _ <| prime_gt p
+  obtain ⟨n, hn⟩ := pow_unbounded_of_one_lt _ <| prime_one_lt p
   rw [div_lt_iff₀ D.pos] at hn
   induction n generalizing D g with
   | zero =>

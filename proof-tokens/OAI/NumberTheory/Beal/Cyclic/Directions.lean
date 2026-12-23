@@ -123,12 +123,6 @@ section
 /-- A spectral flag with only its matrix specified. -/
 def bare («M»: Matrix _ F Fin 2 ℤ) (hM: M.det = 1) : Flag := .«mk» «M» hM 0 0 0 le_rfl le_rfl le_rfl
 
-theorem log_prime_pos (p : ℕ) [Fact p.Prime] : OVal log p :=
-  by
-  apply log_pos
-  exact_mod_cast (Fact.out : p.Prime).one_lt
-
-
 variable {q} {«w» z : PadicAlgCl p} {g a}
 theorem corr_eq {t b} {«F»: Flag}: VExact p z t → W VExact p F F.pivot G row «w» z b →
     W VBound p F F.cross G row «w» z b → corr «w» z = C b G min 0 t * log p :=
@@ -136,7 +130,7 @@ theorem corr_eq {t b} {«F»: Flag}: VExact p z t → W VExact p F F.pivot G row
   intro hz hp hc
   have h := hp.log_eq
   have h' := hz.log_eq
-  rw [div_eq_iff V log_prime_pos p ne'] at h h'
+  rw [div_eq_iff V prime_log_pos p ne'] at h h'
   rw [corr, (by
     have aux (x : PadicAlgCl p) (i : ℤ) : ‖x * i‖ ≤ ‖x‖
     simp
@@ -167,7 +161,7 @@ theorem Witness.zero (hq : 1 < q) (hg : g = -wild p) (hcorr : corr «w» z = a *
         Witness hq «w» z g :=
   by
   intro hp hd hs
-  have hl := log_prime_pos p
+  have hl := prime_log_pos p
   let F'  := { bare F.mat F.det with
     d := C g M 2 a * log p
     d_le := mul_nonpos_of_nonpos_of_nonneg hd hl.le }
@@ -188,7 +182,7 @@ theorem Witness.mark (hq : 1 < q) (hcorr : corr «w» z = a * log p) (ha : a ≤
     {c d } (hd : Z d) (hc : d ≤ c) (hs : JBound F F.slope G row «w» z c d)
     (hg : g ≤ 2*a + score q F penalty «F» c d) b : ‖z ^ 2 - ε b‖ < 1 → Witness hq «w» z g := by
   intro hclose
-  have hl := log_prime_pos p
+  have hl := prime_log_pos p
   refine ⟨by rw [hcorr]; gcongr, { «F» with
     c := log p * c
     d := log p * d
@@ -209,7 +203,6 @@ flag at `p = 2`. -/
 structure Content («M» : PadicAlgCl p) r δ  where
   jet : JExact «M» r <| 2*r - δ - 1
   sq : JExact («M»^2) M 2 r <| 2*r - 1
-
 
 structure TargetRow («w» x : PadicAlgCl p) b «F» «M»  where
   pow : x ^ 2 = ε b

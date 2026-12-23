@@ -104,7 +104,6 @@ end
 
 open WittVector MvPolynomial
 
-
 /-- Multiplication by a Teichmüller representative acts diagonally. -/
 theorem slot_teich_mul r (x : «W» p s «R») j :
     (teich r * x).slot j = r^ p^j.val * x.slot j := by

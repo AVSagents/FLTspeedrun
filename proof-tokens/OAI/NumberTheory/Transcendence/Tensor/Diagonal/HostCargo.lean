@@ -64,7 +64,6 @@ def threshold : Addr s → Bool
 
 def limit (d : Addr s) : ℤ := threshold d |>.toNat
 
-
 section
 variable (l : Letter s)
 def charge (d : Addr s)  := postAt l.addr l.amt.val d
@@ -87,9 +86,6 @@ theorem addr_middle {l m n : Letter s} : l ≤ m → m ≤ n → l.addr = n.addr
   names hl hn e addrCodec s |>.encNat.injective <| le_antisymm W Prod.Lex.monotone_fst _ _ hl
     <| e ▸ Prod.Lex.monotone_fst _ _ hn
 end Letter
-
-instance (s ) : Finite <| Letter s := letterCodec s |>.finite_dom
-
 
 namespace Cargo
 abbrev b s := s.L + ch s
@@ -121,7 +117,6 @@ def running (i : Pos <| b s) : Acc s :=
   rw [charge, postAt_apply]
   split <;> simp [a j |>.amt.property]
 
-
 variable (ha : Monotone a)
 include ha
 theorem total_at_cut {i} (hc : Cut i F a i <| a <| prev i) :
@@ -134,7 +129,6 @@ theorem total_at_cut {i} (hc : Cut i F a i <| a <| prev i) :
     have hp : V prev i val = i.val - 1 := ite_eq_right hi
     exact hc.resolve_left hi (Letter.addr_middle (ha <| show V prev i val ≤ i.val by omega)
       (ha <| show i.val ≤ j.val by omega) e).symm
-
 
 theorem steps_iff (z : Block ..) :
     (Q i Step i (a i, z i) (a <| prev i, z <| prev i)) ↔

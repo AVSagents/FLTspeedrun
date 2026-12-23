@@ -28,7 +28,6 @@ lemma val_glob {a } (ha : a ≠ 0) :
 lemma val_p : Z.Val (k v.resPrime.val) <| κ * Real.log v.resPrime.val := by
   simpa [v.abv_resPrime] using Z.val_glob <| Nat.cast_ne_zero.mpr v.resPrime.property.ne_zero
 
-
 variable {«Z» x y d e}
 lemma Val.nonneg : Z.Val x d → Z d := by
   rintro ⟨c, hc, _, ht⟩
@@ -40,7 +39,7 @@ lemma Val.mul : Z.Val x d → Z.Val y e → Z.Val (ν j x j * y j) B d e := by
   refine ⟨ν i a i * b i, J, J, J⟩
   filter_upwards [ha, hb] with i ha hb
   use mul_mem ha.1 hb.1, mul_ne_zero ha.2 hb.2
-  rw [Z.eventually_iff] at hx hy ⊢
+  rw [eventually_tensor] at hx hy ⊢
   filter_upwards [ha, hb, hx, hy] with i ha hb hx hy
   filter_upwards [hx, hy, Z.lab i |>.eventually_mem_S ha.1, Z.lab i |>.eventually_mem_S hb.1]
     with j hx hy ha hb

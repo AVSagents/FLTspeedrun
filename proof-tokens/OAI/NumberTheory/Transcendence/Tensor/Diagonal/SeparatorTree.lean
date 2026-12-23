@@ -244,7 +244,6 @@ def Prefix (root : «V» → Bool) (p : «V» → Label «M») (s n : «V» → 
     Q i child «G» p v i → n (G.flip (v, i)).1 = n v + start «G» p s v i
 end
 
-
 variable {n}
 section
 variable (hn : Prefix «G» root p s n)

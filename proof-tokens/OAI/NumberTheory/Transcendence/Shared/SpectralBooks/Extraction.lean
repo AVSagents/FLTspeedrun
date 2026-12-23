@@ -12,7 +12,6 @@ open Finset Filter LaurentPolynomial
 -- Fermion/WickNormalMatrix
 /-! # Stabilization of normal products on finite Fock spaces -/
 
-
 /-- Every finite normal-product matrix element agrees with its unrestricted Laurent polynomial.
 This holds for every cutoff containing its input and output, including residual words in
 the two expansion orders. -/
@@ -54,7 +53,6 @@ The unmatched normal matrix entry is common to both terms, leaving the differenc
 of their scalar kernel products.
 -/
 
-
 -- Fermion/WickDeterminant
 /-! # The full contractions in the fermionic crossing identity
 
@@ -67,7 +65,6 @@ variable {α «k» : Type*} [CommRing «k»]
 /-- Scalar contribution of the Wick matchings with no unmatched fields. -/
 def fullContractions (κ : α → α → «k») (l r : List α)  :=
   ∑ p : Matching l r, if p.residual.isEmpty then p.weight κ else 0
-
 
 theorem fullContractions_step κ {n } (l r : Fin u n → α) :
     fullContractions κ F List.ofFn l F List.ofFn r =
@@ -127,10 +124,8 @@ theorem fullContractions_eq_det κ n (l r : Fin n → α) :
       Matrix.of μ i s κ .. from rfl]
     ring
 
-
 -- Fermion/WickSum
 /-! # Summation of the cleared matching coefficients -/
-
 
 /-- The two truncated product expansions at a fixed equal-energy pair of
 states. The states are held fixed while the occupied-mode cutoff goes to infinity. -/
@@ -227,7 +222,6 @@ theorem coeff_field_pair {N } i j α β γ δ (L : ℕ) «w» : T F weight α.va
 
 -- Fermion/FermionExtract
 /-! # Extracting the two shifted integer matrix products -/
-
 
 /-- The Laurent coefficient identity at equal weights implies the literal
 two-mode coefficient identity at all weights. Different weights give zero
