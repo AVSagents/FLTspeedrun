@@ -33,7 +33,20 @@ def keepPadic (n : Name) : Bool :=
     `OAI.NumberTheory.Beal.Jets.GermRing, `OAI.NumberTheory.Beal.Jets.Prism,
     `OAI.NumberTheory.Beal.Jets.Build,
     `OAI.NumberTheory.Beal.Jets.nonempty_fontaine, `OAI.NumberTheory.Beal.Jets.prisms,
-    `OAI.NumberTheory.Beal.Jets.lower].any
+    `OAI.NumberTheory.Beal.Jets.lower,
+    -- The large parts of the main proof. Kernels free their memory after each theorem.
+    `OAI.NumberTheory.Beal.noCrossing, `OAI.NumberTheory.Beal.Calibration.calibrate,
+    `OAI.NumberTheory.Beal.WindowPrice.from_inputs, `OAI.NumberTheory.Beal.Gauss.existence,
+    `OAI.NumberTheory.Beal.Gauss.exists_zoom, `OAI.NumberTheory.Beal.PrimeEstimate.result,
+    `OAI.NumberTheory.Beal.Degree.penaltyTheory, `OAI.NumberTheory.Beal.Degree.segreTheory,
+    `OAI.NumberTheory.Beal.Cyclic.Fiber.fermat_bound,
+    `OAI.NumberTheory.Beal.NeutralSubstitution.rule,
+    `OAI.NumberTheory.Beal.SpectralBound.source, `OAI.NumberTheory.Beal.SpectralBound.bound,
+    `OAI.NumberTheory.Beal.Calibration.Tree.selection,
+    `OAI.NumberTheory.Beal.Calibration.sweepUpper, `OAI.NumberTheory.Beal.Calibration.taper,
+    `OAI.NumberTheory.Beal.Calibration.polar, `OAI.NumberTheory.Beal.Width.of_saturated,
+    `OAI.NumberTheory.Beal.Segre.saturated, `OAI.NumberTheory.Beal.Cone.costs,
+    `OAI.NumberTheory.Beal.univBose, `OAI.NumberTheory.Beal.no_small_fermat].any
     (fun root => root.isPrefixOf n)
 
 /-- Traverse the type and constructor signatures together. A recursor is
@@ -1017,93 +1030,6 @@ def openBlocks (e : Expr) : CoreM Expr :=
     if values.isEmpty then return .continue
     return .visit (rest.instantiateRev values))
 
-section
-open Lean.Meta
-
-/-- Find expressions that recur under different numbers of binders. -/
-partial def factors (v : Expr) : MetaM (Array Expr) := do
-  let seen ← IO.mkRef ({} : Std.HashMap Expr Nat)
-  let found ← IO.mkRef #[]
-  let rec visit (t : Expr) (d : Nat) : MetaM Unit := do
-    unless t.hasFVar do return
-    if let some k := (← seen.get)[t]? then
-      if k != d && k != 0 && !t.isFVar && !t.hasLooseBVars then
-        found.modify (·.push t)
-        seen.modify (·.insert t 0)
-      return
-    seen.modify (·.insert t d)
-    match t with
-    | .lam _ a b _ | .forallE _ a b _ => visit a d; visit b (d+1)
-    | .letE _ a e b _ => visit a d; visit e d; visit b (d+1)
-    | .app f x => visit f d; visit x d
-    | .proj _ _ x | .mdata _ x => visit x d
-    | _ => pure ()
-  visit v 1
-  found.get
-
-/-- Give repeated calculations local names, starting with the smallest.
-The variable numbers in a term normally shift every time we introduce a
-hypothesis. Naming the term once lets all those uses share the calculation.
-Keep small applications inline to pay for the type of each new let. -/
-def shareBody (v : Expr) (minSize := 3) (maxLets := 0) : MetaM Expr := do
-  let mut tab : Std.HashMap Expr Expr := {}
-  let mut lets := #[]
-  let replace (m : Std.HashMap Expr Expr) (e : Expr) :=
-    e.replace fun x => if x.hasFVar then m[x]? else some x
-  for t in (← factors v).qsort (·.approxDepth < ·.approxDepth) do
-    if maxLets != 0 && lets.size ≥ maxLets then break
-    let x := replace tab t
-    let n ← IO.mkRef 0
-    x.forEach' fun y => do
-      if !y.hasFVar || y.isFVar then return false
-      n.modify (· + 1)
-      return true
-    if (← n.get) < minSize then continue
-    let f := mkFVar (← mkFreshFVarId)
-    let ty ← inferType t
-    lets := lets.push (f, replace tab ty, x)
-    tab := tab.insert t f
-  if lets.isEmpty then return v
-  let xs := lets.map (·.1)
-  let mut out := (replace tab v).abstract xs
-  for i in [:lets.size] do
-    let j := lets.size - 1 - i
-    let (_, ty, x) := lets[j]!
-    let as := xs.extract 0 j
-    out := mkLet `s (ty.abstract as) (x.abstract as) out
-  return out
-
-/-- A term involving an inner hypothesis only becomes a candidate when we
-open that binder. Work outwards from nested functions and keep a local
-binding only when it reduces the number of distinct subexpressions. -/
-def shareNested (v : Expr) : MetaM Expr :=
-  Meta.transform v
-    (pre := fun t => return if t.approxDepth < 16 then .done t else .continue)
-    (post := fun t => do
-      if !t.isLambda && !t.isLet then return .done t
-      lambdaLetTelescope t fun xs b => do
-        let x ← shareBody b 5 8
-        if x == b then return .done t
-        let r ← mkLambdaFVars xs x (generalizeNondepLet := false)
-        return .done (← smaller t r))
-
-/-- More selective factoring can avoid paying for the types of small lets. -/
-def shareTheorem (v : Expr) : MetaM Expr := do
-  let top ← lambdaTelescope v fun xs b => do
-    let a ← mkLambdaFVars xs (← shareBody b)
-    let c ← mkLambdaFVars xs (← shareBody b 7)
-    let d ← mkLambdaFVars xs (← shareBody b 2)
-    let e ← mkLambdaFVars xs (← shareBody b 5)
-    smaller (← smaller a c) (← smaller d e)
-  -- Keep the nested pass out of large expressions and bound the extra
-  -- binder depth even if several nested scopes each benefit from sharing.
-  if v.approxDepth > 220 || (← weight v) > 3600 then return top
-  let nested ← shareNested v
-  if nested.approxDepth > v.approxDepth + 16 then return top
-  smaller top nested
-
-end
-
 abbrev Repl := Std.HashMap Name (List Name × Expr)
 
 /-- Replace constants throughout an expression. A replacement may be a new
@@ -1189,6 +1115,73 @@ def project (fields : Fields) (e : Expr) : CoreM Expr :=
     let args := t.getAppArgs
     return .done (mkAppRange (.proj ind i args[k]!) (k+1) args.size args))
 
+section
+open Lean.Meta
+
+/-- Whether two terms agree by computation, with a budget of heartbeats for this call. Calls
+that share `spent` stop when they have used `total` together. -/
+def agree (spent : IO.Ref Nat) (each total : Nat) (a b : Expr) : MetaM Bool := do
+  if a == b then return true
+  if a.hasLooseBVars || b.hasLooseBVars || (← spent.get) > total then return false
+  let start ← IO.getNumHeartbeats
+  let r ← tryCatchRuntimeEx
+    (withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := each }) <|
+      withTransparency .default <| withNewMCtxDepth <| isDefEq a b)
+    fun _ => return false
+  let stop ← IO.getNumHeartbeats
+  spent.modify (· + (stop - start))
+  return r
+
+/-- Drop the steps of a proof that hold by computation, and those whose claim is already
+proved by an argument. -/
+def dropSteps (v : Expr) : MetaM Expr := do
+  let near := agree (← IO.mkRef 0) 40000 10000000
+  let agree := agree (← IO.mkRef 0) 100000 20000000
+  Meta.transform v (pre := fun t => do
+    let args := t.getAppArgs
+    let .const n _ := t.getAppFn | return .continue
+    if n == ``Eq.refl then return .done t
+    if n == ``id && args.size == 2 then return .visit args[1]!
+    if n == ``Eq.trans && args.size == 6 then
+      if ← agree args[1]! args[2]! then return .visit args[5]!
+      if ← agree args[2]! args[3]! then return .visit args[4]!
+    if (n == ``Eq.mp || n == ``Eq.mpr || n == ``Iff.mp || n == ``Iff.mpr) && args.size == 4 then
+      if ← agree args[0]! args[1]! then return .visit args[3]!
+    if (n == ``Eq.rec || n == ``Eq.ndrec) && args.size == 6 then
+      if ← agree args[1]! args[4]! then return .visit args[3]!
+    unless (← getEnv).find? n matches some (.thmInfo _) do return .continue
+    let type := (← inferType t).headBeta
+    if args.size ≤ 24 then
+      for x in args.reverse do
+        if x.hasLooseBVars || x.isSort then continue
+        let ty ← inferType x
+        if ty.isSort || ty.isForall != type.isForall then continue
+        if ty.getAppFn != type.getAppFn && !(ty.getAppFn.isConst && type.getAppFn.isConst) then
+          continue
+        if ← isProp ty then
+          if ← near ty type then return .visit x
+    if let some (_, a, b) := type.eq? then
+      if ← agree a b then return .done (← mkEqRefl a)
+    else if let some (a, b) := type.iff? then
+      if n != ``Iff.refl && n != ``Iff.rfl && (← agree a b) then
+        return .done (mkApp (mkConst ``Iff.refl) a)
+    return .continue)
+
+end
+
+/-- The first steps for the proof of a lemma. They do not depend on the other lemmas. -/
+def prepare (v : Expr) : CoreM Expr := do
+  let mut v ← clean v
+  v ← smaller v (← try clean (← (dropSteps v).run') catch _ => pure v)
+  v ← smaller v (← reduce v true)
+  if v.approxDepth ≤ 700 then
+    v ← smaller v (← openBlocks v)
+  Core.transform v (pre := fun t => do
+    -- Substitution can expose another case split at the root.
+    let r := useFields t
+    if r != t then return .visit r
+    return .continue (some (pack (packIntro t))))
+
 /-- Check each changed declaration under a fresh name or inline its value.
 For several callers, share closed bodies after the main reduction pass.
 Limit the number of callers more strictly for definitions. -/
@@ -1204,6 +1197,14 @@ def build (src dest : Name) : CoreM Unit := do
   for n in order.sorted do
     let c := specialized[n]!
     unless c.isTheorem do data := data ++ deps p c
+  -- Several lemmas can go through the first steps at a time.
+  let context ← read
+  let state ← get
+  let mut ready : NameMap (Task (Except Exception Expr)) := {}
+  for n in order.sorted do
+    if order.fixed.contains n then continue
+    if let .thmInfo a := specialized[n]! then
+      ready := ready.insert n (← EIO.asTask ((prepare a.value).run' context state))
   let mut tab : Repl := {}
   -- A lemma used by several callers can still have one shared body.
   -- Postpone these replacements until after reducing applications of
@@ -1226,21 +1227,12 @@ def build (src dest : Name) : CoreM Unit := do
     let padic := keepPadic n || data.contains n
     match c with
     | .thmInfo a =>
-      let mut v ← clean a.value
-      v ← smaller v (← reduce v true)
-      if v.approxDepth ≤ 700 then
-        v ← smaller v (← openBlocks v)
-      v ← Core.transform v (pre := fun t => do
-        -- Substitution can expose another case split at the root.
-        let r := useFields t
-        if r != t then return .visit r
-        return .continue (some (pack (packIntro t))))
-      if !jets && v.approxDepth ≤ 700 then
-        v ← smaller v (← (shareTheorem v).run')
+      let some task := ready.find? n | throwError "missing proof of {n}"
+      let mut v ← ofExcept (task.get.mapError fun _ => "the proof of a lemma was not simplified")
       v := sub (← project fields v) tab
       v ← smaller v (← reduce v false)
       if !jets then v ← pruneLets v
-      if n != src && single && !padic && (← weight v) ≤ 12000 then
+      if n != src && single && !padic && (← weight v) ≤ 500 then
         tab := tab.insert n (c.levelParams, v)
       else
         v := sub v shared
@@ -1255,8 +1247,6 @@ def build (src dest : Name) : CoreM Unit := do
       -- A definition can contain proofs, for instance the laws of a
       -- ring homomorphism. Simplify those proofs before substitution.
       let mut body ← smaller a.value (← reduce a.value true)
-      if !jets && body.approxDepth ≤ 320 then
-        body ← smaller body (← (shareTheorem body).run')
       let mut body' := sub (← project fields body) tab
       if !jets && body'.approxDepth ≤ 320 then
         body' ← smaller body' (← reduce body' false)

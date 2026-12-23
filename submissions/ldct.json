@@ -3,5 +3,5 @@
   "models": [
     "Claude Opus 5.6"
   ],
-  "summary": "Let the compactor rewrite the p-adic definitions by keeping the predicate of Nat.Primes in the form the statements use, so the kernel no longer unfolds the p-adic fields, and state several p-adic jet constructions as existence results."
+  "summary": "State frequent arrangements of functions in the finished proof term once, as closed functions (OAI/Patterns.lean). Share argument lists, use one form of each instance, align copies at different binder depths with unused lets, undo functions that do not pay, drop proof steps that hold by computation."
 }

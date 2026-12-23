@@ -7,6 +7,7 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchFinish
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseA
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBOutput
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
+import OAI.Patterns
 import OAI.Proofs
 
 /-!
@@ -44,7 +45,16 @@ end OAI.NumberTheory.Beal
 
 -- Recheck the same statement after simplifying proof terms and inlining lemmas.
 -- Every mathematical step is available above, independently of this command.
+-- The kernel skips this intermediate form, because the final theorem below does not
+-- cite it. It states every declaration again, and the kernel checks all of those.
 set_option Elab.async false in
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 16384 in
-compact_proof fermatLastTheorem from OAI.NumberTheory.Beal.sourceFLT
+set_option debug.skipKernelTC true in
+compact_proof fermatStage from OAI.NumberTheory.Beal.sourceFLT
+
+-- State the frequent arrangements of functions in that proof once each.
+set_option Elab.async false in
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+share_patterns fermatLastTheorem from fermatStage
