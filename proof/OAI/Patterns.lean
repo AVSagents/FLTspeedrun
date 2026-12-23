@@ -1827,7 +1827,8 @@ in that namespace again under `dest`. Definitions and statements only
 change their names and the paths to instances.
 A definition can cite a lemma, for instance for the laws of a structure. Then it receives
 the new proof itself, which saves the statement, unless the lemma should `keep` its name. -/
-def build (src dest : Name) (keep : Name → Bool) (passes : List Pass) : CoreM Unit := do
+def build (src dest : Name) (keep : Name → Bool) (passes : List Pass) (compact := true) :
+    CoreM Unit := do
   let env ← getEnv
   let own := env.header.moduleNames.map isOwn
   let core ← read
@@ -1936,7 +1937,7 @@ def build (src dest : Name) (keep : Name → Bool) (passes : List Pass) : CoreM 
     sizes := sizes.push (← g.total.get)
   logInfo m!"{proofs.size} proofs, bytes {sizes}"
   let names ← names.get
-  compactBindings g roots
+  if compact then compactBindings g roots
   let memo ← IO.mkRef {}
   let typeOf (n : Name) : CoreM Expr := toExpr g memo names (types.find? n).get!
   let value (n : Name) : CoreM Expr := toExpr g memo names (values.find? n).get!
