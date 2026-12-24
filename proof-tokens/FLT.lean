@@ -1,21 +1,33 @@
-import Factor
-import Height
-import OAI.M21
 import OAI.M31
 import OAI.M38
-import OAI.M40
 import OAI.NumberTheory.Beal.Cyclic.Bridge
-import OAI.NumberTheory.Beal.Cyclic.LocalEstimate
 import OAI.NumberTheory.Beal.SpectralBound.Inequality
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskPanel
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskRouting
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchFinish
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
+import OAI.M41
+noncomputable section
+section
+/-! An elementary sieve for the remaining small solutions of Fermat's equation. -/
+
+/-- For prime exponents at least 11, a single auxiliary prime suffices. -/
+def _root_.Nat.index' : ℕ → ℕ
+  | 11 => 86
+  | 13 | 19 | 31 => 10
+  | 17 | 71 => 8
+  | 37 | 43 | 67 | 73 => 4
+  | 47 | 59 => 14
+  | 61 => 16
+  | _ => 2
+
+/- Any two of the four auxiliary primes have product greater than 1680. -/
+
+/- The five linear factors have distinct projective roots modulo 101.
+Expressing their slopes as small rational numbers makes all factors
+smaller than 101^5 in absolute value for |a|, |b| below 32768. -/
+end
+
 -- Revised for ShortFLT9 (from Endgame.lean).
 -- See FLT/Terms.lean for the complete term abbreviation key.
-namespace OAI.NumberTheory.Beal
-open OAI.NumberTheory.Transcendence.Tensor.Diagonal
-open Cyclic Real Shape in
+
 set_option maxRecDepth 5000 in
 set_option maxHeartbeats 1600000 in
 /-- Fermat's Last Theorem for all natural exponents greater than two. -/
@@ -42,15 +54,16 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
     intro crossing
     have h :=
         @PatchImpliesCompression.assemblyStep ⟨names «M» _ _ ⟨PanelChecker.cert F
-            Separator.Parent.nameScheme «M» Res Nat.sumScheme⟩⟩
+            Nat.nameScheme «M» Res Nat.sumScheme⟩⟩
             HasOpenLift.assemblyStep SparseGenus.assemblyStep HasSeparator.assemblyStep F
             CrossingImpliesPatch.assemblyStep crossing
     let mk ta a := @CompressionImpliesPhaseA.assemblyStep
         SparseGenus.assemblyStep ⟨Separator.Fast.meso⟩ h
     let mk tb b := Recut.assemblyStep h
-    let mk s hs := Scale.exists_large G max ta tb
+    let mk s hs := OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale.exists_large G Max.max ta tb
     let mk ha hb := max_le_iff.mp hs
-    let receipt «F» hF hdiag := Host.assemblyStep s
+    let receipt «F» hF hdiag :=
+        OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale.Host.assemblyStep s
     let mk A receipt As Af f := a s ha «F» hF
     let mk «B» receipt Bs Bf g := b s hb A As Af
     let mk x hx := hdiag «B» Bs Bf
@@ -60,12 +73,12 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
     norm_cast at hi
     grind)
   have small : z^p < eK 75 := by
-    let expense := log 2 + max 0 (log 4.001 + Real.cyclicBudget 2) + log 2
+    let expense := Real.log 2 + Max.max 0 (Real.log 4.001 + Real.cyclicBudget 2) + Real.log 2
     have auxLemma l U :
       l.fiber_ν (U^p) = 0 ∨ 5 ≤ Nat.Primes.fiber_ν l (U^p)
     simp [Nat.Primes.fiber_ν, Nat.factorization_pow,hp.ne_zero]
     norm_cast
-    exact or_iff_not_imp_left.mpr ν hn h.trans F hn.pos_of_ne_zero.le_mul_of_pos_right _
+    exact Classical.or_iff_not_imp_left.mpr ν hn h.trans F hn.pos_of_ne_zero.le_mul_of_pos_right _
     symm at eq
     by_contra! ge
     let U := x^p
@@ -74,43 +87,45 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
     have hu : OVal U := hx.pow_pos _
     have hv : OVal «V» := hy.pow_pos _
     change «T» = U + «V» at eq
-    have upper : log (√U + √«V») ≤ (log 2 + log «T»)/2
-    rw [← log_mul (by norm_num) <| by positivity, ← log_sqrt <| by positivity, eq, Nat.cast_add]
-    apply log_le_log _ Res le_sqrt_of_sq_le
+    have upper : Real.log (√U + √«V») ≤ (Real.log 2 + Real.log «T»)/2
+    rw [← Real.log_mul (by norm_num) <| by
+        positivity, ← Real.log_sqrt <| by positivity, eq, Nat.cast_add]
+    apply Real.log_le_log _ Res Real.le_sqrt_of_sq_le
     positivity
     linarith  [sq_nonneg <| √U - √«V»,
       U.cast_nonneg.sq_sqrt, «V».cast_nonneg.sq_sqrt]
     let «X» : ℤ := U
     let Y  := - T «V» ℤ
-    have := log_le_log (by positivity) <| show T 2 ℝ ^75 ≤ «T» by exact_mod_cast ge
-    rw [log_pow] at this
+    have := Real.log_le_log (by positivity) <| show T 2 ℝ ^75 ≤ «T» by exact_mod_cast ge
+    rw [Real.log_pow] at this
     norm_num at this
     have hT := «T».hasPrimeSumFactorization
-    have h2 := HasPrimeSum.two
-    have : HasPrimeSum (ν l 0.5507 * l.fiber_ν «T» - if l.val = 2 then 1 else 0) (0.5507 * log «T» -
-        log 2)
+    have h2 := Cyclic.HasPrimeSum.two
+    have : Cyclic.HasPrimeSum (ν l 0.5507 * l.fiber_ν «T» - if l.val = 2 then 1 else 0) (0.5507 *
+        Real.log «T» -
+        Real.log 2)
     use (hT.fin.mul_right _).sub h2.fin
     rw [← hT.eq, ← h2.eq]
     simp only [Function.primeSum, sub_mul, mul_assoc, mul_finsum, Nat.Primes.fiber_ν]
     exact finsum_sub_distrib ((hT.fin.mul_left _).mul_right _) <| h2.fin.mul_left _
-    have : 0.5507 * log «T» ≤ (log 2 + log «T»)/2 + expense
+    have : 0.5507 * Real.log «T» ≤ (Real.log 2 + Real.log «T»)/2 + expense
     unfold expense
     rw [ ← add_assoc, ← add_assoc, ← sub_le_iff_le_add, ← this.eq]
     refine global «X» Y 2 _ _ (by omega) (by omega) (by norm_num) le_rfl this.fin J J
-      <| by linarith  [this, log_two_gt_d9]
+      <| by linarith  [this, Real.log_two_gt_d9]
     simpa [«X», Y] using upper
     intro l
     have nc {n : ℕ} (hn : n ≠ 0) :
-      JExact T n l.val.PadicAlgCl F l.fiber_ν n <| l.fiber_ν n - 1
+      Real.JExact T n l.val.PadicAlgCl F l.fiber_ν n <| l.fiber_ν n - 1
     rw [Nat.Primes.fiber_ν, Nat.factorization_def _ l.property]
     use hn.vExactNatCast
     generalize hm : padicValNat .. = m
     let mk «k» hk  := hm ▸ pow_padicValNat_dvd
     rw [hk, Nat.cast_mul, Nat.cast_pow]
-    have : JExact T l.val l.val.PadicAlgCl 1 <| 1-1
+    have : Real.JExact T l.val l.val.PadicAlgCl 1 <| 1-1
     simp
-    exact JBound.natCast l.val |>.exact VExact.self
-    have := this.pow_loss m |>.bound.mul_loss <| (JBound.natCast «k»).mono le_rfl <| by
+    exact Real.JBound.natCast l.val |>.exact Nat.VExact.self
+    have := this.pow_loss m |>.bound.mul_loss <| (Real.JBound.natCast «k»).mono le_rfl <| by
       norm_num
     simpa using this.der
     have pay U (hu : OVal (U^p)) :=
@@ -118,12 +133,12 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
       let this := nc hu.ne'
       And.intro this (by
         rcases auxLemma l U with e | large
-        simpa [r,e] using (JBound.natCast _).exact this.val
-        grind [this.mono] : JExact T ↑(U^p) l.val.PadicAlgCl r C r cap r 4)
+        simpa [r,e] using (Real.JBound.natCast _).exact this.val
+        grind [this.mono] : Real.JExact T ↑(U^p) l.val.PadicAlgCl r C r cap r 4)
     have hx := pay x hu
     have hy := And.intro (pay y hv).1.neg (pay y hv).2.neg
     have hm := auxLemma l z
-    have cop : min (l.fiber_ν U) (l.fiber_ν «V») = 0
+    have cop : Min.min (l.fiber_ν U) (l.fiber_ν «V») = 0
     unfold Nat.Primes.fiber_ν
     rw [← Nat.cast_min]
     change T F (U.factorization ⊓ V.factorization) l.val ℝ = 0
@@ -132,14 +147,14 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
     nth_rw 1 [eq] at ht
     rw [Nat.cast_add, ← sub_neg_eq_add] at ht
     let gain b := Real.shapeScore 2 F Bool.weightLog b 1 <| 4/5
-    have hgain : 2 * 0.5507 ≤ gain true + gain false := by
-      have := le_sqrt_of_sq_le <| show 1.38563^2 ≤ 2 * M cap 4 5  C 2  cap 4 5 by norm_num
+    have hgain : 2 * 0.5507 ≤ gain Bool.true + gain Bool.false := by
+      have := Real.le_sqrt_of_sq_le <| show 1.38563^2 ≤ 2 * M cap 4 5  C 2  cap 4 5 by norm_num
       simp at this
       have := mul_le_mul (by
         apply pow_le_pow_iff_left₀ (by norm_num) (by positivity) (by decide : 4 ≠ 0) |>.mp
-        rw [← exp_nat_mul, show (4:) * (-cap F log 2  2/2) = -log 2 by ring,
-            exp_neg, exp_log <| by norm_num]
-        norm_num : 0.84089 ≤ exp _) this (by norm_num) <| by positivity
+        rw [← Real.exp_nat_mul, show (4:) * (-cap F Real.log 2  2/2) = -Real.log 2 by ring,
+            Real.exp_neg, Real.exp_log <| by norm_num]
+        norm_num : 0.84089 ≤ Real.exp _) this (by norm_num) <| by positivity
       simp [gain, Real.shapeScore, Bool.weightLog]
       grind
     simp only [«X»,Y, Int.cast_neg, Int.cast_natCast]
@@ -148,17 +163,17 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
         l.fiber_ν U = x, l.fiber_ν «V» = y at *
     constructor
     have : Antitone fun x : ℝ => T l.val ℝ ^(-x) :=
-      names _ _ le rpow_le_rpow_of_exponent_le (by exact_mod_cast l.property.one_le)
+      names _ _ le Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast l.property.one_le)
           le.neg_le_neg
     rw [hx.1.val, hy.1.val, ← this.map_min, cop]
     simp
     intro r hr
     rcases hm with h0 | hm
-    have H {r} (hr : r ^ 2 = «X» / Y) : «Local» l 2 r (-l.val.wild)
+    have H {r} (hr : r ^ 2 = «X» / Y) : Nat.Primes.shapeLocal l 2 r (-l.val.wild)
     have := (by
       rw [hr]
-      exact JExact.mul_loss (hx.2.mono <| by grind) <| hy.2.inv.mono <| by
-        grind : JExact (r ^ 2) _ <| x-y - B x y/4).of_sq (b := Nat.wild l.val) VExact.two
+      exact Real.JExact.mul_loss (hx.2.mono <| by grind) <| hy.2.inv.mono <| by
+        grind : Real.JExact (r ^ 2) _ <| x-y - B x y/4).of_sq (b := Nat.wild l.val) Nat.VExact.two
     rw [sub_sub ..] at this
     refine .inactive this rfl J
     grind
@@ -168,13 +183,13 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
     let z := t - 4*l.val.wild
     have : Z z
     grind [Nat.wild]
-    have good b r (hr : JExact C r b.ε C t l.val.wild C C t l.val.wild 1) :
-        «Local» l 2 r (2*l.val.vf b + z*gain b)
-    · refine Local.active b z M z cap 4 5 hr J J J (by positivity) (by grind) J
+    have good b r (hr : Real.JExact C r b.ε C t l.val.wild C C t l.val.wild 1) :
+        Nat.Primes.shapeLocal l 2 r (2*l.val.vf b + z*gain b)
+    · refine Nat.Primes.shapeLocal.active b z M z cap 4 5 hr J J J (by positivity) (by grind) J
       all_goals try solve | grind [Nat.wild,Nat.shapeDepth,Nat.vf]
       nth_rw 2 [← mul_one z]
-      rw [Real.shapeScore_scale 2 _ _ _ this]
-    have : VExact l.val _ l.val.wild := VExact.two
+      rw [LE.le.shapeScore_scale 2 _ _ _ this]
+    have : Nat.VExact l.val _ l.val.wild := Nat.VExact.two
     · rcases (by
         have := ht.mul_loss <| hy.1.inv.mono <| by linarith
         rw [← div_eq_mul_inv, sub_div, div_self hy.1.val.ne, (by
@@ -182,22 +197,22 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
         have := hx.1.val.add_of_lt hy.1.val.neg.bound (by grind : x < y)
         rw [← sub_eq_add_neg] at this
         grind [ht.val.unique this] : y = 0)] at this
-        grind : JExact (r ^ 2 - 1) t _).peel_sq_one this (by grind [Nat.wild]) (by
+        grind : Real.JExact (r ^ 2 - 1) t _).peel_sq_one this (by grind [Nat.wild]) (by
             grind [Nat.wild]) with this | this
-      refine ⟨_, _, good true r this,
-        good false _ <| by simpa [Bool.ε, sub_eq_add_neg, add_comm] using this.neg, J⟩
+      refine ⟨_, _, good Bool.true r this,
+        good Bool.false _ <| by simpa [Bool.ε, sub_eq_add_neg, add_comm] using this.neg, J⟩
       swap
-      refine ⟨_, _, good false r <| by simpa [Bool.ε] ,
-        good true _ <| by simpa [Bool.ε, sub_eq_add_neg, add_comm] using this.neg, J⟩
+      refine ⟨_, _, good Bool.false r <| by simpa [Bool.ε] ,
+        good Bool.true _ <| by simpa [Bool.ε, sub_eq_add_neg, add_comm] using this.neg, J⟩
       all_goals
         have := hgain.mul_le_mul_of_nonneg_left ‹Z z›
         simp [Nat.vf]
         grind [Nat.wild]
     grind [(by
-      have := log_le_sub_one_of_pos <| show OVal 4.001 / eK 2 by norm_num
-      rw [log_div (by positivity) <| by positivity, log_pow] at this
+      have := Real.log_le_sub_one_of_pos <| show OVal 4.001 / eK 2 by norm_num
+      rw [Real.log_div (by positivity) <| by positivity, Real.log_pow] at this
       norm_num [expense, Real.cyclicBudget]
-      grind [log_two_lt_d9] : expense ≤ 2.283), log_two_gt_d9]
+      grind [Real.log_two_lt_d9] : expense ≤ 2.283), Real.log_two_gt_d9]
   have xz : x < z
   apply p.lt_of_pow_lt_pow_left'
   grind
@@ -211,7 +226,7 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
     let : Fact _ := .«mk» hq
     by_contra! h
     simp only [← ZMod.natCast_eq_zero_iff] at h
-    obtain ⟨hx,hy,hz⟩ := h
+    let receipt hx hy hz := h
     apply hx.div_ne_zero hy
     apply V ZMod.val_eq_zero _ mp
     let := ZMod q
@@ -269,7 +284,7 @@ theorem _root_.fermatLastTheorem : FermatLastTheorem := by
           ring
         repeat' rcases sep this with this|this|this
         all_goals try
-          obtain ⟨«k»,hk⟩ := this
+          let mk «k» hk := this
           clear * - hab hb ha hk
           have : «k» = 0 := by grind
           grind

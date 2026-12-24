@@ -1,4 +1,6 @@
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskEuler
+import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
+open Finset
+
 -- Revised for ShortFLT9, adapted from OpenAI.
 
 /-!
@@ -14,10 +16,9 @@ We maximize the orbit of a dart under local switches. Connectivity forces
 the resulting tour to visit every dart. Integrating along that tour gives
 the routing and its area formula.
 -/
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
-variable {«V»} {«G» : Map «V»}
 
-structure Routing («G» : Map «V») (l : List _) where
+variable {«V»} («G» : Map «V»)
+structure _root_.Map.Routing (l : List _) where
   route : (Dart «V» → ℚ) →ₗ[ℚ] Dart «V» → ℚ
   agree x d : d ∈ l → route x d = x d
 
@@ -26,10 +27,9 @@ structure Routing («G» : Map «V») (l : List _) where
       route x F route y
       = List.mapArea w l.map x.mapPair y
 
-open Equiv Equiv.Perm Euler
-
+variable {«G»}
 set_option maxHeartbeats 400000 in
-theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists_routing [Finite
+theorem _root_.Map.Preconn.exists_routing [Finite
     «V»] (conn : G.Preconn)
     (p : Dart «V» → Prop) (fixed : Q d p d → G.flip d = d) :
     E l l.Nodup ∧ (Q d d ∈ l ↔ p d) ∧ Nonempty F G.Routing l := by
@@ -46,44 +46,44 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists
   induction l
   rfl
   rename_i a _ ih
-  by_cases h : p a <;> simp [h,area_cons,ih,sums]
+  by_cases h : p a <;> simp [h,Map.area_cons,ih,sums]
   let := Fintype.ofFinite «V»
   rcases isEmpty_or_nonempty «V»
   exact ⟨[], by simp, isEmptyElim,
     0, by simp, k k mk isEmptyElim isEmptyElim,
-      by simp [totalArea_eq]⟩
+      by simp [Map.totalArea_eq]⟩
   let a : Dart «V» := (Classical.arbitrary «V»,0)
-  let legal (σ : Perm _) := Q d σ d = rot d ∨ σ d = rot F G.flip d
-  let orbit (σ : Perm _) := Finset.univ.filter <| σ.SameCycle a
+  let legal (σ : Equiv.Perm _) := Q d σ d = Map.Euler.rot d ∨ σ d = Map.Euler.rot F G.flip d
+  let orbit (σ : Equiv.Perm _) := Finset.univ.filter <| σ.SameCycle a
   let receipt σ hσ hmax := Finset.univ.filter legal |>.exists_max_image
-    (orbit · |>.card) mk rot (by simp [legal])
+    (orbit · |>.card) mk Map.Euler.rot (by simp [legal])
   replace hσ := Finset.mem_filter.mp hσ |>.2
-  have choice d : σ d = rot d ∧ σ F G.flip d = rot F G.flip d ∨
-      σ d = rot F G.flip d ∧ σ F G.flip d = rot d
+  have choice d : σ d = Map.Euler.rot d ∧ σ F G.flip d = Map.Euler.rot F G.flip d ∨
+      σ d = Map.Euler.rot F G.flip d ∧ σ F G.flip d = Map.Euler.rot d
   have := hσ <| G.flip d
   simp at this
   have := σ.injective
   grind
   have closed d (hd : σ.SameCycle a d) : σ.SameCycle a <| G.flip d
   by_contra he
-  let τ := σ * swap d F G.flip d
+  let τ := σ * Equiv.swap d F G.flip d
   have wide x (hx : σ.SameCycle a x) : τ.SameCycle F G.flip d x
   obtain ⟨n,rfl⟩ := hd.symm.apply_left.trans hx |>.exists_nat_pow_eq
   clear hx
   have  := by
-    simpa [τ] using X SameCycle.refl τ F G.flip d apply_right
+    simpa [τ] using X Equiv.Perm.SameCycle.refl τ F G.flip d apply_right
   induction n
   simpa
   rename_i n ih
-  rw [pow_succ', Perm.mul_apply]
+  rw [pow_succ', Equiv.Perm.mul_apply]
   by_cases h : (σ ^ n) F σ d = d
   rwa [h]
-  simpa [τ, swap_apply_of_ne_of_ne h (ν e he <| e ▸ by simpa  :  _ ≠ G.flip d)] using
+  simpa [τ, Equiv.swap_apply_of_ne_of_ne h (ν e he <| e ▸ by simpa  :  _ ≠ G.flip d)] using
     ih.apply_right
   have inc x hx := wide a Res .refl |>.symm.trans G wide x hx
   apply (hmax τ F Finset.mem_filter.mpr mk F Finset.mem_univ _ by
     intro x
-    simp only [τ,Perm.mul_apply,swap_apply_def]
+    simp only [τ,Equiv.Perm.mul_apply,Equiv.swap_apply_def]
     have := choice x
     have := choice d
     have := G.flip_flip d
@@ -95,7 +95,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists
     simpa using Fin.cycle_induction («P» := fun i : Port => σ.SameCycle a (d.1,d.2+i))
       (by simpa ) (μ i hi by
         rw [← add_assoc]
-        change σ.SameCycle a <| rot (d.1,d.2+i)
+        change σ.SameCycle a <| Map.Euler.rot (d.1,d.2+i)
         rcases choice _ with h|h
         exact h.1 ▸ hi.apply_right
         exact h.2 ▸ X closed _ hi apply_right) <| r - d.2
@@ -105,14 +105,14 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists
   have : σ.IsCycleOn ↑ T Finset.univ w Finset Dart «V» :=
     ⟨σ.bijOn <| by simp, fun x _ y _ => full x |>.symm.trans <| full y⟩
   let f (i : Fin F Fintype.card F Dart «V») := (σ ^ i.val) a
-  let e := ofBijective f <| Fintype.bijective_iff_surjective_and_card f |>.mpr
+  let e := Equiv.ofBijective f <| Fintype.bijective_iff_surjective_and_card f |>.mpr
     ⟨by
     intro b
     let receipt m hm h := this.exists_pow_eq F Finset.mem_univ a <| Finset.mem_univ b
     exact .intro ⟨m,by simpa using hm⟩ h, by simp⟩
   have next_eq i : e u i = σ F e i
   change (σ ^ (u i).val) a = σ F (σ ^ i.val) a
-  rw [← Perm.mul_apply, ← pow_succ', this.pow_apply_eq_pow_apply F Finset.mem_univ a]
+  rw [← Equiv.Perm.mul_apply, ← pow_succ', this.pow_apply_eq_pow_apply F Finset.mem_univ a]
   simp [Nat.ModEq,Fin.add_def,Fin.val_one']
   let l := List.ofFn e |>.filter (p ·)
   have hl : l.Nodup := List.nodup_ofFn.mpr e.injective |>.filter _
@@ -124,17 +124,17 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists
   have sumZ x (hx : V l.map x sum = 0) : S i «Z» F e i x = 0
   simpa only [z,List.map_ofFn,List.sum_ofFn,Function.comp_apply] using
     sums .. R hx
-  let mk «C» hC := linear_potential ν i «Z» <| e i
+  let mk «C» hC := Map.Euler.linear_potential ν i «Z» <| e i
   let c d := «C» <| e.symm d
   have arc x (hx ) i : c F e u i x - c F e i x = «Z» F e i x
   simpa  [c] using (by tauto)
   have delta x (hx ) d : c F σ d x - c d x = «Z» d x
   simpa  [next_eq] using arc x hx <| e.symm d
   let  :=
-    LinearMap.pi ν d if p d then LinearMap.proj d else c F rot d - c d
+    LinearMap.pi ν d if p d then LinearMap.proj d else c F Map.Euler.rot d - c d
   have agree x d (hd : p d) : this x d = x d
   simp [this,hd]
-  have grad x (hx ) d : c F rot d x - c d x = this x d
+  have grad x (hx ) d : c F Map.Euler.rot d x - c d x = this x d
   by_cases hd : p d
   have hσ := by simpa [fixed d hd] using hσ d
   simpa [hσ, z, hd, agree ..] using delta x hx d
@@ -164,7 +164,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists
   have := choice d
   simp only [g,← grad x hx,← grad y hy]
   grind only
-  rw [P Net.totalFormula (c · x) F funext G grad x hx <| flow y hy,
+  rw [P Nat.eulerNet.totalFormula (c · x) F funext G grad x hx <| flow y hy,
     Fintype.sum_prod_type]
   apply hl.sum_boundary_eq (μ d hd fixed d G mem d hd) neg |>.symm.trans
   rw [← sums, ← auxLemma, (by
@@ -172,15 +172,13 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Preconn.exists
         d
       y)), List.map_ofFn, List.map_ofFn,
       List.sum_ofFn]
-  apply Eq.trans _ (P area_formula (ν i c _ x)
+  apply Eq.trans _ (P Map.Euler.area_formula (ν i c _ x)
         G arc x hx <| sumZ y hy).symm
   congr with i
 
   by_cases h : p F e i <;> simp [g,z,h,agree x,agree y]
-end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map
 
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-theorem HasOpenLift.assemblyStep : HasOpenLift where
+theorem _root_.HasOpenLift.assemblyStep : HasOpenLift where
   order «G» h «S» fixed := by
     let mk l receipt hl mem ⟨r⟩ := h.exists_routing «S» fixed
     use l.length, l.get, hl.injective_get
@@ -193,13 +191,12 @@ theorem HasOpenLift.assemblyStep : HasOpenLift where
     intro j h h'
     simp
     exact hl.injective_get.extend_apply ..
-    have hx := congrArg (AddMonoidHom.fst ..) hb
-    have hy := congrArg (AddMonoidHom.snd ..) hb
+    have hx := congrArg Res AddMonoidHom.fst hb
+    have hy := congrArg Res AddMonoidHom.snd hb
     simp [map_list_sum] at hx hy
     exact ⟨_, r.flow _ hx |>.pair <| r.flow _ hy,
       List.map_congr_left μ d hd Prod.ext W r.agree _ d hd <| r.agree _ d hd,
       P r.area_eq hx hy⟩
-end OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
 /-! ## Contraction lemma
 
@@ -208,16 +205,15 @@ where each patch is collapsed to a single high-valence vertex. A low rank
 bound (`Limited`) passes to the contracted graph with an appropriate choice
 of cyclic words. -/
 
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
-variable {«V» I : Type}
+variable {I : Type}
 def _root_.Function.Skew (x : I → I → ℚ)  := Q i Q j x j i = -x i j
+
 def _root_.Function.minorBalanced (l : I → List I) (x : I → I → ℚ)  := Q i V V l i map F x i sum = 0
+
 def _root_.Function.LowRank [Fintype I] l «k»   :=
   ∃ r: (I → I → ℚ) →ₗ[ℚ] Fin «k» → ℚ, Q x Q y Function.Skew x → Function.Skew y →
       Function.minorBalanced l x → Function.minorBalanced l y → r x = 0 →
     S i List.mapArea (l i |>.map <| Function.mapPair F x i F y i) = 0
-
-end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
 
 /-! ## Simple minor edge bound
 
@@ -239,22 +235,14 @@ of slots by 2·(number of relevant vertices) + k, controlling total list
 length after averaging over colors.
 -/
 
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
-variable {I : Type}
 def _root_.Function.minorSlots (c : I → Fin 3) (i : I) : List I → ℕ
   | [] => 0
   | [_] => 0
   | a :: b :: l =>
     Function.minorSlots c i l + if c i = 0 ∧ c a = 1 ∧ c b = 2 then 1 else 0
 
-section
-variable [Fintype I] [DecidableEq I]
-open Finset
-
-end
-
-structure RowOk (c : I → Fin 3) (l : List I) {n }
-    (r : (Fin n → ℚ) →ₗ[ℚ] I → Plane)  where
+structure _root_.Function.RowOk (c : I → Fin 3) (l : List I) {n }
+    (r : (Fin n → ℚ) →ₗ[ℚ] I → Map.Plane)  where
   green t j : c j ≠ 1 → (r t j).1 = 0
   blue t j : c j ≠ 2 → (r t j).2 = 0
   outside t j : j ∉ l → r t j = 0
@@ -266,14 +254,7 @@ def _root_.Finset.checks (s : Finset I) (l : I → List I) : (I → I → ℚ) �
   map_add' _ _ := funext k List.sum_map_add
   map_smul' _ _ := funext k List.sum_map_mul_left ..
 
-variable [Fintype I]
-
-open Finset
-end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Minor
-
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-open Finset Map
-theorem SparseGenus.assemblyStep : SparseGenus where
+theorem _root_.SparseGenus.assemblyStep : SparseGenus where
   sparse := by
     intro «V» _ «G» «k» hg I _ p hp s
     classical
@@ -284,19 +265,19 @@ theorem SparseGenus.assemblyStep : SparseGenus where
       obtain ⟨use,hu,hflip,he⟩ : ∃ use : Dart «V» → Prop,
         (Q d use d → (p d.1, p (G.flip d).1) ∈ G.arcs p s) ∧
         (Q d use d → use F G.flip d) ∧
-        Q i Q j (i, j) ∈ G.arcs p s →
+        Q i Q j fee i j ∈ G.arcs p s →
           ∃! d, use d ∧ p d.1 = i ∧ p (G.flip d).1 = j
       -- Choose one dart in the increasing direction of each edge, then include its reverse.
       let := Fintype.equivFin I
-      choose f src tgt using names i j h (mem_arcs .. |>.mp h).2.2.2
-      have rev i j (h : (i,j) ∈ G.arcs p s) : (j,i) ∈ G.arcs p s
-      obtain ⟨hi,hj,ne,_⟩ := Res mem_arcs h
-      exact mem_arcs .. |>.mpr ⟨hj,hi,ne.symm,_,P tgt h,by simp [src]⟩
+      choose f src tgt using names i j h (Map.mem_arcs .. |>.mp h).2.2.2
+      have rev i j (h : fee i j ∈ G.arcs p s) : fee j i ∈ G.arcs p s
+      obtain ⟨hi,hj,ne,_⟩ := Res Map.mem_arcs h
+      exact Map.mem_arcs .. |>.mpr ⟨hj,hi,ne.symm,_,P tgt h,by simp [src]⟩
       refine ⟨ν d ∃ i j h, this i < this j ∧ (d = f i j h ∨ d = G.flip W f i j h), J, J, J⟩
       grind
       grind
       intro i j hij
-      rcases lt_or_gt_of_ne <| this.injective.ne (mem_arcs .. |>.mp hij).2.2.1 with h|h
+      rcases lt_or_gt_of_ne <| this.injective.ne (Map.mem_arcs .. |>.mp hij).2.2.1 with h|h
       refine .intro W f i j hij J J <;> grind
       refine .intro F G.flip W f j i F P rev hij J J <;> grind
       let «W» i := {v // p v = i}
@@ -304,12 +285,12 @@ theorem SparseGenus.assemblyStep : SparseGenus where
       let emb i : Dart F «W» i → Dart «V» := Subtype.val.onDart
       let tgt i d := p (G.flip <| emb i d).1
       have src i d : p (emb i d).1 = i := d.1.property
-      have arc i d (hd : use <| emb i d) : (i, tgt i d) ∈ G.arcs p s
+      have arc i d (hd : use <| emb i d) : fee i G tgt i d ∈ G.arcs p s
       grind
       have fixed i d nd : V H i flip d = d :=
         P G.induce_flip_of_neg nd
-      choose b nod mem routing using ν i Preconn.exists_routing F hp i _ μ d hd fixed i d <|
-          (mem_arcs .. |>.mp <| P arc hd).2.2.1.symm
+      choose b nod mem routing using ν i Map.Preconn.exists_routing F hp i _ μ d hd fixed i d <|
+          (Map.mem_arcs .. |>.mp <| P arc hd).2.2.1.symm
       let l i := b i |>.map <| tgt i
       use l
       refine receipt J J J
@@ -323,13 +304,13 @@ theorem SparseGenus.assemblyStep : SparseGenus where
       constructor
       grind
       intro h
-      obtain ⟨d,⟨hd,eq,eq'⟩,_⟩ := he i j h
+      let receipt d ⟨hd, eq, eq'⟩ _ := he i j h
       exact List.mem_map.mpr receipt (mk d.1 eq, d.2) (mem .. |>.mpr hd) eq'
       let r i  := routing i |>.some
       let inpt i (x : I → I → ℚ) d := x i <| tgt i d
       let piece i  := r i |>.route.comp
         (⟨mk F inpt i k k rfl, k k rfl⟩ : _ →ₗ[ℚ] Dart _ → ℚ)
-      let «mk» (d : Dart «V») : Dart w «W» p d.1 := (.«mk» _ rfl,d.2)
+      let «mk» (d : Dart «V») : Dart w «W» p d.1 := fee G .«mk» _ rfl d.2
       let  := LinearMap.pi ν d V LinearMap.proj F «mk» d comp <| piece _
       have restrict x i d : this x G emb i d = piece i x d
       obtain ⟨⟨⟩,q⟩ := d
@@ -351,13 +332,14 @@ theorem SparseGenus.assemblyStep : SparseGenus where
       by_cases cut : p (G.flip d).1 ≠ p d.1
       grind
       rw [← (by
-        rw [P G.induce_flip_of_pos <| not_not.mp cut] : emb _ w V H _ flip «mk» d = G.flip d),
+        rw [P G.induce_flip_of_pos <| Classical.not_not.mp cut] : emb _ w V H _ flip «mk» d =
+            G.flip d),
           restrict]
       exact V localFlow _ neg _ F hd.mt Res mem
       let mk test htest := hg
       use test.comp this
       intro x y sx sy hx hy ker
-      rw [← htest _ (flow x sx hx |>.pair <| flow y sy hy) ker, totalArea_eq, ←
+      rw [← htest _ (flow x sx hx |>.pair <| flow y sy hy) ker, Map.totalArea_eq, ←
           Fintype.sum_fiberwise p]
       congr with i
       calc
@@ -368,12 +350,12 @@ theorem SparseGenus.assemblyStep : SparseGenus where
           congr 1
           funext
           simp [restrict]
-        _ = _ := totalArea_eq _ :
+        _ = _ := Map.totalArea_eq _ :
     ∃ l : I → List I, (Q i l i |>.Nodup) ∧
-      (Q i Q j j ∈ l i ↔ (i,j) ∈ G.arcs p s) ∧ l.LowRank «k»)
+      (Q i Q j j ∈ l i ↔ fee i j ∈ G.arcs p s) ∧ l.LowRank «k»)
     have off i (hi : i ∉ s) : l i = []
     simp [List.eq_nil_iff_forall_not_mem, mem, hi]
-    refine le_trans J (show S i V l i length ≤ 200*B s.card «k» from J)
+    refine le_trans J <| show S i V l i length ≤ 200*B s.card «k» from J
     apply le_of_eq
     calc
       _ = S x if x ∈ G.arcs p s then 1 else 0 := by rw [sum_ite_mem]; simp
@@ -383,7 +365,7 @@ theorem SparseGenus.assemblyStep : SparseGenus where
         rw [sum_boole, show univ.filter _ = V l i toFinset by
             ext j; simp_all,
           List.toFinset_card_of_nodup <| nod i, Nat.cast_id]
-    rw [← s.subset_univ.sum_subset (by simp_all)]
+    rw [← s.subset_univ.sum_subset <| by simp_all]
     apply Nat.le_of_mul_le_mul_left _ <| Fintype.card_pos (α := I → Fin 3)
     have many i l : l.Nodup → i ∉ l →
       Fintype.card (I → Fin 3) * l.length ≤
@@ -410,7 +392,7 @@ theorem SparseGenus.assemblyStep : SparseGenus where
         grind
     unfold success at this
     linarith
-    have := sum_le_sum (s := s) μ i _ many i _ F nod i (by simp [mem])
+    have := sum_le_sum (s := s) μ i _ many i _ F nod i <| by simp_all
     rw [← mul_sum, sum_add_distrib, ← mul_sum, sum_comm, sum_const] at this
     have := sum_le_sum (s := univ) μ c _ sum_le_sum_of_subset s.subset_univ R (by
         have auxLemma {x y } (l : List I) (h : x = 0 ∨ y = 0) :
@@ -418,12 +400,12 @@ theorem SparseGenus.assemblyStep : SparseGenus where
         induction l
         rfl
         rename_i a t ih
-        rw [List.map_cons, area_cons, ih]
+        rw [List.map_cons, Map.area_cons, ih]
         clear ih
-        rcases h with rfl|rfl <;> simp [Plane.wedge,Pi.zero_def] <;> induction t <;> simp_all
+        rcases h with rfl|rfl <;> simp [Map.Plane.wedge,Pi.zero_def] <;> induction t <;> simp_all
         let mk test htest := low
         have rows i (l : List I) (hn : l.Nodup) :
-          ∃ r : (Fin G c.minorSlots i l → ℚ) →ₗ[ℚ] I → Plane, Minor.RowOk c l r := by
+          ∃ r : (Fin G c.minorSlots i l → ℚ) →ₗ[ℚ] I → Map.Plane, c.RowOk l r := by
           induction l using List.twoStepInduction
           all_goals rw [Function.minorSlots]
           · use 0; constructor <;> simp
@@ -439,10 +421,10 @@ theorem SparseGenus.assemblyStep : SparseGenus where
               b then (0 : _ →ₗ[ℚ] ℚ).prod (LinearMap.proj 0)
               else LinearMap.proj j |>.comp <| r.comp «tail»
           have at_j t j : this t j =
-              if j = a then (t 0,0) else if j = b then (0,t 0) else r F «tail» t j
+              if j = a then fee F t 0 0 else if j = b then fee 0 F t 0 else r F «tail» t j
           simp  [this]
           split_ifs <;> rfl
-          have map_eq t : (a::b::l).map F this t = (t 0,0) :: (0,t 0) :: l.map w r «tail» t
+          have map_eq t : (a::b::l).map F this t = fee F t 0 0 :: fee 0 F t 0 :: l.map w r «tail» t
           simp [at_j, (by grind : b ≠ a)]
           grind
           use this
@@ -452,17 +434,18 @@ theorem SparseGenus.assemblyStep : SparseGenus where
           grind [h.outside]
           simp [map_eq, h.diagonal]
           intro t
-          rw [map_eq, area_cons, area_cons, h.area_sq, Fin.sum_univ_succ]
+          rw [map_eq, Map.area_cons, Map.area_cons, h.area_sq, Fin.sum_univ_succ]
           have : Q j t _ = «tail» t j := k rfl
-          simp [this, Plane.wedge, h.diagonal]
+          simp [this, Map.Plane.wedge, h.diagonal]
           ring
           rw [success.ite_eq_right]
           use r
-          refine ⟨h.green,h.blue, names t j hj h.outside t j (by grind), J,
-              J⟩ <;> intro t <;> simp [h.outside t a (by grind),h.outside t b
+          refine ⟨h.green,h.blue, names t j hj h.outside t j <| by grind, J,
+              J⟩ <;> intro t <;> simp [h.outside t a <| by grind, h.outside t b
                   hn.2.1,h.diagonal,h.area_sq]
         choose r hr using ν i rows i _ F nod i
-        let «w» i j : ((i : I) → Fin G c.minorSlots i F l i → ℚ) →ₗ[ℚ] Plane := V LinearMap.proj j
+        let «w» i j : ((i : I) → Fin G c.minorSlots i F l i → ℚ) →ₗ[ℚ] Map.Plane := V
+            LinearMap.proj j
             comp w V r i comp LinearMap.proj i
         let «X»  :=
           LinearMap.pi ν i LinearMap.pi ν j LinearMap.fst .. |>.comp <| «w» i j - «w» j i
@@ -506,6 +489,6 @@ theorem SparseGenus.assemblyStep : SparseGenus where
         simp [sum_eq_zero_iff_of_nonneg k k sum_nonneg k k sq_nonneg _, sum_eq_zero_iff_of_nonneg k
             k
             sq_nonneg _] at this
-        exact this i j : S i Function.minorSlots c i F l i ≤ s.card + s.card + «k»)
+        tauto : S i Function.minorSlots c i F l i ≤ s.card + s.card + «k»)
     rw [sum_const, card_univ] at this
     grind

@@ -1,5 +1,4 @@
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorProgress
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorTree
+import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskBasic
 -- Revised for ShortFLT9, adapted from OpenAI.
 
 /-!
@@ -16,19 +15,20 @@ The round's decisions are unique by priority-order triangularity.
 -/
 
 noncomputable section
-namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
-namespace Separator
-open Function Finset
+
 section
-abbrev Trial := Fin 1024
+open Finset
+section
+abbrev _root_.Separator.Trial := Fin 1024
 
 variable {«M» }
-def _root_.Fin.Hit (fallback : Fin «M») («k» : Trial) d x below mass   :=
+def _root_.Fin.Hit (fallback : Fin «M») («k» : Separator.Trial) d x below mass   :=
   (d = 0 → x = fallback) ∧
   (d ≠ 0 → 1024 * below ≤ k.val * d ∧ k.val * d < 1024 * B below mass)
 variable («w» : Fin «M» → ℕ)
 def _root_.Function.separatorBelow x   := S j if j < x then «w» j else 0
-theorem below_plus x : «w».separatorBelow x + «w» x = S j if j ≤ x then «w» j else 0 := by
+theorem _root_.Separator.below_plus x : «w».separatorBelow x + «w» x = S j if j ≤ x then «w» j else
+    0 := by
   rw [Function.separatorBelow, show «w» x = S j if j = x then «w» j else 0
       by simp, ←sum_add_distrib]
   grind
@@ -36,16 +36,16 @@ theorem below_plus x : «w».separatorBelow x + «w» x = S j if j ≤ x then «
 theorem _root_.Function.separatorHit i «k» : ∃! x, Fin.Hit i «k» (S j «w» j) x F «w».separatorBelow
     x F «w» x := by
   have auxLemma {x y } (h : x < y) : Function.separatorBelow .. + «w» x ≤ «w».separatorBelow y
-  rw [below_plus]
+  rw [Separator.below_plus]
   apply sum_le_sum
   grind
   by_cases hd : S j «w» j = 0
   simp [Fin.Hit, hd]
-  obtain ⟨x, hx, hx'⟩ := P Parent.window <| by
+  obtain ⟨x, hx, hx'⟩ := P Separator.Parent.window <| by
     rw [← mul_sum]
     exact Nat.mul_lt_mul_of_pos_right k.isLt hd.pos_of_ne_zero
-  simp only [← mul_ite_zero, ← mul_sum, ← mul_add, ← separatorBelow.eq_def] at hx hx'
-  use x, ⟨(by tauto), k .intro hx hx'⟩
+  simp only [← mul_ite_zero, ← mul_sum, ← mul_add, ← Function.separatorBelow.eq_def] at hx hx'
+  use x, ⟨by tauto, k .intro hx hx'⟩
   intro y hy
   obtain  := hy.2 hd
   rcases lt_trichotomy y x with lt|eq|gt
@@ -54,13 +54,13 @@ theorem _root_.Function.separatorHit i «k» : ∃! x, Fin.Hit i «k» (S j «w�
   grind
 
 def _root_.Fin.quantile i «k»   := «w».separatorHit i «k» |>.exists.choose
-theorem hit_iff i «k» x :
+theorem _root_.Separator.hit_iff i «k» x :
     i.Hit «k» (S j «w» j) x F «w».separatorBelow x F «w» x ↔ x = Fin.quantile «w» i «k» :=
   by
-  have := Function.separatorHit «w» i «k»
+  have := «w».separatorHit i «k»
   exact mk (ν h this.unique h this.exists.choose_spec) ν e e.symm ▸ this.exists.choose_spec
 
-def _root_.Fin.Pick i  (q : Trial → «M».Fin) («P» : Trial → Prop) x   :=
+def _root_.Fin.Pick i  (q : Separator.Trial → «M».Fin) («P» : Separator.Trial → Prop) x   :=
   (Q «k» ¬«P» «k») ∧ x = i ∨
   E «k» «P» «k» ∧ x = q «k» ∧ Q l «P» l → «k» ≤ l
 
@@ -68,22 +68,22 @@ def _root_.Fin.Pick i  (q : Trial → «M».Fin) («P» : Trial → Prop) x   :=
 abbrev _root_.Fin.Before (i j : «M».Fin) (h h' : ℕ) := h' < h ∨ h = h' ∧ i < j
 
 variable {«V» } [Fintype «V»] («G» ) (p : «V» → «M».Fin) («Q»)
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.separatorTargets (i : «M».Fin) :
-    Trial → «M».Fin := i.quantile W Map.separatorWt «G» p i
+def _root_.Map.separatorTargets (i : «M».Fin) :
+    Separator.Trial → «M».Fin := i.quantile W Map.separatorWt «G» p i
 variable (f : «M».Fin → «M».Fin)
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.separatorOk i j   :=
+def _root_.Map.separatorOk i j   :=
   j.Before i W «G».separatorLoad p «Q» j W «G».separatorLoad p «Q» i ∧ f j = j ∧
   «G».separatorLoad p «Q» i < 1024 * «Q» * Map.separatorWt «G» p i j
 
-def Rule :=
+def _root_.Map.Rule :=
   Q i Fin.Pick i G «G».separatorTargets p i (Map.separatorOk «G» p «Q» f i <| Map.separatorTargets
       «G» p i ·) F f i
 
 variable {«G» p «Q» f }
-  (h : Rule «G» p «Q» f)
+  (h : Map.Rule «G» p «Q» f)
 include h
 
-theorem Rule.step : Step «G» p «Q» f := by
+theorem _root_.Map.Rule.step : «G».Step p «Q» f := by
   have ok i (hi : f i ≠ i) : «G».separatorOk p «Q» f i F f i
   rcases h i with ⟨_, e⟩ | ⟨_, ok, e, _⟩
   tauto
@@ -98,7 +98,7 @@ theorem Rule.step : Step «G» p «Q» f := by
   by_contra! gt
   obtain ⟨«k», rfl⟩ : E «k» j = «G».separatorTargets p i «k»
   let «w» := «G».separatorWt p i
-  change E «k» j = Fin.quantile «w» i «k»
+  change E «k» j = i.quantile «w» «k»
   have h : S l «w» l < 1024 * «w» j
   apply lt_of_not_ge
   intro le
@@ -108,14 +108,14 @@ theorem Rule.step : Step «G» p «Q» f := by
   let d := S j «w» j
   let t := «w».separatorBelow j + «w» j
   have : t ≤ d
-  rw [show t = _ from below_plus ..]
+  rw [show t = _ from Separator.below_plus ..]
   apply sum_le_sum
   grind
   have hd : OVal d
   omega
   let := 1024*t-1
   let «k» := this/d
-  use mk «k» hd.div_lt_iff_lt_mul.mpr <| by omega, Res hit_iff ⟨(by omega),
+  use mk «k» hd.div_lt_iff_lt_mul.mpr <| by omega, Res Separator.hit_iff ⟨by omega,
     J⟩
   have : «k»*d ≤ this := Nat.div_mul_le_self ..
   have  := hd.div_lt_iff_lt_mul.mp «k».lt_succ_self
@@ -128,8 +128,8 @@ theorem Rule.step : Step «G» p «Q» f := by
   by_cases he : i = j
   simp [Map.separatorWt, he]
   by_cases first : j.Before i W «G».separatorLoad p «Q» j W «G».separatorLoad p «Q» i
-  exact light i j hi hj first
-  rw [wt_symm]
+  simp_all
+  rw [Separator.wt_symm]
   apply (light j i hj hi <| by omega).trans
   omega
 end
@@ -150,89 +150,93 @@ Even absent blocks have equations in the semantics; this doesn't entail
 cost as there the aggregates are zero.
 -/
 
-namespace Block
+section
 variable {«M» «V» A}
 /-- Restrict to one's block: ignore external edges (replace by stubs). -/
-def mask (e : Env <| Fin «M» × A) : Env A :=
+def _root_.Separator.Block.mask (e : Env <| Fin «M» × A) : Env A :=
   mk e.self.2 ν t if (e.nbr t).1.1 = e.self.1 then
-    ((e.nbr t).1.2, e.nbr t |>.2) else (e.self.2, t)
+    ((e.nbr t).1.2, e.nbr t |>.2) else fee e.self.2 t
 
 variable {«G» } {n p : «V» → Fin «M»}
-theorem _root_.Function.Injective.fiberRoot (hn : n.Injective) (hp : Led «G» n p) i : {v // p v =
+theorem _root_.Function.Injective.fiberRoot (hn : n.Injective) (hp : Map.Led «G» n p) i : {v // p v
+    =
     i} → ∃! y : {v // p v
-    = i}, decide (n y = p y) = true :=
+    = i}, Decidable.decide (n y = p y) = Bool.true :=
   by
   intro x
   simp  [ show ∀ y : {v // p v = i}, p y = i from Subtype.property]
   let receipt y hy hy' := hp.leader x
-  use mk y hy.trans x.property, hy'.trans x.property, (by grind)
+  use mk y hy.trans x.property, hy'.trans x.property, by grind
 
 section aggregate
-variable {«B»} («S» : SumScheme «M» «B»)
+variable {«B»} («S» : «M».SumScheme «B»)
 section
 variable («G» : Map «V») (n p : «V» → «M».Fin) («w» : «V» → ℕ)
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.SumScheme.Checks (a : «V» → S.alphabet)
-    :=
-  Q v S.test F mask G G.env (ν v (p v, a v)) v (decide <| n v = p v) <| «w» v
-def onFiber i (b : {v // p v = i} → S.alphabet)  :=
-  Q x S.test G V G.induce _ env b x F decide (n x = p x) F «w» x
+def _root_.Nat.SumScheme.Checks (a : «V» → S.alphabet)  :=
+  Q v S.test F Separator.Block.mask G G.env (ν v (p v, a v)) v (Decidable.decide <| n v = p v) <|
+      «w» v
+def _root_.Nat.SumScheme.onFiber i (b : {v // p v = i} → S.alphabet)  :=
+  Q x S.test G V G.induce _ env b x F Decidable.decide (n x = p x) F «w» x
 end
 
-theorem checks_iff «G» n p («w» : «V» → ℕ) a :
-    «S».Checks «G» n p «w» a ↔ Q i onFiber «S» «G» n p «w» i ν v a v.val := by
+theorem _root_.Separator.Block.checks_iff «G» n p («w» : «V» → ℕ) a :
+    «S».Checks «G» n p «w» a ↔ Q i «S».onFiber «G» n p «w» i ν v a v.val := by
   have auxLemma i (x : {v // p v = i}) :
-    mask G G.env (ν v (p v, a v)) x =
+    Separator.Block.mask G G.env (ν v (p v, a v)) x =
       V G.induce _ env (a ·.val) x
   refine Env.ext rfl J
   funext t
-  simp  [mask,  x.property]
+  simp  [Separator.Block.mask,  x.property]
   split <;> grind [Map.induce_flip_of_pos, Map.induce_flip_of_neg]
-  simp_rw [onFiber, ← auxLemma]
-  use (by tauto), μ h v h _ mk v rfl
+  simp_rw [Nat.SumScheme.onFiber, ← auxLemma]
+  use by tauto, μ h v h _ mk v rfl
 
 variable [Fintype «V»]
 
-theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.SumScheme.blockTotal (hn :
-    n.Injective) (hp : Led «G» n p) «w» {a} (ha : «S».Checks «G» n p «w» a) v :
+theorem _root_.Nat.SumScheme.blockTotal (hn :
+    n.Injective) (hp : «G».Led n p) «w» {a} (ha : «S».Checks «G» n p «w» a) v :
     S.total F a v = S «u» if p «u» = p v then «w» «u» else 0 := by
-  apply P S.sound W hn.fiberRoot hp _ G .«mk» v rfl _ _ G Res checks_iff ha _ G .«mk» v rfl |>.trans
+  apply P S.sound W hn.fiberRoot hp _ G .«mk» v rfl _ _ G Res Separator.Block.checks_iff ha _ G
+      .«mk» v rfl |>.trans
   rw [← sum_filter]
   exact sum_subtype _ (by simp) «w» |>.symm
 end aggregate
 
 /-- A system of equations for the headers. -/
-structure System «M» «B» (A St : Type) where
+structure _root_.Nat.System «M» «B» (A St : Type) where
   weight : Env (Fin «M» × A) → St → ℕ
   bound : Q e Q s weight e s ≤ «B»
   check : «M».Fin → A → (St → ℕ) → Prop
 
-variable {«B» St} («S» : SumScheme «M» «B») («R» : System «M» «B» A St)
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Separator.Block.System.blockPay («G» :
+variable {«B» St} («S» : «M».SumScheme «B») («R» : «M».System «B» A St)
+def _root_.Nat.System.blockPay («G» :
     Map «V») (p : «V» → «M».Fin) (a : «V» → A) s v   :=
   R.weight G G.env (ν «u» (p «u», a «u»)) v s
 section
 variable [Fintype «V»] («G» : Map «V») (p : «V» → «M».Fin)
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.tot a i s   :=
+def _root_.Map.tot a i s   :=
   S v if p v = i then «R».blockPay «G» p a s v else 0
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.Solution h   :=
+def _root_.Map.Solution h   :=
   Q i R.check i F h i <| «G».tot «R» p (h ∘ p) i
 end
-abbrev Label (A St : Type) := A × (St → S.alphabet)
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.SumScheme.blockTest (e : Env <| «M».Fin ×
-    «M».Fin × Label ..)  :=
-  let := e.map ν r (r.2.1, r.2.2.1)
+abbrev _root_.Nat.SumScheme.Label (A St : Type) := A × (St → S.alphabet)
+def _root_.Nat.SumScheme.blockTest (e : Env <| «M».Fin ×
+    «M».Fin × Nat.SumScheme.Label ..)  :=
+  let := e.map ν r fee r.2.1 r.2.2.1
   (Q t (this.nbr t).1.1 = this.self.1 → this.self.2 = (this.nbr t).1.2) ∧
-  (Q s S.test (mask <| e.map ν r (r.2.1, r.2.2.2 s))
-    (decide <| e.self.1 = this.self.1) <| R.weight this s) ∧
+  (Q s S.test F Separator.Block.mask (e.map ν r fee r.2.1 F r.2.2.2 s) F Decidable.decide (e.self.1
+      = this.self.1) G R.weight this s) ∧
   R.check this.self.1 this.self.2 (S.total <| e.self.2.2.2 ·)
 
-def Valid («G» : Map «V») (n p : «V» → «M».Fin) (c : «V» → Label ..)  :=
+def _root_.Nat.SumScheme.Valid («G» : Map «V») (n p : «V» → «M».Fin) (c : «V» → Nat.SumScheme.Label
+    ..)  :=
   Q v «S».blockTest «R» G G.env (ν «u» (n «u», p «u», c «u»)) v
 
 variable {«S» «R» c}
 
 variable [Fintype «V»]
-theorem Valid.solution : Valid «S» «R» «G» n p c → n.Injective → Led «G» n p → (E h «G».Solution
+theorem _root_.Nat.SumScheme.Valid.solution : «S».Valid «R» «G» n p c → n.Injective → «G».Led n p →
+    (E h «G».Solution
     «R» p h) → E h «G».Solution «R» p h ∧ (c · |>.1) = h ∘ p := by
   intro hc hn hp exists_sol
   let mk h₀ h₀ok := exists_sol
@@ -242,7 +246,7 @@ theorem Valid.solution : Valid «S» «R» «G» n p c → n.Injective → Led �
   simpa [show h _ = _ from dite_eq_left e] using by
     apply hp.part _ ⟨v, e.choose_spec.symm⟩ ⟨e.choose, rfl⟩ |>.const (c · |>.1)
     intro d
-    by_cases e : p (G.flip (d.1.val, d.2)).1 = p e.choose
+    by_cases e : p (G.flip fee d.1.val d.2).1 = p e.choose
     exact G.induce_flip_of_pos _ d e ▸ (hc d.1).1 d.2 F e.trans d.1.property.symm
     rw [G.induce_flip_of_neg _ d e]
   have : _ = h ∘ p := funext eq
@@ -258,7 +262,7 @@ theorem Valid.solution : Valid «S» «R» «G» n p c → n.Injective → Led �
   simpa  [this, show h i = _ from e.dite_eq_right] using h₀ok i
 
 variable («S»)
-end Block
+end
 /-!
 ## Local certificate for a separator round
 
@@ -266,10 +270,11 @@ We instantiate the block-aggregate compiler for the bounded-arity decision
 rule.
 -/
 
-namespace Round
+section
 variable {«M» }
 /-- Next key, volume, degree and quantiles. -/
-abbrev _root_.Nat.roundHeader «M» := «M».Fin × Fin u «M» × Fin u M 4 «M» × (Trial → «M».Fin)
+abbrev _root_.Nat.roundHeader «M» := «M».Fin × Fin u «M» × Fin u M 4 «M» × (Separator.Trial →
+    «M».Fin)
 variable (a : Nat.roundHeader «M»)
 def _root_.Nat.roundHeader.volOf := a.2.1.val
 def _root_.Nat.roundHeader.degOf := a.2.2.1.val
@@ -278,101 +283,106 @@ def _root_.Nat.roundHeader.loadOf «Q» (a : «M».roundHeader) := «Q» * a.deg
 
 /-- None: degree. Others respectively: strictly below the quantile; equal;
 equal and eligible. -/
-abbrev DartStat := Option <| Trial ⊕ Trial ⊕ Trial
+abbrev _root_.Separator.Round.DartStat := Option <| Separator.Trial ⊕ Separator.Trial ⊕
+    Separator.Trial
 
 /-- None: volume. -/
-abbrev Stat := Option DartStat
+abbrev _root_.Separator.Round.Stat := Option Separator.Round.DartStat
 section
 variable («k» )
-abbrev _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Separator.Trial.less : DartStat :=
-    some <| .inl «k»
-abbrev _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Separator.Trial.roundMass : DartStat
-    := some w .inr .inl «k»
-abbrev eligible : DartStat := some w .inr .inr «k»
+abbrev _root_.Separator.Trial.less : Separator.Round.DartStat := Option.some <| .inl «k»
+abbrev _root_.Separator.Trial.roundMass : Separator.Round.DartStat
+    := Option.some w .inr .inl «k»
+abbrev _root_.Separator.Round.eligible : Separator.Round.DartStat := Option.some w .inr .inr «k»
 end
 def _root_.Fin.counts («Q» : ℕ) (i : «M».Fin) (a : «M».roundHeader) (j : «M».Fin) (b :
     «M».roundHeader) :
-    DartStat → Prop
-  | none => True
-  | some <| .inl «k» => j < a.targetsOf «k»
-  | some w .inr .inl «k» => j = a.targetsOf «k»
-  | some w .inr .inr «k» => j = a.targetsOf «k» ∧
+    Separator.Round.DartStat → Prop
+  | Option.none => True
+  | Option.some <| .inl «k» => j < a.targetsOf «k»
+  | Option.some w .inr .inl «k» => j = a.targetsOf «k»
+  | Option.some w .inr .inr «k» => j = a.targetsOf «k» ∧
       j.Before i F b.loadOf «Q» F a.loadOf «Q» ∧ b.1 = j
 
 instance («Q» ) i j (a b : «M».roundHeader) s :
     Decidable <| Fin.counts «Q» i a j b s := by
   rcases s with _|_|_|_ <;> unfold Fin.counts <;> infer_instance
 
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Separator.Round.Stat.roundWeight («Q» :
-    ℕ) (e : Env <| «M».Fin × «M».roundHeader) : Stat → ℕ
-  | none => 1
-  | some s => S t if e.self.1 ≠ (e.nbr t).1.1 ∧
+def _root_.Separator.Round.Stat.roundWeight («Q» :
+    ℕ) (e : Env <| «M».Fin × «M».roundHeader) : Separator.Round.Stat → ℕ
+  | Option.none => 1
+  | Option.some s => S t if e.self.1 ≠ (e.nbr t).1.1 ∧
       Fin.counts «Q» e.self.1 e.self.2 (e.nbr t).1.1 (e.nbr t).1.2 s then 1 else 0
 
-def Check «Q»  (i : «M».Fin) a  (z : Stat → ℕ)  :=
-  a.volOf = z none ∧ a.degOf = z F some none ∧
-  (Q «k» i.Hit «k» a.degOf F a.targetsOf «k» w z some «k».less w z some «k».roundMass) ∧
-  i.Pick a.targetsOf (ν «k» Nat.roundHeader.loadOf «Q» a < 1024 * «Q» * z w some eligible «k») a.1
+def _root_.Separator.Round.Check «Q»  (i : «M».Fin) a  (z : Separator.Round.Stat → ℕ)  :=
+  a.volOf = z Option.none ∧ a.degOf = z F Option.some Option.none ∧
+  (Q «k» i.Hit «k» a.degOf F a.targetsOf «k» w z Option.some «k».less w z Option.some
+      «k».roundMass) ∧
+  i.Pick a.targetsOf (ν «k» Nat.roundHeader.loadOf «Q» a < 1024 * «Q» * z w Option.some
+      Separator.Round.eligible «k») a.1
 
-def _root_.Nat.system («M» «Q» : ℕ) : Block.System «M» 4 «M».roundHeader Stat where
-  weight := Stat.roundWeight «Q»
-  bound e s := by
+def _root_.Nat.system («M» «Q» : ℕ) : «M».System 4 «M».roundHeader Separator.Round.Stat :=
+    ⟨Separator.Round.Stat.roundWeight «Q», by
+    intro e s
     cases s
     tauto
-    exact show 4 = ∑ _t : Port, 1 by simp  ▸ sum_le_sum μ t _ by split <;> omega
-  check := Check «Q»
+    exact show 4 = ∑ _t : Port, 1 by
+        simp  ▸ sum_le_sum μ t _ by split <;> omega, Separator.Round.Check «Q»⟩
 
 variable {«V» } [Fintype «V»] («G» ) (p : «V» → «M».Fin) («Q» h )
 
-abbrev _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.roundTotal := Map.tot F «M».system
+abbrev _root_.Map.roundTotal := Map.tot F «M».system
     «Q» «G» p <| h ∘ p
 
 /-! ## Local certificate  -/
 
 abbrev _root_.Nat.roundSums «M» := Nat.sumScheme «M» 4
-abbrev _root_.Nat.roundLabel «M» := Block.Label «M».roundSums F Nat.roundHeader «M» Stat
-def merge (r : «M».roundLabel)  := r.1.1
-def Test : Env («M».Fin × «M».Fin × «M».roundLabel) → Prop := SumScheme.blockTest _ F «M».system «Q»
+abbrev _root_.Nat.roundLabel «M» := Nat.SumScheme.Label «M».roundSums F Nat.roundHeader «M»
+    Separator.Round.Stat
+def _root_.Separator.Round.merge (r : «M».roundLabel)  := r.1.1
+def _root_.Separator.Round.Test : Env («M».Fin × «M».Fin × «M».roundLabel) → Prop :=
+    Nat.SumScheme.blockTest _ F «M».system «Q»
 
-def expn := 1028 + 30 * 3074
-end Round
+def _root_.Separator.Round.expn := 1028 + 30 * 3074
+end
 
 /-! ## Composing the rounds into a single certificate  -/
 
 abbrev _root_.Nat.separatorLabel «M» t := (Fin u t → «M».Fin) × (t.Fin → Nat.roundLabel «M»)
 
 variable {«M» t}
-def Test («Q» : ℕ) (e : Env <| «M».Fin × Nat.separatorLabel «M» t)  :=
+def _root_.Separator.Test («Q» : ℕ) (e : Env <| «M».Fin × Nat.separatorLabel «M» t)  :=
   e.self.2.1 0 = e.self.1 ∧
-  Q i Round.Test «Q» (e.map ν r (r.1, r.2.1 i.castSucc, r.2.2 i)) ∧
-    e.self.2.1 i.succ = Round.merge F e.self.2.2 i
+  Q i Separator.Round.Test «Q» (e.map ν r (r.1, r.2.1 i.castSucc, r.2.2 i)) ∧
+    e.self.2.1 i.succ = Separator.Round.merge F e.self.2.2 i
 
-def key (r : Nat.separatorLabel «M» t) := r.1 t.last
+def _root_.Separator.key (r : Nat.separatorLabel «M» t) := r.1 t.last
 
 variable {«V»} [Fintype «V»]
-def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.separatorValid («G» : Map «V») (n :
+def _root_.Map.separatorValid («G» : Map «V») (n :
     «V» → «M».Fin) «Q» (s : «V» → Nat.separatorLabel «M» t) :=
-  Q v Test «Q» <| G.env (ν v (n v, s v)) v
+  Q v Separator.Test «Q» <| G.env (ν v (n v, s v)) v
 
 variable («G» n)
 set_option maxHeartbeats 400000 in
-theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (hn : Injective n)
+theorem _root_.Map.certificate (hn : Function.Injective n)
     «Q» b {a K } : 2*a ≤ «Q» → 4 * «Q» ≤ eK b → 1025^ M 4096 b *
     u M «Q» 4 ≤ K → (∃! s : «V» → Nat.separatorLabel «M» M 4096 b, Map.separatorValid «G» n «Q» s) ∧
-    ∀ s : «V» → Nat.separatorLabel «M» M 4096 b, Map.separatorValid «G» n «Q» s → Cut «G» n (key ∘
+    ∀ s : «V» → Nat.separatorLabel «M» M 4096 b, Map.separatorValid «G» n «Q» s → Map.Cut «G» n
+        (Separator.key ∘
         s) a K := by
   intro ha hb hK
   let U := «V» → «M».Fin
-  let := {p // Led «G» n p}
-  have vc (p : U) i : vol p i = Nat.card {v // p v = i}
-  simp [vol,  Fintype.card_subtype]
+  let := {p // Map.Led «G» n p}
+  have vc (p : U) i : Separator.vol p i = Nat.card {v // p v = i}
+  simp [Separator.vol,  Fintype.card_subtype]
   have de (p : U) i :
     Map.separatorDegree «G» p i = S v if p v = i then
         S t if p v ≠ p (G.flip (v, t)).1 then 1 else 0
       else 0
   simpa +contextual [Map.separatorDegree] using «G».hist p i True
-  have dl (p : U) i : Map.separatorDegree «G» p i ≤ 4 * vol p i
-  rw [de, vol, mul_sum]
+  have dl (p : U) i : Map.separatorDegree «G» p i ≤ 4 * Separator.vol p i
+  rw [de, Separator.vol, mul_sum]
   refine sum_le_sum μ v _ J
   split
   rw [← sum_filter]
@@ -381,12 +391,12 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   simp
   have sol p h :
     «G».Solution F «M».system «Q» p h ↔
-    (Q i Nat.roundHeader.volOf F h i = vol p i) ∧
+    (Q i Nat.roundHeader.volOf F h i = Separator.vol p i) ∧
     (Q i Nat.roundHeader.degOf F h i = «G».separatorDegree p i) ∧
     (Q i Nat.roundHeader.targetsOf F h i = «G».separatorTargets p i) ∧
-    Rule «G» p «Q» (h · |>.1)
+    Map.Rule «G» p «Q» (h · |>.1)
   have auxLemma i s :
-    «G».roundTotal p «Q» h i F some s =
+    «G».roundTotal p «Q» h i F Option.some s =
       S j if Fin.counts «Q» i F h i j F h j s then Map.separatorWt «G» p i j else 0
   rw [Map.hist ..]
   refine rfl.sum_congr μ v _ J
@@ -395,24 +405,25 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
     rw [←e]
     rfl
   rfl
-  change (Q i Round.Check ..) ↔ _
-  simp only [Round.Check,  auxLemma, Fin.counts, ite_and, sum_ite_eq',
+  change (Q i Separator.Round.Check ..) ↔ _
+  simp only [Separator.Round.Check,  auxLemma, Fin.counts, ite_and, sum_ite_eq',
     mem_univ, reduceIte, forall_and]
   refine and_congr_right ν hv and_congr_right ν hd J
-  simp only [hd, ← separatorBelow.eq_def, hit_iff, ←funext_iff]
+  simp only [hd, ← Function.separatorBelow.eq_def, Separator.hit_iff, ←funext_iff]
   refine and_congr_right ν ht J
   have e (x y : ℕ) c [Decidable c] : x < (if c then y else 0) ↔ c ∧ x < y
   grind
-  simp only [ht.congrFun,Rule,Map.separatorOk,Nat.roundHeader.loadOf,hv,hd,mul_ite,mul_zero,e]
+  simp only [ht.congrFun, Map.Rule, Map.separatorOk, Nat.roundHeader.loadOf, hv, hd, mul_ite,
+      MulZeroClass.mul_zero, e]
   rfl
-  have small (p : U) i : vol p i ≤ «M»
+  have small (p : U) i : Separator.vol p i ≤ «M»
   rw [vc]
   simpa using Nat.card_le_card_of_injective (fun v : {v // p v = i} => n v) <| hn.comp
       Subtype.val_injective
   have solve (p : this) : ∃! a,Map.Solution F «M».system «Q» «G» p.val a
   let p := p.val
-  obtain ⟨f, hf, uniq⟩ : ∃! f, Rule «G» p «Q» f
-  have pick i (q : Trial → «M».Fin) «P» : ∃! x, Fin.Pick i q «P» x
+  obtain ⟨f, hf, uniq⟩ : ∃! f, Map.Rule «G» p «Q» f
+  have pick i (q : Separator.Trial → «M».Fin) «P» : ∃! x, Fin.Pick i q «P» x
   by_cases h : E «k» «P» «k»
   let receipt «k» hk min := wellFounded_lt.has_min _ h
   use q «k», .inr ⟨«k», hk, rfl, μ l hl not_lt.mp <| min l hl⟩
@@ -427,7 +438,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   let «P» f i «k» := «G».separatorOk p «Q» f i G this i «k»
   let «F» f i := q i F this i G «P» f i
   obtain ⟨f, hf, uniq⟩ := by
-    apply triangular (by
+    apply Separator.triangular (by
       let := «G».separatorLoad p «Q»
       let r i j := Fin.Before i j F this i <| this j
       have : IsTrans _ r := ⟨by omega⟩
@@ -441,7 +452,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   refine ⟨f, ν i J, μ g hg uniq g ν i J⟩
   have := ph i F this i G «P» f i
   grind
-  exact pu _ _ _ _ F hg i
+  tauto
 
   let a i : «M».roundHeader := (f i, mk _ Nat.lt_succ_of_le <| small p i,
     ⟨«G».separatorDegree .., Nat.lt_succ_of_le <| dl .. R Nat.mul_le_mul_left _ G small p i⟩,
@@ -453,22 +464,23 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
 
   let «S» := «M».roundSums
   let «R» := «M».system «Q»
-  have comp (p : this) : ∃! c, Block.Valid «S» «R» «G» n p.val c
+  have comp (p : this) : ∃! c, Nat.SumScheme.Valid «S» «R» «G» n p.val c
   have hp := p.property
   have ok := solve p
   let p := p.val
   have auxLemma  «w» (hw : Q v «w» v ≤ 4) :
     ∃! a, «S».Checks «G» n p «w» a
-  have each i : ∃! b, Block.onFiber «S» «G» n p «w» i b
+  have each i : ∃! b, Nat.SumScheme.onFiber «S» «G» n p «w» i b
   let := {v // p v = i}
   cases isEmpty_or_nonempty this
   use isEmptyElim, isEmptyElim, k k Subsingleton.elim ..
 
-  apply P S.valid _ (Injective.fiberRoot hn hp i (Classical.arbitrary this)) F hp.part i _ (hw ·)
+  apply P S.valid _ (Function.Injective.fiberRoot hn hp i (Classical.arbitrary this)) F hp.part i _
+      (hw ·)
   simpa [vc] using small p i
   choose b hb uniq using each
   let a v := b _ mk v rfl
-  simp_rw [Block.checks_iff]
+  simp_rw [Separator.Block.checks_iff]
   refine ⟨a, ν i J, μ a' h funext (W uniq _ _ F h _ ⟨·, rfl⟩)⟩
   have : (a ·.val) = b i
   funext
@@ -488,13 +500,13 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   rw [←eq]
   exact ν v (hd v).2.1 s
   choose c ok uniq using comp
-  choose h valid eq using ν p Block.Valid.solution F ok p hn p.property (solve p).exists
+  choose h valid eq using ν p Nat.SumScheme.Valid.solution F ok p hn p.property (solve p).exists
   have step p  := (sol .. |>.mp <| valid p).2.2.2.step
-  have base : Led «G» n n
+  have base : Map.Led «G» n n
   refine ⟨names i x y J, (by tauto)⟩
   have  := Subtype.ext w hn x.property.trans y.property.symm
   simp_all
-  have led {p f} (h : Step «G» p «Q» f) (hp : Led «G» n p) : Led «G» n (f <| p ·)
+  have led {p f} (h : Map.Step «G» p «Q» f) (hp : Map.Led «G» n p) : Map.Led «G» n (f <| p ·)
   have auxLemma {s t } (hs : G.induce s |>.Preconn) (h : Q v s v → t v)
     {x y : Subtype t} : s x → s y → V G.induce t Reach x y
   intro hx hy
@@ -544,7 +556,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   exact funext (hw · |>.1)
   rename_i i ih
   refine funext ν v (hw v |>.2 i).2.trans J |>.trans (peq ..).symm
-  exact congrArg Round.merge <| G rd i ih v
+  exact congrArg Separator.Round.merge <| G rd i ih v
   funext v
   exact Prod.ext (funext ν i F all i v) <| funext ν i G rd i F all _ v
   use .intro s (ν v mk rfl by tauto) only
@@ -553,7 +565,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   let z := this
   let p i := (z i).val
   have p0 : p 0 = n := rfl
-  change Cut «G» n F p M 4096 b a K
+  change Map.Cut «G» n F p M 4096 b a K
   have auxLemma (x : ℕ → ℕ) «F»
     (h : ∀ i < 4096 * b, x i + 4096 * x u i ≤ 4096 * x i + «F») :
     eK b * C F x M 4096 b «F» ≤ x 0
@@ -590,8 +602,8 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   induction t
   rw [p0, pow_zero, one_mul]
   intro i
-  have : vol n i ≤ 1
-  simp  [vol,   card_le_one_iff]
+  have : Separator.vol n i ≤ 1
+  simp  [Separator.vol,   card_le_one_iff]
   grind
   exact Nat.add_le_add (Nat.mul_le_mul_left «Q» <| dl .. |>.trans <| by omega) this
   rename_i t ih
@@ -608,14 +620,14 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   apply Nat.add_le_add
   rw [dc, ← sum_filter]
   exact Nat.mul_le_mul_left «Q» <| sum_le_sum k k sum_le_sum k k by split <;> omega
-  simp only [vol]
+  simp only [Separator.vol]
   rw [sum_comm]
   simp
   trans S j ((if j = i then Map.separatorLoad «G» this «Q» j else 0) + 1024 * «Q» * Map.separatorWt
       «G» this i j)
   refine sum_le_sum μ j _ J
   have := hf.heavy j
-  rw [wt_symm]
+  rw [Separator.wt_symm]
   grind
   rw [sum_add_distrib, ←mul_sum, sum_ite_eq' univ, ←Map.separatorDegree]
   grind [Map.separatorLoad]
@@ -636,7 +648,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
       x t + 4096 * x u t ≤ 4096 * x t + this
   unfold x
   let f := (h F z t · |>.1)
-  have hf : Step «G» F p t «Q» f := step F z t
+  have hf : Map.Step «G» F p t «Q» f := step F z t
   rw [show p u t = (f <| p t ·) from rfl, ←add_assoc _]
   have hp := (z t).property.part
   have hm := reach t ht.le
@@ -651,13 +663,13 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   have : 1024 * S i S j c i j ≤ 200 * («Q» * G.cross p + Nat.card «V» + K * «k»)
   have auxLemma :
     S i Map.separatorLoad «G» p «Q» i = «Q» * G.cross p + Nat.card «V»
-  simp only [Map.separatorLoad, sum_add_distrib, ←mul_sum, sd, vol]
+  simp only [Map.separatorLoad, sum_add_distrib, ←mul_sum, sd, Separator.vol]
   rw [sum_comm]
   simp
   let a (ij : «M».Fin × «M».Fin) := 1024 * c ij.1 ij.2
   let := «G».separatorLoad p «Q»
   have ha ij : a ij ≤ K
-  simp only [a,c,mul_ite,mul_zero,←mul_assoc]
+  simp only [a,c,mul_ite,MulZeroClass.mul_zero,←mul_assoc]
   split
   next e => exact h.light ij.1 ij.2 e.1 e.2 R hm ij.1
   omega
@@ -668,7 +680,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   refine card_le_card J R hk p hp _
   rintro ⟨i, j⟩ hij
   have := mem_filter.mp hij |>.2
-  simp only [a,c,mul_ite,mul_zero,←mul_assoc] at this
+  simp only [a,c,mul_ite,MulZeroClass.mul_zero,←mul_assoc] at this
   split at this
   next e =>
     have pos : OVal «G».separatorWt p i j := by grind
@@ -676,7 +688,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
     let mk d receipt hi ne hj := pos
     simp only [Map.mem_arcs, mem_filter, mem_univ, true_and]
     refine ⟨this.trans_le <| h.light i j e.1 e.2, J, ne, d, hi, hj⟩
-    rw [wt_symm] at this
+    rw [Separator.wt_symm] at this
     exact this.trans_le <| h.light j i e.2 e.1
   omega
   rw [←auxLemma, K.separatorLayer this hm]
@@ -689,7 +701,7 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
   simp only [Map.separatorDegree, mul_sum, ←sum_add_distrib]
   refine sum_le_sum μ i _ sum_le_sum μ j _ J
   dsimp [c,s]
-  rw [wt_symm ..]
+  rw [Separator.wt_symm ..]
   grind
   have : S i S j s i j ≤ 1024 * _
   rw [←mul_assoc, mul_sum]
@@ -725,29 +737,27 @@ theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.certificate (h
 
 def _root_.LE.le.separatorScheme «M» «Q» b {a K}: 2*a ≤ «Q» → 4 * «Q» ≤ eK b → 1025^ M 4096 b * u M
     «Q» 4 ≤ K →
-    SepScheme «M» a K :=
-  names ha hb hK .«mk» _ inferInstance _ key (fun {«V»} _ «G» n
+    Nat.SepScheme «M» a K :=
+  names ha hb hK .«mk» _ inferInstance _ Separator.key (fun {«V»} _ «G» n
       hn => by
         let := Fintype.ofFinite «V»
         exact «G».certificate n hn «Q» b ha hb hK |>.1) <| fun {«V»} _ «G» n hn => by
         let := Fintype.ofFinite «V»
         exact «G».certificate n hn «Q» b ha hb hK |>.2
 
-end Separator
+end
 
-open Separator in
-theorem HasSeparator.assemblyStep : HasSeparator where
+theorem _root_.HasSeparator.assemblyStep : HasSeparator where
   scheme a := by
-    have auxLemma «M» t : Nat.card F «M».separatorLabel t ≤ B «M» 2^ B u t M Round.expn t
+    have auxLemma «M» t : Nat.card F «M».separatorLabel t ≤ B «M» 2^ B u t M Separator.Round.expn t
     rw [Nat.card_prod, Nat.card_fun, Nat.card_fun,
       Nat.card_fin, Nat.card_fin, Nat.card_fin, pow_add <| «M»+2, pow_mul]
     gcongr
     omega
-    open Round in
     rw [Nat.card_prod, Nat.card_fun, (by
-      simp : Nat.card Stat = 3074), expn, pow_add, pow_mul]
+      simp : Nat.card Separator.Round.Stat = 3074), Separator.Round.expn, pow_add, pow_mul]
     apply Nat.mul_le_mul
-    simp only [Nat.roundHeader, Nat.card_prod, Nat.card_fin, Nat.card_fun, Trial]
+    simp only [Nat.roundHeader, Nat.card_prod, Nat.card_fin, Nat.card_fun, Separator.Trial]
     rw [show 1028 = 1 + B 1 B 2 1024 from rfl, pow_add, pow_add, pow_add, pow_one]
     generalize 1024 = z
     apply Nat.mul_le_mul _ <| Nat.mul_le_mul (by omega)

@@ -1,4 +1,6 @@
-import OAI.NumberTheory.Beal.Angle
+import OAI.NumberTheory.Beal.Profile.RasterDensity
+noncomputable section
+
 -- Revised for ShortFLT9, adapted from OpenAI.
 
 /-!
@@ -8,15 +10,9 @@ Continuation of `OAI.NumberTheory.Beal.Angle`. Establish the equalities by solvi
 the three endpoint pairs separately by continuity. Keep all three near 0.
 -/
 
-noncomputable section
+def _root_.Angle.sin «u» := «u» / Real.sqrt (1+«u»^2)
 
-namespace OAI.NumberTheory.Beal.Angle
-open Cone
-def sin «u» := «u» / Real.sqrt (1+«u»^2)
-
-variable {η «R» : ℝ}
-
-theorem exists_angle : OVal η → η ≤ 1/10 → ∃ g : Angle, g.η = η := by
+theorem _root_.Angle.exists_angle {η : ℝ} : OVal η → η ≤ 1/10 → ∃ g : Angle, g.η = η := by
   intro he he'
   let mk «R» hReq := @exists_eq ℝ <| B 1 η*(η^2/100)
   have hR0 : OVal «R»
@@ -25,14 +21,14 @@ theorem exists_angle : OVal η → η ≤ 1/10 → ∃ g : Angle, g.η = η := b
   nlinarith
   have : «R» ≤ η/24
   nlinarith
-  have aux c : |c| ≤ η/8 → ∃ I : Sector, c-«R» < I.lo ∧ I.hi < c+«R» ∧ I.mass = η^2/100
+  have aux c : |c| ≤ η/8 → ∃ I : Cone.Sector, c-«R» < I.lo ∧ I.hi < c+«R» ∧ I.mass = η^2/100
   intro hc
-  let f r := (sin B c r - sin C c r)/2
+  let f r := (Angle.sin B c r - Angle.sin C c r)/2
   let receipt r ⟨hr, hr'⟩ hm := intermediate_value_Ioo hR0.le ((by
-   unfold f sin
+   unfold f Angle.sin
    fun_prop (disch :=
     intro; positivity) : Continuous f)).continuousOn ⟨by simp [f]; positivity, (by
-    let : Sector := receipt C c «R» B c «R» by linarith
+    let : Cone.Sector := receipt C c «R» B c «R» by linarith
     let receipt «u» ⟨hl, hu⟩ hm := this.mass_mvt
 
     rw [show f «R» = this.mass from this.lt.le.slopeVol_Icc.symm,hm,lt_div_iff₀ <| by positivity]
@@ -50,24 +46,23 @@ theorem exists_angle : OVal η → η ≤ 1/10 → ∃ g : Angle, g.η = η := b
   let mk l receipt l₁ l₂ lm := aux (-η/8) <| by grind
   let mk r receipt r₁ r₂ rm := aux cap η 8 <| by grind
   let mk m receipt m₁ m₂ mm := aux 0 <| by grind
-  refine ⟨.«mk» η he he' _ rfl ⟨_,1,by norm_num⟩ l r m ⟨-«R»,«R»,by linarith⟩ J J J J le_rfl le_rfl
-      J
-      J lm rm mm (by
-        erw [Sector.mass, (neg_lt_self hR0).le.slopeVol_Icc]
+  refine ⟨.«mk» η he he' _ rfl ⟨_, 1, by norm_num⟩ l r m ⟨-«R», «R», by linarith⟩ J J J J le_rfl
+      le_rfl J J lm rm mm (by
+        erw [Cone.Sector.mass, hR0.neg_lt_self.le.slopeVol_Icc]
         simp  [ neg_div]
         have : «R» / Real.sqrt (1 + «R»^2) ≤ «R» := hR0.le.div_le_self <| Real.one_le_sqrt.mpr <| by
           nlinarith
-        linarith) J J (by
+        linarith) J J <| by
           intro x y z a b t ⟨hx,hx'⟩ ⟨hy,hy'⟩ ⟨hz,hz'⟩ hr heq hv
           have : |a-b| ≤ t*η
           let := y-x
           have ht : OVal this
           linarith
-          apply le_of_mul_le_mul_right J ht
+          apply ht.le_of_mul_le_mul_right J
           rw [← ht.abs_of_pos, ← abs_mul, ht.abs_of_pos,
             (by grind : C a b*this = t*C B x y   M 2 z), abs_mul, hr.abs_of_nonneg, mul_assoc]
           apply mul_le_mul_of_nonneg_left _ hr
           have := mul_le_mul_of_nonneg_left (by linarith : η/6 ≤ this) he.le
           grind
-          grind), rfl⟩
-  all_goals grind [Sector.le_iff]
+          grind, rfl⟩
+  all_goals grind [Cone.Sector.le_iff]
