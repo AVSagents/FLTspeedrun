@@ -13,6 +13,7 @@ that the kernel evaluates by name, keep their names.
 
 The copy differs from the original in the following ways.
 
+* Many proofs have been replaced by shorter ones before, see `OAI.Calc`.
 * Each proof takes one of several forms, made by the passes of `OAI.Proofs`. Which one is
   the shortest depends on the subterms that it shares with other proofs. So `search`
   chooses the forms for the whole closure at once, and `OAI.Plan` records its choices.
@@ -35,8 +36,9 @@ open Lean ShortFLT.Library ShortFLT.Proofs
 
 abbrev Consts := Std.HashMap Name ConstantInfo
 
-/-- All declarations, read from the module data, which carries the proofs of theorems,
-with the shorter library proofs in place. -/
+/-- All declarations, read from the module data, which carries the proofs of theorems. Two kinds
+of new values are in place: the shorter proofs in the table of `OAI.Library`, and then the values
+that `OAI.Changes` states again under names that begin with `ShortFLT.C`. -/
 def allConsts (env : Environment) : Consts := Id.run do
   let mut all : Consts := {}
   for md in env.header.moduleData do
@@ -47,7 +49,16 @@ def allConsts (env : Environment) : Consts := Id.run do
       if sameStatement a.toConstantVal b.toConstantVal then
         let value := rename a.toConstantVal b.toConstantVal b.value
         all := all.insert n (.thmInfo { a with value })
-  return all
+  let mut new := all
+  for (n, c) in all do
+    if let some b := all[`ShortFLT.C ++ n]? then
+      if let some value := b.value? (allowOpaque := true) then
+        match c with
+        | .thmInfo a => new := new.insert n (.thmInfo { a with value })
+        | .defnInfo a => new := new.insert n (.defnInfo { a with value })
+        | .opaqueInfo a => new := new.insert n (.opaqueInfo { a with value })
+        | _ => pure ()
+  return new
 
 /-- The statement, and the constants that the kernel knows by name. -/
 def roots : List Name :=
@@ -570,7 +581,7 @@ def kernelCheck (d : Unit → Declaration) (limit : Nat) : CoreM (Bool × Nat) :
 def fairWork (size : Nat) : Nat := 100000000 + 100 * size
 
 /-- A bound on the work for a single declaration. -/
-def maxWork : Nat := 2000000000
+def maxWork : Nat := 1000000000
 
 /-- What the kernel says about the simplified proofs. -/
 structure Verdicts where
@@ -616,7 +627,8 @@ structure Plan where
   forms : Array Char := #[]
   /-- The comparisons that succeed, for the values where they matter. -/
   drops : Std.HashMap Nat (Array Nat) := {}
-  /-- Theorems whose proof takes much work to check. They keep a name. -/
+  /-- Theorems whose proof takes much work to check, and a few calculations whose statement is
+  hard to compare with the type that the kernel finds. They keep a name. -/
   heavy : NameHashSet := {}
   /-- Items in which all lemmas keep a name, because the kernel needs much work otherwise. -/
   split : NameHashSet := {}
@@ -666,8 +678,10 @@ def formOf (rfls : NameHashSet) (info : ConstantInfo) (k : Nat) (known : Option 
 def plain (c : Ctx) (info : ConstantInfo) : Bool :=
   c.basic.contains info.name || (`ShortFLT.Proofs).isPrefixOf info.name ||
     !(info.isTheorem || info.isDefinition) ||
-    -- The lemmas on their large recursions check for one form of these definitions only.
-    info.isDefinition && (`Lean).isPrefixOf info.name
+    -- The lemmas on their recursions check for one form of these definitions only.
+    info.isDefinition && ((`Lean).isPrefixOf info.name || (`ShortFLT.Arith).isPrefixOf info.name) ||
+    -- A calculation has no shorter form, and it takes some work to find its type.
+    (`ShortFLT.K).isPrefixOf info.name
 
 /-- The numbers of all forms, with the terms, and the comparisons that succeed. -/
 def allForms (c : Ctx) (rfls : NameHashSet) (info : ConstantInfo) :
@@ -875,7 +889,7 @@ def isDelicate (n : Name) : Bool :=
 /-- Whether a definition belongs to a decision procedure. Its functions count their steps down from
 a large number, and the kernel must not unroll that when it compares two terms. -/
 def isProcedure (n : Name) : Bool :=
-  [`Lean, `Int.Internal, `Nat.Internal].any (·.isPrefixOf (privateToUserName n))
+  [`Lean, `Int.Internal, `Nat.Internal, `ShortFLT.Arith].any (·.isPrefixOf (privateToUserName n))
 
 /-- The items that stay declarations. A lemma keeps a name when checking its proof again
 for every caller would cost much more than its statement, or when the proof is too large
@@ -956,9 +970,10 @@ def declare (w : State) (kept split : NameHashSet) (check : Bool) (root dest : N
       continue
     let make (tab : Terms) : Declaration :=
       (i.map (subst tab)).declaration (if n == root then dest else n)
-    let (ok, work) ← if check then kernelCheck (fun _ => make tab) maxWork else pure (true, 0)
+    let fair := fairWork (← weight (subst tab i.value))
+    let (ok, work) ← if check then kernelCheck (fun _ => make tab) (2 * fair) else pure (true, 0)
     let mut good := ok
-    if split.contains n || !ok || work > fairWork (← weight (subst tab i.value)) then
+    if split.contains n || !ok || work > fair then
       let mut named := tab
       let mut new := 0
       for d in i.deps do
@@ -969,7 +984,7 @@ def declare (w : State) (kept split : NameHashSet) (check : Bool) (root dest : N
         unless (← getEnv).contains d do
           let lemma_ := { j with type := subst tab j.type, value }.declaration d
           if check then
-            let (true, _) ← kernelCheck (fun _ => lemma_) maxWork | continue
+            let (true, _) ← kernelCheck (fun _ => lemma_) (2 * fair) | continue
           commit lemma_
         named := named.erase d
         new := new + 1
@@ -979,6 +994,7 @@ def declare (w : State) (kept split : NameHashSet) (check : Bool) (root dest : N
         tab := named
         count := count + new
         found := found.push n
+    if check && !good then good := (← kernelCheck (fun _ => make tab) maxWork).1
     unless good do throwError "the kernel does not accept {n}"
     commit (make tab)
     count := count + 1
