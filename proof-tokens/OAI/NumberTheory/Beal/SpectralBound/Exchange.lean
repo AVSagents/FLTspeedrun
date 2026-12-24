@@ -14,284 +14,127 @@ namespace OAI.NumberTheory.Beal.SpectralBound
 section
 open ProbeCalculus WindowPrice Cone  Profile
 variable {ι «u»} {L : Series «u»}
-  {«X» : ι → Type} [Each Finite «X»] [Each Nonempty «X»] {A : Each Env «X»}
-def Afford («R» «B» : Read L A) d   := R.UB «B» <| Asymptotic.const «u» d
+  {«X» : ι → Type} [Finite.Each «X»] [Nonempty.Each «X»] {A : Env.Each «X»}
+def Afford («R» «B» : Read L A) d   := R.UB «B» F «u».asymptoticConst d
 
 namespace Afford
 variable {«R» R' «B» B' : Read L A} {d d'}
-theorem mono : Afford «R» «B» d → R' ≤ «R» → «B» ≤ B' → Afford R' B' d := Read.UB.mono
 section
 variable (h : Afford «R» «B» d)
 include h
-theorem weaken  : d ≤ d'→ Afford «R» «B» d' :=
-  ν hle Read.UB.weaken h <| Asymptotic.const_le.mpr hle
-theorem trans (h' : Afford «B» B' d') : Afford «R» B' <| d+d' := by
+def weaken (hle : d ≤ d') :=
+  Read.UB.weaken h <| Asymptotic.const_le.mpr hle
+theorem trans : Afford «B» B' d' → Afford «R» B' (d+d') := by
   grind [Afford,  Read.UB.trans]
 
 theorem attach : Afford («R» ⊔ «B») «B» d :=
   by
-  apply Read.UB.sup_right h «B» |>.mono le_rfl
+  apply V h.sup_right «B» mono le_rfl
   simp
 end
 
 variable {«J»} [Fintype «J»] {f : «J» → Read L A}
-local notation "L" => Afford F Finset.univ.sup f «B»
-theorem sum {c : FnR «J»} (h : Q j Afford F f j «B» <| c j) :
-    L  S j c j := by
+theorem sum {c : «J» → ℝ} (h : Q j Afford F f j «B» <| c j) :
+    Afford F Finset.univ.sup f «B» S j c j := by
   rw [Afford, map_sum]
-  apply (Read.ub_finset_sup Local j h j).mono le_rfl
+  apply (Read.ub_finset_sup (by tauto)).mono le_rfl
   simp
 
-theorem many (h: Q j Afford F f j «B» d): L <| Fintype.card «J»
-    * d:= by
-  simpa using sum h
-
-/-- A saving on one read among many. -/
-theorem one {a } (h : Q j Afford F f j «B» d) (h' : E j Afford F f j «B» <| d - a) :
-    L <| Fintype.card «J» * d - a := by
-  classical
-  obtain ⟨j⟩ := h'
-  have := sum («B» := «B») (f := f) (c := (d - if · = j then a else 0)) <| by
-    
-    grind
-    
-  simp_all
-
-variable {Y : ι → Type} [Each Finite Y] [Each AddCommGroup Y]
+variable {Y : ι → Type} [Finite.Each Y] [AddCommGroup.Each Y]
     {I g}
 
-theorem base (hg : tail i «u» V A i Typed I <| g i)
-    («P» : Probe «L» I Y) : Probe.tap 0 ≤ «P» → P.cap 0 = Asymptotic.const «u» d → Afford (A := A)
-        F P.read g ⊥ d :=
-  by
-  grind [Afford, Probe.defect_tap_right, Probe.read_ub_bot]
 end Afford
-/-- Saving a profile's integral on a window. -/
-theorem Afford.win {«K» } [NFld «K»] {v κ }
-    {L : ScaledModel v κ} [L.WindowLaws] {«X» } [Finite «X»] [Nonempty «X»] {A : Env «X»}
-    («w»: Win «K» A) D {h } (hh: Z h) {«B» g } (hg : Window 0 g) (hle : J OVal r g r ≤ D.up 0 h
-        r)
-    (hs : R «W» x W.Sees «B» x →
-      L.RealizesProfile «W» w.cut g μ i ω w.x <| x i ω) :
-    Afford (w.read L D h 0) «B» <| w.cut.J.mass * (D.len * h - ∫ r, g r ∂logHaar) := by
-  rw [Win.read, Band.lid_zero]
-  apply (Probe.read_ub w.glob_typed 
- .. |>.mono le_rfl
-           names «W» x hx World.sees_read w.glob_typed |>.mpr mk hx.assigns
-          (names «W» x hx hs «W» x hx |>.has) «W» x
-        hx).weaken 
-  have := L.view_cap_up (c := w.cut) (a := 0) (t := h) D
-  rw [up_zero, max_eq_right hh, sub_zero, Probe.cap_zero] at this
-  rw [Probe.defect_of_ge <| L.view_mono hg.toRadial fee D.window_up toRadial hle,
-    this, ← Probe.cap_zero, L.view_cap_zero hg, Nat.card_unique, Nat.cast_one, one_mul,
-    ← map_sub, mul_assoc,  mul_sub]
 end
 
-open Calibration Spectral ProbeCalculus WindowPrice Cone 
+open Calibration Spectral ProbeCalculus WindowPrice Cone
   NumberField OAI.NumberTheory.Transcendence.Arith
-variable {«K»} [NFld «K»] {s : Input «K»} {q A} [Fintype A]
-  {«S» : State s q A} {v : FinPlace «K»}
-local notation "tail" => Coord s.m → 𝓞 «K»
+variable {K} [Field K] [NumberField K] {s : Input K} {q A} [Fintype A]
+  {«S» : State s q A} {v : FinPlace K}
 section
-theorem Scene.flagH_mem (z : Scene s) i : flagH s z.U z.t v i ∈ Set.Icc 0 z.U :=
-  Act.mix_h_mem s v F sub_nonneg.mpr V z.flag_lt v le V z.flag_add_lt v le <| .inl i
 
 open Matrix
 variable {κ} {L : ScaledModel v κ} {«W» : World L.series}
 section
 variable («W» )
 def Tapped c d m  {«J» : Type}
-    (x : W.Val k «J» → 𝓞 «K»)  := Q i W.HasTapMod c d m μ n «w» x n «w» i
-def Flagged (z : Scene s) c d 
-    (x : W.Val k tail)  :=
-  Q i W.HasTapMod c (d + flagH s z.U z.t v i) 0
-    μ n «w» (cipherFlag s v *ᵥ x n «w») i
+    (x : W.Val k «J» → 𝓞 K)  := Q i W.HasTapMod c d m μ n «w» x n «w» i
+def Flagged (z : Scene s) c d
+    (x : W.Val k s.m.calibrationCoord → 𝓞 K)  :=
+  Q i W.HasTapMod c (d + s.flagH z.U z.t v i) 0 μ n «w» (s.cipherFlag v *ᵥ x n «w») i
 end
 
 variable {z c d} {m : ℕ}
-local notation "L" => Flagged «W» z c d
-local notation "L" "B" => Tapped «W» c d
 section
-variable {x y : W.Val (k Coord s.m → 𝓞 «K»)}
-theorem Tapped.left (h : L B m <| x+y)  : L B m y→ L B m x :=
-  ν hy add_sub_cancel_right x y ▸ ν i h i K sub hy i
+variable {x y : W.Val (s.m.calibrationCoord → 𝓞 K)}
 
-theorem Flagged.left (h: L <| x+y)
-    (hy: L y): L x:= by
-  rw [← add_sub_cancel_right x ]
+theorem Flagged.left : Flagged «W» z c d (x+y) → Flagged «W» z c d y → Flagged «W» z c d x := by
+  intro h hy
+  rw [← add_sub_cancel_right x y]
   intro i
   simp only [Pi.sub_apply, mulVec_sub]
-  exact h i K sub hy i
-
-theorem Flagged.basal  : L x→ L B 0 x :=
-  ν h V World.hasTapMod_mulVec_iff Res cipherFlag_unit mp
-    ν i h i K mono le_add_of_nonneg_right J mk z.flagH_mem i
-
-theorem flagged_iff :
-    L x ↔
-      (Q i W.HasTapMod c B d z.U 0 μ n «w» cipherVal s G x n «w» i) ∧
-        Q i W.HasTapMod c (d + flagH s z.U z.t v F .inr i) 0
-          μ n «w» flagVal s v G x n «w» i := by
-  simp only [Flagged, cipherFlag_mulVec, Sum.forall]
-  rfl
+  exact h i |>.sub <| hy i
 
 theorem flagged_of_at (ht : W.Typed c.I x) (hf : W.At 0 x)
-    {H } : W.At F up H x → d + z.U ≤ H → L x := by
+    {H } : W.At H.coneUp x → d + z.U ≤ H → Flagged «W» z c d x := by
   intro ha hle i
-  let := ν «p» (cipherFlag s v *ᵥ «p») i
-  apply World.hasTapMod_of_at eK ht.map eK hf.map  <| ha.map k this
+  let := ν p (s.cipherFlag v *ᵥ p) i
+  apply World.At.hasTapMod_of_at F ht.map _ F hf.map _ <| ha.map k this
   intro _ _
-  simpa using add_le_add_right (z.flagH_mem ..).2 d |>.trans hle
+  simpa using! add_le_add_right (s.mix_h_mem v F sub_nonneg.mpr F z.flag_lt v F z.flag_add_lt v F
+      .inl i).2 d R hle
 end
 
 variable {«J» : Type}
 /-- Coordinatewise reduction. -/
-def residue m : («J» → 𝓞 «K») →+ «J» → ModO «K» m where
-  toFun x i := modO m <| x i
+def _root_.Nat.spectralBoundResidue m : («J» → 𝓞 K) →+ «J» → ModO K m where
+  toFun x i := m.modO F x i
   map_zero' := funext <| by simp
   map_add' _ _ := funext <| by simp
 
 variable [NeZero m]
-theorem tapped_iff [Finite «J»] {x : W.Val k «J» → 𝓞 «K»} (ht : W.Typed c.I x) (hf : W.At 0 x) :
-    L B m x ↔ W.Has (Probe.mask (I := c.I) c.J 0 <| up d)
-      μ n «w» residue m <| x n «w» := by
-  rw [World.has_mask_pi c.le]
-  exact forall_congr' ν i World.hasTapMod_iff_mod
-    (ht.map μ _ a a i) <| hf.map μ _ a a i
 variable {x y hk}
-/-- Portal probe on y, from flagging x+y, feeding x, tapping y basally. -/
-theorem Flagged.flagOverlap («P» : L.FlagOverlap hk s c d z.t z.U F z.loss v m) : (L
-    <| x + y) → L B 0 y → (Q τ L.Feeds «W» c ⟨τ, s.band.scale κ hk⟩ B d z.U
-      μ n «w» x n «w» p .inl s.slot τ) → W.Has G P.probe.focus c.I 0 μ n «w» residue m
-          <| y n «w» :=
-  by
-  intro h hy feed
-  suffices hp : W.Has .. by
-    rw [← add_sub_cancel_left x y]
-    simp only [Pi.sub_apply, map_sub]
-    exact hp.sub <| P.by_marker _ F h.basal.left hy feed
-  obtain ⟨hc,hf⟩ := flagged_iff.mp h
-  apply P.by_taps _ h.basal
-  assumption
-  all_goals
-    first | apply hf 0 |>.congr | apply hf 1 |>.congr
-    exact .of_forall ν n  rfl
 end
 
 namespace Eval
 variable {L : ScaledModel v S.κ} {«W» : World L.series}
-  {x y : W.Val (k S.P.Assign)} {z : Scene s} {m H}
+  {x y : W.Val S.P.Assign} {z : Scene s} {m H}
 
 section
-variable («W» j ) (x : W.Val k S.P.Assign)
-def «X» :
-    W.Val k tail := μ n «w» S.X j <| x n «w»
-def «Z» :
-    W.Val k tail := μ n «w» S.Z j <| x n «w»
+variable («W» j ) (x : W.Val S.P.Assign)
+def _root_.OAI.NumberTheory.Beal.ProbeCalculus.World.evalX :
+    W.Val k s.m.calibrationCoord → 𝓞 K := μ n «w» S.X j <| x n «w»
+def _root_.OAI.NumberTheory.Beal.ProbeCalculus.World.evalZ :
+    W.Val k s.m.calibrationCoord → 𝓞 K := μ n «w» S.Z j <| x n «w»
 end
 
 open Calibration.State (archive flagTest mixTest)
-local notation "u" => W.Sees F S.archive.read «L» x
-local notation "Res" => W.Sees F S.oldMarks.read «L» x
 theorem sees_archive :
-    u ↔
-      Res ∧
-      (Q j Tapped «W» S.P.angle.cut F S.d j.1 0 <| «X» «W» j x) ∧
-      Q j Tapped «W» S.P.angle.cut F S.d j.1 0 <| «Z» «W» j x := by
+    W.Sees F S.archive.read L x ↔
+      W.Sees F S.oldMarks.read L x ∧
+      (Q j Tapped «W» S.P.angle.cut F S.d j.1 0 G «W».evalX j x) ∧
+      Q j Tapped «W» S.P.angle.cut F S.d j.1 0 G «W».evalZ j x := by
   rw [archive, Test.read_add, World.sees_sup, State.sees_taps]
   apply and_congr_right
   intro hx
   rw [and_iff_right hx.assigns, ← forall_and]
-  apply forall_congr'
-  intro
-  rw [Sum.forall]
-  simp only [State.resp_idle]
+  refine forall_congr' ν j Sum.forall.trans J
+  simp only [State.resp, Act.idle, Matrix.one_mulVec]
   simp only [Act.idle, add_zero]
   rfl
 
-theorem sees_mix :
-    W.Sees (S.mixTest z.U z.t v |>.read L) x ↔
-      Res ∧ W.Sees F S.newMarks.read L x ∧
-      (Q j Flagged «W» z S.P.angle.cut F S.d j.1 <| «X» «W» j x + «Z» «W» j x) ∧
-      Q j Tapped «W» S.P.angle.cut F S.d j.1 0 <| «Z» «W» j x := by
-  rw [mixTest, State.marks, add_assoc, Test.read_add, World.sees_sup]
-  apply and_congr_right
-  intro hx
-  rw [Test.read_add, World.sees_sup, State.sees_taps, and_iff_right hx.assigns]
-  apply and_congr_right
-  intro
-  rw [← forall_and]
-  apply forall_congr'
-  intro
-  rw [Sum.forall]
-  simp only [State.resp_mix, ← cipherFlag_mulVec]
-  simp only [Act.mix,  Sum.elim_inr, add_zero]
-  rfl
-
-local notation "L" => μ n «w» S.splice G x n «w» <| y n «w»
-local notation "Local" => μ n «w» S.splice G y n «w» <| x n «w»
-/-- Splicing recovers archive. -/
-theorem archive_unswap : W.Assigns J k S.P.env x → (W.Sees
-    F S.archive.read «L» L) → (W.Sees
-    F S.archive.read «L» Local) → u :=
-  by
-  intro hx h₁ h₂
-  rw [sees_archive, State.oldMarks, Packet.sees_markers] at h₁ h₂ ⊢
-  use mk hx J, h₁.2.1, h₂.2.2
-  rintro ⟨a,i|i⟩
-  tauto
-  tauto
-
 /-- Current markers give feeds on primed X packets. Works also at any
 changed depth (used in neutral substitution). -/
-theorem feeds_scaled {r t } (h : W.Sees (S.newMarks.scale r |>.read «L») x)
+theorem _root_.Prod.feeds_scaled {r t } (h : W.Sees (S.newMarks.scale r |>.read L) x)
     j (le : 4*t ≤ r*S.top) τ :
     L.Feeds «W» S.P.angle.cut ⟨τ,S.band⟩ t
-      μ n «w» S.X j G x n «w» p .inl s.slot τ := by
+      μ n «w» S.X j G x n «w» <| .inl <| s.slot τ := by
   simp  [State.newMarks_eq_sum,
     World.sees_finset_sup, Packet.sees_marker] at h
-  exact ScaledModel.Feeds.pointwise_sum cap S.P.feeds_out x _ le
+  apply ScaledModel.Feeds.pointwise_sum
+  intro a _
+  exact S.P.feeds_out x _ le
     (by simp_all) _ |>.smul _
 
-theorem archive_of_mix : W.Sees (S.mixTest z.U z.t v |>.read «L») x → u
-    :=
-    by
-  intro h
-  obtain ⟨ho, -, hf,hz⟩ := sees_mix.mp h
-  exact sees_archive.mpr receipt ho (ν j hf j K basal.left hz j) hz
-
-set_option maxHeartbeats 800000 in
-theorem flag_unswap : Ready z «S» m H → W.Assigns J k S.P.env x → W.Assigns
-    J k S.P.env y → (W.Sees (S.mixTest z.U z.t v |>.read «L») L) → (W.Sees F S.archive.read «L»
-        Local) →
-        W.At F up H y →
-    W.Sees (S.flagTest z.U z.t v |>.read «L») x :=
-  by
-  have auxLemma hx 
-    (h : W.Sees F S.newMarks.read «L» L) :
-    W.Sees F S.newMarks.read «L» x
-  simp only [State.newMarks_eq_sum, Test.read_sum, World.sees_finset_sup, Packet.sees_marker] at h ⊢
-  use hx, μ a ha mk hx μ τ ht mk hx h.2 a ha |>.2 τ ht |>.2
-  intro hr hx hy h₁ h₂ ha
-  obtain ⟨ho, -, hz⟩ := sees_archive   (x := x).mp
-    <| archive_unswap  hx F archive_of_mix h₁ h₂
-  obtain ⟨-, hn, hf, -⟩ := sees_mix   («W» := «W»).mp h₁
-  have : W.Sees (S.flagTest z.U z.t v |>.read «L») x ↔
-    Res ∧ W.Sees F S.newMarks.read «L» x ∧
-    (Q j Flagged «W» z S.P.angle.cut F S.d j.1 <| «X» «W» j x) ∧
-    Q j Tapped «W» S.P.angle.cut F S.d j.1 0 <| «Z» «W» j x
-  rw [flagTest, State.neutralTest, add_assoc, State.lockTest, add_right_comm ..,
-    S.flagTaps_eq z.U, State.marks, add_assoc, Test.read_add, World.sees_sup]
-  apply and_congr_right
-  intro hx
-  simp only [Test.read_add, World.sees_sup, Test.read_sum, World.sees_finset_sup,
-    State.sees_ask, hx.assigns, true_and, Finset.mem_univ, forall_true_left,
-    flagged_iff, forall_and]
-  rfl
-  refine this.mpr ⟨ho, auxLemma hx hn, ν j J, hz⟩
-  exact hf j K left flagged_of_at     (x := «Z» «W» j y)
-      (hy.typed <| .of_forall k S.P.typed _) eK hy.zero.map
-      eK ha.map <| hr.ceil _
 end Eval
 
 namespace Eval
@@ -300,141 +143,55 @@ variable {L : ScaledModel v S.κ} {«W» : World L.series}
   {x z} {m : ℕ} [NeZero m] {H}
 
 /-- Probe on reduced coordinate tuples, on the middle sector. -/
-abbrev Middle (L : ScaledModel v S.κ) (m : ℕ) [NeZero m] :=
-  Probe L.series S.P.angle.mid k Coord s.m → ModO «K» m
-variable («Q» : Middle L m)
-def peek (f : S.P.Assign → tail) : Read L.series k S.P.env :=
-  Q.focus S.P.angle.all 0 |>.read μ _ x residue m <| f x
-theorem sees_peek  f :
-    W.Sees G peek «Q» f x ↔
-      W.Assigns J k S.P.env x ∧
-      W.Has G Q.focus S.P.angle.all 0 μ n «w» residue m p f x n «w» :=
-  World.sees_read <| .of_forall k S.P.typed _
+abbrev _root_.OAI.NumberTheory.Beal.ScaledModel.Middle (L : ScaledModel v S.κ) (m : ℕ) [NeZero m] :=
+  Probe L.series S.P.angle.mid k s.m.calibrationCoord → ModO K m
+variable («Q» : L.Middle m)
+def _root_.Function.peek (f : S.P.Assign → s.m.calibrationCoord → 𝓞 K) : Read L.series k S.P.env :=
+  X Q.focus S.P.angle.all 0 read μ _ x m.spectralBoundResidue F f x
 
-local notation "L" => peek T w Probe.tap up H G Middle «L» m
-theorem sees_peek_tap (hx : W.Assigns J k S.P.env x) f :
-    W.Sees F L f x ↔
+theorem _root_.OAI.NumberTheory.Beal.ProbeCalculus.World.Assigns.sees_peek_tap (hx : W.Assigns
+    S.P.env x) f :
+    W.Sees G Function.peek T H.coneUp.probeTap F L.Middle m f x ↔
       Tapped «W» S.P.angle.cut H m μ n «w» f <| x n «w» := by
-  rw [sees_peek, and_iff_right hx]
-  exact (tapped_iff (c := S.P.angle.cut) (hx.typed <| .of_forall k S.P.typed f)
-    <| hx.zero.map _).symm
+  rw [Function.peek, Filter.Eventually.worldSees_read (.of_forall k S.P.typed _), and_iff_right hx]
+  erw [S.P.angle.cut.le.has_mask_pi (b := H.coneUp) (a := 0)]
+  symm
+  exact forall_congr' ν i World.hasTapMod_iff_mod
+    (hx.typed (.of_forall k S.P.typed f) |>.map μ _ a a i) <| hx.zero.map μ _ a f a i
 
-def allowance («S» : State s q A) (m : ℕ) d H :=
-  ∑ _ : Coord s.m,
-    S.P.angle.ω * M C H d (Module.finrank ℚ «K» * log m)
+def _root_.OAI.NumberTheory.Beal.Calibration.State.evalAllowance («S» : State s q A) (m : ℕ) d H :=
+  ∑ _ : s.m.calibrationCoord,
+    S.P.angle.ω * M C H d (Module.finrank ℚ K * log m)
 
-theorem peek_upgrade (hle : «Q» ≤ Probe.tap F up H) {d gain }
-    (hc : Asymptotic.const L.U gain ≤ Q.cap F up d) f :
-    Afford F L f G peek «Q» f <| allowance «S» m d H - gain := by
+theorem peek_upgrade (hle : «Q» ≤ H.coneUp.probeTap) {d gain }
+    (hc : L.U.asymptoticConst gain ≤ Q.cap d.coneUp) f :
+    Afford F f.peek T H.coneUp.probeTap F L.Middle m G Function.peek «Q» f <| «S».evalAllowance m d
+        H - gain := by
   have  :
-    (Probe.tap <| up H : Middle «L» m).«cap» F up d = Asymptotic.const L.U (allowance «S» m d H)
-  rw [Probe.cap, Probe.len_tap, Probe.len_tap, Asymptotic.mk_const, Asymptotic.mk_const,
-    ← map_sub, Nat.card_fun, ModO.card, Nat.cast_pow, Nat.cast_pow, log_pow, log_pow,
-    Sector.dot_up, Sector.dot_up, Angle.mass_mid, Nat.card_eq_fintype_card,
-    allowance, Finset.sum_const]
+    ((H.coneUp.probeTap : L.Middle m)).«cap» d.coneUp = L.U.asymptoticConst W «S».evalAllowance m d
+        H
+  simp only [Probe.cap, Probe.len_tap, Asymptotic.mk_const, ← map_sub, Nat.card_fun, ModO.card,
+      Nat.cast_pow, log_pow, Sector.dot_up, Angle.mass_mid, Nat.card_eq_fintype_card,
+      State.evalAllowance, Finset.sum_const]
   grind
-  apply Probe.read_ub (.of_forall k S.P.typed _) .. |>.weaken
-  rw [P Probe.defect_focus _ S.P.angle.mid_le, Probe.defect_of_ge hle]
+  apply Filter.Eventually.probeRead_ub (.of_forall k S.P.typed _) .. |>.weaken
+  rw [P Probe.defect_focus _ S.P.angle.mid_le, hle.probeDefect_of_ge]
   unfold Probe.cap at *
   grind
 
-abbrev Doors (z : Scene s) («L» : ScaledModel v S.κ) (m : ℕ) [NeZero m] :=
-  ∀ j : A × Fin q, L.FlagOverlap S.κ_pos s S.P.angle.cut F S.d j.1 z.t z.U F z.loss v m
+abbrev _root_.OAI.NumberTheory.Beal.SpectralBound.Scene.Doors (z : Scene s) (L : ScaledModel v S.κ)
+    (m : ℕ) [NeZero m] :=
+  ∀ j : A × q.Fin, L.FlagOverlap S.κ_pos s S.P.angle.cut F S.d j.1 z.t z.U F z.loss v m
 
-variable («P» : Doors z «L» m)
+variable («P» : Scene.Doors z L m)
 /-- Archive plus overlap probes on Z. -/
-def reserveReading  :=
-  S.archive.read «L» ⊔ Finset.univ.sup ν j peek V «P» j probe <| S.Z j
-theorem archive_le_reserveReading : S.archive.read «L» ≤ reserveReading «P» := le_sup_left
-
-theorem afford_sup {«R» «T» «B»: Read L.series k S.P.env} {c d}: Afford «R» «B» c →
-    Afford «T» «B» d →
-    Afford («R» ⊔ «T») «B» B c d :=
-  by
-  intro h «k»
-  unfold Afford
-  simpa using h.sup «k»
-
-theorem upgrade [Nonempty A] (hr : Ready z «S» m H) :
-    Afford (S.archivePlus m H |>.read «L») F reserveReading «P»
-      <| S.denom * (S.resCost .idle m H - z.gain v) := by
-  rw [mul_sub, ← S.sum_j_const <| z.gain v, S.denom_mul_resCost, ← Finset.sum_sub_distrib,
-    State.archivePlus, add_comm, Test.read_add]
-  refine Afford.sum J |>.attach.mono G sup_le_sup (by
-    refine Read.le_iff.mpr names «W» x hx (by
-      rw [State.sees_reserve, and_iff_right hx.assigns]
-      apply forall_congr'
-      intro
-      rw [Sum.forall]
-      simp only [State.resp_idle]
-      rfl : W.Sees .. ↔
-        Q j Tapped «W» S.P.angle.cut H m W «X» «W» j x ∧ Tapped «W» S.P.angle.cut H m
-            W «Z» «W» j x).mpr ν j J
-    obtain ⟨a,b⟩ := World.sees_sup.mp <| World.sees_finset_sup.mp hx |>.2 j <| Finset.mem_univ j
-    use sees_peek_tap hx.assigns _ |>.mp a,sees_peek_tap hx.assigns _ |>.mp b) F
-        archive_le_reserveReading «P» le_rfl
-  intro j
-  rw [Fintype.sum_sum_type, add_sub_assoc]
-  simp only [Act.idle]
-  exact afford_sup (by
-    let d := S.d j.1
-    have : d ≤ H := le_add_of_nonneg_right V z.t_pos.trans z.t_lt le K trans hr.ceil _
-    rw [← sub_zero <| allowance ..]
-    apply peek_upgrade w Probe.tap up d
-      p Probe.tap_mono by simp_all (by grind [Probe.cap]) _ |>.mono le_rfl
-    apply le_trans _ <| archive_le_reserveReading «P»
-    exact Read.le_iff.mpr names «W» x hx sees_peek_tap hx.assigns _ |>.mpr
-      ν i F (sees_archive.mp hx).2.1 j i K dvd dvd_zero _: Afford G peek T w Probe.tap up H G
-          Middle «L» m F S.X j F reserveReading «P»
-      <| allowance «S» m ..) <| by
-        refine peek_upgrade _ («P» j K ceil.trans Probe.tap_mono  cap by simpa using hr.ceil j.1)
-          J _ |>.mono le_rfl
-          p le_sup_of_le_right Finset.le_sup_of_le F Finset.mem_univ j le_rfl
-        simpa  using! «P» j |>.le_cap
+def _root_.OAI.NumberTheory.Beal.SpectralBound.Scene.Doors.reserveReading  :=
+  S.archive.read L ⊔ Finset.univ.sup ν j Function.peek V «P» j probe <| S.Z j
+theorem _root_.OAI.NumberTheory.Beal.SpectralBound.Scene.Doors.archive_le_reserveReading :
+    S.archive.read L ≤ «P».reserveReading := le_sup_left
 
 end Eval
 
 open Eval
 variable (L : ScaledModel v S.κ) {z m H}
 
-theorem exchange_lab [Nonempty A] [L.WindowLaws] : Prepared z → v ∈ z.small → Ready z «S» m H →
-    S.cost L.testPrice W S.flagTest z.U z.t v +
-      S.cost L.testPrice G S.archivePlus m H - S.resCost .idle m H + z.gain v ≤
-    S.cost L.testPrice W S.mixTest z.U z.t v + S.cost L.testPrice S.archive := by
-  have auxLemma [NeZero m] («P» : Doors z L m) : Ready z .. →
-    V fee S.flagTest read L cost + V reserveReading «P» cost ≤
-      (S.mixTest z.U .. |>.read L).cost + V S.archive.read L cost
-  intro hr
-  conv_rhs => rw [← Read.prod_cost, ← Read.cost_comap <| .of_forall k S.swapZ_isIso]
-  refine Read.cost_decouple J (Read.tap F up H k id) J
-  intro «W» x
-  rw [World.sees_comap <| .of_forall k S.swapZ_isIso.local, World.sees_prod,
-    World.sees_right]
-  rintro ⟨ha,h,«k»⟩
-  constructor
-  assumption
-  refine World.sees_sup.mpr mk W archive_unswap
-      J receipt World.assigns_prod.mp ha «k» F archive_of_mix h World.sees_finset_sup.mpr mk
-      J receipt World.assigns_prod.mp ha Local j fee sees_peek mpr mk J receipt
-          World.assigns_prod.mp ha J
-  obtain ⟨-,hn,hf,hz⟩ := sees_mix.mp h
-  apply hf j |>.flagOverlap _ <| hz j
-  exact feeds_scaled (r := 1) (by simpa ) j <| by simp; exact hr.top _
-  intro «W» x
-  rw [World.sees_sup, World.sees_comap <| .of_forall k S.swapZ_isIso.local,
-    World.sees_prod, World.sees_left, World.sees_right, World.sees_tap]
-  rintro ⟨⟨ha,h,«k»⟩,-,-,ht⟩
-  obtain ⟨hx,hy⟩ := World.assigns_prod.mp ha
-  use ha, flag_unswap hr hx hy h «k» ht
-  intro hz hv hr
-  have : NeZero m := .«mk» hr.m_pos.ne'
-  let: Doors ..:= ν j (hz.flagOverlap v hv L S.κ_pos m hr.dvd S.P.angle.cut _
-      <| hr.basal j.1).some
-  rw [show ∀ a b c , a-b+c = a-C b c by grind, sub_le_iff_le_add]
-  unfold State.cost
-  simp [← add_div, ← add_div, div_le_iff₀' hr.denom_pos, mul_add,
-      mul_div_cancel₀ _ hr.denom_pos.ne',
-    ← Asymptotic.const_le («u» := L.U), L.const_testPrice]
-  calc
-    _ ≤ _ := add_le_add le_rfl p Read.UB.cost upgrade this hr
-    _ ≤ _ := by rw [← add_assoc]; exact add_le_add G auxLemma this hr le_rfl

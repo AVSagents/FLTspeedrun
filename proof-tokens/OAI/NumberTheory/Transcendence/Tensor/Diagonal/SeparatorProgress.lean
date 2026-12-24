@@ -27,307 +27,62 @@ namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 namespace Separator
 open Finset
 variable {«V» I : Type}
-local notation "L" => «V» → I
-structure Led («G» : Map «V») (n «p» : L)  where
-  part : G.Part «p»
-  leader : Q v E «w» «p» «w» = «p» v ∧ n «w» = «p» v
-
-theorem Led.base «G» (n : L) : Function.Injective n → Led «G» n n := by
-  intro hn
-  refine ⟨names i x y J, k receipt _ rfl rfl⟩
-  have  := Subtype.ext p hn x.property.trans y.property.symm
-  simp_all
-
-theorem flood {«G» : Map «V»} {s t } (hs : G.induce s |>.Preconn) (h : J Q v s t v)
-    {x y : Subtype t} : s x → s y → V G.induce t Reach x y := by
-  intro hx hy
-  let : Subtype s → Subtype t := ν v mk v h _ v.property
-  apply hs ⟨x, hx⟩ ⟨y, hy⟩ |>.map this
-  intro d
-  by_cases ha : s J mk G.flip (d.1.val, d.2)
-  rw [G.induce_flip_of_pos s d ha]
-  simpa  [G.induce_flip_of_pos t (this d.1, d.2) <|
-      h _ ha] using G.induce t |>.reach_flip (this d.1, d.2)
-  rw [G.induce_flip_of_neg s d ha]
+structure Led («G» : Map «V») (n p : «V» → I)  where
+  part : G.Part p
+  leader : Q v E «w» p «w» = p v ∧ n «w» = p v
 
 variable [DecidableEq I] [Fintype «V»]
-def vol («p» : L) i   := S v if «p» v = i then 1 else 0
-def wt («G» : Map «V») («p» : L) i j   :=
-  S d if «p» d.1 = i ∧ i ≠ j ∧ «p» J mk G.flip d = j then 1 else 0
+def vol (p : «V» → I) i   := S v if p v = i then 1 else 0
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.separatorWt («G» : Map «V») (p : «V»
+    → I) i j   :=
+  S d if p d.1 = i ∧ i ≠ j ∧ p (G.flip d).1 = j then 1 else 0
 
-variable {«G» } {n «p» : «V» → I}
-theorem vol_card («p» : L) i : vol «p» i = Nat.card {v // «p» v = i} := by
-  simp [vol,  Fintype.card_subtype]
+variable {«G» } {n p : «V» → I}
 
-theorem wt_symm «G» («p» : L) i j : wt «G» «p» i j = wt «G» «p» j i :=
+theorem wt_symm «G» (p : «V» → I) i j : «G».separatorWt p i j = Map.separatorWt «G» p j i :=
   by
-  apply Fintype.sum_equiv G.involutive.toPerm
+  apply G.involutive.toPerm.sum_equiv
   intro d
-  change _ = if «p» J mk G.flip d = j ∧ j ≠ i ∧ «p» (G.flip <| G.flip d).1 = i then _ else _
+  change _ = if p (G.flip d).1 = j ∧ j ≠ i ∧ p (G.flip <| G.flip d).1 = i then _ else _
   grind [G.flip_flip]
 
-theorem dart_of_pos {i j} : OVal wt «G» «p» i j → E d «p» d.1 = i ∧ i ≠ j ∧ «p» J mk G.flip d = j :=
-    by
-  simpa [wt, Finset.Nonempty] 
-
 variable [Fintype I]
-def degree «G» («p» : L) i := S j wt «G» «p» i j
-def load «G» («p» : L) «Q» i := «Q» * degree «G» «p» i + vol «p» i
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.separatorDegree «G» (p : «V» → I) i
+    := S j Map.separatorWt «G» p i j
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.separatorLoad «G» (p : «V» → I) «Q» i
+    := «Q» * Map.separatorDegree «G» p i + vol p i
 
 /-- Predicate isolating the sufficient properties of a round. -/
-structure Step «G» («p» : L) «Q» (f : I → I)  where
+structure Step «G» (p : «V» → I) «Q» (f : I → I)  where
   idem : Q i f F f i = f i
-  heavy : Q i f i ≠ i → load «G» «p» «Q» i < 1024 * «Q» * wt «G» «p» i F f i
-  light : R i j f i = i → f j = j → 1024 * «Q» * wt «G» «p» i j ≤ load «G» «p» «Q» i
+  heavy : Q i f i ≠ i → «G».separatorLoad p «Q» i < 1024 * «Q» * Map.separatorWt «G» p i F f i
+  light : Q i Q j f i = i → f j = j → 1024 * «Q» * «G».separatorWt p i j ≤ «G».separatorLoad p «Q» i
 
 variable {f «Q»}
-local notation "names" => Step «G» «p» «Q» f
-theorem Step.led : names → Led «G» n «p» → Led «G» n J w f «p» := by
-  intro h hp
-  have toCenter i x : E y (G.induce ν v f .. = i).Reach x y ∧ «p» y = i
-  by_cases hx : f F «p» x = «p» x
-  use x, .refl _, hx.symm.trans x.property
-  obtain ⟨d, hd, _, hd'⟩ := dart_of_pos
-    p Nat.pos_of_mul_pos_left Nat.zero_le _ K trans_lt h.heavy _ hx
-  have := G.induce _ |>.reach_flip ((mk d.1 congrArg f hd |>.trans x.property : {v // f _ = i}),
-    d.2)
-  rw [P G.induce_flip_of_pos
-    <| V X congrArg f hd' trans eK h.idem trans x.property] at this
-  exact receipt _ (flood eK hp.part (by grind)
-      rfl hd |>.trans this) hd'.trans x.property
-  constructor
-  intro i x y
-  obtain ⟨x', r, he⟩ := toCenter ..
-  obtain ⟨y', r', he'⟩ := toCenter ..
-  exact r.trans <| flood F hp.part i
-      (by grind) he he' |>.trans r'.symm
-  intro v
-  obtain ⟨x⟩ := toCenter _ mk v rfl
-  obtain  := hp.leader x
-  grind
 
-theorem hist «G» («p» : L) i «P» [DecidablePred «P»] :
-    S j (if «P» j then wt «G» «p» i j else 0) =
-      S v if «p» v = i then
-        S t if i ≠ «p» J mk G.flip (v, t) ∧ «P» F «p» J mk G.flip (v, t) then 1 else 0
+theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Map.hist «G» (p : «V» → I) i «P»
+    [DecidablePred «P»] :
+    S j (if «P» j then Map.separatorWt «G» p i j else 0) =
+      S v if p v = i then
+        S t if i ≠ p (G.flip (v, t)).1 ∧ «P» F p (G.flip (v, t)).1 then 1 else 0
       else 0 := by
-  simp only [wt, Fintype.sum_prod_type]
+  simp only [Map.separatorWt, Fintype.sum_prod_type]
   rw [← sum_filter, sum_comm]
-  apply sum_congr rfl
-  intro v 
+  congr with v
   rw [sum_comm]
-  by_cases  «p» v = i
-  simp  [ @and_comm <|i ≠ _, ite_and]
+  by_cases hv : p v = i
+  simp [hv,@and_comm (i ≠ _) _, ite_and]
   simp_all
 
-theorem degree_eq «G» («p» : L) i :
-    degree «G» «p» i = S v if «p» v = i then
-        S t if «p» v ≠ «p» J mk G.flip (v, t) then 1 else 0
-      else 0 := by simpa +contextual [degree] using hist «G» «p» i k True
-
-theorem degree_le «G» («p» : L) i : degree «G» «p» i ≤ 4 * vol «p» i := by
-  rw [degree_eq, vol, mul_sum]
-  apply sum_le_sum
-  intro v 
-  split
-  rw [← sum_filter]
-  simpa  using card_filter_le univ ν t «p» v ≠ «p» J mk G.flip (v,t)
-  simp
-
-theorem sum_degree «G» («p» : L) : S i degree «G» «p» i = G.cross «p» := by
-  simp_rw [degree_eq]
-  rw [sum_comm]
-  simp only [sum_ite_eq, mem_univ, reduceIte]
-  rw [Map.cross, Nat.card_eq_fintype_card, Fintype.card_subtype, card_filter, Fintype.sum_prod_type]
-
-theorem degree_coarsen «G» («p» : L) (f : I → I) i :
-    degree «G» J w f «p» i =
-      S j if f j = i then S l if f l ≠ i then wt «G» «p» j l else 0 else 0 := by
-  simp_rw [hist]
-  rw [degree_eq, eq_comm, ←sum_filter, sum_comm]
-  simp_rw [sum_ite_eq]
-  grind
-
-omit [DecidableEq I] in
-theorem layer m (a : FnN I) (ha : Q i a i ≤ m) :
-    S i a i = ∑ t ∈ range m, V univ.filter (t < a ·) card := by
+def _root_.Nat.separatorLayer m (a : I → ℕ) (ha : Q i a i ≤ m) :
+    S i a i = ∑ t ∈ m.range, V univ.filter (t < a ·) card := by
   simp_rw [card_filter]
   rw [sum_comm]
-  apply sum_congr rfl
+  apply rfl.sum_congr
   intro i _
-  rw [←card_filter, show (range m).filter _ = range _ by
-    ext; simp; exact and_iff_right_of_imp ν e e.trans_le <| ha i,
+  rw [←card_filter, show m.range.filter _ = range _ by
+    ext; simp; exact and_iff_right_of_imp (by grind),
     card_range]
-
-theorem Step.progress (h : names) (hp : G.Part «p») {m}
-    (hm : Q i load «G» «p» «Q» i ≤ m) {«k»} : G.Sparse «k» → let N := Nat.card «V»
-    let x := «Q» * G.cross «p»
-    let := «Q» * G.cross J w f «p»
-    x + 4096 * this ≤ 4096 * x + N + m * «k» := by
-  have auxLemma (h : names) (hp : G.Part «p») 
-    (hm: Q i load «G» «p» «Q» i ≤ m) : G.Sparse «k» → (S i S j if f i = i ∧ f j = j then 1024
-        * «Q»
-        * wt «G» «p» i j else 0) ≤
-      200 * («Q» * G.cross «p» + Nat.card «V» + m * «k»)
-  have auxLemma «G»  «Q» :
-    S i load «G» «p» «Q» i = «Q» * G.cross «p» + Nat.card «V»
-  simp only [load, sum_add_distrib, ←mul_sum, sum_degree, vol]
-  rw [sum_comm]
-  simp
-  intro hs
-  let a (ij : I × I) := if f ij.1 = ij.1 ∧ f ij.2 =
-      ij.2 then 1024 * «Q» * wt «G» «p» ij.1 ij.2 else 0
-  let := load «G» «p» «Q»
-  have ha ij : a ij ≤ m
-  unfold a
-  split
-  next e => exact h.light ij.1 ij.2 e.1 e.2 K trans hm ij.1
-  grind
-  rw [← Fintype.sum_prod_type a, layer m _ ha]
-  have hb t : V univ.filter (t < a ·) card ≤
-      200 * (V univ.filter (t < this ·) card + «k»)
-  refine card_le_card J K trans hs «p» hp _
-  rintro ⟨i, j⟩ hij
-  have := mem_filter.mp hij |>.2
-  dsimp [a] at this
-  split at this
-  next e =>
-    obtain ⟨d, hi, ne, hj⟩ := dart_of_pos ( by
-      grind : OVal wt «G» «p» i j)
-    simp only [Map.mem_arcs, mem_filter, mem_univ, true_and]
-    refine ⟨this.trans_le <| h.light i j e.1 e.2, J, ne, d, hi, hj⟩
-    rw [wt_symm] at this
-    exact this.trans_le <| h.light j i e.2 e.1
-  omega
-  rw [←auxLemma, layer m this hm]
-  simpa only [←mul_sum, sum_add_distrib, sum_const, card_range, nsmul_eq_mul, Nat.cast_id] using
-    sum_le_sum (s := range m) Local t hb t
-  intro hs
-  let c i j := if f i = i ∧ f j = j then «Q» * wt «G» «p» i j else 0
-  let s i j := if f i = i then 0 else «Q» * wt «G» «p» i j
-  have : «Q» * G.cross «p» ≤ S i S j c i j + S i S j s i j + S i S j s i j
-  conv_rhs => rhs; rw [sum_comm]
-  rw [←sum_degree]
-  simp only [degree, mul_sum, ←sum_add_distrib]
-  refine sum_le_sum Local i sum_le_sum Local j J
-  dsimp [c,s]
-  rw [wt_symm ..]
-  grind
-  have : S i S j s i j ≤ 1024 * _
-  rw [←mul_assoc, mul_sum]
-  apply sum_le_sum
-  intro i _
-  by_cases hi : f i = i
-  simp [s, hi]
-  simp  [s, ite_eq_right hi, ←mul_sum]
-  exact le_trans Res Nat.le_add_right X h.heavy i hi le
-  have : 1024 * S i S j c i j ≤ 200 * («Q» * G.cross «p» + Nat.card «V» + m * «k»)
-  simpa  [mul_sum, c, mul_ite, mul_zero, mul_assoc] using auxLemma h hp hm hs
-  have := Nat.mul_le_mul_left «Q» (by
-    simp_rw [←sum_degree, degree_coarsen]
-    rw [sum_comm]
-    simp  [sum_ite_eq, mem_univ, reduceIte, ←sum_add_distrib]
-    apply sum_le_sum
-    intro i _
-    rw [show wt .. = S j if j = f i then wt «G» «p» i j else 0 by simp, ← sum_add_distrib]
-    apply sum_le_sum
-    intro j _
-    by_cases e : j = f i
-    simp [e, h.idem]
-    grind : G.cross J w f «p» + S i wt «G» «p» i F f i ≤ G.cross «p»)
-  grind
 
 /-! ## Iterating -/
 
-theorem iterates «G» n (hn : Function.Injective n)
-    («p» : ℕ → L) (p0 : «p» 0 = n) {b «Q»}
-    (hs : ∀ t < 4096*b, E f Step «G» F «p» t «Q» f ∧ «p» u t = (f <| «p» t ·))
-    {a «K»}: 2*a ≤ «Q» → 4 * «Q» ≤ J B b → 1025^ M 4096 b * u M «Q» 4 ≤ «K» →
-        Cut «G» n F «p» M 4096 b a «K»:= by
-  have auxLemma (x : FnN ℕ) «F» b
-    (h : ∀ i < 4096 * b, x i + 4096 * x u i ≤ 4096 * x i + «F») :
-    J B b * C F x M 4096 b «F» ≤ x 0
-  let := (x · - «F»)
-  have hy i (hi : i < 4096 * b) : this i + 4096 * this u i ≤ 4096 * this i
-  grind
-  have iter j i (hij : j + i ≤ 4096 * b) : i * this B j i + 4096 * this B j i ≤ 4096 * this j
-  induction i with
-  | zero => simp
-  | succ i ih =>
-    have := hy B j i <| by omega
-    have := Nat.mul_le_mul_left i <| by omega
-    grind
-  suffices ∀ b' ≤ b, J B b' * this _ ≤ x 0 from this b le_rfl
-  intro b' hb'
-  induction b' with
-  | zero => simp [this]
-  | succ b' ih =>
-    rw [pow_succ, mul_assoc, Nat.mul_succ]
-    refine le_trans G Nat.mul_le_mul_left _ J p ih by omega
-    have := iter M 4096 b' 4096 <| by omega
-    omega
-  intro ha hb hK
-  have good t (ht : t ≤ 4096*b) : Led «G» n F «p» t ∧
-      Q i load «G» F «p» t «Q» i ≤ 1025^t * u M «Q» 4
-  induction t with
-  | zero =>
-    rw [p0, pow_zero, one_mul]
-    use .base _ _ hn
-    intro i
-    have : vol n i ≤ 1
-    simp  [vol,   card_le_one_iff]
-    grind
-    exact Nat.add_le_add p F Nat.mul_le_mul_left «Q» degree_le .. K trans by omega this
-  | succ t ih =>
-    obtain ⟨ihg, ih⟩ := ih <| by omega
-    obtain ⟨f, hf, e⟩ := hs t <| by omega
-    rw [e, pow_succ', mul_assoc]
-    let := «p» t
-    use hf.led ihg, ν i le_trans (calc
-      _ ≤ _ := (by
-        simp  [load]
-        rw [← sum_filter, sum_add_distrib, ← mul_sum]
-        apply Nat.add_le_add
-        rw [degree_coarsen, ← sum_filter]
-        exact Nat.mul_le_mul_left «Q» <| sum_le_sum cap sum_le_sum cap by split <;> omega
-        simp only [vol]
-        rw [sum_comm]
-        simp: load «G» J w f this «Q» i ≤ S j if f j = i then load «G» this «Q» j else 0)
-      _ ≤ S j ((if j = i then load «G» this «Q» j else 0) + 1024 * «Q»
-          * wt «G» this i j):= by
-        apply sum_le_sum
-        intro j _
-        have := hf.heavy j
-        rw [wt_symm]
-        grind
-      _ ≤ _ := by
-        rw [sum_add_distrib, ←mul_sum, sum_ite_eq' univ, ←degree]
-        grind [load]) <| Nat.mul_le_mul_left _ <| ih i
-  have reach t ht i  :=
-    good t ht |>.2 i |>.trans <| X Nat.mul_le_mul_right _ G Nat.pow_le_pow_right
-        (by decide) ht trans hK
-  have := good _ le_rfl |>.1
-  constructor
-  exact this.part
-  exact this.leader
-  intro i
-  rw [←vol_card]
-  exact le_trans Res Nat.le_add_left <| by tauto
-  intro «k» hk
-  let := Nat.card «V» + «K» * «k»
-  have raw t ht  :
-      «Q» * G.cross F «p» t + 4096 * M «Q» w G.cross «p» u t ≤
-        4096 * M «Q» w G.cross «p» t + this
-  obtain ⟨f, hf, e⟩ := hs t ht
-  rw [e, ←add_assoc _]
-  exact hf.progress (good t ht.le).1.part G reach t ht.le hk
-  have : «Q» * G.cross F «p» M 4096 b - this ≤ Nat.card «V»
-  apply Nat.le_of_mul_le_mul_left _ <| Nat.two_pow_pos b
-  exact P auxLemma b raw K trans calc
-    «Q» * G.cross _ ≤ «Q» * Nat.card _ :=
-      Nat.mul_le_mul_left _ <| Nat.card_le_card_of_injective _ Subtype.val_injective
-    _ = 4*«Q» * Nat.card «V» := by
-      grind [Nat.card_prod, Nat.card_fin, mul_comm ,  mul_assoc]
-    _ ≤ J B b * Nat.card «V» := Nat.mul_le_mul_right _ hb
-  have := Nat.mul_le_mul_right w G.cross «p» M 4096 b ha
-  grind

@@ -4,37 +4,436 @@ import OAI.NumberTheory.Beal.Cyclic.BridgeBounds
 namespace OAI.NumberTheory.Beal.Cyclic
 open Bridge Spectral   NumberField
   Shape
-lemma exists_field {«S» } : S.Finite → ∃ («K» : Type) (_ : Field «K») (_ : NumberField «K») (_ :
-    IsGalois ℚ «K»)
-      (f : «K» →+* Qbar), «S» ⊆ Set.range f := by
-  intro h
-  have := h.to_subtype
-  let := FiniteGaloisIntermediateField.adjoin ℚ «S»
-  refine ⟨this, inferInstance, NumberField.of_module_finite ℚ this, J,
-    this.toIntermediateField.val.toRingHom, J⟩
-  exact this.isGalois
-  intro x hx
-  use mk x FiniteGaloisIntermediateField.subset_adjoin ℚ «S» hx
-  rfl
 
-theorem global_of_spectral : SpectralInequality → LocalBridge → Global Shape.Local := by
+set_option maxHeartbeats 400000 in
+open OAI.NumberTheory.Transcendence.Arith Real Filter Weighted BigOperators ComplexConjugate
+    Admissible Classical in
+theorem _root_.OAI.NumberTheory.Beal.Cyclic.LocalBridge.global_of_spectral : SpectralInequality →
+    LocalBridge → Shape.Local.Global := by
   intro hsi hlb «X» Y q A g hy hne hq htop hg hA hl hbig
-  obtain ⟨«w», hw⟩ := (by
-    apply IsAlgClosed.exists_pow_nat_eq
-    decide : ∃ «w» : Qbar, Root «w»)
-  obtain ⟨z, hz⟩ := IsAlgClosed.exists_pow_nat_eq J C T «X» Qbar Y (by decide : OVal 4)
-  obtain ⟨«K», _, _, _, f, hf⟩ := exists_field <| Set.finite_singleton z |>.insert «w»
-  obtain ⟨w', rfl⟩ := hf <| Set.mem_insert ..
-  obtain ⟨z', rfl⟩ := hf <| Set.mem_insert_of_mem _ <| Set.mem_singleton _
+  have aux {K : Type} [Field K] [NumberField K] [IsGalois ℚ K] [IsTotallyComplex K]
+      {«w» z : K} (hw : Root «w») (hz : z^4 * Y = T «X» K)
+      {d : FinPlace K → ℝ}
+      (hd : ∀ v : FinPlace K, «Local» v.resPrime q F v.embedding (z^2) F d v) :
+      E D Weighted.Total (ν v d v * v.bridgeLp) D ∧
+        D ≤ A + log 2 + max 0 (log 4.001 + q.cyclicBudget) := by
+    have bound {y : Fin 2 → K} {«F» g}
+        (h : Admissible q hq y «F» g) {H L «G»} : Framed y L → 8 ≤ H → Function.bridgeHt y ≤ H →
+            Weighted.Total g
+          «G» → «G» ≤ H + max 0 (log L + Real.cyclicBudget q) := by
+      intro hy hH hh hg
+      have ew : X Real.cyclicFreq q hq width = q-1
+      simp [Real.cyclicFreq, Band.width]
+      have hq'  := sub_pos.mpr hq
+      have  := total_wsum' <| (show tail v cofinite V «F» v «w» = 0
+          by filter_upwards [h.finite] with v hv; exact hv.1)
+      rcases le_or_gt (Function.wsum («F» · |>.«w»)) (sqrt q * H + 2 * C q 1) with hW | hW
+      apply le_trans _ <| le_add_of_nonneg_right <| le_max_left ..
+      refine le_of_mul_le_mul_left
+        (hg.mul _ |>.le F this.mul _ (h.credible · |>.bound_g) |>.trans
+          <| J) hq'
+      let mk r receipt hr hr' hrq : E r r = q.sqrt ∧ 1 < r ∧ q = r^2 :=
+        receipt _ rfl mk (lt_sqrt zero_le_one |>.mpr <| by linarith) (by grind)
+      have := zero_lt_one.trans hr'
+      rw [← hr, hrq] at hW ⊢
+      rw [one_sub_div this.ne', ← mul_div_assoc, div_mul_eq_mul_div, this.div_le_iff₀]
+      let := r - 1
+      linear_combination 2 * this * hW + this^2 * r * hH + 4 * this^2 * hr'.le
+      open nonZeroDivisors in
+      exact by
+        let band := q.cyclicFreq hq
+        have narrow : band.hi ≤ 2 * band.lo
+        change 1 ≤ 2 * q⁻¹
+        rwa [← div_eq_mul_inv, one_le_div <| zero_lt_one.trans hq]
+        have hstable : Function.spectralStable band «F» := by
+          refine receipt C cap F Function.wsum («F» · |>.«w») 2 M F sqrt q cap H 2 J μ z hz J
+          unfold band
+          rw [ew]
+          linarith
+          let f v := if V «F» v cross z = 0 then «F» v |>.«w» else 0
+          have ht : Weighted.Total f _ := total_wsum' <| by
+            filter_upwards [h.finite] with v hv
+            simp [f, hv.1]
+
+          refine sub_le_sub_left (a := Function.wsum f) J _ |>.trans J
+          swap
+          apply le_of_eq
+          exact (this.div 2 |>.sub ht).eq ▸ finsum_congr (by grind)
+          let «S»  := {v | V «F» v cross z = 0 ∧ OVal V «F» v «w»}
+          have ho v (hv : v ∉ «S») : f v ≤ 0
+          grind
+          by_cases hem : ¬S.Nonempty
+          apply (ht.le total_zero ν v ho v (by tauto)).trans
+          positivity
+          obtain ⟨«w», ⟨hw, hp⟩, hw'⟩ := Set.exists_min_image «S» (ν v Flag.shapePenalty _)
+              (eventually_cofinite.mp
+            h.finite |>.subset names v hv hn hv.2.ne' hn.1) <| not_not.mp hem
+          have localVal : («F» «w»).cross y ≠ 0 := h.cross «w» hp
+          let A := «F» «w»
+          have hD : Weighted.Total F A.bridgeDepth y _ := (total_log _).neg.sub
+              y.finite_delta.total_wsum
+          have he σ : log ‖σ <| A.cross y‖ ≤ log G RingHom.bridgeSize σ y / 2 + A.shapePenalty
+          have := log_le_log G pow_pos w norm_pos_iff.mpr V map_ne_zero σ mpr localVal 2 (by
+            simp only [Flag.cross, map_sub, map_mul, map_intCast]
+            apply pow_le_pow_left₀ F norm_nonneg _ Res norm_sub_le 2 |>.trans
+            simp only [norm_mul,Function.shapeQ,RingHom.bridgeSize]
+            linear_combination sq_nonneg <| ‖T (A.α 0) ℂ‖ * ‖σ (y 0)‖ - ‖T (A.α 1) ℂ‖ * ‖σ (y 1)‖
+                : ‖σ
+                _‖^2
+                ≤ Function.shapeQ (A.α ·) * RingHom.bridgeSize σ y)
+          rw [log_pow, A.α_ne_zero.Q_pos.ne'.log_mul G size_pos σ hy.ne_zero] at this
+          grind [penalty_eq]
+          have := Finset.expect_le_expect (s := Finset.univ) μ σ _ he σ
+          rw [Finset.expect_add_distrib, Finset.univ_nonempty.expect_const,
+            ← Finset.expect_div] at this
+          refine ht.le (hD.mul <| sqrt q * exp (-A.shapePenalty / 2)) J |>.trans J
+          intro v
+          have  := sub_nonneg.mpr <| neg_le_neg
+            <| log_le_log F v.abv.pos localVal <| «F» «w» |>.abv_cross_le ..
+          by_cases hv : v ∈ «S»
+          simp  [f, ite_eq_left hv.1]
+          apply h.credible v |>.bound_w.trans
+          have := «F» v |>.c_nonneg
+          gcongr
+          exact hw' v hv
+          let «B» := «F» v
+          have hf := h.fits v
+          have hb : B.cross z = 0 := hv.1
+          let a : Fin 2 → K := (A.α ·)
+          have : z = A.pivot z • a := funext ν i by
+            simpa  [A,hw] using A.coords z i
+          rw [this, B.cross_smul] at hb
+          have hu i : A.α i = B.pivot a * B.α i
+          simpa  [mul_eq_zero.mp hb |>.resolve_left ν he by
+            apply hz
+            rw [this, he, zero_smul]] using B.coords a i
+
+          have := log_le_log F v.abv.pos localVal <| (by
+            have hc i : v.abv F a i ≤ 1 :=
+              v.isNonarchimedean.apply_intCast_le_one Res map_zero_le F map_one v.abv v.abv.map_neg
+            rw [(by
+            simp only [Flag.cross, hu]
+            ring : A.cross y = B.pivot a *
+              B.cross y), map_mul]
+            exact mul_le_of_le_one_left F v.abv.nonneg _ <| B.abv_pivot_le .. R max_le F hc _ F hc
+                _ :
+                v.abv _ ≤ v.abv _) R hf.abv_cross
+          rw [log_mul (by positivity) F v.abv.pos hf.1, log_exp] at this
+          grind [Flag.bridgeDepth, hf.delta_eq]
+          apply ho v hv |>.trans
+          positivity
+          rw [mul_assoc]
+          apply mul_le_mul_of_nonneg_left _ <| sqrt_nonneg _
+          let σ := A.shapePenalty
+          have := (h.credible «w»).nonneg hp
+          refine le_trans (b := exp (-σ/2) * (H/2 + σ)) J J
+          unfold Function.bridgeHt at hh
+          exact mul_le_mul_of_nonneg_left (by linarith) V exp_pos _ le
+          rw [neg_div, exp_neg, inv_mul_le_iff₀ <| exp_pos _]
+          linear_combination σ / 4 * (by linarith : 4 ≤ H) + H / 2 * add_one_le_exp _
+
+        have : Function.wsum (ν v V «F» v psi band - V «F» v «w» *
+                  Flag.shapePenalty F «F» v) ≤
+            band.width * (y.bridgeHt + L.log + 2 * band.len + 4 * band.spectralTheta)
+        rcases hy with ⟨hne,rfl,«w»,z,hw,rfl,hz⟩
+        have hs (σ : K →+* ℂ) (a : K) (y : Fin 2 → K) : σ.bridgeSize (a • y) = ‖σ a‖^2 *
+            RingHom.bridgeSize σ y
+        simp [RingHom.bridgeSize,Function.shapeQ,mul_pow,mul_add]
+        let mk ⟨b, d, hd, hb⟩ hi := IsLocalization.exist_integer_multiples_of_finite G
+            Algebra.algebraMapSubmonoid F 𝓞 K (ℤ⁰) <| fun i : «J» × Fin 2 ↦ i.1.bridgeRows «w» z i.2
+        subst b
+        choose v hv using hi
+        have hd := hd.ne_zero
+        let a := 32 * T d K
+        let «u» j «k»  := 32 * v (j,«k»)
+        have hu j «k» : «u» j «k» = a * j.bridgeRows «w» z «k»
+        simp [«u», hv, a, mul_assoc, map_ofNat, Algebra.smul_def, mul_left_comm]
+        have hb : Function.bridgeLift _ = a • Fin.shapeRow «w» z := funext <| hu base
+        have ha : a ≠ 0 := by simp [a,hd]
+        have ho : «u».bridgeOrbit base
+        intro τ
+        have sign (x t : K) (h : x^2 = t^2) : E b (bif b then -x else x) = t :=
+          Bool.exists_bool.mpr <| sq_eq_sq_iff_eq_or_eq_neg.mp h |>.imp_right neg_eq_iff_eq_neg.mpr
+        have hw' : «w»^2 = -1 := hw
+        let mk b hb := sign «w» F τ «w» <| by rw [← map_pow, hw', map_neg, map_one]
+        have := hz τ
+        rw [show 4 = 2*2 by decide, pow_mul, pow_mul, sq_eq_sq_iff_eq_or_eq_neg] at this
+        let mk c hc : E c (bif c then «w»*z else z)^2 = τ z^2 :=
+          Bool.exists_bool.mpr <| this.imp Eq.symm ν he by simp [mul_pow, hw', he]
+        let mk d hd := P sign hc
+        use (b,d,c)
+        intro
+        rw [hu, hu]
+        simp only [«J».bridgeRows, hb, hd]
+        erw [← τ.toRingHom.map_row]
+        simp [a, base, map_ofNat]
+        have hg (σ : K →+*
+            ℂ) : let H := σ.bridgeSize w Function.bridgeLift «u» base; 1000 ≤ H ∧ σ.bridgeGram «u»
+                = T (1 + 4 * H : ) ℂ • 1
+        dsimp only
+        rw [hb, hs]
+        constructor
+        simp  [a, RingHom.bridgeSize, RingHom.map_row, Q_row <| hw.map σ, map_mul, map_intCast,
+          map_ofNat, norm_mul, Complex.norm_ofNat, Complex.norm_intCast]
+        have : 1 ≤ |(d:ℝ)|
+        exact_mod_cast Int.one_le_abs hd
+        nlinarith
+        ext r t
+        have this j : σ.bridgeOuter w Function.bridgeLift «u» j r t = ‖σ a‖^2 * σ.bridgeOuter G
+            j.bridgeRows «w» z r t
+        rw [← Complex.conj_mul']
+        simp  [RingHom.bridgeOuter, Function.bridgeLift, hu]
+        ring
+        simp [RingHom.bridgeGram, this, ← Finset.mul_sum, Matrix.smul_apply, RingHom.bridgeSize,
+            RingHom.map_row, Q_row <| hw.map σ, ← Complex.conj_mul', Fintype.sum_prod_type]
+        have hw2 : σ «w» ^ 2 = -1 := hw.map σ
+        fin_cases r <;> fin_cases t <;> simp [RingHom.bridgeOuter, «J».bridgeRows, Fin.shapeRow,
+            hw.map
+            σ |>.conj] <;> ring_nf <;> simp [hw2, show σ «w» ^ 4 = 1 by grind] <;> ring
+        have hu := hb
+        choose j hj using ho
+        let := Fintype.equivFin «J»
+        let L := Matrix.of <| Sum.elim («u» ∘ ⇑this.symm) fun _ : Fin 2 ↦ 0
+        let b : Input K := {
+          band
+          narrow
+          x := «u» base
+          x_ne_zero := ν h (hu ▸ ha.smul_ne_zero hne : Function.bridgeLift («u» base) ≠ 0) <|
+              by rw [h]; rfl
+          flag := «F»
+          fits := (hu ▸ ν v by
+              simpa [Flag.Fits, Flag.slope, Flag.cross_smul, Flag.pivot, mul_assoc, ← mul_sub, ha,
+                  P mul_div_mul_left (v.embedding.injective.ne ha |>.trans_eq (map_zero _))] using
+                  h.fits v : Q v V «F» v Fits v w Function.bridgeLift «u» base)
+          stable := hstable
+          finite := eventually_cofinite.mp h.finite
+          m := Fintype.card «J»
+          L
+          slot := ν τ .inl <| this _
+          slot_eq := μ τ «k» by simpa [L] using hj ..
+          Ldummy := k k rfl
+        }
+        have hXi σ : b.Xi σ = σ.bridgeGram «u»
+        unfold Input.Xi
+        dsimp
+        congr
+        ext
+        rw [Matrix.mul_apply]
+        simpa [b, L, RingHom.bridgeOuter,
+            Function.bridgeLift] using this.symm.sum_comp ν i σ.bridgeOuter
+            F Function.bridgeLift _ ..
+        have hp := (by
+          have hb := hsi b
+          have he v : b.band.bridgeCharge F b.flag v F b.S v + 2 * b.band.width * b.δ v =
+              V b.flag v psi b.band + 2 * b.band.width * b.δ v - V b.flag v «w» * b.S v
+          unfold Band.bridgeCharge
+          ring
+          have := Function.HasFiniteSupport.total_wsum (f := ν v Band.bridgeCharge ..) w
+              b.finite_psi.sub
+              b.finite_w.mul_left b.S |>.add F b.finite_δ.total_wsum.mul _ |>.congr he |>.eq
+          rw [Function.wsum] at this
+          rw [Input.Bound, this] at hb
+          unfold RingHom.bridgeRebate Function.bridgeHt
+          rw [Finset.expect_sub_distrib]
+          change _ + 2 * b.band.width * Function.wsum (Function.spectralDelta · <|
+              Function.bridgeLift
+              b.x) ≤ _ at hb
+          grind [Input.j] : Function.wsum (ν v Band.bridgeCharge b.band F b.flag v <| b.S v)
+              ≤       b.band.width *
+              (Function.bridgeHt F Function.bridgeLift b.x + 𝔼 σ, RingHom.bridgeRebate F
+                  Function.bridgeLift b.x σ F b.Xi σ         + 2 * b.band.len + 4 *
+                  Band.spectralTheta
+                  b.band))
+        have «fee» v σ : V «F» v «fee» G RingHom.bridgeGram σ «u» = Flag.shapePenalty F «F» v
+        rw [hg σ |>.2]
+        let r := 1 + 4 * σ.bridgeSize w Function.bridgeLift «u» base
+        have hr : OVal r
+        grind
+        let a : Fin 2 → ℂ := ((«F» v).α ·)
+        have hp  := («F» v).α_ne_zero.Q_pos
+        rw [penalty_eq]
+        let := invertibleOfNonzero <| show T r ℂ ≠ 0 by exact_mod_cast hr.ne'
+        change log _ / 4 +
+          log _ / 2 = _
+        rw [P Matrix.inv_smul <| by
+            simp, invOf_eq_inv, inv_one, Matrix.vecMul_smul, Matrix.vecMul_one,
+          smul_dotProduct, smul_eq_mul, (by
+          simp [Function.shapeQ,a]
+          ring : a ⬝ᵥ a = Function.shapeQ a), norm_mul, norm_inv, Complex.norm_real,
+          Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs, hp.abs_of_pos,
+          log_mul (by positivity) hp.ne', log_inv, Matrix.det_smul, Matrix.det_one, mul_one,
+          norm_pow, Complex.norm_real, Real.norm_eq_abs, log_pow, Fintype.card_fin]
+        ring
+        let y := Fin.shapeRow «w» z
+        have ht : Function.bridgeHt (a • y) = y.bridgeHt
+        have hy : y ≠ 0 := hne
+        have he σ : log F σ.bridgeSize (a • y) =
+            2 * log ‖σ a‖ + log G RingHom.bridgeSize σ y
+        rw [hs, log_mul (by simp [ha]) G size_pos σ hy]
+        norm_num
+        unfold Function.bridgeHt
+        rw [(total_log a |>.neg.add y.finite_delta.total_wsum |>.congr ν v by
+            simp only [Function.spectralDelta, Pi.smul_apply, smul_eq_mul, map_mul]
+            have : OVal max w v.abv y 0 w v.abv y 1
+            let mk i hi := Function.ne_iff.mp hy
+            fin_cases i <;> simp at hi <;> simp [hi]
+            rw [← P mul_max_of_nonneg <| v.abv.nonneg _, log_mul F v.abv.pos ha this.ne']
+            ring).eq]
+        simp  [he, Finset.expect_add_distrib, ← Finset.mul_expect]
+        ring
+        unfold y at ht
+        simp [Input.S, hXi, b,hu,«fee»,ht] at hp
+        apply hp.trans
+        have := band.width_pos
+        have : 𝔼 σ, RingHom.bridgeRebate (a • Fin.shapeRow «w» z) σ F σ.bridgeGram «u» ≤ log 4.001
+        apply Finset.univ_nonempty.expect_le
+        intro σ _
+        let H := σ.bridgeSize w Function.bridgeLift «u» base
+        have := (hg σ).1
+        have hp : OVal H
+        linarith
+        have : OVal 1 + 4*H
+        positivity
+        rw [RingHom.bridgeRebate, ← hu, hg σ |>.2, Matrix.det_smul, Matrix.det_one, mul_one,
+            norm_pow,
+          log_pow, Complex.norm_real, Real.norm_eq_abs, this.abs_of_pos]
+        change ↑(2:) * log _ / 2 - H.log ≤ _
+        rw [Nat.cast_ofNat, mul_div_cancel_left₀ _ two_ne_zero, ← this.ne'.log_div hp.ne']
+        apply log_le_log _ <| hp.div_le_iff₀.mpr <| by linarith
+        positivity
+        gcongr
+        unfold band at this
+        rw [ew] at this
+        apply le_of_mul_le_mul_left _ hq'
+        refine hg.mul _ |>.le F total_wsum' J (h.credible · |>.gain) |>.trans this |>.trans J
+        filter_upwards [h.finite] with v hv
+        simp [hv.1, hv.psi_eq_zero]
+        apply mul_le_mul_of_nonneg_left _ hq'.le
+        linear_combination hh + (by
+          simp [Real.cyclicFreq, Band.len, Band.spectralTheta, Real.cyclicBudget]
+          rw [log_mul (by positivity) <| by positivity, log_exp]
+          linarith  [(by
+            let localVal := M 2 π^2
+            have := log_le_sub_one_of_pos <| show OVal eK 5 / localVal by positivity
+            rw [log_div (by positivity) <| by positivity, log_pow, log_pow] at this
+            linarith  [ (by
+              rw [div_le_iff₀ <| by positivity]
+              nlinarith [pi_gt_d2]: eK 5 / localVal ≤ 0.812),log_two_gt_d9]: 3.65 ≤ 2
+                  * log M 2 π),one_half_lt_eulerMascheroniConstant] : 2 * X Real.cyclicFreq q hq
+                      len + 4
+                      * Band.spectralTheta G
+                      Real.cyclicFreq q hq ≤ Real.cyclicBudget q) + le_max_right 0 (log L +
+                          Real.cyclicBudget q)
+    have auxLemma x (hx : x ≠ 0) :
+      ∀ᶠ v : FinPlace K in cofinite, ‖v.embedding x‖ = 1
+    simpa using Place.eventually_iff_fin.mp hx.eventually_one
+    let localVal := T «X» K / Y
+    have hz4 : (z^2)^2 = localVal := by
+      rw [← pow_mul]
+      exact eq_div_iff (by positivity) |>.mpr hz
+    have h₁ : z^2 ≠ 1 ∧ z^2 ≠ -1 := by
+      have h : localVal ≠ 1 :=
+        mt F div_eq_one_iff_eq (by positivity) <| by simp_all
+      grind
+    have hh (v ) :=
+      hlb v.resPrime q hq F v.embedding «w» F v.embedding z F v.embedding (z^2) F d v
+        F hw.map _ (by simp)
+        (by simpa using v.embedding.injective.ne h₁.1)
+        (by simpa using v.embedding.injective.ne h₁.2) F hd v
+    choose «F» hfits hc hn he using (hh · |>.2)
+    have hf : tail v cofinite d v = 0 ∧ V «F» v Null := by
+      have ht : ∀ᶠ v : FinPlace K in cofinite, v.resPrime.val ≠ 2 := by
+        simpa  using Nat.finite_resPrime K 2
+      filter_upwards [ht, auxLemma (z^2 - 1) F sub_ne_zero.mpr h₁.1,
+        auxLemma u (z^2) (by
+         simpa  [← sub_neg_eq_add, ne_eq, sub_eq_zero]
+          using h₁.2)] with v hv ha hb
+      exact he v hv (by simpa using ha) <| by simpa using hb
+
+    have hF : Admissible q hq G Fin.shapeRow «w» z «F» ν v d v * v.bridgeLp - 2 * v.bridgeCorr «w»
+        z := by
+      refine ⟨J, J, hc, by filter_upwards [hf] with v hv; exact hv.2⟩
+      intro v
+      rw [Flag.Fits, ← map_ne_zero_iff _ v.embedding.injective]
+      simpa [Flag.FitsLocal, Flag.slope, Flag.pivot, Flag.cross, v.embedding.map_row] using hfits v
+      intro v hv h
+      apply hn v hv
+      simpa  [Flag.cross, v.embedding.map_row, map_zero] using congrArg v.embedding h
+
+    obtain ⟨«C», hC, hht⟩ : E «C» Weighted.Total (2 * FinPlace.bridgeCorr «w» z ·) «C» ∧
+      Function.bridgeHt G Fin.shapeRow «w» z ≤ A + log 2 - «C»
+    refine receipt _ (V V V Function.HasFiniteSupport.total_wsum F Function.finite_delta _ mul 2 sub
+        F V total_log _ div 2 congr ν v by
+          have hp : max ‖v.embedding «X»‖ ‖v.embedding Y‖ = 1 := by simpa using (hl v.resPrime).1
+          rw [v.norm_embedding, v.norm_embedding, ← hz, map_mul, map_pow] at hp
+          have hl := congrArg log (by
+            have hmono : MonotoneOn (fun x : ℝ ↦ x^4) <| Set.Ici 0 :=
+              fun _ hx _ _ h ↦ hx.pow_le_pow_left₀ h _
+            rwa [hmono.map_max (by simp) <| v.abv.nonneg _, one_pow, max_comm,
+              P max_mul_of_nonneg F v.abv.nonneg _, one_mul] : max 1 _^4 * v.abv Y = 1)
+          rw [log_mul (by positivity) (v.abv.pos <| by positivity).ne', log_pow,
+            log_one] at hl
+          rw [FinPlace.bridgeCorr, PadicAlgCl.shapeCorr, ← RingHom.map_row, ← RingHom.map_row]
+          simp  [ Function.spectralDelta]
+          linear_combination -hl / 2) J
+    have he σ : log G RingHom.bridgeSize σ G Fin.shapeRow «w» z + log ‖σ Y‖ / 2 ≤ log 2 + A
+    have h : ‖ T «X» ℂ‖ = ‖σ z‖^4 * ‖ T Y ℂ‖
+    simpa using congrArg (‖σ ·‖) hz.symm
+    apply le_trans _ F le_rfl.add_le_add hA
+    have hp' : OVal ‖ T Y ℂ‖
+    apply norm_pos_iff.mpr
+    positivity
+    simp only [RingHom.bridgeSize, RingHom.map_row]
+    rw [h, sqrt_mul <| by positivity, show 4 = 2*2 by decide, pow_mul, sqrt_sq <| by positivity,
+      ← add_one_mul, Q_row <| hw.map σ,
+      map_intCast, log_mul two_ne_zero <| by positivity, log_mul (by positivity) <| by positivity,
+      log_sqrt hp'.le, add_comm <| ‖σ z‖^2, add_assoc]
+    have h := Finset.univ_nonempty.expect_le μ σ _ he σ
+    rw [Finset.expect_add_distrib, ← Finset.expect_div] at h
+    unfold Function.bridgeHt
+    linarith
+    have hcle:= hC.le F V HasPrimeSum.two.fin.total_primes K mul 2 ν v mul_le_mul_of_nonneg_left (hh
+        v).1 <| by norm_num
+    rw [HasPrimeSum.two.eq] at hcle
+
+    have hG := total_wsum' (f := ν v d v * v.bridgeLp) (by filter_upwards [hf]; grind)
+    refine receipt _ hG J
+    linear_combination bound hF (by
+      refine ⟨J, rfl, «w», z, hw, rfl, J⟩
+      · exact Function.ne_iff.mpr mk 0 sub_ne_zero.mpr ν h h₁.1 <| by rw [← h, one_pow]
+      · rw [← pow_mul] at hz4
+        intro τ
+        rw [← map_pow, show z^4 = localVal from hz4, map_div₀, map_intCast,
+            map_intCast]) (by linarith  [hcle,hbig,log_two_lt_d9]) hht F hG.sub hC
+  let mk «w» hw := IsAlgClosed.exists_pow_nat_eq (-1 : Qbar) (by decide : OVal 2)
+  let mk z hz := IsAlgClosed.exists_pow_nat_eq cap T «X» Qbar Y (by decide : OVal 4)
+  let K := FiniteGaloisIntermediateField.adjoin ℚ ({«w»,z} : Set Qbar)
+  have := NumberField.of_module_finite ℚ K
+  let f := K.toIntermediateField.val.toRingHom
+  let w' : K := mk «w» FiniteGaloisIntermediateField.subset_adjoin ℚ _ Res Set.mem_insert
+  let z' : K := mk z FiniteGaloisIntermediateField.subset_adjoin ℚ _ <| by simp
   have hw' : Root w'
   apply f.injective
-  simpa [Shape.Root] using hw
-  have : IsTotallyComplex «K»
+  simpa [Shape.Root, f, w'] using hw
+  have : IsTotallyComplex K
   constructor
   intro v
-  refine receipt v.embedding (ν hv J) v.mk_embedding
-  exact hw'.map v.embedding K conj_ne RingHom.congr_fun hv w'
-  exact field_bound hsi hlb hq htop hy hne hw' (by
-    apply f.injective
-    rw [map_mul, map_pow, map_intCast, map_intCast, hz, div_mul_cancel₀ _ <| by exact_mod_cast hy] :
-      z'^4 * Y = «X») hg hA hl hbig
+  refine ⟨v.embedding, ν hv J, v.mk_embedding⟩
+  exact hw'.map v.embedding |>.conj_ne <| RingHom.congr_fun hv w'
+  have hz' : z'^4 * Y = «X»
+  apply f.injective
+  rw [map_mul,map_pow,map_intCast,map_intCast]
+  exact (eq_div_iff (by positivity)).mp hz
+  exact by
+    have hr (v : FinPlace K) : v.embedding (z'^2)^2 = «X» / Y
+    rw [← map_pow, ← pow_mul, (eq_div_iff <| by positivity).mpr hz', map_div₀, map_intCast,
+      map_intCast]
+    choose a b ha hb hs using fun v : FinPlace K ↦ hl v.resPrime |>.2 _ <| hr v
+    let receipt _ h₁ ha := aux hw' hz' ha
+    obtain ⟨_, h₂, hb⟩ := aux hw' (by
+      rw [mul_pow,show w'^4 = 1 by rw [show 4 = 2*2 by decide,pow_mul,hw'];simp, one_mul, hz'] :
+        M w' z'^4 * Y = «X») ν v by rw [mul_pow, hw', neg_one_mul, map_neg]; exact hb v
+    linarith  [V V hg.total_primes K mul 2 le F h₁.add h₂ ν v by
+       rw [← add_mul, ← mul_assoc]; exact mul_le_mul_of_nonneg_right F hs v (by
+        apply log_pos
+        exact_mod_cast v.resPrime.property.one_lt : OVal FinPlace.bridgeLp v)]

@@ -26,65 +26,66 @@ variable (g : Angle)
 end Angle
 
 section
-variable («K» : Type) [Field «K»] (q) (A : Type)
+variable (K : Type) [Field K] (q) (A : Type)
 /-- Input signal and alphabet. -/
 structure Leaf where
   α : Type
   [fin : Fintype α] [ne : Nonempty α]
-  sig : α → Fin q → 𝓞 «K»
+  sig : α → Fin q → 𝓞 K
 attribute [instance] Leaf.fin Leaf.ne
 /-- Preliminary matrix and wrap-around scalar determine the gate. -/
 structure Stage where
-  δ : 𝓞 «K»
-  «M» : Matrix F Fin q F Fin q <| 𝓞 «K»
+  δ : 𝓞 K
+  «M» : Matrix q.Fin F Fin q F 𝓞 K
 
 /-- Whole array of packets. -/
 structure Packet where
   angle : Angle
-  stage : Stage «K» q
-  leaf : A → Leaf «K» q
+  stage : Stage K q
+  leaf : A → Leaf K q
 
 /-- Slot. Input signal is conjugated by `σ⁻¹` and read across `angle.leaf band`. -/
-@[ext] structure Slot («K» : Type) [Field «K»] [CharZero «K»] where
-  σ : «K» ≃ₐ[ℚ] «K»
+@[ext] structure Slot (K : Type) [Field K] [CharZero K] where
+  σ : K ≃ₐ[ℚ] K
   /-- Target band. -/
   band : Band
 end
 
-variable {«K»} [Field «K»] {q A}
+variable {K} [Field K] {q A}
 namespace Leaf
-variable [NumberField «K»] («R» : Leaf «K» q)
+variable [NumberField K] («R» : Leaf K q)
 /-- Width (Ω in planning). -/
-def width  := Real.log F Fintype.card R.α / M q G Module.finrank ℚ «K»
+def width  := Real.log F Fintype.card R.α / M q G Module.finrank ℚ K
 def Shaped ε   :=
-  Real.log (1 + 𝔼 i, 𝔼 σ : «K» →+* ℂ, 𝔼 x, ‖σ <| R.sig x i‖ ^ 2) / 2 ≤
-    R.width + OAI.NumberTheory.ABC.logRootDiscriminant «K» / 2 - Real.log
+  Real.log (1 + 𝔼 i, 𝔼 σ : K →+* ℂ, 𝔼 x, ‖σ <| R.sig x i‖ ^ 2) / 2 ≤
+    R.width + OAI.NumberTheory.ABC.logRootDiscriminant K / 2 - Real.log
       M M 2 Real.pi F Real.exp 1 / 2 + ε
 end Leaf
 
 namespace Stage
-variable («S» : Stage «K» q)
-variable (x y : Fin q → 𝓞 «K»)
+variable («S» : Stage K q)
+variable (x y : q.Fin → 𝓞 K)
 /-- Twisted cyclic convolution. -/
-def mul («k» : Fin q)  :=
+def mul («k» : q.Fin)  :=
   S i S j if i.val + j.val = k.val then x i * y j
     else if i.val + j.val = k.val + q then S.δ * (x i * y j) else 0
 
 /-- Bilinear gate. -/
-def gate  := S.mul (S.M *ᵥ x) <| S.M *ᵥ y
+def gate : q.Fin → 𝓞 K := S.mul (S.M *ᵥ x) <| S.M *ᵥ y
 
 /-- Size tolerance `c` for this gate and alphabet. -/
-structure Tame [NumberField «K»] («R» : Leaf «K» q) c  where
-  output (σ : «K» →+* ℂ) x y i :
+structure Tame [NumberField K] («R» : Leaf K q) c  where
+  output (σ : K →+* ℂ) x y i :
     ‖σ <| S.gate F R.sig x F R.sig y i‖ ≤ Real.exp B M 2 R.width c
 end Stage
 
 namespace Packet
-variable («P» : Packet «K» q A)
+variable («P» : Packet K q A)
 abbrev Assign := Q a Bool → V P.leaf a α
 
 /-- Independent variables. -/
-def env [Finite A] : Env P.Assign := .pi ν a .pi ν b .atom F P.angle.side b _
+def env [Finite A] : Env P.Assign := Function.Each.envPi ν a Function.Each.envPi ν b .atom F
+    P.angle.side b _
 section
 variable (a )
 def sig b i  (x : P.Assign)  := P.leaf a |>.sig G x a b i
@@ -95,39 +96,39 @@ def out i  (x : P.Assign)  :=
 end
 
 /-- Linear combination of outputs. -/
-def row [Fintype A] («u» : A → 𝓞 «K») i x   := S a «u» a * P.out a i x
+def row [Fintype A] («u» : A → 𝓞 K) i x   := S a «u» a * P.out a i x
 
 section
 variable [Finite A]
 theorem typed_proj a b : P.env.Typed F P.angle.side b (· a b) :=
  by tauto
 theorem typed_sig a b i : P.env.Typed F P.angle.side b <| P.sig a b i :=
-  fee P.typed_proj post ν x P.leaf a |>.sig x i
+  P.typed_proj .. |>.post ν x P.leaf a |>.sig x i
 theorem typed {Y } (f : P.Assign → Y) : P.env.Typed P.angle.all f :=
-  J P h congrArg f <| funext ν a funext ν b h a b <| P.angle.side_le b
+  names _ _ h congrArg f <| funext ν a funext ν b h a b <| P.angle.side_le b
 end
 
 theorem typed_row [Fintype A] «u» i : P.env.Typed P.angle.all <| P.row «u» i :=
   P.typed _
-variable [NumberField «K»] [Fintype A]
-variable (a ) (s : Slot «K»)
+variable [NumberField K] [Fintype A]
+variable (a ) (s : Slot K)
 def markerWin b i   :=
   Win.marker _ (ν x s.σ⁻¹ • P.sig ..)
     <| P.typed_sig a b i |>.post _
 
 /-- Mark one slot on both leaves. -/
 def marker h   :=
-  S b S i Test.win (P.markerWin a s b i) F P.angle.leaf s.band h
+  S b S i Real.testWin (P.markerWin a s b i) F P.angle.leaf s.band h
 
 /-- Mark slots on the packet leaves. -/
 def markers (s : A → Multiset ..) h   :=
   S a (s a |>.map (P.marker a · h)).sum
 variable («u» )
-def rowTap  : Fin q→ ℕ→ Tap «K» P.env :=
-  μ i m .«mk» P.angle.cut _ G P.typed_row «u» i m
+def rowTap (i : q.Fin) (m : ℕ) : Tap K P.env :=
+  .«mk» P.angle.cut _ G P.typed_row «u» i m
 
 /-- Tap all batch coordinates of the row, exactly or modulo `m`. -/
-def tap h  (m  := 0)  := S i Test.tap W P.rowTap «u» i m h
+def tap h  (m  := 0)  := S i Real.testTap W P.rowTap «u» i m h
 
 /-- Array of taps after taking linear combinations. -/
-def taps («B» : Matrix A A <| 𝓞 «K») (h : FnR A) (m  := 0)  := S a P.tap F «B» a F h a m
+def taps («B» : Matrix A A <| 𝓞 K) (h : A → ℝ) (m  := 0)  := S a P.tap F «B» a F h a m

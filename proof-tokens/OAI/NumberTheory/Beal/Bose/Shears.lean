@@ -9,15 +9,15 @@ noncomputable section
 
 namespace OAI.NumberTheory.Beal.LocalModel
 open Cone ProbeCalculus Profile
-variable {«B»} [Field «B»] [CharZero «B»] {«p»}
-  (L : LocalModel «B» «p»)
+variable {«B»} [Field «B»] [CharZero «B»] {p}
+  (L : LocalModel «B» p)
 /-- Inner laboratory series. -/
-abbrev series : Series <| U «B» := ⟨k L.lab⟩
+abbrev series : Series <| U «B» := ⟨L.lab⟩
 variable («S» : Shape)
 /-- Leg of weighted power queries, for a state in arena coordinates. -/
 def powerLeg {«X» } [Finite «X»] («u» : «B») (x : S.D → «X» → «B»)  :=
-  letI := Fintype.ofFinite 
-  S d Leg.power L.lab («u» ^ S.w d * x d ·)
+  letI := Fintype.ofFinite S.D
+  S d L.lab.legPower («u» ^ S.w d * x d ·)
 
 /-- Chosen power leg for the query device. -/
 def queryLeg s  i  :=
@@ -25,300 +25,280 @@ def queryLeg s  i  :=
 
 /-- The device also includes the tap at floor `a`. -/
 def queryBody a c s  i  :=
-  Body.tap L.lab a id + (L.queryLeg «S» s i).atSite c
+  L.lab.bodyTap a id + (L.queryLeg «S» s i).atSite c
 
 /-- Query from `a` to `c`. Use with `0 ≤ s`. -/
-def query I «S» a c s   := Probe.ofBody L.series I <| L.queryBody «S» a c s
+def query I «S» a c s   := L.series.probeOfBody I <| L.queryBody «S» a c s
 theorem query_def I «S» a c s :
-    L.query I «S» a c s = Probe.ofBody L.series I (L.queryBody «S» a c s) := rfl
+    L.query I «S» a c s = L.series.probeOfBody I (L.queryBody «S» a c s) := rfl
 
 /-- Scalar query. -/
 abbrev ask I : Plane → Plane → ℝ → Probe L.series I L.R := L.query I .id
 
 /-- Scalar capacity along a vertical line (for positive score). -/
-def pot I h s   := Asymptotic.st <| L.ask I 0 F up h s |>.«cap» 0
+def pot I h s   := Asymptotic.st <| L.ask I 0 F Real.coneUp h s |>.«cap» 0
 end OAI.NumberTheory.Beal.LocalModel
 
 namespace OAI.NumberTheory.Beal.LocalModel.BoseImpl
 open Cone ProbeCalculus Profile Filter
-variable {«B»} [Field «B»] [CharZero «B»] {«p»}
+variable {«B»} [Field «B»] [CharZero «B»] {p}
 section
-variable {L : LocalModel «B» «p»} {i «u» v «E» «F»} [Finite «E»]
+variable {L : LocalModel «B» p} {i «u» v «E» «F»} [Finite «E»]
   («S» «T»  : Shape)
 /-- Chosen lift coordinatewise. -/
-def select (x : S.X <| L.R i) : S.X <| L.S i :=
+def _root_.OAI.NumberTheory.Beal.Profile.Shape.select (x : S.X <| L.R i) : S.X <| L.S i :=
   S.coord.symm (⟨L.lift i <| S.coord x ·, L.lift_mem _⟩)
-theorem coord_select x d :
-    X S.coord G select «S» x d val = L.lift i G S.coord x d := by simp [select]
-@[simp] theorem π_select x : S.map F L.π i G select «S» x = x := by
+-- 21
+@[simp] theorem π_select x : S.map F L.π i F «S».select x = x := by
   apply S.ext
   intro
-  rw [S.coord_map, ← red_coe, coord_select, red_lift]
+  simp [← red_coe, Shape.select]
 
 /-- Scaled observation, one coordinate. -/
-def obs «u»  (x : S.X <| L.S i) d   := «u» ^ S.w d * X S.coord x d val
-local notation "names" => L.av «u» ≤ 1
-theorem int_obs (hu : names) (x : S.X <| L.S i) d : L.av (obs «S» «u» x d) ≤ 1 :=
+def _root_.OAI.NumberTheory.Beal.Profile.Shape.obs «u»  (x : S.X <| L.S i) d   := «u» ^ S.w d * X
+    S.coord x d val
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.int_obs (hu : L.av «u» ≤ 1) (x : S.X <| L.S i) d
+    : L.av W «S».obs «u» x d ≤ 1 :=
   L.int.mul_mem G L.int.pow_mem hu _ <| L.av_le_one_of_mem X S.coord x d property
 
-local notation "L" => «E» → S.X F L.S i
 /-- Power leg of chosen lifts. -/
-def weighted «u»  (x : L)  :=
+def _root_.OAI.NumberTheory.Beal.Profile.Shape.weighted «u»  (x : «E» → S.X F L.S i)  :=
   L.powerLeg «S» «u» μ d e S.coord F x e d |>.val
-theorem weighted_eq [Fintype S.D] «u» (x : L) :
-    weighted «S» «u» x = S d Leg.power L.lab ν e obs «S» «u» F x e d := by
+theorem weighted_eq [Fintype S.D] «u» (x : «E» → S.X F L.S i) :
+    «S».weighted «u» x = S d L.lab.legPower ν e «S».obs «u» F x e d := by
   cases Subsingleton.elim T inferInstance F Fintype S.D <| Fintype.ofFinite S.D
   rfl
 
-theorem queryLeg_eq («L» : LocalModel «B» «p») s i :
-    L.queryLeg «S» s i = weighted «S» F L.lab.scl s F select «S» := by
-  unfold weighted queryLeg
-  simp_rw [coord_select]
+-- 26
+theorem queryLeg_eq (L : LocalModel «B» p) s i :
+    L.queryLeg «S» s i = «S».weighted F L.lab.scl s «S».select := by
+  unfold Shape.weighted queryLeg
+  simp [Shape.select]
 
 theorem weighted_id «u» (x : «E» → L.S i) :
-    weighted Shape.id «u» x = Leg.power L.lab ν e «u» * V x e val := by
-  simp [weighted_eq, obs]
+    Shape.id.weighted «u» x = L.lab.legPower ν e «u» * F x e := by
+  rw [weighted_eq]
+  simp [ Shape.obs]
 
 local instance  : Fintype S.D := Fintype.ofFinite S.D
-theorem closed_weighted «u» (x : L) : weighted «S» «u» x |>.Closed := by
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.closed_weighted «u» (x : «E» → S.X F L.S i) : X
+    «S».weighted «u» x Closed := by
   simp_all [weighted_eq, Leg.Closed.sum]
 
-theorem comap_weighted [Finite «F»] (hu : names) (x : L) (f : «F» → «E») :
-    (weighted «S» «u» x).comap f = weighted «S» «u» J W x f := by
-  apply map_sum (AddMonoidHom.mk ⟨J F Leg.comap f, Leg.comap_zero f⟩
-    cap Leg.comap_add ..) ..|>.trans
-  exact Finset.sum_congr rfl cap Leg.comap_power (k int_obs «S» hu ..) f
-
-theorem weighted_mono (hv : L.av v ≤ 1) (huv : L.av «u» ≤ L.av v) (x : L) :
-    weighted «S» «u» x ≤ weighted «S» v x := by
+-- 31
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.weighted_mono (hv : L.av v ≤ 1) (huv : L.av «u»
+    ≤ L.av v) (x : «E» → S.X F L.S i) :
+    «S».weighted «u» x ≤ «S».weighted v x := by
   apply Finset.sum_le_sum
   intro d _
-  apply Leg.power_smul_le     _ ν e int_obs «S» hv ..
+  apply PriceModel.closed_power .. |>.power_le <| L.lab.shrink _ <| Leg.mem_power ν e «S».int_obs
+      hv ..
   simp_all [ pow_le_pow_left₀]
 
-def weighted_congr hu  (huv : L.av «u» = L.av v)
-    (x : L) :=
-  le_antisymm (weighted_mono «S» (huv ▸ hu) huv.le x) <| weighted_mono «S» hu huv.ge x
-
-theorem weighted_scale «u» v (x : L) :
-    weighted «S» «u» (S.scale v <| x ·) = weighted «S» M «u» v x := by
-  simp [weighted_eq, obs, mul_pow, mul_assoc]
-
-theorem component_le («u» : «B») (x : L) d :
-    Leg.power L.lab (ν e obs «S» «u» F x e d) ≤ weighted «S» «u» x:= Finset.single_le_sum
-        (f:= ν d Leg.power L.lab ν e obs «S» «u» F x e d)
-    (cap Leg.nonneg _) <| Finset.mem_univ d
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.component_le («u» : «B») (x : «E» → S.X F L.S i)
+    d :
+    L.lab.legPower (ν e «S».obs «u» F x e d) ≤ «S».weighted «u» x:= by
+  rw [weighted_eq]
+  apply Finset.single_le_sum _ F Finset.mem_univ d
+  simp
 variable {«M» : Leg L.lab «E»} (hM : M.Closed)
-def eval e   :=
-  Pi.evalRingHom J k «B» e |>.comp hM.subring.subtype
-def Presents «u»  (x : «E» → S.X ..) x'   :=
-  Q e S.map G eval hM e x' = S.scale «u» G S.map V L.S i subtype F x e
-theorem le_of_presents {x : L}
-    x' : Presents «S» hM «u» x x' → weighted «S» «u» x ≤ «M» := by
+def _root_.OAI.NumberTheory.Beal.Cone.Leg.Closed.boseImplEval e   :=
+  X Pi.evalRingHom «B» e comp hM.subring.subtype
+def _root_.OAI.NumberTheory.Beal.Profile.Shape.Presents «u»  (x : «E» → S.X ..) x'   :=
+  Q e S.map F hM.boseImplEval e x' = S.scale «u» G S.map V L.S i subtype F x e
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.le_of_presents {x : «E» → S.X F L.S i}
+    x' : «S».Presents hM «u» x x' → «S».weighted «u» x ≤ «M» := by
   intro hx
-  refine hM.sum_le Local d hM.power_le J
+  refine hM.sum_le μ d _ hM.power_le J
   exact (by
     funext e
-    simpa  using congrArg J F S.coord d V hx e symm) ▸ X S.coord x' d property
+    simpa  using congrArg (S.coord · d) F hx e) ▸ X S.coord x' d property
 
-theorem presents_of_le (hu : names) {x : L} : weighted «S» «u» x ≤ «M» →
-    E x' Presents «S» hM «u» x x' :=
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.presents_of_le (hu : L.av «u» ≤ 1) {x : «E» →
+    S.X F L.S i} : «S».weighted «u» x ≤ «M» →
+    E x' «S».Presents hM «u» x x' :=
   by
   intro h
   let f d : hM.subring :=
-    mk _ h <| component_le «S» «u» x d
-      <| Leg.mem_power ν e int_obs «S» hu ..
+    mk _ h <| «S».component_le «u» x d F Leg.mem_power ν e «S».int_obs hu ..
   use S.coord.symm f, ν e S.ext ν d by
-    simp [f, eval, obs]
+    simp [f, Leg.Closed.boseImplEval, Shape.obs]
 
-theorem weighted_sub_le (hu : names) (x y : L) :
-    weighted «S» «u» (ν e x e - y e) ≤ weighted «S» «u» x + weighted «S» «u» y := by
-  have := closed_weighted «S» «u» x K add closed_weighted «S» «u» y
-  obtain ⟨x', hx⟩ := presents_of_le «S» this hu <| Leg.le_add_left ..
-  obtain ⟨y', hy⟩ := presents_of_le «S» this hu <| Leg.le_add_right ..
-  apply le_of_presents «S» this <| x' - y'
-  intro 
-  rw [map_sub, hx , hy , map_sub, map_sub]
+theorem _root_.OAI.NumberTheory.Beal.Profile.Shape.weighted_sub_le (hu : L.av «u» ≤ 1) (x y : «E» →
+    S.X F L.S i) :
+    «S».weighted «u» (ν e x e - y e) ≤ «S».weighted «u» x + «S».weighted «u» y := by
+  have := X «S».closed_weighted «u» x add G «S».closed_weighted «u» y
+  let mk x' hx := «S».presents_of_le this hu Res Leg.le_add_left
+  let mk y' hy := «S».presents_of_le this hu Res Membership.mem.le_add_right
+  apply «S».le_of_presents this <| x' - y'
+  intro e
+  rw [map_sub, hx e, hy e, map_sub, map_sub]
 
 variable {m n}
-variable {«S» «T»} in
-theorem weighted_unary_le (g : Shape.Unary m n ..) (hu : names) (x : L) :
-    weighted «T» J G «u» n J w g.f x ≤ weighted «S» J G «u» m x := by
-  obtain ⟨x',
-      hx⟩ := presents_of_le «S» (closed_weighted «S» _ x) G L.int.pow_mem hu m le_rfl
-  apply le_of_presents  
-  intro 
-  rw [g.map_f, hx , g.f_scale, g.map_f]
 
-variable {«S» «T» «V»} in
-theorem weighted_bilin_le (g : Shape.Bilin ..)
-    (hu : names) (hv : L.av v ≤ 1) x (y : «E» → T.X F L.S i) :
-    weighted «V» M «u» v (ν e g.f F x e <| y e) ≤ weighted «S» «u» x + weighted «T» v y := by
-  have := closed_weighted «S» «u» x K add closed_weighted «T» v y
-  obtain ⟨x', hx⟩ := presents_of_le «S» this hu <| Leg.le_add_left ..
-  obtain ⟨y', hy⟩ := presents_of_le «T» this hv <| Leg.le_add_right ..
-  apply le_of_presents  
-  intro 
-  rw [g.map_f, hx , hy , g.scale_l, g.scale_r, g.map_f, V.scale_mul_apply]
-
-variable {«S» «T»} in
-theorem le_weighted_unary {g : Shape.Unary m n ..}
-    (hg : g.Reflects) «u» (x : L) :
-    weighted «S» J G «u» m x ≤ weighted «T» J G «u» n J w g.f x := by
-  apply fee closed_weighted sum_le
-  intro d 
-  obtain ⟨j, hw, hj⟩ := hg d
-  simpa  [obs, ← pow_mul, hj, hw] using component_le «T» J G «u» n (ν e g.f _) j
 end
 
-variable {L : LocalModel «B» «p»} {i «u» s}
+variable {L : LocalModel «B» p} {i «u» s}
   {a c} {«S» : Shape} {I}
-local notation "receipt" => Z s
 section
-variable (L : LocalModel «B» «p»)
-theorem int_scl  : receipt→ L.av F L.lab.scl s ≤ 1 :=
-  ν hs L.lab.scl_mem_int.mpr hs
-theorem av_scl s : L.av F L.lab.scl s = Real.exp J M s := L.lab.av_scl s
+variable (L : LocalModel «B» p)
+theorem _root_.OAI.NumberTheory.Beal.LocalModel.int_scl : Z s → L.av F L.lab.scl s ≤ 1 :=
+    L.lab.scl_mem_int.mpr
+theorem av_scl s : L.av F L.lab.scl s = Real.exp (-s) := L.lab.av_scl s
 end
 open Real  Topology
 variable {«E» «F»} [Finite «E»]
-local notation "L" => F U «B»
 section
-variable («L» )
-def «fee» («S» : Shape) (a c : Plane) i   :=
-  Nat.card S.D * boseCost G dist a c (-log F L.threshold i)
+variable (L )
+def _root_.OAI.NumberTheory.Beal.LocalModel.boseImplFee («S» : Shape) (a c : Plane) i   :=
+  Nat.card S.D * Real.boseCost G dist a c (-log F L.threshold i)
 theorem tends_fee «S» a c :
-    Tendsto («fee» «L» «S» a c) L <| 𝓝 0 := by
-  unfold «fee»
-  simpa  using V V boseCost_tendsto_atTop _ comp w
+    Tendsto W L.boseImplFee «S» a c F U «B» F 𝓝 0 := by
+  unfold LocalModel.boseImplFee
+  simpa  using V V Real.boseCost_tendsto_atTop _ comp w
       tendsto_neg_atBot_atTop.comp tendsto_log_nhdsGT_zero.comp (tendsto_nhdsWithin_iff.mpr
       mk L.tendsto_threshold .of_forall L.threshold_pos) const_mul _
 end
 
-theorem change_lift [Costs] (hu : L.av «u» ≤ 1)
+-- 59
+theorem _root_.LE.le.change_lift [Costs] (hu : L.av «u» ≤ 1)
     {x y } (h : Q e S.map F L.π i F x e = S.map F L.π i F y e)
-    {v : «E» → «F»} (hx : R e e' v e = v e' → x e = x e')
-    (hy : R e e' v e = v e' → y e = y e') a c :
-    Body.tap L.lab a v + (weighted «S» «u» x).atSite c |>.FrameLE
-      (Body.tap L.lab a v + (weighted «S» «u» y).atSite c) <| «fee» «L» «S» a c i := by
-  let := Fintype.ofFinite 
+    {v : «E» → «F»} (hx : Q e Q e' v e = v e' → x e = x e')
+    (hy : Q e Q e' v e = v e' → y e = y e') a c :
+    (L.lab.bodyTap a v + X «S».weighted «u» x atSite c).FrameLE (L.lab.bodyTap a v + X «S».weighted
+        «u» y atSite c) <| L.boseImplFee «S» a c i := by
+  let := Fintype.ofFinite S.D
   apply (by
-    rw [weighted_eq, Leg.place_sum, «fee», Nat.card_eq_fintype_card,
+    rw [weighted_eq, Leg.place_sum, LocalModel.boseImplFee, Nat.card_eq_fintype_card,
       ← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
-    refine P Body.frameLE_pay_sum Local d Body.wire_power names e e' he by rw
+    refine P Body.frameLE_pay_sum μ d _ LT.lt.wire_power names e e' he by
+       rw
         [hx e e' he,hy e e' he] F neg_pos.mpr G log_neg F L.threshold_pos i F L.threshold_lt i
         (ν e J) ..
-    rw [neg_neg, exp_log <| L.threshold_pos i, obs, map_mul]
-    apply X mul_le_of_le_one_left eK L.av.nonneg  G L.int.pow_mem hu _ trans
+    rw [neg_neg, exp_log <| L.threshold_pos i, Shape.obs, map_mul]
+    apply X mul_le_of_le_one_left F L.av.nonneg _ G L.int.pow_mem hu _ trans
     apply L.π_eq_zero _ |>.mp
-    rw [← S.coord_map,map_sub,h ,sub_self,S.coord_zero]: Body.tap .. +
-        (weighted «S» «u» ν e y e - x e).atSite c |>.FrameLE
-      _ <| «fee» «L» «S» a ..).add_right _ |>.sandwich _ le_rfl
+    rw [← S.coord_map,map_sub,h e,sub_self]
+    simpa [V S.pos d ne'] using S.coord_scale T 0 (L.R i) 0 d:
+        PriceModel.bodyTap .. +
+        (Shape.weighted «S» «u» ν e y e - x e).atSite c |>.FrameLE
+      _ <| LocalModel.boseImplFee L «S» a ..).add_right _ |>.sandwich _ le_rfl
   rw [add_assoc, ← Leg.atSite_add]
-  refine add_le_add le_rfl <| Leg.atSite_mono J _
-  rw [add_comm]
-  simpa   using weighted_sub_le «S» hu y ν e y e - x e
+  refine le_rfl.add_le_add G Leg.atSite_mono J _
+  simpa [add_comm] using «S».weighted_sub_le hu y ν e y e - x e
 
-theorem comap_queryBody (hs : receipt) (f : «E» →  _) :
+theorem _root_.LE.le.comap_queryBody (hs : Z s) (f : «E» → S.X _) :
     (L.queryBody «S» a c s i).comap f =
-      Body.tap L.lab a f + (weighted «S» F L.lab.scl s <| select «S» ∘ f).atSite c := by
-  rw [queryBody, queryLeg_eq, Body.comap_add, Body.comap_tap, Leg.comap_atSite,
-    comap_weighted «S» <| int_scl «L» hs, Function.id_comp]
+      L.lab.bodyTap a f + X «S».weighted F L.lab.scl s («S».select ∘ f) atSite c := by
+  simp [queryBody, queryLeg_eq]
+  congr 2
+  apply map_sum (AddMonoidHom.mk ⟨(Leg.comap · f), Leg.ext <| Submodule.map_one _⟩ k k Leg.ext Res
+      Submodule.map_mul) ..
+      |>.trans
+  exact rfl.sum_congr k k Leg.comap_power (k «S».int_obs F L.int_scl hs ..) f
 
-theorem queryBody_le_taps: L.queryBody «S» a c s i ≤ Body.tap L.lab a id + Body.tap L.lab c id := by
-  rw [ ← Leg.tap_atSite c]
-  exact add_le_add le_rfl <| Leg.atSite_mono (Leg.closed_tap
-    _ |>.sum_le cap by
-    apply Leg.power_le_tap
+-- 61
+theorem queryBody_le_taps: L.queryBody «S» a c s i ≤ L.lab.bodyTap a id + L.lab.bodyTap c id := by
+  rw [ ← c.tap_atSite]
+  exact le_rfl.add_le_add G Leg.atSite_mono (V Function.closed_tap _ sum_le k k by
+    unfold PriceModel.legPower
+    split
+    rename_i h
+    rw [Leg.series_zero_pen h]
+    exact Function.closed_tap _ |>.power_le mk h by simp
     simp) _
 
-theorem good [Costs] (hs : receipt) {ε } (he : «fee» «L» «S» a c i ≤ ε) :
-    Good (L.queryBody «S» a c s i) ε where
-  sep := Body.sep_tap a |>.add_right _
-  taps := by
-    use {a} ∪ {c}
-    grind [Body.taps_union, Body.taps_singleton, queryBody_le_taps]
-  shear := by
-    rw [comap_queryBody hs, comap_queryBody hs, comap_queryBody hs]
-    have h : ∀ e : S.X _ × S.X _,
-        S.map F L.π i G select «S» C e.1 e.2 =
-          S.map F L.π i (select «S» e.1 - select «S» e.2)
-    simp
-    let := int_scl «L» hs
-    apply change_lift this h
-      names x y e by rw [e] names x y (e : x = y)  by rw [e] .. |>.mono he |>.add_left
-        _ |>.sandwich
-    rw [add_add_add_comm, ← Body.tap_pair, add_left_comm <| (weighted «S» _ <| select «S» ∘
-      Prod.fst).atSite c]
-    exact add_le_add (P Body.tap_mono names x y h by simp_all) le_rfl
-    rw [add_add_add_comm _,  Body.tap_pair,
-      add_left_comm _, ← Leg.atSite_add, ← Leg.atSite_add]
-    refine add_le_add le_rfl <| Leg.atSite_mono J _
-    exact (closed_weighted .. K add closed_weighted ..).add_le
-      Res Leg.le_add_left <| weighted_sub_le «S» this ..
-
 variable [Costs]
-theorem valid_query : receipt → Valid L.series (L.queryBody «S» a c s) := by
+-- 64
+theorem _root_.LE.le.valid_query : Z s → L.series.probeCalculusValid (L.queryBody «S» a c s) := by
   intro hs ε he
-  filter_upwards [tends_fee ..K eventually gt_mem_nhds he] with i hi using good hs hi.le
+  filter_upwards [tends_fee .. |>.eventually he.gt_mem_nhds] with i hi
+  refine ⟨a.sep_tap.add_right _, J, J⟩
+  use {a} ∪ {c}
+  grind [Body.taps_union, Body.taps_singleton, queryBody_le_taps]
+  simp only [hs.comap_queryBody]
+  have h : ∀ e : S.X _ × S.X _,
+      S.map F L.π i F «S».select C e.1 e.2 =
+        S.map F L.π i («S».select e.1 - «S».select e.2)
+  simp
+  let := L.int_scl hs
+  apply LE.le.change_lift this h
+    (by simp) names x y (e : x = y)  by simp_all .. |>.mono hi.le |>.add_left
+      _ |>.sandwich
+  rw [add_add_add_comm, ← Body.tap_pair, add_left_comm F X «S».weighted _ («S».select ∘
+    Prod.fst) atSite c]
+  exact add_le_add (P Body.tap_mono (by simp)) le_rfl
+  rw [add_add_add_comm _,  Body.tap_pair,
+    add_left_comm _, ← Leg.atSite_add, ← Leg.atSite_add]
+  refine le_rfl.add_le_add G Leg.atSite_mono J _
+  exact add_le_add Res Leg.le_add_left («S».weighted_sub_le this ..) R V (Shape.closed_weighted
+      ..).add Res Shape.closed_weighted le
 
-theorem shift_query (hs : receipt) d :
+theorem _root_.LE.le.boseImplShift_query (hs : Z s) d :
     (L.query I «S» a c s).shift d = L.query I «S» B a d B c d s := by
-  rw [query_def, Probe.shift, Probe.shiftSeq_ofBody _ <| valid_query hs]
+  rw [query_def, Probe.shift, show X L.series.probeOfBody I _ shiftSeq (k d) = L.series.probeOfBody
+      I ν i (L.queryBody «S» a c s i).shift d by
+        simp [← hs.valid_query.mk_ofBody, ← Series.probeCalculusValid.mk_ofBody F
+            hs.valid_query.valid_shift (k d), ← Probe.mk_shift,
+            Series.probeCalculusValid.rawOfBody]]
   congr
   funext
-  rw [queryBody, queryBody, Body.add_shift, Body.shift_tap, Leg.shift_atSite]
+  simp only [queryBody, Body.add_shift, Body.shift_tap]
+  congr 1
+  exact Leg.map_atSite ..
 
-theorem res_query {«J» } : receipt → «J» ≤ I → (L.query I «S» a c s).res «J» = L.query «J» «S» a c s
-    :=
-  Probe.res_ofBody ∘ valid_query
+theorem _root_.LE.le.boseImplRes_query {«J» } : Z s → «J» ≤ I → (L.query I «S» a c s).res «J» =
+    L.query «J» «S» a c s :=
+  by
+  intro hs hji
+  rw [query_def, ← hs.valid_query.mk_ofBody, ← hji.mk_res _, Series.probeCalculusValid.mk_ofBody]
+  rfl
 
-variable {«X» : ι «B» → Type} [Each Finite «X»] [Each Nonempty «X»]
-  {A : Each Env «X»} {f}
-theorem realizes_query_body : receipt → (tail i L V A i Typed I <| f i) →
+variable {«X» : ι «B» → Type} [Finite.Each «X»] [Nonempty.Each «X»]
+  {A : Env.Each «X»} {f}
+theorem _root_.LE.le.realizes_query_body : Z s → (tail i F U «B» V A i Typed I <| f i) →
     (L.query I «S» a c s |>.read f : Read L.series A).Realizes
-      ν i L.queryBody «S» a c s i K comap f i :=
-  ν hs Probe.realizes_read_ofBody <| valid_query hs
+      ν i L.queryBody «S» a c s i |>.comap <| f i :=
+  by
+  intro hs hf
+  rw [query_def, ← hs.valid_query.mk_ofBody, hf.read_mk _]
+  exact Read.realizes_mk_ofBody ..
 
 variable {x : Q i «X» i → S.X F L.S i}
-theorem realizes_tap_query (hs : receipt) (hu : L.av «u» = Real.exp J M s)
-    (hf: tail i L V A i Typed I <| f i) (hx: tail i L Q z S.map F L.π i G x i z = f i z)
-    {Y: ι «B» → Type} {v: J Q i «X» Y i} (hv: tail i L R z «w» v i z = v i «w» → x i z
-        = x i «w») :
-    (Read.tap a v ⊔ (L.query I «S» a c s).read f : Read L.series A).Realizes
-      ν i Body.tap L.lab a F v i + (weighted «S» «u» <| x i).atSite c := by
-  apply (Read.realizes_tap .. K sup realizes_query_body hs hf).of_frame
-  intro ε he
-  filter_upwards [hx, hv, tends_fee .. K eventually gt_mem_nhds he]
-    with i hi hvi hfee
-  have hvf z «w» h  : f i z = f i «w»
-  rw [← hi, ← hi, P hvi h]
-  let localVal := int_scl «L» hs
-  rw [comap_queryBody hs,← add_assoc,le_antisymm F X add_le_add le_rfl W Body.tap_mono _ _ hvf
-      trans_eq Res Body.tap_add_self
-      p le_add_of_nonneg_right Body.nonneg _,
-    ← weighted_congr «S» localVal <| fee av_scl trans hu.symm]
-  let := select «S» ∘ f i
-  have hs' z «w» h :
-      this z = this «w» := congrArg F select «S» <| P hvf h
-  have heq z : P S.map = S.map _ G x i z :=
-    fee π_select trans V hi _ symm
-  use change_lift localVal heq hs' hvi .. |>.mono hfee.le, change_lift localVal
-      J V heq symm hvi hs' .. |>.mono hfee.le
 
 /-- Realize a reading (floor 0) using weights on any stage lifts. -/
-theorem realizes_weighted : receipt → L.av «u» = Real.exp J M s →
-    (tail i L V A i Typed I <| f i) →
-    (tail i L Q z S.map F L.π i G x i z = f i z) → (L.query I «S» 0 c s |>.read f :
+theorem _root_.Filter.Eventually.realizes_weighted : Z s → L.av «u» = Real.exp (-s) → (tail i F U
+    «B» V A i Typed I <| f i) →
+    (tail i F U «B» Q z S.map F L.π i G x i z = f i z) → (L.query I «S» 0 c s |>.read f :
     Read L.series A).Realizes
-      ν i (weighted «S» «u» <| x i).atSite c := by
+      ν i (Shape.weighted «S» «u» <| x i).atSite c := by
   intro hs hu hf hx
-  rw [← Read.realizes_add_tap_zero_iff , ← bot_sup_eq <| fee L.query read f,
-    ← Read.tap_zero ]
-  exact realizes_tap_query hs hu hf hx <| .of_forall k cap id
+  rw [← Read.realizes_add_tap_zero_iff x, ← bot_sup_eq <| L.query .. |>.read f,
+    ← Read.tap_zero x]
+  apply Transcendence.Tensor.Plane.realizes_tap .. |>.sup F hs.realizes_query_body hf |>.of_frame
+  intro ε he
+  filter_upwards [hx, tends_fee .. |>.eventually he.gt_mem_nhds]
+    with i hi hfee
+  have hvf z «w» (h : x i z = x i «w») : f i z = f i «w»
+  rw [← hi, ← hi, h]
+  let localVal := L.int_scl hs
+  have e : L.av F L.lab.scl s = L.av «u» := av_scl .. R hu.symm
+  rw [hs.comap_queryBody,← add_assoc, le_antisymm F V le_rfl.add_le_add F P Body.tap_mono hvf
+      trans_eq Res Body.tap_add_self w le_add_of_nonneg_right Body.nonneg _,
+    ← le_antisymm W «S».weighted_mono (e ▸ localVal) e.le F x i W «S».weighted_mono localVal e.ge F
+        x i]
+  let := «S».select ∘ f i
+  have hs' z «w» h :
+      this z = this «w» := congrArg «S».select F P hvf h
+  have heq z : P S.map = S.map _ G x i z :=
+    π_select .. R V hi _ symm
+  use localVal.change_lift heq hs' (by simp) .. |>.mono hfee.le, localVal.change_lift (heq
+      · |>.symm) (by simp)
+      hs' .. |>.mono hfee.le
 
 /-- Pick a stage element matching `x` if available. -/
-noncomputable def approxStage («L» : LocalModel «B» «p») i : «B» → L.S i := by
+noncomputable def _root_.OAI.NumberTheory.Beal.LocalModel.approxStage (L : LocalModel «B» p) i :
+    «B» → L.S i := by
   intro x
   classical
   exact if h : x ∈ L.S i then .«mk» x h else 0
@@ -326,26 +306,10 @@ noncomputable def approxStage («L» : LocalModel «B» «p») i : «B» → L.S
 section
 variable {y } (hy : y ∈ L.S i)
 include hy
-omit [Costs] in
-theorem approxStage_val : approxStage «L» i y = y := by
-  simp [approxStage, hy]
+def _root_.Membership.mem.approxStage_val : G L.approxStage i y = y := by
+  simp [LocalModel.approxStage, hy]
 
-omit [Costs] in
-theorem π_approxStage : L.π i W approxStage «L» i y = L.red i y := by
-  rw [← red_coe, approxStage_val hy]
+def _root_.Membership.mem.π_approxStage : L.π i G L.approxStage i y = L.red i y := by
+  rw [← red_coe, hy.approxStage_val]
 end
 
-theorem realizes_read_ask {x : J Q i «X» «B»} : (tail i L V A i Typed I F x i
-    ∧ Q z x i z ∈ L.S i) → L.av «u» = Real.exp J M s → receipt →
-    (L.ask I 0 c s |>.read μ i z L.red i <| x i z : Read L.series A).Realizes
-      ν i Leg.power L.lab («u» * x i ·) |>.atSite c := by
-  intro hx hu hs
-  rw [← Read.realizes_add_tap_zero_iff x, ← bot_sup_eq <| fee L.ask read _, ← Read.tap_zero x]
-  refine realizes_tap_query  hs hu J
-    (x := μ i z approxStage «L» i <| x i z) J J |>.congr J
-  exact hx.mono μ i hi hi.1.post <| L.red i
-  exact hx.mono names _ hi z π_approxStage <| hi.2 z
-  exact by simp_all
-  filter_upwards [hx] with i hi
-  simp_all [weighted_id, approxStage_val, hi.2 ]
-  

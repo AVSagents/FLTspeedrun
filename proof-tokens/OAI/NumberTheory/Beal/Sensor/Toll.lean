@@ -10,70 +10,42 @@ open Cone OAI.NumberTheory.Transcendence.Arith ProbeCalculus Profile Asymptotic 
 /-! Integrability for the stage radial measures. -/
 
 section
-variable [Bose] {«B»} [Field «B»] [CharZero «B»] {«p»} (L : LocalModel «B» «p»)
+variable [Bose] {«B»} [Field «B»] [CharZero «B»] {p} (L : LocalModel «B» p)
   (I b)
 
-def μ_ae_pos := Filter.Eventually.filter_mono F ae_mono G L.bose.μ_le_logHaar I b logHaar_ae_pos
-theorem integral_ready {f } (hf : Radial 0 f) : Integrable f <| L.μ I b := by
+def μ_ae_pos := logHaar_ae_pos.filter_mono F ae_mono G L.bose.μ_le_logHaar I b
+theorem integral_ready {f } : Radial 0 f → Integrable f G L.μ I b := by
+  intro hf
   simpa using hf.integrable Res μ_ae_pos k L.bose.μ_Ici_lt_top I b
 end
 
-variable {«K»} [NFld «K»] {v : FinPlace «K»} {κ}
+variable {K} [Field K] [NumberField K] {v : FinPlace K} {κ}
     (L : ScaledModel v κ) {f g}
 
 /-- Space taken up by a scalar profile. -/
-def toll I  (f : FnR ℝ)  :=
-  Asymptotic.mk L.U ν «k» ∫ r, f r ∂ V L.lab «k».1 «μ» I F L.b «k».1
-local notation "L" => toll «L»
-theorem len_win [L.WindowLaws] I : Radial 0 f → (L.win I .id 0 f).len = L I f := by
+def _root_.OAI.NumberTheory.Beal.ScaledModel.sensorToll I  (f : ℝ → ℝ)  :=
+  L.U.asymptoticMk ν «k» ∫ r, f r ∂ V L.lab «k».1 «μ» I F L.b «k».1
+theorem len_win [L.WindowLaws] I : Radial 0 f → (L.win I .id 0 f).len = L.sensorToll I f := by
   intro hf
-  simpa  [toll] using
+  simpa  [ScaledModel.sensorToll] using
     L.win_cap_μ  («S» := .id) hf
 
-theorem toll_sub [Bose] I : Radial 0 f → Radial 0 g → L I f - L I g
-    = L I ν r f r - g r :=
-  μ hf hg congrArg _ <| funext k (integral_sub (P integral_ready _ hf)
-      <| P integral_ready _ hg).symm
-
-section -- Curve
+section Curve
 variable [Bose] {N} {c : Curve N}
-theorem toll_resid [L.WindowLaws] «p» : c.Valid → (L.view «p» .id 0 c.full).defect
-    (L.view «p» .id 0 c.cap) = L p.J c.resid :=
-  by
-  intro hc
-  rw [ScaledModel.view, ScaledModel.view, P Probe.defect_focus _ p.le,
-    Probe.defect_of_ge
-      <| L.win_mono hc.radial_cap hc.radial_full Local r c.cap_le_full r,
-    P len_win hc.radial_full, P len_win hc.radial_cap,
-    P toll_sub hc.radial_full hc.radial_cap]
-  rfl
 
-theorem toll_savings I : c.Valid → S j (L I W listen F c.level j F c.slope j c.full -
-      L I W listen F c.level j F c.slope j F c.comp j) =
-      L I c.resid := by
-  intro hc
-  have hf j := radial_listen F hc.level j F hc.slope j hc.radial_full
-  have hg j := radial_listen F hc.level j F hc.slope j <| hc.radial_comp j
-  simp  [toll_sub «L» I eK hf  <| hg _]
-  unfold toll
-  rw [← mk_sum]
-  congr
-  funext
-  rw [← integral_finsetSum]
-  exact integral_congr_ae <| fee μ_ae_pos mono k hc.sum_savings
-  exact Local j (P integral_ready _ <| hf j).sub <| P integral_ready _ <| hg j
-end -- Curve
+end Curve
 
-theorem slot_defect [L.WindowLaws] «p» : Window 0 f → Window 0 g → (L.view «p» .id 0 f).defect
-    (L.view «p» .id 0 g) ≤
-      const L.U (p.J.mass * ∫ r, |f r - g r| ∂logHaar) := by
+theorem _root_.OAI.NumberTheory.Beal.ScaledModel.slot_defect [L.WindowLaws] p : Window 0 f → Window
+    0 g → (L.view p .id 0 f).defect
+    (L.view p .id 0 g) ≤
+      L.U.asymptoticConst (p.J.mass * ∫ r, |f r - g r| ∂logHaar) := by
   intro hf hg
   have hi  := by
     simpa   using hf.logIntegrable.sub' hg.logIntegrable
-  have : Integrable (ν r max (f r - g r) 0) logHaar
+  have : logHaar.Integrable ν r max (f r - g r) 0
   fun_prop
   rw [L.view_defect hf.toRadial hg.toRadial this, Nat.card_unique, Nat.cast_one, one_mul, const_le]
-  refine mul_le_mul_of_nonneg_left W integral_mono this hi.abs J measureReal_nonneg
+  refine mul_le_mul_of_nonneg_left G this.integral_mono hi.abs J measureReal_nonneg
   intro
   grind
 end OAI.NumberTheory.Beal.Sensor
@@ -87,37 +59,10 @@ The only error, the seed shortfall, vanishes under zoom.
 -/
 
 namespace OAI.NumberTheory.Beal.ScaledModel
-open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus  Asymptotic  
-variable {«K»} [NFld «K»] {v : FinPlace «K»} {κ}
+open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus  Asymptotic
+variable {K} [Field K] [NumberField K] {v : FinPlace K} {κ}
     (L : ScaledModel v κ) [Bose]
 
   {b : L.I → ℝ} (hb : ∃ g > 0, Q i L.b i = g * b i)
 include hb
 variable [L.WindowLaws]
-theorem win_seed I {«F» } [Field «F»] [CharZero «F»] [IsAlgClosed «F»] (σ : «F» →+* L.B)
-    h {s } : OVal s → let «P» := L.win I .id 0 (max 0 <| h - s / ·)
-    P.len ≤
-      (P.read μ j x L.red j p σ Seed.value «F» x :
-        Read L.series ν j Env.atom I p Seed b j.1).cost := by
-  intro hs
-  let d i := Seed.loss v.resPrime h F b i <| s / L.b i
-  dsimp
-  rw [win_hinge hs,
-    ← Read.pack_read (A := Local i Env.atom I p Seed b i)
-      (f := names i «k» x L.lab i |>.red «k» p σ Seed.value «F» x)
-      _ <| by simp,
-    ← add_zero <| Read.cost _, ← (by
-    rw [pack_const]
-    refine congrArg _ F mk_eq_zero.mpr J K trans map_zero _
-    obtain ⟨g, hg, hbg⟩ := hb
-    have beq i : L.b i / g = b i
-    grind
-    refine P Bose.tends_seed_loss F V L.tendsto_b.atTop_div_const hg congr beq G div_pos hs hg <|
-      .of_forall ν i le_of_eq J
-    rw [← beq]
-    have := L.b_pos i
-    field_simp : Asymptotic.pack L.u _ (const _ <| d ·) = 0),
-    Probe.len_pack, Read.cost_pack, ← pack_add]
-  apply monotone_pack
-  intro i
-  simpa   using L.lab i |>.bose.ask_seed I h _ σ <| div_pos hs <| L.b_pos i

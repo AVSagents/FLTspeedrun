@@ -5,96 +5,92 @@ import OAI.NumberTheory.Transcendence.PeriodRelations.Score.Sectors
 open OAI.NumberTheory.Transcendence Tensor PeriodRelations.Score
   OAI.NumberTheory.ExtendedRiemannHypothesis
   Classical
-variable {«K» «X»} [Field «K»] [Finite «X»]
+variable {K «X»} [Field K] [Finite «X»]
 namespace OAI.NumberTheory.Beal.Gauss.Diagonal
 variable {«S»} {L : Layout «S» «X»} {n}
-/-- Products of pure weights are constant on sectors, since every local
-factor is evaluated on two permutations of the same word. -/
-theorem pure_same {d : «X» → «K»} (hd : L.Pure d) {x y } : sect L x = sect L y → tpow d n x
-    = tpow d n y :=
-  by
-  intro h
-  obtain ⟨c,f,hf,e⟩ := hd.factor L.finite_supp.toFinset <| by simp
-  simp only [tpi_apply, e, Finset.prod_mul_distrib]
-  congr 1
-  rw [Finset.prod_comm]
-  conv_rhs => rw [Finset.prod_comm]
-  apply Finset.prod_congr rfl
-  intro a ha
-  obtain ⟨σ⟩ := perm_of_wordType_eq (funext ν «k» congrFun h ⟨mk a by simp_all, «k»⟩ : wordType
-    (ν i L.coord ..) = wordType ν i L.coord ..)
-  exact Fintype.prod_equiv σ _ _ ν i hf a _ _ <| L.coord_eq_iff .. K mp by grind
 
-variable {v : AbsoluteValue «K» ℝ} («p» : PlanePrice v) [Nonempty «X»]
-theorem piece_bound {«T» d } (hT : «T» ≠ 0) (hd : L.Pure d) (hn : Q x d x ≠ 0)
-    f (q : Sector L n) : piece q «T» ≠ 0 → S i Real.log w v d G sample q i + p.real
-        F V L.pow n map f G piece q «T» ≤
-    n * p.real F L.map f M «T» d := by
-  intro hq
-  let z := tpow d n <| sample q
-  have hz : z ≠ 0 := Finset.prod_ne_zero_iff.mpr cap hn _
-  have : «T»*d ≠ 0
-  obtain ⟨x,hx⟩ := Function.ne_iff.mp hT
-  exact Function.ne_iff.mpr mk x mul_ne_zero hx <| hn x
-  rw [← (by
-    rw [show z = ∏ i,  _ from rfl, map_prod, Real.log_prod]
-    exact Local i v.eq_zero.not.mpr <| hn _ : Real.log F v z = S i  _), ← P real_smul
-      hz hq, ← P real_tpow this, (by simp : V L.map f pow n = V L.pow n map f),
-    ← WithBot.coe_le_coe, ← p.val_eq_real _ <| smul_ne_zero hz hq,
-    ← p.val_eq_real _ <| tpow_ne_zero this n]
-  apply p.val_le_of_pull_mul eK Layout.local_id <| fee mask_pure map f
-  intro
-  unfold mask
-  split <;> simp
-  intro x
-  change z * M Res tpow Res mask = tpow .. * mask «K» q x
-  rw [← mul_assoc, mul_comm z]
-  by_cases hx : sect L x = q
-  have : z = tpow .. := pure_same hd <| Function.invFun_eq ⟨x,hx⟩ |>.trans hx.symm
-  simp [this, Finset.prod_mul_distrib]
-  simp [mask, hx]
+variable {v : AbsoluteValue K ℝ} (p : v.PlanePrice) [Nonempty «X»]
 
-omit [Nonempty «X»] in
-theorem bound (L : Layout ..) (f g : «S» → Plane) («T» d₀ d₁ : «X» → «K») {t } : t ∈ Set.Icc 0 1 →
-    L.Pure d₀ → L.Pure d₁ → (Q x d₀ x ≠ 0) → (Q x d₁ x ≠ 0) → (Q x C 1 t*Real.log w v d₀ x
-    + t*Real.log w v d₁ x = 0) → p.real (L.map <| C 1 t • f + t • g) «T» ≤
-    C 1 t*p.real F L.map f M «T» d₀ + t*p.real F L.map g M «T» d₁ := by
-  intro ht hd₀ hd₁ n₀ n₁ hn
-  by_cases hT : «T» = 0
-  simp_all
-  have  := Function.ne_iff.mp hT |>.nonempty
-  let localVal := 1-t
-  let «M» := L.map <| localVal • f + t • g
-  let s := insert 0 M.finite_supp.toFinset
-  have : s.Nonempty := Finset.insert_nonempty ..
-  apply le_of_power  zero_le_one <| Flat.width s * Fintype.card F Keys L
-  intro n _
-  obtain ⟨q,hq,h⟩ := p.exists_term_real this (M.supp_pow n K trans by simp [s]) (by
-    simp_all [sum_piece, tpow_ne_zero ] : ∑ q : Sector L n, piece q «T» ≠ 0)
-  rw [sum_piece, P real_tpow hT] at h
-  refine h.trans <| add_le_add J J
-  have ht'  := sub_nonneg.mpr ht.2
-  have : M.pow n = V L.pow n map _ := fee Layout.map_pi symm
-  rw [this]
-  apply le_trans <| p.convexOn_real .. |>.2
-    F Set.mem_univ f F Set.mem_univ g ht' ht.1 <| sub_add_cancel ..
-  linear_combination
-    mul_le_mul_of_nonneg_left (piece_bound «p» hT hd₀ n₀ f q hq) ht' +
-    mul_le_mul_of_nonneg_left (piece_bound «p» hT hd₁ n₁ g q hq) ht.1 - (by
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-    exact Finset.sum_eq_zero Local i hn _ : localVal *  _ +
-      t * S i Real.log w v d₁ G sample q i = 0)
-  simp [ mul_assoc]
 end OAI.NumberTheory.Beal.Gauss.Diagonal
 
 namespace OAI.NumberTheory.Beal.Cone.PriceAt
-/-- Joint convexity including diagonal (local multiplicative) penalties. -/
-theorem diag («p» : PriceAt «K») (D : Layout ..)
-    («T» d₀ d₁ : «X» → «K») {t }  : t ∈ Set.Icc 0 1→ D.Pure d₀→ D.Pure d₁→
-    ( Q x d₀ x ≠ 0) → ( Q x d₁ x ≠ 0)
-    → ( Q x C 1 t*Real.log w p.av d₀ x + t*Real.log w p.av d₁ x = 0) →
-    p.price.real (D.map ν a C 1 t • a.1 + t • a.2) «T» ≤
-    C 1 t*p.price.real F D.map Prod.fst M «T» d₀ +
-    t*p.price.real F D.map Prod.snd M «T» d₁ :=
-  names ht hd₀ hd₁ names n₀ n₁ hn Gauss.Diagonal.bound p.price D Prod.fst Prod.snd «T» d₀ d₁ ht hd₀
-      hd₁ n₀ n₁ hn
+def diag (p : PriceAt K) (D : Layout (Plane × Plane) «X») («T» d₀ d₁ : «X» → K) {t } (ht : t ∈
+    Set.Icc 0 1) (hd₀ : D.Pure d₀) (hd₁ : D.Pure d₁) (n₀ : Q x d₀ x ≠ 0) (n₁ : Q x d₁ x ≠ 0) (hn :
+    Q x C 1 t*Real.log w p.av d₀ x + t*Real.log w p.av d₁ x = 0) : p.price.real (D.map <| C 1 t •
+    (@Prod.fst Plane Plane) + t • (@Prod.snd Plane Plane)) «T» ≤ C 1 t*p.price.real F D.map
+    Prod.fst M «T» d₀ + t*p.price.real F D.map Prod.snd M «T» d₁ := by
+  by_cases hT : «T» = 0
+  simp_all
+  let mk x hx := Function.ne_iff.mp hT
+  have : Nonempty «X» := ⟨x⟩
+
+  let «M» := D.map (ν x C 1 t • x.1 + t • x.2)
+  let s := insert 0 M.finite_supp.toFinset
+  have : s.Nonempty := Finset.insert_nonempty ..
+  let c := s.flatWidth * Fintype.card D.scoreKeys
+  have lim b := (tendsto_const_nhds (x := b)).add F X Real.tendsto_log_linear 1 zero_le_one
+      const_mul c
+  simp at lim
+  apply (lim _).ge_of_tendsto
+  filter_upwards [Filter.eventually_gt_atTop 0] with n nh
+  apply le_of_mul_le_mul_left _ F Nat.cast_pos.mpr nh
+  rw [mul_add, ← mul_div_assoc, mul_div_cancel₀ _ (by positivity)]
+  have ep : ∑ q : D.scoreSector n, q.scorePiece «T» = n.tpow «T»
+  ext
+  simp [Layout.scoreSector.scorePiece,Layout.scoreSector.scoreMask]
+  let receipt q hq h := p.price.exists_term_real this F V M.supp_pow n trans (by simp [s]) <|
+      ep.trans_ne F hT.tpow_ne_zero n
+  rw [ep, P Gauss.real_tpow hT] at h
+  refine h.trans <| add_le_add J J
+  have ht'  := sub_nonneg.mpr ht.2
+  simp only [«M», Layout.pow, ← Layout.map_pi]
+  apply le_trans <| p.price.convexOn_real .. |>.2 F Set.mem_univ Prod.fst F Set.mem_univ Prod.snd
+      ht' ht.1 Res
+      sub_add_cancel
+  have piece {d} (hd : D.Pure d) (hn : Q
+      x d x ≠ 0)
+      f : S i Real.log F p.av w d q.sample i + p.price.real F V
+          D.pow n map f F q.scorePiece «T» ≤
+      n * p.price.real F D.map f M «T» d := by
+    let z := n.tpow d q.sample
+    have hz : z ≠ 0 := Finset.prod_ne_zero_iff.mpr k k hn _
+    have : «T»*d ≠ 0
+    exact Function.ne_iff.mpr mk x hx.mul_ne_zero F hn x
+    rw [← (by simp [z, Real.log_prod, hn] : Real.log F p.av z = S i Real.log _), ← P
+        Gauss.real_smul
+        hz hq, ← P Gauss.real_tpow this, Layout.pow, Layout.pow, ← Layout.map_pi,
+      ← WithBot.coe_le_coe, ← p.price.val_eq_real _ F hz.smul_ne_zero hq,
+      ← p.price.val_eq_real _ F this.tpow_ne_zero n]
+    have hm : V D.pow n Pure F q.scoreMask K :=
+      Layout.Local.layoutPure_eq (Layout.local_pi ν «k» (by
+        intro x y h
+        unfold Layout.sect
+        beta_reduce
+        rw [funext (P D.at_coord _ <| h ·)] : D.pow n |>.At ..).local_atom) <| by tauto
+    apply p.price.val_le_of_pull_mul F Layout.local_id _ <| hm.map f
+    intro
+    unfold Layout.scoreSector.scoreMask
+    split <;> simp
+    intro x
+    simp [Layout.scoreSector.scorePiece,Layout.scoreSector.scoreMask, Finset.prod_mul_distrib]
+    split
+    rename_i hx
+    have h : D.sect q.sample = D.sect x := Function.invFun_eq (by tauto) R hx.symm
+    have : z = n.tpow d x
+    let mk c receipt f hf e := hd.factor D.finite_supp.toFinset <| by simp
+    simp only [z, tpi_apply, e, Finset.prod_mul_distrib]
+    congr 1
+    simp_rw [Finset.prod_comm (s := Finset.univ)]
+    refine rfl.prod_congr μ a ha J
+    let mk σ hσ := Eq.perm_of_wordType_eq (funext ν «k» h.congrFun ⟨mk a by simp_all, «k»⟩ :
+        Function.wordType
+      (ν i D.coord ..) = Function.wordType ν i D.coord ..)
+    exact P σ.prod_equiv ν i hf a _ _ <| Res D.coord_eq_iff <| by grind
+    simp [this]
+    ring
+    simp
+  have := ht.1
+  have hsum := Finset.sum_eq_zero (s := Finset.univ) μ i _ hn F q.sample i
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum] at hsum
+  linear_combination (1-t) * piece hd₀ n₀ Prod.fst + t * piece hd₁ n₁ Prod.snd - hsum
+  simp [c,mul_assoc]

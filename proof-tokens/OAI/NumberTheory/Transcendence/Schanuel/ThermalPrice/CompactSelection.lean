@@ -25,51 +25,32 @@ namespace ScoreSystem
 variable {A : Type*} [AddCommMonoid A] {«X» } («E» : ScoreSystem A «X»)
 /-- Spendable: some sum of translates, up to arbitrarily small
 error per term, dominates a score function. -/
-def ScoreApprox (f : FnR «X»)  :=
-  J OVal ε 
+def ScoreApprox (f : «X» → ℝ)  :=
+  Q ε OVal ε →
     ∃ (I : Type) (_ : Fintype I) (_ : Nonempty I) (a : I → A), ∃ g ∈ E.score,
       Q x g x ≤ S i B F f G E.shift F a i x ε
 
 lemma score_approx {f} : f ∈ E.score → E.ScoreApprox f := by
   intro h ε he
-  use Unit, inferInstance, inferInstance,  0, f, h
+  use Unit, inferInstance, inferInstance, Function.const _ 0, f, h
   simp [E.base, he.le]
 
 lemma add {f g} : E.ScoreApprox f → E.ScoreApprox g → E.ScoreApprox B f g := by
   intro hf hg ε he
-  obtain ⟨I,_,_,a,«F»,hF,fF⟩ := hf _ <| half_pos he
-  obtain ⟨«J»,_,_,b,«G»,hG,gG⟩ := hg _ <| half_pos he
-  use I × «J», inferInstance, inferInstance, ν «p» a «p».1 + b «p».2,
-      S j «F» ∘ E.shift F b j + S i «G» ∘
-    E.shift F a i, E.score.add_mem (E.score.sum_mem cap E.stable hF _)
-      <| E.score.sum_mem cap E.stable hG _
+  let receipt I _ receipt _ a receipt «F» hF fF := hf _ he.half_pos
+  let receipt «J» _ receipt _ b receipt «G» hG gG := hg _ he.half_pos
+  use I × «J», inferInstance, inferInstance, ν p a p.1 + b p.2, S j «F» ∘ E.shift F b j + S i «G» ∘
+    E.shift F a i, E.score.add_mem (E.score.sum_mem k k E.stable hF _)
+      <| E.score.sum_mem k k E.stable hG _
   intro
   simp
-  apply (add_le_add (Finset.sum_le_sum cap fF _) <| Finset.sum_le_sum cap gG _).trans
-  rw [Finset.sum_comm, Fintype.sum_prod_type, ← Finset.sum_add_distrib]
-  apply Finset.sum_le_sum
-  intro i _
-  rw [← Finset.sum_add_distrib]
-  apply Finset.sum_le_sum
-  intro 
-  rw [← E.compose, ← E.compose]
-  grind
+  apply (add_le_add (Finset.sum_le_sum k k fF _) <| Finset.sum_le_sum k k gG _).trans
+  rw [Finset.sum_comm, Fintype.sum_prod_type]
+  simp_rw [← Finset.sum_add_distrib, ← E.compose, add_comm _ (a _)]
+  exact Finset.sum_le_sum k k Finset.sum_le_sum k k by linarith
 
 variable [TopologicalSpace «X»] [CompactSpace «X»]
   {f}
-lemma pick : Continuous f → E.ScoreApprox f → E x Z f x := by
-  intro cf hf
-  obtain ⟨y⟩ := E.win E.score.zero_mem
-  obtain ⟨x,_,hx⟩ := isCompact_univ.exists_isMaxOn ⟨y,trivial⟩ cf.continuousOn
-  use x
-  by_contra!
-  obtain ⟨I,_,_,a,g,hg,hgf⟩ := hf (-f x / 2) <| by linarith
-  obtain ⟨z,hz⟩ := E.win hg
-  apply not_lt_of_ge p hz.trans hgf z
-  apply Finset.sum_neg _ Finset.univ_nonempty
-  intro i _
-  have : f G E.shift F a i z ≤ f x := hx trivial
-  linarith
 
 /-- Spendable, continuous, nonpositive. -/
 def penalties («E» : ScoreSystem A «X») : AddSubmonoid <| «X» → ℝ where
@@ -78,26 +59,3 @@ def penalties («E» : ScoreSystem A «X») : AddSubmonoid <| «X» → ℝ wher
   add_mem' hf hg:= receipt G E.add hf.1 hg.1 F hf.2.1.add hg.2.1 ν x add_nonpos F hf.2.2 x
       <| hg.2.2 x
 
-theorem saturate : Continuous f → E.ScoreApprox f → E x Z f x ∧ J Local g E.penalties g x = 0 :=
-  by
-  intro cf hf
-  let t («p» : E.penalties)  := {x | Z f x + «p».1 x}
-  have htc «p» : IsClosed <| t «p» := isClosed_le continuous_const <| cf.add p.property.2.1
-  obtain ⟨x,hx⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed t (by
-    intro «p» q
-    refine receipt («p»+q) J J <;> intro x h <;>
-      change Z f x + («p».1 x + q.1 x) at h <;> change Z f x + _ <;>
-      linarith [p.property.2.2 x, q.property.2.2 x])
-    (ν «p» E.pick F cf.add p.property.2.1 <| E.add hf p.property.1)
-    J V htc isCompact htc
-  have h g (hg : g ∈ E.penalties) : Z f x + g x := Set.mem_iInter.mp hx mk g hg
-  use x
-  constructor
-  simpa using h _ E.penalties.zero_mem
-  intro g hg
-  by_contra! he
-  obtain ⟨n,hn⟩ := exists_nat_gt <| f x / -g x
-  rw [div_lt_iff₀ p neg_pos.mpr hg.2.2 x |>.lt_of_ne he] at hn
-  have := h _ <| E.penalties.nsmul_mem hg n
-  simp at this
-  linarith

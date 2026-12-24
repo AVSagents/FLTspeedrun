@@ -5,176 +5,131 @@ namespace OAI.NumberTheory.Beal.SpectralBound
 open Calibration Spectral ProbeCalculus WindowPrice  Profile
   OAI.NumberTheory.Transcendence.Arith
   Classical BigOperators
-variable {«K» } [NFld «K»] {s : Input «K»} {q A } [Fintype A]
-  {«S» : State s q A} {v : FinPlace «K»}
+variable {K } [Field K] [NumberField K] {s : Input K} {q A } [Fintype A]
+  {«S» : State s q A} {v : FinPlace K}
 namespace Cell
-variable (L : ScaledModel v S.κ) (l : ℝ) (j : A × Fin q) (b)
+variable (L : ScaledModel v S.κ) (l : ℝ) (j : A × q.Fin) (b)
 /-- One leaf window. -/
-def win : Letter s.m → Slot «K» → Read L.series k S.P.env :=
+def _root_.OAI.NumberTheory.Beal.ScaledModel.cellWin : s.m.calibrationLetter → Slot K → Read
+    L.series k S.P.env :=
   μ i o S.P.markerWin (j.1,i) o b j.2 |>.read L F S.P.angle.leaf o.band l 0
-def live  :=
-  Finset.univ.sup ν τ win L l j b w .inl .inl F s.slot τ mk τ S.band
+def _root_.OAI.NumberTheory.Beal.ScaledModel.cellLive  :=
+  Finset.univ.sup ν τ L.cellWin l j b F .inl w .inl s.slot τ mk τ S.band
 
 def full  :=
   (Finset.univ.sup fun o : S.old j.1 =>
-    Finset.univ.sup (win L l j b · o)) ⊔ live L l j b
+    Finset.univ.sup (ScaledModel.cellWin L l j b · o)) ⊔ L.cellLive l j b
 
 /-- Allowed capacity of each window after dividing by side mass. -/
-def limit («S» : State s q A) l := B s.band.len M 3 S.P.angle.η * l
-local notation "L" => limit «S» l
-structure Plan d (coupon : Slot «K» → ℝ)  where
+def _root_.OAI.NumberTheory.Beal.Calibration.State.cellLimit («S» : State s q A) l := B s.band.len
+    M 3 S.P.angle.η * l
+structure Plan d (coupon : Slot K → ℝ)  where
   live_cost j b :
-    Afford (live «L» l j b) ⊥ <| S.P.angle.ω * (Module.finrank ℚ «K» * L - d)
-  use_coupon j b o : o.band.len = s.band.len → E i Afford (win «L» l j b i o) (live «L» l j b)
-      <| S.P.angle.ω * (L - coupon o)
+    Afford W L.cellLive l j b ⊥ <| S.P.angle.ω * (Module.finrank ℚ K * «S».cellLimit l - d)
+  use_coupon j b o : o.band.len = s.band.len → E i Afford (L.cellWin l j b i o) W L.cellLive l j b
+      <| S.P.angle.ω * («S».cellLimit l - coupon o)
 
-omit [Fintype A] in
-theorem length_limit (hl : Z l) (o : Slot «K») : o.band.len = s.band.len →
-    V S.P.angle.leaf o.band len * l ≤ L :=
-  by
-  intro 
+theorem _root_.OAI.NumberTheory.Beal.ScaledModel.win_save [L.WindowLaws] (hl : Z l) i (o : Slot K)
+    (hlen : o.band.len = s.band.len) {«B» g } (hg : Window 0 g) (hle : Q r OVal r → g r ≤
+        V S.P.angle.leaf o.band up 0 l r)
+    (hs : Q «W» Q x W.Sees «B» x →
+      L.RealizesProfile «W» w Cone.Sector.cutFull S.P.angle.side b g
+        (o.σ⁻¹ • μ n «w» S.P.sig (j.1,i) b j.2 <| x n «w»)) :
+    Afford (L.cellWin l j b i o) «B» <| S.P.angle.ω * («S».cellLimit l - ∫ r, g r ∂logHaar) := by
+  let «w» := S.P.markerWin (j.1,i) o b j.2
+  let D := S.P.angle.leaf o.band
+  rw [ScaledModel.cellWin, Win.read, Band.lid_zero]
+  apply (w.glob_typed.probeRead_ub _ .. |>.mono le_rfl F Read.le_iff.mpr names «W» x hx
+      w.glob_typed.worldSees_read.mpr mk hx.assigns
+          (hs «W» x hx).has).weaken _
+  change (L.view w.cut Shape.id 0 (D.up 0 l)).defect (L.view w.cut Shape.id 0 g) ≤ _
+  rw [LE.le.probeDefect_of_ge <| L.view_mono hg.toRadial (D.window_up ..).toRadial hle,
+    ← Probe.cap_zero, ← Probe.cap_zero, ScaledModel.view, ScaledModel.view, ← Cone.up_zero,
+    P w.cut.le.cap_focus, P w.cut.le.cap_focus, ScaledModel.win_cap_up,
+    ScaledModel.win_cap hg,  hl.max_eq_right, sub_zero, Nat.card_unique, Nat.cast_one, one_mul,
+    ← map_sub, mul_assoc, mul_sub, Asymptotic.const_le]
+  simp_rw [sub_zero]
+  simp [«w», Packet.markerWin, Win.marker, Cone.Sector.cutFull, Angle.mass_side]
+  gcongr
+  exact S.P.angle.omega_pos.le
   apply mul_le_mul_of_nonneg_right _ hl
   grind [S.P.angle.leaf_len_le]
 
-theorem win_save [L.WindowLaws] (hl : Z l) i (o : Slot «K»)
-    (hlen : o.band.len = s.band.len) {«B» g } (hg : Window 0 g) (hle : J OVal r  g r ≤
-        V S.P.angle.leaf o.band up 0 l r)
-    (hs : R «W» x W.Sees «B» x →
-      L.RealizesProfile «W» w .full S.P.angle.side b g
-        (o.σ⁻¹ • μ n «w» S.P.sig (j.1,i) b j.2 <| x n «w»)) :
-    Afford (win «L» l j b i o) «B» <| S.P.angle.ω * (limit «S» l - ∫ r, g r ∂logHaar) := by
-  apply P Afford.win hl hg hle hs |>.weaken
-  simp  [Packet.markerWin, Win.marker, Cut.full]
-  exact mul_le_mul_of_nonneg_left
-    G sub_le_sub_right (length_limit l hl o hlen) _ S.P.angle.omega_pos.le
-
 variable [L.WindowLaws]
-theorem win_full (hl : Z l) i o (hlen : o.band.len = s.band.len) :
-    Afford (win «L» l j b i o) ⊥ <| S.P.angle.ω * L := by
-  apply Afford.weaken <| Win.read_ub_bot «L» _ hl le_rfl
-  simp only [Packet.markerWin, Win.marker, Cut.full, Angle.mass_side, zero_mul, add_zero]
-  exact mul_le_mul_of_nonneg_left (length_limit l hl o hlen) S.P.angle.omega_pos.le
+theorem _root_.OAI.NumberTheory.Beal.ScaledModel.win_full (hl : Z l) i o (hlen : o.band.len =
+    s.band.len) :
+    Afford (L.cellWin l j b i o) ⊥ <| S.P.angle.ω * «S».cellLimit l := by
+  apply Afford.weaken <| Win.read_ub_bot L _ hl le_rfl
+  simp [Packet.markerWin, Win.marker, Cone.Sector.cutFull, Angle.mass_side]
+  gcongr
+  exact S.P.angle.omega_pos.le
+  apply mul_le_mul_of_nonneg_right _ hl
+  grind [S.P.angle.leaf_len_le]
 
 namespace Plan
-variable {«L» l z m H d coupon}
-  (h : Plan «L» l d coupon) (hl : Z l) (hr : Ready z «S» m H)
+variable {L l z m H d coupon}
+  (h : Plan L l d coupon) (hl : Z l) (hr : Ready z «S» m H)
 include h hl hr
 
 theorem bound [Nonempty A] :
-    S.cost L.testPrice G shallow «S» l ≤
-      capAt «S» l - 2*d - 2 * 𝔼 x, ∑ o : S.old x, coupon o := by
-  rw [State.cost, div_le_iff₀' hr.denom_pos, ← Asymptotic.const_le, L.const_testPrice]
-  have := Afford.sum ν j Afford.many ν b (by
+    S.cost L.testPrice F «S».shallow l ≤
+      «S».capAt l - 2*d - 2 * 𝔼 x, ∑ o : S.old x, coupon o := by
+  rw [State.cost, (S.denom_pos hr.q_pos).div_le_iff₀', ← Asymptotic.const_le, L.const_testPrice]
+  have ub := Afford.sum ν j Afford.sum ν b (by
     rw [mul_add]
-    refine Afford.trans F Afford.attach J <| h.live_cost ..
+    refine Afford.trans F Afford.attach J Res h.live_cost
     rw [← Multiset.card_coe, ← nsmul_eq_mul, ← Finset.card_univ, ← Finset.sum_const,
       ← Finset.sum_sub_distrib, Finset.mul_sum]
-    exact Afford.sum <| ν o by
-      have := P hr.len <| show o.1 ∈ _ from Multiset.coe_mem
+    exact Afford.sum ν o by
+      have hlen := hr.len j.1 o.1 Multiset.coe_mem
       rw [mul_sub, mul_left_comm]
-      apply Afford.one ν i win_full «L» l j b hl i o this |>.mono le_rfl bot_le
-      rw [← mul_sub]
-      apply h.use_coupon <;> assumption : Afford (full «L» l j b) ⊥
-      <| S.P.angle.ω * (Multiset.card F S.old j.1 * M w Fintype.card Letter s.m G limit «S» l
+      let mk i hi := h.use_coupon j b o hlen
+      have := Afford.sum (f := (L.cellWin l j b · o)) («B» := L.cellLive l j b) (c := (S.P.angle.ω
+          * «S».cellLimit l - if · = i then S.P.angle.ω * coupon o else 0)) <| by
+        intro t
+        split
+        rw [← mul_sub]
+        grind
+        simpa using! Read.UB.mono (L.win_full l j b hl t o hlen) le_rfl (show ⊥ ≤ L.cellLive l j b
+            from
+            bot_le)
+      simpa using this : Afford (full L l j b) ⊥
+      <| S.P.angle.ω * (Multiset.card F S.old j.1 * M w Fintype.card Nat.calibrationLetter s.m G
+          State.cellLimit «S» l
         - ∑ o : S.old j.1, coupon o + _))
-  have := Read.UB.cost (this.mono (by
-    rw [shallow, State.marks, S.oldMarks_eq_sum, S.newMarks_eq_sum]
-    simp only [map_add, map_sum, Packet.scale_marker, div_mul_cancel₀ _ hr.top_pos.ne',
+  refine (Read.UB.cost W Read.UB.mono ub (by
+    rw [State.shallow, State.marks, S.oldMarks_eq_sum, S.newMarks_eq_sum]
+    simp only [map_add, map_sum, Packet.scale_marker, (z.low_pos.trans_le
+        hr.low_le).ne'.div_mul_cancel₀ _,
       Test.read_add, Test.read_sum, Packet.read_marker, sup_le_iff, Finset.sup_le_iff,
       Finset.mem_univ, forall_true_left]
     constructor
     intro x o i b «k»
-    refine Finset.le_sup_of_le F Finset.mem_univ (x,«k») <| Finset.le_sup_of_le
-      F Finset.mem_univ b p le_sup_of_le_left Finset.le_sup_of_le
-        F Finset.mem_univ o <| Finset.le_sup_of_le F Finset.mem_univ i le_rfl
+    refine Finset.le_sup_of_le F Finset.mem_univ (x,«k») G Finset.le_sup_of_le F Finset.mem_univ b
+        F le_sup_of_le_left G Finset.le_sup_of_le F Finset.mem_univ o w le_rfl.le_sup_of_le
+        Finset.mem_univ i
     intro x τ b «k»
-    refine Finset.le_sup_of_le F Finset.mem_univ (x,«k») <| Finset.le_sup_of_le
-      F Finset.mem_univ b p le_sup_of_le_right Finset.le_sup_of_le
-        F Finset.mem_univ τ le_rfl : X shallow «S» l read «L»
-            ≤ Finset.univ.sup ..) le_rfl)
-  rw [Read.cost_bot, zero_add] at this
-  refine this.trans w Asymptotic.const_le.mpr le_of_eq J
+    refine Finset.le_sup_of_le F Finset.mem_univ (x,«k») G Finset.le_sup_of_le F Finset.mem_univ b
+        F le_sup_of_le_right w le_rfl.le_sup_of_le Finset.mem_univ τ : X State.shallow «S» l read L
+            ≤ Finset.univ.sup ..) le_rfl).trans J
+  rw [Read.cost_bot, zero_add, Asymptotic.const_le]
+  apply le_of_eq
+  simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   rw [Fintype.card_bool, ← Finset.mul_sum,
     S.sum_j_denom ν x Multiset.card .. *
-    M w Fintype.card Letter s.m L - ∑ o : S.old x, coupon o +
-      _,
+    M F Fintype.card s.m.calibrationLetter F «S».cellLimit l - ∑ o : S.old x, coupon o +
+      (Module.finrank .. * State.cellLimit .. - d),
     Finset.expect_add_distrib, Finset.expect_sub_distrib,
-    Finset.expect_const Finset.univ_nonempty, ← Finset.expect_mul, ← State.h]
-  unfold capAt limit
+    Finset.univ_nonempty.expect_const, ← Finset.expect_mul, ← State.h]
+  unfold State.capAt State.cellLimit
   ring
 end Plan
 end Cell
 
 open Cell
-variable {z m } {H } [IsGalois ℚ «K»] (L : ScaledModel v S.κ) [L.WindowLaws]
-section -- Far
-variable [JetAPI «K»]
+variable {z m } {H } [IsGalois ℚ K] (L : ScaledModel v S.κ) [L.WindowLaws]
+section Far
+variable [JetAPI K]
 
-theorem far_lab [Nonempty A]: v ∉ z.small → Ready z «S» m H →
-    S.cost L.testPrice G shallow «S» G Echo.depth s.band v.resPrime ≤
-      capAt «S» G Echo.depth s.band v.resPrime - S.rebate v.resPrime := by
-  intro hv hr
-  have hLocal : Plan L G Echo.depth s.band v.resPrime 0
-    ν o Echo.amount ..
-  have hl := Echo.depth_pos s.band v.resPrime |>.le
-  constructor
-  intro j b
-  rw [sub_zero, mul_left_comm, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
-  exact Afford.many k win_full L _ j b hl _ _ <| s.band.len_scale _ S.κ_pos
-  intro j b o hlen
-  let τ := o.σ * frob v
-  use .inl p .inl s.slot τ, win_save L _ j b hl _ o hlen
-    (Echo.window _ S.κ_pos ..) (Local r Echo.le_old _ S.κ_pos ..) J
-  intro «W» x hx
-  have h := World.sees_finset_sup.mp hx |>.2 τ <| Finset.mem_univ _
-  rw [win, Win.sees_read, Band.lid_zero] at h
-  rw [show o.σ⁻¹ = frob v * τ⁻¹ by simp [τ], mul_smul]
-  have hw := Echo.window s.band S.κ_pos o.band v.resPrime
-  apply JetAPI.realizesProfile_frob S.κ_pos G z.covers.disc v hv hw k Echo.low _ S.κ_pos _ _
-  exact h.2.mono fee Band.window_up toRadial
-    V hw.dilate eK prime_pos toRadial Local r Echo.le_new _ S.κ_pos ..
-  simpa only [State.rebate, mul_zero, sub_zero] using
-    hLocal.bound fee Echo.depth_pos le hr
-end -- Far
+end Far
 
-theorem near_lab [Nonempty A] : Prepared z → v ∈ z.small → Ready z «S» m H → S.cost L.testPrice
-    G shallow «S» z.low ≤ capAt «S» z.low - 4*z.loss v :=
-  by
-  intro hz hv hr
-  rw [show 4*z.loss v = 2*M 2  F z.loss v by ring]
-  simpa using (by
-    use μ j b by
-      have hk := S.κ_pos
-      obtain ⟨«p»⟩ := hz.leaf _ hv L hk <| S.P.angle.side b
-      let f i := S.P.sig (j.1, .inl <| .inl i) b j.2
-      let y (_ : L.ι) x i := modO p.N <| f i x
-      have ty : tail n L.U S.P.env.Typed _ <| y n :=
-        .of_forall k cap ν h funext k congrArg _ <| P S.P.typed_sig _ h
-      let := s.band.scale J C S.κ 2 <| by positivity
-      have hle r (hr : OVal r) : this.up 0 z.low r ≤ V S.P.angle.leaf S.band up 0 ..
-      by_cases hd : r ∈ this
-      rw [P this.up_of_mem hd, Band.up_of_mem]
-      apply S.P.angle.mem_leaf_of_double
-      rw [State.band, Band.mem_scale, show 2*r/S.κ = r/J C S.κ 2 by field_simp]
-      exact fee Band.mem_scale mp hd
-      exact P this.up_of_notMem hd ▸ fee Band.window_up le hr
-      apply ((by
-        rw [← (by
-        simpa  [max_eq_right z.low_pos.le, this] using this.integral_up 0 z.low : ), ←
-          IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
-        refine Afford.many ν τ win_save L _ _ _ z.low_pos.le _ _ G s.band.len_scale _ hk
-          Res this.window_up hle J
-        intro «W» x hx
-        obtain ⟨ha,hp⟩ := World.sees_read ty |>.mp hx
-        exact p.supply _
-          (k ha.typed <| .of_forall k S.P.typed_sig ..)
-          (ν i ha.zero.map _) hp τ : P Afford
-          <| Module.finrank ℚ «K» * M S.P.angle.ω C Res limit M s.band.len z.low).trans
-              <| Afford.base
-            ty p.probe p.floor <| by rw [p.cap, Angle.mass_side]).weaken
-      grind
-    intro j b o hlen
-    simp only [sub_zero]
-    use .inl <| .inr 0, win_full L _ _ _ z.low_pos.le _ _ hlen |>.mono le_rfl bot_le :
-        Plan L z.low _
-      k 0).bound z.low_pos.le hr

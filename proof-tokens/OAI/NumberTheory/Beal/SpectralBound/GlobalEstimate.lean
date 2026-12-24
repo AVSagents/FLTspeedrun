@@ -1,4 +1,4 @@
-import OAI.M149
+import OAI.M147
 import OAI.NumberTheory.Beal.Calibration.Fee
 import OAI.NumberTheory.Beal.Calibration.PrimedEval
 import OAI.NumberTheory.Beal.SpectralBound.PrimeErrors
@@ -6,25 +6,25 @@ import OAI.NumberTheory.Beal.SpectralBound.PrimeErrors
 noncomputable section
 namespace OAI.NumberTheory.Beal.Calibration.State
 open WindowPrice Spectral  OAI.NumberTheory.Transcendence.Arith
-variable {«K»} [NFld «K»] {s : Input «K»} {q A}
+variable {K} [Field K] [NumberField K] {s : Input K} {q A}
   [Fintype A] («S» : State s q A)
 
 /-- Neutral signals with common increment t. -/
-def signals (t : ℝ) : NeutralSubstitution.Signals «K» S.P.env <| A × Fin q where
+def signals (t : ℝ) : NeutralSubstitution.Signals K S.P.env <| A × q.Fin where
   cut := S.P.angle.cut
   y j x i := S.X j x <| .inr i
   typed _ := S.P.typed _
   t j := S.d j.1 + t
 variable (U )
 def lockTest :=
-  S j S i S.ask (ν x cipherVal s G S.X j x i) B F S.d j.1 U +
+  S j S i S.ask (ν x s.cipherVal G S.X j x i) B F S.d j.1 U +
   S j S i S.ask (S.Z j · i) F S.d j.1
 
 /-- Test with markers, cipher and Z. -/
 def neutralTest := S.marks + S.lockTest U
 
 /-- With exact flag taps on X. -/
-def flagTest  t v   :=
+def flagTest U t v   :=
   S.neutralTest U + V S.signals t flagTaps F s.flag v
 
 /-- Archive: only old markers and basal taps. -/
@@ -32,43 +32,16 @@ def archive  := S.oldMarks + S.taps .idle
 
 /-- Archive with reserve. -/
 def archivePlus m H   := S.archive + S.reserve .idle m H
-theorem neutralTest_add  t c :
-    S.neutralTest U + V S.signals t taps c = S.pureTest U C t c := by
-  rw [neutralTest, add_assoc]
-  congr
-  rw [lockTest, add_right_comm, taps_eq, NeutralSubstitution.Signals.taps, ← Finset.sum_add_distrib,
-    ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro j _
-  conv_rhs =>
-    rw [Fintype.sum_sum_type]
-    lhs; rw [Fintype.sum_sum_type]
-  simp only [resp_pure]
-  simp only [Act.pure, Act.xOnly, pureH, Sum.elim_inl, Sum.elim_inr, add_zero, ← add_sub_assoc]
-  rfl
 
-theorem flagTaps_eq  t v :
-    V S.signals t flagTaps F s.flag v =
-      S j S i S.ask (ν x flagVal s v G S.X j x i)
-        (S.d j.1 + flagH s U t v F .inr i) := by
-  refine Finset.sum_congr rfl Local j Finset.sum_congr rfl Local i J
-  simp only [flagVal, zsmul_eq_mul]
-  apply congrArg 
-  fin_cases i <;> simp [signals, flagH] <;> ring
-
-theorem lockTest_taps  : S.lockTest U |>.Taps := by simp [lockTest, ask]
-theorem neutralTest_pure  : S.neutralTest U |>.Pure :=
-  fee Test.all_add mpr mk S.marks_pure S.lockTest_taps U |>.pure
-theorem fee_neutralTest  : V S.neutralTest U «fee» = S.marks.fee := by
-  rw [neutralTest, map_add, S.lockTest_taps U |>.«fee», add_zero]
+theorem neutralTest_pure U : S.neutralTest U |>.Pure :=
+  Test.all_add .. |>.mpr mk S.marks_pure (by simp [lockTest, ask])
+theorem fee_neutralTest U : V S.neutralTest U «fee» = S.marks.fee := by
+  simp [neutralTest, lockTest, ask]
 
 theorem archive_pure : S.archive.Pure :=
-  fee Test.all_add mpr mk S.oldMarks_pure S.taps_taps _ |>.pure
+  Test.all_add .. |>.mpr mk S.oldMarks_pure S.taps_taps _ |>.pure
 theorem archivePlus_pure m H : S.archivePlus m H |>.Pure :=
-  fee Test.all_add mpr mk S.archive_pure S.reserve_taps _ _ _ |>.pure
-theorem fee_archivePlus m H : X S.archivePlus m H «fee» = S.oldMarks.fee := by
-  rw [archivePlus, archive, map_add, map_add, S.taps_taps _ |>.«fee»,
-    P S.reserve_taps _ |>.«fee», add_zero, add_zero]
+  Test.all_add .. |>.mpr mk S.archive_pure V P S.reserve_taps _ pure
 open Cone
 /-- Take X-side from the first assignment and Z-side from the second. -/
 def splice (x y : S.P.Assign) : S.P.Assign
@@ -82,37 +55,31 @@ omit [Fintype A] in
 
 /-- Swap Z-sides between paired assignments. -/
 def swapZ : Equiv.Perm <| S.P.Assign × S.P.Assign where
-  toFun «p» := (S.splice «p».1 «p».2, S.splice «p».2 «p».1)
-  invFun «p» := (S.splice «p».1 «p».2, S.splice «p».2 «p».1)
-  left_inv «p» := by simp
-  right_inv «p» := by simp
-
-theorem splice_rel {I x x' y y' } : S.P.env.rel I x x' → S.P.env.rel I y y' → S.P.env.rel I
-    G S.splice x y G S.splice x' y' :=
-  by
-  rintro _ _ ⟨a, i|i⟩
-  tauto
-  tauto
+  toFun p := (S.splice p.1 p.2, S.splice p.2 p.1)
+  invFun p := (S.splice p.1 p.2, S.splice p.2 p.1)
+  left_inv p := by ext ⟨a,i⟩ <;> cases i <;> rfl
+  right_inv p := by ext ⟨a,i⟩ <;> cases i <;> rfl
 
 theorem swapZ_isIso : S.P.env.prod S.P.env |>.IsIso F S.P.env.prod S.P.env S.swapZ := by
   rw [Env.isIso_iff]
-  constructor <;> exact k cap ν h mk G S.splice_rel h.1 h.2 S.splice_rel h.2 h.1
+  constructor <;> intro _ _ _ h <;> have := h.1 <;> have := h.2 <;> constructor <;> rintro ⟨a, i|i⟩
+      <;> tauto
 end OAI.NumberTheory.Beal.Calibration.State
 
 namespace OAI.NumberTheory.Beal.SpectralBound
 section
 open WindowPrice Spectral Calibration NumberField Real OAI.NumberTheory.Transcendence.Arith
-variable {«K»} [NFld «K»]
+variable {K} [Field K] [NumberField K]
 /-- Off the distinguished set there is no contribution to the spectral bound,
 and no ramification. -/
-structure Covers (s : Input «K») (small : Finset _)  where
+structure Covers (s : Input K) (small : Finset _)  where
   flag v : v ∉ small → V s.flag v Null
   delta v : v ∉ small → s.δ v = 0
-  disc v : v ∉ small → v.abv F discr «K» = 1
+  disc v : v ∉ small → v.abv F discr K = 1
 
 /-- Fixed setup for small-place estimates. -/
 structure Scene s where
-  small : Finset <| FinPlace «K»
+  small : Finset <| FinPlace K
   covers : Covers s small
   t : ℝ
   U : ℝ
@@ -124,16 +91,16 @@ structure Scene s where
   low : ℝ
   low_pos : OVal low
   /-- Local balancing correction -/
-  loss : FinPlace «K» → ℝ
+  loss : FinPlace K → ℝ
   /-- Required modulus -/
   «M» : ℕ
   M_pos : OVal «M»
 
-variable {s : Input «K»}
+variable {s : Input K}
 def Scene.gain (z : Scene s) v   :=
-  Module.finrank ℚ «K» *
+  Module.finrank ℚ K *
     (2 * s.band.len * z.t + V s.flag v psi s.band + 2 * s.band.width * s.δ v) -
-    2 * s.band.width * log w v.abv discr «K» -
+    2 * s.band.width * log w v.abv discr K -
     4 * z.loss v
 
 variable {q A}
@@ -152,15 +119,15 @@ structure Ready (z : Scene s) («S» : State s q A) m H  where
 variable [Fintype A]
 variable («S» : State s q A) (l )
 /-- Either marker budget or a slight overestimate, allowing the band enlargement. -/
-def capAt :=
+def _root_.OAI.NumberTheory.Beal.Calibration.State.capAt :=
   2 * B s.band.len M 3 S.P.angle.η * l *
-    B M w Fintype.card Letter s.m S.h G Module.finrank ℚ «K»
+    B M F Fintype.card s.m.calibrationLetter S.h G Module.finrank ℚ K
 
-def shallow := S.marks.scale <| l / S.top
+def _root_.OAI.NumberTheory.Beal.Calibration.State.shallow := S.marks.scale <| l / S.top
 
 /-- Exact comparison record on a snapshot. -/
 structure Record (z : Scene s) («S» : State s q A) m H
-    «C» («W» : FinPlace «K» → TestPrice «K»)  where
+    «C» («W» : FinPlace K → TestPrice K)  where
   neutral «F» : Disjoint z.small «F» →
     ∑ v ∈ z.small, v.place.weight * (S.cost «C» G S.pureTest z.U z.t -
         S.cost F «W» v W S.flagTest z.U z.t v) +
@@ -174,147 +141,105 @@ structure Record (z : Scene s) («S» : State s q A) m H
     v.place.weight * (S.cost «C» G S.archivePlus m H -
       S.cost F «W» v G S.archivePlus m H) ≤ S.κ * S.oldMarks.fee / S.denom
   recession v «T» : T.Taps → Q l Z l → l ≤ S.top →
-    S.cost F «W» v B S.marks «T» ≤ S.cost F «W» v G shallow «S» l +
-      C 1 J C l S.top * S.cost «C» B S.marks «T» + l / S.top * S.cost «C» «T»
+    S.cost F «W» v B S.marks «T» ≤ S.cost F «W» v F «S».shallow l +
+      C 1 cap l S.top * S.cost «C» B S.marks «T» + l / S.top * S.cost «C» «T»
   near v : v ∈ z.small →
-    S.cost F «W» v G shallow «S» z.low ≤ capAt «S» z.low - 4 * z.loss v
+    S.cost F «W» v F «S».shallow z.low ≤ «S».capAt z.low - 4 * z.loss v
   far v : v ∉ z.small →
-    S.cost F «W» v G shallow «S» G Echo.depth s.band v.resPrime ≤
-      capAt «S» G Echo.depth s.band v.resPrime - S.rebate v.resPrime
+    S.cost F «W» v w «S».shallow s.band.echoDepth v.resPrime ≤
+      «S».capAt F s.band.echoDepth v.resPrime - S.rebate v.resPrime
   exchange v : v ∈ z.small →
     S.cost F «W» v W S.flagTest z.U z.t v +
       S.cost F «W» v G S.archivePlus m H - S.resCost .idle m H + z.gain v ≤
     S.cost F «W» v W S.mixTest z.U z.t v + S.cost F «W» v S.archive
 
 /-- Ability to record the comparisons, for suitable setup. -/
-def Source (s : Input «K») «C»   :=
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.spectralBoundSource (s : Input K) «C»   :=
   E z ∀ {q A } [Fintype A] [Nonempty A] («S» : State s q A) m H,
       Ready z «S» m H → E «W» Record z «S» m H «C» «W»
 end
 
 section
 open  Spectral Calibration Weighted
-  NumberField Real  
-variable {«K» } [NFld «K»] {s : Input «K»}
+  NumberField Real
+variable {K } [Field K] [NumberField K] {s : Input K}
 variable (z : Scene s)
 def Scene.t_pos := s.band.width_pos.trans z.width_lt
 
 variable {z q } {A } {«S» : State s q A} {m H }
-theorem Ready.top_pos  : Ready z «S» m H→ OVal S.top := ν h z.low_pos.trans_le h.low_le
-theorem Ready.denom_pos [Fintype A] [Nonempty A]  : Ready z «S» m H→ OVal S.denom :=
-  ν h S.denom_pos h.q_pos
 
 variable (s)
 variable (v )
 /-- Local contribution to target spectral inequality. -/
-def summand :=
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.summand :=
   V s.flag v psi s.band + 2 * s.band.width * s.δ v - V s.flag v «w» * s.S v
 
 /-- Charged contribution. -/
-def charge :=
-  Module.finrank ℚ «K» * summand s v -
-    2 * s.band.width * log w v.abv discr «K»
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.spectralBoundCharge :=
+  Module.finrank ℚ K * s.summand v -
+    2 * s.band.width * log w v.abv discr K
 
-local notation "L" => 2 * s.band.width * (Module.finrank ℚ «K» *
-    OAI.NumberTheory.ABC.logRootDiscriminant «K»)
-def targetL  :=
-  Module.finrank ℚ «K» * wsum F summand s +
-    L
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.targetL  :=
+  Module.finrank ℚ K * s.summand.wsum +
+    2 * s.band.width * (Module.finrank ℚ K * OAI.NumberTheory.ABC.logRootDiscriminant K)
 
-def targetR  :=
-  Module.finrank ℚ «K» * M s.band.width B B s.j M 2 s.band.len M 4 F theta s.band +
-    L
-
-theorem bound_iff : s.Bound ↔ targetL s ≤ targetR s := by
-  rw [targetL, targetR, add_le_add_iff_right,
-    mul_le_mul_iff_right₀ <| Nat.cast_pos.mpr Module.finrank_pos]
-  rfl
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.targetR  :=
+  Module.finrank ℚ K * M s.band.width B B s.j M 2 s.band.len M 4 s.band.spectralTheta +
+    2 * s.band.width * (Module.finrank ℚ K * OAI.NumberTheory.ABC.logRootDiscriminant K)
 
 end
 
 section
-open  Spectral  
+open  Spectral
   NumberField OAI.NumberTheory.Transcendence.Arith Filter
-variable {«K»} [NFld «K»] (s : Input «K»)
+variable {K} [Field K] [NumberField K] (s : Input K)
 variable (v )
-def LeafReady l loss   :=
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.LeafReady l loss   :=
   ∀ {κ} (L : ScaledModel v κ) hk I,
     Nonempty <| L.LeafPack hk s I l loss
 
-def HasOverlap t U loss «M»   :=
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.HasOverlap t U loss «M»   :=
   ∀ {κ} (L : ScaledModel v κ) hk
     m [NeZero m] (_ : «M» ∣ m) c d (_ : Z d),
     Nonempty <| L.FlagOverlap hk s c d t U loss m
 
-structure Prepared {s : Input «K»} (z : Scene s)  where
-  leaf v : v ∈ z.small → LeafReady s v z.low F z.loss v
-  flagOverlap v : v ∈ z.small → HasOverlap s v z.t z.U F z.loss v z.M
+structure Prepared {s : Input K} (z : Scene s)  where
+  leaf v : v ∈ z.small → s.LeafReady v z.low F z.loss v
+  flagOverlap v : v ∈ z.small → s.HasOverlap v z.t z.U F z.loss v z.M
 
-theorem exists_prepared [IsGalois ℚ «K»] [JetAPI «K»] : ∃ z : Scene s, Prepared z := by
-  obtain ⟨«S», hS⟩ : E small Covers s small
-  let «P» v := V s.flag v Null ∧ s.δ v = 0 ∧ v.abv F discr «K» = 1
-  have : tail v cofinite «P» v :=
-    eventually_cofinite.mpr s.finite K and eventually_cofinite.mpr s.finite_δ K and
-        Place.eventually_iff_fin.mp p Place.eventually_one by exact_mod_cast discr_ne_zero «K»
-  let := eventually_cofinite.mp this |>.toFinset
-  have h v : v ∉ this → «P» v
-  simp [this]
-  use this
-  constructor
-  grind
-  grind
-  grind
-  obtain ⟨b,hb⟩ := s.exists_bound_w
-  obtain ⟨t,hwt,hbt⟩ := (eventually_gt_atTop s.band.width K and eventually_gt_atTop <|
-    b/2).exists
-  have ht v : V s.flag v «w» / 2 < t
-  linarith [hb v]
-  choose loss _ leaf flagOverlap using ν v JetAPI.flagOverlap s v t V ht v le
-  obtain ⟨l,hlpos,hleaf⟩ := (eventually_gt_atTop 0 K and S.eventually_all.mpr Local v leaf
-    v).exists
-  obtain ⟨U,hU',htu,hu⟩ := ((S.eventually_all.mpr Local v flagOverlap v).and <|
-    w V eventually_gt_atTop t and eventually_gt_atTop B t J C b 2).exists
-  choose! q hq hp using hU'
-  use .«mk» «S» hS t U hwt htu ht ν v by linarith [hb v] l hlpos loss _ <| Finset.prod_pos hq,
-    hleaf
-  exact fun v hv κ L hk m _ dvd => hp v hv L hk m <| Finset.dvd_prod_of_mem q hv |>.trans dvd
 end
 
 open  Calibration Spectral Weighted
   NumberField Real OAI.NumberTheory.Transcendence.Arith Filter
-variable {«K»} [Field «K»] [NumberField «K»] {s : Input «K»}
+variable {K} [Field K] [NumberField K] {s : Input K}
   {q A} [Fintype A] (z : Scene s) («S» : State s q A)
 
-local notation "L" => Module.finrank ℚ «K»
 def Scene.change v   :=
-  L * B M M 2 s.band.len z.t M V s.flag v «w» F s.S v
-theorem Scene.charge_eq v : charge s v = z.gain v + 4 * z.loss v - z.change v := by
-  unfold charge summand gain change
-  ring
+  Module.finrank ℚ K * B M M 2 s.band.len z.t M V s.flag v «w» F s.S v
 
 /-- Old-slot bill. -/
-def backlog  := 4 * s.band.width * s.band.len * S.h
+def _root_.OAI.NumberTheory.Beal.Calibration.State.backlog  := 4 * s.band.width * s.band.len * S.h
 
 /-- Depth-proportional slack required in recession. -/
-def margin (g : Rate)  :=
-  6 * S.P.angle.η * B M w Fintype.card Letter s.m S.h L +
+def _root_.OAI.NumberTheory.Beal.Calibration.State.margin (g : Rate)  :=
+  6 * S.P.angle.η * B M F Fintype.card s.m.calibrationLetter S.h G Module.finrank ℚ K +
     g.r 40000 / S.top
 
 /-- Final fixed cost of errors, in units of ε. -/
 def Scene.penalty  :=
-  2 + 4 * L * s.band.width + 1 +
-    J S v  z.small u M 3 v.place.weight
+  2 + 4 * Module.finrank ℚ K * s.band.width + 1 +
+    fee v  z.small u M 3 v.place.weight
 
 /-- Bounds on error terms and net ability to pay backlog. -/
 structure Balanced g ε  where
   oldFee : S.κ * S.oldMarks.fee / S.denom ≤ ε
   «fee» : S.κ * S.marks.fee / S.denom ≤
-    4 * L * s.band.width *
-      B S.width (OAI.NumberTheory.ABC.logRootDiscriminant «K» / 2 + theta s.band + ε) + ε
+    4 * Module.finrank ℚ K * s.band.width *
+      B S.width (OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + s.band.spectralTheta + ε) + ε
   low v : v ∈ z.small →
-    margin «S» g * z.low - z.low / S.top * B F z.change v ε ≤ ε
-  solvency : E «P» Disjoint z.small G overPrimes «K» «P» ∧
-    backlog «S» - ε ≤ ∑ «p» ∈ «P», (S.rebate «p» - margin «S» g * Echo.depth s.band «p»)
+    «S».margin g * z.low - z.low / S.top * B F z.change v ε ≤ ε
+  solvency : E «P» Disjoint z.small F «P».overPrimes K ∧
+    «S».backlog - ε ≤ ∑ p ∈ «P», (S.rebate p - «S».margin g * s.band.echoDepth p)
 
 structure Settled (g : Rate) ε m «C»
     «W»  where
@@ -327,165 +252,207 @@ namespace Settled
 variable {z «S» g ε m «C» «W»}
   (h : Settled z «S» g ε m «C» «W»)
 include h
-/-- Recede from shallow marker depth to full depth with move taps. -/
-theorem recede v «T» (ht : T.Taps) {anchor change }
-    (moved : S.cost «C» B S.marks «T» ≤ anchor + change)
-    (bare : S.cost «C» «T» ≤ anchor - S.budget + g.r 40000) {l saving } : Z l → l ≤ S.top → S.cost
-        F «W» v G shallow «S» l ≤ capAt «S» l - saving →
-            saving - change - C M G margin «S» g l M J C l S.top change ≤
-      anchor - S.cost F «W» v B S.marks «T» := by
+
+theorem bound : s.targetL ≤ s.targetR + z.penalty * ε := by
+  let localVal' := S.cost «C» <| S.pureTest z.U z.t
+  have rec v «T» (ht : T.Taps) {change }
+    (moved : S.cost «C» B S.marks «T» ≤ localVal' + change)
+    (bare : S.cost «C» «T» ≤ localVal' - S.budget + g.r 40000) {l saving } : Z l → l ≤ S.top →
+        S.cost
+        F «W» v F «S».shallow l ≤ «S».capAt l - saving →
+            saving - change - C M F «S».margin g l M cap l S.top change ≤
+      localVal' - S.cost F «W» v B S.marks «T»
   intro hn hl shallow_bound
   rw [(by
-    unfold margin capAt State.budget
-    grind : margin .. * l = capAt «S» l + l / S.top * C F g.r 40000 S.budget)]
+    unfold State.margin State.capAt State.budget
+    grind : State.margin .. * l = State.capAt «S» l + l / S.top * C F g.r 40000 S.budget)]
   have := h.record.recession v «T» ht l hn hl
-  have := div_nonneg hn h.ready.top_pos.le
-  have :=  div_le_one h.ready.top_pos |>.mpr hl
+  have ht := z.low_pos.trans_le h.ready.low_le
+  have := hn.div_nonneg ht.le
+  have := ht.div_le_one.mpr hl
   nlinarith
-
-theorem bound : targetL s ≤ targetR s + z.penalty * ε := by
-  let localVal' := S.cost «C» <| S.pureTest z.U z.t
   have auxLemma' v (hv : v ∉ z.small) :
-    S.rebate v.resPrime - margin «S» g * Echo.depth s.band v.resPrime ≤
+    S.rebate v.resPrime - «S».margin g * s.band.echoDepth v.resPrime ≤
       localVal' - S.cost ..
   simpa   using!
-  h.recede v _ eK S.taps_taps (change := 0) (by simp; rfl) h.good.pureBare
-    fee Echo.depth_pos le (fee Echo.depth_le trans h.ready.far_le) <| h.record.far v hv
-  have auxLemma v : v ∈ z.small → v.place.weight * charge s v - u M 3 v.place.weight * ε ≤
+  rec v _ F S.taps_taps _ (change := 0) (by simp<;>rfl) h.good.pureBare (Band.echoDepth_pos
+      ..).le (Echo.depth_le .. R h.ready.far_le) G h.record.far v hv
+  have auxLemma v : v ∈ z.small → v.place.weight * s.spectralBoundCharge v - u M 3 v.place.weight *
+      ε ≤
     v.place.weight *
       C localVal' G S.cost F «W» v W S.flagTest z.U z.t v
   intro hv
   have := v.place.weight_pos
-  rw [z.charge_eq]
+  rw [show s.spectralBoundCharge v = z.gain v + 4 * z.loss v - z.change v by
+    unfold Input.spectralBoundCharge Input.summand Scene.gain Scene.change
+    ring]
   linear_combination (norm := (grind [le_of_eq, State.archivePlus, State.archive]))
     V h.record.archivePlus v trans h.balanced.oldFee + v.place.weight *
     (h.good.sharp + h.record.archive v + h.record.exchange v hv + (by
-      apply le_trans _ <| h.recede v _ eK S.taps_taps (by
+      apply le_trans _ <| rec v _ F S.taps_taps _ (by
         rw [← add_assoc]
         exact h.good.mixed v hv : S.cost .. ≤ S.cost .. + B F z.change v ε) G h.good.mixedBare v hv
           z.low_pos.le h.ready.low_le <| h.record.near v hv
       linear_combination h.balanced.low v hv : 4 * z.loss v - z.change v - 2*ε ≤
         localVal' - S.cost F «W» v W S.mixTest z.U z.t v))
-  obtain ⟨«P»,hd,hb⟩ := h.balanced.solvency
+  let receipt «P» hd hb := h.balanced.solvency
   have := Finset.sum_le_sum auxLemma
   rw [Finset.sum_sub_distrib, (by
-    have hs v (hv : v ∉ z.small) : summand s v = 0
+    have hs v (hv : v ∉ z.small) : s.summand v = 0
     have := z.covers.flag v hv
-    simp [summand, this.psi_eq_zero, this.1, z.covers.delta v hv]
+    simp [Input.summand, this.psi_eq_zero, this.1, z.covers.delta v hv]
     exact ((by
-      have : Total (fun v : FinPlace «K» => log p v.abv discr «K»)
-        <| -(Module.finrank ℚ «K» * OAI.NumberTheory.ABC.logRootDiscriminant «K»)
+      have : Total (fun v : FinPlace K => log <| v.abv <| discr K)
+        <| -(Module.finrank ℚ K * OAI.NumberTheory.ABC.logRootDiscriminant K)
       rw [OAI.NumberTheory.ABC.logRootDiscriminant,
         mul_div_cancel₀ _ <| Nat.cast_ne_zero.mpr Module.finrank_pos.ne']
-      simpa using total_log T F discr «K» «K»
+      simpa using total_log T F discr K K
       simpa   using!
-        (total_wsum' p z.small.finite_toSet.eventually_cofinite_notMem.mono by omega).mul _ K sub
-            this.mul _ : Total ..).eq_sum z.small μ v hv by simp [charge, hs v hv,
-            z.covers.disc v hv]).symm : ∑ v ∈ z.small, v.place.weight * charge ..
-                = targetL s), ← Finset.sum_mul] at this
+        (total_wsum' <| z.small.finite_toSet.eventually_cofinite_notMem.mono
+            <| by omega).mul _ |>.sub
+          <| this.mul _ : Total ..).eq_sum z.small μ v hv by
+           simp [Input.spectralBoundCharge, hs v hv,
+            z.covers.disc v hv]).symm : ∑ v ∈ z.small, v.place.weight * Input.spectralBoundCharge ..
+                = Input.targetL s), ← Finset.sum_mul] at this
   unfold Scene.penalty
-  linear_combination (add_le_add this <| by
+  have h₁ := this.add_le_add (by
     apply hb.trans
-    rw [← sum_overPrimes «K»]
+    rw [← sum_overPrimes K]
     refine Finset.sum_le_sum μ v hv mul_le_mul_of_nonneg_left G auxLemma' v J v.place.weight_pos.le
-    exact (Finset.disjoint_left.mp hd · hv)).trans <| h.record.neutral _ hd |>.trans
-      (by
-        have := h.good.pure
-        unfold State.b at this
-        unfold targetR backlog
-        linear_combination this + h.balanced.fee : S.cost «C» .. -
-            localVal' + S.κ * S.marks.fee / S.denom ≤
-          targetR s + backlog «S» + B 2 M M 4 G Module.finrank ℚ «K» s.band.width * ε)
+    exact (Finset.disjoint_left.mp hd · hv)) R h.record.neutral _ hd
+  have := h.good.pure
+  unfold State.b at this
+  unfold Input.targetR State.backlog at *
+  linear_combination h₁ + this + h.balanced.fee
 end Settled
 
-theorem eventually_margin (s : Input «K») :
-    tail g atTop ∀ {q A } [Fintype A] [Nonempty A]
-      («S» : State s q A) {ε }, S.Regular g ε →
-        margin «S» g ∈ Set.Icc 0 p g.r -150000 := by
-  filter_upwards [Rate.big_n p Fintype.card Letter s.m,
-    Rate.big_n <| L] with g hcard hrank q A _ _ «S» ε hr
-  unfold margin
-  constructor <;> rates [hr.top, hr.eta, S.h_nonneg, hr.h_le]
-
 /-- Logarithmic resonance range. -/
-def rangeOf (g : Rate) := Echo.primes F g.r 48000 <| g.r 71000
+def rangeOf (g : Rate) := Real.echoPrimes F g.r 48000 <| g.r 71000
 
-variable [IsGalois ℚ «K»]
-theorem eventually_balanced : PrimeEstimate.Result → tail g atTop ∀ {q A } [Fintype A]
-    [Nonempty A]
-      («S» : State s q A) {ε }, ε ∈ Set.Icc (g.r <| -1) 1 → S.Regular g ε →
-        Balanced z «S» g ε := by
-  intro hp
-  filter_upwards [State.eventually_old_fee s, State.eventually_fee s,
-    eventually_margin s, Rate.both z.low_pos, (z.small.eventually_all.mpr Local v Rate.big_r _ :
-      tail g atTop J Local v z.small |z.change v| ≤ g.r 1), (by
+variable [IsGalois ℚ K]
+
+theorem _root_.OAI.NumberTheory.Beal.PrimeEstimate.Result.spectralBoundBound (hp :
+    PrimeEstimate.Result) {«C» } : Input.spectralBoundSource s «C» → Input.Calibrated s «C» →
+    s.Bound := by
+  rintro ⟨z,hz⟩ hcold
+  suffices s.targetL ≤ s.targetR by
+    rw [Input.targetL, Input.targetR, add_le_add_iff_right, mul_le_mul_iff_right₀ <|
+        Nat.cast_pos.mpr Module.finrank_pos] at this
+    exact this
+  apply ge_of_tendsto <| by
+    simpa using tendsto_const_nhds  |>.add
+      <| (Rate.tendsto_zero («k» := -500) <| by decide).const_mul z.penalty
+  filter_upwards [hcold z.U z.t z.width_lt z.t_lt z.flag_lt z.flag_add_lt
+    z.small z.M z.M_pos] with r hr
+  apply (eventually_const (f := atTop (α := Rate))).mp
+  let ε := r.r <| -500
+  filter_upwards [hr, Rate.small F r.r_pos _, Rate.big_r z.U, Rate.big_r z.low, Rate.big_r (2 /
+      s.band.lo),
+    s.eventually_old_fee, Rate.big_r <| OAI.NumberTheory.ABC.logRootDiscriminant K,
+      Rate.big_r s.band.spectralTheta,
+    Rate.big_n F Fintype.card s.m.calibrationLetter, Rate.big_n <| Module.finrank ℚ K, Rate.both
+        z.low_pos, (z.small.eventually_all.mpr μ v _ Rate.big_r _ :
+      tail g atTop Local v z.small |z.change v| ≤ g.r 1), (by
         simp only [Finset.disjoint_left, mem_overPrimes]
         apply z.small.eventually_all.mpr
         intro v _
         filter_upwards [Rate.big_r _] with g h hv
         apply not_lt.mpr <| (Echo.mem_primes.mp hv).1.trans h
-        rates : tail g atTop Disjoint z.small <| overPrimes «K» <| rangeOf g),
+        rates : tail g atTop Disjoint z.small <| Finset.overPrimes K <| rangeOf g),
     (by
-      filter_upwards [(by
-        obtain ⟨c,hc,h⟩ := Echo.eventually_clear hp
-        filter_upwards [(Rate.tendsto_atTop («k» := 48000) <| by decide).eventually h,
-          Rate.small hc] with g hg hc'
+        let receipt c hc h := hp.mertens
+        filter_upwards [(Rate.tendsto_atTop («k» := 48000) <| by decide).eventually F
+            eventually_forall_ge_atTop.mpr h,
+          Rate.small hc] with g hg hc' x y hx hxy
         have : g.r 24000 ≤ √ F g.r 48000
         apply le_sqrt_of_sq_le
         rates
-        exact hg _ <| (g.exp_le_r <| by rates).trans <| by rates : ∀ᶠ g  in atTop, Echo.Clear
-            F g.r 48000 p g.r -1000000), eventually_margin s, Rate.both s.band.pos,
-        Rate.big_r <| log s.band.hi, Rate.big_r _,
-        Rate.big_r s.band.len, Rate.both s.band.width_pos] with
-        g hc hm hlo hhi hlog hlen hw q A _ _ «S» ε hε hr
-      have := hm «S» hr
-      have := hc.sum_depth s.band («w» := g.r 71000) <| by rates
-      rw [Finset.sum_sub_distrib, ← Finset.mul_sum, backlog, rangeOf]
-      linear_combination hr.sum_rebate hc («w» := g.r 71000) (by rates) (by
-        apply add_le_add G add_le_add le_rfl hlog hlen |>.trans
-        rates) + (by
-        rates [hr.h_le] :
-          4 * s.band.width * g.r J M 1000000 * S.h +
-            margin «S» g * ∑ «p» ∈ Echo.primes F g.r 48000 <| g.r 71000,
-                Echo.depth s.band «p» ≤ ε) :
-                tail g atTop ∀ {q A } [Fintype A] [Nonempty A]
-        («S» : State s q A) {ε }, g.r J M 1 ≤ ε → S.Regular g ε →
-          backlog «S» - ε ≤ ∑ «p» ∈ rangeOf g, (S.rebate «p» - margin «S» g
-              * Echo.depth ..))] with g hold hfee hm hlow hc this hs q A _ _ «S» ε hε hr
-  exact ⟨hold «S» hr hε.2 K trans by rates,
-      hfee «S» hr hε.2 K trans by gcongr; rates,
-      by
-        intro v hv
-        rates [hm «S» hr, hr.top, hc v hv],
-      _, this, hs «S» hε.1 hr⟩
+        apply (hg x hx y hxy _ (names _ a b Echo.mem_primes.mpr mk a.le b) μ _ h
+            ⟨Echo.mem_primes.mp h, Echo.mem_primes.mp h⟩).trans
+        exact (g.exp_le_r <| by rates [this.trans hx.sqrt_le_sqrt]).trans <|
+            by rates : ∀ᶠ g : Rate in atTop, Echo.Clear
+            F g.r 48000 <| g.r <| -1000000), Rate.both s.band.pos,
+        Rate.big_r s.band.hi.log, Rate.big_r _,
+        Rate.big_r s.band.len, Rate.both s.band.width_pos] with g ⟨q,A,_,_,«S»,m,hm,hM,hgood⟩ hε hU
+            hlow hfar hold hdisc
+            htheta hcard hrank hlow
+            hchange hdis hc
+            hlo hhi hlog hlen hw
+  have hr := hgood.toRegular
+  have : Ready z «S» m F g.r 500000
+  · refine ⟨J, hm, hM, (hr.d_bounds · |>.1), ν x J, ν x J, hr.len, J, J⟩
+    rates [hr.q_lo]
+    all_goals try rates [hr.d_bounds x,hr.top]
+    all_goals rates [hr.top]
+  let mk «W» hrecord := hz «S» m _ this
+  refine Settled.bound ⟨this,hrecord,hgood,J⟩
+  change g.r (-1) ≤ ε at hε
+  have h1 : ε ≤ 1 := by rates
+  have hold := hold «S» hr h1
+  have hm : State.margin «S» g ∈ Set.Icc 0 (g.r <| -150000)
+  unfold State.margin
+  constructor <;> rates [hr.top, hr.eta, S.h_nonneg, hr.h_le]
+  refine ⟨hold.trans <| by rates,
+    J,
+    μ v hv by rates [hm, hr.top, hchange v hv], _, hdis, J⟩
+  · rw [State.marks, map_add, mul_add, add_div]
+    let «C» := OAI.NumberTheory.ABC.logRootDiscriminant K / 2 + s.band.spectralTheta + ε
+    refine (hold.add_le_add (d := Module.finrank ℚ K * M M 2 V S.P.angle.leaf s.band width B
+        S.width «C») J).trans J
+    ·
+      rw [hr.denom_pos.div_le_iff₀', State.width,
+        ← Finset.univ_nonempty.expect_const (s := T Finset.univ F Finset A) «C»,
+        ← Finset.expect_add_distrib, Finset.mul_expect, Finset.mul_expect,
+        ← S.sum_eq_denom, S.newMarks_eq_sum]
+      simp  [ Finset.mul_sum]
+      apply Finset.sum_le_sum
+      intro x _
+      rw [mul_left_comm _, ← IsGalois.card_aut_eq_finrank,
+        Nat.card_eq_fintype_card, ← nsmul_eq_mul, ← Finset.card_univ, ← Finset.sum_const]
+      refine Finset.sum_le_sum μ τ _ V P hr.fee_marker G s.band.len_scale _ S.κ_pos trans J
+      rw [hr.width_flat .., State.band, (show S.P.angle.leaf (s.band.scale _ _) = V S.P.angle.leaf
+          s.band scale _ S.κ_pos by ext <;> simp <;> ring), Band.width_scale,
+          S.κ_pos.ne'.mul_div_cancel₀
+          _]
+    linear_combination (by rates [S.P.angle.leaf_width_sub s.band, hr.eta, hr.avg_width_le] : g.r
+      (-10000000) +
+        Module.finrank ℚ K *
+          2 * C V S.P.angle.leaf s.band width M 2 s.band.width *
+            B S.width «C» ≤
+        ε)
 
-theorem bound (hp : PrimeEstimate.Result) {«C» } : Source s «C» → Calibrated s «C» → s.Bound := by
-  rintro ⟨z,hz⟩ hcold
-  rw [bound_iff]
-  apply ge_of_tendsto <| by
-    simpa using tendsto_const_nhds  K add (Rate.tendsto_zero («k» := -500) <|
-        by decide).const_mul z.penalty
-  filter_upwards [hcold z.U z.t z.width_lt z.t_lt z.flag_lt z.flag_add_lt
-    z.small z.M z.M_pos] with r hr
-  have : tail g atTop ∀ {q } {A } [Fintype A]
-    («S» : State s q A) {ε }, S.Regular g ε →
-      ∀ {m }, OVal m → z.M ∣ m → Ready z «S» m F g.r 500000
-  filter_upwards [Rate.big_r z.U, Rate.big_r z.low, Rate.big_r <| 2 / s.band.lo] with
-    g hU hlow hfar q A _ «S» ε hr m hm hM
-  constructor
-  rates [hr.q_lo]
-  assumption
-  assumption
-  exact J T hr.d_bounds
-  intro x
-  rates [hr.d_bounds x, hr.top]
-  intro x
-  rates [hr.d_bounds x]
-  exact hr.len
-  rates [hr.top]
-  rates [hr.top]
-  obtain ⟨g, ⟨q,A,_,_,«S»,m,hm,hM,hgood⟩, hε,hrdy,hbal⟩ :=
-    (hr.and <| Rate.small eK r.r_pos K and this.and <| eventually_balanced z hp).exists
-  have := hrdy «S» hgood.toRegular hm hM
-  obtain ⟨«W»,hrecord⟩ := hz «S» m _ this
-  exact (.«mk» this hrecord hgood <| hbal «S» ⟨hε, by rates ⟩ hgood.toRegular : Settled ..).bound
+  have := sub_le_iff_le_add'.mp <| le_of_abs_le <| hc _ (g.r 71000) le_rfl <| by rates
+  rw [Finset.sum_sub_distrib, ← Finset.mul_sum, State.backlog, rangeOf]
+  let m := C s.band.len (g.r (-1000000)) * M 2 s.band.width
+  refine le_trans J (sub_le_sub_right (a := 2*M S.h m) J _)
+  swap
+  · classical
+    simp only [State.rebate, ← Finset.mul_sum]
+    apply mul_le_mul_of_nonneg_left _ zero_lt_two.le
+    rw [State.h, Finset.expect_mul, ← Finset.expect_sum_comm]
+    apply Finset.expect_le_expect
+    intro x _
+    rw [Finset.sum_comm, ← Multiset.card_coe, ← nsmul_eq_mul, ← Finset.card_univ, ←
+        Finset.sum_const]
+    apply Finset.sum_le_sum
+    intro z _
+    have hh := hr.len x z Multiset.coe_mem
+    let mk ha hb := hr.freq x z Multiset.coe_mem
+    have := z.1.band.pos.div_pos S.κ_pos
+    rw [← this.le_log_iff_exp_le] at ha
+    rw [← this.log_le_iff_le_exp] at hb
+    rw [show m = C z.1.band.len (g.r (-1000000)) * M 2 s.band.width by grind]
+    apply hc.sum_amount _ S.κ_pos
+    apply le_trans _ (sub_le_sub_right ha _)
+    rates
+    rw [hh, sub_eq_add_neg]
+    apply X add_le_add F hb.add_le_add hlog hlen trans
+    rates
+
+  unfold m
+  simp only [Band.echoDepth, ← Finset.mul_sum]
+  linear_combination (by
+    rates [hr.h_le] :
+      4 * s.band.width * g.r (-1000000) * S.h +
+        State.margin «S» g * (2 / s.band.lo * ∑ p ∈ Real.echoPrimes F g.r 48000 <| g.r 71000, cap F
+            log p.val p.val ) ≤ ε)

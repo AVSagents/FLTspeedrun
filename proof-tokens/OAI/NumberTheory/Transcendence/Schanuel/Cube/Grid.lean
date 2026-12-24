@@ -7,177 +7,78 @@ open Finset
 abbrev Vec := EuclideanSpace ℝ <| Fin 2
 
 /-- Half-open grid. -/
-def grid (ι : Type) [Fintype ι] (n : ℕ) : Finset <| FnN ι := Fintype.piFinset k range n
+def _root_.Nat.cubeGrid (ι : Type) [Fintype ι] (n : ℕ) : Finset <| ι → ℕ := Fintype.piFinset n.range
 
 /-- Closed grid. -/
-def box ι [Fintype ι] n   := grid ι  u n
+def _root_.Nat.cubeBox ι [Fintype ι] n   := Nat.cubeGrid ι u n
 
 /-- Unit direction, with arbitrary step length. -/
-def step {ι : Type} : ι → ℕ → FnN ι := names i «k» j if j = i then «k» else 0
+def _root_.Nat.cubeStep {ι : Type} : ι → ℕ → ι → ℕ := names i «k» j if j = i then «k» else 0
 
 variable {ι : Type}
 variable (i : ι)
-@[simp] lemma step_self «k» : step i «k» i = «k» := ite_eq_left rfl
-lemma step_of_ne {j i : ι} (h : j ≠ i) «k» : step i «k» j = 0 := ite_eq_right h
-
-lemma step_add «k» l : step i B «k» l = step i «k» + step i l := by
-  ext j
-  by_cases h : j = i <;> simp [step, h]
+@[simp] lemma step_self «k» : Nat.cubeStep i «k» i = «k» := ite_eq_left rfl
 
 variable [Fintype ι] {m n : ℕ} {x y }
-lemma mem_grid : x ∈ grid ι n ↔ Q i x i < n := by simp [grid]
-local notation "tail" => box ι n
-lemma mem_box : x ∈ tail ↔ Q i x i ≤ n := by simp [box, mem_grid]
+lemma mem_grid : x ∈ n.cubeGrid ι ↔ Q i x i < n := by simp [Nat.cubeGrid]
+lemma mem_box : x ∈ n.cubeBox ι ↔ Q i x i ≤ n := by simp [Nat.cubeBox, mem_grid]
 section
 variable (hn : OVal n)
 include hn
-lemma grid_nonempty : grid ι n |>.Nonempty := mk 0 mem_grid.mpr k hn
+lemma _root_.LT.lt.grid_nonempty : V n.cubeGrid ι Nonempty := mk 0 mem_grid.mpr hn
 end
-lemma zero_box n : 0 ∈ box ι n := mem_grid.mpr k n.succ_pos
-lemma card_grid ι [Fintype ι] n : # G grid ι n = n ^ Fintype.card ι := by simp [grid]
+lemma zero_box n : 0 ∈ Nat.cubeBox ι n := mem_grid.mpr n.succ_pos
 section
-variable (hx : x ∈ grid ι n)
+variable (hx : x ∈ n.cubeGrid ι)
 include hx
-lemma grid_unit_step i : x + step i 1 ∈ tail :=
+lemma _root_.Membership.mem.grid_unit_step i : x + Nat.cubeStep i 1 ∈ n.cubeBox ι :=
   mem_box.mpr ν j Nat.add_le_add_left (by
-    grind [step] : step .. ≤ 1) _ K trans mem_grid.mp hx j
+    grind [Nat.cubeStep] : Nat.cubeStep .. ≤ 1) _ R mem_grid.mp hx j
 end
-lemma box_add  : x ∈ box ι m→ y ∈ tail→ x+y ∈ box ι B m n :=
-  μ hx hy mem_box.mpr ν i Nat.add_le_add G mem_box.mp hx i <| mem_box.mp hy i
 open Function
-lemma expect_reset (hn : OVal n) (f : FnR _) i :
-    𝔼 x ∈ grid ι n, f x = 𝔼 x ∈ grid ι n, 𝔼 «k» ∈ range n, f W update x i «k» := by
-  symm
-  let σ : FnN ι × ℕ → _ := fun mk x «k» => (update x i «k», x i)
-  let t := grid ι n ×ˢ range n
-  have inv : J Local a t σ F σ a = a
-  simp_all [σ]
-  have : J Local a t σ a ∈ t
-  simp only [ t, mem_product, mem_grid]
-  grind
-  rw [← expect_product']
-  apply (expect_nbij' (g := ν «p» f «p».1) σ σ this this inv inv <| by grind).trans
-  simp [t, expect_product,  hn.ne']
 
-lemma expect_derivative_bound (hm : OVal m) (hn : n ≤ 2*m) i
-    {f : FnR _} {«C» } (hf : J Local x G box ι m |f x| ≤ «C») :
-    |𝔼 x ∈ grid ι m, n * (f x - f B x G step i 1)| ≤ 4*«C» := by
-  rw [expect_reset hm _ i]
-  refine abs_expect_le .. K trans expect_le F grid_nonempty hm μ x hx J
-  have e «k» : update x i «k» + step i 1 = update x i u «k»
-  ext j
-  by_cases  j = i
-  simp_all
-  simp_all [ step_of_ne]
-  rw [← mul_expect, expect_eq_sum_div_card, card_range]
-  simp_rw [e]
-  rw [sum_range_sub' _]
-  have hx' «k» (hk : «k» ≤ m) : update x i «k» ∈ box ι m
-  apply mem_box.mpr
-  intro j
-  by_cases h : j = i
-  grind
-  simpa [update_of_ne h] using mem_grid.mp hx _ |>.le
-  rw [← mul_div_assoc, abs_div, abs_mul, Nat.abs_cast, Nat.abs_cast, div_le_iff₀ <| by positivity]
-  calc
-    _ ≤ 2*m * B «C» «C» :=
-      mul_le_mul (by norm_cast)
-        (by grind)
-        (by positivity) <| by positivity
-    _ = _ := by ring
 variable (v : ι → Vec)
 /-- Position for a grid with `n` steps per axis. -/
-def pos (n : ℕ) (x : FnN ι)  := S i J C T F x i ℝ n • v i
-def extent  := S i ‖v i‖
-lemma extent_nonneg : Z extent v := by
-  apply sum_nonneg
-  simp
-section
-local notation "L" => pos v
-lemma pos_add n x y : L n B x y = L n x + L n y := by
-  simp [pos, add_div, add_smul, sum_add_distrib]
+def _root_.Function.cubePos (n : ℕ) (x : ι → ℕ)  := S i cap T F x i ℝ n • v i
+def _root_.Function.extent  := S i ‖v i‖
+lemma pos_add n x y : v.cubePos n B x y = v.cubePos n x + v.cubePos n y := by
+  simp [Function.cubePos, add_div, add_smul, sum_add_distrib]
 
-lemma pos_step n i «k» : L n G step i «k» = J C T «k» ℝ  n • v i := by
-  rw [pos, sum_eq_single i]
+-- 36
+lemma pos_step n i «k» : v.cubePos n G Nat.cubeStep i «k» = cap T «k» ℝ  n • v i := by
+  rw [Function.cubePos, sum_eq_single i]
   simp
-  simp_all [step_of_ne]
+  simp_all [Nat.cubeStep]
   simp
 
-lemma dist_pos_step n x i «k» :
-    dist G L n x G L n B x G step i «k» = «k»/n * ‖v i‖ := by
-  simp_all [dist_comm, pos_add, dist_eq_norm, add_sub_cancel_left, pos_step,
-    norm_smul, Real.norm_of_nonneg ]
-
-lemma norm_pos (hx : x ∈ box ι m) n : ‖ L n x‖ ≤ m/n * extent v := by
-  apply fee norm_sum_le trans
-  rw [extent, mul_sum]
-  apply sum_le_sum
-  intro i _
-  rw [norm_smul, Real.norm_of_nonneg <| by positivity]
+lemma _root_.Membership.mem.norm_pos (hx : x ∈ m.cubeBox ι) n : ‖v.cubePos n x‖ ≤ m/n * v.extent :=
+    by
+  apply norm_sum_le .. |>.trans
+  rw [Function.extent, mul_sum]
+  refine sum_le_sum μ i _ J
+  simp [norm_smul]
   gcongr
   exact mem_box.mp hx i
 
-lemma norm_pos_self : OVal n → x ∈ tail → ‖ L n x‖ ≤ extent v := by
-  intro hn hx
-  simpa [show n ≠ 0 by positivity] using norm_pos v hx n
-
-lemma dist_pos_add x (hy : y ∈ box ι m) n :
-    dist G L n x G L n B x y ≤ m/n * extent v := by
-  simp_all [ pos_add, norm_pos]
-end
-
-section -- Cells
+section Cells
 variable {b }
 /-- Cell index with bin length `b`. -/
-def cell b  (x : FnN ι)  := (x · / b)
+def _root_.Nat.cubeCell (b : ℕ) (x : ι → ℕ) : ι → ℕ := (x · / b)
 variable (hb : OVal b)
 include hb
-local notation "L" => cell b
-lemma cell_box  : x ∈ box ι M n b→ L x ∈ tail :=
-  ν hx mem_box.mpr ν i by
+lemma _root_.LT.lt.cell_box : x ∈ Nat.cubeBox ι M n b → b.cubeCell x ∈ n.cubeBox ι := ν hx
+    mem_box.mpr ν i by
   apply V Nat.div_le_div_right G mem_box.mp hx i trans
   simp_all
 
-omit [Fintype ι] in
-lemma cell_step x (i : ι) l :
-    L B x G step i M l b = L x + step i l := by
-  ext j
-  by_cases  j = i
-  simp_all [cell, Nat.add_mul_div_right]
-  simp_all [cell, step_of_ne]
-
-lemma cell_add x : y ∈ box ι b → ∃ z ∈ box ι 1, L B x y = L x + z := by
-  intro hy
-  have h i : cell .. ≤ L B x y i := Nat.div_le_div_right <| Nat.le_add_right ..
-  refine ⟨L B x y - L x, mem_box.mpr ν i J, J⟩
-  have : L B x y i ≤ cell .. + 1
-  calc
-    _ ≤ B F x i b/b := Nat.div_le_div_right <| Nat.add_le_add_left G mem_box.mp hy i _
-    _ = _ := Nat.add_div_right _ hb
-  grind [Pi.sub_apply]
-  ext ; simp_all
-
-lemma cell_dist v n (x : FnN ι) :
-    dist W pos v n F L x W pos v M n b x ≤ (n:ℝ)⁻¹ * extent v := by
-  let y  := L x  * b
-  let  := (x · % b)
-  have e : y+this = x
-  ext i
-  change x i / b * b + _ = _
-  grind [ Nat.div_add_mod]
-  rw [(by
-    simp [pos, y, P mul_div_mul_right <| show T b ℝ ≠ 0 by positivity] : pos .. = pos v M n b y)]
-  have := dist_pos_add v y (mem_box.mpr k Nat.mod_lt _ hb |>.le : this ∈ box ..) <| n*b
-  rw [e, Nat.cast_mul, div_mul_eq_div_div_swap, div_self <| by positivity, one_div] at this
-  assumption
-end -- Cells
+end Cells
 
 /-! ### Parameters for the two meshes -/
 
 /-- A dyadic length. -/
 structure Batch where
   n : ℕ
-  pow : E «k» n = J B «k»
+  pow : E «k» n = eK «k»
   two_le : 2 ≤ n
 
 variable (r b : Batch)
@@ -188,119 +89,108 @@ def Batch.h  := (r.n:ℝ)⁻¹
 def Batch.side  := r.n*r.n
 
 /-- Side in steps for the tile grid. A cell has `b.n` steps per side. -/
-def N  := r.side * b.n
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeN  := r.side * b.n
 
 /-- Smoothing length (for the lower bound). -/
-def L  := r.n * b.n
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeL  := r.n * b.n
 
-local notation "L" => N r b
-local notation "names" => «L» r b
 /-- Trimmed side, after removing a strip to allow smoothing. -/
-def core  := L - names
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeCore  := r.cubeN b - r.cubeL b
 lemma Batch.pos : OVal r.n := by have := r.two_le; omega
 lemma Batch.pos_real : OVal T r.n ℝ := Nat.cast_pos.mpr r.pos
 
 lemma Batch.hpos : OVal r.h := inv_pos.mpr r.pos_real
 lemma Batch.h_le : r.h ≤ 1 :=
-  inv_le_one_of_one_le₀ <|by exact_mod_cast r.pos 
-lemma Batch.side_pos : OVal r.side := Nat.mul_pos r.pos r.pos
+  inv_le_one_of_one_le₀ <| by exact_mod_cast r.pos
+def Batch.side_pos := Nat.mul_pos r.pos r.pos
 lemma Batch.inv_side : (r.side:ℝ)⁻¹ = r.h^2 := by simp [Batch.side, Batch.h, sq]
-lemma Batch.n_mul_h : r.n * r.h = 1 := mul_inv_cancel₀ r.pos_real.ne'
-lemma N_pos : OVal L := Nat.mul_pos r.side_pos b.pos
-lemma L_pow : E «k» names = J B «k» := by
-  obtain ⟨i⟩ := r.pow
-  obtain ⟨j⟩ := b.pow
+lemma Batch.n_mul_h : r.n * r.h = 1 := r.pos_real.ne'.mul_inv_cancel₀
+lemma N_pos : OVal r.cubeN b := Nat.mul_pos r.side_pos b.pos
+lemma L_pow : E «k» r.cubeL b = eK «k» := by
+  let mk i hi := r.pow
+  let mk j hj := b.pow
   use i+j
-  simp_all [«L», pow_add]
+  simp_all [Batch.cubeL, pow_add]
 
-lemma n_le_N : b.n ≤ L := Nat.le_mul_of_pos_left _ r.side_pos
-lemma twice_L_le : 2 * names ≤ L := by
-  rw [N, Batch.side, mul_assoc]
-  exact Nat.mul_le_mul_right _ r.two_le
+lemma n_le_N : b.n ≤ r.cubeN b := r.side_pos.le_mul_of_pos_left _
+lemma twice_L_le : 2 * r.cubeL b ≤ r.cubeN b := by
+  rw [Batch.cubeN, Batch.side, mul_assoc]
+  exact r.two_le.mul_le_mul_right _
 
-lemma core_le : core r b ≤ L := Nat.sub_le ..
-lemma core_twice : L ≤ 2*core r b := by grind [twice_L_le, core]
-lemma core_L : core r b + names = L := by grind [twice_L_le, core]
-lemma L_div_N : names/ L = r.h := by
-  have : N .. = r.n * names := mul_assoc ..
+lemma core_le : r.cubeCore b ≤ r.cubeN b := Nat.sub_le ..
+lemma core_twice : r.cubeN b ≤ 2*r.cubeCore b := by grind [twice_L_le, Batch.cubeCore]
+lemma core_L : r.cubeCore b + r.cubeL b = r.cubeN b := by grind [twice_L_le, Batch.cubeCore]
+lemma L_div_N : r.cubeL b/ r.cubeN b = r.h := by
+  have : Batch.cubeN .. = r.n * r.cubeL b := mul_assoc ..
   rw [this, Nat.cast_mul, div_mul_eq_div_div_swap,
     div_self <| by exact_mod_cast Nat.mul_pos r.pos b.pos |>.ne', one_div]
   rfl
 
-lemma cell_div_N : b.n/ L = r.h^2 := by
-  rw [N, Nat.cast_mul, div_mul_eq_div_div_swap, div_self b.pos_real.ne', one_div, r.inv_side]
+lemma cell_div_N : b.n/ r.cubeN b = r.h^2 := by
+  rw [Batch.cubeN, Nat.cast_mul, div_mul_eq_div_div_swap, b.pos_real.ne'.div_self, one_div,
+      r.inv_side]
 
-lemma core_div_N : core r b/ L = 1-r.h := by
-  apply eq_sub_of_add_eq
-  rw [← L_div_N , ← add_div, ← Nat.cast_add, core_L,
-    div_self <| by exact_mod_cast fee N_pos ne']
-
-def Batch.of  : ℕ→ Batch := ν «k» receipt J B  u «k» (by simp) by grind
-
-lemma Batch.exists_ge «k» : ∃ b : Batch, «k» ≤ b.n :=
-  mk F of «k» le_trans eK Nat.le_succ  Nat.lt_two_pow_self.le
+def _root_.Nat.batchOf («k» : ℕ) : Batch := receipt eK  u «k» (by simp) by grind
 
 open Filter Topology
-lemma Batch.tendsto_h : Tendsto J V of h atTop <| 𝓝 0 := by
-  apply Tendsto.inv_tendsto_atTop
-  exact tendsto_natCast_atTop_atTop.comp <| tendsto_atTop_mono
-    (ν «k» le_trans eK Nat.le_succ Nat.lt_two_pow_self.le) tendsto_id
 
 /-! ### Sites
 
 The boundary (anchors plus remote test points) depends only on `r` and
 will be fixed before `b` gets large. -/
 
-abbrev BP ι [Fintype ι] n := ↥ G box ι n
-def boxZero : BP ι n := mk 0 zero_box _
-instance boxPointNonempty : Nonempty  G box ι n := .intro boxZero
-def clip n x   :=
-  if h : x ∈ box ι n then .«mk» x h else boxZero
-lemma val_clip : x ∈ box ι n → X clip n x val = x := by simp_all [clip]
-@[simp] lemma clip_val (x : BP ι n) : clip n x.val = x := Subtype.ext <| val_clip x.property
+abbrev _root_.Nat.BP ι [Fintype ι] n := ↥ G Nat.cubeBox ι n
+def boxZero : n.BP ι := mk 0 zero_box _
+instance boxPointNonempty : Nonempty ↥ G Nat.cubeBox ι n := .intro boxZero
+def _root_.Function.cubeClip n x   :=
+  if h : x ∈ Nat.cubeBox ι n then .«mk» x h else boxZero
+@[simp] lemma clip_val (x : n.BP ι) : x.val.cubeClip n = x := by simp [Function.cubeClip]
 
 variable (ι)
-abbrev Cell  := BP ι r.side
-abbrev Corner := BP ι 1
-abbrev Boundary  := BP ι u r.side ⊕ Option ι
-abbrev Hidden  := BP ι <| L
-abbrev Tile  := ↥ G grid ι L
-abbrev Sites  := Boundary ι r ⊕ Hidden ι r b
+abbrev _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.Cell  := r.side.BP ι
+abbrev Corner := Nat.BP ι 1
+abbrev _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeBoundary  := Nat.BP ι u r.side
+    ⊕ Option ι
+abbrev _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.Hidden  := Nat.BP ι F r.cubeN b
+abbrev _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeTile  := ↥ G Nat.cubeGrid ι F
+    r.cubeN b
+abbrev _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.Sites  := r.cubeBoundary ι ⊕
+    r.Hidden ι b
 variable {ι}
-def anchor : FnN ι → Boundary ι r := ν x .inl <| clip _ x
-def far  : ι→ Boundary ι r := ν i .inr  i
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeAnchor (x : ι → ℕ) :
+    r.cubeBoundary ι := .inl F x.cubeClip _
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeFar (i : ι) : r.cubeBoundary ι :=
+    .inr <| some i
 
 /-- Reference placement. -/
-def refPos (v : ι → Vec) : Boundary ι r → Vec
-  | .inl x => pos v r.side x.val
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.refPos (v : ι → Vec) : r.cubeBoundary
+    ι → Vec
+  | .inl x => v.cubePos r.side x.val
   | .inr <| some i => T r.n ℝ • v i
   | .inr none => EuclideanSpace.single 0 1
 
 variable {r b}
-lemma ref_anchor v (hx : x ∈ box ι u r.side) :
-    refPos r v G anchor r x = pos v r.side x := by simp_all [anchor, refPos, val_clip]
-lemma ref_unit r (v : ι → Vec) : dist W refPos r v G anchor r 0 W refPos r v F .inr none = 1 := by
-  rw [ref_anchor _ <| zero_box ..]
-  simp [pos, refPos]
-variable (c : Cell ι r) (z : Corner ι)
+lemma ref_anchor v : x ∈ Nat.cubeBox ι u r.side → r.refPos v F r.cubeAnchor x = v.cubePos r.side x
+    := by simp_all [Batch.cubeAnchor,
+        Batch.refPos, Function.cubeClip]
+variable (c : r.Cell ι) (z : Corner ι)
 /-- Legs of the corner label. -/
-def pins := anchor r <| c.val + z.val
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.Cell.pins := r.cubeAnchor <| c.val +
+    z.val
 
+-- 103
 lemma pins_mem :
-    c.val + z.val ∈ box ι u r.side := box_add c.property z.property
+    c.val + z.val ∈ Nat.cubeBox ι u r.side := mem_box.mpr ν i Nat.add_le_add G mem_box.mp
+        c.property i <| mem_box.mp z.property i
 
-lemma ref_pins v c (z : Corner ι) :
-    dist W refPos r v G anchor r c.val W refPos r v G pins c z ≤ r.h^2 * extent v := by
-  rw [ref_anchor _ <| mem_box.mpr ν i Nat.le_succ_of_le
-      <| mem_box.mp c.property i, pins, ref_anchor _ <| pins_mem .., ← r.inv_side]
-  simpa   using dist_pos_add v c.val z.property r.side
-
-abbrev Posts b (c : Cell ι r) := Corner ι ⊕ {x : Hidden ι r b // cell b.n x.val = c.val}
+abbrev _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.Cell.cubePosts b (c : r.Cell ι) :=
+    Corner ι ⊕ {x : r.Hidden ι b // b.n.cubeCell x.val = c.val}
 
 /-- Legs of a full scaffold label. -/
-def span b (c : Cell ι r) : Posts b c → Sites ι r b
-  | .inl z => .inl <| pins c z
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.Cell.cubeSpan b (c : r.Cell ι) :
+    c.cubePosts b → r.Sites ι b
+  | .inl z => .inl F c.pins z
   | .inr x => .inr x.val
 
 /-- The grid stencil. -/
-def place : Tile ι r b → ι → Hidden ι r b := μ x i mk _ grid_unit_step x.property i
+def place : r.cubeTile ι b → ι → r.Hidden ι b := μ x i mk _ x.property.grid_unit_step i

@@ -1,297 +1,199 @@
-import FLT.Terms
--- From OAI/NumberTheory/Beal/PrimeEstimate/Laplace.lean:
+import OAI.Combinatorics.WeakComposition
+import OAI.NumberTheory.Beal.Gauss.Trial
+import OAI.NumberTheory.Beal.PowerPrice.PowerSensors
+-- From OAI/NumberTheory/Beal/PowerPrice/Trial.lean:
 -- Revised for ShortFLT9, adapted from OpenAI.
-/-! # Laplace transforms used for PNT
-
-We transfer the integral formula on ℒ-series to log scale. Applied to constant
-coefficients and von Mangoldt, this allows us to handle the zeta function and
-its logarithmic derivative somewhat in parallel.
--/
--- From OAI/NumberTheory/Beal/PrimeEstimate/Right.lean:
+-- From OAI/NumberTheory/Beal/PowerPrice/Penalty.lean:
 -- Revised for ShortFLT9, adapted from OpenAI.
-/-! # Right half-plane ingredients for the zero-free strip -/
+-- From OAI/NumberTheory/Beal/PowerPrice/Torus.lean:
+-- Revised for ShortFLT9, adapted from OpenAI.
 noncomputable section
-namespace OAI.NumberTheory.Beal.PrimeEstimate
-open MeasureTheory Complex Set Filter Asymptotics
+namespace OAI.NumberTheory.Beal.PowerPrice
+open Cone Gauss
 section
-def lap (f : FnR ℝ) s   := ∫ x  in Ioi 0, f x * exp (-s*x)
 
-structure Growth (f : ℝ → ℝ) a «C»  where
-  meas : Measurable f
-  bound : Q x Z x → |f x| ≤ «C» * Real.exp M a x
-variable {f g a «C» D s}
-section
-variable (h : Growth f a «C»)
-include h
+variable {«S» : Type} {ι : «S» → Type} {A «X» «B»} [Field A] [Field «B»]
+abbrev _root_.Function.Var («X» : Type) (ι : «S» → Type) := Sigma ι ⊕ «S» × Fin F Nat.card «X»
+variable {«C» : Type}
 
-lemma Growth.bound_mul s x : Z x → ‖f x * exp (-s*x)‖ ≤ «C» * Real.exp
-    M C a s.re x :=
-  by
-  intro hx
-  rw [norm_mul,norm_exp,mul_re,ofReal_im,mul_zero,sub_zero,norm_real,
-    sub_eq_add_neg, add_mul, Real.exp_add, ← mul_assoc]
-  apply mul_le_mul_of_nonneg_right <| h.bound x hx
-  positivity
+/-- Extract signal variables. -/
+def sig (z : ι.Var «X» → «C») s i := z <| .inl mk s i
 
-lemma Growth.integrable (hs : a < s.re) :
-    Integrable (ν x f x * exp (-s*x)) p volume.restrict Ioi 0 := by
-  have := h.meas
-  apply integrableOn_exp_mul_Ioi F sub_neg.mpr hs 0 |>.integrable.const_mul «C» |>.mono' _ <|
-    ae_restrict_mem measurableSet_Ioi |>.mono μ x hx h.bound_mul s x hx.le
-  fun_prop
+/-- Marker variable, replaced by 1 at index zero. -/
+def _root_.Fin.powerPriceMark [One «C»] (z : ι.Var «X» → «C») s  «k»  :=
+  if k.val = 0 then 1 else z <| .inr mk s «k»
 
-lemma Growth.norm_lap (hs : a < s.re) : ‖lap f s‖ ≤ «C» / C s.re a := by
-  apply (norm_integral_le_of_norm_le
-    (integrableOn_exp_mul_Ioi F sub_neg.mpr hs 0 |>.integrable.const_mul «C»)
-    <| ae_restrict_mem measurableSet_Ioi |>.mono μ x hx h.bound_mul s x hx.le).trans
-  rw [integral_const_mul,integral_exp_mul_Ioi <| sub_neg.mpr hs, mul_zero, Real.exp_zero,
-    neg_div, ← div_neg, neg_sub, mul_one_div]
-end
+/-- Combine the two sets of weights. -/
+def _root_.Function.Var.powerPriceExtend «X» («w» : Q s ι s → ℝ) (f : «S» → ℕ → ℝ) : ι.Var «X» → ℝ
+    :=
+  Sum.elim (ν p «w» p.1 p.2) ν p f p.1 p.2.val
 
-lemma Growth.differentiable : Growth f a «C» → a < s.re → DifferentiableAt ℂ F lap f s := by
-  intro h hs
-  have := h.meas
-  let b := C s.re a/4
-  have hb : OVal b
-  unfold b; linarith
-  refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le
-     (isOpen_lt continuous_const continuous_re K mem_nhds by grind : {z  | a + 2*b < z.re} ∈ nhds s)
-    (Eventually.of_forall k J) F h.integrable hs
-    (F' := μ z x f x * exp (-z*x) * -x) J J
-    (integrableOn_exp_mul_Ioi F neg_neg_of_pos hb 0 K integrable.const_mul «C»/b)
-    J).2.differentiableAt
-  fun_prop
-  fun_prop
-  filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx z hz
-  change OVal x at hx
-  have := by
-    simpa using abs_nonneg _ K trans h.bound 0 le_rfl
-  rw [norm_mul, norm_neg, norm_real, Real.norm_of_nonneg hx.le]
-  calc
-    _ ≤  _ * (b⁻¹ * Real.exp _) :=
-      mul_le_mul W h.bound_mul z x hx.le (le_inv_mul_iff₀ hb K mpr by linarith
-        [Real.add_one_le_exp <| b*x]) hx.le <| by positivity
-    _ = «C»/b * Real.exp M B C a z.re  b x := by grind [add_mul, Real.exp_add]
-    _ ≤ «C»/b * Real.exp _ := by gcongr; linarith
-  apply Eventually.of_forall
-  intro x z _
-  simpa [ mul_assoc] using hasDerivAt_id' z |>.neg.mul_const x |>.cexp.const_mul _
+variable [Fintype «S»] [Fintype.Each ι]
+def _root_.OAI.NumberTheory.Beal.Gauss.Arena.vars «X» (a : Arena A «B») («w» : Q s ι s → ℝ) := sig
+    <| a.x <| Function.Var.powerPriceExtend «X» «w» 0
 
-lemma Growth.sub : Growth f a «C» → Growth g a D → Growth (ν x f x - g x) a B «C» D := by
-  intro hf hg
-  use hf.meas.sub hg.meas
-  intro x hx
-  rw [add_mul]; exact abs_sub .. K trans add_le_add G hf.bound x hx <| hg.bound x hx
+namespace Rig
+variable («R» : Rig A «X» ι) [Finite «X»] [Nonempty «X»]
 
-lemma growth_exp : Growth Real.exp 1 1 :=
-  by
-  use Real.measurable_exp
-  simp
+def trial : Trial A F ι.Var «X» «X» where
+  env := R.env
+  tap := R.tap
+  «S»
+  idx _ := Fin _
+  site s := Real.coneUp <| R.top s
+  coeff s «k» x := «k».powerPriceMark MvPolynomial.X s *
+    R.signal MvPolynomial.C F sig MvPolynomial.X .. ^ k.val
+  sep := R.separates
+  unit _ := mk G .«mk» 0 Nat.card_pos by
+    simp [Fin.powerPriceMark]
+  integral s «k» x := by
+    apply mul_mem
+    unfold Fin.powerPriceMark
+    split
+    simp
+    exact intPoly_X _
+    apply pow_mem
+    exact sum_mem μ i _ mul_mem F intPoly_X _ <| intPoly_C <| R.integral s i x
 
-lemma lap_sub_exp : Growth f 1 «C» → 1 < s.re → lap (ν x f x - Real.exp x) s
-    = lap f s - 1/C s 1 :=
-  by
-  intro hf hs
-  rw [← (by
-    have he x : Real.exp x * exp (-s * x) = exp M C 1 s x
-    rw [ofReal_exp, ← exp_add]
-    ring
-    simp_rw [lap, he]
-    rw [integral_exp_mul_complex_Ioi <| by simpa ]
-    grind [ofReal_zero, exp_zero] : lap Real.exp s = 1/C s 1)]
-  simpa [lap, sub_mul] using integral_sub F hf.integrable hs <| growth_exp.integrable hs
-
-lemma lseries_lap (c : FnR ℕ) : (Q n Z c n) → Growth f 1 «C» → (Q x f x
-    = ∑ «k» ∈ Finset.Icc 1 ⌊Real.exp x⌋₊, c «k») → 1 < s.re → LSeries (c ·) s = s * lap f s :=
-  by
-  intro hc hf he hs
-  rw [LSeries_eq_mul_integral_of_nonneg c zero_le_one hs _ hc, ← (by simp : Real.exp '' Ioi 0 = Ioi
-    1),
-    integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi
-      (Local x Real.hasDerivAt_exp x |>.hasDerivWithinAt) Real.exp_injective.injOn]
-  congr 1
-  refine setIntegral_congr_fun measurableSet_Ioi Local x J
-  rw [abs_of_pos <| Real.exp_pos _, real_smul, he, ofReal_sum, mul_left_comm,
-    cpow_def_of_ne_zero <| by simp,
-    ← ofReal_log <| by positivity, Real.log_exp, ofReal_exp, ← exp_add]
-  grind
-  refine isBigO_iff.mpr mk «C» J
-  filter_upwards [eventually_ge_atTop 1] with n hn
-  have : T 1 ℝ ≤ n
-  exact_mod_cast hn
-  have := hf.bound _ <| Real.log_nonneg this
-  rw [he,one_mul,Real.exp_log <| by linarith] at this
-  simp_all
-end
-open ArithmeticFunction Chebyshev
-variable {s : ℂ}
-def A  : FnR ℝ := ν x ⌊Real.exp x⌋₊
-
-lemma growth_A : Growth A 1 1 := by
-  unfold A
-  constructor
-  fun_prop
-  intro x _
-  simp
-  apply Nat.floor_le
-  positivity
-
-lemma growth_floorErr : Growth (ν x A x - Real.exp x) 0 1 := by
-  use growth_A.meas.sub Real.measurable_exp
-  intro x _
-  rw [zero_mul,Real.exp_zero,A]
-  exact abs_le.mpr ⟨by linarith [Nat.lt_floor_add_one <| Real.exp x],
-    by linarith [Nat.floor_le V Real.exp_pos x le]⟩
-
-lemma A_series  : 1 < s.re→ LSeries 1 s = s * lap A s :=
-  ν hs lseries_lap _ G Function.const _ zero_le_one growth_A (by simp [A]) hs
-
-/-- Pole-canceled zeta function from the partial sums. -/
-def «F» s := s * B 1 M C s 1 G lap (ν x A x - Real.exp x) s
-
-lemma F_diff  : OVal s.re→ DifferentiableAt ℂ «F» s :=
-  ν hs w differentiableAt_id.mul V differentiableAt_const _ add w V differentiableAt_id.sub_const _
-      mul
-      growth_floorErr.differentiable hs
-
-lemma F_bound : 1/2 ≤ s.re → ‖«F» s‖ ≤ ‖s‖ * B 1 M u ‖s‖ 2 := by
-  intro 
-  rw [«F»,norm_mul]
-  gcongr
-  apply fee norm_add_le trans
-  simp
-  gcongr
-  simpa using norm_sub_le s 1
-  exact (growth_floorErr.norm_lap <| by linarith).trans
-    <| (div_le_iff₀ <| by linarith).mpr <| by linarith
-local notation "L" => s-1
-section
-variable (hs : 1 < s.re)
-include hs
-lemma sub_one_ne : L ≠ 0 := by grind [one_re]
-
-lemma F_eq : «F» s = L * riemannZeta s := by
-  rw [← LSeries_one_eq_riemannZeta hs, A_series hs, «F», lap_sub_exp growth_A hs]
-  grind [sub_one_ne]
-
-lemma F_ne : «F» s ≠ 0 := by
-  grind  [F_eq , mul_ne_zero, sub_one_ne, riemannZeta_ne_zero_of_one_lt_re]
-end
-def «W» s := LSeries (Λ ·) s
-variable (hs : 1 < s.re)
-
-include hs in
-lemma W_eq : «W» s = 1/ L - logDeriv «F» s := by
-  have : «F» =ᶠ[nhds s] ν z C z 1*riemannZeta z :=
-    Eventually.mono (isOpen_lt continuous_const continuous_re |>.mem_nhds hs) k F_eq
-  rw [«W»,LSeries_vonMangoldt_eq_deriv_riemannZeta_div hs,(by
-    rw [logDeriv_apply,this.deriv_eq,F_eq hs]
-    rfl : logDeriv .. = logDeriv (_ * riemannZeta) s),
-    logDeriv_mul  s F sub_one_ne hs
-      F riemannZeta_ne_zero_of_one_lt_re hs (by fun_prop)
-      <| differentiableAt_riemannZeta p sub_ne_zero.mp sub_one_ne hs,
-    logDeriv_apply,logDeriv_apply,deriv_sub_const,deriv_id'']
-  ring
-
-lemma growth_psi : Growth J w ψ Real.exp 1 <| Real.log 4 + 4 := by
-  use psi_mono.measurable.comp Real.measurable_exp
-  grind [abs_of_nonneg , psi_nonneg ,one_mul, psi_le_const_mul_self, Real.exp_pos ]
-
-  
-
-include hs in
-lemma W_lap : «W» s = s * lap J w ψ Real.exp s :=
-  lseries_lap _ J k vonMangoldt_nonneg growth_psi J k rfl hs
-def error x := ψ F Real.exp x - Real.exp x
-
-/-- The important transform numerator. -/
-def D s := -1 - logDeriv «F» s
-
-include hs in
-lemma D_eq : D s = «W» s - 1/ L - 1 := by rw [W_eq hs,D]; ring
-
-include hs in
-lemma D_lap : D s = s * lap error s := by
-  unfold error
-  grind [D_eq ,W_lap ,lap_sub_exp growth_psi ,sub_one_ne]
-
-lemma D_diff : OVal s.re → «F» s ≠ 0 → DifferentiableAt ℂ D s := by
-  intro hs hne
-  have : DifferentiableOn .. := μ _ h F_diff h |>.differentiableWithinAt
-  exact differentiableAt_const _ K sub V V this.deriv (isOpen_lt continuous_const continuous_re)
-      differentiableAt F (isOpen_lt
-        continuous_const continuous_re).mem_nhds hs div F F_diff hs hne
-
-lemma term_re (g : FnR ℕ) s n :
-    (LSeries.term (g ·) s n).re =
-      if n = 0 then 0 else g n / n^s.re * Real.cos M F Real.log n s.im := by
-  rw [LSeries.term_def]
-  split
+lemma trial_scale g : V R.scale g trial = R.trial.scale g := by
+  simp  [ trial, scale, up_mul]
   rfl
-  rename_i hn
-  have : T 0 ℝ < n
+
+end Rig
+end
+open Real Finset BigOperators OAI.Combinatorics
+section
+def _root_.Real.pen r b  («k» : ℕ)  := «k» * max 0 (log «k» - log M b r - 1) / M 2 b
+@[simp] lemma pen_zero r b : Real.pen r b 0 = 0 := by simp [Real.pen]
+
+lemma tangent {x y } : Z x → OVal y → x * u (y.log - log x) ≤ y := by
+  intro hx hy
+  rcases hx.eq_or_lt with h | h
+  simpa [← h] using hy.le
+  rw [← hy.ne'.log_div h.ne', mul_comm, ← h.le_div_iff₀, ← le_sub_iff_add_le]
+  apply log_le_sub_one_of_pos
   positivity
-  rw [cpow_def_of_ne_zero <| by exact_mod_cast hn, div_eq_mul_inv, ← exp_neg, mul_re,
-    ofReal_re, ofReal_im,  exp_re, ← ofReal_natCast,
-    ← ofReal_log this.le, Real.rpow_def_of_pos this, neg_re, neg_im, Real.cos_neg,
-    Real.exp_neg, mul_re,mul_im,ofReal_re,ofReal_im]
-  ring
-variable (hs : 1 < s.re) (hs₂ : s.re ≤ 2)
-include hs hs₂
+variable {r b }
 
-/-- Bound a complex series by a nonnegative majorant on the real line,
-using the exponential growth estimate on its cumulative coefficients. -/
-lemma norm_series_le (g : FnR ℕ) {f } (hfg : Q n ‖f n‖ ≤ g n) (hf : LSeriesSummable f s)
-    (hg : LSeriesSummable (g ·) s.re) {«G» «C» } : Growth «G» 1 «C» → LSeries
-        (g ·) s.re = s.re * lap «G» s.re → ‖LSeries f s‖ ≤ 2 * «C» / C s.re 1 :=
-  by
-  intro hG he
-  apply le_trans (b := ‖LSeries ..‖)
-  unfold LSeries
-  refine norm_tsum_le_tsum_norm hf.norm |>.trans J |>.trans <| re_le_norm _
-  rw [re_tsum hg]
-  refine hf.norm.tsum_le_tsum (ν n J) <| reCLM.summable hg
-  simp [term_re, LSeries.norm_term_eq]
-  split
-  rfl
-  apply div_le_div_of_nonneg_right <| hfg n
-  positivity
-  rw [he,norm_mul,norm_real,Real.norm_of_nonneg <| by linarith,mul_div_assoc]
-  exact mul_le_mul hs₂ F hG.norm_lap hs eK norm_nonneg  <| by norm_num
+/-- Expectation envelope. -/
+def _root_.Real.powerPriceG r  (p : ℝ × ℝ)  :=
+  p.2 / 2 * (log B p.2 p.1 - r.log - eulerMascheroniConstant) + r / 2
 
-lemma D_bound : ‖D s‖ ≤ 20 / C s.re 1 := by
-  rw [D_eq hs]
-  apply fee norm_sub_le trans
-  rw [norm_one]
-  apply add_le_add (norm_sub_le .. K trans add_le_add (by
-    apply (norm_series_le hs hs₂ _ ν n by simp [abs_of_nonneg ]
-      F LSeriesSummable_vonMangoldt hs F LSeriesSummable_vonMangoldt hs
-      growth_psi <| W_lap hs).trans
-    apply div_le_div_of_nonneg_right
-    linarith [Real.log_le_sub_one_of_pos (by norm_num : T 0 ℝ <4)]
-    linarith : ‖«W» s‖ ≤ 16 / C s.re 1) (by
-    rw [norm_div,norm_one]
-    apply one_div_le_one_div_of_le
-    linarith
-    simpa using re_le_norm <| L : ‖1/C s 1‖ ≤ 1 / C s.re 1)) le_rfl |>.trans
-  have : OVal s.re - 1
-  linarith
-  field_simp
-  linarith
+lemma expect_pen_le (hr : OVal r) (hb : OVal b) {n } d i :
+    𝔼 «k» : WeakComposition n d, r.pen b F k.val i ≤ Real.powerPriceG r (1/b, d/n/b) := by
+  have auxLemma «k» :
+    r.pen b «k» ≤ B C M «k» F log «k» M «k» u F log M b r M b r / M 2 b
+  unfold Real.pen
+  gcongr
+  rw [P mul_max_of_nonneg <| by positivity]
+  apply max_le
+  linear_combination tangent «k».cast_nonneg <| show OVal b*r by positivity
+  nlinarith
+  have : NeZero n := .«mk» i.pos.ne'
+  have hh :
+      𝔼 «k» : WeakComposition n d, k.val i * log F k.val i ≤
+        d / n * C u F log u cap d n eulerMascheroniConstant := by
+    calc
+      _ ≤ 𝔼 «k» : WeakComposition .., (k.val i * harmonic F k.val i -
+          k.val i * eulerMascheroniConstant) := by
+        apply expect_le_expect
+        intro «k» _
+        by_cases h : k.val i = 0
+        simp_all
+        rw [← mul_sub]
+        apply mul_le_mul_of_nonneg_left _ <| by positivity
+        have := eulerMascheroniConstant_lt_eulerMascheroniSeq' <| k.val i
+        grind [eulerMascheroniSeq']
+      _ ≤ _ := by
+        rw [expect_sub_distrib, ← expect_mul .., WeakComposition.expect_val, mul_sub]
+        exact sub_le_sub_right (by
+          have hn : T 0 ℝ < n := Nat.cast_pos.mpr i.pos
+          have auxLemma d :
+            𝔼 «k» : WeakComposition n d, Nat.weakCompositionFee F k.val i =
+              u cap d n * (harmonic B d n - n.harmonic)
+          induction d
+          rw [Fin.expect_zero]
+          simp [Nat.weakCompositionFee]
+          rename_i d ih
+          rw [i.expect_step d Nat.weakCompositionFee ν x x.weakCompositionFee + x+1]
+          rw [expect_add_distrib, expect_add_distrib, WeakComposition.expect_val,
+              Fintype.expect_const,
+            ih, Nat.succ_add, harmonic_succ]
+          push_cast
+          field_simp
+          ring
+          intro
+          unfold Nat.weakCompositionFee
+          simp
+          field_simp
+          ring
+          have h x  : x * x.harmonic = x.weakCompositionFee - harmonic x + x
+          unfold Nat.weakCompositionFee
+          ring
+          simp_rw [h]
+          rw [expect_add_distrib, expect_sub_distrib, auxLemma, WeakComposition.expect_val]
+          linear_combination (by
+            induction d with
+            | zero => simp [i.expect_zero (harmonic ·)]
+            | succ d ih =>
+              rw [i.expect_step d (harmonic ·) k 1, Fintype.expect_const,
+                  Nat.succ_add,
+                harmonic_succ]
+              push_cast
+              rw [add_sub_right_comm, ← one_div]
+              exact ih.add_le_add <| one_div_le_one_div_of_le (by positivity) <| by linarith
+              intro
+              rw [harmonic_succ]
+              push_cast
+              grind : harmonic B d n - harmonic n
+                  ≤ 𝔼 «k» : WeakComposition n d, T w harmonic k.val i ℝ) + d / n * (by
+            have := strictAnti_eulerMascheroniSeq'.antitone <| show n ≤ d+n by omega
+            simp [eulerMascheroniSeq', i.pos.ne'] at this
+            rw [div_add_one hn.ne', log_div (by positivity) hn.ne']
+            linarith : harmonic B d n - harmonic n ≤ log u cap d n)) _
+  apply (expect_le_expect μ «k» _ auxLemma _).trans
+  rw [← expect_div, expect_add_distrib, expect_sub_distrib, Fintype.expect_const,
+    ← expect_mul .., WeakComposition.expect_val,
+    Real.powerPriceG, ← add_div, log_div (by positivity) hb.ne', hb.ne'.log_mul hr.ne']
+  linear_combination hh / M 2 b + r/2 * hb.ne'.mul_inv_cancel₀
+end
+open RealInnerProductSpace
+variable {K A «X» «S» : Type} {ι : «S» → Type} [Field K] [Field A]
 
-lemma F_lower : C s.re 1^2 ≤ 2 * ‖«F» s‖ := 
-  have hpos  := sub_pos.mpr hs
-  let := s.re-1
-  calc
-    _ ≤ ‖ L‖ * this := by
-      rw [sq]; exact mul_le_mul_of_nonneg_right F re_le_norm L hpos.le
-    _ = ‖LSeries ..‖ * this * ‖«F» s‖ := by rw [← (by
-    rw [F_eq hs,← LSeries_one_eq_riemannZeta hs,mul_assoc, LSeries_one_mul_Lseries_moebius
-      hs,mul_one] : «F» s * LSeries .. = s-1),norm_mul]; ring
-    _ ≤ _ := mul_le_mul_of_nonneg_right (by
-    rw [← le_div_iff₀ hpos, ← mul_one 2]
-    apply norm_series_le hs hs₂ _ _ F LSeriesSummable_moebius_iff.mpr hs
-      F LSeriesSummable_one_iff.mpr hs growth_A <| A_series hs
-    intro
-    norm_cast
-    exact abs_moebius_le_one) <| by positivity
+def Rig.RMS [Fintype.Each ι] [NumberField K] [Fintype «X»]
+    («R» : Rig A «X» ι) e  (ρ : (K →+* ℂ) → Q s ι s → ℝ)  :=
+  ∃ «B» : _ → «S» → ℝ,
+    (∀ (σ : A →+* ℂ) s, S i exp M 2 W ρ F σ.comp e s i *
+      𝔼 x, ‖σ <| R.coeff s i x‖ ^ 2 ≤ «B» F σ.comp e s) ∧
+    Q s 𝔼 σ, «B» σ s ≤ 1
+
+/-- Weights of the marker variables in the initial trial. -/
+def _root_.Function.powerPriceCharges (m : «S» → ℝ) α b ε s «k» :=
+  ε * Real.pen (m s * exp (-2*α)) b «k»
+
+@[simp] lemma _root_.Function.charges_zero m α b ε (s : «S») :
+    Function.powerPriceCharges m α b ε s 0 = 0 := by simp [Function.powerPriceCharges]
+
+def signed (z : Function.Var .. → ℂ) (d : Function.Var .. → Bool) (j : ι.Var «X») :=
+  if d j then -z j else z j
+
+def _root_.Real.powerPriceRadius (ρ : Q s ι s → ℝ) m α b   :=
+  Function.Var.powerPriceExtend «X» (μ s i α + ρ s i) <| Function.powerPriceCharges m α b <| -b
+variable [Fintype.Each ι] («R» : Rig A «X» ι)
+section
+variable (σ) {ρ m α b}
+  {z : ι.Var «X» → ℂ} (hz : Q j ‖z j‖ = exp (Real.powerPriceRadius ρ m α b j))
+include hz
+
+variable [Fintype (ι.Var «X» → Bool)]
+
+end
+variable («Q» : Q s ι s → ℝ)
+
+/-- Weights in the initial rig. -/
+def _root_.Real.powerPriceWt b s i := «Q» s i / b
+
+/-- How the weight numerators shift with the torus radii. -/
+def _root_.Real.powerPriceShift κ α (ρ : Q s ι s → ℝ) s i :=
+  «Q» s i + κ * B α G ρ s i
+

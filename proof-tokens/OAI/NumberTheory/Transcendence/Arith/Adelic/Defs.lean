@@ -17,30 +17,22 @@ namespace OAI.NumberTheory.Transcendence.Arith
 
 /-- Algebraic closure of the corresponding completion of ℚ.
 Reduces to `ℂ`/`PadicAlgCl` when the place has constructor form. -/
-abbrev closureAt : Option Nat.Primes → Type
+abbrev _root_.Option.closureAt : Option Nat.Primes → Type
   | none => ℂ
-  | some «p» => PadicAlgCl p.val
-variable («p»)
-instance : NontriviallyNormedField <| closureAt «p» := by cases «p» <;> infer_instance
-instance : CharZero <| closureAt «p» := by cases «p» <;> infer_instance
-instance : IsAlgClosed <| closureAt «p» := by cases «p» <;> infer_instance
+  | some p => p.val.PadicAlgCl
+variable (p)
+instance : NontriviallyNormedField <| Option.closureAt p := by cases p <;> infer_instance
+instance : CharZero <| Option.closureAt p := by cases p <;> infer_instance
+instance : IsAlgClosed <| Option.closureAt p := by cases p <;> infer_instance
 
 namespace Emb
 /-! ## Restricting embeddings -/
 
 open  BigOperators
 variable {«E» «F» A} [Field «E»] [Field «F»] [Field A]
-/-- An embedding into an algebraically closed field extends across an algebraic extension. -/
-lemma exists_comp_eq [CharZero «E»] [CharZero «F»] [Algebra.IsAlgebraic ℚ «F»] [IsAlgClosed A]
-    i (σ : «E» →+* A) : ∃ τ : «F» →+* A, τ.comp i = σ := by
-  let := i.toAlgebra
-  let := σ.toAlgebra
-  have : Algebra.IsAlgebraic «E» «F» := Algebra.IsAlgebraic.tower_top («K» := ℚ) «E»
-  let : «F» →ₐ[«E»] A := IsAlgClosed.lift
-  use this.toRingHom, this.comp_algebraMap
 
 variable [NumberField «E»] [NumberField «F»] [CharZero A] [IsAlgClosed A]
-lemma expect_comp i (f : FnR <|«E» →+* A) :
+lemma _root_.RingHom.expect_comp i (f : («E» →+* A) → ℝ) :
     𝔼 τ : «F» →+* A, f F τ.comp i = 𝔼 σ, f σ := by
   classical
   let := i.toAlgebra
@@ -50,11 +42,12 @@ lemma expect_comp i (f : FnR <|«E» →+* A) :
     rw [Nat.card_congr (⟨ν τ { τ.val with commutes' := RingHom.congr_fun τ.property },
         ν τ .«mk» τ.toRingHom τ.comp_algebraMap,
         k rfl,
-        k rfl⟩ :  _  ≃ («F» →ₐ[«E»] A)), Nat.card_eq_fintype_card,
-          AlgHom.card]: _
-              )
-  apply mul_left_cancel₀ <| show (Fintype.card <| «F» →+* A : ℝ) ≠ 0  by positivity
-  simp [ ← Fintype.sum_fiberwise' , fibers]
+        k rfl⟩ : {τ : «F» →+* A // τ.comp _ = σ} ≃ («F» →ₐ[«E»] A)), Nat.card_eq_fintype_card,
+          AlgHom.card]: Nat.card {τ: «F» →+* A // τ.comp G algebraMap «E» «F» = σ}
+              = Module.finrank ..)
+  apply mul_left_cancel₀ <| show (Fintype.card <| «F» →+* A : ℝ) ≠ 0 from by positivity
+  rw [Fintype.card_mul_expect, ← Fintype.sum_fiberwise' ..]
+  simp  [ fibers]
   rw [← Finset.mul_sum, ← Fintype.card_mul_expect, NumberField.Embeddings.card,
     NumberField.Embeddings.card,
     ← Module.finrank_mul_finrank ℚ «E» «F», Nat.cast_mul,

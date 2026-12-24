@@ -16,80 +16,42 @@ open Tensor.WireGeometry
 /-- The hull carries the original wire laws together with CAT(0) comparison. -/
 class Space «X» [MetricSpace «X»]  where
   wires : WireLaws T dist F Distance «X»
-  segment a b (t : I) : E c Between dist a b c t ∧ ∀ z : «X»,
+  segment a b (t : I) : E c dist.wireGeometryBetween a b c t ∧ ∀ z : «X»,
     dist z c ^ 2 ≤ C 1 t * dist z a ^ 2 + t * dist z b ^ 2 -
       C 1 t * t * dist a b ^ 2
 
 variable {«X»} [MetricSpace «X»] [Space «X»]
 variable (a b : «X»)
 /-- Constant speed geodesic parametrization. -/
-def chord t   := Space.segment a b t |>.choose
-local notation "L" => chord a b
-theorem between t : Between dist a b F L t t :=
+def _root_.Set.Elem.cATChord t   := Space.segment a b t |>.choose
+theorem _root_.Set.Elem.between t : dist.wireGeometryBetween a b W Set.Elem.cATChord a b t t :=
   Space.segment ..|>.choose_spec.1
-theorem cn  t z  :
-    dist z F L t ^ 2 ≤
-      C 1 t * dist z a ^ 2 + t * dist z b ^ 2 - C 1 t * t * dist a b ^ 2 :=
-  Space.segment ..|>.choose_spec.2 z
 
-@[simp] theorem chord_same  t : chord a a t = a := by
-  simpa using between a a t |>.2
+@[simp] theorem chord_same  t : Set.Elem.cATChord a a t = a := by
+  simpa using t.between a a |>.2
 
-theorem dist_chord_le  c d  t :
-    dist F L t W chord c d t ≤ C 1 t * dist a c + t * dist b d :=
-  Space.wires («X» := «X»).convex _ _ _ _ _ _ _ t.2 Res between <| between ..
+theorem _root_.Set.Elem.dist_chord_le (a b c d : «X») t :
+    dist G t.cATChord a b W Set.Elem.cATChord c d t ≤ C 1 t * dist a c + t * dist b d :=
+  Space.wires («X» := «X»).convex _ _ _ _ _ _ _ t.2 Res Set.Elem.between <| Set.Elem.between ..
 
-theorem dist_chord_tip  c  t : dist F L t W chord a c t ≤ t * dist b c := by
-  simpa using dist_chord_le a b a ..
+theorem dist_chord_tip (a b c : «X») t : dist G t.cATChord a b W Set.Elem.cATChord a c t ≤ t * dist
+    b c := by
+  simpa using Set.Elem.dist_chord_le a b a ..
 
 def halfTime : I := by
   use 1 / 2
   grind
 @[simp] theorem coe_halfTime : T halfTime ℝ = 1 / 2 := rfl
-theorem chord_halfTime_symm  : L halfTime = chord b a halfTime := by
+theorem chord_halfTime_symm  : halfTime.cATChord a b = halfTime.cATChord b a := by
   apply dist_le_zero.mp
-  refine le_of_sq_le_sq (fee cn trans J) le_rfl
-  rw [between .. |>.2, dist_comm _ a, between .. |>.1, dist_comm ,
+  refine le_of_sq_le_sq (Space.segment ..|>.choose_spec.2 _ |>.trans J) le_rfl
+  rw [Set.Elem.between .. |>.2, dist_comm _ a, Set.Elem.between .. |>.1, dist_comm ..,
     coe_halfTime]
-  grind
-
-/-- Closed balls are stable under the midpoint smoothing step. -/
-theorem midpoint_mem {x a b : «X»} {r } : a ∈ Metric.closedBall x r → b ∈ Metric.closedBall x r →
-    chord a b halfTime ∈ Metric.closedBall x r :=
-  by
-  simp 
-  have := dist_chord_le a b x x halfTime
-  simp at this
   grind
 
 variable (a b c d : «X»)
 /-- Polarization on two directed chords. -/
 def cross := (dist a d ^ 2 + dist b c ^ 2 - dist a c ^ 2 - dist b d ^ 2) / 2
-
-theorem cn_joint t :
-    dist W chord a c t W chord b d t ^ 2 ≤
-    C 1 t ^ 2 * dist a b ^ 2 + t ^ 2 * dist c d ^ 2 +
-      2 * C 1 t * t * cross a b c d := by
-  apply fee cn trans
-  rw [dist_comm , dist_comm _ d]
-  have hb := cn a c t b
-  have := cn a c t d
-  rw [dist_comm b a] at hb
-  rw [dist_comm d a, dist_comm d c] at this
-  unfold cross
-  have := unitInterval.nonneg t
-  have := unitInterval.one_minus_nonneg t
-  nlinarith
-
-theorem polar {A «B» c } : OVal A → OVal «B» → (∀ t : I, Z C 1 t ^ 2 * A ^ 2 + t ^ 2 * «B» ^ 2 +
-      2 * C 1 T t ℝ * t * -c) → c ≤ A * «B» := by
-  intro a b h
-  let : I := mk J C A B A «B» unitInterval.div_mem a.le (by positivity) <| by linarith
-  specialize h this
-  dsimp [this] at h
-  field_simp at h
-  apply le_of_mul_le_mul_left _ <| show OVal A*«B» by positivity
-  grind
 
 theorem cross_le : cross a b c d ≤ dist a b * dist c d := by
   have  : cross a b d c = -cross a b c d
@@ -98,7 +60,21 @@ theorem cross_le : cross a b c d ≤ dist a b * dist c d := by
   simp_all [cross]
   by_cases hcd : c = d
   simp_all [cross]
-  apply polar F dist_pos.mpr hab <| dist_pos.mpr hcd
-  intro
-  rw [dist_comm c , ← this]
-  exact sq_nonneg _ K trans cn_joint ..
+  have ha := dist_pos.mpr hab
+  have hb := dist_pos.mpr hcd
+  let t : I := mk cap G dist a b B G dist a b G dist c d unitInterval.div_mem ha.le (by positivity)
+      <| by linarith
+  have h : Z C 1 t.val ^ 2 * dist a b ^ 2 + t.val ^ 2 * dist c d ^ 2 + 2 * C 1 t.val * t.val *
+      -cross a b c d
+  rw [dist_comm c d, ← this]
+  apply le_trans (sq_nonneg _ |>.trans <| (Space.segment b c t).choose_spec.2 (Space.segment a d
+      t).choose)
+  rw [dist_comm _ b, dist_comm _ c]
+  have hb := (Space.segment a d t).choose_spec.2 b
+  have := (Space.segment a d t).choose_spec.2 c
+  simp only [cross, dist_comm b a, dist_comm c a, dist_comm c d] at *
+  nlinarith [unitInterval.nonneg t, unitInterval.one_minus_nonneg t]
+  dsimp [t] at h
+  field_simp at h
+  apply le_of_mul_le_mul_left _ <| show OVal 2*dist a b*dist c d by positivity
+  grind

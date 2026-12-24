@@ -29,13 +29,13 @@ open Classical
 section
 variable {«C» : Type*}
 /-- A point mass in a charge vector. -/
-def postAt : «C» → ℤ → FnZ «C» := names c z x if x = c then z else 0
-theorem postAt_apply  (a b : «C») z : postAt a z b = if b = a then z else 0 := rfl
-@[simp] theorem postAt_zero  (a : «C») : postAt a 0 = 0 := by
-  ext; simp [postAt]
+def _root_.Int.postAt : «C» → ℤ → «C» → ℤ := names c z x if x = c then z else 0
+theorem postAt_apply  (a b : «C») z : Int.postAt a z b = if b = a then z else 0 := rfl
+@[simp] theorem postAt_zero  (a : «C») : Int.postAt a 0 = 0 := by
+  ext; simp [Int.postAt]
 
 /-- Size of support (for sparse charge vectors). -/
-def load (q : FnZ «C») := Nat.card {a // q a ≠ 0}
+def _root_.Function.diagonalLoad (q : «C» → ℤ) := Nat.card {a // q a ≠ 0}
 end
 
 namespace Codec
@@ -51,8 +51,8 @@ structure Emissions (c : Codec «C») «w» «S» «k»
   amount : I → σ → ℤ
   dst_easy : Q i c.Easy «w» «S» «k» <| dst i
   amount_easy : Q i Digits «w» «S» «k» <| amount i
-  small : R i x X amount i x natAbs ≤ J B «k»
-  spec : Q x charge x = S i postAt G dst i x G amount i x
+  small : Q i Q x X amount i x natAbs ≤ eK «k»
+  spec : Q x charge x = S i Int.postAt G dst i x G amount i x
 
 /-- Can emit sparse charges at cost budget `k`. -/
 def Emits (c : Codec «C») «w»  («S» : Signals σ) «k» charge   :=
@@ -63,7 +63,8 @@ end Codec
 namespace Soup
 variable {s}
 /-- pid and its associated input bit. -/
-def inputCodec (s : Scale) : Codec <| s.pid × Bool := Codec.word _ |>.prod Codec.bool
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Scale.inputCodec (s : Scale) : Codec <|
+    s.pid × Bool := Codec.word _ |>.prod Codec.bool
 
 /-- Local description of a Soup. -/
 structure FastData (A : Soup s) «w» «k» where
@@ -76,15 +77,15 @@ structure FastData (A : Soup s) «w» «k» where
   key_easy : key.Easy «w» row.src «k» A.key
   threshold_easy : Bit «w» coord.src «k» A.threshold
   weight_easy : Digits «w» row.src «k» A.weight
-  exp_small : Q r V A.exp r natAbs ≤ J B «k»
+  exp_small : Q r V A.exp r natAbs ≤ eK «k»
   exp_easy : Digits «w» row.src «k» A.exp
   charge_emits : coord.Emits «w» row.src «k» A.charge
-  ext_emits : coord.Emits «w» V inputCodec s src «k» ν «p» A.extCharge «p».1 «p».2
+  ext_emits : coord.Emits «w» s.inputCodec.src «k» ν p A.extCharge p.1 p.2
 
 variable (A : Soup s)
 def Fast «w» «k»   := Nonempty <| A.FastData «w» «k»
-def FastA := A.Fast F s.B 1000 p s.B 10^200
-def FastB := A.Fast F s.B 30000 p s.B 10^600
+def FastA := A.Fast F s.B 1000 <| s.B <| 10^200
+def FastB := A.Fast F s.B 30000 <| s.B <| 10^600
 end Soup
 
 /--
@@ -96,7 +97,7 @@ the phase-B requirements.
 def PhaseB  :=
   E «T» Q s «T» ≤ s.T →
     ∀ A : Soup s, A.SmallA → A.FastA →
-      ∃ «B» : Soup s, B.SmallB ∧ B.FastB ∧ Q x Near J C 1 4 F A.val x <| B.val x
+      ∃ «B» : Soup s, B.SmallB ∧ B.FastB ∧ Q x Near cap 1 4 F A.val x <| B.val x
 
 /-! ## Emission calculus  -/
 
@@ -104,15 +105,14 @@ namespace Codec
 variable {σ «C»} {c : Codec «C»} {«S» : Signals σ}
   {«w» «k» q}
 
-local notation "L" => c.Emits «w» «S»
 namespace Emissions
 variable {I} [Fintype I]
-theorem emits : c.Emissions «w» «S» «k» q I → Fintype.card I ≤ «k» → L «k» q :=
-  μ r h receipt I _ mk h .intro r
+theorem emits : c.Emissions «w» «S» «k» q I → Fintype.card I ≤ «k» → c.Emits «w» «S» «k» q :=
+  μ r h ⟨I, _, h, .intro r⟩
 variable (r : c.Emissions «w» «S» «k» q I)
 theorem apply x b :
     q x b = S i if b = r.dst i x then r.amount i x else 0 := by
-  conv =>  rw [r.spec ]
+  conv => lhs; rw [r.spec x]
   simp
   rfl
 
@@ -120,7 +120,7 @@ theorem hit {x a } : q x a ≠ 0 → E i a = r.dst i x := by
   intro ha
   by_contra hn
   apply ha
-  exact r.apply .. K trans Finset.sum_eq_zero Local i ite_eq_right <| not_exists.mp hn i
+  exact r.apply .. R (by simp_all)
 
 /-- Increasing cost budget. -/
 def mono  {k'} (h : «k» ≤ k') : c.Emissions «w» «S» k' q I where
@@ -128,7 +128,7 @@ def mono  {k'} (h : «k» ≤ k') : c.Emissions «w» «S» k' q I where
   amount := r.amount
   dst_easy i := r.dst_easy i |>.mono h
   amount_easy i := r.amount_easy i |>.mono h
-  small i x := r.small .. K trans Nat.pow_le_pow_right (by decide) h
+  small i x := r.small .. R h.pow_le_pow_right zero_lt_two
   spec := r.spec
 
 /-- Concatenate emissions without changing the per-slot cost. -/
@@ -137,28 +137,20 @@ def add {«J» } [Fintype «J»] {q'} (r' : c.Emissions «w» «S» «k» q' «J
   use Sum.elim r.dst r'.dst, Sum.elim r.amount r'.amount, Sum.rec r.dst_easy r'.dst_easy, Sum.rec
     r.amount_easy r'.amount_easy, Sum.rec r.small r'.small
   intro x
-  rw [Fintype.sum_sum_type]
-  exact congrArg₂ _ F r.spec x <| r'.spec x
+  simp [Fintype.sum_sum_type, ← r.spec, ← r'.spec]
 end Emissions
 
 namespace Emits
 section
 variable (h : c.Emits «w» «S» «k» q)
 include h
-theorem congr {q'} (he : R x b q x b = q' x b) :
-    L «k» q' := funext J w funext he ▸ h
-theorem mono {k'} : «k» ≤ k' → L k' q := by
+theorem congr {q'} (he : Q x Q b q x b = q' x b) :
+    c.Emits «w» «S» «k» q' := funext (funext <| he ·) ▸ h
+theorem mono {k'} : «k» ≤ k' → c.Emits «w» «S» k' q := by
   intro hk
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  exact r.mono hk K emits hI.trans hk
+  let mk I receipt _ hI ⟨r⟩ := h
+  exact r.mono hk |>.emits <| hI.trans hk
 
-theorem widen {w'} : «w» ≤ w' → c.Emits w' «S» «k» q := by
-  intro hw
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  exact receipt I _ mk hI ⟨{ r with
-    dst_easy i := r.dst_easy i |>.widen hw
-    amount_easy i := r.amount_easy i |>.widen hw
-  }⟩
 end
 
 section
@@ -166,97 +158,67 @@ variable [Nonempty «C»] (h : c.Emits «w» «S» «k» q)
 include h
 /-- Uniform arity (add amount-zero slots if necessary). -/
 theorem padLE {n } (hn : «k» ≤ n) :
-    Nonempty <| c.Emissions «w» «S» «k» q <| Fin n := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+    Nonempty <| c.Emissions «w» «S» «k» q n.Fin := by
+  let mk I receipt _ hI ⟨r⟩ := h
   let := Fin <| n - Fintype.card I
-  let e : Fin n ≃ I ⊕ this
+  let e : n.Fin ≃ I ⊕ this
   apply Fintype.equivOfCardEq
-  simp [this,  hI.trans hn]
+  simp [this, Nat.add_sub_of_le <| hI.trans hn]
   let := r.add ({
     dst _ _ := Classical.ofNonempty
     amount  := 0
     dst_easy _ := .const _
-    amount_easy _ := .const _
+    amount_easy _ := Int.digitsConst _
     small _ _ := Nat.zero_le _
-    spec  := by simp
-  } : c.Emissions «w» «S» «k»  0 this)
-  refine  ⟨this.dst ∘ e, this.amount ∘ e, ν i this.dst_easy _, ν i this.amount_easy _,
-    ν i this.small _, ν x J⟩
-  exact add_zero _ K symm.trans this.spec x |>.trans V e.sum_comp _ symm
+    spec _ := by simp
+  } : c.Emissions «w» «S» «k» G Function.const _ 0 this)
+  refine .intro ⟨this.dst ∘ e, this.amount ∘ e, k this.dst_easy _, k this.amount_easy _,
+    k this.small _, ν x J⟩
+  exact add_zero _ |>.symm.trans <| this.spec x R V e.sum_comp _ symm
 
-theorem pad :
-    Nonempty <| c.Emissions «w» «S» «k» q <| Fin «k» := h.padLE le_rfl
+def pad := h.padLE le_rfl
 end
-theorem zero : L «k» k 0 :=
-  receipt Empty _ mk (by simp) ⟨{
-    dst i := Empty.elim i
-    amount i := Empty.elim i
-    dst_easy i := Empty.elim i
-    amount_easy i := Empty.elim i
-    small i := Empty.elim i
-    spec  := by simp
-  }⟩
+theorem zero : c.Emits «w» «S» «k» k 0 :=
+  ⟨Empty,_,by simp,Empty.elim,Empty.elim,ν i i.elim,ν i i.elim,ν i i.elim,k by simp⟩
 
-theorem add (h: L «k» q) {q' k'}: L k' q' →
-    L B «k» k' ν x q x
+theorem add (h: c.Emits «w» «S» «k» q) {q' k'}: c.Emits «w» «S» k' q' →
+    c.Emits «w» «S» B «k» k' ν x q x
     + q' x :=
   by
   intro h'
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  obtain ⟨«J»,_,hJ,⟨r'⟩⟩ := h'
+  let mk I receipt _ hI ⟨r⟩ := h
+  let mk «J» receipt _ hJ ⟨r'⟩ := h'
   apply V V r.mono Res Nat.le_add_right add F r'.mono Res Nat.le_add_left emits
   simpa using Nat.add_le_add hI hJ
 
 /-- Sparse zero/unit postings need no separate representation. -/
-theorem single {d z}: c.Easy «w» «S» «k» d → Digits «w» «S» «k» z → (Q x V z x natAbs ≤ J B «k») →
+theorem single {d z}: c.Easy «w» «S» «k» d → Digits «w» «S» «k» z → (Q x V z x natAbs ≤ eK «k») →
     1 ≤ «k» →
-    L «k» ν x postAt F d x <| z x :=
-  fun hd hz hm hk => receipt Unit _ mk (by simpa) ⟨{
-    dst _ := d
-    amount _ := z
-    dst_easy _ := hd
-    amount_easy _ := hz
-    small _ := hm
-    spec  := by simp
-  }⟩
+    c.Emits «w» «S» «k» ν x Int.postAt F d x <| z x :=
+  fun hd hz hm hk => ⟨Unit,_,by simpa, k d, k z, k hd, k hz, k hm, k by simp⟩
 
-theorem finset_sum {I } s {t : FnN I} {f : I → σ → FnZ «C»}
-    (h : J Local i s L F t i <| f i) :
-    L (J S i  s t i) (J S i  s f i ·) := by
-  induction s using Finset.induction_on with
-  | empty => simpa using zero 
-  | insert a s ha ih =>
-    simp  [ ha]
-    exact h _ Res Finset.mem_insert_self K add ih μ _ hi h _ <| Finset.mem_insert_of_mem
-      hi
-
-theorem sum {I } [Fintype I] {f : I → σ → FnZ «C»} (h : Q i L «k» <| f i) :
-    L M F Fintype.card I «k» (S i f i ·) := by
-  simpa using finset_sum Finset.univ Local i h i
+theorem sum {I } [Fintype I] {f : I → σ → «C» → ℤ} (h : Q i c.Emits «w» «S» «k» <| f i) :
+    c.Emits «w» «S» M F Fintype.card I «k» (S i f i ·) := by
+  have aux (s : Finset I) : c.Emits «w» «S» M s.card «k» (fee i s f i ·)
+  induction s using Finset.induction_on
+  simpa using zero ..
+  rename_i i s ha ih
+  simpa [ha.sum_insert, ha.card_insert_of_notMem, Nat.succ_mul, add_comm] using (h i).add ih
+  simpa using aux Finset.univ
 
 /-- Emit densely when there are at most `k` destination coordinates. -/
-theorem dense [Fintype «C»] (hq : Q b Digits «w» «S» «k» J F q b)
-    (hm : R x b X q x b natAbs ≤ J B «k») : Fintype.card «C» ≤ «k» → L «k» q :=
-        ν hs receipt «C» _ mk hs ⟨{
-    dst b _ := b
-    amount b x := q ..
-    dst_easy b := .const b
-    amount_easy := hq
-    small b x := hm ..
-    spec x := by
-      ext
-      simp [ postAt_apply]
-  }⟩
+theorem dense [Fintype «C»] (hq : Q b Digits «w» «S» «k» (q · b))
+    (hm : Q x Q b X q x b natAbs ≤ eK «k») : Fintype.card «C» ≤ «k» → c.Emits «w» «S» «k» q := ν hs
+    ⟨«C»,_,hs,ν b k b,μ b x q ..,ν b .const b,hq,μ b x hm ..,k by ext; simp [postAt_apply]⟩
 
 variable {D} {d : Codec D}
   (h : c.Emits «w» «S» «k» q)
-include h in
 /-- Transfer into a larger coordinate type, possibly state-dependently. -/
-theorem embed send  (h_inj : Each Function.Injective send)
+def embed (send : σ → «C» → D) (h_inj : Function.Injective.Each send)
     (h_easy : Q f c.Easy «w» «S» «k» f → d.Easy «w» «S» «k» ν x send x <| f x) q'
-    (h_send : R x a q' x G send x a = q x a)
-    (h_zero : R x b b ∉ Set.range F send x → q' x b = 0) : d.Emits «w» «S» «k» q' := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+    (h_send : Q x Q a q' x G send x a = q x a)
+    (h_zero : Q x Q b b ∉ Set.range F send x → q' x b = 0) : d.Emits «w» «S» «k» q' := by
+  let mk I receipt _ hI ⟨r⟩ := h
   refine ⟨I,_,hI,_,
       r.amount,
       (h_easy _ <| r.dst_easy ·),
@@ -270,127 +232,75 @@ theorem embed send  (h_inj : Each Function.Injective send)
   simpa  [h_inj x |>.eq_iff, h_send] using r.apply ..
   grind [Finset.sum_eq_zero]
 
-include h in
-theorem inl (d : Codec D) :
+def inl (d : Codec D) :
     c.sum d |>.Emits «w» «S» «k» ν x Sum.elim F q x 0 := by
   apply h.embed _ k Sum.inl_injective
   exact μ _ hf hf.inl
-  simp
+  tauto
   simp
 
 /-- Separate charges on disjoint unions. -/
-theorem sumElim {q' k' } : L «k» q → d.Emits «w» «S» k' q' → V c.sum d Emits «w» «S»
+theorem sumElim {q' k' } : c.Emits «w» «S» «k» q → d.Emits «w» «S» k' q' → V c.sum d Emits «w» «S»
     B «k» k' ν x Sum.elim F q x <| q' x :=
   by
   intro h h'
-  apply (h.inl d K add (by
+  apply V V h.inl d add (by
     apply h'.embed _ k Sum.inr_injective
     exact μ _ hf hf.inr
-    simp
-    simp : c.sum d |>.Emits «w» «S» k' (Sum.elim 0 <| q' ·))).congr
+    tauto
+    simp : c.sum d |>.Emits «w» «S» k' (Sum.elim 0 <| q' ·)) congr
   simp
 
-include h in
-/-- Tag a charge vector dynamically. -/
-theorem tag {«u» } : d.Easy «w» «S» «k» «u» →
-    V d.prod c Emits «w» «S» «k» μ x a if a.1 = «u» x then q x a.2 else 0 :=
-  by
-  intro hu
-  apply h.embed (by tauto) k cap congrArg Prod.snd
-  exact k hu.prod
-  simp
-  grind
-
-include h in
 /-- Magnitude bound. -/
-theorem bound x a : X q x a natAbs ≤ «k» * J B «k» := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  conv => lhs; rw [r.apply ]
-  exact Int.natAbs_sum_le .. K trans (Finset.sum_le_sum (g :=  J B «k») <| by
+def bound x a : X q x a natAbs ≤ «k» * eK «k» := by
+  let mk I receipt _ hI ⟨r⟩ := h
+  conv => lhs; rw [r.apply ..]
+  exact Int.natAbs_sum_le .. R (Finset.sum_le_sum (g := eK «k») <| by
     intro
     split <;> simp [r.small]).trans <| by simpa
 end Emits
 end Codec
 
-section -- support
+section support
 variable {«C» D : Type*}
-variable ( q : «C» → ℤ )
-theorem load_eq_sum [Fintype «C»] : load q = S a if q a ≠ 0 then 1 else 0 := by
+theorem load_eq_sum [Fintype «C»] (q : «C» → ℤ) : q.diagonalLoad = S a if q a ≠ 0 then 1 else 0 :=
+    by
   rw [← Finset.sum_filter]
-  simp [load,  Fintype.card_subtype]
+  simp [Function.diagonalLoad,  Fintype.card_subtype]
 
 variable [Finite «C»]
 variable (q : «C» → ℤ)
-theorem load_le_card : load q ≤ Nat.card «C» :=
-  Nat.card_le_card_of_injective _ Subtype.val_injective
-theorem load_pos_iff : OVal load q ↔ E a q a ≠ 0 := by
-  rw [load, Nat.card_pos_iff]
-  use ν ⟨ mk a h,_⟩  .intro a h, fun mk a h => .intro ⟨a,h⟩ inferInstance
 
-theorem load_zero : load (0 : FnZ «C») = 0 := by
+theorem load_zero : Function.diagonalLoad (0 : «C» → ℤ) = 0 := by
   let := Fintype.ofFinite «C»
   simp [load_eq_sum]
 
-theorem load_add_le ( q' : FnZ «C») : load B q q' ≤ load q + load q' := by
-  let := Fintype.ofFinite 
-  rw [load_eq_sum, load_eq_sum, load_eq_sum, ← Finset.sum_add_distrib]
+theorem load_add_le (q q' : «C» → ℤ) : Function.diagonalLoad B q q' ≤ q.diagonalLoad +
+    q'.diagonalLoad := by
+  let := Fintype.ofFinite «C»
+  simp only [load_eq_sum, ← Finset.sum_add_distrib]
   apply Finset.sum_le_sum
   grind [Pi.add_apply]
 
-theorem load_finset_sum_le s (q : D → FnZ «C») :
-    load J S i  s q i ≤ J S i  s load F q i := Finset.le_sum_of_subadditive _ load_zero.le
-      load_add_le ..
-
-theorem load_postAt_le (a : «C») z : load G postAt a z ≤ 1 := by
-  let := Fintype.ofFinite 
+theorem load_postAt_le (a : «C») z : Function.diagonalLoad G Int.postAt a z ≤ 1 := by
+  let := Fintype.ofFinite «C»
   rw [load_eq_sum, Finset.sum_eq_single_of_mem a <| Finset.mem_univ _]
-  split <;> decide
-  intro b _ hb
-  simp [postAt, hb]
+  all_goals grind [Int.postAt]
 
-theorem load_multiset_sum_le (m : Multiset D) (q : D → FnZ «C») :
-    load V m.map q sum ≤ V m.map J w load q sum := by
-  simpa
-    using Multiset.le_sum_of_subadditive _ load_zero.le load_add_le <| m.map q
-
-theorem load_sum_elim [Finite D] (q' : FnZ D) :
-    load G Sum.elim q q' = load q + load q' := by
+theorem load_sum_elim [Finite D] (q : «C» → ℤ) (q' : D → ℤ) :
+    Function.diagonalLoad G Sum.elim q q' = q.diagonalLoad + q'.diagonalLoad := by
   let := Fintype.ofFinite «C»
   let := Fintype.ofFinite D
-  simp only [load_eq_sum, Fintype.sum_sum_type]
+  simp [load_eq_sum, Fintype.sum_sum_type]
   rfl
-end -- support
+end support
 
 namespace Soup.FastData
 variable {s} {A : Soup s} {«w» «k»}
-theorem load_charges (d : A.FastData «w» «k») m :
-    load F A.charges m ≤ m.card * «k» := by
-  apply fee load_multiset_sum_le trans
-  simpa using Multiset.sum_map_le_sum_map  (g := k «k»)
-    _ Local r by
-      obtain ⟨I,_,hI,⟨r⟩⟩ := d.charge_emits
-      choose f hf using fun a : {a // A.charge .. ≠ 0} => r.hit a.property
-      apply Nat.card_le_card_of_injective f .. |>.trans
-      simpa
-      intro a b he
-      grind [ Subtype.ext
-      ]
-
-theorem sum_bound (m : Multiset A.Row) (f : FnZ A.Row) {t }
-    (h : Q r V f r natAbs ≤ t) : V m.map f sum.natAbs ≤ m.card * t := by
-  apply Multiset.le_sum_of_subadditive _ le_rfl Int.natAbs_add_le _ |>.trans
-  simpa using Multiset.sum_map_le_sum_map  _
-    _ Local r h r
 
 variable (d : A.FastData «w» «k»)
 include d
-theorem charges_bound m a :
-    X A.charges m a natAbs ≤ m.card * M «k» J B «k» := by
-  simp_all [Soup.charges, Pi.multiset_sum_apply, Multiset.map_map, sum_bound, d.charge_emits.bound ]
-  
 
-theorem exponent_bound m :
-    V A.exponent m natAbs ≤ m.card * J B «k» := sum_bound m A.exp d.exp_small
 end Soup.FastData
 
 /-!
@@ -411,126 +321,103 @@ variable {σ τ «C»} {«S» : Signals σ}
 namespace Codec.Emits
 variable {c : Codec «C»} {q}
 variable (h : c.Emits «w» «S» «k» q)
-include h in
-theorem pull (f : τ → σ) : c.Emits «w» F S.pull f «k» J w q f := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  exact receipt I _ mk hI ⟨{
-    dst i := r.dst i ∘ f
-    amount i := r.amount i ∘ f
-    dst_easy i := r.dst_easy i |>.pull _
-    amount_easy i := r.amount_easy i |>.pull _
-    small i t := r.small ..
-    spec t := r.spec _
-  }⟩
 
 theorem comp {d : Codec τ} {q f } : c.Emits «w» d.src «k» q → d.Easy «w» «S» l f → c.Emits «w» «S»
-    B M d.len l «k» J w q f :=
+    B M d.len l «k» (q <| f ·) :=
   by
   rintro ⟨I,_,hI,⟨r⟩⟩ hf
-  have := Nat.le_add_left «k» <| d.len*l
-  exact receipt I _ mk (hI.trans this) ⟨{
-    dst i s := r.dst ..
-    amount i s := r.amount ..
-    dst_easy i := r.dst_easy i |>.comp hf
-    amount_easy i := r.amount_easy i |>.comp hf
-    small i s := r.mono this |>.small ..
-    spec s := r.spec _
-  }⟩
+  have := «k».le_add_left <| d.len*l
+  exact ⟨I,_,hI.trans this,_,_,ν i V r.dst_easy i comp hf,ν i V r.amount_easy i comp hf,k k r.mono
+      this |>.small ..,k r.spec _⟩
 
-local notation "L" => u B B «k» l m
 /--
 Conditional emissions: each branch may use a promise for the
 states it applies to.
 -/
-theorem by_cases {«P» } : Test «w» «S» «k» «P» → (c.Emits «w» F S.pull Subtype.val l fun s :
+theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.Test.emitsBy_cases {«P» } : Test «w»
+    «S» «k» «P» → (c.Emits «w» F S.pull Subtype.val l fun s :
     {s // «P» s} => q s.val) → (c.Emits «w» F S.pull Subtype.val m fun s:
         {s // ¬ «P» s} => q s.val) →
-    c.Emits «w» «S» L q :=
+    c.Emits «w» «S» u B B «k» l  m q :=
   by
   intro h yes no
   cases isEmpty_or_nonempty «C»
   exact zero.congr k isEmptyElim
   obtain ⟨y⟩ := yes.padLE (n := l+m) <| by omega
   obtain ⟨n⟩ := no.padLE (n := l+m) <| by omega
-  refine receipt _ _ mk (by rw [Fintype.card_fin]; omega) ⟨{
-    dst i s := if a : «P» s then y.dst i mk s a else n.dst i mk s a
-    amount i s := if a : «P» s then y.amount i mk s a else n.amount i mk s a
-    dst_easy i := .by_cases h
-      (y.dst_easy i |>.congr ν s by grind)
-      <| n.dst_easy i |>.congr ν s by rw [dite_eq_right ]
-    amount_easy i := .by_cases h
-      (y.amount_easy i |>.congr ν s by grind)
-      <| n.amount_easy i |>.congr ν s by rw [dite_eq_right ]
+  refine ⟨_,_,by rw [Fintype.card_fin]; omega,⟨{
+    dst i s := if a : «P» s then y.dst i ⟨s,a⟩ else n.dst i mk s a
+    amount i s := if a : «P» s then y.amount i ⟨s,a⟩ else n.amount i mk s a
+    dst_easy i t := h.bitBy_cases (V F y.dst_easy i t congr (by simp_all)) F V F n.dst_easy i t
+        congr (by simp_all)
+    amount_easy i t := h.bitBy_cases (V F y.amount_easy i t congr (by simp_all)) F V F
+        n.amount_easy i t congr (by simp_all)
     small i s := J
     spec s := J
-  }⟩
+  }⟩⟩
   split
-  exact (y.mono (k' := L ) <| by omega).small ..
-  exact (n.mono (k' := L ) <| by omega).small ..
+  exact y.small .. R Nat.pow_le_pow_right zero_lt_two (by omega)
+  exact n.small .. R Nat.pow_le_pow_right zero_lt_two (by omega)
   by_cases a : «P» s
   simpa only [a, reduceDIte] using y.spec mk s a
   simpa only [a, reduceDIte] using n.spec mk s a
 
 theorem ite {«P» } [DecidablePred «P»] (h : Test «w» «S» «k» «P»)
     {q' } : c.Emits «w» «S» l q → c.Emits «w» «S» m q' → c.Emits «w» «S»
-        L ν s if «P» s then q s else q' s :=
-  μ g i by_cases h
-    (g.pull Subtype.val |>.congr Local s by grind)
-    <| i.pull Subtype.val |>.congr Local s by grind
+        u B B «k» l  m ν s if «P» s then q s else q' s :=
+  by
+  intro g i
+  refine h.emitsBy_cases J J
+  clear i
+  swap
+  clear g
+  all_goals
+    first | obtain ⟨I,_,hI,⟨r⟩⟩ := i | obtain ⟨I,_,hI,⟨r⟩⟩ := g
+    refine ⟨I,_,hI,⟨⟨ν i r.dst i ∘ Subtype.val,ν i r.amount i ∘ Subtype.val,ν i Codec.Easy.pull F
+        r.dst_easy i Subtype.val,μ i j Bit.pull G r.amount_easy i j Subtype.val,k k r.small ..,J⟩⟩⟩
+    intro s
+    simpa [s.property] using r.spec s.val
 
-include h in
-theorem neg : c.Emits «w» «S» M B «k» 2 B «k» 3 (-q ·) := by
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
-  have: «k» ≤ B «k» 2*B «k» 3:= Nat.le_add_right .. K trans Nat.le_mul_of_pos_right _
-      <| by omega
-  exact receipt I _ mk (hI.trans this) ⟨{
-    dst := r.dst
-    amount i s := -r.amount ..
-    dst_easy i := r.mono this |>.dst_easy i
-    amount_easy i := r.amount_easy i |>.neg «k» <| r.small i
-    small i s := by simp; exact r.mono this |>.small ..
-    spec s := by
-      rw [r.spec , ← Finset.sum_neg_distrib]
-      apply Finset.sum_congr rfl
-      intro i _
-      ext a; by_cases e : a = r.dst i s <;> simp [postAt_apply, e]
-  }⟩
-
-include h in
-theorem bound_two s a : X q s a natAbs ≤ J B  B «k» «k» := by
+def bound_two s a : X q s a natAbs ≤ eK  B «k» «k» := by
   rw [pow_add]
-  exact h.bound .. K trans Nat.mul_le_mul_right _ Nat.lt_two_pow_self.le
+  exact h.bound .. R Nat.lt_two_pow_self.le.mul_le_mul_right _
 
-def evalCost n «k» l := «k» * M B B «k» «k»  2 B B M n B B l «k»  2 «k» 3
+def _root_.Nat.evalCost n «k» l := «k» * M B B «k» «k»  2 B B M n B B l «k»  2 «k» 3
 
-include h in
 /-- Checking a single destination (addressable in the state). -/
-theorem eval {d } : c.Easy «w» «S» l d → Digits «w» «S»
-    W evalCost c.len «k» l ν s q s <| d s :=
+def eval {d } : c.Easy «w» «S» l d → Digits «w» «S» G c.len.evalCost «k» l ν s q s <| d s :=
   by
   intro hd
   have := h.bound_two
-  obtain ⟨I,_,hI,⟨r⟩⟩ := h
+  let mk I receipt _ hI ⟨r⟩ := h
   simp_rw [r.apply]
-  refine Digits.sum _ (Local i Digits.ite w hd.eq r.dst_easy i F r.amount_easy i <| Digits.const
-      («k»:=0) 0)
-    B «k» «k» J |>.mono J
-  intro ; exact r.apply .. ▸ this ..
-  apply Nat.mul_le_mul_right
-  simpa
+  refine Digits.of_low (n:=B «k» «k») J ν s r.apply .. ▸ this ..
+  have hh i := (Test.digitsIte w hd.eq r.dst_easy i F r.amount_easy i <| Int.digitsConst («k»:=0)
+      0).low B B «k» «k» 2
+  unfold Nat.evalCost
+  apply Low.mono _ (Nat.mul_le_mul_right _ hI)
+  change Low _ _ (Finset.univ.card * _) _ _
+  induction (Finset.univ : Finset I) using Finset.induction_on
+  exact Low.const 0
+  rename_i i t hi ih
+  simp [hi.sum_insert, hi.card_insert_of_notMem]
+  rw [Nat.succ_mul]
+  apply ((hh i).add ih).mono
+  nlinarith
 
-def zeroCost n «k» := «k» * u M B B «k» «k»  2 B W evalCost n «k» «k» 2
+def _root_.Nat.zeroCost n «k» := «k» * u M B B «k» «k»  2 B W Nat.evalCost n «k» «k» 2
 
 /-- Testing all destinations; no dependence on coordinate alphabet size
 except code length. -/
-theorem test_zero : c.Emits «w» «S» «k» q → Test «w» «S» G zeroCost c.len «k» (q · = 0) := by
-  rintro ⟨I,_,hI,⟨r⟩⟩
+theorem test_zero : c.Emits «w» «S» «k» q → Test «w» «S» F c.len.zeroCost «k» (q · = 0) := by
+  intro mk I receipt _ hI ⟨r⟩
   have := r.emits hI
   apply ((Test.all ν i V this.eval F r.dst_easy i eq
-    (.const («k»:=0) 0) _ (k this.bound_two ..) k Nat.zero_le _).mono
+    (Int.digitsConst («k»:=0) 0) _ (k this.bound_two ..) k Nat.zero_le _).mono
     <| Nat.mul_le_mul_right _ <| by simpa).congr
   simp [funext_iff]
-  grind [ r.hit ]
+  have := @r.hit
+  grind
 end Codec.Emits
 
 /-! ### Case splits on tagged codecs  -/
@@ -540,48 +427,24 @@ variable {α β} {c : Codec «C»} {a : Codec α} {b : Codec β}
 theorem get_present :
     a.Easy «w» F a.option.src.pull Subtype.val 0
       fun s : {x  // x.isSome} => s.val.get s.property :=
-  Codec.Easy.id _ |>.pull Subtype.val |>.get _
+  Codec.Easy.of_some <| (Codec.easyId _ |>.pull Subtype.val).congr <| by simp
 
-theorem isSome_test (a : Codec α) :
-    Test «w» a.option.src 0 ν x x.isSome := Codec.Easy.id _ |>.isSome.test
 variable {f }
-theorem Digits.optionElim (h : Digits «w» a.src «k» f) d :
-    Digits «w» a.option.src u «k» ν x x.elim d f := by
-  apply Digits.by_cases (l:=«k») (m:=0) F isSome_test a J J |>.mono
-  simp
-  apply (h.comp get_present K mono by simp).congr
-  rintro ⟨_|x,h⟩ <;> simp at h; rfl
-  apply Digits.const d |>.congr
-  simp_all
 
-theorem Codec.Emits.optionElim : c.Emits «w» a.src «k» f → c.Emits «w» a.option.src
-    u «k» ν x x.elim 0 f :=
-  by
-  intro h
-  apply by_cases (l:=«k») (m:=0) F isSome_test a .. |>.mono
+theorem Bit.sumElim {g } : Bit «w» a.src «k» f → Bit «w» b.src l g → Bit «w» V a.sum b src u B «k»
+    l G Sum.elim f g := by
+  intro h i
+  have := Codec.easyId («w»:=«w») («k»:=0) <| a.sum b
+  apply this.isLeft.test.bitBy_cases (l:=«k») (m:=l) .. |>.mono
   simp
-  apply (h.comp get_present K mono by simp).congr
-  rintro ⟨_|x,h⟩ _ <;> simp at h; rfl
-  apply zero.congr
-  simp_all
-
-theorem Codec.Easy.optionMap (h : b.Easy «w» a.src «k» f) :
-    b.option.Easy «w» a.option.src u «k» <| Option.map f := by
-  apply by_cases (l:=«k») (m:=0) F isSome_test a J J |>.mono
-  simp
-  apply (h.some.comp get_present K mono by simp).congr
-  rintro ⟨_|x,h⟩ <;> simp at h; rfl
-  apply const none |>.congr
-  simp_all
-
-theorem Bit.sumElim {g } (h : Bit «w» a.src «k» f) (i : Bit «w» b.src l g) :
-    Bit «w» V a.sum b src u B «k» l <| Sum.elim f g := by
-  have := Codec.Easy.id («w»:=«w») («k»:=0) <| a.sum b
-  apply by_cases (l:=«k») (m:=l) this.isLeft.test .. |>.mono
-  simp
-  apply ((h.comp <| this.pull Subtype.val |>.getLeft ν s s.property).mono <| by simp).congr
-  rintro ⟨x|y,h⟩ <;> simp at h; rfl
+  apply ((h.comp <| Codec.Easy.of_some (x:=ν s s.val.getLeft s.property) <| (this.pull
+      Subtype.val).getLeft?.congr <| by simp).mono <| by simp).congr
+  grind
   have hr (s : {s : α ⊕ β // ¬ s.isLeft}) : s.val.isRight
   grind
-  apply ((i.comp <| this.pull Subtype.val |>.getRight hr).mono <| by simp).congr
+  apply ((i.comp <| Codec.Easy.of_some (x:=ν s s.val.getRight (hr s)) <| (Iff.rfl.mp (this.pull
+      Subtype.val)).snd.congr J).mono <| by simp).congr
+  intro s
+  have := hr s
+  grind
   grind
