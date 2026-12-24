@@ -22,39 +22,24 @@ begins with an ascending left half and a descending right half.
 -/
 
 /-- A contiguous block of records in the network. -/
-abbrev Wires b (α : Type*) := Fin J B b → α
-def partner j x   := x ^^^ J B j
-@[simp] theorem partner_partner j x : partner j G partner j x = x :=
+abbrev _root_.Nat.batcherWires b (α : Type*) := Fin eK b → α
+def _root_.Nat.partner j x   := x ^^^ eK j
+@[simp] theorem partner_partner j x : Nat.partner j F j.partner x = x :=
   Nat.xor_xor_cancel_right ..
 
-theorem partner_split j site h {off } : off < J B h → partner j B M site J B h off =
-      (site ^^^ J B j / J B h) * J B h + (off ^^^ J B j % J B h) := by
-  intro ho
-  rw [← Nat.div_add_mod' Res partner  J B h]
-  simp  [partner, Nat.xor_div_two_pow, Nat.xor_mod_two_pow, (by
-    rw [Nat.mul_comm , Nat.mul_add_div <| Nat.two_pow_pos h, Nat.div_eq_of_lt ho, Nat.add_zero]
-      : B M site J B h off / J B h = site), Nat.mul_add_mod_of_lt ho]
-
 section
-variable (site) {h j off } (ho : off < J B h)
+variable (site) {h j off } (ho : off < eK h)
 include ho
 /-- The low bit belongs to the offset, so every comparator is internal to its site. -/
-theorem partner_local (hj : j < h) :
-    partner j B M site J B h off = site * J B h + partner j off := by
-  have : J B j < J B h := Nat.pow_lt_pow_right (by decide) hj
-  rw [partner_split j site h ho]
-  simp_all [  Nat.mod_eq_of_lt , partner]
+theorem _root_.LT.lt.partner_local : j < h → j.partner B M site eK h off = site * eK h + j.partner
+    off := by
+  intro hj
+  have : eK j < eK h := Nat.pow_lt_pow_right (by decide) hj
+  rw [← Nat.div_add_mod' Res Nat.partner eK h]
+  simp [Nat.xor_div_two_pow, Nat.xor_mod_two_pow, site.mul_comm, Nat.mul_add_div, ho.div_eq_of_lt,
+      ho.mod_eq_of_lt, this.div_eq_of_lt, this.mod_eq_of_lt, Nat.partner]
 
-/-- A high bit changes the site and leaves every within-site offset unchanged. -/
-theorem partner_cross (hj : h ≤ j) :
-    partner j B M site J B h off = partner C j h site * J B h + off := by
-  rw [partner_split j site h ho]
-  simp [Nat.pow_div hj , Nat.mod_eq_zero_of_dvd <| pow_dvd_pow 2 hj, partner]
 end
-
-/-- The partner of a lower-half index lies at the same offset in the upper half. -/
-theorem partner_lo {j i } (hi : i < J B j) : partner j i = i + J B j := by
-  simpa [partner, Nat.add_comm] using partner_cross 0 hi <| le_refl j
 
 variable {α} [LinearOrder α]
 structure Layer b where
@@ -63,59 +48,57 @@ structure Layer b where
   lt : j.val < a
 
 variable {b}
-def xorBit : Fin b → Fin  J B b → Fin  J B b := μ j i mk _ Nat.xor_lt_two_pow i.isLt
+def _root_.Fin.xorBit (j : b.Fin) (i : Fin eK b) : Fin eK b := mk _ Nat.xor_lt_two_pow i.isLt
     <| Nat.pow_lt_pow_right (by decide) j.isLt
 def Layer.minSel (l : Layer b) (i : ℕ)  := i.testBit l.j == i.testBit l.a
-def advance : Wires b α → Layer b → Wires b α := names x l i let a := x i
-    let := x <| xorBit l.j i
+def _root_.Nat.batcherWires.advance : b.batcherWires α → Layer b → b.batcherWires α := names x l i
+    let a := x i
+    let := x F l.j.xorBit i
     if l.minSel i then min a this else max a this
 
-def strides b a : («k» : ℕ) → «k» ≤ b → «k» ≤ a → List F Layer b
+def _root_.Nat.strides b a : («k» : ℕ) → «k» ≤ b → «k» ≤ a → List F Layer b
   | 0, _, _ => []
-  | u «k», h, ha => .«mk» ⟨«k»,h⟩ a ha :: strides b a «k» (by omega) (by omega)
+  | u «k», h, ha => .«mk» ⟨«k»,h⟩ a ha :: Nat.strides b a «k» (by omega) (by omega)
 
 @[simp] theorem length_strides a «k» h ha :
-    (strides b a «k» h ha).length = «k» := by
-  induction «k» <;> simp [strides, *]
+    (Nat.strides b a «k» h ha).length = «k» := by
+  induction «k» <;> simp [Nat.strides, *]
 
-def phases b : (a : ℕ) → a ≤ b → List F Layer b
+def _root_.Nat.phases b : (a : ℕ) → a ≤ b → List F Layer b
   | 0, _ => []
-  | u a, h => phases b a (by omega) ++ strides b _ _ h le_rfl
-
-theorem length_phases a h : (phases b a h).length ≤ a ^ 2 := by
-  induction a with
-  | zero
-  | succ  => grind [phases,  length_strides]
+  | u a, h => Nat.phases b a (by omega) ++ P b.strides h le_rfl
 
 def act (x : ℕ → α) (l : Layer b) i   :=
-  if l.minSel i then min F x i p x partner l.j i else max F x i p x partner l.j i
-def layers b  := phases b b le_rfl
-variable (x : Wires b α)
-def sort := layers b |>.foldl advance x
-theorem sort_perm : List.ofFn F sort x K Perm List.ofFn x := by
-  unfold sort
-  generalize layers b = l
-  induction l generalizing x with
-  | nil => exact .refl _
-  | cons l ls ih => exact ih _ K trans (by
-    let := xorBit l.j
-    have pinv i : this F this i = i := Fin.ext <| partner_partner ..
+  if l.minSel i then min F x i <| x <| Nat.partner l.j i else max F x i <| x <| Nat.partner l.j i
+def _root_.Nat.layers b  := Nat.phases b b le_rfl
+variable (x : Nat.batcherWires b α)
+def _root_.Function.sort := b.layers.foldl Nat.batcherWires.advance x
+theorem _root_.Function.sort_perm : V List.ofFn x.sort Perm F List.ofFn x := by
+  unfold Function.sort
+  generalize b.layers = l
+  induction l generalizing x
+  rfl
+  rename_i l ls ih
+  exact V ih _ trans (by
+    let := l.j.xorBit
+    have pinv i : this F this i = i := Fin.ext Res partner_partner
     have flip i : l.minSel F this i = ! l.minSel i
-    simp [this, Layer.minSel, xorBit, l.lt.ne]
-    cases i.val.testBit l.j <;> cases i.val.testBit l.a <;> rfl
-    let f i := if advance x l i = x i then i else this i
-    have pair i (hi : advance .. ≠ x i) :
-        advance x l i = x F this i ∧ advance x l F this i ≠ x F this i
-    change (if l.minSel i then min _ p x this i else max _ p x this i) ≠ _ at hi
-    simp  [advance]
-    rcases le_total F x i p x  i  <;> grind
-    have : Function.Involutive f
+    simp [this, Layer.minSel, Fin.xorBit, l.lt.ne]
+    grind
+    let f i := if x.advance l i = x i then i else this i
+    have pair i (hi : x.advance l i ≠ x i) :
+        x.advance l i = x F this i ∧ x.advance l F this i ≠ x F this i
+    simp only [Nat.batcherWires.advance, show l.j.xorBit = this by rfl] at hi ⊢
+    grind
+    have : f.Involutive
     intro
     grind
     exact (by
       funext i
       change _ = x F f i
-      grind: advance x l=x ∘ this.toPerm) ▸ this.toPerm.ofFn_comp_perm x)
+      grind: Nat.batcherWires.advance x l=x ∘ this.toPerm) ▸ this.toPerm.ofFn_comp_perm x: V
+          List.ofFn G Nat.batcherWires.advance x l
+          Perm <| List.ofFn x)
 
 /-!
 # Boolean bitonic sequences
@@ -126,159 +109,126 @@ shorter blocks, independently of its starting position.
 -/
 /-- A periodic sequence whose first `ones` positions after shifting are true. -/
 def pulse (width shift ones i : ℕ)  := decide <| B i shift % width < ones
-theorem opposite_residues x {n } : OVal n → x % M 2 n = x % n ∧ B x n % M 2 n = x % n + n ∨
-    x % M 2 n = x % n + n ∧ B x n % M 2 n = x % n := by
-  intro 
-  let r := x % M 2 n
-  have : r < 2 * n
-  apply Nat.mod_lt
-  omega
-  have hsmall : r % n = x % n := Nat.mod_mod_of_dvd _ mk 2 Nat.mul_comm ..
-  let localVal := r + n
-  have : localVal % M 2 n = B x n % M 2 n := Nat.mod_add_mod ..
-  rw [← hsmall, ← this]
-  by_cases h : r < n
-  left
-  rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt <| show localVal < 2 * n by omega]
-  constructor
-  rfl
-  rfl
-  have : r % n = r - n
-  rw [Nat.mod_eq_sub_mod <| by omega, Nat.mod_eq_of_lt <| by omega]
-  have : localVal % M 2 n = r - n
-  rw [Nat.mod_eq_sub_mod <| by omega, Nat.mod_eq_of_lt <| by omega]
-  omega
-  omega
 
-def ordered b  (up : Bool) «k» i   :=
-  if up then decide <| J B b - «k» ≤ i else  i < «k»
-theorem min_bool x y : min x y = (x && y) := rfl
-theorem max_bool x y : max x y = (x || y) := rfl
+def _root_.Nat.ordered b  (up : Bool) «k» i   :=
+  if up then decide <| eK b - «k» ≤ i else decide <| i < «k»
 
-theorem leftBase «k» site : 2 * site * J B «k» = site * J B u «k» := by grind
-theorem rightBase «k» site : u M 2 site * J B «k» = site * J B u «k» + J B «k» := by grind
-
-/-- Sort a cyclic run of ones directly with the descending XOR strides. -/
-theorem strides_fold a «k» h ha site x
-    up s t: t≤J B «k»→(∀ i<J B «k»,(site*J B «k»+i).testBit a=!up)→(∀ i<J B «k»,x B M site J B «k»
-        i=pulse J B «k» s t i)→∀ i<J B «k»,(strides b a «k» h ha).foldl act x B M site J B «k» i
-        = ordered «k» up t i :=
-  by
-  have auxLemma b s «k» i :
-    let x := pulse J B u b s «k» i
-    let := pulse J B u b s «k» <| i+ J B b
-    min x this = pulse J B b s C «k»  J B b i ∧ max x this = pulse J B b s G min «k» J B b i
-  simp  [ pulse, pow_succ', ← Bool.decide_and,
-    ← Bool.decide_or, show i + J B b + s = i + s + J B b by omega]
-  rcases opposite_residues B i s <| Nat.two_pow_pos b  <;> omega
-  intro ht hd hx
-  induction «k» generalizing site x t with
-  | zero =>
+variable (x : b.batcherWires α)
+theorem _root_.LE.le.sort_monotone : Monotone x.sort := by
+  have md {x n : ℕ} (h : x < 2*n) : x % n = if x < n then x else x-n
+  split
+  exact Nat.mod_eq_of_lt ‹_›
+  rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+  have lb «k» site : 2 * site * eK «k» = site * eK u «k» := by ring
+  have right {n i} s (h : ¬ i < eK
+      n) : s*eK u n+i = u M 2 s*eK n+C i eK n := by rw [Nat.succ_mul,lb]; omega
+  have go a «k» h ha site x up s t: t≤eK «k»→(∀ i<eK «k»,(site*eK «k»+i).testBit a=!up)→(∀ i<eK
+      «k»,x B M site eK «k»
+          i=pulse eK «k» s t i)→∀ i<eK «k»,(b.strides a «k» h ha).foldl act x B M site eK «k» i
+          = «k».ordered up t i := by
+    have auxLemma b «k» i :
+      let x := pulse eK u b s «k» i
+      let := pulse eK u b s «k» <| i+ eK b
+      min x this = pulse eK b s C «k»  eK b i ∧ max x this = pulse eK b s G min «k» eK b i
+    simp [pulse, pow_succ', ← Bool.decide_and, ← Bool.decide_or, add_right_comm i _ s]
+    have := b.two_pow_pos
+    generalize i + s = a
+    generalize eK b = n at *
+    let r := a % M 2 n
+    have : r < 2*n := Nat.mod_lt _ (by omega)
+    rw [← Nat.mod_mod_of_dvd a (dvd_mul_left n 2), ← Nat.mod_add_mod]
+    rw [md this, md (show r+n < 2*M 2 n by omega)]
+    split_ifs <;> omega
+    intro ht hd hx
+    induction «k» generalizing site x t
     intro i hi
-    rw [strides, List.foldl_nil, hx i hi]
-    cases up <;> simp [ordered, pulse] <;> omega
-  | succ «k» ih =>
-    let small := t - J B «k»
-    let large := min t <| J B «k»
-    have bit i hi  : (site * J B  u «k» + i).testBit «k» = i.testBit «k»
-    rw [Nat.mul_comm site, Nat.testBit_two_pow_mul_add _ hi, ite_eq_left <| Nat.lt_succ_self _]
+    rw [Nat.strides, List.foldl_nil, hx i hi]
+    cases up <;> simp [Nat.ordered, pulse] <;> omega
+    rename_i «k» ih
+    have lo {i} (hi : i < eK «k») : «k».partner i = i + eK «k»
+    rw [← Nat.div_add_mod' Res Nat.partner eK «k»]
+    simp [Nat.partner, Nat.xor_div_two_pow, Nat.xor_mod_two_pow, hi.div_eq_of_lt, hi.mod_eq_of_lt,
+        Nat.add_comm]
+    have bit i hi  : (site * eK  u «k» + i).testBit «k» = i.testBit «k»
+    rw [site.mul_comm, Nat.testBit_two_pow_mul_add _ hi, ite_eq_left <| Nat.lt_succ_self _]
     intro i hi
-    rw [strides, List.foldl_cons]
-    by_cases h : i < J B «k»
-    case' pos => rw [← leftBase, P P ih (if up then small else large)
-      _ (by intro i hi; rw [leftBase]; apply hd; omega) (by
+    rw [Nat.strides, List.foldl_cons]
+    by_cases h : i < eK «k»
+    case' pos =>
+     rw [← lb, P P ih (if up then t-eK «k» else min t eK «k») _
+         (by intro i hi; rw [lb]; apply hd; omega) (by
         intro i hi
-        have : i < J B  u «k»
+        have : i < eK  u «k»
         omega
-        simp only [act, Layer.minSel, leftBase]
-        rw [partner_local site this <| Nat.lt_succ_self «k», partner_lo hi, hd i this, bit i this,
-          Nat.testBit_lt_two_pow hi, hx i this, hx _ <| by omega]
-        cases up <;> simp [small, large, auxLemma .. |>.1, auxLemma .. |>.2]) i h]
-    case' neg => rw [show site*J B u «k»+i =
-        u M 2 site* J B «k»+C i J B «k» by rw [rightBase]; omega,
-        P P ih (if up then large else small)
+        simp only [act, Layer.minSel, lb]
+        rw [this.partner_local site «k».lt_succ_self, lo hi, hd i this, bit i this,
+          hi.testBit_lt_two_pow, hx i this, hx _ <| by omega]
+        cases up <;> simp [auxLemma ..]) i h]
+    case' neg =>
+     rw [right _ h,
+        P P ih (if up then min t eK «k» else t-eK «k»)
       _
-      (by intro i hi; rw [rightBase, Nat.add_assoc]; apply hd; omega) (by
+      (by intro i hi; rw [Nat.succ_mul, lb, Nat.add_assoc]; apply hd; omega) (by
         intro i hi
-        have : i + J B «k» < J B  u «k»
+        have : i + eK «k» < eK  u «k»
         omega
-        simp only [act,  Layer.minSel, rightBase]
-        rw [show site * J B  u «k» + J B «k» + i = site * J B  u «k» + B i J B «k» by omega,
-          partner_local site this <| Nat.lt_succ_self «k», (by
-            rw [← partner_lo hi, partner_partner] : partner «k» ..
+        simp only [act,  Layer.minSel, Nat.succ_mul M 2 site, lb]
+        rw [Nat.add_assoc, Nat.add_comm (eK «k») i,
+          this.partner_local site «k».lt_succ_self, (by
+            rw [← lo hi, partner_partner] : Nat.partner «k» ..
                 = i), hd _ this, bit _ this, hx _ this,
           hx i <| by omega, Nat.add_comm i, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hi]
-        cases up <;> simp [small, large, min_comm .., max_comm ..,
-          Nat.add_comm .., auxLemma .. |>.1, auxLemma .. |>.2]) _ <| by omega]
-    all_goals cases up <;> simp  [ordered, 
-      ite_true] <;> omega
-
-variable (x : Wires b α)
-theorem sort_monotone : Monotone <| sort x := by
-  have auxLemma' cut (hc : Monotone cut) (ls : List _) (y : FnB ℕ) (h : Q i cut F x i = y i) :
-    Q i cut W ls.foldl advance x i = ls.foldl act y i
-  induction ls generalizing x y with
-  | nil => assumption
-  | cons l ls ih =>
-    apply ih
-    intro
-    simp  [advance, apply_ite cut, hc.map_min, hc.map_max, h]
-    rfl
+        cases up <;> simp [min_comm .., max_comm ..,
+          Nat.add_comm .., auxLemma ..]) _ <| by omega]
+    all_goals
+     cases up <;> simp  [Nat.ordered] <;> omega
   have auxLemma a h site x :
-    ∃ «k» ≤ J B a, ∀ i < J B a, (phases b a h).foldl act x B M site J B a i =
-      ordered a (decide <| site % 2 = 0) «k» i
-  induction a generalizing site with
-  | zero =>
-    use if x site then 1 else 0
-    constructor
-    split <;> decide
-    intro i hi
-    cases «u» : x site <;> simp [by simpa using hi, phases, ordered, «u»]
-  | succ a ih =>
-    obtain ⟨«k»,hk,hL⟩ := ih ..
-    obtain ⟨t,ht,hR⟩ := ih ..
-    have hkt : «k» + t ≤ J B  u a
-    omega
-    rw [phases, List.foldl_append]
-    let localVal := J B a
-    let := localVal+«k»
-    use «k»+t, hkt, P P P strides_fold _ this _ hkt J J
-    intro i hi
-    simp [Nat.testBit_eq_decide_div_mod_eq, Nat.mul_comm site,
-      Nat.mul_add_div _,
-      Nat.div_eq_of_lt hi, ← decide_not]
-    intro i hi
-    conv => rhs; unfold pulse; rw [pow_succ' ]
-    by_cases h : i < localVal
-    rw [← leftBase, hL i h]
-    simp [ordered]
-    by_cases e : i + this < 2*localVal
-    rw [Nat.mod_eq_of_lt e]; omega
-    rw [Nat.mod_eq_sub_mod <| by omega, Nat.mod_eq_of_lt <| by omega]; omega
-    rw [show site * J B  u a + i = u M 2 site*localVal + C i localVal by grind,
-        hR _ <| by omega]
-    simp [ordered]
-    rw [Nat.mod_eq_sub_mod <| by omega, Nat.mod_eq_of_lt <| by omega]
-    omega
-  intro i 
-  let := (decide <| sort x i ≤ ·)
-  let y n := if hn : n < J B b then this <| x mk n hn else false
-  obtain ⟨«k», _, hbits⟩ := auxLemma b _ 0 y
-  have hm t : this G sort x t = decide (J B b - «k» ≤ t.val)
-  apply (auxLemma' this (by
-    intro _ _ h
-    apply Bool.le_iff_imp.mpr
-    unfold this; simp; exact by grind) _  y (by grind) t).trans
-  simpa [layers, ordered] using hbits _ t.isLt
+    ∃ «k» ≤ eK a, ∀ i < eK a, (Nat.phases b a h).foldl act x B M site eK a i =
+      a.ordered F decide (site % 2 = 0) «k» i
+  induction a generalizing site
+  use if x site then 1 else 0
+  simp [Nat.phases, Nat.ordered]
+  grind
+  rename_i a ih
+  obtain ⟨«k»,hk,hL⟩ := ih ..
+  obtain ⟨t,ht,hR⟩ := ih ..
+  rw [Nat.phases, List.foldl_append]
+  let := eK a+«k»
+  use «k»+t, by omega, P P P go _ this _ (by omega) J J
+  intro i hi
+  simp [Nat.testBit_eq_decide_div_mod_eq, site.mul_comm,
+    Nat.mul_add_div _,
+    hi.div_eq_of_lt, ← decide_not]
+  intro i hi
+  conv => rhs; unfold pulse; rw [pow_succ', md (by omega)]
+  by_cases h : i < eK a
+  case' pos => rw [← lb, hL i h]
+  case' neg => rw [right _ h, hR _ <| by omega]
+  all_goals try simp [Nat.ordered] <;> split <;> omega
+  intro i
+  let cut := (decide <| x.sort i ≤ ·)
+  let y n := if hn : n < eK b then cut <| x ⟨n,hn⟩ else false
+  let receipt «k» _ hbits := auxLemma b le_rfl 0 y
+  have hm t : cut F x.sort t = decide (eK b - «k» ≤ t.val)
+  have hc : Monotone cut
+  intro _ _ h
+  apply Bool.le_iff_imp.mpr
+  grind
+  refine Eq.trans (List.foldl_rel (a := x) (r := μ x y Q i cut F x i = y i) (g := act) (b := y)
+      (by grind) J t) J
+  intro _ _ _ _ h _
+  simp [Nat.batcherWires.advance, apply_ite cut, hc.map_min, hc.map_max, h]
+  rfl
+  simpa [Nat.layers, Nat.ordered] using hbits _ t.isLt
   grind
 
-def logbook (i : Fin  u V layers b length)  :=
-  layers b |>.take i |>.foldl advance x
-@[simp] theorem logbook_first : logbook x 0 = x := rfl
-@[simp] theorem logbook_last :
-    logbook x eK Fin.last  = sort x := by simp [logbook, sort]
+def _root_.Nat.batcherWires.logbook (i : Fin u b.layers.length)  :=
+  Nat.layers b |>.take i |>.foldl Nat.batcherWires.advance x
+@[simp] theorem logbook_first : x.logbook 0 = x := rfl
+@[simp] theorem _root_.Function.logbook_last :
+    x.logbook F Fin.last _ = x.sort := by simp [Nat.batcherWires.logbook, Function.sort]
 theorem logbook_succ i :
-    logbook x i.succ = advance G logbook x i.castSucc p V layers b get i := by
-  simp only [logbook, Fin.val_succ, 
+    x.logbook i.succ = Nat.batcherWires.advance F x.logbook i.castSucc F b.layers.get i := by
+  simp only [Nat.batcherWires.logbook, Fin.val_succ,
     List.take_succ_eq_append_getElem i.isLt, List.foldl_append]
   rfl

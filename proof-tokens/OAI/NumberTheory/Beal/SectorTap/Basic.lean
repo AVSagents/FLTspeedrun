@@ -10,7 +10,7 @@ namespace OAI.NumberTheory.Beal.ProbeCalculus
 open Cone Filter NumberField
 open OAI.SetTheory (not_countableInterFilter_iff_exists_tendsto_atTop)
 variable {ι } {«u» : Ultrafilter ι} {L : Series «u»}
-  {«K»} [Field «K»]
+  {K} [Field K]
 /-- Supply predicate for a residue or exact sector tap: all finite additive
 images killing the modulus have the corresponding mask. Includes typing
 and tap at zero. Modulus zero denotes an exact tap. -/
@@ -18,79 +18,78 @@ structure World.HasTapMod («W» : World L) (c : Cut) d (m : ℕ)
     x  where
   typed : W.Typed c.I x
   floor : W.At 0 x
-  send {«G» : ι → Type} [Each Finite «G»] [Each AddCommGroup «G»]
-    (φ : Q i 𝓞 «K» →+ «G» i) : (R i z φ i (m • z) = 0) → W.Has (Probe.mask (I := c.I) c.J 0
-        <| up d) μ i «w» φ i <| x i «w»
+  send {«G» : ι → Type} [Finite.Each «G»] [AddCommGroup.Each «G»]
+    (φ : Q i 𝓞 K →+ «G» i) : (Q i Q z φ i (m • z) = 0) → W.Has (Transcendence.Tensor.Plane.probeMask
+        (I := c.I) c.J 0
+        <| Real.coneUp d) μ i «w» φ i <| x i «w»
 
 namespace SectorTap
 /-- Positive moduli to realize exact taps. -/
-def seq («u» : Ultrafilter ι) i   := by
+def _root_.Ultrafilter.sectorTapSeq («u» : Ultrafilter ι) i   := by
   classical
-  exact if h : ¬ CountableInterFilter u.toFilter then
-    (not_countableInterFilter_iff_exists_tendsto_atTop «u» |>.mp h).choose i + 1
+  exact if h : ¬ u.toFilter.CountableInterFilter then
+    (not_countableInterFilter_iff_exists_tendsto_atTop «u» h).choose i + 1
   else 1
 
-instance (i ) : NeZero <| seq «u» i := by
+instance (i ) : NeZero F «u».sectorTapSeq i := by
   constructor
-  unfold seq
+  unfold Ultrafilter.sectorTapSeq
   grind
 
-theorem seq_tendsto [Fact ¬ CountableInterFilter u.toFilter] : Tendsto F seq «u» «u» atTop := by
-  apply tendsto_atTop_mono _ (not_countableInterFilter_iff_exists_tendsto_atTop «u» |>.mp
-    Fact.out).choose_spec
-  simp [seq, Fact.out]
 end SectorTap
 
 namespace Read
-variable [NumberField «K»]
+variable [NumberField K]
   {«X»} [Finite «X»] [Nonempty «X»] {A : Env «X»}
 /-- Tap `x` across `c.J` at depth `d`, modulo `m`; `m = 0` denotes an exact tap.
 The specification assumes `A.Typed c.I x` (and countable incompleteness of `u` for exact taps). -/
-def tapMod : Cut → ℝ → ℕ → («X» → 𝓞 «K») → Read L k A := fun c d m x => if h : m = 0 then
-    (Probe.mask (I := c.I) c.J 0 <| up d).read μ i y modO G SectorTap.seq «u» i <| x y
+def tapMod : Cut → ℝ → ℕ → («X» → 𝓞 K) → Read L k A := fun c d m x => if h : m = 0 then
+    Transcendence.Tensor.Plane.probeMask (I := c.I) c.J 0 d.coneUp |>.read μ i y Nat.modO F
+        «u».sectorTapSeq i F x y
   else
     letI : NeZero m := .«mk» h
-    (Probe.mask (I := c.I) c.J 0 <| up d).read μ _ y modO m <| x y
+    Transcendence.Tensor.Plane.probeMask (I := c.I) c.J 0 d.coneUp |>.read μ _ y m.modO F x y
 
-theorem tapMod_ne_zero c d m [NeZero m] (x : «X» → 𝓞 «K») :
+theorem _root_.OAI.NumberTheory.Beal.Cut.tapMod_ne_zero c d m [NeZero m] (x : «X» → 𝓞 K) :
     (tapMod c d m x : Read L k A) =
-      (Probe.mask (I := c.I) c.J 0 <| up d).read μ _ y modO m <| x y := by
+      (Transcendence.Tensor.Plane.probeMask (I := c.I) c.J 0 <| Real.coneUp d).read μ _ y Nat.modO
+          m <| x y := by
   rw [tapMod, dite_eq_right <| NeZero.ne m]
 
-theorem tapMod_exact c d (x : «X» → 𝓞 «K») :
+theorem tapMod_exact c d (x : «X» → 𝓞 K) :
     (tapMod c d 0 x : Read L k A) =
-      (Probe.mask (I := c.I) c.J 0 <| up d).read μ i y modO G SectorTap.seq «u» i <| x y := rfl
+      (Transcendence.Tensor.Plane.probeMask (I := c.I) c.J 0 <| Real.coneUp d).read μ i y Nat.modO
+          G Ultrafilter.sectorTapSeq «u» i <| x y := rfl
 end Read
 end OAI.NumberTheory.Beal.ProbeCalculus
 
 namespace OAI.NumberTheory.Beal.ProbeCalculus.World
 open Cone  NumberField
 variable {ι} {«u» : Ultrafilter ι} {L : Series «u»} {«W» : World L}
-  {«K»} [Field «K»]
+  {K} [Field K]
   {c d e} {m n : ℕ}
-  {x y : W.Val (k 𝓞 «K»)}
-theorem hasTapMod_const («W» : World L) c d m (x : ι → 𝓞 «K») :
-    W.HasTapMod c d m Local i x i where
+  {x y : W.Val F 𝓞 K}
+theorem hasTapMod_const («W» : World L) c d m (x : ι → 𝓞 K) :
+    W.HasTapMod c d m μ i _ x i where
   typed := typed_const ..
   floor := at_const ..
   send _ _ := has_const ..
 
-section
-local notation "L" => W.HasTapMod c d m
-@[simp] theorem hasTapMod_zero : L (0 : W.Val k 𝓞 «K») :=
+@[simp] theorem hasTapMod_zero : W.HasTapMod c d m (0 : W.Val k 𝓞 K) :=
   hasTapMod_const ..
-theorem HasTapMod.congr (hx : L x) (h : tail i «u» x i = y i) :
-    L y where
+theorem HasTapMod.congr (hx : W.HasTapMod c d m x) (h : tail i «u» x i = y i) :
+    W.HasTapMod c d m y where
   typed := hx.typed.congr h
   floor := hx.floor.congr h
-  send φ hφ := hx.send φ hφ K congr h.mono μ _ hi by simp [hi]
+  send φ hφ := hx.send φ hφ |>.congr <| h.mono (by grind)
 
-theorem HasTapMod.mono (hx : L x) (h : e ≤ d) : W.HasTapMod c e m x where
+-- 24
+theorem HasTapMod.mono (hx : W.HasTapMod c d m x) (h : e ≤ d) : W.HasTapMod c e m x where
   typed := hx.typed
   floor := hx.floor
-  send φ hφ := hx.send φ hφ K mono Probe.mask_mono c.le <| by simp [h]
+  send φ hφ := X hx.send φ hφ mono <| c.le.focus_mono <| Probe.tap_mono <| by simp_all
 
-theorem HasTapMod.dvd (hx : L x) (h : n ∣ m) : W.HasTapMod c d n x where
+theorem HasTapMod.dvd (hx : W.HasTapMod c d m x) (h : n ∣ m) : W.HasTapMod c d n x where
   typed := hx.typed
   floor := hx.floor
   send φ hφ := hx.send φ <| by
@@ -98,22 +97,23 @@ theorem HasTapMod.dvd (hx : L x) (h : n ∣ m) : W.HasTapMod c d n x where
     intro i z
     rw [mul_smul, hφ]
 
-theorem HasTapMod.send_exact {«G» } [Each Finite «G»] [Each AddCommGroup «G»]
-    (hx : W.HasTapMod c d 0 x) (φ : Q i 𝓞 «K» →+ «G» i) :
-    W.Has (Probe.mask (I := c.I) c.J 0 <| up d) μ i «w» φ i <| x i «w» := by
-  apply hx.send 
+theorem HasTapMod.send_exact {«G» : ι → Type} [Finite.Each «G»] [AddCommGroup.Each «G»]
+    (hx : W.HasTapMod c d 0 x) (φ : Q i 𝓞 K →+ «G» i) :
+    W.Has (Transcendence.Tensor.Plane.probeMask (I := c.I) c.J 0 d.coneUp) μ i «w» φ i <| x i «w»
+        := by
+  apply hx.send φ
   simp
 
-theorem HasTapMod.add (hx : L x) (hy : L y) :
-    L <| x + y where
+theorem HasTapMod.add (hx : W.HasTapMod c d m x) (hy : W.HasTapMod c d m y) :
+    W.HasTapMod c d m <| x + y where
   typed := hx.typed.add hy.typed
   floor := hx.floor.add hy.floor
   send φ hφ := by
     simp
-    exact hx.send φ hφ K add hy.send φ hφ
+    exact hx.send φ hφ |>.add <| hy.send φ hφ
 
-theorem HasTapMod.map {K' } [Field K'] (hx : L x) (f : ι → 𝓞 «K» →+ 𝓞 K') :
-    L μ i «w» f i <| x i «w» where
+theorem HasTapMod.map {K' } [Field K'] (hx : W.HasTapMod c d m x) (f : ι → 𝓞 K →+ 𝓞 K') :
+    W.HasTapMod c d m μ i «w» f i <| x i «w» where
   typed := hx.typed.map _
   floor := hx.floor.map _
   send φ hφ := hx.send (ν i φ i |>.comp _) <| by
@@ -123,130 +123,132 @@ theorem HasTapMod.map {K' } [Field K'] (hx : L x) (f : ι → 𝓞 «K» →+ �
 section
 variable (hx : W.HasTapMod c d m x)
 include hx
-theorem HasTapMod.sub (hy : L y) :
-    L <| x - y :=
+def HasTapMod.sub (hy : W.HasTapMod c d m y) :=
   sub_eq_add_neg x y ▸ hx.add <| hy.map k -AddMonoidHom.id _
-theorem HasTapMod.mul_left (a : 𝓞 «K») :
-    L μ i «w» a * x i «w» := hx.map k AddMonoidHom.mulLeft a
+def HasTapMod.mul_left (a : 𝓞 K) := hx.map k AddMonoidHom.mulLeft a
 end
 
-theorem hasTapMod_pointwise_sum {κ } {x : κ → W.Val k 𝓞 «K»} {s }
-    (h : J Local j s L <| x j) : L μ i «w» J S j  s x j i «w» := by
-  simpa  [← Finset.sum_apply] using (by
-    classical
-    induction s using Finset.induction with
-    | empty => simp
-    | insert j s hj hs =>
-      rw [Finset.sum_insert hj]
-      exact (h j <| by simp).add <|  by
-        grind : W.HasTapMod c d m  J S j  s x j)
-end
+theorem hasTapMod_pointwise_sum {κ } {x : κ → W.Val k 𝓞 K} {s }
+    (h : Local j s W.HasTapMod c d m <| x j) : W.HasTapMod c d m μ i «w» fee j  s x j i «w» := by
+  classical
+  induction s using Finset.induction
+  simp
+  exact hasTapMod_const ..
+  rename_i j s hj hs
+  simp only [hj.sum_insert]
+  exact (h j <| by simp).add <| by simp_all
 
 /-- Masked homomorphism readings are ordered by kernels. -/
-theorem has_mask_of_ker_le {«X» «G» H } [Each AddGroup «X»]
-    [Each Finite «G»] [Each AddCommGroup «G»]
-    [Each Finite H] [Each AddCommGroup H]
+theorem _root_.LE.le.has_mask_of_ker_le {«X» «G» H : ι → Type} [AddGroup.Each «X»]
+    [Finite.Each «G»] [AddCommGroup.Each «G»]
+    [Finite.Each H] [AddCommGroup.Each H]
     {I «J» } (hle : «J» ≤ I) {a b } {x : W.Val «X»}
-    («p» : Q i «X» i →+ «G» i) (q : Q i «X» i →+ H i) (h : R i z «p» i z = 0 → q i z = 0)
-    (hp : W.Has (Probe.mask (I := I) «J» a b) μ i «w» «p» i <| x i «w») :
-    W.Has (Probe.mask (I := I) «J» a b) μ i «w» q i <| x i «w» := by
+    (p : Q i «X» i →+ «G» i) (q : Q i «X» i →+ H i) (h : Q i Q z p i z = 0 → q i z = 0)
+    (hp : W.Has (a.probeMask (I := I) «J» b) μ i «w» p i <| x i «w») :
+    W.Has (Transcendence.Tensor.Plane.probeMask (I := I) «J» a b) μ i «w» q i <| x i «w» := by
   let f i  :=
-    «p» i |>.rangeRestrict.liftOfSurjective V «p» i rangeRestrict_surjective
+    p i |>.rangeRestrict.liftOfSurjective V p i rangeRestrict_surjective
       mk _ μ z hz h i z <| congrArg Subtype.val hz
-  refine (has_mask_of_injective hle J V«p» range.subtype
-      (.of_forall k Subtype.val_injective) hp ).mask_map hle f K congr .of_forall ν i funext k
-            AddMonoidHom.liftOfRightInverse_comp_apply ..
+  refine (hle.has_mask_of_injective (p · |>.range.subtype)
+      (by simp) hp : W.Has _ μ i «w» p i |>.rangeRestrict
+        _).mask_map hle f |>.congr <| .of_forall ν i funext k J
+  exact AddMonoidHom.liftOfRightInverse_comp_apply ..
 
 /-- Exact sector taps allow division by any nonzero scalar.
 To recover a finite image, choose an auxiliary quotient in which the scaled
 residue distinguishes that image. -/
-theorem HasTapMod.of_mul [NumberField «K»] {a : 𝓞 «K»}
+theorem HasTapMod.of_mul [NumberField K] {a : 𝓞 K}
     (hx : W.HasTapMod c d 0 μ i «w» a * x i «w») (ha : a ≠ 0) :
     W.HasTapMod c d 0 x where
-  typed := hx.typed.of_factors <| .of_forall k cap mul_left_cancel₀ ha
-  floor := hx.floor.of_factors <| .of_forall k cap mul_left_cancel₀ ha
+  typed := hx.typed.of_factors (by simp_all)
+  floor := hx.floor.of_factors (by simp_all)
   send {«G»} _ _ φ _ := by
-    let «p» i := Ideal.span {a * Nat.card F «G» i}
-    have (i ) : Finite <| 𝓞 «K» ⧸ «p» i
+    let p i := Ideal.span {a * Nat.card F «G» i}
+    have (i ) : Finite <| 𝓞 K ⧸ p i
     apply Ideal.finiteQuotientOfFreeOfNeBot
-    simp [«p», ha, Nat.card_pos.ne']
-    let q i := V Ideal.Quotient.mk F «p» i toAddMonoidHom
-    apply has_mask_of_ker_le c.le (ν i q i K comp AddMonoidHom.mulLeft a) φ _ <|
-      hx.send_exact q
+    simp [p, ha, Nat.card_pos.ne']
+    let q i := V Ideal.Quotient.mk F p i toAddMonoidHom
+    apply c.le.has_mask_of_ker_le (ν i q i |>.comp <| AddMonoidHom.mulLeft a) φ _ F hx.send_exact q
     intro i z hz
-    obtain ⟨t, rfl⟩ := mul_dvd_mul_iff_left ha K mp Ideal.mem_span_singleton.mp <|
-      Ideal.Quotient.eq_zero_iff_mem.mp hz
-    rw [← nsmul_eq_mul, map_nsmul, card_nsmul_eq_zero']
+    obtain ⟨t, rfl⟩ := mul_dvd_mul_iff_left ha w Ideal.mem_span_singleton.mp
+        Ideal.Quotient.eq_zero_iff_mem.mp hz
+    simp [← nsmul_eq_mul,card_nsmul_eq_zero']
 
-local notation "names" => W.HasTapMod c d m x
 section
-variable [NumberField «K»] [NeZero m]
-local notation "L" => W.Has (Probe.mask (I := c.I) c.J 0 <| up d) μ i «w» modO m <| x i «w»
-theorem HasTapMod.send_mod : names → L :=
+variable [NumberField K] [NeZero m]
+theorem HasTapMod.send_mod : W.HasTapMod c d m x → W.Has (Transcendence.Tensor.Plane.probeMask (I
+    := c.I) c.J 0 d.coneUp) μ i «w» m.modO G x i «w» :=
   by
   intro hx
-  apply hx.send k modO m |>.toAddMonoidHom
+  apply hx.send k m.modO.toAddMonoidHom
   simp
 
-theorem hasTapMod_iff_mod (ht : W.Typed c.I x) (hf : W.At 0 x) :
-    names ↔
-      L := by
-  use HasTapMod.send_mod,ν h .«mk» ht hf μ φ hφ has_mask_of_ker_le c.le
-      (k modO m |>.toAddMonoidHom) φ J h
+theorem hasTapMod_iff_mod : W.Typed c.I x → W.At 0 x → (W.HasTapMod c d m x ↔
+      W.Has (Transcendence.Tensor.Plane.probeMask (I := c.I) c.J 0 d.coneUp) μ i «w» m.modO G x i
+          «w») := by
+  intro ht hf
+  use HasTapMod.send_mod,ν h .«mk» ht hf μ φ hφ c.le.has_mask_of_ker_le (k m.modO.toAddMonoidHom) φ
+      J h
   intro i z hz
-  obtain ⟨⟩ := modO_eq_zero.mp hz
+  obtain ⟨t, rfl⟩ := modO_eq_zero.mp hz
   simp_all
 end
 
-theorem hasTapMod_of_at (ht : W.Typed c.I x) (hf : W.At 0 x)
-    {a } (ha : W.At a x) (hd : J Local r c.J d ≤ temp r a) :
+theorem _root_.OAI.NumberTheory.Beal.ProbeCalculus.World.At.hasTapMod_of_at (ht : W.Typed c.I x)
+    (hf : W.At 0 x)
+    {a } (ha : W.At a x) (hd : Local r c.J d ≤ r.temp a) :
     W.HasTapMod c d m x where
   typed := ht
   floor := hf
   send φ _ := by
     have := ht.map (φ ·)
     apply has_sup.mpr ⟨has_tap.mpr mk this hf.map _, has_tap.mpr mk this ha.map _⟩ |>.mono
-    rw [Probe.mask, Probe.focus_le_iff c.le le_sup_left, P Probe.res_sup c.le,
-      Probe.res_tap a c.le]
-    exact le_sup_of_le_right p Probe.tap_mono by simpa
+    rw [Transcendence.Tensor.Plane.probeMask, c.le.focus_le_iff le_sup_left, P Probe.res_sup c.le,
+      c.le.res_tap a]
+    exact le_sup_of_le_right <| Probe.tap_mono <| by simpa
 
-theorem hasTapMod_of_nonpos : W.Typed c.I x → W.At 0 x → d ≤ 0 → names := by
+theorem _root_.LE.le.hasTapMod_of_nonpos : W.Typed c.I x → W.At 0 x → d ≤ 0 → W.HasTapMod c d m x
+    := by
   intro ht hf hd
-  apply hasTapMod_of_at ht hf hf
+  apply hf.hasTapMod_of_at ht hf
   simp_all
-theorem at_of_mask {«G» } [Each Finite «G»] [Each AddCommGroup «G»]
-    {x : W.Val «G»} {I «J» a b } : «J» ≤ I → W.Typed «J» x → W.Has (Probe.mask (I := I) «J» a b) x →
+-- 45
+theorem _root_.LE.le.at_of_mask {«G» } [Finite.Each «G»] [AddCommGroup.Each «G»]
+    {x : W.Val «G»} {I «J» a b } : «J» ≤ I → W.Typed «J» x → W.Has
+        (Transcendence.Tensor.Plane.probeMask (I := I) «J» a b) x →
         W.At b x :=
   by
   intro h ht hx
-  have := has_res h |>.mpr mk ht hx
-  grind [ Probe.res_mask , has_tap.mp] 
+  have := h.has_res.mpr mk ht hx
+  erw [P h.res_focus] at this
+  exact has_tap.mp this |>.2
 
 /-- Changing the exterior tap of a focus when the new tap is known. -/
-theorem Has.change_focus {«G» } [Each Finite «G»] [Each AddCommGroup «G»]
+theorem Has.change_focus {«G» } [Finite.Each «G»] [AddCommGroup.Each «G»]
     {x I «J» a b } {«P» : Probe L «J» «G»} : W.Has G P.focus I a x → «J» ≤ I → W.At b x → W.Has
         G P.focus I b x :=
   by
   intro hx h hb
   apply has_sup.mpr ⟨hx, has_tap.mpr mk hx.typed hb⟩ |>.mono
-  simp_all [Probe.focus_le_iff h le_sup_right,  Probe.res_sup ,  Probe.res_focus ]
-  
-variable [NumberField «K»] {«X»} [Finite «X»] [Nonempty «X»] {A z} {f : «X» → 𝓞 «K»}
-local notation "L" => μ i «w» f <| z i «w»
-theorem sees_tapMod_ne_zero [NeZero m] (hf : A.Typed c.I f) :
+  rw [h.focus_le_iff le_sup_right, P Probe.res_sup h, P h.res_focus]
+  simp
+variable [NumberField K] {«X»} [Finite «X»] [Nonempty «X»] {A z} {f : «X» → 𝓞 K}
+theorem _root_.OAI.NumberTheory.Beal.Cone.Env.Typed.sees_tapMod_ne_zero [NeZero m] (hf : A.Typed
+    c.I f) :
     W.Sees (Read.tapMod (A := A) c d m f) z ↔
-      W.Assigns J k A z ∧ W.HasTapMod c d m L := by
-  rw [Read.tapMod_ne_zero, sees_read <| by exact .of_forall k hf.post _]
+      W.Assigns A z ∧ W.HasTapMod c d m μ i «w» f <| z i «w» := by
+  rw [Cut.tapMod_ne_zero, Filter.Eventually.worldSees_read <| by exact .of_forall k hf.post _]
   apply and_congr_right
   intro hz
-  simp_all [hasTapMod_iff_mod ,hz.typed , hz.zero.map ]
+  rw [hasTapMod_iff_mod w hz.typed .of_forall hf F hz.zero.map _]
 
-theorem sees_tapMod_of : A.Typed c.I f → W.Assigns J k A z →
-    (W.HasTapMod c d m L) → W.Sees (Read.tapMod (A := A) c d m f) z :=
+theorem _root_.OAI.NumberTheory.Beal.ProbeCalculus.World.Assigns.sees_tapMod_of : A.Typed c.I f →
+    W.Assigns (k A) z →
+    (W.HasTapMod c d m μ i «w» f <| z i «w») → W.Sees (Read.tapMod (A := A) c d m f) z :=
   by
   intro hf hz h
   rcases eq_or_ne m 0 with rfl | hm
-  rw [Read.tapMod_exact, sees_read <| by exact .of_forall k hf.post _]
-  use hz, h.send_exact ν i modO _ |>.toAddMonoidHom
+  rw [Read.tapMod_exact, Filter.Eventually.worldSees_read <| by exact .of_forall k hf.post _]
+  use hz, h.send_exact ν i Nat.modO _ |>.toAddMonoidHom
   have : NeZero m := .«mk» hm
-  exact sees_tapMod_ne_zero hf |>.mpr mk hz h
+  exact hf.sees_tapMod_ne_zero.mpr mk hz h

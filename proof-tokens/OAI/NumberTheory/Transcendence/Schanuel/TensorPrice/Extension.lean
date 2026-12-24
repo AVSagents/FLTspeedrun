@@ -1,4 +1,4 @@
-import OAI.M199
+import OAI.M226
 -- Revised for ShortFLT9, adapted from OpenAI.
 
 /-!
@@ -9,101 +9,32 @@ average cost for two ways of moving the sites back.
 -/
 namespace OAI.NumberTheory.Transcendence.Schanuel.TensorPrice
 open Tensor
-open  
+open
   Pointwise
-variable {«K» «S» S' I : Type} [Field «K»]
-variable { Y : Set <| Obj «K» S' }
-lemma AsymptoticSpan.unmap {x i f } {«Z» : Set <| Obj «K» «S»} : AsymptoticSpan G Obj.map i x Y →
-        Function.LeftInverse f i → V Packets Y pre i ⊆ Packets «Z» → AsymptoticSpan x «Z» :=
-  by
-  intro h hi g c ε he
-  obtain ⟨A,hf,ha,t⟩ := h c ε he
-  use A.pre i, Alpha.finite_pre hf hi, μ «p» hp g <| ha hp
-  filter_upwards [t] with n tn
-  rw [← map_pow] at tn
-  exact tn.word_unmap hi
-
-/-- Pull a transaction back to the original sites.
-The retraction on the supply may depend on the supply word. -/
-lemma AsymptoticOrder.retract {i A «Z» }
-    (h : AsymptoticOrder (Obj.map i '' A) Y) [Finite I] [Nonempty I] (f : I → S' → «S»)
-    (hf : Q j Function.LeftInverse F f j i)
-    (g : ∀ (m : ℕ) y, y ∈ Y^m → E j Obj.map F f j y ∈ «Z»^m) : AsymptoticOrder A «Z» := by
-  intro «T» _ _ r m x hx s z hr
-  let d : «T» → I → «T» := Local a a
-  have hed j : Function.LeftInverse F (μ j «u» «u» j) j d
-  grind
-  let b  := μ s j r <| f j s
-  have := hr.map d
-  simp at this
-  apply h _ b m _ (by
-    rw [← Set.image_pow] at hx
-    rw [← Set.image_pow, ← Set.image_pow]
-    obtain ⟨x,hx,rfl⟩ := hx
-    refine receipt _ (by tauto) J
-    rw [Obj.map_map,Obj.map_map,
-      show b ∘ i = d ∘ r from by grind]) _ _ this K unmap hed Classical.ofNonempty
-  rintro _ ⟨«w»,hw,«k»⟩
-  rw [mul_pow, Set.singleton_pow, ← pow_mul, ← Set.image_pow] at hw
-  obtain ⟨_,rfl,_,⟨y,hy,rfl⟩,rfl⟩ := hw
-  obtain ⟨j⟩ := P g hy
-  have := k.map <| (μ j «u» «u» j) j
-  rw [map_mul,map_pow,(by
-    rw [Obj.map_map,Obj.map_map]
-    rfl : Obj.map _ G Obj.map b y = Obj.map r _),Obj.leftInverse_map <| hed j,Obj.leftInverse_map <|
-      hed j] at this
-  refine receipt _ J this
-  rw [mul_pow,Set.singleton_pow, ← pow_mul, ← Set.image_pow]
-  grind [Set.mul_mem_mul]
-
-/-- Round-robin balancing. -/
-lemma balance {«k» m} (hk: OVal «k») («w»: Fin M «k» m → ℝ) b «M»: (Q i «w» i ∈ Set.Icc 0 «M») →
-    S i «w» i
-    ≤ m*b → ∃ e : Fin m × Fin «k» ≃  _, Q i S j «w» F e (i,j) ≤ b + «M» :=
-  by
-  intro hw h
-  obtain _|«k» := «k»
-  omega
-  let e := Equiv.prodComm .. K trans finProdFinEquiv.trans <| Tuple.sort «w»
-  use e
-  intro i
-  have dif i' : S j «w» F e (i,j) ≤ S j «w» F e (i',j) + «M»
-  rw [Fin.sum_univ_castSucc, Fin.sum_univ_succ ]
-  apply add_le_add <| (Finset.sum_le_sum Local j J).trans
-    <| le_add_of_nonneg_left J mk hw _
-  grind
-  apply Tuple.monotone_sort 
-  change i.val + m*j.val ≤ i'.val + m*u j.val
-  rw [Nat.mul_add];omega
-  rw [← mul_le_mul_iff_right₀ p Nat.cast_pos.mpr Nat.zero_lt_of_lt i.isLt]
-  have := Finset.sum_le_sum (s := Finset.univ) Local i' dif i'
-  simp only [Finset.sum_add_distrib, Fintype.sum_prod_type _ K symm.trans e.sum_comp _,
-    Finset.sum_const, Finset.card_univ,
-    Fintype.card_fin] at this
-  grind
+variable {K «S» S' I : Type} [Field K]
 
 section
-variable [Fintype I] [Nonempty I] («p» : Price «K» «S»)
+variable [Fintype I] [Nonempty I] (p : Price K «S»)
   (i) (f : I → S' → «S») (hf : Q j Function.LeftInverse F f j i)
   (t : I → ℝ) (ht : Q j Z t j) (hone : S j t j = 1)
 
 include hf ht hone
 
-lemma stretch_finite [Finite S'] :
-    ∃ q : Price .., q.pull i = «p» ∧
-      Q x q x ≤ S j t j * «p» G Obj.map F f j x := by
-  let r x := S j t j * «p» G Obj.map F f j x
-  let L m b := E A Menu.map i A = m ∧ p.pay A = b
-  let U (m : Menu ..) b := J Local x m r x ≤ b
-  have up {x} h : U G Menu.single x h <| r x
+lemma _root_.OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Price.stretch_finite [Finite S'] :
+    ∃ q : Price .., q.pull i = p ∧
+      Q x q x ≤ S j t j * p G Function.objMap F f j x := by
+  let r x := S j t j * p G Function.objMap F f j x
+  let L m b := E A i.menuMap A = m ∧ p.pay A = b
+  let U (m : Menu ..) b := Local x m r x ≤ b
+  have up {x} h : U G Not.menuSingle x h <| r x
   intro
   simp_all
-  obtain ⟨v,hv,he,hb⟩:= Menu.compatible.extend coin_unit F up coin_ne T ⟨receipt 1 eK map_one 
+  let mk v receipt hv he hb:= Menu.compatible.extend coin_unit F up coin_ne T ⟨receipt 1 F map_one _
       p.pay_one,
       by
         rintro _ _ ⟨A,rfl,rfl⟩ _ ⟨x,hx,rfl⟩
-        have e j := Obj.leftInverse_map F hf j x
-        simpa  [r,e,← Finset.sum_mul,hone] using p.le_pay hx,
+        simpa  [r,Function.objMap_map,ν j (hf j).id,Obj.map_id,←
+            Finset.sum_mul,hone] using p.le_pay hx,
       by
         rintro _ _ _ _ ⟨A,rfl,rfl⟩ ⟨«B»,rfl,rfl⟩
         exact receipt _ (by simp) p.pay_mul ..,
@@ -111,63 +42,109 @@ lemma stretch_finite [Finite S'] :
         rintro m n a b ha hb _ ⟨x,hx,y,hy,rfl⟩
         apply le_trans _ <| add_le_add G ha x hx <| hb y hy
         rw [← Finset.sum_add_distrib]
-        apply Finset.sum_le_sum
-        intro j _
+        refine Finset.sum_le_sum μ j _ J
         simpa  [map_mul, mul_add] using mul_le_mul_of_nonneg_left Res p.mul_le <| ht j,
       by
         rintro _ _ _ _ ha hb x (h|h)
         exact le_max_of_le_left <| ha x h
         exact le_max_of_le_right <| hb x h⟩ G Tropical.Constraints L U <| by
     rintro _ Y _ b ⟨A,rfl,rfl⟩
-    exact (by
-      have auxLemma (c : FnR I) : E j c j ≤ S l t l * c l
-      obtain ⟨j,hj⟩ := Finite.exists_min c
-      use j, calc
-        c j = S l t l * c j := by rw [← Finset.sum_mul,hone,one_mul]
-        _ ≤ _ := Finset.sum_le_sum cap mul_le_mul_of_nonneg_left eK hj  <| ht _
-      intro hb h
-      let «W» := Finset.univ.sup' Finset.univ_nonempty ν j Menu.map F f j Y
-      have mem j y (hy : y ∈ Y) : Obj.map F f j y ∈ «W» :=
-        Menu.mem_sup' _ |>.mpr receipt j eK Finset.mem_univ  Menu.mem_map.mpr <| by grind
-      let «M» := p.pay «W»
-      apply Tropical.le_of_amortized «M»
-      intro «k» hk
-      -- Z = cheap k-bundles
-      rw [← p.pay_pow]
-      suffices H : Menu.R _ receipt {x | x ∈ «W»^«k» ∧ «p» x ≤ «k»*b+«M»} («W»^«k» |>.finite.subset
-        μ _ hx hx.1) by
-          obtain ⟨y,hy,z⟩ := Y.live
-          obtain ⟨j,hj⟩ := auxLemma _
-          refine receipt _ ⟨Menu.pow_mem W mem j y hy «k»,J⟩ pow_ne_zero «k» <| by simp_all
-          simp
-          exact (mul_le_mul_of_nonneg_left (hj.trans <| by simp_all) <| by positivity).trans
-            p le_add_of_nonneg_right p.pay_nonneg _ from
-        p.pay_tx H K trans p.pay_le.mpr μ _ hx hx.2
-      apply AsymptoticOrder.retract (by
+    have auxLemma (c : I → ℝ) : E j c j ≤ S l t l * c l
+    let mk j hj := Finite.exists_min c
+    use j
+    simpa [← Finset.sum_mul,hone] using Finset.sum_le_sum (s := Finset.univ) μ l _
+        mul_le_mul_of_nonneg_left (hj l) (ht l)
+    intro hb h
+    unfold U r at hb
+    let «W» := Finset.univ.sup' Finset.univ_nonempty ν j Function.menuMap F f j Y
+    have mem j y (hy : y ∈ Y) : Function.objMap F f j y ∈ «W» :=
+      (Finset.le_sup' _ (Finset.mem_univ j) : _ ≤ «W») ⟨y,hy,rfl⟩
+    let «M» := p.pay «W»
+    apply Tropical.le_of_amortized «M»
+    intro «k» hk
+    -- Z = cheap k-bundles
+    rw [← p.pay_pow]
+    let «Z» := {x | x ∈ «W»^«k» ∧ p x ≤ «k»*b+«M»}
+    suffices H : Menu.R _ ⟨«Z», «W»^«k» |>.finite.subset
+      μ _ hx hx.1, by
+        let receipt y hy z := Y.live
+        obtain ⟨j,hj⟩ := auxLemma _
+        refine receipt _ ⟨(mem j y hy).pow_mem_pow (n := «k»),J⟩ by simp_all
         simp
-        exact AsymptoticOrder.pow h _ : Menu.R G Menu.map i _ <| Y^«k») f hf
-      intro m y hy
-      rw [Menu.coe_pow, ← pow_mul] at hy
+        exact mul_le_mul_of_nonneg_left F hj.trans (by simp_all) (by
+            positivity) R le_add_of_nonneg_right F p.pay_nonneg _⟩ from
+      p.pay_tx H R p.pay_le.mpr μ _ hx hx.2
+    have g (m : ℕ) y (hy : y ∈ ((Y : Set _)^«k»)^m) : E j Function.objMap F f j y ∈ «Z»^m := by
+      rw [← pow_mul] at hy
       obtain ⟨«w»,hw,rfl⟩ := Set.mem_pow_iff_prod.mp hy
-      obtain ⟨j,hj⟩ := auxLemma ν j S l «p» G Obj.map _ F «w» l
+      obtain ⟨j,hj⟩ := auxLemma ν j S l p G Function.objMap _ F «w» l
       simp_rw [Finset.mul_sum] at hj
       -- transpose averages, infer one cheap retraction for this word
       rw [Finset.sum_comm] at hj
-      let := (Obj.map F f j <| «w» ·)
-      have hx l : this l ∈ «W» := P mem <| hw l
-      obtain ⟨e,he⟩ := balance hk _ _ «M» (⟨p.nonneg _,p.le_pay <| hx ·⟩) (by
-        calc
-          _ ≤ S _l b := hj.trans p Finset.sum_le_sum by simp_all
-          _ = _ := by simp; ring : S l «p» _ ≤ m*M «k» b)
+      let := (Function.objMap F f j <| «w» ·)
+      let cost l := p (this l)
+      have hw' l : cost l ∈ Set.Icc 0 «M» := mk F p.nonneg _ p.le_pay <| by tauto
+      have h := hj.trans <| Finset.sum_le_sum (g := ν _ b) μ l _ hb _ F hw l
+      simp at h
+      obtain _|«k» := «k»
+      omega
+      let e := Equiv.prodComm m.Fin (Fin u «k») |>.trans w finProdFinEquiv.trans Tuple.sort cost
+      have he i : S l cost F e (i,l) ≤ (u «k» : ℕ)*b + «M» := by
+        have dif i' : S j cost F e (i,j) ≤ S j cost F e (i',j) + «M»
+        rw [Fin.sum_univ_castSucc, Fin.sum_univ_succ _]
+        apply add_le_add w (Finset.sum_le_sum μ j _ J).trans le_add_of_nonneg_left (by grind)
+        grind
+        apply Tuple.monotone_sort cost
+        change i.val + m*j.val ≤ i'.val + m*u j.val
+        grind
+        rw [← mul_le_mul_iff_right₀ F Nat.cast_pos.mpr i.isLt.zero_lt_of_lt]
+        have := Finset.sum_le_sum (s := Finset.univ) μ i' _ dif i'
+        simp [Finset.sum_add_distrib, Fintype.sum_prod_type _ |>.symm.trans <| e.sum_comp _] at this
+        grind
       -- split into cheap k-bundles
-      use j,Set.mem_pow_iff_prod.mpr receipt _ (ν «u» mk F Set.mem_pow_iff_prod.mpr ⟨_,k hx _,rfl⟩
-          p.prod_le .. K trans he «u») J
+      use j, Set.mem_pow_iff_prod.mpr ⟨_, ν «u» mk F Set.mem_pow_iff_prod.mpr (by tauto)
+          p.prod_le .. R he «u»,J⟩
       rw [map_prod]
-      exact Fintype.prod_prod_type _ K symm.trans e.prod_comp _ : (J Local y Y S j t j * «p»
-          G Obj.map F f j y ≤ b) → Menu.R
-        G Menu.map i A Y → p.pay A ≤ b)
-  obtain ⟨q,rfl⟩ := Price.of_tropical hv
-  use q, Price.ext_pay ν A q.pay_pull .. K trans P he <| by grind
+      exact Fintype.prod_prod_type _ |>.symm.trans <| e.prod_comp _
+    have h := h.pow «k»
+    erw [← Set.image_pow] at h
+    intro «T» _ _ r m x hx s z hr
+    let d : «T» → I → «T» := μ a _ a
+    let ev j (a : I → «T») := a j
+    have hed j : Function.LeftInverse F ev j d := k rfl
+    let b  := μ s j r <| f j s
+    have := hr.map d
+    simp at this
+    intro c ε he
+    obtain ⟨A,hf,ha,t⟩ := h _ b m _ (by
+      rw [← Set.image_pow] at hx
+      simp only [← Set.image_pow]
+      obtain ⟨x,hx,rfl⟩ := hx
+      refine ⟨_, receipt x hx rfl,J⟩
+      rw [Function.objMap_map,Function.objMap_map,
+        show b ∘ i = d ∘ r from by grind]) _ _ this c ε he
+    use A.pre d, hf.finite_pre (hed Classical.ofNonempty), J
+    filter_upwards [t] with n tn
+    rw [← map_pow] at tn
+    exact tn.word_unmap (hed Classical.ofNonempty)
+    intro _ hx
+    let receipt «w» hw «k» := ha hx
+    rw [mul_pow, Set.singleton_pow, ← pow_mul, ← Set.image_pow] at hw
+    obtain ⟨_,rfl,_,⟨y,hy,rfl⟩,rfl⟩ := hw
+    obtain ⟨j,hj⟩ := P g hy
+    have := k.map F ev j
+    simp [Function.objMap_map,(hed j).id,Obj.map_id] at this
+    rw [show ev j ∘ b = r ∘ f j from rfl, ← Function.objMap_map] at this
+    refine receipt _ J this
+    rw [mul_pow,Set.singleton_pow, ← pow_mul, ← Set.image_pow]
+    exact Set.mul_mem_mul rfl receipt _ hj rfl
+  obtain ⟨q,rfl⟩ := hv.of_tropical
+  use q
+  constructor
+  ext x
+  by_cases h : x = 0
+  simp_all
+  simpa using q.pay_pull i (h.menuSingle x) R P he receipt _ rfl rfl
   intro this
   by_cases z : this = 0
   simp_all
@@ -175,11 +152,3 @@ lemma stretch_finite [Finite S'] :
   grind
 end
 
-lemma stretch [Finite S'] «p» i (f g : S' → «S»)
-    (hf : Function.LeftInverse f i) (hg : Function.LeftInverse g i)
-    t : t ∈ Set.Icc 0 1 → ∃ q : Price «K» S', q.pull i = «p» ∧
-      Q x q x ≤ C 1 t * «p» G Obj.map f x + t * «p» G Obj.map g x := by
-  intro 
-  simpa  using stretch_finite «p» i (cond · f g)
-    (by grind) (cond · ..)
-    (by grind) <| by simp

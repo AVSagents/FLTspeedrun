@@ -11,33 +11,36 @@ structure Mean «X» where
 namespace Mean
 variable {«X» Y : Type*}
 /-- Bounded function. -/
-def Bdd (f : FnR «X»)  := E c Q x |f x| ≤ c
+def Bdd (f : «X» → ℝ)  := E c Q x |f x| ≤ c
 
 namespace Bdd
-lemma const c : Bdd fun _ : «X» => c := by
+lemma _root_.Real.bddConst c : Bdd fun _ : «X» => c := by
   use |c|
   simp
 variable {f : «X» → ℝ}
-lemma of_interval {a b } (ha : Q x a ≤ f x) (hb : Q x f x ≤ b) : Bdd f := by
+lemma of_interval {a b } : (Q x a ≤ f x) → (Q x f x ≤ b) → Bdd f := by
+  intros
   use max b <| -a
   grind
 
-lemma add {f g : FnR «X»} : Bdd f → Bdd g → Bdd B f g := by
-  rintro ⟨a, ha⟩ ⟨b, hb⟩
+lemma add {f g : «X» → ℝ} : Bdd f → Bdd g → Bdd B f g := by
+  intro ⟨a, ha⟩ mk b hb
   use a+b, ν x by
-    apply fee abs_add_le trans
+    apply abs_add_le .. |>.trans
     grind
 
-lemma sub {f g : FnR «X»} : Bdd f → Bdd g → Bdd C f g := by
-  intro hf hg
-  simpa  [sub_eq_add_neg] using hf.add <| by
-    obtain ⟨a, ha⟩ := hg
-    use a
-    simp_all
+lemma sub {f g : «X» → ℝ} : Bdd f → Bdd g → Bdd C f g := by
+  intro ⟨a,ha⟩ mk b hb
+  use a+b
+  grind [Pi.sub_apply]
 
 lemma smul (hf : Bdd f) (c : ℝ) : Bdd <| c • f := by
-  obtain ⟨a, ha⟩ := hf
-  use |c| * a, ν x abs_mul .. K le.trans mul_le_mul_of_nonneg_left F ha x <| abs_nonneg c
+  let mk a ha := hf
+  use |c| * a
+  simp [abs_mul]
+  intro x
+  gcongr
+  exact ha _
 end Bdd
 
 instance : FunLike F Mean «X» («X» → ℝ) ℝ where
@@ -51,31 +54,29 @@ instance : LinearMapClass F Mean «X» ℝ .. where
   map_smulₛₗ m := m.toLinearMap.map_smul'
 
 variable (m : Mean «X»)
-@[simp] lemma const c : m J k c = c := m.const' c
+@[simp] lemma const c : m (k c) = c := m.const' c
 lemma nonneg {f } : Bdd f → (Q x Z f x) → Z m f := by
   rintro ⟨a, ha⟩ h
-  exact m.nonneg' h ν x le_abs_self _ K trans ha x
+  exact m.nonneg' h ν x le_abs_self _ R ha x
 
-lemma mono {f g } (hf : Bdd f) (hg : Bdd g) (h : Q x f x ≤ g x) : m f ≤ m g := by
-  rw [← sub_nonneg, ← map_sub]
-  apply m.nonneg <| hg.sub hf
-  simp_all
+lemma mono {f g } : Bdd f → Bdd g → (Q x f x ≤ g x) → m f ≤ m g := by
+  intro hf hg h
+  simpa using m.nonneg F hg.sub hf (by simp_all)
 
 section
 variable {f c } (hf : Bdd f)
 include hf
 lemma le_const (h : Q x f x ≤ c) : m f ≤ c :=
   by
-  apply m.mono hf F .const c h |>.trans
+  apply m.mono hf c.bddConst h |>.trans
   simp
-lemma const_le (h : Q x c ≤ f x) : c ≤ m f :=
-  m.const c K ge.trans m.mono F .const c hf h
+def const_le (h : Q x c ≤ f x) :=
+  m.const c |>.ge.trans W m.mono c.bddConst hf h
 end
 
-include m in
-lemma nonempty : Nonempty «X» := by
+def nonempty : Nonempty «X» := by
   by_contra
-  exact zero_lt_one.not_ge <| (m.const_le eK .const  <| by simp_all).trans V m.const 0 le
+  exact zero_lt_one.not_ge <| m.const_le F Real.bddConst _ (by simp_all) R m.const 0
 
 /-- Pushforward. -/
 def map (g : «X» → Y) : Mean Y where
@@ -94,17 +95,17 @@ lemma sub f g : m (ν x f x - g x) = m f - m g := map_sub ..
 lemma mul a f : m (a * f ·) = a * m f := map_smul m ..
 variable {I } (s) (f : I → «X» → ℝ)
 lemma sum :
-    m (J S i  s f i ·) = J S i  s m F f i := by
+    m (fee i  s f i ·) = fee i  s m F f i := by
   rw [← map_sum]
   congr
   ext
   simp
 
-lemma Bdd.sum (hf : J Local i s Bdd <| f i) : Bdd (J S i  s f i ·) := by
+lemma _root_.Finset.bddSum (hf : Local i s Bdd <| f i) : Bdd (fee i  s f i ·) := by
   classical
-  induction s using Finset.induction_on with
-  | empty => simpa using Bdd.const ..
-  | insert i s his ih =>
-    simp  [ his]
-    exact (hf i <| by simp).add <| ih μ j hj by
-      grind
+  induction s using Finset.induction_on
+  simpa using Real.bddConst ..
+  rename_i i _ his ih
+  simp  [his.sum_insert]
+  exact (hf i <| by simp).add <| ih μ j hj by
+    grind

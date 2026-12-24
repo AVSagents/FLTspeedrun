@@ -6,227 +6,233 @@ namespace OAI.NumberTheory.Transcendence.Schanuel.Cube
 open Finset CAT
   Classical BigOperators RealInnerProductSpace unitInterval
 variable {ι} [Fintype ι]
-local notation "tail" => ι → Vec
-structure Frame (v : tail) r b t («X» : Type) [MetricSpace «X»] where
+structure Frame (v : ι → Vec) r b t («X» : Type) [MetricSpace «X»] where
   m : ℕ
-  m_le : m ≤ N r b
-  twice : N r b ≤ 2*m
+  m_le : m ≤ Batch.cubeN r b
+  twice : r.cubeN b ≤ 2*m
   g : (ι → ℕ) → «X»
   «F» : ι → «X»
   tol : r.h ≤ t
-  axis : J Local x G grid ι m Q i N r b * dist F g x F g B x G step i 1 ≤ ‖v i‖ + t
-  geo : J Local x G box ι m Q i |dist F g x F «F» i - dist W pos v G N r b x (T r.n ℝ • v i)| ≤ t
-  span : R i j r.h * dist F «F» i F «F» j ≤ dist F v i F v j + t
+  axis : Local x F m.cubeGrid ι Q i r.cubeN b * dist F g x F g B x G Nat.cubeStep i 1 ≤ ‖v i‖ + t
+  geo : Local x F m.cubeBox ι Q i |dist F g x F «F» i - dist G v.cubePos F r.cubeN b x (T r.n ℝ • v
+      i)| ≤ t
+  span : Q i Q j r.h * dist F «F» i F «F» j ≤ dist F v i F v j + t
 
 namespace Frame
 variable {v : ι → Vec} {r b t «X»} [MetricSpace «X»]
   (D : Frame v r b t «X») {x} (i j)
-include D in
-def tol_pos := r.hpos.trans_le D.tol
 lemma m_pos : OVal D.m := by grind [D.twice, N_pos]
 section
 variable (v ) (i : ι) (t : ℝ)
-def reach := ‖v i‖ + t * extent v + t*t
-def err := t * (reach v i t + reach v i t) + t * extent v^2
+def _root_.Function.frameReach := ‖v i‖ + t * v.extent + t*t
+def _root_.Function.frameErr := t * (v.frameReach i t + v.frameReach i t) + t * v.extent^2
 end
-def pot  x   := r.h * dist F D.g x F D.F i ^ 2
+def pot i x   := r.h * dist F D.g x F D.F i ^ 2
 
 -- Include a constant to absorb the large offset.
-def trend (v : tail) r b i x   :=
-  r.h * ‖ T r.n ℝ • v i‖^2 - 2*⟪pos v G N r b x, v i⟫
-lemma reach_and_pot : x ∈ box ι D.m → r.h * dist F D.g x F D.F i ≤ reach v i t ∧
-    |D.pot i x - trend v r b i x| ≤ err v i t := by
-  intro hx
-  let «u» := pos v G N r b x
-  let a := dist «u» <| T r.n ℝ • v i
-  let d := dist F D.g x <| D.F i
-  have ht := D.tol_pos
-  have hr := r.hpos
-  have diff  := D.geo _ hx i
-  have  :=
-    norm_pos_self v Res N_pos <| mem_box.mpr ν «k» mem_box.mp hx «k» |>.trans D.m_le
-  let localVal' := ‖v i‖
-  have ha' : r.h*a ≤ localVal' + t * extent v
-  have  := mul_le_mul D.tol this eK norm_nonneg  ht.le
-  linear_combination this + r.h*(by
-    rw [← Real.norm_of_nonneg <| r.pos_real.le, ← norm_smul]
-    exact dist_le_norm_add_norm .. : a ≤ ‖«u»‖ + r.n * localVal') + localVal' * r.n_mul_h
-  have hd' : r.h * d ≤ reach v i t
-  have  :=
-    mul_le_mul_of_nonneg_left G le_trans eK le_abs_self  diff hr.le K trans
-        mul_le_mul_of_nonneg_right D.tol ht.le
-  grind [reach]
-  use hd'
-  refine abs_sub_le _ (r.h * a^2) _ K trans add_le_add J J
-  change |r.h * d^2 - _| ≤ _
-  let := r.h*d+r.h*a
-  rw [show r.h * d^2 - r.h * a^2 = C d a*this by ring,
-    abs_mul, abs_of_nonneg <| show Z this by positivity]
-  apply mul_le_mul diff G add_le_add hd' w ha'.trans le_add_of_nonneg_right (by positivity) _
-    ht.le
-  positivity
-  rw [(by
-    unfold a trend
-    rw [dist_eq_norm, norm_sub_sq_real, real_inner_smul_right]
-    linear_combination -2 * ⟪«u», v i⟫ * r.n_mul_h : r.h * a^2 - trend .. = r.h * ‖«u»‖^2),
-      abs_of_nonneg <| by positivity]
-  apply mul_le_mul D.tol W pow_le_pow_left₀ eK norm_nonneg  this 2 _ ht.le
-  positivity
+def _root_.Function.trend (v : ι → Vec) r b i x   :=
+  r.h * ‖ T r.n ℝ • v i‖^2 - 2*⟪v.cubePos G Batch.cubeN r b x, v i⟫
 
 /-- Scaled progress towards `F j` in step `i`. -/
-def progress  x   := N r b * (D.pot j x - D.pot j B x G step i 1)
-local notation "L" => grid ι D.m
-local notation "receipt" => 2*⟪v i, v j⟫
-lemma mean_progress : |𝔼 x ∈ L, D.progress i j x - receipt| ≤ 4*err v j t := by
-  rw [← expect_const (grid_nonempty (ι:=ι) D.m_pos) <| 2*_, ← expect_sub_distrib]
-  apply Eq.trans_le _ <| expect_derivative_bound D.m_pos D.twice i
+def progress i j x   := r.cubeN b * (D.pot j x - D.pot j B x G Nat.cubeStep i 1)
 
-    μ _ hx D.reach_and_pot _ hx |>.2
-  congr 1
-  apply expect_congr rfl
-  intro x _
-  unfold progress trend
-  rw [pos_add, pos_step, inner_add_left, real_inner_smul_left]
-  linear_combination receipt * mul_inv_cancel₀ (by exact_mod_cast fee N_pos ne' : T Res N ℝ
-    ≠ 0)
-
-def time (r b : Batch) : I :=
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.time (r b : Batch) : I :=
   by
-  use r.h / N r b
-  use div_nonneg r.hpos.le <| by positivity, div_le_one_of_le₀ (r.h_le.trans <| by
+  use r.h / r.cubeN b
+  use r.hpos.le.div_nonneg <| by positivity, div_le_one_of_le₀ (r.h_le.trans <| by
     exact_mod_cast N_pos ..) <| by positivity
 
-lemma n_mul_time r b : N r b * T G time r b ℝ = r.h :=
+lemma n_mul_time r b : r.cubeN b * T G Batch.time r b ℝ = r.h :=
   by
   apply mul_div_cancel₀
-  exact_mod_cast fee N_pos ne'
+  exact_mod_cast N_pos .. |>.ne'
 
 variable [Space «X»]
 section
 variable (x : ι → ℕ)
 /-- Replacement sites: points on reference chords. -/
-def y i   := chord F D.g x F D.F i <| time r b
+def y i   := Set.Elem.cATChord F D.g x F D.F i F r.time b
 
 /-- Loss from replacement (scaled displacement). -/
-def loss i   := N r b * dist F D.g B x G step i 1 G D.y x i
-lemma loss_nonneg  i : Z D.loss x i := by unfold loss; positivity
+def loss i   := r.cubeN b * dist F D.g B x G Nat.cubeStep i 1 G D.y x i
 
 /-- Pairwise distances, scaled back up. -/
-def pair i j   := N r b * dist G D.y x i G D.y x j
+def pair i j   := r.cubeN b * dist G D.y x i G D.y x j
 end
 
-def lossBound (v : tail) i t   :=
-  Real.sqrt <| (‖v i‖ + t)^2 + reach v i t^2 - 2*‖v i‖^2 + 4*err v i t
-lemma loss_avg : 𝔼 x ∈ L, D.loss x i ≤ lossBound v i t := by
-  have ne := grid_nonempty (ι := ι) D.m_pos
-  have := expect_mul_sq_le_sq_mul_sq L J F D.loss i  1
-  simp  [  ne] at this
-  refine Real.le_sqrt_of_sq_le  J
-  have := expect_le ne ν x (by
-    intro hx
-    have ha := pow_le_pow_left₀ (by positivity) W D.axis _ hx i 2
-    rw [dist_comm] at ha
-    have hr := (D.reach_and_pot i <| mem_box.mpr (mem_grid.mp hx · |>.le)).1
-    rw [← n_mul_time ] at hr
-    have := time r b|>.property.1
-    unfold loss y progress pot
-    rw [← n_mul_time ]
-    linear_combination N ..^2 *
-      cn F D.g x F D.F i _ F D.g B x  G step i 1 + ha + pow_le_pow_left₀ (by positivity) hr 2 + (by
-        positivity : Z T Res time ℝ *
-        M Res N G dist _ F D.g x ^ 2) : x ∈ grid .. → D.loss .. ^ 2 + D.progress i i x ≤ (‖v i‖
-            + t)^2     + reach ..^2)
-  rw [expect_add_distrib] at this
-  have := p abs_le.mp D.mean_progress i i
-  grind [real_inner_self_eq_norm_sq]
+def _root_.Function.lossBound (v : ι → Vec) i t   :=
+  Real.sqrt <| (‖v i‖ + t)^2 + v.frameReach i t^2 - 2*‖v i‖^2 + 4*v.frameErr i t
 
-def skew  x   :=
+def skew i j x   :=
   D.progress i i x + D.progress j j x - D.progress i j x - D.progress j i x
 
-def pairBound (v : tail) i j t   :=
+def _root_.Function.pairBound (v : ι → Vec) i j t   :=
   let := dist F v i <| v j
-  B this t^2 - this^2 + 2*t*B this t + 2*B this t*(lossBound v i t + lossBound v j t) +
-    8*(err v i t + err v j t)
-
-lemma pair_avg : 𝔼 x ∈ L, (D.pair x i j - dist F v i F v j)^2 ≤ pairBound v i j t := by
-  have := D.tol_pos
-  let localVal := v j
-  let localVal' := v i
-  let d := dist localVal' <| localVal
-  let := d+t
-  have pt x (_ : x ∈ L) :
-      C W D.pair x i j d^2 + D.skew .. ≤
-      this^2 + d^2 + 2*t*this + 2*this * (D.loss .. + D.loss x j)
-  have : D.pair x i j ≤ dist localVal' localVal + t
-  apply le_trans _ <| D.span ..
-  rw [← n_mul_time .., mul_assoc]
-  apply mul_le_mul_of_nonneg_left <| dist_chord_tip ..
-  positivity
-  linear_combination 2 * (by
-    have := r.hpos
-    calc
-      _ ≤ N .. * r.h * M Res dist Res dist :=
-        (by
-      unfold skew progress pot cross
-      ring : D.skew .. / 2 = N .. * r.h * cross F D.g B x G step i 1 F D.g B x G step j 1 F D.F i
-        F D.F j).trans_le <| mul_le_mul_of_nonneg_left Res cross_le <| by positivity
-      _ = N .. * dist .. * M r.h G dist _ F D.F j := by ring
-      _ ≤ _ := by
-        refine mul_le_mul J Res D.span (by positivity) J
-        simp  [loss, pair, ← mul_add]
-        apply mul_le_mul_of_nonneg_left <|
-            dist_triangle_right .. K trans add_le_add_left Res dist_triangle _
-        positivity
-        unfold loss pair; positivity : D.skew i j x / 2 ≤ (D.loss .. + D.pair ..
-            + D.loss ..) * B G dist localVal' localVal t) + pow_le_pow_left₀
-                (by unfold pair; positivity) this 2
-            + 2*t*this
-  have := expect_le_expect pt
-  rw [expect_add_distrib, expect_add_distrib, expect_const <| grid_nonempty D.m_pos,
-    ← mul_expect, expect_add_distrib] at this
-  dsimp  [pairBound]
-  linear_combination this + (by
-    simp  [skew, expect_sub_distrib, expect_add_distrib]
-    rw [dist_eq_norm, norm_sub_sq_real]
-    have := (abs_le.mp <| D.mean_progress i i).1
-    have := (abs_le.mp <| D.mean_progress j j).1
-    have := (abs_le.mp <| D.mean_progress i j).2
-    have := (abs_le.mp <| D.mean_progress j i).2
-    grind [real_inner_self_eq_norm_sq, real_inner_comm] : 2*dist localVal' localVal^2 - 8*(err v i t
-        + err v j t) ≤ 𝔼 x ∈ grid ι D.m, D.skew i j x) +
-    2*B G dist _ localVal t * D.loss_avg i + 2*B G dist _ localVal t * D.loss_avg j
+  B this t^2 - this^2 + 2*t*B this t + 2*B this t*(v.lossBound i t + v.lossBound j t) +
+    8*(v.frameErr i t + v.frameErr j t)
 
 /-- Geometric error budget for the stencil at x. -/
 def bill x   := S i D.loss x i + S i S j (D.pair x i j - dist F v i F v j)^2
 lemma loss_le_bill x: S i D.loss x i ≤ D.bill x:= le_add_of_nonneg_right
     <| by positivity
 
-lemma bill_nonneg x : Z D.bill x :=
-  (sum_nonneg cap D.loss_nonneg ..).trans <| D.loss_le_bill x
-lemma pair_le_bill x i j : (D.pair x i j - dist F v i F v j)^2 ≤ D.bill x := by
-  apply le_add_of_nonneg_of_le <| sum_nonneg cap D.loss_nonneg ..
-  apply le_trans _ <| single_le_sum (cap sum_nonneg cap sq_nonneg _) <| mem_univ i
-  exact single_le_sum (f := ν «k» C W D.pair x i «k» Res dist^2)
-    (cap sq_nonneg _) <| mem_univ j
+def bill_nonneg x :=
+  sum_nonneg (k k by unfold loss; positivity) R D.loss_le_bill x
 
-def billBound (v : tail) t   := S i lossBound v i t + S i S j pairBound v i j t
-lemma bill_avg : 𝔼 x ∈ L, D.bill x ≤ billBound v t := by
-  simp only [bill, expect_add_distrib, expect_sum_comm]
-  exact add_le_add (sum_le_sum cap D.loss_avg _)
-    <| sum_le_sum cap sum_le_sum cap D.pair_avg ..
+def _root_.Function.billBound (v : ι → Vec) t   := S i v.lossBound i t + S i S j v.pairBound i j t
+lemma bill_avg : 𝔼 x ∈ D.m.cubeGrid ι, D.bill x ≤ v.billBound t := by
+  have hr := r.hpos
+  have ht := hr.trans_le D.tol
+  have reach i {x} : x ∈ D.m.cubeBox ι → r.h * dist F D.g x F D.F i ≤ v.frameReach i t ∧
+    |D.pot i x - v.trend r b i x| ≤ v.frameErr i t
+  intro hx
+  let «u» := v.cubePos F r.cubeN b x
+  let a := dist «u» <| T r.n ℝ • v i
+  let d := dist F D.g x <| D.F i
+  have diff  := D.geo _ hx i
+  have : ‖«u»‖ ≤ v.extent
+  simpa [X N_pos r b ne', «u»] using (mem_box.mpr ν j mem_box.mp hx j R D.m_le).norm_pos v F
+      r.cubeN b
+  have ha := dist_le_norm_add_norm «u» <| T r.n ℝ • v i
+  simp [norm_smul] at ha
+  have he := congrArg (· * ‖v i‖) r.n_mul_h
+  have h := abs_le.mp diff
+  have tol := D.tol
+  have hu := norm_nonneg «u»
+  have hd' : r.h * d ≤ v.frameReach i t
+  unfold Function.frameReach
+  nlinarith
+  use hd'
+  refine abs_sub_le _ (r.h * a^2) _ R add_le_add J J
+  unfold pot
+  rw [show r.h * d^2 - r.h * a^2 = C d a*(r.h*d+r.h*a) by ring,abs_mul]
+  apply diff.mul_le_mul _ (by positivity) ht.le
+  rw [abs_of_nonneg <| by positivity]
+  unfold Function.frameReach at *
+  nlinarith
+  apply le_trans _ <| D.tol.mul_le_mul (pow_le_pow_left₀ (by positivity) this 2) (by positivity)
+      ht.le
+  unfold a Function.trend
+  rw [dist_eq_norm, norm_sub_sq_real, real_inner_smul_right, ← abs_of_nonneg (show Z (r.h*‖«u»‖^2)
+      by positivity)]
+  have := r.n_mul_h
+  grind
+  have nn := D.m_pos.grid_nonempty (ι:=ι)
+  have m i j : |𝔼 x ∈ D.m.cubeGrid ι, D.progress i j x - 2*⟪v i, v j⟫| ≤ 4*v.frameErr j t
+  rw [← expect_const nn <| 2*_, ← expect_sub_distrib]
+  let f x := D.pot j x - v.trend r b j x
+  refine Eq.trans_le (b := |𝔼 x ∈ D.m.cubeGrid ι, r.cubeN b * (f x - f B x G Nat.cubeStep i 1)|) J J
+  congr 2 with x
+  unfold f progress Function.trend
+  rw [pos_add, pos_step, inner_add_left, real_inner_smul_left]
+  have := N_pos r b
+  field_simp
+  ring
+
+  have reset (f : _ → ℝ) :
+    𝔼 x ∈ D.m.cubeGrid ι, f x = 𝔼 x ∈ D.m.cubeGrid ι, 𝔼 «k» ∈ D.m.range, f W Function.update x i «k»
+  symm
+  let perm : (ι → ℕ) × ℕ → _ := ν a (Function.update a.1 i a.2, a.1 i)
+  let t := D.m.cubeGrid ι ×ˢ D.m.range
+  have inv : Local a t perm F perm a = a
+  simp [perm]
+  have : Local a t perm a ∈ t
+  grind [mem_grid]
+  rw [← expect_product']
+  apply (expect_nbij' (g := ν p f p.1) perm perm this this inv inv <| by grind).trans
+  simp [t, expect_product, expect_const <| nonempty_range_iff.mpr D.m_pos.ne']
+  rw [reset]
+  refine abs_expect_le .. R nn.expect_le μ x hx J
+  have e «k» : Function.update x i «k» + Nat.cubeStep i 1 = Function.update x i u «k»
+  ext j
+  by_cases j = i <;> simp_all [Nat.cubeStep]
+  rw [← mul_expect, expect_eq_sum_div_card, card_range]
+  simp_rw [e]
+  rw [sum_range_sub' _]
+  have hx' «k» (hk : «k» ≤ D.m) := (reach j (x := Function.update x i «k»)
+      (by grind [mem_box,mem_grid])).2
+
+  simp [← mul_div_assoc, abs_div, abs_mul, div_le_iff₀ (Nat.cast_pos.mpr D.m_pos : OVal T D.m ℝ)]
+  calc
+    _ ≤ 2*D.m * B G v.frameErr j t G v.frameErr j t := by
+      gcongr
+      norm_cast
+      exact D.twice
+      unfold f
+      grind
+    _ = _ := by ring
+  have avg i : 𝔼 x ∈ D.m.cubeGrid ι, D.loss x i ≤ v.lossBound i t
+
+  have := expect_mul_sq_le_sq_mul_sq F D.m.cubeGrid ι (D.loss · i) 1
+  simp  [ nn.expect_const] at this
+  refine Real.le_sqrt_of_sq_le <| this.trans J
+  have := nn.expect_le ν x (by
+    intro hx
+    have ha := pow_le_pow_left₀ (by positivity) W D.axis _ hx i 2
+    rw [dist_comm] at ha
+    have hr := reach i F mem_box.mpr (mem_grid.mp hx · |>.le) |>.1
+    rw [← n_mul_time ..] at hr
+    have := Batch.time r b|>.property.1
+    unfold loss y progress pot Set.Elem.cATChord
+    rw [← n_mul_time ..]
+    linear_combination Batch.cubeN ..^2 *
+      (Space.segment F D.g x F D.F i F r.time b).choose_spec.2 F D.g B x  G Nat.cubeStep i 1 + ha +
+          pow_le_pow_left₀
+          (by positivity) hr 2 + (by
+        positivity : Z T Res Batch.time ℝ *
+        M Res Batch.cubeN G dist _ F D.g x ^ 2) : x ∈ Nat.cubeGrid .. → D.loss .. ^ 2 + D.progress
+            i i x ≤ (‖v i‖
+            + t)^2     + Function.frameReach ..^2)
+  rw [expect_add_distrib] at this
+  have := m i i
+  grind [abs_le,real_inner_self_eq_norm_sq]
+  simp only [bill, expect_add_distrib, expect_sum_comm,Function.billBound]
+  refine add_le_add (sum_le_sum μ i _ avg i) F sum_le_sum μ i _ sum_le_sum μ j _ J
+  let d := dist F v i F v j
+  let Dd := d+t
+  have pt x (_ : x ∈ D.m.cubeGrid ι) :
+      C W D.pair x i j d^2 + D.skew i j x ≤
+      Dd^2 + d^2 + 2*t*Dd + 2*Dd * (D.loss x i + D.loss x j)
+  have : D.pair x i j ≤ Dd
+  apply le_trans _ Res D.span
+  rw [← n_mul_time .., mul_assoc]
+  apply mul_le_mul_of_nonneg_left Res dist_chord_tip
+  positivity
+  let a i := D.g B x G Nat.cubeStep i 1
+  have h := cross_le F a i F a j F D.F i F D.F j
+  unfold cross at h
+  have hb : r.cubeN b * dist F a i F a j ≤ D.loss x i + D.pair x i j + D.loss x j
+  simp [loss,pair,← mul_add]
+  apply mul_le_mul_of_nonneg_left <| dist_triangle_right .. R add_le_add_left Res dist_triangle _
+  positivity
+  unfold skew progress pot
+  linear_combination 2*r.h*r.cubeN b*h + 2*(hb.mul_le_mul G D.span i j (by positivity)
+      (by unfold loss pair; positivity)) + pow_le_pow_left₀ (by
+      unfold pair; positivity) this 2 + 2*t*this
+  have h := expect_le_expect pt
+  simp [skew,expect_sub_distrib,expect_add_distrib,nn.expect_const,← mul_expect] at h
+  have := m i i
+  have := m i j
+  have := m j i
+  have := m j j
+  have hsq := norm_sub_sq_real F v i F v j
+  rw [← dist_eq_norm] at hsq
+  have := (avg i).add_le_add F avg j |>.mul_le_mul_of_nonneg_left (show Z (2*Dd) by positivity)
+  grind [abs_le,real_inner_self_eq_norm_sq,real_inner_comm,Function.pairBound]
 
 variable (v )
-@[fun_prop] lemma continuous_billBound : Continuous <| billBound v := by
-  unfold billBound pairBound lossBound err reach
+@[fun_prop] lemma continuous_billBound : Continuous v.billBound := by
+  unfold Function.billBound Function.pairBound Function.lossBound Function.frameErr
+      Function.frameReach
   fun_prop
 
-lemma billBound_zero : billBound v 0 = 0 := by
-  have herr i : err v i 0 = 0
-  simp [err]
-  have hl i : lossBound v i 0 = 0
-  rw [lossBound]
-  grind [reach]
-  simp [billBound, pairBound, herr, hl]
+lemma billBound_zero : v.billBound 0 = 0 := by
+  have herr i : v.frameErr i 0 = 0
+  simp [Function.frameErr]
+  have hl i : v.lossBound i 0 = 0
+  rw [Function.lossBound]
+  grind [Function.frameReach]
+  simp [Function.billBound, Function.pairBound, herr, hl]
 end Frame
 
 /-! ## Discrete regularization
@@ -240,211 +246,197 @@ translations, the means can be taken recursively by averaging the two
 submeans for offsets even and odd on one axis.
 -/
 variable {«X»} [MetricSpace «X»] [Space «X»]
-abbrev Mesh (ι «X» : Type) := FnN ι → «X»
-def mid (f g : Mesh ι «X») : Mesh ι «X» := ν x chord F f x F g x halfTime
+abbrev Mesh (ι «X» : Type) := (ι → ℕ) → «X»
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Mesh.cubeMid (f g : Mesh ι «X») : Mesh ι
+    «X» := ν x halfTime.cATChord F f x F g x
 
 /-- Axis Lip bounds at specified step lengths, allowing a padding also
 determined by the lengths. -/
-def Axis (m n : ℕ) («p» : FnR ι) (h : FnN ι) (g : Mesh ι «X»)  :=
-  R i x (Q j B x G step i F h i j ≤ m + h j) →
-    n * dist F g x F g B x G step i F h i ≤ h i * «p» i
+def _root_.Nat.Axis (m n : ℕ) (p : ι → ℝ) (h : ι → ℕ) (g : Mesh ι «X»)  :=
+  Q i Q x (Q j B x G Nat.cubeStep i F h i j ≤ m + h j) →
+    n * dist F g x F g B x G Nat.cubeStep i F h i ≤ h i * p i
 
 /-- `g` obtained using pointwise midpoints of shifted inputs. -/
 def Smooth l  (f g : Mesh ι «X»)  :=
-  ∀ «P» : Mesh .. → Prop, (J Local y G box ι l «P» (f <| · + y)) →
-    (R «u» v «P» «u» → «P» v → «P» G mid «u» v) →
+  ∀ «P» : Mesh .. → Prop, (Local y G Nat.cubeBox ι l «P» (f <| · + y)) →
+    (Q «u» Q v «P» «u» → «P» v → «P» F «u».cubeMid v) →
     «P» g
-
-lemma descent {l } (hl : E «k» l = J B «k») («P» : FnP <|FnN ι) (base : «P» k l)
-    (move : R h i «P» B h G step i F h i → «P» h) : «P» k 1 := by
-  obtain ⟨a,rfl⟩ := hl
-  induction a with
-  | zero => simpa
-  | succ «k» ih =>
-    apply ih
-    -- Halve the axes one by one before the next dyadic scale.
-    have go (s : Finset ι) : «P» (if · ∈ s then J B «k» else J B  u «k»)
-    induction s using Finset.induction_on with
-    | empty => simpa
-    | insert i s hi hs =>
-      apply move _ i
-      convert hs using 1
-      funext j
-      by_cases e : j = i
-      subst j
-      simp [hi, pow_succ, mul_two]
-      simp [e, step_of_ne ]
-    simpa using go univ
 
 /-! ### Constructing frames given anchor data -/
 variable {«X» : Type} [MetricSpace «X»] {r b v}
 section
 variable (v : ι → Vec)
-def tol «C» h   := h * B B M 2 «C» 2 M 4  F extent v
+def _root_.Function.cubeTol «C» h   := h * B B M 2 «C» 2 M 4  v.extent
 
 /-- Anchor and reference sites almost have their intended distances.
 Ask for high precision to have plenty of control of the finest anchor increments. -/
-def Net (A : Boundary ι r → «X»)  :=
-  R a b |dist F A a F A b - dist W refPos r v a W refPos r v b| ≤ r.h^3
+def Net (A : Batch.cubeBoundary ι r → «X»)  :=
+  Q a Q b |dist F A a F A b - dist G r.refPos v a G r.refPos v b| ≤ r.h^3
 end
-def mark (r b : Batch) (x : FnN ι)  := anchor r <| cell b.n x
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.Cube.Batch.cubeMark (r b : Batch) (x : ι → ℕ)
+    := r.cubeAnchor F b.n.cubeCell x
 section
 variable (r : Batch)
 lemma Batch.sq_le : r.h^2 ≤ r.h := by
-  apply pow_le_of_le_one r.hpos.le r.h_le
+  apply r.hpos.le.pow_le_of_le_one r.h_le
   decide
 lemma Batch.cube_le : r.h^3 ≤ r.h := by
-  apply pow_le_of_le_one r.hpos.le r.h_le
+  apply r.hpos.le.pow_le_of_le_one r.h_le
   decide
 end
 
-variable {A : Boundary ι r → «X»}
+variable {A : Batch.cubeBoundary ι r → «X»}
 def Net.bound (h : Net v A) a b := sub_le_iff_le_add'.mp (abs_le.mp <| h a b).2
 
 variable [Space «X»] (h : Net v A)
 include h
-local notation "L" => N r b
-lemma Net.frame_aux {m l } (hm : m ≤ L) (hm2 : L ≤ 2*m)
-    (hl : E «k» l = J B «k») (hd : E d l = d*b.n) (pad : m+l ≤ L + b.n)
-    (vlo : r.h^2 ≤ l/ L) (vhi : l/ L ≤ r.h) {«C» } (hc : Z «C») {f }
-    (hf : J Local x G box ι B m l dist F f x F A W mark r b x ≤ l/ L * M «C» r.h) :
-    ∃ D : Frame v r b W tol v «C» r.h «X»,
-      D.m = m ∧ D.F = A ∘ far r ∧ Smooth l f D.g := by
-  have auxLemma {m n l «p» } {f : Mesh ι «X»} : (E «k» l = J B «k») → Axis m n «p» J k l f →
-    E g Axis m n «p» J k 1 g ∧ Smooth l f g
-  have auxLemma {m n } {«p» } {h } «k» {g : Mesh ι «X»}
-    (hg : Axis m n «p» B h G step «k» F h «k» g) :
-    Axis m n «p» h <| mid g (g <| · + step «k» F h «k»)
-  intro i x hx
-  let := step «k» <| h «k»
-  have bound j : B B x G step i F h i this j ≤ m + B h this j
-  rw [Pi.add_apply, Pi.add_apply h, ← add_assoc]
-  gcongr; exact hx j
-  have hn : T 0 ℝ ≤ n
-  positivity
-  unfold mid
-  by_cases hik : i = «k»
-  subst i
-  rw [chord_halfTime_symm]
-  apply mul_le_mul_of_nonneg_left Res dist_chord_tip hn |>.trans
-  specialize hg «k» x
-  rw [Pi.add_apply .., step_self, step_add, ← add_assoc] at hg
-  simp
-  specialize hg bound
-  push_cast at hg
-  linear_combination hg / 2
-  specialize hg i
-  simp only [Pi.add_apply h .., step_of_ne hik] at hg
-  apply mul_le_mul_of_nonneg_left Res dist_chord_le hn |>.trans
-  have := hg <| x+this
-  rw [add_right_comm] at this
-  simp
-  linear_combination hg x (ν j Nat.le_add_right .. K trans bound j)/2 + this bound /2
-  intro hl hf
-  let «P» h := E g Axis m n «p» h g ∧ ∀ y ≤ h, Smooth l f (g <| ·+y)
-  suffices hp : «P» _ by
-    obtain ⟨g,hg,H⟩ := hp
-    use g, hg
-    simpa using H 0 k Nat.zero_le _
-  apply descent hl «P»
-  use f, hf, fun y hy _ root _ => root y <| mem_box.mpr hy
-  rintro h i ⟨g,hg,H⟩
-  refine receipt _ G auxLemma i hg fun y hy «Q» base move => J
-  have := H _ G add_le_add hy le_rfl «Q» base move
-  simp  [← add_assoc] at this
-  exact P move (H y (hy.trans k Nat.le_add_right ..) «Q» base move) this
-  let localVal := L
-  have hn : T 0 ℝ < localVal
+lemma Net.frame_aux {m l } (hm : m ≤ r.cubeN b) (hm2 : r.cubeN b ≤ 2*m)
+    (hl : E «k» l = eK «k») (hd : E d l = d*b.n) (pad : m+l ≤ r.cubeN b + b.n)
+    (vlo : r.h^2 ≤ l/ r.cubeN b) (vhi : l/ r.cubeN b ≤ r.h) {«C» } (hc : Z «C») {f }
+    (hf : Local x G Nat.cubeBox ι B m l dist F f x F A G r.cubeMark b x ≤ l/ r.cubeN b * M «C» r.h)
+        :
+    ∃ D : Frame v r b G v.cubeTol «C» r.h «X»,
+      D.m = m ∧ D.F = A ∘ r.cubeFar ∧ Smooth l f D.g := by
+  let localVal := r.cubeN b
+  have hn : OVal T localVal ℝ
   exact_mod_cast N_pos ..
   let q := T l ℝ / localVal
   have hr := r.hpos
-  have := extent_nonneg v
-  let := box ι B m l
-  have er x (hx : x ∈ this) : refPos r v W mark r b x = pos v r.side G cell b.n x
+  have nn : Z v.extent := by unfold Function.extent; positivity
+  let := Nat.cubeBox ι B m l
+  have er x (hx : x ∈ this) : r.refPos v G r.cubeMark b x = v.cubePos r.side F b.n.cubeCell x
   apply ref_anchor
-  apply cell_box b.pos
-  rw [Nat.add_mul, Nat.one_mul]
-  exact mem_box.mpr ν i mem_box.mp hx i |>.trans pad
-  obtain ⟨g,hg,hs⟩ := auxLemma hl (by
-    obtain ⟨d,he⟩ := hd
-    intro i x hx
-    let y := x + step i l
-    have hy  := mem_box.mpr hx
-    have hx0  := mem_box.mpr ν j Nat.le_add_right .. K trans hx j
-    suffices hxy : dist .. ≤ q * (‖v i‖ + tol ..) by
-      calc
-        _ ≤ N .. * M q (‖v i‖ + tol ..) := mul_le_mul_of_nonneg_left hxy hn.le
-        _ = _ := by rw [← mul_assoc, mul_div_cancel₀ _ hn.ne']
-    have := h.bound W mark r b x <| mark r b y
-    rw [er _ hx0, er _ hy, (by
-      unfold y
-      rw [he, cell_step b.pos] : cell b.n y = cell b.n x + step i d), dist_pos_step, ← (by
-      rw [show q = l / N .. from rfl, he, N, Nat.cast_mul, Nat.cast_mul,
-        P mul_div_mul_right b.pos_real.ne'] : q = d/r.side)] at this
-    apply dist_triangle4 _ eK A eK A _ |>.trans
-    rw [dist_comm _ <| f y]
-    unfold tol
-    linear_combination hf x hx0 + this + hf y hy + r.h*vlo +
-        (by positivity: Z q*r.h*B 1 M 4 F extent v): Axis m _ (‖v ·‖ + tol v «C» r.h) _ f)
-  use .«mk» m hm hm2 g (A ∘ far r) ((by
-    apply le_mul_of_one_le_right r.hpos.le
-    linarith)) (names x hx i by
-    simpa using hg i x (Nat.le_succ_of_le <| mem_box.mp G grid_unit_step hx i ·)) J J
+  apply b.pos.cell_box
+  simpa [Nat.add_mul, Batch.cubeN] using mem_box.mpr ν i mem_box.mp hx i R pad
+  let «P» h := E g m.Axis localVal (‖v ·‖ + Function.cubeTol v «C»
+      r.h) h g ∧ ∀ y ≤ h, Smooth l f (g <| ·+y)
+  obtain ⟨g,hg,H⟩ : «P» 1
+  have base : «P» k l
+  refine receipt f J fun y hy _ root _ => root y <| mem_box.mpr hy
+  let mk d he := hd
+  intro i x hx
+  let y := x + l.cubeStep i
+  have hy  := mem_box.mpr hx
+  have hx0  := mem_box.mpr ν j Nat.le_add_right .. R hx j
+  apply (le_div_iff₀' hn).mp
+  rw [mul_div_right_comm]
+  have := h.bound G r.cubeMark b x G r.cubeMark b y
+  rw [er _ hx0, er _ hy, (by
+    have := b.pos
+    ext j
+    by_cases j = i <;> simp_all [y, he, Nat.cubeCell, Nat.add_mul_div_right, Nat.cubeStep] :
+        Nat.cubeCell b.n y = Nat.cubeCell b.n x + Nat.cubeStep i d),
+        pos_add, dist_self_add_right, pos_step, norm_smul,
+            Real.norm_of_nonneg (by positivity), ← (by
+    simp only [q, localVal, he, Batch.cubeN, Nat.cast_mul,
+      P mul_div_mul_right b.pos_real.ne'] : q = d/r.side)] at this
+  apply dist_triangle4 _ F A _ F A _ _ |>.trans
+  rw [dist_comm _ <| f y]
+  unfold Function.cubeTol
+  linear_combination hf x hx0 + this + hf y hy + r.h*vlo +
+      (by positivity: Z q*r.h*B 1 M 4 F Function.extent v)
+  have move : Q h Q i «P» B h G Nat.cubeStep i F h i → «P» h
+  intro h «k» receipt g hg H
+  let t := Nat.cubeStep «k» F h «k»
+  refine receipt (g.cubeMid (g <| · + t)) J J
+  intro i x hx
+  have bound j : B B x G Nat.cubeStep i F h i t j ≤ m + B h t j
+  simp_all [← add_assoc]
+  unfold Mesh.cubeMid
+  by_cases hik : i = «k»
+  subst i
+  rw [chord_halfTime_symm]
+  apply mul_le_mul_of_nonneg_left Res dist_chord_tip hn.le |>.trans
+  specialize hg «k» x
+  rw [Pi.add_apply .., step_self, show Nat.cubeStep «k» (h «k» + h «k») = t + t by
+    ext j
+    simp [t, Nat.cubeStep, ite_add_ite], ← add_assoc] at hg
+  simp
+  specialize hg bound
+  grind
+  specialize hg i
+  simp only [Pi.add_apply h .., show Nat.cubeStep «k» _ i = 0 from hik.ite_eq_right] at hg
+  apply mul_le_mul_of_nonneg_left Res Set.Elem.dist_chord_le hn.le |>.trans
+  have := hg <| x+t
+  rw [add_right_comm] at this
+  simp
+  linear_combination hg x (ν j Nat.le_add_right .. R bound j)/2 + this bound /2
+  intro y hy «Q» base move
+  have := H _ F hy.add_le_add le_rfl «Q» base move
+  simp [← add_assoc] at this
+  exact P move (H y (hy.trans k Nat.le_add_right ..) «Q» base move) this
+  obtain ⟨a,ha⟩ := hl
+  rw [ha] at base
+  clear ha
+  induction a
+  simpa
+  rename_i «k» ih
+  apply ih
+  -- Halve the axes one by one before the next dyadic scale.
+  have go (s : Finset ι) : «P» (if · ∈ s then eK «k» else eK  u «k»)
+  induction s using Finset.induction_on
+  simpa
+  rename_i i _ hi hs
+  apply move _ i
+  convert hs using 1
+  funext j
+  by_cases e : j = i <;> simp_all [pow_succ, mul_two, Nat.cubeStep]
+  simpa using go univ
+  specialize H 0 k Nat.zero_le _
+  simp at H
+  use .«mk» m hm hm2 g (A ∘ r.cubeFar) (by
+    apply r.hpos.le.le_mul_of_one_le_right
+    linarith) (names x hx i by
+    simpa using hg i x (Nat.le_succ_of_le <| mem_box.mp F hx.grid_unit_step i ·)) J J
   intro x hx i
-  have hx' : x ∈ this := mem_box.mpr ν j mem_box.mp hx j K trans Nat.le_add_right ..
+  have hx' : x ∈ this := mem_box.mpr ν j mem_box.mp hx j R Nat.le_add_right ..
   have ha z (hz ) :
-      dist _ W pos v localVal z ≤ r.h * extent v
-  apply er z hz ▸ cell_dist b.pos .. |>.trans
-  grind [r.inv_side, mul_le_mul_of_nonneg_right]
+      dist G r.refPos v G r.cubeMark b z G v.cubePos localVal z ≤ r.h * v.extent
+  rw [er z hz]
+
+  let y  := (b.n.cubeCell z · * b.n)
+  let  := (z · % b.n)
+  have e : y+this = z
+  ext i
+  simp [y, this, Nat.cubeCell, Nat.div_add_mod, Nat.mul_comm]
+  rw [(by
+    simp [Function.cubePos, y, P mul_div_mul_right b.pos_real.ne'] :
+        Function.cubePos .. = Function.cubePos v M r.side b.n y)]
+  have := Membership.mem.norm_pos v (mem_box.mpr k V b.pos.mod_lt _ le : this ∈ Nat.cubeBox ..)
+      <| r.side*b.n
+  rw [Nat.cast_mul, div_mul_eq_div_div_swap, div_self b.pos_real.ne', one_div] at this
+  rw [← e,pos_add]
+  simpa [localVal,Batch.cubeN] using this.trans <| mul_le_mul_of_nonneg_right (r.inv_side R
+      r.sq_le) nn
+
   calc
-    _ ≤ r.h*B u «C»   M 3  F extent v + (r.h^3 + r.h * extent v) := by
-      refine abs_sub_le .. K trans add_le_add
-        (abs_dist_sub_le .. K trans by
-    apply hs (ν g dist .. ≤ _) _ μ «u» v midpoint_mem
+    _ ≤ r.h*B u «C»   M 3  v.extent + (r.h^3 + r.h * v.extent) := by
+      refine abs_sub_le .. R add_le_add (abs_dist_sub_le .. R by
+    apply H (ν g dist F g x _ ≤ _) _ μ «u» v by
+      intro hu hv
+      have := halfTime.dist_chord_le («u» x) (v x) (A G r.cubeMark b x) (A G r.cubeMark b x)
+      simp at this
+      unfold Mesh.cubeMid
+      linarith
     intro y hy
-    have hz := box_add hx hy
-    apply dist_triangle _ F A W mark r b B x y _ |>.trans
-    rw [dist_comm _ p A mark r b x]
+    have hz := mem_box.mpr ν i Nat.add_le_add G mem_box.mp hx i <| mem_box.mp hy i
+    apply dist_triangle _ F A G r.cubeMark b B x y _ |>.trans
+    rw [dist_comm _ F A G r.cubeMark b x]
     have := ha _ hz
     rw [dist_comm] at this
     linear_combination hf _ hz + «C»*r.h* vhi.trans r.h_le +
       h.bound .. + r.cube_le +
-      dist_triangle4 _ W pos v localVal x
-      W pos v localVal B x y W refPos r v _ + ha _ hx' + this + dist_pos_add v x hy Res N + extent
-        v*vhi) J
-      exact abs_sub_le .. K trans add_le_add Res h <| abs_dist_sub_le .. K trans ha _ hx'
-    _ ≤ _ := by unfold tol; linear_combination r.cube_le + r.h*hc
+      dist_triangle4 _ G v.cubePos localVal x G v.cubePos localVal B x y G r.refPos v _ + ha _ hx'
+          + this + (by
+              simpa [pos_add] using hy.norm_pos v localVal : dist G v.cubePos localVal x G
+              v.cubePos localVal B x y ≤ q*v.extent) + v.extent*vhi) J
+      exact abs_sub_le .. R add_le_add Res h <| abs_dist_sub_le .. R ha _ hx'
+    _ ≤ _ := by unfold Function.cubeTol; linear_combination r.cube_le + r.h*hc
   intro i j
   apply mul_le_mul_of_nonneg_left Res h.bound hr.le |>.trans
-  simp  [far, refPos, dist_smul₀]
+  simp  [Batch.cubeFar, Batch.refPos, dist_smul₀]
   rw [mul_add, ← mul_assoc, mul_comm r.h _, r.n_mul_h, one_mul]
-  exact add_le_add le_rfl
-    <| mul_le_of_le_one_right hr.le F r.cube_le.trans r.h_le K trans (by
-      apply le_mul_of_one_le_right r.hpos.le
-      linarith)
+  exact le_rfl.add_le_add <| hr.le.mul_le_of_le_one_right F r.cube_le.trans r.h_le R by
+      apply r.hpos.le.le_mul_of_one_le_right
+      linarith
 
-/-- Frame for the lower price estimate. The field of hidden sites of
-a putative bad extension lands close to the anchors; smooth with
-a step through many cells to rectify microscopic distances.
--/
-lemma Net.lower {«C» } (hc : Z «C») {f }
-    (hf : J Local x G box ι L dist F f x F A W mark r b x ≤ r.h^2*«C») :
-    ∃ D : Frame v r b W tol v «C» r.h «X»,
-      D.m = core r b ∧ D.F = A ∘ far r ∧ Smooth G «L» r b f D.g := by
-  apply h.frame_aux Res core_le Res core_twice Res L_pow
-    ⟨r.n,rfl⟩ (by rw [core_L]; omega) (by rw [L_div_N]; exact r.sq_le)
-    fee L_div_N le hc
-  rw [core_L, L_div_N]
-  grind
-
-/-- Frame for the upper price estimate. Interpolate directly on the
-anchors by smoothing with a step of one cell. -/
-lemma Net.upper b {«C» } : Z «C» → ∃ D : Frame v r b W tol v «C» r.h «X»,
-      D.m = N r b ∧ D.F = A ∘ far r ∧ Smooth b.n (A ∘ mark r b) D.g := by
-  intro hc
-  refine h.frame_aux le_rfl (by omega) b.pow ⟨1,one_mul _ |>.symm⟩ le_rfl
-    fee cell_div_N ge (fee cell_div_N trans_le r.sq_le) hc J
-  intro x _
-  rw [Function.comp_apply, dist_self]
-  have := r.hpos
-  positivity

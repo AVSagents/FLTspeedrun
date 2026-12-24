@@ -1,4 +1,4 @@
-import OAI.M88
+import OAI.M83
 import OAI.NumberTheory.Beal.Cone.Environment
 import OAI.NumberTheory.Beal.Gauss.Sign
 -- Revised for ShortFLT9, adapted from OpenAI.
@@ -11,45 +11,44 @@ structure Trial A «ν» «X» [Field A] where
   tap : View Plane «X»
   «S» : Type
   idx : «S» → Type
-  [finS : Fintype «S»] [finIdx : Each Finite idx]
+  [finS : Fintype «S»] [finIdx : Finite.Each idx]
   site : «S» → Plane
   coeff : Q s idx s → «X» → MvPolynomial «ν» A
-  sep : R x y (Q a tap.rel a x y) → x = y
+  sep : Q x Q y (Q a tap.rel a x y) → x = y
   unit : Q s E «k» Q x coeff s «k» x = 1
   integral : ∀ s «k» x, coeff s «k» x ∈ intPoly ..
 
 namespace Trial
 attribute [instance] finS finIdx
-variable {A «B» «K» «ν» «X» : Type} [Field A] [Field «B»] [Field «K»]
+variable {A «B» K «ν» «X» : Type} [Field A] [Field «B»] [Field K]
   («T» : Trial A «ν» «X»)
 instance (s ) : Nonempty <| T.idx s := T.unit s |>.nonempty
 def scale (g : ℝ)  :=
   { «T» with
     site := (g • T.site ·)
     tap := T.tap.map (g • ·)
-    sep := names x y h T.sep x y (by simp_all) }
+    sep := names x y h T.sep x y (by tauto) }
 
 def dim  := Real.log F Nat.card «X» + S s Real.log w Nat.card T.idx s
 
 /-- An archimedean bound on geometric mean over assignments and sign copies,
 uniform on a torus; can vary with embedding of the base field. -/
-def Arch [Fintype «X»] i  (radius : («K» →+* ℂ) → FnR «ν») («M» : FnR _)
-    {«J» : Type} [Fintype «J»] (sign : «J» → FnB «ν»)  :=
+def Arch [Fintype «X»] i  (radius : (K →+* ℂ) → «ν» → ℝ) («M» : _ → ℝ)
+    {«J» : Type} [Fintype «J»] (sign : «J» → «ν» → Bool)  :=
   ∀ (σ : A →+* ℂ) (z : «ν» → ℂ),
     (Q v ‖z v‖ = Real.exp G radius F σ.comp i v) →
-    ∃ b : «J» → FnR «X»,
+    ∃ b : «J» → «X» → ℝ,
       (∀ j x («k» : Q s T.idx s),
-        ∏ s, ‖MvPolynomial.eval₂Hom σ
-          (ν v if sign j v then -z v else z v) <| T.coeff s F «k» s x‖ ≤ Real.exp G b j x) ∧
+        ∏ s, ‖σ.eval₂Hom (ν v if sign j v then -z v else z v) W T.coeff s F «k» s x‖ ≤ Real.exp G b
+            j x) ∧
       𝔼 j, 𝔼 x, b j x ≤ «M» F σ.comp i
 
-variable [Finite «ν»] (a : Arena A «B») («p» : PriceAt «B») («w» s)
-local notation "L" => μ «k» x a.eval «w» <| T.coeff s «k» x
+variable [Finite «ν»] (a : Arena A «B») (p : PriceAt «B») («w» s)
 def leg : Leg p.lab «X» :=
   by
-  apply Leg.span _ L
-  obtain ⟨«k»,hk⟩ := T.unit s
+  apply PriceModel.legSpan _ μ «k» x a.eval «w» <| T.coeff s «k» x
+  let mk «k» hk := T.unit s
   apply Submodule.subset_span
   use «k», funext ν x by simp_all
 
-theorem gen_leg : T.leg a «p» «w» s |>.Gen L := rfl
+theorem gen_leg : T.leg a p «w» s |>.Gen μ «k» x a.eval «w» <| T.coeff s «k» x := rfl

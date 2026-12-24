@@ -14,47 +14,48 @@ section
 section
 variable («B» : Band)
 /-- Ratio below one. -/
-def ratio := B.lo / B.hi
-theorem ratio_pos  : OVal ratio «B» := div_pos B.pos B.hi_pos
-theorem ratio_lt  : ratio «B» < 1 := div_lt_one B.hi_pos |>.mpr B.lt
+def _root_.OAI.NumberTheory.Beal.Band.ratio := B.lo / B.hi
+theorem _root_.OAI.NumberTheory.Beal.Band.sensorRatio_pos «B» : OVal Band.ratio «B» :=
+    B.pos.div_pos B.hi_pos
+theorem _root_.OAI.NumberTheory.Beal.Band.ratio_lt «B» : Band.ratio «B» < 1 :=
+    B.hi_pos.div_lt_one.mpr B.lt
 
 /-- Band in slot number `j`. -/
-def bandAt (j : ℕ)  :=
-  B.scale (ratio «B»^j)⁻¹ p inv_pos.mpr pow_pos eK ratio_pos _ 
+def _root_.Nat.bandAt (j : ℕ)  :=
+  B.scale (Band.ratio «B»^j)⁻¹ <| inv_pos.mpr <| pow_pos F Band.sensorRatio_pos _ _
 end
 theorem bandAt_lo «B» j :
-    X bandAt «B» j lo = B.lo / ratio «B»^j := by simp [bandAt, div_eq_inv_mul]
-theorem bandAt_hi «B» j :
-    X bandAt «B» j hi = B.hi / ratio «B»^j := by simp [bandAt, div_eq_inv_mul]
-@[simp] theorem bandAt_zero «B» : bandAt «B» 0 = «B» := by
-  simp [bandAt]
+    V j.bandAt «B» lo = B.lo / Band.ratio «B»^j := by simp [Nat.bandAt, div_eq_inv_mul]
+@[simp] theorem bandAt_zero «B» : Nat.bandAt «B» 0 = «B» := by
+  simp [Nat.bandAt]
 
-@[simp] theorem ratio_scale «B» d hd : ratio G B.scale d hd = ratio «B» := by
-  simp [ratio, P mul_div_mul_left hd.ne']
+@[simp] theorem ratio_scale «B» d hd : Band.ratio G B.scale d hd = Band.ratio «B» := by
+  simp [Band.ratio, P mul_div_mul_left hd.ne']
 
 @[simp] theorem bandAt_scale «B» d hd j :
-    bandAt G B.scale d hd j = X bandAt «B» j scale d hd := by
-  ext <;> simp [bandAt, mul_left_comm]
+    j.bandAt G B.scale d hd = X Nat.bandAt «B» j scale d hd := by
+  ext <;> simp [Nat.bandAt, mul_left_comm]
 
-@[simp] theorem ratio_bandAt «B» j : ratio G bandAt «B» j = ratio «B» := ratio_scale ..
+@[simp] theorem ratio_bandAt «B» j : Band.ratio G Nat.bandAt «B» j = «B».ratio := ratio_scale ..
 
 variable {N}
 /-- Truncated geometric law (terminal slot gets entire tail). -/
-def prob «B»  j  :=
-  ratio «B» ^ j.val * if j = Fin.last N then 1 else 1 - ratio «B»
-variable («B») (j : Fin <| u N)
-theorem prob_pos : OVal prob «B» j := by
-  apply mul_pos <| pow_pos F ratio_pos «B» _
-  split <;> linarith [ratio_lt «B»]
+def _root_.Fin.prob «B»  j  :=
+  «B».ratio ^ j.val * if j = Fin.last N then 1 else 1 - Band.ratio «B»
+variable («B») (j : Fin u N)
+theorem prob_pos : OVal j.prob «B» := by
+  apply mul_pos F «B».sensorRatio_pos.pow_pos _
+  split <;> linarith [«B».ratio_lt]
 
-theorem prob_zero  : prob «B» T 0 F Fin B N 2 = 1 - ratio «B» := by simp [prob]
-theorem prob_succ : prob «B» j.succ = ratio «B» * prob «B» j := by
-  simp [prob, pow_succ',   mul_assoc]
+theorem prob_zero «B» : Fin.prob «B» T 0 F Fin B N 2 = 1 - «B».ratio := by simp [Fin.prob]
+theorem prob_succ : j.succ.prob «B» = «B».ratio * j.prob «B» := by
+  simp [Fin.prob, pow_succ',   mul_assoc]
 
-theorem sum_prob  N : ∑ j : Fin  u N, prob «B» j = 1 := by
-  induction N with
-  | zero => simp [prob]
-  | succ N ih => simp [Fin.sum_univ_succ, prob_zero, prob_succ, ← Finset.mul_sum, ih]
+theorem sum_prob «B» N : ∑ j : Fin u N, j.prob «B» = 1 := by
+  induction N
+  simp [Fin.prob]
+  rename_i ih
+  simp [Fin.sum_univ_succ, prob_zero, prob_succ, ← Finset.mul_sum, ih]
 end
 
 /-!
@@ -83,7 +84,7 @@ def full := max 0 <| c.H - c.Q / r
 def line j r  := c.level j + c.slope j / r
 
 /-- Lower envelope. -/
-def lid := Finset.univ.inf' Finset.univ_nonempty J F c.line r
+def lid := Finset.univ.inf' Finset.univ_nonempty (c.line · r)
 
 /-- Capped profile. -/
 def «cap» := min F c.full r <| c.lid r
@@ -96,7 +97,7 @@ structure Valid  where
   slope j : Z c.slope j
 end Curve
 
-open Profile 
+open Profile
 /-!
 # Profiles for peeling the sensor noise
 
@@ -107,28 +108,29 @@ broken), to calculate the cost of the part above the cap.
 
 /-- How far above floor `a` we need the input, to hear the profile `f`
 on an output after scaling of valuation `d`. -/
-def listen a d  (f : FnR ℝ) r   := max 0 <| f r - B a J C d r
+def _root_.Function.sensorListen a d  (f : ℝ → ℝ) r   := max 0 <| f r - B a cap d r
 
-local notation "L" => Radial 0
 section
 variable {a d f r}
-theorem listen_eq_zero : listen a d f r = 0 ↔ f r ≤ a + d / r := by simp [listen]
-theorem radial_listen (ha : Z a) (hd : Z d) (hf : L f) : L <| listen a d f :=
-  hf.of_le
-    w measurable_const.max hf.measurable.sub w measurable_const.add measurable_const.div
-        measurable_id'
-    (cap le_max_left ..)
-    μ _ hr max_le F hf.le hr
-      <| sub_le_self _ <| by positivity
+theorem listen_eq_zero : Function.sensorListen a d f r = 0 ↔ f r ≤ a + d / r := by
+    simp [Function.sensorListen]
+theorem _root_.OAI.NumberTheory.Beal.Profile.Radial.radial_listen : Z a → Z d → Radial 0 f → Radial
+    0 G f.sensorListen a d := names ha hd hf hf.of_le w measurable_const.max hf.measurable.sub w
+    measurable_const.add measurable_const.div
+      measurable_id' (k k le_max_left ..) μ _ hr max_le F hf.le hr G sub_le_self _ w ha.add_nonneg
+      hd.div_nonneg hr.le
 
 /-- Keeping either part of a measurable split preserves radial bounds. -/
-theorem radial_split (hf : L f) {«p» } [DecidablePred «p»] : MeasurableSet {r | «p» r} →
-    L ν r if «p» r then f r else 0 :=
+theorem _root_.OAI.NumberTheory.Beal.Profile.Radial.radial_split (hf : Radial 0 f) {p }
+    [DecidablePred p] : MeasurableSet {r | p r} →
+    Radial 0 ν r if p r then f r else 0 :=
   by
   intro hp
-  apply hf.of_le W Measurable.ite hp hf.measurable measurable_const μ _ hr ite_nonneg F hf.le hr
+  apply hf.of_le G hf.measurable.ite hp measurable_const μ _ hr ite_nonneg F hf.le hr
       le_rfl
-  grind [ hf.le ]
+  intro _ hr
+  have := hf.le hr
+  grind
 end
 
 namespace Curve
@@ -139,11 +141,9 @@ theorem full_nonneg : Z c.full r := le_max_left ..
 theorem lid_le_line : c.lid r ≤ c.line j r :=
   Finset.inf'_le _ <| Finset.mem_univ j
 theorem cap_le_full : c.cap r ≤ c.full r := min_le_left ..
-theorem cap_le_line : c.cap r ≤ c.line j r := min_le_right .. K trans c.lid_le_line ..
-theorem listen_cap : listen F c.level j F c.slope j c.cap r = 0 :=
-  listen_eq_zero.mpr <| c.cap_le_line ..
+theorem cap_le_line : c.cap r ≤ c.line j r := min_le_right .. R c.lid_le_line ..
 theorem measurable_full : Measurable c.full :=
-  measurable_const.max p measurable_const.sub measurable_const.div measurable_id'
+  measurable_const.max w measurable_const.sub measurable_const.div measurable_id'
 theorem measurable_line : Measurable <| c.line j :=
   measurable_const.add <| measurable_const.div measurable_id'
 theorem measurable_lid : Measurable c.lid := by
@@ -151,21 +151,22 @@ theorem measurable_lid : Measurable c.lid := by
   simpa [Finset.inf'_univ_eq_ciInf] using Measurable.iInf c.measurable_line
 
 def measurable_cap := c.measurable_full.min c.measurable_lid
-theorem measurable_resid : Measurable c.resid := c.measurable_full.sub c.measurable_cap
+def measurable_resid := c.measurable_full.sub c.measurable_cap
 end
 
 theorem le_lid {r y } (h : Q j y ≤ c.line j r) : y ≤ c.lid r :=
-  P Finset.le_inf' Local j h j
+  P Finset.le_inf' (by tauto)
 theorem pivot_aux r : E n c.lid r = c.line G Fin.ofNat _ n r := by
-  obtain ⟨j, _, hj⟩ := Finset.exists_mem_eq_inf' Finset.univ_nonempty J F c.line r
+  let receipt j _ hj := Finset.exists_mem_eq_inf' Finset.univ_nonempty (c.line · r)
   use j.val
   simp; assumption
 
 /-- A measurable pivot. -/
-def pivot r   := Fin.ofNat u N p Nat.find c.pivot_aux r
+def pivot r   := Fin.ofNat u N w Nat.find c.pivot_aux r
 theorem lid_eq r : c.lid r = c.line F c.pivot r r := Nat.find_spec <| c.pivot_aux r
 theorem measurable_pivot : Measurable c.pivot :=
-  measurable_of_countable _ K comp measurable_find c.pivot_aux
+  measurable_of_countable _ |>.comp
+    <| measurable_find c.pivot_aux
       k measurableSet_eq_fun c.measurable_lid <| c.measurable_line _
 
 section
@@ -178,8 +179,6 @@ def pay :=
 def comp :=
   if c.pivot r = j then 0 else c.full r
 
-theorem max_pay_comp : max G c.pay j r G c.comp j r = c.full r := by
-  grind [pay, comp, full_nonneg]
 end
 
 namespace Valid
@@ -187,42 +186,23 @@ variable {c} (h : c.Valid) {r}
 include h
 theorem line_nonneg (hr : OVal r) j : Z c.line j r :=
   add_nonneg F h.level j <| div_nonneg F h.slope j hr.le
-theorem radial_full : L c.full := P Radial.hinge h.Q
-theorem radial_cap : L c.cap :=
-  h.radial_full.of_le c.measurable_cap
-    (μ r hr le_min F c.full_nonneg r p c.le_lid h.line_nonneg hr)
-    Local r c.cap_le_full r
+theorem radial_full : Radial 0 c.full := P h.Q.hinge
+theorem radial_cap : Radial 0 c.cap :=
+  h.radial_full.of_le c.measurable_cap (μ r hr le_min F c.full_nonneg r w c.le_lid h.line_nonneg
+      hr) μ r _ c.cap_le_full r
 
-theorem radial_resid : L c.resid :=
-  h.radial_full.of_le c.measurable_resid (Local r sub_nonneg.mpr <| c.cap_le_full r)
+def radial_resid :=
+  h.radial_full.of_le c.measurable_resid (μ r _ sub_nonneg.mpr <| c.cap_le_full r)
     μ _ hr sub_le_self _ <| h.radial_cap.le hr
 
-/-- Listening to the full profile gives another hinge. -/
-theorem listen_full (hr : OVal r) j :
-    listen F c.level j F c.slope j c.full r =
-      max 0 C C c.H F c.level j J C B c.Q F c.slope j r := by
-  have : Z c.level j + c.slope j / r := h.line_nonneg hr j
-  grind [listen, full]
+theorem radial_pay j : Radial 0 <| c.pay j := h.radial_full.radial_split G measurableSet_eq_fun
+    c.measurable_pivot measurable_const
 
-theorem radial_pay j : L <| c.pay j := radial_split h.radial_full <| measurableSet_eq_fun
-  c.measurable_pivot measurable_const
-
-theorem radial_comp j : L <| c.comp j := by
+theorem radial_comp j : Radial 0 <| c.comp j := by
   unfold comp
-  simpa   using radial_split h.radial_full
+  simpa   using h.radial_full.radial_split X measurableSet_eq_fun c.measurable_pivot
+      measurable_const compl
 
-    X measurableSet_eq_fun c.measurable_pivot measurable_const compl
-
-/-- Total savings when we withhold, for each noise, the part where that
-noise pays. -/
-theorem sum_savings : OVal r → S j (listen F c.level j F c.slope j c.full r -
-      listen F c.level j F c.slope j F c.comp j r) = c.resid r := by
-  intro hr
-  rw [Finset.sum_eq_single_of_mem F c.pivot r <| Finset.mem_univ _]
-  have := h.line_nonneg hr 
-  rw [resid, «cap»,  lid_eq]
-  grind [listen, comp, line]
-  grind [listen, comp]
 end Valid
 end Curve
 
@@ -234,11 +214,11 @@ end Curve
 /-- Input levels and slope costs for the signal slots. -/
 structure Port N where
   level : Fin N → ℝ
-  slope : Fin N → ℝ
+  slope : N.Fin → ℝ
 
 namespace Port
-variable {N } («p» : Port N) (c : Curve N)
-def line (j : Fin N) (r : ℝ)  := p.level j + p.slope j / r
+variable {N } (p : Port N) (c : Curve N)
+def line (j : N.Fin) (r : ℝ)  := p.level j + p.slope j / r
 
 section
 variable (lower : Bool) (j )
@@ -250,7 +230,7 @@ def channel r   :=
   if lower → ∀ «k» ≠ j, c.cap r ≤ p.line «k» r then c.cap r else 0
 
 /-- Depth at the input. -/
-def depth  := listen F p.level j F p.slope j <| p.channel c lower
+def depth : ℝ → ℝ := Function.sensorListen F p.level j F p.slope j <| p.channel c lower
   j
 end
 structure Valid  where
@@ -258,44 +238,32 @@ structure Valid  where
   slope j : Z p.slope j
 
 variable (lower j ) {r }
-theorem channel_eq_cap (h : ∀ «k» ≠ j, c.cap r ≤ p.line «k» r) : p.channel c lower j r = c.cap r :=
-  ite_eq_left k h
 
 variable {c}
 section
 variable (hc : c.Valid)
 include hc
-theorem channel_le (hr : OVal r) : p.channel c lower j r ≤ c.cap r := by
+theorem channel_le : OVal r → p.channel c lower j r ≤ c.cap r := by
+  intro hr
   unfold channel; split; rfl; exact hc.radial_cap.le hr
 
-theorem radial_channel : L <| p.channel c lower j := by
-  apply radial_split hc.radial_cap
+theorem radial_channel : Radial 0 <| p.channel c lower j := by
+  apply hc.radial_cap.radial_split
   simp_rw [Set.ofPred_forall]
-  exact .iInter k .iInter ν «k» .iInter k measurableSet_le c.measurable_cap
-      p measurable_const.add measurable_const.div measurable_id'
+  exact .iInter k .iInter ν «k» .iInter k measurableSet_le c.measurable_cap w measurable_const.add
+      measurable_const.div measurable_id'
 
-theorem depth_le  : OVal r→ p.depth c lower j r ≤ max 0 (c.cap r - p.line j r) :=
-  ν hr max_le_max_left _ <| sub_le_sub_right (p.channel_le lower j hc hr) _
-theorem depth_zero  : OVal r→ c.cap r ≤ p.line j r→
-    p.depth c lower j r = 0 := μ hr h listen_eq_zero.mpr <| p.channel_le lower j hc hr |>.trans h
+theorem depth_zero (hr : OVal r) (h : c.cap r ≤ p.line j r) :
+    p.depth c lower j r = 0 := listen_eq_zero.mpr <| p.channel_le lower j hc hr R h
 end
 
-variable {«p»}
+variable {p}
   (hp : p.Valid)
 include hp
-theorem Valid.radial_depth (hc : c.Valid) : L <| p.depth c lower j :=
-  radial_listen F hp.level j F hp.slope j <| p.radial_channel lower j hc
-theorem Valid.line_nonneg  : OVal r→ Z p.line j r :=
-  ν hr add_nonneg F hp.level j <| div_nonneg F hp.slope j hr.le
-theorem Valid.listen_other {«k» } : «k» ≠ j → OVal r → listen F p.level «k» F p.slope «k»
-    W p.channel c true j r = 0 :=
-  by
-  intro hne hr
-  apply listen_eq_zero.mpr
-  unfold channel
-  split
-  rename_i h; exact by tauto
-  exact hp.line_nonneg «k» hr
+def Valid.radial_depth (hc : c.Valid) :=
+  Radial.radial_listen F hp.level j F hp.slope j <| p.radial_channel lower j hc
+theorem Valid.line_nonneg : OVal r → Z p.line j r := ν hr add_nonneg F hp.level j <| div_nonneg F
+    hp.slope j hr.le
 end Port
 end OAI.NumberTheory.Beal.Sensor
 
@@ -311,19 +279,17 @@ abbrev TapList «X» := Multiset <| BareTap «X»
 
 namespace TapList
 variable {«X» Y}
-def ask (f : «X» → Y)  : ℝ→ TapList «X» := ν h {.«mk» Y f h}
-def scale : ℝ → TapList «X» →+ TapList «X» :=
-    ν g Multiset.mapAddMonoidHom ν t { t with h := g * t.h }
+def _root_.Function.tapListAsk (f : «X» → Y) (h : ℝ) : TapList «X» := {.«mk» Y f h}
+def scale (g : ℝ) : TapList «X» →+ TapList «X» :=
+  Multiset.mapAddMonoidHom ν t { t with h := g * t.h }
 @[simp] theorem scale_ask g (f : «X» → Y) h :
-    (ask f h).scale g = ask f M g h := rfl
+    (Function.tapListAsk f h).scale g = Function.tapListAsk f M g h := rfl
 
 @[elab_as_elim]
 theorem induct {«P» : TapList «X» → Prop} t (zero : «P» 0)
-    (ask : ∀ {Y } (f : «X» → Y) h, «P» <| ask f h)
-    (add : R s t «P» s → «P» t → «P» B s t) : «P» t := by
-  induction t using Multiset.induction_on with
-  | empty => assumption
-  | cons b t ih => exact P add Res ask ih
+    (ask : ∀ {Y } (f : «X» → Y) h, «P» F f.tapListAsk h)
+    (add : Q s Q t «P» s → «P» t → «P» B s t) : «P» t := by
+  exact Multiset.induction_on t zero k k P add Res ask
 end TapList
 
 /--
@@ -335,27 +301,27 @@ bands; `page` says which sheet gets which slot. The alignment
 condition on `off` ensures that along each sensor we can shift the
 sheets vertically by successive large negative increments.
 -/
-structure Mux «K» [Field «K»] {«X» } (A : Env «X») («J» D : Type) (N : ℕ) where
+structure Mux K [Field K] {«X» } (A : Env «X») («J» D : Type) (N : ℕ) where
   off : «J» → ℝ
   off_pos : Q s OVal off s
   tap : «J» → TapList «X»
-  win : D → Win «K» A
+  win : D → Win K A
   base : D → Band
   start : D → ℝ
   start_gt : Q i N < start i
-  page : D → Fin N → «J»
-  page_off : R i j off G page i j = start i - j.val
-  top : D → Fin N → ℝ
+  page : D → N.Fin → «J»
+  page_off : Q i Q j off G page i j = start i - j.val
+  top : D → N.Fin → ℝ
 
 namespace Mux
-variable {«K»} [Field «K»] {«X»} {A : Env «X»} {«J» D N}
-  («P» : Mux «K» A «J» D N)
+variable {K} [Field K] {«X»} {A : Env «X»} {«J» D N}
+  («P» : Mux K A «J» D N)
 variable (i )
 /-- Band for the given slot. -/
-def band (j : Fin N)  := Sensor.bandAt F P.base i j.val
+def band (j : N.Fin)  := j.val.bandAt F P.base i
 
 /-- Fee factor for a sensor. -/
-def weight := V P.win i cut.I.mass / V P.base i lo
+def weight := (P.win i).cut.I.mass / V P.base i lo
 
 /-- Multiply vertical coordinates by `g`, frequencies by `d`. -/
 @[implicit_reducible]

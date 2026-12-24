@@ -20,37 +20,30 @@ open Tensor
 variable {«S» «X»}
 variable (L : Layout «S» «X»)
 /-- Alphabet on which we count occurrences: site and local leg index. -/
-abbrev Keys := Σ a : L.supp, L.Leg a.1
-noncomputable instance [Finite «X»] (L : Layout «S» «X») : Fintype <| Keys L := by
+abbrev _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.scoreKeys := Σ a : L.supp, L.Leg a.1
+noncomputable instance [Finite «X»] (L : Layout «S» «X») : Fintype L.scoreKeys := by
   haveI : Finite L.supp := L.finite_supp
   exact Fintype.ofFinite _
 
 /-- Sector index (including possibly empty sectors). -/
-abbrev Sector n := Keys L → Fin u n
+abbrev _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.scoreSector n := L.scoreKeys → Fin u n
 
 variable {n}
 /-- Fine sector decomposition by local types. -/
-def sect (L : Layout «S» «X») (x : Fin n → «X») : Sector L n :=
-  ν «k» wordType (L.coord «k».1.1 <| x ·) «k».2
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.sect (L : Layout «S» «X») (x : n.Fin → «X»)
+    : L.scoreSector n :=
+  ν «k» Function.wordType (L.coord «k».1.1 <| x ·) «k».2
 
 variable {L : Layout «S» «X»}
   [Finite «X»]
-def mask («K» : Type) [Zero «K»] [One «K»]  : Sector L n→ ( Fin n → «X») → «K» :=
-  μ q x if sect L x = q then 1 else 0
-theorem mask_pure «K» [CommMonoidWithZero «K»] (q : Sector L n) : L.pow n K Pure mask «K» q :=
-  Layout.pure_eq (Layout.local_pi ν «k» (by
-    intro x y h
-    unfold sect
-    beta_reduce
-    rw [funext (P L.at_coord _ <| h ·)] :
-        L.pow n |>.At ..).local_atom) <| by tauto
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.scoreSector.scoreMask (K : Type) [Zero K]
+    [One K] (q : L.scoreSector n) (x : n.Fin → «X») : K :=
+  if L.sect x = q then 1 else 0
 
 /-- Representative of a sector (if nonempty). -/
-def sample [Nonempty «X»] (q : Sector L n)  := Function.invFun F sect L q
-variable {«K»} [CommSemiring «K»]
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.scoreSector.sample [Nonempty «X»] (q :
+    L.scoreSector n)  := L.sect.invFun q
+variable {K} [CommSemiring K]
 /-- Sector of a power. -/
-def piece (q : Sector L n) «T» := tpow «T» n * mask «K» q
-theorem sum_piece (L : Layout «S» «X») («T» : «X» → «K») n :
-    ∑ q : Sector L n, piece q «T» = tpow «T» n := by
-  ext
-  simp [piece,mask]
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.scoreSector.scorePiece (q : L.scoreSector
+    n) «T» := n.tpow «T» * q.scoreMask K

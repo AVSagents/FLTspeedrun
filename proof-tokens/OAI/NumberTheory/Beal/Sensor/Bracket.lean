@@ -14,54 +14,53 @@ into the bracket estimate and analytic estimates on profiles as
 noncomputable section
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile Asymptotic
-variable {«K»} [NFld «K»] {«X»} {A : Env «X»}
+variable {K} [Field K] [NumberField K] {«X»} {A : Env «X»}
   {«J» D N}
 
-local notation "L" => Fin u N → ℝ
 section
-variable [Fintype «J»] [Fintype D] [Finite «X»] [Nonempty «X»] («P» : Mux «K» A «J» D N)
-def curve (h «T» : ℝ) (γ : L) i (a : P.Piece i) : Curve N where
-  H := height h «T»
+variable [Fintype «J»] [Fintype D] [Finite «X»] [Nonempty «X»] («P» : Mux K A «J» D N)
+def curve (h «T» : ℝ) (γ : Fin u N → ℝ) i (a : P.Piece i) : Curve N where
+  H := h.muxHeight «T»
   «Q» := P.floorScore h «T» i
   level j := P.level h «T» receipt i j a
   slope j := P.coeffScore h «T» i j + γ j
 
 /-- Stage baseline. Depends on seed parameter and radial measures. -/
-def baseCost h «T» b  (γ : D → Fin .. → ℝ) («μ» : Sector → Measure ℝ)  :=
-  S s A.drift F up M F P.off s M h «T» +
-  S «u» X Env.atom «u».2.2.val F Seed b drift F up W P.level h «T» «u» +
+def baseCost h «T» b  (γ : _ → _) («μ» : _ → _)  :=
+  S s A.drift F Real.coneUp M F P.off s M h «T» +
+  S «u» X Env.atom «u».2.2.val F Seed b drift F Real.coneUp W P.level h «T» «u» +
   S i S a ∫ r, (P.curve h «T» F γ i i a).resid r ∂ «μ» a.val
 
-variable {v : FinPlace «K»} {κ}
+variable {v : FinPlace K} {κ}
 /-- Baseline, possibly unbounded through zoom. -/
-def baseline h «T»  («L» : ScaledModel v κ) (b : FnR L.I)  :=
-  Asymptotic.mk L.u ν «k» P.baseCost h «T» F b «k» 0 ν I L.lab «k» |>.«μ» I <| L.b «k»
+def baseline h «T»  (L : ScaledModel v κ) (b : L.I → ℝ)  :=
+  L.u.asymptoticMk ν «k» P.baseCost h «T» F b «k» 0 ν I L.lab «k» |>.«μ» I <| L.b «k»
 
 /-- The amount subtracted from (baseline plus protocol price). Per
 sensor this is proportional to the slope plus a geometrically weighted average. -/
-def correction v κ  (β : D → L)  :=
-  S i P.weight i * (S j prob F P.base i j * β i j + V P.win i slope v κ)
+def correction v κ  (β : D → Fin u N → ℝ)  :=
+  S i P.weight i * (S j j.prob F P.base i * β i j + V P.win i slope v κ)
 
 /-- Quote in a lab using a coefficient map and the seed zoom b. -/
 def bid {«F» } [Field «F»] [CharZero «F»] [IsAlgClosed «F»]
-    h δ β live 
-    (e : «K» →+* «F») («L» : ScaledModel v κ) a 
-    (b : FnR L.I) «T»   :=
-  Asymptotic.mk L.u ν i (P.rig e h «T» live <| b i).bid a V L.lab i toPriceAt
-    <| PowerPrice.wt (P.score h «T» δ β) <| L.b i
+    h δ β live
+    (e : K →+* «F») (L : ScaledModel v κ) a
+    (b : L.I → ℝ) «T»   :=
+  L.u.asymptoticMk ν i P.rig e h «T» live F b i |>.bid a V L.lab i toPriceAt G Real.powerPriceWt
+      (P.score h «T» δ β) F L.b i
 end
 
-def core («P» : Mux «K» A «J» D N) i : P.Piece i := mk _ P.win i |>.cut.mem_parts
-structure Schedule («P» : Mux «K» A «J» D N) (v : FinPlace «K») (κ : ℝ) where
+def core («P» : Mux K A «J» D N) i : P.Piece i := mk _ P.win i |>.cut.mem_parts
+structure Schedule («P» : Mux K A «J» D N) (v : FinPlace K) (κ : ℝ) where
   h : ℝ
   pos : OVal h
   δ : D → ℝ
-  β : D → L
+  β : D → Fin u N → ℝ
 
 namespace Schedule
-variable {«P» : Mux «K» A «J» D N} {v κ} («S» : Schedule «P» v κ)
+variable {«P» : Mux K A «J» D N} {v κ} («S» : «P».Schedule v κ)
 def γ i j := S.β i j + V P.win i slope v κ
-def η i (j : Fin N) := S.β i j.castSucc - S.δ i
+def η i (j : N.Fin) := S.β i j.castSucc - S.δ i
 def target i j := P.band i j |>.lid 0 G P.top i j <| S.δ i + V P.win i slope v κ
 
 variable («T» : ℝ)
@@ -85,40 +84,40 @@ structure OK  where
     (S.curve «T» i a).«cap» r ≤ X S.port «T» i line j r
 
 def slotErr lower i j   :=
-  V P.win i cut.J.mass * ∫ r, |S.depth «T» lower i j r - S.target i j r| ∂logHaar
+  (P.win i).cut.J.mass * ∫ r, |S.depth «T» lower i j r - S.target i j r| ∂logHaar
 
 variable [Fintype D] [Fintype «J»]
 def error lower   := ∑ _s : «J», S i S j S.slotErr «T» lower i j
 
 /-- A concrete sensor realization. -/
-structure Run («L» : ScaledModel v κ) where
+structure Run (L : ScaledModel v κ) where
   ok : S.OK «T»
   live : Bool
   b : L.I → ℝ
   scale : ∃ g > 0, Q «k» L.b «k» = g * b «k»
   «F» : Type
   [field : Field «F»] [charZero : CharZero «F»] [isAlgClosed : IsAlgClosed «F»]
-  e : «K» →+* «F»
+  e : K →+* «F»
   σ : «F» →+* L.B
   emb : σ.comp e = L.emb
   z : L.I → Q i P.Term i → L.B
   av «k» i t : V L.lab «k» av W z «k» i t = Real.exp (-(P.score S.h «T» S.δ S.β i t / L.b «k»))
 attribute [instance] Run.field Run.charZero Run.isAlgClosed
 namespace Run
-variable {«S» «T» «L»} («R» : S.Run «T» «L»)
+variable {«S» «T» L} («R» : S.Run «T» L)
   [Finite «X»] [Nonempty «X»]
 
 def raw  :=
-  Asymptotic.mk L.u ν «k» (P.rig R.e S.h «T» R.live <| R.b «k»).cost V L.lab «k» toPriceAt R.σ
-      <| R.z «k»
+  L.u.asymptoticMk ν «k» P.rig R.e S.h «T» R.live F R.b «k» |>.cost V L.lab «k» toPriceAt R.σ F R.z
+      «k»
 
-def protocol  := if R.live then P.cost «L» S.δ else 0
+def protocol  := if R.live then P.cost L S.δ else 0
 
 /-- Like the baseline, but with actual rather than nominal residual. -/
 def backing  :=
-  Asymptotic.mk L.u ν «k» P.baseCost S.h «T» F R.b «k» S.γ ν I L.lab «k» |>.«μ» I <| L.b «k»
+  L.u.asymptoticMk ν «k» P.baseCost S.h «T» F R.b «k» S.γ ν I L.lab «k» |>.«μ» I <| L.b «k»
 
 /-- Bracket the raw cost using slot errors. -/
 def Bracket  :=
-  R.raw - R.backing - const L.u R.protocol ∈
-    Set.Icc (-const L.u G S.error «T» true) G const L.u G S.error «T» false
+  R.raw - R.backing - L.u.asymptoticConst R.protocol ∈
+    Set.Icc (-L.u.asymptoticConst G S.error «T» true) F L.u.asymptoticConst G S.error «T» false

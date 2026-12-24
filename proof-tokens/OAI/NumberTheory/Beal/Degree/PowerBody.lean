@@ -9,64 +9,36 @@ namespace PriceModel
 variable (L : PriceModel)
 /-- A scalar with specified valuation. -/
 def scl t   :=
-  if t = 0 then 1 else (L.core.onto _ p exp_pos -t).choose
+  if t = 0 then 1 else (L.core.onto _ <| exp_pos <| -t).choose
 @[simp] theorem scl_zero : L.scl 0 = 1 := by simp [scl]
-@[simp] theorem av_scl t : L.av F L.scl t = exp J M t := by
-  by_cases h : t = 0
-  simp [h]
-  simpa  [scl,  h] using X L.core.onto _ eK exp_pos choose_spec
+@[simp] theorem av_scl t : L.av F L.scl t = exp (-t) := by
+  unfold scl
+  split
+  simp_all
+  grind
 
-@[simp] theorem scl_ne_zero t : L.scl t ≠ 0 := L.av.pos_iff.mp <| V L.av_scl t symm ▸ exp_pos _
+@[simp] theorem scl_ne_zero t : L.scl t ≠ 0 := L.av.pos_iff.mp <| F L.av_scl t ▸ exp_pos _
 theorem scl_mem_int {t} : L.scl t ∈ L.int ↔ Z t := by simp [L.core.mem_int]
 
 variable {«X» : Type} {«M» : Submodule L.int («X» → L.K)} {f}
-/-- Multiply by an integral scalar. -/
-theorem smul_mem {a}  : L.av a ≤ 1→ f ∈ «M»→ a • f ∈ «M» := μ ha hf M.smul_mem ⟨a, ha⟩ hf
 
+-- 12
+-- 12
 /-- Replace a scalar by one of no greater absolute value. -/
 theorem shrink {a b} : L.av a ≤ L.av b → b • f ∈ «M» → a • f ∈ «M» := by
   intro hab h
   by_cases ha : a = 0
-  rw [ha, zero_smul]; exact M.zero_mem
-  have bp := L.av.pos ha |>.trans_le hab
-  have := L.smul_mem (by rw [map_div₀]; exact div_le_one bp |>.mpr hab) h
+  simp_all
+  have bp := L.av.pos ha R hab
+  have : (a/b) • b • f ∈ «M» := «M».smul_mem ⟨_, by
+    change L.av _ ≤ 1
+    rw [map_div₀]
+    exact bp.div_le_one.mpr hab⟩ h
   rwa [smul_smul, div_mul_cancel₀ _ <| L.av.pos_iff.mp bp] at this
-
-theorem shrink_scl {s t} : s ≤ t → L.scl s • f ∈ «M» → L.scl t • f ∈ «M» :=
-  ν hst L.shrink <| by simpa
 
 /-! ## Monic reduction -/
 open Polynomial
 
-/-- High powers follow from the first `Nat.card X`, also with a prefactor. -/
-theorem pow_mem [Finite «X»] (hf : Q x L.av F f x ≤ 1) {h } i
-    (hmem : ∀ j ≤ i , j < Nat.card «X» → h * f ^ j ∈ «M») : h * f ^ i ∈ «M» := by
-  by_cases hi : i < Nat.card «X»
-  tauto
-  exact (Submodule.span_le.mpr <| Set.range_subset_iff.mpr ν j hmem j.val w j.isLt.le.trans
-      not_lt.mp hi j.isLt: Submodule.span L.int (Set.range fun j :
-        Fin _ => f ^ T j ℕ) ≤
-      M.comap Res LinearMap.mulLeft) <| by
-        let := Fintype.ofFinite «X»
-        let a x : L.int := mk _ hf x
-        let  := ∏ x, C Polynomial.X w «C» a x
-        exact (by
-          rw [← Submodule.span_range_natDegree_eq_adjoin (P monic_prod_of_monic Local x
-              monic_X_sub_C
-            _) (by
-          funext x
-          rw [map_prod, Finset.prod_apply]
-          apply Finset.prod_eq_zero <| Finset.mem_univ x
-          simp
-          exact sub_self _ : Polynomial.aeval f this = 0), (by simp [ this] :
-            this.natDegree = Nat.card «X»)]
-          apply Submodule.span_mono
-          intro y hy
-          let : DecidableEq <| «X» → L.K := cap Classical.propDecidable _
-          obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hy
-          exact .intro ⟨j,Finset.mem_range.mp hj⟩ rfl : fee Algebra.adjoin toSubmodule ≤
-              Submodule.span
-            ..) <| fee Algebra.adjoin pow_mem G Algebra.self_mem_adjoin_singleton _ _ _
 end PriceModel
 
 namespace Leg
@@ -75,39 +47,30 @@ variable {L } {«X» Y I : Type}
 def Closed («M» : Leg L «X»)  := «M» + «M» = «M»
 
 variable {«M» N : Leg L «X»} {f g : «X» → L.K}
-theorem Closed.mul_mem : M.Closed → f ∈ M.space → g ∈ M.space → f * g ∈ M.space :=
-    names h hf hg h K le Submodule.mul_mem_mul hf hg
+def Closed.mul_mem (h : M.Closed) (hf : f ∈ M.space) (hg : g ∈ M.space) :=
+  congrArg space h |>.le <| Submodule.mul_mem_mul hf hg
 section
 variable («M» N )
-theorem le_add_left : «M» ≤ «M» + N := le_add_of_nonneg_right N.nonneg
-theorem le_add_right : N ≤ «M» + N := le_add_of_nonneg_left M.nonneg
+theorem le_add_left : «M» ≤ «M» + N := N.nonneg.le_add_of_nonneg_right
+theorem _root_.Membership.mem.le_add_right : N ≤ «M» + N := M.nonneg.le_add_of_nonneg_left
 end
-def Closed.of_le (h : «M» + «M» ≤ «M») := le_antisymm h <| le_add_left ..
-theorem Closed.of_mul (h : J Local f M.space J Local g M.space f*g ∈ M.space) : M.Closed :=
-  .of_le <| Submodule.mul_le.mpr h
 variable (h : M.Closed)
-include h in
-theorem Closed.pow_mem (hf : f ∈ M.space) (n : ℕ) : f ^ n ∈ M.space := by
-  induction n with
-  | zero => simp; exact M.one
-  | succ n ih => rw [pow_succ]; exact h.mul_mem ih hf
 
 @[simp] theorem closed_zero : Closed T 0 G Leg L «X» := zero_add _
 include h in
 theorem Closed.add («k» : N.Closed) : «M»+N |>.Closed :=
-  add_add_add_comm .. K trans congrArg₂ _ h «k»
-include h in
-theorem Closed.add_le {A «B» }  : A ≤ «M»→ «B» ≤ «M»→
-    A + «B» ≤ «M» := μ ha hb add_le_add ha hb |>.trans h.le
-theorem Closed.sum {s } {A : I → Leg L «X»} : (J Local i s V A i Closed) → (J S i  s A i).Closed :=
-  P Finset.sum_induction (cap Closed.add) closed_zero
-include h in
-theorem Closed.sum_le {s } {A : I → Leg ..}
-    (hle : J Local i s A i ≤ «M») : J S i  s A i ≤ «M» :=
-  Finset.sum_induction _ (· ≤ «M») (cap h.add_le) M.nonneg hle
+  add_add_add_comm .. R h.congrArg₂ _ «k»
+-- 35
+theorem Closed.sum {s } {A : I → Leg L «X»} : (Local i s V A i Closed) → (fee i  s A i).Closed :=
+  P Finset.sum_induction (k k Closed.add) (zero_add _)
+-- 36
+def Closed.sum_le {s } {A : I → Leg ..}
+    (hle : Local i s A i ≤ «M») : fee i  s A i ≤ «M» :=
+  Finset.sum_induction _ (· ≤ «M») (k k μ a b a.add_le_add b R h.le) M.nonneg hle
 
-theorem const_mem («M»: Leg ..) a : L.av a ≤ 1→ (fun _: «X» => a) ∈ M.space:=
-    ν ha ( mul_one _: a • 1 =  a) ▸ L.smul_mem ha M.one
+-- 37
+theorem const_mem («M»: Leg ..) a : L.av a ≤ 1 → (fun _: «X» => a) ∈ M.space := ν ha (funext k
+    mul_one _: a • 1 = k a) ▸ M.space.smul_mem ⟨a, ha⟩ M.one
 
 /-- The subalgebra of observations available on a closed leg. -/
 def Closed.subalgebra  : Subalgebra L.int <| «X» → L.K where
@@ -118,119 +81,119 @@ def Closed.subalgebra  : Subalgebra L.int <| «X» → L.K where
 
 include h in
 def Closed.subring : Subring <| «X» → L.K := h.subalgebra.toSubring
-@[simp] theorem closed_tap [Finite «X»] («p» : «X» → Y) : tap L «p» |>.Closed := by
-  apply Closed.of_mul
+-- 40
+@[simp] theorem _root_.Function.closed_tap [Finite «X»] (p : «X» → Y) : V L.legTap p Closed := by
+  refine le_antisymm J Res le_add_left
+  refine Submodule.mul_le.mpr J
   intro f hf g hg
-  use ν x L.int.mul_mem F hf.1 x <| hg.1 x, names x y h congrArg₂ (· * ·) W hf.2 x y h <| hg.2
-    x y h
+  use ν x L.int.mul_mem F hf.1 x <| hg.1 x, by have := hf.2; have := hg.2; simp; grind
 
 /-! ## Series and powers -/
 
 variable [Finite «X»] {pen : ℕ → ℝ}
-local notation "receipt" => pen 0 = 0
-local notation "tail" => Fin <| Nat.card «X»
-theorem series_one (L : PriceModel) (f : «X» → L.K) : receipt → 1 ∈ Submodule.span L.int
-      (Set.range fun i : tail => L.scl F pen i.val • f ^ i.val) := by
+theorem _root_.OAI.NumberTheory.Beal.Cone.PriceModel.series_one (L : PriceModel) (f : «X» → L.K) :
+    pen 0 = 0 → 1 ∈ Submodule.span L.int
+      (Set.range fun i : Fin <| Nat.card «X» => L.scl F pen i.val • f ^ i.val) := by
   intro h
   cases isEmpty_or_nonempty «X»
-  exact Subsingleton.elim (1 : «X» → L.K) 0 ▸ Submodule.zero_mem _
+  simpa [Subsingleton.elim (1 : «X» → L.K) 0]
   exact Submodule.subset_span mk G .«mk» 0 Nat.card_pos by simp_all
 
 /-- The leg of powers with penalties, indexed from 0 to (but not including) the
 number of assignments. Dummy zero if the initial penalty is not zero. -/
-def series L (f : «X» → L.K) : FnR ℕ → Leg L «X» :=
-    ν pen if h : pen 0 = 0 then span L _ <| series_one L f h else 0
-theorem gen_series_card L (f : «X» → L.K) : receipt → (series L f pen).Gen fun i : tail => L.scl F
-    pen i.val • f ^ i.val :=
+def _root_.OAI.NumberTheory.Beal.Cone.PriceModel.legSeries L (f : «X» → L.K) (pen : ℕ → ℝ) : Leg L
+    «X» :=
+  if h : pen 0 = 0 then L.legSpan _ G L.series_one f h else 0
+-- 45
+theorem _root_.OAI.NumberTheory.Beal.Cone.PriceModel.gen_series_card L (f : «X» → L.K) : pen 0 = 0
+    → (PriceModel.legSeries L f pen).Gen fun i : Fin
+    <| Nat.card «X» => L.scl F pen i.val • f ^ i.val :=
   by
-  simp_all [series, gen_span]
+  intro h
+  simp [PriceModel.legSeries,h]
+  rfl
 
-omit [Finite «X»] in
-theorem Gen.rescale {a b : I → L.K} {«p» : I → «X» → L.K}
-    (h : M.Gen ν i a i • «p» i) (he : Q i L.av F b i = L.av F a i) :
-    M.Gen ν i b i • «p» i := by
-  apply le_antisymm
-  exact Submodule.span_le.mpr <| Set.range_subset_iff.mpr ν i L.shrink V he i le <| h.mem i
-  exact h ▸ Submodule.span_le.mpr <| Set.range_subset_iff.mpr ν i L.shrink V he i ge
-      <| Submodule.subset_span mk i rfl
-
-theorem gen_series : (Q x L.av F f x ≤ 1) → receipt → Monotone pen →
-    (series L f pen).Gen ν i L.scl F pen i • f ^ i :=
+-- 47
+theorem _root_.Eq.gen_series : (Q x L.av F f x ≤ 1) → pen 0 = 0 → Monotone pen →
+    X L.legSeries f pen Gen ν i L.scl F pen i • f ^ i :=
   by
   intro hf h hm
-  have := gen_series_card L f h
+  have := L.gen_series_card f h
   apply le_antisymm
   rw [Submodule.span_le, Set.range_subset_iff]
-  intro 
-  apply L.pow_mem hf
-  exact names j hji hj L.shrink_scl F hm hji <| this.mem mk j hj
-  exact this ▸ Submodule.span_mono (Set.range_subset_iff.mpr ν i .intro i.val rfl)
-
-theorem comap_series [Finite Y] (hf : Q x L.av F f x ≤ 1) (h : receipt)
-    (hm : Monotone pen) («p» : Y → «X») : (series L f pen).comap «p» = series L J W f «p» pen :=
-  gen_series hf h hm |>.comap «p» |>.unique <| gen_series  (k hf _) h hm
+  intro i
+  open Polynomial in
+  exact by
+    let «M» := (L.legSeries f pen).space
+    by_cases hi : i < Nat.card «X»
+    exact this.mem mk i hi
+    exact (Submodule.span_le.mpr <| Set.range_subset_iff.mpr ν j L.shrink
+        (by simpa using hm <| j.isLt.le.trans <| not_lt.mp hi) <| this.mem j: Submodule.span L.int
+        (Set.range fun j :
+          Fin _ => f ^ T j ℕ) ≤
+        M.comap Res LinearMap.mulLeft) <| by
+          let := Fintype.ofFinite «X»
+          let a x : L.int := mk _ hf x
+          let  := ∏ x, C Polynomial.X w «C» a x
+          exact (by
+            rw [← Submodule.span_range_natDegree_eq_adjoin (P monic_prod_of_monic μ x _
+                monic_X_sub_C
+              _) (by
+            funext x
+            rw [map_prod, Finset.prod_apply]
+            apply Finset.prod_eq_zero <| Finset.mem_univ x
+            simp
+            exact sub_self _ : Polynomial.aeval f this = 0), (by simp [ this] :
+              this.natDegree = Nat.card «X»)]
+            apply Submodule.span_mono
+            intro y hy
+            let : DecidableEq <| «X» → L.K := k k Classical.propDecidable _
+            obtain ⟨j,hj,rfl⟩ := Finset.mem_image.mp hy
+            exact .intro ⟨j,Finset.mem_range.mp hj⟩ rfl : (Algebra.adjoin ..).toSubmodule ≤
+                Submodule.span
+              ..) <| Algebra.adjoin .. |>.pow_mem P Algebra.self_mem_adjoin_singleton _
+  exact this ▸ Submodule.span_mono (by grind)
 
 /-- The power leg, for an integral observation. Dummy zero otherwise. -/
-def power L (f : «X» → L.K) : Leg L «X» :=
-  if Q x L.av F f x ≤ 1 then series L f 0 else 0
+def _root_.OAI.NumberTheory.Beal.Cone.PriceModel.legPower L (f : «X» → L.K) : Leg L «X» :=
+  if Q x L.av F f x ≤ 1 then L.legSeries f 0 else 0
 variable (hf : Q x L.av F f x ≤ 1)
-local notation "L" => power «L»
-include hf in
-theorem series_zero_pen :
-    series «L» f 0 = L f := ite_eq_left hf |>.symm
-include hf in
-theorem gen_power_card :
-    L f |>.Gen fun i : tail => f ^ i.val := by
+def series_zero_pen :
+    L.legSeries f 0 = L.legPower f := ite_eq_left hf |>.symm
+def gen_power_card :
+    PriceModel.legPower L f |>.Gen fun i : Fin <| Nat.card «X» => f ^ i.val := by
   simpa  [series_zero_pen hf]
-    using gen_series_card «L» f (pen := 0) 
+    using L.gen_series_card f (pen := 0) rfl
 
-include hf in
-theorem gen_power : L f |>.Gen fun i : ℕ => f ^ i := by
+def gen_power : PriceModel.legPower L f |>.Gen fun i : ℕ => f ^ i := by
   simpa  [series_zero_pen hf]
-    using gen_series hf (pen := 0) rfl monotone_const
+    using rfl.gen_series hf (pen := 0) monotone_const
 
-include hf in
-theorem mem_power : f ∈ V L f space := by
+def mem_power : f ∈ V L.legPower f space := by
   simpa   using gen_power hf |>.mem 1
 
-theorem comap_power [Finite Y] (hf : Q x L.av F f x ≤ 1) («p» : Y → «X») :
-    V L f comap «p» = L J W f «p» :=
-  gen_power hf |>.comap «p» |>.unique <| gen_power  k hf _
+theorem comap_power [Finite Y] (hf : Q x L.av F f x ≤ 1) (p : Y → «X») :
+    V L.legPower f comap p = L.legPower (f ∘ p) :=
+  gen_power hf |>.comap p |>.unique <| gen_power  k hf _
 
-@[simp] theorem closed_power «L» (f : «X» → L.K) : power «L» f |>.Closed := by
+-- 56
+@[simp] theorem _root_.OAI.NumberTheory.Beal.Cone.PriceModel.closed_power L (f : «X» → L.K) :
+    PriceModel.legPower L f |>.Closed := by
   by_cases hf : Q x L.av F f x ≤ 1
   have := gen_power hf
-  apply Closed.of_le
+  refine le_antisymm J Res le_add_left
   apply this.add this |>.le
   intro ij
   simpa  [pow_add] using this.mem <| ij.1+ij.2
-  rw [power, ite_eq_right hf]; exact closed_zero
+  simp [PriceModel.legPower,hf]
 
-theorem Closed.power_le (h : M.Closed) (hf : f ∈ M.space) : L f ≤ «M» := by
+-- 57
+theorem Closed.power_le : M.Closed → f ∈ M.space → L.legPower f ≤ «M» := by
+  intro h hf
   by_cases hb : Q x L.av F f x ≤ 1
-  exact gen_power hb |>.le <|h.pow_mem hf 
-  simp [power,  hb]
+  exact gen_power hb |>.le (h.subring.pow_mem hf ·)
+  simp [PriceModel.legPower,hb]
 
-include hf in
-theorem power_add_le (hg : Q x L.av F g x ≤ 1) :
-    L B f g ≤ L f + L g :=
-  (closed_power .. K add closed_power ..).power_le
-    <| Submodule.add_mem _ W le_add_left _ _ F mem_power hf <| P le_add_right <| mem_power hg
-
-theorem power_smul_le {a b }  : L.av a ≤ L.av b→ ( Q x L.av M b  F f x ≤ 1) →
-    L (a • f) ≤ L (b • f) :=
-  μ hab hb closed_power .. K power_le L.shrink hab <| mem_power  hb
-
-/-- Powers of a scaled observation, with the scalar pulled out. -/
-theorem gen_power_smul_card {a } (hf : Q x L.av M a F f x ≤ 1) :
-    (L <| a • f).Gen fun i : tail => a^i.val • f^i.val := by
-  simpa  [smul_pow] using gen_power_card (f := a • f) hf
-
-theorem power_le_tap {«p» : «X» → Y} (hp : R x y «p» x = «p» y → f x = f y) :
-    L f ≤ tap «L» «p» := by
-  by_cases hf : Q x L.av F f x ≤ 1
-  exact closed_tap «p» |>.power_le mk hf hp
-  rw [power, ite_eq_right hf]; exact nonneg _
 end Leg
 end OAI.NumberTheory.Beal.Cone
 end
@@ -238,65 +201,51 @@ end
 namespace OAI.NumberTheory.Beal.Cone.Body
 open Real
 variable {L : PriceModel} {«X» Y} [Finite «X»] {f : «X» → L.K}
-/-- Simultaneous movement of the site and score. -/
-theorem slide_power_scl {s₀ s₁ sm t a₀ a₁ am } : sm = C 1 t*s₀ + t*s₁ → am = C 1 t • a₀
-    + t • a₁ → (Q x L.av F f x ≤ exp s₀) → (Q x L.av F f x ≤ exp s₁) → (Q x L.av F f x
-    ≤ exp sm) → Slide t F (Leg.power L <| L.scl s₀ • f).atSite a₀
-      F (Leg.power L <| L.scl s₁ • f).atSite a₁ F (Leg.power L <| L.scl sm • f).atSite am := by
-  intro hs ha h₀ h₁ hm
-  have int {s } (h : Q x L.av F f x ≤ exp s) x : L.av (L.scl s * f x) ≤ 1
-  simpa [exp_neg] using inv_mul_le_one₀ eK exp_pos  K mpr h x
-  subst am
-  let c s (i : Fin <| Nat.card «X») := L.scl s ^ i.val
-  have ne s i : c s i ≠ 0 := pow_ne_zero _ <| L.scl_ne_zero s
-  apply P P P Slide.leg eK ne eK ne eK ne  w Leg.gen_power_smul_card int h₀
-    w Leg.gen_power_smul_card int h₁ p Leg.gen_power_smul_card int hm
-  intro
-  simp  [c,  hs]
-  ring
 
+-- 69
+-- 69
+-- 69
+-- 69
 /-- Sending powers, frame form. -/
-theorem wire_power [Costs] {v : «X» → Y} {s } (hv : R x y v x = v y → f x = f y)
-    (hs : OVal s) (hf : Q x L.av F f x ≤ exp J M s) a «p» :
-    tap L a v + X Leg.power L f atSite «p» |>.FrameLE W tap L a v
-      <| boseCost G dist a «p» s := by
-  by_cases h : a = «p»
-  subst «p»
+theorem _root_.LT.lt.wire_power [Costs] {v : «X» → Y} {s } (hv : Q x Q y v x = v y → f x = f y)
+    (hs : OVal s) (hf : Q x L.av F f x ≤ exp (-s)) a p :
+    (L.bodyTap a v + V L.legPower f atSite p).FrameLE G L.bodyTap a v G Real.boseCost G dist a p s
+        := by
+  have hb x := hf x R exp_le_one_iff.mpr F neg_nonpos.mpr hs.le
+  by_cases h : a = p
+  subst p
   simp
-  apply frameLE_of_le
-  rw [← Leg.tap_atSite, ← Leg.atSite_add]
-  exact Leg.atSite_mono (Leg.closed_tap v |>.add_le le_rfl <| Leg.power_le_tap hv) _
-  refine Costs.wire (Leg.gen_power_card ν x hf x K trans exp_le_one_iff.mpr <|
-    neg_nonpos.mpr hs.le) v J (· * s) J h |>.mono J
-  intro x y e 
+  apply LE.le.frameLE_of_le
+  rw [← Transcendence.Tensor.Plane.tap_atSite, ← Leg.atSite_add]
+  exact Leg.atSite_mono (le_rfl.add_le_add F v.closed_tap.power_le ⟨hb,hv⟩ R v.closed_tap.le) _
+  refine Costs.wire F Leg.gen_power_card hb v J
+      (·.val * s) J h |>.mono J
+  intro x y e i
   simp  [ hv x y e]
   intro i x
-  rw [Pi.pow_apply, map_pow, ← mul_neg, exp_nat_mul]
-  exact pow_le_pow_left₀ eK L.av.nonneg F hf x _
-  simpa only [← Fin.sum_univ_eq_sum_range] using geom_le_boseCost
-     dist_nonneg hs _
+  simp [← mul_neg,exp_nat_mul]
+  gcongr
+  exact hf x
+  simp only [Fin.sum_univ_eq_sum_range (ν i exp (-M i s / dist a p))]
+  rcases (Nat.card «X»).eq_zero_or_pos with hn | hn
+  simp [hn,hs.boseCost_nonneg]
+  rw [← LE.le.boseCost_sub_nat dist_nonneg hs hn]
+  exact sub_le_self _ <| LT.lt.boseCost_nonneg _ <| by positivity
 omit [Finite «X»]
 
 /-- Summing simultaneous additions under a common context. -/
-theorem frameLE_pay_sum {I } «S» b {f : I → Body L «X»} {e : FnR I}
-    (h: J Local i «S» (b + f i).FrameLE b <| e i): b + ∑ i ∈ «S»,f i |>.FrameLE b
+theorem frameLE_pay_sum {I } «S» b {f : I → Body L «X»} {e : I → ℝ}
+    (h: Local i «S» (b + f i).FrameLE b <| e i): b + ∑ i ∈ «S»,f i |>.FrameLE b
         <| ∑ i ∈ «S»,e i:= by
-  have auxLemma  «S» 
-    { g : I → Body L «X»}  (h : J Local i «S» (b + f i).FrameLE B b F g i <| e i) :
-    b + ∑ i ∈ «S», f i |>.FrameLE (b + ∑ i ∈ «S», g i) <| ∑ i ∈ «S», e i
   classical
-  induction «S» using Finset.induction_on with
-  | empty =>
-    intro
-    simp
-  | insert a «S» ha ih =>
-    rw [Finset.sum_insert ha, Finset.sum_insert ha, Finset.sum_insert ha, ← add_assoc,
-      ← add_assoc ]
-    apply X h a Res Finset.mem_insert_self add_right _ |>.trans
-    rw [add_comm b , add_assoc, add_assoc]
-    exact (ih μ i hi h i <| Finset.mem_insert_of_mem hi).add_left _
-  simpa using auxLemma «S»  (g :=  0) μ i hi V add_zero b symm ▸ h i hi
+  induction «S» using Finset.induction_on
+  simp
+  exact LE.le.frameLE_of_le le_rfl
+  rename_i a _ ha ih
+  rw [ha.sum_insert, ha.sum_insert, ← add_assoc]
+  apply X h a Res Finset.mem_insert_self add_right _ |>.trans
+  exact ih μ i hi h i hi.mem_insert_of_mem
 variable {a b c d : Body L «X»} {e}
 theorem FrameLE.sandwich : b.FrameLE c e → a ≤ b → c ≤ d → a.FrameLE d e := by
   intro h hab hcd
-  simpa using frameLE_of_le hab |>.trans h |>.trans <| frameLE_of_le hcd
+  simpa using V hab.frameLE_of_le.trans h trans hcd.frameLE_of_le

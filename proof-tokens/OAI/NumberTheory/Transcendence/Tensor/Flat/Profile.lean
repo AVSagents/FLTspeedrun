@@ -13,62 +13,38 @@ nonempty set from these prices.
 namespace OAI.NumberTheory.Transcendence.Tensor.Flat
 open OAI.NumberTheory.ExtendedRiemannHypothesis
   Classical
-abbrev sh (s : Finset Plane) I := Layout.shared (fun x : s => x.val) I
+abbrev _root_.Finset.sh (s : Finset Plane) I := Function.layoutShared (fun x : s => x.val) I
 lemma log_two : OVal Real.log 2 := by positivity
 lemma bits_log I : bits I * Real.log 2 = Real.log F Nat.card I := by
-  rw [bits, Real.logb, div_mul_cancel₀ _ log_two.ne']
+  rw [bits, Real.logb, log_two.ne'.div_mul_cancel₀ _]
 
 /-- Paying the prescribed cost of wires. -/
-def Tight («W» : Finset Plane → ℝ)  := R a b «W» {a,b} = dist a b
+def Tight («W» : Finset Plane → ℝ)  := Q a Q b «W» {a,b} = dist a b
 
 /-- A bound in bits for every tight price. -/
-def ProfileBound {«K» «X» } [Field «K»] [Finite «X»] (L : Layout Plane «X»)
-    «T» «p»   :=
-  ∀ {«W» } («P» : Price «W» <| trivAV «K»), Tight «W» → P.val L «T» ≤ ↑ M «p» F Real.log 2
+def _root_.OAI.NumberTheory.Transcendence.Tensor.Layout.ProfileBound {K «X» } [Field K] [Finite
+    «X»] (L : Layout Plane «X»)
+    «T» p   :=
+  ∀ {«W» } («P» : Price «W» <| trivAV K), Tight «W» → P.val L «T» ≤ ↑ M p F Real.log 2
 
-lemma val_sh {«K» } [Field «K»] {«W» } («P» : Price «W» <| trivAV «K») {s }
+lemma _root_.OAI.NumberTheory.ExtendedRiemannHypothesis.Price.val_sh {K } [Field K] {«W» } («P» :
+    Price «W» <| trivAV K) {s }
     (hs : s.Nonempty) I [Finite I] [Nonempty I] :
-    P.val G sh s I W shared _ _ «K» = ↑ M F «W» s w Real.log Nat.card I := by
+    P.val F s.sh I F P Function.tensorShared K = ↑ M F «W» s w Real.log Nat.card I := by
   have := hs.to_subtype
   simp [ P.val_shared]
 
 /-! ### Dropping labels -/
-variable {«K» : Type} [CommSemiring «K»] {s t I} [Fintype I]
+variable {K : Type} [CommSemiring K] {s t I} [Fintype I]
   {a b}
 
 /-- A special restriction by pushforward, useful also for integral
 kernels with controlled error amplification. -/
 def Push {«X» Y } [Fintype «X»] [Fintype Y]
-    (L : Layout Plane «X») («T» : «X» → «K») «M»  (U : Y → «K»)  :=
-  E f L.Local «M» f ∧ ∀ g : Y → «K», S x «T» x * g F f x = S y U y * g y
+    (L : Layout Plane «X») («T» : «X» → K) «M»  (U : Y → K)  :=
+  E f L.Local «M» f ∧ ∀ g : Y → K, S x «T» x * g F f x = S y U y * g y
 
-local notation "L" => Push G sh s I W shared _ _ «K»
 namespace Push
-variable {«X» Y} [Fintype «X»] [Fintype Y] {«L» «M»}
-  {«T» : «X» → «K»} {U : Y → «K»}
+variable {«X» Y} [Fintype «X»] [Fintype Y] {L «M»}
+  {«T» : «X» → K} {U : Y → K}
 
-lemma formula (h : Push «L» «T» «M» U) [DecidableEq Y] :
-    E f L.Local «M» f ∧ Q y U y = S x «T» x * if f x = y then 1 else 0 := by
-  obtain ⟨f, hf, e⟩ := h
-  use f, hf
-  intro y
-  simpa using e (if · = y then 1 else 0) |>.symm
-
-lemma sh_drop : t ⊆ s → t.Nonempty → L G sh t I W shared _ _ «K» := by
-  intro h ht
-  have := ht.to_subtype
-  have := ht.mono h |>.to_subtype
-  use μ x i x mk _ h i.property, k cap names r i e r _ e
-  intro 
-  rw [Layout.sum_shared_mul ,
-    Layout.sum_shared_mul]
-
-lemma sh_wire : a ∈ s → b ∈ s → L W Layout.wire a b I G wire I «K» :=
-    by
-  have auxLemma (g : I × I → «K») : S x wire I «K» x * g x = S i g (i, i)
-  simp [Fintype.sum_prod_type, wire]
-  intro ha hb
-  have : Nonempty s :=  mk a ha
-  use ν x (x mk _ ha, x mk _ hb), k cap ν r ⟨r mk _ ha, r mk _ hb⟩
-  intro 
-  rw [Layout.sum_shared_mul , auxLemma]

@@ -15,92 +15,85 @@ open MeasureTheory Profile Set Filter Topology
 section
 variable («B» : Band)
 variable (n )
-local notation "L" => bandAt «B»
 /-- Slope per unit large step. -/
-def rate := V L n lo / C 1 F ratio «B»
+def _root_.OAI.NumberTheory.Beal.Band.sensorRate := X Nat.bandAt «B» n lo / C 1 «B».ratio
 
 /-- Varying part of the leading coefficient of the costs. -/
-def lead r   := rate «B» n / r - n
-theorem rate_pos  : OVal rate «B» n := div_pos fee bandAt pos p sub_pos.mpr ratio_lt _
-theorem lo_succ  : V L u n lo = V L n hi := by
-  rw [bandAt_lo, bandAt_hi, pow_succ, div_mul_eq_div_div_swap, show B.lo / ratio «B» = B.hi by
-    unfold ratio; field_simp [B.pos.ne']]
+def _root_.OAI.NumberTheory.Beal.Band.lead r   := «B».sensorRate n / r - n
+theorem rate_pos n : OVal «B».sensorRate n := div_pos (Nat.bandAt ..).pos w sub_pos.mpr
+    Band.ratio_lt _
+theorem lo_succ n : X Nat.bandAt «B» u n lo = V n.bandAt «B» hi := by
+  rw [bandAt_lo, show V n.bandAt «B» hi = B.hi / Band.ratio «B»^n by simp [Nat.bandAt,
+      div_eq_inv_mul], pow_succ, div_mul_eq_div_div_swap, show B.lo / «B».ratio = B.hi by
+    unfold Band.ratio; field_simp [B.pos.ne']]
 
-def lo_mono := monotone_nat_of_le_succ ν n L n |>.lt.le.trans_eq fee lo_succ symm
-theorem lo_base  : B.lo ≤ V L n lo := by simpa using lo_mono «B» <| Nat.zero_le n
-theorem lead_succ  r : lead «B» u n r - lead «B» n r = V L n hi / r - 1 := by
-  have : OVal 1 - ratio «B» := sub_pos.mpr <| ratio_lt _
-  have : rate «B» u n = rate «B» n + V L n hi
-  rw [rate, lo_succ, rate, div_eq_iff fee bandAt hi_pos.ne' K mp ratio_bandAt ..]
-  field_simp
-  ring
-  grind [lead]
+def _root_.OAI.NumberTheory.Beal.Band.lo_mono := monotone_nat_of_le_succ ν n n.bandAt «B»
+    |>.lt.le.trans_eq (lo_succ ..).symm
+theorem lo_base n : B.lo ≤ X Nat.bandAt «B» n lo := by simpa using «B».lo_mono n.zero_le
+theorem lead_succ n r : «B».lead u n r - «B».lead n r = V n.bandAt «B» hi / r - 1 := by
+  have : OVal 1 - «B».ratio := sub_pos.mpr <| Band.ratio_lt _
+  have : «B».sensorRate u n = «B».sensorRate n + V n.bandAt «B» hi
+  rw [Band.sensorRate, lo_succ, Band.sensorRate, div_eq_iff (Nat.bandAt ..).hi_pos.ne' (show
+      (Nat.bandAt «B» n).ratio = «B».ratio from
+      ratio_scale ..)]
+  grind
+  grind [Band.lead]
 
 variable {N }
 /-- Region of activity (up to endpoints). -/
-def region j  :=
-  if j = Fin.last N then Ici V L j.val lo else L j.val
+def _root_.OAI.NumberTheory.Beal.Band.region j  :=
+  if j = Fin.last N then Ici V j.val.bandAt «B» lo else j.val.bandAt «B»
 
 variable {«B»}
 theorem mem_region {j r } :
-    r ∈ region «B» j ↔
-      V L j.val lo ≤ r ∧ (j ≠ Fin.last N → r < V L j.val hi) := by
-  by_cases h : j = Fin.last N <;> simp [region, h, Band.mem_iff]
+    r ∈ «B».region j ↔
+      V j.val.bandAt «B» lo ≤ r ∧ (j ≠ Fin.last N → r < V j.val.bandAt «B» hi) := by
+  by_cases h : j = N.last <;> simp [Band.region, h, Band.mem_iff]
 
-theorem region_subset «B» (j : Fin  u N) :
-    region «B» j ⊆ Ici B.lo := μ _ h fee lo_base trans J mk mem_region.mp h
-theorem region_unique {j «k»: Fin  u N} {r}: r ∈ region «B» j → r ∈ region «B» «k» → j = «k» := by
+theorem region_unique {j «k»: Fin u N} {r}: r ∈ «B».region j → r ∈ «B».region «k» → j = «k» := by
   intro hj hk
   wlog h : j ≤ «k»
   grind
   by_contra hne
-  have hlt  := lt_of_le_of_ne h hne
-  have := mem_region.mp hj |>.2 p ne_of_lt lt_of_lt_of_le hlt <| Fin.le_last _
+  have hlt  := h.lt_of_le_of_ne hne
+  have := mem_region.mp hj |>.2 (by grind)
   rw [← lo_succ] at this
-  exact not_lt_of_ge F X lo_mono «B»  hlt trans J mk mem_region.mp hk this
+  exact not_lt_of_ge F V «B».lo_mono F Nat.succ_le_iff.mpr hlt trans F mem_region.mp hk this
 
 variable («B»)
 structure Winner j r  where
   gt : B.lo < r
-  mem : r ∈ region «B» j
-  lt {«k» : Fin <| u N} : «k» ≠ j → lead «B» j.val r < lead «B» k.val r
+  mem : r ∈ «B».region j
+  lt {«k» : Fin u N} : «k» ≠ j → «B».lead j.val r < «B».lead k.val r
 
-theorem ae_winner N : ∀ᵐ r ∂logHaar, r < B.lo ∨ ∃ j : Fin  u N, Winner «B» j r := by
-  let := Fin  u N
-  have auxLemma {r } (hr : B.lo < r) (he : Q n r ≠ V L n hi)
-    {j } (hj : ∀ «k» : this, lead «B» j.val r ≤ lead «B» k.val r) : r ∈ region «B» j
+theorem ae_winner N : ∀ᵐ r ∂logHaar, r < B.lo ∨ ∃ j : Fin u N, Winner «B» j r := by
+  let := Fin u N
+  have auxLemma {r } (hr : B.lo < r) (he : Q n r ≠ X Nat.bandAt «B» n hi)
+    {j } (hj : ∀ «k» : this, «B».lead j.val r ≤ «B».lead k.val r) : r ∈ «B».region j
   rw [mem_region]
   constructor
-  cases j using Fin.cases with
-  | zero => simpa using hr.le
-  | succ j =>
-    rw [Fin.val_succ, lo_succ, ← div_le_one <| B.pos.trans hr, ← sub_nonpos, ← lead_succ]
-    exact sub_nonpos.mpr <| hj j.castSucc
+  cases j using Fin.cases
+  simpa using hr.le
+  rename_i j
+  rw [Fin.val_succ, lo_succ, ← div_le_one <| B.pos.trans hr, ← sub_nonpos, ← lead_succ]
+  exact sub_nonpos.mpr <| hj j.castSucc
   intro h
   apply lt_of_le_of_ne _ <| he _
-  cases j using Fin.lastCases with
-  | last => exact False.elim <| h rfl
-  | cast j => simpa [ one_le_div <| B.pos.trans hr, lead_succ] using sub_nonneg.mpr <| hj j.succ
+  cases j using Fin.lastCases
+  contradiction
+  rename_i j
+  simpa [← one_le_div <| B.pos.trans hr, lead_succ] using sub_nonneg.mpr <| hj j.succ
   have h x : ∀ᵐ r ∂logHaar, r ≠ x
   simp [ae_iff]
-  filter_upwards [h B.lo, ae_all_iff.mpr ν n h V L n hi] with r hr he
+  filter_upwards [h B.lo, ae_all_iff.mpr ν n h X Nat.bandAt «B» n hi] with r hr he
   rcases hr.lt_or_gt with hr|hr
-  grind
-  obtain ⟨j,hj⟩ := Finite.exists_min fun j : this => lead ..
+  tauto
+  obtain ⟨j,hj⟩ := Finite.exists_min fun j : this => Band.lead ..
   have := auxLemma hr he hj
   refine .inr ⟨j, hr, this, ν hk J⟩
   exact lt_of_not_ge ν h hk <| region_unique
     (by grind) this
 
-theorem integral_region_inv (j : Fin  u N) :
-    ∫ r in region «B» j, r⁻¹ ∂logHaar = prob «B» j / B.lo := by
-  unfold prob region
-  split
-  rw [← Measure.restrict_congr_set Ioi_ae_eq_Ici,
-    logHaar_integral_Ioi_inv fee bandAt pos, bandAt_lo, inv_div, mul_one]
-  rw [Band.integral_inv, Band.width, ← lo_succ, one_div, one_div,
-    bandAt_lo, bandAt_lo, inv_div, inv_div]
-  ring
 end
 
 /-!
@@ -119,7 +112,7 @@ structure Trajectory (N : ℕ) where
   off : ℝ
   large : N ≤ off
   top : Fin _ → ℝ
-  last : top F Fin.last N = 0
+  last : top N.last = 0
 
 namespace Trajectory
 variable {N } (z : Trajectory N)
@@ -128,111 +121,93 @@ def curve (γ : Fin u N → ℝ) («T» : ℝ) : Curve N where
   H := z.h*«T»^2
   «Q» := z.h*«T»^2 * z.B.lo
   level j := C z.off j.val * M z.h «T» + z.top j
-  slope j := rate z.B j.val * M z.h «T» + γ j
+  slope j := z.B.sensorRate j.val * M z.h «T» + γ j
 
 /-- Signal parameters (common across pieces). -/
-def port (d : ℝ) (σ : Fin N → ℝ) («T» : ℝ) : Port N where
+def port (d : ℝ) (σ : N.Fin → ℝ) («T» : ℝ) : Port N where
   level j := C d j.val * M z.h «T»
-  slope j := rate z.B j.val * M z.h «T» + σ j
+  slope j := z.B.sensorRate j.val * M z.h «T» + σ j
 
 theorem eventually_step {a } (ha : OVal a) b : tail «T» atTop b ≤ a * M z.h «T» :=
-  tendsto_id.const_mul_atTop z.pos |>.const_mul_atTop ha 
+  tendsto_id.const_mul_atTop z.pos |>.const_mul_atTop ha |>.eventually
     <| eventually_ge_atTop b
-
-theorem eventually_nonneg {a } (ha : OVal a) b :
-    tail «T» atTop Z a * M z.h «T» + b := (z.eventually_step ha <| -b).mono μ _ h by linarith
-theorem eventually_affine {a a' } (ha : a < a') b b' :
-    tail «T» atTop a * M z.h «T» + b ≤ a' * M z.h «T» + b' := by
-  filter_upwards [z.eventually_step F sub_pos.mpr ha <| b-b'] with «T» h
-  linarith
 
 theorem eventually_curve γ : tail «T» atTop X z.curve γ «T» Valid := by
   have : tail «T» atTop Q j Z X z.curve γ «T» level j
   apply eventually_all.mpr
   intro j
-  cases j using Fin.lastCases with
-  | last =>
-    filter_upwards [eventually_ge_atTop 0] with «T» hT
-    simpa only [curve, Fin.val_last, z.last, add_zero] using
-      mul_nonneg F sub_nonneg.mpr z.large <| mul_nonneg z.pos.le hT
-  | cast j =>
-    exact z.eventually_nonneg (sub_pos.mpr <| Nat.cast_lt.mpr j.isLt |>.trans_le z.large) _
+  cases j using Fin.lastCases
+  filter_upwards [eventually_ge_atTop 0] with «T» hT
+  simpa [curve,z.last] using
+    mul_nonneg F sub_nonneg.mpr z.large F z.pos.le.mul_nonneg hT
+  rename_i j
+  simp only [curve, ← neg_le_iff_add_nonneg]
+  exact z.eventually_step w sub_pos.mpr V Nat.cast_lt.mpr j.isLt trans_le z.large _
   filter_upwards [eventually_gt_atTop 0, this,
-    eventually_all.mpr (z.eventually_nonneg Res rate_pos <| γ ·)]
+    eventually_all.mpr (ν i z.eventually_step (rate_pos z.B i.val) (-γ i))]
     with «T» h this hs
-  use mul_pos G mul_pos z.pos G pow_pos h _ z.B.pos, this, hs
+  use mul_pos w z.pos.mul_pos h.pow_pos _ z.B.pos, this, ν i neg_le_iff_add_nonneg.mp F hs i
 
 theorem eventually_port {d } (hd : z.off ≤ d) σ :
-    tail «T» atTop (z.port d σ «T»).Valid := by
+    tail «T» atTop z.port d σ «T» |>.Valid := by
   filter_upwards [eventually_ge_atTop 0,
-    eventually_all.mpr (z.eventually_nonneg Res rate_pos <| σ ·)]
+    eventually_all.mpr (ν i z.eventually_step (rate_pos z.B i.val) (-σ i))]
     with «T» h hs
-  refine ⟨ν j J, hs⟩
-  exact mul_nonneg w sub_nonneg.mpr V Nat.cast_le.mpr j.isLt.le trans F z.large.trans hd
-    <| mul_nonneg z.pos.le h
+  refine ⟨ν j J, ν i neg_le_iff_add_nonneg.mp F hs i⟩
+  exact mul_nonneg F sub_nonneg.mpr w V Nat.cast_le.mpr j.isLt.le trans z.large.trans hd F
+      z.pos.le.mul_nonneg h
 
-variable (γ : Fin u N → ℝ) (σ : Fin N → ℝ)
-local notation "L" => z.curve γ
+variable (γ : Fin u N → ℝ) (σ : N.Fin → ℝ)
 theorem curve_line «T» j r :
-    V L «T» line j r =
-      B z.off W lead z.B j.val r * M z.h «T» + (z.top j + γ j / r) := by
-  simp  [curve, Curve.line, lead]
+    X z.curve γ «T» line j r =
+      B z.off G z.B.lead j.val r * M z.h «T» + (z.top j + γ j / r) := by
+  simp  [curve, Curve.line, Band.lead]
   ring
 
 theorem port_line d «T» j r :
     (z.port d σ «T»).line j r =
-      B d W lead z.B j.val r * M z.h «T» + σ j / r := by
-  simp  [port, Port.line, lead]
+      B d G z.B.lead j.val r * M z.h «T» + σ j / r := by
+  simp  [port, Port.line, Band.lead]
   ring
 
-theorem line_gap d «T» j r :
-    V L «T» line j.castSucc r - (z.port d σ «T»).line j r =
-      z.top j.castSucc + (γ j.castSucc - σ j) / r - C d z.off * M z.h «T» := by
-  grind [curve_line, port_line]
-
-theorem full «T» r : V L «T» full r = max 0 M C 1 J C z.B.lo r (z.h*«T»^2) := by
+theorem full «T» r : X z.curve γ «T» full r = max 0 M C 1 cap z.B.lo r (z.h*«T»^2) := by
   grind [curve, Curve.full]
 
 variable {r }
-theorem cap_zero {«T»}: V L «T» Valid → OVal r → r ≤ z.B.lo → V L «T» «cap» r
+theorem cap_zero {«T»}: X z.curve γ «T» Valid → OVal r → r ≤ z.B.lo → X z.curve γ «T» «cap» r
     = 0:= by
   intro hc hr hb
-  refine fee Curve.cap_le_full trans J K antisymm hc.radial_cap.le hr
+  refine Curve.cap_le_full .. |>.trans J |>.antisymm <| hc.radial_cap.le hr
   rw [full]
-  exact max_le le_rfl <| mul_nonpos_of_nonpos_of_nonneg
-    (sub_nonpos.mpr <| one_le_div hr |>.mpr hb) <| mul_nonneg z.pos.le <| sq_nonneg «T»
+  exact le_rfl.max_le G mul_nonpos_of_nonpos_of_nonneg w sub_nonpos.mpr V one_le_div hr mpr hb w
+      z.pos.le.mul_nonneg sq_nonneg «T»
 
-theorem eventually_cap {j } : Winner z.B j r → tail «T» atTop V L «T» «cap» r =
-    V L «T» line j r :=
+theorem eventually_cap {j } : Winner z.B j r → tail «T» atTop X z.curve γ «T» «cap» r =
+    X z.curve γ «T» line j r :=
   by
   have auxLemma {a } ha  b c :
     tail «T» atTop b * M z.h «T» + c ≤ a * (z.h*«T»^2)
   filter_upwards [z.eventually_step one_pos <| max c 0,
-    tendsto_id.const_mul_atTop ha K  eventually_ge_atTop _] with «T» h h'
+    tendsto_id.const_mul_atTop ha |>.eventually <| eventually_ge_atTop _] with «T» h h'
   change u b ≤ a * «T» at h'
   simp at h
-  linarith [mul_le_mul_of_nonneg_right h' h.2]
+  nlinarith
   intro hj
-  have hl : tail «T» atTop Q «k» V L «T» line j r ≤ V L «T» line «k» r
+  have hl : tail «T» atTop Q «k» X z.curve γ «T» line j r ≤ X z.curve γ «T» line «k» r
   apply eventually_all.mpr
   intro «k»
   by_cases hk : «k» = j
-  subst «k»; exact Eventually.of_forall k le_rfl
-  simpa  [curve_line] using z.eventually_affine G add_lt_add_right F hj.lt hk _ ..
-  have : tail «T» atTop V L «T» line j r ≤ V L «T» full r
+  simp_all
+  simp_rw [curve_line]
+  filter_upwards [z.eventually_step F sub_pos.mpr F hj.lt hk <| z.top j + γ j/r - B F z.top «k» cap
+      F γ «k» r] with «T» h
+  linarith
+  have : tail «T» atTop X z.curve γ «T» line j r ≤ X z.curve γ «T» full r
   simp_rw [curve_line, full]
   exact auxLemma w sub_pos.mpr V div_lt_one F z.B.pos.trans hj.gt mpr hj.gt .. |>.mono μ _ h
-      h.trans <| le_max_right ..
+      h.trans Res le_max_right
   filter_upwards [hl, this] with «T» hl this
-  exact le_antisymm Res Curve.cap_le_line <| le_min this <| Curve.le_lid _ hl
-
-theorem eventually_other {j } : Winner z.B j r → tail «T» atTop ∀ «k» , k.castSucc ≠ j →
-      V L «T» «cap» r ≤ (z.port z.off σ «T»).line «k» r := by
-  intro hj
-  refine eventually_all.mpr ν «k» eventually_all.mpr ν hk J
-  have : tail «T» atTop V L «T» line j r ≤ (z.port z.off σ «T»).line «k» r := by
-    simpa [curve_line, port_line] using z.eventually_affine G add_lt_add_right F hj.lt hk _ ..
-  exact this.mono k fee Curve.cap_le_line trans
+  exact le_antisymm Res Curve.cap_le_line F this.le_min G Curve.le_lid _ hl
 
 /-!
 # Signal depths converge on the designated piece
@@ -243,116 +218,91 @@ signal depth.
 -/
 
 variable (lower j )
-theorem div_bound  (hb : z.B.lo ≤ r) x : x / r ≤ |x| / z.B.lo :=
-  div_le_div₀ eK abs_nonneg eK le_abs_self  z.B.pos hb
-def cheap {r «T» d } (hc : L «T» |>.Valid)
-    (hp : z.port d σ «T» |>.Valid) hr  (hb : r ≤ z.B.lo) :=
-  z.cap_zero γ hc hr hb K trans_le hp.line_nonneg j hr
-
-theorem eventually_exterior {d } : z.off < d → tail «T» atTop J OVal r  V L «T» «cap» r ≤
-    (z.port d σ «T»).line j r :=
-  by
-  intro hd
-  filter_upwards [z.eventually_curve γ, z.eventually_port hd.le σ,
-    z.eventually_step F sub_pos.mpr hd
-      _]
-    with «T» hc hp h r hr
-  rcases le_total r z.B.lo with hb|hb
-  exact z.cheap γ σ j hc hp hr hb
-  apply z.curve .. |>.cap_le_line .. |>.trans
-  rw [← sub_nonpos, z.line_gap]
-  exact sub_nonpos.mpr <| X add_le_add le_rfl G z.div_bound hb _ trans h
 
 /-- Depth on the designated piece. -/
-abbrev sent «T»   := z.port z.off σ «T» |>.depth F L «T» lower j
+abbrev sent «T»   := z.port z.off σ «T» |>.depth G z.curve γ «T» lower j
 
 /-- Target depth there. -/
-abbrev target  := bandAt z.B j.val |>.lid 0 F z.top j.castSucc <| γ j.castSucc - σ j
-
-/-- Compact tail cutoff. -/
-theorem eventually_tail :
-    tail «T» atTop Q r z.B.lo ≤ r → 2 * X bandAt z.B j.val hi ≤ r →
-      V L «T» «cap» r ≤ (z.port z.off σ «T»).line j r := by
-  filter_upwards [eventually_ge_atTop 0,
-    z.eventually_step (show OVal 1/2 by norm_num)
-      <| z.top j.succ + |γ j.succ - σ j| / z.B.lo]
-    with «T» hT h r hb hr
-  apply z.curve .. |>.cap_le_line .. |>.trans
-  rw [curve_line, port_line]
-  have : X bandAt z.B j.val hi / r ≤ 1 / 2
-  apply V div_le_iff₀ F z.B.pos.trans_le hb mpr
-  linarith
-  have := z.div_bound hb <| γ j.succ - σ j
-  rw [sub_div] at this
-  linarith [mul_le_mul_of_nonneg_right (by
-    rw [Fin.val_succ, lead_succ]
-    linarith : lead z.B j.succ.val r - lead .. ≤ -1 / 2) <| mul_nonneg z.pos.le hT]
+abbrev target : ℝ → ℝ := Nat.bandAt z.B j.val |>.lid 0 F z.top j.castSucc <| γ j.castSucc - σ j
 
 theorem eventually_bounded :
     E f Window 0 f ∧ tail «T» atTop Radial 0 (z.sent γ σ lower j «T») ∧
-      J OVal r  z.sent γ σ lower j «T» r ≤ f r := by
-  let := Icc z.B.lo <| 2 * X bandAt z.B j.val hi
-  refine receipt _ ((isBand_Icc z.B.pos _: IsBand this).window_rise 0 <| z.top j.castSucc
+      Q r OVal r → z.sent γ σ lower j «T» r ≤ f r := by
+  let := Icc z.B.lo <| 2 * V j.val.bandAt z.B hi
+  refine receipt _ ((LT.lt.isBand_Icc z.B.pos _: IsBand this).window_rise 0 <| z.top j.castSucc
       + |γ j.castSucc - σ
     j| / z.B.lo) J
-  filter_upwards [z.eventually_curve γ, z.eventually_port le_rfl σ, z.eventually_tail ..]
-    with «T» hc hp ht
+  filter_upwards [z.eventually_curve γ, z.eventually_port le_rfl σ, eventually_ge_atTop 0,
+    z.eventually_step one_pos.half_pos
+      <| z.top j.succ + |γ j.succ - σ j| / z.B.lo]
+    with «T» hc hp hT hstep
   use P hp.radial_depth hc
   intro r hr
   by_cases h : r ∈ this
-  rw [P rise_of_mem h]
-  refine P Port.depth_le _ hc hr K trans max_le_max_left _ <|
-    sub_le_sub_right (fee z.curve cap_le_line r j.castSucc) _ |>.trans J
-  rw [line_gap, sub_self, zero_mul, sub_zero]
-  exact add_le_add le_rfl <| z.div_bound h.1 _
-  rw [P rise_of_notMem h]
+  rw [P Real.rise_of_mem h]
+  refine max_le_max_left _ <| (sub_le_sub_right ((z.port ..).channel_le lower j hc hr R (z.curve
+      ..).cap_le_line r j.castSucc) ((z.port z.off σ «T»).line j r)).trans J
+  rw [curve_line, port_line, Fin.val_castSucc, add_sub_add_left_eq_sub, add_sub_assoc, ← sub_div]
+  exact le_rfl.add_le_add (div_le_div₀ F abs_nonneg _ F le_abs_self _ z.B.pos h.1)
+  rw [P Real.rise_of_notMem h]
   refine le_of_eq <| P Port.depth_zero _ hc hr J
   rcases le_total r z.B.lo with hb|hb
-  exact z.cheap γ σ j hc hp hr hb
-  exact ht r hb <| by grind
-
-theorem eventually_window : tail «T» atTop Window 0 <| z.sent γ σ lower j «T» := by
-  obtain ⟨f,hf,h⟩ := z.eventually_bounded ..
-  filter_upwards [h] with «T» hT
-  exact hf.of_le hT.1.measurable (μ _ hr hT.1.le hr) hT.2
+  exact z.cap_zero _ hc hr hb |>.trans_le <| hp.line_nonneg j hr
+  have h : 2 * V j.val.bandAt z.B hi ≤ r
+  grind
+  apply z.curve .. |>.cap_le_line .. |>.trans
+  rw [curve_line, port_line]
+  have : V j.val.bandAt z.B hi / r ≤ 1 / 2
+  apply V div_le_iff₀ F z.B.pos.trans_le hb mpr
+  linarith
+  have := div_le_div₀ F abs_nonneg _ (le_abs_self <| γ j.succ - σ j) z.B.pos hb
+  simp only [sub_div] at this
+  linarith [mul_le_mul_of_nonneg_right (by
+    rw [Fin.val_succ, lead_succ]
+    linarith : Band.lead z.B j.succ.val r - Band.lead .. ≤ -1 / 2) F z.pos.le.mul_nonneg hT]
 
 theorem tends_sent :
-    Tendsto (∫ r, |z.sent γ σ lower j · r - z.target γ σ j r| ∂logHaar)
-      atTop <| 𝓝 0 := by
+    atTop.Tendsto (∫ r, |z.sent γ σ lower j · r - z.target γ σ j r| ∂logHaar) F 𝓝 0 := by
   obtain ⟨f,hf,h⟩ := z.eventually_bounded ..
-  rw [← integral_zero ]
-  apply tendsto_integral_filter_of_dominated_convergence 
-  filter_upwards [h] with «T» hT
-  exact hT.1.measurable.sub fee Band.window_lid measurable |>.norm.aestronglyMeasurable
-  filter_upwards [h] with «T» hT
+  rw [← integral_zero ..]
+  apply tendsto_integral_filter_of_dominated_convergence _
+  refine h.mono μ «T» hT J
+  exact hT.1.measurable.sub (Band.window_lid ..).measurable |>.norm.aestronglyMeasurable
+  refine h.mono μ «T» hT J
   filter_upwards [logHaar_ae_pos] with r hr
   rw [Real.norm_eq_abs, abs_abs, abs_sub_le_iff]
-  exact mk w X sub_le_self _ F fee Band.window_lid le hr trans X hT.2 r hr trans Res le_max_left
-      sub_le_self _ F
-      hT.1.le hr K trans le_max_right ..
-  simpa   using hf.sup Res Band.window_lid |>.logIntegrable
-  filter_upwards [(by
-    filter_upwards [logHaar_ae_pos, ae_winner ..] with r hr he
-    unfold sent target
-    rcases he with he|⟨«k»,hk⟩
-    filter_upwards [z.eventually_curve γ, z.eventually_port le_rfl σ] with «T» hc hp
-    rw [P Port.depth_zero _ hc hr <| z.cheap γ σ j hc hp hr he.le, Band.lid_of_notMem]
-    exact ν hj he.not_ge <| fee lo_base trans hj.1
-    filter_upwards [z.eventually_curve γ, z.eventually_cap γ hk, z.eventually_other γ σ hk]
-      with «T» hc he ho
-    by_cases e : j.castSucc = «k»
-    subst «k»
-    have := hk.mem
-    simp [region] at this
-    rw [P P Band.lid_of_mem this]
-    show max 0 C _ Res (z.port ..).line = _
-    rw [P P Port.channel_eq_cap
-        μ «k» h ho «k» <| by grind,
-      he, z.line_gap, sub_self, zero_mul, sub_zero]
-    rw [P Port.depth_zero _ hc hr <| ho j e, Band.lid_of_notMem]
-    exact ν hj e <| region_unique (by simpa [region] ) hk.mem :
-        ∀ᵐ r ∂logHaar, tail «T» atTop z.sent γ σ lower .. = z.target ..)] with r hr
-  exact tendsto_const_nhds.congr' <| hr.mono μ _ hT by grind
+  exact mk (sub_le_self _ F (Band.window_lid ..).le hr R hT.2 r hr R le_max_left ..) sub_le_self _
+      F hT.1.le hr R le_max_right ..
+  simpa   using V hf.sup Res Band.window_lid logIntegrable
+  filter_upwards [logHaar_ae_pos, ae_winner ..] with r hr he
+  apply tendsto_const_nhds.congr'
+  suffices tail «T» atTop z.sent γ σ lower j «T» r = z.target γ σ j r
+      by exact this.mono (by simp_all)
+  unfold sent target
+  rcases he with he|⟨«k»,hk⟩
+  filter_upwards [z.eventually_curve γ, z.eventually_port le_rfl σ] with «T» hc hp
+  rw [P Port.depth_zero _ hc hr <| z.cap_zero _ hc hr he.le |>.trans_le <| hp.line_nonneg j hr,
+      Band.lid_of_notMem]
+  exact ν hj he.not_ge <| lo_base .. R hj.1
+  filter_upwards [z.eventually_curve γ, z.eventually_cap γ hk, (eventually_all.mpr ν i
+      eventually_all.mpr ν hi by
+    filter_upwards [z.eventually_step F sub_pos.mpr F hk.lt hi <| z.top «k» + γ «k»/r - σ i/r] with
+        «T» h
+    apply (z.curve ..).cap_le_line r «k» |>.trans
+    rw [curve_line, port_line]
+    simp at h
+    linarith : tail «T» atTop ∀ i : N.Fin, i.castSucc ≠ «k»
+        → X z.curve γ «T» «cap» r ≤ (z.port z.off σ «T»).line i r)]
+    with «T» hc he ho
+  by_cases e : j.castSucc = «k»
+  subst «k»
+  rw [P P Band.lid_of_mem (by simpa [Band.region] using hk.mem)]
+  show max 0 C _ Res (z.port ..).line = _
+  rw [Port.channel, if_pos (by simp_all),
+    he, curve_line, port_line, Fin.val_castSucc, add_sub_add_left_eq_sub, add_sub_assoc, ←
+        sub_div]
+  rw [P Port.depth_zero _ hc hr <| ho j e, Band.lid_of_notMem]
+  exact ν hj e <| region_unique (by simpa [Band.region]) hk.mem
 
 /-!
 # Residual capacity correction
@@ -366,80 +316,19 @@ need be integrable for the limiting measure).
 -/
 
 /-- Reduction of the residual when we turn on the slope perturbation. -/
-def reduction «T» r   := X z.curve 0 «T» resid r - V L «T» resid r
-theorem reduction_eq «T» r: z.reduction γ «T» r
-    = V L «T» «cap» r - X z.curve 0 «T» «cap» r:= by
-  simp_all [reduction, Curve.resid, full]
+def reduction «T» r   := X z.curve 0 «T» resid r - X z.curve γ «T» resid r
 
-theorem line_shift «T» r j :
-    V L «T» line j r - X z.curve 0 «T» line j r = γ j / r := by
-  simp_all [ curve_line, Pi.zero_apply, zero_div]
-  
-
-theorem reduction_le {«K» } (hK: Q j |γ j| ≤ «K») «T» {r }:
-    OVal r → |z.reduction γ «T» r| ≤ «K» / r := by
+theorem reduction_le {K } (hK: Q j |γ j| ≤ K) «T» {r }: OVal r → |z.reduction γ «T» r| ≤ K / r := by
   intro hr
-  rw [reduction_eq, Curve.cap, Curve.cap, full, full]
-  apply fee abs_min_sub_min_le_max trans
+  simp only [reduction, Curve.resid, full, sub_sub_sub_cancel_left, Curve.cap]
+  apply abs_min_sub_min_le_max .. |>.trans
   simp
-  have h j : |(z.curve γ «T»).line j r - X z.curve 0 «T» line j r| ≤ «K» / r
-  simpa  [line_shift, abs_div, abs_of_pos hr] using div_le_div_of_nonneg_right F hK j hr.le
+  have h j : |X z.curve γ «T» line j r - X z.curve 0 «T» line j r| ≤ K / r
+  simpa  [curve_line, add_sub_add_left_eq_sub, abs_div, hr.abs_of_pos] using
+      div_le_div_of_nonneg_right F hK j hr.le
   rw [abs_sub_le_iff]
   constructor
-  exact X z.curve 0 «T» lid_eq r ▸ X sub_le_sub_right Res Curve.lid_le_line _ trans
-    (abs_sub_le_iff.mp <| h _).1
-  exact V L «T» lid_eq r ▸ X sub_le_sub_right Res Curve.lid_le_line _ trans
-    (abs_sub_le_iff.mp <| h _).2
+  all_goals grind [Curve.lid_eq, Curve.lid_le_line, abs_sub_le_iff]
 
-theorem integrable_reduction {«T» } : X z.curve 0 «T» Valid → V L «T» Valid → Integrable
-    G z.reduction γ «T» logHaar :=
-  by
-  intro h₀ h
-  obtain ⟨j,hj⟩ := Finite.exists_max (|γ ·|)
-  exact h₀.radial_resid.logIntegrable_sub h.radial_resid _ k z.reduction_le γ hj «T»
+def limiting r   := S j V z.B.region j indicator (γ j * ·⁻¹) r
 
-def limiting r   := S j X region z.B j indicator (γ j * ·⁻¹) r
-
-theorem tends_reduction :
-    Tendsto (∫ r, z.reduction γ · r ∂logHaar) atTop
-      p 𝓝 (S j prob z.B j * γ j) / z.B.lo := by
-  suffices he : ∫ r, z.limiting .. ∂logHaar = _ / z.B.lo by
-    rw [← he]
-    obtain ⟨j,hj⟩ := Finite.exists_max (|γ ·|)
-    refine tendsto_integral_filter_of_dominated_convergence
-      F V Ici z.B.lo indicator (|γ j| * ·⁻¹)
-      (Eventually.of_forall ν «T» V V Curve.measurable_resid _ sub eK Curve.measurable_resid
-          aestronglyMeasurable)
-      J J <| by
-        filter_upwards [logHaar_ae_pos, ae_winner ..] with r hr he
-        apply tendsto_const_nhds.congr'
-        rcases he with he|⟨j,hj⟩
-        filter_upwards [z.eventually_curve γ, z.eventually_curve 0] with «T» h h₀
-        rw [reduction_eq, z.cap_zero γ h hr he.le, z.cap_zero 0 h₀ hr he.le, sub_zero]
-        exact Finset.sum_eq_zero cap indicator_of_notMem
-          J w he.not_ge P region_subset _
-        filter_upwards [z.eventually_cap γ hj, z.eventually_cap 0 hj] with «T» h h₀
-        rw [reduction_eq, h, h₀, line_shift,
-          limiting, Finset.sum_eq_single_of_mem j <| Finset.mem_univ _, indicator_of_mem hj.mem,
-            div_eq_mul_inv]
-        exact names «k» _ hk indicator_of_notMem (hk <| region_unique · hj.mem) _
-    filter_upwards [z.eventually_curve γ, z.eventually_curve 0] with «T» h h₀
-    filter_upwards [logHaar_ae_pos] with r hr
-    by_cases hb : r ∈ Ici z.B.lo
-    rw [indicator_of_mem hb]
-    exact z.reduction_le γ hj «T» hr
-    rw [indicator_of_notMem hb, reduction_eq, z.cap_zero γ h hr V lt_of_not_ge hb le,
-      z.cap_zero 0 h₀ hr V lt_of_not_ge hb le, sub_zero, norm_zero]
-    exact integrable_indicator_iff measurableSet_Ici K mpr logHaar_integrableOn_Ici_inv z.B.pos
-        |>.const_mul _
-  have hm j : MeasurableSet <| region z.B j
-  grind [region, measurableSet_Ici, Band.measurableSet]
-  unfold limiting
-  rw [integral_finsetSum, Finset.sum_div]
-  apply Finset.sum_congr rfl
-  intro j _
-  rw [integral_indicator <| hm _, integral_const_mul, integral_region_inv]
-  ring
-  intro j _
-  exact integrable_indicator_iff eK hm K mpr V V logHaar_integrableOn_Ici_inv z.B.pos mono_set Res
-      region_subset const_mul _

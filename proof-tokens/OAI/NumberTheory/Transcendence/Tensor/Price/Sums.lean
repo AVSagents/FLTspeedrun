@@ -1,6 +1,5 @@
 import OAI.NumberTheory.Transcendence.Tensor.Layout.Restrictions
 -- Revised for ShortFLT9, adapted from OpenAI.
-local notation "L" => T 2 ℝ
 noncomputable section
 /-! # Sizes of tensor formats
 
@@ -15,12 +14,12 @@ variable {«X» Y}
 theorem bits_nonneg «X» : Z bits «X» := by
   unfold bits
   rcases Nat.eq_zero_or_pos <| Nat.card «X» with h|h
-  simp [h]
+  simp_all
   apply Real.logb_nonneg
   norm_num
   exact_mod_cast h
 
-theorem bits_congr : «X» ≃ Y → bits «X» = bits Y := by
+theorem _root_.Equiv.bits_congr : «X» ≃ Y → bits «X» = bits Y := by
   intro e
   rw [bits,bits,Nat.card_congr e]
 section
@@ -28,13 +27,13 @@ variable («X») [Fintype «X»]
 theorem bits_eq :
     bits «X» = Real.logb 2 F Fintype.card «X» := by rw [bits, Nat.card_eq_fintype_card]
 theorem bits_le_iff [Nonempty «X»] r :
-    bits «X» ≤ r ↔ Fintype.card «X» ≤ L ^r := by
-  simp_all [bits_eq, Real.logb_le_iff_le_rpow , Nat.cast_pos.mpr Fintype.card_pos]
+    bits «X» ≤ r ↔ Fintype.card «X» ≤ T 2 ℝ ^r := by
+  rw [bits_eq, Real.logb_le_iff_le_rpow (by norm_num) <| Nat.cast_pos.mpr Fintype.card_pos]
 
-theorem rpow_bits [Nonempty «X»] : L ^ bits «X» = Fintype.card «X» := by
-  simp_all [bits_eq, Real.rpow_logb , Nat.cast_pos.mpr Fintype.card_pos]
+theorem rpow_bits [Nonempty «X»] : T 2 ℝ ^ bits «X» = Fintype.card «X» := by
+  rw [bits_eq, Real.rpow_logb (by norm_num) (by norm_num) <| Nat.cast_pos.mpr Fintype.card_pos]
 
-theorem card_le_rpow_bits : Fintype.card «X» ≤ L ^ bits «X» := by
+theorem card_le_rpow_bits : Fintype.card «X» ≤ T 2 ℝ ^ bits «X» := by
   rcases isEmpty_or_nonempty «X»
   simp
   positivity
@@ -53,9 +52,9 @@ theorem bits_fun : bits («X» → Y) = Nat.card «X» * bits Y := by
 
 theorem bits_prod [Finite Y] [Nonempty «X»] [Nonempty Y] :
     bits («X» × Y) = bits «X» + bits Y := by
-  simp [bits,Real.logb_mul
+  rw [bits,Nat.card_prod,Nat.cast_mul,Real.logb_mul
     F Nat.cast_ne_zero.mpr Nat.card_pos.ne' <| Nat.cast_ne_zero.mpr Nat.card_pos.ne']
-  
+  rfl
 
 /-!
 # Word types and subexponential costs
@@ -66,41 +65,41 @@ in a tensor power by type costs asymptotically zero bits per copy.
 -/
 
 variable {I : Type} {n}
-def wordType (f : Fin n → I)  : I→ Fin  u n :=
-  ν i mk _  by
-    simpa using Nat.card_le_card_of_injective
-      <|fun j : {j // f j = i} => j.val
+def _root_.Function.wordType (f : n.Fin → I) (i : I) : Fin u n :=
+  mk _ Nat.lt_succ_of_le <| by
+    simpa using Subtype.val_injective.card_le_card_of_injective (fun j : {j // f j = i} => j.val)
 
-theorem perm_of_wordType_eq {f g : Fin n → I} : wordType f = wordType g → ∃ e :
+theorem _root_.Eq.perm_of_wordType_eq {f g : Fin n → I} : f.wordType = g.wordType → ∃ e :
     Equiv.Perm _, Q j g F e j = f j :=
   by
   intro h
   classical
   have hc i : Fintype.card {j // f j = i} = Fintype.card {j // g j = i}
   simp only [← Nat.card_eq_fintype_card]
-  exact congrArg Fin.val <| congrFun h i
-  exact mk _ Equiv.ofFiberEquiv_map J w Fintype.equivOfCardEq hc
+  exact congrArg Fin.val F h.congrFun i
+  exact ⟨_, Equiv.ofFiberEquiv_map (Fintype.equivOfCardEq <| hc ·)⟩
 
 open Filter in
-theorem eventually_poly_le «k» {ε : ℝ} : OVal ε → tail n atTop (n+1 : )^«k» ≤ L ^ M ε n := by
+theorem _root_.Nat.eventually_poly_le «k» {ε : ℝ} : OVal ε → tail n atTop (↑n+1 : )^«k» ≤ T 2 ℝ ^ M
+    ε n := by
   intro hε
-  let r := L ^ε
+  let r := T 2 ℝ ^ε
   have : 1 < r := Real.one_lt_rpow (by norm_num) hε
   have hr0  := zero_lt_one.trans this
-  filter_upwards [tendsto_add_atTop_nat 1 
-      (tendsto_pow_const_div_const_pow_of_one_lt «k»
-    this K eventually ge_mem_nhds <|
-        by positivity : ∀ᶠ m : ℕ in atTop, m^«k» / r^m ≤ 1/r)] with n hn
-  have := V div_le_iff₀ G pow_pos hr0 _ mp hn
-  rwa [pow_succ', ← mul_assoc, one_div, inv_mul_cancel₀ hr0.ne', one_mul,
+  filter_upwards [V tendsto_add_atTop_nat 1 eventually (V
+      this.tendsto_pow_const_div_const_pow_of_one_lt «k» eventually <| ge_mem_nhds <|
+      by positivity : ∀ᶠ m : ℕ in atTop, m^«k» / r^m ≤ 1/r)] with n hn
+  have := div_le_iff₀ F hr0.pow_pos _ hn
+  rwa [pow_succ', ← mul_assoc, one_div, hr0.ne'.inv_mul_cancel₀, one_mul,
        ← Real.rpow_mul_natCast <| by norm_num] at this
 
 open Filter in
-theorem eventually_bits_types (I : Type) [Finite I] {ε } : OVal ε → tail n atTop bits (I → Fin
+theorem _root_.LT.lt.eventually_bits_types (I : Type) [Finite I] {ε } : OVal ε → tail n atTop bits
+    (I → Fin
     u n) ≤ ε*n :=
   by
   intro hε
   classical
   let := Fintype.ofFinite I
-  filter_upwards [eventually_poly_le _ hε] with n hn
+  filter_upwards [Nat.eventually_poly_le _ hε] with n hn
   rwa [bits_le_iff, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]

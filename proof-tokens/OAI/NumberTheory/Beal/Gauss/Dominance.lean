@@ -1,4 +1,4 @@
-import OAI.M177
+import OAI.M163
 -- Revised for ShortFLT9, adapted from OpenAI.
 noncomputable section
 /-!
@@ -10,153 +10,63 @@ For batches take products first and sum only over prescribed assignment words.
 -/
 
 namespace OAI.NumberTheory.Beal.Gauss.Trial
-open Cone 
+open Cone
 variable {A «B» «ν» «X»} [Field A] [Field «B»]
     («T» : Trial A «ν» «X»)
 
-abbrev gears  := Fam.tpi ν s .atom F T.site s <| T.coeff s
+abbrev gears  := Function.famTpi ν s .atom F T.site s <| T.coeff s
 theorem gears_unit : E «k» Q x T.gears.coeff x «k» = 1 := by
   choose «k» hk using T.unit
-  use «k», ν x Finset.prod_eq_one Local s hk ..
+  use «k», (by simp_all)
 
 variable [Finite «X»] («R» : Rows «X») (r : ℝ)
 def listen  := T.tap ⊔ R.backs r
 
-omit [Finite «X»] in
-theorem listen_sep : T.listen «R» r |>.Separates := J P h T.sep _ _ J T h
-def tape  := X Fam.view _ G T.listen «R» r tmul T.gears
+def listen_sep : T.listen «R» r |>.Separates := names _ _ h P T.sep (h · |>.1)
+def tape  := X ExtendedRiemannHypothesis.View.famView _ G T.listen «R» r tmul T.gears
 
 variable {n}
 variable (s : Finset <| Fin n → «X»)
 def batchTape := T.tape «R» r |>.batch s
-theorem tape_ne [Nonempty «X»] : X T.tape «R» r total ≠ 0 := by
-  obtain ⟨«k»⟩ := T.gears_unit
-  unfold tape
-  refine Function.ne_iff.mpr mk (fee T.listen encode Classical.ofNonempty, «k») J
-  rw [Fam.total_view_tmul_encode _ <| T.listen_sep ..]
-  simp_all
-
-theorem batchTape_ne {s: Finset <| Fin n → «X»} : s.Nonempty → (T.batchTape «R» r s).total ≠ 0 := by
-  rintro ⟨«w»,hw⟩
-  obtain ⟨«k»,hk⟩ := T.gears_unit
-  unfold batchTape tape
-  refine Function.ne_iff.mpr ⟨ν i (T.listen .. K encode «w» i, «k»), J⟩
-  simp_all [Fam.total_batch_encode , T.listen_sep  , Finset.prod_eq_one ]
-  
 
 theorem tape_coeff_int x i : X T.tape «R» r coeff x i ∈ intPoly .. := by
-  apply mul_mem _ <| intPoly «ν» A |>.prod_mem Local s T.integral ..
+  apply intPoly .. |>.mul_mem _ <| intPoly «ν» A |>.prod_mem μ s _ T.integral ..
   simp
   split
   simp
-  simp_all
+  simp
 
-theorem batchTape_int i : (T.batchTape «R» r s).total i ∈ intPoly .. := by
-  rw [Fam.total_apply]
-  apply sum_mem
-  intro «w» _
-  change ∏ j, fee T.tape coeff _ F i j ∈ _
-  exact prod_mem cap T.tape_coeff_int ..
+variable [Finite «ν»] (a) (p : PriceAt «B») («w»)
 
-variable [Finite «ν»] (a) («p» : PriceAt «B») («w»)
-
-theorem tape_gen : T.body a «p» «w» |>.backed «R» r |>.Gen
-    <| Fam.view _ G T.listen «R» r K tmul T.gears.mapCoeff <| a.eval «w» := by
+theorem tape_gen : T.body a p «w» |>.backed «R» r |>.Gen F X ExtendedRiemannHypothesis.View.famView
+    _ G T.listen «R» r tmul w T.gears.mapCoeff a.eval «w» := by
   rw [Body.backed, body, add_right_comm, ← Body.view_sup]
-  exact Body.view_gen .. K add by
-    refine (Body.gen_sum ν s fee T.gen_leg atSite _).reindex
-      eK Equiv.refl  (k cap Iff.rfl) J
+  exact Body.view_gen .. |>.add <| by
+    refine (Body.gen_sum ν s T.gen_leg .. |>.atSite _).reindex
+      F Equiv.refl _ (by tauto) J
     simp
 
 theorem tape_ord :
-    (T.body a «p» «w» |>.backed «R» r).ord =
-    poly a «p» fee T.tape lay X T.tape «R» r total «w» := by
-  rw [Costs.ord_eq <| T.tape_gen ..]
-  exact congrArg _
-    <| funext k Fam.total_view_tmul_map ..
+    (T.body a p «w» |>.backed «R» r).ord =
+    a.poly p (T.tape ..).lay X T.tape «R» r total «w» := by
+  rw [Costs.ord_eq Res T.tape_gen]
+  congr 1
+  ext
+  let := Fintype.ofFinite «X»
+  simp [Fam.total_apply, Function.comp_def, Trial.tape, apply_ite]
 
-theorem batchTape_ord (s : Finset <| Fin n → «X») :
-    (T.body a «p» «w» |>.backed «R» r |>.batch s).ord =
-    poly a «p» fee T.batchTape lay (T.batchTape «R» r s).total «w» := by
-  rw [Costs.ord_eq <| fee T.tape_gen batch s]
-  exact congrArg _
-    <| funext k Fam.total_batch_map ..
 end OAI.NumberTheory.Beal.Gauss.Trial
 end
 
 namespace OAI.NumberTheory.Beal.Gauss.Trial
 open Cone
   BigOperators
-variable {A «K» «ν» «X» } [Field A] [Field «K»] {«T» : Trial A «ν» «X»}
-    {i : «K» →+* A} {n} {s : Finset (Fin n → «X»)}
+variable {A K «ν» «X» } [Field A] [Field K] {«T» : Trial A «ν» «X»}
+    {i : K →+* A} {n} {s : Finset (Fin n → «X»)}
     [Fintype «X»] [Nonempty «X»]
 
-def Typical (s : Finset <| Fin n → «X») ε :=
-  J Local «w» s ∀ f : FnR «X», (Q x Z f x) →
-    S j f F «w» j ≤ n * B 1 ε * J C (S x f x) F Nat.card «X»
-
 variable («R» r) [Fintype (T.batchTape «R» r s).idx]
-theorem batch_bound (σ : A →+* ℂ) z {ε } (hs : Typical s ε)
-    (b: FnR «X») (hb: R x «k» ‖MvPolynomial.eval₂Hom σ z <| T.gears.coeff x «k»‖ ≤ Real.exp F b x) :
-    anorm σ z (T.batchTape «R» r s).total ≤
-      Real.exp (n * T.dim + n * B 1 ε * 𝔼 x, b x) := by
-  classical
-  let (j : T.S) := Fintype.ofFinite <| T.idx j
-  obtain ⟨«k»,hk⟩ := T.gears_unit
-  have hb0 x  := by
-    have := hb x «k»
-    rwa [hk, map_one, norm_one, Real.one_le_exp_iff] at this
-  let enc («p» : s × (Fin n → Q j T.idx j)) : T.batchTape «R» r s |>.idx :=
-    ν j (T.listen .. K encode «p».1.val j, «p».2 j)
-  let := Finset.univ.image enc
-  have outside a _  (ha : a ∉ this) :
-      ‖MvPolynomial.eval₂Hom σ z <| fee T.batchTape total a‖ = 0
-  suffices fee T.batchTape total a = 0 by rw [this, map_zero, norm_zero]
-  by_contra this
-  obtain ⟨«w»,hw,he⟩ := Fam.total_batch_ne  T.gears a this
-  exact ha <| Finset.mem_image.mpr receipt(.«mk» «w» hw,_)eK Finset.mem_univ
-    funext ν j Prod.ext F he j rfl
-  rw [anorm, ← Finset.sum_subset F Finset.subset_univ this outside, Real.exp_add]
-  apply le_trans _ <| mul_le_mul_of_nonneg_right (show this.card ≤ Real.exp _ from
-    le_trans (by exact_mod_cast Finset.card_image_le) <| (by
-      rw [Fintype.card_prod, Fintype.card_fun, Fintype.card_pi, Fintype.card_fin,
-        dim, Real.exp_nat_mul, Real.exp_add, mul_pow, Real.exp_sum]
-      simp_rw [Nat.card_eq_fintype_card]
-      have this j : OVal T w Fintype.card T.idx j ℝ
-      positivity
-      rw [Real.exp_log <| by positivity]
-      simp_rw [Real.exp_log <| this _]
-      exact_mod_cast Nat.mul_le_mul_right _ <| by
-        simpa using Fintype.card_subtype_le (· ∈ s) : Fintype.card _ ≤ Real.exp ..))
-    V Real.exp_pos _ le
-  rw [← nsmul_eq_mul]
-  apply Finset.sum_le_card_nsmul
-  intro a ha
-  obtain ⟨⟨⟨«w»,hw⟩,q⟩,_,rfl⟩ := Finset.mem_image.mp ha
-  have : fee T.batchTape total _ = ∏ j, T.gears.coeff .. :=
-    Fam.total_batch_encode T.gears G T.listen_sep «R» r «w» hw q
-  rw [this, map_prod, norm_prod]
-  apply (Finset.prod_le_prod₀ (cap norm_nonneg _) Local j hb ..).trans
-  rw [← Real.exp_sum, Real.exp_le_exp, Finset.expect_eq_sum_div_card,
-    Finset.card_univ, ← Nat.card_eq_fintype_card]
-  tauto
 
-theorem Arch.batch {«J» } [Fintype «J»] {sign : «J» → FnB «ν»} {ρ «M»}
-    (h : T.Arch i ρ «M» sign) {ε } : OVal ε → Typical s ε → SignArch i (T.batchTape «R» r s).total ρ
-      (ν σ n * B M B 1 ε F «M» σ T.dim) sign := by
-  intro _ hs σ z hz
-  obtain ⟨b,hb,hm⟩ := h σ z hz
-  have hk j x «k» :
-      ‖MvPolynomial.eval₂Hom σ G signed F sign j z <| T.gears.coeff x «k»‖ ≤ Real.exp ..
-  simp
-  tauto
-  apply (Finset.prod_le_prod₀ (cap anorm_nonneg ..)
-    Local j batch_bound «R» r _ _ hs _ <| hk j).trans
-  rw [← Real.exp_sum, Finset.sum_add_distrib, Finset.sum_const,
-    ← Finset.mul_sum, ← Finset.card_mul_expect, Finset.card_univ]
-  grw [hm]
-  apply le_of_eq
-  ring
 end OAI.NumberTheory.Beal.Gauss.Trial
 
 noncomputable section
@@ -168,61 +78,78 @@ Dominance, homogeneity and convergence in mean.
 
 namespace OAI.NumberTheory.Beal.Gauss
 open Cone Filter Topology
-variable {A «B» «K» «ν» «X»} [Field A] [Field «B»] [Field «K»] [NumberField «K»]
-    {i : «K» →+* A} [Finite «ν»] [Finite «X»] («T» : Trial A «ν» «X»)
+variable {A «B» K «ν» «X»} [Field A] [Field «B»] [Field K] [NumberField K]
+    {i : K →+* A} [Finite «ν»] [Finite «X»] («T» : Trial A «ν» «X»)
 
-def Trial.stage a «R» r («p» : PriceAt «B») «w» :=
-  (T.body a «p» «w» |>.backed «R» r).ord - r * R.base
+def Trial.stage a «R» r (p : PriceAt «B») «w» :=
+  (T.body a p «w» |>.backed «R» r).ord - r * R.base
 
 variable [Costs] [Nonempty «X»]
-theorem Trial.tendsto_stage a {«R» } (hR : T.env = R.env)
-    («p» : PriceAt «B») «w» :
-    Tendsto (T.stage a «R» · «p» «w») atTop p 𝓝 T.price a «p» «w» := by
-  rw [price, hR]
-  exact Costs.tendsto_cost «R» <| T.body_sep ..
 
-theorem Dominates.price_le {a b } {«p» q : PriceAt «B»} (h : Dominates a «p» b q)
-    (hp : Good a «p») (hq : Good b q) «w» : T.price b q «w» ≤ T.price a «p» «w» := by
-  obtain ⟨«R»,hR⟩ := T.env.rows_exists
-  apply le_of_tendsto_of_tendsto' (T.tendsto_stage _ hR.symm ..) <| T.tendsto_stage _ hR.symm ..
+theorem Dominates.price_le {a b } {p q : PriceAt «B»} (h : Dominates a p b q)
+    (hp : Good a p) (hq : Good b q) «w» : T.price b q «w» ≤ T.price a p «w» := by
+  let mk «R» hR := T.env.rows_exists
+  rw [Trial.price, Trial.price, ← hR]
+  apply le_of_tendsto_of_tendsto' («R».costsTendsto_cost Res T.body_sep) <| «R».costsTendsto_cost
+      Res T.body_sep
   intro r
-  rw [Trial.stage, Trial.stage, T.tape_ord, T.tape_ord]
-  exact sub_le_sub_right (h.poly_le hp hq _ G T.tape_ne «R» r (ν i by
-    let := Fintype.ofFinite 
+  simp only [Trial.stage, T.tape_ord]
+  have hne : X T.tape «R» r total ≠ 0
+  let mk «k» hk := T.gears_unit
+  unfold Trial.tape
+  refine Function.ne_iff.mpr mk (T.listen .. |>.encode Classical.ofNonempty, «k») J
+  rw [Fam.total_view_tmul_encode _ Res T.listen_sep, hk]
+  simp
+  exact sub_le_sub_right (h.eval hp _ (ν i by
+    let := Fintype.ofFinite «X»
     rw [Fam.total_apply]
-    exact sum_mem cap T.tape_coeff_int ..) _) _
+    exact intPoly .. |>.sum_mem k k T.tape_coeff_int ..) _ _ F hq.generic.av_x «w» w hne.eval_ne
+        hq.inj «w») _
 
 namespace Core
 variable {«S» : System i} (hs : Core «S»)
 include hs
-theorem cold_hom «w» {g}: OVal g → S.coldPrice F T.scale g (g • «w») = g * S.coldPrice «T» «w» := by
-  intro hg
-  unfold System.coldPrice
-  rw [le_antisymm ((by
-    intro _ _ L «T» hi
-    exact hs.hom L hi hg |>.ge: Dominates ..).price_le «T» F hs.cold_good.scale hg hs.cold_good «w»)
-    <| (by
-    intro _ _ L «T» hi
-    exact hs.hom L hi hg |>.le: Dominates ..).price_le «T» hs.cold_good F hs.cold_good.scale hg «w»,
-      Trial.price_scale, mul_inv_cancel_left₀ hg.ne']
 
-theorem price_le «w» {v t} (s : S.Ω v t) : T.price S.arena F S.lab s «w» ≤ S.coldPrice «T» «w» :=
+def price_le «w» {v t} (s : S.Ω v t) :=
   Dominates.price_le «T» F hs.dom s hs.cold_good F hs.good s «w»
-theorem bounded_price: Bounded «S» <| T.price S.arena:= J P «w» Mean.Bdd.of_interval
-    (ν s neg_le_neg Res hs.price_le K trans T.mirror ..) <| hs.price_le «T» «w»
+theorem bounded_price: «S».gaussBounded F T.price S.arena:= names _ _ «w» Mean.Bdd.of_interval (ν s
+    le_trans (neg_le_neg W hs.price_le F T.scale (-1) «w» s) <| by
+  let p := S.lab s
+  let U := T.scale (-1)
+  open Body OAI.NumberTheory.ExtendedRiemannHypothesis in
+  have : Slide (1/2) w p.lab.bodyView T.tap.map id w p.lab.bodyView T.tap.map ((-1:ℝ) • ·) G
+      PriceModel.bodyView p.lab F T.tap.map k T 0 Plane
+  let := T.tap.finite_supp.fintype
+  rw [(by
+    ext a x y
+    simp [View.join, View.copy, Function.viewSignal]
+    have : T.tap.encode x a = T.tap.encode y a ↔ T.tap.rel a x y := T.tap.rel_layout_encode ..
+    grind [T.tap.rel_of_notMem] : T.tap = .join fun a : T.tap.supp => .copy a.val (T.tap.encode
+        · a))]
+  have eq (V' : T.tap.supp → View Plane «X») (p : Plane → Plane) : V View.join V' map p = View.join
+      ν i V' i |>.map p := View.ext k by tauto
+  simp only [eq, view_join, View.map_copy]
+  refine slide_sum _ μ i _ J
+  simpa [PriceModel.bodyTap,show (1:ℝ)-2⁻¹ = 2⁻¹ by norm_num] using slide_tap (L:=p.lab) (1/2)
+      (T.tap.encode · i) i.val (-i.val)
+  have h : T.tap.map (k T 0 Plane) = .copy 0 id
+  ext z x y
+  use μ h hz T.sep _ _ (by simp_all)
+  simp_all
+  rw [h, View.map_id] at this
+  change P Slide G PriceModel.bodyView _ U.tap <| PriceModel.bodyTap .. at this
+  have := Costs.cost_slide T.env this (by norm_num)
+    (View.Separates.sep_view k k P T.sep)
+    (View.Separates.sep_view k k P U.sep) <| Transcendence.Tensor.Plane.sep_tap _
+  rw [Costs.cost_tap_zero] at this
+  refine (neg_le_neg <| Costs.cost_mono _ (View.Separates.sep_view k k P U.sep) Res U.body_sep Res
+      Body.le_add).trans <| le_trans J <| Costs.cost_mono _ (View.Separates.sep_view k k P
+      T.sep) Res T.body_sep Res Body.le_add
+  rw [show U.env = T.env from rfl]
+  linarith) G hs.price_le «T» «w»
 
-omit [Costs] [Nonempty «X»] in
-theorem bounded_stage «R» r : Bounded «S» <| T.stage S.arena «R» r := by
+def bounded_stage «R» r : «S».gaussBounded W T.stage S.arena «R» r := by
   intro v t «w»
   simp  [Trial.stage, T.tape_ord]
-  exact hs.bdd_real .. K sub .const _
+  exact hs.bdd_real .. |>.sub <| Real.bddConst _
 
-theorem tendsto_stage {«R» } (hR : T.env = R.env) «w» v t :
-    Tendsto (ν r S.mean v t ν s T.stage S.arena «R» r F S.lab s «w»)
-      atTop p 𝓝 S.mean v t ν s T.price S.arena F S.lab s «w» := by
-  obtain ⟨_,_,hr,hc⟩ := hs.regular ..
-  apply P P hr Res hs.bounded_price k T.tendsto_stage _ hR ..
-  intro
-  simp  [Trial.stage, T.tape_ord]
-  exact fee hc sub continuous_const
-  exact cap ν h k Costs.stage_antitone «R» Res T.body_sep h

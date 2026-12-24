@@ -13,10 +13,11 @@ variable {ι} {«u» : Ultrafilter ι} (L : Series «u») {«X»} [Finite «X»]
   (A : Env «X»)
 
 /-- Joint reading of all taps. -/
-def read : TapList «X» → Read L k A := ν t (t.map ν b Read.tap F up b.h k b.f).sup
+def read (t : TapList «X») : Read L k A :=
+  (t.map ν b b.h.coneUp.readTap k b.f).sup
 @[simp] theorem read_zero : (0 : TapList «X»).read L A = ⊥ := rfl
 @[simp] theorem read_ask {Y } (f : «X» → Y) h :
-    read L A G ask f h = Read.tap F up h k f := by simp [read, ask]
+    read L A F f.tapListAsk h = h.coneUp.readTap k f := by simp [read, Function.tapListAsk]
 @[simp] theorem read_add (s t : TapList «X») :
     (s + t).read .. = s.read .. ⊔ t.read L A := by simp [read]
 end OAI.NumberTheory.Beal.WindowPrice.TapList
@@ -24,9 +25,9 @@ end OAI.NumberTheory.Beal.WindowPrice.TapList
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 open Cone  OAI.NumberTheory.Transcendence.Arith
   Classical
-variable {«K»} [NFld «K»] {«X»} [Finite «X»] [Nonempty «X»] {A : Env «X»}
-  {«J» D N} («P» : Mux «K» A «J» D N)
-  {v : FinPlace «K»} {κ} (L : ScaledModel v κ) (δ : D → ℝ)
+variable {K} [Field K] [NumberField K] {«X»} [Finite «X»] [Nonempty «X»] {A : Env «X»}
+  {«J» D N} («P» : Mux K A «J» D N)
+  {v : FinPlace K} {κ} (L : ScaledModel v κ) (δ : D → ℝ)
 
 /-- One requested window within the protocol. The shift `δ` is added to
 the slope (determined by denominator, place and temperature). -/

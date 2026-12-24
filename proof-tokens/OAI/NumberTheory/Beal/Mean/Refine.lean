@@ -6,91 +6,74 @@ section
 variable {«X»}
 /-- A mean can satisfy any additive family of bounded-cost inequalities
 which is weakly feasible one inequality at a time. -/
-theorem solve («S»: Set _): 0 ∈ «S» → (J Local f «S» J Local g «S» ∃ h ∈ «S»,Q x h x ≤ f x
+theorem _root_.Set.meanSolve («S»: Set _): 0 ∈ «S» → (Local f «S» Local g «S» ∃ h ∈ «S»,Q x h x ≤ f
+    x
     + g x) →
-    (J Local f «S» ∀ ε: ℝ,OVal ε → E x Z f x + ε) → (J Local f «S» Bdd f) →
-        ∃ m: Mean «X»,J Local f «S» Z m f :=
+    (Local f «S» ∀ ε: ℝ,OVal ε → E x Z f x + ε) → (Local f «S» Bdd f) →
+        ∃ m: Mean «X»,Local f «S» Z m f :=
   by
   intro hz ha hw hb
-  obtain ⟨x, -⟩ := hw 0 hz 1 zero_lt_one
-  let : Submodule ℝ (FnR «X») := {
-    carrier := {f | Bdd f}
-    zero_mem' := Bdd.const _
-    add_mem' := Bdd.add
-    smul_mem' := names c _ h Bdd.smul h c
-  }
+  let mk x _ := hw _ hz _ one_pos
+  let : Submodule ℝ <| «X» → ℝ := ⟨⟨⟨{f | Bdd f}, Bdd.add⟩, Real.bddConst _⟩, names c _ h h.smul c⟩
   let «C» : PointedCone ℝ this := {
     carrier := {g | ∃ d : ℝ, ∀ t : ℝ, Z t → ∃ f ∈ «S», Q y f y ≤ t * g.val y + d}
-    zero_mem' := mk 0 cap receipt 0 hz by simp
+    zero_mem' := mk 0 k k receipt 0 hz by simp
     add_mem' := by
-      rintro a b ⟨d,hd⟩ ⟨e,he⟩
+      intro a b ⟨d, hd⟩ mk e he
       refine mk B d e μ t ht J
-      obtain ⟨f,hf,hfa⟩ := hd t ht
-      obtain ⟨g,hg,hgb⟩ := he t ht
-      obtain ⟨h,hh,hhh⟩ := ha f hf g hg
-      refine receipt h hh ν y hhh y |>.trans J
-      change _ ≤ t * (a.val y + b.val y) + _
-      linarith  [hfa y, hgb y]
+      let receipt f hf hfa := hd t ht
+      let receipt g hg hgb := he t ht
+      let receipt h hh hhh := ha f hf g hg
+      refine receipt h hh ν y V hhh y trans J
+      simp
+      linarith [hfa y, hgb y]
     smul_mem' := by
-      rintro ⟨r,hr⟩ g ⟨d,hd⟩
+      intro ⟨r, hr⟩ g mk d hd
       refine mk d μ t ht J
-      obtain ⟨f,hf,hfg⟩ := hd M t r <| mul_nonneg ht hr
-      refine receipt f hf ν y J
-      change _ ≤ t * M r F g.val y + _
-      grind only
+      simpa [mul_assoc] using hd M t r F ht.mul_nonneg hr
   }
   have : ∀ g : this, (Q y Z g.val y) → g ∈ «C» :=
-      μ g hg mk 0 μ t ht receipt 0 hz ν y add_nonneg G mul_nonneg ht F hg y le_rfl
-  obtain ⟨L, hL, hC⟩ := riesz_extension «C» ⟨{
+      μ g hg mk 0 μ t ht receipt 0 hz ν y add_nonneg w ht.mul_nonneg hg y le_rfl
+  let receipt L hL hC := riesz_extension «C» ⟨{
         carrier := {g | Q y g.val y = g.val x}
         zero_mem' := k rfl
-        add_mem' := names h1 h2 y congrArg₂ (·+·) F h1 y F h2 y
-        smul_mem' := fun c _ h y => congrArg (c * ·) F h y
+        add_mem' := by simp; grind only
+        smul_mem' := by simp; grind only
       },
-    {
-        toFun := ν g g.val.val x
-        map_add' := cap rfl
-        map_smul' := cap rfl
-      }⟩ (by
+    ⟨⟨ν g g.val.val x, k k rfl⟩, k k rfl⟩⟩ (by
     rintro ⟨g,hg⟩ ⟨d,hd⟩
     change Z g.val x
     by_contra! h
-    obtain ⟨t, ht⟩ := exists_nat_gt J C u d (-g.val x)
-    obtain ⟨f,hf,hfg⟩ := hd t eK Nat.cast_nonneg 
-    obtain ⟨y,hy⟩ := hw f hf 1 zero_lt_one
+    let mk t ht := exists_nat_gt cap u d (-g.val x)
+    let receipt f hf hfg := hd t t.cast_nonneg
+    let mk y hy := hw f hf _ one_pos
     specialize hfg y
     rw [hg y] at hfg
-    rw [div_lt_iff₀ (by simpa using h)] at ht
-    linarith  [ ht]) (by
+    rw [div_lt_iff₀ F neg_pos.mpr h] at ht
+    linarith) <| by
     intro g
-    obtain ⟨d,h⟩ := g.prop
-    refine ⟨mk ⟨k d,Bdd.const d⟩ k rfl,this _ ν y J⟩
-    exact neg_le_iff_add_nonneg.mp <| V neg_le_abs F g.val y trans F h y)
-  obtain ⟨«M»,hM⟩ := L.exists_extend
-  have eM g  : «M» g.val = L g := DFunLike.congr_fun hM g
-  refine mk {
-      toLinearMap := «M»
-      const' := ν c V eM _ trans (hL mk ⟨k c,Bdd.const c⟩ k rfl)
-      nonneg' := names hg _ hd X hC _ G this ⟨_, Bdd.of_interval hg hd⟩ hg trans V eM _ ge
-    } μ f hf J
-  refine hC _ J |>.trans (eM mk f hb f hf).ge
-  have pow (n : ℕ) : ∃ g ∈ «S», Q y g y ≤ n * f y := by
-    induction n with
-    | zero => exact receipt 0 hz by simp
-    | succ n ih =>
-      obtain ⟨g,hg,h⟩ := ih
-      obtain ⟨g',hg',h'⟩ := ha g hg f hf
-      refine receipt g' hg' ν y h' y |>.trans J
-      simpa only [Nat.cast_succ, add_mul, one_mul] using add_le_add_left F h y _
-  obtain ⟨d, hd⟩ := hb f hf
+    let mk d h := g.prop
+    exact ⟨mk ⟨d,d.bddConst⟩ k rfl, this _ ν y neg_le_iff_add_nonneg'.mp w abs_le.mp h y⟩
+  let mk «M» hM := L.exists_extend
+  have eM := DFunLike.congr_fun hM
+  refine mk ⟨«M», ν c eM _ R hL mk ⟨c,c.bddConst⟩ k rfl,
+      names hg _ hd X hC _ G this ⟨_, Bdd.of_interval hg hd⟩ hg trans V eM _ ge⟩ μ f hf J
+  refine hC _ J R (eM mk f hb f hf).ge
+  have pow (n : ℕ) : ∃ g ∈ «S», Q y g y ≤ n * f y
+  induction n
+  exact receipt _ hz by simp
+  rename_i ih
+  let receipt g hg h := ih
+  let receipt g' hg' h' := ha g hg f hf
+  refine receipt g' hg' ν y V h' y trans J
+  push_cast
+  linarith [h y]
+  let mk d hd := hb f hf
   refine mk d μ t ht J
-  obtain ⟨g,hg,h⟩ := pow ⌊t⌋₊
+  let receipt g hg h := pow ⌊t⌋₊
   refine receipt g hg ν y h y |>.trans J
-  have :=
-    mul_le_mul_of_nonneg_left w V neg_le_abs _ trans hd y
-        w sub_nonneg.mpr Nat.floor_le ht K trans mul_le_of_le_one_left w V abs_nonneg _ trans hd y
-        <| by linarith  [Nat.lt_floor_add_one t]
-  linarith
+  have := w abs_le.mp hd y
+  nlinarith [ht.floor_le, Nat.lt_floor_add_one t]
 end
 
 open Filter Topology
@@ -104,191 +87,189 @@ convergence step with rear prices.
 variable {«X»} [TopologicalSpace «X»]
 def Regular (m : Mean «X») :=
   ∀ g : ℝ → «X» → ℝ, (Q t Continuous <| g t) → Antitone g →
-    J Q f Bdd  (Q x Tendsto J F g x atTop p 𝓝 f x) →
-    Tendsto J W m g atTop w 𝓝 m f
+    Q f Bdd f → (Q x atTop.Tendsto (g · x) w 𝓝 f x) →
+    atTop.Tendsto (m ∘ g) w 𝓝 m f
 
 variable [CompactSpace «X»]
-theorem bdd_of_continuous {f : «X» → ℝ} : Continuous f → Bdd f := by
+theorem _root_.Continuous.bdd_of_continuous {f : «X» → ℝ} : Continuous f → Bdd f := by
   intro hf
-  obtain ⟨c⟩ := isCompact_range hf.abs |>.bddAbove
+  let mk c hc := isCompact_range hf.abs |>.bddAbove
   use c, by
     tauto
 
 theorem exists_regular (m : Mean «X») :
-    ∃ n : Mean «X», n.Regular ∧ J Q f Continuous  n f = m f := by
+    ∃ n : Mean «X», n.Regular ∧ Q f Continuous f → n f = m f := by
   let  :=
     {f | Bdd f ∧ ∃ g : ℝ → «X» → ℝ, (Q t Continuous <| g t) ∧ Antitone g ∧
-      (Q x Tendsto J F g x atTop p 𝓝 f x) ∧ Q t Z m F g t}
+      (Q x atTop.Tendsto (g · x) w 𝓝 f x) ∧ Q t Z m F g t}
   have single f hf (h : Z m f) : f ∈ this :=
-    ⟨bdd_of_continuous hf, Function.const _ f, by grind, antitone_const,
+    ⟨Continuous.bdd_of_continuous hf, Function.const _ f, by grind, antitone_const,
       by simp, by grind⟩
-  obtain ⟨n,hn⟩ := solve this (single 0 continuous_const <| by simp)
-    (fun _ h _ h' => receipt _ ((by
-    rintro f ⟨b,g,c,a,l,h⟩ f' ⟨b',g',c',a',l',h'⟩
-    use b.add b', g + g', ν t c t K add c' t, cap μ le x add_le_add G a le x <| a' le
-      x, ν x l x K add l' x
-    simp; grind : J Local f this J Local g this f + g ∈ this) _ h _ h') by simp) (by
+  let mk n hn := this.meanSolve W single 0 continuous_const (by simp) (fun _ h _ h' => receipt _
+      ((by
+    intro f ⟨b, g, c, a, l, h⟩ f' receipt b' g' mk c' receipt a' l' h'
+    use b.add b', g + g', ν t c t |>.add <| c' t, k k μ le x add_le_add G a le x <| a' le
+      x, ν x l x |>.add <| l' x
+    simp
+    grind : Local f this Local g this f + g ∈ this) _ h _ h') by simp) (by
     rintro f ⟨-,g,c,a,l,h⟩ ε hε
     let A t := {x | -ε ≤ g t x}
     have cl t : IsClosed <| A t := isClosed_le continuous_const <| c t
-    have mono {s t} hst : A t ⊆ A s := μ x hx le_trans hx <| a hst x
+    have mono {s t} hst : A t ⊆ A s := μ x hx hx.le_trans G a hst x
     have ne t : A t |>.Nonempty
     by_contra hempty
-    have := m.le_const w bdd_of_continuous c t
-      ν x le_of_not_ge (hempty mk x ·)
+    have := m.le_const V c t bdd_of_continuous
+      ν x le_of_not_ge (by tauto)
     grind
-    obtain ⟨x,hx⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed A
-      (μ s t ⟨max s t, mono <| by simp, mono <| by simp⟩)
+    let mk x hx := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed A
+      (Antitone.directed_ge @mono)
       ne (ν t cl t |>.isCompact) cl
     use x, neg_le_iff_add_nonneg.mp <| ge_of_tendsto' F l x <| Set.mem_iInter.mp hx) μ _ h h.1
   have ge f (c : Continuous f) : m f ≤ n f
   have := hn _ <| single _ (c.sub <| continuous_const (y := m f)) <| by simp
   simp_all
-  have eq f (c : Continuous f)  :=
-    le_antisymm (by simpa   using ge _ c.neg) <| by grind
+  have eq f (c : Continuous f) := le_antisymm (by simpa using ge _ c.neg) G ge f c
   refine receipt n J eq
   intro g c a f b l
-  have bg t := bdd_of_continuous <| c t
+  have bg t := V c t bdd_of_continuous
   rw [tendsto_order]
   constructor
   intro _ h
   refine Eventually.of_forall ν t h.trans_le <| n.mono b F bg t ν x J
-  exact le_of_tendsto F l x <| eventually_ge_atTop t |>.mono μ _ ht a ht x
+  exact le_of_tendsto F l x <| eventually_ge_atTop t |>.mono (by tauto)
   · intro r hr
-    obtain ⟨t,ht⟩ : E t n F g t < r := by
+    let mk t ht : E t n F g t < r := by
       by_contra! h
       apply hr.not_ge
-      simpa  using hn _ ⟨b.sub <| .const _, μ t x g t x - r, by fun_prop,
-          cap μ le x sub_le_sub_right G a le x _, ν x l x |>.sub_const r,
+      simpa  using hn _ ⟨b.sub <| Real.bddConst _, μ t x g t x - r, by fun_prop,
+          k k μ le x sub_le_sub_right G a le x _, ν x l x |>.sub_const r,
           by
             intro t
-            rw [m.sub,m.const]; grind⟩
-    exact eventually_ge_atTop t |>.mono μ s hs lt_of_le_of_lt W n.mono F bg s F bg t F a hs ht
+            rw [m.sub,m.const]
+            grind⟩
+    exact V eventually_ge_atTop t mono μ s hs ht.lt_of_le_of_lt W n.mono F bg s F bg t F a hs
 variable {I : Type} (U : Ultrafilter I) {«X» : I → Type}
-abbrev Space («B» : J Q i «X»  ℝ) := {x : Q i «X» i // E c tail i U «B» i F x i ≤ c}
-theorem barrier (m: Q i Mean <| «X» i) «B»: (Q i Bdd <| «B» i) →
-    (R i x Z «B» i x) →
-    Tendsto (ν i m i <| «B» i) U F 𝓝 0 → ∃ «M» : Mean <| Space U «B»,
-      ∀ f : J Q i «X» ℝ, (Q i Bdd F f i) → (R i x Z f i x) →
-      ∀ g : Space U «B» → ℝ, Bdd g →
-      (Q z ∀ ε : ℝ, OVal ε → tail i U g z ≤ f i F z.val i + ε) →
-      ∀ ε : ℝ, OVal ε → tail i U «M» g ≤ m i F f i + ε := by
-  intro hb hn h0
-  let «S» : Set (Space U «B» → ℝ) :=
-    {h | Bdd h ∧ ∃ (f : J Q i «X» ℝ) (c : ℝ),
-      (Q i Bdd F f i) ∧ (R i x Z f i x) ∧
-      (tail i U m i F f i ≤ c) ∧
-      Q z tail i U c ≤ h z + f i F z.val i}
-  have : J Local h «S» J Local h' «S» h + h' ∈ «S» := by
-    rintro h ⟨bh,f,c,b,n,l,r⟩ h' ⟨bh',f',c',b',n',l',r'⟩
-    refine ⟨bh.add bh', ν i f i + f' i, c+c', ν i V b i add F b' i,
-      μ i x add_nonneg G n i x G n' i x, J, J⟩
-    · filter_upwards [l,l'] with i hi hi'
-      simpa  using add_le_add hi hi'
-    · intro z
-      filter_upwards [r z, r' z] with i hi hi'
-      exact X add_le_add hi hi' trans fee add_add_add_comm le
-  obtain ⟨«M»,hM⟩ := solve «S» (by
-    refine ⟨Bdd.const _, ν i 0, 0, ν i Bdd.const _, μ i x le_rfl, J, J⟩
-    · exact Eventually.of_forall ν i map_zero _ |>.le
-    · simp) (fun _ h _ h' => receipt _ (this _ h _ h') k le_rfl) (by
-    rintro h ⟨-,f,c,b,n,l,r⟩ ε hε
-    have pick i : E x f i x + «B» i x < m i F f i + m i F «B» i + ε/2 := by
-      by_contra! h
-      have := m i |>.const_le F V b i add F hb i h
-      rw [map_add] at this
-      linarith 
-    choose x hx using pick
-    have bd : tail i U f i F x i + «B» i F x i ≤ c+ε := by
-      filter_upwards [l, h0.eventually w ge_mem_nhds half_pos hε] with i hi hb
-      linarith  [hx i, hi]
-    let : Space U «B» := receipt x B c ε bd.mono ν i V le_add_of_nonneg_left G n i _ trans
-    obtain ⟨i,hi,ri⟩ := bd.and F r this |>.exists
-    grind) μ _ h h.1
-  refine mk «M» fun f b n g bg r ε hε => J
-  by_contra h
-  have := not_eventually.mp h
-  have := hM _ (by
-    refine ⟨Bdd.const _ |>.sub bg, f, «M» g - ε, b, n,
-        V Ultrafilter.frequently_iff_eventually.mp this mono μ i hi le_sub_iff_add_le.mpr V
-            not_le.mp hi le,ν this J⟩
-    filter_upwards [r this _ F half_pos hε] with i hi
-    linarith : (C F «M» g J C ε 2 - g ·) ∈ «S»)
-  rw [M.sub, M.const] at this
-  linarith
+abbrev _root_.Ultrafilter.meanSpace («B» : Q i «X» i → ℝ) := {x : Q i «X» i // E c tail i U «B» i F
+    x i ≤ c}
 
 variable {«J» «P» : Type} {Y : «P» → «J» → Type}
 /-- A refinement of the index filter, sample sequences and means for a family of
 mean spaces at each index. -/
-structure Refinement «F» (m : R «p» j Mean _) where
+structure Refinement «F» (m : Q p Q j Mean _) where
   I : Type
   U : Ultrafilter I
   index : I → «J»
   tendsto : Tendsto index U «F»
   «Z» : «P» → Type
-  pr : ∀ {«p»}, «Z» «p» → Q i Y «p» <| index i
-  mean : Q «p» Mean _
-  calm {«p»} z (f : Q j Y «p» j → ℝ)
-      (hb : Q j Bdd <| f j) (hn : R j y Z f j y) (h : Tendsto (ν j m «p» j <| f j) «F» <| 𝓝 0)
+  pr : ∀ {p}, «Z» p → Q i Y p <| index i
+  mean : Q p Mean _
+  calm {p} z (f : Q j Y p j → ℝ)
+      (hb : Q j Bdd <| f j) (hn : Q j Q y Z f j y) (h : «F».Tendsto (ν j m p j <| f j) F 𝓝 0)
         :
     Tendsto (f _ <| pr z ·) U <| 𝓝 0
-  fatou {«p»} (f : Q i Y .. → ℝ)
-      (hb : Q i Bdd <| f i) (hn : R i y Z f i y) g : Bdd g → (Q z Q ε OVal ε →
-          tail i U g z ≤ f i G pr z i + ε) → Q ε OVal ε → tail i U mean «p» g ≤ m «p» _ F f i + ε
+  fatou {p} (f : Q i Y .. → ℝ)
+      (hb : Q i Bdd <| f i) (hn : Q i Q y Z f i y) g : Bdd g → (Q z Q ε OVal ε →
+          tail i U g z ≤ f i G pr z i + ε) → Q ε OVal ε → tail i U mean p g ≤ m p _ F f i + ε
 
 variable («F» : Filter «J»)
 theorem curry_neBot («G» : Filter «P») [F.NeBot] [G.NeBot] :
     F.curry «G» |>.NeBot := by
   apply Filter.neBot_iff.mpr
   intro h
-  obtain ⟨_,he⟩ := eventually_curry_iff.mp (by rw [h]; simp : tail _ F F.curry «G» False) |>.exists
+  let mk _ he := eventually_curry_iff.mp (by simp_all : tail _ F F.curry «G» False) |>.exists
   obtain ⟨⟩ := he.exists
   assumption
 
-theorem exists_refinement (m : R «p» j Mean <| Y «p» j) [F.NeBot] :
+-- 19
+-- 19
+theorem _root_.Filter.exists_refinement (m : Q p Q j Mean <| Y p j) [F.NeBot] :
     Nonempty <| Refinement «F» m := by
   classical
-  let «Q» «p» := {f : Q j Y .. → ℝ //
-    (Q j Bdd <| f j) ∧ (R j y Z f j y) ∧ Tendsto (ν j m «p» j <| f j) «F» F 𝓝 0}
-  have qne «p» : Nonempty <| «Q» «p»
-  use ν j 0, ν j Bdd.const _
+  let «Q» p := {f : Q j Y .. → ℝ //
+    (Q j Bdd <| f j) ∧ (Q j Q y Z f j y) ∧ «F».Tendsto (ν j m p j <| f j) F 𝓝 0}
+  have qne p : Nonempty <| «Q» p
+  use ν j 0, ν j Real.bddConst _
   simp
-  have qdir «p» : IsDirectedOrder <| «Q» «p»
+  have qdir p : IsDirectedOrder <| «Q» p
   constructor
-  rintro ⟨f,b,n,h⟩ ⟨g,c,n',«k»⟩
-  use ⟨_, ν j b j K add c j,
-    μ j y add_nonneg Res n <| n' ..,J⟩,μ j y le_add_of_nonneg_right
-        <| n' ..,μ j y le_add_of_nonneg_left <| n ..
+  intro ⟨f, b, n, h⟩ mk g receipt c n' «k»
+  use ⟨_, ν j b j |>.add <| c j,
+    μ j y add_nonneg Res n Res n',J⟩, μ j y le_add_of_nonneg_right Res n', μ j y
+        le_add_of_nonneg_left Res n
   simpa   using h.add «k»
-  have : IsDirectedOrder <| Q «p» «Q» «p»
+  have : IsDirectedOrder Q p «Q» p
   constructor
   intro x y
   choose z hx hy using (exists_ge_ge _ <| y ·)
   use z, hx, hy
-  let I := (Q «p» «Q» «p») × «J»
+  let I := (Q p «Q» p) × «J»
   let «G» : Filter I := atTop.curry «F»
   have : G.NeBot := curry_neBot ..
   let U := Ultrafilter.of «G»
   have : U ≤ «G» := Ultrafilter.of_le _
-  let «B» «p» (i : I) := i.1 «p» |>.val i.2
-  have hB «p» : Tendsto (m «p» _ <| «B» «p» ·) U <| 𝓝 0
-  exact μ s hs this p mem_curry_iff.mpr Eventually.of_forall ν q (q «p»).property.2.2 hs
-  choose «M» hM using ν «p» barrier U _ _
-    (ν i (i.1 «p»).property.1 i.2) (ν i (i.1 «p»).property.2.1 i.2) <| hB «p»
-  refine .intro ⟨I,U, Prod.snd, tendsto_snd.mono_left <| this.trans curry_le_prod, _, _, «M», J,
-      hM _⟩
-  rintro «p» ⟨z,c,hc⟩ f b n h
-  refine tendsto_order.2 ⟨μ _ hn Eventually.of_forall ν i lt_of_lt_of_le hn <| n .., J⟩
+  let «B» p (i : I) := i.1 p |>.val i.2
+  have hB p : Tendsto (m p _ <| «B» p ·) U <| 𝓝 0
+  exact μ s hs this w mem_curry_iff.mpr Eventually.of_forall ν q (q p).property.2.2 hs
+  let Y₀ p := U.meanSpace F «B» p
+  let R₀ p : Set <| Y₀ p → ℝ :=
+      {h | Bdd h ∧ ∃ (f : Q i Y p i.2 → ℝ) (c : ℝ),
+        (Q i Bdd F f i) ∧ (Q i Q x Z f i x) ∧
+        (tail i U m p i.2 F f i ≤ c) ∧
+        Q z tail i U c ≤ h z + f i F z.val i}
+  have aux p : ∃ «M» : Mean F Y₀ p, Local h (R₀ p) Z «M» h := by
+    apply (R₀ p).meanSolve
+    refine ⟨Real.bddConst _, ν i 0, 0, ν i Real.bddConst _, μ i x le_rfl, J, J⟩
+    simp
+    simp
+    intro h ⟨bh, f, c, b, n, l, r⟩ h' receipt bh' f' receipt c' b' receipt n' l' r'
+    refine receipt (h+h') J k le_rfl
+    refine ⟨bh.add bh', ν i f i + f' i, c+c', ν i V b i add F b' i,
+      μ i x add_nonneg G n i x G n' i x, J, J⟩
+    filter_upwards [l,l'] with i hi hi'
+    simpa using hi.add_le_add hi'
+    intro z
+    filter_upwards [r z, r' z] with i hi hi'
+    exact hi.add_le_add hi' R add_add_add_comm ..
+    rintro h ⟨-,f,c,b,n,l,r⟩ ε hε
+    have pick i : E x f i x + «B» p i x < m p i.2 F f i + m p i.2 F («B» p) i + ε/2 := by
+      by_contra! h
+      have := X m p i.2 const_le w V b i add (i.1 p).property.1 i.2 h
+      rw [map_add] at this
+      linarith
+    choose x hx using pick
+    have bd : tail i U f i F x i + «B» p i F x i ≤ c+ε := by
+      filter_upwards [l, (hB p).eventually hε.half_pos.ge_mem_nhds] with i hi hb
+      linarith [hx i]
+    let : Y₀ p := receipt x B c ε bd.mono ν i V le_add_of_nonneg_left G n i _ trans
+    let receipt i hi ri := bd.and F r this |>.exists
+    grind
+    exact μ _ h h.1
+  choose «M» hM using aux
+  refine .intro ⟨I,U, Prod.snd, tendsto_snd.mono_left <| this.trans curry_le_prod, _, Subtype.val,
+      «M», J,
+      J⟩
+  rintro p ⟨z,c,hc⟩ f b n h
+  refine tendsto_order.2 ⟨μ _ hn Eventually.of_forall ν i hn.lt_of_lt_of_le Res n, J⟩
   intro ε hε
-  obtain ⟨a,ha,hac⟩ : J E a c < a * ε
-  obtain ⟨a,ha⟩ := exists_gt <| max 0 <| c/ε
-  use a, max_lt_iff.mp ha |>.1, div_lt_iff₀ hε |>.mp J receipt max_lt_iff.mp ha
-  let g : «Q» «p»
-  use (a • f ·), ν j b j |>.smul a, μ j y mul_nonneg ha.le <| n ..
+  let mk a hmax := exists_gt <| max 0 <| c/ε
+  let mk ha hac := max_lt_iff.mp hmax
+  let g : «Q» p
+  use (a • f ·), ν j b j |>.smul a, μ j y ha.le.mul_nonneg Res n
   simpa   using h.const_mul a
-  let q := Function.update eK Classical.arbitrary «p» g
-  filter_upwards [tendsto_fst.mono_left F this.trans curry_le_prod K eventually
+  let q := Function.update F Classical.arbitrary _ p g
+  filter_upwards [V tendsto_fst.mono_left F this.trans curry_le_prod eventually <|
     eventually_ge_atTop q, hc] with i hi he
-  have := hi «p»
-  rw [show q «p» = g from Function.update_self ..] at this
-  exact lt_of_mul_lt_mul_left (fee this trans he |>.trans_lt hac) ha.le
+  have := hi p
+  rw [show q p = g from Function.update_self ..] at this
+  exact ha.le.lt_of_mul_lt_mul_left <| this .. |>.trans he |>.trans_lt F hε.div_lt_iff₀.mp hac
+  intro p f b n g bg r ε hε
+  by_contra h
+  have := hM p _ (by
+    refine ⟨Real.bddConst _ |>.sub bg, f, «M» p g - ε, b, n,
+        V Ultrafilter.frequently_iff_eventually.mp F not_eventually.mp h mono μ i hi
+            le_sub_iff_add_le.mpr F
+            not_le.mp hi, ν this J⟩
+    filter_upwards [r this _ hε.half_pos] with i hi
+    linarith : (C G «M» p g cap ε 2 - g ·) ∈ R₀ p)
+  rw [Mean.sub, Mean.const] at this
+  linarith

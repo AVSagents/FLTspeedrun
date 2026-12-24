@@ -1,258 +1,501 @@
-import OAI.NumberTheory.Beal.Packet.Laws
-import OAI.NumberTheory.Beal.PowerPrice.Loss
-import OAI.NumberTheory.Beal.Sensor.Bracket
-import OAI.NumberTheory.Beal.WeightedSum
-import OAI.NumberTheory.Beal.WindowProtocol.Fee
--- From OAI/NumberTheory/Beal/WindowProtocol/Balance.lean:
+import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
+import OAI.NumberTheory.Transcendence.Arith.Place.Product
+import OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.Signs
+import OAI.NumberTheory.Transcendence.Schanuel.TensorPrice.Basic
+-- From OAI/NumberTheory/Transcendence/Schanuel/TensorHeight/Local.lean:
 -- Revised for ShortFLT9, adapted from OpenAI.
--- From OAI/NumberTheory/Beal/WindowProtocol/Transmit.lean:
+/-!
+# Local and global estimates
+
+Fix any finite set of finite places. At those places we bound each entry,
+and at the infinite places we bound the Frobenius norm. Each place can use
+its own expansion of the tensor. We combine their log bounds in bits with
+the same weights as in the product formula.
+
+The final test pairing is integral, so its log absolute value is nonpositive
+at every omitted place. A strictly negative combined bound on the selected
+places therefore forces that pairing to vanish.
+-/
+-- From OAI/NumberTheory/Transcendence/Schanuel/TensorHeight/Span.lean:
 -- Revised for ShortFLT9, adapted from OpenAI.
+/-!
+# Local expansions and bounds on the span of tensors
+-/
+-- From OAI/NumberTheory/Transcendence/Schanuel/TensorHeight/Powers.lean:
+-- Revised for ShortFLT9, adapted from OpenAI.
+/-!
+# Span bounds for restrictions of tensor powers
+-/
 noncomputable section
-namespace OAI.NumberTheory.Beal.WindowPrice.Mux
-open Cone Sensor Real Finset OAI.NumberTheory.Transcendence.Arith BigOperators
+namespace OAI.NumberTheory.Transcendence.Schanuel.TensorHeight
+open Tensor Arith NumberField OAI.NumberTheory.ExtendedRiemannHypothesis.Price Classical
 section
 
-variable {«K» «X» «J» D } [NFld «K»]
-  {A : Env «X»} {N} («P» : Mux «K» A «J» D N)
-/-! ## Bounding the root mean square of the slot noise -/
+/-- The finite places under consideration for the current height estimate. -/
+class Places (K : Type) [Field K] [NumberField K] where
+  selected : Finset <| FinPlace K
+
+abbrev LocalIndex K [Field K] [NumberField K] [p : Places K] :=
+  ↥p.selected ⊕ InfinitePlace K
+variable {K} [Field K] [NumberField K] [p : Places K]
+def _root_.OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.LocalIndex.tensorHeightPlace :
+    LocalIndex K → Place K := Sum.elim (·.val.place) Place.inf
+variable («u» : LocalIndex K → ℝ)
+
+/-- Weighted mean on the selected places. -/
+def _root_.Function.tensorHeightTax :=
+  (S t t.tensorHeightPlace.weight * «u» t) / ∑ t : LocalIndex K, t.tensorHeightPlace.weight
+
+theorem _root_.Real.tax_const x : Function.tensorHeightTax (K:=K) (k x) = x := by
+  rw [Function.tensorHeightTax, ← Finset.sum_mul, mul_comm, mul_div_cancel_right₀ _
+      (Finset.univ_nonempty.sum_pos μ t _ t.tensorHeightPlace.weight_pos).ne']
+
+theorem tax_add («u» v : LocalIndex K → ℝ) : Function.tensorHeightTax (ν t «u» t + v t) =
+    «u».tensorHeightTax + v.tensorHeightTax := by
+  simp only [Function.tensorHeightTax, mul_add, Finset.sum_add_distrib, add_div]
+
+theorem _root_.Function.tax_neg_iff : «u».tensorHeightTax < 0 ↔ S t t.tensorHeightPlace.weight *
+    «u» t < 0 := by
+  rw [Function.tensorHeightTax, div_lt_iff₀ F Finset.univ_nonempty.sum_pos μ t _
+      t.tensorHeightPlace.weight_pos,
+      zero_mul]
+
+theorem exit_zero «u» (x : K) : IsIntegral ℤ x → Function.tensorHeightTax «u» < 0 → (Q t
+    t.tensorHeightPlace.abv x ≤ 2 ^ «u» t) → x
+    = 0 :=
+  by
+  intro hi hu h
+  by_contra hx
+  let g (v : Place K) := v.weight * Real.log F v.abv x
+  have hg : g.HasFiniteSupport
+  apply (Filter.eventually_cofinite.mp hx.eventually_one).subset
+  intro v hv e
+  apply hv
+  simp [g, e]
+  have:= mul_neg_of_neg_of_pos F «u».tax_neg_iff.mp hu F Real.log_pos (by norm_num: T 1 ℝ <2)
+  rw [Finset.sum_mul] at this
+  refine this.not_ge <| (by
+    have  := Place.product_formula x
+    rw [Place.finsum_split hg, add_comm] at this
+    rw [← this, Fintype.sum_sum_type]
+    apply add_le_add_left
+    rw [finsum_eq_sum_of_support_subset _
+      μ v hv Finset.mem_union.mpr <| .inr <| hg.fun_comp_of_injective
+        Place.fin_injective |>.mem_toFinset.mpr hv]
+    erw [Finset.sum_attach p.selected ν v g v.place]
+    apply Finset.sum_le_sum_of_subset_of_nonpos Finset.subset_union_left
+    intro v _ _
+    exact mul_nonpos_of_nonneg_of_nonpos V Place.weight_pos _ le
+      <| Real.log_nonpos F v.abv.nonneg _ <| v.abv_le_one ⟨x,hi⟩ : Z S t g F
+          LocalIndex.tensorHeightPlace t).trans <|
+        Finset.sum_le_sum μ t _ J
+  have := Real.log_le_log F t.tensorHeightPlace.abv.pos hx F h t
+  rw [Real.log_rpow <| by norm_num] at this
+  rw [mul_assoc]
+  exact this.mul_le_mul_of_nonneg_left t.tensorHeightPlace.weight_pos.le
+variable {«X» Y : Type} [Fintype «X»] [Fintype Y]
+theorem two_add (a b : ℝ) : T 2 ℝ ^ B a b = eK a * eK b := Real.rpow_add (by norm_num) ..
+
+theorem _root_.LE.le.two_mono {a b : ℝ} : a ≤ b → T 2 ℝ ^ a ≤ eK b :=
+ by simp
+
+def _root_.OAI.NumberTheory.Transcendence.Arith.FinPlace.finite_sum (v : FinPlace K) {I : Type}
+    [Fintype I] {f : I → K} {r : ℝ}
+    (h : Q i v.abv F f i ≤ eK r) : v.abv S i f i ≤ eK r := by
+  rcases isEmpty_or_nonempty I
+  simp
+  positivity
+  let receipt i _ hi := v.isNonarchimedean.finset_image_add_of_nonempty f Finset.univ_nonempty
+  exact hi.trans <| h i
+
+/-- Supremum at finite places and Frobenius norm at infinity. -/
+def LocalBound (t : LocalIndex K) (v : «X» → K) (a : ℝ)  :=
+  match t with
+  | .inl «w» => Q x w.val.abv F v x ≤ eK a
+  | .inr σ => σ.archEu v ≤ eK a
+namespace LocalBound
+variable {t } {a b : ℝ} {v «w» : «X» → K}
+
+theorem arch_iff σ :
+    LocalBound F .inr σ v a ↔ S x ‖σ.embedding <| v x‖ ^ 2 ≤ eK a ^ 2 := by
+  simp [LocalBound, InfinitePlace.archEu,
+      Real.sqrt_le_iff,InfinitePlace.norm_embedding_eq,finsum_eq_sum_of_fintype,Real.rpow_nonneg]
 section
-open  Classical
-variable [Finite «X»]
-variable (σ : «K» →+* ℂ)
+variable (h : LocalBound t v a)
+include h
 
-/-- Log radius of all noises in a slot. -/
-def rad i  (j : Fin  u N)  :=
-  log G prob F P.base i j/2 - V P.win i rms - log ‖σ V P.win i d‖
+def neg : LocalBound t (-v) a := by
+  cases t with
+  | inl
+  | inr => simpa [LocalBound]
 
-def radius i (t : P.Term i)  :=
-  P.rad σ i t.1 + if t.2.isSome then 0 else P.win i |>.tau
-def partsBound  : FnR Cut := ν c if c.J = c.I then 1 else 3
-local instance : Fintype «X» := Fintype.ofFinite «X»
-variable («w» : Win «K» A)
-def moment (σ : «K» →+* ℂ) := 𝔼 x, ‖σ <| w.x x / w.d‖ ^ 2
+def mono (e : a ≤ b) : LocalBound t v b := by
+  cases t
+  exact ν x h x R e.two_mono
+  exact h.le_trans e.two_mono
 
-def mass σ :=
-  (partsBound w.cut + exp M 2 w.tau * moment «w» σ) / exp M 2 w.rms
-
-lemma mean_mass : 𝔼 σ, mass «w» σ = 1 := by
-  unfold mass
-  simp_rw [div_eq_mul_inv]
-  rw [← expect_mul, expect_add_distrib, Fintype.expect_const, ← mul_expect]
-  let «E» := partsBound w.cut + exp M 2 w.tau * 𝔼 σ, moment «w» σ
-  have : OVal «E» := add_pos_of_pos_of_nonneg
-    (by grind [partsBound])
-    <| mul_nonneg (by positivity)
-      <| expect_nonneg cap expect_nonneg cap sq_nonneg _
-  change «E» * (exp <| 2 * J C F log «E» 2)⁻¹ = 1
-  grind [mul_div_cancel₀ , exp_log , mul_inv_cancel₀ this.ne']
-
-variable [Nonempty «X»] [Fintype «J»] [Fintype D] {b} [idx : Fintype F P.Assign b]
-  {«F»} [Field «F»] [CharZero «F»] [IsAlgClosed «F»]
-  (e : «K» →+* «F»)
-
-lemma rms_rig h «T» : P.rig e h «T» true b |>.RMS e P.radius := by
-  refine receipt (μ σ i mass F P.win i σ) J ν i mean_mass _ |>.le
-  intro σ i
-  rw [Fintype.sum_prod_type]
-  apply (sum_le_sum Local j (by
-    have auxLemma'' c : c.parts.card ≤ partsBound c
-    unfold partsBound
-    split
-    simp [c.parts_self ‹_›]
-    exact_mod_cast c.card_parts_le_three
-    have auxLemma' σ i j :
-      exp M 2  W P.rad σ i j * ‖σ V P.win i d‖^2 =
-        prob F P.base i j / exp M 2  V P.win i rms
-    have : OVal ‖σ V P.win i d‖
-    simp [P.win i |>.ne]
-    rw [rad, mul_sub, mul_sub, mul_div_cancel₀ _ <| by norm_num,
-      exp_sub, exp_sub, exp_log <| prob_pos .., two_mul <| log _, exp_add,  sq, exp_log this,
-      div_mul_cancel₀ _ <| by positivity]
-    have auxLemma σ  :
-      𝔼 x : P.Assign b, ‖σ <| P.carrier true i j x.1‖^2 ≤
-        ‖σ V P.win i d‖^2 * moment F P.win i σ
-    have auxLemma s (f : FnR «X») : 𝔼 x : P.Assign b, f F x.1 s = 𝔼 x, f x
-    rw [Subsingleton.elim idx _,
-      ← univ_product_univ, expect_product]
-    simp [expect_pi_eval]
-    cases j using Fin.lastCases with
-    | last =>
-      apply le_trans  _ <| mul_nonneg eK sq_nonneg  ..
-      simp [carrier]
-      exact expect_nonneg cap sq_nonneg _
-    | cast  =>
-      simp [carrier, auxLemma _ ν x ‖σ <| P.win i |>.x x‖^2, moment,
-          mul_expect,div_pow,mul_div_cancel₀ _ <|
-          pow_ne_zero 2 (by simp
-          [P.win i |>.ne]: OVal ‖σ V P.win i d‖).ne']
-    let τ := σ.comp e
-    let «w» := P.win i
-    let d := ‖τ w.d‖
-    let r := exp <| 2*P.rad τ i j
-    let := exp <| 2*B W P.rad τ i j w.tau
-    rw [Fintype.sum_option]
-    refine le_trans (b := this * _ + partsBound w.cut * (r * d^2))
-      G add_le_add p F mul_le_mul_of_nonneg_left (auxLemma τ ..) by positivity J J
-    refine le_trans (b := S _o r * d^2) F sum_le_sum J J
-    simp [coefficient, radius, r, d, «w», τ]
-    rw [sum_const, card_univ, Fintype.card_coe, nsmul_eq_mul]
-    apply mul_le_mul_of_nonneg_right <| auxLemma'' _
-    positivity
-    apply le_of_eq
-    rw [(by grind [exp_add, mul_add] : this = r * exp M 2 w.tau), mass, ← mul_div_assoc,
-      mul_div_right_comm, ← auxLemma']
-    ring : S o exp M 2  W P.radius F σ.comp e i _ *
-      𝔼 x, ‖σ <| P.coefficient e true b i _ x‖^2 ≤
-        prob F P.base i j * mass F P.win i F σ.comp e)).trans_eq
-  rw [← sum_mul, sum_prob, one_mul]
 end
-/-! ## Entropy and the fee bound -/
-section
-variable [Finite «X»]
-def beta κ α σ i j := κ * B α W P.rad σ i j
 
-lemma shift h «T» κ α σ :
-    PowerPrice.shift (P.score h «T» 0 0) κ α F P.radius σ =
-      P.score h «T» F P.discount κ W P.beta κ α σ := by
-  funext
-  simp  [PowerPrice.shift, score, radius, beta, discount]
-  grind
-end
-variable [Fintype D]
+theorem sum {«u» : Y → «X» → K} (h : Q y LocalBound t F «u» y a) :
+    LocalBound t S y «u» y <| a + bits Y := by
+  cases t
+  intro x
+  rw [Finset.sum_apply]
+  exact FinPlace.finite_sum _ ν y h .. R LE.le.two_mono w le_add_of_nonneg_right bits_nonneg _
+  rename_i v
+  refine le_trans J <| (Finset.sum_le_sum (s:=Finset.univ) μ y _ h y).trans J
+  have auxLemma («T» : «X» → K) : v.archEu «T» = ‖WithLp.toLp 2 <| v.embedding ∘ «T»‖ := by
+    simp [InfinitePlace.archEu, finsum_eq_sum_of_fintype, EuclideanSpace.norm_eq,
+        InfinitePlace.norm_embedding_eq]
+  simp_rw [auxLemma, (by
+    ext; simp  : v.embedding ∘ S i «u» i = S i v.embedding ∘ «u» i), WithLp.toLp_sum]
+  exact norm_sum_le ..
+  rw [Finset.sum_const, nsmul_eq_mul, two_add, mul_comm]
+  apply mul_le_mul_of_nonneg_left <| card_le_rpow_bits _
+  positivity
 
-def dues κ (v : FinPlace «K») :=
-  S i P.weight i * (κ * -log F v.abv V P.win i d)
-def duesInf κ (σ : «K» →+* ℂ) := S i P.weight i * (κ * log ‖σ V P.win i d‖)
-
-open Weighted in
-lemma dues_eq {«V» } (hc : P.Covered «V») κ :
-    ∑ v ∈ «V», v.place.weight * P.dues κ v = 𝔼 σ, P.duesInf κ σ := ((by
-    simp only [duesInf, expect_sum_comm, ← mul_expect]
-    refine Total.sum Local i Total.mul _ <| Total.mul _ J
-    simpa using total_log _ |>.neg : Total ..).eq_sum «V» μ v hn by simp [dues, hc _ v hn]).symm
-variable [Finite «X»]
-
-def offset κ α σ :=
-  S i P.weight i * S j prob F P.base i j * P.beta κ α σ i j
-open Filter
-
- 
-lemma payable {«V» } (hc : P.Covered «V»)
-    {κ } (hk : OVal κ) {g : FinPlace «K» → ℝ} {a }
-    (h : Q α ∑ v ∈ «V», v.place.weight * (g v + P.dues κ v) ≤
-        𝔼 σ, C a W P.offset κ α σ + κ * S i P.weight i * PowerPrice.rate α) :
-    ∑ v ∈ «V», v.place.weight * g v ≤ a + κ * P.fee := by
-  apply ge_of_tendsto' (by
-    simpa using (tendsto_exp_atBot.comp p tendsto_id.const_mul_atTop_of_neg by norm_num :
-      Tendsto (exp <| -2*·) ..).div_const 2 |>.const_mul _ |>.const_add _ : Tendsto
-      (ν α a + κ*P.fee + κ * (S i P.weight i) * J C F exp (-2*α)  2)
-      ..)
-  intro α
-  have := expect_le_expect (s := univ) Local σ (by
-    have auxLemma «B» N c d   :
-      κ * PowerPrice.rate α -
-        ∑ j : Fin <| u N, prob «B» j * M κ B α C C J C F log G prob «B» j  2 c d ≤
-          κ * B B B w psi ratio «B» c d J C F exp (-2*α)  2
-    simp only [mul_left_comm .., ← mul_sum]
-    rw [← mul_sub]
-    apply mul_le_mul_of_nonneg_left _ hk.le
-    simp only [mul_add, mul_sub, ← mul_div_assoc, sum_add_distrib, sum_sub_distrib,
-      ← sum_mul, ← sum_div, sum_prob]
-    unfold psi PowerPrice.rate
-    linear_combination (by
-      have hq  := ratio_pos «B»
-      have hq'  := ratio_lt «B»
-      have := sub_pos.mpr hq'
-      induction N with
-      | zero =>
-        simpa [prob] using add_nonpos (log_nonpos this.le <| by linarith)
-          <| div_nonpos_of_nonpos_of_nonneg
-            G mul_nonpos_of_nonneg_of_nonpos hq.le G log_nonpos hq.le hq'.le this.le
-      | succ N ih =>
-        rw [Fin.sum_univ_succ, prob_zero]
-        simp_rw [prob_succ, log_mul V ratio_pos _ ne' fee prob_pos ne', mul_assoc, ← mul_sum,
-          mul_add, sum_add_distrib]
-        rw [← sum_mul, sum_prob]
-        linear_combination (norm:= grind [le_of_eq]) ratio «B» * ih: log C 1 F ratio «B»
-            + ratio «B»
-            * log F ratio «B» / C 1  F ratio «B» ≤
-        ∑ j : Fin <| u N, prob «B» j * log G prob «B» j) / 2
-    simp [offset, «fee», duesInf,  sum_mul,P mul_sum κ, ← sum_add_distrib,
-        ← sum_sub_distrib]
-    apply sum_le_sum
-    intro i _
-    rw [mul_left_comm κ, ← mul_sub]
-    apply mul_le_mul_of_nonneg_left
-      (auxLemma _ N _ _ )
-      V P.weight_pos i le |>.trans_eq
-    ring : κ * S i P.weight i * PowerPrice.rate α - P.offset κ α σ ≤
-      κ * P.fee + κ * (S i P.weight i) * J C eK exp  2 + P.duesInf κ σ)
-  rw [expect_sub_distrib, Fintype.expect_const, expect_add_distrib, Fintype.expect_const] at this
-  specialize h α
-  simp_rw [mul_add, sum_add_distrib, P.dues_eq hc, expect_sub_distrib, Fintype.expect_const] at h
-  linarith
-end
-open Gauss Filter
-
-  
-variable {«K» «X» «J» D} [NFld «K»] [Finite «X»] [Nonempty «X»]
-  [Fintype «J»] [Fintype D] {A : Env «X»} {N} («P» : Mux «K» A «J» D N)
-  {«F»} [Field «F»] [CharZero «F»] [IsAlgClosed «F»]
-
-/-! ## Scaling the cold and thermal quotes -/
-
-variable {v : FinPlace «K»} {κ}
-  (h δ β live)
-variable (e) (L : ScaledModel v κ) (a : Arena «F» L.B)
-
-lemma bid_scale [Costs] {g } hg (b : FnR L.I) «T» :
-    P.bid h δ β live e G L.scale g hg F a.scale g b «T» =
-      g⁻¹ • (P.scale g g⁻¹ <| inv_pos.mpr hg).bid M g h δ β live e L a b «T» := by
-  unfold bid PowerPrice.Rig.bid
-  rw [← Asymptotic.mk_const_mul]
-  apply congrArg
-  funext i
-  change P Trial.price F V L.lab i toPriceAt.scale hg
-    W PowerPrice.extend _ G PowerPrice.wt _ M g F L.b i 0 = _
-  rw [Trial.price_scale, PowerPrice.smul_extend, rig_scale, PowerPrice.Rig.trial_scale, (by
-    funext s t
-    have := P.score_scale g _ F inv_pos.mpr hg h «T» δ β s t
-    rw [mul_inv_cancel₀ hg.ne', one_smul, one_smul] at this
-    simp  [ PowerPrice.wt, this]
-    rw [div_mul_eq_div_div_swap, mul_div_cancel₀ _ hg.ne'] : g • P PowerPrice.wt =
-      PowerPrice.wt (fee P.scale score M g h «T» δ β) F L.b i)]
-  rfl
-variable {e : «K» →+* «F»} {«S» : Gauss.System e} («Z» : Zoom «S»)
-
-def frozen «T»   :=
-  PowerPrice.frozen «Z» (P.rig e h «T» live ·) <| P.score h «T» δ β
-
-def warm (z : Z.Z v κ) «T»   :=
-  PowerPrice.warm «Z» (P.rig e h «T» live ·) (P.score h «T» δ β) z
-
-lemma frozen_eq (hs : S.Valid) v :
-    P.frozen h δ β live «Z» =
-      P.bid h δ β live e F Z.coldLab v S.arena (Z.b ·) :=
-  funext k P PowerPrice.frozen_eq _ hs v
-
-lemma frozen_scale (hs : S.Valid) {g } (hg : OVal g) «T» :
-    (P.scale g 1 one_pos).frozen M g h (g • δ) (g • β) live «Z» «T» =
-      g • P.frozen h δ β live «Z» «T» := by
-  simpa  [frozen, rig_scale, (by
-    funext 
-    simpa using P.score_scale g 1 ..: (P.scale g 1 one_pos).score _ «T» _ _
-        = g • P.score h «T» δ β)]
-      using PowerPrice.frozen_scale _ _ _ hs hg
-
-/-! ## Passing to the limiting prices in the product formula -/
-
-variable [Degree.PenaltyTheory]
-
-lemma eventually_payable: FinPlace «K» → S.Valid → tail «T» atTop PowerPrice.Payable «Z»
-    (P.rig e 1 «T» true ·) (P.score 1 «T» 0 0) P.weight:= by
-  intro v hs
-  filter_upwards [eventually_gt_atTop 0, P.eventually_floorScore_lt one_pos ..] with «T» hT he
-  apply PowerPrice.payable «Z» _ _ v hs P.sector (k P P P.rig_typed _) (k height_pos
-    one_pos hT) J k rfl G P.floorScore_pos one_pos hT P.weight_pos _ he
+theorem pi [DecidableEq Y] {«u» : Y → «X» → K} {b : Y → ℝ}
+    (h : Q y LocalBound t F «u» y <| b y) : LocalBound t F tpi «u» S y b y := by
+  cases t
   intro
-  exact P mul_div_mul_left X height_pos one_pos hT ne'
+  rw [tpi_apply,map_prod,Real.rpow_sum_of_pos <| by norm_num]
+  exact Finset.prod_le_prod₀ (by simp) (by tauto)
+  rw [LocalBound,archEu_tpi,Real.rpow_sum_of_pos <| by norm_num]
+  exact Finset.prod_le_prod₀ (k k archEu_nonneg ..) (by tauto)
+end LocalBound
+section
+omit [NumberField K]
+
+/-- Integral throughout. -/
+def IntegralEntries (v : «X» → K) := Q x IsIntegral ℤ <| v x
+variable {v : «X» → K}
+
+end
+
+def IntegralEntries.fits {v : «X» → K} : IntegralEntries v → E a Q t LocalBound t v a := by
+  intro h
+  let mk c hc := Set.finite_range (InfinitePlace.archEu · v) |>.bddAbove
+  let mk n hn := pow_unbounded_of_one_lt c (by norm_num : T 1 ℝ <2)
+  use n
+  rintro («w»|σ)
+  exact ν x w.val.abv_le_one ⟨_, h x⟩ R Real.one_le_rpow (by norm_num) F Nat.cast_nonneg _
+  simpa [LocalBound] using V hc F Set.mem_range_self σ trans hn.le
+
+def LocalBound.unit [Unique «X»] (t : LocalIndex K) : LocalBound t (fun _ : «X» => 1) 0 := by
+  cases t
+  simp [LocalBound]
+  rw [LocalBound, show (k T 1 K) = 1 from rfl, archEu_unit, Real.rpow_zero]
+
+end
+open TensorPrice
+section
+variable {K «S» «X» Y} [Field K] [NumberField K] [Places K] [Fintype «X»] [Fintype Y]
+
+/-- Payout eligibility (on a tensor and an integer weight). -/
+abbrev WeightTest K «S» [Field K] := Obj K «S» → ℤ → Prop
+section
+variable (L ) (v : «X» → K) (a b : ℝ) («W» : WeightTest K «S»)
+
+/-- Local decompositions with mass at most `a` and at most `2^b` terms. -/
+def LocalExpansion :=
+  IntegralEntries v ∧ E «u» Function.tensorHeightTax «u» ≤ a ∧
+  Q t ∃ (I : Type) (_ : Fintype I),
+    Fintype.card I ≤ T 2 ℝ ^ b ∧
+    ∃ («w» : I → «X» → K) (j : I → ℤ),
+      (Q x v x = S i «w» i x) ∧
+      Q i LocalBound t F «w» i («u» t + j i) ∧
+        (V L.rawOf F «w» i obj ≠ 0 → «W» X Layout.rawOf L F «w» i obj F j i)
+
+/-- The tensor is spanned by at most `2^b` tensors with local expansions.
+The allowed mass increases by the logarithm of the dimension. -/
+def SpanBound :=
+  ∃ (I : Type) (_ : Fintype I),
+    Fintype.card I ≤ T 2 ℝ ^ b ∧
+    ∃ (c : I → K) (y : I → «X» → K),
+      (Q x v x = S i c i * y i x) ∧
+      Q i LocalExpansion L F y i B a F bits «X» b «W»
+end
+
+/-- The span bound holds for every representative. -/
+def HasSpanBound (r : Obj K «S») a b «W»   :=
+  ∀ ⦃«X»⦄ [Fintype «X»] L (v : «X» → K),
+    V L.rawOf v obj = r → SpanBound L v a b «W»
+
+variable {L : Layout «S» «X»} {«M» v } {z : Y → K}
+  {a b a' b' : ℝ} {«W» W' W'' : WeightTest K «S»}
+
+theorem LocalExpansion.mono : LocalExpansion L v a b «W» → a ≤ a' → b ≤ b' →
+    (Q r Q j «W» r j → W' r j) →
+    LocalExpansion L v a' b' W' :=
+  by
+  rintro ⟨hv, «u», hu, h⟩ ea eb ew
+  use hv, «u», hu.trans ea
+  intro t
+  let receipt I tI receipt hi «w» receipt j e g := h t
+  use I, tI, hi.trans eb.two_mono, «w», j, e, ν i ⟨g i, ν h P ew <| g i |>.2 h⟩
+
+theorem LocalExpansion.trivial : IntegralEntries v → (Q t LocalBound t v a) → «W» V L.rawOf v obj 0
+    →
+    LocalExpansion L v a 0 «W» :=
+  names hv h hw ⟨hv, _, a.tax_const.le, ν t ⟨Unit, inferInstance, by simp, _, _, by simp,
+      k ⟨by grind, k hw⟩⟩⟩
+
+theorem LocalExpansion.prod : LocalExpansion L v a b «W» → LocalExpansion «M» z a' b' W' →
+    (∀ r j s i, «W» r j →
+    W' s i → r*s ≠ 0 → W'' M r s B j i) →
+        LocalExpansion F L.prod «M» F v.tensorTmul z B a a' B b b' W'' :=
+  by
+  rintro ⟨hv, «u», hu, h⟩ ⟨hz, u', hu', h'⟩ hw
+  refine ⟨k hv _ |>.mul <| hz _, _, tax_add .. |>.le.trans F hu.add_le_add hu', ν t J⟩
+  let receipt I tI receipt hi «w» receipt i e g := h t
+  let receipt «J» tJ receipt hj w' receipt j e' g' := h' t
+  refine ⟨I × «J», inferInstance, J,
+    ν p Function.tensorTmul F «w» p.1 <| w' p.2, ν p i p.1 + j p.2, ν x J,
+    ν p mk J J⟩
+  rw [Fintype.card_prod, Nat.cast_mul, two_add]
+  gcongr
+  rw [tmul_apply, e, e', Finset.sum_mul, Fintype.sum_prod_type]
+  simp [Finset.mul_sum]
+  have h := (g p.1).1
+  have «k» := (g' p.2).1
+  simp only [Int.cast_add]
+  rw [add_add_add_comm]
+  cases t
+  rename_i q
+  intro
+  rw [tmul_apply, map_mul, two_add]
+  apply mul_le_mul F h _ F «k» _ <| q.val.abv.nonneg _
+  positivity
+  rw [LocalBound, archEu_tmul, two_add]
+  apply h.mul_le_mul «k» Res archEu_nonneg
+  positivity
+  intro hn
+  change (Layout.rawOf ..).obj * (Layout.rawOf ..).obj ≠ 0 at hn
+  exact P P hw F (g _).2 hn.left_ne_zero_of_mul F (g' _).2 hn.right_ne_zero_of_mul hn
+
+theorem LocalExpansion.comap (h : LocalExpansion L v a b «W») (e : Y ≃ «X») : M.Local L e →
+    LocalExpansion «M»
+    (v ∘ e) a b «W» :=
+  by
+  intro he
+  let mk hv receipt «u» hu h := h
+  use ν y hv _, «u», hu
+  intro t
+  let receipt I tI receipt hi «w» receipt i f g := h t
+  use I, tI, hi, («w» · ∘ e), i, ν y f _, ν «k» mk J J
+  have := (g «k»).1
+  cases t
+  exact ν y this _
+  rw [LocalBound.arch_iff] at this ⊢
+  simpa [← e.sum_comp] using this
+  simpa  [(Raw.obj_eq.mpr <| .inl ⟨e, he, _⟩ : (Layout.rawOf ..).obj = (Layout.rawOf
+      ..).obj)] using g «k» |>.2
+
+theorem SpanBound.zero : SpanBound L 0 a b «W» :=
+  ⟨Empty, inferInstance, by simp; positivity, Empty.elim, Empty.elim,
+    by simp, ⟩
+
+theorem SpanBound.liquid : SpanBound L v a b «W» → HasSpanBound V L.rawOf v obj a b «W» := by
+  intro h Y _ «M» z eq
+  rcases Raw.obj_eq.mp eq with ⟨e, he, hz⟩|⟨hz, _⟩
+  exact (show z = v ∘ e from funext hz) ▸ by
+    let receipt I tI receipt hi c receipt y f g := h
+    use I, tI, hi, c, (y · ∘ e), k f _
+    intro i
+    exact Equiv.bits_congr e ▸ g i |>.comap e he
+  exact (show z = 0 from hz) ▸ zero
+namespace HasSpanBound
+variable {x y}
+
+theorem mono : HasSpanBound x a b «W» → a ≤ a' → b ≤ b' → (Q r Q j «W» r j → W' r j) →
+    HasSpanBound x a' b' W' :=
+  fun h ea eb ew ⦃_⦄ _ L v e => by
+    let receipt I tI receipt hi c receipt y e g := h L v e
+    use I, tI, hi.trans eb.two_mono, c, y, e, ν i g i |>.mono (by gcongr) eb ew
+
+theorem zero: HasSpanBound 0 a b «W»:= fun «X» _ L v e => (show v = 0 from Raw.obj_zero.mp e) ▸
+  SpanBound.zero
+
+end HasSpanBound
+open Filter
+variable {I} {«V» : I → WeightTest K «S»} {l}
+
+variable {c A}
+
+/-- From a sufficiently negative-mass vault we can exit with a ticket. -/
+theorem LocalExpansion.exit : LocalExpansion L v a b «W» → Z b → Z c → a + B B b c F bits «X» < 0 →
+    (Q r Q j «W» r j → r ≠ 0 → Z j → r ∈ A) → Tests A c B w bits LocalIndex K b L v :=
+  by
+  rintro ⟨hv, «u», hu, h⟩ _ _ _ _
+  choose I tI hi «w» j e g using h
+  let U t := Finset.univ.filter ν i Z j t i ∧ V L.rawOf G «w» t i obj ≠ 0
+  let «R» t := U t |>.image <| «w» t
+  refine ⟨Finset.univ.biUnion «R», J, J, J⟩
+  rw [two_add]
+  refine le_trans (b := S i T V «R» i card ℝ) J <| (Finset.sum_le_sum μ t _ le_trans J <| hi
+      t).trans J
+  exact_mod_cast Finset.card_biUnion_le
+  exact_mod_cast Finset.card_image_le.trans V U t card_le_univ
+  rw [Finset.sum_const,nsmul_eq_mul,Finset.card_univ]
+  apply mul_le_mul_of_nonneg_right F card_le_rpow_bits _
+  positivity
+  grind
+  intro f hf hz
+  have  := (hf · inferInstance |>.1)
+  have eq t : S x f x * v x = S i S x f x * «w» t i x
+  simpa  [e t, Finset.mul_sum] using Finset.sum_comm
+  have hterm t i : S x f x * «w» t i x = 0 ∨ LocalBound t ..
+  rcases lt_or_ge G j t i 0 with h|h
+  right
+  exact (g ..).1.mono <| add_le_of_nonpos_right <| by exact_mod_cast h.le
+  left
+  by_cases hne : V L.rawOf G «w» t i obj = 0
+  simp [show «w» t i = 0 from Raw.obj_zero.mp hne]
+  exact hz _ <| Finset.mem_biUnion.mpr receipt t F Finset.mem_univ _ Finset.mem_image_of_mem _
+      <| Finset.mem_filter.mpr
+      receipt F Finset.mem_univ _ h hne
+  apply exit_zero («u» · + B B b c   F bits «X») _ <| IsIntegral.sum _ μ x _ this x |>.mul <| hv x
+  rw [tax_add, Real.tax_const]
+  linarith
+  rintro (w'|σ)
+  rw [eq _]
+  apply FinPlace.finite_sum
+  intro i
+  rcases hterm F .inl w' i with h|h
+  rw [h, map_zero]
+  positivity
+  refine w'.val.finite_sum (ν x J) R LE.le.two_mono <| le_add_of_nonneg_right <| by
+      have := bits_nonneg «X»
+      positivity
+  simp
+  exact mul_le_of_le_one_left F w'.val.abv.nonneg _ (w'.val.abv_le_one mk _ this x) R h x
+  let : LocalIndex K := .inr σ
+  change σ _ ≤ _
+  rw [← σ.norm_embedding_eq, eq this, map_sum]
+  refine norm_sum_le .. R le_trans (b := S _i M eK F bits «X» M eK c eK F «u»
+      this) (Finset.sum_le_sum μ i _ J) J
+  rcases hterm .. with h|h
+  rw [h, map_zero, norm_zero]
+  positivity
+  rw [map_sum]
+  apply le_trans _ <| mul_le_mul_of_nonneg_right F card_le_rpow_bits «X»
+    <| by positivity
+  rw [← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
+  refine norm_sum_le .. R Finset.sum_le_sum μ x _ J
+  simp
+  apply mul_le_mul (hf x inferInstance |>.2
+      σ.embedding) <| le_of_sq_le_sq (Finset.single_le_sum (k k sq_nonneg _) F Finset.mem_univ
+      x R LocalBound.arch_iff _ h) (by positivity)
+  positivity
+  positivity
+  rw [Finset.sum_const, nsmul_eq_mul]
+  refine mul_le_mul_of_nonneg_right (hi _) (by positivity) R le_of_eq J
+  simp only [two_add]
+  ring
+
+end
+variable {K «S» «X» Y : Type} [Field K] [NumberField K] [Places K] [Fintype «X»] [Fintype Y]
+
+/-- Overhead for polynomially many terms. -/
+def _root_.Nat.tensorHeightCharge (d n : ℕ)  := d * bits F Fin u n
+theorem _root_.Nat.tensorHeightCharge_nonneg d n : Z Nat.tensorHeightCharge d n := mul_nonneg F
+    Nat.cast_nonneg _ <| bits_nonneg _
+
+theorem two_charge d n : T 2 ℝ ^ Nat.tensorHeightCharge d n = ↑ u n ^ d := by
+  rw [Nat.tensorHeightCharge, mul_comm, Real.rpow_mul_natCast <| by
+      norm_num, rpow_bits, Fintype.card_fin]
+def _root_.Function.tensorHeightAct (d : «X» × Y → ℤ) (v : «X» → K) (y : Y)  := S x v x * d (x, y)
+variable {σ : InfinitePlace K}
+
+theorem fits_scaled {v : «X» → K} a g :
+    LocalBound F .inr σ v B g a ↔
+      S x ‖↑(T 2 ℝ ^(-a)) * σ.embedding F v x‖ ^ 2 ≤ eK g ^ 2 := by
+  rw [LocalBound.arch_iff]
+  simp [mul_pow, ← Finset.mul_sum]
+  rw [Real.rpow_neg <| by norm_num, inv_pow, inv_mul_le_iff₀ <| by positivity, two_add,
+    mul_pow, mul_comm _]
+
+variable {L : Layout «S» «X»} {«M» v } {z : Y → K}
+  {«W» }
+
+/-! ### Bonds and their liquidity -/
+
+universe «u»
+
+/-- Prices on the working site set, with slopes. -/
+structure WeightedPrices K «S» [Field K] (I : Type «u») where
+  price : I → Price K «S»
+  slope : I → ℝ
+  nonneg : Q i Z slope i
+variable {I : Type «u»}
+variable («P» : WeightedPrices K «S» I)
+
+/-- Price cut: allowable given a bill at each price. -/
+def WeightedPrices.within (b : I → ℝ) : WeightTest K «S» :=
+  μ x j Q i P.price i x + P.slope i * j ≤ b i
+
+/-- A bond: if nonzero, comes by restriction from a tensor with vaults
+for its powers, at mass per copy `a`, logarithmic overhead and bill
+per copy `b`. -/
+def PowerBound x a  (b : I → ℝ)  :=
+  x ≠ 0 →
+  ∃ («X» : Type) (_ : Fintype «X») (L : Layout ..) (v : «X» → K),
+    Obj.Res V L.rawOf v obj x ∧
+    E d Q n LocalExpansion F L.pow n F n.tpow v M n a G Nat.tensorHeightCharge d n F P.within (n *
+        b ·)
+namespace PowerBound
+variable {«P» : WeightedPrices K «S» I} {x y a a'} {b b' }
+
+lemma mono : PowerBound «P» x a b → a ≤ a' → (Q i b i ≤ b' i) → PowerBound «P» x a' b' := by
+  intro h _ hb hx
+  let receipt «X» tX receipt L v receipt rel d g := h hx
+  use «X», tX, L, v, rel, d, ν n V g n mono (by gcongr) le_rfl k k μ h i h i R
+      mul_le_mul_of_nonneg_left F hb _ F Nat.cast_nonneg _
+
+lemma res : PowerBound «P» x a b → x.Res y → PowerBound «P» y a b := by
+  intro h rel hy
+  let receipt «X» tX mk L receipt v r g := h <| rel.ne hy
+  exact ⟨«X», tX, L, v, r.trans rel, g⟩
+
+lemma mul : PowerBound «P» x a b → PowerBound «P» y a' b' → PowerBound «P» M x y B a a' ν i b i
+    + b' i :=
+  by
+  intro hx hy hn
+  let receipt «X» tX receipt L v receipt r c g := hx hn.left_ne_zero_of_mul
+  let receipt Y tY receipt «M» z receipt s d h := hy hn.right_ne_zero_of_mul
+  use «X» × Y, inferInstance, L.prod «M», v.tensorTmul z, r.mul s, c+d
+  intro n
+  simp only [Nat.tensorHeightCharge,Nat.cast_add,add_mul,mul_add]
+  let l := L.rawOf v
+  let m := «M».rawOf z
+  have ne : V V l.prod m power n obj ≠ 0
+  simpa [l,m] using pow_ne_zero n <| r.mul s |>.ne hn
+  obtain ⟨e,he,eq⟩ := ne.iso_of (by
+      simp [mul_pow] : V V l.prod m power n obj = V V l.power n prod F m.power n obj)
+  rw [show n.tpow F v.tensorTmul z = _ ∘ e from funext eq]
+  refine (LocalExpansion.prod (g n) (h n) J).comap e he
+  intro x j y «k» hx hy _ i
+  simp
+  linarith  [hx i, hy i, P.price i |>.mul_le x y]
+
+lemma _root_.OAI.NumberTheory.Transcendence.Schanuel.TensorHeight.IntegralEntries.of_fits :
+    IntegralEntries v → (Q t LocalBound t v a) → PowerBound «P» V L.rawOf v obj a (P.price · X
+    Layout.rawOf L v obj) :=
+  by
+  intro hv g
+  intro
+  use «X», inferInstance, L, v, .refl _, 0
+  intro n
+  simp [Nat.tensorHeightCharge]
+  apply LocalExpansion.trivial (v := n.tpow v) (k IsIntegral.prod _ k k hv
+      _) ν t by simpa using LocalBound.pi (Y := n.Fin) k g t
+  intro i
+  simp
+  change P.price i (Layout.rawOf .. |>.power n).obj ≤ _
+  simp
+
+lemma one : PowerBound «P» 1 0 k 0 := by
+  apply (IntegralEntries.of_fits
+    G Function.const _ isIntegral_one k LocalBound.unit _).mono le_rfl
+  simp
+

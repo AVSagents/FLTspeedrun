@@ -1,51 +1,30 @@
-import OAI.M147
+import OAI.M143
 -- Revised for ShortFLT9, adapted from OpenAI.
 
 namespace OAI.NumberTheory.Beal
-open NumberField OAI.NumberTheory.Transcendence.Arith ProbeCalculus   
-variable {«K»} [NFld «K»]
-  {v : FinPlace «K»} {κ} {L : ScaledModel v κ} {«W» : World L.series}
+open NumberField OAI.NumberTheory.Transcendence.Arith ProbeCalculus
+variable {K} [Field K] [NumberField K]
+  {v : FinPlace K} {κ} {L : ScaledModel v κ} {«W» : World L.series}
   {s t}
 theorem ScaledModel.RealizesProfile.untwist {c f }
-    {τ : Gal(«K»/ℚ)} {x }
+    {τ : Gal(K/ℚ)} {x }
     (hx : L.RealizesProfile «W» c f <| τ⁻¹ • x) : W.Typed c.I x ∧ W.At 0 x := smul_inv_smul τ x ▸
       ⟨hx.typed.map μ _ z τ • z, hx.floor.map μ _ z τ • z⟩
 
 namespace ScaledModel.Feeds
 variable {c x y}
-local notation "L" => L.Feeds «W» c s t
-@[simp] theorem zero : L 0 := .exact World.hasTapMod_zero
+@[simp] theorem zero : L.Feeds «W» c s t 0 := .exact World.hasTapMod_zero
 
-theorem sub : L x → L y → L C x y := by
-  intro hx hy
-  simpa  [sub_eq_add_neg] using hx.add p hy.smul -1
+variable {α} {z : α → W.Val F 𝓞 K} {d}
 
-variable {α} {z : α → W.Val (k 𝓞 «K»)} {d}
-theorem sum (h : J Local i d L <| z i) : L  J S i  d z i := by
+theorem pointwise_sum (h : Local i d L.Feeds «W» c s t <| z i) :
+    L.Feeds «W» c s t μ j «w» fee i  d z i j «w» := by
+  suffices L.Feeds «W» c s t fee i d z i by simpa [← Finset.sum_apply]
   classical
   induction d using Finset.induction_on with
   | empty => simp
   | insert i d hi ih =>
-    simpa [ hi] using (h i <| by simp).add <| ih μ j hj by
-      grind
-
-theorem pointwise_sum (h : J Local i d L <| z i) :
-    L μ j «w» J S i  d z i j «w» := by simpa  [← Finset.sum_apply] using sum h
-theorem basal : L x → W.Typed c.I x ∧ W.At 0 x := by
-  intro hx
-  induction hx with
-  | exact hx => constructor
-                exact hx.typed
-                exact hx.floor
-  | add _ _ ih jh => constructor
-                     exact ih.1.add jh.1
-                     exact ih.2.add jh.2
-  | smul _ a ih => constructor
-                   exact ih.1.map μ _ z a * z
-                   exact ih.2.map μ _ z a * z
-  | @mul a _ _ _ _ _ _ hx hy =>
-    use hx.untwist.1.mono a.left_le K mul hy.untwist.1.mono a.right_le
-    exact hx.untwist.2.mul hy.untwist.2
+    simpa [hi.sum_insert] using (h i <| by simp).add <| by simp_all
 end ScaledModel.Feeds
 
 namespace Packet
@@ -53,27 +32,20 @@ open  Matrix
 /-- Packet output supplied from markers on both leaves. -/
 theorem feeds_out {q A } («P» : Packet ..)
     (x : W.Val _) (a : A) {h } (le : 4*t ≤ h)
-    (hx : R b «k» L.RealizesProfile «W» w .full P.angle.side b
-        (P.angle.leaf s.band |>.up 0 h)
-        μ i «w» s.σ⁻¹ • P.sig a b «k» G x i «w»)
+    (hx : Q b Q «k» L.RealizesProfile «W» w Cone.Sector.cutFull P.angle.side b G V P.angle.leaf
+        s.band up 0 h μ i «w» s.σ⁻¹ • P.sig a b «k» G x i «w»)
     («k» : Fin q) : L.Feeds «W» P.angle.cut s t μ i «w» P.out a «k» <| x i «w» := by
-  let y b i «w» := P.leaf a K sig x i «w» a b
+  let y b i «w» := P.leaf a |>.sig <| x i «w» a b
   let z b i «w» := P.stage.M *ᵥ y b i «w»
   have hy j l : L.Feeds .. := .mul le G hx false j <| hx true l
   have hz j l : L.Feeds «W» P.angle.cut s t μ i «w» z false i «w» j * z true i «w» l
-  simp  [z, Matrix.mulVec, dotProduct, Finset.sum_mul,Finset.mul_sum]
-  apply ScaledModel.Feeds.pointwise_sum
-  intro j' _
-  apply ScaledModel.Feeds.pointwise_sum
-  intro l' _
-  simp_rw [mul_mul_mul_comm ]
-  exact fee hy smul _
+  simp [z, Matrix.mulVec, dotProduct, Finset.sum_mul, Finset.mul_sum]
+  refine ScaledModel.Feeds.pointwise_sum k k ScaledModel.Feeds.pointwise_sum k k J
+  simp_rw [mul_mul_mul_comm ..]
+  exact hy .. |>.smul _
   unfold out Stage.gate
-  apply ScaledModel.Feeds.pointwise_sum
-  intro j _
-  apply ScaledModel.Feeds.pointwise_sum
-  intro l _
+  refine ScaledModel.Feeds.pointwise_sum k k ScaledModel.Feeds.pointwise_sum k k J
   split_ifs
   tauto
-  exact fee hz smul P.stage.δ
-  exact ScaledModel.Feeds.zero
+  exact hz .. |>.smul P.stage.δ
+  exact .exact World.hasTapMod_zero

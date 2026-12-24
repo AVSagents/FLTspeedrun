@@ -1,106 +1,81 @@
-import OAI.M271
+import OAI.M151
 -- Revised for ShortFLT9, adapted from OpenAI.
 
 namespace OAI.NumberTheory.Beal.Calibration
 open WindowPrice Spectral Matrix NumberField OAI.NumberTheory.Transcendence.Arith
   Kronecker  BigOperators
-variable {«K»} [NFld «K»]
-variable (s : Input «K») {«M»} [AddCommGroup «M»]
-def cipherVal [Module F 𝓞 «K» «M»] (x : Coord s.m → «M») i   :=
+variable {K} [Field K] [NumberField K]
+variable (s : Input K) {«M»} [AddCommGroup «M»]
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.cipherVal [Module F 𝓞 K «M»] (x :
+    s.m.calibrationCoord → «M») i   :=
   x F .inl i - S j s.L i j • x F .inr j
-def flagVal v  (x : Coord s.m → «M») i   :=
+def _root_.OAI.NumberTheory.Beal.Spectral.Input.flagVal v  (x : s.m.calibrationCoord → «M») i   :=
   S j V s.flag v mat i j • x F .inr j
-theorem cipher_mulVec x :
-    cipher s *ᵥ x = Sum.elim G cipherVal s x J w x .inr := by
-  rw [cipher, fromBlocks_mulVec, one_mulVec, one_mulVec, zero_mulVec, zero_add, neg_mulVec,
-    ← sub_eq_add_neg]
-  rfl
 
 theorem cipherFlag_mulVec v x :
-    cipherFlag s v *ᵥ x = Sum.elim G cipherVal s x W flagVal s v x := by
-  rw [cipherFlag, fromBlocks_mulVec, one_mulVec,  neg_mulVec,
-    ← sub_eq_add_neg]
-  refine congrArg _ <| funext  J
-  simp [  flagVal]
+    s.cipherFlag v *ᵥ x = Sum.elim F s.cipherVal x G s.flagVal v x := by
+  simp only [Input.cipherFlag, fromBlocks_mulVec, one_mulVec, zero_mulVec,zero_add,neg_mulVec, ←
+      sub_eq_add_neg]
+  congr 1
+  ext i
+  simp [mulVec,  Input.flagVal]
 
 namespace State
-variable {s : Input «K»} {q A} [Fintype A] («S» : State s q A)
+variable {s : Input K} {q A} [Fintype A] («S» : State s q A)
 section
-variable (j : A × Fin q) (x )
+variable (j : A × q.Fin) (x )
 /-- Vector of primed outputs. -/
-def primed i   :=
+def primed (i : s.m.calibrationLetter)  :=
   S x' S.B j.1 x' * S.P.out (x', i) j.2 x
 def «X» i   := S.primed j x <| .inl i
 def «Z» i   := S.primed j x <| .inr i
 end
 
 /-- Primed outputs in move basis. -/
-def resp (a : Act «K» s.m) j x   :=
+def resp (a : Act K s.m) j x   :=
   a.mat *ᵥ S.primed j x
 
 /-- Ask for one tap on a signal in the angle, focused on the middle. -/
-def ask (f : S.P.Assign → 𝓞 «K») h  (m  := 0)  :=
-  Test.tap ⟨S.P.angle.cut, f, S.P.typed _, m⟩ h
+def ask (f : S.P.Assign → 𝓞 K) h  (m  := 0)  :=
+  Real.testTap ⟨S.P.angle.cut, f, S.P.typed _, m⟩ h
 @[simp] theorem scale_ask f h m b :
     (S.ask f h m).scale b = S.ask f M b h m := rfl
 
 theorem packet_taps_eq a h m :
     S.P.taps (S.B ⊗ₖ a.mat) h m =
       S j S i S.ask (S.resp a j · i) F h (j.1,i) m := by
-  have auxLemma  j x i :
+  have auxLemma j x i :
     S.P.row F (S.B ⊗ₖ a.mat) (j.1,i) j.2 x = S.resp a j x i
   rw [Packet.row, Fintype.sum_prod_type_right]
   simp only [kroneckerMap_apply, resp, mulVec, dotProduct, primed, Finset.mul_sum]
   grind
   rw [Packet.taps, Fintype.sum_prod_type, Fintype.sum_prod_type]
-  apply Finset.sum_congr rfl
-  intro x _
+  congr with x
   rw [Finset.sum_comm]
   simp only [← auxLemma]
   rfl
 
-theorem taps_eq a :
-    S.taps a = S j S i S.ask (S.resp a j · i) (S.d j.1 + a.h i) :=
-  S.packet_taps_eq ..
-
-theorem reserve_eq a m H :
-    S.reserve a m H = S j S i S.ask (S.resp a j · i) H m :=
-  S.packet_taps_eq ..
 variable (j x)
-theorem resp_idle : S.resp .idle j x = S.primed j x := one_mulVec _
-local notation "L" => S.Z j x
-theorem resp_xOnly «M» h :
-    S.resp G .xOnly «M» h j x = Sum.elim («M» *ᵥ S.X j x) L := by
-  simp  [resp, Act.xOnly, fromBlocks_mulVec]
-  rfl
 
+-- 25
 theorem resp_pure U t :
-    S.resp W .pure s U t j x =
-      Sum.elim
-        (Sum.elim G cipherVal s G S.X j x (S.X j x <| .inr ·))
-        L := by rw [Act.pure, resp_xOnly, cipher_mulVec]
-
-theorem resp_mix U t v :
-    S.resp (.mix s U t v) j x =
-      Sum.elim
-        (Sum.elim
-          (cipherVal s <| S.X j x + L)
-          <| flagVal s v <| S.X j x + L)
-        L := by
-  simp  [resp, Act.mix, fromBlocks_mulVec]
-  rw [← mulVec_add, cipherFlag_mulVec]
+    S.resp G s.actPure U t j x =
+      Sum.elim G Sum.elim F s.cipherVal G S.X j x (S.X j x <| .inr ·) G S.Z j x :=
+          by
+  simp [Input.actPure, resp, Matrix.xOnly, Input.calibrationCipher, fromBlocks_mulVec,neg_mulVec, ←
+      sub_eq_add_neg]
   rfl
 
 /-- Convert from system-normalized price. -/
-theorem sum_j_denom (f : FnR A) : ∑ j : A × Fin q, S.P.angle.ω * f j.1 = S.denom * 𝔼 x, f x := by
-  simp [← S.sum_eq_denom, Fintype.sum_prod_type, mul_assoc, mul_left_comm ]
+theorem sum_j_denom (f : A → ℝ) : ∑ j : A × q.Fin, S.P.angle.ω * f j.1 = S.denom * 𝔼 x, f x := by
+  simp [← S.sum_eq_denom, Fintype.sum_prod_type, mul_assoc, mul_left_comm S.P.angle.ω]
 
-theorem sum_j_const [Nonempty A] c : ∑ _ : A × Fin q, S.P.angle.ω * c = S.denom * c := by
-  simpa only [Finset.expect_const Finset.univ_nonempty] using S.sum_j_denom k c
+theorem sum_j_const [Nonempty A] c : ∑ _ : A × q.Fin, S.P.angle.ω * c = S.denom * c := by
+  simpa only [Finset.univ_nonempty.expect_const] using S.sum_j_denom c
 
 theorem denom_mul_resCost a m H :
     S.denom * S.resCost a m H =
-      ∑ j: A × Fin q,S i S.P.angle.ω * M C H (S.d j.1 + a.h i) (Module.finrank ℚ «K»
+      ∑ j: A × q.Fin,S i S.P.angle.ω * M C H (S.d j.1 + a.h i) (Module.finrank ℚ K
           * Real.log m):= by
   rw [resCost, ← sum_j_denom]
   simp only [Finset.mul_sum]
@@ -109,29 +84,21 @@ end OAI.NumberTheory.Beal.Calibration
 
 namespace OAI.NumberTheory.Beal.Calibration.State
 open WindowPrice ProbeCalculus Spectral   OAI.NumberTheory.Transcendence.Arith
-variable {«K»} [NFld «K»]
-  {s : Input «K»} {q A} [Fintype A] {«S» : State s q A}
-  {v : FinPlace «K»} {κ} {L : ScaledModel v κ} {«W» : World L.series}
+variable {K} [Field K] [NumberField K]
+  {s : Input K} {q A} [Fintype A] {«S» : State s q A}
+  {v : FinPlace K} {κ} {L : ScaledModel v κ} {«W» : World L.series}
   {x m a H}
 theorem sees_ask {f } :
-    W.Sees (S.ask f H m |>.read L) x ↔ W.Assigns J k S.P.env x ∧
+    W.Sees (S.ask f H m |>.read L) x ↔ W.Assigns S.P.env x ∧
       W.HasTapMod S.P.angle.cut H m μ i «w» f <| x i «w» := by
   rw [ask, Test.read_tap]
-  exact World.sees_tapMod <| S.P.typed f
+  exact Cone.Env.Typed.sees_tapMod <| S.P.typed f
 
 theorem sees_taps :
-    W.Sees (S.taps a |>.read L) x ↔ W.Assigns J k S.P.env x ∧
-      R j i W.HasTapMod S.P.angle.cut (S.d j.1 + a.h i) 0
+    W.Sees (S.taps a |>.read L) x ↔ W.Assigns (k S.P.env) x ∧
+      Q j Q i W.HasTapMod S.P.angle.cut (S.d j.1 + a.h i) 0
         μ n «w» S.resp a j G x n «w» i := by
-  rw [taps_eq, Test.read_sum, World.sees_finset_sup, and_congr_right_iff]
+  rw [taps, packet_taps_eq, Test.read_sum, World.sees_finset_sup, and_congr_right_iff]
   intro hx
-  simp only [Finset.mem_univ, forall_true_left, Test.read_sum, World.sees_finset_sup,
-    sees_ask, hx, true_and]
+  simp [Test.read_sum, World.sees_finset_sup,sees_ask,hx]
 
-theorem sees_reserve :
-    W.Sees (S.reserve a m H |>.read L) x ↔ W.Assigns J k S.P.env x ∧
-      R j i W.HasTapMod S.P.angle.cut H m μ n «w» S.resp a j G x n «w» i := by
-  rw [reserve_eq, Test.read_sum, World.sees_finset_sup, and_congr_right_iff]
-  intro hx
-  simp only [Finset.mem_univ, forall_true_left, Test.read_sum, World.sees_finset_sup,
-    sees_ask, hx, true_and]

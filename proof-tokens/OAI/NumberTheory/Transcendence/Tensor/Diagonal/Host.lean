@@ -33,9 +33,9 @@ variable (s : Scale)
 abbrev Header := s.pid × Bool × s.Pin
 abbrev Invoc := s.Header × s.Cables
 abbrev pidCodec : Codec s.pid := word _
-abbrev pinCodec : Codec s.Pin := fin _ |>.prod bool
-abbrev headerCodec : Codec s.Header := s.pidCodec.prod <| bool.prod s.pinCodec
-abbrev cablesCodec : Codec s.Cables := pi k word _
+abbrev pinCodec : Codec s.Pin := Nat.codecFin _ |>.prod Codec.bool
+abbrev headerCodec : Codec s.Header := s.pidCodec.prod <| Codec.bool.prod s.pinCodec
+abbrev cablesCodec : Codec s.Cables := Function.Each.codecPi k word _
 abbrev invocCodec : Codec s.Invoc := s.headerCodec.prod s.cablesCodec
 
 /-! ## Host codec bounds  -/
@@ -45,16 +45,17 @@ variable {«w»}
 theorem pid_len : s.pidCodec.len = s.L := by simp
 theorem pin_len : s.pinCodec.len ≤ 2*s.L+2 := by
   rw [len_prod, len_bool, len_fin, Nat.succ_le_succ_iff,
-    Nat.clog_le_iff_le_pow <| by decide, D, N, ← pow_mul]
+    Nat.clog_le_iff_le_pow <| by decide, D, N, ← pow_mul, s.L.mul_comm]
   grind
 
 theorem header_len : s.headerCodec.len ≤ 3*s.L+3 := by
-  grind [ len_prod, len_bool, s.pid_len, s.pin_len ]
-  
+  rw [len_prod, len_prod, len_bool, s.pid_len]
+  have := s.pin_len
+  omega
 
 theorem cables_len : s.cablesCodec.len = s.L*s.n := by simp [cablesCodec]
 
-theorem fast_headerCodec : s.headerCodec.Fast «w» p s.B 10^9 :=
+theorem fast_headerCodec : s.headerCodec.Fast «w» <| s.B <| 10^9 :=
   by
   apply V (by
     apply fast_word _ |>.mono
@@ -62,32 +63,26 @@ theorem fast_headerCodec : s.headerCodec.Fast «w» p s.B 10^9 :=
     have := s.pin_len
     simp at this
     apply fast_fin _ |>.prod fast_bool |>.mono
-    diag_bound s [this] : s.pinCodec.Fast «w» p s.B 10^8) mono
+    diag_bound s [this] : s.pinCodec.Fast «w» <| s.B <| 10^8) mono
   diag_bound s
 
-theorem fast_invocCodec : s.invocCodec.Fast «w» p s.B peak+10^9 :=
+theorem fast_invocCodec : s.invocCodec.Fast «w» <| s.B <| peak+10^9 :=
   by
   apply s.fast_headerCodec.prod (by
     apply (Fast.pi k fast_word _).mono
-    simp ; diag_bound s : s.cablesCodec.Fast «w» p s.B peak+10^8) |>.mono
+    simp ; diag_bound s : s.cablesCodec.Fast «w» <| s.B <| peak+10^8) |>.mono
   diag_bound s
-theorem easy_neighbor {σ «S» «k» } {«p» : σ → s.pid}
-    (h : s.pidCodec.Easy «w» «S» «k» «p») i :
-    s.pidCodec.Easy «w» «S» u «k» ν x s.neighbor F «p» x i := by
-  intro j
-  change Fin s.L at j
-  exact h j |>.map ν b if j = i then !b else b
 end Scale
 
 namespace Host
 variable {s}
 /-- Uncurried. -/
-def run («F» : Host s) : FnZ s.Invoc
-  | ((«p», b, i), c) => «F» «p» b i c
+def run («F» : Host s) : s.Invoc → ℤ
+  | ((p, b, i), c) => «F» p b i c
 
 /-- Local tensors are simple deterministic bounded signed tables. -/
 structure Fast («F» : Host s)  where
-  bound «p» b i c : |«F» «p» b i c| ≤ 1
+  bound p b i c : |«F» p b i c| ≤ 1
   digits : Digits F s.B 50 s.invocCodec.src (s.B <| 10^1200) F.run
 end Host
 

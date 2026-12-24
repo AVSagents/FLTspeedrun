@@ -16,19 +16,19 @@ structure Shape where
   scale {«R» } [CommRing «R»] : «R» → «X» «R» →+ «X» «R»
   coord_map {«R» A } [CommRing «R»] [CommRing A]
     (f : «R» →+* A) x d : coord G map f x d = f G coord x d
-  coord_scale {«R» } [CommRing «R»] c (x : «X» «R») d :
+  coord_scale {«R» } [CommRing «R»] (c : «R») x d :
     coord G scale c x d = c ^ «w» d * coord x d
 attribute [instance] Shape.group Shape.finite
 attribute [simp] Shape.coord_map Shape.coord_scale
 namespace Shape
 variable {«R» A} [CommRing «R»] [CommRing A] («S» : Shape)
 instance [Finite «R»] : Finite <| S.X «R» := Finite.of_equiv _ S.coord.symm
-lemma ext {x y : S.X «R»} (h : Q d S.coord x d = S.coord y d) : x = y :=
+def ext {x y : S.X «R»} (h : Q d S.coord x d = S.coord y d) :=
   S.coord.injective <| funext h
 
 @[simp]
 lemma coord_zero d : S.coord T 0 F S.X «R» d = 0 := by
-  simpa [ V S.pos d ne'] using S.coord_scale T 0 «R» 0 d
+  simpa [zero_pow V S.pos d ne'] using S.coord_scale T 0 «R» 0 d
 
 @[simp]
 lemma scale_one_apply x : S.scale T 1 «R» x = x := by
@@ -38,28 +38,26 @@ lemma scale_mul_apply a b (x : S.X «R») : S.scale M a b x = S.scale a G S.scal
   by
   apply S.ext
   simp [mul_pow, mul_assoc]
-lemma map_scale (f : «R» →+* A) a x :
-    S.map f G S.scale a x = S.scale F f a G S.map f x := by
-  apply S.ext
-  simp
 abbrev id : Shape where
   «X» «R» := «R»
-  group := by intros; infer_instance
+  group := by
+    intros
+    infer_instance
   D := Unit
   «w» _ := 1
   pos _ := Nat.zero_lt_succ _
-  coord := fee Equiv.funUnique symm
+  coord := Equiv.funUnique .. |>.symm
   map f := f.toAddMonoidHom
   scale c := AddMonoidHom.mulLeft c
   coord_map _ _ _ := rfl
-  coord_scale _ _ _ := by simp_all
+  coord_scale _ _ _ := by simp
 
 /-- A homogeneous additive map of weighted degree `n/m`. -/
 structure Unary m n («S» «T» : Shape) where
   f {«R» : Type} [CommRing «R»] : S.X «R» →+ T.X «R»
   map_f {«R» A : Type} [CommRing «R»] [CommRing A] (φ : «R» →+* A) x :
     T.map φ F f x = f G S.map φ x
-  f_scale {«R» : Type} [CommRing «R»] c (x : S.X «R») :
+  f_scale {«R» : Type} [CommRing «R»] (c : «R») x :
     f G S.scale (c ^ m) x = T.scale (c ^ n) F f x
 
 /-- A bilinear map of weighted degree one in each variable. -/
@@ -67,12 +65,12 @@ structure Bilin («S» «T» U : Shape) where
   f {«R» : Type} [CommRing «R»] : S.X «R» →+ T.X «R» →+ U.X «R»
   map_f {«R» A : Type} [CommRing «R»] [CommRing A] (φ : «R» →+* A) x y :
     U.map φ G f x y = f G S.map φ x G T.map φ y
-  scale_l {«R» : Type} [CommRing «R»] c x (y : T.X «R») :
+  scale_l {«R» : Type} [CommRing «R»] (c : «R») x y :
     f G S.scale c x y = U.scale c G f x y
-  scale_r {«R» : Type} [CommRing «R»] c x (y : T.X «R») :
+  scale_r {«R» : Type} [CommRing «R»] (c : «R») x y :
     f x G T.scale c y = U.scale c G f x y
 
-abbrev mul : Bilin id id id where
+abbrev mul : id.Bilin id id where
   f := AddMonoidHom.mul
   map_f φ := map_mul φ
   scale_l c x y := mul_assoc ..

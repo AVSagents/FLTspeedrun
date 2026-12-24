@@ -5,27 +5,26 @@ noncomputable section
 namespace OAI.NumberTheory.Beal
 variable {ι κ : Type*} («u» : Ultrafilter ι) (v : Ultrafilter κ)
 /-- Tensor product ultrafilter (first is outer, second inner). -/
-def tensor : Ultrafilter <| ι × κ := u.bind J w v.map Prod.mk
+def _root_.Ultrafilter.bealTensor : Ultrafilter <| ι × κ := u.bind (v.map <| Prod.mk ·)
 variable {«u» v} in
-theorem eventually_tensor {«p» : ι × κ → Prop} :
-    (tail ik G tensor «u» v «p» ik) ↔ tail i «u» tail «k» v «p» (i,«k») := Iff.rfl
+theorem eventually_tensor {p : ι × κ → Prop} :
+    (tail ik F «u».bealTensor v p ik) ↔ tail i «u» tail «k» v p (i,«k») := Iff.rfl
 
 namespace Asymptotic
 def iterMono {f g : ι × κ → ℝ}
-    (h : tail i «u» «mk» v (ν «k» f (i,«k»)) ≤ «mk» v ν «k» g _) :=
-  mk_le.mpr μ ε hε eventually_tensor  K mpr h.mono μ _ hi mk_le.mp hi ε hε
+    (h : tail i «u» v.asymptoticMk (ν «k» f (i,«k»)) ≤ v.asymptoticMk ν «k» g _) :=
+  mk_le.mpr μ ε hε eventually_tensor .. |>.mpr <| h.mono μ _ hi mk_le.mp hi ε hε
 
-section
-local notation "L" => tensor «u» v
 theorem iterEq {f g }
-    (h : Q i «mk» v (ν «k» f (i,«k»)) = «mk» v ν «k» g (i,«k»)) :
-    «mk» L f = «mk» L g :=
-  le_antisymm (P iterMono <| by simp_all)
-    <| P iterMono <| by simp_all
+    (h : Q i v.asymptoticMk (ν «k» f (i,«k»)) = v.asymptoticMk ν «k» g (i,«k»)) :
+    Ultrafilter.asymptoticMk G Ultrafilter.bealTensor «u» v f = Ultrafilter.asymptoticMk G
+        Ultrafilter.bealTensor «u» v g :=
+  by apply le_antisymm <;> apply iterMono <;> simp_all
 
 /-- Flatten an iteration of asymptotic prices. -/
-def pack : (ι → Asymptotic v) →ₗ[ℝ] Asymptotic <| L where
-  toFun x := «mk» L ν ik x ik.1 |>.rep ik.2
+def _root_.Ultrafilter.asymptoticPack : (ι → Asymptotic v) →ₗ[ℝ] Asymptotic <|
+    Ultrafilter.bealTensor «u» v where
+  toFun x := Ultrafilter.asymptoticMk G Ultrafilter.bealTensor «u» v ν ik x ik.1 |>.rep ik.2
   map_add' x y := by
     apply iterEq
     simp_all [mk_add]
@@ -33,82 +32,70 @@ def pack : (ι → Asymptotic v) →ₗ[ℝ] Asymptotic <| L where
     apply iterEq
     simp [mk_const_mul]
 
-theorem pack_mk (f : ι → FnR κ) :
-    pack «u» v («mk» v <| f ·) = «mk» L ν ik f ik.1 ik.2 :=
+theorem _root_.Ultrafilter.pack_mk (f : ι → κ → ℝ) :
+    «u».asymptoticPack v (v.asymptoticMk <| f ·) = Ultrafilter.asymptoticMk G
+        Ultrafilter.bealTensor «u» v ν ik f ik.1 ik.2 :=
   by
   apply iterEq
   simp
-end
 
-local notation "L" => pack «u» v
 @[simp]
-theorem pack_const_const a : L (k const v a) = const _ a := by
-  simp_rw [← mk_const, pack_mk]
+theorem pack_const_const a : «u».asymptoticPack v F v.asymptoticConst a =
+    Ultrafilter.asymptoticConst _ a := by
+  simp_rw [← mk_const, Ultrafilter.pack_mk]
 
 variable {«u» v x y }
-theorem pack_mono : x ≤ᶠ[«u»] y → L x ≤ L y := by
-  intro 
+theorem _root_.Filter.EventuallyLE.asymptoticPack_mono : x ≤ᶠ[«u»] y → «u».asymptoticPack v x ≤
+    «u».asymptoticPack v y := by
+  intro h
   apply iterMono
   simp; assumption
-theorem pack_congr  : x =ᶠ[«u»] y→ L x = L y :=
-  ν h le_antisymm F pack_mono h.le <| pack_mono h.ge
-theorem monotone_pack : Monotone <| L := J P h pack_mono <| .of_forall h
-theorem pack_add x y :
-    L (ν i x i + y i) = L x + L y := map_add ..
-theorem pack_sub x y :
-    L (ν i x i - y i) = L x - L y := map_sub ..
-theorem pack_lt_eventually  : L x < L y→ tail i «u» x i < y i :=
-  ν h (Ultrafilter.eventually_or.mp p .of_forall by grind).resolve_right
-    J w h.not_ge pack_mono
-
-theorem pack_le : L x ≤ L y ↔ J OVal ε  tail i «u» x i ≤ y i + const v ε := by
-  constructor
-  intro h ε hε
-  exact pack_lt_eventually ( h.trans_lt <|
-      by simp_all : L x < L (y + k const v ε)) |>.mono
-      μ _ hi hi.le
-  intro h
-  apply le_of_forall_le_add_const
-  intro ε hε
-  rw [← pack_const_const, ← map_add]
-  exact pack_mono <| h ε hε
+theorem pack_congr : x =ᶠ[«u»] y → «u».asymptoticPack v x = «u».asymptoticPack v y := ν h
+    h.le.asymptoticPack_mono.le_antisymm h.ge.asymptoticPack_mono
+theorem monotone_pack : Monotone F «u».asymptoticPack v := names _ _ h
+    Filter.EventuallyLE.asymptoticPack_mono <| .of_forall h
 
 variable («u» v)
-theorem pack_const_le {f g } :
-    L (const v <| f ·) ≤ L (const v <| g ·) ↔
-    «mk» «u» f ≤ «mk» «u» g := by simp_rw [pack_le, mk_le, ← map_add, const_le]
 
-def outerFn (z : Asymptotic «u»)  :=
-  L (const v <| z.rep ·)
+def _root_.Ultrafilter.outerFn (z : Asymptotic «u»)  :=
+  «u».asymptoticPack v (v.asymptoticConst <| z.rep ·)
+-- 22
 theorem outerFn_mk f :
-    outerFn «u» v G «mk» «u» f = «mk» G tensor «u» v ν ik f ik.1 := by
-  have : outerFn «u» v G «mk» «u» f = L (const v <| f ·)
-  simp [outerFn, le_antisymm_iff, pack_const_le]
-  simp_rw [this, ← mk_const, pack_mk]
+    «u».outerFn v F «u».asymptoticMk f = Ultrafilter.asymptoticMk G Ultrafilter.bealTensor «u» v ν
+        ik f ik.1 := by
+  simp_rw [Ultrafilter.outerFn, ← mk_const, Ultrafilter.pack_mk, le_antisymm_iff, mk_le,
+      eventually_tensor]
+  simp [← mk_le]
 
 /-- Embed the prices indexed by the outer variable alone. -/
-def outer : Asymptotic «u» →ₗ[ℝ] Asymptotic <| tensor «u» v where
-  toFun := outerFn «u» v
+def _root_.Ultrafilter.asymptoticOuter : Asymptotic «u» →ₗ[ℝ] Asymptotic <| Ultrafilter.bealTensor
+    «u» v where
+  toFun := «u».outerFn v
   map_add' z t := by
-    obtain ⟨f,rfl⟩ := mk_surjective _ z
-    obtain ⟨g,rfl⟩ := mk_surjective _ t
-    rw [← map_add, outerFn_mk, outerFn_mk, outerFn_mk]
+    obtain ⟨f,rfl⟩ := z.mk_surjective _
+    obtain ⟨g,rfl⟩ := t.mk_surjective _
+    simp only [← map_add, outerFn_mk]
     rfl
   map_smul' c z := by
-    obtain ⟨f,rfl⟩ := mk_surjective _ z
-    rw [← map_smul, outerFn_mk, outerFn_mk]
+    obtain ⟨f,rfl⟩ := z.mk_surjective _
+    simp only [← map_smul, outerFn_mk]
     rfl
 
 theorem outer_mk f :
-    outer «u» v G «mk» «u» f = «mk» G tensor «u» v ν ik f ik.1 := outerFn_mk ..
-theorem pack_const f : L (const v <| f ·) = outer «u» v G «mk» «u» f := by
-  simp_rw [← mk_const, pack_mk, outer_mk]
+    «u».asymptoticOuter v F «u».asymptoticMk f = Ultrafilter.asymptoticMk G Ultrafilter.bealTensor
+        «u» v ν ik f ik.1 := outerFn_mk ..
+theorem pack_const f : «u».asymptoticPack v (v.asymptoticConst <| f ·) = «u».asymptoticOuter v F
+    «u».asymptoticMk f := by
+  simp_rw [← mk_const, Ultrafilter.pack_mk, outer_mk]
 
 @[simp]
-theorem outer_const a : outer «u» v G const «u» a = const _ a := by simp_rw [← mk_const, outer_mk]
+theorem outer_const a : «u».asymptoticOuter v F «u».asymptoticConst a = Ultrafilter.asymptoticConst
+    _ a := by simp_rw [← mk_const, outer_mk]
 
 variable {«u» v z t}
+-- 28
 @[simp]
-theorem outer_le : outer «u» v z ≤ outer «u» v t ↔ z ≤ t := by
-  change outerFn .. ≤ outerFn .. ↔ _
-  simp [outerFn, pack_const_le]
+theorem outer_le : «u».asymptoticOuter v z ≤ «u».asymptoticOuter v t ↔ z ≤ t := by
+  change Ultrafilter.outerFn .. ≤ Ultrafilter.outerFn .. ↔ _
+  simp_rw [Ultrafilter.outerFn, ← mk_const, Ultrafilter.pack_mk, mk_le, eventually_tensor]
+  simp [← mk_le]

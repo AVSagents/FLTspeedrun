@@ -19,20 +19,21 @@ open Filter
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 namespace Crossing
 /-- Colors of a wire of bit width `w`. -/
-abbrev Label «w» := Fin  J B «w»
+abbrev _root_.Nat.crossingLabel «w» := Fin eK «w»
 
 /-- A local array at one terminal, meeting internal wires of widths `u` and `v`. -/
-abbrev Table «w» «u» v := Label «w» → Label «u» → Label v → ℤ
+abbrev _root_.Nat.crossingTable «w» «u» v := Nat.crossingLabel «w» → Nat.crossingLabel «u» →
+    Nat.crossingLabel v → ℤ
 
 /-- One summand of a wire replacement. -/
 structure Term «w» where
   «u» : ℕ
   v : ℕ
   width : «u» + v ≤ «w»
-  t₁ : Table «w» «u» v
-  t₂ : Table «w» «u» v
-  t₃ : Table «w» «u» v
-  t₄ : Table «w» «u» v
+  t₁ : «w».crossingTable «u» v
+  t₂ : «w».crossingTable «u» v
+  t₃ : «w».crossingTable «u» v
+  t₄ : «w».crossingTable «u» v
   bound₁ : ∀ x i a, |t₁ x i a| ≤ 1
   bound₂ : ∀ x i a, |t₂ x i a| ≤ 1
   bound₃ : ∀ x i a, |t₃ x i a| ≤ 1
@@ -47,10 +48,10 @@ open Crossing
 /-- The test on an arbitrary finite domain allows a crossing to be
 substituted inside a larger contraction by summing over all other labels. -/
 def CrossingRule  :=
-  R A D OVal D → tail «w» atTop ∃ (r : ℕ) (t : Fin r → Term «w»),
-      r ≤ J B J C «w» D ∧
-      ∀ (U : Type) [Fintype U] (a b c d : U → Label «w») (f : FnZ U),
-        S «u» |f «u»| ≤ J B  M A «w» →
+  Q A Q D OVal D → tail «w» atTop ∃ (r : ℕ) (t : r.Fin → Term «w»),
+      r ≤ eK cap «w» D ∧
+      ∀ (U : Type) [Fintype U] (a b c d : U → «w».crossingLabel) (f : U → ℤ),
+        S «u» |f «u»| ≤ eK  M A «w» →
         (Q i S «u» f «u» * V t i contract F a «u» F b «u» F c «u» F d «u» = 0) →
         S «u» f «u» * (if a «u» = c «u» ∧ b «u» = d «u» then 1 else 0) = 0
 

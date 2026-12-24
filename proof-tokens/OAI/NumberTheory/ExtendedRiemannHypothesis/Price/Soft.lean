@@ -26,256 +26,187 @@ namespace OAI.NumberTheory.ExtendedRiemannHypothesis
 open Function
 /-! ## Exponential -/
 
-@[simp] lemma expBot_bot : expBot ⊥ = 0 := rfl
-@[simp] lemma expBot_coe (x : ℝ) : expBot x = Real.exp x := rfl
-@[simp] lemma expBot_zero : expBot 0 = 1 := Real.exp_zero
-lemma expBot_add x y : expBot B x y = expBot x * expBot y := by
+@[simp] lemma expBot_bot : WithBot.expBot ⊥ = 0 := rfl
+@[simp] lemma expBot_coe (x : ℝ) : WithBot.expBot x = x.exp := rfl
+@[simp] lemma expBot_zero : WithBot.expBot 0 = 1 := Real.exp_zero
+lemma expBot_add x y : WithBot.expBot B x y = x.expBot * y.expBot := by
   induction x <;> induction y <;> simp [← WithBot.coe_add, Real.exp_add]
 
-lemma expBot_sum {ι } s (f : ι → WithBot ℝ) :
-    expBot J S i  s f i = ∏ i ∈ s, expBot F f i := by
-  classical
-  induction s using Finset.induction_on <;> simp_all [expBot_add]
-
-lemma expBot_strictMono : StrictMono expBot := by
+lemma expBot_strictMono : StrictMono WithBot.expBot := by
   intro x y
   induction x <;> induction y <;> simp [Real.exp_pos]
 
 def expBot_injective := expBot_strictMono.injective
 
 variable {x y }
-@[simp] lemma expBot_le_expBot : expBot x ≤ expBot y ↔ x ≤ y := expBot_strictMono.le_iff_le
-@[simp] lemma expBot_eq_expBot : expBot x = expBot y ↔ x = y := expBot_injective.eq_iff
-@[simp] lemma expBot_nonneg x : Z expBot x := expBot_le_expBot.mpr  bot_le
-@[simp] lemma expBot_eq_zero : expBot x = 0 ↔ x = ⊥ := by rw [← expBot_bot, expBot_eq_expBot]
+@[simp] lemma expBot_le_expBot : x.expBot ≤ WithBot.expBot y ↔ x ≤ y := expBot_strictMono.le_iff_le
+@[simp] lemma expBot_eq_expBot : x.expBot = WithBot.expBot y ↔ x = y := expBot_injective.eq_iff
+@[simp] lemma _root_.WithBot.expBot_nonneg x : Z WithBot.expBot x := expBot_le_expBot.mpr bot_le
+@[simp] lemma expBot_eq_zero : WithBot.expBot x = 0 ↔ x = ⊥ := by
+    rw [← expBot_bot, expBot_eq_expBot]
 
 /-! ## Logarithm -/
 
 variable {a b : ℝ}
-@[simp] lemma logBot_zero : logBot 0 = ⊥ := by simp [logBot]
-lemma logBot_of_ne_zero  : a ≠ 0→ logBot a = Real.log a := ν ha ite_eq_right ha
-@[simp] lemma logBot_eq_bot : logBot a = ⊥ ↔ a = 0 := by simp [logBot]
-@[simp] lemma logBot_one : logBot 1 = 0 := by simp [logBot]
-@[simp] lemma logBot_exp a : logBot F Real.exp a = a := by simp [logBot]
-@[simp] lemma logBot_expBot x : logBot F expBot x = x := by induction x <;> simp
+@[simp] lemma logBot_zero : Real.logBot 0 = ⊥ := by simp [Real.logBot]
+lemma _root_.Ne.logBot_of_ne_zero : a ≠ 0 → a.logBot = a.log := ν ha ha.ite_eq_right
+@[simp] lemma logBot_eq_bot : a.logBot = ⊥ ↔ a = 0 := by simp [Real.logBot]
+@[simp] lemma logBot_one : Real.logBot 1 = 0 := by simp [Real.logBot]
+@[simp] lemma logBot_exp a : Real.logBot F Real.exp a = a := by simp [Real.logBot]
+@[simp] lemma _root_.WithBot.logBot_expBot x : Real.logBot x.expBot = x := by induction x <;> simp
 section
 variable (ha : Z a)
 include ha
-lemma expBot_logBot : expBot F logBot a = a := by
+lemma _root_.LE.le.expBot_logBot : a.logBot.expBot = a := by
   rcases ha.eq_or_lt with h | h
   simp [← h]
-  rw [logBot_of_ne_zero h.ne', expBot_coe, Real.exp_log h]
+  rw [h.ne'.logBot_of_ne_zero, expBot_coe, h.exp_log]
 
-lemma logBot_le_logBot (hb : Z b) : logBot a ≤ logBot b ↔ a ≤ b := by
-  grind [ expBot_le_expBot, expBot_logBot ]
+lemma logBot_le_logBot (hb : Z b) : a.logBot ≤ b.logBot ↔ a ≤ b := by
+  rw [← expBot_le_expBot, ha.expBot_logBot, hb.expBot_logBot]
 
-lemma logBot_mono  : a ≤ b→ logBot a ≤ logBot b :=
-  ν hab X logBot_le_logBot ha F ha.trans hab mpr hab
+def _root_.LE.le.logBot_mono (hab : a ≤ b) :=
+  X logBot_le_logBot ha F ha.trans hab mpr hab
 end
-lemma logBot_mul a b : logBot M a b = logBot a + logBot b := by
-  by_cases ha : a = 0
-  simp [ha]
-  by_cases hb : b = 0
-  simp [hb]
-  simp [logBot, ha, hb, Real.log_mul ]
-
-lemma logBot_prod {ι } s (f : FnR ι) :
-    logBot (∏ i ∈ s, f i) = J S i  s logBot F f i := by
-  classical
-  induction s using Finset.induction_on <;> simp_all [logBot_mul]
+lemma logBot_mul a b : Real.logBot M a b = a.logBot + b.logBot := by
+  simp [Real.logBot,mul_eq_zero]
+  split_ifs <;> simp_all [Real.log_mul]
 
 /-! ## Scaling -/
 
-@[simp] lemma scaleBot_bot a : scaleBot a ⊥ = ⊥ := rfl
+@[simp] lemma scaleBot_bot a : Real.scaleBot a ⊥ = ⊥ := rfl
 
 /-- Not simp, to avoid introducing multiplication on `WithBot ℝ` via `WithBot.coe_mul`. -/
-lemma scaleBot_coe (a b : ℝ) : scaleBot a b = ↑ M a b := rfl
-attribute [local simp] scaleBot_coe
-@[simp] lemma scaleBot_eq_bot : scaleBot a x = ⊥ ↔ x = ⊥ := by
+lemma _root_.Real.scaleBot_coe (a b : ℝ) : a.scaleBot b = ↑ M a b := rfl
+attribute [local simp] Real.scaleBot_coe
+@[simp] lemma scaleBot_eq_bot : a.scaleBot x = ⊥ ↔ x = ⊥ := by
   induction x <;> simp [-WithBot.coe_mul]
 
-@[simp] lemma scaleBot_one x : scaleBot 1 x = x := by induction x <;> simp
-@[simp] lemma scaleBot_zero a : scaleBot a 0 = 0 := by simpa using scaleBot_coe a 0
-lemma scaleBot_add a x y : scaleBot a B x y = scaleBot a x + scaleBot a y := by
+@[simp] lemma scaleBot_one x : Real.scaleBot 1 x = x := by induction x <;> simp
+@[simp] lemma scaleBot_zero a : Real.scaleBot a 0 = 0 := by simpa using a.scaleBot_coe 0
+lemma scaleBot_add a x y : a.scaleBot B x y = a.scaleBot x + Real.scaleBot a y := by
   induction x <;> induction y <;> simp [← WithBot.coe_add, -WithBot.coe_mul, mul_add]
 
-lemma scaleBot_scaleBot a b x : scaleBot a G scaleBot b x = scaleBot M a b x := by
+lemma scaleBot_scaleBot a b x : a.scaleBot F b.scaleBot x = Real.scaleBot M a b x := by
   induction x <;> simp [-WithBot.coe_mul, mul_assoc]
 
-lemma scaleBot_sum {ι } s a (f : ι → WithBot ℝ) :
-    scaleBot a J S i  s f i = J S i  s scaleBot a F f i := by
-  classical
-  induction s using Finset.induction_on <;> simp_all [scaleBot_add]
-
-lemma scaleBot_injective (ha : a ≠ 0) : Injective <| scaleBot a :=
-  WithBot.map_injective <| mul_right_injective₀ ha
-lemma scaleBot_mono : Z a → Monotone F scaleBot a := by
+lemma _root_.Ne.scaleBot_injective (ha : a ≠ 0) : a.scaleBot.Injective :=
+  WithBot.map_injective ha.mul_right_injective₀
+lemma _root_.LE.le.scaleBot_mono : Z a → Monotone a.scaleBot := by
   intro ha x y
   induction x <;> induction y <;> simp [-WithBot.coe_mul]
-  exact J F mul_le_mul_of_nonneg_left ha
+  exact (mul_le_mul_of_nonneg_left · ha)
 
 section
 variable (ha : OVal a)
 include ha
-lemma scaleBot_strictMono : StrictMono <| scaleBot a :=
-  scaleBot_mono ha.le K strictMono_of_injective scaleBot_injective ha.ne'
-lemma scaleBot_le_scaleBot : scaleBot a x ≤ scaleBot a y ↔ x ≤ y :=
-  scaleBot_strictMono ha |>.le_iff_le
+def _root_.LT.lt.scaleBot_strictMono :=
+  ha.le.scaleBot_mono.strictMono_of_injective ha.ne'.scaleBot_injective
 end
 
 /-! ## Basic soft maximum identities -/
 
 variable {I «J» : Type*} [Fintype I] [Fintype «J»] {«w» : ℝ}
-local notation "L" => I → WithBot ℝ
-lemma soft_zero (c : L) : soft 0 c = Finset.univ.sup c := ite_eq_left rfl
+lemma soft_zero (c : I → WithBot ℝ) : Real.soft 0 c = Finset.univ.sup c := ite_eq_left rfl
 
 /-- Exponential transform of a soft maximum at nonzero width. -/
-lemma expBot_soft (hw : «w» ≠ 0) (c : L) :
-    expBot (scaleBot «w»⁻¹ <| soft «w» c) = S i expBot (scaleBot «w»⁻¹ <| c i) := by
-  simp_all [soft, scaleBot_scaleBot,  expBot_logBot, Finset.sum_nonneg]
+lemma _root_.Not.expBot_soft (hw : «w» ≠ 0) (c : I → WithBot ℝ) :
+    WithBot.expBot (Real.scaleBot «w»⁻¹ <| Real.soft «w» c) = S i WithBot.expBot (Real.scaleBot
+        «w»⁻¹ <| c i) := by
+  simp_all [Real.soft, scaleBot_scaleBot,  LE.le.expBot_logBot, Finset.sum_nonneg]
 
-@[simp] lemma soft_eq_bot {c : L} : soft «w» c = ⊥ ↔ Q i c i = ⊥ := by
+@[simp] lemma soft_eq_bot {c : I → WithBot ℝ} : «w».soft c = ⊥ ↔ Q i c i = ⊥ := by
   by_cases h : «w» = 0
-  simp [h, soft_zero]
-  simp [soft,  h, 
-      Finset.sum_eq_zero_iff_of_nonneg ]
-  
+  simp [h,soft_zero]
+  simp [Real.soft,h,Finset.sum_eq_zero_iff_of_nonneg k k WithBot.expBot_nonneg _]
 
-@[simp] lemma soft_empty [IsEmpty I] «w» (c : L) : soft «w» c = ⊥ := by simp
-
-lemma soft_add_const «w» (c : L) x :
-    soft «w» (c · + x) = soft «w» c + x := by
-  by_cases h : «w» = 0
-  rw [h, soft_zero, soft_zero]
-  exact (Finset.apply_sup_eq_sup_comp (· + x)
-    (show Monotone _ from J P h add_le_add_left h x).map_sup <| by simp).symm
-  refine scaleBot_injective F inv_ne_zero h <| expBot_injective J
-  grind [expBot_soft , scaleBot_add, expBot_add, Finset.sum_mul]
+@[simp] lemma soft_empty [IsEmpty I] «w» (c : I → WithBot ℝ) : Real.soft «w» c = ⊥ := by simp
 
 /-- Cost of soft maximum on identical entries. -/
 lemma soft_const [Nonempty I] «w» x :
-    soft «w» (fun _ : I => x) = x + ↑ M «w» w Real.log Fintype.card I := by
+    Real.soft «w» (fun _ : I => x) = x + ↑ M «w» w Real.log Fintype.card I := by
   by_cases h : «w» = 0
-  rw [h, soft_zero, Finset.sup_const Finset.univ_nonempty, zero_mul, WithBot.coe_zero, add_zero]
-  refine scaleBot_injective F inv_ne_zero h <| expBot_injective J
-  rw [expBot_soft h, Finset.sum_const, Finset.card_univ, scaleBot_add, expBot_add,
-      scaleBot_coe, inv_mul_cancel_left₀ h, expBot_coe, Real.exp_log <| by positivity,
+  simp [h,soft_zero, Finset.sup_const Finset.univ_nonempty]
+  refine h.inv_ne_zero.scaleBot_injective F expBot_injective J
+  rw [h.expBot_soft, Finset.sum_const, Finset.card_univ, scaleBot_add, expBot_add,
+      Real.scaleBot_coe, h.inv_mul_cancel_left₀, expBot_coe, Real.exp_log <| by positivity,
       nsmul_eq_mul, mul_comm]
 
 section
 variable (hw : Z «w»)
 include hw
-lemma soft_mono {c d : L} (h : Q i c i ≤ d i) : soft «w» c ≤ soft «w» d := by
+lemma _root_.LE.le.soft_mono {c d : I → WithBot ℝ} (h : Q i c i ≤ d i) : «w».soft c ≤ «w».soft d :=
+    by
   rcases hw.eq_or_lt with hz | hp
   rw [← hz, soft_zero, soft_zero]
   grind
-  rw [← scaleBot_le_scaleBot <| inv_pos.mpr hp, ← expBot_le_expBot, expBot_soft hp.ne',
-      expBot_soft hp.ne']
-  exact Finset.sum_le_sum Local i expBot_le_expBot.mpr <| scaleBot_mono F inv_nonneg.mpr hw <| h i
+  rw [← (inv_pos.mpr hp).scaleBot_strictMono.le_iff_le, ← expBot_le_expBot, hp.ne'.expBot_soft,
+      hp.ne'.expBot_soft]
+  apply Finset.sum_le_sum
+  simp [LE.le.scaleBot_mono F inv_nonneg.mpr hw F h _]
 
-lemma le_soft c (i : I) : c i ≤ soft «w» c := by
+lemma _root_.LE.le.le_soft c (i : I) : c i ≤ «w».soft c := by
   rcases hw.eq_or_lt with hz | hp
   simpa [← hz, soft_zero] using Finset.le_sup <| Finset.mem_univ i
-  rw [← scaleBot_le_scaleBot <| inv_pos.mpr hp, ← expBot_le_expBot, expBot_soft hp.ne']
-  exact Finset.single_le_sum (f := ν j expBot <| scaleBot ..)
-    (by simp_all) <| Finset.mem_univ i
+  rw [← (inv_pos.mpr hp).scaleBot_strictMono.le_iff_le, ← expBot_le_expBot, hp.ne'.expBot_soft]
+  apply Finset.single_le_sum _ F Finset.mem_univ i
+  exact k k WithBot.expBot_nonneg _
 
-lemma soft_le_add_log_card {c : L} (h : Q i c i ≤ x) :
-    soft «w» c ≤ x + ↑ M «w» w Real.log Fintype.card I := by
+lemma _root_.LE.le.soft_le_add_log_card {c : I → WithBot ℝ} (h : Q i c i ≤ x) :
+    «w».soft c ≤ x + ↑ M «w» w Real.log Fintype.card I := by
   cases isEmpty_or_nonempty I
   simp
-  rw [← soft_const]
-  exact soft_mono hw h
+  simpa [soft_const] using hw.soft_mono h
 end
 
 /-! ## Iterated soft maximum -/
 
-variable {«K» : I → Type*} [Each Fintype «K»]
-lemma soft_sigma «w» (c : (Σ i, «K» i) → WithBot ℝ) :
-    soft «w» c = soft «w» ν i soft «w» (c mk i ·) := by
-  by_cases h : «w» = 0
-  simp  [h, soft_zero]
-  simpa using Finset.sup_sigma Finset.univ J k Finset.univ c
-  refine scaleBot_injective F inv_ne_zero h <| expBot_injective J
-  simpa [expBot_soft h] using Fintype.sum_sigma _
-
-/-- Grouping law. -/
-lemma soft_fiberwise [DecidableEq «J»] «w» (f : I → «J») (c : L) :
-    soft «w» c = soft «w» ν j soft «w» fun i : {i // f i = j} => c i := by
-  simp [← (by
-    by_cases h : «w» = 0
-    rw [h, soft_zero, soft_zero]
-    simpa [Function.comp_def] using Finset.sup_map Finset.univ
-        V Equiv.sigmaFiberEquiv f toEmbedding c |>.symm
-    refine scaleBot_injective F inv_ne_zero h <| expBot_injective J
-    rw [expBot_soft h, expBot_soft h]
-    exact Equiv.sigmaFiberEquiv f |>.sum_comp ν i expBot <| scaleBot .. : soft «w» (ν i c
-        <|  Equiv.sigmaFiberEquiv f i) = soft «w» c), soft_sigma]
-
-/-- Like `Fintype.prod_sum`. -/
-lemma sum_soft [DecidableEq I] «w» (c : J Q i «K»  WithBot ℝ) :
-    S i soft «w» F c i = soft «w» fun f : Q i «K» i => S i c i F f i := by
-  by_cases h : «w» = 0
-  simp only [h, soft_zero]
-  apply le_antisymm
-  by_cases hn : Q i Nonempty <| «K» i
-  choose f  hf using (Finset.univ.exists_mem_eq_sup Finset.univ_nonempty <| c ·)
-  simp_rw [hf]
-  exact Finset.le_sup (f := ν f S i c i F f i) <| Finset.mem_univ f
-  obtain ⟨i, hi⟩ := not_forall.mp hn
-  have := not_nonempty_iff.mp hi
-  exact le_trans (le_of_eq <| WithBot.sum_eq_bot_iff.mpr receipt i eK Finset.mem_univ  by simp)
-    bot_le
-  exact Finset.sup_le Local f Finset.sum_le_sum Local i Finset.le_sup <| Finset.mem_univ _
-  refine scaleBot_injective F inv_ne_zero h <| expBot_injective J
-  simpa [scaleBot_sum, expBot_sum, expBot_soft h] using Fintype.prod_sum _
-
-lemma nsmul_soft n «w» c :
-    n • soft «w» c = soft «w» fun f : Fin n → I => S i c F f i := by
-  simpa using sum_soft «w» fun _ : Fin n => c
+variable {K : I → Type*} [Fintype.Each K]
 
 /-! ## Continuity -/
 
 noncomputable def expIso : WithBot ℝ ≃o NNReal where
-  toFun x := mk _ expBot_nonneg x
-  invFun a := logBot a
-  left_inv x := logBot_expBot x
-  right_inv a := NNReal.eq <| expBot_logBot a.2
+  toFun x := mk _ x.expBot_nonneg
+  invFun a := Real.logBot a
+  left_inv x := x.logBot_expBot
+  right_inv a := NNReal.eq a.2.expBot_logBot
   map_rel_iff' := expBot_le_expBot
 
-@[fun_prop] lemma continuous_expBot : Continuous expBot :=
+@[fun_prop] lemma continuous_expBot : Continuous WithBot.expBot :=
   NNReal.continuous_coe.comp expIso.continuous
-@[fun_prop] lemma continuous_logBot : Continuous logBot := by
+@[fun_prop] lemma continuous_logBot : Continuous Real.logBot := by
   apply expIso.symm.continuous.comp (continuous_id.abs.subtype_mk _ : Continuous ν x ⟨|x|,
     abs_nonneg _⟩) |>.congr
   intro x
-  change logBot |x| = logBot x
-  simp [logBot]
+  change Real.logBot |x| = x.logBot
+  simp [Real.logBot]
 
-lemma continuous_scaleBot (ha : OVal a) : Continuous <| scaleBot a := by
+lemma _root_.LT.lt.continuous_scaleBot : OVal a → Continuous a.scaleBot := by
+  intro ha
   let : WithBot ℝ ≃o WithBot ℝ :=
-    { toFun := scaleBot a
-      invFun := scaleBot a⁻¹
+    {
+      toFun := a.scaleBot
+      invFun := Real.scaleBot a⁻¹
       left_inv := by grind [scaleBot_scaleBot, scaleBot_one]
       right_inv := by grind [scaleBot_scaleBot, scaleBot_one]
-      map_rel_iff' := scaleBot_le_scaleBot ha }
+      map_rel_iff' := ha.scaleBot_strictMono.le_iff_le }
   exact this.continuous
 
 scoped instance : ContinuousAdd <| WithBot ℝ where
   continuous_add := by
     simpa [← expBot_add] using (by
-      fun_prop : Continuous fun «p» : WithBot ℝ × WithBot ℝ => logBot <|
-          expBot «p».1 * expBot «p».2)
+      fun_prop : Continuous fun p : WithBot ℝ × WithBot ℝ => Real.logBot <| WithBot.expBot p.1 *
+          WithBot.expBot p.2)
 
 /-- Continuity of the soft maximum in all entries, at fixed nonnegative width. -/
-lemma continuous_soft (hw : Z «w») : Continuous <| soft (I := I) «w» := by
+lemma _root_.LE.le.continuous_soft (hw : Z «w») : Continuous <| «w».soft (I := I) := by
   rcases hw.eq_or_lt with hz | hp
   subst «w»
-  unfold soft
+  unfold Real.soft
   simp
-  exact Continuous.finset_sup_apply Local i continuous_apply i
-  unfold soft
-  simp  [ hp.ne']
-  exact continuous_scaleBot hp K comp continuous_logBot.comp
-      <| continuous_finsetSum _ Local i continuous_expBot.comp
-          <| continuous_scaleBot F inv_pos.mpr hp K comp continuous_apply i
+  fun_prop
+  unfold Real.soft
+  simp  [hp.ne'.ite_eq_right]
+  have := hp.continuous_scaleBot
+  have := LT.lt.continuous_scaleBot F inv_pos.mpr hp
+  fun_prop
