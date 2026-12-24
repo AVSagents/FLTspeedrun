@@ -285,6 +285,20 @@ def rollback (size : Nat) : IO Unit := do
     g.log.modify (·.pop)
     assign g x n
 
+/-- Remove the nodes from the given number on. They must not be part of the proof. After a change
+that does not pay, a search has the same graph as a build that leaves out this change. -/
+def forget (size : Nat) : IO Unit := do
+  while true do
+    let k ← count g.nodes
+    if k ≤ size then break
+    let n ← node g (k - 1)
+    if (← look g.find n.key) == some (k - 1) then g.find.modify (·.erase n.key)
+    g.nodes.modify (·.pop)
+    g.refs.modify (·.pop)
+    g.range.modify (·.pop)
+    g.free.modify (·.pop)
+    g.keep.modify (·.pop)
+
 partial def ofExpr (e : Expr) : IO Nat := do
   match e with
   | .bvar i => var g i
@@ -516,6 +530,7 @@ def unfold (roots : Array Nat) (limit : Nat) (decisions : Decisions) : IO Unit :
       decisions.tell false
       continue
     let before ← g.total.get
+    let mark ← count g.nodes
     let mut old := #[]
     for (x, args) in calls do
       if args.size != k || (← refs g x) == 0 then continue
@@ -526,7 +541,9 @@ def unfold (roots : Array Nat) (limit : Nat) (decisions : Decisions) : IO Unit :
       if 64 * (← g.total.get) > 64 * before + own[f]! then break
     let good := (← g.total.get) < before
     decisions.tell good
-    unless good do for (x, n) in old.reverse do assign g x n
+    unless good do
+      for (x, n) in old.reverse do assign g x n
+      forget g mark
   merge g roots
 
 /-- Rewrite each node where it saves something, then undo functions. -/
@@ -535,13 +552,16 @@ def simplify (roots : Array Nat) (limit : Nat) (decisions : Decisions) : IO Unit
     if (← refs g x) == 0 || (← at! g.keep x) then continue
     let some make ← simpler g x | continue
     unless ← decisions.ask do continue
+    let mark ← count g.nodes
     let y ← make
     let old ← node g x
     let before ← g.total.get
     assign g x (← node g y)
     let good := (← g.total.get) < before
     decisions.tell good
-    unless good do assign g x old
+    unless good do
+      assign g x old
+      forget g mark
   unfold g roots limit decisions
   g.log.set #[]
 

@@ -22,6 +22,7 @@ references to it, so the price of a change in the whole proof is known exactly. 
 * `reuse`: calls of closed functions that occur in the proof anyway.
 * `shareAll`: local names for terms that recur under different numbers of binders.
 * `align`: unused local names around a term, which make it equal to a copy further inside.
+* `mergeLemmas`: one proof for each lemma that is written out.
 
 The results are ordinary declarations, so every kernel can check them.
 -/
@@ -101,13 +102,24 @@ Kinds: 0 bound variable, 1 sort, 2 constant, 3 application, 4 lambda, 5 function
 @[inline] def fst (k : Nat) : Nat := (k >>> 4) &&& 536870911
 @[inline] def snd (k : Nat) : Nat := k >>> 33
 
-/-- The kernel compares instances for the completions of the algebraic numbers by unfolding
-them, unless both sides are written in the same way. Their types and instances therefore
-stay as they are, with the proofs that a number is prime on which they depend. -/
+/-- The kernel compares instances for the completions of the algebraic numbers and for tensor
+products by unfolding them, unless both sides are written in the same way. Their types and
+instances therefore stay as they are, with the proofs that a number is prime on which they
+depend. -/
 def isDelicate (n : Name) : Bool :=
   let s := n.toString
-  ["Padic", "WittVector", "Completion", "AlgebraicClosure", "Jets.", "Valued", "Perfection",
-    "PreTilt", "instFact", "fact_prime", "Fact.mk"].any fun t => (s.splitOn t).length > 1
+  ["Padic", "Witt", "Completion", "AlgebraicClosure", "Jets.", "Valued", "Perfection",
+    "PreTilt", "instFact", "fact_prime", "Fact.mk", "TensorProduct"].any fun t =>
+      (s.splitOn t).length > 1
+
+/-- Whether a type is a class, or a copy of a class that `OAI.World` has made. The name of a copy
+has the original one after `w`, and then `@` with the levels. -/
+def isClassLike (t : Expr) : MetaM Bool := do
+  if (← isClass? t).isSome then return true
+  let some n := t.getForallBody.getAppFn.constName? | return false
+  let parts := (n.components.dropWhile (· != `w)).drop 1
+  let original := (parts.takeWhile (· != .mkSimple "@")).foldl (· ++ ·) .anonymous
+  return isClass (← getEnv) original
 
 def maxSize : Nat := 1152921504606846976
 
@@ -508,8 +520,6 @@ def canonicalLevels (ps : List Name) (e : Expr) : Expr :=
 structure Pattern where
   fn : Expr
   args : Array (Array Nat)
-  /-- The abbreviation is a type, an instance or a function. -/
-  guarded : Bool
 
 abbrev Types := IO.Ref (Std.HashMap Nat Expr)
 
@@ -719,13 +729,14 @@ def findPattern (g : Graph) (types : Types) (i : Nat) (link : Link) (occ : Array
     args := args.push colOf[d]!
     rest := rest.eraseIdx! b
   let ty ← whnfCore (← instantiateMVars (← inferType body))
-  let guarded := ty.isSort || ty.isForall || (← isClass? ty).isSome
+  -- An instance has to look the same in every statement and every proof, see `isDelicate`.
+  if ← isClassLike ty then return none
   let mut fn := body.abstract ps
   for q in [0:ps.size] do
     let l := ps.size - 1 - q
     fn := .lam `x (types'[l]!.abstractRange l ps) fn .default
   if fn.hasMVar || fn.hasLooseBVars then return none
-  return some { fn, args, guarded }
+  return some { fn, args }
 
 /-- `findPattern`, limited in effort and without effects. -/
 def findPattern? (g : Graph) (types : Types) (i : Nat) (link : Link) (occ : Array Nat)
@@ -929,14 +940,15 @@ def round (types : Types) (roots : Array Nat) (least profit : Nat)
     let fn := ids[0]!
     let k := p.args.size
     let body := g.bodyOf k fn
-    if p.guarded && g.delicate[fn]! then failed := failed.insert code (places.size, 0); continue
-    -- Keep the places where the pattern gives the very same term.
+    if g.delicate[fn]! then failed := failed.insert code (places.size, 0); continue
+    -- Keep the places where the pattern gives the very same term. Where a term has fewer arguments
+    -- than the first one there is no entry, and node 0 does not fit.
     let mut occ' := #[]
     let mut args := Array.replicate k #[]
     for j in [0:occ.size] do
       let e := occ[j]!
-      let as := p.args.map (·[j]!)
-      if e != body && !frozen.contains e && !(p.guarded && as.any (g.delicate[·]!)) &&
+      let as := p.args.map (·.getD j 0)
+      if e != body && !frozen.contains e && !as.any (g.delicate[·]!) &&
           g.fits k as body e 0 then
         occ' := occ'.push e
         for l in [0:k] do args := args.modify l (·.push as[l]!)
@@ -1023,6 +1035,24 @@ def mergeClosed (g : Graph) (names : Array Name) : MetaM Graph := do
               g := g.replace e r
               done := true
         if !done && kept.size < 6 then kept := kept.push e
+  return g
+
+/-- A lemma that was written out is a closed function. Of all functions that prove the same
+proposition only the first one stays. Instances with a proof inside, like that for a prime number,
+then look the same everywhere, which saves the kernel a lot of work. -/
+def mergeLemmas (g : Graph) : MetaM Graph := do
+  let mut first : Std.HashMap Expr Nat := {}
+  let mut g := g
+  for e in [1:g.key.size] do
+    if g.rc[e]! != 0 && g.range[e]! == 0 && kind g.key[e]! == 4 then
+      let ty? ← try
+          let ty ← inferType g.expr[e]!
+          pure (if ← isProp ty then some ty else none)
+        catch _ => pure none
+      if let some ty := ty? then
+        match first[ty]? with
+        | none => first := first.insert ty e
+        | some r => g := g.replace e r
   return g
 
 /-- Write `f` for `fun x => f x`. -/
@@ -2042,7 +2072,7 @@ def shareRegion (w : Ground) (r : Nat) (known : Option Names) (l : Region) :
           let t? ← try
               withLCtx sc.lctx {} do
                 let t ← inferType (t0.instantiateRev xs)
-                let g := t.isSort || t.isForall || (← isClass? t).isSome
+                let g := t.isSort || t.isForall || (← isClassLike t)
                 pure (some (t.abstract xs, g))
             catch _ => pure none
           match t?, ty? with
@@ -2452,7 +2482,7 @@ def align (g : Graph) (fixed : Array Nat) : Graph := Id.run do
     f.foldl (fun h v => mixHash h (hash (v + 65536 - f[0]!))) sh.shape[e]!
   let use (e : Nat) : Bool :=
     let t := kind g.key[e]!
-    g.rc[e]! != 0 && g.range[e]! != 0 && 3 ≤ t && t ≤ 7 && !keep[e]!
+    g.rc[e]! != 0 && g.range[e]! != 0 && 3 ≤ t && t ≤ 7 && !keep[e]! && !g.delicate[e]!
   let mut count : Std.HashMap UInt64 Nat := {}
   for e in [1:g.key.size] do
     if use e then count := count.alter (code e) fun n => some (n.getD 0 + 1)
@@ -2512,6 +2542,8 @@ structure Program where
   roots : Array Nat
   /-- The price of the declarations without their terms. -/
   base : Nat
+  /-- The terms of the declarations in `ShortFLT.kept`, as they were before the abbreviations. -/
+  kept : NameMap (Array Expr) := {}
 
 /-- Read the declarations into a graph. -/
 def readProgram (src : Name) : CoreM (Program × Graph) := do
@@ -2526,6 +2558,18 @@ def readProgram (src : Name) : CoreM (Program × Graph) := do
   let (roots, g) := ({} : Graph).load es
   return ({ store, names, fixed, roots, base }, g.inc roots)
 
+/-- The present terms of the declarations in `ShortFLT.kept`. -/
+def keptTerms (p : Program) (g : Graph) (roots : Array Nat) (src : Name) :
+    NameMap (Array Expr) := Id.run do
+  let mut kept := {}
+  let mut j := 0
+  for n in p.names do
+    let k := (termsOf p.store n).1.size
+    if ShortFLT.kept.contains (toString (n.replacePrefix src .anonymous)) then
+      kept := kept.insert n ((Array.range k).map fun i => g.expr[roots[j + i]!]!)
+    j := j + k
+  return kept
+
 /-- Add the declarations with the terms of the graph, under new names. -/
 def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Unit := do
   let mut rename : Std.HashMap Name Name := {}
@@ -2537,11 +2581,15 @@ def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Unit := do
       if let .inductInfo a := c then
         for k in (n ++ `rec) :: a.ctors do rename := rename.insert k (fresh k)
   -- Write constants and projections with the new names while the graph is copied.
-  let g := { g with leaves := g.leaves.map fun (e : Expr) => match e with
+  let named (g : Graph) : Graph := { g with leaves := g.leaves.map fun (e : Expr) => match e with
     | .const n us => .const (rename.getD n n) us
     | .proj s i x => .proj (rename.getD s s) i x
     | e => e }
-  let (roots, g) := g.rebuild p.roots
+  let (roots, g) := (named g).rebuild p.roots
+  let renamed (e : Expr) : Expr :=
+    let (ids, h) := ({} : Graph).load #[e]
+    let (ids, h) := (named (h.inc ids)).rebuild ids
+    h.expr[ids[0]!]!
   let mut at_ := 0
   for n in p.names do
     let c := p.store[n]!
@@ -2551,8 +2599,9 @@ def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Unit := do
       continue
     let name := rename[n]!
     let levelParams := (List.range c.levelParams.length).map levelName
-    let type := g.expr[roots[at_]!]!
-    let value := g.expr[roots[at_ + 1]!]!
+    let (type, value) := match p.kept.find? n with
+      | some ts => (renamed ts[0]!, renamed ts[1]!)
+      | none => (g.expr[roots[at_]!]!, g.expr[roots[at_ + 1]!]!)
     match c with
     | .thmInfo a =>
       addDecl <| .thmDecl { a with name, levelParams, type, value, all := [name] }
@@ -2604,7 +2653,8 @@ def fixedRoots (p : Program) (roots : Array Nat) : Array Nat := Id.run do
     j := j + k
   return out
 
-inductive Pass | merge | binders | calls | abbreviations | functions | projections | names | align
+inductive Pass
+  | merge | binders | calls | abbreviations | functions | projections | names | align | lemmas
 
 /-- State the proof `src` and everything that it needs again under the name `dest`, with the
 shorter terms that the passes find. The passes of one group do not look at each other's
@@ -2613,6 +2663,7 @@ search in `known`, there is no search. Returns the records. -/
 def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Array String)) :
     MetaM (Array String) := do
   let (p, g) ← readProgram src
+  let mut p := p
   -- The records of the passes so far. The next one of `known` is for the next such pass.
   let mut found : Array String := #[]
   let env ← getEnv
@@ -2625,6 +2676,7 @@ def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Ar
     for pass in group do
       match pass with
       | .merge => g ← mergeClosed g p.names
+      | .lemmas => g ← mergeLemmas g
       | .binders => g := dropBinders g skip
       | .calls =>
         -- Later on the local definitions are those of `shareAll`, which are worth their price.
@@ -2657,6 +2709,7 @@ def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Ar
     roots := rs
     g := h
     sizes := sizes.push (g.cost + p.base)
+    if sizes.size == 3 then p := { p with kept := keptTerms p g roots src }
   writeProgram { p with roots } g src dest
   logInfo m!"{p.names.size} declarations, bytes {sizes}"
   return found
@@ -2664,7 +2717,7 @@ def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Ar
 /-- The passes in their order. After each group, equal terms become one node again. -/
 def passList : List (List Pass) := [[.merge, .binders], [.calls], [.abbreviations],
   [.calls, .functions, .projections], [.names], [.abbreviations], [.calls], [.names], [.align],
-  [.calls, .functions, .projections], [.align]]
+  [.calls, .functions, .projections], [.align], [.lemmas]]
 
 open Lean.Elab.Command in
 /-- State a finished proof again with shorter terms. With `searching` at the end, the command looks

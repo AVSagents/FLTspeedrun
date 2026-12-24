@@ -3,5 +3,5 @@
   "models": [
     "Claude Opus 5.6"
   ],
-  "summary": "Write lemmas in place inside definitions too, so that few statements remain, and replace the pattern passes by the last step of #41, extended by patterns through projections and binders: abbreviations and local names, each chosen by its exact price in the whole proof."
+  "summary": "Replace long proofs before compacting: proofs by tactics for arithmetic become calls of a verified calculation with one number for statement and reason, many others the application of one lemma, and lemmas that Mathlib translated follow from the originals."
 }
