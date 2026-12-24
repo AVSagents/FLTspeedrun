@@ -1,0 +1,5 @@
+{
+  "submitter": "Andrew Sutherland",
+  "models": ["Claude Opus 5.6", "GPT-6.3 Astra"],
+  "summary": "Starting from roy7's #40, move the proofs of lemmas with one or few uses into the place of use, so that their statements disappear, rewrite the long proofs more briefly, and add short forms for library lemmas, coercions between propositions and transitivity."
+}
