@@ -1,0 +1,5 @@
+{
+  "submitter": "Andrew Sutherland",
+  "models": ["Claude Opus 5.6", "GPT-6.3 Astra"],
+  "summary": "Building on my entry of 637,807 tokens, let neighbouring theorems share their variables, chosen by a search over all arrangements of the variable commands, write pairs with a short notation, and merge 296 files into 68."
+}
