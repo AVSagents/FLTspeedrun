@@ -23,7 +23,11 @@ references to it, so the price of a change in the whole proof is known exactly. 
 * `shareAll`: local names for terms that recur under different numbers of binders.
 * `align`: unused local names around a term, which make it equal to a copy further inside.
 * `mergeLemmas`: one proof for each lemma that is written out.
-* `finishBinders`: eta contraction across whole argument lists after replay.
+* `finishBinders`: eta contraction across whole argument lists (by Deicyde, as the search for
+  prefixes in `pairs`).
+* `reorder`: parameters that take few different values come first, so that calls share more.
+* `nameTerms`, as the last step: names in front of a term, which make it equal to a term that
+  occurs elsewhere below more binders.
 
 The results are ordinary declarations, so every kernel can check them.
 -/
@@ -40,9 +44,10 @@ unsafe def addrImpl (e : Expr) : Nat := (ptrAddrUnsafe e).toNat
 /-! ### Recorded decisions
 
 Most of the time goes into attempts that do not pay. A search therefore writes down what it did,
-and the build replays the expensive searches. `OAI.Found` has one string per such pass, with six
-bits in a letter. A term is given by the last bits of a hash. A wrong record gives a longer
-proof, never a wrong one. -/
+and the build does only that. `OAI.Found` has one string for each pass of this kind, with six
+bits in a letter. A term is given by the last bits of a hash, or by its number in the graph at
+that time. A wrong record gives a longer proof or one that a kernel rejects, never an accepted
+wrong one. -/
 
 /-- The last bits of a number as `n` letters. -/
 def letters (k n : Nat) : String := String.ofList <|
@@ -67,6 +72,70 @@ def readKeys (s : String) : Std.HashSet Nat := Id.run do
   let mut r := {}
   for i in [0:s.size / 7] do r := r.insert (number s (7 * i) 7)
   return r
+
+/-- A number in digits of five bits, the last digit first. All written digits but the last have 32
+more. -/
+partial def digits (n : Nat) (s : String) : String :=
+  if n < 32 then s.push (Char.ofNat (40 + n)) else
+    digits (n / 32) (s.push (Char.ofNat (72 + n % 32)))
+
+/-- Read a number from position `i` on. Returns it with the position behind it. -/
+partial def readDigits (s : ByteArray) (i shift acc : Nat) : Nat × Nat :=
+  let d := s[i]!.toNat - 40
+  if d < 32 then (acc + (d <<< shift), i + 1) else
+    readDigits s (i + 1) (shift + 5) (acc + ((d - 32) <<< shift))
+
+/-- The places of patterns, as in `pairs`: for each pattern the argument with its link, the number
+of places, and the distance of each term to the one before. -/
+def writePlaces (l : Array (Array Nat)) : String := Id.run do
+  let mut s := ""
+  for a in l do
+    s := digits a.size (digits (a[0]! % 4096) s)
+    let mut last := 0
+    for p in a do
+      s := digits (p / 4096 - last) s
+      last := p / 4096
+  return s
+
+def readPlaces (text : String) : Array (Array Nat) := Id.run do
+  let s := text.toUTF8
+  let mut out := #[]
+  let mut i := 0
+  while i < s.size do
+    let (link, j) := readDigits s i 0 0
+    let (n, j) := readDigits s j 0 0
+    let mut a := Array.mkEmpty n
+    let mut last := 0
+    i := j
+    for _ in [0:n] do
+      let (d, j) := readDigits s i 0 0
+      last := last + d
+      i := j
+      a := a.push (4096 * last + link)
+    out := out.push a
+  return out
+
+/-- Pairs of nodes, which are ordered by the first one. -/
+def writePairs (l : Array (Nat × Nat)) : String := Id.run do
+  let mut s := ""
+  let mut last := 0
+  for (e, r) in l do
+    s := digits r (digits (e - last) s)
+    last := e
+  return s
+
+def readPairs (text : String) : Array (Nat × Nat) := Id.run do
+  let s := text.toUTF8
+  let mut out := #[]
+  let mut i := 0
+  let mut e := 0
+  while i < s.size do
+    let (d, j) := readDigits s i 0 0
+    let (r, j) := readDigits s j 0 0
+    e := e + d
+    i := j
+    out := out.push (e, r)
+  return out
 
 /-- The local names that a search has introduced in a region: the terms for each turn. -/
 abbrev Names := Array (Array Nat)
@@ -121,6 +190,17 @@ def isClassLike (t : Expr) : MetaM Bool := do
   let parts := (n.components.dropWhile (· != `w)).drop 1
   let original := (parts.takeWhile (· != .mkSimple "@")).foldl (· ++ ·) .anonymous
   return isClass (← getEnv) original
+
+/-- Whether a term is a calculation of `OAI.Congruence`. To know its type, one has to carry it
+out. The kernels do that quickly, but `whnf` does not. -/
+def isCalc (e : Expr) : Bool := match e.getAppFn with
+  | .const (.str (.str _ "Tab") "calc") _ => true
+  | _ => false
+
+/-- Whether the proof in a function is a calculation. -/
+def endsInCalc : Expr → Bool
+  | .lam _ _ b _ | .letE _ _ _ b _ => endsInCalc b
+  | e => isCalc e
 
 def maxSize : Nat := 1152921504606846976
 
@@ -347,9 +427,32 @@ def spineBelow (g : Graph) (e : Nat) : Option Spine := Id.run do
   if !found then return none
   return some { s with form, args := args.reverse }
 
+/-- Terms with more symbols than this are changed and compared with a memory. They can have the same
+part so often that it takes for ever otherwise. -/
+def large : Nat := 2000
+
+/-- The term `e` with every free variable from `c` on lowered by one, for large terms. -/
+partial def lowerLarge (e c : Nat) (memo : Std.HashMap Nat Nat) (g : Graph) :
+    Nat × Std.HashMap Nat Nat × Graph :=
+  if g.range[e]! ≤ c then (e, memo, g) else
+  if let some r := memo[e * 4096 + c]? then (r, memo, g) else
+  let k := g.view e
+  let q := kind k
+  let (r, memo, g) := if q == 0 then
+      let (r, g) := g.node (pack 0 (fst k - 1) 0)
+      (r, memo, g)
+    else
+      let (i, memo, g) := if q == 7 then (fst k, memo, g) else lowerLarge (fst k) c memo g
+      let (j, memo, g) :=
+        lowerLarge (snd k) (if q == 4 || q == 5 || q == 9 then c + 1 else c) memo g
+      let (r, g) := g.node (pack q i j)
+      (r, memo, g)
+  (r, memo.insert (e * 4096 + c) r, g)
+
 /-- The term `e` with every free variable from `c` on lowered by one. -/
 partial def lowerNode (g : Graph) (e c : Nat) : Nat × Graph :=
   if g.range[e]! ≤ c then (e, g) else
+  if g.size[e]! > large then (let (r, _, g) := lowerLarge e c {} g; (r, g)) else
   let k := g.view e
   match kind k with
   | 0 => g.node (pack 0 (fst k - 1) 0)
@@ -363,7 +466,8 @@ partial def lowerNode (g : Graph) (e c : Nat) : Nat × Graph :=
 
 /-- Whether a node can be the head of a pattern. -/
 def isHead (g : Graph) (h : Nat) : Bool :=
-  g.range[h]! == 0 && (let t := kind (g.view h); t == 2 || t == 3 || t == 4 || t == 7)
+  g.range[h]! == 0 && (let t := kind (g.view h); t == 2 || t == 3 || t == 4 || t == 7) &&
+    !isCalc g.expr[h]!
 
 partial def loadGo (st : Array Expr) (loc : Std.HashMap Nat Nat) (g : Graph) :
     Std.HashMap Nat Nat × Graph :=
@@ -467,9 +571,29 @@ def rebuild (g : Graph) (roots : Array Nat) : Array Nat × Graph :=
   let rs := roots.map (mp[·]!)
   (rs, h.inc rs)
 
+/-- Whether `e` is `a` with its free variables raised by `d`, below `c` binders, for large terms.
+The memory has what is compared already. -/
+partial def isLiftLarge (g : Graph) (a e d c : Nat) (seen : Std.HashSet (Nat × Nat)) :
+    Bool × Std.HashSet (Nat × Nat) :=
+  if g.range[a]! ≤ c then (a == e, seen) else
+  let m := (a * 4096 + c, e)
+  if seen.contains m then (true, seen) else
+  let k := g.key[a]!
+  let l := g.key[e]!
+  let q := kind k
+  if q != kind l then (false, seen) else
+  if q == 0 then (fst l == fst k + d, seen) else
+  if q == 7 && fst k != fst l then (false, seen) else
+  let (r, seen) := if q == 7 then (true, seen) else isLiftLarge g (fst k) (fst l) d c seen
+  if !r then (false, seen) else
+  let (r, seen) :=
+    isLiftLarge g (snd k) (snd l) d (if q == 4 || q == 5 || q == 9 then c + 1 else c) seen
+  (r, seen.insert m)
+
 /-- Whether `e` is `a` with its free variables raised by `d`, below `c` binders. -/
 partial def isLift (g : Graph) (a e d c : Nat) : Bool :=
   if g.range[a]! ≤ c then a == e else
+  if g.size[a]! > large then (isLiftLarge g a e d c {}).1 else
   let k := g.key[a]!
   let l := g.key[e]!
   kind k == kind l && match kind k with
@@ -479,9 +603,30 @@ partial def isLift (g : Graph) (a e d c : Nat) : Bool :=
     | 7 => fst k == fst l && g.isLift (snd k) (snd l) d c
     | _ => false
 
+/-- Whether the pattern `p`, whose `n` outer variables stand for `args`, is `e`, for large terms. -/
+partial def fitsLarge (g : Graph) (n : Nat) (args : Array Nat) (p e d : Nat)
+    (seen : Std.HashSet (Nat × Nat)) : Bool × Std.HashSet (Nat × Nat) :=
+  if g.range[p]! ≤ d then (p == e, seen) else
+  let m := (p * 4096 + d, e)
+  if seen.contains m then (true, seen) else
+  let k := g.view p
+  let q := kind k
+  if q == 0 then
+    let a := args[n - 1 - (fst k - d)]!
+    (if d == 0 then a == e else g.isLift a e d 0, seen)
+  else
+  let l := g.view e
+  if q != kind l || q == 7 && fst k != fst l then (false, seen) else
+  let (r, seen) := if q == 7 then (true, seen) else fitsLarge g n args (fst k) (fst l) d seen
+  if !r then (false, seen) else
+  let (r, seen) :=
+    fitsLarge g n args (snd k) (snd l) (if q == 4 || q == 5 || q == 9 then d + 1 else d) seen
+  (r, seen.insert m)
+
 /-- Whether the pattern `p`, whose `n` outer variables stand for `args`, is `e`. -/
 partial def fits (g : Graph) (n : Nat) (args : Array Nat) (p e d : Nat) : Bool :=
   if g.range[p]! ≤ d then p == e else
+  if g.size[p]! > large then (fitsLarge g n args p e d {}).1 else
   let k := g.view p
   if kind k == 0 then
     let a := args[n - 1 - (fst k - d)]!
@@ -671,7 +816,7 @@ def findPattern (g : Graph) (types : Types) (i : Nat) (link : Link) (occ : Array
   repeat
     for (y, c) in next do
       if ← y.mvarId!.isAssigned then continue
-      if isConstant g c then
+      if isConstant g c && !isCalc g.expr[c[0]!]! then
         if ← isDefEq y g.expr[c[0]!]! then continue
       match table[c]? with
       | some z => if ← isDefEq y z then continue
@@ -730,8 +875,12 @@ def findPattern (g : Graph) (types : Types) (i : Nat) (link : Link) (occ : Array
     args := args.push colOf[d]!
     rest := rest.eraseIdx! b
   let ty ← whnfCore (← instantiateMVars (← inferType body))
-  -- An instance has to look the same in every statement and every proof, see `isDelicate`.
-  if ← isClassLike ty then return none
+  -- An instance has to look the same in the statements for all rings and in the proofs that use
+  -- them for the rings of `isDelicate`.
+  if ← isClassLike ty then
+    if (body.find? fun e => match e with
+        | .const n _ => ((toString n).splitOn "toSeminormedCommRing").length > 1
+        | _ => false).isSome then return none
   let mut fn := body.abstract ps
   for q in [0:ps.size] do
     let l := ps.size - 1 - q
@@ -858,8 +1007,8 @@ structure Places where
 /-- All pairs of a head and a head in one of its arguments with at least `least` places, and the
 other patterns of a `Link`. If the keys are known, only those. With `fixed`, look for
 partial applications that can free their immediate prefix, outside statements and definitions. -/
-def pairs (g : Graph) (roots : Array Nat) (least : Nat) (known : Option (Std.HashSet Nat))
-    (fixed : Option (Array Bool)) : Array (Nat × Array Nat) := Id.run do
+def pairs (g : Graph) (roots : Array Nat) (least : Nat) (fixed : Option (Array Bool)) :
+    Array (Nat × Array Nat) := Id.run do
   let size := g.key.size
   let mut inArg := Array.replicate size false
   if let some keep := fixed then
@@ -894,7 +1043,8 @@ def pairs (g : Graph) (roots : Array Nat) (least : Nat) (known : Option (Std.Has
     for a in args do
       later := later.tail
       let h := mixHash h (hash i)
-      if g.range[a]! == 0 then p := p.add (mixHash h (g.codeOf a)) e i 63
+      if g.range[a]! == 0 then
+        unless isCalc g.expr[a]! do p := p.add (mixHash h (g.codeOf a)) e i 63
       else
         if let some j := later.idxOf? a then
           p := p.add (mixHash h (hash (i + j + 3))) e i (i + j + 1)
@@ -907,14 +1057,14 @@ def pairs (g : Graph) (roots : Array Nat) (least : Nat) (known : Option (Std.Has
   let mut groups : Std.HashMap Nat (Array Nat) := {}
   for j in [0:p.place.size] do
     let c := p.code[j]!
-    if (match known with | some s => s.contains c | none => p.count.getD c 0 ≥ least) then
+    if p.count.getD c 0 ≥ least then
       groups := groups.alter c fun
         | some a => some (a.push p.place[j]!)
         | none => some #[p.place[j]!]
   return groups.toArray
 
 /-- Remove the nodes just loaded for a rejected pattern. None has acquired a reference.
-Keep the table of leaves, which is shared with all later patterns. -/
+Keep the table of leaves, which is shared with all later patterns. (By Deicyde.) -/
 def Graph.rewind (g : Graph) (start : Nat) : Graph := Id.run do
   if start == g.key.size then return g
   let mut tab := g.tab
@@ -928,18 +1078,28 @@ def Graph.rewind (g : Graph) (start : Nat) : Graph := Id.run do
     expr := g.expr.shrink start, size := g.size.shrink start, delicate := g.delicate.shrink start
     rc := g.rc.shrink start, rep := g.rep.shrink start }
 
-/-- One round of the search. An abbreviation must save at least `profit` bytes. If the keys of the
-good ones are known, no others are tried. Returns the keys of those that were used. -/
+/-- One round of the search. An abbreviation must save at least `profit` bytes. Returns the places
+of the patterns that saved enough for themselves. If these are known, no others are tried. A
+rejected pattern leaves no trace in the graph, so that the nodes have the same numbers in both
+cases. -/
 def round (types : Types) (roots : Array Nat) (least profit : Nat)
-    (known : Option (Std.HashSet Nat)) (s : State) (fixed : Option (Array Bool) := none) :
-    MetaM (State × Array Nat) := do
+    (known : Option (Array (Array Nat))) (s : State) (fixed : Option (Array Bool) := none) :
+    MetaM (State × Array (Array Nat)) := do
   let mut { g, frozen, failed } := s
-  let ps := (pairs g roots least known fixed).qsort fun a b =>
-    a.2.size > b.2.size || a.2.size == b.2.size && a.1 < b.1
+  let ps := match known with
+    | some l => l.map (0, ·)
+    | none => (pairs g roots least fixed).qsort fun a b =>
+      a.2.size > b.2.size || a.2.size == b.2.size && a.1 < b.1
   let mut good : Array (Int × Nat × Nat × Nat × Array Nat × Array (Array Nat)) := #[]
+  let mut found := #[]
+  -- As a reference this number is computed before the graph changes. Otherwise the compiler moves
+  -- it to the places that use it, and has to copy the graph for that.
+  let start ← IO.mkRef 0
   for (code, places) in ps do
-    if let some (k, v) := failed[code]? then
-      if places.size ≤ k && v < profit then continue
+    if known.isNone then
+      if let some (k, v) := failed[code]? then
+        if places.size ≤ k && v < profit then continue
+    start.set g.key.size
     let i := places[0]! / 64 % 64
     let occ := places.map (· / 4096)
     let as := (g.spine occ[0]!).args
@@ -958,36 +1118,33 @@ def round (types : Types) (roots : Array Nat) (least profit : Nat)
           g := g'
           as := a :: as
         lowered := lowered.push as.reverse
-    let r ← findPattern? g types i link occ lowered
-    let some p := r | failed := failed.insert code (places.size, 0); continue
-    let mark := g.key.size
-    let (ids, g') := g.load #[p.fn]
-    g := g'
-    let fn := ids[0]!
-    let k := p.args.size
-    let body := g.bodyOf k fn
-    if g.delicate[fn]! then
-      if fixed.isSome then g := g.rewind mark
-      failed := failed.insert code (places.size, 0)
-      continue
-    -- Keep the places where the pattern gives the very same term. Where a term has fewer arguments
-    -- than the first one there is no entry, and node 0 does not fit.
-    let mut occ' := #[]
-    let mut args := Array.replicate k #[]
-    for j in [0:occ.size] do
-      let e := occ[j]!
-      let as := p.args.map (·.getD j 0)
-      if e != body && !frozen.contains e && !as.any (g.delicate[·]!) &&
-          g.fits k as body e 0 then
-        occ' := occ'.push e
-        for l in [0:k] do args := args.modify l (·.push as[l]!)
-    let v := g.gain fn occ' args
-    if v ≥ profit then good := good.push (v, code, fn, k, occ', args)
-    else
-      if fixed.isSome then g := g.rewind mark
-      failed := failed.insert code (places.size, v)
-  let mut won := #[]
-  for (_, code, fn, k, occ, args) in good.qsort fun a b =>
+    let mut value : Int := 0
+    if let some p ← findPattern? g types i link occ lowered then
+      let (ids, g') := g.load #[p.fn]
+      g := g'
+      let fn := ids[0]!
+      let k := p.args.size
+      let body := g.bodyOf k fn
+      unless g.delicate[fn]! do
+        -- Keep the places where the pattern gives the very same term. Where a term has fewer
+        -- arguments than the first one there is no entry, and node 0 does not fit.
+        let mut occ' := #[]
+        let mut args := Array.replicate k #[]
+        for j in [0:occ.size] do
+          let e := occ[j]!
+          let as := p.args.map (·.getD j 0)
+          if e != body && !frozen.contains e && !as.any (g.delicate[·]!) &&
+              g.fits k as body e 0 then
+            occ' := occ'.push e
+            for l in [0:k] do args := args.modify l (·.push as[l]!)
+        value := g.gain fn occ' args
+        if value ≥ profit then
+          good := good.push (value, good.size, fn, k, occ', args)
+          found := found.push places
+    if value < profit then
+      failed := failed.insert code (places.size, value)
+      g := g.rewind (← start.get)
+  for (_, _, fn, k, occ, args) in good.qsort fun a b =>
       a.1 > b.1 || a.1 == b.1 && a.2.1 < b.2.1 do
     let body := g.bodyOf k fn
     let mut occ' := #[]
@@ -999,7 +1156,6 @@ def round (types : Types) (roots : Array Nat) (least profit : Nat)
         occ' := occ'.push e
         for l in [0:k] do args' := args'.modify l (·.push as[l]!)
     if g.gain fn occ' args' < profit then continue
-    won := won.push code
     frozen := g.inner #[fn, body] frozen
     for j in [0:occ'.size] do
       let mut s := fn
@@ -1008,15 +1164,12 @@ def round (types : Types) (roots : Array Nat) (least profit : Nat)
         g := g'
         s := n
       g := g.replace occ'[j]! s
-  return ({ g, frozen, failed }, won)
+  return ({ g, frozen, failed }, found)
 
 /-! ### Equal instances and proofs -/
 
-/-- Rewriting leaves the same operation behind along many paths through the algebraic
-hierarchy, and then no term that contains it is shared. Among instances of the same type that
-are equal by definition, and among proofs of the same proposition, keep the smallest one.
-This looks at closed terms only, so no variables are involved. -/
-def mergeClosed (g : Graph) (names : Array Name) : MetaM Graph := do
+/-- For each term the position of the last declaration that it needs. -/
+def latest (g : Graph) (names : Array Name) : Array Nat := Id.run do
   -- The last declaration that a term mentions: a replacement must not need a later one.
   let mut place : Std.HashMap Name Nat := {}
   for n in names, i in [1:names.size + 1] do place := place.insert n i
@@ -1033,18 +1186,28 @@ def mergeClosed (g : Graph) (names : Array Name) : MetaM Graph := do
         | .const n _ => leafPlace n
         | _ => 0
       | _ => 0
+  return late
+
+/-- Rewriting leaves the same operation behind along many paths through the algebraic
+hierarchy, and then no term that contains it is shared. Among instances of the same type that
+are equal by definition, and among proofs of the same proposition, keep the smallest one.
+This looks at closed terms only, so no variables are involved. -/
+def mergeClosed (g : Graph) (names : Array Name) : MetaM (Array (Nat × Nat)) := do
+  let late := latest g names
   let mut groups : Std.HashMap Expr (Array Nat) := {}
   for e in [1:g.key.size] do
-    if g.rc[e]! != 0 && g.range[e]! == 0 && kind g.key[e]! == 3 && !g.delicate[e]! then
+    let t := kind g.key[e]!
+    if g.rc[e]! != 0 && g.range[e]! == 0 && (t == 2 || t == 3 || t == 7) && !g.delicate[e]! &&
+        !isCalc g.expr[e]! then
       let ty? ← try
           let ty ← inferType g.expr[e]!
           if ty.isForall then pure none
-          else if (← isClass? ty).isSome then pure (some ty)
+          else if ← isClassLike ty then pure (some ty)
           else if ← isProp ty then pure (some ty) else pure none
         catch _ => pure none
       if let some ty := ty? then
         groups := groups.alter ty fun | some a => some (a.push e) | none => some #[e]
-  let mut g := g
+  let mut found := #[]
   for (ty, es) in groups do
     if es.size > 1 then
       let proof ← isProp ty
@@ -1059,32 +1222,34 @@ def mergeClosed (g : Graph) (names : Array Name) : MetaM Graph := do
               try
                 withTheReader Core.Context (fun c => { c with maxHeartbeats := 4000000 }) <|
                   Core.withCurrHeartbeats <| tryCatchRuntimeEx
-                    (withTransparency .instances <| isDefEq g.expr[e]! g.expr[r]!)
+                    (withTransparency .default <| isDefEq g.expr[e]! g.expr[r]!)
                     fun _ => return false
               catch _ => pure false
             if same then
-              g := g.replace e r
+              found := found.push (e, r)
               done := true
         if !done && kept.size < 6 then kept := kept.push e
-  return g
+  return found
 
 /-- A lemma that was written out is a closed function. Of all functions that prove the same
 proposition only the first one stays. Instances with a proof inside, like that for a prime number,
 then look the same everywhere, which saves the kernel a lot of work. -/
-def mergeLemmas (g : Graph) : MetaM Graph := do
-  let mut first : Std.HashMap Expr Nat := {}
-  let mut g := g
+def mergeLemmas (g : Graph) (names : Array Name) : MetaM (Array (Nat × Nat)) := do
+  let late := latest g names
+  let mut first : Std.HashMap Expr (Array Nat) := {}
+  let mut found := #[]
   for e in [1:g.key.size] do
-    if g.rc[e]! != 0 && g.range[e]! == 0 && kind g.key[e]! == 4 then
+    if g.rc[e]! != 0 && g.range[e]! == 0 && kind g.key[e]! == 4 && !endsInCalc g.expr[e]! then
       let ty? ← try
           let ty ← inferType g.expr[e]!
           pure (if ← isProp ty then some ty else none)
         catch _ => pure none
       if let some ty := ty? then
-        match first[ty]? with
-        | none => first := first.insert ty e
-        | some r => g := g.replace e r
-  return g
+        let rs := first.getD ty #[]
+        match rs.find? fun r => late[r]! ≤ late[e]! with
+        | none => first := first.insert ty (rs.push e)
+        | some r => found := found.push (e, r)
+  return found
 
 /-- Write `f` for `fun x => f x`. -/
 def dropBinders (g : Graph) (skip : Std.HashSet Nat) : Graph := Id.run do
@@ -1215,6 +1380,135 @@ def contract (g : Graph) (roots : Array Nat) (skip : Std.HashSet Nat) (most : Na
       failed := failed.insert code
     else won := won.push (key code)
   return (g, failed, won)
+
+/-! ### The order of the parameters
+
+Calls of a function share the part up to the first argument in which they differ. So parameters
+that take few different values should come first. -/
+
+/-- The new places of the variables of the parameters after `p` of them, where the old parameter
+`i` is now at `at_[i]`. -/
+def placed (at_ : Array Nat) (j p : Nat) : Array Expr :=
+  (Array.range j).map fun k => .bvar (p - 1 - at_[j - 1 - k]!)
+
+/-- Change the order of the first parameters of a function or a statement. -/
+def permute (e : Expr) (order : Array Nat) : Option Expr := Id.run do
+  let m := order.size
+  let mut ts := #[]
+  let mut e := e
+  let mut lam := true
+  for _ in [0:m] do
+    match e with
+    | .lam _ t b _ => ts := ts.push t; e := b
+    | .forallE _ t b _ => ts := ts.push t; e := b; lam := false
+    | _ => return none
+  let mut at_ := Array.replicate m 0
+  for i in order, p in [0:m] do at_ := at_.set! i p
+  let mut r := e.instantiate (placed at_ m m)
+  for i in order.reverse, q in [0:m] do
+    let p := m - 1 - q
+    let t := ts[i]!.instantiate (placed at_ i p)
+    r := if lam then .lam `x t r .default else .forallE `x t r .default
+  return some r
+
+/-- Which of the first `m` parameters have a type that needs the parameter `i`, as bits. -/
+def needs (e : Expr) (m : Nat) : Array Nat := Id.run do
+  let mut out := #[]
+  let mut e := e
+  for j in [0:m] do
+    match e with
+    | .lam _ t b _ | .forallE _ t b _ =>
+      let mut s := 0
+      for k in [0:j] do if t.hasLooseBVar k then s := s ||| (1 <<< (j - 1 - k))
+      out := out.push s
+      e := b
+    | _ => return out
+  return out
+
+/-- An order for the parameters of calls, where always the one comes next that takes the fewest
+values together with the ones before. -/
+def bestOrder (rows : Array (Array Nat)) (m : Nat) (deps : Array Nat) :
+    Array Nat × Nat × Nat := Id.run do
+  let step (cls : Array Nat) (q : Nat) : Array Nat × Nat := Id.run do
+    let mut ids : Std.HashMap (Nat × Nat) Nat := {}
+    let mut out := Array.mkEmpty cls.size
+    for c in cls, r in rows do
+      let key := (c, r[q]!)
+      match ids[key]? with
+      | some i => out := out.push i
+      | none =>
+        out := out.push ids.size
+        ids := ids.insert key ids.size
+    return (out, ids.size)
+  let start := rows.map fun r => r[m]!
+  let mut old := 0
+  let mut cls := start
+  for q in [0:m] do
+    let (c, n) := step cls q
+    cls := c
+    old := old + n
+  let mut order := #[]
+  let mut done := 0
+  let mut new := 0
+  cls := start
+  for _ in [0:m] do
+    let mut best := (m, rows.size + 1, #[])
+    for q in [0:m] do
+      if (done >>> q) % 2 == 0 && deps[q]! &&& done == deps[q]! then
+        let (c, n) := step cls q
+        if n < best.2.1 then best := (q, n, c)
+    if best.1 == m then return ((Array.range m), old, old)
+    order := order.push best.1
+    done := done ||| (1 <<< best.1)
+    new := new + best.2.1
+    cls := best.2.2
+  return (order, old, new)
+
+/-- Put the parameters of functions that are written out in the order that makes their calls the
+shortest, where this lowers the price. -/
+def reorder (g : Graph) (roots : Array Nat) (skip : Std.HashSet Nat) : Graph := Id.run do
+  let inArg := inArgument g roots
+  let mut calls : Std.HashMap Nat (Array Nat) := {}
+  for e in [1:g.key.size] do
+    if g.rc[e]! != 0 && g.rep[e]! == 0 && kind g.key[e]! == 3 && inArg[e]! then
+      let h := headOf g e
+      if kind g.key[h]! == 4 && g.range[h]! == 0 && !inArg[h]! && !skip.contains h then
+        calls := calls.insert h ((calls.getD h #[]).push e)
+  let mut g := g
+  -- inner functions first
+  for (h, es) in calls.toArray.qsort fun a b => a.1 < b.1 do
+    if es.size < 2 then continue
+    let rows := es.map fun e => Id.run do
+      let mut args := []
+      let mut x := e
+      while kind g.key[x]! == 3 do
+        args := snd g.key[x]! :: args
+        x := fst g.key[x]!
+      return args.toArray
+    let mut n := 0
+    let mut b := h
+    while kind g.key[b]! == 4 do
+      b := snd g.key[b]!
+      n := n + 1
+    let m := min 24 (rows.foldl (fun m r => min m r.size) n)
+    if m < 2 then continue
+    let deps := needs g.expr[h]! m
+    let (order, old, new) := bestOrder (rows.map fun r => (r.extract 0 m).push 0) m deps
+    if new ≥ old then continue
+    let some f := permute g.expr[h]! order | continue
+    let before := g.cost
+    let mut done := []
+    for e in es do
+      if g.rc[e]! == 0 || g.rep[e]! != 0 then continue
+      let args := g.expr[e]!.getAppArgs
+      let e' := mkAppN f (order.map (args[·]!) ++ args.extract m args.size)
+      let (ids, g') := g.load #[e']
+      g := g'
+      if ids[0]! != e then
+        g := g.replace e ids[0]!
+        done := e :: done
+    if g.cost ≥ before then for e in done do g := g.replace e 0
+  return g
 
 /-! ### Local names
 
@@ -1424,18 +1718,29 @@ def leave (l : Region) (w : Ground) : Region := Id.run do
   return { l with held, shapes, lost := {}, count := {}, cost := 0 }
 
 /-- The term `e` with every free variable from `c` on lowered by `d`. -/
-partial def lower (l : Region) (w : Ground) (e d c : Nat) : Nat × Region :=
-  if l.rangeAt w e ≤ c then (e, l) else
-  let k := l.keyAt w e
-  match kind k with
-  | 0 => l.node w (pack 0 (fst k - d) 0)
-  | 7 =>
-    let (j, l) := l.lower w (snd k) d c
-    l.node w (pack 7 (fst k) j)
-  | q =>
-    let (i, l) := l.lower w (fst k) d c
-    let (j, l) := l.lower w (snd k) d (if q == 4 || q == 5 || q == 9 then c + 1 else c)
-    l.node w (pack q i j)
+partial def lower (w : Ground) (d e c : Nat) (memo : Std.HashMap Nat Nat) (l : Region) :
+    Nat × Std.HashMap Nat Nat × Region :=
+  if l.rangeAt w e ≤ c then (e, memo, l) else
+  let m := e * 4096 + c
+  match memo[m]? with
+  | some r => (r, memo, l)
+  | none =>
+    let k := l.keyAt w e
+    let (r, memo, l) := match kind k with
+      | 0 =>
+        let (r, l) := l.node w (pack 0 (fst k - d) 0)
+        (r, memo, l)
+      | 7 =>
+        let (j, memo, l) := lower w d (snd k) c memo l
+        let (r, l) := l.node w (pack 7 (fst k) j)
+        (r, memo, l)
+      | q =>
+        let (i, memo, l) := lower w d (fst k) c memo l
+        let (j, memo, l) :=
+          lower w d (snd k) (if q == 4 || q == 5 || q == 9 then c + 1 else c) memo l
+        let (r, l) := l.node w (pack q i j)
+        (r, memo, l)
+    (r, memo.insert m r, l)
 
 /-- Put a new variable for the places in `named`, given by term and depth, and make room
 for it among the outer variables. -/
@@ -1487,41 +1792,59 @@ partial def substitute (w : Ground) (above : Std.HashSet Nat) (e : Nat)
       let (r, l) := l.node w (pack q i j)
       (r, memo.insert e r, l)
 
-/-- Read an expression. The result is 0 if it has a leaf that the graph lacks. -/
-partial def read (l : Region) (w : Ground) (e : Expr) : Nat × Region :=
+/-- Read an expression. The result is 0 if it has a leaf that the graph lacks. An expression can
+have the same part many times, so there is a memory for the parts, by their addresses. -/
+partial def readGo (w : Ground) (e : Expr) (memo : Std.HashMap Nat Nat) (l : Region) :
+    Nat × Std.HashMap Nat Nat × Region :=
   match w.g.ids[addr e]? with
-  | some i => (i, l)
+  | some i => (i, memo, l)
   | none =>
-    let two (q : Nat) (a b : Expr) :=
-      let (i, l) := l.read w a
-      let (j, l) := l.read w b
-      if i == 0 || j == 0 then (0, l) else l.node w (pack q i j)
-    let atom (q : Nat) (e : Expr) := match w.g.leafId[e]? with
-      | some i => l.node w (pack q i 0)
-      | none => (0, l)
+    let atom (q : Nat) (e : Expr) : Nat × Std.HashMap Nat Nat × Region :=
+      match w.g.leafId[e]? with
+      | some i =>
+        let (r, l) := l.node w (pack q i 0)
+        (r, memo, l)
+      | none => (0, memo, l)
+    let two (q : Nat) (a b : Expr) : Nat × Std.HashMap Nat Nat × Region :=
+      match memo[addr e]? with
+      | some r => (r, memo, l)
+      | none =>
+        let (i, memo, l) := readGo w a memo l
+        let (j, memo, l) := readGo w b memo l
+        let (r, l) := if i == 0 || j == 0 then (0, l) else l.node w (pack q i j)
+        (r, memo.insert (addr e) r, l)
     match e with
-    | .bvar i => l.node w (pack 0 i 0)
+    | .bvar i =>
+      let (r, l) := l.node w (pack 0 i 0)
+      (r, memo, l)
     | .app f a => two 3 f a
     | .lam _ a b _ => two 4 a b
     | .forallE _ a b _ => two 5 a b
     | .letE _ a v b _ =>
-      let (i, l) := l.read w a
-      let (j, l) := l.read w v
-      let (q, l) := l.read w b
-      if i == 0 || j == 0 || q == 0 then (0, l) else
+      let (i, memo, l) := readGo w a memo l
+      let (j, memo, l) := readGo w v memo l
+      let (q, memo, l) := readGo w b memo l
+      if i == 0 || j == 0 || q == 0 then (0, memo, l) else
       let (p, l) := l.node w (pack 9 j q)
-      l.node w (pack 6 i p)
+      let (r, l) := l.node w (pack 6 i p)
+      (r, memo, l)
     | .proj s i x =>
       match w.g.leafId[Expr.proj s i (.sort .zero)]? with
       | some f =>
-        let (j, l) := l.read w x
-        if j == 0 then (0, l) else l.node w (pack 7 f j)
-      | none => (0, l)
-    | .mdata _ x => l.read w x
+        let (j, memo, l) := readGo w x memo l
+        if j == 0 then (0, memo, l) else
+        let (r, l) := l.node w (pack 7 f j)
+        (r, memo, l)
+      | none => (0, memo, l)
+    | .mdata _ x => readGo w x memo l
     | .sort _ => atom 1 e
     | .const .. => atom 2 e
     | .lit _ => atom 8 e
-    | _ => (0, l)
+    | _ => (0, memo, l)
+
+def read (l : Region) (w : Ground) (e : Expr) : Nat × Region :=
+  let (r, _, l) := readGo w e {} l
+  (r, l)
 
 end Region
 
@@ -2093,6 +2416,7 @@ def shareRegion (w : Ground) (r : Nat) (known : Option Names) (l : Region) :
       -- The type of the term has to be the same wherever the binder occurs.
       let d := p.size - 1 - deep
       let t0 := (l.exprAt w e).lowerLooseBVars d d
+      if isCalc t0 then failed := failed.insert h; continue
       let mut ty? : Option Expr := none
       let mut bad := false
       let mut guarded := false
@@ -2129,7 +2453,7 @@ def shareRegion (w : Ground) (r : Nat) (known : Option Names) (l : Region) :
       let k := l.keyAt w b
       let isLet := kind k == 6
       let body := if isLet then snd (l.keyAt w (snd k)) else snd k
-      let (v, l2) := l.lower w e d 0
+      let (v, _, l2) := Region.lower w d e 0 {} l
       let (body', _, l3) := Region.abstract w named body 0 {} l2
       let (q, l4) := l3.node w (pack 9 v body')
       let (x, l5) := l4.node w (pack 6 tyId q)
@@ -2607,13 +2931,18 @@ structure Program where
   roots : Array Nat
   /-- The price of the declarations without their terms. -/
   base : Nat
-  /-- The terms of the declarations in `ShortFLT.kept`, as they were before the abbreviations. -/
-  kept : NameMap (Array Expr) := {}
+
+/-- The functions that turn the number of a calculation into its statement. The kernels carry them
+out quickly, but `whnf` should not even try. -/
+def isStatement (n : Name) : Bool :=
+  let parts := n.components.takeWhile (· != .mkSimple "@")
+  [`Cc.Tab.St, `Arith.Sys.State].any fun s => s.components.isSuffixOf parts
 
 /-- Read the declarations into a graph. -/
 def readProgram (src : Name) : CoreM (Program × Graph) := do
   let store := Terms.reach (← getEnv) src
   let { sorted := names, fixed, .. } := Terms.arrangeAll store src
+  for n in names do if isStatement n then setIrreducibleAttribute n
   let mut es := #[]
   let mut base := 0
   for n in names do
@@ -2623,20 +2952,8 @@ def readProgram (src : Name) : CoreM (Program × Graph) := do
   let (roots, g) := ({} : Graph).load es
   return ({ store, names, fixed, roots, base }, g.inc roots)
 
-/-- The present terms of the declarations in `ShortFLT.kept`. -/
-def keptTerms (p : Program) (g : Graph) (roots : Array Nat) (src : Name) :
-    NameMap (Array Expr) := Id.run do
-  let mut kept := {}
-  let mut j := 0
-  for n in p.names do
-    let k := (termsOf p.store n).1.size
-    if ShortFLT.kept.contains (toString (n.replacePrefix src .anonymous)) then
-      kept := kept.insert n ((Array.range k).map fun i => g.expr[roots[j + i]!]!)
-    j := j + k
-  return kept
-
 /-- Add the declarations with the terms of the graph, under new names. -/
-def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Nat := do
+def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Unit := do
   let mut rename : Std.HashMap Name Name := {}
   for n in p.names do
     let c := p.store[n]!
@@ -2646,15 +2963,11 @@ def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Nat := do
       if let .inductInfo a := c then
         for k in (n ++ `rec) :: a.ctors do rename := rename.insert k (fresh k)
   -- Write constants and projections with the new names while the graph is copied.
-  let named (g : Graph) : Graph := { g with leaves := g.leaves.map fun (e : Expr) => match e with
+  let g := { g with leaves := g.leaves.map fun (e : Expr) => match e with
     | .const n us => .const (rename.getD n n) us
     | .proj s i x => .proj (rename.getD s s) i x
     | e => e }
-  let (roots, g) := (named g).rebuild p.roots
-  let renamed (e : Expr) : Expr :=
-    let (ids, h) := ({} : Graph).load #[e]
-    let (ids, h) := (named (h.inc ids)).rebuild ids
-    h.expr[ids[0]!]!
+  let (roots, g) := g.rebuild p.roots
   let mut at_ := 0
   for n in p.names do
     let c := p.store[n]!
@@ -2664,9 +2977,7 @@ def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Nat := do
       continue
     let name := rename[n]!
     let levelParams := (List.range c.levelParams.length).map levelName
-    let (type, value) := match p.kept.find? n with
-      | some ts => (renamed ts[0]!, renamed ts[1]!)
-      | none => (g.expr[roots[at_]!]!, g.expr[roots[at_ + 1]!]!)
+    let (type, value) := (g.expr[roots[at_]!]!, g.expr[roots[at_ + 1]!]!)
     match c with
     | .thmInfo a =>
       addDecl <| .thmDecl { a with name, levelParams, type, value, all := [name] }
@@ -2685,7 +2996,6 @@ def writeProgram (p : Program) (g : Graph) (src dest : Name) : CoreM Nat := do
       addDecl <| .inductDecl levelParams a.numParams [{ name, type, ctors := ctors.reverse }] false
       at_ := at_ + 1 + a.ctors.length
     | _ => pure ()
-  return g.cost + p.base
 
 /-- The nodes that keep their form in the types of inductive types and constructors, and the
 closed terms that are such types. -/
@@ -2721,16 +3031,15 @@ def fixedRoots (p : Program) (roots : Array Nat) : Array Nat := Id.run do
 
 inductive Pass
   | merge | binders | calls | abbreviations | functions | projections | names | align | lemmas
-  | prefixes
+  | order | prefixes | contract
 
 /-- State the proof `src` and everything that it needs again under the name `dest`, with the
 shorter terms that the passes find. The passes of one group do not look at each other's
 results, and after each group equal terms become one node again. With the records of an earlier
-search in `known`, only the final prefix search runs from scratch. Returns the records. -/
+search in `known`, there is no search. Returns the records. -/
 def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Array String)) :
     MetaM (Array String) := do
   let (p, g) ← readProgram src
-  let mut p := p
   -- The records of the passes so far. The next one of `known` is for the next such pass.
   let mut found : Array String := #[]
   let env ← getEnv
@@ -2742,8 +3051,13 @@ def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Ar
     let skip := outlines p g roots
     for pass in group do
       match pass with
-      | .merge => g ← mergeClosed g p.names
-      | .lemmas => g ← mergeLemmas g
+      | .merge | .lemmas =>
+        let same ← match known with
+          | some k => pure (readPairs (k.getD found.size ""))
+          | none => if pass matches .merge then mergeClosed g p.names else mergeLemmas g p.names
+        let same := same.qsort fun a b => a.1 < b.1
+        for (e, r) in same do g := g.replace e r
+        found := found.push (writePairs same)
       | .binders => g := dropBinders g skip
       | .calls =>
         -- Later on the local definitions are those of `shareAll`, which are worth their price.
@@ -2757,18 +3071,18 @@ def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Ar
         let types ← IO.mkRef {}
         let mut s : State := { g, frozen := skip }
         for profit in [200, 200, 200, 60, 60, 20] do
-          let keys := known.map fun k => readKeys (k.getD found.size "")
-          -- A round without a record has nothing to do.
-          if keys.any (·.isEmpty) then found := found.push "" else
-            let (s', won) ← round types roots 4 profit keys s
-            s := s'
-            found := found.push (writeKeys won)
+          let (s', places) ← round types roots 4 profit
+            (known.map fun k => readPlaces (k.getD found.size "")) s
+          s := s'
+          found := found.push (writePlaces places)
         g := s.g
       | .prefixes =>
-        -- This last search is independent of the recorded decisions.
-        let keep := nodesOf g (fixedRoots p roots)
-        let (s, _) ← round (← IO.mkRef {}) roots 3 9 none { g, frozen := skip } (some keep)
+        let keep := if known.isSome then #[] else nodesOf g (fixedRoots p roots)
+        let (s, places) ← round (← IO.mkRef {}) roots 3 9
+          (known.map fun k => readPlaces (k.getD found.size "")) { g, frozen := skip } (some keep)
         g := s.g
+        found := found.push (writePlaces places)
+      | .contract => g := finishBinders g skip
       | .functions => g := reuse g roots (fixedRoots p roots) skip
       | .projections => g := project g p.store env (fixedRoots p roots)
       | .names =>
@@ -2777,22 +3091,20 @@ def learnProof (src dest : Name) (passes : List (List Pass)) (known : Option (Ar
         g := g'
         found := found.push (writeNames names)
       | .align => g := align g (fixedRoots p roots)
+      | .order => g := reorder g roots skip
     let (rs, h) := g.rebuild roots
     roots := rs
     g := h
     sizes := sizes.push (g.cost + p.base)
-    if sizes.size == 3 then p := { p with kept := keptTerms p g roots src }
-  -- The recorded choices are complete. Use the rebuild in writeProgram to
-  -- apply the final contractions without a separate copy of the graph.
-  g := finishBinders g (outlines p g roots)
-  let bytes ← writeProgram { p with roots } g src dest
-  logInfo m!"{p.names.size} declarations, bytes {sizes.push bytes}"
+  writeProgram { p with roots } g src dest
+  logInfo m!"{p.names.size} declarations, bytes {sizes}"
   return found
 
 /-- The passes in their order. After each group, equal terms become one node again. -/
 def passList : List (List Pass) := [[.merge, .binders], [.calls], [.abbreviations],
-  [.calls, .functions, .projections], [.names], [.abbreviations], [.calls], [.names], [.align],
-  [.calls, .functions, .projections], [.align], [.lemmas], [.prefixes]]
+  [.calls, .functions, .projections], [.names], [.abbreviations], [.calls], [.names], [.order],
+  [.align], [.calls, .functions, .projections], [.align], [.lemmas], [.prefixes], [.contract],
+  [.abbreviations], [.calls], [.contract]]
 
 open Lean.Elab.Command in
 /-- State a finished proof again with shorter terms. With `searching` at the end, the command looks
@@ -2805,5 +3117,596 @@ elab "learn_proof " dest:ident " from " src:ident mode:(ppSpace ident)? : comman
   | some `searching =>
     for r in ← liftTermElabM <| learnProof src dest passList none do logInfo r
   | some mode => throwError "unknown mode {mode}"
+
+/-! ### Names in front of terms
+
+A variable is written as the number of binders between it and its use, so the same term, or two
+terms that differ in one place, share nothing if they stand below different binders. A term `e`
+can instead be written as `let x := t; b` with a term `b` that occurs elsewhere: below the new
+name the numbers of all other variables are larger by one. This is the last step. -/
+
+namespace Graph
+
+/-- The term `e` with every free variable from `c` on raised by `n`, for large terms. -/
+partial def raiseLarge (n e c : Nat) (memo : Std.HashMap Nat Nat) (g : Graph) :
+    Nat × Std.HashMap Nat Nat × Graph :=
+  if g.range[e]! ≤ c then (e, memo, g) else
+  if let some r := memo[e * 4096 + c]? then (r, memo, g) else
+  let k := g.key[e]!
+  let q := kind k
+  let (r, memo, g) := if q == 0 then
+      let (r, g) := g.node (pack 0 (fst k + n) 0)
+      (r, memo, g)
+    else
+      let (i, memo, g) := if q == 7 then (fst k, memo, g) else raiseLarge n (fst k) c memo g
+      let (j, memo, g) :=
+        raiseLarge n (snd k) (if q == 4 || q == 5 || q == 9 then c + 1 else c) memo g
+      let (r, g) := g.node (pack q i j)
+      (r, memo, g)
+  (r, memo.insert (e * 4096 + c) r, g)
+
+/-- The term `e` with every free variable from `c` on raised by `n`. -/
+partial def raiseNode (g : Graph) (e n c : Nat) : Nat × Graph :=
+  if n == 0 || g.range[e]! ≤ c then (e, g) else
+  if g.size[e]! > large then (let (r, _, g) := raiseLarge n e c {} g; (r, g)) else
+  let k := g.key[e]!
+  match kind k with
+  | 0 => g.node (pack 0 (fst k + n) 0)
+  | 7 =>
+    let (j, g) := g.raiseNode (snd k) n c
+    g.node (pack 7 (fst k) j)
+  | q =>
+    let (i, g) := g.raiseNode (fst k) n c
+    let (j, g) := g.raiseNode (snd k) n (if q == 4 || q == 5 || q == 9 then c + 1 else c)
+    g.node (pack q i j)
+
+/-- Which of the terms `ts` the node `e` is, below `c` binders. The numbers of `ts` below one
+binder are in `us`. -/
+@[inline] def slot (g : Graph) (ts us : Array Nat) (e c : Nat) : Nat :=
+  if c == 0 then ts.idxOf e else if c == 1 then us.idxOf e else
+    if g.range[e]! == 0 then ts.idxOf e else ts.size
+
+/-- The term `e` below names for the terms `ts`, which are used in the outer part of `e`. -/
+partial def nameNode (g : Graph) (ts us : Array Nat) (e c d : Nat) : Nat × Graph :=
+  let i := g.slot ts us e c
+  let n := ts.size
+  if i < n then g.node (pack 0 (c + (n - 1 - i)) 0) else
+  if d == 0 then g.raiseNode e n c else
+  let k := g.key[e]!
+  match kind k with
+  | 0 => if fst k < c then (e, g) else g.node (pack 0 (fst k + n) 0)
+  | 7 =>
+    let (j, g) := g.nameNode ts us (snd k) c (d - 1)
+    g.node (pack 7 (fst k) j)
+  | 3 | 4 | 5 | 6 | 9 =>
+    let q := kind k
+    let (i, g) := g.nameNode ts us (fst k) c (d - 1)
+    let (j, g) := g.nameNode ts us (snd k) (if q == 4 || q == 5 || q == 9 then c + 1 else c) (d - 1)
+    g.node (pack q i j)
+  | _ => (e, g)
+
+end Graph
+
+/-! ### Codes of terms -/
+
+@[inline] def comb (t a b : Nat) : Nat :=
+  ((mixHash (mixHash (UInt64.ofNat t) (UInt64.ofNat a)) (UInt64.ofNat b)) >>> 2).toNat
+
+def cuts : Nat := 4
+
+/-- For each node a hash of its term, and hashes of the term with its variables from `c` on raised
+by `n`, at `raised[n - 1][4 * e + c]`. -/
+structure Codes where
+  code : Array Nat := #[]
+  raised : Array (Array Nat) := #[]
+  deriving Inhabited
+
+def codesOf (g : Graph) (most : Nat) : Codes := Id.run do
+  let n := g.key.size
+  let mut code := Array.mkEmpty n
+  code := code.push 0
+  for e in [1:n] do
+    let k := g.key[e]!
+    let t := kind k
+    let h := match t with
+      | 0 => comb 0 (fst k) 1
+      | 1 | 2 | 8 => comb t (fst k) 2
+      | 7 => comb 7 (fst k) code[snd k]!
+      | _ => comb t code[fst k]! code[snd k]!
+    code := code.push h
+  let mut raised := #[]
+  for m in [1:most+1] do
+    let mut up := Array.mkEmpty (cuts * n)
+    for _ in [0:cuts] do up := up.push 0
+    for e in [1:n] do
+      let k := g.key[e]!
+      let t := kind k
+      let r := g.range[e]!
+      for c in [0:cuts] do
+        let h := if r ≤ c then code[e]! else
+          let sub (x c : Nat) : Nat := if g.range[x]! ≤ c then code[x]! else
+            if c < cuts then up[cuts * x + c]! else comb 99 x c
+          match t with
+          | 0 => comb 0 (fst k + m) 1
+          | 7 => comb 7 (fst k) (sub (snd k) c)
+          | _ => comb t (sub (fst k) c)
+            (sub (snd k) (if t == 4 || t == 5 || t == 9 then c + 1 else c))
+        up := up.push h
+    raised := raised.push up
+  return { code, raised }
+
+/-- The code of the term that `Graph.nameNode` gives, or 0 if it is below too many binders. -/
+partial def nameCode (g : Graph) (cs : Codes) (up : Array Nat) (ts us : Array Nat) (e c d : Nat) :
+    Nat :=
+  -- `us` has the codes of the terms below one binder
+  let n := ts.size
+  let i := if c == 0 then ts.idxOf e else if c == 1 then us.idxOf cs.code[e]! else
+    if g.range[e]! == 0 then ts.idxOf e else n
+  if i < n then comb 0 (c + (n - 1 - i)) 1 else
+  let k := g.key[e]!
+  let t := kind k
+  if d == 0 || t < 3 || t == 8 then
+    if g.range[e]! ≤ c then cs.code[e]! else up[cuts * e + c]!
+  else if t == 7 then
+    let a := nameCode g cs up ts us (snd k) c (d - 1)
+    if a == 0 then 0 else comb 7 (fst k) a
+  else
+    let c' := if t == 4 || t == 5 || t == 9 then c + 1 else c
+    if c' ≥ cuts then 0 else
+    let a := nameCode g cs up ts us (fst k) c (d - 1)
+    if a == 0 then 0 else
+    let b := nameCode g cs up ts us (snd k) c' (d - 1)
+    if b == 0 then 0 else comb t a b
+
+/-! ### Types -/
+
+/-- The type that a function has for its last argument: the head of the application `x`, how many
+arguments it has before, and the binder type. Only for functions whose type is written out. -/
+def binderOf (g : Graph) (types : Std.HashMap Name Nat) (x : Nat) : Option (Nat × Nat) := Id.run do
+  let mut n := 0
+  let mut f := fst g.key[x]!
+  while kind g.key[f]! == 3 do
+    f := fst g.key[f]!
+    n := n + 1
+  let k := g.key[f]!
+  let mut ty := f
+  let mut w := 4
+  if kind k == 2 then
+    let .const c _ := g.expr[f]! | return none
+    let some t := types[c]? | return none
+    ty := t
+    w := 5
+  else if kind k != 4 then return none
+  if g.range[ty]! != 0 then return none
+  for _ in [0:n] do
+    let k := g.key[ty]!
+    if kind k != w then return none
+    ty := snd k
+  let k := g.key[ty]!
+  if kind k != w then return none
+  return some (n, fst k)
+
+/-- The type of the last argument of the application `x`. -/
+def argumentType (g : Graph) (types : Std.HashMap Name Nat) (x : Nat) : Nat × Graph := Id.run do
+  let some (n, b) := binderOf g types x | return (0, g)
+  if g.range[b]! == 0 then return (b, g)
+  let mut args := #[]
+  let mut f := fst g.key[x]!
+  for _ in [0:n] do
+    args := args.push g.expr[snd g.key[f]!]!
+    f := fst g.key[f]!
+  let (ids, g) := g.load #[g.expr[b]!.instantiate args]
+  return (ids[0]!, g)
+
+/-- A name without the numbers for universe levels, which `OAI.World` has put behind `@`. -/
+def withoutLevels : Name → Name
+  | .num n _ => withoutLevels n
+  | .str n "@" => n
+  | n => n
+
+/-- Whether a term is a prime number, or gives one, on which the types in `isDelicate` depend. With
+a name for it or around it, these types and their instances would not be equal to their copies
+elsewhere, and a kernel would unfold all of them. -/
+def isPrimeOf (e : Expr) : Bool :=
+  if let .const n _ := e.getAppFn then withoutLevels n matches .str _ "resPrime" else false
+
+def isPrimes (t : Expr) : Bool :=
+  if let .const n _ := t then withoutLevels n matches .str (.str _ "Nat") "Primes" else false
+
+/-- The arguments of functions in the outer part of `e`, with the applications. These are the terms
+that can get a name. -/
+def partsOf (g : Graph) (types : Std.HashMap Name Nat) (e most depth : Nat) :
+    Array (Nat × Nat) := Id.run do
+  let mut out := #[]
+  let mut todo := #[(e, 0)]
+  let mut i := 0
+  while i < todo.size && todo.size < 400 do
+    let (x, d) := todo[i]!
+    i := i + 1
+    if d ≥ depth then continue
+    let k := g.key[x]!
+    match kind k with
+    | 3 =>
+      let y := snd k
+      -- The kernels calculate quickly with numbers, but not with names for them.
+      if out.size < most && kind g.key[y]! != 8 && !out.any (·.1 == y) &&
+          !isPrimeOf g.expr[y]! then
+        if let some (_, t) := binderOf g types x then
+          if !isPrimes g.expr[t]! then out := out.push (y, x)
+      todo := (todo.push (fst k, d + 1)).push (y, d + 1)
+    | 6 =>
+      let p := g.key[snd k]!
+      todo := (todo.push (fst k, d + 1)).push (fst p, d + 1)
+    | 4 | 5 => todo := todo.push (fst k, d + 1)
+    | 7 => todo := todo.push (snd k, d + 1)
+    | _ => pure ()
+  return out
+
+/-! ### The search -/
+
+/-- A way to write the node `e` with names. For each name the application whose argument it stands
+for, or 0 for a name that is not used. -/
+structure Choice where
+  e : Nat
+  xs : Array Nat
+  deriving Inhabited
+
+structure Limits where
+  /-- How many arguments to look at, and how deep. -/
+  most : Nat := 80
+  depth : Nat := 12
+  /-- For two names at once. -/
+  two : Nat := 20
+  three : Nat := 8
+  least : Nat := 1
+  /-- The size of the terms, written out without sharing. -/
+  size : Nat := 20000
+  /-- Whether delicate terms can get names, too. -/
+  all : Bool := false
+  deriving Inhabited
+
+/-- All ways for the nodes from `lo` to `hi`: codes, and the choices packed. -/
+def ways {α : Type} (g : Graph) (cs : Codes) (types : Std.HashMap Name Nat) (price : Array Nat)
+    (l : Limits) (lo hi : Nat) (visit : Nat → Nat → Array Nat → Nat → α → α) (a : α) : α :=
+    Id.run do
+  let mut a := a
+  let none : Array Nat := #[]
+  for e in [lo:hi] do
+    let c := price[e]!
+    if c ≤ 13 || isPrimeOf g.expr[e]! then continue
+    let ps := partsOf g types e l.most l.depth
+    let look (ts : Array Nat) : Nat :=
+      let us := ts.map fun t => if t == 0 then 0 else
+        if g.range[t]! == 0 then cs.code[t]! else cs.raised[0]![cuts * t]!
+      nameCode g cs cs.raised[ts.size - 1]! ts us e 0 l.depth
+    -- a name that is not used
+    if g.range[e]! != 0 then a := visit cs.raised[0]![cuts * e]! e none (c - 13) a
+    for (t, x) in ps do
+      let h := look #[t]
+      if h != 0 then a := visit h e #[x] (c - 13) a
+    if c > 26 then
+      if g.range[e]! != 0 then a := visit cs.raised[1]![cuts * e]! e #[0, 0] (c - 26) a
+      let qs := ps.extract 0 l.two
+      for i in [0:qs.size] do
+        let (t, x) := qs[i]!
+        let h := look #[t, 0]
+        if h != 0 then a := visit h e #[x, 0] (c - 26) a
+        let h := look #[0, t]
+        if h != 0 then a := visit h e #[0, x] (c - 26) a
+        for j in [0:qs.size] do
+          if i != j then
+            let (u, y) := qs[j]!
+            let h := look #[t, u]
+            if h != 0 then a := visit h e #[x, y] (c - 26) a
+    if c > 39 then
+      if g.range[e]! != 0 then a := visit cs.raised[2]![cuts * e]! e #[0, 0, 0] (c - 39) a
+      let vs := (ps.filter fun p => kind g.key[p.1]! == 0).extract 0 l.three
+      if vs.size > 0 then
+        let vs := vs.push (0, 0)
+        for (t, x) in vs do
+          for (u, y) in vs do
+            for (v, z) in vs do
+              if (x != 0 || y != 0 || z != 0) && (t != u || t == 0) && (u != v || u == 0) &&
+                  (t != v || t == 0) then
+                let h := look #[t, u, v]
+                if h != 0 then a := visit h e #[x, y, z] (c - 39) a
+  return a
+
+/-- What the names in front of a term look like. Returns 0 if a type is not known. -/
+def wrap (g : Graph) (types : Std.HashMap Name Nat) (e : Nat) (xs : Array Nat)
+    (b dummyT dummyV : Nat) : Nat × Graph := Id.run do
+  let _ := e
+  let mut g := g
+  let mut parts := #[]
+  for i in [0:xs.size] do
+    let x := xs[i]!
+    if x == 0 then parts := parts.push (dummyT, dummyV) else
+      let (t, g1) := argumentType g types x
+      g := g1
+      if t == 0 then return (0, g)
+      let (t, g1) := g.raiseNode t i 0
+      let (v, g1) := g1.raiseNode (snd g1.key[x]!) i 0
+      g := g1
+      parts := parts.push (t, v)
+  let mut s := b
+  for (t, v) in parts.reverse do
+    let (p, g1) := g.node (pack 9 v s)
+    let (q, g1) := g1.node (pack 6 t p)
+    g := g1
+    s := q
+  return (s, g)
+
+/-- The term below the names. -/
+def under (g : Graph) (e : Nat) (xs : Array Nat) (depth : Nat) : Nat × Graph := Id.run do
+  if xs.all (· == 0) then return g.raiseNode e (max 1 xs.size) 0
+  let ts := xs.map fun x => if x == 0 then 0 else snd g.key[x]!
+  let mut g := g
+  let mut us := #[]
+  for t in ts do
+    if t == 0 then us := us.push 0 else
+      let (u, g1) := g.raiseNode t 1 0
+      g := g1
+      us := us.push u
+  return g.nameNode ts us e 0 depth
+
+/-- One round of the search. The nodes in `skip` stay as they are. -/
+def rebindRound (g : Graph) (types : Std.HashMap Name Nat) (skip : Std.HashSet Nat) (l : Limits)
+    (say : String → IO Unit) : IO (Graph × Array Choice) := do
+  let n := g.key.size
+  let start := g.cost
+  -- what vanishes with each node
+  let mut g := g
+  let mut worth := Array.mkEmpty n
+  worth := worth.push 0
+  for e in [1:n] do
+    let k := g.key[e]!
+    let t := kind k
+    if g.rc[e]! == 0 || t < 3 || t > 7 || (g.delicate[e]! && !l.all) || skip.contains e ||
+        g.size[e]! > l.size then
+      worth := worth.push 0 else
+    let before := g.cost
+    g := g.dec (Graph.pushKids #[] k)
+    worth := worth.push (before - g.cost + Graph.price g.prices k)
+    g := g.inc (Graph.pushKids #[] k)
+  say s!"prices, {← IO.monoMsNow}"
+  let cs := codesOf g 3
+  say s!"codes, {← IO.monoMsNow}"
+  let shared ← unsafe Runtime.markPersistent (g, cs, worth, types)
+  let (g0, cs, price, types) := shared
+  let parts := 256
+  let bound (i : Nat) := 1 + i * (n - 1) / parts
+  -- count codes roughly, to forget those that occur once
+  let bits := 268435456
+  let tasks ← (Array.range parts).mapM fun i => IO.asTask (prio := .dedicated) do
+    return ways g0 cs types price l (bound i) (bound (i + 1))
+      (fun h _ _ _ (a : Array Nat) => a.push h) #[]
+  let mut seen := ByteArray.mk (Array.replicate bits 0)
+  let mut seen2 := ByteArray.mk (Array.replicate bits 0)
+  let mut total := 0
+  let mut live : Std.HashSet Nat := {}
+  for e in [1:n] do
+    if g0.rc[e]! != 0 then
+      let j := cs.code[e]! % bits
+      seen := seen.set! j 2
+      seen2 := seen2.set! (cs.code[e]! / bits % bits) 2
+  for t in tasks do
+    let a ← IO.ofExcept (← IO.wait t)
+    total := total + a.size
+    for h in a do
+      let j := h % bits
+      let s := seen.get! j
+      if s < 2 then seen := seen.set! j (s + 1)
+      let j := h / bits % bits
+      let s := seen2.get! j
+      if s < 2 then seen2 := seen2.set! j (s + 1)
+  say s!"{total} ways, {← IO.monoMsNow}"
+  let often ← unsafe Runtime.markPersistent seen
+  let often2 ← unsafe Runtime.markPersistent seen2
+  let tasks ← (Array.range parts).mapM fun i => IO.asTask (prio := .dedicated) do
+    return ways g0 cs types price l (bound i) (bound (i + 1))
+      (fun h e xs w (a : Array (Nat × Nat × Array Nat × Nat)) =>
+        if often.get! (h % bits) ≥ 2 && often2.get! (h / bits % bits) ≥ 2 then
+          a.push (h, e, xs, w) else a) #[]
+  let mut groups : Std.HashMap Nat (Array (Nat × Array Nat × Nat)) := {}
+  let mut kept := 0
+  for t in tasks do
+    let a ← IO.ofExcept (← IO.wait t)
+    kept := kept + a.size
+    for (h, e, xs, w) in a do
+      groups := groups.alter h fun o => some ((o.getD #[]).push (e, xs, w))
+  let mut byCode : Std.HashMap Nat Nat := {}
+  for e in [1:n] do
+    if g0.rc[e]! != 0 && groups.contains cs.code[e]! then byCode := byCode.insert cs.code[e]! e
+  live := {}
+  let _ := live
+  -- the largest gains first
+  let mut order : Array (Nat × Nat × Nat) := #[]
+  for (h, a) in groups do
+    let s := a.foldl (fun s x => s + x.2.2) 0
+    let s := if byCode.contains h then s else
+      -- the new term has to be written once
+      let m := a.foldl (fun m x => max m (x.2.2 + 13 * max 1 x.2.1.size)) 0
+      if a.size < 2 then 0 else s - m
+    if s > 0 then order := order.push (s, a[0]!.1, h)
+  let sorted := order.qsort fun a b => a.1 > b.1 ||
+    a.1 == b.1 && (a.2.1 < b.2.1 || a.2.1 == b.2.1 && a.2.2 < b.2.2)
+  say s!"{kept} ways left, {groups.size} groups, {order.size} worth a try, {← IO.monoMsNow}"
+  let (l0, g1) := g.leaf (.const ``True [])
+  let (dT, g1) := g1.node (pack 2 l0 0)
+  let (l0, g1) := g1.leaf (.const ``True.intro [])
+  let (dV, g1) := g1.node (pack 2 l0 0)
+  g := g1.inc #[dT, dV]
+  let mut target : Std.HashSet Nat := {}
+  let mut out : Array Choice := #[]
+  let mut used := 0
+  let mut fresh := 0
+  for (_, _, h) in sorted do
+    let es := groups[h]!.filter fun (e, _, _) =>
+      g.rc[e]! != 0 && g.rep[e]! == 0 && !target.contains e
+    if es.isEmpty then continue
+    let before := g.cost
+    let (e0, xs0, _) := es[0]!
+    let (b, g1) := under g e0 xs0 l.depth
+    g := g1
+    if g.rep[b]! != 0 then continue
+    let old := g.rc[b]! != 0
+    if !old && es.size < 2 then continue
+    g := g.inc #[b]
+    let mut done := #[]
+    let mut last := 0
+    for (e, xs, _) in es do
+      if e == b || e == last || g.rc[e]! == 0 || g.rep[e]! != 0 then continue
+      -- the codes are only hashes
+      let (b', g1) := under g e xs l.depth
+      g := g1
+      if b' != b then continue
+      let (s, g1) := wrap g types e (if xs.isEmpty then #[0] else xs) b dT dV
+      g := g1
+      if s == 0 || g.rep[s]! != 0 then continue
+      let now := g.cost
+      g := g.replace e s
+      if g.cost + (if old then l.least else 0) > now then g := g.replace e 0 else
+        done := done.push { e, xs : Choice }
+        last := e
+    g := g.dec #[b]
+    if done.isEmpty then continue
+    if g.cost + l.least > before then
+      for c in done.reverse do g := g.replace c.e 0
+      continue
+    target := target.insert b
+    out := out ++ done
+    used := used + 1
+    unless old do fresh := fresh + 1
+  g := g.dec #[dT, dV]
+  say s!"{used} groups used, {fresh} with a new term, {out.size} places, {start} -> {g.cost}"
+  return (g, out)
+
+/-- The nodes that stay as they are: those of `outlines`, the statement of the theorem, and the
+constructors of recursive types, where the kernel wants to see the type itself. -/
+def fixedNodes (p : Program) (g : Graph) (roots : Array Nat) : Std.HashSet Nat := Id.run do
+  let mut skip := outlines p g roots
+  let mut todo := #[roots[roots.size - 2]!]
+  let mut j := 0
+  for n in p.names do
+    let c := p.store[n]!
+    let k := (termsOf p.store n).1.size
+    if let .inductInfo a := c then
+      if a.isRec then for i in [1:k] do todo := todo.push roots[j + i]!
+    j := j + k
+  let mut seen : Std.HashSet Nat := {}
+  while todo.size > 0 do
+    let e := todo.back!
+    todo := todo.pop
+    if e != 0 && !seen.contains e then
+      seen := seen.insert e
+      skip := skip.insert e
+      todo := Graph.pushKids todo g.key[e]!
+  return skip
+
+/-- The types of the constants of the program, as nodes. -/
+def typeNodes (p : Program) (roots : Array Nat) : Std.HashMap Name Nat := Id.run do
+  let mut out := {}
+  let mut j := 0
+  for n in p.names do
+    let c := p.store[n]!
+    let k := (termsOf p.store n).1.size
+    if k > 0 && c.levelParams.isEmpty then
+      out := out.insert n roots[j]!
+      if let .inductInfo a := c then
+        for m in a.ctors, i in [1:a.ctors.length + 1] do out := out.insert m roots[j + i]!
+    j := j + k
+  return out
+
+/-- The choices in the order of the nodes. A choice is the distance to the node before, the number
+of names, and for each name the distance to the application whose argument it stands for, or 0. Four
+names stand for a call of a function that is written out. -/
+def writeChoices (cs : Array Choice) : String := Id.run do
+  let cs := cs.qsort fun a b => a.e < b.e
+  let mut s := ""
+  let mut last := 0
+  for c in cs do
+    s := digits (c.e - last) s
+    s := digits c.xs.size s
+    for x in c.xs do s := digits (if x == 0 then 0 else c.e - x + 1) s
+    last := c.e
+  return s
+
+def readChoices (text : String) : Array Choice := Id.run do
+  let s := text.toUTF8
+  let mut out := #[]
+  let mut i := 0
+  let mut last := 0
+  while i < s.size do
+    let (d, j) := readDigits s i 0 0
+    let (n, j) := readDigits s j 0 0
+    let mut j := j
+    let mut xs := #[]
+    let e := last + d
+    for _ in [0:n] do
+      let (x, k) := readDigits s j 0 0
+      xs := xs.push (if x == 0 then 0 else e + 1 - x)
+      j := k
+    out := out.push { e, xs }
+    last := e
+    i := j
+  return out
+
+/-- Write the chosen terms with names. -/
+def rebind (g : Graph) (types : Std.HashMap Name Nat) (cs : Array Choice) (depth : Nat) :
+    Graph := Id.run do
+  let mut g := g
+  let (l0, g1) := g.leaf (.const ``True [])
+  let (dT, g1) := g1.node (pack 2 l0 0)
+  let (l0, g1) := g1.leaf (.const ``True.intro [])
+  let (dV, g1) := g1.node (pack 2 l0 0)
+  g := g1
+  for c in cs do
+    if c.xs.size == 4 then
+      -- a call that is written out
+      let (ids, g1) := g.load #[g.expr[c.e]!.headBeta]
+      g := g1
+      if g.rep[c.e]! == 0 && ids[0]! != c.e then g := g.replace c.e ids[0]!
+      continue
+    let (b, g1) := under g c.e c.xs depth
+    let (s, g1) := wrap g1 types c.e (if c.xs.isEmpty then #[0] else c.xs) b dT dV
+    g := g1
+    if s != 0 && g.rep[c.e]! == 0 then g := g.replace c.e s
+  return g
+
+/-- `skip` with all nodes of the statements and proofs about the completed fields and tensor
+products. In these, a function or a local name less can make a lot of work for a kernel. -/
+def skipDelicate (g : Graph) (roots : Array Nat) (skip : Std.HashSet Nat) : Std.HashSet Nat :=
+    Id.run do
+  let mut skip := skip
+  let mut todo := roots.filter (g.delicate[·]!)
+  while todo.size > 0 do
+    let e := todo.back!
+    todo := todo.pop
+    if e != 0 && !skip.contains e then
+      skip := skip.insert e
+      todo := Graph.pushKids todo g.key[e]!
+  return skip
+
+/-- State the finished proof `src` again under the name `dest`, with the names in front of terms
+that `names` has. Some functions have fewer calls after that. Those in `calls` give way to their
+values. -/
+def nameTerms (src dest : Name) (names calls : String) : MetaM Unit := do
+  let (p, g) ← readProgram src
+  let sizes := #[g.cost + p.base]
+  let (roots, g) := (rebind g (typeNodes p p.roots) (readChoices names) ({} : Limits).depth).rebuild
+    p.roots
+  let sizes := sizes.push (g.cost + p.base)
+  let skip := skipDelicate g roots (outlines p g roots)
+  let (g, _, _) := contract g roots skip 4 true {} (some (readKeys calls))
+  let (roots, g) := g.rebuild roots
+  writeProgram { p with roots } g src dest
+  logInfo m!"{p.names.size} declarations, bytes {sizes.push (g.cost + p.base)}"
+
+open Lean.Elab.Command in
+/-- State a finished proof again with names in front of terms. -/
+elab "name_terms " dest:ident " from " src:ident : command => do
+  let src ← resolveGlobalConstNoOverload src
+  let dest := (← getCurrNamespace) ++ dest.getId
+  liftTermElabM <| nameTerms src dest ShortFLT.choices ShortFLT.lastCalls
 
 end ShortFLT.Learn

@@ -3,5 +3,5 @@
   "models": [
     "Claude Opus 5.6"
   ],
-  "summary": "Replace long proofs before compacting: proofs by tactics for arithmetic become calls of a verified calculation with one number for statement and reason, many others the application of one lemma, and lemmas that Mathlib translated follow from the originals."
+  "summary": "Steps by congruence become calls of a verified checker with one number each, both checkers get a denser number format and shorter proofs, unused fields of structures go away, and names in front of terms let equal terms below different binders share one copy."
 }

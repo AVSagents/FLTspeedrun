@@ -1,3 +1,4 @@
+import OAI.Arith
 import OAI.World
 
 /-!
@@ -86,65 +87,52 @@ def opsOf (α : Expr) : MetaM Ops := withLocalDeclD `x α fun x => do
     le := ← get ``LE.le two 2
     lt := ← get ``LT.lt two 2 }
 
-/-- The statement that `Sys.calc` proves with the number `c`, in the usual form. It has the same
-steps as `run`. -/
+/-- Read a term as in `Arith.term`. The state has the rest of the number and how many of the
+variables `xs` there are so far. -/
+partial def readTerm (o : Ops) (xs : Array Expr) (c : Nat) : StateT (Nat × Nat) MetaM Expr := do
+  let code := Arith.terms.getD c ⟨1, 0⟩
+  let y ← modifyGet fun (n, m) => (code.sym n, code.rest n, m)
+  let digit (b : Nat) : StateT (Nat × Nat) MetaM Nat :=
+    modifyGet fun (n, m) => (n % b, n / b, m)
+  if y == 0 then
+    let m := (← get).2
+    return xs.getD (m - 1 - (← digit m)) default
+  if y == 1 then return ← modifyGet fun (n, m) => (xs.getD m default, n, m + 1)
+  if y == 11 then return ← mkNumeral o.α (← digit (64 ^ (← digit 64)))
+  if y ≥ 12 then return ← mkNumeral o.α (y - 12)
+  let x ← readTerm o xs (if y == 10 then 1 else 0)
+  match y with
+  | 2 | 3 | 4 | 5 =>
+    let z ← readTerm o xs (if y == 5 then 1 else 0)
+    return mkApp2 (#[o.mul, o.add, o.sub, o.div].getD (y - 2) default) x z
+  | 7 => return .app o.neg x
+  | 8 => return mkApp2 o.pow x (mkNatLit 2)
+  | 9 => return mkApp2 o.pow x (mkNatLit (← digit 64))
+  | 10 => return .app o.inv x
+  | _ => throwError "a hypothesis in a statement"
+
+/-- Read a statement as in `Arith.run`. Each variable is introduced where it occurs first. -/
+partial def readStatement (o : Ops) (xs : Array Expr) : StateT (Nat × Nat) MetaM Expr := do
+  let y ← modifyGet fun (n, m) => (Arith.rels.sym n, Arith.rels.rest n, m)
+  let r ← if y % 4 == 3 then modifyGet fun (n, m) => (3 + n % 64, n / 64, m) else pure (y % 4)
+  let before := (← get).2
+  let x ← readTerm o xs 0
+  let z ← readTerm o xs 0
+  let now := (← get).2
+  let p := match r with
+    | 0 => mkApp2 o.eq x z
+    | 1 => mkApp2 o.le x z
+    | 2 => mkApp2 o.lt x z
+    | 3 => mkNot (mkApp2 o.le z x)
+    | _ => mkNot (mkApp2 o.lt z x)
+  let p ← if y < 4 then (do return mkForall `h .default p (← readStatement o xs)) else pure p
+  mkForallFVars (xs.extract before now) p
+
+/-- The statement that `Sys.calc` proves with the number `c`, in the usual form. -/
 def statement (o : Ops) (c : Nat) : MetaM Expr := do
-  let n := c % 32
-  withLocalDeclsDND ((Array.range n).map fun _ => (`x, o.α)) fun xs => do
-    let mut c := c / 32
-    let mut env := xs.toList.map some
-    let mut st : List (Option Expr) := []
-    let mut hyps : Array Expr := #[]
-    let bin (f : Expr) (l : List (Option Expr)) : List (Option Expr) := match l with
-      | y :: x :: l => (do return mkApp2 f (← x) (← y)) :: l
-      | l => l
-    let un (f : Expr) (l : List (Option Expr)) : List (Option Expr) := match l with
-      | x :: l => x.map (mkApp f) :: l
-      | l => l
-    let rel (r : Nat) (l : List (Option Expr)) : MetaM (Expr × List (Option Expr)) := match l with
-      | some y :: some x :: l => return (match r with
-        | 0 => mkApp2 o.eq x y
-        | 1 => mkApp2 o.le x y
-        | 2 => mkApp2 o.lt x y
-        | 3 => mkNot (mkApp2 o.le y x)
-        | _ => mkNot (mkApp2 o.lt y x), l)
-      | _ => throwError "no statement"
-    for _ in [0:10000] do
-      let d := c % 64
-      c := c / 64
-      if d < 32 then st := (env[d]?.getD none) :: st
-      else if d < 48 then st := some (← mkNumeral o.α (d - 32)) :: st
-      else if d == 48 then
-        let l := 64 ^ (c % 64)
-        c := c / 64
-        st := some (← mkNumeral o.α (c % l)) :: st
-        c := c / l
-      else if d == 49 then st := un o.neg st
-      else if d == 50 then st := un o.inv st
-      else if d == 51 then
-        let k := mkNatLit (c % 64)
-        c := c / 64
-        st := match st with
-          | x :: l => x.map (mkApp2 o.pow · k) :: l
-          | l => l
-      else if d == 52 then st := bin o.add st
-      else if d == 53 then st := bin o.mul st
-      else if d == 54 then st := bin o.sub st
-      else if d == 55 then st := bin o.div st
-      else
-        let first := if d < 60 then 56 else 60
-        let mut r := d - first
-        if r == 3 then
-          r := 3 + c % 64
-          c := c / 64
-        let (p, l) ← rel r st
-        if d < 60 then
-          hyps := hyps.push p
-          env := none :: env
-          st := l
-        else
-          return ← mkForallFVars xs (hyps.foldr (fun h p => mkForall `h .default h p) p)
-    throwError "no statement"
+  let (_, _, m) ← (readStatement o #[]).run (c, 0)
+  withLocalDeclsDND ((Array.range m).map fun _ => (`x, o.α)) fun xs =>
+    return (← (readStatement o xs).run (c, 0)).1
 
 /-! ### Terms -/
 
