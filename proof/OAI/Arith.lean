@@ -1,1000 +1,903 @@
 import Mathlib.Algebra.Field.IsField
 import Mathlib.Algebra.Order.Ring.Int
+import Mathlib.Algebra.Order.Field.Basic
 import Mathlib.Data.Nat.Cast.Order.Ring
+import Mathlib.Data.Nat.Factors
+import Mathlib.Algebra.BigOperators.Group.List.Basic
+import Mathlib.Basic.Real.Basic
 
 /-!
-# Proofs by calculation
+# Checking arithmetic certificates by kernel reduction
 
-`Sys.calc` proves an equation or an inequality between polynomials from others of the same kind. A
-single natural number holds the statement and the reason. The kernel reads the number twice. Once it
-gets the statement, and once it multiplies out all polynomials and compares coefficients.
+Each certificate is a natural number. Its low five bits give the number of variables.
+The remaining bits describe a stack program that constructs a proposition and checks it
+at the same time. `State` is always true: a failed check yields `True` rather than the
+requested relation. To prove a particular statement the kernel must also verify that the
+program's proposition is definitionally equal to that statement.
+
+We mark the evaluator's definitions `abbrev` so that conversion unfolds the interpreter
+before expanding the mathematical terms supplied as arguments to the certificate.
 -/
 
 namespace ShortFLT.Arith
-
-/- The functions of the calculation use the recursors directly. This is what the kernel
-evaluates fastest. -/
 noncomputable section
-
-/-- The first number if `b` holds, else the second one. -/
-abbrev pick {τ : Sort*} (b : Bool) (x y : τ) : τ := Bool.rec y x b
-
-/-- A monomial: the exponents of the variables. -/
-abbrev Mon := List ℕ
-
-def times (m : Mon) : Mon → Mon :=
-  List.rec (fun n => n)
-    (fun a m ih n => List.rec (a :: m) (fun b n _ => (a + b) :: ih n) n) m
-
-def same (m : Mon) : Mon → Bool :=
-  List.rec (fun n => List.rec true (fun _ _ _ => false) n)
-    (fun a _ ih n => List.rec false (fun b n _ => pick (Nat.beq a b) (ih n) false) n) m
-
-/-- A polynomial: monomials with their coefficients. -/
-abbrev Poly := List (Mon × ℤ)
-
-/-- Add `c` times the monomial `m`. -/
-def put (m : Mon) (c : ℤ) (p : Poly) : Poly :=
-  List.rec [(m, c)] (fun t l ih => pick (same m t.1) ((t.1, c + t.2) :: l) (t :: ih)) p
-
-/-- Add `c` times the monomial `m` times `p` to `q`. -/
-def addMul (m : Mon) (c : ℤ) (q p : Poly) : Poly :=
-  List.rec q (fun t _ ih => put (times m t.1) (c * t.2) ih) p
-
-def mul (q p : Poly) : Poly :=
-  List.rec [] (fun t _ ih => addMul t.1 t.2 ih q) p
-
-/-- The polynomial `c * p + d * q`. -/
-def mix (c : ℤ) (p : Poly) (d : ℤ) (q : Poly) : Poly := addMul [] c (addMul [] d [] q) p
-
-/-- What the calculation knows about a number: `d` times the number is `p`. The value of `p` is at
-least zero for `s = 1`, positive for `s = 2`, and zero for `s ≥ 3`. The number is the value of a
-term of the statement if `t` holds. -/
-structure Val where
-  p : Poly
-  d : ℤ
-  s : ℕ
-  t : Bool
-
-/-- The sign of a sum. -/
-def addSign : ℕ → ℕ → ℕ
-  | _ + 3, t => t
-  | s, _ + 3 => s
-  | 0, _ => 0
-  | _, 0 => 0
-  | 1, 1 => 1
-  | _, _ => 2
-
-/-- The sign of a product. -/
-def mulSign : ℕ → ℕ → ℕ
-  | _ + 3, _ => 3
-  | _, _ + 3 => 3
-  | 0, _ => 0
-  | _, 0 => 0
-  | 2, 2 => 2
-  | _, _ => 1
-
-def numSign : ℕ → ℕ
-  | 0 => 3
-  | _ => 2
-
-def Val.num (k : ℕ) : Val := ⟨[([], Int.ofNat k)], 1, numSign k, true⟩
-
-def Val.add (x y : Val) : Val :=
-  ⟨mix y.d x.p x.d y.p, x.d * y.d, addSign x.s y.s, x.t && y.t⟩
-
-/-- A difference. It is known as the value of a term only if `o` holds. -/
-def Val.sub (o : Bool) (x y : Val) : Val :=
-  ⟨mix y.d x.p (-x.d) y.p, x.d * y.d, bif Nat.ble 3 y.s then x.s else 0, x.t && y.t && o⟩
-
-def Val.mul (x y : Val) : Val :=
-  ⟨Arith.mul x.p y.p, x.d * y.d, mulSign x.s y.s, x.t && y.t⟩
-
-/-- A power, without its sign. -/
-def Val.pw (x : Val) (n : ℕ) : Val := Nat.rec (Val.num 1) (fun _ y => y.mul x) n
-
-/-- A power. With an even exponent it is at least zero. -/
-def Val.pow (x : Val) (n : ℕ) : Val :=
-  ⟨(x.pw n).p, (x.pw n).d, bif Nat.beq (n % 2) 0 then 1 else 0, (x.pw n).t⟩
-
-/-- What is special about a type of numbers. -/
-structure Kind where
-  /-- Subtraction is the one of the ring. -/
-  o : Bool
-  /-- Division is the one of the field. -/
-  r : Bool
-  /-- The numbers by which one can divide. -/
-  q : ℕ → Bool
-  /-- The sign of a variable. -/
-  a : ℕ
-  /-- What a relation says about the difference of the two sides, less `e`. -/
-  g : ℕ → ℕ
-  e : ℕ → ℕ
-  /-- What has to be shown for a relation about the difference of the two sides, plus `d`. -/
-  h : ℕ → ℕ
-  d : ℕ → ℕ
-
-/-- Divide by a constant. -/
-def Val.div (k : Kind) (x y : Val) : Val :=
-  match y.p, y.d with
-  | [([], .ofNat n)], .ofNat 1 =>
-    bif k.q n then ⟨x.p, x.d * .ofNat n, x.s, x.t && y.t && k.r⟩ else ⟨[], 1, 0, false⟩
-  | _, _ => ⟨[], 1, 0, false⟩
-
-/-- How to carry out the steps of a calculation. -/
-structure Steps (τ : Type*) (ρ : Type*) where
-  num : ℕ → τ
-  add : τ → τ → τ
-  mul : τ → τ → τ
-  sub : τ → τ → τ
-  div : τ → τ → τ
-  neg : τ → τ
-  inv : τ → τ
-  pow : τ → ℕ → τ
-  bad : ρ
-  hyp : ℕ → τ → τ → (τ → ρ) → ρ
-  goal : ℕ → τ → τ → τ → ρ
-
-variable {τ ρ : Type*}
-
-/-- Go on with an entry of a list, if there is one. -/
-def nth (bad : ρ) (k : τ → ρ) (l : List τ) : ℕ → ρ :=
-  List.rec (fun _ => bad) (fun x _ ih n => Nat.rec (k x) (fun n _ => ih n) n) l
-
-/-- The first entry of a list. -/
-def top (x : τ) (l : List τ) : τ := List.rec x (fun y _ _ => y) l
-
-/-- The relation of a hypothesis from its digit `d`, or from the next one, and the rest `r`. -/
-def useRel (d r : ℕ) : ℕ := bif Nat.beq d 59 then 3 + r % 64 else d - 56
-
-def useRest (d r : ℕ) : ℕ := bif Nat.beq d 59 then r / 64 else r
-
-/-- The relation of the statement. -/
-def showRel (d r : ℕ) : ℕ := bif Nat.beq d 63 then 3 + r % 64 else d - 60
-
-/-- One step, given by the last digit of `c`. The steps change the list `s` of numbers. The list
-`e` has the variables and the hypotheses. What follows is `go`. -/
-def step (M : Steps τ ρ) (go : ℕ → List τ → List τ → ρ) (c : ℕ) (e s : List τ) : ρ :=
-  pick (Nat.ble (c % 64) 31) (nth M.bad (fun x => go (c / 64) e (x :: s)) e (c % 64)) <|
-  pick (Nat.ble (c % 64) 47) (go (c / 64) e (M.num (c % 64 - 32) :: s)) <|
-  pick (Nat.beq (c % 64) 48)
-    (go (c / 64 / 64 / 64 ^ (c / 64 % 64)) e (M.num (c / 64 / 64 % 64 ^ (c / 64 % 64)) :: s)) <|
-  List.rec M.bad (fun y s _ =>
-    pick (Nat.beq (c % 64) 49) (go (c / 64) e (M.neg y :: s)) <|
-    pick (Nat.beq (c % 64) 50) (go (c / 64) e (M.inv y :: s)) <|
-    pick (Nat.beq (c % 64) 51) (go (c / 64 / 64) e (M.pow y (c / 64 % 64) :: s)) <|
-    List.rec M.bad (fun x s _ =>
-      pick (Nat.beq (c % 64) 52) (go (c / 64) e (M.add x y :: s)) <|
-      pick (Nat.beq (c % 64) 53) (go (c / 64) e (M.mul x y :: s)) <|
-      pick (Nat.beq (c % 64) 54) (go (c / 64) e (M.sub x y :: s)) <|
-      pick (Nat.beq (c % 64) 55) (go (c / 64) e (M.div x y :: s)) <|
-      pick (Nat.ble (c % 64) 59)
-        (M.hyp (useRel (c % 64) (c / 64)) x y fun f => go (useRest (c % 64) (c / 64)) (f :: e) s)
-        (M.goal (showRel (c % 64) (c / 64)) x y (top (M.num 0) s))) s) s
-
-/-- Read the steps from a number, at most `n` of them. -/
-def run (M : Steps τ ρ) (n : ℕ) : ℕ → List τ → List τ → ρ :=
-  Nat.rec (fun _ _ _ => M.bad) (fun _ go => step M go) n
-
-/-- The monomial of the variable with number `i`. -/
-def unit : ℕ → Mon
-  | 0 => [1]
-  | i + 1 => 0 :: unit i
-
-/-- The variables from number `i` on. -/
-def vars (a : ℕ) : ℕ → ℕ → List Val
-  | 0, _ => []
-  | n + 1, i => ⟨[(unit i, 1)], 1, a, true⟩ :: vars a n (i + 1)
-
-/-- Whether all coefficients are zero. -/
-def zero (p : Poly) : Bool :=
-  List.rec true (fun t _ ih =>
-    pick (Int.rec (fun n => Nat.beq n 0) (fun _ => false) t.2) ih false) p
-
-/-- Whether a sign is good enough for a relation. -/
-def enough : ℕ → ℕ → Bool
-  | 1, s => Nat.ble 1 s
-  | 2, s => Nat.beq s 2
-  | _, s => Nat.ble 3 s
-
-/-- The number that a relation speaks about. -/
-def Kind.diff (k : Kind) (r : ℕ) (x y : Val) : Val :=
-  Val.sub true (Val.sub true y x) (Val.num (k.e r))
-
-/-- The number that has to be compared with zero to show a relation. -/
-def Kind.aim (k : Kind) (r : ℕ) (x y : Val) : Val :=
-  Val.add (Val.sub true y x) (Val.num (k.d r))
-
-/-- The steps that compare the coefficients. The result is whether the reason is good. -/
-def look (k : Kind) : Steps Val Bool where
-  num := Val.num
-  add := Val.add
-  mul := Val.mul
-  sub := Val.sub k.o
-  div := Val.div k
-  neg x := Val.sub k.o (Val.num 0) x
-  inv x := Val.div k (Val.num 1) x
-  pow := Val.pow
-  bad := false
-  hyp r x y f := x.t && y.t && f ⟨(k.diff r x y).p, (k.diff r x y).d, k.g r, false⟩
-  goal r x y z := x.t && y.t && enough (k.h r) z.s &&
-    zero (mix z.d (k.aim r x y).p (-(k.aim r x y).d) z.p)
-
 universe u v
 
-variable {α : Type u} {K : Type v}
+/-- The first value if `b` holds, else the second one. -/
+abbrev pick {τ : Sort u} (b : Bool) (x y : τ) : τ := Bool.rec y x b
 
-/-- The meaning of the signs, for two properties of numbers. -/
-def sign [Zero K] (P Q : K → Prop) : ℕ → K → Prop
-  | 0, _ => True
-  | 1, x => P x
-  | 2, x => Q x
-  | _ + 3, x => x = 0
+theorem pick_ind {A B : Prop} (b : Bool) (h : b = true → A) (k : B) : pick b A B :=
+  Bool.rec (fun _ => k) (fun h => h rfl) b h
 
-/-- A type with some operations, and a map to a commutative ring that respects them. -/
-structure Sys (α : Type u) (K : Type v) [CommRing K] extends Kind where
-  num : ℕ → α
-  add : α → α → α
-  mul : α → α → α
-  sub : α → α → α
-  div : α → α → α
-  neg : α → α
-  inv : α → α
-  pow : α → ℕ → α
-  rel : ℕ → α → α → Prop
-  f : α → K
-  /-- A property of numbers like being at least zero. -/
-  P : K → Prop
-  /-- A property of numbers like being positive. -/
-  R : K → Prop
-  /-- The numbers that can be cancelled. -/
-  Q : ℤ → Prop
-  f_num k : f (num k) = (Int.ofNat k : ℤ)
-  f_add x y : f (add x y) = f x + f y
-  f_mul x y : f (mul x y) = f x * f y
-  f_sub (h : o = true) x y : f (sub x y) = f x - f y
-  f_neg (h : o = true) x : f (neg x) = -f x
-  f_pow x n : f (pow x n) = f x ^ n
-  f_div (h : r = true) (n : ℤ) (h : Q n) x y (h : f y = n) : n * f (div x y) = f x
-  f_inv (h : r = true) (n : ℤ) (h : Q n) x (h : f x = n) : n * f (inv x) = 1
-  f_sign x : sign P R a (f x)
-  h0 r : h r = 0 → False
-  use r x y (h : rel r x y) : sign P R (g r) (f y - f x - (Int.ofNat (e r) : ℤ))
-  show_ r x y (k : sign P R (h r) (f y - f x + (Int.ofNat (d r) : ℤ))) : rel r x y
-  Q_one : Q 1
-  Q_mul m n (h : Q m) (k : Q n) : Q (m * n)
-  Q_of n (h : q n = true) : Q (Int.ofNat n)
-  one : R 1
-  weak x (h : R x) : P x
-  zero : P 0
-  P_add x y (h : P x) (k : P y) : P (x + y)
-  R_add x y (h : R x) (k : P y) : R (x + y)
-  P_mul x y (h : P x) (k : P y) : P (x * y)
-  R_mul x y (h : R x) (k : R y) : R (x * y)
-  P_sq x : P (x * x)
-  scale (n : ℤ) (h : Q n) s x (h : sign P R s x) : sign P R s (n * x)
-  cancel (n : ℤ) (h : Q n) s x (k : s = 0 → False) (h : sign P R s (n * x)) : sign P R s x
+theorem pick_apply {α : Sort u} {x y : α} {P : α → Prop} (b : Bool)
+    (h : b = true → P x) (k : P y) : P (pick b x y) := by cases b; exact k; exact h rfl
 
-variable [CommRing K] (S : Sys α K)
+theorem threeCases {P : ℕ → Prop} (a : P 0) (b : P 1) (c : ∀ n, P (n + 2)) : ∀ i, P i :=
+  Nat.rec a fun i _ => Nat.rec (motive := fun j => P (j + 1)) b (fun j _ => c j) i
 
-/-- The steps that give the statement. -/
-def Sys.says : Steps α Prop where
-  num := S.num
-  add := S.add
-  mul := S.mul
-  sub := S.sub
-  div := S.div
-  neg := S.neg
-  inv := S.inv
-  pow := S.pow
-  bad := True
-  hyp r x y k := S.rel r x y → k x
-  goal r x y _ := S.rel r x y
+theorem pick_iff {a b c : Prop} (h : a ↔ b) (k : b ↔ c) (i : Bool) : pick i a b ↔ c :=
+  Bool.rec k (h.trans k) i
 
-/-- For all lists of `n` numbers. -/
-def all (n : ℕ) : (List α → Prop) → Prop :=
-  Nat.rec (fun P => P []) (fun _ ih P => ∀ a, ih fun l => P (a :: l)) n
+/-! ### Sparse polynomials
 
-/-- The statement in a number, if the reason is good. -/
-def Sys.State (c : ℕ) : Prop :=
-  bif run (look S.toKind) 1000 (c / 32) (vars S.a (c % 32) 0) []
-  then all (c % 32) fun l => run S.says 1000 (c / 32) l [] else True
+Variable `i` is represented by the `i`th prime. Multiplication of monomial codes therefore
+adds exponents. A monoid homomorphism `φ` assigns values to these codes.
+-/
 
-/-! ### The proof -/
+abbrev Poly := List (ℕ × ℤ)
 
-/-- The value of a monomial. -/
-def mon : List K → Mon → K
-  | x :: l, e :: m => x ^ e * mon l m
-  | [], _ => 1
-  | _ :: _, [] => 1
+/-- Add a single monomial to the accumulator, combining like terms. -/
+abbrev put (m : ℕ) (c : ℤ) (p : Poly) : Poly :=
+  List.rec [(m, c)] (fun t l ih => pick (Nat.beq m t.1) ((m, Int.add c t.2) :: l) (t :: ih)) p
 
-/-- The value of a polynomial. -/
-def ev (l : List K) : Poly → K
-  | [] => 0
-  | (m, c) :: p => c * mon l m + ev l p
+abbrev zero (p : Poly) : Bool :=
+  List.rec true (fun t _ ih =>
+    pick (Int.rec (fun n => Nat.beq n (nat_lit 0)) (fun _ => false) t.2) ih false) p
 
-theorem mon_times (l : List K) (m n : Mon) : mon l (times m n) = mon l m * mon l n := by
-  induction l generalizing m n with
-  | nil => exact (mul_one 1).symm
-  | cons x l ih =>
-    cases m with
-    | nil => exact (one_mul _).symm
-    | cons a m =>
-      cases n with
-      | nil => exact (mul_one _).symm
-      | cons b n =>
-        show x ^ (a + b) * mon l (times m n) = x ^ a * mon l m * (x ^ b * mon l n)
-        rw [ih, pow_add, mul_mul_mul_comm]
+section
+variable {K : Type v} [CommRing K] (φ : ℕ →* K)
 
-theorem eq_of_same : ∀ m n : Mon, same m n = true → m = n
-  | [], [], _ => rfl
-  | a :: m, b :: n, h => by
-    have h := Bool.and_eq_true_iff.1 h
-    rw [Nat.eq_of_beq_eq_true h.1, eq_of_same m n h.2]
+def ev (p : Poly) : K := List.rec 0 (fun t _ ih => t.2 * φ t.1 + ih) p
 
-theorem ev_put (l : List K) (m : Mon) (c : ℤ) (p : Poly) :
-    ev l (put m c p) = c * mon l m + ev l p := by
+theorem ev_put (m : ℕ) (c : ℤ) (p : Poly) : ev φ (put m c p) = c * φ m + ev φ p := by
   induction p with
   | nil => rfl
   | cons t p ih =>
-    obtain ⟨n, d⟩ := t
-    show ev l (pick (same m n) ((n, c + d) :: p) ((n, d) :: put m c p)) = _ + (d * mon l n + _)
-    cases h : same m n
-    · show d * mon l n + ev l (put m c p) = _
-      rw [ih, add_left_comm]
-    · show ((c + d : ℤ) : K) * mon l n + ev l p = _
-      rw [eq_of_same m n h, Int.cast_add, add_mul, add_assoc]
+    show ev φ (pick (Nat.beq m t.1) ((m, Int.add c t.2) :: p) (t :: put m c p)) = _ + (_ + ev φ p)
+    refine pick_apply (P := fun z => ev φ z = _ + (_ + ev φ p)) _ (fun h => ?_)
+      ((congrArg _ ih).trans (add_left_comm _ _ _))
+    refine .trans ?_ (add_assoc _ _ _)
+    exact congrArg (· + _) (((congrArg (· * _) (Int.cast_add _ _)).trans (add_mul _ _ _)).trans
+      (congrArg _ (congrArg _ (congrArg φ (Nat.eq_of_beq_eq_true h)))))
 
-theorem ev_addMul (l : List K) (m : Mon) (c : ℤ) (p q : Poly) :
-    ev l (addMul m c q p) = c * mon l m * ev l p + ev l q := by
+theorem eq_zero_of_test (c : ℤ) :
+    Int.rec (fun n => Nat.beq n (nat_lit 0)) (fun _ => false) c = true → c = 0 :=
+  Int.rec (motive := fun c =>
+      Int.rec (fun n => Nat.beq n (nat_lit 0)) (fun _ => false) c = true → c = 0)
+    (fun _ e => congrArg Int.ofNat (Nat.eq_of_beq_eq_true e)) (fun _ => Bool.noConfusion) c
+
+theorem ev_zero (p : Poly) (h : zero p = true) : ev φ p = 0 := by
   induction p with
-  | nil => exact (zero_add _).symm.trans (congrArg (· + _) (mul_zero _).symm)
+  | nil => rfl
   | cons t p ih =>
-    obtain ⟨n, d⟩ := t
-    show ev l (put (times m n) (c * d) (addMul m c q p)) = c * mon l m * (d * mon l n + ev l p) + _
-    rw [ev_put, ih, mon_times, Int.cast_mul, mul_add, add_assoc, mul_mul_mul_comm]
-
-theorem ev_mul (l : List K) (p q : Poly) : ev l (mul q p) = ev l p * ev l q := by
-  induction p with
-  | nil => exact (zero_mul _).symm
-  | cons t p ih =>
-    obtain ⟨m, c⟩ := t
-    show ev l (addMul m c (mul q p) q) = (c * mon l m + ev l p) * ev l q
-    rw [ev_addMul, ih, add_mul]
-
-theorem mon_nil (l : List K) : mon l [] = 1 := by cases l <;> rfl
-
-theorem ev_mix (l : List K) (c d : ℤ) (p q : Poly) :
-    ev l (mix c p d q) = c * ev l p + d * ev l q := by
-  show ev l (addMul [] c (addMul [] d [] q) p) = _
-  rw [ev_addMul, ev_addMul, mon_nil, mul_one, mul_one]
-  exact congrArg _ (add_zero _)
-
-theorem ev_num (l : List K) (c : ℤ) : ev l [([], c)] = c := by
-  show c * mon l [] + 0 = _
-  rw [mon_nil, mul_one, add_zero]
-
-theorem ev_zero (l : List K) : ∀ p : Poly, zero p = true → ev l p = 0
-  | [], _ => rfl
-  | (m, .ofNat n) :: p, h => by
     have h := Bool.and_eq_true_iff.1 h
-    show ((Int.ofNat n : ℤ) : K) * mon l m + ev l p = 0
-    rw [Nat.eq_of_beq_eq_true h.1, ev_zero l p h.2, add_zero]
-    exact (congrArg (· * _) Int.cast_zero).trans (zero_mul _)
-
-variable {S} {l : List K}
-
-/-- What the calculation knows is true. -/
-structure Sys.Is (S : Sys α K) (l : List K) (v : Val) (y : K) : Prop where
-  q : S.Q v.d
-  s : sign S.P S.R v.s (ev l v.p)
-  t : v.t = true → v.d * y = ev l v.p
-
-theorem sign_add {s t : ℕ} {x y : K} (h : sign S.P S.R s x) (k : sign S.P S.R t y) :
-    sign S.P S.R (addSign s t) (x + y) := by
-  match s, t with
-  | s + 3, t => rw [show x = 0 from h, zero_add]; exact k
-  | 0, t + 3 | 1, t + 3 | 2, t + 3 => rw [show y = 0 from k, add_zero]; exact h
-  | 0, 0 | 0, 1 | 0, 2 | 1, 0 | 2, 0 => trivial
-  | 1, 1 => exact S.P_add _ _ h k
-  | 1, 2 => rw [add_comm]; exact S.R_add _ _ k h
-  | 2, 1 => exact S.R_add _ _ h k
-  | 2, 2 => exact S.R_add _ _ h (S.weak _ k)
-
-theorem sign_mul {s t : ℕ} {x y : K} (h : sign S.P S.R s x) (k : sign S.P S.R t y) :
-    sign S.P S.R (mulSign s t) (x * y) := by
-  match s, t with
-  | s + 3, t => rw [show x = 0 from h, zero_mul]; exact (rfl : (0 : K) = 0)
-  | 0, t + 3 | 1, t + 3 | 2, t + 3 =>
-    rw [show y = 0 from k, mul_zero]; exact (rfl : (0 : K) = 0)
-  | 0, 0 | 0, 1 | 0, 2 | 1, 0 | 2, 0 => trivial
-  | 1, 1 => exact S.P_mul _ _ h k
-  | 1, 2 => exact S.P_mul _ _ h (S.weak _ k)
-  | 2, 1 => exact S.P_mul _ _ (S.weak _ h) k
-  | 2, 2 => exact S.R_mul _ _ h k
-
-theorem sign_enough {r s : ℕ} {x : K} (h : enough r s = true) (k : sign S.P S.R s x)
-    (hr : r = 0 → False) : sign S.P S.R r x := by
-  match r, s with
-  | 0, _ => exact (hr rfl).elim
-  | 1, 1 => exact k
-  | 1, 2 => exact S.weak _ k
-  | 1, s + 3 => rw [show x = 0 from k]; exact S.zero
-  | 2, 2 => exact k
-  | r + 3, s + 3 => exact k
-
-theorem sign_num (k : ℕ) : sign S.P S.R (numSign k) ((Int.ofNat k : ℤ) : K) := by
-  cases k with
-  | zero => exact Int.cast_zero
-  | succ k =>
-    show S.R _
-    induction k with
-    | zero => exact (congrArg S.R Int.cast_one).mpr S.one
-    | succ k ih =>
-      have : ((Int.ofNat (k + 1 + 1) : ℤ) : K) = ((Int.ofNat (k + 1) : ℤ) : K) + 1 :=
-        (Int.cast_add (R := K) (Int.ofNat (k + 1)) 1).trans (congrArg (_ + ·) Int.cast_one)
-      rw [this]; exact S.R_add _ _ ih (S.weak _ S.one)
-
-theorem is_num (k : ℕ) : S.Is l (Val.num k) ((Int.ofNat k : ℤ) : K) := by
-  refine ⟨S.Q_one, ?_, fun _ => ?_⟩
-  · show sign _ _ _ (ev l [([], _)])
-    rw [ev_num]; exact sign_num k
-  · show ((1 : ℤ) : K) * _ = ev l [([], _)]
-    rw [ev_num, Int.cast_one, one_mul]
-
-theorem is_bad (y : K) : S.Is l ⟨[], 1, 0, false⟩ y := ⟨S.Q_one, trivial, nofun⟩
-
-theorem is_add {v w : Val} {x y : K} (h : S.Is l v x) (k : S.Is l w y) :
-    S.Is l (v.add w) (x + y) := by
-  refine ⟨S.Q_mul _ _ h.q k.q, ?_, fun e => ?_⟩
-  · show sign _ _ _ (ev l (mix _ _ _ _))
-    rw [ev_mix]; exact sign_add (S.scale _ k.q _ _ h.s) (S.scale _ h.q _ _ k.s)
-  · have e := Bool.and_eq_true_iff.1 e
-    show ((v.d * w.d : ℤ) : K) * _ = ev l (mix _ _ _ _)
-    rw [ev_mix, ← h.t e.1, ← k.t e.2, Int.cast_mul, mul_add, mul_assoc, mul_assoc, mul_left_comm]
-
-theorem is_sub {o : Bool} {v w : Val} {x y z : K} (h : S.Is l v x) (k : S.Is l w y)
-    (hz : o = true → z = x - y) : S.Is l (v.sub o w) z := by
-  have he : ev l (v.sub o w).p = w.d * ev l v.p - v.d * ev l w.p := by
-    show ev l (mix _ _ _ _) = _
-    rw [ev_mix, Int.cast_neg, neg_mul, sub_eq_add_neg]
-  refine ⟨S.Q_mul _ _ h.q k.q, ?_, fun e => ?_⟩
-  · rw [he]
-    show sign _ _ (bif Nat.ble 3 w.s then v.s else 0) _
-    cases e : Nat.ble 3 w.s
-    · trivial
-    · obtain ⟨r, hr⟩ := Nat.exists_eq_add_of_le' (Nat.le_of_ble_eq_true e)
-      have := k.s
-      rw [hr] at this
-      rw [show ev l w.p = 0 from this, mul_zero, sub_zero]
-      exact S.scale _ k.q _ _ h.s
-  · have e := Bool.and_eq_true_iff.1 e
-    have f := Bool.and_eq_true_iff.1 e.1
-    rw [he, hz e.2, ← h.t f.1, ← k.t f.2]
-    show ((v.d * w.d : ℤ) : K) * _ = _
-    rw [Int.cast_mul, mul_sub, mul_assoc, mul_assoc, mul_left_comm]
-
-theorem is_mul {v w : Val} {x y : K} (h : S.Is l v x) (k : S.Is l w y) :
-    S.Is l (v.mul w) (x * y) := by
-  refine ⟨S.Q_mul _ _ h.q k.q, ?_, fun e => ?_⟩
-  · show sign _ _ _ (ev l (mul _ _))
-    rw [ev_mul, mul_comm]; exact sign_mul h.s k.s
-  · have e := Bool.and_eq_true_iff.1 e
-    show ((v.d * w.d : ℤ) : K) * _ = ev l (mul _ _)
-    rw [ev_mul, ← h.t e.1, ← k.t e.2, Int.cast_mul, mul_mul_mul_comm, mul_comm]
-
-theorem is_pw {v : Val} {y : K} (h : S.Is l v y) : ∀ n, S.Is l (v.pw n) (y ^ n)
-  | 0 => by
-    have := is_num (S := S) (l := l) 1
-    rw [pow_zero]; rwa [show ((Int.ofNat 1 : ℤ) : K) = 1 from Int.cast_one] at this
-  | n + 1 => by rw [pow_succ]; exact is_mul (is_pw h n) h
-
-theorem ev_pw (v : Val) : ∀ n, ev l (v.pw n).p = ev l v.p ^ n
-  | 0 => by rw [pow_zero]; exact (ev_num l _).trans Int.cast_one
-  | n + 1 => by
-    show ev l (mul (v.pw n).p v.p) = _
-    rw [ev_mul, ev_pw v n, pow_succ']
-
-theorem is_pow {v : Val} {y : K} (h : S.Is l v y) (n : ℕ) : S.Is l (v.pow n) (y ^ n) := by
-  refine ⟨(is_pw h n).q, ?_, (is_pw h n).t⟩
-  show sign _ _ (bif Nat.beq (n % 2) 0 then 1 else 0) (ev l (v.pw n).p)
-  cases e : Nat.beq (n % 2) 0
-  · trivial
-  · show S.P _
-    have := Nat.div_add_mod n 2
-    rw [Nat.eq_of_beq_eq_true e, Nat.add_zero, Nat.two_mul] at this
-    rw [ev_pw, ← this, pow_add]; exact S.P_sq _
-
-theorem is_div {v w : Val} {x y z : K} (h : S.Is l v x) (k : S.Is l w y)
-    (hz : S.r = true → ∀ n : ℤ, S.Q n → y = n → n * z = x) : S.Is l (v.div S.toKind w) z := by
-  unfold Val.div
-  split
-  · rename_i n hp hd
-    cases hq : S.q n
-    · exact is_bad _
-    · refine ⟨S.Q_mul _ _ h.q (S.Q_of _ hq), h.s, fun e => ?_⟩
-      have e := Bool.and_eq_true_iff.1 e
-      have f := Bool.and_eq_true_iff.1 e.1
-      have t := k.t f.2
-      rw [hp, hd, ev_num, show ((Int.ofNat 1 : ℤ) : K) = 1 from Int.cast_one, one_mul] at t
-      show ((v.d * Int.ofNat n : ℤ) : K) * _ = _
-      rw [Int.cast_mul, mul_assoc, hz e.2 _ (S.Q_of _ hq) t]; exact h.t f.1
-  · exact is_bad _
-
-/-- Two lists whose entries belong together. -/
-def pairs (R : Val → K → Prop) (f : α → K) : List Val → List α → Prop
-  | [], [] => True
-  | v :: s, x :: t => R v (f x) ∧ pairs R f s t
-  | [], _ :: _ => False
-  | _ :: _, [] => False
-
-theorem cons {R : Val → K → Prop} {f : α → K} {v : Val} {x : α} {s : List Val} {t : List α}
-    (h : R v (f x)) (k : pairs R f s t) : pairs R f (v :: s) (x :: t) := ⟨h, k⟩
-
-theorem nth_pair {R : Val → K → Prop} {f : α → K} {k : Val → Bool} {k' : α → Prop}
-    (h : ∀ v x, R v (f x) → k v = true → k' x) : ∀ {e : List Val} {e' : List α}, pairs R f e e' →
-    ∀ d, nth false k e d = true → nth True k' e' d
-  | [], [], _, _ => fun _ => trivial
-  | _ :: _, _ :: _, p, 0 => h _ _ p.1
-  | _ :: _, _ :: _, p, d + 1 => nth_pair h p.2 d
-
-theorem run_sound (n c : ℕ) (e s : List Val) (e' s' : List α) (he : pairs (S.Is l) S.f e e')
-    (hs : pairs (S.Is l) S.f s s') (h : run (look S.toKind) n c e s = true) :
-    run S.says n c e' s' := by
-  induction n generalizing c e s e' s' with
-  | zero => trivial
-  | succ n ih =>
-    have num (k : ℕ) : S.Is l (Val.num k) (S.f (S.num k)) := by rw [S.f_num]; exact is_num k
-    change step _ (run _ n) c e s = true at h
-    change step _ (run _ n) c e' s'
-    unfold step at h ⊢
-    revert h
-    cases Nat.ble (c % 64) 31
-    swap
-    · exact nth_pair (fun _ _ hx h => ih _ _ _ _ _ he (cons hx hs) h) he _
-    cases Nat.ble (c % 64) 47
-    swap
-    · exact fun h => ih _ _ _ _ _ he (cons (num _) hs) h
-    cases Nat.beq (c % 64) 48
-    swap
-    · exact fun h => ih _ _ _ _ _ he (cons (num _) hs) h
-    match s, s', hs with
-    | [], [], _ => exact fun _ => trivial
-    | y :: s, y' :: s', hs =>
-    obtain ⟨hy, hs⟩ := hs
-    cases Nat.beq (c % 64) 49
-    swap
-    · refine fun h => ih _ _ _ _ _ he (cons (is_sub (is_num 0) hy fun h => ?_) hs) h
-      exact (S.f_neg h _).trans ((congrArg (· - _) Int.cast_zero).trans (zero_sub _)).symm
-    cases Nat.beq (c % 64) 50
-    swap
-    · refine fun h => ih _ _ _ _ _ he (cons (is_div (is_num 1) hy fun h n hn e => ?_) hs) h
-      exact (S.f_inv h n hn _ e).trans Int.cast_one.symm
-    cases Nat.beq (c % 64) 51
-    swap
-    · refine fun h => ih _ _ _ _ _ he (cons ?_ hs) h
-      exact (S.f_pow y' (c / 64 % 64)).symm ▸ is_pow hy _
-    match s, s', hs with
-    | [], [], _ => exact fun _ => trivial
-    | x :: s, x' :: s', hs =>
-    obtain ⟨hx, hs⟩ := hs
-    cases Nat.beq (c % 64) 52
-    swap
-    · exact fun h => ih _ _ _ _ _ he (cons ((S.f_add x' y').symm ▸ is_add hx hy) hs) h
-    cases Nat.beq (c % 64) 53
-    swap
-    · exact fun h => ih _ _ _ _ _ he (cons ((S.f_mul x' y').symm ▸ is_mul hx hy) hs) h
-    cases Nat.beq (c % 64) 54
-    swap
-    · exact fun h => ih _ _ _ _ _ he (cons (is_sub hx hy fun h => S.f_sub h _ _) hs) h
-    cases Nat.beq (c % 64) 55
-    swap
-    · exact fun h => ih _ _ _ _ _ he (cons (is_div hx hy fun h n hn => S.f_div h n hn _ _) hs) h
-    cases Nat.ble (c % 64) 59
-    · -- the goal
-      intro h
-      generalize showRel (c % 64) (c / 64) = r at h ⊢
-      obtain ⟨h, h4⟩ := Bool.and_eq_true_iff.1 h
-      obtain ⟨h, h3⟩ := Bool.and_eq_true_iff.1 h
-      obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 h
-      have hz : S.Is l (top (Val.num 0) s) (S.f (top (S.num 0) s')) := by
-        match s, s', hs with
-        | [], [], _ => exact num 0
-        | _ :: _, _ :: _, hs => exact hs.1
-      have d : S.Is l (S.aim r x y) (S.f y' - S.f x' + (Int.ofNat (S.d r) : ℤ)) :=
-        is_add (is_sub hy hx fun _ => rfl) (is_num _)
-      have e := ev_zero l _ h4
-      have t : (S.aim r x y).t = true := by
-        show (y.t && x.t && true && true) = true
-        rw [h1, h2]; rfl
-      rw [ev_mix, Int.cast_neg, neg_mul, ← sub_eq_add_neg, sub_eq_zero, ← d.t t] at e
-      refine S.show_ _ _ _ (S.cancel _ d.q _ _ (S.h0 _) (S.cancel _ hz.q _ _ (S.h0 _) ?_))
-      exact e ▸ S.scale _ d.q _ _ (sign_enough h3 hz.s (S.h0 _))
-    · -- a hypothesis
-      generalize useRel (c % 64) (c / 64) = r
-      generalize useRest (c % 64) (c / 64) = c'
-      intro h r'
-      obtain ⟨h, h3⟩ := Bool.and_eq_true_iff.1 h
-      obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 h
-      have d : S.Is l (S.diff r x y) (S.f y' - S.f x' - (Int.ofNat (S.e r) : ℤ)) :=
-        is_sub (is_sub hy hx fun _ => rfl) (is_num _) fun _ => rfl
-      have t : (S.diff r x y).t = true := by
-        show (y.t && x.t && true && true && true) = true
-        rw [h1, h2]; rfl
-      refine ih _ (⟨_, _, _, false⟩ :: e) _ _ _ (cons ⟨d.q, ?_, nofun⟩ he) hs h3
-      show sign _ _ _ (ev l (S.diff _ x y).p)
-      rw [← d.t t]
-      exact S.scale _ d.q _ _ (S.use _ _ _ r')
-
-theorem all_of {P : List α → Prop} (n : ℕ) (h : ∀ l : List α, l.length = n → P l) : all n P := by
-  induction n generalizing P with
-  | zero => exact h [] rfl
-  | succ n ih => exact fun a => ih fun l hl => h (a :: l) (congrArg Nat.succ hl)
-
-theorem mon_unit (x : K) (l : List K) : ∀ k : List K, mon (k ++ x :: l) (unit k.length) = x
-  | [] => by
-    show x ^ 1 * mon l [] = x
-    rw [mon_nil, pow_one, mul_one]
-  | y :: k => by
-    show y ^ 0 * mon (k ++ x :: l) (unit k.length) = x
-    rw [pow_zero, one_mul, mon_unit x l k]
-
-theorem pairs_vars : ∀ (l : List α) (k : List K),
-    pairs (S.Is (k ++ l.map S.f)) S.f (vars S.a l.length k.length) l
-  | [], _ => trivial
-  | x :: l, k => by
-    have h := pairs_vars l (k ++ [S.f x])
-    rw [List.append_assoc, List.length_append] at h
-    have e : ev (k ++ (x :: l).map S.f) [(unit k.length, 1)] = S.f x := by
-      show ((1 : ℤ) : K) * mon (k ++ S.f x :: l.map S.f) (unit k.length) + 0 = _
-      rw [mon_unit, Int.cast_one, one_mul, add_zero]
-    refine cons ⟨S.Q_one, ?_, fun _ => ?_⟩ h
-    · show sign _ _ _ (ev _ [(unit k.length, 1)])
-      rw [e]; exact S.f_sign x
-    · show ((1 : ℤ) : K) * _ = ev _ [(unit k.length, 1)]
-      rw [e, Int.cast_one, one_mul]
-
-variable (S)
-
-/-- A number proves its statement. -/
-theorem Sys.calc (c : ℕ) : S.State c := by
-  unfold Sys.State
-  cases h : run (look S.toKind) 1000 (c / 32) (vars S.a (c % 32) 0) []
-  · trivial
-  · refine all_of _ fun l hl => ?_
-    rw [← hl] at h
-    exact run_sound (l := l.map S.f) _ _ _ [] _ [] (pairs_vars l []) trivial h
-
-/-! ### The types of numbers -/
-
-/-- A numeral as it is written in statements. -/
-def lit {α : Type u} [NatCast α] [Zero α] [One α] : ℕ → α
-  | 0 => 0
-  | 1 => 1
-  | n + 2 => OfNat.ofNat (n + 2)
-
-theorem lit_eq {α : Type u} [CommRing α] (k : ℕ) : (lit k : α) = (Int.ofNat k : ℤ) := by
-  refine Eq.trans ?_ (Int.cast_natCast k).symm
-  match k with
-  | 0 => exact Nat.cast_zero.symm
-  | 1 => exact Nat.cast_one.symm
-  | n + 2 => rfl
-
-/-- The relations, and those that say that a relation does not hold. -/
-def rel (P Q : α → α → Prop) : ℕ → α → α → Prop
-  | 0 => Eq
-  | 1 => P
-  | 2 => Q
-  | 3 => fun x y => ¬P y x
-  | _ => fun x y => ¬Q y x
-
-def signs : ℕ → ℕ
-  | 0 => 3
-  | 1 => 1
-  | 2 => 2
-  | 3 => 2
-  | _ => 1
-
-theorem signs_ne : ∀ r, signs r = 0 → False
-  | 0 => nofun
-  | 1 => nofun
-  | 2 => nofun
-  | 3 => nofun
-  | _ + 4 => nofun
-
-theorem sub_zero' (x : K) : x - ((Int.ofNat 0 : ℤ) : K) = x :=
-  (congrArg _ Int.cast_zero).trans (sub_zero _)
-
-theorem add_zero' (x : K) : x + ((Int.ofNat 0 : ℤ) : K) = x :=
-  (congrArg _ Int.cast_zero).trans (add_zero _)
-
-theorem eq_use (x y : K) (h : x = y) : y - x - ((Int.ofNat 0 : ℤ) : K) = 0 := by
-  rw [sub_zero', h, sub_self]
-
-theorem eq_show (x y : K) (h : y - x + ((Int.ofNat 0 : ℤ) : K) = 0) : x = y := by
-  rw [add_zero'] at h; exact (sub_eq_zero.1 h).symm
-
-/-- A commutative ring. -/
-def ring (α : Type u) [CommRing α] : Sys α α where
-  o := true
-  r := false
-  q _ := false
-  a := 0
-  g := signs
-  e _ := 0
-  h := signs
-  d _ := 0
-  num := lit
-  add x y := x + y
-  mul x y := x * y
-  sub x y := x - y
-  div x _ := x
-  neg x := -x
-  inv x := x
-  pow x n := x ^ n
-  rel
-    | 0 => Eq
-    | _ => fun _ _ => True
-  f x := x
-  P _ := True
-  R _ := True
-  Q n := n = 1
-  f_num := lit_eq
-  f_add _ _ := rfl
-  f_mul _ _ := rfl
-  f_sub _ _ _ := rfl
-  f_neg _ _ := rfl
-  f_pow _ _ := rfl
-  f_div := nofun
-  f_inv := nofun
-  f_sign _ := trivial
-  h0 := signs_ne
-  use
-    | 0, x, y, h => eq_use x y h
-    | 1, _, _, _ => trivial
-    | 2, _, _, _ => trivial
-    | 3, _, _, _ => trivial
-    | _ + 4, _, _, _ => trivial
-  show_
-    | 0, x, y, h => eq_show x y h
-    | _ + 1, _, _, _ => trivial
-  Q_one := rfl
-  Q_mul m n h k := by rw [h, k]; rfl
-  Q_of _ := nofun
-  one := trivial
-  weak _ _ := trivial
-  zero := trivial
-  P_add _ _ _ _ := trivial
-  R_add _ _ _ _ := trivial
-  P_mul _ _ _ _ := trivial
-  R_mul _ _ _ _ := trivial
-  P_sq _ := trivial
-  scale n h s x k := by rw [h, Int.cast_one, one_mul]; exact k
-  cancel n h s x _ k := by rwa [h, Int.cast_one, one_mul] at k
-
-/-- A field of characteristic zero. -/
-def cfield (α : Type u) [Field α] [CharZero α] : Sys α α :=
-  { ring α with
-    r := true
-    q := Nat.ble 1
-    div := fun x y => x / y
-    inv := fun x => x⁻¹
-    Q := fun n => (n : α) ≠ 0
-    f_div := fun _ n h x y e => by
-      show (n : α) * (x / y) = x
-      rw [show y = n from e]; exact mul_div_cancel₀ x h
-    f_inv := fun _ n h x e => by
-      show (n : α) * x⁻¹ = 1
-      rw [show x = n from e]; exact mul_inv_cancel₀ h
-    Q_one := by rw [Int.cast_one]; exact one_ne_zero
-    Q_mul := fun m n h k => by rw [Int.cast_mul]; exact mul_ne_zero h k
-    Q_of := fun n h => by
-      refine fun e => Nat.not_succ_le_zero 0 ((Nat.le_of_ble_eq_true h).trans (Nat.le_of_eq ?_))
-      exact Nat.cast_injective (R := α)
-        (((Int.cast_natCast n).symm.trans e).trans Nat.cast_zero.symm)
-    scale := fun n h s x k => match s, k with
-      | 0, _ => trivial
-      | 1, _ => trivial
-      | 2, _ => trivial
-      | _ + 3, k => (congrArg _ k).trans (mul_zero _)
-    cancel := fun n h s x _ k => match s, k with
-      | 0, _ => trivial
-      | 1, _ => trivial
-      | 2, _ => trivial
-      | _ + 3, k => (mul_eq_zero.1 k).resolve_left h }
-
-/-- An ordered commutative ring. -/
-def oring (α : Type u) [CommRing α] [LinearOrder α] [IsStrictOrderedRing α] : Sys α α :=
-  { ring α with
-    q := Nat.ble 1
-    rel := rel (fun x y => x ≤ y) (fun x y => x < y)
-    P := fun x => 0 ≤ x
-    R := fun x => 0 < x
-    Q := fun n => (0 : α) < n
-    f_div := nofun
-    f_inv := nofun
-    use := fun
-      | 0, x, y, h => eq_use x y h
-      | 1, x, y, h => (sub_zero' (y - x)).ge.trans' (sub_nonneg.2 h)
-      | 2, x, y, h => (sub_zero' (y - x)).ge.trans_lt' (sub_pos.2 h)
-      | 3, x, y, h => (sub_zero' (y - x)).ge.trans_lt' (sub_pos.2 (lt_of_not_ge h))
-      | _ + 4, x, y, h => (sub_zero' (y - x)).ge.trans' (sub_nonneg.2 (le_of_not_gt h))
-    show_ := fun
-      | 0, x, y, h => eq_show x y h
-      | 1, x, y, h => sub_nonneg.1 (h.trans_eq (add_zero' (y - x)))
-      | 2, x, y, h => sub_pos.1 (h.trans_eq (add_zero' (y - x)))
-      | 3, x, y, h => not_le_of_gt (sub_pos.1 (h.trans_eq (add_zero' (y - x))))
-      | _ + 4, x, y, h => not_lt_of_ge (sub_nonneg.1 (h.trans_eq (add_zero' (y - x))))
-    Q_one := by rw [Int.cast_one]; exact one_pos
-    Q_mul := fun m n h k => by rw [Int.cast_mul]; exact mul_pos h k
-    Q_of := fun n h => by
-      show (0 : α) < ((n : ℤ) : α)
-      rw [Int.cast_natCast]; exact Nat.cast_pos.2 (Nat.le_of_ble_eq_true h)
-    one := one_pos
-    weak := fun _ => le_of_lt
-    zero := le_rfl
-    P_add := fun _ _ => add_nonneg
-    R_add := fun _ _ => add_pos_of_pos_of_nonneg
-    P_mul := fun _ _ => mul_nonneg
-    R_mul := fun _ _ => mul_pos
-    P_sq := mul_self_nonneg
-    scale := fun n h s x k => match s, k with
-      | 0, _ => trivial
-      | 1, k => mul_nonneg h.le k
-      | 2, k => mul_pos h k
-      | _ + 3, k => (congrArg _ k).trans (mul_zero _)
-    cancel := fun n h s x _ k => match s, k with
-      | 0, _ => trivial
-      | 1, k => le_of_mul_le_mul_left ((mul_zero _).trans_le k) h
-      | 2, k => lt_of_mul_lt_mul_left ((mul_zero _).trans_lt k) h.le
-      | _ + 3, k => (mul_eq_zero.1 k).resolve_left h.ne' }
-
-/-- An ordered field. -/
-def field (α : Type u) [Field α] [LinearOrder α] [IsStrictOrderedRing α] : Sys α α :=
-  { oring α with
-    r := true
-    div := fun x y => x / y
-    inv := fun x => x⁻¹
-    f_div := fun _ n h x y e => by
-      show (n : α) * (x / y) = x
-      rw [show y = n from e]; exact mul_div_cancel₀ x (ne_of_gt h)
-    f_inv := fun _ n h x e => by
-      show (n : α) * x⁻¹ = 1
-      rw [show x = n from e]; exact mul_inv_cancel₀ (ne_of_gt h) }
-
-/-- For whole numbers, `x < y` says that `y - x - 1` is at least zero. -/
-def wholeUse : ℕ → ℕ
-  | 0 => 3
-  | _ => 1
-
-def wholeLess : ℕ → ℕ
-  | 2 => 1
-  | 3 => 1
-  | _ => 0
-
-/-- To show `x ≤ y`, it is enough that `y - x + 1` is positive. -/
-def wholeShow : ℕ → ℕ
-  | 0 => 3
-  | _ => 2
-
-def wholeMore : ℕ → ℕ
-  | 0 => 0
-  | 2 => 0
-  | 3 => 0
-  | _ => 1
-
-theorem wholeShow_ne : ∀ r, wholeShow r = 0 → False
-  | 0 => nofun
-  | _ + 1 => nofun
-
-theorem int_use {x y : ℤ} (h : x < y) : 0 ≤ y - x - 1 := by
-  rw [Int.sub_sub, Int.sub_nonneg]; exact h
-
-theorem int_show {x y : ℤ} (h : 0 < y - x + 1) : x ≤ y :=
-  Int.sub_nonneg.1 (Int.lt_add_one_iff.1 h)
-
-/-- The integers. -/
-def int : Sys ℤ ℤ :=
-  { oring ℤ with
-    g := wholeUse
-    e := wholeLess
-    h := wholeShow
-    d := wholeMore
-    h0 := wholeShow_ne
-    use := fun
-      | 0, x, y, h => eq_use x y h
-      | 1, x, y, h => (oring ℤ).use 1 x y h
-      | 2, x, y, h => int_use h
-      | 3, x, y, h => int_use (Int.not_le.1 h)
-      | _ + 4, x, y, h => (oring ℤ).use 1 x y (Int.not_lt.1 h)
-    show_ := fun
-      | 0, x, y, h => eq_show x y h
-      | 1, x, y, h => int_show h
-      | 2, x, y, h => (oring ℤ).show_ 2 x y h
-      | 3, x, y, h => Int.not_le.2 ((oring ℤ).show_ 2 x y h)
-      | _ + 4, x, y, h => Int.not_lt.2 (int_show h) }
-
-/-- The natural numbers. -/
-def nat : Sys ℕ ℤ :=
-  { int with
-    o := false
-    a := 1
-    num := fun n => n
-    add := fun x y => x + y
-    mul := fun x y => x * y
-    sub := fun x _ => x
-    div := fun x _ => x
-    neg := fun x => x
-    inv := fun x => x
-    pow := fun x n => x ^ n
-    rel := rel (fun x y => x ≤ y) (fun x y => x < y)
-    f := fun x => x
-    f_num := fun _ => rfl
-    f_add := fun _ _ => rfl
-    f_mul := fun _ _ => rfl
-    f_sub := nofun
-    f_neg := nofun
-    f_pow := Int.natCast_pow
-    f_div := nofun
-    f_inv := nofun
-    f_sign := Int.natCast_nonneg
-    use := fun
-      | 0, x, y, h => eq_use (x : ℤ) y (Int.ofNat_inj.2 h)
-      | 1, x, y, h => int.use 1 x y (Int.ofNat_le.2 h)
-      | 2, x, y, h => int.use 2 x y (Int.ofNat_lt.2 h)
-      | 3, x, y, h => int.use 2 x y (Int.ofNat_lt.2 (Nat.not_le.1 h))
-      | _ + 4, x, y, h => int.use 1 x y (Int.ofNat_le.2 (Nat.not_lt.1 h))
-    show_ := fun
-      | 0, x, y, h => Int.ofNat_inj.1 (eq_show (x : ℤ) y h)
-      | 1, x, y, h => Int.ofNat_le.1 (int.show_ 1 x y h)
-      | 2, x, y, h => Int.ofNat_lt.1 (int.show_ 2 x y h)
-      | 3, x, y, h => Nat.not_le.2 (Int.ofNat_lt.1 (int.show_ 2 x y h))
-      | _ + 4, x, y, h => Nat.not_lt.2 (Int.ofNat_le.1 (int.show_ 1 x y h)) }
-
-theorem le_sub_add (a b : ℕ) : a ≤ a - b + b := Nat.sub_le_iff_le_add.1 (Nat.le_refl _)
-
-theorem mul_inv_mul {α : Type u} [GroupWithZero α] (a : α) : a * a⁻¹ * a = a := by
-  by_cases h : a = 0
-  · rw [h, mul_zero]
-  · rw [mul_inv_cancel₀ h, one_mul]
-
-theorem inv_mul_inv {α : Type u} [GroupWithZero α] (a : α) : a⁻¹ * a * a⁻¹ = a⁻¹ := by
-  by_cases h : a = 0
-  · rw [h, inv_zero, mul_zero]
-  · rw [inv_mul_cancel₀ h, one_mul]
-
-theorem orOf {a b : Prop} (h : ¬a → b) : a ∨ b := (Classical.em a).elim .inl fun k => .inr (h k)
-
-/-! ### Terms with cases -/
-
-theorem sub_cases (a b : ℕ) : a - b + b = a ∨ a - b = 0 :=
-  (Nat.le_total b a).imp Nat.sub_add_cancel Nat.sub_eq_zero_of_le
-
-theorem toNat_cases (a : ℤ) : (a.toNat : ℤ) = a ∨ (a.toNat : ℤ) = 0 :=
-  (Int.le_total 0 a).imp Int.toNat_of_nonneg fun h => congrArg _ (Int.toNat_of_nonpos h)
-
-theorem ite_cases {α : Type u} (c : Prop) [Decidable c] (a b : α) :
-    c ∧ ite c a b = a ∨ ¬c ∧ ite c a b = b :=
-  if h : c then .inl ⟨h, if_pos h⟩ else .inr ⟨h, if_neg h⟩
-
-theorem not_and {a b : Prop} (h : ¬(a ∧ b)) : ¬a ∨ ¬b := orOf fun k l => k fun m => h ⟨m, l⟩
-
-theorem not_dvd {k a : ℕ} (h : ¬k ∣ a) : ¬a % k = 0 := fun e => h (Nat.dvd_of_mod_eq_zero e)
-
-theorem not_dvd_int {k a : ℤ} (h : ¬k ∣ a) : ¬a % k = 0 := fun e => h (Int.dvd_of_emod_eq_zero e)
-
-theorem up_eq {a b : ℕ} (h : a = b) : (a : ℤ) = b := congrArg _ h
-
-theorem up_le {a b : ℕ} (h : a ≤ b) : (a : ℤ) ≤ b := Int.ofNat_le.2 h
-
-theorem up_lt {a b : ℕ} (h : a < b) : (a : ℤ) < b := Int.ofNat_lt.2 h
-
-theorem down_eq {a b : ℕ} (h : (a : ℤ) = b) : a = b := Int.ofNat_inj.1 h
-
-theorem down_le {a b : ℕ} (h : (a : ℤ) ≤ b) : a ≤ b := Int.ofNat_le.1 h
-
-theorem down_lt {a b : ℕ} (h : (a : ℤ) < b) : a < b := Int.ofNat_lt.1 h
+    have e : (t.2 : K) = 0 := (congrArg _ (eq_zero_of_test _ h.1)).trans Int.cast_zero
+    exact (congrArg₂ (· + ·) ((congrArg (· * _) e).trans (zero_mul _)) (ih h.2)).trans
+      (zero_add _)
 
 end
 
+/-! ### Values -/
+
+/-- An entry stores a scaled polynomial, sign information and, optionally, a source term. -/
+structure Val (α : Type u) where
+  /-- If the value is `y`, `accum m c r` adds `c * φ m * (den * y)` to `r`. -/
+  accum : ℕ → ℤ → Poly → Poly
+  den : ℕ
+  /-- Indices 0, 1 and 2 stand for zero, nonnegative and positive. -/
+  signs : ℕ → Bool
+  isTerm : Bool
+  term : α
+
+abbrev flags (x y z : Bool) (i : ℕ) : Bool := Nat.rec x (fun i _ => Nat.rec y (fun _ _ => z) i) i
+
+/-- A numeral as it is written in statements. -/
+abbrev lit {α : Type u} [NatCast α] [Zero α] [One α] (k : ℕ) : α :=
+  Nat.rec 0 (fun k _ => Nat.rec 1 (fun k _ => OfNat.ofNat (Nat.add k (nat_lit 2))) k) k
+
+/-- Interpret a sign index: zero, nonnegative (`P`), or positive (`R`). -/
+def Sign {K : Type v} [Zero K] (P R : K → Prop) (y : K) (i : ℕ) : Prop :=
+  Nat.rec (y = 0) (fun i _ => Nat.rec (P y) (fun _ _ => R y) i) i
+
+/-- An arithmetic system maps the source semiring `X` into the ring `Y` used to evaluate
+polynomials. In unordered rings only equality matters, so `P` and `R` are both `True`. -/
+structure Sys where
+  X : Type u
+  Y : Type u
+  [semiring : CommSemiring X]
+  [ring : CommRing Y]
+  f : X →+* Y
+  /-- Nonnegativity in ordered systems. -/
+  P : Y → Prop
+  /-- Positivity in ordered systems. -/
+  R : Y → Prop
+  subOp : X → X → X
+  divOp : X → X → X
+  negOp : X → X
+  invOp : X → X
+  rel : Bool → ℕ → X → X → Prop
+  /-- These flags distinguish genuine operations from placeholders. -/
+  hasNeg : Bool
+  hasInv : Bool
+  /-- Natural factors that can be cancelled when checking a sign. -/
+  canCancel : ℕ → Bool
+  discrete : Bool
+  nonnegVars : Bool
+  num_nonneg (k : ℕ) : P ((k : ℤ) : Y)
+  num_pos (k : ℕ) (h : Nat.ble 1 k = true) : R ((k : ℤ) : Y)
+  nonneg_add {x y} (h : P x) (k : P y) : P (x + y)
+  pos_add {x y} (h : R x) (k : P y) : R (x + y)
+  nonneg_mul {x y} (h : P x) (k : P y) : P (x * y)
+  pos_mul {x y} (h : R x) (k : R y) : R (x * y)
+  even_pow (x k) (h : Nat.beq (Nat.mod k (nat_lit 2)) (nat_lit 0) = true) : P (x ^ k)
+  weaken {x} (h : R x) : P x
+  pred_nonneg (h : discrete = true) {x} (k : R x) : P (x + (-1 : ℤ))
+  var_nonneg (h : nonnegVars = true) (a) : P (f a)
+  map_neg (h : hasNeg = true) (a) : f (negOp a) = -f a
+  sub_eq (a b) : subOp a b = a + negOp b
+  div_eq (a b) : divOp a b = a * invOp b
+  map_inv (h : hasInv = true) (a) (d n : ℕ) (k : canCancel n = true) (e : d * f a = n) :
+    n * f (invOp a) = d
+  cancel (m : ℕ) (h : canCancel m = true) {y : Y} (k) (l : Sign P R (y * (m : ℤ)) k) : Sign P R y k
+  rel_iff (i k a b) : rel i k a b ↔ Sign P R (f b - f a) k
+
+attribute [local instance] Sys.semiring Sys.ring
+
+section
+variable {α : Type u} {K : Type v} [CommSemiring α] [CommRing K] (S : Sys.{u})
+
+abbrev constant (k : ℤ) (s : ℕ → Bool) (t : Bool) (x : α) : Val α :=
+  ⟨fun m c => put m (Int.mul c k), (nat_lit 1), s, t, x⟩
+
+/-- The polynomial itself. -/
+abbrev Val.poly (u : Val α) : Poly := u.accum (nat_lit 1) (Int.ofNat (nat_lit 1)) []
+
+abbrev num (k : ℕ) : Val α :=
+  constant (Int.ofNat k) (flags (Nat.beq k (nat_lit 0)) true (Nat.ble (nat_lit 1) k)) true (lit k)
+
+/-- Cross-multiply the denominators while accumulating both numerators in one list. -/
+abbrev add (u v : Val α) : Val α :=
+  ⟨fun m c r => u.accum m (Int.mul c (Int.ofNat v.den)) (v.accum m (Int.mul c (Int.ofNat u.den)) r),
+    Nat.mul v.den u.den,
+    flags (u.signs (nat_lit 0) && v.signs (nat_lit 0)) (u.signs (nat_lit 1) && v.signs (nat_lit 1))
+      (u.signs (nat_lit 2) && v.signs (nat_lit 1)), u.isTerm && v.isTerm, u.term + v.term⟩
+
+/-- Expand only the first factor, then accumulate a multiple of the second for each term. -/
+abbrev mul (u v : Val α) : Val α :=
+  ⟨fun m c r => List.rec r (fun t _ ih => v.accum (Nat.mul m t.1) (Int.mul c t.2) ih) u.poly,
+    Nat.mul u.den v.den,
+    flags (u.signs (nat_lit 0))
+      (u.signs (nat_lit 0) || (u.signs (nat_lit 1) && v.signs (nat_lit 1)))
+      (u.signs (nat_lit 2) && v.signs (nat_lit 2)), u.isTerm && v.isTerm, u.term * v.term⟩
+
+/-- The same number, with other facts and another term. -/
+abbrev relabel (u : Val α) (s : ℕ → Bool) (t : Bool) (x : α) : Val α := ⟨u.accum, u.den, s, t, x⟩
+
+abbrev noSigns (_ : ℕ) : Bool := false
+
+abbrev neg (u : Val S.X) : Val S.X :=
+  ⟨fun m c => u.accum m (Int.neg c), u.den, flags (u.signs (nat_lit 0)) (u.signs (nat_lit 0)) false,
+    S.hasNeg && u.isTerm, S.negOp u.term⟩
+
+abbrev sub (u v : Val S.X) : Val S.X :=
+  (fun w => relabel w noSigns w.isTerm (S.subOp u.term v.term)) (add u (neg S v))
+
+/-- The difference of two terms. -/
+abbrev diff (u v : Val S.X) : Val S.X := add v (neg S u)
+
+abbrev predecessor (u : Val S.X) : Val S.X :=
+  relabel (add u (constant (-1) noSigns false u.term))
+    (fun i => Nat.beq i (nat_lit 1) && (S.discrete && u.signs (nat_lit 2))) false u.term
+
+abbrev powVal (u : Val α) (k : ℕ) : Val α :=
+  relabel (Nat.rec (num (nat_lit 1)) (fun _ w => mul w u) k)
+    (fun i => Nat.beq i (nat_lit 1) && Nat.beq (Nat.mod k (nat_lit 2)) (nat_lit 0))
+    u.isTerm (u.term ^ k)
+
+/-- The first coefficient. -/
+abbrev firstCoeff (p : Poly) : ℕ :=
+  List.rec (nat_lit 0) (fun t _ _ => Int.rec (fun n => n) (fun _ => (nat_lit 0)) t.2) p
+
+/-- Invert only after checking that the numerator is a cancellable natural constant. -/
+abbrev inv (u : Val S.X) : Val S.X :=
+  (fun b => relabel (pick b
+    ⟨fun m c => put m (Int.mul c (Int.ofNat u.den)), firstCoeff u.poly, noSigns, false, u.term⟩
+    (num (nat_lit 0))) noSigns b (S.invOp u.term))
+    (S.hasInv && (u.isTerm && (S.canCancel (firstCoeff u.poly) &&
+      zero (put (nat_lit 1) (-(firstCoeff u.poly : ℤ)) u.poly))))
+
+abbrev div (u v : Val S.X) : Val S.X :=
+  (fun w => relabel w noSigns w.isTerm (S.divOp u.term v.term)) (mul u (inv S v))
+
+/-! ### The stack machine -/
+
+/-- The environment passes a selected entry directly to the next step. -/
+abbrev Env (α : Type u) := ℕ → (Val α → Prop) → Prop
+
+abbrev Run (α : Type u) := ℕ → Env α → List (Val α) → Prop
+
+abbrev cons {τ : Type u} (x : τ) (s : ℕ → τ) (i : ℕ) : τ := Nat.rec x (fun i _ => s i) i
+
+abbrev extend (x : Val α) (e : Env α) : Env α :=
+  fun i k => Nat.rec (k x) (fun i _ => e i k) i
+
+/-- Popping an empty stack returns `True`. -/
+abbrev pop {V : Type u} (s : List V) (k : V → List V → Prop) : Prop :=
+  List.rec True (fun x s _ => k x s) s
+
+abbrev unary (op : Val α → Val α) (go : Run α) : Run α := fun c e s =>
+  pop s fun y s => go c e (op y :: s)
+
+abbrev binary (op : Val α → Val α → Val α) (go : Run α) : Run α := fun c e s =>
+  pop s fun y s => pop s fun x s => go c e (op x y :: s)
+
+abbrev getVar (d : ℕ) (go : Run α) : Run α := fun c e s =>
+  e (Nat.mod c d) fun x => go (Nat.div c d) e (x :: s)
+
+abbrev pushNum (k : ℕ) (go : Run α) : Run α := fun c e s => go c e (num k :: s)
+
+/-- A large numeral begins with its number of base-eight digits, stored in six bits. -/
+abbrev pushBig (go : Run α) : Run α := fun c =>
+  let d := Nat.pow (nat_lit 8) (Nat.mod c (nat_lit 64))
+  let c := Nat.div c (nat_lit 64)
+  pushNum (Nat.mod c d) go (Nat.div c d)
+
+abbrev power (go : Run α) : Run α := fun c =>
+  unary (fun u => powVal u (Nat.mod c (nat_lit 64))) go (Nat.div c (nat_lit 64))
+
+/-- Read one binary digit. -/
+abbrev node (A B : Run α → Run α) (go : Run α) : Run α := fun c e s =>
+  pick (Nat.beq (Nat.mod c (nat_lit 2)) (nat_lit 0)) (A go (Nat.div c (nat_lit 2)) e s)
+    (B go (Nat.div c (nat_lit 2)) e s)
+
+/-- Assume a relation and record the sign of the difference in the environment. -/
+abbrev assumeRel (i : Bool) (k : ℕ) (go : Run S.X) : Run S.X := fun c e s =>
+  pop s fun y s => pop s fun x s => pick (x.isTerm && y.isTerm)
+    (S.rel i k x.term y.term → go c (extend (relabel (diff S x y)
+      (fun j => Nat.beq j k || Nat.beq j (nat_lit 1)) false y.term) e) s) True
+
+/-- Transfer the sign of `z` to `w` by checking `(c + 1) * w = z` after clearing denominators. -/
+abbrev checkSign (w z : Val S.X) (j c : ℕ) : Bool :=
+  let u := add (mul w (constant (Int.ofNat (Nat.succ c)) noSigns false z.term)) (neg S z)
+  z.signs j && (S.canCancel (Nat.succ c) && (S.canCancel u.den && zero u.poly))
+
+abbrev finish (i : Bool) (k : ℕ) (test : Val S.X → Val S.X → ℕ → Bool)
+    (_ : Run S.X) : Run S.X := fun c _ s =>
+  pop s fun y s => pop s fun x s => pop s fun z _ =>
+  pick (x.isTerm && y.isTerm && test (diff S x y) z c) (S.rel i k x.term y.term) True
+
+abbrev goal (i : Bool) (k : ℕ) : Run S.X → Run S.X :=
+  finish S i k fun w z c => checkSign S w z k c
+
+/-- For natural numbers and integers, `0 < y - x + 1` suffices to show `x ≤ y`. -/
+abbrev discreteGoal (i : Bool) : Run S.X → Run S.X :=
+  finish S i (nat_lit 1) fun w z c =>
+    S.discrete && checkSign S (add w (num (nat_lit 1))) z (nat_lit 2) c
+
+section
+local notation "α" => S.X
+
+/-- Binary prefix code for the stack instructions. `node` reads the next low bit. -/
+abbrev tree : Run α → Run α :=
+  node
+    (getVar (nat_lit 8))
+    (node
+      (node
+        (binary add)
+        (node
+          (node
+            (pushNum (nat_lit 1))
+            (node
+              (node
+                (node (discreteGoal S false) (goal S false (nat_lit 2)))
+                (binary (div S)))
+              pushBig))
+          (node
+            (binary (sub S))
+            (node
+              (node
+                (unary fun u => powVal u (nat_lit 2))
+                (node
+                  (node
+                    power
+                    (node
+                      (node
+                        (assumeRel S true (nat_lit 2))
+                        (node
+                          (unary (inv S))
+                          (node
+                            (node (goal S true (nat_lit 2)) (discreteGoal S true))
+                            (assumeRel S true (nat_lit 1)))))
+                      (unary (predecessor S))))
+                  (assumeRel S false (nat_lit 2))))
+              (unary (neg S))))))
+      (node
+        (binary mul)
+        (node
+          (node
+            (assumeRel S false (nat_lit 0))
+            (node (assumeRel S false (nat_lit 1)) (pushNum (nat_lit 0))))
+          (node
+            (getVar (nat_lit 32))
+            (node
+              (pushNum (nat_lit 2))
+              (node (goal S false (nat_lit 0)) (goal S false (nat_lit 1))))))))
+end
+
+abbrev run (n : ℕ) : Run S.X := Nat.rec (fun _ _ _ => True) (fun _ go => tree S go) n
+
+/-- The first 32 primes, packed in little-endian order, one byte per entry. -/
+abbrev primes (i : ℕ) : ℕ :=
+  Nat.mod (Nat.shiftRight (nat_lit
+    0x837f716d6b67656159534f4947433d3b352f2b29251f1d1713110d0b07050302)
+    (Nat.mul (nat_lit 8) i)) (nat_lit 256)
+
+abbrev env (v : ℕ → S.X) : Env S.X := fun i k =>
+  pick (Nat.ble i (nat_lit 31))
+    (k ⟨fun m c => put (Nat.mul m (primes i)) c, (nat_lit 1),
+      fun j => Nat.beq j (nat_lit 1) && S.nonnegVars, true, v i⟩) (k (num (nat_lit 0)))
+
+/-- Quantify over `n` variables, supplying zero at unused indices. -/
+abbrev all (n : ℕ) (P : (ℕ → α) → Prop) : Prop :=
+  Nat.rec (fun P => P fun _ => 0) (fun _ ih P => ∀ a, ih fun v => P (cons a v)) n P
+
+/-- The proposition decoded from a certificate, with a fixed instruction limit. -/
+abbrev State (c : ℕ) : Prop := all (Nat.mod c (nat_lit 32)) fun v =>
+  run S (nat_lit 1000) (Nat.div c (nat_lit 32)) (env S v) []
+
+/-! ### Correctness of the polynomial operations -/
+
+variable (φ : ℕ →* S.Y)
+
+/-- The accumulator, sign flags and source term of `u` all describe the same value `y`. -/
+structure Represents (u : Val S.X) (y : S.Y) : Prop where
+  eval m (c : ℤ) r : ev φ (u.accum m c r) = c * φ m * (u.den * y) + ev φ r
+  sign i (h : u.signs i = true) : Sign S.P S.R y i
+  term_eq (h : u.isTerm = true) : S.f u.term = y
+
+variable {S φ}
+
+theorem is_relabel {u : Val S.X} {y : S.Y} (h : Represents S φ u y)
+    {s : ℕ → Bool} {t : Bool} {x : S.X}
+    (hs : ∀ i, s i = true → Sign S.P S.R y i) (ht : t = true → S.f x = y) :
+    Represents S φ (relabel u s t x) y :=
+  ⟨h.eval, hs, ht⟩
+
+theorem flags_sound {P R : K → Prop} {y : K} {a b c : Bool} (h : a = true → y = 0)
+    (k : b = true → P y) (l : c = true → R y) (i : ℕ) : flags a b c i = true → Sign P R y i :=
+  Nat.rec h (fun i _ => Nat.rec k (fun _ _ => l) i) i
+
+theorem andLeft {a b : Bool} (h : (a && b) = true) : a = true := (Bool.and_eq_true_iff.1 h).1
+theorem andRight {a b : Bool} (h : (a && b) = true) : b = true := (Bool.and_eq_true_iff.1 h).2
+
+theorem shifted (c k : ℤ) (w : K) : ((c * k : ℤ) : K) * w = c * w * k :=
+  (congrArg (· * w) (Int.cast_mul _ _)).trans (mul_right_comm _ _ _)
+
+theorem insert_const (k : ℤ) {y : S.Y} (h : (k : S.Y) = y) (m : ℕ) (c : ℤ) (r : Poly) :
+    ev φ (put m (Int.mul c k) r) = c * φ m * y + ev φ r :=
+  (ev_put φ _ _ _).trans (congrArg (· + _) ((shifted _ _ _).trans (congrArg _ h)))
+
+theorem one_nat (x : K) : ((1 : ℕ) : K) * x = x :=
+  (congrArg (· * _) Nat.cast_one).trans (one_mul _)
+
+theorem is_constant (k : ℤ) {s : ℕ → Bool} {t : Bool} {x : S.X}
+    (hs : ∀ i, s i = true → Sign S.P S.R (k : S.Y) i) (ht : t = true → S.f x = k) :
+    Represents S φ (constant k s t x) k := ⟨insert_const k (one_nat _).symm, hs, ht⟩
+
+theorem Represents.poly {u : Val S.X} {y : S.Y} (h : Represents S φ u y) :
+    ev φ u.poly = u.den * y :=
+  (h.eval _ _ _).trans <| (add_zero _).trans <| (congrArg (· * _)
+    ((congrArg₂ (· * ·) (Int.cast_one (R := S.Y)) (map_one φ)).trans (one_mul _))).trans (one_mul _)
+
+theorem f_lit (k : ℕ) : S.f (lit k) = ((k : ℤ) : S.Y) := by
+  refine .trans ?_ ((map_natCast S.f k).trans (Int.cast_natCast k).symm)
+  exact congrArg _ (Nat.rec Nat.cast_zero.symm
+    (fun k _ => Nat.rec Nat.cast_one.symm (fun k _ => rfl) k) k)
+
+theorem is_num (k : ℕ) : Represents S φ (num k) ((k : ℤ) : S.Y) :=
+  is_constant k (flags_sound (fun h => by rw [Nat.eq_of_beq_eq_true h]; exact Int.cast_zero)
+    (fun _ => S.num_nonneg k) (S.num_pos k)) fun _ => f_lit k
+
+variable {u v : Val S.X} {y z : S.Y}
+
+theorem scaled (h : Represents S φ u y) (a d : ℕ) (e : a * u.den = d) (m c r) :
+    ev φ (u.accum m (Int.mul c (Int.ofNat a)) r) = c * φ m * ((d : S.Y) * y) + ev φ r :=
+  (h.eval _ _ _).trans <| congrArg (· + _) <|
+    (congrArg (· * _) ((shifted c (a : ℤ) (φ m)).trans (congrArg _ (Int.cast_natCast _)))).trans
+    ((mul_assoc _ _ _).trans (congrArg _ ((mul_assoc _ _ _).symm.trans
+      (congrArg (· * _) ((Nat.cast_mul _ _).symm.trans (congrArg _ e))))))
+
+theorem zero_nonneg : S.P 0 := Int.cast_zero (R := S.Y) ▸ S.num_nonneg 0
+
+theorem is_add (h : Represents S φ u y) (k : Represents S φ v z) :
+    Represents S φ (add u v) (y + z) where
+  eval _ _ _ := (scaled h v.den _ rfl _ _ _).trans <|
+    (congrArg _ (scaled k u.den _ (Nat.mul_comm _ _) _ _ _)).trans <|
+    (add_assoc _ _ _).symm.trans <| congrArg (· + _) <|
+      (mul_add _ _ _).symm.trans (congrArg _ (mul_add _ _ _).symm)
+  sign := flags_sound
+    (fun i => (congr (congrArg _ (h.sign 0 (andLeft i)))
+      (k.sign 0 (andRight i))).trans (add_zero 0))
+    (fun i => S.nonneg_add (h.sign 1 (andLeft i)) (k.sign 1 (andRight i)))
+    (fun i => S.pos_add (h.sign 2 (andLeft i)) (k.sign 1 (andRight i)))
+  term_eq i := (map_add S.f _ _).trans
+    (congr (congrArg _ (h.term_eq (andLeft i))) (k.term_eq (andRight i)))
+
+theorem weigh (φ : ℕ →* K) (m n : ℕ) (c d : ℤ) :
+    ((c * d : ℤ) : K) * φ (m * n) = c * φ m * (d * φ n) :=
+  (congrArg₂ (· * ·) (Int.cast_mul _ _) (map_mul _ _ _)).trans (mul_mul_mul_comm _ _ _ _)
+
+theorem times_ev (h : Represents S φ u y) (m : ℕ) (c : ℤ) (r p : Poly) :
+    ev φ (List.rec r (fun t _ ih => u.accum (Nat.mul m t.1) (Int.mul c t.2) ih) p) =
+      c * φ m * ev φ p * (u.den * y) + ev φ r := by
+  induction p with
+  | nil => exact (zero_add _).symm.trans (congrArg (· + _) ((zero_mul _).symm.trans
+      (congrArg (· * _) (mul_zero _).symm)))
+  | cons t p ih =>
+    exact (h.eval _ _ _).trans <|
+      (congrArg₂ (· + ·) (congrArg (· * _) (weigh φ _ _ _ _)) ih).trans <|
+      (add_assoc _ _ _).symm.trans <| congrArg (· + _) <|
+        (add_mul _ _ _).symm.trans (congrArg (· * _) (mul_add _ _ _).symm)
+
+theorem is_mul (h : Represents S φ u y) (k : Represents S φ v z) :
+    Represents S φ (mul u v) (y * z) where
+  eval m c r := (times_ev k _ _ _ _).trans <| congrArg (· + _) <|
+    (mul_assoc _ _ _).trans <| congrArg _ <|
+      (congrArg (· * _) h.poly).trans ((mul_mul_mul_comm _ _ _ _).trans
+        (congrArg (· * _) (Nat.cast_mul _ _).symm))
+  sign := by
+    have h0 (i : u.signs 0 = true) : y * z = 0 := (congrArg (· * z) (h.sign 0 i)).trans (zero_mul z)
+    refine flags_sound h0 (fun i => ?_)
+      fun i => S.pos_mul (h.sign 2 (andLeft i)) (k.sign 2 (andRight i))
+    refine (Bool.or_eq_true_iff.1 i).elim (fun i => ?_)
+      (fun i => S.nonneg_mul (h.sign 1 (andLeft i)) (k.sign 1 (andRight i)))
+    exact h0 i ▸ zero_nonneg
+  term_eq i := (map_mul S.f _ _).trans
+    (congr (congrArg _ (h.term_eq (andLeft i))) (k.term_eq (andRight i)))
+
+theorem is_neg (h : Represents S φ u y) : Represents S φ (neg S u) (-y) where
+  eval m c r := (h.eval _ _ _).trans <| congrArg (· + _) <|
+    (congrArg (· * _) ((congrArg (· * _) (Int.cast_neg _)).trans (neg_mul _ _))).trans <|
+    (neg_mul _ _).trans <| (mul_neg _ _).symm.trans <| congrArg _ (mul_neg _ _).symm
+  sign := by
+    have h0 (i : u.signs 0 = true) : -y = 0 := (congrArg _ (h.sign 0 i)).trans neg_zero
+    exact flags_sound h0 (fun i => h0 i ▸ zero_nonneg) Bool.noConfusion
+  term_eq i := (S.map_neg (andLeft i) _).trans (congrArg Neg.neg (h.term_eq (andRight i)))
+
+theorem is_diff (h : Represents S φ u y) (k : Represents S φ v z) :
+    Represents S φ (diff S u v) (z - y) :=
+  (sub_eq_add_neg z y) ▸ is_add k (is_neg h)
+
+theorem is_sub (h : Represents S φ u y) (k : Represents S φ v z) :
+    Represents S φ (sub S u v) (y + -z) :=
+  have l := is_add h (is_neg k)
+  is_relabel l (fun _ => Bool.noConfusion) fun i =>
+    (congrArg S.f (S.sub_eq _ _)).trans (l.term_eq i)
+
+theorem is_predecessor (h : Represents S φ u y) : Represents S φ (predecessor S u) (y + (-1 : ℤ)) :=
+  is_relabel (is_add h (is_constant (-1) (fun _ => Bool.noConfusion) Bool.noConfusion))
+    (fun _ i => by
+    rw [Nat.eq_of_beq_eq_true (andLeft i)]
+    exact S.pred_nonneg (andLeft (andRight i)) (h.sign 2 (andRight (andRight i)))) Bool.noConfusion
+
+theorem is_pow (h : Represents S φ u y) (k : ℕ) : Represents S φ (powVal u k) (y ^ k) := by
+  refine is_relabel ?_ (fun _ i => ?_)
+    fun i => (map_pow S.f _ _).trans (congrArg (· ^ k) (h.term_eq i))
+  · induction k with
+    | zero => exact ((congrArg _ (pow_zero y)).trans (congrArg _ Int.cast_one.symm)).mpr (is_num 1)
+    | succ k ih => exact (congrArg _ (pow_succ y k)).mpr (is_mul ih h)
+  · rw [Nat.eq_of_beq_eq_true (andLeft i)]; exact S.even_pow y k (andRight i)
+
+theorem read_const {p : Poly} (m : ℕ) (h : zero (put 1 (-(m : ℤ)) p) = true) :
+    ev φ p = m := by
+  have t := (ev_put φ _ _ _).symm.trans (ev_zero φ _ h)
+  have e : ((-(m : ℤ) : ℤ) : S.Y) * φ 1 = -m :=
+    (congrArg₂ (· * ·) ((Int.cast_neg _).trans (congrArg _ (Int.cast_natCast _)))
+      (map_one φ)).trans (mul_one _)
+  exact (neg_add_eq_zero.mp ((congrArg (· + _) e.symm).trans t)).symm
+
+theorem is_inv (h : Represents S φ u y) : ∃ z, Represents S φ (inv S u) z := by
+  unfold inv
+  cases i : (S.hasInv && (u.isTerm && (S.canCancel (firstCoeff u.poly) &&
+      zero (put 1 (-(firstCoeff u.poly : ℤ)) u.poly))))
+  · exact ⟨_, is_relabel (is_num 0) (fun _ => Bool.noConfusion) Bool.noConfusion⟩
+  · have j := andRight (andRight i)
+    have e := (congrArg ((u.den : S.Y) * ·) (h.term_eq (andLeft (andRight i)))).trans h.poly.symm
+    have l := S.map_inv (andLeft i) _ _ _ (andLeft j) (e.trans (read_const _ (andRight j)))
+    exact ⟨_, insert_const _ ((Int.cast_natCast _).trans l.symm),
+      fun _ => Bool.noConfusion, fun _ => rfl⟩
+
+theorem is_div (h : Represents S φ u y) (k : Represents S φ v z) :
+    ∃ z, Represents S φ (div S u v) z :=
+  (is_inv k).elim fun _ l => ⟨_, is_relabel (is_mul h l) (fun _ => Bool.noConfusion) fun i =>
+    (congrArg S.f (S.div_eq _ _)).trans ((is_mul h l).term_eq i)⟩
+
+/-! ### Soundness of the stack machine -/
+
+/-- A stack entry is valid when it represents some value. -/
+def Valid (v : Val S.X) : Prop := ∃ y, Represents S φ v y
+
+/-- Looking up an entry may invoke the continuation only with a valid value. -/
+def ValidEnv (e : Env S.X) : Prop :=
+  ∀ i k, (∀ x, Valid (S := S) (φ := φ) x → k x) → e i k
+
+def All {V : Type u} (P : V → Prop) : List V → Prop :=
+  List.rec True fun x _ ih => P x ∧ ih
+
+def Correct (go : Run S.X) : Prop :=
+  ∀ c e s, ValidEnv (S := S) (φ := φ) e → All (Valid (S := S) (φ := φ)) s → go c e s
+
+/-- A sound instruction takes a correct continuation to another correct continuation. -/
+def Sound (A : Run S.X → Run S.X) : Prop :=
+  ∀ go, Correct (S := S) (φ := φ) go → Correct (S := S) (φ := φ) (A go)
+
+theorem pop_ok {V : Type u} {s : List V} {P : V → Prop} {k : V → List V → Prop}
+    (h : All P s) (f : ∀ x s, P x → All P s → k x s) : pop s k := by
+  cases s with
+  | nil => trivial
+  | cons => exact f _ _ h.1 h.2
+
+theorem extend_ok {e : Env S.X} {x : Val S.X} (h : Valid (S := S) (φ := φ) x)
+    (he : ValidEnv (S := S) (φ := φ) e) : ValidEnv (S := S) (φ := φ) (extend x e) :=
+  fun i k f => Nat.rec (f _ h) (fun j _ => he j k f) i
+
+theorem node_sound {A B : Run S.X → Run S.X} (h : Sound (S := S) (φ := φ) A)
+    (k : Sound (S := S) (φ := φ) B) : Sound (S := S) (φ := φ) (node A B) :=
+  fun go i _ e s he hs => pick_ind _ (fun _ => h go i _ e s he hs) (k go i _ e s he hs)
+
+theorem var_ok (d : ℕ) : Sound (S := S) (φ := φ) (getVar d) :=
+  fun _ ih _ _ _ he hs => he _ _ fun _ h => ih _ _ _ he ⟨h, hs⟩
+
+theorem num_ok (k : ℕ) : Sound (S := S) (φ := φ) (pushNum k) :=
+  fun _ ih _ _ _ he hs => ih _ _ _ he ⟨⟨_, is_num _⟩, hs⟩
+
+theorem big_ok : Sound (S := S) (φ := φ) pushBig := fun _ ih _ => num_ok _ _ ih _
+
+theorem unary_ok {op : Val S.X → Val S.X}
+    (f : ∀ {u y}, Represents S φ u y → Valid (S := S) (φ := φ) (op u)) :
+    Sound (S := S) (φ := φ) (unary op) := fun _ ih _ _ _ he hs =>
+  pop_ok hs fun _ _ h t => ih _ _ _ he ⟨h.elim (fun _ p => f p), t⟩
+
+theorem binary_ok {op : Val S.X → Val S.X → Val S.X}
+    (f : ∀ {u v y z}, Represents S φ u y → Represents S φ v z → Valid (S := S) (φ := φ) (op u v)) :
+    Sound (S := S) (φ := φ) (binary op) := fun _ ih _ _ _ he hs =>
+  pop_ok hs fun _ _ b t => pop_ok t fun _ _ a t =>
+    ih _ _ _ he ⟨a.elim (fun _ h => b.elim fun _ k => f h k), t⟩
+
+theorem pow_ok (k : ℕ) : Sound (S := S) (φ := φ) (unary fun x => powVal x k) :=
+  unary_ok fun h => ⟨_, is_pow h k⟩
+
+theorem power_ok : Sound (S := S) (φ := φ) power := fun _ ih _ => pow_ok _ _ ih _
+
+theorem weaken_sign (x : S.Y) : ∀ i, Sign S.P S.R x i → S.P x := by
+  refine threeCases ?_ (fun h => h) (fun _ => S.weaken)
+  exact fun h => (show x = 0 from h) ▸ zero_nonneg
+
+theorem represents_term (h : Valid (S := S) (φ := φ) u) (k : u.isTerm = true) :
+    Represents S φ u (S.f u.term) :=
+  h.elim fun _ p => (p.term_eq k) ▸ p
+
+theorem represents_diff (h : Valid (S := S) (φ := φ) u) (k : Valid (S := S) (φ := φ) v)
+    (t : (u.isTerm && v.isTerm) = true) : Represents S φ (diff S u v) (S.f v.term - S.f u.term) :=
+  is_diff (represents_term h (andLeft t)) (represents_term k (andRight t))
+
+theorem hyp_sound (i : Bool) (k : ℕ) : Sound (S := S) (φ := φ) (assumeRel S i k) := by
+  intro go ih c e s he hs
+  refine pop_ok hs fun _ _ b t => pop_ok t fun _ _ a t => ?_
+  refine pick_ind _ (fun q r => ?_) trivial
+  refine ih _ _ _ (extend_ok
+    ⟨_, is_relabel (represents_diff a b q) (fun j h => ?_) Bool.noConfusion⟩ he) t
+  have r := (S.rel_iff _ _ _ _).1 r
+  exact (Bool.or_eq_true_iff.1 h).elim (fun x => Nat.eq_of_beq_eq_true x ▸ r)
+    fun x => by rw [Nat.eq_of_beq_eq_true x]; exact weaken_sign (S := S) _ k r
+
+theorem vanish (h : Represents S φ u y) (k : (S.canCancel u.den && zero u.poly) = true) :
+    y = 0 := by
+  refine S.cancel u.den (andLeft k) 0 ?_
+  show y * ((u.den : ℤ) : S.Y) = 0
+  exact (congrArg _ (Int.cast_natCast _)).trans ((mul_comm _ _).trans
+    (h.poly.symm.trans (ev_zero φ _ (andRight k))))
+
+theorem checkSign_ok {w z : Val S.X} {y x : S.Y}
+    (hw : Represents S φ w y) (hz : Represents S φ z x) {j c : ℕ}
+    (h : checkSign S w z j c = true) : Sign S.P S.R y j := by
+  have l := is_diff hz (is_mul hw
+      (is_constant (Nat.succ c : ℕ) (s := noSigns) (t := false) (x := z.term)
+    (fun _ => Bool.noConfusion) Bool.noConfusion))
+  have e := vanish l (andRight (andRight h))
+  exact S.cancel _ (andLeft (andRight h)) _ (sub_eq_zero.1 e ▸ hz.sign j (andLeft h))
+
+theorem finish_sound {i : Bool} {k : ℕ} {test : Val S.X → Val S.X → ℕ → Bool}
+    (f : ∀ {u v y z c}, Represents S φ u y → Represents S φ v z →
+      test u v c = true → Sign S.P S.R y k) :
+    Sound (S := S) (φ := φ) (finish S i k test) := by
+  intro go ih c e s he hs
+  refine pop_ok hs fun _ _ b t => pop_ok t fun _ _ a t => pop_ok t fun _ _ z _ => ?_
+  refine pick_ind _ (fun q => (S.rel_iff _ _ _ _).2 ?_) trivial
+  exact z.elim fun _ h => f (represents_diff a b (andLeft q)) h (andRight q)
+
+theorem goal_sound (i : Bool) (k : ℕ) : Sound (S := S) (φ := φ) (goal S i k) :=
+  finish_sound fun a b q => checkSign_ok a b q
+
+theorem drop_one {x : S.Y} (w : S.discrete = true) (h : S.R (x + (1 : ℤ))) : S.P x :=
+  (congrArg S.P ((congrArg (x + ((1 : ℤ) : S.Y) + ·) (Int.cast_neg _)).trans
+    (add_neg_cancel_right _ _))).mp (S.pred_nonneg w h)
+
+theorem discreteGoal_sound (i : Bool) : Sound (S := S) (φ := φ) (discreteGoal S i) := by
+  refine finish_sound fun a b q => ?_
+  exact drop_one (S := S) (andLeft q) (checkSign_ok (is_add a (is_num 1)) b (andRight q))
+
+/-- The proof follows exactly the same branching as the decoder. -/
+theorem tree_sound : Sound (S := S) (φ := φ) (tree S) :=
+  node_sound
+    (var_ok _)
+    (node_sound
+      (node_sound
+        (binary_ok fun a b => ⟨_, is_add a b⟩)
+        (node_sound
+          (node_sound
+            (num_ok _)
+            (node_sound
+              (node_sound (node_sound (discreteGoal_sound _) (goal_sound _ _)) (binary_ok is_div))
+              big_ok))
+          (node_sound
+            (binary_ok fun a b => ⟨_, is_sub a b⟩)
+            (node_sound
+              (node_sound
+                (pow_ok _)
+                (node_sound
+                  (node_sound
+                    power_ok
+                    (node_sound
+                      (node_sound
+                        (hyp_sound _ _)
+                        (node_sound
+                          (unary_ok is_inv)
+                          (node_sound
+                            (node_sound (goal_sound _ _) (discreteGoal_sound _))
+                            (hyp_sound _ _))))
+                      (unary_ok fun a => ⟨_, is_predecessor a⟩)))
+                  (hyp_sound _ _)))
+              (unary_ok fun a => ⟨_, is_neg a⟩)))))
+      (node_sound
+        (binary_ok fun a b => ⟨_, is_mul a b⟩)
+        (node_sound
+          (node_sound (hyp_sound _ _) (node_sound (hyp_sound _ _) (num_ok _)))
+          (node_sound
+            (var_ok _)
+            (node_sound (num_ok _) (node_sound (goal_sound _ _) (goal_sound _ _)))))))
+
+theorem run_sound (n : ℕ) : Correct (S := S) (φ := φ) (run S n) :=
+  Nat.rec (motive := fun n => Correct (S := S) (φ := φ) (run S n))
+    (fun _ _ _ _ _ => trivial) (fun _ ih => tree_sound _ ih) n
+
+/-! ### Interpreting the variables -/
+
+/-- A multiplicative function with prescribed values at the primes. -/
+def evalFactors (g : ℕ → K) (a : ℕ) : K :=
+  Nat.rec 0 (fun b _ => (b.succ.primeFactorsList.map g).prod) a
+
+def extendPrimes (g : ℕ → K) : ℕ →* K where
+  toFun := evalFactors g
+  map_one' := congrArg (fun l => (l.map g).prod) Nat.primeFactorsList_one
+  map_mul' a b := by
+    cases a with
+    | zero => exact (congrArg _ (Nat.zero_mul _)).trans (zero_mul _).symm
+    | succ a =>
+      cases b with
+      | zero => exact (mul_zero _).symm
+      | succ b =>
+        exact ((Nat.perm_primeFactorsList_mul
+          (Nat.succ_ne_zero a) (Nat.succ_ne_zero b)).map g).prod_eq.trans
+          ((congrArg List.prod (List.map_append (f := g))).trans List.prod_append)
+
+theorem extendPrimes_prime (g : ℕ → K) {p : ℕ} (h : p.Prime) : extendPrimes g p = g p := by
+  cases p with
+  | zero => exact False.elim (h.ne_zero rfl)
+  | succ =>
+    exact (congrArg (fun l => (l.map g).prod) (Nat.primeFactorsList_prime h)).trans (mul_one _)
+
+/-- Inverse table with five bits per entry. The chosen primes are distinct modulo 67. -/
+def primeIndex (p : ℕ) : ℕ :=
+  Nat.mod (Nat.shiftRight (nat_lit
+    0x1f0023e80000001e000000774006f19b0017a06400561200000045c00380d6000b5200001d05308012)
+    (Nat.mul (nat_lit 5) (Nat.mod p (nat_lit 67)))) (nat_lit 32)
+
+theorem primes_ok : ∀ i ≤ 31, (primes i).Prime ∧ primeIndex (primes i) = i := by decide
+
+theorem all_of {P : (ℕ → α) → Prop} (n : ℕ) (h : ∀ v, P v) : all n P :=
+  Nat.rec (motive := fun n => ∀ P : (ℕ → α) → Prop, (∀ v, P v) → all n P)
+    (fun _ h => h _) (fun _ ih _ h x => ih _ fun v => h (cons x v)) n P h
+
+theorem env_ok (v : ℕ → S.X) :
+    ValidEnv (S := S) (φ := extendPrimes fun p => S.f (v (primeIndex p))) (env S v) := by
+  intro i k f
+  refine pick_ind _ (fun h => f _ ?_) (f _ ⟨_, is_num 0⟩)
+  have h := primes_ok i (Nat.le_of_ble_eq_true h)
+  refine ⟨S.f (v i), fun m c r => (ev_put _ _ _ _).trans (congrArg (· + _) ?_), fun j t => ?_,
+    fun _ => rfl⟩
+  · let g := fun p => S.f (v (primeIndex p))
+    have q := (extendPrimes_prime g h.1).trans (congrArg (fun j => S.f (v j)) h.2)
+    exact (congrArg _ ((map_mul (extendPrimes g) _ _).trans (congrArg _ q))).trans
+      ((mul_assoc _ _ _).symm.trans (congrArg _ (one_nat _).symm))
+  · exact Nat.eq_of_beq_eq_true (andLeft t) ▸ S.var_nonneg (andRight t) _
+
+variable (S)
+
+/-- Every certificate proves the proposition it decodes to. -/
+theorem sound (c : ℕ) : State S c :=
+  all_of _ fun v => run_sound _ _ _ _ (env_ok v) trivial
+
+end
+
+/-! ### The types of numbers -/
+
+section
+variable {α : Type u} {K : Type u}
+
+abbrev equalityOnly (_ : Bool) (i : ℕ) (a b : α) : Prop := Nat.rec (a = b) (fun _ _ => True) i
+
+/-- The relations: equal, at most, less; and that the opposite of the last two does not hold. -/
+abbrev order [LE α] [LT α] (i : Bool) (k : ℕ) (a b : α) : Prop :=
+  Nat.rec (a = b) (fun k _ =>
+    Nat.rec (pick i (¬b < a) (a ≤ b)) (fun _ _ => pick i (¬b ≤ a) (a < b)) k) k
+
+theorem order_iff [LinearOrder α] [CommRing K] [LinearOrder K] [IsStrictOrderedRing K] (f : α → K)
+    (h : StrictMono f) (i : Bool) (k : ℕ) (a b : α) :
+    order i k a b ↔ Sign (0 ≤ ·) (0 < ·) (f b - f a) k := by
+  revert k
+  refine threeCases ?_ (pick_iff not_lt (h.le_iff_le.symm.trans sub_nonneg.symm) i) (fun _ => ?_)
+  · exact h.injective.eq_iff.symm.trans (eq_comm.trans sub_eq_zero.symm)
+  · exact pick_iff not_le (h.lt_iff_lt.symm.trans sub_pos.symm) i
+
+theorem inv_ok [Field α] [CharZero α] (a : α) (d n : ℕ) (k : Nat.ble 1 n = true) (e : d * a = n) :
+    n * a⁻¹ = d := by
+  have h : (n : α) ≠ 0 := Nat.cast_ne_zero.2 (Nat.ne_of_gt (Nat.le_of_ble_eq_true k))
+  exact (congrArg (· * a⁻¹) e.symm).trans
+    (mul_inv_cancel_right₀ (right_ne_zero_of_mul (ne_of_eq_of_ne e h)) _)
+
+/-- Ordered rings. -/
+abbrev ordered [CommSemiring α] [LinearOrder α] [CommRing K] [LinearOrder K] [IsStrictOrderedRing K]
+    (f : α →+* K) (h : StrictMono f) (subOp divOp : α → α → α) (negOp invOp : α → α)
+    (o r w n : Bool) (pred_nonneg : w = true → ∀ {x : K}, 0 < x → 0 ≤ x + (-1 : ℤ))
+    (var_nonneg : n = true → ∀ a, 0 ≤ f a)
+    (map_neg : o = true → ∀ a, f (negOp a) = -f a) (sub_eq : ∀ a b, subOp a b = a + negOp b)
+    (div_eq : ∀ a b, divOp a b = a * invOp b)
+    (map_inv : r = true → ∀ a (d n : ℕ), Nat.ble 1 n = true → d * f a = n →
+      n * f (invOp a) = d) : Sys.{u} where
+  X := α
+  Y := K
+  f := f
+  P := (0 ≤ ·)
+  R := (0 < ·)
+  subOp := subOp
+  divOp := divOp
+  negOp := negOp
+  invOp := invOp
+  rel := order
+  hasNeg := o
+  hasInv := r
+  canCancel := Nat.ble 1
+  discrete := w
+  nonnegVars := n
+  num_nonneg k := Int.cast_nonneg (Int.natCast_nonneg k)
+  num_pos k h := Int.cast_pos.2 (Int.natCast_pos.2 (Nat.le_of_ble_eq_true h))
+  nonneg_add := add_nonneg
+  pos_add := add_pos_of_pos_of_nonneg
+  nonneg_mul := mul_nonneg
+  pos_mul := mul_pos
+  even_pow y k h := (Nat.even_iff.2 (Nat.eq_of_beq_eq_true h)).pow_nonneg y
+  weaken := le_of_lt
+  pred_nonneg := pred_nonneg
+  var_nonneg := var_nonneg
+  map_neg := map_neg
+  sub_eq := sub_eq
+  div_eq := div_eq
+  map_inv := map_inv
+  cancel m h y := by
+    have t : (0 : K) < (m : ℤ) := Int.cast_pos.2 (Int.natCast_pos.2 (Nat.le_of_ble_eq_true h))
+    exact threeCases (fun l => (mul_eq_zero.1 l).resolve_right t.ne')
+      (fun l => nonneg_of_mul_nonneg_left l t) (fun _ l => pos_of_mul_pos_left l t.le)
+  rel_iff := order_iff f h
+
+/-- Ordered fields. -/
+abbrev field (α : Type u) [Field α] [LinearOrder α] [IsStrictOrderedRing α] : Sys.{u} :=
+  ordered (RingHom.id α) strictMono_id (· - ·) (· / ·) (- ·) (·⁻¹) true true false false
+    Bool.noConfusion Bool.noConfusion (fun _ _ => rfl) sub_eq_add_neg div_eq_mul_inv fun _ => inv_ok
+
+abbrev int' : Sys.{0} :=
+  ordered (RingHom.id ℤ) strictMono_id (· - ·) (· * ·) (- ·) id true false true false
+    (fun _ _ => Int.sub_nonneg.2) Bool.noConfusion (fun _ _ => rfl) sub_eq_add_neg
+    (fun _ _ => rfl) Bool.noConfusion
+
+abbrev nat' : Sys.{0} :=
+  ordered (Nat.castRingHom ℤ) (fun _ _ => Int.ofNat_lt.2) (· + ·) (· * ·) id id
+    false false true true
+    (fun _ _ => Int.sub_nonneg.2) (fun _ => Int.natCast_nonneg) Bool.noConfusion
+    (fun _ _ => rfl) (fun _ _ => rfl) Bool.noConfusion
+
+/-- In a ring without an order the two order predicates carry no information. -/
+abbrev plain [CommRing α] (divOp : α → α → α) (invOp : α → α) (r : Bool)
+    (q : ℕ → Bool) (cancel : ∀ m : ℕ, q m = true → ∀ y : α, y * (m : ℤ) = 0 → y = 0)
+    (div_eq : ∀ a b, divOp a b = a * invOp b)
+    (map_inv : r = true → ∀ (a : α) (d n : ℕ), q n = true → d * a = n → n * invOp a = d) :
+    Sys.{u} where
+  X := α
+  Y := α
+  f := RingHom.id α
+  P _ := True
+  R _ := True
+  subOp := (· - ·)
+  divOp := divOp
+  negOp := (- ·)
+  invOp := invOp
+  rel := equalityOnly
+  hasNeg := true
+  hasInv := r
+  canCancel := q
+  discrete := true
+  nonnegVars := true
+  cancel m h y := threeCases (cancel m h y) (fun _ => trivial) (fun _ _ => trivial)
+  num_nonneg _ := trivial
+  num_pos _ _ := trivial
+  nonneg_add _ _ := trivial
+  pos_add _ _ := trivial
+  nonneg_mul _ _ := trivial
+  pos_mul _ _ := trivial
+  even_pow _ _ _ := trivial
+  weaken _ := trivial
+  pred_nonneg _ _ _ := trivial
+  var_nonneg _ _ := trivial
+  map_neg _ _ := rfl
+  sub_eq := sub_eq_add_neg
+  div_eq := div_eq
+  map_inv := map_inv
+  rel_iff _ := by
+    refine threeCases (fun a b => ?_) (fun _ _ => Iff.rfl) (fun _ _ _ => Iff.rfl)
+    exact eq_comm.trans sub_eq_zero.symm
+
+/-! ### Entry points -/
+
+theorem real (c : ℕ) : State (field ℝ) c := sound _ c
+theorem rat (c : ℕ) : State (field ℚ) c := sound _ c
+theorem int (c : ℕ) : State int' c := sound _ c
+theorem nat (c : ℕ) : State nat' c := sound _ c
+
+theorem cfield (α : Type u) [Field α] [CharZero α] (c : ℕ) :
+    State (plain (α := α) (· / ·) (·⁻¹) true (Nat.ble 1)
+      (fun m h _ l => (mul_eq_zero.1 l).resolve_right
+        (Int.cast_natCast (R := α) m ▸ Nat.cast_ne_zero.2 fun h => by subst h; cases h))
+      div_eq_mul_inv fun _ => inv_ok) c := sound _ c
+
+theorem ring (α : Type u) [CommRing α] (c : ℕ) :
+    State (plain (α := α) (· * ·) id false (Nat.beq 1)
+      (fun m h y l => by
+        rw [← Nat.eq_of_beq_eq_true h] at l
+        exact ((congrArg _ Int.cast_one).trans (mul_one y)).symm.trans l)
+      (fun _ _ => rfl) Bool.noConfusion) c := sound _ c
+
+/-! ### Auxiliary simplifications -/
+
+theorem mul_inv_mul {α : Type u} [GroupWithZero α] (a : α) : a * a⁻¹ * a = a :=
+  mul_inv_mul_cancel a
+
+theorem inv_mul_inv {α : Type u} [GroupWithZero α] (a : α) : a⁻¹ * a * a⁻¹ = a⁻¹ :=
+  (congrArg (fun x => a⁻¹ * x * a⁻¹) (inv_inv a).symm).trans (mul_inv_mul_cancel _)
+
+theorem ite_cases {α : Type u} (c : Prop) [Decidable c] (a b : α) :
+    c ∧ ite c a b = a ∨ ¬c ∧ ite c a b = b :=
+  (Classical.em c).imp (fun h => ⟨h, ite_eq_left h⟩) (fun h => ⟨h, ite_eq_right h⟩)
+
+end
+end
 end ShortFLT.Arith

@@ -5,7 +5,6 @@ import OAI.Part2
 import OAI.Part3
 import OAI.Part4
 import OAI.Part5
-import OAI.Part6
 
 /-!
 # The final form of the proof
@@ -427,7 +426,7 @@ open Lean.Elab.Command in
 elab "replay_proof " dest:ident " from " src:ident : command => do
   let f ← resolveGlobalConstNoOverload src
   let n := (← getCurrNamespace) ++ dest.getId
-  let text := (String.join [part1, part2, part3, part4, part5, part6]).toUTF8
+  let text := (String.join [part1, part2, part3, part4, part5]).toUTF8
   let text := ByteArray.mk (text.data.filter (· != 10))
   liftCoreM <| replay f n text table header
 
