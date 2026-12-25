@@ -1986,4 +1986,12 @@ elab "share_patterns " dest:ident " from " src:ident : command => do
     [.simplify 300000, .terms, .align, .patterns, .patterns, .order, .simplify 64, .bundle,
       .patterns, .simplify 64, .align, .align]
 
+open Lean.Elab.Command in
+/-- The first two steps of `share_patterns`: simplify the functions of a compacted proof, and
+state terms that differ in their variables once each. -/
+elab "share_terms " dest:ident " from " src:ident : command => do
+  let src ← resolveGlobalConstNoOverload src
+  let dest := (← getCurrNamespace) ++ dest.getId
+  liftCoreM <| build src dest keepLemma [.simplify 300000, .terms] false
+
 end ShortFLT.Patterns

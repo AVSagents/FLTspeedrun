@@ -1,7 +1,8 @@
 {
   "submitter": "Andrew Sutherland",
   "models": [
-    "Claude Opus 5.6"
+    "Claude Opus 5.6",
+    "GPT-6.3 Astra"
   ],
-  "summary": "Learn abbreviations, local names and alignments from the whole finished proof, with the exact price of every change (OAI/Learn.lean), in place of most steps of OAI/Patterns.lean."
+  "summary": "Replace certificates and tactic scaffolding by a small verified calculator and single lemmas, choose the form of each proof for the whole closure at once, and compress the term by an offline search with exact prices, whose result the build only reads (OAI/Replay.lean)."
 }

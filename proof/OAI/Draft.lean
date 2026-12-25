@@ -7,7 +7,7 @@ import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchFinish
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseA
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBOutput
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
-import OAI.Learn
+import OAI.Patterns
 import OAI.Proofs
 
 /-!
