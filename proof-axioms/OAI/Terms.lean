@@ -1,6 +1,7 @@
 import Lean.Elab.Command
 import Lean.Meta.InferType
 import OAI.Found
+import OAI.Groups
 
 /-!
 # Sharing whole terms
@@ -270,7 +271,15 @@ def assign (x : Nat) (n : Node) : IO Unit := do
     let (a, b, c) := kids old
     dec g a; dec g b; dec g c
 
-/-- The same, so that it can be undone. -/
+/-- Undo `assign`, where `x` had the contents `old` and the table had the entry `found` for them.
+Equal nodes can exist, so this may have been another node or none at all. -/
+def restore (x : Nat) (old : Node) (found : Option Nat) : IO Unit := do
+  assign g x old
+  g.find.modify fun t => match found with
+    | some y => t.insert old.key y
+    | none => t.erase old.key
+
+/-- The same as `assign`, so that it can be undone with others. -/
 def replace (x : Nat) (n : Node) : IO Unit := do
   let old ← node g x
   g.log.modify (·.push (x, old))
@@ -535,14 +544,15 @@ def unfold (roots : Array Nat) (limit : Nat) (decisions : Decisions) : IO Unit :
     for (x, args) in calls do
       if args.size != k || (← refs g x) == 0 then continue
       -- Another call can be inside this one, but its new form is equal.
-      old := old.push (x, ← node g x)
+      let n ← node g x
+      old := old.push (x, n, ← look g.find n.key)
       assign g x (← node g (← subst g body args))
       -- In the end we save at most the bytes of the function.
       if 64 * (← g.total.get) > 64 * before + own[f]! then break
     let good := (← g.total.get) < before
     decisions.tell good
     unless good do
-      for (x, n) in old.reverse do assign g x n
+      for (x, n, found) in old.reverse do restore g x n found
       forget g mark
   merge g roots
 
@@ -555,12 +565,13 @@ def simplify (roots : Array Nat) (limit : Nat) (decisions : Decisions) : IO Unit
     let mark ← count g.nodes
     let y ← make
     let old ← node g x
+    let found ← look g.find old.key
     let before ← g.total.get
     assign g x (← node g y)
     let good := (← g.total.get) < before
     decisions.tell good
     unless good do
-      assign g x old
+      restore g x old found
       forget g mark
   unfold g roots limit decisions
   g.log.set #[]
@@ -799,12 +810,25 @@ numbers as an additive monoid or as a ring. Such terms agree by computation. Her
 them become the one which is used most. A term with variables is treated as a closed
 function of these. -/
 
+/-- The declaration of which `OAI.World` has made the copy `n`: what follows `w`, up to `@`. -/
+def original (n : Name) : Name :=
+  let parts := (n.components.dropWhile (· != `w)).drop 1
+  (parts.takeWhile (· != .mkSimple "@")).foldl (· ++ ·) .anonymous
+
 /-- Whether a constant is an instance or the projection to one, after all its arguments. -/
 partial def isInstance (env : Environment) : Expr → Bool
   | .forallE _ _ b _ => isInstance env b
   | t => match t.getAppFn with
-    | .const n _ => isClass env n
+    | .const n _ => isClass env n || isClass env (original n)
     | _ => false
+
+/-- Whether the field `i` of the structure `s` is an instance. -/
+def isInstanceField (env : Environment) (s : Name) (i : Nat) : Bool := Id.run do
+  let some (.inductInfo a) := env.find? s | return false
+  let some c := env.find? a.ctors.head! | return false
+  let mut t := c.type
+  for _ in [0:a.numParams + i] do t := t.bindingBody!
+  return isInstance env t.bindingDomain!
 
 /-- The types of the free variables of a term of the given type, as far as the types of the
 constants tell, with holes for the other variables. -/
@@ -824,6 +848,7 @@ partial def varTypes (env : Environment) (e type : Expr) (r : Array (Option Expr
       r ← varTypes env a d r
       t := b.instantiate1 a
     return r
+  | .proj _ _ b => if b.getAppFn.isConst || b.isProj then varTypes env b type r else none
   | _ => none
 
 open Meta in
@@ -845,12 +870,12 @@ def Meta.closed (e : Expr) : MetaM (Option (Expr × Expr × Array Nat)) := do
       withLocalDeclD `x type fun x => go i (values.set! i x) (fvars.push x) (vars.push i)
   go types.size (Array.replicate types.size hole) #[] #[]
 
-/-- Choose one instance for each type. Returns the new node for each node. An
+/-- Choose one instance for each type. Returns pairs of nodes and what takes their place. An
 instance which cites declarations of the project can be used only after them, so we need
 the position of each declaration, or 0 outside of the project, and that of the first one
 with a given node, or 0 if we do not know this. -/
 def oneInstance (place : Name → Nat) (origin roots : Array Nat)
-    (closed : Expr → IO (Option (Expr × Expr × Array Nat))) : IO (Array Nat) := do
+    (closed : Expr → IO (Option (Expr × Expr × Array Nat))) : IO (Array (Nat × Nat)) := do
   let size ← count g.nodes
   -- A node comes after its parts.
   let order ← ordered g roots
@@ -866,6 +891,11 @@ def oneInstance (place : Name → Nat) (origin roots : Array Nat)
     | .app =>
       if inst[n.a]! then inst := inst.set! x true
       if inst[n.b]! then uses := uses.modify n.b (· + 1)
+    | .proj =>
+      if inst[n.a]! then
+        uses := uses.modify n.a (· + 1)
+        if let .proj s i _ := (← at! g.atoms n.b) then
+          if isInstanceField g.env s i then inst := inst.set! x true
     | _ =>
       let (a, b, c) := kids n
       for y in [a, b, c] do
@@ -891,7 +921,7 @@ def oneInstance (place : Name → Nat) (origin roots : Array Nat)
     sorted := sorted.insert type <|
       fs.map fun (f, _) => (f, f.getUsedConstants.filter (place · > 0))
   let mut agree : Std.HashMap (Expr × Expr) Bool := {}
-  let mut new := Array.range size
+  let mut pairs := #[]
   for (x, f, vars) in terms do
     let some fs := sorted[types[f]!]? | continue
     let known := f.getUsedConstants
@@ -903,19 +933,89 @@ def oneInstance (place : Name → Nat) (origin roots : Array Nat)
         | none => g.same f e
       agree := agree.insert (e, f) same
       if same then
-        new := new.set! x (← ofExpr g (e.beta (vars.map .bvar)))
+        pairs := pairs.push (x, ← ofExpr g (e.beta (vars.map .bvar)))
         break
-  for x in order do
-    if new[x]! != x then continue
-    let n ← node g x
-    if n.kind == .var || n.kind == .atom then continue
-    let (a, b, c) := kids n
-    let a' := new[a]!
-    let b' := if n.kind == .proj then n.b else new[b]!
-    let c' := new[c]!
-    if a' != a || b' != b && n.kind != .proj || c' != c then
-      new := new.set! x (← make g { n with a := a', b := b', c := c' })
-  return new
+  return pairs
+
+/-! ### Changes that a search has found
+
+A round of changes has new nodes, and pairs of nodes where the second one takes the place of the
+first. It is written down with six bits in each letter. A wrong record gives terms that do not fit
+together, which the kernels would find, never a wrong proof. -/
+
+/-- The last bits of a number as `n` letters. -/
+def letters (k n : Nat) : String := String.ofList <|
+  (List.range n).reverse.map fun i => Char.ofNat (k / 64 ^ i % 64 + 40)
+
+/-- The number in the `n` letters from position `i` on. -/
+def number (s : ByteArray) (i n : Nat) : Nat := Id.run do
+  let mut k := 0
+  for j in [i:i + n] do k := k * 64 + (s[j]!.toNat - 40)
+  return k
+
+def letterOf : Kind → Nat
+  | .var => 0 | .atom => 1 | .app => 2 | .lam => 3 | .pi => 4 | .letE => 5 | .proj => 6
+
+/-- Write a node. The function of an application is mostly the node before. -/
+def writeNode (x : Nat) (n : Node) : String :=
+  if n.kind == .app && n.a + 1 == x then letters 7 1 ++ letters n.b 4 else
+  letters (letterOf n.kind) 1 ++ letters n.a 4 ++
+    (if n.kind == .var || n.kind == .atom then "" else letters n.b 4) ++
+    (if n.kind == .letE then letters n.c 4 else "")
+
+/-- Make the nodes that are written down. -/
+def readNodes (text : String) : IO Unit := do
+  let s := text.toUTF8
+  let mut i := 0
+  while i < s.size do
+    let a := number s (i + 1) 4
+    let b := number s (i + 5) 4
+    let (n, l) : Node × Nat := match number s i 1 with
+      | 0 => ({ kind := .var, a }, 5)
+      | 1 => ({ kind := .atom, a }, 5)
+      | 2 => ({ kind := .app, a, b }, 9)
+      | 3 => ({ kind := .lam, a, b }, 9)
+      | 4 => ({ kind := .pi, a, b }, 9)
+      | 5 => ({ kind := .letE, a, b, c := number s (i + 9) 4 }, 13)
+      | 6 => ({ kind := .proj, a, b }, 9)
+      | _ => ({ kind := .app, a := (default : Nat), b := a }, 5)
+    let n ← if number s i 1 == 7 then pure { n with a := (← count g.nodes) - 1 } else pure n
+    discard <| make g n
+    i := i + l
+
+def readPairs (text : String) : Std.HashMap Nat Nat := Id.run do
+  let s := text.toUTF8
+  let mut m := {}
+  for i in [0:s.size / 8] do m := m.insert (number s (8 * i) 4) (number s (8 * i + 4) 4)
+  return m
+
+/-- Make the numbers that are written down. -/
+def readLiterals (text : String) : IO Unit := do
+  let s := text.toUTF8
+  let mut i := 0
+  while i < s.size do
+    let n := number s i 2
+    discard <| atom g (.lit (.natVal (number s (i + 2) n)))
+    i := i + 2 + n
+
+/-- The term where every node that has a partner in `pairs` gives way to it. With `deep`, the
+partner has other such nodes in it. -/
+partial def exchange (pairs : Std.HashMap Nat Nat) (deep : Bool) (memo : IO.Ref (Array Nat))
+    (x : Nat) : IO Nat := do
+  if x == 0 then return 0
+  let y ← at! memo x
+  if y != 0 then return y
+  let z := pairs.getD x x
+  if z != x && !deep then return z
+  let n ← node g z
+  let (a, b, c) := kids n
+  let a' ← exchange pairs deep memo a
+  let b' ← exchange pairs deep memo b
+  let c' ← exchange pairs deep memo c
+  let y ← if a' == a && b' == b && c' == c then pure z
+    else make g { n with a := a', b := if n.kind == .proj then n.b else b', c := c' }
+  memo.modify (·.set! x y)
+  return y
 
 /-! ### The command -/
 
@@ -930,80 +1030,379 @@ def readBits (s : String) : ByteArray := Id.run do
     for j in [0:6] do a := a.push (((c - 40) >>> (5 - j).toUInt8) &&& 1)
   return a
 
-/-- State the theorem `src` and everything that it needs again under `dest`, in shorter terms.
-The statement of `src` itself does not change. With `known`, the answers of an earlier search,
-there is no search. Returns the answers. -/
-def shareTermsOf (src dest : Name) (known : Option String) : CoreM String := do
+/-- The functions that carry out calculations. When a kernel compares the statement of a calculation
+with something else, it should unfold these functions first. So their height is larger. -/
+def isEngine (n : Name) : Bool :=
+  ["ShortFLT.Arith.", "ShortFLT.Cc."].any fun s => ((toString n).splitOn s).length > 1
+
+/-- The functions that turn a number into a statement. For a kernel they are abbreviations: it
+unfolds them always, and never compares the arguments of two calls. These can differ in everything
+although the statements agree, for example when two proofs of the same fact come from different
+calculations, and then the kernel would go astray. -/
+def readers : List Name := [
+  `Arith.next, `Arith.term, `Arith.nth, `Cc.at_, `Cc.Ty.byP, `Cc.Ty.den, `Cc.Tab.fn, `Cc.ev,
+  `Cc.V.of, `Cc.V.as, `Cc.V.ap, `Cc.V.pr, `Cc.V.eq, `Cc.V.con, `Cc.V.claim, `Cc.app, `Cc.conn,
+  `Cc.Fact.holds, `Cc.Tab.St, `Cc.Tab.Says, `Cc.allT, `Cc.allV, `Cc.allX]
+
+/-- The hints for the kernels in the definition of `n`. -/
+def hintsFor (n : Name) (h : ReducibilityHints) : ReducibilityHints :=
+  let parts := n.components.takeWhile (· != .mkSimple "@")
+  if readers.any fun r => (`ShortFLT ++ r).components.isSuffixOf parts then .abbrev else
+  match h with
+  | .regular k => .regular (if isEngine n then k + 10000 else k)
+  | h => h
+
+/-- The declarations of a proof with their nodes. -/
+structure Proof where
+  g : Graph
+  /-- The declarations in the order of their dependencies. -/
+  order : Array ConstantInfo
+  old : Store
+  /-- The new names. All other declarations stay as they are. -/
+  named : NameMap Name
+  /-- The nodes of the statements and values. -/
+  types : NameMap Nat := {}
+  values : NameMap Nat := {}
+  /-- What the calculations need themselves. No calculation can be in there. -/
+  before : Store := {}
+
+/-- Read the theorem `src` and what it needs. The declarations below `first` come before all
+others. -/
+def loadProof (src dest : Name) (first : List Name) : CoreM Proof := do
   let env ← getEnv
   let core ← read
   let state ← get
   -- Use little time on a comparison. An instance is not worth more.
-  let run {α : Type} (x : MetaM α) : IO (Option α) := do
+  let same (s t : Expr) : IO Bool := do
     try
       let ctx := { core with maxHeartbeats := 1000000, initHeartbeats := ← IO.getNumHeartbeats }
-      return some (← x.run'.toIO' ctx state)
-    catch _ => return none
-  let same (s t : Expr) := return (← run (Meta.isDefEq s t)) == some true
+      return ← (Meta.isDefEq s t).run'.toIO' ctx state
+    catch _ => return false
   let some (.thmInfo _) := env.find? src | throwError "expected a theorem"
-  let old := reach env src
-  let { sorted, fixed, .. } := arrangeAll old src
-  -- The declarations of the previous stage in the order of their dependencies.
+  let mut old : Store := {}
+  let mut sorted := #[]
+  let mut fixed : NameSet := {}
+  for r in first ++ [src] do
+    let new := reach env r
+    let o := arrangeAll new r
+    for n in o.sorted do unless old.contains n do sorted := sorted.push n
+    for (n, c) in new do old := old.insert n c
+    fixed := fixed ++ o.fixed
   let order := sorted.filterMap (old[·]?)
   let fresh (n : Name) := if n == src then dest else dest ++ n
-  let mut names : NameMap Name := {}
+  let mut named : NameMap Name := {}
   for c in order do
     unless fixed.contains c.name || c matches .ctorInfo _ | .recInfo _ do
-      names := names.insert c.name (fresh c.name)
+      named := named.insert c.name (fresh c.name)
       if let .inductInfo a := c then
-        for k in (c.name ++ `rec) :: a.ctors do names := names.insert k (fresh k)
-  let named := names
-  let own (n : Name) := named.contains n
+        for k in (c.name ++ `rec) :: a.ctors do named := named.insert k (fresh k)
   let g : Graph := {
     nodes := ← IO.mkRef #[default], refs := ← IO.mkRef #[0], range := ← IO.mkRef #[0]
     free := ← IO.mkRef #[0], find := ← IO.mkRef {}, atoms := ← IO.mkRef #[]
     atomIds := ← IO.mkRef {}, total := ← IO.mkRef 0, log := ← IO.mkRef #[]
     terms := ← IO.mkRef {}, keep := ← IO.mkRef #[true], env, same, exprs := ← IO.mkRef {} }
-  -- The nodes of the statements and values. The position of a declaration is also that
-  -- of all nodes which occur there first.
   let mut types : NameMap Nat := {}
   let mut values : NameMap Nat := {}
-  let mut places : NameMap Nat := {}
-  let mut last := 0
-  let mut origin := #[0]
-  for c in order do
-    last := last + 1
-    let place := last
-    places := places.insert c.name place
-    if let .inductInfo a := c then
-      for k in (c.name ++ `rec) :: a.ctors do places := places.insert k place
+  -- The terms of the proof itself get the first numbers, so that these do not depend on `first`.
+  let main := reach env src
+  for c in order.filter (main.contains ·.name) ++ order.filter (!main.contains ·.name) do
     types := types.insert c.name (← ofExpr g c.type)
     if let .inductInfo a := c then
       for k in a.ctors do types := types.insert k (← ofExpr g old[k]!.type)
     else if let some v := c.value? (allowOpaque := true) then
       values := values.insert c.name (← ofExpr g v)
-    origin := origin ++ Array.replicate ((← count g.nodes) - origin.size) place
-  let place (n : Name) := if own n then places.getD n (last + 1) else 0
-  -- With the same form for the parts of instances, more of these agree in a second round.
-  for _ in [0:2] do
-    let roots := types.valuesArray ++ values.valuesArray
-    let new ← oneInstance g place origin roots fun e => return (← run (Meta.closed e)).join
-    types := types.foldl (init := types) fun r n x =>
-      if n == src || !own n then r else r.insert n new[x]!
-    values := values.foldl (init := values) fun r n x =>
-      if own n then r.insert n new[x]! else r
-    -- A form which was chosen brings its parts to earlier declarations.
-    origin := Array.replicate (← count g.nodes) 0
-    for c in order do
-      let mut todo := #[c.name]
-      if let .inductInfo a := c then todo := todo ++ a.ctors
-      let mut nodes := (todo.filterMap types.find?) ++ (values.find? c.name).toArray
-      while h : nodes.size > 0 do
-        let x := nodes[nodes.size - 1]
-        nodes := nodes.pop
-        if x != 0 && origin[x]! == 0 then
-          origin := origin.set! x (places.getD c.name 0)
-          let (a, b, c) := kids (← node g x)
-          nodes := ((nodes.push a).push b).push c
+  let before := (first.filter isEngine).foldl (init := {}) fun s r =>
+    (reach env r).fold (fun s n c => s.insert n c) s
+  return { g, order, old, named, types, values, before }
+
+/-- Definitions that the kernels compare often. They would carry out calculations in them each
+time. -/
+def noCalculation : List Name := [(`w.Algebra.toModule).str "@" |>.num 0 |>.num 0]
+
+/-- Write other terms for the nodes in `pairs`. The statement of `src` stays. With `calcs`, so do
+the other statements and the declarations that cannot have calculations. -/
+def Proof.change (p : Proof) (src : Name) (pairs : Std.HashMap Nat Nat) (deep : Bool)
+    (calcs := false) : IO Proof := do
+  let memo ← IO.mkRef (Array.replicate (← count p.g.nodes) 0)
+  let mut types := p.types
+  let mut values := p.values
+  for (n, x) in p.types do
+    if n != src && p.named.contains n && !calcs then
+      types := types.insert n (← exchange p.g pairs deep memo x)
+  for (n, x) in p.values do
+    if p.named.contains n && !(calcs && (p.before.contains n || noCalculation.contains n)) then
+      values := values.insert n (← exchange p.g pairs deep memo x)
+  return { p with types, values }
+
+/-! ### Fields that nothing looks at
+
+A class has more fields than the proof needs. Here a structure loses the fields that no projection
+and no recursor reads, and its instances lose the proofs of these fields. -/
+
+/-- A constructor with its structure and the numbers of parameters and fields. -/
+structure Shape where
+  owner : Name
+  params : Nat
+  fields : Nat
+  deriving Inhabited
+
+/-- What is known about the use of the fields so far. A field is given by the constructor and its
+position. -/
+structure Uses where
+  seen : IO.Ref (Array Bool)
+  decls : IO.Ref NameSet
+  live : IO.Ref (Std.HashSet (Name × Nat))
+  /-- Arguments that count as soon as the field does. -/
+  wait : IO.Ref (Std.HashMap (Name × Nat) (Array Nat))
+  /-- The terms, declarations and fields that are still to be followed. -/
+  todo : IO.Ref (Array Nat)
+  names : IO.Ref (Array Name)
+  fields : IO.Ref (Array (Name × Nat))
+
+/-- Take the last entry of a list. -/
+def pop? {α : Type} (r : IO.Ref (Array α)) : IO (Option α) := r.modifyGet fun a => (a.back?, a.pop)
+
+/-- Take away the fields that the proof of `src` never uses, and what only they need. The
+declarations in `more` stay. -/
+def Proof.trim (p : Proof) (src : Name) (more : List Name) : IO Proof := do
+  let g := p.g
+  let mut shapes : NameMap Shape := {}
+  let mut ctorOf : NameMap Name := {}
+  let mut recOf : NameMap Name := {}
+  for c in p.order do
+    if let .inductInfo a := c then
+      recOf := recOf.insert (c.name ++ `rec) c.name
+      if let [k] := a.ctors then
+        if let some (.ctorInfo i) := p.old[k]? then
+          if p.named.contains c.name && a.numIndices == 0 && !isEngine c.name then
+            shapes := shapes.insert k ⟨c.name, i.numParams, i.numFields⟩
+            ctorOf := ctorOf.insert c.name k
+  -- For each application of such a constructor, which one it is and the number of arguments.
+  let n ← count g.nodes
+  let mut heads : Array (Name × Nat) := Array.replicate n (.anonymous, 0)
+  for x in [1:n] do
+    let m ← node g x
+    match m.kind with
+    | .atom => if let .const c _ := (← at! g.atoms m.a) then
+        if shapes.contains c then heads := heads.set! x (c, 0)
+    | .app =>
+      let (c, k) := heads[m.a]!
+      if c != .anonymous then heads := heads.set! x (c, k + 1)
+    | _ => pure ()
+  -- The binder types of a constructor.
+  let mut binders : NameMap (Array Nat × Nat) := {}
+  for (k, s) in shapes do
+    let mut ts := #[]
+    let mut x := (p.types.find? k).get!
+    for _ in [0:s.params + s.fields] do
+      let m ← node g x
+      ts := ts.push m.a
+      x := m.b
+    binders := binders.insert k (ts, x)
+  let u : Uses := {
+    seen := ← IO.mkRef (Array.replicate n false), decls := ← IO.mkRef {}, live := ← IO.mkRef {}
+    wait := ← IO.mkRef {}, todo := ← IO.mkRef #[], names := ← IO.mkRef (src :: more).toArray
+    fields := ← IO.mkRef #[] }
+  let shapeOf (c : Name) : Shape := (shapes.find? c).getD default
+  -- A term that is not the function of an application: missing fields count.
+  let whole (x : Nat) : IO Unit := do
+    let (c, k) := heads[x]!
+    if c != .anonymous then
+      let s := shapeOf c
+      for i in [max k s.params:s.params + s.fields] do u.fields.modify (·.push (c, i - s.params))
+    u.todo.modify (·.push x)
+  while true do
+    if let some x ← pop? u.todo then
+      if x == 0 || (← at! u.seen x) then continue
+      u.seen.modify (·.set! x true)
+      let m ← node g x
+      match m.kind with
+      | .var => pure ()
+      | .atom => if let .const c _ := (← at! g.atoms m.a) then u.names.modify (·.push c)
+      | .app =>
+        u.todo.modify (·.push m.a)
+        let (c, k) := heads[m.a]!
+        let s := shapeOf c
+        if c != .anonymous && k ≥ s.params && !(← u.live.get).contains (c, k - s.params) then
+          u.wait.modify (·.alter (c, k - s.params) fun a => some ((a.getD #[]).push m.b))
+        else whole m.b
+      | .proj =>
+        whole m.a
+        if let .proj s i _ := (← at! g.atoms m.b) then
+          u.names.modify (·.push s)
+          if let some k := ctorOf.find? s then u.fields.modify (·.push (k, i))
+      | _ => whole m.a; whole m.b; whole m.c
+    else if let some f ← pop? u.fields then
+      if (← u.live.get).contains f then continue
+      u.live.modify (·.insert f)
+      for x in ((← u.wait.get)[f]?).getD #[] do whole x
+      -- The type of the field, and the fields in it.
+      let t := (binders.find? f.1).get!.1[(shapeOf f.1).params + f.2]!
+      whole t
+      let used ← IO.mkRef #[]
+      discard <| mapVars g (fun i d => do used.modify (·.push i); var g (i + d)) t
+      for i in ← used.get do if i < f.2 then u.fields.modify (·.push (f.1, f.2 - 1 - i))
+    else if let some c ← pop? u.names then
+      if (← u.decls.get).contains c then continue
+      u.decls.modify (·.insert c)
+      if let some a := recOf.find? c then
+        u.names.modify (·.push a)
+        if let some k := ctorOf.find? a then
+          for i in [0:(shapeOf k).fields] do u.fields.modify (·.push (k, i))
+      let some i := p.old[c]? | continue
+      match i with
+      | .inductInfo a =>
+        u.names.modify (· ++ a.ctors ++ a.all)
+        whole ((p.types.find? c).getD 0)
+      | .ctorInfo a =>
+        u.names.modify (·.push a.induct)
+        match binders.find? c with
+        | none => whole ((p.types.find? c).getD 0)
+        | some (ts, r) =>
+          for t in ts.extract 0 a.numParams do whole t
+          whole r
+      | _ =>
+        whole ((p.types.find? c).getD 0)
+        whole ((p.values.find? c).getD 0)
+    else break
+  let live ← u.live.get
+  let decls ← u.decls.get
+  let seen ← u.seen.get
+  -- The terms without these fields.
+  let gone (c : Name) (i : Nat) : Bool := !live.contains (c, i)
+  let mut new : Array Nat := Array.replicate n 0
+  for x in [1:n] do
+    unless seen[x]! do continue
+    let m ← node g x
+    let a := new[m.a]!
+    let y ← match m.kind with
+      | .var | .atom => pure x
+      | .app =>
+        let (c, k) := heads[m.a]!
+        let s := shapeOf c
+        if c != .anonymous && k ≥ s.params && gone c (k - s.params) then pure a
+        else app g a new[m.b]!
+      | .proj =>
+        let .proj s i e := (← at! g.atoms m.b) | throw <| IO.userError "projection expected"
+        let i := match ctorOf.find? s with
+          | some k => i - ((List.range i).filter (gone k)).length
+          | none => i
+        let l ← node g (← atom g (.proj s i e))
+        make g { m with a, b := l.a }
+      | .letE => make g { m with a, b := new[m.b]!, c := new[m.c]! }
+      | _ => make g { m with a, b := new[m.b]! }
+    new := new.set! x y
+  let mut types : NameMap Nat := {}
+  let mut values : NameMap Nat := {}
+  for (c, x) in p.types do
+    unless decls.contains c do continue
+    match binders.find? c, shapes.find? c with
+    | some (ts, r), some s =>
+      let mut y := new[r]!
+      for i in (List.range ts.size).reverse do
+        if i ≥ s.params && gone c (i - s.params) then
+          y ← mapVars g (fun i d => if i == 0 then throw <| IO.userError s!"field of {c} in use"
+            else var g (i - 1 + d)) y
+        else y ← make g { kind := .pi, a := new[ts[i]!]!, b := y }
+      types := types.insert c y
+    | _, _ => types := types.insert c new[x]!
+  for (c, x) in p.values do if decls.contains c then values := values.insert c new[x]!
+  return { p with types, values, order := p.order.filter fun c => decls.contains c.name }
+
+/-- The tables of `OAI.Congruence`: the types and entries of the empty tables, and then a list of
+types and tables that extend each other. -/
+def tableDefs : Array (Name × Expr) :=
+  let types := mkApp (mkConst ``List [1]) (mkSort 1)
+  let table (u : Level) := mkConst `ShortFLT.Cc.Tab [u]
+  #[(`types0, types), (`table0, table 0), (`tableU, table 1), (`types, types)].map (fun (n, t) =>
+      (`ShortFLT.Cc ++ n, t)) ++
+    (Array.range 9).map fun i => ((`ShortFLT.Cc).str s!"table{i + 1}", table 0)
+
+/-- Add definitions with the given nodes as values. Each comes after what it needs. -/
+def Proof.define (p : Proof) (dest : Name) (values : Array Nat) : IO Proof := do
+  let mut p := p
+  -- What the calculations need themselves comes first, so that everything else can have some.
+  let mut order := p.order.filter fun c => p.before.contains c.name
+  let mut done : NameSet := order.foldl (fun s c => s.insert c.name) {}
+  for x in values, (n, type) in tableDefs do
+    -- What the value needs, by the names in it.
+    let mut todo : Array Name := #[]
+    let mut nodes := #[x]
+    let mut seen : Std.HashSet Nat := {}
+    while h : nodes.size > 0 do
+      let x := nodes[nodes.size - 1]
+      nodes := nodes.pop
+      if x == 0 || seen.contains x then continue
+      seen := seen.insert x
+      let m ← node p.g x
+      if m.kind == .atom then
+        if let .const c _ := (← at! p.g.atoms m.a) then todo := todo.push c
+      let (a, b, c) := kids m
+      nodes := ((nodes.push a).push b).push c
+    let mut need : NameSet := {}
+    while h : todo.size > 0 do
+      let c := todo[todo.size - 1]
+      todo := todo.pop
+      if need.contains c then continue
+      let some i := p.old[c]? | continue
+      need := need.insert c
+      todo := (deps p.old i).foldl (·.push ·) todo
+      if let .inductInfo a := i then todo := todo ++ a.ctors
+    for c in p.order do
+      if need.contains c.name && !done.contains c.name then
+        order := order.push c
+        done := done.insert c.name
+    let c : ConstantInfo := .defnInfo {
+      name := n, levelParams := [], type, value := type, hints := .abbrev, safety := .safe }
+    order := order.push c
+    done := done.insert n
+    p := { p with
+      old := p.old.insert n c, named := p.named.insert n (dest ++ n)
+      types := p.types.insert n (← ofExpr p.g type), values := p.values.insert n x }
+  return { p with order := order ++ p.order.filter fun c => !done.contains c.name }
+
+/-- Declarations with a shorter proof in `OAI.Shorter`. -/
+def shorter : List (Name × Name) :=
+  [((`w.Pi.finite).str "@" |>.num 1 |>.num 1, `ShortFLT.Shorter.pi_finite)]
+
+/-- The theorems that the search and the build need besides the main one. -/
+def tools : List Name := `ShortFLT.Cc.Tab.calc :: shorter.map (·.2)
+
+/-- Put the shorter proofs in place of the old ones. -/
+def Proof.shorten (p : Proof) : IO Proof := do
+  let mut values := p.values
+  for (n, new) in shorter do
+    if p.values.contains n then values := values.insert n (← atom p.g (.const new []))
+  return { p with values }
+
+/-- Carry out the changes that are written down: two rounds for the instances, and one that puts
+calculations in place of proofs. -/
+def Proof.recorded (p : Proof) (src dest : Name) (constants : List (String × List Nat))
+    (rounds : Array (Array String)) : IO Proof := do
+  let g := p.g
+  let text (i j : Nat) := (rounds.getD i #[]).getD j ""
+  let mut p ← p.shorten
+  for i in [0:2] do
+    readNodes g (text i 0)
+    p ← p.change src (readPairs (text i 1)) false
+  p ← p.trim src tools
+  for (n, us) in constants do
+    let us := us.map Level.ofNat
+    discard <| atom g (if n == "Sort" then .sort us.head! else .const n.toName us)
+  readLiterals g (text 2 0)
+  readNodes g (text 2 1)
+  p ← p.change src (readPairs (text 2 2)) true true
+  let values := (text 2 3).toUTF8
+  p.define dest ((Array.range (values.size / 4)).map fun i => number values (4 * i) 4)
+
+/-- State the theorem `src` and everything that it needs again under `dest`, in shorter terms.
+The statement of `src` itself does not change. With `known`, the answers of an earlier search,
+there is no search. Returns the answers. -/
+def shareTermsOf (src dest : Name) (known : Option String) : CoreM String := do
+  let p ← (← loadProof src dest tools).recorded src dest ShortFLT.constants ShortFLT.changes
+  let { g, order, old, named, types, values, .. } := p
+  let own (n : Name) := named.contains n
+  let fresh (n : Name) := if n == src then dest else dest ++ n
   -- Keep all nodes of the statement of `src`, of inductive types and of the declarations which
   -- keep their names. Other statements can use patterns too.
   let mut kept : Array Nat := #[]
@@ -1050,7 +1449,8 @@ def shareTermsOf (src dest : Name) (known : Option String) : CoreM String := do
       declare <| .thmDecl { a with name, type, value, all := [name] }
     | .defnInfo a =>
       let (type, value) := (← term types c.name, ← term values c.name)
-      declare <| .defnDecl { a with name, type, value, all := [name] }
+      let hints := hintsFor c.name a.hints
+      declare <| .defnDecl { a with name, type, value, hints, all := [name] }
     | .opaqueInfo a =>
       let (type, value) := (← term types c.name, ← term values c.name)
       declare <| .opaqueDecl { a with name, type, value, all := [name] }
