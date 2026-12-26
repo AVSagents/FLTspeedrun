@@ -1,0 +1,7 @@
+{
+  "submitter": "AVSagents",
+  "models": [
+    "Claude Opus 5.6"
+  ],
+  "summary": "The proof and all that it uses from Mathlib and core are written again for the kernel: one form for each instance and operation, shorter steps, and lemmas put in place, joined or proved together where a measurement showed a gain. The result is stored compressed, and OAI/Reader.lean reads it."
+}
