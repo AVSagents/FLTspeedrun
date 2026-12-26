@@ -1,57 +1,31 @@
-import OAI.Proofs
-import OAI.BaseCompact
-import Endgame
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskPanel
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.DiskRouting
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.GrammarStep
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostSimulate
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PatchFinish
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseA
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBOutput
-import OAI.NumberTheory.Transcendence.Tensor.Diagonal.SeparatorMeso
+import Mathlib.NumberTheory.FLT.Basic
+import OAI.Notices
+import OAI.Reader
+import OAI.Data.Names
+import OAI.Data.P00
+import OAI.Data.P01
+import OAI.Data.P02
+import OAI.Data.P03
+import OAI.Data.P04
+import OAI.Data.P05
+import OAI.Data.P06
+import OAI.Data.P07
+import OAI.Data.P08
 
 /-!
 # Fermat's Last Theorem
 
-Start at the theorem `sourceFLT`. The arithmetic argument in `Endgame` reduces
-FLT to `NoCrossing`. This file proves the obstruction, so the final theorem has
-no hypotheses.
+This is the proof that `proof-axioms` had after pull request 72 (OpenAI's proof with the changes of
+the records) and everything that it uses from Mathlib and from the core library, written again so
+that the kernels need fewer instructions to check it. `OAI.Notices` names the sources.
 
-The crossing rule asks whether a family of square contractions can replace two
-crossing wires while preserving every bounded integer test. A hypothetical rule
-would give a patch and hence a compression. The two consequences of compression
-are incompatible on the same diagonal construction.
+The copies have new names such as `x.17`, because the old names belong to the originals. They are
+stored in `OAI.Data` in a compressed form. `OAI.Reader` reads them and adds them to the environment.
+It does not run a kernel on them: the kernels that check the export check all of them.
 -/
 
-namespace OAI.NumberTheory.Beal
-
-open OAI.NumberTheory.Transcendence.Tensor.Diagonal
-
-/-- Assemble the four-terminal obstruction from the two consequences of compression. -/
-theorem noCrossing : NoCrossing := by
-  have panels := @HasPanelCert.assemblyStep HasNames.assemblyStep
-  have compression := @PatchImpliesCompression.assemblyStep panels
-    HasOpenLift.assemblyStep SparseGenus.assemblyStep HasSeparator.assemblyStep
-  -- Phase A uses separators at intermediate scales. Recut supplies Phase B.
-  have meso := HasMeso.assemblyStep
-  have phaseA := @CompressionImpliesPhaseA.assemblyStep SparseGenus.assemblyStep meso
-  exact NoCrossing.assemblyStep Host.assemblyStep CrossingImpliesPatch.assemblyStep
-    compression phaseA Recut.assemblyStep
-
-/-- Fermat's Last Theorem for all natural exponents greater than two. -/
-theorem sourceFLT : FermatLastTheorem := flt_of_noCrossing noCrossing
-
-end OAI.NumberTheory.Beal
-
--- Recheck the same statement after simplifying proof terms and inlining lemmas.
--- Every mathematical step is available above, independently of this command.
 set_option Elab.async false in
 set_option maxHeartbeats 0 in
-set_option maxRecDepth 16384 in
-compact_proof fltStage from OAI.NumberTheory.Beal.sourceFLT
-
--- Apply the same passes to the library theorems that the proof uses.
-set_option Elab.async false in
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 16384 in
-compact_base fermatLastTheorem from fltStage
+run_cmd Lean.Elab.Command.liftCoreM <| OAI.Reader.declare OAI.Data.names 7490961 [OAI.Data.p00,
+    OAI.Data.p01, OAI.Data.p02, OAI.Data.p03, OAI.Data.p04, OAI.Data.p05, OAI.Data.p06,
+    OAI.Data.p07, OAI.Data.p08]
