@@ -76,7 +76,7 @@ theorem fast_payload (w : ℕ) : (payloadCodec s).Fast w (s.B (10^615)) :=
   hh.mono (diag_bound s rfl)
 
 theorem fast_packet (w : ℕ) : (packetCodec s).Fast w (s.B (10^710)) :=
-  let hs := fast_pi_fin (testBudget s) (fast_word_fin w (arityGate s))
+  let hs := fast_pi_fin (testBudget s) (fast_word_fin ..)
   ((fast_payload s w).prod hs).mono (diag_bound s rfl)
 
 theorem fast_data (w : ℕ) : (dataCodec s).Fast w (s.B (10^620)) :=
@@ -106,15 +106,14 @@ abbrev Plans := s.pid → Plan s
 abbrev planCodec : Codec (Plan s) := pi fun _ => packetCodec s
 theorem fast_plan (w : ℕ) : (planCodec s).Fast w (s.B (peak-gap/15)) :=
   (Fast.pi fun _ => fast_packet s w).mono (by
-    rw [Nat.card_eq_fintype_card, seat_card]
-    exact diag_bound s rfl)
+    simpa only [Nat.card_eq_fintype_card, seat_card] using diag_bound s rfl)
 
 variable {s}
 def request (h : Option s.Header) (u : Packet s) (i : Fin (requests s)) : s.pid :=
   JointPairs.request (width_le s) (h, u.body) u.script i
 def Allowed (x : s.Input) (h : Option s.Header) (u : Packet s) : Prop :=
   ∀ i, x (request h u i) = true
-def notesAmt (t : Notes s) (b : Box s) : ℤ := ∑ j, postAt (t j).1 (t j).2.val b
+def notesAmt (t : Notes s) (b : Box s) := ∑ j, postAt (t j).1 (t j).2.val b
 def header (x : s.Input) (i : s.Pin) (p : s.pid) : s.Header := (p, x p, i)
 def tag (h : s.Header) : Seat s → Option s.Header
   | none => some h
@@ -135,10 +134,11 @@ structure Admissible (x : s.Input) (i : s.Pin) (v : Plans s) : Prop where
 /-- Our universal signed count. -/
 def score (x : s.Input) (i : s.Pin) : ℤ := ∑ᶠ v : {v // Admissible x i v}, weights v.val
 theorem weight_abs (u : Plan s) : |weight u| ≤ 1 := by
-  refine (map_prod absHom (fun a => (u a).body.wt.val) Finset.univ).le.trans ?_
-  exact Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) fun a _ => by
-    change |(u a).body.wt.val| ≤ 1
-    grind
+  apply map_prod absHom (u · |>.body.wt.val) Finset.univ |>.le.trans
+  apply Finset.prod_le_one₀ fun _ _ => abs_nonneg _
+  intro a _
+  change |(u a).body.wt.val| ≤ 1
+  grind
 
 /-! ## Casting admissibility (except sorting) as cargo -/
 
@@ -168,7 +168,7 @@ def allot (s : Scale) : AllPosts s ↪ Pos (ch s) :=
 /-- The letters at one site. -/
 def letters (h : s.Header) (u : Plan s) : Cargo.CargoBlock s :=
   Function.extend (allot s) (raw h u) (fun _ => ⟨.inr (fun _ => false), zeroAmt⟩)
-def cargo (x : s.Input) (i : s.Pin) (v : Plans s) (p : s.pid) := letters (header x i p) (v p)
+def cargo x i (v : Plans s) p := letters (header x i p) <| v p
 def balance (x : s.Input) (i : s.Pin) (v : Plans s) (d : Addr s) : ℤ :=
   ∑ p, ∑ k, charge (cargo x i v p k) d
 theorem sum_letters (h : s.Header) (u : Plan s) (d : Addr s) :
@@ -177,10 +177,8 @@ theorem sum_letters (h : s.Header) (u : Plan s) (d : Addr s) :
   trans ∑ j, charge (raw h u j) d
   · symm
     apply Fintype.sum_of_injective (allot s) (allot s).injective
-    · intro k hk
-      simp [letters, Function.extend_apply' _ _ k hk, charge, zeroAmt]
-    · intro j
-      rw [letters, (allot s).injective.extend_apply]
+    · exact fun k hk => by simp [letters, Function.extend_apply' _ _ k hk, charge, zeroAmt]
+    · exact fun j => by rw [letters, (allot s).injective.extend_apply]
   · rw [Fintype.sum_option, Fintype.sum_prod_type]
     rfl
 
@@ -194,19 +192,17 @@ theorem balance_box (b) : balance x i v (.inl b) = ∑ p, ∑ a, notesAmt (v p a
 abbrev Reqs (s : Scale) := s.pid × Seat s × Fin (requests s)
 def req (r : Reqs s) : s.pid := request (tag (header x i r.1) r.2.1) (v r.1 r.2.1) r.2.2
 def hits (q : s.pid) : Finset (Reqs s) := Finset.univ.filter (fun r => q = req x i v r)
-theorem balance_pid (q : s.pid) :
+theorem balance_pid q :
     balance x i v (.inr q) =
-      (if x q then -((2 ^ span s : ℕ) : ℤ) else 0) + (hits x i v q).card := by
-  simp only [balance, cargo, sum_letters, Fintype.sum_sum_type]
-  rw [Finset.sum_add_distrib]
-  congr 1
-  · simp [give, header, charge, postAt_apply]
-    split_ifs with h <;> simp [h, credit, zeroAmt]
-  · rw [show ((hits x i v q).card : ℤ) = ∑ _ ∈ hits x i v q, (1 : ℤ) by simp]
-    rw [hits, Finset.sum_filter]
-    simp [Fintype.sum_prod_type, post, charge, postAt_apply, oneAmt,
-      -Fintype.sum_option, -Finset.sum_boole]
-    rfl
+      (if x q then -((2 ^ span s : ) : ℤ) else 0) + (hits x i v q).card := by
+  simp only [balance, cargo, sum_letters, Fintype.sum_sum_type, Finset.sum_add_distrib]
+  congr
+  simp [give, header, charge, postAt_apply]
+  split_ifs with h <;> simp [h, credit, zeroAmt]
+  rw [show (hits ..).card = ∑ _ ∈ hits x i v q, (1 : ℤ) by simp, hits, Finset.sum_filter]
+  simp [Fintype.sum_prod_type, post, charge, postAt_apply, oneAmt,
+    -Fintype.sum_option, -Finset.sum_boole]
+  rfl
 
 theorem permitted_iff : Permitted x i v ↔ ∀ q, balance x i v (.inr q) ≤ 0 := by
   have eq (q : s.pid) : balance x i v (.inr q) ≤ 0 ↔ ∀ r, q = req x i v r → x q = true := by
@@ -224,10 +220,10 @@ theorem permitted_iff : Permitted x i v ↔ ∀ q, balance x i v (.inr q) ≤ 0 
   simp [eq, Permitted, Allowed, req, Prod.forall, forall_comm (α := s.pid)]
 
 theorem admissible_iff : Admissible x i v ↔ Monotone (queue v) ∧ Fits (cargo x i v) := by
-  change _ ↔ _ ∧ ∀ d, balance x i v d ≤ limit d
+  change _ ↔ _ ∧ ∀ d, balance .. ≤ limit d
   simp only [Sum.forall, balance_box]
-  exact ⟨fun h => ⟨h.sorted, h.box, (permitted_iff ..).mp h.permitted⟩,
-    fun ⟨hs, hb, hq⟩ => ⟨(permitted_iff ..).mpr hq, hs, hb⟩⟩
+  use fun h => ⟨h.sorted, h.box, permitted_iff .. |>.mp h.permitted⟩, fun ⟨hs, hb, hq⟩ => .mk
+    (permitted_iff .. |>.mpr hq) hs hb
 end
 
 /-! ## Complexity -/
@@ -239,8 +235,7 @@ theorem easy_letters (hh : s.headerCodec.Easy w S k h) (hu : (planCodec s).Easy 
   refine easy_pi_iff.mpr fun i => ?_
   by_cases hi : i ∈ Set.range (allot s)
   swap
-  · simp only [letters, Function.extend_apply' _ _ i hi]
-    exact .const _
+  · simpa only [letters, Function.extend_apply' _ _ i hi] using .const _
   obtain ⟨j, rfl⟩ := hi
   simp only [letters, (allot s).injective.extend_apply]
   rcases j with (_ | ⟨a, j⟩)
@@ -268,6 +263,5 @@ theorem digits_weight (hu : (planCodec s).Easy w S 0 u) :
   have hw (j) := (hu.apply j).fst.snd.fst.signed_val
   exact (Digits.prod_sign Finset.univ (fun j _ => hw j)
     (fun j _ a => ((u a) j).body.wt.property)).mono (by
-      rw [Finset.card_univ, seat_card]
-      exact diag_bound s rfl)
+      simpa only [Finset.card_univ, seat_card] using diag_bound s rfl)
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

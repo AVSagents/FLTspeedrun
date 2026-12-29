@@ -84,7 +84,7 @@ variable (P : Packet K q A)
 abbrev Assign := ∀ a, Bool → (P.leaf a).α
 
 /-- Independent variables. -/
-def env [Finite A] : Env P.Assign := .pi fun a => .pi fun b => .atom (P.angle.side b) (P.leaf a).α
+def env [Finite A] : Env P.Assign := .pi fun a => .pi fun b => .atom (P.angle.side b) _
 def sig (a : A) (b : Bool) (i : Fin q) (x : P.Assign) : 𝓞 K := (P.leaf a).sig (x a b) i
 
 /-- Output. -/
@@ -96,35 +96,36 @@ def row [Fintype A] (u : A → 𝓞 K) (i : Fin q) (x : P.Assign) : 𝓞 K := �
 
 section
 variable [Finite A]
-theorem typed_proj (a : A) (b : Bool) : P.env.Typed (P.angle.side b) (fun x => x a b) :=
-  fun _ _ h => h a b le_rfl
-theorem typed_sig (a : A) (b : Bool) (i : Fin q) : P.env.Typed (P.angle.side b) (P.sig a b i) :=
-  (P.typed_proj a b).post (fun x => (P.leaf a).sig x i)
+theorem typed_proj a b : P.env.Typed (P.angle.side b) (· a b) := fun _ _ h => h a b le_rfl
+theorem typed_sig a b i : P.env.Typed (P.angle.side b) <| P.sig a b i :=
+  P.typed_proj .. |>.post fun x => P.leaf a |>.sig x i
 theorem typed {Y : Type} (f : P.Assign → Y) : P.env.Typed P.angle.all f :=
   fun _ _ h => congrArg f (funext fun a => funext fun b => h a b (P.angle.side_le b))
 end
 
-theorem typed_row [Fintype A] (u : A → 𝓞 K) (i : Fin q) : P.env.Typed P.angle.all (P.row u i) :=
-  P.typed _
+theorem typed_row [Fintype A] u i : P.env.Typed P.angle.all <| P.row u i := P.typed _
 
 section
 variable [NumberField K] [Fintype A]
-def markerWin (a : A) (s : Slot K) (b : Bool) (i : Fin q) : Win K P.env :=
-  Win.marker (P.angle.side b) (fun x => s.σ⁻¹ • P.sig a b i x)
-    ((P.typed_sig a b i).post (s.σ⁻¹ • ·))
+def markerWin (a : A) (s : Slot K) (b : Bool) (i : Fin q) :=
+  Win.marker _ (fun x => s.σ⁻¹ • P.sig ..)
+    <| (P.typed_sig a b i).post _
 
 /-- Mark one slot on both leaves. -/
 def marker (a : A) (s : Slot K) (h : ℝ) : Test K P.env :=
   ∑ b : Bool, ∑ i : Fin q, Test.win (P.markerWin a s b i) (P.angle.leaf s.band) h
 
+section
+variable (s : A → Multiset (Slot K)) (h : ℝ) (u : A → 𝓞 K) (i : Fin q)
 /-- Mark slots on the packet leaves. -/
-def markers (s : A → Multiset (Slot K)) (h : ℝ) : Test K P.env :=
+def markers : Test K P.env :=
   ∑ a, ((s a).map (fun z => P.marker a z h)).sum
-def rowTap (u : A → 𝓞 K) (i : Fin q) (m : ℕ) : Tap K P.env :=
+def rowTap (m : ℕ) : Tap K P.env :=
   ⟨P.angle.cut, P.row u i, P.typed_row u i, m⟩
+end
 
 /-- Tap all batch coordinates of the row, exactly or modulo `m`. -/
-def tap (u : A → 𝓞 K) (h : ℝ) (m : ℕ := 0) : Test K P.env := ∑ i, Test.tap (P.rowTap u i m) h
+def tap (u : A → 𝓞 K) (h : ℝ) (m := 0) := ∑ i, Test.tap (P.rowTap u i m) h
 
 /-- Array of taps after taking linear combinations. -/
 def taps (B : Matrix A A (𝓞 K)) (h : A → ℝ) (m : ℕ := 0) : Test K P.env := ∑ a, P.tap (B a) (h a) m

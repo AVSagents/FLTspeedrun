@@ -16,23 +16,18 @@ namespace PanelChecker
 open scoped Classical
 variable {M b : ℕ} {V : Type}
 def mark (t : Option (Fin b)) (p : Port) := if p = 0 then t else none
-def key (n : Fin M) (t : Option (Fin b)) (p : Port) : Fin (8*M) :=
-  ⟨4*n.val + p.val + (if mark t p = none then 4*M else 0), by
-    have : p.val < 4 := p.isLt; split <;> omega⟩
+def key (n : Fin M) (t : Option <| Fin b) (p : Port) : Fin <| 8*M := ⟨4*n.val + p.val
+    + if mark t p = none then 4*M else 0, by split <;> omega⟩
 
-def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : Injective name) :
+def runs (G : Map V) (t : V → Option (Fin b)) (name : V → Fin M) (hi : name.Injective) :
     Runs (Dart V) (8*M) b where
   perm := face G
   mark d := mark (t d.1) d.2
   key d := key (name d.1) (t d.1) d.2
-  inj := by
-    rintro ⟨v,p⟩ ⟨w,q⟩ e
-    grind [key]
-  priority := by
-    intro d e hd he
-    rw [Fin.le_def]
-    simp [key,hd,he]
-    have : d.2.val < 4 := d.2.isLt; omega
+  inj := fun ⟨v,p⟩ ⟨w,q⟩ e => by grind [key]
+  priority := fun d e hd he => by
+    simp [Fin.le_def, key,hd,he]
+    omega
 
 
 section Criterion
@@ -41,41 +36,17 @@ def CountEq (r : Runs (Dart V) (8*M) b) :=
   Nat.card {d // r.root d = d} + Nat.card V =
     Nat.card {d // r.mark d ≠ none ∨ r.key d < r.key (G.flip d)} + 1
 
-theorem criterion [NeZero b] [Fintype V] (hr : ∃! v, t v = some 0) (conn : G.Preconn) :
-    G.Panel t ↔
-      (∀ v, t v ≠ none → G.flip (v,0) = (v,0)) ∧
-      CountEq G (runs G t name hi) ∧ (runs G t name hi).Ordered := by
-  have aux (each : ∀ i, ∃! v, t v = some i)
-      (stub : ∀ v, t v ≠ none → G.flip (v,0) = (v,0)) (f : Fin b → V) (hf : ∀ i, t (f i) = some i) :
-      G.Disk (List.ofFn fun i => (f i,0)) ↔ CountEq G (runs G t name hi) ∧
-        (runs G t name hi).Ordered := by
-    have inj : Injective f := fun i j e => Option.some.inj (by rw [← hf i, ← hf j, e])
-    let n : Net V b := {
-      g := G, conn := conn
-      t i := (f i,0)
-      inj := fun _ _ e => inj (congrArg Prod.fst e)
-      fixed i := stub _ (by simp [hf])
-    }
-    refine n.criterion_runs (runs G t name hi) rfl fun ⟨v,p⟩ i => ?_
-    change mark (t v) p = some i ↔ (v,p) = (f i,(0 : Port))
-    simp [mark]
-    exact ⟨fun ⟨h,k⟩ => ⟨(each i).unique k (hf i),h⟩, by rintro ⟨rfl,rfl⟩; exact ⟨rfl,hf i⟩⟩
-  constructor
-  · exact fun h => ⟨h.stub, (aux h.each h.stub _ h.terminal_root).mp h.disk⟩
-  · rintro ⟨stub,num,ord⟩
-    have each : ∀ i, ∃! v, t v = some i := by
-      simpa [ExistsUnique, runs, mark] using ord.each (by simpa [ExistsUnique, runs, mark] using hr)
-    exact ⟨conn, each, stub, fun f hf => (aux each stub f hf).mpr ⟨num,ord⟩⟩
+
 end Criterion
 
 def count (P : Port → Prop) := Nat.card (Subtype P)
-theorem count_le (P : Port → Prop) : count P ≤ 4 := by
-  simpa [count,Port] using Nat.card_le_card_of_injective _ (Subtype.val_injective (p := P))
+theorem count_le P : count P ≤ 4 := by
+  simpa [count] using Nat.card_le_card_of_injective _ <| Subtype.val_injective (p := P)
 
 theorem sum_count [Fintype V] (P : Dart V → Prop) :
     ∑ v, count (fun p => P (v,p)) = Nat.card (Subtype P) := by
-  simp only [count, Nat.card_eq_fintype_card, Fintype.card_subtype]
-  simp only [Finset.card_filter, Fintype.sum_prod_type]
+  simp only [count, Nat.card_eq_fintype_card, Fintype.card_subtype, Finset.card_filter,
+    Fintype.sum_prod_type]
 
 abbrev Tags (M b : ℕ) := Port → Runs.Label (8*M) b
 abbrev Data (M b : ℕ) := Option (Fin b) × Fin M × Tags M b
@@ -101,7 +72,7 @@ theorem generate_iff (c : V → Tags M b) :
   constructor
   · intro h
     exact funext fun v => funext fun p =>
-      congrFun ((runs G t name hi).unique (fun d => c d.1 d.2) (fun d => h d.1 d.2)) (v,p)
+      congrFun ((runs ..).unique _ (fun d => h d.1 d.2)) (v,p)
   · rintro rfl v p; exact (runs G t name hi).valid (v,p)
 
 theorem verify [Fintype V] [NeZero b] (hr : ∃! v, t v = some 0) (conn : G.Preconn)
@@ -120,11 +91,36 @@ theorem verify [Fintype V] [NeZero b] (hr : ∃! v, t v = some 0) (conn : G.Prec
         fun p => ho (v,p)⟩
   have cnt : (∑ v, left (e v) = ∑ v, right (e v) + 1) ↔ CountEq G (runs G t name hi) := by
     rw [CountEq, ← sum_count, ← sum_count]
-    simp_rw [← (runs G t name hi).at_root]
-    simp only [left, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ,
+    simp only [← (runs G t name hi).at_root, left, Finset.sum_add_distrib, Finset.sum_const,
+        Finset.card_univ,
       smul_eq_mul,mul_one,Nat.card_eq_fintype_card]
     rfl
-  rw [criterion G t name hi hr conn, test, cnt]
+  rw [(show G.Panel t ↔
+    (∀ v, t v ≠ none → G.flip (v,0) = (v,0)) ∧
+    CountEq G (runs G t name hi) ∧ (runs G t name hi).Ordered from by
+    have aux (each : ∀ i, ∃! v, t v = some i)
+        (stub : ∀ v, t v ≠ none → G.flip (v,0) = (v,0)) (f : Fin b → V) (hf : ∀ i, t (f i)
+            = some i) :
+        G.Disk (List.ofFn fun i => (f i,0)) ↔ CountEq G (runs G t name hi) ∧
+          (runs G t name hi).Ordered := by
+      have inj : Injective f := fun i j e => Option.some.inj (by rw [← hf i, ← hf j, e])
+      let n : Net V b := {
+        g := G, conn := conn
+        t i := (f i,0)
+        inj := fun _ _ e => inj (congrArg Prod.fst e)
+        fixed i := stub _ (by simp [hf])
+      }
+      refine n.criterion_runs (runs G t name hi) rfl fun ⟨v,p⟩ i => ?_
+      change mark (t v) p = some i ↔ (v,p) = (f i,(0 : Port))
+      simp [mark]
+      exact ⟨fun ⟨h,k⟩ => ⟨(each i).unique k (hf i),h⟩, by simp_all⟩
+    constructor
+    · exact fun h => ⟨h.stub, (aux h.each h.stub _ h.terminal_root).mp h.disk⟩
+    · rintro ⟨stub,num,ord⟩
+      have each : ∀ i, ∃! v, t v = some i := by
+        simpa [ExistsUnique, runs, mark] using ord.each (by simpa
+            [ExistsUnique, runs, mark] using hr)
+      exact ⟨conn, each, stub, fun f hf => (aux each stub f hf).mpr ⟨num,ord⟩⟩), test, cnt]
   tauto
 end Data
 
@@ -136,10 +132,9 @@ theorem card : Nat.card (alphabet N S b) ≤ (M+b+2)^1000 := by
   simp only [alphabet, Tags, Runs.Label, Nat.card_prod, Nat.card_fun, Nat.card_fin,
     show Nat.card (Option (Fin b)) = b+1 by simp [Nat.card_eq_fintype_card], Port]
   let u := M+b+2
-  have hu : 2 ≤ u := by omega
   have h8 : 8*u ≤ u^4 := by grind
   have hM : 8*M ≤ u^4 := by omega
-  have hb : b+1 ≤ u^1 := by rw [pow_one]; omega
+  have hb : b+1 ≤ u^1 := by grind [pow_one]
   have hN := N.card.trans (Nat.pow_le_pow_left (show M+2 ≤ u by omega) _)
   have hS := S.card.trans (Nat.pow_le_pow_left (show M+5+2 ≤ u^4 by omega) _)
   apply (Nat.mul_le_mul hN (Nat.mul_le_mul
@@ -163,36 +158,19 @@ def Accept (e : Env (Option (Fin b) × alphabet N S b)) :=
   S.total e.self.2.2.2.1 = S.total e.self.2.2.2.2 + 1
 
 section Proof
-variable [Fintype V] (G : Map V) (t : V → Option (Fin b)) (hr : ∃! v, t v = some 0)
-def loc (c : V → alphabet N S b) (v : V) : Env (Option (Fin b) × alphabet N S b) :=
-    G.env (fun x => (t x,c x)) v
+variable [Fintype V]
+variable (G : Map V) (t : V → Option (Fin b)) (hr : ∃! v, t v = some 0)
+def loc (c : V → alphabet N S b) (v : V) := G.env (fun x => (t x,c x)) v
 
 include hr
-theorem fill_unique (hm : Nat.card V ≤ M) (conn : G.Preconn) :
-    ∃! c, ∀ v, Fill N S (loc N S G t c v) := by
-  have hu : ∃! v, (root ∘ t) v = true := by simpa [root] using hr
-  obtain ⟨n, hn, un⟩ := N.valid G _ hm hu conn
-  let name := N.name ∘ n
-  have hi : Injective name := (N.sound G _ hu n hn).2.1
-  obtain ⟨p, hp, up⟩ : ∃! c, ∀ v, Generate (view G t name c v) := by simp [generate_iff G t name hi]
-  let e := view G t name p
-  obtain ⟨a, ha, ua⟩ := S.valid G _ hm hu conn (left ∘ e) (fun _ => Nat.succ_le_succ (count_le _))
-  obtain ⟨b', hb, ub⟩ := S.valid G _ hm hu conn (right ∘ e)
-    (fun _ => (count_le _).trans (by decide))
-  refine ⟨fun v => (n v,p v,a v,b' v), fun v => ⟨hn v,hp v,ha v,hb v⟩, fun c hc => ?_⟩
-  have hn' : (fun v => (c v).1) = n := un _ fun v => (hc v).names
-  subst n
-  have hp' : (fun v => (c v).2.1) = p := up _ fun v => (hc v).tags
-  subst p
-  have ha' : (fun v => (c v).2.2.1) = a := ua _ fun v => (hc v).lhs
-  have hb' : (fun v => (c v).2.2.2) = b' := ub _ fun v => (hc v).rhs
-  rw [← ha', ← hb']
 
-theorem fill_sound (c : V → alphabet N S b) (hc : ∀ v, Fill N S (loc N S G t c v)) :
+
+variable (c : V → alphabet N S b) in
+theorem fill_sound (hc : ∀ v, Fill N S (loc N S G t c v)) :
     (G.Panel t ↔ ∀ v, Accept N S (loc N S G t c v)) ∧
     Injective (fun v => N.name (c v).1) ∧ Nat.card V ≤ M := by
   have hu : ∃! v, (root ∘ t) v = true := by simpa [root] using hr
-  obtain ⟨conn,hi,hm⟩ := N.sound G _ hu (fun v => (c v).1) (fun v => (hc v).names)
+  obtain ⟨conn,hi,hm⟩ := N.sound G _ hu _ (fun v => (hc v).names)
   refine ⟨?_,hi,hm⟩
   let name v := N.name (c v).1
   let p v := (c v).2.1
@@ -215,9 +193,27 @@ def cert : PanelCert M b where
   valid := by
     intro V _ G t hm h
     let := Fintype.ofFinite V
-    obtain ⟨c,hc,u⟩ := fill_unique N S G t (h.each 0) hm h.preconn
-    have k := (fill_sound N S G t (h.each 0) c hc).1.mp h
-    exact ⟨c, fun v => ⟨hc v,k v⟩, fun q hq => u q (fun v => (hq v).1)⟩
+    obtain ⟨c,hc,u⟩ : ∃! c, ∀ v, Fill N S (loc N S G t c v)
+    have hu : ∃! v, (root ∘ t) v = true := by simpa [root] using (h.each 0)
+    obtain ⟨n, hn, un⟩ := N.valid G _ hm hu h.preconn
+    let name := N.name ∘ n
+    obtain ⟨p, hp, up⟩ : ∃! c, ∀ v, Generate (view G t name c v) := by simp [generate_iff G t name
+        ((N.sound G _ hu n hn).2.1)]
+    let e := view G t name p
+    obtain ⟨a, ha, ua⟩ := S.valid G _ hm hu h.preconn (left ∘ e) (fun _ => Nat.succ_le_succ
+        (count_le _))
+    obtain ⟨b', hb, ub⟩ := S.valid G _ hm hu h.preconn (right ∘ e)
+      (fun _ => (count_le _).trans (by decide))
+    refine ⟨fun v => (n v,p v,a v,b' v), fun v => ⟨hn v,hp v,ha v,hb v⟩, fun c hc => ?_⟩
+    have hn' : (fun v => (c v).1) = n := un _ fun v => (hc v).names
+    subst n
+    have hp' : (fun v => (c v).2.1) = p := up _ fun v => (hc v).tags
+    subst p
+    have ha' : (fun v => (c v).2.2.1) = a := ua _ fun v => (hc v).lhs
+    have hb' : (fun v => (c v).2.2.2) = b' := ub _ fun v => (hc v).rhs
+    rw [← ha', ← hb']
+    exact ⟨c, fun v => ⟨hc v,((fill_sound N S G t (h.each 0) c hc).1.mp h) v⟩, fun q hq => u q
+        (fun v => (hq v).1)⟩
   sound := by
     intro V _ G t hr c hc
     let := Fintype.ofFinite V
@@ -225,7 +221,7 @@ def cert : PanelCert M b where
     exact ⟨h.mpr (fun v => (hc v).2), k⟩
   rooted := by
     intro V _ G t c hc v
-    simpa [root] using (N.rooted G (root ∘ t) (fun w => (c w).1) (fun w => (hc w).1.names) v)
+    simpa [root] using (N.rooted G (root ∘ t) _ (fun w => (hc w).1.names) v)
 end PanelChecker
 
 public theorem HasPanelCert.assemblyStep [HasNames] : HasPanelCert :=

@@ -18,18 +18,15 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
   have : F.NeBot := Mean.curry_neBot _ _
   let b (x : ℕ × ℕ) := x.1 + 1
   let t (m : ℕ) : ℝ := 1 / (m+1 : ℝ)
-  have tp (m) : 0 < t m := by unfold t; positivity
+  have tp (m) : 0 < t m := by positivity
   have tt : Tendsto t atTop (𝓝 0) := tendsto_one_div_add_atTop_nhds_zero_nat
-  have tt' : Tendsto t atTop (𝓝[>] 0) := tendsto_nhdsWithin_iff.mpr ⟨tt, Eventually.of_forall tp⟩
   have tb : Tendsto b F atTop :=
     (tendsto_add_atTop_nat 1).comp (tendsto_fst.mono_left curry_le_prod)
-  have prod : Tendsto (fun x => b x * t x.2) F (𝓝 0) := by
-    intro s hs
-    apply mem_curry_iff.mpr
-    refine Eventually.of_forall fun n => ?_
-    have h := tt.const_mul (↑(n+1) : ℝ)
-    rw [mul_zero] at h
-    exact h hs
+  have prod : Tendsto (fun x => b x * t x.2) F (𝓝 0) := fun s hs => mem_curry_iff.mpr
+      <| Eventually.of_forall fun n => by
+      have h := tt.const_mul (↑(n+1) : ℝ)
+      rw [mul_zero] at h
+      exact h hs
   let r (o : Option ℝ) (x : ℕ × ℕ) := o.elim (t x.2) (fun κ => κ / b x)
   obtain ⟨R⟩ := Mean.exists_refinement F (fun (p : FinPlace K × Option ℝ) x => S.mean p.1 (r p.2 x))
   let z (v) := Classical.choice (R.mean (v, none)).nonempty
@@ -51,9 +48,9 @@ public theorem exists_zoom {K A : Type} [Field K] [NumberField K] [Field A]
       R.fatou (p := (v,some κ)) f hb hn g hg h
   }⟩
   · intro v f hb hn h
-    refine R.calm (z v) (fun x => f (b x) (t x.2))
+    exact R.calm (z v) _
       (fun x => hb _ (Nat.succ_pos _) _ (tp _))
-      (fun x => hn _ (Nat.succ_pos _) _ (tp _)) ?_
-    intro s hs
-    exact mem_curry_iff.mpr (Eventually.of_forall fun n => ((h _ (Nat.succ_pos n)).comp tt') hs)
+      (fun x => hn _ (Nat.succ_pos _) _ (tp _)) fun s hs => mem_curry_iff.mpr
+          (Eventually.of_forall fun n => ((h _ (Nat.succ_pos n)).comp
+        (tendsto_nhdsWithin_iff.mpr ⟨tt, Eventually.of_forall tp⟩)) hs)
 end OAI.NumberTheory.Beal.Gauss

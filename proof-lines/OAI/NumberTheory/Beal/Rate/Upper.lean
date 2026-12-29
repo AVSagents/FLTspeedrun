@@ -47,7 +47,7 @@ theorem B.weaken {u v : U} (h : u.B s x) (hl : u.le v = true) : v.B s x := by
 
 variable {u v : U}
 theorem B.min_same (hu : u.B s x) (hv : v.B s x) : (u.min v).B s x := by
-  unfold min; split <;> assumption
+  grind [min]
 
 theorem B.max_left (hu : u.B s x) : (u.max v).B s x := by
   unfold max
@@ -60,12 +60,11 @@ theorem B.max_right (hv : v.B s x) : (u.max v).B s x := by
   split
   · exact hv
   next h =>
-    apply hv.weaken
-    cases u <;> cases v <;> simp [le] at h ⊢ <;> exact h.le
+    exact hv.weaken <| by cases u <;> cases v <;> simp [le] at h ⊢ <;> exact h.le
 
 def addMixed (i j : ℤ) : U :=
   if i < j then neg (j - 1) else if j < i then pos i else zero
-theorem addMixed_B (s : Rate) (i j : ℤ) : B s (L s i + -L s j) (addMixed i j) := by
+theorem addMixed_B s i j : B s (L s i + -L s j) (addMixed i j) := by
   unfold addMixed
   split
   · next h =>
@@ -98,8 +97,7 @@ theorem B.add (hx : u.B s x) (hy : v.B s y) : (u.add v).B s (x+y) := by
   · exact (addMixed_B _ _ _).mono (add_le_add hx hy)
   · rw [add_comm]
     exact (addMixed_B _ _ _).mono (add_le_add hy hx)
-  · rw [(L_strictMono s).monotone.map_max]
-    grind [L_pos]
+  · exact (L_strictMono s).monotone.map_max ▸ by grind [L_pos]
 
 /-- Product upper bound, assuming the left factor nonnegative and right bounded above.
 Left lower bound supplied as a bound for its negative. -/
@@ -143,8 +141,7 @@ theorem mul_B {lx ux ly uy : U}
     (h1 : lx.B s (-x)) (h2 : ux.B s x) (h3 : ly.B s (-y)) (h4 : uy.B s y) :
     (mul lx ux ly uy).B s (x*y) := by
   have hm (hx : x ≤ 0) : (mulNN ux lx ly).B s (x*y) := by
-    rw [← neg_mul_neg]
-    exact mulNN_B (neg_nonneg.mpr hx) (by rwa [neg_neg]) h1 h3
+    grind [neg_mul_neg, mulNN_B, neg_nonneg, neg_neg]
   unfold mul
   split
   · next h => exact mulNN_B (neg_nonpos.mp (h1.weaken h)) h1 h2 h4
@@ -169,14 +166,13 @@ theorem inv_B {l u : U} (h : l.B s (-x)) (h' : u.B s x) : (inv l u).B s x⁻¹ :
   cases l <;> cases u <;> simp [inv, le, B, L_neg] at * <;>
     first | exact inv_anti₀ (L_pos ..) h | try grind [L_pos]
   rename_i i j
-  have hp : 0 < -x := by grind [L_pos]
-  simpa using neg_le_neg (inv_anti₀ hp h)
+  simpa using neg_le_neg (inv_anti₀ (by grind [L_pos]) h)
 
 /-- Nonpositive difference test. For bounds `u` on x and `v` on −y.
 Must avoid addition rounding loss; add nonpositive iff sum. -/
 def nonpos (u v : U) : Bool := (u.add v).le zero
-theorem B.nonpos (hx : u.B s x) (hy : v.B s (-y)) (h : nonpos u v) : x ≤ y :=
-  sub_nonpos.mp ((hx.add hy).weaken h)
+theorem B.nonpos : u.B s x → v.B s (-y) → nonpos u v → x ≤ y :=
+  fun hx hy h => sub_nonpos.mp ((hx.add hy).weaken h)
 def negative (u : U) : Bool :=
   match u with
   | neg _ => true

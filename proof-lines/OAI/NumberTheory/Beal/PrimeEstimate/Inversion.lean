@@ -20,17 +20,16 @@ lemma smooth_cont : Continuous smooth := intervalIntegral.continuous_primitive e
 
 variable {σ : ℝ}
 private def weight (f : ℝ → ℝ) (σ : ℝ) : ℝ → ℂ := (Ioi 0).indicator fun x => f x * exp (-(σ : ℂ)*x)
-private lemma weight_transform (f : ℝ → ℝ) (σ t : ℝ) : 𝓕 (weight f σ) t = lap f ⟨σ,2*π*t⟩ := by
+private lemma weight_transform f σ t : 𝓕 (weight f σ) t = lap f ⟨σ,2*π*t⟩ := by
   rw [Real.fourier_eq', lap, ← integral_indicator measurableSet_Ioi]
-  congr 1
+  congr
   funext x
   simp only [weight,smul_eq_mul,Real.inner_apply]
   by_cases h : x ∈ Ioi 0
-  · rw [indicator_of_mem h,indicator_of_mem h,mul_left_comm,← exp_add,mk_eq_add_mul_I]
-    congr 2
-    push_cast
-    ring
-  · rw [indicator_of_notMem h,indicator_of_notMem h,mul_zero]
+  rw [indicator_of_mem h,indicator_of_mem h,mul_left_comm,← exp_add,mk_eq_add_mul_I]
+  push_cast
+  ring
+  simp_all
 
 private lemma weight_int_error (h : 1 < σ) : Integrable (weight error σ) :=
   (integrable_indicator_iff measurableSet_Ioi).mpr (growth_error.integrable h)
@@ -53,33 +52,32 @@ private lemma u_apply {x : ℝ} (σ : ℝ) (hx : 0 ≤ x) : u σ x = smooth x * 
   rw [mul_assoc,← exp_add]
   ring_nf
 
-private lemma u_cont {x : ℝ} (σ : ℝ) (hx : 0 < x) : ContinuousAt (u σ) x :=
-  ((continuous_ofReal.comp smooth_cont).continuousAt.mul (show ContinuousAt
-      (fun t : ℝ => exp (-(σ : ℂ)*t)) x by fun_prop)).congr
-    ((eventually_ge_nhds hx).mono fun _ h => (u_apply σ h).symm)
+private lemma u_cont {x} σ (hx : 0 < x) : ContinuousAt (u σ) x :=
+  ((continuous_ofReal.comp smooth_cont).continuousAt.mul <| by fun_prop).congr
+    <| (eventually_ge_nhds hx).mono fun _ h => (u_apply σ h).symm
 
-lemma line_ne {s : ℂ} (hs : 0 < s.re) : s ≠ 0 := by
-  intro he; rw [he,zero_re] at hs; exact lt_irrefl _ hs
+lemma line_ne {s : ℂ} : 0 < s.re → s ≠ 0 := by
+  grind [zero_re, lt_irrefl]
 
 private lemma lap_one {s : ℂ} (hs : 0 < s.re) : lap (fun _ => 1) s = 1/s := by
   simp only [lap, ofReal_one,one_mul]
   rw [integral_exp_mul_complex_Ioi (by simpa using hs),
     ofReal_zero,mul_zero,exp_zero,neg_div_neg_eq]
 
-private lemma transform (h : 1 < σ) (t : ℝ) : 𝓕 (u σ) t = kernel ⟨σ,2*π*t⟩ := by
-  have hs : 0 < (⟨σ,2*π*t⟩ : ℂ).re := (show 0 < σ by linarith)
-  rw [u,Real.fourier_mul_convolution_eq (weight_int_error h) (weight_int_one h),
-    weight_transform,weight_transform,kernel,D_lap h,lap_one hs]
+private lemma transform (h : 1 < σ) t : 𝓕 (u σ) t = kernel ⟨σ,2*π*t⟩ := by
+  rw [u,Real.fourier_mul_convolution_eq (weight_int_error h) <| weight_int_one h,
+    weight_transform,weight_transform,kernel,D_lap h,lap_one <| by positivity]
   grind
 
 lemma norm_sq_mk (x y : ℝ) : ‖(⟨x,y⟩ : ℂ)‖ ^ 2 = x ^ 2 + y ^ 2 := by
   rw [← normSq_eq_norm_sq,normSq_apply]
   ring
 
-lemma kernel_right (h : 1 < σ) (h₂ : σ ≤ 2) (v : ℝ) : ‖kernel ⟨σ,v⟩‖ ≤ (20/(σ-1)) / (1+v^2) := by
+lemma kernel_right (h : 1 < σ) (h₂ : σ ≤ 2) v : ‖kernel ⟨σ,v⟩‖ ≤ 20/(σ-1) / (1+v^2) := by
   rw [kernel,norm_div,norm_pow,norm_sq_mk]
-  exact div_le_div₀ (div_nonneg (by norm_num) (by linarith)) (D_bound h h₂) (by positivity)
-    (add_le_add (by nlinarith) le_rfl)
+  apply div_le_div₀ _ (D_bound h h₂) _ <| add_le_add (by nlinarith) le_rfl
+  positivity
+  positivity
 
 lemma line_cont (σ : ℝ) : Continuous (fun v : ℝ => (⟨σ,v⟩ : ℂ)) := by
   simp only [mk_eq_add_mul_I]
@@ -92,15 +90,15 @@ lemma kernel_cont (h : 1 < σ) : Continuous (fun v => kernel ⟨σ,v⟩) := by
     (pow_ne_zero _ (line_ne hs))).comp
     (line_cont σ).continuousAt)
 
-lemma kernel_int (h : 1 < σ) (h₂ : σ ≤ 2) : Integrable (fun v => kernel ⟨σ,v⟩) :=
-  (integrable_inv_one_add_sq.const_mul (20/(σ-1))).mono'
+lemma kernel_int (h : 1 < σ) (h₂ : σ ≤ 2) : Integrable fun v => kernel ⟨σ,v⟩ :=
+  (integrable_inv_one_add_sq.const_mul <| 20/(σ-1)).mono'
     (kernel_cont h).aestronglyMeasurable
-    (Eventually.of_forall fun v => by simpa only [div_eq_mul_inv] using kernel_right h h₂ v)
+    <| Eventually.of_forall fun v => by grind [div_eq_mul_inv, kernel_right]
 
 lemma integrand_norm (x : ℝ) (s : ℂ) : ‖integrand x s‖ = Real.exp ((s.re-1)*x) * ‖kernel s‖ := by
   simp [integrand, norm_exp, mul_re]
 
-lemma integrand_int (h : 1 < σ) (h₂ : σ ≤ 2) (x : ℝ) : Integrable (fun v => integrand x ⟨σ,v⟩) :=
+lemma integrand_int (h : 1 < σ) (h₂ : σ ≤ 2) x : Integrable fun v => integrand x ⟨σ,v⟩ :=
   ((kernel_int h h₂).norm.const_mul (Real.exp ((σ-1)*x))).mono'
     ((((line_cont σ).sub continuous_const).mul continuous_const).cexp.mul
       (kernel_cont h)).aestronglyMeasurable

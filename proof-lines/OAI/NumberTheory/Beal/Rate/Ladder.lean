@@ -10,8 +10,8 @@ variable (s : Rate)
 def step : ℝ := log (s.r 1) / res
 theorem step_big : 10^24 ≤ step s := by
   have hr : (res : ℝ) = 10^6 := by norm_num [res]
-  rw [step, hr, le_div_iff₀ (by positivity : (0 : ℝ) < 10^6)]
-  simpa only [← pow_add] using s.log_big'
+  simpa only [step, hr, le_div_iff₀ (by positivity : (0 : ℝ)
+      < 10^6), ← pow_add] using s.r_one ▸ s.log_big
 
 /-- A geometric scale finer than `s.r`, with at least a factor of 10^30
 between consecutive entries. -/
@@ -24,7 +24,7 @@ theorem L_strictMono : StrictMono (L s) := fun _ _ h =>
 theorem L_zero : L s 0 = 1 := by simp [L]
 theorem L_neg (i) : L s (-i) = (L s i)⁻¹ := by simp [L, exp_neg]
 theorem L_add (i j) : L s (i+j) = L s i * L s j := by
-  rw [L, Int.cast_add, add_mul, exp_add]; rfl
+  simp [L, Int.cast_add, add_mul, exp_add]
 
 theorem L_one_big : 10^30 ≤ L s 1 := by
   rw [L, Int.cast_one, one_mul]
@@ -33,8 +33,7 @@ theorem L_one_big : 10^30 ≤ L s 1 := by
 
 theorem L_gap {i j} (h : i < j) : 2 * L s i ≤ L s j := by
   refine le_trans ?_ ((L_strictMono s).monotone (show 1 + i ≤ j by omega))
-  rw [L_add]
-  exact mul_le_mul_of_nonneg_right ((by norm_num : (2 : ℝ) ≤ 10^30).trans
+  simpa [L_add] using mul_le_mul_of_nonneg_right ((by norm_num : (2 : ℝ) ≤ 10^30).trans
     (L_one_big s)) (L_pos ..).le
 
 theorem L_rate (k : ℤ) : s.r k = L s (k*res) := by

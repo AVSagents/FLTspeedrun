@@ -16,18 +16,18 @@ variable {K S X Y : Type} [Field K] [NumberField K] [Places K] [Fintype X] [Fint
 abbrev WeightTest (K S : Type) [Field K] := Obj K S → ℤ → Prop
 
 /-- Local decompositions with mass at most `a` and at most `2^b` terms. -/
-def LocalExpansion (L : Layout S X) (v : X → K) (a b : ℝ) (W : WeightTest K S) : Prop :=
-  IntegralEntries v ∧ ∃ u : LocalIndex K → ℝ, tax u ≤ a ∧
+def LocalExpansion (L : Layout S X) (v : X → K) (a b : ℝ) (W : WeightTest K S) :=
+  IntegralEntries v ∧ ∃ u, tax u ≤ a ∧
   ∀ t, ∃ (I : Type) (_ : Fintype I),
     Fintype.card I ≤ (2:ℝ) ^ b ∧
     ∃ (w : I → X → K) (j : I → ℤ),
       (∀ x, v x = ∑ i, w i x) ∧
       ∀ i, LocalBound t (w i) (u t + j i) ∧
-        ((Raw.of L (w i)).obj ≠ 0 → W (Raw.of L (w i)).obj (j i))
+        ((Raw.of L <| w i).obj ≠ 0 → W (Raw.of L <| w i).obj (j i))
 
 /-- The tensor is spanned by at most `2^b` tensors with local expansions.
 The allowed mass increases by the logarithm of the dimension. -/
-def SpanBound (L : Layout S X) (v : X → K) (a b : ℝ) (W : WeightTest K S) : Prop :=
+def SpanBound (L : Layout S X) (v : X → K) (a b : ℝ) (W : WeightTest K S) :=
   ∃ (I : Type) (_ : Fintype I),
     Fintype.card I ≤ (2:ℝ) ^ b ∧
     ∃ (c : I → K) (y : I → X → K),
@@ -49,32 +49,31 @@ theorem mono (h : LocalExpansion L v a b W) (ea : a ≤ a') (eb : b ≤ b')
   obtain ⟨I, tI, hi, w, j, e, g⟩ := h t
   exact ⟨I, tI, hi.trans (two_mono eb), w, j, e, fun i => ⟨(g i).1, fun h => ew _ _ ((g i).2 h)⟩⟩
 
-theorem trivial (hv : IntegralEntries v) (h : ∀ t, LocalBound t v a)
-    (hw : W (Raw.of L v).obj 0) : LocalExpansion L v a 0 W := by
-  exact ⟨hv, (fun _ => a), (tax_const a).le, fun t =>
-    ⟨Unit, inferInstance, by simp, fun _ => v, fun _ => 0, by simp,
-      fun _ => ⟨by simpa using h t, fun _ => hw⟩⟩⟩
+theorem trivial : IntegralEntries v → (∀ t, LocalBound t v a) → W (Raw.of L v).obj 0 →
+    LocalExpansion L v a 0 W := fun hv h hw => ⟨hv, _, tax_const a |>.le, fun t =>
+    ⟨Unit, inferInstance, by simp, _, _, by simp,
+      Function.const _ ⟨by simpa using h t, fun _ => hw⟩⟩⟩
 
-theorem prod (hv : LocalExpansion L v a b W) (hz : LocalExpansion M z a' b' W')
-    (hw : ∀ r j s i, W r j → W' s i → r*s ≠ 0 → W'' (r*s) (j+i)) :
-    LocalExpansion (L.prod M) (tmul v z) (a+a') (b+b') W'' := by
-  obtain ⟨hv, u, hu, h⟩ := hv
-  obtain ⟨hz, u', hu', h'⟩ := hz
-  refine ⟨hv.prod hz, _, (tax_add u u').le.trans (add_le_add hu hu'), fun t => ?_⟩
+theorem prod : LocalExpansion L v a b W → LocalExpansion M z a' b' W' → (∀ r j s i, W r j →
+    W' s i → r*s ≠ 0 → W'' (r*s) (j+i)) → LocalExpansion (L.prod M) (tmul v z) (a+a') (b+b') W'' :=
+        by
+  rintro ⟨hv, u, hu, h⟩ ⟨hz, u', hu', h'⟩ hw
+  refine ⟨hv.prod hz, _, tax_add .. |>.le.trans <| add_le_add hu hu', fun t => ?_⟩
   obtain ⟨I, tI, hi, w, i, e, g⟩ := h t
   obtain ⟨J, tJ, hj, w', j, e', g'⟩ := h' t
   refine ⟨I × J, inferInstance, ?_,
-    (fun p => tmul (w p.1) (w' p.2)), (fun p => i p.1 + j p.2), fun x => ?_,
+    fun p => tmul (w p.1) <| w' p.2, fun p => i p.1 + j p.2, fun x => ?_,
     fun p => ⟨?_, ?_⟩⟩
-  · rw [Fintype.card_prod, Nat.cast_mul, two_add]
-    exact mul_le_mul hi hj (by positivity) (by positivity)
-  · rw [tmul_apply, e, e', Finset.sum_mul, Fintype.sum_prod_type]
-    simp [Finset.mul_sum]
-  · dsimp only
-    simpa [Int.cast_add, add_add_add_comm] using (g _).1.prod (g' _).1
-  · intro hn
-    change (Raw.of L (w p.1)).obj * (Raw.of M (w' p.2)).obj ≠ 0 at hn
-    exact hw _ _ _ _ ((g _).2 (left_ne_zero_of_mul hn)) ((g' _).2 (right_ne_zero_of_mul hn)) hn
+  rw [Fintype.card_prod, Nat.cast_mul, two_add]
+  apply mul_le_mul hi hj
+  positivity
+  positivity
+  rw [tmul_apply, e, e', Finset.sum_mul, Fintype.sum_prod_type]
+  simp [Finset.mul_sum]
+  simpa [add_add_add_comm] using (g _).1.prod (g' _).1
+  intro hn
+  change (Raw.of ..).obj * (Raw.of ..).obj ≠ 0 at hn
+  exact hw _ _ _ _ (g _ |>.2 <| left_ne_zero_of_mul hn) (g' _ |>.2 <| right_ne_zero_of_mul hn) hn
 
 theorem comap (h : LocalExpansion L v a b W) (e : Y ≃ X) (he : M.Local L e) :
     LocalExpansion M (v ∘ e) a b W := by
@@ -97,15 +96,15 @@ theorem mono (h : SpanBound L v a b W) (ea : a ≤ a') (eb : b ≤ b')
   obtain ⟨I, tI, hi, c, y, e, g⟩ := h
   exact ⟨I, tI, hi.trans (two_mono eb), c, y, e, fun i => (g i).mono (by gcongr) eb ew⟩
 
-theorem prod [Nonempty X] [Nonempty Y] (hv : SpanBound L v a b W) (hz : SpanBound M z a' b' W')
-    (hw : ∀ r j s i, W r j → W' s i → r*s ≠ 0 → W'' (r*s) (j+i)) :
-    SpanBound (L.prod M) (tmul v z) (a+a') (b+b') W'' := by
-  obtain ⟨I, tI, hi, c, w, e, g⟩ := hv
-  obtain ⟨J, tJ, hj, c', w', e', g'⟩ := hz
+theorem prod [Nonempty X] [Nonempty Y] : SpanBound L v a b W → SpanBound M z a' b' W' →
+    (∀ r j s i, W r j → W' s i → r*s ≠ 0 → W'' (r*s) (j+i)) → SpanBound (L.prod M) (tmul v z)
+    (a+a') (b+b') W'' :=
+  by
+  rintro ⟨I, tI, hi, c, w, e, g⟩ ⟨J, tJ, hj, c', w', e', g'⟩ hw
   refine ⟨I × J, inferInstance, ?_, (fun p => c p.1 * c' p.2),
     (fun p => tmul (w p.1) (w' p.2)), fun x => ?_, fun p => ?_⟩
-  · rw [Fintype.card_prod, Nat.cast_mul, two_add]
-    exact mul_le_mul hi hj (by positivity) (by positivity)
+  · simpa [Fintype.card_prod, Nat.cast_mul, two_add] using mul_le_mul hi hj (by positivity)
+      (by positivity)
   · rw [tmul_apply, e, e', Finset.sum_mul, Fintype.sum_prod_type]
     simp [tmul_apply, Finset.mul_sum, mul_mul_mul_comm]
   · simpa [bits_prod, add_add_add_comm] using (g _).prod (g' _) hw
@@ -114,14 +113,13 @@ theorem comap (h : SpanBound L v a b W) (e : Y ≃ X) (he : M.Local L e) :
     SpanBound M (v ∘ e) a b W := by
   obtain ⟨I, tI, hi, c, y, f, g⟩ := h
   refine ⟨I, tI, hi, c, (fun i => y i ∘ e), fun _ => f _, fun i => ?_⟩
-  rw [bits_congr e]
-  exact (g i).comap e he
+  simpa only [bits_congr e] using (g i).comap e he
 
-theorem liquid (h : SpanBound L v a b W) : HasSpanBound (Raw.of L v).obj a b W := by
-  intro Y _ M z eq
+theorem liquid : SpanBound L v a b W → HasSpanBound (Raw.of L v).obj a b W := by
+  intro h Y _ M z eq
   rcases Raw.obj_eq.mp eq with ⟨e, he, hz⟩|⟨hz, _⟩
-  · exact (show z = v ∘ e from funext hz).symm ▸ h.comap e he
-  · exact (show z = 0 from hz).symm ▸ zero
+  exact (show z = v ∘ e from funext hz).symm ▸ h.comap e he
+  exact (show z = 0 from hz).symm ▸ zero
 end SpanBound
 
 namespace HasSpanBound
@@ -137,20 +135,19 @@ theorem one (hw : W 1 0) : HasSpanBound (1 : Obj K S) 0 0 W := by
   apply SpanBound.liquid (L:=(Raw.one K S).lay) (v:=(Raw.one K S).val)
   refine ⟨Unit, inferInstance, by simp, (fun _ => 1), (fun _ => (Raw.one K S).val),
     by simp, fun _ => ?_⟩
-  rw [bits_subsingleton, add_zero]
-  exact LocalExpansion.trivial (fun _ => isIntegral_one) (fun _ => LocalBound.unit _) hw
+  simpa only [bits_subsingleton, add_zero] using LocalExpansion.trivial (fun _ => isIntegral_one)
+      (fun _ => LocalBound.unit _) hw
 
 theorem mul (hx : HasSpanBound x a b W) (hy : HasSpanBound y a' b' W')
     (hw : ∀ r j s i, W r j → W' s i → r*s ≠ 0 → W'' (r*s) (j+i)) :
     HasSpanBound (x*y) (a+a') (b+b') W'' := by
   by_cases e : x*y = 0
-  · rw [e]; exact zero
-  obtain ⟨r, rfl⟩ := x.exists_rep
-  obtain ⟨s, rfl⟩ := y.exists_rep
+  exact e ▸ zero
+  rcases x.exists_rep, y.exists_rep with ⟨⟨r, rfl⟩, ⟨s, rfl⟩⟩
   let := Fintype.ofFinite r.X
   let := Fintype.ofFinite s.X
-  have : Nonempty r.X := ⟨(Raw.exists_ne (left_ne_zero_of_mul e)).choose⟩
-  have : Nonempty s.X := ⟨(Raw.exists_ne (right_ne_zero_of_mul e)).choose⟩
+  have : Nonempty r.X := ⟨(Raw.exists_ne <| left_ne_zero_of_mul e).choose⟩
+  have : Nonempty s.X := ⟨(Raw.exists_ne <| right_ne_zero_of_mul e).choose⟩
   exact ((hx r.lay r.val rfl).prod (hy s.lay s.val rfl) hw).liquid
 end HasSpanBound
 
@@ -158,14 +155,14 @@ section LocalFinite
 open Filter
 variable {I : Type*} {V : I → WeightTest K S} {l : Filter I}
 /-- Payout eligibility is only needed for finitely many payouts. -/
-theorem LocalExpansion.finite_mono (h : LocalExpansion L v a b W)
-    (ew : ∀ r j, r ≠ 0 → W r j → ∀ᶠ i in l, V i r j) : ∀ᶠ i in l, LocalExpansion L v a b (V i) := by
-  obtain ⟨hv, u, hu, h⟩ := h
+theorem LocalExpansion.finite_mono : LocalExpansion L v a b W → (∀ r j, r ≠ 0 → W r j →
+    ∀ᶠ i in l, V i r j) → ∀ᶠ i in l, LocalExpansion L v a b <| V i := by
+  rintro ⟨hv, u, hu, h⟩ ew
   choose J tJ hi w j e g using h
-  have eg : ∀ᶠ i in l, ∀ t k, (Raw.of L (w t k)).obj ≠ 0 → V i (Raw.of L (w t k)).obj (j t k) := by
-    simpa only [eventually_all] using fun t k hx => ew _ _ hx ((g t k).2 hx)
-  filter_upwards [eg] with i gi
-  exact ⟨hv, u, hu, fun t => ⟨J t, tJ t, hi t, w t, j t, e t, fun k => ⟨(g t k).1, gi t k⟩⟩⟩
+  filter_upwards [(by
+    simpa only [eventually_all] using fun t k hx => ew _ _ hx <| g .. |>.2 hx : ∀ᶠ i in l, ∀ t k,
+      (Raw.of L <| w t k).obj ≠ 0 → V ..)] with i gi
+  use hv, u, hu, fun t => ⟨_, _, hi t, _, _, e t, fun k => ⟨g .. |>.1, gi t k⟩⟩
 
 theorem HasSpanBound.finite_mono {x : Obj K S} (h : HasSpanBound x a b W)
     (ew : ∀ r j, r ≠ 0 → W r j → ∀ᶠ i in l, V i r j) : ∀ᶠ i in l, HasSpanBound x a b (V i) := by
@@ -178,28 +175,28 @@ end LocalFinite
 
 section DiskExit
 variable {c : ℝ} {A : Set (Obj K S)}
-private lemma count_union {I Z : Type} [Fintype I] [DecidableEq Z] (R : I → Finset Z)
-    (hi : Fintype.card I ≤ (2:ℝ)^a) (small : ∀ i, (R i).card ≤ (2:ℝ)^b) :
-    (Finset.univ.biUnion R).card ≤ (2:ℝ)^(a+b) := by
-  rw [two_add]
-  have h : ((Finset.univ.biUnion R).card : ℝ) ≤ ∑ i, ((R i).card : ℝ) := by
-    rw [← Nat.cast_sum]
-    exact_mod_cast Finset.card_biUnion_le
-  refine (h.trans (Finset.sum_le_sum fun i _ => small i)).trans ?_
-  simpa using mul_le_mul_of_nonneg_right hi (show 0 ≤ (2:ℝ)^b by positivity)
+private lemma count_union {I Z : Type} [Fintype I] [DecidableEq Z] (R : I → Finset Z) :
+    Fintype.card I ≤
+    (2:ℝ)^a → (∀ i, (R i).card ≤ (2:ℝ)^b) → (Finset.univ.biUnion R).card ≤ (2:ℝ)^(a+b) :=
+        fun hi small => by
+      rw [two_add]
+      apply ((by
+        exact_mod_cast Finset.card_biUnion_le : (Finset.univ.biUnion R).card ≤ ∑ i, (R i |>.card :
+          ℝ)).trans <| Finset.sum_le_sum fun i _ => small i).trans
+      simpa using mul_le_mul_of_nonneg_right hi <| by positivity
 
 /-- From a sufficiently negative-mass vault we can exit with a ticket. -/
-theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 0 ≤ c)
-    (hneg : a + (b + c + bits X) < 0) (hw : ∀ r j, W r j → r ≠ 0 → 0 ≤ j → r ∈ A) :
-    Tests A c (bits (LocalIndex K) + b) L v := by
-  obtain ⟨hv, u, hu, h⟩ := h
+theorem LocalExpansion.exit : LocalExpansion L v a b W → 0 ≤ b → 0 ≤ c → a + (b + c + bits X) < 0 →
+    (∀ r j, W r j → r ≠ 0 → 0 ≤ j → r ∈ A) → Tests A c (bits (LocalIndex K) + b) L v :=
+  by
+  rintro ⟨hv, u, hu, h⟩ _ _ hneg _
   choose I tI hi w j e g using h
   let U (t) := Finset.univ.filter fun i =>
     0 ≤ j t i ∧ (Raw.of L (w t i)).obj ≠ 0
   let R (t) := (U t).image (w t)
   refine ⟨Finset.univ.biUnion R, ?_, ?_, ?_⟩
-  · refine count_union R (card_le_rpow_bits _) fun t => le_trans ?_ (hi t)
-    exact_mod_cast (Finset.card_image_le.trans (U t).card_le_univ)
+  · exact count_union R (card_le_rpow_bits _) fun t => le_trans (mod_cast
+      (Finset.card_image_le.trans (U t).card_le_univ)) (hi t)
   · grind
   · intro f hf hz
     have hf' : IntegralEntries f := fun x => (hf x inferInstance).1
@@ -248,23 +245,22 @@ theorem LocalExpansion.exit (h : LocalExpansion L v a b W) (hb : 0 ≤ b) (hc : 
         _ ≤ (2:ℝ)^b * (2^(bits X) * (2^c * 2^(u t))) := by
           rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
           exact mul_le_mul_of_nonneg_right (hi _) (by positivity)
-        _ = _ := by rw [two_add, two_add, two_add]; dsimp [t]; ring
+        _ = _ := by rw [two_add, two_add, two_add]; ring
 
-theorem SpanBound.exit (h : SpanBound L v a b W) (hb : 0 ≤ b) (hc : 0 ≤ c)
-    (hneg : a + b + c + 2 * bits X < 0) (hw : ∀ r j, W r j → r ≠ 0 → 0 ≤ j → r ∈ A) :
-    Tests A c (b + (bits (LocalIndex K) + b)) L v := by
-  obtain ⟨I, tI, hi, d, y, e, g⟩ := h
+theorem SpanBound.exit : SpanBound L v a b W → 0 ≤ b → 0 ≤ c → a + b + c + 2 * bits X < 0 →
+    (∀ r j, W r j → r ≠ 0 → 0 ≤ j → r ∈ A) → Tests A c (b + (bits (LocalIndex K) + b)) L v := by
+  rintro ⟨I, tI, hi, d, y, e, g⟩ hb hc _ hw
   choose R small inA test using
-    (fun i => (g i).exit hb hc (by linarith only [hneg]) hw)
+    fun i => g i |>.exit hb hc (by linarith ) hw
   refine ⟨Finset.univ.biUnion R, ?_, ?_, ?_⟩
-  · exact count_union R hi small
-  · grind
-  · intro f hf hz
-    simp_rw [e, Finset.mul_sum]
-    rw [Finset.sum_comm]
-    refine Finset.sum_eq_zero fun i _ => ?_
-    simp_rw [mul_left_comm _ (d i), ← Finset.mul_sum]
-    rw [test i f hf _, mul_zero]
-    exact fun z h => hz z (Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ _, h⟩)
+  exact count_union R hi small
+  grind
+  intro f hf hz
+  simp_rw [e, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_eq_zero fun i _ => ?_
+  simp_rw [mul_left_comm .., ← Finset.mul_sum]
+  rw [test i f hf _, mul_zero]
+  exact fun z h => hz z <| Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ _, h⟩
 end DiskExit
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

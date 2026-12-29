@@ -54,22 +54,20 @@ lemma F_ne (hs : 1 < s.re) : F s ≠ 0 := by
 
 def W (s : ℂ) := LSeries (fun n => (Λ n : ℂ)) s
 lemma W_eq (hs : 1 < s.re) : W s = 1/(s-1) - logDeriv F s := by
-  have he : F =ᶠ[nhds s] (fun z => (z-1)*riemannZeta z) :=
-    Eventually.mono ((isOpen_lt continuous_const continuous_re).mem_nhds hs) (fun _ h => F_eq h)
-  have hL : logDeriv F s = logDeriv ((fun z => z-1) * riemannZeta) s := by
-    rw [logDeriv_apply,logDeriv_apply,he.deriv_eq,F_eq hs]
-    rfl
-  rw [W,LSeries_vonMangoldt_eq_deriv_riemannZeta_div hs,hL,
-    logDeriv_mul (f := fun z => z - 1) s (sub_one_ne hs)
+  have he : F =ᶠ[nhds s] fun z => (z-1)*riemannZeta z :=
+    Eventually.mono (isOpen_lt continuous_const continuous_re |>.mem_nhds hs) fun _ => F_eq
+  rw [W,LSeries_vonMangoldt_eq_deriv_riemannZeta_div hs,(by
+    rw [logDeriv_apply,he.deriv_eq,F_eq hs]
+    rfl : logDeriv .. = logDeriv ((·-1) * riemannZeta) s),
+    logDeriv_mul s (sub_one_ne hs)
       (riemannZeta_ne_zero_of_one_lt_re hs) (by fun_prop)
-      (differentiableAt_riemannZeta (sub_ne_zero.mp (sub_one_ne hs))),
+      <| differentiableAt_riemannZeta <| sub_ne_zero.mp <| sub_one_ne hs,
     logDeriv_apply,logDeriv_apply,deriv_sub_const,deriv_id'']
   ring
 
 lemma growth_psi : Growth (fun x => ψ (Real.exp x)) 1 (Real.log 4 + 4) := by
   refine ⟨psi_mono.measurable.comp Real.measurable_exp, fun x _ => ?_⟩
-  rw [abs_of_nonneg (psi_nonneg _),one_mul]
-  exact psi_le_const_mul_self (Real.exp_pos x).le
+  simpa only [abs_of_nonneg (psi_nonneg _),one_mul] using psi_le_const_mul_self (Real.exp_pos x).le
 
 lemma W_lap (hs : 1 < s.re) : W s = s * lap (fun x => ψ (Real.exp x)) s :=
   lseries_lap _ (fun _ => vonMangoldt_nonneg) growth_psi (fun _ => rfl) hs
@@ -117,8 +115,7 @@ lemma norm_series_le (hs : 1 < s.re) (hs₂ : s.re ≤ 2)
     refine ((norm_tsum_le_tsum_norm hf.norm).trans ?_).trans (re_le_norm _)
     rw [re_tsum hg]
     refine hf.norm.tsum_le_tsum (fun n => ?_) (reCLM.summable hg)
-    rw [term_re, LSeries.norm_term_eq]
-    simp only [ofReal_re,ofReal_im,mul_zero,Real.cos_zero,mul_one]
+    simp only [term_re, LSeries.norm_term_eq, ofReal_re,ofReal_im,mul_zero,Real.cos_zero,mul_one]
     split
     · exact le_rfl
     · exact div_le_div_of_nonneg_right (hfg n) (by positivity)
@@ -144,39 +141,36 @@ lemma D_bound (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : ‖D s‖ ≤ 20 / (s.re - 
   linarith
 
 lemma F_lower (hs : 1 < s.re) (hs₂ : s.re ≤ 2) : (s.re - 1)^2 ≤ 2 * ‖F s‖ := by
-  let f (n : ℕ) := (μ n : ℂ)
-  have hpos : 0 < s.re - 1 := sub_pos.mpr hs
-  have h₂ : ‖LSeries f s‖ * (s.re-1) ≤ 2 := by
-    rw [← le_div_iff₀ hpos, ← mul_one (2:ℝ)]
-    refine norm_series_le hs hs₂ (fun _ => 1) ?_ (LSeriesSummable_moebius_iff.mpr hs)
-      (LSeriesSummable_one_iff.mpr hs) growth_A (A_series hs)
-    intro n
-    norm_cast
-    exact abs_moebius_le_one
-  have he : F s * LSeries f s = s-1 := by
-    rw [F_eq hs,← LSeries_one_eq_riemannZeta hs,mul_assoc]
-    unfold f
-    rw [LSeries_one_mul_Lseries_moebius hs,mul_one]
+  have hpos := sub_pos.mpr hs
   calc
     _ ≤ ‖s-1‖ * (s.re-1) := by
-      rw [sq]; exact mul_le_mul_of_nonneg_right (by simpa using re_le_norm (s-1)) hpos.le
-    _ = (‖LSeries f s‖ * (s.re-1)) * ‖F s‖ := by rw [← he,norm_mul]; ring
-    _ ≤ _ := mul_le_mul_of_nonneg_right h₂ (by positivity)
+      rw [sq]; exact mul_le_mul_of_nonneg_right (re_le_norm <| s-1) hpos.le
+    _ = ‖LSeries ..‖ * (s.re-1) * ‖F s‖ := by rw [← (by
+    rw [F_eq hs,← LSeries_one_eq_riemannZeta hs,mul_assoc, LSeries_one_mul_Lseries_moebius
+      hs,mul_one] : F s * LSeries .. = s-1),norm_mul]; ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right (by
+    rw [← le_div_iff₀ hpos, ← mul_one 2]
+    apply norm_series_le hs hs₂ _ _ (LSeriesSummable_moebius_iff.mpr hs)
+      (LSeriesSummable_one_iff.mpr hs) growth_A <| A_series hs
+    intro
+    norm_cast
+    exact abs_moebius_le_one) <| by positivity
 
 /-- de la Vallée Poussin positivity. -/
-lemma three_four_one {σ : ℝ} (hs : 1 < σ) (t : ℝ) :
+lemma three_four_one {σ} (hs : 1 < σ) t :
     0 ≤ 3 * (W ⟨σ,0⟩).re + 4 * (W ⟨σ,t⟩).re + (W ⟨σ,2*t⟩).re := by
-  let f (n : ℕ) := (Λ n : ℂ)
-  have h (u : ℝ) : HasSum (fun n => (LSeries.term f ⟨σ,u⟩ n).re) (W ⟨σ,u⟩).re :=
-    reCLM.hasSum (show Summable (LSeries.term f ⟨σ,u⟩) from
+  let f n := (Λ n : ℂ)
+  have h u : HasSum (fun n => LSeries.term .. |>.re) (W _).re :=
+    reCLM.hasSum (show Summable <| LSeries.term f ⟨σ,u⟩ from
       LSeriesSummable_vonMangoldt hs).hasSum
-  rw [← ((((h 0).mul_left 3).add ((h t).mul_left 4)).add (h (2*t))).tsum_eq]
-  refine tsum_nonneg fun n => ?_
+  rw [← ((h 0 |>.mul_left 3 |>.add <| h t |>.mul_left 4).add <| h _).tsum_eq]
+  apply tsum_nonneg
+  intro n
   simp only [f,term_re,mul_zero,Real.cos_zero,mul_one]
   split
-  · norm_num
-  · rw [mul_left_comm _ 2, Real.cos_two_mul]
-    have hnn : 0 ≤ Λ n / (n : ℝ)^σ := div_nonneg vonMangoldt_nonneg (by positivity)
-    exact (show 0 ≤ Λ n / (n : ℝ)^σ * (2 * (1 + Real.cos (Real.log n*t))^2)
-      from mul_nonneg hnn (by positivity)).trans (by apply le_of_eq; ring)
+  norm_num
+  rw [mul_left_comm _ 2, Real.cos_two_mul]
+  apply (show 0 ≤ Λ n / n^σ * (2 * (1 + Real.cos _)^2)
+    from mul_nonneg (div_nonneg vonMangoldt_nonneg <| by positivity) <| by positivity).trans
+  apply le_of_eq; ring
 end OAI.NumberTheory.Beal.PrimeEstimate

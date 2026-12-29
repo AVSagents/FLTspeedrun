@@ -20,7 +20,7 @@ abbrev Distance (I : Type) := I → I → ℝ
 
 variable {I J : Type}
 /-- Pull a distance matrix back to an arbitrary list of sites. -/
-def Distance.pull (d : Distance J) (f : I → J) : Distance I := fun x y => d (f x) (f y)
+def Distance.pull (d : Distance J) (f : I → J) := fun x y => d (f x) <| f y
 
 /-- The pseudometric condition, as a predicate on distance matrices. -/
 structure IsPseudo (d : Distance I) : Prop where

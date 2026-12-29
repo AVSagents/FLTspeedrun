@@ -52,19 +52,19 @@ theorem chord_halfTime_symm (a b : X) : chord a b halfTime = chord b a halfTime 
   exact le_of_eq (by ring)
 
 /-- Closed balls are stable under the midpoint smoothing step. -/
-theorem midpoint_mem {x a b : X} {r : ℝ} (ha : a ∈ Metric.closedBall x r)
-    (hb : b ∈ Metric.closedBall x r) : chord a b halfTime ∈ Metric.closedBall x r := by
-  rw [Metric.mem_closedBall] at *
+theorem midpoint_mem {x a b : X} {r} : a ∈ Metric.closedBall x r → b ∈ Metric.closedBall x r →
+    chord a b halfTime ∈ Metric.closedBall x r := by
+  simp at *
   have h := dist_chord_le a b x x halfTime
-  rw [chord_same, coe_halfTime] at h
-  linarith only [h, ha, hb]
+  simp at h
+  grind
 
 /-- Polarization on two directed chords. -/
 def cross (a b c d : X) : ℝ := (dist a d ^ 2 + dist b c ^ 2 - dist a c ^ 2 - dist b d ^ 2) / 2
 
 omit [Space X] in
 theorem cross_neg (a b c d : X) : cross a b d c = -cross a b c d := by
-  simp only [cross]; ring
+  grind [cross]
 
 theorem cn_joint (a b c d : X) (t : I) :
     dist (chord a c t) (chord b d t) ^ 2 ≤
@@ -72,31 +72,29 @@ theorem cn_joint (a b c d : X) (t : I) :
       2 * (1 - (t : ℝ)) * t * cross a b c d := by
   refine (cn _ _ _ _).trans ?_
   rw [dist_comm _ b, dist_comm _ d]
-  have hb := cn a c t b
-  have hd := cn a c t d
+  rcases cn a c t b, cn a c t d with ⟨hb, hd⟩
   rw [dist_comm b a] at hb
   rw [dist_comm d a, dist_comm d c] at hd
   unfold cross
-  have h0 := unitInterval.nonneg t
-  have h1 := unitInterval.one_minus_nonneg t
+  rcases unitInterval.nonneg t, unitInterval.one_minus_nonneg t with ⟨h0, h1⟩
   linear_combination (1 - (t : ℝ)) * hb + (t : ℝ) * hd
 
-private theorem polar {A B c : ℝ} (a : 0 < A) (b : 0 < B)
-    (h : ∀ t : I, 0 ≤ (1 - (t : ℝ)) ^ 2 * A ^ 2 + (t : ℝ) ^ 2 * B ^ 2 +
+private theorem polar {A B c} (a : 0 < A) (b : 0 < B)
+    (h : ∀ t : I, 0 ≤ (1 - t) ^ 2 * A ^ 2 + t ^ 2 * B ^ 2 +
       2 * (1 - (t : ℝ)) * t * -c) : c ≤ A * B := by
-  let t : I := ⟨A / (A+B), unitInterval.div_mem a.le (by positivity) (by linarith)⟩
+  let t : I := ⟨A / (A+B), unitInterval.div_mem a.le (by positivity) <| by linarith⟩
   specialize h t
   dsimp [t] at h
   field_simp at h
-  apply le_of_mul_le_mul_left _ (show 0 < 2*A*B by positivity)
-  linear_combination h
+  apply le_of_mul_le_mul_left _ <| show 0 < 2*A*B by positivity
+  grind
 
 theorem cross_le (a b c d : X) : cross a b c d ≤ dist a b * dist c d := by
   by_cases hab : a = b
-  · subst b; simp only [cross, dist_self]; exact le_of_eq (by ring)
+  simp_all [cross, dist_self, le_of_eq]
   by_cases hcd : c = d
-  · subst d; simp only [cross, dist_self]; exact le_of_eq (by ring)
-  refine polar (dist_pos.mpr hab) (dist_pos.mpr hcd) fun t => ?_
-  rw [dist_comm c d, ← cross_neg]
-  exact (sq_nonneg _).trans (cn_joint _ _ _ _ _)
+  simp_all [cross, dist_self, le_of_eq]
+  apply polar (dist_pos.mpr hab) <| dist_pos.mpr hcd
+  intro
+  simpa only [dist_comm c d, ← cross_neg] using (sq_nonneg _).trans <| cn_joint ..
 end OAI.NumberTheory.Transcendence.Schanuel.CAT

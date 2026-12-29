@@ -26,18 +26,20 @@ theorem PrimeOK.hi (hp : PrimeOK g v) : exp (g.r 70000) ≤ exp (-(g.r 70000)) *
     ← exp_add, ← two_mul]
   exact hp.large
 
-private theorem place_exists (K : Type) [Field K] [NumberField K] {x : ℝ} (hx : 1 ≤ x) :
-    ∃ v : FinPlace K, x < v.resPrime.val ∧ (v.resPrime.val : ℝ) ≤ 2 * x := by
-  obtain ⟨p, hp, p₁, p₂⟩ := Nat.exists_prime_lt_and_le_two_mul ⌊x⌋₊ (Nat.floor_pos.mpr hx).ne'
-  have : Fact p.Prime := ⟨hp⟩
+section
+variable (K : Type) [Field K] [NumberField K] {x : ℝ} (N : ℕ)
+private theorem place_exists (hx : 1 ≤ x) :
+    ∃ v : FinPlace K, x < v.resPrime.val ∧ v.resPrime.val ≤ 2 * x := by
+  obtain ⟨p, hp, p₁, p₂⟩ := Nat.exists_prime_lt_and_le_two_mul _ (Nat.floor_pos.mpr hx).ne'
+  have : Fact p.Prime := .mk hp
   obtain ⟨v, hv⟩ : PPlace K p := Classical.ofNonempty
-  refine ⟨v, ?_⟩
+  use v
   rw [hv]
   have h0 := zero_le_one.trans hx
-  exact ⟨(Nat.floor_lt h0).mp p₁, le_trans (by exact_mod_cast p₂)
-    (mul_le_mul_of_nonneg_left (Nat.floor_le h0) (by norm_num : (0:ℝ) ≤ 2))⟩
+  use (Nat.floor_lt h0).mp p₁, le_trans (mod_cast p₂)
+    <| mul_le_mul_of_nonneg_left (Nat.floor_le h0) <| by norm_num
 
-theorem prime_exists (K : Type) [Field K] [NumberField K] (N : ℕ) :
+theorem prime_exists :
     ∀ᶠ g : Rate in atTop, ∃ v : FinPlace K, N < v.resPrime.val ∧ PrimeOK g v := by
   let C := ModO.repConstant (RingOfIntegers.basis K)
   have ht : Tendsto (fun g : Rate => exp (2 * g.r 70000)) atTop atTop :=
@@ -45,9 +47,8 @@ theorem prime_exists (K : Type) [Field K] [NumberField K] (N : ℕ) :
   filter_upwards [ht.eventually (eventually_ge_atTop (N : ℝ)),
     ht.eventually (eventually_ge_atTop (4 * C))] with g hg hc
   obtain ⟨v, hv, hv'⟩ := place_exists K
-    (show 1 ≤ exp (2 * g.r 70000) from one_le_exp_iff.mpr (mul_pos two_pos (g.r_pos _)).le)
+    (show 1 ≤ exp _ from one_le_exp_iff.mpr (mul_pos two_pos (g.r_pos _)).le)
   refine ⟨v, Nat.cast_lt.mp (hg.trans_lt hv), hv.le, fun σ z => ?_⟩
-  have : NeZero v.resPrime.val := ⟨v.resPrime.property.ne_zero⟩
   calc
     _ ≤ C * ((v.resPrime.val ^ 2 : ℕ) : ℝ) := ModO.norm_rep_le ..
     _ ≤ C * (2 * exp (2 * g.r 70000)) ^ 2 := by
@@ -55,8 +56,9 @@ theorem prime_exists (K : Type) [Field K] [NumberField K] (N : ℕ) :
       rw [Nat.cast_pow]; gcongr
     _ ≤ exp (6 * g.r 70000) := by
       rw [show exp (6 * g.r 70000) = exp (2 * g.r 70000) ^ 3 by
-        rw [pow_succ, sq, ← exp_add, ← exp_add]; congr 1; ring]
+        rw [pow_succ, sq, ← exp_add, ← exp_add]; ring]
       linear_combination exp (2 * g.r 70000) ^ 2 * hc
     _ ≤ exp (g.r 490000) := exp_le_exp.mpr (g.rates rfl)
+end
 end Sweep
 end OAI.NumberTheory.Beal.Calibration

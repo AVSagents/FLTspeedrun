@@ -5,6 +5,7 @@ import Mathlib.Data.Fintype.Option
 import Mathlib.Algebra.Order.Pi
 import Mathlib.Algebra.Order.Monoid.TypeTags
 
+open scoped Classical
 /-!
 # Finite generation and grouping words into blocks
 -/
@@ -19,7 +20,7 @@ def cut (w : M →* Multiplicative ℤ) (P : Submonoid M) : Submonoid M where
   one_mem' := ⟨P.one_mem, by simp⟩
   mul_mem' := by
     rintro x y ⟨hx, h⟩ ⟨hy, k⟩
-    exact ⟨P.mul_mem hx hy, by rw [map_mul, toAdd_mul]; exact add_nonneg h k⟩
+    exact ⟨P.mul_mem hx hy, by simpa only [map_mul, toAdd_mul] using add_nonneg h k⟩
 
 /-- Gordan's lemma, here with a single inequality. -/
 theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) : (cut w P).FG := by
@@ -30,24 +31,20 @@ theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) : (
   let eval : G →* M :=
     { toFun := fun x => ∏ a : s, (a:M) ^ (toAdd x (some a))
       map_one' := by simp [G]
-      map_mul' := by
-        intro x y
+      map_mul' := fun x y => by
         rw [← Finset.prod_mul_distrib]
         exact Finset.prod_congr rfl fun _ _ => pow_add .. }
   let balance : G →* Multiplicative ℤ :=
     { toFun := fun x => ofAdd (toAdd x none)
       map_one' := rfl
-      map_mul' := by
-        intro x y
-        exact congrArg ofAdd (Int.natCast_add ..) }
+      map_mul' := fun x y => congrArg ofAdd (Int.natCast_add ..) }
   suffices cut w (Submonoid.closure s) =
       Submonoid.map eval ((w.comp eval).eqLocusM balance) by
     simpa only [this] using (Submonoid.fg_eqLocusM ..).map _
   ext x
   constructor
   · rintro ⟨hx, hw⟩
-    obtain ⟨n, _, hn⟩ := Submonoid.mem_closure_finset.mp hx
-    obtain ⟨a, ha⟩ := Int.eq_ofNat_of_zero_le hw
+    rcases Submonoid.mem_closure_finset.mp hx, Int.eq_ofNat_of_zero_le hw with ⟨⟨n, _, hn⟩, ⟨a, ha⟩⟩
     let v : G := ofAdd (fun i => i.elim a (fun j => n j))
     have eq : eval v = x := (s.prod_attach (fun i => i ^ n i)).trans hn
     refine ⟨v, ?_, eq⟩
@@ -56,9 +53,7 @@ theorem fg_cut (w : M →* Multiplicative ℤ) {P : Submonoid M} (hP : P.FG) : (
     rfl
   · rintro ⟨v, hv, rfl⟩
     refine ⟨Submonoid.prod_mem _ fun a _ => pow_mem (Submonoid.subset_closure a.property) _, ?_⟩
-    change w (eval v) = balance v at hv
-    rw [hv]
-    exact Int.natCast_nonneg _
+    exact hv ▸ Int.natCast_nonneg _
 
 variable {A : Type*}
 /-- A scheme for extending evidence from letters to words, with two
@@ -82,8 +77,7 @@ theorem allpowers {x : M} {s : Set A} {b : ℝ} {d : ℕ}
   refine ⟨d * max 0 b, fun n => ?_⟩
   rw [← Nat.mod_add_div n d, pow_add, pow_mul]
   refine h.mono (h.mul (h.pow hx _) (h.pow hfree _)) Set.Subset.rfl ?_
-  rw [mul_zero, add_zero]
-  exact mul_le_mul_of_nonneg (Nat.cast_le.mpr (Nat.mod_lt n hd).le)
+  simpa only [mul_zero, add_zero] using mul_le_mul_of_nonneg (Nat.cast_le.mpr (Nat.mod_lt n hd).le)
     (le_max_right _ _) (Nat.cast_nonneg _) (le_max_left _ _)
 
 /-- A uniform bound on all powers of each generator gives a single
@@ -91,15 +85,13 @@ finite stock and a single overhead for every word. -/
 theorem uniformly {U : Set M} (hf : U.Finite)
     (g : ∀ x ∈ U, ∃ (s : Set A) (_ : s.Finite) (b : ℝ), ∀ n : ℕ, P (x^n) s b) :
     ∃ (s : Set A) (_ : s.Finite) (b : ℝ), ∀ x ∈ Submonoid.closure U, P x s b := by
-  classical
   rw [← hf.coe_toFinset] at g ⊢
   generalize hf.toFinset = U at *
   induction U using Finset.induction_on with
   | empty =>
     simp only [Finset.coe_empty, Submonoid.closure_empty]
     refine ⟨∅, Set.finite_empty, 0, ?_⟩
-    rintro _ rfl
-    exact h.one
+    simp [h.one]
   | insert x s hx ih =>
     obtain ⟨u, hu, b, p⟩ := g x (Finset.mem_insert_self ..)
     obtain ⟨v, hv, c, q⟩ := ih fun y hy => g y (Finset.mem_insert_of_mem hy)

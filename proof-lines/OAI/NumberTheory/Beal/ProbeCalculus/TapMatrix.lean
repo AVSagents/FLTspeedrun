@@ -17,10 +17,11 @@ lemma HasTapMod.natCast_mul {x : W.Val (fun _ => 𝓞 K)} (h : W.HasTapMod c d m
     rw [← nsmul_eq_mul, ← mul_smul, mul_comm n, hφ])
 
 variable {A B : Type} [Fintype B] {x : W.Val (fun _ => B → 𝓞 K)}
-lemma hasTapMod_mulVec (M : Matrix A B (𝓞 K))
-    (h : ∀ j, W.HasTapMod c d m (fun i w => x i w j)) (k : A) :
-    W.HasTapMod c d m (fun i w => (M *ᵥ x i w) k) := by
-  exact hasTapMod_pointwise_sum fun j _ => (h j).mul_left _
+lemma hasTapMod_mulVec M
+    (h : ∀ j, W.HasTapMod c d m fun i w => x i w j) (k : A) :
+    W.HasTapMod c d m fun i w => (M *ᵥ x i w) k :=
+  hasTapMod_pointwise_sum fun j _ => h j |>.mul_left
+      _
 
 lemma hasTapMod_mulVec_iff [DecidableEq B] {M : Matrix B B (𝓞 K)} (hM : IsUnit M) :
     (∀ j, W.HasTapMod c d m (fun i w => (M *ᵥ x i w) j)) ↔

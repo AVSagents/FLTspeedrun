@@ -57,11 +57,9 @@ abbrev R := (L.lab j.1).R j.2
 abbrev red : L.B → L.R j := (L.lab j.1).red j.2
 
 /-- Global integers embedded at each stage -/
-def glob : 𝓞 K →+* L.R j :=
-  ((L.lab j.1).π j.2).comp <|
-    (L.emb.comp (algebraMap _ _)).codRestrict _ fun x => L.emb_mem x _ _
+def glob := L.lab j.1 |>.π j.2 |>.comp <|
+    L.emb.comp _ |>.codRestrict _ fun x => L.emb_mem ..
 
-@[simp] theorem red_emb (x : 𝓞 K) : L.red j (L.emb x) = L.glob j x :=
-  (L.lab _).red_of_mem (L.emb_mem x _ _)
+@[simp] theorem red_emb (x : 𝓞 K) : L.red j (L.emb x) = L.glob j x := L.lab _ |>.red_of_mem _
 end ScaledModel
 end OAI.NumberTheory.Beal

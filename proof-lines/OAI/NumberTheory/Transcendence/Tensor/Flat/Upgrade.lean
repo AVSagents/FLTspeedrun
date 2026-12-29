@@ -35,42 +35,36 @@ private lemma cyclic (n : ℕ) [NeZero n] :
     ∃ u v w : Fin (3*n) → ZMod n → K, ∀ a b c,
       (if a + b + c = 0 then (1 : K) else 0) = ∑ i, u i a * v i b * w i c := by
   let x : Fin (3*n) → K := fun i => i.val
-  have inj : Function.Injective x := Nat.cast_injective.comp Fin.val_injective
   have unit : IsUnit (Matrix.vandermonde x) :=
     (Matrix.isUnit_iff_isUnit_det _).mpr
-      (isUnit_iff_ne_zero.mpr (Matrix.det_vandermonde_ne_zero_iff.mpr inj))
+      (isUnit_iff_ne_zero.mpr (Matrix.det_vandermonde_ne_zero_iff.mpr
+          (Nat.cast_injective.comp Fin.val_injective)))
   obtain ⟨q, hq⟩ := Matrix.vecMul_surjective_iff_isUnit.mpr unit
     (fun j => if (j.val : ZMod n) = 0 then 1 else 0)
   refine ⟨fun i a => q i * x i ^ a.val, fun i b => x i ^ b.val, fun i c => x i ^ c.val,
     fun a b c => ?_⟩
   let j : Fin (3*n) := ⟨a.val + b.val + c.val, by
-    have := a.val_lt
-    have := b.val_lt
-    have := c.val_lt
-    omega⟩
+    grind [a.val_lt, b.val_lt, c.val_lt]⟩
   have h : (∑ i, q i * x i ^ j.val) = if (j.val : ZMod n) = 0 then 1 else 0 := congrFun hq j
   simpa [j, pow_add, mul_assoc] using h.symm
 
-private lemma decompose (k m : ℕ) [NeZero m] :
+private lemma decompose k m [NeZero m] :
     ∃ U V W : Terms k m → Group' k m → K, ∀ a b c,
-      (if a + b + c = 0 then (1 : K) else 0) = ∑ i, U i a * V i b * W i c := by
-  obtain ⟨u,v,w,e⟩ := cyclic (K := K) (4*m)
-  obtain ⟨x,y,z,r⟩ := cyclic (K := K) (k*m^2+1)
-  refine ⟨fun i a => (∏ j, u (i.1 j) (a.1 j)) * x i.2 a.2,
-          fun i b => (∏ j, v (i.1 j) (b.1 j)) * y i.2 b.2,
-          fun i c => (∏ j, w (i.1 j) (c.1 j)) * z i.2 c.2, fun a b c => ?_⟩
-  have h : (if a + b + c = 0 then (1 : K) else 0) =
+      (if a + b + c = 0 then 1 else 0) = ∑ i, U i a * V i b * W i c := by
+  obtain ⟨u,v,w,e⟩ := cyclic (K := K) <| 4*m
+  obtain ⟨x,y,z,r⟩ := cyclic (K := K) <| k*m^2+1
+  use fun i a => (∏ j, u (i.1 j) (a.1 j)) * x i.2 a.2, fun i b => (∏ j, v (i.1 j) (b.1 j)) * y i.2
+    b.2, fun i c => (∏ j, w (i.1 j) (c.1 j)) * z i.2 c.2
+  intro a b c
+  rw [(by
+    by_cases h : a.2 + b.2 + c.2 = 0 <;> simp [Prod.ext_iff, funext_iff, Finset.prod_boole, h] : (if
+      a + b + c = 0 then 1 else 0) =
       (∏ j, if a.1 j + b.1 j + c.1 j = 0 then (1 : K) else 0) *
-      (if a.2 + b.2 + c.2 = 0 then 1 else 0) := by
-    by_cases h : a.2 + b.2 + c.2 = 0 <;> simp [Prod.ext_iff, funext_iff, Finset.prod_boole, h]
-  rw [h, r]
-  simp_rw [e]
-  rw [Fintype.prod_sum, Finset.sum_mul, Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun j _ => ?_
-  simp only [Finset.prod_mul_distrib]
-  ring
+      if a.2 + b.2 + c.2 = 0 then 1 else 0), r]
+  simp only [e, Fintype.prod_sum, Finset.sum_mul, Fintype.sum_prod_type]
+  exact Finset.sum_congr rfl fun i _ => by
+    simp only [Finset.mul_sum, Finset.prod_mul_distrib]
+    ring
 
 lemma bound_zero_sum {X : Type} [Finite X] [Nonempty X] {k m : ℕ} [NeZero m]
     {L : Layout Plane X} {a b c : Plane} {f g h : X → Group' k m}
@@ -92,8 +86,7 @@ lemma bound_zero_sum {X : Type} [Finite X] [Nonempty X] {k m : ℕ} [NeZero m]
     have h₁ : M.At a (fun x => U i x.1) := fun _ _ r => congrArg _ (r.1 rfl)
     have h₂ : M.At b (fun x => V i x.2.1) := fun _ _ r => congrArg _ (r.2.1 rfl)
     have h₃ : M.At c (fun x => R i x.2.2) := fun _ _ r => congrArg _ (r.2.2 rfl)
-    rw [← P.val_one M]
-    exact P.val_le_of_pull_mul M.local_id ((h₁.pure.mul h₂.pure).mul h₃.pure)
+    exact P.val_one M ▸ P.val_le_of_pull_mul M.local_id ((h₁.pure.mul h₂.pure).mul h₃.pure)
       (fun _ => trivAV_le_one _) (fun _ => (one_mul _).symm)
   have sub' : M.supp ⊆ ({a,b,c} : Finset Plane) := by simpa using sub
   have wt := P.val_sum_le (by simp) sub' ht
@@ -101,10 +94,8 @@ lemma bound_zero_sum {X : Type} [Finite X] [Nonempty X] {k m : ℕ} [NeZero m]
   have hl : L.Local M (fun x => (f x, g x, h x)) :=
     ha.local_atom.prod (hb.local_atom.prod hc.local_atom)
   refine (P.val_le_of_pull hl (T := ∑ i, t i) ?_).trans ?_
-  · intro x
-    simpa [Finset.sum_apply] using e _ _ _
-  rw [mul_assoc, bits_log, Nat.card_eq_fintype_card]
-  exact wt.trans (WithBot.coe_le_coe.mpr
+  · exact fun x => by simpa [Finset.sum_apply] using e _ _ _
+  simpa only [mul_assoc, bits_log, Nat.card_eq_fintype_card] using wt.trans (WithBot.coe_le_coe.mpr
     (mul_le_mul_of_nonneg_right (hw.triangle P ..) (Real.log_natCast_nonneg _)))
 
 /-- A Boolean mask priced at `p` when applied in any ambient format. -/
@@ -133,8 +124,8 @@ lemma exists_mask (a b c : Plane) [NeZero m] {I : Type} (e : I ↪ Vec k m)
   congr 1
 end Code
 
-theorem exists_mask (a b c : Plane) (I : Type) [Finite I] [Nonempty I] {ε : ℝ} (he : 0 < ε) :
-    ∃ n : ℕ, 0 < n ∧ Nonempty (Mask a b c (Fin n → I) ((perim3 a b c * bits I + ε) * n)) := by
+theorem exists_mask a b c I [Finite I] [Nonempty I] {ε} (he : 0 < ε) :
+    ∃ n, 0 < n ∧ Nonempty (Mask a b c (Fin n → I) <| (perim3 a b c * bits I + ε) * n) := by
   obtain ⟨n,k,m,hn,hm,⟨e⟩,hp⟩ := Code.efficient I (w := perim3 a b c)
     (by unfold perim3; positivity) he
   let : NeZero m := ⟨hm.ne'⟩
@@ -154,7 +145,7 @@ the original sites. The surviving wire has almost the full width.
 namespace Cap
 variable {s t : Finset Plane} {a b c : Plane} {I : Type}
 /-- The new label and the independent wire. -/
-abbrev output (s : Finset Plane) (a b : Plane) (I : Type) := (sh s I).prod (Layout.wire a b I)
+abbrev output s a b I := sh s I |>.prod <| Layout.wire a b I
 
 /-- Copy the old label locally into the output layout, and multiply
 by a zero-one mask. The interpolation proof works over any characteristic-zero field. -/
@@ -175,7 +166,7 @@ theorem Step.attach [Finite I] [Nonempty I] (h : Step s t a b c) {p : ℝ} (m : 
     (Finset.mem_insert.mp w.property).imp Subtype.ext (fun h => ⟨⟨_, h⟩, rfl⟩)
   let test (z : (↥u → I) × I × I) := m.test (z.1 (j ia)) z.2.1 (z.1 (j ib)) z.2.2 (z.1 ic)
   refine ⟨fun z => (fun i => z.1 (j i), z), fun z => if test z then 1 else 0,
-    fun _ _ _ e => ⟨fun i => e.1 (j i), e⟩, by intro; dsimp only; split <;> simp, ?_, ?_⟩
+    fun _ _ _ e => ⟨fun i => e.1 (j i), e⟩, by intro; grind, ?_, ?_⟩
   · exact m.bound (L := output u a b I) (fun _ _ e => e.1 (j ia) rfl) (fun _ _ e => e.2.1 rfl)
       (fun _ _ e => e.1 (j ib) rfl) (fun _ _ e => e.2.2 rfl)
       (fun _ _ e => e.1 ic rfl)
@@ -193,8 +184,7 @@ theorem Step.attach [Finite I] [Nonempty I] (h : Step s t a b c) {p : ℝ} (m : 
     exact ⟨fun x z => (e x).trans (e z).symm, hm.2⟩
   · rintro ⟨hy, h⟩
     refine ⟨fun _ _ => hy _ _, ?_⟩
-    rw [hy (j ib) (j ia), m.diag]
-    exact ⟨hy _ _, h⟩
+    simpa only [hy (j ib) (j ia), m.diag] using ⟨hy _ _, h⟩
 
 /-- A cap pays for the price increase together with an extracted wire. -/
 def Pays (I : Type) (q : Finset Plane → ℝ) : Prop :=
@@ -202,14 +192,14 @@ def Pays (I : Type) (q : Finset Plane → ℝ) : Prop :=
     (q t + dist a b * bits I) * n ≤ q s * n + r
 
 variable [Finite I] [Nonempty I] {q : Finset Plane → ℝ}
-lemma Pays.insert_le (h : Pays I q) {z : Plane} (hs : s.Nonempty)
+lemma Pays.insert_le (h : Pays I q) {z} (hs : s.Nonempty)
     (hm : ∀ v ∈ s, ‖v‖ ≤ ‖z‖) :
     q (insert z s) - width (insert z s) * bits I ≤ q s - width s * bits I := by
   refine chain (fun s => q s - width s * bits I) hs hm fun _ _ a b c step =>
     le_of_forall_pos_le_add fun ε he => ?_
   obtain ⟨n, hn, m⟩ := exists_mask a b c I he
   have hb := h step m.some
-  rw [← add_mul, mul_le_mul_iff_left₀ (Nat.cast_pos.mpr hn)] at hb
+  rw [← add_mul, mul_le_mul_iff_left₀ <| Nat.cast_pos.mpr hn] at hb
   linear_combination hb - bits I * step.exact_gain
 
 /-- Add distant antipodes, then delete the original sites. A surviving
@@ -219,15 +209,14 @@ lemma Pays.lower (h : Pays I q) (drop : ∀ ⦃u a b⦄, a ∈ u → b ∈ u →
   refine le_of_forall_pos_le_add fun δ hd => ?_
   have hb := bits_nonneg I
   let ε := δ / (1 + bits I)
-  have he : 0 < ε := by unfold ε; positivity
+  have he : 0 < ε := by positivity
   have hm : ε * (1 + bits I) = δ := div_mul_cancel₀ _ (by positivity)
   obtain ⟨z, hz, hw⟩ := far hs he
   let t := insert z s
   let u := insert (-z) t
   have c1 := h.insert_le (z := z) hs (fun x hx => (hz x hx).le)
   have c2 := h.insert_le (s := t) (z := -z) (Finset.insert_nonempty ..)
-    (by simp [t]; exact fun x hx => (hz x hx).le)
-  change width u ≤ _ at hw
+    (by simpa [t] using fun x hx => (hz x hx).le)
   have hl : dist (-z) z * bits I ≤ q u := drop (by simp [u]) (by simp [u,t])
   linarith only [c1, c2, mul_le_mul_of_nonneg_right hw hb, hl, he, hm]
 
@@ -246,33 +235,31 @@ def Masks (p : FlexPrice Plane v) : Prop :=
   ∀ {X : Type} [Finite X] [Nonempty X] {L : Layout Plane X} {T : X → K} {r : ℝ},
     (∀ i, T i = 0 ∨ T i = 1) → ProfileBound L T r → p.val L T ≤ ↑(r * Real.log 2)
 
-private lemma push_le (p : FlexPrice Plane v) {X Y : Type} [Fintype X] [Fintype Y]
-    {L : Layout Plane X} {M : Layout Plane Y} {T : X → K} {U : Y → K} (h : Push L T M U) :
+variable (p : FlexPrice Plane v) {X Y} [Fintype X] [Fintype Y] {L} {M} in
+private lemma push_le {T : X → K} {U : Y → K} (h : Push L T M U) :
     p.val M U ≤ p.val L T := by
-  classical
-  obtain ⟨f,hf,e⟩ := h.formula
-  exact p.val_le_of_push hf (fun y => by simpa only [mul_ite, mul_one, mul_zero] using e y)
+  obtain ⟨f,hf,e⟩ : ∃ f, L.Local M f ∧ ∀ y, U y = ∑ x, T x * (if f x = y then 1 else 0)
+  obtain ⟨f, hf, e⟩ := h
+  exact ⟨f, hf, fun y => by simpa using (e (if · = y then 1 else 0)).symm⟩
+  exact p.val_le_of_push hf (fun y => by simpa [mul_ite, mul_one, mul_zero] using e y)
 
 variable (I : Type) [Fintype I] [Nonempty I]
-def price (p : FlexPrice Plane v) (s : Finset Plane) : ℝ :=
-  p.real (sh s I) (shared s I K) / Real.log 2
+def price (p : FlexPrice Plane v) (s : Finset Plane) := p.real (sh ..) (shared s I K) / Real.log 2
 private lemma price_val (p : FlexPrice Plane v) (s : Finset Plane) :
     p.val (sh s I) (shared s I K) = ↑(price I p s * Real.log 2) := by
-  rw [price, div_mul_cancel₀ _ log_two.ne']
-  apply p.val_eq_real _ (Function.ne_iff.mpr ⟨(fun _ => Classical.arbitrary I), ?_⟩)
-  simp [shared]
+  simpa [price, div_mul_cancel₀ _ log_two.ne'] using p.val_eq_real _
+      (Function.ne_iff.mpr ⟨(fun _ => Classical.arbitrary I), (by simp [shared])⟩)
 
-private lemma label_pow (p : FlexPrice Plane v) (s : Finset Plane) (n : ℕ) :
-    p.val (sh s (Fin n → I)) (shared _ _ K) = ↑(price I p s * n * Real.log 2) := by
-  classical
-  have e : p.val (sh s (Fin n → I)) (shared _ _ K) =
-      p.val ((sh s I).pow n) (tpow (shared _ _ K) n) := by
+private lemma label_pow (p : FlexPrice Plane v) s n :
+    p.val (sh s <| Fin n → I) (shared _ _ K) = ↑(price I p s * n * Real.log 2) := by
+  rw [(by
     refine p.val_equiv (Equiv.piComm _) (fun _ _ _ h i j t => congrFun (h j t) i) ?_
-    intro x
+    intro
     simp [shared, Finset.prod_boole, funext_iff]
-    exact if_congr ⟨fun h i a b c d => h a b c d i, fun h a b c d i => h i a b c d⟩ rfl rfl
-  rw [e, p.val_tpow, price_val, ← WithBot.coe_nsmul, nsmul_eq_mul,
-    mul_comm (price I p s) (n:ℝ), mul_assoc]
+    exact if_congr ⟨fun h i a b c d => h .., fun h a b c d i => h ..⟩ rfl rfl : p.val .. =
+      p.val ((sh ..).pow n) (tpow (shared _ _ K) n)), p.val_tpow, price_val, ← WithBot.coe_nsmul,
+        nsmul_eq_mul,
+    mul_comm _ (n:ℝ), mul_assoc]
 
 omit [Nonempty I] in
 private lemma bits_mul : bits I * Real.log 2 = Real.log (Fintype.card I) := by
@@ -284,42 +271,37 @@ private lemma edge_price (hw : Wires p) (a b : Plane) :
 
 variable [CharZero K] (hp : Masks p) (hw : Wires p)
 include hp hw
-lemma pays : Pays I (price I p) := by
-  intro s t a b c h n r m
+lemma pays : Pays I <| price I p := fun s t a b c h n r m => by
   obtain ⟨d, k, hd, hi, tp, e⟩ := h.attach (K := K) m
-  have bound := hp hi tp
   have pull := p.val_le_of_pull hd e
   rw [p.val_tmul, p.val_tmul] at pull
-  have drop := push_le p (Push.sh_drop (I := Fin n → I) h.sub h.ne)
-  have cmp := (add_le_add_left drop _).trans (pull.trans (add_le_add le_rfl bound))
-  rw [label_pow, label_pow I p s, edge_price _ hw, bits_fun, Nat.card_fin,
+  have cmp := add_le_add_left (push_le p <| Push.sh_drop h.sub h.ne) _ |>.trans <| pull.trans <|
+    add_le_add le_rfl <| hp hi tp
+  rw [label_pow, label_pow .., edge_price _ hw, bits_fun, Nat.card_fin,
     ← WithBot.coe_add, ← WithBot.coe_add, WithBot.coe_le_coe] at cmp
-  apply (mul_le_mul_iff_left₀ log_two).mp
-  rwa [add_mul, add_mul, add_mul, mul_assoc (dist _ _) (bits I), mul_comm (bits I)]
+  exact mul_le_mul_iff_left₀ log_two |>.mp <| by rwa [add_mul, add_mul, add_mul, mul_assoc _
+      <| bits I, mul_comm <| bits I]
 
 /-- Wire tightness and cost domination give the shared-label lower bound. -/
 theorem le_shared (hs : s.Nonempty) :
     ↑(width s * Real.log (Fintype.card I)) ≤
-      p.val (Layout.shared (Subtype.val : s → Plane) I) (shared s I K) := by
-  change _ ≤ p.val (sh s I) _
+      p.val (Layout.shared Subtype.val I) (shared s I K) := by
   rw [price_val, ← bits_mul, ← mul_assoc, WithBot.coe_le_coe, mul_le_mul_iff_left₀ log_two]
-  change width s * bits I ≤ price I p s
   apply (pays I hp hw).lower _ hs
   intro u a b ha hb
-  have g := push_le p (Push.sh_wire (I := I) ha hb)
+  have g := push_le p <| Push.sh_wire (I := I) ha hb
   rwa [edge_price _ hw, price_val, WithBot.coe_le_coe, mul_le_mul_iff_left₀ log_two] at g
 
 end
 end Cap
 
 open Cap
+variable {K : Type} [Field K] [CharZero K] {W : Finset Plane → ℝ} in
 /-- The wire distances determine all nonempty label prices. -/
-theorem Tight.overhead {K : Type} [Field K] [CharZero K] {W : Finset Plane → ℝ} (hw : Tight W)
+theorem Tight.overhead (hw : Tight W)
     (P : Price W (trivAV K)) {s : Finset Plane} (hs : s.Nonempty) : W s = width s := by
   have hp : Masks P.toFlexPrice := fun _ h => h P hw
-  have hc : Wires P.toFlexPrice := by
-    intro a b J _ _
-    rw [P.val_wire, hw]
+  have hc : Wires P.toFlexPrice := fun a b J _ _ => by rw [P.val_wire, hw]
   have coeff (t : Finset Plane) (ht : t.Nonempty) : price Bool P.toFlexPrice t = W t := by
     simp [price, FlexPrice.real, val_sh P ht, mul_div_cancel_right₀ _ log_two.ne']
   have low := le_shared Bool hp hc hs
@@ -333,9 +315,8 @@ theorem Tight.overhead {K : Type} [Field K] [CharZero K] {W : Finset Plane → �
     rw [← Finset.insert_erase hz]
     rcases (s.erase z).eq_empty_or_nonempty with he|hne
     · have eq : width {z} = 0 := by simpa using width_pair z z
-      rw [he]
-      simpa [eq] using (P.width_singleton z).le
-    have hu := (pays Bool hp hc).insert_le (z := z) hne
+      exact he ▸ by simpa [eq] using (P.width_singleton z).le
+    have hu := (pays Bool hp hc).insert_le hne
       (fun x hx => hm x (Finset.mem_of_mem_erase hx))
     rw [coeff _ (Finset.insert_nonempty ..), coeff _ hne, bits_bool, mul_one, mul_one] at hu
     exact sub_nonpos.mp (hu.trans (sub_nonpos.mpr (ih _ (Finset.erase_ssubset hz) hne)))

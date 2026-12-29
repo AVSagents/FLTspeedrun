@@ -5,12 +5,11 @@ import Mathlib.Analysis.Calculus.ParametricIntegral
 namespace OAI.NumberTheory.Beal.Segre
 open Profile Filter MeasureTheory Set
 open scoped Topology
-variable {J : Type*} [Fintype J] [Nonempty J]
-variable (h s : J → ℝ)
+variable {J : Type*} [Fintype J] [Nonempty J] (h s : J → ℝ)
 /-- Profile given by queries (heights `h`, scores `s`). -/
 def roof (r : ℝ) : ℝ := Finset.univ.sup' Finset.univ_nonempty fun j => max 0 (h j - s j / r)
-lemma hinge_le_roof (j : J) (r : ℝ) : max 0 (h j - s j / r) ≤ roof h s r :=
-  Finset.le_sup' (fun j => max 0 (h j - s j / r)) (Finset.mem_univ j)
+lemma hinge_le_roof j r : max 0 (h j - s j / r) ≤ roof h s r :=
+  Finset.le_sup' (fun j => max 0 <| h j - s j / r) <| Finset.mem_univ j
 lemma line_le_roof (j : J) (r : ℝ) : h j - s j / r ≤ roof h s r :=
   (le_max_right ..).trans (hinge_le_roof h s j r)
 lemma roof_nonneg (r : ℝ) : 0 ≤ roof h s r :=
@@ -24,12 +23,12 @@ lemma roof_choice (r : ℝ) : roof h s r = 0 ∨ ∃ j, roof h s r = h j - s j /
 lemma roof_le {r c : ℝ} (hc : 0 ≤ c) (he : ∀ j, h j - s j / r ≤ c) : roof h s r ≤ c :=
   Finset.sup'_le _ _ fun j _ => max_le hc (he j)
 lemma roof_as_sup : roof h s =
-    Finset.univ.sup' Finset.univ_nonempty (fun j r => max 0 (h j - s j / r)) :=
+    Finset.univ.sup' Finset.univ_nonempty fun j r => max 0 <| h j - s j / r :=
   funext fun _ => by rw [Finset.sup'_apply]; rfl
 
 lemma radial_roof (hs : ∀ j, 0 < s j) : Radial 0 (roof h s) := by
-  rw [roof_as_sup]
-  exact Finset.sup'_induction _ _ (fun _ hx _ hy => hx.sup hy) (fun j _ => .hinge _ _ (hs j))
+  simpa only [roof_as_sup] using Finset.sup'_induction _ _
+      (fun _ hx _ => hx.sup) fun j _ => .hinge _ _ <| hs j
 
 lemma measurable_roof : Measurable (roof h s) := by
   rw [roof_as_sup]
@@ -37,8 +36,8 @@ lemma measurable_roof : Measurable (roof h s) := by
 
 /-- Weight on an active line. -/
 def load (j : J) (r : ℝ) : ℝ := if roof h s r = h j - s j / r then r⁻¹ else 0
-lemma measurable_load (j : J) : Measurable (load h s j) :=
-  Measurable.ite (measurableSet_eq_fun (measurable_roof ..) (by fun_prop))
+lemma measurable_load j : Measurable <| load h s j :=
+  Measurable.ite (measurableSet_eq_fun (measurable_roof ..) <| by fun_prop)
     measurable_inv measurable_const
 
 lemma load_nonneg (j : J) {r : ℝ} (hr : 0 < r) : 0 ≤ load h s j r := by
@@ -61,29 +60,27 @@ private lemma roof_single (j : J) (t r : ℝ) :
   · refine max_le (roof_le _ _ (roof_nonneg ..) fun i => ?_) ?_
     · by_cases hij : i = j
       · simp [hij, roof_nonneg]
-      · refine le_trans ?_ (line_le_roof _ _ i _)
-        simp [hij]
-    · refine le_trans ?_ (line_le_roof _ _ j _)
-      simp
+      · exact le_trans (by simp [hij]) (line_le_roof _ _ i _)
+    · exact le_trans (by simp) (line_le_roof _ _ j _)
 
 lemma roof_lip (j : J) (t u : ℝ) {r : ℝ} (hr : 0 < r) :
     |roof h (s + Pi.single j t) r - roof h (s + Pi.single j u) r| ≤ |t-u|/r := by
   rw [roof_single, roof_single, max_comm, max_comm _ (h j - (s j + u) / r)]
-  refine (abs_max_sub_max_le_abs ..).trans ?_
-  rw [abs_sub_comm, sub_sub_sub_cancel_left, ← sub_div, add_sub_add_left_eq_sub,
-    abs_div, abs_of_pos hr]
+  exact (abs_max_sub_max_le_abs ..).trans (by rw
+      [abs_sub_comm, sub_sub_sub_cancel_left, ← sub_div, add_sub_add_left_eq_sub,
+      abs_div, abs_of_pos hr])
 
 private lemma ae_no_tie_aux (a b c d : ℝ) (h : a ≠ c) : ∀ᵐ r ∂logHaar, a - b/r ≠ c - d/r := by
   have hn : ∀ᵐ r ∂logHaar, r ≠ (b-d)/(a-c) := by
-    rw [ae_iff]; simp
+    simp [ae_iff]
   filter_upwards [hn, logHaar_ae_pos] with r hr hr'
   grind
 
 private lemma ae_no_tie (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
     ∀ᵐ r ∂logHaar, h j - s j / r ≠ rest h s j r := by
   have H : ∀ᵐ r ∂logHaar, ∀ i,
-      h j - s j / r ≠ Function.update h j 0 i - Function.update s j 0 i / r := by
-    exact ae_all_iff.mpr fun i => ae_no_tie_aux _ _ _ _ (by grind)
+      h j - s j / r ≠ Function.update h j 0 i - Function.update s j 0 i / r :=
+          ae_all_iff.mpr fun i => ae_no_tie_aux _ _ _ _ (by grind)
   filter_upwards [H] with r hr
   have hn : h j - s j / r ≠ 0 := by simpa using hr j
   unfold rest
@@ -103,13 +100,12 @@ private lemma deriv_roof (hh : Function.Injective h) (j : J) (hp : 0 < h j) :
   rw [← hf0] at hr
   rcases hr.lt_or_gt with hr | hr
   · rw [max_eq_left hr.le, ite_eq_right hr.ne', neg_zero]
-    refine (hasDerivAt_const 0 (rest h s j r)).congr_of_eventuallyEq ?_
-    filter_upwards [hf.continuousAt.eventually_lt continuousAt_const hr] with t ht
-    exact (roof_single ..).trans (max_eq_left ht.le)
+    exact (hasDerivAt_const ..).congr_of_eventuallyEq
+        ((hf.continuousAt.eventually_lt continuousAt_const hr).mono fun t ht =>
+        (roof_single ..).trans (max_eq_left ht.le))
   · rw [max_eq_right hr.le, ite_eq_left rfl]
-    refine hf.congr_of_eventuallyEq ?_
-    filter_upwards [continuousAt_const.eventually_lt hf.continuousAt hr] with t ht
-    exact (roof_single ..).trans (max_eq_right ht.le)
+    exact hf.congr_of_eventuallyEq ((continuousAt_const.eventually_lt hf.continuousAt hr).mono fun
+        t ht => (roof_single ..).trans (max_eq_right ht.le))
 
 /-- Exposure derivative, integrated against logarithmic measure. -/
 lemma exposure (hh : Function.Injective h) (j : J) (hp : 0 < h j) (hs : 0 < s j) :
@@ -117,7 +113,6 @@ lemma exposure (hh : Function.Injective h) (j : J) (hp : 0 < h j) (hs : 0 < s j)
     HasDerivAt (fun t => ∫ r, roof h (s + Pi.single j t) r - roof h s r ∂logHaar)
       (-∫ r, load h s j r ∂logHaar) 0 := by
   let l := (s j / 2) / h j
-  have hl : 0 < l := div_pos (half_pos hs) hp
   rw [← integrable_neg_iff, ← integral_neg]
   refine hasDerivAt_integral_of_dominated_loc_of_lip
     (bound := (Ici l).indicator (fun r => r⁻¹))
@@ -136,11 +131,11 @@ lemma exposure (hh : Function.Injective h) (j : J) (hp : 0 < h j) (hs : 0 < s j)
         refine le_trans (sub_nonpos.mpr ((le_div_iff₀ hr).mpr ?_)) (roof_nonneg ..)
         linarith only [(lt_div_iff₀ hp).mp hr', hv]
       simpa only [he _ ht, he _ hu, dist_self] using mul_nonneg (abs_nonneg _) dist_nonneg
-    · rw [indicator_of_mem (mem_Ici.mpr hr')]
-      rw [abs_of_pos (inv_pos.mpr hr), Real.dist_eq, Real.dist_eq, mul_comm, ← div_eq_mul_inv]
-      exact roof_lip _ _ _ _ _ hr
-  · exact (integrable_indicator_iff measurableSet_Ici).mpr (logHaar_integrableOn_Ici_inv hl)
-  · filter_upwards [deriv_roof h s hh j hp] with r hr
-    exact hr.sub_const _
+    · simpa [indicator_of_mem (mem_Ici.mpr hr'), abs_of_pos
+        (inv_pos.mpr hr), Real.dist_eq, Real.dist_eq, mul_comm, ← div_eq_mul_inv] using roof_lip _
+            _ _ _ _ hr
+  · exact (integrable_indicator_iff measurableSet_Ici).mpr (logHaar_integrableOn_Ici_inv (div_pos
+      (half_pos hs) hp))
+  · exact (deriv_roof h s hh j hp).mono fun r hr => hr.sub_const _
 end exposure
 end OAI.NumberTheory.Beal.Segre

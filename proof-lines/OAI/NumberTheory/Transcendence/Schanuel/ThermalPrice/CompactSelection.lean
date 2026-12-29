@@ -33,27 +33,25 @@ def ScoreApprox (f : X → ℝ) : Prop :=
     ∃ (I : Type) (_ : Fintype I) (_ : Nonempty I) (a : I → A), ∃ g ∈ E.score,
       ∀ x, g x ≤ ∑ i, (f (E.shift (a i) x) + ε)
 
-lemma score_approx {f} (h : f ∈ E.score) : E.ScoreApprox f := by
-  intro ε he
-  exact ⟨Unit, inferInstance, inferInstance, fun _ => 0, f, h, fun x => by simp [E.base, he.le]⟩
+lemma score_approx {f} (h : f ∈ E.score) : E.ScoreApprox f :=
+  fun ε he => ⟨Unit, inferInstance, inferInstance, fun _ => 0, f, h, fun x => by simp
+      [E.base, he.le]⟩
 
-lemma add {f g} (hf : E.ScoreApprox f) (hg : E.ScoreApprox g) : E.ScoreApprox (f + g) := by
-  intro ε he
-  obtain ⟨I,_,_,a,F,hF,fF⟩ := hf _ (half_pos he)
-  obtain ⟨J,_,_,b,G,hG,gG⟩ := hg _ (half_pos he)
-  refine ⟨I × J, inferInstance, inferInstance, fun p => a p.1 + b p.2,
-    (∑ j, F ∘ E.shift (b j)) + ∑ i, G ∘ E.shift (a i),
-    E.score.add_mem (E.score.sum_mem fun _ _ => E.stable hF _)
-      (E.score.sum_mem fun _ _ => E.stable hG _), fun x => ?_⟩
-  simp only [Pi.add_apply, Finset.sum_apply, Function.comp_apply]
-  refine (add_le_add (Finset.sum_le_sum fun _ _ => fF _) (Finset.sum_le_sum fun _ _ => gG _)).trans
-    ?_
+lemma add {f g} : E.ScoreApprox f → E.ScoreApprox g → E.ScoreApprox (f + g) := by
+  intro hf hg ε he
+  obtain ⟨I,_,_,a,F,hF,fF⟩ := hf _ <| half_pos he
+  obtain ⟨J,_,_,b,G,hG,gG⟩ := hg _ <| half_pos he
+  use I × J, inferInstance, inferInstance, fun p => a p.1 + b p.2, ∑ j, F ∘ E.shift (b j) + ∑ i, G ∘
+    E.shift (a i), E.score.add_mem (E.score.sum_mem fun _ _ => E.stable hF _)
+      <| E.score.sum_mem fun _ _ => E.stable hG _
+  intro
+  simp
+  apply (add_le_add (Finset.sum_le_sum fun _ _ => fF _) <| Finset.sum_le_sum fun _ _ => gG _).trans
   rw [Finset.sum_comm, Fintype.sum_prod_type, ← Finset.sum_add_distrib]
-  refine Finset.sum_le_sum fun i _ => ?_
-  rw [← Finset.sum_add_distrib]
-  refine Finset.sum_le_sum fun j _ => ?_
-  rw [← E.compose, ← E.compose, add_comm (b j) (a i)]
-  exact le_of_eq (by ring)
+  exact Finset.sum_le_sum <| fun i _ => by
+    rw [← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum fun j _ => by
+      simpa [← E.compose, ← E.compose, add_comm _ <| a i] using le_of_eq <| by ring
 
 variable [TopologicalSpace X] [CompactSpace X]
 lemma pick {f} (cf : Continuous f) (hf : E.ScoreApprox f) : ∃ x, 0 ≤ f x := by
@@ -75,25 +73,6 @@ def penalties (E : ScoreSystem A X) : AddSubmonoid (X → ℝ) where
   add_mem' hf hg := ⟨E.add hf.1 hg.1, hf.2.1.add hg.2.1,
     fun x => add_nonpos (hf.2.2 x) (hg.2.2 x)⟩
 
-theorem saturate {f} (cf : Continuous f) (hf : E.ScoreApprox f) :
-    ∃ x, 0 ≤ f x ∧ ∀ g ∈ E.penalties, g x = 0 := by
-  let t (p : E.penalties) : Set X := {x | 0 ≤ f x + p.1 x}
-  have htc (p) : IsClosed (t p) := isClosed_le continuous_const (cf.add p.property.2.1)
-  have hd : Directed (· ⊇ ·) t := by
-    intro p q
-    refine ⟨p+q, ?_, ?_⟩ <;> intro x h <;>
-      change 0 ≤ f x + (p.1 x + q.1 x) at h <;> change 0 ≤ f x + _ <;>
-      linarith [p.property.2.2 x, q.property.2.2 x]
-  obtain ⟨x,hx⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed t hd
-    (fun p => E.pick (cf.add p.property.2.1) (E.add hf p.property.1))
-    (fun p => (htc p).isCompact) htc
-  have h (g) (hg : g ∈ E.penalties) : 0 ≤ f x + g x := Set.mem_iInter.mp hx ⟨g,hg⟩
-  refine ⟨x, by simpa using h _ E.penalties.zero_mem, fun g hg => ?_⟩
-  by_contra! he
-  obtain ⟨n,hn⟩ := exists_nat_gt (f x / -g x)
-  rw [div_lt_iff₀ (neg_pos.mpr ((hg.2.2 x).lt_of_ne he))] at hn
-  have := h _ (E.penalties.nsmul_mem hg n)
-  rw [Pi.smul_apply, nsmul_eq_mul] at this
-  linarith
+
 end ScoreSystem
 end OAI.NumberTheory.Transcendence.Schanuel.ThermalPrice

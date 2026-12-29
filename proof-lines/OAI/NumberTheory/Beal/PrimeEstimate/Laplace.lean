@@ -13,7 +13,7 @@ its logarithmic derivative somewhat in parallel.
 @[expose] public noncomputable section
 open MeasureTheory Complex Set Filter Asymptotics
 namespace OAI.NumberTheory.Beal.PrimeEstimate
-def lap (f : ℝ → ℝ) (s : ℂ) : ℂ := ∫ x : ℝ in Ioi 0, (f x : ℂ) * exp (-s*x)
+def lap (f : ℝ → ℝ) (s : ℂ) := ∫ x in Ioi 0, f x * exp (-s*x)
 structure Growth (f : ℝ → ℝ) (a C : ℝ) : Prop where
   meas : Measurable f
   bound : ∀ x, 0 ≤ x → |f x| ≤ C * Real.exp (a*x)
@@ -72,9 +72,11 @@ lemma Growth.differentiable (h : Growth f a C) (hs : a < s.re) : DifferentiableA
   · refine Eventually.of_forall fun x z _ => ?_
     simpa [← mul_assoc] using (((hasDerivAt_id' z).neg.mul_const (x : ℂ)).cexp.const_mul (f x : ℂ))
 
-lemma Growth.sub (hf : Growth f a C) (hg : Growth g a D) : Growth (fun x => f x - g x) a (C+D) :=
-  ⟨hf.meas.sub hg.meas, fun x hx => by
-    rw [add_mul]; exact (abs_sub _ _).trans (add_le_add (hf.bound x hx) (hg.bound x hx))⟩
+lemma Growth.sub (hf : Growth f a C) (hg : Growth g a D) : Growth (fun x => f x - g x) a <| C+D :=
+    by
+  use hf.meas.sub hg.meas
+  intro x hx
+  simpa only [add_mul] using (abs_sub ..).trans <| add_le_add (hf.bound x hx) <| hg.bound x hx
 
 lemma growth_exp : Growth Real.exp 1 1 :=
   ⟨Real.measurable_exp, fun x _ => by rw [abs_of_pos (Real.exp_pos _), one_mul, one_mul]⟩

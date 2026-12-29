@@ -22,8 +22,7 @@ structure W (p s : ℕ) (R : Type*) where
 
 namespace W
 variable {p s : ℕ} {R S : Type*}
-@[ext] theorem ext {x y : W p s R} (h : ∀ j, x.slot j = y.slot j) : x = y := by
-  cases x; cases y; exact congrArg mk (funext h)
+@[ext] theorem ext {x y : W p s R} (h : ∀ j, x.slot j = y.slot j) : x = y := congrArg mk <| funext h
 
 /-- Equivalence with the slots. -/
 def slotEquiv : W p s R ≃ (Fin s → R) := ⟨slot, mk, fun _ => rfl, fun _ => rfl⟩
@@ -31,7 +30,7 @@ def slotEquiv : W p s R ≃ (Fin s → R) := ⟨slot, mk, fun _ => rfl, fun _ =>
 variable [Fact p.Prime] [CommRing R] [CommRing S]
 /-- Forgetful equivalence with Mathlib. -/
 def mathEquiv : W p s R ≃ TruncatedWittVector p s R :=
-  ⟨fun x => .mk p x.slot, fun x => mk fun j => x.coeff j, fun _ => rfl, fun _ => rfl⟩
+  ⟨fun x => .mk p x.slot, fun x => mk x.coeff, fun _ => rfl, fun _ => rfl⟩
 
 /-- Opaque implementation to avoid unfolding Witt operations. -/
 opaque setup : { _c : CommRing (W p s R) //
@@ -61,10 +60,10 @@ def ofDesc (f : W p s R → S) (g : WittVector p R →+* S)
   map_one' := by rw [← map_one ofFull, h, map_one]
   map_zero' := by rw [← map_zero ofFull, h, map_zero]
   map_add' a b := by
-    obtain ⟨x,rfl⟩ := ofFull_surjective a; obtain ⟨y,rfl⟩ := ofFull_surjective b
+    rcases ofFull_surjective a, ofFull_surjective b with ⟨⟨x,rfl⟩, ⟨y,rfl⟩⟩
     rw [← map_add, h, map_add, h, h]
   map_mul' a b := by
-    obtain ⟨x,rfl⟩ := ofFull_surjective a; obtain ⟨y,rfl⟩ := ofFull_surjective b
+    rcases ofFull_surjective a, ofFull_surjective b with ⟨⟨x,rfl⟩, ⟨y,rfl⟩⟩
     rw [← map_mul, h, map_mul, h, h]
 
 /-- Apply a ring map slot-wise. -/
@@ -74,7 +73,7 @@ def map {F : Type*} [FunLike F R S] [RingHomClass F R S] (f : F) : W p s R →+*
 
 /-- Base slot as a ring homomorphism. -/
 def base [NeZero s] : W p s R →+* R :=
-  ofDesc (fun x => x.slot 0) WittVector.constantCoeff (fun _ => rfl)
+  ofDesc (·.slot 0) WittVector.constantCoeff (fun _ => rfl)
 
 /-- Teichmüller lift. -/
 def teich : R →*₀ W p s R := {
@@ -84,7 +83,7 @@ def teich : R →*₀ W p s R := {
 /-- Truncate to shorter length. -/
 def trunc {t : ℕ} (h : t ≤ s) : W p s R →+* W p t R :=
   ofDesc (fun x => mk fun j => x.slot (Fin.castLE h j)) ofFull (fun _ => rfl)
-@[simp] theorem slot_zero (j : Fin s) : (0 : W p s R).slot j = 0 := by
+@[simp] theorem slot_zero j : (0 : W p s R).slot j = 0 := by
   rw [← map_zero ofFull, slot_ofFull, WittVector.zero_coeff]
 
 @[simp] theorem slot_map {F : Type*} [FunLike F R S] [RingHomClass F R S]
@@ -111,25 +110,20 @@ private theorem scale_full (r : R) (x : WittVector p R) :
     split <;> simp_all
   have hs : IsPoly₂ p (fun _ _ y z => .mk p fun i => y.coeff 0 ^ (p^i) * z.coeff i) := by
     refine ⟨⟨fun i => X (0,0) ^ (p^i) * X (1,i), fun A _ y z => ?_⟩⟩
-    ext i; simp [peval, Function.uncurry]
-  have h := IsPoly₂.comp (hh := mulIsPoly₂) (hf := ht) (hg := idIsPolyI' p)
-  have e := h.ext hs (by
-    intro A _ y z n
+    simp [peval, Function.uncurry]
+  simpa using (IsPoly₂.comp (hh := mulIsPoly₂) (hf := ht) (hg := idIsPolyI' p)).ext hs
+      (fun A _ y z n => by
     rw [map_mul, ghostComponent_teichmuller, ghostComponent_apply, ghostComponent_apply,
       aeval_wittPolynomial, aeval_wittPolynomial, Finset.mul_sum]
     refine Finset.sum_congr rfl fun i hi => ?_
-    change _ = _ * (y.coeff 0 ^ (p^i) * z.coeff i) ^ (p^(n-i))
-    rw [mul_pow, ← pow_mul, ← pow_add, Nat.add_sub_of_le (Nat.le_of_lt_succ
-      (Finset.mem_range.mp hi))]
-    exact mul_left_comm ..) R (teichmuller p r) x
-  simpa using e
+    simpa only [mul_pow, ← pow_mul, ← pow_add, Nat.add_sub_of_le (Nat.le_of_lt_succ
+      (Finset.mem_range.mp hi))] using mul_left_comm ..) R (teichmuller p r) x
 
 /-- Multiplication by a Teichmüller representative acts diagonally. -/
 theorem slot_teich_mul (r : R) (x : W p s R) (j : Fin s) :
     (teich r * x).slot j = r^(p^j.val) * x.slot j := by
   obtain ⟨x,rfl⟩ := ofFull_surjective x
   change (ofFull (teichmuller p r) * _).slot _ = _
-  rw [← map_mul, scale_full]
-  rfl
+  simp [← map_mul, scale_full]
 end W
 end OAI.NumberTheory.ABC.Witt

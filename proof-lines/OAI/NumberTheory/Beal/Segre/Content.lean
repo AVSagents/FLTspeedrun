@@ -32,7 +32,7 @@ public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
   simp only [mem_filter, mem_univ, true_and, id_eq] at ha hmin
   let u (p : Bool × Fin n) := k p - if p.2 = a p.1 then 1 else 0
   let bump (c : Bool → Fin n) (p : Bool × Fin n) := u p + if p.2 = c p.1 then 1 else 0
-  have hk : bump a = k := by ext ⟨b,i⟩; grind
+  have hk : bump a = k := by grind
   have total c b : ∑ i, bump c (b,i) = (∑ i, u (b,i))+1 := by simp [bump, sum_add_distrib]
   rw [← hk, total, total] at hd
   have hbase := ih u (by omega)
@@ -50,9 +50,9 @@ public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
     · rw [show bump c (b,i) = u (b,i) by simp [bump,h], ite_eq_right h, add_zero]
   have big b : L (b,a b) < w t := by
     have high : t ≤ u (b,a b) := by grind
-    refine lt_of_lt_of_le (b := w (u (b,a b)))
-      (Nat.sub_lt (by unfold w; positivity) (by unfold w; positivity)) ?_
-    exact Nat.pow_le_pow_right (by decide) (by omega)
+    exact lt_of_lt_of_le (b := w (u (b,a b)))
+      (Nat.sub_lt (by positivity) (by positivity)) (Nat.pow_le_pow_right
+          (by decide) (by omega))
   have small b i (hi : i < a b) : 2*w t ≤ L (b,i) := by
     have low : u (b,i) < t := by
       grind
@@ -69,7 +69,7 @@ public theorem synthesize (D : Subring R) (x : Bool × Fin n → R)
     simp only [bump, pow_add, prod_mul_distrib]
     simp [Fintype.prod_prod_type, apply_ite, z]
     ring
-  have hmul : z * (r * coeff x s) ∈ D := D.mul_mem hbase (hc ⟨s, by unfold s; omega⟩)
+  have hmul : z * (r * coeff x s) ∈ D := D.mul_mem hbase (hc ⟨s, by omega⟩)
   suffices z * (r * coeff x s) - r^(d+1) * ∏ i, (x i)^k i ∈ D by
     simpa using D.sub_mem hmul this
   rw [← hk, ← prod]

@@ -32,9 +32,8 @@ structure Knit (b : ℕ) (D : Type) where
   sock : R → Port → Socket K
   pos : 0 < b
   sound {V : Type} [Finite V] (hne : Nonempty V) (G : Map V) (f : V → R)
-      (hm : G.Match (onPorts sock f))
-      (hr : ((Multiset.tab f).map terminal).count (some ⟨0,pos⟩) ≤ 1) :
-      Function.Injective (onPorts sock f) ∧ G.Panel (terminal ∘ f)
+      : G.Match (onPorts sock f) → ((Multiset.tab f).map terminal).count (some ⟨0,pos⟩) ≤ 1 →
+          Function.Injective (onPorts sock f) ∧ G.Panel (terminal ∘ f)
   /-- Additive statistics. -/
   charge : R → D → ℤ
   /-- A temperature for the compression algorithm; to users of compression,
@@ -69,34 +68,36 @@ variable {L} {x : Fin b → Bool} {m : Multiset L.R} {V : Type} [Finite V]
     L.Exposes x (Multiset.tab f) ↔ ∀ v i, L.terminal (f v) = some i → L.bit (f v) = x i := by
   simp [Exposes]
 
-theorem Valid.nonempty (h : L.Valid x m) {f : V → L.R} (hf : Multiset.tab f = m) : Nonempty V := by
+section
+variable (h : L.Valid x m) {f : V → L.R}
+include h
+theorem Valid.nonempty {f : V → L.R} (hf : Multiset.tab f = m) : Nonempty V := by
   have hcount := h.roots
   rw [Knit.roots, ← hf, Multiset.map_tab, Multiset.count_tab] at hcount
   obtain ⟨⟨v, _⟩⟩ := (Nat.card_pos_iff.mp (Nat.one_pos.trans_eq hcount.symm)).1
   exact ⟨v⟩
 
 /-- Any configuration builds precisely one panel (given a tabulation). -/
-theorem Valid.sound (h : L.Valid x m) {f : V → L.R} (hf : Multiset.tab f = m)
-    {G : Map V} (hm : G.Match (onPorts L.sock f)) :
-    Function.Injective (onPorts L.sock f) ∧ G.Panel (L.terminal ∘ f) := by
-  subst m
-  exact L.sound (h.nonempty rfl) G f hm h.roots.le
+theorem Valid.sound {f} (hf : Multiset.tab f = m)
+    {G : Map V} : G.Match (onPorts L.sock f) → Function.Injective (onPorts L.sock f) ∧ G.Panel
+        (L.terminal ∘ f) :=
+  fun hm => by
+    subst m
+    exact L.sound (h.nonempty rfl) G f hm h.roots.le
 
-theorem Valid.exists_match (h : L.Valid x m) {f : V → L.R} (hf : Multiset.tab f = m) :
+theorem Valid.exists_match (hf : Multiset.tab f = m) :
     ∃ G : Map V, G.Match (onPorts L.sock f) := by
-  subst m
-  exact bal_tab.mp h.bal
+  grind [bal_tab, h.bal]
 
-theorem Valid.sock_inj (h : L.Valid x m) {f : V → L.R} (hf : Multiset.tab f = m) :
+theorem Valid.sock_inj (hf : Multiset.tab f = m) :
     Function.Injective (onPorts L.sock f) := by
   obtain ⟨_,hm⟩ := h.exists_match hf
   exact (h.sound hf hm).1
 
-theorem Valid.inj (h : L.Valid x m) {f : V → L.R} (hf : Multiset.tab f = m) :
-    Function.Injective f := by
-  intro v w h'
-  have : ((v,0) : Dart V) = (w,0) := h.sock_inj hf (by simp [onPorts, h'])
-  exact congrArg Prod.fst this
+theorem Valid.inj : Multiset.tab f = m → Function.Injective f :=
+  fun hf v w h' => congrArg Prod.fst (h.sock_inj hf <| by simp [onPorts, h']
+      : ((v,0) : Dart V) = (w,0))
+end
 
 theorem Valid.nodup (h : L.Valid x m) : m.Nodup := by
   obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
@@ -109,27 +110,23 @@ instance : Fintype (L.Cfg x) := by
       fun _ _ h => Cfg.ext (congrArg Finset.val h)
   exact Fintype.ofFinite _
 
-theorem roots_eq_of_panel {f : V → L.R} {G : Map V} (hp : G.Panel (L.terminal ∘ f)) :
+theorem roots_eq_of_panel {f} {G : Map V} (hp : G.Panel <| L.terminal ∘ f) :
     L.roots (Multiset.tab f) = 1 := by
   rw [roots, Multiset.map_tab, Multiset.count_tab, Nat.card_eq_one_iff_unique]
   obtain ⟨v, hv, huniq⟩ := hp.each ⟨0,L.pos⟩
   exact ⟨⟨fun a b => Subtype.ext ((huniq a a.2).trans (huniq b b.2).symm)⟩, ⟨⟨v,hv⟩⟩⟩
 
-theorem existsUnique_valid (hb : Bal L.sock m) (hroot : L.roots m ≤ 1) (hne : m ≠ 0) :
-    ∃! x, L.Valid x m := by
+theorem existsUnique_valid : Bal L.sock m → L.roots m ≤ 1 → m ≠ 0 → ∃! x, L.Valid x m := by
+  intro hb hroot hne
   obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
   obtain ⟨G,hm⟩ := bal_tab.mp hb
-  have hV : Nonempty V := by
-    exact Fintype.card_pos_iff.mp
-      (Nat.pos_of_ne_zero (by simpa [← Multiset.card_eq_zero] using hne))
-  obtain ⟨_,hp⟩ := L.sound hV G f hm hroot
-  refine ⟨(fun i => L.bit (f (hp.root i))), ⟨hb, roots_eq_of_panel hp, ?_⟩, ?_⟩
-  · rw [exposes_tab]
-    intro v i hv
-    rw [hp.eq_root hv]
-  · intro x hx
-    funext i
-    exact (exposes_tab.mp hx.exposes _ i (hp.terminal_root i)).symm
+  obtain ⟨_,hp⟩ := L.sound (Fintype.card_pos_iff.mp
+      <| Nat.pos_of_ne_zero <| by simpa [← Multiset.card_eq_zero] using hne) G f hm hroot
+  refine .intro (L.bit <| f <| hp.root ·) ⟨hb, roots_eq_of_panel hp, ?_⟩ ?_
+  rw [exposes_tab]
+  intro v i hv
+  rw [hp.eq_root hv]
+  exact fun x hx => funext fun i => (exposes_tab.mp hx.exposes _ i <| hp.terminal_root i).symm
 end Knit
 
 /-- Kit = knit with sign weights. -/
@@ -151,8 +148,8 @@ def Accept (C : CostGate D) (j : ℤ) (cost : D → ℤ) : Prop := ∀ d, cost d
 def exponent (C : CostGate D) (j : ℤ) (cost : D → ℤ) : ℤ := j + cost C.τ
 end CostGate
 
-variable {D I : Type} [Fintype I] {b : I → ℕ}
-  (bundle : ∀ i, Kit (b i) D) (C : CostGate D)
+variable {D I : Type}
+variable [Fintype I] {b : I → ℕ} (bundle : ∀ i, Kit (b i) D) (C : CostGate D)
 
 open Classical in
 /-- Scalar assembled from compressed slabs after fixing all exposed bits. -/
@@ -199,8 +196,8 @@ structure Small (n w : ℕ) : Prop where
   size : Nat.card s.V ≤ n
   small (v : s.V) : (s.rule v).Small w
 
-theorem Small.mono {s : Slab b} {n w n' w' : ℕ} (h : s.Small n w)
-    (hn : n ≤ n') (hw : w ≤ w') : s.Small n' w' := ⟨h.size.trans hn, fun v => (h.small v).mono hw⟩
+theorem Small.mono {s : Slab b} {n w n' w'} : s.Small n w → n ≤ n' → w ≤ w' → s.Small n' w' :=
+  fun h hn hw => ⟨h.size.trans hn, fun v => h.small v |>.mono hw⟩
 
 open Classical in
 /-- Signed path count at fixed bits. -/
@@ -229,7 +226,7 @@ structure Compression (s : Scale) (z t : ℕ) {A : Type} {b : A → ℕ} (S : �
   kit (a : A) : Kit (b a) D
   tiny (a : A) : Tiny (kit a) (s.B (t+100)) (s.B 1)
   near {I : Type} [Fintype I] (a : I → A)
-      (h : ∑ i, b (a i) ≤ s.N * s.B z) (x : ∀ i, Fin (b (a i)) → Bool) (j : ℤ) (hj : j ≤ 0) :
+      (h : ∑ i, b (a i) ≤ s.N * s.B z) x (j : ℤ) (hj : j ≤ 0) :
       Near (err (s.N * s.B z * s.B 1))
         ((2:ℝ)^j * ((∏ i, (S (a i)).value (x i) : ℤ) : ℝ))
         (bundleValue (fun i => kit (a i)) costGate x j)

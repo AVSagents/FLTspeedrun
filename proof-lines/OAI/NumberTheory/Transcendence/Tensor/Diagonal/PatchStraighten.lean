@@ -5,6 +5,7 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 import Mathlib.Order.Filter.AtTopBot.Archimedean
 
+open scoped Classical
 /-!
 # Uncrossing polygons
 
@@ -50,18 +51,14 @@ private lemma potential_cast (e : Edge N) :
 /-- Strict uncrossing inequalities. -/
 lemma drop {u v : ℕ} (h : u+v ≤ k) :
     (u*q.horiz potential + v*q.vert potential) + k ≤ k*q.cross potential := by
-  have hab := q.ab
-  have hbc := q.bc
-  have hcd := q.cd
-  have hn := q.bound
+  rcases q.ab, q.bc with ⟨hab, hbc⟩
+  rcases q.cd, q.bound with ⟨hcd, hn⟩
   have horiz : q.horiz potential < q.cross potential := by
-    rw [← Int.ofNat_lt]
-    simp only [Quad.horiz, cross, Nat.cast_add, potential_cast, e12, e34, e13, e24]
+    simp only [← Int.ofNat_lt, Quad.horiz, cross, Nat.cast_add, potential_cast, e12, e34, e13, e24]
     linarith only [mul_pos (show 0 < (q.c:ℤ) - q.b by omega)
       (show 0 < (N:ℤ) - (q.d - (q.a:ℤ)) by omega)]
   have vert : q.vert potential < q.cross potential := by
-    rw [← Int.ofNat_lt]
-    simp only [Quad.vert, cross, Nat.cast_add, potential_cast, e23, e14, e13, e24]
+    simp only [← Int.ofNat_lt, Quad.vert, cross, Nat.cast_add, potential_cast, e23, e14, e13, e24]
     linarith only [mul_pos (show 0 < (q.b:ℤ) - q.a by omega) (show 0 < (q.d:ℤ) - q.c by omega)]
   obtain ⟨r,rfl⟩ := Nat.exists_eq_add_of_le h
   linarith only [Nat.mul_le_mul_left u horiz, Nat.mul_le_mul_left v vert,
@@ -84,18 +81,6 @@ structure Spot (P : Polygon N w s) (k : ℕ) where
   ok (z) : P.web.Ok z ↔ core.Ok z ∧ a z = c z ∧ b z = d z
   cost (f) : P.web.cost f = core.cost f + k * q.cross f
 
-theorem spot (h : ¬ Noncrossing (P.web.Fat k)) : Nonempty (P.Spot k) := by
-  unfold Noncrossing at h
-  push Not at h
-  obtain ⟨_,_,_,_,ab,bc,cd,⟨e,rfl,rfl,he⟩,⟨p,rfl,rfl,hp⟩,_⟩ := h
-  obtain ⟨a,c,W,la,lc,dW,okW,costW⟩ := P.web.split he
-  have hwp : k ≤ W.d p := by rwa [dW p (fun e => ab.ne (congrArg _ e.symm))]
-  obtain ⟨b,d,V,lb,ld,_,okV,costV⟩ := W.split hwp
-  refine ⟨⟨⟨_,_,_,_,ab,bc,cd,p.lt⟩, a,b,c,d,la,lb,lc,ld,V,fun z => ?_,fun f => ?_⟩⟩
-  · rw [okW,okV,and_assoc,@and_comm (b z = d z)]
-  · rw [costW,costV,Quad.cross]
-    change _ = _ + k * (f e + f p)
-    grind only
 
 namespace Spot
 variable (spt : P.Spot k)
@@ -103,14 +88,12 @@ open Classical in
 def kernel (z : P.All.el) : ℤ := if spt.core.Ok z then P.g z else 0
 def test (z : P.All.el) : ℤ :=
   if spt.a z = spt.c z ∧ spt.b z = spt.d z then 1 else 0
-theorem eval_test (x : Bdy w s) : P.eval x = ∑ y : P.Ω.el, spt.kernel (x,y) * spt.test (x,y) := by
-  classical
-  unfold eval
+theorem eval_test x : P.eval x = ∑ y, spt.kernel (x,y) * spt.test (x,y) := by
   refine Finset.sum_congr rfl fun y _ => ?_
-  simp only [kernel, test, mul_ite, mul_one, mul_zero, ← ite_and]
-  exact if_congr ((spt.ok (x,y)).trans and_comm) rfl rfl
+  simpa [kernel, test, mul_ite, mul_one, mul_zero, ← ite_and] using if_congr
+      (spt.ok _ |>.trans and_comm) rfl rfl
 
-def resolved (t : Term k) (z : P.All.el) : ℤ := t.contract (spt.a z) (spt.b z) (spt.c z) (spt.d z)
+def resolved (t : Term k) (z : P.All.el) := t.contract (spt.a z) (spt.b z) (spt.c z) <| spt.d z
 
 /-! Auxiliary endpoint states, in square order. -/
 
@@ -134,7 +117,7 @@ def weight (z : P.All.el) (r : Tuple t) : ℤ :=
   t.t₄ (spt.d z) r.2.2.2.1 r.2.2.2.2
 
 open Classical in
-theorem contract (z : P.All.el) :
+theorem contract z :
     spt.resolved t z = ∑ r, if linked t r then spt.weight t z r else 0 := by
   simp only [resolved, Term.contract, Tuple, Color, Fintype.sum_prod_type,
     linked, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero, Fintype.sum_ite_eq, weight]
@@ -164,21 +147,26 @@ theorem aux_local :
 
 def newKernel (z : (spt.New t).el) : ℤ :=
   P.g (spt.fst t z) * spt.weight t (spt.fst t z) (spt.snd t z)
-theorem sep : Separable (spt.newKernel t) := by
+theorem sep : Separable <| spt.newKernel t := by
   obtain ⟨ha,hb,hc,hd⟩ := spt.aux_local t
-  have a := (((spt.lift t spt.la).pair ha).post (fun r => t.t₁ r.1 r.2.1 r.2.2)).separable
-  have b := (((spt.lift t spt.lb).pair hb).post (fun r => t.t₂ r.1 r.2.1 r.2.2)).separable
-  have c := (((spt.lift t spt.lc).pair hc).post (fun r => t.t₃ r.1 r.2.1 r.2.2)).separable
-  have d := (((spt.lift t spt.ld).pair hd).post (fun r => t.t₄ r.1 r.2.1 r.2.2)).separable
-  have hg : Separable (fun z => P.g (spt.fst t z)) :=
-    fun S x y => P.sep S (spt.fst t x) (spt.fst t y)
-  exact hg.mul (((a.mul b).mul c).mul d)
+  have hg : Separable (P.g <| spt.fst t ·) :=
+    fun S x y => P.sep S (spt.fst ..) <| spt.fst ..
+  exact hg.mul <| (((((spt.lift t spt.la).pair ha).post fun r => t.t₁ r.1 r.2.1 r.2.2).separable.mul
+    (((spt.lift t spt.lb).pair hb).post fun r => t.t₂ r.1 r.2.1 r.2.2).separable).mul (((spt.lift t
+      spt.lc).pair hc).post fun r => t.t₃ r.1 r.2.1 r.2.2).separable).mul (((spt.lift t spt.ld).pair
+        hd).post fun r => t.t₄ r.1 r.2.1 r.2.2).separable
 
-theorem new_web :
-    ∃ W : Web N (spt.New t),
-      (∀ z, W.Ok z ↔ spt.core.Ok (spt.fst t z) ∧ linked t (spt.snd t z)) ∧
-      (∀ f, W.cost f =
-        spt.core.cost f + (t.u * spt.q.horiz f + t.v * spt.q.vert f)) := by
+
+/-- Polygon after installing one term of the crossing resolution. -/
+theorem child {C} (hk : k ≤ w) (hP : P.Small C) :
+    ∃ Q : Polygon N ..,
+      Q.Small (C + 4) ∧ Q.energy + k ≤ P.energy ∧
+      ∀ x, Q.eval x =
+        ∑ y, spt.kernel (x,y) * spt.resolved t (x,y) := by
+  obtain ⟨W,ok,cost⟩ : ∃ W : Web N (spt.New t),
+    (∀ z, W.Ok z ↔ spt.core.Ok (spt.fst t z) ∧ linked t (spt.snd t z)) ∧
+    (∀ f, W.cost f =
+      spt.core.cost f + (t.u * spt.q.horiz f + t.v * spt.q.vert f))
   obtain ⟨ha,hb,hc,hd⟩ := spt.aux_local t
   let W : Web N (spt.New t) := ⟨fun e =>
     let d := spt.core.strand e
@@ -192,47 +180,40 @@ theorem new_web :
     rfl
   · simp only [c₄,c₃,c₂,c₁,Quad.horiz,Quad.vert,mul_add,add_assoc]
     rfl
-
-/-- Polygon after installing one term of the crossing resolution. -/
-theorem child {C : ℕ} (hk : k ≤ w) (hP : P.Small C) :
-    ∃ Q : Polygon N w s,
-      Q.Small (C + 4) ∧ Q.energy + k ≤ P.energy ∧
-      ∀ x, Q.eval x =
-        ∑ y : P.Ω.el, spt.kernel (x,y) * spt.resolved t (x,y) := by
-  classical
-  obtain ⟨W,ok,cost⟩ := spt.new_web t
-  let Q : Polygon N w s := ⟨_, W, _, spt.sep t⟩
-  refine ⟨Q, ⟨?_, ?_, ?_⟩, ?_, fun x => ?_⟩
-  · change Fintype.card (P.Ω.el × Tuple t) ≤ _
-    rw [Fintype.card_prod]
-    refine (Nat.mul_le_mul_right _ hP.card).trans ?_
-    simp only [Tuple, Color, Label, Fintype.card_prod, Fintype.card_fin, ← pow_add]
-    exact Nat.pow_le_pow_right (by decide) (by rw [add_mul]; have := t.width; omega)
-  · intro z
-    change |spt.newKernel t z| ≤ _
-    rw [newKernel, abs_mul]
-    refine (mul_le_of_le_one_right (abs_nonneg _) (spt.weight_bound t _ _)).trans
-      ((hP.weight _).trans (pow_le_pow_right₀ (by decide) (Nat.mul_le_mul_right _ (by omega))))
-  · intro i
-    change W.cost _ ≤ _
-    refine le_trans ?_ (hP.load i)
-    have hor : spt.q.horiz (inc i) = spt.q.cross (inc i) := by
-      grind [Quad.horiz, Quad.cross, inc, Quad.e12, Quad.e34, Quad.e13, Quad.e24]
-    have vert : spt.q.vert (inc i) = spt.q.cross (inc i) := by
-      grind [Quad.vert, Quad.cross, inc, Quad.e23, Quad.e14, Quad.e13, Quad.e24]
-    rw [cost, spt.cost, hor, vert, ← add_mul]
-    exact add_le_add le_rfl (Nat.mul_le_mul_right _ t.width)
-  · change W.cost _ + k ≤ P.web.cost _
-    simpa only [cost, spt.cost, add_assoc] using add_le_add le_rfl (spt.q.drop t.width)
-  · change (∑ p : P.Ω.el × Tuple t,
-      if W.Ok (x,p) then P.g (x,p.1) * spt.weight t (x,p.1) p.2 else 0) = _
-    rw [Fintype.sum_prod_type]
-    refine Finset.sum_congr rfl (fun y _ => ?_)
-    erw [spt.contract t (x,y), Finset.mul_sum]
-    refine Finset.sum_congr rfl (fun r _ => ?_)
-    simp only [kernel, ite_mul, zero_mul]
-    simp only [mul_ite, mul_zero, ← ite_and]
-    exact if_congr (ok (x,y,r)) rfl rfl
+  refine ⟨.mk _ W _ <| spt.sep t, ⟨?_, ?_, ?_⟩, ?_, fun x => ?_⟩
+  change Fintype.card (P.Ω.el × Tuple t) ≤ _
+  rw [Fintype.card_prod]
+  apply (Nat.mul_le_mul_right _ hP.card).trans
+  simp only [Tuple, Color, Label, Fintype.card_prod, Fintype.card_fin, ← pow_add]
+  apply Nat.pow_le_pow_right
+  decide
+  grind [add_mul, t.width]
+  intro z
+  change |spt.newKernel ..| ≤ _
+  rw [newKernel, abs_mul]
+  refine (mul_le_of_le_one_right (abs_nonneg _) <| spt.weight_bound ..).trans
+    <| (hP.weight _).trans <| pow_le_pow_right₀ (by decide) <| Nat.mul_le_mul_right _ <| by omega
+  intro i
+  apply le_trans _ <| hP.load i
+  rw [cost, spt.cost, (by
+    grind [Quad.horiz, Quad.cross, inc, Quad.e12, Quad.e34, Quad.e13, Quad.e24] : spt.q.horiz _ =
+      spt.q.cross (inc i)), (by
+    grind [Quad.vert, Quad.cross, inc, Quad.e23, Quad.e14, Quad.e13, Quad.e24] : spt.q.vert _ =
+      spt.q.cross (inc i)), ← add_mul]
+  exact add_le_add le_rfl <| Nat.mul_le_mul_right _ t.width
+  change W.cost _ + k ≤ P.web.cost _
+  simpa only [cost, spt.cost, add_assoc] using add_le_add le_rfl <| spt.q.drop t.width
+  change (∑ p : P.Ω.el × Tuple t,
+    if W.Ok _ then P.g _ * spt.weight .. else 0) = _
+  rw [Fintype.sum_prod_type]
+  apply Finset.sum_congr rfl
+  intro y _
+  erw [spt.contract .., Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro r _
+  simp only [kernel, ite_mul, zero_mul]
+  simp [mul_ite, mul_zero, ← ite_and]
+  exact if_congr (ok _) rfl rfl
 end Spot
 end Polygon
 
@@ -252,7 +233,6 @@ theorem eventually_exp (a b D : ℕ) (hD : 0 < D) : ∀ᶠ w : ℕ in atTop, a*w
   filter_upwards [(tendsto_div_const d hd).eventually
     (eventually_ge_atTop (a*d+b))] with w h
   let n := w/d
-  change a*d+b ≤ n at h
   have hw : w ≤ d*(n+1) := by
     rw [mul_comm,add_mul,one_mul]
     exact (Nat.lt_div_mul_add hd).le
@@ -260,8 +240,8 @@ theorem eventually_exp (a b D : ℕ) (hD : 0 < D) : ∀ᶠ w : ℕ in atTop, a*w
     a*w+b ≤ a*(d*(n+1))+b*(n+1) :=
       add_le_add (Nat.mul_le_mul_left _ hw) (Nat.le_mul_of_pos_right _ (by omega))
     _ ≤ 2^n * 2^n := by
-      rw [← mul_assoc, ← add_mul]
-      exact Nat.mul_le_mul (h.trans Nat.lt_two_pow_self.le) Nat.lt_two_pow_self
+      simpa only [← mul_assoc, ← add_mul] using Nat.mul_le_mul
+          (h.trans Nat.lt_two_pow_self.le) Nat.lt_two_pow_self
     _ ≤ _ := by
       rw [← pow_add]
       refine Nat.pow_le_pow_right (by decide) ?_
@@ -284,10 +264,10 @@ def Spans (P : Polygon N w s) (A d B : ℕ) : Prop :=
     ∀ f : Bdy w s → ℤ, (∀ x, |f x| ≤ 2^(A*w)) →
       (∀ i, ∑ x, f x * t i x = 0) → ∑ x, f x * P.eval x = 0
 
-private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
-    (hJ : 0 < J) (hN : N*N ≤ J) (depth : ℕ) :
-    ∀ (C A D : ℕ), 0 < D → ∀ᶠ w in atTop,
-      ∀ s : ℕ, 0 < s → s ≤ N →
+private theorem depth_lemma (cross : CrossingRule) N J
+    (hJ : 0 < J) (hN : N*N ≤ J) depth :
+    ∀ C A D, 0 < D → ∀ᶠ w in atTop,
+      ∀ s, 0 < s → s ≤ N →
       ∀ P : Polygon N w s, P.Small C → P.energy < depth * (w/J) →
         P.Spans A (w/D) (2*(C+4*depth)) := by
   induction depth with
@@ -295,24 +275,37 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
   | succ depth ih =>
     intro C A D hD
     let R := (2*N+C+A+C) * (2*J)
-    have hcross := cross R (D*2) (by omega)
     have hchild := ih (C+4) A (D*2) (by omega)
-    filter_upwards [(tendsto_div_const J hJ).eventually hcross,
+    filter_upwards [(tendsto_div_const J hJ).eventually (cross R (D*2) (by omega)),
       hchild, eventually_ge_atTop J, eventually_exp (2*C+100) 2 D hD] with w hw child ge grows
     intro s hs hsN P hP hen
     let k := w/J
     have hk : k ≤ w := Nat.div_le_self ..
     have hwpos : 0 < w := hJ.trans_le ge
     by_cases plan : Noncrossing (P.web.Fat k)
-    · have hkN : (N*N)*k ≤ w := (Nat.mul_le_mul_right k hN).trans (Nat.mul_div_le ..)
-      rw [add_mul] at grows
+    · rw [add_mul] at grows
       have gd : w/D ≤ w := Nat.div_le_self ..
       have save := grows.trans (Nat.pow_le_pow_right (by decide) (show w/D ≤ 35*w by omega))
-      refine ⟨Unit, inferInstance, fun _ => P.eval, by simpa using (one_le_pow₀ (show 1 ≤
-        (2:ℕ) by decide) (n := w/D)), fun _ => hP.thin hkN hs hsN save plan,
+      refine ⟨Unit, inferInstance, fun _ => P.eval, by simp [one_le_pow₀], fun _ => by
+          refine thin_noncrossing plan hs hsN ?_ (fun _ _ ha => hP.interval_span
+              ((Nat.mul_le_mul_right k hN).trans
+                    (Nat.mul_div_le ..)) ha save)
+          rintro _ _ ⟨e,rfl,rfl,_⟩
+          exact e.lt,
         fun _ x => (hP.eval_bound x).trans ?_, fun _ _ hz => hz ()⟩
       exact pow_le_pow_right₀ (by decide) (Nat.mul_le_mul_right w (by omega))
-    obtain ⟨S⟩ := spot plan
+    obtain ⟨S⟩ : Nonempty <| P.Spot k
+    unfold Noncrossing at plan
+    push Not at plan
+    obtain ⟨_,_,_,_,ab,bc,cd,⟨e,rfl,rfl,he⟩,⟨p,rfl,rfl,hp⟩,_⟩ := plan
+    obtain ⟨a,c,W,la,lc,dW,okW,costW⟩ := P.web.split he
+    obtain ⟨b,d,V,lb,ld,_,okV,costV⟩ := W.split (by rwa [dW p fun e => ab.ne
+        <| congrArg _ e.symm] : k
+      ≤ W.d p)
+    refine .intro ⟨.mk _ _ _ _ ab bc cd p.lt, a,b,c,d,la,lb,lc,ld,V,fun z => ?_,fun f => ?_⟩
+    rw [okW,okV,and_assoc,@and_comm <| b z = d z]
+    change _ = _ + k * (f e + f p)
+    grind
     obtain ⟨r,t,hr,test⟩ := hw
     choose Q hQ drop eq using fun i => S.child (t i) hk hP
     rw [Nat.succ_mul] at hen
@@ -336,8 +329,7 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
           ∑ x, f x * (∑ y : P.Ω.el, S.kernel (x,y) * u (x,y)) := by
       simp only [Fintype.sum_prod_type, Finset.mul_sum, mul_assoc]
       rfl
-    simp_rw [S.eval_test]
-    rw [← pull]
+    simp only [S.eval_test, ← pull]
     apply test (Bdy w s × P.Ω.el) S.a S.b S.c S.d (fun z => f z.1 * S.kernel z)
     · refine (Finset.sum_le_sum (g := fun _ => (2:ℤ)^(A*w)*2^(C*w)) (fun z _ => ?_)).trans ?_
       · rw [abs_mul]
@@ -361,23 +353,35 @@ private theorem depth_lemma (cross : CrossingRule) (N J : ℕ)
       simp_rw [eq] at h
       exact (pull (S.resolved (t i))).trans h
 
-theorem straighten (cross : CrossingRule) (N C : ℕ) :
+theorem straighten (cross : CrossingRule) N C :
     ∃ B, ∀ A, ∀ᶠ w in atTop,
-      ∀ s : ℕ, 0 < s → s ≤ N →
+      ∀ s, 0 < s → s ≤ N →
       ∀ P : Polygon N w s, P.Small C → P.Spans A (w/2) B := by
   let J := N*N+1
   have hJ : 0 < J := Nat.succ_pos _
-  let cap := (N*N) * (32 * (N*N))
-  refine ⟨2*(C+4*(cap*(2*J)+1)), fun A => ?_⟩
-  filter_upwards [depth_lemma cross N J hJ (Nat.le_succ _) (cap*(2*J)+1)
-    C A 2 (by decide), eventually_ge_atTop J] with w h hw
+  let cap := N*N * 32 * N*N
+  use 2*(C+4*(cap*(2*J)+1))
+  intro A
+  filter_upwards [depth_lemma cross N J hJ (Nat.le_succ _) _
+    C A 2 <| by decide, eventually_ge_atTop J] with w h hw
   intro s hs hsN P hP
-  have he : P.energy < (cap*(2*J)+1) * (w/J) := calc
-    _ ≤ (N*N) * (32*w*(N*N)) := energy_le P.web hP.load
-    _ = cap*w := by unfold cap; ring
+  exact h s hs hsN P hP <| calc
+    _ ≤ N*N * (32*w*(N*N)) := by
+      suffices ∀ e, P.web.d e * potential e ≤ (32 * w) * (N*N) by
+        apply (Finset.sum_le_sum fun e _ => this e).trans
+        simpa using Nat.mul_le_mul_right _ card_edge
+      intro e
+      apply Nat.mul_le_mul _ <| Nat.mul_le_mul (Nat.sub_le .. |>.trans e.lt.le) <| Nat.sub_le ..
+      calc
+        P.web.d e ≤ P.web.d e * inc .. :=
+          Nat.le_mul_of_pos_right _ <| by rw [inc, ite_eq_left rfl]; omega
+        _ ≤ P.web.cost _ :=
+          Finset.single_le_sum (f := (P.web.d · * inc ..))
+            (fun _ _ => Nat.zero_le _) <| Finset.mem_univ _
+        _ ≤ (32 * w) := hP.load _
+    _ = cap*w := by ring
     _ ≤ cap*(2*J) * (w/J) := by
-      simpa only [mul_assoc cap] using Nat.mul_le_mul_left _ (div_lower w J hJ hw)
-    _ < _ := Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self _) (Nat.div_pos hw hJ)
-  exact h s hs hsN P hP he
+      simpa only [mul_assoc cap] using Nat.mul_le_mul_left _ <| div_lower w J hJ hw
+    _ < _ := Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self _) <| Nat.div_pos hw hJ
 end Polygon
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Patch

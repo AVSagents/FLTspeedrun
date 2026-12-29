@@ -49,11 +49,10 @@ def newMarks : Test K S.P.env := S.P.markers S.newSlots S.top
 def marks : Test K S.P.env := S.oldMarks + S.newMarks
 
 /-- Exact taps after priming basis and current move. -/
-def taps (a : Act K s.m) : Test K S.P.env := S.P.taps (S.B ⊗ₖ a.mat) (fun j => S.d j.1 + a.h j.2)
+def taps (a : Act K s.m) := S.P.taps (S.B ⊗ₖ a.mat) fun j => S.d j.1 + a.h j.2
 
 /-- Reserve after priming basis and current move. -/
-def reserve (a : Act K s.m) (m : ℕ) (H : ℝ) : Test K S.P.env :=
-  S.P.taps (S.B ⊗ₖ a.mat) (fun _ => H) m
+def reserve (a : Act K s.m) (m : ℕ) (H : ℝ) := S.P.taps (S.B ⊗ₖ a.mat) (fun _ => H) m
 
 /-- Capacity increment from the exact taps to the reserve, in system
 normalization (assuming H above all depths). -/
@@ -82,7 +81,7 @@ structure Regular (g : Rate) (ε : ℝ) : Prop where
   q_hi : q ≤ g.n 100000000
   eta : S.P.angle.η = g.r (-1000000000)
   width_le (i) : (S.P.leaf i).width ≤ g.r 510000
-  width_flat (x : A) (i j : Coord s.m) :
+  width_flat (x : A) i j :
     (S.P.leaf (x, .inl i)).width = (S.P.leaf (x, .inl j)).width
   shaped (i) : (S.P.leaf i).Shaped ε
   count (x : A) : Multiset.card (S.old x) ≤ g.n 12000
@@ -99,12 +98,12 @@ namespace OAI.NumberTheory.Beal.Calibration
 open WindowPrice Spectral Real NumberField
 open scoped Kronecker Classical BigOperators
 variable {K : Type} [Field K] [NumberField K]
-theorem sum_currentSlots (s : Input K) (D : Band)
-    {M : Type*} [AddCommMonoid M] (f : Letter s.m → Slot K → M) :
-    ∑ i, ((currentSlots s D i).map (f i)).sum =
-      ∑ τ : Gal(K/ℚ), f (.inl (.inl (s.slot τ))) ⟨τ,D⟩ := by
+theorem sum_currentSlots s D
+    {M} [AddCommMonoid M] (f : Letter s.m → Slot K → M) :
+    ∑ i, ((currentSlots s D i).map <| f i).sum =
+      ∑ τ, f (.inl <| .inl <| s.slot τ) ⟨τ,D⟩ := by
   simp only [currentSlots, Multiset.map_map]
-  change ∑ i, ∑ τ ∈ Finset.univ.filter (fun τ => i = Sum.inl (.inl (s.slot τ))), f i ⟨τ,D⟩ = _
+  change ∑ i, ∑ τ ∈ Finset.univ.filter _, f .. = _
   simp [Finset.sum_filter, Finset.sum_comm]
 
 namespace State
@@ -112,26 +111,26 @@ variable {s : Input K} {q : ℕ} {A : Type} [Fintype A] (S : State s q A)
 theorem denom_pos [Nonempty A] (hq : 0 < q) : 0 < S.denom :=
   mul_pos (mul_pos S.P.angle.omega_pos (by positivity)) (by positivity)
 theorem newMarks_eq_sum :
-    S.newMarks = ∑ x : A, ∑ τ : Gal(K/ℚ),
-      S.P.marker (x, .inl (.inl (s.slot τ))) ⟨τ,S.band⟩ S.top := by
+    S.newMarks = ∑ x, ∑ τ,
+      S.P.marker (x, .inl <| .inl <| s.slot τ) ⟨τ,S.band⟩ S.top := by
   rw [newMarks, Packet.markers, Fintype.sum_prod_type]
   exact Finset.sum_congr rfl fun x _ =>
-    sum_currentSlots s S.band (fun i z => S.P.marker (x,i) z S.top)
+    sum_currentSlots ..
 
 theorem oldMarks_eq_sum :
     S.oldMarks =
-      ∑ x : A, ∑ z : S.old x, ∑ i : Letter s.m, S.P.marker (x,i) z S.top := by
+      ∑ x, ∑ z : S.old x, ∑ i, S.P.marker (x,i) z S.top := by
   rw [oldMarks, Packet.markers, Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun x _ => ?_
-  rw [Finset.sum_comm]
-  exact Finset.sum_congr rfl fun i _ => congrArg Multiset.sum
-    (Multiset.map_univ (S.old x) (fun z => S.P.marker (x,i) z S.top)).symm
+  exact Finset.sum_congr rfl <| fun x _ => by
+    rw [Finset.sum_comm]
+    exact Finset.sum_congr rfl fun i _ => congrArg Multiset.sum
+      (Multiset.map_univ ..).symm
 
 theorem oldMarks_pure : S.oldMarks.Pure := S.P.markers_pure _ _
-theorem newMarks_pure : S.newMarks.Pure := S.P.markers_pure _ _
-theorem marks_pure : S.marks.Pure := (Test.all_add ..).mpr ⟨S.oldMarks_pure,S.newMarks_pure⟩
+
+theorem marks_pure : S.marks.Pure := (Test.all_add ..).mpr ⟨S.oldMarks_pure,S.P.markers_pure _ _⟩
 theorem taps_taps (a : Act K s.m) : (S.taps a).Taps := S.P.taps_taps _ _ _
-theorem reserve_taps (a : Act K s.m) (m : ℕ) (H : ℝ) : (S.reserve a m H).Taps := S.P.taps_taps _ _ _
+theorem reserve_taps a m H : S.reserve a m H |>.Taps := S.P.taps_taps _ _ _
 
 /-- Change normalization. -/
 theorem sum_eq_denom (f : A → ℝ) : (∑ x, S.P.angle.ω * q * f x) = S.denom * 𝔼 x, f x := by
@@ -174,7 +173,7 @@ def cost (C : TestPrice K) (T : Test K S.P.env) : ℝ := C.cost T / S.denom
 def pureTest (U t : ℝ) : Test K S.P.env := S.marks + S.taps (.pure s U t)
 
 /-- Mixed move with both sets of markers. -/
-def mixTest (U t : ℝ) (v : FinPlace K) : Test K S.P.env := S.marks + S.taps (.mix s U t v)
+def mixTest (U t : ℝ) (v : FinPlace K) := S.marks + S.taps (.mix s U t v)
 
 /--
 Good snapshot for common cipher depth increment U and flag depth increment
@@ -183,7 +182,7 @@ the other two crudely show the markers are contributing close to their
 nominal price (used for recession). Finally the basal state is supplied a
 sharp reserve.
 -/
-structure Good (C : TestPrice K) (U t : ℝ) (small : Finset (FinPlace K))
+structure Good C (U t : ℝ) (small : Finset (FinPlace K))
     (g : Rate) (ε : ℝ) (m : ℕ) : Prop extends S.Regular g ε where
   pure :
     S.cost C (S.pureTest U (t - s.band.width)) ≤
@@ -246,19 +245,18 @@ lemma cipherFlag_det : (cipherFlag s v).det = 1 := by
   change ((Int.castRingHom (𝓞 K)).mapMatrix (s.flag v).mat).det = 1
   rw [← RingHom.map_det, (s.flag v).det, _root_.map_one]
 
-lemma cipher_unit : IsUnit (cipher s) := by rw [isUnit_iff_isUnit_det, cipher_det]; exact isUnit_one
-lemma cipherFlag_unit : IsUnit (cipherFlag s v) := by simp [isUnit_iff_isUnit_det, cipherFlag_det]
 
 namespace Act
 omit [NumberField K] in
 lemma idle_unit : IsUnit (idle : Act K m).mat := isUnit_one
 
 omit [NumberField K] in
-lemma xOnly_unit {M : Matrix (Coord m) (Coord m) (𝓞 K)} (hM : IsUnit M) (h : Coord m → ℝ) :
+lemma xOnly_unit {M : Matrix _ _ <| 𝓞 K} (hM : IsUnit M) (h : Coord m → ℝ) :
     IsUnit (xOnly M h).mat := by
   simpa [isUnit_iff_isUnit_det, xOnly, det_fromBlocks_zero₂₁] using hM
 
-lemma pure_unit : IsUnit (Act.pure s U t).mat := xOnly_unit (cipher_unit s) _
+lemma pure_unit : IsUnit (Act.pure s U t).mat := xOnly_unit (by
+  simpa only [isUnit_iff_isUnit_det, cipher_det] using isUnit_one) _
 lemma neg_unit : IsUnit (Act.neg s U t T).mat := xOnly_unit T.unit _
 lemma mix_unit : IsUnit (Act.mix s U t v).mat := by
   simp [isUnit_iff_isUnit_det, mix, cipherFlag_det]
@@ -267,16 +265,15 @@ lemma pure_h_sum : ∑ i, (Act.pure s U t).h i = Fintype.card (XCoord s.m) * U +
   simp [Fintype.sum_sum_type, Act.pure, xOnly, pureH]
 
 lemma mix_h_sum : ∑ i, (Act.mix s U t v).h i = Fintype.card (XCoord s.m) * U + 2 * t := by
-  rw [Fintype.sum_sum_type, Fintype.sum_sum_type, Fin.sum_univ_two]
   simp [Act.mix, flagH]
   ring
 
-lemma neg_h (i : Letter s.m) : (Act.neg s U t T).h i = -(Act.pure s U t).h i := by
+lemma neg_h i : (Act.neg s U t T).h i = -(Act.pure s U t).h i := by
   rcases i with ((i|i)|i) <;> simp [Act.neg, Act.pure, xOnly, pureH]
 
-lemma pure_h_mem {t U : ℝ} (ht : 0 ≤ t) (htu : t ≤ U) (i : Letter s.m) :
+lemma pure_h_mem {t U} (ht : 0 ≤ t) (htu : t ≤ U) i :
     (Act.pure s U t).h i ∈ Set.Icc 0 U := by
-  rcases i with ((i|i)|i) <;> simp [Act.pure, xOnly, pureH] <;> grind
+  simp [Act.pure, xOnly, pureH] <;> grind
 
 lemma mix_h_mem {t U : ℝ} (ht : 0 ≤ t - (s.flag v).w/2) (htu : t + (s.flag v).w/2 ≤ U)
     (i : Letter s.m) : (Act.mix s U t v).h i ∈ Set.Icc 0 U := by
@@ -293,10 +290,8 @@ def idleVol (w : ℝ) : (idle : Act K m).Vol w where
   diag _ _ := Matrix.one_apply_eq _
   tri _ i j h := Or.inl (by simpa [Matrix.one_apply] using h)
   norm_sq σ i := by
-    rw [idle]
-    dsimp
-    rw [one_mul, Matrix.map_one _ (by simp) (by simp)]
-    rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ _)]
+    rw [idle, one_mul, Matrix.map_one _ (by simp) (by simp), Finset.sum_eq_single_of_mem i
+        (Finset.mem_univ _)]
     · simp
     · exact fun j _ h => by simp [Ne.symm h]
   total _ := rfl
@@ -309,9 +304,9 @@ variable {K : Type} [Field K] [NumberField K]
 open WindowPrice
 /-- Price of an unmarked move (retaining older marks) including a reserve,
 minus capacity budget for that reserve. -/
-def State.resNet {s : Input K} {q : ℕ} {A : Type} [Fintype A]
-    (S : State s q A) (C : TestPrice K) (a : Act K s.m) (m : ℕ) (H : ℝ) : ℝ :=
-  S.cost C (S.oldMarks + S.taps a + S.reserve a m H) - S.resCost a m H
+def State.resNet {s : Input K} {q : ℕ} {A : Type} [Fintype A] : State s q A → TestPrice K →
+    Act K s.m → ℕ → ℝ → ℝ :=
+  fun S C a m H => S.cost C (S.oldMarks + S.taps a + S.reserve a m H) - S.resCost a m H
 
 def Polar (s : Input K) (C : TestPrice K) : Prop :=
   ∀ {q : ℕ} [NeZero q] {A : Type} [Fintype A] [Nonempty A]

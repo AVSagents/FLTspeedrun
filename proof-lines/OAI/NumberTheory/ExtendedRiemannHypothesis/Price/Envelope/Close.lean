@@ -15,20 +15,19 @@ then converts wire tightness to a lower bound on every label.
 namespace OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope
 section
 open OAI.NumberTheory.Transcendence.Tensor Flat Flat.Cap
-variable {K : Type} [Field K] [CharZero K] {H : ColdPrice K}
-    {v : AbsoluteValue K ℝ} {p : FlexPrice Plane v}
+variable {K : Type} [Field K] [CharZero K] {H : ColdPrice K} {v : AbsoluteValue K ℝ}
+variable {p : FlexPrice Plane v} (I : Type) [Fintype I] [Nonempty I] {s : Finset Plane}
 
-variable (I : Type) [Fintype I] [Nonempty I] {s : Finset Plane}
+
 /-- Wire tightness and cost domination give the shared-label lower bound. -/
 public theorem le_shared (hp : BelowCost H p) (hw : WireTight H p) (hs : s.Nonempty) :
     ↑(width s * Real.log (Fintype.card I)) ≤
-      p.val (Layout.shared (Subtype.val : s → Plane) I) (shared s I K) := by
-  refine Cap.le_shared I ?_ ?_ hs
-  · intro X _ _ L k r hi tp
-    exact (upper hp _ (fun i => by rcases hi i with z|z <;> simp [z])).trans
-      (tp H.toPrice width_pair)
-  · intro a b J _ _
-    rw [hw, val_wire]
+      p.val (Layout.shared Subtype.val I) (shared s I K) := by
+  apply Cap.le_shared I _ _ hs
+  intro X _ _ L k r hi tp
+  exact (upper hp _ fun i => by rcases hi i with z|z <;> simp [z]).trans
+    <| tp H.toPrice width_pair
+  exact fun a b J _ _ => by rw [hw, val_wire]
 end
 
 /-!
@@ -42,7 +41,7 @@ price).
 open OAI.NumberTheory.Transcendence.Tensor
 variable {K : Type} [Field K] [NumberField K]
 /-- Wire-tight admissible prices have the full direct sum law. -/
-private def upgrade {H : ColdPrice K} {v : AbsoluteValue K ℝ}
+private def upgrade {H : ColdPrice K} {v}
     (p : Points H v) (hw : WireTight H p.val) : PlanePrice v where
   toFlexPrice := p.val
   width_nonneg := H.width_nonneg
@@ -71,8 +70,5 @@ public theorem thermalize (H : ColdPrice K) (height : H.height) :
 /-- Existence of a cold price with the product formula inequality,
 for each number field, from the height input. -/
 public theorem localProductFormula_of_height (h : Price.HeightInput) :
-    Price.LocalProductFormula := by
-  intro K _ _
-  obtain ⟨H, height⟩ := h K
-  exact ⟨H, thermalize H height⟩
+    Price.LocalProductFormula := fun K _ _ => (h K).elim fun H height => ⟨H, thermalize H height⟩
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

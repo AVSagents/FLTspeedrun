@@ -10,8 +10,8 @@ open Cone OAI.NumberTheory.Transcendence.Arith ProbeCalculus Profile Asymptotic 
 /-! Integrability for the stage radial measures. -/
 
 section
-variable [Bose] {B : Type} [Field B] [CharZero B] {p : Nat.Primes} (L : LocalModel B p)
-  (I : Sector) (b : ℝ)
+variable [Bose] {B : Type}
+variable [Field B] [CharZero B] {p : Nat.Primes} (L : LocalModel B p) (I : Sector) (b : ℝ)
 
 theorem μ_ae_pos : ∀ᵐ r ∂(L.μ I b), 0 < r :=
   Filter.Eventually.filter_mono (ae_mono (L.bose.μ_le_logHaar I b)) logHaar_ae_pos
@@ -19,8 +19,8 @@ theorem integral_ready {f : ℝ → ℝ} (hf : Radial 0 f) : Integrable f (L.μ 
   simpa using hf.integrable (μ_ae_pos L I b) (fun _ => L.bose.μ_Ici_lt_top I b)
 end
 
-variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
-    (L : ScaledModel v κ) {f g : ℝ → ℝ}
+variable {K : Type} [Field K]
+variable [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ) {f g : ℝ → ℝ}
 
 /-- Space taken up by a scalar profile. -/
 def toll (I : Sector) (f : ℝ → ℝ) : Asymptotic L.U :=
@@ -54,8 +54,7 @@ theorem toll_savings (I : Sector) (hc : c.Valid) :
   have hf j := radial_listen (hc.level j) (hc.slope j) hc.radial_full
   have hg j := radial_listen (hc.level j) (hc.slope j) (hc.radial_comp j)
   simp only [toll_sub L I (hf _) (hg _)]
-  unfold toll
-  rw [← mk_sum]
+  simp only [toll, ← mk_sum]
   congr 1
   funext k
   rw [← integral_finsetSum]
@@ -70,8 +69,8 @@ theorem slot_defect [L.WindowLaws] (p : Cut) (hf : Window 0 f) (hg : Window 0 g)
     simpa only [sub_zero] using hf.logIntegrable.sub' hg.logIntegrable
   have hp : Integrable (fun r => max (f r - g r) 0) logHaar := hi.sup (integrable_zero ..)
   rw [L.view_defect hf.toRadial hg.toRadial hp, Shape.card_id, Nat.cast_one, one_mul, const_le]
-  refine mul_le_mul_of_nonneg_left (integral_mono hp hi.abs ?_) measureReal_nonneg
-  exact fun _ => max_le (le_abs_self _) (abs_nonneg _)
+  exact mul_le_mul_of_nonneg_left (integral_mono hp hi.abs (fun _ => max_le (le_abs_self _)
+      (abs_nonneg _))) measureReal_nonneg
 end OAI.NumberTheory.Beal.Sensor
 
 /-!
@@ -84,13 +83,14 @@ The only error, the seed shortfall, vanishes under zoom.
 
 namespace OAI.NumberTheory.Beal.ScaledModel
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile Asymptotic Filter Topology
-variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ}
-    (L : ScaledModel v κ) [Bose]
+variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
+variable [Bose] {b : L.I → ℝ} (hb : ∃ g > 0, ∀ i, L.b i = g * b i)
 
-variable {b : L.I → ℝ} (hb : ∃ g > 0, ∀ i, L.b i = g * b i)
+
 include hb
 variable [L.WindowLaws]
-theorem win_seed (I : Sector) {F : Type} [Field F] [CharZero F] [IsAlgClosed F] (σ : F →+* L.B)
+variable (I : Sector) {F : Type} [Field F] [CharZero F] [IsAlgClosed F] (σ : F →+* L.B) in
+theorem win_seed
     (h : ℝ) {s : ℝ} (hs : 0 < s) :
     let P := L.win I .id 0 (fun r => max 0 (h - s / r))
     P.len ≤
@@ -102,8 +102,8 @@ theorem win_seed (I : Sector) {F : Type} [Field F] [CharZero F] [IsAlgClosed F] 
     refine (congrArg (outer L.u (LocalModel.U L.B)) (mk_eq_zero.mpr ?_)).trans (map_zero _)
     obtain ⟨g, hg, hbg⟩ := hb
     have beq i : L.b i / g = b i := by rw [hbg, mul_div_cancel_left₀ _ hg.ne']
-    have bt : Tendsto b L.u atTop := (L.tendsto_b.atTop_div_const hg).congr beq
-    refine Bose.tends_seed_loss _ _ bt (div_pos hs hg) (.of_forall fun i => le_of_eq ?_)
+    refine Bose.tends_seed_loss _ _ ((L.tendsto_b.atTop_div_const hg).congr beq) (div_pos hs hg)
+        (.of_forall fun i => le_of_eq ?_)
     rw [← beq]
     have hp := L.b_pos i
     field_simp

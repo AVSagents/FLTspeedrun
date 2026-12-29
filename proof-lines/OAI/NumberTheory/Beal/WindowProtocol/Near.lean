@@ -13,15 +13,14 @@ open Filter
 variable {I : Type} {U : Ultrafilter I} {x y b : Asymptotic U} {r s ε : ℝ}
 def Near (x : Asymptotic U) (r ε : ℝ) : Prop := |x - const U r| ≤ const U ε
 lemma Near.lower (h : Near x r ε) : const U (r-ε) ≤ x := by
-  rw [map_sub, sub_le_comm]
-  exact (le_abs_self _).trans (by rw [abs_sub_comm]; exact h)
+  simpa only [map_sub, sub_le_comm] using le_abs_self _ |>.trans <| by rwa [abs_sub_comm]
 
 lemma Near.upper (h : Near x r ε) : x ≤ const U (r+ε) := by
   simpa only [map_add, ← sub_le_iff_le_add'] using (le_abs_self _).trans h
 
 lemma Near.sub (h : Near x r (ε/2)) (h' : Near y s (ε/2)) : Near (x-y) (r-s) ε := by
-  rw [Near, map_sub, sub_sub_sub_comm]
-  exact (abs_sub _ _).trans ((add_le_add h h').trans_eq (by rw [← map_add, add_halves]))
+  simpa only [Near, map_sub, sub_sub_sub_comm] using (abs_sub _ _).trans
+      ((add_le_add h h').trans_eq (by rw [← map_add, add_halves]))
 
 lemma Near.diff (h : Near (x-b) r (ε/2)) (h' : Near (y-b) s (ε/2)) :
     Near (x-y) (r-s) ε := by simpa using h.sub h'
@@ -37,8 +36,8 @@ def Tracks (f : ℝ → Asymptotic U) (r : ℝ) : Prop := ∀ ε, 0 < ε → ∀
 
 namespace Tracks
 variable {f g c : ℝ → Asymptotic U}
-lemma smul {a : ℝ} (h : Tracks f r) (ha : 0 < a) : Tracks (fun t => a • f t) (a*r) :=
-  fun _ hε => (h _ (div_pos hε ha)).mono fun _ => Near.smul ha
+lemma smul {a} : Tracks f r → 0 < a → Tracks (a • f ·) (a*r) :=
+  fun h ha _ hε => (h _ <| div_pos hε ha).mono fun _ => Near.smul ha
 lemma le (h : Tracks f r) (h' : Tracks g s) (hle : ∀ t, f t ≤ g t) : r ≤ s := by
   refine le_of_forall_pos_le_add fun ε hε => ?_
   obtain ⟨t, ht, ht'⟩ := ((h _ (half_pos hε)).and (h' _ (half_pos hε))).exists

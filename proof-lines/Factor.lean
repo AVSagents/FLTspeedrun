@@ -1,164 +1,116 @@
-import Mathlib.FieldTheory.Finite.Basic
-import Mathlib.RingTheory.Int.Basic
+import Mathlib.NumberTheory.Multiplicity
+import Mathlib.Data.Nat.Factorization.Basic
+import Mathlib.NumberTheory.FLT.Basic
 
-/-! An elementary sieve for the remaining small solutions of Fermat's equation. -/
+/-! # A three-gap sieve for the small solutions of Fermat's equation
 
-/-- Divide by y^p modulo q. Every nonzero pth power then has nth power 1. -/
-private theorem auxiliary {x y z p : ℕ} (eq : x^p + y^p = z^p) (n : ℕ) (hq : (p*n+1).Prime)
-    (test : ∀ a : Fin (p*n+1), (a.val^p+1)^n % (p*n+1) = 1 → a.val = 0) :
-    p*n+1 ∣ x ∨ p*n+1 ∣ y ∨ p*n+1 ∣ z := by
-  let : Fact (p*n+1).Prime := ⟨hq⟩
-  let : Fact (1 < p*n+1) := ⟨hq.one_lt⟩
-  by_contra! h
-  simp only [← ZMod.natCast_eq_zero_iff] at h
-  obtain ⟨hx,hy,hz⟩ := h
-  apply div_ne_zero hx hy
-  apply (ZMod.val_eq_zero _).mp
-  refine test ⟨_, ZMod.val_lt ((x:ZMod (p*n+1)) / (y:ZMod (p*n+1)))⟩ ?_
-  dsimp only
-  rw [← ZMod.val_natCast, Nat.cast_pow, Nat.cast_add, Nat.cast_pow,
-    Nat.cast_one, ZMod.natCast_zmod_val]
-  refine (congrArg ZMod.val ?_).trans (ZMod.val_one (p*n+1))
-  rw [div_pow, div_add_one (pow_ne_zero p hy), ← Nat.cast_pow, ← Nat.cast_pow,
-    ← Nat.cast_add, eq, Nat.cast_pow, Nat.cast_pow, ← div_pow, ← pow_mul]
-  exact ZMod.pow_card_sub_one_eq_one (div_ne_zero hz hy)
+The gaps `x + y`, `z - x` and `z - y` of a primitive solution are pth powers,
+except for a possible factor of `p` in the denominator. For a gap `d`, its root
+`k` satisfies `k^p ≤ p*d < 2*z*p`. Thus `z^p < 2^75` bounds `k` by a small
+number even when `z` itself can be as large as 32767.
+-/
 
-/-- For prime exponents at least 11, a single auxiliary prime suffices. -/
-private def index : ℕ → ℕ
-  | 11 => 86
-  | 13 | 19 | 31 => 10
-  | 17 | 71 => 8
-  | 37 | 43 | 67 | 73 => 4
-  | 47 | 59 => 14
-  | 61 => 16
-  | _ => 2
+private def limit : ℕ → ℕ
+  | 5 => 13
+  | 7 => 6
+  | _ => 3
 
-set_option maxHeartbeats 1600000 in
-private theorem table : ∀ i : Fin 75, 11 ≤ i.val → i.val.Prime →
+private def gap (p k : ℕ) := k^p / (if p ∣ k then p else 1)
+
+/-- The first inequality certifies the root cutoffs. For the three gaps `u,v,w`,
+the reconstructed coordinates `u+w-v`, `u+v-w`, `u+v+w` are `2*x`, `2*y`, `2*z`.
+The kernel checks at most `13^3` triples for any exponent. -/
+private theorem table : ∀ i : Fin 75, 5 ≤ i.val → i.val.Prime →
     let p := i.val
-    let n := index p
-    (p*n+1).Prime ∧ (∀ a : Fin (p*n+1), (a.val^p+1)^n % (p*n+1) = 1 → a.val = 0) ∧
-      2^75 ≤ (p*n+1)^p := by decide +kernel
+    2^p * 2^75 * p^p ≤ (limit p ^ p)^p ∧
+    ∀ a b c : Fin (limit p),
+      let u := gap p a.val
+      let v := gap p b.val
+      let w := gap p c.val
+      v < u+w → w < u+v → (u+w-v)^p + (u+v-w)^p ≠ (u+v+w)^p := by decide +kernel
 
-/- Any two of the four auxiliary primes have product greater than 1680. -/
-set_option maxRecDepth 5000 in
-private theorem seventh {x y z : ℕ} (hx : 0 < x) (hy : 0 < y) (xz : x < z) (yz : y < z)
-    (eq : x^7+y^7=z^7) (hz : z < 1681) : False := by
-  have := auxiliary eq 4 (by decide) (by decide +kernel)
-  have := auxiliary eq 10 (by decide) (by decide +kernel)
-  have := auxiliary eq 16 (by decide) (by decide +kernel)
-  have := auxiliary eq 70 (by decide) (by decide +kernel)
-  omega
+/-- In `a^p - b^p = c^p`, take the part of `c` supported on primes dividing `a-b`.
+Raising it to `p` recovers the difference, with one extra `p` in the ramified case. -/
+private theorem small_gap {a b : ℤ} {c d p : ℕ} (hp : p.Prime) (ho : Odd p)
+    (hc : 0 < c) (hd : 0 < d) (e : a - b = d) (he : a^p - b^p = (c:ℤ)^p)
+    (cop : IsCoprime a b) (small : d * p < (limit p)^p) :
+    ∃ k : Fin (limit p), d = gap p k.val := by
+  let r := if p ∣ d then p else 1
+  have hr : 0 < r ∧ r ≤ p ∧ r ∣ d := by
+    unfold r
+    split <;> simp_all [hp.pos, hp.one_le]
+  let k := ∏ q ∈ (d*r).primeFactors, q ^ c.factorization q
+  have power : d*r = k^p := by
+    unfold k
+    rw [← Finset.prod_pow]
+    conv_lhs => rw [Nat.prod_primeFactors_pow_factorization (mul_pos hd hr.1).ne']
+    refine Finset.prod_congr rfl fun q hq => ?_
+    obtain ⟨hq, hdiv, _⟩ := Nat.mem_primeFactors.mp hq
+    have hqd := (hq.dvd_mul.mp hdiv).elim id (·.trans hr.2.2)
+    have hab : (q:ℤ) ∣ a - b := e ▸ Nat.cast_dvd_cast hqd
+    have h := Nat.prime_iff_prime_int.mp hq
+    have ha : ¬ (q:ℤ) ∣ a := fun t => h.not_isUnit
+      (cop.isUnit_of_dvd' t ((dvd_iff_dvd_of_dvd_sub hab).mp t))
+    have hv (n : ℕ) (hn : 0 < n) : (n.factorization q : ℕ∞) = emultiplicity (q:ℤ) n := by
+      have : Fact q.Prime := ⟨hq⟩
+      rw [Int.natCast_emultiplicity, Nat.factorization_def _ hq,
+        multiplicity_eq_emultiplicity hn.ne']
+    rw [← pow_mul, mul_comm (c.factorization q), Nat.factorization_mul hd.ne' hr.1.ne',
+      add_apply]
+    apply congrArg (q ^ ·)
+    apply Nat.cast_injective (R := ℕ∞)
+    rw [Nat.cast_add, Nat.cast_mul, hv d hd, hv c hc, ← emultiplicity_pow h, ← he, ← e]
+    -- Lifting the exponent contributes one extra factor only at `q = p`.
+    by_cases eq : q = p
+    · subst q
+      simp [emultiplicity_pow_prime_sub_pow_prime h ho hab ha, r, hqd, hp.factorization_self]
+    · have hn := mt (Nat.prime_dvd_prime_iff_eq hq hp).mp eq
+      have hnr : ¬ q ∣ r := by unfold r; split <;> simp [hn, hq.not_dvd_one]
+      rw [emultiplicity_pow_sub_pow_of_prime h hab ha (mt Int.ofNat_dvd.mp hn),
+        Nat.factorization_eq_zero_of_not_dvd hnr, Nat.cast_zero, add_zero]
+  have hk := (Nat.pow_lt_pow_iff_left hp.ne_zero).mp
+    (power ▸ (Nat.mul_le_mul_left d hr.2.1).trans_lt small : k^p < (limit p)^p)
+  refine ⟨⟨k,hk⟩, ?_⟩
+  have hpdiv : p ∣ k ↔ p ∣ d := by
+    have kpow : p ∣ k^p ↔ p ∣ k := ⟨hp.dvd_of_dvd_pow, fun t => dvd_pow t hp.ne_zero⟩
+    rw [← kpow, ← power, hp.dvd_mul]
+    exact ⟨fun t => t.elim id (·.trans hr.2.2), .inl⟩
+  change d = gap p k
+  rw [gap, ← power, if_congr hpdiv rfl rfl, Nat.mul_div_cancel _ hr.1]
 
-private theorem separate {a b : ℤ} (h : 101^5 ∣ a*b) :
-    101^5 ∣ a ∨ 101^5 ∣ b ∨ 101 ∣ a ∧ 101 ∣ b := by
-  have hp : Prime (101 : ℤ) := by decide
-  by_cases ha : 101 ∣ a
-  · by_cases hb : 101 ∣ b
-    · exact .inr (.inr ⟨ha,hb⟩)
-    · exact .inl (hp.pow_dvd_of_dvd_mul_right 5 hb h)
-  · exact .inr (.inl (hp.pow_dvd_of_dvd_mul_left 5 ha h))
-
-private lemma distinct {a b x y u v : ℤ} (nb : ¬ 101 ∣ b) (h : 101 ∣ x*a+y*b)
-    (k : 101 ∣ u*a+v*b) (det : ¬ 101 ∣ x*v-u*y) : False := by
-  have hp : Prime (101 : ℤ) := by decide
-  apply nb
-  refine (hp.dvd_mul.mp ?_).resolve_left det
-  convert dvd_sub (dvd_mul_of_dvd_right k x) (dvd_mul_of_dvd_right h u) using 1
-  ring
-
-/- The five linear factors have distinct projective roots modulo 101.
-Expressing their slopes as small rational numbers makes all factors
-smaller than 101^5 in absolute value for |a|, |b| below 32768. -/
-set_option maxHeartbeats 350000 in
-private theorem roots {a b : ℤ} (h : 101^5 ∣ a^5-b^5) (cop : ¬(101 ∣ a ∧ 101 ∣ b)) :
-    101^5 ∣ a-b ∨ 101^5 ∣ 7111*a-24504*b ∨ 101^5 ∣ 24504*a-7111*b ∨
-    101^5 ∣ 6657*a+64081*b ∨ 101^5 ∣ 64081*a+6657*b := by
-  have hp : Prime (101 : ℤ) := by decide
-  have hh : 101^5 ∣ (a-b) * (7111*a-24504*b) * (24504*a-7111*b) *
-      (6657*a+64081*b) * (64081*a+6657*b) := by
-    convert dvd_add (dvd_mul_of_dvd_right h 74331945498931848)
-      (dvd_mul_right (101^5) (35318763*a^4*b - 285346685*a^3*b^2 +
-        285346685*a^2*b^3 - 35318763*a*b^4)) using 1
-    ring
-  have nb (hb : 101 ∣ b) : False := by
-    apply cop
-    refine ⟨hp.dvd_of_dvd_pow (n := 5) ?_, hb⟩
-    have div : 101 ∣ a^5-b^5 := dvd_trans (dvd_pow_self _ (by decide : 5 ≠ 0)) h
-    simpa using dvd_add div (hb.trans (dvd_pow_self _ (by decide : 5 ≠ 0)))
-  repeat' rcases separate hh with hh|hh|hh
-  all_goals try simp only [hp.dvd_mul] at hh
-  all_goals try solve | repeat' first | exact hh | exact Or.inl hh | right
-  all_goals
-    rw [show a-b = 1*a+(-1)*b by ring] at hh
-    simp only [sub_eq_add_neg, ← neg_mul] at hh
-    obtain ⟨left,right⟩ := hh
-    repeat' (refine Or.elim left ?_ ?_ <;> clear left <;> intro left)
-    all_goals exact (distinct nb left right (by decide)).elim
-
-set_option maxHeartbeats 800000 in
-private theorem fifth {a b z : ℤ} (hab : b < a) (hb : -32768 < b) (ha : a < 32768)
-    (eq : a^5-b^5=z^5) (hz : 101 ∣ z) (cop : ¬(101 ∣ a ∧ 101 ∣ b)) : False := by
-  have div : (101:ℤ)^5 ∣ a^5 - b^5 := eq.symm ▸ pow_dvd_pow_of_dvd hz _
-  have ready := roots div cop
-  -- Each vanishing factor gives a lattice line. Use Bézout to parametrize it.
-  have e : (a = 24504 ∧ b = 7111) ∨ (a = -7111 ∧ b = -24504) := by
-    clear eq cop div hz z
-    rcases ready with h|h|h|h|h <;> obtain ⟨k,hk⟩ := h <;>
-      have : k = 0 := by norm_num at hk; omega
-    all_goals rw [this, mul_zero] at hk
-    · grind
-    · have : ∃ t, a = 24504*t ∧ b = 7111*t := ⟨1572*a-5417*b, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-    · have : ∃ t, b = 24504*t ∧ a = 7111*t := ⟨1572*b-5417*a, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-    · have : ∃ t, a = -64081*t ∧ b = 6657*t := ⟨1241*a+11946*b, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-    · have : ∃ t, b = -64081*t ∧ a = 6657*t := ⟨1241*b+11946*a, by grind, by grind⟩
-      obtain ⟨t,_,_⟩ := this
-      grind
-  have near : (24493:ℤ)^5 < z^5 ∧ z^5 < (24494:ℤ)^5 := by
-    rw [← eq]
-    rcases e with ⟨rfl, rfl⟩|⟨rfl, rfl⟩ <;> decide
-  have hn : Odd 5 := by decide
-  have ll : 24493 < z := hn.strictMono_pow.lt_iff_lt.mp near.1
-  have uu : z < 24494 := hn.strictMono_pow.lt_iff_lt.mp near.2
-  omega
-
+/-- One bounded check for every remaining odd prime exponent. -/
 theorem no_small_fermat {x y z p : ℕ} (hx : 0 < x) (hy : 0 < y) (hp : p.Prime)
     (h5 : 5 ≤ p) (eq : x^p + y^p = z^p) (small : z^p < 2^75)
     (cop : (x^p).Coprime (y^p)) : False := by
-  have xz : x < z := lt_of_pow_lt_pow_left' p (by have := pow_pos hy p; omega)
-  have yz : y < z := lt_of_pow_lt_pow_left' p (by have := pow_pos hx p; omega)
-  by_cases h : p = 5
-  · subst p
-    have hz : z < 32768 := lt_of_pow_lt_pow_left' 5 (small.trans_le (by decide))
-    have n : ¬(101 ∣ x ∧ 101 ∣ y) := by
-      rintro ⟨a,b⟩
-      have d := Nat.dvd_gcd (a.trans (dvd_pow_self x (by decide : 5 ≠ 0)))
-        (b.trans (dvd_pow_self y (by decide : 5 ≠ 0)))
-      rw [cop.gcd_eq_one] at d
-      grind
-    have e : (x:ℤ)^5 + (y:ℤ)^5 = (z:ℤ)^5 := by exact_mod_cast eq
-    rcases auxiliary eq 20 (by decide) (by decide +kernel) with h|h|h
-    · apply fifth (a := z) (b := y) (z := x) <;> omega
-    · apply fifth (a := z) (b := x) (z := y) <;> omega
-    · apply fifth (a := x) (b := -(y:ℤ)) (z := z) <;> first | omega | grind
-  by_cases h7 : p = 7
-  · subst p
-    exact seventh hx hy xz yz eq (lt_of_pow_lt_pow_left' 7 (small.trans_le (by decide)))
+  have xz : x < z := lt_of_pow_lt_pow_left p (by grind [pow_pos])
+  have yz : y < z := lt_of_pow_lt_pow_left p (by grind [pow_pos])
   have lim : p < 75 := by
     by_contra! h'
     exact small.not_ge ((Nat.pow_le_pow_right (by decide) h').trans
       (Nat.pow_le_pow_left (by omega) p))
-  have lower : 11 ≤ p := by
-    have := hp.eq_two_or_odd
-    have : p ≠ 9 := by rintro rfl; revert hp; decide
-    omega
-  obtain ⟨hq,test,hb⟩ := table ⟨p,lim⟩ lower hp
-  have hz : z < p * index p + 1 := lt_of_pow_lt_pow_left' p (small.trans_le hb)
-  rcases auxiliary eq (index p) hq test with h|h|h <;>
-    have := Nat.le_of_dvd (by omega) h <;> omega
+  obtain ⟨hr, test⟩ := table ⟨p,lim⟩ h5 hp
+  have lt (d) (hd : d < 2*z) : d * p < limit p ^ p := by
+    apply (Nat.pow_lt_pow_iff_left hp.ne_zero).mp
+    refine lt_of_lt_of_le ?_ hr
+    rw [mul_pow]
+    gcongr
+    exact (Nat.pow_lt_pow_left hd hp.ne_zero).trans_le (by rw [mul_pow]; gcongr)
+  have ho := hp.odd_of_ne_two (by omega)
+  have e : (x:ℤ)^p + (y:ℤ)^p = (z:ℤ)^p := mod_cast eq
+  have cz : (z^p).Coprime (x^p) ∧ (z^p).Coprime (y^p) := by
+    rw [← eq, Nat.coprime_self_add_left, Nat.coprime_add_self_left]
+    exact ⟨cop.symm,cop⟩
+  simp only [Nat.coprime_pow_left_iff hp.pos, Nat.coprime_pow_right_iff hp.pos] at cop cz
+  obtain ⟨a,ha⟩ := small_gap hp ho (show 0 < z by omega) (add_pos hx hy)
+    (by push_cast; ring : (x:ℤ) - -y = ↑(x+y)) (by rw [ho.neg_pow, sub_neg_eq_add,e])
+    cop.isCoprime.neg_right (lt _ (by omega))
+  obtain ⟨b,hb⟩ := small_gap hp ho hy (Nat.sub_pos_of_lt xz) (Int.ofNat_sub xz.le).symm
+    (by rw [← e, add_sub_cancel_left]) cz.1.isCoprime (lt _ (by omega))
+  obtain ⟨c,hc⟩ := small_gap hp ho hx (Nat.sub_pos_of_lt yz) (Int.ofNat_sub yz.le).symm
+    (by rw [← e, add_sub_cancel_right]) cz.2.isCoprime (lt _ (by omega))
+  specialize test a b c
+  dsimp only at test
+  rw [← ha, ← hb, ← hc] at test
+  apply test (by omega) (by omega)
+  rw [show x+y+(z-y)-(z-x) = 2*x by omega, show x+y+(z-x)-(z-y) = 2*y by omega,
+    show x+y+(z-x)+(z-y) = 2*z by omega, mul_pow, mul_pow, mul_pow, ← mul_add, eq]

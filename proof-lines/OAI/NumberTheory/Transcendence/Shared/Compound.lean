@@ -11,13 +11,12 @@ gives the required sum over subsets without choosing enumerations. -/
 
 namespace OAI.NumberTheory.Transcendence.CauchyBinet
 open Matrix Polynomial
-variable {R m n : Type*} [CommRing R]
-variable [Fintype m] [Fintype n] [DecidableEq m] [DecidableEq n]
+variable {R m n : Type*} [CommRing R] [Fintype m] [Fintype n] [DecidableEq m] [DecidableEq n]
 theorem coeff_det_one_add_X_smul_card (M : Matrix n n R) :
-    (Matrix.det (1 + (X : R[X]) • M.map C)).coeff (Fintype.card n) = M.det := by
-  rw [Matrix.coeff_det_one_add_X_smul_eq_sum_minors]
-  rw [← Finset.card_univ, Finset.powersetCard_self, Finset.sum_singleton]
-  exact Matrix.det_submatrix_equiv_self (Equiv.subtypeUnivEquiv (fun x : n => Finset.mem_univ x)) M
+    (Matrix.det <| 1 + (X : R[X]) • M.map C).coeff (Fintype.card n) = M.det := by
+  rw [Matrix.coeff_det_one_add_X_smul_eq_sum_minors, ← Finset.card_univ, Finset.powersetCard_self,
+    Finset.sum_singleton]
+  exact Matrix.det_submatrix_equiv_self (Equiv.subtypeUnivEquiv Finset.mem_univ) M
 
 theorem det_one_add_X_mul_comm (A : Matrix n m R) (B : Matrix m n R) :
     Matrix.det (1 + (X : R[X]) • (A * B).map C) =
@@ -27,9 +26,8 @@ theorem det_one_add_X_mul_comm (A : Matrix n m R) (B : Matrix m n R) :
 
 public theorem det_mul_eq_sum_principal_minors (A : Matrix n m R) (B : Matrix m n R) :
     Matrix.det (A * B) =
-      ∑ s ∈ (Finset.univ : Finset m).powersetCard (Fintype.card n),
-        Matrix.det ((B * A).submatrix (Subtype.val : s → m) (Subtype.val : s → m)) := by
-  rw [← coeff_det_one_add_X_smul_card (A * B), det_one_add_X_mul_comm A B,
+      ∑ s ∈ Finset.univ.powersetCard <| Fintype.card n,
+        Matrix.det ((B * A).submatrix Subtype.val (Subtype.val : s → m)) := by
+  rw [← coeff_det_one_add_X_smul_card _, det_one_add_X_mul_comm ..,
     Matrix.coeff_det_one_add_X_smul_eq_sum_minors]
 end OAI.NumberTheory.Transcendence.CauchyBinet
-

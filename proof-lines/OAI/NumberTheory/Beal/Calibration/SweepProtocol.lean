@@ -25,7 +25,7 @@ def output (i : Fin q) (x : s.P.Assign) (a : A) : 𝓞 K := s.P.out a i x
 def Noise.vec (i : Fin q) (z : Fin q × A → n.α) (a : A) : 𝓞 K := n.play (z (i, a))
 
 /-- Vector of noisy outputs. -/
-def mix (i : Fin q) (y : s.Assign n) : A → 𝓞 K := s.output i y.1 + n.vec i y.2
+def mix (i : Fin q) (y : s.Assign n) := s.output i y.1 + n.vec i y.2
 theorem noise_typed {Y : Type} (f : (Fin q × A → n.α) → Y) : (s.noise n).Typed s.P.angle.mid f :=
   fun _ _ h => congrArg f (funext fun ia => h ia le_rfl)
 theorem context_typed {Y : Type} (f : s.Assign n → Y) : (s.context n).Typed s.P.angle.all f :=
@@ -58,8 +58,8 @@ def noisy : s.OnBoth n L :=
 
 /-- Specification and cost of `noisy`. -/
 structure NoiseBound (c e : ℝ) : Prop where
-  taps {W : World L} {y : W.Val (fun _ => s.Assign n)} (h : W.Sees (s.noisy n L) y)
-      (i : Fin q) (a : A) :
+  taps {W : World L} {y} (h : W.Sees (s.noisy n L) y)
+      i (a : A) :
     W.HasTapMod s.P.angle.cut (s.depth a) 0
       (fun k w => (s.B *ᵥ s.mix n i (y k w)) a)
   bound : (s.noisy n L).Bound (s.jointBasal n L) (Asymptotic.const u (s.entropy c e))

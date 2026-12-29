@@ -22,10 +22,9 @@ For each number field we use a homogeneous arithmetic price realizing the
 plane metric. The cube amplifier gives the obstruction on every finite set of places.
 -/
 
-theorem HeightObstruction.of_estimates : Cube.Amplification → HeightObstruction := by
-  intro cube K _ _
+theorem HeightObstruction.of_estimates : Cube.Amplification → HeightObstruction :=
+    fun cube K _ _ => by
   obtain ⟨H, metric, hom, square⟩ := cube K
-  refine ⟨H, metric, hom, ?_⟩
-  intro places
-  exact fence_plane H (fun f => fence_square H metric square f)
+  use H, metric, hom
+  exact fence_plane H <| fence_square H metric square
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

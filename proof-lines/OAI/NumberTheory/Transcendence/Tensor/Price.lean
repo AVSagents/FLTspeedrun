@@ -39,16 +39,16 @@ structure Layout (S X : Type) where
 variable {S S' X Y Z I K : Type}
 namespace Layout
 @[ext]
-theorem ext {L M : Layout S X} (h : ∀ s x y, L.rel s x y ↔ M.rel s x y) : L = M := by
-  have : L.rel = M.rel := by funext s x y; exact propext (h s x y)
-  cases L; cases M; cases this; rfl
+theorem ext {L M : Layout S X} : (∀ s x y, L.rel s x y ↔ M.rel s x y) → L = M := fun h => by
+  have : L.rel = M.rel := funext fun s => funext fun x => funext fun y => propext (h ..)
+  cases L; cases this; rfl
 
 @[simp, refl]
-theorem refl (L : Layout S X) (s : S) (x : X) : L.rel s x x := (L.equivalence s).refl x
+theorem refl (L : Layout S X) s x : L.rel s x x := (L.equivalence s).refl x
 theorem symm (L : Layout S X) {s : S} {x y : X} (h : L.rel s x y) : L.rel s y x :=
   (L.equivalence s).symm h
-theorem trans (L : Layout S X) {s : S} {x y z : X}
-    (h : L.rel s x y) (k : L.rel s y z) : L.rel s x z := (L.equivalence s).trans h k
+theorem trans (L : Layout ..) {s : S} {x y z : X} : L.rel s x y → L.rel s y z → L.rel s x z :=
+  (L.equivalence s).trans
 
 /-- Everything at a single site. -/
 def atom (s : S) (X : Type) : Layout S X where
@@ -93,7 +93,7 @@ def pi {A : I → Type} (L : ∀ i, Layout S (A i)) : Layout S (∀ i, A i) wher
 /-- Change tensor index presentation. -/
 def comap (L : Layout S X) (e : Y ≃ X) : Layout S Y where
   rel s a b := L.rel s (e a) (e b)
-  equivalence s := ⟨fun a => L.refl s (e a), fun h => L.symm h, fun h k => L.trans h k⟩
+  equivalence s := ⟨fun a => L.refl s (e a), fun h => L.symm h, L.trans⟩
   separate h := e.injective (L.separate h)
   glue a f := by
     obtain ⟨x,hx⟩ := L.glue (e a) fun s => e (f s)
@@ -111,7 +111,7 @@ def map (L : Layout S X) (f : S → S') : Layout S' X where
     obtain ⟨y,hy⟩ := L.glue x fun s => g (f s)
     exact ⟨y, fun t s e => e ▸ hy s⟩
 
-abbrev pow (L : Layout S X) (n : ℕ) : Layout S (Fin n → X) := pi (fun _ => L)
+abbrev pow (L : Layout S X) n : Layout S <| Fin n → X := pi fun _ => L
 abbrev wire (s t : S) (X : Type) := (atom s X).prod (atom t X)
 abbrev triple (s t u : S) (X : Type) := (atom s X).prod (wire t u X)
 abbrev shared (f : I → S) (X : Type) := pi (fun i => atom (f i) X)
@@ -122,8 +122,8 @@ theorem rel_prod (s : S) (a b : X × Y) :
     (L.prod M).rel s a b ↔ L.rel s a.1 b.1 ∧ M.rel s a.2 b.2 := Iff.rfl
 
 @[simp]
-theorem rel_pi {A : I → Type} (Ls : ∀ i, Layout S (A i)) (s : S) (a b : ∀ i, A i) :
-    (pi Ls).rel s a b ↔ ∀ i, (Ls i).rel s (a i) (b i) := Iff.rfl
+theorem rel_pi {A : I → Type} Ls (s : S) (a b : ∀ i, A i) :
+    (pi Ls).rel s a b ↔ ∀ i, Ls i |>.rel s (a i) <| b i := Iff.rfl
 
 @[simp]
 theorem rel_comap (e : Y ≃ X) (s : S) (a b : Y) :
@@ -151,8 +151,8 @@ def Pure [CommMonoid K] (T : X → K) : Prop :=
 /-- Restriction in the direction `T` → `U`: apply a product of site-local
 linear maps to `T`. For finite formats (as intended) `∑ᶠ` is just `∑`.
 Using `∑ᶠ` keeps this definition independent of choices of `Fintype`s. -/
-def Res (L : Layout S X) [CommSemiring K] (T : X → K) (M : Layout S Y) (U : Y → K) : Prop :=
-  ∃ f : X × Y → K, (L.prod M).Pure f ∧ ∀ y, U y = ∑ᶠ x, T x * f (x,y)
+def Res (L : Layout S X) [CommSemiring K] (T : X → K) (M : Layout S Y) (U : Y → K) :=
+  ∃ f, (L.prod M).Pure f ∧ ∀ y, U y = ∑ᶠ x, T x * f (x,y)
 theorem res_iff [Fintype X] [CommSemiring K] (T : X → K) (U : Y → K) :
     L.Res T M U ↔ ∃ f : X × Y → K, (L.prod M).Pure f ∧ ∀ y, U y = ∑ x, T x * f (x,y) := by
   simp only [Res, finsum_eq_sum_of_fintype]
@@ -163,11 +163,11 @@ end Layout
 def tmul [Mul K] (T : X → K) (U : Y → K) : X × Y → K := fun p => T p.1 * U p.2
 def tpi [Fintype I] {A : I → Type} [CommMonoid K] (T : ∀ i, A i → K) : (∀ i, A i) → K :=
   fun x => ∏ i, T i (x i)
-abbrev tpow [CommMonoid K] (T : X → K) (n : ℕ) : (Fin n → X) → K := tpi (fun _ => T)
+abbrev tpow [CommMonoid K] (T : X → K) n : (Fin n → X) → K := tpi fun _ => T
 @[simp] theorem tmul_apply [Mul K] (T : X → K) (U : Y → K) (p : X × Y) :
     tmul T U p = T p.1 * U p.2 := rfl
 @[simp] theorem tpi_apply [Fintype I] {A : I → Type} [CommMonoid K]
-    (T : ∀ i, A i → K) (x : ∀ i, A i) : tpi T x = ∏ i, T i (x i) := rfl
+    (T : ∀ i, A i → K) x : tpi T x = ∏ i, T i (x i) := rfl
 theorem tpow_apply [CommMonoid K] (T : X → K) (n : ℕ) (x : Fin n → X) :
     tpow T n x = ∏ i, T (x i) := rfl
 

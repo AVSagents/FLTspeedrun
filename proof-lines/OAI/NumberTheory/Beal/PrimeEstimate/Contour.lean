@@ -27,8 +27,7 @@ lemma shifted {a b T M : ℝ} (hab : a ≤ b) (hw : b-a ≤ T) (hM : 0 ≤ M) (f
     apply (intervalIntegral.norm_integral_le_of_norm_le_const (C := M) ?_).trans
     · gcongr
       rwa [abs_of_nonneg (sub_nonneg.mpr hab)]
-    rw [uIoc_of_le hab]
-    exact fun x hx => hb _ ⟨hx.1.le,hx.2⟩ hy.le (.inr hy)
+    simpa only [uIoc_of_le hab] using fun x hx => hb _ ⟨hx.1.le,hx.2⟩ hy.le (.inr hy)
   have hv : ‖v a‖ ≤ M*|T - -T| := by
     apply intervalIntegral.norm_integral_le_of_norm_le_const
     rw [uIoc_of_le ht]
@@ -74,11 +73,11 @@ lemma rectangle (h : Large L) (hx : 0 ≤ x) (hb : 1 < b)
     unfold integrand kernel
     fun_prop
   intro s hs hi he
-  have hD := (D_strip h hs.1 (hs.2.trans hb') hi).2
   have hn : 1/2 ≤ ‖s‖ := by linarith [hs.1,re_le_norm s]
   rw [integrand_norm,kernel,norm_div,norm_pow, ← mul_div_assoc,
     div_le_iff₀ (pow_pos (by linarith) _)]
-  apply (mul_le_mul_of_nonneg_left hD (Real.exp_pos _).le).trans
+  apply (mul_le_mul_of_nonneg_left ((D_strip h hs.1 (hs.2.trans hb') hi).2)
+      (Real.exp_pos _).le).trans
   rw [← Real.exp_add]
   rcases he with he|he
   · have hh : Real.exp (-L) ≤ ‖s‖ ^ 2 := by

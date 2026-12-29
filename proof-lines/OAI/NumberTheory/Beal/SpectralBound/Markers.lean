@@ -6,20 +6,19 @@ namespace OAI.NumberTheory.Beal.SpectralBound
 open Calibration Spectral ProbeCalculus WindowPrice Cone Profile
 open NumberField OAI.NumberTheory.Transcendence.Arith
 open scoped Classical BigOperators
-variable {K : Type} [Field K] [NumberField K] {s : Input K} {q : ℕ} {A : Type} [Fintype A]
-variable {S : State s q A} {v : FinPlace K}
+variable {K : Type} [Field K] [NumberField K] {s : Input K}
+variable {q : ℕ} {A : Type} [Fintype A] {S : State s q A} {v : FinPlace K}
+
 namespace Cell
 variable (L : ScaledModel v S.κ) (l : ℝ) (j : A × Fin q) (b : Bool)
 /-- One leaf window. -/
 def win (i : Letter s.m) (o : Slot K) : Read L.series (fun _ => S.P.env) :=
   (S.P.markerWin (j.1,i) o b j.2).read L (S.P.angle.leaf o.band) l 0
-def live : Read L.series (fun _ => S.P.env) :=
-  Finset.univ.sup fun τ : Gal(K/ℚ) =>
-    win L l j b (.inl (.inl (s.slot τ))) ⟨τ, S.band⟩
+def live := Finset.univ.sup fun τ =>
+    win L l j b (.inl <| .inl <| s.slot τ) ⟨τ, S.band⟩
 
-def full : Read L.series (fun _ => S.P.env) :=
-  (Finset.univ.sup fun o : S.old j.1 =>
-    Finset.univ.sup fun i => win L l j b i o) ⊔ live L l j b
+def full := (Finset.univ.sup fun o : S.old j.1 =>
+    Finset.univ.sup (win L l j b · o)) ⊔ live L l j b
 
 theorem shallow_le (ht : 0 < S.top) :
     (shallow S l).read L ≤ Finset.univ.sup fun j => Finset.univ.sup fun b => full L l j b := by
@@ -60,39 +59,36 @@ theorem win_save [L.WindowLaws] (hl : 0 ≤ l) (i : Letter s.m) (o : Slot K)
         (o.σ⁻¹ • fun n w => S.P.sig (j.1,i) b j.2 (x n w))) :
     Afford (win L l j b i o) B (S.P.angle.ω * (limit S l - ∫ r, g r ∂logHaar)) := by
   refine (Afford.win _ _ hl hg hle hs).weaken ?_
-  simp only [Packet.markerWin, Win.marker, Cut.full, Angle.mass_side]
-  exact mul_le_mul_of_nonneg_left
+  simpa only [Packet.markerWin, Win.marker, Cut.full, Angle.mass_side] using
+      mul_le_mul_of_nonneg_left
     (sub_le_sub_right (length_limit l hl o hlen) _) S.P.angle.omega_pos.le
 
 variable [L.WindowLaws]
 theorem win_full (hl : 0 ≤ l) (i : Letter s.m) (o : Slot K) (hlen : o.band.len = s.band.len) :
     Afford (win L l j b i o) ⊥ (S.P.angle.ω * limit S l) := by
   refine Afford.weaken (Win.read_ub_bot L _ hl le_rfl) ?_
-  simp only [Packet.markerWin, Win.marker, Cut.full, Angle.mass_side, zero_mul, add_zero]
-  exact mul_le_mul_of_nonneg_left (length_limit l hl o hlen) S.P.angle.omega_pos.le
+  simpa only [Packet.markerWin, Win.marker, Cut.full, Angle.mass_side, zero_mul, add_zero] using
+      mul_le_mul_of_nonneg_left (length_limit l hl o hlen) S.P.angle.omega_pos.le
 
 namespace Plan
 variable {L l} {z : Scene s} {m : ℕ} {H : ℝ} {d : ℝ} {coupon : Slot K → ℝ}
 variable (h : Plan L l d coupon) (hl : 0 ≤ l) (hr : Ready z S m H)
 include h hl hr
-private theorem old_cost (o : S.old j.1) :
-    Afford (Finset.univ.sup fun i => win L l j b i o) (live L l j b)
-      (S.P.angle.ω * (Fintype.card (Letter s.m) * limit S l - coupon o)) := by
-  have hlen := hr.len _ _ (show o.1 ∈ _ from Multiset.coe_mem)
-  rw [mul_sub, mul_left_comm]
-  refine Afford.one (fun i => (win_full L l j b hl i o hlen).mono le_rfl bot_le) ?_
-  rw [← mul_sub]
-  exact h.use_coupon j b o hlen
+
 
 private theorem full_cost :
     Afford (full L l j b) ⊥
-      (S.P.angle.ω * ((Multiset.card (S.old j.1) * (Fintype.card (Letter s.m) * limit S l)
-        - ∑ o : S.old j.1, coupon o) + (Module.finrank ℚ K * limit S l - d))) := by
+      <| S.P.angle.ω * (Multiset.card (S.old j.1) * (Fintype.card (Letter s.m) * limit S l)
+        - ∑ o : S.old j.1, coupon o + (Module.finrank ℚ K * limit S l - d)) := by
   rw [mul_add]
-  refine Afford.trans (Afford.attach ?_) (h.live_cost j b)
+  refine Afford.trans (Afford.attach ?_) <| h.live_cost ..
   rw [← Multiset.card_coe, ← nsmul_eq_mul, ← Finset.card_univ, ← Finset.sum_const,
     ← Finset.sum_sub_distrib, Finset.mul_sum]
-  exact Afford.sum (h.old_cost j b hl hr)
+  exact Afford.sum <| fun o => by
+    have hlen := hr.len _ _ (show o.1 ∈ _ from Multiset.coe_mem)
+    rw [mul_sub, mul_left_comm]
+    refine Afford.one (fun i => (win_full L l j b hl i o hlen).mono le_rfl bot_le) ?_
+    simpa only [← mul_sub] using h.use_coupon j b o hlen
 
 theorem bound [Nonempty A] :
     S.cost L.testPrice (shallow S l) ≤
@@ -119,24 +115,24 @@ section Far
 variable [JetAPI K]
 private theorem far_plan (hu : v.abv (discr K) = 1) :
     Plan L (Echo.depth s.band v.resPrime) 0
-      (fun o => Echo.amount s.band S.κ o.band v.resPrime) := by
+      fun o => Echo.amount s.band S.κ o.band v.resPrime := by
   have hl := (Echo.depth_pos s.band v.resPrime).le
   constructor
-  · intro j b
-    rw [sub_zero, mul_left_comm, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
-    exact Afford.many fun _ => win_full L _ j b hl _ _ (s.band.len_scale _ S.κ_pos)
-  · intro j b o hlen
-    let τ := o.σ * frob v
-    refine ⟨.inl (.inl (s.slot τ)), win_save L _ j b hl _ o hlen
-      (Echo.window _ S.κ_pos _ _) (fun r _ => Echo.le_old _ S.κ_pos _ _ _ r) ?_⟩
-    intro W x hx
-    have h := (World.sees_finset_sup.mp hx).2 τ (Finset.mem_univ _)
-    rw [win, Win.sees_read, Band.lid_zero] at h
-    rw [show o.σ⁻¹ = frob v * τ⁻¹ by simp [τ], mul_smul]
-    have hw := Echo.window s.band S.κ_pos o.band v.resPrime
-    refine JetAPI.realizesProfile_frob S.κ_pos hu hw (fun _ => Echo.low _ S.κ_pos _ _) ?_
-    exact h.2.mono (Band.window_up ..).toRadial
-      (hw.dilate (Echo.p_pos _)).toRadial (fun r _ => Echo.le_new _ S.κ_pos _ _ _ r)
+  intro j b
+  rw [sub_zero, mul_left_comm, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
+  exact Afford.many fun _ => win_full L _ j b hl _ _ <| s.band.len_scale _ S.κ_pos
+  intro j b o hlen
+  let τ := o.σ * frob v
+  use .inl <| .inl <| s.slot τ, win_save L _ j b hl _ o hlen
+    (Echo.window _ S.κ_pos ..) (fun r _ => Echo.le_old _ S.κ_pos ..) ?_
+  intro W x hx
+  have h := (World.sees_finset_sup.mp hx).2 τ <| Finset.mem_univ _
+  rw [win, Win.sees_read, Band.lid_zero] at h
+  rw [show o.σ⁻¹ = frob v * τ⁻¹ by simp [τ], mul_smul]
+  have hw := Echo.window s.band S.κ_pos o.band v.resPrime
+  apply JetAPI.realizesProfile_frob S.κ_pos hu hw fun _ => Echo.low _ S.κ_pos _ _
+  exact h.2.mono (Band.window_up ..).toRadial
+    (hw.dilate <| Echo.p_pos _).toRadial fun r _ => Echo.le_new _ S.κ_pos ..
 
 theorem far_lab [Nonempty A] (hv : v ∉ z.small) (hr : Ready z S m H) :
     S.cost L.testPrice (shallow S (Echo.depth s.band v.resPrime)) ≤
@@ -157,7 +153,7 @@ private theorem live_near (hz : Prepared z) (hv : v ∈ z.small) (j : A × Fin q
   have ty : ∀ᶠ n in L.U, S.P.env.Typed (S.P.angle.side b) (y n) :=
     .of_forall fun _ _ _ h => funext fun _ => congrArg _ (S.P.typed_sig _ _ _ h)
   let R : Read L.series (fun _ => S.P.env) := p.probe.read y
-  have base : Afford R ⊥ (S.P.angle.ω * (Module.finrank ℚ K * s.band.len * z.low - 2*z.loss v)) :=
+  have base :=
     Afford.base ty p.probe p.floor (by rw [p.cap, Angle.mass_side])
   let D := s.band.scale (S.κ/2) (by positivity)
   have hi : ∫ r, D.up 0 z.low r ∂logHaar = s.band.len * z.low := by
@@ -168,7 +164,7 @@ private theorem live_near (hz : Prepared z) (hv : v ∈ z.small) (j : A × Fin q
       apply S.P.angle.mem_leaf_of_double
       rw [State.band, Band.mem_scale, show 2*r/S.κ = r/(S.κ/2) by field_simp]
       exact (Band.mem_scale ..).mp hd
-    · rw [D.up_of_notMem _ _ hd]; exact (Band.window_up ..).le hr
+    · simpa only [D.up_of_notMem _ _ hd] using (Band.window_up ..).le hr
   have over : Afford (live L z.low j b) R
       (Module.finrank ℚ K * (S.P.angle.ω * (limit S z.low - s.band.len * z.low))) := by
     rw [← hi, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card]
@@ -185,8 +181,8 @@ theorem near_lab [Nonempty A] (hz : Prepared z) (hv : v ∈ z.small) (hr : Ready
     S.cost L.testPrice (shallow S z.low) ≤ capAt S z.low - 4*z.loss v := by
   have plan : Plan L z.low (2*z.loss v) (fun _ => 0) := by
     refine ⟨live_near L hz hv, fun j b o hlen => ?_⟩
-    simp only [sub_zero]
-    exact ⟨.inl (.inr 0), (win_full L _ _ _ z.low_pos.le _ _ hlen).mono le_rfl bot_le⟩
+    simpa only [sub_zero] using ⟨.inl (.inr 0),
+        (win_full L _ _ _ z.low_pos.le _ _ hlen).mono le_rfl bot_le⟩
   rw [show 4*z.loss v = 2*(2*z.loss v) by ring]
   simpa using plan.bound z.low_pos.le hr
 end Near

@@ -23,40 +23,37 @@ structure IsPrice (R : A → A → Prop) (v : A → ℝ) : Prop where
   mul (x y) : v (x * y) = v x + v y
   sup (x y) : v (x ⊔ y) = max (v x) (v y)
 
-def IsPowerUnit (R : A → A → Prop) (u : A) : Prop := ∀ x, ∃ n : ℕ, R x (u ^ n)
+def IsPowerUnit (R : A → A → Prop) (u : A) := ∀ x, ∃ n, R x <| u ^ n
 
 /-- Catalytic preorder. -/
-def catalytic (R : A → A → Prop) (x y : A) : Prop := ∃ c, R (x * c) (y * c)
+def catalytic (R : A → A → Prop) (x y : A) := ∃ c, R (x * c) <| y * c
 
 variable {R : A → A → Prop} {u x y z a b : A}
 namespace Compatible
 variable (hR : Compatible R)
 include hR
 lemma refl (x) : R x x := hR.of_le le_rfl
-lemma mul_left (z) (h : R x y) : R (z * x) (z * y) := by
-  rw [mul_comm z, mul_comm z]
-  exact hR.mul_right _ h
+lemma mul_left z (h : R x y) : R (z * x) <| z * y := by
+  simpa only [mul_comm z, mul_comm z] using hR.mul_right _ h
 
 lemma mul (h : R x a) (g : R y b) : R (x * y) (a * b) :=
   hR.trans (hR.mul_right _ h) (hR.mul_left _ g)
-lemma le_mul_right (x y) : R x (x * y) := by simpa only [mul_one] using hR.mul_left x (hR.one_le y)
+lemma le_mul_right x y : R x <| x * y := by simpa using hR.mul_left x <| hR.one_le y
 lemma pow (n : ℕ) (h : R x y) : R (x ^ n) (y ^ n) := by
   induction n with
-  | zero => rw [pow_zero, pow_zero]; exact hR.refl _
-  | succ n ih => rw [pow_succ, pow_succ]; exact hR.mul ih h
+  | zero => simpa only [pow_zero, pow_zero] using hR.refl _
+  | succ n ih => simpa only [pow_succ, pow_succ] using hR.mul ih h
 
 lemma pow_mono (x) {m n : ℕ} (h : m ≤ n) : R (x ^ m) (x ^ n) := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
-  rw [pow_add]
-  exact hR.le_mul_right _ _
+  simpa only [pow_add] using hR.le_mul_right _ _
 
 lemma reuse {c} (h : R (x * c) (y * c)) (n : ℕ) : R (x ^ n * c) (y ^ n * c) := by
   induction n with
-  | zero => rw [pow_zero, pow_zero]; exact hR.refl _
+  | zero => simpa only [pow_zero, pow_zero] using hR.refl _
   | succ n ih =>
-    rw [pow_succ', pow_succ, mul_assoc, mul_assoc]
-    refine hR.trans (hR.mul_left _ ih) ?_
-    simpa [mul_left_comm] using hR.mul_left _ h
+    simpa only [pow_succ', pow_succ, mul_assoc, mul_assoc] using hR.trans (hR.mul_left _ ih)
+        (by simpa [mul_left_comm] using hR.mul_left _ h)
 
 lemma powers_of_catalytic (hu : IsPowerUnit R u) (h : catalytic R x y) :
     ∃ k : ℕ, ∀ n : ℕ, R (x ^ n) (y ^ n * u ^ k) := by
@@ -75,18 +72,16 @@ lemma pow (x) (n : ℕ) : v (x ^ n) = n * v x := by
   | zero => simp [hv.one]
   | succ n ih => rw [pow_succ, hv.mul, ih, Nat.cast_succ, add_mul, one_mul]
 
-lemma weaken {S : A → A → Prop} (h : S ≤ R) : IsPrice S v :=
-  ⟨fun g => hv.mono (h _ _ g), hv.mul, hv.sup⟩
+lemma weaken {S} (h : S ≤ R) : IsPrice S v := .mk (hv.mono <| h _ _ ·) hv.mul hv.sup
 lemma scale {c : ℝ} (hc : 0 ≤ c) : IsPrice R (fun x => c * v x) where
   mono h := mul_le_mul_of_nonneg_left (hv.mono h) hc
   mul x y := by rw [hv.mul, mul_add]
   sup x y := by rw [hv.sup, mul_max_of_nonneg _ _ hc]
 end IsPrice
 
-lemma isPrice_zero : IsPrice R (fun _ => 0) where
-  mono _ := le_rfl
-  mul _ _ := (add_zero _).symm
-  sup _ _ := (max_self _).symm
+lemma isPrice_zero : IsPrice R (fun _ => 0) := ⟨fun _ => le_rfl,
+  fun _ _ => (add_zero _).symm,
+  fun _ _ => (max_self _).symm⟩
 
 /-! ### Extending to a cancellative total preorder avoiding forbidden comparisons -/
 
@@ -101,10 +96,10 @@ lemma le_catalytic : R ≤ catalytic R := fun _ _ h => ⟨1, by simpa⟩
 /-- Multiplying witnesses combines two comparisons. The same argument handles
 free cancellation and adjoining one comparison. -/
 private lemma Compatible.relax [SupDistrib A] (hR : Compatible R) {I : Type*}
-    (l r : I → A) (hl : ∀ i, R (l i) (r i)) (e : ∃ i, l i = 1 ∧ r i = 1)
-    (mul : ∀ i j, ∃ k, l k = l i * l j ∧ r k = r i * r j) :
-    Compatible (fun x y => ∃ i, R (x * l i) (y * r i)) := by
-  obtain ⟨o, ho, ho'⟩ := e
+    (l r : I → A) : (∀ i, R (l i) (r i)) → (∃ i, l i = 1 ∧ r i = 1) → (∀ i j, ∃ k, l k = l i
+        * l j ∧ r k = r i * r j) → Compatible (fun x y => ∃ i, R (x * l i) (y * r i)) :=
+  by
+  rintro hl ⟨o, ho, ho'⟩ mul
   refine ⟨fun h => ⟨o, by simpa [ho, ho'] using hR.of_le h⟩, ?_, ?_, ?_,
     fun x => ⟨o, by simpa [ho, ho'] using hR.one_le x⟩⟩
   · rintro x y z ⟨i, hi⟩ ⟨j, hj⟩
@@ -141,8 +136,8 @@ lemma Compatible.impose_self (hR : Compatible R) (a b) : impose R a b a b := by
 section Impose
 variable [SupDistrib A]
 lemma CancelOrder.imposed (hR : CancelOrder R) (a b) : CancelOrder (impose R a b) where
-  toCompatible := hR.relax (fun n : ℕ => b^n) (fun n => (a ⊔ b)^n)
-    (fun n => hR.pow n (hR.of_le le_sup_right)) ⟨0,pow_zero _,pow_zero _⟩
+  toCompatible := hR.relax _ _
+    (hR.pow · (hR.of_le le_sup_right)) ⟨0,pow_zero _,pow_zero _⟩
     (fun i j => ⟨i+j,pow_add ..,pow_add ..⟩)
   cancel := by
     rintro x y c ⟨n, hn⟩
@@ -151,25 +146,23 @@ lemma CancelOrder.imposed (hR : CancelOrder R) (a b) : CancelOrder (impose R a b
 
 /-- A comparison implied by both choices already holds. Cancel one factor of
 the join after shortening each branch by a single power. -/
-lemma CancelOrder.of_both (hR : CancelOrder R)
-    (h : impose R a b x y) (g : impose R b a x y) : R x y := by
-  obtain ⟨n, hn⟩ := h
-  obtain ⟨m, hm⟩ := g
+lemma CancelOrder.of_both : CancelOrder R → impose R a b x y → impose R b a x y → R x y := by
+  rintro hR ⟨n, hn⟩ ⟨m, hm⟩
   rw [sup_comm b] at hm
   induction n generalizing m x y with
-  | zero => simpa using hn
+  | zero => simp_all
   | succ n ih =>
     induction m generalizing x y with
-    | zero => simpa using hm
+    | zero => simp_all
     | succ m ih' =>
-      refine hR.cancel (c := a ⊔ b) ?_
+      apply hR.cancel
       rw [SupDistrib.mul_sup]
       rw [pow_succ', pow_succ', ← mul_assoc, ← mul_assoc] at hn hm
-      refine hR.sup_le (ih' ?_ hm) (ih hn (m+1) ?_)
-      · simpa only [pow_succ', mul_comm, mul_assoc, mul_left_comm] using
-          hR.mul hn (hR.of_le (le_sup_left : a ≤ a ⊔ b))
-      · simpa only [pow_succ', mul_comm, mul_assoc, mul_left_comm] using
-          hR.mul hm (hR.of_le (le_sup_right : b ≤ a ⊔ b))
+      refine hR.sup_le (ih' ?_ hm) <| ih hn (m+1) ?_
+      simpa [pow_succ', mul_comm, mul_assoc, mul_left_comm] using
+        hR.mul hn <| hR.of_le (le_sup_left : a ≤ a ⊔ b)
+      simpa [pow_succ', mul_comm, mul_assoc, mul_left_comm] using
+        hR.mul hm <| hR.of_le (le_sup_right : b ≤ a ⊔ b)
 end Impose
 
 /-- Forbidden comparisons are directed in the following sense: for any two there
@@ -201,30 +194,29 @@ lemma CancelOrder.directedUnion {c : Set (A → A → Prop)}
     exact ⟨r, hrc, (hs r hrc).sup_le (hsr _ _ h) (htr _ _ g)⟩
 
 lemma Compatible.exists_total [SupDistrib A] (hR : Compatible R)
-    {bad : A → A → Prop} (hd : BadDirected bad) (ha : ∀ x y, bad x y → ¬ catalytic R x y) :
-    ∃ S, TotalOrder S ∧ R ≤ S ∧ ∀ x y, bad x y → ¬ S x y := by
-  let good := {S | CancelOrder S ∧ ∀ x y, bad x y → ¬ S x y}
-  obtain ⟨S, hRS, ⟨hS, hs⟩, hmax⟩ := zorn_le_nonempty₀ good (by
-    intro c hc hchain t ht
-    refine ⟨_, ⟨CancelOrder.directedUnion (fun s h => (hc h).1) ⟨t, ht⟩ hchain.directedOn,
-      ?_⟩, fun s h _ _ p => ⟨s, h, p⟩⟩
-    rintro x y h ⟨s, hsc, g⟩
-    exact (hc hsc).2 _ _ h g) (catalytic R) ⟨hR.catalytic_cancelOrder, ha⟩
+    {bad : A → A → Prop} : BadDirected bad → (∀ x y, bad x y → ¬ catalytic R x y) →
+        ∃ S, TotalOrder S ∧ R ≤ S ∧ ∀ x y, bad x y → ¬ S x y :=
+  by
+  intro hd ha
+  obtain ⟨S, hRS, ⟨hS, hs⟩, hmax⟩ := zorn_le_nonempty₀ ({S | CancelOrder S ∧ ∀ x y, bad x y →
+      ¬ S x y}) (fun c hc hchain t ht => ⟨_, ⟨CancelOrder.directedUnion (fun s h =>
+          (hc h).1) ⟨t, ht⟩ hchain.directedOn,
+      (fun x y h ⟨s, hsc, g⟩ => (hc hsc).2 _ _ h g)⟩, fun s h _ _ p => ⟨s, h, p⟩⟩)
+          (catalytic R) ⟨hR.catalytic_cancelOrder, ha⟩
   have violation (a b) (hn : ¬ S a b) : ∃ x y, bad x y ∧ impose S a b x y := by
     by_contra! h
     exact hn (hmax ⟨hS.imposed a b, h⟩ le_impose _ _ (hS.impose_self a b))
   refine ⟨S, ⟨hS, fun a b => ?_⟩, le_catalytic.trans hRS, hs⟩
   by_contra! h
-  obtain ⟨_, _, p, f⟩ := violation _ _ h.1
-  obtain ⟨_, _, q, g⟩ := violation _ _ h.2
+  rcases violation _ _ h.1, violation _ _ h.2 with ⟨⟨_, _, p, f⟩, ⟨_, _, q, g⟩⟩
   obtain ⟨x, y, r, hu⟩ := hd p q
-  refine hs _ _ r (hS.of_both (a := a) (b := b) (hu _ (hS.imposed a b).toCompatible (.inl f)) ?_)
+  refine hs _ _ r (hS.of_both (a := a) (hu _ (hS.imposed a b).toCompatible (.inl f)) ?_)
   · exact hu _ (hS.imposed b a).toCompatible (.inr g)
 
 /-! ### Normalization in a total preorder -/
 
 /-- Pass Archimedean estimates to a bare inequality. -/
-lemma le_of_amortized {x y : ℝ} (c : ℝ) (h : ∀ n : ℕ, 0 < n → n * x ≤ n * y + c) : x ≤ y := by
+lemma le_of_amortized {x y} (c : ℝ) (h : ∀ n : ℕ, 0 < n → n * x ≤ n * y + c) : x ≤ y := by
   by_contra! hy
   obtain ⟨n, hn⟩ := exists_nat_gt (max 0 (c / (x - y)))
   have hpos : 0 < n := by exact_mod_cast (le_max_left _ _).trans_lt hn
@@ -240,15 +232,18 @@ lemma IsPowerUnit.mono {S} (hu : IsPowerUnit R u) (h : R ≤ S) : IsPowerUnit S 
 namespace TotalOrder
 variable (hR : TotalOrder R) (hu : IsPowerUnit R u) (hn : ¬ R u 1)
 include hR
-lemma bracket (hu : IsPowerUnit R u) (x) : ∃ m : ℕ, R (u ^ m) x ∧ R x (u ^ (m + 1)) := by
+lemma bracket (hu : IsPowerUnit R u) x : ∃ m, R (u ^ m) x ∧ R x (u ^ (m + 1)) := by
   obtain ⟨k, hk⟩ := hu x
   induction k with
   | zero =>
-    exact ⟨0, by rw [pow_zero]; exact hR.one_le _, hR.trans hk (hR.pow_mono _ (Nat.zero_le _))⟩
+    use 0
+    constructor
+    simp; exact hR.one_le _
+    exact hR.trans hk <| hR.pow_mono _ <| Nat.zero_le _
   | succ k ih =>
-    rcases hR.total x (u ^ k) with h | h
-    · exact ih h
-    · exact ⟨k, h, hk⟩
+    rcases hR.total x <| u ^ k
+    grind
+    grind
 
 include hn
 lemma pow_reflect {m n : ℕ} (h : R (u ^ m) (u ^ n)) : m ≤ n := by
@@ -270,11 +265,11 @@ lemma slope (x) : ∃ p : ℝ, ∀ n : ℕ, 0 < n → ∀ m : ℕ,
     rw [← pow_mul, mul_comm k, pow_mul]
     exact hR.pow k h
   obtain ⟨i, hlo, hhi⟩ := hR.bracket hu (x ^ 1)
-  have hs : s.Nonempty := ⟨_, 1, Nat.one_pos, i, hlo, rfl⟩
-  have hb : BddAbove s := ⟨_, upper Nat.one_pos hhi⟩
   refine ⟨sSup s, fun n hpos m => ⟨fun h => ?_, fun h => ?_⟩⟩
-  · exact (div_le_iff₀' (Nat.cast_pos.mpr hpos)).mp (le_csSup hb ⟨n, hpos, m, h, rfl⟩)
-  · exact (le_div_iff₀' (Nat.cast_pos.mpr hpos)).mp (csSup_le hs (upper hpos h))
+  · exact (div_le_iff₀' (Nat.cast_pos.mpr hpos)).mp (le_csSup
+      (⟨_, upper Nat.one_pos hhi⟩) ⟨n, hpos, m, h, rfl⟩)
+  · exact (le_div_iff₀' (Nat.cast_pos.mpr hpos)).mp (csSup_le (⟨_, 1, Nat.one_pos, i, hlo, rfl⟩)
+      (upper hpos h))
 
 lemma normalize : ∃ v, IsPrice R v ∧ v u = 1 := by
   choose v hv using hR.slope hu hn
@@ -282,8 +277,8 @@ lemma normalize : ∃ v, IsPrice R v ∧ v u = 1 := by
     refine le_of_amortized 1 fun n hpos => ?_
     obtain ⟨m, hl, hr⟩ := hR.bracket hu (x ^ n)
     refine ((hv x n hpos _).2 hr).trans ?_
-    rw [Nat.cast_succ]
-    exact add_le_add_left ((hv y n hpos m).1 (hR.trans hl (hR.pow n h))) _
+    simpa only [Nat.cast_succ] using add_le_add_left ((hv y n hpos m).1 (hR.trans hl
+        (hR.pow n h))) _
   refine ⟨v, ⟨mono, ?_, ?_⟩, ?_⟩
   · intro x y
     apply le_antisymm
@@ -293,7 +288,7 @@ lemma normalize : ∃ v, IsPrice R v ∧ v u = 1 := by
       obtain ⟨j, hjl, hjr⟩ := hR.bracket hu (y ^ n)
       rw [mul_add]
     · refine ((hv (x * y) n hp ((i + 1) + (j + 1))).2 ?_).trans ?_
-      · rw [mul_pow, pow_add]; exact hR.mul hir hjr
+      · simpa only [mul_pow, pow_add] using hR.mul hir hjr
       · grind
     · refine (add_le_add ((hv x n hp _).2 hir) ((hv y n hp _).2 hjr)).trans ?_
       rw [Nat.cast_succ, Nat.cast_succ, add_add_add_comm, ← Nat.cast_add]
@@ -310,39 +305,33 @@ end TotalOrder
 
 /-! ### Comparison -/
 
-lemma Compatible.weak_separate [SupDistrib A] (hR : Compatible R) (hu : IsPowerUnit R u)
+section
+variable [SupDistrib A] (hR : Compatible R) (hu : IsPowerUnit R u)
+include hR hu
+lemma Compatible.weak_separate
     (h : ¬ catalytic R x y) : ∃ v, IsPrice R v ∧ v u = 1 ∧ v y ≤ v x := by
   let bad a b := a = x ∧ b = y
   have hd : BadDirected bad := by
     rintro a b c d ⟨rfl, rfl⟩ ⟨rfl, rfl⟩
     exact ⟨_, _, ⟨rfl, rfl⟩, fun _ _ => or_self_iff.mp⟩
-  obtain ⟨S, hs, hRS, hbad⟩ := hR.exists_total hd (by rintro _ _ ⟨rfl, rfl⟩; exact h)
+  obtain ⟨S, hs, hRS, hbad⟩ := hR.exists_total hd (by grind)
   have hn := hbad x y ⟨rfl, rfl⟩
-  have hns : ¬ S u 1 := by
-    intro he
-    obtain ⟨m, hm⟩ := hu x
+  have hns : ¬ S u 1 := fun he => (hu x).elim fun m hm => by
     have g := hs.pow m he
     rw [one_pow] at g
     exact hn (hs.trans (hRS _ _ hm) (hs.trans g (hs.one_le _)))
   obtain ⟨v, hv, hvu⟩ := hs.normalize (hu.mono hRS) hns
   exact ⟨v, hv.weaken hRS, hvu, hv.mono ((hs.total x y).resolve_left hn)⟩
 
-lemma Compatible.catalytic_comparison [SupDistrib A] (hR : Compatible R) (hu : IsPowerUnit R u)
+lemma Compatible.catalytic_comparison
     (h : ∀ v, IsPrice R v → v x ≤ v y) (m : ℕ) : catalytic R (x ^ m) (y ^ m * u) := by
   by_contra hn
   obtain ⟨v, hv, hvu, hle⟩ := hR.weak_separate hu hn
   rw [hv.mul, hvu, hv.pow, hv.pow] at hle
   exact not_lt_of_ge hle (lt_add_of_le_of_pos
     (mul_le_mul_of_nonneg_left (h v hv) (Nat.cast_nonneg _)) zero_lt_one)
+end
 
-/-- Tropical comparison principle. -/
-theorem Compatible.iterates [SupDistrib A] (hR : Compatible R) (hu : IsPowerUnit R u)
-    (h : ∀ v, IsPrice R v → v x ≤ v y) (m : ℕ) :
-    ∃ j : ℕ, 0 < j ∧ R (x ^ (m * j)) (y ^ (m * j) * u ^ j) := by
-  obtain ⟨k, hk⟩ := hR.powers_of_catalytic hu (hR.catalytic_comparison hu h (m * 2))
-  have hi := hk (k + 1)
-  rw [mul_pow, ← pow_mul, ← pow_mul, mul_assoc m, mul_assoc, ← pow_add] at hi
-  exact ⟨2 * (k + 1), by omega, hR.trans hi (hR.mul_left _ (hR.pow_mono _ (by omega)))⟩
 
 /-! ### Price extension -/
 
@@ -361,32 +350,32 @@ variable {L U : A → ℝ → Prop} {c p : ℝ}
 lemma Constraints.pow (hC : Constraints L U) (h : L x p) (n : ℕ) : L (x ^ n) (n * p) := by
   induction n with
   | zero => simpa using hC.one
-  | succ n ih => rw [pow_succ, Nat.cast_succ, add_mul, one_mul]; exact hC.mul ih h
+  | succ n ih => simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using hC.mul ih h
 
 lemma Constraints.pow_upper (hC : Constraints L U) (h : U x p) (n : ℕ) : U (x ^ n) (n * p) := by
   induction n with
   | zero => simpa using (hC.upper hC.one)
-  | succ n ih => rw [pow_succ, Nat.cast_succ, add_mul, one_mul]; exact hC.mul_upper ih h
+  | succ n ih => simpa only [pow_succ, Nat.cast_succ, add_mul, one_mul] using hC.mul_upper ih h
 
-lemma Compatible.total_consistent [SupDistrib A] (hR : Compatible R)
-    (hu : IsPowerUnit R u) (hc : U u c) (hC : Constraints L U) (h : Consistent R L U) :
-    ∃ S, TotalOrder S ∧ R ≤ S ∧ Consistent S L U := by
-  let bad x y := ∃ p q, L x p ∧ U y q ∧ q < p
-  have hd : BadDirected bad := by
-    rintro x y a b ⟨p, q, hx, hy, hqp⟩ ⟨r, s, ha, hb, hsr⟩
-    refine ⟨x * a, y * a ⊔ x * b, ⟨_, _, hC.mul hx ha, hC.sup (hC.mul_upper hy (hC.upper ha))
-      (hC.mul_upper (hC.upper hx) hb), max_lt (by gcongr) (by gcongr)⟩, ?_⟩
-    rintro S hs (g|g)
-    · exact hs.trans (hs.mul_right _ g) (hs.of_le le_sup_left)
-    · exact hs.trans (hs.mul_left _ g) (hs.of_le le_sup_right)
-  have hn : ∀ x y, bad x y → ¬ catalytic R x y := by
-    rintro x y ⟨p, q, hx, hy, hqp⟩ hxy
-    obtain ⟨k, hk⟩ := hR.powers_of_catalytic hu hxy
-    refine not_le_of_gt hqp (le_of_amortized (k * c) fun n _ => ?_)
-    exact h (hC.pow hx n) (hC.mul_upper (hC.pow_upper hy n) (hC.pow_upper hc k)) (hk n)
-  obtain ⟨S, hs, hRS, hall⟩ := hR.exists_total hd hn
-  exact ⟨S, hs, hRS, fun _ _ _ _ hx hy hxy => le_of_not_gt fun g =>
-    hall _ _ ⟨_, _, hx, hy, g⟩ hxy⟩
+lemma Compatible.total_consistent [SupDistrib A] : Compatible R → IsPowerUnit R u → U u c →
+    Constraints L U → Consistent R L U → ∃ S, TotalOrder S ∧ R ≤ S ∧ Consistent S L U :=
+        fun hR hu hc hC h => by
+      let bad x y := ∃ p q, L x p ∧ U y q ∧ q < p
+      obtain ⟨S, hs, hRS, hall⟩ := hR.exists_total
+          (fun x y a b ⟨p, q, hx, hy, hqp⟩ ⟨r, s, ha, hb, hsr⟩ => by
+        use x * a, y * a ⊔ x * b, ⟨_, _, hC.mul hx ha, hC.sup (hC.mul_upper hy <| hC.upper ha)
+          <| hC.mul_upper (hC.upper hx) hb, by grind⟩
+        rintro S hs (g|g)
+        exact hs.trans (hs.mul_right _ g) <| hs.of_le le_sup_left
+        exact hs.trans (hs.mul_left _ g) <| hs.of_le le_sup_right)
+            (fun x y ⟨p, q, hx, hy, hqp⟩ hxy =>
+            (hR.powers_of_catalytic hu hxy).elim fun k hk => not_le_of_gt hqp <| le_of_amortized (k
+            * c) fun n _ => h (hC.pow hx n) (hC.mul_upper (hC.pow_upper hy n) <| hC.pow_upper hc k)
+            <| hk n : ∀ x y,
+          bad x y → ¬ catalytic ..)
+      use S, hs, hRS
+      intro
+      grind
 
 /-- Tropical price extension principle. -/
 theorem Compatible.extend [SupDistrib A] (hR : Compatible R)
@@ -397,19 +386,18 @@ theorem Compatible.extend [SupDistrib A] (hR : Compatible R)
   · have hn {x p} (hx : U x p) : 0 ≤ p := h hC.one hx (hR.one_le _)
     exact ⟨_, isPrice_zero, fun _ _ hx => le_antisymm (hn (hC.upper hx))
       (le_of_not_gt fun hp => hex ⟨_, _, hx, hp⟩), fun _ _ => hn⟩
-  obtain ⟨w, d, hw, hd⟩ := hex
-  obtain ⟨S, hs, hRS, g⟩ := hR.total_consistent hu hc hC h
+  rcases hex, hR.total_consistent hu hc hC h with ⟨⟨w, d, hw, hd⟩, ⟨S, hs, hRS, g⟩⟩
   -- w can serve as an order unit; normalize there.
   have hwu : IsPowerUnit S w := by
     obtain ⟨k, hk⟩ := exists_nat_gt (c / d)
-    have huv := (hs.total u (w ^ k)).resolve_right fun huv =>
+    have huv := (hs.total ..).resolve_right fun huv =>
       not_lt_of_ge (g (hC.pow hw k) hc huv) ((div_lt_iff₀ hd).mp hk)
     intro x
     obtain ⟨n, hn⟩ := hu x
-    exact ⟨k * n, by rw [pow_mul]; exact hs.trans (hRS _ _ hn) (hs.pow n huv)⟩
-  have hpos : ¬ S w 1 := fun hw1 => not_lt_of_ge (g hw (hC.upper hC.one) hw1) hd
+    exact ⟨k * n, by simpa only [pow_mul] using hs.trans (hRS _ _ hn) (hs.pow n huv)⟩
   obtain ⟨v, hv, hvw⟩ : ∃ v, IsPrice S v ∧ v w = d := by
-    obtain ⟨v, hv, hvw⟩ := hs.normalize hwu hpos
+    obtain ⟨v, hv, hvw⟩ := hs.normalize hwu (fun hw1 => not_lt_of_ge (g hw
+        (hC.upper hC.one) hw1) hd)
     exact ⟨_, hv.scale hd.le, by rw [hvw, mul_one]⟩
   -- The bounds follow by consistency on powers.
   have upper (x p) (hx : U x p) : v x ≤ p := by
@@ -423,6 +411,6 @@ theorem Compatible.extend [SupDistrib A] (hR : Compatible R)
   refine le_antisymm (upper _ _ (hC.upper hx)) (le_of_amortized d fun n _ => ?_)
   obtain ⟨m, hl, hr⟩ := hs.bracket hwu (x ^ n)
   refine (g (hC.pow hx n) (hC.upper (hC.pow hw _)) hr).trans ?_
-  rw [Nat.cast_succ, add_mul, one_mul, ← hvw, ← hv.pow, ← hv.pow]
-  exact add_le_add_left (hv.mono hl) _
+  simpa only [Nat.cast_succ, add_mul, one_mul, ← hvw, ← hv.pow, ← hv.pow] using add_le_add_left
+      (hv.mono hl) _
 end OAI.NumberTheory.Transcendence.Tensor.Tropical

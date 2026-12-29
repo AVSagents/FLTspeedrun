@@ -46,7 +46,7 @@ private theorem eventually_cost_lt {x y z : E} {f g : E →L[ℝ] ℝ} {t u r : 
     simpa [HasLineDerivAt, sub_eq_add_neg] using h.hasLineDerivAt (-z)
   have hd : HasDerivAt cost (t * -f z + u * -g z + ‖z‖ * r) 0 := by
     simpa [cost, Pi.add_def] using (((along hf).const_mul t).add ((along hg).const_mul u)).add
-      ((hasDerivAt_id' (0 : ℝ)).mul_const (‖z‖ * r))
+      ((hasDerivAt_id' (0 : ℝ)).mul_const _)
   have hs := hd.hasDerivWithinAt (s := Set.Ioi (0 : ℝ)) |>.limsup_slope_le'
     (Set.notMem_Ioi.mpr le_rfl) (show t * -f z + u * -g z + ‖z‖ * r < 0 by linarith)
   filter_upwards [hs, self_mem_nhdsWithin] with ε hε hpos
@@ -82,12 +82,11 @@ private theorem ShiftedCrossingCost.pair {x y : E} {f g : E →L[ℝ] ℝ}
   have hmax : δ < S := by dsimp [δ]; linarith [cap hg p]
   have dir {r : ℝ} {v : E →L[ℝ] ℝ} {z : E} (hr : 0 ≤ r) (hz : r < gain v z) :
       Real.sqrt r * ‖z‖ < t * f z + u * v z := by
-    dsimp [gain] at hz
     linarith [sq_nonneg (Real.sqrt r - ‖z‖), Real.sq_sqrt hr]
   have ep := eventually_cost_lt hx hy hf hg (t := t) (u := u) (z := p)
-    (dir (show 0 ≤ S + δ by linarith) (by dsimp [δ]; linarith))
+    (dir (show 0 ≤ S + δ by linarith) (by grind))
   have em := eventually_cost_lt hx (norm_neg y ▸ hy) hf hg' (t := t) (u := u) (z := m)
-    (dir (show 0 ≤ S - δ by linarith) (by dsimp [δ]; linarith))
+    (dir (show 0 ≤ S - δ by linarith) (by grind))
   obtain ⟨ε, h₁, h₂⟩ := (ep.and em).exists
   exact (not_lt_of_ge (cost x y hx hy t u δ ht hu hmin hmax (ε • p) (ε • m))) (max_lt h₁ h₂)
 
@@ -95,18 +94,17 @@ private theorem ShiftedCrossingCost.pair {x y : E} {f g : E →L[ℝ] ℝ}
 difference of the weighted derivatives with the corresponding diagonals.
 The mixed terms cancel, leaving a bound entirely in the original space. -/
 private theorem ShiftedCrossingCost.lower [Nontrivial E] (cost : ShiftedCrossingCost E)
-    {x y : E} (hx : DifferentiableAt ℝ (‖·‖) x) (hy : DifferentiableAt ℝ (‖·‖) y) :
-    2 * (‖x‖ ^ 2 + ‖y‖ ^ 2) ≤ ‖x + y‖ ^ 2 + ‖x - y‖ ^ 2 := by
-  have hx0 : x ≠ 0 := fun h => not_differentiableAt_norm_zero E (h ▸ hx)
-  have hy0 : y ≠ 0 := fun h => not_differentiableAt_norm_zero E (h ▸ hy)
-  have hp := norm_pos_iff.mpr hx0
-  have hq := norm_pos_iff.mpr hy0
-  have h := cost.pair (norm_smul_inv_norm (𝕜 := ℝ) hx0)
-    (norm_smul_inv_norm (𝕜 := ℝ) hy0)
-    (hx.hasFDerivAt.hasFDerivAt_norm_smul_pos (inv_pos.mpr hp))
-    (hy.hasFDerivAt.hasFDerivAt_norm_smul_pos (inv_pos.mpr hq)) hp hq (x+y) (x-y)
-  simp only [neg_apply, map_add, map_sub, hx.fderiv_norm_self, hy.fderiv_norm_self] at h
-  linarith only [h]
+    {x y : E} : DifferentiableAt ℝ (‖·‖) x → DifferentiableAt ℝ (‖·‖) y → 2 * (‖x‖ ^ 2 + ‖y‖ ^ 2)
+        ≤ ‖x + y‖ ^ 2 + ‖x - y‖ ^ 2 := fun hx hy => by
+          have hx0 : x ≠ 0 := (not_differentiableAt_norm_zero E <| · ▸ hx)
+          have hy0 : y ≠ 0 := (not_differentiableAt_norm_zero E <| · ▸ hy)
+          rcases norm_pos_iff.mpr hx0, norm_pos_iff.mpr hy0 with ⟨hp, hq⟩
+          have h := cost.pair (norm_smul_inv_norm hx0)
+            (norm_smul_inv_norm hy0)
+            (hx.hasFDerivAt.hasFDerivAt_norm_smul_pos <| inv_pos.mpr hp)
+            (hy.hasFDerivAt.hasFDerivAt_norm_smul_pos <| inv_pos.mpr hq) hp hq (x+y) <| x-y
+          simp [neg_apply, map_add, map_sub, hx.fderiv_norm_self, hy.fderiv_norm_self] at h
+          linarith
 
 /-- The two crossed placements force the norm to come from a real inner product. -/
 public theorem ShiftedCrossingCost.innerProductSpace [FiniteDimensional ℝ E]
@@ -120,9 +118,8 @@ public theorem ShiftedCrossingCost.innerProductSpace [FiniteDimensional ℝ E]
       (dense.prod dense).induction (fun _ hp => cost.lower hp.1 hp.2)
         (isClosed_le (by fun_prop) (by fun_prop))
     have h' := lower (x + y, x - y)
-    have hp : x + y + (x - y) = (2 : ℝ) • x := by rw [two_smul]; abel
-    have hm : x + y - (x - y) = (2 : ℝ) • y := by rw [two_smul]; abel
-    dsimp only at h'
+    have hp : x + y + (x - y) = (2 : ℝ) • x := by simp [two_smul]
+    have hm : x + y - (x - y) = (2 : ℝ) • y := by simp [two_smul]
     rw [hp, hm, norm_smul, norm_smul, Real.norm_ofNat] at h'
     linarith [lower (x, y)]
 end

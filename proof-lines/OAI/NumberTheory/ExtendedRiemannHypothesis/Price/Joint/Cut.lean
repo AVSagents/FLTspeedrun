@@ -4,6 +4,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Algebra.Order.AbsoluteValue.Basic
 import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint.Exterior
 
+open scoped Classical
 /-!
 # The two-crossing decomposition, with bounds on both slopes
 
@@ -24,11 +25,11 @@ this second vertex: the `j` leg of tensor `T`. The wire connecting the two
 vertices has alphabet `B`; the vertices apply integral maps.
 
 Additionally we have the size bound `d * log (#B / #R) ≤ c` (the shift). -/
-def HasCut (v : AbsoluteValue K ℝ) (T : A × Y → K) (U : (A × Y) × (R × R) → K) (d c : ℝ) : Prop :=
+def HasCut (v : AbsoluteValue K ℝ) (T : A × Y → K) (U : (A × Y) × R × R → K) (d c : ℝ) :=
   ∃ (B : Type) (_ : Fintype B) (_ : Nonempty B) (f g : A → R → B → K),
     (∀ i s k, v (f i s k) ≤ 1) ∧ (∀ j t k, v (g j t k) ≤ 1) ∧
     d * (log (Nat.card B) - log (Nat.card R)) ≤ c ∧
-    ∀ i y s t, U ((i,y),s,t) = ∑ j, T (j,y) * (∑ k, f i s k * g j t k)
+    ∀ i y s t, U ((i,y),s,t) = ∑ j, T (j,y) * ∑ k, f i s k * g j t k
 
 /-- Swap the legs of the additional wire. -/
 def flipWire {X : Type} (U : X × (R × R) → K) : X × (R × R) → K := fun z => U (z.1,z.2.swap)
@@ -36,24 +37,20 @@ end
 
 variable (v : AbsoluteValue K ℝ)
 open OAI.NumberTheory.Transcendence.Shared.SpectralBooks.Fermion
-lemma v_create {Q b : ℕ} (i : Fin Q) (u : Level Q (b+1)) (s : Level Q b) :
-    v (create K i u s) ≤ 1 := by
-  simp only [create, creation_apply]
+lemma v_create {Q b} i u (s : Level Q b) :
+    v (create _ i u s) ≤ 1 := by
+  simp [create, creation_apply]
   split_ifs <;> simp [wedgeSign]
 
-lemma v_contract {Q b : ℕ} (j : Fin Q) (u : Level Q b) (s : Level Q (b+1)) :
-    v (contract K j u s) ≤ 1 := by
-  exact v_create v j s u
 
 /-- The two terms sum to `T` times an extra wire. Each term has
 an integral cut diagram; in one, the two legs of the extra wire are
 swapped. -/
-public theorem cut [Nonempty A] (T : A × Y → K) {d c : ℝ} (h : |c| < d * log (Nat.card A)) :
+public theorem cut [Nonempty A] T {d c} (h : |c| < d * log (Nat.card A)) :
     ∃ (R : Type) (_ : Fintype R) (_ : Nonempty R)
-      (U V : (A × Y) × (R × R) → K),
+      (U V : (A × Y) × R × R → K),
       U + flipWire V = tmul T (wire R K) ∧
       HasCut v T U d c ∧ HasCut v T V d (-c) := by
-  classical
   rw [Nat.card_eq_fintype_card] at h
   let Q := Fintype.card A
   let e := Fintype.equivFin A
@@ -76,11 +73,11 @@ public theorem cut [Nonempty A] (T : A × Y → K) {d c : ℝ} (h : |c| < d * lo
     · simp
   · refine ⟨Level Q (b+2), inferInstance, nonempty_Level hb,
       (fun i s k => create K (e i) k s), (fun j t k => contract K (e j) t k),
-      (fun _ _ _ => v_create ..), (fun _ _ _ => v_contract ..), h₁, ?_⟩
+      (fun _ _ _ => v_create ..), (fun _ _ _ => (v_create ..)), h₁, ?_⟩
     intro i y s t
     refine Finset.sum_congr rfl fun j _ => congrArg (T (j,y) * ·) ?_
     simpa [Matrix.mul_apply] using Finset.sum_congr rfl fun k _ => mul_comm _ _
   · exact ⟨Level Q b, inferInstance, nonempty_Level (by omega),
       (fun i s k => create K (e i) s k), (fun j t k => contract K (e j) k t),
-      (fun _ _ _ => v_create ..), (fun _ _ _ => v_contract ..), h₂, fun _ _ _ _ => rfl⟩
+      (fun _ _ _ => v_create ..), (fun _ _ _ => (v_create ..)), h₂, fun _ _ _ _ => rfl⟩
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Joint

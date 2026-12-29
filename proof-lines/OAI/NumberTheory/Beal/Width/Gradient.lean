@@ -70,20 +70,18 @@ def term (x : Fin P.q → 𝓞 K) (z : P.L.Digits P.q) : P.Idx i → 𝓞 K
       (P.stage.M *ᵥ P.mix x z) j -
         ∑ k : Fin (P.L.m i), P.L.δ ^ k.val * P.L.rep i (z i (finProdFinEquiv (k, j)))
 
-private theorem term_mem (x z) (a : P.Idx i) : P.term i x z a ∈ P.L.prime i ^ (P.deg a / P.q) := by
+private theorem term_mem x z a : P.term i x z a ∈ P.L.prime i ^ (P.deg a / P.q) := by
   cases a with
-  | inl a => exact Ideal.mul_mem_right _ _ (P.L.delta_pow_mem i _)
+  | inl => exact Ideal.mul_mem_right _ _ <| P.L.delta_pow_mem ..
   | inr j =>
-    have hd : (P.N i + j.val) / P.q = P.L.m i := by
-      rw [N, Low.len, mul_comm, Nat.mul_add_div P.pos, Nat.div_eq_of_lt j.isLt, add_zero]
-    rw [term, deg, hd]
-    have h : (P.stage.M *ᵥ P.mix x z) j - P.L.signal z j ∈ P.L.prime i ^ P.L.m i := by
-      refine (P.L.dvd_iff _).mp ?_ i
-      rw [← sub_add_sub_cancel _ (P.mix x z j)]
-      exact dvd_add (dvd_trans (dvd_pow_self _ two_ne_zero) (P.S.sub_dvd ..))
-        (by rw [mix, add_sub_cancel_right]; exact dvd_mul_right _ _)
-    rw [← sub_add_sub_cancel _ (P.L.signal z j)]
-    exact add_mem h (P.L.signal_lead z j i)
+    rw [term, deg, (by
+      rw [N, Low.len, mul_comm, Nat.mul_add_div P.pos, Nat.div_eq_of_lt j.isLt, add_zero] : (P.N i +
+        j.val) / P.q = P.L.m i), ← sub_add_sub_cancel ..]
+    apply add_mem _ <| P.L.signal_lead ..
+    apply P.L.dvd_iff _ |>.mp ..
+    rw [← sub_add_sub_cancel ..]
+    apply dvd_add <| dvd_trans (dvd_pow_self _ two_ne_zero) <| P.S.sub_dvd ..
+    simpa only [mix, add_sub_cancel_right] using dvd_mul_right ..
 
 private theorem sum_term (x z) (j : Fin P.q) :
     (∑ a, if P.slot (P.deg a) = j then P.term i x z a else 0) =
@@ -91,10 +89,7 @@ private theorem sum_term (x z) (j : Fin P.q) :
   have s1 (k : Fin (P.L.m i)) (j : Fin P.q) : P.slot (finProdFinEquiv (k, j)).val = j :=
     congrArg Prod.snd (finProdFinEquiv.symm_apply_apply (k, j))
   have s2 (j : Fin P.q) : P.slot (P.N i + j.val) = j := by
-    ext
-    rw [slot]
-    change _ % _ = _
-    rw [N, Low.len, mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt j.isLt]
+    simp [slot, N, Low.len, mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt, j.isLt]
   have s3 (k : Fin (P.L.m i)) (j : Fin P.q) : (finProdFinEquiv (k, j)).val / P.q = k.val :=
     congrArg (fun a => a.1.val) (finProdFinEquiv.symm_apply_apply (k, j))
   rw [Fintype.sum_sum_type, ← Equiv.sum_comp (finProdFinEquiv
@@ -106,16 +101,16 @@ def contrib (x y : Fin P.q → 𝓞 K) (z w : P.L.Digits P.q) (r : ℕ) (a b : P
   twist P.stage (P.slot r) (P.slot (P.deg a)) (P.slot (P.deg b)) *
     (P.term i x z a * P.term i y w b)
 
-private theorem gate_contrib (x y) (z w) (r : ℕ) :
+private theorem gate_contrib x y z w r :
     P.stage.gate (P.mix x z) (P.mix y w) (P.slot r) =
       ∑ a, ∑ b, P.contrib i x y z w r a b := by
-  simp only [Stage.gate, mul_sum, ← P.sum_term i y w, ← P.sum_term i x z,
-    Finset.sum_mul, Finset.mul_sum, ite_mul, mul_ite, mul_zero, zero_mul]
-  simp only [Finset.sum_comm (s := Finset.univ (α := Fin P.q)) (t := Finset.univ (α := P.Idx i)),
-    Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte, contrib]
+  simp only [Stage.gate, mul_sum, ← P.sum_term i .., ← P.sum_term ..,
+    Finset.sum_mul, Finset.mul_sum, ite_mul, mul_ite, mul_zero, zero_mul, Finset.sum_comm (s :=
+      Finset.univ (α := Fin P.q)),
+    Finset.sum_ite_eq, Finset.mem_univ, reduceIte, contrib]
   rw [Finset.sum_comm]
 
-private theorem contrib_high (x y) (z w) (r : ℕ) (a b : P.Idx i) (h : r < P.deg a + P.deg b) :
+private theorem contrib_high x y z w r a b (h : r < P.deg a + P.deg b) :
     P.L.clip i (r / P.q) (P.contrib i x y z w r a b) = 0 := by
   obtain ⟨c, hc, ht⟩ := P.twist_slot r (P.deg a) (P.deg b)
   rw [contrib, ht]
@@ -127,18 +122,18 @@ private theorem contrib_high (x y) (z w) (r : ℕ) (a b : P.Idx i) (h : r < P.de
       simpa only [Nat.mod_add_div] using Nat.add_le_add he.le (Nat.mul_le_mul_left P.q hf)
     rw [Low.clip_zero]
     apply Ideal.pow_le_pow_right hs
-    rw [hc, pow_add, pow_add, mul_comm _ (_ ^ c)]
-    exact Ideal.mul_mem_mul (P.L.delta_pow_mem ..)
+    simpa only [hc, pow_add, pow_add, mul_comm _ (_ ^ c)] using Ideal.mul_mem_mul
+        (P.L.delta_pow_mem ..)
       (Ideal.mul_mem_mul (P.term_mem ..) (P.term_mem ..))
   · rw [zero_mul, map_zero]
 
-private theorem contrib_head (x y) (z w) (r : ℕ) (a b : Fin (P.N i)) (h : a.val + b.val = r) :
-    P.L.clip i (r / P.q) (P.contrib i x y z w r (.inl a) (.inl b)) =
+private theorem contrib_head x y z w r a b (h : a.val + b.val = r) :
+    P.L.clip i _ (P.contrib i x y z w r (.inl a) <| .inl b) =
       P.L.insertLast i (r / P.q) (z i a * w i b) := by
-  obtain ⟨c, hc, ht⟩ := P.twist_slot r a.val b.val
-  rw [contrib, deg, deg, term, term, ht, ite_eq_left (by rw [h])]
-  conv_rhs => rw [← P.L.red_rep i (z i a), ← P.L.red_rep i (w i b), ← map_mul, Low.insertLast_red]
-  grind only
+  obtain ⟨c, hc, ht⟩ := P.twist_slot ..
+  rw [contrib, deg, deg, term, term, ht]
+  conv_rhs => rw [← P.L.red_rep i <| z .., ← P.L.red_rep i <| w .., ← map_mul, Low.insertLast_red]
+  grind
 end Setup
 
 /-- Gradient weights for inputs to a length-`n` convolution. -/
@@ -148,18 +143,19 @@ def wo (n r : ℕ) := 2 * n - 1 - r
 
 namespace Setup
 variable (P : Setup K D) (i : P.L.ι)
+variable (x : Bool → Fin P.q → 𝓞 K) (z : Bool → P.L.Digits P.q) in
 /-- Reading a gate through output digit of degree `r`. This equals the
 pure convolution of low digits plus terms whose combined input weights
 strictly exceed the output threshold. (The high remainder terms have
 weight zero.) -/
-theorem carry (x : Bool → Fin P.q → 𝓞 K) (z : Bool → P.L.Digits P.q)
-    (r : ℕ) (hr : r < 2 * P.N i - 1) :
-    P.L.clip i (r / P.q)
-      (P.stage.gate (P.mix (x false) (z false)) (P.mix (x true) (z true)) (P.slot r)) =
-    P.L.insertLast i (r / P.q) (Segre.coeff (fun v : Bool × Fin (P.N i) => z v.1 i v.2) r) +
+theorem carry
+    r (hr : r < 2 * P.N i - 1) :
+    P.L.clip i _
+      (P.stage.gate (P.mix (x false) <| z false) (P.mix (x true) <| z true) <| P.slot r) =
+    P.L.insertLast i _ (Segre.coeff (fun v : Bool × Fin (P.N i) => z v.1 i v.2) r) +
       ∑ a, ∑ b,
         if 2 * wo (P.N i) r < wi (P.N i) (P.deg a) + wi (P.N i) (P.deg b) then
-          P.L.clip i (r / P.q) (P.contrib i (x false) (x true) (z false) (z true) r a b)
+          P.L.clip i (r / P.q) <| P.contrib i (x false) (x true) (z false) (z true) r a b
         else 0 := by
   rw [P.gate_contrib i, ← sub_eq_iff_eq_add, eq_comm]
   simp only [Segre.coeff, map_sum, ← Finset.sum_sub_distrib]
@@ -196,7 +192,7 @@ open Real
 def ig (n : ℕ) (s : ℝ) (a : ℕ) := 2 * s * wi n a
 def og (n : ℕ) (s H : ℝ) (r : ℕ) := 2 * s * wo n r + H
 def widen (g : Angle) (x : ℝ) := (1 + 2 * g.η) * x
-def cap (g : Angle) (n : ℕ) (H : ℝ) (a : ℕ) := widen g (ig n (2 * H) a + H)
+def cap g n H a := widen g <| ig n (2 * H) a + H
 
 /-- Height at middle degree. -/
 def center (n : ℕ) (s : ℝ) := 2 * s * n
@@ -206,46 +202,40 @@ theorem ig_nonneg (hs : 0 ≤ s) (n a : ℕ) : 0 ≤ ig n s a := by
   unfold ig; positivity
 
 theorem ig_lb (hs : 0 ≤ s) (a : Fin n) : 2 * s ≤ ig n s a :=
-  le_mul_of_one_le_right (by positivity) (by exact_mod_cast (show 1 ≤ wi n a by unfold wi; omega))
+  le_mul_of_one_le_right (by positivity) (mod_cast (show 1 ≤ wi n a by grind [wi]))
 theorem ig_high {a : ℕ} (ha : n ≤ a) : ig n s a = 0 := by
-  rw [ig, show wi n a = 0 by unfold wi; omega, Nat.cast_zero, mul_zero]
+  rw [ig, show wi n a = 0 by grind [wi], Nat.cast_zero, mul_zero]
 
-theorem center_nonneg (hs : 0 ≤ s) (n : ℕ) : 0 ≤ center n s := by
-  unfold center; positivity
 
 theorem ig_rev (s) (a : Fin n) : ig n s a + ig n s a.rev = 2 * center n s := by
-  have h : wi n a + wi n a.rev = 2 * n := by unfold wi; rw [Fin.val_rev]; omega
+  have h : wi n a + wi n a.rev = 2 * n := by grind [wi, Fin.val_rev]
   rw [ig, ig, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat, center]
   ring
 
-theorem og_rev (s H) (r : Fin (2 * n - 1)) :
-    og n s H r + og n s H r.rev = 2 * (center n s + H) := by
-  have h : wo n r + wo n r.rev = 2 * n := by unfold wo; rw [Fin.val_rev]; omega
-  rw [og, og, add_add_add_comm, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat, center]
-  ring
 
 @[simp] theorem og_zero (n : ℕ) (H : ℝ) (r : ℕ) : og n 0 H r = H := by simp [og]
 @[simp] theorem ig_zero (n a : ℕ) : ig n 0 a = 0 := by simp [ig]
 
 /-- Correction terms at scale `s ≥ H` are covered by input gradients. -/
-theorem correction_le (hs : 0 ≤ s) (hs' : H ≤ s) {a b r : ℕ} (h : 2 * wo n r < wi n a + wi n b) :
-    2 * og n s H r ≤ ig n s a + ig n s b := by
-  have h' : (2 : ℝ) * wo n r + 1 ≤ wi n a + (wi n b : ℝ) := by exact_mod_cast h
-  unfold og ig
-  linarith only [hs', mul_le_mul_of_nonneg_left h' hs]
+theorem correction_le (hs : 0 ≤ s) (hs' : H ≤ s) {a b r} : 2 * wo n r < wi n a + wi n b → 2
+    * og n s H r ≤ ig n s a + ig n s b := fun h => by
+      unfold og ig
+      linarith [hs', mul_le_mul_of_nonneg_left (by exact_mod_cast h : 2 * wo .. + 1 ≤ wi .. +
+          (wi .. :
+        ℝ)) hs]
 
 /-- If the input gradients are bumped up by `H`, they cover
 the output height also on the leading terms. -/
 theorem leading_eq (s H) (a b : Fin n) :
     2 * og n s H (a.val + b.val) = (ig n s a + H) + (ig n s b + H) := by
-  have h : wi n a + wi n b = 2 * wo n (a.val + b.val) := by unfold wi wo; omega
+  have h : wi n a + wi n b = 2 * wo n (a.val + b.val) := by grind [wi, wo]
   rw [og, ig, ig, add_add_add_comm _ H, ← mul_add, ← Nat.cast_add, h, Nat.cast_mul, Nat.cast_ofNat]
   ring
 
 variable (g : Angle)
 @[simp] theorem widen_zero : widen g 0 = 0 := mul_zero _
 theorem widen_mono : Monotone (widen g) :=
-  fun _ _ h => mul_le_mul_of_nonneg_left h (by have := g.pos; positivity)
+  fun _ _ h => mul_le_mul_of_nonneg_left h (by grind [g.pos])
 theorem le_widen (hx : 0 ≤ s) : s ≤ widen g s := le_mul_of_one_le_left hx (by linarith [g.pos])
 
 /-- Widening compensates for angular loss. -/
@@ -256,39 +246,36 @@ theorem widen_compensates (hx : 0 ≤ s) : s ≤ (1 - g.η) * widen g s := by
 
 theorem le_cap (hH : 0 ≤ H) (n a : ℕ) : widen g (ig n (2 * H) a) ≤ cap g n H a :=
   widen_mono g (le_add_of_nonneg_right hH)
-theorem cap_nonneg (hH : 0 ≤ H) (n a : ℕ) : 0 ≤ cap g n H a := by
-  rw [← widen_zero g]
-  exact (widen_mono g (ig_nonneg (by positivity) n a)).trans (le_cap g hH n a)
+theorem cap_nonneg (hH : 0 ≤ H) n a : 0 ≤ cap g n H a := widen_zero g ▸ (widen_mono g <| ig_nonneg
+  (by positivity) ..).trans <| le_cap g hH ..
 
 /-- Reverse both input strings to reverse the convolution output. -/
 theorem coeff_rev {F : Type} [NonUnitalNonAssocSemiring F] (x : Bool × Fin n → F)
     (r : Fin (2 * n - 1)) : Segre.coeff (fun v => x (v.1, v.2.rev)) r = Segre.coeff x r.rev := by
-  unfold Segre.coeff
-  refine Fintype.sum_equiv Fin.revPerm _ _ (fun a =>
-    Fintype.sum_equiv Fin.revPerm _ _ (fun b => ?_))
-  have e : a.val + b.val = r.val ↔ a.rev.val + b.rev.val = r.rev.val := by grind
-  simp [e]
+  refine Fintype.sum_equiv Fin.revPerm _ _ fun a =>
+    Fintype.sum_equiv Fin.revPerm _ _ fun b => ?_
+  simp [(by grind : a.val + b.val = r.val ↔ a.rev.val + b.rev.val = r.rev.val)]
 
 /-! ### Budgets -/
 
 /-- The pure output bound of Segre, length `n` and field log-cardinality `h`. -/
-def seg (n : ℕ) (H h : ℝ) := H * g.ω * h * (2 * n * (1 - 10 * g.η) - √(2 * (n : ℝ)))
+def seg (n : ℕ) H h := H * g.ω * h * (2 * n * (1 - 10 * g.η) - √(2 * n))
 
 /-- Value expected at input/output gradient, by reversal interpolation
 and translating a pure Segre tap. -/
-def val (n : ℕ) (H h : ℝ) := seg g n H h + center n H * g.ω * (2 * n * h)
+def val n H h := seg g n H h + center n H * g.ω * (2 * n * h)
 
 /-- Budget for the input taps at the right endpoint. -/
-def spent (n : ℕ) (H h : ℝ) := ∑ v : Bool × Fin n, cap g n H v.2 * g.ω * h
+def spent n H h := ∑ v : Bool × Fin n, cap g n H v.2 * g.ω * h
 
 /-- Gain after interpolation, per prime in the low digits. -/
 def gain (n : ℕ) (H h : ℝ) := 2 * val g n H h - spent g n H h
-private theorem sum_ig (n : ℕ) (s : ℝ) : ∑ a : Fin n, ig n s a = n * center n s := by
-  apply mul_left_cancel₀ (show (2 : ℝ) ≠ 0 from two_ne_zero)
+private theorem sum_ig n s : ∑ a : Fin n, ig n s a = n * center n s := by
+  apply mul_left_cancel₀ <| two_ne_zero
   calc
-    _ = (∑ a : Fin n, ig n s a) + ∑ a : Fin n, ig n s a.rev := by
-      rw [two_mul, Fintype.sum_equiv Fin.revPerm (fun a : Fin n => ig n s a.rev)
-        (fun a => ig n s a) (fun _ => rfl)]
+    _ = ∑ a : Fin n, ig n s a + ∑ a : Fin n, ig .. := by
+      rw [two_mul, Fintype.sum_equiv Fin.revPerm (fun a => ig n s a.rev)
+        (fun a => ig ..) fun _ => rfl]
     _ = _ := by
       simp only [← Finset.sum_add_distrib, ig_rev, Finset.sum_const, Finset.card_univ,
         Fintype.card_fin, nsmul_eq_mul]
@@ -311,14 +298,14 @@ theorem gain_eq (n : ℕ) (H h : ℝ) :
   rw [gain, val, seg, center, spent_eq, loss]
   ring
 
-theorem gain_le_seg (n : ℕ) {H h : ℝ} (hH : 0 ≤ H) (hh : 0 ≤ h) : gain g n H h ≤ seg g n H h := by
-  have e : 2 * (n : ℝ) - loss g (2 * n) ≤ 2 * n * (1 - 10 * g.η) - √(2 * (n : ℝ)) := by
-    have hp := g.pos
-    unfold loss
-    linarith only [show 0 ≤ (12 * g.η + 4 * (g.η * (2 * n))) * (2 * n) + √(2 * (n : ℝ))
-      by positivity]
-  rw [gain_eq, mul_comm _ H, ← mul_sub, ← mul_assoc, mul_comm _ H, ← mul_assoc, seg]
-  exact mul_le_mul_of_nonneg_left e (by have := g.omega_pos; positivity)
+theorem gain_le_seg n {H h} (hH : 0 ≤ H) (hh : 0 ≤ h) : gain g n H h ≤ seg g n H h := by
+  rw [gain_eq, mul_comm _ H, ← mul_sub, ← mul_assoc, mul_comm _ H, ← mul_assoc]
+  apply mul_le_mul_of_nonneg_left
+  have hp := g.pos
+  unfold loss
+  linarith [show 0 ≤ (12 * g.η + 4 * g.η * 2 * n) * 2 * n + √(2 * n)
+    by positivity]
+  have := g.omega_pos; positivity
 
 /-! ### Price target -/
 

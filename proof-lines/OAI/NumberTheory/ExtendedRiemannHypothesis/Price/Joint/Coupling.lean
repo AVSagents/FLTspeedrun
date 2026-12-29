@@ -31,8 +31,7 @@ variable {S M : Type} {d : S → S → ℝ} {a b x : S} {t : ℝ}
 def Between (d : S → S → ℝ) (a b x : S) (t : ℝ) := d a x = t * d a b ∧ d x b = (1 - t) * d a b
 
 /-- Upper bounds on the branch pulling leg `i` to `b` with shift `c`. -/
-def Pull (d : S → S → ℝ) (i : M) (a b : S) (c : ℝ) (f g : (M → S) → ℝ) :=
-  ∀ z t, t ∈ Set.Icc (0 : ℝ) 1 → Between d a b (z i) t →
+def Pull d i a b c (f g : (M → S) → ℝ) := ∀ z t, t ∈ Set.Icc 0 1 → Between d a b (z i) t →
     g z ≤ f z ∧ g z ≤ f (update z i b) + (1 - t) * c
 
 /-- Can split any leg, prescribing the shift and (up to ε) preserving the
@@ -42,19 +41,18 @@ def Splits (d : S → S → ℝ) (F : ((M → S) → ℝ) → Prop) :=
     ∃ g, F g ∧ f z ≤ g z + ε ∧ (Pull d i a b c f g ∨ Pull d i b a (-c) f g)
 end
 
-lemma Between.swap (dsymm : ∀ x y, d x y = d y x) (h : Between d a b x t) :
-    Between d b a x (1 - t) := by simp_all [Between, sub_sub_cancel]
 
-variable {F : ((M → S) → ℝ) → Prop} {f g : (M → S) → ℝ} {i : M} {z : M → S}
-variable (splitter : Splits d F) (dself : ∀ x, d x x = 0) (dsymm : ∀ x y, d x y = d y x)
+variable {F : ((M → S) → ℝ) → Prop}
+variable {f g : (M → S) → ℝ} {i : M} {z : M → S} (splitter : Splits d F)
+variable (dself : ∀ x, d x x = 0) (dsymm : ∀ x y, d x y = d y x)
 include splitter dsymm in
 lemma single (hf : F f) (ht : t ∈ Set.Icc (0 : ℝ) 1) (hz : Between d a b (z i) t) :
     f z ≤ (1 - t) * f (update z i a) + t * f (update z i b) := by
   refine le_of_forall_pos_le_add fun ε hε => ?_
   obtain ⟨g, _, h, hp|hp⟩ := splitter hf i a b z (f (update z i a) - f (update z i b)) hε
   · linarith only [h, (hp z t ht hz).2]
-  · have ht' : 1 - t ∈ Set.Icc (0 : ℝ) 1 := ⟨sub_nonneg.mpr ht.2, sub_le_self _ ht.1⟩
-    linarith only [h, (hp z _ ht' (hz.swap dsymm)).2]
+  · linarith only [h, (hp z _ (⟨sub_nonneg.mpr ht.2, sub_le_self _ ht.1⟩) (by simp_all
+      [Between, sub_sub_cancel])).2]
 
 include dself in
 lemma Pull.start {c : ℝ} (h : Pull d i a b c f g) (hz : z i = a) :
@@ -67,27 +65,26 @@ lemma Pull.stop {c : ℝ} (h : Pull d i a b c f g) (hz : z i = b) : g z ≤ f z 
   (h z 1 (Set.right_mem_Icc.mpr zero_le_one) (by simp [Between, hz, dself])).1
 
 include splitter dself in
-lemma couple (hf : F f) (i : M) (p q z : M → S) {ε : ℝ} (hε : 0 < ε) :
+lemma couple (hf : F f) i p q z {ε} (hε : 0 < ε) :
     ∃ g, F g ∧ f z ≤ g z + ε ∧
       g p ≤ f p ∧ g q ≤ f q ∧
-      g (update q i (p i)) + g (update p i (q i)) ≤
-        (f p + f q + f (update q i (p i)) + f (update p i (q i))) / 2 := by
-  have e₁ := update_self i (p i) q
-  have e₂ := update_self i (q i) p
-  obtain ⟨g,hg,h,hp|hp⟩ := splitter hf i (p i) (q i) z
-    ((f p - f (update p i (q i)) + f (update q i (p i)) - f q) / 2) hε
-  · refine ⟨_, hg, h, (hp.start dself rfl).1, hp.stop dself rfl, ?_⟩
-    have h₁ := (hp.start dself e₁).2
-    rw [update_idem, update_eq_self] at h₁
-    linarith only [h₁, hp.stop dself e₂]
-  · refine ⟨_, hg, h, hp.stop dself rfl, (hp.start dself rfl).1, ?_⟩
-    have h₂ := (hp.start dself e₂).2
-    rw [update_idem, update_eq_self] at h₂
-    linarith only [h₂, hp.stop dself e₁]
+      g (update q i <| p i) + g (update p i <| q i) ≤
+        (f p + f q + f (update q i <| p i) + f (update p i <| q i)) / 2 := by
+  rcases update_self i (p i) q, update_self i (q i) p with ⟨e₁, e₂⟩
+  obtain ⟨g,hg,h,hp|hp⟩ := splitter hf i _ _ z
+    ((f p - f (update p i <| q i) + f (update q i <| p i) - f q) / 2) hε
+  refine ⟨_, hg, h, (hp.start dself rfl).1, hp.stop dself rfl, ?_⟩
+  have h₁ := (hp.start dself e₁).2
+  simp at h₁
+  linarith [h₁, hp.stop dself e₂]
+  refine ⟨_, hg, h, hp.stop dself rfl, (hp.start dself rfl).1, ?_⟩
+  have h₂ := (hp.start dself e₂).2
+  simp at h₂
+  linarith [h₂, hp.stop dself e₁]
 
 include splitter dself dsymm
 /-- Joint convexity along simultaneous motion of any finite set of legs. -/
-public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1) {p q z : M → S}
+public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc 0 1) {p q z}
     (hz : ∀ i, Between d (p i) (q i) (z i) t) (hstatic : ∀ i ∉ s, p i = z i ∧ q i = z i)
     (hf : F f) : f z ≤ (1 - t) * f p + t * f q := by
   induction s using Finset.induction_on generalizing p q z f with
@@ -102,8 +99,8 @@ public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1) {p q
     suffices h : ∀ n, f z ≤ avg (u n) f by
       have hu : Tendsto u atTop (𝓝 0) := by
         simpa only [mul_zero] using (tendsto_pow_atTop_nhds_zero_of_lt_one
-          (show 0 ≤ (1 / 2 : ℝ) by norm_num) (by norm_num)).const_mul ((1 - t) * t)
-      have hc : Continuous (fun r => avg r f) := by unfold avg; fun_prop
+          (show 0 ≤ (1 / 2 : ℝ) by norm_num) (by norm_num)).const_mul _
+      have hc : Continuous (fun r => avg r f) := by fun_prop
       simpa [avg] using ge_of_tendsto (hc.continuousAt.tendsto.comp hu) (Eventually.of_forall h)
     have ht' := sub_nonneg.mpr ht.2
     intro n
@@ -116,10 +113,8 @@ public theorem Splits.joint (s : Finset M) (ht : t ∈ Set.Icc (0 : ℝ) 1) {p q
           · simp [Between, h, dself]
           · simpa only [update_of_ne h] using hz j
         · grind
-      have rp := rest (p i)
-      have rq := rest (q i)
+      rcases rest (p i), rest (q i) with ⟨rp, rq⟩
       rw [update_eq_self] at rp rq
-      unfold avg u
       linarith only [single splitter dsymm hf ht (hz i),
         mul_le_mul_of_nonneg_left rp ht', mul_le_mul_of_nonneg_left rq ht.1]
     | succ n hn =>

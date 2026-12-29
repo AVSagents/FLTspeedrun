@@ -11,18 +11,17 @@ def cipherVal [Module (𝓞 K) M] (x : Coord s.m → M) (i : XCoord s.m) : M :=
   x (.inl i) - ∑ j, s.L i j • x (.inr j)
 def flagVal (v : FinPlace K) (x : Coord s.m → M) (i : Fin 2) : M :=
   ∑ j, (s.flag v).mat i j • x (.inr j)
-theorem cipher_mulVec (x : Coord s.m → 𝓞 K) :
-    cipher s *ᵥ x = Sum.elim (cipherVal s x) (fun i => x (.inr i)) := by
+theorem cipher_mulVec x :
+    cipher s *ᵥ x = Sum.elim (cipherVal s x) (x <| .inr ·) := by
   rw [cipher, fromBlocks_mulVec, one_mulVec, one_mulVec, zero_mulVec, zero_add, neg_mulVec,
     ← sub_eq_add_neg]
   rfl
 
-theorem cipherFlag_mulVec (v : FinPlace K) (x : Coord s.m → 𝓞 K) :
+theorem cipherFlag_mulVec v x :
     cipherFlag s v *ᵥ x = Sum.elim (cipherVal s x) (flagVal s v x) := by
   rw [cipherFlag, fromBlocks_mulVec, one_mulVec, zero_mulVec, zero_add, neg_mulVec,
     ← sub_eq_add_neg]
-  refine congrArg (Sum.elim (cipherVal s x)) (funext fun i => ?_)
-  simp [mulVec, dotProduct, flagVal]
+  exact congrArg _ <| funext fun i => by simp [mulVec, dotProduct, flagVal]
 end Forms
 
 namespace State
@@ -30,42 +29,39 @@ variable {s : Input K} {q : ℕ} {A : Type} [Fintype A] (S : State s q A)
 /-- Vector of primed outputs. -/
 def primed (j : A × Fin q) (x : S.P.Assign) (i : Letter s.m) : 𝓞 K :=
   ∑ x', S.B j.1 x' * S.P.out (x', i) j.2 x
-def X (j : A × Fin q) (x : S.P.Assign) (i : Coord s.m) : 𝓞 K := S.primed j x (.inl i)
-def Z (j : A × Fin q) (x : S.P.Assign) (i : Coord s.m) : 𝓞 K := S.primed j x (.inr i)
+def X (j : A × Fin q) (x : S.P.Assign) (i : Coord s.m) := S.primed j x <| .inl i
+def Z (j : A × Fin q) (x : S.P.Assign) (i : Coord s.m) := S.primed j x <| .inr i
 
 /-- Primed outputs in move basis. -/
-def resp (a : Act K s.m) (j : A × Fin q) (x : S.P.Assign) : Letter s.m → 𝓞 K :=
-  a.mat *ᵥ S.primed j x
+def resp (a : Act K s.m) (j : A × Fin q) (x : S.P.Assign) := a.mat *ᵥ S.primed j x
 
 /-- Ask for one tap on a signal in the angle, focused on the middle. -/
-def ask (f : S.P.Assign → 𝓞 K) (h : ℝ) (m : ℕ := 0) : Test K S.P.env :=
-  Test.tap ⟨S.P.angle.cut, f, S.P.typed _, m⟩ h
-@[simp] theorem scale_ask (f : S.P.Assign → 𝓞 K) (h : ℝ) (m : ℕ) (b : ℝ) :
+def ask (f : S.P.Assign → 𝓞 K) (h : ℝ) (m := 0) := Test.tap ⟨S.P.angle.cut, f, S.P.typed _, m⟩ h
+section
+variable (f h a m)
+@[simp] theorem scale_ask m b :
     (S.ask f h m).scale b = S.ask f (b*h) m := Test.scale_run ..
 theorem row_eq_resp (a : Act K s.m) (j : A × Fin q) (x : S.P.Assign) (i : Letter s.m) :
     S.P.row ((S.B ⊗ₖ a.mat) (j.1,i)) j.2 x = S.resp a j x i := by
-  rw [Packet.row, Fintype.sum_prod_type_right]
-  simp only [kroneckerMap_apply, resp, mulVec, dotProduct, primed, Finset.mul_sum]
+  simp only [Packet.row, Fintype.sum_prod_type_right, kroneckerMap_apply, resp, mulVec,
+      dotProduct, primed, Finset.mul_sum]
   grind
 
-theorem packet_taps_eq (a : Act K s.m) (h : A × Letter s.m → ℝ) (m : ℕ) :
+theorem packet_taps_eq a h m :
     S.P.taps (S.B ⊗ₖ a.mat) h m =
-      ∑ j : A × Fin q, ∑ i, S.ask (fun x => S.resp a j x i) (h (j.1,i)) m := by
+      ∑ j, ∑ i, S.ask (S.resp a j · i) (h (j.1,i)) m := by
   rw [Packet.taps, Fintype.sum_prod_type, Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun x _ => ?_
-  unfold Packet.tap
   rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun i _ => ?_
   simp only [← S.row_eq_resp]
   rfl
 
-theorem taps_eq (a : Act K s.m) :
-    S.taps a = ∑ j : A × Fin q, ∑ i, S.ask (fun x => S.resp a j x i) (S.d j.1 + a.h i) :=
-  S.packet_taps_eq ..
+theorem taps_eq :
+    S.taps a = ∑ j, ∑ i, S.ask (S.resp a j · i) (S.d j.1 + a.h i) := S.packet_taps_eq ..
 
-theorem reserve_eq (a : Act K s.m) (m : ℕ) (H : ℝ) :
-    S.reserve a m H = ∑ j : A × Fin q, ∑ i, S.ask (fun x => S.resp a j x i) H m :=
-  S.packet_taps_eq ..
+theorem reserve_eq H :
+    S.reserve a m H = ∑ j, ∑ i, S.ask (S.resp a j · i) H m := S.packet_taps_eq ..
+end
 
 section
 variable (j : A × Fin q) (x : S.P.Assign)
@@ -75,10 +71,10 @@ theorem resp_xOnly (M : Matrix (Coord s.m) (Coord s.m) (𝓞 K)) (h : Coord s.m 
   simp only [resp, Act.xOnly, fromBlocks_mulVec, zero_mulVec, one_mulVec, add_zero, zero_add]
   rfl
 
-theorem resp_pure (U t : ℝ) :
+theorem resp_pure U t :
     S.resp (.pure s U t) j x =
       Sum.elim
-        (Sum.elim (cipherVal s (S.X j x)) (fun i => S.X j x (.inr i)))
+        (Sum.elim (cipherVal s <| S.X j x) (S.X j x <| .inr ·))
         (S.Z j x) := by rw [Act.pure, resp_xOnly, cipher_mulVec]
 
 theorem resp_mix (U t : ℝ) (v : FinPlace K) :
@@ -104,8 +100,7 @@ theorem denom_mul_resCost (a : Act K s.m) (m : ℕ) (H : ℝ) :
     S.denom * S.resCost a m H =
       ∑ j : A × Fin q, ∑ i,
         S.P.angle.ω * ((H - (S.d j.1 + a.h i)) * (Module.finrank ℚ K * Real.log m)) := by
-  rw [resCost, ← sum_j_denom]
-  simp only [Finset.mul_sum]
+  simp only [resCost, ← sum_j_denom, Finset.mul_sum]
 end State
 end OAI.NumberTheory.Beal.Calibration
 end
@@ -130,15 +125,15 @@ theorem sees_taps :
       ∀ j i, W.HasTapMod S.P.angle.cut (S.d j.1 + a.h i) 0
         (fun n w => S.resp a j (x n w) i) := by
   rw [taps_eq, Test.read_sum, World.sees_finset_sup, and_congr_right_iff]
-  intro hx
-  simp only [Finset.mem_univ, forall_true_left, Test.read_sum, World.sees_finset_sup,
+  exact fun hx => by simp only [Finset.mem_univ, forall_true_left, Test.read_sum,
+      World.sees_finset_sup,
     sees_ask, hx, true_and]
 
 theorem sees_reserve :
     W.Sees ((S.reserve a m H).read L) x ↔ W.Assigns (fun _ => S.P.env) x ∧
       ∀ j i, W.HasTapMod S.P.angle.cut H m (fun n w => S.resp a j (x n w) i) := by
   rw [reserve_eq, Test.read_sum, World.sees_finset_sup, and_congr_right_iff]
-  intro hx
-  simp only [Finset.mem_univ, forall_true_left, Test.read_sum, World.sees_finset_sup,
+  exact fun hx => by simp only [Finset.mem_univ, forall_true_left, Test.read_sum,
+      World.sees_finset_sup,
     sees_ask, hx, true_and]
 end OAI.NumberTheory.Beal.Calibration.State

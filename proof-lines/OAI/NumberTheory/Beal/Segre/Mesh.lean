@@ -43,8 +43,8 @@ lemma radial_residual {w : ℝ → ℝ} (hw : Radial 0 w) : Radial 0 (M.residual
     (fun _ _ => le_max_left ..)
     (fun _ hr => max_le (h.le hr) (sub_le_self _ (hw.le hr)))
 
-lemma residual_mid (w : ℝ → ℝ) (r : ℝ) : M.F r ≤ (1 - 1/2)*w r + (1/2)*M.residual w r := by
-  linarith [show 2*M.F r - w r ≤ M.residual w r from le_max_right ..]
+lemma residual_mid w r : M.F r ≤ (1 - 1/2)*w r + 1/2*M.residual w r := by
+  linarith [show 2*M.F r - w r ≤ M.residual .. from le_max_right ..]
 
 /-- Integrated exposure before multiplying by sector mass. -/
 def exposure (j : M.J) : ℝ := ∫ r, load M.h M.s j r ∂logHaar
@@ -60,8 +60,8 @@ lemma gap_nonneg (j : M.J) {r : ℝ} (hr : 0 ≤ r) : 0 ≤ M.gap j r := by
   unfold gap G
   rcases hr.eq_or_lt with rfl | hr
   · simpa using (M.spos j).le
-  · rw [sub_nonneg, ← div_le_iff₀' hr, sub_div, mul_div_cancel_left₀ _ hr.ne']
-    exact line_le_roof ..
+  · simpa only [sub_nonneg, ← div_le_iff₀' hr, sub_div, mul_div_cancel_left₀ _ hr.ne'] using
+      line_le_roof ..
 
 /-- Every possible discounted-line problem in a product estimate occurs
 inside the target output window (wide middle sector, band `D`, height `t`).
@@ -74,12 +74,12 @@ def Fits (g : Angle) (D : Band) (t : ℝ) : Prop :=
 
 variable {M} {g : Angle} {D : Band} {t : ℝ}
 /-- Residual-output profile is supplied by inputs at twice their roof. -/
-lemma Fits.energy (h : M.Fits g D t) (K : Sector) {w : ℝ → ℝ} (hw : Radial 0 w)
-    (ok : ∀ z ∈ K, z ∈ Ioo g.wide.lo g.wide.hi → ∀ r ∈ D, t ≤ w r) :
-    EnergyLe g.left g.right K M.G2 M.G2 (M.residual w) := by
-  intro x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
-  unfold residual G2
-  rw [mul_max_of_nonneg _ _ hr.le, mul_zero, max_le_iff]
+lemma Fits.energy (h : M.Fits g D t) (K : Sector) {w : ℝ → ℝ} : Radial 0 w →
+    (∀ z ∈ K, z ∈ Ioo g.wide.lo g.wide.hi → ∀ r ∈ D, t ≤ w r) →
+    EnergyLe g.left g.right K M.G2 M.G2 (M.residual w) :=
+  by
+  intro hw ok x hx y hy z hz r₁ r₂ r h₁ h₂ hr hadd hs
+  simp only [residual, G2, mul_max_of_nonneg _ _ hr.le, mul_zero, max_le_iff]
   have hn : 0 ≤ r₁ * (2 * M.G r₁) + r₂ * (2 * M.G r₂) :=
     add_nonneg (mul_nonneg h₁ (mul_nonneg zero_le_two (roof_nonneg ..)))
       (mul_nonneg h₂ (mul_nonneg zero_le_two (roof_nonneg ..)))
@@ -101,33 +101,30 @@ lemma Fits.energy (h : M.Fits g D t) (K : Sector) {w : ℝ → ℝ} (hw : Radial
   linear_combination hh
 
 /-- Lower bound on gain from one paying line active at each r in a band. -/
-lemma gain_ge (M : Mesh) (A : Band) (c : ℝ)
-    (h : ∀ r ∈ A, ∃ j, M.G r = M.h j - M.s j / r ∧ c * r ≤ M.e j) :
-    A.len * c ≤ M.gain := by
-  classical
-  let p (j : M.J) (r : ℝ) := M.e j * load M.h M.s j r
-  have hp (j) : Integrable (p j) logHaar :=
-    (Segre.exposure _ _ M.inj j (M.hpos j) (M.spos j)).1.const_mul _
-  have hn (j) {r : ℝ} (hr : 0 < r) : 0 ≤ p j r := mul_nonneg (M.enonneg j) (load_nonneg _ _ _ hr)
-  calc
-    _ = ∫ r, (A : Set ℝ).indicator (fun _ => c) r ∂logHaar := by
-        rw [integral_indicator A.measurableSet, setIntegral_const, A.logHaar_real, smul_eq_mul]
-    _ ≤ ∫ r, ∑ j, p j r ∂logHaar := by
-        apply integral_mono_ae
-        · exact (integrable_indicator_iff A.measurableSet).mpr
-            (integrableOn_const A.logHaar_lt_top.ne enorm_ne_top)
-        · exact integrable_finsetSum _ fun j _ => hp j
-        · filter_upwards [logHaar_ae_pos] with r hr
-          by_cases hr' : r ∈ (A : Set ℝ)
-          · obtain ⟨j,hj,hc⟩ := h r hr'
-            unfold G at hj
-            refine le_trans ?_ (Finset.single_le_sum (fun i _ => hn i hr) (Finset.mem_univ j))
-            unfold p
-            rw [indicator_of_mem hr', load, ite_eq_left hj, ← div_eq_mul_inv]
-            exact (le_div_iff₀ hr).mpr hc
-          · simp_all [Finset.sum_nonneg]
-    _ = _ := by
-        rw [integral_finsetSum _ (fun j _ => hp j)]
-        simp only [p, integral_const_mul, gain, exposure]
+lemma gain_ge (M : Mesh) (A : Band) (c : ℝ) : (∀ r ∈ A, ∃ j, M.G r = M.h j - M.s j / r ∧ c * r
+    ≤ M.e j) → A.len * c ≤ M.gain :=
+  fun h => by classical
+    let p (j : M.J) (r : ℝ) := M.e j * load M.h M.s j r
+    have hp (j) : Integrable (p j) logHaar :=
+      (Segre.exposure _ _ M.inj j (M.hpos j) (M.spos j)).1.const_mul _
+    have hn (j) {r : ℝ} hr : 0 ≤ p j r := mul_nonneg (M.enonneg j) (load_nonneg _ _ _ hr)
+    calc
+      _ = ∫ r, (A : Set ℝ).indicator .. ∂logHaar := by
+          rw [integral_indicator A.measurableSet, setIntegral_const, A.logHaar_real, smul_eq_mul]
+      _ ≤ ∫ r, ∑ j, p j r ∂logHaar := by
+          apply integral_mono_ae
+          · exact (integrable_indicator_iff A.measurableSet).mpr
+              (integrableOn_const A.logHaar_lt_top.ne enorm_ne_top)
+          · exact integrable_finsetSum _ fun j _ => hp j
+          · filter_upwards [logHaar_ae_pos] with r hr
+            by_cases hr' : r ∈ (A : Set ℝ)
+            · obtain ⟨j,hj,hc⟩ := h r hr'
+              unfold G at hj
+              refine le_trans ?_ (Finset.single_le_sum (fun i _ => hn i hr) (Finset.mem_univ j))
+              simpa only [p, indicator_of_mem hr', load, ite_eq_left hj, ← div_eq_mul_inv] using
+                  (le_div_iff₀ hr).mpr hc
+            · simp_all [Finset.sum_nonneg]
+      _ = _ := by
+          simp only [integral_finsetSum _ (fun j _ => hp j), p, integral_const_mul, gain, exposure]
 end Mesh
 end OAI.NumberTheory.Beal.Segre

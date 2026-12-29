@@ -12,8 +12,7 @@ namespace OAI.NumberTheory.Beal.Degree
 open OAI.Combinatorics
 section
 open Matrix
-variable {n : ℕ}
-variable {R S : Type} [CommSemiring R] [CommSemiring S]
+variable {n : ℕ} {R S : Type} [CommSemiring R] [CommSemiring S]
 namespace Homog
 variable {d : ℕ}
 def idx (m : WeakComposition n d) : Fin n →₀ ℕ := Finsupp.equivFunOnFinite.symm m.val
@@ -42,38 +41,33 @@ private theorem expansion (m : WeakComposition n d) :
   ext k
   by_cases e : k.degree = d
   · rw [Finsupp.degree_eq_sum] at e
-    let l : WeakComposition n d := ⟨k,e⟩
-    rw [show k = idx l by ext; rfl]
+    rw [show k = idx (⟨k,e⟩) by ext; rfl]
     simp [coeff_monomial, idx_inj.eq_iff, mat]
   · have ne l : idx (d := d) (n := n) l ≠ k := by
       rintro rfl
-      exact e (by rw [Finsupp.degree_eq_sum]; exact l.property)
+      exact e (by simp [Finsupp.degree_eq_sum, l.property])
     simp [fun l => (ne l).symm, coeff_monomial, hom.coeff_eq_zero e]
 
-private theorem eval_mat (φ : R →+* S) (x : Fin n → S) (m : WeakComposition n d) :
+private theorem eval_mat (φ : R →+* S) x m :
     mon d (A.map φ *ᵥ x) m = ∑ l, φ (mat d A m l) * mon d x l := by
-  have h := congrArg (eval₂Hom φ x) (expansion d A m)
-  rw [map_sum] at h
-  simp only [eval₂Hom_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _), idx_apply] at h
-  simpa [mon, lin, Matrix.mulVec, dotProduct] using h
+  simpa [mon, lin, Matrix.mulVec, dotProduct] using congrArg (eval₂Hom φ x) <| expansion d A m
 
 theorem mat_mul : mat d (A*B) = mat d A * mat d B := by
-  ext m l
-  have e : lin (A * B) = A.map C *ᵥ lin B := by simp [lin, Matrix.map_mul]
-  rw [mat, Matrix.of_apply, e, eval_mat, coeff_sum, Matrix.mul_apply]
-  simp only [coeff_C_mul]
-  rfl
+  ext
+  simp [mat, (by simp [lin, Matrix.map_mul] : lin (A * B) = A.map C *ᵥ lin B), eval_mat, coeff_sum,
+    Matrix.mul_apply]
 
 theorem mat_map (φ : R →+* S) : (mat d A).map φ = mat d (A.map φ) := by
   ext m l
   simp [mat, ← coeff_map, mon, lin, Matrix.mulVec, dotProduct]
 
-theorem action (x : Fin n → R) : mat d A *ᵥ mon d x = mon d (A *ᵥ x) :=
-  funext fun m => (eval_mat d A (RingHom.id R) x m).symm
+theorem action x : mat d A *ᵥ mon d x = mon d (A *ᵥ x) :=
+  funext fun m => eval_mat d A (RingHom.id R) .. |>.symm
 theorem mat_diagonal (x : Fin n → R) : mat d (diagonal x) = diagonal (mon d x) := by
-  have h (m : WeakComposition n d) : mon d (lin (diagonal x)) m = monomial (idx m) (mon d x m) := by
-    rw [monomial_eq, Finsupp.prod_fintype _ _ (fun _ => pow_zero _)]
-    simp [lin, mon, diagonal_apply, Matrix.mulVec, dotProduct, apply_ite C, mul_pow,
+  have h m : mon d (lin (diagonal x)) m = monomial (idx m) (mon d x m) := by
+    simp [monomial_eq, Finsupp.prod_fintype _ _
+        (fun _ => pow_zero _), lin, mon, diagonal_apply, Matrix.mulVec, dotProduct, apply_ite C,
+        mul_pow,
       Finset.prod_mul_distrib]
   ext a b
   simp [mat, h, coeff_monomial, idx_inj.eq_iff, diagonal_apply, eq_comm]
@@ -86,8 +80,7 @@ end Homog
 /-- Matrix indices in a block. -/
 abbrev Keys {I : Type} (n : ℕ) (d : I → ℕ) := ∀ i, WeakComposition n (d i)
 
-variable {I : Type} [Fintype I] (d : I → ℕ)
-variable (G : I → GL (Fin n) R)
+variable {I : Type} [Fintype I] (d : I → ℕ) (G : I → GL (Fin n) R)
 def blockMon (x : I → Fin n → R) (m : Keys n d) : R := ∏ i, ∏ j, x i j ^ (m i).val j
 
 variable [DecidableEq I]
@@ -98,13 +91,12 @@ def rep : (I → GL (Fin n) R) →* GL (Keys n d) R :=
     map_one' := by
       ext
       simp [Matrix.one_apply, Fintype.prod_ite_zero, ← funext_iff]
-    map_mul' := by
-      intro G H
+    map_mul' := fun G H => by
       ext m l
       simp only [Pi.mul_apply, Units.val_mul, Matrix.of_apply, Homog.mat_mul,
         Matrix.mul_apply, Fintype.prod_sum, Finset.prod_mul_distrib] }
 
-theorem rep_apply (m l : Keys n d) : rep d G m l = ∏ i, Homog.mat (d i) (G i).val (m i) (l i) := rfl
+theorem rep_apply m l : rep d G m l = ∏ i, Homog.mat _ (G i).val (m i) (l i) := rfl
 theorem rep_action (x : I → Fin n → R) :
     (rep d G).val *ᵥ blockMon d x = blockMon d (fun i => (G i).val *ᵥ x i) := by
   funext m
@@ -115,8 +107,7 @@ theorem rep_action (x : I → Fin n → R) :
 end
 
 open Matrix Real
-variable {K : Type} [Field K] {v : AbsoluteValue K ℝ}
-variable {I : Type} {n : ℕ} {S : Subring K}
+variable {K : Type} [Field K] {v : AbsoluteValue K ℝ} {I : Type} {n : ℕ} {S : Subring K}
 section
 open Finset
 open scoped Classical
@@ -126,15 +117,14 @@ private def Spread (v : AbsoluteValue K ℝ) (q : ℝ) (s : Finset K) : Prop :=
   ∀ x ∈ s, q ≤ ∏ y ∈ s.erase x, v (x-y)
 private theorem Spread.union {q : ℝ} {s t : Finset K}
     (hs : Spread v q s) (ht : Spread v q t) (h : Disjoint s t)
-    (hd : ∀ x ∈ s, ∀ y ∈ t, v (x-y) = 1) : Spread v q (s ∪ t) := by
-  intro x hx
-  rw [erase_union_distrib, prod_union (h.mono (erase_subset _ _) (erase_subset _ _))]
-  rcases mem_union.mp hx with hx | hx
-  · rw [prod_eq_one (s := t.erase x) fun y hy => hd x hx y (mem_of_mem_erase hy), mul_one]
-    exact hs x hx
-  · have e (y) (hy : y ∈ s.erase x) : v (x-y) = 1 := by
-      rw [← neg_sub y, v.map_neg, hd y (mem_of_mem_erase hy) x hx]
-    simpa only [prod_eq_one e, one_mul] using ht x hx
+    (hd : ∀ x ∈ s, ∀ y ∈ t, v (x-y) = 1) : Spread v q (s ∪ t) := fun x hx => by
+      rw [erase_union_distrib, prod_union (h.mono (erase_subset _ _) (erase_subset _ _))]
+      rcases mem_union.mp hx with hx | hx
+      · rw [prod_eq_one (s := t.erase x) fun y hy => hd x hx y (mem_of_mem_erase hy), mul_one]
+        exact hs x hx
+      · have e (y) (hy : y ∈ s.erase x) : v (x-y) = 1 := by
+          rw [← neg_sub y, v.map_neg, hd y (mem_of_mem_erase hy) x hx]
+        simpa only [prod_eq_one e, one_mul] using ht x hx
 
 private theorem tighten (hs : ∀ x ∈ S, v x ≤ 1)
     {ϖ : K} (hϖ : ϖ ∈ S) (hp : 0 < v ϖ) (hl : v ϖ < 1) {d : ℕ}
@@ -143,7 +133,7 @@ private theorem tighten (hs : ∀ x ∈ S, v x ≤ 1)
     ∃ t : Finset K, #t = d+1 ∧ (∀ x ∈ t, x ∈ S) ∧ Spread v (v ϖ ^ m) t ∧
       ∀ x ∈ t, v (x-z) < 1 := by
   obtain ⟨s,hsd,hsm,hsp⟩ := hn
-  let e : K ↪ K := ⟨fun x => z + ϖ*x, fun _ _ h =>
+  let e : K ↪ K := ⟨(z + ϖ*·), fun _ _ h =>
     mul_left_cancel₀ (v.pos_iff.mp hp) (add_left_cancel h)⟩
   refine ⟨s.map e, by rw [card_map, hsd], ?_, ?_, ?_⟩
   · intro y hy
@@ -153,24 +143,32 @@ private theorem tighten (hs : ∀ x ∈ S, v x ≤ 1)
     obtain ⟨x,hx,rfl⟩ := mem_map.mp hy
     have ee t : v (e x - e t) = v ϖ * v (x - t) := by
       rw [← map_mul, mul_sub]; congr 1; exact add_sub_add_left_eq_sub ..
-    rw [← map_erase, prod_map]
-    simp_rw [ee]
-    rw [prod_mul_distrib, prod_const, card_erase_of_mem hx, hsd, Nat.add_sub_cancel]
+    simp only [← map_erase, prod_map, ee, prod_mul_distrib, prod_const, card_erase_of_mem hx, hsd,
+        Nat.add_sub_cancel]
     apply (pow_le_pow_of_le_one hp.le hl.le hm).trans
     simpa [pow_add] using mul_le_mul_of_nonneg_left (hsp x hx) (pow_nonneg hp.le _)
   · intro y hy
     obtain ⟨x,hx,rfl⟩ := mem_map.mp hy
     change v (z + ϖ*x - z) < 1
-    rw [add_sub_cancel_left, map_mul]
-    exact (mul_le_of_le_one_right hp.le (hs x (hsm x hx))).trans_lt hl
+    simpa only [add_sub_cancel_left, map_mul] using (mul_le_of_le_one_right hp.le (hs x
+        (hsm x hx))).trans_lt hl
 
-private theorem norm_one (hv : IsNonarchimedean v) {x : K} (h : v (x-1) < 1) : v x = 1 := by
+private theorem norm_one (hv : IsNonarchimedean v) {x} (h : v (x-1) < 1) : v x = 1 := by
   simpa using hv.add_eq_right_of_lt (AbsoluteValue.map_neg _)
-    (a := x-1) (b := (1 : K)) (by simpa using h)
+    (a := x-1) (b := 1) <| by simpa
 
-private theorem tree (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
-    {ϖ : K} (hϖ : ϖ ∈ S) (hp : 0 < v ϖ) (hl : v ϖ < 1) (d : ℕ) :
-    ∃ s : Finset K, #s = d+1 ∧ (∀ x ∈ s, x ∈ S) ∧ Spread v (v ϖ ^ d) s := by
+
+open Polynomial in
+private theorem extract1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
+    {a} (ha : 0 < a) (hu : ∃ ϖ ∈ S, v ϖ = exp (-a)) (d : ℕ) :
+    ∃ (s : Finset K) (w : s → K),
+      (∀ x : s, (x : K) ∈ S) ∧
+      (∀ x, v (w x) ≤ exp (a*d)) ∧
+      ∀ m ≤ d, ∑ x : s, x^m * w x = if m = d then 1 else 0 := by
+  obtain ⟨ϖ,hϖ,e⟩ := hu
+  have hp : 0 < v ϖ := e.symm ▸ exp_pos _
+  have hl : v ϖ < 1 := by simpa [e] using ha
+  obtain ⟨s,hc,hm,hsp⟩ : ∃ s : Finset K, #s = d+1 ∧ (∀ x ∈ s, x ∈ S) ∧ Spread v (v ϖ ^ d) s
   induction d using Nat.strong_induction_on with
   | ind d ih =>
     obtain rfl | hd := d.eq_zero_or_pos
@@ -187,19 +185,7 @@ private theorem tree (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     · exact fun x h => (mem_union.mp h).elim (hm₁ x) (hm₀ x)
     · intro x h y k
       rw [sub_eq_add_neg, hv.add_eq_left_of_lt (AbsoluteValue.map_neg _), hx x h]
-      rw [v.map_neg, hx x h]; exact hn₀ y k
-
-open Polynomial in
-private theorem extract1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
-    {a : ℝ} (ha : 0 < a) (hu : ∃ ϖ ∈ S, v ϖ = exp (-a)) (d : ℕ) :
-    ∃ (s : Finset K) (w : s → K),
-      (∀ x : s, (x : K) ∈ S) ∧
-      (∀ x, v (w x) ≤ exp (a*d)) ∧
-      ∀ m ≤ d, ∑ x : s, (x : K)^m * w x = if m = d then 1 else 0 := by
-  obtain ⟨ϖ,hϖ,e⟩ := hu
-  have hp : 0 < v ϖ := e.symm ▸ exp_pos _
-  have hl : v ϖ < 1 := by simpa [e] using ha
-  obtain ⟨s,hc,hm,hsp⟩ := tree hv hs hϖ hp hl d
+      simpa only [v.map_neg, hx x h] using hn₀ y k
   refine ⟨s, fun x => (∏ y ∈ s.erase x.val, (x.val - y))⁻¹, fun x => hm _ x.property, ?_, ?_⟩
   · intro x
     rw [map_inv₀, map_prod, ← one_div]
@@ -213,11 +199,12 @@ private theorem extract1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     simpa only [eval_pow, eval_X, id_eq, div_eq_mul_inv, hc, Nat.add_sub_cancel, coeff_X_pow,
       eq_comm (a := d), attach_eq_univ] using this.symm
 
+variable {R : Type} [CommRing R] (φ : K →+* R) in
 /-- Top coefficient on one variable, after an affine substitution. -/
-private lemma affine {R : Type} [CommRing R] (φ : K →+* R) {s : Finset K} {w : s → K} {d : ℕ}
-    (hw : ∀ m ≤ d, ∑ x : s, (x : K)^m * w x = if m = d then 1 else 0)
-    (P Q : R) (k : ℕ) (hk : k ≤ d) :
-    ∑ x : s, φ (w x) * (P + φ (x : K)*Q)^k = if k = d then Q^k else 0 := by
+private lemma affine {s : Finset K} {w : s → K} {d}
+    (hw : ∀ m ≤ d, ∑ x : s, x^m * w x = if m = d then 1 else 0)
+    P Q k (hk : k ≤ d) :
+    ∑ x, φ (w x) * (P + φ x*Q)^k = if k = d then Q^k else 0 := by
   simp_rw [add_comm P, add_pow, mul_sum]
   rw [sum_comm]
   have aux (i : ℕ) (hi : i ∈ range (k+1)) :
@@ -234,42 +221,42 @@ private lemma affine {R : Type} [CommRing R] (φ : K →+* R) {s : Finset K} {w 
 
 /-- Extract a chosen top multi-index, including constant terms in the factors. -/
 private lemma extract (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
-    {a : ℝ} (ha : 0 < a) (hu : ∃ ϖ ∈ S, v ϖ = exp (-a)) {d : ℕ} (m : WeakComposition n d) :
+    {a} (ha : 0 < a) (hu : ∃ ϖ ∈ S, v ϖ = exp (-a)) {d} (m : WeakComposition n d) :
     ∃ (s : Fin n → Finset K) (w : (∀ i, s i) → K),
       (∀ (x : ∀ i, s i) i, (x i : K) ∈ S) ∧ (∀ x, v (w x) ≤ exp (a*d)) ∧
-      ∀ {R : Type} [CommRing R] (φ : K →+* R) (P : Fin n → R) (Q : R) (l : WeakComposition n d),
-        ∑ x : ∀ i, s i, φ (w x) * (∏ i, (P i + φ (x i : K)*Q)^(l.val i)) =
+      ∀ {R : Type} [CommRing R] (φ : K →+* R) (P : Fin n → R) Q l,
+        ∑ x, φ (w x) * ∏ i, (P i + φ (x i)*Q)^ l.val i =
           if l = m then Q^d else 0 := by
-  choose s w hx hw he using fun i => extract1 hv hs ha hu (m.val i)
-  refine ⟨s, fun x => ∏ i, w i (x i), fun x i => hx i _, fun x => ?_, ?_⟩
-  · rw [map_prod, ← WeakComposition.sum_val m, mul_sum, exp_sum]
-    exact prod_le_prod₀ (fun _ _ => v.nonneg _) (fun _ _ => hw _ _)
+  choose s w hx hw he using fun i => extract1 hv hs ha hu _
+  use s, fun x => ∏ i, w i (x i), fun x i => hx ..
+  constructor
+  intro
+  simpa only [map_prod, ← WeakComposition.sum_val m, mul_sum, exp_sum] using prod_le_prod₀
+      (fun _ _ => v.nonneg _) fun _ _ => hw ..
   intro R _ φ P Q l
-  simp_rw [map_prod, ← prod_mul_distrib]
-  rw [← Fintype.prod_sum (fun i (x : s i) => φ (w i x) * (P i + φ (x : K)*Q)^(l.val i))]
+  simp only [map_prod, ← prod_mul_distrib, ← Fintype.prod_sum fun i x => φ (w i x) * (P i
+      + φ x*Q)^ l.val i]
   split
-  · subst l
-    simp_rw [affine φ (he _) _ _ _ le_rfl, ite_true, prod_pow_eq_pow_sum, m.property]
-  · rename_i h
-    obtain ⟨i,hi⟩ : ∃ i, l.val i < m.val i := by
-      by_contra! hh
-      exact h (Subtype.ext (le_antisymm
-        (fun i => ((sum_eq_sum_iff_of_le (fun i _ => hh i)).mp (m.2.trans l.2.symm)
-          i (mem_univ i)).ge) hh))
-    exact prod_eq_zero (mem_univ i) ((affine φ (he i) _ _ _ hi.le).trans (ite_eq_right hi.ne))
+  subst l
+  simp_rw [affine φ (he _) _ _ _ le_rfl, ite_true, prod_pow_eq_pow_sum, m.property]
+  rename_i h
+  obtain ⟨i,hi⟩ : ∃ i, l.val i < m.val i
+  by_contra! hh
+  exact h <| Subtype.ext <| le_antisymm
+    (fun i => ((sum_eq_sum_iff_of_le fun i _ => hh i).mp (m.2.trans l.2.symm)
+      i <| mem_univ i).ge) hh
+  exact prod_eq_zero (mem_univ i) <| (affine φ (he i) _ _ _ hi.le).trans <| ite_eq_right hi.ne
 
 /-! ## The multinomial loss -/
 
 variable {p : ℕ}
 private theorem av_eq_one_of_coprime (hv : IsNonarchimedean v) (hp : v p < 1)
     {m : ℕ} (h : p.Coprime m) : v m = 1 := by
-  apply (hv.apply_natCast_le_one (map_zero_le v 1) (map_one v)).eq_or_lt.resolve_right
-  intro hm
+  refine (hv.apply_natCast_le_one (map_zero_le v 1) (map_one v)).eq_or_lt.resolve_right fun hm => ?_
   obtain ⟨x,y,e⟩ := h.isCoprime
   have e' : (x:K) * p + y * m = 1 := by simpa using congrArg (Int.cast (R := K)) e
   have small (a : ℤ) {b : K} (hb : v b < 1) : v ((a:K)*b) < 1 := by
-    rw [map_mul]
-    exact (mul_le_of_le_one_left (v.nonneg _)
+    simpa only [map_mul] using (mul_le_of_le_one_left (v.nonneg _)
       (hv.apply_intCast_le_one (map_zero_le v 1) (map_one v) v.map_neg)).trans_lt hb
   have := (hv _ _).trans_lt (max_lt (small x hp) (small y hm))
   simp [e'] at this
@@ -285,34 +272,31 @@ private theorem av_nat (hv : IsNonarchimedean v) (hp : p.Prime) (hl : v p < 1)
 
 private def defect (p m : ℕ) : ℝ := (m:ℝ) / (p-1) - multiplicity p m.factorial
 private theorem defect_nonneg (hp : p.Prime) (m : ℕ) : 0 ≤ defect p m := by
-  have : Fact p.Prime := ⟨hp⟩
-  have h : (1:ℝ) < p := by exact_mod_cast hp.one_lt
-  rw [defect, sub_nonneg, le_div_iff₀' (sub_pos.mpr h), ← Nat.cast_one (R := ℝ),
+  rw [defect, sub_nonneg, le_div_iff₀' (sub_pos.mpr (by exact_mod_cast hp.one_lt)), ← Nat.cast_one
+      (R := ℝ),
     ← Nat.cast_sub hp.one_lt.le]
   exact_mod_cast (hp.sub_one_mul_multiplicity_factorial (n := m)).trans_le (Nat.sub_le ..)
 
-private theorem defect_step (hp : p.Prime) (m : ℕ) : defect p m ≤ defect p (m/p) + 1 := by
-  have : Fact p.Prime := ⟨hp⟩
-  have h : (1:ℝ) < p := by exact_mod_cast hp.one_lt
-  have hm : (m:ℝ) + 1 ≤ (p:ℝ) * ((m/p:ℕ) + 1 : ℝ) := by
-    exact_mod_cast (show m + 1 ≤ p * (m/p+1) from
-      (Nat.div_lt_iff_lt_mul hp.pos).mp (Nat.lt_succ_self _) |>.trans_eq (Nat.mul_comm ..))
-  rw [defect, ← padicValNat_mul_div_factorial, padicValNat_factorial_mul, Nat.cast_add, defect]
-  have := sub_pos.mpr h
-  field_simp
-  linarith
 
-private theorem defect_le_nat (hp : p.Prime) (m s : ℕ) : defect p m ≤ s + (m:ℝ)/(s+1) := by
+private theorem defect_le_nat (hp : p.Prime) (m s : ℕ) : defect p m ≤ s + m/(s+1) := by
   have h : (2:ℝ) ≤ p := by exact_mod_cast hp.two_le
   induction s generalizing m with
   | zero =>
     simpa only [Nat.cast_zero, zero_add, div_one] using
-      (show defect p m ≤ m from
+      (show defect .. ≤ m from
         (sub_le_self _ (by positivity)).trans (div_le_self (by positivity) (by linarith)))
   | succ s ih =>
     have hm : ((m/p:ℕ):ℝ)*2 ≤ m := by
       exact_mod_cast (Nat.mul_le_mul_left (m/p) hp.two_le).trans (Nat.div_mul_le_self m p)
-    refine (defect_step hp m).trans ((add_le_add_left (ih (m/p)) 1).trans ?_)
+    refine (show defect p m ≤ defect p (m/p) + 1 from by
+      have : Fact p.Prime := ⟨hp⟩
+      have h : (1:ℝ) < p := by exact_mod_cast hp.one_lt
+      have hm : (m:ℝ) + 1 ≤ (p:ℝ) * ((m/p:ℕ) + 1 : ℝ) := by
+        exact_mod_cast (show m + 1 ≤ p * (m/p+1) from
+          (Nat.div_lt_iff_lt_mul hp.pos).mp (Nat.lt_succ_self _) |>.trans_eq (Nat.mul_comm ..))
+      rw [defect, ← padicValNat_mul_div_factorial, padicValNat_factorial_mul, Nat.cast_add, defect]
+      field_simp
+      linarith).trans ((add_le_add_left (ih (m/p)) 1).trans ?_)
     rw [Nat.cast_succ, add_right_comm, add_le_add_iff_left,
       div_le_div_iff₀ (by positivity) (by positivity)]
     refine le_trans ?_ (mul_le_mul_of_nonneg_right hm (by positivity))
@@ -324,51 +308,49 @@ private theorem defect_le (hp : p.Prime) (m : ℕ) {t : ℝ} (ht : 0 < t) : defe
   (defect_le_nat hp m ⌊t⌋₊).trans (add_le_add (Nat.floor_le ht.le)
     (div_le_div_of_nonneg_left (by positivity) ht (Nat.lt_floor_add_one t).le))
 
-private theorem vp_multinomial_le (hp : p.Prime) {ι : Type} (s : Finset ι) (f : ι → ℕ)
+private theorem vp_multinomial_le (hp : p.Prime) {ι : Type} s (f : ι → ℕ)
     {t : ℝ} (ht : 0 < t) :
     (multiplicity p (Nat.multinomial s f):ℝ) ≤ #s * t + (∑ i ∈ s, (f i:ℝ))/t := by
-  have e := congrArg (fun n => n.factorization p) (Nat.multinomial_spec s f)
-  have hne (i) (_ : i ∈ s) := Nat.factorial_ne_zero (f i)
+  have e := congrArg (fun n => n.factorization p) <| Nat.multinomial_spec s f
+  have hne i (_ : i ∈ s) := Nat.factorial_ne_zero <| f i
   rw [Nat.factorization_mul (prod_ne_zero_iff.mpr hne) (Nat.multinomial_pos ..).ne',
     Finsupp.add_apply, Nat.factorization_prod_apply hne] at e
-  simp only [Nat.factorization_def _ hp] at e
+  simp [Nat.factorization_def _ hp] at e
   have e' := congrArg (Nat.cast (R := ℝ)) e
   push_cast at e'
   calc
-    _ ≤ ∑ i ∈ s, defect p (f i) := by
-      simp only [defect, sum_sub_distrib, ← sum_div]
-      have := defect_nonneg hp (∑ i ∈ s, f i)
+    _ ≤ ∑ i ∈ s, defect p _ := by
+      simp [defect, sum_sub_distrib, ← sum_div]
+      have := defect_nonneg hp <| ∑ i ∈ s, f i
       rw [defect, Nat.cast_sum] at this
-      linarith only [this, e']
+      linarith
     _ ≤ _ := by
-      simpa [sum_add_distrib, ← sum_div]
-        using sum_le_sum (s := s) (fun i _ => defect_le hp (f i) ht)
+      simpa [sum_add_distrib, sum_div]
+        using sum_le_sum fun i _ => defect_le hp _ ht
 
 private theorem av_multinomial [CharZero K] (hv : IsNonarchimedean v) (hp : p.Prime) (hl : v p < 1)
-    {ι : Type} (s : Finset ι) (f : ι → ℕ) {t : ℝ} (ht : 0 < t) :
+    {ι : Type} s (f : ι → ℕ) {t} (ht : 0 < t) :
     exp ((#s * t + (∑ i ∈ s, (f i:ℝ))/t) * log (v p)) ≤ v (Nat.multinomial s f) := by
-  have hvp := v.pos (Nat.cast_ne_zero.mpr hp.ne_zero)
+  have hvp := v.pos <| Nat.cast_ne_zero.mpr hp.ne_zero
   rw [av_nat hv hp hl (Nat.multinomial_pos ..).ne']
-  have := mul_le_mul_of_nonpos_right (vp_multinomial_le hp s f ht) (log_nonpos hvp.le hl.le)
-  simpa only [exp_nat_mul, exp_log hvp] using exp_le_exp.mpr this
+  simpa [exp_nat_mul, exp_log hvp] using exp_le_exp.mpr <| mul_le_mul_of_nonpos_right
+    (vp_multinomial_le hp s f ht) <| log_nonpos hvp.le hl.le
 end
 
 /-- Tuples of isometries with entries in the stage ring. -/
 def Mixes (v : AbsoluteValue K ℝ) (S : Subring K) (G : I → GL (Fin n) K) : Prop :=
   ∀ i, Iso v (G i) ∧ ∀ a b, G i a b ∈ S
-abbrev Mixers (v : AbsoluteValue K ℝ) (S : Subring K) (I : Type) (n : ℕ) :=
-  {G : I → GL (Fin n) K // Mixes v S G}
-private theorem mat_mem (A : Matrix (Fin n) (Fin n) K) (ha : ∀ a b, A a b ∈ S)
-    (d : ℕ) (a b : WeakComposition n d) : Homog.mat d A a b ∈ S := by
-  let B : Matrix (Fin n) (Fin n) S := of fun i j => ⟨A i j, ha i j⟩
-  change Homog.mat d (B.map S.subtype) a b ∈ S
-  rw [← Homog.mat_map, Matrix.map_apply]
-  exact (Homog.mat d B a b).property
+abbrev Mixers v S I n := {G : I → GL (Fin n) K // Mixes v S G}
+private theorem mat_mem A (ha : ∀ a b, A a b ∈ S)
+    d (a b : WeakComposition n d) : Homog.mat d A a b ∈ S := by
+  let B : Matrix _ _ S := of fun i j => ⟨_, ha i j⟩
+  change Homog.mat d (B.map S.subtype) .. ∈ S
+  rw [← Homog.mat_map]
+  exact Homog.mat d B .. |>.property
 
 theorem rep_iso [Fintype I] [DecidableEq I] (O : Subring K) (ho : ∀ x, x ∈ O ↔ v x ≤ 1)
     (d : I → ℕ) (G : I → GL (Fin n) K) (hg : ∀ i, Iso v (G i)) : Iso v (rep d G) := by
-  have h (H : I → GL (Fin n) K) (hh : ∀ i, Size v (H i) 1) : Size v (rep d H) 1 := by
-    intro a b
+  have h (H : I → GL (Fin n) K) (hh : ∀ i, Size v (H i) 1) : Size v (rep d H) 1 := fun a b => by
     rw [← ho, rep_apply]
     exact O.prod_mem (fun i _ => mat_mem _ (fun p q => (ho _).mpr (hh i p q)) _ _ _)
   exact ⟨h G (fun i => (hg i).1), h _ (fun i => (hg i).2)⟩
@@ -377,19 +359,7 @@ theorem rep_iso [Fintype I] [DecidableEq I] (O : Subring K) (ho : ∀ x, x ∈ O
 
 section
 open Finset MvPolynomial
-private theorem isometry (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
-    {ϖ : K} (hπ : ϖ ∈ S) (hp : v ϖ < 1) {x y : Fin n → K} (hx : ∀ i, x i ∈ S) (hy : ∀ i, y i ∈ S) :
-    ∃ U : GL (Fin n) K, Iso v U ∧ (∀ i j, U i j ∈ S) ∧ U.val = 1 + vecMulVec x (ϖ • y) := by
-  obtain ⟨U,hi,he⟩ := iso_rank_one hv x (ϖ • y) (fun i => hs _ (hx i))
-    (fun i => hs _ (mul_mem hπ (hy i))) (by
-      rw [smul_dotProduct, smul_eq_mul]
-      apply norm_one hv
-      rw [add_sub_cancel_left, map_mul]
-      exact (mul_le_of_le_one_right (v.nonneg _) (hs _ (S.sum_mem
-        (fun i _ => S.mul_mem (hy i) (hx i))))).trans_lt hp)
-  refine ⟨U, hi, fun i j => ?_, he⟩
-  rw [he, Matrix.add_apply, Matrix.one_apply, vecMulVec_apply]
-  exact add_mem (by split <;> simp) (mul_mem (hx i) (mul_mem hπ (hy j)))
+
 
 private lemma rank1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     {a : ℝ} (ha : 0 < a) {ϖ : K} (hπ : ϖ ∈ S) (hp : v ϖ = exp (-a))
@@ -403,7 +373,18 @@ private lemma rank1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
   let Y := ∀ j, u j
   let Xs := ∀ j, s j
   have h0 : v ϖ < 1 := by simpa [hp] using ha
-  choose G hI hS he using fun y x => isometry hv hs hπ h0 (hx x) (hy y)
+  choose G hI hS he using fun y x => (by
+    obtain ⟨U,hi,he⟩ := iso_rank_one hv _ (ϖ • _) (fun i => hs _ <| (hx x) i)
+      (fun i => hs _ <| mul_mem hπ <| (hy y) i) <| by
+        apply norm_one hv
+        simp
+        exact (mul_le_of_le_one_right (v.nonneg _) <| hs _ <| S.sum_mem
+          fun i _ => S.mul_mem ((hy y) i) <| (hx x) i).trans_lt h0
+    refine ⟨U, hi, fun i j => ?_, he⟩
+    rw [he, Matrix.add_apply, Matrix.one_apply]
+    apply add_mem _ <| mul_mem ((hx x) i) <| mul_mem hπ <| (hy y) j
+    split <;> simp : ∃ U : GL (Fin n) K, Iso v U ∧ (∀ i j, U i j ∈ S) ∧ U.val = 1 + vecMulVec _
+        (ϖ • _))
   refine ⟨Y × Xs, inferInstance, fun z => b z.1 * w z.2, fun z => G z.1 z.2,
     fun z => ⟨hI .., hS _ _⟩, ?_, fun i j => ?_⟩
   · intro z
@@ -417,8 +398,8 @@ private lemma rank1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
   have xsum (y : Y) :=
     congrArg (fun p : MvPolynomial (Fin n) K => p.coeff (Homog.idx j)) (ex C X (Q y) i)
   simp only [coeff_sum, coeff_C_mul] at xsum
-  rw [Fintype.sum_prod_type]
-  simp_rw [Homog.mat, Matrix.of_apply, Homog.mon, lin, mul_assoc (b _) (w _), ← Finset.mul_sum]
+  simp only [Fintype.sum_prod_type, Homog.mat, Matrix.of_apply, Homog.mon, lin, mul_assoc (b _)
+      (w _), ← Finset.mul_sum]
   trans ∑ y : Y, b y * (if i = m then Q y ^ d else 0).coeff (Homog.idx j)
   · exact sum_congr rfl fun y _ => congrArg (b y * ·) (xsum y)
   by_cases h : i = m
@@ -426,7 +407,7 @@ private lemma rank1 (hv : IsNonarchimedean v) (hs : ∀ x ∈ S, v x ≤ 1)
     have ysum := ey (RingHom.id K) 0 1 j
     simp only [RingHom.id_apply, Pi.zero_apply, zero_add, mul_one, one_pow] at ysum
     have hsum : (Homog.idx j).sum (fun _ m => m) = d := by
-      rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]; exact j.property
+      simp [Finsupp.sum_fintype, j.property]
     simp only [ite_true, Q, mul_pow, ← map_pow, coeff_C_mul,
       coeff_linearCombination_X_pow_of_fintype,
       hsum, Finsupp.prod_fintype _ _ (fun _ => pow_zero _),
@@ -481,7 +462,7 @@ theorem rep_span [Fintype I] [DecidableEq I] [CharZero K]
   rw [map_mul, map_prod] at bound
   rw [show (∑ i, (3*a*d i - (n*t + d i/t)*log (v p))) = ∑ i, 2*a*d i - ∑ i, g i by
     rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun i _ => by unfold g; ring,
+    exact Finset.sum_congr rfl fun i _ => by ring,
     ← add_sub_assoc, exp_sub, le_div_iff₀ (exp_pos _), exp_sum]
   exact le_trans (mul_le_mul_of_nonneg_left (Finset.prod_le_prod₀ (fun _ _ => (exp_pos _).le)
     (fun _ _ => hg _)) (v.nonneg _)) bound

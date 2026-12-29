@@ -87,8 +87,8 @@ lemma th_eq (x : ℝ) : th x = θ (exp x) := by
       ((Nat.le_floor_iff (exp_pos _).le).mp (Finset.mem_Ioc.mp h).2)), rfl⟩
 
 public lemma th_mono : Monotone th :=
-  fun _ _ h => by rw [th_eq, th_eq]; exact theta_mono (exp_le_exp.mpr h)
-public theorem pnt : ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop, |th x - exp x| ≤ exp (x - c * √x) := by
+  fun _ _ h => by simpa only [th_eq, th_eq] using theta_mono (exp_le_exp.mpr h)
+public theorem pnt : ∃ c, 0 < c ∧ ∀ᶠ x in atTop, |th x - exp x| ≤ exp (x - c * √x) := by
   have hc : (0:ℝ) < 1/10^6 := by norm_num
   refine ⟨_, hc, ?_⟩
   filter_upwards [(tendsto_sqrt_atTop.const_mul_atTop hc).eventually eventually_large,

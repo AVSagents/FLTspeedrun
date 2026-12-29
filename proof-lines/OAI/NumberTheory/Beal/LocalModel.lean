@@ -16,11 +16,11 @@ def U (B : Type) : Ultrafilter (ι B) := (Ultrafilter.of atTop : Ultrafilter (�
 
 variable {B : Type}
 def prec (i : ι B) : ℕ := i.1 + 1
-theorem prec_pos (i : ι B) : 0 < prec i := Nat.succ_pos _
-theorem eventually_ge_mem (k : ℕ) (s : Finset (ℕ → B)) : ∀ᶠ i in U B, k ≤ prec i ∧ s ⊆ i.2 := by
-  filter_upwards [show ∀ᶠ (i : ι B) in U B, (k, s) ≤ (i : ℕ × Finset (ℕ → B)) from
-    Ultrafilter.of_le (atTop : Filter (ℕ × Finset (ℕ → B))) (eventually_ge_atTop (k, s))] with i hi
-  exact ⟨le_trans hi.1 (Nat.le_add_right ..), hi.2⟩
+
+theorem eventually_ge_mem k (s : Finset <| ℕ → B) : ∀ᶠ i in U B, k ≤ prec i ∧ s ⊆ i.2 := by
+  filter_upwards [Ultrafilter.of_le (atTop : Filter <| ℕ × Finset _) <| eventually_ge_atTop (k, s)]
+    with i hi
+  use le_trans hi.1 <| Nat.le_add_right .., hi.2
 
 theorem tendsto_prec : Tendsto prec (U B).toFilter atTop :=
   tendsto_atTop.2 fun k => (eventually_ge_mem k ∅).mono fun _ hi => hi.1
@@ -61,27 +61,26 @@ theorem mem_O_of_isIntegral (hx : IsIntegral ℤ x) : x ∈ L.O :=
 theorem av_le_one (hx : x ∈ L.O) : L.av x ≤ 1 := L.mem_int.mp (L.O_le_int hx)
 theorem av_le_one_of_mem (hx : x ∈ L.S i) : L.av x ≤ 1 := L.av_le_one (L.S_le_O i hx)
 theorem eventually_mem_S (hx : x ∈ L.O) : ∀ᶠ i in U B, x ∈ L.S i :=
-  L.eventually_mem_S_seq (fun _ => x) fun _ => hx
+  L.eventually_mem_S_seq _ fun _ => hx
 theorem av_p_pos : 0 < L.av p.val := L.av.pos (Nat.cast_ne_zero.mpr p.property.ne_zero)
 def threshold (i : ι B) : ℝ := L.av p.val ^ prec i
 theorem threshold_pos (i : ι B) : 0 < L.threshold i := pow_pos L.av_p_pos _
 theorem threshold_lt (i : ι B) : L.threshold i < 1 :=
-  pow_lt_one₀ (L.av.nonneg _) L.av_p_lt (prec_pos i).ne'
+  pow_lt_one₀ (L.av.nonneg _) L.av_p_lt (Nat.succ_pos _).ne'
 
 open scoped Topology in
 theorem tendsto_threshold : Tendsto L.threshold (U B) (𝓝 0) :=
   (tendsto_pow_atTop_nhds_zero_of_lt_one L.av_p_pos.le L.av_p_lt).comp tendsto_prec
-theorem π_eq_iff {x y : L.S i} : L.π i x = L.π i y ↔ L.av ((x : B) - y) ≤ L.threshold i := by
+theorem π_eq_iff {x y} : L.π i x = L.π i y ↔ L.av (x - y) ≤ L.threshold i := by
   rw [← sub_eq_zero, ← map_sub]
-  exact L.π_eq_zero (x - y)
+  exact L.π_eq_zero _
 
 instance (i : ι B) : Nontrivial (L.R i) :=
   nontrivial_of_ne (L.π i 1) 0 fun h =>
     (L.threshold_lt i).not_ge (by simpa [threshold] using (L.π_eq_zero _).mp h)
 
 /-- Reduction of general elements, outside `S` dummy. -/
-def red (i : ι B) (x : B) : L.R i :=
-  if h : x ∈ L.S i then L.π i ⟨x, h⟩ else 0
+def red i (x : B) := if h : x ∈ L.S i then L.π i ⟨x, h⟩ else 0
 theorem red_of_mem (hx : x ∈ L.S i) : L.red i x = L.π i ⟨x, hx⟩ := dite_eq_left hx
 @[simp] theorem red_coe (x : L.S i) : L.red i x = L.π i x := L.red_of_mem x.property
 theorem red_eq_iff (hx : x ∈ L.S i) (hy : y ∈ L.S i) :
@@ -92,30 +91,33 @@ theorem red_eq_iff (hx : x ∈ L.S i) (hy : y ∈ L.S i) :
   (L.red_of_mem (L.S i).zero_mem).trans (map_zero (L.π i))
 @[simp] theorem red_one (i : ι B) : L.red i 1 = 1 :=
   (L.red_of_mem (L.S i).one_mem).trans (map_one (L.π i))
-theorem red_add (hx : x ∈ L.S i) (hy : y ∈ L.S i) : L.red i (x + y) = L.red i x + L.red i y := by
+section
+variable (hx : x ∈ L.S i) (hy : y ∈ L.S i)
+include hx hy
+theorem red_add : L.red i (x + y) = L.red i x + L.red i y := by
   rw [L.red_of_mem ((L.S i).add_mem hx hy), L.red_of_mem hx, L.red_of_mem hy]
   exact map_add (L.π i) ⟨x, hx⟩ ⟨y, hy⟩
 
-theorem red_mul (hx : x ∈ L.S i) (hy : y ∈ L.S i) : L.red i (x * y) = L.red i x * L.red i y := by
+theorem red_mul : L.red i (x * y) = L.red i x * L.red i y := by
   rw [L.red_of_mem ((L.S i).mul_mem hx hy), L.red_of_mem hx, L.red_of_mem hy]
   exact map_mul (L.π i) ⟨x, hx⟩ ⟨y, hy⟩
 
-theorem red_sub (hx : x ∈ L.S i) (hy : y ∈ L.S i) : L.red i (x - y) = L.red i x - L.red i y := by
+theorem red_sub : L.red i (x - y) = L.red i x - L.red i y := by
   rw [L.red_of_mem ((L.S i).sub_mem hx hy), L.red_of_mem hx, L.red_of_mem hy]
   exact map_sub (L.π i) ⟨x, hx⟩ ⟨y, hy⟩
+end
 
-theorem red_pow (hx : x ∈ L.S i) (n : ℕ) : L.red i (x ^ n) = L.red i x ^ n := by
-  rw [L.red_of_mem ((L.S i).pow_mem hx _), L.red_of_mem hx]
+theorem red_pow (hx : x ∈ L.S i) n : L.red i (x ^ n) = L.red i x ^ n := by
+  rw [L.red_of_mem _, L.red_of_mem hx]
   exact map_pow (L.π i) ⟨x, hx⟩ n
 
-@[simp] theorem red_natCast (i : ι B) (n : ℕ) : L.red i (n : B) = n := by
-  simpa using (L.red_coe (n : L.S i)).trans (map_natCast (L.π i) n)
+@[simp] theorem red_natCast i (n : ℕ) : L.red i n = n := by
+  simpa using L.red_coe _ |>.trans <| map_natCast ..
 
-theorem lift_aux (i : ι B) (x : L.R i) : ∃ y ∈ L.S i, L.red i y = x ∧ (x = 0 → y = 0) := by
+theorem lift_aux i x : ∃ y ∈ L.S i, L.red i y = x ∧ (x = 0 → y = 0) := by
   by_cases hx : x = 0
-  · exact ⟨0, (L.S i).zero_mem, (L.red_zero _).trans hx.symm, fun _ => rfl⟩
-  obtain ⟨y, hy⟩ := L.π_surj i x
-  exact ⟨y, y.property, (L.red_coe y).trans hy, fun h => (hx h).elim⟩
+  use 0, L.S i |>.zero_mem, L.red_zero _ |>.trans hx.symm, Function.const _ rfl
+  exact (L.π_surj ..).elim fun y hy => by use y, y.property, L.red_coe y |>.trans hy, (hx · |>.elim)
 
 /-- Chosen lift to the lab integers. -/
 def lift (i : ι B) (x : L.R i) : B := (L.lift_aux i x).choose

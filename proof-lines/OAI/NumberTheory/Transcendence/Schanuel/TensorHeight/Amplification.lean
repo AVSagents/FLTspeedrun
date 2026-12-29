@@ -22,11 +22,8 @@ private lemma bond_sparse [NumberField K] [Places K] (r : Raw K S)
     (ind : ∀ x, r.val x = 0 ∨ r.val x = 1) {n : ℕ} (sp : (Function.support r.val).ncard ≤ 2 ^ n)
     {I : Type*} (P : WeightedPrices K S I) : PowerBound P r.obj n (fun i => P.price i r.obj) := by
   let := Fintype.ofFinite r.X
-  have solid : IntegralEntries r.val := by
-    intro x
-    rcases ind x with h | h
-    · rw [h]; exact isIntegral_zero
-    · rw [h]; exact isIntegral_one
+  have solid : IntegralEntries r.val := fun x => by
+    grind [isIntegral_zero, isIntegral_one]
   refine PowerBound.of_fits (L:=r.lay) solid fun t => ?_
   cases t with
   | inl w =>
@@ -48,21 +45,18 @@ private lemma bond_sparse [NumberField K] [Places K] (r : Raw K S)
         rw [Finset.sum_const, nsmul_eq_mul, mul_one, Real.rpow_natCast]
         exact_mod_cast sp
       _ ≤ _ := by
-        rw [sq]
-        exact le_mul_of_one_le_right (by positivity)
-          (Real.one_le_rpow (by norm_num) (Nat.cast_nonneg _))
+        grind [sq, le_mul_of_one_le_right, Real.one_le_rpow, Nat.cast_nonneg]
 
 private def grid (d : Device K S B) (z : Obj K S) : Obj K (B ⊕ d.X) :=
   d.scaffold.obj * ∏ i, d.place i z
 private lemma placed {d : Device K S B} {z : Obj K S} (hz : z ≠ 0) (i) :
     d.place i z ≠ 0 := by simpa [Device.place] using hz
-private lemma grid_live (d : Device K S B) {z : Obj K S} (hz : z ≠ 0) : grid d z ≠ 0 :=
-  mul_ne_zero d.live (Finset.prod_ne_zero_iff.mpr fun i _ => placed hz i)
-private lemma grid_price (d : Device K S B) {z : Obj K S} (hz : z ≠ 0) (q : Price K (B ⊕ d.X)) :
+private lemma grid_live (d : Device K S B) {z} (hz : z ≠ 0) : grid d z ≠ 0 :=
+  mul_ne_zero d.live <| Finset.prod_ne_zero_iff.mpr fun i _ => placed hz i
+private lemma grid_price d {z : Obj K S} (hz : z ≠ 0) (q : Price K <| B ⊕ d.X) :
     q (grid d z) = q d.scaffold.obj + ∑ i, q (d.place i z) := by
-  have live := grid_live d hz
-  unfold grid at *
-  rw [q.mul d.live (right_ne_zero_of_mul live), q.prod _ _ (fun i _ => placed hz i)]
+  simp only [grid, q.mul d.live <| right_ne_zero_of_mul
+      <| grid_live d hz, q.prod _ _ fun i _ => placed hz i]
 
 section Square
 variable {H : Price K Plane} {w : Outline H} {s : S → Plane}
@@ -96,64 +90,65 @@ Its pullback is tested on scaffold and placements.
 The scale and error here are already in the units needed
 for the tile discount lemma. -/
 private lemma upper (h : Good w s z L d)
-    [Finite B] (f : w.B → B) (p : Price K B)
-    (off : BoundaryBound w.U (w.β + H.pull s z) w.C D C Y (p.pull f)) :
-    ∃ (q' : Price K (B ⊕ d.X)) (scale : ℝ) (err : d.Tile → ℝ),
+    [Finite B] f p
+    (off : BoundaryBound w.U (w.β + H.pull s z) w.C D C Y <| p.pull f) :
+    ∃ (q' : Price K <| B ⊕ d.X) (scale : ℝ) (err : d.Tile → ℝ),
       q'.pull Sum.inl = p ∧ 0 ≤ scale ∧
-      let q := q'.pull (Sum.map f id)
+      let q := q'.pull <| Sum.map f id
       (∀ i, ∀ x ∈ L, q (d.place i x) ≤ scale * H.pull s x + err i) ∧
       q d.scaffold.obj +
         ∑ i, (scale * (H.pull s z - 20) + 2 * err i) ≤
           d.J * ((p.pull f).pay Y - (p.pull f).pay C) := by
-  have jp : (0:ℝ) ≤ d.J := Nat.cast_nonneg _
   rcases off with ⟨t, ht, mem, _, yield⟩ | ⟨_, yield⟩
-  · obtain ⟨q', ext, sp, e, _, he, low⟩ := h.upper f (p.scale t ht.le) mem
-    let q := q'.pull (Sum.map f id)
-    refine ⟨q'.scale t⁻¹ (by positivity), t⁻¹ * (d.N:ℝ)⁻¹,
-      (fun i => t⁻¹ * (d.N:ℝ)⁻¹ * e i), ?_, by positivity, ?_⟩
-    · change (q'.pull Sum.inl).scale t⁻¹ (by positivity) = p
-      rw [ext]
-      ext
-      rw [Price.scale_apply, Price.scale_apply, inv_mul_cancel_left₀ ht.ne']
-    dsimp only
-    constructor
-    · intro i x hx
-      change t⁻¹ * q (d.place i x) ≤ _
-      rw [← mul_add, mul_assoc]
-      exact mul_le_mul_of_nonneg_left
-        ((le_inv_mul_iff₀ (by exact_mod_cast d.Npos)).mpr (low i x hx))
-        (by positivity)
-    · change t⁻¹ * q d.scaffold.obj + _ ≤ _
-      apply (mul_le_mul_iff_right₀ ht).mp
-      rw [mul_add, mul_inv_cancel_left₀ ht.ne']
-      refine (add_le_add sp (rates d.card d.Npos ht he _)).trans ?_
-      rw [← mul_add, mul_left_comm t]
-      exact mul_le_mul_of_nonneg_left (by linarith only [yield]) jp
-  · obtain ⟨q', ext, sp, low⟩ := h.rough f p
-    refine ⟨q', 0, (fun _ => 0), ext, le_rfl, ?_⟩
-    dsimp only
-    refine ⟨fun i x _ => by rw [low, zero_mul, add_zero], ?_⟩
-    simp only [zero_mul, mul_zero, add_zero, Finset.sum_const_zero]
-    rw [Price.width_pull, Function.comp_id] at yield
-    nlinarith
+  obtain ⟨q', ext, sp, e, _, he, low⟩ := h.upper f (p.scale t ht.le) mem
+  refine ⟨q'.scale t⁻¹ <| by positivity, t⁻¹ * (d.N:ℝ)⁻¹,
+    fun i => t⁻¹ * (d.N:ℝ)⁻¹ * e i, ?_, by positivity, ?_⟩
+  change (q'.pull Sum.inl).scale _ (by positivity) = p
+  ext
+  grind [Price.scale_apply, inv_mul_cancel_left₀]
+  constructor
+  intro i x hx
+  rw [← mul_add, mul_assoc]
+  apply mul_le_mul_of_nonneg_left <| (le_inv_mul_iff₀ <| by exact_mod_cast d.Npos).mpr <| low i x hx
+  positivity
+  change t⁻¹ * (q'.pull <| Sum.map f id) d.scaffold.obj + _ ≤ _
+  apply (mul_le_mul_iff_right₀ ht).mp
+  rw [mul_add, mul_inv_cancel_left₀ ht.ne']
+  apply (add_le_add sp <| rates d.card d.Npos ht he _).trans
+  nlinarith
+  obtain ⟨q', ext, sp, low⟩ := h.rough f p
+  use q', 0, fun _ => 0, ext, le_rfl
+  constructor
+  grind
+  simp only [zero_mul, mul_zero, add_zero, Finset.sum_const_zero]
+  rw [Price.width_pull, Function.comp_id] at yield
+  nlinarith
 end Square
 
-variable [NumberField K] [Places K]
-variable {H : Price K Plane} {w : Outline H} {s : S → Plane}
-  {D C Y : Menu K w.B}
+variable [NumberField K] [Places K] {H : Price K Plane}
+variable {w : Outline H} {s : S → Plane} {D C Y : Menu K w.B}
 
-private lemma grid_finance (sale : PriceDefect (H.pull s))
-    (supply : ∀ t : ℕ, ∃ d, t ≤ d.N ∧ Good w s sale.tile sale.tests d)
-    (off : ∀ p, BoundaryBound w.U (w.β + H.pull s sale.tile) w.C D C Y p) [Finite B] (f : w.B → B) :
-    Finance (Menu.map f D) (Menu.map f Y) := by
+
+/-- The fence on all finite arrangements from a square price. -/
+theorem fence_square H (metric : H.d = dist)
+    (sq : Square H) [Finite S] [Nonempty S] s : FiniteObstruction K S <| H.pull s := by
+  refine fence_of_no_discount fun sale => ?_
+  obtain ⟨w, supply⟩ := sq s sale.tile sale.tests
+  obtain ⟨a, b, unit⟩ := w.unit
+  have one : (H.pull w.b).d a b = 1 := by rw [H.d_pull, metric, unit]
+  obtain ⟨D, C, Y, gap, off⟩ := coupons _ one w.nhds
+    (add_nonneg w.nonneg ((H.pull s).nonneg sale.tile)) w.C
+  apply gap.not_ge
+  apply Price.pay_tx
+  apply Finance.tx
+  intro T _ _ f
   refine Finance.credit (Menu.map f C) fun a => ?_
   obtain ⟨n, hn⟩ := exists_nat_gt ((w.C:ℝ) - a)
   obtain ⟨d, nd, h⟩ := supply n
-  have ha : (w.C:ℝ) - d.N ≤ a := sub_le_comm.mp (hn.le.trans (Nat.cast_le.mpr nd))
   let F := Sum.map f (id : d.X → d.X)
   choose q scale err ext nn track hi using
     fun p => upper h f p (off (p.pull f))
-  let P : WeightedPrices K (B ⊕ d.X) (Price K B) :=
+  let P : WeightedPrices .. :=
     ⟨q, (fun p => scale p * sale.slope),
       fun p => mul_nonneg (nn p) sale.nonneg⟩
   have live : Obj.map F (grid d sale.tile) ≠ 0 := by simpa using grid_live d sale.live
@@ -167,13 +162,13 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
       intro p x hx
       rw [← Obj.map_map]
       exact track p i x hx
-    have scaf : PowerBound P (Obj.map F d.scaffold.obj) ↑(w.C * d.J : ℕ)
-        (fun p => (P.price p) (Obj.map F d.scaffold.obj)) :=
+    have scaf :=
       bond_sparse (d.scaffold.map F) d.indicator h.sparse P
     rw [grid, map_mul, map_prod]
     refine (scaf.mul (PowerBound.prod _ _ _ _ (fun i _ => tiles i))).mono ?_ (fun p => ?_)
     · rw [Finset.sum_const, Finset.card_univ, d.card, nsmul_eq_mul, Nat.cast_mul, Nat.cast_mul]
-      linarith only [mul_le_mul_of_nonneg_left ha (Nat.cast_nonneg d.J)]
+      linarith only [mul_le_mul_of_nonneg_left (sub_le_comm.mp (hn.le.trans (Nat.cast_le.mpr nd)))
+          (Nat.cast_nonneg d.J)]
     · dsimp only
       rw [← p.pay_pull, ← p.pay_pull]
       exact hi p
@@ -183,19 +178,4 @@ private lemma grid_finance (sale : PriceDefect (H.pull s))
       rw [← q'.pull_comp, ← q'.pull_comp]
       rfl
     simpa [eq] using lower h sale.live (q'.pull F) (off _)
-
-/-- The fence on all finite arrangements from a square price. -/
-theorem fence_square (H : Price K Plane) (metric : H.d = dist)
-    (sq : Square H) [Finite S] [Nonempty S] (s : S → Plane) : FiniteObstruction K S (H.pull s) := by
-  refine fence_of_no_discount fun sale => ?_
-  obtain ⟨w, supply⟩ := sq s sale.tile sale.tests
-  obtain ⟨a, b, unit⟩ := w.unit
-  have one : (H.pull w.b).d a b = 1 := by rw [H.d_pull, metric, unit]
-  obtain ⟨D, C, Y, gap, off⟩ := coupons _ one w.nhds
-    (add_nonneg w.nonneg ((H.pull s).nonneg sale.tile)) w.C
-  apply gap.not_ge
-  apply Price.pay_tx
-  apply Finance.tx
-  intro T _ _ f
-  exact grid_finance sale supply off f
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

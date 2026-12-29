@@ -13,27 +13,26 @@ public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Global
 public import OAI.NumberTheory.Beal.Gauss.Mirror
 import OAI.NumberTheory.Beal.Gauss.Dominance
 import OAI.NumberTheory.Beal.Gauss.Descent
+open scoped Classical
 noncomputable section
 namespace OAI.NumberTheory.Beal.Gauss
 section
 open Filter Topology Set
-private theorem generic {X I : Type} [TopologicalSpace X] {f : I → X} (hf : DenseRange f) (x : X) :
-    ∃ u : Ultrafilter I, Tendsto f u (𝓝 x) ∧
+private theorem generic {X I : Type} [TopologicalSpace X] {f : I → X} (hf : DenseRange f) x :
+    ∃ u : Ultrafilter I, u.Tendsto f (𝓝 x) ∧
       ∀ s, IsOpen s → Dense s → ∀ᶠ i in u, f i ∈ s := by
   let S := {s : Set X // IsOpen s ∧ Dense s}
   let l (s : S) := comap f (𝓝[s.val] x)
   let top : S := ⟨univ, isOpen_univ, dense_univ⟩
   have : Nonempty S := ⟨top⟩
-  have : (⨅ s, l s).NeBot := by
-    refine iInf_neBot_of_directed' (fun a b =>
+  have : (⨅ s, l s).NeBot := iInf_neBot_of_directed' (fun a b =>
       ⟨⟨a.val ∩ b.val, a.2.1.inter b.2.1, a.2.2.inter_of_isOpen_left b.2.2 a.2.1⟩,
         comap_mono (nhdsWithin_mono _ inter_subset_left),
-        comap_mono (nhdsWithin_mono _ inter_subset_right)⟩) ?_
-    intro s
-    refine comap_neBot_iff.mpr fun p hp => ?_
-    obtain ⟨t, ht, hx, hs⟩ := mem_nhdsWithin.mp hp
-    obtain ⟨i,hi⟩ := hf.exists_mem_open (ht.inter s.2.1) (s.2.2.inter_open_nonempty _ ht ⟨x,hx⟩)
-    exact ⟨i, hs hi⟩
+        comap_mono (nhdsWithin_mono _ inter_subset_right)⟩) fun s => comap_neBot_iff.mpr fun p hp
+            => by
+        obtain ⟨t, ht, hx, hs⟩ := mem_nhdsWithin.mp hp
+        obtain ⟨i,hi⟩ := hf.exists_mem_open (ht.inter s.2.1) (s.2.2.inter_open_nonempty _ ht ⟨x,hx⟩)
+        exact ⟨i, hs hi⟩
   let u := Ultrafilter.of (⨅ s, l s)
   have hu (s : S) : Tendsto f u (𝓝[s.val] x) :=
     tendsto_iff_comap.mpr ((Ultrafilter.of_le _).trans (iInf_le l s))
@@ -41,83 +40,36 @@ private theorem generic {X I : Type} [TopologicalSpace X] {f : I → X} (hf : De
     (hu ⟨s, ho, hd⟩).eventually eventually_mem_nhdsWithin⟩
 
 variable {ν ι : Type}
-private theorem dense_neq {d d' : ν →₀ ℕ} (hne : d ≠ d') (c c' : ℝ)
-    {e : ν → ι} (he : Function.Injective e) :
+private theorem dense_neq {d d'} (hne : d ≠ d') c c'
+    {e : ν → ι} (he : e.Injective) :
     Dense {x | wt d (x ∘ e) + c ≠ wt d' (x ∘ e) + c'} := by
-  classical
   obtain ⟨j,hj⟩ : ∃ j, d j ≠ d' j := by grind
   let y : ι → ℝ := fun i => if e j = i then 1 else 0
   have hy (d : ν →₀ ℕ) : wt d (y ∘ e) = d j := by
-    simp [wt, y, he.eq_iff, mul_ite, Finsupp.sum_ite_eq]
-    intro hz; simp [hz]
-  refine dense_iff_inter_open.mpr fun s hs ⟨x,hx⟩ => ?_
-  by_cases h : wt d (x ∘ e) + c = wt d' (x ∘ e) + c'
-  · have hlim : Tendsto (fun t : ℝ => x + t • y) (𝓝[>] 0) (𝓝 x) := by
-      have h : Tendsto (fun t : ℝ => t) (𝓝[>] 0) (𝓝 0) := tendsto_id'.mpr nhdsWithin_le_nhds
-      simpa using ((h.smul_const y).const_add x)
-    obtain ⟨t,ht,hts⟩ := ((eventually_mem_nhdsWithin).and (hlim.eventually (hs.mem_nhds hx))).exists
-    refine ⟨x + t • y,hts,?_⟩
-    change wt d (x ∘ e + t • (y ∘ e)) + c ≠ wt d' (x ∘ e + t • (y ∘ e)) + c'
-    simp only [map_add,map_smul,hy,smul_eq_mul]
-    rw [add_right_comm _ (t * (d j : ℝ)), add_right_comm _ (t * (d' j : ℝ)), h]
-    simp [(show 0 < t from ht).ne', hj]
-  exact ⟨x,hx,h⟩
+    simpa [wt, y, he.eq_iff, mul_ite, Finsupp.sum_ite_eq] using fun hz => by simp [hz]
+  exact dense_iff_inter_open.mpr fun s hs ⟨x,hx⟩ => by
+      by_cases h : wt d (x ∘ e) + c = wt d' (x ∘ e) + c'
+      · have hlim : Tendsto (fun t : ℝ => x + t • y) (𝓝[>] 0) (𝓝 x) := by
+          have h : Tendsto (fun t : ℝ => t) (𝓝[>] 0) (𝓝 0) := tendsto_id'.mpr nhdsWithin_le_nhds
+          simpa using ((h.smul_const y).const_add x)
+        obtain ⟨t,ht,hts⟩ := ((eventually_mem_nhdsWithin).and (hlim.eventually
+            (hs.mem_nhds hx))).exists
+        refine ⟨x + t • y,hts,?_⟩
+        change wt d (x ∘ e + t • (y ∘ e)) + c ≠ wt d' (x ∘ e + t • (y ∘ e)) + c'
+        simp only [map_add,map_smul,hy,smul_eq_mul]
+        rw [add_right_comm _ (t * (d j : ℝ)), add_right_comm _ (t * (d' j : ℝ)), h]
+        simp [(show 0 < t from ht).ne', hj]
+      exact ⟨x,hx,h⟩
 
 variable {A : Type} [Field A] {I : Type}
 public structure Orthogonal (v : AbsoluteValue A ℝ) (u : Filter I)
     (x : I → ν → A) (w : ν → ℝ) : Prop where
   variable_lim (j : ν) : Tendsto (fun i => v (x i j)) u (𝓝 (Real.exp (w j)))
-  mon_lim (d : ν →₀ ℕ) : Tendsto (fun i => v (mon d (x i))) u (𝓝 (Real.exp (wt d w)))
+  mon_lim d : Tendsto (fun i => v (mon d (x i))) u (𝓝 (Real.exp (wt d w)))
   dom (D : Finset (ν →₀ ℕ)) (a : D → A) (d : D)
-      (c : ℝ) (hc : c < Real.exp (wt d w) * v (a d)) :
-    ∀ᶠ i in u, c < v (∑ t, mon t.val (x i) * a t)
+      (c : ℝ) : c < Real.exp (wt d w) * v (a d) → ∀ᶠ i in u, c < v (∑ t, mon t.val (x i) * a t)
 
-public theorem orthogonal_eval (v : AbsoluteValue A ℝ) (hv : IsNonarchimedean v)
-    (hd : DenseRange (fun a : Aˣ => Real.log (v a))) (w : ι → ℝ) :
-    ∃ u : Ultrafilter (ι → Aˣ),
-      ∀ {ν : Type} (e : ν → ι), Function.Injective e →
-        Orthogonal v u (fun (i : ι → Aˣ) j => i (e j)) (w ∘ e) := by
-  let f (i : ι → Aˣ) (j : ι) := Real.log (v (i j))
-  have df : DenseRange f := DenseRange.piMap (fun _ => hd)
-  obtain ⟨u,hu,hgen⟩ := generic df w
-  refine ⟨u, ?_⟩
-  intro ν e he
-  let r (x : ι → ℝ) := x ∘ e
-  have cr : Continuous r := continuous_pi fun j => continuous_apply _
-  let x (i : ι → Aˣ) (j : ν) : A := i (e j)
-  have val (i j) : v (x i j) = Real.exp (r (f i) j) := (Real.exp_log (v.pos (i _).ne_zero)).symm
-  have hlim (d : ν →₀ ℕ) : Tendsto (fun i => v (mon d (x i))) u (𝓝 (Real.exp (wt d (r w)))) :=
-    (((continuous_wt d).tendsto _).comp ((cr.tendsto w).comp hu)).rexp.congr
-      (fun i => (mon_radius (val i) d).symm)
-  refine ⟨fun j => ((tendsto_pi_nhds.mp ((cr.tendsto w).comp hu)) j).rexp.congr
-    (fun i => (val i j).symm), hlim, ?_⟩
-  intro D a d c hc
-  let term i (t : D) := mon t.val (x i) * a t
-  rcases lt_or_ge c 0 with hneg | hnon
-  · exact Eventually.of_forall fun _ => hneg.trans_le (v.nonneg _)
-  have low : ∀ᶠ i in u, c < v (term i d) := by
-    simpa [term,map_mul] using (((hlim d.val).mul_const (v (a d)))).eventually (lt_mem_nhds hc)
-  have dist (t s : D) : ∀ᶠ i in u, t ≠ s → 0 < v (term i t) → v (term i t) ≠ v (term i s) := by
-    by_cases h : t = s
-    · simp [h]
-    let g (t : D) (y : ι → ℝ) := wt t.val (r y) + Real.log (v (a t))
-    have cg (t) : Continuous (g t) := ((continuous_wt t.val).comp cr).add continuous_const
-    have log (t i) (hp : 0 < v (term i t)) : Real.log (v (term i t)) = g t (f i) := by
-      simp only [term,map_mul,mon_radius (val i)] at hp ⊢
-      rw [Real.log_mul (left_ne_zero_of_mul hp.ne') (right_ne_zero_of_mul hp.ne'), Real.log_exp]
-    filter_upwards [hgen _ (isOpen_ne_fun (cg t) (cg s))
-      (dense_neq (Subtype.val_injective.ne h) _ _ he)] with i hi _ hp eq
-    apply hi
-    rw [← log _ _ hp, eq, log _ _ (eq ▸ hp)]
-  have : Nonempty ↥D := ⟨d⟩
-  filter_upwards [low,eventually_all.mpr (fun t => eventually_all.mpr (dist t))]
-    with i hi hdist
-  obtain ⟨t,ht⟩ := Finite.exists_max (fun t => v (term i t))
-  have hp : 0 < v (term i t) := (hnon.trans_lt hi).trans_le (ht d)
-  change c < v (∑ t, term i t)
-  rw [hv.apply_sum_eq_of_lt (term i) v.map_neg (Finset.mem_univ t)
-    (fun s _ h => lt_of_le_of_ne (ht s) (hdist t s h.symm hp).symm)]
-  exact hi.trans_le (ht d)
+
 end
 
 section
@@ -125,12 +77,12 @@ open Filter Topology Matrix
 variable {A : Type} [Field A] {v : AbsoluteValue A ℝ}
 section
 variable {D : Type} [Fintype D] [DecidableEq D]
-private theorem det_row {M : Matrix D D A} (h : IsUnit M.det) (d : D) (x : D → A) :
+private theorem det_row {M : Matrix ..} (h : IsUnit M.det) d (x : D → A) :
     (M.updateRow d x).det = (∑ k, x k * M⁻¹ k d) * M.det := by
   let c := x ᵥ* M⁻¹
   have hc : ∑ k, c k • M k = x := by
-    have h1 : c ᵥ* M = x := by simp_all [vecMul_vecMul, vecMul_one, c]
-    exact Eq.trans (funext fun _ => Finset.sum_apply _ _ _) h1
+    exact Eq.trans (funext fun _ => Finset.sum_apply _ _ _) (by simp_all
+        [vecMul_vecMul, vecMul_one, c] : c ᵥ* M = x)
   exact (congrArg (fun y => (M.updateRow d y).det) hc.symm).trans (M.det_updateRow_sum d c)
 
 private theorem matrix {S : Set (D → A)} {r : D → ℝ} (hr : ∀ d, 0 < r d)
@@ -150,8 +102,8 @@ private theorem matrix {S : Set (D → A)} {r : D → ℝ} (hr : ∀ d, 0 < r d)
         simp [Matrix.mul_apply,hz] at e
       obtain ⟨x,hx,hpos⟩ := h (fun k => M⁻¹ k j) d 0 (mul_pos (hr d) (v.pos hn))
       refine ⟨M.updateRow j x, ?_, ?_⟩
-      · rw [det_row hd]
-        exact (isUnit_iff_ne_zero.mpr (fun e => hpos.ne' (v.eq_zero.mpr e))).mul hd
+      · simpa only [det_row hd] using (isUnit_iff_ne_zero.mpr (fun e => hpos.ne'
+          (v.eq_zero.mpr e))).mul hd
       · intro k hk
         by_cases e : k = j
         · simp [e, updateRow_self, hx]
@@ -186,12 +138,11 @@ open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.T
 variable {ν I X : Type} {u : Filter I} {x : I → ν → A} {w : ν → ℝ}
 public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
     (h : Orthogonal v u x w) (p : PlanePrice v)
-    {L : Layout Plane X} {s : Finset Plane} (hs : s.Nonempty) (hL : L.supp ⊆ s)
-    {P : X → MvPolynomial ν A} {D : Finset (ν →₀ ℕ)} (hD : ∀ z, (P z).support ⊆ D)
+    {L : Layout ..} {s : Finset Plane} (hs : s.Nonempty) (hL : L.supp ⊆ s)
+    {P : X → MvPolynomial ..} {D} (hD : ∀ z, (P z).support ⊆ D)
     {d} (hd : coeff P d ≠ 0)
-    {b : ℝ} (hb : Tendsto (fun i => p.real L (MvPolynomial.eval (x i) ∘ P)) u (𝓝 b)) :
+    {b} (hb : Tendsto (fun i => p.real L <| MvPolynomial.eval (x i) ∘ P) u <| 𝓝 b) :
     p.real L (coeff P d) + wt d w ≤ b + Flat.width s * Real.log D.card := by
-  classical
   let d' : D := ⟨d, coeff_mem hD hd⟩
   let r (k : D) := Real.exp (wt k.val w)
   let row i (k : D) := mon k.val (x i)
@@ -214,11 +165,9 @@ public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
   have recon : coeff P d = ∑ j, M⁻¹ d' j • T (i j) := by
     funext z
     rw [Finset.sum_apply]
-    have hm : (fun j => T (i j) z) = M *ᵥ (fun k => (P z).coeff k.val) := by
-      funext j
+    have hm : (fun j => T (i j) z) = M *ᵥ (fun k => (P z).coeff k.val) := funext fun j => by
       change T (i j) z = M j ⬝ᵥ _
-      rw [← hr j]
-      exact expand (hD z) (RingHom.id _) _
+      exact hr j ▸ expand (hD z) (RingHom.id _) _
     change (P z).coeff d = (M⁻¹ *ᵥ (fun j => T (i j) z)) d'
     rw [hm,mulVec_mulVec,nonsing_inv_mul _ hdet,one_mulVec]
   have bound : p.real L (coeff P d) ≤
@@ -227,8 +176,8 @@ public theorem Orthogonal.interpolate [Finite X] [u.NeBot]
     refine p.val_sum_le hs hL (fun j => ?_)
     rw [p.val_smul, WithBot.coe_add]
     refine add_le_add ?_ ((p.val_le_real _ _).trans (WithBot.coe_le_coe.mpr (hi j).2))
-    rw [← logBot_exp, Real.exp_sub]
-    exact logBot_mono (v.nonneg _) ((le_div_iff₀' (Real.exp_pos _)).mpr (hinv d' j))
+    simpa only [← logBot_exp, Real.exp_sub] using logBot_mono (v.nonneg _) ((le_div_iff₀'
+        (Real.exp_pos _)).mpr (hinv d' j))
   rw [Fintype.card_coe] at bound
   linarith only [bound]
 end
@@ -243,8 +192,7 @@ private theorem model_fraction {I R : Type} [CommRing R] [IsDomain R]
     (h : ∀ r, r ≠ 0 → ∀ᶠ i in u, eval i r ≠ 0) :
     ∃ φ : I → B → A, Price.Model u φ ∧
       ∀ r, ∀ᶠ i in u, φ i (algebraMap R B r) = eval i r := by
-  let e : R →+* Germ (u : Filter I) A := (Germ.coeRingHom (u : Filter I)).comp (RingHom.pi eval)
-  have ie : Function.Injective e := by
+  have ie : Function.Injective ((Germ.coeRingHom (u : Filter I)).comp (RingHom.pi eval)) := by
     rw [injective_iff_map_eq_zero]
     intro r eq
     by_contra ne
@@ -264,47 +212,46 @@ private theorem model_fraction {I R : Type} [CommRing R] [IsDomain R]
 
 open MvPolynomial
 section
-private theorem poly_upper (w : ν → ℝ) (f : A → ℝ) (P : MvPolynomial ν A) :
-    ∃ b : ℝ, ∀ {v : AbsoluteValue A ℝ} (_h : ∀ c, v c ≤ f c)
-      {I : Type} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
+private theorem poly_upper w (f : A → ℝ) P :
+    ∃ b, ∀ {v} (_h : ∀ c, v c ≤ f c)
+      {I} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
       ∀ᶠ i in u, v (eval (x i) P) ≤ b := by
-  let r (d : ν →₀ ℕ) := Real.exp (wt d w) + 1
-  refine ⟨∑ d : P.support, r d.val * f (P.coeff d.val), ?_⟩
+  let r d := Real.exp (wt d w) + 1
+  use ∑ d : P.support, r d.val * f (P.coeff d.val)
   intro v h I u x hx
-  have he (d : P.support) : ∀ᶠ i in u, v (mon d.val (x i)) ≤ r d.val :=
-    (hx.mon_lim d.val).eventually (ge_mem_nhds (lt_add_one _))
+  have he (d : P.support) :=
+    (hx.mon_lim d.val).eventually <| ge_mem_nhds <| lt_add_one _
   filter_upwards [eventually_all.mpr he] with i hi
-  change v (eval₂Hom (RingHom.id _) (x i) P) ≤ _
-  rw [expand (P := P) (D := P.support) (fun _ => id)]
-  refine (v.sum_le _ _).trans (Finset.sum_le_sum fun d _ => ?_)
-  rw [map_mul, RingHom.id_apply]
-  exact mul_le_mul (hi d) (h _) (v.nonneg _) ((v.nonneg _).trans (hi d))
+  change v (eval₂Hom _ _ P) ≤ _
+  rw [expand fun _ => id]
+  refine (v.sum_le ..).trans <| Finset.sum_le_sum fun d _ => ?_
+  simp
+  exact mul_le_mul (hi d) (h _) (v.nonneg _) <| (v.nonneg _).trans <| hi d
 
-private theorem poly_lower (w : ν → ℝ) (f : A → ℝ) {P : MvPolynomial ν A} (hP : P ≠ 0) :
-    ∃ b : ℝ, 0 < b ∧ ∀ {v : AbsoluteValue A ℝ} (_h : ∀ c, v c ≤ f c)
-      {I : Type} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
+private theorem poly_lower w (f : A → ℝ) {P} (hP : P ≠ 0) :
+    ∃ b, 0 < b ∧ ∀ {v} (_h : ∀ c, v c ≤ f c)
+      {I} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
       ∀ᶠ i in u, b < v (eval (x i) P) := by
-  obtain ⟨d,hd⟩ : ∃ d, P.coeff d ≠ 0 := by
-    by_contra! h
-    exact hP (MvPolynomial.ext _ _ fun d => by simp [h])
-  let c := P.coeff d
-  let r := max (f c⁻¹) 0 + 1
-  have rp : 0 < r := add_pos_of_nonneg_of_pos (le_max_right _ _) zero_lt_one
-  refine ⟨_, mul_pos (Real.exp_pos (wt d w)) (inv_pos.mpr rp), ?_⟩
+  obtain ⟨d,hd⟩ : ∃ d, P.coeff d ≠ 0
+  by_contra! h
+  exact hP <| MvPolynomial.ext _ _ fun d => by simp [h]
+  have rp : 0 < max (f (P.coeff d)⁻¹) 0 + 1 := add_pos_of_nonneg_of_pos (le_max_right ..)
+    zero_lt_one
+  refine ⟨_, mul_pos (Real.exp_pos <| wt d w) <| inv_pos.mpr rp, ?_⟩
   intro v h I u x hx
-  have lt : (v c)⁻¹ < r := by
-    simpa [← map_inv₀] using ((h _).trans (le_max_left _ _)).trans_lt (lt_add_one _)
   filter_upwards [hx.dom P.support (fun t => P.coeff t.val)
     ⟨d,mem_support_iff.mpr hd⟩ _
-    (mul_lt_mul_of_pos_left ((inv_lt_comm₀ rp (v.pos hd)).mpr lt) (Real.exp_pos _))]
+    <| mul_lt_mul_of_pos_left ((inv_lt_comm₀ rp <| v.pos hd).mpr <| by
+    simpa [← map_inv₀] using ((h _).trans <| le_max_left ..).trans_lt <| lt_add_one _) <|
+      Real.exp_pos _]
     with i hi
-  change _ < v (eval₂Hom (RingHom.id _) (x i) P)
-  rwa [expand (P := P) (D := P.support) (fun _ => id)]
+  change _ < v (eval₂Hom _ _ P)
+  rwa [expand fun _ => id]
 
 variable [Algebra (MvPolynomial ν A) B] [IsFractionRing (MvPolynomial ν A) B]
-private theorem fraction_upper (w : ν → ℝ) (f : A → ℝ) (y : B) :
-    ∃ b : ℝ, ∀ {v : AbsoluteValue A ℝ} (_h : ∀ c, v c ≤ f c)
-      {I : Type} {u : Ultrafilter I} {x : I → ν → A}, Orthogonal v u x w →
+private theorem fraction_upper w (f : A → ℝ) y :
+    ∃ b, ∀ {v} (_h : ∀ c, v c ≤ f c)
+      {I} {u : Ultrafilter I} {x}, Orthogonal v u x w →
       ∀ φ : I → B → A, Price.Model u φ →
         (∀ P : MvPolynomial ν A, ∀ᶠ i in u, φ i (algebraMap _ B P) = eval (x i) P) →
         ∀ᶠ i in u, v (φ i y) ≤ b := by
@@ -312,8 +259,7 @@ private theorem fraction_upper (w : ν → ℝ) (f : A → ℝ) (y : B) :
   have qne : Q ≠ 0 := nonZeroDivisors.ne_zero hQ
   have rel : y * algebraMap _ B Q = algebraMap _ B P := by
     rw [← eq, div_mul_cancel₀ _ ((map_ne_zero_iff _ (IsFractionRing.injective _ B)).mpr qne)]
-  obtain ⟨b,hb⟩ := poly_upper w f P
-  obtain ⟨c,hc0,hc⟩ := poly_lower w f qne
+  rcases poly_upper w f P, poly_lower w f qne with ⟨⟨b,hb⟩, ⟨c,hc0,hc⟩⟩
   refine ⟨b/c, ?_⟩
   intro v h I u x hx φ m a
   filter_upwards [hb h hx,hc h hx,m.mul y (algebraMap _ B Q),a P,a Q]
@@ -333,15 +279,14 @@ private def arena : Arena A B :=
    fun s n => algebraMap (MvPolynomial Vars A) B (X (s,n))⟩
 
 private def label [Finite ν] (w : ν → ℝ) (j : ν) : Vars := (w j, Arena.num ν j)
-private theorem label_inj [Finite ν] (w : ν → ℝ) : Function.Injective (label w) :=
-  fun _ _ h => (Arena.num ν).injective (congrArg Prod.snd h)
+
 private theorem arena_eval [Finite ν] (w : ν → ℝ) (P : MvPolynomial ν A) :
     arena.eval w P = algebraMap _ B (rename (label w) P) := by
   have : arena.eval w = (algebraMap _ B).comp (rename (R := A) (label w)).toRingHom := by
     ext
     · simp [arena]
     · simp [arena, Arena.x, label]
-  rw [this]; rfl
+  exact this ▸ rfl
 
 variable [IsFractionRing (MvPolynomial Vars A) B]
 private theorem extending : Extending (arena : Arena A B) := by
@@ -349,7 +294,49 @@ private theorem extending : Extending (arena : Arena A B) := by
   intro f
   choose g hg using fraction_upper (B := B) radius f
   refine ⟨g, fun v P vf vd => ?_⟩
-  obtain ⟨u,hu⟩ := orthogonal_eval v P.ultra vd radius
+  obtain ⟨u,hu⟩ : ∃ u : Ultrafilter <| Vars → Aˣ,
+    ∀ {ν} (e : ν → Vars), Function.Injective e →
+      Orthogonal v u (fun (i : Vars → Aˣ) j => i <| e j) (radius ∘ e)
+  let f (i : Vars → Aˣ) (j : Vars) := Real.log (v (i j))
+  have df : DenseRange f := DenseRange.piMap (fun _ => vd)
+  obtain ⟨u,hu,hgen⟩ := generic df radius
+  refine ⟨u, ?_⟩
+  intro ν e he
+  let r (x : Vars → ℝ) := x ∘ e
+  have cr : Continuous r := continuous_pi fun j => continuous_apply _
+  let x (i : Vars → Aˣ) (j : ν) : A := i (e j)
+  have val (i j) : v (x i j) = Real.exp (r (f i) j) := (Real.exp_log (v.pos (i _).ne_zero)).symm
+  have hlim (d : ν →₀ ℕ) : Tendsto .. :=
+    (((continuous_wt d).tendsto _).comp ((cr.tendsto radius).comp hu)).rexp.congr
+      (fun i => (mon_radius (val i) d).symm)
+  refine ⟨fun j => ((tendsto_pi_nhds.mp ((cr.tendsto radius).comp hu)) j).rexp.congr
+    (fun i => (val i j).symm), hlim, ?_⟩
+  intro D a d c hc
+  let term i (t : D) := mon t.val (x i) * a t
+  rcases lt_or_ge c 0 with hneg | hnon
+  · exact Eventually.of_forall fun _ => hneg.trans_le (v.nonneg _)
+  have low : ∀ᶠ i in u, c < v (term i d) := by
+    simpa [term,map_mul] using (((hlim d.val).mul_const (v (a d)))).eventually (lt_mem_nhds hc)
+  have dist (t s : D) : ∀ᶠ i in u, t ≠ s → 0 < v (term i t) → v (term i t) ≠ v (term i s) := by
+    by_cases h : t = s
+    · simp [h]
+    let g (t : D) (y : Vars → ℝ) := wt t.val (r y) + Real.log (v (a t))
+    have cg (t) : Continuous (g t) := ((continuous_wt t.val).comp cr).add continuous_const
+    have log (t i) (hp : 0 < v (term i t)) : Real.log (v (term i t)) = g t (f i) := by
+      simp only [term,map_mul,mon_radius (val i)] at hp ⊢
+      rw [Real.log_mul (left_ne_zero_of_mul hp.ne') (right_ne_zero_of_mul hp.ne'), Real.log_exp]
+    filter_upwards [hgen _ (isOpen_ne_fun (cg t) (cg s))
+      (dense_neq (Subtype.val_injective.ne h) _ _ he)] with i hi _ hp eq
+    apply hi
+    rw [← log _ _ hp, eq, log _ _ (eq ▸ hp)]
+  have : Nonempty ↥D := ⟨d⟩
+  filter_upwards [low,eventually_all.mpr (fun t => eventually_all.mpr (dist t))]
+    with i hi hdist
+  obtain ⟨t,ht⟩ := Finite.exists_max (fun t => v (term i t))
+  rw [P.ultra.apply_sum_eq_of_lt (term i) v.map_neg (Finset.mem_univ t)
+    (fun s _ h => lt_of_le_of_ne (ht s) (hdist t s h.symm ((hnon.trans_lt hi).trans_le
+        (ht d))).symm)]
+  exact hi.trans_le (ht d)
   let x (i : Vars → Aˣ) (j : Vars) : A := i j
   have hx : Orthogonal v u x radius := hu id Function.injective_id
   have hne : ∀ R : MvPolynomial Vars A, R ≠ 0 → ∀ᶠ i in u, eval (x i) R ≠ 0 := by
@@ -377,19 +364,18 @@ private theorem extending : Extending (arena : Arena A B) := by
       ((emb y).mono fun i hi => congrArg v hi), eq⟩
   · intro ν _ w x y h
     rw [arena_eval, arena_eval] at h
-    exact rename_injective _ (label_inj w) ((IsFractionRing.injective _ B) h)
+    exact rename_injective _ ((fun _ _ h => (Arena.num ν).injective (congrArg Prod.snd h)))
+        ((IsFractionRing.injective _ B) h)
   intro ν X _ _ w L s hs hL T D hD d hd
-  have hxe : Orthogonal v u (fun i => x i ∘ label w) (-w) := hu _ (label_inj w)
-  have conv : Tendsto (fun i => P.real L (eval (x i ∘ label w) ∘ T)) u
-      (𝓝 (Q.real L (a.eval w ∘ T))) := by
+  have hxe : Orthogonal v u (fun i => x i ∘ label w) (-w) := hu _ ((fun _ _ h =>
+      (Arena.num ν).injective (congrArg Prod.snd h)))
+  rw [eq]
+  simpa only [map_neg,sub_eq_add_neg] using hxe.interpolate P hs hL hD hd (by
     refine (hQ.real m L _).congr' ?_
     filter_upwards [eventually_all.mpr (fun t => ev (rename (label w) (T t)))] with i hi
     congr 1
     ext t
-    simp only [Function.comp_apply, a, arena_eval, hi, eval_rename]
-  change Q.real L (a.emb ∘ _) - _ ≤ _
-  rw [eq]
-  simpa only [map_neg,sub_eq_add_neg] using hxe.interpolate P hs hL hD hd conv
+    simp only [Function.comp_apply, a, arena_eval, hi, eval_rename])
 end
 
 public theorem exists_extending (A : Type) [Field A] [CharZero A] :
@@ -399,39 +385,38 @@ end
 
 open Cone OAI.NumberTheory.Transcendence.Arith Filter Topology
 open scoped BigOperators
-variable {K A ν X : Type} [Field K] [NumberField K] [Field A]
-    {i : K →+* A} {S : System i} [Fintype X] [Nonempty X] {T : Trial A ν X}
+variable {K A ν X : Type} [Field K] [NumberField K] [Field A] {i : K →+* A}
+variable {S : System i} [Fintype X] [Nonempty X] {T : Trial A ν X}
 
 section
-variable [Costs] (hs : Core S) [Finite ν]
-  {J : Type} [Fintype J] [Nonempty J] {sign : J → ν → Bool} {d : Params K ν} {M : (K →+* ℂ) → ℝ}
+variable [Costs] (hs : Core S) [Finite ν] {J : Type} [Fintype J]
+variable [Nonempty J] {sign : J → ν → Bool} {d : Params K ν} {M : (K →+* ℂ) → ℝ}
 
 include hs
 private theorem empirical_pf (h : T.Arch i d.radius M sign) :
-    PolynomialFormula S d (fun σ => M σ + T.dim) (T.price S.arena) (S.coldPrice T d.w) := by
-  refine pf_eps (fun ε σ => (1+ε) * M σ + T.dim) (fun σ => ?_) ?_
-  · have h0 : Tendsto (fun ε : ℝ => ε) (𝓝[>] 0) (𝓝 0) :=
-      tendsto_nhdsWithin_of_tendsto_nhds tendsto_id
-    simpa using ((h0.const_add 1).mul_const (M σ)).add_const T.dim
+    PolynomialFormula S d (M · + T.dim) (T.price S.arena) <| S.coldPrice T d.w := by
+  apply pf_eps _
+  intro σ
+  simpa using (tendsto_nhdsWithin_of_tendsto_nhds tendsto_id : Tendsto (fun ε : ℝ => ε) _ <| 𝓝
+    0).const_add 1 |>.mul_const _ |>.add_const T.dim
   intro ε hε
   obtain ⟨R,hR⟩ := T.env.rows_exists
-  refine pf_limit atTop _ (T.stage S.arena R)
-    (fun r => T.stage S.arena R r S.cold d.w - ε)
+  refine pf_limit atTop _ _
+    _
     (fun _ => tendsto_const_nhds) (T.tendsto_stage _ hR.symm _)
-    (fun v => hs.tendsto_stage T hR.symm _ v _)
-    ((T.tendsto_stage _ hR.symm _ _).sub_const ε)
+    (fun v => hs.tendsto_stage T hR.symm ..)
+    (T.tendsto_stage _ hR.symm .. |>.sub_const ε)
     ?_
-  filter_upwards [Costs.concentration R (T.body_sep S.arena S.cold d.w) ε hε]
+  filter_upwards [Costs.concentration R (T.body_sep S.arena ..) ε hε]
     with r hr
   obtain ⟨n,s,hn,hne,hcold,htyp⟩ := hr
   let := Fintype.ofFinite (T.batchTape R r s).idx
-  refine PolynomialFormula.transfer hs (Nat.cast_pos.mpr hn)
-    (hs.pf_sign (T.batchTape R r s).lay (T.batchTape_ne R r hne)
-      (T.batchTape_int R r s) (h.batch R r hε htyp))
-    (hs.bounded_poly _) (hs.bounded_stage T R r) ?_
+  apply PolynomialFormula.transfer hs (Nat.cast_pos.mpr hn) (hs.pf_sign (T.batchTape ..).lay
+    (T.batchTape_ne R r hne)
+      (T.batchTape_int R r s) <| h.batch R r hε htyp) (hs.bounded_poly _) <| hs.bounded_stage T R r
   intro p _ w
-  simp only [System.polyProf, ← T.batchTape_ord, Trial.stage]
-  exact (sub_le_sub (Costs.ord_batch_le _ _ _ hne) hcold).trans (le_of_eq (by ring))
+  simpa [System.polyProf, ← T.batchTape_ord, Trial.stage] using sub_le_sub
+      (Costs.ord_batch_le _ _ _ hne) hcold |>.trans <| le_of_eq <| by ring
 end
 
 section
@@ -463,7 +448,7 @@ private theorem bound [Finite ν] (hs : Core S) (T : Trial A ν X) (v : FinPlace
   obtain ⟨c,hc⟩ := uniform i T
   refine ⟨(c + T.dim) / v.place.weight, fun w t ht => ?_⟩
   let d : Params K ν := ⟨{v}, t, ht, w, fun _ => w, fun _ => w, 0, le_rfl⟩
-  have hz : d.radius = fun _ _ => 0 := by funext σ j; simp [Params.radius, d]
+  have hz : d.radius = fun _ _ => 0 := funext fun σ => funext fun j => by simp [Params.radius, d]
   rw [← hz] at hc
   rw [← mul_div_assoc, le_div_iff₀' v.place.weight_pos]
   unfold System.loss
@@ -485,8 +470,7 @@ end
 public theorem existence (hc : OAI.NumberTheory.Transcendence.Tensor.Diagonal.NoCrossing)
     [Costs] : Existence := by
   intro K A _ _ _ _ _ _ i
-  obtain ⟨H,h⟩ := OAI.NumberTheory.ExtendedRiemannHypothesis.ColdPrice.exists_pf hc A
-  obtain ⟨B,_,_,a,e⟩ := exists_extending A
-  obtain ⟨S,hs⟩ := core_of_prices h e i
-  exact ⟨S, valid hs⟩
+  rcases OAI.NumberTheory.ExtendedRiemannHypothesis.ColdPrice.exists_pf hc A, exists_extending A
+      with ⟨⟨H,h⟩, ⟨B,_,_,a,e⟩⟩
+  exact (core_of_prices h e i).elim fun S hs => ⟨S, valid hs⟩
 end OAI.NumberTheory.Beal.Gauss

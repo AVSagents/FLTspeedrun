@@ -14,7 +14,7 @@ open Filter SweepData WindowPrice ProbeCalculus
 open scoped Topology
 /-- Price the noisy test in a warm lab at an auxiliary prime. This bound
 is uniform in the temperature, so the single-place fee vanishes at zero. -/
-theorem sweepUpper (K : Type) [Field K] [NumberField K] [IsGalois ℚ K]
+theorem sweepUpper K [Field K] [NumberField K] [IsGalois ℚ K]
     [Profiles] [JetAPI K] (S : WindowPrice.System K) : ∀ᶠ g in atTop, SweepUpper K g S.C.cost := by
   filter_upwards [prime_unramified K, Rate.big_r (Module.finrank ℚ K),
     (Rate.tendsto_atTop (by decide : (0 : ℤ) < 11)).eventually (SectorTap.sweep_entropy K)]

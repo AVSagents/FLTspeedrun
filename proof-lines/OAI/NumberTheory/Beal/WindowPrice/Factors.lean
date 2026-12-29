@@ -27,9 +27,8 @@ private def targets : Set (Factor → ℝ) :=
   {f | Bdd f ∧ ∃ (J : Type) (_ : Fintype J) (_ : Nonempty J) (w : J → Factor),
     ∀ g : Factor, 0 ≤ ∑ j, (g * w j).val * f (g * w j)}
 
-private lemma plus {f h : Factor → ℝ} (hf : f ∈ targets) (hh : h ∈ targets) : f + h ∈ targets := by
-  obtain ⟨bf, I, _, _, u, hf⟩ := hf
-  obtain ⟨bh, J, _, _, v, hh⟩ := hh
+private lemma plus {f h : Factor → ℝ} : f ∈ targets → h ∈ targets → f + h ∈ targets := by
+  rintro ⟨bf, I, _, _, u, hf⟩ ⟨bh, J, _, _, v, hh⟩
   refine ⟨bf.add bh, I × J, inferInstance, inferInstance, fun p => u p.1 * v p.2, fun g => ?_⟩
   simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]
   apply add_nonneg
@@ -37,16 +36,13 @@ private lemma plus {f h : Factor → ℝ} (hf : f ∈ targets) (hh : h ∈ targe
     refine Finset.sum_nonneg fun j _ => ?_
     simpa only [mul_comm _ (v j), ← mul_assoc] using hf (g * v j)
   · rw [Fintype.sum_prod_type]
-    refine Finset.sum_nonneg fun i _ => ?_
-    simpa only [mul_assoc] using hh (g * u i)
+    exact Finset.sum_nonneg fun i _ => by simpa only [mul_assoc] using hh (g * u i)
 
 private lemma exists_targets : ∃ m : Mean Factor, ∀ f ∈ targets, 0 ≤ m f := by
   refine solve _ ⟨Bdd.const 0, Unit, inferInstance, inferInstance, fun _ => 1, by simp⟩
     (fun _ hf _ hh => ⟨_, plus hf hh, fun _ => le_rfl⟩) ?_ (fun _ h => h.1)
   rintro f ⟨-, J, _, _, w, hf⟩ ε hε
-  by_contra! bad
-  refine (hf 1).not_gt (Finset.sum_neg (fun j _ => ?_) Finset.univ_nonempty)
-  exact mul_neg_of_pos_of_neg (1 * w j).2 ((lt_add_of_pos_right _ hε).trans (bad _))
+  grind [Finset.sum_neg, Finset.univ_nonempty, mul_neg_of_pos_of_neg, lt_add_of_pos_right]
 
 public def factorMean : Mean Factor := exists_targets.choose
 public lemma factorMean_le {f : Factor → ℝ} {c : ℝ} (hf : Bdd f)

@@ -11,16 +11,14 @@ private lemma exists_field {S : Set Qbar} (h : S.Finite) :
       (f : K →+* Qbar), S ⊆ Set.range f := by
   have := h.to_subtype
   let K := FiniteGaloisIntermediateField.adjoin ℚ S
-  have hK : NumberField K := NumberField.of_module_finite ℚ K
-  refine ⟨K, inferInstance, hK, ?_, K.toIntermediateField.val.toRingHom, ?_⟩
-  · exact K.isGalois
-  exact fun x hx ↦ ⟨⟨x, FiniteGaloisIntermediateField.subset_adjoin ℚ S hx⟩, rfl⟩
+  exact ⟨K, inferInstance, (NumberField.of_module_finite ℚ K), K.isGalois,
+      K.toIntermediateField.val.toRingHom, fun x hx ↦ ⟨⟨x,
+          FiniteGaloisIntermediateField.subset_adjoin ℚ S hx⟩, rfl⟩⟩
 
 private lemma totally_complex {K : Type} [Field K] {w : K} (h : Root w) : IsTotallyComplex K := by
   constructor
-  intro v
-  refine ⟨v.embedding, fun hv ↦ ?_, v.mk_embedding⟩
-  exact (h.map v.embedding).conj_ne (RingHom.congr_fun hv w)
+  exact fun v => ⟨v.embedding, fun hv ↦ ((h.map v.embedding).conj_ne
+    (RingHom.congr_fun hv w)), v.mk_embedding⟩
 
 public theorem global_of_spectral (hsi : SpectralInequality) (hlb : LocalBridge) :
     Global Shape.Local := by
@@ -28,8 +26,8 @@ public theorem global_of_spectral (hsi : SpectralInequality) (hlb : LocalBridge)
   obtain ⟨w, hw⟩ := exists_root Qbar
   obtain ⟨z, hz⟩ := IsAlgClosed.exists_pow_nat_eq ((X:Qbar) / Y) (by decide : 0 < 4)
   obtain ⟨K, _, _, _, f, hf⟩ := exists_field ((Set.finite_singleton z).insert w)
-  obtain ⟨w', rfl⟩ := hf (Set.mem_insert _ _)
-  obtain ⟨z', rfl⟩ := hf (Set.mem_insert_of_mem _ (Set.mem_singleton _))
+  rcases hf (Set.mem_insert _ _), hf (Set.mem_insert_of_mem _
+      (Set.mem_singleton _)) with ⟨⟨w', rfl⟩, ⟨z', rfl⟩⟩
   have hw' : Root w' := f.injective (by simpa [Shape.Root] using hw)
   have := totally_complex hw'
   have hz' : z'^4 * Y = (X:K) := by

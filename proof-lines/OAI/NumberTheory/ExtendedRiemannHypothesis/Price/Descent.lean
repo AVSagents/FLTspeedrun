@@ -58,47 +58,44 @@ private lemma finite_arch (T : X → K) : Function.HasFiniteSupport (logArch T) 
 private lemma arch_eq (T : X → K) : arch T = ∑ᶠ v, v.weight * logArch T v := by
   have hf : Function.HasFiniteSupport (fun v => v.weight * logArch T v) :=
     (finite_arch T).mul_right Place.weight
-  rw [Place.finsum_split hf]
-  simp [logArch, arch]
+  exact Place.finsum_split hf ▸ by simp [logArch, arch]
 
 /-- The archimedean term in product formula is invariant under field extension. -/
 public lemma arch_map (i : K →+* F) (T : X → K) : arch (i ∘ T) = arch T := by
-  rw [arch_eq, arch_eq, ← Place.weighted_comap i (finite_arch T)]
-  exact finsum_congr fun w => by cases w <;> rfl
+  simpa only [arch_eq, arch_eq, ← Place.weighted_comap i
+      (finite_arch T)] using finsum_congr fun w => by cases w <;> rfl
 end Price
 
 namespace ColdPrice
 variable [Finite X] {A : Type} [Field A]
-private lemma weight_above (i : K →+* F) (v : FinPlace K) :
+private lemma weight_above (i : K →+* F) v :
     ∑ w : FinPlace.Above i v, w.val.place.weight = v.place.weight := by
-  rw [← Place.sum_weight_above i v.place, ← (FinPlace.aboveEquiv i v).sum_comp]
+  rw [← Place.sum_weight_above i v.place, ← (FinPlace.aboveEquiv ..).sum_comp]
   rfl
 
 /-- Product formula test on a subfield, retaining samples above it. -/
-public theorem ProductFormulaAt.from_subfield {H : ColdPrice A} {j : F →+* A}
-    (h : H.ProductFormulaAt j) (i : K →+* F) (L : Layout Plane X) {T : X → K}
-    (hn : T ≠ 0) (hi : ∀ x, IsIntegral ℤ (T x)) (s : Finset (FinPlace K)) {t : ℝ} (ht : 0 < t) :
-    ∃ P : s → (Σ w, Sample H j t w),
-      (∀ v : s, ∀ x : K, (P v).2.av (j (i x)) = v.val.abv x ^ t) ∧
-      0 ≤ (∑ v : s, v.val.place.weight *
-        ((P v).2.price.real L (j ∘ i ∘ T) - H.real L (j ∘ i ∘ T))) + t * Price.arch T := by
+public theorem ProductFormulaAt.from_subfield {H} {j : F →+* A}
+    (h : H.ProductFormulaAt j) (i : K →+* F) L {T : X → K}
+    (hn : T ≠ 0) (hi : ∀ x, IsIntegral ℤ <| T x) (s : Finset <| FinPlace K) {t} (ht : 0 < t) :
+    ∃ P : s → Σ w, Sample H j t w,
+      (∀ v, ∀ x, (P v).2.av (j <| i x) = v.val.abv x ^ t) ∧
+      0 ≤ ∑ v, v.val.place.weight *
+        ((P v).2.price.real L (j ∘ i ∘ T) - H.real L (j ∘ i ∘ T)) + t * Price.arch T := by
   have hinj : Function.Injective (fun k : (Σ v : s, FinPlace.Above i v) => k.2.val) := by
     rintro ⟨v, w⟩ ⟨v', w'⟩ (e : w.val = w'.val)
     grind
   have hn' : i ∘ T ≠ 0 := by simpa [funext_iff] using hn
-  have hi' : ∀ x, IsIntegral ℤ ((i ∘ T) x) := fun x =>
+  have hi' := fun x =>
     (hi x).map_of_comp_eq (.id ℤ) i (Subsingleton.elim ..)
   obtain ⟨P, hP⟩ := h.query L hn' hi' hinj ht
   rw [Price.arch_map, Fintype.sum_sigma] at hP
   choose w hw using fun v : s => Finite.exists_max (fun w =>
-    (P ⟨v, w⟩).price.real L (j ∘ i ∘ T))
+    (P ⟨v, w⟩).price.real L _)
   refine ⟨fun v => ⟨_, P ⟨v, w v⟩⟩, fun v x => ?_, ?_⟩
-  · refine ((P ⟨v, w v⟩).av_map _).trans ?_
-    change (w v).val.abv (i x) ^ t = _
-    rw [← FinPlace.abv_comap, (w v).property]
+  · exact ((P ⟨v, w v⟩).av_map _).trans (by rw [← FinPlace.abv_comap, (w v).property])
   · refine hP.trans (add_le_add (Finset.sum_le_sum fun v _ => ?_) le_rfl)
-    rw [← weight_above i v, Finset.sum_mul]
-    exact Finset.sum_le_sum fun z _ => mul_le_mul_of_nonneg_left
+    simpa [← weight_above i v, Finset.sum_mul] using Finset.sum_le_sum fun z _ =>
+        mul_le_mul_of_nonneg_left
       (sub_le_sub (hw v z) le_rfl) z.val.place.weight_pos.le
 end ColdPrice
 end OAI.NumberTheory.ExtendedRiemannHypothesis
@@ -120,8 +117,6 @@ lemma in_number_field (x y : A) :
     ∃ (K : Type) (_ : Field K) (_ : NumberField K) (j : K →+* A) (a b : K),
       x = j a ∧ y = j b := by
   let K := adjoin ℚ ({x, y} : Set A)
-  have : FiniteDimensional ℚ K :=
-    finiteDimensional_adjoin (fun z _ => Algebra.IsIntegral.isIntegral z)
   exact ⟨K, inferInstance, .mk, K.val.toRingHom,
     ⟨x, subset_adjoin _ _ (by simp)⟩, ⟨y, subset_adjoin _ _ (by simp)⟩, rfl, rfl⟩
 
@@ -132,8 +127,7 @@ lemma Grows.model (g : Grows u φ) : Model u φ := by
     obtain ⟨K, _, _, j, a, b, rfl, rfl⟩ := in_number_field x y
     filter_upwards [g j] with i ⟨e, h⟩
     have h' (z : K) : φ i (j z) = e z := congrFun h z
-    rw [← map_zero j, ← map_one j, ← map_add j, ← map_mul j]
-    simp only [h']
+    simp only [← map_zero j, ← map_one j, ← map_add j, ← map_mul j, h']
     simp
   exact ⟨(aux 0 0).mono fun _ => And.left,
     (aux 0 0).mono fun _ h => h.2.1,
@@ -141,13 +135,13 @@ lemma Grows.model (g : Grows u φ) : Model u φ := by
     fun x y => (aux x y).mono fun _ h => h.2.2.2⟩
 
 variable {K : Type} [Field K] [NumberField K]
-lemma finite_range (x : K) : (Set.range (fun v : Place K => v.abv x)).Finite := by
+lemma finite_range x : (Set.range fun v : Place K => v.abv x).Finite := by
   rcases eq_or_ne x 0 with rfl | hx
-  · exact (Set.finite_singleton 0).subset (by rintro _ ⟨v, rfl⟩; simp)
-  have hs := eventually_cofinite.mp (Place.eventually_one hx)
-  apply ((hs.image (fun v => v.abv x)).insert 1).subset
+  apply (Set.finite_singleton 0).subset
+  simp
+  apply (((eventually_cofinite.mp <| Place.eventually_one hx).image _).insert 1).subset
   rintro _ ⟨v, rfl⟩
-  exact (eq_or_ne (v.abv x) 1).imp id (fun h => ⟨v, h, rfl⟩)
+  exact (eq_or_ne ..).imp id fun h => ⟨v, h, rfl⟩
 
 variable [∀ i, NumberField (F i)]
 lemma Grows.stable (g : Grows u φ) (w : ∀ i, FinPlace (F i)) (x : A) :
@@ -159,12 +153,12 @@ lemma Grows.stable (g : Grows u φ) (w : ∀ i, FinPlace (F i)) (x : A) :
     filter_upwards [g j] with i ⟨e, h⟩
     rw [show φ i (j a) = e a from congrFun h a, ← FinPlace.abv_comap]
     exact ⟨⟨_, Place.fin _, rfl⟩, rfl⟩
-  obtain ⟨b, hb⟩ := frequently_exists.mp h.frequently
-  exact ⟨b, Ultrafilter.frequently_iff_eventually.mp hb⟩
+  exact (frequently_exists.mp h.frequently).elim fun b hb => ⟨b,
+      Ultrafilter.frequently_iff_eventually.mp hb⟩
 
 /-- Stagewise thermal sample, place included. -/
 abbrev Local (p : ColdPrice K) (t : ℝ) := Σ w, p.Sample (.id K) t w
-lemma local_nonempty (p : ColdPrice K) (hp : p.ProductFormulaAt (.id K)) {t : ℝ} (ht : 0 < t) :
+lemma local_nonempty p (hp : p.ProductFormulaAt (.id K)) {t} (ht : 0 < t) :
     Nonempty (Local p t) := by
   obtain ⟨w, h⟩ := Place.base_surjective (K := K) (some ⟨2, Nat.prime_two⟩)
   cases w with
@@ -173,8 +167,8 @@ lemma local_nonempty (p : ColdPrice K) (hp : p.ProductFormulaAt (.id K)) {t : �
 
 variable {p : ∀ i, ColdPrice (F i)} {H : ColdPrice A} {j : K →+* A} {t : ℝ}
 lemma Grows.sample (g : Grows u φ) (hH : Converges u φ (fun i => (p i).toFlexPrice) H.toFlexPrice)
-    (P : ∀ i, Local (p i) t) {v : FinPlace K}
-    (hv : ∀ᶠ i in u, ∀ x : K, (P i).2.av (φ i (j x)) = v.abv x ^ t) :
+    (P : ∀ i, Local (p i) t) {v}
+    (hv : ∀ᶠ i in u, ∀ x, (P i).2.av (φ i <| j x) = v.abv x ^ t) :
     ∃ Q : H.Sample j t v,
       Converges u φ (fun i => (P i).2.price.toFlexPrice) Q.price.toFlexPrice := by
   obtain ⟨av, tr⟩ : ∃ av, Tracks u φ (fun i => (P i).2.av) av := by
@@ -195,7 +189,13 @@ lemma Grows.sample (g : Grows u φ) (hH : Converges u φ (fun i => (p i).toFlexP
 lemma Grows.pf (g : Grows u φ) (h : ∀ i, ∃ q : ColdPrice (F i), q.ProductFormulaAt (.id _)) :
     ∃ q : ColdPrice A, q.ProductFormula := by
   choose p hp using h
-  obtain ⟨H, hH⟩ := g.model.cold_limit p
+  obtain ⟨H, hH⟩ : ∃ Q : ColdPrice A, Converges u φ (fun i => (p i).toFlexPrice) Q.toFlexPrice
+  obtain ⟨Q, hQ⟩ := g.model.price_limit g.model.tracks_triv fun i => (p i).toPrice
+  refine ⟨⟨Q, ?_⟩, hQ⟩
+  intro X _ L T a ha
+  exact tendsto_nhds_unique_of_eventuallyEq (hQ _ T)
+    (((continuous_scaleBot ha).tendsto _).comp (hQ L T))
+    (.of_forall fun i => (p i).hom _ _ ha)
   refine ⟨H, ?_⟩
   intro K _ _ j X _ L T hn hi s t ht
   -- Test at each sufficiently large stage.

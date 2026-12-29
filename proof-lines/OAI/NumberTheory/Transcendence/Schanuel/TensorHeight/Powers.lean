@@ -22,33 +22,31 @@ theorem two_charge (d n) : (2:ℝ) ^ charge d n = ↑(n+1 : ℕ) ^ d := by
   rw [charge, mul_comm, Real.rpow_mul_natCast (by norm_num), rpow_bits, Fintype.card_fin]
 
 open Filter in
-theorem eventually_charge_le (d) {ε : ℝ} (hε : 0 < ε) : ∀ᶠ n in atTop, charge d n ≤ ε * n := by
-  filter_upwards [eventually_poly_le d hε] with n hn
-  exact (Real.rpow_le_rpow_left_iff (by norm_num : (1:ℝ)<2)).mp ((two_charge d n).le.trans hn)
+theorem eventually_charge_le d {ε} (hε : 0 < ε) : ∀ᶠ n in atTop, charge d n ≤ ε * n :=
+    (eventually_poly_le d hε).mono fun n hn => (Real.rpow_le_rpow_left_iff <| by norm_num).mp <|
+    (two_charge ..).le.trans hn
 
 private def act (d : X × Y → ℤ) (v : X → K) (y : Y) : K := ∑ x, v x * d (x, y)
 
 variable {σ : InfinitePlace K}
 omit [NumberField K] [Places K] [Fintype Y] in
-private theorem entry_act (d : X × Y → ℤ) (v : X → K) (z : ℂ) (y) :
-    z * σ.embedding (act d v y) = ∑ x, (z * σ.embedding (v x)) * d (x, y) := by
+private theorem entry_act (d : X × Y → ℤ) v z y :
+    z * σ.embedding (act d v y) = ∑ x, z * σ.embedding (v x) * d (x, y) := by
   simp [act, map_sum, map_intCast, mul_assoc, Finset.mul_sum]
 
 omit [Fintype Y] in
-private theorem fits_act_fin {w : ↥(Places.selected (K:=K))}
-    (d : X × Y → ℤ) {v : X → K} {a}
-    (h : LocalBound (.inl w) v a) : LocalBound (.inl w) (act d v) a := by
-  intro y
-  refine finite_sum w.val (fun x => ?_)
-  rw [map_mul]
-  exact (mul_le_of_le_one_right (w.val.abv.nonneg _)
-    (w.val.abv_le_one ⟨(d (x,y) : K),isIntegral_intCast _⟩)).trans (h x)
+private theorem fits_act_fin {w}
+    (d : X × Y → ℤ) {v : X → K} {a} : LocalBound (.inl w) v a → LocalBound (.inl w) (act d v) a :=
+        fun h y => finite_sum w.val fun x => by
+          simp
+          exact (mul_le_of_le_one_right (w.val.abv.nonneg _)
+            <| w.val.abv_le_one ⟨_,isIntegral_intCast _⟩).trans <| h x
 
 private theorem fits_scaled {v : X → K} (a g : ℝ) :
     LocalBound (.inr σ) v (g+a) ↔
       ∑ x, ‖↑((2:ℝ)^(-a)) * σ.embedding (v x)‖ ^ 2 ≤ ((2:ℝ)^g) ^ 2 := by
-  rw [LocalBound.arch_iff]
-  simp only [norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs, ← Finset.mul_sum]
+  simp only [LocalBound.arch_iff, norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs,
+      ← Finset.mul_sum]
   rw [Real.rpow_neg (by norm_num), inv_pow, inv_mul_le_iff₀ (by positivity), two_add,
     mul_pow, mul_comm (((2:ℝ)^g) ^ 2)]
 
@@ -95,15 +93,13 @@ private theorem liquid_power [Fintype S] [Nonempty X] (res : L.Res v M z) :
   · refine le_trans ?_ (two_mono (le_add_of_nonneg_left hb))
     rw [two_charge]
     exact_mod_cast hB
-  · rw [tpow_apply]
-    simp_rw [hz, Fintype.prod_sum, Finset.prod_mul_distrib, em, Finset.mul_sum]
+  · simp only [tpow_apply, hz, Fintype.prod_sum, Finset.prod_mul_distrib, em, Finset.mul_sum]
     rw [Finset.sum_comm]
     simp_rw [act, Finset.mul_sum, tpow_apply]
     grind
   refine ⟨fun y => IsIntegral.sum _ (fun x _ => (hv x).mul (isIntegral_intCast _)),
     (fun t => extra + u t), ?_, fun t => ?_⟩
   · rw [tax_add, tax_const]
-    unfold extra r
     linarith only [hu]
   refine ⟨I t, tI t, (hi t).trans (two_mono (le_add_of_nonneg_right (charge_nonneg ..))),
     (fun k => act (d i) (w t k)), j t, fun y => ?_, fun k => ⟨?_, fun hn => ?_⟩⟩
@@ -112,8 +108,7 @@ private theorem liquid_power [Fintype S] [Nonempty X] (res : L.Res v M z) :
     cases t with
     | inl => exact (fits_act_fin _ (g _ k).1).mono (le_add_of_nonneg_left he)
     | inr σ =>
-      rw [fits_scaled]
-      simp_rw [entry_act]
+      simp only [fits_scaled, entry_act]
       refine le_trans ?_ ((h i).2.trans cost')
       have e (x) : ↑((2:ℝ)^(-(u (.inr σ)+ j (.inr σ) k))) *
           σ.embedding (w (.inr σ) k x) = f ⟨σ, k⟩ x := rfl
@@ -144,22 +139,20 @@ def WeightedPrices.within (P : WeightedPrices K S I) (b : I → ℝ) : WeightTes
 /-- A bond: if nonzero, comes by restriction from a tensor with vaults
 for its powers, at mass per copy `a`, logarithmic overhead and bill
 per copy `b`. -/
-def PowerBound (P : WeightedPrices K S I) (x : Obj K S) (a : ℝ) (b : I → ℝ) : Prop :=
-  x ≠ 0 →
-  ∃ (X : Type) (_ : Fintype X) (L : Layout S X) (v : X → K),
+def PowerBound (P : WeightedPrices K S I) (x : Obj K S) (a : ℝ) (b : I → ℝ) : Prop := x ≠ 0 →
+  ∃ (X : Type) (_ : Fintype X) (L : Layout ..) (v : X → K),
     Obj.Res (Raw.of L v).obj x ∧
-    ∃ d, ∀ n : ℕ, LocalExpansion (L.pow n) (tpow v n) (n*a) (charge d n)
-      (P.within (fun i => n * b i))
+    ∃ d, ∀ n, LocalExpansion (L.pow n) (tpow v n) (n*a) (charge d n)
+      <| P.within (n * b ·)
 
 namespace PowerBound
 variable {P : WeightedPrices K S I} {x y : Obj K S} {a a' : ℝ} {b b' : I → ℝ}
-lemma mono (h : PowerBound P x a b) (ha : a ≤ a') (hb : ∀ i, b i ≤ b' i) :
-    PowerBound P x a' b' := by
-  intro hx
+lemma mono : PowerBound P x a b → a ≤ a' → (∀ i, b i ≤ b' i) → PowerBound P x a' b' :=
+    fun h _ hb hx => by
   obtain ⟨X, tX, L, v, rel, d, g⟩ := h hx
-  exact ⟨X, tX, L, v, rel, d, fun n => (g n).mono
-    (by gcongr) le_rfl (fun _ _ h i => (h i).trans
-      (mul_le_mul_of_nonneg_left (hb _) (Nat.cast_nonneg _)))⟩
+  use X, tX, L, v, rel, d, fun n => g n |>.mono
+    (by gcongr) le_rfl fun _ _ h i => h i |>.trans
+      <| mul_le_mul_of_nonneg_left (hb _) <| Nat.cast_nonneg _
 
 lemma res (h : PowerBound P x a b) (rel : x.Res y) : PowerBound P y a b := by
   intro hy
@@ -172,21 +165,20 @@ private theorem via_obj {α β} (eq : (Raw.of L v).obj = (Raw.of M z).obj) (ne :
   exact (show v = z ∘ e from funext eq).symm ▸ h.comap e he
 
 lemma mul (hx : PowerBound P x a b) (hy : PowerBound P y a' b') :
-    PowerBound P (x*y) (a+a') (fun i => b i + b' i) := by
-  intro hn
-  obtain ⟨X, tX, L, v, r, c, g⟩ := hx (left_ne_zero_of_mul hn)
-  obtain ⟨Y, tY, M, z, s, d, h⟩ := hy (right_ne_zero_of_mul hn)
-  refine ⟨X × Y, inferInstance, L.prod M, tmul v z, r.mul s, c+d, fun n => ?_⟩
-  rw [charge_add, mul_add]
-  refine via_obj ?_ ?_ ((g n).prod (h n) ?_)
-  · change ((((Raw.of L v).prod (Raw.of M z)).power n)).obj =
-      ((Raw.of L v).power n).obj * ((Raw.of M z).power n).obj
-    rw [Raw.power_obj, Raw.power_obj, Raw.power_obj, Raw.prod_obj, mul_pow]
-  · change ((((Raw.of L v).prod (Raw.of M z)).power n)).obj ≠ 0
-    simpa [Raw.power_obj, Raw.prod_obj] using pow_ne_zero _ ((r.mul s).ne hn)
-  · intro x j y k hx hy _ i
-    rw [Int.cast_add]
-    linarith only [hx i, hy i, (P.price i).mul_le x y]
+    PowerBound P (x*y) (a+a') (fun i => b i + b' i) := fun hn => by
+      obtain ⟨X, tX, L, v, r, c, g⟩ := hx (left_ne_zero_of_mul hn)
+      obtain ⟨Y, tY, M, z, s, d, h⟩ := hy (right_ne_zero_of_mul hn)
+      refine ⟨X × Y, inferInstance, L.prod M, tmul v z, r.mul s, c+d, fun n => ?_⟩
+      rw [charge_add, mul_add]
+      refine via_obj ?_ ?_ ((g n).prod (h n) ?_)
+      · change ((((Raw.of L v).prod (Raw.of M z)).power n)).obj =
+          ((Raw.of L v).power n).obj * ((Raw.of M z).power n).obj
+        rw [Raw.power_obj, Raw.power_obj, Raw.power_obj, Raw.prod_obj, mul_pow]
+      · change ((((Raw.of L v).prod (Raw.of M z)).power n)).obj ≠ 0
+        simpa [Raw.power_obj, Raw.prod_obj] using pow_ne_zero _ ((r.mul s).ne hn)
+      · intro x j y k hx hy _ i
+        rw [Int.cast_add]
+        linarith only [hx i, hy i, (P.price i).mul_le x y]
 
 lemma of_fits (hv : IntegralEntries v) (g : ∀ t, LocalBound t v a) :
     PowerBound P (Raw.of L v).obj a (fun i => P.price i (Raw.of L v).obj) := by
@@ -198,10 +190,10 @@ lemma of_fits (hv : IntegralEntries v) (g : ∀ t, LocalBound t v a) :
   change P.price i ((Raw.of L v).power n).obj ≤ _
   rw [Raw.power_obj, (P.price i).pow]
 
-lemma one : PowerBound P (1 : Obj K S) 0 (fun _ => 0) := by
-  refine (of_fits (L:=(Raw.one K S).lay) (v:=(Raw.one K S).val)
-    (fun _ => isIntegral_one) (fun _ => LocalBound.unit _)).mono le_rfl fun i => ?_
-  exact (P.price i).one.le
+lemma one : PowerBound P 1 0 fun _ => 0 := by
+  apply (of_fits
+    (Function.const _ isIntegral_one) fun _ => LocalBound.unit _).mono le_rfl
+  exact fun i => P.price i |>.one.le
 
 lemma prod {J : Type*} (t : Finset J) (x : J → Obj K S) (a : J → ℝ) (b : J → I → ℝ)
     (h : ∀ j ∈ t, PowerBound P (x j) (a j) (b j)) :
@@ -218,7 +210,14 @@ theorem crude (x : Obj K S) :
       PowerBound P (Obj.map f x) a (fun i => P.price i (Obj.map f x)) := by
   obtain ⟨r, rfl⟩ := x.exists_rep
   let := Fintype.ofFinite r.X
-  obtain ⟨z, hz, h⟩ := clear r.val
+  obtain ⟨z, hz, h⟩ : ∃ z : K, z ≠ 0 ∧ IntegralEntries (z • r.val)
+  obtain ⟨b, h⟩ := IsLocalization.exist_integer_multiples_of_finite
+    (nonZeroDivisors <| RingOfIntegers K) r.val
+  refine ⟨algebraMap _ K b.val, ?_, fun x => ?_⟩
+  simp
+  rw [Pi.smul_apply, smul_eq_mul, ← Algebra.smul_def]
+  obtain ⟨y, hy⟩ := h x
+  exact hy ▸ y.property
   obtain ⟨a, ha⟩ := h.fits
   refine ⟨a, fun {T J} P f => ?_⟩
   let L := r.lay.map f
@@ -228,26 +227,23 @@ theorem crude (x : Obj K S) :
     apply Obj.res_obj.mpr
     simpa only [Pi.smul_def, smul_eq_mul, mul_comm] using Layout.res_mul w (L.pure_const a)
   have inv : y.Res x := by simpa only [inv_smul_smul₀ hz] using scale (z • r.val) z⁻¹
-  exact ((of_fits (L:=L) h ha).res inv).mono le_rfl fun i => (P.price i).res (scale r.val z)
+  exact ((of_fits h ha).res inv).mono le_rfl fun i => (P.price i).res (scale r.val z)
 
 private theorem liquidity_core [Fintype S] (h : PowerBound P x a b) (hx : x ≠ 0) :
-    ∃ d, ∀ n : ℕ,
+    ∃ d, ∀ n,
       let e := bits (InfinitePlace K) + charge d n
-      HasSpanBound (x^n) (n*a + e) e (P.within (fun i => n * b i)) := by
+      HasSpanBound (x^n) (n*a + e) e <| P.within fun i => n * b i := by
   obtain ⟨r, rfl⟩ := x.exists_rep
   let := Fintype.ofFinite r.X
   obtain ⟨X, tX, L, v, rel, c, g⟩ := h hx
-  have : Nonempty X := ⟨(Raw.exists_ne (rel.ne hx)).choose⟩
-  obtain ⟨d, p⟩ := liquid_power (Obj.res_obj.mp rel)
-  refine ⟨c+d, fun n => ?_⟩
-  dsimp only
+  have : Nonempty X := ⟨(Raw.exists_ne <| rel.ne hx).choose⟩
+  obtain ⟨d, p⟩ := liquid_power <| Obj.res_obj.mp rel
+  use c+d
+  intro n
   rw [charge_add]
-  have transfer : ∀ r s j, Obj.Res r s → P.within (fun i => n * b i) r j →
-      s ≠ 0 → P.within (fun i => n * b i) s j :=
-    fun _ _ _ rs hr _ i => (add_le_add_left ((P.price i).res rs) _).trans (hr i)
-  refine (p n _ _ _ (charge_nonneg ..) transfer (g n)).mono
-    ?_ (le_add_of_nonneg_left (bits_nonneg _)) (fun _ _ => id)
-  linarith only [charge_nonneg d n]
+  apply (p n _ _ _ (charge_nonneg ..) (fun _ _ _ rs hr _ i => (add_le_add_left ((P.price i).res rs)
+    _).trans <| hr i) <| g n).mono _ (le_add_of_nonneg_left <| bits_nonneg _) fun _ _ => id
+  linarith [charge_nonneg d n]
 
 open Filter in
 /-- One witness at finite cost and a positive power meeting a given rate. -/
@@ -256,8 +252,7 @@ lemma liquid [Finite S] (h : PowerBound P x a b) {ε : ℝ} (he : 0 < ε) :
     ∃ n : ℕ, 0 < n ∧
       HasSpanBound (x^n) (n*a + ε*n) (ε*n) (P.within (fun i => n * b i)) := by
   by_cases hx : x = 0
-  · rw [hx]
-    exact ⟨⟨0, HasSpanBound.zero⟩, 1, by decide, by rw [pow_one]; exact HasSpanBound.zero⟩
+  · exact hx ▸ ⟨⟨0, HasSpanBound.zero⟩, 1, by decide, by simp [pow_one, HasSpanBound.zero]⟩
   let := Fintype.ofFinite S
   obtain ⟨d, g⟩ := h.liquidity_core hx
   refine ⟨⟨bits (InfinitePlace K) + charge d 1, by simpa using g 1⟩, ?_⟩

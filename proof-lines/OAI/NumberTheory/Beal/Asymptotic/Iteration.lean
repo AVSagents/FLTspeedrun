@@ -13,16 +13,17 @@ theorem eventually_tensor {p : ι × κ → Prop} :
     (∀ᶠ ik in tensor u v, p ik) ↔ ∀ᶠ i in u, ∀ᶠ k in v, p (i,k) := Iff.rfl
 
 namespace Asymptotic
-private theorem iterMono {f g : ι × κ → ℝ}
-    (h : ∀ᶠ i in u, mk v (fun k => f (i,k)) ≤ mk v (fun k => g (i,k))) :
+section
+variable {f g : ι × κ → ℝ}
+private theorem iterMono (h : ∀ᶠ i in u, mk v (fun k => f (i,k)) ≤ mk v (fun k => g (i,k))) :
     mk (tensor u v) f ≤ mk (tensor u v) g :=
   mk_le.mpr fun ε hε => (eventually_tensor ..).mpr (h.mono fun _ hi => mk_le.mp hi ε hε)
 
-private theorem iterEq {f g : ι × κ → ℝ}
-    (h : ∀ i, mk v (fun k => f (i,k)) = mk v (fun k => g (i,k))) :
+private theorem iterEq (h : ∀ i, mk v (fun k => f (i,k)) = mk v (fun k => g (i,k))) :
     mk (tensor u v) f = mk (tensor u v) g :=
   le_antisymm (iterMono _ _ (.of_forall fun i => (h i).le))
     (iterMono _ _ (.of_forall fun i => (h i).ge))
+end
 
 /-- Flatten an iteration of asymptotic prices. -/
 def pack : (ι → Asymptotic v) →ₗ[ℝ] Asymptotic (tensor u v) where
@@ -32,13 +33,12 @@ def pack : (ι → Asymptotic v) →ₗ[ℝ] Asymptotic (tensor u v) where
     apply iterEq
     simp_all [mk_add]
   map_smul' c x := by
-    simp only [RingHom.id_apply]
-    rw [← map_smul]
+    simp only [RingHom.id_apply, ← map_smul]
     apply iterEq
     simp [mk_const_mul]
 
 theorem pack_mk (f : ι → κ → ℝ) :
-    pack u v (fun i => mk v (f i)) = mk (tensor u v) (fun ik => f ik.1 ik.2) :=
+    pack u v (mk v <| f ·) = mk (tensor u v) fun ik => f ik.1 ik.2 :=
   iterEq _ _ (fun i => mk_rep (mk v (f i)))
 
 @[simp]
@@ -51,9 +51,9 @@ theorem pack_congr (h : x =ᶠ[u] y) : pack u v x = pack u v y :=
   le_antisymm (pack_mono h.le) (pack_mono h.ge)
 theorem monotone_pack : Monotone (pack u v) := fun _ _ h => pack_mono (.of_forall h)
 theorem pack_add (x y : ι → Asymptotic v) :
-    pack u v (fun i => x i + y i) = pack u v x + pack u v y := map_add (pack u v) x y
+    pack _ v (fun i => x i + y i) = pack u v x + pack u v y := map_add (pack u v) x y
 theorem pack_sub (x y : ι → Asymptotic v) :
-    pack u v (fun i => x i - y i) = pack u v x - pack u v y := map_sub (pack u v) x y
+    pack _ v (fun i => x i - y i) = pack u v x - pack u v y := map_sub (pack u v) x y
 theorem pack_lt_eventually (h : pack u v x < pack u v y) : ∀ᶠ i in u, x i < y i :=
   (Ultrafilter.eventually_or.mp (.of_forall fun i => lt_or_ge (x i) (y i))).resolve_right
     (fun hh => h.not_ge (pack_mono hh))
@@ -70,12 +70,11 @@ theorem pack_le : pack u v x ≤ pack u v y ↔ ∀ ε : ℝ, 0 < ε → ∀ᶠ 
     exact pack_mono (h ε hε)
 
 variable (u v)
-theorem pack_const_le {f g : ι → ℝ} :
-    pack u v (fun i => const v (f i)) ≤ pack u v (fun i => const v (g i)) ↔
+theorem pack_const_le {f g} :
+    pack u v (const v <| f ·) ≤ pack u v (const v <| g ·) ↔
     mk u f ≤ mk u g := by simp_rw [pack_le, mk_le, ← map_add, const_le]
 
-private def outerFn (z : Asymptotic u) : Asymptotic (tensor u v) :=
-  pack u v (fun i => const v (z.rep i))
+private def outerFn (z : Asymptotic u) := pack u v (const v <| z.rep ·)
 private theorem outerFn_mk (f : ι → ℝ) :
     outerFn u v (mk u f) = mk (tensor u v) (fun ik => f ik.1) := by
   have : outerFn u v (mk u f) = pack u v (fun i => const v (f i)) := by
@@ -86,8 +85,7 @@ private theorem outerFn_mk (f : ι → ℝ) :
 def outer : Asymptotic u →ₗ[ℝ] Asymptotic (tensor u v) where
   toFun := outerFn u v
   map_add' z t := by
-    obtain ⟨f,rfl⟩ := mk_surjective _ z
-    obtain ⟨g,rfl⟩ := mk_surjective _ t
+    rcases mk_surjective _ z, mk_surjective _ t with ⟨⟨f,rfl⟩, ⟨g,rfl⟩⟩
     rw [← map_add, outerFn_mk, outerFn_mk, outerFn_mk, ← map_add]
     rfl
   map_smul' c z := by
@@ -97,7 +95,7 @@ def outer : Asymptotic u →ₗ[ℝ] Asymptotic (tensor u v) where
 
 theorem outer_mk (f : ι → ℝ) :
     outer u v (mk u f) = mk (tensor u v) (fun ik => f ik.1) := outerFn_mk ..
-theorem pack_const (f : ι → ℝ) : pack u v (fun i => const v (f i)) = outer u v (mk u f) := by
+theorem pack_const f : pack u v (const v <| f ·) = outer u v (mk u f) := by
   simp_rw [← mk_const, pack_mk, outer_mk]
 
 @[simp]

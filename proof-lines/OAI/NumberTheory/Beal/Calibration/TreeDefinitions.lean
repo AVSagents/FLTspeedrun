@@ -37,13 +37,7 @@ structure Sound : Prop where
 
 /-- A slot propagated through the other factor on a tensor step is
 witnessed by tensoring with this "passive" rebate, active everywhere. -/
-def passive (z : Slot K) : Rebate K A where
-  slot := z
-  active := .univ
-  f := x.h
-  F := 1
-  C := x.mat
-  D := x.mat⁻¹
+def passive (z : Slot K) : Rebate K A := ⟨z, .univ, x.h, 1, x.mat, x.mat⁻¹⟩
 
 def tensorReb (l : Rebate K A) (r : Rebate K A') : Rebate K (A × A') where
   slot := l.slot -- always the common slot
@@ -73,45 +67,38 @@ private theorem valid_passive (hx : x.Sound) (z : Slot K) : (x.passive z).Valid 
   active_D := fun _ _ _ _ => Finset.mem_univ _
   tri := by simp [passive, Matrix.one_apply]
 
-private theorem valid_tensorReb {l : Rebate K A} {r : Rebate K A'}
+private theorem valid_tensorReb {l} {r}
     (hl : l.Valid x.mat x.h) (hr : r.Valid y.mat y.h) :
     (tensorReb l r).Valid (x.tensor y).mat (x.tensor y).h := by
   constructor
-  · simp only [tensor, tensorReb, ← Matrix.mul_kronecker_mul, hl.factor, hr.factor]
-  · simp only [tensorReb, ← Matrix.mul_kronecker_mul, hl.inv, hr.inv, Matrix.one_kronecker_one]
+  simp [tensor, tensorReb, ← Matrix.mul_kronecker_mul, hl.factor, hr.factor]
+  simp [tensorReb, ← Matrix.mul_kronecker_mul, hl.inv, hr.inv, Matrix.one_kronecker_one]
   all_goals
-    rintro ⟨a,a'⟩ ha ⟨b,b'⟩ hab
-    simp only [tensorReb, Matrix.kronecker_apply, mul_ne_zero_iff] at hab
+    rintro ⟨⟩ ha ⟨⟩ hab
+    simp [tensorReb, Matrix.kronecker_apply, mul_ne_zero_iff] at hab
     obtain ⟨ha₁,ha₂⟩ := Finset.mem_product.mp ha
-  · exact Finset.mem_product.mpr ⟨hl.active_C _ ha₁ _ hab.1, hr.active_C _ ha₂ _ hab.2⟩
-  · exact Finset.mem_product.mpr ⟨hl.active_D _ ha₁ _ hab.1, hr.active_D _ ha₂ _ hab.2⟩
-  · exact add_le_add (hl.tri _ ha₁ _ hab.1) (hr.tri _ ha₂ _ hab.2)
+  exact Finset.mem_product.mpr ⟨hl.active_C _ ha₁ _ hab.1, hr.active_C _ ha₂ _ hab.2⟩
+  exact Finset.mem_product.mpr ⟨hl.active_D _ ha₁ _ hab.1, hr.active_D _ ha₂ _ hab.2⟩
+  exact add_le_add (hl.tri _ ha₁ _ hab.1) <| hr.tri _ ha₂ _ hab.2
 
 theorem sound_tensor (hx : x.Sound) (hy : y.Sound) : (x.tensor y).Sound where
   unit := by
-    simp only [tensor]
-    rw [Matrix.isUnit_iff_isUnit_det, Matrix.det_kronecker]
-    exact (((Matrix.isUnit_iff_isUnit_det _).mp hx.unit).pow _).mul
+    simpa [tensor, Matrix.isUnit_iff_isUnit_det, Matrix.det_kronecker] using
+        (((Matrix.isUnit_iff_isUnit_det _).mp hx.unit).pow _).mul
       (((Matrix.isUnit_iff_isUnit_det _).mp hy.unit).pow _)
-  diag := by
-    rintro σ ⟨a,a'⟩
-    simp only [tensor, Matrix.kronecker_apply, hx.diag, hy.diag, mul_one]
-  tri := by
-    rintro σ ⟨a,a'⟩ ⟨b,b'⟩ h
+  diag := fun σ ⟨a,a'⟩ => by simp only [tensor, Matrix.kronecker_apply, hx.diag, hy.diag, mul_one]
+  tri := fun σ ⟨a,a'⟩ ⟨b,b'⟩ h => by
     simp only [tensor, Matrix.kronecker_apply, mul_ne_zero_iff] at h ⊢
     have := hx.tri _ _ _ h.1
     have := hy.tri _ _ _ h.2
     grind
-  total := by
-    intro σ
-    simp only [tensor, Fintype.sum_prod_type, Finset.sum_add_distrib, hy.total,
-      Finset.sum_const, ← Finset.smul_sum, hx.total]
+  total := fun σ => by simp only [tensor, Fintype.sum_prod_type, Finset.sum_add_distrib, hy.total,
+    Finset.sum_const, ← Finset.smul_sum, hx.total]
   rebate := by
     rintro (j|j)
     · exact valid_tensorReb (hx.rebate j) (valid_passive hy _)
     · exact valid_tensorReb (valid_passive hx _) (hy.rebate j)
-  norm_sq := by
-    rintro σ ⟨a,a'⟩
+  norm_sq := fun σ ⟨a,a'⟩ => by
     have hmap :
         (x.mat ⊗ₖ y.mat).map (fun w => σ w) =
         x.mat.map (fun w => σ w) ⊗ₖ y.mat.map (fun w => σ w) := by
@@ -121,8 +108,8 @@ theorem sound_tensor (hx : x.Sound) (hy : y.Sound) : (x.tensor y).Sound where
       Matrix.kronecker_apply, norm_mul, mul_pow, mul_add, exp_add]
     refine le_trans (le_of_eq ?_) (mul_le_mul (hx.norm_sq σ a) (hy.norm_sq σ a')
       (by positivity) (exp_pos _).le)
-    rw [Finset.sum_mul_sum]
-    exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => mul_mul_mul_comm ..
+    simpa only [Finset.sum_mul_sum] using Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun
+        _ _ => mul_mul_mul_comm ..
 
 variable (x y) [Fintype J] [Fintype J']
 /-- Marker slots on a packet. -/
@@ -132,16 +119,12 @@ theorem slots_tensor (a : A × A') : (x.tensor y).slots a = x.slots a.1 + y.slot
     tensorReb, passive, Finset.mem_product, Finset.mem_univ, and_true, true_and]
 
 omit [Fintype A] in
-theorem card_slots (a : A) : (x.slots a).card = ∑ j, if a ∈ (x.reb j).active then 1 else 0 := by
+theorem card_slots a : (x.slots a).card = ∑ j, if a ∈ (x.reb j).active then 1 else 0 := by
   simp [slots, Multiset.card_sum, apply_ite]
 
-omit [Fintype A] in
-theorem card_slots_le (a : A) : (x.slots a).card ≤ Fintype.card J := by
-  rw [x.card_slots, Finset.sum_boole, Nat.cast_id]
-  exact Finset.card_filter_le ..
 
 omit [Fintype A] in
-theorem of_mem_slots {a : A} {z : Slot K} (hz : z ∈ x.slots a) : ∃ j, z = (x.reb j).slot := by
+theorem of_mem_slots {a z} (hz : z ∈ x.slots a) : ∃ j, z = (x.reb j).slot := by
   obtain ⟨j,_,h⟩ := Multiset.mem_sum.mp hz
   exact ⟨j, by split at h <;> simp_all⟩
 
@@ -178,10 +161,9 @@ theorem pred_tensor [Nonempty A] (top : ℝ) :
   rw [← Finset.univ_product_univ, Finset.expect_product, mul_sub, Finset.mul_expect]
   simp only [Fintype.card_mul_expect]
   simp only [row_tensor, Finset.sum_add_distrib, Finset.sum_const,
-    Finset.card_univ, nsmul_eq_mul, ← Finset.mul_sum, Finset.expect_add_distrib]
-  rw [Fintype.expect_const]
-  simp only [← Finset.mul_expect, ← Finset.expect_mul]
-  ring
+    Finset.card_univ, nsmul_eq_mul, ← Finset.mul_sum, Finset.expect_add_distrib,
+        Fintype.expect_const]
+  grind [Finset.mul_expect, Finset.expect_mul]
 
 omit [Fintype A] in
 theorem active_const (a : A) (c : ℝ) :
@@ -221,19 +203,17 @@ theorem pred_erase (top B H : ℝ) (hB : 0 ≤ B) (hb : ∀ j, (x.reb j).slot.ba
   rw [pred, le_sub_iff_add_le, Finset.mul_expect, ← Finset.expect_add_distrib]
   refine Finset.expect_le_expect fun a _ => ?_
   simp only [← x.active_const, row, Fintype.sum_empty, add_zero, erase]
-  refine add_le_add le_rfl (Finset.sum_le_sum fun j _ => ?_)
-  rw [hb]
-  grind [mul_le_mul_of_nonneg_left, le_rfl]
+  exact add_le_add le_rfl (Finset.sum_le_sum fun j _ => (by grind
+      [mul_le_mul_of_nonneg_left, le_rfl]))
 
 /-- Scalar frame, to start the process. -/
-def root (H w : ℝ) : Frame K Unit Empty where
-  mat := 1
-  h _ := H
-  scale _ := w
-  len _ _ := w
-  lo _ := 1
-  rank _ := 0
-  reb := Empty.elim
+def root (H w : ℝ) : Frame K Unit Empty := ⟨1,
+  fun _ => H,
+  fun _ => w,
+  fun _ _ => w,
+  fun _ => 1,
+  fun _ => 0,
+  Empty.elim⟩
 
 theorem sound_root (H w : ℝ) : (root (K := K) H w).Sound where
   unit := isUnit_one
@@ -263,9 +243,8 @@ def inc : Letter m → ℕ := Sum.elim (fun _ => 2) (fun _ => 1)
 
 /-- Corresponding increment of output scale. -/
 def shift (D : ℕ) (i : Letter m) : ℝ := 2 * (inc i * log D)
-theorem shift_eq (D : ℕ) (i : Letter m) : shift D i = 4 * log D + Act.logScale (-2 * log D) i := by
-  cases i <;> simp only [shift, inc, Act.logScale, Sum.elim_inl, Sum.elim_inr] <;>
-    push_cast <;> ring
+theorem shift_eq D (i : Letter m) : shift D i = 4 * log D + Act.logScale (-2 * log D) i := by
+  cases i <;> simp [shift, inc, Act.logScale, Sum.elim_inl, Sum.elim_inr] <;> ring
 
 /-- A move producing a sound frame. One may ask for marker
 credit at increment `t` if the X rows of the inverse matrix
@@ -280,8 +259,7 @@ structure Move (s : Input K) (D : ℕ) where
   cover : mark = true → ∀ i j, act.mat⁻¹ (.inl i) j ≠ 0 → t ≤ act.h j
 
 namespace Move
-variable {s : Input K} {D : ℕ}
-variable (a : Move s D) (b : Band)
+variable {s : Input K} {D : ℕ} (a : Move s D) (b : Band)
 def active (τ : Gal(K/ℚ)) : Finset (Letter s.m) :=
   if a.mark then {.inl (.inl (s.slot τ))} else ∅
 
@@ -295,20 +273,14 @@ def frame : Frame K (Letter s.m) Gal(K/ℚ) where
   lo := a.vol.lo
   rank := a.vol.rank
   reb τ :=
-    { slot := ⟨τ,b⟩
-      active := a.active τ
-      f := fun _ => a.t
-      F := a.act.mat⁻¹
-      C := 1
-      D := 1 }
+    ⟨⟨τ,b⟩, a.active τ, fun _ => a.t, a.act.mat⁻¹, 1, 1⟩
 
 theorem sound : (a.frame b).Sound where
   unit := a.unit
   diag := a.vol.diag
   tri := a.vol.tri
   total := by simp [frame, shift_eq, Finset.sum_add_distrib, a.vol.total]
-  rebate := by
-    intro τ
+  rebate := fun τ => by
     simp only [frame]
     constructor <;> dsimp
     · exact Matrix.nonsing_inv_mul _ ((Matrix.isUnit_iff_isUnit_det _).mp a.unit)
@@ -319,32 +291,30 @@ theorem sound : (a.frame b).Sound where
       by_cases h : a.mark <;> simp [active, h] at hi
       subst i
       apply a.cover h
-  norm_sq := by
-    intro σ i
+  norm_sq := fun σ i => by
     simp only [frame, shift_eq, mul_add, exp_add]
-    refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_left (a.vol.norm_sq σ i) (exp_pos _).le)
-    grind [Finset.mul_sum, Finset.sum_congr]
+    exact le_trans (le_of_eq (by grind [Finset.mul_sum, Finset.sum_congr]))
+        (mul_le_mul_of_nonneg_left (a.vol.norm_sq σ i) (exp_pos _).le)
 
-theorem slots (i : Letter s.m) :
+theorem slots i :
     (a.frame b).slots i = if a.mark then currentSlots s b i else 0 := by
   by_cases h : a.mark
-  · simp only [Frame.slots, frame, active, h, ite_true, Finset.mem_singleton, currentSlots]
-    rw [← Finset.sum_filter]
-    refine Eq.trans ?_ (Multiset.sum_map_singleton _)
-    rw [Multiset.map_map]
-    rfl
-  · simp [Frame.slots, frame, active, h]
+  simp [Frame.slots, frame, active, h, ite_true, Finset.mem_singleton, currentSlots, ←
+      Finset.sum_filter]
+  apply Eq.trans _ <| Multiset.sum_map_singleton _
+  simp
+  rfl
+  simp [Frame.slots, frame, active, h]
 
 section Galois
 variable [IsGalois ℚ K]
 theorem count :
-    (∑ i, ((a.frame b).slots i).card) =
+    ∑ i, (a.frame b |>.slots i).card =
       if a.mark then Module.finrank ℚ K else 0 := by
   simp only [Frame.card_slots]
   rw [Finset.sum_comm]
-  have : Fintype.card Gal(K/ℚ) = Module.finrank ℚ K :=
-    (Nat.card_eq_fintype_card.symm.trans (IsGalois.card_aut_eq_finrank _ _))
-  by_cases h : a.mark <;> simp [frame, active, h, this]
+  by_cases h : a.mark <;> simp [frame, active, h, Nat.card_eq_fintype_card.symm.trans <|
+    IsGalois.card_aut_eq_finrank ..]
 
 theorem sum_row (top : ℝ) :
     (∑ i, (a.frame b).row top i) =
@@ -362,11 +332,11 @@ theorem sum_row (top : ℝ) :
     split <;> simp
 
 theorem sum_slope :
-    (∑ i, (a.frame b).slope i) =
-      Module.finrank ℚ K * (∑ i : Letter s.m, shift D i)
-        - (if a.mark then 2 * b.len * Module.finrank ℚ K else 0) := by
-  rw [← Fintype.card_mul_expect, Frame.mean_slope _ (a.sound b) b.len (fun _ => rfl),
-    mul_sub, mul_left_comm _ (Module.finrank ℚ K : ℝ), mul_left_comm _ (2 * b.len)]
+    ∑ i, (a.frame b).slope i =
+      Module.finrank ℚ K * ∑ i : Letter s.m, shift D i
+        - if a.mark then 2 * b.len * Module.finrank ℚ K else 0 := by
+  rw [← Fintype.card_mul_expect, Frame.mean_slope _ (a.sound b) b.len fun _ => rfl,
+    mul_sub, mul_left_comm .., mul_left_comm _ <| 2 * b.len]
   simp only [Fintype.card_mul_expect, ← Nat.cast_sum, a.count]
   simp [frame, mul_ite]
 end Galois
@@ -378,28 +348,18 @@ structure Small (g : Rate) : Prop where
   rebate : |a.t| ≤ g.r 1
 
 theorem small_eventually : ∀ᶠ g in atTop, a.Small g := by
-  filter_upwards [eventually_all.mpr (fun i => Rate.big_r |a.act.h i|),
-    eventually_all.mpr (fun σ => eventually_all.mpr (fun i =>
-      Rate.big_r |4 * log D + a.vol.len σ i|)), Rate.big_r |a.t|] with g h l r
-  exact ⟨h,l,r⟩
+  filter_upwards [eventually_all.mpr (Rate.big_r |a.act.h ·|),
+    eventually_all.mpr fun σ => eventually_all.mpr (Rate.big_r |4 * log D
+        + a.vol.len σ ·|), Rate.big_r _] with g h l r
+  use h
 
 /-- Idle move. -/
-def idle (s : Input K) (D : ℕ) : Move s D where
-  act := .idle
-  vol := Act.idleVol _
-  mark := false
-  t := 0
-  unit := Act.idle_unit
-  cover := by simp
+def idle (s : Input K) (D : ℕ) : Move s D :=
+    ⟨.idle, Act.idleVol _, false, 0, Act.idle_unit, by simp⟩
 
 /-- Negative (opposite) move. -/
-def neg {U t : ℝ} {T : Trans s} (v : (Act.neg s U t T).Vol (-2 * log D)) : Move s D where
-  act := .neg s U t T
-  vol := v
-  mark := false
-  t := 0
-  unit := Act.neg_unit ..
-  cover := by simp
+def neg {U t T} (v : (Act.neg s U t T).Vol (-2 * log D)) : Move s D :=
+    ⟨.neg s U t T, v, false, 0, Act.neg_unit .., by simp⟩
 
 /-- Pure move, including markers. -/
 def pure {U t : ℝ} (htu : t ≤ U) (v : (Act.pure s U t).Vol (-2 * log D)) : Move s D where
@@ -413,9 +373,9 @@ def pure {U t : ℝ} (htu : t ≤ U) (v : (Act.pure s U t).Vol (-2 * log D)) : M
     · exact htu
     · exact le_rfl
     · exfalso; apply h
-      have hh := congrArg (fun M => M (Sum.inl i) (Sum.inr j))
+      simpa [Matrix.mul_apply, Fintype.sum_sum_type, Act.pure, Act.xOnly, Matrix.one_apply] using
+          congrArg (· (Sum.inl i) (Sum.inr j))
         (Matrix.nonsing_inv_mul _ ((Matrix.isUnit_iff_isUnit_det _).mp (Act.pure_unit s U t)))
-      simpa [Matrix.mul_apply, Fintype.sum_sum_type, Act.pure, Act.xOnly, Matrix.one_apply] using hh
 
 /-- Mixed move. Uses the coarse rebate floor 0. -/
 def mix {U t : ℝ} {v : OAI.NumberTheory.Transcendence.Arith.FinPlace K}
@@ -470,8 +430,7 @@ def root : Node K Unit Empty where
   ix _ := g.n 500000
   f := .root (g.r 11000) (2 * (r.fam.leaf (g.n 500000)).width)
 
-variable (l : ℕ) [Fintype A] [DecidableEq A] [Fintype J]
-variable (x : Node K A J)
+variable (l : ℕ) [Fintype A] [DecidableEq A] [Fintype J] (x : Node K A J)
 /-- Test priced at a node. Levels don't enter directly here.
 Slots and widths have already been chosen. -/
 def data : SweepData K r.fam.q A J where
@@ -549,11 +508,10 @@ def Move.charge (a : Move s D) : ℝ :=
   else 0
 
 /-- Snapshot and price certificate. -/
-structure Sharp (C : TestPrice K) (D : ℕ) (g : Rate) (ε base : ℝ) : Prop extends S.Regular g ε where
+structure Sharp C (D : ℕ) (g : Rate) (ε base : ℝ) : Prop extends S.Regular g ε where
   dvd_pow : ∃ n : ℕ, (D : 𝓞 K) ∣ S.P.stage.δ ^ n
   lower : base - g.r (-1500) ≤ S.resNet C .idle (D^2) (g.r 500000)
-  upper (a : Move s D) (ha : a.Small g) :
-    S.cost C (a.test S) ≤ base + a.charge S + g.r (-1500)
-  bare (a : Move s D) (ha : a.Small g) (hm : a.mark = true) :
-    S.cost C (S.taps a.act) ≤ base + a.charge S - S.budget + g.r 30000
+  upper (a : Move s D) : a.Small g → S.cost C (a.test S) ≤ base + a.charge S + g.r (-1500)
+  bare (a : Move s D) : a.Small g → a.mark = true → S.cost C (S.taps a.act) ≤ base
+      + a.charge S - S.budget + g.r 30000
 end OAI.NumberTheory.Beal.Calibration.Tree

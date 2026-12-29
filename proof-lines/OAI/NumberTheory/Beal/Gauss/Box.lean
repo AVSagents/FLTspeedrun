@@ -22,8 +22,7 @@ public structure Box (H : ColdPrice A) (a : Arena A B) where
   lab : Ω → PriceAt B
   good (s : Ω) : Good a (lab s)
   upper (s : Ω) {X : Type} [Finite X] (L : Layout Plane X)
-      {T : X → A} (hT : ∀ x, IsIntegral ℤ (T x)) :
-    (lab s).price.real L (a.emb ∘ T) ≤ H.real L T
+      {T : X → A} : (∀ x, IsIntegral ℤ (T x)) → (lab s).price.real L (a.emb ∘ T) ≤ H.real L T
   continuous_av (x : B) : Continuous (fun s => (lab s).av x)
   continuous_price {X : Type} [Finite X] (L : Layout Plane X) (T : X → B) :
     Continuous (fun s => (lab s).price.real L T)
@@ -35,12 +34,11 @@ variable {H : ColdPrice A} {a : Arena A B} {i : K →+* A} {t : ℝ} {v : FinPla
       ∀ {X : Type} [Finite X] (L : Layout Plane X) (T : X → A),
         (b.lab s).price.real L (a.emb ∘ T) = p.price.real L T
 
-private structure Valid (H : ColdPrice A) (a : Arena A B) (g : B → ℝ) (p : PriceAt B) : Prop where
+private structure Valid (H : ColdPrice A) (a : Arena A B) (g : B → ℝ) p : Prop where
   good : Good a p
   bdd (y : B) : p.av y ≤ g y
   upper {X : Type} [Finite X] (L : Layout Plane X)
-    {T : X → A} (hT : ∀ x, IsIntegral ℤ (T x)) :
-    p.price.real L (a.emb ∘ T) ≤ H.real L T
+    {T : X → A} : (∀ x, IsIntegral ℤ (T x)) → p.price.real L (a.emb ∘ T) ≤ H.real L T
 
 private abbrev Code (B : Type) := (B → ℝ) × ((n : ℕ) → Layout Plane (Fin n) → (Fin n → B) → ℝ)
 private def code (p : PriceAt B) : Code B := (p.av, fun _ => p.price.real)
@@ -48,8 +46,28 @@ private def rd [Finite X] (L : Layout Plane X) (T : X → B) (c : Code B) :=
   c.2 _ (L.comap (Finite.equivFin X).symm) (T ∘ (Finite.equivFin X).symm)
 private theorem rd_code [Finite X] (L : Layout Plane X) (T : X → B) (p : PriceAt B) :
     rd L T (code p) = p.price.real L T := p.price.real_comap _ _ _
-private theorem existsValidBox (H : ColdPrice A) (a : Arena A B) (g : B → ℝ) :
-    ∃ b : Box H a, ∀ p, Valid H a g p → ∃ s : b.Ω, code (b.lab s) = code p := by
+
+
+variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
+private theorem sample_bdd (H : ColdPrice A) i (v : FinPlace K)
+    d x : ∃ c, ∀ t, 0 < t → t ≤ d → ∀ p : H.Sample i t v, p.av x ≤ c := by
+  obtain ⟨z,hz,h⟩ := ((IsFractionRing.isAlgebraic_iff ℤ ..).mpr
+    <| Algebra.IsAlgebraic.isAlgebraic (R := ℚ) x).exists_integral_multiple
+  have hpos := v.abv.pos <| show (z : K) ≠ 0 by exact_mod_cast hz
+  use 1 / v.abv z ^ d, fun t _ htd p => (le_div_iff₀' <| Real.rpow_pos_of_pos hpos _).mpr ?_
+  simp at h
+  have hb := abv_le_one_of_isIntegral p.price.ultra h
+  rw [map_mul, ← map_intCast i z, p.av_map] at hb
+  exact (mul_le_mul_of_nonneg_right (Real.rpow_le_rpow_of_exponent_ge hpos (by
+    simpa using v.abv_le_one z) htd)
+    <| p.av.nonneg _).trans hb
+
+public theorem exists_box [IsAlgClosed A]
+    (he : Extending a) H i (v : FinPlace K) d :
+    ∃ b : Box H a, ∀ t, 0 < t → t ≤ d → b.Covers i v t := by
+  choose f hf using sample_bdd H i v d
+  obtain ⟨g,hg⟩ := he f
+  obtain ⟨b,hb⟩ : ∃ b : Box H a, ∀ p, Valid H a g p → ∃ s : b.Ω, code (b.lab s) = code p
   let S := code '' {p | Valid H a g p}
   choose lab h he using fun c : S => c.property
   have cpt : CompactSpace S := by
@@ -86,49 +104,25 @@ private theorem existsValidBox (H : ColdPrice A) (a : Arena A B) (g : B → ℝ)
     simp_rw [← rd_code]
     exact (show Continuous (rd L T) by unfold rd; fun_prop).comp ccode
   · exact fun p hp => ⟨⟨code p,⟨p,hp,rfl⟩⟩, he _⟩
-
-private theorem sample_dense [IsAlgClosed A] (ht : 0 < t) (p : H.Sample i t v) :
-    DenseRange (fun x : Aˣ => Real.log (p.av x)) := by
-  obtain ⟨y,hy⟩ := v.place.isNontrivial.exists_abv_gt_one
-  let a := i y
-  have ha : 1 < p.av a := by rw [p.av_map]; exact Real.one_lt_rpow hy ht
-  let b := Real.log (p.av a)
-  have sur : Function.Surjective (· * b) := fun x => ⟨_,div_mul_cancel₀ x (Real.log_pos ha).ne'⟩
-  apply (sur.denseRange.comp Rat.denseRange_cast (continuous_id'.mul continuous_const)).mono
-  rintro _ ⟨q,rfl⟩
-  obtain ⟨z,hz⟩ := IsAlgClosed.exists_pow_nat_eq a q.den_pos
-  have nz : z ≠ 0 := by
-    rintro rfl
-    rw [← hz, zero_pow q.den_ne_zero, map_zero] at ha
-    exact not_lt_of_ge zero_le_one ha
-  refine ⟨Units.mk0 (z ^ q.num) (zpow_ne_zero _ nz), ?_⟩
-  change Real.log (p.av (z ^ q.num)) = (q : ℝ) * Real.log (p.av a)
-  rw [← hz,map_pow,Real.log_pow,map_zpow₀,Real.log_zpow,Rat.cast_def]
-  have : (q.den : ℝ) ≠ 0 := by exact_mod_cast q.den_ne_zero
-  field_simp
-
-variable [CharZero A] [Algebra.IsAlgebraic ℚ A]
-private theorem sample_bdd (H : ColdPrice A) (i : K →+* A) (v : FinPlace K)
-    (d : ℝ) (x : A) : ∃ c : ℝ, ∀ t, 0 < t → t ≤ d → ∀ p : H.Sample i t v, p.av x ≤ c := by
-  obtain ⟨z,hz,h⟩ := ((IsFractionRing.isAlgebraic_iff ℤ ℚ A).mpr
-    (Algebra.IsAlgebraic.isAlgebraic (R := ℚ) x)).exists_integral_multiple
-  have hpos := v.abv.pos (show (z : K) ≠ 0 by exact_mod_cast hz)
-  have hone : v.abv z ≤ 1 := by simpa using v.abv_le_one (z : NumberField.RingOfIntegers K)
-  refine ⟨1 / v.abv z ^ d, fun t _ htd p => (le_div_iff₀' (Real.rpow_pos_of_pos hpos _)).mpr ?_⟩
-  rw [zsmul_eq_mul] at h
-  have hb := abv_le_one_of_isIntegral p.price.ultra h
-  rw [map_mul, ← map_intCast i z, p.av_map] at hb
-  exact (mul_le_mul_of_nonneg_right (Real.rpow_le_rpow_of_exponent_ge hpos hone htd)
-    (p.av.nonneg _)).trans hb
-
-public theorem exists_box [IsAlgClosed A]
-    (he : Extending a) (H : ColdPrice A) (i : K →+* A) (v : FinPlace K) (d : ℝ) :
-    ∃ b : Box H a, ∀ t, 0 < t → t ≤ d → b.Covers i v t := by
-  choose f hf using sample_bdd H i v d
-  obtain ⟨g,hg⟩ := he f
-  obtain ⟨b,hb⟩ := existsValidBox H a g
   refine ⟨b,fun t ht htd p => ?_⟩
-  obtain ⟨q,hgood,hbdd,hav,hpr⟩ := hg _ p.price (fun x => hf x t ht htd p) (sample_dense ht p)
+  obtain ⟨q,hgood,hbdd,hav,hpr⟩ := hg _ p.price (fun x => hf x t ht htd p) (by
+    obtain ⟨y,hy⟩ := v.place.isNontrivial.exists_abv_gt_one
+    let a := i y
+    have ha : 1 < p.av a := by rw [p.av_map]; exact Real.one_lt_rpow hy ht
+    have sur : Function.Surjective (· * (Real.log (p.av a))) := fun x => ⟨_,div_mul_cancel₀ x
+        (Real.log_pos ha).ne'⟩
+    apply (sur.denseRange.comp Rat.denseRange_cast (continuous_id'.mul continuous_const)).mono
+    rintro _ ⟨q,rfl⟩
+    obtain ⟨z,hz⟩ := IsAlgClosed.exists_pow_nat_eq a q.den_pos
+    have nz : z ≠ 0 := by
+      rintro rfl
+      rw [← hz, zero_pow q.den_ne_zero, map_zero] at ha
+      exact not_lt_of_ge zero_le_one ha
+    refine ⟨Units.mk0 (z ^ q.num) (zpow_ne_zero _ nz), ?_⟩
+    change Real.log (p.av (z ^ q.num)) = (q : ℝ) * Real.log (p.av a)
+    rw [← hz,map_pow,Real.log_pow,map_zpow₀,Real.log_zpow,Rat.cast_def]
+    have : (q.den : ℝ) ≠ 0 := by exact_mod_cast q.den_ne_zero
+    field_simp)
   have hq : Valid H a g q := by
     refine ⟨hgood,hbdd,?_⟩
     intro X _ L T hT

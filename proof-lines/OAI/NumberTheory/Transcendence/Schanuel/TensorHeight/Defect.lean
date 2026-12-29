@@ -19,7 +19,7 @@ structure PriceDefect (p : Price K S) where
   slope : ℝ
   nonneg : 0 ≤ slope
   bond {T : Type} {I : Type 1}
-      (f : S → T) (P : WeightedPrices K T I) (scale err : I → ℝ) :
+      (f : S → T) P (scale err : I → ℝ) :
     (∀ i, 0 ≤ scale i) →
     (∀ i, P.slope i = scale i * slope) →
     (∀ i, ∀ x ∈ tests, P.price i (Obj.map f x) ≤ scale i * p x + err i) →
@@ -40,8 +40,8 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   let F := fun a : LocalIndex K × Bool => (Raw.of L (w a.1 a.2)).obj
   refine ⟨⟨_, hn, insert bit (Finset.univ.image F), _, hr, ?_⟩⟩
   intro T I f P scale err nn sl low
-  have supp : (L.map f).supp ⊆ Set.range f := by simp
-  refine PowerBound.binary hv supp hu (fun t => ⟨w t, j t, eq t, fun i =>
+  refine PowerBound.binary hv (by simp : (L.map f).supp ⊆ Set.range f) hu
+      (fun t => ⟨w t, j t, eq t, fun i =>
     ⟨(h t i).1, fun k live => ?_⟩⟩)
   have width : (P.price k).width f ≤ scale k * p.width id + err k := by
     exact ((P.price k).width_pull f id).symm.le.trans (low k bit (Finset.mem_insert_self ..))
@@ -54,7 +54,7 @@ private lemma discount_binary (hn : (Raw.of L v).obj ≠ 0)
   linarith only [width, mul_le_mul_of_nonneg_left ((h t i).2 lx) (nn k)]
 
 omit [NumberField K] [Places K] in
-private lemma cost_other (e : X → K) (h : AtMost p (Raw.of L (v-e)).obj (p (Raw.of L v).obj)) :
+private lemma cost_other e (h : AtMost p (Raw.of L <| v-e).obj <| p (Raw.of L v).obj) :
     p (Raw.of L e).obj ≤ p (Raw.of L v).obj + p.width id := by
   have rel : Obj.Res (Raw.of L (v-e)).obj (Raw.of L (-(v-e))).obj := by
     apply Obj.res_obj.mpr
@@ -67,7 +67,7 @@ private lemma cost_other (e : X → K) (h : AtMost p (Raw.of L (v-e)).obj (p (Ra
       refine (p.add_le L _ _ id (by simp)).trans
         (add_le_add_left (max_le le_rfl ((p.res rel).trans ?_)) _)
       by_cases n : (Raw.of L (v-e)).obj = 0
-      · rw [n, p.zero]; exact p.nonneg _
+      · simpa only [n, p.zero] using p.nonneg _
       · exact h n
 
 open Filter
@@ -85,58 +85,50 @@ lemma eventually_large {c : ℝ} (hc : 0 < c) (a : ℝ) : ∀ᶠ n : ℕ in atTo
     (eventually_ge_atTop (a / c))] with _ hn
   exact (div_le_iff₀ hc).mp hn
 
-omit [Fintype X] in
-private theorem fits_shift (hv : IntegralEntries v) (a : LocalIndex K → ℝ) :
-    ∃ C : ℕ, (0:ℝ) < C ∧ ∀ t, LocalBound t v (a t + C) := by
-  obtain ⟨b, hb⟩ := hv.fits
-  obtain ⟨m, hm⟩ := (Set.finite_range (fun t => b - a t)).bddAbove
-  obtain ⟨C, hc⟩ := exists_nat_gt (max m 0)
-  exact ⟨C, (le_max_right ..).trans_lt hc, fun t => (hb t).mono
-    (by have h : b - a t ≤ m := hm ⟨t,rfl⟩
-        linarith only [h, (le_max_left ..).trans hc.le])⟩
 
 /-- If a discount tile is impossible, the height obstruction holds. -/
 theorem fence_of_no_discount (ng : PriceDefect p → False) : FiniteObstruction K S p := by
   intro X tX L v hn hv a ha δ hd fail
-  obtain ⟨C, hc, fit⟩ := fits_shift hv a
-  let r := δ/2 / C
-  have hr : 0 < r := div_pos (half_pos hd) hc
-  have rC : r * C = δ / 2 := div_mul_cancel₀ _ hc.ne'
-  obtain ⟨M, hM⟩ := (eventually_large hr (20 + 2 * p.width id)).exists
+  obtain ⟨C, hc, fit⟩ : ∃ C : ℕ, (0:ℝ) < C ∧ ∀ t, LocalBound t v <| a t + C
+  obtain ⟨b, hb⟩ := hv.fits
+  obtain ⟨m, hm⟩ := (Set.finite_range fun t => b - a t).bddAbove
+  obtain ⟨C, hc⟩ := exists_nat_gt <| max m 0
+  use C, (le_max_right ..).trans_lt hc, fun t => by
+    apply (hb t).mono
+    linarith [hm ⟨t,rfl⟩, (le_max_left ..).trans hc.le]
+  have hr := div_pos (half_pos hd) hc
+  obtain ⟨M, hM⟩ := (eventually_large hr <| 20 + 2 * p.width id).exists
   obtain ⟨n, choose, taxroom, room⟩ := (fail.and_eventually
-    ((eventually_large (neg_pos.mpr ha) (M+3)).and
-    (eventually_large (half_pos hd) (20 + p.width id)))).exists
-  have block : (Raw.of (L.pow n) (tpow v n)).obj = (Raw.of L v).obj ^ n := (Raw.of L v).power_obj n
-  have live : (Raw.of (L.pow n) (tpow v n)).obj ≠ 0 :=
-    block.symm ▸ pow_ne_zero n (mt Raw.obj_zero.mp hn)
-  let u := fun t => n * a t + ((M:ℝ)+2)
-  have hu : tax u ≤ -1 := by
+    <| (eventually_large (neg_pos.mpr ha) <| M+3).and
+    <| eventually_large (half_pos hd) <| 20 + p.width id).exists
+  have block := (Raw.of L v).power_obj n
+  refine ng <| Classical.choice ?_
+  apply discount_binary (block.symm ▸ pow_ne_zero n <| mt Raw.obj_zero.mp hn) (hv.pow n) (by
     rw [tax_add, tax_const, tax_scale]
-    linarith only [taxroom]
-  refine ng (Classical.choice ?_)
-  refine discount_binary live (hv.pow n) hu hr.le fun t => ?_
+    linarith : tax (fun t => n * a t + (M+2)) ≤ -1) hr.le
+  intro t
   obtain ⟨e, he, low⟩ := choose t
-  refine ⟨(fun i => if i then tpow v n - e else e),
-    (fun i => if i then n*C else -(M:ℤ)),
-    by simp, ?_⟩
+  use fun i => if i then tpow v n - e else e, fun i => if i then n*C else -M
+  constructor
+  simp
   intro i
   cases i with
   | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte, Int.cast_neg, Int.cast_natCast]
-    refine ⟨he.mono (by unfold u; linarith only), fun _ => ?_⟩
-    have weak : AtMost p (Raw.of (L.pow n) (tpow v n - e)).obj
-        (p (Raw.of (L.pow n) (tpow v n)).obj) := by
-      refine low.mono ?_
-      rw [block, p.pow]
-      exact mul_le_mul_of_nonneg_left (sub_le_self _ hd.le) (Nat.cast_nonneg _)
-    exact (cost_other e weak).trans (by linarith only [hM])
+    simp
+    use he.mono <| by linarith
+    intro
+    apply (cost_other e <| by
+      apply low.mono
+      simpa only [block, p.pow] using mul_le_mul_of_nonneg_left (sub_le_self _ hd.le)
+          <| Nat.cast_nonneg _).trans
+    linarith
   | true =>
-    simp only [↓reduceIte, Int.cast_mul, Int.cast_natCast]
+    simp
     refine ⟨?_, low.mono ?_⟩
-    · rw [sub_eq_add_neg (tpow v n)]
-      refine (((fit t).pow n).add (he.neg.mono ?_)).mono ?_
-      · simp [mul_le_mul_of_nonneg_left]
-      · grind
-    · rw [block, p.pow, mul_left_comm r, rC]
-      linarith only [room]
+    rw [sub_eq_add_neg _]
+    refine (((fit t).pow n).add <| he.neg.mono ?_).mono ?_
+    simp [mul_le_mul_of_nonneg_left]
+    grind
+    rw [block, p.pow, mul_left_comm _, div_mul_cancel₀ _ hc.ne']
+    linarith
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

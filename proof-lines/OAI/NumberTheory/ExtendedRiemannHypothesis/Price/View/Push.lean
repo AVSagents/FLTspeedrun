@@ -19,8 +19,7 @@ theorem Separates.injective {V : View S X} (h : V.Separates) : Function.Injectiv
   ext s
   constructor
   · rintro ⟨x, y, h⟩
-    obtain ⟨a,ha⟩ := Quotient.exists_rep (x s)
-    obtain ⟨b,hb⟩ := Quotient.exists_rep (y s)
+    rcases Quotient.exists_rep (x s), Quotient.exists_rep (y s) with ⟨⟨a,ha⟩, ⟨b,hb⟩⟩
     exact ⟨a,b,fun e => h (ha.symm.trans ((Quotient.sound e).trans hb))⟩
   · exact fun ⟨x, y, h⟩ => ⟨V.encode x, V.encode y, fun k => h ((V.rel_layout_encode ..).mp k)⟩
 end OAI.NumberTheory.ExtendedRiemannHypothesis.View

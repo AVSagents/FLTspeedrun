@@ -8,11 +8,10 @@ variable {S : Type} {ι : S → Type} {A X B : Type} [Field A] [Field B]
 abbrev Var (X : Type) (ι : S → Type) := Sigma ι ⊕ S × Fin (Nat.card X)
 
 /-- Extract signal variables. -/
-def sig {C : Type} (z : Var X ι → C) (s : S) (i : ι s) := z (.inl ⟨s, i⟩)
+def sig {C : Type} (z : Var X ι → C) s i := z <| .inl ⟨s, i⟩
 
 /-- Marker variable, replaced by 1 at index zero. -/
-def mark {C : Type} [One C] (z : Var X ι → C) (s : S) (k : Fin (Nat.card X)) : C :=
-  if k.val = 0 then 1 else z (.inr ⟨s, k⟩)
+def mark {C : Type} [One C] (z : Var X ι → C) (s : S) k := if k.val = 0 then 1 else z <| .inr ⟨s, k⟩
 
 /-- Combine the two sets of weights. -/
 def extend (X : Type) (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ) : Var X ι → ℝ :=
@@ -24,8 +23,8 @@ lemma smul_extend (w : ∀ s, ι s → ℝ) (g : ℝ) : g • extend X w 0 = ext
 
 variable [Fintype S] [∀ s, Fintype (ι s)]
 def vars (X : Type) (a : Arena A B) (w : ∀ s, ι s → ℝ) := sig (a.x (extend X w 0))
-lemma av_vars {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)
-    (w : ∀ s, ι s → ℝ) (s : S) (i : ι s) : p.av (vars X a w s i) = Real.exp (-w s i) := ha _ _
+lemma av_vars {a : Arena A B} {p} (ha : a.Generic p)
+    w s (i : ι s) : p.av (vars X a w s i) = Real.exp (-w s i) := ha ..
 
 namespace Rig
 variable (R : Rig A X ι) [Finite X] [Nonempty X]
@@ -41,10 +40,7 @@ def trial : Trial A (Var X ι) X where
   unit _ := ⟨⟨0, Nat.card_pos⟩, fun x => by simp [mark]⟩
   integral s k x := by
     apply mul_mem
-    · unfold mark
-      split
-      · exact one_mem _
-      · exact intPoly_X _
+    · grind [mark, one_mem, intPoly_X]
     · apply pow_mem
       exact sum_mem fun i _ =>
         mul_mem (intPoly_X _) (intPoly_C (R.integral s i x))
@@ -57,24 +53,16 @@ lemma trial_scale (g : ℝ) : (R.scale g).trial = R.trial.scale g := by
   simp only [Trial.scale, trial, scale, up_mul]
   rfl
 
-lemma trial_eval (σ : A →+* B) (z : Var X ι → B) (s : S) (k : Fin (Nat.card X)) (x : X) :
+lemma trial_eval σ (z : Var .. → B) (s : S) (k : Fin _) x :
     MvPolynomial.eval₂Hom σ z (R.trial.coeff s k x) =
       mark z s k * R.signal σ (sig z) s x ^ k.val := by
   dsimp only [trial]
-  rw [map_mul, map_pow]
-  congr 1
-  · unfold mark
-    split <;> simp
+  simp
+  congr
+  unfold mark
+  split <;> simp
   simp [signal, sig]
 
-omit [Finite X] [Nonempty X] in
-lemma av_mark {a : Arena A B} {p : PriceAt B} (ha : a.Generic p)
-    (w : ∀ s, ι s → ℝ) (f : S → ℕ → ℝ) (s : S) (hf : f s 0 = 0) (k : Fin (Nat.card X)) :
-    p.av (mark (a.x (extend X w f)) s k) = Real.exp (-f s k.val) := by
-  unfold mark
-  split
-  · rename_i h
-    rw [map_one, h, hf, neg_zero, Real.exp_zero]
-  exact ha _ _
+
 end Rig
 end OAI.NumberTheory.Beal.PowerPrice

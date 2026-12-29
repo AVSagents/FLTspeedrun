@@ -44,10 +44,13 @@ end
 variable {K : Type} [Field K] [NumberField K] {X Y : Type} {A : Env X} {E : Env Y}
 @[simps!] def Win.marker (I : Sector) (x : X → 𝓞 K) (tx : A.Typed I x) : Win K A :=
   ⟨.full I, x, tx, 1, one_ne_zero, 0, le_rfl⟩
-@[simps] def Tap.pull {f : Y → X} (hf : E.Local A f) (t : Tap K A) : Tap K E :=
+section
+variable {f : Y → X} (hf : E.Local A f) (t : Tap K A) (w : Win K A)
+@[simps] def Tap.pull : Tap K E :=
   {t with x := t.x ∘ f, typed := t.typed.comp hf}
-@[simps] def Win.pull {f : Y → X} (hf : E.Local A f) (w : Win K A) : Win K E :=
+@[simps] def Win.pull : Win K E :=
   {w with x := w.x ∘ f, typed := w.typed.comp hf}
+end
 @[simp] def Cmd.pull {f : Y → X} (hf : E.Local A f) : Cmd K A → Cmd K E
   | .tap t => .tap (t.pull hf)
   | .win w D => .win (w.pull hf) D
@@ -100,13 +103,15 @@ omit [NumberField K] in
 variable (t t' : Test K A)
 section
 omit [NumberField K]
-@[elab_as_elim] theorem induct {p : Test K A → Prop} (t : Test K A)
+section
+variable {p : Test K A → Prop} (g : ℝ) (c : Cmd K A) (h : ℝ)
+@[elab_as_elim] theorem induct (t : Test K A)
     (zero : p 0) (run : ∀ c h, p (run c h)) (add : ∀ a b, p a → p b → p (a+b)) : p t := by
   induction t using Multiset.induction_on with
   | empty => exact zero
   | cons ch t ih => exact add _ _ (run ch.1 ch.2) ih
 
-@[elab_as_elim] theorem induct2 {p : Test K A → Prop} (t : Test K A)
+@[elab_as_elim] theorem induct2 (t : Test K A)
     (zero : p 0) (tap : ∀ x h, p (tap x h)) (win : ∀ x D h, p (win x D h))
     (add : ∀ a b, p a → p b → p (a+b)) : p t := by
   refine induct t zero ?_ add
@@ -114,32 +119,39 @@ omit [NumberField K]
   · exact tap _ _
   · exact win _ _ _
 
-@[simp] theorem scale_run (g : ℝ) (c : Cmd K A) (h : ℝ) :
+@[simp] theorem scale_run :
     (run c h).scale g = run c (g*h) := by simp [run, scale]
-@[simp] theorem discount_run (κ : ℝ) (c : Cmd K A) (h : ℝ) :
+end
+section
+variable (κ : ℝ) (c : Cmd K A) (h : ℝ) {f : Y → X} (hf : E.Local A f)
+@[simp] theorem discount_run :
     (run c h).discount κ = run c (h - κ*c.discount) := by simp [run, discount]
 @[simp] theorem scale_one : t.scale 1 = t := by
   induction t using induct <;> simp_all
 
-theorem pull_scale {f : Y → X} (hf : E.Local A f) (g : ℝ) :
+theorem pull_scale (g : ℝ) :
     (t.scale g).pull hf = (t.pull hf).scale g := by
   induction t using induct <;> simp_all
+end
 
 variable (p : Win K A → Prop)
 @[simp] theorem all_zero : All p 0 := by simp [All]
-@[simp] theorem all_tap (c : Tap K A) (h : ℝ) : (tap c h).All p := by simp [All, tap, run]
-@[simp] theorem all_win (w : Win K A) (D : Band) (h : ℝ) : (win w D h).All p ↔ p w := by
+@[simp] theorem all_tap c h : tap c h |>.All p := by simp [All, tap, run]
+section
+variable (w) {ι : Type*} (s : Finset ι) (f : ι → Test K A)
+@[simp] theorem all_win D h : (win w D h).All p ↔ p w := by
   simp [All, win, run]
 @[simp] theorem all_add : (t + t').All p ↔ t.All p ∧ t'.All p := by simp [All, or_imp, forall_and]
-@[simp] theorem all_sum {ι : Type*} (s : Finset ι) (f : ι → Test K A) :
+@[simp] theorem all_sum :
     (∑ i ∈ s, f i).All p ↔ ∀ i ∈ s, (f i).All p := by
   induction s using Finset.induction_on <;> simp_all
+end
 
-@[simp] theorem all_scale (g : ℝ) : (t.scale g).All p ↔ t.All p := by
+@[simp] theorem all_scale g : (t.scale g).All p ↔ t.All p := by
   induction t using induct2 <;> simp_all
 variable {t}
 theorem Taps.pure (ht : t.Taps) : t.Pure := fun _ _ _ h => (ht _ _ _ h).elim
-theorem Pure.discount (ht : t.Pure) (κ : ℝ) : t.discount κ = t := by
+theorem Pure.discount (ht : t.Pure) κ : t.discount κ = t := by
   induction t using induct2 <;> simp_all
 end
 

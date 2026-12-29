@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.View.Defs
 
+open scoped Classical
 /-!
 # Basic view identities and monotonicity
 
@@ -15,10 +16,9 @@ namespace OAI.NumberTheory.ExtendedRiemannHypothesis.View
 variable {S S' S'' X Y Z : Type} {A B : Type*} {I : Sort*}
 /-! ## Suprema -/
 
-@[simp] theorem rel_finset_sup {J : Type*} (t : Finset J) (V : J → View S X)
-    (s : S) (x y : X) :
+@[simp] theorem rel_finset_sup {J} (t : Finset J) (V : J → View S X)
+    s x y :
     (t.sup V).rel s x y ↔ ∀ j ∈ t, (V j).rel s x y := by
-  classical
   induction t using Finset.induction_on <;> simp_all
 
 theorem join_eq_sup {J : Type*} [Fintype J] (V : J → View S X) : join V = Finset.univ.sup V := by
@@ -31,7 +31,7 @@ variable {V W : View S X} {s : S} {f : X → A} {g : X → B}
   ⟨fun h _ _ k => h k rfl, fun h _ _ _ k e => h (e ▸ k)⟩
 @[simp] theorem copies_le_iff {t : Finset S} : copies t f ≤ V ↔ ∀ s ∈ t, V.Has s f :=
   ⟨fun h _ hs _ _ k => h k hs, fun h _ _ _ k e => h _ e k⟩
-theorem has_copies {t : Finset S} (hs : s ∈ t) (f : X → A) : (copies t f).Has s f :=
+theorem has_copies {t} (hs : s ∈ t) (f : X → A) : copies t f |>.Has s f :=
   copies_le_iff.mp le_rfl _ hs
 @[simp] theorem has_const (V : View S X) (s : S) (a : A) : V.Has s (fun _ => a) := fun _ _ _ => rfl
 theorem Has.copy_le (h : V.Has s f) : copy s f ≤ V := copy_le_iff.mpr h
@@ -47,12 +47,14 @@ theorem copies_union [DecidableEq S] (t u : Finset S) (f : X → A) :
 /-! ## Label changes and site changes -/
 
 @[simp] theorem map_id (V : View S X) : V.map id = V := by ext; simp
-theorem map_map (V : View S X) (p : S → S') (q : S' → S'') : (V.map p).map q = V.map (q ∘ p) := by
-  ext t x y
-  exact ⟨fun h s e => h (p s) e s rfl, fun h _ e s e' => h s ((congrArg q e').trans e)⟩
+theorem map_map (V : View S X) p (q : S' → S'') : (V.map p).map q = V.map (q ∘ p) := by
+  ext
+  use fun h s e => h _ e s rfl, fun h _ e s e' => h s <| (congrArg q e').trans e
 
 @[simp] theorem map_bot (p : S → S') : (⊥ : View S X).map p = ⊥ := by ext; simp
-theorem map_sup (V W : View S X) (p : S → S') : (V ⊔ W).map p = V.map p ⊔ W.map p := by
+section
+variable (V W : View S X) (s : S) (f : X → A)
+theorem map_sup (p : S → S') : (V ⊔ W).map p = V.map p ⊔ W.map p := by
   ext; simp [forall_and]
 
 theorem map_join [Finite I] (V : I → View S X) (p : S → S') :
@@ -63,15 +65,15 @@ theorem map_finset_sup {J : Type*} (t : Finset J) (V : J → View S X) (p : S �
     (t.sup V).map p = t.sup fun j => (V j).map p := by
   ext; grind [rel_map, rel_finset_sup]
 
-theorem map_copy (s : S) (f : X → A) (p : S → S') : (copy s f).map p = copy (p s) f := by
+theorem map_copy (p : S → S') : (copy s f).map p = copy (p s) f := by
   ext; grind [rel_map, rel_copy]
+end
 
 theorem map_copies [DecidableEq S'] (t : Finset S) (f : X → A) (p : S → S') :
     (copies t f).map p = copies (t.image p) f := by
   simp [copies_eq_sup, map_finset_sup, map_copy, Function.comp_def]
 
-theorem supp_copies (t : Finset S) (f : X → A) :
-    (copies t f).supp ⊆ t := fun _ ⟨_,_,h⟩ => (Classical.not_imp.mp h).1
+
 end OAI.NumberTheory.ExtendedRiemannHypothesis.View
 
 /-! ## Compatibility with layout operations -/

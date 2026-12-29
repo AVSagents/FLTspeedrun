@@ -16,43 +16,39 @@ set_option maxHeartbeats 50000
 abbrev GradedTensor (K S : Type) [Field K] := (Multiplicative ℕ × Obj K S) × Multiplicative ℤ
 
 variable {K S : Type} [Field K] {I : Type*}
-abbrev issue (n : ℕ) (x : Obj K S) (j : ℤ) : GradedTensor K S := ((ofAdd n, x), ofAdd j)
+abbrev issue (n : ℕ) (x : Obj K S) (j : ℤ) := ((ofAdd n, x), ofAdd j)
 
 /-- Tokens meeting the price cut; only unit object at zero length. -/
 def WeightedPrices.bank (P : WeightedPrices K S I) (b : I → ℝ) : Submonoid (GradedTensor K S) where
-  carrier := {t | P.within (fun i => toAdd t.1.1 * b i) t.1.2 (toAdd t.2) ∧
+  carrier := {t | P.within (toAdd t.1.1 * b ·) t.1.2 (toAdd t.2) ∧
     (toAdd t.1.1 = 0 → t.1.2 = 1)}
   one_mem' := by
-    refine ⟨fun i => ?_, fun _ => rfl⟩
-    change P.price i 1 + _ ≤ _
-    simp
+    exact ⟨fun i => (by simp), fun _ => rfl⟩
   mul_mem' := by
     rintro ⟨⟨n, x⟩, j⟩ ⟨⟨m, y⟩, k⟩ ⟨h, hx⟩ ⟨g, hy⟩
     refine ⟨fun i => ?_, ?_⟩
-    · simp only [Prod.fst_mul, Prod.snd_mul, toAdd_mul, Int.cast_add, Nat.cast_add]
+    · simp [Prod.fst_mul, Prod.snd_mul, toAdd_mul, Int.cast_add, Nat.cast_add]
       linarith only [h i, g i, (P.price i).mul_le x y]
     · simp_all
 
 /-- Payouts from an inventory, at a given length. -/
-def issues (M : Submonoid (GradedTensor K S)) (n : ℕ) : WeightTest K S := fun x j => issue n x j ∈ M
+def issues (M : Submonoid (GradedTensor K S)) (n : ℕ) := fun x j => issue n x j ∈ M
 
 variable [NumberField K] [Places K]
 private def reserve (P : WeightedPrices K S I) (b : I → ℝ)
-    (s : Set (GradedTensor K S)) : Submonoid (GradedTensor K S) := Submonoid.closure (s ∩ P.bank b)
-private def Cashable (P : WeightedPrices K S I) (b : I → ℝ) (a δ : ℝ)
-    (t : Multiplicative ℕ × Obj K S) (s : Set (GradedTensor K S)) (c : ℝ) : Prop :=
-  let n := toAdd t.1
+    (s : Set <| GradedTensor K S) := Submonoid.closure <| s ∩ P.bank b
+private def Cashable : WeightedPrices K S I → (I → ℝ) → ℝ → ℝ → Multiplicative ℕ × Obj K S → Set
+    (GradedTensor K S) → ℝ → Prop :=
+  fun P b a δ t s c => let n := toAdd t.1
   HasSpanBound t.2 (n*a + (n*δ+c)) (n*δ+c) (issues (reserve P b s) n)
 
 private lemma batch (P : WeightedPrices K S I) (b : I → ℝ) (a δ : ℝ) :
     Batch (Cashable P b a δ) where
-  mono h hs le := by
-    unfold Cashable at *
-    exact h.mono (by gcongr) (by gcongr)
+  mono h hs le := h.mono (by gcongr) (by gcongr)
       (fun _ _ hx => Submonoid.closure_mono (Set.inter_subset_inter_left _ hs) hx)
   one := by
-    simp only [Cashable, Prod.snd_one, Prod.fst_one, toAdd_one, Nat.cast_zero, zero_mul, add_zero]
-    exact HasSpanBound.one (Submonoid.one_mem _)
+    simpa only [Cashable, Prod.snd_one, Prod.fst_one, toAdd_one, Nat.cast_zero, zero_mul,
+        add_zero] using HasSpanBound.one (Submonoid.one_mem _)
   mul hx hy := by
     simp only [Cashable, Prod.snd_mul, Prod.fst_mul, toAdd_mul, Nat.cast_add, add_mul] at *
     rw [add_add_add_comm (_*δ), add_add_add_comm (_*a)]
@@ -63,17 +59,16 @@ private lemma cash {n : ℕ} {x : Obj K S} {e c : ℝ} (hn : 0 < n)
     (h : HasSpanBound x (n*a + e) e (P.within (fun i => n * b i))) (le : e ≤ n*δ + c) :
     ∃ s, s.Finite ∧ Cashable P b a δ (ofAdd n, x) s c := by
   have key : ∀ᶠ s : Finset (GradedTensor K S) in atTop,
-      HasSpanBound x (n*a + e) e (issues (reserve P b s) n) := by
-    refine h.finite_mono fun y j _ hy => ?_
-    filter_upwards [eventually_finset_mem_atTop (issue n y j)] with s hs
-    exact Submonoid.subset_closure ⟨hs, hy, fun z => (hn.ne' z).elim⟩
-  obtain ⟨s, hs⟩ := key.exists
-  exact ⟨s, s.finite_toSet, hs.mono (add_le_add_right le _) le (fun _ _ => id)⟩
+      HasSpanBound x (n*a + e) e (issues (reserve P b s) n) := h.finite_mono fun y j _ hy =>
+          (eventually_finset_mem_atTop _).mono fun s hs => Submonoid.subset_closure
+          ⟨hs, hy, fun z => (hn.ne' z).elim⟩
+  exact key.exists.elim fun s hs => ⟨s, s.finite_toSet, hs.mono (add_le_add_right le _) le
+      (fun _ _ => id)⟩
 
 /-- Uniform inventory funding words at the stated liquidity, up to
 a per-unit charge δ and a constant charge. -/
 theorem stock [Finite S] {A : Alpha K S} (hf : A.Finite)
-    (hb : ∀ n x, (n,x) ∈ A → PowerBound P x (n*a) (fun i => n * b i)) (hd : 0 < δ) :
+    (hb : ∀ n x, (n,x) ∈ A → PowerBound P x (n*a) (n * b ·)) (hd : 0 < δ) :
     ∃ M : Submonoid (GradedTensor K S), M.FG ∧ M ≤ P.bank b ∧
       ∃ c : ℝ, ∀ n, ∀ x ∈ Words A n,
         HasSpanBound x (n*a + (n*δ+c)) (n*δ+c) (issues M n) := by
@@ -82,19 +77,19 @@ theorem stock [Finite S] {A : Alpha K S} (hf : A.Finite)
   · obtain ⟨s, fs, c, g⟩ := H
     refine ⟨reserve P b s, ?_,
       Submonoid.closure_le.mpr Set.inter_subset_right,
-      c, fun n x hx => g (ofAdd n, x) hx⟩
+      c, fun n x => g (ofAdd n, x)⟩
     have f := fs.inter_of_left (P.bank b)
     exact Submonoid.isMulFG_iff.mpr ⟨f.toFinset, by rw [f.coe_toFinset]; rfl⟩
   · rintro _ ⟨⟨n,x⟩, ⟨hx, hn⟩, rfl⟩
     change 0 < n at hn
     obtain ⟨⟨c, h⟩, m, hm, g⟩ := (hb n x hx).liquid (by positivity : (0:ℝ) < n*δ)
     obtain ⟨s, fs, t⟩ := cash (δ:=δ) (c:=c) hn h (le_add_of_nonneg_left (by positivity))
-    simp only [← mul_assoc (m:ℝ), ← Nat.cast_mul] at g
+    simp [← mul_assoc, ← Nat.cast_mul] at g
     obtain ⟨u, fu, k⟩ := cash (δ:=δ) (c:=0) (Nat.mul_pos hm hn) g
-      (by rw [Nat.cast_mul, add_zero]; exact le_of_eq (by ring))
+      (by grind [Nat.cast_mul, add_zero, le_of_eq])
     have B := batch P b a δ
-    refine ⟨s ∪ u, fs.union fu, B.allpowers (B.mono t Set.subset_union_left le_rfl) hm ?_⟩
-    exact B.mono k Set.subset_union_right le_rfl
+    exact ⟨s ∪ u, fs.union fu, B.allpowers (B.mono t Set.subset_union_left le_rfl) hm
+        (B.mono k Set.subset_union_right le_rfl)⟩
 
 omit [NumberField K] [Places K] in
 /-- Nonnegative-weight payouts from the stock have a uniform finite
@@ -107,19 +102,18 @@ theorem withdraw {M : Submonoid (GradedTensor K S)} (fg : M.FG) (ok : M ≤ P.ba
   obtain ⟨s, hs⟩ := Submonoid.isMulFG_iff.mp (fg_cut w fg)
   let B : Alpha K S := (fun t => (toAdd t.1.1, t.1.2)) '' (s : Set (GradedTensor K S))
   have good (t) (ht : t ∈ (s : Set (GradedTensor K S))) : t ∈ P.bank b ∧ 0 ≤ toAdd t.2 := by
-    have h : t ∈ cut w M := by rw [← hs]; exact Submonoid.subset_closure ht
+    have h : t ∈ cut w M := hs ▸ Submonoid.subset_closure ht
     exact ⟨ok h.1, h.2⟩
   refine ⟨B, s.finite_toSet.image _, ?_, ?_⟩
   · rintro n x ⟨t, ht, e⟩ i
-    obtain ⟨rfl,rfl⟩ := Prod.mk.inj e
-    obtain ⟨⟨h, _⟩, pos⟩ := good t ht
-    exact le_trans (le_add_of_nonneg_right (mul_nonneg (P.nonneg _) (by exact_mod_cast pos))) (h i)
+    rcases Prod.mk.inj e, good t ht with ⟨⟨rfl,rfl⟩, ⟨⟨h, _⟩, pos⟩⟩
+    exact le_trans (le_add_of_nonneg_right (mul_nonneg (P.nonneg _) (mod_cast pos))) (h i)
   · have all (t) (ht : t ∈ cut w M) : t.1.2 ∈ Words B (toAdd t.1.1) := by
       rw [← hs] at ht
       induction ht using Submonoid.closure_induction with
       | mem t ht =>
         rcases Nat.eq_zero_or_pos (toAdd t.1.1) with hz | hp
-        · rw [(good t ht).1.2 hz, hz]; exact word_one
+        · simpa only [(good t ht).1.2 hz, hz] using word_one
         · exact word_single ⟨t, ht, rfl⟩ hp
       | one => exact word_one
       | mul _ _ _ _ h k => exact word_mul h k

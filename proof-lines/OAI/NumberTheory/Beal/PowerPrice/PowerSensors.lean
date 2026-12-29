@@ -25,10 +25,8 @@ def scale (g : ℝ) : Rig A X ι :=
 variable [∀ s, Fintype (ι s)] {B C : Type} [CommRing B] [CommRing C]
 /-- The input to the power leg of sensor `s`, evaluated in a field (or
 polynomial ring) `B`. -/
-def signal (e : A →+* B) (z : ∀ s, ι s → B) (s : S) (x : X) : B := ∑ i, z s i * e (R.coeff s i x)
-lemma signal_typed {I : S → Sector} (h : R.Typed I) (e : A →+* B) (z : ∀ s, ι s → B) (s : S) :
-    R.env.Typed (I s) (R.signal e z s) := by
-  intro x x' hr
-  simp only [signal, h s _ hr]
+def signal (e : A →+* B) (z : ∀ s, ι s → B) (s : S) (x : X) := ∑ i, z s i * e (R.coeff s i x)
+lemma signal_typed {I} (h : R.Typed I) e (z : ∀ s, ι s → B) s :
+    R.env.Typed (I s) <| R.signal e z s := fun x x' hr => by simp [signal, h s _ hr]
 end Rig
 end OAI.NumberTheory.Beal.PowerPrice

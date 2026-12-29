@@ -40,8 +40,8 @@ theorem tax_const (x : ℝ) : tax (K:=K) (fun _ => x) = x := by
 theorem tax_add (u v : LocalIndex K → ℝ) : tax (fun t => u t + v t) = tax u + tax v := by
   simp only [tax, mul_add, Finset.sum_add_distrib, add_div]
 
-theorem tax_scale (c : ℝ) (u : LocalIndex K → ℝ) : tax (fun t => c * u t) = c * tax u := by
-  simp only [tax, mul_left_comm _ c, ← Finset.mul_sum, mul_div_assoc]
+theorem tax_scale c (u : LocalIndex K → ℝ) : tax (c * u ·) = c * tax u := by
+  simp only [tax, mul_left_comm .., ← Finset.mul_sum, mul_div_assoc]
 
 theorem tax_neg_iff (u : LocalIndex K → ℝ) : tax u < 0 ↔ ∑ t, (place t).weight * u t < 0 := by
   rw [tax, div_lt_iff₀ total_pos, zero_mul]
@@ -50,9 +50,9 @@ theorem exit_zero (u : LocalIndex K → ℝ) (x : K) (hi : IsIntegral ℤ x)
     (hu : tax u < 0) (h : ∀ t, (place t).abv x ≤ (2:ℝ) ^ u t) : x = 0 := by
   by_contra hx
   let g (v : Place K) := v.weight * Real.log (v.abv x)
-  have hg : Function.HasFiniteSupport g := by
-    refine (Place.hasFiniteMulSupport hx).subset ?_
-    exact fun v hv e => hv (by simp [g, show v.abv x = 1 from e])
+  have hg : Function.HasFiniteSupport g := (Place.hasFiniteMulSupport hx).subset (fun v hv e => hv
+      (by simp [g, show v.abv x
+        = 1 from e]))
   have hf := hg.fun_comp_of_injective Place.fin_injective
   have pos : 0 ≤ ∑ t : LocalIndex K, g (place t) := by
     have eq : ∑ᶠ v, g v = 0 := Place.product_formula x
@@ -61,29 +61,28 @@ theorem exit_zero (u : LocalIndex K → ℝ) (x : K) (hi : IsIntegral ℤ x)
     refine add_le_add_left ?_ _
     rw [finsum_eq_sum_of_support_subset _ (s := p.selected ∪ hf.toFinset)
       (fun v hv => Finset.mem_union.mpr (.inr (hf.mem_toFinset.mpr hv)))]
-    change _ ≤ ∑ v : p.selected, g v.val.place
-    have e : ∑ v : p.selected, g v.val.place = ∑ v ∈ p.selected, g (.fin v) :=
+    have e :=
       Finset.sum_attach p.selected (fun v => g (.fin v))
-    rw [e]
-    refine Finset.sum_le_sum_of_subset_of_nonpos Finset.subset_union_left fun v _ _ => ?_
-    exact mul_nonpos_of_nonneg_of_nonpos (Place.weight_pos _).le
-      (Real.log_nonpos (v.abv.nonneg _) (v.abv_le_one ⟨x,hi⟩))
+    exact e ▸ Finset.sum_le_sum_of_subset_of_nonpos Finset.subset_union_left fun v _ _ =>
+        (mul_nonpos_of_nonneg_of_nonpos (Place.weight_pos _).le
+      (Real.log_nonpos (v.abv.nonneg _) (v.abv_le_one ⟨x,hi⟩)))
   have neg := mul_neg_of_neg_of_pos ((tax_neg_iff u).mp hu) (Real.log_pos (by norm_num : (1:ℝ)<2))
   rw [Finset.sum_mul] at neg
   refine neg.not_ge (pos.trans (Finset.sum_le_sum fun t _ => ?_))
   have b := Real.log_le_log ((place t).abv.pos hx) (h t)
   rw [Real.log_rpow (by norm_num : (0:ℝ)<2)] at b
-  rw [mul_assoc]
-  exact mul_le_mul_of_nonneg_left b (place t).weight_pos.le
+  simpa only [mul_assoc] using mul_le_mul_of_nonneg_left b (place t).weight_pos.le
 
 variable {X Y : Type} [Fintype X] [Fintype Y]
 theorem two_add (a b : ℝ) : (2:ℝ) ^ (a+b) = 2 ^ a * 2 ^ b := Real.rpow_add (by norm_num) ..
-theorem two_mono {a b : ℝ} (h : a ≤ b) : (2:ℝ) ^ a ≤ 2 ^ b :=
-  Real.rpow_le_rpow_of_exponent_le (by norm_num) h
+theorem two_mono {a b : ℝ} : a ≤ b → (2:ℝ) ^ a ≤ 2 ^ b :=
+  Real.rpow_le_rpow_of_exponent_le <| by norm_num
 
 omit p in
-lemma finite_sum (v : FinPlace K) {I : Type} [Fintype I] {f : I → K} {r : ℝ}
-    (h : ∀ i, v.abv (f i) ≤ (2:ℝ)^r) : v.abv (∑ i, f i) ≤ (2:ℝ)^r := by
+lemma finite_sum (v : FinPlace K) {I : Type} [Fintype I] {f : I → K} {r : ℝ} : (∀ i, v.abv (f i) ≤
+    (2:ℝ)^r) → v.abv (∑ i, f i) ≤ (2:ℝ)^r :=
+  by
+  intro h
   rcases isEmpty_or_nonempty I with he|hn
   · rw [Fintype.sum_empty, map_zero]; positivity
   obtain ⟨i, _, hi⟩ := v.isNonarchimedean.finset_image_add_of_nonempty f Finset.univ_nonempty
@@ -103,10 +102,10 @@ theorem arch_iff (σ : InfinitePlace K) :
   rw [Real.sqrt_le_iff, and_iff_right (by positivity)]
 
 omit [Fintype X] in
-theorem neg (h : LocalBound t v a) : LocalBound t (-v) a := by
+theorem neg : LocalBound t v a → LocalBound t (-v) a := by
   cases t with
-  | inl => exact fun x => by simpa using h x
-  | inr => simpa [LocalBound] using h
+  | inl
+  | inr => simpa [LocalBound]
 
 omit [Fintype X] in
 theorem mono (h : LocalBound t v a) (e : a ≤ b) : LocalBound t v b := by
@@ -121,48 +120,56 @@ theorem comap (h : LocalBound t v a) (e : Y ≃ X) : LocalBound t (v ∘ e) a :=
     simp only [LocalBound, archEu, finsum_eq_sum_of_fintype, Function.comp_apply] at h ⊢
     simpa only [← e.sum_comp] using h
 
-theorem entry {σ : InfinitePlace K} (h : LocalBound (.inr σ) v a) (x) :
-    ‖σ.embedding (v x)‖ ≤ (2:ℝ) ^ a :=
-  le_of_sq_le_sq ((Finset.single_le_sum
-    (f := fun y => ‖σ.embedding (v y)‖ ^ 2) (fun _ _ => sq_nonneg _) (Finset.mem_univ x)).trans
-      ((arch_iff _).mp h)) (by positivity)
+theorem entry {σ} (h : LocalBound (.inr σ) v a) x :
+    ‖σ.embedding <| v x‖ ≤ 2 ^ a := by
+  apply le_of_sq_le_sq <| (Finset.single_le_sum
+     (fun _ _ => sq_nonneg _) <| Finset.mem_univ x).trans
+      <| arch_iff _ |>.mp h
+  positivity
 
 theorem prod {u : Y → K} (h : LocalBound t v a) (k : LocalBound t u b) :
     LocalBound t (tmul v u) (a+b) := by
   cases t with
   | inl w =>
     intro x
-    rw [tmul_apply, map_mul, two_add]
-    exact mul_le_mul (h _) (k _) (w.val.abv.nonneg _) (by positivity)
+    simpa [tmul_apply, map_mul, two_add] using mul_le_mul (h _) (k _) (w.val.abv.nonneg _)
+        (by positivity)
   | inr σ =>
-    rw [LocalBound, archEu_tmul, two_add]
-    exact mul_le_mul h k (archEu_nonneg _ _) (by positivity)
+    simpa [LocalBound, archEu_tmul, two_add] using mul_le_mul h k (archEu_nonneg _ _)
+        (by positivity)
 
 theorem sum {u : Y → X → K} (h : ∀ y, LocalBound t (u y) a) :
     LocalBound t (∑ y, u y) (a + bits Y) := by
   cases t with
   | inl w =>
     intro x
-    rw [Finset.sum_apply]
-    exact (finite_sum _ (fun y => h y x)).trans (two_mono (le_add_of_nonneg_right (bits_nonneg _)))
+    simpa only [Finset.sum_apply] using (finite_sum _ (fun y => h y x)).trans (two_mono
+        (le_add_of_nonneg_right (bits_nonneg _)))
   | inr σ =>
-    refine (archEu_sum_le _ _ _).trans ((Finset.sum_le_sum fun y _ => h y).trans ?_)
+    refine (show archEu σ (∑ i ∈ Finset.univ, u i) ≤ ∑ i ∈ Finset.univ, archEu σ (u i) from by
+      have eq : σ.embedding ∘ (∑ i ∈ Finset.univ, u i) = ∑ i ∈ Finset.univ, (σ.embedding ∘ u i) :=
+          by
+        ext; simp [Finset.sum_apply]
+      rw [← σ.mk_embedding]
+      simpa only [archEu_mk, eq, WithLp.toLp_sum] using norm_sum_le _ _).trans
+          ((Finset.sum_le_sum fun y _ => h y).trans ?_)
     rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, two_add, mul_comm]
     exact mul_le_mul_of_nonneg_left (card_le_rpow_bits _) (by positivity)
 
 theorem add (h : LocalBound t v a) (k : LocalBound t w a) : LocalBound t (v+w) (a+1) := by
   simpa using sum (u := fun i : Bool => if i then v else w) (fun i => by cases i <;> simp [h,k])
 
-theorem pi [DecidableEq Y] {u : Y → X → K} {b : Y → ℝ}
-    (h : ∀ y, LocalBound t (u y) (b y)) : LocalBound t (tpi u) (∑ y, b y) := by
+theorem pi [DecidableEq Y] {u : Y → X → K} {b : Y → ℝ} : (∀ y, LocalBound t (u y) (b y)) →
+    LocalBound t (tpi u) (∑ y, b y) :=
+  by
+  intro h
   cases t with
   | inl w =>
     intro x
     rw [tpi_apply, map_prod, Real.rpow_sum_of_pos (by norm_num : (0:ℝ)<2)]
     exact Finset.prod_le_prod₀ (fun _ _ => w.val.abv.nonneg _) (fun y _ => h y _)
   | inr σ =>
-    rw [LocalBound, archEu_tpi, Real.rpow_sum_of_pos (by norm_num : (0:ℝ)<2)]
-    exact Finset.prod_le_prod₀ (fun _ _ => archEu_nonneg _ _) (fun y _ => h y)
+    simp_all [LocalBound, archEu_tpi, Real.rpow_sum_of_pos, Finset.prod_le_prod₀, archEu_nonneg]
 end LocalBound
 
 section
@@ -176,16 +183,6 @@ lemma IntegralEntries.prod {v : X → K} {u : Y → K} (h : IntegralEntries v) (
 lemma solid_dot {v w : X → K} (h : IntegralEntries v) (k : IntegralEntries w) :
     IsIntegral ℤ (∑ x, v x * w x) := IsIntegral.sum _ (fun x _ => (h x).mul (k x))
 
-open NumberField in
-theorem clear [NumberField K] (v : X → K) : ∃ z : K, z ≠ 0 ∧ IntegralEntries (z • v) := by
-  obtain ⟨b, h⟩ := IsLocalization.exist_integer_multiples_of_finite
-    (nonZeroDivisors (RingOfIntegers K)) v
-  refine ⟨algebraMap (RingOfIntegers K) K b.val, ?_, fun x => ?_⟩
-  · simp
-  · rw [Pi.smul_apply, smul_eq_mul, ← Algebra.smul_def]
-    obtain ⟨y, hy⟩ := h x
-    rw [← hy]
-    exact y.property
 
 omit [Fintype X] in
 theorem IntegralEntries.pow {v : X → K} (h : IntegralEntries v) (n) :
@@ -209,7 +206,7 @@ theorem LocalBound.unit [Unique X] (t : LocalIndex K) : LocalBound t (fun _ : X 
   | inl => simp [LocalBound]
   | inr σ => rw [LocalBound, show (fun _ : X => (1 : K)) = 1 from rfl, archEu_unit, Real.rpow_zero]
 
-theorem LocalBound.pow {t : LocalIndex K} {v : X → K} {a} (h : LocalBound t v a) (n : ℕ) :
-    LocalBound t (tpow v n) (n * a) := by
-  simpa [tpow] using LocalBound.pi (Y := Fin n) (u := fun _ => v) (b := fun _ => a) (fun _ => h)
+theorem LocalBound.pow {t} {v : X → K} {a} (h : LocalBound t v a) n :
+    LocalBound t (tpow v n) <| n * a := by
+  simpa using LocalBound.pi (Y := Fin n) fun _ => h
 end OAI.NumberTheory.Transcendence.Schanuel.TensorHeight

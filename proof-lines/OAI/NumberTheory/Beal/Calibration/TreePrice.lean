@@ -6,9 +6,10 @@ public noncomputable section
 namespace OAI.NumberTheory.Beal.Calibration.Tree
 open Real NumberField Module Spectral WindowPrice
 open scoped BigOperators Classical
-variable {K : Type} [Field K] [NumberField K]
-variable {s : Input K} {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ}
-variable {A J : Type} {l : ℕ}
+variable {K : Type} [Field K] [NumberField K] {s : Input K}
+variable {C : TestPrice K} {D : ℕ} {g : Rate} {ε : ℝ} {A J : Type} {l : ℕ}
+
+
 namespace Run
 variable (r : Run s C D g ε)
 lemma q_pos : 0 < r.fam.q := lt_of_lt_of_le (g.n_pos _) r.good.q_lo
@@ -22,8 +23,7 @@ lemma root_gap : -g.r (-10000) ≤ r.gap r.root := by
   have hx := r.good.launch (g.n 500000)
     (g.n_strictMono.monotone (by decide)) (g.r 11000) (g.r_pos _).le
     (g.r_strictMono.monotone (by decide))
-  have hs : (r.data r.root).slots = 0 := by rfl
-  rw [SweepData.test, hs, Packet.markers_zero, zero_add]
+  rw [SweepData.test, (by rfl : (r.data r.root).slots = 0), Packet.markers_zero, zero_add]
   refine Eq.trans_le ?_ hx
   simp only [root, Frame.pred_root, denom, Fintype.card_unit, Nat.cast_one]
   ring
@@ -49,27 +49,22 @@ private lemma div_transfer {a b c d : ℝ} (hd : 0 < d) (h : a + d * c ≤ b) : 
   simpa only [add_div, mul_div_cancel_left₀ _ hd.ne'] using (div_le_div_of_nonneg_right h hd.le)
 
 variable [Nonempty A]
-private lemma step (w : A → ℕ) (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) :
+private lemma step w (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) :
     r.basic x w + ((𝔼 i, x.f.h i) * finrank ℚ K * (2 * log D) - g.r (-10000)) ≤
-      r.net x (fun i => w i + 1) := by
-  have h := div_transfer (r.denom_pos A)
-    (r.good.step w _ hx.unit x.f.slots (g.r 200000) (g.r_strictMono.monotone (by decide)) _ hh)
+      r.net x fun i => w i + 1 := by
   rw [net, le_sub_iff_add_le, ← Finset.expect_mul, Finset.expect_sub_distrib, Fintype.expect_const]
-  refine Eq.trans_le ?_ h
-  rw [basic, Nat.cast_pow, log_pow]
-  ring
+  apply Eq.trans_le _ <| div_transfer (r.denom_pos A)
+    <| r.good.step w _ hx.unit x.f.slots _ (g.r_strictMono.monotone <| by decide) _ hh
+  grind [basic, Nat.cast_pow, log_pow]
 
 private lemma div_transfer' {a b c d : ℝ} (hd : 0 < d) (h : a ≤ b + d * c) : a / d - c ≤ b / d := by
-  rw [sub_le_iff_le_add]
-  simpa only [add_div, mul_div_cancel_left₀ _ hd.ne'] using (div_le_div_of_nonneg_right h hd.le)
+  simpa [add_div, mul_div_cancel_left₀ _ hd.ne'] using div_le_div_of_nonneg_right h hd.le
 
 private lemma net_le_basic (w : A → ℕ) (hh : ∀ i, x.f.h i ≤ g.r 500000) :
     r.net x w ≤ r.basic x w := by
-  have hD : D ≠ 0 := (Nat.zero_lt_one.trans r.one).ne'
-  rw [net, basic]
   apply div_transfer' (r.denom_pos A)
   rw [denom, mul_assoc (_ * _) (Fintype.card A : ℝ), Fintype.card_mul_expect]
-  exact r.width.reserve _ _ _ _ _ hh _ (pow_ne_zero _ hD)
+  exact r.width.reserve _ _ _ _ _ hh _ (pow_ne_zero _ ((Nat.zero_lt_one.trans r.one).ne'))
 
 private lemma net_lower (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000) (i : Letter s.m) :
     r.price x + ((𝔼 a, x.f.h a) * finrank ℚ K * shift D i - 2 * g.r (-10000)) ≤
@@ -95,8 +90,8 @@ lemma idle_lower (l : ℕ) (hx : x.f.Sound) (hh : ∀ i, x.f.h i ≤ g.r 500000)
   rw [← Finset.mul_sum] at h
   rw [refPrice, add_sub_assoc]
   refine h.trans (le_of_eq ?_)
-  rw [State.resNet, State.cost, State.taps, State.oldMarks, State.reserve, State.resCost, Act.idle]
-  simp only [add_zero]
+  simp only [State.resNet, State.cost, State.taps, State.oldMarks, State.reserve, State.resCost,
+      Act.idle, add_zero]
   unfold State.oldSlots
   rw [r.width.slice_reserve, Finset.sum_div, Finset.expect_sum_comm, ← Finset.sum_sub_distrib]
   rfl
@@ -112,10 +107,9 @@ lemma Valid.band_of_label (hx : r.Valid l x) (j : J) :
   exact ⟨_, h j⟩
 
 omit [Fintype J] in
-lemma Valid.band_len (hx : r.Valid l x) (j : J) : (x.f.reb j).slot.band.len = s.band.len := by
+lemma Valid.band_len (hx : r.Valid l x) j : (x.f.reb j).slot.band.len = s.band.len := by
   obtain ⟨t, _, h⟩ := hx.band_of_label j
-  rw [h]
-  exact Band.len_scale ..
+  exact h ▸ Band.len_scale ..
 
 variable [Nonempty A]
 private lemma slope_b (hx : r.Valid l x) :
@@ -132,9 +126,9 @@ private theorem pred_bridge [IsGalois ℚ K] (hx : r.Valid l x) :
       ((r.child l x a).f.pred (g.r 200000) + r.gap x) =
     r.refPrice x + a.charge (r.snap l x) := by
   rw [gap, ← add_sub_assoc, add_sub_right_comm, mul_add]
-  change _ * ((x.f.tensor (a.frame (r.snap l x).band)).pred _ - x.f.pred _) + _ = _
-  rw [Frame.pred_tensor, slope_b hx, a.sum_row, a.sum_slope]
-  rw [refPrice, Move.charge, State.band, Band.len_scale]
+  change _ * ((x.f.tensor _).pred _ - x.f.pred _) + _ = _
+  rw [Frame.pred_tensor, slope_b hx, a.sum_row, a.sum_slope, refPrice, Move.charge, State.band,
+    Band.len_scale]
   simp only [Move.frame, snap]
   split <;> ring
 
@@ -168,24 +162,12 @@ private lemma price_child :
 
 omit [Nonempty A] in
 private lemma price_child_erase :
-    (r.snap l x).cost C ((r.snap l x).taps a.act) =
+    (r.snap ..).cost C (r.snap l x |>.taps a.act) =
       Fintype.card (Letter s.m) * r.price (r.child l x a).erase := by
-  have hs : (r.data (r.child l x a).erase).slots = 0 := by
-    funext i; exact Frame.slots_erase (r.child l x a).f i
-  rw [State.cost, price, SweepData.test, hs, Packet.markers_zero, zero_add]
+  rw [price, SweepData.test, (by
+    rfl : (r.data _).slots = 0), Packet.markers_zero, zero_add]
   exact r.price_scale_aux _
 
-private theorem child_count [IsGalois ℚ K] (hm : a.mark = true) :
-    Fintype.card (Letter s.m) *
-      (𝔼 i, (((r.child l x a).f.slots i).card : ℝ)) =
-    Fintype.card (Letter s.m) * (r.snap l x).h + finrank ℚ K := by
-  rw [← Finset.univ_product_univ, Finset.expect_product, Finset.mul_expect]
-  simp only [Fintype.card_mul_expect]
-  simp only [child, Frame.slots_tensor, Multiset.card_add, Nat.cast_add, Finset.sum_add_distrib,
-    ← Nat.cast_sum, a.count, hm, ite_true, Finset.expect_add_distrib, Fintype.expect_const]
-  simp only [Nat.cast_mul, Nat.cast_id, Finset.sum_const, nsmul_eq_mul, Finset.card_univ,
-    ← Finset.mul_expect]
-  rfl
 
 variable {r l x} [IsGalois ℚ K]
 theorem upper_exact (hx : r.Chosen l x) (hy : r.Valid (l+1) (r.child l x a)) :
@@ -197,23 +179,33 @@ theorem upper_exact (hx : r.Chosen l x) (hy : r.Valid (l+1) (r.child l x a)) :
   have h := hx.next _ ⟨_,_, inferInstance, inferInstance, inferInstance, inferInstance, _, hy, rfl⟩
   grind [gap, sub_le_iff_le_add']
 
-theorem bare_exact (hx : r.Chosen l x) (hm : a.mark = true) (hy : r.Valid (l+1) (r.child l x a))
+theorem bare_exact (hx : r.Chosen l x) (hm : a.mark = true) (hy : r.Valid (l+1) <| r.child l x a)
     (hy' : r.Valid (l+1) (r.child l x a).erase)
     (hreb : ∀ j i, ((r.child l x a).f.reb j).f i ≤ g.r 12000) :
-    (r.snap l x).cost C ((r.snap l x).taps a.act) ≤
+    (r.snap ..).cost C ((r.snap l x).taps a.act) ≤
       r.refPrice x + a.charge (r.snap l x) - (r.snap l x).budget +
         (Fintype.card (Letter s.m) * g.r (-2000) +
          2 * s.band.len * g.r 12000 *
            (Fintype.card (Letter s.m) * (r.snap l x).h + finrank ℚ K)) := by
   let y := r.child l x a
-  have h : r.gap y.erase ≤ _ :=
+  have h :=
     hx.next _ ⟨_,_, inferInstance, inferInstance, inferInstance, inferInstance, y.erase, hy', rfl⟩
   rw [gap, sub_le_iff_le_add'] at h
-  have hp := y.f.pred_erase (g.r 200000) _ _ s.band.len_pos.le hy.band_len hreb
-  rw [price_child_erase, ← pred_bridge a hx.toValid, State.budget, ← child_count l r x a hm]
-  refine le_trans (mul_le_mul_of_nonneg_left (h.trans (add_le_add hp le_rfl)) (by positivity)) ?_
+  rw [price_child_erase, ← pred_bridge a hx.toValid, State.budget, ← (show Fintype.card
+      (Letter s.m) *
+      (𝔼 i, (((r.child l x a).f.slots i).card : ℝ)) =
+    Fintype.card (Letter s.m) * (r.snap l x).h + finrank ℚ K from by
+    rw [← Finset.univ_product_univ, Finset.expect_product, Finset.mul_expect]
+    simp only [Fintype.card_mul_expect]
+    simp only [child, Frame.slots_tensor, Multiset.card_add, Nat.cast_add, Finset.sum_add_distrib,
+      ← Nat.cast_sum, a.count, hm, ite_true, Finset.expect_add_distrib, Fintype.expect_const]
+    simp only [Nat.cast_mul, Nat.cast_id, Finset.sum_const, nsmul_eq_mul, Finset.card_univ,
+      ← Finset.mul_expect]
+    rfl)]
+  apply le_trans <| mul_le_mul_of_nonneg_left (h.trans <| add_le_add (y.f.pred_erase _ _ _
+    s.band.len_pos.le hy.band_len hreb) le_rfl) <| by positivity
   apply le_of_eq
-  rw [show (r.snap l x).top = g.r 200000 from rfl]
+  rw [show (r.snap ..).top = g.r _ from rfl]
   ring
 end Run
 end OAI.NumberTheory.Beal.Calibration.Tree
