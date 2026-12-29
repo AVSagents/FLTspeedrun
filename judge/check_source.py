@@ -5,12 +5,13 @@ check_source.py -- validates the source of a submission, purely as data (RULES.m
   check_source.py --repo DIR --proof-dir NAME [--metadata FILE|none] [--json OUT] [--local]
       DIR is a tree containing the proof directory and the metadata file of a submission.
       NAME is the directory of a board (judge/config.json, "boards": proof, proof-axioms,
-      proof-tokens, proof-cost); the same rules apply to all.  Checks every file under it, the import
+      proof-tokens, proof-cost, proof-lines); the same rules apply to all.  Checks every file under it, the import
       closure of the entry module and the metadata file, and prints statistics (modules,
       lines, non-blank lines, code lines, bytes, and the source tokens of
       judge/flttokens.py).  A board whose configuration names "source_rules": "flttokens"
       (the board tokens) also has the rules of flttokens.py check: allowed tactics only, no
-      metaprograms, frozen files, permitted options, restricted words.
+      metaprograms, frozen files, permitted options, restricted words.  (The rules of the board
+      lines need Lean's parser: judge/lines/measure.py applies them.)
       The metadata file is DIR/submission.json, which is where --extract writes it.  In a
       working copy, name yours: --metadata submissions/LOGIN.json (or LOGIN.TAG.json, see
       below).  With --metadata none only the proof directory is checked.
@@ -37,7 +38,8 @@ check_source.py -- validates the source of a submission, purely as data (RULES.m
       top of its tree, and parent takes that file.  none writes no metadata.
 
 Nothing from DIR is executed or imported.  The judge-owned files are compared with
-judge/project/ next to THIS script, not with anything in DIR.
+judge/project/ next to THIS script, not with anything in DIR.  For a board with a base of its
+own (judge/cfg.py) they, and the modules that may be imported, are those of that base.
 Exit status: 0 no violation, 1 violations (listed), 2 usage or environment error.
 Standard library only.
 """
@@ -45,6 +47,7 @@ import argparse, json, os, re, stat, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from cfg import board_of, for_board
 from textclean import clean_text
 
 MAX_ERRORS = 50
@@ -339,8 +342,9 @@ def count_lines(text):
 # ----------------------------------------------------------------------------- the tree
 class Checker:
     def __init__(self, cfg, proof_dir="proof"):
-        self.cfg = cfg
         self.dir = proof_dir                      # the directory of a board, such as "proof"
+        self.board = board_of(cfg, proof_dir)     # None with --diff, which looks at all of them
+        self.cfg = for_board(cfg, self.board)
         self.errors = []
 
     def error(self, msg):
@@ -350,7 +354,7 @@ class Checker:
             self.errors.append("... further problems are not listed")
 
     def base_modules(self):
-        with open(os.path.join(HERE, "base", "modules.txt"), encoding="utf-8") as f:
+        with open(os.path.join(HERE, self.cfg["modules"]), encoding="utf-8") as f:
             return set(line.strip() for line in f if line.strip())
 
     def walk(self, top, local):
@@ -406,7 +410,7 @@ class Checker:
                 continue
             if rel in owned:
                 seen_owned.add(rel)
-                with open(os.path.join(HERE, "project", rel), "rb") as f:
+                with open(os.path.join(HERE, cfg["project_dir"], rel), "rb") as f:
                     want = f.read()
                 with open(os.path.join(proof, rel), "rb") as f:
                     got = f.read(len(want) + 1)
@@ -488,8 +492,7 @@ class Checker:
         rules, or None if the board has none.  Nothing is counted if the tree was not read
         (it exceeded a limit), and the rules then cannot pass."""
         import flttokens as ft
-        board = [b for b, v in self.cfg["boards"].items() if v["proof_dir"] == self.dir][0]
-        has_rules = self.cfg["boards"][board].get("source_rules") == "flttokens"
+        has_rules = self.cfg["boards"][self.board].get("source_rules") == "flttokens"
         stats["tokens"] = None
         if not stats["modules"]:
             if has_rules:
@@ -772,7 +775,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", required=True)
     ap.add_argument("--proof-dir", help="the proof directory of a board (judge/config.json): proof, proof-axioms, "
-                    "proof-tokens or proof-cost; needed except with --diff")
+                    "proof-tokens, proof-cost or proof-lines; needed except with --diff")
     ap.add_argument("--json")
     ap.add_argument("--metadata", metavar="WHICH",
                     help="the metadata file of the tree (submissions/LOGIN.json or submissions/LOGIN.TAG.json below "

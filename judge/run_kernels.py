@@ -3,11 +3,12 @@
 run_kernels.py -- check an export with the required kernels, one at a time (RULES.md 4.4, 6).
 
   run_kernels.sh --export FILE --out DIR [--only ID[,ID...]] [--also ID[,ID...]]
-                 [--keep-going] [--config FILE]
-  run_kernels.sh --export FILE --out DIR --counter TOOLS [--record] [--config FILE]
+                 [--keep-going] [--record] [--board NAME] [--config FILE]
+  run_kernels.sh --export FILE --out DIR --counter TOOLS [--record] [--board NAME] [--config FILE]
 
-All programs are the ones bundled with the judging toolchain (Lean v4.36.0).  Required
-(config.json, judging.kernels):
+All programs are the ones bundled with the judging toolchain (Lean v4.36.0).  With --board the
+judging toolchain, the challenge export and the kernels are those of the base of this board, if it
+has one of its own (judge/cfg.py).  Required (config.json, judging.kernels):
 
   lean       lake comparator --challenge-from-export judge/challenge/challenge.ndjson
                              --solution-from-export FILE
@@ -38,7 +39,8 @@ memory limit of a kernel.  The report then has "count", with the same fields as 
 "instructions", the number, or null if there is none.  The result is pass, timeout, memory, or
 error for everything else: the kernel did not accept the export, or the counter failed.
 
-Each kernel has a wall-clock limit and a memory limit (config.json) and an explicit
+Each kernel has a wall-clock limit and a memory limit (config.json: limits.kernel_seconds, or
+kernel_seconds of the board, or with --record its record_kernel_seconds) and an explicit
 thread count; none is ever run with its default.  The kernels are trusted programs
 reading an untrusted file; the sandbox is a second line of defence.
 
@@ -58,6 +60,7 @@ import argparse, hashlib, json, os, shutil, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sandbox
+from cfg import for_board
 from build_export import toolchain_dir, tool_output
 
 OK_LINE = "Your solution is okay!"
@@ -88,6 +91,12 @@ def classify(rep, fail_codes):
     if s == "signal":
         return "error", "crashed or was killed (signal %d)" % rep["signal"]
     return "error", rep.get("error") or s
+
+
+def kernel_seconds(cfg, board, record=False):
+    """The time limit of each kernel: the board's own, or the general one.  record: after the merge."""
+    own = cfg["boards"][board] if board else {}
+    return (own.get("record_kernel_seconds") if record else None) or own.get("kernel_seconds") or cfg["limits"]["kernel_seconds"]
 
 
 def last_line(path):
@@ -231,12 +240,16 @@ def main():
     ap.add_argument("--also", help="comma-separated ids of optional kernels to run as well (not binding)")
     ap.add_argument("--keep-going", action="store_true", help="run the remaining kernels after one did not pass")
     ap.add_argument("--counter", metavar="TOOLS", help="count the instructions of Lean's kernel instead (cost/setup.sh TOOLS)")
-    ap.add_argument("--record", action="store_true", help="with --counter: the time limit of the record run after the merge")
+    ap.add_argument("--record", action="store_true", help="the time limits of the record run after the merge, where there are any")
+    ap.add_argument("--board", metavar="NAME", help="the board, for the base that it names")
     ap.add_argument("--config", default=os.environ.get("FLT_JUDGE_CONFIG") or os.path.join(HERE, "config.json"))
     a = ap.parse_args()
     with open(a.config, "rb") as f:
         raw = f.read()
     cfg = json.loads(raw.decode("utf-8"))
+    if a.board is not None and a.board not in cfg["boards"]:
+        ap.error("--board must be one of: %s" % ", ".join(cfg["boards"]))
+    cfg = for_board(cfg, a.board)
     export = os.path.abspath(a.export); out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     report = {"config_sha256": hashlib.sha256(raw).hexdigest(), "all_pass": False, "error": None, "kernels": [], "optional": [],
@@ -281,6 +294,7 @@ def main():
     unknown = sorted(set(also) - set(k["id"] for k in optional))
     if unknown:
         return finish(2, "not an optional kernel of the configuration: %s" % ", ".join(unknown))
+    limits = dict(cfg["limits"], kernel_seconds=kernel_seconds(cfg, a.board, a.record))
     stopped = False
     for k in cfg["judging"]["kernels"] + optional:
         binding = k not in optional
@@ -295,9 +309,9 @@ def main():
         clear(out, k["id"])
         print("run_kernels: %s ..." % k["name"], flush=True)
         if k["id"] == "lean":
-            rep, result, detail = run_lean(cfg, tc, export, out, cfg["limits"])
+            rep, result, detail = run_lean(cfg, tc, export, out, limits)
         else:
-            rep, result, detail = RUNNERS[k["id"]](cfg, tc, export, out, cfg["limits"], k["threads"])
+            rep, result, detail = RUNNERS[k["id"]](cfg, tc, export, out, limits, k["threads"])
         entry.update(facts(k["name"], rep, result, detail))
         if result != "pass" and binding and not a.keep_going:
             stopped = True

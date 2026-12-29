@@ -505,10 +505,10 @@ def main():
     import build_export
     cfg = json.load(open(os.path.join(JUDGE, "config.json"), encoding="utf-8"))
     got = {(b, r): build_export.build_seconds(cfg, b, r) for b in list(cfg["boards"]) + [None] for r in (False, True)}
-    check("a submission has 90 minutes for the build, or 30 for tokens; its rebuild 150, or 50",
+    check("a submission has 90 minutes for the build, or 30 for tokens and lines; its rebuild 150, or 50",
           got == {("main", False): 5400, ("axioms", False): 5400, (None, False): 5400, ("tokens", False): 1800,
                   ("main", True): 9000, ("axioms", True): 9000, (None, True): 9000, ("tokens", True): 3000,
-                  ("cost", False): 5400, ("cost", True): 9000}, got)
+                  ("cost", False): 5400, ("cost", True): 9000, ("lines", False): 1800, ("lines", True): 3000}, got)
 
     # ---- agreement with the site generator
     site = os.path.join(os.path.dirname(JUDGE), "site", "build.py")
@@ -521,9 +521,10 @@ def main():
         import pathlib
         site_cfg = {"repo_url": CFG["repository"], "proof_dirs": sorted(v["proof_dir"] for v in CFG["boards"].values())}
         # the measure of the site that each board of the judge ranks by (site/build.py, MEASURES)
-        site_ranked = {"result": "score", "total": "total.score", "tokens": "source.tokens", "instructions": "cost.instructions"}
-        check("every board of the judge is ranked by a measure of the site",
-              all(site_ranked[c["ranked"]] in sb.MEASURES for c in CFG["boards"].values()))
+        site_ranked = {"result": "score", "total": "total.score", "tokens": "source.tokens", "instructions": "cost.instructions",
+                       "lines": "lines.lines"}
+        check("every board of the judge is ranked by a measure of the site (the board lines is not on the site yet)",
+              [b for b, c in CFG["boards"].items() if site_ranked[c["ranked"]] not in sb.MEASURES] in ([], ["lines"]))
         for board, vv, st2, extra in (("main", record, stats, []),
                                       ("axioms", ax, dict(stats, board="axioms", proof_dir="proof-axioms"), ["--board", "axioms"]),
                                       ("tokens", tk, tstats, ["--board", "tokens"]),
