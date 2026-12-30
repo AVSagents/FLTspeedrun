@@ -1,186 +1,377 @@
-module -- Revised for ShortFLT9, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.Profile.Existence
-public import OAI.NumberTheory.Beal.SectorTap.Basic
-@[expose] public noncomputable section
-namespace OAI.NumberTheory.Beal.ScaledModel
-open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
-variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
-/-- The value `x` realizes profile `f` in world `W` across cut `c` at floor zero.
-It is typed on the input sector and admits a tap at zero. -/
-structure RealizesProfile (W : World L.series) (c : Cut) (f : ℝ → ℝ)
-    x : Prop where
+-- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
+import OAI.NumberTheory.Beal.Jets.WittScale
+set_option maxHeartbeats 800000
+set_option synthInstance.maxHeartbeats 45000
+noncomputable section
+variable {K : Type}
+section
+open NumberField
+  -- Revised for ShortFLT9, adapted from OpenAI.
+variable [Field K] [NumberField K] {v : FinPlace K} {κ} (L : v.ScaledModel κ)
+structure _root_.FinPlace.ScaledModel.RealizesProfile (W : L.series.World) (c : Beal.Cut) f
+    x where
   typed : W.Typed c.I x
   floor : W.At 0 x
-  has : W.Has (L.view c Shape.id 0 f) (fun j ω => L.glob j (x j ω))
-end OAI.NumberTheory.Beal.ScaledModel
-
-namespace OAI.NumberTheory.Beal
-open NumberField OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Profile
-variable {K : Type} [Field K] [NumberField K] {v : FinPlace K} {κ : ℝ} (L : ScaledModel v κ)
-open Filter
-namespace ScaledModel.RealizesProfile
-variable {L} {W : World L.series} {c : Cut}
-variable {x y : W.Val (fun _ => 𝓞 K)} {f g : ℝ → ℝ}
-theorem congr (hx : L.RealizesProfile W c f x) (h : ∀ᶠ j in L.U, x j = y j) :
-    L.RealizesProfile W c f y := ⟨hx.typed.congr h, hx.floor.congr h,
-    hx.has.congr <| h.mono fun _ hj => by grind⟩
-
-theorem const (a : L.ι → 𝓞 K) : L.RealizesProfile W c f (fun j _ => a j) :=
-  ⟨W.typed_const _ _, W.at_const _ _, W.has_const _ _⟩
-@[simp] theorem zero : L.RealizesProfile W c f 0 := const _
-section
-variable (hx : L.RealizesProfile W c f x)
+  has : W.Has (L.view c Profile.Shape.id 0 f) fun j ω => L.glob j <| x j ω
+variable {W c x y f g L} (hx : L.RealizesProfile W c f x)
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.congr :
+    (L.RealizesProfile W c) f x →
+      (∀ᶠ j in L.U, x j = y j) → (L.RealizesProfile W c) f y :=
+  fun hx h => ⟨hx.typed.congr h, hx.floor.congr h, hx.has.congr (h.mono (by grind))⟩
+@[simp]
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.zero : (L.RealizesProfile W c) f 0 :=
+  ⟨W.typed_const .., W.at_const .., W.has_const.infer1 fun i => L.glob i 0⟩
 include hx
-theorem add (hy : L.RealizesProfile W c f y) :
-    L.RealizesProfile W c f (x+y) :=
-  ⟨hx.typed.add hy.typed, hx.floor.add hy.floor,
-    by simpa only [Pi.add_apply, map_add] using! hx.has.add hy.has⟩
-
-theorem neg : L.RealizesProfile W c f (-x) :=
-  ⟨hx.typed.neg, hx.floor.neg,
-    by simpa only [Pi.neg_apply, map_neg] using! hx.has.neg⟩
-
-theorem sub (hy : L.RealizesProfile W c f y) :
-    L.RealizesProfile W c f (x-y) := sub_eq_add_neg x y ▸ hx.add hy.neg
-end
-theorem sum {ι s} {x : ι → W.Val _} : (∀ i ∈ s, L.RealizesProfile W c f <| x i) →
-    L.RealizesProfile W c f (∑ i ∈ s, x i) :=
-  Finset.sum_induction _ _ (fun _ _ => RealizesProfile.add) zero
-
-variable [WindowLaws L]
-theorem mono (hx : L.RealizesProfile W c f x) (hf : Radial 0 f) (hg : Radial 0 g)
-    (h : ∀ r, 0 < r → g r ≤ f r) : L.RealizesProfile W c g x :=
-  ⟨hx.typed, hx.floor, hx.has.mono (view_mono hg hf h)⟩
-
-theorem sup : L.RealizesProfile W c f x → L.RealizesProfile W c g x → Radial 0 f → Radial 0 g →
-    L.RealizesProfile W c (fun r => max (f r) <| g r) x :=
-  fun hxf hxg hf hg => .mk hxf.typed hxf.floor
-      <| view_sup hf hg ▸ World.has_sup.mpr ⟨hxf.has, hxg.has⟩
-
-section
-variable {d : ℝ} (hx : W.HasTapMod c d 0 x)
-include hx
-/-- An exact sector tap gives a window through that height. -/
-theorem of_exact (hf : Radial 0 f)
-    (h : ∀ r, 0 < r → f r ≤ max 0 d) : L.RealizesProfile W c f x := by
-  have he : W.HasTapMod c (max 0 d) 0 x := by
-    rcases le_total 0 d with h|h
-    · rwa [max_eq_right h]
-    · exact World.hasTapMod_of_nonpos hx.typed hx.floor (max_le le_rfl h)
-  refine ⟨hx.typed, hx.floor, World.Has.mono ?_ (Probe.focus_mono c.le (win_le_tap hf h))⟩
-  exact up_zero ▸ he.send (fun j => (L.glob j).toAddMonoidHom) (by simp)
-
-theorem up_of_exact (D : Band) :
-    L.RealizesProfile W c (D.up 0 d) x := by
-  refine of_exact hx (D.window_up ..).toRadial fun r _ => ?_
-  by_cases h : r ∈ D
-  · rw [D.up_of_mem _ _ h]
-  · exact (D.up_of_notMem _ _ h).le.trans (le_max_left ..)
-end
-
-theorem smul (hx : L.RealizesProfile W c f x) (hf : Radial 0 f) (a : 𝓞 K) :
-    L.RealizesProfile W c f (a • x) := by
-  refine ⟨hx.typed.map (fun _ z => a*z), hx.floor.map (fun _ z => a*z), ?_⟩
-  simpa only [Pi.smul_apply, smul_eq_mul, map_mul] using has_view_const_mul hf _ hx.has
-
-/-- Change of scalar, exact including descent. -/
-theorem smul_iff (hf : Radial 0 f) {a : 𝓞 K} (ha : a ≠ 0) :
-    L.RealizesProfile W c f (a • x) ↔
-      L.RealizesProfile _ c (fun r => max 0 (f r - (κ * -Real.log (v.abv a)) / r)) x := by
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.add (hy : (L.RealizesProfile W c) f y) :
+    (L.RealizesProfile W c) f (x + y) := by
+  use hx.typed.add hy.typed, hx.floor.add hy.floor
+  simpa using! hx.has.add hy.has
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.neg : (L.RealizesProfile W c) f (-x) :=
+  .mk (hx.typed.map fun _ => Neg.neg) (hx.floor.map fun _ => Neg.neg) <| by
+    simpa using! hx.has.neg
+omit hx
+variable [L.WindowLaws] (hf : Real.Radial 0 f)
+def _root_.FinPlace.ScaledModel.RealizesProfile.mono (hg : Real.Radial 0 g)
+    (h : ∀ r, 0 < r → g r ≤ f r) : (L.RealizesProfile W c) g x :=
+  .mk hx.typed hx.floor (hx.has.mono (FinPlace.ScaledModel.view_mono hg hf h))
+theorem _root_.Ultrafilter.Series.World.HasTapMod.of_exact :
+    W.HasTapMod c y 0 x →
+      Real.Radial 0 f → (∀ r, 0 < r → f r ≤ Max.max 0 y) → (L.RealizesProfile W c) f x := by
+  intro hx hf h
+  use hx.typed, hx.floor,
+    Ultrafilter.Series.World.Has.mono ?_ (c.le.focus_mono (FinPlace.ScaledModel.win_le_tap hf h))
+  simp
+  apply
+    (by grind [LE.le.hasTapMod_of_nonpos hx.typed hx.floor] : W.HasTapMod.infer2 0 x).send
+      (L.glob · |>.toAddMonoidHom)
+  simp
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.up_of_exact (hx : W.HasTapMod c y 0 x)
+    (D : Band) : (L.RealizesProfile W c) (D.up 0 y) x := by
+  apply hx.of_exact (D.window_up ..).toRadial
+  intro r
+  by_cases h : r ∈ D <;> simp [h, Band.up_of_mem, Band.up_of_notMem]
+def _root_.FinPlace.ScaledModel.RealizesProfile.smul (a : 𝓞 K) :
+    (L.RealizesProfile W c) f <| a • x := by
+  use hx.typed.map fun _ z => a * z, hx.floor.map fun _ z => a * z
+  simp
+  exact
+    Ultrafilter.Series.World.has_pull.mp
+        (hx.has.mono
+          (Cone.Sector.Probe.pull_focus.infer2.infer1 c.le |>.trans_le <|
+            c.le.focus_mono
+              (FinPlace.ScaledModel.win_pull_bilin_le hf Profile.Shape.mul
+                (fun j => L.glob j a)))) |>.2
+include hf in
+theorem _root_.Real.Radial.smul_iff {a : 𝓞 K} (ha : a ≠ 0) :
+    (L.RealizesProfile W c) f (a • x) ↔
+      (L.RealizesProfile W c <| fun r => Max.max 0 <| f r - κ * -Real.log (v.abv a) / r) x := by
   constructor
-  · rintro ⟨tx, fx, px⟩
-    have e : ∀ᶠ j in L.U, ∀ i k, (a • x) j i = (a • x) j k → x j i = x j k :=
-      Eventually.of_forall fun _ _ _ => mul_left_cancel₀ ha
-    rcases tx.of_factors e, fx.of_factors e with ⟨t, u⟩
-    refine ⟨t, u, ?_⟩
-    rw [← view_pull_scale hf (L.val_glob ha), up_zero, World.has_pull, World.has_tap]
-    simp only [Pi.smul_apply, smul_eq_mul, map_mul] at px
-    exact ⟨⟨t.map _, u.map _⟩, px⟩
-  · rintro ⟨tx, fx, px⟩
-    refine ⟨tx.map (fun _ z => a*z), fx.map (fun _ z => a*z), ?_⟩
-    simpa [Pi.smul_apply, smul_eq_mul, map_mul] using has_view_scale hf (L.val_glob ha) px
-
-theorem smul_boost (hx : L.RealizesProfile W c f x) (hf : Radial 0 f) (hg : Radial 0 g)
-    {a : 𝓞 K} (h : a ≠ 0 → ∀ r, 0 < r → 0 < g r →
-      g r ≤ f r + κ * -Real.log (v.abv a) / r) :
-    L.RealizesProfile W c g <| a • x := by
-  by_cases ha : a = 0
+  intro ⟨tx, fx, px⟩
+  have e : ∀ᶠ j in L.U, ∀ i, ∀ k, a • x j i = a • x j k → x j i = x j k
   simp_all
-  rw [smul_iff hg ha]
-  have hd := (L.val_glob ha).nonneg
-  refine hx.mono hf (hg.tilt hd) fun r hr => max_le (hf.le hr) <| sub_le_iff_le_add.mpr ?_
-  exact (le_or_gt ..).elim (fun hn =>
-    hn.trans <| add_nonneg (hf.le hr) <| by positivity) <| h ha r hr
-
-/-- Boost over the existing profile, without introducing new positive support. -/
-private theorem boost (hg : Radial 0 g) {d : ℝ} (hd : 0 ≤ d) :
-    ∃ h, Radial 0 h ∧ ∀ r, 0 < r → h r = if 0 < g r then g r + d / r else 0 := by
-  refine ⟨_, ⟨?_, ?_, ?_, ?_⟩, fun _ _ => rfl⟩
-  · exact Measurable.ite (measurableSet_lt measurable_const hg.measurable)
-      (hg.measurable.add (measurable_const.div measurable_id')) measurable_const
-  · exact fun r hr => by split <;> [exact add_nonneg (hg.le hr) (div_nonneg hd hr.le); exact le_rfl]
-  · rcases hg.lower, hg.bdd with ⟨⟨l, hl, hl'⟩, ⟨M, hM⟩⟩
-    refine ⟨M + d/l, fun r hr => ?_⟩
+  have := tx.of_factors e
+  have u := fx.of_factors e
+  use this
+  rw [← FinPlace.ScaledModel.view_pull_scale hf <| L.val_glob ha, Cone.up_zero,
+    Ultrafilter.Series.World.has_pull, Ultrafilter.Series.World.has_tap]
+  simp at px
+  use ⟨this.map _, u.map.infer1⟩, px
+  intro ⟨tx, fx, px⟩
+  use tx.map fun _ z => a * z, fx.map fun _ z => a * z
+  simpa using
+    (Ultrafilter.Series.World.has_pull.mp
+        (px.mono (FinPlace.ScaledModel.view_pull_scale hf (L.val_glob ha)).le)).2
+variable {ι}
+variable {f : ι → FnR ℝ}
+theorem _root_.Finset.linearCombination s (a : ι → K) {x : ι → _} :
+    (∀ i ∈ s, (L.RealizesProfile W c) (f i) <| x i) →
+      (∀ j, ∀ ω, y j ω = ∑ i ∈ s, a i * x i j ω) →
+        (∀ i ∈ s, Real.Radial 0 <| f i) →
+          Real.Radial 0 g →
+            (∀ i ∈ s,
+                a i ≠ 0 → ∀ r, 0 < r → 0 < g r → g r ≤ f i r + κ * -Real.log (v.abv (a i)) / r) →
+              (L.RealizesProfile W c) g y := by
+  intro hx hy hf hg h
+  let ⟨⟨b, hb⟩, hb'⟩ := IsLocalization.exist_integer_multiples (nonZeroDivisors (𝓞 K)) s a
+  choose! n hn using hb'
+  change ∀ i ∈ s, n i = b * a i at hn
+  let d := κ * -Real.log (v.abv b)
+  have := L.val_glob hb.ne_zero |>.nonneg
+  let f' r := if 0 < g r then g r + d / r else 0
+  have hf' : Real.Radial 0 f' := by
+    constructor
+    exact
+      Measurable.ite (measurableSet_lt measurable_const hg.measurable)
+        (hg.measurable.add (measurable_const.div measurable_id')) measurable_const
+    intro r hr
+    unfold f'
+    split <;> positivity
+    let ⟨l, hl, hl'⟩ := hg.lower
+    let ⟨M, hM⟩ := hg.bdd
+    use M + d / l
+    intro r hr
+    unfold f'
     split
-    · next hp => exact add_le_add (hM _ hr) (div_le_div_of_nonneg_left hd hl
-        (le_of_not_gt fun h => hp.ne' (hl' _ hr h)))
-    · exact add_nonneg ((hg.le hr).trans (hM _ hr)) (div_nonneg hd hl.le)
-  · exact hg.near.mono fun r hr => by simp [hr]
-
-/-- Windows propagate through `K`-linear combinations, whenever on the
-support of the target profile each input profile, shifted by the valuation
-of its nonzero coefficient, dominates the target.
-No separate typing hypothesis on the output is needed. -/
-theorem linearCombination {ι : Type*} (s : Finset ι) (a : ι → K)
-    {x : ι → W.Val (fun _ => 𝓞 K)} {f : ι → ℝ → ℝ} (hx : ∀ i ∈ s, L.RealizesProfile W c (f i) (x i))
-    (hy : ∀ j ω, (y j ω : K) = ∑ i ∈ s, a i * x i j ω)
-    (hf : ∀ i ∈ s, Radial 0 (f i)) (hg : Radial 0 g)
-    (h : ∀ i ∈ s, a i ≠ 0 → ∀ r, 0 < r → 0 < g r →
-      g r ≤ f i r + (κ * -Real.log (v.abv (a i))) / r) :
-    L.RealizesProfile W c g y := by
-  obtain ⟨⟨b, hb⟩, hb'⟩ := IsLocalization.exist_integer_multiples (nonZeroDivisors (𝓞 K)) s a
-  have b_ne : b ≠ 0 := nonZeroDivisors.ne_zero hb
-  have b_ne' : (b : K) ≠ 0 := by simpa
-  have hnum : ∀ i ∈ s, ∃ n : 𝓞 K, (n : K) = b * a i := hb'
-  choose! n hn using hnum
-  have e : b • y = ∑ i ∈ s, n i • x i := by
-    funext j ω
-    simp only [Pi.smul_apply, smul_eq_mul, Finset.sum_apply]
-    apply RingOfIntegers.ext
-    push_cast
-    change (b : K) * (y j ω : K) = ∑ i ∈ s, (n i : K) * (x i j ω : K)
-    simpa [hy, Finset.mul_sum] using Finset.sum_congr rfl fun i hi => by rw [hn _ hi, mul_assoc]
-  have hd := (L.val_glob b_ne).nonneg
-  obtain ⟨f', hf', ef'⟩ := boost hg hd
-  suffices hs : L.RealizesProfile W c f' (b • y) by
-    rw [smul_iff hf' b_ne] at hs
-    exact hs.mono (hf'.tilt hd) hg fun r hr => by grind
-  rw [e]
-  refine sum fun i hi => (hx i hi).smul_boost (hf i hi) hf' fun hn_ne r hr hp => ?_
-  have ai_ne : a i ≠ 0 := fun hz => hn_ne (by simpa [hz] using hn _ hi)
-  rw [ef' r hr] at hp ⊢
+    next =>
+      apply add_le_add.infer1 <| hl.div_le_div_of_nonneg_left this (by grind)
+      grind
+    apply add_nonneg <| (hg.le hr).trans (by simp_all)
+    positivity
+    grind [hg.near.mono]
+  suffices hs : L.RealizesProfile ..
+    by
+    rw [hf'.smul_iff hb.ne_zero] at hs
+    apply hs.mono (hf'.tilt this) hg
+    grind
+  rw [(by
+      funext
+      simp
+      apply RingOfIntegers.ext
+      push_cast
+      grind [Finset.mul_sum, rfl.sum_congr] : b • y = ∑ i ∈ s, n i • x i)]
+  refine
+    (Finset.sum_induction _ _) (fun _ _ => FinPlace.ScaledModel.RealizesProfile.add)
+      FinPlace.ScaledModel.RealizesProfile.zero fun i hi => ?_
+  by_cases hn_ne : n i = 0
+  simp_all
+  rw [hf'.smul_iff hn_ne]
+  have := L.val_glob hn_ne |>.nonneg
+  have hh := hf i hi
+  refine
+    (hx i hi).mono hh (hf'.tilt this) fun r hr => max_le (hh.le hr) (sub_le_iff_le_add.mpr ?_)
+  have : a i ≠ 0
+  contrapose! hn_ne
+  simpa [hn_ne] using hn.infer1 hi
+  unfold f'
   split
-  · next pos =>
-    rw [hn _ hi, map_mul, Real.log_mul (v.abv.pos b_ne').ne' (v.abv.pos ai_ne).ne']
-    linear_combination h i hi ai_ne r hr pos
-  · next hn => simp [hn] at hp
-
-/-- Piece together windows. -/
-theorem of_cover {ι : Type*} {s : Finset ι} {f : ι → ℝ → ℝ} : (∀ i ∈ s, L.RealizesProfile W c
-    (f i) x) → (∀ i ∈ s, Radial 0 (f i)) → Radial 0 g → (∀ r, 0 < r → ∃ i ∈ s, g r ≤ f i r) →
-    L.RealizesProfile W c g x :=
-  fun hx hf hg h => by
-    suffices ∃ f', Radial 0 f' ∧ L.RealizesProfile .. ∧ ∀ i ∈ s, ∀ r, f i r ≤ f' r by
-      obtain ⟨f', hf', hx', h'⟩ := this
-      exact hx'.mono hf' hg fun r hr => by grind
-    have hs : s.Nonempty := (h _ one_pos).imp fun _ hi => hi.1
-    clear h
-    induction hs using Finset.Nonempty.cons_induction with
-    | singleton i => exact ⟨_, hf i (by simp), hx i (by simp), by simp⟩
-    | cons i s _ _ ih =>
-      simp only [Finset.mem_cons, forall_eq_or_imp] at hf hx ⊢
-      obtain ⟨f', hf', hx', h'⟩ := ih hx.2 hf.2
-      exact ⟨_, hf.1.sup hf', hx.1.sup hx' hf.1 hf', fun _ => le_max_left ..,
-        fun _ hj r => le_max_of_le_right (h' _ hj r)⟩
-end ScaledModel.RealizesProfile
-end OAI.NumberTheory.Beal
+  next pos =>
+    rw [hn.infer1 hi, map_mul, Real.log_mul (by simp_all) (by simp_all)]
+    grind
+  exact add_nonneg (hh.le hr) (by positivity)
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.of_cover {s : Finset ι} :
+    (∀ i ∈ s, (L.RealizesProfile W c) (f i) x) →
+      (∀ i ∈ s, Real.Radial 0 <| f i) →
+        Real.Radial 0 g → (∀ r, 0 < r → ∃ i ∈ s, g r ≤ f i r) → (L.RealizesProfile W c) g x := by
+  intro hx hf hg h
+  suffices ∃ f', Real.Radial 0 f' ∧ (L.RealizesProfile W c) f' x ∧ ∀ i ∈ s, ∀ r, f i r ≤ f' r
+    by
+    let ⟨f', hf', hx', h'⟩ := this
+    grind [hx'.mono]
+  have : s.Nonempty
+  grind [one_pos]
+  clear h
+  induction this using Finset.Nonempty.cons_induction
+  rename_i i
+  exact ⟨_, (hf i) (by simp), (by grind)⟩
+  rename_i ih
+  simp at hf hx
+  let ⟨f', hf', hx', h'⟩ := ih hx.2 hf.2
+  exact
+    ⟨_, hf.1.sup hf',
+      (.mk hx.1.typed hx.1.floor <|
+        FinPlace.ScaledModel.view_sup hf.1 hf' ▸
+          Ultrafilter.Series.World.has_sup.mpr ⟨hx.1.has, hx'.has⟩),
+      (by grind)⟩
+end
+variable
+  [Field K] [NumberField K]
+    -- From OAI/NumberTheory/Beal/Frobenius.lean:
+    -- Revised for ShortFLT9, adapted from OpenAI.
+    -- From OAI/NumberTheory/Beal/JetBounds/JetLaws.lean:
+    -- Revised for ShortFLT9, adapted from OpenAI.
+open NumberField
+variable {K₁} [Field K₁] [NumberField K₁] (v : FinPlace K₁) in
+def _root_.FinPlace.bealFrob : Gal(K₁/ℚ) :=
+  Classical.epsilon fun σ => ∀ x : 𝓞 K₁, v.abv (σ x - x ^ v.resPrime.val) < 1
+variable {v : FinPlace K} {κ}
+inductive _root_.FinPlace.ScaledModel.Feeds (L : v.ScaledModel κ) (W : L.series.World) :
+    Beal.Cut → Slot K → ℝ → W.Val (𝓞 K) → Prop
+  | exact {c s t x} : W.HasTapMod c t 0 x → L.Feeds W c s t x
+  | add {c s t x y} : L.Feeds W c s t x → L.Feeds W c s t y → L.Feeds W c s t (x + y)
+  | smul {c s t x} : L.Feeds W c s t x → ∀ a : 𝓞 K, L.Feeds W c s t <| a • x
+  |
+  mul {a : Angle} {s t h x y} (le : 4 * t ≤ h)
+    (hx : L.RealizesProfile W a.left.cutFull ((a.leaf s.band).up 0 h) <| s.σ⁻¹ • x)
+    (hy : L.RealizesProfile W a.right.cutFull ((a.leaf s.band).up 0 h) <| s.σ⁻¹ • y) :
+    L.Feeds W a.cut s t (x * y)
+structure _root_.FinPlace.ScaledModel.TaperPack (L : v.ScaledModel κ) (a : Angle) D H (N : ℕ)
+    [NeZero N] where
+  jet : Gal(K/ℚ) → ℝ → ℝ → a.mid.Probe L.series (N.ModO K)
+  floor τ {t u} : 0 ≤ u → u ≤ t → t ≤ H → Plane.probeTap 0 ≤ jet τ t u
+  ceil τ {t u} : 0 ≤ u → u ≤ t → t ≤ H → jet τ t u ≤ t.coneUp.probeTap
+  stable τ {t u} c :
+    0 ≤ u → u ≤ t → t ≤ H → (jet τ t u |>.pull 0 fun _ => .mulLeft c) ≤ jet τ t u
+  unit τ {t u} c :
+    v.abv (τ⁻¹ c) = 1 →
+      0 ≤ u →
+        u ≤ t → t ≤ H → (jet τ t u |>.pull 0 fun _ => .mulLeft (N.modO c)) = jet τ t u
+  supply {W} τ {t u l r} c {x y} :
+    L.RealizesProfile W a.left.cutFull ((a.leaf D).up 0 l) (τ⁻¹ • x) →
+      L.RealizesProfile W a.right.cutFull ((a.leaf D).up 0 r) (τ⁻¹ • y) →
+        0 ≤ u →
+          u ≤ t →
+            t ≤ H →
+              0 ≤ l →
+                0 ≤ r →
+                  t ≤ (1 - a.η) / 2 * (l + r) ∧ u ≤ (1 - a.η) / 2 * Min.min l r ∨
+                      (v.resPrime.val : 𝓞 K) ∣ c ∧ u ≤ (1 - a.η) / 2 * (l + r) →
+                    W.Has ((jet τ t u).focus a.all 0) fun i w =>
+                      N.modO <| c * (x i w * y i w)
+  joint {s} hne (t u : Gal(K/ℚ) → ℝ) {d} :
+    (∀ τ ∈ s, 0 ≤ u τ ∧ u τ ≤ t τ ∧ t τ ≤ H) →
+      0 ≤ d →
+        (s.sup' hne fun τ => jet τ (t τ) <| u τ).defect d.coneUp.probeTap =
+          L.U.asymptoticConst
+            (a.ω * D.len * ∑ τ ∈ s, (Max.max (t τ - d) 0 + Max.max (u τ - d) 0))
+abbrev _root_.FinPlace.sweepTile (v : FinPlace K) :=
+  Nat.ModO K (v.resPrime.val ^ 2)
+structure _root_.FinPlace.ScaledModel.SweepPack (L : v.ScaledModel κ) (c : Beal.Cut) P H where
+  N : ℕ
+  [ne : NeZero N]
+  jet : Slot K → ℝ → c.J.Probe L.series (N.ModO K)
+  floor s {t} : s.band ≤ P → 0 ≤ t → t ≤ H → Plane.probeTap 0 ≤ jet s t
+  ceil s {t} : s.band ≤ P → 0 ≤ t → t ≤ H → jet s t ≤ t.coneUp.probeTap
+  stable s {t} a : s.band ≤ P → 0 ≤ t → t ≤ H → (jet s t).pull 0 (fun _ => .mulLeft a) ≤ jet s t
+  supply {W} s {t x} :
+    L.Feeds W c s t x →
+      s.band ≤ P → 0 ≤ t → t ≤ H → W.Has ((jet s t).focus c.I 0) fun i w => N.modO (x i w)
+  defect s {t u} :
+    s.band ≤ P →
+      0 ≤ u →
+        u ≤ t →
+          t ≤ H →
+            (jet s t).defect (jet s u) =
+              L.U.asymptoticConst (c.J.mass * 2 * s.band.len * (t - u))
+  joint {s : Finset _} {h} (y : v.sweepTile → _) (lift : ∀ x, Nat.modO _ (y x) = x) :
+    (∀ i ∈ s, i.band ≤ P) →
+      (s : Set <| Slot K).Pairwise (fun i j => i.σ = j.σ → Disjoint (i.band : Set ℝ) j.band) →
+        0 ≤ h →
+          h ≤ H →
+            let tap : Ultrafilter.Series.Read L.series fun _ => Cone.Sector.atom c.J _ :=
+              h.coneUp.readTap fun _ => id
+            (tap ⊔ s.sup fun i => (jet i H).read fun _ x => N.modO (y x)).cost =
+              tap.cost + L.U.asymptoticConst (c.J.mass * 2 * (∑ i ∈ s, i.band.len) * (H - h))
+attribute [instance] FinPlace.ScaledModel.SweepPack.ne
+abbrev _root_.Spectral.Input.overlapCoords (s : Spectral.Input K) :=
+  s.Rows ⊕ Fin 2
+structure _root_.FinPlace.ScaledModel.LeafPack (L : v.ScaledModel κ) (hk : 0 < κ)
+    (s : Spectral.Input K) I t loss where
+  N : ℕ
+  [ne : NeZero N]
+  probe : Cone.Sector.Probe L.series I fun _ => s.Rows → N.ModO K
+  floor : Plane.probeTap 0 ≤ probe
+  «cap» :
+    probe.cap 0 =
+      L.U.asymptoticConst (I.mass * (Module.finrank ℚ K * Real.cyclicFreq.len * t - 2 * loss))
+  supply {W} (x : s.Rows → W.Val _) (htyped : ∀ i, W.Typed I <| x i)
+    (hfloor : ∀ i, W.At 0 <| x i) (hp : W.Has probe fun i w j => N.modO (x j i w)) τ :
+    L.RealizesProfile W I.cutFull ((Real.cyclicFreq.scale (κ / 2) (by positivity)).up 0 t) <|
+      τ⁻¹ • x (s.slot τ)
+attribute [instance] FinPlace.ScaledModel.LeafPack.ne
+structure _root_.FinPlace.ScaledModel.FlagOverlap (L : v.ScaledModel κ) hk
+    (s : Spectral.Input K) (c : Beal.Cut) d U₀ U loss (N : ℕ) [NeZero N] where
+  probe : c.J.Probe L.series fun _ => s.overlapCoords → N.ModO K
+  floor : Plane.probeTap (Real.coneUp d) ≤ probe
+  ceil : probe ≤ Plane.probeTap (Real.coneUp (d + U))
+  le_cap :
+    L.U.asymptoticConst
+        (c.J.mass *
+          (Module.finrank ℚ K *
+                (2 * Real.cyclicFreq.len * U₀ + (s.flag v).psi Real.cyclicFreq +
+                  2 * Real.cyclicFreq.width * s.δ v) -
+              2 * Real.cyclicFreq.width * Real.log (v.abv (discr K)) -
+            4 * loss)) ≤
+      probe.cap d.coneUp
+  by_marker {W} (x : s.overlapCoords → W.Val _) :
+    (∀ i, W.HasTapMod c d 0 <| x i) →
+      (∀ τ, L.Feeds W c ⟨τ, Real.cyclicFreq.scale κ hk⟩ (d + U) (x (.inl (s.slot τ)))) →
+        W.Has (probe.focus c.I 0) fun i w j => N.modO (x j i w)
+  by_taps {W : L.series.World} (x : s.overlapCoords → W.Val _) :
+    (∀ i, W.HasTapMod c d 0 <| x i) →
+      (∀ i, W.HasTapMod c (d + U) 0 <| x (.inl i) - ∑ j, s.L i j • x (.inr j)) →
+        W.HasTapMod c (d + (U₀ + (s.flag v).w / 2)) 0 (∑ j, (s.flag v).α j • x (.inr j)) →
+          W.HasTapMod c (d + (U₀ - (s.flag v).w / 2)) 0 (∑ j, (s.flag v).β j • x (.inr j)) →
+            W.Has (probe.focus c.I 0) fun i w j => N.modO (x j i w)
+class _root_.JetAPI K [Field K] [NumberField K] [IsGalois ℚ K] where
+  taper {v : FinPlace K} {κ} (L : v.ScaledModel κ) (hk : 0 < κ) (hu : v.abv (discr K) = 1) a
+    (D : Band) (simple : D.hi ≤ v.resPrime.val * D.lo) H (pos : 0 < H)
+    (low : H * D.hi ≤ κ * Real.log v.resPrime.val) N [NeZero N] :
+    v.resPrime.val ^ 2 ∣ N → Nonempty (L.TaperPack a D H N)
+  sweep {v : FinPlace K} {κ} (L : v.ScaledModel κ) (hk : 0 < κ) (hu : v.abv (discr K) = 1) c
+    (P : Band) (simple : P.hi ≤ v.resPrime.val * P.lo) H :
+    0 < H → Nonempty (L.SweepPack c P H)
+  flagOverlap s (v : FinPlace K) U₀ :
+    (s.flag v).w / 2 ≤ U₀ →
+      ∃ loss,
+        0 ≤ loss ∧
+          (∀ᶠ t in Filter.atTop,
+              ∀ {κ} (L : v.ScaledModel κ) hk I, Nonempty <| L.LeafPack hk s I t loss) ∧
+            ∀ᶠ U in Filter.atTop,
+              ∃ q,
+                0 < q ∧
+                  ∀ {κ} (L : v.ScaledModel κ) hk N [NeZero N] (_ : q ∣ N) c d (_ : 0 ≤ d),
+                    Nonempty <| L.FlagOverlap hk s c d U₀ U loss N
+  realizesProfile_frob {v : FinPlace K} {κ} {L : v.ScaledModel κ} (hk : 0 < κ)
+    (hu : v.abv (discr K) = 1) {g} (hg : g.Window 0)
+    (low : ∀ r, 0 < r → r * g r ≤ κ * Real.log v.resPrime.val) {W c x} :
+    L.RealizesProfile W c (fun ξ₁ => g (v.resPrime.val * ξ₁)) x →
+      L.RealizesProfile W c g (v.bealFrob • x)
+  feeds_frob {v : FinPlace K} {κ} {L : v.ScaledModel κ} (hk : 0 < κ)
+    (hu : v.abv (discr K) = 1) {g} (hg : g.Window 0) {s a t} (ha : 0 ≤ a) (ht : a ≤ t)
+    (low : ∀ r, 0 < r → r * (g r - a) ≤ κ * (2 * Real.log v.resPrime.val))
+    (le : ∀ r, 0 < r → g (v.resPrime.val * r) ≤ s.band.up a t r) {W c x} :
+    L.Feeds W c s t x →
+      W.HasTapMod c a 0 x → L.RealizesProfile W c g (v.bealFrob • s.σ⁻¹ • x)
+  covers {v : FinPlace K} {κ} {L : v.ScaledModel κ} (hk : 0 < κ) (hu : v.abv (discr K) = 1)
+    {ι : Type} [Finite ι] {D : ι → Band} {t} (ht : 0 ≤ t)
+    (cover : ∀ r, 0 < r → ∃ i, ∃ n : ℤ, (v.resPrime.val : ℝ) ^ n * r ∈ D i)
+    (low : ∀ i, t * (D i).hi ≤ κ * Real.log v.resPrime.val) {W I x} :
+    (∀ (σ : Gal(K/ℚ)) i,
+        L.RealizesProfile W (Cone.Sector.cutFull I) ((D i).up 0 t) <| σ • x) →
+      W.At t.coneUp fun i w => v.resPrime.val.modO (x i w)
+-- Revised for ShortFLT9, adapted from OpenAI.
+open NumberField
+variable {L : v.ScaledModel κ} {W : L.series.World} {s t c α} {z : α → W.Val (𝓞 K)} {d}
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.untwist {τ : Gal(K/ℚ)} {x}
+    (hx : L.RealizesProfile W s t <| τ⁻¹ • x) : W.Typed s.I x ∧ W.At 0 x :=
+  smul_inv_smul τ x ▸ ⟨hx.typed.map fun _ z => τ • z, hx.floor.map fun _ z => τ • z⟩
+@[simp]
+theorem _root_.FinPlace.ScaledModel.Feeds.zero : (L.Feeds W c s t) 0 :=
+  .exact Ultrafilter.Series.World.hasTapMod_zero
+theorem _root_.FinPlace.ScaledModel.Feeds.pointwise_sum
+    (h : ∀ i ∈ d, L.Feeds W c s t <| z i) :
+    L.Feeds W c s t <| fun j w => ∑ i ∈ d, z i j w := by
+  suffices L.Feeds W c s t <| ∑ i ∈ d, _ by simpa [← Finset.sum_apply]
+  classical
+  induction d using Finset.induction_on
+  simp
+  rename_i i _ hi _
+  simpa [hi.sum_insert] using (h i (by simp)).add (by simp_all)
+open Matrix
+theorem _root_.Nat.Packet.feeds_out (P : Nat.Packet ..) (x : W.Val _) (a : d) {h}
+    (le : 4 * t ≤ h)
+    (hx :
+      ∀ b,
+        ∀ k,
+          L.RealizesProfile W (Cone.Sector.cutFull (P.angle.side b))
+            ((P.angle.leaf s.band).up 0 h) fun i w => s.σ⁻¹ • P.sig a b k (x i w))
+    (k : Fin c) : L.Feeds W P.angle.cut s t fun i w => P.out a k <| x i w := by
+  let y b i w := (P.leaf a).sig (x i w a b)
+  let z b i w := P.stage.M *ᵥ y b i w
+  have hy j l : L.Feeds .. := .mul le (hx Bool.false j) <| hx Bool.true l
+  have hz j l :
+    L.Feeds W P.angle.cut s t fun i w => z Bool.false i w j * z Bool.true i w l
+  simp [z, Matrix.mulVec, dotProduct, Finset.sum_mul, Finset.mul_sum]
+  refine
+    FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ =>
+      FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ => ?_
+  simp_rw [mul_mul_mul_comm]
+  exact hy .. |>.smul _
+  unfold Nat.Packet.out Nat.Stage.gate
+  refine
+    FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ =>
+      FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ => ?_
+  split_ifs
+  tauto
+  exact hz .. |>.smul P.stage.δ
+  exact .exact Ultrafilter.Series.World.hasTapMod_zero

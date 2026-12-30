@@ -84,7 +84,6 @@ theorem v_lit (c : ℕ) : c = v s ⟨0,0,0,c⟩ := by simp [v_eq, s.B_zero]
 theorem v_T : s.T = v s ⟨0,0,1,1⟩ := by simp [v_eq, s.B_zero]
 theorem v_B (b : ℕ) : s.B b = v s ⟨0,b,0,1⟩ := by simp [v_eq]
 
-
 @[expose] def G.mul (a b : G) : G := ⟨a.n + b.n, a.b + b.b, a.t + b.t, a.c * b.c⟩
 theorem v_mul (a b : G) : v s (a.mul b) = v s a * v s b := by
   grind [v_eq, G.mul, s.B_add, Nat.pow_add]
@@ -155,10 +154,8 @@ theorem L_N : s.N = 2^(v s ⟨0,1000000,0,1⟩) := by
   rw [← v_B]
   rfl
 
-
 theorem L_T : s.T ≤ 2^(v s ⟨0,0,1,1⟩) := by
   simpa only [← v_T] using Nat.le_of_lt Nat.lt_two_pow_self
-
 
 theorem L_lit x : x ≤ 2^(v s ⟨0,0,0,x⟩) := by
   simpa only [← v_lit] using Nat.lt_two_pow_self.le

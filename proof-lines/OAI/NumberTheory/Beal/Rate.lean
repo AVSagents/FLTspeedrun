@@ -1,3 +1,4 @@
+-- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 -- Omitted unused declarations for ShortFLT, adapted from OpenAI.
 /-
 Compare Mathlib.Analysis.Complex.Trigonometric.
@@ -38,36 +39,37 @@ structure Rate where
 namespace Rate
 variable (s : Rate)
 theorem base_pos : 0 < s.base := lt_trans Nat.zero_lt_one s.one_lt_base
-
+theorem one_lt_cast_base : (1 : ℝ) < s.base := by exact_mod_cast s.one_lt_base
 theorem cast_base_pos : (0 : ℝ) < s.base := Nat.cast_pos.2 s.base_pos
-theorem r_pos (k) : 0 < s.r k := by
-  simpa only [r_eq] using zpow_pos s.cast_base_pos k
+theorem r_pos (k) : 0 < s.r k := by rw [r_eq]; exact zpow_pos s.cast_base_pos k
 theorem r_pos' (k) : s.r k ≠ 0 := (s.r_pos k).ne'
 instance (k) : NeZero (s.r k) := ⟨s.r_pos' k⟩
 theorem r_strictMono : StrictMono s.r := by
   intro i j h
-  simpa only [r_eq, r_eq] using zpow_right_strictMono₀ (by exact_mod_cast s.one_lt_base) h
+  rw [r_eq, r_eq]
+  exact zpow_right_strictMono₀ s.one_lt_cast_base h
 
 @[simp] theorem r_zero : s.r 0 = 1 := by rw [r_eq, zpow_zero]
 theorem r_one : s.r 1 = s.base := by rw [r_eq, zpow_one]
-section
-variable (i j)
-theorem r_add : s.r (i+j) = s.r i * s.r j := by
-  simp [r_eq, zpow_add₀ s.cast_base_pos.ne']
+theorem r_add (i j) : s.r (i+j) = s.r i * s.r j := by
+  simp only [r_eq, zpow_add₀ s.cast_base_pos.ne']
 theorem r_neg (i) : s.r (-i) = (s.r i)⁻¹ := by simp only [r_eq, zpow_neg]
-theorem r_sub : s.r (i-j) = s.r i / s.r j := by
+theorem r_sub (i j) : s.r (i-j) = s.r i / s.r j := by
   rw [sub_eq_add_neg, r_add, r_neg, div_eq_mul_inv]
-end
 theorem r_mul (i j) : s.r (i*j) = s.r i ^ j := by simp only [r_eq, zpow_mul]
 theorem r_pow (i) (k : ℕ) : (s.r i) ^ k = s.r (i*k) := by rw [r_mul, zpow_natCast]
 theorem log_r (k) : Real.log (s.r k) = k * Real.log (s.r 1) := by rw [r_one, r_eq, Real.log_zpow]
+theorem log_big' : 10^30 ≤ Real.log (s.r 1) := s.r_one ▸ s.log_big
+theorem big : 10^30 < s.r 1 :=
+  s.log_big'.trans_lt <|
+    (Real.log_le_sub_one_of_pos (s.r_pos 1)).trans_lt (sub_lt_self _ zero_lt_one)
 
-theorem n_pos (k) : 0 < s.n k := by
-  simpa only [n_eq] using pow_pos s.base_pos k
+theorem n_pos (k) : 0 < s.n k := by rw [n_eq]; exact pow_pos s.base_pos k
 instance (k) : NeZero (s.n k) := ⟨(s.n_pos k).ne'⟩
 theorem n_strictMono : StrictMono s.n := by
   intro i j h
-  simpa only [n_eq, n_eq] using Nat.pow_lt_pow_right s.one_lt_base h
+  rw [n_eq, n_eq]
+  exact Nat.pow_lt_pow_right s.one_lt_base h
 
 theorem n_one : s.n 1 = s.base := by rw [n_eq, pow_one]
 theorem n_add (i j) : s.n (i+j) = s.n i * s.n j := by simp only [n_eq, pow_add]
@@ -88,24 +90,25 @@ theorem exists_lt_base (k : ℕ) : ∃ s : Rate, k < s.base := by
     ((eventually_gt_atTop 1).and (h.eventually (eventually_ge_atTop (10^30))))).exists
   exact ⟨⟨b, h1, h2, _, fun _ => rfl, _, fun _ => rfl⟩, hk⟩
 
-instance : Nonempty Rate := (exists_lt_base 0).elim fun s _ => ⟨s⟩
+instance : Nonempty Rate := by obtain ⟨s,_⟩ := exists_lt_base 0; exact ⟨s⟩
 instance : NoMaxOrder Rate := ⟨fun s => exists_lt_base s.base⟩
 theorem tendsto_base : Tendsto base atTop atTop :=
-  tendsto_atTop.mpr fun k => (exists_lt_base k).elim fun s h =>
-      (eventually_ge_atTop s).mono fun _ ht => le_trans h.le ht
+  tendsto_atTop.mpr fun k => by
+    obtain ⟨s,h⟩ := exists_lt_base k
+    exact (eventually_ge_atTop s).mono fun _ ht => le_trans h.le ht
 
 theorem tendsto_n {k : ℕ} (h : 0 < k) : Tendsto (fun s : Rate => s.n k) atTop atTop :=
   tendsto_atTop_mono (fun s => (s.n_one.ge).trans (s.n_strictMono.monotone h))
     tendsto_base
 
 theorem tendsto_atTop {k : ℤ} (h : 0 < k) : Tendsto (fun s : Rate => s.r k) atTop atTop := by
-  exact tendsto_atTop_mono (fun s => s.r_one.ge.trans (s.r_strictMono.monotone
-      (Int.add_one_le_iff.mpr h)))
+  have h₁ : 1 ≤ k := Int.add_one_le_iff.mpr h
+  exact tendsto_atTop_mono (fun s => s.r_one.ge.trans (s.r_strictMono.monotone h₁))
     (tendsto_natCast_atTop_atTop.comp tendsto_base)
 
 theorem tendsto_zero {k : ℤ} (h : k < 0) : Tendsto (fun s : Rate => s.r k) atTop (𝓝 0) := by
-  simpa only [Function.comp_def, Rate.r_neg, inv_inv] using (tendsto_inv_atTop_zero.comp
-      (Rate.tendsto_atTop (neg_pos.mpr h)))
+  have t := tendsto_inv_atTop_zero.comp (Rate.tendsto_atTop (neg_pos.mpr h))
+  simpa only [Function.comp_def, Rate.r_neg, inv_inv] using t
 
 theorem big_r (x : ℝ) : ∀ᶠ s : Rate in atTop, x ≤ s.r 1 :=
   (Rate.tendsto_atTop zero_lt_one).eventually (eventually_ge_atTop x)
@@ -113,7 +116,7 @@ theorem big_n (x : ℕ) : ∀ᶠ s : Rate in atTop, x ≤ s.n 1 :=
   (tendsto_n Nat.zero_lt_one).eventually (eventually_ge_atTop x)
 theorem small {x : ℝ} (h : 0 < x) : ∀ᶠ s : Rate in atTop, s.r (-1) ≤ x :=
   (Rate.tendsto_zero (neg_neg_of_pos zero_lt_one)).eventually (ge_mem_nhds h)
-theorem both {x} (h : 0 < x) : ∀ᶠ s : Rate in atTop, s.r (-1) ≤ x ∧ x ≤ s.r 1 :=
+theorem both {x : ℝ} (h : 0 < x) : ∀ᶠ s : Rate in atTop, s.r (-1) ≤ x ∧ x ≤ s.r 1 :=
   (small h).and (big_r x)
 end Rate
 end
