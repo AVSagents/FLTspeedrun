@@ -5,25 +5,24 @@ import OAI.NumberTheory.Beal.WindowPrice.Recession
 section
 open OAI.NumberTheory.Beal
 variable {g : Rate} {i j : ℤ} {x y : ℝ}
-theorem OAI.NumberTheory.Beal.Rate.rc (g : Rate) (x : ℝ) (h : x ≤ 10 ^ 30) :
+theorem OAI.NumberTheory.Beal.Rate.rc (g : Rate) x (h : x ≤ 10 ^ 30) :
     x ≤ g.r 1 :=
   h.trans g.big.le
-theorem LE.le.rn {m n : ℕ} (h : m ≤ g.n n) : (m : ℝ) ≤ g.r n :=
+theorem LE.le.rn {m n} (h : m ≤ g.n n) : m ≤ g.r n :=
   Trans.trans (Nat.cast_le.mpr h) g.cast_n.infer1
-theorem LE.le.rf (a : x ≤ g.r i) (h : i ≤ j) : x ≤ g.r j :=
-  Trans.trans a (g.r_strictMono.monotone h)
-theorem LE.le.ra (a : x ≤ g.r i) (b : y ≤ g.r j) : x + y ≤ g.r (1 + max i j) := by
+theorem LE.le.rf : x ≤ g.r i → i ≤ j → x ≤ g.r j :=
+  fun a h => Trans.trans a (g.r_strictMono.monotone h)
+theorem LE.le.ra : x ≤ g.r i → y ≤ g.r j → x + y ≤ g.r (1 + max i j) := by
+  intro a b
   rw [g.r_add]
-  apply le_trans.infer1 <| mul_le_mul_of_nonneg_right (g.rc 2 (by norm_num)) (g.r_pos _).le
-  rw [two_mul]
-  exact add_le_add (a.rf (le_max_left ..)) (b.rf (le_max_right ..))
+  apply le_trans.infer1 <| mul_le_mul_of_nonneg_right (g.rc 2 (by norm_num)) g.r_pos.infer1.le
+  simpa [two_mul] using add_le_add (a.rf le_max_left.infer2) (b.rf le_max_right.infer2)
 theorem LE.le.rm (a : x ≤ g.r i) (h : 0 ≤ x) (b : y ≤ g.r j) :
     x * y ≤ g.r (i + j) := by
-  rw [g.r_add]
-  exact Trans.trans (mul_le_mul_of_nonneg_left b h) (mul_le_mul_of_nonneg_right a (g.r_pos _).le)
+  simpa [g.r_add] using Trans.trans (mul_le_mul_of_nonneg_left b h)
+      (mul_le_mul_of_nonneg_right a g.r_pos.infer1.le)
 theorem LE.le.ri (a : g.r i ≤ x) : x⁻¹ ≤ g.r (-i) := by
-  rw [g.r_neg]
-  exact inv_anti₀ (g.r_pos _) a
+  simpa [g.r_neg] using inv_anti₀ g.r_pos.infer1 a
 end
   -- Exponential comparisons adapted from OAI.NumberTheory.Beal.Rate.Tactic.
 namespace OAI.NumberTheory.Beal.Rate
@@ -31,19 +30,17 @@ open Real
 section
 variable (g : Rate) {x : ℝ}
 theorem r_le_exp (hx : g.r 2 ≤ x) : g.r 10000000000 ≤ exp x := by
-  rw [← log_le_log_iff (g.r_pos _) (exp_pos _), log_exp, g.log_r]
+  rw [← log_le_log_iff g.r_pos.infer1 exp_pos.infer1, log_exp, g.log_r]
   apply le_trans.infer1 hx
   exact
     ((g.rc 10000000000 (by norm_num)).rm (by positivity)
         (Trans.trans (log_le_sub_one_of_pos (g.r_pos 1))
           (sub_le_self.infer1 zero_le_one))).rf (by decide)
 theorem exp_le_r (hx : x ≤ -g.r 2) : exp x ≤ g.r (-10000000000) := by
-  rw [g.r_neg, ← inv_inv (exp x), ← exp_neg]
-  exact inv_anti₀ (g.r_pos _) <| g.r_le_exp (le_neg.mpr hx)
+  rw [g.r_neg, ← inv_inv (exp x), exp_neg.infer1.symm]
+  exact inv_anti₀ g.r_pos.infer1 <| g.r_le_exp (le_neg.mpr hx)
 end
 end OAI.NumberTheory.Beal.Rate
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
 open Classical
 variable {ι K₁ A₁ K₂ : Type}
@@ -68,8 +65,9 @@ variable {p I D} (h : PrimeEstimate.Result)
 lemma _root_.NeutralSubstitution.mem_denominators :
     p ∈ I.denominators D ↔ p.val * I.lo ≤ D.lo ∧ D.hi < p.val * I.hi := by
   simp [Band.denominators, PrimeEstimate.mem_primes,
-    Real.log_le_log_iff (NumberTheory.prime_pos _) (D.pos.div_pos I.pos),
-    Real.log_le_log_iff (NumberTheory.prime_pos _) (D.hi_pos.div_pos I.hi_pos), I.pos.le_div_iff₀,
+    Real.log_le_log_iff NumberTheory.prime_pos.infer1 (D.pos.div_pos I.pos),
+    Real.log_le_log_iff NumberTheory.prime_pos.infer1
+        (D.hi_pos.div_pos I.hi_pos), I.pos.le_div_iff₀,
     I.hi_pos.le_div_iff₀]
 include h
 lemma _root_.PrimeEstimate.Result.theta_limit :
@@ -86,10 +84,8 @@ lemma _root_.PrimeEstimate.Result.theta_limit :
   rw [Real.exp_sub, hx.exp_log] at h'
   rwa [Real.norm_eq_abs, div_sub_one hx.ne', abs_div, hx.abs_of_pos, Real.exp_neg, hx.div_le_iff₀,
     mul_comm]
-lemma _root_.PrimeEstimate.Result.exists_prime {η} :
-    0 < η →
-      ∀ᶠ x in Filter.atTop, ∃ p : Nat.Primes, x < Real.log p.val ∧ Real.log p.val < x + η := by
-  intro hη
+lemma _root_.PrimeEstimate.Result.exists_prime {η} (hη : 0 < η) : ∀ᶠ x in Filter.atTop, ∃ p :
+    Nat.Primes, x < Real.log p.val ∧ Real.log p.val < x + η := by
   have := h.theta_limit.comp Real.tendsto_exp_atTop
   filter_upwards [(this.comp <|
                 Filter.tendsto_atTop_add_const_left.infer1 (η / 2) Filter.tendsto_id).const_mul
@@ -105,8 +101,8 @@ lemma _root_.PrimeEstimate.Result.exists_prime {η} :
   simp_all [Real.exp_add, mul_div_assoc', mul_div_mul_left]
 omit h in
 def _root_.LT.lt.logBand {g : ℝ} : 0 < g → ℝ → Band := fun hg t =>
-  ⟨_, g.exp * t.exp, Real.exp_pos _,
-    lt_mul_of_one_lt_left Real.exp_pos.infer1 (Real.one_lt_exp_iff.mpr hg)⟩
+  .mk _ (g.exp * t.exp) Real.exp_pos.infer1
+    <| lt_mul_of_one_lt_left Real.exp_pos.infer1 (Real.one_lt_exp_iff.mpr hg)
 variable {g}
 omit h in
 @[simp]
@@ -148,32 +144,29 @@ lemma _root_.NeutralSubstitution.Box.unitDet_std : NeutralSubstitution.Box.std.U
 lemma _root_.NeutralSubstitution.Box.vol_std :
     (NeutralSubstitution.Box.std : NeutralSubstitution.Box ι).vol = 0 := by
   simp [NeutralSubstitution.Box.std, NeutralSubstitution.Box.vol]
-lemma _root_.NeutralSubstitution.Box.exact_std : NeutralSubstitution.Box.std.Exact v := by
-  intro
-  use 1
-  simp [NeutralSubstitution.Box.std]
+lemma _root_.NeutralSubstitution.Box.exact_std : NeutralSubstitution.Box.std.Exact v :=
+    fun _ => ⟨1, by simp [NeutralSubstitution.Box.std]⟩
 attribute [simp] NeutralSubstitution.Box.unitDet_std NeutralSubstitution.Box.vol_std
   NeutralSubstitution.Box.exact_std
-lemma _root_.FinPlace.boxTriangle (hd : B.UnitDet v) {E} :
-    E = v.step.log ∨ E = 0 ∧ B.Exact v →
-      ∃ l t z,
+lemma _root_.FinPlace.boxTriangle (hd : B.UnitDet v) {E} (he : E = v.step.log ∨ E = 0
+    ∧ B.Exact v) : ∃ l t z,
         (E = 0 → B = NeutralSubstitution.Box.std → l = 0 ∧ t = 0 ∧ z = 0) ∧
           B.vol ≤ l + t + 2 * E ∧
             (∃ a, v.abv a = l.exp) ∧
               (∃ a, v.abv a = t.exp) ∧
                 ∀ x, v.abv (x 0) ≤ l.exp → v.abv (x 1 - z * x 0) ≤ t.exp → B.Contains v x := by
-  intro he
   by_cases hs : E = 0 ∧ B = NeutralSubstitution.Box.std
   obtain ⟨rfl, rfl⟩ := hs
   refine
-    ⟨0, 0, ⟨0, (by simp), ⟨(by simp), ⟨1, by simp⟩, ⟨1, by simp⟩, fun x hx hy => ⟨x, ?_, ?_⟩⟩⟩⟩
+    .intro 0 <| .intro 0 ⟨0, by simp, ⟨by simp, ⟨1, by simp⟩, ⟨1, by simp⟩, fun x hx hy => ⟨x, ?_,
+        ?_⟩⟩⟩
   simp_all [NeutralSubstitution.Box.std]
-  simpa [NeutralSubstitution.Box.std] using Pi.basisFun .. |>.sum_repr x |>.symm
+  simpa [NeutralSubstitution.Box.std] using Pi.basisFun.infer2 |>.sum_repr x |>.symm
   have round i : ∃ a, v.abv a ≤ Real.exp (B.w i) ∧ Real.exp (B.w i - E) ≤ v.abv a
   rcases he with rfl | ⟨rfl, h⟩
   let ⟨n, h₁, h₂⟩ := exists_mem_Ico_zpow (B.w i).exp_pos v.one_lt_step
   let ⟨a, ha⟩ := v.valuation_surjective ι (WithZero.exp n)
-  rw [← v.abv_eq_step_zpow_iff] at ha
+  rw [v.abv_eq_step_zpow_iff.infer2.symm] at ha
   rw [v.step_pos.ne'.zpow_add_one₀] at h₂
   use a, ha.trans_le h₁
   rw [ha, Real.exp_sub, v.step_pos.exp_log, v.step_pos.div_le_iff₀]
@@ -189,7 +182,7 @@ lemma _root_.FinPlace.boxTriangle (hd : B.UnitDet v) {E} :
       simp [this, a, NeutralSubstitution.Box.det]
       ring,
     map_mul, map_mul, hd, mul_one, NeutralSubstitution.Box.vol, Fin.sum_univ_two]
-  convert mul_le_mul (hl 0) (hl 1) (Real.exp_pos _).le (v.abv.nonneg _)
+  convert mul_le_mul (hl 0) (hl 1) Real.exp_pos.infer1.le v.abv.nonneg.infer1
   rw [Real.exp_add.infer2.symm]
   grind
   have lift c d (hc : v.abv c ≤ 1) (hd : v.abv d ≤ 1) : B.Contains v <| c • a 0 + d • a 1
@@ -198,7 +191,7 @@ lemma _root_.FinPlace.boxTriangle (hd : B.UnitDet v) {E} :
   intro i
   simp
   exact
-    Trans.trans (mul_le_of_le_one_left (v.abv.nonneg _) (by fin_cases i <;> assumption)) (hu i)
+    Trans.trans (mul_le_of_le_one_left v.abv.nonneg.infer1 (by fin_cases i <;> assumption)) (hu i)
   simp [a, SemigroupAction.mul_smul]
   unfold this at hD
   generalize a 0 = x, a 1 = y at hD lift
@@ -206,35 +199,30 @@ lemma _root_.FinPlace.boxTriangle (hd : B.UnitDet v) {E} :
   refine this y x ?_ (by grind [add_comm]) hp.le_of_not_ge
   rwa [mul_comm (y 0), mul_comm (y 1), ← neg_sub <| _ * y 1, AddGroupSeminormClass.map_neg_eq_map]
   have := v.abv.pos_iff.mp <| Trans.trans Real.exp_pos.infer1 hD
-  have h : x 0 ≠ 0
-  intro h
-  simp_all
+  have h : x 0 ≠ 0 := fun h => by simp_all
   let z := x 1 / x 0
   let t := y 1 - z * y 0
-  have : x 0 * t = x 0 * y 1 - x 1 * y 0
-  grind
+  have : x 0 * t = x 0 * y 1 - x 1 * y 0 := by grind
   rw [this.symm, map_mul] at hD
-  have := pos_of_mul_pos_right (Trans.trans Real.exp_pos.infer1 hD) (v.abv.nonneg _)
+  have := pos_of_mul_pos_right (Trans.trans Real.exp_pos.infer1 hD) v.abv.nonneg.infer1
   have hl := v.abv.pos h
   refine ⟨_, _, z, fun h e => (hs ⟨h,e⟩).elim, ?_,
-    ⟨x 0, hl.exp_log.symm⟩, ⟨t, this.exp_log.symm⟩, ?_⟩
+    ⟨x 0, hl.exp_log.symm⟩, .intro t this.exp_log.symm, ?_⟩
   rwa [sub_le_iff_le_add.symm, Real.exp_le_exp.symm, Real.exp_add, hl.exp_log, this.exp_log]
   rw [hl.exp_log, this.exp_log]
   intro r hx hy
   let d := (r 1 - z * r 0) / t
   let c := (r 0 - d * y 0) / x 0
-  have hd' : v.abv d ≤ 1
-  rwa [map_div₀, this.div_le_one]
+  have hd' : v.abv d ≤ 1 := by rwa [map_div₀, this.div_le_one]
   suffices r = c • x + d • y from
     this.symm ▸
       lift c d
         (by
           rw [map_div₀, hl.div_le_one, sub_eq_add_neg]
-          refine Trans.trans (v.isNonarchimedean ..) (hx.max_le ?_)
-          simpa using Trans.trans (mul_le_of_le_one_left (v.abv.nonneg _) hd') hp)
+          refine Trans.trans v.isNonarchimedean.infer2 (hx.max_le ?_)
+          simpa using Trans.trans (mul_le_of_le_one_left v.abv.nonneg.infer1 hd') hp)
         hd'
-  funext i
-  fin_cases i <;> simp <;> grind
+  exact funext fun i => by fin_cases i <;> simp <;> grind
 end
 section
 variable [Field K₁] [NumberField K₁] (F : Spectral.Flag) (D₃ : Band) (s : Spectral.Input K₁)
@@ -264,9 +252,8 @@ variable (K₁) in
 lemma _root_.NeutralSubstitution.primePart_mean P f :
     Real.HasMean (P.primePart (K₁ := K₁) f) (∑ p ∈ P, f p) := by
   rw [← Weighted.sum_overPrimes K₁]
-  convert NeutralSubstitution.finitePart_mean ..
-  ext
-  simp [Finset.finitePart, Finset.primePart]
+  convert NeutralSubstitution.finitePart_mean.infer2
+  exact funext fun _ => by simp [Finset.finitePart, Finset.primePart]
 lemma _root_.Band.denominators_eventually I {Q : FinPlace K₁ → Prop}
     (h : ∀ᶠ v in Filter.cofinite, Q v) :
     ∃ B, ∀ D, B ≤ D.lo → ∀ v, v.resPrime ∈ Band.denominators I D → Q v := by
@@ -320,8 +307,7 @@ lemma _root_.Spectral.Input.Admits.restrict {d D' x} (h : s.Admits φ S d D₂ x
             (fun D D' h p hp =>
                 NeutralSubstitution.mem_denominators.mpr
                   ⟨NeutralSubstitution.mem_denominators.mp hp |>.1.trans (Band.le_iff.mp h |>.1),
-                    Band.le_iff.mp h |>.2.trans_lt (NeutralSubstitution.mem_denominators.mp hp)⟩ :
-                Antitone <| Band.denominators.infer1)
+                    Band.le_iff.mp h |>.2.trans_lt (NeutralSubstitution.mem_denominators.mp hp)⟩)
               D' D₂ hD v.resPrime ·)
       loose := h.fin v |>.loose }
 def _root_.Spectral.Input.denRate : Place K₁ → ℝ :=
@@ -333,24 +319,22 @@ def _root_.Spectral.Input.flagPart :=
 def _root_.NeutralSubstitution.Row.rowHeight :=
   Function.gaugeMean fun v => Real.log <| v.abvMax x₂
 lemma _root_.Ne.rowMean {x : NeutralSubstitution.Row K₁} :
-    x ≠ 0 → x.rowHeight.HasMean (Real.log <| ·.abvMax x) := by
-  intro hx
-  use ?_
-  rfl
-  let ⟨i, hi⟩ := Function.ne_iff.mp hx
-  change ∀ᶠ v : Place K₁ in Filter.cofinite, Real.log (v.abvMax x) = 0
-  filter_upwards [(Filter.eventually_all.mpr fun j =>
-        by
-        by_cases h : x j = 0
-        simp_all
-        exact h.eventually_one.mono fun _ h => h.le :
-      ∀ᶠ v : Place K₁ in Filter.cofinite, ∀ j, v.abv (x j) ≤ 1),
-    hi.eventually_one] with v hv hv'
-  have : v.abvMax x = 1 :=
-    (v.abvMax_le zero_le_one hv).antisymm
-      (hv'.symm.le.trans <| v.le_abvMax (Set.finite_range _) i)
-  change _ = 0
-  simp_all
+    x ≠ 0 → x.rowHeight.HasMean (Real.log <| ·.abvMax x) := fun hx => by
+      use ?_
+      rfl
+      let ⟨i, hi⟩ := Function.ne_iff.mp hx
+      change ∀ᶠ v : Place K₁ in Filter.cofinite, Real.log (v.abvMax x) = 0
+      filter_upwards [(Filter.eventually_all.mpr fun j =>
+            by
+            by_cases h : x j = 0
+            simp_all
+            exact h.eventually_one.mono fun _ h => h.le :
+          ∀ᶠ v : Place K₁ in Filter.cofinite, ∀ j, v.abv (x j) ≤ 1),
+        hi.eventually_one] with v hv hv'
+      have : v.abvMax x = 1 :=
+        (v.abvMax_le zero_le_one hv).antisymm
+          (hv'.symm.le.trans <| v.le_abvMax Set.finite_range.infer1 i)
+      simp_all
 section
 variable (hx : Spectral.Input.Admits s φ S d₁ D₁ x₁) {s φ S}
 include hx
@@ -361,13 +345,13 @@ lemma _root_.Spectral.Input.Admits.height_estimate (f : FinPlace K₁ → ℝ)
   rw [Band.denLog, Finset.mul_sum]
   apply
     hx.ne.rowMean.le
-      (((Real.hasMean_arch _).add (NeutralSubstitution.primePart_mean ..)).add
-        (NeutralSubstitution.finitePart_mean ..))
+      ((Real.hasMean_arch.infer1.add (NeutralSubstitution.primePart_mean ..)).add
+        NeutralSubstitution.finitePart_mean.infer2)
   rintro (v | v)
   simp only [Place.gaugeArch, Finset.primePart, Finset.finitePart, Place.isInf_inf, add_zero]
   exact
-    (Real.log_le_iff_le_exp (Place.abvMax_pos _ (Set.finite_range _) hx.ne)).mpr
-      (Place.abvMax_le _ (Real.exp_pos _).le <| hx.small v)
+    (Real.log_le_iff_le_exp (Place.abvMax_pos _ Set.finite_range.infer1 hx.ne)).mpr
+      (Place.abvMax_le _ Real.exp_pos.infer1.le <| hx.small v)
   rw [Real.arch_eq_zero (by simp), Finset.finitePart]
   split
   exact
@@ -376,22 +360,22 @@ lemma _root_.Spectral.Input.Admits.height_estimate (f : FinPlace K₁ → ℝ)
         rw [Finset.primePart]
         positivity)
   exact
-    (Real.log_le_iff_le_exp (Place.abvMax_pos _ (Set.finite_range _) hx.ne)).mpr
-      (Place.abvMax_le _ (Real.exp_pos _).le fun i =>
+    (Real.log_le_iff_le_exp (Place.abvMax_pos _ Set.finite_range.infer1 hx.ne)).mpr
+      (Place.abvMax_le _ Real.exp_pos.infer1.le fun i =>
         by
         rw [Finset.primePart]
         split
         · let ⟨a, b, ⟨ha, hb, h⟩⟩ := hx.fin v |>.loose ‹_›
           rw [h]
-          refine Trans.trans (v.isNonarchimedean ..) (max_le (?_) ((hb i).trans ?_))
+          refine Trans.trans v.isNonarchimedean.infer2 (max_le ?_ ((hb i).trans ?_))
           simp
-          exact Trans.trans (mul_le_of_le_one_right (v.abv.nonneg _) (v.abv_le_one _)) ha
+          exact Trans.trans (mul_le_of_le_one_right v.abv.nonneg.infer1 v.abv_le_one.infer1) ha
           exact Real.one_le_exp_iff.mpr (by positivity)
         simpa using hx.fin v |>.integral ‹_› ‹_› _)
 lemma _root_.Spectral.Input.Admits.flag_sup v :
     v ∈ S → Real.log (v.place.abvMax x₁) ≤ D₁.lo * ((s.flag v).w / 2) := fun hv =>
-  (Real.log_le_iff_le_exp (Place.abvMax_pos _ (Set.finite_range _) hx.ne)).mpr
-    (Place.abvMax_le _ (Real.exp_pos _).le fun i =>
+  (Real.log_le_iff_le_exp (Place.abvMax_pos _ Set.finite_range.infer1 hx.ne)).mpr
+    (Place.abvMax_le _ Real.exp_pos.infer1.le fun i =>
       by
       let F := s.flag v
       obtain ⟨c, hc, rfl⟩ := hx.fin v |>.flag hv
@@ -408,14 +392,13 @@ lemma _root_.Spectral.Input.Admits.flag_sup v :
         mul_le_mul_of_nonneg_right ((neg_nonpos.mpr D₁.hi_pos.le).trans D₁.pos.le)
           (F.w_nonneg.div_nonneg zero_le_two)
       rw [Fin.sum_univ_two]
-      exact Trans.trans (v.isNonarchimedean ..) (max_le (hb 0) <| hb 1))
+      exact Trans.trans v.isNonarchimedean.infer2 (max_le (hb 0) <| hb 1))
 lemma _root_.Spectral.Input.Admits.rowHeight_upper :
     0 ≤ d₁ →
       Real.cyclicFreq.denLog D₁ ≤ D₁.lo * Real.cyclicFreq.width →
-        x₁.rowHeight ≤ D₁.lo * (2 * Real.cyclicFreq.width + s.flagTotal S) := by
-  intro hd hden
-  apply hx.height_estimate.infer1 hx.flag_sup |>.trans
-  grind [Spectral.Input.flagTotal, Finset.mul_sum, D₁.hi_pos.le.mul_nonneg hd]
+        x₁.rowHeight ≤ D₁.lo * (2 * Real.cyclicFreq.width + s.flagTotal S) :=
+            fun hd hden => hx.height_estimate.infer1 hx.flag_sup |>.trans (by grind
+            [Spectral.Input.flagTotal, Finset.mul_sum, D₁.hi_pos.le.mul_nonneg hd])
 end
 def _root_.NeutralSubstitution.Row.neutralSubstitutionSigned :=
   if F.cross x₂ = 0 then -F.w / 2 else F.w / 2
@@ -423,12 +406,10 @@ structure _root_.Spectral.Input.Aux d p m where
   D : Fin m → Band
   cover : Nat.Primes.Covers p D
   χ : m.Fin → Module.Basis (Fin 2) K₁ (NeutralSubstitution.Row K₁)
-  admits : ∀ i, ∀ j, (Spectral.Input.Admits s φ S) d (D i) <| χ i j
+  admits : ∀ i j, Spectral.Input.Admits s φ S d (D i) <| χ i j
 set_option maxHeartbeats 1100000 in
-theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
-    PrimeEstimate.Result →
-      (∀ v ∉ S, (s.flag v |>.w) = 0) →
-        ∀ᶠ d in 𝓝[<] Real.cyclicFreq.width,
+theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary (hpnt : PrimeEstimate.Result) (hS :
+    (∀ v ∉ S, (s.flag v |>.w) = 0)) : ∀ᶠ d in 𝓝[<] Real.cyclicFreq.width,
           ∃ z,
             ∃ C > 0,
               ∀ R,
@@ -439,7 +420,6 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
                         ∀ B,
                           ∃ a : Spectral.Input.Aux s φ S d p m,
                             (∀ i, B ≤ (a.D i).lo) ∧ ∀ i, (a.D i).lo / (a.D i).hi = z := by
-  intro hpnt hS
   have det v D : (Band.flagBox (K₁ := K₁) (s.flag v) D).det = 1
   simpa [Band.flagBox, NeutralSubstitution.Box.det, Matrix.det_fin_two] using
     congrArg (Int.cast (R := K₁)) (s.flag v).det
@@ -455,31 +435,29 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   exact s.x_ne_zero <| funext fun xc => Subtype.ext (h xc)
   filter_upwards [(Filter.eventually_all.mpr fun τ =>
         Place.eventually_iff_fin.mp <| Not.eventually_one <| by rw [s.slot_eq]; simp_all :
-      ∀ᶠ v : (FinPlace K₁) in Filter.cofinite, ∀ τ, v.abv ((s.L (s.slot τ)) i) = 1)] with
+      ∀ᶠ v : FinPlace K₁ in Filter.cofinite, ∀ τ, v.abv (s.L (s.slot τ) i) = 1)] with
     v hv
   let : NeutralSubstitution.Box K₁ :=
     ⟨![(s.L (s.slot (φ v)) ·), Pi.single (1 - i) 1], ![2 * Real.log v.resPrime.val, 0]⟩
   refine ⟨this, ?_, ?_, by simp [this, NeutralSubstitution.Box.vol], ?_⟩
   fin_cases i <;>
-    simpa [NeutralSubstitution.Box.UnitDet, NeutralSubstitution.Box.det, this] using hv _
+    simpa [NeutralSubstitution.Box.UnitDet, NeutralSubstitution.Box.det, this] using hv.infer1
   intro j
   fin_cases j
-  use (v.resPrime.val : K₁)⁻¹ ^ 2
-  simp [v.abv_resPrime, this, two_mul, Real.exp_add, sq, Real.exp_log (NumberTheory.prime_pos _)]
-  use 1
-  simp [this]
+  exact ⟨(v.resPrime.val : K₁)⁻¹ ^ 2, by simp
+      [v.abv_resPrime, this, two_mul, Real.exp_add, sq, Real.exp_log NumberTheory.prime_pos.infer1]⟩
+  exact ⟨1, by simp [this]⟩
   rintro x ⟨c, hc, rfl⟩
-  refine ⟨_, _, hc 0, ?_, fun j => rfl⟩
-  intro j
+  refine ⟨_, _, hc 0, fun j => ?_, fun j => rfl⟩
   simp [this, Pi.single_apply]
   split <;> simp_all [this]
   have mean x : Real.HasMean (fun v : Place K₁ => Real.log (v.abv x)) 0 :=
-    ⟨Place.hasFiniteSupport_log _, Place.product_formula _⟩
+    ⟨Place.hasFiniteSupport_log.infer1, Place.product_formula.infer1⟩
   obtain ⟨ρ, hr, C, hL⟩ :
     ∃ ρ > Real.cyclicFreq.width,
       ∃ C,
         ∀ {d D x},
-          (Spectral.Input.Admits s φ S) d D x →
+          Spectral.Input.Admits s φ S d D x →
             0 ≤ d →
               Band.denLog Real.cyclicFreq D ≤ D.lo * Real.cyclicFreq.width →
                 D.lo * (ρ + d - 2 * Real.cyclicFreq.width) ≤
@@ -492,8 +470,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
             Real.log (v.abv (F.cross x)) +
               (NeutralSubstitution.Row.rowHeight x + C) / v.place.weight
   let C := Real.log (‖F.α 0‖ + ‖F.α 1‖)
-  use Max.max C 0, le_max_right.infer2
-  intro x hx
+  refine ⟨Max.max C 0, le_max_right.infer2, fun x hx => ?_⟩
   have hne : x ≠ 0
   rintro rfl
   simp [Spectral.Flag.cross] at hx
@@ -503,37 +480,35 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   apply ((Ne.rowMean hne).add (Real.hasMean_arch C)).add
   have h := mean (F.cross x)
   exact
-    ⟨h.light.hasFiniteSupport.neg, by
-      rw [← h.eq]
-      simp [Function.gaugeMean, finsum_neg_distrib]⟩
+    ⟨h.light.hasFiniteSupport.neg, h.eq ▸ by simp [Function.gaugeMean, finsum_neg_distrib]⟩
   rw [sub_le_iff_le_add'.symm, le_div_iff₀ v.place.weight_pos]
   simpa [g, Place.gaugeArch, mul_comm] using
-    (by   rw [← hg.eq]
-          refine
-            single_le_finsum _ (hg.light.hasFiniteSupport.mul_right _) fun w =>
-              mul_nonneg w.weight_pos.le <| sub_nonneg.mpr ?_
-          rw [Real.log_le_iff_le_exp <| w.abv.pos hx, Real.exp_add,
-            Real.exp_log (w.abvMax_pos (Set.finite_range _) hne)]
-          have hb i := w.le_abvMax (Set.finite_range x) i
-          cases w with
-          | fin u =>
-            rw [Real.arch_eq_zero (by simp), Real.exp_zero, mul_one]
-            exact F.abv_cross_le .. |>.trans (by simp_all)
-          | inf
-            u =>
-            rw [Place.gaugeArch, if_pos (by simp), mul_comm.infer2, Spectral.Flag.cross,
-              sub_eq_add_neg]
-            refine
-              (Place.inf u |>.abv.add_le ..).trans
-                (le_trans ?_
-                  (mul_le_mul_of_nonneg_right (Real.le_exp_log _)
-                    ((Place.inf u).abvMax_pos (Set.finite_range _) hne).le))
-            rw [AddGroupSeminormClass.map_neg_eq_map, map_mul, map_mul, add_mul]
-            have hi i : (Place.inf u).abv _ = ‖F.α i‖ := u.map_intCast _
-            rw [hi, hi]
-            gcongr <;> apply hb :
+    (hg.eq ▸ by
+      refine
+        single_le_finsum _ hg.light.hasFiniteSupport.mul_right.infer1 fun w =>
+          mul_nonneg w.weight_pos.le <| sub_nonneg.mpr ?_
+      rw [Real.log_le_iff_le_exp <| w.abv.pos hx, Real.exp_add,
+        Real.exp_log (w.abvMax_pos Set.finite_range.infer1 hne)]
+      have hb i := w.le_abvMax (Set.finite_range x) i
+      cases w with
+      | fin u =>
+        rw [Real.arch_eq_zero (by simp), Real.exp_zero, mul_one]
+        exact F.abv_cross_le.infer2 |>.trans (by simp_all)
+      | inf
+        u =>
+        rw [Place.gaugeArch, if_pos (by simp), mul_comm.infer2, Spectral.Flag.cross,
+          sub_eq_add_neg]
+        refine
+          (Place.inf u |>.abv.add_le ..).trans
+            (le_trans ?_
+              (mul_le_mul_of_nonneg_right Real.le_exp_log.infer1
+                ((Place.inf u).abvMax_pos Set.finite_range.infer1 hne).le))
+        rw [AddGroupSeminormClass.map_neg_eq_map, map_mul, map_mul, add_mul]
+        have hi i : (Place.inf u).abv _ = ‖F.α i‖ := u.map_intCast.infer1
+        rw [hi, hi]
+        gcongr <;> apply hb :
           v.place.weight * g v.place ≤ NeutralSubstitution.Row.rowHeight x + C - 0).trans <|
-      (by simp)
+      by simp
   let ⟨ρ, hr, hr'⟩ := s.stable
   choose C hc hc' using fun v => auxLemma (s.flag v) v
   use ρ, hr, ∑ v ∈ S, C v
@@ -544,17 +519,16 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   have hn : 0 ≤ x.rowHeight
   let ⟨i, hi⟩ := Function.ne_iff.mp hx.ne
   exact
-    mean _ |>.le (Ne.rowMean hx.ne) fun v =>
+    mean.infer1 |>.le (Ne.rowMean hx.ne) fun v =>
       Real.log_le_log (v.abv.pos hi) <| v.le_abvMax (Set.finite_range x) i
   have :=
-    hx.height_estimate f <| by
-      intro v hv
+    hx.height_estimate f <| fun v hv => by
       dsimp [f, NeutralSubstitution.Row.neutralSubstitutionSigned]
       split
-      refine hx.flag_sup v hv |>.trans <| le_add_of_le_of_nonneg (by linarith) ?_
-      exact div_nonneg (add_nonneg hn (hc v)) v.place.weight_pos.le
+      exact hx.flag_sup v hv |>.trans <| le_add_of_le_of_nonneg (by linarith) (div_nonneg
+          (add_nonneg hn (hc v)) v.place.weight_pos.le)
       rename_i hne
-      refine hc' v x hne |>.trans ((add_le_add_left ?_) _)
+      refine hc' v x hne |>.trans (add_le_add_left ?_ _)
       let ⟨c, hc, hx⟩ := hx.fin v |>.flag hv
       have he : (s.flag v).cross x = c 1
       have := det v D
@@ -564,9 +538,9 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
       exact
         mul_le_mul_of_nonneg_right (neg_le_neg D.lt.le) <|
           div_nonneg (s.flag v).w_nonneg zero_le_two
-  simp only [f, mul_add, mul_div_cancel₀ _ (Place.weight_pos _).ne',
+  simp only [f, mul_add, mul_div_cancel₀ _ Place.weight_pos.infer1.ne',
     mul_left_comm.infer1 (-D.lo)] at this
-  simp [Finset.sum_add_distrib, ← Finset.mul_sum, nsmul_eq_mul] at this
+  simp [Finset.sum_add_distrib, ← Finset.mul_sum] at this
   linarith [mul_le_mul_of_nonneg_left
       (by
         apply hr' x hx.ne |>.trans
@@ -575,7 +549,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
           by_contra fun h => by
             apply hv
             simp [hS v h] :
-        ρ ≤ ∑ v ∈ S, v.place.weight * NeutralSubstitution.Row.neutralSubstitutionSigned ..)
+        ρ ≤ ∑ v ∈ S, v.place.weight * NeutralSubstitution.Row.neutralSubstitutionSigned.infer2)
       D.pos.le,
     mul_le_mul_of_nonneg_right D.lt.le hd]
   let I := Real.cyclicFreq
@@ -605,7 +579,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
       (Real.log_le_log (this.mul_pos t.exp_pos)
         (mul_le_mul_of_nonneg_right
           (by
-            rw [I.hi_pos.div_le_div_iff₀ I.pos, one_mul, ← I.pos.le_div_iff₀,
+            rw [I.hi_pos.div_le_div_iff₀ I.pos, one_mul, I.pos.le_div_iff₀.symm,
               Band.exp_len.infer1.symm]
             gcongr)
           t.exp_pos.le))
@@ -618,7 +592,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   have :
     ∀ᶠ g in 𝓝[>] 0,
       ∀ hg : 0 < g,
-        ∀ᶠ t in Filter.atTop, ∃ x, (Spectral.Input.Admits s φ S) d (LT.lt.logBand hg t) x
+        ∀ᶠ t in Filter.atTop, ∃ x, Spectral.Input.Admits s φ S d (LT.lt.logBand hg t) x
   have hA := S.finite_toSet
   let E v := if v ∈ (↑S : Set (FinPlace K₁)) then v.step.log else 0
   let C := Real.log 2 + |Gauge.spanLoss K₁| + Gauge.fieldLoss K₁ + E.away.gaugeMean
@@ -650,8 +624,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   simp [NeutralSubstitution.Box.UnitDet, det, hv, hp]
   simp [NeutralSubstitution.Box.vol, Band.flagBox, Spectral.Flag.flagRate, sub_eq_add_neg,
     add_mul]
-  intro x hx
-  exact ⟨fun _ => hx, fun h => (h hv).elim, fun h => (h hv).elim⟩
+  exact fun x hx => ⟨fun _ => hx, fun h => (h hv).elim, fun h => (h hv).elim⟩
   use NeutralSubstitution.Box.std
   simp [hv, hp]
   intro x hx
@@ -659,12 +632,12 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   obtain ⟨c, hc, rfl⟩ := hx
   simpa [NeutralSubstitution.Box.std, Pi.single_apply] using hc i
   exact ⟨fun h => (hv h).elim, fun _ _ => this,
-    fun _ => ⟨0, x, by simpa using (Real.exp_pos _).le, this, by simp⟩⟩
+    fun _ => ⟨0, x, by simpa using Real.exp_pos.infer1.le, this, by simp⟩⟩
   choose F hu he hf hstd hlocal using h
   have hc : ∀ᶠ v in Filter.cofinite, F v = NeutralSubstitution.Box.std :=
     (S.finite_toSet.eventually_cofinite_notMem.and
           (Finset.finite_preimage (Real.cyclicFreq.denominators D)).eventually_cofinite_notMem).mono
-      (fun v h => hstd v h.1 h.2)
+      fun v h => hstd v h.1 h.2
   rw [Band.denLog, Finset.mul_sum, Spectral.Input.flagTotal] at hd
   unfold C at hd
   choose l t z hs hv hl ht hbox using fun v =>
@@ -692,10 +665,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   by_cases l.away.gaugeMean ≤ t.away.gaugeMean
   use ![0, b], (hb0 <| congrFun · 1)
   swap
-  · intro v
-    apply hlocal
-    apply hbox v
-    simp [Real.exp_nonneg]
+  · refine fun v => hlocal.infer2 <| hbox v _ (by simp [Real.exp_nonneg]) ?_
     simpa using hb v
   intro w i
   fin_cases i
@@ -708,11 +678,10 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   let ⟨c, hc⟩ :=
     (by
       let a v := z v * a / b
-      have ha : ∀ᶠ v in Filter.cofinite, a v = 0 := h0.mono fun v h => (by grind)
+      have ha : ∀ᶠ v in Filter.cofinite, a v = 0 := h0.mono fun v h => by grind
       have hs := Filter.eventually_cofinite.mp ha
       let ⟨d, hd⟩ := IsLocalization.exist_integer_multiples (nonZeroDivisors (𝓞 K₁)) hs.toFinset a
-      have : (d.val : K₁) ≠ 0
-      simp
+      have : (d.val : K₁) ≠ 0 := by simp
       have den v : ∃ z : 𝓞 K₁, z = d.val * a v
       by_cases h : a v = 0
       simp_all
@@ -720,9 +689,8 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
       choose z hz using den
       have hs :=
         Filter.eventually_cofinite.mp
-          (by
-            filter_upwards [Place.eventually_iff_fin.mp this.eventually_one] with v hv
-            exact hv.ge : ∀ᶠ v : FinPlace K₁ in Filter.cofinite, 1 ≤ v.abv d.val)
+          ((Place.eventually_iff_fin.mp this.eventually_one).mono fun v hv => hv.ge : ∀ᶠ v :
+              FinPlace K₁ in Filter.cofinite, 1 ≤ v.abv d.val)
       choose n hn using fun v : FinPlace K₁ =>
         exists_pow_lt_of_lt_one (v.abv.pos this) v.one_lt_step.inv_lt_one_of_one_lt₀
       simp_rw [inv_pow, zpow_natCast.infer2.symm, zpow_neg.infer2.symm] at hn
@@ -730,8 +698,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
         IsDedekindDomain.exists_forall_sub_mem_ideal _ n (fun v _ => v.prime)
           (fun _ => fun _ _ => fun _ h => fun e => h <| IsDedekindDomain.HeightOneSpectrum.ext e)
           (z ·)
-      use b / d.val
-      intro v
+      refine ⟨b / d.val, fun v => ?_⟩
       rw [div_sub' this, ← hz, map_div₀, div_le_iff₀ <| v.abv.pos this, one_mul]
       by_cases h : 1 ≤ v.abv d.val
       exact Trans.trans (v.abv_le_one (b - z v)) h
@@ -747,12 +714,11 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
       let z (u : FnZ I) := ∑ i, (u i : ℚ) • b i
       have repr u i : b.repr (z u) i = u i := b.repr_sum_self _ i
       have int u : IsIntegral ℤ <| z u
-      apply IsIntegral.sum
-      intro i _
-      rw [Rat.smul_def, Rat.cast_intCast]
-      apply isIntegral_algebraMap.mul
-      rw [integralBasis_apply ..]
-      exact RingOfIntegers.basis K₁ i |>.prop
+      exact IsIntegral.sum _ fun i _ => by
+        rw [Rat.smul_def, Rat.cast_intCast]
+        apply isIntegral_algebraMap.mul
+        rw [integralBasis_apply ..]
+        exact RingOfIntegers.basis K₁ i |>.prop
       have norm {x r} (h : ∀ i, |_| ≤ r.exp) (w : InfinitePlace K₁) :
         w x ≤ Real.exp (r + Gauge.spanLoss K₁)
       rw [Real.exp_add, ← b.sum_repr x]
@@ -782,9 +748,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
       refine
         ⟨z (v u) - z (v t), z fun i => ⌊f u i⌋ - ⌊f t i⌋, ?_, (int _).sub (int _), int _,
           norm ?_, norm ?_⟩
-      intro h
-      apply ne
-      funext i
+      refine fun h => ne <| funext fun i => ?_
       simpa [repr, v, Fin.ext_iff] using (congrArg fun xc => b.repr xc i) <| sub_eq_zero.mp h
       intro
       rw [map_sub, Finsupp.sub_apply, repr, repr]
@@ -797,8 +761,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
       unfold v
       rw [abs_le]
       norm_cast
-      rw [Int.subNatNat_eq_coe]
-      omega
+      exact Int.subNatNat_eq_coe ▸ by omega
       intro i
       simp only [mul_sub, map_sub, Finsupp.sub_apply, repr]
       push_cast
@@ -825,8 +788,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   let := c * x - y
   use ![a * x, b * this], (ha0.mul_ne_zero hx0 <| congrFun · 0)
   swap
-  intro v
-  apply hlocal
+  refine fun v => hlocal _ _ ?_
   have hx := FinPlace.isIntegral_iff.infer1 hx v
   apply hbox
   simp
@@ -914,17 +876,12 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
     induction n
     rfl
     rename_i n ih
-    apply (ih (by omega)).trans
-    by_contra hne
-    apply hbad ⟨n, hn⟩
+    refine (ih (by omega)).trans <| by_contra fun hne => hbad ⟨n, hn⟩ ?_
     · use
         basisOfLinearIndependentOfCardEqFinrank
             (by
               rw [LinearIndependent.pair_iff' (hx n).ne]
-              intro a ha
-              apply hne
-              rw [← ha]
-              symm
+              refine fun a ha => hne <| ha ▸ .symm ?_
               rw [← zero_add (x n).rowHeight, ← ((mean a).add (hx n).ne.rowMean).eq,
                 NeutralSubstitution.Row.rowHeight, Function.gaugeMean, Function.gaugeMean]
               refine finsum_congr fun v => congrArg _ ?_
@@ -962,7 +919,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
     0 < ε →
       ∃ p : Nat.Primes,
         R ≤ Real.log p.val ∧
-          ∀ B, ∀ y, ∃ t ≥ B, A t ∧ Real.neutralSubstitutionClose ε (Real.log p.val) t y
+          ∀ B y, ∃ t ≥ B, A t ∧ Real.neutralSubstitutionClose ε (Real.log p.val) t y
   have auxLemma N {ε} :
     0 < ε →
       ∃ P : Fin N → Nat.Primes,
@@ -978,12 +935,10 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   tauto
   rename_i ih
   let d := ε / 3
-  have hd : 0 < d
-  positivity
+  have hd : 0 < d := by positivity
   let ⟨P, hP, ⟨T, hT, hc⟩⟩ := ih hd
   let δ := d / (T / d + 1)
-  have hδ : 0 < δ
-  positivity
+  have hδ : 0 < δ := by positivity
   let L i := Real.log (P i).val
   obtain ⟨q, hq, hq'⟩ :
     ∃ p : Nat.Primes,
@@ -995,8 +950,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
             continuous_norm.continuousAt.eventually <| gt_mem_nhds (by simpa)).and_eventually <|
         tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds (g := fun _ => d).eventually <|
           (hpnt.exists_prime (half_pos hδ)).and <| Filter.eventually_ge_atTop R).exists
-  use p, hR.trans hp.le
-  intro i
+  refine ⟨p, hR.trans hp.le, fun i => ?_⟩
   have := norm_le_pi_norm.infer1 i |>.trans hn.le
   simp only [Pi.smul_apply, a, ← AddCircle.coe_nsmul] at this
   rw [AddCircle.norm_eq, nsmul_eq_mul, mul_one] at this
@@ -1021,9 +975,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   push_cast
   ring_nf
   simpa using hε.le
-  intro i
-  obtain ⟨j, hj⟩ := hxy i
-  obtain ⟨m, hm⟩ := hq' i
+  refine fun i => (hxy i).elim fun j hj => (hq' i).elim fun m hm => ?_
   have : n * δ ≤ d
   rw [mul_div_assoc.infer3.symm, div_le_iff₀ (by positivity)]
   nlinarith
@@ -1048,12 +1000,8 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   use k
   grind only
   let d := g / 8
-  have hd : 0 < d
-  positivity
-  use (Real.exp g)⁻¹, 1 / d + 1
-  constructor
-  positivity
-  intro R
+  have hd : 0 < d := by positivity
+  refine ⟨(Real.exp g)⁻¹, 1 / d + 1, ⟨by positivity, fun R => ?_⟩⟩
   obtain ⟨p, hp, hc⟩ := auxLemma (Max.max ..) hd
   have hL := le_trans le_max_right.infer2 hp
   have hL' := zero_lt_one.trans_le hL
@@ -1080,8 +1028,7 @@ theorem _root_.Spectral.Input.neutralSubstitutionAuxiliary :
   let : Fin this :=
     ⟨n,
       Nat.lt_succ_iff.mpr <| Nat.le_floor <| hn.trans <| div_le_div_of_nonneg_right hk.2.le hd.le⟩
-  obtain ⟨j, hj⟩ := ht' this
-  use this, k + j
+  refine (ht' this).elim fun j hj => ⟨this, k + j, ?_⟩
   have := mul_pos (zpow_pos (NumberTheory.prime_pos p) (k + j)) hu
   simp only [Band.mem_iff, LT.lt.logBand]
   rw [Real.exp_add.infer2.symm, ← Real.le_log_iff_exp_le this, ← Real.log_lt_iff_lt_exp this,
@@ -1097,13 +1044,13 @@ variable {A : Cone.Env K₁} {K : Type}
 section
 variable [Field A₁] [NumberField A₁] (Y : A.Signals A₁ K) (s : Spectral.Input A₁)
 def _root_.Cone.Env.Signals.Large :=
-  (∀ j, Real.cyclicFreq.width ≤ Y.t j) ∧ ∀ j, ∀ v, (s.flag v).w / 2 ≤ Y.t j
+  (∀ j, Real.cyclicFreq.width ≤ Y.t j) ∧ ∀ j v, (s.flag v).w / 2 ≤ Y.t j
 @[simps]
 def _root_.Cone.Env.Signals.arg : K → Fin 2 → A.Tap A₁ := fun j i =>
-  ⟨Y.cut, (fun a => Y.y ..), (Y.typed j).post (· i), 0⟩
+  ⟨Y.cut, fun a => Y.y .., (Y.typed j).post (· i), 0⟩
 @[simps]
 def _root_.Cone.Env.Signals.flagArg : Spectral.Flag → K → Fin 2 → A.Tap A₁ := fun F j i =>
-  ⟨Y.cut, (fun a => ∑ k, _), (Y.typed j).post (fun ξ₁ => ∑ k, F.mat i k * ξ₁ k), 0⟩
+  ⟨Y.cut, fun a => ∑ k, _, (Y.typed j).post fun ξ₁ => ∑ k, F.mat i k * ξ₁ k, 0⟩
 variable [Fintype K]
 def _root_.Cone.Env.Signals.taps d :=
   ∑ j, ∑ i, Real.testTap (Y.arg j i) (Y.t j - d)
@@ -1118,8 +1065,7 @@ def _root_.Spectral.Input.Supply (s : Spectral.Input K) {X J} [FiniteNE X] [Fint
       a ≤ 1 →
         ∀ (L : FinPlace.ScaledModel v κ) W x,
           W.Sees (T + Y.taps 0 |>.scale a |>.read L) x →
-            ∀ j,
-              ∀ τ,
+            ∀ j τ,
                 L.Feeds W Y.cut ⟨τ, Real.cyclicFreq.scale κ hk⟩ (a * (Y.t j + δ)) fun i w =>
                   ∑ k, s.L (s.slot τ) k * Y.y j (x i w) k
 def _root_.WindowPrice.System.neutralSubstitutionRule (P : WindowPrice.System K) s :=
@@ -1129,8 +1075,7 @@ def _root_.WindowPrice.System.neutralSubstitutionRule (P : WindowPrice.System K)
         ∀ {κ} (hk : 0 < κ) {δ},
           0 < δ →
             (∀ᶠ v in Filter.cofinite, s.Supply Y T hk δ v) →
-              ∀ S,
-                ∀ H,
+              ∀ S H,
                   (∀ v, (s.flag v).w ≠ 0 → v ∈ S) →
                     Disjoint S H →
                       ∑ v ∈ S,
@@ -1147,9 +1092,9 @@ section
 def _root_.Band.cooling (I : Band) δ (p : Nat.Primes) :=
   2 / (I.lo * δ) * (Real.log p.val / p.val)
 variable {I₁ δ₁ p}
-lemma _root_.LT.lt.cooling_pos : 0 < δ₁ → 0 < Band.cooling I₁ δ₁ p := fun hδ =>
-  mul_pos (zero_lt_two.div_pos (I₁.pos.mul_pos hδ))
-    (div_pos (Nat.prime_log_pos _) (NumberTheory.prime_pos _))
+lemma _root_.LT.lt.cooling_pos (hδ : 0 < δ₁) : 0 < Band.cooling I₁ δ₁ p := mul_pos
+    (zero_lt_two.div_pos (I₁.pos.mul_pos hδ))
+  (div_pos Nat.prime_log_pos.infer1 NumberTheory.prime_pos.infer1)
 structure _root_.Band.Plan I δ (G : FinPlace K → Prop) {m} (D : Fin m → Band) M where
   scale : FinPlace K → ℝ
   range v : scale v ∈ Set.Icc 0 1
@@ -1162,8 +1107,7 @@ lemma _root_.PrimeEstimate.Result.cooling_plan (hpnt : PrimeEstimate.Result) I (
         ∀ m (D : Fin m → Band),
           (∀ i, B ≤ (D i).lo) → Nonempty (Band.Plan I δ₁ G D (m * C)) := by
   obtain ⟨C, hC, B, hB⟩ :
-    ∃ C rfl,
-      ∃ B,
+    ∃ C rfl B,
         ∀ D,
           B ≤ D.lo →
             ∀ V : Finset (FinPlace K),
@@ -1176,10 +1120,10 @@ lemma _root_.PrimeEstimate.Result.cooling_plan (hpnt : PrimeEstimate.Result) I (
       let ⟨B, hB⟩ := Filter.eventually_atTop.1 (hpnt.theta_limit.eventually_le_const one_lt_two)
       have := I.pos
       have := I.hi_pos
-      refine ⟨2 * I.hi / I.lo, (by positivity), B * I.lo, fun D hD => ?_⟩
+      refine ⟨2 * I.hi / I.lo, by positivity, B * I.lo, fun D hD => ?_⟩
       apply le_of_mul_le_mul_right.infer1 (D.pos.div_pos I.hi_pos)
       calc
-        _ ≤ ∑ p ∈ Band.denominators .., Real.log p.val := by
+        _ ≤ ∑ p ∈ Band.denominators.infer2, Real.log p.val := by
           rw [Finset.sum_mul]
           apply Finset.sum_le_sum
           intro p hp
@@ -1190,17 +1134,17 @@ lemma _root_.PrimeEstimate.Result.cooling_plan (hpnt : PrimeEstimate.Result) I (
                 (D.lt.trans (NeutralSubstitution.mem_denominators.mp hp)).le)
               (Nat.prime_log_pos p)
         _ ≤ _ :=
-          (Trans.trans
-            (Finset.sdiff_subset.sum_le_sum_of_subset_of_nonneg fun p => fun _ _ =>
+          Trans.trans
+            (Finset.sdiff_subset.sum_le_sum_of_subset_of_nonneg fun p _ _ =>
               Nat.prime_log_pos p)
-            ((div_le_iff₀ (D.pos.div_pos I.pos)) ((hB _) (I.pos.le_div_iff₀.mpr hD))))
+            ((div_le_iff₀ (D.pos.div_pos I.pos)) (hB.infer1 (I.pos.le_div_iff₀.mpr hD)))
         _ = _ := by field_simp :
       ∃ C > 0,
         ∃ B, ∀ D, B ≤ D.lo → ∑ p ∈ Band.denominators I D, Real.log p.val / p.val ≤ C)
   have := zero_lt_two.div_pos (I.pos.mul_pos hδ)
-  refine ⟨_, (this.mul_pos hC), ⟨B, fun D hD V => ?_⟩⟩
+  refine .intro _ <| .intro (this.mul_pos hC) <| .intro B fun D hD V => ?_
   refine
-    NeutralSubstitution.finitePart_mean .. |>.le
+    NeutralSubstitution.finitePart_mean.infer2 |>.le
         (NeutralSubstitution.primePart_mean K (I.denominators D) (I.cooling δ₁)) ?_ |>.trans
       ?_
   rintro (v | v)
@@ -1210,12 +1154,11 @@ lemma _root_.PrimeEstimate.Result.cooling_plan (hpnt : PrimeEstimate.Result) I (
   let ⟨A, hA⟩ := I.denominators_eventually hG
   let ⟨pmin, hpmin⟩ :=
     Filter.eventually_atTop.mp <|
-      (Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.const_mul _).eventually_le_const
+      Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.const_mul.infer1.eventually_le_const
         (show 2 / (I.lo * δ₁) * 0 < 1 by simp)
-  use C, hC, Max.max B <| Max.max A (pmin * I.hi)
-  intro m D hD
+  refine ⟨C, hC, Max.max B <| Max.max A (pmin * I.hi), fun m D hD => ?_⟩
   let hit (v : FinPlace K) := ∃ i, v.resPrime ∈ I.denominators (D i)
-  refine .intro ⟨fun v => if hit v then I.cooling δ₁ v.resPrime else 0, ?_, ?_, ?_⟩
+  refine .intro <| .mk (fun v => if hit v then I.cooling δ₁ v.resPrime else 0) ?_ ?_ ?_
   intro
   split
   ·
@@ -1227,10 +1170,7 @@ lemma _root_.PrimeEstimate.Result.cooling_plan (hpnt : PrimeEstimate.Result) I (
             I.hi_pos.le_of_mul_le_mul_right <|
               le_trans (by grind) ((D i).lt.trans (NeutralSubstitution.mem_denominators.mp hi)).le
   simp
-  intro v i hi
-  constructor
-  grind
-  apply ite_eq_left
+  refine fun v i hi => ⟨by grind, ite_eq_left ?_⟩
   grind
   intro V
   have := Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) => hB (D i) (by grind) V
@@ -1284,8 +1224,7 @@ variable {K} [Field K] [NumberField K] [Fintype ι] {v : FinPlace K} {κ} {L : v
 theorem _root_.Nat.Packet.sees_taps {x m B h} :
     W.Sees (P.taps B h m |>.read L) x ↔
       W.Assigns P.env x ∧
-        ∀ a,
-          ∀ i,
+        ∀ a i,
             W.HasTapMod P.angle.cut (h a) m fun k w => P.row (B a) i <| x k w := by
   simp +contextual [Nat.Packet.taps, Ultrafilter.Series.World.sees_finset_sup, Nat.Packet.tap,
     Cone.Env.Tap.sees_read, Nat.Packet.rowTap]
@@ -1293,8 +1232,8 @@ theorem _root_.Nat.Packet.sees_markers_iff :
     W.Sees (P.markers slots h |>.read L) x ↔
       W.Assigns P.env x ∧ ∀ a, ∀ s ∈ slots a, W.Sees (P.marker a s h |>.read L) x := by
   rw [Nat.Packet.markers, Cone.Env.Test.read_sum, Ultrafilter.Series.World.sees_finset_sup]
-  refine and_congr_right fun hx => forall_congr' fun a => ?_
-  induction slots a using Multiset.induction_on <;> simp_all
+  exact and_congr_right fun hx => forall_congr' fun a => by induction slots a using
+      Multiset.induction_on <;> simp_all
 theorem _root_.Nat.Packet.read_marker (L : v.ScaledModel κ) a s h :
     (P.marker a s h).read L =
       Finset.univ.sup fun b =>
@@ -1303,23 +1242,20 @@ theorem _root_.Nat.Packet.read_marker (L : v.ScaledModel κ) a s h :
 theorem _root_.Nat.Packet.sees_marker :
     W.Sees ((P.marker slots s h).read L) x ↔
       W.Assigns P.env x ∧
-        ∀ b,
-          ∀ i,
+        ∀ b i,
             L.RealizesProfile W (Cone.Sector.cutFull (P.angle.side b))
               ((P.angle.leaf s.band).up 0 h) fun k w =>
               s.σ⁻¹ • P.sig slots b i (x k w) := by
   rw [P.read_marker, Ultrafilter.Series.World.sees_finset_sup]
-  apply and_congr_right
-  intro hx
-  simp [Ultrafilter.Series.World.sees_finset_sup, Cone.Env.Win.sees_read, hx, Band.lid_zero]
-  rfl
+  exact and_congr_right fun hx => by
+    simp [Ultrafilter.Series.World.sees_finset_sup, Cone.Env.Win.sees_read, hx, Band.lid_zero]
+    rfl
 theorem _root_.Nat.Packet.sees_markers :
     W.Sees (P.markers slots h |>.read L) x ↔
       W.Assigns P.env x ∧
         ∀ a,
           ∀ s ∈ slots a,
-            ∀ b,
-              ∀ i,
+            ∀ b i,
                 L.RealizesProfile W (Cone.Sector.cutFull (P.angle.side b))
                   (P.angle.leaf s.band |>.up 0 h) fun k w =>
                   s.σ⁻¹ • P.sig a b i (x k w) :=
@@ -1428,21 +1364,20 @@ def _root_.Spectral.Input.endpoint (s₁ : Spectral.Input K₂) : Fin 2 → s₁
 theorem _root_.Spectral.Input.State.harvest j {y} (hv : s₁.taperAux v₂ y) {d}
     (floor :
       W.HasTapMod S.P.angle.cut d 0 fun n w =>
-        (S.resp (s₁.actPure U t)) j (z n w) (s₁.endpoint y))
+        S.resp (s₁.actPure U t) j (z n w) (s₁.endpoint y))
     (reserve :
       ∀ i ≠ s₁.endpoint y,
         W.HasTapMod S.P.angle.cut H₂ N₁ fun n w =>
-          (S.resp (s₁.actPure U t)) j (z n w) i) :
+          S.resp (s₁.actPure U t) j (z n w) i) :
     W.HasResidue ((J₂.crop j.2 d).focus S.P.angle.all 0) fun n w =>
-      (S.resp (s₁.actPure U t)) j (z n w) (s₁.endpoint y) := by
+      S.resp (s₁.actPure U t) j (z n w) (s₁.endpoint y) := by
   simp [S.resp_pure] at floor ⊢
   rw [Ultrafilter.Series.World.HasResidue, FinPlace.ScaledModel.TaperPack.crop,
     Cone.Sector.Probe.focus_sup _ _ _ S.P.angle.mid_le,
     Finset.apply_sup'_eq_sup'_comp _ (Cone.Sector.Probe.focus · ..) fun P Q =>
       P.focus_sup Q 0 S.P.angle.mid_le,
     Ultrafilter.Series.World.has_sup, Ultrafilter.Series.World.has_sup']
-  refine ⟨?_, floor.hasResidue_exact le_rfl⟩
-  intro τ _
+  refine ⟨fun τ _ => ?_, floor.hasResidue_exact le_rfl⟩
   let localVal := s₁.slot τ
   let ⟨ha, hb, hc⟩ := S.P.angle.tops h j.2
   unfold FinPlace.ScaledModel.TaperPack.taperPiece
@@ -1454,7 +1389,7 @@ theorem _root_.Spectral.Input.State.harvest j {y} (hv : s₁.taperAux v₂ y) {d
         simpa using hv.unit)
       ha hb hc,
     ← Cone.Sector.Probe.pull_focus _ _ _ S.P.angle.mid_le, Ultrafilter.Series.World.has_pull]
-  use Ultrafilter.Series.World.has_tap.mpr ⟨floor.typed.map _, floor.floor.map.infer1⟩
+  use Ultrafilter.Series.World.has_tap.mpr <| .intro floor.typed.map.infer1 floor.floor.map.infer1
   let x i n w := S.X j (z n w) i
   have :
     W.HasTapMod S.P.angle.cut H₂ N₁ fun n w =>
@@ -1476,7 +1411,7 @@ theorem _root_.Spectral.Input.State.harvest j {y} (hv : s₁.taperAux v₂ y) {d
   have hx :
     W.HasResidue ((FinPlace.ScaledModel.TaperPack.taperPiece J₂ j.2 τ).focus ..) <|
       x.infer1 - s₁.L .. • x.infer1 :=
-    this.hasResidue dvd_rfl ((J₂.piece_le h) _ _)
+    this.hasResidue dvd_rfl (J₂.piece_le h _ _)
   have : W.HasResidue _ (x _) :=
     (by
       have : FinPlace.ScaledModel.TaperPack.taperPiece .. |>.ScalarStable :=
@@ -1507,16 +1442,14 @@ theorem _root_.Spectral.Input.State.harvest j {y} (hv : s₁.taperAux v₂ y) {d
                       have : H₂.ramp i + H₂.ramp l = H₂ + H₂.ramp j.2
                       simp [Real.ramp, he.symm]
                       ring
-                      rw [this]
-                      use le_rfl
-                      apply mul_le_mul_of_nonneg_left _ <| by linarith [S.P.angle.small]
+                      refine this ▸ ⟨le_rfl, ?_⟩
+                      apply mul_le_mul_of_nonneg_left.infer1 <| by linarith [S.P.angle.small]
                       apply le_min <;> linarith [h.ramp_le l, h.ramp_le i]))
-              refine send S.P.stage.δ (.inr ⟨hδ, ?_⟩)
+              refine send S.P.stage.δ (.inr <| .intro hδ ?_)
               have : 0 < (q : ℝ) := Nat.cast_pos.mpr i.pos
               rw [Angle.top₂,
                 (by
-                  have : i.val + l.val = (j.2.val : ℝ) + q
-                  exact_mod_cast he'
+                  have : i.val + l.val = (j.2.val : ℝ) + q := mod_cast he'
                   grind [Real.ramp] : H₂.ramp i + H₂.ramp l = H₂.ramp j.2)]
               exact Ultrafilter.Series.World.hasResidue_zero :
               W.HasResidue _ fun n w =>
@@ -1533,8 +1466,7 @@ open Real Classical
   -- Revised for ShortFLT9, adapted from OpenAI.
 theorem _root_.WindowPrice.psi_mono_Ioo : MonotoneOn Real.windowPricePsi <| Set.Ioo 0 1 := by
   have h x (hx : x ∈ Set.Ioo 0 1) : HasDerivAt Real.windowPricePsi (-x.log / (1 - x) ^ 2 / 2) <| x
-  have h1 := sub_pos.mpr hx.2
-  have X := hasDerivAt_id' x
+  rcases sub_pos.mpr hx.2, hasDerivAt_id' x with ⟨h1, X⟩
   have := X.const_sub 1
   convert!
     (((this.log h1.ne').const_sub _).sub ((X.mul (X.log hx.1.ne')).div this h1.ne')).div_const
@@ -1554,14 +1486,12 @@ theorem _root_.Angle.leaf_width_sub :
   have := D.pos
   have := D.hi_pos
   have := a.pos
-  have : 0 < 1 - a.η
-  linarith [a.small]
+  have : 0 < 1 - a.η := by linarith [a.small]
   rw [show _ - _ = 2 / (1 - a.η) * a.η / D.lo + 2 / (1 + a.η) * a.η / D.hi
       by
       rw [Band.width, Band.width, Angle.leaf_lo, Angle.leaf_hi]
       grind]
-  constructor
-  positivity
+  refine ⟨by positivity, ?_⟩
   calc
     _ ≤ 3 * a.η / D.lo + 3 * a.η / D.lo := by
       gcongr
@@ -1577,24 +1507,26 @@ theorem _root_.Spectral.Input.State.Regular.fee_marker [Fintype ι] {S : s₁.St
         S.P.angle.ω * q *
           (2 * (S.κ * (S.P.angle.leaf z.band).width) *
             ((S.P.leaf i).width +
-              (ABC.logRootDiscriminant K₂ / 2 + Real.cyclicFreq.spectralTheta + ε))) := by
-  intro hlen
-  let D := S.P.angle.leaf z.band
-  rw [Band.spectralTheta]
-  have hk := S.κ_pos
-  have := S.P.angle.omega_pos
-  have := D.width_pos
-  apply (mul_le_mul_of_nonneg_left (S.P.fee_marker_le.infer3 (hr.shaped i)) hk.le).trans
-  linear_combination
-    S.κ * 2 * S.P.angle.ω * q * D.width *
-      (by
-        have m (I : Band) : I.lo / I.hi ∈ Set.Ioo.infer1 1 :=
-          ⟨I.pos.div_pos I.hi_pos, I.hi_pos.div_lt_one.mpr I.lt⟩
-        apply WindowPrice.psi_mono_Ioo (m (S.P.angle.leaf z.band)) <| m Real.cyclicFreq
-        simpa using
-          one_div_le_one_div_of_le (exp_pos _)
-            (exp_le_exp.mpr (hlen.ge.trans (S.P.angle.leaf_len_ge z.band))) :
-        Real.windowPricePsi .. ≤ Real.windowPricePsi ..)
+              (ABC.logRootDiscriminant K₂ / 2 + Real.cyclicFreq.spectralTheta + ε))) :=
+                  fun hlen => by
+                let D := S.P.angle.leaf z.band
+                rw [Band.spectralTheta]
+                have hk := S.κ_pos
+                have := S.P.angle.omega_pos
+                have := D.width_pos
+                apply (mul_le_mul_of_nonneg_left (S.P.fee_marker_le.infer3
+                    (hr.shaped i)) hk.le).trans
+                linear_combination
+                  S.κ * 2 * S.P.angle.ω * q * D.width *
+                    (by
+                      have m (I : Band) : I.lo / I.hi ∈ Set.Ioo.infer1 1 :=
+                        ⟨I.pos.div_pos I.hi_pos, I.hi_pos.div_lt_one.mpr I.lt⟩
+                      apply WindowPrice.psi_mono_Ioo (m (S.P.angle.leaf z.band))
+                          <| m Real.cyclicFreq
+                      simpa using
+                        one_div_le_one_div_of_le exp_pos.infer1
+                          (exp_le_exp.mpr (hlen.ge.trans (S.P.angle.leaf_len_ge z.band))) :
+                      Real.windowPricePsi.infer1 ≤ Real.windowPricePsi.infer1)
 variable (s₁)
 theorem _root_.Spectral.Input.eventually_old_fee :
     ∀ᶠ g in Filter.atTop,
@@ -1609,11 +1541,10 @@ theorem _root_.Spectral.Input.eventually_old_fee :
       S.h *
         (Fintype.card s₁.m.calibrationLetter *
           (2 * (3 / exp (g.r 49000)) * Max.max 0 (g.r 510000 + (g.r 1 + ε)))))
-  · rw [hr.denom_pos.div_le_iff₀', Spectral.Input.State.h, Finset.expect_mul, ← S.sum_eq_denom,
-      S.oldMarks_eq_sum]
-    simp only [map_sum, Finset.mul_sum]
-    apply Finset.sum_le_sum
-    intro x _
+  · simp only [hr.denom_pos.div_le_iff₀', Spectral.Input.State.h, Finset.expect_mul,
+      S.sum_eq_denom.infer1.symm,
+      S.oldMarks_eq_sum, map_sum, Finset.mul_sum]
+    refine Finset.sum_le_sum fun x _ => ?_
     calc
       _ ≤
           ∑ _,
@@ -1628,33 +1559,32 @@ theorem _root_.Spectral.Input.eventually_old_fee :
         apply mul_le_mul_of_nonneg_left _ (by positivity)
         have hk := S.κ_pos
         have := S.P.angle.leaf z.1.band |>.width_pos
-        apply (mul_le_mul_of_nonneg _ _) (by positivity) le_max_left.infer2
+        apply mul_le_mul_of_nonneg _ _ (by positivity) le_max_left.infer2
         apply mul_le_mul_of_nonneg_left _ (by norm_num)
         apply
           mul_le_mul_of_nonneg_left
               (let := S.P.angle.leaf z.fst.band
                 calc
-                  _ ≤ 1 / this.lo := sub_le_self _ <| one_div_nonneg.mpr this.hi_pos.le
+                  _ ≤ 1 / this.lo := sub_le_self.infer1 <| one_div_nonneg.mpr this.hi_pos.le
                   _ ≤ _ := by
                     rw [this.pos.div_le_div_iff₀ z.fst.band.pos, Angle.leaf_lo]
                     nlinarith [S.P.angle.small, z.fst.band.pos] :
                 (S.P.angle.leaf z.fst.band).width ≤ 3 / z.fst.band.lo)
               hk.le |>.trans
         rw [mul_div_assoc.infer3.symm, mul_comm S.κ, div_div_eq_mul_div.infer3.symm]
-        apply div_le_div_of_nonneg_left _ (exp_pos _) (hr.freq x z Multiset.coe_mem).1
+        apply div_le_div_of_nonneg_left _ exp_pos.infer1 (hr.freq x z Multiset.coe_mem).1
         norm_num
-        exact le_max_of_le_right <| add_le_add (hr.width_le _) <| add_le_add_left hdisc ε
+        exact le_max_of_le_right <| add_le_add hr.width_le.infer1 <| add_le_add_left hdisc ε
       _ = _ := by
         simp
         ring
   have ha := g.r_le_exp (show g.r 2 ≤ g.r 49000 from g.r_strictMono.monotone (by decide))
-  have hb := ((le_refl (g.r 510000)).ra ((le_refl (g.r 1)).ra
-    (Trans.trans hε (g.rc 1 (by norm_num)))))
-  have hc := max_le (g.r_pos _).le hb
+  have hb := (le_refl (g.r 510000)).ra ((le_refl (g.r 1)).ra
+    (Trans.trans hε (g.rc 1 (by norm_num))))
   have := S.h_nonneg
   exact (hr.h_le.rm (by positivity) (hcard.rn.rm (by positivity)
     (((g.rc 2 (by norm_num)).rm (by positivity) ((g.rc 3 (by norm_num)).rm (by positivity)
-      ha.ri)).rm (by positivity) hc))).rf (by decide)
+      ha.ri)).rm (by positivity) (max_le g.r_pos.infer1.le hb)))).rf (by decide)
 end
 section
   -- Revised for ShortFLT9, adapted from OpenAI.
@@ -1663,29 +1593,25 @@ variable {W : L₁.World} [Field K₁] {c d B} [Fintype B] {x : W.Val <| B → �
 lemma _root_.Ultrafilter.Series.World.HasTapMod.natCast_mul {x : W.Val fun _ => 𝓞 K₁}
     (h : W.HasTapMod c d q <| x) n :
     W.HasTapMod c d (q * n) fun i w => (n : 𝓞 K₁) * x i w :=
-  ⟨h.typed.map _, h.floor.map _, fun φ hφ =>
+  .mk h.typed.map.infer1 h.floor.map.infer1 fun φ hφ =>
     h.send (fun i => (φ i).comp AddMonoidHom.mulLeft.infer1) <|
-      by
-      intro i z
-      change φ i (n * _) = 0
-      rw [nsmul_eq_mul.infer2.symm, SemigroupAction.mul_smul.infer3.symm, mul_comm, hφ]⟩
+      fun i z => (by rw [nsmul_eq_mul.infer2.symm, SemigroupAction.mul_smul.infer3.symm, mul_comm,
+          hφ] : φ i (n * _) = 0)
 lemma _root_.Matrix.hasTapMod_mulVec M (h : ∀ j, W.HasTapMod c d q <| fun i w => x i w j)
-    (k : A₁) : (W.HasTapMod c d q) fun i w => M *ᵥ x i w <| k :=
+    (k : A₁) : W.HasTapMod c d q fun i w => M *ᵥ x i w <| k :=
   Ultrafilter.Series.World.hasTapMod_pointwise_sum fun j _ => h j |>.mul_left _
-lemma _root_.IsUnit.hasTapMod_of_mulVec [DecidableEq B] {M : Matrix B ..}
-    (hM : IsUnit M) :
+lemma _root_.IsUnit.hasTapMod_of_mulVec [DecidableEq B] {M : Matrix B ..} : IsUnit M →
     (∀ j, W.HasTapMod c d q <| fun i w => M *ᵥ x i w <| j) →
       ∀ j, W.HasTapMod c d q <| fun i w => x i w j := by
-  obtain ⟨M, rfl⟩ := hM
-  intro h
-  simpa using Matrix.hasTapMod_mulVec (A₁ := B) M⁻¹ h
+  rintro ⟨M, rfl⟩
+  exact fun h => by simpa using Matrix.hasTapMod_mulVec (A₁ := B) M⁻¹ h
 end
 variable [Fintype A₁] (S : s₁.State q A₁)
 section
   -- Revised for ShortFLT9, adapted from OpenAI.
 def _root_.Spectral.Input.State.signals (t : ℝ) : S.P.env.Signals K₂ <| A₁ × q.Fin :=
-  ⟨S.P.angle.cut, fun j x => fun i => S.X j x <| .inr i, fun _ => S.P.typed _, fun j =>
-    S.d j.1 + t⟩
+  .mk S.P.angle.cut (fun j x i => S.X j x <| .inr i) (fun _ => S.P.typed.infer1) fun j =>
+    S.d j.1 + t
 variable (U₁) (x y : S.P.Assign)
 def _root_.Spectral.Input.State.lockTest :=
   ∑ j, ∑ i, S.ask (fun x => s₁.cipherVal (S.X j x) i) (S.d j.1 + U₁) +
@@ -1704,22 +1630,20 @@ theorem _root_.Spectral.Input.State.neutralTest_pure : S.neutralTest U₁ |>.Pur
 theorem _root_.Spectral.Input.State.fee_neutralTest : (S.neutralTest U₁).fee = S.marks.fee := by
   simp [Spectral.Input.State.neutralTest, Spectral.Input.State.lockTest, Spectral.Input.State.ask]
 theorem _root_.Spectral.Input.State.archive_pure : S.archive.Pure :=
-  Cone.Env.Test.all_add.infer3 |>.mpr ⟨S.oldMarks_pure, S.taps_taps.infer1 |>.pure⟩
+  Cone.Env.Test.all_add.infer3 |>.mpr ⟨S.oldMarks_pure, S.taps_taps.infer1.pure⟩
 def _root_.Spectral.Input.State.splice : S.P.Assign
   | (a, .inl i) => x.infer1
   | (a, .inr i) => y.infer1
 omit [Fintype A₁] in
 @[simp]
 theorem _root_.Spectral.Input.State.splice_splice :
-    S.splice (S.splice x y) (S.splice y x) = x := by
-  funext ⟨a, i⟩
-  cases i <;> rfl
+    S.splice (S.splice x y) (S.splice y x) = x := funext fun ⟨a, i⟩ => by cases i <;> rfl
 def _root_.Spectral.Input.State.swapZ : Equiv.Perm <| S.P.Assign × S.P.Assign
     where
   toFun p := (S.splice p.1 p.2, S.splice p.2 p.1)
   invFun p := (S.splice p.1 p.2, S.splice p.2 p.1)
-  left_inv p := (by simp)
-  right_inv p := (by simp)
+  left_inv p := by simp
+  right_inv p := by simp
 theorem _root_.Spectral.Input.State.swapZ_isIso :
     S.P.env.prod S.P.env |>.IsIso (S.P.env.prod S.P.env) S.swapZ := by
   rw [Cone.Env.isIso_iff]
@@ -1770,7 +1694,7 @@ def _root_.Spectral.Input.State.shallow l :=
 structure _root_.Spectral.Input.Scene.Record m H C
     (W : FinPlace K₂ → WindowPrice.TestPrice K₂) where
   neutral F :
-    (Disjoint z.small F →
+    Disjoint z.small F →
       ∑ v ∈ z.small,
             v.place.weight *
               (S₁.cost C (S₁.pureTest z.U z.t) - (S₁.cost (W v)) (S₁.flagTest z.U z.t v)) +
@@ -1779,7 +1703,7 @@ structure _root_.Spectral.Input.Scene.Record m H C
               (S₁.cost C (S₁.pureTest z.U z.t) - (S₁.cost (W v)) (S₁.pureTest z.U z.t)) ≤
         S₁.cost C (S₁.pureTest z.U (z.t - Real.cyclicFreq.width)) -
             S₁.cost C (S₁.pureTest z.U z.t) +
-          S₁.κ * S₁.marks.fee / S₁.denom)
+          S₁.κ * S₁.marks.fee / S₁.denom
   archive v : S₁.cost (W v) S₁.archive ≤ S₁.cost C S₁.archive
   archivePlus v :
     v.place.weight * (S₁.cost C (S₁.archivePlus m H) - S₁.cost (W v) (S₁.archivePlus m H)) ≤
@@ -1878,7 +1802,7 @@ theorem _root_.Spectral.Input.Scene.Settled.bound {g ε m C W}
   rw [(by
       unfold Spectral.Input.State.margin Spectral.Input.State.capAt Spectral.Input.State.budget
       grind :
-      Spectral.Input.State.margin .. * l =
+      Spectral.Input.State.margin.infer2 * l =
         Spectral.Input.State.capAt S₁ l + l / S₁.top * (g.r 40000 - S₁.budget))]
   have := h.record.recession v T ht l hn hl
   have ht := z.low_pos.trans_le h.ready.low_le
@@ -1915,11 +1839,11 @@ theorem _root_.Spectral.Input.Scene.Settled.bound {g ε m C W}
         (h.good.sharp + h.record.archive v + h.record.exchange v hv +
           (by
             apply
-              le_trans _ <|
-                rec v _ (S₁.taps_taps _)
+              le_trans.infer1 <|
+                rec v _ S₁.taps_taps.infer1
                     (by
                       rw [add_assoc.infer3.symm]
-                      exact h.good.mixed v hv : S₁.cost .. ≤ S₁.cost .. + (z.change v + ε))
+                      exact h.good.mixed v hv : S₁.cost.infer2 ≤ S₁.cost.infer2 + (z.change v + ε))
                     (h.good.mixedBare v hv) z.low_pos.le h.ready.low_le <|
                   h.record.near v hv
             linear_combination h.balanced.low v hv :
@@ -1937,16 +1861,16 @@ theorem _root_.Spectral.Input.Scene.Settled.bound {g ε m C W}
                   Real.Total (fun v : FinPlace K₂ => Real.log (v.abv (NumberField.discr K₂)))
                     (-(Module.finrank ℚ K₂ * ABC.logRootDiscriminant K₂))
                 rw [ABC.logRootDiscriminant,
-                  mul_div_cancel₀ _ <| Nat.cast_ne_zero.mpr Module.finrank_pos.ne']
+                  mul_div_cancel₀.infer1 <| Nat.cast_ne_zero.mpr Module.finrank_pos.ne']
                 simpa using Weighted.total_log (NumberField.discr K₂ : K₂)
                 simpa using!
                   ((Weighted.total_wsum'
                             (z.small.finite_toSet.eventually_cofinite_notMem.mono (by omega))).mul
                         _).sub
-                    (this.mul _) :
-                Real.Total ..).eq_sum z.small fun v hv => by
+                    this.mul.infer1 :
+                Real.Total.infer2).eq_sum z.small fun v hv => by
             simp [Spectral.Input.spectralBoundCharge, hs v hv, z.covers.disc v hv]).symm :
-      ∑ v ∈ z.small, v.place.weight * Spectral.Input.spectralBoundCharge .. =
+      ∑ v ∈ z.small, v.place.weight * Spectral.Input.spectralBoundCharge.infer2 =
         Spectral.Input.targetL s₁),
     Finset.sum_mul.infer3.symm] at this
   unfold Spectral.Input.Scene.penalty
@@ -2015,11 +1939,10 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
           ((g.exp_le_r <| by
                 apply neg_le_neg
                 apply
-                  le_trans _ (mul_le_mul hc' (this.trans hv.sqrt_le_sqrt) (g.r_pos _).le hc.le)
-                rw [← g.r_add]
-                exact g.r_strictMono.monotone (by decide)).trans <|
+                  le_trans _ (mul_le_mul hc' (this.trans hv.sqrt_le_sqrt) g.r_pos.infer1.le hc.le)
+                exact g.r_add.infer2.symm ▸ g.r_strictMono.monotone (by decide)).trans <|
             g.r_strictMono.monotone (by decide))
-          (Real.exp_pos _).le :
+          Real.exp_pos.infer1.le :
       ∀ᶠ g : OAI.NumberTheory.Beal.Rate in Filter.atTop,
         Real.Clear (g.r 48000) (g.r <| -2000000)),
     OAI.NumberTheory.Beal.Rate.both Real.cyclicFreq.pos,
@@ -2030,14 +1953,14 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
     hdis hc hlo hhi hlog hlen hw
   have hr := hgood.toRegular
   have : z.Ready S m (g.r 500000)
-  · refine ⟨hr.q_pos, hm, hM, (hr.d_bounds · |>.1), fun x => ?_, fun x => ?_, hr.len, ?_, ?_⟩
+  · refine .mk hr.q_pos hm hM (hr.d_bounds · |>.1) (fun x => ?_) (fun x => ?_) hr.len ?_ ?_
     · rw [hr.top]
       exact ((g.rc 4 (by norm_num)).rm (by positivity) ((hr.d_bounds x).2.ra hU)).rf (by decide)
     · exact ((hr.d_bounds x).2.ra hU).rf (by decide)
     · exact Trans.trans (hlow.2.rf (by decide)) hr.top.symm
     · exact Trans.trans (hfar.rf (by decide)) hr.top.symm
   let ⟨W, hrecord⟩ := hz S m _ this
-  refine Spectral.Input.Scene.Settled.bound ⟨this, hrecord, hgood, ?_⟩
+  refine Spectral.Input.Scene.Settled.bound <| .mk this hrecord hgood ?_
   change g.r (-1) ≤ ε at hε
   have : ε ≤ 1 := Trans.trans (r.r_strictMono.monotone (by decide)) r.r_zero
   have he := this.trans (g.rc 1 (by norm_num))
@@ -2052,8 +1975,7 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
   have hη := g.r_pos (-1000000000)
   have ht := g.r_pos 200000
   have h40 := g.r_pos 40000
-  constructor
-  · positivity
+  refine ⟨by · positivity, ?_⟩
   ·
     exact
       (((g.rc 6 (by norm_num)).rm (by positivity) le_rfl).rm (by positivity)
@@ -2062,12 +1984,12 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
   refine
     ⟨hold.trans (Trans.trans (g.r_strictMono.monotone (by decide)) hε), ?_, fun v hv =>
       by
-      rw [hr.top, sub_eq_add_neg, ← mul_neg, neg_add, div_eq_mul_inv]
+      rw [hr.top, sub_eq_add_neg, mul_neg.infer2.symm, neg_add, div_eq_mul_inv]
       have hm := hmarg.1
       exact
         Trans.trans
           (((hmarg.2.rm hmarg.1 hlow.2).ra
-              ((hlow.2.rm hl.le le_rfl.ri).rm (mul_nonneg hl.le (inv_nonneg.mpr (g.r_pos _).le))
+              ((hlow.2.rm hl.le le_rfl.ri).rm (mul_nonneg hl.le (inv_nonneg.mpr g.r_pos.infer1.le))
                 ((neg_le.mp (abs_le.mp (hchange v hv)).1).ra
                   ((neg_nonpos.mpr r.r_pos.infer1.le).trans (g.r_pos 1).le)))).rf (by decide))
           hε,
@@ -2076,28 +1998,29 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
     let := ABC.logRootDiscriminant K₂ / 2 + Real.cyclicFreq.spectralTheta + ε
     refine
       hold.add_le_add (d :=
-          (Module.finrank ℚ K₂) *
+          Module.finrank ℚ K₂ *
             (2 * (S.P.angle.leaf Real.cyclicFreq).width * (S.width + this)))
           ?_ |>.trans
         ?_
     · rw [hr.denom_pos.div_le_iff₀', Spectral.Input.State.width, ←
-        Finset.univ_nonempty.expect_const (s := (Finset.univ : Finset A)) this, ←
-        Finset.expect_add_distrib, Finset.mul_expect, Finset.mul_expect, ← S.sum_eq_denom,
+        Finset.univ_nonempty.expect_const (s := (Finset.univ :
+            Finset A)) this, Finset.expect_add_distrib.infer3.symm, Finset.mul_expect,
+            Finset.mul_expect, S.sum_eq_denom.infer1.symm,
         S.newMarks_eq_sum]
       simp [Finset.mul_sum]
-      apply Finset.sum_le_sum
-      intro x _
-      rw [mul_left_comm.infer1, ← IsGalois.card_aut_eq_finrank, Nat.card_eq_fintype_card, ←
-        nsmul_eq_mul, ← Finset.card_univ, Finset.sum_const.infer1.symm]
-      refine
-        Finset.sum_le_sum fun τ _ =>
-          ((hr.fee_marker _ _) (Real.cyclicFreq.len_scale _ S.κ_pos)).trans ?_
-      rw [hr.width_flat .., Spectral.Input.State.band,
-        show
-          S.P.angle.leaf (Real.cyclicFreq.scale _ _) =
-            (S.P.angle.leaf Real.cyclicFreq).scale _ S.κ_pos
-          by ext <;> simp <;> ring,
-        Band.width_scale, S.κ_pos.ne'.mul_div_cancel₀ _]
+      exact Finset.sum_le_sum fun x _ => by
+        rw [mul_left_comm.infer1, IsGalois.card_aut_eq_finrank.infer3.symm,
+            Nat.card_eq_fintype_card, nsmul_eq_mul.infer2.symm, Finset.card_univ.symm,
+            Finset.sum_const.infer1.symm]
+        refine
+          Finset.sum_le_sum fun τ _ =>
+            (hr.fee_marker _ _ (Real.cyclicFreq.len_scale _ S.κ_pos)).trans ?_
+        rw [hr.width_flat.infer1, Spectral.Input.State.band,
+          show
+            S.P.angle.leaf Real.cyclicFreq.scale.infer2 =
+              (S.P.angle.leaf Real.cyclicFreq).scale _ S.κ_pos
+            by ext <;> simp <;> ring,
+          Band.width_scale, S.κ_pos.ne'.mul_div_cancel₀.infer1]
     have ha := S.P.angle.leaf_width_sub Real.cyclicFreq
     have hb := ha.2
     rw [hr.eta, div_eq_mul_inv] at hb
@@ -2111,7 +2034,7 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
             ((le_rfl.ra
                 (((hrank.rn.rm (by positivity) (g.rc 2 (by norm_num))).rm (by positivity)
                   (hb.trans (((g.rc 6 (by norm_num)).rm (by positivity) le_rfl).rm
-                    (mul_nonneg (by norm_num) (g.r_pos _).le) hlo.1.ri))).rm (by positivity)
+                    (mul_nonneg (by norm_num) g.r_pos.infer1.le) hlo.1.ri))).rm (by positivity)
                   (hr.avg_width_le.ra ((hd.ra htheta).ra he)))).rf (by decide))
             hε :
         g.r (-10000000) +
@@ -2119,10 +2042,8 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
                 ((S.P.angle.leaf Real.cyclicFreq).width - 2 * Real.cyclicFreq.width) *
               (S.width + this) ≤
           ε)
-  · apply Finset.disjoint_left.mpr
-    intro v hv h
-    apply not_lt.mpr <| (Echo.mem_primes.mp (Weighted.mem_overPrimes.mp h)).1.trans (hdis v hv)
-    exact g.r_strictMono (by decide)
+  · exact Finset.disjoint_left.mpr fun v hv h => (not_lt.mpr <| (Echo.mem_primes.mp
+      (Weighted.mem_overPrimes.mp h)).1.trans (hdis v hv)) <| g.r_strictMono (by decide)
   have :
     ∑ p ∈ Real.echoPrimes (g.r 48000) <| g.r 71000, Real.log p.val / p.val ≤
       g.r 71000 * (1 + g.r 71000)
@@ -2134,21 +2055,19 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
   have h71 := g.r_pos 71000
   gcongr
   refine
-    (Finset.sum_le_sum_of_injOn _ Nat.Primes.coe_nat_injective.injOn (t :=
-          Finset.Icc 1 ⌊Real.exp (g.r 71000)⌋₊)
-          (by
-            intro n hn
+    (Finset.sum_le_sum_of_injOn _ Nat.Primes.coe_nat_injective.injOn
+          fun n hn => by
             obtain ⟨p, hp, rfl⟩ := Finset.mem_image.mp hn
             exact
               Finset.mem_Icc.mpr
                 ⟨p.2.one_lt.le,
-                  Nat.le_floor (Real.le_exp_of_log_le (Echo.mem_primes.mp hp).2.le)⟩)
-          (g := fun (n : ℕ) => ((n : ℝ))⁻¹) (fun _ _ => le_rfl) (by simp)).trans
+                  Nat.le_floor (Real.le_exp_of_log_le (Echo.mem_primes.mp hp).2.le)⟩
+          (g := fun (n : ℕ) => (n : ℝ)⁻¹) (fun _ _ => le_rfl) (by simp)).trans
       ?_
   simpa [harmonic_eq_sum_Icc] using
     harmonic_floor_le_one_add_log (Real.exp (g.r 71000)) (Real.one_le_exp (by positivity))
   rw [Finset.sum_sub_distrib, Spectral.Input.State.backlog, SpectralBound.rangeOf]
-  let m := ((Real.cyclicFreq.len - (g.r <| -1000000)) * (2 * Real.cyclicFreq.width))
+  let m := (Real.cyclicFreq.len - (g.r <| -1000000)) * (2 * Real.cyclicFreq.width)
   refine le_trans ?_ <| sub_le_sub_right (a := 2 * (S.h * m)) ?_ _
   swap
   ·
@@ -2156,20 +2075,18 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
     simp only [Spectral.Input.State.rebate, Finset.mul_sum.infer3.symm]
     apply mul_le_mul_of_nonneg_left _ zero_lt_two.le
     rw [Spectral.Input.State.h, Finset.expect_mul, Finset.expect_sum_comm.infer3.symm]
-    apply Finset.expect_le_expect
-    intro x _
+    refine Finset.expect_le_expect fun x _ => ?_
     rw [Finset.sum_comm, Multiset.card_coe.infer1.symm, nsmul_eq_mul.infer2.symm,
-      Finset.card_univ.symm, ← Finset.sum_const]
-    apply Finset.sum_le_sum
-    intro z _
+      Finset.card_univ.symm, Finset.sum_const.infer1.symm]
+    refine Finset.sum_le_sum fun z _ => ?_
     have hh := hr.len x z Multiset.coe_mem
     let ⟨ha, hb⟩ := hr.freq x z Multiset.coe_mem
     have := z.1.band.pos.div_pos S.κ_pos
-    rw [← this.le_log_iff_exp_le] at ha
-    rw [← this.log_le_iff_le_exp] at hb
-    rw [show (m = (z.1.band.len - (g.r <| -1000000)) * (2 * Real.cyclicFreq.width)) by grind]
+    rw [this.le_log_iff_exp_le.symm] at ha
+    rw [this.log_le_iff_le_exp.symm] at hb
+    rw [show m = (z.1.band.len - (g.r <| -1000000)) * (2 * Real.cyclicFreq.width) by grind]
     apply hc.sum_amount S.κ_pos
-    apply le_trans _ (ha.sub_le_sub_right _)
+    apply le_trans _ ha.sub_le_sub_right.infer1
     exact le_sub_iff_add_le.mpr ((le_rfl.ra hhi).rf (by decide))
     rw [hh, sub_eq_add_neg]
     apply (add_le_add (hb.add_le_add hlog) hlen).trans
@@ -2178,14 +2095,14 @@ theorem _root_.PrimeEstimate.Result.spectralBoundBound [IsGalois ℚ K₂] (hp :
     have : Real.cyclicFreq.hi⁻¹ ≤ Real.cyclicFreq.lo⁻¹ :=
       inv_anti₀ Real.cyclicFreq.pos Real.cyclicFreq.lt.le
     refine
-      (mul_le_mul_of_nonneg_left ((by linarith) : _ ≤ 2 * Real.cyclicFreq.lo⁻¹)
-            (mul_pos Real.cyclicFreq.len_pos (g.r_pos _)).le).trans
+      (mul_le_mul_of_nonneg_left (by linarith : _ ≤ 2 * Real.cyclicFreq.lo⁻¹)
+            (mul_pos Real.cyclicFreq.len_pos g.r_pos.infer1).le).trans
         ?_
     have := Real.cyclicFreq.len_pos
     apply le_trans _ (mul_le_mul_of_nonneg_left hw.1 g.r_pos.infer1.le)
-    rw [← g.r_add]
+    rw [g.r_add.infer2.symm]
     have hs := g.r_pos (-1000000)
-    exact ((hlen.rm (by positivity) le_rfl).rm (mul_nonneg this.le (g.r_pos _).le)
+    exact ((hlen.rm (by positivity) le_rfl).rm (mul_nonneg this.le g.r_pos.infer1.le)
       ((g.rc 2 (by norm_num)).rm (by positivity) hlo.1.ri)).rf (by decide)
   unfold m
   simp only [Real.cyclicFreq.echoDepth, Finset.mul_sum.infer3.symm]
@@ -2220,13 +2137,11 @@ def _root_.Ultrafilter.Series.Read.Afford.weaken (hle : d ≤ r) :=
 theorem _root_.Ultrafilter.Series.Read.Afford.trans : B.Afford B' r → R.Afford B' (d + r) :=
   by grind [Ultrafilter.Series.Read.Afford, Ultrafilter.Series.Read.UB.trans]
 theorem _root_.Ultrafilter.Series.Read.Afford.attach :
-    Ultrafilter.Series.Read.Afford (R ⊔ B) B d := by
-  apply (h.sup_right B).mono le_rfl
-  simp
+    Ultrafilter.Series.Read.Afford (R ⊔ B) B d := (h.sup_right B).mono le_rfl <| by simp
 end
 variable {J} [Fintype J] {f}
 theorem _root_.Ultrafilter.Series.Read.Afford.sum {c : FnR J}
-    (h : ∀ j, (Ultrafilter.Series.Read.Afford (f j)) B <| c j) :
+    (h : ∀ j, Ultrafilter.Series.Read.Afford (f j) B <| c j) :
     Ultrafilter.Series.Read.Afford (Finset.univ.sup f) B (∑ j, c j) := by
   simp_all [Ultrafilter.Series.Read.Afford,
     (Ultrafilter.Series.Read.ub_finset_sup (by solve_by_elim)).mono]
@@ -2242,24 +2157,23 @@ def _root_.Ultrafilter.Series.World.Flagged (z : s₁.Scene) c κ
   ∀ i,
     W.HasTapMod c (κ + (s₁.flagH z.U z.t v₁) i) 0 fun n w => s₁.cipherFlag v₁ *ᵥ x n w <| i
 variable {x y : W.Val <| s₁.m.calibrationCoord → 𝓞 K₂} {W}
-theorem _root_.Ultrafilter.Series.World.Flagged.left :
-    (W.Flagged z c r) (x + y) → (W.Flagged z c r) y → (W.Flagged z c r) x := by
-  intro h hy
+theorem _root_.Ultrafilter.Series.World.Flagged.left (h : W.Flagged z c r (x + y)) (hy :
+    W.Flagged z c r y) : W.Flagged z c r x := by
   rw [← add_sub_cancel_right x]
   intro i
   simp only [Pi.sub_apply, mulVec_sub]
   exact (h i).sub (hy i)
 theorem _root_.SpectralBound.flagged_of_at (ht : W.Typed c.I x) (hf : W.At 0 x) {H} :
-    W.At H.coneUp x → r + z.U ≤ H → (W.Flagged z c r) x := by
-  intro ha hle i
-  let := fun p => (s₁.cipherFlag v₁ *ᵥ p) i
-  apply Ultrafilter.Series.World.At.hasTapMod_of_at (ht.map _) (hf.map _) <| ha.map fun _ => this
-  intros
-  simpa using!
-    Trans.trans
-      (add_le_add_right
-        (s₁.mix_h_mem v₁ (sub_nonneg.mpr (z.flag_lt v₁)) (z.flag_add_lt v₁) (.inl i)).2 r)
-      hle
+    W.At H.coneUp x → r + z.U ≤ H → W.Flagged z c r x := fun ha hle i => by
+      let := fun p => (s₁.cipherFlag v₁ *ᵥ p) i
+      apply Ultrafilter.Series.World.At.hasTapMod_of_at ht.map.infer1 hf.map.infer1
+          <| ha.map fun _ => this
+      intros
+      simpa using!
+        Trans.trans
+          (add_le_add_right
+            (s₁.mix_h_mem v₁ (sub_nonneg.mpr (z.flag_lt v₁)) (z.flag_add_lt v₁) (.inl i)).2 r)
+          hle
 def _root_.Nat.spectralBoundResidue m : (ι → 𝓞 K₂) →+ ι → Nat.ModO K₂ m
     where
   toFun x i := m.modO (x i)
@@ -2279,12 +2193,11 @@ theorem _root_.SpectralBound.Eval.sees_archive :
           ∀ j, W.Tapped S₁.P.angle.cut (S₁.d j.1) 0 (W.evalZ j x) := by
   rw [Spectral.Input.State.archive, Cone.Env.Test.read_add, Ultrafilter.Series.World.sees_sup,
     Spectral.Input.State.sees_taps]
-  apply and_congr_right
-  intro hx
-  rw [and_iff_right hx.assigns, forall_and.symm]
-  refine forall_congr' fun j => Sum.forall.trans ?_
-  simp only [Spectral.Input.State.resp, Nat.Act.idle, Matrix.one_mulVec, add_zero]
-  rfl
+  exact and_congr_right fun hx => by
+    rw [and_iff_right hx.assigns, forall_and.symm]
+    refine forall_congr' fun j => Sum.forall.trans ?_
+    simp only [Spectral.Input.State.resp, Nat.Act.idle, Matrix.one_mulVec, add_zero]
+    rfl
 theorem _root_.Prod.feeds_scaled (h : W.Sees (S₁.newMarks.scale r |>.read L) x) j
     (le : 4 * d ≤ r * S₁.top) τ :
     L.Feeds W S₁.P.angle.cut ⟨τ, S₁.band⟩ d fun n w =>
@@ -2300,11 +2213,11 @@ abbrev _root_.FinPlace.ScaledModel.Middle (L : v₁.ScaledModel S₁.κ) (q : �
 variable (Q : L.Middle q)
 def _root_.Function.peek (f : S₁.P.Assign → s₁.m.calibrationCoord → 𝓞 K₂) :
     L.series.Read fun _ => S₁.P.env :=
-  (Q.focus S₁.P.angle.all 0).read fun _ => fun x => q.spectralBoundResidue <| f x
+  (Q.focus S₁.P.angle.all 0).read fun _ x => q.spectralBoundResidue <| f x
 theorem _root_.Ultrafilter.Series.World.Assigns.sees_peek_tap (hx : W.Assigns S₁.P.env x) f :
     W.Sees (Function.peek (d.coneUp.probeTap : L.Middle q) f) x ↔
       W.Tapped S₁.P.angle.cut d q fun n w => f <| x n w := by
-  rw [Function.peek, Filter.Eventually.worldSees_read (.of_forall fun _ => S₁.P.typed _),
+  rw [Function.peek, Filter.Eventually.worldSees_read (.of_forall fun _ => S₁.P.typed.infer1),
     and_iff_right hx]
   erw [S₁.P.angle.cut.le.has_mask_pi]
   symm
@@ -2312,7 +2225,7 @@ theorem _root_.Ultrafilter.Series.World.Assigns.sees_peek_tap (hx : W.Assigns S�
     forall_congr' fun i =>
       Ultrafilter.Series.World.hasTapMod_iff_mod
         (hx.typed (.of_forall fun _ => S₁.P.typed f) |>.map fun _ a => a i)
-        (hx.zero.map fun _ => fun a => f a i)
+        (hx.zero.map fun _ a => f a i)
 def _root_.Spectral.Input.State.evalAllowance (S : s₁.State q₁ A₁) (m : ℕ) d H :=
   ∑ _ : s₁.m.calibrationCoord, S.P.angle.ω * ((H - d) * (Module.finrank ℚ K₂ * Real.log m))
 theorem _root_.SpectralBound.Eval.peek_upgrade (hle : Q ≤ d.coneUp.probeTap) {S gain}
@@ -2324,9 +2237,7 @@ theorem _root_.SpectralBound.Eval.peek_upgrade (hle : Q ≤ d.coneUp.probeTap) {
     (d.coneUp.probeTap : L.Middle q).cap S.coneUp =
       L.U.asymptoticConst (S₁.evalAllowance q S d)
   simp [Cone.Sector.Probe.cap, Cone.Sector.Probe.len_tap, Ultrafilter.Asymptotic.mk_const,
-    ← map_sub, Nat.card_fun, Nat.ModO.card, Nat.cast_pow, Real.log_pow, Cone.Sector.dot_up,
-    Angle.mass_mid, Nat.card_eq_fintype_card, Spectral.Input.State.evalAllowance,
-    Finset.sum_const]
+    ← map_sub, Nat.card_fun, Nat.ModO.card, Spectral.Input.State.evalAllowance]
   grind
   apply Filter.Eventually.probeRead_ub (.of_forall fun _ => S₁.P.typed.infer1) .. |>.weaken
   rw [Cone.Sector.Probe.defect_focus _ _ _ S₁.P.angle.mid_le, hle.probeDefect_of_ge]
@@ -2345,11 +2256,10 @@ end
 open BigOperators
   -- Revised for ShortFLT9, adapted from OpenAI.
 variable (L : v₁.ScaledModel S.κ) (l : ℝ) (j : A₁ × q.Fin) (b₁) {S}
-def _root_.FinPlace.ScaledModel.cellWin :
-    s₁.m.calibrationLetter → Slot K₂ → L.series.Read fun _ => S.P.env := fun i o =>
+def _root_.FinPlace.ScaledModel.cellWin := fun i o =>
   S.P.markerWin (j.1, i) o b₁ j.2 |>.read L (S.P.angle.leaf o.band) l 0
 def _root_.FinPlace.ScaledModel.cellLive :=
-  Finset.univ.sup fun τ => L.cellWin l j b₁ (.inl (.inl (s₁.slot τ))) ⟨τ, S.band⟩
+  Finset.univ.sup fun τ => L.cellWin l j b₁ (.inl (.inl (s₁.slot τ))) <| .mk τ S.band
 def _root_.SpectralBound.Cell.full :=
   (Finset.univ.sup fun o : S.old j.1 =>
       Finset.univ.sup (FinPlace.ScaledModel.cellWin L l j b₁ · o)) ⊔
@@ -2370,34 +2280,33 @@ structure _root_.FinPlace.ScaledModel.Plan d (coupon : Slot K₂ → ℝ) where
 variable [L.WindowLaws] (hl : 0 ≤ l) (i)
 include hl
 theorem _root_.FinPlace.ScaledModel.win_save (o : Slot K₂)
-    (hlen : o.band.len = Real.cyclicFreq.len) {B g} (hg : g.Window 0)
-    (hle : ∀ r, 0 < r → g r ≤ (S.P.angle.leaf o.band).up 0 l r)
-    (hs :
-      ∀ W,
-        ∀ x,
+    (hlen : o.band.len = Real.cyclicFreq.len) {B g} : g.Window 0 → (∀ r, 0 < r → g r ≤
+        (S.P.angle.leaf o.band).up 0 l r) → (∀ W x,
           W.Sees B x →
             L.RealizesProfile W (Cone.Sector.cutFull (S.P.angle.side b₁)) g
-              (o.σ⁻¹ • fun n w => S.P.sig (j.1, i) b₁ j.2 (x n w))) :
-    Ultrafilter.Series.Read.Afford ((L.cellWin l j b₁) i o) B
-      (S.P.angle.ω * (S.cellLimit l - ∫ r, g r ∂Profile.logHaar)) := by
-  let w := S.P.markerWin (j.1, i) o b₁ j.2
-  let := S.P.angle.leaf o.band
-  rw [FinPlace.ScaledModel.cellWin, Cone.Env.Win.read, Band.lid_zero]
-  apply
-    (w.glob_typed.probeRead_ub _ .. |>.mono le_rfl fun W x hx =>
-          w.glob_typed.worldSees_read.mpr ⟨hx.assigns, hs W x hx |>.has⟩).weaken
-      _
-  change L.view.infer3.infer1.defect (L.view w.cut Profile.Shape.id 0 g) ≤ _
-  rw [LE.le.probeDefect_of_ge <| L.view_mono hg.toRadial (this.window_up ..).toRadial hle, ←
-    Cone.Sector.Probe.cap_zero, Cone.Sector.Probe.cap_zero.infer1.symm, FinPlace.ScaledModel.view,
-    FinPlace.ScaledModel.view, Cone.up_zero.symm, w.cut.le.cap_focus, w.cut.le.cap_focus,
-    FinPlace.ScaledModel.win_cap_up, FinPlace.ScaledModel.win_cap hg, hl.max_eq_right, sub_zero,
-    mul_assoc, mul_sub]
-  simp [w, Nat.Packet.markerWin, Cone.Env.Win.marker, Cone.Sector.cutFull]
-  gcongr
-  exact S.P.angle.omega_pos.le
-  apply mul_le_mul_of_nonneg_right.infer1 hl
-  grind [S.P.angle.leaf_len_le]
+              (o.σ⁻¹ • fun n w => S.P.sig (j.1, i) b₁ j.2 (x n w))) →
+                  Ultrafilter.Series.Read.Afford ((L.cellWin l j b₁) i o) B
+      (S.P.angle.ω * (S.cellLimit l - ∫ r, g r ∂Profile.logHaar)) := fun hg hle hs => by
+        let w := S.P.markerWin (j.1, i) o b₁ j.2
+        let := S.P.angle.leaf o.band
+        rw [FinPlace.ScaledModel.cellWin, Cone.Env.Win.read, Band.lid_zero]
+        apply
+          (w.glob_typed.probeRead_ub _ .. |>.mono le_rfl fun W x hx =>
+                w.glob_typed.worldSees_read.mpr ⟨hx.assigns, hs W x hx |>.has⟩).weaken
+            _
+        change L.view.infer3.infer1.defect (L.view w.cut Profile.Shape.id 0 g) ≤ _
+        rw [LE.le.probeDefect_of_ge <| L.view_mono hg.toRadial this.window_up.infer2.toRadial hle,
+            Cone.Sector.Probe.cap_zero.infer1.symm, Cone.Sector.Probe.cap_zero.infer1.symm,
+            FinPlace.ScaledModel.view,
+          FinPlace.ScaledModel.view, Cone.up_zero.symm, w.cut.le.cap_focus, w.cut.le.cap_focus,
+          FinPlace.ScaledModel.win_cap_up, FinPlace.ScaledModel.win_cap hg, hl.max_eq_right,
+              sub_zero,
+          mul_assoc, mul_sub]
+        simp [w, Nat.Packet.markerWin, Cone.Env.Win.marker, Cone.Sector.cutFull]
+        gcongr
+        exact S.P.angle.omega_pos.le
+        apply mul_le_mul_of_nonneg_right.infer1 hl
+        grind [S.P.angle.leaf_len_le]
 theorem _root_.FinPlace.ScaledModel.win_full o (hlen : o.band.len = Real.cyclicFreq.len) :
     Ultrafilter.Series.Read.Afford (L.cellWin l j b₁ i o) ⊥ <|
       S.P.angle.ω * S.cellLimit l := by
@@ -2413,8 +2322,8 @@ theorem _root_.FinPlace.ScaledModel.Plan.bound {z m H d coupon} (h : L.Plan l d 
     (hl : 0 ≤ l) (hr : Spectral.Input.Scene.Ready z S m H) [Nonempty A₁] :
     S.cost L.testPrice (S.shallow l) ≤
       S.capAt l - 2 * d - 2 * 𝔼 x, ∑ o : S.old x, coupon o := by
-  rw [Spectral.Input.State.cost, (S.denom_pos hr.q_pos).div_le_iff₀', ←
-    Ultrafilter.Asymptotic.const_le, L.const_testPrice]
+  rw [Spectral.Input.State.cost, (S.denom_pos hr.q_pos).div_le_iff₀',
+      Ultrafilter.Asymptotic.const_le.symm, L.const_testPrice]
   have :=
     Ultrafilter.Series.Read.Afford.sum fun j =>
       Ultrafilter.Series.Read.Afford.sum fun b₁ =>
@@ -2434,17 +2343,15 @@ theorem _root_.FinPlace.ScaledModel.Plan.bound {z m H d coupon} (h : L.Plan l d 
               have :=
                 Ultrafilter.Series.Read.Afford.sum (f := (L.cellWin l j b₁ · o)) (B :=
                     L.cellLive l j b₁) (c :=
-                    (fun ξ₁ =>
+                    fun ξ₁ =>
                       S.P.angle.ω * S.cellLimit l -
-                        if ξ₁ = i then S.P.angle.ω * coupon o else 0)) <|
-                  by
-                  intro t
-                  split
-                  rw [mul_sub.infer3.symm]
-                  grind
-                  simpa using!
-                    Ultrafilter.Series.Read.UB.mono (L.win_full l j b₁ hl t o this) le_rfl
-                      (by simp)
+                        if ξ₁ = i then S.P.angle.ω * coupon o else 0) <|
+                  fun t => by
+                    split
+                    grind
+                    simpa using!
+                      Ultrafilter.Series.Read.UB.mono (L.win_full l j b₁ hl t o this) le_rfl
+                        (by simp)
               simpa using this :
           Ultrafilter.Series.Read.Afford (SpectralBound.Cell.full L l j b₁) ⊥ <|
             S.P.angle.ω *
@@ -2467,14 +2374,14 @@ theorem _root_.FinPlace.ScaledModel.Plan.bound {z m H d coupon} (h : L.Plan l d 
               intro x o i b₁ k
               refine
                 Finset.le_sup_of_le (Finset.mem_univ (x, k))
-                  ((Finset.le_sup_of_le (Finset.mem_univ b₁))
+                  (Finset.le_sup_of_le (Finset.mem_univ b₁)
                     (le_sup_of_le_left
-                      ((Finset.le_sup_of_le (Finset.mem_univ o))
+                      (Finset.le_sup_of_le (Finset.mem_univ o)
                         (le_rfl.le_sup_of_le (Finset.mem_univ i)))))
               intro x τ b₁ k
               refine
                 Finset.le_sup_of_le (Finset.mem_univ (x, k))
-                  ((Finset.le_sup_of_le (Finset.mem_univ b₁))
+                  (Finset.le_sup_of_le (Finset.mem_univ b₁)
                     (le_sup_of_le_right (le_rfl.le_sup_of_le (Finset.mem_univ τ)))))
             le_rfl)).trans
       ?_
@@ -2483,7 +2390,7 @@ theorem _root_.FinPlace.ScaledModel.Plan.bound {z m H d coupon} (h : L.Plan l d 
   simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   rw [Fintype.card_bool, Finset.mul_sum.infer3.symm,
     S.sum_j_denom fun x =>
-      Multiset.card .. * (Fintype.card s₁.m.calibrationLetter * S.cellLimit l) -
+      Multiset.card.infer1 * (Fintype.card s₁.m.calibrationLetter * S.cellLimit l) -
           ∑ o : S.old x, coupon o +
         _,
     Finset.expect_add_distrib, Finset.expect_sub_distrib, Finset.univ_nonempty.expect_const,

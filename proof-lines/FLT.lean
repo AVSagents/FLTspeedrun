@@ -12,8 +12,6 @@ import OAI.M41
 import Height
 
 -- Assemble the unconditional proof of Fermat’s Last Theorem.
-set_option maxRecDepth 5000 in
-set_option maxHeartbeats 1600000 in
 theorem fermatLastTheorem : FermatLastTheorem :=
   flt_of_global <|
     Cyclic.localBridge.global_of_spectral

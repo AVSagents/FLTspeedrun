@@ -1,20 +1,18 @@
 -- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.M93
 -- Revised for ShortFLT9, adapted from OpenAI.
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
 variable {A X S B} [Field A] [Field B] {ι : TyOn S} (R : ι.Rig A X) [Fintype.Each ι]
 lemma _root_.Function.Rig.av_signal_lt (p : Cone.PriceAt B) (e : A →+* B) z s {c}
     (hc : 0 < c) (hz : ∀ i, p.av (z s i) < c) x : p.av (R.signal e z s x) < c := by
   apply
-    Finset.sum_induction.infer1 (p.av · < c) fun _ _ => fun h k =>
-      Trans.trans (p.ultra ..) (h.max_lt k)
+    Finset.sum_induction.infer1 (p.av · < c) fun _ _ h k =>
+      Trans.trans p.ultra.infer2 (h.max_lt k)
   simp_all
   intro
   simp
-  refine lt_of_le_of_lt (mul_le_of_le_one_right (by positivity) ?_) (by solve_by_elim)
-  exact p.ultra.abv_le_one_of_isIntegral <| R.integral .. |>.map e.toIntAlgHom
+  exact lt_of_le_of_lt (mul_le_of_le_one_right (by positivity) (p.ultra.abv_le_one_of_isIntegral
+      <| R.integral.infer3 |>.map e.toIntAlgHom)) (by solve_by_elim)
 variable [Finite X]
 def _root_.Function.Rig.leg (p : Cone.PriceAt B) (e : A →+* B) (z : ∀ s, ι s → B) s f :=
   p.lab.legSeries (R.signal e z s) f
@@ -25,7 +23,7 @@ def _root_.Function.Rig.charge :=
   R.body p α z f |>.cost R.env
 def _root_.Function.Rig.cost :=
   R.charge p α z 0
-lemma _root_.Function.Rig.cost_eq_power (h : ∀ s, ∀ x, p.av (R.signal α z s x) ≤ 1) :
+lemma _root_.Function.Rig.cost_eq_power (h : ∀ s x, p.av (R.signal α z s x) ≤ 1) :
     R.cost p α z =
       (p.lab.bodyView R.tap +
             ∑ s, (p.lab.legPower (R.signal α z s)).atSite (Real.coneUp (R.top s))).cost
@@ -33,13 +31,12 @@ lemma _root_.Function.Rig.cost_eq_power (h : ∀ s, ∀ x, p.av (R.signal α z s
   simp_all [Function.Rig.cost, Function.Rig.charge, Function.Rig.body, Function.Rig.leg,
     Cone.PriceModel.Leg.series_zero_pen]
 lemma _root_.Function.charges_mono m α {b ε} (hb : 0 < b) (hε : 0 ≤ ε) (s : S₁) :
-    Monotone <| Function.powerPriceCharges m α b ε s := by
-  intro k l h
-  unfold Function.powerPriceCharges Real.pen
-  by_cases hk : k = 0
-  simp_all
-  positivity
-  gcongr
+    Monotone <| Function.powerPriceCharges m α b ε s := fun k l h => by
+      unfold Function.powerPriceCharges Real.pen
+      by_cases hk : k = 0
+      simp_all
+      positivity
+      gcongr
 variable [Fintype S₁] [Fintype.Each ι₁] (R₁ : ι₁.Rig A X₁) [FiniteNE X₁]
 section
 variable (a : Gauss.Arena A B) {p₁} (ha : a.Generic p₁) (w₁)
@@ -54,23 +51,23 @@ lemma _root_.Function.Rig.price_eq {f} (hf : ∀ s, f s 0 = 0) :
   congr 1
   change _ + _ = _
   congr with s
-  apply congrArg fun xc => Cone.PriceModel.Leg.atSite xc _
-  apply R₁.trial.gen_leg .. |>.unique
+  refine (congrArg fun xc => Cone.PriceModel.Leg.atSite xc _) <| R₁.trial.gen_leg .. |>.unique ?_
   simp [Function.Rig.trial, Gauss.Arena.eval, Function.Rig.signal, PowerPrice.sig,
     Fin.powerPriceMark, apply_ite, -ite_mul, -Fin.val_eq_zero_iff]
   have := p₁.lab.gen_series_card (R₁.signal a.emb (a.vars X₁ w₁) s) (by solve_by_elim)
   have he (k : Fin.infer1) :
     p₁.lab.av (k.powerPriceMark (a.x (Function.Var.powerPriceExtend X₁ w₁ f)) s) =
       p₁.lab.av (p₁.lab.scl (f s k.val))
-  apply Eq.trans.infer1 (p₁.lab.av_scl _).symm
+  apply Eq.trans.infer1 p₁.lab.av_scl.infer1.symm
   have := hf s
   unfold Fin.powerPriceMark
   split
   simp_all
   tauto
-  apply le_antisymm
-  exact
-    Submodule.span_le.mpr (Set.range_subset_iff.mpr fun i => p₁.lab.shrink (he i).le (this.mem i))
+  refine le_antisymm (by
+    exact
+    Submodule.span_le.mpr (Set.range_subset_iff.mpr fun i => p₁.lab.shrink (he i).le
+        (this.mem i))) ?_
   exact
     this ▸ Submodule.span_le.mpr <|
       Set.range_subset_iff.mpr fun i =>
@@ -101,8 +98,7 @@ def _root_.Real.powerPriceRate :=
 def _root_.Real.lossRate :=
   α - Real.eulerMascheroniConstant / 2 + Real.exp (-2 * α) / 2
 def _root_.RingHom.System.Zoom.Payable m :=
-  ∀ α,
-    ∀ ε,
+  ∀ α ε,
       0 < ε →
         Z.U.asymptoticMk
             (fun j =>
@@ -111,7 +107,6 @@ def _root_.RingHom.System.Zoom.Payable m :=
           Z.U.asymptoticConst (ε * ∑ s, m s * α.lossRate)
 end
 variable [Fintype.Each X₂]
-set_option maxHeartbeats 400000 in
 theorem _root_.RingHom.System.Zoom.powerPricePf [Cone.Costs] (h : P.Valid) {m}
     (hm : ∀ s, 0 < m s) (hp : Z.Payable R₂ Q m)
     (hX : Filter.atTop.Tendsto (fun n => Real.log (Nat.card (X₂ n)) / n) (𝓝 0)) {ρ}
@@ -132,9 +127,7 @@ theorem _root_.RingHom.System.Zoom.powerPricePf [Cone.Costs] (h : P.Valid) {m}
   rw [Ultrafilter.Asymptotic.mk_eq_zero]
   have h := (hX.comp Z.tendsto_b).const_mul (κ * (1 + Fintype.card S))
   rw [MulZeroClass.mul_zero] at h
-  apply h.congr
-  intro
-  change _ = _ * (Real.log _ + ∑ _s : S, Real.log (Nat.card (Fin _)))
+  refine h.congr fun _ => (?_ : _ = _ * (Real.log _ + ∑ _s : S, Real.log (Nat.card (Fin _))))
   simp []
   grind
   have auxLemma {a c W x y}
@@ -149,8 +142,7 @@ theorem _root_.RingHom.System.Zoom.powerPricePf [Cone.Costs] (h : P.Valid) {m}
                 W).const_add
             _ :
         Filter.Tendsto (fun q => _ + W * (κ / (1 + q) * y)) ..)
-  filter_upwards [Filter.eventually_ge_atTop 0] with q hq
-  apply h q hq |>.trans_eq
+  refine (Filter.eventually_ge_atTop 0).mono fun q hq => (h q hq |>.trans_eq) ?_
   grind
   simp_rw [show α.powerPriceRate = 1 / 2 + α.lossRate
       by
@@ -172,13 +164,12 @@ theorem _root_.RingHom.System.Zoom.powerPricePf [Cone.Costs] (h : P.Valid) {m}
     refine le_trans (?_) ((Ultrafilter.Asymptotic.monotone_mk emp).trans ?_)
     unfold Function.Rig.debit
     simp [Ultrafilter.Asymptotic.mk_sum]
-    apply Finset.sum_le_sum
-    intro v hv
+    refine Finset.sum_le_sum fun v hv => ?_
     rw [Ultrafilter.Asymptotic.const_mul, Ultrafilter.Asymptotic.mk_const_mul]
     apply smul_le_smul_of_nonneg_left _ v.place.weight_pos.le
     rw [Ultrafilter.Asymptotic.mk_const.infer2.symm, Ultrafilter.Asymptotic.mk_le]
     have ht j := hk.div_pos (Nat.cast_pos.mpr (Z.b_pos j))
-    apply (Z.fatou _ ((h.bdd _ _) _ <| ht ·) fun xc => (h.nonneg _ _) (ht xc)) <| (by solve_by_elim)
+    apply (Z.fatou _ (h.bdd.infer2 _ <| ht ·) fun xc => h.nonneg.infer2 (ht xc)) <| by solve_by_elim
     exact fun z => Ultrafilter.Asymptotic.mk_le.mp (by solve_by_elim)
     simp [Ultrafilter.Asymptotic.mk_add, this, add_zero, map_add]
     apply add_le_add
@@ -207,87 +198,83 @@ theorem _root_.RingHom.System.Zoom.powerPricePf [Cone.Costs] (h : P.Valid) {m}
     h.pf R₂.trial (W₀ (b.powerPriceWt Q) (m.powerPriceCharges α b (κ / (1 + q)))) V this M
         (fun σ => W₀ (b.powerPriceWt (κ.powerPriceShift Q α (ρ σ))) 0)
         (W₀ (b.powerPriceWt Q) 0) q hq id <|
-      by
-      intro σ z hz'
-      have hz j : ‖z j‖ = Real.exp (α.powerPriceRadius (ρ (σ.comp e)) m b j)
-      rw [hz']
-      cases j <;>
-            simp [W₀, Real.powerPriceRadius, Function.Var.powerPriceExtend, Real.powerPriceWt,
-              Real.powerPriceShift, Function.powerPriceCharges, ] <;>
-          field_simp <;>
-        ring
-      use fun d x =>
-        ∑ s,
-          b * (m s * Real.exp (-2 * α)) / 2 *
-            ‖R₂.signal σ (PowerPrice.sig (PowerPrice.signed z d)) s x‖ ^ 2
-      constructor
-      intro d x k
-      rw [Real.exp_sum]
-      refine Finset.prod_le_prod₀ (by simp) fun s _ => ?_
-      have := hm s
-      simp only [Function.Rig.trial, Function.Rig.signal, PowerPrice.sig, Fin.powerPriceMark,
-        apply_ite (MvPolynomial.eval₂Hom _ _), map_one, map_mul, map_pow, map_sum,
-        MvPolynomial.eval₂Hom_X', MvPolynomial.eval₂Hom_C, id_eq, PowerPrice.signed]
-      erw [norm_mul, norm_pow,
-        (by
-          split
+      fun σ z hz' => by
+        have hz j : ‖z j‖ = Real.exp (α.powerPriceRadius (ρ (σ.comp e)) m b j)
+        rw [hz']
+        cases j <;>
+              simp [W₀, Real.powerPriceRadius, Function.Var.powerPriceExtend, Real.powerPriceWt,
+                Real.powerPriceShift, Function.powerPriceCharges, ] <;>
+            field_simp <;>
+          ring
+        use fun d x =>
+          ∑ s,
+            b * (m s * Real.exp (-2 * α)) / 2 *
+              ‖R₂.signal σ (PowerPrice.sig (PowerPrice.signed z d)) s x‖ ^ 2
+        constructor
+        intro d x k
+        rw [Real.exp_sum]
+        refine Finset.prod_le_prod₀ (by simp) fun s _ => ?_
+        have := hm s
+        simp only [Function.Rig.trial, Function.Rig.signal, PowerPrice.sig, Fin.powerPriceMark,
+          apply_ite MvPolynomial.eval₂Hom.infer2, map_one, map_mul, map_pow, map_sum,
+          MvPolynomial.eval₂Hom_X', MvPolynomial.eval₂Hom_C, id_eq, PowerPrice.signed]
+        erw [norm_mul, norm_pow,
+          (by
+            split
+            simp_all
+            split
+            rw [norm_neg]
+            tauto
+            tauto : ‖_‖ = Real.exp (-b * Real.pen (m s * Real.exp (-2 * α)) b (k s).val))]
+        · generalize hr : m s * Real.exp (-2 * α) = r
+          generalize hz : ‖(_ : ℂ)‖ = z
+          generalize (k s).val = k
+          have : 0 < r := hr ▸ mul_pos (hm s) Real.exp_pos.infer1
+          have hz : 0 ≤ z := hz ▸ by positivity
+          by_cases hk : k = 0
           simp_all
-          split
-          rw [norm_neg]
-          tauto
-          tauto : ‖_‖ = Real.exp (-b * Real.pen (m s * Real.exp (-2 * α)) b (k s).val))]
-      · generalize hr : m s * Real.exp (-2 * α) = r
-        generalize hz : ‖(_ : ℂ)‖ = z
-        generalize (k s).val = k
-        have : 0 < r
-        exact hr ▸ mul_pos (hm s) (Real.exp_pos _)
-        have hz : 0 ≤ z := hz ▸ (by positivity)
-        by_cases hk : k = 0
-        simp_all
-        rcases hz.eq_or_lt with h | h
-        simp [← h, hk.zero_pow]
-        rw [← Real.log_le_iff_le_exp (by positivity), Real.log_mul, Real.log_exp,
-            Real.log_pow] <;>
-          try positivity
-        have := k.cast_nonneg.tangent <| show 0 < b * r * z ^ 2 by positivity
-        rw [Real.log_mul, Real.log_pow] at this <;> try positivity
-        unfold Real.pen
-        linear_combination (norm := (field_simp; ring; simp))
-          this / 2 + (k : ℝ) / 2 * le_max_right 0 (Real.log k - Real.log (b * r) - 1)
-      simp only [Finset.expect_sum_comm]
-      apply Finset.sum_le_sum
-      intro s _
-      have := hm s
-      have auxLemma x :
-        (𝔼 d, ‖R₂.signal σ (PowerPrice.sig (PowerPrice.signed z d)) s x‖ ^ 2 =
-          Real.exp (2 * α) * ∑ i, Real.exp (2 * (ρ (σ.comp e)) s i) * ‖σ (R₂.coeff ..)‖ ^ 2)
-      simp_rw [Function.Rig.signal, PowerPrice.sig, PowerPrice.signed, ite_mul, Finset.mul_sum, ←
-        @real_inner_self_eq_norm_sq ℂ, sum_inner, inner_sum, Finset.expect_sum_comm]
-      congr with i
-      rw [Finset.sum_eq_single i]
-      simp [apply_ite Norm.norm, hz, Real.powerPriceRadius, Function.Var.powerPriceExtend, sq,
-        two_mul, Real.exp_add]
-      ac_rfl
-      intro l _ h
-      rw [neg_eq_self.symm, Finset.expect_neg_distrib.infer2.symm]
-      let :=
-        Equiv.piCongrRight
-          (fun ξ₁ =>
-            if ((.inl ⟨s, i⟩) : ι₂.Var (X₂ (Z.b j))) = ξ₁ then
-              .mk Bool.not Bool.not Bool.not_not Bool.not_not
-            else Equiv.refl.infer1)
-      apply this.expect_equiv
-      intro d
-      rw [inner_neg_left.infer2.symm]
-      congr
-      cases hd : d _ <;> simp [this, hd]
-      simp [this, h.symm]
-      simp
-      rw [Finset.expect_comm]
-      simp only [← @Finset.mul_expect _ ℝ, auxLemma, Finset.expect_sum_comm, neg_mul,
-        Real.exp_neg]
-      field_simp
-      exact hB σ s
+          rcases hz.eq_or_lt with h | h
+          simp [← h, hk.zero_pow]
+          rw [← Real.log_le_iff_le_exp (by positivity), Real.log_mul, Real.log_exp,
+              Real.log_pow] <;>
+            try positivity
+          have := k.cast_nonneg.tangent <| show 0 < b * r * z ^ 2 by positivity
+          rw [Real.log_mul, Real.log_pow] at this <;> try positivity
+          unfold Real.pen
+          linear_combination (norm := (field_simp; ring; simp))
+            this / 2 + k / 2 * le_max_right 0 (Real.log k - Real.log (b * r) - 1)
+        simp only [Finset.expect_sum_comm]
+        refine Finset.sum_le_sum fun s _ => ?_
+        have := hm s
+        have auxLemma x :
+          (𝔼 d, ‖R₂.signal σ (PowerPrice.sig (PowerPrice.signed z d)) s x‖ ^ 2 =
+            Real.exp (2 * α) * ∑ i, Real.exp (2 * (ρ (σ.comp e)) s i) * ‖σ (R₂.coeff ..)‖ ^ 2)
+        simp_rw [Function.Rig.signal, PowerPrice.sig, PowerPrice.signed, ite_mul, Finset.mul_sum, ←
+          @real_inner_self_eq_norm_sq ℂ, sum_inner, inner_sum, Finset.expect_sum_comm]
+        congr with i
+        rw [Finset.sum_eq_single i]
+        simp [apply_ite Norm.norm, hz, Real.powerPriceRadius, Function.Var.powerPriceExtend, sq,
+          two_mul, Real.exp_add]
+        ac_rfl
+        intro l _ h
+        rw [neg_eq_self.symm, Finset.expect_neg_distrib.infer2.symm]
+        let :=
+          Equiv.piCongrRight
+            (fun ξ₁ =>
+              if ((.inl <| .mk s i) : ι₂.Var (X₂ (Z.b j))) = ξ₁ then
+                .mk Bool.not Bool.not Bool.not_not Bool.not_not
+              else Equiv.refl.infer1)
+        exact this.expect_equiv _ _ fun d => by
+          rw [inner_neg_left.infer2.symm]
+          congr
+          cases hd : d _ <;> simp [this, hd]
+          simp [this, h.symm]
+        simp
+        rw [Finset.expect_comm]
+        simp only [← @Finset.mul_expect _ ℝ, auxLemma, Finset.expect_sum_comm, neg_mul,
+          Real.exp_neg]
+        field_simp
+        exact hB σ s
   refine
     le_trans ?_
       ((hpf.add_le_add
@@ -296,27 +283,24 @@ theorem _root_.RingHom.System.Zoom.powerPricePf [Cone.Costs] (h : P.Valid) {m}
                 R₂.drop P (b.powerPriceWt Q) (m.powerPriceCharges α b (κ / (1 + q)))))).trans
         ?_)
   rw [Function.Rig.debit, Finset.sum_mul, Finset.sum_add_distrib.symm]
-  apply Finset.sum_le_sum
-  intro v _
+  refine Finset.sum_le_sum fun v _ => ?_
   rw [mul_add.infer3.symm]
   apply mul_le_mul_of_nonneg_left _ v.place.weight_pos.le
   rw [add_comm, sub_le_iff_le_add.symm, map_sub.infer3.symm]
-  apply (P.mean ..).le_const (((h.bdd _ _) _ this).sub ((h.bdd _ _) _ this))
-  intro s
+  refine P.mean.infer2.le_const ((h.bdd.infer2 _ this).sub (h.bdd.infer2 _ this)) fun s => ?_
   rw [Pi.sub_apply, RingHom.System.loss, RingHom.System.loss, sub_sub_sub_comm]
-  apply sub_le_self
-  apply sub_nonneg.mpr
+  refine sub_le_self.infer1 <| sub_nonneg.mpr ?_
   have ha := P.generic_lab s
   have := m.charges_mono α hb <| show 0 ≤ κ / (1 + q) by positivity
   rw [R₂.price_eq ha _ (m.charges_zero α b <| κ / (1 + q)), R₂.price_eq ha _ (by simp)]
   refine
-    Cone.Costs.cost_mono R₂.env (R₂.separates.sep_view.add_right _)
-      (R₂.separates.sep_view.add_right _)
+    Cone.Costs.cost_mono R₂.env R₂.separates.sep_view.add_right.infer1
+      R₂.separates.sep_view.add_right.infer1
       (le_rfl.add_le_add (Finset.sum_le_sum fun t _ => Cone.PriceModel.Leg.atSite_mono ?_ _))
   exact
     P.lab s |>.lab.gen_series_card _ (by simp) |>.le fun k =>
       P.lab s |>.lab.shrink (by simpa [P.lab s |>.lab.av_scl] using this t k.val.zero_le)
-        (((Cone.PriceModel.gen_series_card _ _) rfl).mem k)
+        ((Cone.PriceModel.gen_series_card.infer2 rfl).mem k)
   simp [W₀, Function.Rig.drop, Function.Rig.cold, Function.Rig.bid, RingHom.System.coldPrice,
     Finset.expect_add_distrib, Finset.mul_expect.infer3.symm, Finset.expect_sub_distrib]
   have := hM.mul_le_mul_of_nonneg_left this.le

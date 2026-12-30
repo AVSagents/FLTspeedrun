@@ -1,7 +1,5 @@
 -- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.NumberTheory.Beal.WindowPrice.Recession
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
 section
 open Classical
@@ -102,26 +100,25 @@ end
 section
 variable (i : D) (u)
 theorem _root_.Cone.Env.Mux.Schedule.Run.phase_O k : R.phase i u k ∈ (L.lab k).O := by
-  apply L.lab.infer1 |>.mem_O_of_lt
+  apply L.lab.infer1.mem_O_of_lt
   rw [Cone.Env.Mux.Schedule.Run.phase, map_div₀, R.av, Cone.Env.Mux.Schedule.Run.gauge,
-    L.lab k |>.lab.av_scl, ← Real.exp_sub, neg_sub'.infer2.symm, Real.exp_lt_one_iff,
+    L.lab k |>.lab.av_scl, Real.exp_sub.infer2.symm, neg_sub'.infer2.symm, Real.exp_lt_one_iff,
     neg_neg_iff_pos]
-  exact sub_pos.mpr <| div_lt_div_of_pos_right (R.ok.score_gt ..) L.b_pos.infer1
+  exact sub_pos.mpr <| div_lt_div_of_pos_right R.ok.score_gt.infer2 L.b_pos.infer1
 theorem _root_.Cone.Env.Mux.Schedule.Run.val_phase :
     L.Val (fun j => L.red j <| R.phase i u j.1) <| R.gap i u := by
-  refine ⟨_, .of_forall fun k => ⟨R.phase_O .., ?_⟩, .of_forall fun _ => rfl, ?_⟩
+  refine ⟨_, .of_forall fun k => .intro R.phase_O.infer3 ?_, .of_forall fun _ => rfl, ?_⟩
   exact
-    div_ne_zero (ne_zero_of_map ((R.av ..).trans_ne Real.exp_pos.infer1.ne')) <|
+    div_ne_zero (ne_zero_of_map (R.av.infer3.trans_ne Real.exp_pos.infer1.ne')) <|
       L.lab.infer1 |>.lab.scl_ne_zero _
-  apply tendsto_const_nhds.congr
-  intro k
-  rw [Cone.Env.Mux.Schedule.Run.phase, map_div₀, R.av, Cone.Env.Mux.Schedule.Run.gauge,
-    L.lab k |>.lab.av_scl, ← Real.exp_sub, Cone.Env.Mux.Schedule.Run.gap,
-    neg_sub'.infer2.symm, ← sub_div, Real.log_exp, neg_neg,
+  exact tendsto_const_nhds.congr fun k => by
+    rw [Cone.Env.Mux.Schedule.Run.phase, map_div₀, R.av, Cone.Env.Mux.Schedule.Run.gauge,
+    L.lab k |>.lab.av_scl, Real.exp_sub.infer2.symm, Cone.Env.Mux.Schedule.Run.gap,
+    neg_sub'.infer2.symm, sub_div.infer3.symm, Real.log_exp, neg_neg,
     mul_div_cancel₀.infer1 (L.b_pos k)]
 theorem _root_.Cone.Env.Mux.Schedule.Run.val_sigCoeff :
     L.Val (R.sigCoeff i u) <| S.port T i |>.slope u := by
-  simpa [Cone.Env.Mux.Schedule.Run.gap, Cone.Env.Mux.score, add_sub_assoc] using! R.val_phase ..
+  simpa [Cone.Env.Mux.Schedule.Run.gap, Cone.Env.Mux.score, add_sub_assoc] using! R.val_phase.infer2
 def _root_.Cone.Env.Mux.Schedule.Run.val_noiseCoeff j a :=
   (by
         simp [Cone.Env.Mux.curve, Cone.Env.Mux.Schedule.γ, Cone.Env.Mux.Schedule.Run.gap,
@@ -131,23 +128,19 @@ def _root_.Cone.Env.Mux.Schedule.Run.val_noiseCoeff j a :=
     L.val_glob (P.win i).ne
 theorem _root_.Cone.Env.Mux.Schedule.Run.sig_typed :
     ∀ᶠ j in L.U, A.Typed (P.win i).cut.I <| R.sig i j := by
-  refine .of_forall fun j x y h => ?_
-  norm_num [Cone.Env.Mux.Schedule.Run.sig, P.win.infer1 |>.typed h]
+  exact .of_forall fun j x y h => by norm_num
+      [Cone.Env.Mux.Schedule.Run.sig, P.win.infer1 |>.typed h]
 section
 variable [Fintype J]
 theorem _root_.Cone.Env.Mux.Schedule.Run.sigMix_typed :
-    ∀ᶠ j in L.U, (R.pageEnv j).Typed (P.win i).cut.I <| R.sigMix i j := by
-  filter_upwards [R.sig_typed.infer1] with j h
-  exact fun x y e => rfl.sum_congr (by solve_by_elim)
+    ∀ᶠ j in L.U, (R.pageEnv j).Typed (P.win i).cut.I <| R.sigMix i j :=
+        R.sig_typed.infer1.mono fun j h => fun x y e => rfl.sum_congr (by solve_by_elim)
 theorem _root_.Cone.Env.Mux.Schedule.Run.mix_typed [Fintype D] :
-    ∀ᶠ j in L.U, (R.env j).Typed (P.win i).cut.I <| R.mix i j := by
-  filter_upwards [R.sigMix_typed.infer1] with j h
-  intro x y e
-  rw [Cone.Env.Mux.Schedule.Run.mix, h e.1]
-  congr with
-  apply rfl.sum_congr
-  intro n _
-  rw [e.2.infer1 (Cone.Env.Mux.runFocus ..).le]
+    ∀ᶠ j in L.U, (R.env j).Typed (P.win i).cut.I <| R.mix i j :=
+        R.sigMix_typed.infer1.mono fun j h => fun x y e => by
+      rw [Cone.Env.Mux.Schedule.Run.mix, h e.1]
+      congr with
+      exact rfl.sum_congr fun n _ => by rw [e.2.infer1 Cone.Env.Mux.runFocus.infer3.le]
 end
 include R
 theorem _root_.Cone.Env.Mux.Schedule.Run.raise_nonneg : 0 ≤ S.raiseBy T u :=
@@ -166,12 +159,11 @@ end
 variable {W : L.series.World}
 theorem _root_.Ultrafilter.Series.World.Has.has_of_sum {I}
     {p : Cone.Sector.Probe L.series I L.R} [Fintype X] j {f : X → _} :
-    W.Has p (∑ i, f i) → (∀ i ≠ j, W.Has p <| f i) → W.Has p (f j) := by
-  intro hs hf
-  simpa using
-    hs.sub
-      (Ultrafilter.Series.World.has_sum <| (by grind) :
-        W.Has.infer1 (∑ i ∈ Finset.univ.erase j, f i))
+    W.Has p (∑ i, f i) → (∀ i ≠ j, W.Has p <| f i) → W.Has p (f j) := fun hs hf => by
+      simpa using
+      hs.sub
+        (Ultrafilter.Series.World.has_sum <| by grind :
+          W.Has.infer1 (∑ i ∈ Finset.univ.erase j, f i))
 variable (x : W.Val fun _ => J → X) (lower W)
 def _root_.Cone.Env.Mux.Schedule.Run.sIn : N.Fin → W.Val L.R := fun j k w =>
   R.sig lower k (x k w (P.page lower j))
@@ -202,8 +194,7 @@ def _root_.Cone.Env.Mux.Schedule.Run.channel : S.Run T L → Bool → D → N.Fi
 theorem _root_.Cone.Env.Mux.Schedule.Run.sees_pages [Profiles] [Fintype D] :
     W.Sees (R.pages lower) x ↔
       W.Sees R.pageBase x ∧
-        ∀ i,
-          ∀ j,
+        ∀ i j,
             W.Has (L.view (P.win i).cut .id 0 <| R.channel lower i j) <|
               R.sOut W x i j := by
   have auxLemma hx i j :
@@ -215,32 +206,32 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.sees_pages [Profiles] [Fintype D] :
     Real.Radial.has_mul_iff (((S.port ..).radial_channel _ _) (R.ok.curve ..))
       ((R.ok.port i).level j) (R.val_sigCoeff ..) (R.sIn_tap hx ..).1 (R.sIn_tap hx ..).2
   simp [Cone.Env.Mux.Schedule.Run.pages, Ultrafilter.Series.World.sees_pi,
-    LE.le.sees_raise (R.raise_nonneg _), Cone.Env.Mux.Schedule.Run.pageRead,
+    LE.le.sees_raise R.raise_nonneg.infer1, Cone.Env.Mux.Schedule.Run.pageRead,
     Ultrafilter.Series.World.sees_finset_sup]
   constructor
   intro h
   have hb :=
     Ultrafilter.Series.World.sees_pi.mpr fun s =>
-      (LE.le.sees_raise (R.raise_nonneg _)).mpr (h s).1
+      (LE.le.sees_raise R.raise_nonneg.infer1).mpr (h s).1
   use hb, fun i j => auxLemma hb .. |>.mpr ?_
   have hh := (h <| P.page i j).2.2 i |>.2 j
   simp [Filter.Eventually.worldSees_read <| R.sig_typed i] at hh
   tauto
   rintro ⟨hb, hh⟩ s
-  have := LE.le.sees_raise (R.raise_nonneg _) (Ultrafilter.Series.World.sees_pi.mp hb s)
-  use this, this.assigns, fun i => ⟨this.assigns, fun j => ?_⟩
+  have := LE.le.sees_raise R.raise_nonneg.infer1 (Ultrafilter.Series.World.sees_pi.mp hb s)
+  use this, this.assigns, fun i => .intro this.assigns fun j => ?_
   split
   subst s
   exact
     (Filter.Eventually.worldSees_read (R.sig_typed i)).mpr
-      ⟨this.assigns, auxLemma hb .. |>.mp (hh ..)⟩
+      ⟨this.assigns, auxLemma hb .. |>.mp hh.infer2⟩
   exact Ultrafilter.Series.World.sees_bot.mpr this.assigns
 end
 variable (x₁ : W.Val R.Random)
 def _root_.Cone.Env.Mux.Schedule.Run.nIn : P.Noise → W.Val L.R := fun u k w =>
   R.noise k (x₁ k w u)
 def _root_.Cone.Env.Mux.Schedule.Run.nOut i : P.Piece i → Fin (N + 1) → W.Val L.R :=
-  fun a j k w => R.noiseCoeff i j a k * R.nIn W x₁ (⟨i, j, a⟩) k w
+  fun a j k w => R.noiseCoeff i j a k * R.nIn W x₁ ⟨i, j, a⟩ k w
 def _root_.Cone.Env.Mux.Schedule.Run.nBlock i a :=
   ∑ j, R.nOut W x₁ i a j
 def _root_.Cone.Env.Mux.Schedule.Run.nMix i :=
@@ -254,7 +245,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.nIn_tap u :
       W.At (Real.coneUp (P.level S.h T u)) (R.nIn W x₁ u) := by
   use (Ultrafilter.Series.World.assigns_pi.mp hx.assigns u).typed Beal.etype
   simp [Cone.Env.Mux.Schedule.Run.noiseBase, Ultrafilter.Series.World.sees_pi,
-    LE.le.sees_raise (R.level_nonneg _)] at hx
+    LE.le.sees_raise R.level_nonneg.infer1] at hx
   have : W.shift.infer1 |>.At .. := hx u |>.zero.map R.noise
   rwa [Ultrafilter.Series.World.shift_at, sub_neg_eq_add, zero_add] at this
 theorem _root_.Cone.Env.Mux.Schedule.Run.apart_block i a b (hne : b ≠ a) f :
@@ -266,65 +257,59 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.apart_block i a b (hne : b ≠ a) f :
   rw [FinPlace.ScaledModel.view,
     Cone.Sector.Probe.res_focus_apart.infer2 (P.runFocus i a).le this
       (P.win.infer1 |>.cut.partition_parts.apart a.property b.property (by grind))]
-  apply Ultrafilter.Series.World.has_tap.mpr
-  use (R.nIn_tap hx _).1.map _
+  refine Ultrafilter.Series.World.has_tap.mpr ⟨(R.nIn_tap hx _).1.map _, ?_⟩
   simp
-  exact hx.assigns.zero.map fun k y => R.noiseCoeff .. * R.noise k (y _)
+  exact hx.assigns.zero.map fun k y => R.noiseCoeff .. * R.noise k y.infer1
 omit hx in
 theorem _root_.Cone.Env.Mux.Schedule.Run.auto_cap [Profiles] (hx : W.Sees R.noiseBase x₁)
     lower a :
-    W.Has (L.view (P.runFocus lower a) .id 0 (R.cap lower a)) (R.nMix W x₁ lower) := by
-  apply Ultrafilter.Series.World.has_sum
-  intro b _
-  by_cases h : b = a
-  subst b
-  exact
-    Ultrafilter.Series.World.has_sum fun j _ =>
-      Real.Radial.has_mul_auto (R.radial_cap ..) (R.level_nonneg _) (R.val_noiseCoeff ..)
-        ((R.nIn_tap hx _).1.mono (Cone.Env.Mux.runFocus ..).le) (R.nIn_tap hx _).2 fun r _ =>
-        Sensor.listen_eq_zero.mpr Nat.Curve.cap_le_line.infer3
-  exact ((R.apart_block hx) _ _ _ h) _
+    W.Has (L.view (P.runFocus lower a) .id 0 (R.cap lower a)) (R.nMix W x₁ lower) :=
+        Ultrafilter.Series.World.has_sum fun b _ => by
+      by_cases h : b = a
+      subst b
+      exact
+        Ultrafilter.Series.World.has_sum fun j _ =>
+          Real.Radial.has_mul_auto R.radial_cap.infer2 R.level_nonneg.infer1 R.val_noiseCoeff.infer3
+            ((R.nIn_tap hx _).1.mono Cone.Env.Mux.runFocus.infer3.le) (R.nIn_tap hx _).2 fun r _ =>
+            Sensor.listen_eq_zero.mpr Nat.Curve.cap_le_line.infer3
+      exact (R.apart_block hx) _ _ _ h _
 end
 variable [Fintype J] [FiniteNE X] {W lower}
 theorem _root_.Cone.Env.Mux.Schedule.Run.sees_transcript f :
     W.Sees (R.transcript f) lower ↔
-      (W.Sees R.pageBase fun k w => lower k w |>.1) ∧
-        (W.Sees R.noiseBase fun k w => lower k w |>.2) ∧
-          ∀ i,
-            ∀ a,
+      W.Sees R.pageBase fun k w => lower k w |>.1 ∧
+        W.Sees R.noiseBase fun k w => lower k w |>.2 ∧
+          ∀ i a,
               W.Has (L.view (P.runFocus i a) .id 0 (f i a)) <|
                 R.sMix W (fun k w => lower k w |>.1) i +
                   R.nMix W (fun k w => lower k w |>.2) i := by
-  rw [Cone.Env.Mux.Schedule.Run.transcript, Ultrafilter.Series.World.sees_sup, and_assoc.symm, ←
-    Ultrafilter.Series.World.sees_prod]
-  apply and_congr_right
-  intro h
-  simp [Cone.Env.Mux.Schedule.Run.send, Ultrafilter.Series.World.sees_finset_sup,
-    Filter.Eventually.worldSees_read R.mix_typed.infer1, h.assigns, Finset.mem_univ, true_and]
-  congr!
-  simp [Cone.Env.Mux.Schedule.Run.mix, Cone.Env.Mux.Schedule.Run.nMix,
-    Cone.Env.Mux.Schedule.Run.nBlock, Cone.Env.Mux.Schedule.Run.sMix,
-    Cone.Env.Mux.Schedule.Run.nIn, Cone.Env.Mux.Schedule.Run.nOut,
-    Cone.Env.Mux.Schedule.Run.noiseMix]
+  rw [Cone.Env.Mux.Schedule.Run.transcript, Ultrafilter.Series.World.sees_sup, and_assoc.symm,
+      Ultrafilter.Series.World.sees_prod.symm]
+  exact and_congr_right fun h => by
+    simp [Cone.Env.Mux.Schedule.Run.send, Ultrafilter.Series.World.sees_finset_sup,
+      Filter.Eventually.worldSees_read R.mix_typed.infer1, h.assigns]
+    congr!
+    simp [Cone.Env.Mux.Schedule.Run.mix, Cone.Env.Mux.Schedule.Run.nMix,
+      Cone.Env.Mux.Schedule.Run.nBlock, Cone.Env.Mux.Schedule.Run.sMix,
+      Cone.Env.Mux.Schedule.Run.nIn, Cone.Env.Mux.Schedule.Run.nOut,
+      Cone.Env.Mux.Schedule.Run.noiseMix]
 variable [Profiles]
 theorem _root_.Cone.Env.Mux.Schedule.Run.cap_upper :
-    R.transcript R.cap ≤ (R.pages Bool.false).prod R.noiseBase := by
-  intro W z hz
-  let ⟨hx, hy⟩ := Ultrafilter.Series.World.sees_prod.mp hz
-  let := R.sees_pages Bool.false hx
-  refine
-    R.sees_transcript.infer1 |>.mpr
-      ⟨this, hy, fun i a => Ultrafilter.Series.World.Has.add ?_ <| R.auto_cap hy ..⟩
-  rw [Cone.Env.Mux.Schedule.Run.sMix_eq]
-  apply Ultrafilter.Series.World.has_sum
-  intro j _
-  by_cases ha : a = P.core i
-  subst a
-  tauto
-  exact
-    Real.Radial.has_mul_auto (R.radial_cap ..) (R.ok.port.infer1.level j)
-      (R.val_sigCoeff ..) (R.sIn_tap this ..).1 (R.sIn_tap this ..).2 fun r hr =>
-      Sensor.listen_eq_zero.mpr <| R.ok.exterior i j ha r hr
+    R.transcript R.cap ≤ (R.pages Bool.false).prod R.noiseBase := fun W z hz => by
+      let ⟨hx, hy⟩ := Ultrafilter.Series.World.sees_prod.mp hz
+      let := R.sees_pages Bool.false hx
+      refine
+        R.sees_transcript.infer1 |>.mpr
+          ⟨this, hy, fun i a => Ultrafilter.Series.World.Has.add ?_ <| R.auto_cap hy ..⟩
+      rw [Cone.Env.Mux.Schedule.Run.sMix_eq]
+      exact Ultrafilter.Series.World.has_sum fun j _ => by
+        by_cases ha : a = P.core i
+        subst a
+        tauto
+        exact
+          Real.Radial.has_mul_auto R.radial_cap.infer2 (R.ok.port.infer1.level j)
+            R.val_sigCoeff.infer2 (R.sIn_tap this ..).1 (R.sIn_tap this ..).2 fun r hr =>
+            Sensor.listen_eq_zero.mpr <| R.ok.exterior i j ha r hr
 theorem _root_.Cone.Env.Mux.Schedule.Run.padded_lower :
     (R.pages Bool.true).cost + (R.noises R.winMode).cost ≤ R.padded.cost :=
   LE.le.cost_decouple'
@@ -332,25 +317,25 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.padded_lower :
         (by
           refine
             Ultrafilter.Series.Read.le_iff.mpr fun W z hz =>
-              Ultrafilter.Series.World.sees_left.mpr ⟨hz.assigns, ?_⟩
+              Ultrafilter.Series.World.sees_left.mpr <| .intro hz.assigns ?_
           let ⟨hb, hy, h⟩ := R.sees_transcript.infer1 hz
-          refine R.sees_pages.infer1.mpr ⟨hb, fun i j => ?_⟩
+          refine R.sees_pages.infer1.mpr <| .intro hb fun i j => ?_
           have hc := R.ok.curve i <| P.core i
           have hs :=
-            (h .. |>.mono
+            (h.infer2 |>.mono
                   (L.view_mono hc.radial_cap hc.radial_full fun r _ =>
-                    S.curve .. |>.cap_le_full r)).sub <|
+                    S.curve.infer3 |>.cap_le_full r)).sub <|
               R.auto_cap hy ..
           rw [add_sub_cancel_right, Cone.Env.Mux.Schedule.Run.sMix_eq] at hs
           have := S.port T i |>.radial_channel Bool.true j hc
-          refine Ultrafilter.Series.World.Has.has_of_sum j (hs.mono ?_) ?_
-          exact L.view_mono this hc.radial_cap fun _ => S.port .. |>.channel_le Bool.true j hc
+          refine Ultrafilter.Series.World.Has.has_of_sum j (hs.mono
+              (L.view_mono this hc.radial_cap fun _ => S.port.infer2 |>.channel_le Bool.true j
+                  hc)) ?_
           exact fun k hne =>
-            this.has_mul_auto ((R.ok.port i).level k) (R.val_sigCoeff ..)
+            this.has_mul_auto ((R.ok.port i).level k) R.val_sigCoeff.infer2
               (R.sIn_tap hb ..).1 (R.sIn_tap hb ..).2 fun _ =>
               by
-              intro hr
-              apply Sensor.listen_eq_zero.mpr
+              refine fun hr => Sensor.listen_eq_zero.mpr ?_
               unfold Nat.Port.channel
               split
               rename_i hk
@@ -361,27 +346,26 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.padded_lower :
     by
     refine
       Ultrafilter.Series.Read.le_iff.mpr fun W z hz =>
-        Ultrafilter.Series.World.sees_right.mpr ⟨hz.assigns, ?_⟩
+        Ultrafilter.Series.World.sees_right.mpr <| .intro hz.assigns ?_
     rw [Cone.Env.Mux.Schedule.Run.padded, Ultrafilter.Series.World.sees_sup,
       Ultrafilter.Series.World.sees_sup, R.sees_transcript, Ultrafilter.Series.World.sees_right,
       Ultrafilter.Series.World.sees_left] at hz
     have := hz.2.2
     simp only [Cone.Env.Mux.Schedule.Run.side, Ultrafilter.Series.World.sees_finset_sup,
-      Filter.Eventually.worldSees_read (R.sigMix_typed _), this.assigns, true_and,
+      Filter.Eventually.worldSees_read R.sigMix_typed.infer1, this.assigns, true_and,
       Finset.mem_univ, forall_true_left] at this
     have hb := hz.1.1.2.1
     have hn := hz.1.2.2
     simp [Cone.Env.Mux.Schedule.Run.noises, Ultrafilter.Series.World.sees_pi,
-      LE.le.sees_raise (R.level_nonneg _), Cone.Env.Mux.Schedule.Run.noiseRead,
+      LE.le.sees_raise R.level_nonneg.infer1, Cone.Env.Mux.Schedule.Run.noiseRead,
       Beal.etype.worldSees_read] at hn ⊢
     let ear {f : P.Noise → FnR ℝ} (hf : ∀ u, Real.Radial 0 <| f u) i a j :=
       Trans.trans
-        ((hf ⟨i, j, a⟩).has_mul_iff (R.level_nonneg ..) (R.val_noiseCoeff i j a)
+        ((hf ⟨i, j, a⟩).has_mul_iff R.level_nonneg.infer1 (R.val_noiseCoeff i j a)
           ((R.nIn_tap hb ⟨i, j, a⟩).1.mono (P.runFocus i a).le) (R.nIn_tap hb ..).2)
         (Sensor.has_piece_iff (Ultrafilter.Series.World.shift_typed.mpr (R.nIn_tap hb .. |>.1)))
     have h i a j := ear R.radial_extra i a j |>.mpr (hn _).2
-    intro ⟨i, j, a⟩
-    refine ⟨(hn _).1, ear R.radial_win i a j ?_⟩
+    refine fun ⟨i, j, a⟩ => .intro (hn _).1 <| ear R.radial_win i a j ?_
     have hc := R.ok.curve i a
     let c := S.curve T i a
     have H := hc.radial_pay j
@@ -390,7 +374,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.padded_lower :
           grind [Nat.Curve.pay, Nat.Curve.comp, Nat.Curve.full_nonneg] :
         R.winMode _ = fun r => Max.max (c.pay j r) (c.comp j r)),
       ← L.view_sup H <| hc.radial_comp j, Ultrafilter.Series.World.has_sup]
-    refine ⟨?_, h ..⟩
+    refine .intro ?_ <| h.infer3
     have := hz.1.1.2.2.infer2.sub (this i a)
     erw [add_sub_cancel_left] at this
     refine
@@ -404,10 +388,10 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.padded_lower :
             exact c.full_nonneg r))
         ?_
     exact fun k hne =>
-      (h ..).mono
+      h.infer3.mono
         (L.view_mono H (hc.radial_comp k) fun r _ =>
           (by grind [Nat.Curve.pay, Nat.Curve.comp, Nat.Curve.full_nonneg] :
-            c.pay j r ≤ c.comp ..))
+            c.pay j r ≤ c.comp.infer2))
 end
   -- From OAI/NumberTheory/Beal/Sensor/FormulaLimit.lean:
   -- Revised for ShortFLT9, adapted from OpenAI.
@@ -422,8 +406,8 @@ def _root_.Cone.Env.Mux.Schedule.path i : P.Piece i → N.Trajectory := fun a =>
   ⟨P.base i, S.h, S.pos, if a.val = (P.win i).cut.J then _ else N, by
     split
     exact P.start_gt i |>.le; rfl,
-    (fun ξ₁ => if a.val = (P.win i).cut.J then Fin.lastCases 0 (P.top i) ξ₁ else 0),
-    (by simp)⟩
+    fun ξ₁ => if a.val = (P.win i).cut.J then Fin.lastCases 0 (P.top i) ξ₁ else 0,
+    by simp⟩
 variable [Fintype D]
 def _root_.Cone.Env.Mux.Schedule.adjustment T :=
   ∑ i, ∑ a, a.val.mass * ∫ r, (S.path i a).reduction (S.γ i) T r ∂Profile.logHaar
@@ -467,25 +451,23 @@ theorem _root_.Cone.Env.Mux.read_bounded s :
     ((Filter.eventually_ge_atTop.infer1).and
         (this.and <|
           Filter.eventually_all.mpr fun xc => Filter.eventually_all.mpr (auxLemma xc))).exists
-  use A.drift <| Real.coneUp t
-  intro L
+  refine ⟨A.drift <| Real.coneUp t, fun L => ?_⟩
   rw [Ultrafilter.Asymptotic.mk_const.infer2.symm, ← LE.le.cost_tap_drift ht]
-  apply LE.le.cost_mono
-  refine sup_le (hb L) <| Finset.sup_le fun i _ => Finset.sup_le fun j _ => ?_
-  split <;> simp [hw]
+  exact LE.le.cost_mono <| sup_le (hb L)
+      <| Finset.sup_le fun i _ => Finset.sup_le fun j _ => by split <;> simp [hw]
 variable [Fintype J]
 theorem _root_.Cone.Env.Mux.cost_eq (L : v₁.ScaledModel κ₁) :
     L.U.asymptoticConst (P.cost L δ) = ∑ s, (P.read L δ s).cost := by
   simp [Cone.Env.Mux.cost]
   congr with
-  obtain ⟨M, h⟩ := P.read_bounded ..
-  exact LE.le.const_st_of_nonneg Ultrafilter.Series.Read.cost_nonneg.infer1 <| h L
+  exact (P.read_bounded ..).elim fun M h => LE.le.const_st_of_nonneg
+      Ultrafilter.Series.Read.cost_nonneg.infer1 <| h L
 end
 variable [Finite K₁] (M)
 def _root_.Cone.PriceModel.tapListBody : WindowPrice.TapList K₁ →+ Cone.PriceModel.Body M K₁
     where
   toFun b := M.bodyView b.view
-  map_zero' := (by simp)
+  map_zero' := by simp
   map_add' _ _ := by simp [Cone.PriceModel.Body.view_sup]
 theorem _root_.WindowPrice.TapList.body_ask {Y} (f : K₁ → Y) h :
     M.tapListBody (f.tapListAsk h) = Cone.PriceModel.bodyTap M h.coneUp f := by
@@ -498,8 +480,7 @@ theorem _root_.WindowPrice.TapList.realizes :
     b.read L₁ A₁ |>.Realizes fun k => Cone.PriceModel.tapListBody _ b := by
   induction b using WindowPrice.TapList.induct
   simpa using Ultrafilter.Series.Read.realizes_bot
-  simp [WindowPrice.TapList.body_ask]
-  exact Plane.realizes_tap.infer2
+  simpa [WindowPrice.TapList.body_ask] using Plane.realizes_tap.infer2
   rename_i ih kh
   simp
   exact ih.sup kh
@@ -519,7 +500,7 @@ theorem _root_.FinPlace.ScaledModel.Codes.mul : L.Codes k (x * x') (y * y') :=
   ⟨h.1.mul_mem h'.1, Trans.trans (L.lab.infer1.red_mul h.1 h'.1) (h.2.congrArg₂.infer1 h'.2)⟩
 end
 theorem _root_.Cone.Env.Mux.Schedule.Run.codes_zero {k} : L.Codes k 0 0 :=
-  ⟨ZeroMemClass.zero_mem.infer1, (by simp)⟩
+  ⟨ZeroMemClass.zero_mem.infer1, by simp⟩
 variable [Fintype J] [Fintype D] (i)
 def _root_.Cone.Env.Mux.Schedule.Run.lifted k : R.Data k → L.B :=
   R.hardware k.1 |>.signal R.σ (fun j t => R.phase j t k.1) i
@@ -542,10 +523,9 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_full :
               rw [map_add, WindowPrice.TapList.read_add, WindowPrice.TapList.read_add, ←
                 sup_idem (a := Ultrafilter.Series.Read.raise ⊥ t), sup_sup_sup_comm, ih, kh]
             all_goals
-              apply Ultrafilter.Series.Read.ext; intro W x ha
-              simp [ht.sees_raise, Ultrafilter.Series.World.sees_tap,
-                Ultrafilter.Series.World.shift_at, Ultrafilter.Series.World.sees_sup,
-                Ultrafilter.Series.World.sees_bot, ha]
+              exact Ultrafilter.Series.Read.ext fun W x ha => by
+                simp [ht.sees_raise, Ultrafilter.Series.World.sees_tap,
+                Ultrafilter.Series.World.shift_at, ha]
           have hp s : (R.bare.infer1.raise (S.raiseBy T s)).Realizes _
           simpa [Cone.Env.Mux.Schedule.Run.bare, ← rr _ <| R.raise_nonneg s] using
             WindowPrice.TapList.realizes ..
@@ -581,7 +561,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_full :
           have auxLemma' k (x : 𝓞 K) :
             FinPlace.ScaledModel.Codes L k (R.σ (R.e x)) <| L.glob k x
           rw [RingHom.comp_apply.infer3.symm, R.emb]
-          use L.emb_mem .., L.red_emb ..
+          use L.emb_mem.infer3, L.red_emb.infer2
           refine Beal.eventually_tensor.mpr <| .of_forall fun m => ?_
           filter_upwards [Filter.eventually_all.mpr
               (fun x =>
@@ -605,10 +585,10 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_full :
           rw [Finset.sum_comm]
           refine
             Finset.sum_hom_rel Cone.Env.Mux.Schedule.Run.codes_zero
-              (fun a => fun _ _ =>
+              fun a _ _ =>
                 FinPlace.ScaledModel.Codes.add
-                  (Finset.sum_hom_rel Cone.Env.Mux.Schedule.Run.codes_zero fun j => fun _ _ =>
-                    FinPlace.ScaledModel.Codes.add ?_))
+                  (Finset.sum_hom_rel Cone.Env.Mux.Schedule.Run.codes_zero fun j _ _ =>
+                    FinPlace.ScaledModel.Codes.add ?_)
           change FinPlace.ScaledModel.Codes L _ (_ * R.σ (R.e _ * _)) _
           rw [map_mul, mul_assoc.infer3.symm]
           exact
@@ -617,15 +597,13 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_full :
           have :
             R.send i (R.full i) =
               (L.win (P.win i).cut.I .id 0 <| R.full i <| P.core i).read (R.mix i) := by
-            apply Ultrafilter.Series.Read.ext
-            intro W x hx
+            refine Ultrafilter.Series.Read.ext fun W x hx => ?_
             simp [Cone.Env.Mux.Schedule.Run.send, Ultrafilter.Series.World.sees_finset_sup,
               Filter.Eventually.worldSees_read <| R.mix_typed i, hx]
             have hp := (P.win i).cut.partition_parts
             have hf := R.radial_full i (P.core i)
             have : Nonempty (P.Piece i) := ⟨P.core i⟩
-            symm
-            refine ⟨fun h => fun j _ => h.mono (L.view_le_win hf), fun h => ?_⟩
+            refine .symm ⟨fun h j _ => h.mono (L.view_le_win hf), fun h => ?_⟩
             let p j : Cone.Sector.Probe L.series (P.win i).cut.I L.R :=
               L.view (P.runFocus i j) .id 0 (R.full i j)
             refine
@@ -637,7 +615,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_full :
               le_trans ?_ <|
                 LE.le.res_mono (hp.le hJ) <| Finset.le_sup' p <| Finset.mem_univ ⟨J, hJ⟩
             rw [L.win_res hf <| hp.le hJ]
-            exact L.view_res (c := P.runFocus i ⟨J, hJ⟩).ge
+            exact L.view_res.ge
           rw [this,
             Filter.Eventually.read_congr (R.mix_typed i)
               (hl.mono fun _ => fun hk => funext fun x => hk x |>.2.symm)]
@@ -656,18 +634,18 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_full :
           congr with t
           erw [mul_assoc.infer3.symm, Cone.Env.Mux.Schedule.Run.phase,
             Cone.Env.Mux.Schedule.Run.gauge,
-            mul_div_cancel₀ _ <| (L.lab k.1).lab.scl_ne_zero _])).cost,
+            mul_div_cancel₀.infer1 <| (L.lab k.1).lab.scl_ne_zero _])).cost,
     Cone.Env.Mux.Schedule.Run.raw, Ultrafilter.Asymptotic.outer_mk]
   congr
   funext k
   rw [add_assoc.infer3.symm, add_comm (Cone.PriceModel.bodyTap ..), Cone.PriceModel.bodyTap, ←
     Cone.PriceModel.Body.view_sup, sup_eq_left.mpr (R.hardware k.1).tap_zero.copy_le]
   exact
-    (((R.hardware k.1).cost_eq_power _ _) _ fun i x =>
+    ((R.hardware k.1).cost_eq_power _ _ _ fun i x =>
         by
         refine (((R.hardware k.1).av_signal_lt _ R.σ _ i zero_lt_one fun t => ?_) <| x).le
         rw [R.av, Real.exp_lt_one_iff, neg_neg_iff_pos]
-        exact div_pos (Trans.trans (hpos i) (R.ok.score_gt ..)) (L.b_pos k.1)).symm
+        exact div_pos (Trans.trans (hpos i) R.ok.score_gt.infer2) (L.b_pos k.1)).symm
 def _root_.Cone.Env.Mux.Schedule.Run.pageBill (_R : S.Run T L) :=
   ∑ s, L.U.asymptoticConst (A.drift (Real.coneUp (S.raiseBy T s)))
 end
@@ -690,13 +668,13 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.space_sub [Bose] :
     funext fun j =>
       congrArg L.U.asymptoticMk
         (funext fun b =>
-          MeasureTheory.integral_sub (((a.val.integral_ready (L.lab b.1)) (L.b b.1)) (hf j))
+          MeasureTheory.integral_sub ((a.val.integral_ready (L.lab b.1)) (L.b b.1) (hf j))
             (Cone.Sector.integral_ready _ _ _ (hg j))),
     Ultrafilter.Asymptotic.mk_sum.infer2.symm]
   congr
   funext
-  rw [← MeasureTheory.integral_finsetSum]
-  refine MeasureTheory.integral_congr_ae <| Sensor.μ_ae_pos .. |>.mono fun r hr => ?_
+  rw [MeasureTheory.integral_finsetSum.infer3.symm]
+  refine MeasureTheory.integral_congr_ae <| Sensor.μ_ae_pos.infer3 |>.mono fun r hr => ?_
   dsimp
   rw [Finset.sum_eq_single_of_mem (S.curve T i a |>.pivot r) Finset.mem_univ.infer1]
   have := hc.line_nonneg hr
@@ -711,7 +689,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_lower :
     (R.pages Bool.true).cost + R.noiseBase.cost + R.excess ≤
       (R.transcript R.full).cost := by
   have ear u {f} : _ → Real.Radial 0 (R.ear u f) :=
-    Real.Radial.radial_listen (R.level_nonneg u) <| R.ok.curve .. |>.slope _
+    Real.Radial.radial_listen (R.level_nonneg u) <| R.ok.curve.infer2 |>.slope _
   have ub : R.noises.infer1.UB R.noiseBase <| R.space R.extraMode
   apply Ultrafilter.Series.Read.ub_finset_sup
   intro u _
@@ -735,7 +713,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_lower :
     LE.le.defect_tap_right <| L.tap_le_win_zero this, aux, aux,
     Cone.Sector.Probe.defect_shift.infer3.symm]
   exact he.probeRead_ub .. |>.sup_left _
-  rw [← Cone.Env.Mux.Schedule.Run.space_sub, add_sub_assoc.infer3.symm, sub_le_iff_le_add,
+  rw [Cone.Env.Mux.Schedule.Run.space_sub.infer1.symm, add_sub_assoc.infer3.symm, sub_le_iff_le_add,
     add_assoc]
   refine
     Trans.trans (le_rfl.add_le_add ?_)
@@ -747,10 +725,10 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_lower :
     Cone.Env.Mux.Schedule.Run.space, Finset.sum_add_distrib.symm]
   gcongr with u
   rw [LE.le.cost_raise.infer1 <| R.level_nonneg u, Ultrafilter.Series.Read.cost_bot, zero_add,
-    LE.le.cost_raise _ <| R.level_nonneg u, add_comm]
+    LE.le.cost_raise.infer1 <| R.level_nonneg u, add_comm]
   apply add_le_add _ le_rfl
   have hr := ear u <| R.radial_win u
-  rw [← (Sensor.len_win _ _) hr, Cone.Env.Mux.Schedule.Run.noiseRead]
+  rw [← Sensor.len_win _ _ hr, Cone.Env.Mux.Schedule.Run.noiseRead]
   let ⟨i, j, a⟩ := u
   have hc := R.ok.curve i a
   have := hc.Q.add_pos_of_pos_of_nonneg (hc.slope j)
@@ -773,12 +751,11 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.cost_lower :
       refine
         Trans.trans (congrArg.infer1 (Ultrafilter.Asymptotic.mk_eq_zero.mpr ?_)) map_zero.infer1
       let ⟨g, hg, hbg⟩ := R.scale
-      have beq i : L.b i / g = R.b i
-      grind
+      have beq i : L.b i / g = R.b i := by grind
       refine
-        (Bose.tends_seed_loss _ _) ((L.tendsto_b.atTop_div_const hg).congr beq)
+        Bose.tends_seed_loss _ _ ((L.tendsto_b.atTop_div_const hg).congr beq)
           (this.div_pos hg) (.of_forall fun i => le_of_eq ?_)
-      rw [← beq]
+      rw [beq.infer1.symm]
       have := L.b_pos i
       field_simp : Ultrafilter.asymptoticPack L.u _ (Ultrafilter.asymptoticConst _ <| d ·) = 0),
     Cone.Sector.Probe.len_pack, Ultrafilter.Series.Read.cost_pack, map_add.infer3.symm]
@@ -797,9 +774,9 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.bracket_of_cost [Cone.Costs] : R.Bracke
   refine
     Finset.sum_eq_zero fun s _ =>
       Trans.trans (congrArg.infer1 ?_) Ultrafilter.Series.Read.cost_bot
-  simp [ite_eq_right_iff]
+  simp
   refine fun i j _ =>
-    le_bot_iff.mp fun W x hx => (R.sig_typed i).worldSees_read.mpr ⟨hx.assigns, ?_⟩
+    le_bot_iff.mp fun W x hx => (R.sig_typed i).worldSees_read.mpr <| .intro hx.assigns ?_
   simp_all [Cone.Env.Mux.Schedule.Run.sig, W.has_const]
   constructor
   all_goals rw [Ultrafilter.Asymptotic.outer_le.symm]
@@ -812,8 +789,8 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.bracket_of_cost [Cone.Costs] : R.Bracke
         rw [Ultrafilter.Asymptotic.outer_mk, Ultrafilter.Asymptotic.mk_add,
           Ultrafilter.Asymptotic.mk_add, Cone.Env.Mux.Schedule.Run.noiseBase,
           Ultrafilter.Series.Read.pi_cost, Ultrafilter.Asymptotic.mk_const, map_sum]
-        simp only [LE.le.raise_bot (R.level_nonneg _),
-          LE.le.cost_tap_drift (R.level_nonneg _), Ultrafilter.Asymptotic.mk_sum]
+        simp only [LE.le.raise_bot R.level_nonneg.infer1,
+          LE.le.cost_tap_drift R.level_nonneg.infer1, Ultrafilter.Asymptotic.mk_sum]
         rfl :
         L.u.asymptoticOuter.infer1 R.backing =
           R.pageBill + R.noiseBase.cost + R.excess)]
@@ -834,7 +811,7 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.bracket_of_cost [Cone.Costs] : R.Bracke
           LE.le.probeDefect_of_ge
             (L.win_mono this.radial_cap this.radial_full fun r _ =>
               S.curve T i a |>.cap_le_full r),
-          (Sensor.len_win _ _) this.radial_full, (Sensor.len_win _ _) this.radial_cap]
+          Sensor.len_win _ _ this.radial_full, Sensor.len_win _ _ this.radial_cap]
         apply le_of_eq
         exact
           congrArg.infer1
@@ -860,20 +837,19 @@ theorem _root_.Cone.Env.Mux.Schedule.Run.bracket_of_cost [Cone.Costs] : R.Bracke
             _
     split
     swap
-    · apply Ultrafilter.Series.Read.ub_refl _ |>.weaken
+    · apply Ultrafilter.Series.Read.ub_refl.infer1 |>.weaken
       rw [← map_zero L.U.asymptoticConst, Ultrafilter.Asymptotic.const_le]
       exact
         mul_nonneg MeasureTheory.measureReal_nonneg <|
           MeasureTheory.integral_nonneg fun _ => abs_nonneg.infer1
     refine Filter.Eventually.probeRead_ub (R.sig_typed i) .. |>.weaken ?_
-  exact L.slot_defect _ (R.ok.window ..) <| P.band .. |>.window_lid ..
-  refine LE.le.trans_eq (L.slot_defect _ (P.band .. |>.window_lid ..) (R.ok.window ..)) ?_
+  exact L.slot_defect _ R.ok.window.infer3 <| P.band.infer2 |>.window_lid ..
+  refine LE.le.trans_eq (L.slot_defect _ (P.band.infer2 |>.window_lid ..) R.ok.window.infer3) ?_
   simp [Cone.Env.Mux.Schedule.slotErr, abs_sub_comm.infer1]
 open Topology in
 theorem _root_.Cone.Env.Mux.near_bid {F} [Field F] [CharZero F] [IsAlgClosed F] [Cone.Costs]
-    (P : Cone.Env.Mux K A J ..) e v κ {h} (hh : 0 < h) δ (β : D → Fin (N + 1) → ℝ) {ε} :
-    0 < ε →
-      ∀ᶠ T in Filter.atTop,
+    (P : Cone.Env.Mux K A J ..) e v κ {h} (hh : 0 < h) δ (β : D → Fin (N + 1) → ℝ) {ε} (hε : 0
+        < ε) : ∀ᶠ T in Filter.atTop,
         ∀ live (L : FinPlace.ScaledModel v κ) b,
           (∃ g > 0, ∀ k, L.b k = g * b k) →
             ∀ a : Gauss.Arena F L.B,
@@ -882,7 +858,6 @@ theorem _root_.Cone.Env.Mux.near_bid {F} [Field F] [CharZero F] [IsAlgClosed F] 
                   Ultrafilter.Asymptotic.Near
                     (P.bid h δ β live e L a b T - P.baseline h T L b)
                     ((if live then P.cost L δ else 0) - P.correction v κ β) ε := by
-  intro hε
   let S : Cone.Env.Mux.Schedule P v κ := .mk h hh δ β
   have pc T g i a : P.curve S.h T g i a = (S.path i a).curve g T
   unfold Cone.Env.Mux.curve
@@ -903,7 +878,7 @@ theorem _root_.Cone.Env.Mux.near_bid {F} [Field F] [CharZero F] [IsAlgClosed F] 
             simp_rw [Cone.Env.Mux.Schedule.slotErr, sent]
             simpa [Nat.Trajectory.target,
               (by unfold Cone.Env.Mux.Schedule.γ Cone.Env.Mux.Schedule.η
-                  ring : S.γ .. - S.η .. = S.δ i + (P.win i).slope ..),
+                  ring : S.γ.infer2 - S.η.infer2 = S.δ i + (P.win i).slope ..),
               Cone.Env.Mux.Schedule.target, Cone.Env.Mux.Schedule.path, Cone.Env.Mux.band,
               Cone.Env.Mux.core] using
               (S.path i (P.core i)).tends_sent (S.γ i) (S.η i) .. |>.const_mul _ :
@@ -911,7 +886,7 @@ theorem _root_.Cone.Env.Mux.near_bid {F} [Field F] [CharZero F] [IsAlgClosed F] 
         (ge_mem_nhds hε.half_pos)
   have aux : ∀ᶠ T in Filter.atTop, S.OK T := by
     have hcurve (f : D → Fin _ → ℝ) :
-      ∀ᶠ T in Filter.atTop, ∀ i, ∀ a, P.curve S.h T (f i) i a |>.Valid
+      ∀ᶠ T in Filter.atTop, ∀ i a, P.curve S.h T (f i) i a |>.Valid
     simp only [pc, Filter.eventually_all]
     exact fun _ _ => Nat.Trajectory.eventually_curve.infer2
     have hw : ∀ᶠ T in Filter.atTop, ∀ l i j, Function.Window 0 <| S.depth T l i j
@@ -948,84 +923,83 @@ theorem _root_.Cone.Env.Mux.near_bid {F} [Field F] [CharZero F] [IsAlgClosed F] 
       this] with T ht hs hc hn hp hw this
     constructor <;> assumption
   have adj : Filter.Tendsto S.adjustment Filter.atTop (𝓝 (P.correction v κ S.β))
-  apply tendsto_finsetSum
-  intro i _
-  rw [Cone.Env.Mux.weight, div_mul_eq_mul_div, mul_div_assoc,
-    (P.win i).cut.partition_parts.mass, ← Finset.sum_attach,
-    (by
-      simp [Cone.Env.Mux.Schedule.γ, mul_add, Finset.sum_add_distrib, ← Finset.sum_mul,
-        Sensor.sum_prob] :
-      ∑ j, Fin.prob .. * S.β .. + (P.win i).slope .. =
-        ∑ j, Fin.prob (P.base i) j * S.γ i j),
-    Finset.sum_mul]
-  refine tendsto_finsetSum.infer1 fun a _ => Filter.Tendsto.const_mul a.val.mass ?_
-  set z := S.path i a
-  set γ := S.γ i
-  suffices he : ∫ r, z.limiting γ r ∂Profile.logHaar = _ / z.B.lo
-    by
-    erw [← he]
-    let ⟨j, hj⟩ := Finite.exists_max (|γ ·|)
-    refine
-      MeasureTheory.tendsto_integral_filter_of_dominated_convergence
-          ((Set.Ici z.B.lo).indicator (|γ j| * ·⁻¹))
-          (Filter.Eventually.of_forall fun T =>
-            ((Nat.Curve.measurable_resid _).sub
-                (Nat.Curve.measurable_resid _)).aestronglyMeasurable)
-          ?_ ?_ <|
-        by
-        filter_upwards [Profile.logHaar_ae_pos, Sensor.ae_winner.infer2] with r hr he
-        apply tendsto_const_nhds.congr'
-        rcases he with he | ⟨j, hj⟩
-        filter_upwards [z.eventually_curve γ, z.eventually_curve 0] with T h h₀
-        simp [Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full,
-          z.cap_zero γ h hr he.le, z.cap_zero 0 h₀ hr he.le]
-        exact
-          Finset.sum_eq_zero fun _ _ =>
-            Set.indicator_of_notMem
-              (fun h => he.not_ge <| Sensor.lo_base.infer2 |>.trans (Sensor.mem_region.mp h |>.1))
-              _
-        filter_upwards [z.eventually_cap γ hj, z.eventually_cap 0 hj] with T h h₀
-        rw [Nat.Trajectory.limiting, Finset.sum_eq_single_of_mem j Finset.mem_univ.infer1,
-          hj.mem.indicator_of_mem]
-        simp [Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full, h, h₀,
-          Nat.Trajectory.curve_line, div_eq_mul_inv]
-        exact fun k _ hk => Set.indicator_of_notMem (hk <| Sensor.region_unique · hj.mem) _
-    filter_upwards [z.eventually_curve γ, z.eventually_curve 0] with T h h₀
-    filter_upwards [Profile.logHaar_ae_pos] with r hr
-    by_cases hb : r ∈ Set.Ici z.B.lo
-    rw [hb.indicator_of_mem]
-    exact z.reduction_le γ hj T hr
-    simp [hb, Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full,
-      z.cap_zero γ h hr hb.lt_of_not_ge.le, z.cap_zero 0 h₀ hr hb.lt_of_not_ge.le]
+  exact tendsto_finsetSum _ fun i _ => by
+    rw [Cone.Env.Mux.weight, div_mul_eq_mul_div, mul_div_assoc,
+      (P.win i).cut.partition_parts.mass, Finset.sum_attach.infer2.symm,
+      (by
+        simp [Cone.Env.Mux.Schedule.γ, mul_add, Finset.sum_add_distrib, ← Finset.sum_mul,
+          Sensor.sum_prob] :
+        ∑ j, Fin.prob.infer2 * S.β.infer2 + (P.win i).slope .. =
+          ∑ j, Fin.prob (P.base i) j * S.γ i j),
+      Finset.sum_mul]
+    refine tendsto_finsetSum.infer1 fun a _ => Filter.Tendsto.const_mul a.val.mass ?_
+    set z := S.path i a
+    set γ := S.γ i
+    suffices he : ∫ r, z.limiting γ r ∂Profile.logHaar = _ / z.B.lo
+      by
+      erw [← he]
+      let ⟨j, hj⟩ := Finite.exists_max (|γ ·|)
+      refine
+        MeasureTheory.tendsto_integral_filter_of_dominated_convergence
+            ((Set.Ici z.B.lo).indicator (|γ j| * ·⁻¹))
+            (Filter.Eventually.of_forall fun T =>
+              (Nat.Curve.measurable_resid.infer1.sub
+                  Nat.Curve.measurable_resid.infer1).aestronglyMeasurable)
+            ?_ ?_ <|
+          by
+          filter_upwards [Profile.logHaar_ae_pos, Sensor.ae_winner.infer2] with r hr he
+          apply tendsto_const_nhds.congr'
+          rcases he with he | ⟨j, hj⟩
+          filter_upwards [z.eventually_curve γ, z.eventually_curve 0] with T h h₀
+          simp [Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full,
+            z.cap_zero γ h hr he.le, z.cap_zero 0 h₀ hr he.le]
+          exact
+            Finset.sum_eq_zero fun _ _ =>
+              Set.indicator_of_notMem
+                (fun h => he.not_ge <| Sensor.lo_base.infer2 |>.trans (Sensor.mem_region.mp h |>.1))
+                _
+          filter_upwards [z.eventually_cap γ hj, z.eventually_cap 0 hj] with T h h₀
+          rw [Nat.Trajectory.limiting, Finset.sum_eq_single_of_mem j Finset.mem_univ.infer1,
+            hj.mem.indicator_of_mem]
+          simp [Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full, h, h₀,
+            Nat.Trajectory.curve_line, div_eq_mul_inv]
+          exact fun k _ hk => Set.indicator_of_notMem (hk <| Sensor.region_unique · hj.mem) _
+      filter_upwards [z.eventually_curve γ, z.eventually_curve 0] with T h h₀
+      filter_upwards [Profile.logHaar_ae_pos] with r hr
+      by_cases hb : r ∈ Set.Ici z.B.lo
+      rw [hb.indicator_of_mem]
+      exact z.reduction_le γ hj T hr
+      simp [hb, Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full,
+        z.cap_zero γ h hr hb.lt_of_not_ge.le, z.cap_zero 0 h₀ hr hb.lt_of_not_ge.le]
+      exact
+        measurableSet_Ici.integrable_indicator_iff.mpr
+          z.B.pos.logHaar_integrableOn_Ici_inv.const_mul.infer1
+    have hm j : MeasurableSet (z.B.region j)
+    grind [Band.region, measurableSet_Ici, Band.measurableSet]
+    unfold Nat.Trajectory.limiting
+    rw [MeasureTheory.integral_finsetSum, Finset.sum_div]
+    congr with j
+    rw [MeasureTheory.integral_indicator (hm _), MeasureTheory.integral_const_mul]
+    unfold Fin.prob Band.region
+    split
+    rw [← MeasureTheory.Measure.restrict_congr_set MeasureTheory.Ioi_ae_eq_Ici,
+      LT.lt.logHaar_integral_Ioi_inv Nat.bandAt.infer2.pos, Sensor.bandAt_lo, inv_div, mul_one]
+    ring!
+    simp [Band.integral_inv, Band.width, ← Sensor.lo_succ, Sensor.bandAt_lo, pow_succ]
+    ring!
+    intro j _
     exact
-      measurableSet_Ici.integrable_indicator_iff.mpr
-        (z.B.pos.logHaar_integrableOn_Ici_inv.const_mul _)
-  have hm j : MeasurableSet (z.B.region j)
-  grind [Band.region, measurableSet_Ici, Band.measurableSet]
-  unfold Nat.Trajectory.limiting
-  rw [MeasureTheory.integral_finsetSum, Finset.sum_div]
-  congr with j
-  rw [MeasureTheory.integral_indicator (hm _), MeasureTheory.integral_const_mul]
-  unfold Fin.prob Band.region
-  split
-  rw [← MeasureTheory.Measure.restrict_congr_set MeasureTheory.Ioi_ae_eq_Ici,
-    LT.lt.logHaar_integral_Ioi_inv (Nat.bandAt ..).pos, Sensor.bandAt_lo, inv_div, mul_one]
-  ring!
-  simp [Band.integral_inv, Band.width, ← Sensor.lo_succ, Sensor.bandAt_lo, pow_succ]
-  ring!
-  intro j _
-  exact
-    (MeasureTheory.integrable_indicator_iff (hm _)).mpr
-      ((z.B.pos.logHaar_integrableOn_Ici_inv.mono_set fun _ h =>
-            Sensor.lo_base .. |>.trans (Sensor.mem_region.mp h |>.1)).const_mul
-        _)
+      (MeasureTheory.integrable_indicator_iff hm.infer1).mpr
+        ((z.B.pos.logHaar_integrableOn_Ici_inv.mono_set fun _ h =>
+              Sensor.lo_base.infer2 |>.trans (Sensor.mem_region.mp h |>.1)).const_mul
+          _)
   filter_upwards [aux, this, Metric.tendsto_nhds.mp adj _ hε.half_pos] with T hok this ha live
     L b hb a h₁ h₂
   let R : S.Run .. :=
     ⟨hok, live, b, hb, F, e, a.emb, h₁, fun k =>
-      Gauss.Arena.vars (P.Assign (b k)) a ((Real.powerPriceWt _) (L.b k)), (by solve_by_elim)⟩
+      Gauss.Arena.vars (P.Assign (b k)) a (Real.powerPriceWt _ (L.b k)), by solve_by_elim⟩
   unfold Cone.Env.Mux.bid
-  simp_rw [Gauss.Arena.Generic.bid_eq _ (h₂ _)]
+  simp_rw [Gauss.Arena.Generic.bid_eq _ h₂.infer1]
   have h := R.bracket_of_cost
   apply Ultrafilter.Asymptotic.Near.diff
   exact
@@ -1040,7 +1014,7 @@ theorem _root_.Cone.Env.Mux.near_bid {F} [Field F] [CharZero F] [IsAlgClosed F] 
       refine tendsto_finsetSum.infer1 fun i _ => tendsto_finsetSum _ fun a _ => ?_
       have h₀ := R.ok.nominal i a
       have := R.ok.curve i a
-      simp only [Cone.Env.Mux.Schedule.curve, pc] at this h₀
+      simp only [pc] at this h₀
       let ⟨j, hj⟩ := Finite.exists_max (|S.γ i ·|)
       apply
         Bose.tends_μ L.lab a.val L.tendsto_b

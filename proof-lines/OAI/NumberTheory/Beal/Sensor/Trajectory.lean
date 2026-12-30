@@ -1,7 +1,5 @@
 -- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.M86
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
 open Classical
   -- Revised for ShortFLT9, adapted from OpenAI.
@@ -66,9 +64,8 @@ def _root_.Cone.Env.Cmd.discount : A.Cmd K → ℝ
   | .tap _ => 0
   | .win w D => w.tau / D.hi
 def _root_.Cone.Env.Cmd.testRun : A.Cmd K → ℝ → A.Test K := fun c h => {(c, h)}
-abbrev _root_.Real.testTap : A.Tap K → ℝ → A.Test K := fun t => Cone.Env.Cmd.testRun <| .tap t
-abbrev _root_.Real.testWin : A.Win K → Band → ℝ → A.Test K := fun w D =>
-  Cone.Env.Cmd.testRun <| .win w D
+abbrev _root_.Real.testTap (t : A.Tap K) := Cone.Env.Cmd.testRun <| .tap t
+abbrev _root_.Real.testWin (w : A.Win K) (D : Band) := Cone.Env.Cmd.testRun <| .win w D
 def _root_.Cone.Env.Test.pull : A.Test K →+ E.Test K :=
   Multiset.mapAddMonoidHom fun ch => (ch.1.pull hf, ch.2)
 def _root_.Cone.Env.Test.scale : ℝ → A.Test K →+ A.Test K := fun g =>
@@ -97,13 +94,13 @@ section
 omit [NumberField K]
 @[elab_as_elim]
 theorem _root_.Cone.Env.Test.induct {p : _ → Prop} (t : A.Test K) (zero : p 0)
-    (run : ∀ c, ∀ h, p <| Cone.Env.Cmd.testRun c h)
-    (add : ∀ a, ∀ b, p a → p b → p (a + b)) : p t :=
+    (run : ∀ c h, p <| Cone.Env.Cmd.testRun c h)
+    (add : ∀ a b, p a → p b → p (a + b)) : p t :=
   t.induction_on zero fun _ _ => add.infer2 (run ..)
 @[elab_as_elim]
 theorem _root_.Cone.Env.Test.induct2 {p : _ → Prop} (t : A.Test K) (zero : p 0)
-    (tap : ∀ x, ∀ h, p <| Real.testTap x h) (win : ∀ x, ∀ D, ∀ h, p <| (Real.testWin x D) h)
-    (add : ∀ a, ∀ b, p a → p b → p (a + b)) : p t :=
+    (tap : ∀ x h, p <| Real.testTap x h) (win : ∀ x D h, p <| Real.testWin x D h)
+    (add : ∀ a b, p a → p b → p (a + b)) : p t :=
   t.induct zero (Cone.Env.Cmd.rec tap win) add
 theorem _root_.Cone.Env.Test.scale_run g (c : Cone.Env.Cmd K A) h :
     (Cone.Env.Cmd.testRun c h).scale g = Cone.Env.Cmd.testRun c (g * h) :=
@@ -161,9 +158,8 @@ theorem _root_.Sensor.ratio_scale d hd : Band.ratio (B₁.scale d hd) = Band.rat
 def _root_.Fin.prob B j :=
   B.ratio ^ j.val * if j = Fin.last N₁ then 1 else 1 - Band.ratio B
 variable (j₂ : Fin (N₁ + 1))
-theorem _root_.Sensor.prob_pos : 0 < j₂.prob n := by
-  apply mul_pos n.sensorRatio_pos.pow_pos.infer1
-  grind [n.ratio_lt]
+theorem _root_.Sensor.prob_pos : 0 < j₂.prob n := mul_pos n.sensorRatio_pos.pow_pos.infer1
+    <| by grind [n.ratio_lt]
 theorem _root_.Sensor.prob_zero : Fin.prob n (0 : Fin (N₁ + 2)) = 1 - n.ratio := by
   simp [Fin.prob]
 theorem _root_.Sensor.prob_succ : j₂.succ.prob n = n.ratio * j₂.prob n := by grind [Fin.prob]
@@ -195,22 +191,22 @@ def _root_.Function.sensorListen (f : FnR ℝ) r :=
 theorem _root_.Sensor.listen_eq_zero : Function.sensorListen a y f r₂ = 0 ↔ f r₂ ≤ a + y / r₂ :=
   by simp [Function.sensorListen]
 theorem _root_.Real.Radial.radial_listen :
-    0 ≤ a → 0 ≤ y → (Real.Radial 0) f → (Real.Radial 0) (f.sensorListen a y) := fun ha hd hf =>
+    0 ≤ a → 0 ≤ y → Real.Radial 0 f → Real.Radial 0 (f.sensorListen a y) := fun ha hd hf =>
   hf.of_le
     (measurable_const.max
       (hf.measurable.sub (measurable_const.add (measurable_const.div measurable_id'))))
-    (fun _ => fun _ => le_max_left ..) fun _ hr =>
-    (max_le (hf.le hr)) ((sub_le_self _) (ha.add_nonneg (hd.div_nonneg hr.le)))
+    (fun _ _ => le_max_left ..) fun _ hr =>
+    max_le (hf.le hr) (sub_le_self.infer1 (ha.add_nonneg (hd.div_nonneg hr.le)))
 theorem _root_.Real.Radial.radial_split (hf : Real.Radial 0 <| f) {p} [DecidablePred p] :
-    MeasurableSet {r | p r} → (Real.Radial 0) fun r => if p r then f r else 0 := by
-  intro hp
-  apply hf.of_le (hf.measurable.ite hp measurable_const) fun _ hr => ite_nonneg (hf.le hr) le_rfl
-  have := hf.le
-  grind
+    MeasurableSet {r | p r} → Real.Radial 0 fun r => if p r then f r else 0 := fun hp => (hf.of_le
+        (hf.measurable.ite hp measurable_const) fun _ hr => ite_nonneg
+      (hf.le hr) le_rfl) (by
+        have := hf.le
+        grind)
 theorem _root_.Nat.Curve.full_nonneg : 0 ≤ c.full d :=
   le_max_left.infer2
 theorem _root_.Nat.Curve.lid_le_line : c.lid d ≤ c.line j₁ d :=
-  Finset.inf'_le _ <| Finset.mem_univ j₁
+  Finset.inf'_le.infer1 <| Finset.mem_univ j₁
 theorem _root_.Nat.Curve.cap_le_full : c.cap d ≤ c.full d :=
   min_le_left.infer2
 theorem _root_.Nat.Curve.cap_le_line : c.cap d ≤ c.line j₁ d :=
@@ -238,7 +234,7 @@ def _root_.Nat.Curve.pivot r :=
 theorem _root_.Nat.Curve.lid_eq : c.lid d = c.line (c.pivot d) d :=
   Nat.find_spec <| c.pivot_aux d
 theorem _root_.Nat.Curve.measurable_pivot : Measurable c.pivot :=
-  (measurable_of_countable _).comp
+  measurable_of_countable.infer1.comp
     (measurable_find c.pivot_aux fun _ =>
       measurableSet_eq_fun c.measurable_lid c.measurable_line.infer1)
 def _root_.Nat.Curve.pay :=
@@ -257,8 +253,8 @@ theorem _root_.Nat.Curve.Valid.radial_cap : Real.Radial 0 <| c.cap :=
     (fun r hr => le_min c.full_nonneg.infer1 (c.le_lid (h.line_nonneg hr))) fun r _ =>
     c.cap_le_full r
 def _root_.Nat.Curve.Valid.radial_resid :=
-  h.radial_full.of_le c.measurable_resid (fun r _ => sub_nonneg.mpr (c.cap_le_full r)) fun _ =>
-    fun hr => sub_le_self _ <| h.radial_cap.le hr
+  h.radial_full.of_le c.measurable_resid (fun r _ => sub_nonneg.mpr
+      (c.cap_le_full r)) fun _ hr => sub_le_self.infer1 <| h.radial_cap.le hr
 theorem _root_.Nat.Curve.Valid.radial_pay j : Real.Radial 0 <| c.pay j :=
   h.radial_full.radial_split (measurableSet_eq_fun c.measurable_pivot measurable_const)
 theorem _root_.Nat.Curve.Valid.radial_comp j : Real.Radial 0 <| c.comp j := by
@@ -284,8 +280,7 @@ variable {r}
 section
 variable (hc : c₁.Valid) {c₁}
 include hc
-theorem _root_.Nat.Port.channel_le : 0 < r → p.channel c₁ lower j r ≤ c₁.cap r := by
-  intro hr
+theorem _root_.Nat.Port.channel_le : 0 < r → p.channel c₁ lower j r ≤ c₁.cap r := fun hr => by
   unfold Nat.Port.channel
   split
   rfl
@@ -316,16 +311,16 @@ abbrev _root_.WindowPrice.TapList X :=
   Multiset <| WindowPrice.BareTap X
 variable {K₁ Y}
 def _root_.Function.tapListAsk (f : K₁ → Y) : ℝ → WindowPrice.TapList K₁ := fun h => {.mk Y f h}
-def _root_.WindowPrice.TapList.scale : ℝ → WindowPrice.TapList K₁ →+ WindowPrice.TapList K₁ :=
-  fun g => Multiset.mapAddMonoidHom fun t => { t with h := g * t.h }
+def _root_.WindowPrice.TapList.scale (g : ℝ) : WindowPrice.TapList K₁ →+ WindowPrice.TapList K₁ :=
+    Multiset.mapAddMonoidHom fun t => { t with h := g * t.h }
 theorem _root_.WindowPrice.TapList.scale_ask g (f : K₁ → Y) h :
     (Function.tapListAsk f h).scale g = Function.tapListAsk f (g * h) :=
   rfl
 @[elab_as_elim]
 theorem _root_.WindowPrice.TapList.induct {P : _ → Prop} t (zero : P 0)
     (ask : ∀ {Y} (f : K₁ → Y) h, P (f.tapListAsk h))
-    (add : ∀ s, ∀ t, P s → P t → P (s + t)) : P t :=
-  t.induction_on zero fun _ _ => (add _ _) (ask ..)
+    (add : ∀ s t, P s → P t → P (s + t)) : P t :=
+  t.induction_on zero fun _ _ => add _ _ (ask ..)
 structure _root_.Cone.Env.Mux K [Field K] {X} (A : Cone.Env X) (J D : Type)
     (N : ℕ) where
   off : J → ℝ
@@ -336,7 +331,7 @@ structure _root_.Cone.Env.Mux K [Field K] {X} (A : Cone.Env X) (J D : Type)
   start : D → ℝ
   start_gt : ∀ i, N < start i
   page : D → N.Fin → J
-  page_off : ∀ i, ∀ j, off (page i j) = start i - j.val
+  page_off : ∀ i j, off (page i j) = start i - j.val
   top : D → N.Fin → ℝ
 variable [Field K₁] {A : Cone.Env Y} {J D} (P : A.Mux K₁ J D N₁) (i) (g d : ℝ) (hd)
 def _root_.Cone.Env.Mux.band (j : N₁.Fin) :=
@@ -370,7 +365,7 @@ def _root_.Band.sensorRate :=
 def _root_.Band.lead r :=
   B₁.sensorRate n / r - n
 theorem _root_.Band.rate_pos : 0 < B₁.sensorRate n :=
-  div_pos (Nat.bandAt ..).pos (sub_pos.mpr (Band.ratio_lt _))
+  div_pos (Nat.bandAt ..).pos (sub_pos.mpr Band.ratio_lt.infer1)
 theorem _root_.Sensor.lo_succ : (Nat.bandAt B₁ (n + 1)).lo = (n.bandAt B₁).hi := by
   grind [Sensor.bandAt_lo,
     show (n.bandAt B₁).hi = B₁.hi / B₁.ratio ^ n by simp [Nat.bandAt, div_eq_inv_mul],
@@ -388,8 +383,8 @@ theorem _root_.Sensor.lo_base : B₁.lo ≤ (Nat.bandAt B₁ n).lo := by
 theorem _root_.Sensor.lead_succ r : B₁.lead (n + 1) r - B₁.lead n r = (n.bandAt B₁).hi / r - 1 := by
   have : 0 < 1 - B₁.ratio := sub_pos.mpr Band.ratio_lt.infer1
   grind [Band.sensorRate, Sensor.lo_succ,
-    div_eq_iff (Nat.bandAt ..).hi_pos.ne' <|
-        show n.bandAt.infer1.ratio = B₁.ratio from Sensor.ratio_scale ..,
+    div_eq_iff Nat.bandAt.infer2.hi_pos.ne' <|
+        show n.bandAt.infer1.ratio = B₁.ratio from Sensor.ratio_scale.infer3,
     Band.lead]
 def _root_.Band.region :=
   if i = Fin.last N₁ then Set.Ici (i.val.bandAt B₁).lo else i.val.bandAt B₁
@@ -398,14 +393,13 @@ theorem _root_.Sensor.mem_region {j r} :
     r ∈ B₁.region j ↔ (j.val.bandAt B₁).lo ≤ r ∧ (j ≠ Fin.last N₁ → r < (j.val.bandAt B₁).hi) :=
   by by_cases j = N₁.last <;> simp_all [Band.region, Band.mem_iff]
 theorem _root_.Sensor.region_unique {j : Fin (N₁ + 1)} {k r} :
-    r ∈ B₁.region j → r ∈ B₁.region k → j = k := by
-  intro hj hk
-  wlog h : j ≤ k
-  grind
-  by_contra hne
-  have := (Sensor.mem_region.mp hj).2 (by grind)
-  rw [Sensor.lo_succ.infer2.symm] at this
-  exact not_lt_of_ge ((B₁.lo_mono (h.lt_of_le_of_ne hne)).trans (Sensor.mem_region.mp hk)) this
+    r ∈ B₁.region j → r ∈ B₁.region k → j = k := fun hj hk => by
+      wlog h : j ≤ k
+      grind
+      by_contra hne
+      have := (Sensor.mem_region.mp hj).2 (by grind)
+      rw [Sensor.lo_succ.infer2.symm] at this
+      exact not_lt_of_ge ((B₁.lo_mono (h.lt_of_le_of_ne hne)).trans (Sensor.mem_region.mp hk)) this
 variable (B₁)
 structure _root_.Band.Winner j r where
   gt : B₁.lo < r
@@ -428,15 +422,14 @@ theorem _root_.Sensor.ae_winner :
   rename_i j
   simpa [Sensor.lo_succ, div_le_one <| B₁.pos.trans hr, Sensor.lead_succ] using
     sub_nonpos.mpr <| hj j.castSucc
-  intro h
-  rw [← Sensor.lo_succ]
-  apply lt_of_le_of_ne.infer1 (he _)
+  refine fun h => Sensor.lo_succ.infer2.symm ▸ ?_
+  apply lt_of_le_of_ne.infer1 he.infer1
   simpa [Sensor.lo_succ, one_le_div <| B₁.pos.trans hr, Sensor.lead_succ] using
     sub_nonneg.mpr <| hj (j.castPred h).succ
   obtain ⟨j, hj⟩ := Finite.exists_min fun j : this => Band.lead ..
   have := auxLemma hj
-  refine .inr ⟨j, hr, this, (fun hk => ?_)⟩
-  exact lt_of_not_ge fun h => hk <| Sensor.region_unique (by grind) this
+  exact .inr ⟨j, hr, this, fun hk => lt_of_not_ge fun h => hk <| Sensor.region_unique
+      (by grind) this⟩
 structure _root_.Nat.Trajectory (N : ℕ) where
   B : Band
   h : ℝ
@@ -447,12 +440,11 @@ structure _root_.Nat.Trajectory (N : ℕ) where
   last : top N.last = 0
 variable (z : Nat.Trajectory N₁) (γ : Fin (N₁ + 1) → ℝ) (σ : FnR N₁.Fin) {K a}
 def _root_.Nat.Trajectory.curve : ℝ → N₁.Curve := fun T =>
-  ⟨z.h * T ^ 2, z.h * T ^ 2 * z.B.lo, fun j => (z.off - j.val) * (z.h * T) + z.top j,
-    fun j => z.B.sensorRate j.val * (z.h * T) + γ j⟩
-def _root_.Nat.Trajectory.port (d : ℝ) (σ : FnR N₁.Fin) (T : ℝ) : N₁.Port
-    where
-  level j := (d - j.val) * (z.h * T)
-  slope j := z.B.sensorRate j.val * (z.h * T) + σ j
+  .mk (z.h * T ^ 2) (z.h * T ^ 2 * z.B.lo) (fun j => (z.off - j.val) * (z.h * T) + z.top j)
+    fun j => z.B.sensorRate j.val * (z.h * T) + γ j
+def _root_.Nat.Trajectory.port : ℝ → FnR N₁.Fin → ℝ → N₁.Port :=
+  fun d σ T => ⟨fun j => (d - j.val) * (z.h * T),
+      fun j => z.B.sensorRate j.val * (z.h * T) + σ j⟩
 theorem _root_.Nat.Trajectory.eventually_step (ha : 0 < a) b :
     ∀ᶠ T in Filter.atTop, b ≤ a * (z.h * T) :=
   Filter.tendsto_id.const_mul_atTop z.pos |>.const_mul_atTop ha <| Filter.eventually_ge_atTop b
@@ -468,7 +460,7 @@ theorem _root_.Nat.Trajectory.eventually_curve : ∀ᶠ T in Filter.atTop, (z.cu
       neg_le_iff_add_nonneg.mp <| hs i⟩
   cases j using Fin.lastCases
   exact add_nonneg (mul_nonneg (sub_nonneg.mpr z.large) (z.pos.le.mul_nonneg h.le)) z.last.ge
-  exact neg_le_iff_add_nonneg.mp (hl _)
+  exact neg_le_iff_add_nonneg.mp hl.infer1
 theorem _root_.Nat.Trajectory.eventually_port (hd : z.off ≤ a) σ :
     ∀ᶠ T in Filter.atTop, z.port a σ T |>.Valid := by
   filter_upwards [Filter.eventually_ge_atTop 0,
@@ -491,29 +483,25 @@ theorem _root_.Nat.Trajectory.full T r :
   grind [Nat.Trajectory.curve, Nat.Curve.full]
 theorem _root_.Nat.Trajectory.cap_zero {T} :
     (z.curve γ T).Valid → 0 < K → K ≤ z.B.lo → (z.curve γ T).cap K = 0 := by
-  intro hc hr hb
-  refine Nat.Curve.cap_le_full.infer2 |>.trans ?_ |>.antisymm <| hc.radial_cap.le hr
+  refine fun hc hr hb => Nat.Curve.cap_le_full.infer2.trans ?_ |>.antisymm <| hc.radial_cap.le hr
   rw [Nat.Trajectory.full]
   exact
     le_rfl.max_le
       (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr ((one_le_div hr).mpr hb))
         (z.pos.le.mul_nonneg (sq_nonneg T)))
-theorem _root_.Nat.Trajectory.eventually_cap {j} :
-    z.B.Winner j K →
-      ∀ᶠ T in Filter.atTop, (z.curve γ T).cap K = (z.curve γ T).line j K := by
-  intro hj
+theorem _root_.Nat.Trajectory.eventually_cap {j} (hj : z.B.Winner j K) : ∀ᶠ T in Filter.atTop,
+    (z.curve γ T).cap K = (z.curve γ T).line j K := by
   have hl :
-    ∀ᶠ T in Filter.atTop, ∀ k, ((z.curve γ) T).line j K ≤ ((z.curve γ) T).line k K
-  apply Filter.eventually_all.mpr
-  intro k
-  by_cases hk : k = j
-  simp_all
-  simp_rw [Nat.Trajectory.curve_line]
-  filter_upwards [z.eventually_step (sub_pos.mpr (hj.lt hk)) <|
-      z.top j + γ j / K - (z.top k + γ k / K)] with
-    T h
-  linarith
-  have : ∀ᶠ T in Filter.atTop, ((z.curve γ) T).line j K ≤ ((z.curve γ) T).full K
+    ∀ᶠ T in Filter.atTop, ∀ k, (z.curve γ T).line j K ≤ (z.curve γ T).line k K
+  exact Filter.eventually_all.mpr fun k => by
+    by_cases hk : k = j
+    simp_all
+    simp_rw [Nat.Trajectory.curve_line]
+    filter_upwards [z.eventually_step (sub_pos.mpr (hj.lt hk)) <|
+        z.top j + γ j / K - (z.top k + γ k / K)] with
+      T h
+    linarith
+  have : ∀ᶠ T in Filter.atTop, (z.curve γ T).line j K ≤ (z.curve γ T).full K
   have := sub_pos.mpr <| (div_lt_one (z.B.pos.trans hj.gt)).mpr hj.gt
   filter_upwards [(Filter.tendsto_atTop_add_const_right.infer1 (-(z.off + z.B.lead j.val K)) <|
             Filter.tendsto_id.const_mul_atTop this).atTop_mul_atTop₀
@@ -523,7 +511,7 @@ theorem _root_.Nat.Trajectory.eventually_cap {j} :
   simp [Nat.Trajectory.curve_line, Nat.Trajectory.full] at *
   grind
   filter_upwards [hl, this] with T hl this
-  exact le_antisymm Nat.Curve.cap_le_line.infer3 (this.le_min ((Nat.Curve.le_lid _) hl))
+  exact le_antisymm Nat.Curve.cap_le_line.infer3 (this.le_min (Nat.Curve.le_lid _ hl))
 variable (lower j)
 abbrev _root_.Nat.Trajectory.sent T :=
   z.port z.off σ T |>.depth (z.curve γ T) lower j
@@ -537,8 +525,8 @@ theorem _root_.Nat.Trajectory.eventually_bounded :
   let := Set.Icc z.B.lo (2 * (j.val.bandAt z.B).hi)
   refine
     ⟨_,
-      ((z.B.pos.isBand_Icc.infer1 : this.IsBand) |>.window_rise 0 <|
-        z.top j.castSucc + |γ j.castSucc - σ j| / z.B.lo),
+      (z.B.pos.isBand_Icc.infer1 : this.IsBand) |>.window_rise 0 <|
+        z.top j.castSucc + |γ j.castSucc - σ j| / z.B.lo,
       ?_⟩
   filter_upwards [z.eventually_curve γ, z.eventually_port le_rfl σ, Filter.eventually_ge_atTop 0,
     z.eventually_step one_pos.half_pos <| z.top j.succ + |γ j.succ - σ j| / z.B.lo] with T hc hp
@@ -549,10 +537,10 @@ theorem _root_.Nat.Trajectory.eventually_bounded :
   intro r hr
   by_cases h : r ∈ this
   refine
-    (Real.rise_of_mem _ _) h ▸
+    Real.rise_of_mem _ _ h ▸
       max_le_max_left _
         ((sub_le_sub_right
-              (Trans.trans ((z.port ..).channel_le lower j hc hr)
+              (Trans.trans (z.port.infer3.channel_le lower j hc hr)
                 ((z.curve ..).cap_le_line r j.castSucc))
               (z.port.infer3.line j r)).trans
           ?_)
@@ -560,7 +548,7 @@ theorem _root_.Nat.Trajectory.eventually_bounded :
     add_sub_add_left_eq_sub, add_sub_assoc, sub_div.infer3.symm]
   exact le_rfl.add_le_add (z.B.pos.div_le_div₀ abs_nonneg.infer1 le_abs_self.infer1 h.1)
   rw [Real.rise_of_notMem.infer2 h]
-  refine le_of_eq <| (Nat.Port.depth_zero.infer1 _ _) hc hr ?_
+  refine le_of_eq <| Nat.Port.depth_zero.infer1 _ _ hc hr ?_
   rcases le_total r z.B.lo with hb | hb
   exact Trans.trans (z.cap_zero.infer1 hc hr hb) (hp.line_nonneg j hr)
   have hlead : z.B.lead j.succ.val r - z.B.lead j.val r ≤ -1 / 2 := by
@@ -601,28 +589,27 @@ theorem _root_.Nat.Trajectory.tends_sent :
       Filter.eventually_all.mpr fun hi : Fin.castSucc i ≠ k =>
         z.eventually_step (sub_pos.mpr (hk.lt hi)) <| z.top k + γ k / r - σ i / r] with
     T hc he hs
-  have : ∀ i, i.castSucc ≠ k → ((z.curve γ) T).cap r ≤ (z.port z.off σ T).line i r
+  have : ∀ i, i.castSucc ≠ k → (z.curve γ T).cap r ≤ (z.port z.off σ T).line i r
   intro i hi
   rw [he, Nat.Trajectory.curve_line, Nat.Trajectory.port_line]
   grind
   by_cases e : j.castSucc = k
   subst k
-  rw [(Band.lid_of_mem _ _) _ _ <| by simpa [Band.region] using hk.mem]
+  rw [Band.lid_of_mem _ _ _ _ <| by simpa [Band.region] using hk.mem]
   show Max.max 0 (_ - (z.port ..).line ..) = _
-  rw [Nat.Port.channel, if_pos (fun _ => (by simp_all)), he, Nat.Trajectory.curve_line,
+  rw [Nat.Port.channel, if_pos fun _ => by simp_all, he, Nat.Trajectory.curve_line,
     Nat.Trajectory.port_line, Fin.val_castSucc, add_sub_add_left_eq_sub, add_sub_assoc, sub_div]
-  rw [(Nat.Port.depth_zero.infer1 _ _) hc hr <| this j e, Band.lid_of_notMem]
+  rw [Nat.Port.depth_zero.infer1 _ _ hc hr <| this j e, Band.lid_of_notMem]
   exact fun hj => e <| Sensor.region_unique (by simpa [Band.region]) hk.mem
 def _root_.Nat.Trajectory.reduction :=
   (z.curve 0 lower).resid j - (z.curve γ lower).resid j
 theorem _root_.Nat.Trajectory.reduction_le (hK : ∀ j, |γ j| ≤ K) T {r} :
-    0 < r → |z.reduction γ T r| ≤ K / r := by
-  intro hr
-  simp [Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full, Nat.Curve.cap]
-  have h j : |(z.curve γ T).line j r - (z.curve 0 T).line j r| ≤ _
-  simpa [Nat.Trajectory.curve_line, abs_div, hr.abs_of_pos] using
-    div_le_div_of_nonneg_right hK.infer1 hr.le
-  grind [Nat.Curve.lid_eq, Nat.Curve.lid_le_line]
+    0 < r → |z.reduction γ T r| ≤ K / r := fun hr => by
+      simp [Nat.Trajectory.reduction, Nat.Curve.resid, Nat.Trajectory.full, Nat.Curve.cap]
+      have h j : |(z.curve γ T).line j r - (z.curve 0 T).line j r| ≤ _
+      simpa [Nat.Trajectory.curve_line, abs_div, hr.abs_of_pos] using
+        div_le_div_of_nonneg_right hK.infer1 hr.le
+      grind [Nat.Curve.lid_eq, Nat.Curve.lid_le_line]
 def _root_.Nat.Trajectory.limiting :=
   ∑ j,
     (z.B.region j).indicator (γ j * ·⁻¹)
@@ -634,6 +621,6 @@ def _root_.Cone.Env.Mux.fee [Finite J] [Fintype D₁] :=
 def _root_.Cone.Env.Mux.discount κ i :=
   -κ * (P₁.win i).tau
 def _root_.Cone.Env.Mux.Covered (V : Finset <| FinPlace Y) :=
-  ∀ i, ∀ v, v ∉ V → v.abv (P₁.win i).d = 1
+  ∀ i v, v ∉ V → v.abv (P₁.win i).d = 1
 def _root_.Cone.Env.Mux.weight_pos i : 0 < P₁.weight i :=
   div_pos (P₁.win i).cut.I.mass_pos (P₁.base i).pos

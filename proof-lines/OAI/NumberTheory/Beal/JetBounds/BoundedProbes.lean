@@ -1,7 +1,5 @@
 -- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.NumberTheory.Beal.Profile.RasterDensity
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
   -- Revised for ShortFLT9, adapted from OpenAI.
 variable {ι u} {L : Ultrafilter.Series u} {I} {X Y : TyOn ι} [Finite.Each X]
@@ -12,16 +10,15 @@ theorem _root_.LE.le.pull_push_of_kernel :
       a.probeTap ≤ P₁ →
         (∀ (W : L.World) x,
             W.Has (a.probeTap : Cone.Sector.Probe L I X) x →
-              (∀ i, ∀ w, f i (x i w) = 0) → W.Has P₁ x) →
-          (P₁.push f).pull a f = P₁ := by
-  intro hf hp hk
-  refine le_antisymm ((hp.pull_le_iff_le_push hf).mpr le_rfl) fun W x hx => ?_
-  let ⟨ht, hy⟩ := Ultrafilter.Series.World.has_pull.mp hx
-  let ⟨y, hy, he⟩ := Ultrafilter.Series.World.has_push hf hy
-  simpa using
-    (hk.infer2 (ht.sub (hy.mono hp)) fun j ω => by
-          simpa [sub_eq_zero] using he.symm.congrFun j ω).add
-      hy
+              (∀ i w, f i (x i w) = 0) → W.Has P₁ x) →
+          (P₁.push f).pull a f = P₁ := fun hf hp hk => le_antisymm
+              ((hp.pull_le_iff_le_push hf).mpr le_rfl) fun W x hx => by
+              let ⟨ht, hy⟩ := Ultrafilter.Series.World.has_pull.mp hx
+              let ⟨y, hy, he⟩ := Ultrafilter.Series.World.has_push hf hy
+              simpa using
+                (hk.infer2 (ht.sub (hy.mono hp)) fun j ω => by
+                      simpa [sub_eq_zero] using he.symm.congrFun j ω).add
+                  hy
 @[ext]
 structure _root_.Ultrafilter.Series.BProbe {ι u} L I (X : TyOn ι) [Finite.Each X]
     [AddCommGroup.Each X] where
@@ -38,13 +35,13 @@ theorem _root_.Ultrafilter.Series.BProbe.raw_le : P.raw ≤ Q.raw ↔ P ≤ Q :=
   .rfl
 theorem _root_.Ultrafilter.Series.BProbe.raw_mono :
     Monotone (Ultrafilter.Series.BProbe.raw : L.BProbe I X → _) :=
-  (by solve_by_elim)
+  by solve_by_elim
 theorem _root_.Ultrafilter.Series.BProbe.le_iff :
     P ≤ Q ↔ ∀ (W : L.World) x, W.Has Q.raw x → W.Has P.raw x :=
   Iff.rfl
 instance : OrderBot (L.BProbe I X)
     where
-  bot := ⟨_, le_rfl, ⟨0, (by simp)⟩⟩
+  bot := .mk _ le_rfl ⟨0, by simp⟩
   bot_le := Ultrafilter.Series.BProbe.floor
 theorem _root_.Ultrafilter.Series.BProbe.raw_bot :
     (⊥ : Ultrafilter.Series.BProbe L I X).raw = Plane.probeTap 0 :=
@@ -52,8 +49,7 @@ theorem _root_.Ultrafilter.Series.BProbe.raw_bot :
 theorem _root_.LE.le.bd_of_le : a ≤ P.raw → ∃ r, a.len ≤ u.asymptoticConst r := fun h =>
   let .intro r hr := P.bd
   ⟨r, h.len_mono.trans hr⟩
-instance : Min (L.BProbe I X) where
-  min P Q := ⟨_, P.floor.le_inf Q.floor, inf_le_left.bd_of_le⟩
+instance : Min (L.BProbe I X) := ⟨fun P Q => .mk _ (P.floor.le_inf Q.floor) inf_le_left.bd_of_le⟩
 variable (P)
 theorem _root_.Ultrafilter.Series.BProbe.len_nonneg : 0 ≤ P.raw.len := by
   simpa using P.floor.len_mono
@@ -64,10 +60,10 @@ instance : Max (L.BProbe I X) where
       let ⟨a, ha⟩ := P.bd
       let ⟨b, hb⟩ := Q.bd
       use a + b
-      apply (le_add_of_nonneg_right (Ultrafilter.Series.BProbe.len_nonneg (P ⊓ Q))).trans
-      exact Trans.trans Cone.Sector.Probe.len_sup_add_len_inf.infer2 (ha.add_le_add hb)⟩
+      exact (le_add_of_nonneg_right (Ultrafilter.Series.BProbe.len_nonneg (P ⊓ Q))).trans
+          <| Trans.trans Cone.Sector.Probe.len_sup_add_len_inf.infer2 (ha.add_le_add hb)⟩
 instance : Lattice (L.BProbe I X) :=
-  ((Eq.raw_injective.lattice _) Ultrafilter.Series.BProbe.raw_le .rfl) (fun _ _ => rfl) fun _ _ =>
+  (Eq.raw_injective.lattice _) Ultrafilter.Series.BProbe.raw_le .rfl (fun _ _ => rfl) fun _ _ =>
     rfl
 variable {κ : Type*} {s : Finset κ} (u₁ : Ultrafilter ι) (Q)
 theorem _root_.Ultrafilter.Series.BProbe.raw_sup : (P ⊔ Q).raw = P.raw ⊔ Q.raw :=
@@ -102,24 +98,20 @@ theorem _root_.Ultrafilter.Series.BProbe.cap_bot :
     ((⊥ : Ultrafilter.Series.BProbe L I X) |>.cap) = 0 := by
   simp [Ultrafilter.Series.BProbe.cap]
 variable {P Q}
-theorem _root_.LE.le.cap_mono : P ≤ Q → P.cap ≤ Q.cap := by
-  intro h
-  rw [← Ultrafilter.Series.BProbe.scale_le, Ultrafilter.Series.BProbe.scale_cap,
+theorem _root_.LE.le.cap_mono : P ≤ Q → P.cap ≤ Q.cap := fun h => by
+  rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, Ultrafilter.Series.BProbe.scale_cap,
     Ultrafilter.Series.BProbe.scale_cap]
   exact h.len_mono
 variable (P Q)
 theorem _root_.Ultrafilter.Series.BProbe.cap_nonneg : 0 ≤ P.cap :=
   Ultrafilter.Series.BProbe.cap_bot (X := X) ▸ bot_le.cap_mono
 variable {P Q}
-theorem _root_.LE.le.eq_of_cap_le : P ≤ Q → Q.cap ≤ P.cap → P = Q := by
-  intro h hc
-  rw [← Ultrafilter.Series.BProbe.scale_le, Ultrafilter.Series.BProbe.scale_cap,
+def _root_.LE.le.eq_of_cap_le (h : P ≤ Q) (hc : Q.cap ≤ P.cap) := by
+  rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, Ultrafilter.Series.BProbe.scale_cap,
     Ultrafilter.Series.BProbe.scale_cap] at hc
   exact Eq.raw_injective (h.eq_of_len_le hc)
-theorem _root_.Ultrafilter.Series.BProbe.cap_le_zero : P.cap ≤ 0 ↔ P = ⊥ := by
-  constructor
-  exact fun h => (bot_le.eq_of_cap_le (by simpa)).symm
-  simp_all
+theorem _root_.Ultrafilter.Series.BProbe.cap_le_zero : P.cap ≤ 0 ↔ P = ⊥ := ⟨fun h =>
+    (bot_le.eq_of_cap_le (by simpa)).symm, by simp_all⟩
 @[simp]
 theorem _root_.Ultrafilter.Series.BProbe.cap_eq_zero : P.cap = 0 ↔ P = ⊥ := by
   rw [Ultrafilter.Series.BProbe.cap_le_zero.symm, le_antisymm_iff, and_iff_left P.cap_nonneg]
@@ -135,24 +127,23 @@ theorem _root_.LE.le.bProbeDefect_of_ge : Q ≤ P → P.defect Q = P.cap - Q.cap
 variable (P Q)
 theorem _root_.Ultrafilter.Series.BProbe.defect_inf :
     P.defect Q = P.cap - (P ⊓ Q).cap := by
-  rw [Ultrafilter.Series.BProbe.defect, sub_eq_sub_iff_add_eq_add]
-  apply u.scale_inj I
-  simp [Cone.Sector.Probe.len_sup_add_len_inf]
+  simpa [Ultrafilter.Series.BProbe.defect, sub_eq_sub_iff_add_eq_add] using u.scale_inj I
+      <| by simp [Cone.Sector.Probe.len_sup_add_len_inf]
 @[simp]
 theorem _root_.Ultrafilter.Series.BProbe.defect_bot : P.defect ⊥ = P.cap := by
   simp [Ultrafilter.Series.BProbe.defect]
 theorem _root_.Ultrafilter.Series.BProbe.defect_triangle R :
     P.defect R ≤ P.defect Q + Q.defect R := by
-  rw [← Ultrafilter.Series.BProbe.scale_le, map_add, Ultrafilter.Series.BProbe.scale_defect,
+  rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, map_add,
+      Ultrafilter.Series.BProbe.scale_defect,
     Ultrafilter.Series.BProbe.scale_defect, Ultrafilter.Series.BProbe.scale_defect]
   grind [Cone.Sector.Probe.defect_triangle]
 variable {P Q}
 theorem _root_.LE.le.bProbeDefect_mono {P' Q'} :
-    P ≤ P' → Q' ≤ Q → P.defect Q ≤ P'.defect Q' := by
-  intro hp hq
-  rw [← Ultrafilter.Series.BProbe.scale_le, Ultrafilter.Series.BProbe.scale_defect,
-    Ultrafilter.Series.BProbe.scale_defect]
-  exact hp.probeDefect_mono hq
+    P ≤ P' → Q' ≤ Q → P.defect Q ≤ P'.defect Q' := fun hp hq => by
+      rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, Ultrafilter.Series.BProbe.scale_defect,
+        Ultrafilter.Series.BProbe.scale_defect]
+      exact hp.probeDefect_mono hq
 theorem _root_.Finset.defect_finset_sup s (p : κ → L.BProbe I X) q :
     (s.sup p).defect (s.sup q) ≤ ∑ i ∈ s, (p i).defect (q i) := by
   classical
@@ -160,7 +151,7 @@ theorem _root_.Finset.defect_finset_sup s (p : κ → L.BProbe I X) q :
   simp
   rename_i hi ih
   have h {A B C : L.BProbe I X} : (A ⊔ C).defect (B ⊔ C) ≤ A.defect B
-  rw [← Ultrafilter.Series.BProbe.scale_le, Ultrafilter.Series.BProbe.scale_defect,
+  rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, Ultrafilter.Series.BProbe.scale_defect,
     Ultrafilter.Series.BProbe.scale_defect]
   apply Cone.Sector.Probe.defect_sup_right
   simp [hi.sum_insert]
@@ -195,7 +186,7 @@ theorem _root_.Ultrafilter.Series.BProbe.pull_finset_sup (s : Finset κ)
 variable (F G)
 theorem _root_.Ultrafilter.Series.BProbe.defect_pull_le :
     (F.pull f).defect (G.pull f) ≤ F.defect G := by
-  rw [← Ultrafilter.Series.BProbe.scale_le, Ultrafilter.Series.BProbe.scale_defect,
+  rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, Ultrafilter.Series.BProbe.scale_defect,
     Ultrafilter.Series.BProbe.scale_defect]
   apply Cone.Sector.Probe.defect_pull_le
 theorem _root_.Ultrafilter.Series.BProbe.cap_pull_le : (F.pull f).cap ≤ F.cap := by
@@ -207,20 +198,15 @@ theorem _root_.Ultrafilter.Series.BProbe.cap_pull (hf : ∀ᶠ i in u, Function.
   simpa using F.floor.cap_pull_of_surjective f F.raw hf
 variable {W : L.World} {x F G} (f₁ : ∀ i, X i →+ Y i)
 theorem _root_.Ultrafilter.Series.BProbe.pull_inj
-    (hf : ∀ᶠ i in u, Function.Surjective <| f₁ i) : F.pull f₁ = G.pull f₁ → F = G := by
-  intro h
-  apply LE.le.eq_of_cap_le
-  apply sup_eq_right.mp
-  symm
-  apply le_sup_right.eq_of_cap_le
-  simp [← Ultrafilter.Series.BProbe.cap_pull.infer2 hf, Ultrafilter.Series.BProbe.pull_sup, h]
-  grind [F.cap_pull, G.cap_pull f₁ hf]
+    (hf : ∀ᶠ i in u, Function.Surjective <| f₁ i) : F.pull f₁ = G.pull f₁ → F = G :=
+        fun h => LE.le.eq_of_cap_le (sup_eq_right.mp <| .symm <| le_sup_right.eq_of_cap_le (by simp
+        [← Ultrafilter.Series.BProbe.cap_pull.infer2 hf, Ultrafilter.Series.BProbe.pull_sup, h]))
+            (by grind [F.cap_pull, G.cap_pull f₁ hf])
 theorem _root_.Ultrafilter.Series.BProbe.pull_loss_mono :
-    F ≤ G → F.cap - (F.pull f₁).cap ≤ G.cap - (G.pull f₁).cap := by
-  intro h
-  grind [h.bProbeDefect_of_ge ▸
-        LE.le.bProbeDefect_of_ge (h.bProbePull_mono f₁) ▸
-          Ultrafilter.Series.BProbe.defect_pull_le.infer3]
+    F ≤ G → F.cap - (F.pull f₁).cap ≤ G.cap - (G.pull f₁).cap := fun h => by
+      grind [h.bProbeDefect_of_ge ▸
+      LE.le.bProbeDefect_of_ge (h.bProbePull_mono f₁) ▸
+        Ultrafilter.Series.BProbe.defect_pull_le.infer3]
 section
 variable {f₁}
 theorem _root_.Ultrafilter.Series.BProbe.has_pull :
@@ -238,7 +224,7 @@ theorem _root_.Ultrafilter.Series.BProbe.cap_tuple [Fintype a] (Q : a → L.BPro
         Finset.univ.defect_finset_sup
           (fun i => (Q i).pull fun j => Pi.evalAddMonoidHom.infer1 i) fun _ => ⊥
   exact Finset.sum_le_sum fun _ _ => Ultrafilter.Series.BProbe.cap_pull_le.infer2
-  rw [← Ultrafilter.Series.BProbe.scale_le .., map_sum, Ultrafilter.Series.BProbe.scale_cap]
+  rw [Ultrafilter.Series.BProbe.scale_le.infer2.symm, map_sum, Ultrafilter.Series.BProbe.scale_cap]
   simp_rw [Ultrafilter.Series.BProbe.scale_cap]
   let p j := (Q j).raw
   rw [←
@@ -250,34 +236,33 @@ theorem _root_.Ultrafilter.Series.BProbe.cap_tuple [Fintype a] (Q : a → L.BPro
         Cone.Sector.Probe.pi, q]
       simp_rw [this.symm, Cone.Sector.Probe.len_mk, Cone.Sector.Probe.len_def]
       unfold Ultrafilter.Series.Raw.len
-      rw [(⟨.of_forall fun i => fun _ => fun _ _ =>
+      rw [((.mk (.of_forall fun i _ _ _ =>
                 by
                 constructor
                 intro h j
                 simp_all
                 tauto
-                exact fun h => ⟨fun k => funext fun j => h j |>.1 k, (h · |>.2)⟩,
-              .of_forall fun i => by
+                exact fun h => ⟨fun k => funext fun j => h j |>.1 k, (h · |>.2)⟩)
+              <| .of_forall fun i => by
                 simp
-                rfl⟩ :
+                rfl) :
             (Ultrafilter.Series.Ctx.pi fun j => (q j).port I).Iso _ fun _ =>
-              Equiv.arrowProdEquivProdArrow .. |>.symm).price,
+              Equiv.arrowProdEquivProdArrow.infer3 |>.symm).price,
         Ultrafilter.Series.Ctx.price_pi, Ultrafilter.Series.Raw.seed_price_pi,
         Finset.sum_sub_distrib] :
       (Cone.Sector.Probe.pi p).len = ∑ j, (p j).len)]
-  apply LE.le.len_mono
-  refine Iff.rfl.mpr fun W x hx => ?_
-  suffices ∀ i, W.Has (p i) fun j w => x j w i
-    by
-    simp [Cone.Sector.Probe.pi, Ultrafilter.Series.World.has_mk,
-      Ultrafilter.Series.World.known_pi, Ultrafilter.Series.World.supplies_pi]
-    simp_all [Ultrafilter.Series.World.has_iff, forall_and]
-  intro
-  exact
-    (Ultrafilter.Series.BProbe.has_pull.mp
-        (hx.mono
-          (Ultrafilter.Series.BProbe.raw_mono
-            (Finset.le_sup (f := fun i => (Q i).pull _) (by simp))))).2
+  exact LE.le.len_mono <| Iff.rfl.mpr fun W x hx => by
+    suffices ∀ i, W.Has (p i) fun j w => x j w i
+      by
+      simp [Cone.Sector.Probe.pi, Ultrafilter.Series.World.has_mk,
+        Ultrafilter.Series.World.known_pi, Ultrafilter.Series.World.supplies_pi]
+      simp_all [Ultrafilter.Series.World.has_iff]
+    intro
+    exact
+      (Ultrafilter.Series.BProbe.has_pull.mp
+          (hx.mono
+            (Ultrafilter.Series.BProbe.raw_mono
+              (Finset.le_sup (f := fun i => (Q i).pull _) (by simp))))).2
 def _root_.Ultrafilter.Series.BProbe.eq_semantic (h : ∀ (W : L.World) x, _ → (_ ↔ _)) :=
   le_antisymm
     (Ultrafilter.Series.BProbe.le_iff.mpr fun W x hx => h W x (hx.mono Q.floor) |>.mpr hx)
@@ -290,36 +275,30 @@ theorem _root_.Ultrafilter.Series.World.Has.tap_map
 variable (P)
 theorem _root_.Ultrafilter.Series.BProbe.pull_pull [Finite.Each a] [AddCommGroup.Each a]
     (F : L.BProbe I a) f (g : ∀ i, X i →+ Y i) :
-    (F.pull f).pull g = F.pull fun i => (f i).comp (g i) := by
-  apply Ultrafilter.Series.BProbe.eq_semantic
-  intro W x hx
-  simp [Ultrafilter.Series.BProbe.has_pull, hx.tap_map]
+    (F.pull f).pull g = F.pull fun i => (f i).comp (g i) :=
+        Ultrafilter.Series.BProbe.eq_semantic fun W x hx => by simp
+        [Ultrafilter.Series.BProbe.has_pull, hx.tap_map]
 variable {g} (F)
 theorem _root_.Ultrafilter.Series.BProbe.pull_congr (h : ∀ᶠ i in u, ∀ x, f₁ i x = g i x) :
-    F.pull f₁ = F.pull g := by
-  apply Ultrafilter.Series.BProbe.eq_semantic
-  intro W x hx
-  simp [Ultrafilter.Series.BProbe.has_pull, hx]
-  constructor <;> intro a <;> exact a.congr (h.mono (by grind))
+    F.pull f₁ = F.pull g := Ultrafilter.Series.BProbe.eq_semantic fun W x hx => by
+      simp [Ultrafilter.Series.BProbe.has_pull, hx]
+      constructor <;> intro a <;> exact a.congr (h.mono (by grind))
 theorem _root_.Ultrafilter.Series.BProbe.pull_zero : F.pull (0 : ∀ i, X i →+ _) = ⊥ :=
   le_bot_iff.mp fun _ _ hx =>
-    Ultrafilter.Series.BProbe.has_pull.mpr ⟨hx, Ultrafilter.Series.World.has_zero⟩
+    Ultrafilter.Series.BProbe.has_pull.mpr <| .intro hx Ultrafilter.Series.World.has_zero
 variable (f₁ g)
 theorem _root_.Ultrafilter.Series.BProbe.pull_add_le :
-    F.pull (f₁ + g) ≤ F.pull f₁ ⊔ F.pull g := by
-  intro W x hx
-  simp [Ultrafilter.Series.BProbe.has_pull] at hx
-  exact Ultrafilter.Series.BProbe.has_pull.mpr ⟨hx.1.1, hx.1.2.add hx.2.2⟩
+    F.pull (f₁ + g) ≤ F.pull f₁ ⊔ F.pull g := fun W x hx => by
+      simp [Ultrafilter.Series.BProbe.has_pull] at hx
+      exact Ultrafilter.Series.BProbe.has_pull.mpr ⟨hx.1.1, hx.1.2.add hx.2.2⟩
 def _root_.Ultrafilter.Series.BProbe.Ceil t :=
   P.raw ≤ Plane.probeTap (Real.coneUp t)
 end
 variable {t A} [Finite A] [AddCommGroup A] (P₂ : L.BProbe I X)
 theorem _root_.Ultrafilter.Series.BProbe.Ceil.of_le : Q.Ceil t → P ≤ Q → P.Ceil t :=
   fun h e => le_trans (show P.raw ≤ Q.raw from e) h
-theorem _root_.LE.le.ceil_bot : 0 ≤ t → (⊥ : Ultrafilter.Series.BProbe L I X).Ceil t := by
-  intro
-  apply Cone.Sector.Probe.tap_mono
-  simp_all
+theorem _root_.LE.le.ceil_bot : 0 ≤ t → (⊥ : Ultrafilter.Series.BProbe L I X).Ceil t :=
+    fun _ => Cone.Sector.Probe.tap_mono <| by simp_all
 theorem _root_.Ultrafilter.Series.BProbe.Ceil.sup :
     P.Ceil t → Q.Ceil t → (P ⊔ Q).Ceil t :=
   sup_le
@@ -338,8 +317,7 @@ theorem _root_.Ultrafilter.Series.BProbe.len_up t :
       u.bProbeScale I (t * Real.log (Nat.card A)) := by
   simp [Cone.Sector.Probe.len_tap, Ultrafilter.Asymptotic.mk_const, mul_assoc,
     Ultrafilter.Series.BProbe.scale_apply]
-def _root_.Real.bProbeTap : ℝ → L.BProbe I A := by
-  intro t
+def _root_.Real.bProbeTap : ℝ → L.BProbe I A := fun t => by
   use Plane.probeTap (Real.coneUp (Max.max t 0)), Cone.Sector.Probe.tap_mono (by simp)
   rw [Ultrafilter.Series.BProbe.len_up, Ultrafilter.Series.BProbe.scale_apply]
   grind
@@ -349,33 +327,27 @@ theorem _root_.LE.le.raw_tap :
 theorem _root_.LE.le.le_tap {P : L.BProbe I A} : 0 ≤ t → (P ≤ t.bProbeTap ↔ P.Ceil t) :=
   by grind [Ultrafilter.Series.BProbe.raw_le, LE.le.raw_tap, Ultrafilter.Series.BProbe.Ceil]
 theorem _root_.LE.le.cap_tap :
-    0 ≤ t → (t.bProbeTap : L.BProbe I A).cap = t * Real.log (Nat.card A) := by
-  intro
-  apply u.scale_inj I
-  simp_all [LE.le.raw_tap, Ultrafilter.Series.BProbe.len_up]
+    0 ≤ t → (t.bProbeTap : L.BProbe I A).cap = t * Real.log (Nat.card A) :=
+        fun _ => u.scale_inj I <| by simp_all [LE.le.raw_tap, Ultrafilter.Series.BProbe.len_up]
 theorem _root_.Ultrafilter.Series.BProbe.raw_cool_le :
-    0 ≤ t → P₂.raw.shift (-Real.coneUp t) ⊔ Plane.probeTap 0 ≤ P₂.raw := by
-  intro
-  apply sup_le.infer1 P₂.floor
-  nth_rw 2 [P₂.raw.shift_zero.symm]
-  apply Cone.Sector.Probe.shift_mono <;> simp_all
+    0 ≤ t → P₂.raw.shift (-Real.coneUp t) ⊔ Plane.probeTap 0 ≤ P₂.raw := fun _ => by
+      apply sup_le.infer1 P₂.floor
+      nth_rw 2 [P₂.raw.shift_zero.symm]
+      apply Cone.Sector.Probe.shift_mono <;> simp_all
 def _root_.Ultrafilter.Series.BProbe.cool : L.BProbe I X → ℝ → L.BProbe I X := fun P₂ t =>
-  ⟨(P₂.raw.shift (-Real.coneUp (Max.max t 0)) ⊔ Plane.probeTap 0), le_sup_right,
+  ⟨P₂.raw.shift (-Real.coneUp (Max.max t 0)) ⊔ Plane.probeTap 0, le_sup_right,
     LE.le.bd_of_le (P₂.raw_cool_le (by simp))⟩
-theorem _root_.Ultrafilter.Series.BProbe.cool_le t : P₂.cool t ≤ P₂ := by
-  apply P₂.raw_cool_le
-  simp
+theorem _root_.Ultrafilter.Series.BProbe.cool_le t : P₂.cool t ≤ P₂ := P₂.raw_cool_le <| by simp
 theorem _root_.LE.le.raw_cool :
     0 ≤ t → (P₂.cool t).raw = P₂.raw.shift (-t.coneUp) ⊔ Plane.probeTap 0 := by
   simp_all [Ultrafilter.Series.BProbe.cool]
 theorem _root_.Ultrafilter.Series.BProbe.cool_bot t :
     (⊥ : Ultrafilter.Series.BProbe L I X).cool t = ⊥ :=
-  le_bot_iff.mp (Ultrafilter.Series.BProbe.cool_le _ _)
+  le_bot_iff.mp Ultrafilter.Series.BProbe.cool_le.infer2
 theorem _root_.Ultrafilter.Series.BProbe.cool_sup Q t :
-    (P₂ ⊔ Q).cool t = P₂.cool t ⊔ Q.cool t := by
-  apply Eq.raw_injective
-  grind [Ultrafilter.Series.BProbe.cool, Ultrafilter.Series.BProbe.raw_sup,
-    Cone.Sector.Probe.shift_sup]
+    (P₂ ⊔ Q).cool t = P₂.cool t ⊔ Q.cool t := Eq.raw_injective <| by grind
+        [Ultrafilter.Series.BProbe.cool, Ultrafilter.Series.BProbe.raw_sup,
+      Cone.Sector.Probe.shift_sup]
 variable (s F)
 theorem _root_.Ultrafilter.Series.BProbe.cool_finset_sup (p : κ → L.BProbe I X) t :
     (s.sup p).cool t = s.sup fun i => p i |>.cool t :=
@@ -387,14 +359,12 @@ theorem _root_.Ultrafilter.Series.BProbe.cool_finset_sup (p : κ → L.BProbe I 
       SupBotHom ..)
     ..
 theorem _root_.Ultrafilter.Series.BProbe.cool_pull t :
-    (F.pull f₁).cool t = (F.cool t).pull f₁ := by
-  apply Eq.raw_injective
-  simp [Ultrafilter.Series.BProbe.cool, Ultrafilter.Series.BProbe.raw_pull,
-    Cone.Sector.Probe.pull_sup, Cone.Sector.Probe.shift_pull, Plane.pull_tap,
-    ← Cone.Sector.Probe.pull_raise]
+    (F.pull f₁).cool t = (F.cool t).pull f₁ := Eq.raw_injective <| by simp
+        [Ultrafilter.Series.BProbe.cool, Ultrafilter.Series.BProbe.raw_pull,
+      Cone.Sector.Probe.pull_sup, Cone.Sector.Probe.shift_pull, Plane.pull_tap,
+      ← Cone.Sector.Probe.pull_raise]
 theorem _root_.Ultrafilter.Series.BProbe.shift_cool :
-    0 ≤ t → (P₂.cool t).raw.shift t.coneUp = P₂.raw ⊔ t.coneUp.probeTap := by
-  intro ht
-  simp [ht.raw_cool, Cone.Sector.Probe.shift_sup, Cone.Sector.Probe.shift_tap]
-  simp [Cone.Sector.Probe.shift, Cone.Sector.Probe.shiftSeq_shiftSeq, Pi.add_def]
-  exact congrArg (· ⊔ _) P₂.raw.shiftSeq_zero
+    0 ≤ t → (P₂.cool t).raw.shift t.coneUp = P₂.raw ⊔ t.coneUp.probeTap := fun ht => by
+      simp [ht.raw_cool, Cone.Sector.Probe.shift_sup, Cone.Sector.Probe.shift_tap]
+      simp [Cone.Sector.Probe.shift, Cone.Sector.Probe.shiftSeq_shiftSeq, Pi.add_def]
+      exact congrArg (· ⊔ _) P₂.raw.shiftSeq_zero
