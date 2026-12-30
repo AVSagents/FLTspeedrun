@@ -15,30 +15,32 @@ structure Fam (K X : Type) where
 attribute [instance] Fam.finite
 namespace Fam
 variable {K K' X Y I : Type}
+section
+variable (t : Fam K X) (f : K → K')
 /-- Pull back in assignments. -/
-abbrev comap (t : Fam K X) (f : Y → X) : Fam K Y := ⟨t.idx, t.lay, fun y => t.coeff (f y)⟩
+abbrev comap (f : Y → X) : Fam K Y := ⟨t.idx, t.lay, fun y => t.coeff (f y)⟩
 
 /-- Change sites. -/
 abbrev map (t : Fam K X) (f : Plane → Plane) : Fam K X := ⟨t.idx, t.lay.map f, t.coeff⟩
 
 /-- Change coefficients. -/
-abbrev mapCoeff (t : Fam K X) (f : K → K') : Fam K' X := ⟨t.idx, t.lay, fun x i => f (t.coeff x i)⟩
+abbrev mapCoeff : Fam K' X := ⟨t.idx, t.lay, fun x i => f (t.coeff x i)⟩
+end
 abbrev unit (K X : Type) [One K] : Fam K X := ⟨Unit, .subsingle .., fun _ _ => 1⟩
 
 /-- Place a list of observations, indexed by `I`, at a single site. -/
 abbrev atom [Finite I] (a : Plane) (f : I → X → K) : Fam K X := ⟨I, .atom a I, fun x i => f i x⟩
-abbrev basis [Zero K] [One K] [Finite I] (D : Layout Plane I) (e : X → I) : Fam K X :=
-  ⟨I, D, fun x i => if e x = i then 1 else 0⟩
+abbrev basis [Zero K] [One K] [Finite I] : Layout Plane I → (X → I) → Fam K X :=
+  fun D e => ⟨I, D, fun x i => if e x = i then 1 else 0⟩
 
 /-- Place taps as specified by a view. -/
-abbrev view (K : Type) [Zero K] [One K] [Finite X] (V : View Plane X) : Fam K X :=
-  basis V.layout V.encode
+abbrev view K [Zero K] [One K] [Finite X] (V : View Plane X) : Fam K X := basis V.layout V.encode
 
 /-- Juxtapose two families, sharing assignments. -/
 abbrev tmul [Mul K] (t u : Fam K X) : Fam K X :=
   ⟨_, t.lay.prod u.lay, fun x p => t.coeff x p.1 * u.coeff x p.2⟩
 abbrev tpi [Fintype I] [CommMonoid K] (t : I → Fam K X) : Fam K X :=
-  ⟨_, Layout.pi (fun i => (t i).lay), fun x p => ∏ i, (t i).coeff x (p i)⟩
+  ⟨_, Layout.pi (t · |>.lay), fun x p => ∏ i, (t i).coeff x (p i)⟩
 
 /-- The total, intended for finite `X`. -/
 def total [AddCommMonoid K] (t : Fam K X) : t.idx → K := fun i => ∑ᶠ x, t.coeff x i
@@ -60,8 +62,7 @@ theorem Sim.trans (h : t.Sim R u) (k : u.Sim R v) : t.Sim R v := by
   let := Fintype.ofFinite t.idx
   let := Fintype.ofFinite u.idx
   rw [sim_iff] at h k ⊢
-  obtain ⟨f, hf, e⟩ := h
-  obtain ⟨g, hg, e'⟩ := k
+  rcases h, k with ⟨⟨f, hf, e⟩, ⟨g, hg, e'⟩⟩
   let a (p : (t.idx × v.idx) × u.idx) := (p.1.1, p.2)
   let b (p : (t.idx × v.idx) × u.idx) := (p.2, p.1.2)
   have ha : ((t.lay.prod v.lay).prod u.lay).Local (t.lay.prod u.lay) a :=
@@ -73,12 +74,11 @@ theorem Sim.trans (h : t.Sim R u) (k : u.Sim R v) : t.Sim R v := by
     Finset.mul_sum, mul_assoc]
   rw [Finset.sum_comm]
 
-theorem sim_pull (e : u.idx → t.idx) (hl : u.lay.Local t.lay e)
-    (hc : ∀ x j, u.coeff x j = t.coeff x (e j)) : t.Sim R u := by
+theorem sim_pull e : u.lay.Local t.lay e → (∀ x j, u.coeff x j = t.coeff x (e j)) → t.Sim R u := by
+  intro hl hc
   let := Fintype.ofFinite t.idx
-  refine sim_iff.mpr ⟨_, Layout.pure_eq (t.lay.local_fst u.lay)
-    (hl.comp (t.lay.local_snd u.lay)), fun x j => ?_⟩
-  simp [hc, apply_ite (fun x : R => (x : K))]
+  exact sim_iff.mpr ⟨_, Layout.pure_eq (t.lay.local_fst u.lay)
+    <| hl.comp <| t.lay.local_snd u.lay, fun x j => by simp [hc, apply_ite _]⟩
 
 @[refl] theorem sim_refl (t : Fam K X) : t.Sim R t :=
   sim_pull id (fun _ _ _ h => h) (fun _ _ => rfl)
@@ -96,8 +96,7 @@ theorem Sim.tmul {v w : Fam K X} (h : t.Sim R u) (k : v.Sim R w) : (t.tmul v).Si
   let := Fintype.ofFinite t.idx
   let := Fintype.ofFinite v.idx
   rw [sim_iff] at h k ⊢
-  obtain ⟨f,hf,e⟩ := h
-  obtain ⟨g,hg,d⟩ := k
+  rcases h, k with ⟨⟨f,hf,e⟩, ⟨g,hg,d⟩⟩
   let D := (t.tmul v).lay.prod (u.tmul w).lay
   have hl : D.Local (t.lay.prod u.lay) (fun x => (x.1.1,x.2.1)) := fun _ _ _ h => ⟨h.1.1,h.2.1⟩
   have hr : D.Local (v.lay.prod w.lay) (fun x => (x.1.2,x.2.2)) := fun _ _ _ h => ⟨h.1.2,h.2.2⟩
@@ -120,8 +119,7 @@ theorem Init.map (h : t.Init R) (f : Plane → Plane) : (t.map f).Init R :=
 theorem sim_equiv (e : t.idx ≃ u.idx) (hl : ∀ a i j, t.lay.rel a i j ↔ u.lay.rel a (e i) (e j))
     (hc : ∀ x i, t.coeff x i = u.coeff x (e i)) : t.Sim R u ∧ u.Sim R t := by
   refine ⟨sim_pull e.symm ?_ ?_, sim_pull e (fun _ _ _ => (hl ..).mp) hc⟩
-  · intro a i j
-    grind
+  · exact fun a i j => by grind
   · grind
 end Fam
 end OAI.NumberTheory.Beal.Cone

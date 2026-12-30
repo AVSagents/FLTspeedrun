@@ -22,16 +22,13 @@ def PhaseA : Prop :=
 
 def CompressionImpliesPhaseA : Prop := HasCompression → PhaseA
 def CompressionImpliesPhaseB : Prop := HasCompression → PhaseB
-theorem diagonal_impossible (diag : HostDiagonal) (a : PhaseA) (b : PhaseB) : False := by
-  obtain ⟨ta,a⟩ := a
-  obtain ⟨tb,b⟩ := b
-  obtain ⟨s,hs⟩ := Scale.exists_large (max ta tb)
-  obtain ⟨ha,hb⟩ := max_le_iff.mp hs
+theorem diagonal_impossible : HostDiagonal → PhaseA → PhaseB → False := fun diag ⟨ta,a⟩ ⟨tb,b⟩ =>
+    (Scale.exists_large _).elim fun s hs => (max_le_iff.mp hs).elim fun ha hb => by
   obtain ⟨F,hF,hdiag⟩ := diag s
   obtain ⟨A,As,Af,f⟩ := a s ha F hF
   obtain ⟨B,Bs,Bf,g⟩ := b s hb A As Af
   obtain ⟨x,hx⟩ := hdiag B Bs Bf
-  have := ((f x).trans (g x)).diag hx
+  have := (f x |>.trans <| g x).diag hx
   norm_num at this
 
 theorem NoCrossing.assemblyStep (diag : HostDiagonal) (patch : CrossingImpliesPatch)

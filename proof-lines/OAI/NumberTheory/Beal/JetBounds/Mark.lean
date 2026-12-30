@@ -7,14 +7,16 @@ open ProbeCalculus Cone Filter NumberField ProbeCalculus.BProbe
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 open OAI.NumberTheory.Transcendence.Arith Spectral
 variable {K : Type} [Field K] [NumberField K]
-variable {v : FinPlace K} {P : Prism v.resPrime K} {s : Input K}
-variable {b : Budget v.resPrime}
+variable {v : FinPlace K} {P : Prism v.resPrime K} {s : Input K} {b : Budget v.resPrime}
+section
+variable (s : Input K)
 /-- Hot and cold coefficients in the row of the slot. -/
-def hot (s : Input K) (v : FinPlace K) (τ : Gal(K/ℚ)) : 𝓞 K := (s.flag v).pivot (s.L (s.slot τ))
-def cold (s : Input K) (v : FinPlace K) (τ : Gal(K/ℚ)) : 𝓞 K := (s.flag v).cross (s.L (s.slot τ))
+def hot (v : FinPlace K) (τ : Gal(K/ℚ)) : 𝓞 K := (s.flag v).pivot (s.L (s.slot τ))
+def cold (v : FinPlace K) (τ : Gal(K/ℚ)) : 𝓞 K := (s.flag v).cross (s.L (s.slot τ))
+end
 
 /-- Slot in prism for frequency shift m. -/
-def branch (v : FinPlace K) (m : ℕ) (τ : Gal(K/ℚ)) : Slot v.resPrime K := (m, emb v τ)
+def branch (v : FinPlace K) (m : ℕ) (τ : Gal(K/ℚ)) := (m, emb v τ)
 def Prism.AtLeast {p : Nat.Primes} (P : Prism p K) (x : P.R) (c : ℝ) : Prop :=
   P.isTeich x ∧ (x ≠ 0 → ∀ i, c ≤ P.w i x)
 structure Clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) where
@@ -64,7 +66,7 @@ private theorem row (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) :
   refine ⟨e (f.pivot y), e (f.slope y), (map_ne_zero e).mpr ne, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [norm_e]; exact (f.abv_pivot_le ..).trans (max_le (v.abv_le_one _) (v.abv_le_one _))
   · rw [norm_e]; exact (s.fits v).delta_eq.symm
-  · rw [norm_e]; exact (s.fits v).abv_slope
+  · simpa only [norm_e] using (s.fits v).abv_slope
   · exact (s.fits v).der_slope (derivation P)
   · simp [hot, Flag.pivot, k, f]
   · intro τ
@@ -80,8 +82,8 @@ private theorem atLeast {p : Nat.Primes} (P : Prism p K) {t : P.R} (ht : P.isTei
   rw [log_exp, ← neg_le_neg_iff, neg_neg] at he
   simpa only [Prism.w, pow_zero, div_one] using he
 
-theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) :
-    Nonempty (Clearing s v P) := by
+theorem exists_clearing s v (P : Prism v.resPrime K) :
+    Nonempty <| Clearing s v P := by
   obtain ⟨r, x, nr, hr, wr, hx, hdx, er, ex⟩ := row s v P
   have hx' : ‖x‖ ≤ 1 := hx.trans (exp_le_one_iff.mpr (neg_nonpos.mpr (s.flag v).c_nonneg))
   obtain ⟨y, hp, hy⟩ := NormedField.exists_norm_lt ℂ_[v.resPrime]
@@ -103,9 +105,8 @@ theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) 
   have ez σ : P.ev (0,σ) z = y := P.ev_teich _ _ _ hy'
   let a := z * P.teich 0 r + P.xi 0 * P.teich 0 (y * P.D r)
   have ea σ : P.ev (0,σ) a = y*r := by
-    have e : P.ev (0,σ) (P.xi 0) = 0 := (P.ker ..).mpr (P.eta_dvd_xi _)
-    unfold a
-    rw [map_add, map_mul, map_mul, ez, P.ev_teich _ _ _ hr, e, zero_mul, add_zero]
+    simp only [a, map_add, map_mul, map_mul, ez, P.ev_teich _ _ _ hr, ((P.ker ..).mpr
+        (P.eta_dvd_xi _)), zero_mul, add_zero]
   have dv τ : P.eta (branch v 0 τ)^2 ∣ z * P.of (hot s v τ) - a := by
     have he : emb v τ (hot s v τ) = emb v τ (1 : 𝓞 K) * r := by simp [er]
     have := P.clear (branch v 0 τ) 1 _ r y hr hy' hry he
@@ -117,25 +118,24 @@ theorem exists_clearing (s : Input K) (v : FinPlace K) (P : Prism v.resPrime K) 
   have ny := norm_pos_iff.mp hp
   have tz := P.isTeich_teich 0 y
   refine ⟨⟨Z, neg_nonneg.mpr (log_nonpos hp.le hy'), shift, a,
-    fun ρ => by rw [ea]; exact mul_ne_zero ny nr, ?_, z, tz, ?_, ?_, t₀, t₁, ?_, ?_, ?_, ?_⟩⟩
+    fun ρ => by simpa only [ea] using mul_ne_zero ny nr, ?_, z, tz, ?_, ?_, t₀, t₁, ?_, ?_, ?_, ?_⟩⟩
   · intro ρ
     simp only [Prism.w, ea, norm_mul, log_mul hp.ne' (norm_ne_zero_iff.mpr nr),
       neg_add, wr, pow_zero, div_one, Z]
-  · intro h0; exact ny (by rw [← ez σ, h0, map_zero])
+  · exact fun h0 => ny (by rw [← ez σ, h0, map_zero])
   · intro i
     rw [P.teich_w tz i (0,σ)]
     simp only [Prism.w, P.ev_teich _ _ _ hy', pow_zero, div_one, Z]
   · refine atLeast _ (P.teich_mul tz (P.isTeich_teich ..)) σ ?_
     rw [map_mul, ez, P.ev_teich _ _ _ hx']
     exact sm hx
-  · refine atLeast _ (P.isTeich_teich ..) σ ?_
-    simpa only [P.ev_teich _ _ _ hxy] using sm hdx
+  · exact atLeast _ (P.isTeich_teich ..) σ (by simpa only [P.ev_teich _ _ _ hxy] using sm hdx)
   · intro τ
     simpa [sq z, mul_assoc, mul_comm a, ← mul_sub] using dvd_mul_of_dvd_right (dv τ) _
   · intro τ
     let t := t₀ + P.xi 0 * t₁
     have h : P.eta (branch v 0 τ)^2 ∣ z * P.of (cold s v τ) - P.of (hot s v τ) * t :=
-      P.clear _ _ _ x y hx' hy' hxy ((ex τ).trans (by rw [← er τ]; rfl))
+      P.clear _ _ _ x y hx' hy' hxy ((ex τ).trans (er τ ▸ rfl))
     have := dvd_add (dvd_mul_of_dvd_right h z) (dvd_mul_of_dvd_left (dv τ) t)
     rw [mul_sub, sub_mul, mul_assoc z (P.of (hot s v τ)), sub_add_sub_cancel,
       ← mul_assoc, ← sq] at this
@@ -147,8 +147,7 @@ end Clearing
 instance ample_neBot (p : Nat.Primes) : (ample p).NeBot :=
   comap_neBot fun _ h => by
     obtain ⟨⟨E, m, n⟩, h⟩ := mem_atTop_sets.mp h
-    obtain ⟨b, hb⟩ := exists_budget p E m n
-    exact ⟨b, h _ hb⟩
+    exact (exists_budget p E m n).elim fun b hb => ⟨b, h _ hb⟩
 
 variable {I : Sector}
 abbrev Budget.alphabet {p : Nat.Primes} (b : Budget p) (K : Type) [Field K] := ModO K (p.val ^ b.n)
@@ -161,8 +160,7 @@ fits into a single fundamental period. Only conjugates using the same row
 can incur contact loss. -/
 
 namespace Marker
-def group (s : Input K) (i : s.Rows) : Finset Gal(K/ℚ) :=
-  Finset.univ.filter (fun τ => s.slot τ = i)
+def group (s : Input K) (i : s.Rows) := Finset.univ.filter (s.slot · = i)
 theorem group_card [IsGalois ℚ K] :
     ∑ i, ((group s i).card : ℝ) = Module.finrank ℚ K := by
   simpa [group, ← Nat.card_eq_fintype_card, IsGalois.card_aut_eq_finrank] using
@@ -179,7 +177,7 @@ theorem loss_nonneg (s : Input K) (P : Prism v.resPrime K) : 0 ≤ loss s P := b
     (Finset.sum_nonneg fun i _ => P.contacts_nonneg (group s i) (branch v 0))
 
 structure Active (s : Input K) (P : Prism v.resPrime K) (j : ℕ) (g : Strip b)
-    (t x : ℝ) (hx : 0 < x) : Prop where
+    (t x : ℝ) hx : Prop where
   flat : g.Flat (s.band.scale x hx) t
   high : ∀ i, g.High (s.band.scale x hx) ((j:ℝ)^2 * collisions s P i)
 
@@ -201,9 +199,8 @@ open Marker
 variable (T : Frame L P b)
 def entry (i : s.Rows) (k) : (s.Rows → b.alphabet K) →+ T.X k :=
   (T.lit k).comp (Pi.evalAddMonoidHom _ i)
-def mark (s : Input K) (I : Sector) (j : ℕ) (g : Strip b) :
-    BProbe L I (fun _ => s.Rows → b.alphabet K) :=
-  Finset.univ.sup fun τ => (T.jet I (branch v 0 τ) j g).pull (T.entry (s.slot τ))
+def mark (s : Input K) I (j : ℕ) (g : Strip b) :=
+  Finset.univ.sup fun τ => T.jet I (branch v 0 τ) j g |>.pull <| T.entry <| s.slot τ
 
 theorem regroup (I : Sector) (j : ℕ) (g : Strip b) :
     T.mark s I j g =
@@ -215,27 +212,21 @@ theorem regroup (I : Sector) (j : ℕ) (g : Strip b) :
     Finset.mem_univ, true_implies, group, Finset.mem_filter, true_and]
   exact ⟨fun h _ τ e => e ▸ h τ, fun h τ => h _ τ rfl⟩
 
-theorem cap_mark [IsGalois ℚ K] {j : ℕ} {g : Strip b} {t x : ℝ} {hx : 0 < x}
-    (a : Active s P j g t x hx) (I : Sector) (hj₀ : 1 ≤ j) (hj : j ≤ 2) :
-    (T.mark s I j g).cap =
-      (j:ℝ) * Module.finrank ℚ K * s.band.len * t - ((j:ℝ)^2 / x) * loss s P := by
-  have simple : g.Simple := by
-    apply a.flat.onBand.simple
-    have hp : (2:ℝ) ≤ v.resPrime.val := by exact_mod_cast v.resPrime.prop.two_le
-    change x * s.band.hi ≤ _ * (x * s.band.lo)
-    rw [mul_left_comm]
-    exact mul_le_mul_of_nonneg_left
-      (s.narrow.trans (mul_le_mul_of_nonneg_right hp s.band.pos.le)) hx.le
-  let : LinearOrder Gal(K/ℚ) := IsWellOrder.linearOrder WellOrderingRel
-  have inj : Function.Injective (branch v 0) := fun _ _ h => emb_inj v (congrArg Prod.snd h)
-  have cap (i : s.Rows) := T.cap_joint I (S := group s i) (σ := branch v 0)
-    (fun _ _ => Nat.zero_le _) inj.injOn hj₀ hj (a.high i)
-  rw [regroup, cap_tuple]
-  simp_rw [T.cap_lit simple (T.joint_le _ _ _ _ _), cap, a.flat.area, Band.len_scale,
-    Band.width_scale]
-  rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.sum_mul, group_card,
-    ← Finset.mul_sum, ← Finset.mul_sum, loss]
-  unfold collisions
-  ring
+theorem cap_mark [IsGalois ℚ K] {j g t x hx}
+    (a : Active s P j g t x hx) I : 1 ≤ j → j ≤ 2 → (T.mark s I j g).cap =
+      j * Module.finrank ℚ K * s.band.len * t - j^2 / x * loss s P := fun hj₀ hj => by
+        let : LinearOrder Gal(K/ℚ) := IsWellOrder.linearOrder WellOrderingRel
+        have inj : Function.Injective <| branch v 0 := fun _ _ h => emb_inj v <| congrArg Prod.snd h
+        have cap i := T.cap_joint I
+          (fun _ _ => Nat.zero_le _) inj.injOn hj₀ hj <| a.high i
+        simp only [regroup, cap_tuple, T.cap_lit (a.flat.onBand.simple <| by
+          simpa [mul_left_comm] using mul_le_mul_of_nonneg_left
+            (s.narrow.trans <| mul_le_mul_of_nonneg_right (by exact_mod_cast v.resPrime.prop.two_le)
+              s.band.pos.le) hx.le) <| T.joint_le _ _ _ _ _, cap, a.flat.area, Band.len_scale,
+          Band.width_scale]
+        rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.sum_mul, group_card,
+          ← Finset.mul_sum, ← Finset.mul_sum, loss]
+        unfold collisions
+        ring
 end Frame
 end OAI.NumberTheory.Beal.Jets

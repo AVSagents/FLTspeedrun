@@ -55,8 +55,8 @@ lemma br_mem (s x) : F.br s x ∈ F.T := F.frob_mem s (F.bracket_mem _)
 lemma br_spec (s) {x} (hx : ‖x‖ ≤ 1) : F.atShift s (F.br s x) = x := by
   rw [atShift_apply, frob_br, F.bracket_spec hx]
 
-lemma br_succ (s) {x} (hx : ‖x‖ ≤ 1) : F.atShift (s+1) (F.br s x) = x ^ p.val := by
-  rw [F.atShift_add_T _ _ (F.br_mem ..), F.br_spec _ hx, pow_one]
+lemma br_succ s {x} (hx : ‖x‖ ≤ 1) : F.atShift (s+1) (F.br s x) = x ^ p.val := by
+  rw [F.atShift_add_T _ _ <| F.br_mem .., F.br_spec _ hx, pow_one]
 
 def param := p.val - F.bracket p.val
 @[simp] lemma θ_param : F.θ F.param = 0 := by
@@ -74,16 +74,16 @@ lemma norm_sub_of_lt {x y : ℂ_[p]} (h : ‖y‖ < ‖x‖) : ‖x-y‖ = ‖x�
   rw [sub_eq_add_neg, IsUltrametricDist.norm_add_eq_max_of_norm_ne_norm this.ne',
     max_eq_left this.le]
 
-lemma normP_pos (p : Nat.Primes) : 0 < ‖(p.val : ℂ_[p])‖ := by
-  exact norm_pos_iff.mpr (by exact_mod_cast p.prop.ne_zero)
+lemma normP_pos (p : Nat.Primes) : 0 < ‖(p.val : ℂ_[p])‖ :=
+  norm_pos_iff.mpr (by exact_mod_cast p.prop.ne_zero)
 
 lemma normP_pow_lt {k} (hk : 1 < k) : ‖(p.val : ℂ_[p]) ^ k‖ < ‖(p.val : ℂ_[p])‖ := by
   simpa only [norm_pow, pow_one] using
     pow_lt_pow_right_of_lt_one₀ (normP_pos p) (norm_p_lt_one _ _) hk
 
-lemma norm_succ_ξ (s) : ‖F.atShift (s+1) (F.ξ s)‖ = ‖(p.val : ℂ_[p])‖ := by
-  rw [ξ, map_sub, map_natCast, F.br_succ _ (norm_p_lt_one _ _).le]
-  exact norm_sub_of_lt (normP_pow_lt p.prop.one_lt)
+lemma norm_succ_ξ s : ‖F.atShift (s+1) <| F.ξ s‖ = ‖(p.val : ℂ_[p])‖ := by
+  simpa only [ξ, map_sub, map_natCast, F.br_succ _ (norm_p_lt_one ..).le] using norm_sub_of_lt
+      <| normP_pow_lt p.prop.one_lt
 
 lemma atShift_ξ_ne {s t} (hne : t ≠ s) : F.atShift t (F.ξ s) ≠ 0 := by
   rw [ξ, map_sub, map_natCast, sub_ne_zero, ne_comm]

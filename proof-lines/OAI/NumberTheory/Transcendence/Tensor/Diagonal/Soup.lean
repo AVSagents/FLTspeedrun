@@ -29,7 +29,7 @@ variable {α : Type*}
 /-- Multiset of the non-padding symbols. -/
 def contents {I : Type*} [Fintype I] (v : I → Option α) : Multiset α := ∑ i,
     (v i).elim 0 (fun a => {a})
-theorem exists_contents (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
+theorem exists_contents m n (h : m.card ≤ n) :
     ∃ v : Fin n → Option α, contents v = m := by
   induction m using Multiset.induction_on generalizing n with
   | empty => exact ⟨fun _ => none, by simp [contents]⟩
@@ -38,9 +38,8 @@ theorem exists_contents (m : Multiset α) (n : ℕ) (h : m.card ≤ n) :
     cases n with
     | zero => omega
     | succ n =>
-      obtain ⟨v,hv⟩ := ih n (by omega)
-      refine ⟨Fin.cons (some a) v, ?_⟩
-      simp_all [contents, Fin.sum_univ_succ]
+      exact (ih n (by omega)).elim fun v hv => ⟨Fin.cons (some a) v, by simp_all
+          [contents, Fin.sum_univ_succ]⟩
 
 def encoderOfCardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
     {m // P m} ↪ (Fin n → Option α) := by
@@ -48,13 +47,17 @@ def encoderOfCardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → 
   exact ⟨v, fun a b e => Subtype.ext (by rw [← hv a, e, hv])⟩
 
 variable [Finite α]
-theorem finite_of_cardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
+section
+variable (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n)
+include h
+theorem finite_of_cardBound :
     Finite {m // P m} := Finite.of_injective _ (encoderOfCardBound n h).injective
-theorem card_of_cardBound (n : ℕ) {P : Multiset α → Prop} (h : ∀ m, P m → m.card ≤ n) :
+theorem card_of_cardBound :
     Nat.card {m // P m} ≤ (Nat.card α + 1)^n := by
   refine (Nat.card_le_card_of_injective _ (encoderOfCardBound n h).injective).trans_eq ?_
   let := Fintype.ofFinite α
   simp
+end
 end Multiset
 
 namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
@@ -97,8 +100,8 @@ def term (m : Multiset S.Row) : ℝ := (2 : ℝ) ^ (S.exponent m) * S.weights m
 def val (x : s.Input) : ℝ := ∑ᶠ m : S.Config x, S.term m.val
 
 /-- `pinCounts x i` collects coefficients (net signed counts) at exponent `-i`. -/
-def pinCounts (x : s.Input) (i : ℕ) : ℤ :=
-  ∑ᶠ m : S.Config x, if S.exponent m.val = -(i : ℤ) then S.weights m.val else 0
+def pinCounts (x : s.Input) (i : ℕ) :=
+  ∑ᶠ m : S.Config x, if S.exponent m.val = -i then S.weights m.val else 0
 
 open Classical in
 def group (m : Multiset S.Row) (k : S.Key) : Multiset S.Row := m.filter (fun r => S.key r = k)
@@ -119,22 +122,20 @@ structure SmallA : Prop where
 
 /-- Final size budget is below host bandwidth even allowing large overheads. -/
 def SmallB : Prop := S.cap ≤ s.N * s.B (peak - gap/10)
-theorem val_by_pin (x : s.Input) :
-    S.val x = ∑ i : Fin (s.D+1), (2 : ℝ) ^ (-(i.val : ℤ)) * S.pinCounts x i.val := by
-  let := Fintype.ofFinite (S.Config x)
+theorem val_by_pin x :
+    S.val x = ∑ i : Fin <| s.D+1, (2 : ℝ) ^ (-(i.val : ℤ)) * S.pinCounts x i.val := by
+  let := Fintype.ofFinite <| S.Config x
   simp only [val, pinCounts, finsum_eq_sum_of_fintype, Int.cast_sum, Finset.mul_sum]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun m _ => ?_
-  have : ∃ i : Fin (s.D + 1), S.exponent m.val = -(i.val : ℤ) := by
-    have h := m.property.hi
-    have h' := m.property.lo
-    exact ⟨⟨(- S.exponent m.val).toNat, by omega⟩, by simp only; omega⟩
-  obtain ⟨i, hi⟩ := this
-  symm
-  rw [Finset.sum_eq_single_of_mem i (Finset.mem_univ i)]
-  · rw [ite_eq_left hi, term, hi]
-  · intro j _ hj
-    rw [ite_eq_right (by omega), Int.cast_zero, mul_zero]
+  obtain ⟨i, hi⟩ := (by
+    rcases m.property.hi, m.property.lo with ⟨h, h'⟩
+    use ⟨- S.exponent m.val |>.toNat, by omega⟩
+    simp_all : ∃ i : Fin <| s.D + 1, S.exponent m.val = -i.val)
+  rw [Finset.sum_eq_single_of_mem i <| Finset.mem_univ i]
+  simp_all [ite_eq_left, term]
+  intro j _ hj
+  rw [ite_eq_right <| by omega, Int.cast_zero, mul_zero]
 end Soup
 
 namespace Scale
@@ -145,9 +146,9 @@ abbrev Cables := Fin s.L → Fin s.n → Bool
 
 /-- Flip pid in one hypercube dimension. -/
 def neighbor (p : s.pid) (i : Fin s.L) : s.pid := fun j => if j = i then !(p j) else p j
-theorem neighbor_neighbor (p : s.pid) (i : Fin s.L) : s.neighbor (s.neighbor p i) i = p := by
-  funext j
-  by_cases h : j = i <;> simp [neighbor, h]
+theorem neighbor_neighbor p i : s.neighbor (s.neighbor p i) i = p := by
+  funext
+  simp_all [neighbor]
 
 /-- Each cable is shared by its two processors in reverse order. -/
 def Paired (c : s.pid → s.Cables) : Prop := ∀ p i j, c p i j = c (s.neighbor p i) i j.rev
@@ -168,8 +169,8 @@ theorem val_eq_one_add (S : Soup s) (x : s.Input)
     (h : ∀ i, F.pinCounts x (i, true) + F.pinCounts x (i, false) =
       (if i.val = 0 then 1 else 0) + S.pinCounts x i.val) :
     F.val x = 1 + S.val x := by
-  rw [val, S.val_by_pin]
-  simp only [Fintype.sum_prod_type, Fintype.sum_bool, ← mul_add, ← Int.cast_add, h]
+  simp only [val, S.val_by_pin, Fintype.sum_prod_type, Fintype.sum_bool, ← mul_add, ←
+      Int.cast_add, h]
   simp_all [Int.cast_add, mul_add, Finset.sum_add_distrib]
 end Host
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

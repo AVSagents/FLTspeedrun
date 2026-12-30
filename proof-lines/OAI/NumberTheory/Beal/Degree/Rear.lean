@@ -9,13 +9,11 @@ open OAI.Combinatorics Real Filter Cone
 open scoped Topology BigOperators
 variable {B : Type} [Field B] [CharZero B] {p : Nat.Primes}
 /-- Bounds needed on zoom and metric exponent. -/
-def Rate {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ) : Prop :=
-  Tendsto b u atTop ∧
-    ∃ C : ℝ, ∀ᶠ ω in u, b ω * (-log ((L ω).av p.val)) ≤ C
+def Rate {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ) := Tendsto b u atTop ∧
+    ∃ C, ∀ᶠ ω in u, b ω * -log (L ω |>.av p.val) ≤ C
 
 /-- The flattened index ultrafilter. -/
-abbrev flat (B : Type) {Ω : Type} (u : Ultrafilter Ω) : Ultrafilter (Ω × LocalModel.ι B) :=
-  u.bind fun ω => (LocalModel.U B).map (Prod.mk ω)
+abbrev flat B {Ω : Type} (u : Ultrafilter Ω) := u.bind fun ω => LocalModel.U B |>.map <| Prod.mk ω
 
 section determinant
 variable {J I : Type} [Fintype J]
@@ -28,8 +26,8 @@ def oneCost (S : Sector) (d : Plane) (h : J → Plane) (s : J → ℝ) : Asympto
     let line j := Leg.power l.lab ((l.lab.scl (s j / b z.1)) • l.lift z.2)
     (Body.tap l.lab d id + ∑ j, (line j).atSite (h j)).cost (Env.atom S _)
 
-def Exposed [DecidableEq J] (S : Sector) (d : Plane) (h : J → Plane) (s a : J → ℝ) : Prop :=
-  ∀ j : J, ∃ f, HasDerivAt f (-a j) 0 ∧ ∀ᶠ t in 𝓝 (0 : ℝ),
+def Exposed [DecidableEq J] (S : Sector) (d : Plane) (h : J → Plane) (s a : J → ℝ) :=
+  ∀ j, ∃ f, HasDerivAt f (-a j) 0 ∧ ∀ᶠ t in 𝓝 0,
     oneCost u L b S d h (s + Pi.single j t) - oneCost u L b S d h s =
       Asymptotic.const _ (f t)
 
@@ -38,14 +36,17 @@ abbrev Legs (J I : Type) (L : Ω → LocalModel B p) :=
   ∀ z : Ω × LocalModel.ι B, J → Leg (L z.1).lab (I → (L z.1).R z.2)
 
 variable [Fintype I]
-def multiCost (S : I → Sector) (d : Plane) (h : J → Plane) (M : Legs J I L) :
+section
+variable (S : I → Sector) (s : I → J → ℝ) (z : Ω × LocalModel.ι B)
+def multiCost (d : Plane) (h : J → Plane) (M : Legs J I L) :
     Asymptotic (flat B u) := Asymptotic.mk _ fun z =>
   (Body.tap (L z.1).lab d id + ∑ j, (M z j).atSite (h j)).cost
     (Env.pi fun i => Env.atom (S i) _)
 
 /-- Scaled lifts on the multi-input environment. -/
-def valAt (s : I → J → ℝ) (z : Ω × LocalModel.ι B) (j : J) (i : I) : (I → (L z.1).R z.2) → B :=
+def valAt (j : J) (i : I) : (I → (L z.1).R z.2) → B :=
   fun x => (L z.1).lab.scl (s i j / b z.1) * (L z.1).lift z.2 (x i)
+end
 def plain (s : I → J → ℝ) : Legs J I L := fun z j => ∑ i, Leg.power (L z.1).lab (valAt L b s z j i)
 
 /--
@@ -77,11 +78,10 @@ class SegreTheory : Prop where
       {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ) (rate : Rate u L b)
       {J : Type} [Fintype J] [DecidableEq J]
       {K : ℕ} (S : Bool × Fin K → Sector) (d : Plane) (h : J → Plane) (s a e : J → ℝ)
-      (M : Legs J (Bool × Fin K) L) (hs : ∀ j, 0 < s j)
-      (hes : ∀ j, e j ≤ s j) (he : ∀ j, 0 ≤ e j) (ha : ∀ j, 0 ≤ a j)
-      (hex : ∀ i, Exposed u L b (S i) d h s a)
-      (bonus : Bonus u L b (fun _ => s) M (fun ω j k => e j / b ω * segreCount k)) :
-    Asymptotic.const _ ((2*(K:ℝ) - √(2*(K:ℝ)))/2 * ∑ j, e j * a j) ≤
+      (M : Legs J (Bool × Fin K) L) : (∀ j, 0 < s j) → (∀ j, e j ≤ s j) → (∀ j, 0 ≤ e j) →
+          (∀ j, 0 ≤ a j) → (∀ i, Exposed u L b (S i) d h s a) → Bonus u L b (fun _ => s) M
+          (fun ω j k => e j / b ω * segreCount k) → Asymptotic.const _ ((2*(K:ℝ) - √(2*(K:ℝ)))/2
+          * ∑ j, e j * a j) ≤
       multiCost u L S d h M - multiCost u L S d h (plain L b (fun _ => s))
 
 /--
@@ -110,15 +110,14 @@ class PenaltyTheory : Prop where
 
 section
 open Topology Profile MeasureTheory Segre ProbeCalculus
-variable {Ω : Type} (u : Ultrafilter Ω) (L : Ω → LocalModel B p) (b : Ω → ℝ)
-    (S : Sector) (d h : ℝ) [Costs]
+variable {Ω : Type} (u : Ultrafilter Ω)
+variable (L : Ω → LocalModel B p) (b : Ω → ℝ) (S : Sector) (d h : ℝ) [Costs]
 
 omit [Costs] in
 private theorem query_leg (L : LocalModel B p) (s : ℝ) (i : LocalModel.ι B) :
     L.queryLeg .id s i =
       Leg.power L.lab ((L.lab.scl s) • L.lift i) := by
-  unfold LocalModel.queryLeg LocalModel.powerLeg
-  simp
+  simp [LocalModel.queryLeg, LocalModel.powerLeg]
   rfl
 
 private theorem single_len (hb : Tendsto b u atTop) (s : Unit → ℝ) (hs : 0 < s ()) :
@@ -143,60 +142,55 @@ private theorem load_eq (s : Unit → ℝ) (hh : 0 < h) (hs : 0 < s ()) :
   rw [show h / s () = (s () / h)⁻¹ from (inv_div ..).symm,
     ← logHaar_integral_Ioi_inv (div_pos hs hh), ← Measure.restrict_congr_set Ioi_ae_eq_Ici.symm,
     ← integral_indicator measurableSet_Ici]
-  apply integral_congr_ae
-  filter_upwards [logHaar_ae_pos] with r hr
-  simp only [Segre.load, roof_eq, max_eq_left_iff, sub_nonneg, div_le_iff₀ hr,
+  exact integral_congr_ae <| logHaar_ae_pos.mono fun r hr => by simp only
+      [Segre.load, roof_eq, max_eq_left_iff, sub_nonneg, div_le_iff₀ hr,
     ← div_le_iff₀' hh, Set.indicator, Set.mem_Ici]
 
 /-- Single positive score on a vertical line. -/
-theorem exposed [Bose] (hb : Tendsto b u atTop) (s : Unit → ℝ) (hd : d < h) (hs : 0 < s ()) :
-    Exposed u L b S (up d) (fun _ => up h) s (fun _ => (h-d)*S.mass/s ()) := by
-  rintro ⟨⟩
-  have hh := sub_pos.mpr hd
-  let H : Unit → ℝ := fun _ => h-d
-  have der := (Segre.exposure H s (fun _ _ _ => rfl) () hh hs).2.const_mul S.mass
-  rw [load_eq (h-d) s hh hs, mul_neg, ← mul_div_assoc, mul_comm S.mass] at der
-  refine ⟨_, der, ?_⟩
-  filter_upwards [lt_mem_nhds (neg_lt_zero.mpr hs)] with t ht
-  let t' : Unit → ℝ := s + Pi.single () t
-  have hp : 0 < t' () := by simpa [t'] using neg_lt_iff_pos_add'.mp ht
-  have hi := (radial_roof H t' (fun | () => hp)).logIntegrable_sub
-    (radial_roof H s (fun | () => hs)) |t| fun _ hr => by
-      simpa [t'] using roof_lip H s () t 0 hr
-  refine (congrArg₂ (· - ·) (single_len _ _ _ _ _ _ hb t' hp)
-    (single_len _ _ _ _ _ _ hb s hs)).trans ?_
-  refine (map_sub ..).symm.trans ?_
-  have he := Asymptotic.mk_eq_const.mpr (Bose.tends_μ L S hb hi)
-  apply Eq.trans _ (Asymptotic.outer_const _ (LocalModel.U B) _)
-  rw [← he, ← Asymptotic.pack_const]
-  apply Asymptotic.pack_congr
-  filter_upwards [hb.eventually (eventually_gt_atTop 0)] with ω hω
-  have cap := (L ω).bose
-  simp only [H, roof_eq, Pi.sub_apply]
-  rw [integral_sub (cap.integrable_hinge _ _ _ hp) (cap.integrable_hinge _ _ _ hs),
-    map_sub, ← cap.cap_ask _ (up d) _ hω hp, ← cap.cap_ask _ (up d) _ hω hs,
-    Probe.cap, Probe.cap, sub_sub_sub_cancel_right, up_sub, add_sub_cancel]
+theorem exposed [Bose] (hb : Tendsto b u atTop) s (hd : d < h) (hs : 0 < s ()) :
+    Exposed u L b S (up d) (fun _ => up h) s fun _ => (h-d)*S.mass/s () := fun ⟨⟩ => by
+      have hh := sub_pos.mpr hd
+      let H : Unit → ℝ := fun _ => h-d
+      have der := (Segre.exposure H s (fun _ _ _ => rfl) () hh hs).2.const_mul S.mass
+      rw [load_eq (h-d) s hh hs, mul_neg, ← mul_div_assoc, mul_comm S.mass] at der
+      refine ⟨_, der, ?_⟩
+      filter_upwards [lt_mem_nhds (neg_lt_zero.mpr hs)] with t ht
+      let t' : Unit → ℝ := s + Pi.single () t
+      have hp : 0 < t' () := by simpa [t'] using neg_lt_iff_pos_add'.mp ht
+      have hi := (radial_roof H t' (fun | () => hp)).logIntegrable_sub
+        (radial_roof H s (fun | () => hs)) |t| fun _ hr => by
+          simpa [t'] using roof_lip H s () t 0 hr
+      refine (congrArg₂ (· - ·) (single_len _ _ _ _ _ _ hb t' hp)
+        (single_len _ _ _ _ _ _ hb s hs)).trans ?_
+      refine (map_sub ..).symm.trans ?_
+      apply Eq.trans _ (Asymptotic.outer_const _ (LocalModel.U B) _)
+      rw [← (Asymptotic.mk_eq_const.mpr (Bose.tends_μ L S hb hi)), ← Asymptotic.pack_const]
+      exact Asymptotic.pack_congr <| (hb.eventually (eventually_gt_atTop 0)).mono fun ω hω => by
+        have cap := (L ω).bose
+        simp only [H, roof_eq, Pi.sub_apply, integral_sub (cap.integrable_hinge _ _ _ hp)
+            (cap.integrable_hinge _ _ _ hs),
+          map_sub, ← cap.cap_ask _ (up d) _ hω hp, ← cap.cap_ask _ (up d) _ hω hs,
+          Probe.cap, Probe.cap, sub_sub_sub_cancel_right, up_sub, add_sub_cancel]
 end
 
 namespace Rear
 open Body Matrix
 variable (L : LocalModel B p) (k : LocalModel.ι B)
-private theorem action {n : ℕ} (G : GL (Fin n) B) (h : Iso L.av G) (m : ∀ r s, G r s ∈ L.S k) :
-    ∃ e : Equiv.Perm (Fin n → L.R k), ∀ x r,
-      L.av ((G.val *ᵥ (L.lift k ∘ x)) r - L.lift k (e x r)) ≤ L.threshold k := by
+private theorem action {n} G (h : Iso L.av G) (m : ∀ r s, G r s ∈ L.S k) :
+    ∃ e : Equiv.Perm <| Fin n → L.R k, ∀ x r,
+      L.av ((G.val *ᵥ L.lift k ∘ x) r - L.lift k (e x r)) ≤ L.threshold k := by
   let z x := G.val *ᵥ (L.lift k ∘ x)
   have hz x r : z x r ∈ L.S k := by
     unfold z mulVec dotProduct
     exact (L.S k).sum_mem (fun s _ => (L.S k).mul_mem (m r s) (L.lift_mem (x s)))
   let f x := L.red k ∘ z x
-  have hf : Function.Injective f := by
-    intro x y he
+  have hf : Function.Injective f := fun x y he => by
     funext r
     rw [← L.red_lift (x r), ← L.red_lift (y r), L.red_eq_iff (L.lift_mem _) (L.lift_mem _)]
     have b s := (L.red_eq_iff (hz x s) (hz y s)).mp (congrFun he s)
     simpa [z] using close_mul L.ultra h.inv (L.threshold_pos k).le b r
   exact ⟨Equiv.ofBijective f (Finite.injective_iff_bijective.mp hf), fun x r =>
-    (L.red_eq_iff (hz x r) (L.lift_mem (f x r))).mp (L.red_lift _).symm⟩
+    (L.red_eq_iff (hz x r) (L.lift_mem _)).mp (L.red_lift _).symm⟩
 
 variable {I J : Type} [Fintype I]
 def rows (S : I → Sector) : Rows (I → L.R k) where
@@ -213,19 +207,17 @@ def scene : Scene L.lab (I → L.R k) I J where
   d := d
   int _ _ := L.lift_av _
 
-theorem symmetry {q : ℝ} (hq : L.threshold k ≤ exp (-q)) :
-    (scene L k S d h r).Symmetry q (L.S k) := by
-  intro n G
-  choose g hg using fun i => action L k (G.val i) (G.2 i).1 (G.2 i).2
-  let c := Equiv.piComm (fun (_ : Fin n) (_ : I) => L.R k)
-  let e := c.trans ((Equiv.piCongrRight g).trans c.symm)
-  refine ⟨e,?_,fun x i s => (hg i _ s).trans hq⟩
+theorem symmetry {q} : L.threshold k ≤ exp (-q) → (scene L k S d h r).Symmetry q (L.S k) := by
+  intro hq n G
+  choose g hg using fun i => action L k _ (G.2 i).1 (G.2 i).2
+  let c := Equiv.piComm fun (_ : Fin n) (_ : I) => L.R k
+  refine ⟨c.trans <| (Equiv.piCongrRight g).trans c.symm,?_,fun x i s => (hg ..).trans hq⟩
   rw [Scene.copies_base, comap_add, comap_tap]
-  apply add_le_add _ (tap_mono _ _ (fun _ _ he => e.injective he))
+  apply add_le_add _ <| tap_mono _ _ <| by simp
   simp only [copies, scene, comap_view, ← view_join]
   apply view_mono
   intro a x y he s a' ha i hi
-  exact congrFun (show c x i = c y i from (g i).injective (funext fun t => he t a' ha i hi)) s
+  exact congrFun ((g i).injective <| funext fun t => he t a' ha i hi) s
 
 variable [Fintype J]
 def front (M : J → Leg L.lab (I → L.R k)) : Body L.lab (I → L.R k) :=
@@ -237,10 +229,9 @@ open Filter Topology
 theorem tendsto [Costs] (M : J → Leg L.lab (I → L.R k)) :
     Tendsto (fun r => ((scene L k S d h r).body M).ord - r * (rows L k S).base)
       atTop (𝓝 (cost L k S d h M)) := by
-  have hF : (front L k d h M).Sep := (sep_tap _).add_right _
-  refine (Costs.tendsto_cost (rows L k S) hF).congr fun r => ?_
-  simp only [Scene.body, Scene.base, scene, backed, front]
-  rw [add_comm (_ + _) (view ..), add_assoc]
+  apply (Costs.tendsto_cost (rows ..) <| sep_tap _ |>.add_right _).congr
+  simp [Scene.body, Scene.base, scene, backed, front]
+  grind
 
 def oneBody (s : J → ℝ) : Body L.lab (L.R k) :=
   tap L.lab d id + ∑ j, (Leg.power L.lab (L.lab.scl (s j) • L.lift k)).atSite (h j)

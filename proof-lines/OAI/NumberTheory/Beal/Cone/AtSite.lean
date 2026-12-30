@@ -21,7 +21,7 @@ variable {L : PriceModel} {X Y Z I J : Type}
 instance : PartialOrder (Leg L X) := PartialOrder.lift space (fun _ _ => Leg.ext)
 theorem le_iff {M N : Leg L X} : M ≤ N ↔ M.space ≤ N.space := Iff.rfl
 instance : Zero (Leg L X) :=
-  ⟨⟨1, by rw [Submodule.one_eq_span]; exact Submodule.fg_span_singleton _,
+  ⟨⟨1, by simpa only [Submodule.one_eq_span] using Submodule.fg_span_singleton _,
     Submodule.one_le.mp le_rfl⟩⟩
 
 instance : Add (Leg L X) :=
@@ -46,10 +46,8 @@ def precompHom (L : PriceModel) (g : Y → X) : (X → L.K) →ₐ[L.int] (Y →
   .pi fun y => Pi.evalAlgHom _ _ (g y)
 
 /-- Pull a leg back along a function on assignments. -/
-def comap (M : Leg L X) (g : Y → X) : Leg L Y where
-  space := M.space.map (precompHom L g).toLinearMap
-  fg := M.fg.map _
-  one := ⟨1, M.one, rfl⟩
+def comap (M : Leg L X) (g : Y → X) : Leg L Y := ⟨M.space.map
+    (precompHom L g).toLinearMap, M.fg.map _, ⟨1, M.one, rfl⟩⟩
 
 theorem mem_comap {M : Leg L X} {g : Y → X} {f : Y → L.K} :
     f ∈ (M.comap g).space ↔ ∃ u ∈ M.space, u ∘ g = f := Iff.rfl
@@ -63,12 +61,10 @@ def span (L : PriceModel) [Finite I] (f : I → X → L.K)
     (h : 1 ∈ Submodule.span L.int (Set.range f)) : Leg L X :=
   ⟨_, Submodule.fg_span (Set.finite_range f), h⟩
 
-theorem gen_span [Finite I] (f : I → X → L.K) (h) : (span L f h).Gen f := rfl
+theorem gen_span [Finite I] (f : I → X → L.K) h : span L f h |>.Gen f := rfl
 
 variable {M N : Leg L X} {f : I → X → L.K} {g : J → X → L.K}
-theorem Gen.mem (h : M.Gen f) (i : I) : f i ∈ M.space := by
-  rw [← h]
-  exact Submodule.subset_span ⟨_,rfl⟩
+theorem Gen.mem (h : M.Gen f) i : f i ∈ M.space := h ▸ Submodule.subset_span ⟨_,rfl⟩
 
 theorem Gen.le (h : M.Gen f) (k : ∀ i, f i ∈ N.space) : M ≤ N := by
   rwa [le_iff, ← h, Submodule.span_le, Set.range_subset_iff]
@@ -83,7 +79,7 @@ theorem Gen.add (h : M.Gen f) (k : N.Gen g) : (M + N).Gen (fun i : I × J => f i
   rw [Gen, space_add, ← h, ← k, Submodule.span_mul_span, ← Set.image2_range]
   rfl
 
-theorem Gen.comap (h : M.Gen f) (g : Y → X) : (M.comap g).Gen (fun i => f i ∘ g) := by
+theorem Gen.comap (h : M.Gen f) (g : Y → X) : (M.comap g).Gen (f · ∘ g) := by
   unfold Gen Leg.comap
   dsimp only
   rw [← h, Submodule.map_span, ← Set.range_comp]
@@ -99,40 +95,37 @@ def tapSpace (L : PriceModel) (v : X → Y) : Submodule L.int (X → L.K) where
   smul_mem' a _ hf := ⟨fun x => L.int.mul_mem a.2 (hf.1 x),
     fun x x' h => congrArg (a • ·) (hf.2 x x' h)⟩
 
-theorem tapSpace_ind {v : X → Y} (y : Y) : (fun x => if v x = y then 1 else 0) ∈ tapSpace L v := by
+theorem tapSpace_ind {v : X → Y} y : (if v · = y then 1 else 0) ∈ tapSpace L v := by
   constructor
-  · intro x; dsimp only; split <;> simp
-  · intro x x' h; dsimp only; rw [h]
+  intro ; dsimp ; split <;> simp
+  simp_all
 
 variable [Finite X] {v : X → Y}
 theorem tapSpace_span :
     Submodule.span L.int
-      (Set.range (fun i : Set.range v => (fun x => if v x = i then 1 else 0 : X → L.K)))
-      = tapSpace L v := by
+      (Set.range fun i : Set.range v => (if v · = i then 1 else 0))
+      = tapSpace _ v := by
   apply le_antisymm
-  · rw [Submodule.span_le, Set.range_subset_iff]
-    exact fun i => tapSpace_ind _
-  · intro u hu
-    let := Fintype.ofFinite (Set.range v)
-    choose r hr using fun i : Set.range v => i.2
-    let c (i : Set.range v) : L.int := ⟨u (r i), hu.1 _⟩
-    refine (Submodule.mem_span_range_iff_exists_fun _).mpr ⟨c, ?_⟩
-    funext x
-    have eq (i : Set.range v) : v x = i ↔ Set.rangeFactorization v x = i :=
-      ⟨fun h => Subtype.ext h, fun h => congrArg Subtype.val h⟩
-    simp [Finset.sum_apply, eq, smul_ite, c]
-    change u (r (Set.rangeFactorization v x)) * 1 = u x
-    exact (mul_one _).trans (hu.2 _ x (hr (Set.rangeFactorization v x)))
+  simpa [Submodule.span_le, Set.range_subset_iff] using fun i => tapSpace_ind _
+  intro u hu
+  let := Fintype.ofFinite <| Set.range v
+  choose r hr using fun i : Set.range v => i.2
+  let c i : L.int := ⟨u <| r i, hu.1 _⟩
+  refine Submodule.mem_span_range_iff_exists_fun _ |>.mpr ⟨c, ?_⟩
+  funext x
+  have eq (i : Set.range v) : v x = i ↔ Set.rangeFactorization .. = i :=
+    ⟨(Subtype.ext ·), congrArg Subtype.val⟩
+  simp [Finset.sum_apply, eq, smul_ite, c]
+  exact mul_one _ |>.trans <| hu.2 _ x <| hr _
 
 /-- The leg tapping `v`. -/
-def tap (L : PriceModel) (v : X → Y) : Leg L X where
-  space := tapSpace L v
-  fg := by rw [← tapSpace_span]; exact Submodule.fg_span (Set.finite_range _)
-  one := ⟨fun _ => L.int.one_mem, fun _ _ _ => rfl⟩
+def tap (L : PriceModel) (v : X → Y) : Leg L X := ⟨tapSpace L v,
+  by simpa only [← tapSpace_span] using Submodule.fg_span (Set.finite_range _),
+  ⟨fun _ => L.int.one_mem, fun _ _ _ => rfl⟩⟩
 
 theorem mem_tap {u : X → L.K} :
     u ∈ (tap L v).space ↔ (∀ x, u x ∈ L.int) ∧ ∀ x x', v x = v x' → u x = u x' := Iff.rfl
-theorem gen_tap_range : (tap L v).Gen (fun i : Set.range v => fun x => if v x = i then 1 else 0) :=
+theorem gen_tap_range : tap L v |>.Gen fun i : Set.range v => (if v · = i then 1 else 0) :=
   tapSpace_span
 theorem gen_tap : (tap L v).Gen (fun y x => if v x = y then 1 else 0) := by
   apply le_antisymm
@@ -160,14 +153,14 @@ variable {b c d : Body L X} {t u : Fam L.K X}
 def Gen (b : Body L X) (t : Fam L.K X) := b.lower = {s | t.Sim L.int s}
 def out (b : Body L X) : Fam L.K X := b.principal.choose
 theorem out_gen (b : Body L X) : b.Gen b.out := b.principal.choose_spec
-theorem lower_injective : Function.Injective (lower (L := L) (X := X)) := by
-  rintro ⟨_,_,_⟩ ⟨_,_,_⟩ h; cases h; rfl
+theorem lower_injective : Function.Injective (lower (L := L) (X := X)) :=
+    fun ⟨_,_,_⟩ ⟨_,_,_⟩ h => by
+  simp_all
 
 instance : PartialOrder (Body L X) := PartialOrder.lift lower lower_injective
-theorem Gen.mem (h : b.Gen t) : t ∈ b.lower := by rw [h]; exact Fam.sim_refl _
+theorem Gen.mem (h : b.Gen t) : t ∈ b.lower := h ▸ Fam.sim_refl _
 theorem Gen.sim (h : b.Gen t) (hu : u ∈ b.lower) : t.Sim L.int u := by
-  rw [h] at hu
-  exact hu
+  rwa [h] at hu
 
 theorem Gen.init (h : b.Gen t) : t.Init L.int := h.sim b.init
 theorem Gen.le_iff (h : b.Gen t) (k : c.Gen u) : b ≤ c ↔ u.Sim L.int t := by
@@ -184,12 +177,11 @@ theorem Gen.change (h : b.Gen t) (hs : t.Sim L.int u) (hr : u.Sim L.int t) : b.G
   rw [Gen,h]
   exact Set.ext fun _ => ⟨fun hv => hr.trans hv, fun hv => hs.trans hv⟩
 
-theorem Gen.reindex (h : b.Gen t) (e : t.idx ≃ u.idx)
-    (hl : ∀ a i j, t.lay.rel a i j ↔ u.lay.rel a (e i) (e j))
-    (hc : ∀ x i, t.coeff x i = u.coeff x (e i)) : b.Gen u :=
-  h.change (Fam.sim_equiv e hl hc).1 (Fam.sim_equiv e hl hc).2
+theorem Gen.reindex (h : b.Gen t) (e : t.idx ≃ u.idx) : (∀ a i j, t.lay.rel a i j ↔ u.lay.rel a
+    (e i) (e j)) → (∀ x i, t.coeff x i = u.coeff x (e i)) → b.Gen u :=
+  fun hl hc => h.change (Fam.sim_equiv e hl hc).1 (Fam.sim_equiv e hl hc).2
 
-def ofFam (L : PriceModel) (t : Fam L.K X) (h : t.Init L.int) : Body L X := ⟨_, ⟨t,rfl⟩, h⟩
+def ofFam L (t : Fam L.K X) (h : t.Init L.int) : Body L X := ⟨_, ⟨t,rfl⟩, h⟩
 theorem ofFam_gen (h : t.Init L.int) : (ofFam L t h).Gen t := rfl
 instance : Zero (Body L X) := ⟨ofFam L _ Fam.init_unit⟩
 theorem zero_gen : (0 : Body L X).Gen (Fam.unit _ _) := rfl
@@ -204,12 +196,12 @@ instance : AddCommMonoid (Body L X) where
   zero_add b := by
     refine (zero_gen.add b.out_gen).eq_iff b.out_gen |>.mpr ?_
     apply Fam.sim_equiv (Equiv.uniqueProd _ _)
-    · intro a i j; exact and_iff_right trivial
+    · exact fun a i j => and_iff_right trivial
     · exact fun _ _ => one_mul _
   add_zero b := by
     refine (b.out_gen.add zero_gen).eq_iff b.out_gen |>.mpr ?_
     apply Fam.sim_equiv (Equiv.prodUnique _ _)
-    · intro a i j; exact and_iff_left trivial
+    · exact fun a i j => and_iff_left trivial
     · exact fun _ _ => mul_one _
   add_assoc b c d :=
     (((b.out_gen.add c.out_gen).add d.out_gen).eq_iff
@@ -263,17 +255,19 @@ theorem map_mono (h : b ≤ c) (f : Plane → Plane) : b.map f ≤ c.map f :=
   apply ((b.out_gen.add c.out_gen).map f).unique
   simpa only [Fam.map, Fam.tmul, Layout.map_prod] using (b.out_gen.map f).add (c.out_gen.map f)
 
-@[simp] theorem map_id (b : Body L X) : b.map id = b := by
-  apply (b.out_gen.map id).unique
-  simpa only [Fam.map, Layout.map_id] using b.out_gen
+section
+variable (b : Body L X) (f : Plane → Plane)
+@[simp] theorem map_id : b.map id = b := (b.out_gen.map id).unique <| by simpa only
+    [Fam.map, Layout.map_id] using b.out_gen
 
-@[simp] theorem map_map (b : Body L X) (f g : Plane → Plane) : (b.map f).map g = b.map (g ∘ f) := by
-  apply ((b.out_gen.map f).map g).unique
-  simpa only [Fam.map, ← Layout.map_comp] using b.out_gen.map (g ∘ f)
+@[simp] theorem map_map (b : Body L X) f g : (b.map f).map g = b.map (g ∘ f) :=
+    b.out_gen.map f |>.map g |>.unique <| by simpa
+    [Fam.map, Layout.map_comp] using b.out_gen.map <| g ∘ f
 
-@[simp] theorem comap_map (b : Body L X) (f : Plane → Plane) (g : Y → X) :
+@[simp] theorem comap_map (g : Y → X) :
     (b.map f).comap g = (b.comap g).map f :=
   ((b.out_gen.map f).comap g).unique ((b.out_gen.comap g).map f)
+end
 
 /-- Translate sites. -/
 def shift (b : Body L X) (a : Plane) : Body L X := b.map (· + a)
@@ -281,23 +275,24 @@ theorem shift_mono (h : b ≤ c) (a : Plane) : b.shift a ≤ c.shift a := map_mo
 @[simp] theorem shift_zero (b : Body L X) : b.shift 0 = b := by
   rw [shift, show (· + (0 : Plane)) = id from funext fun _ => add_zero _, map_id]
 
-@[simp] theorem add_shift (b c : Body L X) (a : Plane) : (b+c).shift a = b.shift a + c.shift a :=
-  add_map ..
-@[simp] theorem comap_shift (b : Body L X) (a : Plane) (f : Y → X) :
+@[simp] theorem add_shift (b c : Body L X) a : (b+c).shift a = b.shift a + c.shift a := add_map ..
+section
+variable (b : Body L X)
+@[simp] theorem comap_shift (a : Plane) (f : Y → X) :
     (b.shift a).comap f = (b.comap f).shift a := comap_map ..
-@[simp] theorem shift_shift (b : Body L X) (a a' : Plane) :
+@[simp] theorem shift_shift a a' :
     (b.shift a).shift a' = b.shift (a+a') := by
-  unfold shift
-  rw [map_map, show (· + a') ∘ (· + a) = (· + (a+a')) from funext fun _ => add_assoc ..]
+  simp [shift]
+end
 
 variable {I : Type*}
-@[simp] theorem comap_sum (s : Finset I) (b : I → Body L X) (f : Y → X) :
+@[simp] theorem comap_sum s (b : I → Body L X) (f : Y → X) :
     (∑ i ∈ s, b i).comap f = ∑ i ∈ s, (b i).comap f :=
-  map_sum (⟨⟨(·.comap f), comap_zero f⟩, fun _ _ => comap_add ..⟩ : Body L X →+ Body L Y) b s
+  map_sum (⟨⟨(·.comap f), comap_zero f⟩, fun _ _ => comap_add ..⟩ : Body .. →+ Body ..) ..
 
-@[simp] theorem sum_map (s : Finset I) (b : I → Body L X) (f : Plane → Plane) :
+@[simp] theorem sum_map s (b : I → Body L X) f :
     (∑ i ∈ s, b i).map f = ∑ i ∈ s, (b i).map f :=
-  map_sum (⟨⟨(·.map f), zero_map f⟩, fun _ _ => add_map ..⟩ : Body L X →+ Body L X) b s
+  map_sum (⟨⟨(·.map f), zero_map f⟩, fun _ _ => add_map ..⟩ : Body .. →+ Body ..) ..
 end Body
 
 variable {X Y I J : Type}
@@ -310,8 +305,7 @@ theorem sim_basis_kernel {t : Fam K X} {k : X × t.idx → R}
   change ((D.prod t.lay).view.comap (Prod.map e id)).Pure k at hk
   obtain ⟨g,hg,he⟩ := hk.exists_extend
   let := Fintype.ofFinite I
-  refine sim_iff.mpr ⟨g,hg, fun x j => ?_⟩
-  simp [h, ← he, basis]
+  exact sim_iff.mpr ⟨g,hg, fun x j => by simp [h, ← he, basis]⟩
 
 theorem init_basis : (basis D e).Init R := sim_basis_kernel (View.pure_const _ 1) (fun _ _ => rfl)
 theorem sim_basis [Finite J] {D' : Layout Plane J} {g : X → J}
@@ -343,19 +337,16 @@ theorem view_gen_basis [Finite I] (D : Layout Plane I) (e : X → I) (h : D.view
     (Fam.sim_basis (by rw [View.comap_encode,h]))
 
 @[simp] theorem view_bot : view L (⊥ : View Plane X) = 0 := by
-  let D := Layout.subsingle Plane Unit
-  have hg := view_gen_basis L (⊥ : View Plane X) D (fun _ => ()) (View.ext fun _ _ _ => Iff.rfl)
-  apply (hg.eq_iff zero_gen).mpr
-  refine Fam.sim_equiv (Equiv.refl _) (fun _ _ _ => Iff.rfl) ?_
-  simp [Fam.basis]
+  apply (view_gen_basis L _ (Layout.subsingle ..) (fun _ => ()) <| View.ext fun _ _ _ =>
+    Iff.rfl).eq_iff zero_gen |>.mpr
+  exact Fam.sim_equiv (Equiv.refl _) (fun _ _ _ => Iff.rfl) (by simp)
 
 theorem view_sup : view L (V ⊔ W) = view L V + view L W := by
   let D := V.layout.prod W.layout
   let e : X → V.Space × W.Space := fun x => (V.encode x, W.encode x)
   have h : D.view.comap e = V ⊔ W := by ext; simp [D,e]
-  apply ((view_gen_basis L _ D e h).eq_iff ((view_gen L V).add (view_gen L W))).mpr
-  refine Fam.sim_equiv (Equiv.refl _) (fun _ _ _ => Iff.rfl) fun x ⟨i,j⟩ => ?_
-  grind
+  exact ((view_gen_basis L _ D e h).eq_iff ((view_gen L V).add (view_gen L W))).mpr
+      <| Fam.sim_equiv (Equiv.refl _) (fun _ _ _ => Iff.rfl) fun x ⟨i,j⟩ => by grind
 
 @[simp] theorem view_add_self : view L V + view L V = view L V := by rw [← view_sup,sup_idem]
 theorem view_join {I : Type*} [Fintype I] (v : I → View Plane X) :
@@ -366,7 +357,7 @@ theorem view_join {I : Type*} [Fintype I] (v : I → View Plane X) :
   | empty => simp
   | @insert i s h ih => rw [Finset.sup_insert, view_sup, ih, Finset.sum_insert h]
 
-@[simp] theorem comap_view [Finite Y] (f : Y → X) : (view L V).comap f = view L (V.comap f) :=
+@[simp] theorem comap_view [Finite Y] (f : Y → X) : (view L V).comap f = view _ (V.comap f) :=
   ((view_gen L V).comap f).unique <|
     view_gen_basis L _ V.layout (V.encode ∘ f) (by ext; simp)
 
@@ -377,36 +368,39 @@ theorem view_join {I : Type*} [Fintype I] (v : I → View Plane X) :
 variable {Z : Type} (a : Plane) (S T : Finset Plane) (f : X → Y)
 @[simp] theorem tap_add_self : tap L a f + tap L a f = tap L a f := view_add_self ..
 @[simp] theorem taps_add_self : taps L S f + taps L S f = taps L S f := view_add_self ..
-theorem tap_mono {f : X → Y} {g : X → Z} (h : ∀ x x', g x = g x' → f x = f x') :
+variable {f : X → Y} {g : X → Z} in
+theorem tap_mono (h : ∀ x x', g x = g x' → f x = f x') :
     tap L a f ≤ tap L a g := view_mono L (fun _ _ _ k ha => h _ _ (k ha))
-theorem taps_mono {S T : Finset Plane} {f : X → Y} {g : X → Z} (hs : S ⊆ T)
-    (h : ∀ x x', g x = g x' → f x = f x') : taps L S f ≤ taps L T g :=
-  view_mono L (fun _ _ _ k ha => h _ _ (k (hs ha)))
+theorem taps_mono {S T : Finset Plane} {f : X → Y} {g : X → Z} : S ⊆ T → (∀ x x', g x = g x' →
+    f x = f x') → taps L S f ≤ taps L T g :=
+  fun hs h => view_mono L (fun _ _ _ k ha => h _ _ (k (hs ha)))
 
 theorem tap_pair (g : X → Z) : tap L a (fun x => (f x, g x)) = tap L a f + tap L a g := by
   simpa only [tap, ← view_sup] using congrArg _ (View.ext fun _ _ _ => by simp [imp_and])
 
 @[simp] theorem tap_const (y : Y) : tap L a (fun _ : X => y) = 0 := by
-  unfold tap; rw [← view_bot]
-  exact congrArg _ (View.ext fun _ _ _ => by simp)
+  rw [← view_bot]
+  exact congrArg _ <| View.ext fun _ _ _ => by simp
 
 @[simp] theorem taps_empty : taps L ∅ f = 0 := by simp [taps]
 @[simp] theorem taps_singleton : taps L {a} f = tap L a f := by simp [taps,tap]
 theorem taps_union : taps L (S ∪ T) f = taps L S f + taps L T f := by
   simp only [taps,View.copies_union,view_sup]
 
-theorem tap_le_taps {a : Plane} {S : Finset Plane} (ha : a ∈ S) : tap L a f ≤ taps L S f :=
-  view_mono L (View.has_copies ha f).copy_le
-@[simp] theorem comap_tap [Finite Z] (g : Z → X) :
+
+section
+variable [Finite Z] (g : Z → X)
+@[simp] theorem comap_tap :
     (tap L a f).comap g = tap L a (f ∘ g) := comap_view ..
-@[simp] theorem comap_taps [Finite Z] (g : Z → X) :
+@[simp] theorem comap_taps :
     (taps L S f).comap g = taps L S (f ∘ g) := comap_view ..
-@[simp] theorem map_tap (p : Plane → Plane) :
-    (tap L a f).map p = tap L (p a) f := by simp only [tap,map_view,View.map_copy]
-@[simp] theorem map_taps (p : Plane → Plane) :
-    (taps L S f).map p = taps L (S.image p) f := by simp only [taps,map_view,View.map_copies]
-@[simp] theorem shift_tap (p : Plane) : (tap L a f).shift p = tap L (a+p) f := map_tap L _ _ (· + p)
-@[simp] theorem shift_taps (p : Plane) :
+end
+@[simp] theorem map_tap p :
+    (tap L a f).map p = tap L (p a) f := by simp [tap,map_view,View.map_copy]
+@[simp] theorem map_taps p :
+    (taps L S f).map p = taps L (S.image p) f := by simp [taps,map_view,View.map_copies]
+@[simp] theorem shift_tap p : (tap L a f).shift p = tap L (a+p) f := map_tap ..
+@[simp] theorem shift_taps p :
     (taps L S f).shift p = taps L (S.image (· + p)) f := map_taps ..
 end Body
 end OAI.NumberTheory.Beal.Cone
@@ -419,7 +413,7 @@ open OAI.NumberTheory.ExtendedRiemannHypothesis OAI.NumberTheory.Transcendence.T
 open scoped Classical
 variable {L : PriceModel} {X Y I J : Type}
 variable {M N : Leg L X} {f : I → X → L.K} {g : J → X → L.K}
-theorem Gen.sim [Finite I] [Finite J] (hf : M.Gen f) (a : Plane)
+theorem Gen.sim [Finite I] [Finite J] (hf : M.Gen f) a
     (hg : ∀ j, g j ∈ M.space) : (Fam.atom a f).Sim L.int (Fam.atom a g) := by
   let := Fintype.ofFinite I
   rw [← hf] at hg
@@ -447,8 +441,7 @@ def atSite (M : Leg L X) (a : Plane) : Body L X := (exists_body M a).choose
 theorem Gen.atSite [Finite I] (hf : M.Gen f) (a : Plane) : (M.atSite a).Gen (Fam.atom a f) :=
   (exists_body M a).choose_spec _ _ hf
 theorem atSite_mono (h : M ≤ N) (a : Plane) : M.atSite a ≤ N.atSite a := by
-  obtain ⟨_,_,hf⟩ := M.exists_gen
-  obtain ⟨_,_,hg⟩ := N.exists_gen
+  rcases M.exists_gen, N.exists_gen with ⟨⟨_,_,hf⟩, ⟨_,_,hg⟩⟩
   exact ((hf.atSite a).le_iff (hg.atSite a)).mpr (hg.sim a (fun i => h (hf.mem i)))
 
 @[simp] theorem atSite_zero (a : Plane) : (0 : Leg L X).atSite a = 0 :=
@@ -458,25 +451,22 @@ theorem atSite_mono (h : M ≤ N) (a : Plane) : M.atSite a ≤ N.atSite a := by
 
 @[simp] theorem atSite_add (M N : Leg L X) (a : Plane) :
     (M+N).atSite a = M.atSite a + N.atSite a := by
-  obtain ⟨_,_,hf⟩ := M.exists_gen
-  obtain ⟨_,_,hg⟩ := N.exists_gen
-  refine (((hf.add hg).atSite a).eq_iff ((hf.atSite a).add (hg.atSite a))).mpr <|
-    Fam.sim_equiv (Equiv.refl _) ?_ (fun _ _ => rfl)
-  rintro _ ⟨i,j⟩ ⟨i',j'⟩
-  simp [Fam.atom,Fam.tmul,imp_and]
+  rcases M.exists_gen, N.exists_gen with ⟨⟨_,_,hf⟩, ⟨_,_,hg⟩⟩
+  exact (((hf.add hg).atSite a).eq_iff ((hf.atSite a).add (hg.atSite a))).mpr <|
+    Fam.sim_equiv (Equiv.refl _) (fun _ ⟨i,j⟩ ⟨i',j'⟩ => by simp [Fam.atom,Fam.tmul,imp_and])
+        (fun _ _ => rfl)
 
 @[simp] theorem comap_atSite (M : Leg L X) (a : Plane) (v : Y → X) :
     (M.atSite a).comap v = (M.comap v).atSite a := by
   obtain ⟨_,_,hf⟩ := M.exists_gen
   exact ((hf.atSite a).comap v).unique ((hf.comap v).atSite a)
 
-@[simp] theorem map_atSite (M : Leg L X) (a : Plane) (p : Plane → Plane) :
+@[simp] theorem map_atSite (M : Leg L X) a p :
     (M.atSite a).map p = M.atSite (p a) := by
   obtain ⟨_,_,hf⟩ := M.exists_gen
-  apply ((hf.atSite a).map p).unique
-  simpa only [Fam.map, Fam.atom, Layout.map_atom] using hf.atSite (p a)
+  exact ((hf.atSite a).map p).unique <| by simpa [Fam.map, Fam.atom] using hf.atSite _
 
-@[simp] theorem shift_atSite (M : Leg L X) (a p : Plane) :
+@[simp] theorem shift_atSite (M : Leg L X) a p :
     (M.atSite a).shift p = M.atSite (a+p) := map_atSite ..
 @[simp] theorem tap_atSite [Finite X] (a : Plane) (v : X → Y) :
     (tap L v).atSite a = Body.tap L a v := by

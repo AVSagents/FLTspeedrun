@@ -3,6 +3,7 @@ public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.HostPacket
 import OAI.NumberTheory.Transcendence.Tensor.Diagonal.Bound
 public import OAI.NumberTheory.Transcendence.Tensor.Diagonal.PhaseBProfile
 
+open scoped Classical
 /-!
 # A host for the score
 
@@ -44,23 +45,21 @@ variable (x : s.Input) (i : s.Pin)
 def Passed (z : States s) : Prop := ∀ p, Check (header x i p) (star z p)
 def certify (v : Plans s) : States s :=
   fun p => (v p, (queueNet s).trace (ordinary ∘ v) p, Cargo.cert (cargo x i v) p)
-theorem passed_iff (z : States s) :
+theorem passed_iff z :
     Passed x i z ↔ Admissible x i (Prod.fst ∘ z) ∧ z = certify x i (Prod.fst ∘ z) := by
-  let v := Prod.fst ∘ z
-  rw [admissible_iff, Passed]
-  simp only [Check, forall_and]
-  change (∀ p, CheckSorted p ((ordinary ∘ v) p) (star (fun p => (z p).2.1) p)) ∧
-    (∀ p, Cargo.Check p (cargo x i v p) (star (fun p => (z p).2.2) p)) ↔ _
+  simp [admissible_iff, Passed, Check, forall_and]
+  change (∀ p, CheckSorted p _ <| star (fun p => (z p).2.1) p) ∧
+    (∀ p, Cargo.Check p _ <| star (fun p => (z p).2.2) p) ↔ _
   rw [checkSorted_iff, Cargo.check_iff]
   constructor
-  · rintro ⟨⟨h₁, h⟩, h₂, h'⟩
-    exact ⟨⟨h, h'⟩, funext fun p => Prod.ext rfl (Prod.ext (congrFun h₁ p) (congrFun h₂ p))⟩
-  · rintro ⟨⟨h, h'⟩, e⟩
-    exact ⟨⟨congrArg (fun t p => (t p).2.1) e, h⟩, congrArg (fun t p => (t p).2.2) e, h'⟩
+  rintro ⟨⟨h₁, h⟩, h₂, h'⟩
+  use .intro h h', funext fun p => Prod.ext rfl <| Prod.ext (congrFun h₁ p) <| congrFun h₂ p
+  rintro ⟨⟨h, h'⟩, e⟩
+  use ⟨congrArg (fun t p => (t p).2.1) e, h⟩, congrArg (fun t p => (t p).2.2) e, h'
 
 theorem transport {α β : Type} [Finite α] [Finite β] {f : α → ℤ} {g : β → ℤ}
-    (e : α → β) (hi : Function.Injective e) (he : ∀ a, g (e a) = f a)
-    (hs : ∀ b, g b ≠ 0 → b ∈ Set.range e) : ∑ᶠ b, g b = ∑ᶠ a, f a := by
+    e : e.Injective → (∀ a, g (e a) = f a) → (∀ b, g b ≠ 0 → b ∈ Set.range e) →
+        ∑ᶠ b, g b = ∑ᶠ a, f a := by
   let := Fintype.ofFinite α
   let := Fintype.ofFinite β
   grind [finsum_eq_sum_of_fintype, Fintype.sum_of_injective]
@@ -70,29 +69,28 @@ end
 
 section
 variable (s) (w : ℕ)
-theorem queue_depth : (queueNet s).depth ≤ (s.L + qh s)^2 := sorter_depth ..
+
 theorem fast_state : (stateCodec s).Fast w (s.B (peak-gap/40)) :=
   ((fast_plan s w).prod (((queueNet s).fast_trace (fast_packet s w)).prod
     (Cargo.fast_cert s w))).mono (by
       rw [pow_qh]
-      haveI := diag_hint s (queue_depth s); exact diag_bound s (by decide +kernel))
+      haveI := diag_hint s (sorter_depth .. : (queueNet s).depth ≤ (s.L
+          + qh s)^2); exact diag_bound s (by decide +kernel))
 
 theorem fast_site : (siteCodec s).Fast w (s.B (peak-gap/50)) :=
-  (s.fast_headerCodec.prod (Fast.pi fun _ => fast_state s w)).mono (by
-    rw [show Nat.card (Dir s) = s.L + 1 by simp [Dir]]
-    exact diag_bound s rfl)
+  (s.fast_headerCodec.prod (Fast.pi fun _ => fast_state s w)).mono (show Nat.card (Dir s) = s.L
+      + 1 by simp [Dir] ▸ diag_bound s rfl)
 
 theorem length_ok : 2 * (stateCodec s).len < s.n := by
   haveI := diag_hint s ((fast_state s 0).len_le)
   exact diag_bound s rfl
 theorem test_pass : Test w (siteCodec s).src (s.B (10^1030)) (fun a => Check a.1 a.2) := by
   have hu := Easy.id (siteCodec s) (w := w) (k := 0)
-  have hp := hu.fst.fst
-  have hv := (hu.snd.apply none).fst
-  have hc := Cargo.test (v := fun (a : Site s) d => (a.2 d).2.2)
+  rcases hu.fst.fst, (hu.snd.apply none).fst with ⟨hp, hv⟩
+  have hc := Cargo.test
     (hp.mono (Nat.zero_le _)) (easy_letters hu.fst hv)
     (fun d => (hu.snd.apply d).snd.snd.mono (Nat.zero_le _))
-  have hs := test_sorted (v := fun (a : Site s) d => (a.2 d).2.1)
+  have hs := test_sorted
     (sorter_quick (c := packetCodec s) hp (fun _ _ => Easy.order_le)) (easy_ordinary hv)
     (fun d => (hu.snd.apply d).snd.fst)
   exact (hs.and hc).mono (by
@@ -102,8 +100,7 @@ theorem test_pass : Test w (siteCodec s).src (s.B (10^1030)) (fun a => Check a.1
     exact diag_bound s (by decide +kernel))
 
 theorem digits_sign : Digits w (siteCodec s).src (s.B (10^1100)) sign := by
-  classical
-  exact (Digits.ite (test_pass s w)
+  exact (Digits.ite (test_pass ..)
     (digits_weight (((Easy.id (siteCodec s)).snd.apply none).fst))
     (.const (k := 0) 0)).mono (diag_bound s rfl)
 end
@@ -121,29 +118,32 @@ def pair (a b : State s) (j : Fin s.n) : Bool :=
     (stateCodec s).val b ((stateCodec s).pos.symm ⟨_, hj⟩)
   else false
 
-theorem pair_rev (a b : State s) (j : Fin s.n) : pair a b j = pair b a j.rev := by
+section
+variable (a b) (j : Fin s.n) (k)
+theorem pair_rev : pair a b j = pair b a j.rev := by
   grind [pair, Fin.rev_rev, length_ok]
 
-def index (k : (stateCodec s).idx) : Fin s.n :=
-  ⟨((stateCodec s).pos k).val, by have := length_ok s; omega⟩
-theorem pair_index (a b : State s) (k) : pair a b (index k) = (stateCodec s).val a k := by
-  simp only [pair, index, dite_eq_left (Fin.isLt _), Fin.eta, Equiv.symm_apply_apply]
+def index (k : (stateCodec s).idx) : Fin s.n := by
+  use ((stateCodec s).pos k).val
+  have := length_ok s; omega
+theorem pair_index a b k : pair a b (index k) = (stateCodec s).val a k := by
+  simp only [pair, index, dite_eq_left <| Fin.isLt _, Fin.eta, Equiv.symm_apply_apply]
 
-theorem pair_rev_index (a b : State s) (k) : pair a b (index k).rev = (stateCodec s).val b k := by
+theorem pair_rev_index : pair a b (index k).rev = (stateCodec s).val b k := by
   rw [← pair_rev, pair_index]
+end
 
 def pack (z : Star s) : s.Cables := fun d => pair (z none) (z (some d))
 def encode (a : Site s) : s.Invoc := (a.1, pack a.2)
-theorem easy_encode (s : Scale) (w : ℕ) : s.invocCodec.Easy w (siteCodec s).src 0 encode := by
+theorem easy_encode (s : Scale) w : s.invocCodec.Easy w (siteCodec s).src 0 encode := by
   have ha := Easy.id (siteCodec s) (w := w) (k := 0)
   refine easy_prod_iff.mpr ⟨ha.fst, easy_pi_iff.mpr fun d j => ?_⟩
-  change Fin s.n at j
-  change Bit _ _ _ (fun a : Site s => pair (a.2 none) (a.2 (some d)) j)
+  change Bit _ _ _ fun a : Site s => pair ..
   unfold pair
   split_ifs
-  · exact ha.snd.apply none _
-  · exact ha.snd.apply (some d) _
-  · exact .const _
+  exact ha.snd.apply ..
+  exact ha.snd.apply ..
+  exact .const _
 
 theorem easy_decode (s : Scale) (w : ℕ) : (siteCodec s).Easy w (s.invocCodec.ofFn encode) 0 id := by
   have ha := Easy.from_input s.invocCodec encode (w := w) (k := 0)
@@ -162,7 +162,6 @@ def verifier (s : Scale) : Host s :=
   else normal ((p, b, i), c)
 
 theorem verifier_fast (s : Scale) : (verifier s).Fast := by
-  classical
   constructor
   · intro p b i c
     unfold verifier normal Function.extend
@@ -175,8 +174,7 @@ theorem verifier_fast (s : Scale) : (verifier s).Fast := by
     (digits_sign s (s.B 50))
   exact (Digits.ite (hp.snd.eq_const true)
     (Digits.ite hs (.const (k := 0) 1) (.const (k := 0) 0)) hn).mono (by
-      rw [Nat.mul_zero]
-      simp only [len_bool]
+      simp only [Nat.mul_zero, len_bool]
       have hlen := s.pin_len
       rw [Scale.pinCodec, len_prod, len_bool, Nat.succ_le_succ_iff] at hlen
       haveI := diag_hint s ((s.fast_invocCodec (w := 0)).len_le)
@@ -186,17 +184,17 @@ theorem verifier_fast (s : Scale) : (verifier s).Fast := by
 
 /-! ## Global cable compatibility  -/
 
-def wire (z : States s) : s.Wiring := ⟨fun p => pack (star z p), by
+def wire (z : States s) : s.Wiring := by
+  use fun p => pack <| star z p
   intro p d j
-  change pair (z p) (z (s.neighbor p d)) j =
-    pair (z (s.neighbor p d)) (z (s.neighbor (s.neighbor p d) d)) j.rev
+  change pair .. =
+    pair _ (z <| s.neighbor _ d) j.rev
   rw [s.neighbor_neighbor]
-  exact pair_rev ..⟩
+  exact pair_rev ..
 
 theorem normal_count (x : s.Input) (i : s.Pin) :
     ∑ᶠ c : s.Wiring, ∏ p, normal (header x i p, c.val p) = score x i := by
   have inj := (easy_decode s 0).injective
-  unfold score
   refine transport (fun v => wire (certify x i v.val)) ?_ ?_ ?_
   · intro v w e
     refine Subtype.ext (funext fun p => ?_)
@@ -205,10 +203,9 @@ theorem normal_count (x : s.Input) (i : s.Pin) :
         (header x i p, star (certify x i w.val) p) := inj (Prod.ext rfl a)
     exact congrArg (fun a => (a.2 none).1) b
   · intro v
-    have h := (passed_iff x i (certify x i v.val)).mpr ⟨v.property, rfl⟩
     exact Finset.prod_congr rfl fun p _ =>
       (inj.extend_apply sign (fun _ => 0) (header x i p, star (certify x i v.val) p)).trans
-        (ite_eq_left (h p))
+        (ite_eq_left (((passed_iff x i (certify x i v.val)).mpr ⟨v.property, rfl⟩) p))
   intro c hc
   have h (p : s.pid) : ∃ y, pack y = c.val p ∧ Check (header x i p) y := by
     have hn := Finset.prod_ne_zero_iff.mp hc p (Finset.mem_univ _)
@@ -238,14 +235,13 @@ theorem normal_count (x : s.Input) (i : s.Pin) :
 theorem verifier_count (x : s.Input) (i : Fin (s.D+1)) :
     (verifier s).pinCounts x (i, true) + (verifier s).pinCounts x (i, false) =
     (if i.val = 0 then 1 else 0) + score x (i, false) := by
-  classical
   refine congrArg₂ (· + ·) ?_ (normal_count x (i, false))
   rw [pinCounts, finsum_eq_sum_of_fintype, Finset.sum_eq_single_of_mem (emptyWire s)
     (Finset.mem_univ _)]
   · by_cases h : i = 0 <;> simp [verifier, h]
   · intro c _ hc
-    obtain ⟨p, hp⟩ := Function.ne_iff.mp (mt Subtype.ext hc)
-    exact Finset.prod_eq_zero (Finset.mem_univ p) (by simp [verifier, hp])
+    exact (Function.ne_iff.mp (mt Subtype.ext hc)).elim fun p hp => Finset.prod_eq_zero
+        (Finset.mem_univ p) (by simp [verifier, hp])
 
 /-!
 ## Simulating a soup
@@ -287,26 +283,26 @@ def box (c : A.Public) : Box s :=
   (A.publicThreshold c, S.publicCodec.patch (S.publicCodec.intoFin S.public_len) c)
 
 section
-variable {σ : Type} {D : Signals σ} {q : σ → A.Public → ℤ}
-  (r : S.publicCodec.Emissions (arityGate s) D (noteSlots s) q (Fin (noteSlots s)))
+variable {σ : Type} {D : Signals σ}
+variable {q : σ → A.Public → ℤ} (r : S.publicCodec.Emissions (arityGate s) D (noteSlots s) q (Fin
+    (noteSlots s)))
 
 def notes (a : σ) : Notes s :=
-  fun j => (S.box (r.dst j a), ⟨r.amount j a, (r.small j a).trans
+  fun j => (S.box (r.dst j a), ⟨r.amount .., (r.small j a).trans
     (Nat.pow_le_pow_right (by decide) (diag_bound s rfl))⟩)
 
 theorem notes_box (a : σ) (c : A.Public) : notesAmt (S.notes r a) (S.box c) = q a c := by
   have inj : Function.Injective S.box := fun _ _ h => patch_injective _ (congrArg Prod.snd h)
   rw [r.apply]
-  refine Finset.sum_congr rfl fun _ _ => ?_
-  exact @if_congr _ _ _ (Classical.propDecidable _) (Classical.propDecidable _) _ _ _ _
-    inj.eq_iff rfl rfl
+  exact Finset.sum_congr rfl fun _ _ => (@if_congr _ _ _ (Classical.propDecidable _)
+      (Classical.propDecidable _) _ _ _ _
+    inj.eq_iff rfl rfl)
 
-theorem notes_outside (a : σ) {b} (hb : b ∉ Set.range S.box) : notesAmt (S.notes r a) b = 0 :=
-  Finset.sum_eq_zero fun _ _ => ite_eq_right (fun h => hb ⟨_, h.symm⟩)
+
 theorem easy_notes : (notesCodec s).Easy (arityGate s) D (s.B (10^615)) (S.notes r) := by
   refine easy_pi_iff.mpr fun j => easy_prod_iff.mpr ⟨?_, easy_signed_iff.mpr ?_⟩
   · refine easy_prod_iff.mpr ⟨easy_bool_iff.mpr ?_, ?_⟩
-    · have ht : Bit (arityGate s) S.publicCodec.src (arity s + 0 + 1) A.publicThreshold :=
+    · have ht :=
         S.data.threshold_easy.sumElim (b := Codec.bool.option) (.const (k := 0) false)
       exact (ht.comp (r.dst_easy j)).mono (by
         haveI := diag_hint s S.public_len
@@ -329,8 +325,8 @@ def extEm : S.publicCodec.Emissions (arityGate s) s.headerCodec.src (noteSlots s
   have h := Easy.id s.headerCodec (w := arityGate s) (k := 0)
   have u : (-(A.cap : ℤ)).natAbs ≤ 2^arity s := by
     simpa only [Int.natAbs_neg, Int.natAbs_natCast] using S.small.trans (diag_bound s rfl)
-  have e := emits_extra _ u (h.snd.snd.fst.fin_val.cast.mono (Nat.zero_le _)) (by
-    intro a; rw [Int.natAbs_natCast]; exact a.2.2.1.isLt.le.trans (diag_bound s rfl))
+  have e := emits_extra _ u (h.snd.snd.fst.fin_val.cast.mono (Nat.zero_le _)) (fun a => by
+    exact a.2.2.1.isLt.le.trans (diag_bound s rfl))
   have ext := Emits.comp (d := Soup.inputCodec s) S.data.ext_emits (h.fst.prod h.snd.fst)
   have bonus := Emits.ite (h.fst.eq_const (fun _ => false)) e (.zero (k := 0))
   exact Classical.choice
@@ -366,18 +362,17 @@ theorem test_legal : Test (arityGate s) (dataCodec s).src (testBudget s) S.Legal
     rcases a with ⟨_|h, b⟩ <;> simp [Legal, Set.mem_range, f, g, Option.exists, padded, eq_comm]
   have hb := (Easy.id (dataCodec s) (w := arityGate s) (k := 0)).eq_const (none, blank s)
   have hf : S.data.row.Easy (arityGate s) ((dataCodec s).ofFn f) 0 id :=
-    Easy.of_patch (Easy.from_input (dataCodec s) f).snd.fst
+    fun i => ((Easy.from_input (dataCodec s) f).snd.fst) _ |>.congr fun _ => patch_apply ..
   have hg : s.headerCodec.Easy (arityGate s) ((dataCodec s).ofFn g) 0 id :=
     Easy.of_some (Easy.from_input (dataCodec s) g).fst
-  have hu := S.data.row_fast.test_image (p := s.B (10^620)) (f := f) (d := dataCodec s)
-    (easy_prod_iff.mpr ⟨.const _, easy_prod_iff.mpr ⟨(Easy.id S.data.row).patch _,
-      easy_prod_iff.mpr ⟨easy_signed_iff.mpr (S.data.weight_easy.mono (diag_bound s rfl)),
-      (S.easy_notes S.rowEm).mono (diag_bound s rfl)⟩⟩⟩) hf
   have hv := s.fast_headerCodec.test_image (p := s.B (10^630)) (f := g) (d := dataCodec s)
     (easy_prod_iff.mpr ⟨(Easy.id _).some, easy_prod_iff.mpr
       ⟨.const _, easy_prod_iff.mpr ⟨.const _,
         (S.easy_notes S.extEm).mono (diag_bound s rfl)⟩⟩⟩) hg
-  exact ((hb.or (hu.or hv)).congr he).mono (by
+  exact ((hb.or ((S.data.row_fast.test_image (p := s.B (10^620)) (f := f) (d := dataCodec s)
+    (easy_prod_iff.mpr ⟨.const _, easy_prod_iff.mpr ⟨(Easy.id S.data.row).patch _,
+      easy_prod_iff.mpr ⟨easy_signed_iff.mpr (S.data.weight_easy.mono (diag_bound s rfl)),
+      (S.easy_notes S.rowEm).mono (diag_bound s rfl)⟩⟩⟩) hf).or hv)).congr he).mono (by
     simp only [Nat.mul_zero]
     haveI := diag_hint s ((fast_data s 0).len_le); exact diag_bound s rfl)
 
@@ -386,32 +381,30 @@ theorem test_legal : Test (arityGate s) (dataCodec s).src (testBudget s) S.Legal
 structure Session where
   input : s.Input
   scripts : Data s → Script s
-  ok (t : Option s.Header) (u : Packet s) :
+  ok t u :
     Allowed input t u ↔ S.Legal (t, u.body) ∧ scripts (t, u.body) = u.script
 
 namespace Session
 variable {S} (J : S.Session)
 def ord (a : Option A.Row) : Packet s := ⟨S.padded a, J.scripts (none, S.padded a)⟩
 def ext (h : s.Header) : Packet s := ⟨S.exterior h, J.scripts (some h, S.exterior h)⟩
-theorem allowed_none (u) : Allowed J.input none u ↔ ∃ a, J.ord a = u := by
+theorem allowed_none u : Allowed J.input none u ↔ ∃ a, J.ord a = u := by
   rw [J.ok]
   rcases u with ⟨b, y⟩
-  change (b ∈ Set.range S.padded ∧ J.scripts (none, b) = y) ↔
-    ∃ a, (S.padded a, J.scripts (none, S.padded a)) = (b, y)
-  simp only [Set.mem_range, Prod.mk.injEq, ← exists_and_right]
-  exact exists_congr fun a => and_congr_right fun e => by rw [e]
+  change b ∈ Set.range S.padded ∧ J.scripts _ = y ↔
+    ∃ a, (S.padded a, J.scripts _) = (b, y)
+  simpa [Set.mem_range, Prod.mk.injEq, ← exists_and_right] using exists_congr fun a =>
+      and_congr_right fun e => by rw [e]
 
 theorem allowed_some (h u) : Allowed J.input (some h) u ↔ J.ext h = u := by
   rw [J.ok]
   rcases u with ⟨b, y⟩
   change (S.exterior h = b ∧ J.scripts (some h, b) = y) ↔
-    (S.exterior h, J.scripts (some h, S.exterior h)) = (b, y)
-  simp only [Prod.mk.injEq]
-  exact and_congr_right fun e => by rw [e]
+    (S.exterior h, J.scripts _) = (b, y)
+  simpa [Prod.mk.injEq] using and_congr_right fun e => by rw [e]
 
 theorem ord_injective : Function.Injective J.ord := by
-  have row_ne (r) : S.row r ≠ blank s := by
-    intro h
+  have row_ne (r) : S.row r ≠ blank s := fun h => by
     have e := congrArg (fun a => notesAmt a.notes (S.box (.inr none))) h
     change notesAmt (S.notes S.rowEm r) _ = _ at e
     rw [notes_box, blank_notes] at e
@@ -441,33 +434,30 @@ theorem queue_plans (a) : queue (J.plans i a) = J.ord ∘ a := by
 
 variable (a : Tape A)
 theorem prod_plans {M : Type} [CommMonoid M] (f : Payload s → M) (h : f (blank s) = 1) :
-    (∏ p, ∏ k, f (J.plans i a p k).body) =
-      ((contents a).map (f ∘ S.row)).prod *
-        ∏ p, f (S.exterior (header J.input i p)) := by
+    ∏ p, ∏ k, f (J.plans i a p k).body =
+      ((contents a).map <| f ∘ S.row).prod *
+        ∏ p, f (S.exterior <| header J.input i p) := by
   simp only [Fintype.prod_option, Finset.prod_mul_distrib]
   rw [mul_comm, prod_contents,
-    ← (slot s (qh s)).prod_comp (fun k => Option.elim (a k) 1 (f ∘ S.row)),
+    ← (slot ..).prod_comp _,
     Fintype.prod_prod_type]
-  refine congrArg₂ _ ?_ rfl
+  apply congrArg₂ _ _ rfl
   refine Finset.prod_congr rfl fun p _ => Finset.prod_congr rfl fun j _ => ?_
-  change f (S.padded (a (slot s _ (p, j)))) = _
+  change f (S.padded _) = _
   cases a _
-  · exact h
-  · rfl
+  assumption
+  rfl
 
-theorem box_plans (c : A.Public) :
-    (∑ p, ∑ k, notesAmt (J.plans i a p k).body.notes (S.box c)) =
-      A.publicSum (contents a) c + ∑ p, fromHeader (A := A) (header J.input i p) c := by
-  refine (J.prod_plans (M := Multiplicative ℤ) i a
-    (fun y => notesAmt y.notes (S.box c)) (blank_notes _)).trans ?_
-  change ((contents a).map _).sum + ∑ p,
-    notesAmt (S.exterior (header J.input i p)).notes (S.box c) = _
+theorem box_plans c :
+    ∑ p, ∑ k, notesAmt (J.plans i a p k).body.notes (S.box c) =
+      A.publicSum (contents a) c + ∑ p, fromHeader (header J.input i p) c := by
+  apply (J.prod_plans (M := Multiplicative ℤ) i a
+    (fun y => notesAmt ..) <| blank_notes _).trans
   congr 1
-  · let ev := Pi.evalAddMonoidHom (fun _ : A.Public => ℤ) c
-    refine Eq.trans ?_ (map_multiset_sum ev ((contents a).map A.publicRow)).symm
-    rw [Multiset.map_map]
-    exact congrArg (fun f => ((contents a).map f).sum) (funext fun r => S.notes_box S.rowEm r c)
-  · exact Finset.sum_congr rfl fun p _ => S.notes_box S.extEm _ c
+  apply Eq.trans _ (map_multiset_sum (Pi.evalAddMonoidHom ..) <| contents a |>.map A.publicRow).symm
+  simp
+  exact congrArg ((contents a).map · |>.sum) <| funext fun r => S.notes_box ..
+  exact Finset.sum_congr rfl fun p _ => S.notes_box ..
 
 def Pinned (m : Multiset A.Row) : Prop := A.Valid J.input m ∧ A.exponent m = -(i.1.val : ℤ)
 theorem admissible_plans :
@@ -494,18 +484,17 @@ theorem admissible_plans :
   · refine le_trans (b := 0) (le_of_eq ?_) (Int.natCast_nonneg _)
     refine Finset.sum_eq_zero fun p _ => Finset.sum_eq_zero fun k _ => ?_
     cases k with
-    | none => exact S.notes_outside S.extEm _ hb
+    | none => exact (Finset.sum_eq_zero fun _ _ => ite_eq_right (fun h => hb ⟨_, h.symm⟩))
     | some j =>
       change notesAmt (S.padded (a (slot s _ (p, j)))).notes b = 0
       cases a _
       · exact blank_notes b
-      · exact S.notes_outside S.rowEm _ hb
+      · exact (Finset.sum_eq_zero fun _ _ => ite_eq_right (fun h => hb ⟨_, h.symm⟩))
 
 /-! ## Matching counts  -/
 
 abbrev Good := {a : Tape A // Monotone (J.ord ∘ a) ∧ J.Pinned i (contents a)}
 theorem score_eq : score J.input i = ∑ᶠ a : J.Good i, A.weights (contents a.val) := by
-  unfold score
   refine transport (fun a => ⟨J.plans i a.val, (J.admissible_plans ..).mpr a.property⟩) ?_ ?_ ?_
   · intro a b e
     have he := congrArg queue (congrArg Subtype.val e)
@@ -521,8 +510,7 @@ theorem score_eq : score J.input i = ∑ᶠ a : J.Good i, A.weights (contents a.
       refine funext fun p => funext ?_
       rintro (_|j)
       · exact (J.allowed_some ..).mp (hv.permitted p none)
-      · rw [plans, flatten_slot]
-        exact hu p j
+      · simpa only [plans, flatten_slot] using hu p j
     subst v
     exact ⟨⟨_, (J.admissible_plans ..).mp hv⟩, rfl⟩
 
@@ -532,26 +520,23 @@ theorem score_pinCounts : score J.input i = A.pinCounts J.input i.1.val := by
   symm
   refine transport (fun a => ⟨contents a.val, a.property.2.1⟩) ?_ ?_ ?_
   · intro a b e
-    apply Subtype.ext
-    exact contents_inj (v := a.val) (w := b.val) a.property.1 b.property.1 (congrArg Subtype.val e)
+    exact Subtype.ext <| contents_inj (v := a.val) (w := b.val) a.property.1 b.property.1
+        (congrArg Subtype.val e)
   · exact fun a => ite_eq_left a.property.2.2
   · rintro ⟨m, hm⟩ hn
-    have he : A.exponent m = -(i.1.val : ℤ) := of_not_not (fun h => hn (ite_eq_right h))
     have h : m.card ≤ Fintype.card (Pos (s.L + qh s)) := by
       rw [Fintype.card_fin, pow_add, pow_qh]
       exact hm.size.trans S.small
     obtain ⟨a, ha, rfl⟩ := exists_contents_eq m h
-    exact ⟨⟨a, ha, hm, he⟩, rfl⟩
+    exact ⟨⟨a, ha, hm, (of_not_not (fun h => hn (ite_eq_right h)))⟩, rfl⟩
 end Session
 end Sim
 
-theorem assemblyStep : HostDiagonal := by
-  intro s
+theorem assemblyStep : HostDiagonal := fun s => by
   refine ⟨verifier s, verifier_fast s, fun A h ⟨d⟩ => ?_⟩
   let S : Sim A := ⟨h, d⟩
-  have hg : 4 ≤ arityGate s := diag_bound s rfl
-  obtain ⟨x, y, hy⟩ := JointPairs.realize (width_le s) (max_le hg le_rfl) (s.B_pos _) S.test_legal
+  obtain ⟨x, y, hy⟩ := JointPairs.realize (width_le s) (max_le (diag_bound s rfl) le_rfl)
+      (s.B_pos _) S.test_legal
   let J : S.Session := ⟨x, y, fun t u => hy (t, u.body) u.script⟩
-  refine ⟨J.input, val_eq_one_add _ _ _ ?_⟩
-  simp [verifier_count, J.score_pinCounts]
+  exact ⟨J.input, val_eq_one_add _ _ _ (by simp [verifier_count, J.score_pinCounts])⟩
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Host

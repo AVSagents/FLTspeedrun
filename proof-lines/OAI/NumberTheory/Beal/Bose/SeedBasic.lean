@@ -17,16 +17,14 @@ theorem one_lt_q : 1 < q p n := one_lt_pow₀ p.property.one_lt (Nat.succ_ne_zer
 instance : NeZero (q p n) := ⟨(lt_trans zero_lt_one (one_lt_q p n)).ne'⟩
 
 section Labels
-variable (A : Type) [Field A] [CharZero A] [IsAlgClosed A]
-variable {p n}
+variable (A : Type) [Field A] [CharZero A] [IsAlgClosed A] {p n}
 /-- Primitive root of order `q p n - 1`. -/
-def root (p : Nat.Primes) (n : ℕ) : A :=
-  haveI : NeZero (q p n - 1) := ⟨(Nat.sub_pos_of_lt (one_lt_q p n)).ne'⟩
-  (HasEnoughRootsOfUnity.exists_primitiveRoot A (q p n - 1)).choose
+def root (p : Nat.Primes) (n : ℕ) := haveI : NeZero _ := ⟨(Nat.sub_pos_of_lt <| one_lt_q p n).ne'⟩
+  (HasEnoughRootsOfUnity.exists_primitiveRoot A <| q p n - 1).choose
 
-theorem root_isPrimitiveRoot (p : Nat.Primes) (n : ℕ) : IsPrimitiveRoot (root A p n) (q p n - 1) :=
-  haveI : NeZero (q p n - 1) := ⟨(Nat.sub_pos_of_lt (one_lt_q p n)).ne'⟩
-  (HasEnoughRootsOfUnity.exists_primitiveRoot A (q p n - 1)).choose_spec
+theorem root_isPrimitiveRoot p n : IsPrimitiveRoot (root A p n) <| q p n - 1 :=
+  haveI : NeZero _ := ⟨(Nat.sub_pos_of_lt <| one_lt_q p n).ne'⟩
+  (HasEnoughRootsOfUnity.exists_primitiveRoot ..).choose_spec
 
 /-- Single slot value, with label `0` duplicating label `1`. -/
 def slot (x : Fin (q p n)) : A := root A p n ^ (x.val - 1)
@@ -44,26 +42,21 @@ theorem slot_finOrder (x : Fin (q p n)) : IsOfFinOrder (slot A x) :=
 theorem slot_ne_zero (x : Fin (q p n)) : slot A x ≠ 0 := (slot_finOrder A x).isUnit.ne_zero
 theorem slot_integral (x : Fin (q p n)) : IsIntegral ℤ (slot A x) :=
   IsIntegral.of_pow (Nat.sub_pos_of_lt (one_lt_q p n)) (by
-    rw [slot_pow]
-    exact isIntegral_one)
+    simpa only [slot_pow] using isIntegral_one)
 
 @[simp] theorem teich_zero : teich A (0 : Fin (q p n)) = 0 := ite_eq_left rfl
 theorem teich_pow (x : Fin (q p n)) : teich A x ^ q p n = teich A x := by
   unfold teich
   split
-  · exact zero_pow (NeZero.ne _)
-  · nth_rw 1 [← Nat.sub_add_cancel (one_lt_q p n).le]
-    rw [pow_succ, slot_pow, one_mul]
+  exact zero_pow <| NeZero.ne _
+  rw [← Nat.sub_add_cancel (one_lt_q ..).le, pow_succ, slot_pow, one_mul]
 
 theorem teich_integral (x : Fin (q p n)) : IsIntegral ℤ (teich A x) := by
   grind [teich, isIntegral_zero, slot_integral]
 
-theorem teich_injective : Function.Injective (teich A (p := p) (n := n)) := by
-  intro x y h
-  have step (hx : x ≠ 0) (hy : y ≠ 0) (e : slot A x = slot A y) : x = y := by
-    have hx' : x.val ≠ 0 := by simpa using hx
-    have hy' : y.val ≠ 0 := by simpa using hy
-    have : x.val - 1 = y.val - 1 := (root_isPrimitiveRoot A p n).pow_inj (by omega) (by omega) e
+theorem teich_injective : Function.Injective <| teich A (p := p) (n := n) := fun x y h => by
+  have step (hx : x ≠ 0) (hy : y ≠ 0) (e : slot A x = slot A y) := by
+    have := root_isPrimitiveRoot .. |>.pow_inj (by omega) (by omega) e
     omega
   grind [teich, slot_ne_zero]
 end Labels
@@ -115,29 +108,28 @@ private theorem sqrt_sqrt_pow (hb : 0 ≤ b) : √(√b) ^ 4 = b := by
   rw [show (4 : ℕ) = 2 * 2 from rfl, pow_mul, sq_sqrt (sqrt_nonneg _), sq_sqrt hb]
 
 private theorem log_card_le (hb : 1 ≤ cutoff b) :
-    log (Nat.card (Seed b)) ≤ 2 * (cutoff b : ℝ) ^ 3 := by
+    log (Nat.card <| Seed b) ≤ 2 * cutoff b ^ 3 := by
   let d : ℝ := cutoff b
   have hd : 1 ≤ d := by unfold d; exact_mod_cast hb
-  have hpos : 0 ≤ d := zero_le_one.trans hd
   have hc : (Fintype.card (Index b) : ℝ) ≤ d := by
     simpa [d] using Nat.cast_le (α := ℝ) |>.mpr (Fintype.card_le_of_embedding (embed b))
-  unfold Seed
-  rw [Nat.card_pi, Nat.cast_prod, log_prod (fun _ _ => Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
+  simp only [Seed, Nat.card_pi, Nat.cast_prod, log_prod
+      (fun _ _ => Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
   refine le_trans (b := ∑ _ : Index b, 2 * d * d) (Finset.sum_le_sum fun i _ => ?_) ?_
   · rw [Nat.card_fin, q, Nat.cast_pow, log_pow, Nat.cast_add, Nat.cast_one]
-    exact mul_le_mul_of_nonneg (by change d + 1 ≤ 2 * d; linarith)
+    exact mul_le_mul_of_nonneg (by linarith)
       ((log_le_self (Nat.cast_nonneg _)).trans (by unfold d; exact_mod_cast i.property.le))
-      (by positivity) hpos
-  · rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    exact (mul_le_mul_of_nonneg_right hc (by positivity : 0 ≤ 2*d*d)).trans_eq
-      (by change _ = 2 * d ^ 3; ring)
+      (by positivity) (zero_le_one.trans hd)
+  · simpa [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] using (mul_le_mul_of_nonneg_right hc
+      (by positivity : 0 ≤ 2*d*d)).trans_eq
+      (by ring)
 
 theorem tends_log_card : Tendsto (fun b => log (Nat.card (Seed b)) / b) atTop (𝓝 0) := by
   have hu : Tendsto (fun b => 2 / (cutoff b : ℝ)) atTop (𝓝 0) :=
     tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.comp tends_cutoff)
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hu ?_ ?_
-  · filter_upwards [eventually_ge_atTop (0 : ℝ)] with b hb
-    exact div_nonneg (log_nonneg (by exact_mod_cast (Nat.card_pos))) hb
+  · exact (eventually_ge_atTop (0 : ℝ)).mono fun b hb => div_nonneg (log_nonneg (by exact_mod_cast
+      (Nat.card_pos))) hb
   · filter_upwards [eventually_gt_atTop (0 : ℝ),
       tends_cutoff.eventually (eventually_ge_atTop 1)] with b hb hd
     have hd' : 0 < (cutoff b : ℝ) := by exact_mod_cast hd
@@ -146,22 +138,22 @@ theorem tends_log_card : Tendsto (fun b => log (Nat.card (Seed b)) / b) atTop (�
       (sqrt_sqrt_pow hb.le)
     linear_combination (cutoff b : ℝ) * (log_card_le hd) + 2 * bound
 
-theorem tends_q (p : Nat.Primes) : Tendsto (q p) atTop atTop :=
-  (tendsto_pow_atTop_atTop_of_one_lt p.property.one_lt).comp
-    (tendsto_atTop_mono (f := id) (g := fun n => n+1) (fun _ => Nat.le_succ _) tendsto_id)
+theorem tends_q p : Tendsto (q p) atTop atTop :=
+  tendsto_pow_atTop_atTop_of_one_lt p.property.one_lt |>.comp
+    <| tendsto_atTop_mono (fun _ => Nat.le_succ _) tendsto_id
 
-theorem tends_div_q (p : Nat.Primes) :
-    Tendsto (fun b : ℝ => b / (q p (cutoff b) : ℝ)) atTop (𝓝 0) := by
-  have hn : Tendsto (fun b => cutoff b + 1) atTop atTop :=
-    tendsto_atTop_mono (fun _ => Nat.le_succ _) tends_cutoff
-  have hu := (tendsto_pow_const_div_const_pow_of_one_lt 4
-    (by exact_mod_cast p.property.one_lt : 1 < (p.val : ℝ))).comp hn
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hu ?_ ?_
-  · filter_upwards [eventually_ge_atTop (0 : ℝ)] with b hb
-    exact div_nonneg hb (Nat.cast_nonneg _)
-  · filter_upwards [eventually_ge_atTop (0 : ℝ)] with b hb
-    simp only [Function.comp_apply, q, Nat.cast_pow, Nat.cast_add, Nat.cast_one]
-    exact div_le_div_of_nonneg_right ((sqrt_sqrt_pow hb).symm.le.trans
-      (pow_le_pow_left₀ (sqrt_nonneg _) (Nat.lt_floor_add_one _).le _)) (by positivity)
+theorem tends_div_q p :
+    Tendsto (fun b => b / q p (cutoff b)) atTop <| 𝓝 0 := by
+  apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds <|
+    tendsto_pow_const_div_const_pow_of_one_lt 4
+    (mod_cast p.property.one_lt : 1 < (p.val : ℝ)) |>.comp <| tendsto_atTop_mono (fun _ =>
+      Nat.le_succ _) tends_cutoff
+  filter_upwards [eventually_ge_atTop _] with b hb
+  exact div_nonneg hb <| Nat.cast_nonneg _
+  filter_upwards [eventually_ge_atTop _] with b hb
+  simp [Function.comp_apply, q, Nat.cast_pow, Nat.cast_add, Nat.cast_one]
+  apply div_le_div_of_nonneg_right <| sqrt_sqrt_pow hb |>.symm.le.trans
+    <| pow_le_pow_left₀ (sqrt_nonneg _) (Nat.lt_floor_add_one _).le _
+  positivity
 end Seed
 end OAI.NumberTheory.Beal

@@ -34,7 +34,7 @@ private lemma expW_add (w x y) : expW w (x + y) = expW w x * expW w y := by
 
 private lemma expW_zero (w) : expW w 0 = 1 := by simp [expW]
 private lemma expW_bot (w) : expW w ⊥ = 0 := by simp [expW]
-private lemma expW_nsmul (w) (n : ℕ) (x) : expW w (n • x) = expW w x ^ n := by
+private lemma expW_nsmul w n x : expW w (n • x) = expW w x ^ n := by
   induction n with
   | zero => rw [zero_smul, expW_zero, pow_zero]
   | succ n ih => rw [succ_nsmul, expW_add, ih, pow_succ]
@@ -51,34 +51,38 @@ variable {K S X Y : Type} [Field K] {v : AbsoluteValue K ℝ}
 /-! ## Envelope -/
 
 private abbrev chip [Finite X] (L : Layout S X) (T : X → K) := (Raw.of L T).obj
-private lemma mul_chip [Finite X] [Finite Y] (L : Layout S X) (M : Layout S Y)
-    (T : X → K) (U : Y → K) : chip L T * chip M U = chip (L.prod M) (tmul T U) := rfl
-private def rate (w : ℝ) [Finite X] (L : Layout S X) : (X → K) → ℝ :=
-  hull (fun T => expW w (p.val L T))
-private lemma rate_nonneg (w) [Finite X] (L : Layout S X) (T) : 0 ≤ rate p w L T :=
+private lemma mul_chip [Finite X] [Finite Y] L (M : Layout S Y)
+    (T : X → K) U : chip L T * chip M U = chip (L.prod M) (tmul T U) := rfl
+private def rate (w : ℝ) [Finite X] (L : Layout S X) := hull (expW w <| p.val L ·)
+section
+variable (w) [Finite X] (L : Layout S X)
+private lemma rate_nonneg T : 0 ≤ rate p w L T :=
   hull_nonneg (fun _ => expW_nonneg ..) _
-private lemma rate_zero (w) [Finite X] (L : Layout S X) : rate p w L 0 = 0 :=
+private lemma rate_zero : rate p w L 0 = 0 :=
   hull_zero (fun _ => expW_nonneg ..)
+end
 
 variable {w : ℝ} (hw : 0 < w)
 include hw
 section
 variable [Finite X] [Finite Y] {L : Layout S X} {M : Layout S Y}
-private lemma rate_map (e : (X → K) →+ (Y → K)) (h : ∀ T, p.val M (e T) ≤ p.val L T) (T : X → K) :
+section
+variable (e : (X → K) →+ (Y → K))
+private lemma rate_map (h : ∀ T, p.val M (e T) ≤ p.val L T) (T : X → K) :
     rate p w M (e T) ≤ rate p w L T :=
   hull_map_le (fun _ => expW_nonneg ..) (fun _ => expW_nonneg ..) e
     (fun _ => (expW_strictMono hw).monotone (h _)) T
 
-private lemma rate_map_mul (e : (X → K) →+ (Y → K)) {a : WithBot ℝ}
+private lemma rate_map_mul {a}
     (h : ∀ T, p.val M (e T) ≤ a + p.val L T) (T : X → K) :
     rate p w M (e T) ≤ expW w a * rate p w L T :=
   hull_map_le_mul (fun _ => expW_nonneg ..) (fun _ => expW_nonneg ..) e (expW_nonneg ..)
     (fun _ => ((expW_strictMono hw).monotone (h _)).trans_eq (expW_add ..)) T
+end
 
-private lemma rate_pull {f : Y → X} (hf : M.Local L f) (T : X → K) :
-    rate p w M (T ∘ f) ≤ rate p w L T :=
-  rate_map p hw ⟨⟨fun T => T ∘ f, rfl⟩, fun _ _ => rfl⟩
-    (fun T => p.val_pull_le T hf) T
+private lemma rate_pull {f} (hf : M.Local L f) T :
+    rate p w M (T ∘ f) ≤ rate p w L T := rate_map p hw ⟨.mk _ rfl, fun _ _ => rfl⟩
+    (p.val_pull_le · hf) T
 
 private lemma rate_tmul (L : Layout S X) (M : Layout S Y) (T U) :
     rate p w (L.prod M) (tmul T U) ≤ expW w (p.val L T) * rate p w M U :=
@@ -86,29 +90,27 @@ private lemma rate_tmul (L : Layout S X) (M : Layout S Y) (T U) :
     ⟨⟨tmul T, funext fun _ => mul_zero _⟩, fun _ _ => funext fun _ => mul_add ..⟩
     (fun U => (p.val_tmul L M T U).le) U
 
-private lemma rate_smul (L : Layout S X) (c : K) (T : X → K) :
-    rate p w L (c • T) = expW w (logBot (v c)) * rate p w L T := by
-  have h (d : K) (U : X → K) : rate p w L (d • U) ≤ expW w (logBot (v d)) * rate p w L U :=
-    rate_map_mul p hw ⟨⟨(d • ·), smul_zero _⟩, smul_add _⟩
-      (fun U => (p.val_smul L d U).le) U
+private lemma rate_smul L c (T : X → K) :
+    rate p w L (c • T) = expW w (logBot <| v c) * rate p w L T := by
+  have h d U : rate p w L (d • U) ≤ expW .. * rate .. :=
+    rate_map_mul p hw ⟨⟨_, smul_zero _⟩, smul_add _⟩
+      (p.val_smul L d · |>.le) U
   by_cases hc : c = 0
-  · simp [hc, rate_zero, expW_bot]
-  apply le_antisymm (h ..)
-  have hh := mul_le_mul_of_nonneg_left (h c⁻¹ (c • T)) (expW_nonneg w (logBot (v c)))
+  simp [hc, rate_zero, expW_bot]
+  apply le_antisymm <| h ..
+  have hh := mul_le_mul_of_nonneg_left (h c⁻¹ <| c • T) <| expW_nonneg w <| logBot <| v c
   rwa [inv_smul_smul₀ hc, ← mul_assoc, ← expW_add, ← logBot_mul, ← map_mul,
     mul_inv_cancel₀ hc, map_one, logBot_one, expW_zero, one_mul] at hh
 end
 
-private lemma rate_le_rel {r s : Raw K S} (h : r.Rel s) :
+private lemma rate_le_rel {r s : Raw ..} (h : r.Rel s) :
     rate p w r.lay r.val ≤ rate p w s.lay s.val := by
   rcases h with ⟨e, he, h⟩ | ⟨hr, -⟩
-  · rw [funext h]
-    exact rate_pull p hw he _
-  · simpa [hr, rate_zero] using rate_nonneg ..
+  exact funext h ▸ rate_pull p hw he _
+  simpa [hr, rate_zero] using rate_nonneg ..
 
-private def envelope : Obj K S → ℝ :=
-  Quotient.lift (fun r => rate p w r.lay r.val) fun _ _ h =>
-    le_antisymm (rate_le_rel p hw h) (rate_le_rel p hw (Raw.Rel.symm h))
+private def envelope : Obj K S → ℝ := Quotient.lift _ fun _ _ h =>
+    le_antisymm (rate_le_rel p hw h) <| rate_le_rel p hw <| Raw.Rel.symm h
 
 private lemma envelope_chip [Finite X] (L : Layout S X) (T) :
     envelope p hw (chip L T) = rate p w L T := rfl
@@ -117,9 +119,8 @@ private lemma envelope_nonneg (x) : 0 ≤ envelope p hw x := by
   exact rate_nonneg ..
 
 private lemma envelope_one : envelope p hw 1 = 1 := by
-  let L := Layout.subsingle S Unit
   let T : Unit → K := fun _ => 1
-  change hull (fun U => expW w (p.val L U)) T = 1
+  change hull (fun U => expW w (p.val (Layout.subsingle S Unit) U)) T = 1
   apply le_antisymm
   · exact (hull_le (fun _ => expW_nonneg ..) _).trans_eq (by rw [p.val_one, expW_zero])
   -- In any decomposition of the unit, at least one term has large enough entry.
@@ -132,8 +133,7 @@ private lemma envelope_one : envelope p hw 1 = 1 := by
   obtain ⟨i, -, hi⟩ := p.ultra.finset_image_add_of_nonempty (fun i => U i ()) Finset.univ_nonempty
   rw [he, show T () = 1 from rfl, map_one] at hi
   refine le_trans ?_ (Finset.single_le_sum (fun _ _ => expW_nonneg ..) (Finset.mem_univ i))
-  rw [← expW_zero w]
-  exact (expW_strictMono hw).monotone
+  simpa only [← expW_zero w] using (expW_strictMono hw).monotone
     ((logBot_one.symm.trans_le (logBot_mono zero_le_one hi)).trans (p.entry_le_val ..))
 
 private lemma envelope_bound [Finite X] (L : Layout S X) (T) (t : Obj K S) :
@@ -147,9 +147,11 @@ section
 variable {p} {hw} {q : Obj K S →* ℝ} (hq : OrbitCone (envelope p hw) q)
 include hq
 private lemma q_nonneg (x) : 0 ≤ q x := hq.nonneg (envelope_nonneg p hw) _
-private lemma q_upper [Finite X] (L : Layout S X) (T) : q (chip L T) ≤ expW w (p.val L T) :=
+section
+variable [Finite X] (L : Layout S X)
+private lemma q_upper (T) : q (chip L T) ≤ expW w (p.val L T) :=
   hq.bound (map_one q) (envelope_bound p hw L T)
-private lemma q_eq_zero [Finite X] (L : Layout S X) (T) : q (chip L T) = 0 ↔ T = 0 := by
+private lemma q_eq_zero (T) : q (chip L T) = 0 ↔ T = 0 := by
   constructor
   · intro h
     funext x
@@ -165,27 +167,28 @@ private lemma q_eq_zero [Finite X] (L : Layout S X) (T) : q (chip L T) = 0 ↔ T
     exact lower
   · rintro rfl
     exact le_antisymm (by simpa [expW_bot] using q_upper hq L 0) (q_nonneg hq _)
+end
 
 private lemma q_smul [Finite X] (L : Layout S X) (c : K) (T) :
     q (chip L (c • T)) = expW w (logBot (v c)) * q (chip L T) := by
   have he (t) : envelope p hw (chip L (c • T) * t) =
       expW w (logBot (v c)) * envelope p hw (chip L T * t) := by
     obtain ⟨@⟨Y, _, M, U⟩, rfl⟩ := t.exists_rep
-    change rate p w (L.prod M) (tmul (c • T) U) = _ * rate p w (L.prod M) (tmul T U)
+    change rate p w (L.prod M) (tmul (c • T) U) = _ * rate ..
     rw [show tmul (c • T) U = c • tmul T U from funext fun _ => mul_assoc .., rate_smul p hw]
-  apply le_antisymm (hq.le_mul fun t => (he t).le)
-  rw [← one_mul (q (chip L (c • T)))]
-  exact hq.coeff_le fun t => by rw [one_mul, he]
+  exact le_antisymm (hq.le_mul fun t => (he t).le) <| one_mul (q (chip L
+      (c • T))) ▸ hq.coeff_le fun t => by rw [one_mul, he]
 
-private lemma q_sum [Finite X] (L : Layout S X) {I : Type} [Fintype I] (T : I → X → K) :
-    q (chip L (∑ i, T i)) ≤ ∑ i, q (chip L (T i)) := by
-  refine hq.le_sum fun t => ?_
-  obtain ⟨@⟨Y, _, M, U⟩, rfl⟩ := t.exists_rep
-  change rate p w (L.prod M) (tmul (∑ i, T i) U) ≤ ∑ i, rate p w (L.prod M) (tmul (T i) U)
-  rw [show tmul (∑ i, T i) U = ∑ i, tmul (T i) U by ext; simp [Finset.sum_mul]]
-  exact hull_sum_le (fun _ => expW_nonneg ..) ..
+private lemma q_sum [Finite X] L {I : Type} [Fintype I] (T : I → X → K) :
+    q (chip L <| ∑ i, T i) ≤ ∑ i, q (chip L <| T i) := hq.le_sum fun t => by
+      obtain ⟨@⟨Y, _, M, U⟩, rfl⟩ := t.exists_rep
+      change rate p w _ (tmul _ U) ≤ ∑ i, rate ..
+      exact show tmul (∑ i, T i) U = ∑ i, tmul (T i) U by ext; simp [Finset.sum_mul] ▸ hull_sum_le
+          (fun
+        _ => expW_nonneg ..) ..
 
-private lemma q_mono [Fintype X] [Finite Y] {L : Layout S X} {M : Layout S Y} {T U}
+variable [Fintype X] [Finite Y] {L : Layout S X} {M : Layout S Y} {T U} in
+private lemma q_mono
     {f : X × Y → K} (hf : (L.prod M).Pure f) (hi : ∀ i, v (f i) ≤ 1)
     (h : ∀ y, U y = ∑ x, T x * f (x, y)) : q (chip M U) ≤ q (chip L T) := by
   refine hq.le fun t => ?_
@@ -228,14 +231,14 @@ the original price throughout, satisfying the soft sum inequality at
 the given `w > 0` (with no condition on placement). The resulting
 price of the target can be realized asymptotically via the original
 prices on summands, with any strict loss. -/
-public theorem exists_minorant [Finite X] (L : Layout S X) (T : X → K) :
+public theorem exists_minorant [Finite X] L T :
     ∃ m : FlexPrice S v,
-      (∀ {Y : Type} [Finite Y] (M : Layout S Y) (U), m.val M U ≤ p.val M U) ∧
-      (∀ {Y I : Type} [Finite Y] [Fintype I] (M : Layout S Y) (U : I → Y → K),
-        m.val M (∑ i, U i) ≤ soft w (fun i => m.val M (U i))) ∧
-      ∀ b : WithBot ℝ, m.val L T < b → ∀ᶠ n : ℕ in atTop,
+      (∀ {Y} [Finite Y] (M : Layout S Y) U, m.val M U ≤ p.val M U) ∧
+      (∀ {Y I : Type} [Finite Y] [Fintype I] M (U : I → Y → K),
+        m.val M (∑ i, U i) ≤ soft w fun i => m.val M <| U i) ∧
+      ∀ b, m.val L T < b → ∀ᶠ n in atTop,
         ∃ (I : Type) (_ : Fintype I) (U : I → (Fin n → X) → K),
-          ∑ i, U i = tpow T n ∧ soft w (fun i => p.val (L.pow n) (U i)) < n • b := by
+          ∑ i, U i = tpow T n ∧ soft w (fun i => p.val (L.pow n) <| U i) < n • b := by
   have hbound : ∀ x, ∃ C, ∀ t, envelope p hw (x * t) ≤ C * envelope p hw t := by
     intro x
     induction x using Obj.induct with
@@ -246,8 +249,7 @@ public theorem exists_minorant [Finite X] (L : Layout S X) (T : X → K) :
   · simpa only [← (expW_strictMono hw).le_iff_le, expW_soft hw, expW_minorant] using q_sum hq ..
   rw [← (expW_strictMono hw).lt_iff_lt, expW_minorant] at hb
   filter_upwards [hg _ hb] with n hn
-  have he : chip (L.pow n) (tpow T n) = chip L T ^ n := (Raw.of L T).power_obj n
-  rw [← expW_nsmul, ← he, envelope_chip, rate, hull] at hn
+  rw [← expW_nsmul, ← ((Raw.of L T).power_obj n), envelope_chip, rate, hull] at hn
   obtain ⟨_, ⟨I, _, U, hU, rfl⟩, h⟩ := exists_lt_of_csInf_lt (offers_nonempty ..) hn
   exact ⟨I, inferInstance, U, hU, (by rwa [← (expW_strictMono hw).lt_iff_lt, expW_soft hw])⟩
 end OAI.NumberTheory.ExtendedRiemannHypothesis.Envelope

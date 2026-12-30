@@ -19,7 +19,9 @@ and noise coefficients, and the weights for the formal variables.
 namespace OAI.NumberTheory.Beal.WindowPrice.TapList
 open Cone OAI.NumberTheory.ExtendedRiemannHypothesis
 variable {X Y Z : Type}
-def pull (f : Y → X) : TapList X →+ TapList Y :=
+section
+variable (f : Y → X) (t : TapList X) (a g : ℝ)
+def pull : TapList X →+ TapList Y :=
   Multiset.mapAddMonoidHom fun t => { t with f := t.f ∘ f }
 @[simp] theorem pull_ask (f : Y → X) (g : X → Z) (h : ℝ) :
     (ask g h).pull f = ask (g ∘ f) h := by simp [pull, ask]
@@ -30,20 +32,24 @@ def shift (a : ℝ) : TapList X →+ TapList X :=
 
 /-- Raise all taps by a constant, and include a full tap at that height. -/
 def raise (t : TapList X) (a : ℝ) : TapList X := ask id a + t.shift a
-theorem scale_shift (t : TapList X) (a g : ℝ) : (t.shift a).scale g = (t.scale g).shift (g*a) := by
+theorem scale_shift (a g : ℝ) : (t.shift a).scale g = (t.scale g).shift (g*a) := by
   induction t using induct <;> simp_all [mul_add]
 
-theorem scale_raise (t : TapList X) (a g : ℝ) :
+theorem scale_raise :
     (t.raise a).scale g = (t.scale g).raise (g*a) := by simp [raise, scale_shift]
-theorem scale_pull (t : TapList X) (f : Y → X) (g : ℝ) :
+end
+section
+variable (t : TapList X) (f : X → Y)
+theorem scale_pull (f : Y → X) (g : ℝ) :
     (t.pull f).scale g = (t.scale g).pull f := by
   induction t using induct <;> simp_all
 
 def view (t : TapList X) : View Plane X := (t.map fun b => View.copy (up b.h) b.f).sup
 @[simp] theorem view_zero : (0 : TapList X).view = ⊥ := by simp [view]
 @[simp] theorem view_add (s t : TapList X) : (s+t).view = s.view ⊔ t.view := by simp [view]
-@[simp] theorem view_ask (f : X → Y) (h : ℝ) :
+@[simp] theorem view_ask (h : ℝ) :
     (ask f h).view = View.copy (up h) f := by simp [view, ask]
+end
 theorem view_scale (t : TapList X) (g : ℝ) : (t.scale g).view = t.view.map (g • ·) := by
   induction t using induct <;> simp_all [View.map_sup, View.map_copy, up_mul]
 end OAI.NumberTheory.Beal.WindowPrice.TapList
@@ -98,8 +104,8 @@ end OAI.NumberTheory.Beal.Cut
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 open Cone Sensor NumberField
 open scoped Classical
-variable {K : Type} [Field K] {X : Type} {A : Env X} {J D : Type} {N : ℕ}
-  (P : Mux K A J D N)
+variable {K : Type} [Field K] {X : Type}
+variable {A : Env X} {J D : Type} {N : ℕ} (P : Mux K A J D N)
 
 /-- The sector for each sensor. -/
 def sector (i : D) : Sector := (P.win i).cut.I
@@ -137,7 +143,7 @@ def coeffScore (h T : ℝ) (i : D) (j : Fin (N+1)) : ℝ :=
   (bandAt (P.base i) j.val).lo / (1 - ratio (P.base i)) * (h*T)
 
 /-- Full scores. Shift `δ` controls window tops; `β` controls baseline correction. -/
-def score (h T : ℝ) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (i : D) (t : P.Term i) : ℝ :=
+def score (h T : ℝ) (δ : D → ℝ) (β : D → Fin _ → ℝ) i (t : P.Term i) :=
   P.floorScore h T i + (P.coeffScore h T i t.1 + β i t.1 - if t.2.isSome then 0 else δ i)
 
 /-- Signal, disabled in a blank comparison. -/
@@ -157,10 +163,9 @@ def rigEnv (b : ℝ) : Env (P.Assign b) :=
   (Env.pi (fun _ => A)).prod (Env.pi (fun u => Env.atom u.2.2.val (Seed b)))
 
 /-- Taps for shifted sheets and noise symbols, plus base at zero. -/
-def rigTap (h T : ℝ) (live : Bool) (b : ℝ) : TapList (P.Assign b) :=
-  TapList.ask id 0 +
-    ((∑ s, ((if live then P.tap s else 0).raise (P.off s * (h*T))).pull (fun x => x.1 s)) +
-     (∑ u, TapList.ask (fun x => x.2 u) (P.level h T u)))
+def rigTap (h T : ℝ) (live : Bool) (b : ℝ) : TapList (P.Assign b) := TapList.ask id 0 +
+    (∑ s, ((if live then P.tap s else 0).raise <| P.off s * (h*T)).pull (·.1 s) +
+     ∑ u, TapList.ask (·.2 u) (P.level h T u))
 
 /-- Realize as raw sensors; sites scaled by `h`; large parameter `T`; `live`
 toggles the sheets' taps and signals; `b` determines seed alphabets. -/
@@ -178,16 +183,15 @@ def rig (h T : ℝ) (live : Bool) (b : ℝ) : PowerPrice.Rig F (P.Assign b) P.Te
     · exact he _
     · exact (he _).mul (Seed.value_integral ..)
 
-theorem rig_typed (h T : ℝ) (live : Bool) (b : ℝ) : (P.rig e h T live b).Typed P.sector := by
+theorem rig_typed h T live b : P.rig e h T live b |>.Typed P.sector := by
   rintro i ⟨j, _|a⟩ x y hxy
-  · suffices hh : P.carrier live i j x.1 = P.carrier live i j y.1 from
-      congrArg (fun z : 𝓞 K => e z) hh
-    cases j using Fin.lastCases with
-    | last => simp [carrier]
-    | cast k => simp [carrier, (P.win i).typed (hxy.1 (P.page i k))]
-  · let u : P.Noise := ⟨i, j, a⟩
-    have hh : x.2 u = y.2 u := hxy.2 u ((P.win i).cut.partition_parts.le a.property)
-    exact congrArg (fun z => e (P.win i).d * Seed.value F z) hh
+  suffices hh : P.carrier .. = P.carrier .. from
+    congrArg (fun z : 𝓞 K => e z) hh
+  cases j using Fin.lastCases with
+  | last => simp [carrier]
+  | cast k => simp [carrier, P.win i |>.typed <| hxy.1 _]
+  exact congrArg (e _ * Seed.value F ·) <| hxy.2 _ <| P.win i |>.cut.partition_parts.le
+    a.property
 end Rig
 
 section Scale
@@ -221,27 +225,25 @@ end Scale
 
 open Filter Topology
 theorem tends_log_card [Finite X] [Nonempty X] [Finite J] [Finite D] :
-    Tendsto (fun b => Real.log (Nat.card (P.Assign b)) / b) atTop (𝓝 0) := by
-  unfold Assign
+    Tendsto (fun b => Real.log (Nat.card <| P.Assign b) / b) atTop <| 𝓝 0 := by
   simp only [Nat.card_prod, Nat.cast_mul, Real.log_mul (Nat.cast_ne_zero.mpr Nat.card_pos.ne')
-    (Nat.cast_ne_zero.mpr Nat.card_pos.ne')]
+    <| Nat.cast_ne_zero.mpr Nat.card_pos.ne']
   simp only [Nat.card_fun (α := P.Noise), Nat.cast_pow, Real.log_pow, add_div, mul_div_assoc]
-  simpa using (tendsto_const_nhds (x := Real.log (Nat.card (J → X))) |>.div_atTop tendsto_id).add
-    (Seed.tends_log_card.const_mul (Nat.card P.Noise : ℝ))
+  simpa using tendsto_const_nhds |>.div_atTop tendsto_id |>.add
+    <| Seed.tends_log_card.const_mul _
 
 theorem height_pos {h T : ℝ} (hh : 0 < h) (hT : 0 < T) : 0 < height h T := mul_pos hh (pow_pos hT 2)
-theorem floorScore_pos {h T : ℝ} (hh : 0 < h) (hT : 0 < T) (i : D) : 0 < P.floorScore h T i :=
+theorem floorScore_pos {h T} (hh : 0 < h) (hT : 0 < T) i : 0 < P.floorScore h T i :=
   mul_pos (height_pos hh hT) (P.base i).pos
-theorem tendsto_coeffScore {h : ℝ} (hh : 0 < h) (i : D) (j : Fin (N+1)) :
-    Tendsto (fun T => P.coeffScore h T i j) atTop atTop :=
-  (tendsto_id.const_mul_atTop hh).const_mul_atTop
-    (div_pos (bandAt _ _).pos (sub_pos.mpr (ratio_lt _)))
+theorem tendsto_coeffScore {h} (hh : 0 < h) i j :
+    Tendsto (P.coeffScore h · i j) atTop atTop := tendsto_id.const_mul_atTop hh |>.const_mul_atTop
+    <| div_pos (bandAt ..).pos <| sub_pos.mpr <| ratio_lt _
 
-theorem eventually_floorScore_lt [Finite D] {h : ℝ} (hh : 0 < h)
-    (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) :
+theorem eventually_floorScore_lt [Finite D] {h} (hh : 0 < h)
+    δ β :
     ∀ᶠ T in atTop, ∀ i t, P.floorScore h T i < P.score h T δ β i t := by
   refine eventually_all.mpr fun i => eventually_all.mpr fun t => ?_
-  filter_upwards [(P.tendsto_coeffScore hh i t.1).eventually
-    (eventually_gt_atTop ((if t.2.isSome then 0 else δ i) - β i t.1))] with T hT
+  filter_upwards [P.tendsto_coeffScore hh i t.1 |>.eventually
+    <| eventually_gt_atTop <| (if t.2.isSome then 0 else δ i) - β i t.1]
   grind [score]
 end OAI.NumberTheory.Beal.WindowPrice.Mux

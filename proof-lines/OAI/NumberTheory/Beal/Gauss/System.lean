@@ -15,7 +15,7 @@ namespace Arena
 variable (a : Arena A B)
 def scale (g : ℝ) : Arena A B := ⟨a.emb, fun r => a.var (g*r)⟩
 @[simp] theorem scale_emb (g : ℝ) : (a.scale g).emb = a.emb := rfl
-theorem scale_var (g r : ℝ) (n : ℕ) : (a.scale g).var r n = a.var (g*r) n := rfl
+theorem scale_var g r n : (a.scale g).var r n = a.var (g*r) n := rfl
 
 /-- Choose distinct labels for a variable type. -/
 def num (ν : Type) [Finite ν] : ν ↪ ℕ := ⟨_, (Countable.exists_injective_nat ν).choose_spec⟩
@@ -25,15 +25,16 @@ def x (w : ν → ℝ) (j : ν) := a.var (w j) (num ν j)
 def eval (w : ν → ℝ) : MvPolynomial ν A →+* B := MvPolynomial.eval₂Hom a.emb (a.x w)
 theorem scale_eval (g : ℝ) (w : ν → ℝ) : (a.scale g).eval w = a.eval (g • w) := rfl
 @[simp] theorem eval_C (w : ν → ℝ) (c : A) : a.eval w (MvPolynomial.C c) = a.emb c := by simp [eval]
-@[simp] theorem eval_X (w : ν → ℝ) (j : ν) : a.eval w (MvPolynomial.X j) = a.x w j := by simp [eval]
+@[simp] theorem eval_X w (j : ν) : a.eval w (MvPolynomial.X j) = a.x w j := by simp [eval]
 def Generic (p : PriceAt B) := ∀ r n, p.av (a.var r n) = Real.exp (-r)
-theorem Generic.av_x {a : Arena A B} {p : PriceAt B} (h : a.Generic p)
-    (w : ν → ℝ) (j : ν) : p.av (a.x w j) = Real.exp (-w j) := h _ _
-theorem Generic.scale {a : Arena A B} {p : PriceAt B} (h : a.Generic p)
-    {g : ℝ} (hg : 0 < g) : (a.scale g).Generic (p.scale hg) := by
-  intro r n
-  rw [scale_var, PriceAt.scale_av, h, ← Real.exp_mul]
-  grind
+section
+variable {a : Arena A B} {p} (h : a.Generic p)
+include h
+theorem Generic.av_x w (j : ν) : p.av (a.x w j) = Real.exp (-w j) := h ..
+theorem Generic.scale {g} (hg : 0 < g) : (a.scale g).Generic <| p.scale hg := fun r n => by
+      rw [scale_var, PriceAt.scale_av, h, ← Real.exp_mul]
+      grind
+end
 end Arena
 
 /-- A common Gauss arena, one cold price, and a thermal law over every finite place
@@ -65,10 +66,9 @@ structure Zoom (S : System i) where
   tendsto_t : Tendsto (fun j => b j * t j) U (𝓝 0)
   cold : ∀ v j, S.Ω v (t j)
   calm_cold {v : FinPlace K} (f : ℕ → ∀ r, S.Ω v r → ℝ)
-      (hb : ∀ n, 0 < n → ∀ r, 0 < r → Mean.Bdd (f n r))
-      (h0 : ∀ n, 0 < n → ∀ r, 0 < r → ∀ s, 0 ≤ f n r s)
-      (h : ∀ n, 0 < n → Tendsto (fun r => S.mean v r (f n r)) (𝓝[>] 0) (𝓝 0)) :
-    Tendsto (fun j => f (b j) (t j) (cold v j)) U (𝓝 0)
+      : (∀ n, 0 < n → ∀ r, 0 < r → Mean.Bdd (f n r)) → (∀ n, 0 < n → ∀ r, 0 < r → ∀ s, 0
+          ≤ f n r s) → (∀ n, 0 < n → Tendsto (fun r => S.mean v r (f n r)) (𝓝[>] 0) (𝓝 0)) →
+          Tendsto (fun j => f (b j) (t j) (cold v j)) U (𝓝 0)
   /-- Thermal zoom at parameter κ. -/
   Z : FinPlace K → ℝ → Type
   pr : ∀ {v κ}, Z v κ → ∀ j, S.Ω v (κ / b j)

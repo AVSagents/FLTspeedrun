@@ -34,21 +34,20 @@ def dim : ℝ := Real.log (Nat.card X) + ∑ s, Real.log (Nat.card (T.idx s))
 /-- An archimedean bound on geometric mean over assignments and sign copies,
 uniform on a torus; can vary with embedding of the base field. -/
 def Arch [Fintype X] (i : K →+* A) (radius : (K →+* ℂ) → ν → ℝ) (M : (K →+* ℂ) → ℝ)
-    {J : Type} [Fintype J] (sign : J → ν → Bool) : Prop :=
-  ∀ (σ : A →+* ℂ) (z : ν → ℂ),
+    {J : Type} [Fintype J] (sign : J → ν → Bool) := ∀ (σ : A →+* ℂ) (z : ν → ℂ),
     (∀ v, ‖z v‖ = Real.exp (radius (σ.comp i) v)) →
     ∃ b : J → X → ℝ,
       (∀ j x (k : ∀ s, T.idx s),
-        (∏ s, ‖MvPolynomial.eval₂Hom σ
-          (fun v => if sign j v then -z v else z v) (T.coeff s (k s) x)‖) ≤ Real.exp (b j x)) ∧
-      (𝔼 j, 𝔼 x, b j x) ≤ M (σ.comp i)
+        ∏ s, ‖MvPolynomial.eval₂Hom σ
+          (fun v => if sign j v then -z v else z v) <| T.coeff s (k s) x‖ ≤ Real.exp (b j x)) ∧
+      𝔼 j, 𝔼 x, b j x ≤ M (σ.comp i)
 
 variable [Finite ν] (a : Arena A B) (p : PriceAt B) (w : ν → ℝ) (s : T.S)
-def leg : Leg p.lab X :=
-  Leg.span _ (fun k x => a.eval w (T.coeff s k x)) (by
-    obtain ⟨k,hk⟩ := T.unit s
-    apply Submodule.subset_span
-    exact ⟨k, funext fun x => by dsimp only; rw [hk, map_one]; rfl⟩)
+def leg : Leg p.lab X := by
+  apply Leg.span _ fun k x => a.eval w <| T.coeff s k x
+  obtain ⟨k,hk⟩ := T.unit s
+  apply Submodule.subset_span
+  use k, funext fun x => by simp [hk, map_one]
 
 theorem gen_leg : (T.leg a p w s).Gen (fun k x => a.eval w (T.coeff s k x)) := rfl
 end Trial

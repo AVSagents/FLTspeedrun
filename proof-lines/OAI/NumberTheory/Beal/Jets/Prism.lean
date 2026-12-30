@@ -46,9 +46,8 @@ structure Prism where
   D_mul (x y) : ‖D (x*y) - x * D y - y * D x‖ ≤ ‖x‖ * ‖y‖
   /-- First-order comparison, cleared with a bracket killing denominators.
   The variable `x` can be a projective coordinate; `a,b` clear its arithmetic denominator. -/
-  clear (i : Slot p E) (a b : 𝓞 E) (x z : ℂ_[p]) (hx : ‖x‖ ≤ 1)
-      (hz : ‖z‖ ≤ 1) (h : ‖z * D x‖ ≤ 1) (he : i.2 b = i.2 a * x) :
-    eta i ^ 2 ∣ teich i.1 z * of b -
+  clear (i : Slot p E) (a b : 𝓞 E) (x z : ℂ_[p]) : ‖x‖ ≤ 1 → ‖z‖ ≤ 1 → ‖z * D x‖ ≤ 1 → i.2 b
+      = i.2 a * x → eta i ^ 2 ∣ teich i.1 z * of b -
       of a * (teich i.1 z * teich i.1 x + xi i.1 * teich i.1 (z * D x))
   /-- Discriminant ≤ squared product of contacts (in valuation notation). -/
   contact_discr [LinearOrder (E →+* ℂ_[p])] (s) :
@@ -68,44 +67,41 @@ lemma teich_mul {x y} : P.isTeich x → P.isTeich y → P.isTeich (x * y) := mul
 
 /-- The normalized valuation at a given slot. Defined as 0 at the kernel by convention. -/
 def w (i : Slot p E) (x : P.R) : ℝ := -Real.log ‖P.ev i x‖ / p.val ^ i.1
-lemma w_nonneg (i : Slot p E) (x : P.R) : 0 ≤ P.w i x :=
+lemma w_nonneg i x : 0 ≤ P.w i x :=
   div_nonneg (neg_nonneg.mpr (Real.log_nonpos (norm_nonneg _) (P.norm_ev_le_one ..)))
     (by positivity)
 
-lemma w_mul {i : Slot p E} {x y : P.R} (hx : P.ev i x ≠ 0) (hy : P.ev i y ≠ 0) :
+lemma w_mul {i x y} (hx : P.ev i x ≠ 0) (hy : P.ev i y ≠ 0) :
     P.w i (x * y) = P.w i x + P.w i y := by
-  unfold w
-  rw [map_mul, norm_mul, Real.log_mul (norm_ne_zero_iff.mpr hx) (norm_ne_zero_iff.mpr hy),
+  simp only [w, map_mul, norm_mul, Real.log_mul (norm_ne_zero_iff.mpr hx) (norm_ne_zero_iff.mpr hy),
     neg_add, add_div]
 
-@[simp] lemma w_pow (i : Slot p E) (x : P.R) (n : ℕ) :
+@[simp] lemma w_pow i x (n : ℕ) :
     P.w i (x ^ n) = n * P.w i x := by
   simp [w, map_pow, norm_pow, Real.log_pow, ← mul_div_assoc, mul_neg]
 
-lemma teich_w {x} (hx : P.isTeich x) (i j : Slot p E) : P.w i x = P.w j x := by
-  obtain ⟨s,σ⟩ := i
-  obtain ⟨n,τ⟩ := j
+lemma teich_w {x} (hx : P.isTeich x) i j : P.w i x = P.w j x := by
+  rcases i, j with ⟨⟨s,σ⟩, ⟨n,τ⟩⟩
   unfold w
-  dsimp
-  rw [← zero_add s, ← zero_add n, P.teich_consistent hx _ _ σ, P.teich_consistent hx _ _ σ]
+  rw [← zero_add s, ← zero_add n, P.teich_consistent hx .., P.teich_consistent hx _ _ σ]
   simp
-  have hp : (p.val : ℝ) ≠ 0 := by exact_mod_cast p.prop.ne_zero
+  have hp := mod_cast p.prop.ne_zero
   field_simp
 
-lemma eta_dvd_xi (i : Slot p E) : P.eta i ∣ P.xi i.1 := by
-  simpa only [P.xi_eq_prod] using Finset.dvd_prod_of_mem _ (Finset.mem_univ i.2)
+lemma eta_dvd_xi i : P.eta i ∣ P.xi i.1 := by
+  simpa only [P.xi_eq_prod] using Finset.dvd_prod_of_mem _ <| Finset.mem_univ i.2
 
 @[simp] lemma ev_eta_self (i : Slot p E) : P.ev i (P.eta i) = 0 := (P.ker ..).mpr dvd_rfl
 lemma teich_pow {x} (hx : P.isTeich x) (n : ℕ) : P.isTeich (x ^ n) := pow_mem hx _
-lemma w_prod {ι : Type*} (s : Finset ι) (x : ι → P.R) (i) (h : ∀ j ∈ s, P.ev i (x j) ≠ 0) :
+lemma w_prod {ι} s (x : ι → P.R) i (h : ∀ j ∈ s, P.ev i (x j) ≠ 0) :
     P.w i (∏ j ∈ s, x j) = ∑ j ∈ s, P.w i (x j) := by
-  unfold w
-  rw [map_prod, norm_prod, Real.log_prod (fun j hj => norm_ne_zero_iff.mpr (h j hj)),
+  simp only [w, map_prod, norm_prod, Real.log_prod fun j hj => norm_ne_zero_iff.mpr <| h j hj,
     ← Finset.sum_neg_distrib, Finset.sum_div]
 
+variable {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) in
 /-- Clear a scalar simultaneously modulo powers of any selected branch parameters,
 at controlled cost equal to the sum of its valuations there (with multiplicities). -/
-lemma common_teich {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) (c : P.R)
+lemma common_teich (c : P.R)
     (h : ∀ i ∈ s, P.ev (f i) c ≠ 0) :
     ∃ z b : P.R, P.isTeich z ∧ z ≠ 0 ∧
       (∀ j, P.w j z = n * ∑ i ∈ s, P.w (f i) c) ∧
@@ -127,12 +123,10 @@ lemma common_teich {ι : Type*} (s : Finset ι) (f : ι → Slot p E) (n : ℕ) 
   · intro j
     rw [w_pow, P.w_prod s t j (nt j)]
     congr 1
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [P.teich_w (tt i) j (f i)]
-    simp [w, et]
+    exact Finset.sum_congr rfl fun i _ => P.teich_w (tt i) j (f i) ▸ by simp [w, et]
   · rw [← hb, sub_sub_cancel]
-    refine pow_dvd_pow_of_dvd (Finset.prod_dvd_prod_of_dvd _ _ (fun i hi => ?_)) _
-    rw [← P.ker, map_sub, et, sub_self]
+    exact pow_dvd_pow_of_dvd (Finset.prod_dvd_prod_of_dvd _ _ (fun i hi => (by rw
+        [← P.ker, map_sub, et, sub_self]))) _
 
 open scoped Classical
 /-- Product of all shifted branch parameters at that shift except one. -/
@@ -150,19 +144,17 @@ lemma ev_coeta_other {σ τ : E →+* ℂ_[p]} (h : σ ≠ τ) (s) : P.ev (s, σ
   exact Finset.dvd_prod_of_mem _ (Finset.mem_erase.mpr ⟨h, Finset.mem_univ _⟩)
 
 /-- A Bézout certificate up to Teichmüller loss, for recombining jets. -/
-lemma bezout (s : ℕ) (c : P.R) (hc : ∀ σ, P.ev (s, σ) c ≠ 0) (n : ℕ) (hn : n ≠ 0) :
-    ∃ z b : P.R, P.isTeich z ∧ z ≠ 0 ∧
+lemma bezout s c (hc : ∀ σ, P.ev (s, σ) c ≠ 0) n (hn : n ≠ 0) :
+    ∃ z b, P.isTeich z ∧ z ≠ 0 ∧
       P.xi s ^ n ∣ z - ∑ σ, P.coeta (s, σ) ^ n * c * b := by
   let x := ∑ σ, P.coeta (s, σ) ^ n * c
   have hx σ : P.ev (s, σ) x ≠ 0 := by
-    unfold x
     rw [map_sum, Finset.sum_eq_single_of_mem σ (Finset.mem_univ _)]
     · simpa only [map_mul, map_pow] using mul_ne_zero (pow_ne_zero _ (P.ev_coeta_self _)) (hc _)
-    · rintro τ _ h
-      rw [map_mul, map_pow, P.ev_coeta_other (Ne.symm h), zero_pow hn, zero_mul]
+    · exact fun τ _ h => by rw [map_mul, map_pow, P.ev_coeta_other
+        (Ne.symm h), zero_pow hn, zero_mul]
   obtain ⟨z, b, hz, hnz, _, hd⟩ :=
-    P.common_teich Finset.univ (fun σ => (s, σ)) n x (fun σ _ => hx σ)
-  refine ⟨z, b, hz, hnz, ?_⟩
-  rwa [P.xi_eq_prod, ← Finset.sum_mul]
+    P.common_teich Finset.univ _ n x (fun σ _ => hx σ)
+  exact ⟨z, b, hz, hnz, by rwa [P.xi_eq_prod, ← Finset.sum_mul]⟩
 end Prism
 end OAI.NumberTheory.Beal.Jets

@@ -71,9 +71,7 @@ instance {m n : ℕ} : Ineq (m < n) true m n := ⟨Nat.cast_lt.symm⟩
 
 theorem Ineq.le {p : Prop} {strict x y} [hp : Ineq p strict x y] (h : p) : x ≤ y := by
   have h := hp.iff.mp h
-  cases strict
-  · exact h
-  · exact h.le
+  grind
 
 def Box.compare (strict : Bool) (a b : Box) : Bool := cond strict (a.lt b) (a.le b)
 end Ladder
@@ -81,20 +79,24 @@ end Ladder
 open Ladder
 section
 variable (s : Rate) {p : Prop} {strict : Bool} {x y : ℝ} {a b : Box}
+section
+variable (h : p)
+include h
 /-- Use `h : x ≤ y` to bound `x` from above. -/
-theorem upper (h : p) [Ineq p strict x y] [hy : Est s y b] [hx : Est s x a] :
+theorem upper [Ineq p strict x y] [hy : Est s y b] [hx : Est s x a] :
     Est s x (a.inter b.below) := ⟨hx.fits.inter (hy.fits.below (Ineq.le h))⟩
 
 /-- Use `h : x ≤ y` to bound `y` from below. -/
-theorem lower (h : p) [Ineq p strict x y] [hx : Est s x a] [hy : Est s y b] :
+theorem lower [Ineq p strict x y] [hx : Est s x a] [hy : Est s y b] :
     Est s y (b.inter a.above) := ⟨hy.fits.inter (hx.fits.above (Ineq.le h))⟩
+end
 
 /-- Use `h : x = y` to bound `x`. -/
 theorem value (h : x = y) [hy : Est s y b] : Est s x b := h ▸ hy
 
 /-- Use `h : |x| ≤ y` to bound `x` on both sides. -/
 theorem absval (h : |x| ≤ y) [hy : Est s y b] : Est s x ⟨b.u, b.u⟩ :=
-  ⟨(hy.fits.below h).abs_back⟩
+  ⟨⟨(hy.fits.below h).2.mono (neg_le_abs _), (hy.fits.below h).2.mono (le_abs_self _)⟩⟩
 
 /-- Compare two real expressions or prove an inequality of natural numbers at the rate `s`. -/
 theorem rates [hp : Ineq p strict x y] [hx : Est s x a] [hy : Est s y b]
@@ -110,9 +112,8 @@ end
 namespace OAI.NumberTheory.Beal.Rate
 open Real
 /-- Outside the polynomial scale a single coarse estimate suffices. -/
-public theorem r_le_exp (g : Rate) {x : ℝ} (hx : g.r 2 ≤ x) : g.r 10000000000 ≤ exp x := by
+public theorem r_le_exp (g : Rate) {x} (hx : g.r 2 ≤ x) : g.r 10000000000 ≤ exp x := by
   rw [← log_le_log_iff (g.r_pos _) (exp_pos _), log_exp, g.log_r]
-  norm_num
   haveI := g.upper (log_le_sub_one_of_pos (g.r_pos 1))
   haveI := g.lower hx
   exact g.rates rfl

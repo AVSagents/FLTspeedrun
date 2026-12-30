@@ -19,17 +19,17 @@ open TensorHeight TensorPrice Arith NumberField
 /-- The arithmetic price is already a price with the trivial absolute value.
 The cap argument recovers its label widths over the number field itself. -/
 public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
-    (K : Type) [Field K] [NumberField K] : ∃ H : ColdPrice K, H.height := by
+    K [Field K] [NumberField K] : ∃ H : ColdPrice K, H.height := by
   obtain ⟨P, metric, hom, fence⟩ := hp K
   have ht : Flat.Tight P.overhead := fun a b =>
     (P.overhead_pair a b).trans (by rw [metric])
   have widths (s : Finset Plane) (hs : s.Nonempty) := ht.overhead P.asPrice hs
   let H : ColdPrice K := {
     toFlexPrice := P.flex
-    width_nonneg s hs := by rw [← widths s hs]; exact P.asPrice.width_nonneg _ hs
+    width_nonneg s hs := by simpa only [← widths s hs] using P.asPrice.width_nonneg _ hs
     width_singleton a := by
       simpa only [← widths _ (Finset.singleton_nonempty a)] using P.asPrice.width_singleton _
-    direct hs hL h := by rw [← widths _ hs]; exact P.asPrice.direct hs hL h
+    direct hs hL h := widths _ hs ▸ P.asPrice.direct hs hL h
     hom := by
       intro X _ L T a ha
       rcases eq_or_ne T 0 with rfl | hT
@@ -43,16 +43,14 @@ public theorem exists_of_heightObstruction (hp : TensorHeight.HeightObstruction)
   by_contra! hneg
   let : Places K := ⟨s⟩
   let := Fintype.ofFinite X
-  have : Nonempty X := (Function.ne_iff.mp hT).nonempty
-  have ht' : H.real L T = P (Raw.of L T).obj * Real.log 2 :=
+  have ht' :=
     WithBot.coe_eq_coe.mp ((H.val_eq_real L hT).symm.trans
       (P.val_of_ne L T (Raw.obj_ne.mpr hT)))
   have hp : 0 < Real.log 2 := Real.log_pos (by norm_num)
   let r : LocalIndex K → ℝ := Sum.elim a (fun σ => Real.log (archEu σ T))
   let u := fun t => r t / Real.log 2
   have neg : tax u < 0 := by
-    rw [tax_neg_iff]
-    simp only [u, ← mul_div_assoc, ← Finset.sum_div]
+    simp only [tax_neg_iff, u, ← mul_div_assoc, ← Finset.sum_div]
     exact div_neg_of_neg_of_pos (by rwa [Fintype.sum_sum_type]) hp
   apply fence L T hT hi u neg (δ / Real.log 2) (by positivity)
   refine hall.mono fun n hn t => ?_

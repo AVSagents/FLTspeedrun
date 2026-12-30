@@ -22,18 +22,19 @@ def abvMax (x : ι → K) : ℝ := ⨆ i, v.abv (x i)
 variable {x : ι → K}
 lemma le_abvMax (hx : (Set.range x).Finite) (i : ι) : v.abv (x i) ≤ v.abvMax x :=
   le_ciSup (show BddAbove (Set.range (v.abv ∘ x)) from (by
-    rw [Set.range_comp]; exact (hx.image _).bddAbove)) i
+    simpa only [Set.range_comp] using (hx.image _).bddAbove)) i
 
-lemma abvMax_le {r : ℝ} (hr : 0 ≤ r) (h : ∀ i, v.abv (x i) ≤ r) : v.abvMax x ≤ r :=
-  Real.iSup_le h hr
-lemma abvMax_pos (hx : (Set.range x).Finite) (hx0 : x ≠ 0) : 0 < v.abvMax x := by
-  obtain ⟨i, hi⟩ := Function.ne_iff.mp hx0
-  exact (v.abv.pos hi).trans_le (v.le_abvMax hx i)
+lemma abvMax_le {r} (hr : 0 ≤ r) (h : ∀ i, v.abv (x i) ≤ r) : v.abvMax x ≤ r := Real.iSup_le h hr
+lemma abvMax_pos (hx : (Set.range x).Finite) (hx0 : x ≠ 0) : 0 < v.abvMax x :=
+    (Function.ne_iff.mp hx0).elim fun i hi => (v.abv.pos hi).trans_le (v.le_abvMax hx i)
 
 lemma eventually_abvMax_le_one (hx : (Set.range x).Finite) :
     ∀ᶠ v : Place K in cofinite, v.abvMax x ≤ 1 := by
   have h : ∀ᶠ v : Place K in cofinite, ∀ z ∈ Set.range x, v.abv z ≤ 1 :=
-    hx.eventually_all.mpr (fun z _ => eventually_le_one z)
+    hx.eventually_all.mpr (fun z _ => by
+      by_cases hx : z = 0
+      · simp [hx]
+      exact (eventually_one hx).mono fun _ h => h.le)
   exact h.mono (fun v hv => v.abvMax_le zero_le_one (fun i => hv _ ⟨i,rfl⟩))
 
 lemma eventually_abvMax (hx : (Set.range x).Finite) (hx0 : x ≠ 0) :

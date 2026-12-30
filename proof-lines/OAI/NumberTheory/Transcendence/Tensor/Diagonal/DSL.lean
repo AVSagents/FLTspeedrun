@@ -40,14 +40,17 @@ def available (S : Signals σ) : Signals σ := S ∪ Set.range (fun b _ => b)
 `max 4 w` bits per step. -/
 inductive Makes (w : ℕ) : Signals σ → ℕ → Signals σ → Prop
   | stop {S : Signals σ} {k} {D} (h : D ⊆ available S) : Makes w S k D
-  | step {S : Signals σ} {k} {D} {n : ℕ} (hn : n ≤ max 4 w)
+  | step {S} {k} {D} {n : ℕ} (hn : n ≤ max 4 w)
       (A : Fin n → σ → Bool) (hA : ∀ i, A i ∈ available S) (f : (Fin n → Bool) → Bool)
       (h : Makes w (insert (fun x => f (A · x)) S) k D) : Makes w S (k+1) D
 
-def Bit (w : ℕ) (S : Signals σ) (k : ℕ) (b : σ → Bool) : Prop := Makes w S k {b}
-def Test (w : ℕ) (S : Signals σ) (k : ℕ) (P : σ → Prop) : Prop := Bit w S k (fun x => decide (P x))
-def Digits (w : ℕ) (S : Signals σ) (k : ℕ) (z : σ → ℤ) : Prop :=
+def Bit (w : ℕ) (S : Signals σ) (k : ℕ) (b : σ → Bool) := Makes w S k {b}
+section
+variable (w : ℕ) (S : Signals σ) (k : ℕ)
+def Test (P : σ → Prop) : Prop := Bit w S k (fun x => decide (P x))
+def Digits (z : σ → ℤ) : Prop :=
   ∀ i, Bit w S k (fun x => (z x).testBit i)
+end
 
 /-- Binary presentation of a type of legal labels. -/
 structure Codec (α : Type) where
@@ -78,20 +81,12 @@ structure Fast (c : Codec α) (w k : ℕ) : Prop where
 
 /-! ### Codecs -/
 
-def word (I : Type) [Finite I] : Codec (I → Bool) where
-  idx := I
-  val := id
-  inj := Function.injective_id
+def word (I : Type) [Finite I] : Codec (I → Bool) := ⟨I, id, Function.injective_id⟩
 
-def bool : Codec Bool where
-  idx := Unit
-  val b _ := b
-  inj _ _ h := congrFun h ()
+def bool : Codec Bool := ⟨Unit, fun b _ => b, fun _ _ h => congrFun h ()⟩
 
-def restrict (f : β → α) (hf : Function.Injective f) : Codec β where
-  idx := c.idx
-  val b := c.val (f b)
-  inj := c.inj.comp hf
+def restrict (f : β → α) (hf : Function.Injective f) : Codec β := ⟨c.idx, fun b => c.val
+    (f b), c.inj.comp hf⟩
 
 def equiv (e : β ≃ α) : Codec β := c.restrict _ e.injective
 def subtype (p : α → Prop) : Codec {a // p a} := c.restrict _ Subtype.val_injective
@@ -111,8 +106,7 @@ def pi {I : Type} [Finite I] {A : I → Type} (d : ∀ i, Codec (A i)) : Codec (
 def option : Codec (Option α) where
   idx := Unit ⊕ c.idx
   val x := Sum.elim (fun _ => x.isSome) (Option.elim x (fun _ => false) c.val)
-  inj := by
-    intro x y h
+  inj := fun x y h => by
     have he : x.isSome = y.isSome := congrFun h (.inl ())
     cases x <;> cases y <;> try contradiction
     · rfl
@@ -129,23 +123,19 @@ theorem finBit_hi {m i : ℕ} (x : Fin m) (hi : Nat.clog 2 m ≤ i) : x.val.test
 def Codec.fin (m : ℕ) : Codec (Fin m) where
   idx := Fin (Nat.clog 2 m)
   val x i := x.val.testBit i
-  inj x y h := by
-    apply Fin.ext
-    refine Nat.eq_of_testBit_eq fun i => ?_
-    cases lt_or_ge i (Nat.clog 2 m) with
-    | inl hi => exact congrFun h ⟨i, hi⟩
-    | inr hi => rw [finBit_hi x hi, finBit_hi y hi]
+  inj x y h := Fin.ext <| Nat.eq_of_testBit_eq fun i => by cases lt_or_ge i (Nat.clog 2 m) with
+      | inl hi => exact congrFun h ⟨i, hi⟩
+      | inr hi => rw [finBit_hi x hi, finBit_hi y hi]
 
 def Codec.tiny (α : Type) [Finite α] : Codec α := (Codec.fin (Nat.card α)).equiv (Finite.equivFin α)
 abbrev Signed (n : ℕ) := {z : ℤ // z.natAbs ≤ 2^n}
-theorem testBit_hi {x : ℤ} {n i : ℕ} (hx : x.natAbs ≤ 2^n) (hi : n < i) :
+theorem testBit_hi {x : ℤ} {n i} (hx : x.natAbs ≤ 2^n) (hi : n < i) :
     x.testBit i = decide (x < 0) := by
-  have h := hx.trans_lt (Nat.pow_lt_pow_right (by decide) hi)
+  have h := hx.trans_lt <| Nat.pow_lt_pow_right (by decide) hi
   cases x with
-  | ofNat x => exact Nat.testBit_lt_two_pow (show x < 2^i from h)
+  | ofNat x => exact Nat.testBit_lt_two_pow <| h
   | negSucc x =>
-    have : x < 2^i := by omega
-    simp [Int.testBit, Nat.testBit_lt_two_pow this]
+    simp [Int.testBit, Nat.testBit_lt_two_pow (by omega : x < 2^i)]
 
 def Codec.signed (n : ℕ) : Codec (Signed n) where
   idx := Fin (n+2)
@@ -175,47 +165,55 @@ theorem available_sup (h : S ⊆ available D) : available S ⊆ available D := b
   · exact h hb
   · exact .inr hb
 
-theorem available_insert (A : Signals σ) (b : σ → Bool) :
+theorem available_insert A (b : σ → Bool) :
     available (insert b A) = insert b (available A) := by
   ext
   simp only [available, Set.mem_union, Set.mem_insert_iff, or_assoc]
 
 namespace Makes
-theorem weaken (h : Makes w S k D) {w' k' : ℕ} {S' D' : Signals σ}
-    (hw : w ≤ w') (hs : S ⊆ available S') (hk : k ≤ k')
-    (hd : D' ⊆ D ∪ available S') : Makes w' S' k' D' := by
-  induction h generalizing k' S' with
-  | stop hd₀ =>
-    exact .stop (hd.trans (Set.union_subset (hd₀.trans (available_sup hs)) (Set.Subset.refl _)))
-  | step hn A hA f _ ih =>
-    obtain _|k' := k'
-    · omega
-    apply step (hn.trans (max_le_max le_rfl hw)) A (fun i => available_sup hs (hA i)) f
-    apply ih _ (Nat.le_of_succ_le_succ hk)
-    · grind [available_insert]
-    · simp_all [available_insert, Set.insert_subset_insert]
+theorem weaken (h : Makes w S k D) {w' k' S' D'} : w ≤ w' → S ⊆ available S' → k ≤ k' →
+    D' ⊆ D ∪ available S' → Makes w' S' k' D' :=
+        fun hw hs hk hd => by induction h generalizing k' S' with
+      | stop hd₀ =>
+        exact .stop <| hd.trans <| Set.union_subset (hd₀.trans <| available_sup hs)
+            <| Set.Subset.refl _
+      | step hn A hA f _ ih =>
+        obtain _|k' := k'
+        omega
+        apply step (hn.trans <| max_le_max le_rfl hw) A (fun i => available_sup hs <| hA i) f
+        apply ih _ <| Nat.le_of_succ_le_succ hk
+        grind [available_insert]
+        simp_all [available_insert, Set.insert_subset_insert]
 
-theorem mono (h : Makes w S k D) {k' : ℕ} (hk : k ≤ k') : Makes w S k' D :=
+section
+variable (h : Makes w S k D) {S' : Signals σ}
+include h
+theorem mono {k' : ℕ} (hk : k ≤ k') : Makes w S k' D :=
   h.weaken le_rfl Set.subset_union_left hk Set.subset_union_left
-theorem more (h : Makes w S k D) {S' : Signals σ} (hs : S ⊆ S') : Makes w S' k D :=
+theorem more (hs : S ⊆ S') : Makes w S' k D :=
   h.weaken le_rfl (hs.trans Set.subset_union_left) le_rfl Set.subset_union_left
-theorem sub (h : Makes w S k D) (he : E ⊆ D) : Makes w S k E :=
+theorem sub (he : E ⊆ D) : Makes w S k E :=
   h.weaken le_rfl Set.subset_union_left le_rfl (he.trans Set.subset_union_left)
-theorem keep (h : Makes w S k D) : Makes w S k (S ∪ D) :=
+theorem keep : Makes w S k (S ∪ D) :=
   h.weaken le_rfl Set.subset_union_left le_rfl
     (Set.union_subset (Set.subset_union_left.trans Set.subset_union_right) Set.subset_union_left)
+end
 
 theorem trans {k' : ℕ} (h : Makes w S k D) (g : Makes w D k' E) : Makes w S (k + k') E := by
   induction h with
   | stop hs => exact g.weaken le_rfl hs (Nat.le_add_left ..) Set.subset_union_left
   | step hn A hA f _ ih => simpa only [Nat.succ_add] using step hn A hA f (ih g)
 
-theorem union (h : Makes w S k D) {k' : ℕ} (g : Makes w S k' E) : Makes w S (k + k') (D ∪ E) :=
+section
+variable (h : Makes w S k D) {k' : ℕ} {b : σ → Bool}
+include h
+theorem union (g : Makes w S k' E) : Makes w S (k + k') (D ∪ E) :=
   h.keep.trans (((g.more Set.subset_union_left).keep).sub
     (Set.union_subset_union_left _ Set.subset_union_right))
 
-theorem bit (h : Makes w S k D) {b : σ → Bool} (hb : b ∈ D) : Bit w S k b :=
+theorem bit (hb : b ∈ D) : Bit w S k b :=
   h.sub (Set.singleton_subset_iff.mpr hb)
+end
 end Makes
 
 /-! ### Monotonicity for per-bit forms
@@ -224,18 +222,21 @@ For per-bit forms, weaken cost or arity, change inputs, and introduce constants.
 
 namespace Bit
 variable {b : σ → Bool}
-theorem mono (h : Bit w S k b) {k' : ℕ} (hk : k ≤ k') : Bit w S k' b := Makes.mono h hk
-theorem widen (h : Bit w S k b) {w' : ℕ} (hw : w ≤ w') : Bit w' S k b :=
+section
+variable (h : Bit w S k b) {w' : ℕ}
+include h
+theorem mono {k' : ℕ} (hk : k ≤ k') : Bit w S k' b := Makes.mono h hk
+theorem widen (hw : w ≤ w') : Bit w' S k b :=
   Makes.weaken h hw Set.subset_union_left le_rfl Set.subset_union_left
-theorem more (h : Bit w S k b) (hs : S ⊆ D) : Bit w D k b := Makes.more h hs
+theorem more (hs : S ⊆ D) : Bit w D k b := Makes.more h hs
+end
 theorem const (a : Bool) : Bit w S k (fun _ => a) :=
   Makes.stop (Set.singleton_subset_iff.mpr (.inr ⟨a, rfl⟩))
-theorem congr (h : Bit w S k b) {b' : σ → Bool} (he : ∀ s, b s = b' s) : Bit w S k b' :=
-  (funext he : b = b') ▸ h
+theorem congr (h : Bit w S k b) {b'} (he : ∀ s, b s = b' s) : Bit w S k b' := funext he ▸ h
 theorem after (h : Bit w D k b) {j : ℕ} (g : Makes w S j D) : Bit w S (j+k) b := g.trans h
 theorem input (hb : b ∈ S) : Bit w S k b := Makes.stop (Set.singleton_subset_iff.mpr (.inl hb))
-theorem coord {I : Type} (i : I) : Bit w (coords I) k (fun u => u i) := input ⟨i, rfl⟩
-theorem src (c : Codec α) (i : c.idx) : Bit w c.src k (fun a => c.val a i) := input ⟨i, rfl⟩
+theorem coord {I} i : Bit w (coords I) k (· i) := input ⟨i, rfl⟩
+theorem src (c : Codec α) i : Bit w c.src k (c.val · i) := input ⟨i, rfl⟩
 end Bit
 
 namespace Test
@@ -246,33 +247,38 @@ theorem congr (h : Test w S k P) {Q : σ → Prop} (he : ∀ s, P s ↔ Q s) : T
   (funext (fun s => propext (he s)) : P = Q) ▸ h
 theorem after (h : Test w D k P) {j : ℕ} (g : Makes w S j D) : Test w S (j+k) P := Bit.after h g
 theorem bit (h : Test w S k P) [DecidablePred P] : Bit w S k (fun s => decide (P s)) :=
-  Bit.congr h (by intro; exact decide_eq_decide.mpr Iff.rfl)
+  Bit.congr h (by simp)
 end Test
 
-theorem Bit.test {b : σ → Bool} (h : Bit w S k b) : Test w S k (fun s => b s = true) :=
-  h.congr (by intro s; simp)
-theorem test_bit_iff {b : σ → Bool} : Test w S k (fun s => b s = true) ↔ Bit w S k b :=
+theorem Bit.test {b} : Bit w S k b → Test w S k (b · = true) := fun h => h.congr <| by simp
+theorem test_bit_iff {b} : Test w S k (b · = true) ↔ Bit w S k b :=
   ⟨fun h => h.bit.congr (by simp), Bit.test⟩
 
 namespace Digits
 variable {x : σ → ℤ}
-theorem mono (h : Digits w S k x) {k' : ℕ} (hk : k ≤ k') : Digits w S k' x := fun i => (h i).mono hk
-theorem widen (h : Digits w S k x) {w' : ℕ} (hw : w ≤ w') : Digits w' S k x :=
+section
+variable (h : Digits w S k x) {k' w' : ℕ}
+include h
+theorem mono (hk : k ≤ k') : Digits w S k' x := fun i => (h i).mono hk
+theorem widen (hw : w ≤ w') : Digits w' S k x :=
   fun i => (h i).widen hw
+end
 theorem const (a : ℤ) : Digits w S k (fun _ => a) := fun _ => Bit.const _
-theorem congr (h : Digits w S k x) {y : σ → ℤ} (he : ∀ s, x s = y s) : Digits w S k y :=
-  (funext he : x = y) ▸ h
+theorem congr (h : Digits w S k x) {y} (he : ∀ s, x s = y s) : Digits w S k y := funext he ▸ h
 end Digits
 
 namespace Codec.Easy
 variable {c : Codec α} {x : σ → α}
-theorem mono (h : c.Easy w S k x) {k' : ℕ} (hk : k ≤ k') : c.Easy w S k' x := fun i => (h i).mono hk
-theorem widen (h : c.Easy w S k x) {w' : ℕ} (hw : w ≤ w') : c.Easy w' S k x :=
+section
+variable (h : c.Easy w S k x) {k' w' : ℕ}
+include h
+theorem mono (hk : k ≤ k') : c.Easy w S k' x := fun i => (h i).mono hk
+theorem widen (hw : w ≤ w') : c.Easy w' S k x :=
   fun i => (h i).widen hw
-theorem more (h : c.Easy w S k x) (hs : S ⊆ D) : c.Easy w D k x := fun i => (h i).more hs
+theorem more (hs : S ⊆ D) : c.Easy w D k x := fun i => (h i).more hs
+end
 theorem const (a : α) : c.Easy w S k (fun _ => a) := fun _ => Bit.const _
-theorem congr (h : c.Easy w S k x) {y : σ → α} (he : ∀ s, x s = y s) : c.Easy w S k y :=
-  (funext he : x = y) ▸ h
+theorem congr (h : c.Easy w S k x) {y} (he : ∀ s, x s = y s) : c.Easy w S k y := funext he ▸ h
 end Codec.Easy
 
 theorem Codec.Easy.id (c : Codec α) : c.Easy w c.src k id := Bit.src c

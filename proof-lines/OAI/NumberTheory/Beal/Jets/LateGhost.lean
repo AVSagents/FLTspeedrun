@@ -9,8 +9,7 @@ def Red (k : ℕ) (R : Type) [CommRing R] := R ⧸ Ideal.span {(k : R)}
 deriving CommRing
 
 namespace Red
-variable {R : Type} [CommRing R]
-variable (k : ℕ)
+variable {R : Type} [CommRing R] (k : ℕ)
 def mk : R →+* Red k R := Ideal.Quotient.mk _
 lemma surj : Function.Surjective (mk k (R := R)) := Ideal.Quotient.mk_surjective
 
@@ -23,12 +22,11 @@ end OAI.NumberTheory.Beal.Jets
 
 namespace OAI.NumberTheory.ABC.Witt.W
 open OAI.NumberTheory.Beal.Jets
-variable {R T : Type} [CommRing R] [CommRing T]
-variable {p : ℕ} [Fact p.Prime] {n m : ℕ}
+variable {R T : Type} [CommRing R] [CommRing T] {p : ℕ} [Fact p.Prime] {n m : ℕ}
 lemma map_surj (f : R →+* T) (hf : Function.Surjective f) :
-    Function.Surjective (map (p := p) (s := n) f) := by
-  intro x
-  refine ⟨⟨fun j => Function.surjInv hf (x.slot j)⟩, ext (fun _ => Function.surjInv_eq ..)⟩
+    Function.Surjective (map (p := p) (s := n) f) :=
+        fun x => by refine ⟨⟨fun j => Function.surjInv hf (x.slot j)⟩, ext
+        (fun _ => Function.surjInv_eq ..)⟩
 
 lemma slot_p_pow (hp : (p : R) = 0) (i : ℕ) (j : Fin n) :
     ((p : W p n R)^i).slot j = if j.val = i then 1 else 0 := by
@@ -38,7 +36,7 @@ lemma slot_p_pow (hp : (p : R) = 0) (i : ℕ) (j : Fin n) :
   rw [← map_natCast ofFull, ← map_pow, slot_ofFull]
   split
   · subst i; exact WittVector.coeff_p_pow ..
-  · rename_i h; exact WittVector.coeff_p_pow_eq_zero _ _ h
+  · simp_all [WittVector.coeff_p_pow_eq_zero]
 
 lemma p_pow_final (hp : (p : R) = 0) : (p : W p (n+1) R)^n = final 1 := ext (slot_p_pow hp _)
 lemma cast_p_pow (hp : (p : R) = 0) : ((p^n : ℕ) : W p n R) = 0 := by
@@ -47,18 +45,17 @@ lemma cast_p_pow (hp : (p : R) = 0) : ((p^n : ℕ) : W p n R) = 0 := by
 
 private lemma ker_late (h : n ≤ m+1) :
     RingHom.ker ((map (Red.mk p)).comp (trunc h)) ≤
-      RingHom.ker ((Red.mk (p^n)).comp (ghost (p := p) (R := R))) := by
-  intro x hx
-  rw [RingHom.mem_ker, RingHom.comp_apply] at hx ⊢
-  rw [Red.mk_eq_zero, Nat.cast_pow, ghost_def]
-  refine Finset.dvd_sum fun i _ => ?_
-  by_cases hi : i.val < n
-  · have hh := congrArg (fun y => y.slot (⟨_,hi⟩ : Fin n)) hx
-    rw [slot_map, slot_trunc, slot_zero, Red.mk_eq_zero] at hh
-    have hl : m - i.val < p ^ (m - i.val) := Nat.lt_pow_self (Fact.out (p := p.Prime)).one_lt
-    refine (pow_dvd_pow _ (show n ≤ i.val + p ^ (m - i.val) by omega)).trans ?_
-    simpa [pow_add] using mul_dvd_mul_left _ (pow_dvd_pow_of_dvd hh _)
-  · exact dvd_mul_of_dvd_left (pow_dvd_pow _ (le_of_not_gt hi)) _
+      RingHom.ker ((Red.mk (p^n)).comp (ghost (p := p) (R := R))) := fun x hx => by
+        rw [RingHom.mem_ker, RingHom.comp_apply] at hx ⊢
+        rw [Red.mk_eq_zero, Nat.cast_pow, ghost_def]
+        refine Finset.dvd_sum fun i _ => ?_
+        by_cases hi : i.val < n
+        · have hh := congrArg (fun y => y.slot (⟨_,hi⟩ : Fin n)) hx
+          rw [slot_map, slot_trunc, slot_zero, Red.mk_eq_zero] at hh
+          have hl : m - i.val < p ^ (m - i.val) := Nat.lt_pow_self (Fact.out (p := p.Prime)).one_lt
+          refine (pow_dvd_pow _ (show n ≤ i.val + p ^ (m - i.val) by omega)).trans ?_
+          simpa [pow_add] using mul_dvd_mul_left _ (pow_dvd_pow_of_dvd hh _)
+        · exact dvd_mul_of_dvd_left (pow_dvd_pow _ (le_of_not_gt hi)) _
 
 /-- m-th ghost, from length n over R/p into R/p^n. -/
 def late (h : n ≤ m+1) : W p n (Red p R) →+* Red (p^n) R :=
@@ -71,20 +68,18 @@ lemma late_trunc (h : n ≤ m+1) (x : W p (m+1) R) :
   RingHom.liftOfSurjective_comp_apply ..
 
 lemma late_teich (h : n ≤ m+1) (x : R) :
-    late (p := p) h (teich (Red.mk p x)) = Red.mk (p^n) (x ^ (p^m)) := by
-  simpa using late_trunc (p := p) h (teich x)
+    late h (teich <| Red.mk p x) = Red.mk _ (x ^ p^m) := by
+  simpa using late_trunc (p := p) h <| teich x
 
 /-- The kernel dropping to length n over R/p lies in a Teichmüller ideal,
 if a sufficiently high p-th root divides p. -/
 lemma teich_dvd_of_reduction {r : R} (hr : r ^ (p^n) ∣ (p : R))
     (x : W p n R) (hx : map (Red.mk p) x = 0) : teich r ∣ x := by
-  have hd (i : Fin n) : r ^ (p^i.val) ∣ x.slot i := by
-    refine (pow_dvd_pow _ (Nat.pow_le_pow_right (Fact.out (p := p.Prime)).pos i.isLt.le)).trans
-      (hr.trans ?_)
-    rw [← Red.mk_eq_zero, ← slot_map, hx, slot_zero]
+  have hd (i : Fin n) : r ^ (p^i.val) ∣ x.slot i := (pow_dvd_pow _ (Nat.pow_le_pow_right (Fact.out
+      (p := p.Prime)).pos i.isLt.le)).trans
+      (hr.trans (by rw [← Red.mk_eq_zero, ← slot_map, hx, slot_zero]))
   choose y hy using hd
   refine ⟨mk y, ?_⟩
   ext
-  rw [slot_teich_mul]
-  exact hy _
+  simpa only [slot_teich_mul] using hy _
 end OAI.NumberTheory.ABC.Witt.W

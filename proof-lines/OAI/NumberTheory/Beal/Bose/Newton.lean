@@ -2,6 +2,7 @@ module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.Beal.Degree.PowerBody
 import OAI.NumberTheory.Beal.Degree.LegSum
 
+open scoped Classical
 public noncomputable section
 
 namespace OAI.NumberTheory.Beal.BoseSlice
@@ -13,15 +14,14 @@ variable {m n : ℕ}
     simpa using (Finset.sum_le_sum (s := Finset.univ) fun i _ => (w i).isLt.le))⟩
 
 /-- Fixed-total-degree slice. -/
-abbrev Slice (m n : ℕ) (D : Fin (n*m+1)) := {w : Fin n → Fin m // degree w = D}
+abbrev Slice m n D := {w : Fin n → Fin m // degree w = D}
 theorem sum_val {D} (w : Slice m n D) : ∑ i, (w.val i).val = D.val := congrArg Fin.val w.property
 theorem descent {D} {v w : Slice m n D} (h : v ≠ w) : ∃ i, v.val i < w.val i := by
-  by_contra! hn
-  have e := (Finset.sum_eq_sum_iff_of_le (s := Finset.univ) fun i _ =>
-    (Fin.le_def.mp (hn i))).mp ((sum_val w).trans (sum_val v).symm)
-  exact h.symm (Subtype.ext (funext fun i => Fin.ext (e i (Finset.mem_univ _))))
+  by_contra!
+  have e := (Finset.sum_eq_sum_iff_of_le <| by grind).mp <| (sum_val w).trans (sum_val v).symm
+  exact h.symm <| Subtype.ext <| by grind
 
-private theorem slow (a : ℝ) (h : ∀ n : ℕ, a^n ≤ n*m + (1 : ℝ)) : a ≤ 1 := by
+private theorem slow a (h : ∀ n : ℕ, a^n ≤ n*m + (1 : ℝ)) : a ≤ 1 := by
   by_contra! ha
   have h0 : Tendsto (fun n : ℕ => (n*m+1) / a^n) atTop (𝓝 0) := by
     have c := (tendsto_pow_const_div_const_pow_of_one_lt 1 ha).mul_const (m : ℝ)
@@ -39,9 +39,9 @@ private theorem expansion (n : ℕ) (s d : ℝ) :
   rw [e, ← Fintype.sum_fiberwise degree]
   refine Finset.sum_congr rfl fun D _ => ?_
   rw [Nat.card_eq_fintype_card, ← Finset.card_univ, ← nsmul_eq_mul, ← Finset.sum_const]
-  refine Finset.sum_congr rfl fun w _ => ?_
-  rw [← exp_sum]
-  simp only [div_eq_mul_inv, ← Finset.sum_mul, Finset.sum_neg_distrib, ← Nat.cast_sum, sum_val]
+  exact Finset.sum_congr rfl fun w _ => by simp only
+      [← exp_sum, div_eq_mul_inv, ← Finset.sum_mul, Finset.sum_neg_distrib, ← Nat.cast_sum,
+      sum_val]
 
 /-- Slice estimate implies sharp lower bound. -/
 theorem lower {d s t : ℝ} (hd : 0 < d) (hs : 0 < s) (hm : 0 < m)
@@ -69,79 +69,71 @@ theorem lower {d s t : ℝ} (hd : 0 < d) (hs : 0 < s) (hm : 0 < m)
     _ = _ := by simp
 
 open Cone Finset
-variable {L : PriceModel} {X D : Type} {M : Leg L X}
-variable {s : ℝ}
-private theorem rescue_of_spikes [Costs] [Finite X] (c : Plane)
-    (h : ∀ w : X, ∃ g ∈ M.space, L.av (g w) = exp (-s) ∧ ∀ v ≠ w, g v = 0) :
-    (Body.tap L c id).FrameLE (M.atSite c) s := by
-  choose g hg hnorm hzero using h
-  have hne (w : X) : g w w ≠ 0 := L.av.pos_iff.mp (by rw [hnorm]; positivity)
-  rw [← Leg.tap_atSite]
-  suffices hp : ∀ f ∈ (Leg.tap L (id : X → X)).space, L.scl s • f ∈ M.space by
-    simpa using Costs.leg_discount c _ (L.scl_ne_zero s) hp
-  intro f hf
-  let a (w : X) := (L.scl s / g w w) * f w
-  have ha (w : X) : L.av (a w) ≤ 1 := by
-    simpa [a, hnorm, map_div₀] using (L.mem_int.mp ((Leg.mem_tap.mp hf).1 w))
-  let := Fintype.ofFinite X
-  have eq : L.scl s • f = ∑ w, a w • g w := by
-    funext v
-    rw [Finset.sum_apply, sum_eq_single_of_mem v (mem_univ _)]
-    · simp only [Pi.smul_apply, smul_eq_mul, a]
-      rw [mul_right_comm _ (f v) (g v v), div_mul_cancel₀ _ (hne v)]
-    · exact fun w _ hw => by rw [Pi.smul_apply, hzero w v hw.symm, smul_zero]
-  rw [eq]
-  exact M.space.sum_mem (fun w _ => L.smul_mem (ha w) (hg w))
+variable {L : PriceModel} {X D : Type} {M : Leg L X} {s : ℝ}
+private theorem rescue_of_spikes [Costs] [Finite X] (c : Plane) : (∀ w : X, ∃ g ∈ M.space, L.av
+    (g w) = exp (-s) ∧ ∀ v ≠ w, g v = 0) → (Body.tap L c id).FrameLE (M.atSite c) s :=
+  fun h => by
+    choose g hg hnorm hzero using h
+    have hne (w : X) : g w w ≠ 0 := L.av.pos_iff.mp (by rw [hnorm]; positivity)
+    suffices hp : ∀ f ∈ (Leg.tap L (id : X → X)).space, L.scl s • f ∈ M.space by
+      simpa using Costs.leg_discount c _ (L.scl_ne_zero s) hp
+    intro f hf
+    let a (w : X) := (L.scl s / g w w) * f w
+    have ha (w : X) : L.av (a w) ≤ 1 := by
+      simpa [a, hnorm, map_div₀] using (L.mem_int.mp ((Leg.mem_tap.mp hf).1 w))
+    let := Fintype.ofFinite X
+    have eq : L.scl s • f = ∑ w, a w • g w := by
+      funext v
+      rw [Finset.sum_apply, sum_eq_single_of_mem v (mem_univ _)]
+      · simp only [Pi.smul_apply, smul_eq_mul, a, mul_right_comm _ (f v) (g v v), div_mul_cancel₀ _
+          (hne v)]
+      · exact fun w _ hw => by rw [Pi.smul_apply, hzero w v hw.symm, smul_zero]
+    simpa only [eq] using M.space.sum_mem (fun w _ => L.smul_mem (ha w) (hg w))
 
 variable {u : L.K}
 /-- A spike built from as many factors as the degree. -/
-private theorem spike (hM : M.Closed) (w : X) [Fintype D] (hu : L.av u = exp (-s)) (t : D → X → L.K)
+private theorem spike (hM : M.Closed) w [Fintype D] (hu : L.av u = exp (-s)) (t : D → X → L.K)
     (ht : ∀ d, u • t d ∈ M.space) (hnorm : ∀ d, L.av (t d w) = 1) (hk : ∀ v ≠ w, ∃ d, t d v = 0) :
     ∃ g ∈ M.space, L.av (g w) = exp (-(Fintype.card D * s)) ∧ ∀ v ≠ w, g v = 0 := by
-  refine ⟨∏ d, u • t d, hM.subring.prod_mem (fun d _ => ht d), ?_, ?_⟩
-  · simp [prod_apply, map_prod, hnorm, hu, ← exp_nat_mul]
-  · intro v hv
-    obtain ⟨d, hd⟩ := hk v hv
-    simpa only [Finset.prod_apply] using
-      prod_eq_zero (f := fun d => (u • t d) v) (mem_univ d) (by simp [hd])
+  use ∏ d, u • t d, hM.subring.prod_mem fun d _ => ht d
+  simp [prod_apply, map_prod, hnorm, hu, ← exp_nat_mul]
+  intro v hv
+  obtain ⟨d, hd⟩ := hk v hv
+  simpa using prod_eq_zero (mem_univ d) <| by simp_all
 
-private theorem factor_mem {y : X → L.K} (hy : u • y ∈ M.space) {z : L.K} (hz : L.av (u*z) ≤ 1) :
+private theorem factor_mem {y} (hy : u • y ∈ M.space) {z} (hz : L.av (u*z) ≤ 1) :
     u • (fun v => y v - z) ∈ M.space := by
   change u • (y - fun _ => z) ∈ _
   rw [smul_sub]
-  exact M.space.sub_mem hy (M.const_mem _ hz)
+  exact M.space.sub_mem hy <| M.const_mem _ hz
 
 private theorem int_mul (hs : 0 ≤ s) (hu : L.av u = exp (-s))
     {z : L.K} (hz : L.av z ≤ 1) : L.av (u*z) ≤ 1 := by
-  rw [map_mul, hu]
-  exact (mul_le_of_le_one_left (L.av.nonneg _) (by simpa using hs)).trans hz
+  simpa only [map_mul, hu] using (mul_le_of_le_one_left (L.av.nonneg _)
+      (by simpa using hs)).trans hz
 
 variable [Costs]
-private theorem rescue_label_id [Finite X] (c : Plane)
-    (hs : 0 ≤ s) (hu : L.av u = exp (-s)) {x : X → L.K}
-    (hx : ∀ i, L.av (x i) ≤ 1) (hsep : Pairwise fun i j => L.av (x i - x j) = 1) :
-    (Body.tap L c id).FrameLE ((Leg.power L (u • x)).atSite c)
-      (((Nat.card X : ℝ) - 1) * s) := by
-  apply rescue_of_spikes
-  intro w
-  classical
-  let := Fintype.ofFinite X
-  have : Nonempty X := ⟨w⟩
-  have eq : (Nat.card X : ℝ) - 1 = Fintype.card {v // v ≠ w} := by simp [Fintype.card_pos]
-  rw [eq]
-  have mem := Leg.mem_power (f := u • x) (fun i => int_mul hs hu (hx i))
-  exact spike (Leg.closed_power ..) w hu (fun (i : {v // v ≠ w}) v => x v - x i.val)
-    (fun i => factor_mem mem (int_mul hs hu (hx i.val)))
-    (fun i => hsep i.property.symm)
-    (fun v hv => ⟨⟨v,hv⟩, sub_self _⟩)
 
+
+variable [Finite X] {Y : Type} [Finite Y] (c : Plane) (f : X → Y) in
 /-- Single-coordinate rescue. -/
-theorem rescue_label [Finite X] {Y : Type} [Finite Y] (c : Plane) (f : X → Y)
+theorem rescue_label
     (hs : 0 ≤ s) (hu : L.av u = exp (-s)) {x : Y → L.K}
     (hx : ∀ i, L.av (x i) ≤ 1) (hsep : Pairwise fun i j => L.av (x i - x j) = 1) :
     (Body.tap L c f).FrameLE ((Leg.power L (fun z => u * x (f z))).atSite c)
       (((Nat.card Y : ℝ) - 1) * s) := by
-  have h := (rescue_label_id c hs hu hx hsep).comap f
+  have h := (show (Body.tap L c id).FrameLE ((Leg.power L <| u • x).atSite c)
+    <| (Nat.card Y - 1) * s from by
+    apply rescue_of_spikes
+    intro w
+    let := Fintype.ofFinite Y
+    have : Nonempty Y := .intro w
+    exact (by simp [Fintype.card_pos] : (Nat.card Y : ℝ) - 1 = Fintype.card {v // v ≠ w}) ▸ spike
+      (Leg.closed_power ..) w hu _
+      (fun i => factor_mem (Leg.mem_power fun i => int_mul hs hu <| hx i) <| int_mul hs hu <| hx
+        i.val)
+      (fun i => hsep i.property.symm)
+      fun v hv => ⟨.mk v hv, sub_self _⟩).comap f
   rw [Leg.comap_atSite, Leg.comap_power (f := u • x) (fun i => int_mul hs hu (hx i)),
     Body.comap_tap] at h
   exact h
@@ -161,15 +153,12 @@ theorem rescue_slice (c : Plane) (hs : 0 ≤ s) (hu : L.av u = exp (-s)) {x : Fi
     have h : Leg.power L (u • y i) ≤ M :=
       single_le_sum (f := fun j => Leg.power L (u • y j)) (by simp) (mem_univ i)
     exact h (Leg.mem_power (fun v => int_mul hs hu (hx (v.val i))))
-  have hclosed : M.Closed := Leg.Closed.sum (fun _ _ => Leg.closed_power ..)
   let J := Σ i, Fin (w.val i).val
-  have eq : Fintype.card J = k.val := by simp [J, sum_val]
   let lab (j : J) : Fin m := ⟨j.2.val, j.2.isLt.trans (w.val j.1).isLt⟩
-  rw [← eq]
-  refine spike hclosed w hu (fun j v => y j.1 v - x (lab j))
+  exact (by simp [J, sum_val] : Fintype.card J = k.val) ▸ spike (Leg.Closed.sum
+      (fun _ _ => Leg.closed_power ..)) w hu (fun j v => y j.1 v - x
+      (lab j))
     (fun j => factor_mem (mem j.1) (int_mul hs hu (hx (lab j))))
-    (fun j => hsep (Fin.ne_of_gt j.2.isLt)) ?_
-  · intro v hv
-    obtain ⟨i, hi⟩ := descent hv
-    exact ⟨⟨i, ⟨_, hi⟩⟩, sub_self _⟩
+    (fun j => hsep (Fin.ne_of_gt j.2.isLt)) fun v hv =>
+        (descent hv).elim fun i hi => ⟨⟨i, ⟨_, hi⟩⟩, sub_self _⟩
 end OAI.NumberTheory.Beal.BoseSlice

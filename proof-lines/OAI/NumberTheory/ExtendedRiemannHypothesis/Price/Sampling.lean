@@ -1,6 +1,7 @@
 module -- Revised for ShortFLT9, adapted from OpenAI.
 public import OAI.NumberTheory.ExtendedRiemannHypothesis.Price.Arch
 
+open scoped Classical
 /-!
 # Interface lemmas for the product formula
 -/
@@ -10,12 +11,11 @@ namespace OAI.NumberTheory.ExtendedRiemannHypothesis.ColdPrice
 open OAI.NumberTheory.Transcendence Tensor Arith
 variable {K A X : Type} [Field K] [NumberField K] [Field A] [Finite X]
 /-- For any place, regardless of test, there exist samples. -/
-public lemma ProductFormulaAt.sample_nonempty {H : ColdPrice A} {i : K →+* A}
-    (h : H.ProductFormulaAt i) {t : ℝ} (ht : 0 < t) (v : FinPlace K) :
-    Nonempty (H.Sample i t v) := by
-  classical
-  obtain ⟨P, _⟩ := h (Layout.atom 0 Unit) (T := fun _ => 1)
-    (fun e => one_ne_zero (congrFun e ())) (fun _ => isIntegral_one) {v} ht
+public lemma ProductFormulaAt.sample_nonempty {H : ColdPrice A} {i}
+    (h : H.ProductFormulaAt i) {t} (ht : 0 < t) (v : FinPlace K) :
+    Nonempty <| H.Sample i t v := by
+  obtain ⟨P, _⟩ := h (Layout.atom 0 Unit)
+    (one_ne_zero <| congrFun · ()) (Function.const _ isIntegral_one) _ ht
   exact ⟨P ⟨v, Finset.mem_singleton_self v⟩⟩
 
 /-- Product formula indexed by any finite type of distinct places. -/
@@ -26,15 +26,12 @@ public lemma ProductFormulaAt.query {H : ColdPrice A} {i : K →+* A}
     ∃ P : ∀ j, Sample H i t (v j),
       0 ≤ (∑ j, (v j).place.weight * ((P j).price.real L (i ∘ T) - H.real L (i ∘ T))) +
         t * Price.arch T := by
-  classical
   let s := Finset.univ.image v
   obtain ⟨P, hP⟩ := h L hn hi s ht
   let e : I ≃ s := .ofBijective (fun j => ⟨v j, by simp [s]⟩) ⟨
     fun _ _ h => hv (congrArg Subtype.val h),
-    by
-      rintro ⟨_, hx⟩
-      obtain ⟨j, _, rfl⟩ := Finset.mem_image.mp hx
-      exact ⟨j, rfl⟩⟩
+    fun ⟨_, hx⟩ => by
+      grind [Finset.mem_image]⟩
   rw [← e.sum_comp] at hP
   exact ⟨fun j => P (e j), hP⟩
 end OAI.NumberTheory.ExtendedRiemannHypothesis.ColdPrice

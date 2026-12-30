@@ -19,8 +19,7 @@ structure Prism.Lifts (P : Prism p K) : Prop where
         ∀ σ, P.ev (0, σ) x = (z : ℂ_[p]) ^ (p.val ^ m)
 
   hom_ext {A : Type} [CommRing A] (hp : IsNilpotent (p.val : A)) (f g : P.R →+* A)
-    (ho : ∀ x, f (P.of x) = g (P.of x)) (ht : ∀ x, P.isTeich x → f x = g x) :
-    f = g
+    : (∀ x, f (P.of x) = g (P.of x)) → (∀ x, P.isTeich x → f x = g x) → f = g
 
-def Prisms (K : Type) [Field K] [NumberField K] : Prop := ∀ p : Nat.Primes, ∃ P : Prism p K, P.Lifts
+def Prisms K [Field K] [NumberField K] := ∀ p, ∃ P : Prism p K, P.Lifts
 end OAI.NumberTheory.Beal.Jets

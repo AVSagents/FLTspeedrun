@@ -12,8 +12,7 @@ public import OAI.NumberTheory.Beal.JetBounds.Frame
 @[expose] public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open Profile MeasureTheory Filter
-variable {p : Nat.Primes}
-variable {b : Budget p} {D D' : Band} {t r : ℝ}
+variable {p : Nat.Primes} {b : Budget p} {D D' : Band} {t r : ℝ}
 theorem prime_gt (p : Nat.Primes) : (1 : ℝ) < p.val := by exact_mod_cast p.prop.one_lt
 theorem log_prime_pos (p : Nat.Primes) : 0 < Real.log p.val := Real.log_pos (prime_gt _)
 theorem Period.len (h : Period p D) : D.len = Real.log p.val := by
@@ -54,8 +53,7 @@ theorem Ceil.nonneg (h : g.Ceil t) : 0 ≤ t := (g.nonneg 1).trans (h _ one_pos)
 theorem Ceil.mono {u : ℝ} (h : g.Ceil t) (hle : t ≤ u) : g.Ceil u := fun r hr => (h r hr).trans hle
 theorem Low.mono {E E' : ℝ} (h : g.Low E) (hle : E ≤ E') : g.Low E' :=
   fun r hr => (h r hr).trans hle
-theorem On.low (h : g.On D) (hc : g.Ceil t) : g.Low (D.hi * t) := by
-  intro r hr
+theorem On.low (h : g.On D) (hc : g.Ceil t) : g.Low (D.hi * t) := fun r hr => by
   by_cases hd : r ∈ D
   · exact mul_le_mul hd.2.le (hc r hr) (g.nonneg _) D.hi_pos.le
   · simpa [h hd, mul_zero] using mul_nonneg D.hi_pos.le hc.nonneg
@@ -65,8 +63,7 @@ theorem Flat.onBand (h : g.Flat D t) : g.On D :=
 theorem Flat.of_mem (h : g.Flat D t) (hr : r ∈ D) : g r = t := by
   rw [h.2 r (D.mem_pos hr), D.up_of_mem _ _ hr, max_eq_right h.1]
 
-theorem Flat.ceil (h : g.Flat D t) : g.Ceil t := by
-  intro r hr
+theorem Flat.ceil (h : g.Flat D t) : g.Ceil t := fun r hr => by
   by_cases hd : r ∈ D
   · exact (h.of_mem hd).le
   · exact (h.onBand hd).le.trans h.1
@@ -93,8 +90,7 @@ instance : Max (Strip b) where
   max f g :=
     ⟨fun r => max (f r) (g r), f.win.sup g.win, by
       intro r hr
-      rw [mul_max_of_nonneg _ _ hr.le]
-      exact max_le (f.low hr) (g.low hr),
+      simpa only [mul_max_of_nonneg _ _ hr.le] using max_le (f.low hr) (g.low hr),
     fun hr => by rw [f.off hr, g.off hr, max_self]⟩
 
 instance : Min (Strip b) where
@@ -107,8 +103,11 @@ instance : Lattice (Strip b) :=
   Function.Injective.lattice val (fun _ _ => Strip.ext)
     .rfl .rfl (fun _ _ => rfl) (fun _ _ => rfl)
 
-@[simp] theorem sup_apply (f g : Strip b) (r : ℝ) : (f ⊔ g) r = max (f r) (g r) := rfl
-@[simp] theorem inf_apply (f g : Strip b) (r : ℝ) : (f ⊓ g) r = min (f r) (g r) := rfl
+section
+variable (f g : Strip b)
+@[simp] theorem sup_apply r : (f ⊔ g) r = max (f r) (g r) := rfl
+@[simp] theorem inf_apply r : (f ⊓ g) r = min (f r) (g r) := rfl
+end
 theorem disjoint_iff : Disjoint f g ↔ ∀ r, f r = 0 ∨ g r = 0 := by
   rw [disjoint_iff_inf_le, le_def]
   exact forall_congr' fun r => by
@@ -130,24 +129,27 @@ def clip (b : Budget p) (φ : ℝ → ℝ) (hφ : Window 0 φ) : Strip b where
     (Measurable.ite measurableSet_Ioi
       (hφ.measurable.min (measurable_const.div measurable_id')) measurable_const)
     (fun r hr => by
-      rw [ite_eq_left hr]
-      exact le_min (hφ.le hr) (div_nonneg b.pos.le hr.le))
-    (fun r hr => by rw [ite_eq_left hr]; exact min_le_left ..)
-  low hr := by rw [ite_eq_left hr, ← le_div_iff₀' hr]; exact min_le_right ..
+      simpa only [ite_eq_left hr] using le_min (hφ.le hr) (div_nonneg b.pos.le hr.le))
+    (fun r hr => by simpa only [ite_eq_left hr] using min_le_left ..)
+  low hr := by simpa only [ite_eq_left hr, ← le_div_iff₀' hr] using min_le_right ..
   off hr := ite_eq_right hr.not_gt
 
-theorem clip_apply {φ : ℝ → ℝ} {hφ : Window 0 φ} (hr : 0 < r) :
+section
+variable {φ : ℝ → ℝ} {hφ : Window 0 φ} (hr : 0 < r)
+include hr
+theorem clip_apply :
     clip b φ hφ r = min (φ r) (b.energy / r) := ite_eq_left hr
-theorem clip_of_low {φ : ℝ → ℝ} {hφ : Window 0 φ} (hr : 0 < r) (h : r * φ r ≤ b.energy) :
+theorem clip_of_low (h : r * φ r ≤ b.energy) :
     clip b φ hφ r = φ r := by rw [clip_apply hr, min_eq_left ((le_div_iff₀' hr).mpr h)]
+end
 
 /-- Rectangle on a band, with clipping. -/
-def rect (b : Budget p) (D : Band) (t : ℝ) : Strip b := clip b (D.up 0 t) (D.window_up ..)
+def rect (b : Budget p) (D : Band) (t : ℝ) := clip b (D.up 0 t) <| D.window_up ..
 theorem le_rect (ht : 0 ≤ t) : g ≤ rect b D t ↔ g.On D ∧ g.Ceil t := by
   constructor
   · intro h
     have le (r) (hr : 0 < r) : g r ≤ D.up 0 t r :=
-      (h r).trans (by rw [rect, clip_apply hr]; exact min_le_left ..)
+      (h r).trans (by simpa only [rect, clip_apply hr] using min_le_left ..)
     constructor
     · refine on_of_pos fun r hr hd =>
         ((le r hr).trans_eq (D.up_of_notMem _ _ hd)).antisymm (g.nonneg r)
@@ -167,8 +169,8 @@ theorem le_rect (ht : 0 ≤ t) : g ≤ rect b D t ↔ g.On D ∧ g.Ceil t := by
 theorem rect_flat (ht : 0 ≤ t) (he : D.hi * t ≤ b.energy) : (rect b D t).Flat D t := by
   refine ⟨ht, fun r hr => clip_of_low hr ?_⟩
   by_cases hd : r ∈ D
-  · rw [D.up_of_mem _ _ hd, max_eq_right ht]
-    exact (mul_le_mul_of_nonneg_right hd.2.le ht).trans he
+  · simpa only [D.up_of_mem _ _ hd, max_eq_right ht] using
+      (mul_le_mul_of_nonneg_right hd.2.le ht).trans he
   · simpa [D.up_of_notMem _ _ hd, mul_zero] using b.pos.le
 
 /-- Lower a strip measurably. -/
@@ -180,13 +182,15 @@ def lower (g : Strip b) (φ : ℝ → ℝ) (hm : Measurable φ) (h : ∀ r, 0 < 
   off := ho _
 
 /-- Decrease height by t (if positive). -/
-def cool (g : Strip b) (t : ℝ) : Strip b :=
-  g.lower (fun r => max 0 (g r - max t 0))
-    (measurable_const.max (g.measurable.sub measurable_const))
-    (fun r _ => ⟨le_max_left .., max_le (g.nonneg r) (sub_le_self _ (le_max_right ..))⟩)
-    (fun _ hr => by simp [g.off hr])
+def cool (g : Strip b) (t : ℝ) : Strip b := by
+  apply g.lower (max 0 <| g · - max t 0) (measurable_const.max <| g.measurable.sub
+    measurable_const) fun r _ => ⟨le_max_left .., max_le (g.nonneg r) <| sub_le_self _ <|
+      le_max_right ..⟩
+  exact fun _ hr => by simp [g.off hr]
 
-theorem cool_apply (g : Strip b) (ht : 0 ≤ t) (r : ℝ) : g.cool t r = max 0 (g r - t) := by
+section
+variable (g : Strip b)
+theorem cool_apply (ht : 0 ≤ t) (r : ℝ) : g.cool t r = max 0 (g r - t) := by
   simp [cool, lower, max_eq_left ht]
 
 /-- Decrease energy by t (if positive). -/
@@ -200,33 +204,31 @@ def tilt (g : Strip b) (t : ℝ) : Strip b :=
 theorem tilt_apply (g : Strip b) (ht : 0 ≤ t) (hr : 0 < r) : g.tilt t r = max 0 (g r - t/r) := by
   simp [tilt, lower, max_eq_left (div_nonneg ht hr.le)]
 
-theorem tilt_le (g : Strip b) (t : ℝ) : g.tilt t ≤ g :=
+theorem tilt_le (t : ℝ) : g.tilt t ≤ g :=
   fun r => max_le (g.nonneg r) (sub_le_self _ (le_max_right ..))
-@[simp] theorem tilt_zero (g : Strip b) : g.tilt 0 = g := by
-  refine ext_pos fun r hr => ?_
-  rw [tilt_apply g le_rfl hr, zero_div, sub_zero, max_eq_right (g.nonneg _)]
+end
+@[simp] theorem tilt_zero (g : Strip b) : g.tilt 0 = g := ext_pos fun r hr => by rw
+    [tilt_apply g le_rfl hr, zero_div, sub_zero, max_eq_right (g.nonneg _)]
 
 theorem tilt_eq_bot (h : g.Low t) : g.tilt t = ⊥ := by
-  have ht : 0 ≤ t := (mul_nonneg zero_le_one (g.nonneg 1)).trans (h 1 one_pos)
   refine ext_pos fun r hr => ?_
-  rw [tilt_apply g ht hr, bot_apply, max_eq_left_iff, sub_nonpos, le_div_iff₀' hr]
+  rw [tilt_apply g ((mul_nonneg zero_le_one (g.nonneg 1)).trans
+      (h 1 one_pos)) hr, bot_apply, max_eq_left_iff, sub_nonpos, le_div_iff₀' hr]
   exact h r hr
 
 /-! ## Partitions -/
 
-def cut (g : Strip b) (D : Band) : Strip b :=
-  g.lower ((D : Set ℝ).indicator g) (g.measurable.indicator D.measurableSet)
-    (fun r _ => by
-      by_cases hd : r ∈ (D : Set ℝ)
-      · rw [Set.indicator_of_mem hd]; exact ⟨g.nonneg _, le_rfl⟩
-      · rw [Set.indicator_of_notMem hd]; exact ⟨le_rfl, g.nonneg _⟩)
-    (fun r hr => Set.indicator_of_notMem (fun hd => hr.not_gt (D.mem_pos hd)) _)
+def cut (g : Strip b) (D : Band) : Strip b := by
+  apply g.lower _ (g.measurable.indicator D.measurableSet) _ fun r hr => Set.indicator_of_notMem
+    (hr.not_gt <| D.mem_pos ·) _
+  intro r _
+  by_cases hd : r ∈ D
+  rw [Set.indicator_of_mem hd]; use g.nonneg _
+  rw [Set.indicator_of_notMem hd]; use le_rfl, g.nonneg _
 
 theorem cut_on (g : Strip b) (D : Band) : (g.cut D).On D := fun _ hd => Set.indicator_of_notMem hd _
-theorem cut_of_mem (g : Strip b) (hr : r ∈ D) : g.cut D r = g r :=
-  Set.indicator_of_mem (show r ∈ (D : Set ℝ) from hr) _
-theorem cut_le (g : Strip b) (D : Band) : g.cut D ≤ g := by
-  intro r
+theorem cut_of_mem (g : Strip b) (hr : r ∈ D) : g.cut D r = g r := Set.indicator_of_mem hr _
+theorem cut_le (g : Strip b) (D : Band) : g.cut D ≤ g := fun r => by
   by_cases hd : r ∈ D
   · exact (g.cut_of_mem hd).le
   · exact (g.cut_on D hd).trans_le (g.nonneg _)
@@ -247,8 +249,7 @@ theorem induction_simple {motive : Strip b → Prop} (base : ∀ g : Strip b, g.
   rw [div_lt_iff₀ D.pos] at hn
   induction n generalizing D g with
   | zero =>
-    rw [pow_zero, one_mul] at hn
-    exact (lt_asymm D.lt hn).elim
+    simp_all [pow_zero, one_mul, lt_asymm, D.lt]
   | succ n ih =>
     rcases le_or_gt D.hi (p.val * D.lo) with h | h
     · exact base g (hg.simple h)
@@ -257,16 +258,14 @@ theorem induction_simple {motive : Strip b → Prop} (base : ∀ g : Strip b, g.
     have he : g = g.cut A ⊔ g.cut B := by
       refine le_antisymm (fun r => ?_) (sup_le (cut_le _ _) (cut_le _ _))
       by_cases hd : r ∈ D
-      · rw [sup_apply]
-        rcases lt_or_ge r A.hi with hl | hr
+      · rcases lt_or_ge r A.hi with hl | hr
         · exact le_max_of_le_left (g.cut_of_mem (D := A) ⟨hd.1, hl⟩).ge
         · exact le_max_of_le_right (g.cut_of_mem (D := B) ⟨hr, hd.2⟩).ge
       · exact (hg hd).trans_le (nonneg ..)
     rw [he]
-    refine step _ _ ?_ (base _ ⟨A, rfl, cut_on _ _⟩) (ih _ _ (cut_on _ _) ?_)
-    · exact (g.cut_on A).disjoint (g.cut_on B) <|
-        Set.disjoint_left.mpr fun _ ha hb => ha.2.not_ge hb.1
-    · rwa [pow_succ, mul_assoc] at hn
+    exact step _ _ ((g.cut_on A).disjoint (g.cut_on B) <|
+        Set.disjoint_left.mpr fun _ ha hb => ha.2.not_ge hb.1) (base _ ⟨A, rfl, cut_on _ _⟩)
+            (ih _ _ (cut_on _ _) (by rwa [pow_succ, mul_assoc] at hn))
 
 /-! ## Area -/
 
@@ -276,9 +275,9 @@ theorem integral (g : Strip b) : Integrable g logHaar := by
 @[simp] theorem area_bot : area (⊥ : Strip b) = 0 := integral_zero _ _
 theorem Chord.area (h : Chord t f g k) : k.area = (1-t) * f.area + t * g.area := by
   unfold Strip.area
-  rw [← integral_const_mul, ← integral_const_mul,
-      ← integral_add (f.integral.const_mul _) (g.integral.const_mul _)]
-  exact integral_congr_ae (logHaar_ae_pos.mono h.2)
+  simpa only [← integral_const_mul, ← integral_const_mul,
+      ← integral_add (f.integral.const_mul _) (g.integral.const_mul _)] using integral_congr_ae
+          (logHaar_ae_pos.mono h.2)
 
 theorem Flat.area (h : g.Flat D t) : g.area = D.len * t := by
   have he := D.integral_up 0 t
@@ -312,21 +311,21 @@ theorem reflect (h : g.On D) {E : ℝ} (hE : 0 < E) :
   have ha1 : 0 < 1 + a := add_pos one_pos ha
   have ag (x : ℝ) (hx : 0 < x) : a * g x ≤ r x := by
     by_cases hd : x ∈ D
-    · rw [hr.of_mem hd]
-      refine (mul_le_mul_of_nonneg_left ((hM x hx).trans (le_max_left M 1)) ha.le).trans_eq ?_
-      exact div_mul_cancel₀ _ hm.ne'
+    · exact hr.of_mem hd ▸ (mul_le_mul_of_nonneg_left ((hM x hx).trans
+        (le_max_left M 1)) ha.le).trans_eq
+        (div_mul_cancel₀ _ hm.ne')
     · rw [h hd, mul_zero, hr.onBand hd]
-  let f := r.lower (fun x => r x - a * g x)
-    (r.measurable.sub (measurable_const.mul g.measurable))
-    (fun x hx => ⟨sub_nonneg.mpr (ag x hx),
-      sub_le_self _ (mul_nonneg ha.le (g.nonneg _))⟩)
-    (fun _ hx => by rw [r.off hx, g.off hx, mul_zero, sub_zero])
   let u := v / (1+a)
   have hu : D.hi * u ≤ D.hi * v :=
     mul_le_mul_of_nonneg_left (div_le_self hv.le (le_add_of_nonneg_right ha.le)) D.hi_pos.le
   have hk : (rect b D u).Flat D u := rect_flat (div_pos hv ha1).le (hu.trans hvb)
   have ht := div_pos ha ha1
-  refine ⟨f, _, _, u, ht, ⟨⟨ht.le, (div_le_one ha1).mpr
+  refine ⟨r.lower (fun x => r x - a * g x)
+    (r.measurable.sub (measurable_const.mul g.measurable))
+    (fun x hx => ⟨sub_nonneg.mpr (ag x hx),
+      sub_le_self _ (mul_nonneg ha.le (g.nonneg _))⟩)
+    (fun _ hx => by rw [r.off hx, g.off hx, mul_zero, sub_zero]), _, _, u, ht, ⟨⟨ht.le,
+        (div_le_one ha1).mpr
     (le_add_of_nonneg_left zero_le_one)⟩, ?_⟩, hk, (hk.onBand.low hk.ceil).mono (hu.trans hvE)⟩
   intro x _
   change rect b D u x = (_ - a / _) * (r x - a * g x) + a / _ * g x

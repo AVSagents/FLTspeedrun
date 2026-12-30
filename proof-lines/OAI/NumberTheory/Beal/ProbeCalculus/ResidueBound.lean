@@ -7,23 +7,22 @@ open Probe Cone Real NumberField
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u}
 section
 variable {X Y : ι → Type}
-  [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)]
-  [∀ i, Finite (Y i)] [∀ i, AddCommGroup (Y i)] {I J : Sector} {W : World L} {p a : Plane}
+variable [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)] [∀ i, Finite (Y i)]
+variable [∀ i, AddCommGroup (Y i)] {I J : Sector} {W : World L} {p a : Plane}
 
 /-- Pulling with a sector-local floor: sufficiency (when the
 corresponding exterior floor is supplied everywhere). -/
-lemma World.has_focus_pull_of (h : J ≤ I) (f : ∀ i, X i →+ Y i) {Q : Probe L J Y} {x : W.Val X}
-    (hf : W.Has (tap p : Probe L I X) x) (hx : W.Has (mask J p a : Probe L I X) x)
-    (hy : W.Has (Q.focus I p) (fun i w => f i (x i w))) : W.Has ((Q.pull a f).focus I p) x := by
-  refine (World.has_sup.mpr ⟨hx, (World.has_pull (f := f)).mpr ⟨hf, hy⟩⟩).mono ?_
-  rw [focus_le_iff h (le_sup_of_le_right (tap_le_pull _ _ _)), res_sup _ _ h,
-      res_mask _ _ h, res_pull _ _ _ h, res_focus _ _ h]
-  refine Probe.le_iff.mpr fun W z hz => ?_
-  obtain ⟨h₁, h₂⟩ := World.has_sup.mp hz
-  exact World.has_pull.mpr ⟨h₁, (World.has_pull.mp h₂).2⟩
+lemma World.has_focus_pull_of (h : J ≤ I) f {Q : Probe L J Y} {x} : W.Has (tap p :
+    Probe L I X) x → W.Has (mask J p a : Probe L I X) x → (W.Has (Q.focus I p) fun i w => f i
+    <| x i w) → W.Has ((Q.pull a f).focus I p) x := fun hf hx hy => by
+      apply (World.has_sup.mpr ⟨hx, World.has_pull (f := f).mpr ⟨hf, hy⟩⟩).mono
+      rw [focus_le_iff h <| le_sup_of_le_right <| tap_le_pull _ _ _, res_sup _ _ h,
+          res_mask _ _ h, res_pull _ _ _ h, res_focus _ _ h]
+      exact fun W z hz => (World.has_sup.mp hz).elim fun h₁ h₂ => World.has_pull.mpr ⟨h₁,
+          (World.has_pull.mp h₂).2⟩
 
-variable {b : Plane}
-  {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)] {A : ∀ i, Env (Z i)} {g : ∀ i, Z i → X i}
+variable {b : Plane} {Z : ι → Type} [∀ i, Finite (Z i)] [∀ i, Nonempty (Z i)]
+variable {A : ∀ i, Env (Z i)} {g : ∀ i, Z i → X i}
 
 open Filter
 /-- Upgrade ambient-sector floor to a ceiling. If an auxiliary
@@ -49,8 +48,8 @@ lemma Probe.mask_upgrade (h : J ≤ I) (hg : ∀ᶠ i in u, (A i).Typed I (g i))
   exact ⟨ha, World.has_focus_pull_of h f (World.has_tap.mpr ⟨hx.typed, ha.zero.map _⟩) hx hy⟩
 end
 
-variable {K : Type} [Field K] [NumberField K]
-  {c : Cut} {Z : Type} [Finite Z] [Nonempty Z] {A : Env Z} {g : Z → 𝓞 K} {a b : ℝ} {M m : ℕ}
+variable {K : Type} [Field K] [NumberField K] {c : Cut} {Z : Type} [Finite Z]
+variable [Nonempty Z] {A : Env Z} {g : Z → 𝓞 K} {a b : ℝ} {M m : ℕ}
 
 open Module
 lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
@@ -63,25 +62,22 @@ lemma Probe.cap_modO (I : Sector) (M : ℕ) [NeZero M] (a b : ℝ) :
 open Read (tapMod) in
 /-- Cost to upgrade residue height, given auxiliary quotient precision. -/
 lemma Read.tapMod_upgrade_probe (hg : A.Typed c.I g) (hab : a ≤ b)
-    (hM : M ≠ 0) (hm : m ∣ M) [NeZero m] {Q : Probe L c.J (fun _ => ModO K m)}
+    (hM : M ≠ 0) (hm : m ∣ M) [NeZero m] {Q : Probe L c.J _}
     (h₀ : Probe.tap (up a) ≤ Q) (h₁ : Q ≤ Probe.tap (up b)) :
-    (tapMod c b M g : Read L (fun _ => A)).UB
-      (tapMod c a M g ⊔ (Q.focus c.I 0).read (fun _ z => modO m (g z)))
-      (Asymptotic.const u (c.J.mass * (b - a) * (finrank ℚ K * log M)) - Q.cap (up a)) := by
+    (tapMod c b M g : Read L fun _ => A).UB
+      (tapMod c a M g ⊔ (Q.focus c.I 0).read fun _ z => modO m <| g z)
+      <| Asymptotic.const u (c.J.mass * (b - a) * (finrank ℚ K * log M)) - Q.cap (up a) := by
   let : NeZero M := ⟨hM⟩
-  have hk (y : ModO K m) : M • y = 0 := by
-    obtain ⟨k, ek⟩ := hm
-    rw [ek, mul_smul, ModO.smul_self]
+  have hk (y : ModO K m) : M • y = 0 := hm.elim fun k ek => by rw [ek, mul_smul, ModO.smul_self]
   let f := ModO.liftAdd (modO m).toAddMonoidHom hk
-  have hs : Function.Surjective f := by
-    intro y
+  have hs : Function.Surjective f := fun y => by
     obtain ⟨x, rfl⟩ := modO_surjective y
     exact ⟨modO M x, ModO.liftAdd_modO ..⟩
-  rw [Read.tapMod_ne_zero, Read.tapMod_ne_zero]
-  simpa only [cap_modO, f, Function.comp_apply, ModO.liftAdd_modO] using!
-    (mask_upgrade (A := fun _ => A) c.le
+  simpa only [Read.tapMod_ne_zero, Read.tapMod_ne_zero, cap_modO, f, Function.comp_apply,
+      ModO.liftAdd_modO] using!
+    (mask_upgrade c.le
       (.of_forall fun _ => hg.post (modO M)) (by simp [hab])
-      (fun _ => f) (.of_forall fun _ => hs) h₀ h₁)
+      _ (.of_forall fun _ => hs) h₀ h₁)
 
 namespace Read
 /-- Cost of raising residue height when a coarser precision is supplied. -/

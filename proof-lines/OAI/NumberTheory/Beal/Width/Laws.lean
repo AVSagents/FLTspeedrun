@@ -6,8 +6,8 @@ open NumberField Filter
 open scoped Kronecker
 namespace OAI.NumberTheory.Beal
 open Cone WindowPrice
-def Packet.slice {K : Type} [Field K] {q : ℕ} {A L : Type} (P : Packet K q (A × L))
-    (l : L) : Packet K q A := ⟨P.angle, P.stage, fun a => P.leaf (a,l)⟩
+def Packet.slice {K} [Field K] {q A L} (P : Packet K q <| A × L)
+    (l : L) : Packet K q A := .mk P.angle P.stage fun a => P.leaf (a,l)
 
 namespace Width
 /-- Prices on tests over `K`. -/
@@ -52,7 +52,7 @@ structure Good (c : Cost K) (g : Rate) (D : ℕ) (ε : ℝ) : Prop where
   after taking linear combinations; `top` is the marker top. Reserve taps through
   `D²` are in the same output basis. -/
   step {A : Type} [Fintype A] [DecidableEq A] (n : A → ℕ) (B : Matrix A A (𝓞 K)) (hB : IsUnit B)
-      (s : A → Multiset (Slot K)) (top : ℝ) (htop : top ≤ g.r 500000)
+      s top (htop : top ≤ g.r 500000)
       (h : A → ℝ) (hh : ∀ a, h a ≤ g.r 500000) :
     let P := F.packet n
     let P' := F.packet (fun a => n a + 1)
@@ -74,7 +74,7 @@ structure API [NumberField K] (c : Cost K) : Prop where
         (P.slice l).taps B (fun _ => H) m)
 
   reserve {q : ℕ} {A : Type} [Fintype A] (P : Packet K q A) (base : Test K P.env)
-      (B : Matrix A A (𝓞 K)) (h : A → ℝ) (H : ℝ) (hh : ∀ a, h a ≤ H) (m : ℕ) (hm : m ≠ 0) :
+      (B : Matrix A A (𝓞 K)) h (H : ℝ) (hh : ∀ a, h a ≤ H) (m : ℕ) (hm : m ≠ 0) :
     c (base + P.taps B h + P.taps B (fun _ => H) m) ≤ c (base + P.taps B h) +
       P.angle.ω * q * ∑ a, ((H - h a) * (Module.finrank ℚ K * Real.log m))
 

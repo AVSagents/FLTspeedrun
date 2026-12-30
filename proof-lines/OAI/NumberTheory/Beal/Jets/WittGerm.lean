@@ -12,17 +12,14 @@ ring families (the stage ring varies).
 public noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open OAI.NumberTheory.ABC.Witt Filter
-variable {ι : Type}
-variable (u : Filter ι) (X : ι → Type) [∀ i, CommRing (X i)]
+variable {ι : Type} (u : Filter ι) (X : ι → Type) [∀ i, CommRing (X i)]
 private def germIdeal : Ideal (∀ i, X i) where
   carrier := {x | ∀ᶠ i in u, x i = 0}
   zero_mem' := Eventually.of_forall fun _ => rfl
   add_mem' := by
     intro x y hx hy
     exact (hx.and hy).mono fun i hi => by simp [hi]
-  smul_mem' := by
-    intro c x hx
-    exact hx.mono fun i hi => by simp [hi]
+  smul_mem' := fun c x hx => hx.mono fun i hi => by simp [hi]
 
 def GermRing : Type :=
   (∀ i, X i) ⧸ germIdeal u X
@@ -46,8 +43,7 @@ lemma eq {x y : ∀ i, X i} :
 
 lemma cast_zero {n : ℕ} (h : ∀ i, (n : X i) = 0) :
     (n : GermRing u X) = 0 := by
-  rw [← map_natCast (mk u), eq_zero]
-  simpa only [Pi.natCast_apply] using Eventually.of_forall h
+  simpa only [← map_natCast (mk u), eq_zero, Pi.natCast_apply] using Eventually.of_forall h
 
 variable {Y : ι → Type} [∀ i, CommRing (Y i)]
 def map (f : ∀ i, X i →+* Y i) : GermRing u X →+* GermRing u Y :=
@@ -64,18 +60,15 @@ variable {p : ℕ} [Fact p.Prime] {n : ℕ}
 def witt : WittVector p (GermRing u X) →+* GermRing u (fun i => W p n (X i)) :=
   RingHom.liftOfSurjective (WittVector.map (mk u))
     (WittVector.map_surjective _ (surj u))
-    ⟨(mk u).comp (RingHom.pi fun i => (W.map (Pi.evalRingHom X i)).comp W.ofFull), by
-      intro x hx
-      rw [RingHom.mem_ker] at hx ⊢
-      have h : ∀ᶠ i in u, ∀ j : Fin n, x.coeff j i = 0 := by
-        refine eventually_all.mpr fun j => eq_zero.mp ?_
-        rw [← WittVector.map_coeff, hx, WittVector.zero_coeff]
+    ⟨(mk u).comp (RingHom.pi fun i => (W.map (Pi.evalRingHom X i)).comp W.ofFull), fun x hx => by
+      have h : ∀ᶠ i in u, ∀ j : Fin n, x.coeff j i = 0 := eventually_all.mpr fun j => eq_zero.mp
+          (by rw [← WittVector.map_coeff, hx, WittVector.zero_coeff])
       exact eq_zero.mpr (h.mono fun i hi => W.ext fun j => (hi j).trans (W.slot_zero _).symm)⟩
 
 lemma witt_teich (x : ∀ i, X i) :
-    witt (n := n) (WittVector.teichmuller p (mk u x)) =
-      mk u (fun i => W.teich (x i)) := by
+    witt (n := n) (WittVector.teichmuller p <| mk u x) =
+      mk u (W.teich <| x ·) := by
   rw [← WittVector.map_teichmuller, witt, RingHom.liftOfSurjective_comp_apply]
-  exact congrArg (mk u) (funext fun i => W.map_teich (Pi.evalRingHom X i) x)
+  exact congrArg _ <| funext fun i => W.map_teich ..
 end GermRing
 end OAI.NumberTheory.Beal.Jets

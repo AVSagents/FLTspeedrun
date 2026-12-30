@@ -75,14 +75,12 @@ Square-style amplification ability for a price on the plane.
 For any testing placement, object and menu, obtain a boundary
 then arbitrarily fine good devices.
 -/
-def Square (H : Price K Plane) : Prop :=
-  ∀ {S : Type} [Finite S] [Nonempty S] (s : S → Plane)
-    (T : Obj K S) (L : Finset (Obj K S)),
-    ∃ w : Outline H, ∀ t : ℕ, ∃ d : Device K S w.B, t ≤ d.N ∧ Good w s T L d
+def Square (H : Price K Plane) := ∀ {S} [Finite S] [Nonempty S] s
+    T L,
+    ∃ w : Outline H, ∀ t, ∃ d : Device K S w.B, t ≤ d.N ∧ Good w s T L d
 
 /-- Positive homogeneity. -/
 def Homog (p : Price K Plane) : Prop := ∀ (t : ℝ), 0 ≤ t → ∀ x, p.pull (t • ·) x = t * p x
-def Amplification : Prop :=
-  ∀ (K : Type) [Field K] [NumberField K],
+def Amplification := ∀ K [Field K] [NumberField K],
     ∃ H : Price K Plane, H.d = dist ∧ Homog H ∧ Square H
 end OAI.NumberTheory.Transcendence.Schanuel.Cube

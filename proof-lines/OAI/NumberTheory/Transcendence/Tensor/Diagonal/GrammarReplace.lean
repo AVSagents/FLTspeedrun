@@ -48,12 +48,12 @@ structure CutDeck (b : ℕ) (D : Type) (rate cap : ℕ) extends Deck b D where
     Injective (name ∘ f) ∧ Cut G (name ∘ f) (part ∘ f) rate cap
 
 namespace CutDeck
-variable {b : ℕ} {D : Type} {rate cap : ℕ} {x : Fin b → Bool}
-    (L : CutDeck b D rate cap)
+variable {b : ℕ}
+variable {D : Type} {rate cap : ℕ} {x : Fin b → Bool} (L : CutDeck b D rate cap)
 
 def outer (s : Socket L.K) : Prop := L.peer s.1 ≠ L.peer s.2
-theorem outer_iff {V : Type} {G : Map V} {f : V → L.R} (hm : G.Match (onPorts L.sock f))
-    (d : Dart V) : L.outer (onPorts L.sock f d) ↔ L.part (f d.1) ≠ L.part (f (G.flip d).1) := by
+theorem outer_iff {V} {G : Map V} {f} (hm : G.Match <| onPorts L.sock f)
+    d : L.outer (onPorts L.sock f d) ↔ L.part (f d.1) ≠ L.part (f (G.flip d).1) := by
   have : (onPorts L.sock f d).2 = (onPorts L.sock f (G.flip d)).1 := congrArg Prod.fst (hm d).symm
   rw [outer, this, onPorts, onPorts, L.own, L.own]
 
@@ -94,8 +94,7 @@ abbrev mass (q : ℕ) := L.mass q d.rows
 abbrev cost := L.cost d.rows
 theorem card : Nat.card d.W.V = d.size := by rw [size, ← d.tab_row, Multiset.card_tab]
 theorem small : d.size ≤ cap := d.card ▸ d.layout.small
-theorem k_le : d.k ≤ 4 * d.size := by
-  simpa [Nat.card_prod, d.card, mul_comm] using Nat.card_le_card_of_injective _ d.W.inj
+
 
 theorem size_pos : 0 < d.size := d.card ▸ Nat.card_pos
 theorem terms_zero : d.terms = 0 ↔ ∀ v, d.W.terminal v = none := by
@@ -104,20 +103,18 @@ theorem terms_zero : d.terms = 0 ↔ ∀ v, d.W.terminal v = none := by
 theorem k_pos (h : d.terms = 0) : 0 < d.k := d.layout.pos (d.terms_zero.mp h)
 end Desc
 
-variable (L) in
-theorem card_desc : Nat.card L.Desc ≤ (Nat.card L.R + 1)^cap :=
-  (finite_card_soup (fun _ _ => Desc.ext) Desc.small).2
+
 instance : Finite L.Desc := (finite_card_soup (fun _ _ => Desc.ext) Desc.small).1
 
 /-! ### Existence of decomposition -/
 
+variable [HasOpenLift] {V : Type} [Finite V] {f : V → L.R} in
 /-- Realize a single part as a descriptor. -/
-theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
+theorem realize
     (hv : L.Valid x (Multiset.tab f)) (i : L.Id) (hi : ∃ v, L.part (f v) = i) :
     ∃ d : L.Desc, d.rows = Multiset.tab (fun v : {v // L.part (f v) = i} => f v.1) := by
   obtain ⟨G,hm⟩ := hv.exists_match rfl
-  have hp := (hv.sound rfl hm).2
-  have cut := (L.guarantee hv hm).2
+  rcases (hv.sound rfl hm).2, (L.guarantee hv hm).2 with ⟨hp, cut⟩
   let p (v : V) := L.part (f v) = i
   let H := G.induce p
   have conn : H.Preconn := cut.part i
@@ -138,8 +135,7 @@ theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
     inj := inj
     fixed := fun s => fixed _ ((range _).mp ⟨_,rfl⟩)
     terminal := L.terminal ∘ g
-    term_fixed := by
-      intro u ht
+    term_fixed := fun u ht => by
       rw [show H = G.induce p from rfl, G.induce_flip_of_pos _ _ (sep u ht)]
       simp [hp.stub u.1 ht]
     sep := fun u ht h => (range _).mp h (sep u ht)
@@ -161,42 +157,22 @@ theorem realize [HasOpenLift] {V : Type} [Finite V] {f : V → L.R}
   · obtain ⟨w,hw,hn⟩ := cut.leader v
     exact ⟨⟨w,hw.trans hv⟩, hn.trans hv⟩
   · rintro ⟨⟨u,hu⟩,j⟩
-    refine (L.outer_iff hm (u,j)).trans (Iff.trans ?_ (range _).symm)
-    change L.part (f u) ≠ _ ↔ L.part (f (G.flip (u,j)).1) ≠ i
-    change L.part (f u) = i at hu
-    grind
+    exact (L.outer_iff hm (u,j)).trans (Iff.trans (by grind) (range _).symm)
   · rintro ⟨u,j⟩ hd
-    have hn : p (G.flip (u.1,j)).1 := not_not.mp (fun h => hd ((range _).mpr h))
     dsimp only [W, H]
-    rw [G.induce_flip_of_pos _ _ hn]
-    exact hm (u.1,j)
+    simpa only [G.induce_flip_of_pos _ _ (not_not.mp (fun h => hd ((range _).mpr h)))] using hm
+        (u.1,j)
   · intro he
     by_contra hk
-    have all (w : V) : p w := (hp.preconn v w).induct hv (by
-      intro u j hu
+    have all (w : V) : p w := (hp.preconn v w).induct hv (fun u j hu => by
       by_contra hc
-      obtain ⟨s,_⟩ := (range (⟨u,hu⟩,j)).mpr hc
-      exact hk (Fin.pos s))
+      exact ((range (⟨u,hu⟩,j)).mpr hc).elim fun s _ => hk (Fin.pos s))
     obtain ⟨w,hw,_⟩ := hp.each ⟨0,L.pos⟩
     cases hw.symm.trans (he ⟨w,all w⟩)
 
 /-- Flatten a multiset of descriptors. -/
 def flat (p : Multiset L.Desc) := p.bind Desc.rows
-theorem cover [HasOpenLift] (c : L.Cfg x) : ∃ p : Multiset L.Desc, flat p = c.rows := by
-  obtain ⟨m,hv⟩ := c
-  obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
-  let pid (v : V) := L.part (f v)
-  let I := Set.range pid
-  choose d hd using fun i : I => realize hv i i.2
-  let e : ((i : I) × {v // pid v = i}) ≃ V :=
-    (Equiv.sigmaCongrRight fun i => Equiv.subtypeEquivRight fun _ => Subtype.ext_iff.symm).trans
-      (Equiv.sigmaFiberEquiv (Set.rangeFactorization pid))
-  have : Finite I := Set.finite_range pid
-  refine ⟨Multiset.tab d, ?_⟩
-  change _ = Multiset.tab f
-  rw [flat, Multiset.bind, Multiset.map_tab, funext hd, ← Multiset.tab_reindex e f,
-    Multiset.tab_sigma (fun a => f (e a))]
-  rfl
+
 
 /-! ### Presenting an assembly -/
 
@@ -210,13 +186,16 @@ theorem tab_present [Finite I] : Multiset.tab (present d) = flat (Multiset.tab d
   rfl
 
 abbrev stubs (s : Stubs (arity d)) := (d s.1).edge s.2
-theorem cross (i : I) (p : Dart (windows d i).V) :
-    L.outer (onPorts L.sock (present d) (inc (windows d) i p)) ↔
-      p ∈ Set.range (windows d i).stub := (d i).layout.cross p
+section
+variable (i) {φ} (hinv : Involutive φ)
+theorem cross p :
+    L.outer (onPorts L.sock (present d) <| inc _ i p) ↔
+      p ∈ Set.range (windows ..).stub := (d i).layout.cross p
 
-theorem glue_match {φ : Stubs (arity d) → Stubs (arity d)} (hinv : Involutive φ)
-    (hφ : Fits φ (stubs d)) : (glue (windows d) φ hinv).Match (onPorts L.sock (present d)) :=
-  (match_glue_iff ..).mpr ⟨fun i => (d i).layout.inside, hφ⟩
+theorem glue_match
+    (hφ : Fits φ <| stubs d) : glue _ φ hinv |>.Match <| onPorts L.sock <| present d :=
+  match_glue_iff .. |>.mpr ⟨(d · |>.layout.inside), hφ⟩
+end
 
 variable [Finite I]
 theorem bal_flat : Bal L.sock (flat (Multiset.tab d)) ↔ InBal (Multiset.tab (stubs d)) := by
@@ -232,16 +211,15 @@ theorem bal_flat : Bal L.sock (flat (Multiset.tab d)) ↔ InBal (Multiset.tab (s
 
 /-! ### Uniqueness of decomposition -/
 
-theorem id_injective (hv : L.Valid x (flat (Multiset.tab d))) :
-    Injective (fun i => (d i).layout.id) := by
+theorem id_injective (hv : L.Valid x <| flat <| Multiset.tab d) :
+    Injective fun i => (d i).layout.id := by
   rw [← tab_present] at hv
   obtain ⟨G,hm⟩ := hv.exists_match rfl
   have hinj := (L.guarantee hv hm).1
   intro i j he
-  obtain ⟨u,hu⟩ := (d i).layout.leader
-  obtain ⟨v,hv⟩ := (d j).layout.leader
-  have : (⟨i,u⟩ : Vert (windows d)) = ⟨j,v⟩ := hinj ((hu.trans he).trans hv.symm)
-  exact congrArg Sigma.fst this
+  rcases (d i).layout.leader, (d j).layout.leader with ⟨⟨u,hu⟩, ⟨v,hv⟩⟩
+  exact congrArg Sigma.fst (hinj <| (hu.trans he).trans hv.symm : (.mk .. : Vert <| windows d) = .mk
+    ..)
 
 theorem desc_injective (hv : L.Valid x (flat (Multiset.tab d))) : Injective d :=
   fun _ _ h => id_injective d hv (congrArg (fun d => d.layout.id) h)
@@ -262,20 +240,19 @@ private theorem filter_flat (hv : L.Valid x (flat (Multiset.tab d))) (i : I) :
 end
 
 open Classical in
-private theorem mem_flat {p : Multiset L.Desc} (hv : L.Valid x (flat p)) (r : L.Desc) :
-    r ∈ p ↔ (flat p).filter (fun a => L.part a = r.layout.id) = r.rows := by
+private theorem mem_flat {p} (hv : L.Valid x <| flat p) r :
+    r ∈ p ↔ (flat p).filter fun a => L.part a = r.layout.id = r.rows := by
   obtain ⟨I,_,d,rfl⟩ := Multiset.exists_tab p
-  rw [Multiset.mem_tab]
+  simp
   constructor
-  · rintro ⟨i,rfl⟩
-    exact filter_flat d hv i
-  · intro he
-    obtain ⟨a,ha⟩ := Multiset.card_pos_iff_exists_mem.mp r.size_pos
-    rw [← he, Multiset.mem_filter, ← tab_present, Multiset.mem_tab] at ha
-    obtain ⟨⟨⟨i,v⟩,rfl⟩,ha⟩ := ha
-    have : (d i).layout.id = r.layout.id := ((d i).layout.part v).symm.trans ha
-    refine ⟨i,Desc.ext ?_⟩
-    rw [← filter_flat d hv i, this, he]
+  rintro ⟨i,rfl⟩
+  exact filter_flat d hv i
+  intro he
+  obtain ⟨a,ha⟩ := Multiset.card_pos_iff_exists_mem.mp r.size_pos
+  rw [← he, Multiset.mem_filter, ← tab_present, Multiset.mem_tab] at ha
+  obtain ⟨⟨⟨i,v⟩,rfl⟩,ha⟩ := ha
+  use i, Desc.ext ?_
+  rw [← filter_flat d hv i, ((d i).layout.part v).symm.trans ha, he]
 
 /-! ### Exhibits -/
 
@@ -290,7 +267,18 @@ structure Exhibit (L : CutDeck b D rate cap) (c : L.Cfg x) where
   fits : Fits φ (stubs d)
 attribute [instance] Exhibit.finite
 theorem exhibit [HasOpenLift] (c : L.Cfg x) : Nonempty (L.Exhibit c) := by
-  obtain ⟨p,hp⟩ := cover c
+  obtain ⟨p,hp⟩ : ∃ p, flat p = c.rows
+  obtain ⟨m,hv⟩ := c
+  obtain ⟨V,_,f,rfl⟩ := Multiset.exists_tab m
+  let pid v := L.part <| f v
+  choose d hd using fun i : Set.range pid => realize hv i i.2
+  use Multiset.tab d
+  change _ = Multiset.tab f
+  rw [flat, Multiset.bind, Multiset.map_tab, funext hd, ← Multiset.tab_reindex
+    ((Equiv.sigmaCongrRight fun i => Equiv.subtypeEquivRight fun _ => Subtype.ext_iff.symm).trans
+      <| Equiv.sigmaFiberEquiv <| Set.rangeFactorization pid) f,
+    Multiset.tab_sigma _]
+  rfl
   obtain ⟨I,_,d,rfl⟩ := Multiset.exists_tab p
   obtain ⟨φ,hinv,hφ⟩ := (inBal_tab _).mp ((bal_flat d).mp (hp.symm ▸ c.valid.bal))
   exact ⟨⟨I,d,hp,φ,hinv,hφ⟩⟩
@@ -305,27 +293,22 @@ theorem tab_unique {p : Multiset L.Desc} (hp : flat p = c.rows) : p = Multiset.t
   obtain ⟨I,_,d,rfl⟩ := Multiset.exists_tab p
   rw [Multiset.Nodup.ext (Multiset.nodup_tab.mpr (desc_injective d hv))
     (Multiset.nodup_tab.mpr P.inj)]
-  intro r
-  rw [mem_flat hv, mem_flat P.valid, hp, P.rows]
+  exact fun r => by rw [mem_flat hv, mem_flat P.valid, hp, P.rows]
 
 abbrev disk : Map (Vert (windows P.d)) := glue (windows P.d) P.φ P.inv
 theorem realized : P.disk.Match (onPorts L.sock (present P.d)) := glue_match P.d P.inv P.fits
-theorem panel : P.disk.Panel (terminals (windows P.d)) := by
-  have h : terminals (windows P.d) = L.terminal ∘ present P.d :=
-    funext fun v => (Desc.layout (P.d v.1)).term v.2
-  exact h.symm ▸ (c.valid.sound P.tab P.realized).2
+theorem panel : P.disk.Panel <| terminals _ := (funext fun v => (Desc.layout _).term v.2 : terminals
+  _ = L.terminal ∘ present P.d).symm ▸ (c.valid.sound P.tab P.realized).2
 
 theorem size : ∑ i, (P.d i).size = c.rows.card := by
   simp [← P.rows, flat, Multiset.card_bind, Multiset.map_tab, Multiset.sum_tab]
 
 theorem parts : Fintype.card P.I ≤ c.rows.card := by
-  rw [← P.size]
-  simpa only [Finset.sum_const, Finset.card_univ, smul_eq_mul, mul_one] using
+  simpa only [← P.size, Finset.sum_const, Finset.card_univ, smul_eq_mul, mul_one] using
     Finset.sum_le_sum (s := Finset.univ) (fun i _ => show 1 ≤ (P.d i).size from (P.d i).size_pos)
 
-theorem terms : ∑ i, (P.d i).terms = b := by
-  refine Eq.trans ?_ c.valid.terms
-  rw [← P.rows, flat, Knit.terms_bind, Multiset.map_tab, Multiset.sum_tab]
+theorem terms : ∑ i, (P.d i).terms = b := Eq.trans (by rw
+    [← P.rows, flat, Knit.terms_bind, Multiset.map_tab, Multiset.sum_tab]) c.valid.terms
 
 theorem mass (q : ℕ) : ∑ i, (P.d i).mass q = L.mass q c.rows := by
   rw [← P.rows, flat, Knit.mass_bind, Multiset.map_tab, Multiset.sum_tab]
@@ -335,16 +318,14 @@ theorem cost : ∑ i, (P.d i).cost = L.cost c.rows := by
 
 theorem bound [SparseGenus] : rate * ∑ i, (P.d i).k ≤ c.rows.card := by
   let pid := L.part ∘ present P.d
-  have hb := ((L.guarantee (P.tab.symm ▸ c.valid) P.realized).2).bound 0 P.panel.sparse
-  rw [mul_zero, add_zero] at hb
+  have hb := (L.guarantee (P.tab.symm ▸ c.valid) P.realized).2.bound 0 P.panel.sparse
   rw [← P.tab, Multiset.card_tab]
-  suffices (∑ i, (P.d i).k) = P.disk.cross pid by
-    rw [this]; exact hb
-  obtain ⟨e,_⟩ := stub_bijective (windows P.d)
+  suffices ∑ i, (P.d i).k = P.disk.cross pid by
+    rwa [this]
+  obtain ⟨e,_⟩ := stub_bijective _
     (p := fun d => pid d.1 ≠ pid (P.disk.flip d).1)
-    (fun i d => (L.outer_iff P.realized _).symm.trans (cross P.d i d))
-  rw [Map.cross, ← Nat.card_congr e, Nat.card_sigma]
-  simp [arity]
+    fun i d => L.outer_iff P.realized _ |>.symm.trans <| cross ..
+  simp [Map.cross, ← Nat.card_congr e, Nat.card_sigma]
 
 abbrev Data (l : ℕ) := Boundary P.φ l
 theorem data_card (l : ℕ) : Fintype.card (P.Data l) = 2^(l * ∑ i, (P.d i).k) := Boundary.card ..
@@ -373,7 +354,7 @@ structure Alt (d : L.Desc) where
   subs : d.W.Subs W
   bit : W.V → Bool
   roots : (Multiset.tab W.terminal).count (some ⟨0,L.pos⟩) = L.roots d.rows
-  exposes (x : Fin b → Bool) :
+  exposes x :
     (∀ v i, W.terminal v = some i → bit v = x i) ↔ L.Exposes x d.rows
   heat : W.V → ℕ
   rule : W.V → LocalRule
@@ -415,57 +396,47 @@ theorem bal_after (p : Multiset C.Tag) : Bal C.sock (C.after p) ↔ Bal L.sock (
   obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
   rw [after, sock, Zipper.balanced, before, Multiset.map_tab, bal_flat]
 
-theorem roots_after (p : Multiset C.Tag) :
-    ((C.after p).map C.terminal).count (some ⟨0,L.pos⟩) = L.roots (C.before p) := by
+theorem roots_after p :
+    (C.after p |>.map C.terminal).count (some ⟨0,L.pos⟩) = L.roots (C.before p) := by
   rw [after, Knit.roots, before, flat, Multiset.bind_map, Multiset.map_bind,
     Multiset.map_bind, Multiset.count_bind, Multiset.count_bind]
-  congr 2
-  funext t
+  congr
+  funext
   rw [Zipper.rows, Multiset.map_tab]
-  exact (C.alt _ _).roots
+  exact C.alt .. |>.roots
 
 theorem pack_after (p : Multiset C.Tag) : C.pack (C.after p) = p := Zipper.pack_flat ..
 theorem after_pack {m : Multiset C.R} (h : Bal C.sock m) : C.after (C.pack m) = m :=
   Zipper.flat_pack _ _ h
 
-/-- Soundness after expansion, reduced to the case where the input
-expansion is already known valid. -/
-private theorem sound_valid {V : Type} [Finite V] {G : Map V} {g : V → C.R}
-    (hm : G.Match (onPorts C.sock g)) {I : Type} [Fintype I] (f : I → C.Tag)
-    (he : C.after (Multiset.tab f) = Multiset.tab g) (hv : L.Valid x (C.before (Multiset.tab f))) :
+
+theorem sound {V} [Finite V] (hne : Nonempty V) (G : Map V) (g : V → C.R) : (G.Match
+    <| onPorts C.sock g) → ((Multiset.tab g).map C.terminal).count (some ⟨0,L.pos⟩) ≤ 1 →
     Injective (onPorts C.sock g) ∧ G.Panel (C.terminal ∘ g) := by
+  intro hm hr
+  have hb := bal_tab.mpr ⟨_,hm⟩
+  obtain ⟨p,hp⟩ : ∃ p, C.after p = Multiset.tab g := ⟨_,C.after_pack hb⟩
+  obtain ⟨x,hv,_⟩ := Knit.existsUnique_valid ((C.bal_after p).mp <| hp.symm ▸ hb) (by rwa [←
+    C.roots_after p, hp]) <| by
+    obtain ⟨v⟩ := hne
+    obtain ⟨t,ht,_⟩ := Multiset.mem_bind.mp (hp.symm ▸ Multiset.mem_tab.mpr ⟨_,rfl⟩ : g v ∈ C.after
+      p)
+    obtain ⟨a,ha⟩ := Multiset.card_pos_iff_exists_mem.mp t.1.size_pos
+    have : a ∈ C.before p := Multiset.mem_bind.mpr ⟨t.1,Multiset.mem_map.mpr ⟨t,ht,rfl⟩,ha⟩
+    grind
+  obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
   let d (i : I) := (f i).1
   replace hv : L.Valid x (flat (Multiset.tab d)) := by rwa [before, Multiset.map_tab] at hv
   obtain ⟨φ,hinv,hφ⟩ := (inBal_tab _).mp ((bal_flat d).mp hv.bal)
   let P : L.Exhibit ⟨_,hv⟩ := ⟨I,d,rfl,φ,hinv,hφ⟩
 
   have hf : Injective f := fun _ _ h => P.inj (congrArg Sigma.fst h)
-  rw [after, ← Zipper.tab_present] at he
+  rw [after, ← Zipper.tab_present] at hp
   refine Map.Match.transfer
-    (Zipper.matches_glue C.win C.edge f hinv hφ) hm he
+    (Zipper.matches_glue C.win C.edge f hinv hφ) hm hp
     (Zipper.injective_sock C.win C.edge f hf
       ((hv.sock_inj P.tab).comp (embedStub_injective (windows P.d)))) ?_
-  change (glue (Zipper.windows C.win f) φ hinv).Panel (terminals _)
   exact glue_subs (W := windows d) (fun i => (C.alt _ _).subs) P.panel
-
-theorem sound {V : Type} [Finite V] (hne : Nonempty V) (G : Map V) (g : V → C.R)
-    (hm : G.Match (onPorts C.sock g))
-    (hr : ((Multiset.tab g).map C.terminal).count (some ⟨0,L.pos⟩) ≤ 1) :
-    Injective (onPorts C.sock g) ∧ G.Panel (C.terminal ∘ g) := by
-  have hb := bal_tab.mpr ⟨_,hm⟩
-  obtain ⟨p,hp⟩ : ∃ p, C.after p = Multiset.tab g := ⟨_,C.after_pack hb⟩
-  have hb' := (C.bal_after p).mp (hp.symm ▸ hb)
-  have hr' : L.roots (C.before p) ≤ 1 := by rwa [← C.roots_after p, hp]
-  have hn : C.before p ≠ 0 := by
-    obtain ⟨v⟩ := hne
-    have : g v ∈ C.after p := hp.symm ▸ Multiset.mem_tab.mpr ⟨_,rfl⟩
-    obtain ⟨t,ht,_⟩ := Multiset.mem_bind.mp this
-    obtain ⟨a,ha⟩ := Multiset.card_pos_iff_exists_mem.mp t.1.size_pos
-    have : a ∈ C.before p := (Multiset.mem_bind.mpr ⟨t.1,Multiset.mem_map.mpr ⟨t,ht,rfl⟩,ha⟩)
-    grind
-  obtain ⟨x,hv,_⟩ := Knit.existsUnique_valid hb' hr' hn
-  obtain ⟨I,_,f,rfl⟩ := Multiset.exists_tab p
-  exact C.sound_valid hm f hp hv
 
 open Classical in
 /-- The expanded deck. A record is a vertex of a tagged window. -/
@@ -494,54 +465,50 @@ theorem valid_after (p : Multiset C.Tag) :
 
 /-- Send a new configuration to the old. -/
 def back (u : C.output.Cfg x) : L.Cfg x :=
-  ⟨C.before (C.pack u.rows), (C.valid_after _).mp ((C.after_pack u.valid.bal).symm ▸ u.valid)⟩
+  ⟨_, C.valid_after _ |>.mp <| (C.after_pack u.valid.bal).symm ▸ u.valid⟩
 
 section
 variable {c : L.Cfg x} (P : L.Exhibit c)
 abbrev Choices := (i : P.I) → C.J (P.d i)
 abbrev tag (j : C.Choices P) (i : P.I) : C.Tag := ⟨P.d i,j i⟩
 abbrev tags (j : C.Choices P) := Multiset.tab (C.tag P j)
-theorem before_tags (j : C.Choices P) : C.before (C.tags P j) = c.rows := by
+theorem before_tags j : C.before (C.tags P j) = c.rows := by
   simp_all [before, tags, Multiset.map_tab, P.rows]
 
 /-- Expand an exhibit with a tuple of choices. -/
-def expand (j : C.Choices P) : C.output.Cfg x :=
-  ⟨C.after (C.tags P j), by
-    rw [C.valid_after, C.before_tags]
-    exact c.valid⟩
+def expand (j : C.Choices P) : C.output.Cfg x := ⟨C.after <| C.tags P j, by simpa only
+    [C.valid_after, C.before_tags] using c.valid⟩
 
 theorem back_expand (j : C.Choices P) : C.back (C.expand P j) = c := by
   apply Knit.Cfg.ext
   change C.before (C.pack (C.after (C.tags P j))) = _
   rw [C.pack_after, C.before_tags]
 
-theorem surj (u : C.output.Cfg x) (h : C.back u = c) : ∃ j, C.expand P j = u := by
-  have e : (C.pack u.rows).map Sigma.fst = Multiset.tab P.d :=
-    P.tab_unique (congrArg Knit.Cfg.rows h)
-  obtain ⟨g,hj,hg⟩ := Multiset.exists_tab_of_map_eq e
+theorem surj u (h : C.back u = c) : ∃ j, C.expand P j = u := by
+  obtain ⟨g,hj,hg⟩ := Multiset.exists_tab_of_map_eq <| P.tab_unique <| congrArg Knit.Cfg.rows h
   obtain ⟨j,rfl⟩ := Deck.sigma_decompose g hg
-  exact ⟨j,Knit.Cfg.ext ((congrArg C.after hj).trans (C.after_pack u.valid.bal))⟩
+  use j, Knit.Cfg.ext <| (congrArg C.after hj).trans <| C.after_pack u.valid.bal
 
 /-- No overcount, no undercount. -/
 def equiv : C.Choices P ≃ {u // C.back u = c} := by
   refine Equiv.ofBijective (fun j => ⟨C.expand P j,C.back_expand P j⟩) ⟨?_,
-    fun u => (C.surj P u.1 u.2).imp fun _ h => Subtype.ext h⟩
+    fun u => (C.surj P u.1 u.2).imp fun _ => Subtype.ext⟩
   intro j k h
   have he : C.tags P j = C.tags P k := by
     rw [← C.pack_after (C.tags P j), ← C.pack_after (C.tags P k)]
     exact congrArg (fun u => C.pack u.val.rows) h
-  have ht : C.tag P j = C.tag P k :=
+  have ht :=
     Multiset.tab_ext P.inj (p := Sigma.fst) (fun _ => rfl) (fun _ => rfl) he
   exact funext fun i => eq_of_heq (Sigma.mk.inj (congrFun ht i)).2
 end
 
 /-! ### Accounting identities -/
 
-theorem charge_cases (t : C.Tag) (v : (C.win t).V) :
+theorem charge_cases t v :
     C.output.charge ⟨t,v⟩ = C.charge t.1 t.2 ∨ C.output.charge ⟨t,v⟩ = 0 := by grind [output]
 
 variable {c : L.Cfg x} (P : L.Exhibit c)
-theorem size (j : C.Choices P) : (C.expand P j).rows.card = ∑ i, (C.alt (P.d i) (j i)).size := by
+theorem size j : (C.expand P j).rows.card = ∑ i, (C.alt _ <| j i).size := by
   change (C.after _).card = _
   rw [after, tags, Multiset.card_bind, Multiset.map_tab, Multiset.sum_tab]
   refine Finset.sum_congr rfl fun i _ => ?_
@@ -556,25 +523,23 @@ theorem mass (q : ℕ) (j : C.Choices P) :
   erw [Knit.mass, Zipper.rows, Multiset.map_tab]
   rfl
 
-theorem cost (j : C.Choices P) :
-    C.output.cost (C.expand P j).rows = ∑ i, C.charge (P.d i) (j i) := by
-  change C.output.cost (C.after _) = _
-  erw [after, tags, Knit.cost_bind, Multiset.map_tab, Multiset.sum_tab]
+theorem cost j :
+    C.output.cost (C.expand P j).rows = ∑ i, C.charge _ (j i) := by
+  erw [Knit.cost_bind, Multiset.map_tab, Multiset.sum_tab]
   refine Finset.sum_congr rfl fun i _ => ?_
-  let := Fintype.ofFinite (C.win (C.tag P j i)).V
-  erw [Knit.cost, Zipper.rows, Multiset.map_tab, Multiset.sum_tab]
-  dsimp only [output]
+  let := Fintype.ofFinite (C.win <| C.tag P j i).V
+  erw [Knit.cost, Multiset.map_tab, Multiset.sum_tab]
+  dsimp [output]
   rw [Fintype.sum_eq_single Classical.ofNonempty]
-  · rw [ite_eq_left rfl]
-  · exact fun _ h => ite_eq_right h
+  simp
+  exact fun _ h => ite_eq_right h
 
-theorem weight {l : ℕ} (hs : ∀ d j v, ((C.alt d j).rule v).Small l) (j : C.Choices P) :
+theorem weight {l} (hs : ∀ d j v, C.alt d j |>.rule v |>.Small l) j :
     C.output.weight (C.expand P j) =
-      ∑ y : P.Data l, ∏ i, (C.alt (P.d i) (j i)).value (y.get i) :=
-  deck_factor (Zipper.windows C.win (C.tag P j)) C.output P.inv _
+      ∑ y : P.Data l, ∏ i, (C.alt _ <| j i).value (y.get i) := deck_factor _ C.output P.inv _
     (Zipper.tab_present ..)
     (Zipper.matches_glue C.win C.edge (C.tag P j) P.inv P.fits)
-    (fun v => hs (P.d v.1) (j v.1) v.2)
+    fun v => hs ..
 end Catalog
 end CutDeck
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.Grammar

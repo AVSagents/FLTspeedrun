@@ -51,7 +51,7 @@ def unitCoef (up : Bool) (a : G) : Option G :=
   else change up a (if up then {a with c := 1, t := a.t + 1} else a.coef 1)
 
 /-- Drop the coefficient if it is too large. -/
-def trim (up : Bool) (a : G) : Option G := if a.c.log2 > 6000 then unitCoef up a else some a
+def trim (up : Bool) (a : G) := if a.c.log2 > 6000 then unitCoef up a else some a
 
 def newCoef (up : Bool) (c : ℕ) : ℕ := if c == 0 || !up then 0 else 1
 
@@ -141,8 +141,7 @@ section
 variable {s : Scale} {up : Bool} {a b g : G} {x y : ℕ}
 
 theorem eq_of_same (h : same a b = true) : a = b := by
-  cases a; cases b
-  simpa [same, and_assoc] using h
+  cases a; simp_all [same, and_assoc]
 
 theorem v_le (h : lexLE a b = true) : v s a ≤ v s b := by
   simp only [lexLE, Bool.or_eq_true, beq_iff_eq] at h
@@ -158,8 +157,7 @@ theorem R_change (h : change up a b = some g) (hx : R up x (f (v s a))) : R up x
   unfold change at h
   split at h <;> [skip; contradiction]
   obtain rfl := Option.some.inj h
-  refine R_trans _ _ _ _ hx ?_
-  cases up <;> exact hf (v_le ‹_›)
+  exact R_trans _ _ _ _ hx (by cases up <;> exact hf (v_le ‹_›))
 
 theorem R_unitCoef (h : unitCoef up a = some g) (hx : R up x (f (v s a))) :
     R up x (f (v s g)) := by
@@ -196,7 +194,7 @@ theorem R_sum {op : ℕ → ℕ → ℕ} (ho : ∀ {a b c d}, a ≤ b → c ≤ 
   split at h
   · have e : a.coef b.c = b := by
       have e := eq_of_same ‹_›
-      cases a; cases b; simp_all [G.coef]
+      simp_all [G.coef]
     obtain rfl := Option.some.inj h
     exact key hx (e.symm ▸ hy)
   split at h <;> obtain ⟨g', hg, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -223,23 +221,23 @@ variable {s : Scale} {x y : ℕ} {e f : Exp}
 theorem id_mono : Monotone (id : ℕ → ℕ) := monotone_id
 theorem two_mono : Monotone (2 ^ · : ℕ → ℕ) := fun _ _ => Nat.pow_le_pow_right (by decide)
 
-theorem direct_lit {up n g} (h : trim up ⟨0,0,0,n⟩ = some g) : R up n (v s g) :=
+section
+variable {up n g}
+theorem direct_lit (h : trim up ⟨0,0,0,n⟩ = some g) : R up n (v s g) :=
   R_trim (f := id) id_mono h (R_of_eq _ _ _ (v_lit s n))
-theorem log_lit {up n g} (h : Exp.litLog up n = some g) : R up n (2 ^ v s g) := by
+theorem log_lit (h : Exp.litLog up n = some g) : R up n (2 ^ v s g) := by
   unfold Exp.litLog at h
   cases up
   · simp only [Bool.false_eq_true, ↓reduceIte] at h
     split at h <;> [skip; contradiction]
     obtain rfl := Option.some.inj h
     subst n
-    exact R_of_eq _ _ _ (L_two s)
+    exact R_of_eq _ _ _ (by rw [← v_lit, Nat.pow_one])
   · exact R_trim (f := (2 ^ ·)) two_mono h (L_lit s n)
+end
 
 /-- Any other term has to be a closed numeral that the kernel can evaluate. -/
-instance (priority := 10) : Est s x (.lit x) where
-  num h := Option.some.inj h
-  direct := direct_lit
-  log := log_lit
+instance (priority := 10) : Est s x (.lit x) := ⟨fun h => Option.some.inj h, direct_lit, log_lit⟩
 
 instance (priority := 50) [h : Unfold x y] [Est s y e] : Est s x e := h.eq ▸ ‹Est s y e›
 
@@ -253,16 +251,19 @@ instance : Est s s.T .T where
 
 instance : Est s s.N .N where
   num h := nomatch h
-  direct h := Option.some.inj h ▸ R_of_eq _ _ _ (v_N s)
+  direct h := Option.some.inj h ▸ R_of_eq _ _ _ (by simp [v_eq, s.B_zero])
   log h := Option.some.inj h ▸ R_of_eq _ _ _ (L_N s)
 
 instance {i} : Est s (s.B i) (.B i) where
   num h := nomatch h
   direct h := Option.some.inj h ▸ R_of_eq _ _ _ (v_B s i)
-  log h := Option.some.inj h ▸ R_of_eq _ _ _ (L_B s i)
+  log h := Option.some.inj h ▸ R_of_eq _ _ _ (by
+    simpa [v_eq,s.B_zero] using s.B_eq i)
 
-theorem num₂ {op : ℕ → ℕ → ℕ} [hx : Est s x e] [hy : Est s y f] {n}
-    (h : (e.num.bind fun x => f.num.map fun y => op x y) = some n) : op x y = n := by
+theorem num₂ {op : ℕ → ℕ → ℕ} [hx : Est s x e] [hy : Est s y f] {n} :
+    ((e.num.bind fun x => f.num.map fun y => op x y) = some n) → op x y = n :=
+  by
+  intro h
   obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp h
   rw [hx.num ha, hy.num hb]
@@ -273,7 +274,7 @@ instance [hx : Est s x e] [hy : Est s y f] : Est s (x + y) (.add e f) where
     obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨c, hc, h⟩ := Option.bind_eq_some_iff.mp h
-    exact R_trim (f := id) id_mono h (R_sum (f := id) id_mono (op := (· + ·)) Nat.add_le_add
+    exact R_trim (f := id) id_mono h (R_sum (f := id) id_mono Nat.add_le_add
       (fun _ _ => rfl) hc (hx.direct ha) (hy.direct hb))
   log {up _} h := by
     cases up <;> [contradiction; skip]
@@ -283,7 +284,7 @@ instance [hx : Est s x e] [hy : Est s y f] : Est s (x + y) (.add e f) where
     obtain ⟨d, hd, h⟩ := Option.bind_eq_some_iff.mp h
     have ht := R_top (f := (2 ^ ·)) two_mono hc (hx.log ha) (hy.log hb)
     refine R_trim (f := (2 ^ ·)) two_mono h ((L_add _ _ _ ht.1 ht.2).trans (two_mono ?_))
-    exact R_sum (f := id) id_mono (op := (· + ·)) Nat.add_le_add (fun _ _ => rfl) hd
+    exact R_sum (f := id) id_mono Nat.add_le_add (fun _ _ => rfl) hd
       le_rfl (v_lit s 1).le
 
 instance [hx : Est s x e] [hy : Est s y f] : Est s (x * y) (.mul e f) where
@@ -296,7 +297,7 @@ instance [hx : Est s x e] [hy : Est s y f] : Est s (x * y) (.mul e f) where
     obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨c, hc, h⟩ := Option.bind_eq_some_iff.mp h
-    exact R_trim (f := (2 ^ ·)) two_mono h (R_sum (f := (2 ^ ·)) two_mono (op := (· * ·))
+    exact R_trim (f := (2 ^ ·)) two_mono h (R_sum (f := (2 ^ ·)) two_mono
       Nat.mul_le_mul (fun _ _ => Nat.pow_add ..) hc (hx.log ha) (hy.log hb))
 
 instance [hx : Est s x e] [hy : Est s y f] : Est s (x ^ y) (.pow e f) where
@@ -387,13 +388,13 @@ theorem of_compare {s : Scale} {strict} {x y : ℕ} {f : ℕ → ℕ} (hf : Stri
   | none, _ => contradiction
   | some _, none => contradiction
 
+variable (s : Scale) {p : Prop} {strict : Bool} {x y : ℕ} {e f : Exp} in
 /-- Slack growth comparison at the scale `s`, see above. -/
-theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.diag_bound (s : Scale)
-    {p : Prop} {strict : Bool} {x y : ℕ} {e f : Exp} [hp : Ineq p strict x y]
+theorem _root_.OAI.NumberTheory.Transcendence.Tensor.Diagonal.diag_bound [hp : Ineq p strict x y]
     [hx : Est s x e] [hy : Est s y f] (h : Exp.check strict e f = true) : p := by
   refine hp.of ?_
   rcases (Bool.or_eq_true ..).mp h with h | h
   · exact of_compare (f := id) strictMono_id h hx.direct hy.direct
-  · exact of_compare (f := (2 ^ ·)) (fun _ _ => two_lt) h hx.log hy.log
+  · exact of_compare (f := (2 ^ ·)) (fun _ _ => Nat.pow_lt_pow_right (by decide)) h hx.log hy.log
 end
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal.BoundCore

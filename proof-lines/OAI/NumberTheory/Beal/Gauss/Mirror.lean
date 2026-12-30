@@ -6,8 +6,9 @@ public import OAI.NumberTheory.Beal.Cone.Costs
 namespace OAI.NumberTheory.Beal.Gauss
 open OAI.NumberTheory.Transcendence.Arith Cone OAI.NumberTheory.ExtendedRiemannHypothesis
 open scoped BigOperators
-variable {K A B : Type} [Field K] [NumberField K] [Field A] [Field B] {i : K →+* A}
-variable {ν X : Type} [Finite ν] [Finite X]
+variable {K A B : Type} [Field K] [NumberField K]
+variable [Field A] [Field B] {i : K →+* A} {ν X : Type} [Finite ν] [Finite X]
+
 namespace Trial
 variable (T : Trial A ν X) (a : Arena A B) (p : PriceAt B) (w : ν → ℝ)
 def body : Body p.lab X := Body.view p.lab T.tap + ∑ s, (T.leg a p w s).atSite (T.site s)
@@ -18,7 +19,7 @@ end Trial
 
 namespace System
 def coldPrice (S : System i) (T : Trial A ν X) (w : ν → ℝ) := T.price S.arena S.cold w
-def loss (S : System i) (T : Trial A ν X) (w : ν → ℝ) {v t} (s : S.Ω v t) :=
+def loss (S : System i) (T : Trial A ν X) w {v t} (s : S.Ω v t) :=
   S.coldPrice T w - T.price S.arena (S.lab s) w
 structure Valid (S : System i) : Prop where
   hom {ν X : Type} [Finite ν] [Finite X] [Nonempty X]
@@ -61,21 +62,19 @@ open OAI.NumberTheory.Transcendence.Arith Filter Topology
 variable {K A : Type} [Field K] [NumberField K] [Field A] {i : K →+* A}
 variable {S : System i}
 namespace System.Valid
-variable {ν X : Type} [Finite ν] [Finite X] [Nonempty X]
-variable (h : S.Valid)
+variable {ν X : Type} [Finite ν] [Finite X] [Nonempty X] (h : S.Valid)
 include h
-theorem dominated (T : Trial A ν X) (w : ν → ℝ) {v t} (ht : 0 < t) (s : S.Ω v t) :
-    T.price S.arena (S.lab s) w ≤ S.coldPrice T w := sub_nonneg.mp (h.nonneg T w ht s)
-theorem mean_tendsto {D : Type*} {l : Filter D} (T : Trial A ν X) (v : FinPlace K) (w : D → ν → ℝ)
-    {t : D → ℝ} (ht : Tendsto t l (𝓝[>] 0)) :
+theorem dominated (T : Trial A ν X) w {v t} (ht : 0 < t) (s : S.Ω v t) :
+    T.price S.arena (S.lab s) w ≤ S.coldPrice T w := sub_nonneg.mp <| h.nonneg T w ht s
+variable {D l} (T : Trial A ν X) (v : FinPlace K) (w : D → ν → ℝ) in
+theorem mean_tendsto
+    {t} (ht : Tendsto t l (𝓝[>] 0)) :
     Tendsto (fun d => S.mean v (t d) (S.loss T (w d))) l (𝓝 0) := by
-  obtain ⟨c,hc⟩ := h.bound T v
-  obtain ⟨ht,hpos⟩ := tendsto_nhdsWithin_iff.mp ht
+  rcases h.bound T v, tendsto_nhdsWithin_iff.mp ht with ⟨⟨c,hc⟩, ⟨ht,hpos⟩⟩
   have hub := ht.mul_const c
   rw [zero_mul] at hub
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hub
-  · filter_upwards [hpos] with d hd
-    exact (S.mean v _).nonneg (h.bdd T _ _ hd) (h.nonneg T _ hd)
+  · exact hpos.mono fun d hd => (S.mean v _).nonneg (h.bdd T _ _ hd) (h.nonneg T _ hd)
   · exact hpos.mono fun d hd => hc _ _ hd
 end System.Valid
 
@@ -114,13 +113,10 @@ theorem view (V : View Plane X) : MatchBody (Body.view p.lab V) (Body.view q.lab
   ⟨_,Body.view_gen _ _,Body.view_gen _ _⟩
 
 variable {g : ℝ} {hg : 0 < g}
-theorem ord_scale {b : Body (p.scale hg).lab X} {c : Body p.lab X}
-    (h : MatchBody b c) : b.ord = g⁻¹ * (c.map (g • ·)).ord := by
-  obtain ⟨t,h,k⟩ := h
-  rw [Costs.ord_eq h, Costs.ord_eq (k.map _)]
-  exact PriceAt.scale_real _ _ _ _
 
-theorem cost_scale [Costs] [Nonempty X] {b : Body (p.scale hg).lab X} {c : Body p.lab X}
+
+variable [Costs] [Nonempty X] {b : Body (p.scale hg).lab X} {c : Body p.lab X} in
+theorem cost_scale
     (h : MatchBody b c) (hb : b.Sep) (hc : c.Sep) (E : Env X) :
     b.cost E = g⁻¹ * (c.map (g • ·)).cost E := by
   obtain ⟨R,rfl⟩ := E.rows_exists
@@ -129,24 +125,27 @@ theorem cost_scale [Costs] [Nonempty X] {b : Body (p.scale hg).lab X} {c : Body 
   refine (((Costs.tendsto_cost R (hc.map _)).comp ht).const_mul g⁻¹).congr (fun r => ?_)
   have h' : MatchBody (b.backed R r) (c.backed R r) := h.add (view _)
   have e : (R.backs r).map (g • ·) = R.backs (g*r) := by
-    simp only [Rows.backs, View.map_map, Function.comp_def, smul_smul]
+    simp [Rows.backs, View.map_map, Function.comp_def, smul_smul]
   dsimp only [Function.comp_apply]
-  rw [h'.ord_scale]
-  simp only [Body.backed, Body.add_map, Body.map_view, e]
-  rw [mul_sub, mul_assoc g r, inv_mul_cancel_left₀ hg.ne']
+  rw [(show (b.backed R r).ord = g⁻¹ * ((c.backed R r).map (g • ·)).ord from by
+    obtain ⟨t,h',k⟩ := h'
+    rw [Costs.ord_eq h', Costs.ord_eq (k.map _)]
+    exact PriceAt.scale_real _ _ _ _)]
+  simp only [Body.backed, Body.add_map, Body.map_view, e, mul_sub, mul_assoc g r,
+      inv_mul_cancel_left₀ hg.ne']
 end MatchBody
 
 variable [Costs] [Finite X] [Nonempty X]
-theorem Trial.price_scale [Finite ν] (T : Trial A ν X) (a : Arena A B) (p : PriceAt B) (w : ν → ℝ)
-    {g : ℝ} (hg : 0 < g) :
+theorem Trial.price_scale [Finite ν] (T : Trial A ν X) a (p : PriceAt B) w
+    {g} (hg : 0 < g) :
     T.price (a.scale g) (p.scale hg) w = g⁻¹ * (T.scale g).price a p (g • w) := by
-  have h : MatchBody (T.body (a.scale g) (p.scale hg) w) (T.body a p (g • w)) := by
-    exact (MatchBody.view T.tap).add
-      ⟨_, Body.gen_sum fun s => (T.gen_leg (a.scale g) (p.scale hg) w s).atSite (T.site s),
-        Body.gen_sum fun s => (T.gen_leg a p (g • w) s).atSite (T.site s)⟩
-  have e : (T.body a p (g • w)).map (g • ·) = (T.scale g).body a p (g • w) := by
-    simp only [body, Body.add_map, Body.sum_map, Body.map_view, Leg.map_atSite]; rfl
-  rw [Trial.price, h.cost_scale (T.body_sep ..) (T.body_sep ..), e]
+  rw [Trial.price, (by
+    exact MatchBody.view T.tap |>.add
+      ⟨_, Body.gen_sum fun s => T.gen_leg .. |>.atSite _,
+        Body.gen_sum fun s => T.gen_leg .. |>.atSite _⟩ : MatchBody _ <| T.body a p <| g •
+          w).cost_scale (T.body_sep ..) <| T.body_sep .., (by
+    simp only [body, Body.add_map, Body.sum_map, Body.map_view, Leg.map_atSite]; rfl : (T.body
+      ..).map _ = (T.scale g).body ..)]
   rfl
 end
 
@@ -159,23 +158,21 @@ Used for boundedness in empirical product formula.
 
 open Cone Body OAI.NumberTheory.ExtendedRiemannHypothesis
 variable {X : Type} [Finite X]
-theorem slide_view (L : PriceModel) (V : View Plane X) (f g : Plane → Plane) (t : ℝ) :
-    Slide t (view L (V.map f)) (view L (V.map g))
-      (view L (V.map (fun x => (1-t) • f x + t • g x))) := by
+theorem slide_view L (V : View Plane X) f g t :
+    Slide t (view L <| V.map f) (view L <| V.map g)
+      <| view L <| V.map fun x => (1-t) • f x + t • g x := by
   let := V.finite_supp.fintype
-  have dec : V = .join (fun a : V.supp => .copy a.val (fun x => V.encode x a)) := by
+  rw [(by
     ext a x y
-    rw [View.rel_join]
     constructor
-    · rintro h ⟨b,_⟩ he
-      change a = b at he
-      subst b
-      exact (V.rel_layout_encode _ _ _).mpr h
-    · intro h
-      by_cases ha : a ∈ V.supp
-      · exact (V.rel_layout_encode _ _ _).mp (h ⟨a,ha⟩ rfl)
-      · exact V.rel_of_notMem ha x y
-  rw [dec]
+    rintro h ⟨b,_⟩ he
+    change a = b at he
+    subst b
+    exact V.rel_layout_encode .. |>.mpr h
+    intro h
+    by_cases ha : a ∈ V.supp
+    exact V.rel_layout_encode .. |>.mp <| h ⟨a,ha⟩ rfl
+    exact V.rel_of_notMem ha .. : V = .join fun a : V.supp => .copy a.val (V.encode · a))]
   simp only [View.map_join, view_join, View.map_copy]
   exact slide_sum _ fun _ _ => slide_tap ..
 
@@ -183,22 +180,21 @@ variable {A B ν : Type} [Field A] [Field B] [Finite ν] [Costs] [Nonempty X]
 variable (T : Trial A ν X) (a : Arena A B) (p : PriceAt B) (w : ν → ℝ)
 theorem Trial.view_le_price : (view p.lab T.tap).cost T.env ≤ T.price a p w :=
   Costs.cost_mono _ (sep_view (fun _ _ => T.sep _ _)) (T.body_sep ..) (Body.le_add ..)
-theorem Trial.mirror : - (T.scale (-1)).price a p w ≤ T.price a p w := by
-  have sl := slide_view p.lab T.tap id ((-1:ℝ) • ·) (1/2)
-  have mid : T.tap.map (fun _ => (0 : Plane)) = .copy 0 id := by
+theorem Trial.mirror : - (T.scale <| -1).price a p w ≤ T.price a p w := by
+  have sl := slide_view p.lab T.tap id ((-1:ℝ) • ·) <| 1/2
+  rw [View.map_id, show (fun z : Plane => ((1:ℝ)-1/2) • id z + (1/2:ℝ) • (-1:ℝ) • z) =
+    fun _ => 0 from funext fun _ => by norm_num, (by
     ext z x y
-    rw [View.rel_map, View.rel_copy]
-    exact ⟨fun h hz => T.sep _ _ (fun c => h c hz.symm),
-      fun h c hz => by rw [show x = y from h hz.symm]⟩
-  rw [View.map_id, show (fun z : Plane => ((1:ℝ)-1/2) • id z + (1/2:ℝ) • ((-1:ℝ) • z)) =
-    fun _ => 0 from funext fun _ => by norm_num, mid] at sl
-  change Slide _ _ (view _ (T.scale (-1)).tap) (Body.tap _ _ _) at sl
-  have h := Costs.cost_slide T.env sl (by constructor <;> norm_num)
-    (sep_view (fun _ _ => T.sep _ _))
-    (sep_view (fun _ _ => (T.scale (-1)).sep _ _)) (sep_tap _)
+    use fun h hz => T.sep _ _ (h · hz.symm)
+    exact fun h c hz => by rw [show x = y from h hz.symm] : T.tap.map (fun _ => (0 : Plane))
+        = .copy 0 id)] at sl
+  change Slide _ _ (view _ (T.scale _).tap) <| Body.tap .. at sl
+  have h := Costs.cost_slide T.env sl (by norm_num)
+    (sep_view fun _ _ => T.sep _ _)
+    (sep_view fun _ _ => T.scale _ |>.sep _ _) <| sep_tap _
   rw [Costs.cost_tap_zero] at h
-  refine (neg_le_neg ((T.scale (-1)).view_le_price a p w)).trans
-    (le_trans ?_ (T.view_le_price a p w))
-  rw [show (T.scale (-1)).env = T.env from rfl]
-  linarith only [h]
+  refine (neg_le_neg <| T.scale _ |>.view_le_price ..).trans
+    <| le_trans ?_ <| T.view_le_price ..
+  rw [show (T.scale _).env = T.env from rfl]
+  linarith
 end OAI.NumberTheory.Beal.Gauss

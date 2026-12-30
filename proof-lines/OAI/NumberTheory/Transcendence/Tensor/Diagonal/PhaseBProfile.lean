@@ -39,7 +39,7 @@ set_option exponentiation.threshold 6000
 namespace Sparse
 variable {C : Type} {n b : ℕ}
 /-- Summary of a packet list. -/
-def summary (f : Fin n → C × Signed b) : C → ℤ := ∑ i, postAt (f i).1 (f i).2.val
+def summary (f : Fin n → C × Signed b) := ∑ i, postAt (f i).1 (f i).2.val
 
 variable [LinearOrder C]
 def Sorted (f : Fin n → C × Signed b) : Prop :=
@@ -47,45 +47,42 @@ def Sorted (f : Fin n → C × Signed b) : Prop :=
 
 namespace Sorted
 variable {f : Fin n → C × Signed b}
-theorem read (hf : Sorted f) (i : Fin n) : summary f (f i).1 = (f i).2.val := by
+theorem read (hf : Sorted f) i : summary f (f i).1 = (f i).2.val := by
   simp [summary, Finset.sum_apply, postAt_apply, hf.2.injective.eq_iff]
 
 /-- The coordinate sequence maps onto the nonzero support. -/
 private def index (hf : Sorted f) (q : C → ℤ) (hq : summary f = q) : Fin n ≃o {a // q a ≠ 0} := by
-  let g (i : Fin n) : {a // q a ≠ 0} := ⟨(f i).1, by rw [← hq, hf.read]; exact hf.1 i⟩
+  let g (i : Fin n) : {a // q a ≠ 0} := ⟨(f i).1, by simpa [← hq, hf.read] using hf.1 i⟩
   have hg : StrictMono g := fun _ _ h => hf.2 h
-  exact hg.orderIsoOfSurjective _ (by
-    intro a; by_contra hn
+  exact hg.orderIsoOfSurjective _ (fun a => by
+    by_contra hn
     apply a.property
-    rw [← congrFun hq a.val]
-    simp only [summary, Finset.sum_apply, postAt_apply]
+    simp only [← congrFun hq a.val, summary, Finset.sum_apply, postAt_apply]
     exact Finset.sum_eq_zero fun i _ => ite_eq_right fun e => hn ⟨i, Subtype.ext e.symm⟩)
 
-theorem unique {g : Fin n → C × Signed b} (hf : Sorted f) (hg : Sorted g)
+theorem unique {g} (hf : Sorted f) (hg : Sorted g)
     (he : summary f = summary g) : f = g := by
-  have : hf.index _ he = hg.index _ rfl := Subsingleton.elim _ _
   funext i
-  have e : (f i).1 = (g i).1 := congrArg (fun e => (e i).val) this
-  refine Prod.ext e (Subtype.ext ?_)
-  rw [← hf.read, ← hg.read, he, e]
+  have e : (f i).1 = (g i).1 := congrArg (· i |>.val) (Subsingleton.elim .. : hf.index _ he
+    = hg.index _ rfl)
+  exact Prod.ext e <| Subtype.ext (by rw [← hf.read, ← hg.read, he, e])
 end Sorted
 
-theorem exists_sorted [Finite C] (q : C → ℤ) (hn : load q = n) (hq : ∀ a, (q a).natAbs ≤ 2^b) :
+theorem exists_sorted [Finite C] q (hn : load q = n) (hq : ∀ a, (q a).natAbs ≤ 2^b) :
     ∃ f : Fin n → C × Signed b, Sorted f ∧ summary f = q := by
   let := Fintype.ofFinite C
-  let e : Fin n ≃o {a // q a ≠ 0} :=
-    Fintype.orderIsoFinOfCardEq _ (Nat.card_eq_fintype_card.symm.trans hn)
-  let f (i : Fin n) := ((e i).val, (⟨q (e i), hq _⟩ : Signed b))
+  let e :=
+    Fintype.orderIsoFinOfCardEq _ <| Nat.card_eq_fintype_card.symm.trans hn
+  let f i := ((e i).val, (⟨q <| e i, hq _⟩ : Signed b))
   have hf : Sorted f := ⟨fun i => (e i).property, fun _ _ h => e.strictMono h⟩
-  refine ⟨f, hf, ?_⟩
+  use f, hf
   funext a
   by_cases ha : q a ≠ 0
-  · obtain ⟨i, hi⟩ := e.surjective ⟨a, ha⟩
-    have : (e i).val = a := congrArg Subtype.val hi
-    simpa only [← this] using hf.read i
-  · rw [not_ne_iff.mp ha]
-    simp only [summary, Finset.sum_apply, postAt_apply]
-    grind [Finset.sum_eq_zero]
+  obtain ⟨i, hi⟩ := e.surjective ⟨a, ha⟩
+  have : (e i).val = a := congrArg Subtype.val hi
+  simpa [← this] using hf.read i
+  simp only [summary, Finset.sum_apply, postAt_apply]
+  grind [Finset.sum_eq_zero]
 end Sparse
 
 /-! ## Public summary coordinates -/
@@ -119,25 +116,25 @@ def extra (c e ne : ℤ) : Extra → ℤ
   | some false => ne
 
 /-- Expose a constant and a signed pair in three public coordinates. -/
-theorem emits_extra {σ : Type} {w k : ℕ} {D : Signals σ} {f : σ → ℤ}
-    (u : ℤ) (hu : u.natAbs ≤ 2^k) (hf : Digits w D k f) (hb : ∀ a, (f a).natAbs ≤ 2^k) :
-    Codec.bool.option.Emits w D ((k+2)*(k+3)) (fun a => extra u (f a) (-f a)) := by
-  have h : k ≤ (k+2)*(k+3) := (Nat.le_add_right k 2).trans (Nat.le_mul_of_pos_right _ (by omega))
-  refine .dense ?_ ?_ ?_
-  · rintro (_|(_|_))
-    · exact .const _
-    · exact hf.neg _ hb
-    · exact hf.mono h
-  · rintro a (_|(_|_)) <;> apply le_trans _ (Nat.pow_le_pow_right (by decide : 0 < 2) h)
-    · exact hu
-    · rw [extra, Int.natAbs_neg]; exact hb a
-    · exact hb a
-  · exact (Nat.le_add_left _ k).trans (Nat.le_mul_of_pos_left _ (by omega))
+theorem emits_extra {σ w k D} {f : σ → ℤ}
+    u : u.natAbs ≤ 2^k → Digits w D k f → (∀ a, (f a).natAbs ≤ 2^k) → Codec.bool.option.Emits w D
+        ((k+2)*(k+3)) fun a => extra u (f a) <| -f a := fun hu hf hb => by
+          have h : k ≤ (k+2)*(k+3) := Nat.le_add_right .. |>.trans <| Nat.le_mul_of_pos_right _
+              <| by omega
+          refine .dense ?_ ?_ ?_
+          rintro (_|(_|_))
+          exact .const _
+          exact hf.neg _ hb
+          exact hf.mono h
+          rintro a (_|(_|_)) <;> apply le_trans _ <| Nat.pow_le_pow_right (by decide) h
+          assumption
+          simpa only [extra, Int.natAbs_neg] using hb a
+          exact hb a
+          exact Nat.le_add_left .. |>.trans <| Nat.le_mul_of_pos_left _ <| by omega
 
 /-- Supply a fixed charge from one pid. -/
-def once {C : Type} (v : C → ℤ) (p : s.pid) : C → ℤ :=
-  if p = (fun _ => false) then v else 0
-theorem sum_once {C : Type} (v : C → ℤ) (c : C) : ∑ p, once s v p c = v c := by
+def once {C : Type} (v : C → ℤ) (p : s.pid) := if p = Function.const _ false then v else 0
+theorem sum_once {C} v (c : C) : ∑ p, once s v p c = v c := by
   simp [once, ite_apply]
 end Recut
 
@@ -148,9 +145,9 @@ abbrev Public := A.Coord ⊕ Extra
 def publicRow (r : A.Row) : A.Public → ℤ := Sum.elim (A.charge r) (extra 1 (A.exp r) (- A.exp r))
 def publicThreshold : A.Public → Bool := Sum.elim A.threshold (fun _ => false)
 abbrev publicSum := Jobs.total A.publicRow
-theorem publicSum_eq (m : Multiset A.Row) :
+theorem publicSum_eq m :
     A.publicSum m =
-    Sum.elim (A.charges m) (extra m.card (A.exponent m) (- A.exponent m)) := by
+    Sum.elim (A.charges m) (extra m.card (A.exponent m) <| - A.exponent m) := by
   funext a
   rcases a with (_ | (_ | (_ | _))) <;>
     simp [publicSum, Jobs.total, Pi.multiset_sum_apply, Function.comp_def, publicRow,
@@ -187,9 +184,9 @@ theorem valid_iff (x : s.Input) (m : Multiset A.Row) :
     show -(A.exponent m) ≤ s.D ↔ -(s.D : ℤ) ≤ A.exponent m from by omega]
   exact ⟨fun h => ⟨h.charges, h.size, h.lo, h.hi⟩, fun ⟨c, s, l, h⟩ => ⟨s, l, h, c⟩⟩
 
-theorem load_publicSum (m : Multiset A.Row) : load (A.publicSum m) ≤ load (A.charges m) + 3 := by
-  rw [publicSum_eq, load_sum_elim]
-  exact Nat.add_le_add_left ((load_le_card _).trans (by simp [Extra])) _
+theorem load_publicSum m : load (A.publicSum m) ≤ load (A.charges m) + 3 := by
+  simpa only [publicSum_eq, load_sum_elim] using Nat.add_le_add_left (load_le_card _ |>.trans
+      <| by simp ) _
 
 /-- One small group has a short sequence of packets. -/
 theorem public_bounds (m : Multiset A.Row) (hne : m ≠ 0) (hm : m.card ≤ block s) :
@@ -212,18 +209,6 @@ theorem public_bounds (m : Multiset A.Row) (hne : m ≠ 0) (hm : m.card ≤ bloc
     · simpa
     · exact h
 
-/-- Total serialized length budget, from **net** charges in each key group. -/
-theorem grouped_bound (x : s.Input) (m : Multiset A.Row) (h : A.Valid x m) :
-    ∑ᶠ k, load (A.publicSum (A.group m k)) ≤ quota s := by
-  suffices (∑ᶠ k, load (A.publicSum (A.group m k))) ≤ 3 * A.sparsity m from
-    this.trans (Nat.mul_le_mul_left _ (A.small.sparse x m h))
-  let := Fintype.ofFinite A.Key
-  rw [Soup.sparsity, finsum_eq_sum_of_fintype, finsum_eq_sum_of_fintype, Finset.mul_sum]
-  refine Finset.sum_le_sum fun k _ => ?_
-  split
-  · rename_i e; rw [e, map_zero, load_zero]; exact Nat.zero_le _
-  · refine (A.load_publicSum _).trans ?_
-    grind [load]
 
 /-! ## Profiles -/
 
@@ -238,8 +223,8 @@ structure Allowed (x : s.Input) (p : A.Profile) : Prop where
   volume : Capsule.volume p ≤ quota s
   admits : A.Admits x (A.net p)
 
-theorem temperature_le {x : s.Input} {p : A.Profile} (h : A.Allowed x p) : A.temperature p ≤ 0 :=
-  ((A.admits_iff ..).mp h.admits).2.2.2
+theorem temperature_le {x p} (h : A.Allowed x p) : A.temperature p ≤ 0 :=
+  (A.admits_iff .. |>.mp h.admits).2.2.2
 abbrev publicCodec : Codec A.Public := A.data.coord.sum Codec.bool.option
 abbrev packetCodec : Codec A.Packet := A.publicCodec.prod (Codec.signed _)
 
@@ -270,19 +255,18 @@ theorem sorted_load {j : A.Job} (h : A.Sorted j) : load (A.summary j) = j.length
   letI := A.publicCodec.order
   (Nat.card_congr (Sparse.Sorted.index h _ rfl).symm.toEquiv).trans (Nat.card_fin _)
 
-theorem load_emit (j : A.Job) (v : A.State j) : load (A.publicSum (A.emit j v)) = j.length := by
-  rw [emit, v.property.2.2.2]
-  exact A.sorted_load v.property.1
+theorem load_emit j v : load (A.publicSum <| A.emit j v) = j.length := by
+  simpa only [emit, v.property.2.2.2] using A.sorted_load v.property.1
 
-theorem sorted_unique {i j : A.Job} (hi : A.Sorted i) (hj : A.Sorted j)
-    (hk : i.key = j.key) (he : A.summary i = A.summary j) : i = j := by
-  have hl : i.length = j.length := by rw [← A.sorted_load hi, he, A.sorted_load hj]
-  have hn : i.index = j.index := Fin.ext (Nat.succ.inj hl)
-  rcases i with ⟨_, _, _⟩
-  rcases j with ⟨_, _, _⟩
+theorem sorted_unique {i j} : A.Sorted i → A.Sorted j → i.key = j.key → A.summary i
+    = A.summary j → i = j := by
+  intro hi hj hk he
+  have hn := Fin.ext <| Nat.succ.inj (by rw [← A.sorted_load hi, he, A.sorted_load hj] : i.length =
+    j.length)
+  rcases i
   cases hk; cases hn
   let := A.publicCodec.order
-  exact congrArg _ (Sparse.Sorted.unique hi hj he)
+  exact congrArg _ <| Sparse.Sorted.unique hi hj he
 
 theorem emit_ne (j : A.Job) (v : A.State j) (e : A.emit j v = 0) : False := by
   have h := A.load_emit j v
@@ -304,9 +288,9 @@ theorem faithful : Jobs.Faithful Capsule.key A.key A.emit where
     Subtype.ext (contents_inj v.property.2.1 w.property.2.1 e)
 
 /-- Each nonempty fiber can be decoded separately. -/
-theorem localize (x : s.Input) (m : Multiset A.Row) (h : A.Valid x m)
-    (k : A.Key) (hk : Jobs.fiber A.key m k ≠ 0) :
-    ∃ j : A.Job, j.key = k ∧ ∃ v, A.emit j v = Jobs.fiber A.key m k := by
+theorem localize x m (h : A.Valid x m)
+    k (hk : Jobs.fiber A.key m k ≠ 0) :
+    ∃ j, j.key = k ∧ ∃ v, A.emit j v = Jobs.fiber A.key m k := by
   let g := Jobs.fiber A.key m k
   have hg : g.card ≤ block s := A.small.group x m h k
   obtain ⟨h1, h2, h3⟩ := A.public_bounds g hk hg
@@ -315,9 +299,8 @@ theorem localize (x : s.Input) (m : Multiset A.Row) (h : A.Valid x m)
   obtain ⟨f, hf, e⟩ := Sparse.exists_sorted _ (n := n.val+1) (Nat.sub_add_cancel h1).symm h3
   let := A.data.row.option.order
   obtain ⟨v, hv, ev⟩ := exists_contents_eq (I := Fin (block s)) g (by simpa)
-  have hp : A.Pure k v := fun r hr => ((Jobs.mem_fiber A.key).mp (ev ▸ hr)).2
-  let j : A.Job := ⟨k, n, f⟩
-  exact ⟨j, rfl, ⟨v, hf, hv, hp, by rw [ev]; exact e.symm⟩, ev⟩
+  exact ⟨(⟨k, n, f⟩), rfl, ⟨v, hf, hv, (fun r hr => ((Jobs.mem_fiber A.key).mp
+      (ev ▸ hr)).2), ev ▸ e.symm⟩, ev⟩
 
 theorem public_aggregate (p : A.Profile) (v : Jobs.Choices A.State p) :
     A.publicSum (Jobs.aggregate A.emit p v) = A.net p := by
@@ -331,7 +314,14 @@ theorem aggregate_valid (x : s.Input) (p : A.Profile)
   have hm : A.Valid x m ↔ A.Admits x (A.net p) := by rw [valid_iff, A.public_aggregate]
   refine ⟨fun h => ⟨hd, ?_, hm.mp h⟩, fun h => hm.mpr h.admits⟩
   let := Fintype.ofFinite A.Key
-  have hsum := A.grouped_bound x m h
+  have hsum : ∑ᶠ k, load (A.publicSum (A.group m k)) ≤ quota s := by
+    suffices (∑ᶠ k, load _) ≤ 3 * A.sparsity m from
+      this.trans (Nat.mul_le_mul_left _ (A.small.sparse x m h))
+    rw [Soup.sparsity, finsum_eq_sum_of_fintype, finsum_eq_sum_of_fintype, Finset.mul_sum]
+    refine Finset.sum_le_sum fun k _ => ?_
+    split
+    · simp_all [map_zero, load_zero, Nat.zero_le]
+    · exact (A.load_publicSum _).trans (by grind [load])
   rw [finsum_eq_sum_of_fintype] at hsum
   let e : p ↪ A.Key := ⟨fun j => j.val.key, hd⟩
   have hle := (Finset.sum_le_sum_of_subset (Finset.subset_univ (Finset.univ.map e))).trans hsum
@@ -348,23 +338,23 @@ theorem weights_sum (S : Soup s) {I : Type} [Fintype I] (f : I → Multiset S.Ro
   rw [show (∑ i, f i).map S.weight = ∑ i, (f i).map S.weight from
     map_sum (Multiset.mapAddMonoidHom S.weight) _ _, Multiset.prod_sum]
 
-theorem val_eq (x : s.Input) :
+theorem val_eq x :
     A.val x =
       ∑ᶠ p : {p // A.Allowed x p},
-        (2:ℝ) ^ A.temperature p.val * ((∏ j : p.val, A.factor j.val : ℤ) : ℝ) := by
+        2 ^ A.temperature p.val * ((∏ j : p.val, A.factor j.val : ) : ℝ) := by
   unfold Soup.val
   rw [A.faithful.tally A.term (A.Valid x) (A.Allowed x) (fun _ _ => True)
     (A.localize x) (fun _ h => h.distinct) (by simpa using A.aggregate_valid x)]
   refine finsum_congr fun p => ?_
   let (j : A.Job) := Fintype.ofFinite (A.State j)
   simp only [factor, finsum_eq_sum_of_fintype, Fintype.prod_sum, Int.cast_sum, Finset.mul_sum]
-  refine (Equiv.subtypeUnivEquiv (fun _ => trivial)).sum_comp
+  exact (Equiv.subtypeUnivEquiv (fun _ => trivial)).sum_comp
     (fun v : Jobs.Choices A.State p.val => (2 : ℝ) ^ A.temperature p.val *
-      ((∏ j : p.val, A.weights (A.emit j.val (v j)) : ℤ) : ℝ)) |>.symm ▸ ?_
-  exact Finset.sum_congr rfl fun v _ => by
-    rw [Soup.term, temperature, ← A.public_aggregate p.val v.val, publicSum_eq,
-      Jobs.aggregate, weights_sum]
-    rfl
+      ((∏ j : p.val, A.weights (A.emit j.val (v j)) : ℤ) :
+          ℝ)) |>.symm ▸ Finset.sum_congr rfl fun v _ => by
+      rw [Soup.term, temperature, ← A.public_aggregate p.val v.val, publicSum_eq,
+        Jobs.aggregate, weights_sum]
+      rfl
 end Starter
 
 /-! ## Encoding budget and profile entropy -/
@@ -382,7 +372,7 @@ variable {s}
 /-- Terminals for a job of this length. -/
 def terminals (n : Index s) := (n.val+1) * tape s
 instance (n : Index s) : BoundCore.Unfold (terminals n) ((n.val+1) * tape s) := ⟨rfl⟩
-theorem terminals_pos (n : Index s) : 0 < terminals n := Nat.mul_pos (Nat.succ_pos _) (s.B_pos _)
+
 abbrev Terminals (n : Index s) := Fin (terminals n)
 def terminal (n : Index s) : (Slots n × Fin (tape s)) ≃ Terminals n :=
   Fintype.equivOfCardEq (by
@@ -390,10 +380,9 @@ def terminal (n : Index s) : (Slots n × Fin (tape s)) ≃ Terminals n :=
 
 namespace Starter
 variable (A : Starter s)
-theorem sum_terminals {x : s.Input} {p : A.Profile} (h : A.Allowed x p) :
+theorem sum_terminals {x p} (h : A.Allowed x p) :
     ∑ j : p, terminals j.val.index ≤ volume s := by
   simp only [terminals, ← Finset.sum_mul]
-  change Capsule.volume p * tape s ≤ _
   haveI := diag_hint s h.volume; exact diag_bound s rfl
 
 theorem public_fast : A.publicCodec.Fast (width s) (s.B (10^210)) :=
@@ -404,8 +393,7 @@ theorem pair_fast : (A.data.key.prod A.packetCodec).Fast (width s) (tape s) :=
   (A.data.key_fast.prod A.packet_fast).mono (diag_bound s rfl)
 
 /-- Serialize the key again for each packet, padding with zeros. -/
-def word (k : A.Key) (p : A.Packet) : Fin (tape s) → Bool :=
-  let c := A.data.key.prod A.packetCodec
+def word (k : A.Key) (p : A.Packet) := let c := A.data.key.prod A.packetCodec
   c.patch (c.intoFin A.pair_fast.len_le) (k, p)
 
 theorem word_easy {σ : Type} {w r : ℕ} {S : Signals σ} {k : σ → A.Key} {p : σ → A.Packet}
@@ -416,20 +404,24 @@ def bits (j : A.Job) (t : Terminals j.index) : Bool :=
   let sb := (terminal _).symm t
   A.word j.key (j.packets sb.1) sb.2
 
-theorem bits_terminal (j : A.Job) (i : Slots j.index) (b : Fin (tape s)) :
+section
+variable (j i b) {C : Type} {c : Codec C}
+theorem bits_terminal :
     A.bits j (terminal j.index (i, b)) = A.word j.key (j.packets i) b := by simp [bits]
-theorem bits_inj (n : Index s) {k k' : A.Key} {f f' : Slots n → A.Packet}
-    (e : A.bits ⟨k, n, f⟩ = A.bits ⟨k', n, f'⟩) : k = k' ∧ f = f' := by
-  have read (i : Slots n) : (k, f i) = (k', f' i) :=
-    Codec.patch_injective ((A.data.key.prod A.packetCodec).intoFin A.pair_fast.len_le)
-      (funext fun b => by simpa [bits, word] using congrFun e (terminal n (i, b)))
-  exact ⟨congrArg Prod.fst (read 0), funext fun i => congrArg Prod.snd (read i)⟩
+theorem bits_inj n {k k'} {f f' : Slots n → A.Packet} : A.bits ⟨k, n, f⟩ = A.bits ⟨k', n, f'⟩ →
+    k = k' ∧ f = f' := by
+  intro e
+  have read i :=
+    Codec.patch_injective _
+      <| funext fun b => by simpa [bits, word] using congrFun e <| terminal n (i, b)
+  use congrArg Prod.fst <| read 0, funext (congrArg Prod.snd <| read ·)
 
-private theorem card_le {C : Type} {c : Codec C} {w k : ℕ} (h : c.Fast w k) :
+private theorem card_le {w k : ℕ} (h : c.Fast w k) :
     Nat.card C ≤ 2 ^ k := by
   have := Nat.card_le_card_of_injective _ c.encNat.injective
   rw [Nat.card_fin] at this
   exact this.trans (Nat.pow_le_pow_right (by decide) h.len_le)
+end
 
 /-- The compression error allows paying for all profiles. -/
 theorem profile_card (x : s.Input) : Nat.card {p // A.Allowed x p} ≤ 2 ^ volume s := by

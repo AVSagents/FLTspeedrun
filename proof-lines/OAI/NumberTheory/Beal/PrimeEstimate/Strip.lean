@@ -37,16 +37,16 @@ public lemma eventually_large : ∀ᶠ L in atTop, Large L := by
   exact ⟨hL,(le_div_iff₀ (by positivity)).mp hh⟩
 
 variable {c : ℂ}
-lemma disk_re {z : ℂ} {r : ℝ} (hz : z ∈ ball c r) : c.re - r < z.re := by
-  have := re_le_norm (c-z)
-  rw [sub_re, ← dist_eq, dist_comm] at this
-  linarith [mem_ball.mp hz]
+lemma disk_re {z r} : z ∈ ball c r → c.re - r < z.re := by
+  have := re_le_norm <| c-z
+  grind [sub_re, dist_eq, dist_comm, mem_ball]
 
 lemma disk_Fdiff (hc : 1 < c.re) : DifferentiableOn ℂ F (ball c (1/2)) :=
   fun _ hz => (F_diff (by linarith [disk_re hz])).differentiableWithinAt
-lemma ratio_bound (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
-    (hi : |c.im| ≤ 4 * height L) : ∀ z ∈ ball c (1/2), ‖F z‖ ≤ Real.exp (21*L) * ‖F c‖ := by
-  intro z hz
+lemma ratio_bound : Large L → 1 + width L ≤ c.re → c.re ≤ 2 → |c.im| ≤ 4 * height L → ∀ z ∈ ball c
+    (1/2), ‖F z‖ ≤ Real.exp (21*L) * ‖F c‖ :=
+  by
+  intro h _ hc₂ _ z hz
   have hc' : 1 < c.re := by linarith [h.width_pos]
   have hz' : 1/2 ≤ z.re := by linarith [disk_re hz]
   have ht := h.height
@@ -94,22 +94,22 @@ lemma W_strip (h : Large L) (hc : 1 + width L ≤ c.re) (hc₂ : c.re ≤ 2)
   refine ⟨by linarith, fun ρ hρ he => ?_⟩
   linarith [h₂ ρ (mem_ball.mpr (by linarith)) he]
 
-lemma zero_far {z : ℂ} (hz : 1/2 ≤ z.re) (h : F z = 0) : 1/2 ≤ ‖z-1‖ := by
-  have hn : z ≠ 0 := by intro he; rw [he, zero_re] at hz; linarith
+lemma zero_far {z} (hz : 1/2 ≤ z.re) (h : F z = 0) : 1/2 ≤ ‖z-1‖ := by
   rw [F,mul_eq_zero] at h
-  have hh := congrArg (fun x => ‖x‖) (eq_neg_of_add_eq_zero_left (h.resolve_left hn))
-  rw [norm_one,norm_neg,norm_mul] at hh
-  have hb := growth_floorErr.norm_lap (show 0 < z.re by linarith)
-  have hb₂ := hb.trans (show 1/(z.re-0) ≤ 2 from (div_le_iff₀ (by linarith)).mpr (by linarith))
-  linarith [mul_le_mul_of_nonneg_left hb₂ (norm_nonneg (z-1))]
+  have hh := congrArg (fun x => ‖x‖) <| eq_neg_of_add_eq_zero_left <| h.resolve_left <| by grind
+    [zero_re]
+  simp at hh
+  linarith [mul_le_mul_of_nonneg_left ((growth_floorErr.norm_lap <| by positivity).trans <| show
+    1/(z.re-0) ≤ 2 from (div_le_iff₀ <| by linarith).mpr <| by linarith) <| norm_nonneg <| z-1]
 
-lemma pole_high (σ t : ℝ) (ht : 1/4 ≤ |t|) : ‖(⟨σ,t⟩ : ℂ) - 1‖⁻¹ ≤ 4 := by
-  have h : 1/4 ≤ ‖(⟨σ,t⟩ : ℂ) - 1‖ := ht.trans (by simpa using abs_im_le_norm ((⟨σ,t⟩ : ℂ) - 1))
-  exact (inv_anti₀ (by norm_num) h).trans (by norm_num)
+lemma pole_high σ t (ht : 1/4 ≤ |t|) : ‖(.mk σ t : ℂ) - 1‖⁻¹ ≤ 4 := by
+  apply (inv_anti₀ (by norm_num) <| ht.trans <| by simpa using abs_im_le_norm <| .mk .. - 1).trans
+  norm_num
 
-lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
-    (hi : |ρ.im| ≤ 2 * height L) : F ρ ≠ 0 := by
-  intro he
+lemma zero_free (h : Large L) {ρ : ℂ} : 1 - 100 * width L ≤ ρ.re → |ρ.im| ≤ 2 * height L →
+    F ρ ≠ 0 :=
+  by
+  intro _ _ he
   have hd := h.width_pos
   have hd' := h.width_le
   have hr' : ρ.re ≤ 1 := le_of_not_gt fun hh => F_ne hh he
@@ -154,9 +154,10 @@ lemma zero_free (h : Large L) {ρ : ℂ} (hr : 1 - 100 * width L ≤ ρ.re)
 
 /-- Logarithmic derivative (with pole subtracted and constant adjusted)
 holomorphic and controlled through the strip. -/
-public theorem D_strip (h : Large L) {z : ℂ} (hl : 1 - width L ≤ z.re)
-    (hr : z.re ≤ 1 + width L) (hi : |z.im| ≤ height L) :
-    DifferentiableAt ℂ D z ∧ ‖D z‖ ≤ Real.exp L := by
+public theorem D_strip (h : Large L) {z : ℂ} : 1 - width L ≤ z.re → z.re ≤ 1 + width L → |z.im|
+    ≤ height L → DifferentiableAt ℂ D z ∧ ‖D z‖ ≤ Real.exp L :=
+  by
+  intro hl hr hi
   have hd := h.width_pos
   have hd' := h.width_le
   have ht := h.height

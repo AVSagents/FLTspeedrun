@@ -19,14 +19,14 @@ theorem ratio_lt (B : Band) : ratio B < 1 := (div_lt_one B.hi_pos).mpr B.lt
 /-- Band in slot number `j`. -/
 def bandAt (B : Band) (j : ℕ) : Band :=
   B.scale ((ratio B)^j)⁻¹ (inv_pos.mpr (pow_pos (ratio_pos _) _))
-theorem bandAt_lo (B : Band) (j : ℕ) :
-    (bandAt B j).lo = B.lo / (ratio B)^j := by simp [bandAt, div_eq_inv_mul]
-theorem bandAt_hi (B : Band) (j : ℕ) :
-    (bandAt B j).hi = B.hi / (ratio B)^j := by simp [bandAt, div_eq_inv_mul]
-@[simp] theorem bandAt_zero (B : Band) : bandAt B 0 = B := by
-  ext <;> simp [bandAt]
+theorem bandAt_lo B j :
+    (bandAt B j).lo = B.lo / ratio B^j := by simp [bandAt, div_eq_inv_mul]
+theorem bandAt_hi B j :
+    (bandAt B j).hi = B.hi / ratio B^j := by simp [bandAt, div_eq_inv_mul]
+@[simp] theorem bandAt_zero B : bandAt B 0 = B := by
+  simp [bandAt]
 
-@[simp] theorem ratio_scale (B : Band) (d : ℝ) (hd : 0 < d) : ratio (B.scale d hd) = ratio B := by
+@[simp] theorem ratio_scale B d hd : ratio (B.scale d hd) = ratio B := by
   simp [ratio, mul_div_mul_left _ _ hd.ne']
 
 @[simp] theorem bandAt_scale (B : Band) (d : ℝ) (hd : 0 < d) (j : ℕ) :
@@ -37,14 +37,13 @@ theorem bandAt_hi (B : Band) (j : ℕ) :
 
 variable {N : ℕ}
 /-- Truncated geometric law (terminal slot gets entire tail). -/
-def prob (B : Band) (j : Fin (N+1)) : ℝ :=
-  ratio B ^ j.val * (if j = Fin.last N then 1 else 1 - ratio B)
+def prob (B : Band) j := ratio B ^ j.val * if j = Fin.last N then 1 else 1 - ratio B
 theorem prob_pos (B : Band) (j : Fin (N+1)) : 0 < prob B j := by
   exact mul_pos (pow_pos (ratio_pos B) _) (by split <;> linarith [ratio_lt B])
 
 theorem prob_zero (B : Band) : prob B (0 : Fin (N+2)) = 1 - ratio B := by simp [prob]
-theorem prob_succ (B : Band) (j : Fin (N+1)) : prob B j.succ = ratio B * prob B j := by
-  simp [prob, pow_succ', ← Fin.succ_last, mul_assoc]
+theorem prob_succ B (j : Fin <| N+1) : prob B j.succ = ratio B * prob B j := by
+  simp [prob, pow_succ', Fin.succ_last, mul_assoc]
 
 theorem sum_prob (B : Band) (N : ℕ) : ∑ j : Fin (N+1), prob B j = 1 := by
   induction N with
@@ -115,11 +114,11 @@ theorem radial_listen (ha : 0 ≤ a) (hd : 0 ≤ d) (hf : Radial 0 f) : Radial 0
       (sub_le_self _ (add_nonneg ha (div_nonneg hd hr.le))))
 
 /-- Keeping either part of a measurable split preserves radial bounds. -/
-private theorem radial_split (hf : Radial 0 f) {p : ℝ → Prop} [DecidablePred p]
-    (hp : MeasurableSet {r | p r}) : Radial 0 (fun r => if p r then f r else 0) :=
-  hf.of_le (Measurable.ite hp hf.measurable measurable_const)
-    (fun _ hr => ite_nonneg (hf.le hr) le_rfl)
-      (fun _ hr => by split <;> first | exact le_rfl | exact hf.le hr)
+private theorem radial_split (hf : Radial 0 f) {p} [DecidablePred p]
+    (hp : MeasurableSet {r | p r}) : Radial 0 fun r => if p r then f r else 0 := by
+  apply hf.of_le (Measurable.ite hp hf.measurable measurable_const) fun _ hr => ite_nonneg (hf.le
+    hr) le_rfl
+  exact fun _ hr => by split <;> first | rfl | exact hf.le hr
 end
 
 namespace Curve
@@ -131,8 +130,7 @@ theorem lid_le_line : c.lid r ≤ c.line j r :=
   Finset.inf'_le (fun k => c.line k r) (Finset.mem_univ j)
 theorem cap_le_full : c.cap r ≤ c.full r := min_le_left ..
 theorem cap_le_line : c.cap r ≤ c.line j r := (min_le_right _ _).trans (c.lid_le_line r j)
-theorem listen_cap : listen (c.level j) (c.slope j) c.cap r = 0 :=
-  listen_eq_zero.mpr (c.cap_le_line r j)
+
 theorem measurable_full : Measurable c.full :=
   measurable_const.max (measurable_const.sub (measurable_const.div measurable_id'))
 theorem measurable_line : Measurable (c.line j) :=
@@ -147,10 +145,10 @@ end
 
 theorem le_lid {r y : ℝ} (h : ∀ j, y ≤ c.line j r) : y ≤ c.lid r :=
   Finset.le_inf' _ _ (fun j _ => h j)
-private theorem pivot_aux (r : ℝ) : ∃ n : ℕ, c.lid r = c.line (Fin.ofNat (N+1) n) r := by
-  obtain ⟨j, _, hj⟩ := Finset.exists_mem_eq_inf' Finset.univ_nonempty (fun j => c.line j r)
-  have e : Fin.ofNat (N+1) j.val = j := Fin.ext (Nat.mod_eq_of_lt j.isLt)
-  exact ⟨j.val, by rw [e]; exact hj⟩
+private theorem pivot_aux r : ∃ n, c.lid r = c.line (Fin.ofNat _ n) r := by
+  obtain ⟨j, _, hj⟩ := Finset.exists_mem_eq_inf' Finset.univ_nonempty (c.line · r)
+  use j.val
+  simp; assumption
 
 /-- A measurable pivot. -/
 @[no_expose] def pivot (r : ℝ) : Fin (N+1) := Fin.ofNat (N+1) (Nat.find (c.pivot_aux r))
@@ -170,16 +168,16 @@ def comp (j : Fin (N+1)) (r : ℝ) : ℝ :=
 theorem pay_le_full (j : Fin (N+1)) (r : ℝ) : c.pay j r ≤ c.full r := by
   unfold pay; split; exact le_rfl; exact c.full_nonneg r
 
-theorem pay_le_comp {j k : Fin (N+1)} (h : j ≠ k) (r : ℝ) : c.pay j r ≤ c.comp k r := by
+theorem pay_le_comp {j k} (h : j ≠ k) r : c.pay j r ≤ c.comp k r := by
   grind [pay, comp, full_nonneg]
 
-theorem max_pay_comp (j : Fin (N+1)) (r : ℝ) : max (c.pay j r) (c.comp j r) = c.full r := by
+theorem max_pay_comp j r : max (c.pay j r) (c.comp j r) = c.full r := by
   grind [pay, comp, full_nonneg]
 
 namespace Valid
 variable {c} (h : c.Valid) {r : ℝ}
 include h
-theorem line_nonneg (hr : 0 < r) (j : Fin (N+1)) : 0 ≤ c.line j r :=
+theorem line_nonneg (hr : 0 < r) j : 0 ≤ c.line j r :=
   add_nonneg (h.level j) (div_nonneg (h.slope j) hr.le)
 theorem radial_full : Radial 0 c.full := Radial.hinge _ _ h.Q
 theorem radial_cap : Radial 0 c.cap :=
@@ -242,7 +240,7 @@ def channel (lower : Bool) (j : Fin N) (r : ℝ) : ℝ :=
   if lower → ∀ k ≠ j, c.cap r ≤ p.line k r then c.cap r else 0
 
 /-- Depth at the input. -/
-def depth (lower : Bool) (j : Fin N) : ℝ → ℝ := listen (p.level j) (p.slope j) (p.channel c lower j)
+def depth (lower : Bool) (j : Fin N) := listen (p.level j) (p.slope j) (p.channel c lower j)
 structure Valid : Prop where
   level (j : Fin N) : 0 ≤ p.level j
   slope (j : Fin N) : 0 ≤ p.slope j
@@ -251,7 +249,7 @@ variable (lower : Bool) (j : Fin N) {r : ℝ}
 theorem channel_eq_cap (h : ∀ k ≠ j, c.cap r ≤ p.line k r) : p.channel c lower j r = c.cap r :=
   ite_eq_left (fun _ => h)
 theorem channel_upper : p.channel c false j = c.cap := by
-  ext r; simp [channel]
+  grind [channel]
 
 variable {c}
 theorem channel_le (hc : c.Valid) (hr : 0 < r) : p.channel c lower j r ≤ c.cap r := by
@@ -263,10 +261,10 @@ theorem radial_channel (hc : c.Valid) : Radial 0 (p.channel c lower j) := by
   exact .iInter fun _ => .iInter fun k => .iInter fun _ =>
     measurableSet_le c.measurable_cap (measurable_const.add (measurable_const.div measurable_id'))
 
-theorem depth_le (hc : c.Valid) (hr : 0 < r) : p.depth c lower j r ≤ max 0 (c.cap r - p.line j r) :=
-  max_le_max_left _ (sub_le_sub_right (p.channel_le lower j hc hr) _)
-theorem depth_zero (hc : c.Valid) (hr : 0 < r) (h : c.cap r ≤ p.line j r) :
-    p.depth c lower j r = 0 := listen_eq_zero.mpr ((p.channel_le lower j hc hr).trans h)
+theorem depth_le : c.Valid → 0 < r → p.depth c lower j r ≤ max 0 (c.cap r - p.line j r) :=
+  fun hc hr => max_le_max_left _ <| sub_le_sub_right (p.channel_le lower j hc hr) _
+theorem depth_zero : c.Valid → 0 < r → c.cap r ≤ p.line j r → p.depth c lower j r = 0 :=
+  fun hc hr h => listen_eq_zero.mpr ((p.channel_le lower j hc hr).trans h)
 
 variable {p}
 theorem Valid.radial_depth (hp : p.Valid) (hc : c.Valid) : Radial 0 (p.depth c lower j) :=
@@ -319,7 +317,7 @@ bands; `page` says which sheet gets which slot. The alignment
 condition on `off` ensures that along each sensor we can shift the
 sheets vertically by successive large negative increments.
 -/
-structure Mux (K : Type) [Field K] {X : Type} (A : Env X) (J D : Type) (N : ℕ) where
+structure Mux K [Field K] {X : Type} (A : Env X) (J D : Type) (N : ℕ) where
   off : J → ℝ
   off_pos : ∀ s, 0 < off s
   tap : J → TapList X
@@ -332,8 +330,8 @@ structure Mux (K : Type) [Field K] {X : Type} (A : Env X) (J D : Type) (N : ℕ)
   top : D → Fin N → ℝ
 
 namespace Mux
-variable {K : Type} [Field K] {X : Type} {A : Env X} {J D : Type} {N : ℕ}
-  (P : Mux K A J D N)
+variable {K : Type} [Field K] {X : Type}
+variable {A : Env X} {J D : Type} {N : ℕ} (P : Mux K A J D N)
 
 /-- Band for the given slot. -/
 def band (i : D) (j : Fin N) : Band := Sensor.bandAt (P.base i) j.val
@@ -355,6 +353,6 @@ variable (g d : ℝ) (hd : 0 < d)
 @[simp] theorem base_scale (i : D) : (P.scale g d hd).base i = (P.base i).scale d hd := rfl
 @[simp] theorem start_scale : (P.scale g d hd).start = P.start := rfl
 @[simp] theorem page_scale : (P.scale g d hd).page = P.page := rfl
-@[simp] theorem top_scale (i : D) (j : Fin N) : (P.scale g d hd).top i j = g * P.top i j := rfl
+@[simp] theorem top_scale i j : (P.scale g d hd).top i j = g * P.top i j := rfl
 end Mux
 end OAI.NumberTheory.Beal.WindowPrice

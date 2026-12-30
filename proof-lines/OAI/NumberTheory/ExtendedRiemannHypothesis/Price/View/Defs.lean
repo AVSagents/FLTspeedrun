@@ -15,28 +15,31 @@ namespace View
 variable {S S' X Y : Type} {A : Type*}
 @[ext]
 theorem ext {V W : View S X} (h : ∀ s x y, V.rel s x y ↔ W.rel s x y) : V = W := by
-  cases V; cases W; congr; funext; exact propext (h ..)
+  cases V; congr; funext; exact propext <| h ..
 
 /-- Sites with some information. -/
 def supp (V : View S X) : Set S := {s | ∃ x y, ¬ V.rel s x y}
 theorem finite_supp (V : View S X) : V.supp.Finite := V.fin
-theorem rel_of_notMem (V : View S X) {s : S} (h : s ∉ V.supp) (x y : X) : V.rel s x y :=
+theorem rel_of_notMem (V : View S X) {s} (h : s ∉ V.supp) x y : V.rel s x y :=
   Classical.byContradiction fun hn => h ⟨x, y, hn⟩
 
 @[refl, simp]
-theorem refl (V : View S X) (s : S) (x : X) : V.rel s x x := (V.equivalence s).refl x
+theorem refl (V : View S X) s x : V.rel s x x := V.equivalence s |>.refl x
 
+section
+variable (V : View S X) (s : S)
 @[symm]
-theorem symm (V : View S X) {s : S} {x y : X} (h : V.rel s x y) : V.rel s y x :=
+theorem symm {s : S} {x y : X} (h : V.rel s x y) : V.rel s y x :=
   (V.equivalence s).symm h
-theorem trans (V : View S X) {s : S} {x y z : X}
-    (h : V.rel s x y) (k : V.rel s y z) : V.rel s x z := (V.equivalence s).trans h k
+theorem trans (V : View ..) {s : S} {x y z : X} : V.rel s x y → V.rel s y z → V.rel s x z :=
+  (V.equivalence s).trans
 
 /-- The value is available at `s`: a function of the local data. -/
-def Has (V : View S X) (s : S) (f : X → A) : Prop := ∀ ⦃x y⦄, V.rel s x y → f x = f y
+def Has (f : X → A) : Prop := ∀ ⦃x y⦄, V.rel s x y → f x = f y
+end
 
 /-- Knowing the views at all sites recovers the original data. -/
-def Separates (V : View S X) : Prop := ∀ ⦃x y⦄, (∀ s, V.rel s x y) → x = y
+def Separates (V : View S X) := ∀ ⦃x y⦄, (∀ s, V.rel s x y) → x = y
 
 /-- Weak to strong information order. -/
 instance : PartialOrder (View S X) where
@@ -48,9 +51,9 @@ instance : PartialOrder (View S X) where
 /-- Bottom: no information. -/
 instance : OrderBot (View S X) where
   bot :=
-    { rel := fun _ _ _ => True
-      equivalence := fun _ => ⟨fun _ => ⟨⟩, fun _ => ⟨⟩, fun _ _ => ⟨⟩⟩
-      fin := by simp }
+    ⟨fun _ _ _ => True,
+      fun _ => ⟨fun _ => ⟨⟩, fun _ => ⟨⟩, fun _ _ => ⟨⟩⟩,
+      by simp⟩
   bot_le _ _ _ _ _ := trivial
 
 @[simp] theorem rel_bot (s : S) (x y : X) : (⊥ : View S X).rel s x y := trivial
@@ -59,13 +62,13 @@ instance : Inhabited (View S X) := ⟨⊥⟩
 /-- Supremum: combined information. -/
 instance : SemilatticeSup (View S X) where
   sup V W :=
-    { rel := fun s x y => V.rel s x y ∧ W.rel s x y
-      equivalence := fun _ =>
+    ⟨fun s x y => V.rel s x y ∧ W.rel s x y,
+      fun _ =>
         ⟨fun x => ⟨V.refl _ x, W.refl _ x⟩,
          fun h => ⟨V.symm h.1, W.symm h.2⟩,
-         fun h k => ⟨V.trans h.1 k.1, W.trans h.2 k.2⟩⟩
-      fin := (V.fin.union W.fin).subset fun _ ⟨x,y,h⟩ =>
-        (not_and_or.mp h).imp (fun k => ⟨x,y,k⟩) (fun k => ⟨x,y,k⟩) }
+         fun h k => ⟨V.trans h.1 k.1, W.trans h.2 k.2⟩⟩,
+      (V.fin.union W.fin).subset fun _ ⟨x,y,h⟩ =>
+        (not_and_or.mp h).imp (fun k => ⟨x,y,k⟩) (fun k => ⟨x,y,k⟩)⟩
   le_sup_left _ _ _ _ _ := And.left
   le_sup_right _ _ _ _ _ := And.right
   sup_le _ _ _ h k _ _ _ l := ⟨h l, k l⟩
@@ -81,12 +84,10 @@ def join {I : Sort*} [Finite I] (V : I → View S X) : View S X where
     ⟨fun _ i => (V i).refl ..,
      fun h i => (V i).symm (h i),
      fun h k i => (V i).trans (h i) (k i)⟩
-  fin := (Set.finite_iUnion fun i => (V i).fin).subset (by
-    rintro s ⟨x, y, h⟩
-    obtain ⟨i, hi⟩ := not_forall.mp h
-    exact Set.mem_iUnion.mpr ⟨i, x, y, hi⟩)
+  fin := (Set.finite_iUnion fun i => (V i).fin).subset (fun s ⟨x, y, h⟩ =>
+      (not_forall.mp h).elim fun i hi => Set.mem_iUnion.mpr ⟨i, x, y, hi⟩)
 
-@[simp] theorem rel_join {I : Sort*} [Finite I] (V : I → View S X) (s : S) (x y : X) :
+@[simp] theorem rel_join {I} [Finite I] (V : I → View S X) s x y :
     (join V).rel s x y ↔ ∀ i, (V i).rel s x y := Iff.rfl
 
 /-- Share one signal over a finite set of sites. -/
@@ -117,8 +118,7 @@ def map (V : View S X) (f : S → S') : View S' X where
   equivalence _ :=
     ⟨fun _ _ _ => V.refl .., fun h s e => V.symm (h s e),
      fun h k s e => V.trans (h s e) (k s e)⟩
-  fin := (V.fin.image f).subset (by
-    rintro t ⟨x, y, h⟩
+  fin := (V.fin.image f).subset (fun t ⟨x, y, h⟩ => by
     simp only [not_forall] at h
     obtain ⟨s,e,n⟩ := h
     exact ⟨s, ⟨x, y, n⟩, e⟩)
@@ -127,7 +127,7 @@ def map (V : View S X) (f : S → S') : View S' X where
     (V.map f).rel t x y ↔ ∀ s, f s = t → V.rel s x y := Iff.rfl
 
 /-- Product labels. -/
-def prod (V : View S X) (W : View S Y) : View S (X × Y) := V.comap Prod.fst ⊔ W.comap Prod.snd
+def prod (V : View S X) (W : View S Y) := V.comap Prod.fst ⊔ W.comap Prod.snd
 
 /-- A factor computable as a product of local factors. -/
 def Pure (V : View S X) {K : Type} [CommMonoid K] (T : X → K) : Prop :=
@@ -139,10 +139,8 @@ end OAI.NumberTheory.ExtendedRiemannHypothesis
 namespace OAI.NumberTheory.Transcendence.Tensor.Layout
 variable {S X : Type}
 /-- Every finite layout gives a view. -/
-def view [Finite X] (L : Layout S X) : OAI.NumberTheory.ExtendedRiemannHypothesis.View S X where
-  rel := L.rel
-  equivalence := L.equivalence
-  fin := L.finite_supp
+def view [Finite X] (L : Layout S X) : OAI.NumberTheory.ExtendedRiemannHypothesis.View S X :=
+    ⟨L.rel, L.equivalence, L.finite_supp⟩
 
 @[simp] theorem rel_view [Finite X] (L : Layout S X) (s : S) (x y : X) :
     L.view.rel s x y ↔ L.rel s x y := Iff.rfl

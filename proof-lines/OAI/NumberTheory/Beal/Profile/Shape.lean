@@ -16,7 +16,7 @@ structure Shape where
   map {R A : Type} [CommRing R] [CommRing A] : (R →+* A) → (X R →+ X A)
   scale {R : Type} [CommRing R] : R → (X R →+ X R)
   coord_map {R A : Type} [CommRing R] [CommRing A]
-    (f : R →+* A) (x : X R) (d : D) : coord (map f x) d = f (coord x d)
+    (f : R →+* A) x (d : D) : coord (map f x) d = f (coord x d)
   coord_scale {R : Type} [CommRing R] (c : R) (x : X R) (d : D) :
     coord (scale c x) d = c ^ w d * coord x d
 attribute [instance] Shape.group Shape.finite
@@ -33,7 +33,7 @@ lemma coord_zero (d : S.D) : S.coord (0 : S.X R) d = 0 := by
 
 @[simp]
 lemma scale_one_apply (x : S.X R) : S.scale (1 : R) x = x := S.ext (by simp)
-lemma scale_mul_apply (a b : R) (x : S.X R) : S.scale (a * b) x = S.scale a (S.scale b x) :=
+lemma scale_mul_apply a b (x : S.X R) : S.scale (a * b) x = S.scale a (S.scale b x) :=
   S.ext (by simp [mul_pow, mul_assoc])
 lemma map_scale (f : R →+* A) (a : R) (x : S.X R) :
     S.map f (S.scale a x) = S.scale (f a) (S.map f x) := S.ext (by simp)
@@ -47,7 +47,7 @@ abbrev id : Shape where
   map f := f.toAddMonoidHom
   scale c := AddMonoidHom.mulLeft c
   coord_map _ _ _ := rfl
-  coord_scale _ _ _ := by rw [pow_one]; rfl
+  coord_scale _ _ _ := by simp [pow_one]
 
 /-- A homogeneous additive map of weighted degree `n/m`. -/
 structure Unary (m n : ℕ) (S T : Shape) where
@@ -60,7 +60,7 @@ structure Unary (m n : ℕ) (S T : Shape) where
 /-- A bilinear map of weighted degree one in each variable. -/
 structure Bilin (S T U : Shape) where
   f {R : Type} [CommRing R] : S.X R →+ T.X R →+ U.X R
-  map_f {R A : Type} [CommRing R] [CommRing A] (φ : R →+* A) (x : S.X R) (y : T.X R) :
+  map_f {R A : Type} [CommRing R] [CommRing A] (φ : R →+* A) (x : S.X R) y :
     U.map φ (f x y) = f (S.map φ x) (T.map φ y)
   scale_l {R : Type} [CommRing R] (c : R) (x : S.X R) (y : T.X R) :
     f (S.scale c x) y = U.scale c (f x y)

@@ -42,7 +42,7 @@ def layout : Layout S V.Space where
   glue _ f := ⟨fun s => f s s, fun _ => rfl⟩
 
 @[simp]
-theorem rel_layout_encode (s : S) (x y : X) :
+theorem rel_layout_encode s x y :
     V.layout.rel s (V.encode x) (V.encode y) ↔ V.rel s x y :=
   ⟨Quotient.exact, @Quotient.sound X (V.setoid s) x y⟩
 

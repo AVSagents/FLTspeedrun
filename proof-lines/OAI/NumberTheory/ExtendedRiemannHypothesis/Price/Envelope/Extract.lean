@@ -4,6 +4,7 @@ public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Algebra.BigOperators.Field
 
+open scoped Classical
 /-!
 # Simultaneous multiplicative extraction
 
@@ -31,40 +32,42 @@ def OrbitCone (p q : M → ℝ) : Prop :=
       a * q x ≤ ∑ i, b i * q (y i)
 
 namespace OrbitCone
-lemma coeff_le (h : OrbitCone p q) {a b : ℝ} {x y : M} (hh : ∀ t, a * p (x * t) ≤ b * p (y * t)) :
-    a * q x ≤ b * q y := by simpa using h a (fun _ : Unit => b) x (fun _ => y) (by simpa using hh)
-lemma le_mul (h : OrbitCone p q) {b : ℝ} {x y : M} (hh : ∀ t, p (x * t) ≤ b * p (y * t)) :
-    q x ≤ b * q y := by
-  rw [← one_mul (q x)]
-  exact h.coeff_le (by simpa using hh)
+section
+variable (h : OrbitCone p q) {x y}
+include h
+lemma coeff_le {a b x y} (hh : ∀ t, a * p (x * t) ≤ b * p (y * t)) :
+    a * q x ≤ b * q y := by simpa using h a (fun _ : Unit => b) x (fun _ => y) <| by simpa
+lemma le_mul {b x y} (hh : ∀ t, p (x * t) ≤ b * p (y * t)) :
+    q x ≤ b * q y := one_mul (q x) ▸ h.coeff_le (by simpa )
 
-lemma le (h : OrbitCone p q) {x y : M} (hh : ∀ t, p (x * t) ≤ p (y * t)) : q x ≤ q y := by
-  rw [← one_mul (q y)]
-  exact h.le_mul (by simpa using hh)
+lemma le (hh : ∀ t, p (x * t) ≤ p (y * t)) : q x ≤ q y := one_mul (q y) ▸
+  h.le_mul <| by simpa
+end
 
-lemma bound (h : OrbitCone p q) (hq : q 1 = 1) {x : M} {b : ℝ}
-    (hh : ∀ t, p (x * t) ≤ b * p t) : q x ≤ b := by
-  rw [← mul_one b, ← hq]
-  exact h.le_mul (by simpa using hh)
+lemma bound (h : OrbitCone p q) (hq : q 1 = 1) {x : M} {b : ℝ} : (∀ t, p (x * t) ≤ b * p t) → q x
+    ≤ b :=
+  fun hh => by
+    rw [← mul_one b, ← hq]
+    exact h.le_mul (by simpa using hh)
 
-lemma le_sum (h : OrbitCone p q) {I : Type} [Fintype I] {x : M} {y : I → M}
-    (hh : ∀ t, p (x * t) ≤ ∑ i, p (y i * t)) : q x ≤ ∑ i, q (y i) := by
-  simpa using h 1 (fun _ => 1) x y (by simpa using hh)
+lemma le_sum (h : OrbitCone p q) {I : Type} [Fintype I] {x : M} {y : I → M} : (∀ t, p (x * t)
+    ≤ ∑ i, p (y i * t)) → q x ≤ ∑ i, q (y i) :=
+  fun hh => by simpa using h 1 (fun _ => 1) x y (by simpa using hh)
 
-lemma nonneg (h : OrbitCone p q) (hp : ∀ x, 0 ≤ p x) (x : M) : 0 ≤ q x := by
+lemma nonneg (h : OrbitCone p q) (hp : ∀ x, 0 ≤ p x) x : 0 ≤ q x := by
   rw [← one_mul (q x), ← zero_mul (q x)]
-  exact h.coeff_le fun _ => by rw [zero_mul, one_mul]; apply hp
+  exact h.coeff_le fun _ => by simp_all
 
 lemma refl (p : M → ℝ) : OrbitCone p p := by
   intro I _ a b x y h
   simpa using h 1
 
 lemma shift (h : OrbitCone p q) (z) : OrbitCone p (fun y => q (y * z)) :=
-  fun a b x y hh => h a b (x * z) (fun i => y i * z) fun t => by
+  fun a b x y hh => h a b (x * z) _ fun t => by
     simpa only [mul_assoc] using hh (z * t)
 
-lemma trans {r} (h : OrbitCone p q) (g : OrbitCone q r) : OrbitCone p r :=
-  fun a b x y hh => g a b x y fun z => h.shift z a b x y hh
+lemma trans {r} : OrbitCone p q → OrbitCone q r → OrbitCone p r :=
+  fun h g => fun a b x y hh => g a b x y (h.shift · a b x y hh)
 private def slice (p : M → ℝ) := {q | OrbitCone p q ∧ q 1 = 1}
 private lemma compact (hn : ∀ x, 0 ≤ p x)
     (hb : ∀ x, ∃ C, ∀ t, p (x * t) ≤ C * p t) : IsCompact (slice p) := by
@@ -73,7 +76,7 @@ private lemma compact (hn : ∀ x, 0 ≤ p x)
     simp only [OrbitCone, Set.ofPred_forall]
     repeat' refine isClosed_iInter fun _ => ?_
     exact isClosed_le (by fun_prop) (by fun_prop)
-  exact (isCompact_univ_pi (fun x => isCompact_Icc (a := (0:ℝ)) (b := C x))).of_isClosed_subset
+  exact (isCompact_univ_pi (fun x => isCompact_Icc ..)).of_isClosed_subset
     (hc.inter (isClosed_eq (continuous_apply 1) continuous_const))
     (fun _ hq x _ => ⟨OrbitCone.nonneg hq.1 hn x, OrbitCone.bound hq.1 hq.2 (h x)⟩)
 
@@ -81,7 +84,6 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     (hb : ∀ x, ∃ C, ∀ t, p (x * t) ≤ C * p t) (x : M) :
     ∃ q ∈ slice p, (∀ y, q (x * y) = q x * q y) ∧
       ∀ b, q x < b → ∀ᶠ n : ℕ in atTop, p (x ^ n) < b ^ n := by
-  classical
   let A := {a : ℝ | ∃ r, OrbitCone p r ∧ p ≤ r ∧ ∀ y, r (x*y) ≤ a * r y}
   let m := sInf A
   obtain ⟨C,hC⟩ := hb x
@@ -90,14 +92,13 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     rintro a ⟨r,_,hr,h⟩
     exact nonneg_of_mul_nonneg_left ((hn _).trans ((hr _).trans (h 1)))
       (zero_lt_one.trans_le (hu.symm.le.trans (hr 1)))
-  have hm : 0 ≤ m := le_csInf ne lo
   suffices goal : ∃ q ∈ slice p, ∀ y, q (x*y) = m * q y by
     obtain ⟨q,hq,e⟩ := goal
     have eq : q x = m := by simpa [hq.2] using e 1
-    refine ⟨q,hq,by rw [eq]; exact e,fun b h => ?_⟩
+    refine ⟨q,hq,by simpa only [eq] using e,fun b h => ?_⟩
     rw [eq] at h
     obtain ⟨a,⟨r,ho,hr,g⟩,ha⟩ := exists_lt_of_csInf_lt ne h
-    have pos : 0 < b := hm.trans_lt h
+    have pos : 0 < b := (le_csInf ne lo).trans_lt h
     have na : 0 ≤ a := lo ⟨r,ho,hr,g⟩
     have bd (n : ℕ) : r (x^n) ≤ a^n * r 1 := by
       induction n with
@@ -113,8 +114,8 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
   suffices goal : (slice p ∩ ⋂ y, {q | q (x*y) = m * q y}).Nonempty from
     let ⟨q,hq,e⟩ := goal; ⟨q,hq,Set.mem_iInter.mp e⟩
   refine (compact hn hb).inter_iInter_nonempty
-    (fun y => {q | q (x*y) = m * q y}) (fun _ => isClosed_eq (by fun_prop) (by fun_prop)) ?_
-  intro s
+    (fun y => {q | q (x*y) = m * q y}) (fun _ => isClosed_eq (by fun_prop)
+        (by fun_prop)) fun s => ?_
   let Y := insert (1 : M) s
   have approx (ε : ℝ) (he : 0 < ε) :
       ∃ q ∈ slice p, (∀ y, q (x*y) ≤ (m+ε) * q y) ∧
@@ -123,10 +124,9 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     let T z := ∑ y ∈ Y, r (y*z)
     have ht : OrbitCone p T := by
       intro I _ c d u v h
-      simp only [T, Finset.mul_sum]
-      rw [Finset.sum_comm (f := fun i y => d i * _)]
-      simp_rw [mul_comm _ u, mul_comm _ (v _)]
-      exact Finset.sum_le_sum fun y _ => ho.shift y c d u v h
+      simp only [T, Finset.mul_sum, Finset.sum_comm (f := fun i y => d i * _)]
+      simpa only [mul_comm _ u, mul_comm _
+          (v _)] using Finset.sum_le_sum fun y _ => ho.shift y c d u v h
     have hT (z) : p z ≤ T z := by
       have h := Finset.single_le_sum (s := Y) (f := fun y => r (y*z))
         (fun y _ => (hn _).trans (hr _)) (Finset.mem_insert_self 1 s)
@@ -138,21 +138,20 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
       by_contra! h
       have e (y) : r (y*z) = 0 := by
         obtain ⟨B,hB⟩ := hb y
-        have eq := le_antisymm h ((hn _).trans (hr _))
-        have g := OrbitCone.le_mul (ho.shift z) (x := y) (y := 1) (b := B) (by simpa using hB)
-        exact le_antisymm (by simpa [eq] using g) ((hn _).trans (hr _))
+        exact le_antisymm (by simpa [(le_antisymm h ((hn _).trans (hr _)))] using
+            (OrbitCone.le_mul (ho.shift z) (x := y) (y := 1) (b := B) (by simpa using hB)))
+            ((hn _).trans (hr _))
       simp [T, ← mul_assoc, e] at hz
     refine ⟨fun t => r (t*z) / r z, ⟨?_, by simp [pos.ne']⟩, ?_, ?_⟩
     · intro I _ c d u v h
-      simp only [← mul_div_assoc, ← Finset.sum_div]
-      exact div_le_div_of_nonneg_right (ho.shift z c d u v h) pos.le
+      simpa only [← mul_div_assoc, ← Finset.sum_div] using div_le_div_of_nonneg_right
+          (ho.shift z c d u v h) pos.le
     · intro y
-      simp only [← mul_div_assoc, mul_assoc]
-      exact div_le_div_of_nonneg_right ((g _).trans
+      simpa only [← mul_div_assoc, mul_assoc] using div_le_div_of_nonneg_right ((g _).trans
         (mul_le_mul_of_nonneg_right ha.le (ho.nonneg hn _))) pos.le
     · simp only [← Finset.sum_div, ← mul_div_assoc]
-      refine div_le_div_of_nonneg_right ?_ pos.le
-      simpa [T, mul_left_comm x, mul_assoc] using (le_of_not_ge hz)
+      exact div_le_div_of_nonneg_right (by simpa [T, mul_left_comm x, mul_assoc] using
+          (le_of_not_ge hz)) pos.le
 
   choose! r hr hle hge using approx
   let l := Ultrafilter.of (𝓝[>] (0 : ℝ))
@@ -174,11 +173,10 @@ private lemma step (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     (le_antisymm (Finset.sum_le_sum fun y _ => up y) low)
   exact ⟨q,hq,Set.mem_iInter₂.mpr fun y hy => exactY y (Finset.mem_insert_of_mem hy)⟩
 
-private lemma inherit_eq {x : M} {a : ℝ} (h : OrbitCone p q)
-    (e : ∀ z, p (x*z) = a * p z) (y) : q (x*y) = a * q y := by
-  refine le_antisymm (h.le_mul fun z => by rw [mul_assoc, e]) ?_
-  rw [← one_mul (q (x*y))]
-  exact h.coeff_le fun z => by rw [one_mul, mul_assoc, e]
+private lemma inherit_eq {x a} (h : OrbitCone p q)
+    (e : ∀ z, p (x*z) = a * p z) y : q (x*y) = a * q y := by
+  apply le_antisymm <| h.le_mul fun z => by rw [mul_assoc, e]
+  exact one_mul (q <| x*y) ▸ h.coeff_le fun z => by rw [one_mul, mul_assoc, e]
 
 /-- Multiplicative extraction from a function via its orbit cone,
 preserving growth at one target. -/
@@ -186,13 +184,11 @@ theorem extract (hn : ∀ x, 0 ≤ p x) (hu : p 1 = 1)
     (hb : ∀ x, ∃ C, ∀ t, p (x * t) ≤ C * p t) (x : M) :
     ∃ q : M →* ℝ, OrbitCone p q ∧
       ∀ b, q x < b → ∀ᶠ n : ℕ in atTop, p (x ^ n) < b ^ n := by
-  classical
   obtain ⟨q,hq,e,g⟩ := step hn hu hb x
   let t (y) := {r : M → ℝ | ∀ z, r (y*z) = r y * r z}
   have closed (y) : IsClosed (t y) := by
-    unfold t
-    rw [Set.ofPred_forall]
-    exact isClosed_iInter fun _ => isClosed_eq (by fun_prop) (by fun_prop)
+    simpa [t, Set.ofPred_forall] using isClosed_iInter fun _ => isClosed_eq (by fun_prop)
+        (by fun_prop)
   have hq' : OrbitCone p q := hq.1
   have bound {r} (h : OrbitCone p r) (y) : ∃ C, ∀ z, r (y*z) ≤ C * r z := by
     obtain ⟨C,hC⟩ := hb y

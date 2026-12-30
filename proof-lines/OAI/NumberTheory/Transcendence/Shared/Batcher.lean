@@ -31,16 +31,15 @@ begins with an ascending left half and a descending right half.
 -/
 
 
-
 /-- A contiguous block of records in the network. -/
 abbrev Wires (b : ℕ) (α : Type*) := Fin (2 ^ b) → α
 def partner (j x : ℕ) : ℕ := x ^^^ 2 ^ j
-@[simp] theorem partner_partner (j x : ℕ) : partner j (partner j x) = x :=
+@[simp] theorem partner_partner j x : partner j (partner j x) = x :=
   by rw [partner, partner, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
 
 /-- A comparator partner is a valid position in the same power-of-two array. -/
-theorem partner_lt {b j x : ℕ} (hx : x < 2 ^ b) (hj : j < b) : partner j x < 2 ^ b :=
-  Nat.xor_lt_two_pow hx (Nat.pow_lt_pow_right (by decide) hj)
+theorem partner_lt {b j x : ℕ} : x < 2 ^ b → j < b → partner j x < 2 ^ b :=
+  fun hx hj => Nat.xor_lt_two_pow hx (Nat.pow_lt_pow_right (by decide) hj)
 private theorem partner_split (j site h : ℕ) {off : ℕ} (ho : off < 2 ^ h) :
     partner j (site * 2 ^ h + off) =
       (site ^^^ 2 ^ j / 2 ^ h) * 2 ^ h + (off ^^^ 2 ^ j % 2 ^ h) := by
@@ -53,15 +52,14 @@ private theorem partner_split (j site h : ℕ) {off : ℕ} (ho : off < 2 ^ h) :
 theorem partner_local (site : ℕ) {h j off : ℕ} (ho : off < 2 ^ h) (hj : j < h) :
     partner j (site * 2 ^ h + off) = site * 2 ^ h + partner j off := by
   have hstride : 2 ^ j < 2 ^ h := Nat.pow_lt_pow_right (by decide) hj
-  rw [partner_split j site h ho]
-  simp [Nat.div_eq_of_lt hstride, Nat.mod_eq_of_lt hstride, partner]
+  exact partner_split j site h ho ▸ by simp
+      [Nat.div_eq_of_lt hstride, Nat.mod_eq_of_lt hstride, partner]
 
 /-- A high bit changes the site and leaves every within-site offset unchanged. -/
-theorem partner_cross (site : ℕ) {h j off : ℕ} (ho : off < 2 ^ h) (hj : h ≤ j) :
-    partner j (site * 2 ^ h + off) = partner (j - h) site * 2 ^ h + off := by
-  have hm : (2 ^ j : ℕ) % 2 ^ h = 0 := Nat.mod_eq_zero_of_dvd (pow_dvd_pow 2 hj)
-  rw [partner_split j site h ho]
-  simp [Nat.pow_div hj (by decide : 0 < (2 : ℕ)), hm, partner]
+theorem partner_cross site {h j off} (ho : off < 2 ^ h) (hj : h ≤ j) :
+    partner j (site * 2 ^ h + off) = partner (j - h) site * 2 ^ h + off :=
+        partner_split j site h ho ▸ by simp [Nat.pow_div hj _, Nat.mod_eq_zero_of_dvd
+        <| pow_dvd_pow 2 hj, partner]
 
 /-- The partner of a lower-half index lies at the same offset in the upper half. -/
 theorem partner_lo {j i : ℕ} (hi : i < 2 ^ j) : partner j i = i + 2 ^ j := by
@@ -78,7 +76,7 @@ structure Layer (b : ℕ) where
   lt : j.val < a
 
 variable {b : ℕ}
-def xorBit (j : Fin b) (i : Fin (2 ^ b)) : Fin (2 ^ b) := ⟨partner j i, partner_lt i.isLt j.isLt⟩
+def xorBit (j : Fin b) (i : Fin <| 2 ^ b) : Fin <| 2 ^ b := ⟨_, partner_lt i.isLt j.isLt⟩
 def Layer.minSel (l : Layer b) (i : ℕ) : Bool := (i.testBit l.j == i.testBit l.a)
 def advance (x : Wires b α) (l : Layer b) : Wires b α :=
   fun i =>
@@ -90,7 +88,7 @@ def strides (b a : ℕ) : (k : ℕ) → k ≤ b → k ≤ a → List (Layer b)
   | 0, _, _ => []
   | k+1, h, ha => ⟨⟨k,h⟩,a,ha⟩ :: strides b a k (by omega) (by omega)
 
-@[simp] theorem length_strides (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) :
+@[simp] theorem length_strides a k h ha :
     (strides b a k h ha).length = k := by
   induction k <;> simp [strides, *]
 
@@ -98,20 +96,19 @@ def phases (b : ℕ) : (a : ℕ) → a ≤ b → List (Layer b)
   | 0, _ => []
   | a+1, h => phases b a (by omega) ++ strides b (a+1) (a+1) h le_rfl
 
-theorem length_phases (a : ℕ) (h : a ≤ b) : (phases b a h).length ≤ a ^ 2 := by
+theorem length_phases a h : (phases b a h).length ≤ a ^ 2 := by
   induction a with
-  | zero => simp [phases]
-  | succ a ih => grind [phases, List.length_append, length_strides]
+  | zero
+  | succ => grind [phases, List.length_append, length_strides]
 
 def act (x : ℕ → α) (l : Layer b) (i : ℕ) : α :=
   if l.minSel i then min (x i) (x (partner l.j i)) else max (x i) (x (partner l.j i))
 def layers (b : ℕ) : List (Layer b) := phases b b le_rfl
-theorem length_layers (b : ℕ) : (layers b).length ≤ b ^ 2 := length_phases _ _
 
 
 /-- The product of comparators acts as a permutation on each input. -/
-private theorem permute (l : Layer b) (x : Wires b α) :
-    (List.ofFn (advance x l)).Perm (List.ofFn x) := by
+private theorem permute l (x : Wires b α) :
+    (List.ofFn <| advance x l).Perm <| List.ofFn x := by
   let p := xorBit l.j
   have pinv (i) : p (p i) = i := Fin.ext (partner_partner _ _)
   have flip (i) : l.minSel (p i) = ! l.minSel i := by
@@ -120,19 +117,16 @@ private theorem permute (l : Layer b) (x : Wires b α) :
   let f i := if advance x l i = x i then i else p i
   have pair (i) (hi : advance x l i ≠ x i) :
       advance x l i = x (p i) ∧ advance x l (p i) ≠ x (p i) := by
-    change (if l.minSel i then min (x i) (x (p i)) else max (x i) (x (p i))) ≠ _ at hi
+    change (if l.minSel i then min (x i) (x (p i)) else max _ (x (p i))) ≠ _ at hi
     simp only [advance, show xorBit l.j = p by rfl, pinv, flip]
     rcases le_total (x i) (x (p i)) with h|h <;> cases he : l.minSel i <;>
       simp_all <;> exact Ne.symm hi
-  have hf : Function.Involutive f := by
-    intro i
-    grind
+  have hf : Function.Involutive f := fun i => by grind
   have he : advance x l = x ∘ hf.toPerm := by
     funext i
     change _ = x (f i)
     grind
-  rw [he]
-  exact hf.toPerm.ofFn_comp_perm x
+  simpa only [he] using hf.toPerm.ofFn_comp_perm x
 
 def sort (x : Wires b α) := (layers b).foldl advance x
 theorem sort_perm (x : Wires b α) : (List.ofFn (sort x)).Perm (List.ofFn x) := by
@@ -160,7 +154,6 @@ private theorem opposite_residues (x : ℕ) {n : ℕ} (hn : 0 < n) :
   have hr : r < 2 * n := Nat.mod_lt _ (by omega)
   have hsmall : r % n = x % n := Nat.mod_mod_of_dvd _ ⟨2, Nat.mul_comm ..⟩
   have hopp : (r + n) % (2 * n) = (x + n) % (2 * n) := Nat.mod_add_mod ..
-  change (r = _ ∧ _) ∨ (r = _ ∧ _)
   rw [← hsmall, ← hopp]
   by_cases h : r < n
   · left
@@ -179,33 +172,30 @@ private theorem width_succ (b : ℕ) : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow
 
 private def ordered (b : ℕ) (up : Bool) (k i : ℕ) : Bool :=
   if up then decide (2 ^ b - k ≤ i) else decide (i < k)
-private theorem min_bool (x y : Bool) : min x y = (x && y) := by cases x <;> cases y <;> rfl
-private theorem max_bool (x y : Bool) : max x y = (x || y) := by cases x <;> cases y <;> rfl
+private theorem min_bool x y : min x y = (x && y) := rfl
+private theorem max_bool x y : max x y = (x || y) := rfl
 
 
-private theorem split_pulse (b s k i : ℕ) :
+private theorem split_pulse b s k i :
     let x := pulse (2 ^ (b+1)) s k i
-    let y := pulse (2 ^ (b+1)) s k (i+2^b)
-    min x y = pulse (2^b) s (k-2^b) i ∧ max x y = pulse (2^b) s (min k (2^b)) i := by
-  simp only [min_bool, max_bool, pulse, width_succ, ← Bool.decide_and,
+    let y := pulse (2 ^ (b+1)) s k <| i+2^b
+    min x y = pulse (2^b) s (k-2^b) i ∧ max x y = pulse (2^b) s (min k <| 2^b) i := by
+  simp [min_bool, max_bool, pulse, width_succ, ← Bool.decide_and,
     ← Bool.decide_or, decide_eq_decide, show i + 2^b + s = i + s + 2^b by omega]
-  have hlt := Nat.mod_lt (i + s) (Nat.two_pow_pos b)
-  rcases opposite_residues (i + s) (Nat.two_pow_pos b) with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩ <;>
-    rw [h₁, h₂] <;> omega
+  rcases opposite_residues (i + s) <| Nat.two_pow_pos b <;> omega
 
 private theorem leftBase (k site : ℕ) : (2 * site) * 2 ^ k = site * 2 ^ (k + 1) := by grind
-private theorem rightBase (k site : ℕ) : (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
+private theorem rightBase k site : (2 * site + 1) * 2 ^ k = site * 2 ^ (k + 1) + 2 ^ k := by
   rw [Nat.add_mul, Nat.one_mul, leftBase]
 
 /-- Sort a cyclic run of ones directly with the descending XOR strides. -/
-private theorem strides_fold (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) (site : ℕ) (x : ℕ → Bool)
-    (up : Bool) (s t : ℕ) (ht : t ≤ 2^k) (hd : ∀ i < 2^k, (site * 2^k + i).testBit a = !up)
+private theorem strides_fold a k h ha site x
+    up s t (ht : t ≤ 2^k) (hd : ∀ i < 2^k, (site * 2^k + i).testBit a = !up)
     (hx : ∀ i < 2^k, x (site * 2^k + i) = pulse (2^k) s t i) :
     ∀ i < 2^k, (strides b a k h ha).foldl act x (site * 2^k + i) = ordered k up t i := by
   induction k generalizing site x t with
   | zero =>
     intro i hi
-    have : i = 0 := by simpa using hi
     rw [strides, List.foldl_nil, hx i hi]
     cases up <;> simp [ordered, pulse] <;> omega
   | succ k ih =>
@@ -216,7 +206,8 @@ private theorem strides_fold (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) (site : �
     have bit (i : ℕ) (hi : i < 2^(k+1)) : (site * 2^(k+1) + i).testBit k = i.testBit k := by
       rw [Nat.mul_comm site, Nat.testBit_two_pow_mul_add _ hi, ite_eq_left (Nat.lt_succ_self _)]
     have hL := ih (by omega) (by omega) (2*site) (act x l) (if up then small else large)
-      (by unfold small large; split <;> omega) (by intro i hi; rw [leftBase]; apply hd; omega) (by
+      (by split <;> omega) (fun i hi => by
+        rw [leftBase]; apply hd; omega) (by
         intro i hi
         have hp : i < 2^(k+1) := by omega
         simp only [act, l, Layer.minSel, leftBase]
@@ -224,8 +215,9 @@ private theorem strides_fold (a k : ℕ) (h : k ≤ b) (ha : k ≤ a) (site : �
           Nat.testBit_lt_two_pow hi, hx i hp, hx _ (by omega)]
         cases up <;> simp [small, large, (split_pulse k s t i).1, (split_pulse k s t i).2])
     have hR := ih (by omega) (by omega) (2*site+1) (act x l) (if up then large else small)
-      (by unfold small large; split <;> omega)
-      (by intro i hi; rw [rightBase, Nat.add_assoc]; apply hd; omega) (by
+      (by split <;> omega)
+      (fun i hi => by
+        rw [rightBase, Nat.add_assoc]; apply hd; omega) (by
         intro i hi
         have hp : i + 2^k < 2^(k+1) := by omega
         simp only [act, l, Layer.minSel, rightBase]
@@ -255,25 +247,21 @@ private theorem phases_fold (a : ℕ) (h : a ≤ b) (site : ℕ) (x : ℕ → Bo
   | succ a ih =>
     obtain ⟨k,hk,hL⟩ := ih (by omega) (2*site)
     obtain ⟨t,ht,hR⟩ := ih (by omega) (2*site+1)
-    have hw := width_succ a
     have hkt : k + t ≤ 2^(a+1) := by omega
     rw [phases, List.foldl_append]
     refine ⟨k+t,hkt,strides_fold _ _ _ _ _ _ _ (2^a+k) _ hkt ?_ ?_⟩
-    · intro i hi
-      simp [Nat.testBit_eq_decide_div_mod_eq, Nat.mul_comm site,
+    · exact fun i hi => by simp [Nat.testBit_eq_decide_div_mod_eq, Nat.mul_comm site,
         Nat.mul_add_div (Nat.two_pow_pos _),
         Nat.div_eq_of_lt hi, ← decide_not]
     · intro i hi
-      conv => rhs; unfold pulse; rw [hw]
+      conv => rhs; unfold pulse; rw [(width_succ a)]
       by_cases h : i < 2^a
-      · rw [← leftBase, hL i h]
-        simp [ordered]
+      · simp [← leftBase, hL i h, ordered]
         by_cases e : i + (2^a+k) < 2*2^a
         · rw [Nat.mod_eq_of_lt e]; omega
         · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-      · rw [show site * 2^(a+1) + i = (2*site+1)*2^a + (i-2^a) by rw [rightBase]; omega,
-            hR (i-2^a) (by omega)]
-        simp [ordered]
+      · simp [show site * 2^(a+1) + i = (2*site+1)*2^a + (i-2^a) by simp_all [rightBase],
+            hR (i-2^a) (by omega), ordered]
         rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
         omega
 
@@ -289,16 +277,15 @@ private theorem map_layers (cut : α → Bool) (hc : Monotone cut) (ls : List (L
     simp only [advance, act, apply_ite cut, hc.map_min, hc.map_max, h]
     rfl
 
-theorem sort_monotone (x : Wires b α) : Monotone (sort x) := by
-  intro i j hij
+theorem sort_monotone (x : Wires b α) : Monotone (sort x) := fun i j hij => by
   let cut := fun a : α ↦ decide (sort x i ≤ a)
   have hc : Monotone cut := fun _ _ h => Bool.le_iff_imp.mpr (by
-    unfold cut; simp only [decide_eq_true_eq]; exact (·.trans h))
+    unfold cut; simpa only [decide_eq_true_eq] using (·.trans h))
   let y (n : ℕ) := if hn : n < 2 ^ b then cut (x ⟨n,hn⟩) else false
-  have hmap := map_layers cut hc (layers b) x y (by intro k; simp [y, k.isLt])
+  have hmap := map_layers cut hc (layers b) x y (fun k => by simp [y, k.isLt])
   obtain ⟨k, _, hbits⟩ := phases_fold b (le_refl _) 0 y
-  have hm (t : Fin (2^b)) : cut (sort x t) = decide (2 ^ b - k ≤ t.val) := by
-    exact (hmap t).trans (by simpa [layers, ordered] using hbits _ t.isLt)
+  have hm (t : Fin (2^b)) : cut (sort x t) = decide (2 ^ b - k ≤ t.val) := (hmap t).trans
+      (by simpa [layers, ordered] using hbits _ t.isLt)
   grind
 
 def logbook (x : Wires b α) (i : Fin ((layers b).length + 1)) : Wires b α :=

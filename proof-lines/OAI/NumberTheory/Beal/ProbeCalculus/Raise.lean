@@ -7,16 +7,15 @@ open Cone
 variable {ι : Type} {u : Ultrafilter ι} {L : Series u} {X : ι → Type}
 variable [∀ i, Finite (X i)] [∀ i, Nonempty (X i)] {A : ∀ i, Env (X i)} {t : ℝ}
 theorem raise_bot (ht : 0 ≤ t) : (⊥ : Read L A).raise t = tap (up t) (fun _ => id) := by
-  refine Read.ext fun W x ha => ?_
-  rw [World.sees_raise ht, World.sees_bot, World.assigns_shift_iff ha,
-    neg_neg, World.sees_tap, and_iff_right ha]
-  rfl
+  exact Read.ext fun W x ha => (by simp
+      [World.sees_raise ht, World.sees_bot, World.assigns_shift_iff ha,
+    neg_neg, World.sees_tap, and_iff_right ha])
 
-theorem raise_sup (R S : Read L A) (ht : 0 ≤ t) : (R ⊔ S).raise t = R.raise t ⊔ S.raise t := by
-  refine Read.ext fun W x _ => ?_
-  rw [World.sees_raise ht, World.sees_sup, World.sees_sup, World.sees_raise ht, World.sees_raise ht]
+theorem raise_sup (R S : Read L A) (ht : 0 ≤ t) : (R ⊔ S).raise t = R.raise t ⊔ S.raise t :=
+    Read.ext fun W x _ => by rw [World.sees_raise ht, World.sees_sup, World.sees_sup,
+    World.sees_raise ht, World.sees_raise ht]
 
-theorem raise_tap {Y : ι → Type} (a : Plane) (f : ∀ i, X i → Y i) (ht : 0 ≤ t) :
+theorem raise_tap {Y : ι → Type} a (f : ∀ i, X i → Y i) (ht : 0 ≤ t) :
     (tap a f : Read L A).raise t = raise ⊥ t ⊔ tap (a+up t) f := by
   refine Read.ext fun W x ha => ?_
   rw [World.sees_raise ht, World.sees_tap, World.shift_at, World.sees_sup, World.sees_raise ht,

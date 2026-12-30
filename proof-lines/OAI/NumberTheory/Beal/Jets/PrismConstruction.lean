@@ -3,28 +3,33 @@ public import OAI.NumberTheory.Beal.Jets.PrismLift
 import OAI.NumberTheory.Beal.Jets.FontaineWitt
 import OAI.NumberTheory.Beal.Jets.FontaineDual
 import OAI.NumberTheory.Beal.Jets.StageRings
+open scoped Classical
 noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open NumberField
 namespace Fontaine
-variable {p : Nat.Primes} (F : Fontaine p)
-variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
+variable {p : Nat.Primes} (F : Fontaine p) {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
 def eta (s : ℕ) : Branch p K → F.R K := (F.factor K s).choose
 
 variable (K) in
 lemma xi_eq (s) : F.xi K s = ∏ σ, F.eta s σ := (F.factor K s).choose_spec.1
-lemma eta_dvd (s) (σ : Branch p K) : F.eta s σ ∣ F.xi K s := by
+lemma eta_dvd s σ : F.eta s σ ∣ F.xi K s := by
   simp_all [F.xi_eq, Finset.dvd_prod_of_mem]
 
-lemma ev_eta (s) (σ : Branch p K) : F.ev s σ (F.eta s σ) = 0 := (F.factor K s).choose_spec.2 σ
-lemma kernel (s) (σ : Branch p K) (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x := by
-  classical
+section
+variable (s) (σ : Branch p K)
+lemma ev_eta : F.ev s σ (F.eta s σ) = 0 := (F.factor K s).choose_spec.2 σ
+lemma kernel (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x := by
   constructor
   · intro hx
     let c := ∏ τ ∈ Finset.univ.erase σ, F.eta s τ
     have hc : F.xi K s = F.eta s σ * c := by
       simpa only [F.xi_eq] using (Finset.mul_prod_erase _ _ (Finset.mem_univ σ)).symm
-    have reg := F.xi_regular K s
+    have reg : F.xi K s ∈ nonZeroDivisors _ := by
+      rw [mem_nonZeroDivisors_iff_left, xi, incl]
+      intro x hx
+      rw [← Algebra.smul_def, smul_eq_zero] at hx
+      exact hx.resolve_left (F.ξ_ne _)
     rw [hc, mul_mem_nonZeroDivisors] at reg
     have h (τ) : F.ev s τ (x*c) = 0 := by
       rw [map_mul, mul_eq_zero]
@@ -32,17 +37,18 @@ lemma kernel (s) (σ : Branch p K) (x) : F.ev s σ x = 0 ↔ F.eta s σ ∣ x :=
       · exact Or.inl (by rwa [h])
       right
       unfold c
-      rw [map_prod]
-      exact Finset.prod_eq_zero (Finset.mem_erase.mpr ⟨h, Finset.mem_univ _⟩) (F.ev_eta ..)
+      simpa only [map_prod] using Finset.prod_eq_zero
+          (Finset.mem_erase.mpr ⟨h, Finset.mem_univ _⟩) (F.ev_eta ..)
     obtain ⟨y,hy⟩ := F.xi_dvd s _ h
     exact ⟨y, (mul_cancel_right_mem_nonZeroDivisors reg.2).mp (by rw [hy, hc, mul_right_comm])⟩
   · rintro ⟨_,rfl⟩
     rw [map_mul, F.ev_eta, zero_mul]
 
-lemma test_dvd (s) (σ : Branch p K) (x) : F.eta s σ ∣ F.test s σ x :=
+lemma test_dvd (x) : F.eta s σ ∣ F.test s σ x :=
   (F.kernel ..).mp (F.ev_test_self ..)
-lemma ev_eta_ne {s t} {σ τ : Branch p K} (hne : (s,σ) ≠ (t,τ)) : F.ev s σ (F.eta t τ) ≠ 0 := by
-  intro h
+end
+lemma ev_eta_ne {s t} {σ τ : Branch p K} (hne : (s,σ) ≠ (t,τ)) : F.ev s σ (F.eta t τ) ≠ 0 :=
+    fun h => by
   have vanish {x} (hx : F.eta t τ ∣ x) : F.ev s σ x = 0 := by
     obtain ⟨_,rfl⟩ := hx
     rw [map_mul, h, zero_mul]
@@ -58,11 +64,10 @@ lemma contact_unram (hd : ‖(discr K : ℂ_[p])‖ = 1)
     (s) {σ τ : Branch p K} (hne : σ ≠ τ) : ‖F.ev s σ (F.eta s τ)‖ = 1 := by
   refine (F.norm_ev_le ..).eq_or_lt.resolve_right (fun h => ?_)
   refine hne (unram_ext hd (fun x => ?_))
-  rw [← F.ev_test s]
-  exact lt_of_le_of_lt (F.norm_ev_le_of_dvd _ _ (F.test_dvd ..)) h
+  simpa only [← F.ev_test s] using lt_of_le_of_lt (F.norm_ev_le_of_dvd _ _ (F.test_dvd ..)) h
 
-lemma contact_frob (hd : ‖(discr K : ℂ_[p])‖ = 1) (s) (σ τ : Branch p K) (hm : Match σ τ) :
-    ‖F.ev (s+1) τ (F.eta s σ)‖ = ‖(p.val : ℂ_[p])‖ := by
+lemma contact_frob (hd : ‖(discr K : ℂ_[p])‖ = 1) s (σ τ : Branch p K) (hm : Match σ τ) :
+    ‖F.ev (s+1) τ <| F.eta s σ‖ = ‖(p.val : ℂ_[p])‖ := by
   refine le_antisymm ?_ ?_
   · have := F.kernel_prod_bound (F.ev_eta s σ)
     rwa [Finset.prod_eq_single_of_mem τ (Finset.mem_univ _) ?_] at this
@@ -82,8 +87,7 @@ lemma contact_discr [LinearOrder (Branch p K)] (s) :
   let T (σ : Branch p K) := Finset.univ.filter (· < σ)
   let x σ := ∏ τ ∈ T σ, F.eta s τ
   let M := Matrix.of fun σ τ => F.ev s σ (x τ)
-  have ht : M.BlockTriangular OrderDual.toDual := by
-    intro σ τ h
+  have ht : M.BlockTriangular OrderDual.toDual := fun σ τ h => by
     change F.ev s σ (∏ υ ∈ T τ, F.eta s υ) = 0
     rw [map_prod]
     exact Finset.prod_eq_zero (Finset.mem_filter.mpr ⟨Finset.mem_univ σ,h⟩) (F.ev_eta ..)
@@ -112,13 +116,12 @@ def dualEv (s : ℕ) (σ : Branch p K) : F.R K →+* DualNumber ℂ_[p] :=
 
 section
 omit [NumberField K] [IsGalois ℚ K]
-lemma dualEv_incl (s) (σ : Branch p K) (x) :
+lemma dualEv_incl s σ x :
     F.dualEv s σ (F.incl K x) = F.dual (F.frob s x) := Over.pair_l ..
-lemma dualEv_const (s) (σ : Branch p K) (x) :
+lemma dualEv_const s σ x :
     F.dualEv s σ (F.const K x) = ⟨σ x, 0⟩ := Over.pair_r ..
 lemma fst_dualEv (s) (σ : Branch p K) (x) : fst (F.dualEv s σ x) = F.ev s σ x := by
-  let r := (fstHom ℂ_[p] ℂ_[p] ℂ_[p]).toRingHom
-  have : r.comp (F.dualEv s σ) = F.ev s σ := by
+  have : ((fstHom ℂ_[p] ℂ_[p] ℂ_[p]).toRingHom).comp (F.dualEv s σ) = F.ev s σ := by
     apply F.pair_ext <;> intro y
     · rw [RingHom.comp_apply, dualEv_incl, ev_incl]
       exact F.fst_dual _
@@ -138,12 +141,11 @@ lemma dualEv_teich (s) (σ : Branch p K) {x} (hx : ‖x‖ ≤ 1) :
 end
 
 lemma dualSq (s) (σ : Branch p K) (x) (h : F.dualEv s σ x = 0) : F.eta s σ ^ 2 ∣ x := by
-  obtain ⟨y,rfl⟩ := (F.kernel s σ x).mp (by rw [← fst_dualEv, h]; rfl)
+  obtain ⟨y,rfl⟩ := (F.kernel s σ x).mp (by simp [← fst_dualEv, h])
   obtain ⟨z,hz⟩ := F.eta_dvd s σ
   have : snd (F.dualEv s σ (F.xi K s * y)) = 0 := by simp [hz, mul_right_comm, map_mul, h, zero_mul]
   rw [map_mul, DualNumber.snd_mul, dualEv_xi, fst_dualEv] at this
-  rw [sq]
-  exact mul_dvd_mul_left _ ((F.kernel s σ y).mp (by simpa using this))
+  simpa [sq] using mul_dvd_mul_left _ ((F.kernel s σ y).mp (by simpa using this))
 
 /-! ## Prism -/
 
@@ -159,7 +161,6 @@ def prism : Prism p K where
     rintro _ ⟨y,hy,rfl⟩ hn i
     simpa [ev_incl] using F.atShift_T_ne _ hy (fun h => hn (by rw [h, map_zero]))
   teich_consistent := by
-    rintro _ ⟨y,hy,rfl⟩ s n σ τ
     simp_all [ev_incl, F.atShift_add_T]
   teich := F.teich K
   isTeich_teich s x := ⟨_, F.br_mem s x, rfl⟩
@@ -193,7 +194,7 @@ lemma lifts : (F.prism K).Lifts where
     refine ⟨z,(Over.pair_l ..).trans (congrArg f hz), fun σ => (F.ev_incl ..).trans ?_⟩
     rw [F.atShift_T _ hy, hθ, pow_zero, pow_one]
   hom_ext hp f g ho ht := by
-    have h := F.hom_ext hp (f.comp (F.incl K)) (g.comp (F.incl K)) (fun x hx =>
+    have h := F.hom_ext hp (f.comp (F.incl K)) (g.comp _) (fun x hx =>
       ht _ ⟨x,hx,rfl⟩)
     exact F.pair_ext (RingHom.congr_fun h) ho
 end Fontaine

@@ -7,22 +7,19 @@ namespace OAI.NumberTheory.Beal.NeutralSubstitution
 section
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone WindowPrice
 /-- A family of signal pairs with depths, for neutral substitution. -/
-structure Signals (K : Type) [Field K] [NumberField K] {X : Type} (A : Env X) (J : Type) where
+structure Signals K [Field K] [NumberField K] {X : Type} (A : Env X) (J : Type) where
   cut : Cut
   y : J → X → Fin 2 → 𝓞 K
   typed : ∀ j, A.Typed cut.I (y j)
   t : J → ℝ
 
 namespace Signals
-variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
-  {J : Type} (Y : Signals K A J) (s : Spectral.Input K)
+variable {K : Type} [Field K] [NumberField K] {X : Type}
+variable {A : Env X} {J : Type} (Y : Signals K A J) (s : Spectral.Input K)
 
 def Large : Prop := (∀ j, s.band.width ≤ Y.t j) ∧ (∀ j v, (s.flag v).w / 2 ≤ Y.t j)
-@[simps] def arg (j : J) (i : Fin 2) : Tap K A where
-  cut := Y.cut
-  x a := Y.y j a i
-  typed := (Y.typed j).post (fun v => v i)
-  m := 0
+@[simps] def arg (j : J) (i : Fin 2) : Tap K A := ⟨Y.cut, fun a => Y.y j a i, (Y.typed j).post
+    (fun v => v i), 0⟩
 
 @[simps] def flagArg (F : Spectral.Flag) (j : J) (i : Fin 2) : Tap K A where
   cut := Y.cut
@@ -46,14 +43,13 @@ end
 section
 open NumberField OAI.NumberTheory.Transcendence.Arith Cone WindowPrice ProbeCalculus Filter
 variable {K : Type} [Field K] [NumberField K]
-def Supply (s : Spectral.Input K) {X J : Type} [Finite X] [Nonempty X] [Fintype J]
+def Supply (s : Spectral.Input K) {X J} [Finite X] [Nonempty X] [Fintype J]
     {A : Env X} (Y : Signals K A J) (T : Test K A) {κ : ℝ} (hk : 0 < κ)
-    (δ : ℝ) (v : FinPlace K) : Prop :=
-  ∀ (a : ℝ), 0 < a → a ≤ 1 →
-  ∀ (L : ScaledModel v κ) (W : World L.series) (x : W.Val (fun _ => X)),
-    W.Sees (((T + Y.taps 0).scale a).read L) x →
+    (δ : ℝ) (v : FinPlace K) := ∀ a, 0 < a → a ≤ 1 →
+  ∀ (L : ScaledModel v κ) W x,
+    W.Sees (T + Y.taps 0 |>.scale a |>.read L) x →
     ∀ j τ, L.Feeds W Y.cut ⟨τ, s.band.scale κ hk⟩ (a * (Y.t j + δ))
-      (fun i w => ∑ k, s.L (s.slot τ) k * Y.y j (x i w) k)
+      fun i w => ∑ k, s.L (s.slot τ) k * Y.y j (x i w) k
 
 /-- The product-formula inequality in which the exact taps on `Y` can
 be replaced locally by `flagTaps`, and at cold by discounted exact taps.
@@ -86,32 +82,17 @@ lemma cooling_pos (hδ : 0 < δ) : 0 < cooling I δ p :=
 
 lemma cooling_budget (hδ : 0 < δ) (hp : p ∈ denominators I D) {u : ℝ} (hu : u ∈ D) :
     2 * log p.val / u ≤ cooling I δ p * δ := by
-  have hlo := I.pos
-  have hpp := prime_pos p
+  rcases I.pos, prime_pos p with ⟨hlo, hpp⟩
   calc
     _ ≤ 2 * log p.val / (p.val * I.lo) :=
       div_le_div_of_nonneg_left (mul_nonneg zero_le_two (prime_log_pos p).le)
         (by positivity) ((mem_denominators.mp hp).1.trans hu.1)
-    _ = _ := by unfold cooling; field_simp
+    _ = _ := by grind [cooling]
 
-private lemma cooling_sum_band (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0 < δ) :
-    ∃ C > (0 : ℝ), ∃ B : ℝ, ∀ D : Band, B ≤ D.lo →
-      ∀ V : Finset (FinPlace K),
-        ∑ v ∈ V, v.place.weight *
-          (if v.resPrime ∈ denominators I D then cooling I δ v.resPrime else 0) ≤ C := by
-  obtain ⟨C, hC, B, h⟩ := denominators_sum_bound hpnt I
-  have ha : 0 < 2 / (I.lo * δ) := div_pos zero_lt_two (mul_pos I.pos hδ)
-  refine ⟨_, mul_pos ha hC, B, fun D hD V => ?_⟩
-  refine ((finitePart_mean V _).le (primePart_mean K (denominators I D) (cooling I δ)) ?_).trans ?_
-  · rintro (v | v)
-    · exact le_rfl
-    · grind [finitePart, primePart, le_rfl, cooling_pos]
-  · unfold cooling
-    simpa only [← Finset.mul_sum] using mul_le_mul_of_nonneg_left (h D hD) ha.le
 
 /-- Cooling plan for a family of auxiliary bands, with cost bound `M`.
 -/
-structure Plan (I : Band) (δ : ℝ) (G : FinPlace K → Prop) {m : ℕ} (D : Fin m → Band) (M : ℝ) where
+structure Plan I (δ : ℝ) (G : FinPlace K → Prop) {m : ℕ} (D : Fin m → Band) (M : ℝ) where
   scale : FinPlace K → ℝ
   range (v) : scale v ∈ Set.Icc (0 : ℝ) 1
   hits (v i) : v.resPrime ∈ denominators I (D i) → G v ∧ scale v = cooling I δ v.resPrime
@@ -121,10 +102,22 @@ lemma cooling_plan (hpnt : PrimeEstimate.Result) (I : Band) (hδ : 0 < δ)
     {G : FinPlace K → Prop} (hG : ∀ᶠ v in cofinite, G v) :
     ∃ C > (0 : ℝ), ∃ B : ℝ, ∀ (m : ℕ) (D : Fin m → Band), (∀ i, B ≤ (D i).lo) →
       Nonempty (Plan I δ G D (m * C)) := by
-  obtain ⟨C, hC, B, hB⟩ := cooling_sum_band (K := K) hpnt I hδ
+  obtain ⟨C, hC, B, hB⟩ : ∃ C > (0 : ℝ), ∃ B : ℝ, ∀ D : Band, B ≤ D.lo →
+    ∀ V : Finset (FinPlace K),
+      ∑ v ∈ V, v.place.weight *
+        (if v.resPrime ∈ denominators I D then cooling I δ v.resPrime else 0) ≤ C
+  obtain ⟨C, hC, B, h⟩ := denominators_sum_bound hpnt I
+  have ha : 0 < 2 / (I.lo * δ) := div_pos zero_lt_two (mul_pos I.pos hδ)
+  refine ⟨_, mul_pos ha hC, B, fun D hD V => ?_⟩
+  refine ((finitePart_mean V _).le (primePart_mean K (denominators I D) (cooling I δ)) ?_).trans ?_
+  · rintro (v | v)
+    · exact le_rfl
+    · grind [finitePart, primePart, le_rfl, cooling_pos]
+  · unfold cooling
+    simpa only [← Finset.mul_sum] using mul_le_mul_of_nonneg_left (h D hD) ha.le
   obtain ⟨A, hA⟩ := denominators_eventually I hG
   obtain ⟨pmin, hpmin⟩ := eventually_atTop.mp
-    ((isLittleO_log_id_atTop.tendsto_div_nhds_zero.const_mul (2 / (I.lo * δ))).eventually_le_const
+    ((isLittleO_log_id_atTop.tendsto_div_nhds_zero.const_mul _).eventually_le_const
       (show 2 / (I.lo * δ) * 0 < 1 by simp))
   obtain ⟨R, hR⟩ := denominators_large I pmin
   refine ⟨C, hC, max B (max A R), fun m D hD => ?_⟩
@@ -182,46 +175,44 @@ def rowWin (j : J) (σ : Gal(K/ℚ)) (χ : Row K) (τ : ℝ) (hτ : 0 ≤ τ) : 
   tau := τ
   nonneg := hτ
 
-lemma rowWin_value (j : J) (σ : Gal(K/ℚ)) (χ : Row K) (τ : ℝ) (hτ : 0 ≤ τ) (a : X) :
-    ((Y.rowWin j σ χ τ hτ).x a : K) / (Y.rowWin j σ χ τ hτ).d =
-      ∑ i, χ i * (σ • Y.y j a i : 𝓞 K) := by
+lemma rowWin_value j σ χ τ hτ a :
+    (Y.rowWin j σ χ τ hτ).x a / (Y.rowWin j σ χ τ hτ).d =
+      ∑ i, χ i * (σ • Y.y j a i : ) := by
   rw [div_eq_iff, mul_comm, Finset.mul_sum]
-  · simp [rowWin, Cleared.eqn, mul_assoc]
-  · exact_mod_cast (Y.rowWin j σ χ τ hτ).ne
+  simp [rowWin, Cleared.eqn, mul_assoc]
+  exact_mod_cast Y.rowWin j σ χ τ hτ |>.ne
 
 lemma rowWin_rms [Finite X] [Nonempty X] [Finite J] :
-    ∃ C : ℝ, ∀ (j : J) (σ : Gal(K/ℚ)) (χ : Row K) (τ : ℝ) (hτ : 0 ≤ τ),
-      (∀ (v : InfinitePlace K) (i : Fin 2), v (χ i) ≤ exp (-τ)) →
+    ∃ C, ∀ j σ χ τ hτ,
+      (∀ (v : InfinitePlace K) i, v (χ i) ≤ exp (-τ)) →
       (Y.rowWin j σ χ τ hτ).rms ≤ C := by
-  let f (p : J × X × Gal(K/ℚ) × (K →+* ℂ)) : ℝ :=
-    ∑ i, ‖p.2.2.2 ((p.2.2.1 • Y.y p.1 p.2.1 i : 𝓞 K) : K)‖
+  let f (p : J × X × Gal(K/ℚ) × (K →+* ℂ)) :=
+    ∑ i, ‖p.2.2.2 <| p.2.2.1 • Y.y p.1 p.2.1 i‖
   obtain ⟨C, hC⟩ := (Set.finite_range f).bddAbove
-  refine ⟨(3 + C^2) / 2, fun j σ χ τ hτ hχ => ?_⟩
-  unfold Win.rms
+  use (3 + C^2) / 2
+  intro j σ χ τ hτ hχ
   let := Fintype.ofFinite X
   apply div_le_div_of_nonneg_right _ zero_le_two
   refine le_trans (log_le_self ?_) ?_
-  · exact add_nonneg (by split <;> norm_num) (mul_nonneg (exp_pos _).le
-      (Finset.expect_nonneg fun _ _ => Finset.expect_nonneg fun _ _ => sq_nonneg _))
-  apply add_le_add (by split <;> norm_num)
+  positivity
+  apply add_le_add <| by grind
   change exp (2*τ) * _ ≤ C^2
-  iterate 2
+  iterate
     rw [Finset.mul_expect]
     refine Finset.expect_le Finset.univ_nonempty fun _ _ => ?_
   rename_i v _ a _
   rw [two_mul, exp_add, ← sq, ← mul_pow]
-  apply pow_le_pow_left₀ (by positivity)
-  rw [← le_inv_mul_iff₀ (exp_pos τ), ← exp_neg, rowWin_value, map_sum]
-  refine (norm_sum_le _ _).trans (le_trans ?_
-    (mul_le_mul_of_nonneg_left (hC (Set.mem_range_self (j, a, σ, v))) (exp_pos _).le))
-  unfold f
+  apply pow_le_pow_left₀ <| by positivity
+  rw [← le_inv_mul_iff₀ <| exp_pos τ, ← exp_neg, rowWin_value, map_sum]
+  refine (norm_sum_le ..).trans <| le_trans ?_
+    <| mul_le_mul_of_nonneg_left (hC <| Set.mem_range_self (j, a, σ, v)) <| by positivity
   rw [Finset.mul_sum]
-  refine Finset.sum_le_sum fun i _ => ?_
-  rw [map_mul, norm_mul]
-  exact mul_le_mul_of_nonneg_right (hχ (.mk v) i) (norm_nonneg _)
+  exact Finset.sum_le_sum fun i _ => by
+    simpa [map_mul, norm_mul] using mul_le_mul_of_nonneg_right (hχ (.mk v) i) <| norm_nonneg _
 
-variable {s : Input K} {φ : FinPlace K → Gal(K/ℚ)} {S : Finset (FinPlace K)}
-  {d : ℝ} {p : Nat.Primes} {m : ℕ} (a : Aux s φ S d p m) (hd : 0 ≤ d) {κ : ℝ}
+variable {s : Input K}
+variable {φ : FinPlace K → Gal(K/ℚ)} {S : Finset (FinPlace K)} {d : ℝ} {p : Nat.Primes}
+variable {m : ℕ} (a : Aux s φ S d p m) (hd : 0 ≤ d) {κ : ℝ}
 
 def auxWin (hd : 0 ≤ d) (i : Fin m) (k : Fin 2) (j : J) (σ : Gal(K/ℚ)) : Win K A :=
   Y.rowWin j σ (a.χ i k) ((a.D i).hi * d) (mul_nonneg (a.D i).hi_pos.le hd)
@@ -251,8 +242,8 @@ lemma star_fee [Finite X] [Nonempty X] (hκ : 0 < κ) (z : ℝ) {ε : ℝ} (hε 
   let M := Y.cut.I.mass * |WindowPrice.psi z + C|
   have ht : Tendsto (fun B =>
       ∑ _i : Fin m, ∑ _k : Fin 2, ∑ _j : J, ∑ _σ : Gal(K/ℚ), M / B) atTop (𝓝 0) := by
-    simp only [Finset.sum_const, nsmul_eq_mul, ← mul_div_assoc]
-    exact tendsto_const_nhds.div_atTop tendsto_id
+    simpa [Finset.sum_const, nsmul_eq_mul, ← mul_div_assoc] using tendsto_const_nhds.div_atTop
+        tendsto_id
   obtain ⟨B, hB, hB'⟩ := ((eventually_gt_atTop 0).and (ht.eventually_le_const hε)).exists
   refine ⟨B, fun a ha hz => ?_⟩
   apply le_trans _ hB'
@@ -283,34 +274,10 @@ end
 
 open Cone Spectral WindowPrice
 open scoped Topology
-variable {X : Type} [Finite X] [Nonempty X] {A : Env X}
-  {J : Type} [Fintype J] (Y : Signals K A J)
-  (s : Input K) (φ : FinPlace K → Gal(K/ℚ)) (S : Finset (FinPlace K))
+variable {X : Type} [Finite X]
+variable [Nonempty X] {A : Env X} {J : Type} [Fintype J] (Y : Signals K A J)
+variable (s : Input K) (φ : FinPlace K → Gal(K/ℚ)) (S : Finset (FinPlace K))
 
-/-- The choice of a family of bands can accommodate a number of
-requirements simultaneously. -/
-lemma selection (hpnt : PrimeEstimate.Result) (hS : ∀ v ∉ S, (s.flag v).w = 0)
-    {κ δ : ℝ} (hκ : 0 < κ) (hδ : 0 < δ) {G : FinPlace K → Prop} (hG : ∀ᶠ v in cofinite, G v) :
-    ∀ᶠ d in 𝓝[<] s.band.width,
-      ∃ hd : 0 ≤ d, ∃ C > (0 : ℝ), ∀ ε : ℝ, 0 < ε → ∀ R : ℝ,
-        ∃ p : Nat.Primes, R ≤ log p.val ∧
-          ∃ (m : ℕ) (a : Aux s φ S d p m),
-            κ * (Y.star a hd hκ).fee ≤ ε ∧
-              Nonempty (Plan s.band δ G a.D (C * log p.val)) := by
-  obtain ⟨c, hc, B, hB⟩ := cooling_plan hpnt s.band hδ hG
-  filter_upwards [auxiliary s φ S hpnt hS,
-    mem_nhdsWithin_of_mem_nhds (lt_mem_nhds s.band.width_pos)] with d h hd'
-  have hd := (show 0 < d from hd').le
-  obtain ⟨z, C, hC, h⟩ := h
-  refine ⟨hd, c * C, mul_pos hc hC, fun ε hε R => ?_⟩
-  obtain ⟨p, hp, m, hm, ha⟩ := h R
-  obtain ⟨B', hB'⟩ := Y.star_fee s φ S p m hd hκ z hε
-  obtain ⟨a, hlo, hz⟩ := ha (max B B')
-  obtain ⟨P⟩ := hB m a.D (fun i => (le_max_left ..).trans (hlo i))
-  refine ⟨p, hp, m, a, hB' a (fun i => (le_max_right ..).trans (hlo i)) hz,
-    ⟨{ P with cost := fun V => (P.cost V).trans ?_ }⟩⟩
-  rw [mul_comm _ c, mul_assoc]
-  exact mul_le_mul_of_nonneg_left hm hc.le
 
 section
 variable {ι : Type} (n : ι → ℝ)
@@ -325,13 +292,13 @@ lemma charge_pos (hn : ∀ v, 0 ≤ n v) (S H : Finset ι) {C : ℝ} (hC : 0 ≤
 thermal cost; unadorned letters refer to the auxiliary test; `0` suffix
 to the neutral taps; `cdisc` to discounted taps; `wf` to flagged taps.
 Cooling scales `r` may be zero off the denominators. -/
-lemma balance (hn : ∀ v, 0 ≤ n v) {S H V : Finset ι}
-    (hSH : Disjoint S H) (hSV : S ⊆ V) (hHV : H ⊆ V) {c c0 cdisc fee C L ε : ℝ} {w wf w0 r : ι → ℝ}
+lemma balance (hn : ∀ v, 0 ≤ n v) {S H V}
+    (hSH : Disjoint S H) (hSV : S ⊆ V) (hHV : H ⊆ V) {c c0 cdisc fee C L ε} {w wf w0 r : ι → ℝ}
     (hε : 0 < ε) (hL : 1 ≤ L) (hgap : (c0 - c) * L ≤ ε)
     (hpf : ∑ v ∈ V, n v * (c - w v) ≤ cdisc - c + fee + ε) (hS : ∀ v ∈ S, w v ≤ wf v)
-    (hH : ∀ v ∈ H, w v ≤ w0 v) (hr : ∀ v, 0 ≤ r v) (hC : ∀ W : Finset ι, ∑ v ∈ W, n v * r v ≤ C * L)
+    (hH : ∀ v ∈ H, w v ≤ w0 v) (hr : ∀ v, 0 ≤ r v) (hC : ∀ W, ∑ v ∈ W, n v * r v ≤ C * L)
     (hout : ∀ v ∉ S, v ∉ H → w v ≤ r v * c0 + (1 - r v) * c) :
-    (∑ v ∈ S, n v * (c0 - wf v)) + (∑ v ∈ H, n v * (c0 - w0 v)) ≤
+    ∑ v ∈ S, n v * (c0 - wf v) + ∑ v ∈ H, n v * (c0 - w0 v) ≤
       cdisc - c0 + fee + ε * charge n S H C := by
   have hδ := (le_div_iff₀ (zero_lt_one.trans_le hL)).mpr hgap
   have hδ' := hδ.trans (div_le_self hε.le hL)
@@ -347,13 +314,11 @@ lemma balance (hn : ∀ v, 0 ≤ n v) {S H V : Finset ι}
       rw [← Finset.sum_neg_distrib, Finset.sum_mul]
       refine Finset.sum_le_sum fun v hv => ?_
       have hout' := hout v (by grind) (by grind)
-      unfold g
-      rw [← mul_neg, mul_assoc]
+      simp only [g, ← mul_neg, mul_assoc]
       exact mul_le_mul_of_nonneg_left (by
         linarith [mul_le_mul_of_nonneg_left hδ (hr v)]) (hn _)
     _ ≤ C * L * (ε / L) := mul_le_mul_of_nonneg_right (hC W) (by positivity)
     _ = C * ε := by field_simp
-  change ∑ v ∈ V, g v ≤ _ at hpf
   rw [← Finset.sum_sdiff (Finset.union_subset hSV hHV), Finset.sum_union hSH] at hpf
   unfold charge
   linarith [inside S wf hS, inside H w0 hH]

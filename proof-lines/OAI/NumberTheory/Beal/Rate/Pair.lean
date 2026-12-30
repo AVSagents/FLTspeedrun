@@ -45,44 +45,54 @@ variable (s : Rate)
 theorem any (x) : Fits s x .any := ⟨trivial, trivial⟩
 theorem zero : Fits s 0 .zero := ⟨(neg_zero (G := ℝ)).le, le_rfl⟩
 theorem rung (i) : Fits s (L s i) (.rung i) := ⟨le_rfl, le_rfl⟩
-theorem one : Fits s 1 .one := by rw [← L_zero s]; exact rung ..
+theorem one : Fits s 1 .one := L_zero s ▸ rung ..
 theorem nn (x) (h : 0 ≤ x) : Fits s x .nn := ⟨neg_nonpos.mpr h, trivial⟩
 
 variable {s}
 theorem inter {x a b} (ha : Fits s x a) (hb : Fits s x b) : Fits s x (a.inter b) :=
   ⟨ha.1.min_same hb.1, ha.2.min_same hb.2⟩
-theorem above {x y a} (hx : Fits s x a) (h : x ≤ y) : Fits s y a.above :=
-  ⟨hx.1.mono (neg_le_neg h), trivial⟩
-theorem below {x y a} (hy : Fits s y a) (h : x ≤ y) : Fits s x a.below := ⟨trivial, hy.2.mono h⟩
-theorem le {x y a b} (hx : Fits s x a) (hy : Fits s y b) (h : a.le b) : x ≤ y := hx.2.nonpos hy.1 h
-theorem lt {x y a b} (hx : Fits s x a) (hy : Fits s y b) (h : a.lt b) : x < y :=
-  sub_neg.mp ((hx.2.add hy.1).negative h)
+theorem above {x y a} : Fits s x a → x ≤ y → Fits s y a.above :=
+  fun hx h => ⟨hx.1.mono (neg_le_neg h), trivial⟩
+theorem below {x y a} : Fits s y a → x ≤ y → Fits s x a.below := fun hy h => ⟨trivial, hy.2.mono h⟩
+section
+variable {x y a b}
+theorem le : Fits s x a → Fits s y b → a.le b → x ≤ y := fun hx hy => hx.2.nonpos hy.1
+theorem lt : Fits s x a → Fits s y b → a.lt b → x < y :=
+  fun hx hy h => sub_neg.mp ((hx.2.add hy.1).negative h)
+end
 theorem neg {x a} (hx : Fits s x a) : Fits s (-x) a.neg := ⟨by rw [neg_neg]; exact hx.2, hx.1⟩
-theorem add {x y a b} (hx : Fits s x a) (hy : Fits s y b) : Fits s (x+y) (a.add b) :=
+section
+variable {x y a b} (hx : Fits s x a)
+include hx
+theorem add (hy : Fits s y b) : Fits s (x+y) (a.add b) :=
   ⟨by rw [neg_add]; exact hx.1.add hy.1, hx.2.add hy.2⟩
-theorem sub {x y a b} (hx : Fits s x a) (hy : Fits s y b) : Fits s (x-y) (a.sub b) := hx.add hy.neg
-theorem mul {x y a b} (hx : Fits s x a) (hy : Fits s y b) : Fits s (x*y) (a.mul b) :=
+theorem sub (hy : Fits s y b) : Fits s (x-y) (a.sub b) := hx.add hy.neg
+theorem mul (hy : Fits s y b) : Fits s (x*y) (a.mul b) :=
   ⟨by rw [← mul_neg]; exact U.mul_B hx.1 hx.2 hy.neg.1 hy.neg.2,
    U.mul_B hx.1 hx.2 hy.1 hy.2⟩
+end
 
 theorem inv {x a} (hx : Fits s x a) : Fits s x⁻¹ a.inv :=
   ⟨by rw [← inv_neg]; exact U.inv_B hx.neg.1 hx.neg.2,
    U.inv_B hx.1 hx.2⟩
 
-theorem div {x y a b} (hx : Fits s x a) (hy : Fits s y b) : Fits s (x/y) (a.div b) := hx.mul hy.inv
-theorem max {x y a b} (hx : Fits s x a) (hy : Fits s y b) : Fits s (max x y) (a.max b) := by
+section
+variable {x y a b} (hx : Fits s x a)
+include hx
+theorem div (hy : Fits s y b) : Fits s (x/y) (a.div b) := hx.mul hy.inv
+theorem max (hy : Fits s y b) : Fits s (max x y) (a.max b) := by
   refine ⟨(hx.1.mono (neg_le_neg (le_max_left x y))).min_same
     (hy.1.mono (neg_le_neg (le_max_right ..))), ?_⟩
   rcases max_choice x y with h|h
   · rw [h]; exact hx.2.max_left
   · rw [h]; exact hy.2.max_right
+end
 
 theorem abs {x a} (hx : Fits s x a) : Fits s |x| a.abs :=
   (hx.max hx.neg).inter (nn _ _ (abs_nonneg x))
 theorem sq {x a} (hx : Fits s x a) : Fits s (x^2) a.sq :=
-  inter (by rw [pow_two]; exact hx.mul hx) (nn _ _ (sq_nonneg x))
-theorem abs_back {x a} (hx : Fits s |x| a) : Fits s x ⟨a.u, a.u⟩ :=
-  ⟨hx.2.mono (neg_le_abs _), hx.2.mono (le_abs_self _)⟩
+  inter (by simpa only [pow_two] using hx.mul hx) (nn _ _ (sq_nonneg x))
+
 end Fits
 
 namespace Box
@@ -104,12 +114,10 @@ theorem lit (s : Rate) (n : ℕ) : Fits s n (Box.lit n) := by
   split_ifs with h₀ h₁ h <;> simp
     [Fits, Box.zero, Box.one, Box.rung, Box.tiny, U.B, L_zero] <;> try grind
   have hn : (n : ℝ) ≤ 10^30 := by exact_mod_cast (show n ≤ 10^30 from h)
-  have := hn.trans (L_one_big s)
-  grind
+  grind [L_one_big]
 
 theorem home (s : Rate) (k : ℤ) : Fits s (s.r k) (.home k) := by
-  rw [L_rate s k]
-  exact rung ..
+  exact L_rate s k ▸ rung ..
 
 theorem viaN {s t : Rate} {k : ℕ} {a} (h : Fits s (t.r k) a) : Fits s (t.n k) a := by
   rwa [Rate.cast_n]

@@ -18,7 +18,7 @@ variable {η R : ℝ}
 private lemma interval (he : 0 < η) (hs : η ≤ 1/10)
     (hR : R = (1+η)*(η^2/100)) (hR' : R ≤ η/24)
     (c : ℝ) (hc : |c| ≤ η/8) : ∃ I : Sector, c-R < I.lo ∧ I.hi < c+R ∧ I.mass = η^2/100 := by
-  have hR0 : 0 < R := by rw [hR]; positivity
+  have hR0 : 0 < R := hR ▸ by positivity
   let f (r : ℝ) := (sin (c+r) - sin (c-r))/2
   have low : f 0 < η^2/100 := by simp [f]; positivity
   have high : η^2/100 < f R := by
@@ -26,7 +26,6 @@ private lemma interval (he : 0 < η) (hs : η ≤ 1/10)
     obtain ⟨u, ⟨hl,hu⟩, hm⟩ := I.mass_mvt
     have hm' : f R = I.mass := (Sector.mass_eq I).symm
     rw [hm',hm,lt_div_iff₀ (by positivity)]
-    simp only [I] at hl hu ⊢
     have u2 : u^2 ≤ η^2/36 := by nlinarith [abs_le.mp hc]
     have h : Real.sqrt (1+u^2) ≤ 1+η/36 := (Real.sqrt_le_iff).mpr
       ⟨by positivity, by nlinarith⟩
@@ -60,9 +59,9 @@ theorem exists_angle (he : 0 < η) (he' : η ≤ 1/10) : ∃ g : Angle, g.η = �
   have hR0 : 0 < R := by rw [hReq]; positivity
   have hR' : R ≤ η^2/50 := by nlinarith
   have hR : R ≤ η/24 := by linarith [mul_le_mul_of_nonneg_left he' he.le]
-  obtain ⟨l, l₁, l₂, lm⟩ := interval he he' hReq hR (-η/8) (by rw [abs_le]; grind)
-  obtain ⟨r, r₁, r₂, rm⟩ := interval he he' hReq hR (η/8) (by rw [abs_le]; constructor <;> linarith)
-  obtain ⟨m, m₁, m₂, mm⟩ := interval he he' hReq hR 0 (by rw [abs_zero]; positivity)
+  obtain ⟨l, l₁, l₂, lm⟩ := interval he he' hReq hR (-η/8) (by grind)
+  obtain ⟨r, r₁, r₂, rm⟩ := interval he he' hReq hR (η/8) (by grind [abs_le])
+  obtain ⟨m, m₁, m₂, mm⟩ := interval he he' hReq hR 0 (by grind [abs_zero])
   exact ⟨{
     η := η
     pos := he
@@ -75,24 +74,23 @@ theorem exists_angle (he : 0 < η) (he' : η ≤ 1/10) : ∃ g : Angle, g.η = �
     mid := m
     wide := ⟨-R,R,by linarith⟩
 
-    left_le := by simp only [Sector.le_iff]; constructor <;> linarith
-    right_le := by simp only [Sector.le_iff]; constructor <;> linarith
-    mid_le_wide := by simp only [Sector.le_iff]; constructor <;> linarith
-    wide_le := by simp only [Sector.le_iff]; constructor <;> linarith
+    left_le := by grind [Sector.le_iff]
+    right_le := by grind [Sector.le_iff]
+    mid_le_wide := by grind [Sector.le_iff]
+    wide_le := by grind [Sector.le_iff]
     all_lo := le_rfl
     all_hi := le_rfl
-    left_lt_wide := by dsimp; linarith
-    wide_lt_right := by dsimp; linarith
+    left_lt_wide := by linarith
+    wide_lt_right := by linarith
     mass_left := lm
     mass_right := rm
     mass_mid := mm
     mass_wide_le := by
-      rw [Sector.mass_eq, ← hReq]
-      simp only [neg_sq, neg_div]
+      simp only [Sector.mass_eq, ← hReq, neg_sq, neg_div]
       have : R / Real.sqrt (1 + R^2) ≤ R := div_le_self hR0.le (Real.one_le_sqrt.mpr (by nlinarith))
       linarith
-    mean_lo := by dsimp; linarith
-    mean_hi := by dsimp; linarith
+    mean_lo := by linarith
+    mean_hi := by linarith
     radii_wide := fun hx hy hz =>
       share he hR hR' (l₁.le.trans hx.1) (hx.2.trans l₂.le)
         (r₁.le.trans hy.1) (hy.2.trans r₂.le) hz.1 hz.2

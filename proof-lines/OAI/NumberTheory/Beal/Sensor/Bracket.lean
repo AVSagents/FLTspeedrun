@@ -15,12 +15,12 @@ into the bracket estimate and analytic estimates on profiles as
 namespace OAI.NumberTheory.Beal.WindowPrice.Mux
 open Cone Sensor OAI.NumberTheory.Transcendence.Arith MeasureTheory Profile Asymptotic
 open scoped Classical
-variable {K : Type} [Field K] [NumberField K] {X : Type} {A : Env X}
-  {J D : Type} {N : ℕ}
+variable {K : Type}
+variable [Field K] [NumberField K] {X : Type} {A : Env X} {J D : Type} {N : ℕ}
 
 section
 variable [Fintype J] [Fintype D] [Finite X] [Nonempty X] (P : Mux K A J D N)
-def curve (h T : ℝ) (γ : Fin (N+1) → ℝ) (i : D) (a : P.Piece i) : Curve N where
+def curve (h T : ℝ) (γ : Fin (N+1) → ℝ) i (a : P.Piece i) : Curve N where
   H := height h T
   Q := P.floorScore h T i
   level j := P.level h T ⟨i,j,a⟩
@@ -39,16 +39,16 @@ def baseline (h T : ℝ) (L : ScaledModel v κ) (b : L.I → ℝ) : Asymptotic L
 
 /-- The amount subtracted from (baseline plus protocol price). Per
 sensor this is proportional to the slope plus a geometrically weighted average. -/
-def correction (v : FinPlace K) (κ : ℝ) (β : D → Fin (N+1) → ℝ) : ℝ :=
-  ∑ i, P.weight i * ((∑ j, prob (P.base i) j * β i j) + (P.win i).slope v κ)
+def correction (v : FinPlace K) (κ : ℝ) (β : D → Fin (N+1) → ℝ) :=
+  ∑ i, P.weight i * (∑ j, prob (P.base i) j * β i j + (P.win i).slope v κ)
 
 /-- Quote in a lab using a coefficient map and the seed zoom b. -/
-def bid {F : Type} [Field F] [CharZero F] [IsAlgClosed F]
+def bid {F} [Field F] [CharZero F] [IsAlgClosed F]
     (h : ℝ) (δ : D → ℝ) (β : D → Fin (N+1) → ℝ) (live : Bool)
     (e : K →+* F) (L : ScaledModel v κ) (a : Gauss.Arena F L.B)
-    (b : L.I → ℝ) (T : ℝ) : Asymptotic L.u :=
-  Asymptotic.mk L.u fun i => (P.rig e h T live (b i)).bid a (L.lab i).toPriceAt
-    (PowerPrice.wt (P.score h T δ β) (L.b i))
+    (b : L.I → ℝ) (T : ℝ) :=
+  Asymptotic.mk L.u fun i => (P.rig e h T live <| b i).bid a (L.lab i).toPriceAt
+    <| PowerPrice.wt (P.score h T δ β) <| L.b i
 end
 
 def core (P : Mux K A J D N) (i : D) : P.Piece i := ⟨_, (P.win i).cut.mem_parts⟩
@@ -71,7 +71,7 @@ def port (i : D) : Port N where
   slope j := P.coeffScore S.h T i j.castSucc + S.η i j
 
 abbrev curve (i : D) (a : P.Piece i) : Curve N := P.curve S.h T (S.γ i) i a
-def depth (lower : Bool) (i : D) (j : Fin N) := (S.port T i).depth (S.curve T i (P.core i)) lower j
+def depth lower i j := S.port T i |>.depth (S.curve T i <| P.core i) lower j
 
 /-- Bookkeeping conditions ensured by taking `T` sufficiently large. -/
 structure OK : Prop where
@@ -117,7 +117,7 @@ def protocol : ℝ := if R.live then P.cost L S.δ else 0
 /-- Like the baseline, but with actual rather than nominal residual. -/
 def backing : Asymptotic L.u :=
   Asymptotic.mk L.u fun k =>
-    P.baseCost S.h T (R.b k) S.γ (fun I => (L.lab k).μ I (L.b k))
+    P.baseCost S.h T (R.b k) S.γ ((L.lab k).μ · (L.b k))
 
 /-- Bracket the raw cost using slot errors. -/
 def Bracket : Prop :=

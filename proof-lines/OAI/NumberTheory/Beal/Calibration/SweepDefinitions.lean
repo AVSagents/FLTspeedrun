@@ -89,9 +89,9 @@ structure Valid (g : Rate) : Prop where
 end SweepData
 
 /-- Interface for the sweep upper bound at a fixed rate. -/
-def SweepUpper (K : Type) [Field K] [NumberField K] (g : Rate)
-    (cost : ∀ {X : Type} [Finite X] [Nonempty X] {e : Cone.Env X}, Test K e → ℝ) : Prop :=
-  ∀ {q : ℕ} {A J : Type} [Fintype A] [DecidableEq A] [Nonempty A] [Fintype J]
+def SweepUpper (K : Type) [Field K] [NumberField K] : Rate → (∀ {X : Type} [Finite X] [Nonempty X]
+    {e : Cone.Env X}, Test K e → ℝ) → Prop :=
+  fun g cost => ∀ {q : ℕ} {A J : Type} [Fintype A] [DecidableEq A] [Nonempty A] [Fintype J]
     (s : SweepData K q A J), s.Valid g →
       cost s.test / (q * s.P.angle.ω * Fintype.card A) ≤ s.pred + g.r 7500
 end OAI.NumberTheory.Beal.Calibration

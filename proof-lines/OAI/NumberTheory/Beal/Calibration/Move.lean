@@ -31,14 +31,14 @@ structure Vol (a : Act K m) (w : ℝ) where
       ≤ exp (2 * len σ i)
   total : ∀ σ, ∑ i, len σ i = ∑ j : Letter m, logScale w j
 
-def Vol.pred {a : Act K m} {w : ℝ} (v : a.Vol w) : ℝ := ∑ i, a.h i * ∑ σ, v.len σ i
-def idle : Act K m where
-  mat := 1
-  h _ := 0
+section
+variable {a : Act K m} (M : Matrix (Coord m) (Coord m) (𝓞 K))
+def Vol.pred {w : ℝ} (v : a.Vol w) : ℝ := ∑ i, a.h i * ∑ σ, v.len σ i
+def idle : Act K m := ⟨1, fun _ => 0⟩
 
-def xOnly (M : Matrix (Coord m) (Coord m) (𝓞 K)) (h : Coord m → ℝ) : Act K m where
-  mat := .fromBlocks M 0 0 1
-  h := Sum.elim h (fun _ => 0)
+def xOnly (h : Coord m → ℝ) : Act K m :=
+    ⟨.fromBlocks M 0 0 1, Sum.elim h (fun _ => 0)⟩
+end
 end Act
 
 open Spectral OAI.NumberTheory.Transcendence.Arith
@@ -57,7 +57,7 @@ def pureH (U t : ℝ) : Coord s.m → ℝ := Sum.elim (fun _ => U) (fun _ => t)
 def flagH (U t : ℝ) (v : FinPlace K) : Coord s.m → ℝ :=
   Sum.elim (fun _ => U) ![t + (s.flag v).w / 2, t - (s.flag v).w / 2]
 def Act.pure (U t : ℝ) : Act K s.m := .xOnly (cipher s) (pureH s U t)
-def Act.mix (U t : ℝ) (v : FinPlace K) : Act K s.m where
-  mat := .fromBlocks (cipherFlag s v) (cipherFlag s v) 0 1
-  h := Sum.elim (flagH s U t v) (fun _ => 0)
+def Act.mix (U t : ℝ) (v : FinPlace K) : Act K s.m := ⟨.fromBlocks (cipherFlag s v)
+    (cipherFlag s v) 0 1,
+  Sum.elim (flagH s U t v) (fun _ => 0)⟩
 end OAI.NumberTheory.Beal.Calibration

@@ -29,7 +29,6 @@ public theorem disk_free (hR : 0 < R) (hL : 0 < L)
     (hf : DifferentiableOn ℂ f (ball c R)) (hn : ∀ z ∈ ball c R, f z ≠ 0)
     (hb : ∀ z ∈ ball c R, ‖f z‖ ≤ Real.exp L * ‖f c‖) {z : ℂ} (hz : dist z c ≤ R/4) :
     ‖logDeriv f z‖ ≤ 16 * L / R := by
-  have hc : c ∈ ball c R := mem_ball_self hR
   have hd : DifferentiableOn ℂ (logDeriv f) (ball c R) := (hf.deriv isOpen_ball).div hf hn
   obtain ⟨g,hc0,hg⟩ := hd.isExactOn_ball.with_val_at c 0
   have hgd : DifferentiableOn ℂ g (ball c R) :=
@@ -37,13 +36,12 @@ public theorem disk_free (hR : 0 < R) (hL : 0 < L)
   have hlog : Set.EqOn (logDeriv f) (logDeriv (fun w => exp (g w))) (ball c R) := by
     intro w hw
     symm
-    rw [logDeriv_apply,(hg w hw).cexp.deriv]
-    exact mul_div_cancel_left₀ _ (exp_ne_zero _)
+    simpa only [logDeriv_apply,(hg w hw).cexp.deriv] using mul_div_cancel_left₀ _ (exp_ne_zero _)
   obtain ⟨a,ha,he⟩ := (logDeriv_eqOn_iff hf hgd.cexp isOpen_ball
     (convex_ball ..).isPreconnected (fun _ _ => exp_ne_zero _) hn).mp hlog
   have hre (w : ℂ) (hw : w ∈ ball c R) : (g w).re ≤ L := by
     have h := hb w hw
-    rw [he hw,he hc] at h
+    rw [he hw,he (mem_ball_self hR)] at h
     simp only [Pi.smul_apply, smul_eq_mul, hc0, exp_zero, mul_one, norm_mul, norm_exp] at h
     rw [mul_comm (Real.exp L)] at h
     exact Real.exp_le_exp.mp ((mul_le_mul_iff_right₀ (norm_pos_iff.mpr ha)).mp h)
@@ -107,9 +105,9 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
   have hsub : ball c (R/4) ⊆ ball c R := ball_subset_ball (by linarith)
   induction n generalizing f m with
   | zero =>
-    have hh := hb c (mem_ball_self hR)
     rw [pow_zero] at hn
-    exact (not_lt_of_ge hh (mul_lt_of_lt_one_left (norm_pos_iff.mpr hc) hn)).elim
+    exact (not_lt_of_ge (hb c (mem_ball_self hR)) (mul_lt_of_lt_one_left
+        (norm_pos_iff.mpr hc) hn)).elim
   | succ n ih =>
     have bonus (ρ : ℂ) (hr : ρ ∈ ball c (R/4)) (h0 : f ρ = 0) :
         (1 / (c-ρ)).re - 64 * L / R ≤ (logDeriv f c).re := by
@@ -139,6 +137,6 @@ public theorem disk_lower (hR : 0 < R) (hL : 0 < L)
       obtain ⟨ρ,hr,h0⟩ := hnz
       refine le_trans ?_ (bonus ρ hr h0)
       suffices 0 ≤ (1 / (c-ρ)).re by linarith
-      rw [one_div,inv_re,sub_re]
-      exact div_nonneg (sub_nonneg.mpr (hl ρ (hsub hr) h0)) (normSq_nonneg _)
+      simpa only [one_div,inv_re,sub_re] using div_nonneg (sub_nonneg.mpr (hl ρ (hsub hr) h0))
+          (normSq_nonneg _)
 end OAI.NumberTheory.Beal.PrimeEstimate

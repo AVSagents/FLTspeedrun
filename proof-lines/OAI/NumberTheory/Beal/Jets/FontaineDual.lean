@@ -13,56 +13,53 @@ open KaehlerDifferential TensorProduct
 -- Smoothness of K splits the conormal map, so the differential of the kernel
 -- generator survives in the fiber. Pair it with a functional taking value one.
 set_option maxHeartbeats 500000 in
-private lemma dual_surj [IsDomain S] (f : S →+* K) (u : S) (surj : Function.Surjective f)
-    (ker : ∀ x, f x = 0 ↔ u ∣ x) (hu : u ≠ 0) :
-    ∃ g : S →+* K[ε], (∀ x, fst (g x) = f x) ∧ snd (g u) = -1 := by
+private lemma dual_surj [IsDomain S] (f : S →+* K) u : Function.Surjective f → (∀ x, f x = 0
+    ↔ u ∣ x) →
+    u ≠ 0 → ∃ g : S →+* K[ε], (∀ x, fst (g x) = f x) ∧ snd (g u) = -1 := by
+  intro surj ker hu
   obtain ⟨s, hs⟩ := exists_isTranscendenceBasis ℚ K
   have := hs.isAlgebraic_field
-  have : Algebra.FormallySmooth ℚ K := .of_algebraicIndependent_of_isSeparable hs.1
-  have : Algebra.FormallySmooth ℤ ℚ := .of_isLocalization (nonZeroDivisors ℤ)
-  have : Algebra.FormallySmooth ℤ K := .comp ℤ ℚ K
+  have : Algebra.FormallySmooth .. := .of_algebraicIndependent_of_isSeparable hs.1
+  have : Algebra.FormallySmooth ℤ ℚ := .of_isLocalization <| nonZeroDivisors ℤ
+  have : Algebra.FormallySmooth .. := .comp ℤ ℚ K
   let := f.toAlgebra
-  let g := (IsScalarTower.toAlgHom ℤ S K).kerSquareLift
-  have nil : IsNilpotent (RingHom.ker g.toRingHom) :=
-    ⟨2, by unfold g; rw [AlgHom.ker_kerSquareLift, Ideal.cotangentIdeal_square]; rfl⟩
-  have sg : Function.Surjective g := Function.Surjective.of_comp
-    (g := Ideal.Quotient.mk _) (show Function.Surjective f from surj)
-  obtain ⟨L, hL⟩ := (retractionKerCotangentToTensorEquivSection (R := ℤ)
-    (show Function.Surjective (algebraMap S K) from surj)).symm
-    ⟨Algebra.FormallySmooth.liftOfSurjective (AlgHom.id ℤ K) g sg nil,
-      AlgHom.ext (Algebra.FormallySmooth.liftOfSurjective_apply (AlgHom.id ℤ K) g sg nil)⟩
-  let a : RingHom.ker (algebraMap S K) := ⟨u, (ker u).mpr dvd_rfl⟩
-  have ne : (1 : K) ⊗ₜ[S] D ℤ S u ≠ 0 := by
-    intro h
-    have hz := LinearMap.congr_fun hL ((RingHom.ker (algebraMap S K)).toCotangent a)
-    change L ((1 : K) ⊗ₜ[S] D ℤ S u) = _ at hz
+  let g := IsScalarTower.toAlgHom ℤ S K |>.kerSquareLift
+  obtain ⟨L, hL⟩ := (retractionKerCotangentToTensorEquivSection
+    <| surj).symm
+    ⟨_,
+      AlgHom.ext <| Algebra.FormallySmooth.liftOfSurjective_apply _ g (Function.Surjective.of_comp
+    (g := Ideal.Quotient.mk _) <| surj) (by
+    use 2
+    rw [AlgHom.ker_kerSquareLift, Ideal.cotangentIdeal_square]; rfl : IsNilpotent <| RingHom.ker
+      g.toRingHom)⟩
+  obtain ⟨φ, hφ⟩ := Module.Projective.exists_dual_eq_one K (fun h => by
+    have hz := LinearMap.congr_fun hL <| RingHom.ker _ |>.toCotangent ⟨u, ker u |>.mpr dvd_rfl⟩
+    change L (1 ⊗ₜ[S] D ℤ S u) = _ at hz
     rw [h, map_zero, LinearMap.id_apply, eq_comm, Ideal.toCotangent_eq_zero] at hz
-    have hk : RingHom.ker (algebraMap S K) = Ideal.span {u} :=
-      Ideal.ext fun x => (ker x).trans Ideal.mem_span_singleton.symm
     change u ∈ _ at hz
-    rw [hk, Ideal.span_singleton_pow, Ideal.mem_span_singleton] at hz
+    rw [(Ideal.ext fun x => ker x |>.trans Ideal.mem_span_singleton.symm : RingHom.ker (algebraMap
+      ..) = Ideal.span _), Ideal.span_singleton_pow, Ideal.mem_span_singleton] at hz
     obtain ⟨x, hx⟩ := hz
-    have : 1 = u * x := mul_left_cancel₀ hu (by rw [mul_one, ← mul_assoc, ← sq, ← hx])
-    simpa [(ker u).mpr dvd_rfl] using congrArg f this
-  obtain ⟨φ, hφ⟩ := Module.Projective.exists_dual_eq_one K ne
-  let d (x : S) := φ ((1 : K) ⊗ₜ[S] D ℤ S x)
-  refine ⟨{ toFun := fun x => (⟨f x, -d x⟩ : DualNumber K)
+    simpa [ker u |>.mpr dvd_rfl] using congrArg f (mul_left_cancel₀ hu <| by rw [mul_one, ←
+      mul_assoc, ← sq, ← hx] : 1 = u * x) : (1 : K) ⊗ₜ[S] D ℤ S u ≠ 0)
+  let d x := φ <| 1 ⊗ₜ[S] D ℤ S x
+  refine ⟨{ toFun := (⟨_, -d ·⟩)
             map_zero' := ?_
             map_one' := ?_
             map_add' := ?_
-            map_mul' := ?_ }, fun _ => rfl, congrArg Neg.neg hφ⟩
+            map_mul' := ?_}, fun _ => rfl, congrArg Neg.neg hφ⟩
   all_goals
     intros
-    apply TrivSqZeroExt.ext <;> simp [d, Derivation.leibniz, tmul_add,
+    simp [d, Derivation.leibniz, tmul_add,
       Algebra.smul_def, RingHom.algebraMap_toAlgebra, add_comm] <;> try rfl
   rename_i x y
-  rw [← mul_neg, mul_comm (f y), ← neg_mul]
+  rw [← mul_neg, mul_comm <| f y, ← neg_mul]
   rfl
 end
 
 variable {p : Nat.Primes} (F : Fontaine p)
 lemma exists_dual :
-    ∃ g : F.A →+* DualNumber ℂ_[p], (∀ x, fst (g x) = F.θ x) ∧ snd (g F.param) = -1 := by
+    ∃ g : F.A →+* DualNumber _, (∀ x, fst (g x) = F.θ x) ∧ snd (g F.param) = -1 := by
   let P := RingHom.ker F.θ
   have : P.IsPrime := RingHom.ker_isPrime _
   let L := Localization.AtPrime P
@@ -75,8 +72,8 @@ lemma exists_dual :
     by_cases hx : ‖x‖ ≤ 1
     · exact ⟨(F.bracket x,1), by simp [F.bracket_spec hx]⟩
     have hn : x ≠ 0 := by rintro rfl; simp at hx
-    have he : F.θ (F.bracket x⁻¹) = x⁻¹ :=
-      F.bracket_spec (by rw [norm_inv]; exact inv_le_one_of_one_le₀ (not_le.mp hx).le)
+    have he : F.θ _ = x⁻¹ :=
+      F.bracket_spec (by simpa only [norm_inv] using inv_le_one_of_one_le₀ (not_le.mp hx).le)
     have : F.θ (F.bracket x⁻¹) ≠ 0 := he.symm ▸ inv_ne_zero hn
     exact ⟨(1, ⟨F.bracket x⁻¹, this⟩), by simp [he,hn]⟩
   have hk x : f x = 0 ↔ i F.param ∣ x := by
@@ -90,8 +87,8 @@ lemma exists_dual :
       simp
     rw [← RingHom.mem_ker, ← IsLocalization.map_under P.primeCompl L (RingHom.ker f), h,
       Ideal.map_span, Set.image_singleton, Ideal.mem_span_singleton]
-  have hinj : Function.Injective i := IsLocalization.injective _ P.primeCompl_le_nonZeroDivisors
-  obtain ⟨g,hg,hgu⟩ := dual_surj f _ surj hk ((map_ne_zero_iff _ hinj).mpr F.param_ne)
+  obtain ⟨g,hg,hgu⟩ := dual_surj f _ surj hk ((map_ne_zero_iff _
+      (IsLocalization.injective _ P.primeCompl_le_nonZeroDivisors)).mpr F.param_ne)
   exact ⟨g.comp i, fun x => (hg (i x)).trans (hf x), hgu⟩
 
 def dual := F.exists_dual.choose
@@ -101,23 +98,20 @@ def dual := F.exists_dual.choose
 /-- Teichmüller fractions, as a subset of the dual numbers. -/
 def Fraction (x : DualNumber ℂ_[p]) : Prop :=
   ∃ a ∈ F.T, ∃ b ∈ F.T, F.θ b ≠ 0 ∧ x * F.dual b = F.dual a
-lemma frac_mul {x y} (hx : F.Fraction x) (hy : F.Fraction y) : F.Fraction (x*y) := by
-  obtain ⟨a,ha,b,hb,b0,he⟩ := hx
-  obtain ⟨c,hc,d,hd,d0,he'⟩ := hy
-  exact ⟨_, mul_mem ha hc, _, mul_mem hb hd, by rw [map_mul]; exact mul_ne_zero b0 d0,
+lemma frac_mul {x y} : F.Fraction x → F.Fraction y → F.Fraction (x*y) := by
+  rintro ⟨a,ha,b,hb,b0,he⟩ ⟨c,hc,d,hd,d0,he'⟩
+  exact ⟨_, mul_mem ha hc, _, mul_mem hb hd, by simp_all,
     by rw [map_mul, mul_mul_mul_comm, he, he', map_mul]⟩
 
 lemma frac_range {x} (hx : F.Fraction x) (h : ‖fst x‖ ≤ 1) : x ∈ F.dual.range := by
   obtain ⟨a,ha,b,hb,b0,he⟩ := hx
-  have hn : ‖F.θ a‖ ≤ ‖F.θ b‖ := by
-    rw [← F.fst_dual a, ← he, fst_mul, F.fst_dual, norm_mul]
-    exact mul_le_of_le_one_left (norm_nonneg _) h
-  obtain ⟨c,rfl⟩ := F.T_dvd hb ha hn
+  obtain ⟨c,rfl⟩ := F.T_dvd hb ha (by
+    simpa only [← F.fst_dual a, ← he, fst_mul, F.fst_dual, norm_mul] using mul_le_of_le_one_left
+        (norm_nonneg _) h)
   have hu : IsUnit (F.dual b) := by rwa [isUnit_iff_isUnit_fst, F.fst_dual, isUnit_iff_ne_zero]
   exact ⟨c, hu.mul_left_cancel (by rw [← map_mul, ← he, mul_comm])⟩
 
-def jet (x : ℂ_[p]) : DualNumber ℂ_[p] :=
-  if ‖x‖ ≤ 1 then F.dual (F.bracket x) else (F.dual (F.bracket x⁻¹))⁻¹
+def jet (x : ℂ_[p]) := if ‖x‖ ≤ 1 then F.dual <| F.bracket x else (F.dual <| F.bracket x⁻¹)⁻¹
 lemma jet_spec x : fst (F.jet x) = x ∧ F.Fraction (F.jet x) := by
   unfold jet
   split
@@ -126,12 +120,12 @@ lemma jet_spec x : fst (F.jet x) = x ∧ F.Fraction (F.jet x) := by
     exact ⟨rfl, _, F.bracket_mem x, _, F.T.one_mem, by simp, by simp⟩
   next h =>
     have hn : x ≠ 0 := by rintro rfl; simp at h
-    have hs : F.θ (F.bracket x⁻¹) = x⁻¹ :=
-      F.bracket_spec (by rw [norm_inv]; exact inv_le_one_of_one_le₀ (not_le.mp h).le)
+    have hs : F.θ _ = x⁻¹ :=
+      F.bracket_spec (by simpa only [norm_inv] using inv_le_one_of_one_le₀ (not_le.mp h).le)
     rw [fst_inv, F.fst_dual, hs, inv_inv]
-    have hne : F.θ (F.bracket x⁻¹) ≠ 0 := by rw [hs]; exact inv_ne_zero hn
-    refine ⟨rfl, _, F.T.one_mem, _, F.bracket_mem _, hne, ?_⟩
-    simp_all [map_one, F.fst_dual, TrivSqZeroExt.inv_mul_cancel]
+    have hne : F.θ (F.bracket x⁻¹) ≠ 0 := by simpa [hs] using inv_ne_zero hn
+    exact ⟨rfl, _, F.T.one_mem, _, F.bracket_mem _, hne, by simp_all
+        [map_one, F.fst_dual, TrivSqZeroExt.inv_mul_cancel]⟩
 
 @[simp] lemma fst_jet x : fst (F.jet x) = x := (F.jet_spec x).1
 def D (x : ℂ_[p]) := snd (F.jet x)
@@ -146,14 +140,14 @@ lemma range_bound {x} (hx : x ∈ F.dual.range) (h0 : fst x = 0) : ‖snd x‖ �
 lemma scale_mem (z : ℂ_[p]) {x} (hx : F.Fraction x) (h : ‖fst x‖ ≤ ‖z‖) :
     F.jet z⁻¹ * x ∈ F.dual.range := by
   refine F.frac_range (F.frac_mul (F.jet_spec _).2 hx) ?_
-  rw [fst_mul, F.fst_jet, norm_mul, norm_inv, ← div_eq_inv_mul]
-  exact div_le_one_of_le₀ h (norm_nonneg _)
+  simpa [fst_mul, F.fst_jet, norm_mul, norm_inv, ← div_eq_inv_mul] using div_le_one_of_le₀ h
+      (norm_nonneg _)
 
-lemma scale_bound {x} {z : ℂ_[p]} (hz : z ≠ 0) (h0 : fst x = 0)
-    (hr : F.jet z⁻¹ * x ∈ F.dual.range) : ‖snd x‖ ≤ ‖z‖ := by
-  have := F.range_bound hr (by rw [fst_mul, h0, mul_zero])
+lemma scale_bound {x z} : z ≠ 0 → fst x = 0 → F.jet z⁻¹ * x ∈ F.dual.range → ‖snd x‖ ≤ ‖z‖ := by
+  intro hz h0 hr
+  have := F.range_bound hr <| by rw [fst_mul, h0, mul_zero]
   rwa [DualNumber.snd_mul, F.fst_jet, h0, mul_zero, add_zero, norm_mul, norm_inv,
-    ← div_eq_inv_mul, div_le_one (norm_pos_iff.mpr hz)] at this
+    ← div_eq_inv_mul, div_le_one <| norm_pos_iff.mpr hz] at this
 
 lemma D_add x y : ‖F.D (x+y) - F.D x - F.D y‖ ≤ max ‖x‖ ‖y‖ := by
   by_cases hx : x = 0

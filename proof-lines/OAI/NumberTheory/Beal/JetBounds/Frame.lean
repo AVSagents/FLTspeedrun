@@ -65,18 +65,19 @@ structure Coeff (u : Ultrafilter ι) (R : Type) (X : ι → Type)
   mul (a b) : ∀ᶠ i in u, rep (a*b) i = rep a i * rep b i
 
 variable {u : Ultrafilter ι}
+variable {R : Type} {X : ι → Type} [CommRing R] [∀ i, CommRing (X i)] in
 /-- Multiplier action. -/
-def Coeff.act {R : Type} {X : ι → Type} [CommRing R] [∀ i, CommRing (X i)]
+def Coeff.act
     (C : Coeff u R X) (a : R) (i) : X i →+ X i := .mulLeft (C.rep a i)
 
 /-- Interpolation property, tested on readings in atomic alphabets. -/
-def Curved {b : Budget p} {L : Series u} {I : Sector} {X : ι → Type}
-    [∀ i, Finite (X i)] [∀ i, AddCommGroup (X i)] (P : Strip b → BProbe L I X) : Prop :=
+def Curved {b : Budget p} {L : Series u} {I X}
+    [∀ i, Finite <| X i] [∀ i, AddCommGroup <| X i] (P : Strip b → BProbe L I X) :=
   ∀ {t f g h}, Strip.Chord t f g h →
-    ∀ {Y : ι → Type} [∀ i, Finite (Y i)] [∀ i, Nonempty (Y i)]
-      (x : ∀ i, Y i → X i),
-      Read.Interp t ((P f).raw.read x : Read L (fun i => Env.atom I (Y i)))
-        ((P g).raw.read x) ((P h).raw.read x)
+    ∀ {Y : ι → Type} [∀ i, Finite <| Y i] [∀ i, Nonempty <| Y i]
+      x,
+      Read.Interp t (P f |>.raw.read x : Read L (Env.atom I <| Y ·))
+        (P g |>.raw.read x) <| P h |>.raw.read x
 
 variable {K : Type} [Field K] [NumberField K]
 /-- A frame: finite ring sequence with a literal map (global integers),
@@ -117,7 +118,7 @@ structure Frame (L : Series u) (P : Prism p K) (b : Budget p) where
   ghost (s : Slot p K) (I : Sector) (g : Strip b) : BProbe L I X
   ghost_le {s : Slot p K} (hs : s.1 ≤ b.shifts) I g :
     ghost s I g ≤ F I g
-  ghost_killed {s : Slot p K} (hs : s.1 ≤ b.shifts) I g :
+  ghost_killed {s} (hs : s.1 ≤ b.shifts) I g :
     (ghost s I g).pull (C.act (P.eta s)) = ⊥
   sup_ghost {s : Slot p K} (hs : s.1 ≤ b.shifts) I {f g h} :
     (∀ r, 0 < r → h r = max (f r) (g r)) →

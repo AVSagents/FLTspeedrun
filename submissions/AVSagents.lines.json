@@ -1,0 +1,5 @@
+{
+  "submitter": "AVSagents",
+  "models": ["GPT-6.3 Astra"],
+  "summary": "Replace the separate small-exponent sieves by one valuation argument on the three gaps x+y, z-x and z-y, and shorten earlier Lines and source-token proofs by sharing hypotheses, folding single-use lemmas into callers and simplifying subproofs."
+}

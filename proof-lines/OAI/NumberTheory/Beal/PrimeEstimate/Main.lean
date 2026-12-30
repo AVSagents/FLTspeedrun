@@ -49,8 +49,8 @@ lemma cum {x : ℝ} (hx : 0 ≤ x) : ∑ p ∈ primes x, wt p = x + 1 + e x + �
   have eq (t) (ht : t ∈ Ioc 0 x) : th t * exp (-t) = ∑ p ∈ primes x, f p t := by
     have he : primes t = (primes x).filter (fun p => lp p ≤ t) := by
       ext p
-      rw [Finset.mem_filter, mem_primes, mem_primes]
-      exact ⟨fun h => ⟨h.trans ht.2, h⟩, And.right⟩
+      simpa only [Finset.mem_filter, mem_primes, mem_primes] using ⟨fun h => ⟨h.trans ht.2, h⟩,
+          And.right⟩
     rw [th, he, Finset.sum_mul, Finset.sum_filter]
     rfl
   have int (p : P) (_ : p ∈ primes x) : IntegrableOn (f p) (Ioc 0 x) :=
@@ -69,8 +69,7 @@ lemma cum {x : ℝ} (hx : 0 ≤ x) : ∑ p ∈ primes x, wt p = x + 1 + e x + �
       intervalIntegral.integral_comp_neg, integral_exp, exp_neg (lp p), lp, exp_log (pp p)]
     unfold wt lp
     ring
-  unfold e
-  rw [intervalIntegral.integral_sub (f := fun t => th t * exp (-t))
+  simp only [e, intervalIntegral.integral_sub (f := fun t => th t * exp (-t))
     (th_mono.intervalIntegrable.mul_continuousOn continuous_id'.neg.rexp.continuousOn)
     intervalIntegrable_const, he, intervalIntegral.integral_const]
   ring
@@ -93,9 +92,8 @@ lemma majorant :
   have hmain : |e t| ≤ δ d t / exp (d * √t) := by
     rw [← mul_le_mul_iff_left₀ (exp_pos t), δ, ← exp_sub, ← exp_add,
       show -d * √t - d * √t + t = t - c * √t by dsimp [d]; ring]
-    rw [← abs_of_pos (exp_pos t), ← abs_mul, e, sub_mul, one_mul, mul_assoc, ← exp_add,
+    rwa [← abs_of_pos (exp_pos t), ← abs_mul, e, sub_mul, one_mul, mul_assoc, ← exp_add,
       neg_add_cancel, exp_zero, mul_one]
-    exact he
   have hm : |e t| ≤ major d t := hmain.trans (by
     rw [major, div_eq_mul_one_div]
     refine mul_le_mul_of_nonneg_left ?_ (exp_pos _).le
@@ -108,7 +106,7 @@ lemma majorant :
   linarith
 
 def interval (x y : ℝ) := primes y \ primes x
-lemma interval_mem {x y : ℝ} {p : P} : p ∈ interval x y ↔ lp p ≤ y ∧ x < lp p := by
+lemma interval_mem {x y p} : p ∈ interval x y ↔ lp p ≤ y ∧ x < lp p := by
   rw [interval,Finset.mem_sdiff,mem_primes,mem_primes,not_le]
   rfl
 
@@ -129,15 +127,15 @@ lemma mertens_interval :
     (Eventually.of_forall fun t ht => (ha t (hx.trans ht.1.le)).2.1) hi'
   rw [Real.norm_eq_abs, intervalIntegral.integral_eq_sub_of_hasDerivAt _ hi'
     (f := fun t => -(δ d t / 2))] at hi
-  · have hs : primes x ⊆ primes y := fun _ hp => mem_primes.mpr ((mem_primes.mp hp).trans hy)
-    rw [interval, Finset.sum_sdiff_eq_sub hs, cum hx₀.le, cum (hx₀.le.trans hy), abs_le]
+  · rw [interval, Finset.sum_sdiff_eq_sub (fun _ hp => mem_primes.mpr
+      ((mem_primes.mp hp).trans hy)), cum hx₀.le, cum (hx₀.le.trans hy), abs_le]
     have := intervalIntegral.integral_add_adjacent_intervals (e_ii 0 x) (e_ii x y)
     rw [abs_le] at hx' hy' hi
     constructor <;> linarith
   · rw [uIcc_of_le hy]
     intro t ht
-    have hn := (hx₀.trans_le ht.1).ne'
-    convert! ((((hasDerivAt_sqrt hn).const_mul (-d)).exp).div_const 2).neg using 1
+    convert! ((((hasDerivAt_sqrt ((hx₀.trans_le ht.1).ne')).const_mul
+        (-d)).exp).div_const 2).neg using 1
     unfold major δ
     ring
 

@@ -29,10 +29,10 @@ lemma Iso.trans (h : Iso r s) (g : Iso s t) : Iso r t :=
 
 lemma Iso.zero (h : Iso r s) (z : s.val = 0) : r.val = 0 :=
   let ⟨_, _, hv⟩ := h
-  funext fun x => by rw [hv, z]; rfl
+  funext fun x => by simp [hv, z]
 
 def Rel (r s : Raw K S) := Iso r s ∨ (r.val = 0 ∧ s.val = 0)
-lemma Rel.zero (h : Rel r s) (z : s.val = 0) : r.val = 0 := h.elim (fun i => i.zero z) And.left
+lemma Rel.zero (h : Rel r s) (z : s.val = 0) : r.val = 0 := h.elim (·.zero z) And.left
 lemma Rel.refl (r : Raw K S) : Rel r r := .inl (.refl r)
 lemma Rel.symm (h : Rel r s) : Rel s r := h.imp Iso.symm And.symm
 lemma Rel.trans (h : Rel r s) (g : Rel s t) : Rel r t := by
@@ -58,19 +58,12 @@ lemma Obj.exists_rep (o : Obj K S) : ∃ r : Raw K S, r.obj = o := Quotient.mk_s
 
 abbrev Raw.one (K S : Type) [Field K] : Raw K S := .of (.subsingle S Unit) (fun _ => 1)
 abbrev Raw.prod (r s : Raw K S) : Raw K S := .of (r.lay.prod s.lay) (tmul r.val s.val)
-lemma Raw.prod_zero_left (z : r.val = 0) : (r.prod s).val = 0 := by
-  funext x
-  change r.val x.1 * _ = 0
-  simp [z]
+lemma Raw.prod_zero_left (z : r.val = 0) : (r.prod s).val = 0 := funext fun x => by simp [z]
 
-lemma Raw.prod_zero_right (z : s.val = 0) : (r.prod s).val = 0 := by
-  funext x
-  change _ * s.val x.2 = 0
-  simp [z]
+lemma Raw.prod_zero_right (z : s.val = 0) : (r.prod s).val = 0 := funext fun x => by simp [z]
 
 instance : One (Obj K S) := ⟨(Raw.one K S).obj⟩
-instance : Mul (Obj K S) where
-  mul := Quotient.lift₂ (fun r s : Raw K S => (r.prod s).obj) (by
+instance : Mul (Obj K S) := ⟨Quotient.lift₂ (fun r s : Raw K S => (r.prod s).obj) (by
     intro r s r' s' h g
     rw [Raw.obj_eq]
     rcases (show Raw.Rel r r' from h) with ⟨e,he,hv⟩ | ⟨a,b⟩
@@ -78,7 +71,7 @@ instance : Mul (Obj K S) where
       · exact .inl ⟨e.prodCongr f, fun i _ _ h => ⟨he i h.1, hf i h.2⟩,
           fun x => congrArg₂ (· * ·) (hv x.1) (hw x.2)⟩
       · exact .inr ⟨Raw.prod_zero_right a, Raw.prod_zero_right b⟩
-    · exact .inr ⟨Raw.prod_zero_left a, Raw.prod_zero_left b⟩)
+    · exact .inr ⟨Raw.prod_zero_left a, Raw.prod_zero_left b⟩)⟩
 
 @[simp] lemma Raw.one_obj : (Raw.one K S).obj = 1 := rfl
 @[simp] lemma Raw.prod_obj (r s : Raw K S) : (r.prod s).obj = r.obj * s.obj := rfl
@@ -92,55 +85,54 @@ instance : CommMonoid (Obj K S) where
     rw [← Raw.one_obj, ← Raw.prod_obj, Raw.obj_eq]
     exact .inl ⟨Equiv.prodUnique r.X Unit, fun _ _ _ h => h.1, fun x => mul_one (r.val x.1)⟩
   mul_comm x y := by
-    obtain ⟨r, rfl⟩ := x.exists_rep
-    obtain ⟨s, rfl⟩ := y.exists_rep
+    rcases x.exists_rep, y.exists_rep with ⟨⟨r, rfl⟩, ⟨s, rfl⟩⟩
     rw [← Raw.prod_obj, ← Raw.prod_obj, Raw.obj_eq]
     exact .inl ⟨Equiv.prodComm r.X s.X, fun _ _ _ h => ⟨h.2, h.1⟩,
-      fun x => mul_comm (r.val x.1) (s.val x.2)⟩
+      fun x => mul_comm ..⟩
   mul_assoc x y z := by
     obtain ⟨r, rfl⟩ := x.exists_rep
-    obtain ⟨s, rfl⟩ := y.exists_rep
-    obtain ⟨t, rfl⟩ := z.exists_rep
+    rcases y.exists_rep, z.exists_rep with ⟨⟨s, rfl⟩, ⟨t, rfl⟩⟩
     simp only [← Raw.prod_obj, Raw.obj_eq]
-    exact .inl ⟨Equiv.prodAssoc r.X s.X t.X, fun _ _ _ h => ⟨h.1.1, h.1.2, h.2⟩,
-      fun x => mul_assoc (r.val x.1.1) (s.val x.1.2) (t.val x.2)⟩
+    exact .inl ⟨Equiv.prodAssoc .., fun _ _ _ h => ⟨h.1.1, h.1.2, h.2⟩,
+      fun x => mul_assoc ..⟩
 
 namespace Raw
 abbrev pi [Fintype I] (R : I → Raw K S) : Raw K S :=
   .of (.pi fun i => (R i).lay) (tpi fun i => (R i).val)
 @[simp] lemma pi_obj [Fintype I] (R : I → Raw K S) : (pi R).obj = ∏ i, (R i).obj := by
-  classical
   induction hn : Fintype.card I using Nat.strong_induction_on generalizing I with
   | ind n ih =>
     rcases isEmpty_or_nonempty I with he | ⟨⟨i⟩⟩
     · rw [Fintype.prod_empty, ← one_obj, obj_eq]
       exact .inl ⟨Equiv.ofUnique _ _, fun _ _ _ _ => trivial,
-        fun x => Fintype.prod_empty (f := fun i => (R i).val (x i))⟩
+        fun x => Fintype.prod_empty (f := fun i => (R i).val _)⟩
     · let T (j : {j // j ≠ i}) := R j
-      have ht : (pi T).obj = ∏ j : {j // j ≠ i}, (R j).obj :=
+      have ht :=
         ih _ (hn ▸ Fintype.card_subtype_lt (p := (· ≠ i)) (x := i) (not_not.mpr rfl)) T rfl
       rw [Fintype.prod_eq_mul_prod_subtype_ne _ i, ← ht, ← prod_obj, obj_eq]
       exact .inl ⟨Equiv.piSplitAt i (fun j => (R j).X), fun _ _ _ h => ⟨h i, fun _ => h _⟩,
         fun x => Fintype.prod_eq_mul_prod_subtype_ne (fun j => (R j).val (x j)) i⟩
 
 abbrev power (r : Raw K S) (n : ℕ) := pi (fun _ : Fin n => r)
-@[simp] lemma power_obj (r : Raw K S) (n : ℕ) : (r.power n).obj = r.obj ^ n := by
-  simp only [power, pi_obj, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+@[simp] lemma power_obj (r : Raw K S) n : (r.power n).obj = r.obj ^ n := by
+  simp
 
 /-! ### Mapping sites -/
 
 abbrev map (f : S → S') (r : Raw K S) : Raw K S' := .of (r.lay.map f) r.val
-lemma map_prod (f : S → S') (r s : Raw K S) : map f (r.prod s) = (r.map f).prod (s.map f) :=
+section
+variable (f : S → S') (g : S' → S'')
+lemma map_prod (r s : Raw K S) : map f (r.prod s) = (r.map f).prod (s.map f) :=
   congrArg (fun L => of L (r.prod s).val) (Layout.map_prod ..)
-lemma map_one (f : S → S') : map f (one K S) = one K S' := by
-  refine congrArg (fun L => of L (one K S).val)
-    (show (Layout.subsingle S Unit).map f = .subsingle S' Unit from ?_)
+lemma map_one f : map f (one K S) = one K S' := by
+  apply congrArg (of · _)
   ext
   simp
 
-lemma map_map (f : S → S') (g : S' → S'') (r : Raw K S) : (r.map f).map g = r.map (g ∘ f) :=
+lemma map_map (r : Raw K S) : (r.map f).map g = r.map (g ∘ f) :=
   congrArg (fun L => of L r.val) (Layout.map_comp ..).symm
-lemma map_id (r : Raw K S) : r.map id = r := congrArg (fun L => of L r.val) (Layout.map_id _)
+end
+lemma map_id (r : Raw K S) : r.map id = r := congrArg (of · r.val) <| Layout.map_id _
 lemma Iso.map (h : Iso r s) (f : S → S') : Iso (r.map f) (s.map f) :=
   let ⟨e, he, hv⟩ := h
   ⟨e, he.map f, hv⟩
@@ -150,8 +142,7 @@ abbrev Raw.zero (K S : Type) [Field K] : Raw K S := .of (.subsingle S Unit) 0
 instance : Zero (Obj K S) := ⟨(Raw.zero K S).obj⟩
 @[simp] lemma Raw.zero_obj : (Raw.zero K S).obj = 0 := rfl
 lemma Raw.obj_zero : r.obj = 0 ↔ r.val = 0 := by
-  rw [← zero_obj, obj_eq]
-  exact ⟨fun h => h.zero rfl, fun z => .inr ⟨z,rfl⟩⟩
+  simpa only [← zero_obj, obj_eq] using ⟨fun h => h.zero rfl, fun z => .inr ⟨z,rfl⟩⟩
 
 lemma Raw.obj_ne : r.obj ≠ 0 ↔ r.val ≠ 0 := not_congr Raw.obj_zero
 lemma Raw.exists_ne (h : r.obj ≠ 0) : ∃ i, r.val i ≠ 0 := by
@@ -169,21 +160,23 @@ instance : CommMonoidWithZero (Obj K S) where
     exact (@Raw.obj_zero _ _ _ (r.prod (.zero K S))).mpr (Raw.prod_zero_right rfl)
 
 instance : Nontrivial (Obj K S) :=
-  ⟨1, 0, fun h => one_ne_zero (congrFun ((Raw.obj_zero (r := .one K S)).mp h) ())⟩
+  ⟨1, 0, fun h => one_ne_zero (congrFun ((Raw.obj_zero).mp h) ())⟩
 def Obj.map (f : S → S') : Obj K S →*₀ Obj K S' where
   map_zero' := Raw.obj_zero.mpr rfl
   toFun := Quotient.lift (fun r => (r.map f).obj)
     (fun r s h => Raw.obj_eq.mpr ((show r.Rel s from h).imp (fun i => i.map f) id))
   map_one' := congrArg Raw.obj (Raw.map_one f)
   map_mul' x y := by
-    obtain ⟨r, rfl⟩ := x.exists_rep
-    obtain ⟨s, rfl⟩ := y.exists_rep
+    rcases x.exists_rep, y.exists_rep with ⟨⟨r, rfl⟩, ⟨s, rfl⟩⟩
     exact congrArg Raw.obj (Raw.map_prod f r s)
 
-@[simp] lemma Raw.map_obj (f : S → S') (r : Raw K S) : (r.map f).obj = Obj.map f r.obj := rfl
-lemma Obj.map_map (f : S → S') (g : S' → S'') (x : Obj K S) : map g (map f x) = map (g ∘ f) x := by
+section
+variable (f : S → S') (g : S' → S'')
+@[simp] lemma Raw.map_obj (r : Raw K S) : (r.map f).obj = Obj.map f r.obj := rfl
+lemma Obj.map_map (x : Obj K S) : map g (map f x) = map (g ∘ f) x := by
   obtain ⟨r, rfl⟩ := x.exists_rep
   exact congrArg Raw.obj (Raw.map_map f g r)
+end
 
 lemma Obj.map_id (x : Obj K S) : map id x = x := by
   obtain ⟨r, rfl⟩ := x.exists_rep
@@ -191,12 +184,10 @@ lemma Obj.map_id (x : Obj K S) : map id x = x := by
 
 instance : NoZeroDivisors (Obj K S) where
   eq_zero_or_eq_zero_of_mul_eq_zero {x y} h := by
-    obtain ⟨r,rfl⟩ := x.exists_rep
-    obtain ⟨s,rfl⟩ := y.exists_rep
+    rcases x.exists_rep, y.exists_rep with ⟨⟨r,rfl⟩, ⟨s,rfl⟩⟩
     rw [← Raw.prod_obj,Raw.obj_zero] at h
     by_contra! g
-    obtain ⟨i,hi⟩ := Raw.exists_ne g.1
-    obtain ⟨j,hj⟩ := Raw.exists_ne g.2
+    rcases Raw.exists_ne g.1, Raw.exists_ne g.2 with ⟨⟨i,hi⟩, ⟨j,hj⟩⟩
     exact mul_ne_zero hi hj (congrFun h (i,j))
 
 @[simp] lemma Obj.map_eq_zero (f : S → S') (x : Obj K S) : map f x = 0 ↔ x = 0 := by
@@ -219,13 +210,11 @@ lemma Raw.Rel.res (h : Rel r s) : r.lay.Res r.val s.lay s.val := by
 
 namespace Obj
 /-- `x.Res y`: x restricts to y, supply to target. -/
-def Res : Obj K S → Obj K S → Prop :=
-  Quotient.lift₂ (fun r s : Raw K S => r.lay.Res r.val s.lay s.val) (by
-    intro a b c d f g
-    change a.Rel c at f
-    change b.Rel d at g
-    exact propext ⟨fun h => (f.symm.res.trans h).trans g.res,
-      fun h => (f.res.trans h).trans g.symm.res⟩)
+def Res : Obj K S → Obj K S → Prop := by
+  apply Quotient.lift₂ fun r s : Raw .. => r.lay.Res r.val ..
+  intro a b c d f g
+  exact propext ⟨fun h => f.symm.res.trans h |>.trans g.res,
+    fun h => f.res.trans h |>.trans g.symm.res⟩
 
 variable {x y z a b : Obj K S}
 lemma res_obj : r.obj.Res s.obj ↔ r.lay.Res r.val s.lay s.val := Iff.rfl
@@ -246,19 +235,17 @@ lemma Res.mul (h : x.Res y) (g : a.Res b) : (x * a).Res (y * b) := by
   induction a using Obj.induct; induction b using Obj.induct
   exact (res_obj.mp h).tmul (res_obj.mp g)
 
-lemma Res.ne (h : x.Res y) (hy : y ≠ 0) : x ≠ 0 := by
-  rintro rfl
-  obtain ⟨r,rfl⟩ := y.exists_rep
-  rw [← Raw.zero_obj,res_obj] at h
-  obtain ⟨_,_,e⟩ := h
-  exact hy (Raw.obj_zero.mpr (funext fun i => by rw [e]; simp [Raw.zero,Raw.of]))
+lemma Res.ne : x.Res y → y ≠ 0 → x ≠ 0 := by
+  rintro h hy rfl
+  rcases y.exists_rep, h with ⟨⟨r,rfl⟩, ⟨_,_,e⟩⟩
+  exact hy <| Raw.obj_zero.mpr <| funext fun i => by simp [e]
 
 lemma Res.pure (hx : x ≠ 0) (h : r.lay.Pure r.val) : x.Res r.obj := by
   obtain ⟨s,rfl⟩ := x.exists_rep
   obtain ⟨i,hi⟩ := Raw.exists_ne hx
   rw [res_obj]
-  have eq : r.val = fun j => s.val i * ((s.val i)⁻¹ * r.val j) := by
-    funext j; rw [mul_inv_cancel_left₀ hi]
+  have eq : r.val = fun j => s.val i * ((s.val i)⁻¹ * r.val j) := funext fun j => by rw
+      [mul_inv_cancel_left₀ hi]
   rw [eq]
   exact Layout.res_pull_mul (f := fun _ => i) s.val (fun k _ _ _ => s.lay.refl k i)
     ((r.lay.pure_const _).mul h)
@@ -268,10 +255,10 @@ lemma Res.map (h : x.Res y) (f : S → S') : (Obj.map f x).Res (Obj.map f y) := 
   induction x using Obj.induct; induction y using Obj.induct
   exact (res_obj.mp h).map f
 
-lemma Res.pow (h : x.Res y) (n : ℕ) : (x^n).Res (y^n) := by
+lemma Res.pow (h : x.Res y) n : (x^n).Res <| y^n := by
   induction n with
   | zero => rw [pow_zero,pow_zero]
-  | succ n ih => rw [pow_succ,pow_succ]; exact ih.mul h
+  | succ n ih => exact ih.mul h
 
 /-! ### Supports -/
 
@@ -281,27 +268,23 @@ lemma supp_obj (hr : r.obj ≠ 0) : r.obj.supp = r.lay.supp := by
   rw [supp, ite_eq_right hr, (Layout.local_equiv_iff e).mp he, Layout.supp_comap]
 
 lemma finite_supp (x : Obj K S) : x.supp.Finite := by
-  unfold supp
-  split
-  · exact Set.finite_empty
-  · exact Layout.finite_supp _
+  grind [supp, Set.finite_empty, Layout.finite_supp]
 
 /-- The support of a factor of a nonzero product is visible in the product
 by fixing any coordinate of the other factor. -/
 lemma supp_of_dvd (hy : y ≠ 0) (h : x ∣ y) : x.supp ⊆ y.supp := by
   obtain ⟨z,rfl⟩ := h
-  obtain ⟨r,rfl⟩ := x.exists_rep
-  obtain ⟨s,rfl⟩ := z.exists_rep
+  rcases x.exists_rep, z.exists_rep with ⟨⟨r,rfl⟩, ⟨s,rfl⟩⟩
   rw [supp_obj (left_ne_zero_of_mul hy), ← Raw.prod_obj, supp_obj (by rwa [Raw.prod_obj])]
-  obtain ⟨j,_⟩ := Raw.exists_ne (right_ne_zero_of_mul hy)
-  exact fun _ ⟨u,v,h⟩ => ⟨(u,j),(v,j), fun a => h a.1⟩
+  exact (Raw.exists_ne (right_ne_zero_of_mul hy)).elim fun j _ => fun _ ⟨u,v,h⟩ => ⟨(u,j),(v,j),
+      fun a => h a.1⟩
 
-lemma supp_of_dvd_map {f : S → S'} {y : Obj K S'} (hx : x ≠ 0)
+lemma supp_of_dvd_map {f} {y : Obj K S'} (hx : x ≠ 0)
     (h : y ∣ map f x) : y.supp ⊆ Set.range f := by
-  refine (supp_of_dvd (by simpa using hx) h).trans ?_
+  apply (supp_of_dvd (by simpa ) h).trans
   obtain ⟨r,rfl⟩ := x.exists_rep
-  rw [← Raw.map_obj, supp_obj (by simpa using hx)]
-  exact (Layout.supp_map _ _).subset.trans (Set.image_subset_range _ _)
+  rw [← Raw.map_obj, supp_obj <| by simpa ]
+  exact (Layout.supp_map ..).subset.trans <| Set.image_subset_range ..
 
 lemma map_congr {f g : S → S'} (h : Set.EqOn f g x.supp) : map f x = map g x := by
   by_cases z : x = 0
@@ -315,46 +298,50 @@ end Obj
 
 namespace Raw
 variable (K)
-abbrev edge (a b : S) (X : Type) [Finite X] : Raw K S := .of (.wire a b X) (wire X K)
+section
+variable (a b : S) (X : Type)
+abbrev edge [Finite X] : Raw K S := .of (.wire a b X) (wire X K)
 
 @[simp]
-lemma edge_ne (a b : S) (X : Type) [Finite X] [Nonempty X] : (edge K a b X).obj ≠ 0 := by
+lemma edge_ne [Finite X] [Nonempty X] : (edge K a b X).obj ≠ 0 := by
   rw [obj_ne]
   intro h
   have g := congrFun h (Classical.arbitrary X, Classical.arbitrary X)
   simp [wire] at g
+end
 
 variable (a b : S) [Finite X]
 lemma map_edge (f : S → S') : (edge K a b X).map f = edge K (f a) (f b) X := by simp
-lemma edge_equiv [Finite Y] (e : X ≃ Y) : (edge K a b X).obj = (edge K a b Y).obj := by
-  refine obj_eq.mpr (.inl ⟨e.prodCongr e,
-    fun _ _ _ h => ⟨fun g => congrArg e (h.1 g), fun g => congrArg e (h.2 g)⟩, ?_⟩)
+lemma edge_equiv [Finite Y] : X ≃ Y → (edge K a b X).obj = (edge K a b Y).obj := by
+  intro e
+  refine obj_eq.mpr <| .inl ⟨e.prodCongr e,
+    fun _ _ _ h => ⟨(congrArg e <| h.1 ·), (congrArg e <| h.2 ·)⟩, ?_⟩
   simp [wire]
 
 lemma edge_pow (n : ℕ) : (edge K a b X).obj ^ n = (edge K a b (Fin n → X)).obj := by
   rw [← power_obj, obj_eq]
-  refine .inl ⟨Equiv.arrowProdEquivProdArrow (Fin n) (fun _ => X) (fun _ => X),
+  exact .inl ⟨Equiv.arrowProdEquivProdArrow (Fin n) (fun _ => X) (fun _ => X),
     fun _ _ _ h => ⟨fun g => funext (fun i => (h i).1 g),
-      fun g => funext (fun i => (h i).2 g)⟩, ?_⟩
-  simp [wire, Finset.prod_boole, funext_iff]
+      fun g => funext (fun i => (h i).2 g)⟩, by simp [wire, Finset.prod_boole, funext_iff]⟩
 
 variable [Finite I]
-abbrev label (f : I → S) (X : Type) [Finite X] : Raw K S := .of (.shared f X) (shared I X K)
-@[simp] lemma label_ne (f : I → S) (X : Type) [Finite X] [Nonempty X] : (label K f X).obj ≠ 0 := by
+section
+variable (f : I → S) (X : Type)
+abbrev label [Finite X] : Raw K S := .of (.shared f X) (shared I X K)
+@[simp] lemma label_ne [Finite X] [Nonempty X] : (label K f X).obj ≠ 0 := by
   rw [obj_ne]
   intro h
   have g := congrFun h (fun _ => Classical.arbitrary X)
   simp [shared] at g
+end
 
 lemma map_label (g : S → S') (f : I → S) : (label K f X).map g = label K (g ∘ f) X := by
   simp [Layout.shared]
 
-lemma label_pow (f : I → S) (n : ℕ) : (label K f X).obj ^ n = (label K f (Fin n → X)).obj := by
+lemma label_pow (f : I → S) n : (label K f X).obj ^ n = (label K f <| Fin n → X).obj := by
   rw [← power_obj, obj_eq]
-  refine .inl ⟨Equiv.piComm (fun _ _ => X), fun _ _ _ h i g => funext (fun j => h j i g), ?_⟩
-  intro p
-  change ∏ j, shared I X K (p j) = shared I _ K (fun i j => p j i)
-  simp [shared, Finset.prod_boole, funext_iff]
-  exact if_congr (forall_comm.trans (forall_congr' fun _ => forall_comm)) rfl rfl
+  refine .inl ⟨Equiv.piComm _, fun _ _ _ h i g => funext fun j => h j i g, ?_⟩
+  exact fun p => by simpa [shared, Finset.prod_boole, funext_iff] using if_congr (forall_comm.trans
+    <| forall_congr' fun _ => forall_comm) rfl rfl
 end Raw
 end OAI.NumberTheory.Transcendence.Schanuel.TensorPrice

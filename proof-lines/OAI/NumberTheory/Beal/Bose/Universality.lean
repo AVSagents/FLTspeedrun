@@ -20,8 +20,8 @@ def sensor (I : Sector) (b h : ℝ) : Rig A (Seed b) (fun _ : Unit => Unit) wher
   integral _ _ x := Seed.value_integral A x
 
 variable [Costs]
-theorem trial_bounds (L : LocalModel B p) {P : PriceAt B} (e : L.toPriceAt = P)
-    {a : Arena A B} (ha : a.Generic P) (I : Sector) (b h : ℝ) :
+theorem trial_bounds (L : LocalModel B p) {P} (e : L.toPriceAt = P)
+    {a} (ha : a.Generic P) I b h :
     L.pot I h 1 - Seed.loss p h b 1 ≤ (sensor A I b h).bid a P 1 ∧
       (sensor A I b h).bid a P 1 ≤ L.pot I h 1 := by
   subst P
@@ -37,30 +37,27 @@ theorem trial_bounds (L : LocalModel B p) {P : PriceAt B} (e : L.toPriceAt = P)
         rw [Rig.signal, Fintype.sum_unique]
         rfl
       simp only [Fintype.sum_unique, show (default : Unit) = () from rfl, sig]
-      dsimp only [sensor]
       rw [← Asymptotic.mk_const]
-      exact ((queryLaws L).realizes_read_ask (x := fun _ => c)
+      exact ((queryLaws L).realizes_read_ask
         (etype.and (eventually_all.mpr fun x => L.eventually_mem_S (hc x))) hu zero_le_one).cost
     · rintro ⟨⟩ x
       rw [Rig.signal, Fintype.sum_unique]
-      change L.av (u * c x) ≤ 1
       rw [map_mul, hu]
       exact (mul_le_of_le_one_left (L.av.nonneg _) (Real.exp_le_one_iff.mpr (by norm_num))).trans
         (L.av_le_one (hc x))
   have lo := ask_seed L I a.emb h b one_pos
   rw [eq, ← map_add, ← zero_add (up h), cap_ask_eq L I 0 h one_pos, Asymptotic.const_le] at lo
   have hi := cost_request_le L I (seedLabel L a.emb b) h one_pos
-  rw [eq, Asymptotic.const_le] at hi
-  exact ⟨sub_le_iff_le_add.mpr lo, hi⟩
+  simp_all
 
 section
-variable {K : Type} [Field K] [NumberField K] {i : K →+* A} {S : System i}
-    (Q : Zoom S) (v : FinPlace K)
+variable {K : Type} [Field K]
+variable [NumberField K] {i : K →+* A} {S : System i} (Q : Zoom S) (v : FinPlace K)
 
 def colder (j : Q.I) : LocalModel S.B v.resPrime := (Q.coldLab v).lab j
 
-variable (hv : S.Valid) {v' : FinPlace K} {t : ℝ} (ht : 0 < t)
-    (z : S.Ω v' t) (L : LocalModel S.B p) (e : L.toPriceAt = S.lab z)
+variable (hv : S.Valid) {v' : FinPlace K} {t : ℝ}
+variable (ht : 0 < t) (z : S.Ω v' t) (L : LocalModel S.B p) (e : L.toPriceAt = S.lab z)
 include hv ht z e
 /-- Each warm potential is a limit of lower bounds for the same cold sequence. -/
 theorem cold_bounds (I : Sector) (h : ℝ) :
@@ -74,7 +71,7 @@ theorem cold_bounds (I : Sector) (h : ℝ) :
   rw [add_zero, sub_zero] at lim
   refine ⟨_, lim, fun j => ?_⟩
   rw [← sub_sub]
-  refine le_trans ?_ (trial_bounds (colder Q v j) (Q.coldLab_price v j)
+  refine le_trans ?_ (trial_bounds (colder Q v j) (rfl)
     (S.generic_lab _) I (Q.b j) h).2
   erw [sub_le_iff_le_add, System.loss, add_sub_cancel]
   exact (trial_bounds L e (S.generic_lab z) I _ h).1.trans (hv.dominated (T (Q.b j)) _ ht z)

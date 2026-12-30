@@ -33,11 +33,10 @@ structure LocalRule.Small (r : LocalRule) (w : ℕ) : Prop where
   snd (s : r.state) (p : Port) : (r.msg s p).2 < 2^w
   wt (s : r.state) : |r.wt s| ≤ 1
 
-theorem LocalRule.Small.mono {r : LocalRule} {w w' : ℕ}
-    (h : r.Small w) (hw : w ≤ w') : r.Small w' :=
-  let hle := Nat.pow_le_pow_right (by decide : 0 < 2) hw
+theorem LocalRule.Small.mono {r : LocalRule} {w w'} : r.Small w → w ≤ w' → r.Small w' :=
+  fun h hw => let hle := Nat.pow_le_pow_right (by decide) hw
   ⟨h.card.trans hle,
-   fun s p => (h.fst s p).trans_le hle, fun s p => (h.snd s p).trans_le hle, h.wt⟩
+   fun s p => h.fst .. |>.trans_le hle, fun s p => h.snd .. |>.trans_le hle, h.wt⟩
 
 variable {V I : Type}
 def LocalRule.messages (r : V → LocalRule) (s : ∀ v, (r v).state) (d : Dart V) : ℕ × ℕ :=
@@ -45,14 +44,14 @@ def LocalRule.messages (r : V → LocalRule) (s : ∀ v, (r v).state) (d : Dart 
 theorem LocalRule.card_states [Finite V] {r : V → LocalRule} {w : ℕ} (hr : ∀ v, (r v).Small w) :
     Nat.card (∀ v, (r v).state) ≤ 2^(w * Nat.card V) := by
   let := Fintype.ofFinite V
-  rw [Nat.card_pi, pow_mul, Nat.card_eq_fintype_card (α := V),
-    ← Finset.card_univ, ← Finset.prod_const]
-  exact Finset.prod_le_prod fun v _ => (hr v).card
+  simpa [Nat.card_pi, pow_mul, Nat.card_eq_fintype_card (α := V),
+    ← Finset.card_univ, ← Finset.prod_const] using Finset.prod_le_prod fun v _ => (hr v).card
 
-theorem LocalRule.abs_prod_wt [Fintype V] {r : V → LocalRule}
+variable [Fintype V] {r : V → LocalRule} in
+theorem LocalRule.abs_prod_wt
     {w : ℕ} (hr : ∀ v, (r v).Small w) (s : ∀ v, (r v).state) : |∏ v, (r v).wt (s v)| ≤ 1 := by
-  rw [Finset.abs_prod]
-  exact Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) (fun v _ => (hr v).wt _)
+  simpa only [Finset.abs_prod] using Finset.prod_le_one₀ (fun _ _ => abs_nonneg _) (fun v _ =>
+      (hr v).wt _)
 
 namespace Map
 variable (G : Map V) (r : V → LocalRule) (leg : I → Dart V) (x : I → ℕ × ℕ)
@@ -62,9 +61,8 @@ structure Matched (m : Dart V → ℕ × ℕ) : Prop where
 
 open Classical in
 /-- Open partition function on a finite map with designated legs. -/
-def partition : ℤ :=
-  ∑ᶠ s : ∀ v, (r v).state,
-    if G.Matched leg x (LocalRule.messages r s) then ∏ᶠ v, (r v).wt (s v)
+def partition := ∑ᶠ s,
+    if G.Matched leg x <| LocalRule.messages r s then ∏ᶠ v, (r v).wt (s v)
     else 0
 
 open Classical in
@@ -134,14 +132,13 @@ structure Bounds (t : Piece s) (K M L H w : ℕ) : Prop where
 end Piece
 
 /-- All patches of size ≤ K and width w expand within given budgets. -/
-def CanExpand (K M L H w : ℕ) : Prop :=
-  ∀ {V : Type} [Finite V] (_ : Nat.card V ≤ K)
-    (G : Map V) (r : V → LocalRule) (_ : ∀ v, (r v).Small w) {s : ℕ} (_ : 0 < s)
-    (leg : Fin s → Dart V) (_ : Function.Injective leg) (_ : ∀ i, G.flip (leg i) = leg i),
+def CanExpand (K M L H w : ℕ) := ∀ {V} [Finite V] (_ : Nat.card V ≤ K)
+    (G : Map V) r (_ : ∀ v, r v |>.Small w) {s} (_ : 0 < s)
+    leg (_ : Function.Injective leg) (_ : ∀ i, G.flip (leg i) = leg i),
     ∃ (c : ℕ) (t : Fin c → Piece s),
       c ≤ 2^(2*w) ∧
-      (∀ i, (t i).Bounds K M L H w) ∧
-      ∀ x : Fin s → ℕ × ℕ, (G.partition r leg x : ℝ) =
+      (∀ i, t i |>.Bounds K M L H w) ∧
+      ∀ x, G.partition r leg x =
         ∑ i, (2 : ℝ) ^ (t i).e * (t i).eval x
 end Patch
 

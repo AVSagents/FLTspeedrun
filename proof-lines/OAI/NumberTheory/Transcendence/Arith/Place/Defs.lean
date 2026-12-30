@@ -36,8 +36,7 @@ inductive Place where
 | inf (v : InfinitePlace K)
 | fin (v : FinPlace K)
 
-variable {K}
-variable {L : Type*} [Field L] [NumberField L]
+variable {K} {L : Type*} [Field L] [NumberField L]
 namespace FinPlace
 variable (v : FinPlace K)
 /-- The rational prime below a prime. -/
@@ -70,8 +69,8 @@ lemma deg_pos : 0 < v.deg := Nat.mul_pos v.e_pos v.f_pos
 def mathlib : FinitePlace K := FinitePlace.equivHeightOneSpectrum.symm v
 lemma absNorm_eq : Ideal.absNorm v.asIdeal = v.resPrime.val ^ v.f :=
   (Ideal.absNorm_pow_inertiaDeg (v.asIdeal.under ℤ) v.asIdeal).symm
-lemma isNonarchimedean' : IsNonarchimedean (fun x => v.mathlib.val x ^ (v.deg : ℝ)⁻¹) := by
-  intro x y
+lemma isNonarchimedean' : IsNonarchimedean (fun x => v.mathlib.val x ^ (v.deg : ℝ)⁻¹) :=
+    fun x y => by
   rcases le_max_iff.mp (v.mathlib.add_le x y) with h | h
   · exact le_max_of_le_left (Real.rpow_le_rpow (v.mathlib.val.nonneg _) h (by positivity))
   · exact le_max_of_le_right (Real.rpow_le_rpow (v.mathlib.val.nonneg _) h (by positivity))
@@ -85,7 +84,7 @@ def abv : AbsoluteValue K ℝ where
   eq_zero' x :=
     (Real.rpow_eq_zero_iff_of_nonneg (v.mathlib.val.nonneg x)).trans
       ⟨fun h => v.mathlib.val.eq_zero.mp h.1,
-        fun h => ⟨v.mathlib.val.eq_zero.mpr h, inv_ne_zero (Nat.cast_ne_zero.mpr v.deg_pos.ne')⟩⟩
+        (⟨v.mathlib.val.eq_zero.mpr ·, inv_ne_zero (Nat.cast_ne_zero.mpr v.deg_pos.ne')⟩)⟩
   add_le' _ _ := v.isNonarchimedean'.add_le
     (fun x => Real.rpow_nonneg (v.mathlib.val.nonneg x) _)
 
@@ -102,9 +101,9 @@ omit [NumberField K] [NumberField L] in
 @[simp] lemma mem_comap_asIdeal (g : K →+* L) (w : FinPlace L) (x : 𝓞 K) :
     x ∈ (w.comap g).asIdeal ↔ RingOfIntegers.mapRingHom g x ∈ w.asIdeal := Iff.rfl
 @[simp] lemma resPrime_comap (g : K →+* L) (w : FinPlace L) :
-    (w.comap g).resPrime = w.resPrime := by
-  refine Subtype.ext ((w.prime_mem_iff _ (w.comap g).resPrime.property).mp ?_).symm
-  simpa [mem_comap_asIdeal] using (w.comap g).resPrime_mem
+    (w.comap g).resPrime = w.resPrime := Subtype.ext ((w.prime_mem_iff _
+        (w.comap g).resPrime.property).mp (by simpa [mem_comap_asIdeal] using
+        (w.comap g).resPrime_mem)).symm
 end FinPlace
 
 /-- A finite place of specified residue characteristic `p`. -/
@@ -166,9 +165,8 @@ def comap (f : K →+* L) (w : Place L) : Place K := match w with
 end Place
 
 lemma FinPlace.abv_lt_one_iff (v : FinPlace K) (x : 𝓞 K) : v.abv (x:K) < 1 ↔ x ∈ v.asIdeal := by
-  rw [← pow_lt_one_iff_of_nonneg (v.abv.nonneg _) v.deg_pos.ne', v.abv_pow_deg, mathlib,
-    FinitePlace.equivHeightOneSpectrum_symm_apply]
-  exact FinitePlace.norm_lt_one_iff_mem K v x
+  simpa only [← pow_lt_one_iff_of_nonneg (v.abv.nonneg _) v.deg_pos.ne', v.abv_pow_deg, mathlib,
+    FinitePlace.equivHeightOneSpectrum_symm_apply] using FinitePlace.norm_lt_one_iff_mem K v x
 
 namespace PPlace
 variable (v : PPlace K p)

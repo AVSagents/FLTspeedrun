@@ -6,26 +6,21 @@ noncomputable section
 namespace OAI.NumberTheory.Beal.Jets
 open OAI.NumberTheory.Transcendence.Arith Cone ProbeCalculus Filter NumberField Build
 namespace Build
-variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K]
-variable {v : FinPlace K} {κ : ℝ}
-private def reindex (v : FinPlace K) : Gal(K/ℚ) ≃ (K →+* ℂ_[v.resPrime]) :=
-  Equiv.ofBijective (emb v) ⟨emb_inj v, emb_surj v⟩
+variable {K : Type} [Field K] [NumberField K] [IsGalois ℚ K] {v : FinPlace K} {κ : ℝ}
+private def reindex (v : FinPlace K) := Equiv.ofBijective _ ⟨emb_inj v, emb_surj v⟩
 
 variable (Z : ScaledModel v κ) [Z.WindowLaws] (hκ : 0 < κ) (b : Budget v.resPrime)
-private def ghost (s : Slot v.resPrime K) (I : Sector) (g : Strip b) : BProbe Z.series I (X Z b) :=
-  if hs : s.1 ≤ b.shifts then
-    ((high Z hκ b hs).heights I g).pull
-      (fun j => (listen Z b s.1 ((reindex v).symm s.2) j).toAddMonoidHom)
+private def ghost (s : Slot v.resPrime K) I (g : Strip b) := if hs : s.1 ≤ b.shifts then
+    (high Z hκ b hs |>.heights I g).pull
+      (listen Z b s.1 ((reindex v).symm s.2) · |>.toAddMonoidHom)
   else ⊥
 
-variable {Z hκ b}
-variable {s : Slot v.resPrime K}
-private lemma ghost_tracks (hs : s.1 ≤ b.shifts) (I : Sector) : Tracks (ghost Z hκ b s I) := by
+variable {Z hκ b} {s : Slot v.resPrime K}
+private lemma ghost_tracks (hs : s.1 ≤ b.shifts) I : Tracks (ghost Z hκ b s I) := by
   unfold ghost
   simpa only [dite_eq_left hs] using ((high Z hκ b hs).tracks I).pull _
 
-variable {P : Prism v.resPrime K} {C : Coeff Z.U P.R (X Z b)}
-variable (hκ)
+variable {P : Prism v.resPrime K} {C : Coeff Z.U P.R (X Z b)} (hκ)
 private def assemble (hC : Placed Z b C) : Frame Z.series P b where
   X := X Z b
   literal := lit Z b
@@ -46,14 +41,13 @@ private def assemble (hC : Placed Z b C) : Frame Z.series P b where
     refine BProbe.le_iff.mpr fun W x hx => ?_
     obtain ⟨ht,hb⟩ := has_main.mp hx
     rw [ghost, dite_eq_left hs, BProbe.has_pull]
-    let τ := (reindex v).symm s.2
     refine ⟨ht, (World.has_sum (d := Finset.univ) (fun i _ =>
-      (high Z hκ b hs).has_mul (fun j => branch Z b τ j (Over.basis K i))
+      (high Z hκ b hs).has_mul (fun j => branch Z b ((reindex v).symm s.2) j (Over.basis K i))
         (has_late Z hκ b hs g (hb i)))).congr
       (Eventually.of_forall fun j => funext fun ω => ?_)⟩
     change _ = listen Z b _ _ _ _
-    rw [Finset.sum_apply, Finset.sum_apply, listen_sum]
-    exact Finset.sum_congr rfl fun _ _ => mul_comm ..
+    simpa only [Finset.sum_apply, Finset.sum_apply, listen_sum] using Finset.sum_congr rfl fun _ _
+        => mul_comm ..
   ghost_killed {s} hs I g := by
     rw [ghost, dite_eq_left hs, BProbe.pull_pull]
     let τ := (reindex v).symm s.2
@@ -66,9 +60,7 @@ private def assemble (hC : Placed Z b C) : Frame Z.series P b where
   sup_ghost hs I := (ghost_tracks hs I).sup
   interp_ghost hs I := (ghost_tracks hs I).curved
   cap_ghost_le hs I g := by
-    rw [ghost, dite_eq_left hs]
-    apply (BProbe.cap_pull_le ..).trans
-    simp [Project.cap]
+    simpa [ghost, dite_eq_left hs] using (BProbe.cap_pull_le ..).trans <| by simp [Project.cap]
   le_cap_ghost hs I _ _ _ hD hg := by
     simpa [ghost, dite_eq_left hs] using le_cap_high Z hκ b hs I hD hg _
 
@@ -92,18 +84,16 @@ private lemma realized (hC : Placed Z b C) : Realized (assemble hκ hC) := by
     rfl
   have hp := (high Z hκ b hn).has_focus c g z
   rw [and_iff_right (World.has_tap.mpr ⟨ty.map _,ay.map _⟩)] at hp
-  rw [e, ← hp]
-  exact ⟨fun h => ⟨ty,ay,h⟩, fun h => h.has⟩
+  simpa only [e, ← hp] using ⟨fun h => ⟨ty,ay,h⟩, fun h => h.has⟩
 end Build
 
 /-- The lower jet theorem. The hypotheses are two other components:
 the profile laws, and the arithmetic prisms. -/
-public theorem lower [Profiles] (K : Type) [Field K] [NumberField K] [IsGalois ℚ K]
-    (h : Prisms K) : Lower K := by
-  intro v
+public theorem lower [Profiles] K [Field K] [NumberField K] [IsGalois ℚ K] : Prisms K → Lower K :=
+    by
+  intro h v
   obtain ⟨P,hP⟩ := h v.resPrime
-  refine ⟨P, ?_⟩
+  use P
   intro κ Z hκ b
-  obtain ⟨_,hC⟩ := place Z b hP
-  exact ⟨_, realized hκ hC⟩
+  exact (place Z b hP).elim fun _ hC => ⟨_, realized hκ hC⟩
 end OAI.NumberTheory.Beal.Jets

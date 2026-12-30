@@ -20,17 +20,17 @@ namespace OAI.NumberTheory.Transcendence.Tensor.Diagonal
 
 namespace Codec
 def port : Codec Port := Codec.fin 4
-def env {α : Type} (c : Codec α) : Codec (Env α) :=
-  (c.prod (Codec.pi fun _ => c.prod port)).equiv Env.equiv
+def env {α} (c : Codec α) := (c.prod <| Codec.pi fun _ => c.prod port).equiv Env.equiv
 
-variable {σ α β : Type} {c : Codec α} {w k : ℕ} {S : Signals σ} {z : σ → Env α}
+variable {σ α β : Type}
+variable {c : Codec α} {w k : ℕ} {S : Signals σ} {z : σ → Env α}
 @[simp] theorem len_port : port.len = 2 := by
   change Nat.card (Fin (Nat.clog 2 4)) = _
   rw [Nat.card_fin]
   decide
 
 theorem fast_port : port.Fast w 3 := by
-  simpa using Codec.fast_short (c := port) (w := w) (by rw [len_port]; omega)
+  simpa using Codec.fast_short (c := port) (w := w) (len_port ▸ by omega)
 
 theorem easy_env_iff :
     c.env.Easy w S k z ↔ c.Easy w S k (fun x => (z x).self) ∧
@@ -38,12 +38,12 @@ theorem easy_env_iff :
   rw [env, easy_equiv_iff, easy_prod_iff, easy_pi_iff]
   rfl
 
-theorem Easy.self (h : c.env.Easy w S k z) : c.Easy w S k (fun x => (z x).self) :=
+theorem Easy.self (h : c.env.Easy w S k z) : c.Easy w S k fun x => (z x).self :=
   (easy_env_iff.mp h).1
 theorem Easy.nbr (h : c.env.Easy w S k z) (i : Port) :
     (c.prod port).Easy w S k (fun x => (z x).nbr i) := (easy_env_iff.mp h).2 i
 theorem Fast.env (h : c.Fast w k) : c.env.Fast w (5*k+24) :=
-  ((h.prod (.pi fun _ => h.prod fast_port)).equiv Env.equiv).mono (by rw [Nat.card_fin]; omega)
+  ((h.prod (.pi fun _ => h.prod fast_port)).equiv Env.equiv).mono (by grind [Nat.card_fin])
 end Codec
 
 /-! ### Specification -/

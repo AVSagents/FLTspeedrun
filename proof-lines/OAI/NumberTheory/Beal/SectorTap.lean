@@ -20,8 +20,8 @@ theorem HasTapMod.at_exact (hx : W.HasTapMod c d 0 x) (ht : W.Typed c.J x) : W.A
     · exact ⟨1,one_pos,fun h' => (h h').elim⟩
   choose m hm hi using hex
   have (i : ι) : NeZero (m i) := ⟨(hm i).ne'⟩
-  have h := hx.send_exact (fun i => (modO (m i)).toAddMonoidHom)
-  refine (at_of_mask c.le (ht.map _) h).of_factors (ht.finite.mono fun i hf w v =>
+  refine (at_of_mask c.le (ht.map _) (hx.send_exact (fun i => (modO
+      (m i)).toAddMonoidHom))).of_factors (ht.finite.mono fun i hf w v =>
     hi i hf (Set.mem_range_self w) (Set.mem_range_self v))
 
 theorem hasTapMod_iff_at (ht : W.Typed c.J x) (hf : W.At 0 x) :

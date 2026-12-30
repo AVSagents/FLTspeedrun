@@ -18,10 +18,8 @@ namespace Band
 instance : Inhabited Band := ⟨⟨1, 2, zero_lt_one, one_lt_two⟩⟩
 instance : SetLike Band ℝ where
   coe I := Set.Ico I.lo I.hi
-  coe_injective := by
-    intro I J h
-    obtain ⟨h1, h2⟩ := (Set.Ico_eq_Ico_iff (.inl I.lt)).mp h
-    exact Band.ext h1 h2
+  coe_injective := fun I J h => ((Set.Ico_eq_Ico_iff
+      (.inl I.lt)).mp h).elim fun h1 h2 => Band.ext h1 h2
 
 instance : PartialOrder Band := PartialOrder.lift _ SetLike.coe_injective
 instance : IsMemLE Band ℝ := ⟨Iff.rfl⟩
@@ -47,8 +45,7 @@ def width : ℝ := 1 / I.lo - 1 / I.hi
 theorem width_pos : 0 < I.width := sub_pos.mpr (one_div_lt_one_div_of_lt I.pos I.lt)
 
 variable (c : ℝ) (hc : 0 < c)
-def scale (c : ℝ) (hc : 0 < c) : Band :=
-  ⟨c * I.lo, c * I.hi, mul_pos hc I.pos, mul_lt_mul_of_pos_left I.lt hc⟩
+def scale : Band := ⟨c * I.lo, _, mul_pos hc I.pos, mul_lt_mul_of_pos_left I.lt hc⟩
 @[simp] theorem lo_scale : (I.scale c hc).lo = c * I.lo := rfl
 @[simp] theorem hi_scale : (I.scale c hc).hi = c * I.hi := rfl
 theorem mem_scale : r ∈ I.scale c hc ↔ r/c ∈ I := by
@@ -69,8 +66,8 @@ variable (p : ℕ) [Fact p.Prime]
 /-- An approximate derivation. -/
 structure Jet where
   D : PadicAlgCl p → ℂ_[p]
-  add (x y : PadicAlgCl p) : ‖D (x + y) - D x - D y‖ ≤ max ‖x‖ ‖y‖
-  mul (x y : PadicAlgCl p) : ‖D (x * y) - x * D y - y * D x‖ ≤ ‖x‖ * ‖y‖
+  add x y : ‖D (x + y) - D x - D y‖ ≤ max ‖x‖ ‖y‖
+  mul x y : ‖D (x * y) - x * D y - y * D x‖ ≤ ‖x‖ * ‖y‖
 
 /-- The ordinary valuation is bounded below, in units of primes. -/
 def VBound {E : Type*} [Norm E] (x : E) (c : ℝ) : Prop := ‖x‖ ≤ (p : ℝ) ^ (-c)
@@ -110,8 +107,8 @@ namespace Flag
 variable (F : Flag)
 abbrev α := F.mat 0
 abbrev β := F.mat 1
-def cross {R : Type*} [Ring R] (z : Fin 2 → R) : R := F.α 0 * z 1 - F.α 1 * z 0
-def pivot {R : Type*} [Ring R] (z : Fin 2 → R) : R := z 0 * F.β 1 - z 1 * F.β 0
+def cross {R} [Ring R] (z : Fin 2 → R) := F.α 0 * z 1 - F.α 1 * z 0
+def pivot {R} [Ring R] (z : Fin 2 → R) := z 0 * F.β 1 - z 1 * F.β 0
 def slope {R : Type*} [Field R] (z : Fin 2 → R) : R := F.cross z / F.pivot z
 def FitsLocal {p : ℕ} [Fact p.Prime] (z : Fin 2 → PadicAlgCl p) : Prop :=
   F.pivot z ≠ 0 ∧ JBound (F.slope z) (F.c / log p) (F.d / log p)
@@ -126,9 +123,8 @@ def psi (band : Band) : ℝ :=
     ∂(volume.map exp)
 
 /-- Flag norm penalty determined by the metric `M`. -/
-def fee (M : Matrix (Fin 2) (Fin 2) ℂ) : ℝ :=
-  let a : Fin 2 → ℂ := fun i ↦ F.α i
-  log ‖M.det‖ / 4 + log ‖(a ᵥ* M⁻¹) ⬝ᵥ a‖ / 2
+def fee (M : Matrix (Fin 2) (Fin 2) ℂ) := let a : Fin 2 → ℂ := (F.α ·)
+  log ‖M.det‖ / 4 + log ‖ a ᵥ* M⁻¹ ⬝ᵥ a‖ / 2
 
 def Null : Prop := F.w = 0 ∧ F.c = 0 ∧ F.d = 0
 end Flag
@@ -138,7 +134,7 @@ def Stable (band : Band) (flag : FinPlace K → Flag) : Prop :=
     ρ ≤ ∑ᶠ v, v.place.weight *
         (if (flag v).cross z = 0 then -(flag v).w/2 else (flag v).w/2)
 
-def delta (v : FinPlace K) (z : Fin 2 → K) : ℝ := -log (max (v.abv (z 0)) (v.abv (z 1)))
+def delta (v : FinPlace K) (z : Fin 2 → K) := -log (max (v.abv (z 0)) (v.abv (z 1)))
 
 /-- Sensor comparison fee after Gaussian normalization. -/
 def theta (band : Band) : ℝ :=
@@ -166,8 +162,7 @@ structure Input (K : Type) [Field K] [NumberField K] where
 namespace Input
 variable (s : Input K)
 abbrev Rows := Fin s.m ⊕ Fin 2
-def Xi (σ : K →+* ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=
-  let T := s.L.map fun x ↦ σ x
+def Xi (σ : K →+* ℂ) := let T := s.L.map (σ ·)
   1 + Tᴴ * T
 
 def j : ℝ := 𝔼 σ : K →+* ℂ, log ‖(s.Xi σ).det‖ / 2
@@ -180,7 +175,6 @@ def Bound : Prop :=
 end Input
 
 /-- The spectral inequality interface. -/
-def SpectralInequality : Prop :=
-  ∀ {K : Type} [Field K] [NumberField K] [IsGalois ℚ K] [IsTotallyComplex K]
+def SpectralInequality := ∀ {K} [Field K] [NumberField K] [IsGalois ℚ K] [IsTotallyComplex K]
     (s : Input K), s.Bound
 end OAI.NumberTheory.Beal.Spectral

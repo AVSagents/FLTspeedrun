@@ -34,52 +34,57 @@ open scoped Classical
 variable {b : Budget p} {g h : Strip b} {t : ℝ}
 theorem On.le (hg : g.On D) (hle : ∀ r ∈ D, g r ≤ h r) : g ≤ h :=
   fun r => if hr : r ∈ D then hle r hr else (hg hr).trans_le (h.nonneg _)
-theorem On.ceil' (hg : g.On D) (ht : 0 ≤ t) (hle : ∀ r ∈ D, g r ≤ t) : g.Ceil t :=
-  fun r _ => if hr : r ∈ D then hle r hr else (hg hr).trans_le ht
-theorem On.tilt_le (hg : g.On D) (ht : 0 ≤ t) (hle : ∀ r ∈ D, g r ≤ h r + t/r) : g.tilt t ≤ h :=
-  (hg.of_le (g.tilt_le t)).le fun r hr => by
-    rw [tilt_apply g ht (D.mem_pos hr)]
-    exact max_le (h.nonneg _) (sub_le_iff_le_add.mpr (hle r hr))
+theorem On.ceil' : g.On D → 0 ≤ t → (∀ r ∈ D, g r ≤ t) → g.Ceil t :=
+  fun hg ht hle r _ => if hr : r ∈ D then hle r hr else (hg hr).trans_le ht
+section
+variable (hg : g.On D) (ht : 0 ≤ t) {v}
+include hg ht
+theorem On.tilt_le (hle : ∀ r ∈ D, g r ≤ h r + t/r) : g.tilt t ≤ h :=
+  (hg.of_le <| g.tilt_le t).le fun r hr => tilt_apply g ht (D.mem_pos hr) ▸ max_le (h.nonneg _) <|
+    sub_le_iff_le_add.mpr <| hle r hr
 
-theorem On.le_tilt (hg : g.On D) (ht : 0 ≤ t) (hle : ∀ r ∈ D, g r ≤ h r - t/r) : g ≤ h.tilt t :=
+theorem On.le_tilt (hle : ∀ r ∈ D, g r ≤ h r - t/r) : g ≤ h.tilt t :=
   hg.le fun r hr => by
     simpa only [tilt_apply h ht (D.mem_pos hr)] using le_max_of_le_right (hle r hr)
 
-theorem On.ceil_tilt (hg : g.On D) (ht : 0 ≤ t) {v} (hv : 0 ≤ v)
-    (hle : ∀ r ∈ D, g r ≤ v + t/r) : (g.tilt t).Ceil v := by
-  refine (hg.of_le (g.tilt_le t)).ceil' hv fun r hr => ?_
-  rw [tilt_apply g ht (D.mem_pos hr)]
-  exact max_le hv (sub_le_iff_le_add.mpr (hle r hr))
+theorem On.ceil_tilt : 0 ≤ v → (∀ r ∈ D, g r ≤ v + t/r) →
+    (g.tilt t).Ceil v := fun hv hle => (hg.of_le
+        <| g.tilt_le t).ceil' hv fun r hr => tilt_apply g ht (D.mem_pos hr) ▸ max_le hv
+        <| sub_le_iff_le_add.mpr <| hle r hr
+end
 
-theorem exists_band (φ : ℝ → ℝ) (hm : Measurable φ) (hn : ∀ r ∈ D, 0 ≤ φ r)
-    (he : ∀ r ∈ D, r * φ r ≤ b.energy) : ∃ g : Strip b, g.On D ∧ ∀ r ∈ D, g r = φ r := by
+theorem exists_band φ : Measurable φ → (∀ r ∈ D, 0 ≤ φ r) → (∀ r ∈ D, r * φ r ≤ b.energy) → ∃ g :
+    Strip b, g.On D ∧ ∀ r ∈ D, g r = φ r := by
+  intro hm hn he
   let x := (D : Set ℝ).indicator φ
-  have inD {r} (hr : r ∈ D) : x r = φ r := Set.indicator_of_mem hr _
-  have outD {r} (hr : r ∉ D) : x r = 0 := Set.indicator_of_notMem hr _
-  refine ⟨⟨x, ?_, ?_, fun hr => outD (fun hd => (D.mem_pos hd).not_ge hr)⟩,
-    (fun _ => outD), fun _ => inD⟩
-  · refine D.isBand.window (hm.indicator D.measurableSet) (fun _ _ => outD)
-      (fun r hr => (hn r hr).trans_eq (inD hr).symm) (b.energy / D.lo) ?_
-    intro r hr
-    rw [inD hr, le_div_iff₀' D.pos]
-    exact (mul_le_mul_of_nonneg_right hr.1 (hn r hr)).trans (he r hr)
-  · intro r _
-    by_cases hr : r ∈ D
-    · rw [inD hr]; exact he _ hr
-    · rw [outD hr, mul_zero]; exact b.pos.le
+  have inD {r} hr : x r = φ r := Set.indicator_of_mem hr _
+  have outD {r} hr : x r = 0 := Set.indicator_of_notMem hr _
+  use ⟨x, ?_, ?_, (outD fun hd => D.mem_pos hd |>.not_ge ·)⟩, fun _ => outD, fun _ => inD
+  refine D.isBand.window (hm.indicator D.measurableSet) (fun _ _ => outD)
+    (fun r hr => hn r hr |>.trans_eq (inD hr).symm) (b.energy / D.lo) ?_
+  intro r hr
+  simpa only [inD hr, le_div_iff₀' D.pos] using (mul_le_mul_of_nonneg_right hr.1
+      <| hn r hr).trans <| he r hr
+  intro r _
+  by_cases hr : r ∈ D
+  exact inD hr ▸ he _ hr
+  simpa only [outD hr, mul_zero] using b.pos.le
 end Strip
 
 /-- Filter of sufficiently large budgets. -/
 def ample (p : Nat.Primes) : Filter (Budget p) := .comap (fun b => (b.energy, b.shifts, b.n)) atTop
-theorem ample_ge (p : Nat.Primes) (E : ℝ) (m n : ℕ) :
+theorem ample_ge p E m n :
     ∀ᶠ b in ample p, E ≤ b.energy ∧ m ≤ b.shifts ∧ n ≤ b.n :=
   ⟨_, eventually_ge_atTop (E,m,n), le_rfl⟩
 
-theorem ample_energy (p : Nat.Primes) (E : ℝ) :
+section
+variable (p : Nat.Primes) (E : ℝ) (D : Band) {t : ℝ}
+theorem ample_energy :
     ∀ᶠ b in ample p, E ≤ b.energy := (ample_ge p E 0 0).mono fun _ h => h.1
-theorem ample_rect (p : Nat.Primes) (D : Band) {t : ℝ} (ht : 0 ≤ t) :
+theorem ample_rect (ht : 0 ≤ t) :
     ∀ᶠ b in ample p, (Strip.rect b D t).Flat D t :=
   (ample_energy p _).mono (fun _ => Strip.rect_flat ht)
+end
 
 namespace Design
 /-- Pointwise optimization: second-layer profile fitting under all
@@ -103,8 +108,8 @@ private theorem integrate {b : Budget p} {g h k u w : Strip b}
     2*g.area - (h.area+k.area) + (u.area-w.area) =
       a*D.len + c*D.width - f.psi D := by
   let F : ℝ → ℝ := fun r => 2*g r - (h r + k r) + (u r-w r)
-  have h₂ := (g.integral.const_mul 2).sub (h.integral.add k.integral)
-  have h₃ := u.integral.sub w.integral
+  rcases (g.integral.const_mul 2).sub
+      (h.integral.add k.integral), u.integral.sub w.integral with ⟨h₂, h₃⟩
   have hF : IntegrableOn F D logHaar := (h₂.add h₃).integrableOn
   have he : 2*g.area - (h.area+k.area) + (u.area-w.area) = ∫ r in D, F r ∂logHaar := by
     erw [og.area_eq, oh.area_eq, ok.area_eq, ou.area_eq, ow.area_eq,
@@ -131,14 +136,14 @@ theorem eventually (p : Nat.Primes) (D : Band) (f : Flag)
   let lo := A-f.w/2
   let hi := A+f.w/2
   have hlo : 0 ≤ lo := sub_nonneg.mpr hA
-  have hlh : lo ≤ hi := by unfold lo hi; linarith only [f.w_nonneg]
+  have hlh : lo ≤ hi := by grind [f.w_nonneg]
   have hhi := hlo.trans hlh
   filter_upwards [eventually_ge_atTop (H / D.lo), eventually_ge_atTop (hi + B/D.lo)]
     with U hU hgap
   have le : hi ≤ U := (le_add_of_nonneg_right (div_nonneg hB D.pos.le)).trans hgap
   have pos := hhi.trans le
   let c := 2*Z
-  have hc : 0 ≤ c := by unfold c; positivity
+  have hc : 0 ≤ c := by positivity
   filter_upwards [ample_energy p (D.hi*U+c), ample_rect p D pos, ample_rect p D hlo]
     with b he ht hfree
   let hot (r : ℝ) := U + c/r
@@ -148,9 +153,9 @@ theorem eventually (p : Nat.Primes) (D : Band) (f : Flag)
     Strip.exists_band (b := b) φ hm hn fun r hr => by
       have hp := D.mem_pos hr
       refine (mul_le_mul_of_nonneg_left (hle r hr) hp.le).trans (le_trans ?_ he)
-      unfold hot; rw [mul_add, mul_div_cancel₀ _ hp.ne']
-      exact add_le_add (mul_le_mul_of_nonneg_right hr.2.le pos) le_rfl
-  obtain ⟨g, og, vg⟩ := create hot (by unfold hot; fun_prop)
+      simpa only [hot, mul_add, mul_div_cancel₀ _ hp.ne'] using add_le_add
+          (mul_le_mul_of_nonneg_right hr.2.le pos) le_rfl
+  obtain ⟨g, og, vg⟩ := create hot (by fun_prop)
     (fun _ hr => pos.trans (peak hr)) (fun _ _ => le_rfl)
   let first r := hi + Z/r
   have gap {r} (hr : r ∈ D) : first r ≤ hot r - B/r := by
@@ -160,11 +165,11 @@ theorem eventually (p : Nat.Primes) (D : Band) (f : Flag)
     grind
   have first_le {r} (hr : r ∈ D) : first r ≤ hot r :=
     (gap hr).trans (sub_le_self _ (div_nonneg hB (D.mem_pos hr).le))
-  obtain ⟨h, oh, vh⟩ := create first (by unfold first; fun_prop)
-    (fun _ hr => by unfold first; have := D.mem_pos hr; positivity)
+  obtain ⟨h, oh, vh⟩ := create first (by fun_prop)
+    (fun _ hr => by grind)
     (fun _ => first_le)
   let ask r := max lo (hi - f.c/r)
-  have mq : Measurable ask := by unfold ask; fun_prop
+  have mq : Measurable ask := by fun_prop
   have fc {r} (hr : r ∈ D) : 0 ≤ f.c/r :=
     div_nonneg f.c_nonneg (D.mem_pos hr).le
   obtain ⟨u, ou, vu⟩ := create ask mq (fun _ _ => le_max_of_le_left hlo)
@@ -182,22 +187,20 @@ theorem eventually (p : Nat.Primes) (D : Band) (f : Flag)
   have cz := add_nonneg hz f.c_nonneg
   refine ⟨⟨g, h, k, u, _, ⟨og, ?_⟩, ?_, ?_, ?_, ?_, hfree.ceil, ?_, ?_, ?_, ?_, ?_⟩⟩
   · intro r hr
-    rw [vg _ hr]
-    exact ((div_le_iff₀' D.pos).mp hU).trans (mul_le_mul hr.1 (peak hr) pos (D.mem_pos hr).le)
+    simpa only [vg _ hr] using ((div_le_iff₀' D.pos).mp hU).trans (mul_le_mul hr.1 (peak hr) pos
+        (D.mem_pos hr).le)
   · refine ht.onBand.le_tilt hc fun r hr => ?_
-    rw [ht.of_mem hr, vg _ hr]; exact (add_sub_cancel_right ..).ge
+    simpa only [ht.of_mem hr, vg _ hr] using (add_sub_cancel_right ..).ge
   · apply ok'.le; intro r hr
-    rw [vk _ hr, vh _ hr]; exact (ok hr).2.1
+    simpa only [vk _ hr, vh _ hr] using (ok hr).2.1
   · apply oh.le_tilt hB; intro r hr
-    rw [vh _ hr, vg _ hr]; exact gap hr
-  · apply hfree.onBand.le; intro r hr
-    rw [hfree.of_mem hr, vu _ hr]; exact le_max_left ..
+    simpa only [vh _ hr, vg _ hr] using gap hr
+  · exact hfree.onBand.le fun r hr => by simpa only [hfree.of_mem hr, vu _ hr] using le_max_left ..
   · exact oh.ceil_tilt hz hhi (fun _ hr => (vh _ hr).le)
-  · apply oh.tilt_le cz; intro r hr
-    grind
+  · exact oh.tilt_le cz fun r hr => by grind
   · exact ok'.ceil_tilt cz hlo (fun _ hr => (vk _ hr).trans_le (ok hr).2.2.1)
   · apply ok'.tilt_le hd; intro r hr
-    rw [vk _ hr, vu _ hr]; exact (ok hr).2.2.2
+    simpa only [vk _ hr, vu _ hr] using (ok hr).2.2.2
   · refine integrate og oh ok' ou hfree.onBand f fun r hr => ?_
     rw [vg _ hr, vh _ hr, vk _ hr, vu _ hr, hfree.of_mem hr]
     grind

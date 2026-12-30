@@ -18,18 +18,18 @@ namespace OAI.NumberTheory.Transcendence.Arith
 variable {K : Type*} [Field K] [NumberField K]
 namespace FinPlace
 lemma exists_small_step (v : FinPlace K) {r : ℝ} (hr : 0 < r) : ∃ n : ℕ, v.step ^ (-(n:ℤ)) < r := by
-  simp_rw [zpow_neg, zpow_natCast, ← inv_pow]
-  exact exists_pow_lt_of_lt_one hr (inv_lt_one_of_one_lt₀ v.one_lt_step)
+  simpa only [zpow_neg, zpow_natCast, ← inv_pow] using exists_pow_lt_of_lt_one hr
+      (inv_lt_one_of_one_lt₀ v.one_lt_step)
 
-lemma crt {s : Set (FinPlace K)} (hs : s.Finite)
+lemma crt {s : Set _} (hs : s.Finite)
     (a : FinPlace K → 𝓞 K) {ε : FinPlace K → ℝ} (hε : ∀ v ∈ s, 0 < ε v) :
-    ∃ b : 𝓞 K, ∀ v ∈ s, v.abv ((b:K) - a v) < ε v := by
-  choose! n hn using (fun v hv => exists_small_step v (hε v hv))
-  obtain ⟨b,hb⟩ := exists_forall_sub_mem_ideal (s := hs.toFinset)
-    (fun v => v.asIdeal) n (fun v _ => v.prime)
-    (fun _ _ _ _ h e => h (HeightOneSpectrum.ext e)) (fun v => a v)
-  refine ⟨b, fun v hv => ?_⟩
-  exact ((v.mem_pow_iff _ _).mp (hb v (hs.mem_toFinset.mpr hv))).trans_lt (hn v hv)
+    ∃ b : 𝓞 K, ∀ v ∈ s, v.abv (b - a v) < ε v := by
+  choose! n hn using fun v hv => exists_small_step v <| hε v hv
+  obtain ⟨b,hb⟩ := exists_forall_sub_mem_ideal
+    _ n (fun v _ => v.prime)
+    (fun _ _ _ _ h e => h <| HeightOneSpectrum.ext e) fun v => a v
+  use b
+  exact fun v hv => ((v.mem_pow_iff ..).mp <| hb v <| hs.mem_toFinset.mpr hv).trans_lt <| hn v hv
 
 /-- Approximate a finitely supported family at every finite place. Clear a
 common denominator and apply the Chinese remainder theorem once. -/
@@ -76,7 +76,7 @@ private lemma abv_principal (v : FinPlace K) {x : K} (hx : x ≠ 0) :
   obtain ⟨a,b,hb,e⟩ := IsFractionRing.div_surjective (𝓞 K) x
   have hb' : algebraMap (𝓞 K) K b ≠ 0 := by simpa using hb
   rw [div_eq_iff hb'] at e
-  have ha : a ≠ 0 := by rintro rfl; exact mul_ne_zero hx hb' (e.symm.trans (map_zero _))
+  have ha : a ≠ 0 := by grind [mul_ne_zero, map_zero]
   apply mul_right_cancel₀ (v.abv.pos hb').ne'
   rw [← map_mul, ← e, aux a ha, aux b (by simpa using hb), e, ← spanSingleton_mul_spanSingleton,
     count_mul K v (spanSingleton_ne_zero_iff.mpr hx) (spanSingleton_ne_zero_iff.mpr hb'),
@@ -84,15 +84,15 @@ private lemma abv_principal (v : FinPlace K) {x : K} (hx : x ≠ 0) :
 
 /-- At exact radii, take the product of the prime powers with the prescribed
 exponents. Membership and norm follow directly from factorization. -/
-lemma exists_fracIdeal {R : FinPlace K → ℝ} (hR : HasFiniteSupport R)
-    (hex : ∀ w : FinPlace K, ∃ x, w.abv x = exp (R w)) :
+lemma exists_fracIdeal {R} (hR : HasFiniteSupport R)
+    (hex : ∀ w, ∃ x, w.abv x = exp (R w)) :
     ∃ I : (FracIdeal K)ˣ,
-      (∀ x ∈ I.val, ∀ w : FinPlace K, w.abv x ≤ exp (R w)) ∧
+      (∀ x ∈ I.val, ∀ w, w.abv x ≤ exp (R w)) ∧
       log (absNorm I.val) = ∑ᶠ w : FinPlace K, -(w.deg * R w) := by
   have choose_power (v : FinPlace K) : ∃ n : ℤ, v.step ^ (-n) = exp (R v) := by
     obtain ⟨x,hx⟩ := hex v
-    have h := v.abv_eq_step (v.abv.pos_iff.mp ((exp_pos _).trans_eq hx.symm))
-    exact ⟨-WithZero.log (v.valuation K x), by rw [neg_neg, ← h, hx]⟩
+    exact ⟨-WithZero.log (v.valuation K x), by rw [neg_neg, ← (v.abv_eq_step (v.abv.pos_iff.mp
+        ((exp_pos _).trans_eq hx.symm))), hx]⟩
   choose n hn using choose_power
   have hf : ∀ᶠ v in cofinite, n v = 0 := by
     filter_upwards [show ∀ᶠ v in cofinite, R v = 0 from hR] with v hv
@@ -102,8 +102,8 @@ lemma exists_fracIdeal {R : FinPlace K → ℝ} (hR : HasFiniteSupport R)
     exact h
   let f (v : FinPlace K) := (v.asIdeal : FracIdeal K) ^ n v
   let I := ∏ᶠ v, f v
-  have hI : I ≠ 0 := finprod_ne_zero (fun w => zpow_ne_zero _ (coeIdeal_ne_zero.mpr w.ne_bot))
-  refine ⟨Units.mk0 I hI, fun x hx v => ?_, ?_⟩
+  refine ⟨Units.mk0 I (finprod_ne_zero (fun w => zpow_ne_zero _
+      (coeIdeal_ne_zero.mpr w.ne_bot))), fun x hx v => ?_, ?_⟩
   · rcases eq_or_ne x 0 with rfl|hx'
     · simpa using (exp_pos (R v)).le
     have h := count_mono K v (J := I) (spanSingleton_ne_zero_iff.mpr hx')
@@ -114,11 +114,11 @@ lemma exists_fracIdeal {R : FinPlace K → ℝ} (hR : HasFiniteSupport R)
     have hg (v : FinPlace K) : g (f v) = (exp (R v))⁻¹ ^ v.deg := by
       change (absNorm ((v.asIdeal : FracIdeal K) ^ n v) : ℝ) = _
       rw [map_zpow₀, coeIdeal_absNorm, Rat.cast_zpow, Rat.cast_natCast, ← v.step_pow_deg,
-        ← hn, zpow_neg, inv_inv, ← zpow_natCast, ← zpow_mul, mul_comm _ (n v),
+        ← hn, zpow_neg, inv_inv, ← zpow_natCast, ← zpow_mul, mul_comm,
         zpow_mul, zpow_natCast]
-    have hfin : HasFiniteMulSupport f := hf.mono fun v hv => by simp [f,hv]
     change log (g (∏ᶠ v, f v)) = _
-    rw [map_finprod g hfin, finprod_congr hg, log_finprod (fun v => by positivity)]
+    rw [map_finprod g (hf.mono fun v hv => by simp [f,hv]), finprod_congr hg, log_finprod
+        (fun v => by positivity)]
     exact finsum_congr (fun _ => by rw [log_pow, log_inv, log_exp, mul_neg])
 end FinPlace
 end OAI.NumberTheory.Transcendence.Arith

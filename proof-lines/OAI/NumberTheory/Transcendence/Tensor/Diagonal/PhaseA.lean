@@ -48,9 +48,9 @@ private theorem row_fast (h : L.Fast row) (P : L.CutParams)
       (fun e : σ => e.map fun p => (P.name p.1,p.2)) :=
     easy_env_iff.mpr ⟨(hn self.self.fst).prod self.self.snd, fun i =>
       ((hn (self.nbr i).fst.fst).prod (self.nbr i).fst.snd).prod (self.nbr i).snd⟩
-  have t := (h.test.comp first).and (P.sep.test_easy.comp second)
-  exact (((h.row_fast.prod P.sep.fast).env).subtype t).mono (by
-    simp only [Nat.mul_zero, Nat.zero_add]; exact diag_bound s rfl)
+  exact (((h.row_fast.prod P.sep.fast).env).subtype ((h.test.comp first).and
+      (P.sep.test_easy.comp second))).mono (by
+    simpa only [Nat.mul_zero, Nat.zero_add] using diag_bound s rfl)
 
 private theorem ticket_easy {σ : Type} {S : Signals σ} {b : σ → Bool} {a : σ → s.pid × Bool}
     (hb : Bit s.mesoWidth S s.loomBudget b) (ha : (Soup.inputCodec s).Easy s.mesoWidth S
@@ -97,7 +97,7 @@ private theorem fastA (h : L.Fast row) (P : L.CutParams)
     key_fast := ?_
     coord_fast := ?_
     key_easy := (P.sep.key_easy.comp self.self.snd).mono (by
-      rw [Nat.mul_zero, Nat.zero_add]; exact diag_bound s rfl)
+      simpa only [Nat.mul_zero, Nat.zero_add] using diag_bound s rfl)
     threshold_easy := .const false
     weight_easy := (h.weight.comp base).mono (rk.trans kc)
     exp_small := fun r => (h.exp_small _).trans (Nat.pow_le_pow_right (by decide) kc)
@@ -110,13 +110,10 @@ private theorem fastA (h : L.Fast row) (P : L.CutParams)
     exact (fast_fin _).mono (by haveI := diag_hint s clog; exact diag_bound s rfl)
   · have r : (bool.prod (Soup.inputCodec s)).Fast s.mesoWidth s.loomBudget :=
       (fast_bool.prod ((fast_word _).prod fast_bool)).mono (by
-        rw [Nat.card_fin]
-        exact diag_bound s rfl)
+        simpa only [Nat.card_fin] using diag_bound s rfl)
     have d := (h.row_fast.prod P.sep.fast).prod fast_port
     exact (r.sum ((tiny_fast h).sum (d.prod d))).mono (diag_bound s rfl)
   · let := Fintype.ofFinite L.D
-    have m := ticket_easy ((h.mark.comp base).mono rk) ((h.label.comp base).mono rk)
-      (fun b => if b then 1 else 0) (by decide)
     have c : (tiny L.D).Emits s.mesoWidth rowC.src s.loomBudget (fun r => L.charge (P.base r)) :=
       Emits.dense (fun d => ((h.charge d).comp base).mono rk)
         (fun r d => h.charge_small _ _) (by
@@ -125,7 +122,9 @@ private theorem fastA (h : L.Fast row) (P : L.CutParams)
           exact diag_bound s rfl)
     have p (i) : (dart.prod dart).Easy s.mesoWidth rowC.src 1 (fun r => P.sock r i) :=
       ((self.self.prod (.const i)).prod (self.nbr i)).mono (by decide)
-    exact (m.sumElim (c.sumElim (emits_socketCharge p le_rfl))).mono (diag_bound s rfl)
+    exact ((ticket_easy ((h.mark.comp base).mono rk) ((h.label.comp base).mono rk)
+      (fun b => if b then 1 else 0) (by decide)).sumElim (c.sumElim
+          (emits_socketCharge p le_rfl))).mono (diag_bound s rfl)
   · exact ((ticket_easy (.const true) (.id _) (fun _ => -1) (by decide)).inl _).mono
       (diag_bound s rfl)
 
@@ -166,8 +165,7 @@ abbrev recordCodec (B : Bus s) : Codec B.Record := s.headerCodec.prod (tiny _)
 
 namespace Small
 theorem tile_len (h : B.Small) : (tiny B.kit.R).len ≤ s.B 200 := by
-  rw [len_tiny, Nat.clog_le_iff_le_pow (by decide)]
-  exact h.rows
+  simp [len_tiny, Nat.clog_le_iff_le_pow, h.rows]
 
 theorem narrow (h : B.Small) : (tiny B.kit.R).len ≤ max 4 s.mesoWidth :=
   le_trans (by haveI := diag_hint s h.tile_len; exact diag_bound s rfl) (le_max_right _ s.mesoWidth)
@@ -178,30 +176,27 @@ theorem preamble (h : B.Small) {r : σ → B.Record} (hr : B.recordCodec.Easy s.
   have first (a) : Bit s.mesoWidth S 0 (fun x => s.headerBit (r x).1 a) := hr.fst _
   let check (a) := (hr.snd.gate_test h.narrow (fun t => B.kit.terminal t = some (s.early a))).imp
     ((hr.snd.gate h.narrow B.kit.bit).eq (first a))
-  have hl : s.headerLen ≤ 3*s.L+3 := s.header_len
   exact (Test.all check).mono (by
     rw [Nat.card_fin, Nat.mul_zero]
-    haveI := diag_hint s hl; exact diag_bound s rfl)
+    haveI := diag_hint s (s.header_len); exact diag_bound s rfl)
 
-theorem link (h : B.Small) {d d' : σ → Dart B.Record}
-    (hd : (B.recordCodec.prod port).Easy s.mesoWidth S 0 d)
-    (hd' : (B.recordCodec.prod port).Easy s.mesoWidth S 0 d') :
-    Test s.mesoWidth S (s.B (10^10)) (fun x => B.Linked (d x) (d' x)) := by
-  have tiles := (hd.fst.snd.prod hd.snd).prod (hd'.fst.snd.prod hd'.snd)
-  have hr := hd.fst.fst
-  have hr' := hd'.fst.fst
+theorem link (h : B.Small) {d d' : σ → Dart B.Record} :
+    (B.recordCodec.prod port).Easy s.mesoWidth S 0 d →
+    (B.recordCodec.prod port).Easy s.mesoWidth S 0 d' → Test s.mesoWidth S (s.B (10^10))
+    (fun x => B.Linked (d x) (d' x)) :=
+  by
+  intro hd hd'
+  rcases hd.fst.fst, hd'.fst.fst with ⟨hr, hr'⟩
   have gate (p : Dart B.kit.R × Dart B.kit.R → Prop) :
-      Test s.mesoWidth S 1 (fun x => p (B.forget (d x), B.forget (d' x))) :=
-    (tiles.gate_test (by
+      Test s.mesoWidth S 1 _ :=
+    (((hd.fst.snd.prod hd.snd).prod (hd'.fst.snd.prod hd'.snd)).gate_test (by
       apply le_trans _ (le_max_right _ _)
       simp only [len_prod, len_port]
-      change (tiny B.kit.R).len + 2 + ((tiny B.kit.R).len + 2) ≤ s.mesoWidth
       haveI := diag_hint s h.tile_len; exact diag_bound s rfl) p).mono (by simp)
   have outer (i) :=
     (gate (fun a => B.Bridge a.1 a.2 i)).and
       ((hr'.fst.eq (s.easy_neighbor hr.fst i)).and (hr'.snd.snd.eq hr.snd.snd))
-  have inner := (gate (fun a => B.Internal a.1 a.2)).and (hr'.eq hr)
-  exact (inner.or (Test.ex outer)).mono (by
+  exact (((gate (fun a => B.Internal a.1 a.2)).and (hr'.eq hr)).or (Test.ex outer)).mono (by
     rw [Nat.card_fin]
     haveI := diag_hint s s.pid_len.le
     haveI := diag_hint s s.pin_len
@@ -212,7 +207,7 @@ theorem test (h : B.Small) : Test s.mesoWidth B.recordCodec.env.src s.loomBudget
   have hr : B.recordCodec.env.Easy s.mesoWidth B.recordCodec.env.src 0 id := .id _
   exact ((h.preamble hr.self).and
     (Test.all fun i => h.link (hr.self.prod (.const i)) (hr.nbr i))).mono (by
-      rw [Nat.card_fin]; exact diag_bound s rfl)
+      simpa only [Nat.card_fin] using diag_bound s rfl)
 
 theorem pin_bound (i : s.Pin) : (i.1.val : ℤ).natAbs ≤ s.D := by
   simpa using Nat.le_of_lt_succ i.1.isLt
@@ -220,14 +215,11 @@ theorem pin_bound (i : s.Pin) : (i.1.val : ℤ).natAbs ≤ s.D := by
 theorem step_bound (h : B.Small) (i : s.Pin) (d : B.D) :
     (B.gate.slope d * s.shift i).natAbs ≤ s.D := by
   rw [Int.natAbs_mul, Scale.shift, Int.natAbs_neg]
-  have h₁ : (B.gate.slope d).natAbs ≤ 1 := by
-    apply Int.ofNat_le.mp; simpa using h.slope d
+  have h₁ : (B.gate.slope d).natAbs ≤ 1 := Int.ofNat_le.mp <| by simpa using h.slope d
   exact (Nat.mul_le_mul h₁ (pin_bound i)).trans_eq (Nat.one_mul _)
 
-theorem offset_bound (h : B.Small) (i : s.Pin) (d : B.D) : (B.offset i d).natAbs ≤ s.D + s.D := by
-  have h₂ : (B.gate.limit d).natAbs ≤ s.D := by
-    apply Int.ofNat_le.mp; simpa using h.limit d
-  exact (Int.natAbs_sub_le ..).trans (Nat.add_le_add (h.step_bound i d) h₂)
+theorem offset_bound (h : B.Small) i d : (B.offset i d).natAbs ≤ s.D + s.D := (Int.natAbs_sub_le
+  ..).trans <| Nat.add_le_add (h.step_bound ..) <| Int.ofNat_le.mp <| by simpa using h.limit d
 
 theorem charge_tile (h : B.Small) (t : B.kit.R) (d : B.D) :
     (B.kit.charge t d).natAbs ≤ 2^(s.B 1) := by
@@ -243,7 +235,7 @@ theorem exp_bound (h : B.Small) (r : B.Record) : (B.loom.exp r).natAbs ≤ 2^s.B
   exact (Int.natAbs_add_le ..).trans
     ((Nat.add_le_add hs (h.charge_tile ..)).trans (diag_bound s rfl))
 
-theorem charge_bound (h : B.Small) (r : B.Record) (d : B.D) :
+theorem charge_bound (h : B.Small) r d :
     (B.loom.charge r d).natAbs ≤ 2^s.B (10^9) := by
   have hs : (B.bonus B.offset r d).natAbs ≤ s.D+s.D := by
     rw [bonus]
@@ -260,39 +252,37 @@ theorem fast (h : B.Small) : B.loom.Fast B.recordCodec := by
     (r.snd.gate h.narrow B.marked).mono (by rw [Nat.mul_zero])
   have anchor : Test s.mesoWidth src (s.B (10^9)) (fun t => B.marked t.2 ∧ t.1.1 = s.origin) :=
     (mark.test.and (r.fst.fst.eq_const s.origin)).mono (by
-      rw [s.pid_len]
-      exact diag_bound s rfl)
+      simpa only [s.pid_len] using diag_bound s rfl)
   have shift : Digits s.mesoWidth src (s.B (10^10)) (fun t => s.shift t.1.2.2) :=
     (r.fst.snd.snd.fst.fin_val.cast.neg (s.B (10^9))
       (fun _ => (pin_bound _).trans (diag_bound s rfl))).mono (diag_bound s rfl)
   have offset (d : B.D) : Digits s.mesoWidth src (s.B (10^12)) (fun t => B.offset t.1.2.2 d) := by
     have a : Digits s.mesoWidth src 0 (fun _ => B.gate.slope d) := .const _
     have b : Digits s.mesoWidth src 0 (fun _ => B.gate.limit d) := .const _
-    have c := a.mul shift (s.B (10^9)) (fun _ => (h.step_bound _ d).trans (diag_bound s rfl))
-    exact (c.sub b (s.B (10^9)) (fun _ => (h.offset_bound _ d).trans (diag_bound s rfl))).mono (by
+    exact ((a.mul shift (s.B (10^9)) (fun _ => (h.step_bound _ d).trans (diag_bound s rfl))).sub b
+        (s.B (10^9)) (fun _ => (h.offset_bound _ d).trans (diag_bound s rfl))).mono (by
       exact diag_bound s rfl)
   have zero : Digits s.mesoWidth src 0 (fun _ => 0) := .const _
   have tile (d : B.D) : Digits s.mesoWidth src 1 (fun t => B.kit.charge t.2 d) :=
     (r.snd.gate_digits h.narrow (fun v => B.kit.charge v d)).mono (by rw [Nat.mul_zero])
   have le : 2^s.B (10^9) ≤ 2^s.loomBudget := diag_bound s rfl
-  refine {
-    dim := h.dim
-    row_fast := (s.fast_headerCodec.prod (fast_short h.narrow)).mono
-      (by haveI := diag_hint s h.tile_len; exact diag_bound s rfl)
-    test := h.test
-    mark := mark.mono (s.B_pos _)
-    label := (r.fst.fst.prod r.fst.snd.fst).mono (Nat.zero_le _)
-    weight := (r.snd.gate_digits h.narrow B.kit.wt).mono (by
-      rw [Nat.mul_zero]; exact diag_bound s rfl)
-    exp := ((Digits.ite anchor shift zero).add (tile B.gate.τ) (s.B (10^9)) h.exp_bound).mono (by
-      exact diag_bound s rfl)
-    exp_small := fun t => (h.exp_bound t).trans le
-    charge := fun d => ?_
-    charge_small := fun t d => (h.charge_bound t d).trans le
-  }
+  refine ⟨h.dim,
+    (s.fast_headerCodec.prod (fast_short h.narrow)).mono
+      (by haveI := diag_hint s h.tile_len; exact diag_bound s rfl),
+    h.test,
+    mark.mono (s.B_pos _),
+    (r.fst.fst.prod r.fst.snd.fst).mono (Nat.zero_le _),
+    (r.snd.gate_digits h.narrow B.kit.wt).mono (by
+      simpa only [Nat.mul_zero] using diag_bound s rfl),
+    ((Digits.ite anchor shift zero).add (tile B.gate.τ) (s.B (10^9)) h.exp_bound).mono
+      (diag_bound s rfl),
+    fun t => (h.exp_bound t).trans le,
+    fun d => ?_,
+    fun t d => (h.charge_bound t d).trans le⟩
   have bonus : Digits s.mesoWidth src (s.B (10^9)+s.B (10^12)+0+1) (fun t =>
       B.bonus B.offset t d) :=
-    (Digits.ite anchor (offset d) zero).congr (by intro t; rw [Bus.bonus]; split <;> rfl)
+    (Digits.ite anchor (offset d) zero).congr (fun t => by
+      rw [Bus.bonus]; split <;> rfl)
   exact ((tile d).add bonus (s.B (10^9)) (fun t => h.charge_bound t d)).mono (diag_bound s rfl)
 end Small
 end Bus
@@ -314,9 +304,9 @@ theorem arity_bound (s : Scale) : s.arity ≤ s.B z := by
   haveI := diag_hint s s.header_len
   exact diag_bound s rfl
 theorem total (s : Scale) : ∑ _ : s.pid, s.arity ≤ s.N * s.B z := by
-  rw [Finset.sum_const, Finset.card_univ, smul_eq_mul,
-    show Fintype.card s.pid = s.N by simp [Scale.pid, Scale.N]]
-  exact Nat.mul_le_mul_left _ (arity_bound s)
+  simpa only [Finset.sum_const, Finset.card_univ, smul_eq_mul,
+    show Fintype.card s.pid = s.N by simp [Scale.pid, Scale.N]] using Nat.mul_le_mul_left _
+        (arity_bound s)
 
 theorem calls (s : Scale) : Fintype.card s.Call ≤ 2^(s.N * s.B z) := by
   have h := Fintype.card_le_of_injective _ (s.query_inj (fun _ => false))
@@ -327,36 +317,31 @@ theorem calls (s : Scale) : Fintype.card s.Call ≤ 2^(s.N * s.B z) := by
 abbrev Comp (slab : Slab s.arity) := Grammar.Compression s z 100 (fun _ : Unit => slab)
 
 variable {slab : Slab s.arity} (c : Comp slab)
-abbrev bus : Bus s where
-  D := c.D
-  kit := c.kit ()
-  gate := c.costGate
+abbrev bus : Bus s := ⟨c.D, c.kit (), c.costGate⟩
 
 theorem small : (bus c).Small :=
   ⟨c.dim, (c.tiny _).records, (c.tiny _).charge, c.slope, c.limit⟩
-theorem bounded : (bus c).Bounded := by
-  intro x t ht
+theorem bounded : (bus c).Bounded := fun x t ht => by
   obtain ⟨size,lo,hi⟩ := c.bounds _ (total s) _ _ (s.shift_nonpos t.1.1) t.2 ht
   exact ⟨size.trans (diag_bound s rfl), lo, hi⟩
 
 def Works (slab : Slab s.arity) (F : Host s) : Prop := ∀ u, slab.value (s.ask u) = F.run u
-theorem sum_host {F : Host s} (h : Works slab F) (x : s.Input) :
-    F.val x = ∑ a : s.Call, (2 : ℝ) ^ s.shift a.1 *
-      ((∏ p, slab.value (s.query x a p) : ℤ) : ℝ) := by
-  unfold Works at h
-  rw [Fintype.sum_prod_type]
-  simp only [Host.val, Host.pinCounts, finsum_eq_sum_of_fintype, Int.cast_sum, Finset.mul_sum,
-    Scale.query, h]
-  rfl
+
 
 theorem near [SparseGenus] {F : Host s} (h : Works slab F) (x : s.Input) :
     Near (1/4) (F.val x) ((bus c).loom.val x) := by
-  rw [sum_host h x, (bus c).loom_val (bounded c) (bus c).correct,
+  rw [(by
+    unfold Works at h
+    simp only [Fintype.sum_prod_type, Host.val, Host.pinCounts, finsum_eq_sum_of_fintype,
+        Int.cast_sum, Finset.mul_sum,
+      Scale.query, h]
+    rfl : F.val x = ∑ a, 2 ^ s.shift a.1 *
+      ((∏ p, slab.value (s.query x a p) : ) : ℝ)), (bus c).loom_val (bounded c) (bus c).correct,
     show (1/4 : ℝ) = err 2 by norm_num [err]]
   exact Near.sum_budget
     (fun a _ => c.near _ (total s) (s.query x a) _ (s.shift_nonpos a.1))
-    (by rw [Finset.card_univ]; exact calls s)
-    (by exact diag_bound s rfl)
+    (by simpa only [Finset.card_univ] using calls s)
+    (diag_bound s rfl)
 
 theorem ask_easy (w k : ℕ) : (Codec.word (Fin s.arity)).Easy w s.invocCodec.src k s.ask := by
   have hr : s.invocCodec.Easy w s.invocCodec.src k id := .id _
@@ -372,22 +357,21 @@ theorem host_slab {F : Host s} (h : F.Fast) :
     ∃ a : Slab s.arity, a.Small (s.B p) (s.B 100) ∧ Works a F := by
   obtain ⟨a,hs,hv⟩ := (s.fast_invocCodec.mono (diag_bound s rfl)).slab
     (ask_easy _ _) h.digits (fun _ => h.bound ..)
-  refine ⟨a, hs.mono (by
+  exact ⟨a, hs.mono (by
     haveI := diag_hint s (arity_bound s)
-    exact diag_bound s rfl) (diag_bound s rfl), fun u => ?_⟩
-  simp [hv, finsum_eq_sum_of_fintype, s.ask_inj.eq_iff]
+    exact diag_bound s rfl) (diag_bound s rfl), fun u => by simp
+        [hv, finsum_eq_sum_of_fintype, s.ask_inj.eq_iff]⟩
 end PhaseA
 
 open PhaseA in
 public theorem CompressionImpliesPhaseA.assemblyStep [SparseGenus] [HasMeso] :
-    CompressionImpliesPhaseA := by
-  intro compress
-  obtain ⟨T,h⟩ := compress p z 100 le_rfl
-  use T
-  intro s hs F hf
-  obtain ⟨a,small_a,ha⟩ := host_slab hf
-  have pos : 0 < s.arity := (Nat.mul_pos s.L_pos s.n_pos).trans_le (Nat.le_add_left ..)
-  obtain ⟨c⟩ : Nonempty (Comp a) := h s hs _ (fun _ => pos) (fun _ => small_a)
-  obtain ⟨A,sa,fa,v⟩ := Loom.exists_soup ((small c).fast) ((bus c).regular (bus c).correct)
-  exact ⟨A,sa,fa,fun x => by rw [v]; exact near c ha x⟩
+    CompressionImpliesPhaseA := fun compress => (compress p z 100 le_rfl).elim fun T h => by
+      use T
+      intro s hs F hf
+      obtain ⟨a,small_a,ha⟩ := host_slab hf
+      obtain ⟨c⟩ := h s hs _ (fun _ => (Nat.mul_pos s.L_pos s.n_pos).trans_le <| Nat.le_add_left ..)
+        fun _ => small_a
+      obtain ⟨A,sa,fa,v⟩ := Loom.exists_soup (small c).fast <| (bus c).regular (bus c).correct
+      use A, sa, fa
+      exact fun x => by simpa only [v] using near c ha x
 end OAI.NumberTheory.Transcendence.Tensor.Diagonal

@@ -24,10 +24,7 @@ theorem normalized_integral_abs_gaussianReal :
     norm_num [Real.Gamma_one] at h
     simpa only [neg_mul] using h
   have hfull : (∫ x : ℝ, |x| * exp (-(1 / 2) * x ^ 2)) = 2 := by
-    have h := integral_comp_abs (f := fun x : ℝ ↦ x * exp (-(1 / 2) * x ^ 2))
-    change (∫ x : ℝ, |x| * exp (-(1 / 2) * |x| ^ 2)) =
-      2 * ∫ x : ℝ in Ioi 0, x * exp (-(1 / 2) * x ^ 2) at h
-    simpa only [sq_abs, hpos, mul_one] using h
+    grind [integral_comp_abs, exp, Ioi, sq_abs, mul_one]
   rw [integral_gaussianReal_eq_integral_smul one_ne_zero, ← integral_const_mul]
   convert hfull using 1
   congr 1

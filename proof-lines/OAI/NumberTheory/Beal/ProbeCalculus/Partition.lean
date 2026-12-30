@@ -41,11 +41,11 @@ Further properties of sectors and their partitions. In particular:
 
 namespace OAI.NumberTheory.Beal.Cone.Sector
 variable {I J K I' J' : Sector} {p : Finset Sector}
-theorem Apart.mono (h : I.Apart J) (hi : I' ≤ I) (hj : J' ≤ J) : I'.Apart J' := by
-  grind only [le_iff, Apart]
+theorem Apart.mono : I.Apart J → I' ≤ I → J' ≤ J → I'.Apart J' := by
+  grind [le_iff, Apart]
 
 theorem Apart.not_le (h : I.Apart J) : ¬ I ≤ J := by grind only [le_iff, Apart, I.lt]
-theorem Apart.ne (h : I.Apart J) : I ≠ J := fun e => h.not_le e.le
+
 theorem Split.mem (h : I.Split J K) (r : ℝ) : r ∈ I ↔ r ∈ J ∨ r ∈ K := by
   grind only [Split, mem_iff, J.lt, K.lt]
 
@@ -76,25 +76,22 @@ theorem subsector_induction {motive : ∀ I : Sector, J ≤ I → Prop} (h : J �
     (self : motive J le_rfl)
     (split : ∀ {I I' K : Sector} (s : I.Bisect I' K) (h : J ≤ I'),
       (∀ U ≤ I, J.Apart U → U ≤ I' ∨ U ≤ K) →
-      motive I' h → motive I (h.trans s.left_le)) :
+      motive I' h → motive _ (h.trans s.left_le)) :
     motive I h := by
   have left : ∀ {I : Sector} (h : J ≤ I), J.hi = I.hi → motive I h := by
     intro I h hh
     rcases (le_iff.mp h).1.eq_or_lt with hl | hl
     · obtain rfl : I = J := Sector.ext hl hh.symm
       exact self
-    obtain ⟨K,s⟩ := split_of_right hl hh
-    refine split (.inr s) le_rfl ?_ self
-    intro U hu ha
-    grind only [Split, Apart, le_iff, U.lt]
+    exact (split_of_right hl hh).elim fun K s => split (.inr s) le_rfl
+        (fun U hu ha => by grind only [Split, Apart, le_iff, U.lt]) self
   rcases (le_iff.mp h).2.eq_or_lt with hh | hh
   · exact left h hh
   let I' : Sector := ⟨I.lo, J.hi, lt_of_le_of_lt (le_iff.mp h).1 J.lt⟩
   have h' : J ≤ I' := le_iff.mpr ⟨(le_iff.mp h).1,le_rfl⟩
   obtain ⟨K,s⟩ := split_of_left (I := I) (J := I') rfl hh
   refine split (.inl s) h' ?_ (left h' rfl)
-  intro U hu ha
-  grind only [Split, Apart, le_iff, J.lt]
+  exact fun U hu ha => by grind only [Split, Apart, le_iff, J.lt]
 
 section
 variable [DecidableEq Sector]
@@ -103,53 +100,55 @@ theorem Bisect.pair (h : I.Bisect J K) : I.Partition {J,K} where
   apart := by simp [h.apart, h.apart.symm]
   cover := by simpa using fun r => (h.mem r).mp
 
-theorem Partition.split_off (hp : I.Partition p) (s : I.Split J K)
-    (hj : J ∈ p) : K.Partition (p.erase J) := by
+theorem Partition.split_off : I.Partition p → I.Split J K → J ∈ p → K.Partition (p.erase J) := by
+  intro hp s hj
   constructor
-  · intro U hU
-    obtain ⟨ne,hu⟩ := Finset.mem_erase.mp hU
-    have := hp.le hu
-    have := hp.apart hu hj ne
-    grind only [Apart, Split, U.lt, le_iff]
-  · exact fun _ hu _ hv => hp.apart (Finset.mem_of_mem_erase hu) (Finset.mem_of_mem_erase hv)
-  · have closed : IsClosed (⋃ U ∈ p.erase J, (U : Set ℝ)) :=
-      (p.erase J).finite_toSet.isClosed_biUnion fun U _ => U.isClosed
-    intro r hr
-    suffices r ∈ ⋃ U ∈ p.erase J, (U : Set ℝ) by
-      obtain ⟨U,hU,e⟩ := Set.mem_iUnion₂.mp this
-      exact ⟨U,hU,e⟩
-    refine closure_minimal (s := Set.Ioc K.lo K.hi) ?_ closed (by rwa [closure_Ioc K.lt.ne])
-    intro t ht
-    obtain ⟨U,hu,e⟩ := hp.cover t (s.right_le ⟨ht.1.le, ht.2⟩)
-    exact Set.mem_iUnion₂.mpr ⟨U, Finset.mem_erase.mpr
-      ⟨fun eq => ht.1.not_ge ((eq ▸ e : t ∈ J).2.trans s.2.1.le), hu⟩, e⟩
+  intro U hU
+  obtain ⟨ne,hu⟩ := Finset.mem_erase.mp hU
+  have := hp.le hu
+  have := hp.apart ..
+  grind [Apart, Split, U.lt, le_iff]
+  exact fun _ hu _ hv => hp.apart (Finset.mem_of_mem_erase hu) <| Finset.mem_of_mem_erase hv
+  intro r hr
+  suffices r ∈ ⋃ U ∈ p.erase J, U by
+    simp_all
+  refine closure_minimal ?_ ((p.erase J).finite_toSet.isClosed_biUnion fun U _ => isClosed_Icc)
+      <| by
+    rwa [closure_Ioc K.lt.ne]
+  intro t ht
+  obtain ⟨U,hu,e⟩ := hp.cover t <| s.right_le ⟨ht.1.le, ht.2⟩
+  exact Set.mem_iUnion₂.mpr ⟨U, Finset.mem_erase.mpr
+    ⟨fun eq => ht.1.not_ge <| (eq ▸ e).2.trans s.2.1.le, hu⟩, e⟩
 end
 
 /-- Additive induction by splitting off the leftmost piece. -/
-theorem Partition.sum {α : Type*} [AddCommMonoid α] (h : I.Partition p) (f : Sector → α)
-    (hf : ∀ ⦃I J K : Sector⦄, I.Split J K → f I = f J + f K) : f I = ∑ J ∈ p, f J := by
-  classical
-  induction p using Finset.strongInductionOn generalizing I with
-  | _ p ih =>
-    obtain ⟨J,hj,e⟩ := h.cover _ I.lo_mem
-    obtain ⟨hl,hh⟩ := le_iff.mp (h.le hj)
-    have lo := hl.antisymm e.1
-    rcases hh.eq_or_lt with eq | lt
-    · obtain rfl := Sector.ext lo eq.symm
-      exact (Finset.sum_eq_single_of_mem _ hj (fun _ hu ne =>
-        ((h.apart hu hj ne).not_le (h.le hu)).elim)).symm
-    obtain ⟨K,s⟩ := split_of_left lo lt
-    rw [hf s, ih _ (Finset.erase_ssubset hj) (h.split_off s hj), Finset.add_sum_erase _ _ hj]
+theorem Partition.sum {α : Type*} [AddCommMonoid α] (h : I.Partition p) (f : Sector → α) :
+    (∀ ⦃I J K : Sector⦄, I.Split J K → f I = f J + f K) → f I = ∑ J ∈ p, f J :=
+  fun hf => by classical
+    induction p using Finset.strongInductionOn generalizing I with
+    | _ p ih =>
+      obtain ⟨J,hj,e⟩ := h.cover _ I.lo_mem
+      obtain ⟨hl,hh⟩ := le_iff.mp (h.le hj)
+      have lo := hl.antisymm e.1
+      rcases hh.eq_or_lt with eq | lt
+      · obtain rfl := Sector.ext lo eq.symm
+        exact (Finset.sum_eq_single_of_mem _ hj (fun _ hu ne =>
+          ((h.apart hu hj ne).not_le (h.le hu)).elim)).symm
+      obtain ⟨K,s⟩ := split_of_left lo lt
+      rw [hf s, ih _ (Finset.erase_ssubset hj) (h.split_off s hj), Finset.add_sum_erase _ _ hj]
 
 theorem Split.mass (h : I.Split J K) : I.mass = J.mass + K.mass := by
-  simpa only [h.eq_sup] using mass_add h.2.1
+  simpa [h.eq_sup] using mass_add h.2.1
 
 theorem Split.width (h : I.Split J K) (f : ℝ → ℝ) (hf : Continuous f) :
     I.width f = J.width f + K.width f := by
-  simpa only [h.eq_sup] using width_split J h.2.1 hf
+  simpa only [h.eq_sup] using by
+    rw [width_eq_interval, width_eq_interval, width_eq_interval, lo_sup, hi_sup,
+      min_eq_left (h.2.1 ▸ J.lt.le), max_eq_right (h.2.1 ▸ K.lt.le), h.2.1,
+      intervalIntegral.integral_add_adjacent_intervals
+        (hf.intervalIntegrable _ _) (hf.intervalIntegrable _ _)]
 
-theorem Split.dot (h : I.Split J K) (a : Plane) : I.dot a = J.dot a + K.dot a :=
-  h.width _ (continuous_temp a)
+theorem Split.dot (h : I.Split J K) a : I.dot a = J.dot a + K.dot a := h.width _ (continuous_temp a)
 theorem Partition.mass (h : I.Partition p) : I.mass = ∑ J ∈ p, J.mass :=
   h.sum _ fun _ _ _ s => s.mass
 end OAI.NumberTheory.Beal.Cone.Sector

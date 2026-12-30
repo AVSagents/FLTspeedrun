@@ -22,8 +22,6 @@ lemma approximate (v : (K →+* ℂ) → ℂ) (hv : ∀ σ, v (star σ) = conj (
     simp only [a, Complex.re_eq_add_conj, div_mul_eq_mul_div, ← Finset.sum_div,
       add_mul, Finset.sum_add_distrib, repr]
     simpa [hv] using congrArg (fun u => (v σ + u) / 2) (congrArg conj (repr (star σ)))
-  let f := σ.comp (algebraMap (𝓞 K) K)
-  change Tendsto (fun n => _ * f _) _ _
   simp_rw [map_sum, map_zsmul, zsmul_eq_mul, Finset.mul_sum, ← mul_assoc]
   rw [← ha]
   refine tendsto_finsetSum _ fun i _ => Tendsto.mul_const _ ?_
