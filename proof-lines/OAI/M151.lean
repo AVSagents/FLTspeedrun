@@ -1,7 +1,5 @@
 -- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.NumberTheory.Beal.SectorTap.Sweep
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
 variable (K : Type)
 section
@@ -25,20 +23,19 @@ def _root_.Real.logScale {m} : ℝ → Nat.calibrationLetter m → ℝ := fun w 
 variable [NumberField K] {m K} (s : Spectral.Input K) (U₁ t₁)
 structure _root_.Nat.Act.Vol (a : Nat.Act K m) w where
   len : (K →+* ℂ) → m.calibrationLetter → ℝ
-  lo : (K →+* ℂ) → (Matrix _ _) ℂ
+  lo : (K →+* ℂ) → Matrix _ _ ℂ
   rank : m.calibrationLetter → ℕ
-  diag : ∀ σ, ∀ i, lo σ i i = 1
+  diag : ∀ σ i, lo σ i i = 1
   tri : ∀ σ i j, lo σ i j ≠ 0 → i = j ∨ rank j < rank i ∧ a.h i ≤ a.h j
   norm_sq :
-    ∀ σ,
-      ∀ i,
+    ∀ σ i,
         ∑ j, ‖(lo σ * a.mat.map (σ ·)) i j‖ ^ 2 * Real.exp (2 * Real.logScale w j) ≤
           Real.exp (2 * len σ i)
   total : ∀ σ, ∑ i, len σ i = ∑ j : m.calibrationLetter, w.logScale j
 def _root_.Nat.Act.Vol.pred {a : Nat.Act K m} {w} (v : a.Vol w) :=
   ∑ i, a.h i * ∑ σ, v.len σ i
 def _root_.Nat.Act.idle : Nat.Act K m :=
-  ⟨1, fun _ => 0⟩
+  .mk 1 fun _ => 0
 def _root_.Matrix.xOnly :
     Matrix m.calibrationCoord m.calibrationCoord (𝓞 K) →
       FnR m.calibrationCoord → Nat.Act K m :=
@@ -46,9 +43,9 @@ def _root_.Matrix.xOnly :
 def _root_.Spectral.Input.calibrationCipher :
     Matrix s.m.calibrationCoord s.m.calibrationCoord (𝓞 K) :=
   .fromBlocks 1 (-s.L) 0 1
-def _root_.Spectral.Input.cipherFlag :
-    FinPlace K → Matrix s.m.calibrationCoord s.m.calibrationCoord (𝓞 K) := fun v =>
-  .fromBlocks 1 (-s.L) 0 <| s.flag v |>.mat.map (·)
+def _root_.Spectral.Input.cipherFlag (v : FinPlace K) :
+    Matrix s.m.calibrationCoord s.m.calibrationCoord (𝓞 K) := .fromBlocks 1 (-s.L) 0
+    <| s.flag v |>.mat.map (·)
 def _root_.Spectral.Input.pureH : FnR s.m.calibrationCoord :=
   Sum.elim (fun _ => U₁) fun _ => t₁
 def _root_.Spectral.Input.flagH : FinPlace K → FnR s.m.calibrationCoord := fun v =>
@@ -83,10 +80,8 @@ def _root_.Spectral.Input.State.newMarks : S.P.env.Test K :=
   S.P.markers S.newSlots S.top
 def _root_.Spectral.Input.State.marks :=
   S.oldMarks + S.newMarks
-def _root_.Spectral.Input.State.taps : S.P.env.Test K :=
-  S.P.taps (S.B ⊗ₖ a.mat) fun j => S.d j.1 + a.h j.2
-def _root_.Spectral.Input.State.reserve : S.P.env.Test K :=
-  S.P.taps (S.B ⊗ₖ a.mat) (fun _ => H) m₁
+def _root_.Spectral.Input.State.taps := S.P.taps (S.B ⊗ₖ a.mat) fun j => S.d j.1 + a.h j.2
+def _root_.Spectral.Input.State.reserve := S.P.taps (S.B ⊗ₖ a.mat) (fun _ => H) m₁
 def _root_.Spectral.Input.State.resCost :=
   𝔼 x, ∑ i, (H - (S.d x + a.h i)) * (Module.finrank ℚ K * Real.log m₁)
 def _root_.Spectral.Input.State.h :=
@@ -111,18 +106,16 @@ structure _root_.Spectral.Input.State.Regular (g : OAI.NumberTheory.Beal.Rate) �
   len x z : z ∈ S.old x → z.band.len = Real.cyclicFreq.len
   freq x z :
     z ∈ S.old x → z.band.lo / S.κ ∈ Set.Icc (Real.exp (g.r 49000)) (Real.exp (g.r 70000))
-theorem _root_.Spectral.Input.State.denom_pos [Nonempty A₁] : 0 < m → 0 < S₁.denom := by
-  intro
+theorem _root_.Spectral.Input.State.denom_pos [Nonempty A₁] : 0 < m → 0 < S₁.denom := fun _ => by
   apply mul_pos (S₁.P.angle.omega_pos.mul_pos (by positivity))
   positivity
 theorem _root_.Spectral.Input.State.newMarks_eq_sum :
     S₁.newMarks = ∑ x, ∑ τ, S₁.P.marker (x, .inl (.inl (s.slot τ))) ⟨τ, S₁.band⟩ S₁.top := by
   rw [Spectral.Input.State.newMarks, Nat.Packet.markers, Fintype.sum_prod_type]
-  apply rfl.sum_congr
-  intro x _
-  simp only [Spectral.Input.State.newSlots, Spectral.Input.currentSlots, Multiset.map_map]
-  change (∑ i, ∑ τ ∈ _, _ = _)
-  simp [Finset.sum_filter, Finset.sum_comm]
+  exact rfl.sum_congr fun x _ => by
+    simp only [Spectral.Input.State.newSlots, Spectral.Input.currentSlots, Multiset.map_map]
+    change ∑ i, ∑ τ ∈ _, _ = _
+    simp [Finset.sum_filter, Finset.sum_comm]
 theorem _root_.Spectral.Input.State.oldMarks_eq_sum :
     S₁.oldMarks = ∑ x, ∑ z : S₁.old x, ∑ i, S₁.P.marker (x, i) z S₁.top := by
   rw [Spectral.Input.State.oldMarks, Nat.Packet.markers, Fintype.sum_prod_type]
@@ -137,7 +130,7 @@ theorem _root_.Spectral.Input.State.marks_pure : S₁.marks.Pure :=
 theorem _root_.Spectral.Input.State.taps_taps a : S₁.taps a |>.Taps :=
   S₁.P.taps_taps.infer3
 theorem _root_.Spectral.Input.State.reserve_taps a q H : S₁.reserve a q H |>.Taps :=
-  (S₁.P.taps_taps _ _) _
+  S₁.P.taps_taps.infer3
 theorem _root_.Spectral.Input.State.sum_eq_denom (f : FnR A₁) :
     ∑ x, S₁.P.angle.ω * m * f x = S₁.denom * 𝔼 x, f x := by
   rw [Finset.mul_sum.infer3.symm, Fintype.card_mul_expect.infer1.symm, mul_assoc.infer3.symm]
@@ -192,25 +185,22 @@ structure _root_.Spectral.Input.State.Good C U t (small : Finset _) g ε m exten
       S₁.cost C (S₁.oldMarks + S₁.taps .idle + S₁.reserve .idle m (g.r 500000)) + ε
 variable (s)
 def _root_.Spectral.Input.Calibrated :=
-  ∀ U,
-    ∀ t,
+  ∀ U t,
       Real.cyclicFreq.width < t →
         t < U →
           (∀ v, (s.flag v).w / 2 < t) →
             (∀ v, t + (s.flag v).w / 2 < U) →
-              ∀ small,
-                ∀ M,
+              ∀ small M,
                   0 < M →
                     ∀ᶠ r : OAI.NumberTheory.Beal.Rate in Filter.atTop,
                       ∀ᶠ g in Filter.atTop,
-                        ∃ q,
-                          ∃ A,
+                        ∃ q A,
                             ∃ (_ : Fintype A) (_ : Nonempty A) (S : s.State q A),
                               ∃ m, 0 < m ∧ M ∣ m ∧ S.Good U₁ U t small g (r.r (-500)) m
 structure _root_.Spectral.Input.Trans where
   N : ℕ
   pos : 0 < N
-  A : (Matrix _ _) (𝓞 K)
+  A : Matrix _ _ (𝓞 K)
   mat : Matrix s.m.calibrationCoord s.m.calibrationCoord (𝓞 K)
   unit : IsUnit mat
   row :
@@ -229,7 +219,7 @@ lemma _root_.Calibration.cipherFlag_det : (s.cipherFlag v).det = 1 := by
   grind [RingHom.map_det.infer2.symm, s.flag.infer1.det]
 def _root_.Nat.Act.idle_unit : IsUnit (Nat.Act.idle : Nat.Act K m₁).mat :=
   isUnit_one
-def _root_.IsUnit.xOnly_unit {M : (Matrix _ _) (𝓞 K)} (hM : IsUnit M)
+def _root_.IsUnit.xOnly_unit {M : Matrix _ _ (𝓞 K)} (hM : IsUnit M)
     (h : FnR m₁.calibrationCoord) : IsUnit (M.xOnly h).mat := by simpa [Matrix.xOnly]
 lemma _root_.Spectral.Input.pure_unit : IsUnit (s.actPure U t).mat :=
   IsUnit.xOnly_unit
@@ -251,8 +241,9 @@ lemma _root_.Spectral.Input.mix_h_mem (ht : 0 ≤ t - (s.flag v).w / 2)
       simp [Spectral.Input.actMix, Spectral.Input.flagH] <;>
     grind
 def _root_.Real.idleVol : (Nat.Act.idle : Nat.Act K m₁).Vol H :=
-  ⟨_, fun _ => 1, fun _ => 0, fun _ _ => Matrix.one_apply_eq.infer1, by simpa [Matrix.one_apply],
-    by simp [Nat.Act.idle, Matrix.one_apply, apply_ite], fun _ => rfl⟩
+  .mk _ (fun _ => 1) (fun _ => 0) (fun _ _ => Matrix.one_apply_eq.infer1) (by simpa
+      [Matrix.one_apply])
+    (by simp [Nat.Act.idle, Matrix.one_apply, apply_ite]) fun _ => rfl
 variable {s}
 def _root_.Spectral.Input.State.resNet a q H :=
   S₁.cost v (S₁.oldMarks + S₁.taps a + S₁.reserve a q H) - S₁.resCost a q H
@@ -294,7 +285,7 @@ def _root_.Spectral.Input.State.Z i :=
 def _root_.Spectral.Input.State.resp (a : s.m.Act K) j x :=
   a.mat *ᵥ S.primed j x
 def _root_.Spectral.Input.State.ask (f : S.P.Assign → 𝓞 K) h (m := 0) :=
-  Real.testTap ⟨S.P.angle.cut, f, S.P.typed _, m⟩ h
+  Real.testTap (.mk S.P.angle.cut f S.P.typed.infer1 m) h
 @[simp]
 theorem _root_.Spectral.Input.State.scale_ask b : (S.ask x h m).scale b = S.ask x (b * h) m :=
   rfl
@@ -334,8 +325,7 @@ theorem _root_.Spectral.Input.State.sees_ask {x m H f} :
 theorem _root_.Spectral.Input.State.sees_taps {x a} :
     W.Sees (S.taps a |>.read L) x ↔
       W.Assigns S.P.env x ∧
-        ∀ j,
-          ∀ i,
+        ∀ j i,
             W.HasTapMod S.P.angle.cut (S.d j.1 + a.h i) 0 fun n w =>
               S.resp a j (x n w) i := by
   simp [Spectral.Input.State.taps, Spectral.Input.State.packet_taps_eq,
@@ -344,22 +334,21 @@ theorem _root_.Spectral.Input.State.sees_taps {x a} :
 end
   -- Revised for ShortFLT9, adapted from OpenAI.
 lemma _root_.Real.finite_log_le x : {p : Nat.Primes | Real.log p.val ≤ x}.Finite :=
-  (Set.finite_Iic.infer1.preimage Nat.Primes.coe_nat_injective.injOn).subset fun p => fun hp =>
-    Nat.le_floor <| (Real.log_le_iff_le_exp (by exact_mod_cast p.property.pos)) hp
+  (Set.finite_Iic.infer1.preimage Nat.Primes.coe_nat_injective.injOn).subset fun p hp =>
+    Nat.le_floor <| Real.log_le_iff_le_exp (mod_cast p.property.pos) hp
 def _root_.Real.primeEstimatePrimes x :=
   Real.finite_log_le x |>.toFinset
 lemma _root_.PrimeEstimate.mem_primes {x p} :
     p ∈ x.primeEstimatePrimes ↔ Real.log p.val ≤ x := by simp [Real.primeEstimatePrimes]
 structure _root_.PrimeEstimate.Result where
   theta :
-    (∃ c,
+    ∃ c,
       0 < c ∧
         ∀ᶠ x in Filter.atTop,
-          |∑ p ∈ x.primeEstimatePrimes, Real.log p.val - x.exp| ≤ Real.exp (x - c * √x))
+          |∑ p ∈ x.primeEstimatePrimes, Real.log p.val - x.exp| ≤ Real.exp (x - c * √x)
 open Classical BigOperators
   -- Revised for ShortFLT9, adapted from OpenAI.
-theorem _root_.Angle.mem_leaf_of_double (a : Angle) {D r} : 2 * r ∈ D → r ∈ a.leaf D := by
-  intro h
+theorem _root_.Angle.mem_leaf_of_double (a : Angle) {D r} : 2 * r ∈ D → r ∈ a.leaf D := fun h => by
   simp [Band.mem_iff]
   constructor <;> linarith [h.1, h.2, a.pos.mul_pos D.pos, a.pos.mul_pos D.hi_pos]
 variable (κ) (E₁ : Band) (p : Nat.Primes)
@@ -384,7 +373,7 @@ theorem _root_.Real.cyclicFreq.profile_nonneg : 0 ≤ Real.cyclicFreq.echoProfil
 theorem _root_.Real.cyclicFreq.le_depth :
     Real.cyclicFreq.echoProfile κ₁ E p₁ r ≤ Real.cyclicFreq.echoDepth p₁ := by
   unfold Real.cyclicFreq.echoProfile
-  split <;> [rename_i h; exact Real.cyclicFreq.echoDepth_pos .. |>.le]
+  split <;> [rename_i h; exact Real.cyclicFreq.echoDepth_pos.infer1 |>.le]
   have := NumberTheory.prime_pos p₁
   rw [Real.cyclicFreq.echoDepth, div_mul_div_comm,
     div_le_div_iff₀ (zero_lt_two.le.pos_of_mul_pos_right (E.mem_pos h.1))
@@ -399,8 +388,7 @@ theorem _root_.LT.lt.echoWindow : Function.Window 0 <| Real.cyclicFreq.echoProfi
     Measurable.ite (this.measurable.inter (Real.cyclicFreq.measurableSet.preimage (by fun_prop)))
       (by fun_prop) measurable_const
   intros
-  apply ite_eq_right
-  grind
+  exact ite_eq_right <| by grind
 end
 def _root_.Real.echoPrimes w :=
   Real.primeEstimatePrimes w |>.filter fun p => κ ≤ Real.log p.val ∧ Real.log p.val < w
@@ -437,7 +425,7 @@ theorem _root_.Real.Clear.sum_amount (h : Real.Clear u ε) {κ} (hk : 0 < κ) E 
             ((zero_lt_two.logHaar_integrable_mul.infer1).mpr
               (E.measurableSet.integrable_indicator_iff.mpr
                 (E.logHaar_lt_top.ne.integrableOn_const eNorm_ne_top))) <|
-          (by fun_prop)
+          by fun_prop
       intro r
       simp only [Function.comp_apply]
       by_cases hr : 2 * r ∈ E
@@ -455,7 +443,7 @@ theorem _root_.Real.Clear.sum_amount (h : Real.Clear u ε) {κ} (hk : 0 < κ) E 
         Real.log_le_log (by positivity) <|
           Real.cyclicFreq.pos.div_le_div_of_nonneg_left (by positivity) Real.cyclicFreq.lt.le
       have h1 := h.infer1 hx
-      have h2 := h _ <| hx.trans hxy
+      have h2 := h.infer1 <| hx.trans hxy
       rw [Real.exp_log (by positivity)] at h1 h2
       have hs :
         (Real.log (2 * r / κ / Real.cyclicFreq.lo)).primeEstimatePrimes \
@@ -466,10 +454,10 @@ theorem _root_.Real.Clear.sum_amount (h : Real.Clear u ε) {κ} (hk : 0 < κ) E 
       exact Echo.mem_primes.mpr (by grind)
       refine
         le_trans ?_ <|
-          Finset.sum_le_sum_of_subset_of_nonneg hs fun _ => fun _ _ =>
+          Finset.sum_le_sum_of_subset_of_nonneg hs fun _ _ _ =>
             Real.cyclicFreq.profile_nonneg hk ..
-      refine le_trans ?_ <| Finset.sum_le_sum fun p hp => (if_pos ⟨hr, ?_⟩).ge
-      rw [← Finset.sum_div, ← Finset.mul_sum,
+      refine le_trans ?_ <| Finset.sum_le_sum fun p hp => (if_pos <| .intro hr ?_).ge
+      rw [Finset.sum_div.infer3.symm, Finset.mul_sum.infer3.symm,
         Finset.sum_sdiff_eq_sub fun p hp =>
           PrimeEstimate.mem_primes.mpr <| (PrimeEstimate.mem_primes.mp hp).trans hxy,
         this.le_div_iff₀, hk.div_le_iff₀'.symm, Band.width]
@@ -477,7 +465,7 @@ theorem _root_.Real.Clear.sum_amount (h : Real.Clear u ε) {κ} (hk : 0 < κ) E 
       simp [PrimeEstimate.mem_primes] at hp
       rw [Real.log_le_log_iff (NumberTheory.prime_pos p) (by positivity),
         Real.log_lt_log_iff (by positivity) <| NumberTheory.prime_pos p] at hp
-      rwa [Band.mem_iff, ← div_div, ←
+      rwa [Band.mem_iff, div_div.infer3.symm, ←
         le_div_comm₀ (NumberTheory.prime_pos p) Real.cyclicFreq.pos, ←
         div_lt_comm₀ Real.cyclicFreq.hi_pos <| NumberTheory.prime_pos p]
       grind [hr.indicator_of_notMem, Finset.sum_nonneg, Real.cyclicFreq.profile_nonneg]

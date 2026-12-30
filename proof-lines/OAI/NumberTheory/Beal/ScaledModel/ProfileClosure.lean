@@ -1,7 +1,5 @@
 -- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.NumberTheory.Beal.Jets.WittScale
-set_option maxHeartbeats 800000
-set_option synthInstance.maxHeartbeats 45000
 noncomputable section
 variable {K : Type}
 section
@@ -14,44 +12,42 @@ structure _root_.FinPlace.ScaledModel.RealizesProfile (W : L.series.World) (c : 
   floor : W.At 0 x
   has : W.Has (L.view c Profile.Shape.id 0 f) fun j ω => L.glob j <| x j ω
 variable {W c x y f g L} (hx : L.RealizesProfile W c f x)
-theorem _root_.FinPlace.ScaledModel.RealizesProfile.congr :
-    (L.RealizesProfile W c) f x →
-      (∀ᶠ j in L.U, x j = y j) → (L.RealizesProfile W c) f y :=
-  fun hx h => ⟨hx.typed.congr h, hx.floor.congr h, hx.has.congr (h.mono (by grind))⟩
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.congr (hx : L.RealizesProfile W c f x) (h :
+    (∀ᶠ j in L.U, x j = y j)) : L.RealizesProfile W c f y :=
+    ⟨hx.typed.congr h, hx.floor.congr h, hx.has.congr (h.mono (by grind))⟩
 @[simp]
-theorem _root_.FinPlace.ScaledModel.RealizesProfile.zero : (L.RealizesProfile W c) f 0 :=
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.zero : L.RealizesProfile W c f 0 :=
   ⟨W.typed_const .., W.at_const .., W.has_const.infer1 fun i => L.glob i 0⟩
 include hx
-theorem _root_.FinPlace.ScaledModel.RealizesProfile.add (hy : (L.RealizesProfile W c) f y) :
-    (L.RealizesProfile W c) f (x + y) := by
-  use hx.typed.add hy.typed, hx.floor.add hy.floor
-  simpa using! hx.has.add hy.has
-theorem _root_.FinPlace.ScaledModel.RealizesProfile.neg : (L.RealizesProfile W c) f (-x) :=
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.add (hy : L.RealizesProfile W c f y) :
+    L.RealizesProfile W c f (x + y) :=
+  ⟨hx.typed.add hy.typed, hx.floor.add hy.floor, by simpa using! hx.has.add hy.has⟩
+theorem _root_.FinPlace.ScaledModel.RealizesProfile.neg : L.RealizesProfile W c f (-x) :=
   .mk (hx.typed.map fun _ => Neg.neg) (hx.floor.map fun _ => Neg.neg) <| by
     simpa using! hx.has.neg
 omit hx
 variable [L.WindowLaws] (hf : Real.Radial 0 f)
-def _root_.FinPlace.ScaledModel.RealizesProfile.mono (hg : Real.Radial 0 g)
-    (h : ∀ r, 0 < r → g r ≤ f r) : (L.RealizesProfile W c) g x :=
-  .mk hx.typed hx.floor (hx.has.mono (FinPlace.ScaledModel.view_mono hg hf h))
+def _root_.FinPlace.ScaledModel.RealizesProfile.mono : Real.Radial 0 g → (∀ r, 0 < r → g r ≤ f r) →
+    L.RealizesProfile W c g x :=
+  fun hg h => .mk hx.typed hx.floor (hx.has.mono (FinPlace.ScaledModel.view_mono hg hf h))
 theorem _root_.Ultrafilter.Series.World.HasTapMod.of_exact :
     W.HasTapMod c y 0 x →
-      Real.Radial 0 f → (∀ r, 0 < r → f r ≤ Max.max 0 y) → (L.RealizesProfile W c) f x := by
-  intro hx hf h
-  use hx.typed, hx.floor,
-    Ultrafilter.Series.World.Has.mono ?_ (c.le.focus_mono (FinPlace.ScaledModel.win_le_tap hf h))
-  simp
-  apply
-    (by grind [LE.le.hasTapMod_of_nonpos hx.typed hx.floor] : W.HasTapMod.infer2 0 x).send
-      (L.glob · |>.toAddMonoidHom)
-  simp
+      Real.Radial 0 f → (∀ r, 0 < r → f r ≤ Max.max 0 y) → L.RealizesProfile W c f x :=
+          fun hx hf h => by
+        use hx.typed, hx.floor,
+          Ultrafilter.Series.World.Has.mono ?_ (c.le.focus_mono
+              (FinPlace.ScaledModel.win_le_tap hf h))
+        simp
+        apply
+          (by grind [LE.le.hasTapMod_of_nonpos hx.typed hx.floor] : W.HasTapMod.infer2 0 x).send
+            (L.glob · |>.toAddMonoidHom)
+        simp
 theorem _root_.FinPlace.ScaledModel.RealizesProfile.up_of_exact (hx : W.HasTapMod c y 0 x)
-    (D : Band) : (L.RealizesProfile W c) (D.up 0 y) x := by
-  apply hx.of_exact (D.window_up ..).toRadial
-  intro r
-  by_cases h : r ∈ D <;> simp [h, Band.up_of_mem, Band.up_of_notMem]
+    (D : Band) : L.RealizesProfile W c (D.up 0 y) x := hx.of_exact
+        (D.window_up ..).toRadial fun r => by by_cases h : r ∈ D <;> simp
+        [h, Band.up_of_mem, Band.up_of_notMem]
 def _root_.FinPlace.ScaledModel.RealizesProfile.smul (a : 𝓞 K) :
-    (L.RealizesProfile W c) f <| a • x := by
+    L.RealizesProfile W c f <| a • x := by
   use hx.typed.map fun _ z => a * z, hx.floor.map fun _ z => a * z
   simp
   exact
@@ -60,14 +56,14 @@ def _root_.FinPlace.ScaledModel.RealizesProfile.smul (a : 𝓞 K) :
           (Cone.Sector.Probe.pull_focus.infer2.infer1 c.le |>.trans_le <|
             c.le.focus_mono
               (FinPlace.ScaledModel.win_pull_bilin_le hf Profile.Shape.mul
-                (fun j => L.glob j a)))) |>.2
+                fun j => L.glob j a))) |>.2
 include hf in
 theorem _root_.Real.Radial.smul_iff {a : 𝓞 K} (ha : a ≠ 0) :
-    (L.RealizesProfile W c) f (a • x) ↔
+    L.RealizesProfile W c f (a • x) ↔
       (L.RealizesProfile W c <| fun r => Max.max 0 <| f r - κ * -Real.log (v.abv a) / r) x := by
   constructor
-  intro ⟨tx, fx, px⟩
-  have e : ∀ᶠ j in L.U, ∀ i, ∀ k, a • x j i = a • x j k → x j i = x j k
+  intro (.mk tx fx px)
+  have e : ∀ᶠ j in L.U, ∀ i k, a • x j i = a • x j k → x j i = x j k
   simp_all
   have := tx.of_factors e
   have u := fx.of_factors e
@@ -75,8 +71,8 @@ theorem _root_.Real.Radial.smul_iff {a : 𝓞 K} (ha : a ≠ 0) :
   rw [← FinPlace.ScaledModel.view_pull_scale hf <| L.val_glob ha, Cone.up_zero,
     Ultrafilter.Series.World.has_pull, Ultrafilter.Series.World.has_tap]
   simp at px
-  use ⟨this.map _, u.map.infer1⟩, px
-  intro ⟨tx, fx, px⟩
+  use ⟨this.map.infer1, u.map.infer1⟩, px
+  intro (.mk tx fx px)
   use tx.map fun _ z => a * z, fx.map fun _ z => a * z
   simpa using
     (Ultrafilter.Series.World.has_pull.mp
@@ -85,12 +81,12 @@ variable {ι}
 variable {f : ι → FnR ℝ}
 theorem _root_.Finset.linearCombination s (a : ι → K) {x : ι → _} :
     (∀ i ∈ s, (L.RealizesProfile W c) (f i) <| x i) →
-      (∀ j, ∀ ω, y j ω = ∑ i ∈ s, a i * x i j ω) →
+      (∀ j ω, y j ω = ∑ i ∈ s, a i * x i j ω) →
         (∀ i ∈ s, Real.Radial 0 <| f i) →
           Real.Radial 0 g →
             (∀ i ∈ s,
                 a i ≠ 0 → ∀ r, 0 < r → 0 < g r → g r ≤ f i r + κ * -Real.log (v.abv (a i)) / r) →
-              (L.RealizesProfile W c) g y := by
+              L.RealizesProfile W c g y := by
   intro hx hy hf hg h
   let ⟨⟨b, hb⟩, hb'⟩ := IsLocalization.exist_integer_multiples (nonZeroDivisors (𝓞 K)) s a
   choose! n hn using hb'
@@ -130,7 +126,7 @@ theorem _root_.Finset.linearCombination s (a : ι → K) {x : ι → _} :
       push_cast
       grind [Finset.mul_sum, rfl.sum_congr] : b • y = ∑ i ∈ s, n i • x i)]
   refine
-    (Finset.sum_induction _ _) (fun _ _ => FinPlace.ScaledModel.RealizesProfile.add)
+    Finset.sum_induction _ _ (fun _ _ => FinPlace.ScaledModel.RealizesProfile.add)
       FinPlace.ScaledModel.RealizesProfile.zero fun i hi => ?_
   by_cases hn_ne : n i = 0
   simp_all
@@ -151,27 +147,26 @@ theorem _root_.Finset.linearCombination s (a : ι → K) {x : ι → _} :
 theorem _root_.FinPlace.ScaledModel.RealizesProfile.of_cover {s : Finset ι} :
     (∀ i ∈ s, (L.RealizesProfile W c) (f i) x) →
       (∀ i ∈ s, Real.Radial 0 <| f i) →
-        Real.Radial 0 g → (∀ r, 0 < r → ∃ i ∈ s, g r ≤ f i r) → (L.RealizesProfile W c) g x := by
-  intro hx hf hg h
-  suffices ∃ f', Real.Radial 0 f' ∧ (L.RealizesProfile W c) f' x ∧ ∀ i ∈ s, ∀ r, f i r ≤ f' r
-    by
-    let ⟨f', hf', hx', h'⟩ := this
-    grind [hx'.mono]
-  have : s.Nonempty
-  grind [one_pos]
-  clear h
-  induction this using Finset.Nonempty.cons_induction
-  rename_i i
-  exact ⟨_, (hf i) (by simp), (by grind)⟩
-  rename_i ih
-  simp at hf hx
-  let ⟨f', hf', hx', h'⟩ := ih hx.2 hf.2
-  exact
-    ⟨_, hf.1.sup hf',
-      (.mk hx.1.typed hx.1.floor <|
-        FinPlace.ScaledModel.view_sup hf.1 hf' ▸
-          Ultrafilter.Series.World.has_sup.mpr ⟨hx.1.has, hx'.has⟩),
-      (by grind)⟩
+        Real.Radial 0 g → (∀ r, 0 < r → ∃ i ∈ s, g r ≤ f i r) → L.RealizesProfile W c g x :=
+            fun hx hf hg h => by
+          suffices ∃ f', Real.Radial 0 f' ∧ L.RealizesProfile W c f' x ∧ ∀ i ∈ s, ∀ r, f i r ≤ f' r
+            by
+            let ⟨f', hf', hx', h'⟩ := this
+            grind [hx'.mono]
+          have : s.Nonempty := by grind [one_pos]
+          clear h
+          induction this using Finset.Nonempty.cons_induction
+          rename_i i
+          exact ⟨_, hf i (by simp), by grind⟩
+          rename_i ih
+          simp at hf hx
+          let ⟨f', hf', hx', h'⟩ := ih hx.2 hf.2
+          exact
+            ⟨_, hf.1.sup hf',
+              .mk hx.1.typed hx.1.floor <|
+                FinPlace.ScaledModel.view_sup hf.1 hf' ▸
+                  Ultrafilter.Series.World.has_sup.mpr <| .intro hx.1.has hx'.has,
+              by grind⟩
 end
 variable
   [Field K] [NumberField K]
@@ -242,8 +237,8 @@ structure _root_.FinPlace.ScaledModel.SweepPack (L : v.ScaledModel κ) (c : Beal
           t ≤ H →
             (jet s t).defect (jet s u) =
               L.U.asymptoticConst (c.J.mass * 2 * s.band.len * (t - u))
-  joint {s : Finset _} {h} (y : v.sweepTile → _) (lift : ∀ x, Nat.modO _ (y x) = x) :
-    (∀ i ∈ s, i.band ≤ P) →
+  joint {s : Finset _} {h} (y : v.sweepTile → _) : (∀ x, Nat.modO _ (y x) = x) → (∀ i ∈ s, i.band
+      ≤ P) →
       (s : Set <| Slot K).Pairwise (fun i j => i.σ = j.σ → Disjoint (i.band : Set ℝ) j.band) →
         0 ≤ h →
           h ≤ H →
@@ -336,7 +331,7 @@ theorem _root_.FinPlace.ScaledModel.RealizesProfile.untwist {τ : Gal(K/ℚ)} {x
     (hx : L.RealizesProfile W s t <| τ⁻¹ • x) : W.Typed s.I x ∧ W.At 0 x :=
   smul_inv_smul τ x ▸ ⟨hx.typed.map fun _ z => τ • z, hx.floor.map fun _ z => τ • z⟩
 @[simp]
-theorem _root_.FinPlace.ScaledModel.Feeds.zero : (L.Feeds W c s t) 0 :=
+theorem _root_.FinPlace.ScaledModel.Feeds.zero : L.Feeds W c s t 0 :=
   .exact Ultrafilter.Series.World.hasTapMod_zero
 theorem _root_.FinPlace.ScaledModel.Feeds.pointwise_sum
     (h : ∀ i ∈ d, L.Feeds W c s t <| z i) :
@@ -351,8 +346,7 @@ open Matrix
 theorem _root_.Nat.Packet.feeds_out (P : Nat.Packet ..) (x : W.Val _) (a : d) {h}
     (le : 4 * t ≤ h)
     (hx :
-      ∀ b,
-        ∀ k,
+      ∀ b k,
           L.RealizesProfile W (Cone.Sector.cutFull (P.angle.side b))
             ((P.angle.leaf s.band).up 0 h) fun i w => s.σ⁻¹ • P.sig a b k (x i w))
     (k : Fin c) : L.Feeds W P.angle.cut s t fun i w => P.out a k <| x i w := by
@@ -366,12 +360,12 @@ theorem _root_.Nat.Packet.feeds_out (P : Nat.Packet ..) (x : W.Val _) (a : d) {h
     FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ =>
       FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ => ?_
   simp_rw [mul_mul_mul_comm]
-  exact hy .. |>.smul _
+  exact hy.infer2 |>.smul _
   unfold Nat.Packet.out Nat.Stage.gate
   refine
     FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ =>
       FinPlace.ScaledModel.Feeds.pointwise_sum fun _ _ => ?_
   split_ifs
   tauto
-  exact hz .. |>.smul P.stage.δ
+  exact hz.infer2 |>.smul P.stage.δ
   exact .exact Ultrafilter.Series.World.hasTapMod_zero

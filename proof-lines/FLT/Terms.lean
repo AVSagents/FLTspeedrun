@@ -168,8 +168,8 @@ instance : Coe (a ≠ b) <| b ≠ a := ⟨Ne.symm⟩
 instance : Coe («p» ↔ q) <| q ↔ «p» := ⟨Iff.symm⟩
 instance : Coe («p» ↔ q) <| «p» → q := ⟨Iff.mp⟩
 instance : Coe («p» ↔ q) <| q → «p» := ⟨Iff.mpr⟩
-instance : CoeFun («p» ↔ q) (fun _ => «p» → q) := ⟨Iff.mp⟩
-instance : CoeFun (f = g) (fun _ => ∀ x, f x = g x) := ⟨congrFun⟩
+instance : CoeFun («p» ↔ q) fun _ => «p» → q := ⟨Iff.mp⟩
+instance : CoeFun (f = g) fun _ => ∀ x, f x = g x := ⟨congrFun⟩
 instance : CoeOut («p» ∧ q) «p» := ⟨And.left⟩
 instance : CoeOut («p» ∧ q) q := ⟨And.right⟩
 instance : Coe «p» <| «p» ∨ q := ⟨.inl⟩
