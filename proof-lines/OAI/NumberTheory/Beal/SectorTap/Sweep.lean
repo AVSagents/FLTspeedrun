@@ -1,48 +1,172 @@
-module -- Revised for ShortFLT9, adapted from OpenAI.
-public import OAI.NumberTheory.Beal.SectorTap
-public import Mathlib.NumberTheory.NumberField.InfinitePlace.Embeddings
-import OAI.NumberTheory.Beal.Residue.Norm
-import Mathlib.NumberTheory.NumberField.House
+-- Adapted from the FLTspeedrun source-token proof for Lean 4.38 and the Lines rules.
 import OAI.NumberTheory.Beal.SectorTap.Tile
-open scoped Classical
-@[expose] public noncomputable section
-namespace OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
-open Cone Filter NumberField Real
-/-- A residual length certificate. -/
-structure Residual {K : Type} [Field K] [NumberField K] {A : Type} [Fintype A]
-    (B : Matrix A A (𝓞 K)) (h w : A → ℝ) (len : (K →+* ℂ) → A → ℝ) where
-  /-- Specifies the earlier rows. -/
-  rank : A → ℕ
-  /-- Lower-triangular operations furnishing small residuals. -/
-  lo : (K →+* ℂ) → Matrix A A ℂ
-  diag : ∀ σ a, lo σ a a = 1
-  tri : ∀ σ a b, lo σ a b ≠ 0 → a = b ∨ rank b < rank a ∧ h a ≤ h b
-  nonneg : ∀ σ a, 0 ≤ len σ a
-  norm_sq : ∀ σ a,
-    ∑ b, ‖(lo σ * B.map (fun x => σ x)) a b‖ ^ 2 * exp (2 * w b) ≤ exp (2 * len σ a)
-
-/-- Sweep entropy bound with slack parameter `d` (sufficiently large depending
-only on the number field). `w` are input log-widths, `len` are residual
-log-length bounds for extracting rows at each embedding after seeing earlier
-rows.
-
-The cost bound has the main term predicted by residual lengths,
-plus `d^2` per row per unit of raising and an exponentially small fee. -/
-def SweepEntropy K [Field K] [NumberField K] (d : ℝ) :=
-  ∀ {ι} {u : Ultrafilter ι} [Fact ¬ CountableInterFilter u.toFilter] L
-    {A} [Fintype A] {B h w len},
-    Residual B h w len →
-    ∀ {c t H R}, c.I.hi - c.I.lo ≤ 2 → 0 ≤ t → t ≤ H →
-    (∀ a, h a ∈ Set.Icc t H) → d ≤ R → (∀ a, w a ∈ Set.Icc 0 R) →
-    ∀ {X} [Finite X] [Nonempty X] {E} (f : A → X → 𝓞 K),
-    (∀ a, E.Typed c.I <| f a) → (∀ (σ : K →+* ℂ) a x, ‖σ <| f a x‖ ≤ exp (w a + d)) →
-    (Finset.univ.sup fun a => Read.tapMod c (h a) 0 (∑ b, B a b * f b ·) :
-      Read L fun _ => E).Bound (Finset.univ.sup (Read.tapMod c t 0 <| f ·))
-      (Asymptotic.const u <| c.J.mass * ∑ a, (h a - t) * (∑ σ, len σ a + d^2)
-        + Fintype.card A * (d * H * R * exp (-d/4)))
-
-open scoped BigOperators Matrix
+import OAI.NumberTheory.Beal.ScaledModel.ProfileClosure
+set_option maxHeartbeats 800000
+set_option synthInstance.maxHeartbeats 45000
+noncomputable section
+variable {K₂ K₁}
 section
+open NumberField
+  -- From OAI/NumberTheory/Beal/SectorTap/Exact.lean:
+  -- Revised for ShortFLT9, adapted from OpenAI.
+  -- From OAI/NumberTheory/Beal/SectorTap.lean:
+  -- Revised for ShortFLT9, adapted from OpenAI.
+  -- Revised for ShortFLT9, adapted from OpenAI.
+variable {ι} {u : Ultrafilter ι} {L : u.Series} {W : L.World} [Field K₂] {c : Beal.Cut}
+  {d : ℝ} [NumberField K₂] [FiniteNE K₁] {A : Cone.Env K₁} {f : K₁ → 𝓞 K₂} (hf : A.Typed c.I f)
+include hf
+theorem _root_.Cone.Env.Typed.mask_ub_any d ε :
+    0 < ε →
+      ∃ s,
+        s.Finite ∧
+          ∀ {ι u} {L : Ultrafilter.Series u} {G : TyOn ι} [Function.Each Finite G]
+            [Function.Each AddCommGroup G] (φ : ∀ i, _ →+ G i),
+            (∀ᶠ i in u, Set.InjOn (φ i) s) →
+              ∀ {H} [Function.Each Finite H] [Function.Each AddCommGroup H]
+                (ψ : ∀ i, 𝓞 K₂ →+ H i),
+                ((Plane.probeMask (I := c.I) c.J <| Real.coneUp d).read fun i x => ψ i <| f x :
+                        Ultrafilter.Series.Read L fun _ => A).UB
+                    ((Plane.probeMask (I := c.I) c.J <| Real.coneUp d).read fun i x =>
+                      φ i <| f x) <|
+                  Ultrafilter.asymptoticConst u ε := by
+  intro hε
+  let := RingOfIntegers.basis K₂
+  let ⟨R, hR, hx⟩ := Module.Basis.exists_bound this f
+  obtain ⟨ℓ, hℓ, hsmall⟩ :=
+    ((Filter.eventually_ge_atTop 0).and
+        (((by unfold Real.sectorTapFee
+              simpa using
+                (Real.tendsto_exp_atBot.comp
+                      (Filter.tendsto_neg_atTop_atBot.atBot_div_const (by simp))).const_mul
+                  _ :
+              Filter.atTop.Tendsto (Real.sectorTapFee _ _ _ _) _)).eventually
+          (ge_mem_nhds <| half_pos hε))).exists
+  let g (y : Function.Box _ fun _ => R + ℓ + ℓ) := y.val this ()
+  use Set.range g, Set.finite_range _
+  intro ι u L G _ _ φ hi H _ _ ψ
+  let ⟨Y, _, ⟨_, B, ⟨e, ⟨p, k, hs⟩⟩⟩⟩ :=
+    Ultrafilter.Series.exists_cast L this le_rfl (le_max_right d 0) hR hℓ
+      (hf.post fun x (_ : Unit) => x) ((Function.const _) hR) (by simp) (by solve_by_elim)
+  refine
+    Ultrafilter.Series.Read.UB.weaken ?_
+      (Ultrafilter.Asymptotic.const_le.mpr
+        (by simpa [mul_comm] using (le_div_iff₀ (by norm_num)).mp hsmall))
+  rw [← zero_add Ultrafilter.asymptoticConst]
+  refine
+    k.ub
+      (Ultrafilter.Series.Read.le_iff_ub_zero.mp
+        (Ultrafilter.Series.Read.le_iff.mpr fun W z => ?_))
+  rw [k.sees_sup, k.loc_ev.sees_comap]
+  rintro ⟨h, hz⟩
+  use hz.assigns
+  revert h
+  rw [Filter.Eventually.worldSees_read <| by exact .of_forall fun _ => hf.post _,
+    Filter.Eventually.worldSees_read <| by exact .of_forall fun _ => hf.post _]
+  intro ⟨ha, hm⟩
+  let ⟨ht, hf⟩ :=
+    Ultrafilter.Series.World.assigns_atom.mp
+      (Ultrafilter.Series.World.assigns_prod.mp hz.assigns).2
+  refine ⟨ha, Ultrafilter.Series.World.HasTapMod.send_exact ?_ ψ⟩
+  have h : W.HasTapMod c d 0 (_ - fun i t => g _) := (hs W z hz _).mono (by simp)
+  have ht : W.Typed c.J _ := ht.map fun _ => g
+  have : W.At 0 _ := hf.map fun _ => g
+  simpa using
+    h.add <|
+      this.hasTapMod_of_at (ht.mono c.le)
+          ((c.le.at_of_mask (ht.map _)
+                ((hm.sub (h.send_exact φ)).congr (.of_forall fun _ => by
+                  funext; simp [g]))).of_factors
+            (hi.mono fun _ => fun hi w v =>
+              hi Set.mem_range_self.infer1 Set.mem_range_self.infer1)) <|
+        (by simp)
+section
+omit hf
+variable [Fact (¬CountableInterFilter u.toFilter)] {m : ℕ} (hf₁ : A.Typed c.I f)
+include hf₁
+theorem _root_.Cone.Env.Typed.sees_tapMod {x} :
+    W.Sees (c.tapMod (A := A) d m f) x ↔
+      W.Assigns A x ∧ W.HasTapMod c d m fun i w => f <| x i w := by
+  rcases eq_or_ne m 0 with rfl | hm
+  use fun hx => ⟨hx.assigns, hx.assigns.typed hf₁, hx.assigns.zero.map _, fun φ _ => ?_⟩,
+    fun ⟨ha, h⟩ => ha.sees_tapMod_of hf₁ h
+  refine (Filter.Eventually.worldSees_read (.of_forall fun _ => hf₁.post _) (hx.mono ?_)).2
+  rw [Ultrafilter.Series.Read.le_iff_ub_zero]
+  apply Ultrafilter.Series.Read.ub_of_approx
+  intro ε hε
+  let ⟨s, hs, h⟩ := hf₁.mask_ub_any d ε hε
+  rw [zero_add]
+  refine h (fun i => Nat.modO.infer1 |>.toAddMonoidHom) ?_ φ
+  apply Filter.Tendsto.eventually.infer1 hs.eventually_injOn_modO
+  apply
+    Filter.tendsto_atTop_mono.infer1
+      (u.not_countableInterFilter_iff_exists_tendsto_atTop Fact.out).choose_spec
+  simp [Ultrafilter.sectorTapSeq, Fact.out]
+  have : NeZero m
+  tauto
+  exact hf₁.sees_tapMod_ne_zero
+omit [Fact.infer1] in
+theorem _root_.Cone.Env.Typed.tapMod_le_tap :
+    (c.tapMod d m f : L.Read fun _ => A) ≤ d.coneUp.readTap fun _ => f := by
+  intro W x hx
+  let ⟨ha, h⟩ := Ultrafilter.Series.World.sees_tap.mp hx
+  exact
+    ha.sees_tapMod_of hf₁
+      ((Ultrafilter.Series.World.At.hasTapMod_of_at (ha.typed hf₁)) (ha.zero.map _) h (by simp))
+end
+omit hf in
+theorem _root_.Ultrafilter.Series.World.HasTapMod.at_exact {c d} {W : L.World}
+    {x : W.Val (𝓞 K₂)} : W.HasTapMod c d 0 x → W.Typed c.J x → W.At (Real.coneUp d) x := by
+  intro hx ht
+  have hex i : ∃ m, 0 < m ∧
+      ((Set.range (x i)).Finite → (Set.range (x i)).InjOn (Nat.modO m))
+  by_cases h : (Set.range (x i)).Finite
+  let ⟨m, hm, hi⟩ :=
+    ((Filter.eventually_gt_atTop 0).and (Set.Finite.eventually_injOn_modO h)).exists
+  use m, hm, fun _ => hi
+  use 1, one_pos, fun h' => (h h').elim
+  choose m hm hi using hex
+  have (i : ι) : NeZero.infer1 := ⟨hm i |>.ne'⟩
+  let ⟨c', hc⟩ := ht.1.exists
+  refine
+    (c.le.at_of_mask (ht.map _) (hx.send_exact fun i => Nat.modO _ |>.toAddMonoidHom)).of_factors
+      (hc.mono fun i hf w v =>
+        hi i ((Set.finite_range (c'.eval x i)).subset (by grind)) (by simp)
+          Set.mem_range_self.infer1)
+end
+section
+open NumberField BigOperators Matrix RealInnerProductSpace
+  -- Revised for ShortFLT9, adapted from OpenAI.
+structure _root_.Matrix.Residual {K : Type} [Field K] [NumberField K] {A : Type} [Fintype A]
+    (B : Matrix A A <| 𝓞 K) (h w : FnR A) (len : (K →+* ℂ) → FnR A) where
+  rank : A → ℕ
+  lo : (K →+* ℂ) → Matrix A A ℂ
+  diag : ∀ σ, ∀ a, lo σ a a = 1
+  tri : ∀ σ a b, lo σ a b ≠ 0 → a = b ∨ rank b < rank a ∧ h a ≤ h b
+  nonneg : ∀ σ, ∀ a, 0 ≤ len σ a
+  norm_sq :
+    ∀ σ,
+      ∀ a, ∑ b, ‖(lo σ * B.map (σ ·)) a b‖ ^ 2 * Real.exp (2 * w b) ≤ Real.exp (2 * len σ a)
+def _root_.Real.SweepEntropy K [Field K] [NumberField K] d :=
+  ∀ {ι} {u : Ultrafilter ι} [Fact ¬CountableInterFilter u.toFilter] L {A} [Fintype A]
+    {B h w len},
+    Matrix.Residual B h w len →
+      ∀ {c t H R},
+        c.I.hi - c.I.lo ≤ 2 →
+          0 ≤ t →
+            t ≤ H →
+              (∀ a, h a ∈ Set.Icc t H) →
+                d ≤ R →
+                  (∀ a, w a ∈ Set.Icc 0 R) →
+                    ∀ {X} [FiniteNE X] {E} (f : A → X → 𝓞 K),
+                      (∀ a, E.Typed c.I <| f a) →
+                        (∀ (σ : K →+* ℂ) a x, ‖σ <| f a x‖ ≤ Real.exp (w a + d)) →
+                          (Finset.univ.sup fun a =>
+                                  Beal.Cut.tapMod c (h a) 0 (fun ξ₁ => ∑ b, B a b * f b ξ₁) :
+                                Ultrafilter.Series.Read L fun _ => E).Bound
+                            (Finset.univ.sup (Beal.Cut.tapMod c t 0 <| f ·))
+                            (u.asymptoticConst
+                              (c.J.mass * ∑ a, (h a - t) * ((∑ σ, len σ a) + d ^ 2) +
+                                Fintype.card A * (d * H * R * Real.exp (-d / 4))))
 /-
 Compare Mathlib.NumberTheory.NumberField.House.
 The simp only proof fragment.
@@ -51,301 +175,332 @@ Copyright (c) 2024 Michail Karatarakis. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michail Karatarakis
 -/
-open Module
-variable (K : Type) [Field K] [NumberField K]
-/-- For large enough `d`, switching between sup norm on embeddings and
-sup norm on integral coordinates costs at most `exp d`. -/
-theorem sweep_basis : ∀ᶠ d in atTop, ∃ b : Basis (K →+* ℂ) ℤ (𝓞 K),
-    (∀ (x : 𝓞 K) r, (∀ σ : K →+* ℂ, ‖σ x‖ ≤ exp r) →
-      ∀ i, |(b.equivFun x i : ℝ)| ≤ exp (r + d)) ∧
-    ∀ (x : 𝓞 K) r, (∀ i, |(b.equivFun x i : ℝ)| ≤ exp r) →
-      ∀ σ : K →+* ℂ, ‖σ x‖ ≤ exp (r + d) := by
-  let b := (RingOfIntegers.basis K).reindex (equivReindex K).symm
-  obtain ⟨c,hc⟩ : ∃ c, ∀ (x : 𝓞 K) i, |(b.equivFun x i : ℝ)| ≤ c * house (x : K) := by
-    -- Conversion as in Mathlib.NumberTheory.NumberField.House
-    have h := house.basis_repr_norm_le_const_mul_house K
-    simp only [Basis.repr_reindex, Finsupp.equivMapDomain_apply,
-      Equiv.symm_symm, integralBasis_repr_apply,
-      eq_intCast, Rat.cast_intCast, Complex.norm_intCast] at h
-    exact ⟨_,h⟩
-  filter_upwards [tendsto_exp_atTop.eventually (eventually_ge_atTop c),
-    tendsto_exp_atTop.eventually (eventually_ge_atTop (ModO.repConstant b))] with d hd hd'
-  refine ⟨b,fun x r h i => ?_, fun x r h σ => ?_⟩
-  · rw [add_comm, exp_add]
-    exact (hc x i).trans (mul_le_mul hd ((pi_norm_le_iff_of_nonneg (exp_pos _).le).mpr h)
-        (house_nonneg _) (exp_pos _).le)
-  · simpa [add_comm, exp_add] using (ModO.norm_le b x σ (exp_pos _).le h).trans
-      (mul_le_mul_of_nonneg_right hd' (exp_pos _).le)
-end
-
-section
-/-- Pair the two integers k and −(k+1) at each distance from the central cut. -/
-private def bin : ℤ → ℕ := Int.rec id id
-private def charge (s : ℝ) (n : ℤ) : ℝ := s + log 2 + (bin n + 1) * exp (-s)
-private theorem charge_kraft s t : ∑ n ∈ t, exp (-charge s n) ≤ 1 := by
-  let E := exp <| -s
-  let q := exp <| -E
-  have hq : 0 ≤ q := (exp_pos _).le
-  have hq' : q < 1 := exp_lt_one_iff.mpr <| neg_neg_of_pos <| exp_pos _
-  have hs := (hasSum_geometric_of_lt_one hq hq').mul_right <| q * E / 2
-  apply (sum_le_hasSum t (by intros; positivity) <| by
-    convert hs.int_rec hs using 1
-    funext n
-    rw [show -charge .. = bin n * -E + (-E + -s - log 2) by grind [charge],
-      exp_add, exp_nat_mul, exp_sub, exp_log two_pos, exp_add]
-    cases n <;> rfl).trans
-  rw [← mul_add, add_halves, inv_mul_le_iff₀ <| sub_pos.mpr hq', mul_one,
-    le_sub_iff_add_le, ← mul_add_one]
-  exact (mul_le_mul_of_nonneg_left (add_one_le_exp E) hq).trans_eq <| by simp [q, ← exp_add]
-
-private theorem charge_le {s : ℝ} (hs : 0 ≤ s) (z : ℂ) :
-    charge s ⌊z.re + z.im⌋ ≤ (s + 5) + ‖z‖^2 * (2 * exp (-s)^2) := by
-  have hf : |(⌊z.re + z.im⌋ : ℝ)| ≤ 2 * ‖z‖ + 1 := by
-    rcases abs_le.mp (Complex.abs_re_le_norm z), abs_le.mp (Complex.abs_im_le_norm z) with ⟨hr, hi⟩
-    exact abs_le.mpr ⟨by linarith [Int.lt_floor_add_one (z.re + z.im)],
-      by linarith [Int.floor_le (z.re + z.im)]⟩
-  have hb (n : ℤ) : (bin n : ℝ) ≤ |(n : ℝ)| := by
-    cases n <;> simp [bin, Int.negSucc_eq]
-    grind [abs_eq_max_neg]
-  have he : exp (-s) ≤ 1 := exp_le_one_iff.mpr (neg_nonpos.mpr hs)
-  unfold charge
-  grw [hb, hf, (by linarith [log_le_sub_one_of_pos two_pos] : log 2 ≤ 1)]
-  nlinarith [sq_nonneg (‖z‖ * exp (-s) - 1)]
-
-theorem tap_floor_bound {ι : Type} {u : Ultrafilter ι} (L : Series u)
-    {X : Type} [Fintype X] [Nonempty X] {E : Env X} {J : Sector}
-    {a b s : ℝ} (hab : a ≤ b) (hs : 0 ≤ s) (z : X → ℂ)
-    (ht : E.Typed J z) (hm : (𝔼 x, ‖z x‖^2) ≤ exp s ^ 2) :
-    let f : ι → X → ℤ := fun _ x => ⌊(z x).re + (z x).im⌋
-    (Read.tap (up b) f : Read L (fun _ => E)).Bound (Read.tap (up a) f)
-      (Asymptotic.const u (J.mass * (b - a) * (s + 7))) := by
-  refine (Read.tap_bound _ _ (.of_forall fun _ => ht.post (fun v => ⌊v.re + v.im⌋))
-    _ (.of_forall fun _ t _ => charge_kraft s t)).weaken ?_
-  simp only [temp_up, max_eq_left (sub_nonneg.mpr hab), Sector.width_const, tsum_fintype,
-    Nat.card_eq_fintype_card, Asymptotic.mk_const, Asymptotic.const_le]
-  refine mul_le_mul_of_nonneg_left ?_ (mul_nonneg J.mass_pos.le (sub_nonneg.mpr hab))
-  rw [← Finset.card_univ, ← Finset.expect_eq_sum_div_card]
-  refine (Finset.expect_le_expect fun x _ => charge_le hs (z x)).trans ?_
-  rw [Finset.expect_add_distrib, Finset.expect_const Finset.univ_nonempty, ← Finset.expect_mul]
+def _root_.Int.bin : ℤ → ℕ :=
+  Int.rec id id
+def _root_.Real.sectorTapCharge s n :=
+  s + Real.log 2 + (Int.bin n + 1) * Real.exp (-s)
+theorem _root_.Ultrafilter.Series.tap_floor_bound {u} L {X} [Fintype X] [Nonempty X]
+    {E J a b s} (hab : a ≤ b) (hs : 0 ≤ s) (z : X → ℂ) :
+    E.Typed J z →
+      𝔼 x, ‖z x‖ ^ 2 ≤ s.exp ^ 2 →
+        let : K₂ → X → ℤ := fun _ x => ⌊(z x).re + (z x).im⌋
+        (b.coneUp.readTap this : Ultrafilter.Series.Read L fun _ => E) |>.Bound
+            (a.coneUp.readTap this) <|
+          Ultrafilter.asymptoticConst u <| J.mass * (b - a) * (s + 7) := by
+  have auxLemma (z : ℂ) :
+    Real.sectorTapCharge s ⌊z.re + z.im⌋ ≤ s + 5 + ‖z‖ ^ 2 * (2 * Real.exp _ ^ 2)
+  have hb n : Int.bin n ≤ |(n : ℝ)|
+  cases n <;> simp [Int.bin]
+  grind
+  have := Real.exp_le_one_iff.mpr (neg_nonpos.mpr hs)
+  unfold Real.sectorTapCharge
+  grw [hb,
+    (by
+      have := abs_le.mp z.abs_re_le_norm
+      have := abs_le.mp z.abs_im_le_norm
+      have := Int.lt_floor_add_one (z.re + z.im)
+      grind [Int.floor_le] : |_| ≤ 2 * ‖z‖ + 1),
+    (by linarith [Real.log_le_sub_one_of_pos two_pos] : Real.log 2 ≤ 1)]
+  nlinarith [sq_nonneg (‖z‖ * (Real.exp <| -s))]
+  intro ht hm
+  apply
+    ((Filter.Eventually.tap_bound _ _) (.of_forall fun _ => ht.post fun v => ⌊v.re + v.im⌋) _
+        (.of_forall fun _ t _ =>
+          (by
+            let E := Real.exp (-s)
+            let q := Real.exp (-E)
+            have hq : 0 ≤ q
+            positivity
+            have : q < 1 := Real.exp_lt_one_iff.mpr (neg_neg_of_pos (Real.exp_pos _))
+            have hs := (hasSum_geometric_of_lt_one hq this).mul_right (q * E / 2)
+            apply
+              (sum_le_hasSum t (fun _ _ => (Real.exp_pos _).le) <|
+                  by
+                  convert hs.int_rec hs using 1
+                  funext n
+                  rw [show -_ = n.bin * -E + (-E + -s - Real.log 2)
+                      by
+                      unfold Real.sectorTapCharge
+                      ring,
+                    Real.exp_add, Real.exp_nat_mul, Real.exp_sub, two_pos.exp_log, Real.exp_add]
+                  cases n <;> rfl).trans
+            rw [mul_add.infer3.symm, add_halves, inv_mul_le_iff₀ <| (by positivity), mul_one,
+              le_sub_iff_add_le, mul_add_one.infer2.symm]
+            apply (E.add_one_le_exp.mul_le_mul_of_nonneg_left hq).trans_eq
+            simp [q, ← Real.exp_add] : ∑ n ∈ t, Real.exp (-Real.sectorTapCharge s n) ≤ 1))).weaken
+  simp [max_eq_left <| sub_nonneg.mpr hab, Ultrafilter.Asymptotic.mk_const]
+  apply mul_le_mul_of_nonneg_left _ (J.mass_pos.le.mul_nonneg (sub_nonneg.mpr hab))
+  rw [Finset.card_univ.symm, Finset.expect_eq_sum_div_card.infer2.symm]
+  apply (Finset.expect_le_expect fun x => fun _ => auxLemma _).trans
+  simp [Finset.expect_add_distrib, Finset.expect_mul.infer3.symm]
   grw [hm]
-  rw [mul_left_comm, ← mul_pow, ← exp_add, add_neg_cancel, exp_zero]
+  simp [mul_left_comm, mul_pow.infer3.symm, Real.exp_add.infer2.symm, add_neg_cancel]
   linarith
-end
-
-namespace Residual
-variable {X A : Type}
-section Moment
-variable [Fintype X]
-open scoped RealInnerProductSpace in
-/-- Flipping one summand cancels each off-diagonal expectation in the square. -/
-private theorem flip_sum (f : X → A → ℂ) (hf : ∀ a, ∃ e : X ≃ X, (∀ x, f (e x) a = -f x a) ∧
-      (∀ x b, b ≠ a → f (e x) b = f x b)) (s : Finset A) :
-    (𝔼 x, ‖∑ a ∈ s, f x a‖^2) = ∑ a ∈ s, 𝔼 x, ‖f x a‖^2 := by
-  simp_rw [← real_inner_self_eq_norm_sq, sum_inner, inner_sum, Finset.expect_sum_comm]
-  refine Finset.sum_congr rfl fun a ha => Finset.sum_eq_single_of_mem a ha (fun b _ hba => ?_)
-  obtain ⟨e, he, h⟩ := hf a
-  let g (x : X) := ⟪f x a, f x b⟫
-  have hz : (𝔼 x, g x) = -(𝔼 x, g x) := by
-    rw [← Finset.expect_neg_distrib]
-    exact Fintype.expect_equiv e _ _ fun x => by
-      simp only [g, he, h x b hba, inner_neg_left, neg_neg]
-  linarith
-end Moment
-
-variable {K : Type} [Field K] [NumberField K] [Fintype A] {B : Matrix A A (𝓞 K)}
-variable {h w : A → ℝ} {len : (K →+* ℂ) → A → ℝ} (r : Residual B h w len)
-
-
-section
-variable (a : A) (σ : K →+* ℂ)
-/-- Residual value. -/
-@[no_expose] def value (y : A → 𝓞 K) : ℂ := ∑ b, r.lo σ a b * σ ((B *ᵥ y) b)
-theorem value_eq_sum a σ y :
+variable {A : Type} [Field K₂] [NumberField K₂] [Fintype A] {B : Matrix A A (𝓞 K₂)} {h w len}
+  (r : B.Residual h w len) (a σ y)
+def _root_.Matrix.Residual.value :=
+  ∑ b, r.lo σ a b * σ (B *ᵥ y <| b)
+theorem _root_.Matrix.Residual.value_eq_sum :
     r.value a σ y = ∑ b, (r.lo σ * B.map (σ ·)) a b * σ (y b) := by
-  simp [value, Matrix.mulVec, dotProduct, Matrix.mul_apply, Finset.sum_mul, Finset.mul_sum,
-    mul_assoc]
+  simp [Matrix.Residual.value, Matrix.mulVec, dotProduct, Matrix.mul_apply, Finset.sum_mul,
+    Finset.mul_sum, mul_assoc]
   rw [Finset.sum_comm]
-
-/-- Integer sent at each embedding. -/
-def code (y : A → 𝓞 K) : ℤ := ⌊(r.value a σ y).re + (r.value a σ y).im⌋
+def _root_.Matrix.Residual.code :=
+  ⌊(r.value a σ y).re + (r.value a σ y).im⌋
 end
+  -- Revised for ShortFLT9, adapted from OpenAI.
+structure _root_.WindowPrice.TestPrice K [Field K] where
+  cost {X} [FiniteNE X] {A : Cone.Env X} : A.Test K → ℝ
+variable [Field K₁] {D} {f₁ g₁ : WindowPrice.TestPrice K₁ → ℝ} {ι₁}
+  {c₁ : ι₁ → WindowPrice.TestPrice K₁}
+inductive _root_.Function.Aff : (WindowPrice.TestPrice K₁ → ℝ) → Prop
+  | const c : Aff fun _ => c
+  | cost {X} [FiniteNE X] {A : Cone.Env X} (t : A.Test K₁) : Aff fun b => b.cost t
+  | add {f g} : Aff f → Aff g → Aff fun b => f b + g b
+  | const_mul c {f} : Aff f → Aff (c * f ·)
+structure _root_.WindowPrice.TestPrice.Transfer b {ι} (c : ι → WindowPrice.TestPrice K₁) where
+  le {f g} : Function.Aff f → Function.Aff g → (∀ i, f (c i) ≤ g (c i)) → f b ≤ g b
+theorem _root_.Function.Aff.sub : f₁.Aff → g₁.Aff → Function.Aff fun b => f₁ b - g₁ b := by
+  intro hf hg
+  simpa [sub_eq_add_neg] using hf.add (hg.const_mul (-1))
+theorem _root_.Function.Aff.div_const (hf : f₁.Aff) c : Function.Aff (f₁ · / c) := by
+  simpa [div_eq_inv_mul] using (by solve_by_elim)
+theorem _root_.Function.Aff.sum s {f : WindowPrice.TestPrice K₁ → FnR D}
+    (hf : ∀ i ∈ s, Function.Aff (f · i)) : Function.Aff (fun ξ₁ => ∑ i ∈ s, f ξ₁ i) := by
+  classical
+  induction s using Finset.induction_on
+  tauto
+  simp_all [Function.Aff.add]
+theorem _root_.WindowPrice.TestPrice.Transfer.eq :
+    D.Transfer c₁ → f₁.Aff → g₁.Aff → (∀ i, f₁ (c₁ i) = g₁ (c₁ i)) → f₁ D = g₁ D := fun h hf hg =>
+  fun he => le_antisymm (h.le hf hg (by simp_all)) <| h.le hg hf (by simp_all)
+theorem _root_.Eq.transfer_of_eq i : D = c₁ i → D.Transfer c₁ := fun _ => ⟨(by simp_all)⟩
+theorem _root_.WindowPrice.TestPrice.Transfer.trans {ι'} {d : ι' → _} :
+    D.Transfer c₁ →
+      (∀ i, WindowPrice.TestPrice.Transfer (c₁ i) d) → WindowPrice.TestPrice.Transfer D d :=
+  fun h h' => ⟨fun hf hg e => h.le hf hg fun i => h' i |>.le hf hg e⟩
+def _root_.WindowPrice.TestPrice.SameTaps (b b' : WindowPrice.TestPrice K₁) :=
+  ∀ {X} [Finite X] [Nonempty X] {A : Cone.Env X} {t : A.Test K₁},
+    t.Taps → b.cost t = b'.cost t
+variable [NumberField K₁] {v : FinPlace K₁} {κ} (L : v.ScaledModel κ) {X} {A : Cone.Env X}
+  (w : A.Win K₁)
+def _root_.Cone.Env.Win.slope (v : FinPlace K₁) κ :=
+  κ * -Real.log (v.abv w.d)
+@[simp]
+theorem _root_.Cone.Env.Win.slope_zero : w.slope v 0 = 0 := by simp [Cone.Env.Win.slope]
+theorem _root_.Eq.slope_one {w : A.Win K₁} : w.d = 1 → w.slope v κ = 0 := by
+  simp_all [Cone.Env.Win.slope]
+variable [FiniteNE X] (t : A.Test K₁)
+def _root_.Cone.Env.Tap.read : A.Tap K₁ → ℝ → L.series.Read fun _ => A := fun t h =>
+  t.cut.tapMod h t.m t.x
+def _root_.Cone.Env.Win.read (w : A.Win K₁) (D : Band) h s :=
+  L.view w.cut Profile.Shape.id 0 (D.lid 0 h s) |>.read (A := A) fun j x =>
+    L.glob j <| w.x x
+@[simp]
+def _root_.Cone.Env.Cmd.read : A.Cmd K₁ → ℝ → L.series.Read fun _ => A
+  | .tap t, h => t.read L h
+  | .win w D, h => w.read L D h <| w.slope v κ
+def _root_.Cone.Env.Test.read :=
+  (t.map fun ch => ch.1.read L ch.2).sup
+theorem _root_.Cone.Env.Test.read_zero : Cone.Env.Test.read L (0 : A.Test K₁) = ⊥ := by
+  simp [Cone.Env.Test.read]
+theorem _root_.Cone.Env.Test.read_add t' :
+    Cone.Env.Test.read L (t + t') = t.read L ⊔ t'.read L := by simp [Cone.Env.Test.read]
+theorem _root_.Cone.Env.Test.read_run (c : A.Cmd K₁) h :
+    Cone.Env.Test.read L (c.testRun h) = c.read L h := by
+  simp [Cone.Env.Test.read, Cone.Env.Cmd.testRun]
+attribute [simp] Cone.Env.Test.read_zero Cone.Env.Test.read_add Cone.Env.Test.read_run
+theorem _root_.Cone.Env.Test.read_tap (t : A.Tap K₁) h :
+    Cone.Env.Test.read L (h.testTap t) = t.read L h :=
+  (by simp)
+theorem _root_.Cone.Env.Test.read_win D h :
+    (Real.testWin w D h).read L = w.read L D h (w.slope v κ) :=
+  (by simp)
+theorem _root_.Cone.Env.Test.read_sum {ι} s (t : ι → A.Test K₁) :
+    Cone.Env.Test.read L (∑ i ∈ s, t i) = s.sup fun i => t i |>.read L := by
+  classical induction s using Finset.induction_on <;> simp_all
+def _root_.FinPlace.ScaledModel.testPrice : WindowPrice.TestPrice K₁ where
+  cost t := Ultrafilter.Asymptotic.st (t.read L).cost
+variable {W : L.series.World} {a L}
+theorem _root_.Cone.Env.Tap.sees_read {t : A.Tap K₁} :
+    W.Sees (t.read L D) a ↔
+      W.Assigns A a ∧ W.HasTapMod t.cut D t.m fun j ω => t.x <| a j ω :=
+  t.typed.sees_tapMod
+def _root_.Cone.Env.Win.glob_typed : ∀ᶠ j in L.U, A.Typed w.cut.I (L.glob j <| w.x ·) :=
+  Filter.Eventually.of_forall fun _ => w.typed.post _
+variable {w}
+theorem _root_.Cone.Env.Win.sees_read {h s} :
+    W.Sees (w.read L D h s) a ↔
+      W.Assigns A a ∧ L.RealizesProfile W w.cut (D.lid 0 h s) fun j ω => w.x <| a j ω := by
+  rw [Cone.Env.Win.read, w.glob_typed.worldSees_read]
+  exact and_congr_right fun hx => ⟨fun hh => ⟨hx.typed w.typed, hx.zero.map _, hh⟩, (·.has)⟩
 section
-variable {x : 𝓞 K} {y z}
-private theorem lattice (hx : ∀ σ : K →+* ℂ, |(σ x).re + (σ x).im| < 1) : x = 0 := by
-  by_contra hn
-  obtain ⟨σ,hσ⟩ := exists_conjugate_one_le_norm hn
-  have hn := abs_lt.mp <| hx <| starRingEnd ℂ |>.comp σ
-  simp at hn
-  exact (hσ.trans <| Complex.norm_le_abs_re_add_abs_im _).not_gt <| by grind
-
-private theorem inject {d}
-    (hc : ∀ a, d ≤ h a → ∀ σ, r.code a σ y = r.code a σ z) a (ha : d ≤ h a) :
-    (B *ᵥ y) a = (B *ᵥ z) a := by
-  induction a using (measure r.rank).wf.induction with
-  | h a ih =>
-    refine sub_eq_zero.mp <| lattice fun σ => ?_
-    rw [← (by
-      rw [value, value, ← Finset.sum_sub_distrib, Finset.sum_eq_single_of_mem a <| Finset.mem_univ
-        a]
-      simp [r.diag]
-      intro b _ hba
-      by_cases hn : r.lo σ a b = 0
-      simp [hn]
-      obtain ⟨hlt,hle⟩ := (r.tri σ a b hn).resolve_left <| Ne.symm hba
-      rw [ih b hlt <| ha.trans hle, sub_self] : r.value a σ y - r.value a σ z = σ _),
-        Complex.sub_re, Complex.sub_im, sub_add_sub_comm]
-    exact Int.abs_sub_lt_one_of_floor_eq_floor <| hc a ha σ
+variable [L.WindowLaws] {D₁ : Band} {h s h' s' : ℝ} (L w)
+theorem _root_.Cone.Env.Win.read_mono_top (ht : ∀ r ∈ D₁, h + s / r ≤ h' + s' / r) :
+    (w.read L D₁) h s ≤ (w.read L D₁) h' s' := by
+  refine
+    w.glob_typed.read_mono
+      ((L.view_mono (D₁.window_lid ..).toRadial (D₁.window_lid ..).toRadial) fun r hr => ?_)
+  by_cases r ∈ D₁
+  grind [D₁.lid_of_mem]
+  grind [D₁.lid_of_notMem]
+theorem _root_.Cone.Env.Win.read_le_tap_top (ht : ∀ r ∈ D₁, h + s / r ≤ a) :
+    (w.read L D₁) h s ≤ a.coneUp.readTap fun _ => w.x :=
+  Trans.trans
+    (by
+      intro W x h
+      obtain ⟨ha, he⟩ := w.typed.sees_tapMod.mp h
+      refine
+        Cone.Env.Win.sees_read.mpr ⟨ha, he.of_exact (D₁.window_lid ..).toRadial fun r _ => ?_⟩
+      by_cases hd : r ∈ D₁
+      exact (D₁.lid_of_mem.infer1 _ _) hd ▸ (by grind)
+      grind [D₁.lid_of_notMem] : w.read .. ≤ Beal.Cut.tapMod ..)
+    w.typed.tapMod_le_tap
+theorem _root_.Cone.Env.Win.read_zero : ((w.read L D₁) 0) 0 = ⊥ := by
+  simpa using w.read_le_tap_top L (s := 0) (h := 0) (a := 0)
+theorem _root_.Cone.Env.Win.read_ub_excess {b} (h₀ : ∀ r ∈ D₁, 0 ≤ a + b / r)
+    (ht : ∀ r ∈ D₁, h + s / r ≤ h' + s' / r + (a + b / r)) :
+    (w.read L D₁) h s |>.UB (w.read L D₁ h' s')
+      (L.U.asymptoticConst (w.cut.J.mass * (D₁.len * a + b * D₁.width))) := by
+  apply w.glob_typed.probeRead_ub .. |>.weaken
+  let f := D₁.lid 0 h s
+  let g := D₁.lid 0 h' s'
+  have hf : f.Window 0 := D₁.window_lid ..
+  have hg : g.Window 0 := D₁.window_lid ..
+  have : Profile.logHaar.Integrable fun r => Max.max (f r - _) 0
+  simpa using! (hf.logIntegrable.sub hg.logIntegrable).sup (by simp)
+  rw [L.view_defect hf.toRadial hg.toRadial this, Nat.card_unique, Nat.cast_one, one_mul,
+    Ultrafilter.Asymptotic.const_le]
+  apply mul_le_mul_of_nonneg_left.infer1 MeasureTheory.measureReal_nonneg
+  have ha := D₁.logHaar_lt_top.ne.integrableOn_const (C := a) (by simp)
+  have hb := D₁.integrable_inv.const_mul b
+  refine
+    (this.integral_mono (D₁.measurableSet.integrable_indicator_iff.mpr (ha.add hb)) ?_).trans_eq
+      ?_
+  intro r
+  by_cases hr : r ∈ D₁
+  simp [f, g, D₁.lid_of_mem _ _ _ hr, hr.indicator_of_mem]
+  grind
+  simp [f, g, D₁.lid_of_notMem, hr]
+  simp_all [D₁.measurableSet.integral_indicator, ha.integral_add, D₁.logHaar_real,
+    MeasureTheory.integral_const_mul, D₁.integral_inv]
+theorem _root_.Cone.Env.Win.read_ub_top :
+    0 ≤ a →
+      (∀ r ∈ D₁, h + s / r ≤ h' + s' / r + a) →
+        (w.read L D₁ h s).UB ((w.read L D₁ h') s')
+          (L.U.asymptoticConst (w.cut.J.mass * D₁.len * a)) := by
+  intros
+  rw [mul_assoc, ← add_zero (D₁.len * a), ← MulZeroClass.zero_mul]
+  apply w.read_ub_excess
+  simp_all
+  simpa
+theorem _root_.Cone.Env.Win.read_ub_bot :
+    0 ≤ h →
+      0 ≤ s →
+        (w.read L D₁ h s).UB ⊥
+          (L.U.asymptoticConst (w.cut.J.mass * (D₁.len * h + s * D₁.width))) :=
+  fun hh hs =>
+  w.read_zero .. ▸
+    w.read_ub_excess L (fun _ hr => hh.add_nonneg (hs.div_nonneg (D₁.mem_pos hr))) (by simp)
+theorem _root_.Cone.Env.Win.interp_read_top {t H S} (ht : t ∈ Set.Icc 0 1)
+    (hle : ∀ r ∈ D₁, H + S / r ≤ (1 - t) * (h + s / r) + t * (h' + s' / r)) :
+    Ultrafilter.Series.Read.Interp t (w.read L D₁ h s) (w.read L D₁ h' s') <|
+      (w.read L D₁) H S := by
+  refine
+    (L.interp_view (D₁.window_lid ..).toRadial (D₁.window_lid ..).toRadial)
+      (D₁.window_lid ..).toRadial ht ?_ w.glob_typed
+  intro r _
+  by_cases hr : r ∈ D₁
+  simp only [D₁.lid_of_mem _ _ _ hr]
+  have := ht.2
+  apply max_le.infer1 <| hle r hr |>.trans ..
+  have := ht.1
+  positivity
+  have := ht.1
+  gcongr <;> exact le_max_right ..
+  grind [D₁.lid_of_notMem]
 end
-
-/-- Literal taps on codes recover literal taps on rows, at the same depths. -/
-theorem recover {ι} {u : Ultrafilter ι} {L : Series u}
-    {W : World L} {y : W.Val _}
-    (hc : ∀ a σ, W.At (up <| h a) fun i v => r.code a σ <| y i v) a :
-    W.At (up <| h a) fun i v => (B *ᵥ y i v) a := by
-  have hat : W.At (up (h a)) (fun i v (b : {b // h a ≤ h b}) σ => r.code ..) :=
-    World.at_pi.mpr fun b => World.at_pi.mpr fun σ =>
-      (hc b.val σ).cool (fun _ => by simpa using b.property)
-  exact hat.of_factors (.of_forall fun _ _ _ he =>
-    r.inject (fun b hb σ => congrFun (congrFun he ⟨b,hb⟩) σ) a le_rfl)
-
-variable [Nonempty X] {ι : Type} {u : Ultrafilter ι} [Finite X]
-
-
-include r
-/-- Sweep cost bound for literal taps on sign-symmetric input. -/
-theorem literal_bound L {E J t q} (ht : ∀ a, t ≤ h a) (hq : 0 ≤ q) {y : X → A → 𝓞 K} (hy :
-    E.Typed J y)
-    (hflip : ∀ a, ∃ e : X ≃ X, (∀ x, y (e x) a = -y x a) ∧
-      ∀ x b, b ≠ a → y (e x) b = y x b)
-    (hn : ∀ x (σ : K →+* ℂ) a, ‖σ <| y x a‖ ≤ exp (w a + q)) :
-    (Finset.univ.sup fun a => Read.tap (up <| h a) fun _ x => (B *ᵥ y x) a :
-      Read L fun _ => E).Bound (Read.tap (up t) fun _ => y)
-      <| Asymptotic.const u <| J.mass * ∑ a, (h a - t) *
-        (∑ σ, len σ a + Module.finrank ℚ K * (q + 7)) := by
-  let := Fintype.ofFinite X
-  let p (a : A) σ := J.mass * (h a - t) * (len σ a + q + 7)
-  let R (d : ℝ) (a : A) (σ : K →+* ℂ) : Read L (fun _ => E) :=
-    Read.tap (up d) fun _ x => r.code a σ (y x)
-  have hb :
-      (Finset.univ.sup fun a => Finset.univ.sup (R (h a) a)).Bound
-        (Finset.univ.sup fun a => Finset.univ.sup (R t a))
-        (∑ a, ∑ σ, Asymptotic.const u (p a σ)) :=
-    Read.bound_finset_sup fun a _ => Read.bound_finset_sup fun σ _ =>
-      tap_floor_bound L (ht a) (add_nonneg (r.nonneg σ a) hq) _
-        (hy.post (r.value a σ)) (by
-          simp_rw [value_eq_sum]
-          rw [flip_sum]
-          · rw [← exp_nat_mul, Nat.cast_ofNat, mul_add, exp_add]
-            grw [← r.norm_sq σ a]
-            rw [Finset.sum_mul]
-            refine Finset.sum_le_sum fun b _ => ?_
-            rw [mul_assoc, ← exp_add, ← mul_add, two_mul, exp_add, ← pow_two]
-            refine Finset.expect_le Finset.univ_nonempty fun x _ => ?_
-            simpa only [norm_mul, mul_pow] using mul_le_mul_of_nonneg_left (pow_le_pow_left₀
-                (norm_nonneg _) (hn x σ b) 2) (sq_nonneg _)
-          · intro b
-            obtain ⟨e,h₁,h₂⟩ := hflip b
-            exact ⟨e,fun x => by simp [h₁], fun x c h => by rw [h₂ x c h]⟩)
-  rw [← (by
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    simp only [p, ← Finset.mul_sum, mul_assoc, add_assoc, Finset.sum_add_distrib,
-      Finset.sum_const, Finset.card_univ, nsmul_eq_mul, Embeddings.card, ← mul_add] :
-          (∑ a, ∑ σ, p a σ) =
-      J.mass * ∑ a, (h a - t) * ((∑ σ, len σ a) + Module.finrank ℚ K * (q + 7)))]
-  simp only [← map_sum] at hb
-  refine hb.mono (Read.le_iff.mpr fun W x => ?_) ?_
-  · simpa only [R, World.sees_finset_sup, Finset.mem_univ, forall_true_left, World.sees_tap] using
-      fun ⟨hx,hc⟩ => ⟨hx,fun a => ⟨hx, r.recover (fun b σ => ((hc b).2 σ).2) a⟩⟩
-  · refine Finset.sup_le fun a _ => Finset.sup_le fun σ _ =>
-      Read.le_iff.mpr fun W x => ?_
-    simpa only [R, World.sees_tap] using fun ⟨hx,hy⟩ => ⟨hx, hy.map _⟩
-end Residual
-
-section
-variable {K : Type} [Field K] [NumberField K] {A : Type} [Fintype A]
-variable {B : Matrix A A (𝓞 K)} {h : A → ℝ}
-variable {ι : Type} {u : Ultrafilter ι} [Fact (¬ CountableInterFilter u.toFilter)] {L : Series u}
-variable {X Y : Type} [Finite X] [Nonempty X] [Finite Y] [Nonempty Y]
-variable {c : Cut} {t H δ : ℝ} {E : Env X} {F : Env Y}
-variable {f : A → X → 𝓞 K} in
-private theorem transfer {proj} {y : Y → A → 𝓞 K}
-    {e : Read L fun _ => F} {p} : t ≤ H → (∀ a, h a ≤ H) → (∀ a, E.Typed c.I <| f a) →
-        F.Typed c.J y → Extension E proj e δ → (∀ (W : World L) z, W.Sees e z →
-        ∀ a, W.HasTapMod c H 0
-      fun i v => f a (proj <| z i v) - y (z i v) a) → ((Finset.univ.sup fun a => Read.tap (up
-          <| h a) fun _ x => (B *ᵥ y x) a :
-      Read L fun _ => F).Bound (Read.tap (up t) fun _ => y) <| Asymptotic.const u p) →
-          (Finset.univ.sup fun a => Read.tapMod c (h a) 0 (∑ b, B a b * f b ·) :
-      Read L fun _ => E).Bound (Finset.univ.sup (Read.tapMod c t 0 <| f ·))
-          (Asymptotic.const u <| p + δ) := by
-  intro ht hh hf hy k hs hb
-  rw [map_add]
-  refine k.bound <| hb.sup_right e |>.mono (Read.le_iff.mpr fun W z => ?_)
-    <| Read.le_iff.mpr fun W z => ?_
-  rw [World.sees_sup, k.sees, World.sees_finset_sup, World.sees_finset_sup]
-  rintro ⟨⟨hz,hr⟩,he⟩
-  have hp := hz.map k.loc_ev
-  use hz, hp
-  intro a ha
-  apply World.sees_tapMod_of (fun _ _ hx =>
-    Finset.sum_congr rfl fun b _ => by rw [hf b hx]) hp
-  exact ((World.hasTapMod_pointwise_sum (s := Finset.univ) fun b _ =>
-    (hs W z he b |>.mono <| hh a).mul_left <| B a b).add <| (World.hasTapMod_iff_at
-      (hz.typed <| .of_forall fun _ => hy.post fun v => (B *ᵥ v) a)
-      <| hz.zero.map _).mpr (World.sees_tap.mp <| hr a ha).2).congr <| .of_forall fun _ => funext
-        fun _ => (by simp [Matrix.mulVec, dotProduct, mul_sub, Finset.sum_sub_distrib])
-  rw [k.sees_sup, World.sees_sup, World.sees_tap, World.sees_finset_sup]
-  rintro ⟨⟨-,hr⟩,he⟩
-  use ⟨he.assigns, World.at_pi.mpr fun a => ?_⟩
-  exact ((((World.sees_tapMod <| hf a).mp <| hr a <| Finset.mem_univ a).2.sub <| hs W z he a |>.mono
-    ht).congr <| .of_forall fun _ => funext fun _ => by simp).at_exact <| he.assigns.typed <|
-      .of_forall fun _ => hy.post (· a)
-end
-
-
-private theorem overhead {d m : ℝ} (hd : 50 ≤ d) (hm : 8 * m ≤ d) (hm0 : 0 ≤ m) :
-    m * (5 * d + 7) ≤ d ^ 2 := by
-  linear_combination m * (by linarith : 5*d + 7 ≤ 8*d) + d * hm
-
-/-- Sweep entropy bound for sufficiently large slack. -/
-theorem sweep_entropy (K : Type) [Field K] [NumberField K] : ∀ᶠ d in atTop, SweepEntropy K d := by
-  filter_upwards [sweep_basis K, eventually_ge_atTop 50,
-    eventually_ge_atTop (8 * (Module.finrank ℚ K : ℝ))] with d hb hd hm
-  obtain ⟨b,hbin,hbout⟩ := hb
-  have hd0 : 0 ≤ d := le_trans (by norm_num) hd
-  intro ι u _ L A _ B h w len r c t H R hc ht htH hh hR hw X _ _ E f hf hn
-  have hH := ht.trans htH
-  have hR0 := hd0.trans hR
-  -- Cast shadows: two expansions of log-radius by d.
-  let rad (a : A) := w a + d + d
-  have hr (a) : 0 ≤ rad a := add_nonneg (add_nonneg (hw a).1 hd0) hd0
-  have hr' (a) : rad a ≤ 3 * R := by grind
-  have hfv : E.Typed c.I (fun x a => f a x) := fun _ _ hx => funext fun a => hf a hx
-  obtain ⟨Y,_,_,G,e,proj,k,hs⟩ := exists_cast L b hc hH (by positivity) hd0 hfv hr hr'
-    (fun x a => hbin _ _ (fun σ => hn σ a x))
-  let Z := Box (K →+* ℂ) (fun a => rad a + d + d)
-  let y (x : Y × Z) := Box.val b x.2
-  have hy : (G.prod (Env.atom c.J Z)).Typed c.J y :=
-    (Env.local_atom.mp Env.local_snd).post (Box.val b)
-  -- Symmetry and size of shadows.
-  have hflip (a) : ∃ g : Y × Z ≃ Y × Z, (∀ x, y (g x) a = -y x a) ∧
-      (∀ x b, b ≠ a → y (g x) b = y x b) := by
-    obtain ⟨g,hg,hg'⟩ := Box.exists_flip (r := fun a => rad a + d + d) b a
-    exact ⟨(Equiv.refl Y).prodCongr g, fun x => hg x.2, fun x => hg' x.2⟩
-  have hyn (x) (σ : K →+* ℂ) (a) : ‖σ (y x a)‖ ≤ exp (w a + 5*d) := by
-    rw [show w a + 5*d = rad a + d + d + d by ring]
-    exact hbout _ _ (Box.val_bound b x.2 a) σ
-  -- Literal bound and transfer.
-  have hlit := r.literal_bound L (fun a => (hh a).1) (by positivity) hy hflip hyn
-  refine (transfer htH (fun a => (hh a).2) hf hy k hs hlit).weaken
-    (Asymptotic.const_le.mpr (add_le_add ?_ ?_))
-  · exact mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun a _ =>
-      mul_le_mul_of_nonneg_left (add_le_add le_rfl (overhead hd hm (by positivity)))
-        (sub_nonneg.mpr (hh a).1)) c.J.mass_pos.le
-  · rw [Nat.card_eq_fintype_card, Fintype.card_prod, Embeddings.card, Nat.cast_mul]
-    unfold fee
-    have h : 3*R + 14 + 4*2 ≤ 4*R := by linarith
-    linear_combination 2 * H * (↑(Fintype.card A)) * (↑(Module.finrank ℚ K)) * exp (-d/4) * h +
-        (↑(Fintype.card A)) * H * R * exp (-d/4) * hm
-end OAI.NumberTheory.Beal.ProbeCalculus.SectorTap
+variable (t₁ : A.Tap K₁) {Y} [FiniteNE Y] {E : Cone.Env Y} {f} (hf : E.Local A f) (L)
+theorem _root_.Cone.Env.Tap.read_bot {h} : h ≤ 0 → t₁.read L h = ⊥ := by
+  intro hd
+  refine
+    le_bot_iff.mp fun W x hx =>
+      hx.assigns.sees_tapMod_of t₁.typed
+        (hd.hasTapMod_of_nonpos (hx.assigns.typed t₁.typed) hx.assigns.zero.map.infer1)
+theorem _root_.Cone.Env.Tap.read_zero : t₁.read L 0 = ⊥ :=
+  t₁.read_bot L le_rfl
+theorem _root_.Cone.Env.Test.read_pull (t : Cone.Env.Test ..) :
+    (t.pull hf).read L = (t.read L).comap f := by
+  induction t using Cone.Env.Test.induct
+  simp_all [Filter.Eventually.comap_bot]
+  simp
+  rename_i c h
+  cases c
+  rename_i t
+  symm
+  apply Ultrafilter.Series.Read.ext
+  intro W x hx
+  erw [Filter.Eventually.sees_comap hf, t.typed.sees_tapMod,
+    Cone.Env.Tap.pull hf t |>.typed.sees_tapMod]
+  exact ⟨fun ⟨a, _, h⟩ => ⟨a, h⟩, fun ⟨_, h⟩ => ⟨hx, hx.map (.of_forall hf), h⟩⟩
+  rename_i w D
+  exact Ultrafilter.Series.Read.comap_read hf w.glob_typed _ |>.symm
+  simp_all [Filter.Eventually.comap_sup]
+theorem _root_.Cone.Env.Tap.interp_read (a : A.Tap K₁) {t₁ h h' H} :
+    H ≤ (1 - t₁) * h + t₁ * h' →
+      Ultrafilter.Series.Read.Interp t₁ (a.read L h) (a.read L h') (a.read L H) := by
+  intro hle
+  unfold Cone.Env.Tap.read
+  apply (a.typed.interp_tapMod rfl).mono le_rfl le_rfl
+  intro W y
+  rw [a.typed.sees_tapMod, a.typed.sees_tapMod]
+  exact fun ⟨ha, h⟩ => ⟨ha, h.mono hle⟩
+theorem _root_.Cone.Env.Test.exists_ub v κ :
+    ∃ c,
+      ∀ (L : FinPlace.ScaledModel v κ) [L.WindowLaws],
+        (t.read L).UB ⊥ (L.U.asymptoticConst c) := by
+  induction t using Cone.Env.Test.induct2
+  use 0
+  simp [Ultrafilter.Series.Read.ub_refl]
+  rename_i x h
+  use x.cut.I.width (fun _ => Max.max h 0) * Real.log (Set.range x.x).ncard
+  intro L _
+  simp
+  apply Ultrafilter.Series.Read.UB.mono.infer1 x.typed.tapMod_le_tap le_rfl
+  simpa [Ultrafilter.Asymptotic.mk_const] using h.coneUp.tap_ub (.of_forall fun _ => x.typed)
+  rename_i w D h
+  use w.cut.J.mass * (D.len * Max.max h 0 + Max.max (w.slope v κ) 0 * D.width)
+  intro L _
+  rw [Cone.Env.Test.read_win]
+  apply
+    Ultrafilter.Series.Read.UB.mono (w.read_ub_bot L (by positivity) le_max_right.infer2) _
+      le_rfl
+  apply w.read_mono_top
+  intro r hr
+  have := D.mem_pos hr
+  gcongr <;> exact le_max_left ..
+  rename_i ha hb
+  let ⟨c, hc⟩ := ha
+  let ⟨d, hd⟩ := hb
+  use c + d
+  intro L _
+  simpa using (hc L).sup (by grind)
+variable [L.WindowLaws]
+theorem _root_.FinPlace.ScaledModel.const_testPrice :
+    L.U.asymptoticConst (L.testPrice.cost t) = (t.read L).cost := by
+  obtain ⟨c, hc⟩ := t.exists_ub ..
+  apply LE.le.const_st_of_nonneg (t.read L).cost_nonneg
+  simpa using hc L |>.cost
+variable {t' t}
+theorem _root_.FinPlace.ScaledModel.testPrice_le :
+    t.read L ≤ t'.read L → L.testPrice.cost t ≤ L.testPrice.cost t' := by
+  intro h
+  grind [Ultrafilter.Asymptotic.const_le.symm, FinPlace.ScaledModel.const_testPrice, h.cost_mono]
+theorem _root_.FinPlace.ScaledModel.testPrice_le_of_ub :
+    (t.read L).UB (t'.read L) (L.U.asymptoticConst a) →
+      L.testPrice.cost t ≤ L.testPrice.cost t' + a := by
+  intro h
+  rw [Ultrafilter.Asymptotic.const_le.symm, map_add, FinPlace.ScaledModel.const_testPrice,
+    FinPlace.ScaledModel.const_testPrice]
+  exact h.cost
+attribute [simp] Cone.Env.Test.read_sum Cone.Env.Win.read_zero Cone.Env.Tap.read_zero
