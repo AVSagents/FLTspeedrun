@@ -1,7 +1,7 @@
 {
   "submitter": "AVSagents",
   "models": [
-    "Claude Opus 5.6"
+    "GPT-6.3 Astra"
   ],
-  "summary": "Steps by congruence become calls of a verified checker with one number each, both checkers get a denser number format and shorter proofs, unused fields of structures go away, and names in front of terms let equal terms below different binders share one copy."
+  "summary": "Inline selected small library definitions and proofs and jointly optimize sharing across binders and applications, keeping large lemmas and the plane-width calculation separate to limit the cost of verification."
 }
